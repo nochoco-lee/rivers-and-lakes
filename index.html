@@ -305,6 +305,32 @@ const inAlley = (x, z) => S.locationId === "heukdo" || (S.locationId === "inn_vi
 const WORLD_LOCATIONS = [{"id": "inn_village", "name": "객잔 마을", "region": "중원", "faction": "neutral", "kind": "village", "template": "inn", "mapX": 61, "mapY": 49, "desc": "강호인이 오가는 작은 객잔 마을. 소문과 의뢰가 모인다.", "travelPoint": {"x": 0, "z": 18}, "npcs": [{"name": "객잔 주인", "role": "commoner", "line": "어서 오시오."}, {"name": "점소이", "role": "commoner", "line": "주문하시겠습니까?"}, {"name": "개방 거지", "role": "beggar", "line": "강호 소식은 개방이 다 압니다."}]}, {"id": "shaolin", "name": "숭산 소림사", "region": "하남 숭산", "faction": "jeongpa", "kind": "sect", "template": "mountain_sect", "mapX": 63, "mapY": 47, "desc": "천하무공의 근원이라 불리는 소림의 본산.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "소림 무승", "role": "martial", "line": "아미타불. 산문에서는 예를 갖추시오."}, {"name": "지객승", "role": "martial", "line": "손님은 객당으로 모시겠소."}, {"name": "행자승", "role": "commoner", "line": "물을 길어 오르는 길입니다."}]}, {"id": "wudang", "name": "무당산 무당파", "region": "호북 무당산", "faction": "jeongpa", "kind": "sect", "template": "mountain_sect", "mapX": 60, "mapY": 53, "desc": "태극의 이치를 검에 담은 도가 문파.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "무당 도사", "role": "martial", "line": "도는 물과 같아 다투지 않으나, 검은 막을 줄 알아야 하오."}, {"name": "산문 도동", "role": "commoner", "line": "사부님은 연무장에 계십니다."}, {"name": "약초꾼 도사", "role": "commoner", "line": "무당산 약초는 새벽 이슬을 머금어야 하오."}]}, {"id": "huashan", "name": "화산 화산파", "region": "섬서 화산", "faction": "jeongpa", "kind": "sect", "template": "mountain_sect", "mapX": 58, "mapY": 47, "desc": "험준한 화산 정상의 검파. 산을 내려와야 강호에 닿는다.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "화산파 제자", "role": "martial", "line": "화산의 검은 험한 산길처럼 곧고 날카롭소."}, {"name": "산문지기", "role": "martial", "line": "하산하거든 화산의 이름을 더럽히지 마시오."}, {"name": "연무장 사형", "role": "martial", "line": "비무라면 받아주겠소."}], "startSpawn": {"x": 0, "z": -20}}, {"id": "emei", "name": "아미산 아미파", "region": "사천 아미산", "faction": "jeongpa", "kind": "sect", "template": "mountain_sect", "mapX": 51, "mapY": 59, "desc": "구름 위에 솟은 아미산의 문파.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "아미파 제자", "role": "martial", "line": "아미의 검은 구름을 가릅니다."}, {"name": "산문지기", "role": "martial", "line": "손님, 산길이 미끄러우니 조심하시오."}, {"name": "약방 제자", "role": "commoner", "line": "상처가 있으면 약방에 들르시오."}]}, {"id": "kunlun", "name": "곤륜산 곤륜파", "region": "서역 길목 곤륜산", "faction": "jeongpa", "kind": "sect", "template": "mountain_sect", "mapX": 41, "mapY": 43, "desc": "서쪽 끝 설산 아래, 마교 접경과 가까운 문파.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "곤륜파 제자", "role": "martial", "line": "서쪽 바람은 차고, 마교의 그림자는 가깝소."}, {"name": "순찰 제자", "role": "martial", "line": "접경 순찰은 한 치도 방심할 수 없소."}, {"name": "산문지기", "role": "commoner", "line": "눈보라가 오기 전에 산을 내려가시오."}]}, {"id": "kongtong", "name": "공동산 공동파", "region": "감숙 공동산", "faction": "jeongpa", "kind": "sect", "template": "mountain_sect", "mapX": 55, "mapY": 45, "desc": "서북 산세에 자리한 오래된 도가 문파.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "공동파 도사", "role": "martial", "line": "공동의 권법은 산의 기운을 빌리오."}, {"name": "산문 도동", "role": "commoner", "line": "객당은 저쪽 전각입니다."}, {"name": "연무장 제자", "role": "martial", "line": "한 수 가르침을 청하겠소."}]}, {"id": "qingcheng", "name": "청성산 청성파", "region": "사천 청성산", "faction": "jeongpa", "kind": "sect", "template": "mountain_sect", "mapX": 52, "mapY": 56, "desc": "푸른 산세와 검술로 이름난 문파.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "청성파 제자", "role": "martial", "line": "청성의 검은 소나무처럼 푸르오."}, {"name": "산문지기", "role": "martial", "line": "성도에서 오셨소? 길이 험했을 텐데."}, {"name": "차밭 제자", "role": "commoner", "line": "청성차 한 잔 드시겠소?"}]}, {"id": "diancang", "name": "점창산 점창파", "region": "운남 점창산", "faction": "jeongpa", "kind": "sect", "template": "mountain_sect", "mapX": 47, "mapY": 66, "desc": "남쪽 먼 산, 점창의 검과 어검술 전설이 깃든 곳.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "점창파 제자", "role": "martial", "line": "점창의 검은 구름을 찌릅니다."}, {"name": "산문지기", "role": "martial", "line": "남만 쪽 소문이 심상치 않소."}, {"name": "연무장 사형", "role": "martial", "line": "먼 길 오셨으니 비무 한 판 어떻소?"}]}, {"id": "gaebang", "name": "개방 낙양 분타", "region": "하남 낙양 인근", "faction": "jeongpa", "kind": "sect", "template": "beggar_hq", "mapX": 62, "mapY": 45, "desc": "천하 정보가 모이는 개방의 거점. 거지들의 눈은 어디에나 있다.", "travelPoint": {"x": 0, "z": 22}, "npcs": [{"name": "개방 분타주", "role": "martial", "line": "소문값은 비싸지만, 개방 정보는 정확하오."}, {"name": "개방 거지", "role": "beggar", "line": "한 푼만 주시오… 소식은 덤이오."}, {"name": "정보원 거지", "role": "beggar", "line": "어젯밤 표행이 지나갔지요."}]}, {"id": "magyo_hq", "name": "천마신교 본산", "region": "서역 접경", "faction": "magyo", "kind": "magyo", "template": "magyo_fortress", "mapX": 29, "mapY": 35, "desc": "험준한 산악 요새. 강자만이 오르고, 약자는 떨어진다.", "travelPoint": {"x": 0, "z": 26}, "npcs": [{"name": "마교 호법", "role": "martial", "line": "교에 들어온 이상, 서열로 말하라."}, {"name": "서열전 감독", "role": "martial", "line": "연무장에서 이기면 자리가 오른다."}, {"name": "교도", "role": "martial", "line": "중원 놈들은 우리를 마두라 부르지."}], "startSpawn": {"x": 0, "z": -20}}, {"id": "nokrim", "name": "녹림 산채", "region": "태행산", "faction": "sapa", "kind": "sapa", "template": "bandit_stockade", "mapX": 64, "mapY": 40, "desc": "산길을 지키는 녹림의 산채. 통행료가 곧 질서다.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "녹림 채주", "role": "sapa", "line": "산길은 우리 땅이오. 통행료는 섭섭지 않게."}, {"name": "산채 졸개", "role": "sapa", "line": "채주님 심기를 거스르지 마시오."}, {"name": "망보기", "role": "sapa", "line": "표행이 오는지 망보는 중이오."}]}, {"id": "heukdo", "name": "흑도 뒷골목", "region": "개봉 뒷골목", "faction": "sapa", "kind": "sapa", "template": "alley_city", "mapX": 66, "mapY": 48, "desc": "기루와 도박장, 암시장이 얽힌 사파의 거리.", "travelPoint": {"x": -22, "z": 0}, "npcs": [{"name": "흑도 왈패", "role": "sapa", "line": "여긴 우리 구역이오. 신용만 지키면 거래는 환영이오."}, {"name": "도박장 문지기", "role": "sapa", "line": "한 판 하시겠소? 빚은 몸으로 갚는 거요."}, {"name": "암시장 상인", "role": "sapa", "line": "묻지 말고, 값만 치르시오."}], "startSpawn": {"x": -18, "z": 0}}, {"id": "surochae", "name": "수로채 나루터", "region": "장강 나루", "faction": "sapa", "kind": "sapa", "template": "dock", "mapX": 69, "mapY": 53, "desc": "강을 지배하는 수로채의 나루터. 배와 짐이 오간다.", "travelPoint": {"x": -22, "z": 0}, "npcs": [{"name": "수로채 두목", "role": "sapa", "line": "강 위에서는 우리 법이 통하오."}, {"name": "뱃사공", "role": "sapa", "line": "물살이 거세니 짐을 단단히 묶으시오."}, {"name": "짐꾼", "role": "commoner", "line": "표행 짐이 산더미요."}]}, {"id": "hangzhou", "name": "항주", "region": "강남", "faction": "neutral", "kind": "city", "template": "city", "mapX": 72, "mapY": 57, "desc": "서호의 물빛과 상단이 모이는 강남의 대도시.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "항주 상인", "role": "commoner", "line": "강남 비단은 항주가 제일이오."}, {"name": "객잔 점소이", "role": "commoner", "line": "서호 구경은 배를 타야 제맛이죠."}, {"name": "표국 표사", "role": "martial", "line": "표행 호위라면 우리 표국이오."}]}, {"id": "xian", "name": "서안", "region": "관중", "faction": "neutral", "kind": "city", "template": "city", "mapX": 57, "mapY": 48, "desc": "옛 장안. 서역으로 가는 길과 강호의 길이 갈라진다.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "서안 상인", "role": "commoner", "line": "서역 물건도, 중원 물건도 다 있소."}, {"name": "성문 병사", "role": "commoner", "line": "관무불가침이라지만, 성문에서는 예를 갖추시오."}, {"name": "표국 표사", "role": "martial", "line": "곤륜 쪽 표행은 험하오."}]}, {"id": "luoyang", "name": "낙양", "region": "하남", "faction": "neutral", "kind": "city", "template": "city", "mapX": 62, "mapY": 46, "desc": "모란과 고도가 함께 있는 중원의 중심 도시.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "낙양 상인", "role": "commoner", "line": "낙양 모란이 필 때면 천하가 모이오."}, {"name": "객잔 점소이", "role": "commoner", "line": "소림에서 오셨소? 방이 있소."}, {"name": "순찰 포졸", "role": "commoner", "line": "관아는 강호 일에 잘 끼지 않소."}]}, {"id": "kaifeng", "name": "개봉", "region": "하남", "faction": "neutral", "kind": "city", "template": "city", "mapX": 65, "mapY": 46, "desc": "번화한 시전과 뒷골목이 맞붙은 도시.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "개봉 상인", "role": "commoner", "line": "시전은 번화하고, 뒷골목은 조심하시오."}, {"name": "객잔 점소이", "role": "commoner", "line": "흑도 쪽으로는 밤에 가지 마시오."}, {"name": "표국 표사", "role": "martial", "line": "개봉에서 항주까지 표행이 잦소."}]}, {"id": "chengdu", "name": "성도", "region": "사천", "faction": "neutral", "kind": "city", "template": "city", "mapX": 52, "mapY": 55, "desc": "풍요로운 분지의 도시. 청성과 아미로 가는 길목.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "성도 상인", "role": "commoner", "line": "사천 음식은 맵고, 인심은 후하오."}, {"name": "객잔 점소이", "role": "commoner", "line": "아미산 가실 거면 아침 일찍 나서시오."}, {"name": "약재상", "role": "commoner", "line": "좋은 약재가 들어왔소."}]}, {"id": "suzhou", "name": "소주", "region": "강남", "faction": "neutral", "kind": "city", "template": "city", "mapX": 73, "mapY": 55, "desc": "운하와 정원이 얽힌 수향 도시.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "소주 상인", "role": "commoner", "line": "소주 비단과 정원은 천하제일이오."}, {"name": "뱃사공", "role": "commoner", "line": "운하를 따라 가면 항주요."}, {"name": "객잔 점소이", "role": "commoner", "line": "물가 객잔이 운치 있소."}]}, {"id": "nanman", "name": "남만", "region": "남쪽 밀림", "faction": "seoe", "kind": "seoe", "template": "jungle", "mapX": 48, "mapY": 71, "desc": "독과 고독, 밀림의 세외세력. 중원의 법이 닿지 않는다.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "남만 전사", "role": "martial", "line": "밀림에서는 독을 조심하라."}, {"name": "고독 술사", "role": "martial", "line": "중원인의 피는… 농담이오. 약을 사겠소?"}, {"name": "길잡이", "role": "commoner", "line": "밀림 길은 내가 안내하겠소."}]}, {"id": "bukhae", "name": "북해빙궁", "region": "북해", "faction": "seoe", "kind": "seoe", "template": "ice_palace", "mapX": 72, "mapY": 17, "desc": "얼음 궁전과 빙공의 세외세력. 차갑고 폐쇄적이다.", "travelPoint": {"x": 0, "z": 24}, "npcs": [{"name": "빙궁 제자", "role": "martial", "line": "빙궁의 문은 쉽게 열리지 않는다."}, {"name": "빙궁 문지기", "role": "martial", "line": "중원인은 용건을 말하라."}, {"name": "설원 사냥꾼", "role": "commoner", "line": "북해 바람은 뼈까지 시리오."}]}];
 const WORLD_ROUTES = [{"from": "inn_village", "to": "luoyang", "hours": 2}, {"from": "inn_village", "to": "huashan", "hours": 18}, {"from": "inn_village", "to": "xian", "hours": 20}, {"from": "inn_village", "to": "shaolin", "hours": 6}, {"from": "inn_village", "to": "gaebang", "hours": 4}, {"from": "inn_village", "to": "nokrim", "hours": 14}, {"from": "inn_village", "to": "kaifeng", "hours": 16}, {"from": "luoyang", "to": "shaolin", "hours": 3}, {"from": "luoyang", "to": "gaebang", "hours": 1}, {"from": "luoyang", "to": "kaifeng", "hours": 14}, {"from": "luoyang", "to": "xian", "hours": 36}, {"from": "luoyang", "to": "wudang", "hours": 30}, {"from": "xian", "to": "huashan", "hours": 8}, {"from": "xian", "to": "kongtong", "hours": 24}, {"from": "xian", "to": "kunlun", "hours": 96}, {"from": "xian", "to": "chengdu", "hours": 60}, {"from": "huashan", "to": "kongtong", "hours": 30}, {"from": "shaolin", "to": "nokrim", "hours": 18}, {"from": "kaifeng", "to": "heukdo", "hours": 1}, {"from": "kaifeng", "to": "surochae", "hours": 36}, {"from": "kaifeng", "to": "hangzhou", "hours": 72}, {"from": "kaifeng", "to": "bukhae", "hours": 96}, {"from": "wudang", "to": "chengdu", "hours": 48}, {"from": "wudang", "to": "surochae", "hours": 36}, {"from": "chengdu", "to": "qingcheng", "hours": 6}, {"from": "chengdu", "to": "emei", "hours": 18}, {"from": "chengdu", "to": "diancang", "hours": 60}, {"from": "qingcheng", "to": "emei", "hours": 12}, {"from": "emei", "to": "diancang", "hours": 48}, {"from": "diancang", "to": "nanman", "hours": 36}, {"from": "hangzhou", "to": "suzhou", "hours": 12}, {"from": "hangzhou", "to": "surochae", "hours": 24}, {"from": "suzhou", "to": "surochae", "hours": 18}, {"from": "nokrim", "to": "bukhae", "hours": 120}, {"from": "kunlun", "to": "magyo_hq", "hours": 72}, {"from": "kongtong", "to": "magyo_hq", "hours": 120}];
 
+// ---------- 거점 레이아웃 데이터 (data/hub-layouts.json) ----------
+// 거점 내 건물 구조·배치는 데이터로 관리한다 (docs/conventions.md, src/core/hub-layout.ts).
+// Pages/로컬에서는 data/hub-layouts.json을 fetch해 쓰고, 단일 HTML 미리보기 등
+// fetch 실패 시 내장 복사본(HUB_LAYOUTS_EMBEDDED)을 쓴다. 레이아웃이 없는 거점은
+// 기존 타입 템플릿 빌더 폴백으로 구성한다.
+let hubLayoutsFile = null; // fetch 성공 시 교체 (다음 거점 로드부터 반영)
+function hubLayoutOf(id) {
+  const file = hubLayoutsFile || (typeof HUB_LAYOUTS_EMBEDDED !== "undefined" ? HUB_LAYOUTS_EMBEDDED : null);
+  return file && file.layouts ? file.layouts.find((l) => l.id === id) || null : null;
+}
+if (typeof fetch === "function") {
+  fetch(new URL("data/hub-layouts.json", document.baseURI))
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && data.schemaVersion === 1 && Array.isArray(data.layouts)) {
+        hubLayoutsFile = data;
+        console.info("[hub-layouts] loaded", data.layouts.map((l) => l.id).join(","));
+      }
+    })
+    .catch(() => { /* 내장 복사본 사용 */ });
+}
+
+// HUB_LAYOUTS_EMBEDDED_START (tools/embed-hub-layouts.mjs가 data/hub-layouts.json에서 동기화)
+const HUB_LAYOUTS_EMBEDDED = {"schemaVersion":1,"note":"거점 내 건물 구조·배치 데이터. 거점을 큰 영역으로 키울 때 여기에 건물/구역을 추가한다. 데이터가 없는 거점은 index.html 템플릿 빌더 폴백. 형식: src/core/hub-layout.ts","layouts":[{"id":"inn_village","bounds":{"minX":-26,"maxX":26,"minZ":-24,"maxZ":26},"ground":{"w":90,"d":90,"color":8367702},"roads":[{"x":0,"z":8,"w":7,"d":34,"color":13351306},{"x":0,"z":1,"w":20,"d":15,"color":12101768},{"x":17.5,"z":1,"w":13,"d":20,"color":9075304}],"elements":[{"kind":"inn_building","x":0,"z":-8,"w":14,"d":10,"h":3.2,"wallColor":15260864,"roofColor":4868693,"sign":"객잔 客棧","asset":"inn"},{"kind":"fence","x":-6.5,"z":7,"w":9,"d":0.35,"h":1.1},{"kind":"fence","x":6.5,"z":7,"w":9,"d":0.35,"h":1.1},{"kind":"fence","x":-11,"z":0,"w":0.35,"d":14,"h":1.1},{"kind":"fence","x":11,"z":-3,"w":0.35,"d":8,"h":1.1},{"kind":"fence","x":11,"z":5,"w":0.35,"d":4,"h":1.1},{"kind":"gate","x":0,"z":7,"sign":"대문","style":"yard_gate"},{"kind":"table","x":-4,"z":-6},{"kind":"table","x":0.5,"z":-7.5},{"kind":"table","x":4.5,"z":-6},{"kind":"table","x":-3.5,"z":-10.5},{"kind":"table","x":4,"z":-11},{"kind":"table","x":-6,"z":2.5},{"kind":"chest","x":5.6,"z":-11.8},{"kind":"den_building","x":18,"z":7,"w":6,"d":6,"h":3,"wallColor":6968648,"roofColor":4009786,"sign":"도박장 賭博場"},{"kind":"signpost","x":2.5,"z":18}],"props":[{"kind":"bamboo","x":-13,"z":-6},{"kind":"bamboo","x":13,"z":-10},{"kind":"bamboo","x":-14,"z":4},{"kind":"bamboo","x":14,"z":6},{"kind":"bamboo","x":-9,"z":-16},{"kind":"bamboo","x":10,"z":-17},{"kind":"tree","x":-16,"z":12},{"kind":"tree","x":17,"z":14},{"kind":"tree","x":18,"z":-4},{"kind":"tree","x":-18,"z":-12},{"kind":"lantern","x":14.2,"z":3.2},{"kind":"lantern","x":14.2,"z":10.8},{"kind":"lantern","x":13,"z":-2}],"npcs":[{"id":"innkeeper","name":"객잔 주인","x":-4.5,"z":-11.5,"role":"commoner","color":9071150,"line":"어서 오시오. 술 한 잔 하시겠소?"},{"id":"waiter","name":"점소이","x":1.5,"z":-5.5,"role":"commoner","color":5929546,"line":"주문하시겠습니까, 객관님?"},{"id":"beggar","name":"개방 거지","x":-5.5,"z":5.5,"role":"beggar","color":6974058,"line":"한 푼만 주시오… 강호 소식은 개방이 다 압니다."},{"id":"sapa1","name":"사파 왈패","x":16.5,"z":8.5,"role":"sapa","color":5913182,"line":"여긴 우리 구역이오. 볼일 없으면 가시오."},{"id":"sapa2","name":"도박꾼","x":19.5,"z":5.5,"role":"sapa","color":8014394,"line":"한 판만 더… 이번엔 딸 것 같소."},{"id":"merchant","name":"행상인","x":3.5,"z":12.5,"role":"commoner","color":10123850,"line":"좋은 물건 많소. 구경하시오."},{"id":"hero","name":"정파 협객","x":-8,"z":10,"role":"hero","color":15262938,"line":"강호의 평온은 협으로 지킨다."},{"id":"bandit","name":"도적","x":6.5,"z":14.5,"role":"bandit","color":3815994,"line":"돈 내놔!"},{"id":"brother","name":"복수자","x":0,"z":24,"role":"revenge","color":6957610,"line":"내 형제의 원한을 갚겠다!","inactive":true}],"travelPoint":{"x":0,"z":18},"exits":[{"x":0,"z":26,"label":"남쪽 길"},{"x":26,"z":2,"label":"뒷골목 동쪽"}],"spawnPoints":{"start":{"x":0,"z":15}},"patrolWaypoints":[[-8,10],[8,10],[8,-1],[0,-1.5],[-8,-1]]},{"id":"huashan","bounds":{"minX":-29,"maxX":29,"minZ":-29,"maxZ":29},"ground":{"w":90,"d":90,"color":7314002},"palette":{"wall":14735560,"roof":5925498,"leaf":5929546,"rock":9079440},"elements":[{"kind":"terrace","x":0,"z":-22,"w":34,"d":12,"h":12,"color":9079440},{"kind":"terrace","x":0,"z":-8,"w":34,"d":6,"h":9,"color":9079440},{"kind":"terrace","x":0,"z":3,"w":34,"d":6,"h":6,"color":9079440},{"kind":"terrace","x":0,"z":14,"w":34,"d":6,"h":3,"color":9079440},{"kind":"ramp","x":10,"z":-13.5,"w":4.4,"d":5,"axis":"z","h0":12.14,"h1":9.14},{"kind":"ramp","x":-10,"z":-2.5,"w":4.4,"d":5,"axis":"z","h0":9.14,"h1":6.14},{"kind":"ramp","x":10,"z":8.5,"w":4.4,"d":5,"axis":"z","h0":6.14,"h1":3.14},{"kind":"ramp","x":-10,"z":19.5,"w":4.4,"d":5,"axis":"z","h0":3.14,"h1":0},{"kind":"hall","x":0,"z":-24.5,"w":11,"d":6,"h":4.2,"baseY":12.14,"wallColor":14735560,"roofColor":5925498,"sign":"화산 화산파"},{"kind":"hall","x":-11,"z":-20,"w":6,"d":5,"h":3.2,"baseY":12.14,"wallColor":14735560,"roofColor":5925498,"sign":"객당"},{"kind":"hall","x":11,"z":-20,"w":6,"d":5,"h":3.2,"baseY":12.14,"wallColor":14735560,"roofColor":5925498,"sign":"장서각"},{"kind":"arena","x":0,"z":-17.5,"w":13,"d":5,"baseY":12.14},{"kind":"gate","x":0,"z":20,"baseY":3.14,"sign":"화산파"},{"kind":"signpost","x":2.5,"z":26},{"kind":"peak","x":-24,"z":-20,"scale":9},{"kind":"peak","x":24,"z":-16,"scale":11},{"kind":"peak","x":-25,"z":-2,"scale":7},{"kind":"peak","x":25,"z":6,"scale":8},{"kind":"peak","x":-23,"z":16,"scale":6},{"kind":"peak","x":24,"z":20,"scale":5}],"props":[{"kind":"tree","x":-14,"z":-17,"baseY":12.14,"color":5929546},{"kind":"tree","x":14,"z":-17,"baseY":12.14,"color":5929546},{"kind":"tree","x":-13,"z":-8,"baseY":9.14,"color":5929546},{"kind":"tree","x":13,"z":3,"baseY":6.14,"color":5929546},{"kind":"tree","x":-13,"z":14,"baseY":3.14,"color":5929546},{"kind":"tree","x":8,"z":24,"color":5929546},{"kind":"tree","x":-9,"z":25,"color":5929546},{"kind":"rock","x":-6,"z":-11,"baseY":9.14,"scale":1.2},{"kind":"rock","x":6,"z":0,"baseY":6.14,"scale":1},{"kind":"rock","x":-5,"z":22,"scale":1.4}],"npcs":[{"id":"huashan_npc1","name":"화산파 제자","x":-4,"z":-17.5,"y":12.14,"role":"martial","color":14209732,"line":"화산의 검은 험한 산길처럼 곧고 날카롭소."},{"id":"huashan_npc2","name":"산문지기","x":5,"z":-18.5,"y":12.14,"role":"martial","color":14209732,"line":"하산하거든 화산의 이름을 더럽히지 마시오."},{"id":"huashan_npc3","name":"연무장 사형","x":0,"z":18.5,"y":3.14,"role":"martial","color":14209732,"line":"비무라면 받아주겠소."}],"travelPoint":{"x":0,"z":26},"exits":[{"x":0,"z":29,"label":"산 아래 길"}],"spawnPoints":{"start":{"x":0,"z":-20}}},{"id":"hangzhou","bounds":{"minX":-29,"maxX":29,"minZ":-27,"maxZ":29},"ground":{"w":90,"d":90,"color":8824926},"roads":[{"x":0,"z":2,"w":8,"d":52,"color":13351306},{"x":0,"z":-8,"w":40,"d":7,"color":12890248}],"elements":[{"kind":"wall","x":0,"z":-22,"w":50,"d":1.2,"h":4.5,"color":10127990},{"kind":"wall","x":-14.5,"z":20,"w":21,"d":1.2,"h":4.5,"color":10127990},{"kind":"wall","x":14.5,"z":20,"w":21,"d":1.2,"h":4.5,"color":10127990},{"kind":"wall","x":-25,"z":-1,"w":1.2,"d":43,"h":4.5,"color":10127990},{"kind":"wall","x":25,"z":-1,"w":1.2,"d":43,"h":4.5,"color":10127990},{"kind":"gate","x":0,"z":20,"sign":"항주 남문","color":9062970},{"kind":"hall","x":-25,"z":-22,"w":4,"d":4,"h":6,"wallColor":11049088,"roofColor":4868693},{"kind":"hall","x":25,"z":-22,"w":4,"d":4,"h":6,"wallColor":11049088,"roofColor":4868693},{"kind":"hall","x":-25,"z":20,"w":4,"d":4,"h":6,"wallColor":11049088,"roofColor":4868693},{"kind":"hall","x":25,"z":20,"w":4,"d":4,"h":6,"wallColor":11049088,"roofColor":4868693},{"kind":"hall","x":0,"z":-17,"w":12,"d":6,"h":4.5,"wallColor":14997692,"roofColor":6965818,"sign":"관아"},{"kind":"hall","x":-13,"z":-13,"w":8,"d":6,"h":3.4,"wallColor":15260864,"roofColor":4868693,"sign":"객잔"},{"kind":"hall","x":-13,"z":-5,"w":8,"d":6,"h":3.9,"wallColor":14667956,"roofColor":4868693,"sign":"표국"},{"kind":"hall","x":-13,"z":3,"w":8,"d":6,"h":4.4,"wallColor":14996672,"roofColor":4868693,"sign":"상점"},{"kind":"hall","x":-13,"z":11,"w":8,"d":6,"h":3.4,"wallColor":15260864,"roofColor":4868693,"sign":"약방"},{"kind":"hall","x":13,"z":-13,"w":8,"d":6,"h":3.9,"wallColor":14667956,"roofColor":4868693,"sign":"주루"},{"kind":"hall","x":13,"z":-5,"w":8,"d":6,"h":4.4,"wallColor":14996672,"roofColor":4868693,"sign":"포목점"},{"kind":"hall","x":13,"z":3,"w":8,"d":6,"h":3.4,"wallColor":15260864,"roofColor":4868693,"sign":"대장간"},{"kind":"hall","x":13,"z":11,"w":8,"d":6,"h":3.9,"wallColor":14667956,"roofColor":4868693,"sign":"서점"},{"kind":"stall","x":-6,"z":-8,"w":2.4,"d":1.4,"h":0.9},{"kind":"stall","x":6,"z":-8,"w":2.4,"d":1.4,"h":0.9},{"kind":"stall","x":-6,"z":6,"w":2.4,"d":1.4,"h":0.9},{"kind":"stall","x":6,"z":12,"w":2.4,"d":1.4,"h":0.9},{"kind":"canal","x":21,"z":0,"w":7,"d":60},{"kind":"signpost","x":3,"z":24}],"props":[{"kind":"tree","x":-18,"z":14},{"kind":"tree","x":18,"z":-16},{"kind":"tree","x":-18,"z":-16},{"kind":"lantern","x":-4.5,"z":16},{"kind":"lantern","x":4.5,"z":16},{"kind":"lantern","x":-4.5,"z":-4},{"kind":"lantern","x":4.5,"z":-4}],"npcs":[{"id":"hangzhou_npc1","name":"항주 상인","x":-5,"z":2,"role":"commoner","color":10123850,"line":"강남 비단은 항주가 제일이오."},{"id":"hangzhou_npc2","name":"객잔 점소이","x":5,"z":-6,"role":"commoner","color":10123850,"line":"서호 구경은 배를 타야 제맛이죠."},{"id":"hangzhou_npc3","name":"표국 표사","x":0,"z":14,"role":"martial","color":14209732,"line":"표행 호위라면 우리 표국이오."}],"travelPoint":{"x":0,"z":24},"exits":[{"x":0,"z":29,"label":"남문 밖 관도"}]}]};
+// HUB_LAYOUTS_EMBEDDED_END
+
 // ---------- 실제 지도 기반 지리 골격 (data/geography.json·코어 geography.ts와 동일) ----------
 // 공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님.
 const GEOGRAPHY = {"schemaVersion":1,"note":"공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다.","worldScaleMetersPerDegree":90,"origin":{"lon":105,"lat":33},"hubs":[{"id":"inn_village","name":"객잔 마을","lon":111.7,"lat":34.75},{"id":"shaolin","name":"숭산 소림사","lon":113.03,"lat":34.51},{"id":"wudang","name":"무당산 무당파","lon":111.0,"lat":32.4},{"id":"huashan","name":"화산 화산파","lon":110.08,"lat":34.48},{"id":"emei","name":"아미산 아미파","lon":103.48,"lat":29.52},{"id":"kunlun","name":"곤륜산 곤륜파","lon":92.0,"lat":36.5},{"id":"kongtong","name":"공동산 공동파","lon":106.5,"lat":35.5},{"id":"qingcheng","name":"청성산 청성파","lon":103.57,"lat":30.9},{"id":"diancang","name":"점창산 점창파","lon":100.16,"lat":25.68},{"id":"gaebang","name":"개방 낙양 분타","lon":111.9,"lat":35.0},{"id":"magyo_hq","name":"천마신교 본산","lon":84.0,"lat":38.5},{"id":"nokrim","name":"녹림 산채","lon":113.5,"lat":37.5},{"id":"heukdo","name":"흑도 뒷골목","lon":114.6,"lat":34.55},{"id":"surochae","name":"수로채 나루터","lon":116.0,"lat":30.5},{"id":"hangzhou","name":"항주","lon":120.15,"lat":30.27},{"id":"xian","name":"서안","lon":108.94,"lat":34.34},{"id":"luoyang","name":"낙양","lon":112.45,"lat":34.62},{"id":"kaifeng","name":"개봉","lon":114.3,"lat":34.8},{"id":"chengdu","name":"성도","lon":104.07,"lat":30.67},{"id":"suzhou","name":"소주","lon":120.58,"lat":31.3},{"id":"nanman","name":"남만","lon":101.0,"lat":22.5},{"id":"bukhae","name":"북해빙궁","lon":120.0,"lat":47.0}],"mountainRanges":[{"name":"곤륜산맥","height":4200,"points":[[78,36],[86,36.5],[92,36.5],[98,35.5]]},{"name":"천산산맥","height":4000,"points":[[80,42],[86,43],[92,43.5]]},{"name":"기련산맥","height":3800,"points":[[95,38.5],[100,37.5],[103,36.5]]},{"name":"진령산맥","height":2600,"points":[[104,33.6],[107,33.7],[109.5,33.9],[111,34.0]]},{"name":"태행산맥","height":2200,"points":[[112.5,39.5],[113.5,37.5],[113.8,35.5]]},{"name":"숭산","height":1500,"points":[[112.7,34.5],[113.03,34.51],[113.3,34.6]]},{"name":"무당산·대파산","height":2000,"points":[[108,32.0],[111,32.4],[113.5,31.8]]},{"name":"횡단산맥·운남고원","height":3200,"points":[[98,29],[100.16,25.68],[102,24]]},{"name":"사천 서부 산지","height":3000,"points":[[102.5,31.5],[103.48,29.52],[103.57,30.9]]},{"name":"공동산·육반산","height":2400,"points":[[105.5,36],[106.5,35.5],[107.5,35]]},{"name":"대흥안령","height":1800,"points":[[119,50],[121,47],[123,44]]},{"name":"화산","height":2150,"points":[[109.9,34.4],[110.08,34.48],[110.3,34.55]]}],"rivers":[{"name":"황하","points":[[96,36],[103,36.5],[106.5,38],[110,40.5],[111,38],[110.5,35],[112.5,34.8],[114.3,34.9],[117,37],[119,37.8]]},{"name":"장강","points":[[97,32.5],[101,29.5],[104,29.3],[106.5,29.6],[108.9,30.7],[111.3,30.7],[114.3,30.6],[116,30.5],[118.8,32.1],[120.5,31.8],[121.8,31.2]]},{"name":"위수","points":[[104.5,34.8],[106.5,34.6],[108.94,34.34],[110.2,34.6]]},{"name":"한수","points":[[107,33],[110,32.6],[111,32.4],[114.3,30.6]]},{"name":"강남 운하·수향","points":[[118,32],[119.5,31.5],[120.58,31.3],[120.15,30.27]]},{"name":"주강 상류","points":[[102,24],[106,23.5],[110,23.2],[113.3,23.1]]}],"regions":[{"name":"강남 수향","terrain":"water","polygon":[[116,33.5],[122,33.5],[122,28],[117,28]]},{"name":"사천분지","terrain":"plain","polygon":[[103.8,31.8],[107,31.5],[107,29],[104.2,28.8]]},{"name":"관중평원","terrain":"plain","polygon":[[107,35.2],[110.5,35.2],[110.5,33.9],[107,33.9]]},{"name":"화북평원","terrain":"plain","polygon":[[111.5,40],[120,40],[120,33],[112,33]]},{"name":"타림분지 사막","terrain":"desert","polygon":[[75,42.5],[92,42.5],[92,36.8],[78,36.5]]},{"name":"북해 설원","terrain":"snow","polygon":[[110,52],[130,52],[130,44.5],[114,44.5]]},{"name":"남만 밀림","terrain":"jungle","polygon":[[97,25],[104,25],[104,20.5],[97.5,20.5]]},{"name":"운남고원","terrain":"mountain","polygon":[[97.5,28],[104,28],[104,24.5],[98,24.5]]}]};
@@ -1008,6 +1034,7 @@ function building(x, z, w, d, h, baseY, wallColor, roofColor, signText) {
   }
   // 전각 에셋(8x6 기준)을 건물 크기에 맞춰 스케일 교체. 충돌/플랫폼은 그대로.
   AssetManager.place("hall", g, { scale: [w / 8, (h + 0.9) / 5.3, d / 6] });
+  return g;
 }
 function pineAt(x, z, baseY = 0, snow = false) {
   const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
@@ -1058,6 +1085,7 @@ function gateAt(x, z, baseY, text, color = 0xa03a2a) { // 산문/성문 패방
   AssetManager.place("city_gate", g);
   addCollider(x - 2.6, z, 0.6, 0.6, baseY + 4.2);
   addCollider(x + 2.6, z, 0.6, 0.6, baseY + 4.2);
+  return g;
 }
 const NPC_COLORS = { martial: 0xd8d2c4, sapa: 0x5a3a5e, beggar: 0x6a6a6a, commoner: 0x9a7a4a };
 function spawnLocNpcs(loc, spots) {
@@ -1302,7 +1330,268 @@ function buildIcePalace(loc) { // 북해빙궁
   spawnLocNpcs(loc, [[0, -11, 0], [-6, -6, 0], [4, 14, 0]]);
   S.bounds = { minX: -28, maxX: 28, minZ: -28, maxZ: 28 };
 }
+// ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
+// data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
+// 거점을 큰 영역으로 키울 때는 코드가 아니라 이 데이터에 건물/구역을 추가한다.
+// 레이아웃이 없는 거점은 아래 타입 템플릿 빌더가 폴백으로 구성한다.
+function rotatedColliderDims(w, d, rotationY) {
+  if (!rotationY) return [w, d];
+  const c = Math.abs(Math.cos(rotationY)), s = Math.abs(Math.sin(rotationY));
+  return [w * c + d * s, w * s + d * c]; // 회전 AABB 근사
+}
+function buildLayoutElement(el, loc) {
+  const baseY = el.baseY || 0;
+  switch (el.kind) {
+    case "hall": {
+      const g = building(el.x, el.z, el.w || 8, el.d || 6, el.h || 3.4, baseY,
+        el.wallColor ?? 0xe8dcc0, el.roofColor ?? 0x4a4a55, el.sign || null);
+      if (el.rotationY && g) {
+        g.rotation.y = el.rotationY;
+        const [cw, cd] = rotatedColliderDims(el.w || 8, el.d || 6, el.rotationY);
+        const col = colliders[colliders.length - 1];
+        if (col) { col.minX = el.x - cw / 2; col.maxX = el.x + cw / 2;
+          col.minZ = el.z - cd / 2; col.maxZ = el.z + cd / 2; }
+      }
+      break;
+    }
+    case "inn_building": { // 문 구멍 있는 벽 + 지붕 플랫폼 (실내 진입 가능)
+      const w = el.w || 14, d = el.d || 10, h = el.h || 3.2;
+      const WALL = el.wallColor ?? 0xe8dcc0, ROOF = el.roofColor ?? 0x4a4a55;
+      const innGroup = new THREE.Group(); innGroup.userData.occluderGroup = true;
+      chunkGroup.add(innGroup);
+      const saved = chunkGroup; chunkGroup = innGroup;
+      const wall = (ww, dd, x, z) => { box(ww, h, dd, WALL, x, baseY + h / 2, z);
+        addCollider(x, z, ww, dd, baseY + h); };
+      wall(w + 0.4, 0.4, el.x, el.z - d / 2);                    // 뒷벽
+      wall(0.4, d + 0.4, el.x - w / 2, el.z);
+      wall(0.4, d + 0.4, el.x + w / 2, el.z);                    // 옆벽
+      const seg = (w - 2.4) / 2;
+      wall(seg, 0.4, el.x - (1.2 + seg / 2), el.z + d / 2);      // 앞벽 (문 구멍 2.4m)
+      wall(seg, 0.4, el.x + (1.2 + seg / 2), el.z + d / 2);
+      box(2.4, 0.9, 0.4, WALL, el.x, baseY + h - 0.45, el.z + d / 2); // 문 위 인방
+      for (const px of [-w / 2, -2.4, 2.4, w / 2])
+        cyl(0.16, 0.16, h, 0xa03a2a, el.x + px, baseY + h / 2, el.z + d / 2 + 0.3);
+      const roofL = box(w + 1.6, 0.25, d * 0.64, ROOF, el.x, baseY + h + 0.75, el.z - d * 0.26);
+      roofL.rotation.x = 0.24;
+      const roofR = box(w + 1.6, 0.25, d * 0.64, ROOF, el.x, baseY + h + 0.75, el.z + d * 0.26);
+      roofR.rotation.x = -0.24;
+      const ridge = box(w + 1.6, 0.3, 1.2, 0x3a3a44, el.x, baseY + h + 1.25, el.z);
+      innRoof = [roofL, roofR, ridge];
+      chunkGroup = saved;
+      addPlatform(el.x, el.z, w + 1.2, d + 0.8, baseY + h + 0.4); // 지붕 윗면
+      if (el.sign) {
+        const sign = label(el.sign, "#ffd75e");
+        sign.position.set(el.x, baseY + h - 0.1, el.z + d / 2 + 0.6);
+        sign.scale.set(3.2, 0.8, 1); chunkGroup.add(sign);
+      }
+      const holder = new THREE.Group(); holder.position.set(el.x, baseY, el.z);
+      holder.userData.occluderGroup = true; chunkGroup.add(holder);
+      AssetManager.place(el.asset || "inn", holder,
+        { onLoad() { innGroup.visible = false; innRoof = []; } });
+      break;
+    }
+    case "den_building": { // 도박장: 서쪽 문, 지붕 플랫폼
+      const w = el.w || 6, d = el.d || 6, h = el.h || 3.0;
+      const DW = el.wallColor ?? 0x6a5548;
+      const dwall = (ww, dd, x, z) => { box(ww, h, dd, DW, x, baseY + h / 2, z);
+        addCollider(x, z, ww, dd, baseY + h); };
+      dwall(w + 0.4, 0.4, el.x, el.z + d / 2);
+      dwall(w + 0.4, 0.4, el.x, el.z - d / 2);
+      dwall(0.4, d + 0.4, el.x + w / 2, el.z);
+      const seg = (d - 1.6) / 2;
+      dwall(0.4, seg, el.x - w / 2, el.z - (0.8 + seg / 2)); // 서쪽 벽 (문 틈)
+      dwall(0.4, seg, el.x - w / 2, el.z + (0.8 + seg / 2));
+      const dr = box(w + 1.2, 0.25, d + 1.2, el.roofColor ?? 0x3d2f3a,
+        el.x, baseY + h + 0.35, el.z);
+      dr.rotation.z = 0.1; denRoof.push(dr);
+      addPlatform(el.x, el.z, w + 0.8, d + 0.8, baseY + h + 0.3);
+      if (el.sign) {
+        const dsign = label(el.sign, "#ff9a8a");
+        dsign.position.set(el.x - w / 2 - 0.4, baseY + h - 0.3, el.z);
+        dsign.scale.set(3.0, 0.75, 1); chunkGroup.add(dsign);
+      }
+      box(2.2, 0.9, 1.1, 0x4a6a4a, el.x, baseY + 0.45, el.z);
+      addCollider(el.x, el.z, 2.2, 1.1, baseY + 0.95); // 노름판
+      break;
+    }
+    case "gate": {
+      if (el.style === "yard_gate") { // 마당 대문: 기둥 + 지붕 발판
+        box(0.35, 2.6, 0.35, WOOD, el.x - 2, baseY + 1.3, el.z);
+        box(0.35, 2.6, 0.35, WOOD, el.x + 2, baseY + 1.3, el.z);
+        box(5.2, 0.3, 1.4, 0x4a4a55, el.x, baseY + 2.75, el.z);
+        addPlatform(el.x, el.z, 5.2, 1.4, baseY + 2.9);
+      } else {
+        const g = gateAt(el.x, el.z, baseY, el.sign || loc.name, el.color ?? 0xa03a2a);
+        if (el.rotationY && g) g.rotation.y = el.rotationY;
+      }
+      break;
+    }
+    case "wall": { // 성벽/벽: 충돌 + 윗면 플랫폼 (경공으로 오를 수 있다)
+      const h = el.h || 4.5;
+      const m = box(el.w || 10, h, el.d || 1.2, el.color ?? 0x9a8a76,
+        el.x, baseY + h / 2, el.z);
+      if (el.rotationY) m.rotation.y = el.rotationY;
+      const [cw, cd] = rotatedColliderDims(el.w || 10, el.d || 1.2, el.rotationY || 0);
+      addCollider(el.x, el.z, cw, cd, baseY + h);
+      addPlatform(el.x, el.z, cw, cd, baseY + h);
+      break;
+    }
+    case "fence": { // 낮은 담장: 충돌 + 발판 (A* jumpable, 경공으로 뛰어넘기)
+      const h = el.h || 1.1;
+      const m = box(el.w || 4, h, el.d || 0.35, el.color ?? 0x9a8a72,
+        el.x, baseY + h / 2, el.z);
+      if (el.rotationY) m.rotation.y = el.rotationY;
+      const [cw, cd] = rotatedColliderDims(el.w || 4, el.d || 0.35, el.rotationY || 0);
+      addCollider(el.x, el.z, cw, cd, baseY + h);
+      addPlatform(el.x, el.z, cw, cd, baseY + h);
+      break;
+    }
+    case "table": { // 부술 수 있는 탁자
+      const g = new THREE.Group(); g.position.set(el.x, baseY, el.z); chunkGroup.add(g);
+      const top = box(1.5, 0.1, 1.0, WOOD, 0, 0.78, 0, g);
+      for (const [lx, lz] of [[-0.6, -0.35], [0.6, -0.35], [-0.6, 0.35], [0.6, 0.35]])
+        box(0.1, 0.75, 0.1, 0x5f3f24, lx, 0.38, lz, g);
+      cyl(0.09, 0.11, 0.28, 0xd8d2c4, 0.3, 0.97, 0.1, g);
+      const t = { group: g, top, x: el.x, z: el.z, broken: false, respawnT: 0 };
+      AssetManager.place("table", g);
+      addCollider(el.x, el.z, 1.5, 1.0, baseY + 0.85);
+      addPlatform(el.x, el.z, 1.5, 1.0, baseY + 0.85);
+      S.tables.push(t);
+      break;
+    }
+    case "chest": {
+      const g = new THREE.Group(); g.position.set(el.x, baseY, el.z); chunkGroup.add(g);
+      box(1.1, 0.6, 0.75, 0x8a5a28, 0, 0.3, 0, g);
+      const lid = box(1.15, 0.22, 0.8, 0xa06a30, 0, 0.7, 0, g);
+      box(0.18, 0.3, 0.06, 0xd9b13d, 0, 0.55, 0.4, g);
+      const lb = label("상자", "#ffd75e"); lb.position.set(0, 1.5, 0);
+      lb.userData.keepWithAsset = true; g.add(lb);
+      AssetManager.place("chest", g);
+      addCollider(el.x, el.z, 1.1, 0.75, baseY + 0.85);
+      S.chest = { group: g, lid, x: el.x, z: el.z, looted: false, refillT: 0 };
+      break;
+    }
+    case "stall": { // 노점
+      box(el.w || 2.4, el.h || 0.9, el.d || 1.4, 0x8a6a44, el.x, baseY + (el.h || 0.9) / 2, el.z);
+      addCollider(el.x, el.z, el.w || 2.4, el.d || 1.4, baseY + (el.h || 0.9) + 0.05);
+      const awn = box((el.w || 2.4) + 0.4, 0.1, (el.d || 1.4) + 0.5, 0xb05a3a,
+        el.x, baseY + 2.0, el.z);
+      awn.rotation.x = 0.18;
+      break;
+    }
+    case "canal": { // 운하: 물 평면 + 다리 + 배
+      groundPlane(el.w || 7, el.d || 60, 0x4a7a9a, el.x, el.z, 0.04);
+      box(el.w || 7, 0.3, 2.4, 0xb8a888, el.x, 0.55, el.z - 2);
+      addPlatform(el.x, el.z - 2, el.w || 7, 2.4, 0.7);
+      box(3.2, 0.7, 1.4, 0x7a5230, el.x, 0.35, el.z + 8); // 배
+      cyl(0.06, 0.06, 3.2, 0x5f4630, el.x, 2.0, el.z + 8);
+      break;
+    }
+    case "terrace": { // 산악 테라스: 플랫폼 + 절벽 측면 충돌
+      const h = el.h || 3;
+      box(el.w || 34, h, el.d || 6, el.color ?? 0x8a8a90, el.x, h / 2, el.z).castShadow = false;
+      box(el.w || 34, 0.18, el.d || 6, 0x7fae56, el.x, h + 0.05, el.z).castShadow = false;
+      addPlatform(el.x, el.z, el.w || 34, el.d || 6, h + 0.14);
+      addCollider(el.x, el.z, el.w || 34, el.d || 6, h + 0.14);
+      break;
+    }
+    case "ramp": { // 산길 경사로 + 돌계단
+      const w = el.w || 4.4, d = el.d || 5, axis = el.axis || "z";
+      if (axis === "z") addRamp(el.x - w / 2, el.x + w / 2, el.z - d / 2, el.z + d / 2, "z", el.h0, el.h1);
+      else addRamp(el.x - w / 2, el.x + w / 2, el.z - d / 2, el.z + d / 2, "x", el.h0, el.h1);
+      const len = Math.hypot(d, el.h0 - el.h1);
+      const slab = box(w, 0.25, len, 0xcbb98a, el.x, (el.h0 + el.h1) / 2 - 0.1, el.z);
+      slab.rotation.x = Math.atan2(el.h0 - el.h1, d);
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4;
+        box(w - 0.4, 0.18, 0.9, 0xb8a888, el.x,
+          el.h0 + (el.h1 - el.h0) * t + 0.05, el.z - d / 2 + d * t);
+      }
+      break;
+    }
+    case "arena": { // 연무장 바닥
+      box(el.w || 13, 0.1, el.d || 5, 0xcbb98a, el.x, baseY + 0.06, el.z).castShadow = false;
+      if (el.ring) {
+        const ring = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24),
+          new THREE.MeshBasicMaterial({ color: 0xd94f3d, transparent: true, opacity: 0.35 }));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(el.x, baseY + 0.14, el.z);
+        chunkGroup.add(ring);
+      }
+      break;
+    }
+    case "peak": { // 봉우리
+      const s = el.scale || 8;
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(s, s * 1.9, 7),
+        mat(el.color ?? 0x8a8a90));
+      peak.position.set(el.x, baseY + s * 0.8, el.z); peak.castShadow = true;
+      chunkGroup.add(peak);
+      break;
+    }
+    case "signpost":
+      signpostAt(el.x, el.z, baseY);
+      break;
+    default:
+      console.warn("[hub-layout] 모르는 element kind:", el.kind);
+  }
+}
+function buildHubFromLayout(loc, layout) {
+  S.tables = []; S.chest = null; innRoof = []; denRoof = [];
+  groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
+    layout.ground.x || 0, layout.ground.z || 0);
+  for (const road of layout.roads || []) {
+    const m = box(road.w, 0.06, road.d, road.color ?? 0xcbb98a,
+      road.x, (road.y ?? 0) + 0.03, road.z);
+    m.castShadow = false;
+    if (road.rotationY) m.rotation.y = road.rotationY;
+  }
+  for (const el of layout.elements) buildLayoutElement(el, loc);
+  for (const prop of layout.props || []) {
+    const y = prop.baseY || 0;
+    if (prop.kind === "tree") tree(prop.x, prop.z, y, prop.color ?? 0x4e8a44);
+    else if (prop.kind === "pine") pineAt(prop.x, prop.z, y, !!prop.snow);
+    else if (prop.kind === "bamboo") bamboo(prop.x, prop.z, y);
+    else if (prop.kind === "rock") rockAt(prop.x, prop.z, y, prop.scale || 1, prop.color ?? 0x8a8a90);
+    else if (prop.kind === "lantern") lanternAt(prop.x, prop.z, y, prop.color ?? 0xc23a2a);
+  }
+  // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
+  for (const def of layout.npcs) {
+    const npc = makeNpc(def.id, def.name, def.x, def.z,
+      def.color ?? NPC_COLORS[def.role] ?? 0x9a7a4a, def.line, def.role, def.y || 0);
+    if (def.id === "innkeeper") innkeeper = npc;
+    if (def.id === "merchant") merchant = npc;
+    if (def.role === "hero") {
+      hero = npc; hero.maxHp = 90; if (!S.npcPersist.hero) hero.hp = 90;
+      S.hero = { npc: hero, state: "patrol", wp: 0, timer: 0, loseT: 0,
+        waypoints: layout.patrolWaypoints || [[def.x, def.z]] };
+    }
+    if (def.role === "bandit") {
+      bandit = npc; bandit.aggressor = true;
+      bandit.maxHp = 55; if (!S.npcPersist.bandit) bandit.hp = 55;
+      S.banditEvent = { state: "waiting", timer: 14, witnessed: false, shoveT: 0 };
+    }
+    if (def.role === "revenge") {
+      brother = npc; brother.maxHp = 80;
+      if (!S.npcPersist.brother) brother.hp = 80;
+      if (def.inactive) { brother.active = false; brother.mesh.group.visible = false; }
+    }
+  }
+  S.bounds = { ...layout.bounds };
+  // 거점을 떠났다 돌아와도 객잔 상태 유지 (기존 동작)
+  if (loc.id === "inn_village" && S.innPersist) {
+    const ip = S.innPersist;
+    ip.tablesBroken.forEach((b, i) => { if (b && S.tables[i]) {
+      S.tables[i].broken = true; S.tables[i].respawnT = 25;
+      S.tables[i].group.rotation.z = 0.5; S.tables[i].group.position.y = -0.25; } });
+    if (ip.chestLooted && S.chest) { S.chest.looted = true; S.chest.refillT = 35;
+      S.chest.lid.rotation.x = -0.9; S.chest.lid.position.z = -0.3; }
+    S.banditEvent = ip.banditEvent;
+    if (S.hero && ip.heroState && ip.heroState !== "fight" && ip.heroState !== "warn")
+      S.hero.state = ip.heroState;
+  }
+}
 function buildLocationScene(loc) {
+  const layout = hubLayoutOf(loc.id); // 데이터 기반 거점 (data/hub-layouts.json)
+  if (layout) { buildHubFromLayout(loc, layout); return; }
   switch (loc.template) {
     case "inn": buildInnVillage(); signpostAt(2.5, 18, 0);
       S.bounds = { minX: -26, maxX: 26, minZ: -24, maxZ: 26 }; break;
@@ -1436,14 +1725,17 @@ function loadLocation(id, mode = "travel", approachOffset = null) { // approachO
   const loc = locationById(id);
   if (!loc) return false;
   if (chunkGroup) { saveChunkState(); disposeChunk(chunkGroup); }
+  disposeSurroundings();
   colliders.length = 0; platforms.length = 0; ramps.length = 0;
   S.npcs = []; S.tables = []; S.chest = null; innRoof = []; denRoof = [];
-  S.duel = null; S.fogTint = null; scene.fog.near = 45; scene.fog.far = 110;
+  S.duel = null; S.fogTint = null; scene.fog.near = 55; scene.fog.far = 190; // 외곽 서라운드가 안개 속에서 드러나게
   chunkGroup = new THREE.Group(); scene.add(chunkGroup);
   S.wilderness = null; // 거점 씬 로드 = 야외 종료 (도착 경유 외 직접 로드도 안전하게)
   S.locationId = id;
   if (!S.visited.includes(id)) S.visited.push(id);
   buildLocationScene(loc);
+  buildHubSurroundings(loc); // 경계 밖 야외 풍경을 미리 렌더링 (외곽으로 나갈 때 이어지게)
+  if (scene.fog.far < 140) scene.fog.far = 140; // 밀림/빙궁 안개에서도 외곽이 갑자기 나타나지 않게
   collectOccluders();
   // 이 거점에 남은 흔적 마커 복원
   for (const tr of S.traces)
@@ -1456,7 +1748,11 @@ function loadLocation(id, mode = "travel", approachOffset = null) { // approachO
     const spot = safeSpawnNear(approachOffset.x, approachOffset.z);
     p.pos.set(spot.x, spot.y, spot.z);
   } else {
-    const spawn = (mode === "start" && loc.startSpawn) ? loc.startSpawn : loc.travelPoint;
+    const layout = hubLayoutOf(id);
+    const spawn = (mode === "start" && layout && layout.spawnPoints && layout.spawnPoints.start)
+      ? layout.spawnPoints.start
+      : (mode === "start" && loc.startSpawn) ? loc.startSpawn
+      : (layout && layout.travelPoint) ? layout.travelPoint : loc.travelPoint;
     p.pos.set(spawn.x, 0, spawn.z);
     p.pos.y = groundHeight(spawn.x, spawn.z, 99);
     if (p.pos.y > 20) p.pos.y = 0; // 지붕 플랫폼 오인 방지 (스폰 지점은 지면/테라스)
@@ -1724,30 +2020,41 @@ function hashRand(cx, cz, salt) { // 결정적 절차 생성 (같은 청크는 �
   let seed = (cx * 374761393 + cz * 668265263 + salt * 2246822519) >>> 0;
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 }
-function buildWildChunk(cx, cz) {
-  const w = S.wilderness;
+function buildWildChunk(cx, cz, ctx = null) {
+  // ctx: 거점 외곽 서라운드용 {worldX0, worldZ0, parent, visualOnly, groundY}.
+  // 없으면 야외 스트리밍 청크. 같은 월드 청크 좌표+결정적 해시라
+  // 거점 안에서 보던 외곽 풍경과 경계를 나간 뒤 야외 풍경이 같은 자리에서 이어진다.
+  const originX = ctx ? ctx.worldX0 : S.wilderness.worldX0;
+  const originZ = ctx ? ctx.worldZ0 : S.wilderness.worldZ0;
+  const gy = ctx && ctx.groundY ? ctx.groundY : 0; // 서라운드는 거점 지면 아래 살짝 깔아 z-파이팅 방지
   const centerWorldX = cx * CHUNK + CHUNK / 2, centerWorldZ = cz * CHUNK + CHUNK / 2;
   const info = terrainAtWorld(centerWorldX, centerWorldZ);
   const pal = TERRAIN_PALETTE[info.terrain];
-  const group = new THREE.Group(); chunkGroup.add(group);
+  const group = new THREE.Group();
+  (ctx && ctx.parent ? ctx.parent : chunkGroup).add(group);
   const savedChunk = chunkGroup; chunkGroup = group; // box/cyl/tree 등이 이 청크에 붙게
   const collBefore = colliders.length;
-  // 로컬 좌표: 월드 좌표에서 야외 원점(worldX0/worldZ0)을 뺀 값. 플레이어 로컬 pos와 일치.
-  const lx = centerWorldX - w.worldX0, lz = centerWorldZ - w.worldZ0;
+  const platBefore = platforms.length;
+  // 로컬 좌표: 월드 좌표에서 원점(worldX0/worldZ0)을 뺀 값. 플레이어 로컬 pos와 일치.
+  const lx = centerWorldX - originX, lz = centerWorldZ - originZ;
   const g = new THREE.Mesh(new THREE.PlaneGeometry(CHUNK + 0.4, CHUNK + 0.4), mat(pal.ground));
-  g.rotation.x = -Math.PI / 2; g.position.set(lx, 0, lz); g.receiveShadow = true; group.add(g);
+  g.rotation.x = -Math.PI / 2; g.position.set(lx, gy, lz); g.receiveShadow = true; group.add(g);
   const rand = hashRand(cx, cz, 7);
   // 거점 프리뷰가 서는 자리(반경 40m)에는 소품을 심지 않는다 (건물 안에 나무/바위가 박히지 않게)
   const nearHub = GEOGRAPHY.hubs.some((h) => {
     const hw = worldFromLonLat(h.lon, h.lat);
     return Math.hypot(hw.x - centerWorldX, hw.z - centerWorldZ) < 40;
   });
+  const insideHubArea = (x, z) => GEOGRAPHY.hubs.some((h) => {
+    const hw = worldFromLonLat(h.lon, h.lat);
+    return Math.hypot(hw.x - (x + originX), hw.z - (z + originZ)) < 34;
+  });
   // 길: 거점 간 길 그래프 직선에 가까운 청크에는 관도를 깐다 (방향을 따라가기 쉽게)
   for (const r of WORLD_ROUTES) {
     const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
     if (distToSeg(centerWorldX, centerWorldZ, a.x, a.z, b.x, b.z) < CHUNK * 0.72) {
       const ang = Math.atan2(b.x - a.x, b.z - a.z);
-      const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, 0.035, lz);
+      const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, gy + 0.035, lz);
       road.rotation.y = ang; road.castShadow = false;
       break;
     }
@@ -1760,37 +2067,86 @@ function buildWildChunk(cx, cz) {
       near = distToSeg(centerWorldX, centerWorldZ, pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z) < CHUNK * 0.6;
     if (near) {
       const water = new THREE.Mesh(new THREE.PlaneGeometry(9, CHUNK + 2), mat(0x3e6a8a));
-      water.rotation.x = -Math.PI / 2; water.position.set(lx + 11, 0.05, lz); group.add(water);
+      water.rotation.x = -Math.PI / 2; water.position.set(lx + 11, gy + 0.05, lz); group.add(water);
       break;
     }
   }
-  // 지형 타입별 풍경 소품
+  // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
   const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
   for (let i = 0; i < props; i++) {
     const x = lx + (rand() - 0.5) * (CHUNK - 4), z = lz + (rand() - 0.5) * (CHUNK - 4), r = rand();
-    if (Math.hypot(x - S.player.pos.x, z - S.player.pos.z) < 3) continue;
+    if (insideHubArea(x, z)) continue; // 거점 씬 건물과 겹치는 자리에는 심지 않는다
     if (info.terrain === "mountain" && r < 0.3) {
       const s2 = 4 + rand() * 6;
-      // 봉우리 충돌 반경이 커서 플레이어 위에 겹쳐 생성되면 밀려나며 막힌다
-      if (Math.hypot(x - S.player.pos.x, z - S.player.pos.z) < s2 * 0.75 + 2) continue;
       const peak = new THREE.Mesh(new THREE.ConeGeometry(s2, s2 * 1.9, 7), mat(0x8a8a90));
-      peak.position.set(x, s2 * 0.8, z); peak.castShadow = true; group.add(peak);
+      peak.position.set(x, gy + s2 * 0.8, z); peak.castShadow = true; group.add(peak);
       addCollider(x, z, s2 * 0.9, s2 * 0.9, s2 * 1.6);
-    } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, 0, true);
-    else if (info.terrain === "jungle" && r < 0.8) tree(x, z, 0, pal.leaf);
-    else if (info.terrain === "desert" && r < 0.5) rockAt(x, z, 0, 0.8 + rand(), 0xc8a878);
-    else if (info.terrain === "water" && r < 0.3) bamboo(x, z);
-    else if (r < 0.5) tree(x, z, 0, pal.leaf);
-    else if (r < 0.68) pineAt(x, z);
-    else if (r < 0.85) rockAt(x, z, 0, 0.8 + rand() * 0.9);
-    else lanternAt(x, z);
+    } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, gy, true);
+    else if (info.terrain === "jungle" && r < 0.8) tree(x, z, gy, pal.leaf);
+    else if (info.terrain === "desert" && r < 0.5) rockAt(x, z, gy, 0.8 + rand(), 0xc8a878);
+    else if (info.terrain === "water" && r < 0.3) bamboo(x, z, gy);
+    else if (r < 0.5) tree(x, z, gy, pal.leaf);
+    else if (r < 0.68) pineAt(x, z, gy);
+    else if (r < 0.85) rockAt(x, z, gy, 0.8 + rand() * 0.9);
+    else lanternAt(x, z, gy);
   }
   // 길가 객잔/폐사찰 (탐색 포인트, 드물게)
   if (!nearHub && rand() < 0.06 && info.terrain !== "desert" && info.terrain !== "snow")
-    building(lx - 10, lz, 7, 5, 3.2, 0, 0xe8dcc0, 0x4a4a55, rand() < 0.5 ? "길가 객잔" : "폐사찰");
+    building(lx - 10, lz, 7, 5, 3.2, gy, 0xe8dcc0, 0x4a4a55, rand() < 0.5 ? "길가 객잔" : "폐사찰");
   const myColliders = colliders.splice(collBefore); // 청크 언로드 시 함께 제거
+  const myPlatforms = platforms.splice(platBefore);
   chunkGroup = savedChunk;
-  return { group, colliders: myColliders, terrain: info.terrain };
+  // 서라운드(visualOnly)는 충돌을 등록하지 않는다. 경계를 나가면 야외 청크가
+  // 같은 자리에서 충돌 포함해 다시 구성된다.
+  return { group, colliders: ctx && ctx.visualOnly ? [] : myColliders,
+    platforms: ctx && ctx.visualOnly ? [] : myPlatforms, terrain: info.terrain };
+}
+
+// ---------- 거점 외곽 서라운드 (2026-12-27 피드백) ----------
+// "거점 안에서 외곽쪽으로 갈때도 외곽이 없다가 갑자기 나타나"
+// 거점 씬 안에 있을 때도 경계 밖 야외 지형·소품을 일정 거리까지 렌더링해,
+// 외곽으로 걸어 나갈 때 풍경이 이어지게 한다. 야외→거점 프리뷰의 반대 방향.
+// 같은 월드 청크 좌표·결정적 해시로 만들어 경계 전환 시 같은 풍경이 이어진다.
+let surroundGroup = null;
+let surroundChunks = new Map(); // "cx,cz" -> chunk (시각 전용, 충돌 없음)
+let surroundInfo = null; // {hubId, chunks, previews} 검증/디버그용
+const SURROUND_CHUNK_RADIUS = 3; // 36m 타일 7x7 (거점 중심 ±~126m)
+function disposeSurroundings() {
+  if (surroundGroup) disposeChunk(surroundGroup);
+  surroundGroup = null;
+  surroundChunks = new Map();
+  surroundInfo = null;
+}
+function buildHubSurroundings(loc) {
+  disposeSurroundings();
+  const hub = hubWorldPos(loc.id);
+  if (!hub) return;
+  surroundGroup = new THREE.Group();
+  surroundGroup.userData.hubSurroundings = loc.id;
+  scene.add(surroundGroup);
+  const pcx = Math.floor(hub.x / CHUNK), pcz = Math.floor(hub.z / CHUNK);
+  const ctx = { worldX0: hub.x, worldZ0: hub.z, parent: surroundGroup,
+    visualOnly: true, groundY: -0.06 };
+  for (let dx = -SURROUND_CHUNK_RADIUS; dx <= SURROUND_CHUNK_RADIUS; dx++)
+    for (let dz = -SURROUND_CHUNK_RADIUS; dz <= SURROUND_CHUNK_RADIUS; dz++) {
+      const cx = pcx + dx, cz = pcz + dz;
+      surroundChunks.set(cx + "," + cz, buildWildChunk(cx, cz, ctx));
+    }
+  // 가까운 이웃 거점은 프리뷰 실루엣으로 미리 보인다 (예: 낙양에서 개방 분타)
+  let previews = 0;
+  for (const h of GEOGRAPHY.hubs) {
+    if (h.id === loc.id) continue;
+    const hw = worldFromLonLat(h.lon, h.lat);
+    const dist = Math.hypot(hw.x - hub.x, hw.z - hub.z);
+    if (dist > HUB_PREVIEW_RADIUS) continue;
+    const other = locationById(h.id);
+    if (!other) continue;
+    const group = buildHubPreview(other);
+    group.position.set(hw.x - hub.x, 0, hw.z - hub.z);
+    surroundGroup.add(group);
+    previews++;
+  }
+  surroundInfo = { hubId: loc.id, chunks: surroundChunks.size, previews };
 }
 function updateWildChunks() { // 플레이어 주변 청크만 로드, 먼 청크는 언로드 (스트리밍)
   const w = S.wilderness;
@@ -1810,9 +2166,12 @@ function updateWildChunks() { // 플레이어 주변 청크만 로드, 먼 청�
     disposeChunk(ch.group);
     wildChunks.delete(key);
   }
-  // 충돌은 살아 있는 청크 것만
-  colliders.length = 0;
-  for (const ch of wildChunks.values()) colliders.push(...ch.colliders);
+  // 충돌/플랫폼은 살아 있는 청크 것만
+  colliders.length = 0; platforms.length = 0;
+  for (const ch of wildChunks.values()) {
+    colliders.push(...ch.colliders);
+    if (ch.platforms) platforms.push(...ch.platforms);
+  }
   collectOccluders();
 }
 
@@ -2001,6 +2360,7 @@ function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 (코어
   // 출발 거점 프리뷰가 방금 있던 자리(로컬 0,0)에 그대로 서서, 씬이 갑자기 바뀌지 않는다.
   const worldX = hub.x + p.pos.x, worldZ = hub.z + p.pos.z;
   if (chunkGroup) { saveChunkState(); disposeChunk(chunkGroup); }
+  disposeSurroundings(); // 야외 청크가 같은 월드 좌표·해시로 같은 풍경을 이어받는다
   colliders.length = 0; platforms.length = 0; ramps.length = 0;
   S.npcs = []; S.tables = []; S.chest = null; innRoof = []; denRoof = [];
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
@@ -2937,6 +3297,245 @@ function resolveBanditEvent(intervened) {
   checkTitleChange();
 }
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
+
+// ---------- 격자 A* 길찾기 (코어 pathfinding.ts 미러, 2026-12-27) ----------
+// 벽을 직선으로만 쫓아와 걸리던 추격 NPC가, 충돌체 격자(0=이동 가능, 1=벽)에서
+// A* 경로를 찾아 벽을 돌아온다. 낮은 담장(1.1m)은 jump 웨이포인트로 뛰어넘고,
+// 테라스 절벽은 오르지 못하며 경사로로 올라간다.
+const NAV_CELL_SIZE = 1, NAV_AGENT_RADIUS = 0.42;
+const NAV_JUMP_HEIGHT = 1.3, NAV_STEP_HEIGHT = 0.55;
+const NAV_MAX_STEP_UP = 0.65, NAV_MAX_DROP = 5;
+let navGrid = null, navBuiltTick = -1e9, navSceneKey = "";
+function navGroundYAt(x, z) {
+  let g = 0;
+  for (const p of platforms) {
+    if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
+    const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
+    const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 &&
+      x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
+    if (p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
+  }
+  for (const r of ramps) {
+    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    const t = r.axis === "z" ? (z - r.minZ) / (r.maxZ - r.minZ)
+                             : (x - r.minX) / (r.maxX - r.minX);
+    g = Math.max(g, r.h0 + (r.h1 - r.h0) * Math.min(1, Math.max(0, t)));
+  }
+  return g;
+}
+function buildNavGrid() {
+  const b = S.wilderness
+    ? { minX: S.player.pos.x - 45, maxX: S.player.pos.x + 45,
+        minZ: S.player.pos.z - 45, maxZ: S.player.pos.z + 45 }
+    : { minX: S.bounds.minX - 2, maxX: S.bounds.maxX + 2,
+        minZ: S.bounds.minZ - 2, maxZ: S.bounds.maxZ + 2 };
+  const width = Math.max(1, Math.floor((b.maxX - b.minX) / NAV_CELL_SIZE) + 1);
+  const height = Math.max(1, Math.floor((b.maxZ - b.minZ) / NAV_CELL_SIZE) + 1);
+  const grid = { cellSize: NAV_CELL_SIZE, originX: b.minX, originZ: b.minZ, width, height,
+    blocked: new Uint8Array(width * height), jumpable: new Uint8Array(width * height),
+    groundY: new Float32Array(width * height) };
+  for (let cz = 0; cz < height; cz++) for (let cx = 0; cx < width; cx++) {
+    const x = grid.originX + cx * NAV_CELL_SIZE, z = grid.originZ + cz * NAV_CELL_SIZE;
+    const idx = cz * width + cx;
+    const gy = navGroundYAt(x, z);
+    grid.groundY[idx] = gy;
+    let blocked = false, jumpable = false;
+    for (const c of colliders) {
+      if (x < c.minX - NAV_AGENT_RADIUS || x > c.maxX + NAV_AGENT_RADIUS ||
+          z < c.minZ - NAV_AGENT_RADIUS || z > c.maxZ + NAV_AGENT_RADIUS) continue;
+      const rise = c.top - gy;
+      if (rise <= NAV_STEP_HEIGHT) continue;
+      if (rise <= NAV_JUMP_HEIGHT) { jumpable = true; continue; }
+      blocked = true; break;
+    }
+    grid.blocked[idx] = blocked ? 1 : 0;
+    grid.jumpable[idx] = !blocked && jumpable ? 1 : 0;
+  }
+  return grid;
+}
+function getNavGrid() {
+  const key = S.wilderness ? "wild" : S.locationId;
+  if (!navGrid || navSceneKey !== key || S.tick - navBuiltTick > 15) {
+    navGrid = buildNavGrid();
+    navBuiltTick = S.tick;
+    navSceneKey = key;
+  }
+  return navGrid;
+}
+function navLineClear(x0, z0, x1, z1, feetY) {
+  const dist = Math.hypot(x1 - x0, z1 - z0);
+  const steps = Math.max(1, Math.ceil(dist / 0.4));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+    for (const c of colliders) {
+      if (feetY >= c.top - NAV_STEP_HEIGHT) continue;
+      if (x > c.minX - NAV_AGENT_RADIUS && x < c.maxX + NAV_AGENT_RADIUS &&
+          z > c.minZ - NAV_AGENT_RADIUS && z < c.maxZ + NAV_AGENT_RADIUS) return false;
+    }
+  }
+  return true;
+}
+function findPathAStar(grid, start, goal) {
+  const { width, height } = grid;
+  const passable = (cx, cz) => cx >= 0 && cz >= 0 && cx < width && cz < height &&
+    !grid.blocked[cz * width + cx];
+  const cellOf = (x, z) => ({
+    cx: Math.max(0, Math.min(width - 1, Math.round((x - grid.originX) / grid.cellSize))),
+    cz: Math.max(0, Math.min(height - 1, Math.round((z - grid.originZ) / grid.cellSize))),
+  });
+  const nearestPassable = (cx, cz) => {
+    if (passable(cx, cz)) return { cx, cz };
+    for (let r = 1; r <= Math.max(width, height); r++)
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        if (passable(cx + dx, cz + dz)) return { cx: cx + dx, cz: cz + dz };
+      }
+    return null;
+  };
+  const s0 = cellOf(start.x, start.z), g0 = cellOf(goal.x, goal.z);
+  const s = nearestPassable(s0.cx, s0.cz), g = nearestPassable(g0.cx, g0.cz);
+  if (!s || !g) return null;
+  const startIdx = s.cz * width + s.cx, goalIdx = g.cz * width + g.cx;
+  if (startIdx === goalIdx)
+    return [{ x: goal.x, z: goal.z, y: grid.groundY[goalIdx], jump: false }];
+  const size = width * height;
+  const gScore = new Float64Array(size).fill(Infinity);
+  const cameFrom = new Int32Array(size).fill(-1);
+  const closed = new Uint8Array(size);
+  const heapIdx = [], heapF = [];
+  const heapPush = (idx, f) => {
+    heapIdx.push(idx); heapF.push(f);
+    let i = heapIdx.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (heapF[parent] <= heapF[i]) break;
+      [heapIdx[parent], heapIdx[i]] = [heapIdx[i], heapIdx[parent]];
+      [heapF[parent], heapF[i]] = [heapF[i], heapF[parent]];
+      i = parent;
+    }
+  };
+  const heapPop = () => {
+    const top = heapIdx[0];
+    const lastIdx = heapIdx.pop(), lastF = heapF.pop();
+    if (heapIdx.length) {
+      heapIdx[0] = lastIdx; heapF[0] = lastF;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1, r = l + 1;
+        let smallest = i;
+        if (l < heapIdx.length && heapF[l] < heapF[smallest]) smallest = l;
+        if (r < heapIdx.length && heapF[r] < heapF[smallest]) smallest = r;
+        if (smallest === i) break;
+        [heapIdx[smallest], heapIdx[i]] = [heapIdx[i], heapIdx[smallest]];
+        [heapF[smallest], heapF[i]] = [heapF[i], heapF[smallest]];
+        i = smallest;
+      }
+    }
+    return top;
+  };
+  const heuristic = (cx, cz) => {
+    const dx = Math.abs(cx - g.cx), dz = Math.abs(cz - g.cz);
+    return (Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz)) * grid.cellSize;
+  };
+  const DIRS = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],
+    [1,1,Math.SQRT2],[1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2]];
+  gScore[startIdx] = 0;
+  heapPush(startIdx, heuristic(s.cx, s.cz));
+  let found = false;
+  while (heapIdx.length) {
+    const cur = heapPop();
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+    if (cur === goalIdx) { found = true; break; }
+    const cx = cur % width, cz = Math.floor(cur / width);
+    const curY = grid.groundY[cur];
+    for (const [dx, dz, mult] of DIRS) {
+      const nx = cx + dx, nz = cz + dz;
+      if (!passable(nx, nz)) continue;
+      if (dx !== 0 && dz !== 0 && (!passable(cx + dx, cz) || !passable(cx, cz + dz))) continue;
+      const nIdx = nz * width + nx;
+      if (closed[nIdx]) continue;
+      const dy = grid.groundY[nIdx] - curY;
+      if (dy > NAV_MAX_STEP_UP || dy < -NAV_MAX_DROP) continue;
+      let cost = mult * grid.cellSize;
+      if (grid.jumpable[nIdx]) cost += 2.5;
+      if (dy > 0.05) cost += dy * 0.6;
+      const tentative = gScore[cur] + cost;
+      if (tentative < gScore[nIdx]) {
+        gScore[nIdx] = tentative;
+        cameFrom[nIdx] = cur;
+        heapPush(nIdx, tentative + heuristic(nx, nz));
+      }
+    }
+  }
+  if (!found) return null;
+  const cells = [];
+  for (let cur = goalIdx; cur !== -1; cur = cameFrom[cur]) cells.push(cur);
+  cells.reverse();
+  const waypoints = [];
+  for (let i = 1; i < cells.length; i++) {
+    const idx = cells[i], prev = cells[i - 1];
+    const cx = idx % width, cz = Math.floor(idx / width);
+    const px = prev % width, pz = Math.floor(prev / width);
+    const isLast = i === cells.length - 1;
+    const jump = !!grid.jumpable[idx];
+    let dirChanged = isLast;
+    if (!isLast) {
+      const next = cells[i + 1];
+      dirChanged = (next % width) - cx !== cx - px ||
+        Math.floor(next / width) - cz !== cz - pz;
+    }
+    if (dirChanged || jump || grid.jumpable[prev])
+      waypoints.push({ x: grid.originX + cx * grid.cellSize,
+        z: grid.originZ + cz * grid.cellSize, y: grid.groundY[idx], jump });
+  }
+  if (!waypoints.length)
+    waypoints.push({ x: goal.x, z: goal.z, y: grid.groundY[goalIdx], jump: false });
+  else if (g.cx === g0.cx && g.cz === g0.cz) {
+    const last = waypoints[waypoints.length - 1];
+    last.x = goal.x; last.z = goal.z;
+  }
+  return waypoints;
+}
+// NPC를 목표 지점까지 이동: 직선이 뚫렸으면 직행, 막혔으면 A* 경로를 따라간다.
+// jump 웨이포인트에서는 경공으로 뛰어넘는 연출(jumpT)을 한다.
+function moveNpcToward(n, tx, tz, speed, dt) {
+  const dx = tx - n.pos.x, dz = tz - n.pos.z;
+  const dist = Math.hypot(dx, dz);
+  if (n.jumpT > 0) n.jumpT = Math.max(0, n.jumpT - dt);
+  if (dist < 0.25) { n.path = null; return dist; }
+  let mx = dx, mz = dz;
+  if (!navLineClear(n.pos.x, n.pos.z, tx, tz, n.pos.y)) {
+    const targetMoved = !n.path || Math.hypot(tx - n.pathTx, tz - n.pathTz) > 2.5;
+    n.repathT = (n.repathT || 0) - dt;
+    if (targetMoved || n.repathT <= 0) {
+      n.path = findPathAStar(getNavGrid(), n.pos, { x: tx, z: tz });
+      n.pathI = 0; n.pathTx = tx; n.pathTz = tz; n.repathT = 1.2;
+    }
+    if (n.path && n.path.length) {
+      while (n.pathI < n.path.length - 1 &&
+             Math.hypot(n.path[n.pathI].x - n.pos.x, n.path[n.pathI].z - n.pos.z) < 0.55)
+        n.pathI++;
+      const wp = n.path[Math.min(n.pathI, n.path.length - 1)];
+      mx = wp.x - n.pos.x; mz = wp.z - n.pos.z;
+      if (wp.jump && Math.hypot(mx, mz) < 1.4 && !(n.jumpT > 0)) n.jumpT = 0.45;
+    }
+  } else {
+    n.path = null;
+  }
+  const len = Math.hypot(mx, mz);
+  if (len > 0.05) {
+    n.pos.x += mx / len * speed * dt;
+    n.pos.z += mz / len * speed * dt;
+    resolveColliders(n.pos, NAV_AGENT_RADIUS, n.pos.y + (n.jumpT > 0 ? 1.2 : 0));
+    n.mesh.group.rotation.y = Math.atan2(mx, mz);
+  }
+  const gy = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+  const jumpOffset = n.jumpT > 0 ? Math.sin((0.45 - n.jumpT) / 0.45 * Math.PI) * 1.25 : 0;
+  n.pos.y = gy + jumpOffset;
+  return dist;
+}
+
 function step(dt) {
   const p = S.player;
   if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting)) return; // 소속 선택 전/지도/사건 선택 중 정지
@@ -3069,15 +3668,19 @@ function step(dt) {
       dest = n.target;
     }
     if (dest) {
-      const d = dest.clone().sub(n.pos); d.y = 0;
-      if (d.length() > 0.2) {
-        d.normalize();
-        n.pos.addScaledVector(d, speed * dt);
-        resolveColliders(n.pos, 0.42, n.pos.y);
-        n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
+      if (n.fleeT > 0) { // 도망은 직선으로 (길 찾으며 도망치면 어색하다)
+        const d = dest.clone().sub(n.pos); d.y = 0;
+        if (d.length() > 0.2) {
+          d.normalize();
+          n.pos.addScaledVector(d, speed * dt);
+          resolveColliders(n.pos, 0.42, n.pos.y);
+          n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
+        }
+        n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+      } else {
+        moveNpcToward(n, dest.x, dest.z, speed, dt); // 벽을 돌아 배회
       }
     }
-    n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55); // 테라스/부두 지면 따라가기
     n.mesh.group.position.copy(n.pos);
     n.mesh.armR.rotation.x = n.swingT > 0 ? -2.2 * Math.sin(n.swingT / 0.3 * Math.PI) : 0;
   }
@@ -3086,15 +3689,7 @@ function step(dt) {
   if (!S.wilderness && S.locationId === "inn_village" && hero && !hero.dead && !hero.downed) {
     const h = S.hero, n = hero;
     const distP = n.pos.distanceTo(p.pos);
-    const moveToward = (tx, tz, speed) => {
-      const d = new THREE.Vector3(tx - n.pos.x, 0, tz - n.pos.z);
-      if (d.length() > 0.3) {
-        d.normalize();
-        n.pos.addScaledVector(d, speed * dt);
-        resolveColliders(n.pos, 0.42, 0);
-        n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
-      }
-    };
+    const moveToward = (tx, tz, speed) => moveNpcToward(n, tx, tz, speed, dt); // A* 추격
     if (h.state === "patrol") {
       const [wx, wz] = h.waypoints[h.wp];
       moveToward(wx, wz, 1.6);
@@ -3143,10 +3738,7 @@ function step(dt) {
     } else if (ev.state === "active") {
       const d = merchant.pos.clone().sub(n.pos); d.y = 0;
       if (d.length() > 1.4) {
-        d.normalize();
-        n.pos.addScaledVector(d, 2.4 * dt);
-        resolveColliders(n.pos, 0.42, 0);
-        n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
+        moveNpcToward(n, merchant.pos.x, merchant.pos.z, 2.4, dt);
       } else {
         ev.shoveT -= dt;
         if (ev.shoveT <= 0) { ev.shoveT = 2.5; n.swingT = 0.3; toast("도적: “돈 내놔!” 행상인: “살려주시오!”", 1800); }
@@ -3170,10 +3762,9 @@ function step(dt) {
   {
     const combatMove = (n, speed, dmg) => {
       const d = p.pos.clone().sub(n.pos); d.y = 0;
-      if (d.length() > 1.6) {
-        d.normalize(); n.pos.addScaledVector(d, speed * dt);
-        resolveColliders(n.pos, 0.42, 0);
-        n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
+      // 벽 뒤 플레이어는 A*로 돌아서 쫓아온다. 가까워도 벽이 막으면 공격하지 않는다.
+      if (d.length() > 1.6 || !navLineClear(n.pos.x, n.pos.z, p.pos.x, p.pos.z, n.pos.y)) {
+        moveNpcToward(n, p.pos.x, p.pos.z, speed, dt);
       } else if (n.attackCd <= 0 && !p.downed) {
         n.attackCd = 1.1; n.swingT = 0.3;
         if (!n.provokedByPlayer && !(S.duel && S.duel.opponent === n)) n.aggressor = true; // 먼저 공격한 자

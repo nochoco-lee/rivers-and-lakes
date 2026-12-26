@@ -735,3 +735,110 @@ test("방향 이동 연속성: 경계를 나간 위치 그대로 야외에 서�
   assert.equal(arrived, "inn_village");
   assert.equal(s.inWilderness, false);
 });
+
+import { buildNavGrid, findPath, lineClear, navGridFromStrings, NAV_JUMP_HEIGHT } from "../src/core/pathfinding.ts";
+import { validateHubLayouts, hubLayoutById } from "../src/core/hub-layout.ts";
+
+test("A* 길찾기: 벽을 돌아서 추격한다 (사용자 예시 격자)", () => {
+  // 0=이동 가능, 1=벽. 적 (행0,열0) → 플레이어 (행2,열0): 가운데 벽 행을 돌아가야 한다
+  const grid = navGridFromStrings([
+    "00000",
+    "11101",
+    "00000",
+  ]);
+  const path = findPath(grid, { x: 0, z: 0 }, { x: 0, z: 2 });
+  assert.ok(path, "경로가 있어야 한다");
+  assert.ok(path!.length >= 2, "직선이 아니라 돌아가는 경로");
+  const last = path![path!.length - 1];
+  assert.equal(last.x, 0); assert.equal(last.z, 2);
+  // 경로가 벽 셀(1행 x=0..2,4)을 지나지 않는다
+  for (const wp of path!) assert.ok(!(wp.z === 1 && wp.x !== 3), `벽 통과: ${wp.x},${wp.z}`);
+  // 틈(x=3)을 지난다
+  assert.ok(path!.some((wp) => wp.x === 3), "벽의 틈을 통과해야 한다");
+});
+
+test("A* 길찾기: 완전히 막히면 null, 목표가 벽 안이면 근처까지", () => {
+  const grid = navGridFromStrings([
+    "000",
+    "111",
+    "000",
+  ]);
+  assert.equal(findPath(grid, { x: 0, z: 0 }, { x: 0, z: 2 }), null);
+  // 목표 셀이 벽이면 가장 가까운 빈 셀까지는 간다 (벽 뒤 플레이어 추격)
+  const path = findPath(grid, { x: 0, z: 0 }, { x: 1, z: 1 });
+  assert.ok(path && path.length >= 1);
+});
+
+test("A* 길찾기: 낮은 담장은 뛰어넘고, 높은 성벽은 돌아간다", () => {
+  // 담장 1.1m (jumpable) vs 성벽 4.5m (blocked)
+  const fence = [{ minX: -0.2, maxX: 0.2, minZ: -5, maxZ: 5, top: 1.1 }];
+  const gridF = buildNavGrid(fence, [], [], { minX: -5, maxX: 5, minZ: -7, maxZ: 7 });
+  const pathF = findPath(gridF, { x: -3, z: 0 }, { x: 3, z: 0 });
+  assert.ok(pathF, "담장은 넘어갈 수 있어야 한다");
+  assert.ok(pathF!.some((wp) => wp.jump), "jump 웨이포인트가 있어야 한다");
+  assert.ok(1.1 <= NAV_JUMP_HEIGHT);
+  // 점프 금지면 담장도 돌아가거나(끝이 열려 있음) 막힌다 — 여기선 끝으로 돌아간다
+  const pathNoJump = findPath(gridF, { x: -3, z: 0 }, { x: 3, z: 0 }, { allowJump: false });
+  assert.ok(pathNoJump && !pathNoJump.some((wp) => wp.jump));
+
+  const wall = [{ minX: -0.6, maxX: 0.6, minZ: -5, maxZ: 3, top: 4.5 }];
+  const gridW = buildNavGrid(wall, [], [], { minX: -5, maxX: 5, minZ: -5, maxZ: 5 });
+  const pathW = findPath(gridW, { x: -3, z: 0 }, { x: 3, z: 0 });
+  assert.ok(pathW, "성벽은 끝으로 돌아갈 수 있어야 한다");
+  assert.ok(pathW!.some((wp) => wp.z > 3), "성벽 끝(z>3)을 돌아야 한다");
+  assert.ok(!pathW!.some((wp) => wp.jump), "성벽은 뛰어넘지 않는다");
+});
+
+test("A* 길찾기: 테라스 절벽은 오르지 못하고 경사로로 올라간다", () => {
+  // 테라스(높이 3, z<0) + 경사로(x 2..4, z 0..5, 3→0)
+  const platforms = [{ minX: -10, maxX: 10, minZ: -10, maxZ: 0, top: 3.14 }];
+  const colliders = [{ minX: -10, maxX: 10, minZ: -10, maxZ: 0, top: 3.14 }]; // 절벽 측면
+  const ramps = [{ minX: 2, maxX: 4, minZ: 0, maxZ: 5, axis: "z" as const, h0: 3.14, h1: 0 }];
+  const grid = buildNavGrid(colliders, platforms, ramps, { minX: -10, maxX: 10, minZ: -10, maxZ: 10 });
+  const path = findPath(grid, { x: -5, z: 6 }, { x: -5, z: -5 });
+  assert.ok(path, "경사로를 통해 테라스에 오를 수 있어야 한다");
+  // 경사로 구간(x 2..4)을 지난다
+  assert.ok(path!.some((wp) => wp.x >= 1 && wp.x <= 5 && wp.z >= 0 && wp.z <= 5),
+    `경사로 통과 필요: ${JSON.stringify(path)}`);
+  // 높이 차가 한 번에 크게 뛰지 않는다 (절벽 등반 없음)
+  let prevY = 0;
+  for (const wp of path!) { assert.ok(wp.y - prevY <= 3.2); prevY = wp.y; }
+});
+
+test("A* 길찾기: 직선 가시성(lineClear) 판정", () => {
+  const wall = [{ minX: -0.2, maxX: 0.2, minZ: -5, maxZ: 5, top: 3.2 }];
+  assert.equal(lineClear(wall, -3, 0, 3, 0, 0), false); // 벽이 가로막음
+  assert.equal(lineClear(wall, -3, 0, -1, 0, 0), true); // 벽 앞까지는 직행
+  assert.equal(lineClear(wall, -3, 0, 3, 0, 3.6), true); // 지붕 위에서는 통과
+});
+
+test("거점 레이아웃 데이터: hub-layouts.json 검증과 3곳 데이터화", async () => {
+  const { readFileSync } = await import("node:fs");
+  const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+  const worldmap = JSON.parse(readFileSync(new URL("../data/worldmap.json", import.meta.url), "utf8"));
+  const knownIds = worldmap.locations.map((l: { id: string }) => l.id);
+  assert.deepEqual(validateHubLayouts(data, knownIds), []);
+  for (const id of ["inn_village", "huashan", "hangzhou"]) {
+    const layout = hubLayoutById(data, id);
+    assert.ok(layout, `${id} 레이아웃이 있어야 한다`);
+    assert.ok(layout!.elements.length >= 8, `${id} 건물/요소 배치`);
+    assert.ok(layout!.npcs.length >= 3, `${id} NPC 배치`);
+    assert.ok(layout!.travelPoint, `${id} 역참 위치`);
+    assert.ok(layout!.bounds.minX < layout!.bounds.maxX);
+  }
+  // 객잔 마을: 순찰 경로와 특수 NPC(협객/도적/복수자)가 데이터에 있다
+  const inn = hubLayoutById(data, "inn_village")!;
+  assert.ok(inn.patrolWaypoints && inn.patrolWaypoints.length >= 4);
+  assert.ok(inn.npcs.some((n) => n.role === "hero"));
+  assert.ok(inn.npcs.some((n) => n.role === "bandit"));
+  assert.ok(inn.elements.some((e) => e.kind === "inn_building"));
+  assert.ok(inn.elements.some((e) => e.kind === "table"));
+  // 화산파: 테라스+경사로가 데이터에 있다
+  const hua = hubLayoutById(data, "huashan")!;
+  assert.ok(hua.elements.filter((e) => e.kind === "terrace").length >= 4);
+  assert.ok(hua.elements.filter((e) => e.kind === "ramp").length >= 4);
+  // 깨진 데이터는 명시적으로 실패한다
+  const broken = JSON.parse(JSON.stringify(data));
+  broken.layouts[0].elements.push({ kind: "castle", x: 0, z: 0 });
+  assert.ok(validateHubLayouts(broken, knownIds).length > 0);
+});
