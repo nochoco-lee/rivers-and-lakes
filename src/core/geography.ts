@@ -941,3 +941,46 @@ export function advanceWilderness(state: WorldState, dx: number, dz: number): st
   }
   return null;
 }
+
+// ---------- 지도·나침반 안내 (2026-12-27 가독성 개선) ----------
+// 지도 라벨 단계: 멀리서는 주요 거점만, 확대할수록 전부 보인다.
+// tier 0 = 항상 표시(도시·마교·세외·마을), 1 = 중간 줌(문파), 2 = 확대 시(사파 등 나머지)
+export function mapLabelTier(kind: string): number {
+  if (kind === "city" || kind === "magyo" || kind === "seoe" || kind === "village") return 0;
+  if (kind === "sect") return 1;
+  return 2;
+}
+/** 줌 배율에서 표시할 최대 라벨 단계. */
+export function mapLabelMaxTier(zoom: number): number {
+  if (zoom < 1.35) return 0;
+  if (zoom < 2.3) return 1;
+  return 2;
+}
+export function mapLabelVisible(kind: string, zoom: number, isCurrent = false, isSelected = false): boolean {
+  return isCurrent || isSelected || mapLabelTier(kind) <= mapLabelMaxTier(zoom);
+}
+/** 각도를 -π..π로 정규화. */
+export function normalizeAngle(a: number): number {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a <= -Math.PI) a += Math.PI * 2;
+  return a;
+}
+/**
+ * 카메라 기준 상대 방향(라디안). 0 = 화면 위(전방), 양수 = 오른쪽.
+ * bearing은 nearestHubs의 atan2(dx,dz)(남=0), camYaw는 카메라 궤도 각.
+ */
+export function compassRelativeAngle(bearing: number, camYaw: number): number {
+  // 목표 방위(북=0, 시계방향) = π - bearing, 카메라 전방 방위 = -camYaw
+  return normalizeAngle((Math.PI - bearing) - (-camYaw));
+}
+/** 나침반 바 위 위치 비율(-1..1). 시야각(±halfFov) 밖이면 null. */
+export function compassBarRatio(relAngle: number, halfFov = Math.PI / 3): number | null {
+  if (Math.abs(relAngle) > halfFov) return null;
+  return relAngle / halfFov;
+}
+/** 화면 가장자리 방향 지시자 위치 비율. relAngle 0=위, 양수=오른쪽. */
+export function edgeMarkerRatio(relAngle: number): { x: number; y: number } {
+  const sx = Math.sin(relAngle), sy = -Math.cos(relAngle);
+  const m = Math.max(Math.abs(sx), Math.abs(sy)) || 1;
+  return { x: sx / m, y: sy / m };
+}

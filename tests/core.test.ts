@@ -570,7 +570,8 @@ test("악당 토벌: 도적 제압은 평판 상승, 확인 사살도 대폭 완
 import { GEOGRAPHY, terrainAt, elevationAt, worldFromLonLat, lonLatFromWorld,
   hubGeo, nearestHubs, rentHorse, returnHorse, setMounted, moveSpeed,
   travelGameMinutes, exitToWilderness, advanceWilderness, HORSE_RENT_COST,
-  HORSE_SPEED, WALK_SPEED } from "../src/core/geography.ts";
+  HORSE_SPEED, WALK_SPEED, mapLabelVisible, mapLabelMaxTier,
+  compassRelativeAngle, compassBarRatio, edgeMarkerRatio } from "../src/core/geography.ts";
 
 test("지리 데이터: data/geography.json과 코어 상수가 일치하고 실제 위경도를 담는다", () => {
   const data = JSON.parse(readFileSync(new URL("../data/geography.json", import.meta.url), "utf8"));
@@ -668,4 +669,40 @@ test("말 대여: 역참에서 빌리면 빠르고, 내리고 반납할 수 있�
   // 게임 시간: 같은 거리라도 기마가 도보보다 적게 흐른다
   assert.ok(travelGameMinutes(500, true) < travelGameMinutes(500, false));
   assert.ok(travelGameMinutes(1000, false) > 5 * 1440); // 항주-서안급 도보는 며칠
+});
+
+test("지도 라벨 단계: 멀리서는 주요 거점만, 확대하면 전부 보인다", () => {
+  assert.equal(mapLabelMaxTier(1), 0);
+  assert.equal(mapLabelVisible("city", 1), true);
+  assert.equal(mapLabelVisible("sect", 1), false);
+  assert.equal(mapLabelVisible("sapa", 1), false);
+  assert.equal(mapLabelVisible("sect", 1.8), true);
+  assert.equal(mapLabelVisible("sapa", 1.8), false);
+  assert.equal(mapLabelVisible("sapa", 3), true);
+  // 현재 위치·선택 거점은 줌과 무관하게 표시
+  assert.equal(mapLabelVisible("sapa", 1, true), true);
+  assert.equal(mapLabelVisible("sapa", 1, false, true), true);
+});
+
+test("나침반 방향: 전방 거점은 위, 오른쪽 거점은 오른쪽으로 표시된다", () => {
+  // camYaw=0: 카메라가 남쪽에서 북쪽(-z)을 본다. 북쪽 거점 bearing=π
+  assert.ok(Math.abs(compassRelativeAngle(Math.PI, 0)) < 1e-9);
+  // 동쪽 거점 bearing=π/2 → 오른쪽(+)
+  assert.ok(Math.abs(compassRelativeAngle(Math.PI / 2, 0) - Math.PI / 2) < 1e-9);
+  // 남쪽 거점 bearing=0 → 뒤쪽(π)
+  assert.ok(Math.abs(Math.abs(compassRelativeAngle(0, 0)) - Math.PI) < 1e-9);
+  // 나침반 바: 전방은 중앙, 시야 밖은 null
+  assert.equal(compassBarRatio(0), 0);
+  assert.equal(compassBarRatio(Math.PI), null);
+  assert.ok(compassBarRatio(Math.PI / 6) > 0);
+  // 가장자리 지시자: 전방=위, 오른쪽=오른쪽, 뒤=아래
+  assert.deepEqual(edgeMarkerRatio(0), { x: 0, y: -1 });
+  const r = edgeMarkerRatio(Math.PI / 2);
+  assert.ok(Math.abs(r.x - 1) < 1e-9 && Math.abs(r.y) < 1e-9);
+  const b = edgeMarkerRatio(Math.PI);
+  assert.ok(Math.abs(b.y - 1) < 1e-9);
+  // 가까운 거점 5곳 거리 오름차순 (야외 나침반 표시용)
+  const near = nearestHubs(0, 0, 5);
+  assert.equal(near.length, 5);
+  for (let i = 1; i < near.length; i++) assert.ok(near[i].dist >= near[i - 1].dist);
 });
