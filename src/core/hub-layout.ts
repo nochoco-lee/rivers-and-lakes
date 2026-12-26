@@ -83,7 +83,7 @@ export interface HubNpcPlacement {
   speed?: number;             // 이동 속도 m/s (기본 역할별)
 }
 
-/** 거점 구역. 시전/할렘가/주거/운하처럼 성격이 다른 영역 (docs/world-geography.md). */
+/** 거점 구역. 시전/홍등가/주거/운하처럼 성격이 다른 영역 (docs/world-geography.md). */
 export interface HubZone {
   id: string; name: string;
   kind: string; // orthodox/alley/border/market/residential/canal/office/gate/sect/fortress 등
@@ -130,7 +130,7 @@ export function isOpenBuilding(el: HubElement): boolean {
 /**
  * 구역 성격별 규칙 (2026-12-27 항주 10배 확장: 도시 안 정파/사파/접경 분리).
  * - orthodox(관아 거리): 관아·무림맹 질서. 범죄 목격 시 개입 확실, 관아 주목도 크게 오름.
- * - alley(할렘가): 기루·도박장·암시장. 협객 개입 절반, 주목도 덜 오름.
+ * - alley(홍등가): 기루·도박장·암시장. 협객 개입 절반, 주목도 덜 오름.
  * - border(시전 거리): 시전·객잔처럼 양쪽이 섞이는 완충지대. 개입·주목도 중간,
  *   소문이 양쪽으로 번진다 (rumorSpread 배율).
  * - 그 외(market/office/residential/canal/gate 등): 기본값.

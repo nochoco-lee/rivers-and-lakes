@@ -216,6 +216,7 @@ export interface QuestTemplate {
   items?: string[];
   places?: string[];
   openable?: boolean;
+  crossZone?: boolean; // true인 소수 템플릿만 구역 경계를 넘는 대상을 고른다 (기본은 같은 구역 우선)
 }
 export interface QuestNpcInfo {
   id: string; name: string; job?: string | null; role?: string; zoneKind?: string | null;
@@ -354,8 +355,13 @@ export function instantiateQuest(
         return { type: "talk" as const, target: giver.id, hubId: ctx.hub.id,
           text: fill(st.text, vars), doneText: st.doneText && fill(st.doneText, vars) };
       case "talk_target": case "defeat_target": {
-        const target = pick(rng, ctx.hub.npcs.filter(
-          (n) => n.id !== giver.id && npcMatches(n, st.target)));
+        const cands = ctx.hub.npcs.filter(
+          (n) => n.id !== giver.id && npcMatches(n, st.target));
+        // 의뢰는 기본적으로 한 구역 안에서완결된다: 같은 구역 대상이 있으면
+        // 그쪽을 고르고, 경계를 넘는 건 crossZone 템플릿만 자연스럽게 허용.
+        const sameZone = (!t.crossZone && giver.zoneKind)
+          ? cands.filter((n) => n.zoneKind === giver.zoneKind) : [];
+        const target = pick(rng, sameZone.length ? sameZone : cands);
         const v = { ...vars, target: target.name };
         return { type: st.kind === "talk_target" ? "talk" as const : "defeat" as const,
           target: target.id, hubId: ctx.hub.id, text: fill(st.text, v),

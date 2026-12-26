@@ -1,9 +1,9 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612270153";
-import { M, S, checkTitleChange } from "./state.js?v=202612270153";
-import { label } from "./scene.js?v=202612270153";
-import { toast } from "./ui.js?v=202612270153";
+import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612270157";
+import { M, S, checkTitleChange } from "./state.js?v=202612270157";
+import { label } from "./scene.js?v=202612270157";
+import { toast } from "./ui.js?v=202612270157";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -164,7 +164,7 @@ export function commitCrime(crime, opts = {}) {
     toast("⚔ 정파 협객: “멈추시오! 지금 뭘 하는 게요!”", 3000);
   }
   // 도시 구역 반응: 관아 거리(orthodox)는 순찰 관졸·무림맹 사람이 확실히 개입하고,
-  // 시전 거리(border)는 확률적으로, 할렘가(alley)에서는 개입이 약한 대신 왈패가
+  // 시전 거리(border)는 확률적으로, 홍등가(alley)에서는 개입이 약한 대신 왈패가
   // 자기 구역 소란에 반응한다. 개입자는 hostileT 추격 AI(sim.js)를 쓴다.
   if (S.locationId !== "inn_village") {
     const enforcers = witnesses.filter((n) =>

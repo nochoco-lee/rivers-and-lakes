@@ -4,7 +4,7 @@
 // 사용법: node tools/gen-hangzhou.mjs && node tools/embed-hub-layouts.mjs
 //
 // 규모: bounds 280x275m (기존 88x84m의 면적 약 10.4배). 성벽 안 264x250m.
-// 구역 성격: 북쪽 관아 거리(관아·무림맹·표국) / 서쪽 할렘가(기루·도박장) /
+// 구역 성격: 북쪽 관아 거리(관아·무림맹·표국) / 서쪽 홍등가(기루·도박장) /
 //       중앙 시전 거리(객잔·주루, 양쪽이 섞임) / 동쪽 운하·나루터 /
 //       남쪽·동쪽 골목 / 남문·역참.
 // 구역 이름표를 써 붙이지 않는다 (2026-12-27 피드백): 건물 종류·등롱 색·
@@ -44,7 +44,7 @@ const fence = (x, z, w, d, color = 0x8a7a68) =>
   elements.push({ kind: "fence", x, z, w, d, h: 1.6, color });
 
 // ----- 성벽 (x±132, z-126..124) · 성문 4곳 · 망루 -----
-// 남문 x0, 북문 x0, 서문 z34(할렘가 쪽), 동문 z34(운하 다리 건너)
+// 남문 x0, 북문 x0, 서문 z34(홍등가 쪽), 동문 z34(운하 다리 건너)
 wall(-67.5, -126, 129, 1.6); wall(67.5, -126, 129, 1.6);          // 북벽 (북문 틈)
 wall(-67.5, 124, 129, 1.6); wall(67.5, 124, 129, 1.6);            // 남벽 (남문 틈)
 wall(-132, -47.5, 1.6, 157); wall(-132, 81.5, 1.6, 85);           // 서벽 (서문 틈 z31..37)
@@ -84,7 +84,7 @@ elements.push({ kind: "canal", x: 92, z: -1, w: 8, d: 248, bridges: BRIDGES });
     if (end - start > 2) fence(-62, (start + end) / 2, 0.5, end - start, 0x6a5548);
     start = gz + 3;
   }
-  for (const gz of gaps) // 이름표 없는 경계 문: 검붉은 기둥 (할렘가 쪽 분위기)
+  for (const gz of gaps) // 이름표 없는 경계 문: 검붉은 기둥 (홍등가 쪽 분위기)
     elements.push({ kind: "gate", x: -62, z: gz, color: 0x8a2a3a, rotationY: E });
 }
 
@@ -119,7 +119,7 @@ hall("잡화상", "shop", -42, 2, 9, 7, 3.5, E, "border", 0xe8dcc0, 0x5a6a5a);
 hall("월하주루", "restaurant", -42, 34, 10, 8, 4.0, E, "border", 0xe4d4c0, 0x7a3a4a);
 reserve(0, 18, 26, 16);     // 시전 광장 (노점·사건 무대)
 
-// ----- 랜드마크: 할렘가 (서쪽) -----
+// ----- 랜드마크: 홍등가 (서쪽) -----
 hall("홍련기루", "gisaeng", -114, -30, 12, 8, 4.2, E, "alley", 0x6a4a52, 0x8a2a3a);
 hall("흑호도박장", "gambling", -114, 2, 11, 8, 3.8, E, "alley", 0x5e4a52, 0x3d2f3a);
 hall("암시장", "blackmarket", -80, -30, 11, 8, 3.6, W, "alley", 0x655040, 0x3a2f3a);
@@ -128,7 +128,7 @@ hall("흑도전당포", "pawn", -114, 34, 9, 7, 3.5, E, "alley", 0x65584a, 0x3a3
 hall("야광주막", "inn", -80, 2, 10, 7, 3.6, W, "alley", 0x6a5548, 0x4a2f3a);
 hall("독초약방", "pharmacy", -114, 66, 9, 7, 3.5, E, "alley", 0x4e5a4a, 0x2f3a2f);
 hall("흑련기루", "gisaeng", -80, 66, 10, 7, 3.9, W, "alley", 0x5e3a4e, 0x6a2a4a);
-reserve(-97, 18, 20, 18);   // 할렘가 골목 광장
+reserve(-97, 18, 20, 18);   // 홍등가 골목 광장
 
 // ----- 랜드마크: 운하·나루터 / 남문·역참 / 주거 -----
 hall("운하창고", "warehouse", 118, -64, 11, 9, 4.0, W, "canal", 0xcbb894, 0x5a4632);
@@ -241,7 +241,7 @@ elements.push({ kind: "signpost", x: 4, z: 130 }); // 남문 밖 역참 표지 (
 const roads = [];
 for (const x of NS_AVENUES)
   roads.push({ x, z: -1, w: x === 0 ? 8 : 6, d: 252, color: 0xcbb98a });
-roads.push({ x: -114, z: 33, w: 5, d: 182, color: 0x9a8a76 });  // 할렘가 남북 골목
+roads.push({ x: -114, z: 33, w: 5, d: 182, color: 0x9a8a76 });  // 홍등가 남북 골목
 roads.push({ x: 100, z: -1, w: 4, d: 248, color: 0xb8a888 });   // 운하 동쪽 기슭길
 roads.push({ x: 114, z: -1, w: 5, d: 248, color: 0xc4b184 });   // 동쪽 주거 대로
 for (const z of EW_AVENUES)
@@ -250,7 +250,7 @@ for (const z of [-100, -64, -28, 8, 34, 68, 104]) // 다리 연결 동서길 (�
   roads.push({ x: 110, z, w: 44, d: 5, color: 0xcbb98a });
 roads.push({ x: 0, z: -96, w: 34, d: 12, color: 0xd4c49a });    // 관아 앞 광장
 roads.push({ x: 0, z: 18, w: 30, d: 14, color: 0xd4c49a });     // 시전 광장
-roads.push({ x: -97, z: 18, w: 20, d: 16, color: 0x8a7a68 });   // 할렘가 광장
+roads.push({ x: -97, z: 18, w: 20, d: 16, color: 0x8a7a68 });   // 홍등가 광장
 roads.push({ x: 0, z: 110, w: 28, d: 24, color: 0xd4c49a });    // 남문 광장
 roads.push({ x: 0, z: 132, w: 7, d: 18, color: 0xcbb98a });     // 남문 밖 길
 roads.push({ x: 0, z: -132, w: 7, d: 14, color: 0xcbb98a });    // 북문 밖 길
@@ -263,7 +263,7 @@ const prop = (kind, x, z, extra = {}) => props.push({ kind, x, z, ...extra });
 for (const z of [-110, -86, -62, -38, -14, 10, 34, 58, 82, 106]) {
   prop("lantern", -4.6, z); prop("lantern", 4.6, z);
 }
-for (const z of [-44, -14, 18, 48, 78, 104]) prop("lantern", -97, z, { color: 0xd94f3d }); // 할렘가 붉은 등
+for (const z of [-44, -14, 18, 48, 78, 104]) prop("lantern", -97, z, { color: 0xd94f3d }); // 홍등가 붉은 등
 for (const z of [-64, -28, 8, 68]) { prop("lantern", 85, z - 3); prop("lantern", 99, z + 3); }
 for (const [x, z] of [[-14, -96], [14, -96], [-10, -74], [10, -74], [-24, 12], [24, 24],
   [-110, 12], [-84, 24], [-6, 106], [6, 106], [-42, 78], [42, 78], [0, 76],
@@ -299,7 +299,7 @@ for (const gz of [-30, 2, 34, 96]) {
   prop("lantern", -64.5, gz + 3.4, { color: 0xd94f3d });
   prop("banner", -59.5, gz + 4.6, { color: 0x8a2a3a });
 }
-// 관아 거리 옅은 등 행렬 / 할렘가 붉은 등 행렬 (거리 분위기 대비)
+// 관아 거리 옅은 등 행렬 / 홍등가 붉은 등 행렬 (거리 분위기 대비)
 for (const x of [-56, -28, 28, 56]) prop("lantern", x + 4.6, -100, { color: 0xdfe8f0 });
 for (const z of [-58, -30, 2, 34, 66, 96]) prop("lantern", -65, z, { color: 0xd94f3d });
 // 수집물: 운하 약초 / 철광석 / 나루터 짐
@@ -317,7 +317,7 @@ const npc = (id, name, x, z, role, job, zone, line, extra = {}) =>
 const IN = { wanderRadius: 0.6 };
 // 랜드마크 실내 (기존 퀘스트 giver/target id 유지)
 npc("hz_officer", "관졸 장두", 3, -114.5, "martial", "officer", "orthodox",
-  "항주 관아다. 현상수배범 흑삼이 서쪽 할렘가에 숨어 있다더군. 잡아 오면 현상금을 주지.", IN);
+  "항주 관아다. 현상수배범 흑삼이 서쪽 홍등가에 숨어 있다더군. 잡아 오면 현상금을 주지.", IN);
 npc("hz_clerk", "관아 서리", -4, -114.5, "commoner", "clerk", "orthodox",
   "호적이며 세금이며, 서류가 산더미요…", IN);
 npc("hz_ally_master", "무림맹 지부장", -38, -114.6, "martial", "ally_master", "orthodox",
@@ -475,7 +475,7 @@ const WANDER = [
   ["border", "commoner", "resident", "주민", "시전은 늘 북적이오.", -42, 48, 5],
   ["border", "commoner", "merchant", "행상인", "물건 보시오, 물건!", 42, 48, 4],
   ["border", "sapa", "sapa", "사파 왈패", "시전 광장에선 서로 건드리지 않는 게 규칙이오.", -42, -14, 2],
-  ["alley", "sapa", "sapa", "사파 왈패", "할렘가 밤은 길소.", -97, 48, 4],
+  ["alley", "sapa", "sapa", "사파 왈패", "홍등가 밤은 길소.", -97, 48, 4],
   ["alley", "commoner", "resident", "주민", "밤에는 시끄럽소…", -97, 90, 4],
   ["canal", "commoner", "boatman", "뱃사람", "운하 물살이 잔잔하오.", 100, -90, 3],
   ["canal", "commoner", "porter", "짐꾼", "짐이 끝이 없소.", 108, 90, 3],
@@ -508,7 +508,7 @@ const hangzhou = {
       desc: "성문과 역참·마방. 도시의 입구." },
     { id: "orthodox", name: "관아 거리", kind: "orthodox", minX: -132, maxX: 84, minZ: -126, maxZ: -58,
       desc: "관아·무림맹 지부·표국·서점. 범죄를 저지르면 관졸이 바로 개입한다." },
-    { id: "alley", name: "할렘가", kind: "alley", minX: -132, maxX: -62, minZ: -58, maxZ: 124,
+    { id: "alley", name: "홍등가", kind: "alley", minX: -132, maxX: -62, minZ: -58, maxZ: 124,
       desc: "기루·도박장·암시장·하오문. 붉은 등이 줄지어 있고 관졸의 눈이 적다." },
     { id: "border", name: "시전 거리", kind: "border", minX: -62, maxX: 84, minZ: -58, maxZ: 66,
       desc: "시전·객잔·주루. 온갖 강호인이 섞이는 거리라 소문이 양쪽으로 번진다." },

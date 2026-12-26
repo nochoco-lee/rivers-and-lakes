@@ -1,7 +1,7 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612270153";
-import { hubLayoutOf } from "./data.js?v=202612270153";
+import { S } from "./state.js?v=202612270157";
+import { hubLayoutOf } from "./data.js?v=202612270157";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
@@ -74,7 +74,7 @@ export function inferNpcJob(name, role) {
 }
 // 구역 성격별 규칙 (코어 hub-layout.ts zoneRule 미러, 2026-12-27 항주 10배 확장)
 // 화면에는 구역 성격을 써 붙이지 않는다. 관아 거리(orthodox): 개입 확실·주목도 큼 /
-// 할렘가(alley): 개입 절반·주목도 작음 / 시전 거리(border): 중간 개입, 소문 빠름.
+// 홍등가(alley): 개입 절반·주목도 작음 / 시전 거리(border): 중간 개입, 소문 빠름.
 export function zoneRule(kind) {
   switch (kind) {
     case "orthodox": return { heroInterventionChance: 1, heatMultiplier: 1.6, rumorSpread: 1.2 };
@@ -97,7 +97,7 @@ export const zoneKindAt = (x, z) => {
   const zn = zoneAtPos(x, z);
   return zn ? zn.kind : null;
 };
-// 뒷골목 성격: 흑도 전체, 객잔 마을 동쪽, 레이아웃 zones의 alley(할렘가)
+// 뒷골목 성격: 흑도 전체, 객잔 마을 동쪽, 레이아웃 zones의 alley(홍등가)
 export const inAlley = (x, z) => S.locationId === "heukdo" ||
   (S.locationId === "inn_village" && x > 12) ||
   zoneKindAt(x, z) === "alley";

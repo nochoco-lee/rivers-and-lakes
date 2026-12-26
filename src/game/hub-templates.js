@@ -1,11 +1,11 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270153";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270153";
-import { AssetManager } from "./assets.js?v=202612270153";
-import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270153";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612270153";
-import { inferNpcJob } from "./rules.js?v=202612270153";
+import { M, S } from "./state.js?v=202612270157";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612270157";
+import { AssetManager } from "./assets.js?v=202612270157";
+import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270157";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612270157";
+import { inferNpcJob } from "./rules.js?v=202612270157";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -72,7 +72,7 @@ export function facilityOfSign(signText) {
   for (const [re, f] of table) if (re.test(s)) return f;
   return "shop";
 }
-const FACILITY_ACCENT = { // 기둥/등 색: 할렘가는 붉게, 관아는 엄숙하게
+const FACILITY_ACCENT = { // 기둥/등 색: 홍등가는 붉게, 관아는 엄숙하게
   gisaeng: 0xc23a4a, gambling: 0x8a2a3a, blackmarket: 0x5a3a6a,
   office: 0x3a4a6a, inn: 0xa03a2a, restaurant: 0xa03a2a, tea: 0x4a7a5a,
 };

@@ -4,13 +4,13 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612270153";
-import { M, S, checkTitleChange } from "./state.js?v=202612270153";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612270153";
-import { addLedger } from "./systems.js?v=202612270153";
-import { toast } from "./ui.js?v=202612270153";
-import { makeNpc } from "./characters.js?v=202612270153";
-import { box, label } from "./scene.js?v=202612270153";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612270157";
+import { M, S, checkTitleChange } from "./state.js?v=202612270157";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612270157";
+import { addLedger } from "./systems.js?v=202612270157";
+import { toast } from "./ui.js?v=202612270157";
+import { makeNpc } from "./characters.js?v=202612270157";
+import { box, label } from "./scene.js?v=202612270157";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -152,8 +152,12 @@ export function instantiateQuest(t, ctx, giver, period) {
         return { type: "talk", target: giver.id, hubId: ctx.hub.id,
           text: fill(st.text, vars), doneText: st.doneText && fill(st.doneText, vars) };
       case "talk_target": case "defeat_target": {
-        const target = pick(rng, ctx.hub.npcs.filter(
-          (n) => n.id !== giver.id && npcMatches(n, st.target)));
+        const cands = ctx.hub.npcs.filter(
+          (n) => n.id !== giver.id && npcMatches(n, st.target));
+        // 의뢰는 기본적으로 한 구역 안에서완결된다 (crossZone 템플릿만 경계 횡단)
+        const sameZone = (!t.crossZone && giver.zoneKind)
+          ? cands.filter((n) => n.zoneKind === giver.zoneKind) : [];
+        const target = pick(rng, sameZone.length ? sameZone : cands);
         const v = { ...vars, target: target.name };
         return { type: st.kind === "talk_target" ? "talk" : "defeat",
           target: target.id, hubId: ctx.hub.id, text: fill(st.text, v),

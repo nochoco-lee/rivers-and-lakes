@@ -56,7 +56,8 @@
     "hubKinds": [
      "city"
     ]
-   }
+   },
+   "crossZone": true
   },
   {
    "id": "ally_patrol",
@@ -108,7 +109,8 @@
     "hubKinds": [
      "city"
     ]
-   }
+   },
+   "crossZone": true
   },
   {
    "id": "inn_jade",
@@ -332,7 +334,7 @@
    "scope": "hub",
    "source": "alley",
    "titles": [
-    "할렘가 밀서",
+    "홍등가 밀서",
     "은밀한 심부름"
    ],
    "descs": [
@@ -485,7 +487,8 @@
     "reason": "소문을 사다 줌"
    },
    "chance": 0.4,
-   "cooldownDays": 4
+   "cooldownDays": 4,
+   "crossZone": true
   },
   {
    "id": "elder_book",

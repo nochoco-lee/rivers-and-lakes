@@ -692,7 +692,7 @@
     },
     {
      "id": "alley",
-     "name": "할렘가",
+     "name": "홍등가",
      "kind": "alley",
      "minX": -132,
      "maxX": -62,
@@ -4826,7 +4826,7 @@
      "role": "martial",
      "job": "officer",
      "zone": "orthodox",
-     "line": "항주 관아다. 현상수배범 흑삼이 서쪽 할렘가에 숨어 있다더군. 잡아 오면 현상금을 주지.",
+     "line": "항주 관아다. 현상수배범 흑삼이 서쪽 홍등가에 숨어 있다더군. 잡아 오면 현상금을 주지.",
      "wanderRadius": 0.6
     },
     {
@@ -6223,7 +6223,7 @@
      "role": "sapa",
      "job": "sapa",
      "zone": "alley",
-     "line": "할렘가 밤은 길소.",
+     "line": "홍등가 밤은 길소.",
      "wanderRadius": 5.049870820483193
     },
     {
@@ -6234,7 +6234,7 @@
      "role": "sapa",
      "job": "sapa",
      "zone": "alley",
-     "line": "할렘가 밤은 길소.",
+     "line": "홍등가 밤은 길소.",
      "wanderRadius": 4.130979367066175
     },
     {
@@ -6245,7 +6245,7 @@
      "role": "sapa",
      "job": "sapa",
      "zone": "alley",
-     "line": "할렘가 밤은 길소.",
+     "line": "홍등가 밤은 길소.",
      "wanderRadius": 5.5713605410419405
     },
     {
@@ -6256,7 +6256,7 @@
      "role": "sapa",
      "job": "sapa",
      "zone": "alley",
-     "line": "할렘가 밤은 길소.",
+     "line": "홍등가 밤은 길소.",
      "wanderRadius": 6.74732139473781
     },
     {

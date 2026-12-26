@@ -139,7 +139,7 @@ check("항주 10배 로딩: bounds 280x275 / NPC 110+ / 열린 건물 75+ / 퀘�
     `colliders=${colliders.length} surroundChunks=${surroundInfo.chunks}`);
 });
 
-check("구역 분리: 관아 거리/할렘가/시전/운하/골목/성문 판정과 규칙", () => {
+check("구역 분리: 관아 거리/홍등가/시전/운하/골목/성문 판정과 규칙", () => {
   assert.equal(zoneKindAt(0, -96), "orthodox");
   assert.equal(zoneKindAt(-97, 18), "alley");
   assert.equal(zoneKindAt(0, 18), "border");
@@ -148,7 +148,7 @@ check("구역 분리: 관아 거리/할렘가/시전/운하/골목/성문 판정
   assert.equal(zoneKindAt(118, -20), "residential");
   assert.equal(zoneKindAt(0, 118), "gate");
   assert.ok(inAlley(-97, 18) && !inAlley(0, 18) && !inAlley(0, -96));
-  // 관아 거리 개입 확실·주목도 큼, 할렘가 약함, 시전은 소문이 빠르게 번짐
+  // 관아 거리 개입 확실·주목도 큼, 홍등가 약함, 시전은 소문이 빠르게 번짐
   assert.equal(zoneRule("orthodox").heroInterventionChance, 1);
   assert.ok(zoneRule("alley").heroInterventionChance < zoneRule("border").heroInterventionChance);
   assert.ok(zoneRule("orthodox").heatMultiplier > zoneRule("border").heatMultiplier);

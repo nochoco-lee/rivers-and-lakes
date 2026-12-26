@@ -1,14 +1,14 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612270153";
-import { $ } from "./dom.js?v=202612270153";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612270153";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270153";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612270153";
-import { camYaw } from "./input.js?v=202612270153";
-import { updateQuestPanel } from "./actions.js?v=202612270153";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612270153";
-import { cityQuestHudLine } from "./quests.js?v=202612270153";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612270157";
+import { $ } from "./dom.js?v=202612270157";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612270157";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270157";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612270157";
+import { camYaw } from "./input.js?v=202612270157";
+import { updateQuestPanel } from "./actions.js?v=202612270157";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612270157";
+import { cityQuestHudLine } from "./quests.js?v=202612270157";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -112,7 +112,7 @@ export function updateHud() {
     $("zone").textContent = `🧭 야외 · ${info.regionName} ${TERRAIN_NAME[info.terrain]} (고도 ${info.elevation}m)` +
       (S.horse.mounted ? " · 🐎 기마" : S.horse.rented ? " · 말 보유" : " · 도보");
   } else {
-    // 구역 표시: 레이아웃 zones에서 현재 구역명을 찾는다 (시전/할렘가/운하 등)
+    // 구역 표시: 레이아웃 zones에서 현재 구역명을 찾는다 (시전/홍등가/운하 등)
     const layout = hubLayoutOf(S.locationId);
     const zone = layout && (layout.zones || []).find((zn) =>
       p.pos.x >= zn.minX && p.pos.x <= zn.maxX && p.pos.z >= zn.minZ && p.pos.z <= zn.maxZ);
