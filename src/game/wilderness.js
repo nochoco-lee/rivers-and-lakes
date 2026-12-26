@@ -1,17 +1,17 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, HUB_ARRIVAL_RADIUS, HUB_PREVIEW_DROP_RADIUS, HUB_PREVIEW_RADIUS, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
-import { M, S, checkTitleChange } from "./state.js";
-import { box, cyl, label, mat, scene } from "./scene.js";
-import { addCollider, colliders, platforms, ramps } from "./physics.js";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js";
-import { toast, updateHud } from "./ui.js";
-import { addLedger } from "./systems.js";
-import { showMenu } from "./actions.js";
+import { clampStanding } from "./rules.js?v=202612270118";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, HUB_ARRIVAL_RADIUS, HUB_PREVIEW_DROP_RADIUS, HUB_PREVIEW_RADIUS, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612270118";
+import { M, S, checkTitleChange } from "./state.js?v=202612270118";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612270118";
+import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612270118";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270118";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612270118";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612270118";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612270118";
+import { toast, updateHud } from "./ui.js?v=202612270118";
+import { addLedger } from "./systems.js?v=202612270118";
+import { showMenu } from "./actions.js?v=202612270118";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.

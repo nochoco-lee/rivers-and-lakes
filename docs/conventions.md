@@ -129,3 +129,6 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   이름 붙은 건물은 문이 열려 들어갈 수 있고 이름 없는 건물은 닫혀 있다.
   구역(zones)·시설(facility)·NPC 역할/동선(job/route)·데이터 퀘스트는
   레이아웃 JSON에 선언한다.
+
+## 캐시 무효화
+- Pages 배포 후 브라우저 캐시로 옛 모듈이 남는 문제가 있었다(2026-12-27). 배포할 때마다 index.html의 스크립트와 src/game/*.js의 import 경로에 붙은 `?v=YYYYMMDDHHMM` 버전을 일괄 갱신한다.

@@ -1,16 +1,16 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js";
-import { HORSE_SPEED } from "./data.js";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
-import { groundHeight, resolveColliders } from "./physics.js";
-import { spawnBrother } from "./hub-chunk.js";
-import { enterWilderness, updateWilderness } from "./wilderness.js";
-import { toast } from "./ui.js";
-import { spreadRumors, updateTraces } from "./systems.js";
-import { camYaw, input, joy, keys } from "./input.js";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js";
-import { moveNpcToward, navLineClear } from "./pathfinding.js";
+import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js?v=202612270118";
+import { HORSE_SPEED } from "./data.js?v=202612270118";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270118";
+import { groundHeight, resolveColliders } from "./physics.js?v=202612270118";
+import { spawnBrother } from "./hub-chunk.js?v=202612270118";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612270118";
+import { toast } from "./ui.js?v=202612270118";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612270118";
+import { camYaw, input, joy, keys } from "./input.js?v=202612270118";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js?v=202612270118";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612270118";
 
 export function step(dt) {
   const p = S.player;

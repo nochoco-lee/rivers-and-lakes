@@ -1,6 +1,6 @@
 // scene.js — 렌더러/씬/카메라/조명 + 기본 도형 헬퍼
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M } from "./state.js";
+import { M } from "./state.js?v=202612270118";
 
 // ---------- 렌더러/씬 ----------
 export const canvas = document.getElementById("game");

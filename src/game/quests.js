@@ -2,11 +2,11 @@
 // 의뢰 정의는 거점 레이아웃 데이터(data/hub-layouts.json의 quests)에 있고,
 // 규칙(단계 판정·보상·포기·열기)은 src/core/quests.ts와 같은 수치를 쓴다.
 // 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { hubLayoutOf } from "./data.js";
-import { S, checkTitleChange } from "./state.js";
-import { clampStanding } from "./rules.js";
-import { addLedger } from "./systems.js";
-import { toast } from "./ui.js";
+import { hubLayoutOf } from "./data.js?v=202612270118";
+import { S, checkTitleChange } from "./state.js?v=202612270118";
+import { clampStanding } from "./rules.js?v=202612270118";
+import { addLedger } from "./systems.js?v=202612270118";
+import { toast } from "./ui.js?v=202612270118";
 
 /** 현재 거점 레이아웃에 정의된 의뢰 목록. */
 export function questDefsHere() {

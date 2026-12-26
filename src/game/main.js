@@ -1,15 +1,15 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js";
-import { M, S } from "./state.js";
-import { alleyLight, camera, hemi, lanternLight, renderer, scene, sun } from "./scene.js";
-import { horseMesh, playerMesh } from "./characters.js";
-import { loadLocation, updateOccluders } from "./hub-chunk.js";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js";
-import { $ } from "./dom.js";
-import { toast, updateHud } from "./ui.js";
-import { camPitch, camYaw } from "./input.js";
-import { step } from "./sim.js";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612270118";
+import { M, S } from "./state.js?v=202612270118";
+import { alleyLight, camera, hemi, lanternLight, renderer, scene, sun } from "./scene.js?v=202612270118";
+import { horseMesh, playerMesh } from "./characters.js?v=202612270118";
+import { loadLocation, updateOccluders } from "./hub-chunk.js?v=202612270118";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612270118";
+import { $ } from "./dom.js?v=202612270118";
+import { toast, updateHud } from "./ui.js?v=202612270118";
+import { camPitch, camYaw } from "./input.js?v=202612270118";
+import { step } from "./sim.js?v=202612270118";
 
 // ---------- 낮밤 조명 ----------
 export const SKY_KEYS = [ // [시각, 하늘색, 태양 강도]
