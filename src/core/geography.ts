@@ -863,6 +863,16 @@ export const WALK_SPEED = 5.5;        // 도보 m/s (프로토타입 MOVE_SPEED�
 export const HORSE_SPEED = 14.3;      // 기마 m/s (도보 2.6배)
 export const HORSE_RENT_COST = 20;    // 역참 말 대여료(냥)
 export const HUB_ARRIVAL_RADIUS = 30; // 이 거리 안에 닿으면 거점 씬 로드
+export const HUB_PREVIEW_RADIUS = 190; // 이 거리부터 거점 실루엣을 야외 월드에 렌더링
+export const HUB_PREVIEW_DROP_RADIUS = 235; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스)
+/** 거점 프리뷰 실루엣을 보여줄 거리인가. 도착 시 갑자기 나타나지 않게 미리 렌더링한다. */
+export function hubPreviewVisible(dist: number): boolean {
+  return dist <= HUB_PREVIEW_RADIUS;
+}
+/** 가까운 거점 방향·거리 안내(나침반 마커)는 거점 밖(야외)에서만 보여준다. */
+export function compassHubMarkersVisible(inWilderness: boolean): boolean {
+  return inWilderness;
+}
 /** 축약 월드 1m 이동 시 소모 게임 분. 거리/속도에 연동 (항주→서안 도보 약 7일, 기마 약 3일). */
 export const GAME_MIN_PER_METER = { walk: 10, horse: 4 } as const;
 export function travelGameMinutes(distanceMeters: number, mounted: boolean): number {
@@ -899,18 +909,22 @@ export function returnHorse(state: WorldState): void {
 
 /**
  * 거점 경계를 걸어 나가 야외(청크 스트리밍 구간)로 전환.
- * 방향(dirX,dirZ)으로 거점 월드 좌표에서 조금 떨어진 지점에 선다.
+ * localOffset(거점 중심 기준 플레이어 위치)을 주면 그 위치 그대로 야외에 서서
+ * 출발 거점 프리뷰와 위치가 이어진다. 없으면 방향(dirX,dirZ)으로 조금 떨어진 지점.
  */
-export function exitToWilderness(state: WorldState, dirX: number, dirZ: number): boolean {
+export function exitToWilderness(state: WorldState, dirX: number, dirZ: number,
+    localOffset?: { x: number; z: number }): boolean {
   const hub = hubWorldPos(state.currentLocationId);
   if (!hub) return false;
   const len = Math.hypot(dirX, dirZ) || 1;
   state.inWilderness = true;
   state.wildernessOriginId = state.currentLocationId;
-  state.worldPosition = {
-    x: hub.x + (dirX / len) * (HUB_ARRIVAL_RADIUS + 8),
-    z: hub.z + (dirZ / len) * (HUB_ARRIVAL_RADIUS + 8),
-  };
+  state.worldPosition = localOffset
+    ? { x: hub.x + localOffset.x, z: hub.z + localOffset.z }
+    : {
+        x: hub.x + (dirX / len) * (HUB_ARRIVAL_RADIUS + 8),
+        z: hub.z + (dirZ / len) * (HUB_ARRIVAL_RADIUS + 8),
+      };
   state.wildernessTravelMeters = 0;
   return true;
 }
@@ -929,7 +943,7 @@ export function advanceWilderness(state: WorldState, dx: number, dz: number): st
   state.gameMinutes += travelGameMinutes(dist, state.player.mounted);
   if (state.wildernessTravelMeters < 25) return null; // 막 나왔을 때 즉시 재입장 방지
   for (const h of GEOGRAPHY.hubs) {
-    if (h.id === state.wildernessOriginId && state.wildernessTravelMeters < 70) continue;
+    // 출발 거점도 같은 규칙: 25m 이상 움직인 뒤 반경 안에 다시 닿으면 재입장
     const w = worldFromLonLat(h.lon, h.lat);
     if (Math.hypot(w.x - state.worldPosition.x, w.z - state.worldPosition.z) <= HUB_ARRIVAL_RADIUS) {
       state.inWilderness = false;

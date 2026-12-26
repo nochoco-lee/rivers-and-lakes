@@ -571,7 +571,8 @@ import { GEOGRAPHY, terrainAt, elevationAt, worldFromLonLat, lonLatFromWorld,
   hubGeo, nearestHubs, rentHorse, returnHorse, setMounted, moveSpeed,
   travelGameMinutes, exitToWilderness, advanceWilderness, HORSE_RENT_COST,
   HORSE_SPEED, WALK_SPEED, mapLabelVisible, mapLabelMaxTier,
-  compassRelativeAngle, compassBarRatio, edgeMarkerRatio } from "../src/core/geography.ts";
+  compassRelativeAngle, compassBarRatio, edgeMarkerRatio,
+  HUB_PREVIEW_RADIUS, hubPreviewVisible, compassHubMarkersVisible } from "../src/core/geography.ts";
 
 test("지리 데이터: data/geography.json과 코어 상수가 일치하고 실제 위경도를 담는다", () => {
   const data = JSON.parse(readFileSync(new URL("../data/geography.json", import.meta.url), "utf8"));
@@ -705,4 +706,32 @@ test("나침반 방향: 전방 거점은 위, 오른쪽 거점은 오른쪽으�
   const near = nearestHubs(0, 0, 5);
   assert.equal(near.length, 5);
   for (let i = 1; i < near.length; i++) assert.ok(near[i].dist >= near[i - 1].dist);
+});
+
+test("거점 프리뷰·나침반 표시 규칙: 프리뷰는 일정 거리부터, 가까운 거점은 야외에서만", () => {
+  assert.equal(hubPreviewVisible(HUB_PREVIEW_RADIUS), true);
+  assert.equal(hubPreviewVisible(HUB_PREVIEW_RADIUS + 1), false);
+  assert.equal(hubPreviewVisible(30), true); // 도착 반경에서는 이미 보여야 한다
+  assert.equal(compassHubMarkersVisible(true), true);  // 야외: 표시
+  assert.equal(compassHubMarkersVisible(false), false); // 거점 안: 숨김 (출구 안내만)
+});
+
+test("방향 이동 연속성: 경계를 나간 위치 그대로 야외에 서고, 되돌아가면 재입장한다", () => {
+  const s = createWorld("nangin"); // 객잔 마을
+  const hub = worldFromLonLat(hubGeo("inn_village")!.lon, hubGeo("inn_village")!.lat);
+  // 남쪽 경계(z=26)에서 나간다: 월드 좌표 = 거점 중심 + 로컬 오프셋
+  assert.equal(exitToWilderness(s, 0, 1, { x: 0, z: 26 }), true);
+  assert.ok(Math.abs(s.worldPosition.x - hub.x) < 1e-9);
+  assert.ok(Math.abs(s.worldPosition.z - (hub.z + 26)) < 1e-9);
+  // 막 나왔을 때는 반경 안이어도 즉시 재입장하지 않는다
+  assert.equal(advanceWilderness(s, 0, 5), null);
+  assert.equal(s.inWilderness, true);
+  // 남쪽으로 충분히 멀어지면 도착하지 않는다
+  assert.equal(advanceWilderness(s, 0, 30), null);
+  assert.equal(s.inWilderness, true);
+  // 되돌아가 거점 반경에 닿으면 출발 거점으로 재입장한다
+  let arrived: string | null = null;
+  for (let i = 0; i < 20 && !arrived; i++) arrived = advanceWilderness(s, 0, -5);
+  assert.equal(arrived, "inn_village");
+  assert.equal(s.inWilderness, false);
 });
