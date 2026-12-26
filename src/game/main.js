@@ -1,15 +1,15 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612270118";
-import { M, S } from "./state.js?v=202612270118";
-import { alleyLight, camera, hemi, lanternLight, renderer, scene, sun } from "./scene.js?v=202612270118";
-import { horseMesh, playerMesh } from "./characters.js?v=202612270118";
-import { loadLocation, updateOccluders } from "./hub-chunk.js?v=202612270118";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612270118";
-import { $ } from "./dom.js?v=202612270118";
-import { toast, updateHud } from "./ui.js?v=202612270118";
-import { camPitch, camYaw } from "./input.js?v=202612270118";
-import { step } from "./sim.js?v=202612270118";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612270137";
+import { M, S } from "./state.js?v=202612270137";
+import { alleyLight, camera, hemi, lanternLight, renderer, scene, sun } from "./scene.js?v=202612270137";
+import { horseMesh, playerMesh } from "./characters.js?v=202612270137";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612270137";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612270137";
+import { $ } from "./dom.js?v=202612270137";
+import { toast, updateHud } from "./ui.js?v=202612270137";
+import { camPitch, camYaw } from "./input.js?v=202612270137";
+import { step } from "./sim.js?v=202612270137";
 
 // ---------- 낮밤 조명 ----------
 export const SKY_KEYS = [ // [시각, 하늘색, 태양 강도]
@@ -31,7 +31,10 @@ export function updateSky() {
   const sunInt = int0 + (int1 - int0) * t;
   sun.intensity = sunInt;
   const ang = (h - 6) / 12 * Math.PI; // 해돋이(6시)~해넘이(18시) 궤도
-  sun.position.set(Math.cos(ang) * 30, Math.max(4, Math.sin(ang) * 32), 14);
+  // 그림자 카메라(±30m)가 플레이어를 따라다녀야 큰 도시 외곽에서도 그림자가 생긴다
+  const pp = S.player.pos;
+  sun.position.set(pp.x + Math.cos(ang) * 30, Math.max(4, Math.sin(ang) * 32), pp.z + 14);
+  sun.target.position.set(pp.x, 0, pp.z);
   sun.color.setHex(h < 8 || h > 16.5 ? 0xffb070 : 0xfff2d8);
   hemi.intensity = 0.35 + sunInt * 0.4;
   const night = c.phase === "밤" ? 1 : c.phase === "황혼" || c.phase === "새벽" ? 0.5 : 0;
@@ -67,6 +70,7 @@ export function syncMeshes() {
   camera.lookAt(target);
   // 건물 안/뒤에서도 보이게: 지붕·앞벽 등 가리는 메시를 숨긴다
   updateOccluders(target);
+  updateHubLod();
   updateHud();
 }
 

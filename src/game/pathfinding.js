@@ -1,7 +1,7 @@
 // pathfinding.js — 격자 A* 길찾기
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612270118";
-import { colliders, groundHeight, platforms, ramps, resolveColliders } from "./physics.js?v=202612270118";
+import { S } from "./state.js?v=202612270137";
+import { colliders, groundHeight, platforms, ramps, resolveColliders } from "./physics.js?v=202612270137";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
 
@@ -105,8 +105,9 @@ export function navLineClear(x0, z0, x1, z1, feetY) {
   // 큰 거점에서는 셀×충돌체 전수 검사가 틱을 잡아먹는다. 캐시된 내비 격자의
   // blocked 셀을 0.5m 간격으로 샘플링한다 (충돌체 반경 확장 포함).
   if (feetY >= 2.2) return true; // 지붕 위에서는 벽에 막히지 않는다
-  const grid = getNavGrid();
   const dist = Math.hypot(x1 - x0, z1 - z0);
+  if (dist > 42) return false; // 긴 직선은 샘플링하지 않고 A* 경로를 쓰게 한다
+  const grid = getNavGrid();
   const steps = Math.max(1, Math.ceil(dist / 0.5));
   for (let i = 1; i < steps; i++) {
     const t = i / steps, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
@@ -142,9 +143,12 @@ export function findPathAStar(grid, start, goal) {
   if (startIdx === goalIdx)
     return [{ x: goal.x, z: goal.z, y: grid.groundY[goalIdx], jump: false }];
   const size = width * height;
-  const gScore = new Float64Array(size).fill(Infinity);
-  const cameFrom = new Int32Array(size).fill(-1);
-  const closed = new Uint8Array(size);
+  // 큰 도시 격자(79k 셀) 버퍼를 탐색마다 새로 잡으면 GC가 틱을 잡아먹는다. 재사용한다.
+  if (!findPathAStar.buf || findPathAStar.buf.size < size)
+    findPathAStar.buf = { size, gScore: new Float64Array(size),
+      cameFrom: new Int32Array(size), closed: new Uint8Array(size) };
+  const { gScore, cameFrom, closed } = findPathAStar.buf;
+  gScore.fill(Infinity, 0, size); cameFrom.fill(-1, 0, size); closed.fill(0, 0, size);
   const heapIdx = [], heapF = [];
   const heapPush = (idx, f) => {
     heapIdx.push(idx); heapF.push(f);
@@ -184,8 +188,9 @@ export function findPathAStar(grid, start, goal) {
     [1,1,Math.SQRT2],[1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2]];
   gScore[startIdx] = 0;
   heapPush(startIdx, heuristic(s.cx, s.cz));
-  let found = false;
+  let found = false, expansions = 0;
   while (heapIdx.length) {
+    if (++expansions > 24000) return null; // 비정상 탐색 상한 (직선 이동으로 폴백)
     const cur = heapPop();
     if (closed[cur]) continue;
     closed[cur] = 1;
@@ -248,12 +253,18 @@ export function moveNpcToward(n, tx, tz, speed, dt) {
   if (n.jumpT > 0) n.jumpT = Math.max(0, n.jumpT - dt);
   if (dist < 0.25) { n.path = null; return dist; }
   let mx = dx, mz = dz;
-  if (!navLineClear(n.pos.x, n.pos.z, tx, tz, n.pos.y)) {
+  // 플레이어에게서 먼 NPC(보이지도 않음)는 A* 없이 직선으로만 움직인다.
+  // 벽에 걸려도 가까워지면 A*가 다시 풀어 준다. 추격/비무 중이면 제외.
+  const farFromPlayer = Math.hypot(n.pos.x - S.player.pos.x, n.pos.z - S.player.pos.z) > 60 &&
+    !(n.hostileT > 0) && !(S.duel && S.duel.npc === n);
+  if (farFromPlayer) {
+    n.path = null;
+  } else if (!navLineClear(n.pos.x, n.pos.z, tx, tz, n.pos.y)) {
     const targetMoved = !n.path || Math.hypot(tx - n.pathTx, tz - n.pathTz) > 2.5;
     n.repathT = (n.repathT || 0) - dt;
     if (targetMoved || n.repathT <= 0) {
       n.path = findPathAStar(getNavGrid(), n.pos, { x: tx, z: tz });
-      n.pathI = 0; n.pathTx = tx; n.pathTz = tz; n.repathT = 1.2;
+      n.pathI = 0; n.pathTx = tx; n.pathTz = tz; n.repathT = dist > 30 ? 2.5 : 1.2;
     }
     if (n.path && n.path.length) {
       while (n.pathI < n.path.length - 1 &&

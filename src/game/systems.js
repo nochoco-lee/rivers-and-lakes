@@ -1,9 +1,9 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor } from "./rules.js?v=202612270118";
-import { M, S, checkTitleChange } from "./state.js?v=202612270118";
-import { label } from "./scene.js?v=202612270118";
-import { toast } from "./ui.js?v=202612270118";
+import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612270137";
+import { M, S, checkTitleChange } from "./state.js?v=202612270137";
+import { label } from "./scene.js?v=202612270137";
+import { toast } from "./ui.js?v=202612270137";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -148,7 +148,9 @@ export function commitCrime(crime, opts = {}) {
     n.memories.push(eventId);
     n.disposition = Math.max(-100, n.disposition - CRIME_HONOR[crime]);
   }
-  p.heat += CRIME_HEAT[crime];
+  const zKind = zoneKindAt(p.pos.x, p.pos.z);
+  const zRule = zoneRule(zKind);
+  p.heat += Math.round(CRIME_HEAT[crime] * zRule.heatMultiplier);
   p.standing = clampStanding(p.standing - CRIME_STANDING[crime]);
   p.credit = Math.max(0, p.credit - 1);
   if (crime === "TABLE_BROKEN") S.debt += 20;
@@ -157,9 +159,26 @@ export function commitCrime(crime, opts = {}) {
   toast(`⚠ ${CRIME_NAME[crime]} 목격! ${names}이(가) 봤다 — 평판 -${CRIME_STANDING[crime]}, 소문이 퍼지기 시작한다`, 3200);
   checkTitleChange();
   const heroSaw = S.locationId === "inn_village" && witnesses.includes(M.hero) && S.hero.state === "patrol";
-  if (heroSaw && (!inAlley(p.pos.x, p.pos.z) || Math.random() < 0.5)) {
+  if (heroSaw && Math.random() < zRule.heroInterventionChance) {
     S.hero.state = "warn"; S.hero.timer = 2.5;
     toast("⚔ 정파 협객: “멈추시오! 지금 뭘 하는 게요!”", 3000);
+  }
+  // 도시 구역 반응: 정파구역은 순찰 관졸·무림맹 사람이 확실히 개입하고,
+  // 접경구역은 확률적으로, 사파구역에서는 정파 개입이 약한 대신 사파 왈패가
+  // 자기 구역 소란에 반응한다. 개입자는 hostileT 추격 AI(sim.js)를 쓴다.
+  if (S.locationId !== "inn_village") {
+    const enforcers = witnesses.filter((n) =>
+      n.job === "patrol" || n.job === "officer" || n.job === "ally_master");
+    const sapaWatch = witnesses.filter((n) => n.role === "sapa" && n.job === "sapa");
+    if (enforcers.length && Math.random() < zRule.heroInterventionChance) {
+      for (const n of enforcers.slice(0, 2)) n.hostileT = 14;
+      toast(zKind === "orthodox"
+        ? "⚔ 순찰 관졸: “정파구역에서 소란이라니! 잡아라!”"
+        : "⚔ 순찰 관졸: “멈추시오! 시전에서 뭘 하는 게요!”", 3000);
+    } else if (zKind === "alley" && sapaWatch.length && Math.random() < 0.6) {
+      for (const n of sapaWatch.slice(0, 2)) n.hostileT = 12;
+      toast("⚔ 사파 왈패: “우리 구역에서 소란 피우지 마시오!”", 3000);
+    }
   }
   return true;
 }
@@ -175,13 +194,17 @@ export function spreadRumors() {
       if (from.pos.distanceTo(to.pos) > range) continue;
       for (const ev of from.memories) {
         if (to.memories.includes(ev)) continue;
-        if (Math.random() < (beggarInvolved ? 1 : 0.5)) {
+        // 접경구역에서는 소문이 정파·사파 양쪽으로 빠르게 번진다 (zoneRule.rumorSpread)
+        const spreadP = (beggarInvolved ? 1 : 0.5) *
+          zoneRule(zoneKindAt(from.pos.x, from.pos.z)).rumorSpread;
+        if (Math.random() < Math.min(1, spreadP)) {
           to.memories.push(ev);
           to.disposition = Math.max(-100, to.disposition - 3);
           if (to.role === "beggar")
             toast("🗞 개방 거지가 소문을 접수했다. 이제 빠르게 퍼진다", 2600);
           else if (to.role === "hero" && S.locationId === "inn_village" && S.hero.state === "patrol" &&
-                   M.hero.pos.distanceTo(S.player.pos) < 14 && !inAlley(S.player.pos.x, S.player.pos.z)) {
+                   M.hero.pos.distanceTo(S.player.pos) < 14 &&
+                   Math.random() < zoneRule(zoneKindAt(S.player.pos.x, S.player.pos.z)).heroInterventionChance) {
             S.hero.state = "warn"; S.hero.timer = 2.5;
             toast("⚔ 정파 협객: “소문을 들었소. 해명해 보시오!”", 3000);
           }

@@ -1,16 +1,16 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js?v=202612270118";
-import { HORSE_SPEED } from "./data.js?v=202612270118";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270118";
-import { groundHeight, resolveColliders } from "./physics.js?v=202612270118";
-import { spawnBrother } from "./hub-chunk.js?v=202612270118";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612270118";
-import { toast } from "./ui.js?v=202612270118";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612270118";
-import { camYaw, input, joy, keys } from "./input.js?v=202612270118";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js?v=202612270118";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612270118";
+import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js?v=202612270137";
+import { HORSE_SPEED } from "./data.js?v=202612270137";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270137";
+import { groundHeight, resolveColliders } from "./physics.js?v=202612270137";
+import { spawnBrother } from "./hub-chunk.js?v=202612270137";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612270137";
+import { toast } from "./ui.js?v=202612270137";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612270137";
+import { camYaw, input, joy, keys } from "./input.js?v=202612270137";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js?v=202612270137";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612270137";
 
 export function step(dt) {
   const p = S.player;
@@ -111,15 +111,18 @@ export function step(dt) {
   p.hurtT = Math.max(0, p.hurtT - dt);
 
   // NPC 행동 (역할별). 큰 거점에서는 먼 NPC를 간소화한다 (성능):
-  // 55m 밖은 6틱에 한 번 몰아서 움직이고, 이름표는 38m 안에서만 보인다.
+  // 55m 밖은 6틱, 110m 밖은 18틱에 한 번 몰아서 움직이고(동선은 계속 진행),
+  // 이름표는 38m, 몸 메시는 85m 안에서만 보인다.
   for (let npcIdx = 0; npcIdx < S.npcs.length; npcIdx++) {
     const n = S.npcs[npcIdx];
     const distP = n.pos.distanceTo(p.pos);
     if (n.mesh.label) n.mesh.label.visible = distP < 38;
+    if (n.active && !n.dead) n.mesh.group.visible = distP < 85;
     let npcDt = dt;
     if (distP > 55 && n.fleeT <= 0 && !(n.hostileT > 0)) {
-      if ((S.tick + npcIdx) % 6 !== 0) continue;
-      npcDt = dt * 6;
+      const stride = distP > 110 ? 18 : 6;
+      if ((S.tick + npcIdx) % stride !== 0) continue;
+      npcDt = dt * stride;
     }
     n.swingT = Math.max(0, n.swingT - npcDt);
     n.attackCd = Math.max(0, n.attackCd - npcDt);

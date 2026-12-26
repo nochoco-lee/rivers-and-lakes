@@ -74,18 +74,27 @@ globalThis.fetch = async (url) => {
 };
 
 const tick = () => new Promise((r) => setTimeout(r, 30));
-await import("../src/game/main.js");
+// 게임 모듈은 캐시 무효화 쿼리(?v=...)로 서로를 import한다. 하네스가 쿼리 없이
+// import하면 같은 모듈이 두 번 로드돼 상태(S)가 갈라지므로, main.js에서 버전을
+// 읽어 모든 import에 같은 쿼리를 붙인다.
+const mainSrc = readFileSync(new URL("src/game/main.js", root), "utf8");
+const version = (mainSrc.match(/\?v=([0-9]+)/) || [])[1] || "";
+const q = version ? `?v=${version}` : "";
+await import(`../src/game/main.js${q}`);
 await tick(); await tick(); // 에셋/레이아웃 fetch 반영 대기
 
-const { S, M } = await import("../src/game/state.js");
-const { loadLocation, updateOccluders } = await import("../src/game/hub-chunk.js");
-const { step } = await import("../src/game/sim.js");
-const { tryInteract, tryAttack } = await import("../src/game/actions.js");
-const quests = await import("../src/game/quests.js");
-const { resolveColliders, colliders } = await import("../src/game/physics.js");
-const { WORLD_LOCATIONS } = await import("../src/game/data.js");
-const { buildHubPreview } = await import("../src/game/wilderness.js");
-const { locationById } = await import("../src/game/map.js");
+const { S, M } = await import(`../src/game/state.js${q}`);
+const { loadLocation, updateHubLod, updateOccluders } = await import(`../src/game/hub-chunk.js${q}`);
+const { step } = await import(`../src/game/sim.js${q}`);
+const { tryInteract, tryAttack } = await import(`../src/game/actions.js${q}`);
+const quests = await import(`../src/game/quests.js${q}`);
+const { resolveColliders, colliders } = await import(`../src/game/physics.js${q}`);
+const { WORLD_LOCATIONS, hubArrivalRadius, hubLayoutOf, hubPreviewRadius } =
+  await import(`../src/game/data.js${q}`);
+const { buildHubPreview, enterWilderness, surroundInfo } =
+  await import(`../src/game/wilderness.js${q}`);
+const { locationById } = await import(`../src/game/map.js${q}`);
+const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -108,22 +117,59 @@ loadLocation("hangzhou", "travel");
 S.started = true;
 await tick();
 
-check("항주 로딩: NPC 40+ / 열린 건물 20+ / 수집물 / 퀘스트 6", () => {
-  assert.ok(S.npcs.length >= 40, `npcs=${S.npcs.length}`);
-  assert.ok(S.openBuildings.length >= 20, `open=${S.openBuildings.length}`);
-  assert.equal(S.collectibles.length, 8);
-  assert.equal(quests.questDefsHere().length, 6);
-  assert.ok(colliders.length > 200, `colliders=${colliders.length}`);
+check("항주 10배 로딩: bounds 280x275 / NPC 110+ / 열린 건물 75+ / 퀘스트 12", () => {
+  const layout = hubLayoutOf("hangzhou");
+  const area = (layout.bounds.maxX - layout.bounds.minX) *
+    (layout.bounds.maxZ - layout.bounds.minZ);
+  assert.ok(area >= 10 * 88 * 84, `area=${area} (기존 88x84의 ${(area / (88 * 84)).toFixed(1)}배)`);
+  assert.equal(layout.zones.length, 7);
+  assert.ok(S.npcs.length >= 110, `npcs=${S.npcs.length}`);
+  assert.ok(S.openBuildings.length >= 75, `open=${S.openBuildings.length}`);
+  assert.equal(S.collectibles.length, 18); // 약초 10 + 철광석 4 + 나루터 짐 4
+  assert.equal(quests.questDefsHere().length, 12);
+  assert.ok(colliders.length > 800, `colliders=${colliders.length}`);
+  assert.ok(surroundInfo && surroundInfo.chunks > 0, "서라운드 청크");
+  console.log(`    buildings open=${S.openBuildings.length} npcs=${S.npcs.length} ` +
+    `colliders=${colliders.length} surroundChunks=${surroundInfo.chunks}`);
+});
+
+check("구역 분리: 정파/사파/접경/운하/주거/성문 판정과 규칙", () => {
+  assert.equal(zoneKindAt(0, -96), "orthodox");
+  assert.equal(zoneKindAt(-97, 18), "alley");
+  assert.equal(zoneKindAt(0, 18), "border");
+  assert.equal(zoneKindAt(92, 18), "canal");
+  assert.equal(zoneKindAt(0, 90), "residential");
+  assert.equal(zoneKindAt(118, -20), "residential");
+  assert.equal(zoneKindAt(0, 118), "gate");
+  assert.ok(inAlley(-97, 18) && !inAlley(0, 18) && !inAlley(0, -96));
+  // 정파구역 개입 확실·주목도 큼, 사파구역 약함, 접경은 소문이 빠르게 번짐
+  assert.equal(zoneRule("orthodox").heroInterventionChance, 1);
+  assert.ok(zoneRule("alley").heroInterventionChance < zoneRule("border").heroInterventionChance);
+  assert.ok(zoneRule("orthodox").heatMultiplier > zoneRule("border").heatMultiplier);
+  assert.ok(zoneRule("border").rumorSpread > zoneRule("orthodox").rumorSpread);
+  // 큰 거점 도착/프리뷰 반경 (성벽 밖에서 걸어 들어올 수 있게 외곽에서 전환)
+  assert.equal(hubArrivalRadius("hangzhou"), 148);
+  assert.ok(hubPreviewRadius("hangzhou") > hubArrivalRadius("hangzhou") + 80);
+});
+
+check("거리 LOD: 남문에서는 반대편(북쪽) 건물 그룹이 숨는다", () => {
+  S.player.pos.set(0, 0, 132);
+  updateHubLod(true);
+  const visible = S.lodGroups.filter((e) => e.group.visible).length;
+  assert.ok(S.lodGroups.length > 200, `lodGroups=${S.lodGroups.length}`);
+  assert.ok(visible < S.lodGroups.length * 0.75,
+    `visible=${visible}/${S.lodGroups.length}`);
+  console.log(`    LOD visible=${visible}/${S.lodGroups.length} (남문 기준)`);
 });
 
 check("이름 붙은 건물 진입: 서호객잔 문으로 걸어 들어간다", () => {
   const p = S.player;
-  p.pos.set(-4.6, 0, -13); // 대로에서 객잔 문(동쪽) 앞
-  for (let i = 0; i < 60; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
-  assert.ok(p.pos.x < -6.5, `문 통과 실패 x=${p.pos.x}`);
-  for (let i = 0; i < 40; i++) { p.pos.z += 0.06; resolveColliders(p.pos, 0.42, 0); } // 탁자 비켜
+  p.pos.set(-8, 0, -30); // 대로에서 서호객잔 문(동쪽, x=-11) 앞
   for (let i = 0; i < 80; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
-  assert.ok(p.pos.x < -7.8, `실내 진입 실패 x=${p.pos.x}`); // 문(-6)에서 1.8m 이상 안쪽
+  assert.ok(p.pos.x < -11.5, `문 통과 실패 x=${p.pos.x}`);
+  for (let i = 0; i < 40; i++) { p.pos.z += 0.06; resolveColliders(p.pos, 0.42, 0); } // 탁자 비켜
+  for (let i = 0; i < 60; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
+  assert.ok(p.pos.x < -13, `실내 진입 실패 x=${p.pos.x}`);
   // 실내 지붕 반투명
   updateOccluders(new THREE.Vector3(p.pos.x, 1.7, p.pos.z));
   const inn = S.openBuildings.find((b) => b.sign === "서호객잔");
@@ -133,9 +179,14 @@ check("이름 붙은 건물 진입: 서호객잔 문으로 걸어 들어간다",
 
 check("이름 없는 건물은 닫힌 문: 벽에 막힌다", () => {
   const p = S.player;
-  p.pos.set(-13.5, 0, 17); // 닫힌 건물(-19,17) 동쪽에서 접근
-  for (let i = 0; i < 70; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); } // 벽에 닿은 뒤에도 계속 민다
-  assert.ok(p.pos.x > -16.6, `닫힌 건물을 뚫음 x=${p.pos.x}`);
+  const layout = hubLayoutOf("hangzhou");
+  const closedB = layout.elements.find((e) => e.kind === "hall" && !e.sign && e.zone === "border");
+  const halfX = ((closedB.rotationY && Math.abs(Math.sin(closedB.rotationY)) > 0.5)
+    ? closedB.d : closedB.w) / 2;
+  p.pos.set(closedB.x + halfX + 3, 0, closedB.z);
+  for (let i = 0; i < 80; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
+  assert.ok(p.pos.x > closedB.x + halfX - 0.5,
+    `닫힌 건물을 뚫음 x=${p.pos.x} building=(${closedB.x},${closedB.z})`);
 });
 
 check("NPC 동선: 순찰 관졸이 A*로 이동한다", () => {
@@ -157,7 +208,7 @@ check("퀘스트: 약방 약초 수집 → 보고 → 완료 보상", () => {
   assert.equal(quests.questProgress("hz_pharmacy_herb").stage, 1);
   talkTo("hz_pharmacist", "약방 약초 캐기");
   assert.equal(quests.questProgress("hz_pharmacy_herb").state, "done");
-  assert.equal(S.player.gold, gold0 + 45);
+  assert.equal(S.player.gold, gold0 + 50);
   assert.ok(S.ledger.some((e) => e.subject === "hz_pharmacist" && e.kind === "gratitude"));
 });
 
@@ -186,7 +237,7 @@ check("퀘스트: 관아 현상금 제압 → 보고 → 완료", () => {
   const gold0 = S.player.gold;
   talkTo("hz_officer", "관아 현상금");
   assert.equal(quests.questProgress("hz_office_bounty").state, "done");
-  assert.equal(S.player.gold, gold0 + 70);
+  assert.equal(S.player.gold, gold0 + 80);
 });
 
 check("퀘스트 수주 메뉴: 객잔 주인에게 의뢰 받기", () => {
@@ -201,6 +252,23 @@ check("퀘스트 수주 메뉴: 객잔 주인에게 의뢰 받기", () => {
   assert.equal(quests.questProgress("hz_inn_jade").state, "done");
 });
 
+check("퀘스트: 무림맹 순찰(접경 소란꾼 제압) + 정보전(개방↔하오문)", () => {
+  assert.ok(quests.acceptCityQuest("hz_ally_patrol"));
+  const thug = npc("hz_border_thug");
+  thug.hp = 20;
+  S.player.pos.set(thug.pos.x - 1.4, 0, thug.pos.z);
+  S.player.yaw = Math.PI / 2;
+  S.player.attackCd = 0;
+  tryAttack();
+  assert.ok(thug.downed, "소란꾼 제압 실패");
+  talkTo("hz_ally_clerk", "무림맹 순찰");
+  assert.equal(quests.questProgress("hz_ally_patrol").state, "done");
+  assert.ok(quests.acceptCityQuest("hz_info_war"));
+  talkTo("hz_beggar", "정보전");
+  talkTo("hz_haomen", "정보전");
+  assert.equal(quests.questProgress("hz_info_war").state, "done");
+});
+
 check("시설 서비스: 약방 치료 / 대장간 벼리기", () => {
   S.player.hp = 40; S.player.gold = 100;
   talkTo("hz_pharmacist", "치료받기");
@@ -213,7 +281,8 @@ check("항주 프리뷰: 레이아웃 실루엣(성벽·건물 다수)", () => {
   const g = buildHubPreview(locationById("hangzhou"));
   let meshes = 0;
   g.traverse((o) => { if (o.isMesh) meshes++; });
-  assert.ok(meshes > 80, `preview meshes=${meshes}`);
+  assert.ok(meshes > 300, `preview meshes=${meshes}`);
+  console.log(`    preview meshes=${meshes}`);
 });
 
 check("전 거점 로딩 + 몇 틱 진행", () => {
@@ -222,14 +291,35 @@ check("전 거점 로딩 + 몇 틱 진행", () => {
     for (let i = 0; i < 10; i++) step(1 / 30);
   }
   loadLocation("hangzhou", "travel");
-  assert.ok(S.npcs.length >= 40);
+  assert.ok(S.npcs.length >= 110);
 });
 
-{ // 틱 성능 참고치 (실기기 프레임 보장은 아님)
+check("경계 이탈 연속성: 남문 밖에서 야외로 나가고 위치가 이어진다", () => {
   loadLocation("hangzhou", "travel");
+  S.player.pos.set(0, 0, 138);
+  enterWilderness(0, 1);
+  assert.ok(S.wilderness, "야외 전환 실패");
+  assert.ok(Math.abs(S.wilderness.worldZ) > 0, "월드 좌표 기록");
+  loadLocation("hangzhou", "travel"); // 정리: 다시 항주
+  S.wilderness = null;
+  // 도착 반경(148m) 오프셋이 bounds 밖이어도 즉시 야외로 되돌아가지 않는다
+  loadLocation("hangzhou", "travel", { x: 0, z: 148 });
+  assert.ok(S.player.pos.z <= 140, `도착 스폰 z=${S.player.pos.z}`);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.wilderness, null);
+});
+
+{ // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
+  loadLocation("hangzhou", "travel");
+  S.player.pos.set(0, 0, 18);
+  updateHubLod(true);
+  for (let i = 0; i < 60; i++) step(1 / 30); // 워밍업 (인덱스·내비 그리드 생성)
   const t0 = performance.now();
-  for (let i = 0; i < 300; i++) step(1 / 30);
-  console.log(`  perf - 항주 300틱 ${(performance.now() - t0).toFixed(0)}ms ` +
-    `(${(performance.now() - t0) / 300}ms/틱, NPC ${S.npcs.length}명)`);
+  for (let i = 0; i < 600; i++) step(1 / 30);
+  const ms = performance.now() - t0;
+  const visible = S.lodGroups.filter((e) => e.group.visible).length;
+  console.log(`  perf - 항주 600틱 ${ms.toFixed(0)}ms (${(ms / 600).toFixed(2)}ms/틱, ` +
+    `NPC ${S.npcs.length}명, LOD visible ${visible}/${S.lodGroups.length}, ` +
+    `colliders ${colliders.length})`);
 }
 console.log(`[harness-city] ${passed} checks passed (fetch=${noFetch ? "disabled" : "local"})`);

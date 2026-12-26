@@ -1,6 +1,6 @@
 // scene.js — 렌더러/씬/카메라/조명 + 기본 도형 헬퍼
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M } from "./state.js?v=202612270118";
+import { M } from "./state.js?v=202612270137";
 
 // ---------- 렌더러/씬 ----------
 export const canvas = document.getElementById("game");
@@ -23,7 +23,7 @@ sun.position.set(18, 30, 12); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
 sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
-scene.add(sun);
+scene.add(sun); scene.add(sun.target); // target은 플레이어를 따라간다 (main.js)
 
 export function resize() {
   renderer.setSize(innerWidth, innerHeight);

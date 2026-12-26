@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612270118";
-import { toast } from "./ui.js?v=202612270118";
+import { titleFor } from "./rules.js?v=202612270137";
+import { toast } from "./ui.js?v=202612270137";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -30,6 +30,7 @@ export const S = {
   cityQuests: {},     // 데이터 기반 의뢰 진행도 {questId: {state,stage,count,opened}}
   openBuildings: [],  // 현재 거점의 열린 건물 {sign,facility,minX..maxZ,roofMeshes,group}
   collectibles: [],   // 퀘스트 수집물 소품 {tag,label,x,z,group,taken}
+  lodGroups: [],      // 거리 LOD 대상 그룹 {group,x,z} (큰 도시 성능, hub-chunk)
   currentZone: null,  // 플레이어가 속한 구역 (HUD 표시)
   locationId: "inn_village", visited: [], // 현재 거점 청크 / 방문 기록
   bounds: { minX: -26, maxX: 26, minZ: -24, maxZ: 26 },

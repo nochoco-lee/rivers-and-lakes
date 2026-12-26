@@ -1,6 +1,7 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612270118";
+import { S } from "./state.js?v=202612270137";
+import { hubLayoutOf } from "./data.js?v=202612270137";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
@@ -51,10 +52,33 @@ export function titleFor(standing) { // 코어 systems.ts titleForReputation과 
   if (standing >= 25) return "소협";
   return "무명소졸";
 }
-// 사파 구역: 흑도 전체, 객잔 마을 동쪽, 그리고 레이아웃 zones의 alley 구역(도시 할렘가)
+// 구역 성격별 규칙 (코어 hub-layout.ts zoneRule 미러, 2026-12-27 항주 10배 확장)
+// 정파구역: 개입 확실·주목도 큼 / 사파구역(alley): 개입 절반·주목도 작음 /
+// 접경구역(border): 중간 개입, 소문이 양쪽으로 빠르게 번짐.
+export function zoneRule(kind) {
+  switch (kind) {
+    case "orthodox": return { heroInterventionChance: 1, heatMultiplier: 1.6, rumorSpread: 1.2 };
+    case "alley": return { heroInterventionChance: 0.5, heatMultiplier: 0.5, rumorSpread: 0.9 };
+    case "border": return { heroInterventionChance: 0.75, heatMultiplier: 1, rumorSpread: 1.5 };
+    case "office": return { heroInterventionChance: 1, heatMultiplier: 1.4, rumorSpread: 1.1 };
+    case "gate": return { heroInterventionChance: 0.9, heatMultiplier: 1.2, rumorSpread: 1.1 };
+    default: return { heroInterventionChance: 0.85, heatMultiplier: 1, rumorSpread: 1 };
+  }
+}
+/** 좌표가 속한 레이아웃 구역 (겹치면 먼저 선언된 구역 우선, 코어 zoneAt 미러). */
+export function zoneAtPos(x, z) {
+  if (S.wilderness) return null;
+  const layout = hubLayoutOf(S.locationId);
+  if (!layout || !layout.zones) return null;
+  return layout.zones.find((zn) =>
+    x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ) || null;
+}
+export const zoneKindAt = (x, z) => {
+  const zn = zoneAtPos(x, z);
+  return zn ? zn.kind : null;
+};
+// 사파 구역: 흑도 전체, 객잔 마을 동쪽, 그리고 레이아웃 zones의 alley 구역(도시 사파구역)
 export const inAlley = (x, z) => S.locationId === "heukdo" ||
   (S.locationId === "inn_village" && x > 12) ||
-  !!(S.currentZone && S.currentZone.kind === "alley" &&
-     x >= S.currentZone.minX && x <= S.currentZone.maxX &&
-     z >= S.currentZone.minZ && z <= S.currentZone.maxZ);
+  zoneKindAt(x, z) === "alley";
 

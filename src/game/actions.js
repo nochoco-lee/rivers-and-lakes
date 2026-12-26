@@ -1,15 +1,15 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, clampStanding, isVillain, titleFor } from "./rules.js?v=202612270118";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612270118";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612270118";
-import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612270118";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612270118";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612270118";
-import { $ } from "./dom.js?v=202612270118";
-import { toast } from "./ui.js?v=202612270118";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612270118";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612270118";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, clampStanding, isVillain, titleFor } from "./rules.js?v=202612270137";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612270137";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612270137";
+import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612270137";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612270137";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612270137";
+import { $ } from "./dom.js?v=202612270137";
+import { toast } from "./ui.js?v=202612270137";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612270137";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612270137";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {

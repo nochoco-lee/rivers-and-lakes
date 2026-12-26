@@ -1,17 +1,17 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612270118";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, HUB_ARRIVAL_RADIUS, HUB_PREVIEW_DROP_RADIUS, HUB_PREVIEW_RADIUS, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612270118";
-import { M, S, checkTitleChange } from "./state.js?v=202612270118";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270118";
-import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612270118";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270118";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612270118";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612270118";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612270118";
-import { toast, updateHud } from "./ui.js?v=202612270118";
-import { addLedger } from "./systems.js?v=202612270118";
-import { showMenu } from "./actions.js?v=202612270118";
+import { clampStanding } from "./rules.js?v=202612270137";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612270137";
+import { M, S, checkTitleChange } from "./state.js?v=202612270137";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612270137";
+import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612270137";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270137";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612270137";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612270137";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612270137";
+import { toast, updateHud } from "./ui.js?v=202612270137";
+import { addLedger } from "./systems.js?v=202612270137";
+import { showMenu } from "./actions.js?v=202612270137";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -124,7 +124,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
 export let surroundGroup = null;
 export let surroundChunks = new Map(); // "cx,cz" -> chunk (시각 전용, 충돌 없음)
 export let surroundInfo = null; // {hubId, chunks, previews} 검증/디버그용
-export const SURROUND_CHUNK_RADIUS = 3; // 36m 타일 7x7 (거점 중심 ±~126m)
+export const SURROUND_CHUNK_RADIUS = 3; // 기본 36m 타일 7x7 (거점 중심 ±~126m)
 export function disposeSurroundings() {
   if (surroundGroup) disposeChunk(surroundGroup);
   surroundGroup = null;
@@ -141,10 +141,25 @@ export function buildHubSurroundings(loc) {
   const pcx = Math.floor(hub.x / CHUNK), pcz = Math.floor(hub.z / CHUNK);
   const ctx = { worldX0: hub.x, worldZ0: hub.z, parent: surroundGroup,
     visualOnly: true, groundY: -0.06 };
-  for (let dx = -SURROUND_CHUNK_RADIUS; dx <= SURROUND_CHUNK_RADIUS; dx++)
-    for (let dz = -SURROUND_CHUNK_RADIUS; dz <= SURROUND_CHUNK_RADIUS; dz++) {
+  // 큰 거점(항주 bounds 반경 140m)은 서라운드도 그만큼 넓혀야 외곽 풍경이 이어진다.
+  // 대신 거점 bounds 안쪽 청크는 도시 지면이 덮으므로 만들지 않는다 (링만 렌더링).
+  const layout = hubLayoutOf(loc.id);
+  const b = layout && layout.bounds;
+  const half = b ? Math.max(Math.abs(b.minX), b.maxX, Math.abs(b.minZ), b.maxZ) : 0;
+  const radius = Math.max(SURROUND_CHUNK_RADIUS, Math.ceil((half + 54) / CHUNK));
+  for (let dx = -radius; dx <= radius; dx++)
+    for (let dz = -radius; dz <= radius; dz++) {
       const cx = pcx + dx, cz = pcz + dz;
-      surroundChunks.set(cx + "," + cz, buildWildChunk(cx, cz, ctx));
+      if (b) { // 청크 중심(거점 로컬)이 bounds 안쪽 깊숙하면 스킵
+        const lx = cx * CHUNK + CHUNK / 2 - hub.x, lz = cz * CHUNK + CHUNK / 2 - hub.z;
+        if (lx > b.minX + 18 && lx < b.maxX - 18 && lz > b.minZ + 18 && lz < b.maxZ - 18)
+          continue;
+      }
+      const chunk = buildWildChunk(cx, cz, ctx);
+      surroundChunks.set(cx + "," + cz, chunk);
+      // 거리 LOD 등록 (거점 로컬 좌표 기준). 큰 도시에서는 반대편 외곽을 그리지 않는다.
+      S.lodGroups.push({ group: chunk.group,
+        x: cx * CHUNK + CHUNK / 2 - hub.x, z: cz * CHUNK + CHUNK / 2 - hub.z, labels: [] });
     }
   // 가까운 이웃 거점은 프리뷰 실루엣으로 미리 보인다 (예: 낙양에서 개방 분타)
   let previews = 0;
@@ -152,12 +167,13 @@ export function buildHubSurroundings(loc) {
     if (h.id === loc.id) continue;
     const hw = worldFromLonLat(h.lon, h.lat);
     const dist = Math.hypot(hw.x - hub.x, hw.z - hub.z);
-    if (dist > HUB_PREVIEW_RADIUS) continue;
+    if (dist > hubPreviewRadius(h.id)) continue;
     const other = locationById(h.id);
     if (!other) continue;
     const group = buildHubPreview(other);
     group.position.set(hw.x - hub.x, 0, hw.z - hub.z);
     surroundGroup.add(group);
+    S.lodGroups.push({ group, x: hw.x - hub.x, z: hw.z - hub.z, labels: [] });
     previews++;
   }
   surroundInfo = { hubId: loc.id, chunks: surroundChunks.size, previews };
@@ -261,14 +277,18 @@ export function buildHubPreview(loc) {
         previewBox(g, el.w || 34, 0.18, el.d || 6, 0x7fae56, el.x, (el.h || 3) + 0.05, el.z);
       } else if (el.kind === "peak") {
         previewPeak(g, el.x, el.z, el.scale || 8, el.color ?? 0x8a8a90);
-      } else if (el.kind === "stall") {
+      } else if (el.kind === "stall" && layout.elements.length <= 160) {
+        // 큰 도시 프리뷰에서는 노점 같은 작은 요소는 생략한다 (실루엣·성능)
         previewBox(g, el.w || 2.4, 1.6, el.d || 1.4, el.color ?? 0xb05a3a,
           el.x, 0.8, el.z);
       }
     }
+    let previewTrees = 0;
     for (const prop of layout.props || [])
-      if (prop.kind === "tree" || prop.kind === "pine")
+      if ((prop.kind === "tree" || prop.kind === "pine") && previewTrees < 60) {
         previewTree(g, prop.x, prop.z, prop.baseY || 0, prop.color ?? 0x4e8a44);
+        previewTrees++;
+      }
     const lb = label(loc.name, "#ffd75e");
     const topY = Math.max(12, ...layout.elements.map((e) => (e.baseY || 0) + (e.h || 0) + 6));
     lb.position.set(0, topY, 0); lb.scale.set(11, 2.75, 1);
@@ -406,7 +426,7 @@ export function updateHubPreviews() { // 일정 거리 이내 거점 실루엣�
     const hw = worldFromLonLat(h.lon, h.lat);
     const dist = Math.hypot(hw.x - w.worldX, hw.z - w.worldZ);
     const has = hubPreviews.has(h.id);
-    if (dist <= HUB_PREVIEW_RADIUS && !has) {
+    if (dist <= hubPreviewRadius(h.id) && !has) {
       const loc = locationById(h.id);
       if (!loc) continue;
       const group = buildHubPreview(loc);
@@ -415,7 +435,7 @@ export function updateHubPreviews() { // 일정 거리 이내 거점 실루엣�
       group.position.set(hw.x - w.worldX0, 0, hw.z - w.worldZ0);
       M.chunkGroup.add(group);
       hubPreviews.set(h.id, { group });
-    } else if (dist > HUB_PREVIEW_DROP_RADIUS && has) {
+    } else if (dist > hubPreviewDropRadius(h.id) && has) {
       disposeChunk(hubPreviews.get(h.id).group);
       hubPreviews.delete(h.id);
     }
@@ -490,7 +510,7 @@ export function updateWilderness(dx, dz) { // 매 틱 이동 반영: 월드 좌�
     // 출발 거점도 같은 규칙: 25m 이상 움직인 뒤 반경 안에 다시 닿으면 재입장한다.
     // (경계를 나가자마자 위치가 거점 반경 안이라, 이 가드가 없으면 즉시 되돌아간다)
     const hw = worldFromLonLat(h.lon, h.lat);
-    if (Math.hypot(hw.x - w.worldX, hw.z - w.worldZ) <= HUB_ARRIVAL_RADIUS) {
+    if (Math.hypot(hw.x - w.worldX, hw.z - w.worldZ) <= hubArrivalRadius(h.id)) {
       arriveWilderness(h.id);
       return;
     }

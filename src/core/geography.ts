@@ -865,9 +865,24 @@ export const HORSE_RENT_COST = 20;    // 역참 말 대여료(냥)
 export const HUB_ARRIVAL_RADIUS = 30; // 이 거리 안에 닿으면 거점 씬 로드
 export const HUB_PREVIEW_RADIUS = 190; // 이 거리부터 거점 실루엣을 야외 월드에 렌더링
 export const HUB_PREVIEW_DROP_RADIUS = 235; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스)
+/**
+ * 큰 거점의 도착 반경 (2026-12-27 항주 10배 확장).
+ * bounds가 280m급인 도시는 중심 30m 도착으로는 성벽 밖에서 걸어 들어올 수 없어
+ * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
+ */
+export const HUB_RADIUS_OVERRIDES: Record<string, number> = { hangzhou: 148 };
+export function hubArrivalRadius(id: string): number {
+  return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
+}
+export function hubPreviewRadius(id: string): number {
+  return Math.max(HUB_PREVIEW_RADIUS, hubArrivalRadius(id) + 95);
+}
+export function hubPreviewDropRadius(id: string): number {
+  return hubPreviewRadius(id) + 45;
+}
 /** 거점 프리뷰 실루엣을 보여줄 거리인가. 도착 시 갑자기 나타나지 않게 미리 렌더링한다. */
-export function hubPreviewVisible(dist: number): boolean {
-  return dist <= HUB_PREVIEW_RADIUS;
+export function hubPreviewVisible(dist: number, id = ""): boolean {
+  return dist <= hubPreviewRadius(id);
 }
 /** 가까운 거점 방향·거리 안내(나침반 마커)는 거점 밖(야외)에서만 보여준다. */
 export function compassHubMarkersVisible(inWilderness: boolean): boolean {
@@ -945,7 +960,7 @@ export function advanceWilderness(state: WorldState, dx: number, dz: number): st
   for (const h of GEOGRAPHY.hubs) {
     // 출발 거점도 같은 규칙: 25m 이상 움직인 뒤 반경 안에 다시 닿으면 재입장
     const w = worldFromLonLat(h.lon, h.lat);
-    if (Math.hypot(w.x - state.worldPosition.x, w.z - state.worldPosition.z) <= HUB_ARRIVAL_RADIUS) {
+    if (Math.hypot(w.x - state.worldPosition.x, w.z - state.worldPosition.z) <= hubArrivalRadius(h.id)) {
       state.inWilderness = false;
       state.currentLocationId = h.id;
       state.wildernessOriginId = null;

@@ -1,15 +1,15 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612270118";
-import { M, S } from "./state.js?v=202612270118";
-import { alleyLight, camera, lanternLight, scene } from "./scene.js?v=202612270118";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612270118";
-import { makeNpc } from "./characters.js?v=202612270118";
-import { buildLocationScene } from "./hub-layout.js?v=202612270118";
-import { locationById } from "./map.js?v=202612270118";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612270118";
-import { updateHud } from "./ui.js?v=202612270118";
-import { makeTraceMarker } from "./systems.js?v=202612270118";
+import { hubLayoutOf } from "./data.js?v=202612270137";
+import { M, S } from "./state.js?v=202612270137";
+import { alleyLight, camera, lanternLight, scene } from "./scene.js?v=202612270137";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612270137";
+import { makeNpc } from "./characters.js?v=202612270137";
+import { buildLocationScene } from "./hub-layout.js?v=202612270137";
+import { locationById } from "./map.js?v=202612270137";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612270137";
+import { updateHud } from "./ui.js?v=202612270137";
+import { makeTraceMarker } from "./systems.js?v=202612270137";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -138,6 +138,39 @@ export function updateOccluders(target) {
   }
   for (const m of hitMeshes) ghostOccluderGroup(m);
 }
+// ---------- 거리 LOD (2026-12-27 항주 10배 확장) ----------
+// 큰 도시는 건물 수백 채·소품 수백 개가 한 청크에 들어간다. 안개(fog far 190)
+// 너머 그룹은 그리지 않고, 간판 이름표는 가까이서만 보인다. 충돌·시뮬은 그대로다.
+export const LOD_HIDE_DIST = 135, LOD_SHOW_DIST = 122, LOD_LABEL_DIST = 58;
+export function collectLodGroups() {
+  S.lodGroups = [];
+  if (!M.chunkGroup) return;
+  for (const child of M.chunkGroup.children) {
+    if (!child.isGroup) continue; // 땅/길/성벽 메시 등 큰 평면은 항상 그린다
+    let n = child, isPerson = false;
+    if (child.userData && child.userData.person) isPerson = true;
+    if (isPerson) continue; // NPC 메시는 sim.js가 거리로 켜고 끈다
+    const labels = [];
+    child.traverse((o) => { if (o.isSprite) labels.push(o); });
+    S.lodGroups.push({ group: child, x: child.position.x, z: child.position.z, labels });
+  }
+}
+let lodLastTick = -1e9;
+export function updateHubLod(force = false) {
+  if (S.wilderness) return;
+  if (!force && S.tick - lodLastTick < 12) return; // 0.4초마다
+  lodLastTick = S.tick;
+  const p = S.player.pos;
+  for (const e of S.lodGroups) {
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    if (e.group.visible && d > LOD_HIDE_DIST) e.group.visible = false;
+    else if (!e.group.visible && d < LOD_SHOW_DIST) e.group.visible = true;
+    if (e.group.visible && e.labels.length) {
+      const show = d < LOD_LABEL_DIST;
+      for (const lb of e.labels) lb.visible = show;
+    }
+  }
+}
 export function loadLocation(id, mode = "travel", approachOffset = null) { // approachOffset: 거점 중심 기준 접근 위치 (도착 연속성)
   const loc = locationById(id);
   if (!loc) return false;
@@ -151,7 +184,8 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   S.locationId = id;
   if (!S.visited.includes(id)) S.visited.push(id);
   buildLocationScene(loc);
-  buildHubSurroundings(loc); // 경계 밖 야외 풍경을 미리 렌더링 (외곽으로 나갈 때 이어지게)
+  collectLodGroups();
+  buildHubSurroundings(loc); // 경계 밖 야외 풍경 미리 렌더링 (서라운드도 LOD 등록)
   if (scene.fog.far < 140) scene.fog.far = 140; // 밀림/빙궁 안개에서도 외곽이 갑자기 나타나지 않게
   collectOccluders();
   // 이 거점에 남은 흔적 마커 복원
@@ -162,7 +196,13 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
     // 야외에서 걸어온 방향·위치 그대로 거점 안에 선다 (역참으로 순간이동하지 않는다).
     // 프리뷰로 보던 건물 배치와 이어지도록 접근 오프셋을 1:1로 매핑하고,
     // 건물 안/지붕 위면 safeSpawnNear가 근처 안전한 지면으로 비킨다.
-    const spot = safeSpawnNear(approachOffset.x, approachOffset.z);
+    // 큰 거점은 도착 반경(항주 148m)이 bounds 남쪽 경계(140m)보다 커서
+    // 오프셋이 경계 밖에 찍힐 수 있다. 그대로 두면 다음 틱에 경계 이탈로
+    // 야외로 되돌아가므로 bounds 안쪽으로 클램프한다.
+    const b = S.bounds;
+    const ox = Math.max(b.minX + 0.5, Math.min(b.maxX - 0.5, approachOffset.x));
+    const oz = Math.max(b.minZ + 0.5, Math.min(b.maxZ - 0.5, approachOffset.z));
+    const spot = safeSpawnNear(ox, oz);
     p.pos.set(spot.x, spot.y, spot.z);
   } else {
     const layout = hubLayoutOf(id);
@@ -180,6 +220,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   lanternLight.position.set(p.pos.x, p.pos.y + 3, p.pos.z - 2);
   alleyLight.position.set(id === "inn_village" ? 15 : p.pos.x, 3, id === "inn_village" ? 7 : p.pos.z);
   if (S.revenge && S.revenge.state === "fighting") spawnBrother();
+  updateHubLod(true);
   updateHud();
   return true;
 }

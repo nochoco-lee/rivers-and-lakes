@@ -572,7 +572,8 @@ import { GEOGRAPHY, terrainAt, elevationAt, worldFromLonLat, lonLatFromWorld,
   travelGameMinutes, exitToWilderness, advanceWilderness, HORSE_RENT_COST,
   HORSE_SPEED, WALK_SPEED, mapLabelVisible, mapLabelMaxTier,
   compassRelativeAngle, compassBarRatio, edgeMarkerRatio,
-  HUB_PREVIEW_RADIUS, hubPreviewVisible, compassHubMarkersVisible } from "../src/core/geography.ts";
+  HUB_PREVIEW_RADIUS, hubPreviewVisible, compassHubMarkersVisible,
+  hubArrivalRadius, hubPreviewRadius, hubPreviewDropRadius } from "../src/core/geography.ts";
 
 test("지리 데이터: data/geography.json과 코어 상수가 일치하고 실제 위경도를 담는다", () => {
   const data = JSON.parse(readFileSync(new URL("../data/geography.json", import.meta.url), "utf8"));
@@ -712,6 +713,13 @@ test("거점 프리뷰·나침반 표시 규칙: 프리뷰는 일정 거리부�
   assert.equal(hubPreviewVisible(HUB_PREVIEW_RADIUS), true);
   assert.equal(hubPreviewVisible(HUB_PREVIEW_RADIUS + 1), false);
   assert.equal(hubPreviewVisible(30), true); // 도착 반경에서는 이미 보여야 한다
+  // 큰 거점(항주 280m급)은 외곽에서 도착 전환, 프리뷰도 그만큼 일찍
+  assert.equal(hubArrivalRadius("hangzhou"), 148);
+  assert.equal(hubArrivalRadius("inn_village"), 30);
+  assert.ok(hubPreviewRadius("hangzhou") >= 240);
+  assert.ok(hubPreviewDropRadius("hangzhou") > hubPreviewRadius("hangzhou"));
+  assert.equal(hubPreviewVisible(200, "hangzhou"), true);
+  assert.equal(hubPreviewVisible(200, "inn_village"), false);
   assert.equal(compassHubMarkersVisible(true), true);  // 야외: 표시
   assert.equal(compassHubMarkersVisible(false), false); // 거점 안: 숨김 (출구 안내만)
 });
@@ -845,18 +853,22 @@ test("거점 레이아웃 데이터: hub-layouts.json 검증과 3곳 데이터�
 
 test("도시 레퍼런스: 항주 규모·구역·열린 건물·NPC·퀘스트", async () => {
   const { readFileSync } = await import("node:fs");
-  const { isOpenBuilding, zoneAt } = await import("../src/core/hub-layout.ts");
+  const { isOpenBuilding, zoneAt, zoneRule } = await import("../src/core/hub-layout.ts");
   const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
   const hz = hubLayoutById(data, "hangzhou")!;
-  // 실제 도시 규모: 88x84m, 구역 6, 건물 수십 채
-  assert.ok(hz.bounds.maxX - hz.bounds.minX >= 80);
-  assert.ok((hz.zones || []).length >= 6, "구역 구성");
+  // 10배 도시 규모: 280x275m (기존 88x84m의 면적 10배 이상), 구역 7
+  const area = (hz.bounds.maxX - hz.bounds.minX) * (hz.bounds.maxZ - hz.bounds.minZ);
+  assert.ok(area >= 10 * 88 * 84, `면적 ${area} (기존의 ${(area / (88 * 84)).toFixed(1)}배)`);
+  assert.ok((hz.zones || []).length >= 7, "구역 구성");
+  const zoneKinds = new Set((hz.zones || []).map((z) => z.kind));
+  for (const k of ["orthodox", "alley", "border", "canal", "residential", "gate"])
+    assert.ok(zoneKinds.has(k), `구역 성격 ${k}`);
   const halls = hz.elements.filter((e) => e.kind === "hall");
   const open = halls.filter((e) => isOpenBuilding(e));
   const closed = halls.filter((e) => !isOpenBuilding(e));
-  assert.ok(halls.length >= 40, `건물 ${halls.length}채`);
-  assert.ok(open.length >= 20, `이름 붙은 열린 건물 ${open.length}채`);
-  assert.ok(closed.length >= 15, `이름 없는 닫힌 건물 ${closed.length}채`);
+  assert.ok(halls.length >= 160, `건물 ${halls.length}채`);
+  assert.ok(open.length >= 75, `이름 붙은 열린 건물 ${open.length}채`);
+  assert.ok(closed.length >= 60, `이름 없는 닫힌 건물 ${closed.length}채`);
   assert.ok(open.every((e) => e.sign && e.facility), "열린 건물은 간판+facility");
   assert.ok(closed.every((e) => !e.sign), "닫힌 건물은 이름 없음");
   // 필수 시설이 다 있다
@@ -865,24 +877,30 @@ test("도시 레퍼런스: 항주 규모·구역·열린 건물·NPC·퀘스트"
     "gisaeng", "gambling", "blackmarket", "station", "warehouse", "tea"])
     assert.ok(facilities.has(f), `시설 ${f}`);
   // 많은 사람: 역할·동선·실내 NPC
-  assert.ok(hz.npcs.length >= 40, `NPC ${hz.npcs.length}명`);
-  assert.ok(hz.npcs.filter((n) => n.route && n.route.length >= 2).length >= 8, "일과 동선 NPC");
-  assert.ok(hz.npcs.filter((n) => (n.wanderRadius ?? 2) <= 0.6).length >= 15, "실내 NPC");
+  assert.ok(hz.npcs.length >= 110, `NPC ${hz.npcs.length}명`);
+  assert.ok(hz.npcs.filter((n) => n.route && n.route.length >= 2).length >= 14, "일과 동선 NPC");
+  assert.ok(hz.npcs.filter((n) => (n.wanderRadius ?? 2) <= 0.6).length >= 40, "실내 NPC");
   const jobs = new Set(hz.npcs.map((n) => n.job));
   for (const j of ["innkeeper", "waiter", "officer", "patrol", "escort", "pharmacist",
     "smith", "boatman", "beggar", "gisaeng", "gambling_host", "informant"])
     assert.ok(jobs.has(j), `역할 ${j}`);
-  // 퀘스트 6종, 수주 경로 다양
-  assert.ok((hz.quests || []).length >= 6);
+  // 퀘스트 12종, 구역별 수주 경로 다양
+  assert.ok((hz.quests || []).length >= 12);
   const sources = new Set((hz.quests || []).map((q) => q.source));
-  for (const src of ["inn", "bureau", "pharmacy", "office", "alley"])
+  for (const src of ["inn", "bureau", "pharmacy", "office", "alley", "ally", "canal", "residential", "border"])
     assert.ok(sources.has(src), `수주 경로 ${src}`);
-  // 구역 판정: 할렘가/운하/시전/관아
-  assert.equal(zoneAt(hz, -30, 16)?.kind, "alley");
-  assert.equal(zoneAt(hz, 30, 0)?.kind, "canal");
-  assert.equal(zoneAt(hz, 0, 0)?.kind, "market");
-  assert.equal(zoneAt(hz, 0, -30)?.kind, "office");
-  assert.equal(zoneAt(hz, 0, 40)?.kind, "gate");
+  // 구역 판정: 정파/사파/접경/운하/주거/성문
+  assert.equal(zoneAt(hz, 0, -96)?.kind, "orthodox");
+  assert.equal(zoneAt(hz, -97, 18)?.kind, "alley");
+  assert.equal(zoneAt(hz, 0, 18)?.kind, "border");
+  assert.equal(zoneAt(hz, 92, 18)?.kind, "canal");
+  assert.equal(zoneAt(hz, 0, 90)?.kind, "residential");
+  assert.equal(zoneAt(hz, 0, 118)?.kind, "gate");
+  // 구역 규칙: 정파 개입 확실·주목도 큼, 사파 약함, 접경 소문 빠름
+  assert.equal(zoneRule("orthodox").heroInterventionChance, 1);
+  assert.ok(zoneRule("alley").heroInterventionChance < zoneRule("border").heroInterventionChance);
+  assert.ok(zoneRule("orthodox").heatMultiplier > zoneRule("alley").heatMultiplier);
+  assert.ok(zoneRule("border").rumorSpread > zoneRule("orthodox").rumorSpread);
 });
 
 test("데이터 의뢰: 단계 진행·보상·열기·포기 (코어 quests.ts)", async () => {

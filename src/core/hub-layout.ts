@@ -87,7 +87,7 @@ export interface HubNpcPlacement {
 /** 거점 구역. 시전/할렘가/주거/운하처럼 성격이 다른 영역 (docs/world-geography.md). */
 export interface HubZone {
   id: string; name: string;
-  kind: string; // market/alley/residential/canal/office/gate/sect/fortress 등
+  kind: string; // orthodox/alley/border/market/residential/canal/office/gate/sect/fortress 등
   minX: number; maxX: number; minZ: number; maxZ: number;
   desc?: string;
 }
@@ -126,6 +126,30 @@ const PROP_KINDS = new Set<string>(["tree", "pine", "bamboo", "rock", "lantern",
 export function isOpenBuilding(el: HubElement): boolean {
   if (el.kind !== "hall") return false;
   return el.open ?? !!el.sign;
+}
+
+/**
+ * 구역 성격별 규칙 (2026-12-27 항주 10배 확장: 도시 안 정파/사파/접경 분리).
+ * - orthodox(정파구역): 관아·무림맹 질서. 범죄 목격 시 개입 확실, 관아 주목도 크게 오름.
+ * - alley(사파구역): 기루·도박장·암시장. 협객 개입 절반, 주목도 덜 오름.
+ * - border(접경구역): 시전·객잔처럼 양쪽이 섞이는 완충지대. 개입·주목도 중간,
+ *   소문이 양쪽으로 번진다 (rumorSpread 배율).
+ * - 그 외(market/office/residential/canal/gate 등): 기본값.
+ */
+export interface ZoneRule {
+  heroInterventionChance: number; // 목격한 협객/관졸이 개입할 확률
+  heatMultiplier: number;         // 범죄 시 관아 주목도 배율
+  rumorSpread: number;            // 소문 전파 확률 배율
+}
+export function zoneRule(kind: string | null | undefined): ZoneRule {
+  switch (kind) {
+    case "orthodox": return { heroInterventionChance: 1, heatMultiplier: 1.6, rumorSpread: 1.2 };
+    case "alley": return { heroInterventionChance: 0.5, heatMultiplier: 0.5, rumorSpread: 0.9 };
+    case "border": return { heroInterventionChance: 0.75, heatMultiplier: 1, rumorSpread: 1.5 };
+    case "office": return { heroInterventionChance: 1, heatMultiplier: 1.4, rumorSpread: 1.1 };
+    case "gate": return { heroInterventionChance: 0.9, heatMultiplier: 1.2, rumorSpread: 1.1 };
+    default: return { heroInterventionChance: 0.85, heatMultiplier: 1, rumorSpread: 1 };
+  }
 }
 
 /** 좌표가 속한 구역. 겹치면 먼저 선언된 구역이 우선한다. */

@@ -1,10 +1,10 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270118";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270118";
-import { AssetManager } from "./assets.js?v=202612270118";
-import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270118";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612270118";
+import { M, S } from "./state.js?v=202612270137";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612270137";
+import { AssetManager } from "./assets.js?v=202612270137";
+import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270137";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612270137";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
