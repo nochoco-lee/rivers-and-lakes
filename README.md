@@ -5,4 +5,4 @@
 - 플레이: GitHub Pages 배포 주소에서 `index.html` 실행 (단일 파일, Three.js 내장)
 - 설계 문서: `docs/`, 진행 기록: `PROJECT_PLAN.md`
 - 코어: `src/core/` (엔진 독립 TypeScript, `npm test`)
-- 에셋: `assets/` 폴더에 glTF(.glb)를 넣으면 로더가 사용하고, 없으면 단순 도형 폴백
+- 에셋: `assets/` 폴더에 glTF(.gltf, base64 버퍼 내장)를 넣으면 로더가 사용하고, 없으면 단순 도형 폴백

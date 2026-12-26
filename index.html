@@ -417,6 +417,182 @@ function label(text, color = "#fff") {
   sp.scale.set(1.7, 0.42, 1); return sp;
 }
 
+
+// ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
+// assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
+// 파일이 없거나 fetch가 실패하면(단일 HTML 미리보기 등) 기존 단순 도형 폴백을 그대로 쓴다.
+// Three r149 내장본에는 GLTFLoader가 없어 최소 glTF 파서를 직접 구현했다.
+// 지원 범위: 노드 TRS/자식, 메시 POSITION/NORMAL/COLOR_0, 인덱스, PBR baseColor/발광.
+// ASSET_LOADER_START
+function parseGlb(buffer) { // ArrayBuffer -> {gltf, bin} (순수 파서, 테스트에서 추출해 검증)
+  const dv = new DataView(buffer);
+  if (buffer.byteLength < 20 || dv.getUint32(0, true) !== 0x46546c67)
+    throw new Error("not a glb");
+  if (dv.getUint32(4, true) !== 2) throw new Error("glb version != 2");
+  let off = 12, gltf = null, bin = null;
+  while (off + 8 <= buffer.byteLength) {
+    const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+    const chunk = buffer.slice(off + 8, off + 8 + len);
+    if (type === 0x4e4f534a) gltf = JSON.parse(new TextDecoder().decode(chunk));
+    else if (type === 0x004e4942) bin = chunk;
+    off += 8 + len;
+  }
+  if (!gltf || !bin) throw new Error("glb missing json/bin chunk");
+  return { gltf, bin };
+}
+function glbAccessorData(gltf, bin, index) {
+  const acc = gltf.accessors[index];
+  const view = gltf.bufferViews[acc.bufferView];
+  const comp = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array, 5121: Uint8Array }[acc.componentType];
+  const ncomp = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type];
+  const byteOffset = (view.byteOffset || 0) + (acc.byteOffset || 0);
+  if (view.byteStride && view.byteStride !== comp.BYTES_PER_ELEMENT * ncomp) {
+    const out = new comp(acc.count * ncomp);
+    const src = new DataView(bin);
+    for (let i = 0; i < acc.count; i++)
+      for (let k = 0; k < ncomp; k++) {
+        const o = byteOffset + i * view.byteStride + k * comp.BYTES_PER_ELEMENT;
+        out[i * ncomp + k] = comp === Float32Array ? src.getFloat32(o, true)
+          : comp === Uint32Array ? src.getUint32(o, true)
+          : comp === Uint16Array ? src.getUint16(o, true) : src.getUint8(o);
+      }
+    return out;
+  }
+  return new comp(bin, byteOffset, acc.count * ncomp);
+}
+function parseGltfText(buffer) { // 텍스트 .gltf (buffers[0].uri = base64 data URI) -> {gltf, bin}
+  const gltf = JSON.parse(new TextDecoder().decode(buffer));
+  const uri = gltf.buffers && gltf.buffers[0] && gltf.buffers[0].uri;
+  if (!uri || !uri.startsWith("data:")) throw new Error("gltf buffer uri not embedded data URI");
+  const b64 = uri.slice(uri.indexOf(",") + 1);
+  const raw = atob(b64);
+  const bin = new ArrayBuffer(raw.length);
+  const bytes = new Uint8Array(bin);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return { gltf, bin };
+}
+function parseAsset(buffer) { // .glb 바이너리 / .gltf 텍스트 자동 판별
+  const dv = new DataView(buffer);
+  if (buffer.byteLength >= 4 && dv.getUint32(0, true) === 0x46546c67) return parseGlb(buffer);
+  return parseGltfText(buffer);
+}
+function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝트 템플릿으로 (인스턴스는 clone)
+  const { gltf, bin } = parseAsset(buffer);
+  const materials = (gltf.materials || []).map((m) => {
+    const pbr = m.pbrMetallicRoughness || {};
+    const base = pbr.baseColorFactor || [1, 1, 1, 1];
+    const mat = new THREE.MeshLambertMaterial({
+      color: new THREE.Color(base[0], base[1], base[2]),
+      vertexColors: true,
+      transparent: base[3] < 1, opacity: base[3],
+      side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+    });
+    if (m.emissiveFactor) mat.emissive = new THREE.Color(...m.emissiveFactor);
+    mat.name = m.name || "";
+    return mat;
+  });
+  if (!materials.length) materials.push(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const geometries = (gltf.meshes || []).map((mesh) => mesh.primitives.map((prim) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(
+      glbAccessorData(gltf, bin, prim.attributes.POSITION), 3));
+    if (prim.attributes.NORMAL != null)
+      geo.setAttribute("normal", new THREE.BufferAttribute(
+        glbAccessorData(gltf, bin, prim.attributes.NORMAL), 3));
+    else geo.computeVertexNormals();
+    if (prim.attributes.COLOR_0 != null) {
+      const col = glbAccessorData(gltf, bin, prim.attributes.COLOR_0);
+      const itemSize = gltf.accessors[prim.attributes.COLOR_0].type === "VEC4" ? 4 : 3;
+      geo.setAttribute("color", new THREE.BufferAttribute(col, itemSize));
+    }
+    if (prim.indices != null)
+      geo.setIndex(new THREE.BufferAttribute(glbAccessorData(gltf, bin, prim.indices), 1));
+    return { geo, material: materials[prim.material || 0] || materials[0] };
+  }));
+  const buildNode = (index) => {
+    const def = gltf.nodes[index];
+    const obj = new THREE.Group();
+    obj.name = def.name || "";
+    if (def.translation) obj.position.fromArray(def.translation);
+    if (def.rotation) obj.quaternion.fromArray(def.rotation);
+    if (def.scale) obj.scale.fromArray(def.scale);
+    if (def.mesh != null)
+      for (const { geo, material } of geometries[def.mesh]) {
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        mesh.userData.sharedAsset = true; // 캐시 공유: 청크 dispose에서 제외
+        obj.add(mesh);
+      }
+    for (const child of def.children || []) obj.add(buildNode(child));
+    return obj;
+  };
+  const sceneDef = gltf.scenes[gltf.scene || 0];
+  const root = new THREE.Group();
+  root.name = sceneDef.name || "asset";
+  for (const n of sceneDef.nodes) root.add(buildNode(n));
+  return root;
+}
+// ASSET_LOADER_END
+const AssetManager = {
+  manifest: null, manifestUrl: null, templates: new Map(), failed: false,
+  async init() {
+    if (this.manifest || this.failed) return;
+    try {
+      this.manifestUrl = new URL("assets/manifest.json", document.baseURI);
+      const res = await fetch(this.manifestUrl);
+      if (!res.ok) throw new Error("manifest " + res.status);
+      this.manifest = await res.json();
+    } catch (e) {
+      this.failed = true; // 단일 HTML 미리보기 등: 폴백 도형으로 계속
+      console.info("[assets] manifest load failed, using fallback shapes", e);
+    }
+  },
+  load(id) { // 템플릿 Promise (실패 시 null)
+    if (!this.templates.has(id)) {
+      this.templates.set(id, (async () => {
+        await this.init();
+        const entry = this.manifest && this.manifest.assets && this.manifest.assets[id];
+        if (!entry) return null;
+        const url = new URL(entry.path, this.manifestUrl);
+        if (entry.version) url.searchParams.set("v", entry.version);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(id + " " + res.status);
+        return buildGlbTemplate(await res.arrayBuffer());
+      })().catch((e) => {
+        console.info("[assets] load failed:", id, e);
+        return null;
+      }));
+    }
+    return this.templates.get(id);
+  },
+  // placeholder 그룹에 에셋을 비동기로 붙인다. 로드 성공 시 폴백 자식을 숨긴다.
+  // opts: {scale:[x,y,z], rotationY, tint:{materialName:hex}, onLoad(root)}
+  place(id, placeholder, opts = {}) {
+    this.load(id).then((template) => {
+      if (!template || !placeholder.parent) return; // 청크가 이미 교체됨
+      const root = template.clone(true);
+      root.traverse((o) => { if (o.isMesh) o.userData.sharedAsset = true; });
+      if (opts.scale) root.scale.set(...opts.scale);
+      if (opts.rotationY) root.rotation.y = opts.rotationY;
+      if (opts.tint) root.traverse((o) => {
+        if (o.isMesh && opts.tint[o.material.name] != null) {
+          o.material = o.material.clone(); // 인스턴스별 재질 (공유 캐시 오염 방지)
+          o.material.color.setHex(opts.tint[o.material.name]);
+          o.userData.sharedAsset = false; o.userData.ownedMaterial = true;
+        }
+      });
+      for (const child of [...placeholder.children])
+        if (!child.userData.keepWithAsset) child.visible = false;
+      placeholder.add(root);
+      placeholder.userData.assetRoot = root;
+      collectOccluders();
+      if (opts.onLoad) opts.onLoad(root);
+    });
+    return placeholder;
+  },
+};
+AssetManager.init();
+
 // ---------- 충돌/지면 ----------
 // colliders: 벽 등 XZ AABB (top 아래에 있을 때만 막음)
 // platforms: 올라설 수 있는 윗면 (지붕/담장/탁자)
@@ -477,15 +653,40 @@ function makePerson(bodyColor, hatColor, parent = chunkGroup) {
   const armR = new THREE.Group(); armR.position.set(0.42, 1.38, 0); g.add(armR);
   box(0.14, 0.7, 0.14, bodyColor, 0, -0.33, 0, armR);
   parent.add(g);
-  return { group: g, armR, body, head };
+  const person = { group: g, armR, body, head };
+  // 캐릭터 에셋이 로드되면 폴백 몸을 숨기고 교체. arm_r 노드를 스윙 피벗으로 승계한다.
+  AssetManager.place("character", g, {
+    tint: { robe: bodyColor, belt: 0x3a2a1c, legs: 0x4a4a55 },
+    onLoad(root) {
+      const assetArm = root.getObjectByName("arm_r");
+      if (assetArm) {
+        for (const child of [...person.armR.children]) // 검 등 표시 유지 자식만 이전
+          if (child.userData.keepWithAsset) assetArm.add(child);
+        person.armR = assetArm;
+      }
+      const robe = root.getObjectByName("robe");
+      if (robe && robe.children[0]) person.body = robe.children[0];
+      const hat = root.getObjectByName("hat");
+      if (hat) person.hat = hat;
+      if (typeof playerMesh !== "undefined" && person === playerMesh) updateSatgat();
+    },
+  });
+  return person;
 }
 // 플레이어 (검 + 삿갓)
 const playerMesh = makePerson(0x2e5f8a, 0x2e5f8a, scene); // 플레이어는 청크와 무관하게 상시 존재
 {
   const sword = box(0.05, 1.0, 0.11, 0xd8dee6, 0, -0.95, 0, playerMesh.armR);
   sword.rotation.x = 0.3;
+  sword.userData.keepWithAsset = true; // 캐릭터 에셋 교체 후에도 검 유지
 }
 const satgat = cyl(0.02, 0.52, 0.3, 0xc9a86a, 0, 1.95, 0, playerMesh.group, 14);
+satgat.userData.keepWithAsset = true;
+function updateSatgat() {
+  const disguised = !!(S.player && S.player.disguised);
+  satgat.visible = disguised && !playerMesh.hat;
+  if (playerMesh.hat) playerMesh.hat.visible = disguised;
+}
 satgat.visible = false;
 // 말 (여정 구간 탑승 연출): 플레이어 아래에 붙어 달린다
 const horseMesh = (() => {
@@ -505,7 +706,13 @@ const horseMesh = (() => {
   }
   g.visible = false;
   scene.add(g);
-  return { group: g, legs };
+  const horse = { group: g, legs };
+  AssetManager.place("horse", g, { onLoad(root) {
+    const names = ["leg_fl", "leg_fr", "leg_bl", "leg_br"];
+    const assetLegs = names.map((n) => root.getObjectByName(n));
+    if (assetLegs.every(Boolean)) horse.legs = assetLegs;
+  } });
+  return horse;
 })();
 
 function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
@@ -528,18 +735,26 @@ function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
 
 const WOOD = 0x7a5230;
 function bamboo(x, z, baseY = 0) {
+  const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
+  const saved = chunkGroup; chunkGroup = g;
   for (let i = 0; i < 5; i++) {
-    const bx = x + (Math.random() - .5) * 1.6, bz = z + (Math.random() - .5) * 1.6, h = 4 + Math.random() * 2;
-    cyl(0.06, 0.08, h, 0x4e9a4e, bx, baseY + h / 2, bz);
+    const bx = (Math.random() - .5) * 1.6, bz = (Math.random() - .5) * 1.6, h = 4 + Math.random() * 2;
+    cyl(0.06, 0.08, h, 0x4e9a4e, bx, h / 2, bz);
     const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 7), mat(0x3e8a3e));
-    leaf.position.set(bx, baseY + h + 0.6, bz); leaf.castShadow = true; chunkGroup.add(leaf);
+    leaf.position.set(bx, h + 0.6, bz); leaf.castShadow = true; g.add(leaf);
   }
+  chunkGroup = saved;
+  AssetManager.place("bamboo", g);
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }
 function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
-  cyl(0.25, 0.35, 2.4, WOOD, x, baseY + 1.2, z);
+  const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
+  const saved = chunkGroup; chunkGroup = g;
+  cyl(0.25, 0.35, 2.4, WOOD, 0, 1.2, 0);
   const c = new THREE.Mesh(new THREE.SphereGeometry(1.9, 10, 8), mat(leafColor));
-  c.position.set(x, baseY + 3.8, z); c.castShadow = true; chunkGroup.add(c);
+  c.position.set(0, 3.8, 0); c.castShadow = true; g.add(c);
+  chunkGroup = saved;
+  AssetManager.place("pine", g, { scale: [1.15, 1.05, 1.15] });
   addCollider(x, z, 0.8, 0.8, baseY + 5);
 }
 
@@ -555,7 +770,10 @@ function buildInnVillage() {
   box(20, 0.06, 15, 0xb8a888, 0, 0.03, 1).castShadow = false;      // 객잔 마당
 
   // 객잔 건물: x -7..7, z -13..-3, 벽 높이 3.2, 지붕 윗면 3.6
+  // 폴백 도형을 그룹에 모아두고 inn 에셋 로드 시 교체한다 (충돌/플랫폼은 유지).
   const WALL = 0xe8dcc0, ROOF = 0x4a4a55;
+  const innGroup = new THREE.Group(); chunkGroup.add(innGroup);
+  const savedChunkInn = chunkGroup; chunkGroup = innGroup;
   function wall(w, d, x, z) { box(w, 3.2, d, WALL, x, 1.6, z); addCollider(x, z, w, d, 3.2); }
   wall(14.4, 0.4, 0, -13);                       // 뒷벽
   wall(0.4, 10.4, -7, -8); wall(0.4, 10.4, 7, -8); // 옆벽
@@ -567,9 +785,14 @@ function buildInnVillage() {
   const roofR = box(15.6, 0.25, 6.4, ROOF, 0, 3.95, -5.4);  roofR.rotation.x = -0.24;
   const ridge = box(15.6, 0.3, 1.2, 0x3a3a44, 0, 4.45, -8);    // 용마루
   innRoof = [roofL, roofR, ridge]; // 실내 진입 시 반투명 처리
+  chunkGroup = savedChunkInn;
   addPlatform(0, -8, 15.2, 10.8, 3.6);           // 지붕 윗면 (경공으로 착지 가능)
   // 간판
   const sign = label("객잔 客棧", "#ffd75e"); sign.position.set(0, 3.1, -2.4); sign.scale.set(3.2, 0.8, 1); chunkGroup.add(sign);
+  { // 에셋은 중심 (0,-8)에 배치. 로드되면 폴백을 숨기고 지붕 가림은 광선 판정에 맡긴다.
+    const holder = new THREE.Group(); holder.position.set(0, 0, -8); chunkGroup.add(holder);
+    AssetManager.place("inn", holder, { onLoad() { innGroup.visible = false; innRoof = []; } });
+  }
 
   // 마당 담장 (낮은 벽, 경공 발판) + 대문
   function fence(w, d, x, z) { box(w, 1.1, d, 0x9a8a72, x, 0.55, z); addCollider(x, z, w, d, 1.1); addPlatform(x, z, w, d, 1.1); }
@@ -589,6 +812,7 @@ function buildInnVillage() {
       box(0.1, 0.75, 0.1, 0x5f3f24, lx, 0.38, lz, g);
     cyl(0.09, 0.11, 0.28, 0xd8d2c4, 0.3, 0.97, 0.1, g); // 술병
     const t = { group: g, top, x, z, broken: false, respawnT: 0 };
+    AssetManager.place("table", g);
     addCollider(x, z, 1.5, 1.0, 0.85); addPlatform(x, z, 1.5, 1.0, 0.85);
     S.tables.push(t); return t;
   }
@@ -601,7 +825,9 @@ function buildInnVillage() {
     box(1.1, 0.6, 0.75, 0x8a5a28, 0, 0.3, 0, g);
     const lid = box(1.15, 0.22, 0.8, 0xa06a30, 0, 0.7, 0, g);
     box(0.18, 0.3, 0.06, 0xd9b13d, 0, 0.55, 0.4, g);
-    const lb = label("상자", "#ffd75e"); lb.position.set(0, 1.5, 0); g.add(lb);
+    const lb = label("상자", "#ffd75e"); lb.position.set(0, 1.5, 0);
+    lb.userData.keepWithAsset = true; g.add(lb);
+    AssetManager.place("chest", g);
     addCollider(5.6, -11.8, 1.1, 0.75, 0.85);
     S.chest = { group: g, lid, x: 5.6, z: -11.8, looted: false, refillT: 0 };
   }
@@ -678,28 +904,38 @@ function groundPlane(w, d, color, x = 0, z = 0, y = 0) {
   chunkGroup.add(g); return g;
 }
 function building(x, z, w, d, h, baseY, wallColor, roofColor, signText) {
-  box(w, h, d, wallColor, x, baseY + h / 2, z);
+  const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
+  const saved = chunkGroup; chunkGroup = g;
+  box(w, h, d, wallColor, 0, h / 2, 0);
   const slabD = d / 2 + 0.7;
-  const r1 = box(w + 0.8, 0.18, slabD, roofColor, x, baseY + h + 0.42, z - d / 4);
+  const r1 = box(w + 0.8, 0.18, slabD, roofColor, 0, h + 0.42, -d / 4);
   r1.rotation.x = 0.42;
-  const r2 = box(w + 0.8, 0.18, slabD, roofColor, x, baseY + h + 0.42, z + d / 4);
+  const r2 = box(w + 0.8, 0.18, slabD, roofColor, 0, h + 0.42, d / 4);
   r2.rotation.x = -0.42;
-  box(1.1, 1.9, 0.12, 0x3a2a1c, x, baseY + 0.95, z + d / 2 + 0.05); // 문
+  box(1.1, 1.9, 0.12, 0x3a2a1c, 0, 0.95, d / 2 + 0.05); // 문
+  chunkGroup = saved;
   addCollider(x, z, w, d, baseY + h);
   addPlatform(x, z, w, d, baseY + h + 0.75);
   if (signText) {
     const lb = label(signText, "#ffd75e");
-    lb.position.set(x, baseY + h + 0.15, z + d / 2 + 0.5); lb.scale.set(2.6, 0.65, 1);
-    chunkGroup.add(lb);
+    lb.position.set(0, h + 0.15, d / 2 + 0.5); lb.scale.set(2.6, 0.65, 1);
+    lb.userData.keepWithAsset = true;
+    g.add(lb);
   }
+  // 전각 에셋(8x6 기준)을 건물 크기에 맞춰 스케일 교체. 충돌/플랫폼은 그대로.
+  AssetManager.place("hall", g, { scale: [w / 8, (h + 0.9) / 5.3, d / 6] });
 }
 function pineAt(x, z, baseY = 0, snow = false) {
-  cyl(0.16, 0.24, 1.8, 0x5f4630, x, baseY + 0.9, z);
+  const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
+  const saved = chunkGroup; chunkGroup = g;
+  cyl(0.16, 0.24, 1.8, 0x5f4630, 0, 0.9, 0);
   for (let i = 0; i < 3; i++) {
     const c = new THREE.Mesh(new THREE.ConeGeometry(1.5 - i * 0.35, 1.7, 8),
       mat(snow ? 0xdce8e4 : 0x2e6a44));
-    c.position.set(x, baseY + 2.1 + i * 1.05, z); c.castShadow = true; chunkGroup.add(c);
+    c.position.set(0, 2.1 + i * 1.05, 0); c.castShadow = true; g.add(c);
   }
+  chunkGroup = saved;
+  AssetManager.place("pine", g);
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }
 function rockAt(x, z, baseY = 0, s = 1, color = 0x8a8a90) {
@@ -709,9 +945,13 @@ function rockAt(x, z, baseY = 0, s = 1, color = 0x8a8a90) {
   addCollider(x, z, 1.2 * s, 1.2 * s, baseY + 1.4 * s);
 }
 function lanternAt(x, z, baseY = 0, color = 0xc23a2a) {
-  cyl(0.05, 0.05, 2.6, 0x5f4630, x, baseY + 1.3, z);
+  const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
+  const saved = chunkGroup; chunkGroup = g;
+  cyl(0.05, 0.05, 2.6, 0x5f4630, 0, 1.3, 0);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), mat(color));
-  lamp.position.set(x, baseY + 2.5, z); chunkGroup.add(lamp);
+  lamp.position.set(0, 2.5, 0); g.add(lamp);
+  chunkGroup = saved;
+  AssetManager.place("lantern", g);
 }
 function signpostAt(x, z, baseY = 0) { // 역참·길목 표지: 빠른 이동 출발/도착 지점
   cyl(0.09, 0.11, 2.8, 0x5f4630, x, baseY + 1.4, z);
@@ -722,12 +962,16 @@ function signpostAt(x, z, baseY = 0) { // 역참·길목 표지: 빠른 이동 �
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, baseY + 0.07, z); chunkGroup.add(ring);
 }
 function gateAt(x, z, baseY, text, color = 0xa03a2a) { // 산문/성문 패방
-  cyl(0.22, 0.26, 4.2, color, x - 2.6, baseY + 2.1, z);
-  cyl(0.22, 0.26, 4.2, color, x + 2.6, baseY + 2.1, z);
-  box(7.2, 0.5, 0.7, 0x4a4a55, x, baseY + 4.35, z);
-  box(5.6, 0.35, 0.55, 0x4a4a55, x, baseY + 3.55, z);
-  const lb = label(text, "#ffd75e"); lb.position.set(x, baseY + 3.0, z + 0.5);
-  lb.scale.set(3.0, 0.75, 1); chunkGroup.add(lb);
+  const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
+  const saved = chunkGroup; chunkGroup = g;
+  cyl(0.22, 0.26, 4.2, color, -2.6, 2.1, 0);
+  cyl(0.22, 0.26, 4.2, color, 2.6, 2.1, 0);
+  box(7.2, 0.5, 0.7, 0x4a4a55, 0, 4.35, 0);
+  box(5.6, 0.35, 0.55, 0x4a4a55, 0, 3.55, 0);
+  chunkGroup = saved;
+  const lb = label(text, "#ffd75e"); lb.position.set(0, 3.0, 0.5);
+  lb.scale.set(3.0, 0.75, 1); lb.userData.keepWithAsset = true; g.add(lb);
+  AssetManager.place("city_gate", g);
   addCollider(x - 2.6, z, 0.6, 0.6, baseY + 4.2);
   addCollider(x + 2.6, z, 0.6, 0.6, baseY + 4.2);
 }
@@ -996,6 +1240,7 @@ function buildLocationScene(loc) {
 // ---------- 청크 로드/언로드 ----------
 function disposeChunk(group) {
   group.traverse((o) => {
+    if (o.userData.sharedAsset) return; // 에셋 캐시 공유분은 dispose 금지
     if (o.geometry) o.geometry.dispose();
     if (o.material) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -1026,6 +1271,10 @@ const hiddenOccluders = new Set();
 const _raycaster = new THREE.Raycaster();
 function ghostOccluder(m) {
   if (hiddenOccluders.has(m)) return;
+  if (m.userData.sharedAsset && !m.userData.ownedMaterial) {
+    m.material = m.material.clone(); // 공유 재질을 건드리지 않는다
+    m.userData.ownedMaterial = true;
+  }
   m.userData._occ = { opacity: m.material.opacity, transparent: m.material.transparent,
     depthWrite: m.material.depthWrite, castShadow: m.castShadow };
   m.material.transparent = true; m.material.opacity = 0.14;
@@ -2169,7 +2418,7 @@ function tryInteract() {
 function toggleDisguise() {
   const p = S.player;
   p.disguised = !p.disguised;
-  satgat.visible = p.disguised;
+  updateSatgat();
   toast(p.disguised ? "삿갓을 눌러썼다. 알아보기 어려워진다" : "삿갓을 벗었다");
 }
 function resolveBanditEvent(intervened) {
