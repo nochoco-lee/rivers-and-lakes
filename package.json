@@ -1,0 +1,1 @@
+{"description":"[가제] 강호행 — 오픈월드 무협 샌드박스 RPG 프로토타입","engines":{"node":">=22"},"name":"ganghohaeng","private":true,"scripts":{"test":"node --test tests/*.test.ts"},"type":"module","version":"0.0.1"}

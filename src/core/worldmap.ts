@@ -1,0 +1,1040 @@
+// 월드맵 거점·길 데이터 (Phase 3 1차). data/worldmap.json과 동일 내용 — 테스트가 대조한다.
+// 좌표는 실제 지리를 대략 반영해 축소했다 (docs/world-scale-travel.md). 렌더링 라이브러리 import 금지.
+import type { WorldLocation, WorldRoute, TravelEventKind, TravelJourney, TravelTerrain, WorldState, Faction } from "./types.ts";
+import { hoursToGameMinutes } from "./time.ts";
+
+export const WORLD_LOCATIONS: WorldLocation[] = [
+  {
+    "id": "inn_village",
+    "name": "객잔 마을",
+    "region": "중원",
+    "faction": "neutral",
+    "kind": "village",
+    "template": "inn",
+    "mapX": 61,
+    "mapY": 49,
+    "desc": "강호인이 오가는 작은 객잔 마을. 소문과 의뢰가 모인다.",
+    "travelPoint": {
+      "x": 0,
+      "z": 18
+    },
+    "npcs": [
+      {
+        "name": "객잔 주인",
+        "role": "commoner",
+        "line": "어서 오시오."
+      },
+      {
+        "name": "점소이",
+        "role": "commoner",
+        "line": "주문하시겠습니까?"
+      },
+      {
+        "name": "개방 거지",
+        "role": "beggar",
+        "line": "강호 소식은 개방이 다 압니다."
+      }
+    ]
+  },
+  {
+    "id": "shaolin",
+    "name": "숭산 소림사",
+    "region": "하남 숭산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 63,
+    "mapY": 47,
+    "desc": "천하무공의 근원이라 불리는 소림의 본산.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "소림 무승",
+        "role": "martial",
+        "line": "아미타불. 산문에서는 예를 갖추시오."
+      },
+      {
+        "name": "지객승",
+        "role": "martial",
+        "line": "손님은 객당으로 모시겠소."
+      },
+      {
+        "name": "행자승",
+        "role": "commoner",
+        "line": "물을 길어 오르는 길입니다."
+      }
+    ]
+  },
+  {
+    "id": "wudang",
+    "name": "무당산 무당파",
+    "region": "호북 무당산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 60,
+    "mapY": 53,
+    "desc": "태극의 이치를 검에 담은 도가 문파.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "무당 도사",
+        "role": "martial",
+        "line": "도는 물과 같아 다투지 않으나, 검은 막을 줄 알아야 하오."
+      },
+      {
+        "name": "산문 도동",
+        "role": "commoner",
+        "line": "사부님은 연무장에 계십니다."
+      },
+      {
+        "name": "약초꾼 도사",
+        "role": "commoner",
+        "line": "무당산 약초는 새벽 이슬을 머금어야 하오."
+      }
+    ]
+  },
+  {
+    "id": "huashan",
+    "name": "화산 화산파",
+    "region": "섬서 화산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 58,
+    "mapY": 47,
+    "desc": "험준한 화산 정상의 검파. 산을 내려와야 강호에 닿는다.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "화산파 제자",
+        "role": "martial",
+        "line": "화산의 검은 험한 산길처럼 곧고 날카롭소."
+      },
+      {
+        "name": "산문지기",
+        "role": "martial",
+        "line": "하산하거든 화산의 이름을 더럽히지 마시오."
+      },
+      {
+        "name": "연무장 사형",
+        "role": "martial",
+        "line": "비무라면 받아주겠소."
+      }
+    ],
+    "startSpawn": {
+      "x": 0,
+      "z": -20
+    }
+  },
+  {
+    "id": "emei",
+    "name": "아미산 아미파",
+    "region": "사천 아미산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 51,
+    "mapY": 59,
+    "desc": "구름 위에 솟은 아미산의 문파.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "아미파 제자",
+        "role": "martial",
+        "line": "아미의 검은 구름을 가릅니다."
+      },
+      {
+        "name": "산문지기",
+        "role": "martial",
+        "line": "손님, 산길이 미끄러우니 조심하시오."
+      },
+      {
+        "name": "약방 제자",
+        "role": "commoner",
+        "line": "상처가 있으면 약방에 들르시오."
+      }
+    ]
+  },
+  {
+    "id": "kunlun",
+    "name": "곤륜산 곤륜파",
+    "region": "서역 길목 곤륜산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 41,
+    "mapY": 43,
+    "desc": "서쪽 끝 설산 아래, 마교 접경과 가까운 문파.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "곤륜파 제자",
+        "role": "martial",
+        "line": "서쪽 바람은 차고, 마교의 그림자는 가깝소."
+      },
+      {
+        "name": "순찰 제자",
+        "role": "martial",
+        "line": "접경 순찰은 한 치도 방심할 수 없소."
+      },
+      {
+        "name": "산문지기",
+        "role": "commoner",
+        "line": "눈보라가 오기 전에 산을 내려가시오."
+      }
+    ]
+  },
+  {
+    "id": "kongtong",
+    "name": "공동산 공동파",
+    "region": "감숙 공동산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 55,
+    "mapY": 45,
+    "desc": "서북 산세에 자리한 오래된 도가 문파.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "공동파 도사",
+        "role": "martial",
+        "line": "공동의 권법은 산의 기운을 빌리오."
+      },
+      {
+        "name": "산문 도동",
+        "role": "commoner",
+        "line": "객당은 저쪽 전각입니다."
+      },
+      {
+        "name": "연무장 제자",
+        "role": "martial",
+        "line": "한 수 가르침을 청하겠소."
+      }
+    ]
+  },
+  {
+    "id": "qingcheng",
+    "name": "청성산 청성파",
+    "region": "사천 청성산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 52,
+    "mapY": 56,
+    "desc": "푸른 산세와 검술로 이름난 문파.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "청성파 제자",
+        "role": "martial",
+        "line": "청성의 검은 소나무처럼 푸르오."
+      },
+      {
+        "name": "산문지기",
+        "role": "martial",
+        "line": "성도에서 오셨소? 길이 험했을 텐데."
+      },
+      {
+        "name": "차밭 제자",
+        "role": "commoner",
+        "line": "청성차 한 잔 드시겠소?"
+      }
+    ]
+  },
+  {
+    "id": "diancang",
+    "name": "점창산 점창파",
+    "region": "운남 점창산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 47,
+    "mapY": 66,
+    "desc": "남쪽 먼 산, 점창의 검과 어검술 전설이 깃든 곳.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "점창파 제자",
+        "role": "martial",
+        "line": "점창의 검은 구름을 찌릅니다."
+      },
+      {
+        "name": "산문지기",
+        "role": "martial",
+        "line": "남만 쪽 소문이 심상치 않소."
+      },
+      {
+        "name": "연무장 사형",
+        "role": "martial",
+        "line": "먼 길 오셨으니 비무 한 판 어떻소?"
+      }
+    ]
+  },
+  {
+    "id": "gaebang",
+    "name": "개방 낙양 분타",
+    "region": "하남 낙양 인근",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "beggar_hq",
+    "mapX": 62,
+    "mapY": 45,
+    "desc": "천하 정보가 모이는 개방의 거점. 거지들의 눈은 어디에나 있다.",
+    "travelPoint": {
+      "x": 0,
+      "z": 22
+    },
+    "npcs": [
+      {
+        "name": "개방 분타주",
+        "role": "martial",
+        "line": "소문값은 비싸지만, 개방 정보는 정확하오."
+      },
+      {
+        "name": "개방 거지",
+        "role": "beggar",
+        "line": "한 푼만 주시오… 소식은 덤이오."
+      },
+      {
+        "name": "정보원 거지",
+        "role": "beggar",
+        "line": "어젯밤 표행이 지나갔지요."
+      }
+    ]
+  },
+  {
+    "id": "magyo_hq",
+    "name": "천마신교 본산",
+    "region": "서역 접경",
+    "faction": "magyo",
+    "kind": "magyo",
+    "template": "magyo_fortress",
+    "mapX": 29,
+    "mapY": 35,
+    "desc": "험준한 산악 요새. 강자만이 오르고, 약자는 떨어진다.",
+    "travelPoint": {
+      "x": 0,
+      "z": 26
+    },
+    "npcs": [
+      {
+        "name": "마교 호법",
+        "role": "martial",
+        "line": "교에 들어온 이상, 서열로 말하라."
+      },
+      {
+        "name": "서열전 감독",
+        "role": "martial",
+        "line": "연무장에서 이기면 자리가 오른다."
+      },
+      {
+        "name": "교도",
+        "role": "martial",
+        "line": "중원 놈들은 우리를 마두라 부르지."
+      }
+    ],
+    "startSpawn": {
+      "x": 0,
+      "z": -20
+    }
+  },
+  {
+    "id": "nokrim",
+    "name": "녹림 산채",
+    "region": "태행산",
+    "faction": "sapa",
+    "kind": "sapa",
+    "template": "bandit_stockade",
+    "mapX": 64,
+    "mapY": 40,
+    "desc": "산길을 지키는 녹림의 산채. 통행료가 곧 질서다.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "녹림 채주",
+        "role": "sapa",
+        "line": "산길은 우리 땅이오. 통행료는 섭섭지 않게."
+      },
+      {
+        "name": "산채 졸개",
+        "role": "sapa",
+        "line": "채주님 심기를 거스르지 마시오."
+      },
+      {
+        "name": "망보기",
+        "role": "sapa",
+        "line": "표행이 오는지 망보는 중이오."
+      }
+    ]
+  },
+  {
+    "id": "heukdo",
+    "name": "흑도 뒷골목",
+    "region": "개봉 뒷골목",
+    "faction": "sapa",
+    "kind": "sapa",
+    "template": "alley_city",
+    "mapX": 66,
+    "mapY": 48,
+    "desc": "기루와 도박장, 암시장이 얽힌 사파의 거리.",
+    "travelPoint": {
+      "x": -22,
+      "z": 0
+    },
+    "npcs": [
+      {
+        "name": "흑도 왈패",
+        "role": "sapa",
+        "line": "여긴 우리 구역이오. 신용만 지키면 거래는 환영이오."
+      },
+      {
+        "name": "도박장 문지기",
+        "role": "sapa",
+        "line": "한 판 하시겠소? 빚은 몸으로 갚는 거요."
+      },
+      {
+        "name": "암시장 상인",
+        "role": "sapa",
+        "line": "묻지 말고, 값만 치르시오."
+      }
+    ],
+    "startSpawn": {
+      "x": -18,
+      "z": 0
+    }
+  },
+  {
+    "id": "surochae",
+    "name": "수로채 나루터",
+    "region": "장강 나루",
+    "faction": "sapa",
+    "kind": "sapa",
+    "template": "dock",
+    "mapX": 69,
+    "mapY": 53,
+    "desc": "강을 지배하는 수로채의 나루터. 배와 짐이 오간다.",
+    "travelPoint": {
+      "x": -22,
+      "z": 0
+    },
+    "npcs": [
+      {
+        "name": "수로채 두목",
+        "role": "sapa",
+        "line": "강 위에서는 우리 법이 통하오."
+      },
+      {
+        "name": "뱃사공",
+        "role": "sapa",
+        "line": "물살이 거세니 짐을 단단히 묶으시오."
+      },
+      {
+        "name": "짐꾼",
+        "role": "commoner",
+        "line": "표행 짐이 산더미요."
+      }
+    ]
+  },
+  {
+    "id": "hangzhou",
+    "name": "항주",
+    "region": "강남",
+    "faction": "neutral",
+    "kind": "city",
+    "template": "city",
+    "mapX": 72,
+    "mapY": 57,
+    "desc": "서호의 물빛과 상단이 모이는 강남의 대도시.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "항주 상인",
+        "role": "commoner",
+        "line": "강남 비단은 항주가 제일이오."
+      },
+      {
+        "name": "객잔 점소이",
+        "role": "commoner",
+        "line": "서호 구경은 배를 타야 제맛이죠."
+      },
+      {
+        "name": "표국 표사",
+        "role": "martial",
+        "line": "표행 호위라면 우리 표국이오."
+      }
+    ]
+  },
+  {
+    "id": "xian",
+    "name": "서안",
+    "region": "관중",
+    "faction": "neutral",
+    "kind": "city",
+    "template": "city",
+    "mapX": 57,
+    "mapY": 48,
+    "desc": "옛 장안. 서역으로 가는 길과 강호의 길이 갈라진다.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "서안 상인",
+        "role": "commoner",
+        "line": "서역 물건도, 중원 물건도 다 있소."
+      },
+      {
+        "name": "성문 병사",
+        "role": "commoner",
+        "line": "관무불가침이라지만, 성문에서는 예를 갖추시오."
+      },
+      {
+        "name": "표국 표사",
+        "role": "martial",
+        "line": "곤륜 쪽 표행은 험하오."
+      }
+    ]
+  },
+  {
+    "id": "luoyang",
+    "name": "낙양",
+    "region": "하남",
+    "faction": "neutral",
+    "kind": "city",
+    "template": "city",
+    "mapX": 62,
+    "mapY": 46,
+    "desc": "모란과 고도가 함께 있는 중원의 중심 도시.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "낙양 상인",
+        "role": "commoner",
+        "line": "낙양 모란이 필 때면 천하가 모이오."
+      },
+      {
+        "name": "객잔 점소이",
+        "role": "commoner",
+        "line": "소림에서 오셨소? 방이 있소."
+      },
+      {
+        "name": "순찰 포졸",
+        "role": "commoner",
+        "line": "관아는 강호 일에 잘 끼지 않소."
+      }
+    ]
+  },
+  {
+    "id": "kaifeng",
+    "name": "개봉",
+    "region": "하남",
+    "faction": "neutral",
+    "kind": "city",
+    "template": "city",
+    "mapX": 65,
+    "mapY": 46,
+    "desc": "번화한 시전과 뒷골목이 맞붙은 도시.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "개봉 상인",
+        "role": "commoner",
+        "line": "시전은 번화하고, 뒷골목은 조심하시오."
+      },
+      {
+        "name": "객잔 점소이",
+        "role": "commoner",
+        "line": "흑도 쪽으로는 밤에 가지 마시오."
+      },
+      {
+        "name": "표국 표사",
+        "role": "martial",
+        "line": "개봉에서 항주까지 표행이 잦소."
+      }
+    ]
+  },
+  {
+    "id": "chengdu",
+    "name": "성도",
+    "region": "사천",
+    "faction": "neutral",
+    "kind": "city",
+    "template": "city",
+    "mapX": 52,
+    "mapY": 55,
+    "desc": "풍요로운 분지의 도시. 청성과 아미로 가는 길목.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "성도 상인",
+        "role": "commoner",
+        "line": "사천 음식은 맵고, 인심은 후하오."
+      },
+      {
+        "name": "객잔 점소이",
+        "role": "commoner",
+        "line": "아미산 가실 거면 아침 일찍 나서시오."
+      },
+      {
+        "name": "약재상",
+        "role": "commoner",
+        "line": "좋은 약재가 들어왔소."
+      }
+    ]
+  },
+  {
+    "id": "suzhou",
+    "name": "소주",
+    "region": "강남",
+    "faction": "neutral",
+    "kind": "city",
+    "template": "city",
+    "mapX": 73,
+    "mapY": 55,
+    "desc": "운하와 정원이 얽힌 수향 도시.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "소주 상인",
+        "role": "commoner",
+        "line": "소주 비단과 정원은 천하제일이오."
+      },
+      {
+        "name": "뱃사공",
+        "role": "commoner",
+        "line": "운하를 따라 가면 항주요."
+      },
+      {
+        "name": "객잔 점소이",
+        "role": "commoner",
+        "line": "물가 객잔이 운치 있소."
+      }
+    ]
+  },
+  {
+    "id": "nanman",
+    "name": "남만",
+    "region": "남쪽 밀림",
+    "faction": "seoe",
+    "kind": "seoe",
+    "template": "jungle",
+    "mapX": 48,
+    "mapY": 71,
+    "desc": "독과 고독, 밀림의 세외세력. 중원의 법이 닿지 않는다.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "남만 전사",
+        "role": "martial",
+        "line": "밀림에서는 독을 조심하라."
+      },
+      {
+        "name": "고독 술사",
+        "role": "martial",
+        "line": "중원인의 피는… 농담이오. 약을 사겠소?"
+      },
+      {
+        "name": "길잡이",
+        "role": "commoner",
+        "line": "밀림 길은 내가 안내하겠소."
+      }
+    ]
+  },
+  {
+    "id": "bukhae",
+    "name": "북해빙궁",
+    "region": "북해",
+    "faction": "seoe",
+    "kind": "seoe",
+    "template": "ice_palace",
+    "mapX": 72,
+    "mapY": 17,
+    "desc": "얼음 궁전과 빙공의 세외세력. 차갑고 폐쇄적이다.",
+    "travelPoint": {
+      "x": 0,
+      "z": 24
+    },
+    "npcs": [
+      {
+        "name": "빙궁 제자",
+        "role": "martial",
+        "line": "빙궁의 문은 쉽게 열리지 않는다."
+      },
+      {
+        "name": "빙궁 문지기",
+        "role": "martial",
+        "line": "중원인은 용건을 말하라."
+      },
+      {
+        "name": "설원 사냥꾼",
+        "role": "commoner",
+        "line": "북해 바람은 뼈까지 시리오."
+      }
+    ]
+  }
+];
+
+export const WORLD_ROUTES: WorldRoute[] = [
+  {
+    "from": "inn_village",
+    "to": "luoyang",
+    "hours": 2
+  },
+  {
+    "from": "inn_village",
+    "to": "huashan",
+    "hours": 18
+  },
+  {
+    "from": "inn_village",
+    "to": "xian",
+    "hours": 20
+  },
+  {
+    "from": "inn_village",
+    "to": "shaolin",
+    "hours": 6
+  },
+  {
+    "from": "inn_village",
+    "to": "gaebang",
+    "hours": 4
+  },
+  {
+    "from": "inn_village",
+    "to": "nokrim",
+    "hours": 14
+  },
+  {
+    "from": "inn_village",
+    "to": "kaifeng",
+    "hours": 16
+  },
+  {
+    "from": "luoyang",
+    "to": "shaolin",
+    "hours": 3
+  },
+  {
+    "from": "luoyang",
+    "to": "gaebang",
+    "hours": 1
+  },
+  {
+    "from": "luoyang",
+    "to": "kaifeng",
+    "hours": 14
+  },
+  {
+    "from": "luoyang",
+    "to": "xian",
+    "hours": 36
+  },
+  {
+    "from": "luoyang",
+    "to": "wudang",
+    "hours": 30
+  },
+  {
+    "from": "xian",
+    "to": "huashan",
+    "hours": 8
+  },
+  {
+    "from": "xian",
+    "to": "kongtong",
+    "hours": 24
+  },
+  {
+    "from": "xian",
+    "to": "kunlun",
+    "hours": 96
+  },
+  {
+    "from": "xian",
+    "to": "chengdu",
+    "hours": 60
+  },
+  {
+    "from": "huashan",
+    "to": "kongtong",
+    "hours": 30
+  },
+  {
+    "from": "shaolin",
+    "to": "nokrim",
+    "hours": 18
+  },
+  {
+    "from": "kaifeng",
+    "to": "heukdo",
+    "hours": 1
+  },
+  {
+    "from": "kaifeng",
+    "to": "surochae",
+    "hours": 36
+  },
+  {
+    "from": "kaifeng",
+    "to": "hangzhou",
+    "hours": 72
+  },
+  {
+    "from": "kaifeng",
+    "to": "bukhae",
+    "hours": 96
+  },
+  {
+    "from": "wudang",
+    "to": "chengdu",
+    "hours": 48
+  },
+  {
+    "from": "wudang",
+    "to": "surochae",
+    "hours": 36
+  },
+  {
+    "from": "chengdu",
+    "to": "qingcheng",
+    "hours": 6
+  },
+  {
+    "from": "chengdu",
+    "to": "emei",
+    "hours": 18
+  },
+  {
+    "from": "chengdu",
+    "to": "diancang",
+    "hours": 60
+  },
+  {
+    "from": "qingcheng",
+    "to": "emei",
+    "hours": 12
+  },
+  {
+    "from": "emei",
+    "to": "diancang",
+    "hours": 48
+  },
+  {
+    "from": "diancang",
+    "to": "nanman",
+    "hours": 36
+  },
+  {
+    "from": "hangzhou",
+    "to": "suzhou",
+    "hours": 12
+  },
+  {
+    "from": "hangzhou",
+    "to": "surochae",
+    "hours": 24
+  },
+  {
+    "from": "suzhou",
+    "to": "surochae",
+    "hours": 18
+  },
+  {
+    "from": "nokrim",
+    "to": "bukhae",
+    "hours": 120
+  },
+  {
+    "from": "kunlun",
+    "to": "magyo_hq",
+    "hours": 72
+  },
+  {
+    "from": "kongtong",
+    "to": "magyo_hq",
+    "hours": 120
+  }
+];
+
+/** 소속별 시작 거점: 정파=화산 정상, 사파=흑도 뒷골목, 마교=본산, 낭인=객잔 마을. */
+export const FACTION_START_LOCATION: Record<Faction, string> = {
+  jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "inn_village",
+};
+
+export function locationById(id: string): WorldLocation | undefined {
+  return WORLD_LOCATIONS.find((l) => l.id === id);
+}
+export function routesFrom(id: string): { to: string; hours: number }[] {
+  const out: { to: string; hours: number }[] = [];
+  for (const r of WORLD_ROUTES) {
+    if (r.from === id) out.push({ to: r.to, hours: r.hours });
+    else if (r.to === id) out.push({ to: r.from, hours: r.hours });
+  }
+  return out;
+}
+
+export interface TravelRoute { path: string[]; hours: number }
+/** 길 그래프 최단 경로 (다익스트라). 닿을 수 없으면 null. */
+export function findRoute(fromId: string, toId: string): TravelRoute | null {
+  if (!locationById(fromId) || !locationById(toId)) return null;
+  if (fromId === toId) return { path: [fromId], hours: 0 };
+  const dist = new Map<string, number>([[fromId, 0]]);
+  const prev = new Map<string, string>();
+  const done = new Set<string>();
+  for (;;) {
+    let cur: string | null = null, best = Infinity;
+    for (const [id, d] of dist) if (!done.has(id) && d < best) { best = d; cur = id; }
+    if (cur === null) return null;
+    if (cur === toId) break;
+    done.add(cur);
+    for (const e of routesFrom(cur)) {
+      const nd = best + e.hours;
+      if (nd < (dist.get(e.to) ?? Infinity)) { dist.set(e.to, nd); prev.set(e.to, cur); }
+    }
+  }
+  const path = [toId];
+  while (path[0] !== fromId) path.unshift(prev.get(path[0])!);
+  return { path, hours: dist.get(toId)! };
+}
+
+/** 이동 중 사건 확률: 길수록 높다. 말/표행 스킵 중에도 길 위 사건은 콘텐츠다. */
+export function travelEventChance(hours: number): number {
+  return Math.min(0.75, 0.18 + hours / 240);
+}
+/** rand(0~1)로 이동 사건 판정. 없으면 null. */
+export function rollTravelEvent(rand: number, hours: number): TravelEventKind | null {
+  if (rand >= travelEventChance(hours)) return null;
+  const t = rand / travelEventChance(hours);
+  return t < 0.4 ? "ambush" : t < 0.75 ? "toll" : "injured";
+}
+
+/**
+ * 축약된 길 구간 길이(m): 거리가 멀수록 길지만 기마 이동 기준 실제 30~90초 안에 든다.
+ * 도보로 가면 더 오래 걸리고, 그만큼 길 위 사건·기연의 여지가 생긴다.
+ */
+export function travelRoadLength(hours: number): number {
+  return Math.round(260 + Math.min(700, hours * 6));
+}
+/** 길 구간 지형: 목적지(없으면 출발지) 성격으로 정한다. 절차 생성 팔레트용. */
+export function travelTerrain(fromId: string, toId: string): TravelTerrain {
+  const to = locationById(toId), from = locationById(fromId);
+  const pick = (loc?: WorldLocation): TravelTerrain | null => {
+    if (!loc) return null;
+    if (loc.template === "jungle") return "jungle";
+    if (loc.template === "ice_palace" || loc.id === "kunlun") return "snow";
+    if (loc.template === "dock" || loc.id === "hangzhou" || loc.id === "suzhou") return "water";
+    if (loc.template === "mountain_sect" || loc.template === "magyo_fortress" ||
+        loc.template === "bandit_stockade") return "mountain";
+    return null;
+  };
+  return pick(to) ?? pick(from) ?? "plain";
+}
+
+/**
+ * 거점 간 직접 이동 시작 (2026-12-26 수정: 말/표행 스킵 진행 바 폐기).
+ * 지도에서 목적지를 고르면 축약된 길 구간을 실제로 이동한다.
+ * 여정 상태만 만들고, 게임 시간 소모·도착은 advanceTravel이 진행률로 처리한다.
+ * 여정 중 목적지 변경/돌아가기는 fromLocationId를 기준으로 다시 호출하면 된다.
+ */
+export function beginTravel(state: WorldState, toId: string, rand: number): TravelJourney | null {
+  const fromId = state.travel ? state.travel.fromLocationId : state.currentLocationId;
+  const route = findRoute(fromId, toId);
+  if (!route || route.hours === 0) return null;
+  const event = rollTravelEvent(rand, route.hours);
+  const journey: TravelJourney = {
+    fromLocationId: fromId,
+    toLocationId: toId,
+    path: route.path,
+    totalHours: route.hours,
+    roadLength: travelRoadLength(route.hours),
+    terrain: travelTerrain(fromId, toId),
+    progress: 0,
+    appliedGameMin: 0,
+    event,
+    eventAtProgress: event ? 0.35 + rand * 0.3 : null,
+    eventDone: false,
+  };
+  state.travel = journey;
+  return journey;
+}
+
+/**
+ * 여정 진행률(0~1) 반영: 게임 시간은 진행률에 비례해 소모되고(되돌아가도 환불 없음),
+ * 사건 지점에 닿으면 사건 종류를 반환한다(호출 쪽이 멈춰 선택/전투 처리).
+ * progress>=1이면 도착: 현재 거점 갱신 + 방문 기록 + 여정 종료.
+ * 반환: { arrived, event } — event는 이번에 발생한 사건(없으면 null).
+ */
+export function advanceTravel(
+  state: WorldState, progress: number,
+): { arrived: boolean; event: TravelEventKind | null } {
+  const j = state.travel;
+  if (!j) return { arrived: false, event: null };
+  j.progress = Math.max(0, Math.min(1, progress));
+  const desiredGameMin = hoursToGameMinutes(j.totalHours) * j.progress;
+  if (desiredGameMin > j.appliedGameMin) {
+    state.gameMinutes += desiredGameMin - j.appliedGameMin;
+    j.appliedGameMin = desiredGameMin;
+  }
+  let event: TravelEventKind | null = null;
+  if (j.event && !j.eventDone && j.eventAtProgress !== null && j.progress >= j.eventAtProgress) {
+    j.eventDone = true;
+    event = j.event;
+  }
+  if (j.progress >= 1) {
+    state.currentLocationId = j.toLocationId;
+    if (!state.visitedLocationIds.includes(j.toLocationId))
+      state.visitedLocationIds.push(j.toLocationId);
+    state.travel = null;
+    return { arrived: true, event };
+  }
+  return { arrived: false, event };
+}

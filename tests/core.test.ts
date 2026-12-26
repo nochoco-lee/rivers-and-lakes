@@ -1,0 +1,671 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createWorld, serialize, deserialize } from "../src/core/state.ts";
+import { step, FIXED_DT } from "../src/core/loop.ts";
+import { commitCrime, spreadRumor, wantedLevelForHeat, titleForReputation, compensate, resolveIntervention, identifyProbability, investigateTraces, investigationStage, investigationDays, evidenceDays, vindicate, vindicationRecovery, addLedger, pendingRevenges, revengeWarnings, dueRevenges, driftStanding, resolveDuel, downPlayer, recoverPlayer, damageNpc, executeNpc, attackNpc, isVillainNpc, buyInfo, INFO_COST, setMeditation, damagePlayer, buyMeal, isSatiated, isDrunk, effectiveMaxHp, MEAL_COST, acceptQuest, completeQuest, abandonQuest, openParcel, activeQuest, checkQuestCompletion } from "../src/core/systems.ts";
+import { clockOf, formatClock, gameMinutesForRealSeconds, GAME_MIN_PER_DAY, TIME_SCALE_DEFAULT } from "../src/core/time.ts";
+import { FACTION_START } from "../src/core/state.ts";
+
+test("이동: MOVE 커맨드가 고정 틱만큼 위치를 옮긴다", () => {
+  const s = createWorld();
+  for (let i = 0; i < 30; i++) step(s, [{ type: "MOVE", dirX: 1, dirZ: 0 }]);
+  assert.ok(Math.abs(s.player.position.x - 5.5) < 1e-9, `x=${s.player.position.x}`); // 도보 5.5m/s
+  assert.equal(s.tick, 30);
+});
+
+test("경공: 에너지가 소모되고, 부족하면 도약하지 못한다", () => {
+  const s = createWorld();
+  step(s, [{ type: "JUMP_LIGHTNESS" }]);
+  assert.ok(s.player.position.y > 0);
+  assert.ok(s.player.lightnessEnergy < 100);
+  s.player.lightnessEnergy = 10;
+  const y = s.player.position.y;
+  step(s, [{ type: "JUMP_LIGHTNESS" }]);
+  assert.ok(s.player.position.y <= y, "에너지 부족 시 상승 없음");
+});
+
+test("체력: DAMAGE로 감소하고 0 아래로 내려가지 않는다", () => {
+  const s = createWorld();
+  step(s, [{ type: "DAMAGE", amount: 30 }]);
+  assert.equal(s.player.hp, 70);
+  step(s, [{ type: "DAMAGE", amount: 999 }]);
+  assert.equal(s.player.hp, 0);
+});
+
+test("목격된 범죄: NPC 기억 + 수배/평판 반영", () => {
+  const s = createWorld(); // 객잔 주인 (3,-2) 목격 범위 안
+  const witnesses = commitCrime(s, "THEFT");
+  assert.ok(witnesses.includes("innkeeper_01"));
+  const inn = s.npcs.find((n) => n.id === "innkeeper_01")!;
+  assert.equal(inn.memories.length, 1);
+  assert.equal(inn.memories[0].type, "THEFT");
+  assert.ok(s.player.wanted.heat > 0);
+  assert.ok(s.player.reputation.standing < 30);
+});
+
+test("아무도 못 본 범죄: 즉시 평판은 그대로지만 흔적은 남는다 (Phase 2)", () => {
+  const s = createWorld();
+  s.player.position = { x: 500, y: 0, z: 500 };
+  const before = s.player.reputation.standing;
+  const witnesses = commitCrime(s, "KILLING");
+  assert.equal(witnesses.length, 0);
+  assert.equal(s.player.wanted.heat, 0);
+  assert.equal(s.player.reputation.standing, before); // 아직 모른다
+  assert.equal(s.traces.length, 1); // 흔적은 남았다
+  assert.equal(s.traces[0].resolved, false);
+});
+
+test("위장: 인식 거리가 줄어 목격자가 감소한다", () => {
+  const s = createWorld();
+  s.player.position = { x: 10, y: 0, z: -2 }; // 주인까지 7m: 평소 목격, 위장 시(4.8m) 비목격
+  assert.ok(commitCrime(s, "TABLE_BROKEN").includes("innkeeper_01"));
+  const s2 = createWorld();
+  s2.player.position = { x: 10, y: 0, z: -2 };
+  s2.player.wanted.disguised = true;
+  assert.equal(commitCrime(s2, "TABLE_BROKEN").length, 0);
+});
+
+test("수배 단계: heat 임계값으로 1~3단계 산출", () => {
+  assert.equal(wantedLevelForHeat(0), 0);
+  assert.equal(wantedLevelForHeat(10), 1);
+  assert.equal(wantedLevelForHeat(40), 2);
+  assert.equal(wantedLevelForHeat(100), 3);
+});
+
+test("주목도 해제: 게임 시간이 지나면 heat가 식어 단계가 내려간다", () => {
+  const s = createWorld();
+  commitCrime(s, "ASSAULT"); // heat 30 → 1단계
+  assert.equal(s.player.wanted.level, 1);
+  step(s, [{ type: "SET_TIME_SCALE", scale: 600 }]); // 검증용 배속
+  for (let i = 0; i < 30 * 240; i++) step(s, []); // 실제 4분 = 게임 약 40시간
+  assert.equal(s.player.wanted.heat, 0);
+  assert.equal(s.player.wanted.level, 0);
+});
+
+test("소문 전파: 가까이 있는 NPC에게 퍼진다", () => {
+  const s = createWorld();
+  for (const n of s.npcs.slice(1)) n.position = { x: 30, y: 0, z: 30 };
+  commitCrime(s, "THEFT"); // 목격자: 객잔 주인만
+  // 이후 목격자 근처로 모인다 (일반 전파 거리 3.5m)
+  s.npcs.forEach((n, i) => { if (i > 0) n.position = { x: 3 + i * 0.5, y: 0, z: -2 }; });
+  let total = 0;
+  for (let i = 0; i < 20 && total === 0; i++) total += spreadRumor(s, 1);
+  assert.ok(total > 0);
+  assert.ok(s.npcs.every((n) => n.memories.length > 0));
+});
+
+test("세이브/로드: JSON 왕복이 상태를 보존한다", () => {
+  const s = createWorld("sapa");
+  step(s, [{ type: "MOVE", dirX: 0, dirZ: -1 }]);
+  commitCrime(s, "TABLE_BROKEN");
+  const restored = deserialize(serialize(s));
+  assert.deepEqual(restored, s);
+});
+
+test("세이브/로드: 모르는 schemaVersion은 실패한다", () => {
+  assert.throws(() => deserialize(JSON.stringify({ schemaVersion: 99 })), /schemaVersion/);
+});
+
+test("결정성: 같은 입력이면 같은 결과", () => {
+  const run = () => {
+    const s = createWorld();
+    commitCrime(s, "THEFT");
+    for (let i = 0; i < 100; i++) { step(s, [{ type: "MOVE", dirX: 1, dirZ: 1 }]); spreadRumor(s); }
+    return serialize(s);
+  };
+  assert.equal(run(), run());
+});
+
+test("호칭: 단일 평판 축 구간 (Phase 2)", () => {
+  const t = (standing: number) => titleForReputation({ standing, credit: 0 });
+  assert.equal(t(30), "소협");
+  assert.equal(t(50), "협객");
+  assert.equal(t(70), "대협");
+  assert.equal(t(95), "명숙");
+  assert.equal(t(15), "무명소졸");
+  assert.equal(t(-14), "무명소졸");
+  assert.equal(t(-20), "악한");
+  assert.equal(t(-40), "마두");
+  assert.equal(t(-70), "대마두");
+});
+
+test("소속 초기 평판: 진영마다 다르게 시작한다", () => {
+  assert.equal(createWorld("jeongpa").player.reputation.standing, FACTION_START.jeongpa.standing);
+  assert.ok(createWorld("sapa").player.reputation.credit > createWorld("jeongpa").player.reputation.credit);
+  assert.equal(titleForReputation(createWorld("magyo").player.reputation), "악한");
+  assert.equal(titleForReputation(createWorld("nangin").player.reputation), "무명소졸");
+});
+
+test("소문 전파: 멀면 안 퍼지고, 개방 거지를 거치면 멀리 퍼진다", () => {
+  const s = createWorld();
+  s.npcs[2].position = { x: -20, y: 0, z: 20 }; // 거지는 현장에서 멀리 (목격 범위 밖)
+  s.npcs[3].position = { x: 30, y: 0, z: 30 };
+  s.npcs[4].position = { x: -30, y: 0, z: 30 };
+  commitCrime(s, "THEFT"); // 목격자: 객잔 주인 (3,-2)만
+  assert.equal(spreadRumor(s, 1), 0);
+  s.npcs[2].position = { x: -4, y: 0, z: 2 }; // 거지가 8.1m 안으로 접근
+  assert.ok(spreadRumor(s, 1) > 0);
+  assert.ok(s.npcs[2].memories.length > 0);
+});
+
+test("배상: 평판·신용 회복 + 객잔 주인 은혜 기록", () => {
+  const s = createWorld();
+  commitCrime(s, "ASSAULT");
+  const before = { ...s.player.reputation };
+  assert.equal(compensate(s, 20), true);
+  assert.ok(s.player.reputation.standing > before.standing);
+  assert.ok(s.player.reputation.credit > before.credit);
+  assert.ok(s.ledger.some((e) => e.kind === "gratitude" && e.subjectId === "innkeeper_01"));
+  assert.equal(compensate(s, 0), false);
+});
+
+test("정파 개입/방관: 개입하면 평판 상승+행상인 은혜, 방관하면 하락 (타 진영 무벌)", () => {
+  const s = createWorld("jeongpa");
+  resolveIntervention(s, true);
+  assert.equal(s.player.reputation.standing, 45);
+  assert.ok(s.ledger.some((e) => e.kind === "gratitude" && e.subjectId === "merchant_01"));
+  resolveIntervention(s, false);
+  assert.equal(s.player.reputation.standing, 35);
+  const s2 = createWorld("sapa");
+  const h = s2.player.reputation.standing;
+  resolveIntervention(s2, false);
+  assert.equal(s2.player.reputation.standing, h);
+});
+
+test("조사: 목격 없는 악행도 시간이 지나 지목될 수 있고, 소명으로 일부 회복", () => {
+  // 지목 확률이 높은 조건(마교, 무공 흔적)으로 여러 시드 중 지목 사례 확인
+  let identified = null;
+  for (let seed = 1; seed < 60 && !identified; seed++) {
+    const s = createWorld("magyo", seed);
+    s.player.position = { x: 500, y: 0, z: 500 };
+    commitCrime(s, "ASSAULT", { martial: true });
+    s.gameMinutes = s.traces[0].resolveGameMin;
+    const before = s.player.reputation.standing;
+    const got = investigateTraces(s);
+    if (got.length) identified = { s, before };
+  }
+  assert.ok(identified, "지목 사례가 있어야 한다");
+  const { s, before } = identified!;
+  assert.ok(s.player.reputation.standing < before);
+  assert.ok(s.accusation);
+  assert.equal(s.player.accusationCount, 1);
+  const rec = vindicate(s);
+  assert.ok(rec > 0);
+  assert.equal(s.accusation, null);
+});
+
+test("지목 확률: 정파 보호, 무공 흔적, 위장 보정", () => {
+  const mk = (faction: "jeongpa" | "sapa", martial: boolean, disguised = false) => {
+    const s = createWorld(faction);
+    s.player.position = { x: 500, y: 0, z: 500 };
+    s.player.wanted.disguised = disguised;
+    commitCrime(s, "THEFT", { martial });
+    return identifyProbability(s, s.traces[0]);
+  };
+  assert.ok(mk("jeongpa", false) < mk("sapa", false) / 2, "정파는 결정적 증거 없으면 대폭 감소");
+  assert.ok(mk("sapa", true) > mk("sapa", false), "무공 흔적이 선명하면 지목 확률 상승");
+  assert.ok(mk("sapa", false, true) < mk("sapa", false), "위장하면 지목 확률 감소");
+});
+
+test("소명 회복량: 반복 지목일수록 줄어든다", () => {
+  assert.ok(vindicationRecovery(1, 20) > vindicationRecovery(2, 20));
+  assert.ok(vindicationRecovery(2, 20) > vindicationRecovery(5, 20));
+  assert.ok(vindicationRecovery(10, 20) >= 4); // 최소 20%
+});
+
+test("은원 장부: 원한 합산과 복수 트리거", () => {
+  const s = createWorld();
+  addLedger(s, "innkeeper_01", s.player.id, "grudge", 10, "폭행");
+  addLedger(s, "innkeeper_01", s.player.id, "grudge", 20, "또 폭행");
+  assert.equal(s.ledger.length, 1);
+  assert.equal(s.ledger[0].amount, 30);
+  assert.equal(pendingRevenges(s).length, 1);
+});
+
+test("비무: 죽음 없이 평판만 변동", () => {
+  const s = createWorld("nangin");
+  resolveDuel(s, true, "guard_01");
+  assert.equal(s.player.reputation.standing, 23);
+  resolveDuel(s, false, "guard_01");
+  assert.equal(s.player.reputation.standing, 19);
+  assert.equal(s.player.hp, 100);
+});
+
+test("행동불능: 플레이어는 부활이 아니라 내상·손실·평판 하락으로 일어난다", () => {
+  const s = createWorld();
+  step(s, [{ type: "DAMAGE", amount: 999 }]);
+  assert.equal(s.player.downed, true);
+  const x = s.player.position.x;
+  step(s, [{ type: "MOVE", dirX: 1, dirZ: 0 }]);
+  assert.equal(s.player.position.x, x); // 행동불능 중 이동 불가
+  const goldBefore = s.player.gold, standingBefore = s.player.reputation.standing;
+  const { goldLost } = recoverPlayer(s);
+  assert.ok(goldLost > 0 && s.player.gold < goldBefore);
+  assert.equal(s.player.hp, 35);
+  assert.ok(s.player.internalInjuryTicks > 0);
+  assert.ok(s.player.reputation.standing < standingBefore);
+});
+
+test("NPC 행동불능과 확인 사살: 사살은 영구 사망 + 최대 대가 + 은원", () => {
+  const s = createWorld("nangin");
+  assert.equal(executeNpc(s, "innkeeper_01"), false); // 멀쩡한 상대는 사살 불가
+  assert.equal(damageNpc(s, "innkeeper_01", 999), true);
+  const npc = s.npcs.find((n) => n.id === "innkeeper_01")!;
+  assert.equal(npc.downed, true);
+  assert.equal(npc.dead, false); // 아직 죽지 않았다
+  const before = s.player.reputation.standing;
+  assert.equal(executeNpc(s, "innkeeper_01"), true);
+  assert.equal(npc.dead, true);
+  assert.ok(s.player.reputation.standing <= before - 45);
+  assert.ok(s.ledger.some((e) => e.kind === "grudge" && e.amount >= 60));
+  assert.equal(pendingRevenges(s).length, 1);
+});
+
+test("객잔 정보 거래: 돈 내고 조사/소문 정보를 산다", () => {
+  const s = createWorld();
+  s.player.position = { x: 500, y: 0, z: 500 };
+  commitCrime(s, "THEFT"); // 조사 중인 흔적
+  const goldBefore = s.player.gold;
+  assert.equal(buyInfo(s), "investigation_rumor"); // 초기 단계: 수소문 중
+  s.gameMinutes = s.traces[0].createdGameMin +
+    (s.traces[0].resolveGameMin - s.traces[0].createdGameMin) * 0.6;
+  s.player.gold += INFO_COST;
+  assert.equal(buyInfo(s), "investigation_narrowing"); // 용의자 좁혀짐
+  assert.equal(s.player.gold, goldBefore - INFO_COST);
+  s.player.gold = 0;
+  assert.equal(buyInfo(s), null);
+});
+
+// ---------- Phase 2 후반: 게임 시간·운기조식·식사·의뢰 ----------
+
+test("게임 시간: 기본 6배속이면 하루가 실제 4시간이다", () => {
+  assert.equal(TIME_SCALE_DEFAULT, 6);
+  // 실제 1분 = 게임 6분, 실제 4시간 = 게임 하루
+  assert.equal(gameMinutesForRealSeconds(60, 6), 6);
+  assert.equal(gameMinutesForRealSeconds(4 * 3600, 6), GAME_MIN_PER_DAY);
+  assert.equal(gameMinutesForRealSeconds(60, 1), 1);
+  assert.equal(gameMinutesForRealSeconds(60, 600), 600);
+  const s = createWorld();
+  assert.equal(s.timeScale, 6);
+  assert.equal(formatClock(s.gameMinutes), "1일차 09:00 아침");
+  for (let i = 0; i < 30 * 60; i++) step(s, []); // 실제 60초
+  assert.ok(Math.abs(s.gameMinutes - (9 * 60 + 6)) < 1e-6, `gameMinutes=${s.gameMinutes}`);
+  const night = clockOf(23 * 60);
+  assert.equal(night.phase, "밤");
+  assert.equal(night.isNight, true);
+  assert.equal(clockOf(GAME_MIN_PER_DAY + 12 * 60).day, 2);
+});
+
+test("배속 설정: SET_TIME_SCALE로 게임 시간 진행 속도가 바뀐다", () => {
+  const s = createWorld();
+  step(s, [{ type: "SET_TIME_SCALE", scale: 600 }]);
+  const before = s.gameMinutes;
+  for (let i = 0; i < 30; i++) step(s, []); // 실제 1초
+  assert.ok(Math.abs(s.gameMinutes - before - 10) < 1e-6); // 게임 10분
+});
+
+test("조사 타이머: 게임 시간 3일~2주, 흔적은 물증 며칠/정황 1~2주", () => {
+  for (const crime of ["TABLE_BROKEN", "THEFT", "ASSAULT", "KILLING"] as const) {
+    assert.ok(investigationDays(crime, 0) >= 3);
+    assert.ok(investigationDays(crime, 1) <= 14);
+  }
+  assert.ok(evidenceDays("TABLE_BROKEN", 0.35) < 7);   // 물증: 며칠
+  assert.ok(evidenceDays("KILLING", 0.95) >= 7);       // 무공 흔적: 1~2주
+  assert.ok(evidenceDays("KILLING", 0.95) <= 14);
+  const s = createWorld("magyo", 7);
+  s.player.position = { x: 500, y: 0, z: 500 };
+  commitCrime(s, "KILLING", { martial: true });
+  const tr = s.traces[0];
+  const resolveDays = (tr.resolveGameMin - tr.createdGameMin) / GAME_MIN_PER_DAY;
+  assert.ok(resolveDays >= 10 && resolveDays <= 14, `resolveDays=${resolveDays}`);
+  // 결론 전에는 판정되지 않는다
+  assert.equal(investigationStage(s, tr), "수소문 중");
+  s.gameMinutes = tr.createdGameMin + (tr.resolveGameMin - tr.createdGameMin) * 0.5;
+  assert.equal(investigationStage(s, tr), "용의자 좁혀짐");
+  assert.equal(investigateTraces(s).length, 0);
+  assert.equal(tr.resolved, false);
+});
+
+test("복수 도래: 게임 시간 며칠 뒤, 하루 전 예고 소문", () => {
+  const s = createWorld();
+  addLedger(s, "innkeeper_01", s.player.id, "grudge", 30, "폭행");
+  const e = s.ledger[0];
+  assert.ok(e.revengeDueGameMin !== null);
+  const delayDays = (e.revengeDueGameMin! - s.gameMinutes) / GAME_MIN_PER_DAY;
+  assert.ok(delayDays >= 2 && delayDays <= 5, `delayDays=${delayDays}`);
+  assert.equal(revengeWarnings(s).length, 0); // 아직 예고 아님
+  assert.equal(dueRevenges(s).length, 0);
+  s.gameMinutes = e.revengeDueGameMin! - GAME_MIN_PER_DAY; // 하루 전
+  assert.equal(revengeWarnings(s).length, 1);
+  assert.equal(revengeWarnings(s).length, 0); // 한 번만
+  s.gameMinutes = e.revengeDueGameMin!;
+  assert.equal(dueRevenges(s).length, 1);
+});
+
+test("평판 자연 변화: 악명은 주 단위로 옅어지고 명성도 잊힌다", () => {
+  const s = createWorld("magyo"); // standing -20
+  driftStanding(s, GAME_MIN_PER_DAY * 7); // 1주
+  assert.equal(s.player.reputation.standing, -17); // 주당 +3
+  s.player.wanted.disguised = true;
+  driftStanding(s, GAME_MIN_PER_DAY * 7);
+  assert.equal(s.player.reputation.standing, -11); // 위장 시 2배
+  const s2 = createWorld("jeongpa"); // standing 30
+  driftStanding(s2, GAME_MIN_PER_DAY * 7 * 4); // 4주
+  assert.equal(s2.player.reputation.standing, 26); // 주당 -1
+});
+
+test("운기조식: 체력은 아주 빠르게, 내공은 더디게 회복된다", () => {
+  const s = createWorld();
+  s.player.hp = 20; s.player.qi = 20; s.player.lightnessEnergy = 20;
+  assert.equal(setMeditation(s, true), true);
+  for (let i = 0; i < 30 * 5; i++) step(s, []); // 실제 5초
+  assert.ok(s.player.hp >= 35 && s.player.hp <= 40, `hp=${s.player.hp}`); // +3.5/초, 가득 ~30초
+  assert.ok(s.player.qi <= 40, `qi=${s.player.qi}`);        // +3/초, 더딤
+  assert.ok(s.player.lightnessEnergy <= 50);                 // +5/초
+  // 움직이면 운기 중단
+  step(s, [{ type: "MOVE", dirX: 1, dirZ: 0 }]);
+  assert.equal(s.player.meditating, false);
+});
+
+test("운기 중 피격: 무방비라 내상 + 운기 중단 + 피해 증폭", () => {
+  const s = createWorld();
+  setMeditation(s, true);
+  const dmg = damagePlayer(s, 20);
+  assert.equal(dmg, 30); // 1.5배
+  assert.equal(s.player.hp, 70);
+  assert.equal(s.player.meditating, false);
+  assert.ok(s.player.internalInjuryTicks > 0);
+});
+
+test("식사/술: 포만감 버프와 취기 디버프 (게임 시간 지속)", () => {
+  const s = createWorld();
+  s.player.hp = 50;
+  const goldBefore = s.player.gold;
+  assert.equal(buyMeal(s, "meal"), true);
+  assert.equal(s.player.gold, goldBefore - MEAL_COST);
+  assert.equal(s.player.hp, 90);
+  assert.equal(isSatiated(s), true);
+  assert.equal(effectiveMaxHp(s), 120);
+  s.gameMinutes += 7 * 60; // 7시간 뒤 포만감 종료
+  assert.equal(isSatiated(s), false);
+  assert.equal(effectiveMaxHp(s), 100);
+  const qiBefore = s.player.qi;
+  assert.equal(buyMeal(s, "wine"), true);
+  assert.ok(s.player.qi > qiBefore);
+  assert.equal(isDrunk(s), true);
+  s.player.gold = 0;
+  assert.equal(buyMeal(s, "meal"), false); // 금화 부족
+});
+
+test("객잔 의뢰: 도적 토벌 수주→완료 보상+은혜, 중복 수주 불가", () => {
+  const s = createWorld();
+  const quest = acceptQuest(s, "bandit_hunt");
+  assert.ok(quest);
+  assert.equal(acceptQuest(s, "bandit_hunt"), null);
+  const goldBefore = s.player.gold, standingBefore = s.player.reputation.standing;
+  damageNpc(s, "bandit_01", 999); // 도적 행동불능
+  assert.deepEqual(checkQuestCompletion(s), ["bandit_hunt"]);
+  assert.equal(activeQuest(s, "bandit_hunt"), undefined);
+  assert.equal(s.player.gold, goldBefore + 40);
+  assert.ok(s.player.reputation.standing > standingBefore);
+  assert.ok(s.ledger.some((e) => e.kind === "gratitude" && e.subjectId === "waiter_01"));
+});
+
+test("배달 의뢰: 전달 보상+신용, 보따리 열면 신용 하락+보상 감소, 포기 시 신용 하락", () => {
+  const s = createWorld();
+  acceptQuest(s, "delivery");
+  const creditBefore = s.player.reputation.credit, goldBefore = s.player.gold;
+  assert.equal(openParcel(s), true);
+  assert.equal(s.player.gold, goldBefore + 30); // 내용물
+  assert.ok(s.player.reputation.credit < creditBefore);
+  assert.equal(openParcel(s), false); // 두 번은 불가
+  const reward = completeQuest(s, "delivery");
+  assert.equal(reward, 10); // 열린 보따리는 보상 감소
+  // 포기
+  acceptQuest(s, "delivery");
+  const credit2 = s.player.reputation.credit;
+  assert.equal(abandonQuest(s, "delivery"), true);
+  assert.ok(s.player.reputation.credit < credit2);
+  assert.equal(abandonQuest(s, "delivery"), false);
+  // 온전한 전달
+  const s2 = createWorld();
+  acceptQuest(s2, "delivery");
+  const credit3 = s2.player.reputation.credit;
+  assert.equal(completeQuest(s2, "delivery"), 40);
+  assert.ok(s2.player.reputation.credit > credit3);
+});
+
+// ---------- Phase 3 1차: 월드맵·거점·빠른 이동 ----------
+import { readFileSync } from "node:fs";
+import { WORLD_LOCATIONS, WORLD_ROUTES, FACTION_START_LOCATION, locationById,
+  findRoute, travelEventChance, rollTravelEvent, beginTravel, advanceTravel, travelRoadLength, travelTerrain } from "../src/core/worldmap.ts";
+
+test("월드맵 데이터: data/worldmap.json과 코어 상수가 일치하고 구파일방·마교·사파·도시·세외를 포함한다", () => {
+  const data = JSON.parse(readFileSync(new URL("../data/worldmap.json", import.meta.url), "utf8"));
+  assert.equal(data.schemaVersion, 1);
+  assert.deepEqual(data.locations.map((l: { id: string }) => l.id),
+    WORLD_LOCATIONS.map((l) => l.id));
+  assert.deepEqual(data.routes, WORLD_ROUTES);
+  const ids = new Set(WORLD_LOCATIONS.map((l) => l.id));
+  for (const id of ["inn_village", "shaolin", "wudang", "huashan", "emei", "kunlun",
+    "kongtong", "qingcheng", "diancang", "gaebang", "magyo_hq", "nokrim", "heukdo",
+    "surochae", "hangzhou", "xian", "luoyang", "kaifeng", "chengdu", "suzhou",
+    "nanman", "bukhae"]) assert.ok(ids.has(id), `거점 누락: ${id}`);
+  for (const loc of WORLD_LOCATIONS) {
+    assert.ok(loc.npcs.length >= 2, `${loc.id} NPC 부족`);
+    assert.ok(loc.mapX >= 0 && loc.mapX <= 100 && loc.mapY >= 0 && loc.mapY <= 100);
+  }
+  for (const r of WORLD_ROUTES) {
+    assert.ok(ids.has(r.from) && ids.has(r.to), `길 연결 오류: ${r.from}-${r.to}`);
+    assert.ok(r.hours > 0);
+  }
+});
+
+test("월드맵 도달 가능성: 객잔 마을에서 모든 거점에 길이 닿는다", () => {
+  for (const loc of WORLD_LOCATIONS) {
+    const route = findRoute("inn_village", loc.id);
+    assert.ok(route, `도달 불가: ${loc.id}`);
+    assert.equal(route!.path[0], "inn_village");
+    assert.equal(route!.path[route!.path.length - 1], loc.id);
+  }
+  assert.equal(findRoute("hangzhou", "xian")!.hours > 24, true); // 항주-서안은 며칠 거리
+  assert.equal(findRoute("inn_village", "inn_village")!.hours, 0);
+  assert.equal(findRoute("inn_village", "없는곳"), null);
+});
+
+test("소속별 시작 거점: 정파 화산, 사파 흑도, 마교 본산, 낭인 객잔 마을", () => {
+  assert.equal(createWorld("jeongpa").currentLocationId, "huashan");
+  assert.equal(createWorld("sapa").currentLocationId, "heukdo");
+  assert.equal(createWorld("magyo").currentLocationId, "magyo_hq");
+  assert.equal(createWorld("nangin").currentLocationId, "inn_village");
+  assert.equal(FACTION_START_LOCATION.jeongpa, "huashan");
+  assert.ok(locationById("huashan")!.startSpawn); // 화산 정상에서 시작해 산을 내려온다
+});
+
+test("직접 이동 여정: 축약 길 구간을 실제로 이동, 게임 시간은 진행률 비례 소모", () => {
+  const s = createWorld("nangin");
+  const before = s.gameMinutes;
+  const j = beginTravel(s, "luoyang", 0.99); // 사건 없음
+  assert.ok(j);
+  assert.equal(j!.totalHours, 2);
+  assert.equal(j!.event, null);
+  assert.ok(j!.roadLength >= 260 && j!.roadLength <= 960);
+  assert.equal(s.currentLocationId, "inn_village"); // 아직 도착 전
+  // 절반 진행: 게임 시간도 절반만 소모
+  let r = advanceTravel(s, 0.5);
+  assert.equal(r.arrived, false);
+  assert.equal(s.gameMinutes, before + 60);
+  // 되돌아가도 게임 시간 환불 없음
+  advanceTravel(s, 0.2);
+  assert.equal(s.gameMinutes, before + 60);
+  // 도착
+  r = advanceTravel(s, 1);
+  assert.equal(r.arrived, true);
+  assert.equal(s.currentLocationId, "luoyang");
+  assert.equal(s.gameMinutes, before + 2 * 60);
+  assert.ok(s.visitedLocationIds.includes("luoyang"));
+  assert.equal(s.travel, null);
+  assert.equal(beginTravel(s, "luoyang", 0.5), null); // 같은 거점 이동 불가
+  // 길 길이/지형: 멀수록 길지만 상한이 있고, 목적지 성격으로 지형이 정해진다
+  assert.ok(travelRoadLength(120) > travelRoadLength(2));
+  assert.ok(travelRoadLength(1000) <= 960);
+  assert.equal(travelTerrain("inn_village", "huashan"), "mountain");
+  assert.equal(travelTerrain("kaifeng", "hangzhou"), "water");
+  assert.equal(travelTerrain("diancang", "nanman"), "jungle");
+  assert.equal(travelTerrain("kaifeng", "bukhae"), "snow");
+  assert.equal(travelTerrain("inn_village", "luoyang"), "plain");
+  // 사건 판정: 길수록 확률 높고 결정적, 사건 지점에서 한 번만 발생
+  assert.ok(travelEventChance(72) > travelEventChance(2));
+  assert.equal(rollTravelEvent(0.99, 2), null);
+  assert.equal(rollTravelEvent(0.01, 72), "ambush");
+  const s3 = createWorld("nangin");
+  const j3 = beginTravel(s3, "kaifeng", 0.01);
+  assert.ok(j3 && j3.event);
+  const ev = advanceTravel(s3, j3!.eventAtProgress!);
+  assert.equal(ev.event, j3!.event);
+  assert.equal(advanceTravel(s3, 0.9).event, null); // 중복 발생 없음
+  // TRAVEL 커맨드 경유: 여정 시작만 하고 즉시 도착하지 않는다
+  const s2 = createWorld("nangin");
+  step(s2, [{ type: "TRAVEL", toLocationId: "kaifeng" }]);
+  assert.ok(s2.travel);
+  assert.equal(s2.travel!.toLocationId, "kaifeng");
+  assert.equal(s2.currentLocationId, "inn_village");
+});
+
+test("악당 토벌: 도적 제압은 평판 상승, 확인 사살도 대폭 완화 (낭인 포함)", () => {
+  const s = createWorld("nangin");
+  const bandit = s.npcs.find((n) => n.id === "bandit_01")!;
+  assert.equal(isVillainNpc(bandit), true);
+  assert.equal(isVillainNpc(s.npcs.find((n) => n.id === "innkeeper_01")!), false);
+  const before = s.player.reputation.standing;
+  // 도적을 때려 행동불능으로: 폭행 범죄 기록 없이 평판 상승
+  assert.equal(attackNpc(s, "bandit_01", 999), true);
+  assert.equal(bandit.downed, true);
+  assert.ok(s.player.reputation.standing > before);
+  assert.equal(s.traces.length, 0); // 조사 흔적 없음
+  assert.equal(s.ledger.filter((e) => e.kind === "grudge").length, 0);
+  // 악당 확인 사살: 평판 소폭 하락만, 은원 원한은 유지
+  const mid = s.player.reputation.standing;
+  assert.equal(executeNpc(s, "bandit_01"), true);
+  assert.equal(bandit.dead, true);
+  assert.ok(mid - s.player.reputation.standing <= 5);
+  assert.ok(s.ledger.some((e) => e.kind === "grudge" && e.amount >= 25));
+  assert.equal(s.traces.length, 0);
+  // 먼저 공격한 자(aggressor)도 악당 판정
+  const sapa = s.npcs.find((n) => n.id === "sapa_01")!;
+  assert.equal(isVillainNpc(sapa), false);
+  sapa.aggressor = true;
+  assert.equal(isVillainNpc(sapa), true);
+  const before2 = s.player.reputation.standing;
+  assert.equal(attackNpc(s, "sapa_01", 999), true);
+  assert.ok(s.player.reputation.standing > before2);
+  // 무고한 NPC 공격은 여전히 폭행 범죄
+  const s2 = createWorld("nangin");
+  s2.player.position = { x: 3, y: 0, z: -2 }; // 객잔 주인 옆 (목격 범위)
+  const b2 = s2.player.reputation.standing;
+  attackNpc(s2, "innkeeper_01", 10);
+  assert.ok(s2.player.reputation.standing < b2);
+});
+
+import { GEOGRAPHY, terrainAt, elevationAt, worldFromLonLat, lonLatFromWorld,
+  hubGeo, nearestHubs, rentHorse, returnHorse, setMounted, moveSpeed,
+  travelGameMinutes, exitToWilderness, advanceWilderness, HORSE_RENT_COST,
+  HORSE_SPEED, WALK_SPEED } from "../src/core/geography.ts";
+
+test("지리 데이터: data/geography.json과 코어 상수가 일치하고 실제 위경도를 담는다", () => {
+  const data = JSON.parse(readFileSync(new URL("../data/geography.json", import.meta.url), "utf8"));
+  assert.equal(data.schemaVersion, 1);
+  assert.deepEqual(data, JSON.parse(JSON.stringify(GEOGRAPHY)));
+  assert.equal(GEOGRAPHY.hubs.length, 22);
+  // 실제 지리: 항주는 서안보다 동쪽·남쪽, 북해빙궁은 가장 북쪽, 남만은 가장 남쪽
+  assert.ok(hubGeo("hangzhou")!.lon > hubGeo("xian")!.lon);
+  assert.ok(hubGeo("hangzhou")!.lat < hubGeo("xian")!.lat);
+  assert.ok(GEOGRAPHY.hubs.every((h) => h.lat <= hubGeo("bukhae")!.lat));
+  assert.ok(GEOGRAPHY.hubs.every((h) => h.lat >= hubGeo("nanman")!.lat));
+  assert.ok(GEOGRAPHY.mountainRanges.length >= 8 && GEOGRAPHY.rivers.length >= 5);
+  // 월드 좌표 변환 왕복
+  const w = worldFromLonLat(120.15, 30.27);
+  const back = lonLatFromWorld(w.x, w.z);
+  assert.ok(Math.abs(back.lon - 120.15) < 1e-9 && Math.abs(back.lat - 30.27) < 1e-9);
+});
+
+test("지형 판정: 실제 지리와 맞게 수향/평원/산길/밀림/설원/사막이 갈린다", () => {
+  assert.equal(terrainAt(120.15, 30.27).terrain, "water");   // 항주 강남 수향
+  assert.equal(terrainAt(120.58, 31.3).terrain, "water");    // 소주 운하
+  assert.equal(terrainAt(108.94, 34.34).terrain, "plain");   // 서안 관중평원
+  assert.equal(terrainAt(114.3, 34.8).terrain, "plain");     // 개봉 화북평원
+  assert.equal(terrainAt(104.07, 30.67).terrain, "plain");   // 성도 사천분지
+  assert.equal(terrainAt(110.08, 34.48).terrain, "mountain");// 화산 진령 산길
+  assert.equal(terrainAt(113.03, 34.51).terrain, "mountain");// 숭산 소림
+  assert.equal(terrainAt(113.5, 37.5).terrain, "mountain");  // 태행산 녹림
+  assert.equal(terrainAt(101.0, 22.5).terrain, "jungle");    // 남만 밀림
+  assert.equal(terrainAt(120.0, 47.0).terrain, "snow");      // 북해빙궁 설원
+  assert.equal(terrainAt(84.0, 40.5).terrain, "desert");     // 타림 사막
+  // 항주→서안 직선 경로: 수향에서 평야를 거쳐 관중으로 풍경이 바뀐다
+  const kinds = new Set<string>();
+  for (let i = 0; i <= 20; i++) {
+    const lon = 120.15 + (108.94 - 120.15) * i / 20;
+    const lat = 30.27 + (34.34 - 30.27) * i / 20;
+    kinds.add(terrainAt(lon, lat).terrain);
+  }
+  assert.ok(kinds.has("water") && kinds.has("plain"), `경로 지형: ${[...kinds]}`);
+  // 고도: 산맥이 평야보다 높다
+  assert.ok(elevationAt(110.08, 34.48) > elevationAt(114.3, 34.8));
+  assert.ok(elevationAt(92, 36.5) > 2000); // 곤륜 설산
+});
+
+test("방향 이동: 거점을 걸어 나가 야외로, 그 방향으로 가면 다른 거점에 닿는다", () => {
+  const s = createWorld("nangin"); // 객잔 마을
+  assert.equal(s.inWilderness, false);
+  // 동쪽으로 걸어 나간다
+  assert.equal(exitToWilderness(s, 1, 0), true);
+  assert.equal(s.inWilderness, true);
+  // 막 나왔을 때는 출발 거점에 즉시 재입장하지 않는다
+  assert.equal(advanceWilderness(s, 5, 0), null);
+  assert.equal(s.inWilderness, true);
+  // 낙양 방향(동북쪽)으로 계속 이동하면 낙양에 도착한다
+  const target = worldFromLonLat(hubGeo("luoyang")!.lon, hubGeo("luoyang")!.lat);
+  let arrived: string | null = null;
+  for (let i = 0; i < 200 && !arrived; i++) {
+    const dx = target.x - s.worldPosition.x, dz = target.z - s.worldPosition.z;
+    const len = Math.hypot(dx, dz) || 1;
+    arrived = advanceWilderness(s, dx / len * 5, dz / len * 5);
+  }
+  assert.equal(arrived, "luoyang");
+  assert.equal(s.currentLocationId, "luoyang");
+  assert.equal(s.inWilderness, false);
+  assert.ok(s.visitedLocationIds.includes("luoyang"));
+  // 가까운 거점 안내: 낙양에서는 낙양이 가장 가깝다
+  const near = nearestHubs(s.worldPosition.x, s.worldPosition.z, 3);
+  assert.equal(near[0].id, "luoyang");
+  assert.ok(near[0].dist <= near[1].dist);
+});
+
+test("말 대여: 역참에서 빌리면 빠르고, 내리고 반납할 수 있다. 게임 시간은 거리·속도 연동", () => {
+  const s = createWorld("nangin");
+  assert.equal(moveSpeed(false, false), WALK_SPEED);
+  assert.ok(moveSpeed(true, false) > WALK_SPEED * 2);
+  assert.equal(setMounted(s, true), false); // 빌린 말 없으면 못 탄다
+  const gold = s.player.gold;
+  step(s, [{ type: "RENT_HORSE" }]);
+  assert.equal(s.player.horseRented, true);
+  assert.equal(s.player.mounted, true);
+  assert.equal(s.player.gold, gold - HORSE_RENT_COST);
+  // 기마 이동 속도가 도보보다 빠르다
+  const x0 = s.player.position.x;
+  for (let i = 0; i < 30; i++) step(s, [{ type: "MOVE", dirX: 1, dirZ: 0 }]);
+  assert.ok(Math.abs(s.player.position.x - x0 - HORSE_SPEED) < 1e-6);
+  // 내리기/다시 타기/반납
+  step(s, [{ type: "SET_MOUNTED", mounted: false }]);
+  assert.equal(s.player.mounted, false);
+  assert.equal(setMounted(s, true), true);
+  returnHorse(s);
+  assert.equal(s.player.horseRented, false);
+  assert.equal(s.player.mounted, false);
+  // 돈 없으면 대여 실패
+  s.player.gold = 0;
+  assert.equal(rentHorse(s), false);
+  // 게임 시간: 같은 거리라도 기마가 도보보다 적게 흐른다
+  assert.ok(travelGameMinutes(500, true) < travelGameMinutes(500, false));
+  assert.ok(travelGameMinutes(1000, false) > 5 * 1440); // 항주-서안급 도보는 며칠
+});

@@ -1,0 +1,130 @@
+import type { WorldState, Command } from "./types.ts";
+import { commitCrime, decayWanted, driftStanding, investigateTraces, executeNpc, vindicate,
+  setMeditation, damagePlayer, buyMeal, acceptQuest, abandonQuest, openParcel,
+  checkQuestCompletion, effectiveMaxHp, isSatiated,
+  MEDITATION_HP_PER_SEC, MEDITATION_QI_PER_SEC, LIGHTNESS_REGEN_PER_SEC,
+  SATIETY_HP_REGEN_PER_SEC } from "./systems.ts";
+import { gameMinutesPerTick } from "./time.ts";
+import { beginTravel } from "./worldmap.ts";
+import { rentHorse, returnHorse, setMounted, moveSpeed, advanceWilderness } from "./geography.ts";
+import { nextRandom } from "./state.ts";
+
+export const FIXED_DT = 1 / 30;
+
+const LIGHTNESS_COST = 25;     // 경공 1회 에너지
+// 경공 에너지 회복은 systems.ts LIGHTNESS_REGEN_PER_SEC (내공 계열, 더딤)
+const LIGHTNESS_LIFT = 3;      // 도약 높이 m (Phase 1에서 물리로 교체)
+
+/**
+ * 고정 틱 상태 전이. 같은 (state, commands)면 항상 같은 결과.
+ * state를 직접 수정해 반환한다 (스냅샷 복사는 렌더러 쪽 책임).
+ */
+export function step(state: WorldState, commands: Command[], dt: number = FIXED_DT): WorldState {
+  const p = state.player;
+  for (const cmd of commands) {
+    switch (cmd.type) {
+      case "MOVE": {
+        if (p.downed) break; // 행동불능 중에는 못 움직인다
+        if (cmd.dirX !== 0 || cmd.dirZ !== 0) p.meditating = false; // 움직이면 운기 중단
+        const len = Math.hypot(cmd.dirX, cmd.dirZ);
+        // 말 타고 있으면 빠르다 (역참 대여). 내상 중 저하.
+        const speed = moveSpeed(p.mounted, p.internalInjuryTicks > 0);
+        if (len > 0) {
+          const dx = (cmd.dirX / len) * speed * dt;
+          const dz = (cmd.dirZ / len) * speed * dt;
+          p.position.x += dx;
+          p.position.z += dz;
+          // 야외에서는 월드 좌표도 함께 움직이고 거리만큼 게임 시간이 흐른다.
+          // 거점에 닿으면 advanceWilderness가 도착 처리한다.
+          if (state.inWilderness) advanceWilderness(state, dx, dz);
+        }
+        break;
+      }
+      case "TURN":
+        p.yaw = cmd.yaw;
+        break;
+      case "JUMP_LIGHTNESS":
+        p.meditating = false;
+        if (p.lightnessEnergy >= LIGHTNESS_COST) {
+          p.lightnessEnergy -= LIGHTNESS_COST;
+          p.position.y += LIGHTNESS_LIFT;
+        }
+        break;
+      case "ATTACK":
+        p.meditating = false;
+        break; // Phase 1: 전투 판정
+      case "INTERACT":
+        break; // Phase 1: 대화/상호작용
+      case "COMMIT_CRIME":
+        commitCrime(state, cmd.crime);
+        break;
+      case "SET_DISGUISE":
+        p.wanted.disguised = cmd.disguised;
+        break;
+      case "EXECUTE":
+        executeNpc(state, cmd.targetId);
+        break;
+      case "VINDICATE":
+        vindicate(state);
+        break;
+      case "SET_MEDITATION":
+        setMeditation(state, cmd.active);
+        break;
+      case "SET_TIME_SCALE":
+        if (cmd.scale > 0) state.timeScale = cmd.scale;
+        break;
+      case "BUY_MEAL":
+        buyMeal(state, cmd.kind);
+        break;
+      case "ACCEPT_QUEST":
+        acceptQuest(state, cmd.kind);
+        break;
+      case "ABANDON_QUEST":
+        abandonQuest(state, cmd.kind);
+        break;
+      case "OPEN_PARCEL":
+        openParcel(state);
+        break;
+      case "TRAVEL":
+        beginTravel(state, cmd.toLocationId, nextRandom(state)); // (구) 지도 선택 이동. 방향 이동으로 대체됨
+        break;
+      case "RENT_HORSE":
+        rentHorse(state); // 역참 상호작용
+        break;
+      case "RETURN_HORSE":
+        returnHorse(state);
+        break;
+      case "SET_MOUNTED":
+        setMounted(state, cmd.mounted);
+        break;
+      case "DAMAGE":
+        damagePlayer(state, cmd.amount); // 운기 중이면 내상, 부활 아님 행동불능
+        break;
+    }
+  }
+  // 중력 흉내: 지면(y=0)으로 복귀. Phase 1에서 충돌/지형 높이로 교체.
+  if (p.position.y > 0) p.position.y = Math.max(0, p.position.y - 9.8 * dt);
+  // 운기조식: 체력 아주 빠르게, 내공(경공 에너지)은 더디게. 시간 점프 없음.
+  if (p.meditating && !p.downed) {
+    p.hp = Math.min(effectiveMaxHp(state), p.hp + MEDITATION_HP_PER_SEC * dt);
+    p.qi = Math.min(100, p.qi + MEDITATION_QI_PER_SEC * dt);
+  } else if (isSatiated(state) && !p.downed) {
+    p.hp = Math.min(effectiveMaxHp(state), p.hp + SATIETY_HP_REGEN_PER_SEC * dt);
+  }
+  p.lightnessEnergy = Math.min(100, p.lightnessEnergy + LIGHTNESS_REGEN_PER_SEC * dt);
+  if (p.internalInjuryTicks > 0) p.internalInjuryTicks--;
+  // 게임 시간 전진 (변환은 time.ts 한 곳). 장기 시스템은 전부 게임 분 기준.
+  const elapsedGameMin = gameMinutesPerTick(dt, state.timeScale);
+  state.gameMinutes += elapsedGameMin;
+  investigateTraces(state); // 흔적 조사 판정 (게임 시간 3일~2주)
+  checkQuestCompletion(state);
+  decayWanted(state, elapsedGameMin);
+  driftStanding(state, elapsedGameMin);
+  state.tick++;
+  return state;
+}
+
+/** 렌더러/UI용 읽기 전용 스냅샷 (깊은 복사). */
+export function snapshot(state: WorldState): WorldState {
+  return JSON.parse(JSON.stringify(state)) as WorldState;
+}

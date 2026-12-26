@@ -1,0 +1,8 @@
+# Rivers and Lakes (江湖行)
+
+오픈월드 무협 샌드박스 RPG 프로토타입. "내가 저지른 짓에 세계가 기억하고 반응한다."
+
+- 플레이: GitHub Pages 배포 주소에서 `index.html` 실행 (단일 파일, Three.js 내장)
+- 설계 문서: `docs/`, 진행 기록: `PROJECT_PLAN.md`
+- 코어: `src/core/` (엔진 독립 TypeScript, `npm test`)
+- 에셋: `assets/` 폴더에 glTF(.glb)를 넣으면 로더가 사용하고, 없으면 단순 도형 폴백

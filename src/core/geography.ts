@@ -1,0 +1,943 @@
+// 실제 지도 기반 지리 골격 (2026-12-26 개편). data/geography.json과 동일 내용 — 테스트가 대조한다.
+// 공개 지리 지식 기반 수작업 단순화 데이터다. 구글지도 등 상용 지도 데이터는
+// 라이선스 문제로 직접 쓰지 않는다. 좌표는 실제 위경도 대략값, 거리는 축소한다.
+// 렌더링 라이브러리 import 금지 (docs/conventions.md).
+import type { WorldState, TravelTerrain } from "./types.ts";
+
+export type TerrainKind = TravelTerrain; // plain/mountain/water/jungle/snow/desert
+
+export interface GeoHub { id: string; name: string; lon: number; lat: number }
+export interface GeoRange { name: string; height: number; points: [number, number][] }
+export interface GeoRiver { name: string; points: [number, number][] }
+export interface GeoRegion { name: string; terrain: TerrainKind; polygon: [number, number][] }
+
+export const GEOGRAPHY: {
+  schemaVersion: 1; note: string; worldScaleMetersPerDegree: number;
+  origin: { lon: number; lat: number };
+  hubs: GeoHub[]; mountainRanges: GeoRange[]; rivers: GeoRiver[]; regions: GeoRegion[];
+} = {
+  "schemaVersion": 1,
+  "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다.",
+  "worldScaleMetersPerDegree": 90,
+  "origin": {
+    "lon": 105,
+    "lat": 33
+  },
+  "hubs": [
+    {
+      "id": "inn_village",
+      "name": "객잔 마을",
+      "lon": 111.7,
+      "lat": 34.75
+    },
+    {
+      "id": "shaolin",
+      "name": "숭산 소림사",
+      "lon": 113.03,
+      "lat": 34.51
+    },
+    {
+      "id": "wudang",
+      "name": "무당산 무당파",
+      "lon": 111.0,
+      "lat": 32.4
+    },
+    {
+      "id": "huashan",
+      "name": "화산 화산파",
+      "lon": 110.08,
+      "lat": 34.48
+    },
+    {
+      "id": "emei",
+      "name": "아미산 아미파",
+      "lon": 103.48,
+      "lat": 29.52
+    },
+    {
+      "id": "kunlun",
+      "name": "곤륜산 곤륜파",
+      "lon": 92.0,
+      "lat": 36.5
+    },
+    {
+      "id": "kongtong",
+      "name": "공동산 공동파",
+      "lon": 106.5,
+      "lat": 35.5
+    },
+    {
+      "id": "qingcheng",
+      "name": "청성산 청성파",
+      "lon": 103.57,
+      "lat": 30.9
+    },
+    {
+      "id": "diancang",
+      "name": "점창산 점창파",
+      "lon": 100.16,
+      "lat": 25.68
+    },
+    {
+      "id": "gaebang",
+      "name": "개방 낙양 분타",
+      "lon": 111.9,
+      "lat": 35.0
+    },
+    {
+      "id": "magyo_hq",
+      "name": "천마신교 본산",
+      "lon": 84.0,
+      "lat": 38.5
+    },
+    {
+      "id": "nokrim",
+      "name": "녹림 산채",
+      "lon": 113.5,
+      "lat": 37.5
+    },
+    {
+      "id": "heukdo",
+      "name": "흑도 뒷골목",
+      "lon": 114.6,
+      "lat": 34.55
+    },
+    {
+      "id": "surochae",
+      "name": "수로채 나루터",
+      "lon": 116.0,
+      "lat": 30.5
+    },
+    {
+      "id": "hangzhou",
+      "name": "항주",
+      "lon": 120.15,
+      "lat": 30.27
+    },
+    {
+      "id": "xian",
+      "name": "서안",
+      "lon": 108.94,
+      "lat": 34.34
+    },
+    {
+      "id": "luoyang",
+      "name": "낙양",
+      "lon": 112.45,
+      "lat": 34.62
+    },
+    {
+      "id": "kaifeng",
+      "name": "개봉",
+      "lon": 114.3,
+      "lat": 34.8
+    },
+    {
+      "id": "chengdu",
+      "name": "성도",
+      "lon": 104.07,
+      "lat": 30.67
+    },
+    {
+      "id": "suzhou",
+      "name": "소주",
+      "lon": 120.58,
+      "lat": 31.3
+    },
+    {
+      "id": "nanman",
+      "name": "남만",
+      "lon": 101.0,
+      "lat": 22.5
+    },
+    {
+      "id": "bukhae",
+      "name": "북해빙궁",
+      "lon": 120.0,
+      "lat": 47.0
+    }
+  ],
+  "mountainRanges": [
+    {
+      "name": "곤륜산맥",
+      "height": 4200,
+      "points": [
+        [
+          78,
+          36
+        ],
+        [
+          86,
+          36.5
+        ],
+        [
+          92,
+          36.5
+        ],
+        [
+          98,
+          35.5
+        ]
+      ]
+    },
+    {
+      "name": "천산산맥",
+      "height": 4000,
+      "points": [
+        [
+          80,
+          42
+        ],
+        [
+          86,
+          43
+        ],
+        [
+          92,
+          43.5
+        ]
+      ]
+    },
+    {
+      "name": "기련산맥",
+      "height": 3800,
+      "points": [
+        [
+          95,
+          38.5
+        ],
+        [
+          100,
+          37.5
+        ],
+        [
+          103,
+          36.5
+        ]
+      ]
+    },
+    {
+      "name": "진령산맥",
+      "height": 2600,
+      "points": [
+        [
+          104,
+          33.6
+        ],
+        [
+          107,
+          33.7
+        ],
+        [
+          109.5,
+          33.9
+        ],
+        [
+          111,
+          34.0
+        ]
+      ]
+    },
+    {
+      "name": "태행산맥",
+      "height": 2200,
+      "points": [
+        [
+          112.5,
+          39.5
+        ],
+        [
+          113.5,
+          37.5
+        ],
+        [
+          113.8,
+          35.5
+        ]
+      ]
+    },
+    {
+      "name": "숭산",
+      "height": 1500,
+      "points": [
+        [
+          112.7,
+          34.5
+        ],
+        [
+          113.03,
+          34.51
+        ],
+        [
+          113.3,
+          34.6
+        ]
+      ]
+    },
+    {
+      "name": "무당산·대파산",
+      "height": 2000,
+      "points": [
+        [
+          108,
+          32.0
+        ],
+        [
+          111,
+          32.4
+        ],
+        [
+          113.5,
+          31.8
+        ]
+      ]
+    },
+    {
+      "name": "횡단산맥·운남고원",
+      "height": 3200,
+      "points": [
+        [
+          98,
+          29
+        ],
+        [
+          100.16,
+          25.68
+        ],
+        [
+          102,
+          24
+        ]
+      ]
+    },
+    {
+      "name": "사천 서부 산지",
+      "height": 3000,
+      "points": [
+        [
+          102.5,
+          31.5
+        ],
+        [
+          103.48,
+          29.52
+        ],
+        [
+          103.57,
+          30.9
+        ]
+      ]
+    },
+    {
+      "name": "공동산·육반산",
+      "height": 2400,
+      "points": [
+        [
+          105.5,
+          36
+        ],
+        [
+          106.5,
+          35.5
+        ],
+        [
+          107.5,
+          35
+        ]
+      ]
+    },
+    {
+      "name": "대흥안령",
+      "height": 1800,
+      "points": [
+        [
+          119,
+          50
+        ],
+        [
+          121,
+          47
+        ],
+        [
+          123,
+          44
+        ]
+      ]
+    },
+    {
+      "name": "화산",
+      "height": 2150,
+      "points": [
+        [
+          109.9,
+          34.4
+        ],
+        [
+          110.08,
+          34.48
+        ],
+        [
+          110.3,
+          34.55
+        ]
+      ]
+    }
+  ],
+  "rivers": [
+    {
+      "name": "황하",
+      "points": [
+        [
+          96,
+          36
+        ],
+        [
+          103,
+          36.5
+        ],
+        [
+          106.5,
+          38
+        ],
+        [
+          110,
+          40.5
+        ],
+        [
+          111,
+          38
+        ],
+        [
+          110.5,
+          35
+        ],
+        [
+          112.5,
+          34.8
+        ],
+        [
+          114.3,
+          34.9
+        ],
+        [
+          117,
+          37
+        ],
+        [
+          119,
+          37.8
+        ]
+      ]
+    },
+    {
+      "name": "장강",
+      "points": [
+        [
+          97,
+          32.5
+        ],
+        [
+          101,
+          29.5
+        ],
+        [
+          104,
+          29.3
+        ],
+        [
+          106.5,
+          29.6
+        ],
+        [
+          108.9,
+          30.7
+        ],
+        [
+          111.3,
+          30.7
+        ],
+        [
+          114.3,
+          30.6
+        ],
+        [
+          116,
+          30.5
+        ],
+        [
+          118.8,
+          32.1
+        ],
+        [
+          120.5,
+          31.8
+        ],
+        [
+          121.8,
+          31.2
+        ]
+      ]
+    },
+    {
+      "name": "위수",
+      "points": [
+        [
+          104.5,
+          34.8
+        ],
+        [
+          106.5,
+          34.6
+        ],
+        [
+          108.94,
+          34.34
+        ],
+        [
+          110.2,
+          34.6
+        ]
+      ]
+    },
+    {
+      "name": "한수",
+      "points": [
+        [
+          107,
+          33
+        ],
+        [
+          110,
+          32.6
+        ],
+        [
+          111,
+          32.4
+        ],
+        [
+          114.3,
+          30.6
+        ]
+      ]
+    },
+    {
+      "name": "강남 운하·수향",
+      "points": [
+        [
+          118,
+          32
+        ],
+        [
+          119.5,
+          31.5
+        ],
+        [
+          120.58,
+          31.3
+        ],
+        [
+          120.15,
+          30.27
+        ]
+      ]
+    },
+    {
+      "name": "주강 상류",
+      "points": [
+        [
+          102,
+          24
+        ],
+        [
+          106,
+          23.5
+        ],
+        [
+          110,
+          23.2
+        ],
+        [
+          113.3,
+          23.1
+        ]
+      ]
+    }
+  ],
+  "regions": [
+    {
+      "name": "강남 수향",
+      "terrain": "water",
+      "polygon": [
+        [
+          116,
+          33.5
+        ],
+        [
+          122,
+          33.5
+        ],
+        [
+          122,
+          28
+        ],
+        [
+          117,
+          28
+        ]
+      ]
+    },
+    {
+      "name": "사천분지",
+      "terrain": "plain",
+      "polygon": [
+        [
+          103.8,
+          31.8
+        ],
+        [
+          107,
+          31.5
+        ],
+        [
+          107,
+          29
+        ],
+        [
+          104.2,
+          28.8
+        ]
+      ]
+    },
+    {
+      "name": "관중평원",
+      "terrain": "plain",
+      "polygon": [
+        [
+          107,
+          35.2
+        ],
+        [
+          110.5,
+          35.2
+        ],
+        [
+          110.5,
+          33.9
+        ],
+        [
+          107,
+          33.9
+        ]
+      ]
+    },
+    {
+      "name": "화북평원",
+      "terrain": "plain",
+      "polygon": [
+        [
+          111.5,
+          40
+        ],
+        [
+          120,
+          40
+        ],
+        [
+          120,
+          33
+        ],
+        [
+          112,
+          33
+        ]
+      ]
+    },
+    {
+      "name": "타림분지 사막",
+      "terrain": "desert",
+      "polygon": [
+        [
+          75,
+          42.5
+        ],
+        [
+          92,
+          42.5
+        ],
+        [
+          92,
+          36.8
+        ],
+        [
+          78,
+          36.5
+        ]
+      ]
+    },
+    {
+      "name": "북해 설원",
+      "terrain": "snow",
+      "polygon": [
+        [
+          110,
+          52
+        ],
+        [
+          130,
+          52
+        ],
+        [
+          130,
+          44.5
+        ],
+        [
+          114,
+          44.5
+        ]
+      ]
+    },
+    {
+      "name": "남만 밀림",
+      "terrain": "jungle",
+      "polygon": [
+        [
+          97,
+          25
+        ],
+        [
+          104,
+          25
+        ],
+        [
+          104,
+          20.5
+        ],
+        [
+          97.5,
+          20.5
+        ]
+      ]
+    },
+    {
+      "name": "운남고원",
+      "terrain": "mountain",
+      "polygon": [
+        [
+          97.5,
+          28
+        ],
+        [
+          104,
+          28
+        ],
+        [
+          104,
+          24.5
+        ],
+        [
+          98,
+          24.5
+        ]
+      ]
+    }
+  ]
+};
+
+export const WORLD_SCALE = GEOGRAPHY.worldScaleMetersPerDegree; // 축약 월드: 1도 = 90m
+export const GEO_ORIGIN = GEOGRAPHY.origin;
+
+/** 위경도 → 축약 월드 좌표(m). 동쪽 +x, 북쪽 -z (전방 -Z 규약과 지도 방위 일치). */
+export function worldFromLonLat(lon: number, lat: number): { x: number; z: number } {
+  return { x: (lon - GEO_ORIGIN.lon) * WORLD_SCALE, z: -(lat - GEO_ORIGIN.lat) * WORLD_SCALE };
+}
+export function lonLatFromWorld(x: number, z: number): { lon: number; lat: number } {
+  return { lon: GEO_ORIGIN.lon + x / WORLD_SCALE, lat: GEO_ORIGIN.lat - z / WORLD_SCALE };
+}
+export function hubGeo(id: string): GeoHub | undefined {
+  return GEOGRAPHY.hubs.find((h) => h.id === id);
+}
+export function hubWorldPos(id: string): { x: number; z: number } | null {
+  const h = hubGeo(id);
+  return h ? worldFromLonLat(h.lon, h.lat) : null;
+}
+
+function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy || 1e-9;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+function distToPolyline(lon: number, lat: number, points: [number, number][]): number {
+  let best = Infinity;
+  for (let i = 0; i < points.length - 1; i++)
+    best = Math.min(best, distToSegment(lon, lat, points[i][0], points[i][1], points[i + 1][0], points[i + 1][1]));
+  return best;
+}
+function inPolygon(lon: number, lat: number, poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** 가장 가까운 산맥까지 거리(도)와 그 높이. */
+export function nearestRange(lon: number, lat: number): { name: string; height: number; distDeg: number } {
+  let best = { name: "", height: 0, distDeg: Infinity };
+  for (const r of GEOGRAPHY.mountainRanges) {
+    const d = distToPolyline(lon, lat, r.points);
+    if (d < best.distDeg) best = { name: r.name, height: r.height, distDeg: d };
+  }
+  return best;
+}
+export function nearestRiverDistDeg(lon: number, lat: number): number {
+  let best = Infinity;
+  for (const r of GEOGRAPHY.rivers) best = Math.min(best, distToPolyline(lon, lat, r.points));
+  return best;
+}
+
+/**
+ * 위치의 고도(m, 대략). 산맥 폴리라인에 가까울수록 높고, 서쪽·북쪽으로 갈수록
+ * 전반적으로 높아진다 (서고동저 지형). 렌더러 풍경·HUD용.
+ */
+export function elevationAt(lon: number, lat: number): number {
+  const range = nearestRange(lon, lat);
+  const ridge = range.height * Math.exp(-(range.distDeg * range.distDeg) / 0.12);
+  const west = Math.max(0, (104 - lon)) * 55;          // 서쪽 고원
+  const north = Math.max(0, (lat - 42)) * 60;          // 북쪽 설원 고원
+  const basin = inPolygon(lon, lat, GEOGRAPHY.regions.find((r) => r.name === "사천분지")!.polygon) ? -350 : 0;
+  return Math.round(Math.max(5, 60 + ridge + west + north + basin));
+}
+
+export interface TerrainInfo { terrain: TerrainKind; elevation: number; regionName: string }
+
+/**
+ * 위치(위경도)의 지형 타입 판정. 실제 지리와 맞게:
+ * 항주=강남 수향, 서안=관중평원, 화산=진령 산길, 남만=밀림, 북해=설원, 타림=사막.
+ * 우선순위: 설원/밀림/사막 권역 → 산맥 근접 → 수향 권역·하천 근접 → 평원 권역 → 기본.
+ */
+export function terrainAt(lon: number, lat: number): TerrainInfo {
+  const elevation = elevationAt(lon, lat);
+  const range = nearestRange(lon, lat);
+  const region = GEOGRAPHY.regions.find((r) => inPolygon(lon, lat, r.polygon));
+  const nearRange = range.distDeg < 0.45;
+  let terrain: TerrainKind;
+  if (lat >= 44.5 || (region && region.terrain === "snow")) terrain = "snow";
+  else if (region && region.terrain === "jungle") terrain = "jungle";
+  else if (region && region.terrain === "desert" && !nearRange) terrain = "desert";
+  // 관중·화북·사천분지 평원은 산맥 자락이어도 평원이다 (서안/성도/낙양).
+  // 단 산맥 능선 위에 직접 있으면(화산·소림) 산길이 우선한다.
+  else if (region && region.terrain === "plain" && range.distDeg >= 0.18) terrain = "plain";
+  else if (nearRange || elevation >= 1500) terrain = "mountain";
+  else if (region && region.terrain === "water") terrain = "water";
+  else if (nearestRiverDistDeg(lon, lat) < 0.35 && lat < 33.5) terrain = "water";
+  else if (region) terrain = region.terrain;
+  else terrain = lat < 27 ? "mountain" : "plain";
+  const regionName = nearRange && terrain === "mountain" ? range.name
+    : region ? region.name
+    : terrain === "snow" ? "북해 설원" : terrain === "desert" ? "서역 사막"
+    : terrain === "water" ? "강남 수향" : terrain === "jungle" ? "남만 밀림"
+    : terrain === "mountain" ? "산지" : "중원 평야";
+  return { terrain, elevation, regionName };
+}
+export function terrainAtWorld(x: number, z: number): TerrainInfo {
+  const { lon, lat } = lonLatFromWorld(x, z);
+  return terrainAt(lon, lat);
+}
+
+/** 가까운 거점들 (월드 거리 m 오름차순). 방향 안내 HUD용. */
+export function nearestHubs(x: number, z: number, count = 3):
+  { id: string; name: string; dist: number; bearing: number }[] {
+  return GEOGRAPHY.hubs.map((h) => {
+    const w = worldFromLonLat(h.lon, h.lat);
+    const dx = w.x - x, dz = w.z - z;
+    return { id: h.id, name: h.name, dist: Math.hypot(dx, dz), bearing: Math.atan2(dx, dz) };
+  }).sort((a, b) => a.dist - b.dist).slice(0, count);
+}
+
+// ---------- 방향 이동·말 (2026-12-26 개편: 지도 선택 이동 폐기) ----------
+// 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
+// 역참에서 상호작용해 말을 빌리면 빠르고, 그냥 가면 도보/경공 속도다.
+export const WALK_SPEED = 5.5;        // 도보 m/s (프로토타입 MOVE_SPEED와 동일)
+export const HORSE_SPEED = 14.3;      // 기마 m/s (도보 2.6배)
+export const HORSE_RENT_COST = 20;    // 역참 말 대여료(냥)
+export const HUB_ARRIVAL_RADIUS = 30; // 이 거리 안에 닿으면 거점 씬 로드
+/** 축약 월드 1m 이동 시 소모 게임 분. 거리/속도에 연동 (항주→서안 도보 약 7일, 기마 약 3일). */
+export const GAME_MIN_PER_METER = { walk: 10, horse: 4 } as const;
+export function travelGameMinutes(distanceMeters: number, mounted: boolean): number {
+  return distanceMeters * (mounted ? GAME_MIN_PER_METER.horse : GAME_MIN_PER_METER.walk);
+}
+export function moveSpeed(mounted: boolean, injured: boolean): number {
+  return (mounted ? HORSE_SPEED : WALK_SPEED) * (injured ? 0.6 : 1);
+}
+
+/** 역참에서 말 대여. 돈이 없으면 실패. 이미 빌렸으면 탑승만 한다. */
+export function rentHorse(state: WorldState): boolean {
+  const p = state.player;
+  if (p.horseRented) { p.mounted = true; return true; }
+  if (p.gold < HORSE_RENT_COST) return false;
+  p.gold -= HORSE_RENT_COST;
+  p.horseRented = true;
+  p.mounted = true;
+  p.meditating = false;
+  return true;
+}
+/** 말에서 내리기/다시 타기. 빌린 말이 없으면 실패. */
+export function setMounted(state: WorldState, mounted: boolean): boolean {
+  const p = state.player;
+  if (mounted && !p.horseRented) return false;
+  p.mounted = mounted;
+  if (mounted) p.meditating = false;
+  return true;
+}
+/** 역참에 말 반납. */
+export function returnHorse(state: WorldState): void {
+  state.player.horseRented = false;
+  state.player.mounted = false;
+}
+
+/**
+ * 거점 경계를 걸어 나가 야외(청크 스트리밍 구간)로 전환.
+ * 방향(dirX,dirZ)으로 거점 월드 좌표에서 조금 떨어진 지점에 선다.
+ */
+export function exitToWilderness(state: WorldState, dirX: number, dirZ: number): boolean {
+  const hub = hubWorldPos(state.currentLocationId);
+  if (!hub) return false;
+  const len = Math.hypot(dirX, dirZ) || 1;
+  state.inWilderness = true;
+  state.wildernessOriginId = state.currentLocationId;
+  state.worldPosition = {
+    x: hub.x + (dirX / len) * (HUB_ARRIVAL_RADIUS + 8),
+    z: hub.z + (dirZ / len) * (HUB_ARRIVAL_RADIUS + 8),
+  };
+  state.wildernessTravelMeters = 0;
+  return true;
+}
+
+/**
+ * 야외에서 월드 좌표 이동 반영: 거리만큼 게임 시간 소모, 거점에 닿으면 도착 처리.
+ * 출발 거점은 충분히 멀어지기 전에는 재도착으로 치지 않는다.
+ * 반환: 도착한 거점 id 또는 null.
+ */
+export function advanceWilderness(state: WorldState, dx: number, dz: number): string | null {
+  if (!state.inWilderness) return null;
+  state.worldPosition.x += dx;
+  state.worldPosition.z += dz;
+  const dist = Math.hypot(dx, dz);
+  state.wildernessTravelMeters += dist;
+  state.gameMinutes += travelGameMinutes(dist, state.player.mounted);
+  if (state.wildernessTravelMeters < 25) return null; // 막 나왔을 때 즉시 재입장 방지
+  for (const h of GEOGRAPHY.hubs) {
+    if (h.id === state.wildernessOriginId && state.wildernessTravelMeters < 70) continue;
+    const w = worldFromLonLat(h.lon, h.lat);
+    if (Math.hypot(w.x - state.worldPosition.x, w.z - state.worldPosition.z) <= HUB_ARRIVAL_RADIUS) {
+      state.inWilderness = false;
+      state.currentLocationId = h.id;
+      state.wildernessOriginId = null;
+      if (!state.visitedLocationIds.includes(h.id)) state.visitedLocationIds.push(h.id);
+      return h.id;
+    }
+  }
+  return null;
+}
