@@ -905,9 +905,9 @@ export const WORLD_ROUTES: WorldRoute[] = [
   }
 ];
 
-/** 소속별 시작 거점: 정파=화산 정상, 사파=흑도 뒷골목, 마교=본산, 낭인=객잔 마을. */
+/** 소속별 시작 거점: 정파=화산 정상, 사파=흑도 뒷골목, 마교=본산, 낭인=항주. */
 export const FACTION_START_LOCATION: Record<Faction, string> = {
-  jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "inn_village",
+  jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "hangzhou",
 };
 
 export function locationById(id: string): WorldLocation | undefined {

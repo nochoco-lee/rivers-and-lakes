@@ -88,7 +88,7 @@ document.querySelectorAll(".factionBtn").forEach((btn) => {
     S.faction = f;
     p.standing = st.standing; p.credit = st.credit;
     M.lastTitle = titleFor(p.standing);
-    const startLoc = { jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "inn_village" }[f];
+    const startLoc = { jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "hangzhou" }[f];
     loadLocation(startLoc, "start");
     S.started = true;
     $("startOverlay").style.display = "none";
@@ -96,7 +96,7 @@ document.querySelectorAll(".factionBtn").forEach((btn) => {
       jeongpa: "화산 정상, 화산파 연무장이다. 강호에 나가려면 산길로 산을 내려가 경계를 걸어 나가라. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
       sapa: "개봉 흑도 뒷골목이다. 여긴 사파 구역이라 정파의 눈이 적다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
       magyo: "천마신교 본산 정상이다. 서열전 연무장이 보인다. 산을 내려가 경계를 걸어 나가면 접경 너머 중원이다. (지도 M·나침반)",
-      nangin: "무명소졸 낭인. 객잔 마을이다. 이름은 스스로 만드는 것이다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
+      nangin: "무명소졸 낭인. 항주 성안이다. 이름은 스스로 만드는 것이다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
     }[f];
     toast(intro, 5200);
   });

@@ -473,17 +473,17 @@ test("월드맵 도달 가능성: 객잔 마을에서 모든 거점에 길이 �
   assert.equal(findRoute("inn_village", "없는곳"), null);
 });
 
-test("소속별 시작 거점: 정파 화산, 사파 흑도, 마교 본산, 낭인 객잔 마을", () => {
+test("소속별 시작 거점: 정파 화산, 사파 흑도, 마교 본산, 낭인 항주", () => {
   assert.equal(createWorld("jeongpa").currentLocationId, "huashan");
   assert.equal(createWorld("sapa").currentLocationId, "heukdo");
   assert.equal(createWorld("magyo").currentLocationId, "magyo_hq");
-  assert.equal(createWorld("nangin").currentLocationId, "inn_village");
+  assert.equal(createWorld("nangin").currentLocationId, "hangzhou");
   assert.equal(FACTION_START_LOCATION.jeongpa, "huashan");
   assert.ok(locationById("huashan")!.startSpawn); // 화산 정상에서 시작해 산을 내려온다
 });
 
 test("직접 이동 여정: 축약 길 구간을 실제로 이동, 게임 시간은 진행률 비례 소모", () => {
-  const s = createWorld("nangin");
+  const s = createWorld("nangin"); s.currentLocationId = "inn_village"; // 객잔 마을→낙양 2시간 구간 검증
   const before = s.gameMinutes;
   const j = beginTravel(s, "luoyang", 0.99); // 사건 없음
   assert.ok(j);
@@ -529,7 +529,7 @@ test("직접 이동 여정: 축약 길 구간을 실제로 이동, 게임 시간
   step(s2, [{ type: "TRAVEL", toLocationId: "kaifeng" }]);
   assert.ok(s2.travel);
   assert.equal(s2.travel!.toLocationId, "kaifeng");
-  assert.equal(s2.currentLocationId, "inn_village");
+  assert.equal(s2.currentLocationId, "hangzhou"); // 낭인 시작 거점, 아직 도착 전
 });
 
 test("악당 토벌: 도적 제압은 평판 상승, 확인 사살도 대폭 완화 (낭인 포함)", () => {
@@ -617,7 +617,7 @@ test("지형 판정: 실제 지리와 맞게 수향/평원/산길/밀림/설원/
 });
 
 test("방향 이동: 거점을 걸어 나가 야외로, 그 방향으로 가면 다른 거점에 닿는다", () => {
-  const s = createWorld("nangin"); // 객잔 마을
+  const s = createWorld("nangin"); s.currentLocationId = "inn_village"; // 객잔 마을에서 경계 이탈 검증
   assert.equal(s.inWilderness, false);
   // 동쪽으로 걸어 나간다
   assert.equal(exitToWilderness(s, 1, 0), true);
@@ -717,7 +717,7 @@ test("거점 프리뷰·나침반 표시 규칙: 프리뷰는 일정 거리부�
 });
 
 test("방향 이동 연속성: 경계를 나간 위치 그대로 야외에 서고, 되돌아가면 재입장한다", () => {
-  const s = createWorld("nangin"); // 객잔 마을
+  const s = createWorld("nangin"); s.currentLocationId = "inn_village"; // 객잔 마을에서 경계 이탈 검증
   const hub = worldFromLonLat(hubGeo("inn_village")!.lon, hubGeo("inn_village")!.lat);
   // 남쪽 경계(z=26)에서 나간다: 월드 좌표 = 거점 중심 + 로컬 오프셋
   assert.equal(exitToWilderness(s, 0, 1, { x: 0, z: 26 }), true);
