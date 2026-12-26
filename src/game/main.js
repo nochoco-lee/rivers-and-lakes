@@ -1,15 +1,15 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612270137";
-import { M, S } from "./state.js?v=202612270137";
-import { alleyLight, camera, hemi, lanternLight, renderer, scene, sun } from "./scene.js?v=202612270137";
-import { horseMesh, playerMesh } from "./characters.js?v=202612270137";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612270137";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612270137";
-import { $ } from "./dom.js?v=202612270137";
-import { toast, updateHud } from "./ui.js?v=202612270137";
-import { camPitch, camYaw } from "./input.js?v=202612270137";
-import { step } from "./sim.js?v=202612270137";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612270153";
+import { M, S } from "./state.js?v=202612270153";
+import { alleyLight, camera, hemi, lanternLight, renderer, scene, sun } from "./scene.js?v=202612270153";
+import { horseMesh, playerMesh } from "./characters.js?v=202612270153";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612270153";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612270153";
+import { $ } from "./dom.js?v=202612270153";
+import { toast, updateHud } from "./ui.js?v=202612270153";
+import { camPitch, camYaw } from "./input.js?v=202612270153";
+import { step } from "./sim.js?v=202612270153";
 
 // ---------- 낮밤 조명 ----------
 export const SKY_KEYS = [ // [시각, 하늘색, 태양 강도]
@@ -98,7 +98,7 @@ document.querySelectorAll(".factionBtn").forEach((btn) => {
     $("startOverlay").style.display = "none";
     const intro = {
       jeongpa: "화산 정상, 화산파 연무장이다. 강호에 나가려면 산길로 산을 내려가 경계를 걸어 나가라. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
-      sapa: "개봉 흑도 뒷골목이다. 여긴 사파 구역이라 정파의 눈이 적다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
+      sapa: "개봉 흑도 뒷골목이다. 붉은 등 아래, 관졸의 눈이 닿지 않는 거리다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
       magyo: "천마신교 본산 정상이다. 서열전 연무장이 보인다. 산을 내려가 경계를 걸어 나가면 접경 너머 중원이다. (지도 M·나침반)",
       nangin: "무명소졸 낭인. 항주 성안이다. 이름은 스스로 만드는 것이다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
     }[f];

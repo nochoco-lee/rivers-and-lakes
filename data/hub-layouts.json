@@ -682,7 +682,7 @@
     },
     {
      "id": "orthodox",
-     "name": "정파구역·관아 거리",
+     "name": "관아 거리",
      "kind": "orthodox",
      "minX": -132,
      "maxX": 84,
@@ -692,23 +692,23 @@
     },
     {
      "id": "alley",
-     "name": "사파구역·할렘가",
+     "name": "할렘가",
      "kind": "alley",
      "minX": -132,
      "maxX": -62,
      "minZ": -58,
      "maxZ": 124,
-     "desc": "기루·도박장·암시장·하오문. 정파의 눈이 적지만 사파의 규칙이 있다."
+     "desc": "기루·도박장·암시장·하오문. 붉은 등이 줄지어 있고 관졸의 눈이 적다."
     },
     {
      "id": "border",
-     "name": "접경구역·시전 거리",
+     "name": "시전 거리",
      "kind": "border",
      "minX": -62,
      "maxX": 84,
      "minZ": -58,
      "maxZ": 66,
-     "desc": "시전·객잔·주루. 정파와 사파가 섞이는 완충지대라 소문이 양쪽으로 번진다."
+     "desc": "시전·객잔·주루. 온갖 강호인이 섞이는 거리라 소문이 양쪽으로 번진다."
     },
     {
      "id": "canal",
@@ -722,7 +722,7 @@
     },
     {
      "id": "residential_east",
-     "name": "주거구역·운하 동쪽",
+     "name": "운하 동쪽 골목",
      "kind": "residential",
      "minX": 104,
      "maxX": 132,
@@ -732,7 +732,7 @@
     },
     {
      "id": "residential",
-     "name": "주거구역·남쪽 골목",
+     "name": "남쪽 골목",
      "kind": "residential",
      "minX": -62,
      "maxX": 84,
@@ -1270,42 +1270,36 @@
      "kind": "gate",
      "x": -96,
      "z": -58,
-     "sign": "정파구역",
      "color": 4876890
     },
     {
      "kind": "gate",
      "x": -56,
      "z": -58,
-     "sign": "정파구역",
      "color": 4876890
     },
     {
      "kind": "gate",
      "x": -28,
      "z": -58,
-     "sign": "정파구역",
      "color": 4876890
     },
     {
      "kind": "gate",
      "x": 0,
      "z": -58,
-     "sign": "정파구역",
      "color": 4876890
     },
     {
      "kind": "gate",
      "x": 28,
      "z": -58,
-     "sign": "정파구역",
      "color": 4876890
     },
     {
      "kind": "gate",
      "x": 56,
      "z": -58,
-     "sign": "정파구역",
      "color": 4876890
     },
     {
@@ -1357,7 +1351,6 @@
      "kind": "gate",
      "x": -62,
      "z": -30,
-     "sign": "사파구역",
      "color": 9054778,
      "rotationY": 1.5707963267948966
     },
@@ -1365,7 +1358,6 @@
      "kind": "gate",
      "x": -62,
      "z": 2,
-     "sign": "사파구역",
      "color": 9054778,
      "rotationY": 1.5707963267948966
     },
@@ -1373,7 +1365,6 @@
      "kind": "gate",
      "x": -62,
      "z": 34,
-     "sign": "사파구역",
      "color": 9054778,
      "rotationY": 1.5707963267948966
     },
@@ -1381,7 +1372,6 @@
      "kind": "gate",
      "x": -62,
      "z": 96,
-     "sign": "사파구역",
      "color": 9054778,
      "rotationY": 1.5707963267948966
     },
@@ -4461,6 +4451,246 @@
      "color": 9054778
     },
     {
+     "kind": "lantern",
+     "x": -99.4,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": -92.6,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "banner",
+     "x": -91.4,
+     "z": -55.5,
+     "color": 3824266
+    },
+    {
+     "kind": "lantern",
+     "x": -59.4,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": -52.6,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "banner",
+     "x": -51.4,
+     "z": -55.5,
+     "color": 3824266
+    },
+    {
+     "kind": "lantern",
+     "x": -31.4,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": -24.6,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "banner",
+     "x": -23.4,
+     "z": -55.5,
+     "color": 3824266
+    },
+    {
+     "kind": "lantern",
+     "x": -3.4,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": 3.4,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "banner",
+     "x": 4.6,
+     "z": -55.5,
+     "color": 3824266
+    },
+    {
+     "kind": "lantern",
+     "x": 24.6,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": 31.4,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "banner",
+     "x": 32.6,
+     "z": -55.5,
+     "color": 3824266
+    },
+    {
+     "kind": "lantern",
+     "x": 52.6,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": 59.4,
+     "z": -60.5,
+     "color": 14674160
+    },
+    {
+     "kind": "banner",
+     "x": 60.6,
+     "z": -55.5,
+     "color": 3824266
+    },
+    {
+     "kind": "lantern",
+     "x": -64.5,
+     "z": -33.4,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -64.5,
+     "z": -26.6,
+     "color": 14241597
+    },
+    {
+     "kind": "banner",
+     "x": -59.5,
+     "z": -25.4,
+     "color": 9054778
+    },
+    {
+     "kind": "lantern",
+     "x": -64.5,
+     "z": -1.4,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -64.5,
+     "z": 5.4,
+     "color": 14241597
+    },
+    {
+     "kind": "banner",
+     "x": -59.5,
+     "z": 6.6,
+     "color": 9054778
+    },
+    {
+     "kind": "lantern",
+     "x": -64.5,
+     "z": 30.6,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -64.5,
+     "z": 37.4,
+     "color": 14241597
+    },
+    {
+     "kind": "banner",
+     "x": -59.5,
+     "z": 38.6,
+     "color": 9054778
+    },
+    {
+     "kind": "lantern",
+     "x": -64.5,
+     "z": 92.6,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -64.5,
+     "z": 99.4,
+     "color": 14241597
+    },
+    {
+     "kind": "banner",
+     "x": -59.5,
+     "z": 100.6,
+     "color": 9054778
+    },
+    {
+     "kind": "lantern",
+     "x": -51.4,
+     "z": -100,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": -23.4,
+     "z": -100,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": 32.6,
+     "z": -100,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": 60.6,
+     "z": -100,
+     "color": 14674160
+    },
+    {
+     "kind": "lantern",
+     "x": -65,
+     "z": -58,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -65,
+     "z": -30,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -65,
+     "z": 2,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -65,
+     "z": 34,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -65,
+     "z": 66,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -65,
+     "z": 96,
+     "color": 14241597
+    },
+    {
      "kind": "herb",
      "x": 86.4,
      "z": -92,
@@ -4596,7 +4826,7 @@
      "role": "martial",
      "job": "officer",
      "zone": "orthodox",
-     "line": "항주 관아다. 현상수배범 흑삼이 사파구역에 숨어 있다더군. 잡아 오면 현상금을 주지.",
+     "line": "항주 관아다. 현상수배범 흑삼이 서쪽 할렘가에 숨어 있다더군. 잡아 오면 현상금을 주지.",
      "wanderRadius": 0.6
     },
     {
@@ -4618,7 +4848,7 @@
      "role": "martial",
      "job": "ally_master",
      "zone": "orthodox",
-     "line": "무림맹 항주 지부요. 정파구역에서는 질서를 지키시오.",
+     "line": "무림맹 항주 지부요. 관아 거리에서는 질서를 지키시오.",
      "wanderRadius": 0.6
     },
     {
@@ -4629,7 +4859,7 @@
      "role": "martial",
      "job": "ally_master",
      "zone": "orthodox",
-     "line": "접경구역 시전 광장에서 사파 왈패가 소란을 피운다오. 정파의 이름으로 제압해 주겠소?",
+     "line": "시전 광장에서 왈패가 소란을 피운다오. 정파의 이름으로 제압해 주겠소?",
      "wanderRadius": 0.6
     },
     {
@@ -4684,7 +4914,7 @@
      "role": "commoner",
      "job": "innkeeper",
      "zone": "border",
-     "line": "어서 오시오. 접경구역이라 정파도 사파도 드나들지요. 한데 내 옥패를 기루에 맡긴 뒤로…",
+     "line": "어서 오시오. 시전 거리라 온갖 강호인이 드나들지요. 한데 내 옥패를 기루에 맡긴 뒤로…",
      "wanderRadius": 0.6
     },
     {
@@ -4783,7 +5013,7 @@
      "role": "commoner",
      "job": "merchant",
      "zone": "border",
-     "line": "남문 역참까지 짐을 옮길 호위가 필요하오. 접경구역은 소란이 잦아서…",
+     "line": "남문 역참까지 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…",
      "wanderRadius": 0.6
     },
     {
@@ -5223,7 +5453,7 @@
      "role": "martial",
      "job": "patrol",
      "zone": "orthodox",
-     "line": "정파구역 순찰 중이오. 소란 피우면 바로 잡아가오.",
+     "line": "관아 거리 순찰 중이오. 소란 피우면 바로 잡아가오.",
      "route": [
       [
        2,
@@ -5252,7 +5482,7 @@
      "role": "martial",
      "job": "patrol",
      "zone": "border",
-     "line": "접경구역 시전을 돌고 있소. 사파 왈패들 조심하시오.",
+     "line": "시전 거리를 돌고 있소. 왈패들 조심하시오.",
      "route": [
       [
        -56,
@@ -5339,7 +5569,7 @@
      "role": "martial",
      "job": "patrol",
      "zone": "border",
-     "line": "무림맹에서 접경구역을 살피라 보내셨소.",
+     "line": "무림맹에서 시전 거리를 살피라 보내셨소.",
      "route": [
       [
        0,
@@ -5971,7 +6201,7 @@
      "role": "sapa",
      "job": "sapa",
      "zone": "border",
-     "line": "접경구역에선 서로 건드리지 않는 게 규칙이오.",
+     "line": "시전 광장에선 서로 건드리지 않는 게 규칙이오.",
      "wanderRadius": 4.971329110441729
     },
     {
@@ -5982,7 +6212,7 @@
      "role": "sapa",
      "job": "sapa",
      "zone": "border",
-     "line": "접경구역에선 서로 건드리지 않는 게 규칙이오.",
+     "line": "시전 광장에선 서로 건드리지 않는 게 규칙이오.",
      "wanderRadius": 4.463949997676536
     },
     {
@@ -6359,332 +6589,6 @@
      "zone": "canal",
      "line": "운하 고기는 새벽에 잡아야 맛있소.",
      "wanderRadius": 2.5
-    }
-   ],
-   "quests": [
-    {
-     "id": "hz_office_bounty",
-     "title": "관아 현상금: 흑삼",
-     "source": "office",
-     "giver": "hz_officer",
-     "desc": "현상수배범 흑삼이 서쪽 사파구역에 숨어 있소. 제압해서 보고하면 현상금을 주지.",
-     "stages": [
-      {
-       "type": "defeat",
-       "target": "hz_thief",
-       "text": "사파구역의 현상수배범 흑삼을 제압하라",
-       "doneText": "흑삼을 제압했다. 관아에 보고하자."
-      },
-      {
-       "type": "talk",
-       "target": "hz_officer",
-       "text": "관졸 장두에게 보고하라"
-      }
-     ],
-     "reward": {
-      "gold": 80,
-      "standing": 10,
-      "gratitude": 10,
-      "reason": "현상수배범을 잡아 줌"
-     }
-    },
-    {
-     "id": "hz_ally_patrol",
-     "title": "무림맹 순찰: 시전 소란꾼",
-     "source": "ally",
-     "giver": "hz_ally_clerk",
-     "desc": "접경구역 시전 광장에서 사파 왈패가 자리세를 걷으며 소란을 피운다오. 제압해 주시오.",
-     "stages": [
-      {
-       "type": "defeat",
-       "target": "hz_border_thug",
-       "text": "시전 광장의 소란꾼 왈패를 제압하라",
-       "doneText": "소란꾼을 제압했다. 시전이 조용해졌다."
-      },
-      {
-       "type": "talk",
-       "target": "hz_ally_clerk",
-       "text": "무림맹 집사에게 보고하라"
-      }
-     ],
-     "reward": {
-      "gold": 55,
-      "standing": 9,
-      "gratitude": 12,
-      "reason": "시전 소란을 잠재워 줌"
-     }
-    },
-    {
-     "id": "hz_bureau_delivery",
-     "title": "표국 표물 전달",
-     "source": "bureau",
-     "giver": "hz_bureau_chief",
-     "desc": "운하 나루터 뱃사공에게 이 표물을 전해 주시오. 열어 보지 않는 게 신용이오.",
-     "stages": [
-      {
-       "type": "talk",
-       "target": "hz_boatman",
-       "text": "운하 나루터 뱃사공에게 표물을 전달하라",
-       "doneText": "뱃사공: “위풍표국 표물이군. 배에 실어 두겠소.”"
-      },
-      {
-       "type": "talk",
-       "target": "hz_bureau_chief",
-       "text": "위풍표국주에게 돌아가 보고하라"
-      }
-     ],
-     "reward": {
-      "gold": 60,
-      "credit": 6,
-      "gratitude": 15,
-      "reason": "표물을 무사히 전달해 줌"
-     },
-     "openable": {
-      "gold": 35,
-      "creditLoss": 8,
-      "rewardGold": 15
-     }
-    },
-    {
-     "id": "hz_inn_jade",
-     "title": "객잔 주인의 옥패",
-     "source": "inn",
-     "giver": "hz_innkeeper",
-     "desc": "술값 대신 사파구역 홍련기루 기녀에게 옥패를 맡겼는데, 창피해서 못 찾으러 가겠소. 대신 받아다 주시오.",
-     "stages": [
-      {
-       "type": "talk",
-       "target": "hz_gisaeng",
-       "text": "홍련기루 기녀에게 옥패를 받아 오라",
-       "doneText": "기녀 홍련: “옥패 여기 있어요. 주인께 술 좀 줄이라 전해 주세요, 호호.”"
-      },
-      {
-       "type": "talk",
-       "target": "hz_innkeeper",
-       "text": "서호객잔 주인에게 옥패를 돌려주라"
-      }
-     ],
-     "reward": {
-      "gold": 45,
-      "standing": 6,
-      "gratitude": 18,
-      "reason": "옥패를 찾아 줌"
-     }
-    },
-    {
-     "id": "hz_pharmacy_herb",
-     "title": "약방 약초 캐기",
-     "source": "pharmacy",
-     "giver": "hz_pharmacist",
-     "desc": "운하 기슭에 자라는 약초 세 뿌리만 캐다 주시오. 다리 근처 기슭길에 많소.",
-     "stages": [
-      {
-       "type": "collect",
-       "target": "hangzhou_herb",
-       "count": 3,
-       "text": "운하 기슭에서 약초를 캐라"
-      },
-      {
-       "type": "talk",
-       "target": "hz_pharmacist",
-       "text": "인화약방 주인에게 약초를 건네라"
-      }
-     ],
-     "reward": {
-      "gold": 50,
-      "standing": 4,
-      "gratitude": 12,
-      "reason": "약초를 캐다 줌"
-     }
-    },
-    {
-     "id": "hz_smith_ore",
-     "title": "대장간 철광석",
-     "source": "smithy",
-     "giver": "hz_smith",
-     "desc": "운하창고에 철광석이 들어왔다더군. 창고지기에게 받아다 주시오.",
-     "stages": [
-      {
-       "type": "talk",
-       "target": "hz_warehouse",
-       "text": "운하창고지기에게 철광석을 받아 오라",
-       "doneText": "창고지기: “백련대장간 몫 철광석이오. 무거우니 조심하시오.”"
-      },
-      {
-       "type": "talk",
-       "target": "hz_smith",
-       "text": "대장장이에게 철광석을 건네라"
-      }
-     ],
-     "reward": {
-      "gold": 55,
-      "standing": 3,
-      "gratitude": 10,
-      "reason": "철광석을 받아다 줌"
-     }
-    },
-    {
-     "id": "hz_alley_letter",
-     "title": "할렘가 밀서",
-     "source": "alley",
-     "giver": "hz_blackmarket",
-     "desc": "이 밀서를 흑호도박장 주인에게 전하시오. 열어 보면… 뭐, 신용 문제지.",
-     "stages": [
-      {
-       "type": "talk",
-       "target": "hz_gambling_host",
-       "text": "흑호도박장 주인에게 밀서를 전하라",
-       "doneText": "도박장 주인: “…읽었소. 답은 없다고 전하시오.”"
-      },
-      {
-       "type": "talk",
-       "target": "hz_blackmarket",
-       "text": "암시장 상인에게 돌아가라"
-      }
-     ],
-     "reward": {
-      "gold": 65,
-      "standing": -3,
-      "credit": 5,
-      "gratitude": 8,
-      "reason": "밀서를 전해 줌"
-     },
-     "openable": {
-      "gold": 40,
-      "creditLoss": 10,
-      "rewardGold": 10
-     }
-    },
-    {
-     "id": "hz_alley_debt",
-     "title": "도박장 빚 독촉",
-     "source": "alley",
-     "giver": "hz_gambling_host",
-     "desc": "접경구역 빚쟁이 상인이 도박 빚을 안 갚고 있소. 갚을 생각이 있는지 알아보고 오시오.",
-     "stages": [
-      {
-       "type": "talk",
-       "target": "hz_debtor",
-       "text": "빚쟁이 상인에게 빚 이야기를 꺼내라",
-       "doneText": "빚쟁이 상인: “조금만… 조금만 기다려 달라 전해 주시오.”"
-      },
-      {
-       "type": "talk",
-       "target": "hz_gambling_host",
-       "text": "흑호도박장 주인에게 전하라"
-      }
-     ],
-     "reward": {
-      "gold": 50,
-      "standing": -2,
-      "credit": 4,
-      "gratitude": 6,
-      "reason": "빚 독촉을 전해 줌"
-     }
-    },
-    {
-     "id": "hz_info_war",
-     "title": "정보전: 개방과 하오문",
-     "source": "alley",
-     "giver": "hz_haomen",
-     "desc": "개방 거지가 사파구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지.",
-     "stages": [
-      {
-       "type": "talk",
-       "target": "hz_beggar",
-       "text": "개방 거지에게 소문을 사 오라",
-       "doneText": "개방 거지: “헤헤, 하오문이 궁금해하는 건 다 알아요. 이리 주시오.”"
-      },
-      {
-       "type": "talk",
-       "target": "hz_haomen",
-       "text": "하오문 정보상에게 소문을 전하라"
-      }
-     ],
-     "reward": {
-      "gold": 55,
-      "credit": 5,
-      "gratitude": 8,
-      "reason": "개방 소문을 사다 줌"
-     }
-    },
-    {
-     "id": "hz_canal_cargo",
-     "title": "나루터 짐 싣기",
-     "source": "canal",
-     "giver": "hz_boatman",
-     "desc": "나루터에 짐 두 개가 남아 있소. 실어다 주면 값을 치르리다.",
-     "stages": [
-      {
-       "type": "collect",
-       "target": "hangzhou_cargo",
-       "count": 2,
-       "text": "나루터 짐을 모아 오라"
-      },
-      {
-       "type": "talk",
-       "target": "hz_boatman",
-       "text": "뱃사공에게 짐을 건네라"
-      }
-     ],
-     "reward": {
-      "gold": 45,
-      "credit": 3,
-      "gratitude": 10,
-      "reason": "나루터 짐을 실어 줌"
-     }
-    },
-    {
-     "id": "hz_resident_book",
-     "title": "노인의 책 심부름",
-     "source": "residential",
-     "giver": "hz_elder",
-     "desc": "정파구역 청운서점에서 책 한 권 받아다 주겠나? 다리가 시원찮아서…",
-     "stages": [
-      {
-       "type": "talk",
-       "target": "hz_bookseller",
-       "text": "청운서점 주인에게 책을 받아 오라",
-       "doneText": "서점 주인: “노인장 책이오. 조심히 들고 가시오.”"
-      },
-      {
-       "type": "talk",
-       "target": "hz_elder",
-       "text": "동네 노인에게 책을 건네라"
-      }
-     ],
-     "reward": {
-      "gold": 25,
-      "standing": 5,
-      "gratitude": 14,
-      "reason": "책 심부름을 해 줌"
-     }
-    },
-    {
-     "id": "hz_gate_escort",
-     "title": "상회 짐 호위",
-     "source": "border",
-     "giver": "hz_merchant_chief",
-     "desc": "남문 역참까지 짐이 무사히 닿았는지 확인해 주시오. 접경구역은 소란이 잦아서…",
-     "stages": [
-      {
-       "type": "talk",
-       "target": "hz_station",
-       "text": "역참지기에게 짐 도착을 확인하라",
-       "doneText": "역참지기: “금호상회 짐, 무사히 도착했소.”"
-      },
-      {
-       "type": "talk",
-       "target": "hz_merchant_chief",
-       "text": "금호상회 행수에게 보고하라"
-      }
-     ],
-     "reward": {
-      "gold": 50,
-      "credit": 5,
-      "gratitude": 10,
-      "reason": "짐 도착을 확인해 줌"
-     }
     }
    ],
    "travelPoint": {

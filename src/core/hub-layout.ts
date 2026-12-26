@@ -7,7 +7,6 @@
 // 건물/구역을 추가하는 것만으로 확장한다 (자율 개선 로드맵 참조).
 // 렌더링 라이브러리 import 금지 (docs/conventions.md).
 
-import { validateQuestDefs } from "./quests.ts";
 
 export type HubElementKind =
   | "hall"          // 전각/건물 (hall 에셋 스케일 교체, 간판)
@@ -106,7 +105,7 @@ export interface HubLayout {
   patrolWaypoints?: [number, number][]; // 순찰 협객 경로 (객잔 마을)
   palette?: { wall?: number; roof?: number; leaf?: number; rock?: number };
   zones?: HubZone[];       // 구역 구성 (도시 레퍼런스 패턴)
-  quests?: import("./quests.ts").QuestDef[]; // 이 거점에서 받는 의뢰 (docs/quests.md)
+  // 퀘스트는 레이아웃에 두지 않는다: data/quests.json 풀에서 생성 (docs/quests.md)
 }
 
 export interface HubLayoutsFile {
@@ -130,9 +129,9 @@ export function isOpenBuilding(el: HubElement): boolean {
 
 /**
  * 구역 성격별 규칙 (2026-12-27 항주 10배 확장: 도시 안 정파/사파/접경 분리).
- * - orthodox(정파구역): 관아·무림맹 질서. 범죄 목격 시 개입 확실, 관아 주목도 크게 오름.
- * - alley(사파구역): 기루·도박장·암시장. 협객 개입 절반, 주목도 덜 오름.
- * - border(접경구역): 시전·객잔처럼 양쪽이 섞이는 완충지대. 개입·주목도 중간,
+ * - orthodox(관아 거리): 관아·무림맹 질서. 범죄 목격 시 개입 확실, 관아 주목도 크게 오름.
+ * - alley(할렘가): 기루·도박장·암시장. 협객 개입 절반, 주목도 덜 오름.
+ * - border(시전 거리): 시전·객잔처럼 양쪽이 섞이는 완충지대. 개입·주목도 중간,
  *   소문이 양쪽으로 번진다 (rumorSpread 배율).
  * - 그 외(market/office/residential/canal/gate 등): 기본값.
  */
@@ -231,15 +230,8 @@ export function validateHubLayouts(data: unknown, knownHubIds?: string[]): strin
         if (b && (rx < b.minX - 2 || rx > b.maxX + 2 || rz < b.minZ - 2 || rz > b.maxZ + 2))
           errors.push(`${at}: npc ${npc.id} 동선이 bounds 밖에 있다`);
     }
-    if (layout.quests) {
-      errors.push(...validateQuestDefs(layout.quests,
-        (layout.npcs || []).map((n) => n.id)).map((e) => `${at}: ${e}`));
-      const collectTags = new Set((layout.props || []).map((p) => p.tag).filter(Boolean));
-      for (const q of layout.quests)
-        for (const st of q.stages || [])
-          if (st.type === "collect" && !collectTags.has(st.target))
-            errors.push(`${at}: quest[${q.id}] 수집물 "${st.target}" 소품이 거점에 없다`);
-    }
+    if ((layout as { quests?: unknown }).quests)
+      errors.push(`${at}: quests는 레이아웃이 아니라 data/quests.json 풀에 둔다`);
     if (b && layout.travelPoint &&
         (layout.travelPoint.x < b.minX - 4 || layout.travelPoint.x > b.maxX + 4 ||
          layout.travelPoint.z < b.minZ - 4 || layout.travelPoint.z > b.maxZ + 4))

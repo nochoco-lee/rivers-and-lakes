@@ -884,11 +884,18 @@ test("도시 레퍼런스: 항주 규모·구역·열린 건물·NPC·퀘스트"
   for (const j of ["innkeeper", "waiter", "officer", "patrol", "escort", "pharmacist",
     "smith", "boatman", "beggar", "gisaeng", "gambling_host", "informant"])
     assert.ok(jobs.has(j), `역할 ${j}`);
-  // 퀘스트 12종, 구역별 수주 경로 다양
-  assert.ok((hz.quests || []).length >= 12);
-  const sources = new Set((hz.quests || []).map((q) => q.source));
-  for (const src of ["inn", "bureau", "pharmacy", "office", "alley", "ally", "canal", "residential", "border"])
-    assert.ok(sources.has(src), `수주 경로 ${src}`);
+  // 퀘스트는 레이아웃이 아니라 data/quests.json 풀에 있다
+  assert.equal(hz.quests, undefined);
+  // 구역 직접 표기 없음: HUD 장소명만, 경계 문에는 간판이 없다 (분위기로 읽힌다)
+  for (const z of hz.zones)
+    assert.ok(!/정파구역|사파구역|접경구역|주거구역/.test(z.name), `구역명 ${z.name}`);
+  const boundaryGates = hz.elements.filter((e) => e.kind === "gate" &&
+    (e.z === -58 || e.x === -62));
+  assert.ok(boundaryGates.length >= 8);
+  assert.ok(boundaryGates.every((e) => !e.sign), "경계 문 간판 없음");
+  // 분위기 단서: 북쪽 경계 옅은 등 / 서쪽 경계 붉은 등
+  assert.ok(hz.props.some((pr) => pr.kind === "lantern" && pr.color === 0xdfe8f0 && pr.z < -58));
+  assert.ok(hz.props.some((pr) => pr.kind === "lantern" && pr.color === 0xd94f3d && pr.x < -62));
   // 구역 판정: 정파/사파/접경/운하/주거/성문
   assert.equal(zoneAt(hz, 0, -96)?.kind, "orthodox");
   assert.equal(zoneAt(hz, -97, 18)?.kind, "alley");
@@ -952,4 +959,105 @@ test("열린 건물 규칙: 이름 있으면 열리고, open 명시가 우선한
   assert.equal(isOpenBuilding({ kind: "hall", x: 0, z: 0 }), false);
   assert.equal(isOpenBuilding({ kind: "hall", x: 0, z: 0, sign: "수상가옥", open: false }), false);
   assert.equal(isOpenBuilding({ kind: "wall", x: 0, z: 0, sign: "성벽" }), false);
+});
+
+test("퀘스트 풀: 파일 분리·30종 이상·시점별 가용성·쿨다운·야외/장거리", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { generateQuestOffers, validateQuestTemplates, questCooldownKey,
+    QUEST_REFRESH_GAME_MIN } = await import("../src/core/quests.ts");
+  const { hubWorldPos } = await import("../src/core/geography.ts");
+  const pool = JSON.parse(readFileSync(new URL("../data/quests.json", import.meta.url), "utf8"));
+  const layouts = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+  const worldmap = JSON.parse(readFileSync(new URL("../data/worldmap.json", import.meta.url), "utf8"));
+  assert.deepEqual(validateQuestTemplates(pool), []);
+  assert.ok(pool.templates.length >= 30, `템플릿 ${pool.templates.length}종`);
+  const byScope = (sc: string) => pool.templates.filter((t: any) => t.scope === sc).length;
+  assert.ok(byScope("hub") >= 12 && byScope("field") >= 8 && byScope("long") >= 5,
+    `hub=${byScope("hub")} field=${byScope("field")} long=${byScope("long")}`);
+  // 장거리는 레어: 확률이 낮고 쿨다운이 길다
+  for (const t of pool.templates.filter((t: any) => t.scope === "long"))
+    assert.ok(t.chance <= 0.15 && t.cooldownDays >= 7, `${t.id} 레어 조건`);
+
+  const inferJob = (name: string, role: string) =>
+    /점소이/.test(name) ? "waiter" : /객잔 주인/.test(name) ? "innkeeper" :
+    /표사/.test(name) ? "escort" : /포졸|병사/.test(name) ? "officer" :
+    /거지|정보원/.test(name) ? "beggar" : /약/.test(name) ? "pharmacist" :
+    /뱃사공/.test(name) ? "boatman" : /짐꾼/.test(name) ? "porter" :
+    /상인|주인/.test(name) ? "merchant" : role === "martial" ? "martial" :
+    role === "sapa" ? "sapa" : role === "beggar" ? "beggar" : "resident";
+  const hubInfo = (loc: any) => {
+    const layout = layouts.layouts.find((l: any) => l.id === loc.id);
+    const w = hubWorldPos(loc.id) || { x: 0, z: 0 };
+    const npcs = layout
+      ? layout.npcs.filter((n: any) => !n.inactive).map((n: any) => ({
+          id: n.id, name: n.name, job: n.job || inferJob(n.name, n.role),
+          role: n.role, zoneKind: n.zone || null }))
+      : loc.npcs.map((n: any, i: number) => ({
+          id: `${loc.id}_npc${i + 1}`, name: n.name,
+          job: inferJob(n.name, n.role), role: n.role, zoneKind: null }));
+    return { id: loc.id, name: loc.name, kind: loc.kind, template: loc.template,
+      faction: loc.faction, worldX: w.x, worldZ: w.z, npcs };
+  };
+  const locations = worldmap.locations.map(hubInfo);
+  const ctxAt = (hubId: string, gameMin: number, extra: any = {}) => ({
+    seed: 20261227, gameMin, faction: "nangin", standing: 15, credit: 40,
+    hub: locations.find((l: any) => l.id === hubId), locations,
+    cooldownUntil: {}, activeTemplateIds: [], ...extra,
+  });
+  const offersAt = (hubId: string, period: number, extra: any = {}) =>
+    generateQuestOffers(pool.templates,
+      ctxAt(hubId, period * QUEST_REFRESH_GAME_MIN + 540, extra));
+
+  // 결정적: 같은 시점은 같은 목록, 구간이 바뀌면 달라진다. 전부 항상 가능하지 않다.
+  const a = offersAt("hangzhou", 3), b = offersAt("hangzhou", 3);
+  assert.deepEqual(a.map((q) => q.id), b.map((q) => q.id));
+  assert.ok(a.length >= 1 && a.length <= 8, `항주 가용 ${a.length}건`);
+  assert.ok(a.length < pool.templates.length);
+  const sets = new Set<string>();
+  for (let period = 0; period < 24; period++)
+    sets.add(offersAt("hangzhou", period).map((q) => q.templateId).sort().join(","));
+  assert.ok(sets.size >= 8, `시점별 목록 변화 ${sets.size}종`);
+  // 의뢰인당 최대 2건
+  const perGiver = new Map<string, number>();
+  for (const q of a) perGiver.set(q.giver, (perGiver.get(q.giver) || 0) + 1);
+  assert.ok([...perGiver.values()].every((n) => n <= 2));
+
+  // 조건: 낭인은 마교 전용 의뢰를 받지 못하고, 쿨다운 중 템플릿은 안 나온다
+  for (let period = 0; period < 24; period++)
+    assert.ok(!offersAt("hangzhou", period).some((q) => q.templateId === "magyo_rank"));
+  const first = a[0];
+  const cooled = offersAt("hangzhou", 3, {
+    cooldownUntil: { [questCooldownKey(first.templateId!, "hangzhou")]: 10 ** 9 } });
+  assert.ok(!cooled.some((q) => q.templateId === first.templateId));
+
+  // 야외/장거리 인스턴스: 월드 지점·목적지가 구체화되고, 변형이 생긴다
+  const seen: any[] = [];
+  for (let period = 0; period < 80; period++) seen.push(...offersAt("hangzhou", period));
+  const field = seen.find((q) => q.scope === "field");
+  assert.ok(field, "야외 퀘스트 등장");
+  assert.ok(field.stages.some((s: any) => s.worldX !== undefined), "야외 지점 좌표");
+  const long = seen.find((q) => q.scope === "long");
+  assert.ok(long, "장거리 퀘스트 등장 (레어하지만 나온다)");
+  assert.ok(long.destHubId && long.destHubId !== "hangzhou");
+  assert.ok(long.stages.some((s: any) => s.type === "talk" && s.hubId === long.destHubId));
+  const hubCount = seen.filter((q) => q.scope === "hub").length;
+  const longCount = seen.filter((q) => q.scope === "long").length;
+  assert.ok(longCount < hubCount, `장거리 ${longCount} < 거점 내 ${hubCount}`);
+  const variants = new Set(seen.filter((q) => q.templateId === "pharmacy_herb")
+    .map((q) => `${q.reward.gold}/${q.stages[0].count}/${q.title}`));
+  assert.ok(variants.size >= 2, `반복 변형 ${variants.size}종`);
+
+  // 다른 거점에서도 풀 기반 퀘스트가 나온다 (도시·문파·사파)
+  for (const hubId of ["luoyang", "huashan", "heukdo", "inn_village"]) {
+    let total = 0;
+    for (let period = 0; period < 24; period++) total += offersAt(hubId, period).length;
+    assert.ok(total > 0, `${hubId} 가용 퀘스트 ${total}건`);
+  }
+  // 마교 소속은 본산에서 마교 의뢰를 받는다
+  let magyoTotal = 0;
+  for (let period = 0; period < 24; period++)
+    magyoTotal += generateQuestOffers(pool.templates, ctxAt("magyo_hq",
+      period * QUEST_REFRESH_GAME_MIN + 540, { faction: "magyo", standing: -20 }))
+      .filter((q) => q.templateId === "magyo_rank" || q.templateId === "field_magyo_hunt").length;
+  assert.ok(magyoTotal > 0, "마교 전용 의뢰 등장");
 });

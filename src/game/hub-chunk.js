@@ -1,15 +1,16 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612270137";
-import { M, S } from "./state.js?v=202612270137";
-import { alleyLight, camera, lanternLight, scene } from "./scene.js?v=202612270137";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612270137";
-import { makeNpc } from "./characters.js?v=202612270137";
-import { buildLocationScene } from "./hub-layout.js?v=202612270137";
-import { locationById } from "./map.js?v=202612270137";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612270137";
-import { updateHud } from "./ui.js?v=202612270137";
-import { makeTraceMarker } from "./systems.js?v=202612270137";
+import { hubLayoutOf } from "./data.js?v=202612270153";
+import { M, S } from "./state.js?v=202612270153";
+import { alleyLight, camera, lanternLight, scene } from "./scene.js?v=202612270153";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612270153";
+import { makeNpc } from "./characters.js?v=202612270153";
+import { buildLocationScene } from "./hub-layout.js?v=202612270153";
+import { locationById } from "./map.js?v=202612270153";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612270153";
+import { updateHud } from "./ui.js?v=202612270153";
+import { makeTraceMarker } from "./systems.js?v=202612270153";
+import { spawnQuestEntities } from "./quests.js?v=202612270153";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -220,6 +221,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   lanternLight.position.set(p.pos.x, p.pos.y + 3, p.pos.z - 2);
   alleyLight.position.set(id === "inn_village" ? 15 : p.pos.x, 3, id === "inn_village" ? 7 : p.pos.z);
   if (S.revenge && S.revenge.state === "fighting") spawnBrother();
+  spawnQuestEntities(true); // 진행 중 퀘스트 대상을 이 거점 씬에 재배치
   updateHubLod(true);
   updateHud();
   return true;

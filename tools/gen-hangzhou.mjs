@@ -4,11 +4,13 @@
 // 사용법: node tools/gen-hangzhou.mjs && node tools/embed-hub-layouts.mjs
 //
 // 규모: bounds 280x275m (기존 88x84m의 면적 약 10.4배). 성벽 안 264x250m.
-// 구역: 북쪽 정파구역(관아·무림맹·표국) / 서쪽 사파구역(할렘가) /
-//       중앙 접경구역(시전·객잔, 양쪽이 섞임) / 동쪽 운하·나루터 /
-//       남쪽·동쪽 주거구역 / 남문·역참.
-// 구역 경계는 내부 담장(정파-접경, 사파-접경)과 운하, 성벽으로 읽히게 했다.
-// 담장에는 대로가 지나는 문틈이 있어 오갈 수 있지만 경계는 분명하다.
+// 구역 성격: 북쪽 관아 거리(관아·무림맹·표국) / 서쪽 할렘가(기루·도박장) /
+//       중앙 시전 거리(객잔·주루, 양쪽이 섞임) / 동쪽 운하·나루터 /
+//       남쪽·동쪽 골목 / 남문·역참.
+// 구역 이름표를 써 붙이지 않는다 (2026-12-27 피드백): 건물 종류·등롱 색·
+// NPC 구성·담장과 문의 형태로 분위기로만 읽히게 한다. HUD도 장소명만 표시.
+// 경계는 내부 담장(북쪽/서쪽)과 운하, 성벽. 문틈으로 오갈 수 있다.
+// 퀘스트는 이 레이아웃이 아니라 data/quests.json 풀에서 생성된다.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const E = Math.PI / 2;   // 문이 동쪽(+x)
@@ -42,7 +44,7 @@ const fence = (x, z, w, d, color = 0x8a7a68) =>
   elements.push({ kind: "fence", x, z, w, d, h: 1.6, color });
 
 // ----- 성벽 (x±132, z-126..124) · 성문 4곳 · 망루 -----
-// 남문 x0, 북문 x0, 서문 z34(사파구역 쪽), 동문 z34(운하 다리 건너)
+// 남문 x0, 북문 x0, 서문 z34(할렘가 쪽), 동문 z34(운하 다리 건너)
 wall(-67.5, -126, 129, 1.6); wall(67.5, -126, 129, 1.6);          // 북벽 (북문 틈)
 wall(-67.5, 124, 129, 1.6); wall(67.5, 124, 129, 1.6);            // 남벽 (남문 틈)
 wall(-132, -47.5, 1.6, 157); wall(-132, 81.5, 1.6, 85);           // 서벽 (서문 틈 z31..37)
@@ -69,8 +71,8 @@ elements.push({ kind: "canal", x: 92, z: -1, w: 8, d: 248, bridges: BRIDGES });
     if (end - start > 2) fence((start + end) / 2, -58, end - start, 0.5, 0x9aa48a);
     start = gx + 3.5;
   }
-  for (const gx of gaps) // 경계 문 기둥 + 붉은 등 (경계가 읽히게)
-    elements.push({ kind: "gate", x: gx, z: -58, sign: "정파구역", color: 0x4a6a5a });
+  for (const gx of gaps) // 이름표 없는 경계 문: 청록 기둥 (관아 거리 쪽 분위기)
+    elements.push({ kind: "gate", x: gx, z: -58, color: 0x4a6a5a });
 }
 // 사파-접경 경계 x=-62 (z-58..66), 사파-주거 경계 x=-62 (z66..124):
 // 동서 대로(z-30,2,34,96)가 지나는 문틈만 연다.
@@ -82,11 +84,11 @@ elements.push({ kind: "canal", x: 92, z: -1, w: 8, d: 248, bridges: BRIDGES });
     if (end - start > 2) fence(-62, (start + end) / 2, 0.5, end - start, 0x6a5548);
     start = gz + 3;
   }
-  for (const gz of gaps)
-    elements.push({ kind: "gate", x: -62, z: gz, sign: "사파구역", color: 0x8a2a3a, rotationY: E });
+  for (const gz of gaps) // 이름표 없는 경계 문: 검붉은 기둥 (할렘가 쪽 분위기)
+    elements.push({ kind: "gate", x: -62, z: gz, color: 0x8a2a3a, rotationY: E });
 }
 
-// ----- 랜드마크: 정파구역 (북쪽) -----
+// ----- 랜드마크: 관아 거리 (북쪽) -----
 hall("항주 관아", "office", 0, -112, 16, 8, 4.8, 0, "orthodox", 0xe4d8bc, 0x6a4a3a);
 hall("무림맹 항주 지부", "office", -38, -112, 13, 7, 4.2, 0, "orthodox", 0xdce4da, 0x4a6a5a);
 hall("청운서점", "book", 38, -112, 10, 7, 3.8, 0, "orthodox", 0xe8dcc0, 0x5a6a7a);
@@ -100,7 +102,7 @@ reserve(0, -96, 30, 14);    // 관아 앞 광장
 reserve(0, -74, 22, 18);    // 정파 연무장 자리 (아래 arena)
 elements.push({ kind: "arena", x: 0, z: -74, w: 20, d: 14, ring: true, zone: "orthodox" });
 
-// ----- 랜드마크: 접경구역 (중앙 시전) -----
+// ----- 랜드마크: 시전 거리 (중앙) -----
 hall("서호객잔", "inn", -15, -30, 12, 8, 4.0, E, "border", 0xe8dcc0, 0x8a4a3a);
 hall("취선루", "restaurant", 15, -30, 10, 8, 4.2, W, "border", 0xe4d0b8, 0xa03a2a);
 hall("청풍다루", "tea", -15, 2, 10, 7, 3.8, E, "border", 0xd8e4d4, 0x4a7a5a);
@@ -117,7 +119,7 @@ hall("잡화상", "shop", -42, 2, 9, 7, 3.5, E, "border", 0xe8dcc0, 0x5a6a5a);
 hall("월하주루", "restaurant", -42, 34, 10, 8, 4.0, E, "border", 0xe4d4c0, 0x7a3a4a);
 reserve(0, 18, 26, 16);     // 시전 광장 (노점·사건 무대)
 
-// ----- 랜드마크: 사파구역 (서쪽 할렘가) -----
+// ----- 랜드마크: 할렘가 (서쪽) -----
 hall("홍련기루", "gisaeng", -114, -30, 12, 8, 4.2, E, "alley", 0x6a4a52, 0x8a2a3a);
 hall("흑호도박장", "gambling", -114, 2, 11, 8, 3.8, E, "alley", 0x5e4a52, 0x3d2f3a);
 hall("암시장", "blackmarket", -80, -30, 11, 8, 3.6, W, "alley", 0x655040, 0x3a2f3a);
@@ -285,6 +287,21 @@ prop("boat", 92, -44); prop("boat", 92, 20); prop("boat", 92, 84); prop("boat", 
 prop("banner", -5, 120); prop("banner", 5, 120, { color: 0x3a5a8a });
 prop("banner", -10, -100, { color: 0x3a5a8a }); prop("banner", 10, -100);
 prop("banner", -65, 14, { color: 0x8a2a3a }); prop("banner", -65, -22, { color: 0x8a2a3a });
+// 구역 경계 분위기 단서 (이름표 대신 등롱 색·깃발 색으로 읽힌다):
+// 북쪽 경계 문(z=-58)마다 옅은 청백 등 + 청색 깃발, 서쪽 경계 문(x=-62)마다 붉은 등 + 검붉은 깃발
+for (const gx of [-96, -56, -28, 0, 28, 56]) {
+  prop("lantern", gx - 3.4, -60.5, { color: 0xdfe8f0 });
+  prop("lantern", gx + 3.4, -60.5, { color: 0xdfe8f0 });
+  prop("banner", gx + 4.6, -55.5, { color: 0x3a5a8a });
+}
+for (const gz of [-30, 2, 34, 96]) {
+  prop("lantern", -64.5, gz - 3.4, { color: 0xd94f3d });
+  prop("lantern", -64.5, gz + 3.4, { color: 0xd94f3d });
+  prop("banner", -59.5, gz + 4.6, { color: 0x8a2a3a });
+}
+// 관아 거리 옅은 등 행렬 / 할렘가 붉은 등 행렬 (거리 분위기 대비)
+for (const x of [-56, -28, 28, 56]) prop("lantern", x + 4.6, -100, { color: 0xdfe8f0 });
+for (const z of [-58, -30, 2, 34, 66, 96]) prop("lantern", -65, z, { color: 0xd94f3d });
 // 수집물: 운하 약초 / 철광석 / 나루터 짐
 for (const z of [-92, -56, -20, 16, 52, 88, 112]) prop("herb", 86.4, z, { tag: "hangzhou_herb", label: "운하 약초" });
 for (const z of [-36, 44, 96]) prop("herb", 97.6, z, { tag: "hangzhou_herb", label: "운하 약초" });
@@ -300,13 +317,13 @@ const npc = (id, name, x, z, role, job, zone, line, extra = {}) =>
 const IN = { wanderRadius: 0.6 };
 // 랜드마크 실내 (기존 퀘스트 giver/target id 유지)
 npc("hz_officer", "관졸 장두", 3, -114.5, "martial", "officer", "orthodox",
-  "항주 관아다. 현상수배범 흑삼이 사파구역에 숨어 있다더군. 잡아 오면 현상금을 주지.", IN);
+  "항주 관아다. 현상수배범 흑삼이 서쪽 할렘가에 숨어 있다더군. 잡아 오면 현상금을 주지.", IN);
 npc("hz_clerk", "관아 서리", -4, -114.5, "commoner", "clerk", "orthodox",
   "호적이며 세금이며, 서류가 산더미요…", IN);
 npc("hz_ally_master", "무림맹 지부장", -38, -114.6, "martial", "ally_master", "orthodox",
-  "무림맹 항주 지부요. 정파구역에서는 질서를 지키시오.", IN);
+  "무림맹 항주 지부요. 관아 거리에서는 질서를 지키시오.", IN);
 npc("hz_ally_clerk", "무림맹 집사", -33, -114.6, "martial", "ally_master", "orthodox",
-  "접경구역 시전 광장에서 사파 왈패가 소란을 피운다오. 정파의 이름으로 제압해 주겠소?", IN);
+  "시전 광장에서 왈패가 소란을 피운다오. 정파의 이름으로 제압해 주겠소?", IN);
 npc("hz_bookseller", "서점 주인", 38, -114.6, "commoner", "merchant", "orthodox",
   "무공 비급은 없소. 시집과 지리지는 많지요.", IN);
 npc("hz_shrine_keeper", "사당지기", -66, -112.6, "commoner", "shrine_keeper", "orthodox",
@@ -316,7 +333,7 @@ npc("hz_bureau_chief", "위풍표국주", 66, -112.6, "martial", "bureau_chief",
 npc("hz_escort1", "표사", 61, -108, "martial", "escort", "orthodox",
   "표행 길은 험하오. 검을 갈고 있어야지.", { wanderRadius: 1.2 });
 npc("hz_innkeeper", "서호객잔 주인", -18.4, -30, "commoner", "innkeeper", "border",
-  "어서 오시오. 접경구역이라 정파도 사파도 드나들지요. 한데 내 옥패를 기루에 맡긴 뒤로…", IN);
+  "어서 오시오. 시전 거리라 온갖 강호인이 드나들지요. 한데 내 옥패를 기루에 맡긴 뒤로…", IN);
 npc("hz_waiter", "점소이", -12.5, -26.5, "commoner", "waiter", "border",
   "주문하시겠어요? 항주 소문이라면 제가 다 압니다!", { wanderRadius: 1.4 });
 npc("hz_restaurant", "취선루 주인", 18.4, -30, "commoner", "restaurant_host", "border",
@@ -334,7 +351,7 @@ npc("hz_silk", "비단상 주인", 18.4, 56, "commoner", "merchant", "border",
 npc("hz_pawn", "전당포 주인", 18.4, 34, "commoner", "merchant", "border",
   "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다.", IN);
 npc("hz_merchant_chief", "금호상회 행수", -45.4, -30, "commoner", "merchant", "border",
-  "남문 역참까지 짐을 옮길 호위가 필요하오. 접경구역은 소란이 잦아서…", IN);
+  "남문 역참까지 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…", IN);
 npc("hz_grocer", "잡화상 주인", -45.4, 2, "commoner", "merchant", "border",
   "잡화는 다 있소. 구경하시오.", IN);
 npc("hz_rice", "미곡상 주인", 45.4, -30, "commoner", "merchant", "border",
@@ -391,10 +408,10 @@ for (const o of generatedOwners) {
 const routeNpc = (id, name, role, job, zone, line, route, speed = 1.4) =>
   npc(id, name, route[0][0], route[0][1], role, job, zone, line, { route, speed });
 routeNpc("hz_patrol1", "순찰 관졸", "martial", "patrol", "orthodox",
-  "정파구역 순찰 중이오. 소란 피우면 바로 잡아가오.",
+  "관아 거리 순찰 중이오. 소란 피우면 바로 잡아가오.",
   [[2, -100], [2, -62], [-2, -62], [-2, -100]], 1.5);
 routeNpc("hz_patrol2", "순찰 관졸", "martial", "patrol", "border",
-  "접경구역 시전을 돌고 있소. 사파 왈패들 조심하시오.",
+  "시전 거리를 돌고 있소. 왈패들 조심하시오.",
   [[-56, 18], [56, 18], [56, 14], [-56, 14]], 1.5);
 routeNpc("hz_patrol3", "순찰 관졸", "martial", "patrol", "orthodox",
   "북문에서 관아까지 도는 길이오.",
@@ -403,7 +420,7 @@ routeNpc("hz_patrol4", "순찰 관졸", "martial", "patrol", "gate",
   "남문 일대를 지키고 있소.",
   [[-24, 104], [24, 104], [24, 118], [-24, 118]], 1.4);
 routeNpc("hz_ally_disciple", "무림맹 제자", "martial", "patrol", "border",
-  "무림맹에서 접경구역을 살피라 보내셨소.",
+  "무림맹에서 시전 거리를 살피라 보내셨소.",
   [[0, -54], [0, 62], [4, 62], [4, -54]], 1.6);
 routeNpc("hz_escort2", "표사", "martial", "escort", "border",
   "표물을 나루터까지 호위하는 길이오.",
@@ -457,7 +474,7 @@ const WANDER = [
   ["orthodox", "martial", "traveler", "무림인", "무림맹 지부에 볼일이 있소.", 42, -74, 3],
   ["border", "commoner", "resident", "주민", "시전은 늘 북적이오.", -42, 48, 5],
   ["border", "commoner", "merchant", "행상인", "물건 보시오, 물건!", 42, 48, 4],
-  ["border", "sapa", "sapa", "사파 왈패", "접경구역에선 서로 건드리지 않는 게 규칙이오.", -42, -14, 2],
+  ["border", "sapa", "sapa", "사파 왈패", "시전 광장에선 서로 건드리지 않는 게 규칙이오.", -42, -14, 2],
   ["alley", "sapa", "sapa", "사파 왈패", "할렘가 밤은 길소.", -97, 48, 4],
   ["alley", "commoner", "resident", "주민", "밤에는 시끄럽소…", -97, 90, 4],
   ["canal", "commoner", "boatman", "뱃사람", "운하 물살이 잔잔하오.", 100, -90, 3],
@@ -480,93 +497,7 @@ npc("hz_beggar2", "거지", -10, -92, "beggar", "beggar", "orthodox",
 npc("hz_fisher", "어부", 86, -36, "commoner", "boatman", "canal",
   "운하 고기는 새벽에 잡아야 맛있소.", { wanderRadius: 2.5 });
 
-// ----- 의뢰 12종 (구역별: 정파 의무 / 사파 뒷거래 / 접경 충돌·정보전 / 운하·주거·역참) -----
-const quests = [
-  { id: "hz_office_bounty", title: "관아 현상금: 흑삼", source: "office", giver: "hz_officer",
-    desc: "현상수배범 흑삼이 서쪽 사파구역에 숨어 있소. 제압해서 보고하면 현상금을 주지.",
-    stages: [
-      { type: "defeat", target: "hz_thief", text: "사파구역의 현상수배범 흑삼을 제압하라",
-        doneText: "흑삼을 제압했다. 관아에 보고하자." },
-      { type: "talk", target: "hz_officer", text: "관졸 장두에게 보고하라" }],
-    reward: { gold: 80, standing: 10, gratitude: 10, reason: "현상수배범을 잡아 줌" } },
-  { id: "hz_ally_patrol", title: "무림맹 순찰: 시전 소란꾼", source: "ally", giver: "hz_ally_clerk",
-    desc: "접경구역 시전 광장에서 사파 왈패가 자리세를 걷으며 소란을 피운다오. 제압해 주시오.",
-    stages: [
-      { type: "defeat", target: "hz_border_thug", text: "시전 광장의 소란꾼 왈패를 제압하라",
-        doneText: "소란꾼을 제압했다. 시전이 조용해졌다." },
-      { type: "talk", target: "hz_ally_clerk", text: "무림맹 집사에게 보고하라" }],
-    reward: { gold: 55, standing: 9, gratitude: 12, reason: "시전 소란을 잠재워 줌" } },
-  { id: "hz_bureau_delivery", title: "표국 표물 전달", source: "bureau", giver: "hz_bureau_chief",
-    desc: "운하 나루터 뱃사공에게 이 표물을 전해 주시오. 열어 보지 않는 게 신용이오.",
-    stages: [
-      { type: "talk", target: "hz_boatman", text: "운하 나루터 뱃사공에게 표물을 전달하라",
-        doneText: "뱃사공: “위풍표국 표물이군. 배에 실어 두겠소.”" },
-      { type: "talk", target: "hz_bureau_chief", text: "위풍표국주에게 돌아가 보고하라" }],
-    reward: { gold: 60, credit: 6, gratitude: 15, reason: "표물을 무사히 전달해 줌" },
-    openable: { gold: 35, creditLoss: 8, rewardGold: 15 } },
-  { id: "hz_inn_jade", title: "객잔 주인의 옥패", source: "inn", giver: "hz_innkeeper",
-    desc: "술값 대신 사파구역 홍련기루 기녀에게 옥패를 맡겼는데, 창피해서 못 찾으러 가겠소. 대신 받아다 주시오.",
-    stages: [
-      { type: "talk", target: "hz_gisaeng", text: "홍련기루 기녀에게 옥패를 받아 오라",
-        doneText: "기녀 홍련: “옥패 여기 있어요. 주인께 술 좀 줄이라 전해 주세요, 호호.”" },
-      { type: "talk", target: "hz_innkeeper", text: "서호객잔 주인에게 옥패를 돌려주라" }],
-    reward: { gold: 45, standing: 6, gratitude: 18, reason: "옥패를 찾아 줌" } },
-  { id: "hz_pharmacy_herb", title: "약방 약초 캐기", source: "pharmacy", giver: "hz_pharmacist",
-    desc: "운하 기슭에 자라는 약초 세 뿌리만 캐다 주시오. 다리 근처 기슭길에 많소.",
-    stages: [
-      { type: "collect", target: "hangzhou_herb", count: 3, text: "운하 기슭에서 약초를 캐라" },
-      { type: "talk", target: "hz_pharmacist", text: "인화약방 주인에게 약초를 건네라" }],
-    reward: { gold: 50, standing: 4, gratitude: 12, reason: "약초를 캐다 줌" } },
-  { id: "hz_smith_ore", title: "대장간 철광석", source: "smithy", giver: "hz_smith",
-    desc: "운하창고에 철광석이 들어왔다더군. 창고지기에게 받아다 주시오.",
-    stages: [
-      { type: "talk", target: "hz_warehouse", text: "운하창고지기에게 철광석을 받아 오라",
-        doneText: "창고지기: “백련대장간 몫 철광석이오. 무거우니 조심하시오.”" },
-      { type: "talk", target: "hz_smith", text: "대장장이에게 철광석을 건네라" }],
-    reward: { gold: 55, standing: 3, gratitude: 10, reason: "철광석을 받아다 줌" } },
-  { id: "hz_alley_letter", title: "할렘가 밀서", source: "alley", giver: "hz_blackmarket",
-    desc: "이 밀서를 흑호도박장 주인에게 전하시오. 열어 보면… 뭐, 신용 문제지.",
-    stages: [
-      { type: "talk", target: "hz_gambling_host", text: "흑호도박장 주인에게 밀서를 전하라",
-        doneText: "도박장 주인: “…읽었소. 답은 없다고 전하시오.”" },
-      { type: "talk", target: "hz_blackmarket", text: "암시장 상인에게 돌아가라" }],
-    reward: { gold: 65, standing: -3, credit: 5, gratitude: 8, reason: "밀서를 전해 줌" },
-    openable: { gold: 40, creditLoss: 10, rewardGold: 10 } },
-  { id: "hz_alley_debt", title: "도박장 빚 독촉", source: "alley", giver: "hz_gambling_host",
-    desc: "접경구역 빚쟁이 상인이 도박 빚을 안 갚고 있소. 갚을 생각이 있는지 알아보고 오시오.",
-    stages: [
-      { type: "talk", target: "hz_debtor", text: "빚쟁이 상인에게 빚 이야기를 꺼내라",
-        doneText: "빚쟁이 상인: “조금만… 조금만 기다려 달라 전해 주시오.”" },
-      { type: "talk", target: "hz_gambling_host", text: "흑호도박장 주인에게 전하라" }],
-    reward: { gold: 50, standing: -2, credit: 4, gratitude: 6, reason: "빚 독촉을 전해 줌" } },
-  { id: "hz_info_war", title: "정보전: 개방과 하오문", source: "alley", giver: "hz_haomen",
-    desc: "개방 거지가 사파구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지.",
-    stages: [
-      { type: "talk", target: "hz_beggar", text: "개방 거지에게 소문을 사 오라",
-        doneText: "개방 거지: “헤헤, 하오문이 궁금해하는 건 다 알아요. 이리 주시오.”" },
-      { type: "talk", target: "hz_haomen", text: "하오문 정보상에게 소문을 전하라" }],
-    reward: { gold: 55, credit: 5, gratitude: 8, reason: "개방 소문을 사다 줌" } },
-  { id: "hz_canal_cargo", title: "나루터 짐 싣기", source: "canal", giver: "hz_boatman",
-    desc: "나루터에 짐 두 개가 남아 있소. 실어다 주면 값을 치르리다.",
-    stages: [
-      { type: "collect", target: "hangzhou_cargo", count: 2, text: "나루터 짐을 모아 오라" },
-      { type: "talk", target: "hz_boatman", text: "뱃사공에게 짐을 건네라" }],
-    reward: { gold: 45, credit: 3, gratitude: 10, reason: "나루터 짐을 실어 줌" } },
-  { id: "hz_resident_book", title: "노인의 책 심부름", source: "residential", giver: "hz_elder",
-    desc: "정파구역 청운서점에서 책 한 권 받아다 주겠나? 다리가 시원찮아서…",
-    stages: [
-      { type: "talk", target: "hz_bookseller", text: "청운서점 주인에게 책을 받아 오라",
-        doneText: "서점 주인: “노인장 책이오. 조심히 들고 가시오.”" },
-      { type: "talk", target: "hz_elder", text: "동네 노인에게 책을 건네라" }],
-    reward: { gold: 25, standing: 5, gratitude: 14, reason: "책 심부름을 해 줌" } },
-  { id: "hz_gate_escort", title: "상회 짐 호위", source: "border", giver: "hz_merchant_chief",
-    desc: "남문 역참까지 짐이 무사히 닿았는지 확인해 주시오. 접경구역은 소란이 잦아서…",
-    stages: [
-      { type: "talk", target: "hz_station", text: "역참지기에게 짐 도착을 확인하라",
-        doneText: "역참지기: “금호상회 짐, 무사히 도착했소.”" },
-      { type: "talk", target: "hz_merchant_chief", text: "금호상회 행수에게 보고하라" }],
-    reward: { gold: 50, credit: 5, gratitude: 10, reason: "짐 도착을 확인해 줌" } },
-];
+// 의뢰는 data/quests.json 퀘스트 풀에서 시점·조건·확률로 생성된다 (레이아웃에 두지 않는다).
 
 const hangzhou = {
   id: "hangzhou",
@@ -575,20 +506,20 @@ const hangzhou = {
   zones: [
     { id: "gate", name: "남문·역참", kind: "gate", minX: -28, maxX: 28, minZ: 100, maxZ: 140,
       desc: "성문과 역참·마방. 도시의 입구." },
-    { id: "orthodox", name: "정파구역·관아 거리", kind: "orthodox", minX: -132, maxX: 84, minZ: -126, maxZ: -58,
+    { id: "orthodox", name: "관아 거리", kind: "orthodox", minX: -132, maxX: 84, minZ: -126, maxZ: -58,
       desc: "관아·무림맹 지부·표국·서점. 범죄를 저지르면 관졸이 바로 개입한다." },
-    { id: "alley", name: "사파구역·할렘가", kind: "alley", minX: -132, maxX: -62, minZ: -58, maxZ: 124,
-      desc: "기루·도박장·암시장·하오문. 정파의 눈이 적지만 사파의 규칙이 있다." },
-    { id: "border", name: "접경구역·시전 거리", kind: "border", minX: -62, maxX: 84, minZ: -58, maxZ: 66,
-      desc: "시전·객잔·주루. 정파와 사파가 섞이는 완충지대라 소문이 양쪽으로 번진다." },
+    { id: "alley", name: "할렘가", kind: "alley", minX: -132, maxX: -62, minZ: -58, maxZ: 124,
+      desc: "기루·도박장·암시장·하오문. 붉은 등이 줄지어 있고 관졸의 눈이 적다." },
+    { id: "border", name: "시전 거리", kind: "border", minX: -62, maxX: 84, minZ: -58, maxZ: 66,
+      desc: "시전·객잔·주루. 온갖 강호인이 섞이는 거리라 소문이 양쪽으로 번진다." },
     { id: "canal", name: "운하·나루터", kind: "canal", minX: 84, maxX: 104, minZ: -126, maxZ: 124,
       desc: "운하와 창고, 뱃사공. 다리 일곱 곳에서만 건넌다." },
-    { id: "residential_east", name: "주거구역·운하 동쪽", kind: "residential", minX: 104, maxX: 132, minZ: -126, maxZ: 124,
+    { id: "residential_east", name: "운하 동쪽 골목", kind: "residential", minX: 104, maxX: 132, minZ: -126, maxZ: 124,
       desc: "운하 건너 민가와 창고. 조용한 동쪽 골목." },
-    { id: "residential", name: "주거구역·남쪽 골목", kind: "residential", minX: -62, maxX: 84, minZ: 66, maxZ: 124,
+    { id: "residential", name: "남쪽 골목", kind: "residential", minX: -62, maxX: 84, minZ: 66, maxZ: 124,
       desc: "민가와 우물·서당. 이름 없는 집은 문이 닫혀 있다." },
   ],
-  roads, elements, props, npcs, quests,
+  roads, elements, props, npcs,
   travelPoint: { x: 0, z: 132 },
   exits: [{ dir: "south", x: 0, z: 138 }, { dir: "north", x: 0, z: -133 },
     { dir: "west", x: -138, z: 34 }, { dir: "east", x: 138, z: 34 }],
@@ -607,13 +538,6 @@ for (let i = 0; i < buildings.length; i++) for (let j = i + 1; j < buildings.len
   if (Math.abs(a.x - b.x) < (aw + bw) / 2 - 0.2 && Math.abs(a.z - b.z) < (ad + bd) / 2 - 0.2)
     console.warn(`건물 겹침: ${a.sign || "무명"}(${a.x},${a.z}) vs ${b.sign || "무명"}(${b.x},${b.z})`);
 }
-const npcIds = new Set(npcs.map((n) => n.id));
-for (const q of quests) {
-  if (!npcIds.has(q.giver)) throw new Error(`의뢰 ${q.id}: giver ${q.giver} 없음`);
-  for (const st of q.stages)
-    if (st.type !== "collect" && !npcIds.has(st.target))
-      throw new Error(`의뢰 ${q.id}: target ${st.target} 없음`);
-}
 
 const path = new URL("../data/hub-layouts.json", import.meta.url);
 const data = JSON.parse(readFileSync(path, "utf8"));
@@ -624,4 +548,4 @@ const named = buildings.filter((e) => e.sign).length;
 console.log(`hangzhou: bounds 280x275 (면적 ${(280 * 275 / (88 * 84)).toFixed(1)}배) ` +
   `buildings named-open=${named} closed=${buildings.length - named} ` +
   `stalls=${elements.filter((e) => e.kind === "stall").length} npcs=${npcs.length} ` +
-  `quests=${quests.length} zones=${hangzhou.zones.length} props=${props.length} roads=${roads.length}`);
+  `zones=${hangzhou.zones.length} props=${props.length} roads=${roads.length}`);

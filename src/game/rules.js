@@ -1,7 +1,7 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612270137";
-import { hubLayoutOf } from "./data.js?v=202612270137";
+import { S } from "./state.js?v=202612270153";
+import { hubLayoutOf } from "./data.js?v=202612270153";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
@@ -52,9 +52,29 @@ export function titleFor(standing) { // 코어 systems.ts titleForReputation과 
   if (standing >= 25) return "소협";
   return "무명소졸";
 }
+// 템플릿 거점 NPC 이름에서 직업 추정 (퀘스트 풀 의뢰인/대상 매칭, 코어 quests.ts 미러 개념)
+export function inferNpcJob(name, role) {
+  const n = name || "";
+  if (/점소이/.test(n)) return "waiter";
+  if (/객잔 주인/.test(n)) return "innkeeper";
+  if (/표사/.test(n)) return "escort";
+  if (/포졸|병사/.test(n)) return "officer";
+  if (/거지|정보원/.test(n)) return "beggar";
+  if (/약/.test(n)) return "pharmacist";
+  if (/대장장이/.test(n)) return "smith";
+  if (/뱃사공|뱃사람/.test(n)) return "boatman";
+  if (/짐꾼/.test(n)) return "porter";
+  if (/상인|행수|주인/.test(n)) return "merchant";
+  if (/문지기|망보기/.test(n)) return "guard";
+  if (/채주|두목|분타주/.test(n)) return "chief";
+  if (role === "martial") return "martial";
+  if (role === "sapa") return "sapa";
+  if (role === "beggar") return "beggar";
+  return "resident";
+}
 // 구역 성격별 규칙 (코어 hub-layout.ts zoneRule 미러, 2026-12-27 항주 10배 확장)
-// 정파구역: 개입 확실·주목도 큼 / 사파구역(alley): 개입 절반·주목도 작음 /
-// 접경구역(border): 중간 개입, 소문이 양쪽으로 빠르게 번짐.
+// 화면에는 구역 성격을 써 붙이지 않는다. 관아 거리(orthodox): 개입 확실·주목도 큼 /
+// 할렘가(alley): 개입 절반·주목도 작음 / 시전 거리(border): 중간 개입, 소문 빠름.
 export function zoneRule(kind) {
   switch (kind) {
     case "orthodox": return { heroInterventionChance: 1, heatMultiplier: 1.6, rumorSpread: 1.2 };
@@ -77,7 +97,7 @@ export const zoneKindAt = (x, z) => {
   const zn = zoneAtPos(x, z);
   return zn ? zn.kind : null;
 };
-// 사파 구역: 흑도 전체, 객잔 마을 동쪽, 그리고 레이아웃 zones의 alley 구역(도시 사파구역)
+// 뒷골목 성격: 흑도 전체, 객잔 마을 동쪽, 레이아웃 zones의 alley(할렘가)
 export const inAlley = (x, z) => S.locationId === "heukdo" ||
   (S.locationId === "inn_village" && x > 12) ||
   zoneKindAt(x, z) === "alley";

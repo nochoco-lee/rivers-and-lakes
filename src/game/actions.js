@@ -1,15 +1,15 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, clampStanding, isVillain, titleFor } from "./rules.js?v=202612270137";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612270137";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612270137";
-import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612270137";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612270137";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612270137";
-import { $ } from "./dom.js?v=202612270137";
-import { toast } from "./ui.js?v=202612270137";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612270137";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612270137";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, clampStanding, isVillain, titleFor } from "./rules.js?v=202612270153";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612270153";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612270153";
+import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612270153";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612270153";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612270153";
+import { $ } from "./dom.js?v=202612270153";
+import { toast } from "./ui.js?v=202612270153";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612270153";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612270153";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -342,16 +342,22 @@ export function tryInteract() {
     return;
   }
 
-  // 퀘스트 수집물 (약초 등): 해당 의뢰 단계가 있을 때만 캔다
+  // 퀘스트 수집물 (약초 등): 해당 의뢰 단계가 있을 때만 캔다.
+  // 근처에 의뢰와 무관한 수집물이 섞여 있어도 필요한 것을 먼저 찾는다.
+  let unneededCollectible = null;
   for (const c of S.collectibles || []) {
     if (c.taken || Math.hypot(c.x - p.pos.x, c.z - p.pos.z) >= 2.2 || p.pos.y > 1.6) continue;
     const needed = activeCityQuests().some(({ def, prog }) => {
       const st = currentStageOf(def, prog);
       return st && st.type === "collect" && st.target === c.tag;
     });
-    if (!needed) { toast(`${c.label}이(가) 자라고 있다. (관련 의뢰를 받으면 캘 수 있다)`); return; }
+    if (!needed) { unneededCollectible = c; continue; }
     c.taken = true; c.group.visible = false;
     questEvent("collect", c.tag);
+    return;
+  }
+  if (unneededCollectible) {
+    toast(`${unneededCollectible.label}이(가) 자라고 있다. (관련 의뢰를 받으면 캘 수 있다)`);
     return;
   }
   // 역참·길목 표지 상호작용: 말 대여/반납 (그냥 가면 도보, 말을 빌리면 빠르다)

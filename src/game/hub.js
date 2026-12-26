@@ -1,10 +1,10 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270137";
-import { box, cyl, label, mat } from "./scene.js?v=202612270137";
-import { AssetManager } from "./assets.js?v=202612270137";
-import { addCollider, addPlatform } from "./physics.js?v=202612270137";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270137";
+import { M, S } from "./state.js?v=202612270153";
+import { box, cyl, label, mat } from "./scene.js?v=202612270153";
+import { AssetManager } from "./assets.js?v=202612270153";
+import { addCollider, addPlatform } from "./physics.js?v=202612270153";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270153";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {
@@ -80,7 +80,7 @@ export function buildInnVillage() {
   }
 
   M.denRoof = []; // 도박장 지붕 (실내 진입 시 반투명)
-  // ---------- 뒷골목/도박장 구역 (동쪽, x>12: 사파 구역, 정파 개입 약함) ----------
+  // ---------- 뒷골목/도박장 (동쪽, x>12: 붉은 등, 순찰 개입 약함) ----------
   box(13, 0.06, 20, 0x8a7a68, 17.5, 0.03, 1).castShadow = false; // 뒷골목 땅
   {
     // 도박장 건물: x 15..21, z 4..10, 문은 서쪽(x=15, z 6..8)

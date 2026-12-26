@@ -1,10 +1,11 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270137";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270137";
-import { AssetManager } from "./assets.js?v=202612270137";
-import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270137";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612270137";
+import { M, S } from "./state.js?v=202612270153";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612270153";
+import { AssetManager } from "./assets.js?v=202612270153";
+import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270153";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612270153";
+import { inferNpcJob } from "./rules.js?v=202612270153";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -279,8 +280,10 @@ export function gateAt(x, z, baseY, text, color = 0xa03a2a) { // 산문/성문 �
   box(7.2, 0.5, 0.7, 0x4a4a55, 0, 4.35, 0);
   box(5.6, 0.35, 0.55, 0x4a4a55, 0, 3.55, 0);
   M.chunkGroup = saved;
-  const lb = label(text, "#ffd75e"); lb.position.set(0, 3.0, 0.5);
-  lb.scale.set(3.0, 0.75, 1); lb.userData.keepWithAsset = true; g.add(lb);
+  if (text) { // 이름표 없는 경계 문은 text=null (구역은 분위기로 읽힌다)
+    const lb = label(text, "#ffd75e"); lb.position.set(0, 3.0, 0.5);
+    lb.scale.set(3.0, 0.75, 1); lb.userData.keepWithAsset = true; g.add(lb);
+  }
   AssetManager.place("city_gate", g);
   addCollider(x - 2.6, z, 0.6, 0.6, baseY + 4.2);
   addCollider(x + 2.6, z, 0.6, 0.6, baseY + 4.2);
@@ -290,8 +293,10 @@ export const NPC_COLORS = { martial: 0xd8d2c4, sapa: 0x5a3a5e, beggar: 0x6a6a6a,
 export function spawnLocNpcs(loc, spots) {
   loc.npcs.forEach((def, i) => {
     const [x, z, y] = spots[i % spots.length];
-    makeNpc(`${loc.id}_npc${i + 1}`, def.name, x, z,
+    const npc = makeNpc(`${loc.id}_npc${i + 1}`, def.name, x, z,
       NPC_COLORS[def.role] || 0x9a7a4a, def.line, def.role, y || 0);
+    npc.job = inferNpcJob(def.name, def.role); // 퀘스트 풀 의뢰인 매칭용
+    npc.zone = null;
   });
 }
 // 산악 문파: 정상 전각 → 지그재그 산길(테라스+경사로) → 산문 → 산 아래 길목.

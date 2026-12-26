@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612270137";
-import { toast } from "./ui.js?v=202612270137";
+import { titleFor } from "./rules.js?v=202612270153";
+import { toast } from "./ui.js?v=202612270153";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -27,7 +27,9 @@ export const S = {
   rumorTimer: 0, eventSeq: 0,
   ledger: [], traces: [], accusation: null, duel: null, revenge: null,
   quests: { bandit_hunt: null, delivery: null },
-  cityQuests: {},     // 데이터 기반 의뢰 진행도 {questId: {state,stage,count,opened}}
+  cityQuests: {},     // 퀘스트 풀 인스턴스 진행도 {instanceId: {state,stage,count,opened,def}}
+  questCooldowns: {}, // "templateId@hubId" -> 다시 제안 가능한 gameMin
+  questSeed: 20261227, // 퀘스트 가용성 결정적 시드 (시점 구간마다 목록이 바뀐다)
   openBuildings: [],  // 현재 거점의 열린 건물 {sign,facility,minX..maxZ,roofMeshes,group}
   collectibles: [],   // 퀘스트 수집물 소품 {tag,label,x,z,group,taken}
   lodGroups: [],      // 거리 LOD 대상 그룹 {group,x,z} (큰 도시 성능, hub-chunk)

@@ -1,9 +1,9 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612270137";
-import { M, S, checkTitleChange } from "./state.js?v=202612270137";
-import { label } from "./scene.js?v=202612270137";
-import { toast } from "./ui.js?v=202612270137";
+import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612270153";
+import { M, S, checkTitleChange } from "./state.js?v=202612270153";
+import { label } from "./scene.js?v=202612270153";
+import { toast } from "./ui.js?v=202612270153";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -163,8 +163,8 @@ export function commitCrime(crime, opts = {}) {
     S.hero.state = "warn"; S.hero.timer = 2.5;
     toast("⚔ 정파 협객: “멈추시오! 지금 뭘 하는 게요!”", 3000);
   }
-  // 도시 구역 반응: 정파구역은 순찰 관졸·무림맹 사람이 확실히 개입하고,
-  // 접경구역은 확률적으로, 사파구역에서는 정파 개입이 약한 대신 사파 왈패가
+  // 도시 구역 반응: 관아 거리(orthodox)는 순찰 관졸·무림맹 사람이 확실히 개입하고,
+  // 시전 거리(border)는 확률적으로, 할렘가(alley)에서는 개입이 약한 대신 왈패가
   // 자기 구역 소란에 반응한다. 개입자는 hostileT 추격 AI(sim.js)를 쓴다.
   if (S.locationId !== "inn_village") {
     const enforcers = witnesses.filter((n) =>
@@ -173,7 +173,7 @@ export function commitCrime(crime, opts = {}) {
     if (enforcers.length && Math.random() < zRule.heroInterventionChance) {
       for (const n of enforcers.slice(0, 2)) n.hostileT = 14;
       toast(zKind === "orthodox"
-        ? "⚔ 순찰 관졸: “정파구역에서 소란이라니! 잡아라!”"
+        ? "⚔ 순찰 관졸: “관아 거리에서 소란이라니! 잡아라!”"
         : "⚔ 순찰 관졸: “멈추시오! 시전에서 뭘 하는 게요!”", 3000);
     } else if (zKind === "alley" && sapaWatch.length && Math.random() < 0.6) {
       for (const n of sapaWatch.slice(0, 2)) n.hostileT = 12;
@@ -194,7 +194,7 @@ export function spreadRumors() {
       if (from.pos.distanceTo(to.pos) > range) continue;
       for (const ev of from.memories) {
         if (to.memories.includes(ev)) continue;
-        // 접경구역에서는 소문이 정파·사파 양쪽으로 빠르게 번진다 (zoneRule.rumorSpread)
+        // 시전 거리에서는 소문이 양쪽으로 빠르게 번진다 (zoneRule.rumorSpread)
         const spreadP = (beggarInvolved ? 1 : 0.5) *
           zoneRule(zoneKindAt(from.pos.x, from.pos.z)).rumorSpread;
         if (Math.random() < Math.min(1, spreadP)) {

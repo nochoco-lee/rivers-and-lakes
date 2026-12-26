@@ -1,17 +1,18 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612270137";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612270137";
-import { M, S, checkTitleChange } from "./state.js?v=202612270137";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270137";
-import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612270137";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270137";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612270137";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612270137";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612270137";
-import { toast, updateHud } from "./ui.js?v=202612270137";
-import { addLedger } from "./systems.js?v=202612270137";
-import { showMenu } from "./actions.js?v=202612270137";
+import { clampStanding } from "./rules.js?v=202612270153";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612270153";
+import { M, S, checkTitleChange } from "./state.js?v=202612270153";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612270153";
+import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612270153";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270153";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612270153";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612270153";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612270153";
+import { toast, updateHud } from "./ui.js?v=202612270153";
+import { addLedger } from "./systems.js?v=202612270153";
+import { showMenu } from "./actions.js?v=202612270153";
+import { spawnQuestEntities } from "./quests.js?v=202612270153";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -471,6 +472,8 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   toast(`🧭 ${locationById(originId).name}을(를) 나섰다. ${info.regionName} ${TERRAIN_NAME[info.terrain]} 길이 이어진다. ` +
     `가까운 거점: ${near.name} 약 ${Math.round(near.dist)}m. 그 방향으로 걸어가면 닿는다. (지도 M·나침반 참고)`, 5200);
   if (S.revenge && S.revenge.state === "fighting") spawnBrother();
+  S.collectibles = []; // 거점 수집물은 청크와 함께 사라진다
+  spawnQuestEntities(true); // 야외 퀘스트 대상(도적·수집물·조사 지점) 배치
   updateHud();
 }
 export function arriveWilderness(id) { // 거점에 닿음 → 거점 씬 로드 (접근 위치·방향 그대로 이어진다)

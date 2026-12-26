@@ -1,14 +1,14 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612270137";
-import { $ } from "./dom.js?v=202612270137";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612270137";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270137";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612270137";
-import { camYaw } from "./input.js?v=202612270137";
-import { updateQuestPanel } from "./actions.js?v=202612270137";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612270137";
-import { cityQuestHudLine } from "./quests.js?v=202612270137";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612270153";
+import { $ } from "./dom.js?v=202612270153";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612270153";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270153";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612270153";
+import { camYaw } from "./input.js?v=202612270153";
+import { updateQuestPanel } from "./actions.js?v=202612270153";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612270153";
+import { cityQuestHudLine } from "./quests.js?v=202612270153";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -118,7 +118,7 @@ export function updateHud() {
       p.pos.x >= zn.minX && p.pos.x <= zn.maxX && p.pos.z >= zn.minZ && p.pos.z <= zn.maxZ);
     S.currentZone = zone || null;
     $("zone").textContent = (_loc ? _loc.name : "") +
-      (zone ? ` · ${zone.name}` : inAlley(p.pos.x, p.pos.z) ? " · 사파 구역" : "") +
+      (zone ? ` · ${zone.name}` : inAlley(p.pos.x, p.pos.z) ? " · 뒷골목" : "") + // 장소명만 표시 (구역 성격은 분위기로)
       (S.horse.mounted ? " · 🐎 기마" : "");
   }
   updateCompass();

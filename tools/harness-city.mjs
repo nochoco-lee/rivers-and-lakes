@@ -89,7 +89,7 @@ const { step } = await import(`../src/game/sim.js${q}`);
 const { tryInteract, tryAttack } = await import(`../src/game/actions.js${q}`);
 const quests = await import(`../src/game/quests.js${q}`);
 const { resolveColliders, colliders } = await import(`../src/game/physics.js${q}`);
-const { WORLD_LOCATIONS, hubArrivalRadius, hubLayoutOf, hubPreviewRadius } =
+const { WORLD_LOCATIONS, hubArrivalRadius, hubLayoutOf, hubPreviewRadius, questTemplates } =
   await import(`../src/game/data.js${q}`);
 const { buildHubPreview, enterWilderness, surroundInfo } =
   await import(`../src/game/wilderness.js${q}`);
@@ -117,7 +117,7 @@ loadLocation("hangzhou", "travel");
 S.started = true;
 await tick();
 
-check("항주 10배 로딩: bounds 280x275 / NPC 110+ / 열린 건물 75+ / 퀘스트 12", () => {
+check("항주 10배 로딩: bounds 280x275 / NPC 110+ / 열린 건물 75+ / 퀘스트 풀", () => {
   const layout = hubLayoutOf("hangzhou");
   const area = (layout.bounds.maxX - layout.bounds.minX) *
     (layout.bounds.maxZ - layout.bounds.minZ);
@@ -126,14 +126,20 @@ check("항주 10배 로딩: bounds 280x275 / NPC 110+ / 열린 건물 75+ / 퀘�
   assert.ok(S.npcs.length >= 110, `npcs=${S.npcs.length}`);
   assert.ok(S.openBuildings.length >= 75, `open=${S.openBuildings.length}`);
   assert.equal(S.collectibles.length, 18); // 약초 10 + 철광석 4 + 나루터 짐 4
-  assert.equal(quests.questDefsHere().length, 12);
+  assert.ok(questTemplates().length >= 30, `퀘스트 풀 ${questTemplates().length}종`);
+  assert.ok(quests.questDefsHere().length <= 8, "가용 의뢰는 풀 전체가 아니다");
+  assert.equal(layout.quests, undefined); // 퀘스트는 레이아웃이 아니라 풀 파일
+  assert.ok(layout.zones.every((z) => !/정파구역|사파구역|접경구역/.test(z.name)),
+    "HUD 구역명은 장소명만");
+  assert.ok(layout.elements.filter((e) => e.kind === "gate" && (e.z === -58 || e.x === -62))
+    .every((e) => !e.sign), "경계 문 간판 없음 (분위기로 읽힌다)");
   assert.ok(colliders.length > 800, `colliders=${colliders.length}`);
   assert.ok(surroundInfo && surroundInfo.chunks > 0, "서라운드 청크");
   console.log(`    buildings open=${S.openBuildings.length} npcs=${S.npcs.length} ` +
     `colliders=${colliders.length} surroundChunks=${surroundInfo.chunks}`);
 });
 
-check("구역 분리: 정파/사파/접경/운하/주거/성문 판정과 규칙", () => {
+check("구역 분리: 관아 거리/할렘가/시전/운하/골목/성문 판정과 규칙", () => {
   assert.equal(zoneKindAt(0, -96), "orthodox");
   assert.equal(zoneKindAt(-97, 18), "alley");
   assert.equal(zoneKindAt(0, 18), "border");
@@ -142,7 +148,7 @@ check("구역 분리: 정파/사파/접경/운하/주거/성문 판정과 규칙
   assert.equal(zoneKindAt(118, -20), "residential");
   assert.equal(zoneKindAt(0, 118), "gate");
   assert.ok(inAlley(-97, 18) && !inAlley(0, 18) && !inAlley(0, -96));
-  // 정파구역 개입 확실·주목도 큼, 사파구역 약함, 접경은 소문이 빠르게 번짐
+  // 관아 거리 개입 확실·주목도 큼, 할렘가 약함, 시전은 소문이 빠르게 번짐
   assert.equal(zoneRule("orthodox").heroInterventionChance, 1);
   assert.ok(zoneRule("alley").heroInterventionChance < zoneRule("border").heroInterventionChance);
   assert.ok(zoneRule("orthodox").heatMultiplier > zoneRule("border").heatMultiplier);
@@ -197,76 +203,126 @@ check("NPC 동선: 순찰 관졸이 A*로 이동한다", () => {
     `순찰 이동 거리 ${patrol.pos.distanceTo(start)}`);
 });
 
-check("퀘스트: 약방 약초 수집 → 보고 → 완료 보상", () => {
+// 퀘스트 풀 헬퍼: 시점 구간을 돌리며 원하는 템플릿/범위 의뢰가 뜨는 시점을 찾는다
+function findOffer(pred, maxPeriods = 160) {
+  for (let period = 0; period < maxPeriods; period++) {
+    S.gameMin = period * quests.QUEST_REFRESH_GAME_MIN + 540;
+    const offer = quests.questDefsHere().find(pred);
+    if (offer) return offer;
+  }
+  return null;
+}
+check("퀘스트 풀: 시점마다 가용 의뢰가 달라진다", () => {
+  loadLocation("hangzhou", "travel");
+  const sets = new Set();
+  for (let period = 0; period < 24; period++) {
+    S.gameMin = period * quests.QUEST_REFRESH_GAME_MIN + 540;
+    const offers = quests.questDefsHere();
+    assert.ok(offers.length <= 8);
+    sets.add(offers.map((q) => q.templateId).sort().join(","));
+  }
+  assert.ok(sets.size >= 8, `시점별 목록 ${sets.size}종`);
+  // 같은 시점은 결정적으로 같은 목록
+  S.gameMin = 3 * quests.QUEST_REFRESH_GAME_MIN + 540;
+  assert.deepEqual(quests.questDefsHere().map((q) => q.id),
+    quests.questDefsHere().map((q) => q.id));
+  console.log(`    quest offers vary: ${sets.size} distinct lists / 24 periods`);
+});
+
+check("퀘스트: 거점 내 수집 의뢰 수락→수집→보고→완료", () => {
+  loadLocation("hangzhou", "travel");
+  const offer = findOffer((q) => q.scope === "hub" &&
+    q.stages[0].type === "collect" && q.stages[0].spawn?.where === "hub");
+  assert.ok(offer, "거점 내 수집 의뢰 등장");
   const gold0 = S.player.gold;
-  assert.ok(quests.acceptCityQuest("hz_pharmacy_herb"));
-  for (const c of S.collectibles.filter((c) => !c.taken).slice(0, 3)) {
+  assert.ok(quests.acceptCityQuest(offer.id));
+  const tag = offer.stages[0].target;
+  const items = S.collectibles.filter((c) => c.tag === tag && !c.taken);
+  assert.ok(items.length >= offer.stages[0].count, `수집물 스폰 ${items.length}개`);
+  for (const c of items.slice(0, offer.stages[0].count)) {
     S.player.pos.set(c.x + 0.8, 0, c.z);
     tryInteract();
-    assert.ok(c.taken, "약초 수집 실패");
+    assert.ok(c.taken, "수집 실패");
   }
-  assert.equal(quests.questProgress("hz_pharmacy_herb").stage, 1);
-  talkTo("hz_pharmacist", "약방 약초 캐기");
-  assert.equal(quests.questProgress("hz_pharmacy_herb").state, "done");
-  assert.equal(S.player.gold, gold0 + 50);
-  assert.ok(S.ledger.some((e) => e.subject === "hz_pharmacist" && e.kind === "gratitude"));
+  talkTo(offer.giver, offer.title);
+  assert.equal(quests.questProgress(offer.id).state, "done");
+  assert.equal(S.player.gold, gold0 + offer.reward.gold);
+  assert.ok(S.ledger.some((e) => e.subject === offer.giver && e.kind === "gratitude"));
+  // 쿨다운: 같은 템플릿은 당분간 다시 제안되지 않는다
+  assert.ok(!quests.questDefsHere().some((q) => q.templateId === offer.templateId));
 });
 
-check("퀘스트: 표국 표물 열기 → 전달 → 보상 감소", () => {
-  assert.ok(quests.acceptCityQuest("hz_bureau_delivery"));
-  const gold0 = S.player.gold, credit0 = S.player.credit;
-  assert.ok(quests.openCityQuestParcel("hz_bureau_delivery"));
-  assert.equal(S.player.gold, gold0 + 35);
-  assert.equal(S.player.credit, credit0 - 8);
-  talkTo("hz_boatman", "표국 표물 전달");
-  talkTo("hz_bureau_chief", "표국 표물 전달");
-  assert.equal(quests.questProgress("hz_bureau_delivery").state, "done");
-  assert.equal(S.player.gold, gold0 + 35 + 15); // 열린 보따리 보상 감소
+check("퀘스트: 야외 도적 토벌 수락→야외 스폰→제압→귀환 보고", () => {
+  loadLocation("hangzhou", "travel");
+  const offer = findOffer((q) => q.templateId === "field_bandits");
+  assert.ok(offer, "야외 토벌 의뢰 등장");
+  assert.ok(offer.stages[0].worldX !== undefined, "야외 지점 좌표");
+  assert.ok(quests.acceptCityQuest(offer.id));
+  S.player.pos.set(0, 0, 138);
+  enterWilderness(0, 1);
+  assert.ok(S.wilderness);
+  const foes = S.npcs.filter((n) => n.id.startsWith(offer.stages[0].target));
+  assert.ok(foes.length >= 1, `야외 도적 스폰 ${foes.length}명`);
+  for (const foe of foes) {
+    foe.hp = 10;
+    S.player.pos.set(foe.pos.x - 1.4, 0, foe.pos.z);
+    S.player.yaw = Math.PI / 2;
+    S.player.attackCd = 0;
+    tryAttack();
+    assert.ok(foe.downed, "도적 제압 실패");
+  }
+  assert.equal(quests.questProgress(offer.id).stage, 1);
+  loadLocation("hangzhou", "travel");
+  S.wilderness = null;
+  talkTo(offer.giver, offer.title);
+  assert.equal(quests.questProgress(offer.id).state, "done");
 });
 
-check("퀘스트: 관아 현상금 제압 → 보고 → 완료", () => {
-  assert.ok(quests.acceptCityQuest("hz_office_bounty"));
-  const thief = npc("hz_thief");
-  thief.hp = 20;
-  S.player.pos.set(thief.pos.x - 1.4, 0, thief.pos.z);
-  S.player.yaw = Math.PI / 2; // 동쪽을 본다
-  S.player.attackCd = 0;
-  tryAttack();
-  assert.ok(thief.downed, "흑삼 제압 실패");
-  assert.equal(quests.questProgress("hz_office_bounty").stage, 1);
+check("퀘스트: 야외 조사 지점 도달→귀환 보고", () => {
+  loadLocation("hangzhou", "travel");
+  const offer = findOffer((q) => q.templateId === "field_investigate" ||
+    q.templateId === "field_road_check");
+  assert.ok(offer, "야외 조사 의뢰 등장");
+  assert.ok(quests.acceptCityQuest(offer.id));
+  S.player.pos.set(0, 0, 138);
+  enterWilderness(0, 1);
+  const st = offer.stages[0];
+  S.wilderness.worldX = st.worldX; S.wilderness.worldZ = st.worldZ;
+  quests.updateQuestReach();
+  assert.equal(quests.questProgress(offer.id).stage, 1);
+  loadLocation("hangzhou", "travel");
+  S.wilderness = null;
+  talkTo(offer.giver, offer.title);
+  assert.equal(quests.questProgress(offer.id).state, "done");
+});
+
+check("퀘스트: 장거리 전달 수락→목적지 거점→전달 완료", () => {
+  loadLocation("hangzhou", "travel");
+  const offer = findOffer((q) => q.scope === "long", 240);
+  assert.ok(offer, "장거리 의뢰 등장 (레어)");
+  assert.ok(offer.destHubId && offer.destHubId !== "hangzhou");
   const gold0 = S.player.gold;
-  talkTo("hz_officer", "관아 현상금");
-  assert.equal(quests.questProgress("hz_office_bounty").state, "done");
-  assert.equal(S.player.gold, gold0 + 80);
+  assert.ok(quests.acceptCityQuest(offer.id));
+  // 거점을 떠나도 진행 중 의뢰가 유지된다
+  loadLocation(offer.destHubId, "travel");
+  assert.ok(quests.activeCityQuests().some(({ def }) => def.id === offer.id));
+  talkTo(offer.stages[0].target, offer.title);
+  assert.equal(quests.questProgress(offer.id).state, "done");
+  assert.equal(S.player.gold, gold0 + offer.reward.gold);
+  loadLocation("hangzhou", "travel");
 });
 
-check("퀘스트 수주 메뉴: 객잔 주인에게 의뢰 받기", () => {
-  const n = npc("hz_innkeeper");
-  S.player.pos.set(n.pos.x + 1.4, 0, n.pos.z);
-  tryInteract();
-  clickMenuOption("의뢰 받기: 객잔 주인의 옥패");
-  clickMenuOption("수락한다");
-  assert.equal(quests.questProgress("hz_inn_jade").state, "active");
-  talkTo("hz_gisaeng", "객잔 주인의 옥패");
-  talkTo("hz_innkeeper", "객잔 주인의 옥패");
-  assert.equal(quests.questProgress("hz_inn_jade").state, "done");
-});
-
-check("퀘스트: 무림맹 순찰(접경 소란꾼 제압) + 정보전(개방↔하오문)", () => {
-  assert.ok(quests.acceptCityQuest("hz_ally_patrol"));
-  const thug = npc("hz_border_thug");
-  thug.hp = 20;
-  S.player.pos.set(thug.pos.x - 1.4, 0, thug.pos.z);
-  S.player.yaw = Math.PI / 2;
-  S.player.attackCd = 0;
-  tryAttack();
-  assert.ok(thug.downed, "소란꾼 제압 실패");
-  talkTo("hz_ally_clerk", "무림맹 순찰");
-  assert.equal(quests.questProgress("hz_ally_patrol").state, "done");
-  assert.ok(quests.acceptCityQuest("hz_info_war"));
-  talkTo("hz_beggar", "정보전");
-  talkTo("hz_haomen", "정보전");
-  assert.equal(quests.questProgress("hz_info_war").state, "done");
+check("퀘스트: 다른 거점에서도 풀 의뢰가 나온다", () => {
+  for (const hubId of ["luoyang", "huashan", "heukdo"]) {
+    loadLocation(hubId, "travel");
+    let total = 0;
+    for (let period = 0; period < 24; period++) {
+      S.gameMin = period * quests.QUEST_REFRESH_GAME_MIN + 540;
+      total += quests.questDefsHere().length;
+    }
+    assert.ok(total > 0, `${hubId} 가용 의뢰 ${total}건`);
+  }
+  loadLocation("hangzhou", "travel");
 });
 
 check("시설 서비스: 약방 치료 / 대장간 벼리기", () => {

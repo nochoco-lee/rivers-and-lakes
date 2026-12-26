@@ -1,13 +1,13 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612270137";
-import { M, S } from "./state.js?v=202612270137";
-import { box, cyl, label, mat } from "./scene.js?v=202612270137";
-import { AssetManager } from "./assets.js?v=202612270137";
-import { addCollider, addPlatform, addRamp, colliders } from "./physics.js?v=202612270137";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270137";
-import { buildInnVillage } from "./hub.js?v=202612270137";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612270137";
+import { hubLayoutOf } from "./data.js?v=202612270153";
+import { M, S } from "./state.js?v=202612270153";
+import { box, cyl, label, mat } from "./scene.js?v=202612270153";
+import { AssetManager } from "./assets.js?v=202612270153";
+import { addCollider, addPlatform, addRamp, colliders } from "./physics.js?v=202612270153";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270153";
+import { buildInnVillage } from "./hub.js?v=202612270153";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612270153";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -104,7 +104,7 @@ export function buildLayoutElement(el, loc) {
         box(5.2, 0.3, 1.4, 0x4a4a55, el.x, baseY + 2.75, el.z);
         addPlatform(el.x, el.z, 5.2, 1.4, baseY + 2.9);
       } else {
-        const g = gateAt(el.x, el.z, baseY, el.sign || loc.name, el.color ?? 0xa03a2a);
+        const g = gateAt(el.x, el.z, baseY, el.sign || null, el.color ?? 0xa03a2a); // 간판 없는 문은 이름표 없음
         if (el.rotationY && g) g.rotation.y = el.rotationY;
       }
       break;

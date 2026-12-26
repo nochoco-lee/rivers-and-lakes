@@ -110,7 +110,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `hub-chunk.js` 청크 로드·카메라 가림 / `wilderness.js` 야외 스트리밍·서라운드·프리뷰
   - `map.js` 지도 UI / `ui.js` 토스트·HUD·나침반 / `input.js` 키보드·터치
   - `systems.js` 평판·소문·은원·조사 / `actions.js` 행동·비무·메뉴·객잔 의뢰
-  - `quests.js` 데이터 의뢰 엔진 (코어 `src/core/quests.ts` 미러)
+  - `quests.js` 퀘스트 풀 엔진 (코어 `src/core/quests.ts` 미러, 풀은 `data/quests.json`)
   - `pathfinding.js` A* 길찾기 / `sim.js` 고정 틱 스텝 / `main.js` 루프·시작·지도 조작 배선
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
@@ -127,8 +127,12 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     상설 하네스: `node tools/harness-city.mjs` (+ `HARNESS_NO_FETCH=1` 폴백 변형).
 - 거점 확장 패턴: 항주 레퍼런스 도시(docs/hub-reference-city.md)를 따른다.
   이름 붙은 건물은 문이 열려 들어갈 수 있고 이름 없는 건물은 닫혀 있다.
-  구역(zones)·시설(facility)·NPC 역할/동선(job/route)·데이터 퀘스트는
-  레이아웃 JSON에 선언한다.
+  구역(zones)·시설(facility)·NPC 역할/동선(job/route)은 레이아웃 JSON에
+  선언한다. 구역 성격(정파/사파 등)은 화면에 써 붙이지 않는다 — HUD는
+  장소명만, 경계는 등롱 색·깃발·팔레트·NPC 구성으로 분위기로 읽히게 한다.
+- 퀘스트 종류는 거점 레이아웃이 아니라 `data/quests.json` 풀 템플릿에 둔다.
+  가용 의뢰는 시점 구간·조건·확률·쿨다운으로 생성하고(docs/quests.md),
+  풀을 고치면 `node tools/embed-quests.mjs`로 내장 폴백을 동기화한다.
 
 ## 캐시 무효화
 - Pages 배포 후 브라우저 캐시로 옛 모듈이 남는 문제가 있었다(2026-12-27). 배포할 때마다 index.html의 스크립트와 src/game/*.js의 import 경로에 붙은 `?v=YYYYMMDDHHMM` 버전을 일괄 갱신한다.

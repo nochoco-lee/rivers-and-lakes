@@ -1,21 +1,23 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js?v=202612270137";
-import { HORSE_SPEED } from "./data.js?v=202612270137";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270137";
-import { groundHeight, resolveColliders } from "./physics.js?v=202612270137";
-import { spawnBrother } from "./hub-chunk.js?v=202612270137";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612270137";
-import { toast } from "./ui.js?v=202612270137";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612270137";
-import { camYaw, input, joy, keys } from "./input.js?v=202612270137";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js?v=202612270137";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612270137";
+import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js?v=202612270153";
+import { HORSE_SPEED } from "./data.js?v=202612270153";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270153";
+import { groundHeight, resolveColliders } from "./physics.js?v=202612270153";
+import { spawnBrother } from "./hub-chunk.js?v=202612270153";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612270153";
+import { toast } from "./ui.js?v=202612270153";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612270153";
+import { camYaw, input, joy, keys } from "./input.js?v=202612270153";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js?v=202612270153";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612270153";
+import { updateQuestReach } from "./quests.js?v=202612270153";
 
 export function step(dt) {
   const p = S.player;
   if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting)) return; // 소속 선택 전/지도/사건 선택 중 정지
   S.tick++;
+  updateQuestReach(); // 야외 조사 지점 도달 판정
   // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
   const elapsedGameMin = dt * S.timeScale / 60;
   S.gameMin += elapsedGameMin;
