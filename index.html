@@ -73,7 +73,7 @@
   .menuBtn:active { background:rgba(180,60,40,.7); }
   #btnMap { left:22px; bottom:calc(242px + env(safe-area-inset-bottom)); }
   #compass { position:fixed; left:50%; top:calc(10px + env(safe-area-inset-top)); transform:translateX(-50%);
-    z-index:10; background:rgba(20,16,10,.62); color:#ffe9b8; border:1px solid rgba(245,234,210,.35);
+    z-index:20; background:rgba(20,16,10,.62); color:#ffe9b8; border:1px solid rgba(245,234,210,.35);
     border-radius:10px; padding:6px 10px 7px; font-size:13px; font-weight:700; text-align:center;
     pointer-events:none; width:min(460px,72vw); }
   #compassBar { position:relative; height:26px; overflow:hidden; border-radius:7px;
@@ -82,25 +82,26 @@
   #compassCenter { position:absolute; left:50%; top:0; transform:translateX(-50%); color:#ffd75e; font-size:12px; }
   .compassMarker { position:absolute; top:12px; transform:translateX(-50%); font-size:11px; font-weight:700;
     white-space:nowrap; text-shadow:0 1px 3px #000; }
-  #compassInfo { margin-top:3px; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #edgeMarkers { position:fixed; inset:0; z-index:9; pointer-events:none; overflow:hidden; }
-  .edgeMarker { position:absolute; transform:translate(-50%,-50%); background:rgba(20,16,10,.72);
-    border:1.5px solid rgba(255,233,184,.6); border-radius:999px; padding:3px 8px;
-    font-size:11.5px; font-weight:700; color:#ffe9b8; white-space:nowrap; text-shadow:0 1px 2px #000; }
+  #compassInfo { margin-top:3px; font-size:12.5px; line-height:1.45; white-space:normal; }
+  #edgeMarkers { position:fixed; inset:0; z-index:20; pointer-events:none; overflow:hidden; }
+  .edgeMarker { position:absolute; transform:translate(-50%,-50%); background:rgba(20,16,10,.88);
+    border:2px solid rgba(255,233,184,.85); border-radius:999px; padding:5px 11px;
+    font-size:13.5px; font-weight:800; color:#ffe9b8; white-space:nowrap; text-shadow:0 1px 2px #000;
+    box-shadow:0 2px 8px rgba(0,0,0,.45); }
   .edgeMarker .arrow { display:inline-block; }
   #mapOverlay { position:fixed; inset:0; z-index:27; background:rgba(10,12,8,.88);
     display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:14px; }
   #mapTitle { color:#ffd75e; font-size:20px; font-weight:700; letter-spacing:4px; }
-  #mapBox { position:relative; width:min(920px,94vw); height:min(58vh,560px);
+  #mapBox { position:relative; width:min(920px,94vw); height:min(52vh,560px);
     background:linear-gradient(160deg,#2e4630,#24382c 55%,#31452f); border:2px solid rgba(255,233,184,.5);
     border-radius:14px; overflow:hidden; touch-action:none; cursor:grab; }
   #mapBox:active { cursor:grabbing; }
   #mapSvg { position:absolute; inset:0; width:100%; height:100%; }
   #mapNodes { position:absolute; inset:0; }
   .mapNode { position:absolute; transform:translate(-50%,-50%); background:none; border:none; cursor:pointer;
-    color:#f5ead2; font-size:12px; font-weight:700; text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);
+    color:#f5ead2; font-size:13px; font-weight:700; text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);
     padding:6px; white-space:nowrap; z-index:2; }
-  .mapNode .dot { display:flex; align-items:center; justify-content:center; width:18px; height:18px;
+  .mapNode .dot { display:flex; align-items:center; justify-content:center; width:22px; height:22px;
     margin:0 auto; border-radius:50%; border:2px solid #fff3d0; background:#c9a86a;
     font-size:10px; color:#1c1608; text-shadow:none; }
   .mapNode.jeongpa .dot { background:#7ab5d6; } .mapNode.sapa .dot { background:#c07ac0; }
@@ -125,7 +126,7 @@
   #mapHint { position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:5;
     background:rgba(16,20,12,.7); border-radius:999px; padding:3px 12px; color:#d8c9a8;
     font-size:11.5px; pointer-events:none; white-space:nowrap; }
-  #mapInfo { width:min(920px,94vw); background:rgba(20,16,10,.85); color:#f5ead2; border:1px solid rgba(255,233,184,.45);
+  #mapInfo { width:min(920px,94vw); max-height:22vh; overflow-y:auto; background:rgba(20,16,10,.85); color:#f5ead2; border:1px solid rgba(255,233,184,.45);
     border-radius:12px; padding:10px 14px; font-size:13.5px; line-height:1.55; }
   #mapBtns { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
   .mapBtn { background:rgba(180,60,40,.85); color:#fff; border:2px solid rgba(255,233,184,.6);
@@ -816,7 +817,7 @@ function buildInnVillage() {
   // 객잔 건물: x -7..7, z -13..-3, 벽 높이 3.2, 지붕 윗면 3.6
   // 폴백 도형을 그룹에 모아두고 inn 에셋 로드 시 교체한다 (충돌/플랫폼은 유지).
   const WALL = 0xe8dcc0, ROOF = 0x4a4a55;
-  const innGroup = new THREE.Group(); chunkGroup.add(innGroup);
+  const innGroup = new THREE.Group(); innGroup.userData.occluderGroup = true; chunkGroup.add(innGroup);
   const savedChunkInn = chunkGroup; chunkGroup = innGroup;
   function wall(w, d, x, z) { box(w, 3.2, d, WALL, x, 1.6, z); addCollider(x, z, w, d, 3.2); }
   wall(14.4, 0.4, 0, -13);                       // 뒷벽
@@ -834,7 +835,7 @@ function buildInnVillage() {
   // 간판
   const sign = label("객잔 客棧", "#ffd75e"); sign.position.set(0, 3.1, -2.4); sign.scale.set(3.2, 0.8, 1); chunkGroup.add(sign);
   { // 에셋은 중심 (0,-8)에 배치. 로드되면 폴백을 숨기고 지붕 가림은 광선 판정에 맡긴다.
-    const holder = new THREE.Group(); holder.position.set(0, 0, -8); chunkGroup.add(holder);
+    const holder = new THREE.Group(); holder.position.set(0, 0, -8); holder.userData.occluderGroup = true; chunkGroup.add(holder);
     AssetManager.place("inn", holder, { onLoad() { innGroup.visible = false; innRoof = []; } });
   }
 
@@ -948,7 +949,7 @@ function groundPlane(w, d, color, x = 0, z = 0, y = 0) {
   chunkGroup.add(g); return g;
 }
 function building(x, z, w, d, h, baseY, wallColor, roofColor, signText) {
-  const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
+  const g = new THREE.Group(); g.position.set(x, baseY, z); g.userData.occluderGroup = true; chunkGroup.add(g);
   const saved = chunkGroup; chunkGroup = g;
   box(w, h, d, wallColor, 0, h / 2, 0);
   const slabD = d / 2 + 0.7;
@@ -1006,7 +1007,7 @@ function signpostAt(x, z, baseY = 0) { // 역참·길목 표지: 빠른 이동 �
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, baseY + 0.07, z); chunkGroup.add(ring);
 }
 function gateAt(x, z, baseY, text, color = 0xa03a2a) { // 산문/성문 패방
-  const g = new THREE.Group(); g.position.set(x, baseY, z); chunkGroup.add(g);
+  const g = new THREE.Group(); g.position.set(x, baseY, z); g.userData.occluderGroup = true; chunkGroup.add(g);
   const saved = chunkGroup; chunkGroup = g;
   cyl(0.22, 0.26, 4.2, color, -2.6, 2.1, 0);
   cyl(0.22, 0.26, 4.2, color, 2.6, 2.1, 0);
@@ -1041,6 +1042,8 @@ function buildMountainSect(loc, opts = {}) {
     box(34, h, d, rockC, 0, h / 2, cz).castShadow = false;
     box(34, 0.18, d, opts.groundColor || 0x7fae56, 0, h + 0.05, cz).castShadow = false;
     addPlatform(0, cz, 34, d, h + 0.14);
+    // 절벽 측면 충돌: 테라스에서 떨어져도 벽을 통과하지 못한다 (위에서는 통과해 낙하 가능)
+    addCollider(0, cz, 34, d, h + 0.14);
   }
   const rampDefs = [ // [중심x, z시작, z끝, 시작높이, 끝높이]
     [10, -16, -11, 12.14, 9.14], [-10, -5, 0, 9.14, 6.14],
@@ -1162,6 +1165,7 @@ function buildStockade(loc) { // 녹림 산채
   box(36, 4, 18, 0x8a8a7a, 0, 2, -16).castShadow = false;
   box(36, 0.18, 18, 0x7fae56, 0, 4.05, -16).castShadow = false;
   addPlatform(0, -16, 36, 18, 4.14);
+  addCollider(0, -16, 36, 18, 4.14); // 절벽 측면 충돌
   addRamp(-3, 3, -7, 1, "z", 4.14, 0);
   const slab = box(6, 0.25, 9.2, 0xcbb98a, 0, 1.95, -3); slab.rotation.x = Math.atan2(4.14, 8);
   // 목책
@@ -1321,7 +1325,7 @@ function ghostOccluder(m) {
   }
   m.userData._occ = { opacity: m.material.opacity, transparent: m.material.transparent,
     depthWrite: m.material.depthWrite, castShadow: m.castShadow };
-  m.material.transparent = true; m.material.opacity = 0.14;
+  m.material.transparent = true; m.material.opacity = 0.14; m.material.needsUpdate = true;
   m.material.depthWrite = false; m.castShadow = false;
   hiddenOccluders.add(m);
 }
@@ -1329,7 +1333,8 @@ function restoreOccluders() {
   for (const m of hiddenOccluders) {
     const o = m.userData._occ;
     if (o) { m.material.opacity = o.opacity; m.material.transparent = o.transparent;
-      m.material.depthWrite = o.depthWrite; m.castShadow = o.castShadow; }
+      m.material.depthWrite = o.depthWrite; m.castShadow = o.castShadow;
+      m.material.needsUpdate = true; }
     m.visible = true;
   }
   hiddenOccluders.clear();
@@ -1346,6 +1351,14 @@ function collectOccluders() {
     if (!isPerson) occluderCandidates.push(o);
   });
 }
+function ghostOccluderGroup(mesh) {
+  // 건물 한 부분만 반투명해지면 나머지 벽·지붕이 여전히 캐릭터를 가린다.
+  // occluderGroup(전각/성문/객잔) 단위로 전체를 반투명하게 한다.
+  let n = mesh, group = null;
+  while (n) { if (n.userData && n.userData.occluderGroup) { group = n; break; } n = n.parent; }
+  if (!group) { ghostOccluder(mesh); return; }
+  group.traverse((o) => { if (o.isMesh && o.visible) ghostOccluder(o); });
+}
 function updateOccluders(target) {
   restoreOccluders();
   const p = S.player;
@@ -1357,13 +1370,28 @@ function updateOccluders(target) {
   if (inInn) for (const m of innRoof) ghostOccluder(m);
   if (inDen) for (const m of denRoof) ghostOccluder(m);
   // 카메라와 플레이어 사이를 막는 벽·지붕·나무 등은 반투명하게 (모든 거점 공통)
-  const dir = target.clone().sub(camera.position);
-  const dist = dir.length();
-  if (dist < 0.5 || !occluderCandidates.length) return;
-  _raycaster.set(camera.position, dir.normalize());
-  _raycaster.far = dist - 0.55;
-  for (const hit of _raycaster.intersectObjects(occluderCandidates, false))
-    ghostOccluder(hit.object);
+  // 한 줄 광선만으로는 처마·벽 모서리가 몸을 가려도 놓친다. 머리/가슴/발과
+  // 좌우로 벌린 지점까지 여러 광선을 쏘고, 걸린 건물은 전체를 반투명하게 한다.
+  if (!occluderCandidates.length) return;
+  const base = S.player.pos;
+  const right = new THREE.Vector3().subVectors(target, camera.position).setY(0).normalize();
+  const side = new THREE.Vector3(-right.z, 0, right.x);
+  const points = [];
+  for (const dy of [0.25, 0.9, 1.55])
+    for (const off of [0, -0.55, 0.55])
+      points.push(new THREE.Vector3(
+        base.x + side.x * off, base.y + dy, base.z + side.z * off));
+  const hitMeshes = new Set();
+  for (const pt of points) {
+    const dir = pt.clone().sub(camera.position);
+    const dist = dir.length();
+    if (dist < 0.5) continue;
+    _raycaster.set(camera.position, dir.normalize());
+    _raycaster.far = dist - 0.35;
+    for (const hit of _raycaster.intersectObjects(occluderCandidates, false))
+      hitMeshes.add(hit.object);
+  }
+  for (const m of hitMeshes) ghostOccluderGroup(m);
 }
 function loadLocation(id, mode = "travel") {
   const loc = locationById(id);
@@ -1386,6 +1414,7 @@ function loadLocation(id, mode = "travel") {
   p.pos.y = groundHeight(spawn.x, spawn.z, 99);
   if (p.pos.y > 20) p.pos.y = 0; // 지붕 플랫폼 오인 방지 (스폰 지점은 지면/테라스)
   p.vy = 0; p.meditating = false;
+  compassLastAt = -1e9; // 거점 전환 직후 나침반이 옛 거점 기준으로 남지 않게
   lanternLight.position.set(spawn.x, p.pos.y + 3, spawn.z - 2);
   alleyLight.position.set(id === "inn_village" ? 15 : spawn.x, 3, id === "inn_village" ? 7 : spawn.z);
   if (S.revenge && S.revenge.state === "fighting") spawnBrother();
@@ -1585,7 +1614,7 @@ function openMap() { // 지도는 위치 확인용. 이동은 그 방향으로 �
   S.mapOpen = true;
   mapSelectedId = S.locationId;
   $("mapOverlay").style.display = "flex";
-  mapCenterPlayer(2.2); // 내 주변부터 읽히게 확대해서 연다
+  mapCenterPlayer(4.2); // 내 주변부터 읽히게 크게 확대해서 연다 (폰에서 거점 간격 확보)
   selectMapLocation(mapSelectedId);
 }
 function closeMap() { S.mapOpen = false; $("mapOverlay").style.display = "none"; }
@@ -1874,10 +1903,10 @@ const edgeMarkerRatio = (rel) => {
   return { x: sx / m, y: sy / m };
 };
 const fmtDist = (m) => m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
-let compassLastAt = 0;
-function updateCompass() { // 방향 안내: 나침반 바 + 화면 가장자리 지시자 (가까운 거점 5곳)
+let compassLastAt = -1e9;
+function updateCompass(force = false) { // 방향 안내: 나침반 바 + 화면 가장자리 지시자 (가까운 거점 5곳)
   const now = performance.now();
-  if (now - compassLastAt < 120) return; // HUD 매 프레임 갱신과 분리해 DOM 부담을 줄인다
+  if (!force && now - compassLastAt < 120) return; // HUD 매 프레임 갱신과 분리해 DOM 부담을 줄인다
   compassLastAt = now;
   const pw = playerWorldPos();
   const inHub = !S.wilderness;
@@ -1903,11 +1932,18 @@ function updateCompass() { // 방향 안내: 나침반 바 + 화면 가장자리
   bar.innerHTML = barHtml;
   // 화면 가장자리 방향 지시자: 야외에서는 5곳, 거점 안에서는 출구 + 가까운 2곳
   const edge = $("edgeMarkers");
-  const W = innerWidth, H = innerHeight, mx = 74, my = 92;
+  const W = innerWidth, H = innerHeight, mx = 82, my = 104;
   let edgeHtml = "";
+  const placedEdge = [];
   const putEdge = (rel, html, color) => {
     const r = edgeMarkerRatio(rel);
-    const x = W / 2 + r.x * (W / 2 - mx), y = H / 2 + r.y * (H / 2 - my);
+    let x = W / 2 + r.x * (W / 2 - mx), y = H / 2 + r.y * (H / 2 - my);
+    // 마커끼리 겹치면 아래로 밀어 전부 읽히게 한다
+    for (let guard = 0; guard < 8 && placedEdge.some((q) =>
+      Math.abs(q.x - x) < 150 && Math.abs(q.y - y) < 36); guard++)
+      y += 38;
+    y = Math.min(y, H - 56);
+    placedEdge.push({ x, y });
     const deg = Math.round(rel * 180 / Math.PI) - 90; // ➤ 기본 방향(오른쪽) 보정: 전방=위
     edgeHtml += `<div class="edgeMarker" style="left:${x}px;top:${y}px;border-color:${color}">` +
       `<span class="arrow" style="transform:rotate(${deg}deg);color:${color}">➤</span> ${html}</div>`;
@@ -1917,7 +1953,7 @@ function updateCompass() { // 방향 안내: 나침반 바 + 화면 가장자리
     const dx = tp.x - S.player.pos.x, dz = tp.z - S.player.pos.z;
     if (Math.hypot(dx, dz) > 4)
       putEdge(compassRelativeAngle(Math.atan2(dx, dz), camYaw), `출구·역참 ${Math.round(Math.hypot(dx, dz))}m`, "#ffd75e");
-    for (const h of near.slice(0, 2))
+    for (const h of near) // 거점 안에서도 가까운 거점 5곳 전부 방향·거리 표시
       putEdge(h.rel, `${h.name} ${fmtDist(h.dist)}`, HUB_COLOR[h.loc ? h.loc.faction : "neutral"]);
   } else {
     near.forEach((h, i) => {
@@ -1931,8 +1967,8 @@ function updateCompass() { // 방향 안내: 나침반 바 + 화면 가장자리
   const info = terrainAtWorld(pw.x, pw.z);
   const first = near[0];
   $("compassInfo").textContent = `🧭 ${info.regionName} ${TERRAIN_NAME[info.terrain]}` +
-    (first ? ` · 가장 가까운 거점 ${first.name} ${fmtDist(first.dist)}` : "") +
-    (inHub ? " · 경계를 나가면 야외" : S.horse.mounted ? " · 🐎 기마" : " · 도보");
+    (inHub ? " · 경계를 나가면 야외" : S.horse.mounted ? " · 🐎 기마" : " · 도보") +
+    (near.length ? `\n가까운 거점: ${near.slice(0, 3).map((h) => `${h.name} ${fmtDist(h.dist)}`).join(" · ")}` : "");
 }
 function updateHud() {
   const p = S.player;
@@ -2704,14 +2740,30 @@ function step(dt) {
   if (input.disguise) { toggleDisguise(); input.disguise = false; }
   if (input.meditate) { toggleMeditation(); input.meditate = false; }
 
-  // 중력/지면 (지붕·담장·탁자 윗면 포함)
+  // 중력/지면 (지붕·담장·탁자 윗면 포함) + 낙하 피해
+  // 계단 없이 절벽에서 떨어지면 대가를 치른다: 5m 초과부터 피해, 11m 이상은 행동불능.
+  // 경공 점프(정점 약 4m) 착지는 무피해.
   const ground = groundHeight(p.pos.x, p.pos.z, p.pos.y);
   if (p.pos.y > ground || p.vy > 0) {
+    if (p.airPeakY == null) p.airPeakY = p.pos.y;
+    p.airPeakY = Math.max(p.airPeakY, p.pos.y);
     p.vy -= GRAVITY * dt;
     p.pos.y += p.vy * dt;
     const g2 = groundHeight(p.pos.x, p.pos.z, p.pos.y);
-    if (p.pos.y <= g2) { p.pos.y = g2; p.vy = 0; }
-  } else p.pos.y = ground;
+    if (p.pos.y <= g2) {
+      const drop = (p.airPeakY ?? p.pos.y) - g2;
+      p.pos.y = g2; p.vy = 0; p.airPeakY = null;
+      if (drop >= 11 && !p.downed) {
+        p.hp = 0; toast(`💥 ${Math.round(drop)}m 아래로 떨어졌다! 중상으로 행동불능…`, 4000);
+        downPlayer();
+      } else if (drop > 5 && !p.downed) {
+        const dmg = Math.round((drop - 5) * 10);
+        p.hp -= dmg; p.hurtT = 0.3;
+        toast(`💥 ${Math.round(drop)}m 낙하! 체력 -${dmg}`, 3200);
+        if (p.hp <= 0) downPlayer();
+      }
+    }
+  } else { p.pos.y = ground; p.airPeakY = null; }
 
   if (p.meditating && !p.downed) // 운기조식: 체력 아주 빠르게 (내공은 아래 더딘 회복)
     p.hp = Math.min(effMaxHp(), p.hp + 3.5 * dt);
@@ -3018,7 +3070,7 @@ $("mapCloseBtn").addEventListener("click", closeMap);
 $("mapZoomIn").addEventListener("click", () => mapZoomAt(1.45));
 $("mapZoomOut").addEventListener("click", () => mapZoomAt(1 / 1.45));
 $("mapFitBtn").addEventListener("click", mapFitAll);
-$("mapMeBtn").addEventListener("click", () => mapCenterPlayer(Math.max(mapView.zoom, 2.2)));
+$("mapMeBtn").addEventListener("click", () => mapCenterPlayer(Math.max(mapView.zoom, 4.2)));
 {
   const box = $("mapBox"), pointers = new Map();
   let lastPinch = 0, dragStart = null;
