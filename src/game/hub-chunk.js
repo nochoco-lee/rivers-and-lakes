@@ -1,0 +1,183 @@
+// hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { hubLayoutOf } from "./data.js";
+import { M, S } from "./state.js";
+import { alleyLight, camera, lanternLight, scene } from "./scene.js";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js";
+import { makeNpc } from "./characters.js";
+import { buildLocationScene } from "./hub-layout.js";
+import { locationById } from "./map.js";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js";
+import { updateHud } from "./ui.js";
+import { makeTraceMarker } from "./systems.js";
+
+// ---------- 청크 로드/언로드 ----------
+export function disposeChunk(group) {
+  group.traverse((o) => {
+    if (o.userData.sharedAsset) return; // 에셋 캐시 공유분은 dispose 금지
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
+    }
+  });
+  if (group.parent) group.parent.remove(group); else scene.remove(group);
+}
+export function saveChunkState() {
+  for (const n of S.npcs)
+    S.npcPersist[n.id] = { memories: [...n.memories], disposition: n.disposition,
+      hp: n.hp, dead: n.dead };
+  if (S.locationId === "inn_village")
+    S.innPersist = {
+      tablesBroken: S.tables.map((t) => t.broken),
+      chestLooted: !!(S.chest && S.chest.looted),
+      banditEvent: S.banditEvent ? { ...S.banditEvent } : null,
+      heroState: S.hero ? S.hero.state : "patrol",
+    };
+  for (const tr of S.traces) { tr.marker = null; tr.lb = null; } // 마커는 청크와 함께 폐기
+}
+// ---------- 카메라 가림 제거 ----------
+// 카메라→플레이어 광선에 걸리는 건물 메시는 반투명하게 만든다.
+// visible=false로 완전히 숨기면 충돌체만 남아 "보이지 않는 벽"이 되므로
+// (2026-12-26 버그), 옅게라도 보이게 해 막힌 이유를 알 수 있게 한다.
+export let occluderCandidates = [];
+export const hiddenOccluders = new Set();
+export const _raycaster = new THREE.Raycaster();
+export function ghostOccluder(m) {
+  if (hiddenOccluders.has(m)) return;
+  if (m.userData.sharedAsset && !m.userData.ownedMaterial) {
+    m.material = m.material.clone(); // 공유 재질을 건드리지 않는다
+    m.userData.ownedMaterial = true;
+  }
+  m.userData._occ = { opacity: m.material.opacity, transparent: m.material.transparent,
+    depthWrite: m.material.depthWrite, castShadow: m.castShadow };
+  m.material.transparent = true; m.material.opacity = 0.14; m.material.needsUpdate = true;
+  m.material.depthWrite = false; m.castShadow = false;
+  hiddenOccluders.add(m);
+}
+export function restoreOccluders() {
+  for (const m of hiddenOccluders) {
+    const o = m.userData._occ;
+    if (o) { m.material.opacity = o.opacity; m.material.transparent = o.transparent;
+      m.material.depthWrite = o.depthWrite; m.castShadow = o.castShadow;
+      m.material.needsUpdate = true; }
+    m.visible = true;
+  }
+  hiddenOccluders.clear();
+}
+export function collectOccluders() {
+  occluderCandidates = [];
+  restoreOccluders(); // 반투명 상태로 남는 메시가 없게 먼저 복원
+  if (!M.chunkGroup) return;
+  M.chunkGroup.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.geometry && o.geometry.type === "PlaneGeometry") return; // 땅/운하 평면 제외
+    let n = o, isPerson = false;
+    while (n) { if (n.userData && (n.userData.person || n.userData.hubPreview)) { isPerson = true; break; } n = n.parent; }
+    if (!isPerson) occluderCandidates.push(o); // 거점 프리뷰 실루엣은 가림 대상 아님
+  });
+}
+export function ghostOccluderGroup(mesh) {
+  // 건물 한 부분만 반투명해지면 나머지 벽·지붕이 여전히 캐릭터를 가린다.
+  // occluderGroup(전각/성문/객잔) 단위로 전체를 반투명하게 한다.
+  let n = mesh, group = null;
+  while (n) { if (n.userData && n.userData.occluderGroup) { group = n; break; } n = n.parent; }
+  if (!group) { ghostOccluder(mesh); return; }
+  group.traverse((o) => { if (o.isMesh && o.visible) ghostOccluder(o); });
+}
+export function updateOccluders(target) {
+  restoreOccluders();
+  const p = S.player;
+  // 실내에서는 광선이 닿지 않아도 지붕 자체를 반투명하게 한다
+  const inInn = S.locationId === "inn_village" &&
+    p.pos.x > -7.5 && p.pos.x < 7.5 && p.pos.z > -13.5 && p.pos.z < -2.5 && p.pos.y < 2.4;
+  const inDen = S.locationId === "inn_village" &&
+    p.pos.x > 14.5 && p.pos.x < 21.5 && p.pos.z > 3.5 && p.pos.z < 10.5 && p.pos.y < 2.4;
+  if (inInn) for (const m of M.innRoof) ghostOccluder(m);
+  if (inDen) for (const m of M.denRoof) ghostOccluder(m);
+  // 카메라와 플레이어 사이를 막는 벽·지붕·나무 등은 반투명하게 (모든 거점 공통)
+  // 한 줄 광선만으로는 처마·벽 모서리가 몸을 가려도 놓친다. 머리/가슴/발과
+  // 좌우로 벌린 지점까지 여러 광선을 쏘고, 걸린 건물은 전체를 반투명하게 한다.
+  if (!occluderCandidates.length) return;
+  const base = S.player.pos;
+  const right = new THREE.Vector3().subVectors(target, camera.position).setY(0).normalize();
+  const side = new THREE.Vector3(-right.z, 0, right.x);
+  const points = [];
+  for (const dy of [0.25, 0.9, 1.55])
+    for (const off of [0, -0.55, 0.55])
+      points.push(new THREE.Vector3(
+        base.x + side.x * off, base.y + dy, base.z + side.z * off));
+  const hitMeshes = new Set();
+  for (const pt of points) {
+    const dir = pt.clone().sub(camera.position);
+    const dist = dir.length();
+    if (dist < 0.5) continue;
+    _raycaster.set(camera.position, dir.normalize());
+    _raycaster.far = dist - 0.35;
+    for (const hit of _raycaster.intersectObjects(occluderCandidates, false))
+      hitMeshes.add(hit.object);
+  }
+  for (const m of hitMeshes) ghostOccluderGroup(m);
+}
+export function loadLocation(id, mode = "travel", approachOffset = null) { // approachOffset: 거점 중심 기준 접근 위치 (도착 연속성)
+  const loc = locationById(id);
+  if (!loc) return false;
+  if (M.chunkGroup) { saveChunkState(); disposeChunk(M.chunkGroup); }
+  disposeSurroundings();
+  colliders.length = 0; platforms.length = 0; ramps.length = 0;
+  S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
+  S.duel = null; S.fogTint = null; scene.fog.near = 55; scene.fog.far = 190; // 외곽 서라운드가 안개 속에서 드러나게
+  M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
+  S.wilderness = null; // 거점 씬 로드 = 야외 종료 (도착 경유 외 직접 로드도 안전하게)
+  S.locationId = id;
+  if (!S.visited.includes(id)) S.visited.push(id);
+  buildLocationScene(loc);
+  buildHubSurroundings(loc); // 경계 밖 야외 풍경을 미리 렌더링 (외곽으로 나갈 때 이어지게)
+  if (scene.fog.far < 140) scene.fog.far = 140; // 밀림/빙궁 안개에서도 외곽이 갑자기 나타나지 않게
+  collectOccluders();
+  // 이 거점에 남은 흔적 마커 복원
+  for (const tr of S.traces)
+    if (!tr.resolved && tr.locationId === id) makeTraceMarker(tr);
+  const p = S.player;
+  if (mode === "travel" && approachOffset) {
+    // 야외에서 걸어온 방향·위치 그대로 거점 안에 선다 (역참으로 순간이동하지 않는다).
+    // 프리뷰로 보던 건물 배치와 이어지도록 접근 오프셋을 1:1로 매핑하고,
+    // 건물 안/지붕 위면 safeSpawnNear가 근처 안전한 지면으로 비킨다.
+    const spot = safeSpawnNear(approachOffset.x, approachOffset.z);
+    p.pos.set(spot.x, spot.y, spot.z);
+  } else {
+    const layout = hubLayoutOf(id);
+    const spawn = (mode === "start" && layout && layout.spawnPoints && layout.spawnPoints.start)
+      ? layout.spawnPoints.start
+      : (mode === "start" && loc.startSpawn) ? loc.startSpawn
+      : (layout && layout.travelPoint) ? layout.travelPoint : loc.travelPoint;
+    p.pos.set(spawn.x, 0, spawn.z);
+    p.pos.y = groundHeight(spawn.x, spawn.z, 99);
+    if (p.pos.y > 20) p.pos.y = 0; // 지붕 플랫폼 오인 방지 (스폰 지점은 지면/테라스)
+  }
+  hubPreviews.clear(); // 프리뷰는 야외 청크와 함께 dispose됐다
+  p.vy = 0; p.meditating = false;
+  M.compassLastAt = -1e9; // 거점 전환 직후 나침반이 옛 거점 기준으로 남지 않게
+  lanternLight.position.set(p.pos.x, p.pos.y + 3, p.pos.z - 2);
+  alleyLight.position.set(id === "inn_village" ? 15 : p.pos.x, 3, id === "inn_village" ? 7 : p.pos.z);
+  if (S.revenge && S.revenge.state === "fighting") spawnBrother();
+  updateHud();
+  return true;
+}
+export function spawnBrother() { // 복수자는 현재 거점(여정 중이면 길 위)으로 찾아온다
+  const loc = locationById(S.locationId);
+  const tp = S.wilderness ? { x: S.player.pos.x + 3, z: S.player.pos.z - 8 }
+    : loc ? loc.travelPoint : { x: 0, z: 22 };
+  if (!M.brother || !S.npcs.includes(M.brother)) {
+    M.brother = makeNpc("brother", "복수자", tp.x, tp.z, 0x6a2a2a,
+      "내 형제의 원한을 갚겠다!", "revenge", groundHeight(tp.x, tp.z, 99) > 20 ? 0 : groundHeight(tp.x, tp.z, 99));
+    M.brother.maxHp = 80; if (!S.npcPersist.brother) M.brother.hp = 80;
+  } else {
+    M.brother.pos.set(tp.x, groundHeight(tp.x, tp.z, 99) > 20 ? 0 : groundHeight(tp.x, tp.z, 99), tp.z);
+  }
+  M.brother.active = true; M.brother.downed = false;
+  M.brother.mesh.group.visible = true;
+  M.brother.mesh.group.rotation.z = 0;
+  M.brother.mesh.group.position.copy(M.brother.pos);
+}
+

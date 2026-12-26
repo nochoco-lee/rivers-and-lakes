@@ -1,0 +1,224 @@
+// map.js — 월드맵·지도 UI
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { GAME_MIN_PER_DAY } from "./rules.js";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js";
+import { M, S } from "./state.js";
+import { $ } from "./dom.js";
+import { toast } from "./ui.js";
+import { updateTraces } from "./systems.js";
+
+// ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
+export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
+export function routesFrom(id) {
+  const out = [];
+  for (const r of WORLD_ROUTES) {
+    if (r.from === id) out.push({ to: r.to, hours: r.hours });
+    else if (r.to === id) out.push({ to: r.from, hours: r.hours });
+  }
+  return out;
+}
+export function findRoute(fromId, toId) { // 다익스트라 (코어 미러)
+  if (!locationById(fromId) || !locationById(toId)) return null;
+  if (fromId === toId) return { path: [fromId], hours: 0 };
+  const dist = new Map([[fromId, 0]]), prev = new Map(), done = new Set();
+  for (;;) {
+    let cur = null, best = Infinity;
+    for (const [id, d] of dist) if (!done.has(id) && d < best) { best = d; cur = id; }
+    if (cur === null) return null;
+    if (cur === toId) break;
+    done.add(cur);
+    for (const e of routesFrom(cur)) {
+      const nd = best + e.hours;
+      if (nd < (dist.get(e.to) ?? Infinity)) { dist.set(e.to, nd); prev.set(e.to, cur); }
+    }
+  }
+  const path = [toId];
+  while (path[0] !== fromId) path.unshift(prev.get(path[0]));
+  return { path, hours: dist.get(toId) };
+}
+export const travelEventChance = (hours) => Math.min(0.75, 0.18 + hours / 240); // 코어 동일
+export function rollTravelEvent(hours) {
+  const rand = Math.random();
+  if (rand >= travelEventChance(hours)) return null;
+  const t = rand / travelEventChance(hours);
+  return t < 0.4 ? "ambush" : t < 0.75 ? "toll" : "injured";
+}
+export const fmtHours = (h) => h < 24 ? `${h}시간` : `${Math.floor(h / 24)}일 ${h % 24}시간`;
+export const FACTION_NAME = { jeongpa: "정파", sapa: "사파", magyo: "마교", neutral: "중립", seoe: "세외" };
+export const KIND_NAME = { village: "마을", sect: "문파", magyo: "마교 본산", sapa: "사파 지역", city: "도시", seoe: "세외" };
+export let mapSelectedId = null;
+export function nearTravelPoint() {
+  const loc = locationById(S.locationId);
+  if (!loc) return false;
+  const tp = loc.travelPoint, p = S.player;
+  return Math.hypot(tp.x - p.pos.x, tp.z - p.pos.z) <= 7.5;
+}
+export function playerWorldPos() { // 현재 월드 좌표 (야외면 실좌표, 거점이면 거점 좌표)
+  if (S.wilderness) return { x: S.wilderness.worldX, z: S.wilderness.worldZ };
+  return hubWorldPos(S.locationId) || { x: 0, z: 0 };
+}
+// ---------- 지도 (2026-12-27 가독성 개선: 확대/이동·라벨 단계·겹침 회피) ----------
+// 코어 geography.ts mapLabelTier/mapLabelVisible 미러.
+export const mapLabelTier = (kind) =>
+  (kind === "city" || kind === "magyo" || kind === "seoe" || kind === "village") ? 0
+  : kind === "sect" ? 1 : 2;
+export const mapLabelMaxTier = (zoom) => zoom < 1.35 ? 0 : zoom < 2.3 ? 1 : 2;
+export const mapLabelVisible = (kind, zoom, isCurrent = false, isSelected = false) =>
+  isCurrent || isSelected || mapLabelTier(kind) <= mapLabelMaxTier(zoom);
+export const HUB_ICON = { city: "城", sect: "派", sapa: "邪", magyo: "魔", seoe: "外", village: "村" };
+export const HUB_COLOR = { jeongpa: "#7ab5d6", sapa: "#c07ac0", magyo: "#e05a44", seoe: "#6ad6a8", neutral: "#e8c86a" };
+// 지도 평면 좌표: 경도/위도를 그대로 쓴다 (x=lon, y=-lat). 거점 실제 위치 관계 유지.
+export const mapCoordOf = (loc) => { const g = hubGeo(loc.id); return { x: g.lon, y: -g.lat }; };
+export const mapView = { cx: 105, cy: -34, zoom: 1 }; // 중심(경도, -위도), 줌 배율
+export function mapScale() { // px per degree at zoom 1 = 전체(경도 78~124, 위도 19~50)가 들어가는 크기
+  const box = $("mapBox");
+  const w = box.clientWidth || 800, h = box.clientHeight || 420;
+  return Math.min(w / 48, h / 33) * mapView.zoom;
+}
+export function mapProject(x, y) {
+  const box = $("mapBox"), sc = mapScale();
+  return { px: (box.clientWidth || 800) / 2 + (x - mapView.cx) * sc,
+           py: (box.clientHeight || 420) / 2 + (y - mapView.cy) * sc };
+}
+export function mapUnproject(px, py) {
+  const box = $("mapBox"), sc = mapScale();
+  return { x: mapView.cx + (px - (box.clientWidth || 800) / 2) / sc,
+           y: mapView.cy + (py - (box.clientHeight || 420) / 2) / sc };
+}
+export function clampMapView() {
+  mapView.zoom = Math.max(0.8, Math.min(7, mapView.zoom));
+  mapView.cx = Math.max(76, Math.min(126, mapView.cx));
+  mapView.cy = Math.max(-52, Math.min(-17, mapView.cy));
+}
+export function renderMap() {
+  if (!S.mapOpen) return;
+  clampMapView();
+  const box = $("mapBox"), svg = $("mapSvg");
+  const W = box.clientWidth || 800, H = box.clientHeight || 420;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const line = (pts, stroke, width, dash) => `<polyline fill="none" stroke="${stroke}" stroke-width="${width}"` +
+    (dash ? ` stroke-dasharray="${dash}"` : "") + ` points="` +
+    pts.map(([lon, lat]) => { const p = mapProject(lon, -lat); return `${p.px.toFixed(1)},${p.py.toFixed(1)}`; }).join(" ") + `"/>`;
+  let svgHtml = "";
+  for (const r of GEOGRAPHY.regions) { // 지역 음영
+    const pts = r.polygon.map(([lon, lat]) => { const p = mapProject(lon, -lat); return `${p.px},${p.py}`; }).join(" ");
+    const fill = { water: "rgba(70,130,170,.20)", desert: "rgba(216,188,130,.20)", snow: "rgba(230,242,250,.22)",
+      jungle: "rgba(40,110,60,.25)", mountain: "rgba(150,130,100,.18)", plain: "rgba(190,200,130,.10)" }[r.terrain];
+    svgHtml += `<polygon points="${pts}" fill="${fill}"/>`;
+  }
+  for (const river of GEOGRAPHY.rivers) svgHtml += line(river.points, "rgba(110,180,230,.55)", 2);
+  for (const range of GEOGRAPHY.mountainRanges) svgHtml += line(range.points, "rgba(200,180,150,.4)", 3, "1 5");
+  for (const r of WORLD_ROUTES) {
+    const a = locationById(r.from), b = locationById(r.to);
+    if (!a || !b) continue;
+    const ca = mapCoordOf(a), cb = mapCoordOf(b);
+    const pa = mapProject(ca.x, ca.y), pb = mapProject(cb.x, cb.y);
+    svgHtml += `<line x1="${pa.px}" y1="${pa.py}" x2="${pb.px}" y2="${pb.py}" stroke="rgba(245,234,210,.30)" stroke-width="1.2"/>`;
+  }
+  svg.innerHTML = svgHtml;
+  // 거점 노드 + 라벨 단계/겹침 회피
+  const nodes = $("mapNodes");
+  const placed = []; // 라벨 박스 {x1,y1,x2,y2}
+  const items = WORLD_LOCATIONS.map((loc) => {
+    const c = mapCoordOf(loc), p = mapProject(c.x, c.y);
+    const isCurrent = !S.wilderness && loc.id === S.locationId;
+    const isSelected = loc.id === mapSelectedId;
+    const priority = isCurrent ? 0 : isSelected ? 1 : mapLabelTier(loc.kind) * 10 +
+      (loc.kind === "city" ? 0 : loc.kind === "sect" ? 1 : 2);
+    return { loc, px: p.px, py: p.py, isCurrent, isSelected, priority,
+      wantLabel: mapLabelVisible(loc.kind, mapView.zoom, isCurrent, isSelected) };
+  }).sort((a, b) => a.priority - b.priority);
+  const offsets = [[0, 0], [0, -34], [34, -12], [-34, -12], [30, 14], [-30, 14], [0, 26], [44, 4], [-44, 4]];
+  for (const it of items) {
+    it.labelOffset = null;
+    if (!it.wantLabel || it.px < -60 || it.px > W + 60 || it.py < -40 || it.py > H + 40) continue;
+    const lw = it.loc.name.length * 12 + 16, lh = 20;
+    for (const [ox, oy] of offsets) {
+      const cx = it.px + ox, cy = it.py + 22 + oy;
+      const boxR = { x1: cx - lw / 2, y1: cy - lh / 2, x2: cx + lw / 2, y2: cy + lh / 2 };
+      if (placed.some((q) => boxR.x1 < q.x2 && boxR.x2 > q.x1 && boxR.y1 < q.y2 && boxR.y2 > q.y1)) continue;
+      placed.push(boxR); it.labelOffset = [ox, oy]; break;
+    }
+  }
+  nodes.innerHTML = "";
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.className = `mapNode ${it.loc.faction} ${it.loc.kind}` +
+      (it.isCurrent ? " current" : "") + (it.isSelected ? " selected" : "") +
+      (it.labelOffset ? "" : " labelHidden");
+    b.dataset.id = it.loc.id;
+    b.style.left = it.px + "px"; b.style.top = it.py + "px";
+    b.style.display = (it.px < -70 || it.px > W + 70 || it.py < -50 || it.py > H + 50) ? "none" : "";
+    const [ox, oy] = it.labelOffset || [0, 0];
+    b.innerHTML = `<span class="dot">${HUB_ICON[it.loc.kind] || "●"}</span>` +
+      `<span class="mapLabel" style="transform:translate(calc(-50% + ${ox}px), ${oy}px)">${it.loc.name}</span>`;
+    b.addEventListener("click", () => { if (!M.mapDragMoved) selectMapLocation(it.loc.id); });
+    nodes.appendChild(b);
+  }
+  const pw = playerWorldPos(), pll = lonLatFromWorld(pw.x, pw.z);
+  const pp = mapProject(pll.lon, -pll.lat);
+  const pm = $("mapPlayer");
+  pm.style.left = pp.px + "px"; pm.style.top = (pp.py - 8) + "px";
+  pm.style.display = (pp.px < 0 || pp.px > W || pp.py < 0 || pp.py > H) ? "none" : "";
+}
+export function mapZoomAt(factor, px, py) { // 커서/핀치 중심 기준 줌
+  const box = $("mapBox");
+  const cx = px ?? (box.clientWidth || 800) / 2, cy = py ?? (box.clientHeight || 420) / 2;
+  const before = mapUnproject(cx, cy);
+  mapView.zoom *= factor; clampMapView();
+  const after = mapUnproject(cx, cy);
+  mapView.cx += before.x - after.x; mapView.cy += before.y - after.y;
+  clampMapView(); renderMap();
+}
+export function mapFitAll() { mapView.cx = 102; mapView.cy = -34.5; mapView.zoom = 1; renderMap(); }
+export function mapCenterPlayer(zoom) {
+  const pw = playerWorldPos(), pll = lonLatFromWorld(pw.x, pw.z);
+  mapView.cx = pll.lon; mapView.cy = -pll.lat;
+  if (zoom) mapView.zoom = zoom;
+  renderMap();
+}
+export function openMap() { // 지도는 위치 확인용. 이동은 그 방향으로 직접 걸어서 한다.
+  if (!S.started) return;
+  S.mapOpen = true;
+  mapSelectedId = S.locationId;
+  $("mapOverlay").style.display = "flex";
+  mapCenterPlayer(4.2); // 내 주변부터 읽히게 크게 확대해서 연다 (폰에서 거점 간격 확보)
+  selectMapLocation(mapSelectedId);
+}
+export function closeMap() { S.mapOpen = false; $("mapOverlay").style.display = "none"; }
+export function selectMapLocation(id) { // 정보만 보여준다. 이동 버튼은 없다.
+  mapSelectedId = id;
+  const loc = locationById(id);
+  document.querySelectorAll(".mapNode").forEach((n) =>
+    n.classList.toggle("selected", n.dataset.id === id));
+  const pw = playerWorldPos(), hw = hubWorldPos(id);
+  const dist = Math.hypot(hw.x - pw.x, hw.z - pw.z);
+  const bearing = Math.atan2(hw.x - pw.x, hw.z - pw.z);
+  const dirs = ["남", "남동", "동", "북동", "북", "북서", "서", "남서"]; // bearing atan2(dx,dz): 남=0, 동=90도
+  const dirName = dirs[Math.round(((bearing * 180 / Math.PI) + 360) % 360 / 45) % 8];
+  const geo = hubGeo(id), ter = terrainAt(geo.lon, geo.lat);
+  let html = `<b style="color:#ffd75e">${loc.name}</b> · ${loc.region} · ${FACTION_NAME[loc.faction]} ${KIND_NAME[loc.kind]}` +
+    (S.visited.includes(id) ? " · 방문함" : "") + `<br>${loc.desc}` +
+    `<br>지형: ${ter.regionName} · 고도 약 ${ter.elevation}m · 실제 좌표 동경 ${geo.lon}° 북위 ${geo.lat}°`;
+  if (!S.wilderness && id === S.locationId) html += `<br>지금 이곳에 있다. 경계를 걸어 나가면 야외 길이 이어진다.`;
+  else html += `<br>여기서 <b>${dirName}쪽</b>으로 약 ${Math.round(dist)}m (축약 거리). ` +
+    `도보 약 ${fmtHours(Math.round(dist * GAME_MIN_PER_METER.walk / 60))}, ` +
+    `기마 약 ${fmtHours(Math.round(dist * GAME_MIN_PER_METER.horse / 60))} (게임 시간). ` +
+    `그 방향으로 직접 걸어가면 닿는다. 역참에서 말을 빌리면 빠르다.`;
+  $("mapInfo").innerHTML = html;
+  renderMap();
+}
+export function advanceGameTime(gameMin) { // 이동 중에도 세계는 흐른다
+  S.gameMin += gameMin;
+  updateTraces();
+  if (S.revenge && S.revenge.state === "coming" && !S.revenge.warned &&
+      S.gameMin >= S.revenge.warnGameMin) {
+    S.revenge.warned = true;
+    toast("🗞 소문: 원한 맺힌 집안의 형제가 내일쯤 닿는다고 한다…", 4200);
+  }
+  const p = S.player;
+  p.heat = Math.max(0, p.heat - 20 * gameMin / GAME_MIN_PER_DAY);
+  const weeks = gameMin / (GAME_MIN_PER_DAY * 7);
+  if (p.standing < 0) p.standing = Math.min(0, p.standing + 3 * (p.disguised ? 2 : 1) * weeks);
+  else if (p.standing > 0) p.standing = Math.max(0, p.standing - 1 * weeks);
+}

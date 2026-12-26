@@ -1,0 +1,50 @@
+// state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { titleFor } from "./rules.js";
+import { toast } from "./ui.js";
+
+// ---------- 상태 ----------
+// M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
+// 재할당이 필요한 전역은 여기에 속성으로 둔다 (chunkGroup, 거점 NPC 참조 등).
+export const M = {
+  chunkGroup: null, // 현재 거점 청크 (한 번에 하나만 렌더링, 이동 시 dispose)
+  innkeeper: undefined, merchant: undefined, hero: undefined,
+  bandit: undefined, brother: undefined, innRoof: [], denRoof: [],
+  compassLastAt: -1e9, mapDragMoved: false, lastTitle: null, // S 정의 후 초기화
+};
+export const S = {
+  tick: 0, started: false, faction: "nangin", debt: 0, // debt: 객잔에 진 배상 빚
+  gameMin: 9 * 60, timeScale: 6, // 1일차 09:00 시작, 기본 6배속 (하루=실제 4시간)
+  player: {
+    pos: new THREE.Vector3(0, 0, 15), vy: 0, yaw: Math.PI, hp: 100, maxHp: 100,
+    energy: 100, gold: 30, standing: 15, credit: 20,
+    heat: 0, disguised: false,
+    attackCd: 0, swingT: 0, hurtT: 0,
+    downed: false, downT: 0, injuryT: 0, accusationCount: 0,
+    meditating: false, satietyUntil: 0, drunkUntil: 0,
+  },
+  npcs: [], tables: [], chest: null, hero: null, banditEvent: null,
+  rumorTimer: 0, eventSeq: 0,
+  ledger: [], traces: [], accusation: null, duel: null, revenge: null,
+  quests: { bandit_hunt: null, delivery: null }, // {state, opened} | null
+  locationId: "inn_village", visited: [], // 현재 거점 청크 / 방문 기록
+  bounds: { minX: -26, maxX: 26, minZ: -24, maxZ: 26 },
+  npcPersist: {}, innPersist: null, // 거점을 떠났다 돌아와도 NPC/객잔 상태 유지
+  mapOpen: false, travel: null, fogTint: null,
+  // 방향 이동 개편: 지도 선택 이동 폐기. 거점 경계를 걸어 나가면 야외 청크 스트리밍.
+  wilderness: null, // {originId, worldX, worldZ, travelMeters, eventAtMeters, eventWaiting}
+  horse: { rented: false, mounted: false }, // 역참 대여 / 탑승 상태
+};
+export const isSatiated = () => S.gameMin < S.player.satietyUntil;
+export const isDrunk = () => S.gameMin < S.player.drunkUntil;
+export const effMaxHp = () => S.player.maxHp + (isSatiated() ? 20 : 0);
+export function checkTitleChange() {
+  const t = titleFor(S.player.standing);
+  if (t !== M.lastTitle) {
+    M.lastTitle = t;
+    toast(`🏮 강호에 '${t}'의 이름이 오르내리기 시작했다`, 3400);
+  }
+}
+
+M.lastTitle = titleFor(S.player.standing);
+

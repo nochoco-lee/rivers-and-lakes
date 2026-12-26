@@ -1,0 +1,179 @@
+// assets.js — 에셋 매니페스트 + glTF 로더 + 폴백
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { collectOccluders } from "./hub-chunk.js";
+
+// ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
+// assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
+// 파일이 없거나 fetch가 실패하면(단일 HTML 미리보기 등) 기존 단순 도형 폴백을 그대로 쓴다.
+// Three r149 내장본에는 GLTFLoader가 없어 최소 glTF 파서를 직접 구현했다.
+// 지원 범위: 노드 TRS/자식, 메시 POSITION/NORMAL/COLOR_0, 인덱스, PBR baseColor/발광.
+// ASSET_LOADER_START
+export function parseGlb(buffer) { // ArrayBuffer -> {gltf, bin} (순수 파서, 테스트에서 추출해 검증)
+  const dv = new DataView(buffer);
+  if (buffer.byteLength < 20 || dv.getUint32(0, true) !== 0x46546c67)
+    throw new Error("not a glb");
+  if (dv.getUint32(4, true) !== 2) throw new Error("glb version != 2");
+  let off = 12, gltf = null, bin = null;
+  while (off + 8 <= buffer.byteLength) {
+    const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+    const chunk = buffer.slice(off + 8, off + 8 + len);
+    if (type === 0x4e4f534a) gltf = JSON.parse(new TextDecoder().decode(chunk));
+    else if (type === 0x004e4942) bin = chunk;
+    off += 8 + len;
+  }
+  if (!gltf || !bin) throw new Error("glb missing json/bin chunk");
+  return { gltf, bin };
+}
+export function glbAccessorData(gltf, bin, index) {
+  const acc = gltf.accessors[index];
+  const view = gltf.bufferViews[acc.bufferView];
+  const comp = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array, 5121: Uint8Array }[acc.componentType];
+  const ncomp = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type];
+  const byteOffset = (view.byteOffset || 0) + (acc.byteOffset || 0);
+  if (view.byteStride && view.byteStride !== comp.BYTES_PER_ELEMENT * ncomp) {
+    const out = new comp(acc.count * ncomp);
+    const src = new DataView(bin);
+    for (let i = 0; i < acc.count; i++)
+      for (let k = 0; k < ncomp; k++) {
+        const o = byteOffset + i * view.byteStride + k * comp.BYTES_PER_ELEMENT;
+        out[i * ncomp + k] = comp === Float32Array ? src.getFloat32(o, true)
+          : comp === Uint32Array ? src.getUint32(o, true)
+          : comp === Uint16Array ? src.getUint16(o, true) : src.getUint8(o);
+      }
+    return out;
+  }
+  return new comp(bin, byteOffset, acc.count * ncomp);
+}
+export function parseGltfText(buffer) { // 텍스트 .gltf (buffers[0].uri = base64 data URI) -> {gltf, bin}
+  const gltf = JSON.parse(new TextDecoder().decode(buffer));
+  const uri = gltf.buffers && gltf.buffers[0] && gltf.buffers[0].uri;
+  if (!uri || !uri.startsWith("data:")) throw new Error("gltf buffer uri not embedded data URI");
+  const b64 = uri.slice(uri.indexOf(",") + 1);
+  const raw = atob(b64);
+  const bin = new ArrayBuffer(raw.length);
+  const bytes = new Uint8Array(bin);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return { gltf, bin };
+}
+export function parseAsset(buffer) { // .glb 바이너리 / .gltf 텍스트 자동 판별
+  const dv = new DataView(buffer);
+  if (buffer.byteLength >= 4 && dv.getUint32(0, true) === 0x46546c67) return parseGlb(buffer);
+  return parseGltfText(buffer);
+}
+export function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝트 템플릿으로 (인스턴스는 clone)
+  const { gltf, bin } = parseAsset(buffer);
+  const materials = (gltf.materials || []).map((m) => {
+    const pbr = m.pbrMetallicRoughness || {};
+    const base = pbr.baseColorFactor || [1, 1, 1, 1];
+    const mat = new THREE.MeshLambertMaterial({
+      color: new THREE.Color(base[0], base[1], base[2]),
+      vertexColors: true,
+      transparent: base[3] < 1, opacity: base[3],
+      side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+    });
+    if (m.emissiveFactor) mat.emissive = new THREE.Color(...m.emissiveFactor);
+    mat.name = m.name || "";
+    return mat;
+  });
+  if (!materials.length) materials.push(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const geometries = (gltf.meshes || []).map((mesh) => mesh.primitives.map((prim) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(
+      glbAccessorData(gltf, bin, prim.attributes.POSITION), 3));
+    if (prim.attributes.NORMAL != null)
+      geo.setAttribute("normal", new THREE.BufferAttribute(
+        glbAccessorData(gltf, bin, prim.attributes.NORMAL), 3));
+    else geo.computeVertexNormals();
+    if (prim.attributes.COLOR_0 != null) {
+      const col = glbAccessorData(gltf, bin, prim.attributes.COLOR_0);
+      const itemSize = gltf.accessors[prim.attributes.COLOR_0].type === "VEC4" ? 4 : 3;
+      geo.setAttribute("color", new THREE.BufferAttribute(col, itemSize));
+    }
+    if (prim.indices != null)
+      geo.setIndex(new THREE.BufferAttribute(glbAccessorData(gltf, bin, prim.indices), 1));
+    return { geo, material: materials[prim.material || 0] || materials[0] };
+  }));
+  const buildNode = (index) => {
+    const def = gltf.nodes[index];
+    const obj = new THREE.Group();
+    obj.name = def.name || "";
+    if (def.translation) obj.position.fromArray(def.translation);
+    if (def.rotation) obj.quaternion.fromArray(def.rotation);
+    if (def.scale) obj.scale.fromArray(def.scale);
+    if (def.mesh != null)
+      for (const { geo, material } of geometries[def.mesh]) {
+        const mesh = new THREE.Mesh(geo, material);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        mesh.userData.sharedAsset = true; // 캐시 공유: 청크 dispose에서 제외
+        obj.add(mesh);
+      }
+    for (const child of def.children || []) obj.add(buildNode(child));
+    return obj;
+  };
+  const sceneDef = gltf.scenes[gltf.scene || 0];
+  const root = new THREE.Group();
+  root.name = sceneDef.name || "asset";
+  for (const n of sceneDef.nodes) root.add(buildNode(n));
+  return root;
+}
+// ASSET_LOADER_END
+export const AssetManager = {
+  manifest: null, manifestUrl: null, templates: new Map(), failed: false,
+  async init() {
+    if (this.manifest || this.failed) return;
+    try {
+      this.manifestUrl = new URL("assets/manifest.json", document.baseURI);
+      const res = await fetch(this.manifestUrl);
+      if (!res.ok) throw new Error("manifest " + res.status);
+      this.manifest = await res.json();
+    } catch (e) {
+      this.failed = true; // 단일 HTML 미리보기 등: 폴백 도형으로 계속
+      console.info("[assets] manifest load failed, using fallback shapes", e);
+    }
+  },
+  load(id) { // 템플릿 Promise (실패 시 null)
+    if (!this.templates.has(id)) {
+      this.templates.set(id, (async () => {
+        await this.init();
+        const entry = this.manifest && this.manifest.assets && this.manifest.assets[id];
+        if (!entry) return null;
+        const url = new URL(entry.path, this.manifestUrl);
+        if (entry.version) url.searchParams.set("v", entry.version);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(id + " " + res.status);
+        return buildGlbTemplate(await res.arrayBuffer());
+      })().catch((e) => {
+        console.info("[assets] load failed:", id, e);
+        return null;
+      }));
+    }
+    return this.templates.get(id);
+  },
+  // placeholder 그룹에 에셋을 비동기로 붙인다. 로드 성공 시 폴백 자식을 숨긴다.
+  // opts: {scale:[x,y,z], rotationY, tint:{materialName:hex}, onLoad(root)}
+  place(id, placeholder, opts = {}) {
+    this.load(id).then((template) => {
+      if (!template || !placeholder.parent) return; // 청크가 이미 교체됨
+      const root = template.clone(true);
+      root.traverse((o) => { if (o.isMesh) o.userData.sharedAsset = true; });
+      if (opts.scale) root.scale.set(...opts.scale);
+      if (opts.rotationY) root.rotation.y = opts.rotationY;
+      if (opts.tint) root.traverse((o) => {
+        if (o.isMesh && opts.tint[o.material.name] != null) {
+          o.material = o.material.clone(); // 인스턴스별 재질 (공유 캐시 오염 방지)
+          o.material.color.setHex(opts.tint[o.material.name]);
+          o.userData.sharedAsset = false; o.userData.ownedMaterial = true;
+        }
+      });
+      for (const child of [...placeholder.children])
+        if (!child.userData.keepWithAsset) child.visible = false;
+      placeholder.add(root);
+      placeholder.userData.assetRoot = root;
+      collectOccluders();
+      if (opts.onLoad) opts.onLoad(root);
+    });
+    return placeholder;
+  },
+};
+AssetManager.init();
+

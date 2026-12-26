@@ -1,0 +1,441 @@
+// actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, clampStanding, isVillain, titleFor } from "./rules.js";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js";
+import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js";
+import { playerMesh, updateSatgat } from "./characters.js";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js";
+import { $ } from "./dom.js";
+import { toast } from "./ui.js";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js";
+
+// ---------- 행동 ----------
+export function toggleMeditation() {
+  const p = S.player;
+  if (p.downed) return;
+  if (S.horse.mounted) { toast("말 위에서는 운기조식을 할 수 없다. 말에서 내려 쉬자 (상호작용)"); return; }
+  p.meditating = !p.meditating;
+  toast(p.meditating
+    ? "🧘 가부좌를 틀고 운기조식을 시작했다. 체력이 빠르게 찬다 (운기 중 무방비!)"
+    : "운기조식을 마쳤다", 2600);
+}
+export function hurtPlayer(amount) { // 피격 중앙 처리: 운기 중이면 내상+중단+피해 증폭 (코어 damagePlayer 미러)
+  const p = S.player;
+  let dmg = amount;
+  if (p.meditating) {
+    dmg = Math.round(amount * 1.5);
+    p.meditating = false;
+    p.injuryT = Math.max(p.injuryT, 20);
+    toast("💥 운기 중에 습격당했다! 내상을 입었다", 3200);
+  }
+  p.hp -= dmg; p.hurtT = 0.3;
+  if (p.hp <= 0) downPlayer();
+}
+export function tryJump() {
+  S.player.meditating = false;
+  const p = S.player;
+  const ground = groundHeight(p.pos.x, p.pos.z, p.pos.y);
+  if (p.pos.y > ground + 0.05) return;               // 공중에서는 불가
+  if (p.energy < LIGHTNESS_COST) { toast("경공 에너지가 부족하다"); return; }
+  p.energy -= LIGHTNESS_COST;
+  p.vy = JUMP_VEL;
+}
+export function downNpc(n) { // 행동불능: 죽지 않는다. 확인 사살은 별도 상호작용
+  n.downed = true; n.downT = 20; n.fleeT = 0; n.hostileT = 0;
+  n.mesh.group.rotation.z = Math.PI / 2; n.mesh.group.position.y = 0.3;
+  toast(isVillain(n)
+    ? `${n.name}을(를) 제압했다! 악당 토벌이라 평판이 오른다. (상호작용: 확인 사살 — 대가 대폭 완화)`
+    : `${n.name}이(가) 행동불능 상태로 쓰러졌다. (상호작용: 확인 사살 — 최대 악명 대가)`, 3600);
+}
+export function tryAttack() {
+  const p = S.player;
+  if (p.attackCd > 0 || p.downed) return;
+  p.meditating = false;
+  p.attackCd = p.injuryT > 0 ? 0.7 : 0.45; p.swingT = 0.28;
+  if (isDrunk() && Math.random() < 0.3) { toast("🍶 취해서 헛쳤다!", 1400); return; }
+  const dmg = p.injuryT > 0 ? 15 : 30; // 내상 중 공격 저하
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+  const inArc = (x, z, range) => {
+    const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
+    return d <= range && (d < 0.6 || (dx * fx + dz * fz) / d > 0.35);
+  };
+  // NPC 타격 (비무 중이면 비무 규칙, 아니면 폭행+무공 흔적)
+  for (const n of S.npcs) {
+    if (!n.active || n.dead || n.downed) continue;
+    if (Math.abs(n.pos.y - p.pos.y) > 2.2 || !inArc(n.pos.x, n.pos.z, 2.3)) continue;
+    n.hp -= dmg; n.swingT = 0.2;
+    n.pos.x += fx * 0.7; n.pos.z += fz * 0.7;
+    if (S.duel && S.duel.opponent === n) { // 비무: 패배 선언, 죽음 없음
+      if (n.hp <= 0) endDuel(true);
+      return;
+    }
+    if (n === M.bandit && S.banditEvent.state === "active") {
+      resolveBanditEvent(true);
+      if (S.quests.bandit_hunt) completeQuest("bandit_hunt");
+      return;
+    }
+    n.provokedByPlayer = true; // 내가 먼저 때렸음을 기록 (상대 반격을 정당방위로 오인 방지)
+    if (n.hp <= 0) {
+      downNpc(n);
+      if (n === M.hero) { S.hero.state = "down"; S.hero.timer = 20; }
+      if (S.revenge && n === M.brother) settleRevenge();
+      if (n === M.bandit && S.quests.bandit_hunt) completeQuest("bandit_hunt"); // 의뢰 보상 +8 (중복 보너스 없음)
+      else if (isVillain(n)) {
+        S.player.standing = clampStanding(S.player.standing + VILLAIN_DOWN_BONUS);
+        toast(`⚔ 악당 ${n.name} 토벌! 평판 +${VILLAIN_DOWN_BONUS}`, 3200);
+        checkTitleChange();
+      } else commitCrime("ASSAULT", { martial: true, victim: n });
+    } else {
+      if (n === M.hero && S.locationId === "inn_village" && (S.hero.state === "patrol" || S.hero.state === "warn")) S.hero.state = "fight";
+      else if (n.role === "martial" || n.role === "sapa" || n.role === "bandit" || n.role === "revenge") n.hostileT = 10; // 무림인은 반격한다
+      else n.fleeT = 4;
+      if (!isVillain(n)) commitCrime("ASSAULT", { martial: true, victim: n });
+    }
+    return;
+  }
+  // 탁자 파손
+  for (const t of S.tables) {
+    if (!t.broken && Math.abs(p.pos.y) < 1.6 && inArc(t.x, t.z, 2.2)) {
+      t.broken = true; t.respawnT = 25;
+      t.group.rotation.z = 0.5; t.group.position.y = -0.25;
+      commitCrime("TABLE_BROKEN");
+      return;
+    }
+  }
+}
+// ---------- 비무 ----------
+export function startDuel(n) {
+  if (S.duel) { toast("이미 비무 중이다"); return; }
+  S.duel = { opponent: n };
+  n.hp = n.maxHp;
+  if (n === M.hero && S.hero) S.hero.state = "duel";
+  toast(`⚔ ${n.name}에게 비무를 신청했다. 죽이지 않는 대결이다. 이기면 평판 +8, 지면 -4`, 3800);
+}
+export function endDuel(won) {
+  const n = S.duel.opponent, p = S.player;
+  S.duel = null;
+  n.hp = n.maxHp; // 비무 패배는 행동불능이 아닌 패배 선언
+  if (n === M.hero && S.hero) S.hero.state = "patrol";
+  p.standing = clampStanding(p.standing + (won ? 8 : -4));
+  if (won) addLedger(n.id, "player", "grudge", 5, "비무 패배의 굴욕");
+  else addLedger("player", n.id, "grudge", 5, "비무 패배의 굴욕");
+  toast(won ? `⚔ 비무 승리! ${n.name}: “졌소. 훌륭한 솜씨요.” 평판 +8`
+            : `⚔ 비무 패배… ${n.name}: “아직 멀었소.” 평판 -4`, 3800);
+  checkTitleChange();
+}
+export function settleRevenge() {
+  const e = S.ledger.find((x) => x.subject === S.revenge.forId && x.kind === "grudge" && !x.settled);
+  if (e) e.settled = true;
+  S.revenge.state = "done";
+  toast("복수자가 쓰러졌다. 은원의 연쇄가 잠시 끊겼다…", 3600);
+}
+// ---------- 행동불능 (플레이어) ----------
+export function downPlayer() {
+  const p = S.player;
+  if (S.duel) { p.hp = 1; endDuel(false); return; } // 비무 패배는 행동불능 아님
+  p.hp = 0; p.downed = true; p.downT = 6;
+  playerMesh.group.rotation.z = Math.PI / 2;
+  if (S.hero.state === "fight" || S.hero.state === "warn") S.hero.state = "patrol";
+  toast("💥 행동불능! 중상으로 쓰러졌다…", 3600);
+}
+export function recoverPlayer() {
+  const p = S.player;
+  const lost = Math.floor(p.gold * 0.3);
+  p.gold -= lost; p.hp = 35; p.downed = false; p.injuryT = 30;
+  p.standing = clampStanding(p.standing - 5);
+  playerMesh.group.rotation.z = 0;
+  // 쓰러진 자리(계곡 바닥·절벽 아래 등)에서 그대로 일어나면 지형에 끼어
+  // 땅속에서 시작하는 문제가 있었다. 누군가 길목까지 옮겨준 것으로 하고
+  // 안전한 지면(거점 역참·길목, 야외면 그 자리 지면)에서 일어난다.
+  p.vy = 0; p.airPeakY = null; p.meditating = false; S.horse.mounted = false;
+  if (S.wilderness) {
+    p.pos.y = 0;
+    resolveColliders(p.pos, 0.42, p.pos.y);
+    toast(`길가에서 기어 일어났다. 내상 30초, 금화 ${lost}냥 손실, 패배 소문으로 평판 -5`, 4000);
+  } else {
+    const loc = locationById(S.locationId);
+    const tp = loc ? loc.travelPoint : { x: 0, z: 22 };
+    const spot = safeSpawnNear(tp.x, tp.z);
+    p.pos.set(spot.x, spot.y, spot.z);
+    toast(`누군가 길목까지 옮겨주었다. 기어 일어났다. 내상 30초, 금화 ${lost}냥 손실, 패배 소문으로 평판 -5`, 4000);
+  }
+  checkTitleChange();
+}
+export function buyInfo() { // 객잔 정보 거래: 점소이에게 10냥
+  const p = S.player;
+  if (p.gold < 10) { toast("점소이: “정보값 10냥은 주셔야죠, 객관님.” (금화 부족)"); return; }
+  p.gold -= 10;
+  const pending = S.traces.filter((t) => !t.resolved);
+  let info;
+  if (S.accusation) info = `지목된 ${CRIME_NAME[S.accusation.crime]} 건은 객잔 주인이나 협객에게 소명하면 평판 일부를 회복할 수 있답니다.`;
+  else if (pending.length) {
+    const tr = pending[0];
+    const stage = investigationStage(tr);
+    const days = Math.floor((S.gameMin - tr.createdGameMin) / GAME_MIN_PER_DAY);
+    info = stage === "용의자 좁혀짐"
+      ? `${CRIME_NAME[tr.crime]} 사건 조사 ${days}일째… 용의자가 좁혀졌대요. 곧 지목이 있을지도 몰라요.`
+      : `${CRIME_NAME[tr.crime]} 사건을 조사 중이래요. 아직은 수소문 단계, 흔적이 사라지면 흐지부지될 수도 있답니다.`;
+  }
+  else if (S.revenge && S.revenge.state === "coming") info = S.revenge.warned
+    ? "원한 맺힌 집안의 형제가 내일쯤 닿는다는 소문이에요. 조심하세요."
+    : "원한 맺힌 집안에서 복수를 준비 중이라는 소문이 있어요. 며칠 뒤 찾아올지도 몰라요.";
+  else if (S.npcs.some((n) => n.memories.length)) info = `소문은 이미 ${S.npcs.filter((n) => n.memories.length).length}명에게 퍼졌어요. 개방 거지가 알면 더 빨라져요.`;
+  else info = `협객은 지금 ${S.hero.state === "patrol" ? "객잔 주변을 순찰 중" : "뭔가 눈치챈 듯"}이에요. 비무를 신청하면 평판을 겨룰 수 있죠.`;
+  toast(`🗞 점소이의 정보 (10냥): ${info}`, 4600);
+}
+
+// ---------- 선택 메뉴 (객잔 거래/의뢰) ----------
+export function showMenu(title, options) {
+  $("menuTitle").textContent = title;
+  const box = $("menuBtns"); box.innerHTML = "";
+  for (const opt of options) {
+    const b = document.createElement("button");
+    b.className = "menuBtn"; b.textContent = opt.label;
+    b.addEventListener("click", () => { hideMenu(); opt.fn(); });
+    box.appendChild(b);
+  }
+  const close = document.createElement("button");
+  close.className = "menuBtn"; close.textContent = "그만둔다";
+  close.addEventListener("click", hideMenu);
+  box.appendChild(close);
+  $("menuOverlay").style.display = "flex";
+}
+export function hideMenu() { $("menuOverlay").style.display = "none"; }
+
+// ---------- 식사/술 (코어 buyMeal 미러) ----------
+export function buyMeal(kind) {
+  const p = S.player;
+  const cost = kind === "meal" ? 15 : 12;
+  if (p.gold < cost) { toast(`금화가 부족하다 (${cost}냥 필요)`); return; }
+  p.gold -= cost; p.meditating = false;
+  if (kind === "meal") {
+    p.satietyUntil = S.gameMin + 6 * 60; // 포만감 6시간(게임 시간)
+    p.hp = Math.min(effMaxHp(), p.hp + 40);
+    toast("🍚 뜨끈한 국밥 한 그릇. 체력 +40, 포만감(최대 체력 +20) 6시간", 3400);
+  } else {
+    p.drunkUntil = S.gameMin + 3 * 60; // 취기 3시간(게임 시간)
+    p.energy = Math.min(100, p.energy + 30);
+    p.hp = Math.min(effMaxHp(), p.hp + 15);
+    toast("🍶 술 한 잔에 내공이 돈다. 경공 에너지 +30, 취기 3시간(이동 흔들림·헛침)", 3400);
+  }
+}
+
+// ---------- 객잔 의뢰 (코어 quests 미러) ----------
+export function acceptQuest(kind) {
+  if (S.quests[kind]) { toast("이미 진행 중인 의뢰다"); return; }
+  S.quests[kind] = { state: "active", opened: false };
+  if (kind === "bandit_hunt") {
+    ensureQuestBandit();
+    toast("📜 도적 토벌 의뢰를 받았다. 도적을 처치하거나 행동불능으로 만들라 (보상 40냥)", 4000);
+  } else {
+    toast("📦 행상인의 보따리를 받았다. 도박장의 사파 왈패에게 전달하라 (보상 40냥)", 4000);
+  }
+}
+export function ensureQuestBandit() {
+  // 행패 이벤트가 끝났거나 도적이 쓰러졌으면, 토벌 대상 도적을 서쪽 외곽에 배치
+  if (S.banditEvent.state === "active" || S.banditEvent.state === "waiting") return;
+  M.bandit.dead = false; M.bandit.downed = false; M.bandit.active = true;
+  M.bandit.hp = M.bandit.maxHp; M.bandit.fleeT = 0;
+  M.bandit.pos.set(-14, 0, 16);
+  M.bandit.mesh.group.visible = true;
+  M.bandit.mesh.group.rotation.z = 0; M.bandit.mesh.group.position.copy(M.bandit.pos);
+}
+export function completeQuest(kind) {
+  const q = S.quests[kind], p = S.player;
+  if (!q) return;
+  S.quests[kind] = null;
+  if (kind === "bandit_hunt") {
+    p.gold += 40;
+    p.standing = clampStanding(p.standing + 8);
+    addLedger("waiter", "player", "gratitude", 15, "도적 토벌 의뢰 해결");
+    toast("📜 도적 토벌 완료! 보상 40냥, 평판 +8", 4000);
+  } else if (q.opened) {
+    p.gold += 10;
+    addLedger("sapa1", "player", "grudge", 10, "보따리가 열려 있었다");
+    toast("📦 보따리를 전달했지만, 열린 흔적을 들켰다. 보상 10냥뿐…", 4000);
+  } else {
+    p.gold += 40;
+    p.credit = Math.min(100, p.credit + 5);
+    addLedger("sapa1", "player", "gratitude", 10, "물건을 무사히 전달받음");
+    toast("📦 배달 완료! 보상 40냥, 신용 +5", 4000);
+  }
+  checkTitleChange();
+}
+export function abandonQuest(kind) {
+  if (!S.quests[kind]) return;
+  S.quests[kind] = null;
+  S.player.credit = Math.max(0, S.player.credit - 5);
+  addLedger(kind === "bandit_hunt" ? "waiter" : "merchant", "player", "grudge", 5, "의뢰를 저버림");
+  toast("의뢰를 포기했다. 신용 -5", 3200);
+}
+export function openParcel() {
+  const q = S.quests.delivery;
+  if (!q || q.opened) return;
+  q.opened = true;
+  S.player.gold += 30;
+  S.player.credit = Math.max(0, S.player.credit - 8);
+  toast("📦 보따리를 열어 내용물을 챙겼다. 금화 +30냥, 신용 -8. 전달 보상은 줄 것이다", 4000);
+}
+export let questPanelKey = "";
+export function updateQuestPanel() {
+  const key = `${S.quests.bandit_hunt ? 1 : 0}${S.quests.delivery ? (S.quests.delivery.opened ? 2 : 1) : 0}`;
+  if (key === questPanelKey) return;
+  questPanelKey = key;
+  const panel = $("questPanel"); panel.innerHTML = "";
+  const add = (label, fn) => {
+    const b = document.createElement("button");
+    b.className = "questBtn"; b.textContent = label;
+    b.addEventListener("click", fn);
+    panel.appendChild(b);
+  };
+  if (S.quests.delivery && !S.quests.delivery.opened) add("📦 보따리 열기", openParcel);
+  if (S.quests.bandit_hunt) add("토벌 의뢰 포기", () => abandonQuest("bandit_hunt"));
+  if (S.quests.delivery) add("배달 의뢰 포기", () => abandonQuest("delivery"));
+  panel.style.display = panel.children.length ? "flex" : "none";
+}
+
+export function tryInteract() {
+  const p = S.player, c = S.chest;
+  if (p.downed) return;
+  // 행동불능 NPC 확인 사살 (별도 상호작용, 최대 대가)
+  for (const n of S.npcs) {
+    if (n.active && n.downed && !n.dead && n.pos.distanceTo(p.pos) < 2.4) {
+      n.dead = true; n.downed = false; n.mesh.group.visible = false;
+      if (isVillain(n)) {
+        // 악당 확인 사살: 대폭 완화. 다만 연줄의 원한은 남는다.
+        p.standing = clampStanding(p.standing - VILLAIN_EXECUTE_LOSS);
+        p.heat += 5;
+        addLedger(n.id, "player", "grudge", 30, "토벌 중 살해");
+        if (S.quests.bandit_hunt && n === M.bandit) completeQuest("bandit_hunt");
+        toast(`☠ 악당 ${n.name}을(를) 처치했다. 토벌이라 평판 -${VILLAIN_EXECUTE_LOSS}뿐이지만, 연줄의 원한은 남는다`, 4400);
+      } else {
+        p.standing = clampStanding(p.standing - CRIME_STANDING.KILLING);
+        p.credit = Math.max(0, p.credit - 5);
+        p.heat += CRIME_HEAT.KILLING;
+        addLedger(n.id, "player", "grudge", 60, "살해");
+        const tr = leaveTrace("KILLING", n.pos.x, n.pos.z, true);
+        tr.clarity = 0.95; // 결정적 무공 흔적
+        if (n === M.hero) S.hero.state = "dead";
+        toast(`☠ ${n.name}을(를) 확인 사살했다. 영구 사망, 평판 -${CRIME_STANDING.KILLING}. 은원은 반드시 돌아온다`, 4400);
+      }
+      checkTitleChange();
+      return;
+    }
+  }
+  if (c && Math.hypot(c.x - p.pos.x, c.z - p.pos.z) < 2.0 && p.pos.y < 1.6) {
+    if (c.looted) { toast("상자가 비어 있다"); return; }
+    c.looted = true; c.refillT = 35; c.lid.rotation.x = -0.9; c.lid.position.z = -0.3;
+    p.gold += 50;
+    toast("금화 50냥을 챙겼다!");
+    commitCrime("THEFT");
+    return;
+  }
+
+  // 역참·길목 표지 상호작용: 말 대여/반납 (그냥 가면 도보, 말을 빌리면 빠르다)
+  if (!S.wilderness && nearTravelPoint()) {
+    const nearNpc = S.npcs.some((n) => n.active && !n.dead && !n.downed && n.pos.distanceTo(p.pos) < 2.4);
+    if (!nearNpc) {
+      const opts = [];
+      if (!S.horse.rented) opts.push({ label: `🐎 말 빌리기 (${HORSE_RENT_COST}냥, 이동 속도 2.6배)`, fn: () => {
+        if (p.gold < HORSE_RENT_COST) { toast(`역참지기: “말값 ${HORSE_RENT_COST}냥이 없으면 빌려줄 수 없소.” (금화 부족)`); return; }
+        p.gold -= HORSE_RENT_COST; S.horse.rented = true; S.horse.mounted = true; p.meditating = false;
+        toast("🐎 말을 빌려 탔다. 거점 경계를 걸어 나가면 야외 길이 이어진다. 내리려면 상호작용(E)", 4200);
+      }});
+      if (S.horse.rented && !S.horse.mounted) opts.push({ label: "🐎 말에 다시 타기", fn: () => {
+        S.horse.mounted = true; p.meditating = false; toast("🐎 말에 올랐다"); } });
+      if (S.horse.mounted) opts.push({ label: "말에서 내리기", fn: () => {
+        S.horse.mounted = false; toast("말에서 내렸다. 말은 곁에 있다 (상호작용으로 다시 타기)"); } });
+      if (S.horse.rented) opts.push({ label: "역참에 말 반납하기", fn: () => {
+        S.horse.rented = false; S.horse.mounted = false; toast("역참에 말을 반납했다"); } });
+      opts.push({ label: "🧭 길 안내 듣기 (가까운 거점 방향)", fn: () => {
+        const pw = playerWorldPos();
+        const near = nearestHubs(pw.x, pw.z, 3).filter((h) => h.id !== S.locationId);
+        toast("역참지기: “" + near.map((h) => `${h.name} 약 ${Math.round(h.dist)}m`).join(", ") +
+          ". 경계를 그 방향으로 걸어 나가면 닿소. 지도(M)와 나침반을 보시오.”", 5200);
+      }});
+      showMenu("역참·길목 — 말을 빌리면 빠르고, 그냥 가면 걸어간다", opts);
+      return;
+    }
+  }
+  for (const n of S.npcs) {
+    if (!n.active || n.dead || n.downed || n.pos.distanceTo(p.pos) >= 2.4) continue;
+    const grat = S.ledger.find((e) => e.subject === n.id && e.kind === "gratitude" && !e.settled);
+    const opts = [];
+    if (S.accusation && (n.id === "innkeeper" || n === M.hero || n.role === "martial"))
+      opts.push({ label: "📜 지목 소명하기", fn: () => vindicate() });
+    if (n.id === "innkeeper" && S.debt > 0)
+      opts.push({ label: `💰 배상하기 (${Math.min(20, S.debt)}냥, 빚 ${S.debt}냥)`, fn: () => {
+        const pay = Math.min(20, S.debt);
+        if (p.gold < pay) { toast(`객잔 주인: “배상금 ${pay}냥이 없으면 얘기가 안 되오.” (금화 부족)`); return; }
+        p.gold -= pay; S.debt -= pay;
+        p.standing = clampStanding(p.standing + 8);
+        p.credit = Math.min(100, p.credit + 2);
+        p.heat = Math.max(0, p.heat - 10);
+        M.innkeeper.disposition = Math.min(100, M.innkeeper.disposition + 15);
+        addLedger("innkeeper", "player", "gratitude", 10, "배상받음");
+        toast(`💰 ${pay}냥 배상했다. 평판 +8, 신용 +2${S.debt > 0 ? ` (남은 빚 ${S.debt}냥)` : " — 빚 청산!"}`);
+        checkTitleChange();
+      }});
+    if (n.id === "waiter") {
+      opts.push({ label: "🗞 정보 거래 (10냥)", fn: () => buyInfo() });
+      if (!S.quests.bandit_hunt)
+        opts.push({ label: "📜 도적 토벌 의뢰 받기 (보상 40냥)", fn: () => acceptQuest("bandit_hunt") });
+    }
+    if (n.id === "merchant" && !S.quests.delivery)
+      opts.push({ label: "📦 보따리 배달 의뢰 받기 (보상 40냥)", fn: () => acceptQuest("delivery") });
+    if (n.id === "sapa1" && S.quests.delivery)
+      opts.push({ label: "📦 보따리 전달하기", fn: () => completeQuest("delivery") });
+    if (n.id === "innkeeper" || n.id === "waiter" || n.name.includes("점소이")) {
+      opts.push({ label: "🍚 식사 (15냥, 체력+40·포만감)", fn: () => buyMeal("meal") });
+      opts.push({ label: "🍶 술 (12냥, 내공+·취기)", fn: () => buyMeal("wine") });
+    }
+    if (grat && n.id === "merchant")
+      opts.push({ label: "은혜 갚음을 받는다", fn: () => {
+        grat.settled = true; p.gold += 25;
+        toast(`행상인: “그때 은혜를 잊지 않았소, ${titleFor(p.standing)}. 이거 받으시오.” 금화 +25냥`, 4000);
+      }});
+    if (grat && n.id === "innkeeper" && p.hp < effMaxHp())
+      opts.push({ label: "은혜의 국밥을 받는다 (체력 +40)", fn: () => {
+        grat.settled = true; p.hp = Math.min(effMaxHp(), p.hp + 40);
+        toast("객잔 주인: “배상해 준 정이 있으니, 뜨끈한 국밥 한 그릇 하시오.” 체력 +40", 4000);
+      }});
+    if (n === M.hero || n.role === "sapa" || n.role === "martial")
+      opts.push({ label: "⚔ 비무 신청", fn: () => startDuel(n) });
+    opts.push({ label: "말을 건다", fn: () => toast(`${n.name}: “${npcLine(n)}”`, 3400) });
+    if (opts.length === 1) { opts[0].fn(); return; }
+    showMenu(`${n.name}: “${npcLine(n)}”`, opts);
+    return;
+  }
+  if (S.horse.rented) { // 대상이 없으면 말에서 내리기/다시 타기
+    S.horse.mounted = !S.horse.mounted;
+    if (S.horse.mounted) p.meditating = false;
+    toast(S.horse.mounted ? "🐎 말에 올랐다" : "말에서 내렸다");
+    return;
+  }
+  toast("상호작용할 대상이 없다 (역참 표지 근처에서는 말 대여)");
+}
+export function toggleDisguise() {
+  const p = S.player;
+  p.disguised = !p.disguised;
+  updateSatgat();
+  toast(p.disguised ? "삿갓을 눌러썼다. 알아보기 어려워진다" : "삿갓을 벗었다");
+}
+export function resolveBanditEvent(intervened) {
+  const ev = S.banditEvent, p = S.player;
+  if (ev.state !== "active") return;
+  ev.state = "done";
+  M.bandit.fleeT = 8; // 도적은 달아난다
+  if (intervened) {
+    p.standing = clampStanding(p.standing + 15);
+    M.merchant.disposition = Math.min(100, M.merchant.disposition + 30);
+    addLedger("merchant", "player", "gratitude", 30, "도적에게서 구해줌");
+    toast(`⚔ 도적을 물리쳤다! 행상인: “고맙소, ${titleFor(p.standing)}!” 평판 +15 (행상인에게 말 걸면 은혜를 갚는다)`, 4000);
+  } else if (S.faction === "jeongpa") {
+    p.standing = clampStanding(p.standing - 10);
+    toast("…행상인의 비명을 뒤로하고 지나쳤다. 정파의 이름이 부끄럽다. 평판 -10", 3600);
+  } else {
+    toast("행상인이 도적에게 털렸다. 강호는 원래 그런 곳이다", 3000);
+  }
+  checkTitleChange();
+}

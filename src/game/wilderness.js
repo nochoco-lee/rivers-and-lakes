@@ -1,0 +1,503 @@
+// wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { clampStanding } from "./rules.js";
+import { GAME_MIN_PER_METER, GEOGRAPHY, HUB_ARRIVAL_RADIUS, HUB_PREVIEW_DROP_RADIUS, HUB_PREVIEW_RADIUS, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
+import { M, S, checkTitleChange } from "./state.js";
+import { box, cyl, label, mat, scene } from "./scene.js";
+import { addCollider, colliders, platforms, ramps } from "./physics.js";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js";
+import { toast, updateHud } from "./ui.js";
+import { addLedger } from "./systems.js";
+import { showMenu } from "./actions.js";
+
+// ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
+// 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
+// 거점 경계를 나가면 축약 월드 좌표 위 야외 구간으로 전환되고, 지형은 실제
+// 지리 골격(geography)으로 판정해 청크 단위로 절차 생성·언로드한다.
+// 역참에서 말을 빌리면 빠르고, 그냥 가면 도보/경공 속도다.
+export const TERRAIN_PALETTE = {
+  plain:    { ground: 0x7fae56, road: 0xcbb98a, leaf: 0x4e8a44, fog: null },
+  mountain: { ground: 0x6f9a52, road: 0xb8a888, leaf: 0x2e6a44, fog: null },
+  water:    { ground: 0x86a85e, road: 0xcbb98a, leaf: 0x4e9a5e, fog: null },
+  jungle:   { ground: 0x3e6a3a, road: 0x8a7a5a, leaf: 0x2e7a3e, fog: 0x4a7a4a },
+  snow:     { ground: 0xe8f0f4, road: 0xd4e4ee, leaf: 0xdce8e4, fog: 0xcfe0ec },
+  desert:   { ground: 0xd8bc82, road: 0xe4d0a0, leaf: 0x8a9a5a, fog: 0xe0d0a8 },
+};
+export const TERRAIN_NAME = { plain: "평야", mountain: "산길", water: "수향", jungle: "밀림", snow: "설원", desert: "사막" };
+export const CHUNK = 36, CHUNK_RADIUS = 2; // 36m 타일, 플레이어 주변 5x5만 렌더링
+export let wildChunks = new Map(); // "cx,cz" -> {group, colliders:[...]}
+export let hubPreviews = new Map(); // 거점 id -> {group} 야외에서 미리 보이는 거점 실루엣
+export function hashRand(cx, cz, salt) { // 결정적 절차 생성 (같은 청크는 같은 풍경)
+  let seed = (cx * 374761393 + cz * 668265263 + salt * 2246822519) >>> 0;
+  return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+}
+export function buildWildChunk(cx, cz, ctx = null) {
+  // ctx: 거점 외곽 서라운드용 {worldX0, worldZ0, parent, visualOnly, groundY}.
+  // 없으면 야외 스트리밍 청크. 같은 월드 청크 좌표+결정적 해시라
+  // 거점 안에서 보던 외곽 풍경과 경계를 나간 뒤 야외 풍경이 같은 자리에서 이어진다.
+  const originX = ctx ? ctx.worldX0 : S.wilderness.worldX0;
+  const originZ = ctx ? ctx.worldZ0 : S.wilderness.worldZ0;
+  const gy = ctx && ctx.groundY ? ctx.groundY : 0; // 서라운드는 거점 지면 아래 살짝 깔아 z-파이팅 방지
+  const centerWorldX = cx * CHUNK + CHUNK / 2, centerWorldZ = cz * CHUNK + CHUNK / 2;
+  const info = terrainAtWorld(centerWorldX, centerWorldZ);
+  const pal = TERRAIN_PALETTE[info.terrain];
+  const group = new THREE.Group();
+  (ctx && ctx.parent ? ctx.parent : M.chunkGroup).add(group);
+  const savedChunk = M.chunkGroup; M.chunkGroup = group; // box/cyl/tree 등이 이 청크에 붙게
+  const collBefore = colliders.length;
+  const platBefore = platforms.length;
+  // 로컬 좌표: 월드 좌표에서 원점(worldX0/worldZ0)을 뺀 값. 플레이어 로컬 pos와 일치.
+  const lx = centerWorldX - originX, lz = centerWorldZ - originZ;
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(CHUNK + 0.4, CHUNK + 0.4), mat(pal.ground));
+  g.rotation.x = -Math.PI / 2; g.position.set(lx, gy, lz); g.receiveShadow = true; group.add(g);
+  const rand = hashRand(cx, cz, 7);
+  // 거점 프리뷰가 서는 자리(반경 40m)에는 소품을 심지 않는다 (건물 안에 나무/바위가 박히지 않게)
+  const nearHub = GEOGRAPHY.hubs.some((h) => {
+    const hw = worldFromLonLat(h.lon, h.lat);
+    return Math.hypot(hw.x - centerWorldX, hw.z - centerWorldZ) < 40;
+  });
+  const insideHubArea = (x, z) => GEOGRAPHY.hubs.some((h) => {
+    const hw = worldFromLonLat(h.lon, h.lat);
+    return Math.hypot(hw.x - (x + originX), hw.z - (z + originZ)) < 34;
+  });
+  // 길: 거점 간 길 그래프 직선에 가까운 청크에는 관도를 깐다 (방향을 따라가기 쉽게)
+  for (const r of WORLD_ROUTES) {
+    const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
+    if (distToSeg(centerWorldX, centerWorldZ, a.x, a.z, b.x, b.z) < CHUNK * 0.72) {
+      const ang = Math.atan2(b.x - a.x, b.z - a.z);
+      const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, gy + 0.035, lz);
+      road.rotation.y = ang; road.castShadow = false;
+      break;
+    }
+  }
+  // 강: 하천 폴리라인(위경도→월드)에 가까운 청크에는 물줄기를 깐다
+  for (const river of nearHub ? [] : GEOGRAPHY.rivers) { // 거점 자리의 물은 프리뷰가 그린다
+    const pts = river.points.map(([lon, lat]) => worldFromLonLat(lon, lat));
+    let near = false;
+    for (let i = 0; i < pts.length - 1 && !near; i++)
+      near = distToSeg(centerWorldX, centerWorldZ, pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z) < CHUNK * 0.6;
+    if (near) {
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(9, CHUNK + 2), mat(0x3e6a8a));
+      water.rotation.x = -Math.PI / 2; water.position.set(lx + 11, gy + 0.05, lz); group.add(water);
+      break;
+    }
+  }
+  // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
+  const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
+  for (let i = 0; i < props; i++) {
+    const x = lx + (rand() - 0.5) * (CHUNK - 4), z = lz + (rand() - 0.5) * (CHUNK - 4), r = rand();
+    if (insideHubArea(x, z)) continue; // 거점 씬 건물과 겹치는 자리에는 심지 않는다
+    if (info.terrain === "mountain" && r < 0.3) {
+      const s2 = 4 + rand() * 6;
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(s2, s2 * 1.9, 7), mat(0x8a8a90));
+      peak.position.set(x, gy + s2 * 0.8, z); peak.castShadow = true; group.add(peak);
+      addCollider(x, z, s2 * 0.9, s2 * 0.9, s2 * 1.6);
+    } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, gy, true);
+    else if (info.terrain === "jungle" && r < 0.8) tree(x, z, gy, pal.leaf);
+    else if (info.terrain === "desert" && r < 0.5) rockAt(x, z, gy, 0.8 + rand(), 0xc8a878);
+    else if (info.terrain === "water" && r < 0.3) bamboo(x, z, gy);
+    else if (r < 0.5) tree(x, z, gy, pal.leaf);
+    else if (r < 0.68) pineAt(x, z, gy);
+    else if (r < 0.85) rockAt(x, z, gy, 0.8 + rand() * 0.9);
+    else lanternAt(x, z, gy);
+  }
+  // 길가 객잔/폐사찰 (탐색 포인트, 드물게)
+  if (!nearHub && rand() < 0.06 && info.terrain !== "desert" && info.terrain !== "snow")
+    building(lx - 10, lz, 7, 5, 3.2, gy, 0xe8dcc0, 0x4a4a55, rand() < 0.5 ? "길가 객잔" : "폐사찰");
+  const myColliders = colliders.splice(collBefore); // 청크 언로드 시 함께 제거
+  const myPlatforms = platforms.splice(platBefore);
+  M.chunkGroup = savedChunk;
+  // 서라운드(visualOnly)는 충돌을 등록하지 않는다. 경계를 나가면 야외 청크가
+  // 같은 자리에서 충돌 포함해 다시 구성된다.
+  return { group, colliders: ctx && ctx.visualOnly ? [] : myColliders,
+    platforms: ctx && ctx.visualOnly ? [] : myPlatforms, terrain: info.terrain };
+}
+
+// ---------- 거점 외곽 서라운드 (2026-12-27 피드백) ----------
+// "거점 안에서 외곽쪽으로 갈때도 외곽이 없다가 갑자기 나타나"
+// 거점 씬 안에 있을 때도 경계 밖 야외 지형·소품을 일정 거리까지 렌더링해,
+// 외곽으로 걸어 나갈 때 풍경이 이어지게 한다. 야외→거점 프리뷰의 반대 방향.
+// 같은 월드 청크 좌표·결정적 해시로 만들어 경계 전환 시 같은 풍경이 이어진다.
+export let surroundGroup = null;
+export let surroundChunks = new Map(); // "cx,cz" -> chunk (시각 전용, 충돌 없음)
+export let surroundInfo = null; // {hubId, chunks, previews} 검증/디버그용
+export const SURROUND_CHUNK_RADIUS = 3; // 36m 타일 7x7 (거점 중심 ±~126m)
+export function disposeSurroundings() {
+  if (surroundGroup) disposeChunk(surroundGroup);
+  surroundGroup = null;
+  surroundChunks = new Map();
+  surroundInfo = null;
+}
+export function buildHubSurroundings(loc) {
+  disposeSurroundings();
+  const hub = hubWorldPos(loc.id);
+  if (!hub) return;
+  surroundGroup = new THREE.Group();
+  surroundGroup.userData.hubSurroundings = loc.id;
+  scene.add(surroundGroup);
+  const pcx = Math.floor(hub.x / CHUNK), pcz = Math.floor(hub.z / CHUNK);
+  const ctx = { worldX0: hub.x, worldZ0: hub.z, parent: surroundGroup,
+    visualOnly: true, groundY: -0.06 };
+  for (let dx = -SURROUND_CHUNK_RADIUS; dx <= SURROUND_CHUNK_RADIUS; dx++)
+    for (let dz = -SURROUND_CHUNK_RADIUS; dz <= SURROUND_CHUNK_RADIUS; dz++) {
+      const cx = pcx + dx, cz = pcz + dz;
+      surroundChunks.set(cx + "," + cz, buildWildChunk(cx, cz, ctx));
+    }
+  // 가까운 이웃 거점은 프리뷰 실루엣으로 미리 보인다 (예: 낙양에서 개방 분타)
+  let previews = 0;
+  for (const h of GEOGRAPHY.hubs) {
+    if (h.id === loc.id) continue;
+    const hw = worldFromLonLat(h.lon, h.lat);
+    const dist = Math.hypot(hw.x - hub.x, hw.z - hub.z);
+    if (dist > HUB_PREVIEW_RADIUS) continue;
+    const other = locationById(h.id);
+    if (!other) continue;
+    const group = buildHubPreview(other);
+    group.position.set(hw.x - hub.x, 0, hw.z - hub.z);
+    surroundGroup.add(group);
+    previews++;
+  }
+  surroundInfo = { hubId: loc.id, chunks: surroundChunks.size, previews };
+}
+export function updateWildChunks() { // 플레이어 주변 청크만 로드, 먼 청크는 언로드 (스트리밍)
+  const w = S.wilderness;
+  if (!w) return;
+  const pcx = Math.floor(w.worldX / CHUNK), pcz = Math.floor(w.worldZ / CHUNK);
+  if (w.chunkCx === pcx && w.chunkCz === pcz && wildChunks.size) return; // 같은 청크 집합이면 유지
+  w.chunkCx = pcx; w.chunkCz = pcz;
+  const wanted = new Set();
+  for (let dx = -CHUNK_RADIUS; dx <= CHUNK_RADIUS; dx++)
+    for (let dz = -CHUNK_RADIUS; dz <= CHUNK_RADIUS; dz++) {
+      const cx = pcx + dx, cz = pcz + dz, key = cx + "," + cz;
+      wanted.add(key);
+      if (!wildChunks.has(key)) wildChunks.set(key, buildWildChunk(cx, cz));
+    }
+  for (const [key, ch] of [...wildChunks]) {
+    if (wanted.has(key)) continue;
+    disposeChunk(ch.group);
+    wildChunks.delete(key);
+  }
+  // 충돌/플랫폼은 살아 있는 청크 것만
+  colliders.length = 0; platforms.length = 0;
+  for (const ch of wildChunks.values()) {
+    colliders.push(...ch.colliders);
+    if (ch.platforms) platforms.push(...ch.platforms);
+  }
+  collectOccluders();
+}
+
+// ---------- 거점 프리뷰 (일정 거리부터 실루엣 렌더링) ----------
+// 도착 반경(30m)에서 갑자기 거점 씬이 나타나지 않도록, HUB_PREVIEW_RADIUS(190m)
+// 이내에 들어오면 거점 주요 건물을 야외 월드의 실제 위치·방향에 실루엣으로 세운다.
+// 안개(fog far 260) 속에서 서서히 드러나고, 도착하면 접근 오프셋 그대로 스폰해 이어진다.
+export function previewBox(g, w, h, d, c, x, y, z) {
+  const m = box(w, h, d, c, x, y, z, g); m.castShadow = false; return m;
+}
+export function previewBuilding(g, x, z, w, d, h, baseY, wallC, roofC) {
+  previewBox(g, w, h, d, wallC, x, baseY + h / 2, z);
+  const slabD = d / 2 + 0.7;
+  const r1 = previewBox(g, w + 0.8, 0.18, slabD, roofC, x, baseY + h + 0.42, z - d / 4);
+  r1.rotation.x = 0.42;
+  const r2 = previewBox(g, w + 0.8, 0.18, slabD, roofC, x, baseY + h + 0.42, z + d / 4);
+  r2.rotation.x = -0.42;
+}
+export function previewTree(g, x, z, baseY, leafC, s = 1) {
+  const trunk = cyl(0.22 * s, 0.3 * s, 2.2 * s, WOOD, x, baseY + 1.1 * s, z, g);
+  trunk.castShadow = false;
+  const c = new THREE.Mesh(new THREE.SphereGeometry(1.8 * s, 8, 6), mat(leafC));
+  c.position.set(x, baseY + 3.4 * s, z); g.add(c);
+}
+export function previewPeak(g, x, z, s, c) {
+  const peak = new THREE.Mesh(new THREE.ConeGeometry(s, s * 1.9, 7), mat(c));
+  peak.position.set(x, s * 0.8, z); g.add(peak);
+}
+export function buildHubPreview(loc) {
+  const g = new THREE.Group();
+  g.userData.hubPreview = loc.id;
+  const groundC = { inn: 0x7fae56, mountain_sect: 0x6f9a52, magyo_fortress: 0x5e6a58,
+    city: 0x86a85e, alley_city: 0x6a6258, dock: 0x7a9a5e, bandit_stockade: 0x6f9a52,
+    beggar_hq: 0x8a9a62, jungle: 0x3e6a3a, ice_palace: 0xe8f0f4 }[loc.template] || 0x7fae56;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(36, 28), mat(groundC));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = -0.04; g.add(disc);
+  let labelY = 15;
+  switch (loc.template) {
+    case "inn":
+      previewBuilding(g, 0, -8, 14, 10, 3.6, 0, 0xe8dcc0, 0x4a4a55);
+      previewBuilding(g, -14, 3, 6, 5, 3, 0, 0xdfd0b4, 0x4a4a55);
+      previewBuilding(g, 16, 6, 7, 6, 3.2, 0, 0x6a5548, 0x3d2f3a); // 도박장 쪽
+      previewBox(g, 22, 1.1, 0.35, 0x9a8a72, 0, 0.55, 7);
+      previewTree(g, -10, -14, 0, 0x4e8a44); previewTree(g, 11, -13, 0, 0x4e8a44);
+      previewTree(g, -17, 10, 0, 0x4e8a44); previewTree(g, 18, 13, 0, 0x4e8a44);
+      break;
+    case "mountain_sect": case "magyo_fortress": {
+      const magyo = loc.template === "magyo_fortress";
+      const [wallC, roofC, leafC] = magyo ? [0x4a4048, 0x2a222c, 0x3a4a3e]
+        : SECT_PALETTE[loc.id] || [0xe0d8c8, 0x5a6a7a, 0x5a7a4a];
+      const rockC = magyo ? 0x55505c : 0x8a8a90;
+      for (const [cz, d, h] of [[-22, 12, 12], [-8, 6, 9], [3, 6, 6], [14, 6, 3]]) {
+        previewBox(g, 34, h, d, rockC, 0, h / 2, cz);
+        previewBox(g, 34, 0.18, d, groundC, 0, h + 0.05, cz);
+      }
+      previewBuilding(g, 0, -24.5, 11, 6, 4.2, 12.14, wallC, roofC);
+      previewBuilding(g, -11, -20, 6, 5, 3.2, 12.14, wallC, roofC);
+      previewBuilding(g, 11, -20, 6, 5, 3.2, 12.14, wallC, roofC);
+      previewBox(g, 0.5, 4.2, 0.5, magyo ? 0x8a2a2a : 0xa03a2a, -2.6, 3.14 + 2.1, 20); // 산문
+      previewBox(g, 0.5, 4.2, 0.5, magyo ? 0x8a2a2a : 0xa03a2a, 2.6, 3.14 + 2.1, 20);
+      previewBox(g, 7.2, 0.5, 0.7, 0x4a4a55, 0, 3.14 + 4.35, 20);
+      previewPeak(g, -24, -20, 9, rockC); previewPeak(g, 24, -16, 11, rockC);
+      previewPeak(g, -25, -2, 7, rockC); previewPeak(g, 25, 6, 8, rockC);
+      previewTree(g, -14, -17, 12.14, leafC); previewTree(g, 14, -17, 12.14, leafC);
+      labelY = 23;
+      break;
+    }
+    case "city": {
+      const wallC = 0x9a8a76;
+      previewBox(g, 50, 4.5, 1.2, wallC, 0, 2.25, -22);
+      previewBox(g, 21, 4.5, 1.2, wallC, -14.5, 2.25, 20);
+      previewBox(g, 21, 4.5, 1.2, wallC, 14.5, 2.25, 20);
+      previewBox(g, 1.2, 4.5, 43, wallC, -25, 2.25, -1);
+      previewBox(g, 1.2, 4.5, 43, wallC, 25, 2.25, -1);
+      previewBuilding(g, 0, 20, 7, 3, 6, 0, 0xa89880, 0x4a4a55); // 남문 문루
+      previewBuilding(g, 0, -17, 12, 6, 4.5, 0, 0xe4d8bc, 0x6a4a3a); // 관아
+      for (const bx of [-13, 13]) for (const bz of [-13, -5, 3, 11])
+        previewBuilding(g, bx, bz, 8, 6, 3.8, 0, 0xe8dcc0, 0x4a4a55);
+      for (const [x, z] of [[-25, -22], [25, -22], [-25, 20], [25, 20]])
+        previewBuilding(g, x, z, 4, 4, 6, 0, 0xa89880, 0x4a4a55); // 성루
+      break;
+    }
+    case "alley_city":
+      for (const bz of [-9, 9]) for (const bx of [-16, -6, 4, 14])
+        previewBuilding(g, bx, bz, 8, 6, 4, 0, 0x6a5548, 0x3d2f3a);
+      for (const [x, z] of [[-12, -4], [-2, 4], [8, -4], [16, 4]]) {
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), mat(0xc23a2a));
+        lamp.position.set(x, 2.6, z); g.add(lamp);
+      }
+      break;
+    case "dock": {
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(44, 80), mat(0x3e6a8a));
+      water.rotation.x = -Math.PI / 2; water.position.set(24, 0.02, 0); g.add(water);
+      previewBox(g, 18, 0.35, 4.5, 0x9a7a52, 6, 0.35, 0);
+      previewBuilding(g, -14, -8, 7, 5, 3.2, 0, 0x8a7358, 0x5a4632);
+      previewBuilding(g, -15, 4, 6, 5, 3, 0, 0x9a8266, 0x5a4632);
+      for (const [x, z] of [[16, -6], [19, 7], [14, 14]]) {
+        previewBox(g, 5.5, 1, 2, 0x7a5230, x, 0.45, z);
+        previewBox(g, 0.12, 4.2, 0.12, 0x5f4630, x, 2.6, z);
+        previewBox(g, 0.08, 2.6, 2.2, 0xe8dcc0, x, 2.9, z);
+      }
+      break;
+    }
+    case "bandit_stockade":
+      previewBox(g, 36, 4, 18, 0x8a8a7a, 0, 2, -16);
+      previewBox(g, 13, 3.4, 0.4, 0x6a4f30, -10.5, 4.14 + 1.7, -7.2);
+      previewBox(g, 13, 3.4, 0.4, 0x6a4f30, 10.5, 4.14 + 1.7, -7.2);
+      previewBox(g, 35, 3.4, 0.4, 0x6a4f30, 0, 4.14 + 1.7, -24.8);
+      previewBuilding(g, 0, -20, 10, 6, 3.8, 4.14, 0x8a7358, 0x5a4632);
+      previewBuilding(g, -11, -14, 6, 5, 3, 4.14, 0x9a8266, 0x5a4632);
+      previewBuilding(g, 11, -14, 6, 5, 3, 4.14, 0x9a8266, 0x5a4632);
+      for (const x of [-15, 15]) previewBox(g, 2.6, 6.2, 2.6, 0x8a6a44, x, 4.14 + 3.1, -9);
+      previewTree(g, -14, 8, 0, 0x4e8a44); previewTree(g, 14, 10, 0, 0x4e8a44);
+      break;
+    case "beggar_hq":
+      previewBuilding(g, 0, -14, 12, 7, 4.2, 0, 0xb8a890, 0x6a6258);
+      for (const [x, z] of [[-13, -4], [13, -4], [-13, 8], [13, 8]]) {
+        const hut = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.6, 8), mat(0xa89068));
+        hut.position.set(x, 1.3, z); g.add(hut);
+      }
+      previewTree(g, -19, -12, 0, 0x4e8a44); previewTree(g, 19, -10, 0, 0x4e8a44);
+      break;
+    case "jungle":
+      for (let i = 0; i < 18; i++) {
+        const x = -26 + (i * 37 % 52), z = -26 + (i * 23 % 52);
+        if (Math.abs(x) < 6 && z > -8) continue;
+        previewTree(g, x, z, 0, i % 3 ? 0x2e7a3e : 0x3e9a4a, 1.3);
+      }
+      for (const [x, z] of [[-10, -12], [10, -14], [0, -20]])
+        previewBuilding(g, x, z, 6, 4.5, 2.8, 2.2, 0xa89068, 0x4a6a3a);
+      break;
+    case "ice_palace": {
+      const ice = new THREE.MeshLambertMaterial({ color: 0xa8d4ec, transparent: true, opacity: 0.88 });
+      const palace = new THREE.Mesh(new THREE.BoxGeometry(16, 7, 9), ice);
+      palace.position.set(0, 3.5, -18); g.add(palace);
+      for (const x of [-9, 9]) {
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 10, 8), ice);
+        tower.position.set(x, 5, -18); g.add(tower);
+      }
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(3.4, 6, 8), ice);
+      spire.position.set(0, 10, -18); g.add(spire);
+      previewTree(g, -14, 2, 0, 0xdce8e4); previewTree(g, 15, -2, 0, 0xdce8e4);
+      labelY = 17;
+      break;
+    }
+    default:
+      previewBuilding(g, 0, -8, 12, 7, 4, 0, 0xe8dcc0, 0x4a4a55);
+  }
+  const lb = label(loc.name, "#ffd75e");
+  lb.position.set(0, labelY, 0); lb.scale.set(11, 2.75, 1);
+  lb.material.depthTest = true; // 지형 뒤에서는 가려지게 (랜드마크 이름표)
+  g.add(lb);
+  return g;
+}
+export function updateHubPreviews() { // 일정 거리 이내 거점 실루엣을 야외 월드에 세우고, 멀어지면 치운다
+  const w = S.wilderness;
+  if (!w) return;
+  for (const h of GEOGRAPHY.hubs) {
+    const hw = worldFromLonLat(h.lon, h.lat);
+    const dist = Math.hypot(hw.x - w.worldX, hw.z - w.worldZ);
+    const has = hubPreviews.has(h.id);
+    if (dist <= HUB_PREVIEW_RADIUS && !has) {
+      const loc = locationById(h.id);
+      if (!loc) continue;
+      const group = buildHubPreview(loc);
+      // 야외 로컬 좌표 = 월드 좌표 - 원점(worldX0/worldZ0). 플레이어 로컬 pos와 같은 좌표계라
+      // 거점 씬의 건물 배치(중심 0,0)와 그대로 이어진다.
+      group.position.set(hw.x - w.worldX0, 0, hw.z - w.worldZ0);
+      M.chunkGroup.add(group);
+      hubPreviews.set(h.id, { group });
+    } else if (dist > HUB_PREVIEW_DROP_RADIUS && has) {
+      disposeChunk(hubPreviews.get(h.id).group);
+      hubPreviews.delete(h.id);
+    }
+  }
+}
+export function setWildernessFog(terrain) { // 프리뷰(190m)가 안개 속에서 드러나게 멀리까지 보이게
+  scene.fog.near = terrain === "jungle" ? 25 : 55;
+  scene.fog.far = terrain === "jungle" ? 170 : 260;
+}
+export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 (코어 exitToWilderness 미러)
+  const originId = S.locationId, hub = hubWorldPos(originId);
+  if (!hub) return;
+  const p = S.player;
+  // 위치 연속 전환: 플레이어 로컬 pos를 그대로 두고 야외 원점을 거점 중심으로 잡는다.
+  // 출발 거점 프리뷰가 방금 있던 자리(로컬 0,0)에 그대로 서서, 씬이 갑자기 바뀌지 않는다.
+  const worldX = hub.x + p.pos.x, worldZ = hub.z + p.pos.z;
+  if (M.chunkGroup) { saveChunkState(); disposeChunk(M.chunkGroup); }
+  disposeSurroundings(); // 야외 청크가 같은 월드 좌표·해시로 같은 풍경을 이어받는다
+  colliders.length = 0; platforms.length = 0; ramps.length = 0;
+  S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
+  S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
+  M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
+  S.wilderness = { originId, worldX, worldZ, worldX0: hub.x, worldZ0: hub.z,
+    travelMeters: 0, eventAtMeters: 150 + Math.random() * 140, eventWaiting: false };
+  p.vy = 0; p.meditating = false;
+  S.bounds = { minX: -1e9, maxX: 1e9, minZ: -1e9, maxZ: 1e9 }; // 야외는 경계 없음
+  M.compassLastAt = -1e9;
+  updateWildChunks();
+  updateHubPreviews();
+  setWildernessFog(terrainAtWorld(worldX, worldZ).terrain);
+  const info = terrainAtWorld(worldX, worldZ);
+  const near = nearestHubs(worldX, worldZ, 2).filter((h) => h.id !== originId)[0];
+  toast(`🧭 ${locationById(originId).name}을(를) 나섰다. ${info.regionName} ${TERRAIN_NAME[info.terrain]} 길이 이어진다. ` +
+    `가까운 거점: ${near.name} 약 ${Math.round(near.dist)}m. 그 방향으로 걸어가면 닿는다. (지도 M·나침반 참고)`, 5200);
+  if (S.revenge && S.revenge.state === "fighting") spawnBrother();
+  updateHud();
+}
+export function arriveWilderness(id) { // 거점에 닿음 → 거점 씬 로드 (접근 위치·방향 그대로 이어진다)
+  const w = S.wilderness, hub = hubWorldPos(id);
+  const approachOffset = w && hub ? { x: w.worldX - hub.x, z: w.worldZ - hub.z } : null;
+  S.wilderness = null;
+  wildChunks = new Map();
+  const loc = locationById(id);
+  loadLocation(id, "travel", approachOffset);
+  toast(`🏮 ${loc.name}에 도착했다. ${loc.desc} (역참에서 말 대여/반납, 지도 M)`, 4600);
+  if (S.revenge && S.revenge.state === "coming" && S.gameMin >= S.revenge.dueGameMin) {
+    S.revenge.state = "fighting";
+    spawnBrother();
+    toast("⚔ 복수자가 찾아왔다! “내 형제의 원한을 갚겠다!”", 4000);
+  }
+}
+export function updateWilderness(dx, dz) { // 매 틱 이동 반영: 월드 좌표·게임 시간·사건·도착 (코어 advanceWilderness 미러)
+  const w = S.wilderness;
+  if (!w || w.eventWaiting) return;
+  w.worldX += dx; w.worldZ += dz;
+  const dist = Math.hypot(dx, dz);
+  w.travelMeters += dist;
+  if (dist > 0) advanceGameTime(dist * (S.horse.mounted ? GAME_MIN_PER_METER.horse : GAME_MIN_PER_METER.walk));
+  updateWildChunks();
+  updateHubPreviews(); // 일정 거리(190m) 이내 거점 실루엣이 미리 보인다
+  const info = terrainAtWorld(w.worldX, w.worldZ);
+  S.fogTint = TERRAIN_PALETTE[info.terrain].fog;
+  setWildernessFog(info.terrain);
+  // 길 위 사건: 일정 거리마다 확률 발생
+  if (w.travelMeters >= w.eventAtMeters) {
+    w.eventAtMeters = w.travelMeters + 170 + Math.random() * 160;
+    const kind = rollTravelEvent(24);
+    if (kind) { w.eventWaiting = true; showTravelEvent(kind); return; }
+  }
+  if (w.travelMeters < 25) return; // 막 나왔을 때 즉시 재입장 방지
+  for (const h of GEOGRAPHY.hubs) {
+    // 출발 거점도 같은 규칙: 25m 이상 움직인 뒤 반경 안에 다시 닿으면 재입장한다.
+    // (경계를 나가자마자 위치가 거점 반경 안이라, 이 가드가 없으면 즉시 되돌아간다)
+    const hw = worldFromLonLat(h.lon, h.lat);
+    if (Math.hypot(hw.x - w.worldX, hw.z - w.worldZ) <= HUB_ARRIVAL_RADIUS) {
+      arriveWilderness(h.id);
+      return;
+    }
+  }
+}
+
+export function showTravelEvent(kind) {
+  const p = S.player;
+  const resume = (msg) => {
+    if (msg) toast(msg, 3800);
+    if (S.wilderness) S.wilderness.eventWaiting = false;
+    checkTitleChange();
+  };
+  const spawnBandits = (n) => { // 길 위에서 바로 전투 (도착지까지 따라붙지 않는다)
+    for (let i = 0; i < n; i++) {
+      const amb = makeNpc(`travel_bandit_${i}`, "길목 산적",
+        p.pos.x + (i - 0.5) * 3, p.pos.z - 7 - i * 2,
+        0x3a3a3a, "통행료를 내놔!", "bandit", 0);
+      amb.maxHp = 55; amb.hp = 55; amb.hostileT = 30; amb.aggressor = true;
+    }
+    collectOccluders();
+  };
+  if (kind === "ambush") {
+    showMenu("⚔ 길목 매복! 산적들이 말을 노리고 덤벼든다.", [
+      { label: "말에서 내려 맞서 싸운다", fn: () => {
+          p.standing = clampStanding(p.standing + 3);
+          spawnBandits(2);
+          resume("표행을 지켜내며 길을 뚫기로 했다. 평판 +3. 산적이 덤벼든다!"); } },
+      { label: "통행료 20냥을 낸다", fn: () => {
+          if (p.gold >= 20) { p.gold -= 20; resume("통행료를 내고 무사히 지나갔다. 금화 -20냥"); }
+          else { p.hp = Math.max(1, p.hp - 8); resume("돈이 없어 두들겨 맞고 겨우 빠져나왔다. 체력 -8"); } } },
+      { label: "말을 돌려 달아난다 (반나절 지연)", fn: () => {
+          p.hp = Math.max(1, p.hp - 10); advanceGameTime(12 * 60);
+          p.pos.z += 30; if (S.wilderness) S.wilderness.worldZ += 30;
+          resume("겨우 따돌렸지만 다치고 길이 늦어졌다. 체력 -10, 반나절 지연"); } },
+    ]);
+  } else if (kind === "toll") {
+    showMenu("녹림 산적들이 길목을 막고 통행료를 요구한다.", [
+      { label: "통행료 15냥을 낸다", fn: () => {
+          if (p.gold >= 15) { p.gold -= 15; resume("녹림의 법대로 통행료를 냈다. 금화 -15냥"); }
+          else { advanceGameTime(8 * 60); resume("돈이 없어 한참 실랑이 끝에 풀려났다. 8시간 지연"); } } },
+      { label: "거부하고 싸운다", fn: () => {
+          spawnBandits(2);
+          resume("녹림의 법을 거부했다. 산적이 덤벼든다!"); } },
+      { label: "우회한다 (8시간 지연)", fn: () => {
+          advanceGameTime(8 * 60); p.pos.x += 8;
+          if (S.wilderness) S.wilderness.worldX += 8;
+          resume("산길을 돌아갔다. 8시간 지연"); } },
+    ]);
+  } else { // injured
+    const hurt = makeNpc("travel_injured", "부상당한 행인", p.pos.x + 2, p.pos.z - 5,
+      0x9a7a4a, "도와주시오…", "commoner", 0);
+    hurt.mesh.group.rotation.z = Math.PI / 2; hurt.mesh.group.position.y = 0.3;
+    collectOccluders();
+    showMenu("길가에 부상당한 행인이 쓰러져 있다. 도와달라고 손을 뻗는다.", [
+      { label: "치료해 주고 객잔까지 데려다준다 (6시간 지연)", fn: () => {
+          p.standing = clampStanding(p.standing + 5);
+          addLedger("traveler", "player", "gratitude", 15, "길에서 구해줌");
+          advanceGameTime(6 * 60);
+          hurt.mesh.group.rotation.z = 0; hurt.mesh.group.position.y = 0;
+          resume("행인을 구했다. 평판 +5, 은혜가 기록됐다. 6시간 지연"); } },
+      { label: "지나친다", fn: () => {
+          if (S.faction === "jeongpa") {
+            p.standing = clampStanding(p.standing - 5);
+            resume("…행인을 뒤로하고 지나쳤다. 정파의 이름이 부끄럽다. 평판 -5");
+          } else resume("강호의 길은 원래 험하다. 그대로 지나쳤다."); } },
+    ]);
+  }
+}

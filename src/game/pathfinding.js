@@ -1,0 +1,245 @@
+// pathfinding.js — 격자 A* 길찾기
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { S } from "./state.js";
+import { colliders, groundHeight, platforms, ramps, resolveColliders } from "./physics.js";
+
+// ---------- 시뮬레이션 스텝 (고정 틱) ----------
+
+// ---------- 격자 A* 길찾기 (코어 pathfinding.ts 미러, 2026-12-27) ----------
+// 벽을 직선으로만 쫓아와 걸리던 추격 NPC가, 충돌체 격자(0=이동 가능, 1=벽)에서
+// A* 경로를 찾아 벽을 돌아온다. 낮은 담장(1.1m)은 jump 웨이포인트로 뛰어넘고,
+// 테라스 절벽은 오르지 못하며 경사로로 올라간다.
+export const NAV_CELL_SIZE = 1, NAV_AGENT_RADIUS = 0.42;
+export const NAV_JUMP_HEIGHT = 1.3, NAV_STEP_HEIGHT = 0.55;
+export const NAV_MAX_STEP_UP = 0.65, NAV_MAX_DROP = 5;
+export let navGrid = null, navBuiltTick = -1e9, navSceneKey = "";
+export function navGroundYAt(x, z) {
+  let g = 0;
+  for (const p of platforms) {
+    if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
+    const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
+    const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 &&
+      x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
+    if (p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
+  }
+  for (const r of ramps) {
+    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    const t = r.axis === "z" ? (z - r.minZ) / (r.maxZ - r.minZ)
+                             : (x - r.minX) / (r.maxX - r.minX);
+    g = Math.max(g, r.h0 + (r.h1 - r.h0) * Math.min(1, Math.max(0, t)));
+  }
+  return g;
+}
+export function buildNavGrid() {
+  const b = S.wilderness
+    ? { minX: S.player.pos.x - 45, maxX: S.player.pos.x + 45,
+        minZ: S.player.pos.z - 45, maxZ: S.player.pos.z + 45 }
+    : { minX: S.bounds.minX - 2, maxX: S.bounds.maxX + 2,
+        minZ: S.bounds.minZ - 2, maxZ: S.bounds.maxZ + 2 };
+  const width = Math.max(1, Math.floor((b.maxX - b.minX) / NAV_CELL_SIZE) + 1);
+  const height = Math.max(1, Math.floor((b.maxZ - b.minZ) / NAV_CELL_SIZE) + 1);
+  const grid = { cellSize: NAV_CELL_SIZE, originX: b.minX, originZ: b.minZ, width, height,
+    blocked: new Uint8Array(width * height), jumpable: new Uint8Array(width * height),
+    groundY: new Float32Array(width * height) };
+  for (let cz = 0; cz < height; cz++) for (let cx = 0; cx < width; cx++) {
+    const x = grid.originX + cx * NAV_CELL_SIZE, z = grid.originZ + cz * NAV_CELL_SIZE;
+    const idx = cz * width + cx;
+    const gy = navGroundYAt(x, z);
+    grid.groundY[idx] = gy;
+    let blocked = false, jumpable = false;
+    for (const c of colliders) {
+      if (x < c.minX - NAV_AGENT_RADIUS || x > c.maxX + NAV_AGENT_RADIUS ||
+          z < c.minZ - NAV_AGENT_RADIUS || z > c.maxZ + NAV_AGENT_RADIUS) continue;
+      const rise = c.top - gy;
+      if (rise <= NAV_STEP_HEIGHT) continue;
+      if (rise <= NAV_JUMP_HEIGHT) { jumpable = true; continue; }
+      blocked = true; break;
+    }
+    grid.blocked[idx] = blocked ? 1 : 0;
+    grid.jumpable[idx] = !blocked && jumpable ? 1 : 0;
+  }
+  return grid;
+}
+export function getNavGrid() {
+  const key = S.wilderness ? "wild" : S.locationId;
+  if (!navGrid || navSceneKey !== key || S.tick - navBuiltTick > 15) {
+    navGrid = buildNavGrid();
+    navBuiltTick = S.tick;
+    navSceneKey = key;
+  }
+  return navGrid;
+}
+export function navLineClear(x0, z0, x1, z1, feetY) {
+  const dist = Math.hypot(x1 - x0, z1 - z0);
+  const steps = Math.max(1, Math.ceil(dist / 0.4));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+    for (const c of colliders) {
+      if (feetY >= c.top - NAV_STEP_HEIGHT) continue;
+      if (x > c.minX - NAV_AGENT_RADIUS && x < c.maxX + NAV_AGENT_RADIUS &&
+          z > c.minZ - NAV_AGENT_RADIUS && z < c.maxZ + NAV_AGENT_RADIUS) return false;
+    }
+  }
+  return true;
+}
+export function findPathAStar(grid, start, goal) {
+  const { width, height } = grid;
+  const passable = (cx, cz) => cx >= 0 && cz >= 0 && cx < width && cz < height &&
+    !grid.blocked[cz * width + cx];
+  const cellOf = (x, z) => ({
+    cx: Math.max(0, Math.min(width - 1, Math.round((x - grid.originX) / grid.cellSize))),
+    cz: Math.max(0, Math.min(height - 1, Math.round((z - grid.originZ) / grid.cellSize))),
+  });
+  const nearestPassable = (cx, cz) => {
+    if (passable(cx, cz)) return { cx, cz };
+    for (let r = 1; r <= Math.max(width, height); r++)
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        if (passable(cx + dx, cz + dz)) return { cx: cx + dx, cz: cz + dz };
+      }
+    return null;
+  };
+  const s0 = cellOf(start.x, start.z), g0 = cellOf(goal.x, goal.z);
+  const s = nearestPassable(s0.cx, s0.cz), g = nearestPassable(g0.cx, g0.cz);
+  if (!s || !g) return null;
+  const startIdx = s.cz * width + s.cx, goalIdx = g.cz * width + g.cx;
+  if (startIdx === goalIdx)
+    return [{ x: goal.x, z: goal.z, y: grid.groundY[goalIdx], jump: false }];
+  const size = width * height;
+  const gScore = new Float64Array(size).fill(Infinity);
+  const cameFrom = new Int32Array(size).fill(-1);
+  const closed = new Uint8Array(size);
+  const heapIdx = [], heapF = [];
+  const heapPush = (idx, f) => {
+    heapIdx.push(idx); heapF.push(f);
+    let i = heapIdx.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (heapF[parent] <= heapF[i]) break;
+      [heapIdx[parent], heapIdx[i]] = [heapIdx[i], heapIdx[parent]];
+      [heapF[parent], heapF[i]] = [heapF[i], heapF[parent]];
+      i = parent;
+    }
+  };
+  const heapPop = () => {
+    const top = heapIdx[0];
+    const lastIdx = heapIdx.pop(), lastF = heapF.pop();
+    if (heapIdx.length) {
+      heapIdx[0] = lastIdx; heapF[0] = lastF;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1, r = l + 1;
+        let smallest = i;
+        if (l < heapIdx.length && heapF[l] < heapF[smallest]) smallest = l;
+        if (r < heapIdx.length && heapF[r] < heapF[smallest]) smallest = r;
+        if (smallest === i) break;
+        [heapIdx[smallest], heapIdx[i]] = [heapIdx[i], heapIdx[smallest]];
+        [heapF[smallest], heapF[i]] = [heapF[i], heapF[smallest]];
+        i = smallest;
+      }
+    }
+    return top;
+  };
+  const heuristic = (cx, cz) => {
+    const dx = Math.abs(cx - g.cx), dz = Math.abs(cz - g.cz);
+    return (Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz)) * grid.cellSize;
+  };
+  const DIRS = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],
+    [1,1,Math.SQRT2],[1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2]];
+  gScore[startIdx] = 0;
+  heapPush(startIdx, heuristic(s.cx, s.cz));
+  let found = false;
+  while (heapIdx.length) {
+    const cur = heapPop();
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+    if (cur === goalIdx) { found = true; break; }
+    const cx = cur % width, cz = Math.floor(cur / width);
+    const curY = grid.groundY[cur];
+    for (const [dx, dz, mult] of DIRS) {
+      const nx = cx + dx, nz = cz + dz;
+      if (!passable(nx, nz)) continue;
+      if (dx !== 0 && dz !== 0 && (!passable(cx + dx, cz) || !passable(cx, cz + dz))) continue;
+      const nIdx = nz * width + nx;
+      if (closed[nIdx]) continue;
+      const dy = grid.groundY[nIdx] - curY;
+      if (dy > NAV_MAX_STEP_UP || dy < -NAV_MAX_DROP) continue;
+      let cost = mult * grid.cellSize;
+      if (grid.jumpable[nIdx]) cost += 2.5;
+      if (dy > 0.05) cost += dy * 0.6;
+      const tentative = gScore[cur] + cost;
+      if (tentative < gScore[nIdx]) {
+        gScore[nIdx] = tentative;
+        cameFrom[nIdx] = cur;
+        heapPush(nIdx, tentative + heuristic(nx, nz));
+      }
+    }
+  }
+  if (!found) return null;
+  const cells = [];
+  for (let cur = goalIdx; cur !== -1; cur = cameFrom[cur]) cells.push(cur);
+  cells.reverse();
+  const waypoints = [];
+  for (let i = 1; i < cells.length; i++) {
+    const idx = cells[i], prev = cells[i - 1];
+    const cx = idx % width, cz = Math.floor(idx / width);
+    const px = prev % width, pz = Math.floor(prev / width);
+    const isLast = i === cells.length - 1;
+    const jump = !!grid.jumpable[idx];
+    let dirChanged = isLast;
+    if (!isLast) {
+      const next = cells[i + 1];
+      dirChanged = (next % width) - cx !== cx - px ||
+        Math.floor(next / width) - cz !== cz - pz;
+    }
+    if (dirChanged || jump || grid.jumpable[prev])
+      waypoints.push({ x: grid.originX + cx * grid.cellSize,
+        z: grid.originZ + cz * grid.cellSize, y: grid.groundY[idx], jump });
+  }
+  if (!waypoints.length)
+    waypoints.push({ x: goal.x, z: goal.z, y: grid.groundY[goalIdx], jump: false });
+  else if (g.cx === g0.cx && g.cz === g0.cz) {
+    const last = waypoints[waypoints.length - 1];
+    last.x = goal.x; last.z = goal.z;
+  }
+  return waypoints;
+}
+// NPC를 목표 지점까지 이동: 직선이 뚫렸으면 직행, 막혔으면 A* 경로를 따라간다.
+// jump 웨이포인트에서는 경공으로 뛰어넘는 연출(jumpT)을 한다.
+export function moveNpcToward(n, tx, tz, speed, dt) {
+  const dx = tx - n.pos.x, dz = tz - n.pos.z;
+  const dist = Math.hypot(dx, dz);
+  if (n.jumpT > 0) n.jumpT = Math.max(0, n.jumpT - dt);
+  if (dist < 0.25) { n.path = null; return dist; }
+  let mx = dx, mz = dz;
+  if (!navLineClear(n.pos.x, n.pos.z, tx, tz, n.pos.y)) {
+    const targetMoved = !n.path || Math.hypot(tx - n.pathTx, tz - n.pathTz) > 2.5;
+    n.repathT = (n.repathT || 0) - dt;
+    if (targetMoved || n.repathT <= 0) {
+      n.path = findPathAStar(getNavGrid(), n.pos, { x: tx, z: tz });
+      n.pathI = 0; n.pathTx = tx; n.pathTz = tz; n.repathT = 1.2;
+    }
+    if (n.path && n.path.length) {
+      while (n.pathI < n.path.length - 1 &&
+             Math.hypot(n.path[n.pathI].x - n.pos.x, n.path[n.pathI].z - n.pos.z) < 0.55)
+        n.pathI++;
+      const wp = n.path[Math.min(n.pathI, n.path.length - 1)];
+      mx = wp.x - n.pos.x; mz = wp.z - n.pos.z;
+      if (wp.jump && Math.hypot(mx, mz) < 1.4 && !(n.jumpT > 0)) n.jumpT = 0.45;
+    }
+  } else {
+    n.path = null;
+  }
+  const len = Math.hypot(mx, mz);
+  if (len > 0.05) {
+    n.pos.x += mx / len * speed * dt;
+    n.pos.z += mz / len * speed * dt;
+    resolveColliders(n.pos, NAV_AGENT_RADIUS, n.pos.y + (n.jumpT > 0 ? 1.2 : 0));
+    n.mesh.group.rotation.y = Math.atan2(mx, mz);
+  }
+  const gy = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+  const jumpOffset = n.jumpT > 0 ? Math.sin((0.45 - n.jumpT) / 0.45 * Math.PI) * 1.25 : 0;
+  n.pos.y = gy + jumpOffset;
+  return dist;
+}
+

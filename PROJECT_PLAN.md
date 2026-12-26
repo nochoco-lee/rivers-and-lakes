@@ -265,3 +265,19 @@ Renderer Adapter / UI 3계층 분리. Y-up, 1u=1m, 전방 -Z, glTF(.glb), 바닥
   49청크·이웃 프리뷰·객잔 건물 벽 우회 추격 도달·담장 너머 추격·경계 이탈 시
   청크 좌표계 연속성(25/25 겹침) 검증. 실제 브라우저/폰 플레이 검증은 미실시.
   GitHub 푸시는 메인 에이전트 몫.
+- 2026-12-27 코드 구조화 리팩토링 (사용자 지시): index.html(3,978줄)에 몰려 있던
+  게임 JS 약 3,750줄을 src/game/ 아래 ES module 21개로 분리(rules/data/state/dom/
+  scene/assets/physics/characters/hub/hub-templates/hub-layout/hub-chunk/map/
+  wilderness/ui/systems/input/actions/pathfinding/sim/main). Three.js r149는
+  src/game/vendor/three.min.js로 분리해 classic script로 로드(전역 THREE 유지),
+  index.html은 HTML/CSS+진입점 219줄만 남음. 빌드 단계 없음(Pages 정적 배포 그대로).
+  재할당 전역은 state.js의 M 객체로 명시화, $ 헬퍼는 dom.js로 분리해 순환 초기화
+  문제 회피. 단일 HTML 미리보기는 Pages 주소로 대체, 에셋/레이아웃 fetch 실패
+  폴백은 유지. tools/embed-hub-layouts.mjs는 src/game/data.js를 동기화하도록 수정.
+  동작 변경 없음 원칙. 검증: 코어 테스트 54개 통과, 전 모듈 node --check 통과,
+  스텁 하네스(실제 THREE+DOM 스텁, fetch로 로컬 파일 서빙)로 main import·객잔
+  로딩(NPC 9)·90틱 스텝·지도 열기·벽 뒤 협객 A* 추격 도달(거리 0.19m)·
+  화산/항주/낙양/마교 본산 로딩·야외 전환·프레임 콜백·에셋 템플릿 10종 로드·
+  전 거점 22곳 로드 확인. fetch 실패 변형 하네스에서도 폴백으로 같은 시나리오 통과.
+  로컬 정적 서버로 모듈·vendor·매니페스트 경로 200 확인.
+  실제 브라우저/폰 플레이 검증은 미실시. GitHub 푸시는 메인 에이전트 몫.

@@ -1,0 +1,159 @@
+// main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js";
+import { M, S } from "./state.js";
+import { alleyLight, camera, hemi, lanternLight, renderer, scene, sun } from "./scene.js";
+import { horseMesh, playerMesh } from "./characters.js";
+import { loadLocation, updateOccluders } from "./hub-chunk.js";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js";
+import { $ } from "./dom.js";
+import { toast, updateHud } from "./ui.js";
+import { camPitch, camYaw } from "./input.js";
+import { step } from "./sim.js";
+
+// ---------- 낮밤 조명 ----------
+export const SKY_KEYS = [ // [시각, 하늘색, 태양 강도]
+  [0, 0x141c33, 0.12], [5, 0x1c2440, 0.15], [6.5, 0xe8a06a, 0.7], [9, 0x87b5d6, 1.6],
+  [16, 0x87b5d6, 1.6], [18, 0xd97a4a, 0.75], [19.5, 0x2a3050, 0.2], [24, 0x141c33, 0.12],
+];
+export const _skyA = new THREE.Color(), _skyB = new THREE.Color();
+export function updateSky() {
+  const c = clockOf(S.gameMin);
+  const h = c.hour + c.minute / 60;
+  let i = 0;
+  while (i < SKY_KEYS.length - 2 && h >= SKY_KEYS[i + 1][0]) i++;
+  const [h0, col0, int0] = SKY_KEYS[i], [h1, col1, int1] = SKY_KEYS[i + 1];
+  const t = Math.min(1, Math.max(0, (h - h0) / (h1 - h0)));
+  _skyA.setHex(col0); _skyB.setHex(col1); _skyA.lerp(_skyB, t);
+  scene.background.copy(_skyA);
+  scene.fog.color.copy(_skyA);
+  if (S.fogTint) scene.fog.color.lerp(_skyB.setHex(S.fogTint), 0.55); // 남만 독안개/북해 설무
+  const sunInt = int0 + (int1 - int0) * t;
+  sun.intensity = sunInt;
+  const ang = (h - 6) / 12 * Math.PI; // 해돋이(6시)~해넘이(18시) 궤도
+  sun.position.set(Math.cos(ang) * 30, Math.max(4, Math.sin(ang) * 32), 14);
+  sun.color.setHex(h < 8 || h > 16.5 ? 0xffb070 : 0xfff2d8);
+  hemi.intensity = 0.35 + sunInt * 0.4;
+  const night = c.phase === "밤" ? 1 : c.phase === "황혼" || c.phase === "새벽" ? 0.5 : 0;
+  lanternLight.intensity = night * 1.4;
+  alleyLight.intensity = night * 1.2;
+}
+
+// ---------- 렌더 동기화 ----------
+export function syncMeshes() {
+  const p = S.player;
+  updateSky();
+  const mounted = S.horse.mounted;
+  playerMesh.group.position.copy(p.pos);
+  if (mounted) playerMesh.group.position.y += 1.02 + Math.abs(Math.sin(S.tick * 0.55)) * 0.09; // 말 위 + 달리는 흔들림
+  playerMesh.group.rotation.y = p.yaw;
+  horseMesh.group.visible = mounted;
+  if (mounted) {
+    horseMesh.group.position.copy(p.pos);
+    horseMesh.group.rotation.y = p.yaw;
+    const trot = Math.sin(S.tick * 0.55) * 0.65;
+    horseMesh.legs[0].rotation.x = trot; horseMesh.legs[3].rotation.x = trot;
+    horseMesh.legs[1].rotation.x = -trot; horseMesh.legs[2].rotation.x = -trot;
+  }
+  playerMesh.group.scale.y = p.meditating ? 0.68 : 1; // 가부좌 자세 흉내
+  playerMesh.armR.rotation.x = p.swingT > 0 ? -2.4 * Math.sin(p.swingT / 0.28 * Math.PI) : -0.15;
+  playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
+  // 3인칭 카메라 궤도
+  const dist = 9.5, target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
+  camera.position.set(
+    target.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
+    target.y + Math.sin(camPitch) * dist,
+    target.z + Math.cos(camYaw) * Math.cos(camPitch) * dist);
+  camera.lookAt(target);
+  // 건물 안/뒤에서도 보이게: 지붕·앞벽 등 가리는 메시를 숨긴다
+  updateOccluders(target);
+  updateHud();
+}
+
+// ---------- 메인 루프: 고정 틱 accumulator ----------
+export let last = performance.now(), acc = 0;
+export function frame(now) {
+  requestAnimationFrame(frame);
+  const realDt = Math.min(0.25, (now - last) / 1000);
+  acc += realDt;
+  last = now;
+  while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
+  syncMeshes();
+  renderer.render(scene, camera);
+}
+// ---------- 시작 소속 선택 ----------
+document.querySelectorAll(".factionBtn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const f = btn.dataset.faction, st = FACTION_START[f], p = S.player;
+    S.faction = f;
+    p.standing = st.standing; p.credit = st.credit;
+    M.lastTitle = titleFor(p.standing);
+    const startLoc = { jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "inn_village" }[f];
+    loadLocation(startLoc, "start");
+    S.started = true;
+    $("startOverlay").style.display = "none";
+    const intro = {
+      jeongpa: "화산 정상, 화산파 연무장이다. 강호에 나가려면 산길로 산을 내려가 경계를 걸어 나가라. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
+      sapa: "개봉 흑도 뒷골목이다. 여긴 사파 구역이라 정파의 눈이 적다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
+      magyo: "천마신교 본산 정상이다. 서열전 연무장이 보인다. 산을 내려가 경계를 걸어 나가면 접경 너머 중원이다. (지도 M·나침반)",
+      nangin: "무명소졸 낭인. 객잔 마을이다. 이름은 스스로 만드는 것이다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
+    }[f];
+    toast(intro, 5200);
+  });
+});
+$("mapCloseBtn").addEventListener("click", closeMap);
+// 지도 조작: 드래그 이동 · 핀치/휠 확대 · 버튼 (모바일 터치 포함)
+$("mapZoomIn").addEventListener("click", () => mapZoomAt(1.45));
+$("mapZoomOut").addEventListener("click", () => mapZoomAt(1 / 1.45));
+$("mapFitBtn").addEventListener("click", mapFitAll);
+$("mapMeBtn").addEventListener("click", () => mapCenterPlayer(Math.max(mapView.zoom, 4.2)));
+{
+  const box = $("mapBox"), pointers = new Map();
+  let lastPinch = 0, dragStart = null;
+  box.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = box.getBoundingClientRect();
+    mapZoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  box.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("#mapControls")) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    dragStart = { x: e.clientX, y: e.clientY };
+    M.mapDragMoved = false;
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) { // 핀치 줌
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinch > 0 && d > 0) {
+        const r = box.getBoundingClientRect();
+        mapZoomAt(d / lastPinch, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+      }
+      lastPinch = d; M.mapDragMoved = true;
+    } else if (pointers.size === 1) { // 드래그 이동
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      if (dragStart && Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) > 6) M.mapDragMoved = true;
+      if (M.mapDragMoved) {
+        const sc = mapScale();
+        mapView.cx -= dx / sc; mapView.cy -= dy / sc;
+        clampMapView(); renderMap();
+      }
+    }
+  });
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastPinch = 0;
+    if (pointers.size === 0) setTimeout(() => { M.mapDragMoved = false; }, 0);
+  };
+  box.addEventListener("pointerup", endPointer);
+  box.addEventListener("pointercancel", endPointer);
+}
+
+// 지도 이동 버튼 없음: 지도는 위치 확인용, 이동은 직접 걸어서 한다.
+loadLocation("inn_village", "travel"); // 시작 화면 배경 + 객잔 청크 준비
+requestAnimationFrame(frame);
+

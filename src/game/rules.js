@@ -1,0 +1,55 @@
+// rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { S } from "./state.js";
+
+export const FIXED_DT = 1 / 30;
+export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
+export const LIGHTNESS_COST = 25, LIGHTNESS_REGEN = 5; // 내공 계열이라 회복은 더디다 (코어 동일)
+export const GAME_MIN_PER_DAY = 1440;
+export const INVESTIGATION_DAYS = { TABLE_BROKEN: [3, 4], THEFT: [4, 7], ASSAULT: [6, 10], KILLING: [10, 14] };
+export const EVIDENCE_BASE_DAYS = { TABLE_BROKEN: 3, THEFT: 5, ASSAULT: 7, KILLING: 10 };
+export const investigationDays = (crime) => { const [lo, hi] = INVESTIGATION_DAYS[crime]; return lo + Math.random() * (hi - lo); };
+export const evidenceDays = (crime, clarity) => EVIDENCE_BASE_DAYS[crime] + clarity * 4;
+export function clockOf(gameMin) { // 코어 time.ts clockOf 미러
+  const total = Math.max(0, Math.floor(gameMin));
+  const day = Math.floor(total / GAME_MIN_PER_DAY) + 1;
+  const inDay = total % GAME_MIN_PER_DAY;
+  const hour = Math.floor(inDay / 60), minute = inDay % 60;
+  const phase = hour >= 5 && hour < 7 ? "새벽" : hour >= 7 && hour < 11 ? "아침" :
+    hour >= 11 && hour < 17 ? "낮" : hour >= 17 && hour < 19 ? "황혼" : "밤";
+  return { day, hour, minute, phase };
+}
+export const fmtClock = (gm) => { const c = clockOf(gm);
+  return `${c.day}일차 ${String(c.hour).padStart(2, "0")}:${String(c.minute).padStart(2, "0")} ${c.phase}`; };
+export const GRAVITY = 18, JUMP_VEL = 12;
+export const WITNESS_RANGE = 12, DISGUISE_FACTOR = 0.4;
+export const HEAT_THRESHOLDS = [10, 40, 100];
+export const CRIME_HEAT = { TABLE_BROKEN: 8, THEFT: 15, ASSAULT: 30, KILLING: 80 };
+export const CRIME_HONOR = { TABLE_BROKEN: 2, THEFT: 5, ASSAULT: 10, KILLING: 30 };
+export const CRIME_STANDING = { TABLE_BROKEN: 6, THEFT: 12, ASSAULT: 20, KILLING: 45 }; // 코어 동일
+export const IDENTIFY_BASE = { TABLE_BROKEN: 0.25, THEFT: 0.4, ASSAULT: 0.55, KILLING: 0.75 };
+export const clampStanding = (v) => Math.max(-100, Math.min(100, v));
+// 악당 판정 (코어 isVillainNpc 미러): 도적·산적·복수자·먼저 공격한 자.
+// 이들을 제압하는 것은 악행이 아니라 평판 상승/무변화, 확인 사살도 대폭 완화.
+export const VILLAIN_DOWN_BONUS = 4, VILLAIN_EXECUTE_LOSS = 3;
+export const isVillain = (n) => n.role === "bandit" || n.role === "revenge" || n.aggressor === true;
+export const CRIME_NAME = { TABLE_BROKEN: "객잔 난동", THEFT: "절도", ASSAULT: "폭행", KILLING: "살인" };
+export const RUMOR_RANGE = 3.5, RUMOR_RANGE_BEGGAR = 9;
+export const FACTION_START = { // 코어 state.ts FACTION_START와 동일 (단일 평판 축)
+  jeongpa: { standing: 30, credit: 10, x: 0, z: 11, name: "정파 제자" },
+  sapa:    { standing: 5,  credit: 40, x: 16.5, z: 1.5, name: "사파" },
+  magyo:   { standing: -20, credit: 0,  x: -15, z: 11, name: "마교" },
+  nangin:  { standing: 15, credit: 20, x: 0, z: 15, name: "낭인" },
+};
+export function titleFor(standing) { // 코어 systems.ts titleForReputation과 동일 구간
+  if (standing <= -60) return "대마두";
+  if (standing <= -35) return "마두";
+  if (standing <= -15) return "악한";
+  if (standing >= 90) return "명숙";
+  if (standing >= 65) return "대협";
+  if (standing >= 45) return "협객";
+  if (standing >= 25) return "소협";
+  return "무명소졸";
+}
+export const inAlley = (x, z) => S.locationId === "heukdo" || (S.locationId === "inn_village" && x > 12); // 사파 구역
+

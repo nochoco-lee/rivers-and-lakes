@@ -1,0 +1,132 @@
+// ui.js — 토스트/HUD/나침반
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js";
+import { $ } from "./dom.js";
+import { GAME_MIN_PER_METER, nearestHubs, terrainAtWorld } from "./data.js";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js";
+import { camYaw } from "./input.js";
+import { updateQuestPanel } from "./actions.js";
+import { TERRAIN_NAME } from "./wilderness.js";
+
+// ---------- 토스트/HUD ----------
+export let toastTimer = 0;
+export function toast(msg, ms = 2600) {
+  const el = $("toast"); el.textContent = msg; el.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.opacity = 0, ms);
+}
+// 코어 geography.ts compassRelativeAngle/compassBarRatio/edgeMarkerRatio 미러
+export const normalizeAngle = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a <= -Math.PI) a += Math.PI * 2; return a; };
+export const compassRelativeAngle = (bearing, yaw) => normalizeAngle((Math.PI - bearing) - (-yaw)); // 0=전방, +=오른쪽
+export const compassBarRatio = (rel, halfFov = Math.PI / 3) => Math.abs(rel) > halfFov ? null : rel / halfFov;
+export const edgeMarkerRatio = (rel) => {
+  const sx = Math.sin(rel), sy = -Math.cos(rel), m = Math.max(Math.abs(sx), Math.abs(sy)) || 1;
+  return { x: sx / m, y: sy / m };
+};
+export const fmtDist = (m) => m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
+export function updateCompass(force = false) { // 방향 안내: 가까운 거점 5곳은 야외에서만, 거점 안에서는 출구·역참만
+  const now = performance.now();
+  if (!force && now - M.compassLastAt < 120) return; // HUD 매 프레임 갱신과 분리해 DOM 부담을 줄인다
+  M.compassLastAt = now;
+  const pw = playerWorldPos();
+  const inHub = !S.wilderness;
+  // 가까운 거점 방향·거리는 거점 밖(야외)에서만 보여준다 (사용자 피드백).
+  // 거점 안에서는 나침반 바에 방위 눈금만, 가장자리에는 출구·역참 안내만 남는다.
+  const near = S.wilderness
+    ? nearestHubs(pw.x, pw.z, 5)
+        .map((h) => ({ ...h, loc: locationById(h.id), rel: compassRelativeAngle(h.bearing, camYaw) }))
+    : [];
+  // 나침반 바: 방위 눈금(북/동/남/서) + 거점 마커
+  const bar = $("compassMarkers");
+  let barHtml = "";
+  const heading = -camYaw; // 카메라 전방 방위 (북=0, 시계방향)
+  for (const [label, ang] of [["북", 0], ["동", Math.PI / 2], ["남", Math.PI], ["서", -Math.PI / 2]]) {
+    const ratio = compassBarRatio(normalizeAngle(ang - heading));
+    if (ratio !== null)
+      barHtml += `<span class="compassTick" style="left:${50 + ratio * 48}%">${label}</span>`;
+  }
+  near.forEach((h, i) => {
+    const ratio = compassBarRatio(h.rel);
+    if (ratio === null) return;
+    const color = HUB_COLOR[h.loc ? h.loc.faction : "neutral"];
+    barHtml += `<span class="compassMarker" style="left:${50 + ratio * 48}%;color:${color}">` +
+      `${i === 0 ? "◆" : "●"}${i === 0 ? " " + h.name : ""}</span>`;
+  });
+  bar.innerHTML = barHtml;
+  // 화면 가장자리 방향 지시자: 야외에서는 가까운 거점 5곳, 거점 안에서는 출구·역참만
+  const edge = $("edgeMarkers");
+  const W = innerWidth, H = innerHeight, mx = 82, my = 104;
+  let edgeHtml = "";
+  const placedEdge = [];
+  const putEdge = (rel, html, color) => {
+    const r = edgeMarkerRatio(rel);
+    let x = W / 2 + r.x * (W / 2 - mx), y = H / 2 + r.y * (H / 2 - my);
+    // 마커끼리 겹치면 아래로 밀어 전부 읽히게 한다
+    for (let guard = 0; guard < 8 && placedEdge.some((q) =>
+      Math.abs(q.x - x) < 150 && Math.abs(q.y - y) < 36); guard++)
+      y += 38;
+    y = Math.min(y, H - 56);
+    placedEdge.push({ x, y });
+    const deg = Math.round(rel * 180 / Math.PI) - 90; // ➤ 기본 방향(오른쪽) 보정: 전방=위
+    edgeHtml += `<div class="edgeMarker" style="left:${x}px;top:${y}px;border-color:${color}">` +
+      `<span class="arrow" style="transform:rotate(${deg}deg);color:${color}">➤</span> ${html}</div>`;
+  };
+  if (inHub) {
+    const loc = locationById(S.locationId), tp = loc ? loc.travelPoint : { x: 0, z: 22 };
+    const dx = tp.x - S.player.pos.x, dz = tp.z - S.player.pos.z;
+    if (Math.hypot(dx, dz) > 4)
+      putEdge(compassRelativeAngle(Math.atan2(dx, dz), camYaw), `출구·역참 ${Math.round(Math.hypot(dx, dz))}m`, "#ffd75e");
+  } else {
+    near.forEach((h, i) => {
+      const walkH = Math.round(h.dist * GAME_MIN_PER_METER.walk / 60);
+      const label = i === 0 ? `${h.name} ${fmtDist(h.dist)} · 도보 ${fmtHours(walkH)}`
+        : `${h.name} ${fmtDist(h.dist)}`;
+      putEdge(h.rel, label, HUB_COLOR[h.loc ? h.loc.faction : "neutral"]);
+    });
+  }
+  edge.innerHTML = edgeHtml;
+  const info = terrainAtWorld(pw.x, pw.z);
+  const first = near[0];
+  $("compassInfo").textContent = `🧭 ${info.regionName} ${TERRAIN_NAME[info.terrain]}` +
+    (inHub ? " · 경계를 나가면 야외" : S.horse.mounted ? " · 🐎 기마" : " · 도보") +
+    (near.length ? `\n가까운 거점: ${near.slice(0, 3).map((h) => `${h.name} ${fmtDist(h.dist)}`).join(" · ")}` : "");
+}
+export function updateHud() {
+  const p = S.player;
+  $("clockLine").textContent = `${fmtClock(S.gameMin)} · ${S.timeScale}배속`;
+  $("hpNum").textContent = `${Math.ceil(p.hp)}/${effMaxHp()}`;
+  $("hpFill").style.width = Math.max(0, p.hp / effMaxHp() * 100) + "%";
+  $("enFill").style.width = p.energy + "%";
+  $("titleLine").textContent = `${FACTION_START[S.faction].name} · ${titleFor(p.standing)}`;
+  $("standing").textContent = Math.round(p.standing);
+  $("credit").textContent = Math.round(p.credit);
+  const gr = S.ledger.filter((e) => e.kind === "gratitude" && !e.settled).length;
+  const gu = S.ledger.filter((e) => e.kind === "grudge" && !e.settled).length;
+  $("ledgerLine").textContent = `은원 장부: 은혜 ${gr} · 원한 ${gu}` +
+    (S.accusation ? " · ⚠ 지목됨 (객잔 주인/협객에게 소명)" : "") +
+    (p.injuryT > 0 ? " · 내상" : "") + (S.duel ? " · ⚔ 비무 중" : "");
+  const _loc = locationById(S.locationId);
+  if (S.wilderness) {
+    const info = terrainAtWorld(S.wilderness.worldX, S.wilderness.worldZ);
+    $("zone").textContent = `🧭 야외 · ${info.regionName} ${TERRAIN_NAME[info.terrain]} (고도 ${info.elevation}m)` +
+      (S.horse.mounted ? " · 🐎 기마" : S.horse.rented ? " · 말 보유" : " · 도보");
+  } else {
+    $("zone").textContent = (_loc ? _loc.name : "") + (inAlley(p.pos.x, p.pos.z) ? " · 사파 구역" : "") +
+      (S.horse.mounted ? " · 🐎 기마" : "");
+  }
+  updateCompass();
+  $("rumorCount").textContent = S.npcs.filter((n) => n.memories.length > 0).length;
+  $("gold").textContent = p.gold;
+  $("disguiseState").textContent = p.disguised ? "· 🥷 위장 중" : "";
+  const status = [];
+  if (p.meditating) status.push("🧘 운기조식 중 (체력 빠른 회복, 무방비)");
+  if (isSatiated()) status.push("🍚 포만감 (최대 체력 +20)");
+  if (isDrunk()) status.push("🍶 취기 (이동 흔들림·헛침)");
+  $("statusLine").textContent = status.join(" · ");
+  const q = [];
+  if (S.quests.bandit_hunt) q.push("📜 의뢰: 도적 토벌 (서쪽 외곽/행패 도적 처치)");
+  if (S.quests.delivery) q.push(`📦 의뢰: 보따리 배달 → 도박장 사파 왈패${S.quests.delivery.opened ? " (열어봄!)" : ""}`);
+  $("questLine").textContent = q.join("\n");
+  updateQuestPanel();
+}
+

@@ -1,0 +1,305 @@
+// sim.js — 시뮬레이션 스텝 (고정 틱)
+// index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
+import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js";
+import { HORSE_SPEED } from "./data.js";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
+import { groundHeight, resolveColliders } from "./physics.js";
+import { spawnBrother } from "./hub-chunk.js";
+import { enterWilderness, updateWilderness } from "./wilderness.js";
+import { toast } from "./ui.js";
+import { spreadRumors, updateTraces } from "./systems.js";
+import { camYaw, input, joy, keys } from "./input.js";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js";
+import { moveNpcToward, navLineClear } from "./pathfinding.js";
+
+export function step(dt) {
+  const p = S.player;
+  if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting)) return; // 소속 선택 전/지도/사건 선택 중 정지
+  S.tick++;
+  // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
+  const elapsedGameMin = dt * S.timeScale / 60;
+  S.gameMin += elapsedGameMin;
+
+  // 행동불능/내상 타이머
+  if (p.downed) { p.downT -= dt; if (p.downT <= 0) recoverPlayer(); }
+  if (p.injuryT > 0) p.injuryT -= dt;
+  // 이동 입력: 키보드(WASD) + 조이스틱, 카메라 기준 (행동불능 중 불가, 내상 중 저하)
+  let ix = p.downed ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
+  let iz = p.downed ? 0 : (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + joy.y;
+  if (isDrunk() && (ix || iz)) { // 취기: 이동 방향이 흔들린다
+    const sway = Math.sin(S.tick * 0.06) * 0.35;
+    const rx = ix * Math.cos(sway) - iz * Math.sin(sway);
+    iz = ix * Math.sin(sway) + iz * Math.cos(sway); ix = rx;
+  }
+  const len = Math.hypot(ix, iz);
+  if (len > 0.12) p.meditating = false; // 움직이면 운기 중단
+  if (len > 0.12) {
+    const s = Math.min(1, len);
+    ix = ix / len * s; iz = iz / len * s;
+    // 카메라 전방(-Z 기준 camYaw) 좌표계로 변환
+    const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+    const wx = ix * cos + iz * sin, wz = -ix * sin + iz * cos;
+    const spd = (S.horse.mounted ? HORSE_SPEED : MOVE_SPEED) * (p.injuryT > 0 ? 0.6 : 1);
+    const dx = wx * spd * dt, dz = wz * spd * dt;
+    p.pos.x += dx;
+    p.pos.z += dz;
+    p.yaw = Math.atan2(wx, wz);
+    if (S.wilderness) updateWilderness(dx, dz); // 월드 좌표·게임 시간·사건·도착
+  }
+  if (!S.wilderness) {
+    // 거점 경계를 걸어 나가면 야외로 전환 (산 정상 등 높은 곳에서는 불가: 산을 내려와야 한다)
+    // 주의: 이탈 임계값을 두면 안 된다. 도보 한 틱 이동량(5.5/30≈0.183m)이
+    // 임계값 0.2m보다 작아 클램프에 갇혀 영원히 못 나가는 보이지 않는 벽이 됐다
+    // (2026-12-26 버그). 경계를 조금이라도 넘으면 바로 전환한다.
+    const b = S.bounds;
+    if ((p.pos.x < b.minX || p.pos.x > b.maxX || p.pos.z < b.minZ || p.pos.z > b.maxZ) && p.pos.y < 2.5) {
+      const dirX = p.pos.x < b.minX ? -1 : p.pos.x > b.maxX ? 1 : 0;
+      const dirZ = p.pos.z < b.minZ ? -1 : p.pos.z > b.maxZ ? 1 : 0;
+      enterWilderness(dirX || Math.sin(p.yaw), dirZ || Math.cos(p.yaw));
+    } else {
+      p.pos.x = Math.max(b.minX, Math.min(b.maxX, p.pos.x));
+      p.pos.z = Math.max(b.minZ, Math.min(b.maxZ, p.pos.z));
+    }
+  }
+  resolveColliders(p.pos, 0.42, p.pos.y);
+
+  // 행동 명령 소비
+  if (input.jump) { tryJump(); input.jump = false; }
+  if (input.attack) { tryAttack(); input.attack = false; }
+  if (input.interact) { tryInteract(); input.interact = false; }
+  if (input.disguise) { toggleDisguise(); input.disguise = false; }
+  if (input.meditate) { toggleMeditation(); input.meditate = false; }
+
+  // 중력/지면 (지붕·담장·탁자 윗면 포함) + 낙하 피해
+  // 계단 없이 절벽에서 떨어지면 대가를 치른다: 5m 초과부터 피해, 11m 이상은 행동불능.
+  // 경공 점프(정점 약 4m) 착지는 무피해.
+  const prevY = p.pos.y;
+  const ground = groundHeight(p.pos.x, p.pos.z, prevY);
+  if (p.pos.y > ground || p.vy > 0) {
+    if (p.airPeakY == null) p.airPeakY = p.pos.y;
+    p.airPeakY = Math.max(p.airPeakY, p.pos.y);
+    p.vy -= GRAVITY * dt;
+    p.pos.y += p.vy * dt;
+    // 착지 판정은 이동 전 발 높이 기준 지면으로 한다. 이동 후 높이로 재면
+    // 빠른 낙하에서 한 틱에 플랫폼 윗면 아래 0.55m 넘게 파고들어
+    // groundHeight가 그 플랫폼을 제외해 테라스를 뚫고 땅속까지 떨어진다.
+    const g2 = groundHeight(p.pos.x, p.pos.z, prevY);
+    if (p.vy <= 0 && prevY >= g2 - 0.55 && p.pos.y <= g2) {
+      const drop = (p.airPeakY ?? p.pos.y) - g2;
+      p.pos.y = g2; p.vy = 0; p.airPeakY = null;
+      if (drop >= 11 && !p.downed) {
+        p.hp = 0; toast(`💥 ${Math.round(drop)}m 아래로 떨어졌다! 중상으로 행동불능…`, 4000);
+        downPlayer();
+      } else if (drop > 5 && !p.downed) {
+        const dmg = Math.round((drop - 5) * 10);
+        p.hp -= dmg; p.hurtT = 0.3;
+        toast(`💥 ${Math.round(drop)}m 낙하! 체력 -${dmg}`, 3200);
+        if (p.hp <= 0) downPlayer();
+      }
+    } else if (p.pos.y < 0) { p.pos.y = 0; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망
+  } else { p.pos.y = ground; p.airPeakY = null; }
+  resolveColliders(p.pos, 0.42, p.pos.y); // 낙하 후에도 벽 안에 남지 않게 한 번 더 해소
+  if (p.pos.y < 0) p.pos.y = 0;
+
+  if (p.meditating && !p.downed) // 운기조식: 체력 아주 빠르게 (내공은 아래 더딘 회복)
+    p.hp = Math.min(effMaxHp(), p.hp + 3.5 * dt);
+  else if (isSatiated() && !p.downed)
+    p.hp = Math.min(effMaxHp(), p.hp + 0.8 * dt);
+  p.energy = Math.min(100, p.energy + LIGHTNESS_REGEN * dt);
+  p.attackCd = Math.max(0, p.attackCd - dt);
+  p.swingT = Math.max(0, p.swingT - dt);
+  p.hurtT = Math.max(0, p.hurtT - dt);
+
+  // NPC 행동 (역할별)
+  for (const n of S.npcs) {
+    n.swingT = Math.max(0, n.swingT - dt);
+    n.attackCd = Math.max(0, n.attackCd - dt);
+    if (!n.active || n.dead) continue;
+    if (n.downed) { // 행동불능 후 정신 차리고 회복 (죽은 게 아니다)
+      n.downT -= dt;
+      if (n.downT <= 0) {
+        n.downed = false; n.hp = n.maxHp; n.mesh.group.rotation.z = 0; n.mesh.group.position.y = 0;
+        if (n === M.hero) S.hero.state = "patrol";
+        toast(`${n.name}이(가) 정신을 차렸다`);
+      }
+      continue;
+    }
+    if (n === M.hero || n === M.bandit || n === M.brother) continue; // 아래 전용 AI
+    if (S.duel && S.duel.opponent === n) continue; // 비무 AI는 아래에서
+    let speed = 0.9, dest = null;
+    if (n.fleeT > 0) { // 맞으면 플레이어 반대쪽으로 도망
+      n.fleeT -= dt; speed = 3.4;
+      dest = n.pos.clone().add(n.pos.clone().sub(p.pos).setY(0).normalize().multiplyScalar(6));
+    } else if (n.memories.length && p.standing <= -35 && n.role === "commoner" &&
+               n.pos.distanceTo(p.pos) < 4) { // 마두를 보면 피한다
+      speed = 2.2;
+      dest = n.pos.clone().add(n.pos.clone().sub(p.pos).setY(0).normalize().multiplyScalar(5));
+    } else {
+      n.wanderT -= dt;
+      if (n.wanderT <= 0) {
+        n.wanderT = 3 + Math.random() * 4;
+        n.target = new THREE.Vector3(
+          n.home.x + (Math.random() - .5) * 4, n.home.y, n.home.z + (Math.random() - .5) * 3);
+      }
+      dest = n.target;
+    }
+    if (dest) {
+      if (n.fleeT > 0) { // 도망은 직선으로 (길 찾으며 도망치면 어색하다)
+        const d = dest.clone().sub(n.pos); d.y = 0;
+        if (d.length() > 0.2) {
+          d.normalize();
+          n.pos.addScaledVector(d, speed * dt);
+          resolveColliders(n.pos, 0.42, n.pos.y);
+          n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
+        }
+        n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+      } else {
+        moveNpcToward(n, dest.x, dest.z, speed, dt); // 벽을 돌아 배회
+      }
+    }
+    n.mesh.group.position.copy(n.pos);
+    n.mesh.armR.rotation.x = n.swingT > 0 ? -2.2 * Math.sin(n.swingT / 0.3 * Math.PI) : 0;
+  }
+
+  // 순찰 협객 AI: 객잔 거점에서만 (순찰 → 경고 → 제압 전투)
+  if (!S.wilderness && S.locationId === "inn_village" && M.hero && !M.hero.dead && !M.hero.downed) {
+    const h = S.hero, n = M.hero;
+    const distP = n.pos.distanceTo(p.pos);
+    const moveToward = (tx, tz, speed) => moveNpcToward(n, tx, tz, speed, dt); // A* 추격
+    if (h.state === "patrol") {
+      const [wx, wz] = h.waypoints[h.wp];
+      moveToward(wx, wz, 1.6);
+      if (Math.hypot(wx - n.pos.x, wz - n.pos.z) < 0.6) h.wp = (h.wp + 1) % h.waypoints.length;
+    } else if (h.state === "warn") {
+      moveToward(p.pos.x, p.pos.z, 2.6);
+      h.timer -= dt;
+      if (distP > 20 || p.pos.y > 2.4) { h.state = "patrol"; toast("협객이 혀를 차며 순찰로 돌아갔다"); }
+      else if (h.timer <= 0) {
+        h.state = "fight";
+        toast("⚔ 협객: “말로 해선 안 되겠군. 제압하겠소!”", 2800);
+      }
+    } else if (h.state === "duel") {
+      if (distP > 1.6) moveToward(p.pos.x, p.pos.z, HERO_SPEED);
+      else if (n.attackCd <= 0 && !p.downed) {
+        n.attackCd = 1.1; n.swingT = 0.3; hurtPlayer(6); // 비무 패배는 downPlayer에서 선언 처리
+      }
+    } else if (h.state === "fight") {
+      const lost = distP > 20 || p.pos.y > 2.4; // 도주/지붕으로 목격 끊기
+      h.loseT = lost ? h.loseT + dt : 0;
+      if (h.loseT > 4) {
+        h.state = "patrol"; h.loseT = 0;
+        toast("협객을 따돌렸다. 하지만 소문과 악명은 남는다", 3200);
+      } else if (distP > 1.6) moveToward(p.pos.x, p.pos.z, HERO_SPEED);
+      else if (p.pos.y < 2.0 && n.attackCd <= 0) {
+        n.attackCd = 1.0; n.swingT = 0.3;
+        toast("협객의 검에 베였다!", 1200);
+        hurtPlayer(7);
+      }
+    } // down/dead는 공통 행동불능 처리에서 복귀/영구 사망
+    if (!n.downed && !n.dead) n.mesh.group.position.copy(n.pos);
+    n.mesh.armR.rotation.x = n.swingT > 0 ? -2.2 * Math.sin(n.swingT / 0.3 * Math.PI) : 0;
+  }
+
+  // 도적 행패 이벤트: 객잔 거점에서만
+  if (!S.wilderness && S.locationId === "inn_village" && M.bandit && (M.bandit.dead || M.bandit.downed) && S.banditEvent.state !== "done")
+    S.banditEvent.state = "done"; // 의뢰 등으로 먼저 쓰러진 경우
+  if (!S.wilderness && S.locationId === "inn_village" && M.bandit && !M.bandit.dead && !M.bandit.downed) {
+    const ev = S.banditEvent, n = M.bandit;
+    if (ev.state === "waiting") {
+      ev.timer -= dt;
+      if (ev.timer <= 0) {
+        ev.state = "active"; ev.timer = 25;
+        toast("❗ 도적이 행상인을 위협하고 있다! (공격으로 개입할 수 있다)", 3800);
+      }
+    } else if (ev.state === "active") {
+      const d = M.merchant.pos.clone().sub(n.pos); d.y = 0;
+      if (d.length() > 1.4) {
+        moveNpcToward(n, M.merchant.pos.x, M.merchant.pos.z, 2.4, dt);
+      } else {
+        ev.shoveT -= dt;
+        if (ev.shoveT <= 0) { ev.shoveT = 2.5; n.swingT = 0.3; toast("도적: “돈 내놔!” 행상인: “살려주시오!”", 1800); }
+      }
+      if (n.pos.distanceTo(p.pos) < 11) ev.witnessed = true;
+      ev.timer -= dt;
+      if ((ev.witnessed && n.pos.distanceTo(p.pos) > 17) || ev.timer <= 0)
+        resolveBanditEvent(false); // 방관
+    } else if (n.fleeT > 0) {
+      n.fleeT -= dt;
+      const d = n.pos.clone().sub(p.pos); d.y = 0; d.normalize();
+      n.pos.addScaledVector(d, 3.6 * dt);
+      resolveColliders(n.pos, 0.42, 0);
+      n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
+    }
+    n.mesh.group.position.copy(n.pos);
+    n.mesh.armR.rotation.x = n.swingT > 0 ? -2.2 * Math.sin(n.swingT / 0.3 * Math.PI) : 0;
+  }
+
+  // 비무 상대(사파) AI / 복수자 AI
+  {
+    const combatMove = (n, speed, dmg) => {
+      const d = p.pos.clone().sub(n.pos); d.y = 0;
+      // 벽 뒤 플레이어는 A*로 돌아서 쫓아온다. 가까워도 벽이 막으면 공격하지 않는다.
+      if (d.length() > 1.6 || !navLineClear(n.pos.x, n.pos.z, p.pos.x, p.pos.z, n.pos.y)) {
+        moveNpcToward(n, p.pos.x, p.pos.z, speed, dt);
+      } else if (n.attackCd <= 0 && !p.downed) {
+        n.attackCd = 1.1; n.swingT = 0.3;
+        if (!n.provokedByPlayer && !(S.duel && S.duel.opponent === n)) n.aggressor = true; // 먼저 공격한 자
+        hurtPlayer(dmg);
+      }
+      n.mesh.group.position.copy(n.pos);
+      n.mesh.armR.rotation.x = n.swingT > 0 ? -2.2 * Math.sin(n.swingT / 0.3 * Math.PI) : 0;
+    };
+    if (S.duel && S.duel.opponent !== M.hero && !S.duel.opponent.downed && !S.duel.opponent.dead)
+      combatMove(S.duel.opponent, 4.4, 6);
+    if (S.quests.bandit_hunt && S.banditEvent.state === "done" &&
+        !M.bandit.downed && !M.bandit.dead && M.bandit.pos.distanceTo(p.pos) < 9)
+      combatMove(M.bandit, 4.2, 6); // 토벌 대상 도적은 가까이 가면 덤빈다
+    // 반격 중인 무림인/산적 AI
+    for (const n of S.npcs)
+      if (n.hostileT > 0 && n.active && !n.downed && !n.dead && n !== M.brother) {
+        n.hostileT -= dt;
+        combatMove(n, 4.4, 6);
+      }
+    if (S.revenge && S.revenge.state === "coming") {
+      if (!S.revenge.warned && S.gameMin >= S.revenge.warnGameMin) {
+        S.revenge.warned = true;
+        toast("🗞 소문: 원한 맺힌 집안의 형제가 내일쯤 닿는다고 한다…", 4200);
+      }
+      if (S.gameMin >= S.revenge.dueGameMin) {
+        S.revenge.state = "fighting";
+        spawnBrother();
+        toast("⚔ 복수자가 찾아왔다! “내 형제의 원한을 갚겠다!”", 4000);
+      }
+    } else if (S.revenge && S.revenge.state === "fighting" && !M.brother.downed && !M.brother.dead) {
+      combatMove(M.brother, 4.7, 7);
+    }
+  }
+
+
+  // 증거 조사 판정 (게임 시간 기준)
+  updateTraces();
+
+  // 소문 전파 (0.5초마다 근접 검사)
+  S.rumorTimer -= dt;
+  if (S.rumorTimer <= 0) { S.rumorTimer = 0.5; spreadRumors(); }
+
+  // 탁자/상자 복구
+  for (const t of S.tables) if (t.broken) {
+    t.respawnT -= dt;
+    if (t.respawnT <= 0) { t.broken = false; t.group.rotation.z = 0; t.group.position.y = 0; }
+  }
+  if (S.chest && S.chest.looted) {
+    S.chest.refillT -= dt;
+    if (S.chest.refillT <= 0) {
+      S.chest.looted = false; S.chest.lid.rotation.x = 0; S.chest.lid.position.z = 0;
+    }
+  }
+
+  // 관아 주목도는 게임 시간으로 식고(하루 20), 평판은 주 단위로 0에 수렴 (코어 미러)
+  p.heat = Math.max(0, p.heat - 20 * elapsedGameMin / GAME_MIN_PER_DAY);
+  const weeks = elapsedGameMin / (GAME_MIN_PER_DAY * 7);
+  if (p.standing < 0) p.standing = Math.min(0, p.standing + 3 * (p.disguised ? 2 : 1) * weeks);
+  else if (p.standing > 0) p.standing = Math.max(0, p.standing - 1 * weeks);
+
+}
+
