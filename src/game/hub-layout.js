@@ -22,9 +22,13 @@ export function buildLayoutElement(el, loc) {
   const baseY = el.baseY || 0;
   switch (el.kind) {
     case "hall": {
+      // 이름 붙은 건물은 문이 열려 들어갈 수 있다 (el.open=false로만 닫는다).
+      // 열린 건물은 building()이 회전까지 반영해 벽·가구 충돌을 만든다.
+      const open = el.open ?? !!el.sign;
       const g = building(el.x, el.z, el.w || 8, el.d || 6, el.h || 3.4, baseY,
-        el.wallColor ?? 0xe8dcc0, el.roofColor ?? 0x4a4a55, el.sign || null);
-      if (el.rotationY && g) {
+        el.wallColor ?? 0xe8dcc0, el.roofColor ?? 0x4a4a55, el.sign || null,
+        { open, facility: el.facility, rotationY: el.rotationY || 0 });
+      if (!open && el.rotationY && g) {
         g.rotation.y = el.rotationY;
         const [cw, cd] = rotatedColliderDims(el.w || 8, el.d || 6, el.rotationY);
         const col = colliders[colliders.length - 1];
@@ -150,20 +154,63 @@ export function buildLayoutElement(el, loc) {
       S.chest = { group: g, lid, x: el.x, z: el.z, looted: false, refillT: 0 };
       break;
     }
-    case "stall": { // 노점
-      box(el.w || 2.4, el.h || 0.9, el.d || 1.4, 0x8a6a44, el.x, baseY + (el.h || 0.9) / 2, el.z);
-      addCollider(el.x, el.z, el.w || 2.4, el.d || 1.4, baseY + (el.h || 0.9) + 0.05);
-      const awn = box((el.w || 2.4) + 0.4, 0.1, (el.d || 1.4) + 0.5, 0xb05a3a,
-        el.x, baseY + 2.0, el.z);
+    case "stall": { // 노점 (간판이 있어도 건물은 아니라 문 개념 없음)
+      const g = new THREE.Group(); g.position.set(el.x, baseY, el.z);
+      if (el.rotationY) g.rotation.y = el.rotationY;
+      M.chunkGroup.add(g);
+      const saved = M.chunkGroup; M.chunkGroup = g;
+      box(el.w || 2.4, el.h || 0.9, el.d || 1.4, 0x8a6a44, 0, (el.h || 0.9) / 2, 0);
+      const awn = box((el.w || 2.4) + 0.4, 0.1, (el.d || 1.4) + 0.5,
+        el.color ?? 0xb05a3a, 0, 2.0, 0);
       awn.rotation.x = 0.18;
+      for (const px of [-1, 1])
+        cyl(0.05, 0.05, 2.0, 0x5f4630, px * ((el.w || 2.4) / 2), 1.0, (el.d || 1.4) / 2);
+      // 진열 상품 (색색의 자루·항아리)
+      for (let i = 0; i < 3; i++)
+        cyl(0.24, 0.3, 0.42, [0xd98a6a, 0x9ab86a, 0xc2a878][i],
+          -0.7 + i * 0.7, (el.h || 0.9) + 0.21, 0);
+      if (el.sign) {
+        const lb = label(el.sign, "#ffe9a8");
+        lb.position.set(0, 2.45, 0.4); lb.scale.set(1.9, 0.48, 1); g.add(lb);
+      }
+      M.chunkGroup = saved;
+      const [cw, cd] = rotatedColliderDims(el.w || 2.4, el.d || 1.4, el.rotationY || 0);
+      addCollider(el.x, el.z, cw, cd, baseY + (el.h || 0.9) + 0.05);
       break;
     }
-    case "canal": { // 운하: 물 평면 + 다리 + 배
-      groundPlane(el.w || 7, el.d || 60, 0x4a7a9a, el.x, el.z, 0.04);
-      box(el.w || 7, 0.3, 2.4, 0xb8a888, el.x, 0.55, el.z - 2);
-      addPlatform(el.x, el.z - 2, el.w || 7, 2.4, 0.7);
-      box(3.2, 0.7, 1.4, 0x7a5230, el.x, 0.35, el.z + 8); // 배
-      cyl(0.06, 0.06, 3.2, 0x5f4630, el.x, 2.0, el.z + 8);
+    case "canal": { // 운하: 물 평면 + 다리(들) + 배. 다리에서만 건널 수 있게 물에 충돌
+      const cw = el.w || 7, cd = el.d || 60;
+      groundPlane(cw, cd, 0x4a7a9a, el.x, el.z, 0.04);
+      groundPlane(cw - 1.2, cd, 0x5a8ab0, el.x, el.z, 0.06);
+      const bridges = el.bridges && el.bridges.length ? el.bridges : [el.z - 2];
+      // 다리 구간을 빼고 물 충돌을 나눠 등록한다 (다리 위 플랫폼이 건너게 한다)
+      const sorted = [...bridges].sort((a, b) => a - b);
+      let segStart = el.z - cd / 2;
+      for (const bz of sorted) {
+        const segEnd = bz - 1.5;
+        if (segEnd > segStart)
+          addCollider(el.x, (segStart + segEnd) / 2, cw, segEnd - segStart, 0.55);
+        segStart = bz + 1.5;
+      }
+      if (el.z + cd / 2 > segStart)
+        addCollider(el.x, (segStart + el.z + cd / 2) / 2, cw,
+          el.z + cd / 2 - segStart, 0.55);
+      for (const bz of bridges) {
+        // 아치 다리: 상판 + 난간 + 계단 느낌의 양끝 경사
+        box(cw + 1.2, 0.3, 3.0, 0xb8a888, el.x, 0.62, bz);
+        addPlatform(el.x, bz, cw + 1.2, 3.0, 0.77);
+        for (const sz of [-1, 1]) {
+          box(cw + 1.2, 0.5, 0.18, 0x9a8a76, el.x, 1.05, bz + sz * 1.4);
+          addCollider(el.x, bz + sz * 1.4, cw + 1.2, 0.18, 1.3);
+        }
+        for (const sx of [-1, 1]) {
+          const ramp = box(1.6, 0.22, 3.0, 0xcbb98a, el.x + sx * (cw / 2 + 1.2), 0.38, bz);
+          ramp.rotation.z = -sx * 0.32;
+          const inner = el.x + sx * (cw / 2 + 0.4), outer = el.x + sx * (cw / 2 + 2.0);
+          addRamp(Math.min(inner, outer), Math.max(inner, outer),
+            bz - 1.5, bz + 1.5, "x", sx < 0 ? 0.05 : 0.77, sx < 0 ? 0.77 : 0.05);
+        }
+      }
       break;
     }
     case "terrace": { // 산악 테라스: 플랫폼 + 절벽 측면 충돌
@@ -213,8 +260,81 @@ export function buildLayoutElement(el, loc) {
       console.warn("[hub-layout] 모르는 element kind:", el.kind);
   }
 }
+export function buildLayoutProp(prop) {
+  const y = prop.baseY || 0, x = prop.x, z = prop.z;
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  if (prop.rotationY) g.rotation.y = prop.rotationY;
+  M.chunkGroup.add(g);
+  const saved = M.chunkGroup; M.chunkGroup = g;
+  switch (prop.kind) {
+    case "tree": M.chunkGroup = saved; tree(x, z, y, prop.color ?? 0x4e8a44); return;
+    case "pine": M.chunkGroup = saved; pineAt(x, z, y, !!prop.snow); return;
+    case "bamboo": M.chunkGroup = saved; bamboo(x, z, y); return;
+    case "rock": M.chunkGroup = saved;
+      rockAt(x, z, y, prop.scale || 1, prop.color ?? 0x8a8a90); return;
+    case "lantern": M.chunkGroup = saved;
+      lanternAt(x, z, y, prop.color ?? 0xc23a2a); return;
+    case "crate":
+      box(0.9, 0.85, 0.9, 0xa8885e, 0, 0.42, 0);
+      box(0.95, 0.12, 0.95, 0x8a6a44, 0, 0.9, 0);
+      addCollider(x, z, 0.95, 0.95, y + 0.95);
+      break;
+    case "jar":
+      cyl(0.34, 0.44, 0.85, prop.color ?? 0x9a6a52, 0, 0.42, 0);
+      cyl(0.26, 0.3, 0.18, 0x7a5238, 0, 0.92, 0);
+      addCollider(x, z, 0.8, 0.8, y + 1.0);
+      break;
+    case "cart": // 손수레
+      box(1.7, 0.5, 1.05, 0x8a6a44, 0, 0.72, 0);
+      box(0.8, 0.55, 0.8, 0xc2a878, -0.3, 1.2, 0);
+      for (const sz of [-1, 1]) {
+        const wheel = cyl(0.42, 0.42, 0.1, 0x5f4630, 0.25, 0.42, sz * 0.58);
+        wheel.rotation.x = Math.PI / 2;
+        box(1.1, 0.08, 0.08, 0x5f4630, 1.25, 0.55, sz * 0.4);
+      }
+      addCollider(x, z, 1.8, 1.2, y + 1.0);
+      break;
+    case "well": // 우물
+      cyl(0.75, 0.85, 0.8, 0x9a8a76, 0, 0.4, 0);
+      cyl(0.62, 0.62, 0.1, 0x2a3a4a, 0, 0.82, 0);
+      for (const sx of [-1, 1]) box(0.12, 1.7, 0.12, 0x5f4630, sx * 0.8, 1.25, 0);
+      box(2.0, 0.12, 1.3, 0x4a4a55, 0, 2.15, 0);
+      addCollider(x, z, 1.6, 1.6, y + 0.9);
+      break;
+    case "boat": // 운하 배 (뱃사공 옆)
+      box(1.7, 0.55, 4.6, 0x7a5230, 0, 0.32, 0);
+      box(1.4, 0.5, 1.8, 0x9a7a52, 0, 0.85, -0.6);
+      cyl(0.05, 0.05, 3.0, 0x5f4630, 0, 1.9, 1.2);
+      break;
+    case "banner": // 깃발/현수막 기둥
+      cyl(0.07, 0.09, 3.6, 0x5f4630, 0, 1.8, 0);
+      box(0.08, 1.9, 0.65, prop.color ?? 0xc23a2a, 0, 2.45, 0.42);
+      addCollider(x, z, 0.35, 0.35, y + 3.6);
+      break;
+    case "herb": { // 약초 등 수집물
+      for (let i = 0; i < 5; i++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 6),
+          mat(prop.color ?? 0x5a9a4a));
+        leaf.position.set(Math.cos(i * 1.26) * 0.22, 0.28, Math.sin(i * 1.26) * 0.22);
+        leaf.castShadow = true; g.add(leaf);
+      }
+      cyl(0.09, 0.13, 0.3, 0xd98ab8, 0, 0.45, 0); // 꽃
+      break;
+    }
+    default:
+      console.warn("[hub-layout] 모르는 prop kind:", prop.kind);
+  }
+  M.chunkGroup = saved;
+  if (prop.tag) { // 퀘스트 수집물: 이름표 + 상호작용 수집 (actions.js)
+    const lb = label(prop.label || prop.tag, "#b8ffb8");
+    lb.position.set(0, 1.15, 0); lb.scale.set(1.5, 0.38, 1); g.add(lb);
+    S.collectibles.push({ tag: prop.tag, label: prop.label || prop.tag,
+      x, z, group: g, taken: false });
+  }
+}
 export function buildHubFromLayout(loc, layout) {
   S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
+  S.openBuildings = []; S.collectibles = [];
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
   for (const road of layout.roads || []) {
@@ -224,18 +344,18 @@ export function buildHubFromLayout(loc, layout) {
     if (road.rotationY) m.rotation.y = road.rotationY;
   }
   for (const el of layout.elements) buildLayoutElement(el, loc);
-  for (const prop of layout.props || []) {
-    const y = prop.baseY || 0;
-    if (prop.kind === "tree") tree(prop.x, prop.z, y, prop.color ?? 0x4e8a44);
-    else if (prop.kind === "pine") pineAt(prop.x, prop.z, y, !!prop.snow);
-    else if (prop.kind === "bamboo") bamboo(prop.x, prop.z, y);
-    else if (prop.kind === "rock") rockAt(prop.x, prop.z, y, prop.scale || 1, prop.color ?? 0x8a8a90);
-    else if (prop.kind === "lantern") lanternAt(prop.x, prop.z, y, prop.color ?? 0xc23a2a);
-  }
+  for (const prop of layout.props || []) buildLayoutProp(prop);
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
   for (const def of layout.npcs) {
     const npc = makeNpc(def.id, def.name, def.x, def.z,
       def.color ?? NPC_COLORS[def.role] ?? 0x9a7a4a, def.line, def.role, def.y || 0);
+    npc.job = def.job || null;          // 서비스/의뢰 수주 메뉴 결정 (actions.js)
+    npc.zone = def.zone || null;
+    npc.route = def.route || null;      // 일과 동선 (sim.js, A* 경유)
+    npc.routeIdx = 0; npc.routePauseT = 0;
+    npc.wanderRadius = def.wanderRadius ?? null;
+    if (def.speed) npc.speed = def.speed;
+    if (def.job === "wanted") npc.aggressor = true; // 현상수배범: 토벌 대상(악당 판정)
     if (def.id === "innkeeper") M.innkeeper = npc;
     if (def.id === "merchant") M.merchant = npc;
     if (def.role === "hero") {
@@ -269,6 +389,7 @@ export function buildHubFromLayout(loc, layout) {
   }
 }
 export function buildLocationScene(loc) {
+  S.openBuildings = []; S.collectibles = [];
   const layout = hubLayoutOf(loc.id); // 데이터 기반 거점 (data/hub-layouts.json)
   if (layout) { buildHubFromLayout(loc, layout); return; }
   switch (loc.template) {

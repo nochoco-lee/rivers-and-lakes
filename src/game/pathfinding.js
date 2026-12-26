@@ -41,44 +41,80 @@ export function buildNavGrid() {
   const grid = { cellSize: NAV_CELL_SIZE, originX: b.minX, originZ: b.minZ, width, height,
     blocked: new Uint8Array(width * height), jumpable: new Uint8Array(width * height),
     groundY: new Float32Array(width * height) };
-  for (let cz = 0; cz < height; cz++) for (let cx = 0; cx < width; cx++) {
-    const x = grid.originX + cx * NAV_CELL_SIZE, z = grid.originZ + cz * NAV_CELL_SIZE;
-    const idx = cz * width + cx;
-    const gy = navGroundYAt(x, z);
-    grid.groundY[idx] = gy;
-    let blocked = false, jumpable = false;
-    for (const c of colliders) {
-      if (x < c.minX - NAV_AGENT_RADIUS || x > c.maxX + NAV_AGENT_RADIUS ||
-          z < c.minZ - NAV_AGENT_RADIUS || z > c.maxZ + NAV_AGENT_RADIUS) continue;
-      const rise = c.top - gy;
-      if (rise <= NAV_STEP_HEIGHT) continue;
-      if (rise <= NAV_JUMP_HEIGHT) { jumpable = true; continue; }
-      blocked = true; break;
+  // 큰 거점(88x84m, 충돌체 수백 개)에서도 빠르게: 셀×충돌체 전수 비교 대신
+  // 플랫폼/경사로/충돌체가 덮는 셀 범위만 칠한다.
+  const cellRange = (minX, maxX, minZ, maxZ) => ({
+    x0: Math.max(0, Math.ceil((minX - grid.originX) / NAV_CELL_SIZE)),
+    x1: Math.min(width - 1, Math.floor((maxX - grid.originX) / NAV_CELL_SIZE)),
+    z0: Math.max(0, Math.ceil((minZ - grid.originZ) / NAV_CELL_SIZE)),
+    z1: Math.min(height - 1, Math.floor((maxZ - grid.originZ) / NAV_CELL_SIZE)),
+  });
+  for (const p of platforms) {
+    const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
+    if (!(p.top <= 1.2 || area >= 300)) continue; // 지붕 윗면은 길로 치지 않는다
+    const r = cellRange(p.minX, p.maxX, p.minZ, p.maxZ);
+    for (let cz = r.z0; cz <= r.z1; cz++) for (let cx = r.x0; cx <= r.x1; cx++) {
+      const idx = cz * width + cx;
+      if (p.top > grid.groundY[idx]) grid.groundY[idx] = p.top;
     }
-    grid.blocked[idx] = blocked ? 1 : 0;
-    grid.jumpable[idx] = !blocked && jumpable ? 1 : 0;
+  }
+  for (const ramp of ramps) {
+    const r = cellRange(ramp.minX, ramp.maxX, ramp.minZ, ramp.maxZ);
+    for (let cz = r.z0; cz <= r.z1; cz++) for (let cx = r.x0; cx <= r.x1; cx++) {
+      const x = grid.originX + cx * NAV_CELL_SIZE, z = grid.originZ + cz * NAV_CELL_SIZE;
+      const t = ramp.axis === "z"
+        ? (z - ramp.minZ) / Math.max(0.001, ramp.maxZ - ramp.minZ)
+        : (x - ramp.minX) / Math.max(0.001, ramp.maxX - ramp.minX);
+      const h = ramp.h0 + (ramp.h1 - ramp.h0) * Math.min(1, Math.max(0, t));
+      const idx = cz * width + cx;
+      if (h > grid.groundY[idx]) grid.groundY[idx] = h;
+    }
+  }
+  for (const c of colliders) {
+    const r = cellRange(c.minX - NAV_AGENT_RADIUS, c.maxX + NAV_AGENT_RADIUS,
+      c.minZ - NAV_AGENT_RADIUS, c.maxZ + NAV_AGENT_RADIUS);
+    for (let cz = r.z0; cz <= r.z1; cz++) for (let cx = r.x0; cx <= r.x1; cx++) {
+      const idx = cz * width + cx;
+      const rise = c.top - grid.groundY[idx];
+      if (rise <= NAV_STEP_HEIGHT) continue;
+      if (rise <= NAV_JUMP_HEIGHT) { if (!grid.blocked[idx]) grid.jumpable[idx] = 1; }
+      else { grid.blocked[idx] = 1; grid.jumpable[idx] = 0; }
+    }
   }
   return grid;
 }
+let navColliderCount = -1, navPlatformCount = -1, navCenterX = 0, navCenterZ = 0;
 export function getNavGrid() {
   const key = S.wilderness ? "wild" : S.locationId;
-  if (!navGrid || navSceneKey !== key || S.tick - navBuiltTick > 15) {
+  // 거점 안 충돌체는 정적이다. 매 15틱 재구축하면 큰 도시에서 프레임이 죽으므로,
+  // 거점이 바뀌거나 충돌체 수가 변할 때만 다시 만든다. 야외는 중심이 멀어지면 재생성.
+  const movedFar = S.wilderness &&
+    Math.hypot(S.player.pos.x - navCenterX, S.player.pos.z - navCenterZ) > 18;
+  if (!navGrid || navSceneKey !== key || movedFar ||
+      colliders.length !== navColliderCount || platforms.length !== navPlatformCount) {
     navGrid = buildNavGrid();
     navBuiltTick = S.tick;
     navSceneKey = key;
+    navColliderCount = colliders.length;
+    navPlatformCount = platforms.length;
+    navCenterX = S.player.pos.x; navCenterZ = S.player.pos.z;
   }
   return navGrid;
 }
 export function navLineClear(x0, z0, x1, z1, feetY) {
+  // 큰 거점에서는 셀×충돌체 전수 검사가 틱을 잡아먹는다. 캐시된 내비 격자의
+  // blocked 셀을 0.5m 간격으로 샘플링한다 (충돌체 반경 확장 포함).
+  if (feetY >= 2.2) return true; // 지붕 위에서는 벽에 막히지 않는다
+  const grid = getNavGrid();
   const dist = Math.hypot(x1 - x0, z1 - z0);
-  const steps = Math.max(1, Math.ceil(dist / 0.4));
+  const steps = Math.max(1, Math.ceil(dist / 0.5));
   for (let i = 1; i < steps; i++) {
     const t = i / steps, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-    for (const c of colliders) {
-      if (feetY >= c.top - NAV_STEP_HEIGHT) continue;
-      if (x > c.minX - NAV_AGENT_RADIUS && x < c.maxX + NAV_AGENT_RADIUS &&
-          z > c.minZ - NAV_AGENT_RADIUS && z < c.maxZ + NAV_AGENT_RADIUS) return false;
-    }
+    const cx = Math.round((x - grid.originX) / grid.cellSize);
+    const cz = Math.round((z - grid.originZ) / grid.cellSize);
+    if (cx < 0 || cz < 0 || cx >= grid.width || cz >= grid.height) continue;
+    const idx = cz * grid.width + cx;
+    if (grid.blocked[idx] || grid.jumpable[idx]) return false;
   }
   return true;
 }

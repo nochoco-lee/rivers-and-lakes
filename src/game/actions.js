@@ -9,6 +9,7 @@ import { locationById, nearTravelPoint, playerWorldPos } from "./map.js";
 import { $ } from "./dom.js";
 import { toast } from "./ui.js";
 import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -54,7 +55,7 @@ export function tryAttack() {
   p.meditating = false;
   p.attackCd = p.injuryT > 0 ? 0.7 : 0.45; p.swingT = 0.28;
   if (isDrunk() && Math.random() < 0.3) { toast("🍶 취해서 헛쳤다!", 1400); return; }
-  const dmg = p.injuryT > 0 ? 15 : 30; // 내상 중 공격 저하
+  const dmg = (p.injuryT > 0 ? 15 : 30) + (S.gameMin < (p.weaponBuffUntil || 0) ? 10 : 0); // 내상 저하/대장간 벼림
   const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
   const inArc = (x, z, range) => {
     const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
@@ -78,6 +79,7 @@ export function tryAttack() {
     n.provokedByPlayer = true; // 내가 먼저 때렸음을 기록 (상대 반격을 정당방위로 오인 방지)
     if (n.hp <= 0) {
       downNpc(n);
+      questEvent("defeat", n.id); // 도시 의뢰(현상금 등) 제압 단계
       if (n === M.hero) { S.hero.state = "down"; S.hero.timer = 20; }
       if (S.revenge && n === M.brother) settleRevenge();
       if (n === M.bandit && S.quests.bandit_hunt) completeQuest("bandit_hunt"); // 의뢰 보상 +8 (중복 보너스 없음)
@@ -279,7 +281,9 @@ export function openParcel() {
 }
 export let questPanelKey = "";
 export function updateQuestPanel() {
-  const key = `${S.quests.bandit_hunt ? 1 : 0}${S.quests.delivery ? (S.quests.delivery.opened ? 2 : 1) : 0}`;
+  const city = activeCityQuests()
+    .map(({ def, prog }) => `${def.id}:${prog.stage}:${prog.opened ? 1 : 0}`).join(",");
+  const key = `${S.quests.bandit_hunt ? 1 : 0}${S.quests.delivery ? (S.quests.delivery.opened ? 2 : 1) : 0}|${city}`;
   if (key === questPanelKey) return;
   questPanelKey = key;
   const panel = $("questPanel"); panel.innerHTML = "";
@@ -292,6 +296,11 @@ export function updateQuestPanel() {
   if (S.quests.delivery && !S.quests.delivery.opened) add("📦 보따리 열기", openParcel);
   if (S.quests.bandit_hunt) add("토벌 의뢰 포기", () => abandonQuest("bandit_hunt"));
   if (S.quests.delivery) add("배달 의뢰 포기", () => abandonQuest("delivery"));
+  for (const { def, prog } of activeCityQuests()) {
+    if (def.openable && !prog.opened)
+      add(`📦 ${def.title} 보따리 열기`, () => openCityQuestParcel(def.id));
+    add(`${def.title} 포기`, () => abandonCityQuest(def.id));
+  }
   panel.style.display = panel.children.length ? "flex" : "none";
 }
 
@@ -302,6 +311,7 @@ export function tryInteract() {
   for (const n of S.npcs) {
     if (n.active && n.downed && !n.dead && n.pos.distanceTo(p.pos) < 2.4) {
       n.dead = true; n.downed = false; n.mesh.group.visible = false;
+      questEvent("defeat", n.id);
       if (isVillain(n)) {
         // 악당 확인 사살: 대폭 완화. 다만 연줄의 원한은 남는다.
         p.standing = clampStanding(p.standing - VILLAIN_EXECUTE_LOSS);
@@ -332,6 +342,18 @@ export function tryInteract() {
     return;
   }
 
+  // 퀘스트 수집물 (약초 등): 해당 의뢰 단계가 있을 때만 캔다
+  for (const c of S.collectibles || []) {
+    if (c.taken || Math.hypot(c.x - p.pos.x, c.z - p.pos.z) >= 2.2 || p.pos.y > 1.6) continue;
+    const needed = activeCityQuests().some(({ def, prog }) => {
+      const st = currentStageOf(def, prog);
+      return st && st.type === "collect" && st.target === c.tag;
+    });
+    if (!needed) { toast(`${c.label}이(가) 자라고 있다. (관련 의뢰를 받으면 캘 수 있다)`); return; }
+    c.taken = true; c.group.visible = false;
+    questEvent("collect", c.tag);
+    return;
+  }
   // 역참·길목 표지 상호작용: 말 대여/반납 (그냥 가면 도보, 말을 빌리면 빠르다)
   if (!S.wilderness && nearTravelPoint()) {
     const nearNpc = S.npcs.some((n) => n.active && !n.dead && !n.downed && n.pos.distanceTo(p.pos) < 2.4);
@@ -362,8 +384,45 @@ export function tryInteract() {
     if (!n.active || n.dead || n.downed || n.pos.distanceTo(p.pos) >= 2.4) continue;
     const grat = S.ledger.find((e) => e.subject === n.id && e.kind === "gratitude" && !e.settled);
     const opts = [];
-    if (S.accusation && (n.id === "innkeeper" || n === M.hero || n.role === "martial"))
+    if (S.accusation && (n.id === "innkeeper" || n === M.hero || n.role === "martial" || n.job === "officer"))
       opts.push({ label: "📜 지목 소명하기", fn: () => vindicate() });
+    // 데이터 기반 도시 의뢰: 수주 / talk 단계 진행
+    for (const def of questsOfferedBy(n.id))
+      opts.push({ label: `📜 의뢰 받기: ${def.title}`, fn: () =>
+        showMenu(`${n.name}: “${def.desc}”`, [
+          { label: `수락한다 (보상 ${def.reward.gold || 0}냥${def.reward.standing ? `·평판 ${def.reward.standing > 0 ? "+" : ""}${def.reward.standing}` : ""}${def.reward.credit ? `·신용 +${def.reward.credit}` : ""})`,
+            fn: () => acceptCityQuest(def.id) },
+        ]) });
+    for (const { def, prog } of activeCityQuests()) {
+      const st = currentStageOf(def, prog);
+      if (st && st.type === "talk" && st.target === n.id)
+        opts.push({ label: `📜 ${def.title}: ${st.text}`, fn: () => questEvent("talk", n.id) });
+    }
+    // 시설 서비스 (job 기준 — 열린 건물 안 NPC)
+    if (n.job === "pharmacist")
+      opts.push({ label: "🌿 치료받기 (20냥, 체력+60·내상 해소)", fn: () => {
+        if (p.gold < 20) { toast("약방 주인: “약값 20냥이 없으면 곤란하오.” (금화 부족)"); return; }
+        p.gold -= 20; p.hp = Math.min(effMaxHp(), p.hp + 60); p.injuryT = 0;
+        toast("🌿 약을 달여 마셨다. 체력 +60, 내상이 가셨다", 3200);
+      } });
+    if (n.job === "smith")
+      opts.push({ label: "⚒ 검 벼리기 (25냥, 공격력+10 · 12시간)", fn: () => {
+        if (p.gold < 25) { toast("대장장이: “벼리는 값 25냥은 받아야 하오.” (금화 부족)"); return; }
+        p.gold -= 25; p.weaponBuffUntil = S.gameMin + 12 * 60;
+        toast("⚒ 검날이 서슬 퍼렇게 섰다. 공격력 +10 (게임 시간 12시간)", 3200);
+      } });
+    if (n.job === "gambling_host")
+      opts.push({ label: "🎲 노름 한 판 (10냥 걸기)", fn: () => {
+        if (p.gold < 10) { toast("노름꾼: “판돈 10냥도 없으면 구경이나 하시오.” (금화 부족)"); return; }
+        p.gold -= 10;
+        if (Math.random() < 0.45) { p.gold += 25; toast("🎲 이겼다! 25냥을 땄다", 3000); }
+        else toast("🎲 졌다… 10냥이 날아갔다. 노름은 원래 이런 법", 3000);
+      } });
+    if (n.job === "informant")
+      opts.push({ label: "🗞 정보 거래 (10냥)", fn: () => buyInfo() });
+    if (n.job === "boatman")
+      opts.push({ label: "⛵ 배편 묻기", fn: () =>
+        toast(`${n.name}: “운하 배는 아침저녁으로 뜨오. 표물 실은 배는 표국에서 맡기지요.”`, 3400) });
     if (n.id === "innkeeper" && S.debt > 0)
       opts.push({ label: `💰 배상하기 (${Math.min(20, S.debt)}냥, 빚 ${S.debt}냥)`, fn: () => {
         const pay = Math.min(20, S.debt);
@@ -386,7 +445,8 @@ export function tryInteract() {
       opts.push({ label: "📦 보따리 배달 의뢰 받기 (보상 40냥)", fn: () => acceptQuest("delivery") });
     if (n.id === "sapa1" && S.quests.delivery)
       opts.push({ label: "📦 보따리 전달하기", fn: () => completeQuest("delivery") });
-    if (n.id === "innkeeper" || n.id === "waiter" || n.name.includes("점소이")) {
+    if (n.id === "innkeeper" || n.id === "waiter" || n.name.includes("점소이") ||
+        ["innkeeper", "waiter", "restaurant_host", "tea_host", "gisaeng"].includes(n.job)) {
       opts.push({ label: "🍚 식사 (15냥, 체력+40·포만감)", fn: () => buyMeal("meal") });
       opts.push({ label: "🍶 술 (12냥, 내공+·취기)", fn: () => buyMeal("wine") });
     }

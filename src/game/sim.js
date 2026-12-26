@@ -110,13 +110,22 @@ export function step(dt) {
   p.swingT = Math.max(0, p.swingT - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
 
-  // NPC 행동 (역할별)
-  for (const n of S.npcs) {
-    n.swingT = Math.max(0, n.swingT - dt);
-    n.attackCd = Math.max(0, n.attackCd - dt);
+  // NPC 행동 (역할별). 큰 거점에서는 먼 NPC를 간소화한다 (성능):
+  // 55m 밖은 6틱에 한 번 몰아서 움직이고, 이름표는 38m 안에서만 보인다.
+  for (let npcIdx = 0; npcIdx < S.npcs.length; npcIdx++) {
+    const n = S.npcs[npcIdx];
+    const distP = n.pos.distanceTo(p.pos);
+    if (n.mesh.label) n.mesh.label.visible = distP < 38;
+    let npcDt = dt;
+    if (distP > 55 && n.fleeT <= 0 && !(n.hostileT > 0)) {
+      if ((S.tick + npcIdx) % 6 !== 0) continue;
+      npcDt = dt * 6;
+    }
+    n.swingT = Math.max(0, n.swingT - npcDt);
+    n.attackCd = Math.max(0, n.attackCd - npcDt);
     if (!n.active || n.dead) continue;
     if (n.downed) { // 행동불능 후 정신 차리고 회복 (죽은 게 아니다)
-      n.downT -= dt;
+      n.downT -= npcDt;
       if (n.downT <= 0) {
         n.downed = false; n.hp = n.maxHp; n.mesh.group.rotation.z = 0; n.mesh.group.position.y = 0;
         if (n === M.hero) S.hero.state = "patrol";
@@ -126,35 +135,51 @@ export function step(dt) {
     }
     if (n === M.hero || n === M.bandit || n === M.brother) continue; // 아래 전용 AI
     if (S.duel && S.duel.opponent === n) continue; // 비무 AI는 아래에서
-    let speed = 0.9, dest = null;
+    if (n.hostileT > 0) continue; // 반격 AI는 아래 전투 블록에서
+    let speed = n.speed || 0.9, dest = null;
     if (n.fleeT > 0) { // 맞으면 플레이어 반대쪽으로 도망
-      n.fleeT -= dt; speed = 3.4;
+      n.fleeT -= npcDt; speed = 3.4;
       dest = n.pos.clone().add(n.pos.clone().sub(p.pos).setY(0).normalize().multiplyScalar(6));
     } else if (n.memories.length && p.standing <= -35 && n.role === "commoner" &&
                n.pos.distanceTo(p.pos) < 4) { // 마두를 보면 피한다
       speed = 2.2;
       dest = n.pos.clone().add(n.pos.clone().sub(p.pos).setY(0).normalize().multiplyScalar(5));
+    } else if (n.route && n.route.length) {
+      // 일과 동선: 웨이포인트를 순환하며 A*로 문·골목을 돌아간다.
+      // 도착하면 잠시 머문다 (장사/순찰/짐 나르기 같은 일과 흉내).
+      if (n.routePauseT > 0) { n.routePauseT -= npcDt; dest = null; }
+      else {
+        const [rx, rz] = n.route[n.routeIdx % n.route.length];
+        if (Math.hypot(rx - n.pos.x, rz - n.pos.z) < 0.85) {
+          n.routeIdx = (n.routeIdx + 1) % n.route.length;
+          n.routePauseT = 2 + Math.random() * 4;
+          dest = null;
+        } else dest = { x: rx, z: rz };
+      }
+      speed = n.speed || 1.25;
     } else {
-      n.wanderT -= dt;
+      n.wanderT -= npcDt;
+      const wr = n.wanderRadius ?? 2; // 실내 NPC는 0~0.8로 제자리를 지킨다
       if (n.wanderT <= 0) {
         n.wanderT = 3 + Math.random() * 4;
         n.target = new THREE.Vector3(
-          n.home.x + (Math.random() - .5) * 4, n.home.y, n.home.z + (Math.random() - .5) * 3);
+          n.home.x + (Math.random() - .5) * 2 * wr, n.home.y,
+          n.home.z + (Math.random() - .5) * 1.5 * wr);
       }
-      dest = n.target;
+      dest = wr === 0 ? null : n.target;
     }
     if (dest) {
       if (n.fleeT > 0) { // 도망은 직선으로 (길 찾으며 도망치면 어색하다)
         const d = dest.clone().sub(n.pos); d.y = 0;
         if (d.length() > 0.2) {
           d.normalize();
-          n.pos.addScaledVector(d, speed * dt);
+          n.pos.addScaledVector(d, speed * npcDt);
           resolveColliders(n.pos, 0.42, n.pos.y);
           n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
         }
         n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
       } else {
-        moveNpcToward(n, dest.x, dest.z, speed, dt); // 벽을 돌아 배회
+        moveNpcToward(n, dest.x, dest.z, speed, npcDt); // 벽을 돌아 배회/동선
       }
     }
     n.mesh.group.position.copy(n.pos);

@@ -26,7 +26,11 @@ export const S = {
   npcs: [], tables: [], chest: null, hero: null, banditEvent: null,
   rumorTimer: 0, eventSeq: 0,
   ledger: [], traces: [], accusation: null, duel: null, revenge: null,
-  quests: { bandit_hunt: null, delivery: null }, // {state, opened} | null
+  quests: { bandit_hunt: null, delivery: null },
+  cityQuests: {},     // 데이터 기반 의뢰 진행도 {questId: {state,stage,count,opened}}
+  openBuildings: [],  // 현재 거점의 열린 건물 {sign,facility,minX..maxZ,roofMeshes,group}
+  collectibles: [],   // 퀘스트 수집물 소품 {tag,label,x,z,group,taken}
+  currentZone: null,  // 플레이어가 속한 구역 (HUD 표시)
   locationId: "inn_village", visited: [], // 현재 거점 청크 / 방문 기록
   bounds: { minX: -26, maxX: 26, minZ: -24, maxZ: 26 },
   npcPersist: {}, innPersist: null, // 거점을 떠났다 돌아와도 NPC/객잔 상태 유지

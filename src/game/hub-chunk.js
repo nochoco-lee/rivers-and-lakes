@@ -69,12 +69,18 @@ export function collectOccluders() {
   occluderCandidates = [];
   restoreOccluders(); // 반투명 상태로 남는 메시가 없게 먼저 복원
   if (!M.chunkGroup) return;
+  M.chunkGroup.updateMatrixWorld(true);
   M.chunkGroup.traverse((o) => {
     if (!o.isMesh) return;
     if (o.geometry && o.geometry.type === "PlaneGeometry") return; // 땅/운하 평면 제외
     let n = o, isPerson = false;
     while (n) { if (n.userData && (n.userData.person || n.userData.hubPreview)) { isPerson = true; break; } n = n.parent; }
-    if (!isPerson) occluderCandidates.push(o); // 거점 프리뷰 실루엣은 가림 대상 아님
+    if (!isPerson) {
+      // 큰 거점에서는 후보가 수천 개가 된다. 정적 메시의 월드 좌표를 캐시해
+      // 매 프레임 플레이어 근처 것만 광선 검사한다 (성능).
+      o.userData._worldPos = o.getWorldPosition(new THREE.Vector3());
+      occluderCandidates.push(o);
+    }
   });
 }
 export function ghostOccluderGroup(mesh) {
@@ -95,6 +101,12 @@ export function updateOccluders(target) {
     p.pos.x > 14.5 && p.pos.x < 21.5 && p.pos.z > 3.5 && p.pos.z < 10.5 && p.pos.y < 2.4;
   if (inInn) for (const m of M.innRoof) ghostOccluder(m);
   if (inDen) for (const m of M.denRoof) ghostOccluder(m);
+  // 열린 건물 실내: 지붕을 반투명하게 (이름 붙은 건물 공통, 객잔과 같은 방식)
+  for (const b of S.openBuildings || []) {
+    if (p.pos.x > b.minX && p.pos.x < b.maxX && p.pos.z > b.minZ && p.pos.z < b.maxZ &&
+        p.pos.y < b.baseY + 2.6)
+      for (const m of b.roofMeshes) ghostOccluder(m);
+  }
   // 카메라와 플레이어 사이를 막는 벽·지붕·나무 등은 반투명하게 (모든 거점 공통)
   // 한 줄 광선만으로는 처마·벽 모서리가 몸을 가려도 놓친다. 머리/가슴/발과
   // 좌우로 벌린 지점까지 여러 광선을 쏘고, 걸린 건물은 전체를 반투명하게 한다.
@@ -108,13 +120,20 @@ export function updateOccluders(target) {
       points.push(new THREE.Vector3(
         base.x + side.x * off, base.y + dy, base.z + side.z * off));
   const hitMeshes = new Set();
+  // 카메라-플레이어 사이를 막을 수 있는 건 플레이어 근처(카메라 거리+여유)뿐이다
+  const near = occluderCandidates.filter((o) => {
+    const wp = o.userData._worldPos;
+    if (!wp) return true;
+    const dx = wp.x - base.x, dz = wp.z - base.z;
+    return dx * dx + dz * dz < 17 * 17;
+  });
   for (const pt of points) {
     const dir = pt.clone().sub(camera.position);
     const dist = dir.length();
     if (dist < 0.5) continue;
     _raycaster.set(camera.position, dir.normalize());
     _raycaster.far = dist - 0.35;
-    for (const hit of _raycaster.intersectObjects(occluderCandidates, false))
+    for (const hit of _raycaster.intersectObjects(near, false))
       hitMeshes.add(hit.object);
   }
   for (const m of hitMeshes) ghostOccluderGroup(m);

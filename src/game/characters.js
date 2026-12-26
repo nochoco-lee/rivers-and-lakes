@@ -83,7 +83,7 @@ export const horseMesh = (() => {
 export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
   const m = makePerson(color, color);
   m.group.position.set(x, y, z);
-  const lb = label(name); lb.position.y = 2.45; m.group.add(lb);
+  const lb = label(name); lb.position.y = 2.45; m.group.add(lb); m.label = lb; // 거리 LOD용
   const maxHp = role === "martial" ? 80 : role === "sapa" ? 70 : role === "beggar" ? 50 : 55;
   const npc = { id, name, role, pos: new THREE.Vector3(x, y, z), home: new THREE.Vector3(x, y, z),
     mesh: m, disposition: 20, memories: [], line, wanderT: Math.random() * 4, target: null,

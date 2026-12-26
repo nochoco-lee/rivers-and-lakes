@@ -139,7 +139,7 @@
      "z": 7,
      "w": 6,
      "d": 6,
-     "h": 3.0,
+     "h": 3,
      "wallColor": 6968648,
      "roofColor": 4009786,
      "sign": "도박장 賭博場"
@@ -657,346 +657,2170 @@
   {
    "id": "hangzhou",
    "bounds": {
-    "minX": -29,
-    "maxX": 29,
-    "minZ": -27,
-    "maxZ": 29
+    "minX": -44,
+    "maxX": 44,
+    "minZ": -40,
+    "maxZ": 44
    },
    "ground": {
-    "w": 90,
-    "d": 90,
-    "color": 8824926
+    "w": 112,
+    "d": 106,
+    "color": 8824928,
+    "x": 0,
+    "z": 2
    },
+   "zones": [
+    {
+     "id": "alley",
+     "name": "할렘가",
+     "kind": "alley",
+     "minX": -40,
+     "maxX": -21,
+     "minZ": 4,
+     "maxZ": 36,
+     "desc": "기루·도박장·암시장. 사파 구역이라 정파의 눈이 적다."
+    },
+    {
+     "id": "canal",
+     "name": "운하·나루터",
+     "kind": "canal",
+     "minX": 24,
+     "maxX": 40,
+     "minZ": -36,
+     "maxZ": 36,
+     "desc": "운하와 창고, 뱃사공. 다리 세 곳에서만 건넌다."
+    },
+    {
+     "id": "office",
+     "name": "관아 거리",
+     "kind": "office",
+     "minX": -40,
+     "maxX": 24,
+     "minZ": -36,
+     "maxZ": -20,
+     "desc": "관아·무림맹 지부·서점·사당. 질서의 구역."
+    },
+    {
+     "id": "gate",
+     "name": "남문·역참",
+     "kind": "gate",
+     "minX": -14,
+     "maxX": 14,
+     "minZ": 24,
+     "maxZ": 44,
+     "desc": "성문과 역참·마방. 도시의 입구."
+    },
+    {
+     "id": "residential",
+     "name": "주거 골목",
+     "kind": "residential",
+     "minX": -21,
+     "maxX": 24,
+     "minZ": 24,
+     "maxZ": 36,
+     "desc": "민가와 우물. 이름 없는 집은 문이 닫혀 있다."
+    },
+    {
+     "id": "market",
+     "name": "시전 거리",
+     "kind": "market",
+     "minX": -24,
+     "maxX": 24,
+     "minZ": -20,
+     "maxZ": 24,
+     "desc": "객잔·주루·표국·약방·대장간과 노점. 이름 붙은 가게는 문이 열려 있다."
+    }
+   ],
    "roads": [
     {
      "x": 0,
-     "z": 2,
-     "w": 8,
-     "d": 52,
+     "z": 0,
+     "w": 7,
+     "d": 74,
      "color": 13351306
     },
     {
      "x": 0,
-     "z": -8,
-     "w": 40,
-     "d": 7,
-     "color": 12890248
+     "z": 2,
+     "w": 82,
+     "d": 6,
+     "color": 12890500
+    },
+    {
+     "x": 0,
+     "z": -20,
+     "w": 82,
+     "d": 5,
+     "color": 13351306
+    },
+    {
+     "x": 8,
+     "z": 22,
+     "w": 64,
+     "d": 5,
+     "color": 13351306
+    },
+    {
+     "x": -30,
+     "z": 17,
+     "w": 4,
+     "d": 34,
+     "color": 10127990
+    },
+    {
+     "x": 25,
+     "z": 0,
+     "w": 3.5,
+     "d": 70,
+     "color": 12101768
+    },
+    {
+     "x": 34.8,
+     "z": 0,
+     "w": 3,
+     "d": 70,
+     "color": 12101768
+    },
+    {
+     "x": 0,
+     "z": -25.5,
+     "w": 24,
+     "d": 4,
+     "color": 13943962
+    },
+    {
+     "x": 0,
+     "z": 31,
+     "w": 15,
+     "d": 9,
+     "color": 13943962
+    },
+    {
+     "x": 0,
+     "z": 40,
+     "w": 6,
+     "d": 9,
+     "color": 13351306
+    },
+    {
+     "x": 14,
+     "z": 27,
+     "w": 3.5,
+     "d": 14,
+     "color": 12562060
+    },
+    {
+     "x": -14,
+     "z": 2,
+     "w": 3.5,
+     "d": 44,
+     "color": 12562060
+    },
+    {
+     "x": 14,
+     "z": 2,
+     "w": 3.5,
+     "d": 44,
+     "color": 12562060
     }
    ],
    "elements": [
     {
      "kind": "wall",
      "x": 0,
-     "z": -22,
-     "w": 50,
-     "d": 1.2,
+     "z": -36,
+     "w": 82,
+     "d": 1.6,
      "h": 4.5,
      "color": 10127990
     },
     {
      "kind": "wall",
-     "x": -14.5,
-     "z": 20,
-     "w": 21,
-     "d": 1.2,
+     "x": -40,
+     "z": 0,
+     "w": 1.6,
+     "d": 73.6,
      "h": 4.5,
      "color": 10127990
     },
     {
      "kind": "wall",
-     "x": 14.5,
-     "z": 20,
-     "w": 21,
-     "d": 1.2,
+     "x": 40,
+     "z": 0,
+     "w": 1.6,
+     "d": 73.6,
      "h": 4.5,
      "color": 10127990
     },
     {
      "kind": "wall",
-     "x": -25,
-     "z": -1,
-     "w": 1.2,
-     "d": 43,
+     "x": -21.5,
+     "z": 36,
+     "w": 37,
+     "d": 1.6,
      "h": 4.5,
      "color": 10127990
     },
     {
      "kind": "wall",
-     "x": 25,
-     "z": -1,
-     "w": 1.2,
-     "d": 43,
+     "x": 21.5,
+     "z": 36,
+     "w": 37,
+     "d": 1.6,
      "h": 4.5,
      "color": 10127990
     },
     {
      "kind": "gate",
      "x": 0,
-     "z": 20,
+     "z": 36,
      "sign": "항주 남문",
-     "color": 9062970
+     "color": 10500650
     },
     {
      "kind": "hall",
-     "x": -25,
-     "z": -22,
+     "x": -40,
+     "z": -36,
      "w": 4,
      "d": 4,
      "h": 6,
+     "zone": "gate",
      "wallColor": 11049088,
      "roofColor": 4868693
     },
     {
      "kind": "hall",
-     "x": 25,
-     "z": -22,
+     "x": 40,
+     "z": -36,
      "w": 4,
      "d": 4,
      "h": 6,
+     "zone": "gate",
      "wallColor": 11049088,
      "roofColor": 4868693
     },
     {
      "kind": "hall",
-     "x": -25,
-     "z": 20,
+     "x": -40,
+     "z": 36,
      "w": 4,
      "d": 4,
      "h": 6,
+     "zone": "gate",
      "wallColor": 11049088,
      "roofColor": 4868693
     },
     {
      "kind": "hall",
-     "x": 25,
-     "z": 20,
+     "x": 40,
+     "z": 36,
      "w": 4,
      "d": 4,
      "h": 6,
+     "zone": "gate",
      "wallColor": 11049088,
      "roofColor": 4868693
-    },
-    {
-     "kind": "hall",
-     "x": 0,
-     "z": -17,
-     "w": 12,
-     "d": 6,
-     "h": 4.5,
-     "wallColor": 14997692,
-     "roofColor": 6965818,
-     "sign": "관아"
-    },
-    {
-     "kind": "hall",
-     "x": -13,
-     "z": -13,
-     "w": 8,
-     "d": 6,
-     "h": 3.4,
-     "wallColor": 15260864,
-     "roofColor": 4868693,
-     "sign": "객잔"
-    },
-    {
-     "kind": "hall",
-     "x": -13,
-     "z": -5,
-     "w": 8,
-     "d": 6,
-     "h": 3.9,
-     "wallColor": 14667956,
-     "roofColor": 4868693,
-     "sign": "표국"
-    },
-    {
-     "kind": "hall",
-     "x": -13,
-     "z": 3,
-     "w": 8,
-     "d": 6,
-     "h": 4.4,
-     "wallColor": 14996672,
-     "roofColor": 4868693,
-     "sign": "상점"
-    },
-    {
-     "kind": "hall",
-     "x": -13,
-     "z": 11,
-     "w": 8,
-     "d": 6,
-     "h": 3.4,
-     "wallColor": 15260864,
-     "roofColor": 4868693,
-     "sign": "약방"
-    },
-    {
-     "kind": "hall",
-     "x": 13,
-     "z": -13,
-     "w": 8,
-     "d": 6,
-     "h": 3.9,
-     "wallColor": 14667956,
-     "roofColor": 4868693,
-     "sign": "주루"
-    },
-    {
-     "kind": "hall",
-     "x": 13,
-     "z": -5,
-     "w": 8,
-     "d": 6,
-     "h": 4.4,
-     "wallColor": 14996672,
-     "roofColor": 4868693,
-     "sign": "포목점"
-    },
-    {
-     "kind": "hall",
-     "x": 13,
-     "z": 3,
-     "w": 8,
-     "d": 6,
-     "h": 3.4,
-     "wallColor": 15260864,
-     "roofColor": 4868693,
-     "sign": "대장간"
-    },
-    {
-     "kind": "hall",
-     "x": 13,
-     "z": 11,
-     "w": 8,
-     "d": 6,
-     "h": 3.9,
-     "wallColor": 14667956,
-     "roofColor": 4868693,
-     "sign": "서점"
-    },
-    {
-     "kind": "stall",
-     "x": -6,
-     "z": -8,
-     "w": 2.4,
-     "d": 1.4,
-     "h": 0.9
-    },
-    {
-     "kind": "stall",
-     "x": 6,
-     "z": -8,
-     "w": 2.4,
-     "d": 1.4,
-     "h": 0.9
-    },
-    {
-     "kind": "stall",
-     "x": -6,
-     "z": 6,
-     "w": 2.4,
-     "d": 1.4,
-     "h": 0.9
-    },
-    {
-     "kind": "stall",
-     "x": 6,
-     "z": 12,
-     "w": 2.4,
-     "d": 1.4,
-     "h": 0.9
     },
     {
      "kind": "canal",
-     "x": 21,
+     "x": 30,
      "z": 0,
+     "w": 6,
+     "d": 72,
+     "bridges": [
+      -18,
+      2,
+      22
+     ]
+    },
+    {
+     "kind": "hall",
+     "sign": "항주 관아",
+     "facility": "office",
+     "x": 0,
+     "z": -31,
+     "w": 14,
+     "d": 7,
+     "h": 4.6,
+     "zone": "office",
+     "wallColor": 14997692,
+     "roofColor": 6965818
+    },
+    {
+     "kind": "hall",
+     "sign": "무림맹 지부",
+     "facility": "office",
+     "x": -16,
+     "z": -31,
+     "w": 10,
+     "d": 6,
+     "h": 4,
+     "zone": "office",
+     "wallColor": 14476506,
+     "roofColor": 4876890
+    },
+    {
+     "kind": "hall",
+     "sign": "청운서점",
+     "facility": "book",
+     "x": 16,
+     "z": -31,
+     "w": 9,
+     "d": 6,
+     "h": 3.6,
+     "zone": "office",
+     "wallColor": 15260864,
+     "roofColor": 5925498
+    },
+    {
+     "kind": "hall",
+     "sign": "성황사당",
+     "facility": "shrine",
+     "x": -16,
+     "z": -25,
      "w": 7,
-     "d": 60
+     "d": 5,
+     "h": 3.4,
+     "zone": "office",
+     "wallColor": 14207152,
+     "roofColor": 8014394
+    },
+    {
+     "kind": "hall",
+     "x": -28,
+     "z": -31,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "zone": "office",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "x": -36,
+     "z": -31,
+     "w": 6,
+     "d": 6,
+     "h": 3.2,
+     "zone": "office",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "x": 23.5,
+     "z": -31,
+     "w": 6,
+     "d": 6,
+     "h": 3.4,
+     "zone": "office",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "x": -28,
+     "z": -20,
+     "w": 7,
+     "d": 6,
+     "h": 3.2,
+     "zone": "office",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "x": 24,
+     "z": -21.5,
+     "w": 6,
+     "d": 6,
+     "h": 3.2,
+     "zone": "market",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "sign": "서호객잔",
+     "facility": "inn",
+     "x": -9,
+     "z": -13,
+     "w": 10,
+     "d": 6,
+     "h": 3.8,
+     "rotationY": 1.5707963267948966,
+     "zone": "market",
+     "wallColor": 15260864,
+     "roofColor": 9062970
+    },
+    {
+     "kind": "hall",
+     "sign": "취선루",
+     "facility": "restaurant",
+     "x": -9,
+     "z": -4.5,
+     "w": 7,
+     "d": 6,
+     "h": 4,
+     "rotationY": 1.5707963267948966,
+     "zone": "market",
+     "wallColor": 14995640,
+     "roofColor": 10500650
+    },
+    {
+     "kind": "hall",
+     "sign": "인화약방",
+     "facility": "pharmacy",
+     "x": -9,
+     "z": 9,
+     "w": 8,
+     "d": 6,
+     "h": 3.5,
+     "rotationY": 1.5707963267948966,
+     "zone": "market",
+     "wallColor": 14477520,
+     "roofColor": 4880970
+    },
+    {
+     "kind": "hall",
+     "sign": "백련대장간",
+     "facility": "smithy",
+     "x": -9,
+     "z": 17,
+     "w": 6,
+     "d": 6,
+     "h": 3.4,
+     "rotationY": 1.5707963267948966,
+     "zone": "market",
+     "wallColor": 13154472,
+     "roofColor": 4864564
+    },
+    {
+     "kind": "hall",
+     "sign": "청풍다루",
+     "facility": "tea",
+     "x": 9,
+     "z": -13,
+     "w": 8,
+     "d": 6,
+     "h": 3.6,
+     "rotationY": -1.5707963267948966,
+     "zone": "market",
+     "wallColor": 14214356,
+     "roofColor": 4880986
+    },
+    {
+     "kind": "hall",
+     "sign": "포목점",
+     "facility": "cloth",
+     "x": 9,
+     "z": -5,
+     "w": 7,
+     "d": 6,
+     "h": 3.4,
+     "rotationY": -1.5707963267948966,
+     "zone": "market",
+     "wallColor": 15260872,
+     "roofColor": 6969978
+    },
+    {
+     "kind": "hall",
+     "sign": "항주비단상",
+     "facility": "silk",
+     "x": 9,
+     "z": 9,
+     "w": 8,
+     "d": 6,
+     "h": 3.7,
+     "rotationY": -1.5707963267948966,
+     "zone": "market",
+     "wallColor": 14996704,
+     "roofColor": 8014442
+    },
+    {
+     "kind": "hall",
+     "sign": "전당포",
+     "facility": "pawn",
+     "x": 9,
+     "z": 17,
+     "w": 6,
+     "d": 6,
+     "h": 3.3,
+     "rotationY": -1.5707963267948966,
+     "zone": "market",
+     "wallColor": 13681832,
+     "roofColor": 5917242
+    },
+    {
+     "kind": "hall",
+     "sign": "위풍표국",
+     "facility": "bureau",
+     "x": -19,
+     "z": -13,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "rotationY": 1.5707963267948966,
+     "zone": "market",
+     "wallColor": 14469288,
+     "roofColor": 5916210
+    },
+    {
+     "kind": "hall",
+     "sign": "잡화상",
+     "facility": "shop",
+     "x": -19,
+     "z": -4,
+     "w": 7,
+     "d": 6,
+     "h": 3.3,
+     "rotationY": 1.5707963267948966,
+     "zone": "market",
+     "wallColor": 14733488,
+     "roofColor": 6969924
+    },
+    {
+     "kind": "hall",
+     "sign": "미곡상",
+     "facility": "shop",
+     "x": -19,
+     "z": 9,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "rotationY": 1.5707963267948966,
+     "zone": "market",
+     "wallColor": 14997688,
+     "roofColor": 8022586
+    },
+    {
+     "kind": "hall",
+     "x": -19,
+     "z": 17,
+     "w": 6,
+     "d": 7,
+     "h": 3.2,
+     "zone": "market",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "sign": "항주잡화",
+     "facility": "shop",
+     "x": 19,
+     "z": -13,
+     "w": 9,
+     "d": 6,
+     "h": 3.5,
+     "rotationY": -1.5707963267948966,
+     "zone": "market",
+     "wallColor": 15260864,
+     "roofColor": 5925466
+    },
+    {
+     "kind": "hall",
+     "sign": "어물전",
+     "facility": "shop",
+     "x": 19,
+     "z": -4,
+     "w": 7,
+     "d": 6,
+     "h": 3.3,
+     "rotationY": -1.5707963267948966,
+     "zone": "market",
+     "wallColor": 13951204,
+     "roofColor": 4876922
+    },
+    {
+     "kind": "hall",
+     "sign": "떡집",
+     "facility": "shop",
+     "x": 19,
+     "z": 9,
+     "w": 7,
+     "d": 6,
+     "h": 3.2,
+     "rotationY": -1.5707963267948966,
+     "zone": "market",
+     "wallColor": 15787212,
+     "roofColor": 11565642
+    },
+    {
+     "kind": "hall",
+     "x": 19,
+     "z": 17,
+     "w": 6,
+     "d": 7,
+     "h": 3.2,
+     "zone": "market",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "sign": "홍련기루",
+     "facility": "gisaeng",
+     "x": -35,
+     "z": 10,
+     "w": 9,
+     "d": 6,
+     "h": 4,
+     "rotationY": 1.5707963267948966,
+     "zone": "alley",
+     "wallColor": 6965842,
+     "roofColor": 9054778
+    },
+    {
+     "kind": "hall",
+     "sign": "흑호도박장",
+     "facility": "gambling",
+     "x": -35,
+     "z": 20,
+     "w": 8,
+     "d": 6,
+     "h": 3.6,
+     "rotationY": 1.5707963267948966,
+     "zone": "alley",
+     "wallColor": 6179410,
+     "roofColor": 4009786
+    },
+    {
+     "kind": "hall",
+     "sign": "암시장",
+     "facility": "blackmarket",
+     "x": -25,
+     "z": 10,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "rotationY": -1.5707963267948966,
+     "zone": "alley",
+     "wallColor": 6639680,
+     "roofColor": 3813178
+    },
+    {
+     "kind": "hall",
+     "x": -25,
+     "z": 20,
+     "w": 6,
+     "d": 7,
+     "h": 3.1,
+     "zone": "alley",
+     "wallColor": 9075304,
+     "roofColor": 4866120
+    },
+    {
+     "kind": "hall",
+     "x": -35,
+     "z": 29,
+     "w": 7,
+     "d": 6,
+     "h": 3.1,
+     "zone": "alley",
+     "wallColor": 9075304,
+     "roofColor": 4866120
+    },
+    {
+     "kind": "hall",
+     "x": -25,
+     "z": 29,
+     "w": 6,
+     "d": 6,
+     "h": 3,
+     "zone": "alley",
+     "wallColor": 9732716,
+     "roofColor": 4866120
+    },
+    {
+     "kind": "hall",
+     "sign": "역참",
+     "facility": "station",
+     "x": 10,
+     "z": 30,
+     "w": 8,
+     "d": 6,
+     "h": 3.6,
+     "rotationY": -1.5707963267948966,
+     "zone": "gate",
+     "wallColor": 14469288,
+     "roofColor": 6965818
+    },
+    {
+     "kind": "hall",
+     "sign": "마방",
+     "facility": "station",
+     "x": -10,
+     "z": 30,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "rotationY": 1.5707963267948966,
+     "zone": "gate",
+     "wallColor": 13679768,
+     "roofColor": 5916210
+    },
+    {
+     "kind": "hall",
+     "x": -19,
+     "z": 30,
+     "w": 6,
+     "d": 6,
+     "h": 3.2,
+     "zone": "gate",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "sign": "김씨네",
+     "facility": "house",
+     "x": 17,
+     "z": 29,
+     "w": 7,
+     "d": 5,
+     "h": 3.2,
+     "rotationY": 3.141592653589793,
+     "zone": "residential",
+     "wallColor": 15260864,
+     "roofColor": 6969924
+    },
+    {
+     "kind": "hall",
+     "x": 24,
+     "z": 29,
+     "w": 6,
+     "d": 5,
+     "h": 3.1,
+     "zone": "residential",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 34,
+     "w": 6,
+     "d": 4,
+     "h": 3,
+     "zone": "residential",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "x": 24,
+     "z": 34,
+     "w": 6,
+     "d": 4,
+     "h": 3,
+     "zone": "residential",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "sign": "운하창고",
+     "facility": "warehouse",
+     "x": 36.5,
+     "z": -24,
+     "w": 9,
+     "d": 6,
+     "h": 3.8,
+     "rotationY": -1.5707963267948966,
+     "zone": "canal",
+     "wallColor": 13351060,
+     "roofColor": 5916210
+    },
+    {
+     "kind": "hall",
+     "x": 36.5,
+     "z": -12,
+     "w": 6,
+     "d": 8,
+     "h": 3.3,
+     "zone": "canal",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "hall",
+     "sign": "나루터주막",
+     "facility": "inn",
+     "x": 36.5,
+     "z": 10,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "rotationY": -1.5707963267948966,
+     "zone": "canal",
+     "wallColor": 14733488,
+     "roofColor": 8014394
+    },
+    {
+     "kind": "hall",
+     "x": 36.5,
+     "z": 26,
+     "w": 6,
+     "d": 8,
+     "h": 3.2,
+     "zone": "canal",
+     "wallColor": 14207144,
+     "roofColor": 5921382
+    },
+    {
+     "kind": "stall",
+     "sign": "과일노점",
+     "x": -5.2,
+     "z": -17.5,
+     "w": 2.4,
+     "d": 1.4,
+     "h": 0.9,
+     "color": 11557434
+    },
+    {
+     "kind": "stall",
+     "sign": "꽃노점",
+     "x": 5.2,
+     "z": -17.5,
+     "w": 2.4,
+     "d": 1.4,
+     "h": 0.9,
+     "color": 12741258
+    },
+    {
+     "kind": "stall",
+     "sign": "만두노점",
+     "x": -5.2,
+     "z": 6.5,
+     "w": 2.4,
+     "d": 1.4,
+     "h": 0.9,
+     "color": 14263374
+    },
+    {
+     "kind": "stall",
+     "sign": "차노점",
+     "x": 5.2,
+     "z": 6.5,
+     "w": 2.4,
+     "d": 1.4,
+     "h": 0.9,
+     "color": 6986330
+    },
+    {
+     "kind": "stall",
+     "sign": "부채노점",
+     "x": -5.2,
+     "z": 13.5,
+     "w": 2.4,
+     "d": 1.4,
+     "h": 0.9,
+     "color": 8030904
+    },
+    {
+     "kind": "stall",
+     "sign": "당과노점",
+     "x": 5.2,
+     "z": 13.5,
+     "w": 2.4,
+     "d": 1.4,
+     "h": 0.9,
+     "color": 14241642
+    },
+    {
+     "kind": "stall",
+     "sign": "약재노점",
+     "x": -14,
+     "z": -22.5,
+     "w": 2.4,
+     "d": 1.4,
+     "h": 0.9,
+     "color": 5933642
+    },
+    {
+     "kind": "stall",
+     "sign": "생선노점",
+     "x": 14,
+     "z": 4.8,
+     "w": 2.4,
+     "d": 1.4,
+     "h": 0.9,
+     "color": 5933744
     },
     {
      "kind": "signpost",
-     "x": 3,
-     "z": 24
+     "x": 3.5,
+     "z": 40
     }
    ],
    "props": [
     {
+     "kind": "lantern",
+     "x": -4.2,
+     "z": -28
+    },
+    {
+     "kind": "lantern",
+     "x": 4.2,
+     "z": -28
+    },
+    {
+     "kind": "lantern",
+     "x": -4.2,
+     "z": -18
+    },
+    {
+     "kind": "lantern",
+     "x": 4.2,
+     "z": -18
+    },
+    {
+     "kind": "lantern",
+     "x": -4.2,
+     "z": -8
+    },
+    {
+     "kind": "lantern",
+     "x": 4.2,
+     "z": -8
+    },
+    {
+     "kind": "lantern",
+     "x": -4.2,
+     "z": 8
+    },
+    {
+     "kind": "lantern",
+     "x": 4.2,
+     "z": 8
+    },
+    {
+     "kind": "lantern",
+     "x": -4.2,
+     "z": 18
+    },
+    {
+     "kind": "lantern",
+     "x": 4.2,
+     "z": 18
+    },
+    {
+     "kind": "lantern",
+     "x": -4.2,
+     "z": 28
+    },
+    {
+     "kind": "lantern",
+     "x": 4.2,
+     "z": 28
+    },
+    {
+     "kind": "lantern",
+     "x": -30,
+     "z": 8,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -30,
+     "z": 16,
+     "color": 14241597
+    },
+    {
+     "kind": "lantern",
+     "x": -30,
+     "z": 24,
+     "color": 14241597
+    },
+    {
      "kind": "tree",
-     "x": -18,
+     "x": -13,
+     "z": -27,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": 13,
+     "z": -27,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": -24,
+     "z": -24,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": 22,
+     "z": -25,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": -5,
+     "z": 33,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": 5,
+     "z": 33,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": 20,
+     "z": 33,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": 25,
+     "z": -30,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": 25,
+     "z": 30,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": -38,
+     "z": -14,
+     "color": 5147204
+    },
+    {
+     "kind": "tree",
+     "x": 38,
+     "z": 18,
+     "color": 5147204
+    },
+    {
+     "kind": "crate",
+     "x": -14.5,
+     "z": -17
+    },
+    {
+     "kind": "crate",
+     "x": -14.5,
+     "z": -9
+    },
+    {
+     "kind": "crate",
+     "x": 33.8,
+     "z": -19
+    },
+    {
+     "kind": "crate",
+     "x": 33.8,
+     "z": -29
+    },
+    {
+     "kind": "crate",
+     "x": -6.5,
+     "z": 24
+    },
+    {
+     "kind": "crate",
+     "x": 6.5,
+     "z": 25
+    },
+    {
+     "kind": "jar",
+     "x": -13.8,
+     "z": -15
+    },
+    {
+     "kind": "jar",
+     "x": 34.2,
+     "z": -16
+    },
+    {
+     "kind": "jar",
+     "x": -27.5,
+     "z": 15
+    },
+    {
+     "kind": "jar",
+     "x": 12.5,
+     "z": 25.5
+    },
+    {
+     "kind": "cart",
+     "x": -4.5,
+     "z": 26
+    },
+    {
+     "kind": "cart",
+     "x": 24.5,
+     "z": -2
+    },
+    {
+     "kind": "cart",
+     "x": -28,
+     "z": 33.5,
+     "rotationY": 0.6
+    },
+    {
+     "kind": "well",
+     "x": 20.5,
+     "z": 25.5
+    },
+    {
+     "kind": "well",
+     "x": -30,
+     "z": 3
+    },
+    {
+     "kind": "boat",
+     "x": 30,
+     "z": -10
+    },
+    {
+     "kind": "boat",
+     "x": 30,
      "z": 14
     },
     {
-     "kind": "tree",
-     "x": 18,
-     "z": -16
-    },
-    {
-     "kind": "tree",
-     "x": -18,
-     "z": -16
-    },
-    {
-     "kind": "lantern",
+     "kind": "banner",
      "x": -4.5,
-     "z": 16
+     "z": 34.5
     },
     {
-     "kind": "lantern",
+     "kind": "banner",
      "x": 4.5,
-     "z": 16
+     "z": 34.5,
+     "color": 3824266
     },
     {
-     "kind": "lantern",
-     "x": -4.5,
-     "z": -4
+     "kind": "banner",
+     "x": -8,
+     "z": -26.5,
+     "color": 3824266
     },
     {
-     "kind": "lantern",
-     "x": 4.5,
-     "z": -4
+     "kind": "banner",
+     "x": 8,
+     "z": -26.5
+    },
+    {
+     "kind": "herb",
+     "x": 25.2,
+     "z": -27,
+     "tag": "hangzhou_herb",
+     "label": "운하 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 25.2,
+     "z": -13,
+     "tag": "hangzhou_herb",
+     "label": "운하 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 25.2,
+     "z": -6,
+     "tag": "hangzhou_herb",
+     "label": "운하 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 25.2,
+     "z": 12,
+     "tag": "hangzhou_herb",
+     "label": "운하 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 25.2,
+     "z": 27,
+     "tag": "hangzhou_herb",
+     "label": "운하 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 25.2,
+     "z": 32,
+     "tag": "hangzhou_herb",
+     "label": "운하 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 34.6,
+     "z": -4,
+     "tag": "hangzhou_herb",
+     "label": "운하 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 34.6,
+     "z": 17,
+     "tag": "hangzhou_herb",
+     "label": "운하 약초"
     }
    ],
    "npcs": [
     {
-     "id": "hangzhou_npc1",
-     "name": "항주 상인",
-     "x": -5,
-     "z": 2,
-     "role": "commoner",
-     "color": 10123850,
-     "line": "강남 비단은 항주가 제일이오."
-    },
-    {
-     "id": "hangzhou_npc2",
-     "name": "객잔 점소이",
-     "x": 5,
-     "z": -6,
-     "role": "commoner",
-     "color": 10123850,
-     "line": "서호 구경은 배를 타야 제맛이죠."
-    },
-    {
-     "id": "hangzhou_npc3",
-     "name": "표국 표사",
-     "x": 0,
-     "z": 14,
+     "id": "hz_officer",
+     "name": "관졸 장두",
+     "x": 2,
+     "z": -33.5,
      "role": "martial",
-     "color": 14209732,
-     "line": "표행 호위라면 우리 표국이오."
+     "job": "officer",
+     "zone": "office",
+     "line": "항주 관아다. 현상수배범 흑삼이 할렘가에 숨어 있다더군. 잡아 오면 현상금을 주지.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_clerk",
+     "name": "관아 서리",
+     "x": -3,
+     "z": -33.5,
+     "role": "commoner",
+     "job": "clerk",
+     "zone": "office",
+     "line": "호적이며 세금이며, 서류가 산더미요…",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_ally_master",
+     "name": "무림맹 지부장",
+     "x": -16,
+     "z": -33.4,
+     "role": "martial",
+     "job": "ally_master",
+     "zone": "office",
+     "line": "무림맹 항주 지부요. 정파의 일이라면 돕겠소.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_bookseller",
+     "name": "서점 주인",
+     "x": 16,
+     "z": -33.4,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "office",
+     "line": "무공 비급은 없소. 시집과 지리지는 많지요.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_shrine_keeper",
+     "name": "사당지기",
+     "x": -16,
+     "z": -26.6,
+     "role": "commoner",
+     "job": "shrine_keeper",
+     "zone": "office",
+     "line": "성황님께 소원을 빌어 보시게.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_innkeeper",
+     "name": "서호객잔 주인",
+     "x": -11.4,
+     "z": -13,
+     "role": "commoner",
+     "job": "innkeeper",
+     "zone": "market",
+     "line": "어서 오시오. 방도 있고 술도 있소. 한데 내 옥패를 기루에 맡긴 뒤로…",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_waiter",
+     "name": "점소이",
+     "x": -8,
+     "z": -10.5,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "market",
+     "line": "주문하시겠어요? 항주 소문이라면 제가 다 압니다!",
+     "wanderRadius": 1.4
+    },
+    {
+     "id": "hz_restaurant",
+     "name": "취선루 주인",
+     "x": -11.4,
+     "z": -4.5,
+     "role": "commoner",
+     "job": "restaurant_host",
+     "zone": "market",
+     "line": "취선루의 동파육은 항주 제일이오.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_pharmacist",
+     "name": "인화약방 주인",
+     "x": -11.4,
+     "z": 9,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "market",
+     "line": "운하 기슭 약초가 떨어졌소. 캐다 주면 값을 치르리다.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_smith",
+     "name": "대장장이",
+     "x": -11.4,
+     "z": 17,
+     "role": "commoner",
+     "job": "smith",
+     "zone": "market",
+     "line": "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_tea",
+     "name": "청풍다루 주인",
+     "x": 11.4,
+     "z": -13,
+     "role": "commoner",
+     "job": "tea_host",
+     "zone": "market",
+     "line": "용정차 한 잔 하시겠소? 서호 물로 우렸소.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_cloth",
+     "name": "포목점 주인",
+     "x": 11.4,
+     "z": -5,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "비단이며 무명이며, 없는 천이 없소.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_silk",
+     "name": "비단상 주인",
+     "x": 11.4,
+     "z": 9,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "항주 비단은 천하제일이오. 만져 보시오.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_pawn",
+     "name": "전당포 주인",
+     "x": 11.4,
+     "z": 17,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_bureau_chief",
+     "name": "위풍표국주",
+     "x": -21.8,
+     "z": -13,
+     "role": "martial",
+     "job": "bureau_chief",
+     "zone": "market",
+     "line": "표물 맡길 일 있으면 위풍표국이오. 운하 나루터로 보낼 짐이 있는데…",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_escort1",
+     "name": "표사",
+     "x": -17,
+     "z": -10,
+     "role": "martial",
+     "job": "escort",
+     "zone": "market",
+     "line": "표행 길은 험하오. 검을 갈고 있어야지.",
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "hz_grocer",
+     "name": "잡화상 주인",
+     "x": -21.4,
+     "z": -4,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "잡화는 다 있소. 구경하시오.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_rice",
+     "name": "미곡상 주인",
+     "x": -21.4,
+     "z": 9,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "올해 쌀값이 올랐소. 미리 사 두시오.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_shop",
+     "name": "항주잡화 주인",
+     "x": 21.4,
+     "z": -13,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "우산이며 부채며, 항주 특산품이오.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_fish",
+     "name": "어물전 주인",
+     "x": 21.4,
+     "z": -4,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "서호에서 갓 잡은 생선이오!",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_cake",
+     "name": "떡집 주인",
+     "x": 21.4,
+     "z": 9,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "따끈한 떡 사 가시오.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_gisaeng",
+     "name": "기녀 홍련",
+     "x": -37.4,
+     "z": 10,
+     "role": "commoner",
+     "job": "gisaeng",
+     "zone": "alley",
+     "line": "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_gambling_host",
+     "name": "흑호도박장 주인",
+     "x": -37.4,
+     "z": 20,
+     "role": "sapa",
+     "job": "gambling_host",
+     "zone": "alley",
+     "line": "판돈만 있으면 누구든 환영이오. 밀서 같은 건 모르는 일이오.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_blackmarket",
+     "name": "암시장 상인",
+     "x": -22.6,
+     "z": 10,
+     "role": "sapa",
+     "job": "informant",
+     "zone": "alley",
+     "line": "없는 물건은 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_station",
+     "name": "역참지기",
+     "x": 12.4,
+     "z": 30,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "gate",
+     "line": "역참이오. 말 빌리려면 성문 밖 표지로 가시오.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_stable",
+     "name": "마방 주인",
+     "x": -12.4,
+     "z": 30,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "gate",
+     "line": "좋은 말이 많소. 여물도 팝니다.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_warehouse",
+     "name": "운하창고지기",
+     "x": 38.7,
+     "z": -24,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "canal",
+     "line": "철광석이며 비단이며, 운하로 들어온 짐이 다 여기 있소.",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_tavern",
+     "name": "나루터주막 주인",
+     "x": 38.7,
+     "z": 10,
+     "role": "commoner",
+     "job": "innkeeper",
+     "zone": "canal",
+     "line": "뱃사람들 술집이오. 한 잔 하시겠소?",
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "hz_resident_kim",
+     "name": "김씨",
+     "x": 17,
+     "z": 30,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "line": "이웃집이랑 담장 때문에 다투는 중이오…",
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "hz_patrol1",
+     "name": "순찰 관졸",
+     "x": 2,
+     "z": -26,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "market",
+     "line": "순찰 중이오. 시전에서는 소란 피우지 마시오.",
+     "route": [
+      [
+       2,
+       -26
+      ],
+      [
+       2,
+       32
+      ],
+      [
+       -2,
+       32
+      ],
+      [
+       -2,
+       -26
+      ]
+     ],
+     "speed": 1.5
+    },
+    {
+     "id": "hz_patrol2",
+     "name": "순찰 관졸",
+     "x": -20,
+     "z": 1,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "market",
+     "line": "동서 대로를 돌고 있소.",
+     "route": [
+      [
+       -20,
+       1
+      ],
+      [
+       25,
+       1
+      ],
+      [
+       25,
+       3
+      ],
+      [
+       -20,
+       3
+      ]
+     ],
+     "speed": 1.5
+    },
+    {
+     "id": "hz_escort2",
+     "name": "표사",
+     "x": -14,
+     "z": -13,
+     "role": "martial",
+     "job": "escort",
+     "zone": "market",
+     "line": "표물을 나루터까지 호위하는 길이오.",
+     "route": [
+      [
+       -14,
+       -13
+      ],
+      [
+       0,
+       -13
+      ],
+      [
+       0,
+       22
+      ],
+      [
+       25,
+       22
+      ],
+      [
+       25,
+       14
+      ]
+     ],
+     "speed": 1.6
+    },
+    {
+     "id": "hz_porter1",
+     "name": "짐꾼",
+     "x": -14,
+     "z": -16,
+     "role": "commoner",
+     "job": "porter",
+     "zone": "market",
+     "line": "짐이 무겁소… 역참까지만 가면 되오.",
+     "route": [
+      [
+       -14,
+       -16
+      ],
+      [
+       0,
+       -16
+      ],
+      [
+       0,
+       30
+      ],
+      [
+       6,
+       30
+      ]
+     ],
+     "speed": 1.3
+    },
+    {
+     "id": "hz_porter2",
+     "name": "짐꾼",
+     "x": 34.5,
+     "z": -17,
+     "role": "commoner",
+     "job": "porter",
+     "zone": "canal",
+     "line": "창고에서 시전까지 짐을 나르는 중이오.",
+     "route": [
+      [
+       34.5,
+       -17
+      ],
+      [
+       34.5,
+       -18
+      ],
+      [
+       20,
+       -18
+      ],
+      [
+       0,
+       -20
+      ],
+      [
+       -14,
+       -17
+      ]
+     ],
+     "speed": 1.3
+    },
+    {
+     "id": "hz_merchant_route",
+     "name": "행상인",
+     "x": 0,
+     "z": 34,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "gate",
+     "line": "항주 시전은 물건이 좋아서 멀리서도 온다오.",
+     "route": [
+      [
+       0,
+       34
+      ],
+      [
+       0,
+       -24
+      ],
+      [
+       -14,
+       -20
+      ],
+      [
+       -14,
+       2
+      ],
+      [
+       0,
+       2
+      ]
+     ],
+     "speed": 1.2
+    },
+    {
+     "id": "hz_boatman",
+     "name": "뱃사공",
+     "x": 25,
+     "z": 16,
+     "role": "commoner",
+     "job": "boatman",
+     "zone": "canal",
+     "line": "표물 실은 배는 내가 맡소. 표국에서 보낸 짐이 있으면 가져오시오.",
+     "route": [
+      [
+       25,
+       16
+      ],
+      [
+       25,
+       6
+      ],
+      [
+       25,
+       -6
+      ]
+     ],
+     "speed": 1.1
+    },
+    {
+     "id": "hz_fisher",
+     "name": "어부",
+     "x": 25,
+     "z": -8,
+     "role": "commoner",
+     "job": "boatman",
+     "zone": "canal",
+     "line": "운하 고기는 새벽에 잡아야 맛있소.",
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "hz_beggar",
+     "name": "개방 거지",
+     "x": 4.5,
+     "z": 33,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "gate",
+     "line": "헤헤, 항주 소문은 개방이 제일 빠르지요. 한 푼만 주시오.",
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "hz_beggar2",
+     "name": "거지",
+     "x": -5,
+     "z": -23,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "office",
+     "line": "관아 앞이 목이 좋소…",
+     "wanderRadius": 3
+    },
+    {
+     "id": "hz_sapa1",
+     "name": "사파 왈패",
+     "x": -30,
+     "z": 8,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "alley",
+     "line": "여긴 우리 골목이오. 조용히 지나가시오.",
+     "route": [
+      [
+       -30,
+       6
+      ],
+      [
+       -30,
+       28
+      ]
+     ],
+     "speed": 1.2
+    },
+    {
+     "id": "hz_sapa2",
+     "name": "사파 왈패",
+     "x": -30,
+     "z": 16,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "alley",
+     "line": "기루에 가려거든 돈부터 챙기시오.",
+     "wanderRadius": 2
+    },
+    {
+     "id": "hz_thief",
+     "name": "현상수배범 흑삼",
+     "x": -30,
+     "z": 24,
+     "role": "sapa",
+     "job": "wanted",
+     "zone": "alley",
+     "line": "뭘 봐? 관졸한테 일렀다간 가만 안 둔다.",
+     "wanderRadius": 1.5,
+     "color": 3811898
+    },
+    {
+     "id": "hz_traveler1",
+     "name": "여행객",
+     "x": 0,
+     "z": 38,
+     "role": "commoner",
+     "job": "traveler",
+     "zone": "gate",
+     "line": "서호 구경 왔소. 항주가 과연 천하의 낙원이오.",
+     "route": [
+      [
+       0,
+       38
+      ],
+      [
+       0,
+       -25
+      ]
+     ],
+     "speed": 1.4
+    },
+    {
+     "id": "hz_traveler2",
+     "name": "여행객",
+     "x": 24,
+     "z": 22,
+     "role": "commoner",
+     "job": "traveler",
+     "zone": "canal",
+     "line": "운하 배를 타고 소주까지 갈 생각이오.",
+     "route": [
+      [
+       24,
+       22
+      ],
+      [
+       0,
+       22
+      ],
+      [
+       0,
+       34
+      ]
+     ],
+     "speed": 1.3
+    },
+    {
+     "id": "hz_kid",
+     "name": "아이",
+     "x": -4.2,
+     "z": -18,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "market",
+     "line": "당과 사 주세요!",
+     "route": [
+      [
+       -4.2,
+       -18
+      ],
+      [
+       4.2,
+       -18
+      ],
+      [
+       4.2,
+       14
+      ],
+      [
+       -4.2,
+       14
+      ]
+     ],
+     "speed": 1.8
+    },
+    {
+     "id": "hz_scholar",
+     "name": "서생",
+     "x": 4,
+     "z": -24,
+     "role": "commoner",
+     "job": "traveler",
+     "zone": "office",
+     "line": "과거 보러 가는 길이오. 청풍다루 차가 좋다더군.",
+     "route": [
+      [
+       4,
+       -24
+      ],
+      [
+       4,
+       -13
+      ],
+      [
+       4,
+       9
+      ],
+      [
+       4,
+       24
+      ]
+     ],
+     "speed": 1.1
+    },
+    {
+     "id": "hz_monk",
+     "name": "승려",
+     "x": -16,
+     "z": -20,
+     "role": "martial",
+     "job": "traveler",
+     "zone": "office",
+     "line": "아미타불. 사당에 들렀다 가는 길이오.",
+     "route": [
+      [
+       -16,
+       -20
+      ],
+      [
+       0,
+       -20
+      ],
+      [
+       0,
+       10
+      ],
+      [
+       -5,
+       10
+      ]
+     ],
+     "speed": 1.1
+    },
+    {
+     "id": "hz_resident1",
+     "name": "주민",
+     "x": 20,
+     "z": 27,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "line": "우물물이 시원하오.",
+     "wanderRadius": 3
+    },
+    {
+     "id": "hz_resident2",
+     "name": "주민",
+     "x": -16,
+     "z": 27,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "alley",
+     "line": "할렘가 근처라 밤에는 시끄럽소…",
+     "wanderRadius": 3
+    }
+   ],
+   "quests": [
+    {
+     "id": "hz_bureau_delivery",
+     "title": "표국 표물 전달",
+     "source": "bureau",
+     "giver": "hz_bureau_chief",
+     "desc": "운하 나루터 뱃사공에게 이 표물을 전해 주시오. 열어 보지 않는 게 신용이오.",
+     "stages": [
+      {
+       "type": "talk",
+       "target": "hz_boatman",
+       "text": "운하 나루터 뱃사공에게 표물을 전달하라",
+       "doneText": "뱃사공: “위풍표국 표물이군. 배에 실어 두겠소.”"
+      },
+      {
+       "type": "talk",
+       "target": "hz_bureau_chief",
+       "text": "위풍표국주에게 돌아가 보고하라"
+      }
+     ],
+     "reward": {
+      "gold": 55,
+      "credit": 6,
+      "gratitude": 15,
+      "reason": "표물을 무사히 전달해 줌"
+     },
+     "openable": {
+      "gold": 35,
+      "creditLoss": 8,
+      "rewardGold": 15
+     }
+    },
+    {
+     "id": "hz_pharmacy_herb",
+     "title": "약방 약초 캐기",
+     "source": "pharmacy",
+     "giver": "hz_pharmacist",
+     "desc": "운하 기슭에 자라는 약초 세 뿌리만 캐다 주시오. 다리 근처 기슭길에 많소.",
+     "stages": [
+      {
+       "type": "collect",
+       "target": "hangzhou_herb",
+       "count": 3,
+       "text": "운하 기슭에서 약초를 캐라"
+      },
+      {
+       "type": "talk",
+       "target": "hz_pharmacist",
+       "text": "인화약방 주인에게 약초를 건네라"
+      }
+     ],
+     "reward": {
+      "gold": 45,
+      "standing": 4,
+      "gratitude": 12,
+      "reason": "약초를 캐다 줌"
+     }
+    },
+    {
+     "id": "hz_office_bounty",
+     "title": "관아 현상금: 흑삼",
+     "source": "office",
+     "giver": "hz_officer",
+     "desc": "현상수배범 흑삼이 서쪽 할렘가에 숨어 있소. 제압해서 보고하면 현상금을 주지.",
+     "stages": [
+      {
+       "type": "defeat",
+       "target": "hz_thief",
+       "text": "할렘가의 현상수배범 흑삼을 제압하라",
+       "doneText": "흑삼을 제압했다. 관아에 보고하자."
+      },
+      {
+       "type": "talk",
+       "target": "hz_officer",
+       "text": "관졸 장두에게 보고하라"
+      }
+     ],
+     "reward": {
+      "gold": 70,
+      "standing": 10,
+      "gratitude": 10,
+      "reason": "현상수배범을 잡아 줌"
+     }
+    },
+    {
+     "id": "hz_inn_jade",
+     "title": "객잔 주인의 옥패",
+     "source": "inn",
+     "giver": "hz_innkeeper",
+     "desc": "술값 대신 홍련기루 기녀에게 옥패를 맡겼는데, 창피해서 못 찾으러 가겠소. 대신 받아다 주시오.",
+     "stages": [
+      {
+       "type": "talk",
+       "target": "hz_gisaeng",
+       "text": "홍련기루 기녀에게 옥패를 받아 오라",
+       "doneText": "기녀 홍련: “옥패 여기 있어요. 주인께 술 좀 줄이라 전해 주세요, 호호.”"
+      },
+      {
+       "type": "talk",
+       "target": "hz_innkeeper",
+       "text": "서호객잔 주인에게 옥패를 돌려주라"
+      }
+     ],
+     "reward": {
+      "gold": 40,
+      "standing": 6,
+      "gratitude": 18,
+      "reason": "옥패를 찾아 줌"
+     }
+    },
+    {
+     "id": "hz_alley_letter",
+     "title": "할렘가 밀서",
+     "source": "alley",
+     "giver": "hz_blackmarket",
+     "desc": "이 밀서를 흑호도박장 주인에게 전하시오. 열어 보면… 뭐, 신용 문제지.",
+     "stages": [
+      {
+       "type": "talk",
+       "target": "hz_gambling_host",
+       "text": "흑호도박장 주인에게 밀서를 전하라",
+       "doneText": "도박장 주인: “…읽었소. 답은 없다고 전하시오.”"
+      },
+      {
+       "type": "talk",
+       "target": "hz_blackmarket",
+       "text": "암시장 상인에게 돌아가라"
+      }
+     ],
+     "reward": {
+      "gold": 60,
+      "standing": -3,
+      "credit": 5,
+      "gratitude": 8,
+      "reason": "밀서를 전해 줌"
+     },
+     "openable": {
+      "gold": 40,
+      "creditLoss": 10,
+      "rewardGold": 10
+     }
+    },
+    {
+     "id": "hz_smith_ore",
+     "title": "대장간 철광석",
+     "source": "smithy",
+     "giver": "hz_smith",
+     "desc": "운하창고에 철광석이 들어왔다더군. 창고지기에게 받아다 주시오.",
+     "stages": [
+      {
+       "type": "talk",
+       "target": "hz_warehouse",
+       "text": "운하창고지기에게 철광석을 받아 오라",
+       "doneText": "창고지기: “백련대장간 몫 철광석이오. 무거우니 조심하시오.”"
+      },
+      {
+       "type": "talk",
+       "target": "hz_smith",
+       "text": "대장장이에게 철광석을 건네라"
+      }
+     ],
+     "reward": {
+      "gold": 50,
+      "standing": 3,
+      "gratitude": 10,
+      "reason": "철광석을 받아다 줌"
+     }
     }
    ],
    "travelPoint": {
     "x": 0,
-    "z": 24
+    "z": 41.5
    },
    "exits": [
     {
+     "dir": "south",
      "x": 0,
-     "z": 29,
-     "label": "남문 밖 관도"
+     "z": 43
     }
-   ]
+   ],
+   "spawnPoints": {
+    "start": {
+     "x": 0,
+     "z": 41.5
+    }
+   },
+   "palette": {
+    "wall": 15260864,
+    "roof": 4868693,
+    "leaf": 5147204,
+    "rock": 9079440
+   }
   }
  ]
 }

@@ -20,7 +20,10 @@ export function groundPlane(w, d, color, x = 0, z = 0, y = 0) {
   g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true;
   M.chunkGroup.add(g); return g;
 }
-export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText) {
+export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, opts = {}) {
+  // 이름이 붙은 건물은 문이 열려 들어갈 수 있다 (opts.open=false로만 닫는다)
+  if (signText && opts.open !== false)
+    return openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signText, opts);
   const g = new THREE.Group(); g.position.set(x, baseY, z); g.userData.occluderGroup = true; M.chunkGroup.add(g);
   const saved = M.chunkGroup; M.chunkGroup = g;
   box(w, h, d, wallColor, 0, h / 2, 0);
@@ -29,7 +32,11 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText) {
   r1.rotation.x = 0.42;
   const r2 = box(w + 0.8, 0.18, slabD, roofColor, 0, h + 0.42, d / 4);
   r2.rotation.x = -0.42;
-  box(1.1, 1.9, 0.12, 0x3a2a1c, 0, 0.95, d / 2 + 0.05); // 문
+  box(1.24, 2.02, 0.1, 0x54381f, 0, 1.01, d / 2 + 0.03); // 문틀
+  box(1.1, 1.9, 0.12, 0x3a2a1c, 0, 0.95, d / 2 + 0.05); // 닫힌 문짝
+  box(0.07, 1.9, 0.13, 0x2a1e12, 0, 0.95, d / 2 + 0.06); // 문짝 이음선
+  box(1.5, 0.14, 0.55, 0x9a8a76, 0, 0.07, d / 2 + 0.35); // 문 앞 계단
+  box(0.8, 0.85, 0.07, 0x6a6258, w / 4 + 0.5, 1.8, d / 2 + 0.03); // 어두운 창
   M.chunkGroup = saved;
   addCollider(x, z, w, d, baseY + h);
   addPlatform(x, z, w, d, baseY + h + 0.75);
@@ -41,6 +48,191 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText) {
   }
   // 전각 에셋(8x6 기준)을 건물 크기에 맞춰 스케일 교체. 충돌/플랫폼은 그대로.
   AssetManager.place("hall", g, { scale: [w / 8, (h + 0.9) / 5.3, d / 6] });
+  return g;
+}
+// ---------- 열린 건물 (2026-12-27 사용자 지시) ----------
+// "이름이 붙은 건물은 문이 열려 있어야 한다. 물론 많은 건물들은 아직 문이 닫혀 있겠지만."
+// 간판(sign)이 있는 hall은 문이 열린 채로 서 있고, 안으로 들어가 내부 NPC와
+// 상호작용할 수 있다. 이름 없는 건물은 닫힌 문 + 통짜 충돌로 남는다.
+// 문은 로컬 +z 면에 있고 rotationY(90도 단위)로 거리 쪽을 향하게 돌린다.
+// 내부 가구는 facility 종류별로 배치되며 전부 충돌이 있다.
+// 솔리드한 hall 에셋은 문을 막으므로 열린 건물에는 얹지 않는다.
+export function facilityOfSign(signText) {
+  const s = signText || "";
+  const table = [
+    [/객잔|주막|여각/, "inn"], [/주루|주점|술집/, "restaurant"], [/찻집|다방|다루/, "tea"],
+    [/표국/, "bureau"], [/관아|현아|관청/, "office"], [/약방|의원/, "pharmacy"],
+    [/대장간|철방/, "smithy"], [/기루|기방/, "gisaeng"], [/도박|노름/, "gambling"],
+    [/암시장|뒷거래/, "blackmarket"], [/포목/, "cloth"], [/비단|견직/, "silk"],
+    [/서점|서고|장서/, "book"], [/전당|전포/, "pawn"], [/창고|곳간/, "warehouse"],
+    [/역참|마방/, "station"], [/사당|사찰|폐사/, "shrine"], [/객당|막사|분타|민가/, "house"],
+    [/상점|잡화|미곡|어물|과일|떡/, "shop"],
+  ];
+  for (const [re, f] of table) if (re.test(s)) return f;
+  return "shop";
+}
+const FACILITY_ACCENT = { // 기둥/등 색: 할렘가는 붉게, 관아는 엄숙하게
+  gisaeng: 0xc23a4a, gambling: 0x8a2a3a, blackmarket: 0x5a3a6a,
+  office: 0x3a4a6a, inn: 0xa03a2a, restaurant: 0xa03a2a, tea: 0x4a7a5a,
+};
+export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signText, opts = {}) {
+  const facility = opts.facility || facilityOfSign(signText);
+  const rotY = opts.rotationY || 0;
+  const cos = Math.round(Math.cos(rotY)), sin = Math.round(Math.sin(rotY));
+  const g = new THREE.Group();
+  g.position.set(x, baseY, z); g.rotation.y = rotY;
+  g.userData.occluderGroup = true; M.chunkGroup.add(g);
+  const saved = M.chunkGroup; M.chunkGroup = g;
+  const accent = FACILITY_ACCENT[facility] ?? 0x7a4a32;
+  const WOODC = 0x8a6a48, DARK = 0x4a3826;
+  // 로컬 박스 → 월드 AABB 충돌 (90도 단위 회전이라 축이 맞는다)
+  const colLocal = (lx, lz, lw, ld, top) => {
+    const wx = x + lx * cos + lz * sin, wz = z - lx * sin + lz * cos;
+    const swap = Math.abs(sin) === 1;
+    addCollider(wx, wz, swap ? ld : lw, swap ? lw : ld, baseY + top);
+  };
+  const furn = (lx, lz, lw, ld, lh, color) => {
+    box(lw, lh, ld, color, lx, lh / 2, lz); colLocal(lx, lz, lw, ld, lh);
+  };
+  // 바닥 (실내임을 알 수 있게 흙바닥과 다른 색)
+  box(w - 0.1, 0.08, d - 0.1, 0xb09a78, 0, 0.04, 0);
+  // 벽: 뒷벽·옆벽 통짜, 앞벽은 문 구멍 + 인방
+  const t = 0.35, doorW = w >= 9 ? 2.2 : 1.8, doorH = Math.min(2.3, h - 0.5);
+  const wallSeg = (lw, ld, lx, lz) => { box(lw, h, ld, wallColor, lx, h / 2, lz); colLocal(lx, lz, lw, ld, h); };
+  wallSeg(w, t, 0, -d / 2 + t / 2);
+  wallSeg(t, d, -w / 2 + t / 2, 0);
+  wallSeg(t, d, w / 2 - t / 2, 0);
+  const segW = (w - doorW) / 2;
+  wallSeg(segW, t, -(doorW / 2 + segW / 2), d / 2 - t / 2);
+  wallSeg(segW, t, doorW / 2 + segW / 2, d / 2 - t / 2);
+  box(doorW, h - doorH, t, wallColor, 0, doorH + (h - doorH) / 2, d / 2 - t / 2); // 인방
+  // 열린 문짝: 경첩을 축으로 바깥쪽으로 활짝 젖혀져 있다
+  for (const side of [-1, 1]) {
+    const hinge = new THREE.Group();
+    hinge.position.set(side * doorW / 2, 0, d / 2);
+    hinge.rotation.y = side * 2.35;
+    g.add(hinge);
+    const hs = M.chunkGroup; M.chunkGroup = hinge;
+    box(doorW / 2, doorH, 0.09, 0x6a4a2e, -side * doorW / 4, doorH / 2, 0);
+    box(doorW / 2 - 0.15, 0.5, 0.11, 0x54381f, -side * doorW / 4, doorH - 0.45, 0); // 문살
+    M.chunkGroup = hs;
+    cyl(0.13, 0.13, h, accent, side * (doorW / 2 + 0.18), h / 2, d / 2 + 0.22); // 문기둥
+    colLocal(side * (doorW / 2 + 0.18), d / 2 + 0.22, 0.3, 0.3, h);
+  }
+  // 모서리 기둥 + 창 (불빛이 새는 창호)
+  for (const sx of [-1, 1]) {
+    cyl(0.15, 0.15, h, accent, sx * (w / 2 - 0.1), h / 2, d / 2 + 0.1);
+    if (segW > 1.7) {
+      const wx = sx * (doorW / 2 + segW / 2);
+      box(1.0, 1.05, 0.07, 0xffd9a0, wx, 1.75, d / 2 + 0.03);
+      box(1.06, 0.09, 0.09, DARK, wx, 2.3, d / 2 + 0.03);
+      box(1.06, 0.09, 0.09, DARK, wx, 1.2, d / 2 + 0.03);
+    }
+    box(0.07, 1.0, 0.95, 0xffd9a0, sx * (w / 2 + 0.02), 1.75, 0); // 옆창
+  }
+  // 문 앞 계단 + 등롱 (열려 있음을 멀리서도 알 수 있게)
+  box(doorW + 0.8, 0.16, 0.7, 0x9a8a76, 0, 0.08, d / 2 + 0.45);
+  for (const side of [-1, 1]) {
+    cyl(0.17, 0.17, 0.44, facility === "gisaeng" || facility === "gambling" ? 0xd94f3d : 0xf2c14e,
+      side * (doorW / 2 + 0.55), 2.45, d / 2 + 0.4);
+    box(0.05, 0.5, 0.05, DARK, side * (doorW / 2 + 0.55), 2.85, d / 2 + 0.4);
+  }
+  // 간판 널 + 이름표
+  box(Math.min(w * 0.72, 4.6), 0.8, 0.12, DARK, 0, h - 0.32, d / 2 + 0.16);
+  if (signText) {
+    const lb = label(signText, "#ffd75e");
+    lb.position.set(0, h + 0.32, d / 2 + 0.55); lb.scale.set(2.9, 0.72, 1);
+    g.add(lb);
+  }
+  // 지붕 (실내 진입 시 반투명 처리 대상)
+  const slabD = d / 2 + 0.85;
+  const r1 = box(w + 1.0, 0.18, slabD, roofColor, 0, h + 0.45, -d / 4);
+  r1.rotation.x = 0.42;
+  const r2 = box(w + 1.0, 0.18, slabD, roofColor, 0, h + 0.45, d / 4);
+  r2.rotation.x = -0.42;
+  const ridge = box(w + 0.7, 0.22, 0.55, 0x3a3a44, 0, h + 0.88, 0);
+  const swap = Math.abs(sin) === 1;
+  addPlatform(x, z, swap ? d + 0.6 : w + 0.6, swap ? w + 0.6 : d + 0.6, baseY + h + 0.8);
+  // ----- 내부 가구 (facility별) -----
+  const counter = () => furn(0, -d / 2 + 1.15, Math.min(w * 0.58, 4.6), 0.7, 1.05, WOODC);
+  const shelf = (lx) => {
+    furn(lx, -d / 2 + 0.62, 1.5, 0.45, 1.9, DARK);
+    for (let i = 0; i < 3; i++)
+      cyl(0.14, 0.16, 0.34, [0xc2a878, 0x9ab8c8, 0xd98a6a][i], lx - 0.45 + i * 0.45, 1.35, -d / 2 + 0.62);
+  };
+  const roundTable = (lx, lz) => {
+    cyl(0.62, 0.62, 0.09, WOODC, lx, 0.78, lz);
+    cyl(0.09, 0.12, 0.75, DARK, lx, 0.38, lz);
+    colLocal(lx, lz, 1.15, 1.15, 0.85);
+    cyl(0.2, 0.2, 0.45, WOODC, lx + 0.95, 0.22, lz);
+    cyl(0.2, 0.2, 0.45, WOODC, lx - 0.95, 0.22, lz);
+  };
+  const bed = (lx, lz, color) => {
+    furn(lx, lz, 1.05, 2.1, 0.5, color);
+    box(0.7, 0.18, 0.45, 0xf2ead8, lx, 0.58, lz - 0.72);
+  };
+  const crates = (lx, lz, n) => {
+    for (let i = 0; i < n; i++)
+      furn(lx + (i % 2) * 0.95, lz + Math.floor(i / 2) * 0.95, 0.9, 0.9,
+        0.85 + (i === 2 ? 0.8 : 0), 0xa8885e);
+  };
+  switch (facility) {
+    case "inn": case "restaurant": case "tea": case "gisaeng":
+      counter(); shelf(-w / 2 + 1.15);
+      roundTable(-w / 4 - 0.4, 0.4); roundTable(w / 4 + 0.4, 0.4);
+      if (w >= 9) roundTable(0, d / 2 - 1.7);
+      if (facility === "inn" || facility === "gisaeng") bed(w / 2 - 1.0, -d / 2 + 1.6, 0x7a8ab8);
+      break;
+    case "gambling": case "blackmarket":
+      furn(0, 0.2, 2.3, 1.45, 0.85, 0x4a6a4a); // 노름판
+      for (let i = 0; i < 3; i++) box(0.16, 0.16, 0.16, 0xf2ead8, -0.5 + i * 0.5, 0.95, 0.2);
+      crates(-w / 2 + 1.0, -d / 2 + 1.0, 3); shelf(w / 2 - 1.15);
+      break;
+    case "office":
+      furn(0, -d / 2 + 1.5, 2.6, 0.95, 0.95, DARK); // 대청 책상
+      box(3.4, 2.0, 0.12, 0x5a6a8a, 0, 1.15, -d / 2 + 0.55); // 병풍
+      furn(-w / 2 + 0.75, 0, 0.5, 2.2, 1.7, DARK); // 무기 거치대
+      furn(w / 2 - 0.75, 0, 0.5, 2.2, 1.7, DARK);
+      break;
+    case "bureau": case "station": case "warehouse":
+      counter(); crates(-w / 2 + 1.0, -d / 2 + 1.0, 4); crates(w / 2 - 1.9, 0.6, 3);
+      furn(w / 2 - 0.8, -d / 2 + 1.3, 0.55, 1.8, 1.6, DARK); // 창·깃발 거치
+      break;
+    case "smithy":
+      furn(-w / 2 + 1.15, -d / 2 + 1.15, 1.6, 1.4, 1.0, 0x5a4a42); // 화덕
+      box(1.1, 0.22, 0.9, 0xff7a2a, -w / 2 + 1.15, 1.1, -d / 2 + 1.15); // 숯불
+      furn(-0.6, 0.3, 0.85, 0.55, 0.75, 0x3a3a44); // 모루
+      furn(w / 2 - 0.8, -0.4, 0.5, 2.4, 1.5, DARK); // 검 거치대
+      counter();
+      break;
+    case "pharmacy":
+      counter(); shelf(-w / 2 + 1.15); shelf(w / 2 - 1.15);
+      for (let i = 0; i < 3; i++)
+        cyl(0.13, 0.2, 0.55, 0x5a8a4a, -1.2 + i * 1.2, 2.15, -d / 2 + 1.5); // 약초 다발
+      break;
+    case "shrine":
+      furn(0, -d / 2 + 1.0, 2.2, 0.75, 1.0, DARK); // 제단
+      cyl(0.09, 0.12, 0.5, 0xc2a878, -0.7, 1.25, -d / 2 + 1.0);
+      cyl(0.09, 0.12, 0.5, 0xc2a878, 0.7, 1.25, -d / 2 + 1.0);
+      box(0.3, 0.3, 0.3, 0xffb84e, 0, 1.2, -d / 2 + 1.0);
+      break;
+    case "house":
+      bed(-w / 2 + 1.0, -d / 2 + 1.6, 0x8a9a7a);
+      roundTable(w / 4, 0.2); crates(w / 2 - 1.6, -d / 2 + 0.9, 2);
+      break;
+    default: // shop/cloth/silk/book/pawn 등 상점류
+      counter(); shelf(-w / 2 + 1.15); shelf(w / 2 - 1.15);
+      crates(-w / 2 + 1.0, d / 2 - 1.6, 2);
+      break;
+  }
+  M.chunkGroup = saved;
+  // 실내 판정 등록 (거점 씬 안에서만; 야외 길가 건물은 광선 반투명으로 충분)
+  if (!S.wilderness) {
+    const hw = (swap ? d : w) / 2, hd = (swap ? w : d) / 2;
+    S.openBuildings.push({ sign: signText, facility, x, z, w, d, rotationY: rotY,
+      baseY, group: g, roofMeshes: [r1, r2, ridge],
+      minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
+  }
   return g;
 }
 export function pineAt(x, z, baseY = 0, snow = false) {
@@ -293,7 +485,7 @@ export function buildJungle(loc) { // 남만 밀림
   for (const [x, z] of [[-10, -12], [10, -14], [0, -20]]) { // 고상 가옥
     for (const [dx, dz] of [[-2, -1.6], [2, -1.6], [-2, 1.6], [2, 1.6]])
       cyl(0.14, 0.16, 2.2, 0x5f4630, x + dx, 1.1, z + dz);
-    building(x, z, 6, 4.5, 2.8, 2.2, 0xa89068, 0x4a6a3a, x === 0 ? "남만 촌락" : null);
+    building(x, z, 6, 4.5, 2.8, 2.2, 0xa89068, 0x4a6a3a, x === 0 ? "남만 촌락" : null, { open: false }); // 수상 가옥: 사다리 미구현이라 닫힌 문
     addPlatform(x, z, 6, 4.5, 2.2);
   }
   for (const [x, z] of [[-7, 6], [8, 10], [-13, -2]]) { // 독 늪

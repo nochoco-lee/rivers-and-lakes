@@ -7,6 +7,8 @@
 // 건물/구역을 추가하는 것만으로 확장한다 (자율 개선 로드맵 참조).
 // 렌더링 라이브러리 import 금지 (docs/conventions.md).
 
+import { validateQuestDefs } from "./quests.ts";
+
 export type HubElementKind =
   | "hall"          // 전각/건물 (hall 에셋 스케일 교체, 간판)
   | "inn_building"  // 객잔 본관 (문 구멍 있는 벽 + 지붕 플랫폼, inn 에셋)
@@ -24,7 +26,8 @@ export type HubElementKind =
   | "peak"          // 봉우리 (장식+충돌)
   | "signpost";     // 역참·길목 표지
 
-export type HubPropKind = "tree" | "pine" | "bamboo" | "rock" | "lantern";
+export type HubPropKind = "tree" | "pine" | "bamboo" | "rock" | "lantern"
+  | "crate" | "jar" | "cart" | "well" | "herb" | "boat" | "banner";
 
 export interface HubElement {
   kind: HubElementKind;
@@ -33,8 +36,14 @@ export interface HubElement {
   baseY?: number;          // 지면 높이 (테라스 위 건물 등)
   rotationY?: number;      // 라디안. 충돌체는 회전 AABB 근사
   wallColor?: number; roofColor?: number; color?: number;
-  sign?: string;           // 간판 문구
+  sign?: string;           // 간판 문구. 이름이 붙은 건물은 문이 열려 들어갈 수 있다
   asset?: string;          // 에셋 논리 ID (없으면 kind 기본값)
+  // hall 전용 (도시 레퍼런스: docs/hub-reference-city.md)
+  facility?: string;       // inn/bureau/office/pharmacy/smithy/restaurant/tea/
+                           // gisaeng/gambling/blackmarket/shop/cloth/silk/book/
+                           // pawn/warehouse/station/shrine/house 등 내부 가구·서비스 결정
+  open?: boolean;          // 문 열림 여부. 기본: sign 있으면 true, 없으면 false
+  zone?: string;           // 속한 구역 id (zones 참조)
   // ramp 전용
   axis?: "x" | "z"; h0?: number; h1?: number;
   // arena 전용
@@ -50,6 +59,9 @@ export interface HubProp {
   scale?: number;
   color?: number; // tree 잎 색 / rock 색 / lantern 색
   snow?: boolean; // pine 눈 덮임
+  rotationY?: number;
+  tag?: string;   // 퀘스트 수집물 태그 (herb 등). 상호작용으로 수집한다
+  label?: string; // 수집물/소품 이름표
 }
 
 export interface HubRoad {
@@ -63,6 +75,21 @@ export interface HubNpcPlacement {
   role: string; // commoner/martial/sapa/beggar/hero/bandit/revenge
   color?: number; line: string;
   inactive?: boolean; // 복수자처럼 평소 비활성
+  job?: string;       // innkeeper/waiter/pharmacist/smith/officer/patrol/escort/
+                      // merchant/boatman/informant/gisaeng/porter/resident/traveler 등
+                      // 상호작용 메뉴(서비스·의뢰 수주)를 결정한다
+  zone?: string;      // 주로 머무는 구역 id
+  route?: [number, number][]; // 일과 동선 웨이포인트 (순환). A*로 벽·문을 돌아간다
+  wanderRadius?: number;      // route 없을 때 배회 반경 (0=제자리, 실내 NPC는 작게)
+  speed?: number;             // 이동 속도 m/s (기본 역할별)
+}
+
+/** 거점 구역. 시전/할렘가/주거/운하처럼 성격이 다른 영역 (docs/world-geography.md). */
+export interface HubZone {
+  id: string; name: string;
+  kind: string; // market/alley/residential/canal/office/gate/sect/fortress 등
+  minX: number; maxX: number; minZ: number; maxZ: number;
+  desc?: string;
 }
 
 export interface HubLayout {
@@ -78,6 +105,8 @@ export interface HubLayout {
   spawnPoints?: Record<string, { x: number; z: number }>; // start 등
   patrolWaypoints?: [number, number][]; // 순찰 협객 경로 (객잔 마을)
   palette?: { wall?: number; roof?: number; leaf?: number; rock?: number };
+  zones?: HubZone[];       // 구역 구성 (도시 레퍼런스 패턴)
+  quests?: import("./quests.ts").QuestDef[]; // 이 거점에서 받는 의뢰 (docs/quests.md)
 }
 
 export interface HubLayoutsFile {
@@ -90,7 +119,22 @@ const ELEMENT_KINDS = new Set<string>([
   "hall", "inn_building", "den_building", "gate", "wall", "fence", "table",
   "chest", "stall", "canal", "terrace", "ramp", "arena", "peak", "signpost",
 ]);
-const PROP_KINDS = new Set<string>(["tree", "pine", "bamboo", "rock", "lantern"]);
+const PROP_KINDS = new Set<string>(["tree", "pine", "bamboo", "rock", "lantern",
+  "crate", "jar", "cart", "well", "herb", "boat", "banner"]);
+
+/** 이름이 붙은 건물은 문이 열려 있다 (사용자 지시). open 명시가 우선한다. */
+export function isOpenBuilding(el: HubElement): boolean {
+  if (el.kind !== "hall") return false;
+  return el.open ?? !!el.sign;
+}
+
+/** 좌표가 속한 구역. 겹치면 먼저 선언된 구역이 우선한다. */
+export function zoneAt(layout: HubLayout, x: number, z: number): HubZone | null {
+  for (const zone of layout.zones || [])
+    if (x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ)
+      return zone;
+  return null;
+}
 
 /**
  * 레이아웃 파일 검증. 문제가 있으면 오류 메시지 배열 반환 (빈 배열 = 정상).
@@ -135,6 +179,42 @@ export function validateHubLayouts(data: unknown, knownHubIds?: string[]): strin
         if (b && (npc.x < b.minX - 2 || npc.x > b.maxX + 2 || npc.z < b.minZ - 2 || npc.z > b.maxZ + 2))
           errors.push(`${at}: npc ${npc.id}가 bounds 밖에 있다`);
       }
+    }
+    const zoneIds = new Set<string>();
+    for (const zone of layout.zones || []) {
+      if (!zone.id || !zone.name) errors.push(`${at}: zone id/name 누락`);
+      if (zoneIds.has(zone.id)) errors.push(`${at}: zone id 중복 ${zone.id}`);
+      zoneIds.add(zone.id);
+      if (!(zone.minX < zone.maxX) || !(zone.minZ < zone.maxZ))
+        errors.push(`${at}: zone ${zone.id} 영역 이상`);
+    }
+    for (const el of layout.elements || []) {
+      if (el.zone && zoneIds.size && !zoneIds.has(el.zone))
+        errors.push(`${at}: element ${el.kind}의 zone "${el.zone}"가 없다`);
+      // 열린 건물은 문 방향이 축에 맞아야 충돌/내부가 어긋나지 않는다 (90도 단위)
+      if (isOpenBuilding(el) && el.rotationY) {
+        const q = Math.abs(el.rotationY) / (Math.PI / 2);
+        if (Math.abs(q - Math.round(q)) > 0.01)
+          errors.push(`${at}: 열린 건물 "${el.sign}" rotationY는 90도 단위여야 한다`);
+      }
+      if (el.open && !el.sign)
+        errors.push(`${at}: 열린 건물에는 간판(sign)이 있어야 한다`);
+    }
+    for (const npc of layout.npcs || []) {
+      if (npc.zone && zoneIds.size && !zoneIds.has(npc.zone))
+        errors.push(`${at}: npc ${npc.id}의 zone "${npc.zone}"가 없다`);
+      for (const [rx, rz] of npc.route || [])
+        if (b && (rx < b.minX - 2 || rx > b.maxX + 2 || rz < b.minZ - 2 || rz > b.maxZ + 2))
+          errors.push(`${at}: npc ${npc.id} 동선이 bounds 밖에 있다`);
+    }
+    if (layout.quests) {
+      errors.push(...validateQuestDefs(layout.quests,
+        (layout.npcs || []).map((n) => n.id)).map((e) => `${at}: ${e}`));
+      const collectTags = new Set((layout.props || []).map((p) => p.tag).filter(Boolean));
+      for (const q of layout.quests)
+        for (const st of q.stages || [])
+          if (st.type === "collect" && !collectTags.has(st.target))
+            errors.push(`${at}: quest[${q.id}] 수집물 "${st.target}" 소품이 거점에 없다`);
     }
     if (b && layout.travelPoint &&
         (layout.travelPoint.x < b.minX - 4 || layout.travelPoint.x > b.maxX + 4 ||

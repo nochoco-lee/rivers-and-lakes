@@ -1,7 +1,7 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { clampStanding } from "./rules.js";
-import { GAME_MIN_PER_METER, GEOGRAPHY, HUB_ARRIVAL_RADIUS, HUB_PREVIEW_DROP_RADIUS, HUB_PREVIEW_RADIUS, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, HUB_ARRIVAL_RADIUS, HUB_PREVIEW_DROP_RADIUS, HUB_PREVIEW_RADIUS, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
 import { M, S, checkTitleChange } from "./state.js";
 import { box, cyl, label, mat, scene } from "./scene.js";
 import { addCollider, colliders, platforms, ramps } from "./physics.js";
@@ -217,6 +217,65 @@ export function previewPeak(g, x, z, s, c) {
 export function buildHubPreview(loc) {
   const g = new THREE.Group();
   g.userData.hubPreview = loc.id;
+  // 레이아웃 데이터가 있는 거점은 실제 건물 배치 그대로 실루엣을 세운다.
+  // 큰 거점(항주)도 도착 전부터 도시 규모가 보이고, 도착 씬과 어긋나지 않는다.
+  const layout = hubLayoutOf(loc.id);
+  if (layout) {
+    const b = layout.bounds;
+    const radius = Math.max(Math.abs(b.minX), b.maxX, Math.abs(b.minZ), b.maxZ) + 6;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 32),
+      mat(layout.ground.color));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = -0.04; g.add(disc);
+    for (const road of layout.roads || []) {
+      const m = previewBox(g, road.w, 0.06, road.d, road.color ?? 0xcbb98a,
+        road.x, 0.02, road.z);
+      if (road.rotationY) m.rotation.y = road.rotationY;
+    }
+    for (const el of layout.elements) {
+      const baseY = el.baseY || 0;
+      if (el.kind === "hall" || el.kind === "inn_building" || el.kind === "den_building") {
+        const sub = new THREE.Group();
+        sub.position.set(el.x, 0, el.z);
+        if (el.rotationY) sub.rotation.y = el.rotationY;
+        g.add(sub);
+        previewBuilding(sub, 0, 0, el.w || 8, el.d || 6, el.h || 3.4, baseY,
+          el.wallColor ?? 0xe8dcc0, el.roofColor ?? 0x4a4a55);
+      } else if (el.kind === "wall" || el.kind === "fence") {
+        const m = previewBox(g, el.w || 10, el.h || 4.5, el.d || 1.2,
+          el.color ?? 0x9a8a76, el.x, baseY + (el.h || 4.5) / 2, el.z);
+        if (el.rotationY) m.rotation.y = el.rotationY;
+      } else if (el.kind === "gate") {
+        previewBox(g, 0.5, 4.2, 0.5, el.color ?? 0xa03a2a, el.x - 2.6, 2.1, el.z);
+        previewBox(g, 0.5, 4.2, 0.5, el.color ?? 0xa03a2a, el.x + 2.6, 2.1, el.z);
+        previewBox(g, 7.2, 0.5, 0.7, 0x4a4a55, el.x, 4.35, el.z);
+      } else if (el.kind === "canal") {
+        const water = new THREE.Mesh(
+          new THREE.PlaneGeometry(el.w || 7, el.d || 60), mat(0x4a7a9a));
+        water.rotation.x = -Math.PI / 2; water.position.set(el.x, 0.05, el.z);
+        g.add(water);
+        for (const bz of el.bridges || [el.z - 2])
+          previewBox(g, (el.w || 7) + 1.2, 0.3, 3, 0xb8a888, el.x, 0.62, bz);
+      } else if (el.kind === "terrace") {
+        previewBox(g, el.w || 34, el.h || 3, el.d || 6, el.color ?? 0x8a8a90,
+          el.x, (el.h || 3) / 2, el.z);
+        previewBox(g, el.w || 34, 0.18, el.d || 6, 0x7fae56, el.x, (el.h || 3) + 0.05, el.z);
+      } else if (el.kind === "peak") {
+        previewPeak(g, el.x, el.z, el.scale || 8, el.color ?? 0x8a8a90);
+      } else if (el.kind === "stall") {
+        previewBox(g, el.w || 2.4, 1.6, el.d || 1.4, el.color ?? 0xb05a3a,
+          el.x, 0.8, el.z);
+      }
+    }
+    for (const prop of layout.props || [])
+      if (prop.kind === "tree" || prop.kind === "pine")
+        previewTree(g, prop.x, prop.z, prop.baseY || 0, prop.color ?? 0x4e8a44);
+    const lb = label(loc.name, "#ffd75e");
+    const topY = Math.max(12, ...layout.elements.map((e) => (e.baseY || 0) + (e.h || 0) + 6));
+    lb.position.set(0, topY, 0); lb.scale.set(11, 2.75, 1);
+    lb.material.depthTest = true;
+    g.add(lb);
+    return g;
+  }
   const groundC = { inn: 0x7fae56, mountain_sect: 0x6f9a52, magyo_fortress: 0x5e6a58,
     city: 0x86a85e, alley_city: 0x6a6258, dock: 0x7a9a5e, bandit_stockade: 0x6f9a52,
     beggar_hq: 0x8a9a62, jungle: 0x3e6a3a, ice_palace: 0xe8f0f4 }[loc.template] || 0x7fae56;

@@ -51,5 +51,10 @@ export function titleFor(standing) { // 코어 systems.ts titleForReputation과 
   if (standing >= 25) return "소협";
   return "무명소졸";
 }
-export const inAlley = (x, z) => S.locationId === "heukdo" || (S.locationId === "inn_village" && x > 12); // 사파 구역
+// 사파 구역: 흑도 전체, 객잔 마을 동쪽, 그리고 레이아웃 zones의 alley 구역(도시 할렘가)
+export const inAlley = (x, z) => S.locationId === "heukdo" ||
+  (S.locationId === "inn_village" && x > 12) ||
+  !!(S.currentZone && S.currentZone.kind === "alley" &&
+     x >= S.currentZone.minX && x <= S.currentZone.maxX &&
+     z >= S.currentZone.minZ && z <= S.currentZone.maxZ);
 

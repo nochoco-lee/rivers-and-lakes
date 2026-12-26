@@ -117,6 +117,14 @@ export function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝�
   return root;
 }
 // ASSET_LOADER_END
+// 에셋이 수십 개 붙는 큰 거점에서 로드마다 전체 청크를 다시 훑으면 프레임이 죽는다.
+// 같은 틱에 몰린 로드는 한 번만 가림 후보를 다시 모은다.
+let collectScheduled = false;
+export function scheduleCollectOccluders() {
+  if (collectScheduled) return;
+  collectScheduled = true;
+  setTimeout(() => { collectScheduled = false; collectOccluders(); }, 0);
+}
 export const AssetManager = {
   manifest: null, manifestUrl: null, templates: new Map(), failed: false,
   async init() {
@@ -169,7 +177,7 @@ export const AssetManager = {
         if (!child.userData.keepWithAsset) child.visible = false;
       placeholder.add(root);
       placeholder.userData.assetRoot = root;
-      collectOccluders();
+      scheduleCollectOccluders();
       if (opts.onLoad) opts.onLoad(root);
     });
     return placeholder;

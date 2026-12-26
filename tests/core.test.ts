@@ -842,3 +842,96 @@ test("거점 레이아웃 데이터: hub-layouts.json 검증과 3곳 데이터�
   broken.layouts[0].elements.push({ kind: "castle", x: 0, z: 0 });
   assert.ok(validateHubLayouts(broken, knownIds).length > 0);
 });
+
+test("도시 레퍼런스: 항주 규모·구역·열린 건물·NPC·퀘스트", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { isOpenBuilding, zoneAt } = await import("../src/core/hub-layout.ts");
+  const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+  const hz = hubLayoutById(data, "hangzhou")!;
+  // 실제 도시 규모: 88x84m, 구역 6, 건물 수십 채
+  assert.ok(hz.bounds.maxX - hz.bounds.minX >= 80);
+  assert.ok((hz.zones || []).length >= 6, "구역 구성");
+  const halls = hz.elements.filter((e) => e.kind === "hall");
+  const open = halls.filter((e) => isOpenBuilding(e));
+  const closed = halls.filter((e) => !isOpenBuilding(e));
+  assert.ok(halls.length >= 40, `건물 ${halls.length}채`);
+  assert.ok(open.length >= 20, `이름 붙은 열린 건물 ${open.length}채`);
+  assert.ok(closed.length >= 15, `이름 없는 닫힌 건물 ${closed.length}채`);
+  assert.ok(open.every((e) => e.sign && e.facility), "열린 건물은 간판+facility");
+  assert.ok(closed.every((e) => !e.sign), "닫힌 건물은 이름 없음");
+  // 필수 시설이 다 있다
+  const facilities = new Set(open.map((e) => e.facility));
+  for (const f of ["inn", "restaurant", "bureau", "office", "pharmacy", "smithy",
+    "gisaeng", "gambling", "blackmarket", "station", "warehouse", "tea"])
+    assert.ok(facilities.has(f), `시설 ${f}`);
+  // 많은 사람: 역할·동선·실내 NPC
+  assert.ok(hz.npcs.length >= 40, `NPC ${hz.npcs.length}명`);
+  assert.ok(hz.npcs.filter((n) => n.route && n.route.length >= 2).length >= 8, "일과 동선 NPC");
+  assert.ok(hz.npcs.filter((n) => (n.wanderRadius ?? 2) <= 0.6).length >= 15, "실내 NPC");
+  const jobs = new Set(hz.npcs.map((n) => n.job));
+  for (const j of ["innkeeper", "waiter", "officer", "patrol", "escort", "pharmacist",
+    "smith", "boatman", "beggar", "gisaeng", "gambling_host", "informant"])
+    assert.ok(jobs.has(j), `역할 ${j}`);
+  // 퀘스트 6종, 수주 경로 다양
+  assert.ok((hz.quests || []).length >= 6);
+  const sources = new Set((hz.quests || []).map((q) => q.source));
+  for (const src of ["inn", "bureau", "pharmacy", "office", "alley"])
+    assert.ok(sources.has(src), `수주 경로 ${src}`);
+  // 구역 판정: 할렘가/운하/시전/관아
+  assert.equal(zoneAt(hz, -30, 16)?.kind, "alley");
+  assert.equal(zoneAt(hz, 30, 0)?.kind, "canal");
+  assert.equal(zoneAt(hz, 0, 0)?.kind, "market");
+  assert.equal(zoneAt(hz, 0, -30)?.kind, "office");
+  assert.equal(zoneAt(hz, 0, 40)?.kind, "gate");
+});
+
+test("데이터 의뢰: 단계 진행·보상·열기·포기 (코어 quests.ts)", async () => {
+  const { advanceQuest, applyQuestReward, applyQuestAbandon, applyQuestOpen,
+    newQuestProgress, validateQuestDefs } = await import("../src/core/quests.ts");
+  const def = {
+    id: "t_delivery", title: "시험 배달", source: "bureau", giver: "chief",
+    desc: "전달하라",
+    stages: [
+      { type: "collect" as const, target: "herb", count: 2, text: "약초 2개" },
+      { type: "talk" as const, target: "chief", text: "보고하라" },
+    ],
+    reward: { gold: 50, standing: 5, credit: 3, gratitude: 10 },
+    openable: { gold: 30, creditLoss: 8, rewardGold: 10 },
+  };
+  assert.deepEqual(validateQuestDefs([def], ["chief"]), []);
+  assert.ok(validateQuestDefs([{ ...def, giver: "ghost" }], ["chief"]).length > 0);
+  const s = createWorld();
+  const gold0 = s.player.gold, standing0 = s.player.reputation.standing;
+  const prog = newQuestProgress(def, 0);
+  assert.equal(advanceQuest(def, prog, { type: "talk", target: "chief" }), null); // 순서 강제
+  assert.equal(advanceQuest(def, prog, { type: "collect", target: "herb" }), "advanced");
+  assert.equal(prog.stage, 0); // 수집 중에는 단계 유지
+  assert.equal(advanceQuest(def, prog, { type: "collect", target: "herb" }), "advanced");
+  assert.equal(prog.stage, 1);
+  assert.equal(advanceQuest(def, prog, { type: "talk", target: "chief" }), "completed");
+  assert.equal(applyQuestReward(s, def, prog), 50);
+  assert.equal(s.player.gold, gold0 + 50);
+  assert.equal(s.player.reputation.standing, standing0 + 5);
+  assert.ok(s.ledger.some((e) => e.subjectId === "chief" && e.kind === "gratitude"));
+  // 열기: 내용물 획득·신용 하락·완료 보상 감소
+  const prog2 = newQuestProgress(def, 0);
+  const credit0 = s.player.reputation.credit;
+  assert.ok(applyQuestOpen(s, def, prog2));
+  assert.equal(s.player.gold, gold0 + 50 + 30);
+  assert.equal(s.player.reputation.credit, credit0 - 8);
+  prog2.state = "done";
+  assert.equal(applyQuestReward(s, def, prog2), 10);
+  // 포기: 신용 하락 + 원한
+  const prog3 = newQuestProgress(def, 0);
+  applyQuestAbandon(s, def, prog3);
+  assert.equal(prog3.state, "abandoned");
+  assert.ok(s.ledger.some((e) => e.subjectId === "chief" && e.kind === "grudge"));
+});
+
+test("열린 건물 규칙: 이름 있으면 열리고, open 명시가 우선한다", async () => {
+  const { isOpenBuilding } = await import("../src/core/hub-layout.ts");
+  assert.equal(isOpenBuilding({ kind: "hall", x: 0, z: 0, sign: "객잔" }), true);
+  assert.equal(isOpenBuilding({ kind: "hall", x: 0, z: 0 }), false);
+  assert.equal(isOpenBuilding({ kind: "hall", x: 0, z: 0, sign: "수상가옥", open: false }), false);
+  assert.equal(isOpenBuilding({ kind: "wall", x: 0, z: 0, sign: "성벽" }), false);
+});

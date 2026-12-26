@@ -2,12 +2,13 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js";
 import { $ } from "./dom.js";
-import { GAME_MIN_PER_METER, nearestHubs, terrainAtWorld } from "./data.js";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js";
 import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
 import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js";
 import { camYaw } from "./input.js";
 import { updateQuestPanel } from "./actions.js";
 import { TERRAIN_NAME } from "./wilderness.js";
+import { cityQuestHudLine } from "./quests.js";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -111,7 +112,13 @@ export function updateHud() {
     $("zone").textContent = `🧭 야외 · ${info.regionName} ${TERRAIN_NAME[info.terrain]} (고도 ${info.elevation}m)` +
       (S.horse.mounted ? " · 🐎 기마" : S.horse.rented ? " · 말 보유" : " · 도보");
   } else {
-    $("zone").textContent = (_loc ? _loc.name : "") + (inAlley(p.pos.x, p.pos.z) ? " · 사파 구역" : "") +
+    // 구역 표시: 레이아웃 zones에서 현재 구역명을 찾는다 (시전/할렘가/운하 등)
+    const layout = hubLayoutOf(S.locationId);
+    const zone = layout && (layout.zones || []).find((zn) =>
+      p.pos.x >= zn.minX && p.pos.x <= zn.maxX && p.pos.z >= zn.minZ && p.pos.z <= zn.maxZ);
+    S.currentZone = zone || null;
+    $("zone").textContent = (_loc ? _loc.name : "") +
+      (zone ? ` · ${zone.name}` : inAlley(p.pos.x, p.pos.z) ? " · 사파 구역" : "") +
       (S.horse.mounted ? " · 🐎 기마" : "");
   }
   updateCompass();
@@ -126,6 +133,8 @@ export function updateHud() {
   const q = [];
   if (S.quests.bandit_hunt) q.push("📜 의뢰: 도적 토벌 (서쪽 외곽/행패 도적 처치)");
   if (S.quests.delivery) q.push(`📦 의뢰: 보따리 배달 → 도박장 사파 왈패${S.quests.delivery.opened ? " (열어봄!)" : ""}`);
+  const cityLine = cityQuestHudLine(); // 데이터 기반 도시 의뢰
+  if (cityLine) q.push(cityLine);
   $("questLine").textContent = q.join("\n");
   updateQuestPanel();
 }

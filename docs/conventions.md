@@ -109,7 +109,8 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `hub.js` 객잔 마을 / `hub-templates.js` 거점 템플릿 / `hub-layout.js` 레이아웃 빌더
   - `hub-chunk.js` 청크 로드·카메라 가림 / `wilderness.js` 야외 스트리밍·서라운드·프리뷰
   - `map.js` 지도 UI / `ui.js` 토스트·HUD·나침반 / `input.js` 키보드·터치
-  - `systems.js` 평판·소문·은원·조사 / `actions.js` 행동·비무·메뉴·의뢰
+  - `systems.js` 평판·소문·은원·조사 / `actions.js` 행동·비무·메뉴·객잔 의뢰
+  - `quests.js` 데이터 의뢰 엔진 (코어 `src/core/quests.ts` 미러)
   - `pathfinding.js` A* 길찾기 / `sim.js` 고정 틱 스텝 / `main.js` 루프·시작·지도 조작 배선
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
@@ -123,3 +124,8 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - 규칙 수치·판정은 코어(`src/core/`)와 미러를 유지한다. 한쪽만 바꾸지 않는다.
   - 검증: `npm test` + 각 모듈 `node --check` + 스텁 하네스(실제 THREE+DOM 스텁으로
     main 모듈 import 후 거점 로딩·이동·추격·지도 시나리오).
+    상설 하네스: `node tools/harness-city.mjs` (+ `HARNESS_NO_FETCH=1` 폴백 변형).
+- 거점 확장 패턴: 항주 레퍼런스 도시(docs/hub-reference-city.md)를 따른다.
+  이름 붙은 건물은 문이 열려 들어갈 수 있고 이름 없는 건물은 닫혀 있다.
+  구역(zones)·시설(facility)·NPC 역할/동선(job/route)·데이터 퀘스트는
+  레이아웃 JSON에 선언한다.
