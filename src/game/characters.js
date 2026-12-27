@@ -1,10 +1,10 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280730";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280730";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612280730";
-import { addCollider } from "./physics.js?v=202612280730";
-import { Part } from "./geom.js?v=202612280730";
+import { M, S } from "./state.js?v=202612280720";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280720";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612280720";
+import { addCollider } from "./physics.js?v=202612280720";
+import { Part } from "./geom.js?v=202612280720";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -279,7 +279,7 @@ export function bamboo(x, z, baseY = 0) {
   const mound = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 7), mat(0x6a7a4a));
   mound.scale.y = 0.32; mound.position.y = 0.08; g.add(mound); // 밑동 풀
   M.chunkGroup = saved;
-  AssetManager.place("bamboo", g, { rotationY: rnd() * 6.28 });
+  AssetManager.place("bamboo", g, { lod: BAMBOO_LOD, rotationY: rnd() * 6.28 });
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }
 export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {

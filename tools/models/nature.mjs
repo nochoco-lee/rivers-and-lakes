@@ -84,13 +84,21 @@ export function buildPine(far = false) {
   return node("pine", bark, { children: [node("leaves", leaf, { material: "leaf" })] });
 }
 
-export function buildBamboo() {
-  const cane = new Part(), leaf = new Part(), rnd = rng(31);
+// far=true: 먼 거리용. 같은 난수 순서로 줄기·잎 위치를 맞추고 잎은 수를 줄여 크게 낸다
+export function buildBamboo(far = false) {
+  const cane = new Part(), leaf = new Part(), rnd = rng(31), unused = new Part();
+  const farBlade = (base, a, len, droop, shade, wide = 0.2) => {
+    const dir = [Math.cos(a), 0, Math.sin(a)], w = len * wide;
+    const mid = [base[0] + dir[0] * len * 0.6, base[1] - droop * len * 0.36, base[2] + dir[2] * len * 0.6];
+    const tip = [base[0] + dir[0] * len, base[1] - droop * len, base[2] + dir[2] * len];
+    const n = [dir[0] * 0.5, 1, dir[2] * 0.5];
+    for (const s of [1, -1]) leaf.leafTri(base, [mid[0] - dir[2] * w * s, mid[1], mid[2] + dir[0] * w * s], tip, shade, n);
+  };
   const stalks = [
     [0, 0, 5.7, 0.03], [-0.55, 0.3, 4.9, -0.06], [0.6, -0.25, 5.3, 0.07], [-0.3, -0.6, 4.4, -0.02],
     [0.45, 0.55, 4.6, 0.05], [-0.85, -0.35, 3.8, -0.09], [0.9, 0.35, 4.1, 0.1], [0.1, -0.95, 5.0, 0.01],
   ];
-  const blade = (base, a, len, droop, shade) => {
+  const blade = (base, a, len, droop, shade, leaf) => {
     const dir = [Math.cos(a), 0, Math.sin(a)], side = [-dir[2], 0, dir[0]];
     const at = (t, w) => [base[0] + dir[0] * len * t + side[0] * w, base[1] - droop * len * t * t,
       base[2] + dir[2] * len * t + side[2] * w];
@@ -101,7 +109,8 @@ export function buildBamboo() {
   for (const [x, z, h, lean] of stalks) {
     const at = (t) => [x + lean * h * t * t * 1.6, h * t, z + lean * h * t * t * 0.5];
     const segs = 7, green = rnd() < 0.3 ? 0x8a9e42 : rnd() < 0.5 ? 0x5c9a4a : 0x6cac52;
-    for (let i = 0; i < segs; i++) {
+    if (far) cane.tube([0, 1 / 3, 2 / 3, 1].map(at), [0.07, 0.061, 0.05, 0.038], green, { seg: 4 });
+    for (let i = 0; i < (far ? 0 : segs); i++) {
       const a = at(i / segs), b = at((i + 1) / segs), r = 0.066 * (1 - i / segs * 0.45);
       cane.tube([a, b], [r, r * 0.93], green, { seg: 8, caps: i === segs - 1 });
       cane.lathe([[r * 1.0, -0.028], [r * 1.34, 0], [r * 1.0, 0.026]], 0xc4cc84, { x: b[0], y: b[1], z: b[2], seg: 8 });
@@ -109,17 +118,21 @@ export function buildBamboo() {
     for (let i = 3; i <= segs; i++) { // 마디에서 뻗는 잔가지와 잎
       const p = at(Math.min(0.99, (i - rnd() * 0.3) / segs)), a = rnd() * TAU, len = 0.32 + rnd() * 0.3;
       const tip = [p[0] + Math.cos(a) * len, p[1] + 0.14, p[2] + Math.sin(a) * len];
-      cane.tube([p, tip], [0.016, 0.006], 0x6a9a44, { seg: 4, caps: false });
-      for (let j = 0; j < 7; j++)
-        blade(tip, a + (j - 3) * 0.55 + (rnd() - 0.5) * 0.4, 0.42 + rnd() * 0.3, 0.3 + rnd() * 0.5,
-          [0xffffff, 0xd0d0d0, 0xacacac, 0xeef4c8][Math.floor(rnd() * 4)]);
+      (far ? unused : cane).tube([p, tip], [0.016, 0.006], 0x6a9a44, { seg: 4, caps: false });
+      for (let j = 0; j < 7; j++) {
+        const args = [tip, a + (j - 3) * 0.55 + (rnd() - 0.5) * 0.4, 0.42 + rnd() * 0.3, 0.3 + rnd() * 0.5,
+          [0xffffff, 0xd0d0d0, 0xacacac, 0xeef4c8][Math.floor(rnd() * 4)]];
+        if (!far) blade(...args, leaf);
+        else if (j % 2) { args[2] *= 1.12; farBlade(...args); }
+      }
     }
   }
   for (let i = 0; i < 30; i++) { // 밑동 풀
     const a = rnd() * TAU, r = 0.2 + rnd() * 0.9;
-    blade([Math.cos(a) * r, 0.22 + rnd() * 0.12, Math.sin(a) * r], rnd() * TAU, 0.28 + rnd() * 0.2, 0.7, 0xbcbcbc);
+    const args = [[Math.cos(a) * r, 0.22 + rnd() * 0.12, Math.sin(a) * r], rnd() * TAU, 0.28 + rnd() * 0.2, 0.7, 0xbcbcbc];
+    if (!far) blade(...args, leaf); else if (i % 3 === 0) farBlade(...args, 0.25);
   }
   for (const [x, z, h] of [[0.75, -0.7, 0.55], [-0.7, 0.75, 0.38]]) // 죽순
-    cane.lathe([[0.09, 0], [0.075, h * 0.45], [0.035, h * 0.8], [0.002, h]], 0x9a7a4a, { x, z, seg: 8 });
+    cane.lathe([[0.09, 0], [0.075, h * 0.45], [0.035, h * 0.8], [0.002, h]], 0x9a7a4a, { x, z, seg: far ? 5 : 8 });
   return node("bamboo", cane, { children: [node("leaves", leaf, { material: "leaf" })] });
 }
