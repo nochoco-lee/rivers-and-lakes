@@ -1,10 +1,10 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280123";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280123";
-import { AssetManager } from "./assets.js?v=202612280123";
-import { addCollider } from "./physics.js?v=202612280123";
-import { Part } from "./geom.js?v=202612280123";
+import { M, S } from "./state.js?v=202612280700";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280700";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612280700";
+import { addCollider } from "./physics.js?v=202612280700";
+import { Part } from "./geom.js?v=202612280700";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -331,7 +331,7 @@ export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
   }
   M.chunkGroup = saved;
   const size = 0.9 + rnd() * 0.3; // 거점·지형 잎색을 입히고 크기와 방향을 흩는다
-  AssetManager.place("pine", g, { scale: [1.15 * size, 1.05 * size, 1.15 * size], rotationY: rnd() * 6.28,
+  AssetManager.place("pine", g, { lod: PINE_LOD, scale: [1.15 * size, 1.05 * size, 1.15 * size], rotationY: rnd() * 6.28,
     tint: { leaf: leafColor }, shareTint: true });
   addCollider(x, z, 0.8, 0.8, baseY + 5);
 }

@@ -38,16 +38,28 @@ function pad(leaf, [cx, cy, cz], r, rnd, needles = true) {
   }
 }
 
-export function buildPine() {
-  const bark = new Part(), leaf = new Part(), rnd = rng(77);
+// 먼 거리용 솔잎 층: 솔잎 다발 없이 같은 외곽만 낸다
+function farPad(leaf, [cx, cy, cz], r) {
+  const n = 7;
+  const ring = (k, y) => Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * TAU, s = k * (i % 2 ? 0.9 : 1.08);
+    return [cx + Math.cos(a) * r * s, cy + y * r, cz + Math.sin(a) * r * s * 0.86];
+  });
+  leaf.loft([ring(1.03, -0.05), ring(0.72, 0.22), ring(0.16, 0.39)],
+    (j) => [0xa4a4a4, 0xe4e4e4, 0xffffff][j], { smooth: false });
+}
+
+// far=true: 먼 거리용. 같은 난수 순서로 가까운 모델과 층 위치를 맞춘다
+export function buildPine(far = false) {
+  const bark = new Part(), leaf = new Part(), rnd = rng(77), unused = new Part();
   const BARK = 0x6a4a34;
   const barkColor = (j, i) => ((i + (j >> 1)) % 3 === 0 ? 0x4c3426 : i % 2 ? BARK : 0x7a5840);
   const trunk = spline([[0, 0, 0], [0.04, 0.7, 0.02], [0.34, 1.5, 0.06], [0.42, 2.35, -0.04], [0.2, 3.1, 0], [0.3, 3.75, 0]], 2);
   const R = [[0, 0.34], [0.1, 0.22], [0.45, 0.17], [0.75, 0.12], [1, 0.05]];
-  bark.tube(trunk, trunk.map((_, i) => sample(R, i / (trunk.length - 1))[0]), barkColor, { seg: 7, smooth: false });
+  bark.tube(trunk, trunk.map((_, i) => sample(R, i / (trunk.length - 1))[0]), barkColor, { seg: far ? 4 : 7, smooth: false });
   for (let i = 0; i < 6; i++) { // 뿌리
     const a = (i / 6) * TAU + rnd() * 0.5, len = 0.55 + rnd() * 0.3;
-    bark.tube([[Math.cos(a) * 0.08, 0.4, Math.sin(a) * 0.08], [Math.cos(a) * len * 0.55, 0.11, Math.sin(a) * len * 0.55],
+    (far ? unused : bark).tube([[Math.cos(a) * 0.08, 0.4, Math.sin(a) * 0.08], [Math.cos(a) * len * 0.55, 0.11, Math.sin(a) * len * 0.55],
       [Math.cos(a) * len, 0.01, Math.sin(a) * len]], [0.13, 0.08, 0.02], BARK, { seg: 5, smooth: false });
   }
   // [가지 시작 높이, 층 중심, 크기]
@@ -59,10 +71,13 @@ export function buildPine() {
     let from = trunk[0];
     for (const p of trunk) if (Math.abs(p[1] - h) < Math.abs(from[1] - h)) from = p;
     const mid = [mix(from[0], c[0], 0.5), mix(from[1], c[1], 0.3), mix(from[2], c[2], 0.55)];
-    bark.tube(spline([from, mid, [c[0], c[1] - 0.04, c[2]]], 2), [0.09, 0.075, 0.06, 0.045, 0.025],
-      BARK, { seg: 5, smooth: false });
-    pad(leaf, c, r, rnd);
-    pad(leaf, [c[0] + (rnd() - 0.5) * r, c[1] - r * 0.22, c[2] + (rnd() - 0.5) * r], r * 0.55, rnd, false);
+    const limb = [from, mid, [c[0], c[1] - 0.04, c[2]]];
+    if (far) bark.tube(limb, [0.09, 0.06, 0.025], BARK, { seg: 3, smooth: false });
+    else bark.tube(spline(limb, 2), [0.09, 0.075, 0.06, 0.045, 0.025], BARK, { seg: 5, smooth: false });
+    pad(far ? unused : leaf, c, r, rnd);
+    const c2 = [c[0] + (rnd() - 0.5) * r, c[1] - r * 0.22, c[2] + (rnd() - 0.5) * r];
+    pad(far ? unused : leaf, c2, r * 0.55, rnd, false);
+    if (far) { farPad(leaf, c, r); farPad(leaf, c2, r * 0.55); }
   }
   for (const [x, z, s] of [[0.78, 0.52, 0.4], [-0.66, -0.5, 0.28], [1.02, 0.2, 0.2]])
     bark.blob([x, s * 0.35, z], s, s * 0.7, s * 0.85, s > 0.3 ? 0x8a8884 : 0x767470, 6, 3, false);

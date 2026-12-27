@@ -25,6 +25,7 @@ const ASSETS = [
   ["hall.gltf", buildHall, BUILDING_MATERIALS, { shade: 3 }],
   ["city_gate.gltf", buildGate, BUILDING_MATERIALS, { shade: 3 }],
   ["pine.gltf", buildPine, NATURE_MATERIALS, { shade: 3 }],
+  ["pine_far.gltf", () => buildPine(true), NATURE_MATERIALS, { shade: 3 }],
   ["bamboo.gltf", buildBamboo, NATURE_MATERIALS, { shade: 3 }],
   ["lantern.gltf", buildLantern, { vertex: {}, lamp: { emissive: 0x7a1c0c } }, { shade: 2 }],
   ["character.gltf", buildCharacter, CHARACTER_MATERIALS, { shade: 1.6 }],
