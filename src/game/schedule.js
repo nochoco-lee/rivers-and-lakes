@@ -3,10 +3,11 @@
 // 여기서는 레이아웃 데이터(구역·길)로 활동별 앵커 좌표를 산출하고,
 // 거점 로드 시 현재 시간대 위치에 NPC를 배치한다. 이후 이동은 sim.js가
 // 앵커를 향해 실제로 걸어가는 방식으로 처리한다 (사라지지 않는다).
-import { S } from "./state.js?v=202612280703";
-import { clockOf, inferNpcJob } from "./rules.js?v=202612280703";
-import { groundHeight } from "./physics.js?v=202612280703";
-import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612280703";
+import { S } from "./state.js?v=202612280728";
+import { clockOf, inferNpcJob } from "./rules.js?v=202612280728";
+import { groundHeight } from "./physics.js?v=202612280728";
+import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612280728";
+import { guestSeatFor } from "./indoor.js?v=202612280728";
 
 // ---------- 코어 미러 (src/core/schedule.ts와 같은 규칙) ----------
 export const SCHEDULE_SEGMENTS = {
@@ -184,6 +185,8 @@ export const npcScheduleDialogue = (n, gameMin = S.gameMin) =>
 
 /** 활동별 배회 반경. 실내 근무(0.6 등)는 원래 값을 지킨다. */
 export function scheduleWanderRadius(n, activity) {
+  // 주루·객잔 손님 자리 앵커면 탁자 곁에 머문다 (indoor.js)
+  if (n.schedule?.anchors?.[activity]?.seat) return 0.3;
   switch (activity) {
     case "work": return n.wanderRadius ?? 2;
     case "home": return 2.2;
@@ -269,18 +272,31 @@ function anchorsFor(npc, layout, profile, zoneKind) {
       alleyHome ? ["alley", "residential", "sect_village"]
         : ["residential", "sect_village", "alley"], npc, "home")
     || roadAnchor(layout, npc, "home") || work;
+  // 실내 손님 자리: 여가/밤놀이/여행객 휴식은 주루·객잔 탁자에 앉는다.
+  // 건물은 레이아웃 열린 건물(sign 있는 hall)에서 파생한다 (indoor.js).
+  const buildings = (layout?.elements || [])
+    .filter((e) => e.kind === "hall" && e.sign)
+    .map((e) => ({ sign: e.sign, facility: e.facility, x: e.x, z: e.z,
+      w: e.w, d: e.d, rotationY: e.rotationY || 0 }));
+  const guestAnchor = (activity) => {
+    if (sectResident) return null;
+    const seat = guestSeatFor(buildings, npc.id, activity, npc.home.x, npc.home.z);
+    return seat ? { x: seat.x, z: seat.z, y: 0, zoneKind: null, seat } : null;
+  };
   const leisure = sectResident ? work
-    : anchorForZoneKinds(layout, ["border", "market", "gate", "sect_village"], npc, "leisure")
+    : guestAnchor("leisure")
+    || anchorForZoneKinds(layout, ["border", "market", "gate", "sect_village"], npc, "leisure")
     || roadAnchor(layout, npc, "leisure") || work;
   // 문파 거점에는 홍등가가 없다: 밤 활동 앵커를 아무 길(핵심 구역 길 포함)에서
   // 뽑으면 마을 주민이 밤에 본전 앞에 나타난다. 여가 앵커(마을)로 대신한다.
   const sectHub = (layout?.zones || []).some((z) => z.kind?.startsWith("sect_"));
-  const nightlife = anchorForZoneKinds(layout, ["alley"], npc, "nightlife")
+  const nightlife = guestAnchor("nightlife")
+    || anchorForZoneKinds(layout, ["alley"], npc, "nightlife")
     || (sectHub ? leisure : roadAnchor(layout, npc, "nightlife")) || leisure;
   return {
     work, home, leisure, nightlife,
-    // 여행객은 객잔 거리에서, 객잔 직원·무인·역참지기는 일터에서 쉰다
-    rest: profile === "traveler" ? leisure : work,
+    // 여행객은 객잔 탁자 자리에서, 객잔 직원·무인·역참지기는 일터에서 쉰다
+    rest: profile === "traveler" ? (guestAnchor("rest") || leisure) : work,
     // 관졸 두목의 초저녁 순찰은 시전 거리, 순찰 관졸은 route 동선이 따로 있다
     patrol: profile === "officer" ? leisure : work,
   };
