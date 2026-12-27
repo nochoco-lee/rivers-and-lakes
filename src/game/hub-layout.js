@@ -1,14 +1,14 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612280020";
-import { M, S } from "./state.js?v=202612280020";
-import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280020";
-import { AssetManager } from "./assets.js?v=202612280020";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612280020";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280020";
-import { buildInnVillage } from "./hub.js?v=202612280020";
-import { assignSchedules } from "./schedule.js?v=202612280020";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612280020";
+import { hubLayoutOf } from "./data.js?v=202612280028";
+import { M, S } from "./state.js?v=202612280028";
+import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280028";
+import { AssetManager } from "./assets.js?v=202612280028";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612280028";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280028";
+import { buildInnVillage } from "./hub.js?v=202612280028";
+import { assignSchedules } from "./schedule.js?v=202612280028";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612280028";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.

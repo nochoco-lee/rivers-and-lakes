@@ -1,28 +1,28 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280020";
-import { M, S } from "./state.js?v=202612280020";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280020";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280020";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280020";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280020";
-import { $ } from "./dom.js?v=202612280020";
-import { toast, updateHud } from "./ui.js?v=202612280020";
-import { camPitch, camYaw } from "./input.js?v=202612280020";
-import { step } from "./sim.js?v=202612280020";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612280020";
-import { restoreWilderness } from "./wilderness.js?v=202612280020";
-import { restoreBoatVoyage } from "./river.js?v=202612280020";
-import { locationById } from "./map.js?v=202612280020";
-import { refreshMartialStats } from "./martial.js?v=202612280020";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612280020";
-import { groundHeight, waterAt } from "./physics.js?v=202612280020";
-import { terrainAtWorld } from "./data.js?v=202612280020";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612280020";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612280020";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612280020";
-import { ensureHorse } from "./horse.js?v=202612280020";
-import { updateWeatherFx } from "./weather-fx.js?v=202612280020";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280028";
+import { M, S } from "./state.js?v=202612280028";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280028";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280028";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280028";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280028";
+import { $ } from "./dom.js?v=202612280028";
+import { toast, updateHud } from "./ui.js?v=202612280028";
+import { camPitch, camYaw } from "./input.js?v=202612280028";
+import { step } from "./sim.js?v=202612280028";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612280028";
+import { restoreWilderness } from "./wilderness.js?v=202612280028";
+import { restoreBoatVoyage } from "./river.js?v=202612280028";
+import { locationById } from "./map.js?v=202612280028";
+import { refreshMartialStats } from "./martial.js?v=202612280028";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612280028";
+import { groundHeight, waterAt } from "./physics.js?v=202612280028";
+import { terrainAtWorld } from "./data.js?v=202612280028";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612280028";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612280028";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612280028";
+import { ensureHorse } from "./horse.js?v=202612280028";
+import { updateWeatherFx } from "./weather-fx.js?v=202612280028";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -98,6 +98,9 @@ export function updateSky() {
   bounce.target.position.set(pp.x, pp.y, pp.z);
   bounce.color.copy(horizon);
   bounce.intensity = 0.16 + sunInt * 0.22; // 림 라이트
+  // 밤하늘 색은 linear로 두면 빛이 거의 사라진다. 밤에는 sRGB 값을 빛의 세기로 쓴다
+  for (const c of [hemi.color, hemi.groundColor, bounce.color])
+    c.lerp(c.clone().convertLinearToSRGB(), night);
   // 비 오는 밤 객잔 등롱: 궂은 날일수록 등불이 더 따뜻하게 번진다
   lanternLight.intensity = night * 1.1 * wx.lanternFactor;
   alleyLight.intensity = night * 1.0 * wx.lanternFactor;
