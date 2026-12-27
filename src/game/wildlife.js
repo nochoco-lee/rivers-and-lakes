@@ -1,0 +1,484 @@
+// wildlife.js — 야외 산짐승 사냥 (spec-review 우선순위 26번)
+// 규칙(종·위험도·스폰 계획·행동 판정·전리품·사냥 기록)은 코어
+// src/core/wildlife.ts 미러다. 설계는 docs/wildlife-hunting.md.
+// 거점 밖 야외에서만 지형별 짐승이 돌아다니고, 공격으로 사냥해
+// 사체에서 고기·가죽을 얻어 식사·상점 경제와 연결된다.
+// 그래픽 파일(scene/textures/characters)은 건드리지 않고 scene의
+// box/cyl/label 헬퍼로 단순 도형 짐승을 세운다.
+import { M, S } from "./state.js?v=202612272256";
+import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612272256";
+import { box, cyl, label } from "./scene.js?v=202612272256";
+import { spawnSurfaceHeight } from "./physics.js?v=202612272256";
+import { grantItem, itemDefById } from "./economy.js?v=202612272256";
+import { toast } from "./ui.js?v=202612272256";
+import { playSfx } from "./audio.js?v=202612272256";
+import { trainByAction } from "./martial.js?v=202612272256";
+import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612272256";
+
+// ---------- 코어 미러 ----------
+export const SPECIES = [
+  { id: "rabbit", name: "토끼", icon: "🐇", behavior: "flee",
+    terrains: { plain: 5, water: 3, mountain: 1 },
+    hp: 18, dmg: 0, speed: 5.4, detect: 9, aggro: 0, size: 0.45,
+    color: 0xb8a88e, meat: [1, 1], hideChance: 0.3 },
+  { id: "deer", name: "사슴", icon: "🦌", behavior: "flee",
+    terrains: { plain: 4, water: 4, mountain: 2 },
+    hp: 55, dmg: 0, speed: 6.2, detect: 15, aggro: 0, size: 1.0,
+    color: 0x9a6b42, meat: [2, 3], hideChance: 0.8,
+    special: { itemId: "deer_antler", chance: 0.35 }, herd: [1, 3] },
+  { id: "goat", name: "산양", icon: "🐐", behavior: "flee",
+    terrains: { mountain: 5 },
+    hp: 45, dmg: 0, speed: 5.8, detect: 13, aggro: 0, size: 0.8,
+    color: 0xcbbfa8, meat: [2, 2], hideChance: 0.7, herd: [1, 3] },
+  { id: "monkey", name: "원숭이", icon: "🐒", behavior: "flee",
+    terrains: { jungle: 5 },
+    hp: 35, dmg: 0, speed: 6.4, detect: 14, aggro: 0, size: 0.6,
+    color: 0x7a5a3c, meat: [1, 1], hideChance: 0.3, herd: [2, 4] },
+  { id: "fox", name: "사막여우", icon: "🦊", behavior: "flee",
+    terrains: { desert: 5 },
+    hp: 25, dmg: 0, speed: 6.2, detect: 13, aggro: 0, size: 0.55,
+    color: 0xd8a860, meat: [1, 1], hideChance: 0.65 },
+  { id: "reindeer", name: "순록", icon: "🦌", behavior: "flee",
+    terrains: { snow: 5 },
+    hp: 70, dmg: 0, speed: 6.0, detect: 15, aggro: 0, size: 1.1,
+    color: 0x8a7a68, meat: [3, 3], hideChance: 0.9,
+    special: { itemId: "deer_antler", chance: 0.5 }, herd: [1, 3] },
+  { id: "boar", name: "멧돼지", icon: "🐗", behavior: "counter",
+    terrains: { plain: 2, mountain: 3, water: 2, jungle: 3 },
+    hp: 95, dmg: 9, speed: 5.2, detect: 11, aggro: 7, size: 0.9,
+    color: 0x5c4632, meat: [3, 3], hideChance: 0.8 },
+  { id: "wolf", name: "늑대", icon: "🐺", behavior: "pack",
+    terrains: { mountain: 3, snow: 3, plain: 1 },
+    hp: 65, dmg: 8, speed: 6.6, detect: 17, aggro: 0, size: 0.85,
+    color: 0x6a6e78, meat: [2, 2], hideChance: 0.7,
+    special: { itemId: "wolf_fang", chance: 0.4 }, herd: [2, 5] },
+  { id: "jackal", name: "자칼", icon: "🐺", behavior: "pack",
+    terrains: { desert: 3 },
+    hp: 45, dmg: 6, speed: 6.4, detect: 16, aggro: 0, size: 0.7,
+    color: 0xb08c52, meat: [1, 2], hideChance: 0.5,
+    special: { itemId: "wolf_fang", chance: 0.25 }, herd: [2, 5] },
+  { id: "bear", name: "곰", icon: "🐻", behavior: "counter",
+    terrains: { mountain: 2, jungle: 1 },
+    hp: 230, dmg: 16, speed: 5.4, detect: 13, aggro: 13, size: 1.5,
+    color: 0x4c3826, meat: [4, 5], hideChance: 0,
+    special: { itemId: "bear_pelt", chance: 0.9 } },
+  { id: "tiger", name: "호랑이", icon: "🐯", behavior: "counter",
+    terrains: { jungle: 2, mountain: 1 },
+    hp: 195, dmg: 18, speed: 7.2, detect: 19, aggro: 16, size: 1.25,
+    color: 0xd88a34, meat: [3, 3], hideChance: 0,
+    special: { itemId: "tiger_pelt", chance: 0.9 } },
+  { id: "snow_bear", name: "백곰", icon: "🐻‍❄️", behavior: "counter",
+    terrains: { snow: 2 },
+    hp: 270, dmg: 19, speed: 5.6, detect: 15, aggro: 15, size: 1.6,
+    color: 0xe4e8ea, meat: [5, 5], hideChance: 0,
+    special: { itemId: "bear_pelt", chance: 0.95 } },
+];
+export const speciesById = (id) =>
+  SPECIES.find((s) => s.id === id) ?? null;
+export const HUNTING_ITEM_IDS = ["raw_meat", "animal_hide", "deer_antler",
+  "wolf_fang", "bear_pelt", "tiger_pelt"];
+const TERRAIN_DANGER = {
+  plain: 0, water: 0, desert: 1, mountain: 1, jungle: 2, snow: 2,
+};
+export function dangerTier(terrain, distToHub, elevation = 0) {
+  let tier = TERRAIN_DANGER[terrain] ?? 0;
+  if (distToHub > 420) tier += 1;
+  if (distToHub > 850) tier += 1;
+  if (elevation > 2600) tier += 1;
+  if (distToHub < 170) tier = Math.min(tier, 0);
+  else if (distToHub < 300) tier = Math.min(tier, 1);
+  return Math.max(0, Math.min(3, tier));
+}
+export const DANGER_NAME = ["한적한 들", "짐승이 다니는 길", "위험한 산야",
+  "맹수의 땅"];
+export const wildlifeTarget = (tier) => 6 + Math.max(0, Math.min(3, tier)) * 2;
+export const dangerHpFactor = (tier) => 1 + tier * 0.22;
+export const dangerDmgFactor = (tier) => 1 + tier * 0.18;
+export function planSpawn(terrain, tier, rand) {
+  const t = Math.max(0, Math.min(3, tier));
+  const pool = [];
+  for (const def of SPECIES) {
+    const base = def.terrains[terrain];
+    if (!base) continue;
+    const w = def.behavior === "flee"
+      ? base * (1.2 - 0.18 * t)
+      : base * (0.3 + 0.6 * t);
+    if (w > 0) pool.push({ def, w });
+  }
+  if (!pool.length) return null;
+  const total = pool.reduce((a, p) => a + p.w, 0);
+  let roll = rand() * total;
+  let def = pool[pool.length - 1].def;
+  for (const p of pool) { roll -= p.w; if (roll <= 0) { def = p.def; break; } }
+  const [lo, hi] = def.herd ?? [1, 1];
+  let count = lo + Math.floor(rand() * (hi - lo + 1));
+  if (def.behavior === "pack") count = Math.min(6, count + t);
+  if (def.id === "boar" && t >= 2 && rand() < 0.4) count = 2;
+  return {
+    speciesId: def.id, count, tier: t,
+    hp: Math.round(def.hp * dangerHpFactor(t)),
+    dmg: Math.round(def.dmg * dangerDmgFactor(t)),
+  };
+}
+export function animalDecision(s) {
+  const hurt = s.hpFrac < 0.25;
+  if (s.behavior === "flee")
+    return (s.provoked || s.dist < s.detect) ? "flee" : "wander";
+  if (s.behavior === "counter") {
+    if (s.speciesId === "boar" && s.hpFrac < 0.18) return "flee";
+    return (s.provoked || s.dist < s.aggro) ? "chase" : "wander";
+  }
+  if (hurt) return "flee";
+  if (s.provoked) return s.packAlive >= 2 ? "chase" : "flee";
+  if (s.packAlive >= 3 && s.dist < s.detect) return "chase";
+  if (s.packAlive <= 1 && s.dist < s.detect) return "flee";
+  return "wander";
+}
+export function animalLoot(speciesId, rands) {
+  const def = speciesById(speciesId);
+  if (!def) return [];
+  const r = (i) => {
+    const v = rands[i];
+    return typeof v === "number" && Number.isFinite(v)
+      ? Math.min(0.999, Math.max(0, v)) : 0.5;
+  };
+  const out = [];
+  const meat = def.meat[0] +
+    Math.floor(r(0) * (def.meat[1] - def.meat[0] + 1));
+  if (meat > 0) out.push({ itemId: "raw_meat", count: meat });
+  if (def.hideChance > 0 && r(1) < def.hideChance)
+    out.push({ itemId: "animal_hide", count: 1 });
+  if (def.special && r(2) < def.special.chance)
+    out.push({ itemId: def.special.itemId, count: 1 });
+  return out;
+}
+export const emptyHunting = () => ({ kills: {}, harvested: 0, depleted: {} });
+export const DEPLETED_CELL = 72;
+export const DEPLETE_MIN = 1440;
+export const depletedKey = (worldX, worldZ) =>
+  `${Math.floor(worldX / DEPLETED_CELL)},${Math.floor(worldZ / DEPLETED_CELL)}`;
+export function sanitizeHunting(raw, gameMin) {
+  const out = emptyHunting();
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return out;
+  const d = raw;
+  if (typeof d.kills === "object" && d.kills !== null && !Array.isArray(d.kills))
+    for (const [id, n] of Object.entries(d.kills))
+      if (speciesById(id) && typeof n === "number" && Number.isFinite(n) && n > 0)
+        out.kills[id] = Math.floor(n);
+  if (typeof d.harvested === "number" && Number.isFinite(d.harvested) &&
+      d.harvested > 0)
+    out.harvested = Math.floor(d.harvested);
+  if (typeof d.depleted === "object" && d.depleted !== null &&
+      !Array.isArray(d.depleted)) {
+    const entries = Object.entries(d.depleted)
+      .filter(([k, v]) => /^-?\d+,-?\d+$/.test(k) &&
+        typeof v === "number" && Number.isFinite(v) && v > gameMin)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 60);
+    for (const [k, v] of entries) out.depleted[k] = v;
+  }
+  return out;
+}
+export const isDepleted = (h, worldX, worldZ, gameMin) =>
+  (h.depleted[depletedKey(worldX, worldZ)] ?? 0) > gameMin;
+export const hunting = () => (S.hunting ||= emptyHunting());
+
+// ---------- 런타임: 야외 개체 ----------
+// 개체는 거점 밖 야외에서만 산다. 좌표는 현재 씬 로컬 좌표(NPC와 같은
+// 체계)이고, 지형·위험도·고갈 판정만 월드 좌표로 환산한다. 거점에
+// 들어가거나 야외를 다시 시작하면 전부 치운다 (세이브에는 기록만 남음).
+export const animals = [];
+let animalSeq = 0, packSeq = 0, spawnTimer = 0, dangerToastTier = -1;
+
+const worldOf = (x, z) => S.wilderness
+  ? { x: S.wilderness.worldX0 + x, z: S.wilderness.worldZ0 + z } : null;
+/** 현재 위치(로컬) 기준 지형·위험도. 야외가 아니면 null. */
+export function dangerHere(x, z) {
+  const w = worldOf(x, z);
+  if (!w) return null;
+  const info = terrainAtWorld(w.x, w.z);
+  const near = nearestHubs(w.x, w.z, 1)[0];
+  const tier = dangerTier(info.terrain, near ? near.dist : 9999, info.elevation);
+  return { ...info, tier, distToHub: near ? near.dist : 9999, worldX: w.x, worldZ: w.z };
+}
+
+function buildAnimalMesh(def) {
+  const g = new THREE.Group();
+  const s = def.size;
+  const saved = M.chunkGroup; M.chunkGroup = g;
+  const bodyY = 0.62 * s;
+  box(0.62 * s, 0.55 * s, 1.15 * s, def.color, 0, bodyY, 0); // 몸통
+  box(0.42 * s, 0.42 * s, 0.5 * s, def.color, 0, bodyY + 0.28 * s, 0.78 * s); // 머리
+  box(0.24 * s, 0.2 * s, 0.34 * s, def.color, 0, bodyY + 0.14 * s, 1.12 * s); // 주둥이
+  for (const sx of [-1, 1]) { // 귀
+    box(0.1 * s, 0.26 * s, 0.08 * s, def.color,
+      sx * 0.16 * s, bodyY + 0.58 * s, 0.68 * s);
+    for (const sz of [-1, 1]) // 다리
+      cyl(0.07 * s, 0.06 * s, 0.55 * s, def.color,
+        sx * 0.2 * s, 0.28 * s, sz * 0.42 * s);
+  }
+  if (def.id === "deer" || def.id === "reindeer" || def.id === "goat")
+    for (const sx of [-1, 1]) // 뿔
+      cyl(0.03 * s, 0.045 * s, 0.62 * s, 0xd8c8a8,
+        sx * 0.2 * s, bodyY + 0.85 * s, 0.62 * s);
+  if (def.id === "boar")
+    for (const sx of [-1, 1]) // 엄니
+      box(0.06 * s, 0.18 * s, 0.06 * s, 0xe8e0cc,
+        sx * 0.16 * s, bodyY + 0.02 * s, 1.24 * s);
+  if (def.id === "tiger") // 줄무늬
+    for (let i = -1; i <= 1; i++)
+      box(0.66 * s, 0.58 * s, 0.12 * s, 0x3a2a1a, 0, bodyY, i * 0.34 * s);
+  cyl(0.05 * s, 0.03 * s, 0.7 * s, def.color, 0, bodyY + 0.1 * s, -0.72 * s); // 꼬리
+  M.chunkGroup = saved;
+  const lb = label(`${def.icon} ${def.name}`,
+    def.behavior === "flee" ? "#cfe8c0" : "#ffb0a0");
+  lb.position.set(0, 1.55 * s + 0.35, 0);
+  lb.scale.set(1.7, 0.42, 1);
+  g.add(lb);
+  if (M.chunkGroup) M.chunkGroup.add(g);
+  return g;
+}
+
+function spawnAnimal(def, plan, packId, x, z) {
+  const y = spawnSurfaceHeight(x, z);
+  const a = {
+    id: `animal_${++animalSeq}`, speciesId: def.id, def, packId,
+    pos: new THREE.Vector3(x, y, z), yaw: Math.random() * Math.PI * 2,
+    hp: plan.hp, maxHp: plan.hp, dmg: plan.dmg, tier: plan.tier,
+    mode: "wander", provoked: false, dead: false, harvested: false,
+    wanderT: Math.random() * 3, targetX: x, targetZ: z,
+    attackCd: 0, carcassT: 0, bobPhase: Math.random() * 6,
+    group: buildAnimalMesh(def),
+  };
+  a.group.position.set(x, y, z);
+  a.group.rotation.y = a.yaw;
+  animals.push(a);
+  return a;
+}
+
+/** 무리 하나를 플레이어 주변 링에 스폰한다 (하네스·디버그용 강제 스폰 포함). */
+export function spawnPackAt(x, z, speciesId = null) {
+  if (!S.wilderness || !M.chunkGroup) return [];
+  const here = dangerHere(x, z);
+  if (!here) return [];
+  let plan;
+  if (speciesId) {
+    const def = speciesById(speciesId);
+    if (!def) return [];
+    plan = { speciesId, count: def.herd ? def.herd[0] : 1, tier: here.tier,
+      hp: Math.round(def.hp * dangerHpFactor(here.tier)),
+      dmg: Math.round(def.dmg * dangerDmgFactor(here.tier)) };
+  } else {
+    plan = planSpawn(here.terrain, here.tier, Math.random);
+    if (!plan) return [];
+  }
+  const def = speciesById(plan.speciesId);
+  const packId = ++packSeq;
+  const out = [];
+  for (let i = 0; i < plan.count; i++) {
+    const ang = (i / Math.max(1, plan.count)) * Math.PI * 2 + Math.random();
+    const r = i === 0 ? 0 : 2 + Math.random() * 3.5;
+    out.push(spawnAnimal(def, plan, packId,
+      x + Math.sin(ang) * r, z + Math.cos(ang) * r));
+  }
+  return out;
+}
+
+function removeAnimal(a) {
+  if (a.group && a.group.parent) a.group.parent.remove(a.group);
+  const i = animals.indexOf(a);
+  if (i >= 0) animals.splice(i, 1);
+}
+/** 거점 진입·야외 재시작 시 개체를 전부 치운다. */
+export function clearAnimals() {
+  for (const a of [...animals]) removeAnimal(a);
+  spawnTimer = 0; dangerToastTier = -1;
+}
+
+function trySpawnAround() {
+  const p = S.player;
+  const here = dangerHere(p.pos.x, p.pos.z);
+  if (!here) return;
+  // 위험 지역 진입 알림 (티어가 오를 때만, 같은 티어 반복 없음)
+  if (here.tier >= 2 && here.tier > dangerToastTier) {
+    dangerToastTier = here.tier;
+    toast(`🐺 ${DANGER_NAME[here.tier]}에 들어섰다. 맹수가 다니니 조심하자`, 4200);
+  } else if (here.tier < dangerToastTier) dangerToastTier = here.tier;
+  const alive = animals.filter((a) => !a.dead).length;
+  if (alive >= wildlifeTarget(here.tier)) return;
+  for (let tries = 0; tries < 6; tries++) {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 48 + Math.random() * 30;
+    const x = p.pos.x + Math.sin(ang) * dist;
+    const z = p.pos.z + Math.cos(ang) * dist;
+    const spot = dangerHere(x, z);
+    if (!spot) continue;
+    if (riverAtWorld(spot.worldX, spot.worldZ).inWater) continue; // 강 한복판 제외
+    if (isDepleted(hunting(), spot.worldX, spot.worldZ, S.gameMin)) continue;
+    spawnPackAt(x, z);
+    return;
+  }
+}
+
+const packAlive = (a) =>
+  animals.filter((b) => b.packId === a.packId && !b.dead).length;
+
+function killAnimal(a) {
+  a.dead = true; a.carcassT = 180; // 사체는 3분 남는다
+  const h = hunting();
+  h.kills[a.speciesId] = (h.kills[a.speciesId] || 0) + 1;
+  const w = worldOf(a.pos.x, a.pos.z);
+  if (w) h.depleted[depletedKey(w.x, w.z)] = S.gameMin + DEPLETE_MIN;
+  a.group.rotation.z = Math.PI / 2;
+  a.group.position.y = a.pos.y + 0.25 * a.def.size;
+  playSfx("hit", 0.7);
+  toast(`${a.def.icon} ${a.def.name}을(를) 사냥했다! 사체 곁에서 상호작용(E)으로 고기·가죽을 얻자`, 3800);
+  // 들짐승 소탕 의뢰(field_beast)는 실제 맹수 사냥으로도 진행된다
+  if (a.def.behavior !== "flee")
+    for (const { def, prog } of activeCityQuests()) {
+      if (def.templateId !== "field_beast") continue;
+      const st = currentStageOf(def, prog);
+      if (st && st.type === "defeat") questEvent("defeat", `${st.target}_animal`);
+    }
+}
+
+/**
+ * 플레이어 공격이 짐승에게 닿았는가 (actions.tryAttack에서 NPC 다음).
+ * inArc는 actions의 부채꼴 판정을 그대로 받는다.
+ */
+function damageAnimal(best, dmg, fx, fz) {
+  best.hp -= dmg;
+  best.provoked = true;
+  best.pos.x += fx * 0.6; best.pos.z += fz * 0.6;
+  for (const b of animals)
+    if (b.packId === best.packId && !b.dead) b.provoked = true;
+  playSfx("hit", Math.min(1.2, 0.6 + dmg / 50));
+  trainByAction("combat");
+  if (best.hp <= 0) killAnimal(best);
+  else toast(`${best.def.icon} ${best.def.name}에게 ${dmg} 피해 (체력 ${Math.max(0, Math.ceil(best.hp))}/${best.maxHp})`, 1600);
+  return true;
+}
+export function tryHitAnimal(fx, fz, inArc, dmg) {
+  if (!S.wilderness) return false;
+  const p = S.player;
+  let best = null, bestD = Infinity;
+  for (const a of animals) {
+    if (a.dead) continue;
+    const d = Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z);
+    if (Math.abs(a.pos.y - p.pos.y) > 2.4) continue;
+    if (!inArc(a.pos.x, a.pos.z, 2.5 + a.def.size * 0.4)) continue;
+    if (d < bestD) { best = a; bestD = d; }
+  }
+  if (!best) return false;
+  return damageAnimal(best, dmg, fx, fz);
+}
+/** 암기(비수·독침)로 짐승 사냥: 14m 안 바라보는 쪽 가장 가까운 개체. */
+export function tryThrowAtAnimal(fx, fz, dmg) {
+  if (!S.wilderness) return false;
+  const p = S.player;
+  let best = null, bestD = Infinity;
+  for (const a of animals) {
+    if (a.dead) continue;
+    const dx = a.pos.x - p.pos.x, dz = a.pos.z - p.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 14 || Math.abs(a.pos.y - p.pos.y) > 2.5) continue;
+    if (d >= 1.2 && (dx * fx + dz * fz) / (d || 1) <= 0.2) continue;
+    if (d < bestD) { best = a; bestD = d; }
+  }
+  if (!best) return false;
+  return damageAnimal(best, dmg, fx, fz);
+}
+
+/** 사체 채집 (actions.tryInteract에서 전리품 다음). */
+export function tryHarvestCarcass() {
+  if (!S.wilderness) return false;
+  const p = S.player;
+  const a = animals.find((b) => b.dead && !b.harvested &&
+    Math.hypot(b.pos.x - p.pos.x, b.pos.z - p.pos.z) < 2.6);
+  if (!a) return false;
+  a.harvested = true;
+  hunting().harvested += 1;
+  const loot = animalLoot(a.speciesId,
+    [Math.random(), Math.random(), Math.random()]);
+  const parts = [];
+  for (const e of loot) {
+    grantItem(e.itemId, e.count);
+    const def = itemDefById(e.itemId);
+    parts.push(`${def ? def.icon + def.name : e.itemId} ×${e.count}`);
+  }
+  playSfx("coin", 0.7);
+  toast(`🥩 ${a.def.name} 사체에서 ${parts.join(" · ")}을(를) 얻었다. ` +
+    `생고기는 먹을 수 있고, 가죽·뿔은 객잔·포목점·약방에서 팔린다`, 4400);
+  removeAnimal(a);
+  return true;
+}
+
+/**
+ * 야외 짐승 틱 (sim.step에서 호출). hurtPlayer는 actions의 피격 중앙
+ * 처리를 주입받는다 (순환 import 방지).
+ */
+export function updateWildlife(dt, hurtPlayer) {
+  if (!S.wilderness || !M.chunkGroup) {
+    if (animals.length) clearAnimals();
+    return;
+  }
+  if (S.boatVoyage && S.boatVoyage.state !== "anchored") return; // 항해 중 제외
+  const p = S.player;
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) { spawnTimer = 1.2; trySpawnAround(); }
+  for (const a of [...animals]) {
+    const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (a.dead) {
+      a.carcassT -= dt;
+      if (a.carcassT <= 0 || dist > 130) removeAnimal(a);
+      continue;
+    }
+    if (dist > 125) { removeAnimal(a); continue; } // 시야 밖 개체는 정리
+    const mode = animalDecision({
+      behavior: a.def.behavior, speciesId: a.speciesId,
+      hpFrac: a.hp / a.maxHp, dist,
+      detect: a.def.detect * (S.horse.mounted ? 1.25 : 1), // 말은 더 멀리서 알아챈다
+      aggro: a.def.aggro, provoked: a.provoked, packAlive: packAlive(a),
+    });
+    a.mode = mode;
+    let moveX = 0, moveZ = 0, speed = 0;
+    if (mode === "flee" && dist > 0.01) {
+      moveX = -dx / dist; moveZ = -dz / dist; speed = a.def.speed;
+      if (dist > a.def.detect * 2.2) a.provoked = false; // 멀어지면 진정
+    } else if (mode === "chase" && dist > 0.01) {
+      moveX = dx / dist; moveZ = dz / dist;
+      speed = a.def.speed * (a.hp / a.maxHp < 0.3 && a.def.behavior === "counter"
+        ? 1.12 : 1); // 빈사 맹수는 더 사납게 덤빈다
+      a.attackCd -= dt;
+      if (dist < 1.7 + a.def.size * 0.5 && a.attackCd <= 0 && !p.downed) {
+        a.attackCd = 1.1;
+        toast(`${a.def.icon} ${a.def.name}이(가) 덤벼든다!`, 1800);
+        if (hurtPlayer) hurtPlayer(a.dmg);
+        if (S.horse.mounted) { /* 말 위에서도 물린다 — 내려서 싸우는 게 낫다 */ }
+      }
+    } else { // wander: 제자리 근처를 어슬렁거린다
+      a.wanderT -= dt;
+      if (a.wanderT <= 0) {
+        a.wanderT = 2.5 + Math.random() * 4;
+        const ang = Math.random() * Math.PI * 2, r = 4 + Math.random() * 10;
+        a.targetX = a.pos.x + Math.sin(ang) * r;
+        a.targetZ = a.pos.z + Math.cos(ang) * r;
+      }
+      const tx = a.targetX - a.pos.x, tz = a.targetZ - a.pos.z;
+      const td = Math.hypot(tx, tz);
+      if (td > 0.6) { moveX = tx / td; moveZ = tz / td; speed = a.def.speed * 0.22; }
+    }
+    if (speed > 0) {
+      a.pos.x += moveX * speed * dt;
+      a.pos.z += moveZ * speed * dt;
+      a.yaw = Math.atan2(moveX, moveZ);
+      a.bobPhase += dt * speed * 1.6;
+    }
+    a.pos.y = spawnSurfaceHeight(a.pos.x, a.pos.z);
+    a.group.position.set(a.pos.x,
+      a.pos.y + (speed > 0 ? Math.abs(Math.sin(a.bobPhase)) * 0.07 * a.def.size : 0),
+      a.pos.z);
+    a.group.rotation.y = a.yaw;
+  }
+}

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>강호행 테스트 진입</title>
+<!-- 그래픽 스크린캡처·자동 테스트용: 시작 화면 없이 바로 3D 장면으로 들어간다.
+     사용법과 파라미터는 docs/test-entry.md. 예:
+       test.html
+       test.html?hub=magyo_hq&time=18:30&weather=clear&freeze=1
+       test.html?origin=origin_magyo
+     이 페이지는 index.html?test=1 로 넘기기만 한다 (게임 코드 복제 없음). -->
+<script>
+  const q = new URLSearchParams(location.search);
+  q.set("test", "1");
+  location.replace("index.html?" + q.toString());
+</script>
+</head>
+<body>강호행 테스트 장면으로 들어가는 중…</body>
+</html>
