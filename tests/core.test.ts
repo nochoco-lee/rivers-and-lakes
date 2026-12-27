@@ -2489,10 +2489,32 @@ test("무공: 기본 무학·문파 대표 무공과 밸런스 트레이드오�
     (byId("huashan_plum_sword").bonusPerStage.maxHp || 0));
   // 전수 제한: 매화검법은 화산 본거지에서만, 무림맹 지부장은 못 가르친다.
   // 기본 무학은 어느 스승에게나 배울 수 있다.
-  const huashan = teacherArtsForNpc({ role: "martial" }, arts,
-    { hubId: "huashan", hubKind: "sect", hubFaction: "jeongpa" })
+  // 지정 스승(24번): 매화검법은 수제자만, 다른 문파원은 못 가르친다
+  const huashan = teacherArtsForNpc({ id: "huashan_chief_disciple", role: "martial" }, arts,
+    { hubId: "huashan", sectId: "huashan", hubKind: "sect", hubFaction: "jeongpa" })
     .map((a: { id: string }) => a.id);
   assert.ok(huashan.includes("huashan_plum_sword"));
+  const otherDisciple = teacherArtsForNpc({ id: "huashan_disciple2", role: "martial" }, arts,
+    { hubId: "huashan", sectId: "huashan", hubKind: "sect", hubFaction: "jeongpa" })
+    .map((a: { id: string }) => a.id);
+  assert.ok(!otherDisciple.some((id: string) => id.startsWith("huashan_")),
+    "지정 스승 아닌 문파원은 문파 무공 전수 불가");
+  // 특수 무공: 소림 상승은 장로가 아닌 장서각지기가 전수한다
+  const librarian = teacherArtsForNpc({ id: "shaolin_librarian", role: "commoner" }, arts,
+    { hubId: "shaolin", sectId: "shaolin", hubKind: "sect", hubFaction: "jeongpa" })
+    .map((a: { id: string }) => a.id);
+  assert.ok(librarian.includes("shaolin_vajra_palm"), "장서각지기 특수 전수");
+  const shaolinElder = teacherArtsForNpc({ id: "shaolin_elder", role: "martial" }, arts,
+    { hubId: "shaolin", sectId: "shaolin", hubKind: "sect", hubFaction: "jeongpa" })
+    .map((a: { id: string }) => a.id);
+  assert.ok(!shaolinElder.includes("shaolin_vajra_palm"), "특수 무공은 장로도 못 가르침");
+  // 정파 자기 문파 전수·지도는 공헌만으로, 돈은 0 (24번)
+  assert.equal(teachCost(byId("huashan_plum_sword"), "jeongpa", false, 1,
+    { ownSect: true }), 0);
+  assert.equal(teachCost(byId("huashan_plum_sword"), "jeongpa", true, 2,
+    { ownSect: true }), 0, "지도도 무료");
+  assert.ok(teachCost(byId("huashan_plum_sword"), "jeongpa", false)! > 0,
+    "남의 문파는 여전히 전수비");
   assert.ok(huashan.includes("samjae_sword"));
   const ally = teacherArtsForNpc({ job: "ally_master", role: "martial" }, arts,
     { hubId: "hangzhou", hubKind: "city" }).map((a: { id: string }) => a.id);
@@ -2588,10 +2610,18 @@ test("무공 자격: 소속·지위·하위 단계·전수 허락·훔쳐 배우
     learned: { huashan_wildgoose_sword: { xp: 0 } }, via: "teacher" }).ok, false);
   assert.equal(learnEligibility(plum, { sectId: "huashan", rank: 1,
     learned: {}, via: "teacher" }).ok, false); // 하위 단계 없음
+  // 공헌 문턱 (24번): 지위가 돼도 공헌이 모자라면 전수 거부+이유
+  const lowContrib = learnEligibility(plum, { sectId: "huashan", rank: 1,
+    contribution: 10, learned: { huashan_wildgoose_sword: { xp: 0 } },
+    via: "teacher" });
+  assert.equal(lowContrib.ok, false);
+  assert.ok(lowContrib.reason.includes("공헌"));
   assert.equal(learnEligibility(plum, { sectId: "huashan", rank: 1,
-    learned: { huashan_wildgoose_sword: { xp: 0 } }, via: "teacher" }).ok, true);
+    contribution: 30, learned: { huashan_wildgoose_sword: { xp: 0 } },
+    via: "teacher" }).ok, true);
   assert.equal(learnEligibility(bloom, { sectId: "huashan", rank: 2,
-    learned: { huashan_plum_sword: { xp: 0 } }, via: "teacher" }).ok, true);
+    contribution: 90, learned: { huashan_plum_sword: { xp: 0 } },
+    via: "teacher" }).ok, true);
   // 강호 무공은 누구나 정당하게
   assert.equal(learnEligibility(byId("jianghu_tiger_sword"),
     { sectId: "wudang", rank: 0, learned: {}, via: "manual" }).stolen, false);
@@ -3180,7 +3210,7 @@ test("소리: 효과음 스펙 상한과 발걸음 간격", () => {
 });
 
 import { zoneKindAccessTier, sectAccessDecision, permitDecision, makePermit,
-  permitActive, sanitizeSectVisits, intrusionStage, VISIT_PURPOSES }
+  permitActive, sanitizeSectVisits, intrusionStage, VISIT_PURPOSES, sectLifeAccess }
   from "../src/core/sect-access.ts";
 
 test("문파 출입: 마을 공개, 외곽은 허락, 핵심은 소속원만", () => {
@@ -3217,6 +3247,31 @@ test("문파 출입: 마을 공개, 외곽은 허락, 핵심은 소속원만", (
   // 원한이 쌓이면 허락이 있어도 막힌다
   assert.equal(sectAccessDecision({ ...base, playerFaction: "jeongpa",
     isMember: false, tier: "guest", hasPermit: true, sectGrudge: 30 }).allowed, false);
+});
+
+test("문파 생활 분기: 소속원은 일상 전부, 손님은 객전 범위, 외인은 막힘+이유", () => {
+  const member = sectLifeAccess({ relation: "member", tier: "core", hasPermit: false });
+  assert.equal(member.tone, "member");
+  assert.ok(Object.values(member.actions).every(Boolean), "소속원 일상 액션 전부 열림");
+  assert.ok(Object.values(member.reasons).every((r) => r === ""));
+  const allyGuest = sectLifeAccess({ relation: "same_faction", tier: "guest",
+    hasPermit: true, purpose: "teaching" });
+  assert.equal(allyGuest.tone, "same_faction_guest");
+  assert.equal(allyGuest.actions.teaching, true);
+  assert.equal(allyGuest.actions.duel, true);
+  assert.equal(allyGuest.actions.sectMeal, true);
+  assert.equal(allyGuest.actions.sectLodging, false, "손님 숙소 불가");
+  assert.equal(allyGuest.actions.library, false, "손님 장서각 불가");
+  assert.equal(allyGuest.actions.arenaTraining, false, "연무장 수련은 소속원 일상");
+  assert.ok(allyGuest.reasons.library.includes("본문 제자만"));
+  assert.equal(allyGuest.actions.sectQuest, false, "전수 허락으로 의뢰 용무 불가");
+  assert.ok(allyGuest.reasons.sectQuest.includes("용무"));
+  const outsider = sectLifeAccess({ relation: "outsider", tier: "guest", hasPermit: false });
+  assert.ok(Object.values(outsider.actions).every((v) => !v));
+  assert.ok(outsider.reasons.teaching.includes("산문지기"));
+  const blood = sectLifeAccess({ relation: "blood_enemy", tier: "guest", hasPermit: true });
+  assert.ok(Object.values(blood.actions).every((v) => !v), "원수는 허락이 있어도 전부 막힘");
+  assert.ok(blood.greeting.includes("원수"));
 });
 
 test("문파 출입 허락: 같은 정파는 허락, 긴장 진영은 신용, 원수는 거부", () => {
@@ -5250,4 +5305,30 @@ test("접경 전선: 세력도·함락/탈환·보급·물가·순찰·의뢰 �
   assert.ok(repaired && validateGameSave(repaired.data).ok, "깨진 전선만 버리고 복구");
   assert.ok(F.frontIsNoteworthy(tense) && !F.frontIsNoteworthy(start));
   assert.ok(F.frontStatusLine(tense).includes("황사진은 마교 장악"));
+});
+
+import { meditationDecision, sanitizeInnRoom, innRoomActive }
+  from "../src/core/meditation.ts";
+
+test("운기조식 장소 제한: 방·숙소·사부 거주 공간에서만", () => {
+  assert.equal(meditationDecision({}).allowed, false);
+  assert.ok(meditationDecision({}).guidance.includes("객잔 방"));
+  assert.ok(meditationDecision({}).guidance.includes("식사나 약"));
+  for (const [places, place] of [
+    [{ innRoom: true }, "객잔 방"],
+    [{ sectDormitory: true }, "문파 숙소"],
+    [{ masterResidence: true }, "사부 거주 공간"],
+    [{ magyoDormitory: true }, "교내 숙소"],
+    [{ playerSectResidence: true }, "자기 문파 거처"],
+  ] as const) {
+    const d = meditationDecision(places);
+    assert.equal(d.allowed, true);
+    assert.equal(d.place, place);
+  }
+  const room = sanitizeInnRoom({ hubId: "hangzhou", untilGameMin: 1000 });
+  assert.ok(room && innRoomActive(room, "hangzhou", 999));
+  assert.ok(room && !innRoomActive(room, "hangzhou", 1000), "만료");
+  assert.ok(room && !innRoomActive(room, "suzhou", 500), "다른 객잔 방 아님");
+  assert.equal(sanitizeInnRoom({ hubId: 3 }), null);
+  assert.equal(sanitizeInnRoom(undefined), null);
 });

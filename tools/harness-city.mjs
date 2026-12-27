@@ -215,6 +215,8 @@ const storyMod = await import(`../src/game/story.js${q}`);
 const coreStory = await import("../src/core/story.ts");
 const coreRoad = await import("../src/core/road-events.ts");
 const playerSectMod = await import(`../src/game/player-sect.js${q}`);
+const meditationMod = await import(`../src/game/meditation.js${q}`);
+const coreMeditation = await import("../src/core/meditation.ts");
 const corePlayerSect = await import("../src/core/player-sect.ts");
 
 let passed = 0;
@@ -920,6 +922,146 @@ check("문파 거점 확장+산문 허락: 마을 공개·외곽 허락·핵심 
   S.horse = { rented: false, mounted: false }; S.player.dashT = 0;
   S.revenge = null; S.accusation = null; S.gameMin = 600;
   S.player.hp = 100; S.player.downed = false; S.player.disguised = false;
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+});
+
+check("문파 생활 분기: 소속원 일상·손님 객전 범위·외인 막힘 대사", () => {
+  for (const input of [
+    { relation: "member", tier: "core", hasPermit: false },
+    { relation: "same_faction", tier: "guest", hasPermit: true, purpose: "teaching" },
+    { relation: "outsider", tier: "guest", hasPermit: false },
+    { relation: "blood_enemy", tier: "guest", hasPermit: true },
+  ]) assert.deepEqual(sectAccessMod.sectLifeAccess(input),
+    coreSectAccess.sectLifeAccess(input));
+  const menuLabels = () => elements.get("menuBtns").children.map((b) => b.textContent);
+  const talk = (id) => { const n = npc(id);
+    S.player.pos.set(n.pos.x + 1.2, n.pos.y, n.pos.z); tryInteract();
+    return menuLabels(); };
+  // 외인(낭인, 허락 없음): 사문 안쪽 NPC 메뉴에 막힌 이유가 보이고 일상은 없다
+  S.faction = "nangin"; S.gameMin = 600; S.sectVisits = {}; S.sectAlert = null;
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  loadLocation("huashan", "travel");
+  S.sectAlert = { stage: 0, hubId: "huashan", reason: "", intrusionT: 0 };
+  for (const n of S.npcs) n.memories = [];
+  let labels = talk("huashan_npc1"); // 연무장 사형
+  assert.ok(labels.some((l) => l.includes("무공 전수 청하기 — 외인은 불가")), labels.join("|"));
+  assert.ok(!labels.some((l) => l.includes("연무장 수련")), "외인 연무장 수련 없음");
+  assert.ok(systemsMod.npcLine(npc("huashan_npc1")).includes("산문지기"), "외인 대사");
+  labels = talk("huashan_librarian");
+  assert.ok(labels.some((l) => l.includes("장서각 열람 — 외인은 불가")), labels.join("|"));
+  // 허락받은 같은 정파 손님: 전수·대련·식사는 열리고 숙소·장서각은 막힌다
+  S.faction = "jeongpa";
+  S.affiliation = { originId: "origin_wudang", sectId: "wudang",
+    contribution: 10, joinedAtGameMin: 0, former: [] };
+  S.sectVisits = { huashan: sectAccessMod.makePermit("huashan", "teaching", S.gameMin) };
+  loadLocation("huashan", "travel");
+  labels = talk("huashan_npc1");
+  assert.ok(labels.some((l) => l.includes("🙏 무공 전수 청하기") &&
+    !l.includes("불가")), labels.join("|"));
+  assert.ok(labels.some((l) => l.includes("⚔ 비무 신청") && !l.includes("불가")));
+  assert.ok(systemsMod.npcLine(npc("huashan_npc1")).includes("같은 진영의 손님"));
+  labels = talk("huashan_librarian");
+  assert.ok(labels.some((l) => l.includes("장서각 열람 — 외인은 불가")), "손님도 장서각 불가");
+  labels = talk("huashan_host");
+  assert.ok(labels.some((l) => l.includes("사문 숙소 이용하기 — 외인은 불가")), labels.join("|"));
+  // 소속원: 연무장 수련·장서각·숙소 운기가 열리고 실제로 숙련이 오른다
+  S.affiliation = { originId: "origin_huashan", sectId: "huashan",
+    contribution: 40, joinedAtGameMin: 0, former: [] };
+  S.sectVisits = {};
+  martialMod.sanitizeMartial({ learned: { huashan_wildgoose_sword: { xp: 0, stage: 1 } },
+    focus: "huashan_wildgoose_sword", teacherCd: {}, permissions: [] },
+    martialMod.martialArtDefs().map((a) => a.id));
+  S.martial = martialMod.sanitizeMartial({ learned: { huashan_wildgoose_sword: { xp: 0, stage: 1 } },
+    focus: "huashan_wildgoose_sword", teacherCd: {}, permissions: [] },
+    martialMod.martialArtDefs().map((a) => a.id));
+  loadLocation("huashan", "travel");
+  labels = talk("huashan_npc1");
+  assert.ok(labels.some((l) => l.includes("연무장 수련")), labels.join("|"));
+  clickMenuOption("연무장 수련");
+  assert.ok(S.martial.learned.huashan_wildgoose_sword.xp > 0, "연무장 수련 숙련 상승");
+  labels = talk("huashan_librarian");
+  assert.ok(labels.some((l) => l.includes("📚 장서각 열람") && !l.includes("불가")));
+  const xpBefore = S.martial.learned.huashan_wildgoose_sword.xp;
+  clickMenuOption("장서각 열람");
+  assert.ok(S.martial.learned.huashan_wildgoose_sword.xp > xpBefore, "장서각 숙련 상승");
+  labels = talk("huashan_host");
+  assert.ok(labels.some((l) => l.includes("사문 숙소에서 운기조식")), labels.join("|"));
+  S.faction = "nangin"; S.sectVisits = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+});
+
+check("운기조식 장소 제한: 길 위 차단·객실·문파 숙소·사부 거주·세이브", () => {
+  for (const places of [{}, { innRoom: true }, { sectDormitory: true },
+      { masterResidence: true }, { magyoDormitory: true }])
+    assert.deepEqual(meditationMod.meditationDecision(places),
+      coreMeditation.meditationDecision(places));
+  // 항주 길 위: 운기 차단 + 안내
+  S.faction = "nangin"; S.gameMin = 600; S.innRoom = null; S.playerSect = null;
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  loadLocation("hangzhou", "travel");
+  S.player.meditating = false; S.horse.mounted = false;
+  actionsMod.toggleMeditation();
+  assert.equal(S.player.meditating, false, "길 위 운기 차단");
+  // 객실 빌리면 운기 가능, 만료되면 다시 차단
+  S.player.gold = 100;
+  const innkeeper = S.npcs.find((n) => n.job === "innkeeper" && n.active) ||
+    S.npcs.find((n) => n.job === "innkeeper");
+  assert.ok(innkeeper, "항주 객잔 주인");
+  S.player.pos.set(innkeeper.pos.x + 1.2, innkeeper.pos.y, innkeeper.pos.z);
+  tryInteract();
+  clickMenuOption("객실 빌리기");
+  assert.ok(S.innRoom && S.innRoom.hubId === "hangzhou", "객실 기록");
+  assert.equal(S.player.gold, 100 - meditationMod.INN_ROOM_COST);
+  actionsMod.toggleMeditation();
+  assert.equal(S.player.meditating, true, "객잔 방 운기 가능");
+  actionsMod.toggleMeditation();
+  assert.equal(S.player.meditating, false);
+  const savedRoom = { ...S.innRoom };
+  S.gameMin = S.innRoom.untilGameMin + 1;
+  actionsMod.toggleMeditation();
+  assert.equal(S.player.meditating, false, "객실 만료 후 차단");
+  // 화산 소속원: 산 아래 마을에서는 불가, 산문 안쪽 숙소에서는 가능
+  S.faction = "jeongpa"; S.gameMin = 600; S.innRoom = null;
+  S.affiliation = { originId: "origin_huashan", sectId: "huashan",
+    contribution: 40, joinedAtGameMin: 0, former: [] };
+  loadLocation("huashan", "travel");
+  S.player.pos.set(0, 0, 66);
+  actionsMod.toggleMeditation();
+  assert.equal(S.player.meditating, false, "산 아래 마을 운기 불가");
+  S.player.pos.set(0, 5.14, -18);
+  actionsMod.toggleMeditation();
+  assert.equal(S.player.meditating, true, "문파 숙소 운기 가능");
+  actionsMod.toggleMeditation();
+  // 사파 사부 거주 공간: 독왕 본거지(성도) 소속원이면 가능
+  S.faction = "sapa";
+  S.affiliation = { originId: "origin_poison_master", sectId: "poison_master",
+    contribution: 10, joinedAtGameMin: 0, former: [] };
+  loadLocation("chengdu", "travel");
+  actionsMod.toggleMeditation();
+  assert.equal(S.player.meditating, true, "사부 거주 공간 운기 가능");
+  actionsMod.toggleMeditation();
+  // 세이브 왕복: 객실 유지, 구버전은 없음
+  S.innRoom = savedRoom;
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.deepEqual(saved.innRoom, savedRoom);
+  S.innRoom = null;
+  saveMod.applySaveData(saved);
+  assert.deepEqual(S.innRoom, savedRoom, "객실 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.innRoom;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  saveMod.applySaveData(oldSave);
+  assert.equal(S.innRoom, null, "구버전은 객실 없음");
+  S.faction = "nangin"; S.gameMin = 600;
   S.affiliation = { originId: null, sectId: null, contribution: 0,
     joinedAtGameMin: null, former: [] };
 });
@@ -1743,7 +1885,7 @@ check("무공 성장: 비급·스승·기연 습득, 운기·실전·경공 수�
     contribution: 100, joinedAtGameMin: 0, former: [] };
   S.sectGrudges = {}; S.factionGrudges = {};
   S.player.standing = 60; S.player.gold = 500;
-  const witness = S.npcs.find((n) => n.role === "martial" && n.active);
+  const witness = npc("huashan_npc1"); // 입문 지정 스승 (연무장 사형)
   assert.ok(witness, "화산 무인 목격자");
   S.player.pos.set(witness.pos.x + 2, witness.pos.y, witness.pos.z);
   assert.equal(martialMod.checkStolenExposure(), true, "훔쳐 배운 무공 발각");
@@ -1957,8 +2099,8 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
   talkMountain("무공 전수 청하기");
   const gateLabels = elements.get("menuBtns").children
     .map((b) => b.textContent).join(" | ");
-  assert.ok(gateLabels.includes("매화검법") && gateLabels.includes("자격 없음"),
-    `대표 무공 자격 게이트: ${gateLabels.slice(0, 120)}`);
+  assert.ok(gateLabels.includes("무공 전수 청하기 — 외인은 불가"),
+    `외인 전수 차단: ${gateLabels.slice(0, 160)}`);
   clickMenuOption("취소하고 나가기");
   talkMountain("화산파에 입문한다");
   assert.equal(S.affiliation.sectId, "huashan", "입문");
@@ -1982,13 +2124,19 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
   talkMountain("무공 전수 청하기");
   clickMenuOption("화산 낙안검 전수받기");
   assert.ok(martialMod.learnedEntry("huashan_wildgoose_sword"), "입문 무공 전수");
+  // 중급은 지정 스승(수제자)에게만, 공헌만으로 돈 없이 전수 (24번)
   const goldBefore = S.player.gold;
-  talkMountain("무공 전수 청하기");
+  const chief = npc("huashan_chief_disciple");
+  S.player.pos.set(chief.pos.x + 1.2, chief.pos.y, chief.pos.z);
+  tryInteract();
+  clickMenuOption("무공 전수 청하기");
   clickMenuOption("화산 매화검법 전수받기");
   assert.ok(martialMod.learnedEntry("huashan_plum_sword"), "매화검법 전수 해금");
-  assert.ok(goldBefore - S.player.gold <
-    martialMod.teachCost(martialMod.martialArtById("huashan_plum_sword"),
-      "jeongpa", false), "지위 전수 할인 적용");
+  assert.equal(S.player.gold, goldBefore, "자기 문파 전수는 돈이 들지 않는다");
+  // 지정 스승이 아닌 문파원 메뉴에는 누가 가르치는지 안내가 뜬다
+  const guideLabels = martialMod.teacherMenuOptions(disciple).map((o) => o.label);
+  assert.ok(guideLabels.some((l) => l.includes("매화검법") && l.includes("수제자")),
+    guideLabels.join("|"));
   const goldBeforeMeal = S.player.gold;
   buyMeal("meal");
   assert.equal(S.player.gold, goldBeforeMeal, "사문 식사 무료");
