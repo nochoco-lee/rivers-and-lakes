@@ -522,21 +522,24 @@ check("선명도·모델링 극한 다듬기: 옅은 안개·바닥 산포·캐�
 });
 
 
-check("문파 적대: 마교인이 정파 문파(화산)에 들어가면 경고→무시 시 적대", () => {
+check("문파 적대: 마교인이 정파 문파(화산)에 들어가면 발견 즉시 적대 (경고 없음)", () => {
   S.faction = "magyo"; S.player.standing = -20; S.player.disguised = false;
   S.sectGrudges = {}; S.factionGrudges = {};
   loadLocation("huashan", "travel");
   S.player.pos.set(0, 3.14, 18); // 산문 근처
   for (let i = 0; i < 30; i++) step(1 / 30);
-  assert.equal(S.sectAlert.stage, 2, `경고 단계여야 함 (stage=${S.sectAlert.stage})`);
-  // 경고 무시하고 안쪽(정상 방향)으로 더 들어간다
-  S.player.pos.set(0, 12.14, -17);
-  for (let i = 0; i < 30; i++) step(1 / 30);
-  assert.equal(S.sectAlert.stage, 3, "무단 진입 시 적대");
+  assert.equal(S.sectAlert.stage, 3, `발견 즉시 적대여야 함 (stage=${S.sectAlert.stage})`);
   assert.ok(S.npcs.some((n) => n.hostileT > 0), "제자가 공격 태세");
+  // 위장하면 경계까지만 가라앉고, 위장을 풀면 그 자리에서 다시 적대
+  S.player.disguised = true;
+  for (let i = 0; i < 30 * 7; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 1, `위장 시 경계 (stage=${S.sectAlert.stage})`);
+  S.player.disguised = false;
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 3, "위장 풀리면 즉시 적대");
 });
 
-check("문파 적대: 자기 문파는 환영(평온), 정파인이 마교 본산은 경고", () => {
+check("문파 적대: 자기 문파는 환영(평온), 정파인이 마교 본산은 즉시 적대", () => {
   S.faction = "jeongpa"; S.player.standing = 30;
   loadLocation("huashan", "travel");
   S.player.pos.set(0, 12.14, -17);
@@ -545,7 +548,7 @@ check("문파 적대: 자기 문파는 환영(평온), 정파인이 마교 본�
   loadLocation("magyo_hq", "travel");
   S.player.pos.set(0, 3.14, 18);
   for (let i = 0; i < 30; i++) step(1 / 30);
-  assert.equal(S.sectAlert.stage, 2, "정파인 마교 본산 경고");
+  assert.equal(S.sectAlert.stage, 3, "정파인 마교 본산 즉시 적대");
 });
 
 check("문파 적대: 문파 내 목격 살인 → 전체 적대 + 장로 등장 + 원한 기록", () => {
@@ -586,6 +589,30 @@ check("문파 적대: 아무도 못 본 살인은 즉시 적대가 아니다 (�
   assert.ok(S.traces.length > traces0, "흔적은 남는다");
 });
 
+check("문파 적대: 도시 마교인은 순찰 공격 + 일반인 도망, 사파 본거지는 막기만", () => {
+  S.faction = "magyo"; S.player.standing = -20; S.player.disguised = false;
+  S.sectGrudges = {}; S.factionGrudges = {}; S.npcPersist = {};
+  loadLocation("hangzhou", "travel");
+  S.player.pos.set(0, 0, 18);
+  // 순찰/무림인을 가까이, 일반인도 가까이 배치
+  const patrol = S.npcs.find((n) => n.job === "patrol" || n.role === "martial");
+  const commoner = S.npcs.find((n) => n.role === "commoner" && n.active);
+  if (patrol) patrol.pos.set(3, patrol.pos.y, 18);
+  if (commoner) commoner.pos.set(-3, commoner.pos.y, 18);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 3, `도시 마교인 적대 (stage=${S.sectAlert.stage})`);
+  assert.ok(S.npcs.some((n) => n.hostileT > 0), "순찰/협객이 공격 태세");
+  assert.ok(!commoner || commoner.fleeT > 0 || commoner.pos.distanceTo(S.player.pos) > 3,
+    "일반인은 도망");
+  // 사파 본거지: 마교인도 신용 낮으면 경계로 막기만 (즉시 공격 아님)
+  S.player.credit = 5;
+  loadLocation("nokrim", "travel");
+  S.player.pos.set(0, 0, 18);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 1, `사파 본거지 경계 (stage=${S.sectAlert.stage})`);
+  S.faction = "nangin"; S.player.standing = 15;
+});
+
 check("HUD 정리: 압축 칩·접이식 상세·경계 칩", () => {
   const html = readFileSync(new URL("index.html", root), "utf8");
   for (const id of ["chips", "alertChip", "btnDetail", "detailPanel"])
@@ -597,8 +624,8 @@ check("HUD 정리: 압축 칩·접이식 상세·경계 칩", () => {
   S.player.pos.set(0, 3.14, 18);
   for (let i = 0; i < 30; i++) step(1 / 30);
   uiMod.updateHud();
-  assert.notEqual(elements.get("alertChip").style.display, "none", "경고 칩 표시");
-  assert.ok(elements.get("alertChip").textContent.includes("경고"));
+  assert.notEqual(elements.get("alertChip").style.display, "none", "적대 칩 표시");
+  assert.ok(elements.get("alertChip").textContent.includes("적대"));
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

@@ -1125,19 +1125,48 @@ test("길 묻기: 장소 목록은 주요 시설 먼저, 같은 이름은 하나
   assert.deepEqual(sorted.map((p) => p.name), ["역참·길목", "서호객잔", "떡집"]);
 });
 
-import { baseAlertStage, warningEscalation, witnessedCrimeReaction, decaySectGrudge } from "../src/core/hostility.ts";
+import { baseAlertStage, warningEscalation, witnessedCrimeReaction, decaySectGrudge, isBloodEnemy, encounterReaction } from "../src/core/hostility.ts";
 
 const alertBase = { standing: 15, credit: 20, disguised: false,
   sectGrudge: 0, alliedGrudge: 0, knownCriminal: false };
 
-test("문파 적대: 마교인은 정파 문파에서 경고, 정파인은 마교 본산에서 경고", () => {
+test("문파 적대: 정·마는 원수 — 발견 즉시 적대, 경고 없음. 위장하면 경계까지만", () => {
   assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo",
-    hubFaction: "jeongpa", hubKind: "sect", standing: -20 }), 2);
+    hubFaction: "jeongpa", hubKind: "sect", standing: -20 }), 3);
   assert.equal(baseAlertStage({ ...alertBase, playerFaction: "jeongpa",
-    hubFaction: "magyo", hubKind: "magyo", standing: 30 }), 2);
-  // 위장하면 한 단계 낮아진다
+    hubFaction: "magyo", hubKind: "magyo", standing: 30 }), 3);
+  // 위장 중이면 경계(1)까지만, 그 아래로는 안 내려간다
   assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo", disguised: true,
     hubFaction: "jeongpa", hubKind: "sect", standing: -20 }), 1);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "jeongpa", disguised: true,
+    hubFaction: "magyo", hubKind: "magyo", standing: 30 }), 1);
+  assert.ok(isBloodEnemy("magyo", "jeongpa") && isBloodEnemy("jeongpa", "magyo"));
+  assert.ok(!isBloodEnemy("sapa", "jeongpa") && !isBloodEnemy("magyo", "sapa"));
+});
+
+test("문파 적대: 도시 마교인은 순찰 공격 대상, 일반인은 도망. 사파는 막기만", () => {
+  // 도시에서 위장 안 한 마교인: 적대(순찰·협객 공격)
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo",
+    hubFaction: "neutral", hubKind: "city", standing: -20 }), 3);
+  // 위장하면 지나갈 수 있다 (악명만으로 판정)
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo", disguised: true,
+    hubFaction: "neutral", hubKind: "city", standing: -20 }), 0);
+  // 사파 본거지는 기존대로 신용·경계로 막기만 한다 (즉시 공격 아님)
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "jeongpa", credit: 5,
+    hubFaction: "sapa", hubKind: "sapa", standing: 30 }), 1);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo", credit: 5,
+    hubFaction: "sapa", hubKind: "sapa", standing: -20 }), 1);
+  // 마주침 반응: 원수는 어디서든 공격, 위장하면 경계, 도시 일반인은 도망
+  assert.equal(encounterReaction({ playerFaction: "magyo", npcFaction: "jeongpa",
+    context: "border", disguised: false, standing: -20 }), "attack");
+  assert.equal(encounterReaction({ playerFaction: "jeongpa", npcFaction: "magyo",
+    context: "wilderness", disguised: false, standing: 30 }), "attack");
+  assert.equal(encounterReaction({ playerFaction: "magyo", npcFaction: "jeongpa",
+    context: "city", disguised: true, standing: -20 }), "watch");
+  assert.equal(encounterReaction({ playerFaction: "magyo", npcFaction: "neutral",
+    context: "city", disguised: false, standing: -20 }), "flee");
+  assert.equal(encounterReaction({ playerFaction: "sapa", npcFaction: "jeongpa",
+    context: "border", disguised: false, standing: 0 }), "none");
 });
 
 test("문파 적대: 자기 문파는 환영, 사파 본거지는 신용으로, 도시는 악명만", () => {
@@ -1149,7 +1178,7 @@ test("문파 적대: 자기 문파는 환영, 사파 본거지는 신용으로, 
     hubFaction: "sapa", hubKind: "sapa" }), 0);
   assert.equal(baseAlertStage({ ...alertBase, playerFaction: "nangin", credit: 5,
     hubFaction: "sapa", hubKind: "sapa" }), 1);
-  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo",
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "sapa",
     hubFaction: "neutral", hubKind: "city", standing: -20 }), 0);
   assert.equal(baseAlertStage({ ...alertBase, playerFaction: "nangin",
     hubFaction: "neutral", hubKind: "city", standing: -90 }), 2);

@@ -1,14 +1,14 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271102";
-import { $ } from "./dom.js?v=202612271102";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271102";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271102";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271102";
-import { camYaw } from "./input.js?v=202612271102";
-import { updateQuestPanel } from "./actions.js?v=202612271102";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612271102";
-import { cityQuestHudLine } from "./quests.js?v=202612271102";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271109";
+import { $ } from "./dom.js?v=202612271109";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271109";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271109";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271109";
+import { camYaw } from "./input.js?v=202612271109";
+import { updateQuestPanel } from "./actions.js?v=202612271109";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612271109";
+import { cityQuestHudLine } from "./quests.js?v=202612271109";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;

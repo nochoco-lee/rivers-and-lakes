@@ -33,6 +33,36 @@ export interface AlertInput {
 const isHomeGround = (kind: string) =>
   kind === "sect" || kind === "magyo" || kind === "sapa" || kind === "seoe";
 
+/** 정파↔마교는 원수지간 — 발견하면 경고 없이 바로 검부터 뽑는다. */
+export function isBloodEnemy(player: Faction, hub: HubFaction): boolean {
+  return (player === "magyo" && hub === "jeongpa") ||
+    (player === "jeongpa" && hub === "magyo");
+}
+
+export type EncounterContext = "home" | "city" | "border" | "wilderness";
+export type EncounterReaction = "attack" | "watch" | "flee" | "none";
+
+/**
+ * 정·마가 마주쳤을 때의 반응. 본거지든 도시든 접경이든, 위장하지 않은
+ * 원수는 발견 즉시 공격 대상이다. 위장 중이면 경계까지만, 위장이 풀리면
+ * 그 자리에서 적대로 바뀐다. 도시 일반인은 마교인을 보면 도망친다.
+ * 사파는 원수가 아니다 — 막고 경계할 뿐, 발견 즉시 공격하지 않는다.
+ */
+export function encounterReaction(opts: {
+  playerFaction: Faction;
+  npcFaction: HubFaction;
+  context: EncounterContext;
+  disguised: boolean;
+  standing: number;
+}): EncounterReaction {
+  if (isBloodEnemy(opts.playerFaction, opts.npcFaction))
+    return opts.disguised ? "watch" : "attack";
+  if (opts.playerFaction === "magyo" && opts.npcFaction === "neutral" &&
+      (opts.context === "city" || opts.context === "border"))
+    return opts.disguised ? "none" : "flee";
+  return "none";
+}
+
 /** 플레이어 소속이 이 거점 세력의 일원인가 (자기 문파/세력 본거지). */
 export function isOwnFaction(player: Faction, hub: HubFaction): boolean {
   return player !== "nangin" && player === hub;
@@ -41,10 +71,11 @@ export function isOwnFaction(player: Faction, hub: HubFaction): boolean {
 /**
  * 거점에 들어섰을 때의 기본 경계 단계.
  * - 자기 세력 본거지: 환영(0). 단 원한이 쌓였거나 평판이 바닥이면 경계부터.
- * - 적대 진영 본거지(마교↔정파): 경고(2) — 문지기가 막아선다. 위장하면 경계(1).
+ * - 원수 진영 본거지(마교↔정파): 발견 즉시 적대(3), 경고 없음. 위장하면 경계(1)까지만.
  * - 긴장 진영(사파↔정파, 마교↔사파, 세외의 외지인): 경계(1).
  * - 사파 본거지는 신용으로 판정: 신용이 높으면 손님, 낮으면 경계.
- * - 도시/마을(중립): 평온. 악명이 극심하면 경계/경고.
+ * - 도시/마을(중립): 소속으로 막지 않지만, 위장 안 한 마교인은 정파 순찰·협객이
+ *   발견 즉시 공격한다(3). 일반인은 도망친다. 악명이 나쁠수록 더 많이 달려든다.
  * - 이 거점과 원한이 크면(살인 등) 보자마자 적대(3).
  */
 export function baseAlertStage(input: AlertInput): AlertStage {
@@ -56,12 +87,14 @@ export function baseAlertStage(input: AlertInput): AlertStage {
 
   let stage: number;
   if (hf === "neutral" || !isHomeGround(hubKind)) {
-    // 열린 도시/마을: 소속으로는 막지 않는다. 악명만 문제다.
-    stage = standing <= -85 ? 2 : standing <= -55 ? 1 : 0;
+    // 열린 도시/마을: 사파·낭인은 막지 않지만, 마교인은 정파 순찰·협객의
+    // 공격 대상이다. 위장하면 지나갈 수 있다.
+    if (pf === "magyo" && !disguised) stage = 3;
+    else stage = standing <= -85 ? 2 : standing <= -55 ? 1 : 0;
   } else if (isOwnFaction(pf, hf)) {
     stage = standing <= -60 ? 1 : 0;       // 자기 문파라도 마두는 경계받는다
-  } else if ((pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo")) {
-    stage = 2;                             // 정·마는 서로의 본산에 못 들어간다
+  } else if (isBloodEnemy(pf, hf)) {
+    stage = disguised ? 1 : 3;             // 원수: 경고 없이 발견 즉시 공격. 위장하면 경계까지만
   } else if (hf === "sapa") {
     // 사파 본거지: 신용이 곧 통행증. 정파인은 신용이 있어도 한 단계 경계.
     stage = credit >= 35 ? 0 : credit >= 15 ? 1 : 1;
@@ -81,8 +114,10 @@ export function baseAlertStage(input: AlertInput): AlertStage {
   if (knownCriminal && isHomeGround(hubKind)) stage = Math.max(stage, 1);
   if (knownCriminal && standing <= -55 && isHomeGround(hubKind)) stage = Math.max(stage, 2);
 
-  // 위장은 소속 노출을 한 단계 낮춘다 (원한으로 인한 적대는 못 속인다)
-  if (disguised && sectGrudge < 25) stage = Math.max(0, stage - 1);
+  // 위장은 소속 노출을 한 단계 낮춘다 (원한으로 인한 적대는 못 속인다).
+  // 단 원수 본거지에서는 위장해도 경계(1) 아래로는 안 내려간다.
+  if (disguised && sectGrudge < 25 && !isBloodEnemy(pf, hf))
+    stage = Math.max(0, stage - 1);
   return Math.min(3, stage) as AlertStage;
 }
 

@@ -1,19 +1,30 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612271102";
-import { locationById } from "./map.js?v=202612271102";
-import { makeNpc } from "./characters.js?v=202612271102";
-import { groundHeight } from "./physics.js?v=202612271102";
-import { moveNpcToward } from "./pathfinding.js?v=202612271102";
-import { toast } from "./ui.js?v=202612271102";
-import { addLedger } from "./systems.js?v=202612271102";
+import { S } from "./state.js?v=202612271109";
+import { locationById } from "./map.js?v=202612271109";
+import { makeNpc } from "./characters.js?v=202612271109";
+import { groundHeight } from "./physics.js?v=202612271109";
+import { moveNpcToward } from "./pathfinding.js?v=202612271109";
+import { toast } from "./ui.js?v=202612271109";
+import { addLedger } from "./systems.js?v=202612271109";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271109";
+import { zoneKindAt } from "./rules.js?v=202612271109";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
 const isHomeGround = (kind) =>
   kind === "sect" || kind === "magyo" || kind === "sapa" || kind === "seoe";
 export const isOwnFaction = (pf, hf) => pf !== "nangin" && pf === hf;
+/** 정파↔마교는 원수지간 — 발견하면 경고 없이 바로 공격한다. */
+export const isBloodEnemy = (pf, hf) =>
+  (pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo");
+export function encounterReaction({ playerFaction: pf, npcFaction: nf, context, disguised }) {
+  if (isBloodEnemy(pf, nf)) return disguised ? "watch" : "attack";
+  if (pf === "magyo" && nf === "neutral" && (context === "city" || context === "border"))
+    return disguised ? "none" : "flee";
+  return "none";
+}
 
 export function baseAlertStage({ playerFaction: pf, hubFaction: hf, hubKind,
   standing, credit, disguised, sectGrudge, alliedGrudge, knownCriminal }) {
@@ -21,11 +32,13 @@ export function baseAlertStage({ playerFaction: pf, hubFaction: hf, hubKind,
   if (sectGrudge >= 25) return 2;
   let stage;
   if (hf === "neutral" || !isHomeGround(hubKind)) {
-    stage = standing <= -85 ? 2 : standing <= -55 ? 1 : 0;
+    // 도시: 위장 안 한 마교인은 정파 순찰·협객이 발견 즉시 공격한다
+    if (pf === "magyo" && !disguised) stage = 3;
+    else stage = standing <= -85 ? 2 : standing <= -55 ? 1 : 0;
   } else if (isOwnFaction(pf, hf)) {
     stage = standing <= -60 ? 1 : 0;
-  } else if ((pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo")) {
-    stage = 2;
+  } else if (isBloodEnemy(pf, hf)) {
+    stage = disguised ? 1 : 3; // 원수: 경고 없음. 위장하면 경계까지만
   } else if (hf === "sapa") {
     stage = credit >= 35 ? 0 : 1;
     if (pf === "jeongpa") stage = Math.max(stage, 1);
@@ -40,7 +53,8 @@ export function baseAlertStage({ playerFaction: pf, hubFaction: hf, hubKind,
   else if (alliedGrudge >= 25) stage = Math.max(stage, 1);
   if (knownCriminal && isHomeGround(hubKind)) stage = Math.max(stage, 1);
   if (knownCriminal && standing <= -55 && isHomeGround(hubKind)) stage = Math.max(stage, 2);
-  if (disguised && sectGrudge < 25) stage = Math.max(0, stage - 1);
+  if (disguised && sectGrudge < 25 && !isBloodEnemy(pf, hf))
+    stage = Math.max(0, stage - 1);
   return Math.min(3, stage);
 }
 
@@ -124,6 +138,23 @@ export function currentBaseStage(loc) {
   });
 }
 
+/**
+ * 도시에서 마교인을 공격하는 정파 순찰·협객. 악명이 나쁠수록, 접경(시전) 구역일수록
+ * 더 많이·더 멀리서 달려든다. 본거지 적대는 구성원 전체가 대상이다.
+ */
+export function cityAttackers(loc) {
+  const p = S.player;
+  const border = zoneKindAt(p.pos.x, p.pos.z) === "border";
+  const cap = (p.standing <= -85 ? 99 : p.standing <= -55 ? 5 : 3) + (border ? 2 : 0);
+  const radius = (p.standing <= -85 ? 55 : p.standing <= -55 ? 45 : 35) + (border ? 10 : 0);
+  return sectMembers()
+    .filter((n) => n.pos.distanceTo(p.pos) < radius)
+    .sort((x, y) => x.pos.distanceTo(p.pos) - y.pos.distanceTo(p.pos))
+    .slice(0, cap);
+}
+const isCityMagyoHunt = (loc) =>
+  loc.faction === "neutral" && S.faction === "magyo" && !S.player.disguised;
+
 function setStage(loc, stage, reason) {
   const a = S.sectAlert;
   if (!a || a.stage === stage) return;
@@ -138,8 +169,16 @@ function setStage(loc, stage, reason) {
     toast(`⚠ ${who}: “${reason || "여기는 아무나 들어오는 곳이 아니오. 물러나시오!"}” (물러나지 않으면 공격한다)`, 4200);
   }
   if (stage === 3) {
-    toast(`⚔ ${loc.name} 전체가 적대한다! 제자들이 달려든다!`, 4200);
-    for (const n of sectMembers()) n.hostileT = Math.max(n.hostileT || 0, 20);
+    if (isCityMagyoHunt(loc)) {
+      toast(`⚔ 마교인이다! 정파 순찰과 협객들이 검을 뽑고 달려든다!`, 4200);
+      for (const n of cityAttackers(loc)) n.hostileT = Math.max(n.hostileT || 0, 20);
+    } else if (isBloodEnemy(S.faction, loc.faction)) {
+      toast(`⚔ ${S.faction === "magyo" ? "마교 놈이다" : "정파 놈이다"}! 묻지도 않고 검부터 뽑는다!`, 4200);
+      for (const n of sectMembers()) n.hostileT = Math.max(n.hostileT || 0, 20);
+    } else {
+      toast(`⚔ ${loc.name} 전체가 적대한다! 제자들이 달려든다!`, 4200);
+      for (const n of sectMembers()) n.hostileT = Math.max(n.hostileT || 0, 20);
+    }
   }
   if (stage < 3 && prev === 3)
     for (const n of sectMembers()) if (!n.isElder) n.hostileT = 0;
@@ -178,9 +217,42 @@ export function resetSectAlert(loc) {
   return S.sectAlert;
 }
 
+let borderEncounterReadyAt = 0; // 게임 분 기준 접경 조우 쿨다운
+/**
+ * 접경 야외: 원수 진영 거점 근처(도착 반경 밖, 280m 안)를 위장 없이 지나면
+ * 그쪽 순찰이 마주쳐 바로 전투가 벌어진다. 쿨다운 반나절.
+ */
+function updateBorderEncounter() {
+  const p = S.player;
+  if (p.disguised || p.downed || S.gameMin < borderEncounterReadyAt) return;
+  if (S.faction !== "magyo" && S.faction !== "jeongpa") return;
+  const w = S.wilderness;
+  for (const loc of WORLD_LOCATIONS) {
+    if (!isBloodEnemy(S.faction, loc.faction) || !isHomeGround(loc.kind)) continue;
+    const hw = hubWorldPos(loc.id);
+    if (!hw) continue;
+    const dist = Math.hypot(hw.x - w.worldX, hw.z - w.worldZ);
+    if (dist > 280 || dist < 150) continue; // 너무 멀면 안 마주치고, 가까우면 거점 진입이 먼저
+    borderEncounterReadyAt = S.gameMin + 720;
+    const dx = (hw.x - w.worldX) / (dist || 1), dz = (hw.z - w.worldZ) / (dist || 1);
+    const name = loc.faction === "magyo" ? "마교 순찰 교도" : "정파 순찰 제자";
+    for (let i = 0; i < 2; i++) {
+      const x = p.pos.x + dx * 16 + (i ? 3 : -3), z = p.pos.z + dz * 16;
+      const n = makeNpc(`border_${loc.id}_${Math.floor(S.gameMin)}_${i}`, name, x, z,
+        loc.faction === "magyo" ? 0x5a1a1a : 0xe8e0cc,
+        S.faction === "magyo" ? "마교 놈이다! 검을 뽑아라!" : "정파 놈이다! 죽여라!",
+        "martial", groundHeight(x, z, 99));
+      n.hostileT = 30; n.dmg = 7; n.combatSpeed = 4.8;
+    }
+    toast(`⚔ 접경에서 ${name}와 마주쳤다! 원수끼리 말은 필요 없다!`, 4200);
+    return;
+  }
+}
+
 /** 매 틱 호출: 경계 단계 갱신 + 경계/경고 중 문지기 행동. */
 export function updateSectAlert(dt) {
-  if (S.wilderness || !S.started) return;
+  if (!S.started) return;
+  if (S.wilderness) { updateBorderEncounter(); return; }
   const loc = locationById(S.locationId);
   if (!loc) return;
   if (!S.sectAlert || S.sectAlert.locationId !== loc.id) resetSectAlert(loc);
@@ -209,11 +281,13 @@ export function updateSectAlert(dt) {
     if (next === 3) setStage(loc, 3);
     else if (next === 1 && base < 2) { setStage(loc, 1); toast("물러나자 경계가 조금 풀렸다…", 2600); }
   } else if (a.stage === 3) {
-    // 적대 유지: 구성원이 계속 달려든다. 멀리 도망쳐 목격이 끊기면 가라앉는다.
+    // 적대 유지. 원수 본거지·도시 마교인 사냥은 위장 없이 거점에 있는 한
+    // 가라앉지 않는다 — 따돌려도 다시 발견하면 바로 공격한다.
+    // 위장하거나 원한이 식어 기본 단계가 내려가면 그때 가라앉는다.
     const members = sectMembers();
     const nearest = members.length
       ? Math.min(...members.map((n) => n.pos.distanceTo(p.pos))) : Infinity;
-    if (nearest > 42 || p.pos.y > 3.2) {
+    if (base < 3 && (nearest > 42 || p.pos.y > 3.2 || p.disguised)) {
       a.calmT = (a.calmT || 0) + dt;
       if (a.calmT > 5) {
         a.calmT = 0;
@@ -222,11 +296,26 @@ export function updateSectAlert(dt) {
       }
     } else {
       a.calmT = 0;
-      for (const n of members)
-        if (n.pos.distanceTo(p.pos) < 45) n.hostileT = Math.max(n.hostileT || 0, 6);
+      const attackers = isCityMagyoHunt(loc) ? cityAttackers(loc)
+        : members.filter((n) => n.pos.distanceTo(p.pos) < 45);
+      for (const n of attackers) n.hostileT = Math.max(n.hostileT || 0, 6);
     }
   } else if (a.stage > base && a.stage === 1 && base === 0) {
     setStage(loc, 0);
+  }
+
+  // 도시 일반인은 위장 안 한 마교인을 보면 도망친다 (악명이 나쁠수록 멀리서부터)
+  if (isCityMagyoHunt(loc) && !p.downed) {
+    const radius = p.standing <= -55 ? 16 : 10;
+    let fled = false;
+    for (const n of S.npcs) {
+      if (!n.active || n.dead || n.downed || n.role !== "commoner") continue;
+      if (n.pos.distanceTo(p.pos) < radius) { n.fleeT = Math.max(n.fleeT || 0, 1.6); fled = true; }
+    }
+    if (fled && !a.cityFleeToasted) {
+      a.cityFleeToasted = true;
+      toast("😱 사람들이 마교인을 보고 흩어져 도망친다!", 3200);
+    }
   }
 
   // 경계(1)·경고(2): 문지기 1~2명이 다가와 감시/막아선다
