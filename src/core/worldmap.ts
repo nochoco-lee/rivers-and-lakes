@@ -479,8 +479,8 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 48,
     "desc": "기루와 도박장, 암시장이 얽힌 사파의 거리.",
     "travelPoint": {
-      "x": -22,
-      "z": 0
+      "x": 0,
+      "z": 62
     },
     "npcs": [
       {
@@ -515,8 +515,8 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 53,
     "desc": "강을 지배하는 수로채의 나루터. 배와 짐이 오간다.",
     "travelPoint": {
-      "x": -22,
-      "z": 0
+      "x": -8,
+      "z": 62
     },
     "npcs": [
       {

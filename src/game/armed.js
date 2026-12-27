@@ -4,15 +4,17 @@
 // 무장해제를 경고하다가, 유예가 지나면 공격한다. 야외·사파 영역
 // (홍등가·뒷골목)·사파/마교 거점에서는 단속이 없거나 약하다.
 // 자기 문파 본거지 소속원·높은 지위·높은 평판은 허용 범위가 넓다.
-import { S } from "./state.js?v=202612280059";
-import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612280059";
-import { zoneKindAt } from "./rules.js?v=202612280059";
-import { toast, updateHud } from "./ui.js?v=202612280059";
-import { playSfx } from "./audio.js?v=202612280059";
+import { S } from "./state.js?v=202612280123";
+import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612280123";
+import { isVillain, zoneKindAt } from "./rules.js?v=202612280123";
+import { toast, updateHud } from "./ui.js?v=202612280123";
+import { playSfx } from "./audio.js?v=202612280123";
 
 // ---------- 코어 미러 ----------
 export function armedAllowance(ctx) {
   if (!ctx.armed) return { level: "free", graceSec: Infinity, reason: "비무장" };
+  if (ctx.inSelfDefense) // 살수·도적이 먼저 덤빈 정당방위 전투 중
+    return { level: "free", graceSec: Infinity, reason: "정당방위 전투 중 무장" };
   if (!ctx.inHub)
     return { level: "free", graceSec: Infinity, reason: "야외에서는 무장이 자연스럽다" };
   const zone = ctx.zoneKind ?? null;
@@ -122,6 +124,10 @@ export function armedContext() {
       : contribution >= 30 ? 1 : 0,
     standing: p.standing,
     faction: S.faction,
+    // 악당(주이야기 살수 등)이 적대 중인 동안은 무장 단속을 멈춘다.
+    // 전리품을 줍는 사이 치안 담당이 공격해 오는 사고 방지.
+    inSelfDefense: S.npcs.some((n) => n.active && !n.dead && !n.downed &&
+      (n.hostileT || 0) > 0 && isVillain(n)),
   };
 }
 

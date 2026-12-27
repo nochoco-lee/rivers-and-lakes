@@ -205,7 +205,13 @@ export interface WitnessedCrimeReaction {
  */
 export function witnessedCrimeReaction(
   crime: CrimeType, hubKind: string, victimIsMember: boolean,
+  victimIsVillain = false,
 ): WitnessedCrimeReaction {
+  // 악당(도적·먼저 공격한 자·주이야기 살수) 토벌/정당방위는 범죄가 아니다:
+  // 목격돼도 세력 원한·경고·적대로 번지지 않는다 (2026-12-28 개봉 버그).
+  if (victimIsVillain)
+    return { stage: 0, elderAppears: false, sectGrudgeGain: 0,
+      alliedGrudgeGain: 0 };
   // 접경 거점도 목격 범죄에는 본거지급으로 반응한다 (분타 호법·순찰 초소).
   const home = isHomeGround(hubKind) || isBorderHub(hubKind);
   if (crime === "KILLING") {

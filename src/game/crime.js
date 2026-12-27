@@ -3,17 +3,17 @@
 // 무단침입이 목격/흔적/조사/평판과 연동되고, 악명이 쌓이면 현상금이
 // 게시돼 추격자가 예고 소문과 함께 찾아온다. 관아/개방에서 현상금을
 // 확인하고 변제하거나 자수할 수 있다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612280059";
-import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612280059";
-import { toast } from "./ui.js?v=202612280059";
-import { commitCrime } from "./systems.js?v=202612280059";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612280059";
-import { makeNpc } from "./characters.js?v=202612280059";
-import { groundHeight } from "./physics.js?v=202612280059";
-import { advanceGameTime, locationById } from "./map.js?v=202612280059";
-import { currentSectAccess } from "./sect-access.js?v=202612280059";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612280059";
-import { playSfx } from "./audio.js?v=202612280059";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612280123";
+import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612280123";
+import { toast } from "./ui.js?v=202612280123";
+import { commitCrime } from "./systems.js?v=202612280123";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612280123";
+import { makeNpc } from "./characters.js?v=202612280123";
+import { groundHeight } from "./physics.js?v=202612280123";
+import { advanceGameTime, locationById } from "./map.js?v=202612280123";
+import { currentSectAccess } from "./sect-access.js?v=202612280123";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612280123";
+import { playSfx } from "./audio.js?v=202612280123";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [
@@ -501,8 +501,9 @@ function victimReaction(n, crime) {
     let joined = 0;
     for (const a of S.npcs)
       if (a !== n && a.active && !a.dead && !a.downed &&
-          (a.role === "martial" || a.role === "sapa" || a.role === "hero" ||
-           a.job === "patrol" || a.job === "officer") &&
+          (isVillain(n) ? a.role === "bandit"
+            : a.role === "martial" || a.role === "sapa" || a.role === "hero" ||
+              a.job === "patrol" || a.job === "officer") &&
           a.pos.distanceTo(n.pos) < 28) { a.hostileT = Math.max(a.hostileT || 0, 10); joined++; }
     if (joined) toast(`${n.name}: “도둑이야! 잡아라!” ${joined}명이 달려온다!`, 3600);
   }

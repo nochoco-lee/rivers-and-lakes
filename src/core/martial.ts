@@ -16,6 +16,11 @@ export type MartialOrigin = "sect" | "jianghu" | "fortune";
 export type SectStage = "intro" | "mid" | "advanced";
 export type MartialFaction = "jeongpa" | "sapa" | "magyo" | "neutral";
 export type PlayerFaction = "jeongpa" | "sapa" | "magyo" | "nangin";
+/** 금기 무공 분류: 마공(흡정·혈마공류)/독공/혈공. 데이터 taboo 필드가 정한다. */
+export type TabooKind = "demon" | "poison" | "blood";
+export const TABOO_KINDS: TabooKind[] = ["demon", "poison", "blood"];
+export const TABOO_NAMES: Record<TabooKind, string> =
+  { demon: "마공", poison: "독공", blood: "혈공" };
 export type TrainMethod = "meditation" | "combat" | "dash" | "manual" | "teacher" | "fortune";
 
 export interface MartialBonus {
@@ -51,6 +56,7 @@ export interface MartialArtDef {
   teacherName?: string; // 지정 스승 표시 이름 (안내 대사, 실제 NPC 이름과 일치)
   teacherPlace?: string; // 지정 스승이 있는 곳 (안내 대사, 사파·마교)
   specialTeacher?: boolean; // 특수 무공: 단계 스승이 아닌 특정 NPC가 전수
+  taboo?: TabooKind; // 금기 무공: 몸 흔적·목격 대가·주화입마 가중 (docs/taboo-martial.md)
   prereq?: string; // 먼저 익혀야 하는 같은 문파 하위 단계 무공 id
   desc: string;
   manualItem: string; // data/items.json 비급 아이템 id
@@ -65,6 +71,9 @@ export interface MartialArtDef {
 export interface LearnedArt {
   xp: number; source?: string;
   stolen?: boolean; permission?: boolean; exposed?: boolean;
+  // 금기 무공이 몸에 남긴 흔적 0~100과 목격 기록. 세이브에 남아 세계가 기억한다.
+  tabooTrace?: number; tabooKind?: TabooKind;
+  tabooSeen?: number; tabooSeenAt?: number; // 목격 횟수/마지막 목격 gameMin
 }
 export interface MartialState {
   learned: Record<string, LearnedArt>;
@@ -141,6 +150,10 @@ export function validateMartialArts(data: unknown,
       errors.push(`${at}: 모르는 direction "${art.direction}"`);
     if (!MARTIAL_ORIGINS.includes(art.origin))
       errors.push(`${at}: 모르는 origin "${art.origin}"`);
+    if (art.taboo !== undefined && !TABOO_KINDS.includes(art.taboo))
+      errors.push(`${at}: 모르는 taboo "${art.taboo}"`);
+    if (art.taboo && art.tier === "basic")
+      errors.push(`${at}: 기본 무학은 금기 무공일 수 없다`);
     if (art.tier === "sect" && !art.sect)
       errors.push(`${at}: 문파 무공인데 sect(문파 id)가 없다`);
     if (art.origin === "sect" && art.tier !== "sect")
@@ -338,7 +351,12 @@ export function gainMartialXp(state: MartialState, artId: string, amount: number
         // 훔쳐 배운 기록은 숙련이 올라도 지워지지 않는다
         ...(prev?.stolen || opts.stolen ? { stolen: true } : {}),
         ...(prev?.permission || opts.permission ? { permission: true } : {}),
-        ...(prev?.exposed ? { exposed: true } : {}) } },
+        ...(prev?.exposed ? { exposed: true } : {}),
+        ...(prev?.tabooTrace ? { tabooTrace: prev.tabooTrace } : {}),
+        ...(prev?.tabooKind ? { tabooKind: prev.tabooKind } : {}),
+        ...(prev?.tabooSeen ? { tabooSeen: prev.tabooSeen } : {}),
+        ...(prev?.tabooSeenAt !== undefined
+          ? { tabooSeenAt: prev.tabooSeenAt } : {}) } },
     focus: state.focus || artId, // 처음 배운 무공이 기본 수련 대상
     teacherCd: { ...state.teacherCd },
     permissions: [...(state.permissions || [])],
@@ -382,12 +400,48 @@ export function trainingMultiplier(playerFaction: PlayerFaction,
  * 마교인은 어떤 무공이든 무리하게 몰아붙이는 버릇이 있다.
  * 정파·사파·낭인의 일반 무공 수련은 안전하다 (안정성의 대가/보상).
  */
-export function deviationRisk(playerFaction: PlayerFaction,
-    art: MartialArtDef, method: TrainMethod): number {
-  if (method === "manual" || method === "fortune") return 0; // 읽고 깨닫는 길은 안전
-  if (art.faction === "magyo") return playerFaction === "magyo" ? 0.015 : 0.05;
-  if (playerFaction === "magyo") return 0.008;
+/** 금기 무공 무게 0~3: 입문 1, 중급·강호 2, 상승·기연 3. 금기가 아니면 0. */
+export function tabooSeverity(art: MartialArtDef): number {
+  if (!art.taboo) return 0;
+  if (art.sectStage === "advanced" || art.origin === "fortune") return 3;
+  if (art.sectStage === "intro") return 1;
+  return 2;
+}
+/** 수련·사용이 몸에 남기는 흔적 증가량. 비급 읽기는 습득 때만 옅게 남는다. */
+export function tabooTraceGain(art: MartialArtDef, method: TrainMethod,
+    learnedNew = false): number {
+  const sev = tabooSeverity(art);
+  if (!sev) return 0;
+  if (learnedNew) return sev * 2;
+  if (method === "combat") return sev * 0.6;
+  if (method === "dash" || method === "meditation" || method === "teacher")
+    return sev * 0.3;
   return 0;
+}
+/** 몸 흔적 단계 이름. 선명해질수록 목격자가 알아보기 쉽다. */
+export function tabooTraceStage(trace: number): string {
+  if (!(trace > 0)) return "없음";
+  if (trace < 25) return "옅음";
+  if (trace < 50) return "선명";
+  if (trace < 75) return "깊음";
+  return "골수";
+}
+/** 흔적이 선명하면 목격 인식 범위가 넓어진다 (기본 20m). */
+export function tabooWitnessRange(trace: number): number {
+  return trace >= 75 ? 30 : trace >= 50 ? 26 : trace >= 25 ? 22 : 20;
+}
+export function deviationRisk(playerFaction: PlayerFaction,
+    art: MartialArtDef, method: TrainMethod, trace = 0): number {
+  if (method === "manual" || method === "fortune") return 0; // 읽고 깨닫는 길은 안전
+  let risk = 0;
+  if (art.faction === "magyo") risk = playerFaction === "magyo" ? 0.015 : 0.05;
+  else if (playerFaction === "magyo") risk = 0.008;
+  // 금기 무공은 독공·혈공도 몸을 상하게 하고, 흔적이 깊을수록 더 위험하다
+  const sev = tabooSeverity(art);
+  if (sev && art.faction !== "magyo")
+    risk += (art.taboo === "blood" ? 0.006 : 0.004) * sev;
+  if (sev) risk += Math.min(100, Math.max(0, trace)) / 100 * 0.02;
+  return Math.round(risk * 10000) / 10000;
 }
 /** 정파↔마교처럼 서로 원수인 진영인가 (스승 전수 거부 판정). */
 export const opposingFactions = (a: string, b: string) =>
@@ -646,6 +700,10 @@ export interface ExposureConsequence {
   creditLoss: number;
   expel: boolean;        // 소속 문파에서 파문되는가
   pursuit: boolean;      // 주인 문파 추격·적대 (원한 25+ 구간 진입)
+  heat: number;          // 관아 주목도 (소문이 퍼지는 속도·협객 개입)
+  ledgerGrudge: number;  // 목격자/주인 문파 대표 은원 장부 원한
+  rumor: boolean;        // 목격자 기억에 남아 소문으로 퍼지는가
+  traceGain: number;     // 발각으로 몸 흔적이 더 선명해지는 양 (금기만)
 }
 /**
  * 훔쳐 배운 무공이 목격/사용으로 발각됐을 때의 대가.
@@ -663,13 +721,76 @@ export function exposureConsequence(art: MartialArtDef, ctx: {
     : { grudge: 20, standing: 5 };
   const ownSect = !!ctx.playerSectId && ctx.playerSectId === art.sect;
   const otherSect = !!ctx.playerSectId && ctx.playerSectId !== art.sect;
+  // 훔친 무공이 금기까지 겹치면 문파 반응이 더 무겁다: 정파 눈총(평판)과
+  // 소문·은원이 함께 남고, 몸 흔적도 선명해져 다음 목격이 쉬워진다.
+  const sev = tabooSeverity(art);
+  const sectGrudge = (ownSect ? Math.floor(base.grudge / 2) : base.grudge) +
+    sev * 10;
   return {
-    sectGrudge: ownSect ? Math.floor(base.grudge / 2) : base.grudge,
-    factionGrudge: ownSect ? 0 : Math.floor(base.grudge / 3),
-    standingLoss: art.faction === "jeongpa" ? base.standing : 0,
+    sectGrudge,
+    factionGrudge: ownSect ? sev * 3
+      : Math.floor(base.grudge / 3) + sev * 3,
+    standingLoss: Math.max(art.faction === "jeongpa" ? base.standing : 0,
+      sev * 5),
     creditLoss: art.faction === "sapa" ? base.standing : 0,
     expel: otherSect || (ownSect && stage === "advanced"),
-    pursuit: !ownSect && base.grudge >= 25,
+    pursuit: !ownSect && sectGrudge >= 25,
+    heat: Math.floor(base.grudge / 4) + sev * 5,
+    ledgerGrudge: Math.floor(base.grudge / 3) + sev * 5,
+    rumor: true,
+    traceGain: sev * 4,
+  };
+}
+
+export interface TabooWitnessConsequence {
+  standingLoss: number;   // 정파 눈총: 평판 하락
+  creditLoss: number;     // 사파 안에서도 신용이 깎이는 경우
+  jeongpaGrudge: number;  // 정파 진영 원한 (토벌 우선순위 축)
+  heat: number;           // 관아 주목도
+  ledgerGrudge: number;   // 목격자 은원 장부 원한
+  rumor: boolean;
+  traceGain: number;
+  exempt: boolean;        // 교내 마공·자기 문파 안 독공처럼 정당해 대가 없음
+}
+/** 금기 무공 목격 재발 방지 쿨다운 (게임 분, 하루). 흔적 자체는 계속 쌓인다. */
+export const TABOO_WITNESS_COOLDOWN_MIN = 1440;
+/**
+ * 금기 무공을 무인 목격자 앞에서 쓴 대가. 훔쳐 배우기와 달리 정당하게
+ * 배웠어도(당가 독공·마교 마공) 강호의 눈은 남는다. 단 자기 본거지
+ * 안에서는 정당하다: 마교인이 교내에서 마공을, 당가 소속원이 당가에서
+ * 독공을 쓰는 것은 대가가 없다. 목격이 반복될수록 소문이 굳어 대가가
+ * 커진다 (seenCount 가중, 최대 3배).
+ */
+export function tabooWitnessConsequence(art: MartialArtDef, ctx: {
+  playerFaction: PlayerFaction;
+  playerSectId?: string | null;
+  hubFaction?: string;    // 현재 거점 진영 (야외면 neutral)
+  hubSectId?: string | null; // 현재 거점 본거지 문파
+  seenCount?: number;     // 이 무공이 이미 목격된 횟수
+}): TabooWitnessConsequence {
+  const none = { standingLoss: 0, creditLoss: 0, jeongpaGrudge: 0, heat: 0,
+    ledgerGrudge: 0, rumor: false, traceGain: 0, exempt: true };
+  const sev = tabooSeverity(art);
+  if (!sev) return none;
+  const atHome = !!art.sect && ctx.hubSectId === art.sect &&
+    ctx.playerSectId === art.sect;
+  const demonAtHome = art.taboo === "demon" &&
+    ctx.playerFaction === "magyo" && ctx.hubFaction === "magyo";
+  if (atHome || demonAtHome) return none;
+  const seen = Math.min(4, Math.max(0, ctx.seenCount || 0));
+  const mult = 1 + seen * 0.5;
+  // 사파 골목 안 독공·혈공은 눈총만으로 끝나지만, 마공은 어디서든 무겁다
+  const sapaAlley = ctx.hubFaction === "sapa" && art.taboo !== "demon";
+  const standingBase = sapaAlley ? sev : sev * (art.taboo === "poison" ? 3 : 4);
+  return {
+    standingLoss: Math.round(standingBase * mult),
+    creditLoss: sapaAlley ? 0 : sev,
+    jeongpaGrudge: Math.round(sev * (art.taboo === "demon" ? 6 : 4) * mult),
+    heat: Math.round(sev * 5 * mult),
+    ledgerGrudge: Math.round(sev * 5 * mult),
+    rumor: true,
+    traceGain: sev * 3,
+    exempt: false,
   };
 }
 
@@ -686,7 +807,9 @@ export function sanitizeMartial(raw: unknown,
     for (const [id, entry] of Object.entries(r.learned as Record<string, unknown>)) {
       if (valid && !valid.has(id)) continue;
       const e = entry as { xp?: unknown; source?: unknown;
-        stolen?: unknown; permission?: unknown; exposed?: unknown };
+        stolen?: unknown; permission?: unknown; exposed?: unknown;
+        tabooTrace?: unknown; tabooKind?: unknown;
+        tabooSeen?: unknown; tabooSeenAt?: unknown };
       if (typeof e !== "object" || e === null) continue;
       if (typeof e.xp !== "number" || !Number.isFinite(e.xp)) continue;
       const clean: LearnedArt = {
@@ -696,6 +819,18 @@ export function sanitizeMartial(raw: unknown,
       if (e.stolen === true) clean.stolen = true;
       if (e.permission === true) clean.permission = true;
       if (e.exposed === true) clean.exposed = true;
+      if (typeof e.tabooTrace === "number" && Number.isFinite(e.tabooTrace) &&
+          e.tabooTrace > 0)
+        clean.tabooTrace = Math.min(100, e.tabooTrace);
+      if (typeof e.tabooKind === "string" &&
+          TABOO_KINDS.includes(e.tabooKind as TabooKind))
+        clean.tabooKind = e.tabooKind as TabooKind;
+      if (typeof e.tabooSeen === "number" && Number.isFinite(e.tabooSeen) &&
+          e.tabooSeen > 0)
+        clean.tabooSeen = Math.floor(e.tabooSeen);
+      if (typeof e.tabooSeenAt === "number" &&
+          Number.isFinite(e.tabooSeenAt) && e.tabooSeenAt >= 0)
+        clean.tabooSeenAt = e.tabooSeenAt;
       out.learned[id] = clean;
     }
   }

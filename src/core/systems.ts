@@ -43,7 +43,8 @@ export function commitCrime(
   const p = state.player;
   // 악당(도적·산적·먼저 공격한 자) 대상 폭행은 토벌/정당방위라 범죄가 아니다.
   // 낭인이 도적을 제압했는데 악명이 오르는 부당함을 막는다 (2026-12-26 피드백).
-  if (crime === "ASSAULT" && opts.victimId) {
+  if ((crime === "ASSAULT" || crime === "KILLING" || crime === "THEFT") &&
+      opts.victimId) {
     const victim = state.npcs.find((n) => n.id === opts.victimId);
     if (victim && isVillainNpc(victim)) return [];
   }
@@ -271,12 +272,16 @@ export function damageNpc(state: WorldState, npcId: string, amount: number): boo
   return npc.downed;
 }
 /**
- * 악당 판정: 도적·산적(role=bandit), 복수자(role=revenge), 먼저 공격한 자(aggressor).
+ * 악당 판정: 도적·산적(role=bandit), 복수자(role=revenge), 먼저 공격한 자(aggressor),
+ * 주이야기 살수(job=story_foe — 설연화 등을 노리고 먼저 덤비는 적).
  * 이들을 전투 중 행동불능으로 만들거나 토벌하는 것은 악행이 아니라 평판 상승/무변화다.
  * 일반 백성·무고한 무림인은 해당 없음 — 기존 최대 대가 유지.
  */
-export function isVillainNpc(npc: Pick<NpcState, "role" | "aggressor">): boolean {
-  return npc.role === "bandit" || npc.role === "revenge" || npc.aggressor === true;
+export function isVillainNpc(
+  npc: Pick<NpcState, "role" | "aggressor" | "job">,
+): boolean {
+  return npc.role === "bandit" || npc.role === "revenge" ||
+    npc.aggressor === true || npc.job === "story_foe";
 }
 export const VILLAIN_DOWN_STANDING_BONUS = 4;   // 악당 제압(행동불능) 시 평판 상승
 export const VILLAIN_EXECUTE_STANDING_LOSS = 3; // 악당 확인 사살은 대폭 완화 (-5 이하)

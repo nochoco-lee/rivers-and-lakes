@@ -70,6 +70,7 @@ export interface MemoryEvent {
 export interface NpcState {
   id: string;
   role?: string;       // bandit/revenge/martial/sapa/commoner 등. 악당 판정에 사용
+  job?: string;        // story_foe(주이야기 살수) 등. 악당 판정에 사용
   aggressor?: boolean; // 먼저 플레이어를 공격/행패 부린 자 (정당방위·토벌 대상)
   position: Vec3;
   disposition: number; // 플레이어에 대한 호감도 -100~100

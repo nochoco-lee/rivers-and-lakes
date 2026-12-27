@@ -112,8 +112,8 @@ export const GEOGRAPHY: {
     {
       "id": "heukdo",
       "name": "흑도 뒷골목",
-      "lon": 114.85,
-      "lat": 34.35
+      "lon": 114.95,
+      "lat": 34.25
     },
     {
       "id": "surochae",
@@ -1071,6 +1071,12 @@ export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
   // 녹림 산채 확장 (트랙 A): 개방과 같은 112x132m. 가장 가까운 개봉까지
   // 약 1,014m라 도착 반경(개봉 118+녹림 76)이 겹치지 않는다.
   nokrim: 76,
+  // 흑도 뒷골목 확장 (트랙 A): 녹림과 같은 112x132m. 가장 가까운 개봉까지
+  // 약 307m라 도착 반경(개봉 118+흑도 76)이 겹치지 않는다.
+  heukdo: 76,
+  // 수로채 나루터 확장 (트랙 A): 녹림과 같은 112x132m. 가장 가까운
+  // 흑도까지 약 1,447m라 도착 반경(흑도 76+수로채 76)이 겹치지 않는다.
+  surochae: 76,
 };
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;

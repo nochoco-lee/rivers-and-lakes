@@ -78,6 +78,8 @@ export interface GameSaveData {
   roadsideErrand?: unknown;
   /** 소리 설정 {muted, volume} (core/audio.ts). 구버전에는 없을 수 있다. */
   audio?: unknown;
+  /** 표시 설정 {nearbyHubGuide} (core/display.ts). 구버전에는 없을 수 있다. */
+  display?: unknown;
   /** 산문 출입 허락 hubId->permit (core/sect-access.ts). 구버전에는 없을 수 있다. */
   sectVisits?: unknown;
   /** 빌린 객잔 방 (core/meditation.ts InnRoom). 구버전에는 없을 수 있다. */
@@ -226,6 +228,17 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push("audio.muted가 불리언이 아니다");
       if (a.volume !== undefined && !isNum(a.volume))
         errors.push("audio.volume이 숫자가 아니다");
+    }
+  }
+  // 표시 설정도 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (display sanitizeDisplaySettings).
+  if (data.display !== undefined) {
+    if (!isObj(data.display)) errors.push("display가 객체가 아니다");
+    else {
+      const d = data.display as { nearbyHubGuide?: unknown };
+      if (d.nearbyHubGuide !== undefined &&
+          typeof d.nearbyHubGuide !== "boolean")
+        errors.push("display.nearbyHubGuide가 불리언이 아니다");
     }
   }
   // 산문 출입 허락은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
@@ -479,6 +492,8 @@ export function repairGameSave(data: unknown):
   dropIf("audio", (v) => !isObj(v) ||
     (v.muted !== undefined && typeof v.muted !== "boolean") ||
     (v.volume !== undefined && !isNum(v.volume)));
+  dropIf("display", (v) => !isObj(v) ||
+    (v.nearbyHubGuide !== undefined && typeof v.nearbyHubGuide !== "boolean"));
   if (d.sectVisits !== undefined) {
     if (!isObj(d.sectVisits)) fix("sectVisits", () => { delete d.sectVisits; });
     else for (const [hubId, v] of Object.entries(d.sectVisits))

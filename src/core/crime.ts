@@ -557,6 +557,18 @@ export function lootPickupCrime(villain: boolean): "THEFT" | null {
   return villain ? null : "THEFT";
 }
 
+/**
+ * 드롭 출처가 악당인가. villain 플래그가 정본이지만, 구 세이브 드롭처럼
+ * 플래그가 빠진 경우에도 주이야기 살수(job=story_foe)·이름이 살수/도적인
+ * 출처는 토벌 전리품으로 본다 — 줍는 순간 절도로 뒤집히면 안 된다.
+ */
+export function isVillainLootSource(drop: {
+  villain?: boolean; sourceName?: string | null; sourceJob?: string | null;
+}): boolean {
+  return drop.villain === true || drop.sourceJob === "story_foe" ||
+    /살수|도적|산적|수적|현상수배범/.test(drop.sourceName ?? "");
+}
+
 export interface LootDropState {
   id: string;
   hubId: string | null; // null이면 야외 (worldX/worldZ 사용)
@@ -565,6 +577,7 @@ export interface LootDropState {
   gold: number;
   itemId: string | null;
   sourceName: string;
+  sourceJob?: string | null;
   villain: boolean;
   expiresGameMin: number;
 }
@@ -591,7 +604,12 @@ export function sanitizeLootDrops(raw: unknown, gameMin: number): LootDropState[
       gold: Math.round(gold),
       itemId: typeof r.itemId === "string" ? r.itemId : null,
       sourceName: typeof r.sourceName === "string" ? r.sourceName : "누군가",
-      villain: r.villain === true,
+      sourceJob: typeof r.sourceJob === "string" ? r.sourceJob : null,
+      villain: isVillainLootSource({
+        villain: r.villain === true,
+        sourceName: typeof r.sourceName === "string" ? r.sourceName : null,
+        sourceJob: typeof r.sourceJob === "string" ? r.sourceJob : null,
+      }),
       expiresGameMin: expires,
     });
     if (out.length >= LOOT_DROP_CAP) break;

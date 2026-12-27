@@ -23,6 +23,7 @@ export interface ArmedContext {
   sectRank?: number; // 0 외문제자 ~ 5 문주
   standing?: number; // 평판
   faction?: string | null; // 플레이어 진영
+  inSelfDefense?: boolean; // 악당·살수가 먼저 덤벼 싸우는 중 (정당방위 무장)
 }
 
 export interface ArmedAllowance {
@@ -34,6 +35,11 @@ export interface ArmedAllowance {
 
 export function armedAllowance(ctx: ArmedContext): ArmedAllowance {
   if (!ctx.armed) return { level: "free", graceSec: Infinity, reason: "비무장" };
+  // 살수·도적이 먼저 덤빈 정당방위 전투 중 무장은 단속하지 않는다.
+  // 전투가 끝나면 경고 타이머가 처음부터 다시 시작돼 해제할 유예가 생긴다.
+  if (ctx.inSelfDefense)
+    return { level: "free", graceSec: Infinity,
+      reason: "정당방위 전투 중 무장" };
   if (!ctx.inHub)
     return { level: "free", graceSec: Infinity, reason: "야외에서는 무장이 자연스럽다" };
   const zone = ctx.zoneKind ?? null;
