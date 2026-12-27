@@ -1,15 +1,15 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612272051";
-import { M, S, checkTitleChange } from "./state.js?v=202612272051";
-import { label } from "./scene.js?v=202612272051";
-import { toast } from "./ui.js?v=202612272051";
-import { onCrimeWitnessed } from "./hostility.js?v=202612272051";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612272051";
-import { npcScheduleDialogue } from "./schedule.js?v=202612272051";
-import { sectDefs } from "./data.js?v=202612272051";
-import { currentWeatherEffects } from "./weather.js?v=202612272051";
-import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612272051";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612272133";
+import { M, S, checkTitleChange } from "./state.js?v=202612272133";
+import { label } from "./scene.js?v=202612272133";
+import { toast } from "./ui.js?v=202612272133";
+import { onCrimeWitnessed } from "./hostility.js?v=202612272133";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612272133";
+import { npcScheduleDialogue } from "./schedule.js?v=202612272133";
+import { sectDefs } from "./data.js?v=202612272133";
+import { currentWeatherEffects } from "./weather.js?v=202612272133";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612272133";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -29,6 +29,27 @@ export function npcLine(n) {
       ? `${names[rank]}님 오셨습니까. ${n.line}`
       : rank >= 1 ? `오, ${names[rank]}. ${n.line}`
       : `${names[rank]}, 수련은 게을리하지 마시오. ${n.line}`;
+  }
+  // 문파원/외인 대사 분기 (우선순위 23번): 사문 안쪽 사람은 소속·허락에
+  // 따라 말이 갈린다. 경계·소문 대사가 우선이라 그때는 아래로 떨어진다.
+  const hubSect = !S.wilderness
+    ? sectDefs().find((x) => x.homeHubId === S.locationId ||
+        (x.branchHubIds || []).includes(S.locationId)) : null;
+  const innerNpc = n.zone === "outer" || n.zone === "core" ||
+    /지객|연무장|수제자|장서각|계율|장로|내문지기|산문지기|식당 담당|약방 제자|대장간 제자/.test(n.name || "");
+  if (hubSect && innerNpc && !(aff && aff.sectId === hubSect.id) &&
+      !(S.sectAlert && S.sectAlert.stage >= 2) && !n.memories.length) {
+    const blood = (S.faction === "jeongpa" && hubSect.faction === "magyo") ||
+      (S.faction === "magyo" && hubSect.faction === "jeongpa");
+    if (blood && !S.player.disguised)
+      return "원수 진영의 자가 감히 산문을 넘다니! 물러나시오!";
+    const permit = (S.sectVisits || {})[S.locationId];
+    const hasPermit = !!permit && S.gameMin < permit.expiresAtGameMin;
+    if (hasPermit && S.faction === hubSect.faction)
+      return `같은 진영의 손님이시군요. 객전과 연무장까지 드시오. 숙소와 장서각은 본문 제자만 드나듭니다. ${n.line}`;
+    if (hasPermit)
+      return `허락받은 손님이시군요. 객전 밖으로는 나가지 마시오. ${n.line}`;
+    return `외인이 산문 안쪽 일을 청하려면 먼저 산문지기에게 허락을 받으시오. ${n.line}`;
   }
   if (n.role === "hero") {
     if (S.hero.state === "warn" || S.hero.state === "fight") return "멈추시오! 협객의 검은 악을 용서치 않소!";
