@@ -127,6 +127,9 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `audio.js` 절차 생성 소리 (환경음 믹스·효과음 스펙은 코어
     `src/core/audio.ts` 미러, WebAudio 합성은 게임 레이어 전용,
     설계 `docs/audio.md`. 컨텍스트는 첫 사용자 입력 뒤에만 만든다)
+  - `weather.js` 날씨 상태·기후·영향 (규칙은 코어 `src/core/weather.ts`
+    미러, 설계 `docs/weather.md`) / `weather-fx.js` 비·눈·황사 파티클
+    (scene.js를 건드리지 않고 scene 익스포트에 얹는다)
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
   - 모듈 간 공유는 명시적 import/export로만 한다. 전역 변수 새로 만들지 않는다.

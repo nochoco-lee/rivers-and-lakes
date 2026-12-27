@@ -41,7 +41,7 @@
    "faction": "jeongpa",
    "homeHubId": "emei",
    "desc": "구름 위 아미산의 문파. 검과 약방이 함께 있다.",
-   "representativeArtId": null,
+   "representativeArtId": "emei_golden_sword",
    "contactRoles": [
     "martial"
    ]
@@ -52,7 +52,7 @@
    "faction": "jeongpa",
    "homeHubId": "kunlun",
    "desc": "서역 길목, 마교 접경과 가장 가까운 정파 문파.",
-   "representativeArtId": null,
+   "representativeArtId": "kunlun_snow_step",
    "contactRoles": [
     "martial"
    ]
@@ -63,7 +63,7 @@
    "faction": "jeongpa",
    "homeHubId": "kongtong",
    "desc": "서북 산세의 오래된 도가 문파. 권법에 산의 기운을 빌린다.",
-   "representativeArtId": null,
+   "representativeArtId": "kongtong_flying_palm",
    "contactRoles": [
     "martial"
    ]
@@ -74,7 +74,7 @@
    "faction": "jeongpa",
    "homeHubId": "qingcheng",
    "desc": "푸른 산세와 검술, 성도와 가까운 사천의 문파.",
-   "representativeArtId": null,
+   "representativeArtId": "qingcheng_shadow_sword",
    "contactRoles": [
     "martial"
    ]
@@ -85,7 +85,7 @@
    "faction": "jeongpa",
    "homeHubId": "diancang",
    "desc": "남쪽 먼 산의 검파. 어검술 전설이 깃들어 있다.",
-   "representativeArtId": null,
+   "representativeArtId": "diancang_whirl_sword",
    "contactRoles": [
     "martial"
    ]
@@ -126,7 +126,7 @@
    "faction": "sapa",
    "homeHubId": "nokrim",
    "desc": "산길을 지키는 산채 연합. 통행료가 곧 질서다.",
-   "representativeArtId": null,
+   "representativeArtId": "nokrim_iron_body",
    "contactRoles": [
     "sapa",
     "martial"
@@ -138,7 +138,7 @@
    "faction": "sapa",
    "homeHubId": "heukdo",
    "desc": "개봉 뒷골목의 조직. 암시장·도박장·정보상이 얽혀 있다.",
-   "representativeArtId": null,
+   "representativeArtId": "heukdo_night_step",
    "contactRoles": [
     "sapa",
     "martial"
@@ -150,7 +150,7 @@
    "faction": "sapa",
    "homeHubId": "surochae",
    "desc": "장강 나루터를 지배하는 수적 조직. 강 위에서는 그들의 법이 통한다.",
-   "representativeArtId": null,
+   "representativeArtId": "surochae_wave_step",
    "contactRoles": [
     "sapa",
     "martial"
@@ -162,7 +162,7 @@
    "faction": "sapa",
    "homeHubId": "inn_village",
    "desc": "이름 없는 스승 아래 모인 소집단. 제약은 적고 보호도 적다.",
-   "representativeArtId": null,
+   "representativeArtId": "master_wander_sword",
    "contactRoles": [
     "sapa"
    ],
@@ -179,7 +179,7 @@
    "faction": "magyo",
    "homeHubId": "magyo_hq",
    "desc": "강자지존의 마교. 서열로 오르고, 원한으로 되갚는다.",
-   "representativeArtId": null,
+   "representativeArtId": "hyeolma_art",
    "contactRoles": [
     "sapa",
     "martial"
@@ -197,7 +197,7 @@
    "credit": 8,
    "gold": 20,
    "startArts": [
-    "basic_fist"
+    "shaolin_hong_fist"
    ],
    "startItems": {},
    "pros": "나한권 전수 접근 · 낙양과 가까움 · 단단한 내공",
@@ -218,7 +218,7 @@
    "credit": 10,
    "gold": 25,
    "startArts": [
-    "samjae_sword"
+    "wudang_cotton_palm"
    ],
    "startItems": {},
    "pros": "태극검 전수 접근 · 균형 성장 · 성도 방면",
@@ -239,7 +239,7 @@
    "credit": 10,
    "gold": 25,
    "startArts": [
-    "samjae_sword"
+    "huashan_wildgoose_sword"
    ],
    "startItems": {},
    "pros": "매화검법 전수 접근 · 서안과 가까워 하산이 빠름",
@@ -260,13 +260,13 @@
    "credit": 10,
    "gold": 25,
    "startArts": [
-    "samjae_sword"
+    "emei_cloud_step"
    ],
    "startItems": {
     "wound_powder": 1
    },
    "pros": "약방이 가까움 · 사천 생활권",
-   "cons": "대표 무공 전수는 없음 · 성도까지 산길",
+   "cons": "성도까지 산길",
    "intro": "아미산 정상이다. 구름 아래 성도가 있다.",
    "spawn": [
     0,
@@ -283,7 +283,7 @@
    "credit": 12,
    "gold": 30,
    "startArts": [
-    "samjae_sword"
+    "kunlun_snow_sword"
    ],
    "startItems": {},
    "pros": "마교 접경 최전선 · 순찰 공헌 기회 많음",
@@ -304,11 +304,11 @@
    "credit": 10,
    "gold": 25,
    "startArts": [
-    "basic_fist"
+    "kongtong_mountain_fist"
    ],
    "startItems": {},
    "pros": "권법 수련 · 서북 생활권",
-   "cons": "대표 무공 전수는 없음 · 중원 중심과 멂",
+   "cons": "중원 중심과 멂",
    "intro": "공동산 정상이다. 산의 기운을 권에 빌리는 법을 배운다.",
    "spawn": [
     0,
@@ -325,11 +325,11 @@
    "credit": 10,
    "gold": 25,
    "startArts": [
-    "samjae_sword"
+    "qingcheng_pine_sword"
    ],
    "startItems": {},
    "pros": "성도와 가까움 · 검술 수련",
-   "cons": "대표 무공 전수는 없음 · 당가와 같은 사천 생활권",
+   "cons": "당가와 같은 사천 생활권",
    "intro": "청성산 정상이다. 산 아래 성도의 밥 냄새가 닿을 듯하다.",
    "spawn": [
     0,
@@ -346,11 +346,11 @@
    "credit": 10,
    "gold": 30,
    "startArts": [
-    "basic_step"
+    "diancang_leaf_sword"
    ],
    "startItems": {},
    "pros": "경공 수련 · 남만 소문에 가까움",
-   "cons": "중원과 가장 먼 정파 · 대표 무공 전수 없음",
+   "cons": "중원과 가장 먼 정파 · 타 문파 무공은 훔쳐 배우면 대가가 큼",
    "intro": "점창산 정상이다. 남쪽 먼 산에서 강호는 아직 소문이다.",
    "spawn": [
     0,
@@ -367,7 +367,7 @@
    "credit": 18,
    "gold": 15,
    "startArts": [
-    "basic_fist"
+    "gaebang_bamboo_staff"
    ],
    "startItems": {},
    "pros": "타구봉법 전수 · 정보망과 도시 생활 · 낙양 인접",
@@ -388,7 +388,7 @@
    "credit": 14,
    "gold": 45,
    "startArts": [
-    "basic_step"
+    "dangga_needle"
    ],
    "startItems": {
     "poison_needle": 2,
@@ -412,7 +412,7 @@
    "credit": 35,
    "gold": 35,
    "startArts": [
-    "basic_fist"
+    "nokrim_blade"
    ],
    "startItems": {
     "jerky": 1
@@ -435,7 +435,7 @@
    "credit": 40,
    "gold": 40,
    "startArts": [
-    "basic_step"
+    "heukdo_dagger"
    ],
    "startItems": {},
    "pros": "암시장·도박장·정보상 · 개봉 시전과 인접",
@@ -456,7 +456,7 @@
    "credit": 38,
    "gold": 35,
    "startArts": [
-    "basic_step"
+    "surochae_wave_blade"
    ],
    "startItems": {
     "rope": 1
@@ -479,7 +479,7 @@
    "credit": 30,
    "gold": 30,
    "startArts": [
-    "basic_fist"
+    "master_basic_palm"
    ],
    "startItems": {},
    "pros": "소속 제약 최소 · 객잔 마을에서 바로 강호 생활",
@@ -500,7 +500,7 @@
    "credit": 0,
    "gold": 30,
    "startArts": [
-    "basic_fist"
+    "magyo_blood_step"
    ],
    "startItems": {},
    "pros": "가장 빠른 성장 · 혈마공·천마신공 접근 · 공포의 존재감",
