@@ -1,13 +1,14 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271447";
-import { M, S, checkTitleChange } from "./state.js?v=202612271447";
-import { label } from "./scene.js?v=202612271447";
-import { toast } from "./ui.js?v=202612271447";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271447";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271447";
-import { npcScheduleDialogue } from "./schedule.js?v=202612271447";
-import { sectDefs } from "./data.js?v=202612271447";
+import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271527";
+import { M, S, checkTitleChange } from "./state.js?v=202612271527";
+import { label } from "./scene.js?v=202612271527";
+import { toast } from "./ui.js?v=202612271527";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271527";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271527";
+import { npcScheduleDialogue } from "./schedule.js?v=202612271527";
+import { sectDefs } from "./data.js?v=202612271527";
+import { currentWeatherEffects } from "./weather.js?v=202612271527";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -172,7 +173,9 @@ export function commitCrime(crime, opts = {}) {
   const trace = leaveTrace(crime, p.pos.x, p.pos.z, opts.martial);
   if (opts.victim) addLedger(opts.victim.id, "player", "grudge",
     crime === "KILLING" ? 60 : crime === "ASSAULT" ? 25 : 10, CRIME_NAME[crime]);
-  const range = WITNESS_RANGE * (p.disguised ? DISGUISE_FACTOR : 1);
+  // 안개·폭우에서는 목격 범위도 좁아진다 (docs/weather.md)
+  const range = WITNESS_RANGE * (p.disguised ? DISGUISE_FACTOR : 1) *
+    currentWeatherEffects().witnessFactor;
   const witnesses = S.npcs.filter((n) => n.active && !n.dead && !n.downed &&
     n.pos.distanceTo(p.pos) <= range && n.role !== "bandit" && n !== opts.victim);
   if (witnesses.length === 0) {
@@ -262,18 +265,20 @@ export function commitCrime(crime, opts = {}) {
 
 // 소문 전파: 근접한 NPC끼리 전달. 개방 거지가 끼면 멀리·빠르게 (코어 spreadRumor 미러)
 export function spreadRumors() {
+  // 궂은 날에는 사람들이 처마 밑에 모여도 길거리 소문은 느리게 번진다
+  const wx = currentWeatherEffects();
   for (const from of S.npcs) {
     if (!from.memories.length || !from.active || from.dead) continue;
     for (const to of S.npcs) {
       if (to === from || !to.active || to.dead) continue;
       const beggarInvolved = from.role === "beggar" || to.role === "beggar";
-      const range = beggarInvolved ? RUMOR_RANGE_BEGGAR : RUMOR_RANGE;
+      const range = (beggarInvolved ? RUMOR_RANGE_BEGGAR : RUMOR_RANGE) * wx.rumorRangeFactor;
       if (from.pos.distanceTo(to.pos) > range) continue;
       for (const ev of from.memories) {
         if (to.memories.includes(ev)) continue;
         // 시전 거리에서는 소문이 양쪽으로 빠르게 번진다 (zoneRule.rumorSpread)
         const spreadP = (beggarInvolved ? 1 : 0.5) *
-          zoneRule(zoneKindAt(from.pos.x, from.pos.z)).rumorSpread;
+          zoneRule(zoneKindAt(from.pos.x, from.pos.z)).rumorSpread * wx.rumorProbFactor;
         if (Math.random() < Math.min(1, spreadP)) {
           to.memories.push(ev);
           to.disposition = Math.max(-100, to.disposition - 3);

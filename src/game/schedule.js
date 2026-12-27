@@ -3,9 +3,10 @@
 // 여기서는 레이아웃 데이터(구역·길)로 활동별 앵커 좌표를 산출하고,
 // 거점 로드 시 현재 시간대 위치에 NPC를 배치한다. 이후 이동은 sim.js가
 // 앵커를 향해 실제로 걸어가는 방식으로 처리한다 (사라지지 않는다).
-import { S } from "./state.js?v=202612271447";
-import { clockOf, inferNpcJob } from "./rules.js?v=202612271447";
-import { groundHeight } from "./physics.js?v=202612271447";
+import { S } from "./state.js?v=202612271527";
+import { clockOf, inferNpcJob } from "./rules.js?v=202612271527";
+import { groundHeight } from "./physics.js?v=202612271527";
+import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612271527";
 
 // ---------- 코어 미러 (src/core/schedule.ts와 같은 규칙) ----------
 export const SCHEDULE_SEGMENTS = {
@@ -261,10 +262,15 @@ function anchorsFor(npc, layout, profile, zoneKind) {
   // 개방 거지·수배범·사파는 홍등가 자체가 거처다.
   const alleyHome = zoneKind === "alley" &&
     ["beggar", "wanted", "sapa"].includes(profile);
-  const home = anchorForZoneKinds(layout,
-      alleyHome ? ["alley", "residential"] : ["residential", "alley"], npc, "home")
+  // 문파 거점: 산 아래 마을(sect_village)이 주민의 집·장터이고, 산문 안
+  // 제자·근무자는 숙소/일터에서 쉰다 (밤에 산 아래로 통근하지 않는다).
+  const sectResident = zoneKind === "sect_outer" || zoneKind === "sect_core";
+  const home = sectResident ? work : anchorForZoneKinds(layout,
+      alleyHome ? ["alley", "residential", "sect_village"]
+        : ["residential", "sect_village", "alley"], npc, "home")
     || roadAnchor(layout, npc, "home") || work;
-  const leisure = anchorForZoneKinds(layout, ["border", "market", "gate"], npc, "leisure")
+  const leisure = sectResident ? work
+    : anchorForZoneKinds(layout, ["border", "market", "gate", "sect_village"], npc, "leisure")
     || roadAnchor(layout, npc, "leisure") || work;
   const nightlife = anchorForZoneKinds(layout, ["alley"], npc, "nightlife")
     || roadAnchor(layout, npc, "nightlife") || leisure;
@@ -282,11 +288,14 @@ export function placeNpcAtSchedule(npc, gameMin = S.gameMin) {
   if (!npc.schedule || npc.dead || !npc.active) return;
   const s = npcScheduleState(npc, gameMin);
   if (!s) return;
-  npc.scheduleActivity = s.activity;
-  if (s.activity === "work" || s.activity === "patrol") return; // 원래 자리/동선 시작점
-  const anchor = npc.schedule.anchors[s.activity];
+  // 궂은 날 거점에 들어서면 여가 NPC는 이미 집/처마 밑에 있다 (docs/weather.md)
+  const activity = shelterActivity(s.activity, s.profile, currentWeatherEffects());
+  npc.scheduleActivity = activity;
+  npc.weatherShelter = activity !== s.activity;
+  if (activity === "work" || activity === "patrol") return; // 원래 자리/동선 시작점
+  const anchor = npc.schedule.anchors[activity];
   if (!anchor) return;
-  const wr = scheduleWanderRadius(npc, s.activity) * 0.55;
+  const wr = scheduleWanderRadius(npc, activity) * 0.55;
   const a = (hashOf(`${npc.id}|place`) % 628) / 100;
   const r = wr * ((hashOf(`${npc.id}|placeR`) % 100) / 100);
   npc.pos.set(anchor.x + Math.cos(a) * r, anchor.y ?? 0, anchor.z + Math.sin(a) * r);

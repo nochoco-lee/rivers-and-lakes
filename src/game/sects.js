@@ -4,12 +4,12 @@
 // 낭인은 문파 본거지의 접선 창구 NPC에게 입문하고, 문파 의뢰로 공헌을
 // 쌓아 지위가 오르며, 지위 따라 대표 무공 전수·시설 할인·NPC 대우가
 // 갈린다. 이탈/파문은 원한을 남기고 낭인으로 돌아간다.
-import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612271447";
-import { S } from "./state.js?v=202612271447";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271447";
-import { toast } from "./ui.js?v=202612271447";
-import { STARTING_INVENTORY } from "./economy.js?v=202612271447";
-import { playSfx } from "./audio.js?v=202612271447";
+import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612271527";
+import { S } from "./state.js?v=202612271527";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612271527";
+import { toast } from "./ui.js?v=202612271527";
+import { STARTING_INVENTORY } from "./economy.js?v=202612271527";
+import { playSfx } from "./audio.js?v=202612271527";
 
 // ---------- 코어 미러 (src/core/sects.ts와 같은 규칙) ----------
 export const emptyAffiliation = () => ({
@@ -209,7 +209,7 @@ export function applyOrigin(originId) {
   const learned = {};
   for (const artId of origin.startArts || [])
     learned[artId] = { xp: 0, source: "origin" };
-  S.martial = { learned, focus: (origin.startArts || [])[0] || null, teacherCd: {} };
+  S.martial = { learned, focus: (origin.startArts || [])[0] || null, teacherCd: {}, permissions: [] };
   S.affiliation = {
     originId: origin.id,
     sectId: origin.sectId,

@@ -1,25 +1,26 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271447";
-import { HORSE_SPEED } from "./data.js?v=202612271447";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271447";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271447";
-import { spawnBrother } from "./hub-chunk.js?v=202612271447";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271447";
-import { toast } from "./ui.js?v=202612271447";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271447";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271447";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271447";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271447";
-import { updateQuestReach } from "./quests.js?v=202612271447";
-import { updateSectAlert } from "./hostility.js?v=202612271447";
-import { updateRoadEvents } from "./road-events.js?v=202612271447";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271447";
-import { saveGame } from "./save.js?v=202612271447";
-import { martialMeditationTick } from "./martial.js?v=202612271447";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271447";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271447";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612271447";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271527";
+import { HORSE_SPEED } from "./data.js?v=202612271527";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271527";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271527";
+import { spawnBrother } from "./hub-chunk.js?v=202612271527";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271527";
+import { toast } from "./ui.js?v=202612271527";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271527";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271527";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271527";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271527";
+import { updateQuestReach } from "./quests.js?v=202612271527";
+import { updateSectAlert } from "./hostility.js?v=202612271527";
+import { updateRoadEvents } from "./road-events.js?v=202612271527";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271527";
+import { saveGame } from "./save.js?v=202612271527";
+import { martialMeditationTick } from "./martial.js?v=202612271527";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271527";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271527";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612271527";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612271527";
 
 export function step(dt) {
   const p = S.player;
@@ -33,6 +34,10 @@ export function step(dt) {
   // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
   const elapsedGameMin = dt * S.timeScale / 60;
   S.gameMin += elapsedGameMin;
+  // 날씨 전진 (docs/weather.md): 만료/기후 구역 변경 시 다시 굴리고 알린다
+  const weatherChanged = updateWeather();
+  if (weatherChanged) toast(WEATHER_ANNOUNCE[weatherChanged], 4200);
+  const wx = currentWeatherEffects();
 
   // 행동불능/내상 타이머
   if (p.downed) { p.downT -= dt; if (p.downT <= 0) recoverPlayer(); }
@@ -79,7 +84,7 @@ export function step(dt) {
     // 급경사도 오르고, 거친 노면 영향도 받지 않는다.
     const t = terrainAt(p.pos.x, p.pos.z, p.pos.y);
     const uphill = t.gx * p.dashDirX + t.gz * p.dashDirZ;
-    const spd = DASH_SPEED * (uphill > 0 ? 1 / (1 + uphill * 0.55) : 1);
+    const spd = DASH_SPEED * wx.dashFactor * (uphill > 0 ? 1 / (1 + uphill * 0.55) : 1);
     applyMove(p.dashDirX * spd * dt, p.dashDirZ * spd * dt, true);
     p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
     p.dashT = Math.max(0, p.dashT - dt);
@@ -89,7 +94,7 @@ export function step(dt) {
     const mlen = Math.hypot(moveWx, moveWz) || 1;
     const uphill = (t.gx * moveWx + t.gz * moveWz) / mlen;
     const wading = !S.horse.mounted && waterAt(p.pos.x, p.pos.z) ? 0.45 : 1; // 물속에서는 느리다
-    const spd = (S.horse.mounted ? HORSE_SPEED : MOVE_SPEED) *
+    const spd = (S.horse.mounted ? HORSE_SPEED : MOVE_SPEED) * wx.moveFactor *
       (p.injuryT > 0 ? 0.6 : 1) * slopeSpeedFactor(uphill, t.rough && !S.horse.mounted) * wading;
     applyMove(moveWx * spd * dt, moveWz * spd * dt, !groundedBefore);
     p.yaw = Math.atan2(moveWx, moveWz);
@@ -194,8 +199,9 @@ export function step(dt) {
   for (let npcIdx = 0; npcIdx < S.npcs.length; npcIdx++) {
     const n = S.npcs[npcIdx];
     const distP = n.pos.distanceTo(p.pos);
-    if (n.mesh.label) n.mesh.label.visible = distP < 38;
-    if (n.active && !n.dead) n.mesh.group.visible = distP < 85;
+    // 날씨 시야: 안개·폭우에서는 이름표와 몸이 더 가까이서야 보인다
+    if (n.mesh.label) n.mesh.label.visible = distP < 38 * Math.max(0.4, wx.visibility);
+    if (n.active && !n.dead) n.mesh.group.visible = distP < 85 * Math.max(0.55, wx.visibility);
     let npcDt = dt;
     if (distP > 55 && n.fleeT <= 0 && !(n.hostileT > 0)) {
       const stride = distP > 110 ? 18 : 6;
@@ -237,7 +243,10 @@ export function step(dt) {
       // 시간대 일과 (schedule.js): 활동이 바뀌면 앵커(집/시전/홍등가/일터)를
       // 향해 실제로 걸어간다. 근무·순찰 시간에는 기존 route 동선을 탄다.
       const sched = n.schedule ? npcScheduleState(n) : null;
-      const activity = sched ? sched.activity : "work";
+      // 비·폭우·눈·황사: 여가/밤나들이 NPC는 처마·집으로 모인다 (동선 영향)
+      const activity = shelterActivity(sched ? sched.activity : "work",
+        sched ? sched.profile : null, wx);
+      n.weatherShelter = activity !== (sched ? sched.activity : "work");
       if (n.scheduleActivity !== activity) {
         n.scheduleActivity = activity;
         n.path = null; n.routePauseT = 0; n.wanderT = 0; n._routeKey = null;
@@ -274,8 +283,8 @@ export function step(dt) {
       } else {
         const anchor = n.schedule ? n.schedule.anchors[activity] : null;
         const center = anchor || n.home;
-        const wr = n.schedule ? scheduleWanderRadius(n, activity)
-          : (n.wanderRadius ?? 2); // 실내 NPC는 0~0.8로 제자리를 지킨다
+        const wr = (n.schedule ? scheduleWanderRadius(n, activity)
+          : (n.wanderRadius ?? 2)) * (wx.shelter ? 0.45 : 1); // 궂은 날엔 처마 밑에 모여 배회 반경 축소
         const distAnchor = Math.hypot(center.x - n.pos.x, center.z - n.pos.z);
         if (distAnchor > Math.max(1.4, wr * 0.6)) {
           // 통근: 앵커까지 이동 (원거리 추상은 아래 이동 처리에서)
@@ -297,6 +306,7 @@ export function step(dt) {
       }
     }
     if (dest) {
+      speed *= wx.npcMoveFactor; // 궂은 날에는 NPC 발걸음도 느려진다
       if (n.fleeT > 0) { // 도망은 직선으로 (길 찾으며 도망치면 어색하다)
         const d = dest.clone().sub(n.pos); d.y = 0;
         if (d.length() > 0.2) {

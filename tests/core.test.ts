@@ -9,6 +9,7 @@ import { BEHAVIOR_RULES, decideBehavior, decideGroupBehavior, personalityFor, pl
 import type { Personality } from "../src/core/behavior.ts";
 import { validateGameSave, saveSummary, parseSaveFile, saveFileName, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
 import { ambientMixFor, canStartAudio, dayFactor, dominantLayer, effectiveMasterGain, footstepIntervalSec, sanitizeAudioSettings, sfxSpec, AUDIO_LAYERS, MASTER_VOLUME_CAP, MAX_AUDIO_VOICES } from "../src/core/audio.ts";
+import { WEATHER_KINDS, advanceWeather, initialWeather, rollWeather, sanitizeWeather, seasonOf, shelterActivity, weatherEffects, weatherLine, weatherRegionKey, weatherRng, weatherWeights } from "../src/core/weather.ts";
 
 test("이동: MOVE 커맨드가 고정 틱만큼 위치를 옮긴다", () => {
   const s = createWorld();
@@ -853,13 +854,13 @@ test("거점 레이아웃 데이터: hub-layouts.json 검증과 3곳 데이터�
   assert.ok(inn.npcs.some((n) => n.role === "bandit"));
   assert.ok(inn.elements.some((e) => e.kind === "inn_building"));
   assert.ok(inn.elements.some((e) => e.kind === "table"));
-  // 화산파: 테라스 3단 + 산길/거친 비탈/완충 비탈이 데이터에 있다 (산 지형 개선)
+  // 화산파: 외곽+핵심 테라스 2단 + 산길/거친 비탈/완충 비탈 (문파 거점 확장)
   const hua = hubLayoutById(data, "huashan")!;
-  assert.equal(hua.elements.filter((e) => e.kind === "terrace").length, 3);
+  assert.equal(hua.elements.filter((e) => e.kind === "terrace").length, 2);
   const ramps = hua.elements.filter((e) => e.kind === "ramp");
-  assert.ok(ramps.filter((e) => e.surface === "path").length >= 3, "산길 3단");
-  assert.ok(ramps.filter((e) => e.surface === "rough").length >= 3, "거친 비탈 3단");
-  assert.ok(ramps.filter((e) => e.surface === "slope").length >= 6, "옆면 완충 비탈");
+  assert.ok(ramps.filter((e) => e.surface === "path").length >= 2, "산길 2단");
+  assert.ok(ramps.filter((e) => e.surface === "rough").length >= 2, "거친 비탈 2단");
+  assert.ok(ramps.filter((e) => e.surface === "slope").length >= 4, "옆면 완충 비탈");
   for (const r of ramps.filter((e) => e.surface === "path"))
     assert.ok(Math.abs(r.h1! - r.h0!) / (r.d ?? 9) <= 0.38, "산길은 완만하다");
   // 깨진 데이터는 명시적으로 실패한다
@@ -2090,8 +2091,11 @@ test("무공: 기본 무학·문파 대표 무공과 밸런스 트레이드오�
       assert.equal(art.balance.learnDifficulty, 1, art.id);
       assert.ok((art.bonusPerStage.attack || 0) <= 3, art.id);
     }
-    if (art.tier === "sect")
-      assert.ok(art.balance.learnDifficulty >= 4, art.id);
+    if (art.tier === "sect") {
+      // 단계가 높을수록 습득이 어렵다 (입문 2~3, 중급 4~5, 상승 5)
+      const minDiff = { intro: 2, mid: 4, advanced: 5 }[art.sectStage as string];
+      assert.ok(art.balance.learnDifficulty >= (minDiff as number), art.id);
+    }
   }
   // 위력/속도 트레이드오프: 매화검법은 빠르고, 나한권은 느린 대신 체력이 붙는다
   assert.ok(byId("huashan_plum_sword").balance.speed >
@@ -2122,6 +2126,151 @@ test("무공: 기본 무학·문파 대표 무공과 밸런스 트레이드오�
   st = gainMartialXp(st, "biyeon_lightness", 350, "manual").state;
   assert.equal(combatSpeedFactor(st.learned, arts), 1.15); // 극의 매화검법
   assert.equal(dashCostFactor(st.learned, arts), 0.85); // 극의 비연경공
+});
+
+test("무공 확장: 문파 15곳 3단계 체계·강호/기연·방향 분포", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { validateMartialArts, DIRECTION_NAMES } =
+    await import("../src/core/martial.ts");
+  const data = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8"));
+  const sects = JSON.parse(readFileSync(
+    new URL("../data/sects.json", import.meta.url), "utf8"));
+  const arts = data.arts;
+  assert.deepEqual(validateMartialArts(data,
+    { sectIds: sects.sects.map((x: { id: string }) => x.id) }), []);
+  assert.ok(arts.length >= 70, `무공 ${arts.length}종`);
+  // 구파일방 8곳+개방+당가 포함 전 문파가 입문/중급/상승 최소 3종
+  for (const sect of sects.sects) {
+    const mine = arts.filter((a: { sect?: string }) => a.sect === sect.id);
+    assert.ok(mine.length >= 3, `${sect.id} 무공 ${mine.length}종`);
+    for (const stage of ["intro", "mid", "advanced"])
+      assert.ok(mine.some((a: { sectStage?: string }) => a.sectStage === stage),
+        `${sect.id} ${stage}`);
+    // 대표 무공은 중급 단계다 (정식제자 해금 유지)
+    const rep = arts.find((a: { id: string }) => a.id === sect.representativeArtId);
+    assert.equal(rep.sectStage, "mid", `${sect.id} 대표 무공 단계`);
+    assert.equal(rep.sect, sect.id);
+  }
+  // 문파 외 무공: 강호 무학·비급 다수 + 기연 + 사파/마교 비문파 무공
+  const jianghu = arts.filter((a: { origin: string }) => a.origin === "jianghu");
+  const fortune = arts.filter((a: { origin: string }) => a.origin === "fortune");
+  assert.ok(jianghu.length >= 20, `강호 무공 ${jianghu.length}종`);
+  assert.ok(fortune.length >= 4, `기연 무공 ${fortune.length}종`);
+  assert.ok(arts.some((a: { faction: string; origin: string }) =>
+    a.faction === "sapa" && a.origin !== "sect"), "사파 강호 무공");
+  assert.ok(arts.some((a: { faction: string; origin: string }) =>
+    a.faction === "magyo" && a.origin !== "sect"), "마교 강호/기연 무공");
+  // 방향성 분포: 다섯 방향 모두 일정 수 이상
+  for (const dir of Object.keys(DIRECTION_NAMES)) {
+    const n = arts.filter((a: { direction: string }) => a.direction === dir).length;
+    assert.ok(n >= 5, `방향 ${dir} ${n}종`);
+  }
+  // 출신 시작 무공은 자기 문파 입문 무공이다
+  for (const origin of sects.origins) {
+    if (!origin.sectId) continue;
+    const start = arts.find((a: { id: string }) => a.id === origin.startArts[0]);
+    assert.equal(start.sect, origin.sectId, `${origin.id} 시작 무공 소속`);
+    assert.equal(start.sectStage, "intro", `${origin.id} 시작 무공 단계`);
+  }
+  // 문파 비급은 서점에 없고 전당포·암시장에서만 돈다 (훔친 비급 경로)
+  const items = JSON.parse(readFileSync(
+    new URL("../data/items.json", import.meta.url), "utf8")).items;
+  for (const art of arts.filter((a: { origin: string }) => a.origin === "sect")) {
+    const manual = items.find((it: { id: string }) => it.id === art.manualItem);
+    assert.ok(!manual.shops.includes("book"), `${art.id} 비급이 서점에 있다`);
+  }
+});
+
+test("무공 자격: 소속·지위·하위 단계·전수 허락·훔쳐 배우기·발각 대가", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { learnEligibility, permissionEligibility, exposureConsequence,
+    gainMartialXp, emptyMartial, sanitizeMartial } =
+    await import("../src/core/martial.ts");
+  const arts = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8")).arts;
+  const byId = (id: string) => arts.find((a: { id: string }) => a.id === id);
+  const plum = byId("huashan_plum_sword"); // 화산 중급
+  const bloom = byId("huashan_plum_bloom"); // 화산 상승
+  // 무당파가 화산검법을 스승에게 배우려 하면 거부, 비급이면 훔쳐 배움
+  assert.equal(learnEligibility(plum, { sectId: "wudang", rank: 3,
+    learned: { huashan_wildgoose_sword: { xp: 0 } }, via: "teacher" }).ok, false);
+  const stolen = learnEligibility(plum, { sectId: "wudang", rank: 3,
+    learned: {}, via: "manual" });
+  assert.equal(stolen.ok, true); assert.equal(stolen.stolen, true);
+  // 화산 소속이어도 지위·하위 단계가 모자라면 전수 거부, 비급은 규율 위반
+  assert.equal(learnEligibility(plum, { sectId: "huashan", rank: 0,
+    learned: { huashan_wildgoose_sword: { xp: 0 } }, via: "teacher" }).ok, false);
+  assert.equal(learnEligibility(plum, { sectId: "huashan", rank: 1,
+    learned: {}, via: "teacher" }).ok, false); // 하위 단계 없음
+  assert.equal(learnEligibility(plum, { sectId: "huashan", rank: 1,
+    learned: { huashan_wildgoose_sword: { xp: 0 } }, via: "teacher" }).ok, true);
+  assert.equal(learnEligibility(bloom, { sectId: "huashan", rank: 2,
+    learned: { huashan_plum_sword: { xp: 0 } }, via: "teacher" }).ok, true);
+  // 강호 무공은 누구나 정당하게
+  assert.equal(learnEligibility(byId("jianghu_tiger_sword"),
+    { sectId: "wudang", rank: 0, learned: {}, via: "manual" }).stolen, false);
+  // 전수 허락: 입문만, 평판 문턱, 원수 진영·원한 거부
+  const intro = byId("huashan_wildgoose_sword");
+  assert.equal(permissionEligibility(intro, { playerFaction: "nangin",
+    standing: 60, sectGrudge: 0, sectId: null }).ok, true);
+  assert.equal(permissionEligibility(intro, { playerFaction: "nangin",
+    standing: 10, sectGrudge: 0, sectId: null }).ok, false);
+  assert.equal(permissionEligibility(plum, { playerFaction: "jeongpa",
+    standing: 90, sectGrudge: 0, sectId: null }).ok, false); // 중급은 허락 불가
+  assert.equal(permissionEligibility(intro, { playerFaction: "magyo",
+    standing: 60, sectGrudge: 0, sectId: "magyo" }).ok, false);
+  // 허락받은 무공은 정당하게 배운다
+  const permitted = learnEligibility(intro, { sectId: null, rank: 0,
+    learned: {}, permissions: [intro.id], via: "teacher" });
+  assert.equal(permitted.ok, true); assert.equal(permitted.permission, true);
+  assert.equal(permitted.stolen, false);
+  // 발각 대가: 단계 비례, 타 문파 소속이면 파문+추격, 낭인은 추격만
+  const consMember = exposureConsequence(plum, { playerSectId: "wudang" });
+  assert.equal(consMember.expel, true); assert.equal(consMember.pursuit, true);
+  assert.ok(consMember.sectGrudge >= 25, "추격 구간 원한");
+  assert.ok(consMember.standingLoss > 0);
+  const consNangin = exposureConsequence(intro, { playerSectId: null });
+  assert.equal(consNangin.expel, false);
+  assert.ok(exposureConsequence(bloom, { playerSectId: null }).sectGrudge >
+    consNangin.sectGrudge, "상승 무공 대가가 더 크다");
+  assert.equal(exposureConsequence(bloom,
+    { playerSectId: "huashan" }).expel, true); // 자기 문파 상승 몰래 익힘도 파문
+  // 훔쳐 배운 기록은 숙련 상승·세이브 왕복에도 남는다
+  let st = gainMartialXp(emptyMartial(), plum.id, 0, "manual",
+    { stolen: true }).state;
+  st = gainMartialXp(st, plum.id, 100, "combat").state;
+  assert.equal(st.learned[plum.id].stolen, true);
+  const cleaned = sanitizeMartial(JSON.parse(JSON.stringify(
+    { ...st, permissions: [intro.id, "ghost"] })), arts.map((a: { id: string }) => a.id));
+  assert.equal(cleaned.learned[plum.id].stolen, true);
+  assert.deepEqual(cleaned.permissions, [intro.id]);
+  // 구버전 세이브(permissions 없음) 호환
+  assert.deepEqual(sanitizeMartial({ learned: {}, focus: null }).permissions, []);
+});
+
+test("무공 방향성: 대인/광역/방어/독암기 상성 판정", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { directionFactors } = await import("../src/core/martial.ts");
+  const arts = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8")).arts;
+  const none = directionFactors({}, arts, 1);
+  assert.deepEqual(none, { damageFactor: 1, splashFactor: 0,
+    defenseFactor: 1, hiddenFactor: 1 });
+  // 대인 극의: 1명 상대 피해 증가, 무리전에서는 보너스 없음
+  const duel = { huashan_plum_sword: { xp: 350 } };
+  assert.ok(directionFactors(duel, arts, 1).damageFactor > 1.1);
+  assert.equal(directionFactors(duel, arts, 3).damageFactor, 1);
+  // 광역 극의: 무리전 피해+스플래시, 1명 상대는 보너스 없음
+  const area = { huashan_plum_bloom: { xp: 350 } };
+  assert.ok(directionFactors(area, arts, 3).damageFactor > 1);
+  assert.ok(directionFactors(area, arts, 3).splashFactor > 0.4);
+  assert.equal(directionFactors(area, arts, 1).damageFactor, 1);
+  // 방어·독암기
+  assert.ok(directionFactors({ shaolin_arhat_fist: { xp: 350 } },
+    arts, 1).defenseFactor < 0.9);
+  assert.ok(directionFactors({ dangga_rain: { xp: 350 } },
+    arts, 1).hiddenFactor > 1.15);
 });
 
 test("일과: 직업별 시간대 활동이 갈린다 (상인 귀가·홍등가 밤·순찰 밤에도)", async () => {
@@ -2630,4 +2779,275 @@ test("소리: 효과음 스펙 상한과 발걸음 간격", () => {
   assert.equal(footstepIntervalSec(0), Infinity, "멈추면 발걸음 없음");
   assert.ok(footstepIntervalSec(5.5) < footstepIntervalSec(2), "빠르면 잦다");
   assert.ok(footstepIntervalSec(14, true) >= 0.16, "기마도 하한 유지");
+});
+
+import { zoneKindAccessTier, sectAccessDecision, permitDecision, makePermit,
+  permitActive, sanitizeSectVisits, intrusionStage, VISIT_PURPOSES }
+  from "../src/core/sect-access.ts";
+
+test("문파 출입: 마을 공개, 외곽은 허락, 핵심은 소속원만", () => {
+  assert.equal(zoneKindAccessTier("sect_village"), "public");
+  assert.equal(zoneKindAccessTier("sect_path"), "public");
+  assert.equal(zoneKindAccessTier("sect_outer"), "guest");
+  assert.equal(zoneKindAccessTier("sect_core"), "core");
+  const base = { hubFaction: "jeongpa" as const, disguised: false, sectGrudge: 0 };
+  // 소속 문파원은 핵심까지 자유 출입
+  assert.equal(sectAccessDecision({ ...base, playerFaction: "jeongpa",
+    isMember: true, tier: "core", hasPermit: false }).allowed, true);
+  // 같은 정파 다른 문파: 허락 없이는 외곽도 못 들어가고, 허락받아도 핵심은 제한
+  const allyNoPermit = sectAccessDecision({ ...base, playerFaction: "jeongpa",
+    isMember: false, tier: "guest", hasPermit: false });
+  assert.equal(allyNoPermit.allowed, false);
+  assert.equal(allyNoPermit.requiredAction, "ask_gate");
+  assert.equal(allyNoPermit.relation, "same_faction");
+  assert.equal(sectAccessDecision({ ...base, playerFaction: "jeongpa",
+    isMember: false, tier: "guest", hasPermit: true }).allowed, true);
+  const allyCore = sectAccessDecision({ ...base, playerFaction: "jeongpa",
+    isMember: false, tier: "core", hasPermit: true });
+  assert.equal(allyCore.allowed, false);
+  assert.equal(allyCore.requiredAction, "member_only");
+  // 낭인도 허락받으면 외곽까지, 마을은 누구나
+  assert.equal(sectAccessDecision({ ...base, playerFaction: "nangin",
+    isMember: false, tier: "public", hasPermit: false }).allowed, true);
+  assert.equal(sectAccessDecision({ ...base, playerFaction: "nangin",
+    isMember: false, tier: "guest", hasPermit: true }).allowed, true);
+  // 원수 진영(마교인)은 허락이 있어도 무효, 위장 중이면 낭인 취급
+  assert.equal(sectAccessDecision({ ...base, playerFaction: "magyo",
+    isMember: false, tier: "guest", hasPermit: true }).allowed, false);
+  assert.equal(sectAccessDecision({ ...base, playerFaction: "magyo",
+    isMember: false, tier: "guest", hasPermit: true, disguised: true }).allowed, true);
+  // 원한이 쌓이면 허락이 있어도 막힌다
+  assert.equal(sectAccessDecision({ ...base, playerFaction: "jeongpa",
+    isMember: false, tier: "guest", hasPermit: true, sectGrudge: 30 }).allowed, false);
+});
+
+test("문파 출입 허락: 같은 정파는 허락, 긴장 진영은 신용, 원수는 거부", () => {
+  const base = { hubFaction: "jeongpa" as const, isMember: false, disguised: false,
+    sectGrudge: 0, standing: 15, credit: 20, knownCriminal: false, alliedGrudge: 0 };
+  for (const purpose of ["quest", "teaching", "sightseeing", "join"] as const) {
+    const d = permitDecision({ ...base, playerFaction: "jeongpa", purpose });
+    assert.equal(d.granted, true, `같은 정파 ${purpose} 허락`);
+    assert.equal(d.durationMin, VISIT_PURPOSES[purpose].durationMin);
+  }
+  assert.equal(permitDecision({ ...base, playerFaction: "nangin",
+    purpose: "quest" }).granted, true, "낭인 의뢰 허락");
+  assert.equal(permitDecision({ ...base, playerFaction: "nangin", standing: -60,
+    purpose: "quest" }).granted, false, "악명 낭인 거부");
+  assert.equal(permitDecision({ ...base, playerFaction: "nangin", standing: -5,
+    purpose: "teaching" }).granted, false, "전수 청하기는 평판 필요");
+  // 사파가 정파 문파에: 신용 35+면 손님, 낮으면 거부
+  assert.equal(permitDecision({ ...base, playerFaction: "sapa", credit: 40,
+    purpose: "quest" }).granted, true);
+  assert.equal(permitDecision({ ...base, playerFaction: "sapa", credit: 10,
+    purpose: "quest" }).granted, false);
+  // 마교인은 거부, 원한·소문·알려진 범죄도 거부
+  assert.equal(permitDecision({ ...base, playerFaction: "magyo",
+    purpose: "quest" }).granted, false);
+  assert.equal(permitDecision({ ...base, playerFaction: "jeongpa", sectGrudge: 30,
+    purpose: "quest" }).granted, false);
+  assert.equal(permitDecision({ ...base, playerFaction: "jeongpa", alliedGrudge: 70,
+    purpose: "quest" }).granted, false);
+  assert.equal(permitDecision({ ...base, playerFaction: "jeongpa",
+    knownCriminal: true, standing: -40, purpose: "quest" }).granted, false);
+  // 허락 시간 제한과 세이브 정리
+  const permit = makePermit("huashan", "sightseeing", 1000);
+  assert.equal(permitActive(permit, "huashan", 1000 + 359), true);
+  assert.equal(permitActive(permit, "huashan", 1000 + 360), false, "6시간 후 만료");
+  assert.equal(permitActive(permit, "wudang", 1000), false, "다른 문파 허락 아님");
+  const cleaned = sanitizeSectVisits({ huashan: permit, wudang: { purpose: "x" },
+    nowhere: permit, emei: "깨짐" }, ["huashan", "wudang", "emei"]);
+  assert.deepEqual(Object.keys(cleaned), ["huashan"]);
+  assert.deepEqual(sanitizeSectVisits(undefined), {});
+  // 무단 진입 격상: 외곽 12초, 핵심 6초 유예 후 적대
+  assert.equal(intrusionStage({ tier: "guest", allowed: false, secondsInside: 3 }), 2);
+  assert.equal(intrusionStage({ tier: "guest", allowed: false, secondsInside: 12 }), 3);
+  assert.equal(intrusionStage({ tier: "core", allowed: false, secondsInside: 6 }), 3);
+  assert.equal(intrusionStage({ tier: "core", allowed: true, secondsInside: 99 }), 0);
+});
+
+test("문파 거점 확장: 8개 산악 문파 마을+산문+외곽+핵심 구성", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { isOpenBuilding, zoneAt } = await import("../src/core/hub-layout.ts");
+  const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+  const sectIds = ["shaolin", "wudang", "huashan", "emei", "kunlun",
+    "kongtong", "qingcheng", "diancang"];
+  for (const id of sectIds) {
+    const layout = hubLayoutById(data, id)!;
+    assert.ok(layout, `${id} 레이아웃`);
+    const w = layout.bounds.maxX - layout.bounds.minX;
+    const d = layout.bounds.maxZ - layout.bounds.minZ;
+    assert.ok(w >= 120 && d >= 160, `${id} 규모 ${w}x${d} (기존 58x58의 ${(w * d / (58 * 58)).toFixed(1)}배)`);
+    assert.equal(hubArrivalRadius(id), 88, `${id} 도착 반경`);
+    const kinds = new Set((layout.zones || []).map((z) => z.kind));
+    for (const k of ["sect_village", "sect_path", "sect_outer", "sect_core"])
+      assert.ok(kinds.has(k), `${id} 구역 ${k}`);
+    // 구역 판정: 마을(남) 공개 → 외곽 → 핵심(북)
+    assert.equal(zoneAt(layout, 0, 66)?.kind, "sect_village");
+    assert.equal(zoneAt(layout, 0, 29)?.kind, "sect_path");
+    assert.equal(zoneAt(layout, 0, -18)?.kind, "sect_outer");
+    assert.equal(zoneAt(layout, 0, -61)?.kind, "sect_core");
+    const halls = layout.elements.filter((e) => e.kind === "hall");
+    assert.ok(halls.length >= 28, `${id} 건물 ${halls.length}채`);
+    assert.ok(halls.filter((e) => isOpenBuilding(e)).length >= 20, `${id} 열린 건물`);
+    assert.ok(layout.npcs.length >= 36, `${id} NPC ${layout.npcs.length}명`);
+    assert.ok(layout.npcs.filter((n) => n.job === "guard").length >= 2,
+      `${id} 산문지기`);
+    // 초보 성장 구성: 마을 객잔·약방·상점 + 외곽 식당·약방 + 연무장
+    const jobs = new Set(layout.npcs.map((n) => n.job));
+    for (const job of ["innkeeper", "waiter", "pharmacist", "smith", "merchant",
+      "resident", "martial", "guard", "station_keeper"])
+      assert.ok(jobs.has(job), `${id} 직업 ${job}`);
+    assert.ok(layout.elements.some((e) => e.kind === "arena"), `${id} 연무장`);
+    assert.ok(layout.elements.some((e) => e.kind === "gate"), `${id} 산문`);
+    // 마을 NPC가 실제로 마을 구역에, 핵심 NPC가 핵심 구역에 있다
+    assert.ok(layout.npcs.some((n) => n.zone === "village" && n.job === "innkeeper"));
+    assert.ok(layout.npcs.some((n) => n.zone === "core" && n.role === "martial"));
+  }
+});
+
+test("세이브: 산문 출입 허락 포함·구버전 호환", () => {
+  const base = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 600, faction: "nangin",
+    locationId: "huashan", gameMin: 600, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 66 }, yaw: 0, hp: 100, maxHp: 100, energy: 100,
+      gold: 30, standing: 15, credit: 20, heat: 0, disguised: false,
+      accusationCount: 0, injuryT: 0, satietyUntil: 0, drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null, quests: {},
+    cityQuests: {}, questCooldowns: {}, questSeed: 1, visited: [], npcPersist: {},
+    innPersist: null, roadEvents: [], roadEventSeq: 0, eventSeq: 0,
+    sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(base).ok, true, "구버전(sectVisits 없음) 통과");
+  assert.equal(validateGameSave({ ...base, sectVisits: {
+    huashan: makePermit("huashan", "quest", 600) } }).ok, true);
+  assert.equal(validateGameSave({ ...base, sectVisits: {
+    huashan: { purpose: 3, grantedAtGameMin: "x" } } }).ok, false);
+  assert.equal(validateGameSave({ ...base, sectVisits: [] }).ok, false);
+});
+
+test("날씨: 지역·계절 기후가 가중치를 가른다 (강남 비/남만 폭우/북해 눈/서역 황사)", () => {
+  const spring = 540; // 1일차 봄 아침
+  const gangnam = weatherWeights({ terrain: "water", lat: 30.3, hour: 10 }, spring);
+  const plain = weatherWeights({ terrain: "plain", lat: 34.7, hour: 10 }, spring);
+  assert.ok(gangnam.rain > plain.rain && gangnam.fog > plain.fog, "강남 수향은 비·안개가 잦다");
+  const jungle = weatherWeights({ terrain: "jungle", lat: 22.5, hour: 15 }, spring);
+  assert.ok(jungle.rain > gangnam.rain && jungle.storm > gangnam.storm, "남만 밀림은 폭우");
+  assert.equal(jungle.snow, 0, "남쪽 밀림에는 눈이 오지 않는다");
+  const bukhae = weatherWeights({ terrain: "snow", lat: 47, hour: 10 }, spring);
+  assert.ok(bukhae.snow > bukhae.clear, "북해 설원은 눈이 지배적");
+  const desert = weatherWeights({ terrain: "desert", lat: 38.5, hour: 10 }, spring);
+  assert.ok(desert.dust > desert.rain * 5 && desert.clear > desert.dust, "서역은 맑음+황사");
+  // 계절: 여름 폭우 > 겨울 폭우, 겨울 북쪽 눈 > 봄 눈
+  const summer = 90 * 1440 + 15 * 60, winter = 270 * 1440 + 600;
+  assert.ok(weatherWeights({ terrain: "plain", lat: 34, hour: 15 }, summer).storm >
+    weatherWeights({ terrain: "plain", lat: 34, hour: 15 }, winter).storm, "여름 소나기·폭우");
+  assert.ok(weatherWeights({ terrain: "plain", lat: 40, hour: 10 }, winter).snow >
+    weatherWeights({ terrain: "plain", lat: 40, hour: 10 }, spring).snow, "겨울 북쪽 눈");
+  assert.equal(weatherWeights({ terrain: "plain", lat: 30, hour: 10 }, summer).snow <
+    weatherWeights({ terrain: "plain", lat: 30, hour: 10 }, winter).snow, true);
+  // 새벽 안개·산 위 안개
+  assert.ok(weatherWeights({ terrain: "mountain", lat: 34, hour: 6, elevation: 12 }, spring).fog >
+    weatherWeights({ terrain: "plain", lat: 34, hour: 12 }, spring).fog, "새벽 산 안개");
+  assert.equal(seasonOf(0).name, "봄");
+  assert.equal(seasonOf(90 * 1440).name, "여름");
+  assert.equal(seasonOf(270 * 1440).name, "겨울");
+  assert.equal(seasonOf(360 * 1440).name, "봄", "360일 주기");
+});
+
+test("날씨: 전이는 결정적이고 만료·기후 구역 변경에서 다시 굴린다", () => {
+  const input = { terrain: "water", lat: 30.3, hour: 10 };
+  const first = initialWeather(input, 540, 42);
+  assert.ok(first.kind === "clear" || first.kind === "cloudy", "첫날 아침은 맑음/흐림");
+  assert.deepEqual(initialWeather(input, 540, 42), first, "같은 시드 같은 하늘");
+  // 만료 전에는 그대로, 만료되면 새 구간이 잡힌다
+  const before = advanceWeather(first, input, first.untilGameMin - 1);
+  assert.equal(before.changed, false);
+  assert.equal(before.state, first);
+  const after = advanceWeather(first, input, first.untilGameMin + 1);
+  assert.ok(after.state.untilGameMin > first.untilGameMin, "새 날씨 구간");
+  assert.equal(after.state.seed, first.seed + 1);
+  assert.deepEqual(advanceWeather(first, input, first.untilGameMin + 1), after,
+    "전이도 결정적 (세이브/로드 재현)");
+  // 기후 구역을 넘으면 맞지 않는 날씨(밀림의 눈)는 반드시 바뀐다
+  const snowy = { kind: "snow" as const, intensity: 0.8, sinceGameMin: 540,
+    untilGameMin: 540 + 600, seed: 7, regionKey: weatherRegionKey({ terrain: "snow", lat: 47 }) };
+  const moved = advanceWeather(snowy, { terrain: "jungle", lat: 22.5, hour: 10 }, 600);
+  assert.notEqual(moved.state.kind, "snow", "밀림에서는 눈이 그친다");
+  assert.equal(moved.state.regionKey, weatherRegionKey({ terrain: "jungle", lat: 22.5 }));
+  // 굴림 분포: 강남에서는 비 계열이 평원보다 자주 나온다 (시드 고정 표본)
+  const count = (inp: object) => {
+    let wet = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const r = rollWeather("cloudy", inp, 540, weatherRng(seed * 7919));
+      if (r.kind === "rain" || r.kind === "storm") wet++;
+      assert.ok(WEATHER_KINDS.includes(r.kind));
+      assert.ok(r.intensity >= 0.3 && r.intensity <= 1 && r.durationMin >= 60);
+    }
+    return wet;
+  };
+  assert.ok(count({ terrain: "water", lat: 30.3, hour: 10 }) >
+    count({ terrain: "desert", lat: 38.5, hour: 10 }) + 40, "지역별 강수 빈도 차이");
+});
+
+test("날씨: 영향이 시야·이동·소문·NPC 동선 네 축에 닿는다", () => {
+  const clear = weatherEffects("clear", 0.5);
+  const rain = weatherEffects("rain", 0.9);
+  const storm = weatherEffects("storm", 1);
+  const fog = weatherEffects("fog", 0.9);
+  const snow = weatherEffects("snow", 0.9);
+  assert.ok(fog.visibility < storm.visibility && storm.visibility < rain.visibility &&
+    rain.visibility < clear.visibility, "시야: 안개<폭우<비<맑음");
+  assert.ok(fog.fogDensityFactor > rain.fogDensityFactor, "안개 밀도");
+  assert.ok(snow.moveFactor < rain.moveFactor && rain.moveFactor < 1, "이동: 눈길이 가장 느리다");
+  assert.ok(storm.dashFactor > storm.moveFactor, "경공은 덜 받는다");
+  assert.ok(storm.rumorRangeFactor < rain.rumorRangeFactor &&
+    storm.rumorProbFactor < clear.rumorProbFactor, "소문 전파 감쇠");
+  assert.ok(fog.witnessFactor < rain.witnessFactor, "목격 범위 감쇠");
+  assert.ok(rain.lanternFactor > 1.2 && storm.sunFactor < 0.45, "등롱 상향·태양 감쇠");
+  assert.equal(rain.precip, "rain"); assert.equal(snow.precip, "snow");
+  assert.equal(clear.precip, "none");
+  // NPC 동선: 궂은 날 여가/밤나들이는 집으로, 밤 직업은 그대로
+  assert.equal(shelterActivity("leisure", "resident", rain), "home");
+  assert.equal(shelterActivity("nightlife", "resident_night", storm), "home");
+  assert.equal(shelterActivity("nightlife", "sapa", storm), "nightlife");
+  assert.equal(shelterActivity("work", "merchant", storm), "work");
+  assert.equal(shelterActivity("leisure", "resident", clear), "leisure");
+  assert.equal(weatherEffects("rain", 0.3).shelter, false, "약한 비는 동선을 안 바꾼다");
+});
+
+test("날씨: 소리 연동(빗소리·지붕·천둥)과 세이브 호환", () => {
+  const dry = ambientMixFor({ locationKind: "city", zoneKind: "border", hour: 10, npcNear: 18 });
+  const wet = ambientMixFor({ locationKind: "city", zoneKind: "border", hour: 10, npcNear: 18,
+    weatherKind: "rain", weatherIntensity: 0.9 });
+  assert.equal(dry.rain, 0);
+  assert.ok(wet.rain > 0.7 && wet.market < dry.market && wet.birds < dry.birds,
+    "비 오면 빗소리 주인공, 시장·새소리 감쇠");
+  const innRain = ambientMixFor({ locationKind: "city", facility: "inn", hour: 21,
+    weatherKind: "storm", weatherIntensity: 1 });
+  const innDry = ambientMixFor({ locationKind: "city", facility: "inn", hour: 21 });
+  assert.ok(innRain.rain > 0.3 && innRain.rain < wet.rain, "실내는 지붕 빗소리");
+  assert.ok(innRain.inn >= innDry.inn, "비를 피해 객잔이 붐빈다");
+  assert.ok(sfxSpec("thunder") && sfxSpec("thunder")!.durationSec > 1.5, "천둥 스펙");
+  // 세이브: weather 없음(구버전) 통과, 있으면 모양 검증, 깨진 값은 sanitize에서 탈락
+  const base = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 600, faction: "nangin",
+    locationId: "hangzhou", gameMin: 600, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100, energy: 100,
+      gold: 30, standing: 15, credit: 20, heat: 0, disguised: false,
+      accusationCount: 0, injuryT: 0, satietyUntil: 0, drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null, quests: {},
+    cityQuests: {}, questCooldowns: {}, questSeed: 1, visited: [], npcPersist: {},
+    innPersist: null, roadEvents: [], roadEventSeq: 0, eventSeq: 0,
+    sectGrudges: {}, factionGrudges: {},
+  };
+  const w = initialWeather({ terrain: "water", lat: 30.3 }, 600, 5);
+  assert.equal(validateGameSave(base).ok, true, "구버전(weather 없음) 통과");
+  assert.equal(validateGameSave({ ...base, weather: w }).ok, true);
+  assert.equal(validateGameSave({ ...base, weather: { kind: 3 } }).ok, false);
+  assert.deepEqual(sanitizeWeather(w), w);
+  assert.equal(sanitizeWeather({ ...w, kind: "hail" }), null, "모르는 날씨는 탈락");
+  assert.equal(sanitizeWeather(null), null);
+  assert.ok(weatherLine(w, 600).includes("봄"), "HUD 날씨+계절");
 });

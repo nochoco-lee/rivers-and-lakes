@@ -176,6 +176,11 @@ const roadsideMod = await import(`../src/game/roadside-inn.js${q}`);
 const coreRoadside = await import("../src/core/roadside-inn.ts");
 const audioMod = await import(`../src/game/audio.js${q}`);
 const coreAudio = await import("../src/core/audio.ts");
+const sectAccessMod = await import(`../src/game/sect-access.js${q}`);
+const coreSectAccess = await import("../src/core/sect-access.ts");
+const weatherMod = await import(`../src/game/weather.js${q}`);
+const coreWeather = await import("../src/core/weather.ts");
+const weatherFxMod = await import(`../src/game/weather-fx.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -196,6 +201,9 @@ function talkTo(id, optionSubstr) {
 console.log(`[harness-city] fetch=${noFetch ? "disabled(폴백)" : "local"}`);
 loadLocation("hangzhou", "travel");
 S.started = true;
+// 날씨 전이가 기존 체크(인구·이동·소문)를 흔들지 않게 맑음으로 고정한다.
+// 날씨 자체의 전이·영향은 마지막 날씨 체크에서 강제 날씨로 검증한다.
+weatherMod.forceWeather("clear", 0.5, 100000);
 await tick();
 
 check("항주 10배 로딩: bounds 280x275 / NPC 110+ / 열린 건물 75+ / 퀘스트 풀", () => {
@@ -598,14 +606,14 @@ check("문파 적대: 마교인이 정파 문파(화산)에 들어가면 발견 
   S.faction = "magyo"; S.player.standing = -20; S.player.disguised = false;
   S.sectGrudges = {}; S.factionGrudges = {};
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 0.35, 18.8); // 산문 근처
+  S.player.pos.set(0, 5.14, -18); // 산문 안 외곽(연무장)
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 3, `발견 즉시 적대여야 함 (stage=${S.sectAlert.stage})`);
   assert.ok(S.npcs.some((n) => n.hostileT > 0), "제자가 공격 태세");
-  // 위장하면 경계까지만 가라앉고, 위장을 풀면 그 자리에서 다시 적대
+  // 위장하면 낭인 취급이라 무단 진입 경고까지만, 위장을 풀면 즉시 적대
   S.player.disguised = true;
   for (let i = 0; i < 30 * 7; i++) step(1 / 30);
-  assert.equal(S.sectAlert.stage, 1, `위장 시 경계 (stage=${S.sectAlert.stage})`);
+  assert.equal(S.sectAlert.stage, 2, `위장 시 무단 진입 경고 (stage=${S.sectAlert.stage})`);
   S.player.disguised = false;
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 3, "위장 풀리면 즉시 적대");
@@ -613,8 +621,10 @@ check("문파 적대: 마교인이 정파 문파(화산)에 들어가면 발견 
 
 check("문파 적대: 자기 문파는 환영(평온), 정파인이 마교 본산은 즉시 적대", () => {
   S.faction = "jeongpa"; S.player.standing = 30;
+  S.affiliation = { originId: "origin_huashan", sectId: "huashan",
+    contribution: 10, joinedAtGameMin: 0, former: [] };
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 9.14, -19.6);
+  S.player.pos.set(0, 10.14, -58); // 핵심 구역도 소속원은 자유 출입
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 0, "자기 문파 평온");
   loadLocation("magyo_hq", "travel");
@@ -640,7 +650,7 @@ check("문파 적대: 문파 내 목격 살인 → 전체 적대 + 장로 등장
   assert.ok((S.factionGrudges.jeongpa || 0) > 0, "정파 전체로 소문 원한");
   // 다른 정파 문파에서도 경계가 오른다
   loadLocation("wudang", "travel");
-  S.player.pos.set(0, 0.35, 18.8);
+  S.player.pos.set(0, 0, 66); // 산 아래 마을에서도 소문 경계는 오른다
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.ok(S.sectAlert.stage >= 1, `타 문파 경계 (stage=${S.sectAlert.stage})`);
   S.sectGrudges = {}; S.factionGrudges = {};
@@ -693,45 +703,180 @@ check("HUD 정리: 압축 칩·접이식 상세·경계 칩", () => {
   const panel = html.slice(html.indexOf('id="detailPanel"'), html.indexOf('id="questLine"'));
   assert.ok(panel.includes('id="speedPanel"') && panel.includes('id="help"'));
   S.faction = "magyo"; loadLocation("huashan", "travel");
-  S.player.pos.set(0, 0.35, 18.8);
+  S.player.pos.set(0, 5.14, -18);
   for (let i = 0; i < 30; i++) step(1 / 30);
   uiMod.updateHud();
   assert.notEqual(elements.get("alertChip").style.display, "none", "적대 칩 표시");
   assert.ok(elements.get("alertChip").textContent.includes("적대"));
 });
 
-check("산 지형: 산길로 걸어 정상까지, 길 밖은 느리다", () => {
+check("문파 거점 확장+산문 허락: 마을 공개·외곽 허락·핵심 소속원만·만료·세이브", () => {
+  // 코어/게임 패리티
+  const accessInput = { playerFaction: "jeongpa", hubFaction: "jeongpa",
+    isMember: false, tier: "guest", hasPermit: false, disguised: false, sectGrudge: 0 };
+  assert.deepEqual(sectAccessMod.sectAccessDecision(accessInput),
+    coreSectAccess.sectAccessDecision(accessInput));
+  const permitInput = { ...accessInput, purpose: "quest", standing: 15, credit: 20,
+    knownCriminal: false, alliedGrudge: 0 };
+  assert.deepEqual(sectAccessMod.permitDecision(permitInput),
+    coreSectAccess.permitDecision(permitInput));
+  assert.deepEqual(sectAccessMod.sanitizeSectVisits({ huashan: { purpose: "quest",
+    grantedAtGameMin: 0, expiresAtGameMin: 1440 }, x: 1 }, ["huashan"]),
+    coreSectAccess.sanitizeSectVisits({ huashan: { purpose: "quest",
+      grantedAtGameMin: 0, expiresAtGameMin: 1440 }, x: 1 }, ["huashan"]));
+
+  // 8개 산악 문파 규모·구성 (화산·무당·소림 대표 확인 + 전 문파 로딩)
+  for (const id of ["shaolin", "wudang", "huashan", "emei", "kunlun",
+      "kongtong", "qingcheng", "diancang"]) {
+    const layout = hubLayoutOf(id);
+    assert.ok(layout && layout.bounds.maxX - layout.bounds.minX >= 120 &&
+      layout.bounds.maxZ - layout.bounds.minZ >= 160, `${id} 규모`);
+    assert.equal(hubArrivalRadius(id), 88);
+    loadLocation(id, "travel");
+    assert.ok(S.npcs.length >= 36, `${id} NPC ${S.npcs.length}`);
+    assert.ok(S.openBuildings.length >= 20, `${id} 열린 건물 ${S.openBuildings.length}`);
+    assert.ok(S.npcs.some((n) => n.job === "guard"), `${id} 산문지기`);
+    assert.ok(S.npcs.some((n) => n.job === "innkeeper" && n.zone === "village"),
+      `${id} 마을 객잔`);
+  }
+  console.log(`    sect hubs=8 npcs=${S.npcs.length} open=${S.openBuildings.length}`);
+
+  // 낭인: 마을은 평온, 허락 없이 외곽 진입하면 경고, 물러나면 가라앉는다
+  S.faction = "nangin"; S.player.standing = 15; S.player.credit = 20;
+  S.player.disguised = false; S.player.hp = 100; S.player.gold = 200;
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  S.sectGrudges = {}; S.factionGrudges = {}; S.sectVisits = {}; S.npcPersist = {};
+  S.gameMin = 600;
+  loadLocation("huashan", "travel");
+  S.player.pos.set(0, 0, 66); // 화음촌
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "마을은 공개·평온");
+  assert.equal(zoneKindAt(0, 66), "sect_village");
+  // 마을 상점·식사·의뢰로 초보 성장 가능
+  const innkeeper = npc("huashan_innkeeper");
+  assert.ok(economyMod.shopContextForNpc(innkeeper), "마을 객잔 상점");
+  let questOffers = 0;
+  for (let period = 0; period < 24; period++) {
+    S.gameMin = period * quests.QUEST_REFRESH_GAME_MIN + 540;
+    questOffers += quests.questDefsHere().length;
+  }
+  assert.ok(questOffers > 0, `거점 내 의뢰 풀 ${questOffers}건`);
+  S.gameMin = 600;
+  S.player.pos.set(0, 5.14, -18); // 허락 없이 연무장(외곽) 진입
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, `무단 진입 경고 stage=${S.sectAlert.stage}`);
+  S.player.pos.set(0, 0, 66); // 마을로 물러남
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.ok(S.sectAlert.stage <= 1, `물러나면 가라앉음 stage=${S.sectAlert.stage}`);
+
+  // 산문지기에게 목적별 허락을 받으면 외곽은 평온, 핵심은 여전히 제한
+  const guard = npc("huashan_guard1");
+  S.player.pos.set(guard.pos.x + 1.2, guard.pos.y, guard.pos.z);
+  tryInteract();
+  clickMenuOption("산문 출입 허락 청하기 — 의뢰·용무");
+  assert.ok(S.sectVisits.huashan, "허락 기록");
+  assert.equal(S.sectVisits.huashan.purpose, "quest");
+  S.player.pos.set(0, 5.14, -18);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "허락받은 손님 외곽 평온");
+  S.player.pos.set(0, 10.14, -58); // 핵심 구역
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, "손님 핵심 구역 제한 경고");
+  S.player.pos.set(0, 5.14, -18);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.ok(S.sectAlert.stage <= 1, "외곽으로 물러나면 가라앉음");
+  // 허락 만료 후 외곽에 남아 있으면 다시 경고
+  S.gameMin = S.sectVisits.huashan.expiresAtGameMin + 1;
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, "허락 만료 경고");
+
+  // 같은 정파 다른 문파(무당 소속)가 화산 산문에서 허락받는 것도 된다
+  S.faction = "jeongpa"; S.gameMin = 600; S.sectVisits = {};
+  S.affiliation = { originId: "origin_wudang", sectId: "wudang",
+    contribution: 10, joinedAtGameMin: 0, former: [] };
+  loadLocation("huashan", "travel");
+  const guard2 = npc("huashan_guard1");
+  S.player.pos.set(guard2.pos.x + 1.2, guard2.pos.y, guard2.pos.z);
+  tryInteract();
+  clickMenuOption("산문 출입 허락 청하기 — 구경·참배");
+  assert.ok(S.sectVisits.huashan, "같은 정파 허락");
+  // 사파는 신용이 낮으면 거부, 높으면 손님 허락
+  S.faction = "sapa"; S.player.credit = 10; S.sectVisits = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  assert.equal(sectAccessMod.requestSectPermit(locationById("huashan"),
+    "quest", "산문지기").granted, false, "사파 신용 부족 거부");
+  S.player.credit = 40;
+  assert.equal(sectAccessMod.requestSectPermit(locationById("huashan"),
+    "quest", "산문지기").granted, true, "사파 신용 손님 허락");
+  // 소속원은 핵심까지 자유, 허락 메뉴 없음
+  S.faction = "jeongpa"; S.sectVisits = {};
+  S.affiliation = { originId: "origin_huashan", sectId: "huashan",
+    contribution: 10, joinedAtGameMin: 0, former: [] };
+  loadLocation("huashan", "travel");
+  S.player.pos.set(0, 10.14, -58);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "소속원 핵심 평온");
+  assert.equal(sectAccessMod.gateMenuOptions(npc("huashan_guard1"),
+    locationById("huashan")).length, 0, "소속원은 허락 메뉴 없음");
+
+  // 세이브 왕복: 허락 유지, 구버전은 빈 허락
+  S.sectVisits = { huashan: sectAccessMod.makePermit("huashan", "teaching", 600) };
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.sectVisits.huashan.purpose, "teaching");
+  assert.deepEqual(saveMod.validateGameSave(saved), coreSave.validateGameSave(saved));
+  S.sectVisits = {};
+  saveMod.applySaveData(saved);
+  assert.equal(S.sectVisits.huashan.purpose, "teaching", "허락 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.sectVisits;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(S.sectVisits, {}, "구버전은 허락 없음");
+  S.faction = "nangin"; S.player.standing = 15; S.sectVisits = {};
+  S.horse = { rented: false, mounted: false }; S.player.dashT = 0;
+  S.revenge = null; S.accusation = null; S.gameMin = 600;
+  S.player.hp = 100; S.player.downed = false; S.player.disguised = false;
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+});
+
+check("산 지형: 마을에서 산길로 외곽·핵심까지, 길 밖은 느리다", () => {
   S.faction = "jeongpa"; S.player.standing = 30; S.player.hp = 100;
+  S.affiliation = { originId: "origin_huashan", sectId: "huashan",
+    contribution: 10, joinedAtGameMin: 0, former: [] };
   S.sectGrudges = {}; S.factionGrudges = {}; S.npcPersist = {};
   loadLocation("huashan", "travel");
-  const walk = (key, until, maxTicks = 900) => {
+  const walk = (key, until, maxTicks = 1400) => {
     keys[key] = true;
     for (let i = 0; i < maxTicks && !until(); i++) step(1 / 30);
     keys[key] = false;
   };
-  // 산 아래 산길(x=10)에서 지그재그로 정상까지 걸어 오른다 (계단 절벽 없음)
-  S.player.pos.set(10, 0, 19); S.player.vy = 0;
-  walk("KeyW", () => S.player.pos.z <= 7.6);            // 1단 산길 → 테라스
-  assert.ok(S.player.pos.y > 2.8, `1단 도착 y=${S.player.pos.y}`);
-  walk("KeyA", () => S.player.pos.x <= -10);            // 테라스 횡단
-  walk("KeyW", () => S.player.pos.z <= -6.4);           // 2단 산길
-  assert.ok(S.player.pos.y > 5.8, `2단 도착 y=${S.player.pos.y} pos=${S.player.pos.x},${S.player.pos.z}`);
-  walk("KeyD", () => S.player.pos.x >= 10);
-  walk("KeyW", () => S.player.pos.z <= -19);            // 3단 산길 → 정상
-  assert.ok(S.player.pos.y > 8.8, `정상 도착 y=${S.player.pos.y}`);
+  // 산 아래 마을에서 산문·외곽을 지나 핵심 구역까지 걸어 오른다 (계단 절벽 없음)
+  S.player.pos.set(0, 0, 62); S.player.vy = 0;
+  walk("KeyW", () => S.player.pos.z <= 0);
+  assert.ok(S.player.pos.y > 4.8, `외곽 도착 y=${S.player.pos.y} z=${S.player.pos.z}`);
+  walk("KeyW", () => S.player.pos.z <= -54);
+  assert.ok(S.player.pos.y > 9.8, `핵심 도착 y=${S.player.pos.y} z=${S.player.pos.z}`);
   // 길 밖 거친 비탈은 산길보다 느리다
   const measure = (x) => {
-    S.player.pos.set(x, groundHeight(x, 14.5, 99), 14.5); S.player.vy = 0;
+    S.player.pos.set(x, groundHeight(x, 29, 99), 29); S.player.vy = 0;
     keys.KeyW = true;
     for (let i = 0; i < 60; i++) step(1 / 30);
     keys.KeyW = false;
-    return 14.5 - S.player.pos.z;
+    return 29 - S.player.pos.z;
   };
-  const pathDist = measure(10), roughDist = measure(0);
+  const pathDist = measure(0), roughDist = measure(12);
   assert.ok(roughDist < pathDist * 0.75,
     `거친 비탈이 느려야 함 path=${pathDist.toFixed(1)} rough=${roughDist.toFixed(1)}`);
-  assert.equal(terrainAt(10, 14.5, 99).kind, "path");
-  assert.equal(terrainAt(0, 14.5, 99).kind, "rough");
+  assert.equal(terrainAt(0, 29, 99).kind, "path");
+  assert.equal(terrainAt(12, 29, 99).kind, "rough");
 });
 
 check("산 지형: 급경사는 못 오르고 미끄러지며, 경공 대시로 오른다", () => {
@@ -757,8 +902,8 @@ check("산 지형: 급경사는 못 오르고 미끄러지며, 경공 대시로 
 check("낙하: 비탈 착지는 미끄러지며 무사하고, 경공 대시+도약·물 위 달리기", () => {
   S.faction = "jeongpa"; S.player.hp = 100; S.player.downed = false;
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 12, 14.5); S.player.vy = 0; S.player.airPeakY = null; // 거친 비탈 위 10m 낙하
-  for (let i = 0; i < 90 && S.player.pos.y > groundHeight(0, 14.5, 99) + 0.1; i++) step(1 / 30);
+  S.player.pos.set(12, 12.5, 29); S.player.vy = 0; S.player.airPeakY = null; // 거친 비탈 위 10m 낙하
+  for (let i = 0; i < 180 && S.player.airPeakY != null; i++) step(1 / 30);
   assert.ok(!S.player.downed && S.player.hp >= 90,
     `비탈 착지 경감 hp=${S.player.hp} downed=${S.player.downed}`);
   // 도약은 별도, 대시 중 도약이 더 높다
@@ -1132,7 +1277,8 @@ check("무공 성장: 비급·스승·기연 습득, 운기·실전·경공 수�
   S.player.attackCd = 0;
   const swordXpBefore = martialMod.learnedEntry("cheongpung_sword").xp;
   tryAttack();
-  assert.equal(wanted.hp, 160, `피해 40 (실제 ${200 - wanted.hp})`);
+  // 대인 방향(청풍검법 소성) 1명 상대 피해 +8%: 40×1.08=43
+  assert.equal(wanted.hp, 157, `피해 43 (실제 ${200 - wanted.hp})`);
   assert.equal(martialMod.learnedEntry("cheongpung_sword").xp, swordXpBefore + 3,
     "실전 적중 숙련 +3");
   // 경공 습득 → 에너지 상한 상승 + 대시 수련
@@ -1222,6 +1368,74 @@ check("무공 성장: 비급·스승·기연 습득, 운기·실전·경공 수�
   saveMod.applySaveData(oldSave);
   assert.deepEqual(S.martial.learned, {}, "구버전은 무공 없이 이어진다");
   assert.equal(S.player.attackBonus, 0, "구버전 영구 수치 초기화");
+  // --- 무공 대폭 확장: 체계·자격·훔쳐 배우기·허락·방향 패리티 ---
+  assert.ok(arts.length >= 70, `무공 ${arts.length}종`);
+  for (const dir of ["duel", "area", "lightness", "defense", "hidden"])
+    assert.ok(arts.filter((a) => a.direction === dir).length >= 5, `방향 ${dir}`);
+  const plum = arts.find((a) => a.id === "huashan_plum_sword");
+  for (const ctx of [
+    { sectId: "wudang", rank: 3, learned: {}, via: "teacher" },
+    { sectId: "wudang", rank: 3, learned: {}, via: "manual" },
+    { sectId: "huashan", rank: 1, learned: { huashan_wildgoose_sword: { xp: 0 } }, via: "teacher" },
+    { sectId: null, rank: 0, learned: {}, via: "manual" },
+  ]) {
+    const g = martialMod.learnEligibility(plum, ctx);
+    const c = coreMartial.learnEligibility(plum, ctx);
+    assert.deepEqual(
+      { ok: g.ok, stolen: g.stolen, permission: g.permission },
+      { ok: c.ok, stolen: c.stolen, permission: c.permission },
+      "습득 자격 패리티");
+  }
+  assert.deepEqual(martialMod.directionFactors(sample2, arts, 3),
+    coreMartial.directionFactors(sample2, arts, 3), "방향 판정 패리티");
+  assert.deepEqual(martialMod.exposureConsequence(plum, { playerSectId: "wudang" }),
+    coreMartial.exposureConsequence(plum, { playerSectId: "wudang" }),
+    "발각 대가 패리티");
+  // 기연은 문파 무공을 주지 않는다
+  for (const seed of ["cave1", "cave2", "cave3", "master9"]) {
+    const fa = martialMod.grantFortuneManual(seed);
+    assert.ok(fa && fa.tier !== "sect", `동굴 비급 ${fa?.id}는 강호/기연 무공`);
+  }
+  // 훔쳐 배우기: 낭인이 화산 매화검법 비급을 읽으면 stolen 기록
+  martialMod.resetMartial();
+  S.faction = "nangin";
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  economyMod.grantItem("manual_huashan", 1);
+  assert.equal(useInventoryItem("manual_huashan"), true, "문파 비급 읽기");
+  assert.equal(martialMod.learnedEntry("huashan_plum_sword").stolen, true,
+    "훔쳐 배운 것으로 기록");
+  // 발각: 무당 소속원이 화산 본거지에서 무인 목격자 앞에서 쓰면 파문+원한
+  loadLocation("huashan", "travel");
+  S.faction = "jeongpa";
+  S.affiliation = { originId: "origin_wudang", sectId: "wudang",
+    contribution: 100, joinedAtGameMin: 0, former: [] };
+  S.sectGrudges = {}; S.factionGrudges = {};
+  S.player.standing = 60; S.player.gold = 500;
+  const witness = S.npcs.find((n) => n.role === "martial" && n.active);
+  assert.ok(witness, "화산 무인 목격자");
+  S.player.pos.set(witness.pos.x + 2, witness.pos.y, witness.pos.z);
+  assert.equal(martialMod.checkStolenExposure(), true, "훔쳐 배운 무공 발각");
+  assert.equal(martialMod.learnedEntry("huashan_plum_sword").exposed, true);
+  assert.ok((S.sectGrudges.huashan || 0) >= 35, `화산 원한 ${S.sectGrudges.huashan}`);
+  assert.equal(S.affiliation.sectId, null, "타 문파 무공 훔쳐 배우면 파문");
+  assert.equal(S.faction, "nangin", "파문 후 낭인");
+  // 전수 허락: 평판 높은 낭인은 화산 입문 무공 허락을 청할 수 있다
+  S.player.standing = 60; S.player.gold = 500; S.sectGrudges = {};
+  const teacherOpts = martialMod.teacherMenuOptions(witness);
+  const permOpt = teacherOpts.find((o) => o.label.includes("전수 허락 청하기"));
+  assert.ok(permOpt, `허락 옵션: ${teacherOpts.map((o) => o.label).join(" | ")}`);
+  permOpt.fn();
+  assert.ok(S.martial.permissions.includes("huashan_wildgoose_sword"),
+    "전수 허락 기록");
+  const teachOpts2 = martialMod.teacherMenuOptions(witness);
+  assert.ok(teachOpts2.some((o) => o.label.includes("화산 낙안검 전수받기")),
+    "허락 후 입문 무공 전수 가능");
+  assert.ok(!teachOpts2.some((o) => o.label.includes("화산 매화만발검 전수받기")),
+    "상승 무공은 허락으로도 전수 불가");
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  S.sectGrudges = {}; S.factionGrudges = {};
   martialMod.resetMartial();
   economyMod.resetInventory();
 });
@@ -1368,14 +1582,14 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
     .map((b) => b.children.map((c) => c.textContent).join(" ")).join(" | ");
   assert.ok(originLabels.includes("사천당가") && originLabels.includes("장점:") &&
     originLabels.includes("단점:"), `출신 장단점 표시: ${originLabels.slice(0, 80)}`);
-  // 당가 출신 시작: 성도, 독침 소지, 기본 보법, 소속 기록
+  // 당가 출신 시작: 성도, 독침 소지, 당가 입문 무공, 소속 기록
   assert.equal(mainMod.startNewGame("origin_dangga"), true);
   assert.equal(S.faction, "jeongpa");
   assert.equal(S.locationId, "chengdu");
   assert.equal(S.affiliation.sectId, "dangga");
   assert.equal(S.affiliation.originId, "origin_dangga");
   assert.ok(S.inventory.poison_needle >= 2, "당가 시작 독침");
-  assert.ok(martialMod.learnedEntry("basic_step"), "시작 무공");
+  assert.ok(martialMod.learnedEntry("dangga_needle"), "시작 무공(당가 입문)");
   // 핵심제자(rank 2)면 본거지 상점 할인 + 치료 무료 혜택 수치
   S.affiliation.contribution = 90;
   const pharmacist = S.npcs.find((n) => n.name.includes("약재상"));
@@ -1400,8 +1614,8 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
   talkMountain("무공 전수 청하기");
   const gateLabels = elements.get("menuBtns").children
     .map((b) => b.textContent).join(" | ");
-  assert.ok(gateLabels.includes("매화검법") && gateLabels.includes("정식제자부터"),
-    `대표 무공 지위 게이트: ${gateLabels.slice(0, 120)}`);
+  assert.ok(gateLabels.includes("매화검법") && gateLabels.includes("자격 없음"),
+    `대표 무공 자격 게이트: ${gateLabels.slice(0, 120)}`);
   clickMenuOption("그만둔다");
   talkMountain("화산파에 입문한다");
   assert.equal(S.affiliation.sectId, "huashan", "입문");
@@ -1421,7 +1635,10 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
   assert.equal(S.cityQuests[def.id].state, "done", "문파 의뢰 완료");
   assert.equal(S.affiliation.contribution, 32, "공헌 +12");
   assert.equal(sectsMod.currentRank(), 1, "정식제자 승급");
-  // 승급 후 대표 무공 전수 해금 + 전수 할인, 사문 식사 무료
+  // 승급 후에도 하위 단계(입문)를 먼저 익혀야 대표 무공이 열린다
+  talkMountain("무공 전수 청하기");
+  clickMenuOption("화산 낙안검 전수받기");
+  assert.ok(martialMod.learnedEntry("huashan_wildgoose_sword"), "입문 무공 전수");
   const goldBefore = S.player.gold;
   talkMountain("무공 전수 청하기");
   clickMenuOption("화산 매화검법 전수받기");
@@ -1772,6 +1989,7 @@ check("소리: 절차 환경음·효과음·음소거·자동재생 정책·세�
   loadLocation("hangzhou", "travel");
   S.started = true; S.player.energy = 100; S.player.dashT = 0;
   S.player.dashCooldownT = 0; S.player.attackCd = 0; S.player.downed = false;
+  { const t0 = Date.now(); while (Date.now() - t0 < 850) {} } // 효과음 쿨다운(최대 800ms) 경과
   const startedBefore = globalThis.__audioStub.started;
   assert.equal(tryDash(0, 1), true);
   tryAttack();
@@ -1820,6 +2038,143 @@ check("소리: 절차 환경음·효과음·음소거·자동재생 정책·세�
     "구버전 세이브는 지금 설정 유지");
   console.log(`    audio stub contexts=${globalThis.__audioStub.contexts} ` +
     `osc=${globalThis.__audioStub.oscillators} sources=${globalThis.__audioStub.sources}`);
+});
+
+
+check("날씨: 기후·전이·영향(시야/이동/소문/NPC 동선)·연출·소리·세이브", () => {
+  // 코어/게임 패리티: 가중치·영향·굴림·전이·정리·계절
+  const climates = [
+    { terrain: "water", lat: 30.3, hour: 10 }, { terrain: "jungle", lat: 22.5, hour: 15 },
+    { terrain: "snow", lat: 47, hour: 6 }, { terrain: "desert", lat: 38.5, hour: 12 },
+    { terrain: "mountain", lat: 34, hour: 6, elevation: 12 },
+  ];
+  for (const c of climates) {
+    assert.deepEqual(weatherMod.weatherWeights(c, 540), coreWeather.weatherWeights(c, 540));
+    assert.deepEqual(weatherMod.rollWeather("cloudy", c, 540, weatherMod.weatherRng(99)),
+      coreWeather.rollWeather("cloudy", c, 540, coreWeather.weatherRng(99)));
+  }
+  for (const kind of coreWeather.WEATHER_KINDS)
+    assert.deepEqual(weatherMod.weatherEffects(kind, 0.85),
+      coreWeather.weatherEffects(kind, 0.85));
+  assert.deepEqual(weatherMod.seasonOf(90 * 1440), coreWeather.seasonOf(90 * 1440));
+  assert.deepEqual(weatherMod.sanitizeWeather({ kind: "hail" }), null);
+  // 지역 기후가 실제로 갈린다: 항주(수향) 비 > 서역 사막 비
+  assert.ok(weatherMod.weatherWeights(climates[0], 540).rain >
+    weatherMod.weatherWeights(climates[3], 540).rain * 4, "강남 비 vs 서역");
+  assert.ok(weatherMod.weatherWeights(climates[2], 540).snow >
+    weatherMod.weatherWeights(climates[2], 540).clear, "북해 눈");
+
+  // 이동 속도: 같은 길을 맑음/눈에서 걸어 거리 비교
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.gameMin = 600; S.player.downed = false; S.horse.mounted = false;
+  const measureWalk = () => {
+    S.player.pos.set(0, 0, 95); S.player.vy = 0;
+    keys.KeyW = true;
+    for (let i = 0; i < 60; i++) step(1 / 30);
+    keys.KeyW = false;
+    return 95 - S.player.pos.z;
+  };
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  const clearDist = measureWalk();
+  weatherMod.forceWeather("snow", 1, 100000);
+  const snowDist = measureWalk();
+  assert.ok(clearDist > 8 && snowDist < clearDist * 0.9,
+    `눈길 이동 감속 clear=${clearDist.toFixed(1)} snow=${snowDist.toFixed(1)}`);
+
+  // NPC 동선: 폭우 저녁에는 여가 NPC가 집/처마 밑으로 모인다
+  S.gameMin = 19 * 60 + 30;
+  weatherMod.forceWeather("storm", 1, 100000);
+  loadLocation("hangzhou", "travel");
+  const sheltered = S.npcs.filter((n) => n.weatherShelter).length;
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.ok(sheltered >= 5, `폭우에 처마 밑으로 모인 NPC ${sheltered}명`);
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  loadLocation("hangzhou", "travel");
+  assert.equal(S.npcs.filter((n) => n.weatherShelter).length, 0, "맑으면 동선 그대로");
+
+  // 소문 전파: 개방 거지 경유 8m 소문이 맑음에는 닿고 폭우에는 끊긴다
+  const beggar = S.npcs.find((n) => n.role === "beggar" && n.active && !n.dead);
+  const listener = S.npcs.find((n) => n !== beggar && n.active && !n.dead);
+  for (const n of S.npcs) n.memories = [];
+  beggar.pos.set(0, 0, 60); listener.pos.set(8, 0, 60);
+  beggar.memories = ["evt_weather"];
+  weatherMod.forceWeather("storm", 1, 100000);
+  systemsMod.spreadRumors();
+  assert.ok(!listener.memories.includes("evt_weather"), "폭우에는 소문이 끊긴다");
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  systemsMod.spreadRumors();
+  assert.ok(listener.memories.includes("evt_weather"), "맑으면 개방 소문이 닿는다");
+
+  // 연출: 비 파티클·실내 차단·눈송이, 안개 밀도, 비 오는 밤 등롱 상향
+  weatherMod.forceWeather("rain", 0.95, 100000);
+  const rainFx = weatherMod.currentWeatherEffects();
+  weatherFxMod.updateWeatherFx(0.016, S.player.pos, rainFx, 1, false);
+  assert.equal(weatherFxMod.weatherFxState().rainVisible, true, "비 줄기 파티클");
+  assert.ok(weatherFxMod.weatherFxState().rainOpacity > 0.4, "밤 빗줄기 반짝임");
+  weatherFxMod.updateWeatherFx(0.016, S.player.pos, rainFx, 1, true);
+  assert.equal(weatherFxMod.weatherFxState().rainVisible, false, "실내에서는 비 차단");
+  weatherFxMod.updateWeatherFx(0.016, S.player.pos,
+    weatherMod.weatherEffects("snow", 0.9), 0, false);
+  assert.equal(weatherFxMod.weatherFxState().flakesVisible, true, "눈송이 파티클");
+  S.gameMin = 23 * 60; // 밤
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  mainMod.updateSky();
+  const clearLantern = sceneMod.lanternLight.intensity;
+  const clearFog = sceneMod.scene.fog.density;
+  weatherMod.forceWeather("rain", 0.95, 100000);
+  mainMod.updateSky();
+  assert.ok(sceneMod.lanternLight.intensity > clearLantern * 1.2,
+    `비 오는 밤 등롱 상향 ${clearLantern.toFixed(2)}->${sceneMod.lanternLight.intensity.toFixed(2)}`);
+  weatherMod.forceWeather("fog", 0.95, 100000);
+  mainMod.updateSky();
+  assert.ok(sceneMod.scene.fog.density > clearFog * 2.5, "안개 시야 축소");
+  uiMod.updateHud();
+  assert.ok(elements.get("clockLine").textContent.includes("안개"), "HUD 날씨 표시");
+
+  // 소리: 빗소리 레이어·지붕 빗소리·천둥 (코어 패리티 포함)
+  const rainScene = { locationKind: "city", zoneKind: "border", hour: 10, npcNear: 18,
+    weatherKind: "rain", weatherIntensity: 0.9 };
+  assert.deepEqual(audioMod.ambientMixFor(rainScene), coreAudio.ambientMixFor(rainScene));
+  const rainMix = audioMod.updateAudioScene(rainScene);
+  assert.ok(rainMix.rain > 0.7, "빗소리 레이어");
+  assert.equal(audioMod.playSfx("thunder"), true, "천둥 효과음");
+  const roofMix = audioMod.updateAudioScene({ locationKind: "city", facility: "inn",
+    hour: 21, weatherKind: "storm", weatherIntensity: 1 });
+  assert.ok(roofMix.rain > 0.3 && roofMix.rain < rainMix.rain, "객잔 지붕 빗소리");
+
+  // 전이: 만료되면 sim이 다시 굴린다 (배속을 올려 게임 시간 전진)
+  weatherMod.forceWeather("clear", 0.5, 1);
+  const seedBefore = S.weather.seed;
+  S.timeScale = 600;
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  S.timeScale = 6;
+  assert.ok(S.weather.seed > seedBefore && S.weather.untilGameMin > S.gameMin,
+    "만료 후 새 날씨 구간");
+
+  // 세이브 포함 + 구버전 호환
+  weatherMod.forceWeather("snow", 0.8, 100000);
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.weather.kind, "snow", "날씨 세이브 포함");
+  assert.deepEqual(saveMod.validateGameSave(saved), coreSave.validateGameSave(saved));
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  saveMod.applySaveData(saved);
+  assert.equal(S.weather.kind, "snow", "날씨 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.weather;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  saveMod.applySaveData(oldSave);
+  assert.equal(S.weather, null, "구버전은 비워 두고 새로 굴린다");
+  assert.ok(["clear", "cloudy"].includes(weatherMod.ensureWeather().kind));
+  weatherMod.forceWeather("clear", 0.5, 100000); // perf 체크 결정성
+  S.gameMin = 600;
+  console.log(`    weather sheltered=${sheltered} walk clear=${clearDist.toFixed(1)}m snow=${snowDist.toFixed(1)}m`);
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

@@ -1,18 +1,19 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271447";
-import { $ } from "./dom.js?v=202612271447";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271447";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271447";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271447";
-import { camYaw } from "./input.js?v=202612271447";
-import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271447";
-import { inventoryEntries } from "./economy.js?v=202612271447";
-import { bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271447";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612271447";
-import { cityQuestHudLine } from "./quests.js?v=202612271447";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271447";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271447";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271527";
+import { $ } from "./dom.js?v=202612271527";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271527";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271527";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271527";
+import { camYaw } from "./input.js?v=202612271527";
+import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271527";
+import { inventoryEntries } from "./economy.js?v=202612271527";
+import { DIRECTION_NAMES, SECT_STAGE_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271527";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612271527";
+import { cityQuestHudLine } from "./quests.js?v=202612271527";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271527";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271527";
+import { weatherHudLine } from "./weather.js?v=202612271527";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -144,7 +145,7 @@ export function updateMartialPanel() {
   if (!list) return;
   const st = martialState();
   const entries = martialArtDefs().filter((a) => st.learned[a.id]);
-  const key = entries.map((a) => `${a.id}:${Math.floor(st.learned[a.id].xp)}`).join(",") +
+  const key = entries.map((a) => `${a.id}:${Math.floor(st.learned[a.id].xp)}:${st.learned[a.id].stolen ? "s" : ""}${st.learned[a.id].exposed ? "x" : ""}`).join(",") +
     `|${st.focus || ""}`;
   if (key === martialKey) return;
   martialKey = key;
@@ -163,6 +164,9 @@ export function updateMartialPanel() {
     name.className = "invName";
     const remain = xpToNextStage(entry.xp);
     name.textContent = `${art.icon} ${art.name} ${stageName(entry.xp)}` +
+      ` [${DIRECTION_NAMES[art.direction] || art.direction}` +
+      `${art.sectStage ? ` · 문파 ${SECT_STAGE_NAMES[art.sectStage]}` : art.origin === "fortune" ? " · 기연" : " · 강호"}]` +
+      `${entry.stolen ? (entry.exposed ? " ⚠훔쳐 배움(발각)" : " ⚠훔쳐 배움") : entry.permission ? " · 전수 허락" : ""}` +
       ` (숙련 ${Math.floor(entry.xp)}${remain === null ? " · 극의" : ` · 다음 경지까지 ${remain}`})` +
       ` — ${bonusText(art.bonusPerStage, stageOf(entry.xp))}`;
     name.title = art.desc;
@@ -222,7 +226,7 @@ export function updateHud() {
     alertChip.style.display = stage > 0 ? "" : "none";
     alertChip.textContent = stage === 3 ? "⚔ 적대!" : stage === 2 ? "⚠ 경고" : "👁 경계";
   }
-  $("clockLine").textContent = `${fmtClock(S.gameMin)} · ${S.timeScale}배속`;
+  $("clockLine").textContent = `${fmtClock(S.gameMin)} · ${weatherHudLine()} · ${S.timeScale}배속`;
   $("hpNum").textContent = `${Math.ceil(p.hp)}/${effMaxHp()}`;
   $("hpFill").style.width = Math.max(0, p.hp / effMaxHp() * 100) + "%";
   $("enFill").style.width = Math.max(0, Math.min(100, p.energy / (p.maxEnergy || 100) * 100)) + "%";
