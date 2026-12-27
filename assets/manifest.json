@@ -1,5 +1,9 @@
 {
  "assets": {
+  "bamboo_far": {
+   "path": "models/bamboo_far.gltf",
+   "version": 1
+  },
   "bamboo": {
    "path": "models/bamboo.gltf",
    "version": 3
