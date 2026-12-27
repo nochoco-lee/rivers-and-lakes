@@ -47,9 +47,9 @@ export function horseBreedById(id: string): HorseBreed | undefined {
   return HORSE_BREEDS.find((b) => b.id === id);
 }
 
-/** 거점 종류별 역참 재고. 대완마는 큰 도시·세외에서만 판다. */
+/** 거점 종류별 역참 재고. 대완마는 큰 도시·세외·접경(서역 길목)에서만 판다. */
 export function horseStockForHubKind(kind: string): HorseBreed[] {
-  if (kind === "city" || kind === "seoe") return [...HORSE_BREEDS];
+  if (kind === "city" || kind === "seoe" || kind === "border") return [...HORSE_BREEDS];
   return HORSE_BREEDS.filter((b) => b.id !== "dayuan");
 }
 

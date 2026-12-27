@@ -16,6 +16,7 @@ export interface SectDef {
   name: string;
   faction: SectFaction;
   homeHubId: string; // 본거지 거점 id (data/geography.json hubs)
+  branchHubIds?: string[]; // 분타 거점 (천마신교 혈운관 접경 전초 등)
   desc: string;
   representativeArtId: string | null; // 문파 대표 무공 (martial-arts.json)
   contactRoles: string[]; // 입문/공헌을 받는 NPC role
@@ -135,6 +136,8 @@ export function validateSectsData(data: unknown, opts: {
       errors.push(`${at}: 모르는 faction "${s.faction}"`);
     if (hubs && !hubs.has(s.homeHubId))
       errors.push(`${at}: 모르는 본거지 "${s.homeHubId}"`);
+    if (hubs) for (const b of s.branchHubIds || [])
+      if (!hubs.has(b)) errors.push(`${at}: 모르는 분타 "${b}"`);
     if (!Array.isArray(s.contactRoles) || !s.contactRoles.length)
       errors.push(`${at}: contactRoles가 비어 있다 (입문 창구 없음)`);
     if (s.representativeArtId && arts && !arts.has(s.representativeArtId))
@@ -163,8 +166,8 @@ export function validateSectsData(data: unknown, opts: {
     const sect = d.sects.find((s) => s.id === o.sectId);
     if (sect && sect.faction !== o.faction)
       errors.push(`${at}: 출신 진영(${o.faction})과 문파 진영(${sect.faction})이 다르다`);
-    if (sect && sect.homeHubId !== o.hubId)
-      errors.push(`${at}: 출신 시작 거점은 문파 본거지여야 한다`);
+    if (sect && !isSectHub(sect, o.hubId))
+      errors.push(`${at}: 출신 시작 거점은 문파 본거지/분타여야 한다`);
     for (const k of ["standing", "credit", "gold"] as const)
       if (typeof o[k] !== "number" || !Number.isFinite(o[k]))
         errors.push(`${at}: ${k}가 숫자가 아니다`);
@@ -184,18 +187,25 @@ export const originById = (origins: OriginDef[], id: string | null) =>
   origins.find((o) => o.id === id) || null;
 export const originsForFaction = (origins: OriginDef[], faction: PlayerFaction) =>
   origins.filter((o) => o.faction === faction && !o.legacy);
+/** 문파의 본거지+분타 거점 목록. 분타에서도 사문 혜택·공헌이 통한다. */
+export function sectHubIds(sect: SectDef): string[] {
+  return [sect.homeHubId, ...(sect.branchHubIds || [])];
+}
+export function isSectHub(sect: SectDef, hubId: string): boolean {
+  return sectHubIds(sect).includes(hubId);
+}
 /**
- * 이 거점을 본거지로 삼는 문파 (없으면 null).
+ * 이 거점을 본거지/분타로 삼는 문파 (없으면 null).
  * 스승 문하처럼 한 거점에 조직과 문하가 겹치면 내 소속을 우선한다.
  */
 export const sectAtHub = (sects: SectDef[], hubId: string,
   preferredSectId?: string | null) => {
   if (preferredSectId) {
     const mine = sects.find((s) => s.id === preferredSectId &&
-      s.homeHubId === hubId);
+      isSectHub(s, hubId));
     if (mine) return mine;
   }
-  return sects.find((s) => s.homeHubId === hubId) || null;
+  return sects.find((s) => isSectHub(s, hubId)) || null;
 };
 /** 이 NPC가 문파 접선 창구인가 (입문·이탈·공헌 안내). */
 export function isSectContact(sect: SectDef,
@@ -266,7 +276,7 @@ export function contributionForQuest(
   const sectSources = ["sect", "magyo", "sapa", "ally"];
   if (!quest.source || !sectSources.includes(quest.source)) return 0;
   const base = quest.scope === "long" ? 30 : quest.scope === "field" ? 20 : 12;
-  if (quest.originHubId === sect.homeHubId) return base;
+  if (quest.originHubId && isSectHub(sect, quest.originHubId)) return base; // 본거지·분타 전액
   // 본거지 밖: 문파 전서·맹 의뢰처럼 진영이 맞는 일만 절반 인정
   const sourceFaction = quest.source === "sect" || quest.source === "ally"
     ? "jeongpa" : quest.source;

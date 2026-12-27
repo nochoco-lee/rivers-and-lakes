@@ -133,8 +133,12 @@ export interface PriceContext {
   hubKind?: string; // village/city/sect/sapa/magyo/seoe
   discount?: number; // 문파 지위 할인 (본거지 상점, sects.ts sectPerks)
 }
+// 본거지(sect/sapa/magyo)는 지위 할인(최대 30%)과 겹쳐 사문 지원이 되도록
+// 도시보다 비싸지 않게 둔다 (2026-12-27 진영 밸런스 검증: 기존 1.15/1.2/1.25는
+// rank 0~1에서 본거지 상점이 손해라 지원과 반대 방향이었다).
 const HUB_PRICE_FACTOR: Record<string, number> = {
-  village: 1.0, city: 1.1, sect: 1.15, sapa: 1.2, magyo: 1.25, seoe: 1.3,
+  village: 1.0, city: 1.1, sect: 1.05, sapa: 1.1, magyo: 1.15, seoe: 1.3,
+  border: 1.18, // 접경 보급은 비싸다 (분타 지위 할인이 일부 상쇄)
 };
 /** 매입가: 기준가 × 상점 계수 × 지역 계수. 전문 상점이 가장 싸고 암시장이 비싸다. */
 export function buyPrice(item: ItemDef, ctx: PriceContext): number {

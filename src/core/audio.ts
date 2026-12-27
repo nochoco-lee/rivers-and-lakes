@@ -115,7 +115,8 @@ export function ambientMixFor(input: AudioSceneInput = {}): AmbientMix {
   // 바람: 야외·산·높은 곳에서 세고, 실내에서는 거의 사라진다.
   let wind = input.wilderness ? 0.38 : 0.14;
   if (terrain === "mountain" || terrain === "snow" || terrain === "desert") wind += 0.3;
-  if (kind === "sect" || kind === "magyo") wind += 0.22; // 산 위 문파·요새
+  if (kind === "sect" || kind === "magyo") wind += 0.22;
+  if (kind === "border") wind += 0.18; // 접경 황야 바람 // 산 위 문파·요새
   if (kind === "seoe") wind += 0.1;
   wind += clamp01(((input.elevation ?? 0) - 4) / 30) * 0.25;
   wind *= 0.85 + night * 0.3; // 밤바람이 조금 더 들린다
@@ -139,6 +140,7 @@ export function ambientMixFor(input: AudioSceneInput = {}): AmbientMix {
     else if (kind === "city") market = 0.55;
     else if (kind === "village") market = 0.4;
     else if (kind === "sapa") market = 0.35;
+    else if (kind === "border") market = 0.6; // 접경 장터 웅성거림
     market *= 0.12 + day * 0.88;          // 밤 시장 소음 급감
     market *= 0.45 + crowd * 0.55;        // 사람이 없으면 웅성거림도 없다
   }

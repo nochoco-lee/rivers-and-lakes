@@ -131,7 +131,7 @@ export interface Accusation {
 }
 
 /** 월드맵 거점 (Phase 3 1차, data/worldmap.json). 좌표는 실제 지리 대략 반영·축소. */
-export type LocationKind = "village" | "sect" | "magyo" | "sapa" | "city" | "seoe";
+export type LocationKind = "village" | "sect" | "magyo" | "sapa" | "city" | "seoe" | "border"; // border=접경 거점 (혈운관 전초·황사진 시장)
 export interface WorldLocation {
   id: string;
   name: string;

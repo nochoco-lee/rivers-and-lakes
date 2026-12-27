@@ -18,7 +18,7 @@ export const GEOGRAPHY: {
   hubs: GeoHub[]; mountainRanges: GeoRange[]; rivers: GeoRiver[]; regions: GeoRegion[]; ports: GeoPort[];
 } = {
   "schemaVersion": 1,
-  "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다. 강 폭(widthMeters)·항행 가능 여부·나루터(ports)는 2026-12-27 강 확장+배 운항(spec-review 18번)에서 추가. 2026-12-27 거점 간격 개편: 도시가 커져 거점 경계가 겹치던 문제를 세계 스케일 90→360m/도(4배)로 풀고, 객잔 마을·흑도·청성·소림 좌표를 게임적으로 조금 벌렸다. 여정 게임 시간은 m당 소모를 1/4로 줄여 유지한다.",
+  "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다. 강 폭(widthMeters)·항행 가능 여부·나루터(ports)는 2026-12-27 강 확장+배 운항(spec-review 18번)에서 추가. 2026-12-27 거점 간격 개편: 도시가 커져 거점 경계가 겹치던 문제를 세계 스케일 90→360m/도(4배)로 풀고, 객잔 마을·흑도·청성·소림 좌표를 게임적으로 조금 벌렸다. 여정 게임 시간은 m당 소모를 1/4로 줄여 유지한다. 2026-12-27 마교 접경 거점: 본산(84.0,38.5)과 곤륜(92.0,36.5) 사이에 혈운관 접경 전초(87.2,37.9, 마교 분타)와 황사진 접경 시장(90.0,37.0, 중립 교역·정보 거점)을 추가해 여정을 세 구간으로 나눴다. 중심 간격 742~1,172m로 도착 반경(62m)이 겹치지 않는다.",
   "worldScaleMetersPerDegree": 360,
   "origin": {
     "lon": 105,
@@ -90,6 +90,18 @@ export const GEOGRAPHY: {
       "name": "천마신교 본산",
       "lon": 84.0,
       "lat": 38.5
+    },
+    {
+      "id": "magyo_outpost",
+      "name": "혈운관 접경 전초",
+      "lon": 87.2,
+      "lat": 37.9
+    },
+    {
+      "id": "border_market",
+      "name": "황사진 접경 시장",
+      "lon": 90.0,
+      "lat": 37.0
     },
     {
       "id": "nokrim",
@@ -1050,6 +1062,9 @@ export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
   // 외곽+핵심 구역 128x166m. 마을 외곽에서 전환해 산문으로 걸어 오른다.
   shaolin: 88, wudang: 88, huashan: 88, emei: 88, kunlun: 88,
   kongtong: 88, qingcheng: 88, diancang: 88,
+  // 마교 접경 거점 (2026-12-27): 레이아웃 104x84m, 외곽에서 전환한다.
+  // 이웃 거점 중심 간격 742m 이상이라 도착 반경이 겹치지 않는다.
+  magyo_outpost: 62, border_market: 62,
 };
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
@@ -1176,7 +1191,8 @@ export function advanceWilderness(state: WorldState, dx: number, dz: number): st
 // 지도 라벨 단계: 멀리서는 주요 거점만, 확대할수록 전부 보인다.
 // tier 0 = 항상 표시(도시·마교·세외·마을), 1 = 중간 줌(문파), 2 = 확대 시(사파 등 나머지)
 export function mapLabelTier(kind: string): number {
-  if (kind === "city" || kind === "magyo" || kind === "seoe" || kind === "village") return 0;
+  if (kind === "city" || kind === "magyo" || kind === "seoe" || kind === "village" ||
+      kind === "border") return 0; // 접경 거점은 여정 길목이라 항상 표시
   if (kind === "sect") return 1;
   return 2;
 }

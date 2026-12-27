@@ -32,6 +32,10 @@ export interface AlertInput {
 
 const isHomeGround = (kind: string) =>
   kind === "sect" || kind === "magyo" || kind === "sapa" || kind === "seoe";
+/** 접경 거점인가 (혈운관 전초·황사진 시장). 본거지와 도시의 중간 규칙을 쓴다. */
+export function isBorderHub(kind: string): boolean {
+  return kind === "border";
+}
 
 /** 정파↔마교는 원수지간 — 발견하면 경고 없이 바로 검부터 뽑는다. */
 export function isBloodEnemy(player: Faction, hub: HubFaction): boolean {
@@ -57,8 +61,9 @@ export function encounterReaction(opts: {
 }): EncounterReaction {
   if (isBloodEnemy(opts.playerFaction, opts.npcFaction))
     return opts.disguised ? "watch" : "attack";
+  // 접경 장터의 일반인은 마교인에게 익숙해 도망치지 않는다 (도시만 도망).
   if (opts.playerFaction === "magyo" && opts.npcFaction === "neutral" &&
-      (opts.context === "city" || opts.context === "border"))
+      opts.context === "city")
     return opts.disguised ? "none" : "flee";
   return "none";
 }
@@ -86,7 +91,32 @@ export function baseAlertStage(input: AlertInput): AlertStage {
   if (sectGrudge >= 25) return 2;          // 큰 원한 — 들어오지 마라
 
   let stage: number;
-  if (hf === "neutral" || !isHomeGround(hubKind)) {
+  if (hubKind === "border") {
+    // 접경 거점 (2026-12-27): 본거지처럼 발견 즉시 전면전이 아니라
+    // 경계·경고·거래가 섞이는 완충 지대다. 마교 세력이 중원 길목까지
+    // 뻗었지만, 정파 순찰도 같은 장터에 있어 서로 눈치를 본다.
+    if (hf === "magyo") {
+      // 혈운관 접경 전초: 천마신교 분타. 교도는 평온, 사파는 신용으로
+      // 거래하고, 정파인은 경고부터 받는다 (물러나지 않으면 적대 격상).
+      if (pf === "magyo")
+        stage = standing <= -60 ? 1 : 0; // 악명 높은 교도는 분타에서도 경계
+      else if (pf === "jeongpa")
+        stage = disguised ? 1 : 2; // 원수지만 접경이라 경고부터
+      else if (pf === "sapa")
+        stage = credit >= 15 ? 0 : 1; // 신용 있는 사파는 거래 상대
+      else
+        stage = standing <= -35 ? 1 : 0; // 낭인 손님은 대체로 받는다
+    } else {
+      // 황사진 접경 시장: 중립 장터. 마교인도 바로 공격받지 않고
+      // 곤륜 순찰의 감시(경계)를 받는다. 악명이 높으면 경고까지.
+      if (pf === "magyo")
+        stage = disguised ? 0 : standing <= -55 ? 2 : 1;
+      else if (pf === "sapa")
+        stage = credit >= 15 ? 0 : 1; // 신용 낮은 사파는 순찰이 경계
+      else
+        stage = standing <= -55 ? 1 : 0; // 정파·낭인은 평온
+    }
+  } else if (hf === "neutral" || !isHomeGround(hubKind)) {
     // 열린 도시/마을: 사파·낭인은 막지 않지만, 마교인은 정파 순찰·협객의
     // 공격 대상이다. 위장하면 지나갈 수 있다.
     if (pf === "magyo" && !disguised) stage = 3;
@@ -111,8 +141,8 @@ export function baseAlertStage(input: AlertInput): AlertStage {
   // 소문·원한이 경계를 끌어올린다
   if (alliedGrudge >= 60) stage = Math.max(stage, 2);       // 같은 진영 문파를 건드린 자
   else if (alliedGrudge >= 25) stage = Math.max(stage, 1);
-  if (knownCriminal && isHomeGround(hubKind)) stage = Math.max(stage, 1);
-  if (knownCriminal && standing <= -55 && isHomeGround(hubKind)) stage = Math.max(stage, 2);
+  if (knownCriminal && (isHomeGround(hubKind) || isBorderHub(hubKind))) stage = Math.max(stage, 1);
+  if (knownCriminal && standing <= -55 && (isHomeGround(hubKind) || isBorderHub(hubKind))) stage = Math.max(stage, 2);
 
   // 위장은 소속 노출을 한 단계 낮춘다 (원한으로 인한 적대는 못 속인다).
   // 단 원수 본거지에서는 위장해도 경계(1) 아래로는 안 내려간다.
@@ -157,7 +187,8 @@ export interface WitnessedCrimeReaction {
 export function witnessedCrimeReaction(
   crime: CrimeType, hubKind: string, victimIsMember: boolean,
 ): WitnessedCrimeReaction {
-  const home = isHomeGround(hubKind);
+  // 접경 거점도 목격 범죄에는 본거지급으로 반응한다 (분타 호법·순찰 초소).
+  const home = isHomeGround(hubKind) || isBorderHub(hubKind);
   if (crime === "KILLING") {
     return home
       ? { stage: 3, elderAppears: true, sectGrudgeGain: victimIsMember ? 80 : 55, alliedGrudgeGain: 35 }

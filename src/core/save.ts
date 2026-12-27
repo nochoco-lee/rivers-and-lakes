@@ -94,6 +94,8 @@ export interface GameSaveData {
   story?: unknown;
   /** 전리품 드롭 (core/crime.ts LootDropState[]). 구버전에는 없을 수 있다. */
   lootDrops?: unknown;
+  /** 자기 문파 상태 (core/player-sect.ts PlayerSectState). 구버전에는 없을 수 있다. */
+  playerSect?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -305,6 +307,26 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push("story.branch가 올바르지 않다");
       if (story.relations !== undefined && !isObj(story.relations))
         errors.push("story.relations가 객체가 아니다");
+    }
+  }
+  // 자기 문파는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (player-sect sanitizePlayerSect).
+  const playerSect = (data as Record<string, unknown>).playerSect;
+  if (playerSect !== undefined && playerSect !== null) {
+    if (!isObj(playerSect)) errors.push("playerSect가 객체가 아니다");
+    else {
+      if (typeof playerSect.name !== "string")
+        errors.push("playerSect.name이 문자열이 아니다");
+      if (!["jeongpa", "sapa", "magyo", "neutral"].includes(playerSect.faction))
+        errors.push("playerSect.faction이 올바르지 않다");
+      if (!isObj(playerSect.residence))
+        errors.push("playerSect.residence가 객체가 아니다");
+      if (playerSect.disciples !== undefined &&
+          !Array.isArray(playerSect.disciples))
+        errors.push("playerSect.disciples가 배열이 아니다");
+      if (playerSect.storage !== undefined &&
+          !isObj(playerSect.storage))
+        errors.push("playerSect.storage가 객체가 아니다");
     }
   }
   const lootDrops = (data as Record<string, unknown>).lootDrops;

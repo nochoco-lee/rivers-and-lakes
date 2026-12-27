@@ -445,7 +445,7 @@ export function generateQuestOffers(
   candidates.sort((a, b) => a.score - b.score);
   const perGiver = new Map<string, number>();
   const seenTemplateGiver = new Set<string>();
-  const cap = ctx.hub.kind === "city" ? 8 : 4;
+  const cap = ctx.hub.kind === "city" ? 8 : ctx.hub.kind === "border" ? 6 : 4;
   const offers: QuestDef[] = [];
   for (const c of candidates) {
     if (offers.length >= cap) break;
