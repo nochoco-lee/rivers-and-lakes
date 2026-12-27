@@ -1154,3 +1154,14 @@ Renderer Adapter / UI 3계층 분리. Y-up, 1u=1m, 전방 -Z, glTF(.glb), 바닥
   없음(전 파일 ?v=202612280703 단일 유지). 검증: 코어 테스트 228개,
   변경 모듈 node --check, 하네스 82체크 통과. 실제 브라우저/폰 화면
   미검증.
+- 2026-12-28 그래픽 graphics/bamboo-lod 병합: 패치 2커밋 중
+  소나무 LOD는 이미 반영돼 있어 대나무 커밋의 실제 코드 변경
+  6파일(assets/manifest.json, assets/models/bamboo_far.gltf 신규,
+  src/game/assets.js·characters.js, tools/build-assets.mjs·
+  models/nature.mjs)만 적용하고 나머지는 전부 ?v= 변경이라
+  무시했다. 대나무는 카메라 30m 밖에서 bamboo_far 모델로 바꿔
+  그리는 LOD(THREE.LOD)가 붙었다(5712→836 삼각형). 푸시·캐시
+  버전 갱신 없음(전 파일 ?v=202612280728 단일 유지). 검증:
+  코어 테스트 228개, node --check 78파일, 하네스 82체크 통과,
+  빌더로 bamboo·bamboo_far 재생성 시 기존 파일과 바이트 일치.
+  실제 브라우저/폰 화면 미검증.
