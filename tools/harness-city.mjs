@@ -568,6 +568,13 @@ check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세
   assert.ok(maxLeg > 0.3, `다리 스윙 ${maxLeg.toFixed(2)}`);
   assert.ok(maxArm > 0.2, `팔 스윙 ${maxArm.toFixed(2)}`);
   assert.ok(person.legL.rotation.x * person.legR.rotation.x <= 0.01, "양다리 반대 위상");
+  for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, {});
+  charMod.animatePerson(person, 1 / 30, { swinging: true, attack: 0.2 });
+  assert.ok(person.armR.rotation.x < -2, `공격 준비 자세 ${person.armR.rotation.x.toFixed(2)}`);
+  const first = person.anim.combo;
+  charMod.animatePerson(person, 1 / 30, {});
+  charMod.animatePerson(person, 1 / 30, { swinging: true, attack: 0.2 });
+  assert.notEqual(person.anim.combo, first, "연속 공격은 다른 베기");
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { meditating: true });
   assert.ok(Math.abs(person.legL.rotation.x) > 1.2, `운기 가부좌 ${person.legL.rotation.x.toFixed(2)}`);
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { airborne: true, speed: 8 });

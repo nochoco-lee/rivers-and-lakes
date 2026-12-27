@@ -4,13 +4,13 @@
 // 따라오기/기다리기/마구간 맡기기로 운용한다. 대여 말(고정 속도·반납)과
 // 구분되며, 소유 말이 곁에 있으면 대여 대신 내 말을 탄다.
 // 말 메시 자체는 characters.js 기존 모델을 main.js 렌더 동기화가 재사용한다.
-import { S } from "./state.js?v=202612272359";
-import { toast } from "./ui.js?v=202612272359";
-import { inAlley } from "./rules.js?v=202612272359";
-import { locationById } from "./map.js?v=202612272359";
-import { itemCount, removeItem } from "./economy.js?v=202612272359";
-import { addLedger } from "./systems.js?v=202612272359";
-import { groundHeight } from "./physics.js?v=202612272359";
+import { S } from "./state.js?v=202612280010";
+import { toast } from "./ui.js?v=202612280010";
+import { inAlley } from "./rules.js?v=202612280010";
+import { locationById } from "./map.js?v=202612280010";
+import { itemCount, removeItem } from "./economy.js?v=202612280010";
+import { addLedger } from "./systems.js?v=202612280010";
+import { groundHeight } from "./physics.js?v=202612280010";
 
 // ---------- 코어 미러 (src/core/horse.ts와 같은 규칙) ----------
 export const RENTED_HORSE_SPEED = 14.3;

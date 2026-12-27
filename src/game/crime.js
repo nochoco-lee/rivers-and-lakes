@@ -3,17 +3,17 @@
 // 무단침입이 목격/흔적/조사/평판과 연동되고, 악명이 쌓이면 현상금이
 // 게시돼 추격자가 예고 소문과 함께 찾아온다. 관아/개방에서 현상금을
 // 확인하고 변제하거나 자수할 수 있다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612272359";
-import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612272359";
-import { toast } from "./ui.js?v=202612272359";
-import { commitCrime } from "./systems.js?v=202612272359";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612272359";
-import { makeNpc } from "./characters.js?v=202612272359";
-import { groundHeight } from "./physics.js?v=202612272359";
-import { advanceGameTime, locationById } from "./map.js?v=202612272359";
-import { currentSectAccess } from "./sect-access.js?v=202612272359";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612272359";
-import { playSfx } from "./audio.js?v=202612272359";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612280010";
+import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612280010";
+import { toast } from "./ui.js?v=202612280010";
+import { commitCrime } from "./systems.js?v=202612280010";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612280010";
+import { makeNpc } from "./characters.js?v=202612280010";
+import { groundHeight } from "./physics.js?v=202612280010";
+import { advanceGameTime, locationById } from "./map.js?v=202612280010";
+import { currentSectAccess } from "./sect-access.js?v=202612280010";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612280010";
+import { playSfx } from "./audio.js?v=202612280010";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [
