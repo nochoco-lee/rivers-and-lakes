@@ -142,7 +142,7 @@ const { loadLocation, updateHubLod, updateOccluders } = await import(`../src/gam
 const { step } = await import(`../src/game/sim.js${q}`);
 const { tryInteract, tryAttack, tryDash, tryLeap, useInventoryItem, buyMeal, completeQuest } = await import(`../src/game/actions.js${q}`);
 const quests = await import(`../src/game/quests.js${q}`);
-const { resolveColliders, colliders, addRamp, terrainAt, groundHeight } =
+const { resolveColliders, resolveCollidersSwept, colliders, platforms, addRamp, terrainAt, groundHeight } =
   await import(`../src/game/physics.js${q}`);
 const { keys } = await import(`../src/game/input.js${q}`);
 const inputMod = await import(`../src/game/input.js${q}`);
@@ -151,7 +151,7 @@ const { WORLD_LOCATIONS, hubArrivalRadius, hubLayoutOf, hubPreviewRadius, questT
   await import(`../src/game/data.js${q}`);
 const { buildHubPreview, enterWilderness, surroundInfo, updateWildChunks, hashRand, CHUNK } =
   await import(`../src/game/wilderness.js${q}`);
-const { locationById } = await import(`../src/game/map.js${q}`);
+const { locationById, questHubMarks } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 const sceneMod = await import(`../src/game/scene.js${q}`);
 const charMod = await import(`../src/game/characters.js${q}`);
@@ -188,9 +188,11 @@ const crimeMod = await import(`../src/game/crime.js${q}`);
 const riverMod = await import(`../src/game/river.js${q}`);
 const coreRiver = await import("../src/core/river.ts");
 const { restoreWilderness } = await import(`../src/game/wilderness.js${q}`);
-const { bridgePoints, portAtHub, riverAtWorld } = await import(`../src/game/data.js${q}`);
+const { bridgePoints, portAtHub, riverAtWorld, hubWorldPos, WORLD_SCALE } = await import(`../src/game/data.js${q}`);
 const { waterAt } = await import(`../src/game/physics.js${q}`);
 const coreCrime = await import("../src/core/crime.ts");
+const horseMod = await import(`../src/game/horse.js${q}`);
+const coreHorse = await import("../src/core/horse.ts");
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -973,8 +975,8 @@ check("낙하: 비탈 착지는 미끄러지며 무사하고, 경공 대시+도�
 });
 
 
-check("낙양·개봉·서안·소주 확장: 데이터 레이아웃 도시 로딩 (구역·열린 건물·NPC)", () => {
-  for (const id of ["luoyang", "kaifeng", "xian", "suzhou"]) {
+check("낙양·개봉·서안·소주·성도 확장: 데이터 레이아웃 도시 로딩 (구역·열린 건물·NPC)", () => {
+  for (const id of ["luoyang", "kaifeng", "xian", "suzhou", "chengdu"]) {
     const layout = hubLayoutOf(id);
     assert.ok(layout, `${id} 레이아웃 없음`);
     assert.ok(layout.zones.length >= 5, `${id} zones=${layout.zones.length}`);
@@ -1145,6 +1147,95 @@ check("소주 확장: 운하 다리·직조국·뱃사공·의뢰 풀·프리뷰
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.wilderness, null);
   console.log(`    suzhou npcs=${S.npcs.length} open=${S.openBuildings.length} ` +
+    `previewMeshes=${meshes} questOffers24=${offers} givers=${givers.size}`);
+});
+
+check("성도 확장: 당가 약방 접선·암기방·구역 분위기·의뢰 풀·프리뷰·경계", () => {
+  S.gameMin = 600; // 낮 10시: 약방 영업 + 당가 약재상 근무 (일과 연동)
+  const layout = hubLayoutOf("chengdu");
+  assert.ok(layout, "성도 레이아웃 없음 (템플릿 폴백 아님)");
+  assert.equal(layout.bounds.maxX - layout.bounds.minX, 220);
+  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 210);
+  assert.equal(layout.zones.length, 6);
+  assert.ok(layout.zones.every((z) => !/정파구역|사파구역|접경구역/.test(z.name)),
+    "HUD 구역명은 장소명만");
+  assert.ok(layout.elements.filter((e) => e.kind === "gate" &&
+    (e.z === -48 || e.x === -56 || e.x === 56)).every((e) => !e.sign),
+    "경계 문 간판 없음 (등롱·깃발 분위기로 읽힌다)");
+  loadLocation("chengdu", "travel");
+  assert.equal(S.locationId, "chengdu");
+  assert.ok(S.npcs.length >= 100, `npcs=${S.npcs.length}`);
+  assert.ok(S.openBuildings.length >= 50, `open=${S.openBuildings.length}`);
+  assert.equal(hubArrivalRadius("chengdu"), 118);
+  assert.ok(hubPreviewRadius("chengdu") > hubArrivalRadius("chengdu") + 80);
+  // 구역 판정: 무후사 거리/초당 뒷골목/춘희 시전/금강 거리/남문
+  assert.equal(zoneKindAt(0, -86), "orthodox");
+  assert.equal(zoneKindAt(-88, 26), "alley");
+  assert.equal(zoneKindAt(15, -2), "border");
+  assert.equal(zoneKindAt(78, 12), "market");
+  assert.equal(zoneKindAt(0, 100), "gate");
+  assert.ok(inAlley(-88, 26) && !inAlley(15, -2));
+  // 고유 시설: 당가 약방 열린 문으로 걸어 들어가고 약재상·접선책이 상주한다
+  const danggaShop = S.openBuildings.find((b) => b.sign === "당가 약방");
+  assert.ok(danggaShop && danggaShop.facility === "pharmacy", "당가 약방 열린 건물");
+  const pharmacist = npc("cd_dangga_pharmacist"), contact = npc("cd_dangga_contact");
+  assert.equal(pharmacist.name, "당가 약재상");
+  assert.equal(pharmacist.job, "pharmacist");
+  assert.equal(contact.job, "informant");
+  assert.equal(scheduleMod.scheduleAt(pharmacist, 600).activity, "work", "약재상 낮 근무");
+  assert.equal(scheduleMod.scheduleAt(contact, 22 * 60).activity, "work", "접선책 밤 근무");
+  const p = S.player;
+  p.pos.set(4, 0, -2); // 시전 대로에서 약방 문(서쪽, x=11) 앞 — 당가 출신 시작 위치
+  for (let i = 0; i < 170; i++) { p.pos.x += 0.06; resolveColliders(p.pos, 0.42, 0); }
+  assert.ok(p.pos.x > 12.5, `당가 약방 문 통과 실패 x=${p.pos.x}`);
+  updateOccluders(new THREE.Vector3(p.pos.x, 1.7, p.pos.z));
+  assert.ok(danggaShop.roofMeshes.every((m) => m.material.transparent && m.material.opacity < 0.2),
+    "당가 약방 실내 지붕이 반투명해야 한다");
+  // 시설 서비스: 당가 약재상 치료 + 해독단 재고 (독을 아는 집안의 약방)
+  S.player.hp = 40; S.player.gold = 100;
+  talkTo("cd_dangga_pharmacist", "치료받기");
+  assert.ok(S.player.hp >= 95, `hp=${S.player.hp}`);
+  assert.equal(economyMod.shopContextForNpc(pharmacist).shop, "pharmacy");
+  assert.ok(economyMod.shopStock(economyMod.itemDefs(), "pharmacy")
+    .some((it) => it.id === "antidote"), "약방 해독단 재고");
+  // 암기 보급: 뒷골목 암기방(암시장)에서 독침을 판다
+  const hiddenShop = S.openBuildings.find((b) => b.sign === "암기방");
+  assert.ok(hiddenShop && hiddenShop.facility === "blackmarket", "암기방 열린 건물");
+  const hiddenOwner = npc("cd_hidden_weapons");
+  assert.equal(economyMod.shopContextForNpc(hiddenOwner).shop, "blackmarket");
+  assert.ok(economyMod.shopStock(economyMod.itemDefs(), "blackmarket")
+    .some((it) => it.id === "poison_needle"), "암기방 독침 재고");
+  // 금강 뱃사공이 있어 배편 메뉴가 열린다 (성도 나루터)
+  const boatmen = S.npcs.filter((n) => n.job === "boatman" && n.active);
+  assert.ok(boatmen.length >= 1, `뱃사공 ${boatmen.length}명`);
+  assert.ok(portAtHub("chengdu"), "성도 나루터");
+  assert.ok(riverMod.portBoatmanMenuOptions(boatmen[0]).length > 0, "배편 메뉴");
+  // 퀘스트 풀 연동: 여러 시점에서 성도 NPC가 의뢰인이 되는 가용 의뢰가 생긴다
+  const givers = new Set(); let offers = 0;
+  for (let i = 0; i < 24; i++) {
+    const defs = quests.questDefsHere(600 + i * 360);
+    offers += defs.length;
+    for (const d of defs) givers.add(d.giver);
+  }
+  assert.ok(offers > 0, `성도 가용 의뢰 ${offers}건`);
+  assert.ok([...givers].some((g) => String(g).startsWith("cd_")),
+    `성도 의뢰인 ${[...givers].join(",")}`);
+  S.gameMin = 600;
+  // 프리뷰 실루엣이 레이아웃에서 생성된다
+  const g = buildHubPreview(locationById("chengdu"));
+  let meshes = 0;
+  g.traverse((o) => { if (o.isMesh) meshes++; });
+  assert.ok(meshes > 200, `preview meshes=${meshes}`);
+  // 경계 이탈: 남문 밖에서 야외로 나가고, 도착 반경 오프셋은 bounds 안으로 클램프
+  loadLocation("chengdu", "travel");
+  S.player.pos.set(0, 0, 103);
+  enterWilderness(0, 1);
+  assert.ok(S.wilderness, "성도 남문 밖 야외 전환 실패");
+  loadLocation("chengdu", "travel", { x: 0, z: 118 });
+  assert.ok(S.player.pos.z <= 105, `도착 스폰 z=${S.player.pos.z}`);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.wilderness, null);
+  console.log(`    chengdu npcs=${S.npcs.length} open=${S.openBuildings.length} ` +
     `previewMeshes=${meshes} questOffers24=${offers} givers=${givers.size}`);
 });
 
@@ -1795,6 +1886,10 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
   assert.equal(S.affiliation.originId, "origin_dangga");
   assert.ok(S.inventory.poison_needle >= 2, "당가 시작 독침");
   assert.ok(martialMod.learnedEntry("dangga_needle"), "시작 무공(당가 입문)");
+  // 시작 위치는 레이아웃 도시 성도의 당가 약방(15,-2) 문 앞이다
+  assert.ok(Math.abs(S.player.pos.x - 6) < 1 && Math.abs(S.player.pos.z + 2) < 1,
+    `당가 시작 위치 (${S.player.pos.x},${S.player.pos.z})`);
+  assert.ok(S.openBuildings.some((b) => b.sign === "당가 약방"), "당가 약방 열린 건물");
   // 핵심제자(rank 2)면 본거지 상점 할인 + 치료 무료 혜택 수치
   S.affiliation.contribution = 90;
   const pharmacist = S.npcs.find((n) => n.name.includes("약재상"));
@@ -1989,10 +2084,10 @@ check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·�
   assert.deepEqual(roadsideMod.scaledBuildingSize(8, 6, 1.25),
     coreRoadside.scaledBuildingSize(8, 6, 1.25));
 
-  // 건물 규모: 템플릿 도시(성도) 이름 있는 건물이 10m 폭으로 커졌다
-  // (소주는 레이아웃 도시로 확장돼 템플릿 대상이 아니다)
-  loadLocation("chengdu", "travel");
-  assert.ok(S.openBuildings.some((b) => b.w === 10 && b.d === 7),
+  // 건물 규모: 템플릿 거점(흑도 뒷골목) 이름 있는 건물이 9m 폭으로 커졌다
+  // (도시 6곳은 전부 레이아웃 도시로 확장돼 템플릿 대상이 아니다)
+  loadLocation("heukdo", "travel");
+  assert.ok(S.openBuildings.some((b) => b.w === 9 && b.d === 6.5),
     `템플릿 건물 규모 ${S.openBuildings.map((b) => `${b.w}x${b.d}`).join(",")}`);
 
   // 객잔이 서는 청크를 결정적으로 찾는다 (거점 근처·사막·설원 제외)
@@ -2838,7 +2933,16 @@ check("강 확장·배 운항·수적: 나루터 승선→항해→수적→수�
   tryInteract();
   clickMenuOption("항해 재개");
   assert.equal(S.boatVoyage.state, "sailing");
-  for (let i = 0; i < 3000 && S.boatVoyage; i++) step(1 / 30);
+  // 세계 스케일 4배로 항해 거리가 길어졌고, 재개 뒤 두 번째 수적이
+  // 통행료를 요구하며 멈출 수 있다. 요구하면 내고 계속 간다.
+  for (let i = 0; i < 12000 && S.boatVoyage; i++) {
+    step(1 / 30);
+    if (S.boatVoyage?.pirate?.state === "demanding") {
+      const box = elements.get("menuBtns");
+      const btn = box.children.find((b) => b.textContent.includes("통행료"));
+      if (btn) btn.click();
+    }
+  }
   assert.equal(S.boatVoyage, null, "항해 종료");
   assert.equal(S.locationId, "suzhou", "소주 도착");
   assert.equal(S.wilderness, null);
@@ -2846,6 +2950,246 @@ check("강 확장·배 운항·수적: 나루터 승선→항해→수적→수�
   assert.ok(S.npcs.some((n) => n.job === "boatman" && n.active), "소주 뱃사공");
   console.log(`    river fare=${600 - goldAfterFare}냥 bridges=${bridgePoints().length} ` +
     `hideouts=${Object.keys(S.riverHideouts).length}`);
+});
+
+
+check("말 소유: 역참 구매·이름·기승 육성·대기/호출·마구간·도난 회수·세이브", () => {
+  // 코어 패리티: 품종표·속도·기승/휴식·도난 확률·되팔기·정리
+  assert.deepEqual(horseMod.HORSE_BREEDS, coreHorse.HORSE_BREEDS);
+  const probe = horseMod.createOwnedHorse("dayuan", "천리", 0);
+  const probeCore = coreHorse.createOwnedHorse("dayuan", "천리", 0);
+  horseMod.recordRiding(probe, 3000); coreHorse.recordRiding(probeCore, 3000);
+  assert.deepEqual(probe, probeCore, "기승 육성 패리티");
+  assert.equal(horseMod.horseSpeed(probe), coreHorse.horseSpeed(probeCore));
+  assert.equal(horseMod.horseSellPrice(probe), coreHorse.horseSellPrice(probeCore));
+  assert.equal(horseMod.horseTheftChancePerHour(probe, true, 100),
+    coreHorse.horseTheftChancePerHour(probeCore, true, 100));
+  assert.deepEqual(horseMod.sanitizeOwnedHorse(probe),
+    coreHorse.sanitizeOwnedHorse(probeCore), "세이브 정리 패리티");
+  assert.equal(horseMod.horseStockForHubKind("city").length, 3);
+  assert.equal(horseMod.horseStockForHubKind("village").length, 2);
+
+  // 항주 역참지기에게 중원 준마를 사서 이름 붙인다
+  loadLocation("hangzhou", "travel");
+  S.started = true;
+  S.gameMin = 10 * 60;
+  S.horse = { rented: false, mounted: false, owned: null,
+    pos: { x: 0, z: 0, yaw: 0, visible: false } };
+  const p = S.player;
+  p.gold = 1000; p.hp = p.maxHp; p.downed = false;
+  const keeper = S.npcs.find((n) => n.job === "station_keeper" && n.active);
+  assert.ok(keeper, "항주 역참지기");
+  p.pos.set(keeper.pos.x + 1.2, keeper.pos.y, keeper.pos.z);
+  tryInteract();
+  clickMenuOption("중원 준마 사기");
+  clickMenuOption("이름: 흑풍");
+  assert.equal(S.horse.owned?.name, "흑풍", "이름 붙인 소유 말");
+  assert.equal(S.horse.mounted, true, "사자마자 탑승");
+  assert.equal(p.gold, 1000 - 340);
+  assert.ok(horseMod.horseHudLine().includes("흑풍"), "HUD 말 상태");
+
+  // 기승 이동: 거리·숙련 누적, 지구력 소모, 내린 말 메시 위치
+  p.pos.set(0, 0, 120); // 남문 대로
+  const dist0 = S.horse.owned.distanceMeters;
+  const stam0 = S.horse.owned.stamina;
+  keys.KeyW = true;
+  for (let i = 0; i < 90; i++) step(1 / 30);
+  keys.KeyW = false;
+  assert.ok(S.horse.owned.distanceMeters > dist0 + 10,
+    `기승 거리 누적 ${S.horse.owned.distanceMeters}m`);
+  assert.ok(S.horse.owned.stamina < stam0, "지구력 소모");
+  assert.ok(horseMod.currentMountSpeed() > 13, "소유 말 속도 적용");
+  // 대상 없는 곳에서 상호작용: 내리기 → 기다리기 → 휘파람 호출 → 다시 타기
+  p.pos.set(0, 0, 124);
+  for (const n of S.npcs) if (n.pos.distanceTo(p.pos) < 3) n.pos.x += 30;
+  tryInteract();
+  assert.equal(S.horse.mounted, false, "상호작용으로 내리기");
+  horseMod.updateHorsePos(1 / 30);
+  assert.equal(S.horse.pos.visible, true, "내린 말이 곁에 보인다");
+  mainMod.syncMeshes();
+  assert.equal(charMod.horseMesh.group.visible, true, "말 메시 표시 (기존 모델)");
+  tryInteract();
+  clickMenuOption("기다리게 하기");
+  assert.equal(S.horse.owned.mode, "wait");
+  tryInteract();
+  clickMenuOption("휘파람으로");
+  assert.equal(S.horse.owned.mode, "follow", "호출로 따라오기 복귀");
+  tryInteract();
+  clickMenuOption("흑풍에 타기");
+  assert.equal(S.horse.mounted, true);
+
+  // 마구간 맡기기 → 지구력 회복 → 찾기 (역참지기 메뉴)
+  S.horse.owned.stamina = 5;
+  p.pos.set(keeper.pos.x + 1.2, keeper.pos.y, keeper.pos.z);
+  tryInteract();
+  clickMenuOption("마구간에 맡기기");
+  assert.equal(S.horse.owned.mode, "stabled");
+  assert.equal(S.horse.mounted, false);
+  S.gameMin += 240; // 4시간 휴식
+  horseMod.updateHorse(1 / 30, 0);
+  assert.ok(S.horse.owned.stamina > 50,
+    `마구간 휴식 회복 ${S.horse.owned.stamina}`);
+  tryInteract();
+  clickMenuOption("마구간에서 흑풍 찾기");
+  assert.equal(S.horse.owned.mode, "follow");
+
+  // 도난 → 은원 장부 → 수소문 → 몸값 회수 (역참 메뉴)
+  const h = S.horse.owned;
+  horseMod.setHorseMode(h, "wait", { scope: "hangzhou", x: -97, z: 18 });
+  assert.equal(horseMod.rollHorseTheft(h, 0, true, 100, 60,
+    S.gameMin, "hangzhou"), true);
+  // updateHorse 경로의 장부 기록을 대신 확인: 직접 도난 상태 + 장부 수동 검증은
+  // 코어 테스트가 맡고, 여기서는 메뉴 회수 루프를 본다.
+  S.ledger.push({ subject: "player", target: "horse_thief",
+    kind: "grudge", amount: 25, reason: "흑풍 도난", settled: false });
+  p.pos.set(keeper.pos.x + 1.2, keeper.pos.y, keeper.pos.z);
+  tryInteract();
+  clickMenuOption("수소문하기");
+  assert.equal(h.lost.known, true);
+  tryInteract();
+  clickMenuOption("몸값");
+  assert.equal(h.lost, null, "몸값으로 되찾음");
+  assert.equal(h.mode, "stabled");
+  assert.ok(S.ledger.find((e) => e.target === "horse_thief").settled,
+    "회수하면 원한이 풀린다");
+  tryInteract();
+  clickMenuOption("마구간에서 흑풍 찾기");
+  assert.equal(h.mode, "follow");
+
+  // 세이브 왕복 + 구버전(horse.owned 없음) 호환 + 검증 패리티
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.horse.owned?.name, "흑풍", "소유 말 세이브 포함");
+  assert.deepEqual(saveMod.validateGameSave(saved),
+    coreSave.validateGameSave(saved), "세이브 검증 패리티");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.horse.owned;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true,
+    "구버전 세이브(소유 말 없음) 통과");
+  saveMod.applySaveData(oldSave);
+  assert.equal(S.horse.owned, null, "구버전은 소유 말 없음으로 이어진다");
+  saveMod.applySaveData(saved);
+  assert.equal(S.horse.owned?.name, "흑풍", "소유 말 복원");
+  // 거점 간격 개편 (2026-12-27 피드백): 스케일 360m/도, 경계 겹침 해소
+  assert.equal(WORLD_SCALE, 360);
+  let minCenter = Infinity, minPair = "";
+  for (let i = 0; i < WORLD_LOCATIONS.length; i++)
+    for (let j = i + 1; j < WORLD_LOCATIONS.length; j++) {
+      const a = hubWorldPos(WORLD_LOCATIONS[i].id);
+      const b = hubWorldPos(WORLD_LOCATIONS[j].id);
+      if (!a || !b) continue;
+      const d = Math.hypot(a.x - b.x, a.z - b.z);
+      if (d < minCenter) { minCenter = d;
+        minPair = `${WORLD_LOCATIONS[i].id}-${WORLD_LOCATIONS[j].id}`; }
+    }
+  assert.ok(minCenter > 230, `가장 가까운 거점 ${minPair} ${Math.round(minCenter)}m`);
+  const hzPos = hubWorldPos("hangzhou"), szPos = hubWorldPos("suzhou");
+  assert.ok(Math.hypot(hzPos.x - szPos.x, hzPos.z - szPos.z) > 380,
+    "항주-소주 중심 거리 확보");
+  // 구 세이브(90m/도) 월드 좌표 환산: 야외 위치·사건 좌표가 4배로 이어진다
+  const legacy = saveMod.loadSaveData(fakeStorage);
+  delete legacy.worldScale;
+  legacy.wilderness = { originId: "hangzhou", worldX: 100, worldZ: -50,
+    worldX0: 90, worldZ0: -40, travelMeters: 30, eventAtMeters: 300 };
+  legacy.roadEvents = [{ id: "legacy_ev", kind: "caravan", worldX: 10,
+    worldZ: 20, hideoutX: 30, hideoutZ: 40, resolved: false }];
+  saveMod.applySaveData(legacy);
+  assert.equal(legacy.wilderness.worldX, 400, "구 세이브 야외 좌표 환산");
+  assert.equal(legacy.roadEvents[0].hideoutX, 120, "구 세이브 사건 좌표 환산");
+  saveMod.applySaveData(saved); // 원래 상태로 복귀
+  console.log(`    hubSpacing min=${minPair} ${Math.round(minCenter)}m ` +
+    `hangzhou-suzhou=${Math.round(Math.hypot(hzPos.x - szPos.x, hzPos.z - szPos.z))}m`);
+  console.log(`    horse name=${S.horse.owned.name} ` +
+    `dist=${Math.round(S.horse.owned.distanceMeters)}m ` +
+    `speed=${horseMod.horseSpeed(S.horse.owned).toFixed(1)}m/s`);
+});
+
+
+check("모바일 버튼 배치: 조이스틱·도약 등 터치 버튼이 겹치지 않는다", () => {
+  // index.html CSS에서 버튼 위치를 읽어 대표 뷰포트마다 사각형 겹침 검사.
+  // 2026-12-27 피드백: 도약 버튼(right:196px)이 좁은 세로 화면에서
+  // 왼쪽 조이스틱과 겹쳤다. 도약은 공격 바로 아래로 옮겼다.
+  const html = readFileSync(new URL("index.html", root), "utf8");
+  const rule = (id) => {
+    const m = html.match(new RegExp(`#${id}\\s*\\{([^}]*)\\}`));
+    assert.ok(m, `#${id} CSS 규칙`);
+    const body = m[1];
+    const px = (name) => {
+      const mm = body.match(new RegExp(`${name}:(?:calc\\()?([0-9]+)px`));
+      return mm ? Number(mm[1]) : null;
+    };
+    return { left: px("left"), right: px("right"), bottom: px("bottom"),
+      width: px("width") ?? 66, height: px("height") ?? 66 };
+  };
+  const ids = ["joyBase", "btnMed", "btnMap", "btnAtk", "btnLeap",
+    "btnDash", "btnAct", "btnDis"];
+  const rules = Object.fromEntries(ids.map((id) => [id, rule(id)]));
+  for (const [W, H] of [[320, 568], [360, 640], [390, 844], [430, 932],
+      [740, 360], [844, 390]]) {
+    const rects = ids.map((id) => {
+      const r = rules[id];
+      const x = r.left !== null ? r.left : W - r.right - r.width;
+      const y = H - r.bottom - r.height;
+      return { id, x0: x, y0: y, x1: x + r.width, y1: y + r.height };
+    });
+    for (let i = 0; i < rects.length; i++)
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i], b = rects[j];
+        assert.ok(!(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1),
+          `${W}x${H}에서 ${a.id}와 ${b.id} 겹침`);
+      }
+  }
+  // 도약은 공격 아래 같은 열에 있다
+  assert.ok(rules.btnLeap.bottom < rules.btnAtk.bottom, "도약이 공격 아래");
+  assert.ok(Math.abs(rules.btnLeap.right - rules.btnAtk.right) < 16,
+    "도약과 공격이 같은 열");
+});
+
+check("거점 지도 무결성: 벽 관통·회전 대문·닫힌 건물 NPC·천장 착지·퀘스트 수주 표시", () => {
+  loadLocation("hangzhou", "travel");
+  // 닫힌 건물 안에 NPC가 스폰돼 벽을 뚫고 나오지 않는다
+  for (const n of S.npcs)
+    for (const r of S.closedHalls || [])
+      assert.ok(!(n.pos.x > r.minX && n.pos.x < r.maxX && n.pos.z > r.minZ && n.pos.z < r.maxZ),
+        `NPC ${n.id}가 닫힌 건물 안에 있음`);
+  // 회전된 대문 기둥 위치에 충돌체가 있다 (그룹만 돌고 충돌체는 안 돌던 버그)
+  const layout = hubLayoutOf("hangzhou");
+  const gate = layout.elements.find((e) => e.kind === "gate" && e.rotationY);
+  assert.ok(gate, "항주 회전 대문 존재");
+  const gc = Math.cos(gate.rotationY), gs = Math.sin(gate.rotationY);
+  for (const lx of [-2.6, 2.6]) {
+    const px = gate.x + lx * gc, pz = gate.z - lx * gs;
+    assert.ok(colliders.some((c) => px > c.minX - 0.1 && px < c.maxX + 0.1 &&
+      pz > c.minZ - 0.1 && pz < c.maxZ + 0.1), `회전 대문 기둥 충돌체 (${lx})`);
+  }
+  // 빠른 이동(대시 한 틱 0.53m)이 얇은 벽(0.35m)을 관통하지 않는다
+  const wall = colliders.find((c) => (c.maxX - c.minX) < 0.5 && (c.maxZ - c.minZ) > 3 && c.top > 2.5);
+  assert.ok(wall, "얇은 벽 충돌체 존재");
+  const wz = (wall.minZ + wall.maxZ) / 2;
+  const pos = { x: wall.maxX + 0.42 - 0.53, z: wz }; // 벽 쪽으로 한 틱 대시 거리
+  resolveCollidersSwept(pos, 0.42, 0, wall.maxX + 0.42, wz);
+  assert.ok(pos.x >= wall.maxX + 0.4, `벽 관통 방지 (x=${pos.x.toFixed(2)})`);
+  // 열린 건물 실내에서는 지붕 플랫폼이 천장으로 밟히지 않는다
+  const ob = (S.openBuildings || [])[0];
+  assert.ok(ob, "열린 건물 존재");
+  const cx = (ob.minX + ob.maxX) / 2, cz = (ob.minZ + ob.maxZ) / 2;
+  assert.ok(groundHeight(cx, cz, ob.baseY + 3.0) < ob.baseY + 1,
+    "실내 지면이 지붕 높이가 아님");
+  assert.ok(platforms.some((pl) => pl.roofRect), "지붕 플랫폼 roofRect 등록");
+  // 퀘스트 수주 거점·의뢰인 표시 (HUD 라벨 + 지도 마크)
+  const def = { title: "시험 의뢰", giverName: "시험 의뢰인", originHubId: "hangzhou",
+    stages: [{ type: "talk", hubId: "suzhou", text: "소주로 가라" }] };
+  assert.equal(quests.questOriginLabel(def), "항주 · 시험 의뢰인");
+  S.cityQuests.__harness_q = { questId: "__harness_q", state: "active", stage: 0, def };
+  const marks = questHubMarks();
+  assert.ok((marks.get("hangzhou") || []).some((m) => m.kind === "origin" && m.giverName === "시험 의뢰인"),
+    "지도 수주 거점 마크");
+  assert.ok((marks.get("suzhou") || []).some((m) => m.kind === "target"), "지도 목적 거점 마크");
+  delete S.cityQuests.__harness_q;
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

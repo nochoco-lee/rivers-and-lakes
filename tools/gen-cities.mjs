@@ -1,5 +1,5 @@
-// 낙양·개봉·서안·소주 도시 레이아웃 생성기 (2026-12-27).
-// data/hub-layouts.json의 luoyang·kaifeng·xian·suzhou 항목만 다시 쓴다. 다른 거점은 건드리지 않는다.
+// 낙양·개봉·서안·소주·성도 도시 레이아웃 생성기 (2026-12-27).
+// data/hub-layouts.json의 luoyang·kaifeng·xian·suzhou·chengdu 항목만 다시 쓴다. 다른 거점은 건드리지 않는다.
 // 패턴 설명: docs/hub-reference-city.md (항주 레퍼런스)
 // 사용법: node tools/gen-cities.mjs && node tools/embed-hub-layouts.mjs
 //
@@ -16,10 +16,15 @@
 // 퀘스트는 이 레이아웃이 아니라 data/quests.json 풀에서 생성된다. 그래서 시설 주인
 // job(객잔/약방/대장간/표국/관졸/정보상/거지 등)과 구역 NPC 구성을 갖추는 게 핵심이다.
 // bounds 반경이 30m를 넘으므로 도착 반경 오버라이드가 필요하다
-// (src/core/geography.ts HUB_RADIUS_OVERRIDES, src/game/data.js 미러: luoyang/kaifeng/xian/suzhou 118).
+// (src/core/geography.ts HUB_RADIUS_OVERRIDES, src/game/data.js 미러: luoyang/kaifeng/xian/suzhou/chengdu 118).
 // 소주: 북쪽 부학 거리 / 서쪽 산당가 뒷골목 / 중앙 관전가 시전 / 동쪽 운하·나루터
 //       (x=65 운하, 동서 대로마다 다리 6곳) / 운하 너머 정원 거리(졸정원·사자림·
 //       다루·비단상) / 남쪽 골목 / 남문·역참. 강남 수향이라 비단·차 시설 비중이 높다.
+// 성도: 북쪽 무후사 거리(관아·무후사·두보초당·표국·청성파 연락처) / 서쪽 초당
+//       뒷골목(기루·도박장·암기방·독초약방·하오문) / 중앙 춘희 시전(당가 약방) /
+//       동쪽 금강 거리(촉금·자수·몽정차·나루터 뱃사공) / 남쪽 골목 / 남문·역참.
+//       사천당가 접선 창구인 당가 약방을 시전 한복판에 두고(당가 약재상+접선책
+//       상주), 독침 보급은 뒷골목 암기방(암시장)이 맡아 출신 설정과 이어진다.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const E = Math.PI / 2;   // 문이 동쪽(+x)
@@ -287,6 +292,7 @@ function makeCity(cfg) {
   prop("banner", -5, 92); prop("banner", 5, 92, { color: cfg.bannerColor });
   prop("banner", -10, -78, { color: cfg.bannerColor }); prop("banner", 10, -78);
   for (const p of cfg.collectibles) prop(p.kind, p.x, p.z, { tag: p.tag, label: p.label });
+  for (const p of cfg.extraProps || []) prop(p.kind, p.x, p.z, p.color ? { color: p.color } : {});
 
   // ----- 동선 NPC: 순찰·표사·짐꾼·거지·왈패 (대로 위 웨이포인트) -----
   for (const [suffix, name, role, job, zone, line, route, speed] of cfg.routes)
@@ -1169,9 +1175,242 @@ const suzhou = {
   ],
 };
 
+// ================= 성도: 촉·차·촉금, 사천당가 접선지 =================
+const chengdu = {
+  id: "chengdu", ko: "성도", prefix: "cd", seed: 20261232,
+  groundColor: 0x7fa05c, roadColor: 0xd0bd92, wallColor: 0x9a8a76,
+  gateColor: 0x8a4a3a, bannerColor: 0x2a6a5a, alleySide: -1, themeSide: 1,
+  treeColors: [0x4e8a44, 0x5a9a4e, 0x6a9a52],
+  themeTreeColors: [0x5a9a4a, 0x6ab86a, 0x4e8a44], // 금강 대나무·차밭빛
+  stallColors: [0xc23a2a, 0x2a8a7a, 0xd9a44e, 0x7a9a4a],
+  stallSigns: ["차노점", "비단노점", "자수노점", "두부노점", "면노점", "약재노점",
+    "부채노점", "당과노점", "꽃노점", "떡노점", "우산노점", "과일노점"],
+  prefixes: ["촉한", "금강", "부강", "무후", "두보", "춘희", "몽정", "청성",
+    "아미", "천부", "익주", "파촉", "청운", "월하", "청풍", "백련",
+    "금호", "옥수", "남산", "태평", "영풍", "한림", "송림", "죽림"],
+  alleyPrefixes: ["흑호", "야광", "홍련", "흑련", "월하", "취선", "금호", "청풍"],
+  palette: { wall: 0xece0c4, roof: 0x4a5a52, leaf: 0x4e8a44, rock: 0x8a8a90 },
+  pools: { // 차·촉금(비단/자수)·약재 비중이 높은 촉의 시설 구성
+    border: [["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["다루", "tea"],
+      ["약방", "pharmacy"], ["포목점", "cloth"], ["잡화상", "shop"], ["서점", "book"],
+      ["전당포", "pawn"], ["대장간", "smithy"], ["비단상", "silk"], ["다루", "tea"],
+      ["주막", "inn"], ["여관", "inn"], ["상회", "shop"]],
+    orthodox: [["서점", "book"], ["다루", "tea"], ["약방", "pharmacy"], ["포목점", "cloth"],
+      ["상회", "shop"], ["전당포", "pawn"], ["무관", "martial"], ["서원", "book"],
+      ["비단상", "silk"]],
+    alley: [["기루", "gisaeng"], ["도박장", "gambling"], ["주막", "inn"], ["전당포", "pawn"],
+      ["약방", "pharmacy"], ["객잔", "inn"], ["상회", "shop"], ["암시장", "blackmarket"],
+      ["약방", "pharmacy"]],
+    east_market: [["비단상", "silk"], ["비단상", "silk"], ["포목점", "cloth"],
+      ["다루", "tea"], ["다루", "tea"], ["서점", "book"], ["상회", "shop"],
+      ["여관", "inn"], ["포목점", "cloth"]],
+  },
+  zones: [
+    { id: "gate", name: "남문·역참", kind: "gate", minX: -26, maxX: 26, minZ: 72, maxZ: 105,
+      desc: "성문과 역참·마방. 도시의 입구." },
+    { id: "alley", name: "초당 뒷골목", kind: "alley", minX: -102, maxX: -52, minZ: -44, maxZ: 95,
+      desc: "기루·도박장·암기방·독초약방·하오문. 붉은 등이 줄지어 있고 관졸의 눈이 적다." },
+    { id: "orthodox", name: "무후사 거리", kind: "orthodox", minX: -102, maxX: 102, minZ: -97, maxZ: -44,
+      desc: "관아·무후사·두보초당·서원·표국. 범죄를 저지르면 관졸이 바로 개입한다." },
+    { id: "east_market", name: "금강 거리", kind: "market", minX: 52, maxX: 102, minZ: -44, maxZ: 72,
+      desc: "촉금·자수·몽정차 상점과 나루터 뱃사공이 있는 동쪽 거리. 대나무 그늘이 짙다." },
+    { id: "border", name: "춘희 시전", kind: "border", minX: -52, maxX: 52, minZ: -44, maxZ: 72,
+      desc: "시전·객잔·다루·당가 약방. 온갖 강호인이 섞이는 거리라 소문이 양쪽으로 번진다." },
+    { id: "residential", name: "남쪽 골목", kind: "residential", minX: -52, maxX: 102, minZ: 72, maxZ: 95,
+      desc: "민가와 우물. 이름 없는 집은 문이 닫혀 있다." },
+  ],
+  palettes: {
+    orthodox: { wall: [0xece4d0, 0xdce4da, 0xe4dcc4, 0xd8e0d4], roof: [0x2a6a5a, 0x4a6a5a, 0x5a6a7a], named: 0.38 },
+    border: { wall: [0xece0c4, 0xe8d0b0, 0xf0e4cc, 0xf4e0d0], roof: [0xa03a2a, 0xc26a3a, 0x8a4a3a, 0x6a5a44], named: 0.5 },
+    alley: { wall: [0x8a7a68, 0x7a6a58, 0x655040, 0x9a8a76], roof: [0x3d2f3a, 0x8a2a3a, 0x4a3a34], named: 0.36 },
+    east_market: { wall: [0xf0ecd8, 0xe8e4cc, 0xdce8d0, 0xf4ecd8], roof: [0x2a8a7a, 0xc9a227, 0x5a7a4a], named: 0.34 },
+    residential: { wall: [0xece0c4, 0xe4dcc4, 0xdccfb4], roof: [0x6a5a44, 0x5a6a4a, 0x7a6a52], named: 0.2 },
+    gate: { wall: [0xdcc8a8, 0xe4d4b8], roof: [0x6a4a3a, 0x7a4a3a], named: 0.3 },
+  },
+  fences: [
+    { axis: "z", at: -48, from: -102, to: 102, gaps: NS_AVENUES, color: 0x9aa48a,
+      gateColor: 0x2a6a5a, lanternColor: 0xdfe8f0, bannerColor: 0x2a6a5a },
+    { axis: "x", at: -56, from: -44, to: 95, gaps: [-16, 12, 40, 68], color: 0x7a6a52,
+      gateColor: 0x8a2a3a, lanternColor: 0xd94f3d, bannerColor: 0x8a2a3a, lanternSide: -1 },
+    { axis: "x", at: 56, from: -44, to: 72, gaps: [-16, 12, 40, 68], color: 0xa8b09a,
+      gateColor: 0x2a8a7a, lanternColor: 0x7ab5a8, bannerColor: 0xc9a227, lanternSide: 1 },
+  ],
+  plazas: [
+    { x: 0, z: 12, w: 30, d: 16, color: 0xd8c49c },
+    { x: -63, z: 12, w: 20, d: 16, color: 0xb8a888, arena: true, zone: "alley" },
+    { x: 0, z: 80, w: 28, d: 20, color: 0xd8c49c },
+    { x: 0, z: -72, w: 34, d: 12, color: 0xd8c49c },
+  ],
+  landmarks: [
+    ["두보초당", "house", -88, -86, 11, 7, 0, "orthodox", [
+      ["cottage_keeper", "초당지기", "commoner", "resident", "두보 선생이 머물던 초당이오. 대나무 그늘이 시원하오."]]],
+    ["성도서원", "book", -63, -86, 10, 7, 0, "orthodox", [
+      ["bookseller", "서원 주인", "commoner", "merchant", "성도는 촉한의 옛 도읍이오. 지리지를 보면 사천 길이 보이오."]]],
+    ["무후사", "shrine", -38, -86, 11, 7, 0, "orthodox", [
+      ["monk_keeper", "무후사 승려", "martial", "shrine_keeper", "제갈무후를 모신 사당이오. 소원을 빌어 보시게."]]],
+    ["성도 관아", "office", 0, -86, 16, 8, 0, "orthodox", [
+      ["officer", "관졸 두목", "martial", "officer", "성도 관아다. 초당 뒷골목에 수배범이 숨어 있다더군. 잡아 오면 현상금을 주지.", 3.3, 3],
+      ["clerk", "관아 서리", "commoner", "clerk", "차 세금이며 비단 세금이며, 서류가 산더미요…", 3.3, -4]]],
+    ["촉한표국", "bureau", 38, -86, 12, 8, 0, "orthodox", [
+      ["bureau_chief", "촉한표국주", "martial", "bureau_chief", "표물 맡길 일 있으면 촉한표국이오. 산길 표행은 호위가 필요하오.", 3.3, 2],
+      ["escort1", "표사", "martial", "escort", "촉도 산길은 험하오. 검을 갈고 있어야지.", 1.5, -3]]],
+    ["무림맹 성도 지부", "office", 63, -86, 12, 7, 0, "orthodox", [
+      ["ally_master", "무림맹 지부장", "martial", "ally_master", "무림맹 성도 지부요. 당가와 청성·아미가 지척이라 강호인이 많이 드나드오."]]],
+    ["성도무관", "martial", 88, -86, 10, 7, 0, "orthodox", [
+      ["martial_master", "무관 교관", "martial", "ally_master", "청성 제자들도 하산하면 들르오. 한 수 배우겠소?"]]],
+    ["청성파 연락처", "info", -38, -58, 9, 7, N, "orthodox", [
+      ["qingcheng_contact", "청성파 연락책", "martial", "ally_master", "청성에서 내려온 제자들이 머무는 곳이오. 시전 소란을 제압해 주겠소?"]]],
+    ["백초당", "pharmacy", 38, -58, 9, 7, N, "orthodox", [
+      ["pharmacist_n", "백초당 주인", "commoner", "pharmacist", "사천 약재는 산이 깊어 약효가 좋소. 좋은 것만 골랐소."]]],
+    ["촉금상회", "silk", 63, -58, 10, 7, N, "orthodox", [
+      ["silk_merchant_n", "촉금상회 행수", "commoner", "merchant", "촉금은 천하에 이름났소. 만져 보시오, 결이 다르오."]]],
+    ["몽정다루", "tea", 88, -58, 10, 7, N, "orthodox", [
+      ["tea_n", "몽정다루 주인", "commoner", "tea_host", "몽정감로 한 잔 하시겠소? 사천 차는 이게 제일이오."]]],
+    ["초당 객당", "house", -88, -30, 10, 7, E, "alley", [
+      ["alley_host", "초당 객당지기", "sapa", "informant", "초당 뒷골목 일은 내가 다 아오. 소문 값은 비싸오."]]],
+    ["하오문 연락처", "info", -63, -30, 9, 7, W, "alley", [
+      ["informant", "하오문 정보상", "sapa", "informant", "개방 거지가 우리 구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지."]]],
+    ["촉월기루", "gisaeng", -88, -2, 11, 8, E, "alley", [
+      ["gisaeng", "기녀 촉월", "commoner", "gisaeng", "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호."]]],
+    // 암기방: 뒷골목 암시장. 독침·연막탄 같은 암기 보급은 여기서 이뤄진다
+    // (당가 약방은 해독·치료와 접선, 암기는 뒷거래라는 분리).
+    ["암기방", "blackmarket", -88, 26, 10, 7, E, "alley", [
+      ["hidden_weapons", "암기방 주인", "sapa", "informant", "독침이며 비수며, 없는 암기가 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?"]]],
+    ["성도도박장", "gambling", -63, 26, 10, 7, W, "alley", [
+      ["gambling_host", "도박장 주인", "sapa", "gambling_host", "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?"]]],
+    ["독초약방", "pharmacy", -88, 54, 9, 7, E, "alley", [
+      ["alley_pharmacist", "독초약방 주인", "sapa", "pharmacist", "독도 약도 종이 한 장 차이요. 사천 독초는 특히 세오."]]],
+    ["야광주막", "inn", -63, 54, 10, 7, W, "alley", [
+      ["alley_innkeeper", "야광주막 주인", "commoner", "innkeeper", "밤손님 전용이오. 조용히 쉬다 가시오."]]],
+    ["촉풍객잔", "inn", -15, -30, 12, 8, E, "border", [
+      ["innkeeper", "촉풍객잔 주인", "commoner", "innkeeper", "어서 오시오. 사천 음식은 맵지만 객잔 방은 편하오. 한데 내 옥패를 기루에 맡긴 뒤로…", 3.3, 2],
+      ["waiter", "점소이", "commoner", "waiter", "주문하시겠어요? 성도 소문이라면 제가 다 압니다!", 0.5, -2.5]]],
+    ["마파주루", "restaurant", 15, -30, 10, 8, W, "border", [
+      ["restaurant", "마파주루 주인", "commoner", "restaurant_host", "마파두부는 성도 제일이오. 맵다고 울지 마시오."]]],
+    ["춘희다루", "tea", -15, -2, 10, 7, E, "border", [
+      ["tea", "춘희다루 주인", "commoner", "tea_host", "차 한 잔 하시겠소? 성도 사람들은 차관에서 하루를 보내오."]]],
+    // 성도 고유 시설: 당가 약방 (facility pharmacy). 사천당가 접선 창구
+    // (data/sects.json dangga: contactJobs pharmacist + 이름 '약재상/약방').
+    // 낮에는 당가 약재상이 치료·해독단을, 밤에는 당가 접선책(job informant)이
+    // 정보 거래를 맡아 입문·공헌·정보 수주 경로가 한 건물에서 열린다.
+    ["당가 약방", "pharmacy", 15, -2, 12, 8, W, "border", [
+      ["dangga_pharmacist", "당가 약재상", "commoner", "pharmacist", "당가 약방이오. 해독단이며 상처약이며, 독을 아는 집안이라 약도 확실하오. 약초가 떨어졌으니 캐다 주면 값을 치르리다.", 3.3, 3],
+      ["dangga_contact", "당가 접선책", "martial", "informant", "당가에 볼일이 있으면 나를 찾으시오. 입문이든 공헌이든, 소문 값은 따로 받소.", 3.3, -3]]],
+    ["성도대장간", "smithy", -15, 26, 9, 7, E, "border", [
+      ["smith", "대장장이", "commoner", "smith", "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지."]]],
+    ["성도전당포", "pawn", 15, 26, 9, 7, W, "border", [
+      ["pawn", "전당포 주인", "commoner", "merchant", "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다."]]],
+    ["촉금포목점", "cloth", -15, 54, 9, 7, E, "border", [
+      ["cloth", "포목점 주인", "commoner", "merchant", "촉금이며 무명이며, 없는 천이 없소."]]],
+    ["성도상회", "shop", 15, 54, 10, 7, W, "border", [
+      ["merchant_chief", "성도상회 행수", "commoner", "merchant", "남문 역참까지 차 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…"]]],
+    ["잡화상", "shop", -38, -30, 9, 7, E, "border", [
+      ["grocer", "잡화상 주인", "commoner", "merchant", "잡화는 다 있소. 구경하시오."]]],
+    ["미곡상", "shop", 38, -30, 10, 7, W, "border", [
+      ["rice", "미곡상 주인", "commoner", "merchant", "사천 쌀은 풍년이오. 미리 사 두시오."]]],
+    ["촉금상", "silk", 63, -30, 9, 7, E, "east_market", [
+      ["silk_merchant", "촉금상 주인", "commoner", "merchant", "촉금은 금강 거리에서 나소. 만져 보시오."]]],
+    ["금강다루", "tea", 88, -30, 10, 7, W, "east_market", [
+      ["east_tea", "금강다루 주인", "commoner", "tea_host", "대나무 그늘에서 차 한 잔, 성도의 풍류요."]]],
+    ["자수방", "cloth", 63, -2, 9, 7, E, "east_market", [
+      ["embroidery_artisan", "자수 장인", "commoner", "merchant", "촉 자수는 손이 백 번 가오. 무늬를 보시오."]]],
+    ["금강서점", "book", 88, -2, 9, 7, W, "east_market", [
+      ["east_bookseller", "금강서점 주인", "commoner", "merchant", "두보 시집이 잘 팔리오."]]],
+    ["금강여관", "inn", 63, 26, 10, 7, E, "east_market", [
+      ["east_innkeeper", "금강여관 주인", "commoner", "innkeeper", "금강 구경 오셨소? 방이 있소."]]],
+    ["차상회", "shop", 88, 26, 10, 7, W, "east_market", [
+      ["tea_merchant", "차상회 행수", "commoner", "merchant", "몽정차며 아미차며, 사천 차는 다 여기 있소."]]],
+    ["금강주루", "restaurant", 63, 54, 10, 7, E, "east_market", [
+      ["east_restaurant", "금강주루 주인", "commoner", "restaurant_host", "맛은 보장하오. 앉으시오."]]],
+    ["비단창고", "warehouse", 88, 54, 10, 7, W, "east_market", [
+      ["warehouse", "비단창고지기", "commoner", "merchant", "촉금이며 차며, 강으로 오가는 짐이 다 여기 있소."]]],
+    ["역참", "station", 17, 82, 10, 7, W, "gate", [
+      ["station", "역참지기", "commoner", "station_keeper", "역참이오. 말 빌리려면 성문 밖 표지로 가시오."]]],
+    ["마방", "station", -17, 82, 10, 7, E, "gate", [
+      ["stable", "마방 주인", "commoner", "merchant", "좋은 말이 많소. 여물도 팝니다."]]],
+    ["남문주막", "inn", 38, 82, 10, 7, N, "residential", [
+      ["south_innkeeper", "남문주막 주인", "commoner", "innkeeper", "길손들 주막이오. 한 잔 하시겠소?"]]],
+    ["김씨네", "house", -38, 82, 8, 6, N, "residential", [
+      ["resident_kim", "김씨", "commoner", "resident", "이웃집이랑 담장 때문에 다투는 중이오…"]]],
+  ],
+  collectibles: [
+    { kind: "herb", x: 54.5, z: -30, tag: "chengdu_herb", label: "금강 약초" },
+    { kind: "herb", x: 54.5, z: 26, tag: "chengdu_herb", label: "금강 약초" },
+    { kind: "herb", x: 80.5, z: -2, tag: "chengdu_herb", label: "금강 약초" },
+    { kind: "herb", x: 80.5, z: 54, tag: "chengdu_herb", label: "금강 약초" },
+    { kind: "crate", x: -24, z: 20, tag: "chengdu_iron", label: "철광석 상자" },
+    { kind: "crate", x: -24, z: 34, tag: "chengdu_iron", label: "철광석 상자" },
+    { kind: "crate", x: -80.5, z: 12, tag: "chengdu_cargo", label: "약재 짐" },
+    { kind: "crate", x: 80.5, z: 18, tag: "chengdu_cargo", label: "나루터 짐" },
+    { kind: "crate", x: 10, z: 72, tag: "chengdu_cargo", label: "역참 짐" },
+  ],
+  extraProps: [ // 대나무 숲: 무후사·두보초당 앞과 금강 거리 물가
+    { kind: "bamboo", x: -30, z: -78 }, { kind: "bamboo", x: -80, z: -78 },
+    { kind: "bamboo", x: 24, z: -78 }, { kind: "bamboo", x: 80.5, z: -44 },
+    { kind: "bamboo", x: 80.5, z: 12 }, { kind: "bamboo", x: 80.5, z: 68 },
+  ],
+  routes: [
+    ["patrol1", "순찰 관졸", "martial", "patrol", "orthodox", "무후사 거리 순찰 중이오. 소란 피우면 바로 잡아가오.",
+      [[-52, -72], [52, -72], [52, -75], [-52, -75]], 1.5],
+    ["patrol2", "순찰 관졸", "martial", "patrol", "border", "춘희 시전을 돌고 있소. 왈패들 조심하시오.",
+      [[-52, 12], [52, 12], [52, 9], [-52, 9]], 1.5],
+    ["patrol3", "순찰 관졸", "martial", "patrol", "gate", "남문 일대를 지키고 있소.",
+      [[-26, 68], [26, 68], [26, 88], [-26, 88]], 1.4],
+    ["qingcheng_disciple", "청성파 제자", "martial", "patrol", "border", "청성에서 내려와 시전을 살피는 중이오.",
+      [[0, -68], [0, 64], [3, 64], [3, -68]], 1.6],
+    ["escort2", "표사", "martial", "escort", "border", "표물을 역참까지 호위하는 길이오.",
+      [[38, -72], [26, -72], [26, 68], [26, 82]], 1.6],
+    ["dangga_errand", "당가 심부름꾼", "commoner", "porter", "border", "당가 약방 심부름이오. 약재는 조심히 다뤄야 하오.",
+      [[6, -2], [-26, -16], [-78, -16], [-78, 12]], 1.4],
+    ["porter1", "약재 짐꾼", "commoner", "porter", "alley", "약재 짐을 시전까지 나르는 중이오.",
+      [[-78, -16], [-52, -16], [-26, -16]], 1.3],
+    ["porter2", "촉금 짐꾼", "commoner", "porter", "east_market", "촉금 짐을 시전까지 나르는 중이오.",
+      [[78, 40], [52, 40], [26, 40]], 1.3],
+    ["merchant_route", "행상인", "commoner", "merchant", "gate", "성도 차와 촉금은 강을 타고 천하로 가오.",
+      [[0, 88], [0, -44], [-26, -44], [-26, 12], [0, 12]], 1.2],
+    ["beggar_route", "개방 거지", "beggar", "beggar", "border", "헤헤, 성도 소문은 개방이 제일 빠르지요. 하오문이 우리를 캐고 다닌다던데…",
+      [[26, 40], [26, -16], [-26, -16], [-26, 40]], 1.2],
+    ["sapa1", "사파 왈패", "sapa", "sapa", "alley", "여긴 초당 뒷골목이오. 조용히 지나가시오.",
+      [[-78, -30], [-78, 54]], 1.2],
+    ["sapa2", "사파 왈패", "sapa", "sapa", "border", "시전 광장은 우리도 드나드는 곳이오. 뭘 봐?",
+      [[-12, 9], [12, 9], [12, 15], [-12, 15]], 1.3],
+    ["boatman", "금강 뱃사공", "commoner", "boatman", "east_market", "금강 배는 내가 맡소. 나루터 짐 두 개만 실어다 주면 값을 치르리다.",
+      [[78, 54], [78, -16]], 1.1],
+    ["tea_seller", "차 행상", "commoner", "merchant", "east_market", "몽정차 사시오, 몽정차! 올해 딴 차요.",
+      [[78, -44], [78, 12]], 1.2],
+    ["traveler1", "여행객", "commoner", "traveler", "gate", "무후사와 두보초당 구경 왔소. 성도가 과연 천부지국이오.",
+      [[0, 88], [0, -68]], 1.4],
+    ["kid", "아이", "commoner", "resident", "border", "당과 사 주세요!",
+      [[-26, -16], [26, -16], [26, 40], [-26, 40]], 1.8],
+    ["scholar", "서생", "commoner", "traveler", "orthodox", "과거 보러 가는 길이오. 두보초당부터 들렀다 가오.",
+      [[26, -72], [26, -16], [26, 40]], 1.1],
+  ],
+  wander: [
+    ["orthodox", "commoner", "resident", "주민", "무후사 앞은 늘 조용하오.", -26, -72, 4, "x"],
+    ["orthodox", "martial", "traveler", "무림인", "청성에서 내려오는 길이오.", 26, -72, 3, "x"],
+    ["border", "commoner", "resident", "주민", "시전은 늘 북적이오.", -26, 40, 5, "x"],
+    ["border", "commoner", "merchant", "행상인", "차 보시오, 차!", 26, 40, 4, "x"],
+    ["alley", "sapa", "sapa", "사파 왈패", "초당 뒷골목 밤은 길소.", -78, 12, 5, "z"],
+    ["alley", "commoner", "merchant", "약재상", "사천 약재 사시오!", -78, 68, 3, "z"],
+    ["east_market", "commoner", "resident", "주민", "대나무 그늘이 시원하오.", 78, 12, 5, "z"],
+    ["residential", "commoner", "resident", "주민", "우물물이 시원하오.", 52, 82, 4, "z"],
+    ["gate", "commoner", "traveler", "여행객", "성도에 막 도착했소.", 0, 88, 3, "x"],
+  ],
+  extras: [
+    ["thief", "현상수배범 흑삼", -63, 20, "sapa", "wanted", "alley",
+      "뭘 봐? 관졸한테 일렀다간 가만 안 둔다.", { wanderRadius: 2, color: 0x3a2a3a }],
+    ["debtor", "빚쟁이 상인", -38, 12, "commoner", "merchant", "border",
+      "도박장 빚이… 도박장 주인한테 조금만 기다려 달라 전해 주시오.", { wanderRadius: 1.5 }],
+    ["elder", "동네 노인", 52, 82, "commoner", "resident", "residential",
+      "성도서원에서 책 한 권 받아다 주겠나? 다리가 시원찮아서…", { wanderRadius: 1.2 }],
+    ["dangga_youth", "당가 자제", 8, -8, "martial", "ally_master", "border",
+      "당가 약방 앞이오. 독과 암기는 당가의 자랑이자 짐이지요.", { wanderRadius: 1.5 }],
+  ],
+};
+
 const path = new URL("../data/hub-layouts.json", import.meta.url);
 const data = JSON.parse(readFileSync(path, "utf8"));
-for (const cfg of [luoyang, kaifeng, xian, suzhou]) {
+for (const cfg of [luoyang, kaifeng, xian, suzhou, chengdu]) {
   const layout = makeCity(cfg);
   const idx = data.layouts.findIndex((l) => l.id === cfg.id);
   if (idx >= 0) data.layouts[idx] = layout; else data.layouts.push(layout);

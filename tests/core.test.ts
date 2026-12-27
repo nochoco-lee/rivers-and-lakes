@@ -581,7 +581,7 @@ test("악당 토벌: 도적 제압은 평판 상승, 확인 사살도 대폭 완
 });
 
 import { GEOGRAPHY, terrainAt, elevationAt, worldFromLonLat, lonLatFromWorld,
-  hubGeo, nearestHubs, rentHorse, returnHorse, setMounted, moveSpeed,
+  hubGeo, hubWorldPos, nearestHubs, rentHorse, returnHorse, setMounted, moveSpeed,
   travelGameMinutes, exitToWilderness, advanceWilderness, HORSE_RENT_COST,
   HORSE_SPEED, WALK_SPEED, mapLabelVisible, mapLabelMaxTier,
   compassRelativeAngle, compassBarRatio, edgeMarkerRatio, COMPASS_TICKS,
@@ -604,6 +604,35 @@ test("지리 데이터: data/geography.json과 코어 상수가 일치하고 실
   const w = worldFromLonLat(120.15, 30.27);
   const back = lonLatFromWorld(w.x, w.z);
   assert.ok(Math.abs(back.lon - 120.15) < 1e-9 && Math.abs(back.lat - 30.27) < 1e-9);
+});
+
+test("거점 간격: 도시가 커져도 거점 경계·도착 반경이 겹치지 않는다", () => {
+  // 2026-12-27 사용자 피드백: 스케일 90m/도에서는 항주-소주 중심 100m에
+  // 도시 폭 280m라 경계가 겹쳤다. 360m/도 + 위성 거점 좌표 조정 후에는
+  // 모든 쌍의 중심 거리와 도착 반경 간격이 확보돼야 한다.
+  assert.equal(GEOGRAPHY.worldScaleMetersPerDegree, 360);
+  let minCenter = Infinity, minArrivalGap = Infinity;
+  for (let i = 0; i < GEOGRAPHY.hubs.length; i++)
+    for (let j = i + 1; j < GEOGRAPHY.hubs.length; j++) {
+      const a = GEOGRAPHY.hubs[i], b = GEOGRAPHY.hubs[j];
+      const pa = hubWorldPos(a.id)!, pb = hubWorldPos(b.id)!;
+      const d = Math.hypot(pa.x - pb.x, pa.z - pb.z);
+      minCenter = Math.min(minCenter, d);
+      minArrivalGap = Math.min(minArrivalGap,
+        d - hubArrivalRadius(a.id) - hubArrivalRadius(b.id));
+    }
+  assert.ok(minCenter > 230, `가장 가까운 거점 중심 거리 ${Math.round(minCenter)}m`);
+  assert.ok(minArrivalGap > 80, `도착 반경 최소 간격 ${Math.round(minArrivalGap)}m`);
+  // 항주-소주: 중심 400m급, 도착 반경 사이에도 실제 여정이 있다
+  const hz = hubWorldPos("hangzhou")!, sz = hubWorldPos("suzhou")!;
+  assert.ok(Math.hypot(hz.x - sz.x, hz.z - sz.z) > 380);
+  // 구 세이브 월드 좌표 환산: worldScale 없으면 90으로 보고 4배
+  const old = JSON.parse(serialize(createWorld("nangin")));
+  old.worldPosition = { x: 100, z: -50 };
+  delete old.worldScale;
+  const migrated = deserialize(JSON.stringify(old));
+  assert.deepEqual(migrated.worldPosition, { x: 400, z: -200 });
+  assert.equal(migrated.worldScale, 360);
 });
 
 test("지형 판정: 실제 지리와 맞게 수향/평원/산길/밀림/설원/사막이 갈린다", () => {
@@ -684,7 +713,11 @@ test("말 대여: 역참에서 빌리면 빠르고, 내리고 반납할 수 있�
   assert.equal(rentHorse(s), false);
   // 게임 시간: 같은 거리라도 기마가 도보보다 적게 흐른다
   assert.ok(travelGameMinutes(500, true) < travelGameMinutes(500, false));
-  assert.ok(travelGameMinutes(1000, false) > 5 * 1440); // 항주-서안급 도보는 며칠
+  // 항주→서안 실제 거리(스케일 360m/도) 도보는 약 7일, 기마 약 3일
+  const hz = hubWorldPos("hangzhou")!, xa = hubWorldPos("xian")!;
+  const hzXa = Math.hypot(hz.x - xa.x, hz.z - xa.z);
+  assert.ok(travelGameMinutes(hzXa, false) > 5 * 1440);
+  assert.ok(travelGameMinutes(hzXa, true) < 4 * 1440);
 });
 
 test("지도 라벨 단계: 멀리서는 주요 거점만, 확대하면 전부 보인다", () => {
@@ -1133,6 +1166,119 @@ test("소주 확장: 수향 레이아웃 도시 규모·운하 다리·비단 �
   assert.deepEqual(sz.travelPoint, { x: 0, z: 100 });
   assert.equal((sz.exits || []).length, 4);
   assert.equal(sz.quests, undefined); // 의뢰는 data/quests.json 풀에서 생성
+});
+
+test("성도 확장: 촉 레이아웃 도시 규모·당가 약방 접선·도착 반경", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { isOpenBuilding, zoneAt } = await import("../src/core/hub-layout.ts");
+  const { hubArrivalRadius, hubPreviewRadius } = await import("../src/core/geography.ts");
+  const { isSectContact } = await import("../src/core/sects.ts");
+  const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+  const worldmap = JSON.parse(readFileSync(new URL("../data/worldmap.json", import.meta.url), "utf8"));
+  assert.deepEqual(validateHubLayouts(data, worldmap.locations.map((l: { id: string }) => l.id)), []);
+  const cd = hubLayoutById(data, "chengdu")!;
+  assert.ok(cd, "성도 레이아웃이 있어야 한다 (템플릿 폴백 아님)");
+  assert.equal(cd.bounds.maxX - cd.bounds.minX, 220);
+  assert.equal(cd.bounds.maxZ - cd.bounds.minZ, 210);
+  assert.equal((cd.zones || []).length, 6);
+  const kinds = new Set((cd.zones || []).map((z) => z.kind));
+  for (const k of ["orthodox", "alley", "border", "market", "residential", "gate"])
+    assert.ok(kinds.has(k), `구역 성격 ${k}`);
+  // 구역 직접 표기 없음: HUD는 장소명만 (무후사 거리/초당 뒷골목/춘희 시전/금강 거리)
+  for (const z of cd.zones)
+    assert.ok(!/정파구역|사파구역|접경구역|주거구역/.test(z.name), `구역명 ${z.name}`);
+  const boundaryGates = cd.elements.filter((e) => e.kind === "gate" &&
+    (e.z === -48 || e.x === -56 || e.x === 56));
+  assert.ok(boundaryGates.length >= 12, `경계 문 ${boundaryGates.length}곳`);
+  assert.ok(boundaryGates.every((e) => !e.sign), "경계 문 간판 없음 (등롱·깃발 분위기로 읽힌다)");
+  assert.ok(cd.props.some((pr) => pr.kind === "lantern" && pr.color === 0xdfe8f0 && pr.z < -48),
+    "무후사 거리 쪽 옅은 등");
+  assert.ok(cd.props.some((pr) => pr.kind === "lantern" && pr.color === 0xd94f3d && pr.x < -56),
+    "초당 뒷골목 쪽 붉은 등");
+  assert.ok(cd.props.some((pr) => pr.kind === "lantern" && pr.color === 0x7ab5a8 && pr.x > 56),
+    "금강 거리 쪽 청록 등");
+  assert.ok(cd.props.filter((pr) => pr.kind === "bamboo").length >= 5, "대나무 숲 소품");
+  // 구역 판정: 무후사/뒷골목/시전/금강/남쪽 골목/남문
+  assert.equal(zoneAt(cd, 0, -86)?.kind, "orthodox");
+  assert.equal(zoneAt(cd, -88, 26)?.kind, "alley");
+  assert.equal(zoneAt(cd, 15, -2)?.kind, "border");
+  assert.equal(zoneAt(cd, 78, 12)?.kind, "market");
+  assert.equal(zoneAt(cd, 52, 82)?.kind, "residential");
+  assert.equal(zoneAt(cd, 0, 100)?.kind, "gate");
+  // 건물: 이름 붙은 열린 문 / 이름 없는 닫힌 문, 겹침 0
+  const halls = cd.elements.filter((e) => e.kind === "hall");
+  const open = halls.filter((e) => isOpenBuilding(e));
+  const closed = halls.filter((e) => !isOpenBuilding(e));
+  assert.ok(halls.length >= 95, `건물 ${halls.length}채`);
+  assert.ok(open.length >= 50, `이름 붙은 열린 건물 ${open.length}채`);
+  assert.ok(closed.length >= 40, `이름 없는 닫힌 건물 ${closed.length}채`);
+  assert.ok(open.every((e) => e.sign && e.facility), "열린 건물은 간판+facility");
+  assert.ok(closed.every((e) => !e.sign), "닫힌 건물은 이름 없음");
+  const aabb = (e: any) => {
+    const swap = e.rotationY && Math.abs(Math.sin(e.rotationY)) > 0.5;
+    return { hw: (swap ? e.d : e.w) / 2, hd: (swap ? e.w : e.d) / 2 };
+  };
+  for (let i = 0; i < halls.length; i++) for (let j = i + 1; j < halls.length; j++) {
+    const a = halls[i], b = halls[j], A = aabb(a), B = aabb(b);
+    assert.ok(!(Math.abs(a.x - b.x) < A.hw + B.hw - 0.2 &&
+      Math.abs(a.z - b.z) < A.hd + B.hd - 0.2),
+      `건물 겹침: ${a.sign || "무명"}(${a.x},${a.z}) vs ${b.sign || "무명"}(${b.x},${b.z})`);
+  }
+  // 필수 시설 + 성도 고유 시설(당가 약방·암기방·촉금/자수·다루)
+  const facilities = new Set(open.map((e) => e.facility));
+  for (const f of ["inn", "restaurant", "bureau", "office", "pharmacy", "smithy",
+    "gisaeng", "gambling", "blackmarket", "station", "tea", "silk", "cloth", "warehouse"])
+    assert.ok(facilities.has(f), `시설 ${f}`);
+  const danggaShop = open.find((e) => e.sign === "당가 약방")!;
+  assert.equal(danggaShop.facility, "pharmacy");
+  assert.equal(danggaShop.zone, "border");
+  const hiddenShop = open.find((e) => e.sign === "암기방")!;
+  assert.equal(hiddenShop.facility, "blackmarket");
+  assert.equal(hiddenShop.zone, "alley");
+  assert.ok(open.filter((e) => e.facility === "silk").length >= 3, "촉금 시설 3곳 이상");
+  assert.ok(open.filter((e) => e.facility === "tea").length >= 3, "다루 3곳 이상");
+  assert.ok(open.filter((e) => e.facility === "cloth").length >= 3, "포목·자수 시설 3곳 이상");
+  for (const sign of ["무후사", "두보초당", "자수방", "몽정다루"])
+    assert.ok(open.some((e) => e.sign === sign), `랜드마크 ${sign}`);
+  // 사람: 실내 주인·동선·뱃사공, 당가 약방 상주(약재상=치료/접선, 접선책=정보)
+  assert.ok(cd.npcs.length >= 100, `NPC ${cd.npcs.length}명`);
+  assert.ok(cd.npcs.filter((n) => n.route && n.route.length >= 2).length >= 15, "일과 동선 NPC");
+  assert.ok(cd.npcs.filter((n) => (n.wanderRadius ?? 2) <= 0.6).length >= 45, "실내 NPC");
+  const jobs = new Set(cd.npcs.map((n) => n.job));
+  for (const j of ["innkeeper", "waiter", "officer", "patrol", "escort", "pharmacist",
+    "smith", "boatman", "beggar", "gisaeng", "gambling_host", "informant",
+    "bureau_chief", "station_keeper", "ally_master", "wanted", "tea_host"])
+    assert.ok(jobs.has(j), `역할 ${j}`);
+  const pharmacist = cd.npcs.find((n) => n.id === "cd_dangga_pharmacist")!;
+  const contact = cd.npcs.find((n) => n.id === "cd_dangga_contact")!;
+  assert.equal(pharmacist.name, "당가 약재상");
+  assert.equal(pharmacist.job, "pharmacist");
+  assert.equal(contact.role, "martial");
+  assert.equal(contact.job, "informant");
+  for (const n of [pharmacist, contact])
+    assert.ok(Math.abs(n.x - danggaShop.x) < danggaShop.w! / 2 + 2 &&
+      Math.abs(n.z - danggaShop.z) < danggaShop.d! / 2 + 2, `${n.name}은 당가 약방 안에 상주`);
+  // 기존 당가 설정과 연결: 접선 판정 + 출신 시작 위치가 약방 문 앞
+  const sects = JSON.parse(readFileSync(new URL("../data/sects.json", import.meta.url), "utf8"));
+  const dangga = sects.sects.find((s: { id: string }) => s.id === "dangga");
+  assert.equal(dangga.homeHubId, "chengdu");
+  assert.ok(isSectContact(dangga, pharmacist), "당가 약재상은 접선 창구");
+  assert.ok(isSectContact(dangga, contact), "당가 접선책은 접선 창구");
+  const origin = sects.origins.find((o: { id: string }) => o.id === "origin_dangga");
+  assert.deepEqual(origin.spawn, [6, -2]);
+  assert.ok(Math.hypot(origin.spawn[0] - danggaShop.x, origin.spawn[1] - danggaShop.z) < 12,
+    "당가 출신 시작은 약방 앞");
+  for (const hld of halls) {
+    const { hw, hd } = aabb(hld);
+    assert.ok(!(Math.abs(origin.spawn[0] - hld.x) < hw &&
+      Math.abs(origin.spawn[1] - hld.z) < hd), "시작 위치가 건물 안이면 안 된다");
+  }
+  // 도착/프리뷰/경계 정합
+  assert.equal(hubArrivalRadius("chengdu"), 118);
+  assert.ok(hubPreviewRadius("chengdu") > hubArrivalRadius("chengdu") + 80);
+  assert.deepEqual(cd.travelPoint, { x: 0, z: 100 });
+  assert.equal((cd.exits || []).length, 4);
+  assert.equal(cd.quests, undefined); // 의뢰는 data/quests.json 풀에서 생성
 });
 
 test("데이터 의뢰: 단계 진행·보상·열기·포기 (코어 quests.ts)", async () => {
@@ -3810,4 +3956,196 @@ test("항해 세이브: 왕복·구버전 호환·깨진 값 정리", () => {
   assert.equal(validateGameSave({ ...base, boatVoyage: v }).ok, true);
   assert.equal(validateGameSave({ ...base, boatVoyage: { worldX: "x" } }).ok, false);
   assert.equal(validateGameSave({ ...base, riverHideouts: [] }).ok, false);
+});
+
+import { HORSE_BREEDS, buyHorse, canCallHorse, collectRecoveredHorse,
+  createOwnedHorse, feedHorse, horseLevel, horseMaxStamina, horsePresent,
+  horseRansom, horseSellPrice, horseSpeed, horseStatusLine,
+  horseStockForHubKind, horseTheftChancePerHour, horseTravelMinPerMeter,
+  injureHorse, recordRiding, recoverHorse, renameHorse, restHorse,
+  retrieveHorse, rollHorseTheft, sanitizeOwnedHorse, searchHorse, sellHorse,
+  setHorseMode, stableHorse, treatHorse } from "../src/core/horse.ts";
+
+test("말 소유: 품종별 가격·속도·지구력, 이름 붙이기, 되팔기와 대여 구분", () => {
+  // 품종: 비쌀수록 빠르고 지구력이 크다. 대완마는 큰 도시·세외에서만
+  const sorted = [...HORSE_BREEDS].sort((a, b) => a.price - b.price);
+  for (let i = 1; i < sorted.length; i++) {
+    assert.ok(sorted[i].speed > sorted[i - 1].speed);
+    assert.ok(sorted[i].stamina > sorted[i - 1].stamina);
+  }
+  assert.equal(horseStockForHubKind("city").length, 3);
+  assert.equal(horseStockForHubKind("village").length, 2);
+  assert.ok(!horseStockForHubKind("sect").some((b) => b.id === "dayuan"));
+  // 구매: 돈 부족/이미 소유 실패, 대여 중이면 대여 말은 돌아간다
+  const s = createWorld("nangin");
+  s.player.gold = 100;
+  step(s, [{ type: "BUY_HORSE", breedId: "native", name: "흑풍" }]);
+  assert.equal(s.player.ownedHorse, null, "돈 부족이면 못 산다");
+  s.player.gold = 500;
+  s.player.horseRented = true;
+  step(s, [{ type: "BUY_HORSE", breedId: "zhongyuan", name: "흑풍" }]);
+  assert.equal(s.player.ownedHorse?.name, "흑풍");
+  assert.equal(s.player.horseRented, false, "대여 말은 역참으로");
+  assert.equal(s.player.mounted, true, "사자마자 타고 출발");
+  assert.equal(s.player.gold, 500 - 340);
+  assert.equal(buyHorse(s.player, "native", "백설", 0).ok, false,
+    "한 마리만 소유 (먼저 팔아야 한다)");
+  // 이름 바꾸기: 공백 정리·길이 제한, 빈 이름 거부
+  assert.equal(renameHorse(s.player.ownedHorse!, "  질풍  "), true);
+  assert.equal(s.player.ownedHorse!.name, "질풍");
+  assert.equal(renameHorse(s.player.ownedHorse!, "   "), false);
+  // 소유 말이 곁에 있으면 대여 대신 내 말을 타고, 반납해도 소유 말은 남는다
+  s.player.mounted = false;
+  assert.equal(rentHorse(s), true);
+  assert.equal(s.player.horseRented, false, "대여료 없이 내 말 탑승");
+  returnHorse(s);
+  assert.ok(s.player.ownedHorse, "소유 말은 반납 대상이 아니다");
+  // 되팔기: 산 값보다 싸고, 숙련이 오르면 값이 오른다
+  const price0 = horseSellPrice(s.player.ownedHorse!);
+  assert.ok(price0 < 340 && price0 > 100);
+  recordRiding(s.player.ownedHorse!, 6000);
+  assert.ok(horseSellPrice(s.player.ownedHorse!) > price0);
+  const gold0 = s.player.gold;
+  step(s, [{ type: "SELL_HORSE" }]);
+  assert.equal(s.player.ownedHorse, null);
+  assert.ok(s.player.gold > gold0);
+  assert.equal(setMounted(s, true), false, "말이 없으면 못 탄다");
+});
+
+test("말 육성: 탄 거리로 숙련·속도 상승, 지구력 소모와 여물·휴식·치료", () => {
+  const h = createOwnedHorse("native", "묵린", 0)!;
+  const speed0 = horseSpeed(h);
+  assert.ok(speed0 < 14.3, "토종말은 대여 말보다 조금 느리다");
+  // 5km 기승: 숙련 단계 상승 + 속도/최대 지구력 상승, 지구력은 소모된다
+  const ev = recordRiding(h, 5000);
+  assert.equal(ev.leveledUp, true);
+  assert.ok(horseLevel(h) >= 2);
+  assert.ok(horseMaxStamina(h) > 70);
+  h.stamina = horseMaxStamina(h);
+  assert.ok(horseSpeed(h) > speed0, "숙련이 오르면 빨라진다");
+  // 지구력 탈진: 지치면 느려지되 도보보다는 빠르다
+  h.stamina = 0;
+  assert.ok(horseSpeed(h) > 5.5 && horseSpeed(h) < speed0);
+  const ev2 = recordRiding(createOwnedHorse("dayuan", "천리", 0)!, 99999);
+  assert.equal(ev2.exhausted, true);
+  // 여물: 지구력 회복 + 숙련 소량
+  const xp0 = h.xp;
+  feedHorse(h, 1000);
+  assert.ok(h.stamina > 0 && h.xp > xp0);
+  // 휴식: 마구간 > 기다리기 > 따라오기, 타고 있으면 회복 없음
+  const rest = (mode: "follow" | "wait" | "stabled", mounted = false) => {
+    const x = createOwnedHorse("zhongyuan", "청풍", 0)!;
+    x.stamina = 0; setHorseMode(x, mode,
+      mode === "wait" ? { scope: "hangzhou", x: 0, z: 0 } : null,
+      mode === "stabled" ? "hangzhou" : null);
+    restHorse(x, 120, 0, mounted);
+    return x.stamina;
+  };
+  assert.ok(rest("stabled") > rest("wait"));
+  assert.ok(rest("wait") > rest("follow"));
+  assert.equal(rest("stabled", true), 0, "타고 있으면 안 쉰다");
+  // 다침/치료: 컨디션이 떨어지면 느려지고, 치료로 회복
+  const wallet = { gold: 100, ownedHorse: h, horseRented: false, mounted: false };
+  h.stamina = horseMaxStamina(h);
+  const healthySpeed = horseSpeed(h);
+  injureHorse(h);
+  assert.ok(h.condition < 100 && horseSpeed(h) < healthySpeed);
+  assert.equal(treatHorse(wallet).ok, true);
+  assert.equal(h.condition, 100);
+  assert.equal(treatHorse(wallet).ok, false, "건강하면 치료 불필요");
+  // 여정 시간: 빠른 말일수록 같은 거리를 적은 게임 시간에 간다
+  assert.ok(horseTravelMinPerMeter(16) < horseTravelMinPerMeter(14.3));
+  assert.equal(horseTravelMinPerMeter(14.3), 1, "대여 말 속도는 GAME_MIN_PER_METER.horse");
+  assert.ok(horseStatusLine(h).includes("묵린"));
+  assert.equal(horseStatusLine(null), "소유 말 없음");
+});
+
+test("말 운용·도난: 따라오기/기다리기/마구간/탁송, 도둑과 수소문 회수, 세이브", () => {
+  const wallet = { gold: 500, ownedHorse: createOwnedHorse("zhongyuan", "운룡", 0),
+    horseRented: false, mounted: false };
+  const h = wallet.ownedHorse!;
+  // 기다리기: 같은 범위에서만 부를 수 있다
+  setHorseMode(h, "wait", { scope: "hangzhou", x: 10, z: 10 });
+  assert.equal(canCallHorse(h, "hangzhou"), true);
+  assert.equal(canCallHorse(h, "suzhou"), false);
+  assert.equal(horsePresent(h), true);
+  // 마구간 맡기기/찾기, 다른 거점이면 탁송비
+  setHorseMode(h, "follow");
+  assert.equal(stableHorse(wallet, "hangzhou").ok, true);
+  assert.equal(horsePresent(h), false);
+  const gold0 = wallet.gold;
+  assert.equal(retrieveHorse(wallet, "hangzhou").ok, true);
+  assert.equal(wallet.gold, gold0, "같은 거점 찾기는 무료");
+  stableHorse(wallet, "hangzhou");
+  const moved = retrieveHorse(wallet, "suzhou");
+  assert.equal(moved.ok, true);
+  assert.equal(moved.transported, true);
+  assert.ok(wallet.gold < gold0 - 5, "탁송비를 냈다");
+  // 도난: 위험한 곳에 기다리게 두고 멀리 떨어졌을 때만 굴린다
+  setHorseMode(h, "wait", { scope: "hangzhou", x: -90, z: 18 });
+  assert.equal(horseTheftChancePerHour(h, false, 100), 0, "안전한 곳은 안 훔친다");
+  assert.equal(horseTheftChancePerHour(h, true, 10), 0, "가까이 있으면 안 훔친다");
+  assert.ok(horseTheftChancePerHour(h, true, 100) > 0);
+  assert.equal(rollHorseTheft(h, 0.999, true, 100, 60, 1000, "hangzhou"), false);
+  assert.equal(rollHorseTheft(h, 0, true, 100, 60, 1000, "hangzhou"), true);
+  assert.ok(h.lost && h.lost.kind === "stolen");
+  assert.equal(sellHorse(wallet).ok, false, "도난 중에는 못 판다");
+  // 회수: 수소문 전에는 못 찾고, 평판 압박은 협객급부터, 몸값은 즉시
+  assert.equal(recoverHorse(wallet, "ransom",
+    { standing: 0, credit: 0, gameMin: 1000, hubId: "hangzhou" }).ok, false);
+  assert.equal(searchHorse(wallet).ok, true);
+  assert.equal(recoverHorse(wallet, "pressure",
+    { standing: 10, credit: 10, gameMin: 1000, hubId: "hangzhou" }).ok, false,
+    "이름값이 모자라면 압박이 안 통한다");
+  assert.equal(recoverHorse(wallet, "pressure",
+    { standing: 50, credit: 10, gameMin: 1000, hubId: "hangzhou" }).ok, true);
+  assert.equal(collectRecoveredHorse(h, 1000 + 100, "hangzhou"), false,
+    "하루가 지나야 돌아온다");
+  assert.equal(collectRecoveredHorse(h, 1000 + 1440, "hangzhou"), true);
+  assert.equal(h.lost, null);
+  assert.equal(h.mode, "stabled", "돌아온 말은 마구간에 있다");
+  // 몸값 경로
+  setHorseMode(h, "wait", { scope: "hangzhou", x: -90, z: 18 });
+  rollHorseTheft(h, 0, true, 100, 60, 3000, "hangzhou");
+  searchHorse(wallet);
+  const ransom = horseRansom(h);
+  const gold1 = wallet.gold;
+  assert.equal(recoverHorse(wallet, "ransom",
+    { standing: 0, credit: 0, gameMin: 3000, hubId: "suzhou" }).ok, true);
+  assert.equal(wallet.gold, gold1 - ransom);
+  assert.equal(h.stabledAt, "suzhou");
+  // 세이브: 왕복·구버전(소유 말 없음) 호환·깨진 값 정리
+  const restored = sanitizeOwnedHorse(JSON.parse(JSON.stringify(h)));
+  assert.equal(restored?.name, "운룡");
+  assert.equal(sanitizeOwnedHorse(undefined), null, "구버전은 소유 말 없음");
+  assert.equal(sanitizeOwnedHorse({ breedId: "없는품종" }), null);
+  assert.equal(sanitizeOwnedHorse({ breedId: "native", stamina: 9999,
+    condition: -5, mode: "stabled" })?.mode, "follow",
+    "맡긴 거점 없는 stabled는 따라오기로 복구");
+  const s = createWorld("nangin");
+  s.player.ownedHorse = h;
+  const round = deserialize(serialize(s));
+  assert.equal(round.player.ownedHorse?.name, "운룡");
+  const old = JSON.parse(serialize(createWorld("nangin")));
+  delete old.player.ownedHorse;
+  assert.equal(deserialize(JSON.stringify(old)).player.ownedHorse, null);
+  // 게임 세이브 검증: horse.owned 없음(구버전) 통과, 깨진 모양 거부
+  const base = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 600, faction: "nangin",
+    locationId: "hangzhou", gameMin: 600, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100,
+      energy: 100, gold: 30, standing: 15, credit: 20, heat: 0,
+      disguised: false, accusationCount: 0, injuryT: 0, satietyUntil: 0,
+      drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null, quests: {},
+    cityQuests: {}, questCooldowns: {}, questSeed: 1, visited: [], npcPersist: {},
+    innPersist: null, roadEvents: [], roadEventSeq: 0, eventSeq: 0,
+    sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(base).ok, true, "구버전(horse.owned 없음) 통과");
+  assert.equal(validateGameSave({ ...base,
+    horse: { rented: false, mounted: false, owned: h } }).ok, true);
+  assert.equal(validateGameSave({ ...base,
+    horse: { rented: false, mounted: false, owned: { breedId: 3 } } }).ok, false);
 });
