@@ -133,7 +133,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     (scene.js를 건드리지 않고 scene 익스포트에 얹는다)
   - `magyo.js` 마교 서열전·하극상·교내 의뢰 (규칙은 코어
     `src/core/magyo.ts` 미러, 설계 `docs/magyo.md`)
-  - `crime.js` 범죄 동사(협박·기물파손·무단침입)+
+  - `crime.js` 범죄(실제 행동만: 기물파손·무단침입·전리품 절도)+
     현상금 게시/추격자/변제/자수 (규칙은 코어 `src/core/crime.ts` 미러,
     설계 `docs/crime-and-bounty.md`. 범죄 수치 단일 출처는 코어
     `CRIME_DEFS`이며 게임 `rules.js` 표는 파생 미러다)
