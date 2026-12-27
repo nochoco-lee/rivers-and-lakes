@@ -32,6 +32,10 @@
    "path": "models/lantern.gltf",
    "version": 3
   },
+  "pine_far": {
+   "path": "models/pine_far.gltf",
+   "version": 1
+  },
   "pine": {
    "path": "models/pine.gltf",
    "version": 4

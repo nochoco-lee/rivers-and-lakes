@@ -1134,3 +1134,23 @@ Renderer Adapter / UI 3계층 분리. Y-up, 1u=1m, 전방 -Z, glTF(.glb), 바닥
   실패(고스트 클릭 방지)도 함께 고쳤다. 코어 테스트 221개, 전 모듈
   node --check, 하네스 80체크 fetch/폴백 통과. 실제 폰 화면 미검증.
   다음 후보: 북해빙궁 레이아웃, 통행료·자릿세 징수 시스템.
+- 2026-12-28 자율 개선: 북해빙궁 레이아웃 확장(156.8×184.8m, 건물 36·
+  NPC 46, 설원 장터→빙문 길목→빙궁 마당→빙궁 안쪽, 기존 NPC 3명 보존,
+  역참 동기화) 완료. 레이아웃 거점 24곳, 템플릿 폴백 0곳
+  (`docs/bukhae-layout.md`). 거점 실내 활동도 추가: 객잔·주루 탁자
+  앉아 식사/술/차와 소문 듣기, 침상 취침(객실 빌린 객잔·소속원 숙소만,
+  아침 7시 기상), 여가·밤놀이·여행객 NPC가 주루·객잔 탁자에 손님으로
+  앉는 일과 앵커 (`docs/indoor.md`, 코어 `src/core/indoor.ts`+게임
+  미러). 그래픽 파일 미수정, 푸시·캐시 버전 갱신 없음. 코어 테스트
+  228개, 하네스 82체크 fetch/폴백 통과. 실제 폰 화면 미검증.
+  다음 후보: 통행료·자릿세·강세 징수 시스템.
+- 2026-12-28 그래픽 graphics/tree-lod 병합: 패치 51파일 중 실제 코드
+  변경 7파일(assets/manifest.json, assets/models/pine_far.gltf 신규,
+  src/game/assets.js·characters.js·hub-templates.js,
+  tools/build-assets.mjs·models/nature.mjs)만 적용하고 나머지는 전부
+  ?v= 변경이라 무시했다. 충돌 3파일(actions/save/schedule)은 ?v=뿐이라
+  제외해 수동 병합 완료. 소나무는 카메라 30m 밖에서 가벼운 pine_far
+  모델로 바꿔 그리는 LOD(THREE.LOD)가 붙었다. 푸시·캐시 버전 갱신
+  없음(전 파일 ?v=202612280703 단일 유지). 검증: 코어 테스트 228개,
+  변경 모듈 node --check, 하네스 82체크 통과. 실제 브라우저/폰 화면
+  미검증.
