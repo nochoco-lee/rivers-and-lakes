@@ -1,23 +1,23 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612280700";
-import { M, S } from "./state.js?v=202612280700";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612280700";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612280700";
-import { makeNpc } from "./characters.js?v=202612280700";
-import { buildLocationScene } from "./hub-layout.js?v=202612280700";
-import { locationById } from "./map.js?v=202612280700";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612280700";
-import { updateHud } from "./ui.js?v=202612280700";
-import { makeTraceMarker } from "./systems.js?v=202612280700";
-import { spawnQuestEntities } from "./quests.js?v=202612280700";
-import { resetSectAlert } from "./hostility.js?v=202612280700";
-import { spawnMagyoNpcs } from "./magyo.js?v=202612280700";
-import { spawnDesignatedTeacherNpcs } from "./martial.js?v=202612280700";
-import { spawnPortBoatman } from "./river.js?v=202612280700";
-import { spawnStoryNpcs } from "./story.js?v=202612280700";
-import { spawnLootDrops } from "./loot.js?v=202612280700";
-import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612280700";
+import { hubLayoutOf } from "./data.js?v=202612280730";
+import { M, S } from "./state.js?v=202612280730";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612280730";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612280730";
+import { makeNpc } from "./characters.js?v=202612280730";
+import { buildLocationScene } from "./hub-layout.js?v=202612280730";
+import { locationById } from "./map.js?v=202612280730";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612280730";
+import { updateHud } from "./ui.js?v=202612280730";
+import { makeTraceMarker } from "./systems.js?v=202612280730";
+import { spawnQuestEntities } from "./quests.js?v=202612280730";
+import { resetSectAlert } from "./hostility.js?v=202612280730";
+import { spawnMagyoNpcs } from "./magyo.js?v=202612280730";
+import { spawnDesignatedTeacherNpcs } from "./martial.js?v=202612280730";
+import { spawnPortBoatman } from "./river.js?v=202612280730";
+import { spawnStoryNpcs } from "./story.js?v=202612280730";
+import { spawnLootDrops } from "./loot.js?v=202612280730";
+import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612280730";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -162,9 +162,9 @@ export function updateOccluders(target) {
   for (const m of hitMeshes) ghostOccluderGroup(m);
 }
 // ---------- 거리 LOD (2026-12-27 항주 10배 확장) ----------
-// 큰 도시는 건물 수백 채·소품 수백 개가 한 청크에 들어간다. 안개(fog far 190)
+// 큰 도시는 건물 수백 채·소품 수백 개가 한 청크에 들어간다. 안개(fog far 266, 거점 1.4배)
 // 너머 그룹은 그리지 않고, 간판 이름표는 가까이서만 보인다. 충돌·시뮬은 그대로다.
-export const LOD_HIDE_DIST = 178, LOD_SHOW_DIST = 164, LOD_LABEL_DIST = 58;
+export const LOD_HIDE_DIST = 249, LOD_SHOW_DIST = 230, LOD_LABEL_DIST = 81; // 거점 1.4배 확대 비례
 export function collectLodGroups() {
   S.lodGroups = [];
   if (!M.chunkGroup) return;
@@ -180,7 +180,7 @@ export function collectLodGroups() {
     const bb = new THREE.Box3().setFromObject(child);
     if (bb.isEmpty()) continue;
     const size = bb.getSize(new THREE.Vector3());
-    if (size.x > 70 || size.z > 70) continue;
+    if (size.x > 98 || size.z > 98) continue;
     const center = bb.getCenter(new THREE.Vector3());
     S.lodGroups.push({ group: child, x: center.x, z: center.z, labels });
   }
@@ -211,7 +211,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   disposeSurroundings();
   clearTerrain();
   S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
-  S.duel = null; S.fogTint = null; scene.fog.near = 55; scene.fog.far = 190; // 외곽 서라운드가 안개 속에서 드러나게
+  S.duel = null; S.fogTint = null; scene.fog.near = 77; scene.fog.far = 266; // 외곽 서라운드가 안개 속에서 드러나게
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = null; // 거점 씬 로드 = 야외 종료 (도착 경유 외 직접 로드도 안전하게)
   S.locationId = id;
@@ -225,7 +225,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   spawnPortBoatman(id); // 나루터 거점이면 뱃사공을 세운다 (river.js)
   collectLodGroups();
   buildHubSurroundings(loc); // 경계 밖 야외 풍경 미리 렌더링 (서라운드도 LOD 등록)
-  if (scene.fog.far < 140) scene.fog.far = 140; // 밀림/빙궁 안개에서도 외곽이 갑자기 나타나지 않게
+  if (scene.fog.far < 196) scene.fog.far = 196; // 밀림/빙궁 안개에서도 외곽이 갑자기 나타나지 않게
   collectOccluders();
   // 이 거점에 남은 흔적 마커 복원
   for (const tr of S.traces)
@@ -235,7 +235,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
     // 야외에서 걸어온 방향·위치 그대로 거점 안에 선다 (역참으로 순간이동하지 않는다).
     // 프리뷰로 보던 건물 배치와 이어지도록 접근 오프셋을 1:1로 매핑하고,
     // 건물 안/지붕 위면 safeSpawnNear가 근처 안전한 지면으로 비킨다.
-    // 큰 거점은 도착 반경(항주 148m)이 bounds 남쪽 경계(140m)보다 커서
+    // 큰 거점은 도착 반경(항주 207m)이 bounds 남쪽 경계(196m)보다 커서
     // 오프셋이 경계 밖에 찍힐 수 있다. 그대로 두면 다음 틱에 경계 이탈로
     // 야외로 되돌아가므로 bounds 안쪽으로 클램프한다.
     const b = S.bounds;

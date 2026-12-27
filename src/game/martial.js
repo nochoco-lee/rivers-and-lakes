@@ -6,16 +6,16 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280700";
-import { S, effMaxHp } from "./state.js?v=202612280700";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280700";
-import { toast } from "./ui.js?v=202612280700";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280700";
-import { npcFaction } from "./behavior.js?v=202612280700";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280700";
-import { makeNpc } from "./characters.js?v=202612280700";
-import { addLedger } from "./systems.js?v=202612280700";
-import { safeSpawnNear } from "./physics.js?v=202612280700";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280730";
+import { S, effMaxHp } from "./state.js?v=202612280730";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280730";
+import { toast } from "./ui.js?v=202612280730";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280730";
+import { npcFaction } from "./behavior.js?v=202612280730";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280730";
+import { makeNpc } from "./characters.js?v=202612280730";
+import { addLedger } from "./systems.js?v=202612280730";
+import { safeSpawnNear } from "./physics.js?v=202612280730";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -194,19 +194,19 @@ export function isDesignatedTeacher(npc, art) {
 // 문하는 스승 한 사람이 전 단계를 전수하므로 거점 로드 시 세운다.
 export const SAPA_MASTER_TEACHERS = [
   { npcId: "poison_master_npc", name: "독왕 구양독", hubId: "chengdu",
-    sectId: "poison_master", spot: [-84, 50], color: 0x3a4a2a,
+    sectId: "poison_master", spot: [-117.6, 70], color: 0x3a4a2a,
     line: "독은 약과 종이 한 장 차이다. 제자라면 값을 치르고 배워라." },
   { npcId: "dart_master_npc", name: "비수객 유엽", hubId: "suzhou",
-    sectId: "dart_master", spot: [-84, 22], color: 0x2a3a4a,
+    sectId: "dart_master", spot: [-117.6, 30.8], color: 0x2a3a4a,
     line: "잎사귀처럼 가볍게, 비수처럼 정확하게. 신용 없는 자는 안 가르친다." },
   { npcId: "black_master_npc", name: "흑도 거두 마삼도", hubId: "heukdo",
-    sectId: "black_master", spot: [-16, 0], color: 0x4a2a3a,
+    sectId: "black_master", spot: [-22.4, 0], color: 0x4a2a3a,
     line: "내 제자는 조직원이 아니다. 내 이름값은 신용으로 치러라." },
   { npcId: "river_master_npc", name: "수적 두목 강표", hubId: "surochae",
-    sectId: "river_master", spot: [11, -1], color: 0x2a4a5a,
+    sectId: "river_master", spot: [15.4, -1.4], color: 0x2a4a5a,
     line: "강 위에서는 내 이름이 통행증이다. 물길 읽는 법부터 배워라." },
   { npcId: "sapa_master_npc", name: "무명객", hubId: "inn_village",
-    sectId: "sapa_master", spot: [14, 11.5], color: 0x3a3a3a,
+    sectId: "sapa_master", spot: [19.6, 16.1], color: 0x3a3a3a,
     line: "이름은 없다. 가르침은 있으나, 공짜는 아니다." },
 ];
 export function teacherArtsForNpc(npc, arts, ctx = {}) {

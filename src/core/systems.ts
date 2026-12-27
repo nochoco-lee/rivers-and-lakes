@@ -369,8 +369,8 @@ export function buyInfo(state: WorldState): string | null {
  *   개방은 소문망의 실체다 (docs/organizations.md).
  * 반환: 새로 알게 된 (NPC,사건) 쌍 수.
  */
-export const RUMOR_RANGE = 3.5;
-export const RUMOR_RANGE_BEGGAR = 9;
+export const RUMOR_RANGE = 4.9; // 거점 1.4배 확대 비례
+export const RUMOR_RANGE_BEGGAR = 12.6;
 export function spreadRumor(state: WorldState, chance = 0.5): number {
   let spread = 0;
   for (const from of state.npcs) {

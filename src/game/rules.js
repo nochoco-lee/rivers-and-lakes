@@ -1,7 +1,7 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612280700";
-import { hubLayoutOf } from "./data.js?v=202612280700";
+import { S } from "./state.js?v=202612280730";
+import { hubLayoutOf } from "./data.js?v=202612280730";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
@@ -42,12 +42,12 @@ export const VILLAIN_DOWN_BONUS = 4, VILLAIN_EXECUTE_LOSS = 3;
 export const isVillain = (n) => !!n && (n.role === "bandit" || n.role === "revenge" ||
   n.aggressor === true || n.job === "story_foe");
 export const CRIME_NAME = { TABLE_BROKEN: "객잔 난동", VANDALISM: "기물파손", PICKPOCKET: "소매치기", THEFT: "절도", SHOPLIFTING: "상점 절도", TRESPASS: "무단침입", EXTORTION: "협박·강탈", ASSAULT: "폭행", KILLING: "살인" };
-export const RUMOR_RANGE = 3.5, RUMOR_RANGE_BEGGAR = 9;
+export const RUMOR_RANGE = 4.9, RUMOR_RANGE_BEGGAR = 12.6; // 거점 1.4배 확대 비례 (코어 미러)
 export const FACTION_START = { // 코어 state.ts FACTION_START와 동일 (단일 평판 축)
-  jeongpa: { standing: 30, credit: 10, x: 0, z: 11, name: "정파 제자" },
-  sapa:    { standing: 5,  credit: 40, x: 16.5, z: 1.5, name: "사파" },
-  magyo:   { standing: -20, credit: 0,  x: -15, z: 11, name: "마교" },
-  nangin:  { standing: 15, credit: 20, x: 0, z: 15, name: "낭인" },
+  jeongpa: { standing: 30, credit: 10, x: 0, z: 15.4, name: "정파 제자" },
+  sapa:    { standing: 5,  credit: 40, x: 23.1, z: 2.1, name: "사파" },
+  magyo:   { standing: -20, credit: 0,  x: -21, z: 15.4, name: "마교" },
+  nangin:  { standing: 15, credit: 20, x: 0, z: 21, name: "낭인" },
 };
 export function titleFor(standing) { // 코어 systems.ts titleForReputation과 동일 구간
   if (standing <= -60) return "대마두";
@@ -74,6 +74,11 @@ export function inferNpcJob(name, role) {
   if (/상인|행수|주인/.test(n)) return "merchant";
   if (/문지기|망보기/.test(n)) return "guard";
   if (/채주|두목|분타주/.test(n)) return "chief";
+  // 특수 역할은 주민으로 추정하지 않는다 (도적/복수자가 의뢰인·대상이 되는 것 방지,
+  // 협객은 순찰 의뢰를 낼 수 있게 patrol로 본다)
+  if (role === "bandit") return "bandit";
+  if (role === "revenge") return "revenge";
+  if (role === "hero") return "patrol";
   if (role === "martial") return "martial";
   if (role === "sapa") return "sapa";
   if (role === "beggar") return "beggar";

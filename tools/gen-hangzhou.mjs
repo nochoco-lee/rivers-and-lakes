@@ -11,6 +11,9 @@
 // NPC 구성·담장과 문의 형태로 분위기로만 읽히게 한다. HUD도 장소명만 표시.
 // 경계는 내부 담장(북쪽/서쪽)과 운하, 성벽. 문틈으로 오갈 수 있다.
 // 퀘스트는 이 레이아웃이 아니라 data/quests.json 풀에서 생성된다.
+// 주의(2026-12-28): 이 생성기는 옛 스케일(1.0) 좌표를 쓴다. 재생성 뒤에는
+// node tools/scale-hub-layouts.mjs 1.4 1.15 를 해당 거점에만 적용하거나
+// 좌표를 1.4배로 고쳐야 한다 (전체 재적용하면 다른 거점이 또 커진다).
 import { readFileSync, writeFileSync } from "node:fs";
 
 const E = Math.PI / 2;   // 문이 동쪽(+x)

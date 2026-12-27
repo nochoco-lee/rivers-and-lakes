@@ -6,21 +6,21 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280700";
-import { M, S, checkTitleChange } from "./state.js?v=202612280700";
-import { clampStanding } from "./rules.js?v=202612280700";
-import { box, cyl, label } from "./scene.js?v=202612280700";
-import { makeNpc } from "./characters.js?v=202612280700";
-import { toast, updateHud } from "./ui.js?v=202612280700";
-import { addLedger } from "./systems.js?v=202612280700";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612280700";
-import { affiliation } from "./sects.js?v=202612280700";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612280700";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612280700";
-import { locationById, advanceGameTime } from "./map.js?v=202612280700";
-import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612280700";
-import { showMenu } from "./actions.js?v=202612280700";
-import { dropLootFromNpc } from "./loot.js?v=202612280700";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280730";
+import { M, S, checkTitleChange } from "./state.js?v=202612280730";
+import { clampStanding } from "./rules.js?v=202612280730";
+import { box, cyl, label } from "./scene.js?v=202612280730";
+import { makeNpc } from "./characters.js?v=202612280730";
+import { toast, updateHud } from "./ui.js?v=202612280730";
+import { addLedger } from "./systems.js?v=202612280730";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612280730";
+import { affiliation } from "./sects.js?v=202612280730";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612280730";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612280730";
+import { locationById, advanceGameTime } from "./map.js?v=202612280730";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612280730";
+import { showMenu } from "./actions.js?v=202612280730";
+import { dropLootFromNpc } from "./loot.js?v=202612280730";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -153,8 +153,8 @@ export function riverRoutesFrom(fromPortId) {
 export const riverRoute = (from, to) =>
   riverRoutesFrom(from).find((r) => r.toPortId === to) || null;
 
-export const BOAT_BASE_FARE = 8, BOAT_FARE_PER_METER = 0.01375, BOAT_SPEED = 14;
-export const BOAT_GAME_MIN_PER_METER = { downstream: 1, upstream: 1.75 };
+export const BOAT_BASE_FARE = 8, BOAT_FARE_PER_METER = 0.01375 / 1.4, BOAT_SPEED = 14; // 코어 미러
+export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 1.4, upstream: 1.75 / 1.4 };
 export function boatFare(route, ctx = {}) {
   let fare = BOAT_BASE_FARE + route.distanceMeters * BOAT_FARE_PER_METER;
   if (ctx.surochaeMember) fare *= 0.5;
@@ -539,8 +539,8 @@ export function startVoyage(fromPortId, toPortId) {
 }
 
 const PORT_ARRIVAL_LOCAL = { // 소주는 운하 서쪽 물가 다리 옆 나루터 (레이아웃 도시)
-  hangzhou: { x: 100, z: 20 }, kaifeng: { x: -74, z: 40 },
-  suzhou: { x: 59, z: 12 }, surochae: { x: 6, z: 2 },
+  hangzhou: { x: 140, z: 28 }, kaifeng: { x: -103.6, z: 56 },
+  suzhou: { x: 82.6, z: 16.8 }, surochae: { x: 8.4, z: 2.8 },
 };
 function arriveAtPort() {
   const v = S.boatVoyage;

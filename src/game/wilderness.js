@@ -1,25 +1,25 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612280700";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280700";
-import { M, S, checkTitleChange } from "./state.js?v=202612280700";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280700";
-import { texturedMat } from "./textures.js?v=202612280700";
-import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612280700";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280700";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612280700";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612280700";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612280700";
-import { toast, updateHud } from "./ui.js?v=202612280700";
-import { addLedger } from "./systems.js?v=202612280700";
-import { showMenu } from "./actions.js?v=202612280700";
-import { spawnLootDrops } from "./loot.js?v=202612280700";
-import { spawnQuestEntities } from "./quests.js?v=202612280700";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612280700";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612280700";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612280700";
-import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612280700";
-import { clearAnimals } from "./wildlife.js?v=202612280700";
+import { clampStanding } from "./rules.js?v=202612280730";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280730";
+import { M, S, checkTitleChange } from "./state.js?v=202612280730";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280730";
+import { texturedMat } from "./textures.js?v=202612280730";
+import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612280730";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280730";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612280730";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612280730";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612280730";
+import { toast, updateHud } from "./ui.js?v=202612280730";
+import { addLedger } from "./systems.js?v=202612280730";
+import { showMenu } from "./actions.js?v=202612280730";
+import { spawnLootDrops } from "./loot.js?v=202612280730";
+import { spawnQuestEntities } from "./quests.js?v=202612280730";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612280730";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612280730";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612280730";
+import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612280730";
+import { clearAnimals } from "./wildlife.js?v=202612280730";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -343,13 +343,13 @@ export function buildHubSurroundings(loc) {
   const layout = hubLayoutOf(loc.id);
   const b = layout && layout.bounds;
   const half = b ? Math.max(Math.abs(b.minX), b.maxX, Math.abs(b.minZ), b.maxZ) : 0;
-  const radius = Math.max(SURROUND_CHUNK_RADIUS, Math.ceil((half + 54) / CHUNK));
+  const radius = Math.max(SURROUND_CHUNK_RADIUS, Math.ceil((half + 76) / CHUNK));
   for (let dx = -radius; dx <= radius; dx++)
     for (let dz = -radius; dz <= radius; dz++) {
       const cx = pcx + dx, cz = pcz + dz;
       if (b) { // 청크 중심(거점 로컬)이 bounds 안쪽 깊숙하면 스킵
         const lx = cx * CHUNK + CHUNK / 2 - hub.x, lz = cz * CHUNK + CHUNK / 2 - hub.z;
-        if (lx > b.minX + 18 && lx < b.maxX - 18 && lz > b.minZ + 18 && lz < b.maxZ - 18)
+        if (lx > b.minX + 25 && lx < b.maxX - 25 && lz > b.minZ + 25 && lz < b.maxZ - 25)
           continue;
       }
       const chunk = buildWildChunk(cx, cz, ctx);
@@ -407,9 +407,9 @@ export function updateWildChunks() { // 플레이어 주변 청크만 로드, �
 }
 
 // ---------- 거점 프리뷰 (일정 거리부터 실루엣 렌더링) ----------
-// 도착 반경(30m)에서 갑자기 거점 씬이 나타나지 않도록, HUB_PREVIEW_RADIUS(190m)
+// 도착 반경(42m)에서 갑자기 거점 씬이 나타나지 않도록, HUB_PREVIEW_RADIUS(266m)
 // 이내에 들어오면 거점 주요 건물을 야외 월드의 실제 위치·방향에 실루엣으로 세운다.
-// 안개(fog far 260) 속에서 서서히 드러나고, 도착하면 접근 오프셋 그대로 스폰해 이어진다.
+// 안개(fog far 364) 속에서 서서히 드러나고, 도착하면 접근 오프셋 그대로 스폰해 이어진다.
 export function previewBox(g, w, h, d, c, x, y, z, kind = null) {
   const m = box(w, h, d, c, x, y, z, g, kind); m.castShadow = false; return m;
 }
@@ -501,6 +501,7 @@ export function buildHubPreview(loc) {
   const groundC = { inn: 0x7fae56, mountain_sect: 0x6f9a52, magyo_fortress: 0x5e6a58,
     city: 0x86a85e, alley_city: 0x6a6258, dock: 0x7a9a5e, bandit_stockade: 0x6f9a52,
     beggar_hq: 0x8a9a62, jungle: 0x3e6a3a, ice_palace: 0xe8f0f4 }[loc.template] || 0x7fae56;
+  g.scale.set(1.4, 1.15, 1.4); // 템플릿 거점 실루엣도 거점 1.4배 확대에 맞춘다
   const disc = new THREE.Mesh(new THREE.CircleGeometry(36, 28), texturedMat("ground", groundC, 12, 12));
   disc.rotation.x = -Math.PI / 2; disc.position.y = -0.04; g.add(disc);
   let labelY = 15;
@@ -649,8 +650,8 @@ export function updateHubPreviews() { // 일정 거리 이내 거점 실루엣�
   }
 }
 export function setWildernessFog(terrain) { // 프리뷰(190m)가 안개 속에서 드러나게 멀리까지 보이게
-  scene.fog.near = terrain === "jungle" ? 25 : 55;
-  scene.fog.far = terrain === "jungle" ? 170 : 260;
+  scene.fog.near = terrain === "jungle" ? 35 : 77;
+  scene.fog.far = terrain === "jungle" ? 238 : 364;
 }
 export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 (코어 exitToWilderness 미러)
   S.menuOpen = false;
@@ -670,7 +671,7 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId, worldX, worldZ, worldX0: hub.x, worldZ0: hub.z,
-    travelMeters: 0, eventAtMeters: 400 + Math.random() * 300, eventWaiting: false };
+    travelMeters: 0, eventAtMeters: 560 + Math.random() * 420, eventWaiting: false };
   p.vy = 0; p.meditating = false;
   S.bounds = { minX: -1e9, maxX: 1e9, minZ: -1e9, maxZ: 1e9 }; // 야외는 경계 없음
   M.compassLastAt = -1e9;
@@ -772,7 +773,7 @@ export function updateWilderness(dx, dz) { // 매 틱 이동 반영: 월드 좌�
   // 길 위 사건: 일정 거리마다 표행·녹림·기연이 실제로 길 위에 나타난다.
   // 메뉴로 끝나지 않고 NPC가 이동·행동하며, 시야를 벗어나도 추상으로 계속 간다.
   if (w.travelMeters >= w.eventAtMeters) {
-    w.eventAtMeters = w.travelMeters + 650 + Math.random() * 550; // 세계 스케일 4배에 맞춘 사건 간격
+    w.eventAtMeters = w.travelMeters + 910 + Math.random() * 770; // 세계 스케일(504m/도)에 맞춘 사건 간격
     maybeSpawnRoadEvent();
   }
   if (w.travelMeters < 25) return; // 막 나왔을 때 즉시 재입장 방지

@@ -1,15 +1,15 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280700";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612280700";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280700";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612280700";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280700";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612280700";
-import { inferNpcJob } from "./rules.js?v=202612280700";
-import { assignSchedules } from "./schedule.js?v=202612280700";
-import { Part } from "./geom.js?v=202612280700";
-import { curvedRoof } from "./roof.js?v=202612280700";
+import { M, S } from "./state.js?v=202612280730";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612280730";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280730";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612280730";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280730";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612280730";
+import { inferNpcJob } from "./rules.js?v=202612280730";
+import { assignSchedules } from "./schedule.js?v=202612280730";
+import { Part } from "./geom.js?v=202612280730";
+import { curvedRoof } from "./roof.js?v=202612280730";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -730,58 +730,58 @@ export function buildBeggarHq(loc) { // 개방 분타: 허물어진 사당과 �
   spawnLocNpcs(loc, [[0, -7, 0], [-6, 4, 0], [7, 8, 0]]);
   S.bounds = { minX: -27, maxX: 27, minZ: -24, maxZ: 27 };
 }
-export function buildJungle(loc) { // 남만 밀림
-  groundPlane(90, 90, 0x3e6a3a);
-  S.fogTint = 0x4a7a4a; scene.fog.near = 18; scene.fog.far = 62;
+export function buildJungle(loc) { // 남만 밀림 (2026-12-28 거점 1.4배 확대 좌표)
+  groundPlane(126, 126, 0x3e6a3a);
+  S.fogTint = 0x4a7a4a; scene.fog.near = 25; scene.fog.far = 87;
   for (let i = 0; i < 26; i++) {
-    const x = -26 + (i * 37 % 52), z = -26 + (i * 23 % 52);
-    if (Math.abs(x) < 5 && z > -6) continue; // 길 비우기
+    const x = -36.4 + (i * 37 % 52) * 1.4, z = -36.4 + (i * 23 % 52) * 1.4;
+    if (Math.abs(x) < 7 && z > -8.4) continue; // 길 비우기
     tree(x, z, 0, i % 3 ? 0x2e7a3e : 0x3e9a4a);
   }
-  for (const [x, z] of [[-10, -12], [10, -14], [0, -20]]) { // 고상 가옥
-    for (const [dx, dz] of [[-2, -1.6], [2, -1.6], [-2, 1.6], [2, 1.6]])
-      cyl(0.14, 0.16, 2.2, 0x5f4630, x + dx, 1.1, z + dz);
-    building(x, z, 6, 4.5, 2.8, 2.2, 0xa89068, 0x4a6a3a, x === 0 ? "남만 촌락" : null, { open: false }); // 수상 가옥: 사다리 미구현이라 닫힌 문
-    addPlatform(x, z, 6, 4.5, 2.2);
+  for (const [x, z] of [[-14, -16.8], [14, -19.6], [0, -28]]) { // 고상 가옥 (실내 공간 확보)
+    for (const [dx, dz] of [[-2.8, -2.24], [2.8, -2.24], [-2.8, 2.24], [2.8, 2.24]])
+      cyl(0.14, 0.16, 2.53, 0x5f4630, x + dx, 1.27, z + dz);
+    building(x, z, 8.4, 6.3, 3.22, 2.53, 0xa89068, 0x4a6a3a, x === 0 ? "남만 촌락" : null, { open: false }); // 수상 가옥: 사다리 미구현이라 닫힌 문
+    addPlatform(x, z, 8.4, 6.3, 2.53);
   }
-  for (const [x, z] of [[-7, 6], [8, 10], [-13, -2]]) { // 독 늪
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 18),
+  for (const [x, z] of [[-9.8, 8.4], [11.2, 14], [-18.2, -2.8]]) { // 독 늪
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(3.64, 18),
       waterMat(0x5ab84a));
     pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.06, z); M.chunkGroup.add(pool);
   }
-  box(5, 0.06, 44, 0x8a7a5a, 0, 0.03, 6, M.chunkGroup, "dirt").castShadow = false;
+  box(7, 0.06, 61.6, 0x8a7a5a, 0, 0.03, 8.4, M.chunkGroup, "dirt").castShadow = false;
   signpostAt(loc.travelPoint.x + 3, loc.travelPoint.z, 0);
-  spawnLocNpcs(loc, [[-4, -6, 0], [5, -10, 0], [0, 14, 0]]);
-  S.bounds = { minX: -28, maxX: 28, minZ: -28, maxZ: 28 };
+  spawnLocNpcs(loc, [[-5.6, -8.4, 0], [7, -14, 0], [0, 19.6, 0]]);
+  S.bounds = { minX: -39.2, maxX: 39.2, minZ: -39.2, maxZ: 39.2 };
 }
-export function buildIcePalace(loc) { // 북해빙궁
-  groundPlane(90, 90, 0xe8f0f4);
-  S.fogTint = 0xcfe0ec; scene.fog.near = 30; scene.fog.far = 85;
+export function buildIcePalace(loc) { // 북해빙궁 (2026-12-28 거점 1.4배 확대 좌표)
+  groundPlane(126, 126, 0xe8f0f4);
+  S.fogTint = 0xcfe0ec; scene.fog.near = 42; scene.fog.far = 119;
   const ice = new THREE.MeshLambertMaterial({ color: 0xa8d4ec, transparent: true, opacity: 0.88 });
-  const palace = new THREE.Mesh(new THREE.BoxGeometry(16, 7, 9), ice);
-  palace.position.set(0, 3.5, -18); palace.castShadow = true; M.chunkGroup.add(palace);
-  addCollider(0, -18, 16, 9, 7); addPlatform(0, -18, 16, 9, 7.6);
-  for (const x of [-9, 9]) {
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 10, 8), ice);
-    tower.position.set(x, 5, -18); tower.castShadow = true; M.chunkGroup.add(tower);
-    addCollider(x, -18, 4.4, 4.4, 10);
+  const palace = new THREE.Mesh(new THREE.BoxGeometry(22.4, 8.05, 12.6), ice);
+  palace.position.set(0, 4.03, -25.2); palace.castShadow = true; M.chunkGroup.add(palace);
+  addCollider(0, -25.2, 22.4, 12.6, 8.05); addPlatform(0, -25.2, 22.4, 12.6, 8.74);
+  for (const x of [-12.6, 12.6]) {
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.08, 3.92, 11.5, 8), ice);
+    tower.position.set(x, 5.75, -25.2); tower.castShadow = true; M.chunkGroup.add(tower);
+    addCollider(x, -25.2, 6.16, 6.16, 11.5);
   }
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(3.4, 6, 8), ice);
-  spire.position.set(0, 10, -18); M.chunkGroup.add(spire);
-  const lb = label("북해빙궁", "#dff2ff"); lb.position.set(0, 5.6, -13.2);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(4.76, 6.9, 8), ice);
+  spire.position.set(0, 11.5, -25.2); M.chunkGroup.add(spire);
+  const lb = label("북해빙궁", "#dff2ff"); lb.position.set(0, 6.44, -18.48);
   lb.scale.set(3.4, 0.85, 1); M.chunkGroup.add(lb);
-  box(1.6, 3, 0.15, 0x3a6a8a, 0, 1.5, -13.45);
-  const lake = new THREE.Mesh(new THREE.CircleGeometry(9, 26),
+  box(1.6, 3, 0.15, 0x3a6a8a, 0, 1.5, -18.83);
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(12.6, 26),
     waterMat(0xbfe0f2));
-  lake.rotation.x = -Math.PI / 2; lake.position.set(14, 0.05, 8); M.chunkGroup.add(lake);
-  for (const [x, z, s] of [[-16, -8, 1.6], [16, -10, 1.3], [-19, 8, 1.1], [20, 18, 1.5], [-12, 18, 0.9]]) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(1.1 * s, 4.2 * s, 6), ice);
-    spike.position.set(x, 2.1 * s, z); spike.castShadow = true; M.chunkGroup.add(spike);
-    addCollider(x, z, 1.6 * s, 1.6 * s, 4.2 * s);
+  lake.rotation.x = -Math.PI / 2; lake.position.set(19.6, 0.05, 11.2); M.chunkGroup.add(lake);
+  for (const [x, z, s] of [[-22.4, -11.2, 1.6], [22.4, -14, 1.3], [-26.6, 11.2, 1.1], [28, 25.2, 1.5], [-16.8, 25.2, 0.9]]) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(1.54 * s, 4.83 * s, 6), ice);
+    spike.position.set(x, 2.42 * s, z); spike.castShadow = true; M.chunkGroup.add(spike);
+    addCollider(x, z, 2.24 * s, 2.24 * s, 4.83 * s);
   }
-  pineAt(-14, 2, 0, true); pineAt(15, -2, 0, true); pineAt(-18, 16, 0, true); pineAt(11, 20, 0, true);
-  box(6, 0.06, 40, 0xd4e4ee, 0, 0.03, 6, M.chunkGroup, "dirt").castShadow = false;
+  pineAt(-19.6, 2.8, 0, true); pineAt(21, -2.8, 0, true); pineAt(-25.2, 22.4, 0, true); pineAt(15.4, 28, 0, true);
+  box(8.4, 0.06, 56, 0xd4e4ee, 0, 0.03, 8.4, M.chunkGroup, "dirt").castShadow = false;
   signpostAt(loc.travelPoint.x + 3, loc.travelPoint.z, 0);
-  spawnLocNpcs(loc, [[0, -11, 0], [-6, -6, 0], [4, 14, 0]]);
-  S.bounds = { minX: -28, maxX: 28, minZ: -28, maxZ: 28 };
+  spawnLocNpcs(loc, [[0, -15.4, 0], [-8.4, -8.4, 0], [5.6, 19.6, 0]]);
+  S.bounds = { minX: -39.2, maxX: 39.2, minZ: -39.2, maxZ: 39.2 };
 }

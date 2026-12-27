@@ -4,19 +4,19 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612280700";
-import { M, S, checkTitleChange } from "./state.js?v=202612280700";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280700";
-import { addLedger } from "./systems.js?v=202612280700";
-import { toast } from "./ui.js?v=202612280700";
-import { makeNpc } from "./characters.js?v=202612280700";
-import { grantItem, itemDefById } from "./economy.js?v=202612280700";
-import { questGiverAvailable } from "./schedule.js?v=202612280700";
-import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612280700";
-import { playerSectQuestText } from "./player-sect.js?v=202612280700";
-import { box, label } from "./scene.js?v=202612280700";
-import { playSfx } from "./audio.js?v=202612280700";
-import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612280700";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612280730";
+import { M, S, checkTitleChange } from "./state.js?v=202612280730";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280730";
+import { addLedger } from "./systems.js?v=202612280730";
+import { toast } from "./ui.js?v=202612280730";
+import { makeNpc } from "./characters.js?v=202612280730";
+import { grantItem, itemDefById } from "./economy.js?v=202612280730";
+import { questGiverAvailable } from "./schedule.js?v=202612280730";
+import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612280730";
+import { playerSectQuestText } from "./player-sect.js?v=202612280730";
+import { box, label } from "./scene.js?v=202612280730";
+import { playSfx } from "./audio.js?v=202612280730";
+import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612280730";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -196,7 +196,8 @@ export function instantiateQuest(t, ctx, giver, period) {
         return { type: "defeat", target: `${instanceId}_foe${i}`, count,
           ...(where === "field" ? fieldPoint() : { hubId: ctx.hub.id }),
           radius: 8, label: foe, text: fill(st.text, v),
-          spawn: { kind: "foe", where, name: foe, count } };
+          spawn: { kind: "foe", where, name: foe, count,
+            ...(st.foeLines?.length ? { line: pick(rng, st.foeLines) } : {}) } };
       }
       case "deliver_dest": {
         const v = { ...vars, target: destNpc.name, dest: dest.name };
@@ -219,7 +220,12 @@ export function instantiateQuest(t, ctx, giver, period) {
   };
 }
 
-/** 현재 시점·거점에서 의뢰인들이 내는 가용 의뢰 (코어 generateQuestOffers 미러). */
+export const questOfferCap = (hubKind) =>
+  hubKind === "city" ? 12 : hubKind === "border" ? 9 : 7;
+export const questHubQuota = (hubKind) => Math.ceil(questOfferCap(hubKind) * 0.7);
+
+/** 현재 시점·거점에서 의뢰인들이 내는 가용 의뢰 (코어 generateQuestOffers 미러).
+ *  거점 내 의뢰가 상한의 70%까지 먼저 채워진다 (초반 거점 내 콘텐츠 보장). */
 export function generateQuestOffers(ctx = questContext()) {
   const period = questPeriodOf(ctx.gameMin);
   const candidates = [];
@@ -235,15 +241,20 @@ export function generateQuestOffers(ctx = questContext()) {
   }
   candidates.sort((a, b) => a.score - b.score);
   const perGiver = new Map(), seen = new Set(), offers = [];
-  const cap = ctx.hub.kind === "city" ? 8 : ctx.hub.kind === "border" ? 6 : 4;
-  for (const c of candidates) {
-    if (offers.length >= cap) break;
-    const key = `${c.t.id}|${c.giver.id}`;
-    if (seen.has(key) || (perGiver.get(c.giver.id) || 0) >= 2) continue;
-    seen.add(key);
-    perGiver.set(c.giver.id, (perGiver.get(c.giver.id) || 0) + 1);
-    offers.push(instantiateQuest(c.t, ctx, c.giver, period));
-  }
+  const cap = questOfferCap(ctx.hub.kind);
+  const take = (hubOnly, limit) => {
+    for (const c of candidates) {
+      if (offers.length >= limit) break;
+      if (hubOnly && c.t.scope !== "hub") continue;
+      const key = `${c.t.id}|${c.giver.id}`;
+      if (seen.has(key) || (perGiver.get(c.giver.id) || 0) >= 2) continue;
+      seen.add(key);
+      perGiver.set(c.giver.id, (perGiver.get(c.giver.id) || 0) + 1);
+      offers.push(instantiateQuest(c.t, ctx, c.giver, period));
+    }
+  };
+  take(true, questHubQuota(ctx.hub.kind));
+  take(false, cap);
   return offers;
 }
 
@@ -420,9 +431,9 @@ function spawnCollectible(tag, name, x, z) {
   lb.position.set(0, 1.35, 0); lb.scale.set(1.7, 0.42, 1); g.add(lb);
   S.collectibles.push({ tag, label: name, x, z, group: g, taken: false, quest: true });
 }
-function spawnFoe(id, name, x, z) {
+function spawnFoe(id, name, x, z, line) {
   if (S.npcs.some((n) => n.id === id)) return;
-  const foe = makeNpc(id, name, x, z, 0x5a3a3a, "뭘 봐! 돈 내놔!", "bandit", 0);
+  const foe = makeNpc(id, name, x, z, 0x5a3a3a, line || "뭘 봐! 돈 내놔!", "bandit", 0);
   foe.aggressor = true;
   foe.maxHp = 55; foe.hp = 55;
   foe.questFoe = true;
@@ -460,7 +471,8 @@ export function spawnQuestEntities(reset = false) {
         const giver = S.npcs.find((n) => n.id === def.giver);
         for (let i = 0; i < st.spawn.count; i++)
           spawnFoe(`${st.target}_${i}`, st.spawn.name,
-            (giver ? giver.pos.x : 0) + 10 + i * 3, (giver ? giver.pos.z : 0) + 6);
+            (giver ? giver.pos.x : 0) + 10 + i * 3, (giver ? giver.pos.z : 0) + 6,
+            st.spawn.line);
       }
       (prog.spawned ||= {})[key] = true;
     } else if (inField && st.worldX !== undefined) {
@@ -472,7 +484,7 @@ export function spawnQuestEntities(reset = false) {
             lx + Math.cos(i * 2.1) * 2.5, lz + Math.sin(i * 2.1) * 2.5);
       } else if (st.spawn?.kind === "foe") {
         for (let i = 0; i < st.spawn.count; i++)
-          spawnFoe(`${st.target}_${i}`, st.spawn.name, lx + (i - 0.5) * 3, lz - 2);
+          spawnFoe(`${st.target}_${i}`, st.spawn.name, lx + (i - 0.5) * 3, lz - 2, st.spawn.line);
       } else if (st.type === "reach") {
         spawnReachMarker(st, lx, lz);
       }

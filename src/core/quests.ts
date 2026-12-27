@@ -31,7 +31,9 @@ export interface QuestStageDef {
   /** 수집물/조사 지점 표시 이름 */
   label?: string;
   /** 수락/거점 진입 시 스폰해야 하는 대상 (수집물·적) */
-  spawn?: { kind: "collect" | "foe"; where: "hub" | "field"; name: string; count: number };
+  spawn?: { kind: "collect" | "foe"; where: "hub" | "field"; name: string; count: number;
+    /** 스폰 적의 대사 (비무 도전·취객 등, 없으면 도적 기본 대사) */
+    line?: string };
 }
 export interface QuestRewardDef {
   gold?: number;
@@ -198,6 +200,7 @@ export interface QuestStageSpec {
   count?: [number, number];
   distance?: [number, number]; // 야외 지점/목적지 거리 (월드 m)
   foeNames?: string[];
+  foeLines?: string[]; // 스폰 적 대사 변형 (비무·소란 등 성격 표현)
   dest?: { kinds?: string[]; templates?: string[]; factions?: string[] };
 }
 export interface QuestTemplate {
@@ -408,7 +411,8 @@ export function instantiateQuest(
         return { type: "defeat" as const, target: `${instanceId}_foe${i}`, count,
           ...(where === "field" ? fieldPoint() : { hubId: ctx.hub.id }),
           radius: 8, label: foe, text: fill(st.text, v),
-          spawn: { kind: "foe" as const, where, name: foe, count } };
+          spawn: { kind: "foe" as const, where, name: foe, count,
+            ...(st.foeLines?.length ? { line: pick(rng, st.foeLines) } : {}) } };
       }
       case "deliver_dest": {
         const v = { ...vars, target: destNpc!.name, dest: dest!.name };
@@ -431,10 +435,20 @@ export function instantiateQuest(
   };
 }
 
+/** 거점당 가용 의뢰 상한 (2026-12-28 거점 내 의뢰 확충과 함께 상향). */
+export const questOfferCap = (hubKind: string): number =>
+  hubKind === "city" ? 12 : hubKind === "border" ? 9 : 7;
+/** 상한 중 거점 내(hub) 의뢰에 먼저 배정하는 몫. 초반에는 거점을 나가지
+ *  않아도 콘텐츠가 이어져야 하므로 야외/장거리가 자리를 다 차지하지 못한다. */
+export const questHubQuota = (hubKind: string): number =>
+  Math.ceil(questOfferCap(hubKind) * 0.7);
+
 /**
  * 현재 시점·거점에서 의뢰인들이 내는 가용 의뢰 목록.
  * 결정적: 같은 seed+gameMin 구간+상태면 같은 목록, 구간이 바뀌면 달라진다.
- * 의뢰인당 최대 2건, 거점당 최대 (도시 8 / 그 외 4)건.
+ * 의뢰인당 최대 2건, 거점당 최대 (도시 12 / 접경 9 / 그 외 7)건.
+ * 거점 내 의뢰가 상한의 70%까지 먼저 채워지고 나머지를 야외/장거리가 채운다
+ * (거점 내 후보가 모자라면 그만큼 야외/장거리로 메운다).
  */
 export function generateQuestOffers(
   templates: QuestTemplate[], ctx: QuestGenContext,
@@ -455,17 +469,23 @@ export function generateQuestOffers(
   candidates.sort((a, b) => a.score - b.score);
   const perGiver = new Map<string, number>();
   const seenTemplateGiver = new Set<string>();
-  const cap = ctx.hub.kind === "city" ? 8 : ctx.hub.kind === "border" ? 6 : 4;
+  const cap = questOfferCap(ctx.hub.kind);
+  const hubQuota = questHubQuota(ctx.hub.kind);
   const offers: QuestDef[] = [];
-  for (const c of candidates) {
-    if (offers.length >= cap) break;
-    const key = `${c.t.id}|${c.giver.id}`;
-    if (seenTemplateGiver.has(key)) continue;
-    if ((perGiver.get(c.giver.id) || 0) >= 2) continue;
-    seenTemplateGiver.add(key);
-    perGiver.set(c.giver.id, (perGiver.get(c.giver.id) || 0) + 1);
-    offers.push(instantiateQuest(c.t, ctx, c.giver, period));
-  }
+  const take = (hubOnly: boolean, limit: number) => {
+    for (const c of candidates) {
+      if (offers.length >= limit) break;
+      if (hubOnly && c.t.scope !== "hub") continue;
+      const key = `${c.t.id}|${c.giver.id}`;
+      if (seenTemplateGiver.has(key)) continue;
+      if ((perGiver.get(c.giver.id) || 0) >= 2) continue;
+      seenTemplateGiver.add(key);
+      perGiver.set(c.giver.id, (perGiver.get(c.giver.id) || 0) + 1);
+      offers.push(instantiateQuest(c.t, ctx, c.giver, period));
+    }
+  };
+  take(true, hubQuota); // 거점 내 의뢰 우선 배정
+  take(false, cap);     // 남은 자리는 야외/장거리(와 남은 거점 내)로
   return offers;
 }
 
@@ -504,6 +524,13 @@ export function validateQuestTemplates(data: unknown): string[] {
         errors.push(`${at}: conditions.${k} 범위 이상 ${cond[k]}`);
     if (cond.supplyMax !== undefined && !(cond.supplyMax >= 0 && cond.supplyMax <= 100))
       errors.push(`${at}: conditions.supplyMax 범위 이상 ${cond.supplyMax}`);
+    if (t.scope === "hub") {
+      const hubKinds = new Set(["talk_target", "talk_giver", "collect_hub",
+        "defeat_target", "defeat_spawn_hub"]);
+      for (const st of t.stages || [])
+        if (!hubKinds.has(st.kind))
+          errors.push(`${at}: 거점 내 의뢰에 거점 밖 단계 "${st.kind}"가 있다`);
+    }
     if (t.scope === "long" && !t.stages?.some((s) => s.kind === "deliver_dest"))
       errors.push(`${at}: 장거리인데 deliver_dest 단계가 없다`);
     if (t.scope === "field" && !t.stages?.some((s) => s.kind.endsWith("_field")))

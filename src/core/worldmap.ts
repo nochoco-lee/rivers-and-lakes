@@ -15,8 +15,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 49,
     "desc": "강호인이 오가는 작은 객잔 마을. 소문과 의뢰가 모인다.",
     "travelPoint": {
-      "x": 0,
-      "z": 18
+      "x": 0, "z": 25.2
     },
     "npcs": [
       {
@@ -47,8 +46,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 47,
     "desc": "천하무공의 근원이라 불리는 소림의 본산.",
     "travelPoint": {
-      "x": 0,
-      "z": 26
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -79,8 +77,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 53,
     "desc": "태극의 이치를 검에 담은 도가 문파.",
     "travelPoint": {
-      "x": 0,
-      "z": 26
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -111,8 +108,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 47,
     "desc": "험준한 화산 정상의 검파. 산을 내려와야 강호에 닿는다.",
     "travelPoint": {
-      "x": 0,
-      "z": 26
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -132,8 +128,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": 0,
-      "z": -20
+      "x": 0, "z": -28
     }
   },
   {
@@ -147,8 +142,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 59,
     "desc": "구름 위에 솟은 아미산의 문파.",
     "travelPoint": {
-      "x": 0,
-      "z": 26
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -179,8 +173,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 43,
     "desc": "서쪽 끝 설산 아래, 마교 접경과 가까운 문파.",
     "travelPoint": {
-      "x": 0,
-      "z": 26
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -211,8 +204,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 45,
     "desc": "서북 산세에 자리한 오래된 도가 문파.",
     "travelPoint": {
-      "x": 0,
-      "z": 26
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -243,8 +235,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 56,
     "desc": "푸른 산세와 검술로 이름난 문파.",
     "travelPoint": {
-      "x": 0,
-      "z": 26
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -275,8 +266,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 66,
     "desc": "남쪽 먼 산, 점창의 검과 어검술 전설이 깃든 곳.",
     "travelPoint": {
-      "x": 0,
-      "z": 26
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -307,8 +297,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 45,
     "desc": "천하 정보가 모이는 개방의 거점. 거지들의 눈은 어디에나 있다.",
     "travelPoint": {
-      "x": 0,
-      "z": 62
+      "x": 0, "z": 86.8
     },
     "npcs": [
       {
@@ -339,8 +328,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 35,
     "desc": "산 아래 흑석촌과 세 단 테라스 요새. 강자만이 오르고, 약자는 떨어진다.",
     "travelPoint": {
-      "x": 0,
-      "z": 80
+      "x": 0, "z": 112
     },
     "npcs": [
       {
@@ -360,8 +348,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": 0,
-      "z": -20
+      "x": 0, "z": -28
     }
   },
   {
@@ -375,8 +362,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 37,
     "desc": "천마신교가 중원으로 나가는 길목에 세운 접경 전초. 교도·사파 상인·정보상이 섞이고, 정파인은 경고부터 받는다.",
     "travelPoint": {
-      "x": 0,
-      "z": 34
+      "x": 0, "z": 47.6
     },
     "npcs": [
       {
@@ -396,8 +382,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": 0,
-      "z": 30
+      "x": 0, "z": 42
     }
   },
   {
@@ -411,8 +396,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 41,
     "desc": "곤륜 순찰과 마교 연락책, 사파 상인이 같은 장터에서 마주치는 접경 시장. 거래는 되지만 서로를 놓치지 않는다.",
     "travelPoint": {
-      "x": 0,
-      "z": 34
+      "x": 0, "z": 47.6
     },
     "npcs": [
       {
@@ -432,8 +416,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": 0,
-      "z": 30
+      "x": 0, "z": 42
     }
   },
   {
@@ -447,8 +430,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 40,
     "desc": "산길을 지키는 녹림의 산채. 통행료가 곧 질서다.",
     "travelPoint": {
-      "x": 0,
-      "z": 62
+      "x": 0, "z": 86.8
     },
     "npcs": [
       {
@@ -479,8 +461,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 48,
     "desc": "기루와 도박장, 암시장이 얽힌 사파의 거리.",
     "travelPoint": {
-      "x": 0,
-      "z": 62
+      "x": 0, "z": 86.8
     },
     "npcs": [
       {
@@ -500,8 +481,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": -18,
-      "z": 0
+      "x": -25.2, "z": 0
     }
   },
   {
@@ -515,8 +495,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 53,
     "desc": "강을 지배하는 수로채의 나루터. 배와 짐이 오간다.",
     "travelPoint": {
-      "x": -8,
-      "z": 62
+      "x": -11.2, "z": 86.8
     },
     "npcs": [
       {
@@ -547,8 +526,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 57,
     "desc": "서호의 물빛과 상단이 모이는 강남의 대도시.",
     "travelPoint": {
-      "x": 0,
-      "z": 24
+      "x": 0, "z": 184.8
     },
     "npcs": [
       {
@@ -579,8 +557,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 48,
     "desc": "옛 장안. 서역으로 가는 길과 강호의 길이 갈라진다.",
     "travelPoint": {
-      "x": 0,
-      "z": 24
+      "x": 0, "z": 140
     },
     "npcs": [
       {
@@ -611,8 +588,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 46,
     "desc": "모란과 고도가 함께 있는 중원의 중심 도시.",
     "travelPoint": {
-      "x": 0,
-      "z": 24
+      "x": 0, "z": 140
     },
     "npcs": [
       {
@@ -643,8 +619,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 46,
     "desc": "번화한 시전과 뒷골목이 맞붙은 도시.",
     "travelPoint": {
-      "x": 0,
-      "z": 24
+      "x": 0, "z": 140
     },
     "npcs": [
       {
@@ -675,8 +650,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 55,
     "desc": "풍요로운 분지의 도시. 청성과 아미로 가는 길목.",
     "travelPoint": {
-      "x": 0,
-      "z": 24
+      "x": 0, "z": 140
     },
     "npcs": [
       {
@@ -707,8 +681,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 55,
     "desc": "운하와 정원이 얽힌 수향 도시.",
     "travelPoint": {
-      "x": 0,
-      "z": 24
+      "x": 0, "z": 140
     },
     "npcs": [
       {
@@ -739,8 +712,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 71,
     "desc": "독과 고독, 밀림의 세외세력. 중원의 법이 닿지 않는다.",
     "travelPoint": {
-      "x": 0,
-      "z": 24
+      "x": 0, "z": 86.8
     },
     "npcs": [
       {
@@ -771,8 +743,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapY": 17,
     "desc": "얼음 궁전과 빙공의 세외세력. 차갑고 폐쇄적이다.",
     "travelPoint": {
-      "x": 0,
-      "z": 24
+      "x": 0, "z": 33.6
     },
     "npcs": [
       {

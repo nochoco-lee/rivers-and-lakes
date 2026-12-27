@@ -1,28 +1,28 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280700";
-import { M, S } from "./state.js?v=202612280700";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280700";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280700";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280700";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280700";
-import { $ } from "./dom.js?v=202612280700";
-import { toast, updateHud } from "./ui.js?v=202612280700";
-import { camPitch, camYaw } from "./input.js?v=202612280700";
-import { step } from "./sim.js?v=202612280700";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612280700";
-import { restoreWilderness } from "./wilderness.js?v=202612280700";
-import { restoreBoatVoyage } from "./river.js?v=202612280700";
-import { locationById } from "./map.js?v=202612280700";
-import { refreshMartialStats } from "./martial.js?v=202612280700";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612280700";
-import { groundHeight, waterAt } from "./physics.js?v=202612280700";
-import { terrainAtWorld } from "./data.js?v=202612280700";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612280700";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612280700";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612280700";
-import { ensureHorse } from "./horse.js?v=202612280700";
-import { updateWeatherFx } from "./weather-fx.js?v=202612280700";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280730";
+import { M, S } from "./state.js?v=202612280730";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280730";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280730";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280730";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280730";
+import { $ } from "./dom.js?v=202612280730";
+import { toast, updateHud } from "./ui.js?v=202612280730";
+import { camPitch, camYaw } from "./input.js?v=202612280730";
+import { step } from "./sim.js?v=202612280730";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612280730";
+import { restoreWilderness } from "./wilderness.js?v=202612280730";
+import { restoreBoatVoyage } from "./river.js?v=202612280730";
+import { locationById } from "./map.js?v=202612280730";
+import { refreshMartialStats } from "./martial.js?v=202612280730";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612280730";
+import { groundHeight, waterAt } from "./physics.js?v=202612280730";
+import { terrainAtWorld } from "./data.js?v=202612280730";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612280730";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612280730";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612280730";
+import { ensureHorse } from "./horse.js?v=202612280730";
+import { updateWeatherFx } from "./weather-fx.js?v=202612280730";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]

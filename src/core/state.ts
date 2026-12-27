@@ -1,7 +1,7 @@
 import type { WorldState, Faction } from "./types.ts";
 import { TIME_SCALE_DEFAULT, START_GAME_MINUTES } from "./time.ts";
 import { FACTION_START_LOCATION } from "./worldmap.ts";
-import { hubWorldPos, WORLD_SCALE } from "./geography.ts";
+import { hubWorldPos, WORLD_SCALE, HUB_SCALE } from "./geography.ts";
 import { emptyMartial, sanitizeMartial } from "./martial.ts";
 import { emptyAffiliation, sanitizeAffiliation } from "./sects.ts";
 import { emptyBounty, sanitizeBounty } from "./crime.ts";
@@ -53,13 +53,13 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
       dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0,
     },
     npcs: [
-      { id: "innkeeper_01", position: { x: 3, y: 0, z: -2 }, disposition: 20, memories: [], hp: 60, downed: false, dead: false },
-      { id: "guard_01", position: { x: 20, y: 0, z: 10 }, disposition: 0, memories: [], hp: 90, downed: false, dead: false },
-      { id: "beggar_02", position: { x: -6, y: 0, z: 4 }, disposition: 0, memories: [], hp: 50, downed: false, dead: false },
-      { id: "waiter_01", position: { x: 1, y: 0, z: -4 }, disposition: 20, memories: [], hp: 50, downed: false, dead: false },
-      { id: "merchant_01", position: { x: 4, y: 0, z: 12 }, disposition: 20, memories: [], hp: 55, downed: false, dead: false },
-      { id: "bandit_01", role: "bandit", aggressor: true, position: { x: -14, y: 0, z: 16 }, disposition: -20, memories: [], hp: 55, downed: false, dead: false },
-      { id: "sapa_01", role: "sapa", position: { x: 16.5, y: 0, z: 8.5 }, disposition: 0, memories: [], hp: 60, downed: false, dead: false },
+      { id: "innkeeper_01", position: { x: 4.2, y: 0, z: -2.8 }, disposition: 20, memories: [], hp: 60, downed: false, dead: false },
+      { id: "guard_01", position: { x: 28, y: 0, z: 14 }, disposition: 0, memories: [], hp: 90, downed: false, dead: false },
+      { id: "beggar_02", position: { x: -8.4, y: 0, z: 5.6 }, disposition: 0, memories: [], hp: 50, downed: false, dead: false },
+      { id: "waiter_01", position: { x: 1.4, y: 0, z: -5.6 }, disposition: 20, memories: [], hp: 50, downed: false, dead: false },
+      { id: "merchant_01", position: { x: 5.6, y: 0, z: 16.8 }, disposition: 20, memories: [], hp: 55, downed: false, dead: false },
+      { id: "bandit_01", role: "bandit", aggressor: true, position: { x: -19.6, y: 0, z: 22.4 }, disposition: -20, memories: [], hp: 55, downed: false, dead: false },
+      { id: "sapa_01", role: "sapa", position: { x: 23.1, y: 0, z: 11.9 }, disposition: 0, memories: [], hp: 60, downed: false, dead: false },
     ],
     ledger: [],
     traces: [],
@@ -69,6 +69,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
     inWilderness: false,
     worldPosition: hubWorldPos(FACTION_START_LOCATION[faction]) ?? { x: 0, z: 0 },
     worldScale: WORLD_SCALE,
+    hubScale: HUB_SCALE,
     wildernessOriginId: null,
     wildernessTravelMeters: 0,
     visitedLocationIds: [FACTION_START_LOCATION[faction]],
@@ -115,11 +116,26 @@ export function deserialize(json: string): WorldState {
   w.player.dashT ??= 0; w.player.dashDirX ??= 0; w.player.dashDirZ ??= 1; w.player.dashCooldownT ??= 0;
   w.inWilderness ??= false;
   w.worldPosition ??= hubWorldPos(w.currentLocationId) ?? { x: 0, z: 0 };
-  // 월드 스케일 개편(90→360m/도): 구 세이브 월드 좌표를 새 스케일로 환산한다.
+  // 월드 스케일 개편(90→360→504m/도): 구 세이브 월드 좌표를 새 스케일로 환산한다.
   if (w.worldScale !== WORLD_SCALE) {
     const ratio = WORLD_SCALE / (w.worldScale || 90);
     w.worldPosition = { x: w.worldPosition.x * ratio, z: w.worldPosition.z * ratio };
     w.worldScale = WORLD_SCALE;
+  }
+  // 거점·건물 1.4배 확대(2026-12-28): 구 세이브( hubScale 없음=1)의 거점
+  // 로컬 좌표(플레이어·NPC·흔적)를 같은 비율로 옮겨 같은 자리에 이어진다.
+  if (w.hubScale !== HUB_SCALE) {
+    const ratio = HUB_SCALE / (w.hubScale || 1);
+    if (!w.inWilderness && w.player.position) {
+      w.player.position.x *= ratio; w.player.position.z *= ratio;
+    }
+    for (const n of w.npcs || []) if (n.position) {
+      n.position.x *= ratio; n.position.z *= ratio;
+    }
+    for (const t of w.traces || []) if (t.position) {
+      t.position.x *= ratio; t.position.z *= ratio;
+    }
+    w.hubScale = HUB_SCALE;
   }
   w.wildernessOriginId ??= null;
   w.wildernessTravelMeters ??= 0;

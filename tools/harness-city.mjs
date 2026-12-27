@@ -266,11 +266,11 @@ check("항주 10배 로딩: bounds 280x275 / NPC 110+ / 열린 건물 75+ / 퀘�
   assert.ok(S.openBuildings.length >= 75, `open=${S.openBuildings.length}`);
   assert.equal(S.collectibles.length, 18); // 약초 10 + 철광석 4 + 나루터 짐 4
   assert.ok(questTemplates().length >= 30, `퀘스트 풀 ${questTemplates().length}종`);
-  assert.ok(quests.questDefsHere().length <= 8, "가용 의뢰는 풀 전체가 아니다");
+  assert.ok(quests.questDefsHere().length <= 12, "가용 의뢰는 풀 전체가 아니다");
   assert.equal(layout.quests, undefined); // 퀘스트는 레이아웃이 아니라 풀 파일
   assert.ok(layout.zones.every((z) => !/정파구역|사파구역|접경구역/.test(z.name)),
     "HUD 구역명은 장소명만");
-  assert.ok(layout.elements.filter((e) => e.kind === "gate" && (e.z === -58 || e.x === -62))
+  assert.ok(layout.elements.filter((e) => e.kind === "gate" && (e.z === -81.2 || e.x === -86.8))
     .every((e) => !e.sign), "경계 문 간판 없음 (분위기로 읽힌다)");
   assert.ok(colliders.length > 800, `colliders=${colliders.length}`);
   assert.ok(surroundInfo && surroundInfo.chunks > 0, "서라운드 청크");
@@ -307,26 +307,26 @@ check("절차 텍스처(B1): 기와·벽·지면·흙길·돌·나무 적용, �
 });
 
 check("구역 분리: 관아 거리/홍등가/시전/운하/골목/성문 판정과 규칙", () => {
-  assert.equal(zoneKindAt(0, -96), "orthodox");
-  assert.equal(zoneKindAt(-97, 18), "alley");
-  assert.equal(zoneKindAt(0, 18), "border");
-  assert.equal(zoneKindAt(92, 18), "canal");
-  assert.equal(zoneKindAt(0, 90), "residential");
-  assert.equal(zoneKindAt(118, -20), "residential");
-  assert.equal(zoneKindAt(0, 118), "gate");
-  assert.ok(inAlley(-97, 18) && !inAlley(0, 18) && !inAlley(0, -96));
+  assert.equal(zoneKindAt(0, -134.4), "orthodox");
+  assert.equal(zoneKindAt(-135.8, 25.2), "alley");
+  assert.equal(zoneKindAt(0, 25.2), "border");
+  assert.equal(zoneKindAt(128.8, 25.2), "canal");
+  assert.equal(zoneKindAt(0, 126), "residential");
+  assert.equal(zoneKindAt(165.2, -28), "residential");
+  assert.equal(zoneKindAt(0, 165.2), "gate");
+  assert.ok(inAlley(-135.8, 25.2) && !inAlley(0, 25.2) && !inAlley(0, -134.4));
   // 관아 거리 개입 확실·주목도 큼, 홍등가 약함, 시전은 소문이 빠르게 번짐
   assert.equal(zoneRule("orthodox").heroInterventionChance, 1);
   assert.ok(zoneRule("alley").heroInterventionChance < zoneRule("border").heroInterventionChance);
   assert.ok(zoneRule("orthodox").heatMultiplier > zoneRule("border").heatMultiplier);
   assert.ok(zoneRule("border").rumorSpread > zoneRule("orthodox").rumorSpread);
   // 큰 거점 도착/프리뷰 반경 (성벽 밖에서 걸어 들어올 수 있게 외곽에서 전환)
-  assert.equal(hubArrivalRadius("hangzhou"), 148);
+  assert.equal(hubArrivalRadius("hangzhou"), 207);
   assert.ok(hubPreviewRadius("hangzhou") > hubArrivalRadius("hangzhou") + 80);
 });
 
 check("거리 LOD: 남문에서는 반대편(북쪽) 건물 그룹이 숨는다", () => {
-  S.player.pos.set(0, 0, 132);
+  S.player.pos.set(0, 0, 184.8);
   updateHubLod(true);
   const visible = S.lodGroups.filter((e) => e.group.visible).length;
   assert.ok(S.lodGroups.length > 200, `lodGroups=${S.lodGroups.length}`);
@@ -337,12 +337,12 @@ check("거리 LOD: 남문에서는 반대편(북쪽) 건물 그룹이 숨는다"
 
 check("이름 붙은 건물 진입: 서호객잔 문으로 걸어 들어간다", () => {
   const p = S.player;
-  p.pos.set(-8, 0, -30); // 대로에서 서호객잔 문(동쪽, x=-11) 앞
-  for (let i = 0; i < 80; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
-  assert.ok(p.pos.x < -11.5, `문 통과 실패 x=${p.pos.x}`);
+  p.pos.set(-10.6, 0, -42); // 대로에서 서호객잔 문(동쪽, x=-15.4) 앞 (거점 1.4배 확대)
+  for (let i = 0; i < 110; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
+  assert.ok(p.pos.x < -16.1, `문 통과 실패 x=${p.pos.x}`);
   for (let i = 0; i < 40; i++) { p.pos.z += 0.06; resolveColliders(p.pos, 0.42, 0); } // 탁자 비켜
   for (let i = 0; i < 60; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
-  assert.ok(p.pos.x < -13, `실내 진입 실패 x=${p.pos.x}`);
+  assert.ok(p.pos.x < -18, `실내 진입 실패 x=${p.pos.x}`);
   // 실내 지붕 반투명
   updateOccluders(new THREE.Vector3(p.pos.x, 1.7, p.pos.z));
   const inn = S.openBuildings.find((b) => b.sign === "서호객잔");
@@ -385,7 +385,7 @@ check("퀘스트 풀: 시점마다 가용 의뢰가 달라진다", () => {
   for (let period = 0; period < 24; period++) {
     S.gameMin = period * quests.QUEST_REFRESH_GAME_MIN + 540;
     const offers = quests.questDefsHere();
-    assert.ok(offers.length <= 8);
+    assert.ok(offers.length <= 12);
     sets.add(offers.map((q) => q.templateId).sort().join(","));
   }
   assert.ok(sets.size >= 8, `시점별 목록 ${sets.size}종`);
@@ -425,7 +425,7 @@ check("퀘스트: 야외 도적 토벌 수락→야외 스폰→제압→귀환 
   assert.ok(offer, "야외 토벌 의뢰 등장");
   assert.ok(offer.stages[0].worldX !== undefined, "야외 지점 좌표");
   assert.ok(quests.acceptCityQuest(offer.id));
-  S.player.pos.set(0, 0, 138);
+  S.player.pos.set(0, 0, 193.2);
   enterWilderness(0, 1);
   assert.ok(S.wilderness);
   const foes = S.npcs.filter((n) => n.id.startsWith(offer.stages[0].target));
@@ -451,7 +451,7 @@ check("퀘스트: 야외 조사 지점 도달→귀환 보고", () => {
     q.templateId === "field_road_check");
   assert.ok(offer, "야외 조사 의뢰 등장");
   assert.ok(quests.acceptCityQuest(offer.id));
-  S.player.pos.set(0, 0, 138);
+  S.player.pos.set(0, 0, 193.2);
   enterWilderness(0, 1);
   const st = offer.stages[0];
   S.wilderness.worldX = st.worldX; S.wilderness.worldZ = st.worldZ;
@@ -521,15 +521,15 @@ check("전 거점 로딩 + 몇 틱 진행", () => {
 
 check("경계 이탈 연속성: 남문 밖에서 야외로 나가고 위치가 이어진다", () => {
   loadLocation("hangzhou", "travel");
-  S.player.pos.set(0, 0, 138);
+  S.player.pos.set(0, 0, 193.2);
   enterWilderness(0, 1);
   assert.ok(S.wilderness, "야외 전환 실패");
   assert.ok(Math.abs(S.wilderness.worldZ) > 0, "월드 좌표 기록");
   loadLocation("hangzhou", "travel"); // 정리: 다시 항주
   S.wilderness = null;
-  // 도착 반경(148m) 오프셋이 bounds 밖이어도 즉시 야외로 되돌아가지 않는다
-  loadLocation("hangzhou", "travel", { x: 0, z: 148 });
-  assert.ok(S.player.pos.z <= 140, `도착 스폰 z=${S.player.pos.z}`);
+  // 도착 반경(207m) 오프셋이 bounds 밖이어도 즉시 야외로 되돌아가지 않는다
+  loadLocation("hangzhou", "travel", { x: 0, z: 207 });
+  assert.ok(S.player.pos.z <= 196, `도착 스폰 z=${S.player.pos.z}`);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.wilderness, null);
 });
@@ -541,7 +541,7 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
   assert.ok(scene.fog.isFogExp2, "FogExp2");
   assert.ok(skyUniforms.topColor.value && skyUniforms.sunDir.value, "하늘 셰이더 유니폼");
   assert.ok(lanternRegistry.length > 20, `등록 등롱 ${lanternRegistry.length}`);
-  S.player.pos.set(0, 0, 18);
+  S.player.pos.set(0, 0, 25.2);
   updateLanterns(S.player.pos, 1, 1000); // 밤: 풀 광원 켜짐
   const lit = lanternPool.filter((l) => l.intensity > 0).length;
   assert.ok(lit > 0 && lit <= lanternPool.length, `밤 점광원 ${lit}/${lanternPool.length}`);
@@ -602,7 +602,7 @@ check("나침반: 거점 안팎 항상 동서남북이 보이고 카메라 방�
     assert.ok(bar.includes(`>${label}<`), `정동 눈금 ${label}: ${bar}`);
   assert.equal(elements.get("compassHeading").textContent, "🧭 동 90°");
   // 야외에서도 같은 나침반이 유지된다
-  S.player.pos.set(0, 0, 132);
+  S.player.pos.set(0, 0, 184.8);
   enterWilderness(0, 1);
   assert.ok(S.wilderness, "야외 전환");
   inputMod.setCamYaw(Math.PI); // 남쪽을 본다
@@ -625,7 +625,7 @@ check("길 묻기: NPC 대화에서 장소·퀘스트 대상 위치를 묻고, �
   assert.ok(places.some((p) => p.name === "떡집"), "떡집 물어보기 가능");
   assert.ok(places.length > 50, `장소 ${places.length}곳`);
   // 거점 안 상시 방향 표시 없음 (역참 마커 제거)
-  S.player.pos.set(0, 0, 18);
+  S.player.pos.set(0, 0, 25.2);
   M.directionHint = null;
   ui.updateCompass(true);
   assert.ok(!elements.get("edgeMarkers").innerHTML.includes("역참"),
@@ -697,7 +697,7 @@ check("문파 적대: 마교인이 정파 문파(화산)에 들어가면 발견 
   S.faction = "magyo"; S.player.standing = -20; S.player.disguised = false;
   S.sectGrudges = {}; S.factionGrudges = {};
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 5.14, -18); // 산문 안 외곽(연무장)
+  S.player.pos.set(0, 5.91, -25.2); // 산문 안 외곽(연무장)
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 3, `발견 즉시 적대여야 함 (stage=${S.sectAlert.stage})`);
   assert.ok(S.npcs.some((n) => n.hostileT > 0), "제자가 공격 태세");
@@ -715,11 +715,11 @@ check("문파 적대: 자기 문파는 환영(평온), 정파인이 마교 본�
   S.affiliation = { originId: "origin_huashan", sectId: "huashan",
     contribution: 10, joinedAtGameMin: 0, former: [] };
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 10.14, -58); // 핵심 구역도 소속원은 자유 출입
+  S.player.pos.set(0, 11.66, -81.2); // 핵심 구역도 소속원은 자유 출입
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 0, "자기 문파 평온");
   loadLocation("magyo_hq", "travel");
-  S.player.pos.set(0, 0.35, 18.8);
+  S.player.pos.set(0, 0.4, 26.32);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 3, "정파인 마교 본산 즉시 적대");
 });
@@ -741,7 +741,7 @@ check("문파 적대: 문파 내 목격 살인 → 전체 적대 + 장로 등장
   assert.ok((S.factionGrudges.jeongpa || 0) > 0, "정파 전체로 소문 원한");
   // 다른 정파 문파에서도 경계가 오른다
   loadLocation("wudang", "travel");
-  S.player.pos.set(0, 0, 66); // 산 아래 마을에서도 소문 경계는 오른다
+  S.player.pos.set(0, 0, 92.4); // 산 아래 마을에서도 소문 경계는 오른다
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.ok(S.sectAlert.stage >= 1, `타 문파 경계 (stage=${S.sectAlert.stage})`);
   S.sectGrudges = {}; S.factionGrudges = {};
@@ -753,7 +753,7 @@ check("문파 적대: 아무도 못 본 살인은 즉시 적대가 아니다 (�
   loadLocation("huashan", "travel");
   const victim = S.npcs.find((n) => n.role === "martial" && !n.dead);
   victim.downed = true; victim.hp = 1; victim.active = true;
-  for (const n of S.npcs) if (n !== victim) n.pos.set(25, 0, 25); // 목격자 없음
+  for (const n of S.npcs) if (n !== victim) n.pos.set(35, 0, 35); // 목격자 없음
   S.player.pos.set(victim.pos.x + 1, victim.pos.y, victim.pos.z);
   const traces0 = S.traces.length;
   tryInteract();
@@ -766,7 +766,7 @@ check("문파 적대: 도시 마교인은 순찰 공격 + 일반인 도망, 사�
   S.faction = "magyo"; S.player.standing = -20; S.player.disguised = false;
   S.sectGrudges = {}; S.factionGrudges = {}; S.npcPersist = {};
   loadLocation("hangzhou", "travel");
-  S.player.pos.set(0, 0, 18);
+  S.player.pos.set(0, 0, 25.2);
   // 순찰/무림인을 가까이, 일반인도 가까이 배치
   const patrol = S.npcs.find((n) => n.job === "patrol" || n.role === "martial");
   const commoner = S.npcs.find((n) => n.role === "commoner" && n.active);
@@ -780,7 +780,7 @@ check("문파 적대: 도시 마교인은 순찰 공격 + 일반인 도망, 사�
   // 사파 본거지: 마교인도 신용 낮으면 경계로 막기만 (즉시 공격 아님)
   S.player.credit = 5;
   loadLocation("nokrim", "travel");
-  S.player.pos.set(0, 0, 18);
+  S.player.pos.set(0, 0, 25.2);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 1, `사파 본거지 경계 (stage=${S.sectAlert.stage})`);
   S.faction = "nangin"; S.player.standing = 15;
@@ -794,7 +794,7 @@ check("HUD 정리: 압축 칩·접이식 상세·경계 칩", () => {
   const panel = html.slice(html.indexOf('id="detailPanel"'), html.indexOf('id="questLine"'));
   assert.ok(panel.includes('id="speedPanel"') && panel.includes('id="help"'));
   S.faction = "magyo"; loadLocation("huashan", "travel");
-  S.player.pos.set(0, 5.14, -18);
+  S.player.pos.set(0, 5.91, -25.2);
   for (let i = 0; i < 30; i++) step(1 / 30);
   uiMod.updateHud();
   assert.notEqual(elements.get("alertChip").style.display, "none", "적대 칩 표시");
@@ -822,7 +822,7 @@ check("문파 거점 확장+산문 허락: 마을 공개·외곽 허락·핵심 
     const layout = hubLayoutOf(id);
     assert.ok(layout && layout.bounds.maxX - layout.bounds.minX >= 120 &&
       layout.bounds.maxZ - layout.bounds.minZ >= 160, `${id} 규모`);
-    assert.equal(hubArrivalRadius(id), 88);
+    assert.equal(hubArrivalRadius(id), 123);
     loadLocation(id, "travel");
     assert.ok(S.npcs.length >= 36, `${id} NPC ${S.npcs.length}`);
     assert.ok(S.openBuildings.length >= 20, `${id} 열린 건물 ${S.openBuildings.length}`);
@@ -840,10 +840,10 @@ check("문파 거점 확장+산문 허락: 마을 공개·외곽 허락·핵심 
   S.sectGrudges = {}; S.factionGrudges = {}; S.sectVisits = {}; S.npcPersist = {};
   S.gameMin = 600;
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 0, 66); // 화음촌
+  S.player.pos.set(0, 0, 92.4); // 화음촌
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 0, "마을은 공개·평온");
-  assert.equal(zoneKindAt(0, 66), "sect_village");
+  assert.equal(zoneKindAt(0, 92.4), "sect_village");
   // 마을 상점·식사·의뢰로 초보 성장 가능
   const innkeeper = npc("huashan_innkeeper");
   assert.ok(economyMod.shopContextForNpc(innkeeper), "마을 객잔 상점");
@@ -854,10 +854,10 @@ check("문파 거점 확장+산문 허락: 마을 공개·외곽 허락·핵심 
   }
   assert.ok(questOffers > 0, `거점 내 의뢰 풀 ${questOffers}건`);
   S.gameMin = 600;
-  S.player.pos.set(0, 5.14, -18); // 허락 없이 연무장(외곽) 진입
+  S.player.pos.set(0, 5.91, -25.2); // 허락 없이 연무장(외곽) 진입
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 2, `무단 진입 경고 stage=${S.sectAlert.stage}`);
-  S.player.pos.set(0, 0, 66); // 마을로 물러남
+  S.player.pos.set(0, 0, 92.4); // 마을로 물러남
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.ok(S.sectAlert.stage <= 1, `물러나면 가라앉음 stage=${S.sectAlert.stage}`);
 
@@ -868,13 +868,13 @@ check("문파 거점 확장+산문 허락: 마을 공개·외곽 허락·핵심 
   clickMenuOption("산문 출입 허락 청하기 — 의뢰·용무");
   assert.ok(S.sectVisits.huashan, "허락 기록");
   assert.equal(S.sectVisits.huashan.purpose, "quest");
-  S.player.pos.set(0, 5.14, -18);
+  S.player.pos.set(0, 5.91, -25.2);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 0, "허락받은 손님 외곽 평온");
-  S.player.pos.set(0, 10.14, -58); // 핵심 구역
+  S.player.pos.set(0, 11.66, -81.2); // 핵심 구역
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 2, "손님 핵심 구역 제한 경고");
-  S.player.pos.set(0, 5.14, -18);
+  S.player.pos.set(0, 5.91, -25.2);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.ok(S.sectAlert.stage <= 1, "외곽으로 물러나면 가라앉음");
   // 허락 만료 후 외곽에 남아 있으면 다시 경고
@@ -906,7 +906,7 @@ check("문파 거점 확장+산문 허락: 마을 공개·외곽 허락·핵심 
   S.affiliation = { originId: "origin_huashan", sectId: "huashan",
     contribution: 10, joinedAtGameMin: 0, former: [] };
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 10.14, -58);
+  S.player.pos.set(0, 11.66, -81.2);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 0, "소속원 핵심 평온");
   assert.equal(sectAccessMod.gateMenuOptions(npc("huashan_guard1"),
@@ -1041,10 +1041,10 @@ check("운기조식 장소 제한: 길 위 차단·객실·문파 숙소·사부
   S.affiliation = { originId: "origin_huashan", sectId: "huashan",
     contribution: 40, joinedAtGameMin: 0, former: [] };
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 0, 66);
+  S.player.pos.set(0, 0, 92.4);
   actionsMod.toggleMeditation();
   assert.equal(S.player.meditating, false, "산 아래 마을 운기 불가");
-  S.player.pos.set(0, 5.14, -18);
+  S.player.pos.set(0, 5.91, -25.2);
   actionsMod.toggleMeditation();
   assert.equal(S.player.meditating, true, "문파 숙소 운기 가능");
   actionsMod.toggleMeditation();
@@ -1090,24 +1090,24 @@ check("산 지형: 마을에서 산길로 외곽·핵심까지, 길 밖은 느�
     keys[key] = false;
   };
   // 산 아래 마을에서 산문·외곽을 지나 핵심 구역까지 걸어 오른다 (계단 절벽 없음)
-  S.player.pos.set(0, 0, 62); S.player.vy = 0;
+  S.player.pos.set(0, 0, 86.8); S.player.vy = 0;
   walk("KeyW", () => S.player.pos.z <= 0);
   assert.ok(S.player.pos.y > 4.8, `외곽 도착 y=${S.player.pos.y} z=${S.player.pos.z}`);
-  walk("KeyW", () => S.player.pos.z <= -54);
-  assert.ok(S.player.pos.y > 9.8, `핵심 도착 y=${S.player.pos.y} z=${S.player.pos.z}`);
+  walk("KeyW", () => S.player.pos.z <= -75.6);
+  assert.ok(S.player.pos.y > 11.2, `핵심 도착 y=${S.player.pos.y} z=${S.player.pos.z}`);
   // 길 밖 거친 비탈은 산길보다 느리다
   const measure = (x) => {
-    S.player.pos.set(x, groundHeight(x, 29, 99), 29); S.player.vy = 0;
+    S.player.pos.set(x, groundHeight(x, 40.6, 99), 40.6); S.player.vy = 0;
     keys.KeyW = true;
     for (let i = 0; i < 60; i++) step(1 / 30);
     keys.KeyW = false;
-    return 29 - S.player.pos.z;
+    return 40.6 - S.player.pos.z;
   };
-  const pathDist = measure(0), roughDist = measure(12);
+  const pathDist = measure(0), roughDist = measure(16.8);
   assert.ok(roughDist < pathDist * 0.75,
     `거친 비탈이 느려야 함 path=${pathDist.toFixed(1)} rough=${roughDist.toFixed(1)}`);
-  assert.equal(terrainAt(0, 29, 99).kind, "path");
-  assert.equal(terrainAt(12, 29, 99).kind, "rough");
+  assert.equal(terrainAt(0, 40.6, 99).kind, "path");
+  assert.equal(terrainAt(16.8, 40.6, 99).kind, "rough");
 });
 
 check("산 지형: 급경사는 못 오르고 미끄러지며, 경공 대시로 오른다", () => {
@@ -1133,18 +1133,18 @@ check("산 지형: 급경사는 못 오르고 미끄러지며, 경공 대시로 
 check("낙하: 비탈 착지는 미끄러지며 무사하고, 경공 대시+도약·물 위 달리기", () => {
   S.faction = "jeongpa"; S.player.hp = 100; S.player.downed = false;
   loadLocation("huashan", "travel");
-  S.player.pos.set(12, 12.5, 29); S.player.vy = 0; S.player.airPeakY = null; // 거친 비탈 위 10m 낙하
+  S.player.pos.set(16.8, 12.5, 40.6); S.player.vy = 0; S.player.airPeakY = null; // 거친 비탈 위 10m 낙하
   for (let i = 0; i < 180 && S.player.airPeakY != null; i++) step(1 / 30);
   assert.ok(!S.player.downed && S.player.hp >= 90,
     `비탈 착지 경감 hp=${S.player.hp} downed=${S.player.downed}`);
   // 도약은 별도, 대시 중 도약이 더 높다
   loadLocation("inn_village", "travel");
-  S.player.pos.set(0, 0, 15); S.player.vy = 0; S.player.energy = 100;
+  S.player.pos.set(0, 0, 21); S.player.vy = 0; S.player.energy = 100;
   tryLeap();
   let peak = 0;
   for (let i = 0; i < 40; i++) { step(1 / 30); peak = Math.max(peak, S.player.pos.y); }
   assert.ok(peak > 2 && peak < 3.2, `일반 도약 정점 ${peak.toFixed(2)}m`);
-  S.player.pos.set(0, 0, 15); S.player.vy = 0; S.player.energy = 100; S.player.dashCooldownT = 0;
+  S.player.pos.set(0, 0, 21); S.player.vy = 0; S.player.energy = 100; S.player.dashCooldownT = 0;
   assert.ok(tryDash(0, -1));
   tryLeap();
   peak = 0;
@@ -1153,10 +1153,10 @@ check("낙하: 비탈 착지는 미끄러지며 무사하고, 경공 대시+도�
   // 물 위 달리기: 항주 운하를 경공 대시로 건넌다
   S.faction = "nangin"; S.player.standing = 15;
   loadLocation("hangzhou", "travel");
-  S.player.pos.set(84, 0, 20); S.player.vy = 0; S.player.energy = 100; S.player.dashCooldownT = 0;
+  S.player.pos.set(117.6, 0, 28); S.player.vy = 0; S.player.energy = 100; S.player.dashCooldownT = 0;
   assert.ok(tryDash(1, 0), "운하 쪽 대시");
   for (let i = 0; i < 16; i++) step(1 / 30);
-  assert.ok(S.player.pos.x > 90, `수면 위를 달려 운하 진입 x=${S.player.pos.x}`);
+  assert.ok(S.player.pos.x > 122, `수면 위를 달려 운하 진입 x=${S.player.pos.x}`);
   assert.ok(S.player.pos.y < 0.6 && !S.player.downed, `수면 유지 y=${S.player.pos.y}`);
 });
 
@@ -1178,27 +1178,27 @@ check("서안 확장: 서역상단 회관·구역 분위기·시설 서비스·�
   S.gameMin = 600; // 낮 10시: 약방 영업 + 상단주 근무 (일과 연동)
   const layout = hubLayoutOf("xian");
   assert.ok(layout, "서안 레이아웃 없음 (템플릿 폴백 아님)");
-  assert.equal(layout.bounds.maxX - layout.bounds.minX, 220);
-  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 210);
+  assert.equal(layout.bounds.maxX - layout.bounds.minX, 308);
+  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 294);
   assert.equal(layout.zones.length, 6);
   assert.ok(layout.zones.every((z) => !/정파구역|사파구역|접경구역/.test(z.name)),
     "HUD 구역명은 장소명만");
   assert.ok(layout.elements.filter((e) => e.kind === "gate" &&
-    (e.z === -48 || e.x === -56 || e.x === 56)).every((e) => !e.sign),
+    (e.z === -67.2 || e.x === -78.4 || e.x === 78.4)).every((e) => !e.sign),
     "경계 문 간판 없음 (등롱·깃발 분위기로 읽힌다)");
   loadLocation("xian", "travel");
   assert.equal(S.locationId, "xian");
   assert.ok(S.npcs.length >= 95, `npcs=${S.npcs.length}`);
   assert.ok(S.openBuildings.length >= 50, `open=${S.openBuildings.length}`);
-  assert.equal(hubArrivalRadius("xian"), 118);
+  assert.equal(hubArrivalRadius("xian"), 165);
   assert.ok(hubPreviewRadius("xian") > hubArrivalRadius("xian") + 80);
   // 구역 판정: 관아 거리/서시 뒷골목/주작대로 시전/동시 거리/남문
-  assert.equal(zoneKindAt(0, -86), "orthodox");
-  assert.equal(zoneKindAt(-88, -2), "alley");
-  assert.equal(zoneKindAt(0, 12), "border");
-  assert.equal(zoneKindAt(78, 12), "market");
-  assert.equal(zoneKindAt(0, 100), "gate");
-  assert.ok(inAlley(-88, -2) && !inAlley(0, 12));
+  assert.equal(zoneKindAt(0, -120.4), "orthodox");
+  assert.equal(zoneKindAt(-123.2, -2.8), "alley");
+  assert.equal(zoneKindAt(0, 16.8), "border");
+  assert.equal(zoneKindAt(109.2, 16.8), "market");
+  assert.equal(zoneKindAt(0, 140), "gate");
+  assert.ok(inAlley(-123.2, -2.8) && !inAlley(0, 16.8));
   // 고유 시설: 서역상단 회관 열린 문으로 걸어 들어가고 상단주·통역이 상주한다
   const caravan = S.openBuildings.find((b) => b.sign === "서역상단 회관");
   assert.ok(caravan && caravan.facility === "caravan", "서역상단 회관 열린 건물");
@@ -1208,9 +1208,9 @@ check("서안 확장: 서역상단 회관·구역 분위기·시설 서비스·�
   assert.equal(scheduleMod.scheduleAt(chief, 600).activity, "work", "상단주 낮 근무");
   assert.equal(scheduleMod.scheduleAt(interpreter, 22 * 60).activity, "work", "통역 밤 근무");
   const p = S.player;
-  p.pos.set(-80, 0, -2); // 서시 광장에서 회관 문(동쪽, x=-84) 앞
+  p.pos.set(-112, 0, -2.8); // 서시 광장에서 회관 문(동쪽, x=-84) 앞
   for (let i = 0; i < 140; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
-  assert.ok(p.pos.x < -86, `회관 문 통과 실패 x=${p.pos.x}`);
+  assert.ok(p.pos.x < -119, `회관 문 통과 실패 x=${p.pos.x}`);
   updateOccluders(new THREE.Vector3(p.pos.x, 1.7, p.pos.z));
   assert.ok(caravan.roofMeshes.every((m) => m.material.transparent && m.material.opacity < 0.2),
     "회관 실내 지붕이 반투명해야 한다");
@@ -1236,11 +1236,11 @@ check("서안 확장: 서역상단 회관·구역 분위기·시설 서비스·�
   assert.ok(meshes > 200, `preview meshes=${meshes}`);
   // 경계 이탈: 남문 밖에서 야외로 나가고, 도착 반경 오프셋은 bounds 안으로 클램프
   loadLocation("xian", "travel");
-  S.player.pos.set(0, 0, 103);
+  S.player.pos.set(0, 0, 144.2);
   enterWilderness(0, 1);
   assert.ok(S.wilderness, "서안 남문 밖 야외 전환 실패");
-  loadLocation("xian", "travel", { x: 0, z: 118 });
-  assert.ok(S.player.pos.z <= 105, `도착 스폰 z=${S.player.pos.z}`);
+  loadLocation("xian", "travel", { x: 0, z: 165 });
+  assert.ok(S.player.pos.z <= 147, `도착 스폰 z=${S.player.pos.z}`);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.wilderness, null);
   console.log(`    xian npcs=${S.npcs.length} open=${S.openBuildings.length} ` +
@@ -1251,13 +1251,13 @@ check("소주 확장: 운하 다리·직조국·뱃사공·의뢰 풀·프리뷰
   S.gameMin = 600; // 낮 10시: 약방 영업 + 직조국 행수 근무 (일과 연동)
   const layout = hubLayoutOf("suzhou");
   assert.ok(layout, "소주 레이아웃 없음 (템플릿 폴백 아님)");
-  assert.equal(layout.bounds.maxX - layout.bounds.minX, 220);
-  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 210);
+  assert.equal(layout.bounds.maxX - layout.bounds.minX, 308);
+  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 294);
   assert.equal(layout.zones.length, 7);
   assert.ok(layout.zones.every((z) => !/정파구역|사파구역|접경구역/.test(z.name)),
     "HUD 구역명은 장소명만");
   assert.ok(layout.elements.filter((e) => e.kind === "gate" &&
-    (e.z === -48 || e.x === -56)).every((e) => !e.sign),
+    (e.z === -67.2 || e.x === -78.4)).every((e) => !e.sign),
     "경계 문 간판 없음 (등롱·깃발·운하로 읽힌다)");
   const canal = layout.elements.find((e) => e.kind === "canal");
   assert.ok(canal && canal.bridges.length === 6, "운하 다리 6곳");
@@ -1265,26 +1265,26 @@ check("소주 확장: 운하 다리·직조국·뱃사공·의뢰 풀·프리뷰
   assert.equal(S.locationId, "suzhou");
   assert.ok(S.npcs.length >= 100, `npcs=${S.npcs.length}`);
   assert.ok(S.openBuildings.length >= 45, `open=${S.openBuildings.length}`);
-  assert.equal(hubArrivalRadius("suzhou"), 118);
+  assert.equal(hubArrivalRadius("suzhou"), 165);
   assert.ok(hubPreviewRadius("suzhou") > hubArrivalRadius("suzhou") + 80);
   // 구역 판정: 부학 거리/산당가 뒷골목/관전가 시전/운하/정원 거리/남문
-  assert.equal(zoneKindAt(0, -86), "orthodox");
-  assert.equal(zoneKindAt(-88, -2), "alley");
-  assert.equal(zoneKindAt(0, 12), "border");
-  assert.equal(zoneKindAt(65, 12), "canal");
-  assert.equal(zoneKindAt(88, -2), "residential");
-  assert.equal(zoneKindAt(0, 100), "gate");
-  assert.ok(inAlley(-88, -2) && !inAlley(0, 12));
+  assert.equal(zoneKindAt(0, -120.4), "orthodox");
+  assert.equal(zoneKindAt(-123.2, -2.8), "alley");
+  assert.equal(zoneKindAt(0, 16.8), "border");
+  assert.equal(zoneKindAt(91, 16.8), "canal");
+  assert.equal(zoneKindAt(123.2, -2.8), "residential");
+  assert.equal(zoneKindAt(0, 140), "gate");
+  assert.ok(inAlley(-123.2, -2.8) && !inAlley(0, 16.8));
   // 운하 물 충돌은 다리 구간만 비어 있다 (다리로 건너고, 물로는 못 건넌다)
   const waterAtPoint = (x, z) => colliders.some((c) => c.water &&
     x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
-  assert.ok(waterAtPoint(65, 0), "다리 아닌 운하 물 충돌");
-  assert.ok(!waterAtPoint(65, 12), "다리 위는 물 충돌 없음");
-  assert.ok(waterAt(65, 12), "운하 물 구역 판정");
+  assert.ok(waterAtPoint(91, 0), "다리 아닌 운하 물 충돌");
+  assert.ok(!waterAtPoint(91, 16.8), "다리 위는 물 충돌 없음");
+  assert.ok(waterAt(91, 16.8), "운하 물 구역 판정");
   const p = S.player;
-  p.pos.set(59, 0.8, 12); // 서쪽 물가에서 다리를 건너 동쪽 물가로
-  for (let i = 0; i < 200; i++) { p.pos.x += 0.06; resolveColliders(p.pos, 0.42, 0.8); }
-  assert.ok(p.pos.x > 70, `다리 건너기 실패 x=${p.pos.x}`);
+  p.pos.set(82.6, 0.8, 16.8); // 서쪽 물가에서 다리를 건너 동쪽 물가로
+  for (let i = 0; i < 320; i++) { p.pos.x += 0.06; resolveColliders(p.pos, 0.42, 0.8); }
+  assert.ok(p.pos.x > 100, `다리 건너기 실패 x=${p.pos.x}`);
   // 고유 시설: 강남직조국 열린 문으로 걸어 들어가고 행수·장인이 상주한다
   const silkWorks = S.openBuildings.find((b) => b.sign === "강남직조국");
   assert.ok(silkWorks && silkWorks.facility === "silk", "강남직조국 열린 건물");
@@ -1292,9 +1292,9 @@ check("소주 확장: 운하 다리·직조국·뱃사공·의뢰 풀·프리뷰
   assert.equal(chief.job, "merchant");
   assert.equal(artisan.job, "merchant");
   assert.equal(scheduleMod.scheduleAt(chief, 600).activity, "work", "직조국 행수 낮 근무");
-  p.pos.set(30, 0, 26); // 직조국 문(서쪽, x=34) 앞
+  p.pos.set(42, 0, 36.4); // 직조국 문(서쪽, x=34) 앞
   for (let i = 0; i < 140; i++) { p.pos.x += 0.06; resolveColliders(p.pos, 0.42, 0); }
-  assert.ok(p.pos.x > 36, `직조국 문 통과 실패 x=${p.pos.x}`);
+  assert.ok(p.pos.x > 49, `직조국 문 통과 실패 x=${p.pos.x}`);
   updateOccluders(new THREE.Vector3(p.pos.x, 1.7, p.pos.z));
   assert.ok(silkWorks.roofMeshes.every((m) => m.material.transparent && m.material.opacity < 0.2),
     "직조국 실내 지붕이 반투명해야 한다");
@@ -1325,11 +1325,11 @@ check("소주 확장: 운하 다리·직조국·뱃사공·의뢰 풀·프리뷰
   assert.ok(meshes > 200, `preview meshes=${meshes}`);
   // 경계 이탈: 남문 밖에서 야외로 나가고, 도착 반경 오프셋은 bounds 안으로 클램프
   loadLocation("suzhou", "travel");
-  S.player.pos.set(0, 0, 103);
+  S.player.pos.set(0, 0, 144.2);
   enterWilderness(0, 1);
   assert.ok(S.wilderness, "소주 남문 밖 야외 전환 실패");
-  loadLocation("suzhou", "travel", { x: 0, z: 118 });
-  assert.ok(S.player.pos.z <= 105, `도착 스폰 z=${S.player.pos.z}`);
+  loadLocation("suzhou", "travel", { x: 0, z: 165 });
+  assert.ok(S.player.pos.z <= 147, `도착 스폰 z=${S.player.pos.z}`);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.wilderness, null);
   console.log(`    suzhou npcs=${S.npcs.length} open=${S.openBuildings.length} ` +
@@ -1340,27 +1340,27 @@ check("성도 확장: 당가 약방 접선·암기방·구역 분위기·의뢰 
   S.gameMin = 600; // 낮 10시: 약방 영업 + 당가 약재상 근무 (일과 연동)
   const layout = hubLayoutOf("chengdu");
   assert.ok(layout, "성도 레이아웃 없음 (템플릿 폴백 아님)");
-  assert.equal(layout.bounds.maxX - layout.bounds.minX, 220);
-  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 210);
+  assert.equal(layout.bounds.maxX - layout.bounds.minX, 308);
+  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 294);
   assert.equal(layout.zones.length, 6);
   assert.ok(layout.zones.every((z) => !/정파구역|사파구역|접경구역/.test(z.name)),
     "HUD 구역명은 장소명만");
   assert.ok(layout.elements.filter((e) => e.kind === "gate" &&
-    (e.z === -48 || e.x === -56 || e.x === 56)).every((e) => !e.sign),
+    (e.z === -67.2 || e.x === -78.4 || e.x === 78.4)).every((e) => !e.sign),
     "경계 문 간판 없음 (등롱·깃발 분위기로 읽힌다)");
   loadLocation("chengdu", "travel");
   assert.equal(S.locationId, "chengdu");
   assert.ok(S.npcs.length >= 100, `npcs=${S.npcs.length}`);
   assert.ok(S.openBuildings.length >= 50, `open=${S.openBuildings.length}`);
-  assert.equal(hubArrivalRadius("chengdu"), 118);
+  assert.equal(hubArrivalRadius("chengdu"), 165);
   assert.ok(hubPreviewRadius("chengdu") > hubArrivalRadius("chengdu") + 80);
   // 구역 판정: 무후사 거리/초당 뒷골목/춘희 시전/금강 거리/남문
-  assert.equal(zoneKindAt(0, -86), "orthodox");
-  assert.equal(zoneKindAt(-88, 26), "alley");
-  assert.equal(zoneKindAt(15, -2), "border");
-  assert.equal(zoneKindAt(78, 12), "market");
-  assert.equal(zoneKindAt(0, 100), "gate");
-  assert.ok(inAlley(-88, 26) && !inAlley(15, -2));
+  assert.equal(zoneKindAt(0, -120.4), "orthodox");
+  assert.equal(zoneKindAt(-123.2, 36.4), "alley");
+  assert.equal(zoneKindAt(21, -2.8), "border");
+  assert.equal(zoneKindAt(109.2, 16.8), "market");
+  assert.equal(zoneKindAt(0, 140), "gate");
+  assert.ok(inAlley(-123.2, 36.4) && !inAlley(21, -2.8));
   // 고유 시설: 당가 약방 열린 문으로 걸어 들어가고 약재상·접선책이 상주한다
   const danggaShop = S.openBuildings.find((b) => b.sign === "당가 약방");
   assert.ok(danggaShop && danggaShop.facility === "pharmacy", "당가 약방 열린 건물");
@@ -1371,9 +1371,9 @@ check("성도 확장: 당가 약방 접선·암기방·구역 분위기·의뢰 
   assert.equal(scheduleMod.scheduleAt(pharmacist, 600).activity, "work", "약재상 낮 근무");
   assert.equal(scheduleMod.scheduleAt(contact, 22 * 60).activity, "work", "접선책 밤 근무");
   const p = S.player;
-  p.pos.set(4, 0, -2); // 시전 대로에서 약방 문(서쪽, x=11) 앞 — 당가 출신 시작 위치
-  for (let i = 0; i < 170; i++) { p.pos.x += 0.06; resolveColliders(p.pos, 0.42, 0); }
-  assert.ok(p.pos.x > 12.5, `당가 약방 문 통과 실패 x=${p.pos.x}`);
+  p.pos.set(5.6, 0, -2.8); // 시전 대로에서 약방 문(서쪽, x=11) 앞 — 당가 출신 시작 위치
+  for (let i = 0; i < 220; i++) { p.pos.x += 0.06; resolveColliders(p.pos, 0.42, 0); }
+  assert.ok(p.pos.x > 17, `당가 약방 문 통과 실패 x=${p.pos.x}`);
   updateOccluders(new THREE.Vector3(p.pos.x, 1.7, p.pos.z));
   assert.ok(danggaShop.roofMeshes.every((m) => m.material.transparent && m.material.opacity < 0.2),
     "당가 약방 실내 지붕이 반투명해야 한다");
@@ -1414,11 +1414,11 @@ check("성도 확장: 당가 약방 접선·암기방·구역 분위기·의뢰 
   assert.ok(meshes > 200, `preview meshes=${meshes}`);
   // 경계 이탈: 남문 밖에서 야외로 나가고, 도착 반경 오프셋은 bounds 안으로 클램프
   loadLocation("chengdu", "travel");
-  S.player.pos.set(0, 0, 103);
+  S.player.pos.set(0, 0, 144.2);
   enterWilderness(0, 1);
   assert.ok(S.wilderness, "성도 남문 밖 야외 전환 실패");
-  loadLocation("chengdu", "travel", { x: 0, z: 118 });
-  assert.ok(S.player.pos.z <= 105, `도착 스폰 z=${S.player.pos.z}`);
+  loadLocation("chengdu", "travel", { x: 0, z: 165 });
+  assert.ok(S.player.pos.z <= 147, `도착 스폰 z=${S.player.pos.z}`);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.wilderness, null);
   console.log(`    chengdu npcs=${S.npcs.length} open=${S.openBuildings.length} ` +
@@ -1427,7 +1427,7 @@ check("성도 확장: 당가 약방 접선·암기방·구역 분위기·의뢰 
 
 check("길 위 표행: 시야 안에서 계속 이동하고, 시야 밖에서도 추상으로 목적지까지 간다", () => {
   loadLocation("hangzhou", "travel");
-  S.player.pos.set(0, 0, 132);
+  S.player.pos.set(0, 0, 184.8);
   enterWilderness(0, 1);
   assert.ok(S.wilderness, "야외 전환");
   S.roadEvents = [];
@@ -1632,8 +1632,8 @@ check("경제: 인벤토리·상점 매매·소모품 사용·의뢰 아이템 �
   // 암기: 비수를 던져 현상수배범을 제압한다
   economyMod.grantItem("throwing_knife", 1);
   const wanted = S.npcs.find((n) => n.job === "wanted");
-  wanted.pos.set(-100, 0, 120); wanted.hp = 20; wanted.downed = false;
-  S.player.pos.set(-100, 0, 126); S.player.yaw = Math.PI;
+  wanted.pos.set(-140, 0, 168); wanted.hp = 20; wanted.downed = false;
+  S.player.pos.set(-140, 0, 176.4); S.player.yaw = Math.PI;
   assert.equal(useInventoryItem("throwing_knife"), true);
   assert.equal(S.inventory.throwing_knife, undefined, "비수 소모");
   assert.equal(wanted.downed, true, "비수 피해로 행동불능");
@@ -1756,9 +1756,9 @@ check("무공 성장: 비급·스승·기연 습득, 운기·실전·경공 수�
     "운기 5초 = 숙련 5×내공심법 1.5");
   // 실전 수련 + 영구 공격력이 실제 피해에 실린다 (기본 30 + 소성 10)
   const wanted = S.npcs.find((n) => n.job === "wanted");
-  wanted.pos.set(-100, 0, 120); wanted.hp = 200; wanted.maxHp = 200;
+  wanted.pos.set(-140, 0, 168); wanted.hp = 200; wanted.maxHp = 200;
   wanted.downed = false; wanted.dead = false; wanted.active = true;
-  S.player.pos.set(-100, 0, 121.5); S.player.yaw = Math.PI;
+  S.player.pos.set(-140, 0, 170.1); S.player.yaw = Math.PI;
   S.player.attackCd = 0;
   const swordXpBefore = martialMod.learnedEntry("cheongpung_sword").xp;
   tryAttack();
@@ -2016,7 +2016,7 @@ check("NPC 일과: 시간대별 인구 구성·통근·영업/의뢰 연동·세
   const distHome0 = Math.hypot(homeAnchor.x - merchant.pos.x, homeAnchor.z - merchant.pos.z);
   assert.ok(distHome0 > 20, `상인 집 앵커 거리 ${distHome0.toFixed(0)}m`);
   S.gameMin = 21 * 60 + 30; // 귀가 시간
-  S.player.pos.set(0, 0, 132); // 멀리서 추상 처리로 진행되는지 본다
+  S.player.pos.set(0, 0, 184.8); // 멀리서 추상 처리로 진행되는지 본다
   const startPos = merchant.pos.clone();
   for (let i = 0; i < 30 * 20; i++) step(1 / 30);
   const moved = merchant.pos.distanceTo(startPos);
@@ -2096,8 +2096,8 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
   assert.equal(S.affiliation.originId, "origin_dangga");
   assert.ok(S.inventory.poison_needle >= 2, "당가 시작 독침");
   assert.ok(martialMod.learnedEntry("dangga_needle"), "시작 무공(당가 입문)");
-  // 시작 위치는 레이아웃 도시 성도의 당가 약방(15,-2) 문 앞이다
-  assert.ok(Math.abs(S.player.pos.x - 6) < 1 && Math.abs(S.player.pos.z + 2) < 1,
+  // 시작 위치는 레이아웃 도시 성도의 당가 약방(21,-2.8) 문 앞이다
+  assert.ok(Math.abs(S.player.pos.x - 8.4) < 1 && Math.abs(S.player.pos.z + 2.8) < 1,
     `당가 시작 위치 (${S.player.pos.x},${S.player.pos.z})`);
   assert.ok(S.openBuildings.some((b) => b.sign === "당가 약방"), "당가 약방 열린 건물");
   // 핵심제자(rank 2)면 본거지 상점 할인 + 치료 무료 혜택 수치
@@ -2211,7 +2211,7 @@ check("세이브/이어하기: 자동 저장 왕복으로 세계가 세션을 �
   loadLocation("hangzhou", "travel");
   S.started = true; S.faction = "nangin";
   S.player.gold = 777; S.player.standing = 42; S.player.credit = 33;
-  S.player.pos.set(3, 0, 18);
+  S.player.pos.set(4.2, 0, 25.2);
   S.gameMin = 1440 + 600; // 2일차 10:00
   S.ledger = [{ subject: "innkeeper", target: "player", kind: "gratitude",
     amount: 20, reason: "하네스", settled: false }];
@@ -2234,7 +2234,15 @@ check("세이브/이어하기: 자동 저장 왕복으로 세계가 세션을 �
   assert.equal(S.ledger.length, 1);
   assert.equal(S.sectGrudges.huashan, 55);
   assert.equal(S.gameMin, 1440 + 600);
-  assert.ok(Math.abs(S.player.pos.x - 3) < 1e-9);
+  assert.ok(Math.abs(S.player.pos.x - 4.2) < 1e-9);
+  // 거점 확대(1.4배) 이전 세이브: hubScale이 없으면 로컬 좌표를 환산해 적용한다
+  const oldSave = JSON.parse(JSON.stringify(data));
+  delete oldSave.hubScale;
+  oldSave.player.pos = { x: 3, y: 0, z: 18 };
+  saveMod.applySaveData(oldSave);
+  assert.ok(Math.abs(S.player.pos.x - 4.2) < 1e-9 &&
+    Math.abs(S.player.pos.z - 25.2) < 1e-9,
+    `구세이브 좌표 환산 (${S.player.pos.x},${S.player.pos.z})`);
   // 깨진 세이브는 읽지 않는다 (조용히 시작하지 않음)
   store.set(saveMod.SAVE_KEY, JSON.stringify({ schemaVersion: 99 }));
   assert.equal(saveMod.loadSaveData(fakeStorage), null);
@@ -2383,7 +2391,7 @@ check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·�
     coreRoadside.scaledBuildingSize(8, 6, 1.25));
 
   // 건물 규모: 이름 있는 건물 9m급 규모는 레이아웃 거점(흑도)이 이어받았다.
-  // 남은 템플릿 폴백(북해빙궁·남만)은 열린 건물이 없어 로딩만 확인한다.
+  // 남은 템플릿 폴백(북해빙궁)은 열린 건물이 없어 로딩만 확인한다.
   loadLocation("heukdo", "travel");
   assert.ok(S.openBuildings.some((b) => b.w >= 9),
     `흑도 열린 건물 규모 ${S.openBuildings.map((b) => `${b.w}x${b.d}`).join(",")}`);
@@ -2407,7 +2415,7 @@ check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·�
   assert.ok(found, "길가 객잔 청크를 찾았다");
   loadLocation("hangzhou", "travel");
   S.started = true; S.faction = "nangin";
-  S.player.pos.set(0, 0, 132);
+  S.player.pos.set(0, 0, 184.8);
   enterWilderness(0, 1);
   // 객잔 앞으로 이동 (월드 좌표 직접 배치 + 청크 갱신)
   S.wilderness.worldX = found.wx; S.wilderness.worldZ = found.wz + 9;
@@ -2791,11 +2799,11 @@ check("날씨: 기후·전이·영향(시야/이동/소문/NPC 동선)·연출·
   loadLocation("hangzhou", "travel");
   S.started = true; S.gameMin = 600; S.player.downed = false; S.horse.mounted = false;
   const measureWalk = () => {
-    S.player.pos.set(0, 0, 95); S.player.vy = 0;
+    S.player.pos.set(0, 0, 133); S.player.vy = 0;
     keys.KeyW = true;
     for (let i = 0; i < 60; i++) step(1 / 30);
     keys.KeyW = false;
-    return 95 - S.player.pos.z;
+    return 133 - S.player.pos.z;
   };
   weatherMod.forceWeather("clear", 0.5, 100000);
   const clearDist = measureWalk();
@@ -2819,7 +2827,7 @@ check("날씨: 기후·전이·영향(시야/이동/소문/NPC 동선)·연출·
   const beggar = S.npcs.find((n) => n.role === "beggar" && n.active && !n.dead);
   const listener = S.npcs.find((n) => n !== beggar && n.active && !n.dead);
   for (const n of S.npcs) n.memories = [];
-  beggar.pos.set(0, 0, 60); listener.pos.set(8, 0, 60);
+  beggar.pos.set(0, 0, 84); listener.pos.set(11.2, 0, 84);
   beggar.memories = ["evt_weather"];
   weatherMod.forceWeather("storm", 1, 100000);
   systemsMod.spreadRumors();
@@ -3073,13 +3081,13 @@ check("마교 콘텐츠: 서열전 사다리·하극상·교내 의뢰·배급·
 check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프리뷰·경계·분타 구분", () => {
   const layout = hubLayoutOf("magyo_hq");
   assert.ok(layout, "본산 레이아웃 데이터");
-  assert.equal(layout.bounds.maxX - layout.bounds.minX, 128);
-  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 166);
-  assert.equal(hubArrivalRadius("magyo_hq"), 88);
-  assert.deepEqual(layout.travelPoint, { x: 0, z: 80 });
+  assert.ok(Math.abs(layout.bounds.maxX - layout.bounds.minX - 179.2) < 0.01);
+  assert.ok(Math.abs(layout.bounds.maxZ - layout.bounds.minZ - 232.4) < 0.01);
+  assert.equal(hubArrivalRadius("magyo_hq"), 123);
+  assert.deepEqual(layout.travelPoint, { x: 0, z: 112 });
   assert.ok(layout.zones.every((z) => !/정파구역|사파구역|마교구역|핵심구역/.test(z.name)),
     "구역명은 장소명만 (이름표 없음)");
-  assert.ok(layout.elements.filter((e) => e.kind === "gate" && e.z === -18)
+  assert.ok(layout.elements.filter((e) => e.kind === "gate" && e.z === -25.2)
     .every((e) => !e.sign), "내문 간판 없음 (등롱 색으로 읽힌다)");
 
   // 소속 교도 시작: 정상 연무장, 핵심 구역 평온, 감독·사다리 자리 유지
@@ -3151,15 +3159,15 @@ check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프�
     joinedAtGameMin: null, former: [] };
   S.sectVisits = {}; S.npcPersist = {};
   loadLocation("magyo_hq", "travel");
-  assert.ok(Math.abs(S.player.pos.z - 80) <= 8, `도착은 흑석촌 역참 z=${S.player.pos.z}`);
-  S.player.pos.set(0, 0, 67); // 흑석촌
+  assert.ok(Math.abs(S.player.pos.z - 112) <= 11, `도착은 흑석촌 역참 z=${S.player.pos.z}`);
+  S.player.pos.set(0, 0, 93.8); // 흑석촌
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 0, "흑석촌은 공개·평온");
-  assert.equal(zoneKindAt(0, 67), "sect_village");
-  S.player.pos.set(-6, 3.14, 7.5); // 허락 없이 하위 테라스(외곽)
+  assert.equal(zoneKindAt(0, 93.8), "sect_village");
+  S.player.pos.set(-8.4, 3.61, 10.5); // 허락 없이 하위 테라스(외곽)
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 2, `무단 진입 경고 stage=${S.sectAlert.stage}`);
-  S.player.pos.set(0, 0, 67);
+  S.player.pos.set(0, 0, 93.8);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.ok(S.sectAlert.stage <= 1, "마을로 물러나면 가라앉음");
   const guard = npc("magyo_hq_guard1");
@@ -3167,10 +3175,10 @@ check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프�
   tryInteract();
   clickMenuOption("산문 출입 허락 청하기 — 의뢰·용무");
   assert.ok(S.sectVisits.magyo_hq, "산문 허락 기록");
-  S.player.pos.set(-6, 3.14, 7.5);
+  S.player.pos.set(-8.4, 3.61, 10.5);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 0, "허락받은 손님 외곽 평온");
-  S.player.pos.set(0, 9.14, -19.6); // 서열전 연무장(핵심)
+  S.player.pos.set(0, 10.51, -27.44); // 서열전 연무장(핵심)
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 2, "손님 핵심 구역 제한 경고");
   // 정파인은 허락 대상이 아니고 본산에서 즉시 적대다
@@ -3178,7 +3186,7 @@ check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프�
   assert.equal(sectAccessMod.requestSectPermit(locationById("magyo_hq"),
     "quest", "산문지기").granted, false, "정파 허락 거부");
   loadLocation("magyo_hq", "travel");
-  S.player.pos.set(0, 0.35, 18.8);
+  S.player.pos.set(0, 0.4, 26.32);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 3, "정파인 본산 즉시 적대");
 
@@ -3187,11 +3195,11 @@ check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프�
   S.affiliation = { originId: "origin_magyo", sectId: "magyo",
     contribution: 10, joinedAtGameMin: 0, former: [] };
   loadLocation("magyo_hq", "travel");
-  S.player.pos.set(0, 0, 84);
+  S.player.pos.set(0, 0, 117.6);
   enterWilderness(0, 1);
   assert.ok(S.wilderness, "경계 이탈 야외 전환");
-  loadLocation("magyo_hq", "travel", { x: 0, z: 88 });
-  assert.ok(S.player.pos.z <= 84, `도착 스폰 z=${S.player.pos.z}`);
+  loadLocation("magyo_hq", "travel", { x: 0, z: 123 });
+  assert.ok(S.player.pos.z <= 117.6, `도착 스폰 z=${S.player.pos.z}`);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.wilderness, null, "도착 직후 야외로 되돌아가지 않음");
 
@@ -3329,7 +3337,7 @@ check("범죄·현상금: 전리품 드롭/줍기/기물파손/무단침입, 게
   crimeMod.addCrimeToBounty(b, "ASSAULT", { faction: "nangin", gameMin: S.gameMin });
   assert.ok(crimeMod.bountyTier(b.amount) >= 2);
   b.hunterDueGameMin = S.gameMin; b.hunterWarned = true;
-  p.pos.set(0, 0, 90); p.hp = 100; // 남문 근처 빈 자리
+  p.pos.set(0, 0, 126); p.hp = 100; // 남문 근처 빈 자리
   for (let i = 0; i < 40; i++) step(1 / 30);
   const hunter = S.npcs.find((n) => n.isBountyHunter && n.active);
   assert.ok(hunter, "추격자가 찾아왔다");
@@ -3504,13 +3512,13 @@ check("강 확장·배 운항·수적: 나루터 승선→항해→수적→수�
   assert.equal(S.boatVoyage.state, "sailing");
   // 세계 스케일 4배로 항해 거리가 길어졌고, 재개 뒤 두 번째 수적이
   // 통행료를 요구하며 멈출 수 있다. 요구하면 내고 계속 간다.
-  for (let i = 0; i < 12000 && S.boatVoyage; i++) {
+  for (let i = 0; i < 42000 && S.boatVoyage; i++) {
     step(1 / 30);
     if (S.menuOpen) { // 요구 메뉴는 통행료, 추격 선택 메뉴는 항해 계속으로 닫는다
       const box = elements.get("menuBtns");
       const btn = box.children.find((b) => b.textContent.includes("통행료")) ||
         box.children.find((b) => b.textContent.includes("항해를 계속한다"));
-      if (btn) btn.click();
+      if (btn) { btn.dispatch("pointerdown"); btn.click(); } // 고스트 클릭 방지 통과
     }
   }
   assert.equal(S.boatVoyage, null, "항해 종료");
@@ -3559,7 +3567,7 @@ check("말 소유: 역참 구매·이름·기승 육성·대기/호출·마구�
   assert.ok(horseMod.horseHudLine().includes("흑풍"), "HUD 말 상태");
 
   // 기승 이동: 거리·숙련 누적, 지구력 소모, 내린 말 메시 위치
-  p.pos.set(0, 0, 120); // 남문 대로
+  p.pos.set(0, 0, 168); // 남문 대로
   const dist0 = S.horse.owned.distanceMeters;
   const stam0 = S.horse.owned.stamina;
   keys.KeyW = true;
@@ -3570,7 +3578,7 @@ check("말 소유: 역참 구매·이름·기승 육성·대기/호출·마구�
   assert.ok(S.horse.owned.stamina < stam0, "지구력 소모");
   assert.ok(horseMod.currentMountSpeed() > 13, "소유 말 속도 적용");
   // 대상 없는 곳에서 상호작용: 내리기 → 기다리기 → 휘파람 호출 → 다시 타기
-  p.pos.set(0, 0, 124);
+  p.pos.set(0, 0, 173.6);
   for (const n of S.npcs) if (n.pos.distanceTo(p.pos) < 3) n.pos.x += 30;
   tryInteract();
   assert.equal(S.horse.mounted, false, "상호작용으로 내리기");
@@ -3644,8 +3652,8 @@ check("말 소유: 역참 구매·이름·기승 육성·대기/호출·마구�
   assert.equal(S.horse.owned, null, "구버전은 소유 말 없음으로 이어진다");
   saveMod.applySaveData(saved);
   assert.equal(S.horse.owned?.name, "흑풍", "소유 말 복원");
-  // 거점 간격 개편 (2026-12-27 피드백): 스케일 360m/도, 경계 겹침 해소
-  assert.equal(WORLD_SCALE, 360);
+  // 거점·건물 확대 (2026-12-28 지시): 스케일 504m/도, 경계 겹침 해소
+  assert.equal(WORLD_SCALE, 504);
   let minCenter = Infinity, minPair = "";
   for (let i = 0; i < WORLD_LOCATIONS.length; i++)
     for (let j = i + 1; j < WORLD_LOCATIONS.length; j++) {
@@ -3656,11 +3664,11 @@ check("말 소유: 역참 구매·이름·기승 육성·대기/호출·마구�
       if (d < minCenter) { minCenter = d;
         minPair = `${WORLD_LOCATIONS[i].id}-${WORLD_LOCATIONS[j].id}`; }
     }
-  assert.ok(minCenter > 230, `가장 가까운 거점 ${minPair} ${Math.round(minCenter)}m`);
+  assert.ok(minCenter > 322, `가장 가까운 거점 ${minPair} ${Math.round(minCenter)}m`);
   const hzPos = hubWorldPos("hangzhou"), szPos = hubWorldPos("suzhou");
-  assert.ok(Math.hypot(hzPos.x - szPos.x, hzPos.z - szPos.z) > 380,
+  assert.ok(Math.hypot(hzPos.x - szPos.x, hzPos.z - szPos.z) > 532,
     "항주-소주 중심 거리 확보");
-  // 구 세이브(90m/도) 월드 좌표 환산: 야외 위치·사건 좌표가 4배로 이어진다
+  // 구 세이브(90m/도) 월드 좌표 환산: 야외 위치·사건 좌표가 5.6배로 이어진다
   const legacy = saveMod.loadSaveData(fakeStorage);
   delete legacy.worldScale;
   legacy.wilderness = { originId: "hangzhou", worldX: 100, worldZ: -50,
@@ -3668,8 +3676,8 @@ check("말 소유: 역참 구매·이름·기승 육성·대기/호출·마구�
   legacy.roadEvents = [{ id: "legacy_ev", kind: "caravan", worldX: 10,
     worldZ: 20, hideoutX: 30, hideoutZ: 40, resolved: false }];
   saveMod.applySaveData(legacy);
-  assert.equal(legacy.wilderness.worldX, 400, "구 세이브 야외 좌표 환산");
-  assert.equal(legacy.roadEvents[0].hideoutX, 120, "구 세이브 사건 좌표 환산");
+  assert.equal(legacy.wilderness.worldX, 560, "구 세이브 야외 좌표 환산");
+  assert.equal(legacy.roadEvents[0].hideoutX, 168, "구 세이브 사건 좌표 환산");
   saveMod.applySaveData(saved); // 원래 상태로 복귀
   console.log(`    hubSpacing min=${minPair} ${Math.round(minCenter)}m ` +
     `hangzhou-suzhou=${Math.round(Math.hypot(hzPos.x - szPos.x, hzPos.z - szPos.z))}m`);
@@ -3986,10 +3994,10 @@ check("주이야기 1막 「청운패」: 인물 3명·분기·전투·처분·�
   assert.ok(storyMod.storyState().relations.gu > 0, "구무진 관계 상승");
   // 2단계: 개봉 적소천 제안 → 세 사람 집결
   loadLocation("kaifeng", "travel");
-  // 적소천은 목표 문구의 랜드마크(흑련기루 88,-30) 앞 거리에 서 있어야 한다
+  // 적소천은 목표 문구의 랜드마크(흑련기루 123.2,-42) 앞 거리에 서 있어야 한다
   const jeokNpc = npc("story_jeok_socheon");
   assert.ok(jeokNpc, "개봉에 적소천 스폰");
-  assert.ok(Math.hypot(jeokNpc.pos.x - 88, jeokNpc.pos.z + 30) < 15,
+  assert.ok(Math.hypot(jeokNpc.pos.x - 123.2, jeokNpc.pos.z + 42) < 21,
     `적소천이 흑련기루 앞 (${jeokNpc.pos.x},${jeokNpc.pos.z})`);
   assert.match(storyMod.storyHudLine(), /흑련기루/, "목표 문구에 랜드마크");
   const storyPlace = directionsMod.questTargetPlace();
@@ -4002,7 +4010,7 @@ check("주이야기 1막 「청운패」: 인물 3명·분기·전투·처분·�
     "개봉에 세 사람 집결");
   for (const id of ["story_seol_yeonhwa", "story_gu_mujin", "story_jeok_socheon"]) {
     const m = npc(id);
-    assert.ok(Math.hypot(m.pos.x - 88, m.pos.z + 30) < 20,
+    assert.ok(Math.hypot(m.pos.x - 123.2, m.pos.z + 42) < 28,
       `집결 지점 흑련기루 앞 ${id} (${m.pos.x},${m.pos.z})`);
   }
   // 3단계: 정파식 선택 (낭인이라 신용 소폭 상승)
@@ -4692,7 +4700,7 @@ check("야외 산짐승 사냥: 지형별 스폰·도망/무리/반격·전리�
   // 야외 진입: 짐승이 실제로 돌아다니기 시작한다 (거점 안에서는 없음)
   loadLocation("hangzhou", "travel");
   assert.equal(wildlifeMod.animals.length, 0, "거점 안에는 짐승 없음");
-  S.player.pos.set(0, 0, 132);
+  S.player.pos.set(0, 0, 184.8);
   enterWilderness(0, 1);
   assert.ok(S.wilderness, "야외 전환");
   S.roadEvents = []; S.npcs = []; S.revenge = null; S.duel = null;
@@ -5029,8 +5037,8 @@ check("테스트 진입: ?test=1 파라미터 파싱·기본 진입·세이브 �
 check("개방 분타 레이아웃: 길목·마당·사당 로딩·지정 스승·허락", () => {
   const layout = hubLayoutOf("gaebang");
   assert.ok(layout, "개방 레이아웃 (fetch/내장 폴백)");
-  assert.deepEqual(layout.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
-  assert.equal(hubArrivalRadius("gaebang"), 76);
+  assert.deepEqual(layout.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  assert.equal(hubArrivalRadius("gaebang"), 106);
   loadLocation("gaebang", "travel");
   assert.equal(S.locationId, "gaebang");
   assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
@@ -5056,10 +5064,10 @@ check("개방 분타 레이아웃: 길목·마당·사당 로딩·지정 스승�
 check("녹림 산채 레이아웃: 길목·관문·마당·후채 로딩·지정 스승·신용 허락", () => {
   const layout = hubLayoutOf("nokrim");
   assert.ok(layout, "녹림 레이아웃 (fetch/내장 폴백)");
-  assert.deepEqual(layout.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
-  assert.deepEqual(layout.travelPoint, { x: 0, z: 62 });
-  assert.deepEqual(layout.spawnPoints.start, { x: 0, z: -8 });
-  assert.equal(hubArrivalRadius("nokrim"), 76);
+  assert.deepEqual(layout.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  assert.deepEqual(layout.travelPoint, { x: 0, z: 86.8 });
+  assert.deepEqual(layout.spawnPoints.start, { x: 0, z: -11.2 });
+  assert.equal(hubArrivalRadius("nokrim"), 106);
   loadLocation("nokrim", "travel");
   assert.equal(S.locationId, "nokrim");
   assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
@@ -5090,10 +5098,10 @@ check("녹림 산채 레이아웃: 길목·관문·마당·후채 로딩·지정
 check("흑도 뒷골목 레이아웃: 홍등 골목·어귀·마당·안쪽 로딩·지정 스승·신용 허락", () => {
   const layout = hubLayoutOf("heukdo");
   assert.ok(layout, "흑도 레이아웃 (fetch/내장 폴백)");
-  assert.deepEqual(layout.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
-  assert.deepEqual(layout.travelPoint, { x: 0, z: 62 });
-  assert.deepEqual(layout.spawnPoints.start, { x: -18, z: 0 });
-  assert.equal(hubArrivalRadius("heukdo"), 76);
+  assert.deepEqual(layout.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  assert.deepEqual(layout.travelPoint, { x: 0, z: 86.8 });
+  assert.deepEqual(layout.spawnPoints.start, { x: -25.2, z: 0 });
+  assert.equal(hubArrivalRadius("heukdo"), 106);
   loadLocation("heukdo", "travel");
   assert.equal(S.locationId, "heukdo");
   assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
@@ -5171,10 +5179,10 @@ check("금기 무공 대가: 몸 흔적·목격 평판/원한/소문/은원·쿨
 check("수로채 나루터 레이아웃: 마을·관문·마당·안채 로딩·지정 스승·배편·신용 허락", () => {
   const layout = hubLayoutOf("surochae");
   assert.ok(layout, "수로채 레이아웃 (fetch/내장 폴백)");
-  assert.deepEqual(layout.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
-  assert.deepEqual(layout.travelPoint, { x: -8, z: 62 });
-  assert.deepEqual(layout.spawnPoints.start, { x: -8, z: 0 });
-  assert.equal(hubArrivalRadius("surochae"), 76);
+  assert.deepEqual(layout.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  assert.deepEqual(layout.travelPoint, { x: -11.2, z: 86.8 });
+  assert.deepEqual(layout.spawnPoints.start, { x: -11.2, z: 0 });
+  assert.equal(hubArrivalRadius("surochae"), 106);
   loadLocation("surochae", "travel");
   assert.equal(S.locationId, "surochae");
   assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
@@ -5208,9 +5216,41 @@ check("수로채 나루터 레이아웃: 마을·관문·마당·안채 로딩·
 });
 
 
+check("남만 레이아웃: 장터·길목·마당·제단 로딩·기존 NPC·신용 허락", () => {
+  const layout = hubLayoutOf("nanman");
+  assert.ok(layout, "남만 레이아웃 (fetch/내장 폴백)");
+  assert.deepEqual(layout.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  assert.deepEqual(layout.travelPoint, { x: 0, z: 86.8 });
+  assert.equal(hubArrivalRadius("nanman"), 106);
+  loadLocation("nanman", "travel");
+  assert.equal(S.locationId, "nanman");
+  assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
+  for (const name of ["남만 전사", "고독 술사", "길잡이"])
+    assert.ok(S.npcs.some((n) => n.name === name), `기존 NPC ${name} 스폰`);
+  assert.ok(S.npcs.some((n) => n.job === "guard"), "문지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "station_keeper"), "역참지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "pharmacist"), "약방 주인 스폰");
+  const guard = S.npcs.find((n) => n.id === "nanman_guard1");
+  // 진영 소속자는 신용이 통행증: 낮으면 길목에서 막히고, 서면 손님으로 들인다
+  S.faction = "jeongpa"; S.player.standing = 15; S.player.credit = 5;
+  S.sectVisits = {}; S.sectGrudges = {}; S.factionGrudges = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  assert.ok(sectAccessMod.gateMenuOptions(guard, locationById("nanman")).length > 0,
+    "문지기 허락 메뉴");
+  assert.equal(sectAccessMod.requestSectPermit(locationById("nanman"),
+    "quest", guard.name).granted, false, "정파 신용 부족은 거부");
+  S.player.credit = 40;
+  assert.equal(sectAccessMod.requestSectPermit(locationById("nanman"),
+    "quest", guard.name).granted, true, "정파 신용이 서면 손님 허락");
+  S.faction = "nangin"; S.player.credit = 20;
+  loadLocation("hangzhou", "travel");
+});
+
+
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
   loadLocation("hangzhou", "travel");
-  S.player.pos.set(0, 0, 18);
+  S.player.pos.set(0, 0, 25.2);
   updateHubLod(true);
   for (let i = 0; i < 60; i++) step(1 / 30); // 워밍업 (인덱스·내비 그리드 생성)
   const t0 = performance.now();

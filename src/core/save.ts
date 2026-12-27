@@ -13,6 +13,8 @@ export interface GameSaveData {
   savedAtGameMin: number;
   /** 월드 스케일(m/도). 구버전 세이브에는 없을 수 있다 (없으면 90으로 보고 좌표 환산). */
   worldScale?: number;
+  /** 거점·건물 스케일. 구버전 세이브에는 없을 수 있다 (없으면 1로 보고 로컬 좌표 환산). */
+  hubScale?: number;
   faction: string;
   locationId: string;
   gameMin: number;
@@ -120,6 +122,8 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
     errors.push(`알 수 없는 소속: ${String(data.faction)}`);
   if (data.worldScale !== undefined && (!isNum(data.worldScale) || data.worldScale <= 0))
     errors.push("worldScale가 올바르지 않다");
+  if (data.hubScale !== undefined && (!isNum(data.hubScale) || data.hubScale <= 0))
+    errors.push("hubScale가 올바르지 않다");
   if (typeof data.locationId !== "string" || !data.locationId)
     errors.push("locationId 없음");
   for (const k of ["savedAtGameMin", "gameMin", "timeScale", "debt", "questSeed",
@@ -402,6 +406,8 @@ export function repairGameSave(data: unknown):
     fix("faction", () => { d.faction = "nangin"; });
   if (d.worldScale !== undefined && (!isNum(d.worldScale) || d.worldScale <= 0))
     fix("worldScale", () => { delete d.worldScale; });
+  if (d.hubScale !== undefined && (!isNum(d.hubScale) || d.hubScale <= 0))
+    fix("hubScale", () => { delete d.hubScale; });
   if (typeof d.locationId !== "string" || !d.locationId)
     fix("locationId", () => { d.locationId = "inn_village"; });
   const numDefaults = { savedAtGameMin: 540, gameMin: 540, timeScale: 6,
