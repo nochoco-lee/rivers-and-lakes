@@ -1706,3 +1706,594 @@ test("세이브 파일: 내보내기/가져오기 왕복과 파일명", () => {
   assert.equal(saveFileName(good as never, new Date(2026, 11, 27, 13, 21)),
     "ganghohaeng-낭인-2일차-20261227-1321.json");
 });
+
+test("경제: 아이템 데이터 검증과 분류·상점 취급 (data/items.json)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { validateItems, shopStock, SHOP_KINDS } = await import("../src/core/economy.ts");
+  const data = JSON.parse(readFileSync(new URL("../data/items.json", import.meta.url), "utf8"));
+  assert.deepEqual(validateItems(data), []);
+  assert.ok(data.items.length >= 8, `아이템 ${data.items.length}종`);
+  for (const cat of ["food", "medicine", "weapon", "misc"])
+    assert.ok(data.items.some((it: { category: string }) => it.category === cat), cat);
+  // 약방/잡화점/대장간/객잔/전당포/암시장 모두 진열이 있다
+  for (const shop of SHOP_KINDS)
+    assert.ok(shopStock(data.items, shop).length > 0, `${shop} 진열 없음`);
+  // 깨진 데이터는 거부
+  assert.ok(validateItems({ schemaVersion: 2, items: [] }).length > 0);
+  assert.ok(validateItems({ schemaVersion: 1, items: data.items.slice(0, 3) }).length > 0);
+});
+
+test("경제: 상점 NPC 매칭과 지역·상점별 가격, 판매가 < 매입가", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { shopKindForNpc, buyPrice, sellPrice, SHOP_KINDS } =
+    await import("../src/core/economy.ts");
+  const items = JSON.parse(readFileSync(
+    new URL("../data/items.json", import.meta.url), "utf8")).items;
+  assert.equal(shopKindForNpc({ job: "pharmacist", name: "인화약방 주인" }), "pharmacy");
+  assert.equal(shopKindForNpc({ job: "smith", name: "대장장이" }), "smithy");
+  assert.equal(shopKindForNpc({ job: "merchant", name: "청운잡화상 주인" }), "general");
+  assert.equal(shopKindForNpc({ job: "merchant", name: "행상인" }), "general");
+  assert.equal(shopKindForNpc({ job: "merchant", name: "풍월전당포 주인" }), "pawn");
+  assert.equal(shopKindForNpc({ job: "merchant", name: "암시장 상인" }), "blackmarket");
+  assert.equal(shopKindForNpc({ job: "innkeeper", name: "서호객잔 주인" }), "inn");
+  assert.equal(shopKindForNpc({ job: "informant", name: "정보상", zoneKind: "alley" }), "blackmarket");
+  assert.equal(shopKindForNpc({ job: "informant", name: "정보상" }), null);
+  assert.equal(shopKindForNpc({ job: "merchant", name: "빚쟁이 상인" }), null);
+  assert.equal(shopKindForNpc({ job: "resident", name: "주민" }), null);
+  const powder = items.find((it: { id: string }) => it.id === "wound_powder");
+  // 전문 상점(약방)이 잡화점보다 싸고, 도시가 마을보다 비싸다
+  assert.ok(buyPrice(powder, { shop: "pharmacy", hubKind: "city" }) <
+    buyPrice(powder, { shop: "general", hubKind: "city" }));
+  assert.ok(buyPrice(powder, { shop: "pharmacy", hubKind: "village" }) <
+    buyPrice(powder, { shop: "pharmacy", hubKind: "city" }));
+  assert.ok(buyPrice(powder, { shop: "pharmacy", hubKind: "seoe" }) >
+    buyPrice(powder, { shop: "pharmacy", hubKind: "city" }));
+  // 어느 아이템·상점·지역에서도 판매가 < 매입가 (차익 거래 불가)
+  for (const item of items)
+    for (const shop of SHOP_KINDS)
+      for (const hubKind of ["village", "city", "sect", "sapa", "magyo", "seoe"])
+        assert.ok(sellPrice(item, { shop, hubKind }) < buyPrice(item, { shop, hubKind }),
+          `${item.id}@${shop}/${hubKind}`);
+  // 전당포가 가장 후하게 사 준다
+  const jade = items.find((it: { id: string }) => it.id === "jade_token");
+  assert.ok(sellPrice(jade, { shop: "pawn" }) > sellPrice(jade, { shop: "general" }));
+});
+
+test("경제: 구매·판매 거래와 실패 시 상태 불변", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { buyItem, sellItem, itemCount } = await import("../src/core/economy.ts");
+  const items = JSON.parse(readFileSync(
+    new URL("../data/items.json", import.meta.url), "utf8")).items;
+  const powder = items.find((it: { id: string }) => it.id === "wound_powder");
+  const ctx = { shop: "pharmacy" as const, hubKind: "city" };
+  const bought = buyItem({}, 100, powder, ctx);
+  assert.equal(bought.ok, true);
+  assert.equal(itemCount(bought.inventory, "wound_powder"), 1);
+  assert.equal(bought.gold, 100 - bought.price);
+  const sold = sellItem(bought.inventory, bought.gold, powder, ctx);
+  assert.equal(sold.ok, true);
+  assert.equal(itemCount(sold.inventory, "wound_powder"), 0);
+  assert.ok(sold.gold < 100, "사고팔면 손해다 (판매가<매입가)");
+  // 금화 부족/없는 물건/안 파는 상점은 실패하고 상태가 그대로다
+  const poor = buyItem({}, 1, powder, ctx);
+  assert.equal(poor.ok, false); assert.equal(poor.gold, 1);
+  assert.deepEqual(poor.inventory, {});
+  assert.equal(sellItem({}, 50, powder, ctx).ok, false);
+  assert.equal(buyItem({}, 999, powder, { shop: "book", hubKind: "city" }).ok, false);
+  // 약방은 서책을 사지 않고, 전당포는 뭐든 산다
+  const book = items.find((it: { id: string }) => it.id === "book");
+  assert.equal(sellItem({ book: 1 }, 0, book, ctx).ok, false);
+  assert.equal(sellItem({ book: 1 }, 0, book, { shop: "pawn", hubKind: "city" }).ok, true);
+});
+
+test("경제: 소모품 효과가 체력·에너지·버프와 연결되고 낭비를 막는다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { applyItemEffect } = await import("../src/core/economy.ts");
+  const items = JSON.parse(readFileSync(
+    new URL("../data/items.json", import.meta.url), "utf8")).items;
+  const byId = (id: string) => items.find((it: { id: string }) => it.id === id);
+  const base = { hp: 40, maxHp: 100, energy: 20, injuryT: 15,
+    satietyUntil: 0, drunkUntil: 0, weaponBuffUntil: 0, gameMin: 1000 };
+  const healed = applyItemEffect(byId("wound_powder"), base);
+  assert.equal(healed.beneficial, true);
+  assert.equal(healed.vitals.hp, 90);
+  assert.equal(healed.vitals.injuryT, 0);
+  const fed = applyItemEffect(byId("jerky"), { ...base, hp: 110 });
+  assert.equal(fed.vitals.satietyUntil, 1000 + 360);
+  assert.equal(fed.vitals.hp, 120); // 포만감 최대 체력 +20까지 회복
+  const qi = applyItemEffect(byId("qi_pill"), base);
+  assert.equal(qi.vitals.energy, 90);
+  const stone = applyItemEffect(byId("whetstone"), base);
+  assert.equal(stone.vitals.weaponBuffUntil, 1000 + 360);
+  // 체력 만땅+내상 없음이면 금창약은 이득이 없다 (게임이 소모하지 않는다)
+  const waste = applyItemEffect(byId("wound_powder"),
+    { ...base, hp: 100, injuryT: 0 });
+  assert.equal(waste.beneficial, false);
+});
+
+test("경제: 인벤토리 세이브 호환 (구버전 없음=빈 소지품, 모르는 아이템 제거)", async () => {
+  const { sanitizeInventory, STARTING_INVENTORY } = await import("../src/core/economy.ts");
+  assert.deepEqual(sanitizeInventory(undefined), {});
+  assert.deepEqual(sanitizeInventory(null), {});
+  assert.deepEqual(sanitizeInventory({ wound_powder: 2, ghost_item: 5, rope: -1, book: 1.9 },
+    ["wound_powder", "rope", "book"]), { wound_powder: 2, book: 1 });
+  // 세이브 검증: 인벤토리 없어도 통과(구버전), 있으면 모양 검증
+  const good = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 1, faction: "nangin",
+    locationId: "hangzhou", gameMin: 1, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100, energy: 100,
+      gold: 30, standing: 15, credit: 20, heat: 0, disguised: false,
+      accusationCount: 0, injuryT: 0, satietyUntil: 0, drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null,
+    quests: {}, cityQuests: {}, questCooldowns: {}, questSeed: 1,
+    visited: [], npcPersist: {}, innPersist: null,
+    roadEvents: [], roadEventSeq: 0, eventSeq: 0, sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(good).ok, true);
+  assert.equal(validateGameSave({ ...good, inventory: { wound_powder: 2 } }).ok, true);
+  assert.equal(validateGameSave({ ...good, inventory: { wound_powder: -1 } }).ok, false);
+  assert.equal(validateGameSave({ ...good, inventory: [] }).ok, false);
+  // 코어 월드 시작 소지품과 구 세이브 역직렬화
+  assert.deepEqual(createWorld().player.inventory, STARTING_INVENTORY);
+  const old = JSON.parse(serialize(createWorld()));
+  delete old.player.inventory;
+  assert.deepEqual(deserialize(JSON.stringify(old)).player.inventory, {});
+});
+
+test("경제: 의뢰 보상에 아이템이 섞인다 (템플릿 rewardItems)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { validateQuestTemplates, instantiateQuest, applyQuestReward } =
+    await import("../src/core/quests.ts");
+  const pool = JSON.parse(readFileSync(
+    new URL("../data/quests.json", import.meta.url), "utf8"));
+  const items = JSON.parse(readFileSync(
+    new URL("../data/items.json", import.meta.url), "utf8")).items;
+  assert.deepEqual(validateQuestTemplates(pool), []);
+  const itemIds = new Set(items.map((it: { id: string }) => it.id));
+  const withItems = pool.templates.filter(
+    (t: { reward: { rewardItems?: unknown[] } }) => t.reward.rewardItems?.length);
+  assert.ok(withItems.length >= 8, `아이템 보상 템플릿 ${withItems.length}종`);
+  for (const t of withItems)
+    for (const ri of t.reward.rewardItems)
+      assert.ok(itemIds.has(ri.item), `${t.id} 보상 아이템 ${ri.item} 없음`);
+  // 인스턴스 생성: 시점 구간을 돌리면 아이템 보상이 실제로 붙는 경우가 있다
+  const t = pool.templates.find((x: { id: string }) => x.id === "pharmacy_herb");
+  const ctx = {
+    seed: 20261227, gameMin: 540, faction: "nangin", standing: 15, credit: 20,
+    hub: { id: "hangzhou", name: "항주", kind: "city", template: "city",
+      faction: "neutral", worldX: 0, worldZ: 0,
+      npcs: [{ id: "hz_pharmacist", name: "인화약방 주인", job: "pharmacist", role: "commoner" }] },
+    locations: [], cooldownUntil: {}, activeTemplateIds: [],
+  };
+  let seen = 0;
+  for (let period = 0; period < 40; period++) {
+    const def = instantiateQuest(t, ctx as never, ctx.hub.npcs[0] as never, period);
+    if (def.reward.items?.length) {
+      seen++;
+      assert.equal(def.reward.items[0].item, "wound_powder");
+    }
+  }
+  assert.ok(seen > 0 && seen < 40, `아이템 보상 등장 ${seen}/40 구간 (확률)`);
+  // 보상 적용이 인벤토리에 들어간다
+  const s = createWorld();
+  const before = s.player.inventory.wound_powder || 0;
+  applyQuestReward(s, {
+    id: "q", title: "t", source: "pharmacy", giver: "hz_pharmacist", desc: "d",
+    stages: [], reward: { gold: 10, items: [{ item: "wound_powder", count: 2 }] },
+  }, { questId: "q", state: "done", stage: 0, count: 0, opened: false, acceptedGameMin: 0 });
+  assert.equal(s.player.inventory.wound_powder, before + 2);
+});
+
+test("무공: 데이터 검증과 비급 아이템 연결 (data/martial-arts.json)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { validateMartialArts } = await import("../src/core/martial.ts");
+  const data = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8"));
+  const items = JSON.parse(readFileSync(
+    new URL("../data/items.json", import.meta.url), "utf8")).items;
+  assert.deepEqual(validateMartialArts(data), []);
+  assert.ok(data.arts.length >= 3, `무공 ${data.arts.length}종`);
+  for (const kind of ["sword", "palm", "lightness"])
+    assert.ok(data.arts.some((a: { kind: string }) => a.kind === kind), kind);
+  // 비급 아이템이 실재하고 서로를 가리키며, 상점에서 살 수 있다
+  for (const art of data.arts) {
+    const manual = items.find((it: { id: string }) => it.id === art.manualItem);
+    assert.ok(manual, `${art.id} 비급 ${art.manualItem} 없음`);
+    assert.equal(manual.category, "manual");
+    assert.equal(manual.effect.manual, art.id);
+    assert.ok(manual.shops.length > 0, `${art.id} 비급 판매처 없음`);
+  }
+  assert.ok(validateMartialArts({ schemaVersion: 2, arts: [] }).length > 0);
+  assert.ok(validateMartialArts({ schemaVersion: 1, arts: data.arts.slice(0, 2) }).length > 0);
+  // 의뢰 보상에도 비급이 섞인다
+  const pool = JSON.parse(readFileSync(
+    new URL("../data/quests.json", import.meta.url), "utf8"));
+  const manualRewards = pool.templates.flatMap(
+    (t: { reward: { rewardItems?: { item: string }[] } }) =>
+      (t.reward.rewardItems || []).map((ri) => ri.item))
+    .filter((id: string) => id.startsWith("manual_"));
+  assert.ok(manualRewards.length >= 2, `비급 의뢰 보상 ${manualRewards.length}건`);
+});
+
+test("무공: 경지 단계와 영구 보너스, 습득·경지 상승·상한", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { stageOf, stageName, xpToNextStage, martialBonuses, gainMartialXp,
+    emptyMartial, MAX_XP } = await import("../src/core/martial.ts");
+  const arts = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8")).arts;
+  assert.equal(stageOf(0), 1); assert.equal(stageName(0), "입문");
+  assert.equal(stageOf(49), 1); assert.equal(stageOf(50), 2);
+  assert.equal(stageName(150), "대성"); assert.equal(stageName(350), "극의");
+  assert.equal(xpToNextStage(0), 50); assert.equal(xpToNextStage(350), null);
+  // 습득 즉시 입문 보너스가 영구 수치로 붙고, 처음 배운 무공이 수련 대상이 된다
+  let st = emptyMartial();
+  const learn = gainMartialXp(st, "cheongpung_sword", 0, "manual");
+  assert.equal(learn.learnedNew, true);
+  assert.equal(learn.state.focus, "cheongpung_sword");
+  st = learn.state;
+  assert.equal(martialBonuses(st.learned, arts).attack, 5);
+  // 숙련이 쌓이면 경지가 오르고 보너스가 단계만큼 커진다
+  const up = gainMartialXp(st, "cheongpung_sword", 50, "combat");
+  assert.equal(up.stageUp, true); assert.equal(up.stage, 2);
+  st = up.state;
+  assert.equal(martialBonuses(st.learned, arts).attack, 10);
+  // 경공·내공은 에너지 상한/회복/최대 체력을 올린다
+  st = gainMartialXp(st, "biyeon_lightness", 150, "dash").state;
+  st = gainMartialXp(st, "jaha_qigong", 0, "teacher").state;
+  const b = martialBonuses(st.learned, arts);
+  assert.equal(b.maxEnergy, 45); // 대성(3단계) × 15
+  assert.ok(b.energyRegen > 2);
+  assert.equal(b.maxHp, 10);
+  // 극의를 넘지 않는다
+  const maxed = gainMartialXp(st, "cheongpung_sword", 9999, "combat");
+  assert.equal(maxed.state.learned.cheongpung_sword.xp, MAX_XP);
+  assert.equal(maxed.stage, 4);
+});
+
+test("무공: 진영별 수련 배율·주화입마·수련 방식", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { trainingMultiplier, deviationRisk, trainsByMethod } =
+    await import("../src/core/martial.ts");
+  const arts = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8")).arts;
+  const byId = (id: string) => arts.find((a: { id: string }) => a.id === id);
+  const sword = byId("cheongpung_sword"), palm = byId("nakyeong_palm");
+  const light = byId("biyeon_lightness"), qi = byId("jaha_qigong");
+  const blood = byId("hyeolma_art");
+  // 정파는 운기 안정, 사파는 실전, 마교는 전반적으로 빠르다
+  assert.ok(trainingMultiplier("jeongpa", sword, "meditation") >
+    trainingMultiplier("sapa", sword, "meditation"));
+  assert.ok(trainingMultiplier("sapa", palm, "combat") >
+    trainingMultiplier("jeongpa", palm, "combat"));
+  assert.ok(trainingMultiplier("magyo", blood, "combat") >
+    trainingMultiplier("nangin", blood, "combat"));
+  // 내공심법은 운기에서 더 잘 오른다
+  assert.ok(trainingMultiplier("nangin", qi, "meditation") >
+    trainingMultiplier("nangin", sword, "meditation"));
+  // 주화입마: 마공은 위험, 일반 무공은 정파/사파/낭인에게 안전, 비급 읽기는 안전
+  assert.ok(deviationRisk("magyo", blood, "combat") > 0);
+  assert.ok(deviationRisk("jeongpa", blood, "combat") >
+    deviationRisk("magyo", blood, "combat"));
+  assert.equal(deviationRisk("jeongpa", sword, "meditation"), 0);
+  assert.equal(deviationRisk("sapa", palm, "combat"), 0);
+  assert.equal(deviationRisk("jeongpa", blood, "manual"), 0);
+  // 수련 방식: 실전은 검법/장법/마공, 경공 대시는 경공만
+  assert.equal(trainsByMethod(sword, "combat"), true);
+  assert.equal(trainsByMethod(light, "combat"), false);
+  assert.equal(trainsByMethod(light, "dash"), true);
+  assert.equal(trainsByMethod(qi, "dash"), false);
+});
+
+test("무공: 스승 매칭과 전수 비용 (원수 진영 거부)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { teacherArtsForNpc, teachCost } = await import("../src/core/martial.ts");
+  const arts = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8")).arts;
+  const ids = (list: { id: string }[]) => list.map((a) => a.id);
+  // 무림맹 지부장/무관 교관: 정파 무공 + 경공
+  const ally = ids(teacherArtsForNpc(
+    { job: "ally_master", role: "martial" }, arts, { hubKind: "city" }));
+  assert.ok(ally.includes("cheongpung_sword") && ally.includes("jaha_qigong"));
+  assert.ok(!ally.includes("hyeolma_art"));
+  // 표국주: 검법·경공만
+  const chief = ids(teacherArtsForNpc(
+    { job: "bureau_chief", role: "martial" }, arts, { hubKind: "city" }));
+  assert.ok(chief.includes("cheongpung_sword") && !chief.includes("jaha_qigong"));
+  // 문파 본거지 무인 / 마교 본산 무인 / 사파 본거지
+  assert.ok(ids(teacherArtsForNpc({ role: "martial" }, arts,
+    { hubKind: "sect", hubFaction: "jeongpa" })).includes("jaha_qigong"));
+  assert.ok(ids(teacherArtsForNpc({ role: "martial" }, arts,
+    { hubKind: "magyo", hubFaction: "magyo" })).includes("hyeolma_art"));
+  assert.ok(ids(teacherArtsForNpc({ role: "sapa" }, arts,
+    { hubKind: "sapa", hubFaction: "sapa" })).includes("nakyeong_palm"));
+  // 도시 사파 고수, 일반 주민은 스승이 아니다
+  assert.ok(ids(teacherArtsForNpc({ job: "sapa", role: "sapa" }, arts,
+    { hubKind: "city" })).includes("gwiyeong_step"));
+  assert.deepEqual(teacherArtsForNpc({ job: "resident", role: "commoner" }, arts,
+    { hubKind: "city" }), []);
+  // 비용: 같은 진영이 싸고, 원수 진영(정파↔마교)은 거부, 지도는 경지 비례
+  const byId = (id: string) => arts.find((a: { id: string }) => a.id === id);
+  assert.ok(teachCost(byId("cheongpung_sword"), "jeongpa", false)! <
+    teachCost(byId("cheongpung_sword"), "sapa", false)!);
+  assert.equal(teachCost(byId("hyeolma_art"), "jeongpa", false), null);
+  assert.equal(teachCost(byId("cheongpung_sword"), "magyo", false), null);
+  assert.ok(teachCost(byId("hyeolma_art"), "magyo", false)! > 0);
+  assert.ok(teachCost(byId("cheongpung_sword"), "jeongpa", true, 3)! >
+    teachCost(byId("cheongpung_sword"), "jeongpa", true, 1)!);
+});
+
+test("무공: 세이브 호환 (구버전 없음=빈 상태, 모르는 무공 제거)", async () => {
+  const { sanitizeMartial, emptyMartial } = await import("../src/core/martial.ts");
+  assert.deepEqual(sanitizeMartial(undefined), emptyMartial());
+  const cleaned = sanitizeMartial({
+    learned: { cheongpung_sword: { xp: 9999, source: "manual" },
+      ghost_art: { xp: 10 }, biyeon_lightness: { xp: -5 } },
+    focus: "ghost_art", teacherCd: { hz_ally_master: 2000, bad: "x" },
+  }, ["cheongpung_sword", "biyeon_lightness"]);
+  assert.equal(cleaned.learned.cheongpung_sword.xp, 350); // 극의 상한으로 자름
+  assert.equal(cleaned.learned.ghost_art, undefined);
+  assert.equal(cleaned.learned.biyeon_lightness.xp, 0);
+  assert.equal(cleaned.focus, "cheongpung_sword"); // 모르는 focus는 첫 무공으로
+  assert.deepEqual(cleaned.teacherCd, { hz_ally_master: 2000 });
+  // 세이브 검증: martial 없어도 통과(구버전), 있으면 모양 검증
+  const good = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 1, faction: "nangin",
+    locationId: "hangzhou", gameMin: 1, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100, energy: 100,
+      gold: 30, standing: 15, credit: 20, heat: 0, disguised: false,
+      accusationCount: 0, injuryT: 0, satietyUntil: 0, drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null,
+    quests: {}, cityQuests: {}, questCooldowns: {}, questSeed: 1,
+    visited: [], npcPersist: {}, innPersist: null,
+    roadEvents: [], roadEventSeq: 0, eventSeq: 0, sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(good).ok, true);
+  assert.equal(validateGameSave({ ...good, martial: {
+    learned: { cheongpung_sword: { xp: 60 } }, focus: "cheongpung_sword" } }).ok, true);
+  assert.equal(validateGameSave({ ...good, martial: {
+    learned: { cheongpung_sword: { xp: -1 } } } }).ok, false);
+  assert.equal(validateGameSave({ ...good, martial: [] }).ok, false);
+  assert.equal(validateGameSave({ ...good,
+    player: { ...good.player, weaponBuffUntil: 5000 } }).ok, true);
+  // 코어 월드 시작 상태와 구 세이브 역직렬화
+  assert.deepEqual(createWorld().player.martial, emptyMartial());
+  const old = JSON.parse(serialize(createWorld()));
+  delete old.player.martial;
+  assert.deepEqual(deserialize(JSON.stringify(old)).player.martial, emptyMartial());
+});
+
+test("무공: 기본 무학·문파 대표 무공과 밸런스 트레이드오프", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { teacherArtsForNpc, teachCost, combatSpeedFactor, dashCostFactor,
+    emptyMartial, gainMartialXp } = await import("../src/core/martial.ts");
+  const arts = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8")).arts;
+  const byId = (id: string) => arts.find((a: { id: string }) => a.id === id);
+  // 기본 무학 3종은 누구나, 문파 대표 무공 4종은 거점이 지정돼 있다
+  const basic = arts.filter((a: { tier: string }) => a.tier === "basic");
+  assert.ok(basic.length >= 3 && basic.every(
+    (a: { faction: string }) => a.faction === "neutral"));
+  for (const sect of ["huashan", "shaolin", "wudang", "gaebang"])
+    assert.ok(arts.some((a: { tier: string; sect?: string }) =>
+      a.tier === "sect" && a.sect === sect), `${sect} 대표 무공`);
+  // 밸런스: 강한 무공일수록 습득이 어렵거나 위험하고, 기본 무학은 약하고 쉽다
+  for (const art of arts) {
+    assert.ok(art.balance.speed >= 0.8 && art.balance.speed <= 1.25, art.id);
+    assert.ok(art.balance.learnDifficulty >= 1 && art.balance.learnDifficulty <= 5);
+    if ((art.bonusPerStage.attack || 0) >= 6)
+      assert.ok(art.balance.learnDifficulty >= 4 || art.faction === "magyo",
+        `${art.id} 고위력인데 습득이 쉽다`);
+    if (art.tier === "basic") {
+      assert.equal(art.balance.learnDifficulty, 1, art.id);
+      assert.ok((art.bonusPerStage.attack || 0) <= 3, art.id);
+    }
+    if (art.tier === "sect")
+      assert.ok(art.balance.learnDifficulty >= 4, art.id);
+  }
+  // 위력/속도 트레이드오프: 매화검법은 빠르고, 나한권은 느린 대신 체력이 붙는다
+  assert.ok(byId("huashan_plum_sword").balance.speed >
+    byId("shaolin_arhat_fist").balance.speed);
+  assert.ok(byId("shaolin_arhat_fist").bonusPerStage.maxHp >
+    (byId("huashan_plum_sword").bonusPerStage.maxHp || 0));
+  // 전수 제한: 매화검법은 화산 본거지에서만, 무림맹 지부장은 못 가르친다.
+  // 기본 무학은 어느 스승에게나 배울 수 있다.
+  const huashan = teacherArtsForNpc({ role: "martial" }, arts,
+    { hubId: "huashan", hubKind: "sect", hubFaction: "jeongpa" })
+    .map((a: { id: string }) => a.id);
+  assert.ok(huashan.includes("huashan_plum_sword"));
+  assert.ok(huashan.includes("samjae_sword"));
+  const ally = teacherArtsForNpc({ job: "ally_master", role: "martial" }, arts,
+    { hubId: "hangzhou", hubKind: "city" }).map((a: { id: string }) => a.id);
+  assert.ok(!ally.includes("huashan_plum_sword") && ally.includes("samjae_sword"));
+  const sapaTeacher = teacherArtsForNpc({ job: "sapa", role: "sapa" }, arts,
+    { hubId: "hangzhou", hubKind: "city" }).map((a: { id: string }) => a.id);
+  assert.ok(sapaTeacher.includes("basic_fist"), "사파 스승도 기본 무학 전수");
+  // 습득 난이도가 전수비에 반영된다
+  assert.ok(teachCost(byId("huashan_plum_sword"), "jeongpa", false)! >
+    teachCost(byId("samjae_sword"), "jeongpa", false)!);
+  // 속도/에너지 배율은 경지에 비례해 반영된다
+  let st = emptyMartial();
+  assert.equal(combatSpeedFactor(st.learned, arts), 1);
+  assert.equal(dashCostFactor(st.learned, arts), 1);
+  st = gainMartialXp(st, "huashan_plum_sword", 350, "teacher").state;
+  st = gainMartialXp(st, "biyeon_lightness", 350, "manual").state;
+  assert.equal(combatSpeedFactor(st.learned, arts), 1.15); // 극의 매화검법
+  assert.equal(dashCostFactor(st.learned, arts), 0.85); // 극의 비연경공
+});
+
+test("일과: 직업별 시간대 활동이 갈린다 (상인 귀가·홍등가 밤·순찰 밤에도)", async () => {
+  const { scheduleAt, scheduleProfileFor, validateSchedules, scheduleLine } =
+    await import("../src/core/schedule.ts");
+  assert.deepEqual(validateSchedules(), []);
+  const at = (job: string, hour: number, role = "commoner") =>
+    scheduleAt({ job, role }, hour * 60)!;
+  // 상인: 낮 가게 → 황혼 저녁 → 밤 귀가. 아침에는 다시 가게
+  assert.equal(at("merchant", 10).activity, "work");
+  assert.equal(at("merchant", 18).activity, "work");
+  assert.equal(at("merchant", 20).activity, "leisure");
+  assert.equal(at("merchant", 22).activity, "home");
+  assert.equal(at("merchant", 8).activity, "work");
+  // 관아: 서리는 황혼 퇴근, 관졸 두목은 초저녁 순찰 뒤 귀가, 순찰은 밤에도
+  assert.equal(at("clerk", 10).activity, "work");
+  assert.equal(at("clerk", 20).activity, "home");
+  assert.equal(at("officer", 20, "martial").activity, "patrol");
+  assert.equal(at("officer", 23, "martial").activity, "home");
+  assert.equal(at("patrol", 2, "martial").activity, "patrol");
+  assert.equal(at("patrol", 14, "martial").activity, "patrol");
+  // 홍등가: 기녀·정보상은 낮에 쉬고 밤에 일한다. 사파는 황혼부터 홍등가
+  assert.equal(at("gisaeng", 12).activity, "home");
+  assert.equal(at("gisaeng", 22).activity, "work");
+  assert.equal(at("informant", 10, "sapa").activity, "home");
+  assert.equal(at("informant", 22, "sapa").activity, "work");
+  assert.equal(at("sapa", 14, "sapa").activity, "work");
+  assert.equal(at("sapa", 20, "sapa").activity, "nightlife");
+  // 객잔 점소이는 밤늦게(23시)까지, 그 뒤 쉰다
+  assert.equal(at("waiter", 22).activity, "work");
+  assert.equal(at("waiter", 23).activity, "rest");
+  assert.equal(at("innkeeper", 22).onDuty, true);
+  // 주민은 낮에 시전, 밤에 집. 여행객은 저녁 객잔 거리, 밤 휴식
+  assert.equal(at("resident", 10).activity, "leisure");
+  assert.equal(at("resident", 22).activity, "home");
+  assert.equal(at("traveler", 18).activity, "leisure");
+  assert.equal(at("traveler", 23).activity, "rest");
+  // 시간대 구간은 clockOf와 통일 (아침/낮/황혼/밤)
+  assert.equal(at("merchant", 8).phase, "아침");
+  assert.equal(at("merchant", 13).phase, "낮");
+  assert.equal(at("merchant", 18).phase, "황혼");
+  assert.equal(at("merchant", 22).phase, "밤");
+  assert.equal(at("merchant", 6).phase, "새벽");
+  // 이벤트 전용 역할은 일과 없음, 대사도 근무 중에는 기존 대사(null)
+  assert.equal(scheduleProfileFor({ role: "bandit" }), null);
+  assert.equal(scheduleLine({ job: "merchant", role: "commoner" }, 10 * 60), null);
+  assert.match(scheduleLine({ job: "merchant", role: "commoner" }, 22 * 60)!, /닫았/);
+  assert.match(scheduleLine({ job: "gisaeng", role: "commoner" }, 12 * 60)!, /홍등가/);
+});
+
+test("일과: 상점 영업 시간과 주인 근무가 맞아야 거래한다", async () => {
+  const { shopOpenAt, canTradeAt, shopHoursLabel } =
+    await import("../src/core/schedule.ts");
+  assert.equal(shopOpenAt("general", 10 * 60), true);
+  assert.equal(shopOpenAt("general", 22 * 60), false);
+  assert.equal(shopOpenAt("smithy", 17 * 60), true);
+  assert.equal(shopOpenAt("smithy", 18 * 60), false);
+  assert.equal(shopOpenAt("inn", 22 * 60), true); // 객잔은 밤늦게까지
+  assert.equal(shopOpenAt("inn", 23 * 60), false);
+  assert.equal(shopOpenAt("blackmarket", 22 * 60), true); // 암시장은 밤
+  assert.equal(shopOpenAt("blackmarket", 10 * 60), false);
+  assert.equal(shopOpenAt("blackmarket", 1 * 60), true); // 자정 넘김
+  assert.equal(shopHoursLabel("blackmarket"), "17시~2시");
+  const merchant = { job: "merchant", role: "commoner" };
+  assert.equal(canTradeAt(merchant, "general", 10 * 60), true);
+  assert.equal(canTradeAt(merchant, "general", 22 * 60), false);
+  // 주루 주인은 객잔 영업 시간 안에서도 자기 근무(10~22시)에만 판다
+  const host = { job: "restaurant_host", role: "commoner" };
+  assert.equal(canTradeAt(host, "inn", 9 * 60), false);
+  assert.equal(canTradeAt(host, "inn", 12 * 60), true);
+  assert.equal(canTradeAt(host, "inn", 22 * 60), false);
+  const informant = { job: "informant", role: "sapa", zoneKind: "alley" };
+  assert.equal(canTradeAt(informant, "blackmarket", 22 * 60), true);
+  assert.equal(canTradeAt(informant, "blackmarket", 10 * 60), false);
+});
+
+test("일과: 의뢰 가용성이 의뢰인 일과와 맞물린다", async () => {
+  const { questGiverAvailable } = await import("../src/core/schedule.ts");
+  const { generateQuestOffers } = await import("../src/core/quests.ts");
+  const { readFileSync } = await import("node:fs");
+  assert.equal(questGiverAvailable({ job: "merchant", role: "commoner" }, 10 * 60), true);
+  assert.equal(questGiverAvailable({ job: "merchant", role: "commoner" }, 22 * 60), false);
+  assert.equal(questGiverAvailable({ job: "informant", role: "sapa" }, 10 * 60), false);
+  assert.equal(questGiverAvailable({ job: "informant", role: "sapa" }, 22 * 60), true);
+  assert.equal(questGiverAvailable({ job: "patrol", role: "martial" }, 2 * 60), true);
+  // 실제 풀 생성: 밤 의뢰의 의뢰인은 전부 활동 중이고 상인·서리·약방은 없다
+  const pool = JSON.parse(readFileSync(new URL("../data/quests.json", import.meta.url), "utf8"));
+  const layouts = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+  const hz = layouts.layouts.find((l: any) => l.id === "hangzhou");
+  const zoneKind: Record<string, string> = {};
+  for (const z of hz.zones) zoneKind[z.id] = z.kind;
+  const npcs = hz.npcs.filter((n: any) => !n.inactive).map((n: any) => ({
+    id: n.id, name: n.name, job: n.job || "resident", role: n.role,
+    zoneKind: zoneKind[n.zone] || null,
+  }));
+  const hub = { id: "hangzhou", name: "항주", kind: "city", template: "city",
+    faction: "neutral", worldX: 0, worldZ: 0, npcs };
+  const jobOf = new Map(npcs.map((n: any) => [n.id, n.job]));
+  for (const hour of [10, 18, 22, 2]) {
+    for (let period = 0; period < 12; period++) {
+      const gameMin = period * 1440 + hour * 60;
+      const offers = generateQuestOffers(pool.templates, {
+        seed: 20261227, gameMin, faction: "nangin", standing: 15, credit: 40,
+        hub, locations: [hub], cooldownUntil: {}, activeTemplateIds: [],
+      });
+      for (const q of offers) {
+        const giver = npcs.find((n: any) => n.id === q.giver)!;
+        assert.ok(questGiverAvailable(giver, gameMin),
+          `${hour}시 의뢰 ${q.templateId} 의뢰인 ${q.giver}(${jobOf.get(q.giver)})가 쉬는 중`);
+        if (hour === 22 || hour === 2)
+          assert.ok(!["merchant", "clerk", "pharmacist", "smith"].includes(jobOf.get(q.giver)!),
+            `밤 의뢰 의뢰인이 ${jobOf.get(q.giver)}`);
+      }
+    }
+  }
+});
+
+test("행동: 진영 성향 — 정파는 뭉치고 사파는 흩어지고 마교는 강자지존", () => {
+  // 성격 분포: 같은 무인 원형이라도 진영이 의리·겁 평균을 가른다.
+  // 개인차 지터(±0.18)는 남아 사파에도 독한 녀석이 섞인다.
+  const mean = (faction: "jeongpa" | "sapa" | "magyo", trait: keyof Personality) => {
+    let sum = 0;
+    for (let i = 0; i < 200; i++)
+      sum += personalityFor(`n${i}`, "martial", {}, faction)[trait];
+    return sum / 200;
+  };
+  assert.ok(mean("jeongpa", "loyalty") > mean("magyo", "loyalty"));
+  assert.ok(mean("magyo", "loyalty") > mean("sapa", "loyalty"));
+  assert.ok(mean("sapa", "timidity") > mean("jeongpa", "timidity"));
+  const sapaLoyalties = Array.from({ length: 200 },
+    (_, i) => personalityFor(`n${i}`, "martial", {}, "sapa").loyalty);
+  assert.ok(Math.max(...sapaLoyalties) > 0.65, "사파에도 의리 있는 독한 녀석이 있다");
+
+  // 같은 열세(동료 절반 쓰러짐)에서 정파는 공격 유지, 사파는 도망
+  const losing = {
+    context: "combat" as const, selfPower: 8, allyPower: 8, allyCount: 2,
+    allyDownCount: 2, allyTotalCount: 4, threatPower: 30,
+    hpRatio: 0.7, duty: 0.5, escapeChance: 0.8, distance: 3,
+  };
+  const jeongpa = decideBehavior({ ...losing, faction: "jeongpa" },
+    personalityFor("npc1", "martial", {}, "jeongpa"));
+  const sapa = decideBehavior({ ...losing, faction: "sapa" },
+    personalityFor("npc1", "martial", {}, "sapa"));
+  assert.equal(jeongpa.action, "attack", "정파는 질 것 같아도 뭉쳐 싸운다");
+  assert.equal(sapa.action, "flee", "사파는 몇 명 당하면 흩어진다");
+
+  // 마교 강자지존: 강하면 끝까지, 약하면 도망/항복 쪽으로 뒤집힌다
+  const magyoPersonality = personalityFor("npc1", "martial", {}, "magyo");
+  const strong = decideBehavior({
+    context: "combat", selfPower: 30, threatPower: 10, hpRatio: 0.9,
+    escapeChance: 0.8, distance: 3, faction: "magyo",
+  }, magyoPersonality);
+  const weak = decideBehavior({
+    context: "combat", selfPower: 6, threatPower: 30, hpRatio: 0.6,
+    escapeChance: 0.8, distance: 3, faction: "magyo",
+    allyDownCount: 1, allyTotalCount: 3, allyCount: 2,
+  }, magyoPersonality);
+  assert.equal(strong.action, "attack", "강한 마교인은 끝까지");
+  assert.ok(["flee", "surrender"].includes(weak.action),
+    `약한 마교인은 도망/항복 (실제 ${weak.action})`);
+
+  // 무리 결정도 진영을 받는다 (녹림=사파, 표사=정파)
+  const members = (faction: "jeongpa" | "sapa") => Array.from({ length: 4 },
+    (_, i) => ({
+      personality: personalityFor(`g${i}`, "martial", {}, faction),
+      power: 8, down: i >= 2, faction,
+    }));
+  const groupPerception = {
+    context: "combat" as const, threatPower: 30, escapeChance: 0.8,
+    distance: 3, duty: 0.5,
+  };
+  assert.equal(decideGroupBehavior(members("jeongpa"), groupPerception).action,
+    "attack");
+  assert.equal(decideGroupBehavior(members("sapa"), groupPerception).action,
+    "flee");
+});

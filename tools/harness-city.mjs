@@ -92,7 +92,7 @@ await tick(); await tick(); // 에셋/레이아웃 fetch 반영 대기
 const { S, M } = await import(`../src/game/state.js${q}`);
 const { loadLocation, updateHubLod, updateOccluders } = await import(`../src/game/hub-chunk.js${q}`);
 const { step } = await import(`../src/game/sim.js${q}`);
-const { tryInteract, tryAttack, tryDash, tryLeap } = await import(`../src/game/actions.js${q}`);
+const { tryInteract, tryAttack, tryDash, tryLeap, useInventoryItem } = await import(`../src/game/actions.js${q}`);
 const quests = await import(`../src/game/quests.js${q}`);
 const { resolveColliders, colliders, addRamp, terrainAt, groundHeight } =
   await import(`../src/game/physics.js${q}`);
@@ -113,6 +113,13 @@ const behaviorMod = await import(`../src/game/behavior.js${q}`);
 const coreBehavior = await import("../src/core/behavior.ts");
 const saveMod = await import(`../src/game/save.js${q}`);
 const coreSave = await import("../src/core/save.ts");
+const economyMod = await import(`../src/game/economy.js${q}`);
+const coreEconomy = await import("../src/core/economy.ts");
+const martialMod = await import(`../src/game/martial.js${q}`);
+const coreMartial = await import("../src/core/martial.ts");
+const scheduleMod = await import(`../src/game/schedule.js${q}`);
+const coreSchedule = await import("../src/core/schedule.ts");
+const systemsMod = await import(`../src/game/systems.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -372,6 +379,8 @@ check("퀘스트: 다른 거점에서도 풀 의뢰가 나온다", () => {
 });
 
 check("시설 서비스: 약방 치료 / 대장간 벼리기", () => {
+  S.gameMin = 600; // 낮 10시: 약방·대장간 영업 중 (일과 연동)
+  loadLocation("hangzhou", "travel");
   S.player.hp = 40; S.player.gold = 100;
   talkTo("hz_pharmacist", "치료받기");
   assert.ok(S.player.hp >= 95, `hp=${S.player.hp}`);
@@ -810,6 +819,29 @@ check("NPC 행동: 코어/게임 결정 패리티 + 녹림은 상대가 약하�
   assert.deepEqual(
     behaviorMod.personalityFor("npc_42", "bandit"),
     coreBehavior.personalityFor("npc_42", "bandit"), "성격 패리티");
+  // 진영 성향 패리티: 정파 결속/사파 흩어짐/마교 강자지존
+  for (const faction of ["jeongpa", "sapa", "magyo"]) {
+    assert.deepEqual(
+      behaviorMod.personalityFor("npc_7", "martial", {}, faction),
+      coreBehavior.personalityFor("npc_7", "martial", {}, faction),
+      `진영 성격 패리티 ${faction}`);
+    const perception = { context: "combat", selfPower: 8, allyPower: 8,
+      allyCount: 2, allyDownCount: 2, allyTotalCount: 4, threatPower: 30,
+      hpRatio: 0.7, duty: 0.5, escapeChance: 0.8, distance: 3, faction };
+    const personality = coreBehavior.personalityFor("npc1", "martial", {}, faction);
+    assert.equal(behaviorMod.decideBehavior(perception, personality).action,
+      coreBehavior.decideBehavior(perception, personality).action,
+      `진영 결정 패리티 ${faction}`);
+  }
+  const losing = { context: "combat", selfPower: 8, allyPower: 8, allyCount: 2,
+    allyDownCount: 2, allyTotalCount: 4, threatPower: 30, hpRatio: 0.7,
+    duty: 0.5, escapeChance: 0.8, distance: 3 };
+  assert.equal(behaviorMod.decideBehavior({ ...losing, faction: "jeongpa" },
+    behaviorMod.personalityFor("npc1", "martial", {}, "jeongpa")).action, "attack",
+    "정파는 열세에서도 뭉쳐 싸운다");
+  assert.equal(behaviorMod.decideBehavior({ ...losing, faction: "sapa" },
+    behaviorMod.personalityFor("npc1", "martial", {}, "sapa")).action, "flee",
+    "사파는 동료가 당하면 흩어진다");
 
   // 상황 의존성: 한 명 쓰러져도 플레이어가 약하면 녹림은 도망가지 않는다
   const w = S.wilderness;
@@ -834,6 +866,413 @@ check("NPC 행동: 코어/게임 결정 패리티 + 녹림은 상대가 약하�
     `강한 상대 앞에서는 도망 state=${ev.state} behavior=${ev.behaviorAction}`);
   S.player.hp = hp0;
   S.roadEvents = S.roadEvents.filter((e) => e !== ev);
+});
+
+check("경제: 인벤토리·상점 매매·소모품 사용·의뢰 아이템 보상·세이브 포함", () => {
+  S.gameMin = 600; // 낮: 상점 영업 중
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin";
+  economyMod.resetInventory();
+  assert.ok(economyMod.itemDefs().length >= 8,
+    `아이템 ${economyMod.itemDefs().length}종 (fetch ${noFetch ? "폴백 내장" : "정상"})`);
+  assert.equal(S.inventory.dried_ration, 2);
+  assert.equal(S.inventory.wound_powder, 1);
+  // 코어/게임 패리티: 가격·상점 매칭·사용 효과
+  for (const item of economyMod.itemDefs())
+    for (const shop of economyMod.SHOP_KINDS)
+      for (const hubKind of ["village", "city", "sect", "seoe"]) {
+        assert.equal(economyMod.buyPrice(item, { shop, hubKind }),
+          coreEconomy.buyPrice(item, { shop, hubKind }), `매입가 패리티 ${item.id}`);
+        assert.equal(economyMod.sellPrice(item, { shop, hubKind }),
+          coreEconomy.sellPrice(item, { shop, hubKind }), `판매가 패리티 ${item.id}`);
+        assert.ok(economyMod.sellPrice(item, { shop, hubKind }) <
+          economyMod.buyPrice(item, { shop, hubKind }), "판매가<매입가");
+      }
+  assert.deepEqual(
+    economyMod.applyItemEffect(economyMod.itemDefById("jerky"),
+      { hp: 50, maxHp: 100, energy: 10, injuryT: 0, satietyUntil: 0,
+        drunkUntil: 0, weaponBuffUntil: 0, gameMin: 1000 }),
+    coreEconomy.applyItemEffect(economyMod.itemDefById("jerky"),
+      { hp: 50, maxHp: 100, energy: 10, injuryT: 0, satietyUntil: 0,
+        drunkUntil: 0, weaponBuffUntil: 0, gameMin: 1000 }));
+  // 약방에서 구매 → 판매 (메뉴 경유, 거래 후 메뉴가 다시 열린다)
+  S.player.gold = 500;
+  const powder = economyMod.itemDefById("wound_powder");
+  const pharmCtx = economyMod.shopContextForNpc(npc("hz_pharmacist"));
+  assert.equal(pharmCtx.shop, "pharmacy");
+  talkTo("hz_pharmacist", "물건 사고팔기");
+  clickMenuOption("사기: 🌿 금창약");
+  assert.equal(S.inventory.wound_powder, 2, "구매 후 소지 2개");
+  assert.equal(S.player.gold, 500 - economyMod.buyPrice(powder, pharmCtx));
+  clickMenuOption("팔기: 🌿 금창약");
+  assert.equal(S.inventory.wound_powder, 1, "판매 후 소지 1개");
+  assert.ok(S.player.gold < 500, "사고팔면 판매가가 낮아 손해");
+  clickMenuOption("그만둔다");
+  // 잡화점(잡화상 주인)에서도 사고팔 수 있다
+  const grocer = npc("hz_grocer");
+  assert.equal(economyMod.shopContextForNpc(grocer).shop, "general");
+  talkTo("hz_grocer", "물건 사고팔기");
+  clickMenuOption("사기: 🪢 밧줄");
+  assert.equal(S.inventory.rope, 1);
+  clickMenuOption("팔기: 🪢 밧줄");
+  assert.equal(S.inventory.rope, undefined);
+  clickMenuOption("그만둔다");
+  // 전당포는 옥패를 후하게 사 주고, 약방은 서책을 사지 않는다
+  economyMod.grantItem("jade_token", 1);
+  const pawn = S.npcs.find((n) => economyMod.shopContextForNpc(n)?.shop === "pawn");
+  assert.ok(pawn, "전당포 주인 존재");
+  const goldBeforePawn = S.player.gold;
+  assert.equal(economyMod.sellToShop(pawn, "jade_token"), true);
+  assert.equal(S.player.gold - goldBeforePawn,
+    economyMod.sellPrice(economyMod.itemDefById("jade_token"),
+      economyMod.shopContextForNpc(pawn)));
+  economyMod.grantItem("book", 1);
+  assert.equal(economyMod.sellToShop(npc("hz_pharmacist"), "book"), false);
+  // 소모품 사용: 금창약이 체력·내상과 연결되고, 없으면 못 쓴다
+  S.player.hp = 40; S.player.injuryT = 10;
+  assert.equal(useInventoryItem("wound_powder"), true);
+  assert.equal(S.player.hp, 90);
+  assert.equal(S.player.injuryT, 0);
+  assert.equal(useInventoryItem("wound_powder"), false, "소지품에 없으면 사용 불가");
+  // 소지 목록 UI: 건량 행의 사용 버튼을 누르면 실제로 먹는다
+  S.player.hp = 50; S.player.satietyUntil = 0;
+  uiMod.updateInventoryPanel();
+  const rows = elements.get("inventoryList").children;
+  const rationRow = rows.find((r) => r.children[0].textContent.includes("건량"));
+  assert.ok(rationRow, `소지 목록에 건량 (행 ${rows.length}개)`);
+  rationRow.children[1].click();
+  assert.equal(S.inventory.dried_ration, 1);
+  assert.ok(S.player.hp > 50 && S.player.satietyUntil > S.gameMin, "건량 효과");
+  // 암기: 비수를 던져 현상수배범을 제압한다
+  economyMod.grantItem("throwing_knife", 1);
+  const wanted = S.npcs.find((n) => n.job === "wanted");
+  wanted.pos.set(-100, 0, 120); wanted.hp = 20; wanted.downed = false;
+  S.player.pos.set(-100, 0, 126); S.player.yaw = Math.PI;
+  assert.equal(useInventoryItem("throwing_knife"), true);
+  assert.equal(S.inventory.throwing_knife, undefined, "비수 소모");
+  assert.equal(wanted.downed, true, "비수 피해로 행동불능");
+  // 연막탄: 쫓아오는 자의 적대를 끊고, 쫓는 자가 없으면 아낀다
+  economyMod.grantItem("smoke_bomb", 1);
+  assert.equal(useInventoryItem("smoke_bomb"), false, "추격자 없으면 소모 안 함");
+  const pursuer = S.npcs.find((n) => n.active && !n.dead && !n.downed && n !== wanted);
+  pursuer.pos.set(S.player.pos.x + 3, 0, S.player.pos.z);
+  pursuer.hostileT = 5;
+  assert.equal(useInventoryItem("smoke_bomb"), true);
+  assert.equal(pursuer.hostileT, 0);
+  // 의뢰 보상 아이템: 완료하면 인벤토리로 들어온다
+  const rationBefore = S.inventory.dried_ration || 0;
+  S.cityQuests.harness_item_quest = {
+    questId: "harness_item_quest", state: "active", stage: 0, count: 0,
+    opened: false, acceptedGameMin: S.gameMin, spawned: {},
+    def: { id: "harness_item_quest", title: "하네스 의뢰", giver: "hz_pharmacist",
+      stages: [{ type: "talk", target: "hz_pharmacist", hubId: "hangzhou", text: "보고" }],
+      reward: { gold: 5, items: [{ item: "dried_ration", count: 2 }] } },
+  };
+  quests.questEvent("talk", "hz_pharmacist");
+  assert.equal(S.inventory.dried_ration, rationBefore + 2, "의뢰 아이템 보상");
+  delete S.cityQuests.harness_item_quest;
+  // 세이브에 인벤토리 포함 + 구버전(없음)은 빈 소지품
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const savedInv = { ...S.inventory };
+  S.inventory = {};
+  saveMod.applySaveData(saveMod.loadSaveData(fakeStorage));
+  assert.deepEqual(S.inventory, savedInv, "세이브 왕복 인벤토리 유지");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.inventory;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  assert.deepEqual(saveMod.validateGameSave(oldSave),
+    coreSave.validateGameSave(oldSave), "구버전 검증 패리티");
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(S.inventory, {}, "구버전은 빈 인벤토리로 이어진다");
+  economyMod.resetInventory();
+});
+
+check("무공 성장: 비급·스승·기연 습득, 운기·실전·경공 수련, 경지·영구 수치·세이브", () => {
+  S.gameMin = 600; // 낮: 서점 영업·스승 근무 중
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin"; S.wilderness = null;
+  martialMod.resetMartial();
+  economyMod.resetInventory();
+  S.player.gold = 2000; S.player.hp = 100; S.player.injuryT = 0;
+  S.player.drunkUntil = 0; S.player.weaponBuffUntil = 0;
+  const arts = martialMod.martialArtDefs();
+  assert.ok(arts.length >= 3, `무공 ${arts.length}종 (fetch ${noFetch ? "폴백 내장" : "정상"})`);
+  // 코어/게임 패리티: 경지·보너스·배율·위험·스승·비용·습득·정리
+  for (const xp of [0, 49, 50, 150, 350, 999])
+    assert.equal(martialMod.stageOf(xp), coreMartial.stageOf(xp), `경지 패리티 ${xp}`);
+  const sample = { cheongpung_sword: { xp: 80 }, biyeon_lightness: { xp: 160 } };
+  assert.deepEqual(martialMod.martialBonuses(sample, arts),
+    coreMartial.martialBonuses(sample, arts), "보너스 패리티");
+  for (const art of arts)
+    for (const faction of ["jeongpa", "sapa", "magyo", "nangin"])
+      for (const method of ["meditation", "combat", "dash", "manual", "teacher"]) {
+        assert.equal(martialMod.trainingMultiplier(faction, art, method),
+          coreMartial.trainingMultiplier(faction, art, method), "배율 패리티");
+        assert.equal(martialMod.deviationRisk(faction, art, method),
+          coreMartial.deviationRisk(faction, art, method), "주화입마 패리티");
+      }
+  assert.deepEqual(
+    martialMod.teacherArtsForNpc({ job: "ally_master", role: "martial" }, arts,
+      { hubKind: "city" }).map((a) => a.id),
+    coreMartial.teacherArtsForNpc({ job: "ally_master", role: "martial" }, arts,
+      { hubKind: "city" }).map((a) => a.id), "스승 매칭 패리티");
+  assert.equal(martialMod.teachCost(arts[0], "jeongpa", false),
+    coreMartial.teachCost(arts[0], "jeongpa", false), "전수 비용 패리티");
+  assert.deepEqual(martialMod.sanitizeMartial(
+      { learned: { ghost: { xp: 9 } }, focus: "ghost" }, arts.map((a) => a.id)),
+    coreMartial.sanitizeMartial(
+      { learned: { ghost: { xp: 9 } }, focus: "ghost" }, arts.map((a) => a.id)),
+    "세이브 정리 패리티");
+  // 비급 구매(서점) → 읽기 → 습득, 공격력 영구 +5
+  const bookshop = S.npcs.find((n) => economyMod.shopContextForNpc(n)?.shop === "book");
+  assert.ok(bookshop, "서점 주인 존재");
+  talkTo(bookshop.id, "물건 사고팔기");
+  clickMenuOption("사기: 📕 청풍검법 비급");
+  clickMenuOption("그만둔다");
+  assert.equal(S.inventory.manual_sword, 1, "비급 구매");
+  assert.equal(useInventoryItem("manual_sword"), true, "비급 읽기");
+  assert.equal(S.inventory.manual_sword, undefined, "비급 소모");
+  assert.ok(martialMod.learnedEntry("cheongpung_sword"), "청풍검법 습득");
+  assert.equal(S.player.attackBonus, 5, "입문 공격력 +5 영구");
+  // 같은 비급을 또 읽으면 숙련이 오르고, 소성에 닿으면 보너스가 커진다
+  economyMod.grantItem("manual_sword", 2);
+  useInventoryItem("manual_sword");
+  assert.equal(martialMod.learnedEntry("cheongpung_sword").xp, 40);
+  useInventoryItem("manual_sword");
+  assert.equal(martialMod.learnedEntry("cheongpung_sword").xp, 80);
+  assert.equal(martialMod.stageName(80), "소성");
+  assert.equal(S.player.attackBonus, 10, "소성 공격력 +10 영구");
+  // 스승 전수: 무림맹 지부장에게 자하신공을 배우고 지도까지 받는다
+  const goldBeforeTeach = S.player.gold;
+  talkTo("hz_ally_master", "무공 전수 청하기");
+  clickMenuOption("자하신공 전수받기");
+  assert.ok(martialMod.learnedEntry("jaha_qigong"), "자하신공 전수");
+  assert.equal(S.player.maxHp, 110, "내공 입문 최대 체력 +10");
+  assert.ok(S.player.gold < goldBeforeTeach, "전수비 지불");
+  talkTo("hz_ally_master", "무공 전수 청하기");
+  clickMenuOption("자하신공 지도받기");
+  assert.equal(martialMod.learnedEntry("jaha_qigong").xp, 30, "지도 숙련 +30");
+  const cdLabels = martialMod.teacherMenuOptions(npc("hz_ally_master"))
+    .map((o) => o.label).join(" ");
+  assert.ok(cdLabels.includes("오늘은 이미 받았다"), "같은 스승 지도 쿨다운");
+  // 운기 수련: 지정 무공(자하신공, 내공심법 배율) 숙련 상승
+  martialMod.setFocus("jaha_qigong");
+  S.player.meditating = true;
+  martialMod.martialMeditationTick(5);
+  S.player.meditating = false;
+  assert.equal(martialMod.learnedEntry("jaha_qigong").xp, 37.5,
+    "운기 5초 = 숙련 5×내공심법 1.5");
+  // 실전 수련 + 영구 공격력이 실제 피해에 실린다 (기본 30 + 소성 10)
+  const wanted = S.npcs.find((n) => n.job === "wanted");
+  wanted.pos.set(-100, 0, 120); wanted.hp = 200; wanted.maxHp = 200;
+  wanted.downed = false; wanted.dead = false; wanted.active = true;
+  S.player.pos.set(-100, 0, 121.5); S.player.yaw = Math.PI;
+  S.player.attackCd = 0;
+  const swordXpBefore = martialMod.learnedEntry("cheongpung_sword").xp;
+  tryAttack();
+  assert.equal(wanted.hp, 160, `피해 40 (실제 ${200 - wanted.hp})`);
+  assert.equal(martialMod.learnedEntry("cheongpung_sword").xp, swordXpBefore + 3,
+    "실전 적중 숙련 +3");
+  // 경공 습득 → 에너지 상한 상승 + 대시 수련
+  economyMod.grantItem("manual_lightness", 1);
+  useInventoryItem("manual_lightness");
+  assert.equal(S.player.maxEnergy, 115, "경공 입문 에너지 상한 +15");
+  S.player.energy = 115; S.player.dashT = 0; S.player.dashCooldownT = 0;
+  assert.equal(tryDash(0, -1), true, "경공 대시");
+  assert.equal(martialMod.learnedEntry("biyeon_lightness").xp, 2, "대시 숙련 +2");
+  S.player.dashT = 0;
+  // 기연 동굴: 임시 버프가 아니라 비급 아이템 + 금화
+  const goldBeforeCave = S.player.gold;
+  S.wilderness = { originId: "hangzhou", worldX: 0, worldZ: 0,
+    worldX0: 0, worldZ0: 0, travelMeters: 0, eventAtMeters: 300 };
+  const cave = roadMod.createRoadEvent("fortune_cave", { worldX: 0, worldZ: 0 });
+  assert.equal(roadMod.tryRoadEventObjectInteract(), true, "동굴 기연 상호작용");
+  assert.equal(S.player.gold, goldBeforeCave + 70, "동굴 금화 +70");
+  assert.equal(S.player.weaponBuffUntil, 0, "임시 공격력 버프 없음 (영구 성장으로 교체)");
+  const manualsHeld = Object.keys(S.inventory).filter((id) => id.startsWith("manual_"));
+  assert.ok(manualsHeld.length >= 1, `동굴 비급 소지: ${manualsHeld.join(",")}`);
+  S.roadEvents = S.roadEvents.filter((e) => e !== cave);
+  S.wilderness = null;
+  // 기연 은거 고수: 못 익힌 무공을 직접 전수한다
+  const learnedBefore = Object.keys(S.martial.learned).length;
+  const fortuneArt = martialMod.learnFromFortuneMaster("harness_master");
+  assert.ok(fortuneArt && martialMod.learnedEntry(fortuneArt.id), "고수 전수 습득");
+  assert.ok(Object.keys(S.martial.learned).length > learnedBefore, "습득 무공 증가");
+  // 상세 패널 무공 목록 렌더
+  uiMod.updateMartialPanel();
+  const martialRows = elements.get("martialList").children
+    .map((r) => r.children[0]?.textContent || r.textContent).join(" ");
+  assert.ok(martialRows.includes("청풍검법") && martialRows.includes("소성"),
+    `무공 패널 표시: ${martialRows.slice(0, 80)}`);
+  // 기본 무학·문파 대표 무공: 전수 제한과 밸런스 배율 패리티
+  assert.ok(arts.length >= 12, `무공 ${arts.length}종 (기본+문파 포함)`);
+  assert.deepEqual(
+    martialMod.teacherArtsForNpc({ role: "martial" }, arts,
+      { hubId: "huashan", hubKind: "sect", hubFaction: "jeongpa" }).map((a) => a.id),
+    coreMartial.teacherArtsForNpc({ role: "martial" }, arts,
+      { hubId: "huashan", hubKind: "sect", hubFaction: "jeongpa" }).map((a) => a.id),
+    "문파 전수 패리티");
+  const allyIds = martialMod.teacherArtsHere(npc("hz_ally_master")).map((a) => a.id);
+  assert.ok(allyIds.includes("samjae_sword") && !allyIds.includes("huashan_plum_sword"),
+    "기본 무학은 전수 가능, 매화검법은 화산에서만");
+  const sample2 = { huashan_plum_sword: { xp: 350 }, biyeon_lightness: { xp: 350 } };
+  assert.equal(martialMod.combatSpeedFactor(sample2, arts),
+    coreMartial.combatSpeedFactor(sample2, arts), "공격 속도 패리티");
+  assert.equal(martialMod.dashCostFactor(sample2, arts),
+    coreMartial.dashCostFactor(sample2, arts), "경공 소모 패리티");
+  // 기본 무학 비급을 읽으면 누구나 익히고, 경공 소모 배율이 실제로 적용된다
+  economyMod.grantItem("manual_basic_step", 1);
+  useInventoryItem("manual_basic_step");
+  assert.ok(martialMod.learnedEntry("basic_step"), "기초 보법 습득");
+  assert.ok(S.player.dashCostFactor < 1, `대시 소모 배율 ${S.player.dashCostFactor}`);
+  S.player.energy = S.player.maxEnergy; S.player.dashT = 0;
+  S.player.dashCooldownT = 0;
+  const energyBeforeDash = S.player.energy;
+  assert.equal(tryDash(0, -1), true);
+  assert.ok(energyBeforeDash - S.player.energy < 18,
+    `경공 소모 감소 (${energyBeforeDash - S.player.energy} < 18)`);
+  S.player.dashT = 0;
+  // 세이브 왕복: 무공·경지·영구 수치가 이어지고, 구버전은 빈 상태
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  S.player.weaponBuffUntil = S.gameMin + 600;
+  const attackBonusBeforeSave = S.player.attackBonus;
+  const maxEnergyBeforeSave = S.player.maxEnergy;
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const savedMartial = JSON.parse(JSON.stringify(S.martial));
+  martialMod.resetMartial();
+  assert.deepEqual(S.martial.learned, {}, "초기화 확인");
+  saveMod.applySaveData(saveMod.loadSaveData(fakeStorage));
+  assert.deepEqual(S.martial, savedMartial, "세이브 왕복 무공 유지");
+  assert.equal(S.player.attackBonus, attackBonusBeforeSave, "로드 후 영구 공격력 복원");
+  assert.equal(S.player.maxEnergy, maxEnergyBeforeSave, "로드 후 경공 상한 복원");
+  assert.ok(S.player.weaponBuffUntil > S.gameMin, "임시 버프도 세이브 유지");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.martial;
+  delete oldSave.player.weaponBuffUntil;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  assert.deepEqual(saveMod.validateGameSave(oldSave),
+    coreSave.validateGameSave(oldSave), "구버전 검증 패리티");
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(S.martial.learned, {}, "구버전은 무공 없이 이어진다");
+  assert.equal(S.player.attackBonus, 0, "구버전 영구 수치 초기화");
+  martialMod.resetMartial();
+  economyMod.resetInventory();
+});
+
+
+check("NPC 일과: 시간대별 인구 구성·통근·영업/의뢰 연동·세이브 시간", () => {
+  // 코어/게임 패리티: 프로필·활동·영업·대사
+  assert.deepEqual(scheduleMod.validateSchedules(), coreSchedule.validateSchedules());
+  for (const job of ["merchant", "clerk", "patrol", "officer", "waiter", "gisaeng",
+      "informant", "sapa", "resident", "traveler", "pharmacist", "smith"])
+    for (const hour of [0, 2, 6, 8, 10, 14, 18, 20, 22, 23]) {
+      const info = { job, role: job === "sapa" || job === "informant" ? "sapa" : "commoner" };
+      assert.deepEqual(scheduleMod.scheduleAt(info, hour * 60),
+        coreSchedule.scheduleAt(info, hour * 60), `일과 패리티 ${job} ${hour}시`);
+      assert.equal(scheduleMod.scheduleLine(info, hour * 60),
+        coreSchedule.scheduleLine(info, hour * 60), `대사 패리티 ${job} ${hour}시`);
+    }
+  for (const shop of Object.keys(scheduleMod.SHOP_HOURS))
+    for (const hour of [0, 6, 10, 18, 22, 23])
+      assert.equal(scheduleMod.shopOpenAt(shop, hour * 60),
+        coreSchedule.shopOpenAt(shop, hour * 60), `영업 패리티 ${shop} ${hour}시`);
+
+  // 인구 구성: 낮(10시) vs 밤(22시) — 홍등가는 늘고 관아 거리는 한산해진다
+  const layout = hubLayoutOf("hangzhou");
+  S.faction = "nangin"; S.player.standing = 15; S.npcPersist = {};
+  S.gameMin = 600; loadLocation("hangzhou", "travel");
+  const dayPop = scheduleMod.schedulePopulationByZoneKind(S.npcs, layout);
+  S.gameMin = 22 * 60; loadLocation("hangzhou", "travel");
+  const nightPop = scheduleMod.schedulePopulationByZoneKind(S.npcs, layout);
+  console.log(`    population day=${JSON.stringify(dayPop)} night=${JSON.stringify(nightPop)}`);
+  assert.ok(nightPop.alley > dayPop.alley,
+    `밤 홍등가 인구 ${nightPop.alley} > 낮 ${dayPop.alley}`);
+  assert.ok(nightPop.orthodox < dayPop.orthodox,
+    `밤 관아 거리 인구 ${nightPop.orthodox} < 낮 ${dayPop.orthodox}`);
+  assert.ok(nightPop.residential > dayPop.residential,
+    `밤 주거 골목 인구 ${nightPop.residential} > 낮 ${dayPop.residential}`);
+  // 사라진 게 아니다: 전원 그대로 존재한다
+  assert.equal(Object.values(nightPop).reduce((a, b) => a + b, 0), S.npcs.length);
+
+  // 상점 영업: 밤에 약방은 닫혀 거래 불가, 암시장은 열린다. 객잔은 22시에도 영업
+  const pharmacist = npc("hz_pharmacist");
+  assert.equal(economyMod.shopContextForNpc(pharmacist).open, false, "밤 약방 영업 종료");
+  const gold0 = S.player.gold = 500;
+  assert.equal(economyMod.buyFromShop(pharmacist, "wound_powder"), false);
+  assert.equal(S.player.gold, gold0, "닫힌 상점 거래로 돈이 나가지 않는다");
+  pharmacist.memories = [];
+  assert.match(systemsMod.npcLine(pharmacist), /닫았|밤늦/, "밤 대사");
+  const informant = S.npcs.find((n) => n.job === "informant" &&
+    economyMod.shopContextForNpc(n)?.shop === "blackmarket");
+  assert.ok(informant && economyMod.shopContextForNpc(informant).open,
+    "밤 암시장 영업 중");
+  const waiter = S.npcs.find((n) => n.job === "waiter");
+  assert.equal(scheduleMod.npcOnDuty(waiter), true, "점소이는 22시에도 근무");
+  S.player.pos.set(waiter.pos.x + 1.2, 0, waiter.pos.z);
+  tryInteract();
+  assert.ok(elements.get("menuBtns").children
+    .some((b) => b.textContent.includes("🍚 식사 (15냥")), "밤 객잔 식사 가능");
+  clickMenuOption("그만둔다");
+  S.gameMin = 23 * 60 + 30;
+  assert.equal(scheduleMod.npcOnDuty(waiter), false, "점소이 23시 반 휴식");
+
+  // 의뢰 가용성: 밤 의뢰 의뢰인은 활동 중인 NPC뿐이다
+  S.gameMin = 22 * 60;
+  for (const q of quests.questDefsHere()) {
+    const giver = npc(q.giver);
+    assert.ok(!giver || scheduleMod.npcAvailable(giver),
+      `밤 의뢰 ${q.templateId} 의뢰인 ${q.giver} 활동 중`);
+    assert.ok(!giver || !["merchant", "clerk", "pharmacist"].includes(giver.job),
+      `밤 의뢰 의뢰인 직업 ${giver?.job}`);
+  }
+  assert.equal(scheduleMod.questGiverAvailable(
+    { job: "merchant", role: "commoner" }, 22 * 60), false);
+  assert.equal(scheduleMod.questGiverAvailable(
+    { job: "informant", role: "sapa" }, 22 * 60), true);
+
+  // 통근 이동: 낮에 가게에 있던 상인이 밤이 되면 집 앵커 쪽으로 실제로 걷는다
+  S.gameMin = 600; loadLocation("hangzhou", "travel");
+  const merchant = npc("hz_grocer");
+  const homeAnchor = merchant.schedule.anchors.home;
+  const distHome0 = Math.hypot(homeAnchor.x - merchant.pos.x, homeAnchor.z - merchant.pos.z);
+  assert.ok(distHome0 > 20, `상인 집 앵커 거리 ${distHome0.toFixed(0)}m`);
+  S.gameMin = 21 * 60 + 30; // 귀가 시간
+  S.player.pos.set(0, 0, 132); // 멀리서 추상 처리로 진행되는지 본다
+  const startPos = merchant.pos.clone();
+  for (let i = 0; i < 30 * 20; i++) step(1 / 30);
+  const moved = merchant.pos.distanceTo(startPos);
+  const distHome1 = Math.hypot(homeAnchor.x - merchant.pos.x, homeAnchor.z - merchant.pos.z);
+  assert.ok(moved > 10, `상인 통근 이동 ${moved.toFixed(1)}m`);
+  assert.ok(distHome1 < distHome0, `집에 가까워진다 ${distHome0.toFixed(0)}→${distHome1.toFixed(0)}m`);
+  // 순찰은 밤에도 동선을 돈다
+  const patrol = npc("hz_patrol1");
+  assert.equal(scheduleMod.npcScheduleState(patrol, 2 * 60).activity, "patrol");
+
+  // 세이브: 게임 시간이 저장되므로 일과 상태가 자연히 이어진다 (별도 필드 없음)
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  S.gameMin = 22 * 60; loadLocation("hangzhou", "travel");
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  S.gameMin = 600; loadLocation("hangzhou", "travel");
+  saveMod.applySaveData(saveMod.loadSaveData(fakeStorage));
+  assert.equal(S.gameMin, 22 * 60, "세이브 게임 시간 복원");
+  assert.equal(scheduleMod.npcScheduleState(npc("hz_grocer")).activity, "home",
+    "로드 후에도 밤 일과 (귀가 상태)");
 });
 
 check("세이브/이어하기: 자동 저장 왕복으로 세계가 세션을 넘어 기억된다", () => {

@@ -1,16 +1,16 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612271324";
-import { locationById } from "./map.js?v=202612271324";
-import { makeNpc } from "./characters.js?v=202612271324";
-import { groundHeight } from "./physics.js?v=202612271324";
-import { moveNpcToward } from "./pathfinding.js?v=202612271324";
-import { toast } from "./ui.js?v=202612271324";
-import { addLedger } from "./systems.js?v=202612271324";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271324";
-import { zoneKindAt } from "./rules.js?v=202612271324";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271324";
+import { S } from "./state.js?v=202612271421";
+import { locationById } from "./map.js?v=202612271421";
+import { makeNpc } from "./characters.js?v=202612271421";
+import { groundHeight } from "./physics.js?v=202612271421";
+import { moveNpcToward } from "./pathfinding.js?v=202612271421";
+import { toast } from "./ui.js?v=202612271421";
+import { addLedger } from "./systems.js?v=202612271421";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271421";
+import { zoneKindAt } from "./rules.js?v=202612271421";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271421";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -288,13 +288,14 @@ function updateBorderEncounter() {
         loc.faction === "magyo" ? 0x5a1a1a : 0xe8e0cc,
         S.faction === "magyo" ? "마교 놈이다! 검을 뽑아라!" : "정파 놈이다! 죽여라!",
         "martial", groundHeight(x, z, 99));
-      n.dmg = 7; n.combatSpeed = 4.8;
+      n.dmg = 7; n.combatSpeed = 4.8; n.faction = loc.faction;
       patrol.push(n);
     }
     // 접경 순찰도 무리 단위로 판단한다. 원수라 대개 바로 공격하지만, 상대가
     // 압도적으로 강하면 감시하며 물러나 보고할 수도 있다.
     const decision = decideGroupBehavior(
-      patrol.map((n) => ({ personality: ensurePersonality(n), power: npcPower(n) })),
+      patrol.map((n) => ({ personality: ensurePersonality(n), power: npcPower(n),
+        faction: loc.faction })),
       { context: "encounter", bloodEnemy: true, duty: 0.8, distance: 16,
         threatPower: currentPlayerPower(), playerStanding: p.standing, playerCredit: p.credit,
         escapeChance: 0.7, witnessed: false },

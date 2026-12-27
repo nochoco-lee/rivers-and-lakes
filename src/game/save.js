@@ -3,7 +3,9 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271324";
+import { S } from "./state.js?v=202612271421";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271421";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271421";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -31,6 +33,8 @@ export function validateGameSave(data) {
       "heat", "accusationCount", "injuryT", "satietyUntil", "drunkUntil"])
       if (!isNum(p[k])) errors.push(`player.${k}가 숫자가 아니다`);
     if (typeof p.disguised !== "boolean") errors.push("player.disguised가 불리언이 아니다");
+    if (p.weaponBuffUntil !== undefined && !isNum(p.weaponBuffUntil))
+      errors.push("player.weaponBuffUntil가 숫자가 아니다");
   }
   if (data.wilderness !== null && data.wilderness !== undefined) {
     const w = data.wilderness;
@@ -47,6 +51,26 @@ export function validateGameSave(data) {
   for (const k of ["quests", "cityQuests", "questCooldowns", "npcPersist",
     "sectGrudges", "factionGrudges"])
     if (!isObj(data[k])) errors.push(`${k}가 객체가 아니다`);
+  if (data.inventory !== undefined) {
+    if (!isObj(data.inventory)) errors.push("inventory가 객체가 아니다");
+    else for (const [id, n] of Object.entries(data.inventory))
+      if (!isNum(n) || n < 0) errors.push(`inventory.${id} 개수가 올바르지 않다`);
+  }
+  if (data.martial !== undefined) {
+    if (!isObj(data.martial)) errors.push("martial이 객체가 아니다");
+    else {
+      const m = data.martial;
+      if (m.learned !== undefined && !isObj(m.learned))
+        errors.push("martial.learned가 객체가 아니다");
+      else if (isObj(m.learned))
+        for (const [id, entry] of Object.entries(m.learned)) {
+          const xp = isObj(entry) ? entry.xp : undefined;
+          if (!isNum(xp) || xp < 0) errors.push(`martial.learned.${id}.xp가 올바르지 않다`);
+        }
+      if (m.focus !== undefined && m.focus !== null && typeof m.focus !== "string")
+        errors.push("martial.focus가 올바르지 않다");
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -85,6 +109,7 @@ export function collectSaveData() {
       gold: p.gold, standing: p.standing, credit: p.credit, heat: p.heat,
       disguised: p.disguised, accusationCount: p.accusationCount,
       injuryT: p.injuryT, satietyUntil: p.satietyUntil, drunkUntil: p.drunkUntil,
+      weaponBuffUntil: p.weaponBuffUntil || 0,
     },
     wilderness: S.wilderness ? {
       originId: S.wilderness.originId ?? null,
@@ -114,6 +139,8 @@ export function collectSaveData() {
     eventSeq: S.eventSeq,
     sectGrudges: clone(S.sectGrudges),
     factionGrudges: clone(S.factionGrudges),
+    inventory: clone(S.inventory || {}),
+    martial: clone(S.martial || { learned: {}, focus: null, teacherCd: {} }),
   };
 }
 
@@ -137,6 +164,7 @@ export function applySaveData(data) {
   p.injuryT = data.player.injuryT;
   p.satietyUntil = data.player.satietyUntil;
   p.drunkUntil = data.player.drunkUntil;
+  p.weaponBuffUntil = data.player.weaponBuffUntil || 0; // 구버전 세이브는 버프 없음
   p.vy = 0; p.downed = false; p.downT = 0; p.meditating = false;
   p.dashT = 0; p.dashCooldownT = 0; p.attackCd = 0; p.swingT = 0; p.hurtT = 0;
   S.horse = { rented: data.horse.rented, mounted: data.horse.mounted };
@@ -156,6 +184,11 @@ export function applySaveData(data) {
   S.eventSeq = data.eventSeq;
   S.sectGrudges = clone(data.sectGrudges);
   S.factionGrudges = clone(data.factionGrudges);
+  // 구버전 세이브(인벤토리 없음)는 빈 소지품으로, 모르는 아이템은 걸러 낸다
+  S.inventory = sanitizeInventory(data.inventory, itemDefs().map((it) => it.id));
+  // 무공 성장: 구버전은 빈 상태, 모르는 무공은 걸러 내고 수치를 다시 반영한다
+  S.martial = sanitizeMartial(data.martial, martialArtDefs().map((a) => a.id));
+  refreshMartialStats();
   S.duel = null;
   S.locationId = data.locationId;
   return {

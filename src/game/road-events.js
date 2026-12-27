@@ -9,15 +9,16 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612271324";
-import { M, S, checkTitleChange } from "./state.js?v=202612271324";
-import { box, cyl, label } from "./scene.js?v=202612271324";
-import { makeNpc } from "./characters.js?v=202612271324";
-import { toast } from "./ui.js?v=202612271324";
-import { addLedger } from "./systems.js?v=202612271324";
-import { clampStanding } from "./rules.js?v=202612271324";
-import { locationById } from "./map.js?v=202612271324";
-import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271324";
+import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612271421";
+import { M, S, checkTitleChange } from "./state.js?v=202612271421";
+import { box, cyl, label } from "./scene.js?v=202612271421";
+import { makeNpc } from "./characters.js?v=202612271421";
+import { toast } from "./ui.js?v=202612271421";
+import { addLedger } from "./systems.js?v=202612271421";
+import { clampStanding } from "./rules.js?v=202612271421";
+import { locationById } from "./map.js?v=202612271421";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271421";
+import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612271421";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -317,8 +318,13 @@ function lineFor(ev, m) {
 function groupMembers(ev) {
   return ev.members.map((m, i) => {
     const npc = ev._npcs && ev._npcs.find((n) => n.roadMemberIdx === i);
+    // 녹림은 사파(흩어짐), 표사는 정파(결속) 성향으로 판단한다
+    const faction = ["bandit", "bandit_chief"].includes(m.job) ? "sapa"
+      : m.job === "escort" ? "jeongpa" : "neutral";
     return {
-      personality: npc ? ensurePersonality(npc) : personalityFor(`${ev.id}_${i}`, m.job),
+      faction,
+      personality: npc ? ensurePersonality(npc)
+        : personalityFor(`${ev.id}_${i}`, m.job, {}, faction),
       power: npc ? npcPower(npc) : powerOf({
         maxHp: m.job === "bandit_chief" ? 80 : m.job === "escort" ? 80 : 60,
         hp: m.hp ?? undefined, damage: m.job === "bandit_chief" ? 8 : 6, martial: true }),
@@ -676,10 +682,14 @@ export function roadEventMenuOptions(npc) {
     opts.push({ label: "🙏 가르침을 청한다", fn: () => {
       if (ev.claimed) { toast("고수: “이미 한 수 전했네. 정진하게.”"); return; }
       ev.claimed = true;
-      p.energy = 100; p.hp = Math.min(p.maxHp, p.hp + 40);
-      p.weaponBuffUntil = S.gameMin + 24 * 60;
+      p.hp = Math.min(p.maxHp, p.hp + 40);
       p.standing = clampStanding(p.standing + 3);
-      toast("🧘 고수의 한 수 가르침! 내공이 차오르고 검세가 날카로워졌다. (공격력+10 · 하루)", 4600);
+      // 임시 버프가 아니라 영구 성장: 못 익힌 무공을 전수하거나 숙련을 올린다
+      const art = learnFromFortuneMaster(ev.id);
+      p.energy = p.maxEnergy || 100;
+      toast(art
+        ? `🧘 은거 고수의 가르침! ${art.name}의 이치를 깨달았다. 내공이 가득 찼다`
+        : "🧘 고수의 한 수 가르침! 내공이 차오른다", 4600);
       checkTitleChange();
     } });
   }
@@ -703,12 +713,18 @@ export function tryRoadEventObjectInteract() {
     ev.claimed = true;
     if (ev.kind === "fortune_cave") {
       p.gold += 70;
-      p.weaponBuffUntil = S.gameMin + 24 * 60;
       p.standing = clampStanding(p.standing + 4);
-      toast("🕳 동굴 안에서 옛 고수의 비급과 금화 70냥을 찾았다! 검세가 깊어졌다. (공격력+10 · 하루) 평판 +4", 5200);
+      // 비급은 실물 아이템으로 받는다 (소지품에서 읽어 익힌다)
+      const art = grantFortuneManual(ev.id);
+      toast(art
+        ? `🕳 동굴 안에서 ${art.name} 비급과 금화 70냥을 찾았다! 소지품에서 읽어 익히자. 평판 +4`
+        : "🕳 동굴 안에서 금화 70냥을 찾았다! 평판 +4", 5200);
     } else {
-      p.hp = p.maxHp; p.energy = 100; p.injuryT = 0;
-      toast("🌿 영약초를 달여 마셨다. 체력·내공이 가득 차고 내상이 가셨다!", 4600);
+      p.hp = p.maxHp; p.energy = p.maxEnergy || 100; p.injuryT = 0;
+      const focus = martialState().focus;
+      if (focus) applyMartialGain(focus, 20, "fortune", "fortune");
+      toast("🌿 영약초를 달여 마셨다. 체력·내공이 가득 차고 내상이 가셨다!" +
+        (focus ? " 수련 무공의 숙련도 올랐다" : ""), 4600);
     }
     ev.resolved = true;
     detachMeshes(ev);

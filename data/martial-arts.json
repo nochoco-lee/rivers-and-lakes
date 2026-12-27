@@ -1,0 +1,274 @@
+{
+ "schemaVersion": 1,
+ "note": "무공 정의. 형식·검증은 src/core/martial.ts validateMartialArts, 설계는 docs/martial-growth.md. bonusPerStage=위력(경지 단계당 영구 수치), balance.speed=공격 속도 배율, balance.energyCost=경공 에너지 소모 배율, balance.learnDifficulty=습득 난이도 1~5(전수비·비급 가격에 반영). 밸런스 조정은 이 파일의 수치만 고친다. tier: basic=누구나, common=진영 무공, sect=문파 대표 무공(sect 거점에서만 전수).",
+ "arts": [
+  {
+   "id": "samjae_sword",
+   "name": "삼재검법",
+   "icon": "🗡",
+   "kind": "sword",
+   "faction": "neutral",
+   "tier": "basic",
+   "desc": "누구나 익히는 기초 검법. 약하지만 싸고 빠르다.",
+   "manualItem": "manual_samjae",
+   "bonusPerStage": {
+    "attack": 3
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 1.0,
+    "learnDifficulty": 1
+   }
+  },
+  {
+   "id": "basic_fist",
+   "name": "기초 권법",
+   "icon": "👊",
+   "kind": "palm",
+   "faction": "neutral",
+   "tier": "basic",
+   "desc": "강호 입문의 기본 권법. 몸이 단단해진다.",
+   "manualItem": "manual_basic_fist",
+   "bonusPerStage": {
+    "attack": 2,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 1
+   }
+  },
+  {
+   "id": "basic_step",
+   "name": "기초 보법",
+   "icon": "🦶",
+   "kind": "lightness",
+   "faction": "neutral",
+   "tier": "basic",
+   "desc": "누구나 익히는 기초 보법. 경공 입문.",
+   "manualItem": "manual_basic_step",
+   "bonusPerStage": {
+    "maxEnergy": 10
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.95,
+    "learnDifficulty": 1
+   }
+  },
+  {
+   "id": "cheongpung_sword",
+   "name": "청풍검법",
+   "icon": "⚔",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "common",
+   "desc": "정파의 정통 검법. 맑은 바람처럼 곧고 빠른 검세.",
+   "manualItem": "manual_sword",
+   "bonusPerStage": {
+    "attack": 5
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 1.0,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "jaha_qigong",
+   "name": "자하신공",
+   "icon": "🧘",
+   "kind": "qigong",
+   "faction": "jeongpa",
+   "tier": "common",
+   "desc": "정파 내공심법. 기혈이 두터워지고 내공 회복이 빨라진다.",
+   "manualItem": "manual_qi",
+   "bonusPerStage": {
+    "maxHp": 10,
+    "energyRegen": 0.6
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "biyeon_lightness",
+   "name": "비연경공",
+   "icon": "🕊",
+   "kind": "lightness",
+   "faction": "neutral",
+   "tier": "common",
+   "desc": "제비처럼 가벼운 경공. 경공 에너지가 늘고 회복이 빨라진다.",
+   "manualItem": "manual_lightness",
+   "bonusPerStage": {
+    "maxEnergy": 15,
+    "energyRegen": 0.8
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.85,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "nakyeong_palm",
+   "name": "낙영장법",
+   "icon": "✋",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "common",
+   "desc": "사파의 실전 장법. 그림자 떨어지듯 묵직한 장력이 실린다.",
+   "manualItem": "manual_palm",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 6
+   },
+   "balance": {
+    "speed": 0.98,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   }
+  },
+  {
+   "id": "gwiyeong_step",
+   "name": "귀영보",
+   "icon": "👣",
+   "kind": "lightness",
+   "faction": "sapa",
+   "tier": "common",
+   "desc": "사파의 귀신 같은 보법. 경공과 기습에 함께 실린다.",
+   "manualItem": "manual_shadow",
+   "bonusPerStage": {
+    "maxEnergy": 10,
+    "attack": 2
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 0.9,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "hyeolma_art",
+   "name": "혈마공",
+   "icon": "🩸",
+   "kind": "demon",
+   "faction": "magyo",
+   "tier": "common",
+   "desc": "마교의 금기 마공. 성장이 빠르지만 주화입마의 위험이 따른다.",
+   "manualItem": "manual_blood",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "cheonma_qigong",
+   "name": "천마신공",
+   "icon": "🌑",
+   "kind": "qigong",
+   "faction": "magyo",
+   "tier": "common",
+   "desc": "마교의 내공심법. 빠르게 차오르나 주화입마가 따른다.",
+   "manualItem": "manual_cheonma",
+   "bonusPerStage": {
+    "attack": 3,
+    "maxHp": 8,
+    "energyRegen": 0.8
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "huashan_plum_sword",
+   "name": "화산 매화검법",
+   "icon": "🌸",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "desc": "화산파의 매화검법. 빠르고 화려한 검세, 전수는 화산에서만.",
+   "manualItem": "manual_huashan",
+   "bonusPerStage": {
+    "attack": 6
+   },
+   "balance": {
+    "speed": 1.15,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "huashan"
+  },
+  {
+   "id": "shaolin_arhat_fist",
+   "name": "소림 나한권",
+   "icon": "🛕",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "desc": "소림의 나한권. 느리지만 묵직하고 몸이 금강처럼 단단해진다.",
+   "manualItem": "manual_shaolin",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxHp": 8
+   },
+   "balance": {
+    "speed": 0.92,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "shaolin"
+  },
+  {
+   "id": "wudang_taiji_sword",
+   "name": "무당 태극검",
+   "icon": "☯",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "desc": "무당의 태극검. 부드럽게 받아 흘리며 내공이 함께 돈다.",
+   "manualItem": "manual_wudang",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 6,
+    "energyRegen": 0.4
+   },
+   "balance": {
+    "speed": 0.95,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "wudang"
+  },
+  {
+   "id": "gaebang_dog_staff",
+   "name": "개방 타구봉법",
+   "icon": "🦯",
+   "kind": "staff",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "desc": "개방의 타구봉법. 봉이 길어 경공과 함께 쓰기 좋다.",
+   "manualItem": "manual_gaebang",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 0.95,
+    "learnDifficulty": 4
+   },
+   "sect": "gaebang"
+  }
+ ]
+}

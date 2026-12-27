@@ -153,7 +153,14 @@
     ],
     "standing": 5,
     "gratitude": 16,
-    "reason": "맡긴 물건을 찾아 줌"
+    "reason": "맡긴 물건을 찾아 줌",
+    "rewardItems": [
+     {
+      "item": "wine_bottle",
+      "count": 1,
+      "chance": 0.6
+     }
+    ]
    },
    "chance": 0.4,
    "cooldownDays": 5,
@@ -207,7 +214,14 @@
     ],
     "standing": 4,
     "gratitude": 12,
-    "reason": "약초를 캐다 줌"
+    "reason": "약초를 캐다 줌",
+    "rewardItems": [
+     {
+      "item": "wound_powder",
+      "count": 1,
+      "chance": 0.7
+     }
+    ]
    },
    "chance": 0.55,
    "cooldownDays": 2,
@@ -262,7 +276,14 @@
     ],
     "standing": 3,
     "gratitude": 10,
-    "reason": "철광석을 받아다 줌"
+    "reason": "철광석을 받아다 줌",
+    "rewardItems": [
+     {
+      "item": "throwing_knife",
+      "count": 2,
+      "chance": 0.6
+     }
+    ]
    },
    "chance": 0.45,
    "cooldownDays": 3,
@@ -318,7 +339,14 @@
     ],
     "credit": 6,
     "gratitude": 15,
-    "reason": "표물을 무사히 전달해 줌"
+    "reason": "표물을 무사히 전달해 줌",
+    "rewardItems": [
+     {
+      "item": "dried_ration",
+      "count": 2,
+      "chance": 0.5
+     }
+    ]
    },
    "chance": 0.45,
    "cooldownDays": 3,
@@ -374,7 +402,14 @@
     "standing": -3,
     "credit": 5,
     "gratitude": 8,
-    "reason": "밀서를 전해 줌"
+    "reason": "밀서를 전해 줌",
+    "rewardItems": [
+     {
+      "item": "smoke_bomb",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
    },
    "chance": 0.4,
    "cooldownDays": 4,
@@ -530,7 +565,14 @@
     ],
     "standing": 5,
     "gratitude": 14,
-    "reason": "책 심부름을 해 줌"
+    "reason": "책 심부름을 해 줌",
+    "rewardItems": [
+     {
+      "item": "book",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
    },
    "chance": 0.4,
    "cooldownDays": 3,
@@ -642,7 +684,14 @@
     ],
     "credit": 5,
     "gratitude": 10,
-    "reason": "짐 도착을 확인해 줌"
+    "reason": "짐 도착을 확인해 줌",
+    "rewardItems": [
+     {
+      "item": "rope",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
    },
    "chance": 0.45,
    "cooldownDays": 3,
@@ -693,7 +742,19 @@
     ],
     "standing": 6,
     "gratitude": 10,
-    "reason": "문파 순찰을 도와 줌"
+    "reason": "문파 순찰을 도와 줌",
+    "rewardItems": [
+     {
+      "item": "dried_ration",
+      "count": 2,
+      "chance": 0.6
+     },
+     {
+      "item": "manual_sword",
+      "count": 1,
+      "chance": 0.25
+     }
+    ]
    },
    "chance": 0.45,
    "cooldownDays": 3,
@@ -1024,7 +1085,19 @@
     ],
     "standing": 10,
     "gratitude": 14,
-    "reason": "길목 도적을 토벌해 줌"
+    "reason": "길목 도적을 토벌해 줌",
+    "rewardItems": [
+     {
+      "item": "wound_powder",
+      "count": 1,
+      "chance": 0.6
+     },
+     {
+      "item": "manual_palm",
+      "count": 1,
+      "chance": 0.3
+     }
+    ]
    },
    "chance": 0.4,
    "cooldownDays": 4,
@@ -1077,7 +1150,14 @@
     ],
     "standing": 5,
     "gratitude": 12,
-    "reason": "야외 약초를 캐다 줌"
+    "reason": "야외 약초를 캐다 줌",
+    "rewardItems": [
+     {
+      "item": "qi_pill",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
    },
    "chance": 0.45,
    "cooldownDays": 3,
@@ -1421,7 +1501,14 @@
     "standing": -5,
     "credit": 6,
     "gratitude": 8,
-    "reason": "독초를 구해 줌"
+    "reason": "독초를 구해 줌",
+    "rewardItems": [
+     {
+      "item": "antidote",
+      "count": 1,
+      "chance": 0.7
+     }
+    ]
    },
    "chance": 0.3,
    "cooldownDays": 5,
@@ -1611,7 +1698,14 @@
     "standing": -6,
     "credit": 8,
     "gratitude": 8,
-    "reason": "밀거래를 마쳐 줌"
+    "reason": "밀거래를 마쳐 줌",
+    "rewardItems": [
+     {
+      "item": "poison_needle",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
    },
    "chance": 0.3,
    "cooldownDays": 6,
@@ -1848,7 +1942,19 @@
     ],
     "standing": 10,
     "gratitude": 22,
-    "reason": "구명 약재를 전해 줌"
+    "reason": "구명 약재를 전해 줌",
+    "rewardItems": [
+     {
+      "item": "spirit_herb",
+      "count": 1,
+      "chance": 0.6
+     },
+     {
+      "item": "manual_qi",
+      "count": 1,
+      "chance": 0.3
+     }
+    ]
    },
    "chance": 0.1,
    "cooldownDays": 12
@@ -2019,7 +2125,14 @@
     ],
     "credit": 9,
     "gratitude": 16,
-    "reason": "상회 물건을 운송해 줌"
+    "reason": "상회 물건을 운송해 줌",
+    "rewardItems": [
+     {
+      "item": "silk_bolt",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
    },
    "chance": 0.12,
    "cooldownDays": 10

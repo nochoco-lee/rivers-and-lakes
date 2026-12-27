@@ -1,11 +1,12 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271324";
-import { M, S, checkTitleChange } from "./state.js?v=202612271324";
-import { label } from "./scene.js?v=202612271324";
-import { toast } from "./ui.js?v=202612271324";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271324";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271324";
+import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271421";
+import { M, S, checkTitleChange } from "./state.js?v=202612271421";
+import { label } from "./scene.js?v=202612271421";
+import { toast } from "./ui.js?v=202612271421";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271421";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271421";
+import { npcScheduleDialogue } from "./schedule.js?v=202612271421";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -20,22 +21,28 @@ export function npcLine(n) {
     if (S.sectAlert && S.sectAlert.stage === 2) return "물러나시오. 더 들어오면 검을 뽑겠소.";
     if (S.sectAlert && S.sectAlert.stage === 1) return "…어디서 온 누구시오? 지켜보고 있소.";
     if (n.memories.length) return `소문은 들었소, ${t}. 이곳에서는 몸가짐을 조심하시오.`;
+    const schedLine = npcScheduleDialogue(n);
+    if (schedLine) return schedLine;
     if (S.player.standing >= 45) return `오, ${t}이(가) 오셨군요. ${n.line}`;
     return n.line;
   }
   if (n.role === "sapa") {
-    if (S.player.credit >= 35) return `신용 있는 분이로군, ${t}. 뒷거래는 언제든 환영이오.`;
     if (n.memories.length) return "소문 들었소. 우리 구역에선 조용히 하시오.";
+    const schedLine = npcScheduleDialogue(n);
+    if (schedLine) return schedLine;
+    if (S.player.credit >= 35) return `신용 있는 분이로군, ${t}. 뒷거래는 언제든 환영이오.`;
     return n.line;
   }
   if (n.role === "beggar") {
     if (n.memories.length) return `헤헤, ${t}의 소문은 개방이 다 퍼뜨렸지요… 아니, 들었지요.`;
-    return n.line;
+    return npcScheduleDialogue(n) || n.line;
   }
   if (n.id === "innkeeper" && S.debt > 0)
     return `이보시오, ${t}! 부순 값 ${S.debt}냥은 물어내야 할 것 아니오? (상호작용: 배상)`;
   if (n.memories.length)
     return S.player.standing <= -15 ? `히익… ${t}이(가) 오셨다… 살려주시오!` : `소문 들었소, ${t}. 조심 좀 하시오.`;
+  const schedLine = npcScheduleDialogue(n);
+  if (schedLine) return schedLine;
   if (S.player.standing >= 45) return `오, ${t}이(가) 오셨군요! 영광입니다.`;
   return n.line;
 }

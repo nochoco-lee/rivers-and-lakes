@@ -1,7 +1,7 @@
 // pathfinding.js — 격자 A* 길찾기
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271324";
-import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, resolveColliders, slopeSpeedFactor, terrainAt } from "./physics.js?v=202612271324";
+import { S } from "./state.js?v=202612271421";
+import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, resolveColliders, slopeSpeedFactor, terrainAt } from "./physics.js?v=202612271421";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
 
@@ -258,7 +258,7 @@ export function findPathAStar(grid, start, goal) {
 }
 // NPC를 목표 지점까지 이동: 직선이 뚫렸으면 직행, 막혔으면 A* 경로를 따라간다.
 // jump 웨이포인트에서는 경공으로 뛰어넘는 연출(jumpT)을 한다.
-export function moveNpcToward(n, tx, tz, speed, dt) {
+export function moveNpcToward(n, tx, tz, speed, dt, opts = {}) {
   const dx = tx - n.pos.x, dz = tz - n.pos.z;
   const dist = Math.hypot(dx, dz);
   if (n.jumpT > 0) n.jumpT = Math.max(0, n.jumpT - dt);
@@ -266,7 +266,8 @@ export function moveNpcToward(n, tx, tz, speed, dt) {
   let mx = dx, mz = dz;
   // 플레이어에게서 먼 NPC(보이지도 않음)는 A* 없이 직선으로만 움직인다.
   // 벽에 걸려도 가까워지면 A*가 다시 풀어 준다. 추격/비무 중이면 제외.
-  const farFromPlayer = Math.hypot(n.pos.x - S.player.pos.x, n.pos.z - S.player.pos.z) > 60 &&
+  const farFromPlayer = Math.hypot(n.pos.x - S.player.pos.x, n.pos.z - S.player.pos.z) >
+      (opts.abstractBeyond ?? 60) &&
     !(n.hostileT > 0) && !(S.duel && S.duel.npc === n);
   if (farFromPlayer) {
     n.path = null;

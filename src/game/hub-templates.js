@@ -1,12 +1,13 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271324";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271324";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271324";
-import { AssetManager } from "./assets.js?v=202612271324";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271324";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612271324";
-import { inferNpcJob } from "./rules.js?v=202612271324";
+import { M, S } from "./state.js?v=202612271421";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271421";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271421";
+import { AssetManager } from "./assets.js?v=202612271421";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271421";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612271421";
+import { inferNpcJob } from "./rules.js?v=202612271421";
+import { assignSchedules } from "./schedule.js?v=202612271421";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -456,13 +457,16 @@ export function gateAt(x, z, baseY, text, color = 0xa03a2a) { // 산문/성문 �
 }
 export const NPC_COLORS = { martial: 0xd8d2c4, sapa: 0x5a3a5e, beggar: 0x6a6a6a, commoner: 0x9a7a4a };
 export function spawnLocNpcs(loc, spots) {
+  const created = [];
   loc.npcs.forEach((def, i) => {
     const [x, z, y] = spots[i % spots.length];
     const npc = makeNpc(`${loc.id}_npc${i + 1}`, def.name, x, z,
       NPC_COLORS[def.role] || 0x9a7a4a, def.line, def.role, y || 0);
     npc.job = inferNpcJob(def.name, def.role); // 퀘스트 풀 의뢰인 매칭용
     npc.zone = null;
+    created.push(npc);
   });
+  assignSchedules(created, null); // 템플릿 거점 간이 일과
 }
 // 산악 문파 (2026-12-27 산 지형 개선): 정상 전각 → 지그재그 산길 → 산문 → 산 아래 길목.
 // 예전 테라스 절벽+가파른 계단(3m/5m=31°)을 버리고, 높이 9m를 3단으로 나눠

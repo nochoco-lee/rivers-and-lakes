@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612271324";
-import { toast } from "./ui.js?v=202612271324";
+import { titleFor } from "./rules.js?v=202612271421";
+import { toast } from "./ui.js?v=202612271421";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -17,7 +17,9 @@ export const S = {
   gameMin: 9 * 60, timeScale: 6, // 1일차 09:00 시작, 기본 6배속 (하루=실제 4시간)
   player: {
     pos: new THREE.Vector3(0, 0, 15), vy: 0, yaw: Math.PI, hp: 100, maxHp: 100,
-    energy: 100, gold: 30, standing: 15, credit: 20,
+    energy: 100, maxEnergy: 100, energyRegenBonus: 0, // 경공 상한/회복은 무공 성장으로 오른다 (martial.js)
+    weaponBuffUntil: 0, attackBonus: 0, attackSpeedFactor: 1, dashCostFactor: 1, // 검 벼리기·숫돌 임시 공격력 +10 종료 게임 분
+    gold: 30, standing: 15, credit: 20,
     heat: 0, disguised: false,
     attackCd: 0, swingT: 0, hurtT: 0,
     dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0, slideToastT: 0,
@@ -46,6 +48,8 @@ export const S = {
   sectAlert: null,   // 현재 거점 경계 {locationId, stage, warnT, warnDistToCenter, announced, elderSpawned}
   roadEvents: [],    // 야외 길 위 사건 (표행·녹림·기연, 월드 좌표로 지속)
   roadEventSeq: 0,
+  inventory: { dried_ration: 2, wound_powder: 1 }, // 소지품 itemId->개수 (economy.js, 세이브 포함)
+  martial: { learned: {}, focus: null, teacherCd: {} }, // 무공 성장 (martial.js, 세이브 포함)
   sectGrudges: {},   // locationId -> 원한 수치 (문파 내 살인 등, 게임 시간으로 식는다)
   factionGrudges: {}, // 진영(jeongpa/sapa/magyo/seoe) -> 소문으로 퍼진 원한
 };

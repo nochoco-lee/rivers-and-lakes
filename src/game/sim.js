@@ -1,21 +1,23 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271324";
-import { HORSE_SPEED } from "./data.js?v=202612271324";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271324";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271324";
-import { spawnBrother } from "./hub-chunk.js?v=202612271324";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271324";
-import { toast } from "./ui.js?v=202612271324";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271324";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271324";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271324";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271324";
-import { updateQuestReach } from "./quests.js?v=202612271324";
-import { updateSectAlert } from "./hostility.js?v=202612271324";
-import { updateRoadEvents } from "./road-events.js?v=202612271324";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271324";
-import { saveGame } from "./save.js?v=202612271324";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271421";
+import { HORSE_SPEED } from "./data.js?v=202612271421";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271421";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271421";
+import { spawnBrother } from "./hub-chunk.js?v=202612271421";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271421";
+import { toast } from "./ui.js?v=202612271421";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271421";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271421";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271421";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271421";
+import { updateQuestReach } from "./quests.js?v=202612271421";
+import { updateSectAlert } from "./hostility.js?v=202612271421";
+import { updateRoadEvents } from "./road-events.js?v=202612271421";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271421";
+import { saveGame } from "./save.js?v=202612271421";
+import { martialMeditationTick } from "./martial.js?v=202612271421";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271421";
 
 export function step(dt) {
   const p = S.player;
@@ -162,11 +164,14 @@ export function step(dt) {
   resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
   if (p.pos.y < 0) p.pos.y = 0;
 
-  if (p.meditating && !p.downed) // 운기조식: 체력 아주 빠르게 (내공은 아래 더딘 회복)
+  if (p.meditating && !p.downed) { // 운기조식: 체력 회복 + 지정 무공 수련
     p.hp = Math.min(effMaxHp(), p.hp + 3.5 * dt);
+    martialMeditationTick(dt);
+  }
   else if (isSatiated() && !p.downed)
     p.hp = Math.min(effMaxHp(), p.hp + 0.8 * dt);
-  p.energy = Math.min(100, p.energy + LIGHTNESS_REGEN * dt);
+  p.energy = Math.min(p.maxEnergy || 100,
+    p.energy + (LIGHTNESS_REGEN + (p.energyRegenBonus || 0)) * dt);
   p.attackCd = Math.max(0, p.attackCd - dt);
   p.swingT = Math.max(0, p.swingT - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
@@ -216,29 +221,68 @@ export function step(dt) {
       // 마두를 보면 대개 피하지만, 겁·악명·거리에 따라 얼어붙어 지켜보기도 한다
       speed = 2.2;
       dest = n.pos.clone().add(n.pos.clone().sub(p.pos).setY(0).normalize().multiplyScalar(5));
-    } else if (n.route && n.route.length) {
-      // 일과 동선: 웨이포인트를 순환하며 A*로 문·골목을 돌아간다.
-      // 도착하면 잠시 머문다 (장사/순찰/짐 나르기 같은 일과 흉내).
-      if (n.routePauseT > 0) { n.routePauseT -= npcDt; dest = null; }
-      else {
-        const [rx, rz] = n.route[n.routeIdx % n.route.length];
-        if (Math.hypot(rx - n.pos.x, rz - n.pos.z) < 0.85) {
-          n.routeIdx = (n.routeIdx + 1) % n.route.length;
-          n.routePauseT = 2 + Math.random() * 4;
-          dest = null;
-        } else dest = { x: rx, z: rz };
-      }
-      speed = n.speed || 1.25;
     } else {
-      n.wanderT -= npcDt;
-      const wr = n.wanderRadius ?? 2; // 실내 NPC는 0~0.8로 제자리를 지킨다
-      if (n.wanderT <= 0) {
-        n.wanderT = 3 + Math.random() * 4;
-        n.target = new THREE.Vector3(
-          n.home.x + (Math.random() - .5) * 2 * wr, n.home.y,
-          n.home.z + (Math.random() - .5) * 1.5 * wr);
+      // 시간대 일과 (schedule.js): 활동이 바뀌면 앵커(집/시전/홍등가/일터)를
+      // 향해 실제로 걸어간다. 근무·순찰 시간에는 기존 route 동선을 탄다.
+      const sched = n.schedule ? npcScheduleState(n) : null;
+      const activity = sched ? sched.activity : "work";
+      if (n.scheduleActivity !== activity) {
+        n.scheduleActivity = activity;
+        n.path = null; n.routePauseT = 0; n.wanderT = 0; n._routeKey = null;
       }
-      dest = wr === 0 ? null : n.target;
+      const useRoute = n.route && n.route.length &&
+        (activity === "patrol" || activity === "work");
+      if (useRoute) {
+        n.scheduleCommute = false;
+        // 순찰은 밤에도 돈다. 밤에는 동선을 거꾸로 돌아 낮과 다른 얼굴을 보인다.
+        const nightPatrol = activity === "patrol" &&
+          (sched.phase === "밤" || sched.phase === "새벽");
+        const route = nightPatrol ? [...n.route].reverse() : n.route;
+        const routeKey = nightPatrol ? "night" : "day";
+        if (n._routeKey !== routeKey) {
+          n._routeKey = routeKey;
+          let best = 0, bestD = Infinity;
+          route.forEach(([rx, rz], i) => {
+            const d = (rx - n.pos.x) ** 2 + (rz - n.pos.z) ** 2;
+            if (d < bestD) { bestD = d; best = i; }
+          });
+          n.routeIdx = best;
+        }
+        if (n.routePauseT > 0) { n.routePauseT -= npcDt; dest = null; }
+        else {
+          const [rx, rz] = route[n.routeIdx % route.length];
+          if (Math.hypot(rx - n.pos.x, rz - n.pos.z) < 0.85) {
+            n.routeIdx = (n.routeIdx + 1) % route.length;
+            n.routePauseT = nightPatrol ? 0.5 + Math.random() * 1.5
+              : 2 + Math.random() * 4;
+            dest = null;
+          } else dest = { x: rx, z: rz };
+        }
+        speed = n.speed || 1.25;
+      } else {
+        const anchor = n.schedule ? n.schedule.anchors[activity] : null;
+        const center = anchor || n.home;
+        const wr = n.schedule ? scheduleWanderRadius(n, activity)
+          : (n.wanderRadius ?? 2); // 실내 NPC는 0~0.8로 제자리를 지킨다
+        const distAnchor = Math.hypot(center.x - n.pos.x, center.z - n.pos.z);
+        if (distAnchor > Math.max(1.4, wr * 0.6)) {
+          // 통근: 앵커까지 이동 (원거리 추상은 아래 이동 처리에서)
+          dest = { x: center.x, z: center.z };
+          n.scheduleCommute = true;
+          speed = Math.max(n.speed || 0, 1.55);
+        } else {
+          n.scheduleCommute = false;
+          n.wanderT -= npcDt;
+          if (n.wanderT <= 0) {
+            n.wanderT = 3 + Math.random() * 4;
+            n.target = new THREE.Vector3(
+              center.x + (Math.random() - .5) * 2 * wr, center.y ?? n.home.y,
+              center.z + (Math.random() - .5) * 1.5 * wr);
+          }
+          dest = wr === 0 ? null : n.target;
+          speed = n.speed || 0.9;
+        }
+      }
     }
     if (dest) {
       if (n.fleeT > 0) { // 도망은 직선으로 (길 찾으며 도망치면 어색하다)
@@ -251,8 +295,23 @@ export function step(dt) {
           n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
         }
         n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+      } else if (n.scheduleCommute && distP > 85) {
+        // 원거리 추상 처리: 메시가 보이지 않는 거리에서는 직선으로 진행해
+        // 인구 구성이 실제로 바뀌게 한다 (사라졌다 나타나는 게 아니다).
+        const d = new THREE.Vector3(dest.x - n.pos.x, 0, dest.z - n.pos.z);
+        const len = d.length();
+        if (len > 0.05) {
+          const stepLen = Math.min(len, speed * npcDt);
+          n.pos.x += d.x / len * stepLen;
+          n.pos.z += d.z / len * stepLen;
+          n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
+          n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+        }
+        n.path = null;
       } else {
-        moveNpcToward(n, dest.x, dest.z, speed, npcDt); // 벽을 돌아 배회/동선
+        // 통근은 보이는 거리(85m)까지 A*로 벽·문을 돌아간다
+        moveNpcToward(n, dest.x, dest.z, speed, npcDt,
+          n.scheduleCommute ? { abstractBeyond: 85 } : undefined);
       }
     }
     n.mesh.group.position.copy(n.pos);

@@ -31,6 +31,8 @@ export interface PlayerState {
   reputation: Reputation;
   wanted: Wanted;
   gold: number;
+  inventory: Record<string, number>; // 소지품 itemId->개수 (core/economy.ts)
+  martial: import("./martial.ts").MartialState; // 무공 성장 (core/martial.ts)
   downed: boolean;            // 행동불능(중상). 부활이 아니다 (docs/death-and-revenge.md)
   internalInjuryTicks: number; // 내상 남은 틱 (이동/공격 저하)
   accusationCount: number;     // 누적 지목 횟수 (반복 지목 시 소명 회복량 감소)
@@ -193,6 +195,9 @@ export type Command =
   | { type: "SET_MEDITATION"; active: boolean }         // 운기조식 시작/종료
   | { type: "SET_TIME_SCALE"; scale: number }           // 배속 설정 (검증용/서버 동기화)
   | { type: "BUY_MEAL"; kind: "meal" | "wine" }         // 객잔 식사/술
+  | { type: "BUY_ITEM"; itemId: string }                // 상점 구매 (economy.ts)
+  | { type: "SELL_ITEM"; itemId: string }               // 상점 판매
+  | { type: "USE_ITEM"; itemId: string }                // 소모품 사용
   | { type: "ACCEPT_QUEST"; kind: QuestKind }           // 객잔 의뢰 수주
   | { type: "ABANDON_QUEST"; kind: QuestKind }          // 의뢰 포기 (신용 하락)
   | { type: "OPEN_PARCEL" }                             // 배달 보따리 열기 (신용 하락)

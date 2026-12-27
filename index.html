@@ -82,6 +82,12 @@
     border-radius:8px; padding:6px 10px; font-size:12.5px; font-weight:700; cursor:pointer; }
   #menuOverlay { position:fixed; inset:0; z-index:25; background:rgba(12,10,6,.55);
     display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:20px; }
+  #menuBtns { max-height:72vh; overflow-y:auto; padding:2px; }
+  #inventoryPanel { margin-top:7px; border-top:1px solid rgba(245,234,210,.25); padding-top:7px; }
+  .invRow { display:flex; align-items:center; gap:6px; margin-top:4px; }
+  .invRow .invName { flex:1; }
+  .invUseBtn { background:rgba(180,60,40,.75); color:#fff; border:1px solid rgba(255,233,184,.6);
+    border-radius:7px; padding:3px 9px; font-size:12px; font-weight:700; cursor:pointer; }
   #menuTitle { color:#ffd75e; font-size:19px; font-weight:700; text-align:center; max-width:88vw; line-height:1.5; }
   .menuBtn { width:min(400px,88vw); padding:12px 16px; border-radius:12px; cursor:pointer;
     background:rgba(20,16,10,.85); border:2px solid rgba(255,233,184,.55); color:#ffe9b8;
@@ -150,7 +156,7 @@
   .mapBtn:disabled { background:rgba(90,90,90,.7); color:#ccc; cursor:default; }
   .mapBtn.ghost { background:rgba(20,16,10,.8); color:#ffe9b8; }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612271324"></script>
+<script src="src/game/vendor/three.min.js?v=202612271421"></script>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -167,6 +173,7 @@
   <span class="chip" title="금화">💰 <span id="gold">0</span></span>
   <span class="chip" title="평판">🏮 <span id="standing">15</span></span>
   <span class="chip" title="신용">🤝 <span id="credit">20</span></span>
+  <button class="chip" id="btnBag" title="소지품 (I)">🎒</button>
   <button class="chip" id="btnDetail" title="상세 정보">☰</button>
 </div>
 <div id="detailPanel">
@@ -174,6 +181,12 @@
   <div id="ledgerLine">은원 장부: 은혜 0 · 원한 0</div>
   <div>소문 아는 이 <span id="rumorCount">0</span>명 <span id="disguiseState"></span></div>
   <div id="statusLine" style="color:#a8d8a8"></div>
+  <div id="inventoryPanel"><b>🎒 소지품</b> <span style="color:#d8c9a8">(상점 NPC에게 사고팔 수 있다)</span>
+    <div id="inventoryList"></div>
+  </div>
+  <div id="martialPanel" style="margin-top:7px;border-top:1px solid rgba(245,234,210,.25);padding-top:7px"><b>🥋 무공</b> <span style="color:#d8c9a8">(운기·실전·경공으로 수련)</span>
+    <div id="martialList"></div>
+  </div>
   <div id="speedPanel">배속
     <button class="speedBtn" data-scale="1">1x</button>
     <button class="speedBtn on" data-scale="6">6x</button>
@@ -189,7 +202,8 @@
   </div>
   <div id="help">
     <b>조작</b> WASD 이동 · 드래그 시점 · Space 경공 대시 · Shift 도약<br>
-    F/클릭 공격 · E 상호작용 · Q 위장 · R 운기 · M 지도<br>
+    F/클릭 공격 · E 상호작용 · Q 위장 · R 운기(수련) · M 지도 · I 소지품<br>
+    무공은 비급·스승·기연으로 익히고 운기·실전·경공으로 경지를 올린다.<br>
     하루는 실제 4시간(6배속). 지도는 위치 확인용, 이동은 직접 걸어서.<br>
     거점 경계를 나가면 야외 길이 이어지고, 역참에서 말을 빌리면 빠르다.
   </div>
@@ -251,6 +265,6 @@
   <div class="tbtn" id="btnMap">지도</div>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612271324"></script>
+<script type="module" src="src/game/main.js?v=202612271421"></script>
 </body>
 </html>

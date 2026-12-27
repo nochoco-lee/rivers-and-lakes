@@ -1,10 +1,10 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271324";
-import { canvas } from "./scene.js?v=202612271324";
-import { closeMap, openMap } from "./map.js?v=202612271324";
-import { $ } from "./dom.js?v=202612271324";
-import { toast } from "./ui.js?v=202612271324";
+import { S } from "./state.js?v=202612271421";
+import { canvas } from "./scene.js?v=202612271421";
+import { closeMap, openMap } from "./map.js?v=202612271421";
+import { $ } from "./dom.js?v=202612271421";
+import { toast } from "./ui.js?v=202612271421";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, interact: false, disguise: false, meditate: false };
@@ -21,6 +21,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyQ") input.disguise = true;
   if (e.code === "KeyR") input.meditate = true;
   if (e.code === "KeyM") { if (S.mapOpen) closeMap(); else openMap(); }
+  if (e.code === "KeyI") $("detailPanel").classList.toggle("open"); // 소지품 패널
 });
 addEventListener("keyup", (e) => keys[e.code] = false);
 

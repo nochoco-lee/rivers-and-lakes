@@ -55,6 +55,19 @@ export const PERSONALITY_ARCHETYPES: Record<string, Personality> = {
   master:    { bravery: 0.80, timidity: 0.10, loyalty: 0.50, greed: 0.10, honor: 0.80, vengefulness: 0.30, caution: 0.60 },
 };
 
+/** 진영 성향. 정파는 뭉치고, 사파는 흩어지고, 마교는 강자지존이다. */
+export type NpcFaction = "jeongpa" | "sapa" | "magyo" | "neutral";
+export const FACTION_PERSONALITY_MODIFIERS: Record<NpcFaction, Partial<Personality>> = {
+  // 정파: 질 것 같아도 의리로 뭉쳐 끝까지 싸운다
+  jeongpa: { bravery: 0.08, timidity: -0.12, loyalty: 0.18, honor: 0.10, greed: -0.05 },
+  // 사파: 의리가 얕아 몇 명 당하면 흩어진다 (개인차 지터가 독한 녀석을 남긴다)
+  sapa: { bravery: -0.04, timidity: 0.10, loyalty: -0.18, greed: 0.10, honor: -0.12, vengefulness: 0.08 },
+  // 마교: 강자지존. 용맹하지만 충성은 약하고 원한은 깊다.
+  // 강하면 끝까지, 약하면 도망/항복은 magyoDominance 특징이 만든다.
+  magyo: { bravery: 0.12, timidity: -0.06, loyalty: -0.10, honor: -0.08, vengefulness: 0.14, caution: -0.08 },
+  neutral: {},
+};
+
 const clamp01 = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : 0));
@@ -77,12 +90,14 @@ export function personalityFor(
   seedKey: string,
   roleOrJob: string,
   overrides: Partial<Personality> = {},
+  faction: NpcFaction = "neutral",
 ): Personality {
   const base = PERSONALITY_ARCHETYPES[roleOrJob] ?? PERSONALITY_ARCHETYPES.commoner;
+  const mod = FACTION_PERSONALITY_MODIFIERS[faction] ?? {};
   const out = {} as Personality;
   PERSONALITY_TRAITS.forEach((trait, i) => {
     const jitter = (hash01(`${seedKey}:${roleOrJob}`, i + 1) - 0.5) * 0.36;
-    out[trait] = clamp01(overrides[trait] ?? base[trait] + jitter);
+    out[trait] = clamp01(overrides[trait] ?? base[trait] + (mod[trait] ?? 0) + jitter);
   });
   return out;
 }
@@ -152,6 +167,7 @@ export interface Perception {
   noncombatant?: boolean;     // 싸울 줄 모르는 평민인가
   disguised?: boolean;        // 상대가 위장 중이라 정체를 모르는가
   witnessed?: boolean;        // 보는 눈이 있는가 (소문이 퍼지는 상황)
+  faction?: NpcFaction;       // 내 진영 성향 (정파 결속/사파 흩어짐/마교 강자지존)
 }
 
 /** 전력 추상 수치: 체력 풀과 한 방 위력을 섞는다. 게임/코어 공용. */
@@ -201,6 +217,9 @@ export interface BehaviorFeatures {
   close: number;           // 상대가 가까울수록 1
   minorOffense: number;    // 경미한 범죄/침입 0~1 (경고가 먼저인 상황)
   activeThreat: number;    // 이미 공격이 오가는 상황인가 0/1
+  factionResolve: number;  // 정파 결속: 질수록·동료가 쓰러질수록 뭉친다 0~1
+  factionScatter: number;  // 사파 흩어짐: 동료가 당하면 도망 쪽으로 기운다 0~1
+  magyoDominance: number;  // 마교 강자지존: 내가 강하면 +, 약하면 - (-1~1)
 }
 
 export function behaviorFeatures(p: Perception): BehaviorFeatures {
@@ -210,11 +229,14 @@ export function behaviorFeatures(p: Perception): BehaviorFeatures {
   const allyCount = Math.max(0, p.allyCount ?? 0);
   const enemyCount = Math.max(1, p.enemyCount ?? 1);
   const allyTotal = Math.max(0, p.allyTotalCount ?? allyCount);
+  const powerAdvantage = clamp(Math.log2((self + ally) / threat) / 2, -1, 1);
+  const allyDown = allyTotal > 0 ? clamp01((p.allyDownCount ?? 0) / allyTotal) : 0;
+  const losing = Math.max(0, -powerAdvantage);
   return {
-    powerAdvantage: clamp(Math.log2((self + ally) / threat) / 2, -1, 1),
+    powerAdvantage,
     outnumbered: clamp((enemyCount - allyCount - 1) / 3, 0, 1),
     wounded: 1 - clamp01(p.hpRatio ?? 1),
-    allyDown: allyTotal > 0 ? clamp01((p.allyDownCount ?? 0) / allyTotal) : 0,
+    allyDown,
     duty: clamp01(p.duty ?? 0),
     bloodEnemy: p.bloodEnemy ? 1 : 0,
     homeGround: p.homeGround ? 1 : 0,
@@ -235,6 +257,12 @@ export function behaviorFeatures(p: Perception): BehaviorFeatures {
       ? 1 - clamp01(p.crimeSeverity ?? 0) : 0,
     activeThreat: ["attacked", "combat", "escort_threat", "revenge_due"]
       .includes(p.context) ? 1 : 0,
+    factionResolve: p.faction === "jeongpa"
+      ? clamp01(allyDown * 0.7 + losing * 0.6) : 0,
+    // 사파 흩어짐은 열세일 때 폭발한다. 이기고 있으면 동료가 쓰러져도 버틴다.
+    factionScatter: p.faction === "sapa"
+      ? clamp01(allyDown * (0.1 + 0.8 * losing) + losing * 0.5) : 0,
+    magyoDominance: p.faction === "magyo" ? powerAdvantage : 0,
   };
 }
 
@@ -271,6 +299,7 @@ export const BEHAVIOR_RULES: readonly BehaviorRule[] = [
       grudge: 1.2, gratitude: -1.4, feared: -0.5, respected: -0.4,
       terrainAdvantage: 0.5, noncombatant: -2.4, disguised: -2.4, close: 0.3,
       minorOffense: -1.7, activeThreat: 0.6,
+      factionResolve: 1.1, factionScatter: -0.85, magyoDominance: 0.9,
     },
     traitWeights: { bravery: 1.3, timidity: -1.2, loyalty: 0.8, honor: 0.7, vengefulness: 0.6, caution: -0.4 },
   },
@@ -283,6 +312,7 @@ export const BEHAVIOR_RULES: readonly BehaviorRule[] = [
       duty: -1.3, bloodEnemy: -0.6, homeGround: -0.5, grudge: -0.5,
       feared: 0.9, escapeChance: 2.3, terrainAdvantage: -0.4,
       noncombatant: 1.6, close: 0.2,
+      factionResolve: -1.2, factionScatter: 1.15, magyoDominance: -1.0,
     },
     traitWeights: { bravery: -1.0, timidity: 1.5, loyalty: -1.1, honor: -0.7, caution: 0.4 },
   },
@@ -294,6 +324,7 @@ export const BEHAVIOR_RULES: readonly BehaviorRule[] = [
       powerAdvantage: -1.6, outnumbered: 0.7, wounded: 2.2, allyDown: 1.5,
       duty: -0.9, bloodEnemy: -1.2, escapeChance: -2.1, feared: -0.6,
       respected: 0.7, noncombatant: 0.6,
+      factionResolve: -0.9, factionScatter: 0.7, magyoDominance: -0.9,
     },
     traitWeights: { bravery: -0.9, timidity: 1.1, loyalty: -0.6, honor: -1.0, caution: 0.5 },
     // 멀쩡하고 유리한데 항복하지는 않는다. 다쳤거나 동료가 쓰러졌거나 크게 밀릴 때만.
@@ -306,7 +337,7 @@ export const BEHAVIOR_RULES: readonly BehaviorRule[] = [
     weights: {
       powerAdvantage: -0.5, wounded: 0.5, allyDown: 0.5, bloodEnemy: -1.8,
       negotiationValue: 2.2, credit: 0.9, gratitude: 0.8, grudge: -0.9,
-      feared: -0.3, respected: 0.4,
+      feared: -0.3, respected: 0.4, factionScatter: 0.4,
     },
     traitWeights: { greed: 1.4, bravery: -0.3, timidity: 0.4, honor: -0.4, caution: 0.5 },
     gates: [{ feature: "negotiationValue", min: 0.35 }],
@@ -318,6 +349,7 @@ export const BEHAVIOR_RULES: readonly BehaviorRule[] = [
     weights: {
       powerAdvantage: 1.2, wounded: -1.0, allyDown: -0.9, feared: -0.8,
       negotiationValue: -0.8, credit: -1.0, terrainAdvantage: 0.4,
+      magyoDominance: 0.6, factionScatter: -0.5,
     },
     traitWeights: { greed: 1.2, bravery: 0.6, timidity: -0.8, honor: -0.5 },
   },
@@ -351,7 +383,7 @@ export const BEHAVIOR_RULES: readonly BehaviorRule[] = [
     weights: {
       powerAdvantage: -0.9, outnumbered: 0.8, wounded: 0.5, allyDown: 0.6,
       duty: 0.9, homeGround: 1.0, crimeSeverity: 1.0, noncombatant: 0.8,
-      witnessed: 0.5,
+      witnessed: 0.5, factionResolve: 0.6,
     },
     traitWeights: { caution: 0.8, timidity: 0.6, loyalty: 0.5, bravery: -0.5 },
     // 부를 곳(본거지·동료·보는 눈)이 있어야 한다.
@@ -465,7 +497,8 @@ export function decideBehavior(
  * 우두머리 성격, 도망칠 곳, 상대 악명이 함께 정한다.
  */
 export function decideGroupBehavior(
-  members: { personality: Personality; power: number; down?: boolean }[],
+  members: { personality: Personality; power: number; down?: boolean;
+    faction?: NpcFaction }[],
   perception: Perception,
   opts: DecideOptions & { leaderIndex?: number } = {},
 ): BehaviorDecision {
@@ -489,6 +522,9 @@ export function decideGroupBehavior(
     (members.length ? alive.length / members.length : 1);
   return decideBehavior({
     ...perception,
+    faction: perception.faction ??
+      members[opts.leaderIndex ?? 0]?.faction ??
+      members.find((m) => m.faction)?.faction,
     selfPower: perception.selfPower ?? selfPower,
     allyCount: perception.allyCount ?? Math.max(0, alive.length - 1),
     allyDownCount: perception.allyDownCount ?? (members.length - alive.length),

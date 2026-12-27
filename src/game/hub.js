@@ -1,11 +1,12 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271324";
-import { box, cyl, label, mat, registerLantern } from "./scene.js?v=202612271324";
-import { texturedMat } from "./textures.js?v=202612271324";
-import { AssetManager } from "./assets.js?v=202612271324";
-import { addCollider, addPlatform } from "./physics.js?v=202612271324";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271324";
+import { M, S } from "./state.js?v=202612271421";
+import { box, cyl, label, mat, registerLantern } from "./scene.js?v=202612271421";
+import { texturedMat } from "./textures.js?v=202612271421";
+import { AssetManager } from "./assets.js?v=202612271421";
+import { addCollider, addPlatform } from "./physics.js?v=202612271421";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271421";
+import { assignSchedules } from "./schedule.js?v=202612271421";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {
@@ -130,6 +131,7 @@ export function buildInnVillage() {
   M.brother = makeNpc("brother", "복수자", 0, 24, 0x6a2a2a, "내 형제의 원한을 갚겠다!", "revenge");
   M.brother.maxHp = 80; if (!S.npcPersist.brother) M.brother.hp = 80; M.brother.active = false; M.brother.mesh.group.visible = false;
 
+  assignSchedules(S.npcs, null); // 시간대 일과 (레이아웃 폴백 경로)
   // 거점을 떠났다 돌아와도 객잔 상태(탁자/상자/도적 이벤트/협객 상태)는 유지된다
   const ip = S.innPersist;
   if (ip) {

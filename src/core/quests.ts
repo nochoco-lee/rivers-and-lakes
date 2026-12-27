@@ -7,6 +7,8 @@
 // 렌더링 라이브러리 import 금지 (docs/conventions.md).
 import type { WorldState } from "./types.ts";
 import { addLedger, clampStanding } from "./systems.ts";
+import { addItem } from "./economy.ts";
+import { questGiverAvailable } from "./schedule.ts";
 
 export type QuestStageType = "talk" | "collect" | "defeat" | "reach";
 export interface QuestStageDef {
@@ -37,6 +39,7 @@ export interface QuestRewardDef {
   gratitude?: number; // 의뢰인이 플레이어에게 지는 은혜
   grudge?: number;    // 의뢰인이 플레이어에게 품는 원한 (뒷거래 등)
   reason?: string;    // 은원 장부 사유
+  items?: { item: string; count: number }[]; // 아이템 보상 (인벤토리로)
 }
 export interface QuestDef {
   id: string;
@@ -139,7 +142,7 @@ export function advanceQuest(
   return "advanced";
 }
 
-/** 완료 보상 적용: 금화·평판·신용·은원. 반환: 실제 받은 금화. */
+/** 완료 보상 적용: 금화·평판·신용·은원·아이템. 반환: 실제 받은 금화. */
 export function applyQuestReward(state: WorldState, def: QuestDef, prog: QuestProgress): number {
   const p = state.player, r = def.reward || {};
   let gold = r.gold || 0;
@@ -152,6 +155,7 @@ export function applyQuestReward(state: WorldState, def: QuestDef, prog: QuestPr
   if (r.grudge) addLedger(state, def.giver, p.id, "grudge", r.grudge, reason);
   if (prog.opened && def.openable)
     addLedger(state, def.giver, p.id, "grudge", 10, "맡긴 물건이 열려 있었다");
+  for (const ri of r.items || []) p.inventory = addItem(p.inventory || {}, ri.item, ri.count);
   return gold;
 }
 
@@ -204,7 +208,9 @@ export interface QuestTemplate {
   giver: NpcMatch;
   stages: QuestStageSpec[];
   reward: { goldRange: [number, number]; standing?: number; credit?: number;
-    gratitude?: number; grudge?: number; reason?: string };
+    gratitude?: number; grudge?: number; reason?: string;
+    /** 확률로 섞이는 아이템 보상 (인스턴스 생성 시 결정적 주사위) */
+    rewardItems?: { item: string; count: number; chance: number }[] };
   chance: number;       // 구간마다 등장 확률 0..1
   cooldownDays: number; // 완료/포기 후 같은 거점에서 다시 나오기까지
   conditions?: {
@@ -331,6 +337,9 @@ export function instantiateQuest(
   const item = t.items?.length ? pick(rng, t.items) : "물건";
   const place = t.places?.length ? pick(rng, t.places) : "거점 밖 길목";
   const gold = rangeInt(rng, t.reward.goldRange);
+  const rewardItems = (t.reward.rewardItems || [])
+    .filter((ri) => rng() < ri.chance)
+    .map((ri) => ({ item: ri.item, count: ri.count }));
   // 장거리 목적지 먼저 확정 (제목/설명 치환용)
   let dest: QuestHubInfo | null = null, destNpc: QuestNpcInfo | null = null;
   const deliverSpec = t.stages.find((s) => s.kind === "deliver_dest");
@@ -404,7 +413,8 @@ export function instantiateQuest(
     giver: giver.id, giverName: giver.name, stages,
     reward: { gold, standing: t.reward.standing, credit: t.reward.credit,
       gratitude: t.reward.gratitude, grudge: t.reward.grudge,
-      reason: t.reward.reason },
+      reason: t.reward.reason,
+      ...(rewardItems.length ? { items: rewardItems } : {}) },
     openable: t.openable ? { gold: Math.round(gold * 0.6), creditLoss: 8,
       rewardGold: Math.round(gold * 0.3) } : undefined,
     originHubId: ctx.hub.id, destHubId: dest?.id, cooldownDays: t.cooldownDays,
@@ -425,6 +435,8 @@ export function generateQuestOffers(
     if (!templateConditionsOk(t, ctx)) continue;
     for (const giver of ctx.hub.npcs) {
       if (!npcMatches(giver, t.giver)) continue;
+      // 의뢰인이 집에 있거나 쉬는 중이면 새 의뢰를 내지 않는다 (일과 연동)
+      if (!questGiverAvailable(giver, ctx.gameMin)) continue;
       if (!stageFeasible(t, ctx, giver)) continue;
       const roll = questRng(`${ctx.seed}|${t.id}|${ctx.hub.id}|${giver.id}|${period}`)();
       if (roll < t.chance) candidates.push({ t, giver, score: roll / t.chance });
@@ -473,6 +485,9 @@ export function validateQuestTemplates(data: unknown): string[] {
     const r = t.reward || ({} as QuestTemplate["reward"]);
     if (!r.goldRange || !(r.goldRange[0] > 0) || r.goldRange[1] < r.goldRange[0])
       errors.push(`${at}: reward.goldRange 이상`);
+    for (const ri of r.rewardItems || [])
+      if (!ri.item || !(ri.count >= 1) || !(ri.chance > 0 && ri.chance <= 1))
+        errors.push(`${at}: reward.rewardItems 이상 ${JSON.stringify(ri)}`);
     if (t.scope === "long" && !t.stages?.some((s) => s.kind === "deliver_dest"))
       errors.push(`${at}: 장거리인데 deliver_dest 단계가 없다`);
     if (t.scope === "field" && !t.stages?.some((s) => s.kind.endsWith("_field")))

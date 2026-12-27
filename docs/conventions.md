@@ -113,6 +113,14 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `quests.js` 퀘스트 풀 엔진 (코어 `src/core/quests.ts` 미러, 풀은 `data/quests.json`)
   - `pathfinding.js` A* 길찾기 / `sim.js` 고정 틱 스텝 / `main.js` 루프·시작·지도 조작 배선
   - `save.js` 세이브/이어하기 (검증은 코어 `src/core/save.ts` 미러, localStorage 자동 저장)
+  - `economy.js` 인벤토리·상점 매매 (규칙은 코어 `src/core/economy.ts` 미러,
+    아이템 정의는 `data/items.json`, 설계 `docs/economy.md`)
+  - `martial.js` 무공 성장 (규칙은 코어 `src/core/martial.ts` 미러,
+    무공 정의는 `data/martial-arts.json`, 설계 `docs/martial-growth.md`)
+  - `behavior.js` NPC 유틸리티 AI (규칙은 코어 `src/core/behavior.ts` 미러,
+    설계 `docs/npc-behavior.md`)
+  - `schedule.js` NPC 시간대 일과·상점 영업 시간 (규칙은 코어
+    `src/core/schedule.ts` 미러, 설계 `docs/npc-schedule.md`)
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
   - 모듈 간 공유는 명시적 import/export로만 한다. 전역 변수 새로 만들지 않는다.
@@ -134,6 +142,14 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
 - 퀘스트 종류는 거점 레이아웃이 아니라 `data/quests.json` 풀 템플릿에 둔다.
   가용 의뢰는 시점 구간·조건·확률·쿨다운으로 생성하고(docs/quests.md),
   풀을 고치면 `node tools/embed-quests.mjs`로 내장 폴백을 동기화한다.
+- 아이템 정의는 `data/items.json`에 둔다. 고치면
+  `node tools/embed-items.mjs`로 내장 폴백을 동기화한다. 가격·거래 규칙은
+  코어 `src/core/economy.ts`와 게임 미러를 함께 고친다.
+- 무공 정의는 `data/martial-arts.json`에 둔다. 고치면
+  `node tools/embed-martial.mjs`로 내장 폴백을 동기화한다. 경지·수련·
+  스승 규칙은 코어 `src/core/martial.ts`와 게임 미러를 함께 고친다.
+  비급 아이템(`manual_*`)은 items.json에 있고 무공의 `manualItem`과
+  서로를 가리킨다.
 
 ## 캐시 무효화
 - Pages 배포 후 브라우저 캐시로 옛 모듈이 남는 문제가 있었다(2026-12-27). 배포할 때마다 index.html의 스크립트와 src/game/*.js의 import 경로에 붙은 `?v=YYYYMMDDHHMM` 버전을 일괄 갱신한다.

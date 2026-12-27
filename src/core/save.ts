@@ -31,6 +31,8 @@ export interface GameSaveData {
     injuryT: number;
     satietyUntil: number;
     drunkUntil: number;
+    /** 검 벼리기/숫돌 임시 공격력 버프 종료 게임 분. 구버전 세이브에는 없을 수 있다. */
+    weaponBuffUntil?: number;
   };
   wilderness: {
     originId: string | null;
@@ -58,6 +60,10 @@ export interface GameSaveData {
   eventSeq: number;
   sectGrudges: Record<string, number>;
   factionGrudges: Record<string, number>;
+  /** 소지품 itemId->개수. 구버전 세이브에는 없을 수 있다 (없으면 빈 인벤토리). */
+  inventory?: Record<string, number>;
+  /** 무공 성장 상태 (core/martial.ts MartialState). 구버전에는 없을 수 있다. */
+  martial?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -86,6 +92,8 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
       "heat", "accusationCount", "injuryT", "satietyUntil", "drunkUntil"] as const)
       if (!isNum(p[k])) errors.push(`player.${k}가 숫자가 아니다`);
     if (typeof p.disguised !== "boolean") errors.push("player.disguised가 불리언이 아니다");
+    if (p.weaponBuffUntil !== undefined && !isNum(p.weaponBuffUntil))
+      errors.push("player.weaponBuffUntil가 숫자가 아니다");
   }
   if (data.wilderness !== null && data.wilderness !== undefined) {
     const w = data.wilderness;
@@ -102,6 +110,30 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
   for (const k of ["quests", "cityQuests", "questCooldowns", "npcPersist",
     "sectGrudges", "factionGrudges"] as const)
     if (!isObj(data[k])) errors.push(`${k}가 객체가 아니다`);
+  // 인벤토리는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 모르는 아이템 id는 적용 시점에 걸러 낸다 (아이템 데이터 변경 허용).
+  if (data.inventory !== undefined) {
+    if (!isObj(data.inventory)) errors.push("inventory가 객체가 아니다");
+    else for (const [id, n] of Object.entries(data.inventory))
+      if (!isNum(n) || n < 0) errors.push(`inventory.${id} 개수가 올바르지 않다`);
+  }
+  // 무공 성장은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 모르는 무공 id·숙련도는 적용 시점에 걸러 낸다 (martial sanitizeMartial).
+  if (data.martial !== undefined) {
+    if (!isObj(data.martial)) errors.push("martial이 객체가 아니다");
+    else {
+      const m = data.martial as { learned?: unknown; focus?: unknown };
+      if (m.learned !== undefined && !isObj(m.learned))
+        errors.push("martial.learned가 객체가 아니다");
+      else if (isObj(m.learned))
+        for (const [id, entry] of Object.entries(m.learned)) {
+          const xp = isObj(entry) ? entry.xp : undefined;
+          if (!isNum(xp) || xp < 0) errors.push(`martial.learned.${id}.xp가 올바르지 않다`);
+        }
+      if (m.focus !== undefined && m.focus !== null && typeof m.focus !== "string")
+        errors.push("martial.focus가 올바르지 않다");
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 

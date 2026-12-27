@@ -1,13 +1,14 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271324";
-import { M, S } from "./state.js?v=202612271324";
-import { box, cyl, label, mat, waterMat } from "./scene.js?v=202612271324";
-import { AssetManager } from "./assets.js?v=202612271324";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders } from "./physics.js?v=202612271324";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271324";
-import { buildInnVillage } from "./hub.js?v=202612271324";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271324";
+import { hubLayoutOf } from "./data.js?v=202612271421";
+import { M, S } from "./state.js?v=202612271421";
+import { box, cyl, label, mat, waterMat } from "./scene.js?v=202612271421";
+import { AssetManager } from "./assets.js?v=202612271421";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders } from "./physics.js?v=202612271421";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271421";
+import { buildInnVillage } from "./hub.js?v=202612271421";
+import { assignSchedules } from "./schedule.js?v=202612271421";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271421";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -480,6 +481,7 @@ export function buildHubFromLayout(loc, layout) {
       if (def.inactive) { M.brother.active = false; M.brother.mesh.group.visible = false; }
     }
   }
+  assignSchedules(S.npcs, layout); // 시간대 일과 앵커 + 현재 시간대 위치 배치
   S.bounds = { ...layout.bounds };
   // 거점을 떠났다 돌아와도 객잔 상태 유지 (기존 동작)
   if (loc.id === "inn_village" && S.innPersist) {

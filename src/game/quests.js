@@ -4,13 +4,15 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612271324";
-import { M, S, checkTitleChange } from "./state.js?v=202612271324";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271324";
-import { addLedger } from "./systems.js?v=202612271324";
-import { toast } from "./ui.js?v=202612271324";
-import { makeNpc } from "./characters.js?v=202612271324";
-import { box, label } from "./scene.js?v=202612271324";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612271421";
+import { M, S, checkTitleChange } from "./state.js?v=202612271421";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612271421";
+import { addLedger } from "./systems.js?v=202612271421";
+import { toast } from "./ui.js?v=202612271421";
+import { makeNpc } from "./characters.js?v=202612271421";
+import { grantItem, itemDefById } from "./economy.js?v=202612271421";
+import { questGiverAvailable } from "./schedule.js?v=202612271421";
+import { box, label } from "./scene.js?v=202612271421";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -131,6 +133,9 @@ export function instantiateQuest(t, ctx, giver, period) {
   const item = t.items?.length ? pick(rng, t.items) : "물건";
   const place = t.places?.length ? pick(rng, t.places) : "거점 밖 길목";
   const gold = rangeInt(rng, t.reward.goldRange);
+  const rewardItems = (t.reward.rewardItems || [])
+    .filter((ri) => rng() < ri.chance)
+    .map((ri) => ({ item: ri.item, count: ri.count }));
   let dest = null, destNpc = null;
   const deliverSpec = t.stages.find((s) => s.kind === "deliver_dest");
   if (deliverSpec) {
@@ -196,7 +201,8 @@ export function instantiateQuest(t, ctx, giver, period) {
     title: fill(pick(rng, t.titles), vars), desc: fill(pick(rng, t.descs), vars),
     giver: giver.id, giverName: giver.name, stages,
     reward: { gold, standing: t.reward.standing, credit: t.reward.credit,
-      gratitude: t.reward.gratitude, grudge: t.reward.grudge, reason: t.reward.reason },
+      gratitude: t.reward.gratitude, grudge: t.reward.grudge, reason: t.reward.reason,
+      ...(rewardItems.length ? { items: rewardItems } : {}) },
     openable: t.openable ? { gold: Math.round(gold * 0.6), creditLoss: 8,
       rewardGold: Math.round(gold * 0.3) } : undefined,
     originHubId: ctx.hub.id, destHubId: dest?.id, cooldownDays: t.cooldownDays,
@@ -211,6 +217,7 @@ export function generateQuestOffers(ctx = questContext()) {
     if (!templateConditionsOk(t, ctx)) continue;
     for (const giver of ctx.hub.npcs) {
       if (!npcMatches(giver, t.giver)) continue;
+      if (!questGiverAvailable(giver, ctx.gameMin)) continue; // 일과 연동
       if (!stageFeasible(t, ctx, giver)) continue;
       const roll = questRng(`${ctx.seed}|${t.id}|${ctx.hub.id}|${giver.id}|${period}`)();
       if (roll < t.chance) candidates.push({ t, giver, score: roll / t.chance });
@@ -285,6 +292,11 @@ function applyReward(def, prog) {
     addLedger(def.giver, "player", "grudge", 10, "맡긴 물건이 열려 있었다");
   const parts = [];
   if (gold) parts.push(`${gold}냥`);
+  for (const ri of r.items || []) {
+    if (!grantItem(ri.item, ri.count)) continue;
+    const def = itemDefById(ri.item);
+    parts.push(`${def.icon} ${def.name} ${ri.count}개`);
+  }
   if (r.standing) parts.push(`평판 ${r.standing > 0 ? "+" : ""}${r.standing}`);
   if (r.credit) parts.push(`신용 ${r.credit > 0 ? "+" : ""}${r.credit}`);
   toast(`✅ 의뢰 완료: ${def.title}${parts.length ? ` (${parts.join(" · ")})` : ""}`, 3800);

@@ -1,18 +1,20 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271324";
-import { M, S } from "./state.js?v=202612271324";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271324";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271324";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271324";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271324";
-import { $ } from "./dom.js?v=202612271324";
-import { toast, updateHud } from "./ui.js?v=202612271324";
-import { camPitch, camYaw } from "./input.js?v=202612271324";
-import { step } from "./sim.js?v=202612271324";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271324";
-import { restoreWilderness } from "./wilderness.js?v=202612271324";
-import { locationById } from "./map.js?v=202612271324";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271421";
+import { M, S } from "./state.js?v=202612271421";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271421";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271421";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271421";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271421";
+import { $ } from "./dom.js?v=202612271421";
+import { toast, updateHud } from "./ui.js?v=202612271421";
+import { camPitch, camYaw } from "./input.js?v=202612271421";
+import { step } from "./sim.js?v=202612271421";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271421";
+import { restoreWilderness } from "./wilderness.js?v=202612271421";
+import { locationById } from "./map.js?v=202612271421";
+import { resetInventory } from "./economy.js?v=202612271421";
+import { resetMartial } from "./martial.js?v=202612271421";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -222,6 +224,8 @@ document.querySelectorAll(".factionBtn[data-faction]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const f = btn.dataset.faction, st = FACTION_START[f], p = S.player;
     S.faction = f;
+    resetInventory(); // 새 게임은 기본 채비(건량·금창약)부터
+    resetMartial(); // 무공 성장도 처음부터 (영구 수치 초기화)
     p.standing = st.standing; p.credit = st.credit;
     M.lastTitle = titleFor(p.standing);
     const startLoc = { jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "hangzhou" }[f];

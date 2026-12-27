@@ -2,7 +2,8 @@
 // 설계: docs/npc-behavior.md. 상황 인식 → 특징 벡터 → 선언적 규칙(BEHAVIOR_RULES)
 // → 유틸리티 점수 → 행동. "한 명 쓰러지면 도망" 같은 하드코딩을 여기로 모았다.
 // 규칙 표/성격 원형은 코어와 같아야 하며, 하네스가 코어와 결정 패리티를 검사한다.
-import { S } from "./state.js?v=202612271324";
+import { S } from "./state.js?v=202612271421";
+import { WORLD_LOCATIONS } from "./data.js?v=202612271421";
 
 export const PERSONALITY_TRAITS = [
   "bravery", "timidity", "loyalty", "greed", "honor", "vengefulness", "caution",
@@ -31,6 +32,13 @@ export const BEHAVIOR_ACTION_NAME = {
   prepare_revenge: "복수 준비", ignore: "무시",
 };
 
+// 진영 성향 (코어 FACTION_PERSONALITY_MODIFIERS 미러)
+export const FACTION_PERSONALITY_MODIFIERS = {
+  jeongpa: { bravery: 0.08, timidity: -0.12, loyalty: 0.18, honor: 0.10, greed: -0.05 },
+  sapa: { bravery: -0.04, timidity: 0.10, loyalty: -0.18, greed: 0.10, honor: -0.12, vengefulness: 0.08 },
+  magyo: { bravery: 0.12, timidity: -0.06, loyalty: -0.10, honor: -0.08, vengefulness: 0.14, caution: -0.08 },
+  neutral: {},
+};
 const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : 0));
 
@@ -43,12 +51,13 @@ export function hash01(key, salt = 0) {
   return ((h >>> 0) % 100000) / 100000;
 }
 
-export function personalityFor(seedKey, roleOrJob, overrides = {}) {
+export function personalityFor(seedKey, roleOrJob, overrides = {}, faction = "neutral") {
   const base = PERSONALITY_ARCHETYPES[roleOrJob] || PERSONALITY_ARCHETYPES.commoner;
+  const mod = FACTION_PERSONALITY_MODIFIERS[faction] || {};
   const out = {};
   PERSONALITY_TRAITS.forEach((trait, i) => {
     const jitter = (hash01(`${seedKey}:${roleOrJob}`, i + 1) - 0.5) * 0.36;
-    out[trait] = clamp01(overrides[trait] ?? base[trait] + jitter);
+    out[trait] = clamp01(overrides[trait] ?? base[trait] + (mod[trait] ?? 0) + jitter);
   });
   return out;
 }
@@ -69,11 +78,14 @@ export function behaviorFeatures(p) {
   const allyCount = Math.max(0, p.allyCount ?? 0);
   const enemyCount = Math.max(1, p.enemyCount ?? 1);
   const allyTotal = Math.max(0, p.allyTotalCount ?? allyCount);
+  const powerAdvantage = clamp(Math.log2((self + ally) / threat) / 2, -1, 1);
+  const allyDown = allyTotal > 0 ? clamp01((p.allyDownCount ?? 0) / allyTotal) : 0;
+  const losing = Math.max(0, -powerAdvantage);
   return {
-    powerAdvantage: clamp(Math.log2((self + ally) / threat) / 2, -1, 1),
+    powerAdvantage,
     outnumbered: clamp((enemyCount - allyCount - 1) / 3, 0, 1),
     wounded: 1 - clamp01(p.hpRatio ?? 1),
-    allyDown: allyTotal > 0 ? clamp01((p.allyDownCount ?? 0) / allyTotal) : 0,
+    allyDown,
     duty: clamp01(p.duty ?? 0),
     bloodEnemy: p.bloodEnemy ? 1 : 0,
     homeGround: p.homeGround ? 1 : 0,
@@ -94,6 +106,12 @@ export function behaviorFeatures(p) {
       ? 1 - clamp01(p.crimeSeverity ?? 0) : 0,
     activeThreat: ["attacked", "combat", "escort_threat", "revenge_due"]
       .includes(p.context) ? 1 : 0,
+    factionResolve: p.faction === "jeongpa"
+      ? clamp01(allyDown * 0.7 + losing * 0.6) : 0,
+    // 사파 흩어짐은 열세일 때 폭발한다. 이기고 있으면 동료가 쓰러져도 버틴다.
+    factionScatter: p.faction === "sapa"
+      ? clamp01(allyDown * (0.1 + 0.8 * losing) + losing * 0.5) : 0,
+    magyoDominance: p.faction === "magyo" ? powerAdvantage : 0,
   };
 }
 
@@ -110,6 +128,7 @@ export const BEHAVIOR_RULES = [
       grudge: 1.2, gratitude: -1.4, feared: -0.5, respected: -0.4,
       terrainAdvantage: 0.5, noncombatant: -2.4, disguised: -2.4, close: 0.3,
       minorOffense: -1.7, activeThreat: 0.6,
+      factionResolve: 1.1, factionScatter: -0.85, magyoDominance: 0.9,
     },
     traitWeights: { bravery: 1.3, timidity: -1.2, loyalty: 0.8, honor: 0.7, vengefulness: 0.6, caution: -0.4 },
   },
@@ -122,6 +141,7 @@ export const BEHAVIOR_RULES = [
       duty: -1.3, bloodEnemy: -0.6, homeGround: -0.5, grudge: -0.5,
       feared: 0.9, escapeChance: 2.3, terrainAdvantage: -0.4,
       noncombatant: 1.6, close: 0.2,
+      factionResolve: -1.2, factionScatter: 1.15, magyoDominance: -1.0,
     },
     traitWeights: { bravery: -1.0, timidity: 1.5, loyalty: -1.1, honor: -0.7, caution: 0.4 },
   },
@@ -133,6 +153,7 @@ export const BEHAVIOR_RULES = [
       powerAdvantage: -1.6, outnumbered: 0.7, wounded: 2.2, allyDown: 1.5,
       duty: -0.9, bloodEnemy: -1.2, escapeChance: -2.1, feared: -0.6,
       respected: 0.7, noncombatant: 0.6,
+      factionResolve: -0.9, factionScatter: 0.7, magyoDominance: -0.9,
     },
     traitWeights: { bravery: -0.9, timidity: 1.1, loyalty: -0.6, honor: -1.0, caution: 0.5 },
     // 멀쩡하고 유리한데 항복하지는 않는다. 다쳤거나 동료가 쓰러졌거나 크게 밀릴 때만.
@@ -145,7 +166,7 @@ export const BEHAVIOR_RULES = [
     weights: {
       powerAdvantage: -0.5, wounded: 0.5, allyDown: 0.5, bloodEnemy: -1.8,
       negotiationValue: 2.2, credit: 0.9, gratitude: 0.8, grudge: -0.9,
-      feared: -0.3, respected: 0.4,
+      feared: -0.3, respected: 0.4, factionScatter: 0.4,
     },
     traitWeights: { greed: 1.4, bravery: -0.3, timidity: 0.4, honor: -0.4, caution: 0.5 },
     gates: [{ feature: "negotiationValue", min: 0.35 }],
@@ -157,6 +178,7 @@ export const BEHAVIOR_RULES = [
     weights: {
       powerAdvantage: 1.2, wounded: -1.0, allyDown: -0.9, feared: -0.8,
       negotiationValue: -0.8, credit: -1.0, terrainAdvantage: 0.4,
+      magyoDominance: 0.6, factionScatter: -0.5,
     },
     traitWeights: { greed: 1.2, bravery: 0.6, timidity: -0.8, honor: -0.5 },
   },
@@ -190,7 +212,7 @@ export const BEHAVIOR_RULES = [
     weights: {
       powerAdvantage: -0.9, outnumbered: 0.8, wounded: 0.5, allyDown: 0.6,
       duty: 0.9, homeGround: 1.0, crimeSeverity: 1.0, noncombatant: 0.8,
-      witnessed: 0.5,
+      witnessed: 0.5, factionResolve: 0.6,
     },
     traitWeights: { caution: 0.8, timidity: 0.6, loyalty: 0.5, bravery: -0.5 },
     // 부를 곳(본거지·동료·보는 눈)이 있어야 한다.
@@ -279,6 +301,9 @@ export function decideGroupBehavior(members, perception, opts = {}) {
   const hpRatio = perception.hpRatio ?? (members.length ? alive.length / members.length : 1);
   return decideBehavior({
     ...perception,
+    faction: perception.faction ??
+      members[leaderIndex]?.faction ??
+      members.find((m) => m.faction)?.faction,
     selfPower: perception.selfPower ?? selfPower,
     allyCount: perception.allyCount ?? Math.max(0, alive.length - 1),
     allyDownCount: perception.allyDownCount ?? (members.length - alive.length),
@@ -296,12 +321,31 @@ const DUTY_BY_JOB = {
 };
 const DUTY_BY_ROLE = { hero: 0.75, martial: 0.7, sapa: 0.4, bandit: 0.3, revenge: 0.6 };
 
+/**
+ * NPC 진영 성향 판정: 역할·직업이 먼저, 그다음 현재 거점 진영.
+ * 도시 순찰·무림맹은 정파, 홍등가 정보상·도박장은 사파, 마교 본산은 마교.
+ */
+export function npcFaction(npc) {
+  if (npc.faction) return npc.faction;
+  if (npc.role === "sapa" || npc.role === "bandit" ||
+      ["informant", "gambling_host", "gisaeng", "wanted", "sapa", "chief",
+       "bandit", "bandit_chief"].includes(npc.job)) return "sapa";
+  if (npc.role === "hero" ||
+      ["patrol", "officer", "ally_master", "escort", "bureau_chief",
+       "shrine_keeper"].includes(npc.job)) return "jeongpa";
+  const loc = WORLD_LOCATIONS.find((l) => l.id === S.locationId);
+  if (loc && ["jeongpa", "sapa", "magyo"].includes(loc.faction) &&
+      (npc.role === "martial" || npc.role === "commoner" || npc.role === "beggar"))
+    return loc.faction;
+  return "neutral";
+}
+
 /** NPC 성격은 처음 필요할 때 결정적으로 정해 붙인다 (id+역할 해시라 재현 가능). */
 export function ensurePersonality(npc) {
   if (npc.personality) return npc.personality;
   const key = npc.isElder ? "elder"
     : PERSONALITY_ARCHETYPES[npc.job] ? npc.job : npc.role;
-  npc.personality = personalityFor(npc.id || npc.name, key);
+  npc.personality = personalityFor(npc.id || npc.name, key, {}, npcFaction(npc));
   return npc.personality;
 }
 
@@ -317,7 +361,7 @@ export function currentPlayerPower() {
   const p = S.player;
   return playerPowerOf({
     maxHp: p.maxHp, hp: p.hp,
-    attackDamage: (p.injuryT > 0 ? 15 : 30),
+    attackDamage: (p.injuryT > 0 ? 15 : 30) + (p.attackBonus || 0), // 무공 영구 보너스 포함
     weaponBuff: S.gameMin < (p.weaponBuffUntil || 0),
   });
 }
@@ -357,6 +401,7 @@ export function perceptionFor(npc, context, overrides = {}) {
     escapeChance: npc.role === "bandit" ? 0.9 : npc.role === "commoner" ? 0.7 : 0.6,
     noncombatant: npc.role === "commoner" || npc.role === "beggar",
     disguised: p.disguised,
+    faction: npcFaction(npc),
     ...overrides,
   };
 }
