@@ -6,21 +6,21 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280728";
-import { M, S, checkTitleChange } from "./state.js?v=202612280728";
-import { clampStanding } from "./rules.js?v=202612280728";
-import { box, cyl, label } from "./scene.js?v=202612280728";
-import { makeNpc } from "./characters.js?v=202612280728";
-import { toast, updateHud } from "./ui.js?v=202612280728";
-import { addLedger } from "./systems.js?v=202612280728";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612280728";
-import { affiliation } from "./sects.js?v=202612280728";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612280728";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612280728";
-import { locationById, advanceGameTime } from "./map.js?v=202612280728";
-import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612280728";
-import { showMenu } from "./actions.js?v=202612280728";
-import { dropLootFromNpc } from "./loot.js?v=202612280728";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280739";
+import { M, S, checkTitleChange } from "./state.js?v=202612280739";
+import { clampStanding } from "./rules.js?v=202612280739";
+import { box, cyl, label } from "./scene.js?v=202612280739";
+import { makeNpc } from "./characters.js?v=202612280739";
+import { toast, updateHud } from "./ui.js?v=202612280739";
+import { addLedger } from "./systems.js?v=202612280739";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612280739";
+import { affiliation } from "./sects.js?v=202612280739";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612280739";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612280739";
+import { locationById, advanceGameTime } from "./map.js?v=202612280739";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612280739";
+import { showMenu } from "./actions.js?v=202612280739";
+import { dropLootFromNpc } from "./loot.js?v=202612280739";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
