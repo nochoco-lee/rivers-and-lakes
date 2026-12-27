@@ -22,5 +22,6 @@
 구현: 코어 `src/core/levy.ts`, 게임 미러·메뉴 `src/game/levy.js`,
 검증 `tests/levy-guest-arts.test.ts`와 하네스 징수 체크.
 
+징수금은 조직 금고로 쌓인다 (`docs/org-vault.md`).
 남은 한계: 표행·행상 NPC가 실제로 징수당하는 장면, 패를 위조·양도하는
-경로, 징수금을 조직 자금으로 쌓는 경제 순환은 아직 없다.
+경로는 아직 없다.

@@ -86,6 +86,12 @@ export interface GameSaveData {
   sectVisits?: unknown;
   /** 사파 거점 징수 기록 hubId->record (core/levy.ts). 구버전에는 없을 수 있다. */
   levies?: unknown;
+  /** 사파 조직 장물 장부·금고 hubId->record (core/org-vault.ts). 구버전에는 없을 수 있다. */
+  orgVaults?: unknown;
+  /** 금기 흔적 정화 기록 (core/taboo-aftermath.ts). 구버전에는 없을 수 있다. */
+  tabooPurification?: unknown;
+  /** 정파 토벌대 소집 기록 (core/taboo-aftermath.ts). 구버전에는 없을 수 있다. */
+  tabooPursuit?: unknown;
   /** 빌린 객잔 방 (core/meditation.ts InnRoom). 구버전에는 없을 수 있다. */
   innRoom?: unknown;
   /** 날씨 상태 (core/weather.ts WeatherState). 구버전에는 없을 수 있다. */
@@ -268,6 +274,26 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         if (v[k] !== undefined && !isNum(v[k]))
           errors.push(`levies.${hubId}.${k}가 숫자가 아니다`);
     }
+  }
+  if (data.orgVaults !== undefined) {
+    if (!isObj(data.orgVaults)) errors.push("orgVaults가 객체가 아니다");
+    else for (const [hubId, v] of Object.entries(data.orgVaults)) {
+      if (!isObj(v)) { errors.push(`orgVaults.${hubId}가 객체가 아니다`); continue; }
+      if (v.gold !== undefined && (!isNum(v.gold) || v.gold < 0))
+        errors.push(`orgVaults.${hubId}.gold가 올바르지 않다`);
+      if (v.stock !== undefined && !isObj(v.stock))
+        errors.push(`orgVaults.${hubId}.stock이 객체가 아니다`);
+      if (v.ledger !== undefined && !Array.isArray(v.ledger))
+        errors.push(`orgVaults.${hubId}.ledger가 배열이 아니다`);
+    }
+  }
+  for (const k of ["tabooPurification", "tabooPursuit"]) {
+    const v = data[k];
+    if (v !== undefined && v !== null && !isObj(v))
+      errors.push(`${k}가 객체가 아니다`);
+    else if (isObj(v)) for (const [field, value] of Object.entries(v))
+      if (value !== null && typeof value !== "boolean" && !isNum(value))
+        errors.push(`${k}.${field}가 올바르지 않다`);
   }
   // 날씨는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
   // 깨진 값은 적용 시점에 정리한다 (weather sanitizeWeather).
@@ -520,6 +546,15 @@ export function repairGameSave(data: unknown):
         fix(`sectVisits.${hubId}`, () => { delete d.sectVisits[hubId]; });
   }
   dropIf("levies", (v) => !isObj(v));
+  dropIf("orgVaults", (v) => !isObj(v) ||
+    Object.values(v).some((r) => !isObj(r) ||
+      (r.gold !== undefined && (!isNum(r.gold) || r.gold < 0)) ||
+      (r.stock !== undefined && !isObj(r.stock)) ||
+      (r.ledger !== undefined && !Array.isArray(r.ledger))));
+  for (const k of ["tabooPurification", "tabooPursuit"])
+    dropIf(k, (v) => v !== null && (!isObj(v) ||
+      Object.values(v).some((x) => x !== null &&
+        typeof x !== "boolean" && !isNum(x))));
   dropIf("innRoom", (v) => v !== null && (!isObj(v) ||
     typeof v.hubId !== "string" || !isNum(v.untilGameMin)));
   dropIf("weather", (v) => v !== null && (!isObj(v) || typeof v.kind !== "string" ||
