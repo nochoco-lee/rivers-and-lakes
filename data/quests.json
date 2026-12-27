@@ -858,8 +858,8 @@
       1
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1074,8 +1074,8 @@
       2
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1139,8 +1139,8 @@
       4
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1202,8 +1202,8 @@
      "kind": "reach_field",
      "text": "{place}의 흔적을 조사하라",
      "distance": [
-      100,
-      190
+      140,
+      266
      ]
     },
     {
@@ -1258,8 +1258,8 @@
       2
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1320,8 +1320,8 @@
       2
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1370,8 +1370,8 @@
      "kind": "reach_field",
      "text": "{place}까지 가서 길 상태를 확인하라",
      "distance": [
-      100,
-      190
+      140,
+      266
      ]
     },
     {
@@ -1420,8 +1420,8 @@
      "kind": "reach_field",
      "text": "{place}에서 실종자의 단서를 찾으라",
      "distance": [
-      100,
-      190
+      140,
+      266
      ]
     },
     {
@@ -1432,8 +1432,8 @@
       1
      ],
      "distance": [
-      60,
-      120
+      84,
+      168
      ]
     },
     {
@@ -1489,8 +1489,8 @@
       3
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1562,8 +1562,8 @@
       1
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1627,8 +1627,8 @@
       1
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1687,8 +1687,8 @@
      "kind": "reach_field",
      "text": "{place}의 접선 장소에서 물건을 챙기라",
      "distance": [
-      100,
-      190
+      140,
+      266
      ]
     },
     {
@@ -1756,8 +1756,8 @@
       2
      ],
      "distance": [
-      90,
-      170
+      126,
+      238
      ]
     },
     {
@@ -1816,8 +1816,8 @@
       ]
      },
      "distance": [
-      400,
-      3600
+      560,
+      5040
      ],
      "target": {
       "jobs": [
@@ -1872,8 +1872,8 @@
       ]
      },
      "distance": [
-      400,
-      3600
+      560,
+      5040
      ],
      "target": {
       "jobs": [
@@ -1928,8 +1928,8 @@
       ]
      },
      "distance": [
-      400,
-      3600
+      560,
+      5040
      ],
      "target": {
       "jobs": [
@@ -1992,8 +1992,8 @@
       ]
      },
      "distance": [
-      400,
-      3600
+      560,
+      5040
      ],
      "target": {
       "roles": [
@@ -2053,8 +2053,8 @@
       ]
      },
      "distance": [
-      400,
-      3600
+      560,
+      5040
      ],
      "target": {
       "jobs": [
@@ -2113,8 +2113,8 @@
       ]
      },
      "distance": [
-      400,
-      3600
+      560,
+      5040
      ],
      "target": {
       "jobs": [
@@ -2174,8 +2174,8 @@
       ]
      },
      "distance": [
-      400,
-      3600
+      560,
+      5040
      ],
      "target": {
       "jobs": [
@@ -2232,8 +2232,8 @@
       ]
      },
      "distance": [
-      400,
-      3600
+      560,
+      5040
      ],
      "target": {
       "roles": [
@@ -2732,6 +2732,1960 @@
     "minCredit": 20,
     "supplyMax": 80
    }
+  },
+  {
+   "id": "inn_guest_belongings",
+   "scope": "hub",
+   "source": "inn",
+   "titles": [
+    "객잔 손님의 잃어버린 짐"
+   ],
+   "descs": [
+    "손님이 놓고 간 짐이 객잔 안 어딘가에 있다오. 찾아다 주면 사례하겠소."
+   ],
+   "giver": {
+    "jobs": [
+     "innkeeper",
+     "waiter"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 찾아라",
+     "count": [
+      1,
+      2
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     38
+    ],
+    "gratitude": 8,
+    "reason": "객잔 손님의 잃어버린 짐 의뢰를 완수함"
+   },
+   "chance": 0.6,
+   "cooldownDays": 2,
+   "items": [
+    "가죽 봇짐",
+    "옥 비녀 상자",
+    "서찰 묶음",
+    "약낭"
+   ]
+  },
+  {
+   "id": "inn_wine_delivery",
+   "scope": "hub",
+   "source": "inn",
+   "titles": [
+    "객잔 술 배달"
+   ],
+   "descs": [
+    "단골 손님께 술 한 병을 전해 주시오. 객잔 안에서 찾을 수 있소."
+   ],
+   "giver": {
+    "jobs": [
+     "waiter",
+     "innkeeper"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 술병을 전하라",
+     "target": {
+      "jobs": [
+       "merchant",
+       "resident",
+       "traveler"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     32
+    ],
+    "gratitude": 6,
+    "reason": "객잔 술 배달 의뢰를 완수함",
+    "rewardItems": [
+     {
+      "item": "wine_bottle",
+      "count": 1,
+      "chance": 0.35
+     }
+    ]
+   },
+   "chance": 0.6,
+   "cooldownDays": 2
+  },
+  {
+   "id": "inn_kitchen_stock",
+   "scope": "hub",
+   "source": "inn",
+   "titles": [
+    "객잔 부엌 장보기"
+   ],
+   "descs": [
+    "저녁 손님맞이에 재료가 모자라오. 거점 안에서 {item}을(를) 모아다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "innkeeper",
+     "waiter",
+     "restaurant_host"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 모아라",
+     "count": [
+      2,
+      3
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     40
+    ],
+    "gratitude": 7,
+    "reason": "객잔 부엌 장보기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2,
+   "items": [
+    "말린 버섯",
+    "소금 자루",
+    "쌀 포대",
+    "장작 묶음"
+   ]
+  },
+  {
+   "id": "inn_drunk_guest",
+   "scope": "hub",
+   "source": "inn",
+   "titles": [
+    "객잔 취객 소란"
+   ],
+   "descs": [
+    "술 취한 손님이 탁자를 뒤엎으며 소란이오. 다치지 않게 제압해 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "innkeeper",
+     "waiter",
+     "restaurant_host"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "defeat_spawn_hub",
+     "text": "소란 피우는 {foe}을(를) 제압하라",
+     "foeNames": [
+      "취객",
+      "술 취한 왈패"
+     ],
+     "foeLines": [
+      "뭐야, 술 더 내놔!",
+      "내가 누군지 알아?"
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     25,
+     50
+    ],
+    "standing": 3,
+    "gratitude": 9,
+    "reason": "객잔 취객 소란 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "inn_room_key",
+   "scope": "hub",
+   "source": "inn",
+   "titles": [
+    "객실 열쇠 전하기"
+   ],
+   "descs": [
+    "객실 열쇠를 손님께 전해야 하는데 점소이가 바쁘오. 대신 전해 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "innkeeper",
+     "waiter"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 객실 열쇠를 전하라",
+     "target": {
+      "jobs": [
+       "traveler",
+       "resident",
+       "merchant"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     12,
+     28
+    ],
+    "gratitude": 5,
+    "reason": "객실 열쇠 전하기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2
+  },
+  {
+   "id": "tea_leaf_order",
+   "scope": "hub",
+   "source": "tea",
+   "titles": [
+    "다관 찻잎 들이기"
+   ],
+   "descs": [
+    "좋은 찻잎이 들어왔다는 소문이오. 거점 안에서 {item}을(를) 구해다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "tea_host",
+     "waiter",
+     "innkeeper"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 구하라",
+     "count": [
+      1,
+      2
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     42
+    ],
+    "gratitude": 6,
+    "reason": "다관 찻잎 들이기 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "items": [
+    "벽라춘 찻잎",
+    "용정차 잎",
+    "말린 국화차"
+   ]
+  },
+  {
+   "id": "restaurant_banquet",
+   "scope": "hub",
+   "source": "inn",
+   "titles": [
+    "주루 연회 예약 확인"
+   ],
+   "descs": [
+    "연회 예약 손님의 인원과 술상을 확인해 와 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "restaurant_host",
+     "innkeeper"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 연회 인원을 확인하라",
+     "target": {
+      "jobs": [
+       "merchant",
+       "innkeeper",
+       "resident"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     20,
+     45
+    ],
+    "credit": 3,
+    "gratitude": 7,
+    "reason": "주루 연회 예약 확인 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "inn_storyteller_rumor",
+   "scope": "hub",
+   "source": "inn",
+   "titles": [
+    "객잔 이야기꾼의 소문"
+   ],
+   "descs": [
+    "이야기꾼이 떠든 소문이 사실인지 손님들에게 물어봐 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "innkeeper",
+     "waiter",
+     "beggar"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 소문의 진위를 물어라",
+     "target": {
+      "jobs": [
+       "resident",
+       "traveler",
+       "merchant"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     35
+    ],
+    "gratitude": 6,
+    "reason": "객잔 이야기꾼의 소문 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2
+  },
+  {
+   "id": "merchant_price_check",
+   "scope": "hub",
+   "source": "merchant",
+   "titles": [
+    "시전 시세 확인"
+   ],
+   "descs": [
+    "옆 가게 시세를 알아봐 주시오. 값을 후려치는지 봐야겠소."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 물건 시세를 물어라",
+     "target": {
+      "jobs": [
+       "merchant"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     35
+    ],
+    "credit": 3,
+    "gratitude": 5,
+    "reason": "시전 시세 확인 의뢰를 완수함"
+   },
+   "chance": 0.6,
+   "cooldownDays": 2
+  },
+  {
+   "id": "merchant_ledger",
+   "scope": "hub",
+   "source": "merchant",
+   "titles": [
+    "상인 장부 찾기"
+   ],
+   "descs": [
+    "장부가 어디 갔는지 모르겠소. 거점 안에서 찾아다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 찾아라",
+     "count": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     40
+    ],
+    "credit": 4,
+    "gratitude": 7,
+    "reason": "상인 장부 찾기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 3,
+   "items": [
+    "거래 장부",
+    "영수증 묶음",
+    "어음 봉투"
+   ]
+  },
+  {
+   "id": "merchant_sample",
+   "scope": "hub",
+   "source": "merchant",
+   "titles": [
+    "견본 보여주기"
+   ],
+   "descs": [
+    "새로 들인 물건 견본을 단골에게 보여주고 반응을 들어 와 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 견본을 보여라",
+     "target": {
+      "jobs": [
+       "resident",
+       "traveler",
+       "innkeeper"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     38
+    ],
+    "credit": 3,
+    "gratitude": 5,
+    "reason": "견본 보여주기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2
+  },
+  {
+   "id": "merchant_debt_note",
+   "scope": "hub",
+   "source": "merchant",
+   "titles": [
+    "외상 전언"
+   ],
+   "descs": [
+    "외상 손님께 정중히 전언을 전해 주시오. 싸움은 말고 말로만."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 외상 전언을 전하라",
+     "target": {
+      "jobs": [
+       "resident",
+       "traveler",
+       "sapa"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     42
+    ],
+    "credit": 4,
+    "gratitude": 6,
+    "reason": "외상 전언 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "merchant_appraisal",
+   "scope": "hub",
+   "source": "merchant",
+   "titles": [
+    "물건 감정 맡기기"
+   ],
+   "descs": [
+    "손님이 맡긴 물건의 진위를 가려야 하오. 거점 안에서 모아다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 모아라",
+     "count": [
+      1,
+      2
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     20,
+     48
+    ],
+    "credit": 4,
+    "gratitude": 6,
+    "reason": "물건 감정 맡기기 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "items": [
+    "옥 조각",
+    "낡은 동전",
+    "은 비녀",
+    "청자 잔"
+   ]
+  },
+  {
+   "id": "merchant_stock_count",
+   "scope": "hub",
+   "source": "merchant",
+   "titles": [
+    "재고 상자 세기"
+   ],
+   "descs": [
+    "창고 재고가 장부와 맞는지 상자를 세어 와 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant",
+     "porter"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 확인하라",
+     "count": [
+      2,
+      4
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     36
+    ],
+    "credit": 3,
+    "gratitude": 5,
+    "reason": "재고 상자 세기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2,
+   "items": [
+    "재고 상자",
+    "곡물 자루",
+    "비단 꾸러미"
+   ]
+  },
+  {
+   "id": "pharmacy_patient_medicine",
+   "scope": "hub",
+   "source": "pharmacy",
+   "titles": [
+    "환자 약 전하기"
+   ],
+   "descs": [
+    "거동이 불편한 환자에게 약을 전해 주시오. 거점 안에 있소."
+   ],
+   "giver": {
+    "jobs": [
+     "pharmacist"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 약을 전하라",
+     "target": {
+      "jobs": [
+       "resident",
+       "traveler",
+       "beggar"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     42
+    ],
+    "standing": 3,
+    "gratitude": 9,
+    "reason": "환자 약 전하기 의뢰를 완수함",
+    "rewardItems": [
+     {
+      "item": "wound_powder",
+      "count": 1,
+      "chance": 0.4
+     }
+    ]
+   },
+   "chance": 0.55,
+   "cooldownDays": 2
+  },
+  {
+   "id": "pharmacy_decoction",
+   "scope": "hub",
+   "source": "pharmacy",
+   "titles": [
+    "탕약 재료 모으기"
+   ],
+   "descs": [
+    "탕약을 달이려면 재료가 더 필요하오. 거점 안에서 구해다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "pharmacist"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 모아라",
+     "count": [
+      2,
+      3
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     20,
+     45
+    ],
+    "gratitude": 7,
+    "reason": "탕약 재료 모으기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2,
+   "items": [
+    "감초 뿌리",
+    "말린 약초",
+    "생강 덩이",
+    "대추 자루"
+   ]
+  },
+  {
+   "id": "pharmacy_bandage",
+   "scope": "hub",
+   "source": "pharmacy",
+   "titles": [
+    "붕대와 금창약"
+   ],
+   "descs": [
+    "순찰하다 다친 이들에게 붕대와 약을 전해 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "pharmacist"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 붕대와 약을 전하라",
+     "target": {
+      "jobs": [
+       "guard",
+       "patrol",
+       "martial"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     40
+    ],
+    "standing": 3,
+    "gratitude": 8,
+    "reason": "붕대와 금창약 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "smith_blade_sharpen",
+   "scope": "hub",
+   "source": "smith",
+   "titles": [
+    "검 벼리기 심부름"
+   ],
+   "descs": [
+    "벼려 둔 검을 주인에게 전해 주시오. 날이 서 있으니 조심하시오."
+   ],
+   "giver": {
+    "jobs": [
+     "smith"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 벼린 검을 전하라",
+     "target": {
+      "jobs": [
+       "guard",
+       "patrol",
+       "martial",
+       "sapa"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     20,
+     45
+    ],
+    "gratitude": 7,
+    "reason": "검 벼리기 심부름 의뢰를 완수함",
+    "rewardItems": [
+     {
+      "item": "whetstone",
+      "count": 1,
+      "chance": 0.4
+     }
+    ]
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "smith_charcoal",
+   "scope": "hub",
+   "source": "smith",
+   "titles": [
+    "대장간 숯 들이기"
+   ],
+   "descs": [
+    "화로 숯이 떨어져 가오. 거점 안에서 숯을 모아다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "smith"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 모아라",
+     "count": [
+      2,
+      3
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     40
+    ],
+    "gratitude": 6,
+    "reason": "대장간 숯 들이기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2,
+   "items": [
+    "숯 자루",
+    "장작 묶음"
+   ]
+  },
+  {
+   "id": "smith_scabbard",
+   "scope": "hub",
+   "source": "smith",
+   "titles": [
+    "검집 수선 전하기"
+   ],
+   "descs": [
+    "수선한 검집을 손님께 전해 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "smith"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 검집을 전하라",
+     "target": {
+      "jobs": [
+       "merchant",
+       "traveler",
+       "martial"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     36
+    ],
+    "gratitude": 5,
+    "reason": "검집 수선 전하기 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "office_notice",
+   "scope": "hub",
+   "source": "office",
+   "titles": [
+    "관아 방문 전하기"
+   ],
+   "descs": [
+    "관아 방문을 거점 사람들에게 전해야 하오. 대신 알려 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "clerk",
+     "officer",
+     "patrol"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 관아 방문을 전하라",
+     "target": {
+      "jobs": [
+       "resident",
+       "merchant",
+       "innkeeper"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     40
+    ],
+    "standing": 3,
+    "credit": 3,
+    "gratitude": 5,
+    "reason": "관아 방문 전하기 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubKinds": [
+     "city",
+     "border",
+     "village"
+    ]
+   }
+  },
+  {
+   "id": "office_witness",
+   "scope": "hub",
+   "source": "office",
+   "titles": [
+    "사건 목격자 탐문"
+   ],
+   "descs": [
+    "어젯밤 소란을 본 사람을 찾아 진술을 들어 와 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "clerk",
+     "officer"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 목격한 일을 물어라",
+     "target": {
+      "jobs": [
+       "resident",
+       "traveler",
+       "merchant",
+       "beggar"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     22,
+     50
+    ],
+    "standing": 4,
+    "gratitude": 6,
+    "reason": "사건 목격자 탐문 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubKinds": [
+     "city",
+     "border"
+    ]
+   }
+  },
+  {
+   "id": "patrol_lost_child",
+   "scope": "hub",
+   "source": "office",
+   "titles": [
+    "길 잃은 아이 탐문"
+   ],
+   "descs": [
+    "아이를 잃어버렸다는 신고가 들어왔소. 거점 사람들에게 물어봐 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "patrol",
+     "guard",
+     "officer"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 아이를 본 적 있는지 물어라",
+     "target": {
+      "jobs": [
+       "resident",
+       "merchant",
+       "innkeeper",
+       "waiter"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     20,
+     45
+    ],
+    "standing": 5,
+    "gratitude": 10,
+    "reason": "길 잃은 아이 탐문 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "guard_gate_roster",
+   "scope": "hub",
+   "source": "office",
+   "titles": [
+    "성문 출입 명부"
+   ],
+   "descs": [
+    "성문 출입 명부를 관아에 전해 주시오. 거점 안에서 끝나는 일이오."
+   ],
+   "giver": {
+    "jobs": [
+     "guard",
+     "patrol"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 출입 명부를 전하라",
+     "target": {
+      "jobs": [
+       "clerk",
+       "officer",
+       "station_keeper"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     40
+    ],
+    "credit": 3,
+    "gratitude": 5,
+    "reason": "성문 출입 명부 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 2,
+   "conditions": {
+    "hubKinds": [
+     "city",
+     "border",
+     "sect"
+    ]
+   }
+  },
+  {
+   "id": "patrol_report",
+   "scope": "hub",
+   "source": "office",
+   "titles": [
+    "순찰 보고 전하기"
+   ],
+   "descs": [
+    "순찰 보고를 상관에게 전해 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "patrol",
+     "guard"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 순찰 보고를 전하라",
+     "target": {
+      "jobs": [
+       "clerk",
+       "officer",
+       "ally_master",
+       "chief"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     42
+    ],
+    "standing": 3,
+    "gratitude": 5,
+    "reason": "순찰 보고 전하기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2
+  },
+  {
+   "id": "patrol_contraband",
+   "scope": "hub",
+   "source": "office",
+   "titles": [
+    "밀수꾼 단속"
+   ],
+   "descs": [
+    "거점 안에서 밀수품을 파는 자가 있소. 제압해 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "patrol",
+     "officer",
+     "guard"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "defeat_spawn_hub",
+     "text": "밀수꾼 {foe}을(를) 제압하라",
+     "foeNames": [
+      "밀수꾼",
+      "암거래상"
+     ],
+     "foeLines": [
+      "이, 이건 오해요!",
+      "관졸이 왔나!"
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     35,
+     70
+    ],
+    "standing": 6,
+    "gratitude": 8,
+    "reason": "밀수꾼 단속 의뢰를 완수함"
+   },
+   "chance": 0.45,
+   "cooldownDays": 4,
+   "conditions": {
+    "hubKinds": [
+     "city",
+     "border"
+    ]
+   },
+   "crossZone": true
+  },
+  {
+   "id": "resident_neighbor",
+   "scope": "hub",
+   "source": "resident",
+   "titles": [
+    "이웃 화해 전언"
+   ],
+   "descs": [
+    "이웃과 담장 문제로 다퉜소. 화해의 말을 전해 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "resident"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 화해 전언을 전하라",
+     "target": {
+      "jobs": [
+       "resident"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     12,
+     30
+    ],
+    "standing": 3,
+    "gratitude": 8,
+    "reason": "이웃 화해 전언 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2
+  },
+  {
+   "id": "resident_roof_tiles",
+   "scope": "hub",
+   "source": "resident",
+   "titles": [
+    "지붕 기와 모으기"
+   ],
+   "descs": [
+    "비 새는 지붕을 고쳐야 하오. 거점 안에서 기와를 모아다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "resident",
+     "porter"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 모아라",
+     "count": [
+      2,
+      3
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     36
+    ],
+    "gratitude": 7,
+    "reason": "지붕 기와 모으기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2,
+   "items": [
+    "기와 조각",
+    "새 기와",
+    "짚단"
+   ]
+  },
+  {
+   "id": "traveler_letter_read",
+   "scope": "hub",
+   "source": "resident",
+   "titles": [
+    "편지 읽어주기 부탁"
+   ],
+   "descs": [
+    "글을 읽을 줄 아는 사람을 찾아 편지 내용을 확인해 와 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "traveler",
+     "resident"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 편지를 읽어 달라 하라",
+     "target": {
+      "jobs": [
+       "clerk",
+       "merchant",
+       "resident"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     12,
+     30
+    ],
+    "gratitude": 8,
+    "reason": "편지 읽어주기 부탁 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "beggar_meal",
+   "scope": "hub",
+   "source": "beggar",
+   "titles": [
+    "거지 밥 한 끼"
+   ],
+   "descs": [
+    "객잔에서 남은 밥이라도 얻을 수 있는지 물어봐 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "beggar"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 밥 한 끼를 부탁하라",
+     "target": {
+      "jobs": [
+       "innkeeper",
+       "waiter",
+       "restaurant_host"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     10,
+     25
+    ],
+    "standing": 3,
+    "gratitude": 10,
+    "reason": "거지 밥 한 끼 의뢰를 완수함",
+    "rewardItems": [
+     {
+      "item": "dried_ration",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
+   },
+   "chance": 0.6,
+   "cooldownDays": 2
+  },
+  {
+   "id": "beggar_rumor_check",
+   "scope": "hub",
+   "source": "beggar",
+   "titles": [
+    "개방 소문 확인"
+   ],
+   "descs": [
+    "개방에 도는 소문이 맞는지 거점 사람들에게 확인해 와 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "beggar"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 소문을 확인하라",
+     "target": {
+      "jobs": [
+       "traveler",
+       "merchant",
+       "resident",
+       "waiter"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     38
+    ],
+    "gratitude": 7,
+    "reason": "개방 소문 확인 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2
+  },
+  {
+   "id": "resident_meal_delivery",
+   "scope": "hub",
+   "source": "resident",
+   "titles": [
+    "이웃집 음식 배달"
+   ],
+   "descs": [
+    "이웃집에 음식을 전해 주시오. 식기 전에 부탁하오."
+   ],
+   "giver": {
+    "jobs": [
+     "resident",
+     "waiter"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 음식을 전하라",
+     "target": {
+      "jobs": [
+       "resident",
+       "traveler"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     12,
+     30
+    ],
+    "gratitude": 7,
+    "reason": "이웃집 음식 배달 의뢰를 완수함",
+    "rewardItems": [
+     {
+      "item": "jerky",
+      "count": 1,
+      "chance": 0.35
+     }
+    ]
+   },
+   "chance": 0.55,
+   "cooldownDays": 2
+  },
+  {
+   "id": "sect_training_stakes",
+   "scope": "hub",
+   "source": "sect",
+   "titles": [
+    "연무장 목인 손보기"
+   ],
+   "descs": [
+    "연무장 목인과 표적이 닳았소. 거점 안에서 재료를 모아다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "martial",
+     "guard"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 모아라",
+     "count": [
+      2,
+      3
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     20,
+     45
+    ],
+    "gratitude": 6,
+    "reason": "연무장 목인 손보기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2,
+   "conditions": {
+    "hubKinds": [
+     "sect",
+     "magyo"
+    ]
+   },
+   "items": [
+    "목인 재료",
+    "표적 짚단",
+    "수련용 목검"
+   ]
+  },
+  {
+   "id": "martial_sparring",
+   "scope": "hub",
+   "source": "sect",
+   "titles": [
+    "도전 무인 비무"
+   ],
+   "descs": [
+    "거점에 도전 무인이 와서 비무 상대를 찾고 있소. 겨뤄 보고 오시오."
+   ],
+   "giver": {
+    "jobs": [
+     "martial",
+     "patrol",
+     "ally_master",
+     "guard"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "defeat_spawn_hub",
+     "text": "도전 무인 {foe}와(과) 비무하라",
+     "foeNames": [
+      "도전 무인",
+      "유랑 검객",
+      "낭인 무사"
+     ],
+     "foeLines": [
+      "비무를 청하오. 실력을 보여 주시오!",
+      "강호의 후배여, 한 수 가르쳐 주시오."
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     25,
+     55
+    ],
+    "standing": 4,
+    "gratitude": 6,
+    "reason": "도전 무인 비무 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3
+  },
+  {
+   "id": "sect_scripture",
+   "scope": "hub",
+   "source": "sect",
+   "titles": [
+    "경전·비급 전하기"
+   ],
+   "descs": [
+    "장서각 책을 사형에게 전해 주시오. 거점 안에서 끝나는 심부름이오."
+   ],
+   "giver": {
+    "jobs": [
+     "martial",
+     "clerk"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 책을 전하라",
+     "target": {
+      "jobs": [
+       "martial",
+       "resident"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     42
+    ],
+    "gratitude": 6,
+    "reason": "경전·비급 전하기 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubKinds": [
+     "sect",
+     "magyo"
+    ]
+   }
+  },
+  {
+   "id": "sapa_protection",
+   "scope": "hub",
+   "source": "sapa",
+   "titles": [
+    "자리세 전언"
+   ],
+   "descs": [
+    "이 구역 자리세를 상인에게 전하시오. 말로만, 소란은 말고."
+   ],
+   "giver": {
+    "jobs": [
+     "sapa"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 자리세 전언을 전하라",
+     "target": {
+      "jobs": [
+       "merchant",
+       "innkeeper"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     20,
+     48
+    ],
+    "credit": 3,
+    "gratitude": 5,
+    "reason": "자리세 전언 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubKinds": [
+     "sapa",
+     "city",
+     "village"
+    ]
+   }
+  },
+  {
+   "id": "sapa_hidden_ledger",
+   "scope": "hub",
+   "source": "alley",
+   "titles": [
+    "숨긴 장부 찾기"
+   ],
+   "descs": [
+    "숨겨 둔 장부를 거점 안에서 찾아다 주시오. 묻지 말고 가져만 오시오."
+   ],
+   "giver": {
+    "jobs": [
+     "informant",
+     "sapa",
+     "gambling_host"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 찾아라",
+     "count": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     25,
+     55
+    ],
+    "credit": 4,
+    "gratitude": 6,
+    "reason": "숨긴 장부 찾기 의뢰를 완수함"
+   },
+   "chance": 0.45,
+   "cooldownDays": 4,
+   "conditions": {
+    "hubKinds": [
+     "city",
+     "sapa",
+     "border"
+    ]
+   },
+   "items": [
+    "숨긴 장부",
+    "밀봉한 봉투",
+    "암호 쪽지"
+   ]
+  },
+  {
+   "id": "gambling_escort",
+   "scope": "hub",
+   "source": "alley",
+   "titles": [
+    "도박꾼 귀가 동행"
+   ],
+   "descs": [
+    "술과 노름에 취한 손님을 거처까지 데려다줄 사람을 찾아 전하시오."
+   ],
+   "giver": {
+    "jobs": [
+     "gambling_host",
+     "waiter"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 귀가 동행을 부탁하라",
+     "target": {
+      "jobs": [
+       "resident",
+       "porter",
+       "sapa"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     42
+    ],
+    "gratitude": 6,
+    "reason": "도박꾼 귀가 동행 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubKinds": [
+     "city",
+     "sapa",
+     "village"
+    ]
+   }
+  },
+  {
+   "id": "gisaeng_song",
+   "scope": "hub",
+   "source": "alley",
+   "titles": [
+    "기루 노래 청하기"
+   ],
+   "descs": [
+    "단골 손님의 노래 청을 전해 주시오. 거점 안에서 끝나는 일이오."
+   ],
+   "giver": {
+    "jobs": [
+     "gisaeng"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 노래 청을 전하라",
+     "target": {
+      "jobs": [
+       "merchant",
+       "traveler",
+       "resident"
+      ]
+     }
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     20,
+     48
+    ],
+    "gratitude": 7,
+    "reason": "기루 노래 청하기 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubKinds": [
+     "city",
+     "sapa"
+    ]
+   }
+  },
+  {
+   "id": "station_horse_feed",
+   "scope": "hub",
+   "source": "station",
+   "titles": [
+    "역참 여물 들이기"
+   ],
+   "descs": [
+    "역참 말 여물이 떨어져 가오. 거점 안에서 모아다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "station_keeper",
+     "porter"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 모아라",
+     "count": [
+      2,
+      3
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     18,
+     42
+    ],
+    "gratitude": 6,
+    "reason": "역참 여물 들이기 의뢰를 완수함"
+   },
+   "chance": 0.55,
+   "cooldownDays": 2,
+   "items": [
+    "여물 자루",
+    "건초 묶음",
+    "콩 자루"
+   ]
+  },
+  {
+   "id": "shrine_incense",
+   "scope": "hub",
+   "source": "shrine",
+   "titles": [
+    "사당 향·제물 준비"
+   ],
+   "descs": [
+    "제사에 쓸 향과 제물을 거점 안에서 모아다 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "shrine_keeper",
+     "chief",
+     "resident"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "collect_hub",
+     "text": "거점 안에서 {item}을(를) 모아라",
+     "count": [
+      1,
+      2
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     15,
+     38
+    ],
+    "standing": 3,
+    "gratitude": 7,
+    "reason": "사당 향·제물 준비 의뢰를 완수함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "items": [
+    "향 묶음",
+    "제물 과일",
+    "촛불 상자"
+   ]
   }
  ]
 }
