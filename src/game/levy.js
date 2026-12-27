@@ -1,10 +1,11 @@
 // levy.js — 사파 거점 징수 (코어 levy.ts 미러 + 게임 연동)
 // 녹림 통행료·흑도 자릿세·수로채 강세. 징수꾼에게 값을 내면 하루짜리
 // 통행 패와 함께 외곽 출입 허락(sectVisits)이 열린다. 설계 docs/levy.md.
-import { S } from "./state.js?v=202612280810";
-import { toast } from "./ui.js?v=202612280810";
-import { affiliation } from "./sects.js?v=202612280810";
-import { makePermit } from "./sect-access.js?v=202612280810";
+import { S } from "./state.js?v=202612280828";
+import { toast } from "./ui.js?v=202612280828";
+import { affiliation } from "./sects.js?v=202612280828";
+import { makePermit } from "./sect-access.js?v=202612280828";
+import { recordLevyIncome } from "./org-vault.js?v=202612280828";
 
 // ---------- 코어 미러 규칙 ----------
 export const LEVIES = [
@@ -127,6 +128,7 @@ export function levyMenuOptions(npc) {
         return;
       }
       p.gold -= now.gold;
+      recordLevyIncome(def.hubId, now.gold, `${def.name} 징수`); // 조직 금고로 쌓인다
       rec.paidUntilGameMin = S.gameMin + LEVY_PASS_MIN;
       rec.quoteGold = 0; rec.quoteUntilGameMin = 0;
       // 패는 외곽 출입 허락과 같은 효력이다. 더 긴 기존 허락은 줄이지 않는다.

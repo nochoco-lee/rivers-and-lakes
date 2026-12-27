@@ -6,16 +6,17 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280810";
-import { S, effMaxHp } from "./state.js?v=202612280810";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280810";
-import { toast } from "./ui.js?v=202612280810";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280810";
-import { npcFaction } from "./behavior.js?v=202612280810";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280810";
-import { makeNpc } from "./characters.js?v=202612280810";
-import { addLedger } from "./systems.js?v=202612280810";
-import { safeSpawnNear } from "./physics.js?v=202612280810";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280828";
+import { S, effMaxHp } from "./state.js?v=202612280828";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280828";
+import { toast } from "./ui.js?v=202612280828";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280828";
+import { npcFaction } from "./behavior.js?v=202612280828";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280828";
+import { makeNpc } from "./characters.js?v=202612280828";
+import { addLedger } from "./systems.js?v=202612280828";
+import { safeSpawnNear } from "./physics.js?v=202612280828";
+import { noteTabooWitness } from "./taboo-aftermath.js?v=202612280828";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -607,6 +608,7 @@ export function checkStolenExposure() {
       entry.tabooTrace = Math.min(100, (entry.tabooTrace || 0) + cons.traceGain);
       entry.tabooSeen = (entry.tabooSeen || 0) + 1;
       entry.tabooSeenAt = S.gameMin;
+      noteTabooWitness(); // 반복 목격이면 정파 토벌대 소집으로 이어진다
     }
     toast(`⚠ 훔쳐 배운 ${art.name}이(가) 발각됐다! ${owner ? owner.name : art.sect} 원한 +${cons.sectGrudge}` +
       `${cons.pursuit ? " — 주인 문파의 추격·적대가 시작된다" : ""}` +
@@ -665,6 +667,7 @@ export function checkTabooExposure(method = "combat") {
     }
     addLedger(witnesses[0].id, "player", "grudge", cons.ledgerGrudge,
       `금기 ${TABOO_NAMES[art.taboo]} ${art.name} 목격`);
+    noteTabooWitness(); // 소문이 굳으면 예고 뒤 정파 토벌대가 온다
     toast(`☠ 금기 ${TABOO_NAMES[art.taboo]} ${art.name} 사용이 목격됐다! 평판 -${cons.standingLoss}` +
       ` · 정파 원한 +${cons.jeongpaGrudge} · 소문이 퍼지기 시작한다` +
       `${entry.tabooSeen > 1 ? ` (목격 ${entry.tabooSeen}번째 — 소문이 굳고 있다)` : ""}`, 6200);
