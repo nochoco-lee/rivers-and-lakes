@@ -1,6 +1,6 @@
 // assets.js — 에셋 매니페스트 + glTF 로더 + 폴백
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { collectOccluders } from "./hub-chunk.js?v=202612270948";
+import { collectOccluders } from "./hub-chunk.js?v=202612271010";
 
 // ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
 // assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
@@ -27,7 +27,7 @@ export function parseGlb(buffer) { // ArrayBuffer -> {gltf, bin} (순수 파서,
 export function glbAccessorData(gltf, bin, index) {
   const acc = gltf.accessors[index];
   const view = gltf.bufferViews[acc.bufferView];
-  const comp = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array, 5121: Uint8Array }[acc.componentType];
+  const comp = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array, 5121: Uint8Array, 5120: Int8Array }[acc.componentType];
   const ncomp = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type];
   const byteOffset = (view.byteOffset || 0) + (acc.byteOffset || 0);
   if (view.byteStride && view.byteStride !== comp.BYTES_PER_ELEMENT * ncomp) {
@@ -42,7 +42,14 @@ export function glbAccessorData(gltf, bin, index) {
       }
     return out;
   }
-  return new comp(bin, byteOffset, acc.count * ncomp);
+  const raw = new comp(bin, byteOffset, acc.count * ncomp);
+  if (acc.normalized) { // 양자화된 법선(Int8)/색상(Uint8)을 실수로 복원
+    const out = new Float32Array(raw.length);
+    const scale = comp === Int8Array ? 1 / 127 : 1 / 255;
+    for (let i = 0; i < raw.length; i++) out[i] = raw[i] * scale;
+    return out;
+  }
+  return raw;
 }
 export function parseGltfText(buffer) { // 텍스트 .gltf (buffers[0].uri = base64 data URI) -> {gltf, bin}
   const gltf = JSON.parse(new TextDecoder().decode(buffer));
@@ -65,9 +72,9 @@ export function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝�
   const materials = (gltf.materials || []).map((m) => {
     const pbr = m.pbrMetallicRoughness || {};
     const base = pbr.baseColorFactor || [1, 1, 1, 1];
-    const mat = new THREE.MeshLambertMaterial({
+    const mat = new THREE.MeshPhongMaterial({
       color: new THREE.Color(base[0], base[1], base[2]),
-      vertexColors: true,
+      vertexColors: true, flatShading: true, shininess: 7, specular: 0x1e1e26,
       transparent: base[3] < 1, opacity: base[3],
       side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     });
@@ -75,7 +82,7 @@ export function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝�
     mat.name = m.name || "";
     return mat;
   });
-  if (!materials.length) materials.push(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  if (!materials.length) materials.push(new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true }));
   const geometries = (gltf.meshes || []).map((mesh) => mesh.primitives.map((prim) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(
@@ -141,7 +148,8 @@ export const AssetManager = {
   },
   load(id) { // 템플릿 Promise (실패 시 null)
     if (!this.templates.has(id)) {
-      this.templates.set(id, (async () => {
+      const entry = { template: undefined, promise: null };
+      entry.promise = (async () => {
         await this.init();
         const entry = this.manifest && this.manifest.assets && this.manifest.assets[id];
         if (!entry) return null;
@@ -150,17 +158,20 @@ export const AssetManager = {
         const res = await fetch(url);
         if (!res.ok) throw new Error(id + " " + res.status);
         return buildGlbTemplate(await res.arrayBuffer());
-      })().catch((e) => {
-        console.info("[assets] load failed:", id, e);
-        return null;
-      }));
+      })().then((t) => { entry.template = t; return t; })
+        .catch((e) => {
+          console.info("[assets] load failed:", id, e);
+          entry.template = null;
+          return null;
+        });
+      this.templates.set(id, entry);
     }
-    return this.templates.get(id);
+    return this.templates.get(id).promise;
   },
   // placeholder 그룹에 에셋을 비동기로 붙인다. 로드 성공 시 폴백 자식을 숨긴다.
   // opts: {scale:[x,y,z], rotationY, tint:{materialName:hex}, onLoad(root)}
   place(id, placeholder, opts = {}) {
-    this.load(id).then((template) => {
+    const attach = (template) => {
       if (!template || !placeholder.parent) return; // 청크가 이미 교체됨
       const root = template.clone(true);
       root.traverse((o) => { if (o.isMesh) o.userData.sharedAsset = true; });
@@ -179,7 +190,12 @@ export const AssetManager = {
       placeholder.userData.assetRoot = root;
       scheduleCollectOccluders();
       if (opts.onLoad) opts.onLoad(root);
-    });
+    };
+    // 이미 로드된 템플릿은 동기로 붙인다. 비동기 큐에 쌓이면 교체된 옛 청크를
+    // 클로저가 붙잡아 메모리가 샌다 (거점 재입장 반복 시).
+    const cached = this.templates.get(id);
+    if (cached && cached.template !== undefined) attach(cached.template);
+    else this.load(id).then(attach);
     return placeholder;
   },
 };

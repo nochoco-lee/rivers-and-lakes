@@ -1,15 +1,16 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, clampStanding, isVillain, titleFor } from "./rules.js?v=202612270948";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612270948";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612270948";
-import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612270948";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612270948";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612270948";
-import { $ } from "./dom.js?v=202612270948";
-import { toast } from "./ui.js?v=202612270948";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612270948";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612270948";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271010";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271010";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271010";
+import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271010";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271010";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271010";
+import { $ } from "./dom.js?v=202612271010";
+import { toast } from "./ui.js?v=202612271010";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271010";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271010";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271010";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -468,6 +469,22 @@ export function tryInteract() {
       }});
     if (n === M.hero || n.role === "sapa" || n.role === "martial")
       opts.push({ label: "⚔ 비무 신청", fn: () => startDuel(n) });
+    // 길 묻기: 거점 내에서는 상시 방향 표시 대신 NPC에게 물어본다.
+    // 퀘스트 대상이 이 거점 안에 있으면 맨 먼저 물어볼 수 있다.
+    if (!S.wilderness) {
+      const cost = directionCost(npcDirectionInfo(n));
+      opts.push({ label: `🧭 길 묻기${cost ? ` (길값 ${cost}냥)` : ""}`, fn: () => {
+        const questPlace = questTargetPlace();
+        const places = sortAskablePlaces(askablePlacesHere(), S.player.pos, 9);
+        const askOpts = [];
+        if (questPlace && questPlace.name.split(" (")[0] !== n.name)
+          askOpts.push({ label: `📜 ${questPlace.name} 어디요?`,
+            fn: () => askDirections(n, questPlace) });
+        for (const pl of places)
+          askOpts.push({ label: `${pl.name} 어디요?`, fn: () => askDirections(n, pl) });
+        showMenu(`${n.name}에게 길 묻기 — 어디를 찾소?`, askOpts);
+      } });
+    }
     opts.push({ label: "말을 건다", fn: () => toast(`${n.name}: “${npcLine(n)}”`, 3400) });
     if (opts.length === 1) { opts[0].fn(); return; }
     showMenu(`${n.name}: “${npcLine(n)}”`, opts);

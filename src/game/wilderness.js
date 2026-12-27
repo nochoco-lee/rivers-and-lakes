@@ -1,19 +1,19 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612270948";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612270948";
-import { M, S, checkTitleChange } from "./state.js?v=202612270948";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270948";
-import { texturedMat } from "./textures.js?v=202612270948";
-import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612270948";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270948";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612270948";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612270948";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612270948";
-import { toast, updateHud } from "./ui.js?v=202612270948";
-import { addLedger } from "./systems.js?v=202612270948";
-import { showMenu } from "./actions.js?v=202612270948";
-import { spawnQuestEntities } from "./quests.js?v=202612270948";
+import { clampStanding } from "./rules.js?v=202612271010";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271010";
+import { M, S, checkTitleChange } from "./state.js?v=202612271010";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271010";
+import { texturedMat } from "./textures.js?v=202612271010";
+import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612271010";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271010";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271010";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271010";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271010";
+import { toast, updateHud } from "./ui.js?v=202612271010";
+import { addLedger } from "./systems.js?v=202612271010";
+import { showMenu } from "./actions.js?v=202612271010";
+import { spawnQuestEntities } from "./quests.js?v=202612271010";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -53,8 +53,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
   const platBefore = platforms.length;
   // 로컬 좌표: 월드 좌표에서 원점(worldX0/worldZ0)을 뺀 값. 플레이어 로컬 pos와 일치.
   const lx = centerWorldX - originX, lz = centerWorldZ - originZ;
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(CHUNK + 0.4, CHUNK + 0.4),
-    texturedMat("ground", pal.ground, (CHUNK + 0.4) / 6, (CHUNK + 0.4) / 6));
+  const groundGeo = new THREE.PlaneGeometry(CHUNK + 0.4, CHUNK + 0.4, 10, 10);
+  addGroundPatch(groundGeo, cx * 31 + cz * 17, 0.2);
+  const g = new THREE.Mesh(groundGeo,
+    texturedMat("ground", pal.ground, (CHUNK + 0.4) / 4.5, (CHUNK + 0.4) / 4.5, true));
   g.rotation.x = -Math.PI / 2; g.position.set(lx, gy, lz); g.receiveShadow = true; group.add(g);
   const rand = hashRand(cx, cz, 7);
   // 거점 프리뷰가 서는 자리(반경 40m)에는 소품을 심지 않는다 (건물 안에 나무/바위가 박히지 않게)
@@ -83,10 +85,32 @@ export function buildWildChunk(cx, cz, ctx = null) {
     for (let i = 0; i < pts.length - 1 && !near; i++)
       near = distToSeg(centerWorldX, centerWorldZ, pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z) < CHUNK * 0.6;
     if (near) {
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(9, CHUNK + 2), mat(0x3e6a8a));
-      water.rotation.x = -Math.PI / 2; water.position.set(lx + 11, gy + 0.05, lz); group.add(water);
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(9, CHUNK + 2, 4, 12), waterMat(0x3e6a8a));
+      water.rotation.x = -Math.PI / 2; water.position.set(lx + 11, gy + 0.05, lz);
+      water.receiveShadow = true; group.add(water);
+      for (const bx of [lx + 6.3, lx + 15.7]) // 물가 자갈 띠
+        box(0.8, 0.12, CHUNK + 2, 0xa89880, bx, gy + 0.06, lz, M.chunkGroup, "stone").castShadow = false;
       break;
     }
+  }
+  // 풀 포기·꽃 산포 (인스턴싱, 청크당 드로우콜 1개)
+  if (info.terrain !== "desert" && info.terrain !== "snow") {
+    const tuftCount = 110;
+    const inst = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.17, 0.55, 5), mat(pal.leaf), tuftCount);
+    const dummy = new THREE.Object3D();
+    const trand = hashRand(cx, cz, 21);
+    for (let i = 0; i < tuftCount; i++) {
+      dummy.position.set(lx + (trand() - 0.5) * (CHUNK - 2), gy + 0.24,
+        lz + (trand() - 0.5) * (CHUNK - 2));
+      dummy.rotation.set((trand() - 0.5) * 0.5, trand() * 6.28, (trand() - 0.5) * 0.5);
+      const sc = 0.8 + trand() * 1.1;
+      dummy.scale.set(sc, sc * (0.8 + trand() * 0.8), sc);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    group.add(inst);
   }
   // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
   const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
@@ -95,8 +119,13 @@ export function buildWildChunk(cx, cz, ctx = null) {
     if (insideHubArea(x, z)) continue; // 거점 씬 건물과 겹치는 자리에는 심지 않는다
     if (info.terrain === "mountain" && r < 0.3) {
       const s2 = 4 + rand() * 6;
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(s2, s2 * 1.9, 7), mat(0x8a8a90));
-      peak.position.set(x, gy + s2 * 0.8, z); peak.castShadow = true; group.add(peak);
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(s2, s2 * 1.9, 8), mat(0x84848e));
+      peak.position.set(x, gy + s2 * 0.8, z); peak.rotation.y = rand() * 3;
+      peak.castShadow = true; group.add(peak);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(s2 * 0.34, s2 * 0.62, 8), mat(0xf2f6f8));
+      cap.position.set(x, gy + s2 * 1.44, z); cap.rotation.y = peak.rotation.y; group.add(cap);
+      const skirt = new THREE.Mesh(new THREE.ConeGeometry(s2 * 1.25, s2 * 0.7, 8), mat(0x6f9a52));
+      skirt.position.set(x, gy + s2 * 0.3, z); skirt.rotation.y = peak.rotation.y + 0.4; group.add(skirt);
       addCollider(x, z, s2 * 0.9, s2 * 0.9, s2 * 1.6);
     } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, gy, true);
     else if (info.terrain === "jungle" && r < 0.8) tree(x, z, gy, pal.leaf);

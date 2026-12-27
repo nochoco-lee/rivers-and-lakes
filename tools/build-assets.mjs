@@ -91,13 +91,18 @@ class Part {
       this.quad([width / 2, y0 - 0.14, z0], [-width / 2, y0 - 0.14, z0],
                 [-width / 2, y1 - 0.14, z1], [width / 2, y1 - 0.14, z1], 0x4a3826); // 처마 밑면
     }
-    // 기와 골: 경사를 따라 내려가는 얇은 원기둥 줄 (열당 1개로 파일 크기 절약)
-    const cols = Math.floor(width / 0.9);
+    // 기와 단 줄: 경사를 가로지르는 얇은 띠
+    for (let i = 1; i < steps; i++) {
+      const [z, y] = prof[i];
+      this.box(width, 0.07, 0.16, tileColor, 0, y + 0.02, z, [Math.atan2(eaveZ - ridgeZ, ridgeY - eaveY) * 0.4, 0, 0]);
+    }
+    // 기와 골: 경사를 따라 내려가는 얇은 원기둥 줄
+    const cols = Math.floor(width / 0.66);
     const [rz, ry] = prof[0], [ez, ey] = prof[steps];
     const slopeLen = Math.hypot(ez - rz, ey - ry);
     for (let i = 0; i <= cols; i++) {
       const x = -width / 2 + (i / cols) * width;
-      this.cyl(0.05, 0.05, slopeLen, tileColor, x, (ry + ey) / 2 + 0.03, (rz + ez) / 2, 5,
+      this.cyl(0.065, 0.065, slopeLen, tileColor, x, (ry + ey) / 2 + 0.035, (rz + ez) / 2, 6,
         [Math.atan2(-(ez - rz), ey - ry), 0, 0]);
     }
     return this;
@@ -122,10 +127,11 @@ function writeGltf(file, root, materials) {
     offset += buf.length + pad;
     return bufferViews.length - 1;
   };
-  const addAccessor = (arr, type, compType, minMax) => {
+  const addAccessor = (arr, type, compType, minMax, normalized = false) => {
     const view = pushBuffer(arr);
     const count = arr.length / (type === "SCALAR" ? 1 : type === "VEC2" ? 2 : type === "VEC3" ? 3 : 4);
     const acc = { bufferView: view, componentType: compType, count, type };
+    if (normalized) acc.normalized = true;
     if (minMax) { acc.min = minMax[0]; acc.max = minMax[1]; }
     accessors.push(acc);
     return accessors.length - 1;
@@ -168,15 +174,36 @@ function writeGltf(file, root, materials) {
     if (n.scale) out.scale = n.scale;
     if (n.part && n.part.pos.length) {
       const p = n.part;
-      const pos = new Float32Array(p.pos), nor = new Float32Array(p.nor),
-            col = new Float32Array(p.col);
+      const pos = new Float32Array(p.pos), nor = new Float32Array(p.nor);
+      // AO 흉내 + 면별 색 변주: 아래쪽·아래 향한 면은 어둡게, 면마다 미세하게
+      // 다른 명암으로 스타일라이즈드 로우폴리 질감을 만든다.
+      const col = new Float32Array(p.col);
+      {
+        const [mn, mx] = bounds(p.pos);
+        const spanY = Math.max(0.001, mx[1] - mn[1]);
+        for (let i = 0; i < pos.length / 3; i++) {
+          const yn = (p.pos[i * 3 + 1] - mn[1]) / spanY;
+          let f = 0.74 + 0.34 * Math.pow(yn, 0.7);          // 아래 그늘
+          f *= 0.82 + 0.18 * Math.max(0, p.nor[i * 3 + 1]); // 아래 향한 면 어둡게
+          const q = Math.floor(i / 4);                       // 면(quad) 단위 변주
+          let hsh = (q * 2654435761) >>> 0;
+          hsh = ((hsh ^ (hsh >> 13)) * 1274126177) >>> 0;
+          f *= 0.94 + ((hsh % 1000) / 1000) * 0.12;
+          col[i * 3] *= f; col[i * 3 + 1] *= f; col[i * 3 + 2] *= f;
+        }
+      }
       const use32 = pos.length / 3 > 65535;
       const ind = use32 ? new Uint32Array(p.idx) : new Uint16Array(p.idx);
+      // 법선 Int8 / 색상 Uint8 양자화: 파일이 절반 이하로 줄고 화면 차이는 없다
+      const norQ = new Int8Array(nor.length);
+      for (let i = 0; i < nor.length; i++) norQ[i] = Math.round(Math.max(-1, Math.min(1, nor[i])) * 127);
+      const colQ = new Uint8Array(col.length);
+      for (let i = 0; i < col.length; i++) colQ[i] = Math.round(Math.max(0, Math.min(1, col[i])) * 255);
       meshes.push({ name: n.name, primitives: [{
         attributes: {
           POSITION: addAccessor(pos, "VEC3", 5126, bounds(p.pos)),
-          NORMAL: addAccessor(nor, "VEC3", 5126),
-          COLOR_0: addAccessor(col, "VEC3", 5126),
+          NORMAL: addAccessor(norQ, "VEC3", 5120, null, true),
+          COLOR_0: addAccessor(colQ, "VEC3", 5121, null, true),
         },
         indices: addAccessor(ind, "SCALAR", use32 ? 5125 : 5123),
         material: ensureMaterial(n.material),
@@ -223,6 +250,11 @@ function windowUnit(p, w, h, x, y, z, rotY = 0) {
   const cols = Math.max(2, Math.round(w / 0.45));
   for (let i = 1; i < cols; i++) g.box(0.045, h, 0.05, C.woodDark, -w / 2 + (i / cols) * w, 0, 0.045);
   for (let i = 1; i < 3; i++) g.box(w, 0.045, 0.05, C.woodDark, 0, -h / 2 + (i / 3) * h, 0.045);
+  // 가운데 마름모 문양 (전통 창살)
+  const dia = Math.min(w, h) * 0.3;
+  for (const [rx, ry, rz] of [[0, dia / 2, 0.78], [0, -dia / 2, -0.78]])
+    g.box(dia * 1.35, 0.04, 0.04, C.woodDark, rx, ry, 0.05, [0, 0, rz]);
+  g.box(0.09, 0.09, 0.05, C.gold, 0, 0, 0.055, [0, 0, Math.PI / 4]);
   // rotY 회전해 p에 병합
   const cos = Math.cos(rotY), sin = Math.sin(rotY);
   const base = p.pos.length / 3;
@@ -234,6 +266,20 @@ function windowUnit(p, w, h, x, y, z, rotY = 0) {
     p.col.push(g.col[i], g.col[i + 1], g.col[i + 2]);
   }
   for (const ix of g.idx) p.idx.push(base + ix);
+}
+// 간판판 위에 금색 획으로 글자 흉내 (텍스처 없이 입체 획)
+function signStrokes(p, x, y, z, w, chars = 3) {
+  const cw = w / chars;
+  for (let c = 0; c < chars; c++) {
+    const cx = x - w / 2 + cw * (c + 0.5);
+    const seed = (c * 37 + chars * 11) % 5;
+    p.box(cw * 0.62, 0.055, 0.03, C.gold, cx, y + 0.2, z);
+    p.box(0.055, 0.46, 0.03, C.gold, cx + (seed - 2) * 0.04, y, z);
+    p.box(cw * (0.4 + seed * 0.07), 0.05, 0.03, C.gold, cx, y - 0.05, z);
+    p.box(cw * 0.55, 0.05, 0.03, C.gold, cx, y - 0.22, z);
+    if (seed % 2) p.box(0.05, 0.3, 0.03, C.gold, cx - cw * 0.22, y - 0.08, z, [0, 0, 0.5]);
+    if (seed % 3) p.box(0.05, 0.3, 0.03, C.gold, cx + cw * 0.22, y - 0.08, z, [0, 0, -0.5]);
+  }
 }
 // 등롱 한 개를 파트에 추가
 function lanternUnit(p, x, y, z, color = C.red, s = 1) {
@@ -312,6 +358,7 @@ function buildInn() {
   // 간판판 (글자는 게임 라벨이 담당, 판만 모델링)
   p.box(3.4, 0.95, 0.14, C.woodDark, 0, y0 + H + 0.05, 5.95);
   p.box(3.15, 0.72, 0.05, 0x2e2118, 0, y0 + H + 0.05, 6.03);
+  signStrokes(p, 0, y0 + H + 0.05, 6.08, 2.7, 3);
   // 처마 등롱
   lanternUnit(p, -2.8, y0 + H - 0.15, 6.05);
   lanternUnit(p, 2.8, y0 + H - 0.15, 6.05);
@@ -346,6 +393,7 @@ function buildHall() {
     windowUnit(p, 1.4, 1.5, W / 2 + 0.22, y0 + 1.95, z, Math.PI / 2);
   }
   p.box(2.8, 0.8, 0.13, C.woodDark, 0, y0 + H + 0.02, D / 2 + 0.85);
+  signStrokes(p, 0, y0 + H + 0.02, D / 2 + 0.94, 2.3, 3);
   lanternUnit(p, -3.2, y0 + H - 0.1, D / 2 + 0.9, C.red, 0.9);
   lanternUnit(p, 3.2, y0 + H - 0.1, D / 2 + 0.9, C.red, 0.9);
   tiledRoof(p, W, D, y0 + H, y0 + H + 1.45);
@@ -368,6 +416,7 @@ function buildGate() {
   for (const x of [-1.7, 0, 1.7]) p.box(0.28, 0.85, 0.4, C.wood, x, 4.15, 0);
   p.box(3.0, 0.85, 0.14, C.woodDark, 0, 3.05, 0.32); // 현판판
   p.box(2.75, 0.62, 0.05, 0x2e2118, 0, 3.05, 0.4);
+  signStrokes(p, 0, 3.05, 0.45, 2.3, 3);
   // 작은 기와 지붕
   const roof = new Part();
   tiledRoof(roof, 8.2, 1.5, 4.85, 5.75);
@@ -401,8 +450,10 @@ function buildPine() {
   for (const [cx, cy, cz, r] of clusters) {
     p.cyl(0.05, 0.09, Math.hypot(cx - x, cz) + 0.4, C.trunk,
       (x + cx) / 2, cy - 0.32, cz / 2, 7, [Math.atan2(cz, 1) * 0.4, 0, -Math.atan2(cx - x, 1.2)]);
-    p.sphere(r, C.pine, cx, cy, cz, 11, 7, 0.42);
-    p.sphere(r * 0.72, 0x3a7a4e, cx, cy + r * 0.22, cz, 10, 6, 0.4);
+    p.sphere(r, C.pine, cx, cy, cz, 12, 8, 0.42);
+    p.sphere(r * 0.74, 0x3a7a4e, cx + r * 0.18, cy + r * 0.24, cz - r * 0.12, 11, 7, 0.4);
+    p.sphere(r * 0.52, 0x4a8a58, cx - r * 0.3, cy + r * 0.34, cz + r * 0.2, 10, 6, 0.42);
+    p.sphere(r * 0.6, 0x26543a, cx + r * 0.42, cy - r * 0.16, cz + r * 0.3, 9, 6, 0.38);
   }
   // 뿌리·바위
   for (let i = 0; i < 5; i++) {
@@ -459,61 +510,231 @@ function buildLantern() {
   return node("lantern", p);
 }
 
-// ---------- 7. 무인 캐릭터 (노드 분리: 팔·다리 피벗, 걷기 애니메이션) ----------
+// ---------- 7. 캐릭터 (노드 분리: 팔·다리 피벗 + 스타일 변형 노드) ----------
+// 한 파일 안에 머리/모자/수염/소지품 변형 노드를 전부 넣고, 게임이 NPC
+// 직업·이름에 따라 보이는 노드만 켠다 (characters.js PERSON_STYLES).
+// 재질: robe/trim/belt/legs/hair/skin은 게임이 인스턴스별로 색을 입힌다.
 function buildCharacter() {
-  const robe = new Part(); // 도포 몸통·치마·다리·띠 (재질 robe로 색 교체 가능)
-  robe.cyl(0.26, 0.38, 0.95, 0xffffff, 0, 0.94, 0, 14);         // 몸통
-  robe.cyl(0.38, 0.58, 0.62, 0xffffff, 0, 0.4, 0, 14);          // 넓게 퍼지는 자락
-  robe.cyl(0.58, 0.62, 0.09, 0xffffff, 0, 0.13, 0, 14);         // 자락 끝단
-  robe.box(0.3, 0.62, 0.05, 0xffffff, 0, 0.62, 0.47, [0.18, 0, 0]); // 앞자락 겹침
-  robe.box(0.34, 0.1, 0.06, 0xffffff, 0, 1.28, 0.27, [0.5, 0, 0]); // 옷깃 V
-  robe.box(0.34, 0.1, 0.06, 0xffffff, 0, 1.28, 0.27, [-0.5, 0, 0]);
+  const W = 0xffffff;
+  // ----- 도포 몸통 -----
+  const robe = new Part();
+  robe.cyl(0.24, 0.34, 0.62, W, 0, 1.12, 0, 11);            // 가슴
+  robe.cyl(0.34, 0.44, 0.42, W, 0, 0.72, 0, 11);            // 허리~자락 시작
+  robe.cyl(0.44, 0.6, 0.52, W, 0, 0.32, 0, 11);             // 퍼지는 자락
+  robe.box(0.3, 0.66, 0.05, W, 0, 0.6, 0.5, [0.16, 0, 0]);  // 앞자락 겹침
+  robe.box(0.26, 0.5, 0.05, W, 0.13, 0.66, 0.48, [0.14, 0, -0.1]);
+  for (let i = 0; i < 8; i++) {                              // 자락 주름
+    const a = (i / 8) * Math.PI * 2;
+    robe.box(0.045, 0.5, 0.045, W, Math.cos(a) * 0.52, 0.32, Math.sin(a) * 0.52,
+      [Math.sin(a) * 0.24, 0, -Math.cos(a) * 0.24]);
+  }
+  const trim = new Part(); // 옷깃·자락 끝·소매 끝 장식 (accent 색)
+  trim.box(0.36, 0.11, 0.06, W, -0.02, 1.3, 0.26, [0.45, 0, 0.5]);  // 옷깃 V
+  trim.box(0.36, 0.11, 0.06, W, 0.02, 1.3, 0.26, [0.45, 0, -0.5]);
+  trim.cyl(0.6, 0.64, 0.1, W, 0, 0.1, 0, 11);               // 자락 끝단
+  trim.cyl(0.27, 0.3, 0.09, W, 0, 1.42, 0, 10);             // 목둘레
   const belt = new Part();
-  belt.cyl(0.42, 0.44, 0.16, 0xffffff, 0, 0.78, 0, 12);
-  belt.box(0.16, 0.42, 0.05, 0xffffff, 0.18, 0.52, 0.42, [0.12, 0, 0.08]); // 띠 자락
-  belt.sphere(0.09, 0xffffff, -0.3, 0.72, 0.3, 8, 6);           // 옥패
-  belt.box(0.09, 0.95, 0.16, 0x3a3a44, 0.14, 1.12, -0.34, [0.12, 0, 0.5]); // 등 뒤 검집
-  belt.cyl(0.035, 0.035, 0.3, 0x2a2a2a, 0.38, 1.62, -0.38, 7, [0, 0, 0.5]); // 검자루
-  belt.sphere(0.055, C.gold, 0.46, 1.76, -0.38, 8, 6);          // 검수
-  const legGeo = () => { // 피벗 = 고관절(0.58), 아래로 뻗음: 걷기 스윙용 노드 분리
+  belt.cyl(0.4, 0.43, 0.17, W, 0, 0.86, 0, 11);
+  belt.box(0.18, 0.13, 0.06, C.gold, 0, 0.86, 0.42);        // 버클
+  belt.box(0.15, 0.44, 0.05, W, 0.2, 0.58, 0.44, [0.12, 0, 0.1]); // 띠 자락
+  belt.sphere(0.085, 0x7ab8a0, -0.32, 0.78, 0.3, 9, 7);     // 옥패
+  belt.cyl(0.02, 0.02, 0.2, C.red, -0.32, 0.6, 0.3, 6);     // 옥패 술
+  const legGeo = () => {
     const leg = new Part();
-    leg.cyl(0.11, 0.13, 0.5, 0xffffff, 0, -0.3, 0, 9); // 바지
-    leg.box(0.16, 0.1, 0.34, 0x2a2a2a, 0, -0.53, 0.06); // 신발
-    leg.box(0.16, 0.16, 0.1, 0x2a2a2a, 0, -0.46, -0.1);
+    leg.cyl(0.115, 0.135, 0.34, W, 0, -0.2, 0, 10);         // 바지 상단
+    leg.cyl(0.095, 0.085, 0.26, W, 0, -0.46, 0, 9);         // 종아리 (각반)
+    leg.box(0.17, 0.09, 0.36, 0x2a2a2a, 0, -0.545, 0.07);   // 신발
+    leg.box(0.17, 0.13, 0.09, 0x2a2a2a, 0, -0.5, -0.1);
+    leg.box(0.15, 0.07, 0.12, 0x3a3a3a, 0, -0.5, 0.26, [-0.5, 0, 0]); // 들린 코
     return leg;
   };
-  const head = new Part();
-  head.sphere(0.235, C.skin, 0, 1.68, 0, 16, 12, 1.1);
-  head.sphere(0.028, 0x2a2118, -0.085, 1.71, 0.215, 6, 5);      // 눈
-  head.sphere(0.028, 0x2a2118, 0.085, 1.71, 0.215, 6, 5);
-  head.box(0.09, 0.02, 0.02, 0x2a2118, -0.085, 1.79, 0.22);     // 눈썹
-  head.box(0.09, 0.02, 0.02, 0x2a2118, 0.085, 1.79, 0.22);
-  head.sphere(0.045, C.skin, -0.24, 1.66, 0, 7, 6);             // 귀
-  head.sphere(0.045, C.skin, 0.24, 1.66, 0, 7, 6);
-  head.cyl(0.1, 0.13, 0.18, C.skin, 0, 1.44, 0, 9);             // 목
-  head.sphere(0.13, 0x2a2118, 0, 1.9, -0.1, 10, 7, 0.8);        // 상투 머리
-  head.sphere(0.085, 0x2a2118, 0, 2.0, -0.12, 9, 7);            // 상투
-  head.cyl(0.02, 0.02, 0.34, C.gold, 0, 2.0, -0.12, 6, [0, 0, Math.PI / 2]); // 비녀
-  const hat = new Part(); // 삿갓 (게임에서 위장 시 표시 토글 대상 노드)
-  hat.cone(0.55, 0.34, 0xc9a86a, 0, 1.97, 0, 16);
-  hat.cyl(0.56, 0.58, 0.045, 0xb8945a, 0, 1.81, 0, 16);
+  // ----- 머리: 피부 / 얼굴 / 머리 변형 -----
+  const skin = new Part();
+  skin.sphere(0.235, W, 0, 1.68, 0, 13, 10, 1.12);          // 얼굴
+  skin.sphere(0.17, W, 0, 1.55, 0.1, 10, 7, 0.9);           // 턱·볼
+  skin.cone(0.045, 0.13, W, 0, 1.66, 0.24, 8, [1.35, 0, 0]); // 코
+  skin.sphere(0.05, W, -0.235, 1.67, 0, 8, 6);              // 귀
+  skin.sphere(0.05, W, 0.235, 1.67, 0, 8, 6);
+  skin.cyl(0.095, 0.125, 0.2, W, 0, 1.43, 0, 10);           // 목
+  const face = new Part();
+  face.sphere(0.032, 0xffffff, -0.088, 1.715, 0.212, 8, 6); // 눈 흰자
+  face.sphere(0.032, 0xffffff, 0.088, 1.715, 0.212, 8, 6);
+  face.sphere(0.019, 0x1c1410, -0.088, 1.715, 0.238, 7, 5); // 눈동자
+  face.sphere(0.019, 0x1c1410, 0.088, 1.715, 0.238, 7, 5);
+  face.box(0.1, 0.024, 0.024, 0x2a2118, -0.09, 1.795, 0.218, [0, 0, 0.14]);  // 눈썹
+  face.box(0.1, 0.024, 0.024, 0x2a2118, 0.09, 1.795, 0.218, [0, 0, -0.14]);
+  face.box(0.085, 0.022, 0.02, 0x9a5a4a, 0, 1.555, 0.238);  // 입
+  face.sphere(0.045, 0xe8a888, -0.145, 1.62, 0.185, 8, 6, 0.7); // 볼
+  face.sphere(0.045, 0xe8a888, 0.145, 1.62, 0.185, 8, 6, 0.7);
+  const hairBase = () => { // 뒤통수·옆머리 (모든 머리 스타일 공통 바탕)
+    const h = new Part();
+    h.sphere(0.245, W, 0, 1.74, -0.045, 10, 7, 1.05);
+    h.box(0.09, 0.34, 0.2, W, -0.21, 1.58, -0.05);          // 옆머리
+    h.box(0.09, 0.34, 0.2, W, 0.21, 1.58, -0.05);
+    h.box(0.34, 0.5, 0.1, W, 0, 1.5, -0.2);                 // 뒷머리
+    return h;
+  };
+  const hairSangtu = hairBase();
+  hairSangtu.sphere(0.1, W, 0, 2.0, -0.1, 9, 7);           // 상투
+  hairSangtu.cyl(0.02, 0.02, 0.4, C.gold, 0, 2.0, -0.1, 6, [0, 0, Math.PI / 2]); // 비녀
+  hairSangtu.cyl(0.13, 0.16, 0.1, 0x3a3a44, 0, 1.93, -0.1, 11); // 망건
+  const hairBun = hairBase();                                // 여인 쪽머리
+  hairBun.sphere(0.13, W, 0, 1.94, -0.16, 10, 7);
+  hairBun.cyl(0.018, 0.018, 0.42, C.gold, 0.05, 1.98, -0.16, 6, [0, 0, Math.PI / 2.4]);
+  hairBun.sphere(0.045, 0xd98ab8, 0.24, 1.9, -0.1, 8, 6);   // 꽃 장식
+  hairBun.sphere(0.035, 0xf2c14e, -0.22, 1.86, -0.06, 8, 6);
+  const hairLong = hairBase();                               // 긴머리 (낭인·마교)
+  hairLong.box(0.4, 0.95, 0.13, W, 0, 1.18, -0.26, [0.06, 0, 0]);
+  hairLong.box(0.1, 0.7, 0.08, W, -0.24, 1.32, 0.08);
+  hairLong.box(0.1, 0.7, 0.08, W, 0.24, 1.32, 0.08);
+  hairLong.cyl(0.16, 0.19, 0.09, C.red, 0, 1.9, -0.06, 11); // 머리띠
+  const hairBald = new Part();                               // 승려: 민머리 + 계인 점
+  for (const [dx, dz] of [[0, 0.1], [-0.07, 0.05], [0.07, 0.05], [-0.07, 0.15], [0.07, 0.15], [0, 0.2]])
+    hairBald.sphere(0.02, 0x8a6a52, dx, 1.9, dz, 6, 5);
+  const beard = new Part();                                  // 노인 수염
+  beard.cone(0.16, 0.62, 0xe8e4da, 0, 1.28, 0.16, 11, [0.18, 0, 0]);
+  beard.box(0.2, 0.06, 0.06, 0xe8e4da, 0, 1.585, 0.235);    // 콧수염
+  beard.box(0.11, 0.03, 0.03, 0xe8e4da, -0.09, 1.81, 0.22, [0, 0, 0.2]); // 흰 눈썹
+  beard.box(0.11, 0.03, 0.03, 0xe8e4da, 0.09, 1.81, 0.22, [0, 0, -0.2]);
+  const mustache = new Part();
+  mustache.box(0.22, 0.055, 0.06, 0x2a2118, 0, 1.585, 0.235);
+  mustache.cone(0.09, 0.3, 0x2a2118, 0, 1.42, 0.19, 9, [0.15, 0, 0]);
+  // ----- 모자 변형 -----
+  const hatSatgat = new Part();                              // 삿갓 (위장 토글 노드)
+  hatSatgat.cone(0.56, 0.36, 0xc9a86a, 0, 1.98, 0, 18);
+  hatSatgat.cyl(0.57, 0.6, 0.05, 0xb8945a, 0, 1.82, 0, 18);
+  for (let i = 0; i < 10; i++) {                             // 삿갓 결
+    const a = (i / 10) * Math.PI * 2;
+    hatSatgat.box(0.03, 0.03, 0.52, 0xa8844e, Math.cos(a) * 0.3, 1.9, Math.sin(a) * 0.3, [0, -a, 0]);
+  }
+  const hatGat = new Part();                                 // 갓 (서생·관인)
+  hatGat.cyl(0.34, 0.34, 0.035, 0x1e1e24, 0, 1.86, 0, 18);
+  hatGat.cyl(0.17, 0.2, 0.3, 0x26262e, 0, 2.02, 0, 11);
+  hatGat.cyl(0.205, 0.205, 0.05, 0x3a3a44, 0, 1.9, 0, 11);
+  const hatHood = new Part();                                // 두건 (사파·도적)
+  hatHood.sphere(0.27, W, 0, 1.74, -0.03, 14, 10, 1.02);
+  hatHood.box(0.36, 0.16, 0.06, W, 0, 1.6, 0.22);           // 복면
+  hatHood.box(0.12, 0.34, 0.05, W, -0.2, 1.5, -0.16, [0, 0, 0.25]); // 두건 자락
+  const hatCap = new Part();                                 // 상인·점소이 모자
+  hatCap.cyl(0.2, 0.24, 0.2, W, 0, 1.92, -0.02, 10);
+  hatCap.box(0.3, 0.05, 0.24, W, 0, 1.84, 0.2);
+  hatCap.sphere(0.06, C.red, 0, 2.05, -0.02, 8, 6);
+  const helmet = new Part();                                 // 관졸 투구
+  helmet.sphere(0.28, 0x5a4a3a, 0, 1.76, -0.02, 14, 9, 0.95);
+  helmet.cyl(0.3, 0.34, 0.07, 0x4a3c2e, 0, 1.7, -0.02, 11);
+  helmet.cone(0.05, 0.34, C.red, 0, 2.12, -0.02, 8);         // 술
+  helmet.box(0.07, 0.16, 0.05, C.gold, 0, 1.84, 0.26);
+  // ----- 몸 변형: 갑옷 / 누더기 / 염주 -----
+  const armor = new Part();
+  armor.cyl(0.3, 0.4, 0.66, 0x6a5a44, 0, 1.08, 0, 11);
+  for (let r = 0; r < 3; r++)
+    armor.cyl(0.33 + r * 0.035, 0.35 + r * 0.035, 0.09, r % 2 ? 0x7a6a50 : 0x5c4e3a, 0, 1.28 - r * 0.2, 0, 11);
+  armor.sphere(0.17, 0x6a5a44, -0.4, 1.4, 0, 10, 7, 0.75);  // 견갑
+  armor.sphere(0.17, 0x6a5a44, 0.4, 1.4, 0, 10, 7, 0.75);
+  const patches = new Part();                                // 거지 누더기 조각
+  for (const [x, y, z, c] of [[-0.2, 1.05, 0.3, 0x8a7a5a], [0.24, 0.62, 0.42, 0x6a7a6a],
+      [-0.3, 0.4, 0.4, 0x9a8a6a], [0.12, 1.3, 0.26, 0x7a6a52]])
+    patches.box(0.2, 0.24, 0.04, c, x, y, z, [0.15, 0, 0.2]);
+  const beads = new Part();                                  // 승려 염주
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    beads.sphere(0.035, 0x5a3a22, Math.cos(a) * 0.2, 1.34 + Math.sin(a) * 0.13, 0.16 + Math.cos(a) * 0.02, 7, 5);
+  }
+  // ----- 소지품 (등/허리) -----
+  const swordBack = new Part();
+  swordBack.box(0.1, 1.0, 0.17, 0x3a3a44, 0.15, 1.14, -0.36, [0.1, 0, 0.48]); // 검집
+  swordBack.cyl(0.04, 0.04, 0.32, 0x2a2a2a, 0.42, 1.66, -0.4, 8, [0, 0, 0.48]); // 검자루
+  swordBack.sphere(0.06, C.gold, 0.5, 1.8, -0.4, 8, 6);
+  swordBack.box(0.16, 0.05, 0.2, C.gold, 0.35, 1.53, -0.39, [0, 0, 0.48]); // 검격
+  const gourd = new Part();                                  // 술병 호리병 (허리)
+  gourd.sphere(0.13, 0xc8a86a, -0.42, 0.72, 0.18, 9, 7);
+  gourd.sphere(0.09, 0xd8ba7a, -0.42, 0.88, 0.18, 10, 7);
+  gourd.cyl(0.035, 0.035, 0.09, 0x8a6a3a, -0.42, 0.99, 0.18, 7);
+  const basket = new Part();                                 // 등짐 바구니 (행상)
+  basket.cyl(0.34, 0.26, 0.62, 0xa8844e, 0, 1.05, -0.44, 10);
+  basket.cyl(0.36, 0.36, 0.08, 0x8a6a3a, 0, 1.38, -0.44, 10);
+  basket.sphere(0.2, 0xe8dcc0, 0, 1.46, -0.44, 10, 7, 0.7); // 짐 보따리
+  const bookBox = new Part();                                // 책 상자 (서생)
+  bookBox.box(0.5, 0.62, 0.24, 0x6a4a2e, 0, 1.08, -0.42);
+  bookBox.box(0.42, 0.1, 0.26, 0xe8dcc0, 0, 1.44, -0.42);
+  // ----- 팔 (소매 변형은 재질 trim으로) -----
   const armGeo = (sx) => {
-    const a = new Part(); // 피벗 = 어깨, 아래로 뻗음
-    a.cyl(0.15, 0.26, 0.5, 0xffffff, sx * 0.07, -0.24, 0, 12, [0, 0, sx * 0.2]); // 넓은 소매
-    a.cyl(0.26, 0.3, 0.1, 0xffffff, sx * 0.12, -0.5, 0, 12, [0, 0, sx * 0.2]);   // 소매 끝단
-    a.cyl(0.08, 0.095, 0.38, 0xffffff, sx * 0.14, -0.64, 0, 9, [0, 0, sx * 0.1]); // 팔
-    a.sphere(0.095, C.skin, sx * 0.16, -0.82, 0, 9, 7);                          // 손
+    const a = new Part(); // 피벗 = 어깨
+    a.sphere(0.17, W, sx * 0.03, -0.02, 0, 9, 7);          // 어깨
+    a.cyl(0.16, 0.27, 0.46, W, sx * 0.08, -0.26, 0, 13, [0, 0, sx * 0.18]); // 넓은 소매
+    a.cyl(0.085, 0.095, 0.4, W, sx * 0.15, -0.64, 0, 10, [0, 0, sx * 0.08]); // 팔
+    a.sphere(0.095, W, sx * 0.17, -0.84, 0, 10, 8, 1.15);   // 손 (skin 재질은 노드 단위라 robe와 분리 불가 → 손은 별도 파트)
+    for (let f = 0; f < 4; f++)                              // 손가락
+      a.box(0.035, 0.13, 0.04, W, sx * 0.17 + (f - 1.5) * 0.045, -0.95, 0.01);
     return a;
   };
+  // 손만 피부색으로: 팔 노드 안에 skin 재질 자식 노드를 따로 둔다
+  const handGeo = (sx) => {
+    const hnd = new Part();
+    hnd.sphere(0.098, W, sx * 0.17, -0.84, 0, 10, 8, 1.15);
+    for (let f = 0; f < 4; f++)
+      hnd.box(0.037, 0.14, 0.042, W, sx * 0.17 + (f - 1.5) * 0.046, -0.96, 0.01);
+    hnd.box(0.04, 0.11, 0.04, W, sx * 0.1, -0.9, 0.06, [0, 0, sx * 0.7]); // 엄지
+    return hnd;
+  };
+  const sleeveTrim = (sx) => {
+    const t = new Part();
+    t.cyl(0.27, 0.31, 0.11, W, sx * 0.12, -0.48, 0, 13, [0, 0, sx * 0.18]); // 소매 끝단
+    return t;
+  };
+  // 손에 드는 소품 (오른팔 자식, 스타일별 토글)
+  const propStaff = new Part();                              // 지팡이/곤봉
+  propStaff.cyl(0.035, 0.045, 1.9, 0x6a4a2e, 0.2, -0.55, 0.08, 8);
+  propStaff.sphere(0.07, 0x8a6a3a, 0.2, 0.42, 0.08, 8, 6);
+  const propFan = new Part();                                // 접선 부채
+  propFan.box(0.05, 0.34, 0.3, 0xe8dcc0, 0.2, -1.0, 0.14, [0.5, 0, 0]);
+  propFan.box(0.06, 0.2, 0.06, 0x5a3a22, 0.2, -0.88, 0.02);
+  const propBlade = new Part();                              // 도 (관졸·사파)
+  propBlade.box(0.045, 0.85, 0.13, 0xd8dee6, 0.2, -1.32, 0.05, [0.25, 0, 0]);
+  propBlade.box(0.14, 0.05, 0.18, C.gold, 0.2, -0.92, -0.02);
+  propBlade.cyl(0.04, 0.04, 0.24, 0x3a2a1c, 0.2, -0.82, -0.04, 8);
+  const propBowl = new Part();                               // 거지 밥그릇
+  propBowl.cyl(0.16, 0.09, 0.1, 0x8a7a62, 0.2, -0.95, 0.1, 11);
   return node("character", null, { children: [
     node("robe", robe, { material: "robe" }),
+    node("trim", trim, { material: "trim" }),
     node("belt", belt, { material: "belt" }),
+    node("armor", armor),
+    node("patches", patches),
+    node("beads", beads),
+    node("sword_back", swordBack),
+    node("gourd", gourd),
+    node("basket", basket),
+    node("book_box", bookBox),
     node("leg_l", legGeo(), { t: [-0.16, 0.58, 0], material: "legs" }),
     node("leg_r", legGeo(), { t: [0.16, 0.58, 0], material: "legs" }),
-    node("head", head),
-    node("hat", hat),
-    node("arm_l", armGeo(-1), { t: [-0.4, 1.36, 0], material: "robe" }),
-    node("arm_r", armGeo(1), { t: [0.4, 1.36, 0], material: "robe" }),
+    node("head", null, { children: [
+      node("skin", skin, { material: "skin" }),
+      node("face", face),
+      node("hair_sangtu", hairSangtu, { material: "hair" }),
+      node("hair_bun", hairBun, { material: "hair" }),
+      node("hair_long", hairLong, { material: "hair" }),
+      node("hair_bald", hairBald),
+      node("beard", beard),
+      node("mustache", mustache),
+      node("hat_satgat", hatSatgat),
+      node("hat_gat", hatGat),
+      node("hat_hood", hatHood, { material: "trim" }),
+      node("hat_cap", hatCap, { material: "trim" }),
+      node("helmet", helmet),
+    ] }),
+    node("arm_l", armGeo(-1), { t: [-0.4, 1.38, 0], material: "robe", children: [
+      node("sleeve_trim_l", sleeveTrim(-1), { material: "trim" }),
+      node("hand_l", handGeo(-1), { material: "skin" }),
+    ] }),
+    node("arm_r", armGeo(1), { t: [0.4, 1.38, 0], material: "robe", children: [
+      node("sleeve_trim_r", sleeveTrim(1), { material: "trim" }),
+      node("hand_r", handGeo(1), { material: "skin" }),
+      node("prop_staff", propStaff),
+      node("prop_fan", propFan),
+      node("prop_blade", propBlade),
+      node("prop_bowl", propBowl),
+    ] }),
   ] });
 }
 
@@ -629,7 +850,8 @@ const ASSETS = [
   ["bamboo.gltf", buildBamboo, null],
   ["lantern.gltf", buildLantern, null],
   ["character.gltf", buildCharacter, {
-    robe: { color: 0x2e5f8a }, belt: { color: 0x3a2a1c }, legs: { color: 0x4a4a55 },
+    robe: { color: 0x2e5f8a }, trim: { color: 0xd9b13d }, belt: { color: 0x3a2a1c },
+    legs: { color: 0x4a4a55 }, hair: { color: 0x2a2118 }, skin: { color: 0xf0c8a0 },
   }],
   ["horse.gltf", buildHorse, null],
   ["table.gltf", buildTable, null],

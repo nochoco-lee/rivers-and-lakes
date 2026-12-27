@@ -1,28 +1,33 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612270948";
-import { M, S } from "./state.js?v=202612270948";
-import { alleyLight, camera, lanternLight, scene } from "./scene.js?v=202612270948";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612270948";
-import { makeNpc } from "./characters.js?v=202612270948";
-import { buildLocationScene } from "./hub-layout.js?v=202612270948";
-import { locationById } from "./map.js?v=202612270948";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612270948";
-import { updateHud } from "./ui.js?v=202612270948";
-import { makeTraceMarker } from "./systems.js?v=202612270948";
-import { spawnQuestEntities } from "./quests.js?v=202612270948";
+import { hubLayoutOf } from "./data.js?v=202612271010";
+import { M, S } from "./state.js?v=202612271010";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271010";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612271010";
+import { makeNpc } from "./characters.js?v=202612271010";
+import { buildLocationScene } from "./hub-layout.js?v=202612271010";
+import { locationById } from "./map.js?v=202612271010";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271010";
+import { updateHud } from "./ui.js?v=202612271010";
+import { makeTraceMarker } from "./systems.js?v=202612271010";
+import { spawnQuestEntities } from "./quests.js?v=202612271010";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
   group.traverse((o) => {
     if (o.userData.sharedAsset) return; // 에셋 캐시 공유분은 dispose 금지
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose();
     if (o.material) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) { if (m.map && !(m.userData && m.userData.sharedMap)) m.map.dispose(); m.dispose(); } // 절차 텍스처는 공유라 버리지 않는다
+      for (const m of mats) {
+        if (m.userData && m.userData.sharedMat) continue; // 공유 재질/텍스처 보호
+        if (m.map && !(m.userData && m.userData.sharedMap)) m.map.dispose();
+        m.dispose();
+      }
     }
   });
   if (group.parent) group.parent.remove(group); else scene.remove(group);
+  pruneLanterns();
 }
 export function saveChunkState() {
   for (const n of S.npcs)
@@ -46,8 +51,10 @@ export const hiddenOccluders = new Set();
 export const _raycaster = new THREE.Raycaster();
 export function ghostOccluder(m) {
   if (hiddenOccluders.has(m)) return;
-  if (m.userData.sharedAsset && !m.userData.ownedMaterial) {
+  if ((m.userData.sharedAsset || (m.material.userData && m.material.userData.sharedMat))
+      && !m.userData.ownedMaterial) {
     m.material = m.material.clone(); // 공유 재질을 건드리지 않는다
+    m.material.userData.sharedMat = false;
     m.userData.ownedMaterial = true;
   }
   m.userData._occ = { opacity: m.material.opacity, transparent: m.material.transparent,

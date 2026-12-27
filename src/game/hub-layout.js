@@ -1,13 +1,13 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612270948";
-import { M, S } from "./state.js?v=202612270948";
-import { box, cyl, label, mat } from "./scene.js?v=202612270948";
-import { AssetManager } from "./assets.js?v=202612270948";
-import { addCollider, addPlatform, addRamp, colliders } from "./physics.js?v=202612270948";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270948";
-import { buildInnVillage } from "./hub.js?v=202612270948";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612270948";
+import { hubLayoutOf } from "./data.js?v=202612271010";
+import { M, S } from "./state.js?v=202612271010";
+import { box, cyl, label, mat, waterMat } from "./scene.js?v=202612271010";
+import { AssetManager } from "./assets.js?v=202612271010";
+import { addCollider, addPlatform, addRamp, colliders } from "./physics.js?v=202612271010";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271010";
+import { buildInnVillage } from "./hub.js?v=202612271010";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271010";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -163,10 +163,10 @@ export function buildLayoutElement(el, loc) {
       box((el.w || 2.4) + 0.16, 0.1, (el.d || 1.4) + 0.16, 0x6a4a2e, 0, (el.h || 0.9) + 0.05, 0); // 상판
       // 천막: 두 장으로 접힌 듯 기울고 가장자리 술
       const awn = box((el.w || 2.4) + 0.55, 0.08, (el.d || 1.4) * 0.62,
-        el.color ?? 0xb05a3a, 0, 2.12, (el.d || 1.4) * 0.22);
+        el.color ?? 0xb05a3a, 0, 2.12, (el.d || 1.4) * 0.22, M.chunkGroup, "cloth");
       awn.rotation.x = 0.34;
       const awn2 = box((el.w || 2.4) + 0.55, 0.08, (el.d || 1.4) * 0.55,
-        el.color ?? 0xb05a3a, 0, 2.2, -(el.d || 1.4) * 0.24);
+        el.color ?? 0xb05a3a, 0, 2.2, -(el.d || 1.4) * 0.24, M.chunkGroup, "cloth");
       awn2.rotation.x = -0.22;
       for (const px of [-1, 1]) for (const pz of [-1, 1])
         cyl(0.05, 0.06, 2.05, 0x5f4630, px * ((el.w || 2.4) / 2), 1.02, pz * ((el.d || 1.4) / 2));
@@ -368,17 +368,78 @@ export function buildLayoutProp(prop) {
       x, z, group: g, taken: false });
   }
 }
+// 바닥 디테일 산포: 길 가장자리 풀 포기, 낙엽, 물웅덩이 반사.
+// 전부 InstancedMesh라 거점이 커도 드로우콜은 몇 개뿐이다.
+export function scatterGroundDetail(layout) {
+  let seed = 1234567;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const tufts = [], leaves = [], puddles = [];
+  for (const road of layout.roads || []) {
+    const alongX = road.w >= road.d;
+    const len = alongX ? road.w : road.d, wid = alongX ? road.d : road.w;
+    const n = Math.min(90, Math.floor(len / 2.2));
+    for (let i = 0; i < n; i++) {
+      const t = (rnd() - 0.5) * len, side = rnd() < 0.5 ? -1 : 1;
+      const edge = side * (wid / 2 + 0.25 + rnd() * 0.9);
+      tufts.push(alongX ? [road.x + t, road.z + edge] : [road.x + edge, road.z + t]);
+      if (rnd() < 0.55) { // 길 위 낙엽
+        const lt = (rnd() - 0.5) * len, lo = (rnd() - 0.5) * wid * 0.85;
+        leaves.push(alongX ? [road.x + lt, road.z + lo] : [road.x + lo, road.z + lt]);
+      }
+      if (rnd() < 0.05) { // 물웅덩이 (드물게)
+        const pt = (rnd() - 0.5) * len, po = (rnd() - 0.5) * wid * 0.6;
+        puddles.push(alongX ? [road.x + pt, road.z + po] : [road.x + po, road.z + pt]);
+      }
+    }
+  }
+  const dummy = new THREE.Object3D();
+  const addInstanced = (geo, material, pts, place) => {
+    if (!pts.length) return;
+    const inst = new THREE.InstancedMesh(geo, material, pts.length);
+    pts.forEach(([x, z], i) => { place(x, z, i); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
+    inst.instanceMatrix.needsUpdate = true;
+    inst.receiveShadow = true;
+    M.chunkGroup.add(inst);
+  };
+  addInstanced(new THREE.ConeGeometry(0.17, 0.55, 5), mat(0x5f9a4a), tufts, (x, z) => {
+    dummy.position.set(x, 0.24, z);
+    dummy.rotation.set((rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.5);
+    const sc = 0.75 + rnd() * 0.9; dummy.scale.set(sc, sc * (0.8 + rnd() * 0.7), sc);
+  });
+  addInstanced(new THREE.CircleGeometry(0.22, 6),
+    new THREE.MeshPhongMaterial({ color: 0xc88a4a }), leaves, (x, z, i) => {
+      dummy.position.set(x, 0.085, z);
+      dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
+      const sc = 0.7 + rnd() * 1.1; dummy.scale.set(sc, sc * 0.7, 1);
+    });
+  addInstanced(new THREE.CircleGeometry(0.85, 14), waterMat(0x9ac4dc), puddles, (x, z) => {
+    dummy.position.set(x, 0.075, z);
+    dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
+    dummy.scale.set(1 + rnd() * 0.9, 0.62 + rnd() * 0.5, 1);
+  });
+  return { tufts: tufts.length, leaves: leaves.length, puddles: puddles.length };
+}
 export function buildHubFromLayout(loc, layout) {
   S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
   S.openBuildings = []; S.collectibles = [];
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
   for (const road of layout.roads || []) {
-    const m = box(road.w, 0.06, road.d, road.color ?? 0xcbb98a,
-      road.x, (road.y ?? 0) + 0.03, road.z, M.chunkGroup, "dirt");
+    const m = box(road.w, 0.07, road.d, road.color ?? 0xcbb98a,
+      road.x, (road.y ?? 0) + 0.035, road.z, M.chunkGroup, "paving");
     m.castShadow = false;
     if (road.rotationY) m.rotation.y = road.rotationY;
+    // 길 가장자리 돌 띠 (경계가 자연스럽게 읽히게)
+    const alongX = road.w >= road.d;
+    for (const side of [-1, 1]) {
+      const ew = alongX ? road.w : 0.42, ed = alongX ? 0.42 : road.d;
+      const ex = alongX ? road.x : road.x + side * (road.w / 2 + 0.18);
+      const ez = alongX ? road.z + side * (road.d / 2 + 0.18) : road.z;
+      const edge = box(ew, 0.1, ed, 0x9a8a76, ex, (road.y ?? 0) + 0.05, ez, M.chunkGroup, "stone");
+      edge.castShadow = false;
+    }
   }
+  scatterGroundDetail(layout);
   for (const el of layout.elements) buildLayoutElement(el, loc);
   for (const prop of layout.props || []) buildLayoutProp(prop);
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.

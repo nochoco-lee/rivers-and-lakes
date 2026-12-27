@@ -1061,3 +1061,66 @@ test("퀘스트 풀: 파일 분리·30종 이상·시점별 가용성·쿨다운
       .filter((q) => q.templateId === "magyo_rank" || q.templateId === "field_magyo_hunt").length;
   assert.ok(magyoTotal > 0, "마교 전용 의뢰 등장");
 });
+
+import { answerDirections, bearingName, directionKnowledge, sortAskablePlaces } from "../src/core/directions.ts";
+
+test("길 묻기: 방위는 실제 좌표 기준 (북=-z, 동=+x)", () => {
+  assert.equal(bearingName(0, -10), "북쪽");
+  assert.equal(bearingName(10, 0), "동쪽");
+  assert.equal(bearingName(0, 10), "남쪽");
+  assert.equal(bearingName(-10, -10), "북서쪽");
+});
+
+test("길 묻기: NPC마다 다른 답변 방식 (정보상 정확·점소이 랜드마크·사파 분위기·여행객 모름)", () => {
+  const place = { id: "p1", name: "떡집", x: 42, z: 34, facility: "shop",
+    zoneName: "시전 거리", zoneKind: "border" };
+  const landmarks = [{ id: "p2", name: "어물전", x: 42, z: 2 }];
+  const from = { x: 0, z: 34 };
+  const informant = answerDirections(
+    { id: "inf1", name: "하오문 정보원", job: "informant", role: "commoner", x: 0, z: 34 },
+    place, from, landmarks);
+  assert.equal(informant.style, "precise");
+  assert.ok(informant.text.includes("동쪽") && informant.text.includes("42보"));
+  assert.ok(informant.cost > 0 && informant.hint);
+  const waiter = answerDirections(
+    { id: "w1", name: "점소이", job: "waiter", role: "commoner", zoneKind: "border", x: 0, z: 34 },
+    place, from, landmarks);
+  assert.equal(waiter.style, "landmark");
+  assert.ok(waiter.text.includes("어물전"));
+  assert.equal(waiter.cost, 0);
+  const sapaPlace = { id: "p3", name: "흑호도박장", x: -97, z: 34, facility: "gambling",
+    zoneName: "홍등가", zoneKind: "alley" };
+  const sapa = answerDirections(
+    { id: "s1", name: "사파 왈패", job: "sapa", role: "sapa", zoneKind: "alley", x: -80, z: 34 },
+    sapaPlace, { x: -80, z: 34 }, []);
+  assert.equal(sapa.style, "atmosphere");
+  assert.ok(sapa.text.includes("붉은 등롱"));
+  const traveler = answerDirections(
+    { id: "t1", name: "여행객", job: "traveler", role: "commoner", x: 0, z: 120 },
+    { id: "p4", name: "항주 관아", x: 0, z: -112, zoneKind: "orthodox" },
+    { x: 0, z: 120 }, []);
+  assert.equal(traveler.style, "unknown");
+  assert.equal(traveler.knows, false);
+  assert.equal(traveler.hint, false);
+});
+
+test("길 묻기: 지식 수준은 구역·거리·직업으로 갈리고 결정적이다", () => {
+  const place = { id: "p1", name: "떡집", x: 42, z: 34, zoneKind: "border" };
+  const local = { id: "r1", name: "주민", job: "resident", role: "commoner",
+    zoneKind: "border", x: 40, z: 30 };
+  const far = { id: "r2", name: "주민", job: "resident", role: "commoner",
+    zoneKind: "alley", x: -120, z: 100 };
+  assert.ok(directionKnowledge(local, place) > directionKnowledge(far, place));
+  assert.equal(directionKnowledge(local, place), directionKnowledge(local, place));
+});
+
+test("길 묻기: 장소 목록은 주요 시설 먼저, 같은 이름은 하나만", () => {
+  const places = [
+    { id: "a", name: "떡집", x: 5, z: 0, facility: "shop" },
+    { id: "b", name: "역참·길목", x: 100, z: 0, facility: "station" },
+    { id: "c", name: "떡집", x: 50, z: 0, facility: "shop" },
+    { id: "d", name: "서호객잔", x: 30, z: 0, facility: "inn" },
+  ];
+  const sorted = sortAskablePlaces(places, { x: 0, z: 0 });
+  assert.deepEqual(sorted.map((p) => p.name), ["역참·길목", "서호객잔", "떡집"]);
+});

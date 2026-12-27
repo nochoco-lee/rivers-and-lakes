@@ -1,40 +1,148 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270948";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270948";
-import { AssetManager } from "./assets.js?v=202612270948";
-import { addCollider } from "./physics.js?v=202612270948";
+import { M, S } from "./state.js?v=202612271010";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612271010";
+import { AssetManager } from "./assets.js?v=202612271010";
+import { addCollider } from "./physics.js?v=202612271010";
 
 // ---------- 캐릭터 만들기 ----------
-export function makePerson(bodyColor, hatColor, parent = M.chunkGroup) {
+// 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
+// NPC 직업·이름으로 스타일이 정해져 전원이 같은 사람으로 보이지 않는다.
+export const PERSON_STYLES = {
+  martial:  { show: ["hair_sangtu", "sword_back"], trim: 0xd9b13d },
+  female:   { show: ["hair_bun"], trim: 0xd98ab8 },
+  elder:    { show: ["hair_sangtu", "beard", "prop_staff"], trim: 0x9a8a72 },
+  monk:     { show: ["hair_bald", "beads", "prop_staff"], trim: 0xc8a86a },
+  beggar:   { show: ["hair_long", "patches", "prop_bowl", "gourd"], trim: 0x8a7a5a },
+  sapa:     { show: ["hat_hood", "prop_blade"], trim: 0x8a2a3a },
+  guard:    { show: ["helmet", "armor", "prop_blade"], trim: 0xc23a2a },
+  scholar:  { show: ["hat_gat", "book_box", "prop_fan"], trim: 0x4a6a8a },
+  merchant: { show: ["hat_cap", "basket"], trim: 0xc8a86a },
+  commoner: { show: ["hair_sangtu"], trim: 0x8a6a48 },
+  worker:   { show: ["hat_cap", "mustache"], trim: 0x7a8a6a },
+  child:    { show: ["hair_sangtu"], trim: 0xe86a4a, scale: 0.72 },
+  wanderer: { show: ["hair_long", "sword_back", "gourd"], trim: 0x5a8a7a },
+};
+const STYLE_NODES = ["hair_sangtu", "hair_bun", "hair_long", "hair_bald", "beard",
+  "mustache", "hat_gat", "hat_hood", "hat_cap", "helmet", "armor", "patches",
+  "beads", "sword_back", "gourd", "basket", "book_box",
+  "prop_staff", "prop_fan", "prop_blade", "prop_bowl"];
+export function styleForNpc(name = "", role = "") {
+  const n = name;
+  if (/아이|소년|소녀|동자/.test(n)) return "child";
+  if (/스님|승려|대사|주지|소림/.test(n)) return "monk";
+  if (/거지|개방/.test(n) || role === "beggar") return "beggar";
+  if (/기녀|부인|아주머니|할머니|여인|소저|낭자|어머니|주모/.test(n)) return "female";
+  if (/노인|영감|어르신|노파|할아버지/.test(n)) return "elder";
+  if (/관졸|포졸|병사|군관|수문|경비|순찰|관아/.test(n)) return "guard";
+  if (/서생|학자|선생|유생|문사|서점|훈장/.test(n)) return "scholar";
+  if (/상인|행상|객주|전당|포목|비단|상회/.test(n)) return "merchant";
+  if (/점소이|주인|뱃사공|장인|대장장이|약사|의원|농부|어부|짐꾼|노점/.test(n)) return "worker";
+  if (/도적|산적|왈패|도박|흑도|마교|살수|녹림|수로/.test(n) || role === "sapa" || role === "bandit") return "sapa";
+  if (/협객|무인|제자|검객|표사|호위|복수자/.test(n) || role === "martial" || role === "hero") return "martial";
+  return "commoner";
+}
+const SKIN_TONES = [0xf0c8a0, 0xe8b890, 0xf4d4ae, 0xdfa878];
+const HAIR_TONES = [0x2a2118, 0x1c1610, 0x3a2c1e, 0x4a4038];
+function hashOf(str) {
+  let h = 0;
+  for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "martial", seedKey = "") {
+  const def = PERSON_STYLES[style] || PERSON_STYLES.martial;
+  const hash = hashOf(seedKey || style + bodyColor);
+  const skinTone = SKIN_TONES[hash % SKIN_TONES.length];
+  const hairTone = style === "elder" ? 0xd8d2c4 : HAIR_TONES[hash % HAIR_TONES.length];
+  const trimColor = hatColor && hatColor !== bodyColor ? hatColor : def.trim;
   const g = new THREE.Group();
   g.userData.person = true; // 카메라 가림 제거 대상에서 제외
-  const body = cyl(0.26, 0.34, 0.95, bodyColor, 0, 0.95, 0, g);       // 몸통(도포)
-  const skirt = cyl(0.34, 0.52, 0.55, bodyColor, 0, 0.42, 0, g);       // 도포 자락 (걷기 흔들림)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mat(0xf0c8a0));
-  head.position.y = 1.68; head.castShadow = true; g.add(head);
-  cyl(0.3, 0.3, 0.09, hatColor, 0, 1.86, 0, g);                        // 모자 챙
-  cyl(0.17, 0.19, 0.22, hatColor, 0, 1.98, 0, g);
-  const armL = new THREE.Group(); armL.position.set(-0.42, 1.38, 0); g.add(armL);
-  box(0.14, 0.7, 0.14, bodyColor, 0, -0.33, 0, armL);
-  const armR = new THREE.Group(); armR.position.set(0.42, 1.38, 0); g.add(armR);
-  box(0.14, 0.7, 0.14, bodyColor, 0, -0.33, 0, armR);
-  const legL = new THREE.Group(); legL.position.set(-0.16, 0.58, 0); g.add(legL);
-  box(0.17, 0.52, 0.19, 0x4a4a55, 0, -0.28, 0, legL);
-  box(0.16, 0.1, 0.34, 0x2a2a2a, 0, -0.53, 0.06, legL);
-  const legR = new THREE.Group(); legR.position.set(0.16, 0.58, 0); g.add(legR);
-  box(0.17, 0.52, 0.19, 0x4a4a55, 0, -0.28, 0, legR);
-  box(0.16, 0.1, 0.34, 0x2a2a2a, 0, -0.53, 0.06, legR);
+  const scale = (def.scale || 1) * (0.95 + (hash % 11) / 100); // 키 변주
+  g.scale.setScalar(scale);
+  // ----- 폴백 몸 (에셋 로드 전/실패 시에도 스타일이 읽히게) -----
+  const body = cyl(0.25, 0.42, 0.95, bodyColor, 0, 0.98, 0, g, 12);
+  const skirt = cyl(0.42, 0.6, 0.56, bodyColor, 0, 0.36, 0, g, 12);
+  cyl(0.6, 0.63, 0.09, trimColor, 0, 0.1, 0, g, 12);            // 자락 끝단
+  box(0.34, 0.11, 0.06, trimColor, 0, 1.31, 0.27, g).rotation.z = 0.0; // 옷깃
+  cyl(0.41, 0.43, 0.16, 0x3a2a1c, 0, 0.82, 0, g, 12);           // 띠
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.235, 14, 11), mat(skinTone));
+  head.scale.y = 1.12; head.position.y = 1.68; head.castShadow = true; g.add(head);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.13, 8), mat(skinTone));
+  nose.position.set(0, 1.66, 0.24); nose.rotation.x = 1.35; g.add(nose);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 7, 5), mat(0x1c1410));
+    eye.position.set(sx * 0.088, 1.715, 0.228); g.add(eye);
+    box(0.1, 0.024, 0.024, hairTone, sx * 0.09, 1.795, 0.218, g);
+  }
+  box(0.085, 0.022, 0.02, 0x9a5a4a, 0, 1.555, 0.235, g);        // 입
+  // 머리/모자 폴백
+  if (style === "monk") {
+    // 민머리 그대로
+  } else if (style === "female") {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.245, 12, 9), mat(hairTone));
+    hair.position.set(0, 1.74, -0.05); g.add(hair);
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(hairTone));
+    bun.position.set(0, 1.94, -0.16); g.add(bun);
+  } else if (style === "sapa") {
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 9), mat(trimColor));
+    hood.position.set(0, 1.74, -0.03); g.add(hood);
+    box(0.36, 0.16, 0.06, trimColor, 0, 1.6, 0.22, g);
+  } else if (style === "guard") {
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 9), mat(0x5a4a3a));
+    helm.position.set(0, 1.76, -0.02); g.add(helm);
+    cyl(0.3, 0.34, 0.07, 0x4a3c2e, 0, 1.7, -0.02, g, 12);
+    cyl(0.3, 0.42, 0.7, 0x6a5a44, 0, 1.08, 0, g, 12);           // 갑옷
+  } else if (style === "scholar") {
+    cyl(0.34, 0.34, 0.035, 0x1e1e24, 0, 1.86, 0, g, 16);
+    cyl(0.17, 0.2, 0.3, 0x26262e, 0, 2.02, 0, g, 12);
+  } else if (style === "merchant" || style === "worker") {
+    cyl(0.2, 0.24, 0.2, trimColor, 0, 1.92, -0.02, g, 12);
+    box(0.3, 0.05, 0.24, trimColor, 0, 1.84, 0.2, g);
+  } else {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.245, 12, 9), mat(hairTone));
+    hair.position.set(0, 1.74, -0.05); g.add(hair);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.1, 9, 7), mat(hairTone));
+    top.position.set(0, 2.0, -0.1); g.add(top);
+    if (style === "elder") {
+      const beardMesh = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 10), mat(0xe8e4da));
+      beardMesh.position.set(0, 1.28, 0.16); beardMesh.rotation.x = Math.PI + 0.18; g.add(beardMesh);
+    }
+  }
+  const armL = new THREE.Group(); armL.position.set(-0.4, 1.38, 0); g.add(armL);
+  cyl(0.16, 0.27, 0.46, bodyColor, -0.08, -0.26, 0, armL, 10);
+  cyl(0.085, 0.095, 0.4, bodyColor, -0.15, -0.64, 0, armL, 8);
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.095, 9, 7), mat(skinTone));
+  handL.position.set(-0.17, -0.84, 0); armL.add(handL);
+  const armR = new THREE.Group(); armR.position.set(0.4, 1.38, 0); g.add(armR);
+  cyl(0.16, 0.27, 0.46, bodyColor, 0.08, -0.26, 0, armR, 10);
+  cyl(0.085, 0.095, 0.4, bodyColor, 0.15, -0.64, 0, armR, 8);
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.095, 9, 7), mat(skinTone));
+  handR.position.set(0.17, -0.84, 0); armR.add(handR);
+  const mkLeg = (sx) => {
+    const leg = new THREE.Group(); leg.position.set(sx * 0.16, 0.58, 0); g.add(leg);
+    cyl(0.115, 0.09, 0.5, 0x4a4a55, 0, -0.28, 0, leg, 9);
+    box(0.17, 0.09, 0.36, 0x2a2a2a, 0, -0.545, 0.07, leg);
+    return leg;
+  };
+  const legL = mkLeg(-1), legR = mkLeg(1);
   parent.add(g);
-  const person = { group: g, armL, armR, legL, legR, body, skirt, head,
+  const person = { group: g, armL, armR, legL, legR, body, skirt, head, style,
     anim: { phase: Math.random() * 6.28, speed: 0, prevX: null, prevZ: null, blend: 0 } };
-  // 캐릭터 에셋이 로드되면 폴백 몸을 숨기고 교체. arm_r 노드를 스윙 피벗으로 승계한다.
+  // 캐릭터 에셋이 로드되면 폴백 몸을 숨기고 교체. 스타일 노드만 켠다.
   AssetManager.place("character", g, {
-    tint: { robe: bodyColor, belt: 0x3a2a1c, legs: 0x4a4a55 },
+    tint: { robe: bodyColor, trim: trimColor, belt: 0x3a2a1c, legs: 0x4a4a55,
+      hair: hairTone, skin: skinTone },
     onLoad(root) {
+      for (const name of STYLE_NODES) {
+        const n = root.getObjectByName(name);
+        if (n && !def.show.includes(name) && n.parent) n.parent.remove(n); // 안 쓰는 변형 제거
+      }
+      const satgatNode = root.getObjectByName("hat_satgat");
+      if (satgatNode) { satgatNode.visible = false; person.hat = satgatNode; }
       const assetArm = root.getObjectByName("arm_r");
       if (assetArm) {
-        for (const child of [...person.armR.children]) // 검 등 표시 유지 자식만 이전
+        for (const child of [...person.armR.children])
           if (child.userData.keepWithAsset) assetArm.add(child);
         person.armR = assetArm;
       }
@@ -45,18 +153,16 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup) {
       const assetLegR = root.getObjectByName("leg_r");
       if (assetLegR) person.legR = assetLegR;
       const robe = root.getObjectByName("robe");
-      if (robe) { person.skirt = robe; if (robe.children[0]) person.body = robe.children[0]; }
-      const assetHead = root.getObjectByName("head");
+      if (robe) { person.skirt = robe; person.body = robe.children.find((c) => c.isMesh) || robe; }
+      const assetHead = root.getObjectByName("skin");
       if (assetHead) person.head = assetHead;
-      const hat = root.getObjectByName("hat");
-      if (hat) person.hat = hat;
       if (typeof playerMesh !== "undefined" && person === playerMesh) updateSatgat();
     },
   });
   return person;
 }
 // 플레이어 (검 + 삿갓)
-export const playerMesh = makePerson(0x2e5f8a, 0x2e5f8a, scene); // 플레이어는 청크와 무관하게 상시 존재
+export const playerMesh = makePerson(0x2e5f8a, 0xd9b13d, scene, "wanderer", "player"); // 플레이어는 청크와 무관하게 상시 존재
 {
   const sword = box(0.05, 1.0, 0.11, 0xd8dee6, 0, -0.95, 0, playerMesh.armR);
   sword.rotation.x = 0.3;
@@ -100,7 +206,7 @@ export const horseMesh = (() => {
 })();
 
 export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
-  const m = makePerson(color, color);
+  const m = makePerson(color, color, M.chunkGroup, styleForNpc(name, role), id + name);
   m.group.position.set(x, y, z);
   const lb = label(name); lb.position.y = 2.45; m.group.add(lb); m.label = lb; // 거리 LOD용
   const maxHp = role === "martial" ? 80 : role === "sapa" ? 70 : role === "beggar" ? 50 : 55;
@@ -118,22 +224,32 @@ export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
 }
 
 export const WOOD = 0x7a5230;
+// 결정적 변주 (같은 자리 나무는 같은 모양)
+function seededAt(x, z, salt = 0) {
+  let h = (Math.round(x * 10) * 374761393 + Math.round(z * 10) * 668265263 + salt * 2246822519) >>> 0;
+  return () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296; };
+}
 export function bamboo(x, z, baseY = 0) {
   const g = new THREE.Group(); g.position.set(x, baseY, z); M.chunkGroup.add(g);
   const saved = M.chunkGroup; M.chunkGroup = g;
+  const rnd = seededAt(x, z, 3);
   for (let i = 0; i < 7; i++) {
-    const bx = (Math.random() - .5) * 1.7, bz = (Math.random() - .5) * 1.7, h = 4 + Math.random() * 2.2;
-    cyl(0.055, 0.075, h, i % 2 ? 0x4e9a4e : 0x57a857, bx, h / 2, bz);
-    for (let k = 1; k < 5; k++) // 마디
-      cyl(0.075, 0.075, 0.06, 0x3e7a3e, bx, (h / 5) * k, bz);
+    const bx = (rnd() - .5) * 1.9, bz = (rnd() - .5) * 1.9, h = 4.2 + rnd() * 2.4;
+    const lean = (rnd() - 0.5) * 0.09;
+    cyl(0.05, 0.075, h, i % 2 ? 0x4e9a4e : 0x57a857, bx, h / 2, bz, M.chunkGroup, 8).rotation.z = lean;
+    for (let k = 1; k < 4; k++)
+      cyl(0.072, 0.072, 0.055, 0x3e7a3e, bx + lean * (h / 4) * k * -1, (h / 4) * k, bz, M.chunkGroup, 8);
     for (let k = 0; k < 3; k++) { // 잎 다발
-      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.5, 6), mat(k % 2 ? 0x3e8a3e : 0x4e9a4e));
-      const a = k * 2.1 + i;
-      leaf.position.set(bx + Math.cos(a) * 0.45, h - 0.3 - k * 0.45, bz + Math.sin(a) * 0.45);
-      leaf.rotation.set(Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1);
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.6, 6),
+        mat(k % 2 ? 0x3e8a3e : 0x55a84e));
+      const a = k * 1.26 + i * 0.7;
+      leaf.position.set(bx + Math.cos(a) * 0.55, h - 0.25 - (k % 3) * 0.5, bz + Math.sin(a) * 0.55);
+      leaf.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
       leaf.castShadow = true; g.add(leaf);
     }
   }
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 7), mat(0x6a7a4a));
+  mound.scale.y = 0.32; mound.position.y = 0.08; g.add(mound); // 밑동 풀
   M.chunkGroup = saved;
   AssetManager.place("bamboo", g);
   addCollider(x, z, 0.7, 0.7, baseY + 5);
@@ -141,28 +257,54 @@ export function bamboo(x, z, baseY = 0) {
 export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
   const g = new THREE.Group(); g.position.set(x, baseY, z); M.chunkGroup.add(g);
   const saved = M.chunkGroup; M.chunkGroup = g;
-  cyl(0.22, 0.36, 2.6, WOOD, 0.1, 1.3, 0); // 굽은 줄기
-  cyl(0.14, 0.2, 1.4, WOOD, 0.45, 2.9, 0.1);
-  for (const [cx, cy, cz, r] of [[0.5, 4.1, 0, 1.7], [-0.9, 3.4, 0.4, 1.25],
-      [1.5, 3.3, -0.4, 1.15], [-0.3, 2.9, -0.8, 1.0], [0.9, 4.8, 0.3, 1.05]]) {
-    const c = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 7), mat(leafColor));
-    c.scale.y = 0.62; c.position.set(cx, cy, cz); c.castShadow = true; g.add(c);
-    const c2 = new THREE.Mesh(new THREE.SphereGeometry(r * 0.68, 9, 6),
-      mat(new THREE.Color(leafColor).offsetHSL(0, 0, 0.07).getHex()));
-    c2.scale.y = 0.6; c2.position.set(cx, cy + r * 0.34, cz); c2.castShadow = true; g.add(c2);
+  const rnd = seededAt(x, z, 5);
+  const lean = (rnd() - 0.5) * 0.35;
+  // 굽은 줄기: 구간 원기둥 + 뿌리
+  let cx = 0, cy = 0;
+  for (let i = 0; i < 3; i++) {
+    const segH = 1.0 - i * 0.12, dx = lean * (i + 1) * 0.4;
+    const trunk = cyl(0.17 - i * 0.035, 0.24 - i * 0.04, segH + 0.2, WOOD,
+      cx + dx / 2, cy + segH / 2, 0, M.chunkGroup, 9);
+    trunk.rotation.z = -Math.atan2(dx, segH);
+    cx += dx; cy += segH;
   }
-  for (let i = 0; i < 6; i++) { // 밑동 풀
-    const a = i * 1.05;
-    const grass = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 5), mat(0x5a9a4a));
-    grass.position.set(Math.cos(a) * 0.55, 0.26, Math.sin(a) * 0.55);
-    grass.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + rnd();
+    const root = cyl(0.05, 0.11, 0.85, WOOD, Math.cos(a) * 0.42, 0.14, Math.sin(a) * 0.42, M.chunkGroup, 7);
+    root.rotation.set(Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15);
+  }
+  // 가지 + 잎 덩어리 층 (아래 어둡게, 위 밝게)
+  const base = new THREE.Color(leafColor);
+  const clusters = [
+    [cx, cy + 1.15, 0, 1.65], [cx - 1.15, cy + 0.55, 0.35, 1.2],
+    [cx + 1.25, cy + 0.45, -0.3, 1.1], [cx - 0.55, cy + 0.15, -0.85, 0.95],
+    [cx + 0.7, cy + 1.65, 0.3, 1.0], [cx - 0.9, cy + 1.3, -0.5, 0.85],
+  ];
+  for (const [px, py, pz, r] of clusters) {
+    const branch = cyl(0.045, 0.09, Math.hypot(px - cx, pz) + 0.5, WOOD,
+      (cx + px) / 2, py - 0.42, pz / 2, M.chunkGroup, 7);
+    branch.rotation.set(Math.atan2(pz, 1.4) * 0.5, 0, -Math.atan2(px - cx, 1.4));
+    const layers = [[0, 0, 0, 1, -0.05], [0.2, 0.34, -0.12, 0.7, 0.08]];
+    for (const [ox, oy, oz, rs, dl] of layers) {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(r * rs, 10, 7),
+        mat(base.clone().offsetHSL((rnd() - 0.5) * 0.03, 0, dl).getHex()));
+      c.scale.y = 0.62;
+      c.position.set(px + ox * r, py + oy * r, pz + oz * r);
+      c.castShadow = true; g.add(c);
+    }
+  }
+  for (let i = 0; i < 4; i++) { // 밑동 풀 포기
+    const a = i * 0.79 + rnd() * 0.4;
+    const grass = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.6, 5),
+      mat(i % 2 ? 0x5a9a4a : 0x6aa854));
+    grass.position.set(Math.cos(a) * 0.68, 0.27, Math.sin(a) * 0.68);
+    grass.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38);
     g.add(grass);
   }
   M.chunkGroup = saved;
   AssetManager.place("pine", g, { scale: [1.15, 1.05, 1.15] });
   addCollider(x, z, 0.8, 0.8, baseY + 5);
 }
-
 
 // ---------- 절차 걷기 애니메이션 ----------
 // 실제 이동 속도로 위상을 굴려 팔다리 스윙·몸 흔들림·도포 자락을 만든다.

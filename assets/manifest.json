@@ -2,45 +2,45 @@
  "assets": {
   "bamboo": {
    "path": "models/bamboo.gltf",
-   "version": 1
+   "version": 2
   },
   "character": {
    "path": "models/character.gltf",
-   "version": 3
+   "version": 4
   },
   "chest": {
    "path": "models/chest.gltf",
-   "version": 1
+   "version": 2
   },
   "city_gate": {
    "path": "models/city_gate.gltf",
-   "version": 1
+   "version": 2
   },
   "hall": {
    "path": "models/hall.gltf",
-   "version": 1
+   "version": 2
   },
   "horse": {
    "path": "models/horse.gltf",
-   "version": 1
+   "version": 2
   },
   "inn": {
    "path": "models/inn.gltf",
-   "version": 1
+   "version": 2
   },
   "lantern": {
    "path": "models/lantern.gltf",
-   "version": 1
+   "version": 2
   },
   "pine": {
    "path": "models/pine.gltf",
-   "version": 1
+   "version": 2
   },
   "table": {
    "path": "models/table.gltf",
-   "version": 1
+   "version": 2
   }
  },
  "schemaVersion": 1,
- "version": 5
+ "version": 6
 }

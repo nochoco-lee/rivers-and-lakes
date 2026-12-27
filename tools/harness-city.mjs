@@ -34,6 +34,10 @@ class El {
     return { font: "", textAlign: "", fillStyle: "", fillRect() {}, fillText() {},
       clearRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
       moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {}, scale() {},
+      quadraticCurveTo() {}, bezierCurveTo() {}, ellipse() {}, roundRect() {},
+      strokeRect() {}, measureText(t) { return { width: String(t).length * 40 }; },
+      quadraticCurveTo() {}, bezierCurveTo() {}, ellipse() {}, roundRect() {},
+      strokeRect() {}, measureText(t) { return { width: String(t).length * 40 }; },
       createRadialGradient() { return { addColorStop() {} }; },
       createLinearGradient() { return { addColorStop() {} }; } };
   }
@@ -99,6 +103,8 @@ const { locationById } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 const sceneMod = await import(`../src/game/scene.js${q}`);
 const charMod = await import(`../src/game/characters.js${q}`);
+const directionsMod = await import(`../src/game/directions.js${q}`);
+const uiMod = await import(`../src/game/ui.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -155,7 +161,7 @@ check("절차 텍스처(B1): 기와·벽·지면·흙길·돌·나무 적용, �
       assert.ok(m.map.repeat.x > 0 && m.map.repeat.y > 0, "반복 수 양수");
     }
   });
-  for (const k of ["roof", "wall", "ground", "dirt", "stone", "wood"])
+  for (const k of ["roof", "wall", "ground", "paving", "stone", "wood", "cloth"])
     assert.ok(kinds[k] > 0, `텍스처 종류 ${k} 적용됨 (${JSON.stringify(kinds)})`);
   assert.equal(shared, textured, "절차 텍스처는 전부 공유 표시 (dispose 보호)");
   // 같은 종류·반복이면 텍스처 객체를 공유하고, 재질은 메시마다 달라
@@ -166,8 +172,8 @@ check("절차 텍스처(B1): 기와·벽·지면·흙길·돌·나무 적용, �
       roofs.push(o);
   });
   assert.ok(roofs.length > 10, `기와 지붕 ${roofs.length}개`);
-  assert.ok(new Set(roofs.map((o) => o.material)).size === roofs.length,
-    "재질은 메시별 (가림 반투명 격리)");
+  assert.ok(new Set(roofs.map((o) => o.material)).size < roofs.length,
+    "재질 공유 (가림 반투명은 ghostOccluder가 복제)");
   console.log(`    textured=${textured} kinds=${JSON.stringify(kinds)}`);
 });
 
@@ -435,6 +441,83 @@ check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { airborne: true, speed: 8 });
   assert.ok(person.armL.rotation.z > 0.3, `경공 팔 벌림 ${person.armL.rotation.z.toFixed(2)}`);
   sceneMod.scene.remove(person.group);
+});
+
+check("길 묻기: NPC 대화에서 장소·퀘스트 대상 위치를 묻고, 상시 역참 마커는 없다", () => {
+  const dirs = directionsMod;
+  const ui = uiMod;
+  assert.equal(S.locationId, "hangzhou"); // 앞 체크에서 항주로 재입장한 상태
+  // 장소 목록: 역참·객잔·떡집 등 이름 있는 장소가 물어볼 수 있게 나온다
+  const places = dirs.askablePlacesHere();
+  assert.ok(places.some((p) => p.name === "역참·길목"), "역참 물어보기 가능");
+  assert.ok(places.some((p) => p.name === "떡집"), "떡집 물어보기 가능");
+  assert.ok(places.length > 50, `장소 ${places.length}곳`);
+  // 거점 안 상시 방향 표시 없음 (역참 마커 제거)
+  S.player.pos.set(0, 0, 18);
+  M.directionHint = null;
+  ui.updateCompass(true);
+  assert.ok(!elements.get("edgeMarkers").innerHTML.includes("역참"),
+    "거점 내 상시 역참 마커 없음");
+  // 점소이에게 길 묻기: 메뉴 → 장소 선택 → 답변 + 잠시 힌트
+  const waiter = S.npcs.find((n) => n.job === "waiter") ||
+    S.npcs.find((n) => n.name.includes("점소이"));
+  assert.ok(waiter, "점소이 존재");
+  S.player.pos.set(waiter.pos.x + 1.2, 0, waiter.pos.z);
+  tryInteract();
+  clickMenuOption("길 묻기");
+  const askLabels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(askLabels.some((t) => t.includes("역참·길목")), `길 묻기 목록: ${askLabels.join("|")}`);
+  clickMenuOption("역참·길목 어디요?");
+  assert.ok(elements.get("toast").textContent.includes("역참"),
+    `답변 토스트: ${elements.get("toast").textContent}`);
+  assert.ok(M.directionHint && M.directionHint.name === "역참·길목", "답변 후 잠시 힌트");
+  ui.updateCompass(true);
+  assert.ok(elements.get("edgeMarkers").innerHTML.includes("역참·길목"),
+    "힌트 표시 중에는 방향 지시자");
+  M.directionHint.until = 0; // 만료되면 사라진다 (상시 아님)
+  ui.updateCompass(true);
+  assert.ok(!elements.get("edgeMarkers").innerHTML.includes("역참"),
+    "힌트 만료 후 마커 없음");
+  // 정보상은 길값을 받는다
+  const informant = S.npcs.find((n) => n.job === "informant");
+  if (informant) {
+    const gold0 = S.player.gold = 50;
+    const ans = dirs.askDirections(informant,
+      places.find((p) => p.name === "떡집"), places);
+    if (ans.knows) assert.ok(S.player.gold < gold0, "정보상 길값 지불");
+  }
+  // 퀘스트 대상 위치 묻기: 진행 중 의뢰 단계 대상이 목록 맨 앞에
+  const offer = quests.questDefsHere().find((d) =>
+    d.stages[0].type === "talk" && d.stages[0].hubId === "hangzhou");
+  if (offer) {
+    quests.acceptCityQuest(offer.id);
+    const qp = dirs.questTargetPlace();
+    assert.ok(qp && qp.quest, "퀘스트 대상 장소 변환");
+    quests.abandonCityQuest(offer.id);
+  }
+});
+
+check("선명도·모델링 극한 다듬기: 옅은 안개·바닥 산포·캐릭터 스타일", () => {
+  const { scene } = sceneMod;
+  // 안개는 먼 거리 분위기용만: 60m에서 가시율 95% 이상
+  const density = 0.52 / Math.max(40, scene.fog.far || 190);
+  const vis60 = Math.exp(-((60 * density) ** 2));
+  assert.ok(vis60 > 0.95, `60m 가시율 ${(vis60 * 100).toFixed(1)}%`);
+  // 바닥 산포 인스턴싱 존재 (풀 포기/낙엽/물웅덩이)
+  let instanced = 0, instances = 0;
+  M.chunkGroup.traverse((o) => {
+    if (o.isInstancedMesh) { instanced++; instances += o.count; }
+  });
+  assert.ok(instanced >= 2 && instances > 200,
+    `인스턴싱 ${instanced}종 ${instances}개`);
+  // NPC 스타일 다양성: 전원이 같은 모습이 아니다
+  const styles = new Set(S.npcs.map((n) => n.mesh.style));
+  assert.ok(styles.size >= 4, `NPC 스타일 ${[...styles].join(",")}`);
+  assert.equal(charMod.styleForNpc("개방 거지", "beggar"), "beggar");
+  assert.equal(charMod.styleForNpc("서생", "commoner"), "scholar");
+  assert.equal(charMod.styleForNpc("기녀", "commoner"), "female");
+  assert.equal(charMod.styleForNpc("관졸", "commoner"), "guard");
+  console.log(`    fog vis60=${(vis60 * 100).toFixed(1)}% instanced=${instanced}/${instances} styles=${[...styles].join(",")}`);
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

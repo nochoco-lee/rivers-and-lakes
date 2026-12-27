@@ -1,14 +1,14 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612270948";
-import { $ } from "./dom.js?v=202612270948";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612270948";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612270948";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612270948";
-import { camYaw } from "./input.js?v=202612270948";
-import { updateQuestPanel } from "./actions.js?v=202612270948";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612270948";
-import { cityQuestHudLine } from "./quests.js?v=202612270948";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271010";
+import { $ } from "./dom.js?v=202612271010";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271010";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271010";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271010";
+import { camYaw } from "./input.js?v=202612271010";
+import { updateQuestPanel } from "./actions.js?v=202612271010";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612271010";
+import { cityQuestHudLine } from "./quests.js?v=202612271010";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -25,14 +25,15 @@ export const edgeMarkerRatio = (rel) => {
   return { x: sx / m, y: sy / m };
 };
 export const fmtDist = (m) => m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
-export function updateCompass(force = false) { // 방향 안내: 가까운 거점 5곳은 야외에서만, 거점 안에서는 출구·역참만
+export function updateCompass(force = false) { // 방향 안내: 가까운 거점 5곳은 야외에서만
   const now = performance.now();
   if (!force && now - M.compassLastAt < 120) return; // HUD 매 프레임 갱신과 분리해 DOM 부담을 줄인다
   M.compassLastAt = now;
   const pw = playerWorldPos();
   const inHub = !S.wilderness;
   // 가까운 거점 방향·거리는 거점 밖(야외)에서만 보여준다 (사용자 피드백).
-  // 거점 안에서는 나침반 바에 방위 눈금만, 가장자리에는 출구·역참 안내만 남는다.
+  // 거점 안에서는 상시 방향 표시가 없다 — 역참이든 퀘스트 대상이든
+  // NPC에게 길 묻기로 알아낸다. 답변 직후 10초만 가리키는 힌트가 뜬다.
   const near = S.wilderness
     ? nearestHubs(pw.x, pw.z, 5)
         .map((h) => ({ ...h, loc: locationById(h.id), rel: compassRelativeAngle(h.bearing, camYaw) }))
@@ -54,7 +55,7 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
       `${i === 0 ? "◆" : "●"}${i === 0 ? " " + h.name : ""}</span>`;
   });
   bar.innerHTML = barHtml;
-  // 화면 가장자리 방향 지시자: 야외에서는 가까운 거점 5곳, 거점 안에서는 출구·역참만
+  // 화면 가장자리 방향 지시자: 야외에서는 가까운 거점 5곳, 거점 안에서는 길 묻기 힌트만 잠시
   const edge = $("edgeMarkers");
   const W = innerWidth, H = innerHeight, mx = 82, my = 104;
   let edgeHtml = "";
@@ -73,10 +74,14 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
       `<span class="arrow" style="transform:rotate(${deg}deg);color:${color}">➤</span> ${html}</div>`;
   };
   if (inHub) {
-    const loc = locationById(S.locationId), tp = loc ? loc.travelPoint : { x: 0, z: 22 };
-    const dx = tp.x - S.player.pos.x, dz = tp.z - S.player.pos.z;
-    if (Math.hypot(dx, dz) > 4)
-      putEdge(compassRelativeAngle(Math.atan2(dx, dz), camYaw), `출구·역참 ${Math.round(Math.hypot(dx, dz))}m`, "#ffd75e");
+    // 길 묻기 답변 직후 잠시만: NPC가 가리킨 방향 힌트 (10초, 상시 마커 아님)
+    const hint = M.directionHint;
+    if (hint && now < hint.until) {
+      const dx = hint.x - S.player.pos.x, dz = hint.z - S.player.pos.z;
+      if (Math.hypot(dx, dz) > 4)
+        putEdge(compassRelativeAngle(Math.atan2(dx, dz), camYaw),
+          `👉 ${hint.name} ${Math.round(Math.hypot(dx, dz))}m`, "#ffd75e");
+    } else if (hint) M.directionHint = null;
   } else {
     near.forEach((h, i) => {
       const walkH = Math.round(h.dist * GAME_MIN_PER_METER.walk / 60);

@@ -1,15 +1,15 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612270948";
-import { M, S } from "./state.js?v=202612270948";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612270948";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612270948";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612270948";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612270948";
-import { $ } from "./dom.js?v=202612270948";
-import { toast, updateHud } from "./ui.js?v=202612270948";
-import { camPitch, camYaw } from "./input.js?v=202612270948";
-import { step } from "./sim.js?v=202612270948";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271010";
+import { M, S } from "./state.js?v=202612271010";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271010";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271010";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271010";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271010";
+import { $ } from "./dom.js?v=202612271010";
+import { toast, updateHud } from "./ui.js?v=202612271010";
+import { camPitch, camYaw } from "./input.js?v=202612271010";
+import { step } from "./sim.js?v=202612271010";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -18,10 +18,10 @@ export const SKY_KEYS = [
   [0,    0x0a1226, 0x1c2a44, 0x16203a, 0.14, 0x9db8e8, 0.92, 1],
   [4.5,  0x0d1730, 0x243354, 0x1a2745, 0.16, 0x9db8e8, 0.94, 1],
   [6,    0x35507e, 0xe8a06a, 0xc9a184, 0.55, 0xffa860, 1.05, 0.45],
-  [7.5,  0x4a7fb5, 0xd8e6ee, 0xbcd2e2, 1.25, 0xffd9a8, 1.1, 0.08],
-  [10,   0x3a6ea8, 0xcfe4f2, 0xaecfe4, 1.65, 0xfff2d8, 1.12, 0],
-  [15.5, 0x3d72ac, 0xd2e2ec, 0xb4cede, 1.55, 0xffeecf, 1.12, 0],
-  [17.5, 0x46618f, 0xf0a868, 0xd8a888, 0.95, 0xffa860, 1.08, 0.12],
+  [7.5,  0x4278b2, 0xe2eef4, 0xc4d8e6, 1.45, 0xffd9a8, 1.2, 0.08],
+  [10,   0x2f66a8, 0xd6ecf6, 0xb8d8ea, 1.95, 0xfff2d8, 1.26, 0],
+  [15.5, 0x346cae, 0xd8e8f0, 0xbad2e2, 1.85, 0xffeecf, 1.26, 0],
+  [17.5, 0x3e5c8c, 0xf4b070, 0xe0b08c, 1.1, 0xffa860, 1.16, 0.12],
   [18.8, 0x2c3a63, 0xd96a4a, 0x9a6a72, 0.4, 0xff8a50, 1.0, 0.55],
   [20,   0x101a36, 0x2c3a5c, 0x1e2a48, 0.18, 0xa8c0e8, 0.94, 1],
   [24,   0x0a1226, 0x1c2a44, 0x16203a, 0.14, 0x9db8e8, 0.92, 1],
@@ -52,7 +52,7 @@ export function updateSky() {
   scene.background.copy(horizon);
   scene.fog.color.copy(fog);
   // 기존 코드가 scene.fog.far로 시야를 정한다 → 지수 밀도로 환산
-  scene.fog.density = 1.15 / Math.max(40, scene.fog.far || 190);
+  scene.fog.density = 0.52 / Math.max(40, scene.fog.far || 190); // 먼 거리만 녹게 (뿌연 화면 방지)
   renderer.toneMappingExposure = A[6] + (B[6] - A[6]) * t;
   // 태양 궤도: 새벽 동쪽 낮게 → 정오 높게 → 황혼 서쪽 낮게. 밤에는 달빛으로 전환
   const dayT = Math.min(1, Math.max(0, (h - 5.8) / 13.2));
@@ -70,11 +70,11 @@ export function updateSky() {
   // 반구광: 하늘색/지면색 반사. 반사광(bounce)은 태양 반대쪽에서 약하게
   hemi.color.copy(top).lerp(horizon, 0.45);
   hemi.groundColor.copy(fog).multiplyScalar(0.62);
-  hemi.intensity = 0.34 + sunInt * 0.42;
+  hemi.intensity = 0.42 + sunInt * 0.46;
   bounce.position.set(pp.x - sunDir.x * 30, pp.y + 16, pp.z - sunDir.z * 30);
   bounce.target.position.set(pp.x, pp.y, pp.z);
   bounce.color.copy(horizon);
-  bounce.intensity = 0.1 + sunInt * 0.16;
+  bounce.intensity = 0.16 + sunInt * 0.22; // 림 라이트
   lanternLight.intensity = night * 1.1;
   alleyLight.intensity = night * 1.0;
 }

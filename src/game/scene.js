@@ -3,8 +3,8 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612270948";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612270948";
+import { M } from "./state.js?v=202612271010";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271010";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -32,13 +32,13 @@ function initialQuality() {
 export const canvas = document.getElementById("game");
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; // 영화 같은 명암 곡선
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.24;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5d6);
-scene.fog = new THREE.FogExp2(0x9fc3dd, 0.0075); // 지수 안개: 멀리서 서서히 녹는다
+scene.fog = new THREE.FogExp2(0x9fc3dd, 0.0028); // 지수 안개: 먼 거리 분위기용만 (가까운 화면은 선명하게)
 scene.fog.near = 55; scene.fog.far = 190; // 기존 코드가 far로 시야를 정하므로 밀도 환산에 쓴다
 export const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 420);
 
@@ -86,7 +86,7 @@ scene.add(skyDome);
 // 반구광(하늘/지면 반사) + 태양 + 반대쪽 반사광(bounce)으로 전역조명을 흉내 낸다.
 export const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5a, 0.95);
 scene.add(hemi);
-export const bounce = new THREE.DirectionalLight(0xbfd4e8, 0.28); // 반대쪽 하늘 반사광
+export const bounce = new THREE.DirectionalLight(0xbfd4e8, 0.42); // 림/반사광: 실루엣이 배경에서 분리되게 // 반대쪽 하늘 반사광
 bounce.position.set(-20, 14, -10);
 scene.add(bounce); scene.add(bounce.target);
 export const lanternLight = new THREE.PointLight(0xff9a50, 0, 18); // (구) 객잔 등불 — 풀과 병행
@@ -129,7 +129,7 @@ function glowMaterial(color) {
   }
   return glowMaterials.get(color);
 }
-export const lanternRegistry = []; // {obj, color, strength, dist, phase}
+export const lanternRegistry = []; // {obj, color, strength, dist, phase} (disposeChunk가 prune)
 export function registerLantern(obj, color = 0xffa050, strength = 1.5, dist = 15) {
   if (!obj) return null;
   const glow = new THREE.Sprite(glowMaterial(color));
@@ -139,6 +139,16 @@ export function registerLantern(obj, color = 0xffa050, strength = 1.5, dist = 15
   const entry = { obj, color, strength, dist, phase: Math.random() * Math.PI * 2 };
   lanternRegistry.push(entry);
   return entry;
+}
+// 청크 교체 시 호출: 씬에서 떨어진 등롱 항목을 즉시 제거한다.
+// (안 지우면 옛 청크 전체를 레지스트리가 붙잡아 메모리가 샌다)
+export function pruneLanterns() {
+  for (let i = lanternRegistry.length - 1; i >= 0; i--) {
+    const obj = lanternRegistry[i].obj;
+    let n = obj, inScene = false;
+    while (n) { if (n === scene) { inScene = true; break; } n = n.parent; }
+    if (!inScene) lanternRegistry.splice(i, 1);
+  }
 }
 export const lightPool = [];
 for (let i = 0; i < QUALITY_PRESETS.high.pointLights; i++) {
@@ -162,11 +172,12 @@ export function updateLanterns(playerPos, night, tick) {
   const alive = [];
   for (let i = lanternRegistry.length - 1; i >= 0; i--) {
     const e = lanternRegistry[i];
-    let n = e.obj, inScene = false, visible = true;
+    const obj = e.obj;
+    let n = obj, inScene = false, visible = true;
     while (n) { if (n === scene) { inScene = true; break; } if (n.visible === false) visible = false; n = n.parent; }
     if (!inScene) { lanternRegistry.splice(i, 1); continue; }
     if (!visible) continue;
-    e.obj.getWorldPosition(_lp);
+    obj.getWorldPosition(_lp);
     const d2 = (_lp.x - playerPos.x) ** 2 + (_lp.z - playerPos.z) ** 2;
     if (d2 < 46 * 46) alive.push({ e, d2, x: _lp.x, y: _lp.y, z: _lp.z });
   }
@@ -207,8 +218,8 @@ function makePoints(count, size, map, blending, opacity) {
   return pts;
 }
 const PETAL_COLORS = [0xf6c8d8, 0xf2e3b8, 0xa8c686, 0xe8a0b4, 0xffffff];
-export const petals = makePoints(QUALITY_PRESETS.high.petals, 0.22,
-  softTexture("rgba(255,255,255,1)", "rgba(255,255,255,0)"), THREE.NormalBlending, 0.85);
+export const petals = makePoints(QUALITY_PRESETS.high.petals, 0.15,
+  softTexture("rgba(255,255,255,1)", "rgba(255,255,255,0)"), THREE.NormalBlending, 0.55);
 export const embers = makePoints(QUALITY_PRESETS.high.embers, 0.14,
   softTexture("rgba(255,220,160,1)", "rgba(255,120,40,0)"), THREE.AdditiveBlending, 0.9);
 const petalSeed = [], emberSeed = [];
@@ -259,7 +270,7 @@ export function updateEffects(dt, playerPos, night, dawnDusk) {
         playerPos.z + s.z * 44 - 22 + Math.cos(t * s.sway * 0.8 + s.ph) * 1.2);
     }
     pos.needsUpdate = true;
-    petals.material.opacity = 0.85 * (1 - night * 0.75);
+    petals.material.opacity = 0.55 * (1 - night * 0.75);
   }
   // 불티: 밤에 등불 주변처럼 떠오른다
   {
@@ -278,7 +289,7 @@ export function updateEffects(dt, playerPos, night, dawnDusk) {
     embers.material.opacity = 0.9 * night;
   }
   // 안개: 새벽·황혼·밤에 짙어진다
-  mistMaterial.opacity = 0.16 * Math.max(dawnDusk, night * 0.7);
+  mistMaterial.opacity = 0.065 * Math.max(dawnDusk, night * 0.7); // 땅안개는 옅게 (화면이 뿌예지지 않게)
   for (let i = 0; i < mists.length; i++) {
     const sp = mists[i];
     sp.visible = i < QUALITY.mist && mistMaterial.opacity > 0.01;
@@ -328,40 +339,178 @@ export function resize() {
 }
 addEventListener("resize", resize); resize();
 
-export const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+// 스타일라이즈드 로우폴리 셰이딩: flatShading으로 면이 또렷하게 갈리고,
+// 약한 specular로 재질감이 산다. 정점 그라데이션으로 AO(아래쪽 그늘)를 흉내 낸다.
+const _matCache = new Map();
+export const mat = (c, vertex = false) => {
+  const key = c + "|" + (vertex ? 1 : 0);
+  if (!_matCache.has(key)) {
+    if (_matCache.size > 600) _matCache.clear(); // 무한 성장 방지 (살아 있는 메시는 참조 유지)
+    const m = new THREE.MeshPhongMaterial({
+      color: c, flatShading: true, vertexColors: vertex, shininess: 7, specular: 0x1e1e26,
+    });
+    m.userData.sharedMat = true; // 가림 반투명 시 복제해서 쓴다
+    _matCache.set(key, m);
+  }
+  return _matCache.get(key);
+};
 // 스스로 빛나는 재질 (창호 불빛·등롱): 밤에도 밝게 보인다
-export const glowMat = (c, intensity = 0.85) => new THREE.MeshLambertMaterial({
-  color: c, emissive: c, emissiveIntensity: intensity,
+export const glowMat = (c, intensity = 0.85) => new THREE.MeshPhongMaterial({
+  color: c, emissive: c, emissiveIntensity: intensity, flatShading: true,
 });
-// kind(선택): textures.js 절차 텍스처 종류(roof/wall/ground/dirt/stone/wood).
-// 반복 수는 상자 실제 크기로 계산해 큰 건물에서도 무늬 크기가 일정하다.
+// 물: 하늘 반사 흉내 (specular 하이라이트 + 반투명)
+export const waterMat = (c = 0x3e6a8a) => new THREE.MeshPhongMaterial({
+  color: c, transparent: true, opacity: 0.88, shininess: 140, specular: 0xbfe0f2,
+});
+// 정점 색상 그라데이션: 아래 어둡게(AO), 위 밝게. 지면 패치 노이즈에도 쓴다.
+export function addVertexGradient(geo, bottom = 0.76, top = 1.06) {
+  const pos = geo.attributes.position;
+  geo.computeBoundingBox();
+  const minY = geo.boundingBox.min.y, maxY = geo.boundingBox.max.y;
+  const span = Math.max(0.001, maxY - minY);
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const t = (pos.getY(i) - minY) / span;
+    const v = bottom + (top - bottom) * t * t;
+    col[i * 3] = v; col[i * 3 + 1] = v; col[i * 3 + 2] = v;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+// 지면 패치: 큰 명암 덩어리를 정점 색상으로 (텍스처 반복이 눈에 안 띄게)
+export function addGroundPatch(geo, seed = 1, amp = 0.16) {
+  const pos = geo.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  let s = (seed * 2654435761) >>> 0;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const blobs = [];
+  for (let i = 0; i < 26; i++) blobs.push([rnd(), rnd(), 0.1 + rnd() * 0.24, (rnd() - 0.5) * 2]);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox, sx = Math.max(0.001, bb.max.x - bb.min.x),
+    sy = Math.max(0.001, bb.max.y - bb.min.y);
+  for (let i = 0; i < pos.count; i++) {
+    const u = (pos.getX(i) - bb.min.x) / sx, v = (pos.getY(i) - bb.min.y) / sy;
+    let n = 0;
+    for (const [bx, by, br, bv] of blobs) {
+      const d = Math.hypot(u - bx, v - by);
+      if (d < br) n += bv * (1 - d / br) ** 2;
+    }
+    const c = Math.max(0.72, Math.min(1.14, 1 + n * amp));
+    col[i * 3] = c; col[i * 3 + 1] = c * (1 + n * 0.03); col[i * 3 + 2] = c * (1 - n * 0.04);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+// kind(선택): textures.js 절차 텍스처 종류. 반복 수는 상자 실제 크기로 계산한다.
+const _boxGeoCache = new Map(), _cylGeoCache = new Map();
+function boxGeo(w, h, d) {
+  const key = `${w.toFixed(2)}|${h.toFixed(2)}|${d.toFixed(2)}`;
+  if (!_boxGeoCache.has(key)) {
+    if (_boxGeoCache.size > 900) _boxGeoCache.clear();
+    const geo = addVertexGradient(new THREE.BoxGeometry(w, h, d), h > 1.2 ? 0.72 : 0.86, 1.05);
+    geo.userData.shared = true;
+    _boxGeoCache.set(key, geo);
+  }
+  return _boxGeoCache.get(key);
+}
+function cylGeo(rt, rb, h, seg) {
+  const key = `${rt.toFixed(3)}|${rb.toFixed(3)}|${h.toFixed(2)}|${seg}`;
+  if (!_cylGeoCache.has(key)) {
+    if (_cylGeoCache.size > 600) _cylGeoCache.clear();
+    const geo = addVertexGradient(new THREE.CylinderGeometry(rt, rb, h, seg), 0.78, 1.05);
+    geo.userData.shared = true;
+    _cylGeoCache.set(key, geo);
+  }
+  return _cylGeoCache.get(key);
+}
 export function box(w, h, d, c, x, y, z, parent = M.chunkGroup, kind = null) {
-  let material = mat(c);
+  let material;
   if (kind) {
     const tile = TEXTURE_TILE_METERS[kind] || 3;
     const flat = h < 0.35; // 지붕판·길·바닥은 윗면(w×d) 기준
     material = texturedMat(kind, c,
       (flat ? w : Math.max(w, d)) / tile,
-      (flat ? d : h) / tile);
-  }
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      (flat ? d : h) / tile, true);
+  } else material = mat(c, true);
+  const geo = boxGeo(w, h, d);
+  const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
   parent.add(m); return m;
 }
 export function cyl(rt, rb, h, c, x, y, z, parent = M.chunkGroup, seg = 10, kind = null) {
   const material = kind
     ? texturedMat(kind, c, (2 * Math.PI * Math.max(rt, rb)) / (TEXTURE_TILE_METERS[kind] || 3),
-        h / (TEXTURE_TILE_METERS[kind] || 3))
-    : mat(c);
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), material);
-  m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+        h / (TEXTURE_TILE_METERS[kind] || 3), true)
+    : mat(c, true);
+  const geo = cylGeo(rt, rb, h, seg);
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
 }
+const _labelCache = new Map();
 export function label(text, color = "#fff") {
-  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
+  const cacheKey = text + "|" + color;
+  if (_labelCache.has(cacheKey)) {
+    const sp = new THREE.Sprite(_labelCache.get(cacheKey));
+    sp.scale.set(1.7, 0.42, 1); sp.userData.sharedAsset = true; return sp;
+  }
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
   const g = cv.getContext("2d");
-  g.font = "bold 34px sans-serif"; g.textAlign = "center";
-  g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(28, 8, 200, 48);
-  g.fillStyle = color; g.fillText(text, 128, 44);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false }));
-  sp.scale.set(1.7, 0.42, 1); return sp;
+  g.font = "bold 62px 'Malgun Gothic', sans-serif"; g.textAlign = "center";
+  g.fillStyle = "rgba(24,16,10,.62)";
+  const tw = Math.min(480, g.measureText(text).width + 56);
+  g.beginPath();
+  if (g.roundRect) g.roundRect((512 - tw) / 2, 18, tw, 92, 16);
+  else g.rect((512 - tw) / 2, 18, tw, 92);
+  g.fill();
+  g.strokeStyle = "rgba(217,177,61,.75)"; g.lineWidth = 3; g.stroke();
+  g.fillStyle = color; g.fillText(text, 256, 84);
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+  const material = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+  material.userData.sharedMat = true;
+  _labelCache.set(cacheKey, material);
+  const sp = new THREE.Sprite(material);
+  sp.scale.set(1.7, 0.42, 1); sp.userData.sharedAsset = true; return sp;
+}
+// 간판 널: 나무판에 글씨를 새긴 듯한 텍스처 (세로 간판 지원)
+const _signCache = new Map();
+export function signBoard(text, w = 2.6, h = 0.72, vertical = false) {
+  const cacheKey = text + "|" + (vertical ? "v" : "h");
+  if (!_signCache.has(cacheKey)) _signCache.set(cacheKey, makeSignMaterial(text, vertical));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), _signCache.get(cacheKey));
+  m.castShadow = true; m.userData.sharedAsset = true;
+  return m;
+}
+function makeSignMaterial(text, vertical) {
+  const cv = document.createElement("canvas");
+  cv.width = vertical ? 160 : 640; cv.height = vertical ? 640 : 176;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#3a2818"; g.fillRect(0, 0, cv.width, cv.height);
+  for (let i = 0; i < 260; i++) { // 나무결
+    g.fillStyle = `rgba(${90 + Math.random() * 60},${60 + Math.random() * 40},30,${0.12 + Math.random() * 0.2})`;
+    if (vertical) g.fillRect(Math.random() * cv.width, 0, 2, cv.height);
+    else g.fillRect(0, Math.random() * cv.height, cv.width, 2);
+  }
+  g.strokeStyle = "#d9b13d"; g.lineWidth = 7;
+  g.strokeRect(10, 10, cv.width - 20, cv.height - 20);
+  g.strokeStyle = "rgba(217,177,61,.45)"; g.lineWidth = 2;
+  g.strokeRect(22, 22, cv.width - 44, cv.height - 44);
+  g.fillStyle = "#f2d98a"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 3; g.shadowOffsetY = 3;
+  if (vertical) {
+    const chars = [...text].slice(0, 5);
+    g.font = "bold 104px 'Malgun Gothic', serif";
+    chars.forEach((ch, i) =>
+      g.fillText(ch, cv.width / 2, (cv.height / (chars.length + 0.4)) * (i + 0.72)));
+  } else {
+    let size = 104;
+    g.font = `bold ${size}px 'Malgun Gothic', serif`;
+    while (g.measureText(text).width > cv.width - 90 && size > 40) {
+      size -= 8; g.font = `bold ${size}px 'Malgun Gothic', serif`;
+    }
+    g.fillText(text, cv.width / 2, cv.height / 2 + 4);
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8;
+  const material = new THREE.MeshPhongMaterial({ map: tex, shininess: 10 });
+  material.userData.sharedMat = true;
+  return material;
 }
