@@ -502,3 +502,135 @@ export function advanceRoadEvent(
   result.done = isRoadEventDone(ev);
   return result;
 }
+
+// ---------- 표행 동승·역참 마차 / NPC끼리 사건·세력 동향 ----------
+// spec-review 11번(NPC끼리 사건)과 이동 수단 후속(표행 동승·역참 마차).
+// 플레이어가 없어도 표행과 녹림은 길에서 맞붙고, 결과는 소식이 돼
+// 거점까지 거리만큼 늦게 닿는다. 세력 동향은 그 누적이다.
+
+export type RideKind = "caravan" | "carriage";
+export const RIDE_SPEED: Record<RideKind, number> = {
+  caravan: 8,    // 승객이 타면 표행이 속보로 간다 (도보보다 빠름)
+  carriage: 16,  // 역참 마차: 기마급, 대신 운임과 길 위 사건 위험
+};
+/** 운임: 거리 비례 + 기본료. 표행은 호위 중이면 무료, 마차는 정파 동향이 좋으면 할인. */
+export function rideFare(kind: RideKind, distanceMeters: number,
+    opts: { escorting?: boolean; jeongpaTrend?: number; credit?: number } = {}): number {
+  if (kind === "caravan" && opts.escorting) return 0;
+  const d = Math.max(0, distanceMeters);
+  const base = kind === "carriage" ? 18 + d * 0.055 : 8 + d * 0.03;
+  const trendDiscount = kind === "carriage"
+    ? Math.max(0, Math.min(0.25, (opts.jeongpaTrend || 0) / 200)) : 0;
+  const creditDiscount = Math.max(0, Math.min(0.2, ((opts.credit || 0) - 30) / 350));
+  return Math.max(5, Math.round(base * (1 - trendDiscount - creditDiscount)));
+}
+export function rideGameMinutes(kind: RideKind, distanceMeters: number): number {
+  // 여정 게임 시간은 거리·수단 속도 비례 (걷기 2.5분/m 기준 환산)
+  return Math.round(Math.max(0, distanceMeters) * (kind === "carriage" ? 0.55 : 1.1));
+}
+
+export type NpcClashOutcome = "caravan_repels" | "bandits_loot" | "standoff";
+export interface NpcClashInput {
+  escortPower: number; banditPower: number;
+  playerHelpPower?: number; // 곁에서 돕는 플레이어 전력 (없으면 0)
+  rand?: () => number;
+}
+export interface NpcClashResult {
+  outcome: NpcClashOutcome;
+  escortDown: number; banditDown: number; lootGold: number;
+  trendDelta: Record<string, number>;
+  headline: string;
+}
+/** 표행/마차와 녹림의 NPC끼리 대결 판정. 전력비와 운으로 갈리고 양쪽에 피해가 남는다. */
+export function resolveNpcClash(input: NpcClashInput): NpcClashResult {
+  const rand = input.rand ?? Math.random;
+  const escort = Math.max(1, input.escortPower + (input.playerHelpPower || 0));
+  const bandit = Math.max(1, input.banditPower);
+  const ratio = escort / bandit;
+  const roll = rand();
+  if (ratio >= 1.25 || (ratio >= 0.9 && roll < 0.45)) {
+    return { outcome: "caravan_repels",
+      escortDown: roll < 0.3 ? 1 : 0, banditDown: 1 + (roll < 0.5 ? 1 : 0),
+      lootGold: 0, trendDelta: { jeongpa: 4, sapa: -3 },
+      headline: "표사들이 녹림을 물리치고 길을 열었다" };
+  }
+  if (ratio <= 0.72 || (ratio < 0.95 && roll > 0.72)) {
+    return { outcome: "bandits_loot",
+      escortDown: 1 + (roll > 0.85 ? 1 : 0), banditDown: roll < 0.25 ? 1 : 0,
+      lootGold: 60 + Math.round(rand() * 70),
+      trendDelta: { jeongpa: -3, sapa: 5 },
+      headline: "녹림이 표행을 털어 산채로 달아났다" };
+  }
+  return { outcome: "standoff", escortDown: 0, banditDown: 0, lootGold: 0,
+    trendDelta: { jeongpa: 1, sapa: 1 },
+    headline: "표행과 녹림이 길목에서 대치하다 물러났다" };
+}
+
+export interface WorldNews {
+  id: string; text: string; severity: number;
+  createdGameMin: number; arriveGameMin: number;
+  hubId: string | null; read: boolean;
+}
+/** 소식이 거점까지 닿는 시간: 개방/하오문 망을 타도 거리만큼 늦는다. */
+export function newsArrivalGameMin(createdGameMin: number,
+    distanceMeters: number, severity = 1): number {
+  const speed = severity >= 3 ? 14 : severity === 2 ? 10 : 7; // m/게임분
+  return Math.round(createdGameMin + Math.max(20, distanceMeters / speed));
+}
+export function createWorldNews(id: string, text: string, createdGameMin: number,
+    distanceMeters: number, hubId: string | null, severity = 1): WorldNews {
+  return { id, text, severity: Math.max(1, Math.min(3, Math.round(severity))),
+    createdGameMin, arriveGameMin: newsArrivalGameMin(createdGameMin, distanceMeters, severity),
+    hubId, read: false };
+}
+export function sanitizeWorldNews(raw: unknown, gameMin = 0): WorldNews[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WorldNews[] = [];
+  for (const n of raw) {
+    if (!n || typeof n !== "object") continue;
+    const o = n as Record<string, unknown>;
+    if (typeof o.id !== "string" || typeof o.text !== "string") continue;
+    const created = typeof o.createdGameMin === "number" ? o.createdGameMin : gameMin;
+    const arrive = typeof o.arriveGameMin === "number" ? o.arriveGameMin : created;
+    if (gameMin - arrive > 7 * GAME_MIN_PER_DAY) continue; // 일주일 지난 소식은 버린다
+    out.push({ id: o.id, text: o.text.slice(0, 160),
+      severity: Math.max(1, Math.min(3, Math.round(
+        typeof o.severity === "number" ? o.severity : 1))),
+      createdGameMin: created, arriveGameMin: arrive,
+      hubId: typeof o.hubId === "string" ? o.hubId : null,
+      read: o.read === true });
+  }
+  return out.slice(-24);
+}
+export interface FactionTrends { jeongpa: number; sapa: number; magyo: number }
+export const emptyFactionTrends = (): FactionTrends =>
+  ({ jeongpa: 0, sapa: 0, magyo: 0 });
+export function applyTrendDelta(trends: FactionTrends,
+    delta: Record<string, number>): FactionTrends {
+  const out = { ...trends };
+  for (const k of ["jeongpa", "sapa", "magyo"] as const)
+    if (typeof delta[k] === "number")
+      out[k] = Math.max(-100, Math.min(100, Math.round((out[k] + delta[k]) * 10) / 10));
+  return out;
+}
+/** 동향은 하루에 조금씩 0으로 식는다 (세계는 한 사건으로 영원히 기울지 않는다). */
+export function decayFactionTrends(trends: FactionTrends, days: number): FactionTrends {
+  const f = Math.pow(0.92, Math.max(0, days));
+  return { jeongpa: Math.round(trends.jeongpa * f * 10) / 10,
+    sapa: Math.round(trends.sapa * f * 10) / 10,
+    magyo: Math.round(trends.magyo * f * 10) / 10 };
+}
+export function sanitizeFactionTrends(raw: unknown): FactionTrends {
+  const out = emptyFactionTrends();
+  if (!raw || typeof raw !== "object") return out;
+  const o = raw as Record<string, unknown>;
+  for (const k of ["jeongpa", "sapa", "magyo"] as const)
+    if (typeof o[k] === "number" && Number.isFinite(o[k]))
+      out[k] = Math.max(-100, Math.min(100, o[k]));
+  return out;
+}
+export function factionTrendLine(trends: FactionTrends): string {
+  const label = (v: number) => v >= 25 ? "세짐" : v >= 8 ? "조금 세짐"
+    : v <= -25 ? "약해짐" : v <= -8 ? "조금 약해짐" : "보통";
+  return `세력 동향 — 정파 ${label(trends.jeongpa)} · 사파 ${label(trends.sapa)} · 마교 ${label(trends.magyo)}`;
+}

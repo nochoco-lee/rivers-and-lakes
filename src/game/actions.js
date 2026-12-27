@@ -1,33 +1,34 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271821";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271821";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271821";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271821";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271821";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271821";
-import { $ } from "./dom.js?v=202612271821";
-import { toast } from "./ui.js?v=202612271821";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271821";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271821";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questOriginLabel, questsOfferedBy } from "./quests.js?v=202612271821";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271821";
-import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271821";
-import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js?v=202612271821";
-import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271821";
-import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271821";
-import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271821";
-import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271821";
-import { perksHere, sectMenuOptions } from "./sects.js?v=202612271821";
-import { gateMenuOptions } from "./sect-access.js?v=202612271821";
-import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271821";
-import { playSfx } from "./audio.js?v=202612271821";
-import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612271821";
-import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js?v=202612271821";
-import { horsePresent, mountHorse, onPlayerDownedMounted, ownedHorse, stationHorseOptions, tryHorseInteract } from "./horse.js?v=202612271821";
-import { storyHudLine, storyMenuOptions, storyState } from "./story.js?v=202612271821";
-import { dropLootFromNpc, tryPickupLoot } from "./loot.js?v=202612271821";
-import { isArmed, setArmed } from "./armed.js?v=202612271821";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271851";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271851";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271851";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271851";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271851";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271851";
+import { $ } from "./dom.js?v=202612271851";
+import { toast } from "./ui.js?v=202612271851";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271851";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271851";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questOriginLabel, questsOfferedBy } from "./quests.js?v=202612271851";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271851";
+import { latestWorldNewsLine, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271851";
+import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js?v=202612271851";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271851";
+import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271851";
+import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271851";
+import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271851";
+import { perksHere, sectMenuOptions } from "./sects.js?v=202612271851";
+import { gateMenuOptions } from "./sect-access.js?v=202612271851";
+import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271851";
+import { playSfx } from "./audio.js?v=202612271851";
+import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612271851";
+import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js?v=202612271851";
+import { horsePresent, mountHorse, onPlayerDownedMounted, ownedHorse, stationHorseOptions, tryHorseInteract } from "./horse.js?v=202612271851";
+import { storyHudLine, storyMenuOptions, storyState } from "./story.js?v=202612271851";
+import { dropLootFromNpc, tryPickupLoot } from "./loot.js?v=202612271851";
+import { isArmed, setArmed } from "./armed.js?v=202612271851";
+import { enterWilderness } from "./wilderness.js?v=202612271851";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -304,6 +305,7 @@ export function buyInfo() { // 객잔 정보 거래: 점소이에게 10냥
   else if (S.revenge && S.revenge.state === "coming") info = S.revenge.warned
     ? "원한 맺힌 집안의 형제가 내일쯤 닿는다는 소문이에요. 조심하세요."
     : "원한 맺힌 집안에서 복수를 준비 중이라는 소문이 있어요. 며칠 뒤 찾아올지도 몰라요.";
+  else if (latestWorldNewsLine(false)) info = latestWorldNewsLine(true);
   else if (S.npcs.some((n) => n.memories.length)) info = `소문은 이미 ${S.npcs.filter((n) => n.memories.length).length}명에게 퍼졌어요. 개방 거지가 알면 더 빨라져요.`;
   else info = `협객은 지금 ${S.hero.state === "patrol" ? "객잔 주변을 순찰 중" : "뭔가 눈치챈 듯"}이에요. 비무를 신청하면 평판을 겨룰 수 있죠.`;
   toast(`🗞 점소이의 정보 (10냥): ${info}`, 4600);
@@ -312,27 +314,35 @@ export function buyInfo() { // 객잔 정보 거래: 점소이에게 10냥
 // ---------- 선택 메뉴 (객잔 거래/의뢰) ----------
 // 모든 메뉴는 스크롤 목록 밖 고정 취소 버튼(#menuCloseBtn)으로 나갈 수 있다.
 // 예전에는 취소가 목록 맨 아래라 상점·배편처럼 긴 메뉴에서는 화면 밖에 있어
-// "취소가 없어 나갈 수 없다"는 피드백이 나왔다 (2026-12-27).
-// 강제 선택(수적 요구 등)은 onCancel에 안전한 기본 해법을 넘긴다 —
-// 취소만으로 메뉴를 닫으면 pendingChoice가 남아 항해가 영원히 멈추기 때문이다.
-// 뜨자마자 닫히는 현상 방지: 열린 직후 300ms 안의 실제 클릭(같은 탭의
-// 고스트 클릭)은 무시하고, 닫을 때 포커스를 풀어 Space/Enter가 숨은
-// 버튼을 다시 누르지 않게 하며, 메뉴 중에는 시뮬이 멈춰 입력이 새지 않는다.
+// 메뉴 오작동 방지 (2026-12-27 피드백): 상호작용 버튼을 누른 같은 탭이
+// 메뉴가 열린 뒤 그 자리의 항목(비무 신청 등)까지 눌러버리는 일이 있었다.
+// 시간 창(300ms)만으로는 오래 누르다 떼는 탭을 못 막는다. 그래서 메뉴
+// 항목은 "메뉴가 열린 뒤 그 버튼에서 새로 시작된 눌림(pointerdown)"이
+// 있을 때만 실행한다. 같은 탭의 고스트 click은 버튼에서 눌림이 시작된
+// 적이 없으므로 무시된다. 키보드(Enter/Space, detail=0)는 열린 뒤
+// 350ms가 지나면 허용한다.
 let menuOpenedAt = 0;
 let menuOnCancel = null;
-const isGhostClick = (e) =>
-  !!(e && typeof e.timeStamp === "number" && e.timeStamp > 0 &&
-     performance.now() - menuOpenedAt < 300);
+const freshPress = (btn) => {
+  let downAt = 0;
+  btn.addEventListener("pointerdown", () => { downAt = performance.now(); });
+  return (e) => {
+    if (downAt > menuOpenedAt) return true;
+    return (!e || !e.detail) && performance.now() - menuOpenedAt > 350;
+  };
+};
 export function showMenu(title, options, onCancel = null) {
-  $("menuTitle").textContent = title;
+  menuOpenedAt = performance.now();
   const box = $("menuBtns"); box.innerHTML = "";
   box.scrollTop = 0;
+  $("menuTitle").textContent = title;
   for (const opt of options) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "menuBtn"; b.textContent = opt.label;
+    const isFresh = freshPress(b);
     b.addEventListener("click", (e) => {
-      if (isGhostClick(e)) return;
+      if (!isFresh(e)) return; // 상호작용 탭의 고스트 클릭
       hideMenu(); opt.fn();
     });
     box.appendChild(b);
@@ -340,12 +350,22 @@ export function showMenu(title, options, onCancel = null) {
   menuOnCancel = onCancel;
   const close = $("menuCloseBtn");
   close.textContent = onCancel?.label || "✕ 취소하고 나가기";
-  close.onclick = (e) => { if (!isGhostClick(e)) cancelMenu(); };
+  let closeDownAt = 0;
+  close.onpointerdown = () => { closeDownAt = performance.now(); };
+  close.onclick = (e) => {
+    if (closeDownAt > menuOpenedAt ||
+        (!e?.detail && performance.now() - menuOpenedAt > 350)) cancelMenu();
+  };
   const overlay = $("menuOverlay");
-  overlay.onclick = (e) => { if (e.target === overlay) cancelMenu(); };
+  let overlayDownAt = 0;
+  overlay.onpointerdown = (e) => {
+    if (e.target === overlay) overlayDownAt = performance.now();
+  };
+  overlay.onclick = (e) => {
+    if (e.target === overlay && overlayDownAt > menuOpenedAt) cancelMenu();
+  };
   overlay.style.display = "flex";
   S.menuOpen = true;
-  menuOpenedAt = performance.now();
 }
 export function hideMenu() {
   $("menuOverlay").style.display = "none";
@@ -662,6 +682,8 @@ export function tryInteract() {
       if (S.horse.rented) opts.push({ label: "역참에 대여 말 반납하기", fn: () => {
         S.horse.rented = false; S.horse.mounted = false; toast("역참에 대여 말을 반납했다"); } });
       opts.push(...stationHorseOptions(showMenu)); // 구매·이름·마구간·여물·치료·되팔기·도난 회수
+      opts.push(...stationCarriageOptions(showMenu,
+        () => enterWilderness(0, 1))); // 역참 마차 (road-events.js)
       opts.push({ label: "🧭 길 안내 듣기 (가까운 거점 방향)", fn: () => {
         const pw = playerWorldPos();
         const near = nearestHubs(pw.x, pw.z, 3).filter((h) => h.id !== S.locationId);
@@ -680,6 +702,8 @@ export function tryInteract() {
     opts.push(...boatMenuOptions(n)); // 선원·승객·수적·정박 중 뱃사공 (river.js)
     if (n.job === "station_keeper" || /마방/.test(n.name || ""))
       opts.push(...stationHorseOptions(showMenu)); // 역참지기·마방: 말 구매/소유 운용 (horse.js)
+      opts.push(...stationCarriageOptions(showMenu,
+        () => enterWilderness(0, 1)));
     if (n.surrendered && n.pirateIdx === undefined)
       opts.push({ label: "🙏 항복을 받아준다 (무장 해제·풀어주기)", fn: () => {
         n.surrendered = false; n.fleeT = 6; n.disposition = Math.min(100, n.disposition + 10);
@@ -762,7 +786,7 @@ export function tryInteract() {
     // 마교 서열전·하극상·교내 의뢰 (본산 감독/서열 상대, magyo.js)
     if (!n.roadEventId && npcAvailable(n))
       opts.push(...magyoMenuOptions(n, showMenu));
-    // 범죄 동사(협박)와 현상금 확인/변제/자수 (crime.js). 훔치기는 전리품 드롭으로 전환
+    // 현상금 확인/변제/자수 (crime.js). 범죄 메뉴 동사는 없다 — 실제 행동으로만 발생
     if (!n.roadEventId)
       opts.push(...crimeMenuOptions(n));
     if (n.id === "innkeeper" && S.debt > 0)

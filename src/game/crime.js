@@ -1,19 +1,19 @@
 // crime.js — 범죄 동사 확장 + 현상금 (코어 src/core/crime.ts 미러 + 런타임)
-// 설계 docs/crime-and-bounty.md. 협박/강탈·기물파손·
+// 설계 docs/crime-and-bounty.md. 기물파손·무단침입·전리품 절도 등
 // 무단침입이 목격/흔적/조사/평판과 연동되고, 악명이 쌓이면 현상금이
 // 게시돼 추격자가 예고 소문과 함께 찾아온다. 관아/개방에서 현상금을
 // 확인하고 변제하거나 자수할 수 있다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612271821";
-import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612271821";
-import { toast } from "./ui.js?v=202612271821";
-import { commitCrime } from "./systems.js?v=202612271821";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612271821";
-import { makeNpc } from "./characters.js?v=202612271821";
-import { groundHeight } from "./physics.js?v=202612271821";
-import { advanceGameTime, locationById } from "./map.js?v=202612271821";
-import { currentSectAccess } from "./sect-access.js?v=202612271821";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271821";
-import { playSfx } from "./audio.js?v=202612271821";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612271851";
+import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612271851";
+import { toast } from "./ui.js?v=202612271851";
+import { commitCrime } from "./systems.js?v=202612271851";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612271851";
+import { makeNpc } from "./characters.js?v=202612271851";
+import { groundHeight } from "./physics.js?v=202612271851";
+import { advanceGameTime, locationById } from "./map.js?v=202612271851";
+import { currentSectAccess } from "./sect-access.js?v=202612271851";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271851";
+import { playSfx } from "./audio.js?v=202612271851";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [
@@ -509,40 +509,6 @@ function victimReaction(n, crime) {
   return decision;
 }
 
-/** 협박·강탈: 피해자가 성격·전력으로 굴복/도망/반격/거부를 정한다. */
-export function attemptExtortion(n) {
-  const p = S.player;
-  const key = `extortion:${n.id}`;
-  if (onCooldown(key)) { toast(`${n.name}은(는) 오늘은 더 협박이 통하지 않는다`); return false; }
-  setCooldown(key);
-  const demand = extortionDemand(n.job);
-  const { action, pays } = extortionDecision({
-    victim: ensurePersonality(n), victimPower: npcPower(n),
-    playerPower: currentPlayerPower(),
-    playerStanding: p.standing, playerCredit: p.credit,
-    demand, victimGold: victimWallet(n.job),
-    witnessed: S.npcs.some((w) => w !== n && w.active && !w.dead &&
-      w.pos.distanceTo(p.pos) <= 12),
-  });
-  commitCrime("EXTORTION", { victim: n });
-  if (action === "negotiate" && pays > 0) {
-    p.gold += pays;
-    playSfx("coin");
-    toast(`💰 ${n.name}: “여, 여기 있소… 제발 살려주시오.” ${pays}냥을 빼앗았다`, 4000);
-  } else if (action === "attack" || action === "call_help") {
-    n.hostileT = Math.max(n.hostileT || 0, 12);
-    toast(`⚔ ${n.name}: “강도 놈이 감히!” 검을 뽑는다`, 3800);
-    if (action === "call_help") victimReaction(n, "EXTORTION");
-  } else if (action === "flee" || action === "prepare_revenge") {
-    n.fleeT = Math.max(n.fleeT || 0, 5);
-    toast(`${n.name}이(가) 비명을 지르며 달아난다! 소문이 퍼질 것이다`, 3800);
-  } else {
-    n.disposition = Math.max(-100, n.disposition - 12);
-    toast(`${n.name}: “협박이 통할 것 같소? 물러나시오!” 거부당했다`, 3800);
-  }
-  return action === "negotiate";
-}
-
 /** 기물파손: 공격이 닿는 이름 붙은 건물의 간판·문짝을 부순다 (actions.tryAttack). */
 export function tryVandalizeBuilding(fx, fz, inArc) {
   const p = S.player;
@@ -662,15 +628,8 @@ export function crimeMenuOptions(n) {
       }
     }
   }
-  const canCrime = !n.roadEventId && !isVillain(n) && !n.isElder &&
-    !(S.duel && S.duel.opponent === n) && n.role !== "hero";
-  if (canCrime) {
-    // 소매치기/진열품 훔치기 메뉴는 제거했다 (2026-12-27 피드백):
-    // 재화는 쓰러진 NPC가 떨어뜨린 전리품을 줍는 방식으로 얻는다 (loot.js).
-    if (!onCooldown(`extortion:${n.id}`))
-      opts.push({ label: `💰 협박해 ${extortionDemand(n.job)}냥 뜯어내기`,
-        fn: () => attemptExtortion(n) });
-  }
+  // 소매치기·협박 메뉴 동사는 없다 (2026-12-27 피드백): 범죄는 실제
+  // 행동(공격·전리품 줍기·기물파손·무단침입)으로만 발생한다.
   return opts;
 }
 
