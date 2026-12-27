@@ -5,13 +5,13 @@
 // 거점 데이터(geography/hub-layouts)는 건드리지 않는다. 거처는 기존 거점
 // 건물(간판·시설·좌표 참조) 매입/임대 또는 야외 거처(월드 좌표)로 기록하고,
 // 상호작용은 그 건물/좌표 근처에서 메뉴로 연다.
-import { S, effMaxHp } from "./state.js?v=202612280740";
-import { toast } from "./ui.js?v=202612280740";
-import { WORLD_LOCATIONS, hubArrivalRadius, hubWorldPos, sectDefs } from "./data.js?v=202612280740";
-import { affiliation } from "./sects.js?v=202612280740";
-import { addItem, inventoryEntries, itemDefById, removeItem } from "./economy.js?v=202612280740";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612280740";
-import { playSfx } from "./audio.js?v=202612280740";
+import { S, effMaxHp } from "./state.js?v=202612280745";
+import { toast } from "./ui.js?v=202612280745";
+import { WORLD_LOCATIONS, hubArrivalRadius, hubWorldPos, sectDefs } from "./data.js?v=202612280745";
+import { affiliation } from "./sects.js?v=202612280745";
+import { addItem, inventoryEntries, itemDefById, removeItem } from "./economy.js?v=202612280745";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612280745";
+import { playSfx } from "./audio.js?v=202612280745";
 
 // ---------- 코어 미러 (src/core/player-sect.ts와 같은 규칙) ----------
 export const FOUNDING_FEE = 50;

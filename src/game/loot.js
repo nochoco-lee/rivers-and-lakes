@@ -4,13 +4,13 @@
 // lootDropFor/lootPickupCrime/sanitizeLootDrops 미러다.
 // 악당 전리품은 토벌 보상으로 정당하고, 무고한 사람의 물건을 주우면
 // 절도(THEFT) 목격/흔적/현상금 파이프라인을 탄다.
-import { M, S } from "./state.js?v=202612280740";
-import { isVillain } from "./rules.js?v=202612280740";
-import { toast } from "./ui.js?v=202612280740";
-import { box, label } from "./scene.js?v=202612280740";
-import { grantItem, itemDefById } from "./economy.js?v=202612280740";
-import { commitCrime } from "./systems.js?v=202612280740";
-import { playSfx } from "./audio.js?v=202612280740";
+import { M, S } from "./state.js?v=202612280745";
+import { isVillain } from "./rules.js?v=202612280745";
+import { toast } from "./ui.js?v=202612280745";
+import { box, label } from "./scene.js?v=202612280745";
+import { grantItem, itemDefById } from "./economy.js?v=202612280745";
+import { commitCrime } from "./systems.js?v=202612280745";
+import { playSfx } from "./audio.js?v=202612280745";
 
 // ---------- 코어 미러 ----------
 const clamp01 = (v) =>

@@ -1,6 +1,6 @@
 // assets.js — 에셋 매니페스트 + glTF 로더 + 폴백
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { collectOccluders } from "./hub-chunk.js?v=202612280740";
+import { collectOccluders } from "./hub-chunk.js?v=202612280745";
 
 // ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
 // assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
