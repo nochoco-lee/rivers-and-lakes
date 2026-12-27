@@ -29,6 +29,8 @@ export interface GameSaveData {
     credit: number;
     heat: number;
     disguised: boolean;
+    /** 무장 상태 (core/armed.ts). 구버전 세이브에는 없을 수 있다. */
+    armed?: boolean;
     accusationCount: number;
     injuryT: number;
     satietyUntil: number;
@@ -88,6 +90,10 @@ export interface GameSaveData {
   boatVoyage?: unknown;
   /** 드러난 수채 기록. 구버전에는 없을 수 있다. */
   riverHideouts?: unknown;
+  /** 주이야기 1막 상태 (core/story.ts StoryState). 구버전에는 없을 수 있다. */
+  story?: unknown;
+  /** 전리품 드롭 (core/crime.ts LootDropState[]). 구버전에는 없을 수 있다. */
+  lootDrops?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -118,6 +124,8 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
       "heat", "accusationCount", "injuryT", "satietyUntil", "drunkUntil"] as const)
       if (!isNum(p[k])) errors.push(`player.${k}가 숫자가 아니다`);
     if (typeof p.disguised !== "boolean") errors.push("player.disguised가 불리언이 아니다");
+    if (p.armed !== undefined && typeof p.armed !== "boolean")
+      errors.push("player.armed가 불리언이 아니다");
     if (p.weaponBuffUntil !== undefined && !isNum(p.weaponBuffUntil))
       errors.push("player.weaponBuffUntil가 숫자가 아니다");
   }
@@ -284,6 +292,24 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
   const rh = (data as Record<string, unknown>).riverHideouts;
   if (rh !== undefined && rh !== null && !isObj(rh))
     errors.push("riverHideouts가 객체가 아니다");
+  // 주이야기 1막은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (story sanitizeStoryState).
+  const story = (data as Record<string, unknown>).story;
+  if (story !== undefined && story !== null) {
+    if (!isObj(story)) errors.push("story가 객체가 아니다");
+    else {
+      if (story.stage !== undefined && !isNum(story.stage))
+        errors.push("story.stage가 숫자가 아니다");
+      if (story.branch !== undefined && story.branch !== null &&
+          typeof story.branch !== "string")
+        errors.push("story.branch가 올바르지 않다");
+      if (story.relations !== undefined && !isObj(story.relations))
+        errors.push("story.relations가 객체가 아니다");
+    }
+  }
+  const lootDrops = (data as Record<string, unknown>).lootDrops;
+  if (lootDrops !== undefined && !Array.isArray(lootDrops))
+    errors.push("lootDrops가 배열이 아니다");
   return { ok: errors.length === 0, errors };
 }
 

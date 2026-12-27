@@ -1,20 +1,19 @@
 // crime.js — 범죄 동사 확장 + 현상금 (코어 src/core/crime.ts 미러 + 런타임)
-// 설계 docs/crime-and-bounty.md. 소매치기·상점 절도·협박/강탈·기물파손·
+// 설계 docs/crime-and-bounty.md. 협박/강탈·기물파손·
 // 무단침입이 목격/흔적/조사/평판과 연동되고, 악명이 쌓이면 현상금이
 // 게시돼 추격자가 예고 소문과 함께 찾아온다. 관아/개방에서 현상금을
 // 확인하고 변제하거나 자수할 수 있다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612271731";
-import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612271731";
-import { toast } from "./ui.js?v=202612271731";
-import { commitCrime } from "./systems.js?v=202612271731";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612271731";
-import { grantItem, itemDefs, shopContextForNpc, shopStock } from "./economy.js?v=202612271731";
-import { makeNpc } from "./characters.js?v=202612271731";
-import { groundHeight } from "./physics.js?v=202612271731";
-import { advanceGameTime, locationById } from "./map.js?v=202612271731";
-import { currentSectAccess } from "./sect-access.js?v=202612271731";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271731";
-import { playSfx } from "./audio.js?v=202612271731";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612271821";
+import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612271821";
+import { toast } from "./ui.js?v=202612271821";
+import { commitCrime } from "./systems.js?v=202612271821";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612271821";
+import { makeNpc } from "./characters.js?v=202612271821";
+import { groundHeight } from "./physics.js?v=202612271821";
+import { advanceGameTime, locationById } from "./map.js?v=202612271821";
+import { currentSectAccess } from "./sect-access.js?v=202612271821";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271821";
+import { playSfx } from "./audio.js?v=202612271821";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [
@@ -510,69 +509,6 @@ function victimReaction(n, crime) {
   return decision;
 }
 
-/** 소매치기: 성공하면 지갑을 털고, 들키면 피해자가 반응한다. 어느 쪽이든 흔적은 남는다. */
-export function attemptPickpocket(n) {
-  const p = S.player;
-  const key = `pickpocket:${n.id}`;
-  if (onCooldown(key)) { toast(`${n.name}의 지갑은 오늘은 더 털 수 없다 (눈치챈 듯하다)`); return false; }
-  setCooldown(key);
-  const chance = pickpocketChance({
-    victim: ensurePersonality(n), disguised: p.disguised, night: isNight(),
-    playerStanding: p.standing,
-    victimAlert: ["patrol", "officer", "guard"].includes(n.job) || n.role === "hero",
-  });
-  const success = Math.random() < chance;
-  if (success) {
-    const loot = pickpocketLoot(n.job, Math.random());
-    p.gold += loot;
-    playSfx("coin");
-    const witnessed = commitCrime("PICKPOCKET", { victim: n });
-    toast(witnessed
-      ? `🖐 ${n.name}의 지갑에서 ${loot}냥을 챙겼지만, 본 사람이 있다!`
-      : `🖐 ${n.name}의 지갑에서 ${loot}냥을 슬쩍했다. 아무도 못 봤다… 흔적은 남았다`, 3800);
-  } else {
-    n.memories.push(`evt_pickpocket_${++S.eventSeq}`);
-    n.disposition = Math.max(-100, n.disposition - 15);
-    commitCrime("PICKPOCKET", { victim: n });
-    toast(`🖐 ${n.name}이(가) 손목을 붙잡았다! “소매치기다!”`, 3800);
-    victimReaction(n, "PICKPOCKET");
-  }
-  return success;
-}
-
-/** 상점 물건 훔치기: 진열품을 하나 집는다. 주인 근무·거리·밤이 성공률을 가른다. */
-export function attemptShoplift(n) {
-  const p = S.player;
-  const ctx = shopContextForNpc(n);
-  if (!ctx) { toast(`${n.name}에게는 훔칠 진열품이 없다`); return false; }
-  const key = `shoplift:${n.id}`;
-  if (onCooldown(key)) { toast("이 가게는 오늘은 경계가 삼엄하다"); return false; }
-  const stock = shopStock(itemDefs(), ctx.shop)
-    .filter((it) => !it.effect?.manual || Math.random() < 0.3);
-  if (!stock.length) { toast("훔칠 만한 물건이 없다"); return false; }
-  setCooldown(key);
-  const item = stock[Math.floor(Math.random() * stock.length)];
-  const chance = shopliftChance({
-    ownerPresent: true, ownerDistance: n.pos.distanceTo(p.pos),
-    owner: ensurePersonality(n), disguised: p.disguised, night: isNight(),
-  });
-  const success = Math.random() < chance;
-  if (success) {
-    grantItem(item.id, 1);
-    const witnessed = commitCrime("SHOPLIFTING", { victim: n });
-    toast(witnessed
-      ? `${item.icon} ${item.name}을(를) 품에 넣었지만, 본 사람이 있다!`
-      : `${item.icon} ${item.name}을(를) 슬쩍 품에 넣었다. 아무도 못 봤다… 흔적은 남았다`, 3800);
-  } else {
-    n.memories.push(`evt_shoplift_${++S.eventSeq}`);
-    n.disposition = Math.max(-100, n.disposition - 15);
-    commitCrime("SHOPLIFTING", { victim: n });
-    toast(`${n.name}: “이 도둑놈이! 내 ${item.name}을(를) 훔치려 해?”`, 3800);
-    victimReaction(n, "SHOPLIFTING");
-  }
-  return success;
-}
-
 /** 협박·강탈: 피해자가 성격·전력으로 굴복/도망/반격/거부를 정한다. */
 export function attemptExtortion(n) {
   const p = S.player;
@@ -729,10 +665,8 @@ export function crimeMenuOptions(n) {
   const canCrime = !n.roadEventId && !isVillain(n) && !n.isElder &&
     !(S.duel && S.duel.opponent === n) && n.role !== "hero";
   if (canCrime) {
-    if (!onCooldown(`pickpocket:${n.id}`))
-      opts.push({ label: "🖐 소매치기 시도", fn: () => attemptPickpocket(n) });
-    if (shopContextForNpc(n) && !onCooldown(`shoplift:${n.id}`))
-      opts.push({ label: "🖐 진열품 훔치기", fn: () => attemptShoplift(n) });
+    // 소매치기/진열품 훔치기 메뉴는 제거했다 (2026-12-27 피드백):
+    // 재화는 쓰러진 NPC가 떨어뜨린 전리품을 줍는 방식으로 얻는다 (loot.js).
     if (!onCooldown(`extortion:${n.id}`))
       opts.push({ label: `💰 협박해 ${extortionDemand(n.job)}냥 뜯어내기`,
         fn: () => attemptExtortion(n) });

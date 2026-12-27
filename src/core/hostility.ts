@@ -190,3 +190,17 @@ export const SECT_GRUDGE_DECAY_PER_DAY = 4;
 export function decaySectGrudge(grudge: number, elapsedGameMin: number): number {
   return Math.max(0, grudge - SECT_GRUDGE_DECAY_PER_DAY * elapsedGameMin / 1440);
 }
+
+/**
+ * 공식 대결(비무·마교 서열전·문파 대결) 중 공격은 범죄가 아니다.
+ * 대결 상대에 대한 타격은 목격/흔적/현상금/세력 적대 파이프라인을 타지
+ * 않고, 공식 결과(승패·서열·원한)만 남는다. 대결 중에는 상대 외의
+ * NPC를 때릴 수도 없다 (광역 스플래시 포함) — 구경꾼을 스쳐 본거지
+ * 전체가 적대하는 사고 방지 (2026-12-27 서열전 적대 버그).
+ */
+export function isSanctionedDuelHit(
+  duelOpponentId: string | null | undefined,
+  victimId: string | null | undefined,
+): boolean {
+  return !!duelOpponentId && duelOpponentId === victimId;
+}

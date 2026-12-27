@@ -506,3 +506,95 @@ export function victimWallet(job: string | null | undefined): number {
     : job === "officer" || job === "patrol" ? 45
     : job === "beggar" ? 5 : 35;
 }
+
+// ---------- 전리품 드롭 (2026-12-27 피드백: 훔치기 메뉴 → 쓰러지면 드롭) ----------
+// 소매치기/진열품 훔치기 메뉴 동사는 제거하고, NPC가 쓰러지면 재화·물건이
+// 바닥에 떨어져 상호작용으로 줍는 방식으로 전환했다. 악당 전리품은 토벌
+// 보상으로 정당하고, 무고한 사람의 물건을 주우면 절도(THEFT)로 기록된다.
+
+export interface LootDropRoll {
+  gold: number;
+  itemId: string | null;
+}
+
+const LOOT_ITEMS_VILLAIN = ["wound_powder", "throwing_knife", "smoke_bomb",
+  "jerky", "whetstone"];
+const LOOT_ITEMS_COMMON = ["dried_ration", "jerky", "wine_bottle", "rope",
+  "writing_kit"];
+const LOOT_ITEMS_MERCHANT = ["silk_bolt", "jade_token", "book", "wound_powder"];
+
+/**
+ * 쓰러진 NPC가 떨어뜨리는 전리품. rand 2개(금화·아이템)로 결정적 판정.
+ * 악당/무인은 금화가 많고 실전 물건, 상인은 값나가는 물건, 거지는 거의 없다.
+ */
+export function lootDropFor(npc: {
+  role?: string | null; job?: string | null; villain?: boolean;
+  maxHp?: number;
+}, randGold: number, randItem: number): LootDropRoll {
+  const job = npc.job ?? null;
+  let base = npc.villain ? 22
+    : job === "merchant" || job === "innkeeper" ? 30
+    : npc.role === "martial" || npc.role === "hero" ? 16
+    : job === "officer" || job === "patrol" ? 14
+    : job === "beggar" || npc.role === "beggar" ? 1
+    : job === "porter" || job === "resident" ? 6 : 10;
+  if ((npc.maxHp ?? 0) >= 150) base = Math.round(base * 1.8); // 고수급은 지갑도 두둑하다
+  const gold = Math.max(0, Math.round(base * (0.6 + clamp01(randGold) * 0.9)));
+  const pool = npc.villain ? LOOT_ITEMS_VILLAIN
+    : job === "merchant" || job === "innkeeper" ? LOOT_ITEMS_MERCHANT
+    : LOOT_ITEMS_COMMON;
+  const itemChance = npc.villain ? 0.45
+    : job === "merchant" || job === "innkeeper" ? 0.35 : 0.18;
+  const itemId = randItem < itemChance
+    ? pool[Math.min(pool.length - 1,
+        Math.floor((randItem / itemChance) * pool.length))]
+    : null;
+  return { gold, itemId };
+}
+
+/** 전리품 줍기가 범죄가 되는가: 악당 전리품은 정당, 그 외는 절도. */
+export function lootPickupCrime(villain: boolean): "THEFT" | null {
+  return villain ? null : "THEFT";
+}
+
+export interface LootDropState {
+  id: string;
+  hubId: string | null; // null이면 야외 (worldX/worldZ 사용)
+  x: number; z: number; y: number; // 거점 로컬 좌표
+  worldX: number; worldZ: number; // 야외 월드 좌표
+  gold: number;
+  itemId: string | null;
+  sourceName: string;
+  villain: boolean;
+  expiresGameMin: number;
+}
+export const LOOT_DROP_TTL_MIN = 2 * 1440; // 이틀 지나면 누가 주워 간다
+export const LOOT_DROP_CAP = 40;
+
+/** 세이브 정리: 깨진 드롭·만료 드롭을 걸러 낸다 (구버전은 빈 목록). */
+export function sanitizeLootDrops(raw: unknown, gameMin: number): LootDropState[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LootDropState[] = [];
+  for (const d of raw) {
+    if (!d || typeof d !== "object") continue;
+    const r = d as Record<string, unknown>;
+    const num = (k: string) =>
+      typeof r[k] === "number" && Number.isFinite(r[k]) ? r[k] as number : null;
+    const gold = num("gold"), expires = num("expiresGameMin");
+    if (gold === null || gold < 0 || expires === null || expires <= gameMin)
+      continue;
+    out.push({
+      id: typeof r.id === "string" ? r.id : `loot_${out.length}`,
+      hubId: typeof r.hubId === "string" ? r.hubId : null,
+      x: num("x") ?? 0, z: num("z") ?? 0, y: num("y") ?? 0,
+      worldX: num("worldX") ?? 0, worldZ: num("worldZ") ?? 0,
+      gold: Math.round(gold),
+      itemId: typeof r.itemId === "string" ? r.itemId : null,
+      sourceName: typeof r.sourceName === "string" ? r.sourceName : "누군가",
+      villain: r.villain === true,
+      expiresGameMin: expires,
+    });
+    if (out.length >= LOOT_DROP_CAP) break;
+  }
+  return out;
+}

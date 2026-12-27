@@ -1,0 +1,572 @@
+// story.ts — 주이야기 1막 「청운패」 + 인물 아크 (순수 로직)
+// 설계: docs/story-act1.md, docs/spec-review.md 우선순위 10번.
+// 절차 의뢰(quests.ts)와 달리 이름 있는 인물 3명의 사연이 진영 선택과
+// 얽혀 연속으로 이어지고, 해법(누구와 함께, 패를 어떻게 처분)에 따라
+// 관계·평판/신용·다음 막 조건이 갈린다. 선택은 상태에 남아 세이브된다.
+// 게임 미러: src/game/story.js (같은 규칙, 하네스 패리티 검사).
+
+export type StoryBranch = "orthodox" | "sapa" | "magyo" | "independent";
+export type StoryCharId = "seol" | "gu" | "jeok";
+export type GuInfoChoice = "pay" | "promise" | "credit" | "threaten";
+export type StoryDisposition = "honor" | "betray";
+
+export interface StoryCharacter {
+  id: StoryCharId;
+  npcId: string;
+  name: string;
+  title: string;
+  faction: "jeongpa" | "sapa" | "magyo";
+  /** 이 인물을 처음 만나는 거점. */
+  homeHubId: string;
+  /** 거점 안 자리 (레이아웃 좌표). 게임 레이어가 안전 지면으로 비킨다. */
+  spot: [number, number];
+  color: number;
+  role: string;
+  line: string;
+  /** 사연 한 줄 (패널·문서 표시용). */
+  arc: string;
+}
+
+export const STORY_TITLE = "청운패";
+export const STORY_CHARACTERS: StoryCharacter[] = [
+  { id: "seol", npcId: "story_seol_yeonhwa", name: "설연화",
+    title: "무림맹 전령 · 청운표국 표두의 딸", faction: "jeongpa",
+    homeHubId: "inn_village", spot: [3.5, 11], color: 0x3a6a8a, role: "martial",
+    line: "청운패를 되찾아 아버지의 누명을 벗겨야 해요. 도와주시겠어요?",
+    arc: "10년 전 표행 습격으로 아버지 설무극이 맹주령을 빼돌렸다는 누명을 썼다. 패를 공개 회수해 누명을 벗기는 것이 목표." },
+  { id: "gu", npcId: "story_gu_mujin", name: "구무진",
+    title: "하오문 정보상 · 그날 표행의 생존자", faction: "sapa",
+    homeHubId: "luoyang", spot: [-54, 20], color: 0x6a4a2a, role: "sapa",
+    line: "정보는 공짜가 아니오. 그날 밤 진실도, 패가 어디 있는지도 말이오.",
+    arc: "그날 표행에서 혼자 살아남아 빚더미에 앉았다. 패를 암시장에 팔아 빚을 갚고 동생을 빼내려 한다. 진실을 아는 유일한 생존자." },
+  { id: "jeok", npcId: "story_jeok_socheon", name: "적소천",
+    title: "천마신교 잠입자 · 서열에서 밀려난 자", faction: "magyo",
+    homeHubId: "kaifeng", spot: [56, 20], color: 0x5a2432, role: "sapa",
+    line: "맹주령 하나면 정파는 서로를 의심하지. 그 틈이 내 서열을 되돌릴 길이다.",
+    arc: "하극상에 져 서열을 잃고 중원에 잠입했다. 청운패를 교에 바쳐 서열을 회복하려 하며, 정파 내분을 노린다." },
+];
+export const storyCharById = (id: string): StoryCharacter | null =>
+  STORY_CHARACTERS.find((c) => c.id === id) ?? null;
+export const storyCharByNpcId = (npcId: string): StoryCharacter | null =>
+  STORY_CHARACTERS.find((c) => c.npcId === npcId) ?? null;
+
+/** 단계 정의: 0 만남 → 1 정보 → 2 접선 → 3 선택 → 4 회수 → 5 처분 → 6 완료. */
+export const STORY_STAGES = [
+  { id: "meet_seol", hubId: "inn_village", hubName: "객잔 마을",
+    objective: "객잔 마을에서 설연화의 사연을 듣는다" },
+  { id: "meet_gu", hubId: "luoyang", hubName: "낙양",
+    objective: "낙양 개방 골목에서 구무진에게 패의 행방을 산다" },
+  { id: "meet_jeok", hubId: "kaifeng", hubName: "개봉",
+    objective: "개봉 홍등가에서 적소천의 제안을 듣는다" },
+  { id: "choose_side", hubId: "kaifeng", hubName: "개봉",
+    objective: "개봉에서 누구와 함께 패를 되찾을지 고른다" },
+  { id: "recover", hubId: "kaifeng", hubName: "개봉",
+    objective: "개봉 경매장에서 청운패를 되찾는다" },
+  { id: "dispose", hubId: "kaifeng", hubName: "개봉",
+    objective: "되찾은 청운패의 처분을 정한다" },
+  { id: "done", hubId: "kaifeng", hubName: "개봉",
+    objective: "1막 완료 — 다음 막의 조건이 정해졌다" },
+] as const;
+export const STORY_FINAL_STAGE = STORY_STAGES.length - 1;
+
+export interface StoryBranchDef {
+  id: StoryBranch;
+  name: string;
+  faction: "jeongpa" | "sapa" | "magyo" | "nangin";
+  allyId: StoryCharId | null;
+  method: string;
+  foeCount: number;
+  foeHp: number;
+  foeDmg: number;
+  /** 사파식 뒷거래로 전투를 건너뛸 수 있는 값 (0이면 불가). */
+  buyoutGold: number;
+}
+export const STORY_BRANCHES: Record<StoryBranch, StoryBranchDef> = {
+  orthodox: { id: "orthodox", name: "정파식 공개 회수", faction: "jeongpa",
+    allyId: "seol", method: "설연화와 함께 경매장에 들어가 공개적으로 패를 회수한다",
+    foeCount: 2, foeHp: 60, foeDmg: 6, buyoutGold: 0 },
+  sapa: { id: "sapa", name: "사파식 뒷거래", faction: "sapa",
+    allyId: "gu", method: "구무진의 연줄로 뒷거래하거나, 틀어지면 힘으로 빼낸다",
+    foeCount: 2, foeHp: 55, foeDmg: 6, buyoutGold: 80 },
+  magyo: { id: "magyo", name: "마교식 기습", faction: "magyo",
+    allyId: "jeok", method: "적소천과 기습해 경매가 열리기 전에 패를 가로챈다",
+    foeCount: 1, foeHp: 75, foeDmg: 8, buyoutGold: 0 },
+  independent: { id: "independent", name: "홀로 회수", faction: "nangin",
+    allyId: null, method: "어느 진영에도 기대지 않고 혼자 패를 되찾는다",
+    foeCount: 3, foeHp: 50, foeDmg: 5, buyoutGold: 0 },
+};
+
+export interface Act2Unlock {
+  route: string;
+  allyId: StoryCharId | null;
+  antagonistId: StoryCharId | null;
+  /** 다음 막이 열리는 조건 문구 (수치 조건 포함). */
+  conditionText: string;
+  /** 조건 수치: 평판 하한/상한, 신용 하한 중 해당 항목만. */
+  requires: { minStanding?: number; maxStanding?: number; minCredit?: number };
+}
+
+export interface StoryState {
+  act: 1;
+  stage: number;
+  branch: StoryBranch | null;
+  disposition: StoryDisposition | null;
+  relations: Record<StoryCharId, number>;
+  choices: Record<string, string>;
+  flags: Record<string, boolean>;
+  act2Unlock: Act2Unlock | null;
+  completedAtGameMin: number | null;
+}
+
+export function emptyStoryState(): StoryState {
+  return { act: 1, stage: 0, branch: null, disposition: null,
+    relations: { seol: 0, gu: 0, jeok: 0 }, choices: {}, flags: {},
+    act2Unlock: null, completedAtGameMin: null };
+}
+
+const clampRelation = (v: number) => Math.max(-100, Math.min(100, Math.round(v)));
+export function relationLabel(v: number): string {
+  return v >= 60 ? "맹우" : v >= 30 ? "신뢰" : v >= 10 ? "호의"
+    : v > -10 ? "보통" : v > -30 ? "냉담" : "원수";
+}
+
+/** 현재 단계의 목적지 거점 (지도 ★ 표시·HUD용). 완료면 null. */
+export function storyObjectiveHubId(state: StoryState): string | null {
+  if (state.stage >= STORY_FINAL_STAGE) return null;
+  return STORY_STAGES[state.stage].hubId;
+}
+export function storyObjectiveText(state: StoryState): string {
+  return STORY_STAGES[Math.min(state.stage, STORY_FINAL_STAGE)].objective;
+}
+
+/** 이 거점에 지금 서 있어야 하는 주이야기 인물 (단계 따라 이동한다). */
+export function storyCharsAtHub(state: StoryState, hubId: string): StoryCharacter[] {
+  const byId = (id: StoryCharId) => storyCharById(id)!;
+  switch (state.stage) {
+    case 0: return hubId === "inn_village" ? [byId("seol")] : [];
+    case 1:
+      if (hubId === "luoyang") return [byId("gu")];
+      if (hubId === "inn_village") return [byId("seol")];
+      return [];
+    case 2: return hubId === "kaifeng" ? [byId("jeok")] : [];
+    case 3: case 4: case 5:
+      // 선택의 순간부터 세 사람이 개봉에 모인다 (각자 다른 자리).
+      return hubId === "kaifeng" ? [...STORY_CHARACTERS] : [];
+    default: // 완료 뒤에는 각자 제자리로 돌아가 후일담을 말한다
+      return STORY_CHARACTERS.filter((c) => c.homeHubId === hubId);
+  }
+}
+
+/** 개봉 집결 자리 (단계 3~5). 홈 자리와 겹치지 않게 흩어 놓는다. */
+export const STORY_KAIFENG_SPOTS: Record<StoryCharId, [number, number]> = {
+  seol: [8, 88], gu: [-8, 88], jeok: [56, 20],
+};
+export function storySpotFor(state: StoryState, char: StoryCharacter,
+    hubId: string): [number, number] {
+  if (hubId === "kaifeng" && state.stage >= 3 && state.stage <= 5)
+    return STORY_KAIFENG_SPOTS[char.id];
+  return char.spot;
+}
+
+// ---------- 효과 (게임 레이어가 실제 상태에 반영한다) ----------
+export interface StoryLedgerEntry {
+  subject: string; kind: "gratitude" | "grudge"; amount: number; reason: string;
+}
+export interface StoryEffects {
+  ok: boolean;
+  reason?: string;
+  state: StoryState;
+  gold: number;
+  standing: number;
+  credit: number;
+  contribution: number;
+  ledger: StoryLedgerEntry[];
+  factionGrudges: Record<string, number>;
+  headline: string;
+  detail: string;
+}
+function effects(state: StoryState, headline: string, detail: string,
+    extra: Partial<StoryEffects> = {}): StoryEffects {
+  return { ok: true, state, gold: 0, standing: 0, credit: 0, contribution: 0,
+    ledger: [], factionGrudges: {}, headline, detail, ...extra };
+}
+function fail(state: StoryState, reason: string): StoryEffects {
+  return { ...effects(state, "", ""), ok: false, reason };
+}
+function clone(state: StoryState): StoryState {
+  return { ...state, relations: { ...state.relations },
+    choices: { ...state.choices }, flags: { ...state.flags },
+    act2Unlock: state.act2Unlock
+      ? { ...state.act2Unlock, requires: { ...state.act2Unlock.requires } } : null };
+}
+function bump(state: StoryState, id: StoryCharId, delta: number) {
+  state.relations[id] = clampRelation(state.relations[id] + delta);
+}
+
+export interface StoryContext {
+  faction: string;          // 플레이어 진영 (jeongpa/sapa/magyo/nangin)
+  sectFaction?: string | null; // 소속 문파 진영 (공헌 판정)
+  gold: number;
+  standing: number;
+  credit: number;
+  gameMin: number;
+}
+
+/** 단계 0: 설연화의 부탁을 받는다 / 거절한다 (거절해도 다시 받을 수 있다). */
+export function acceptAct1(state: StoryState, accept: boolean): StoryEffects {
+  if (state.stage !== 0) return fail(state, "이미 1막이 진행 중이다");
+  const next = clone(state);
+  if (!accept) {
+    if (!next.flags.refusedSeol) { next.flags.refusedSeol = true; bump(next, "seol", -2); }
+    return effects(next, "설연화의 부탁을 거절했다",
+      "설연화: “마음이 바뀌면 객잔 마을로 오세요. 패가 경매에 오르기 전에요.”");
+  }
+  next.stage = 1;
+  bump(next, "seol", 5);
+  return effects(next, "★ 주이야기 1막 「청운패」 시작",
+    "설연화: “패의 행방은 낙양 개방 골목의 구무진이 알아요. 그날 표행의 생존자죠.”");
+}
+
+export const GU_INFO_PRICE = 30;
+export const GU_DEBT_GOLD = 40;
+export const GU_CREDIT_MIN = 35;
+
+/** 단계 1: 구무진에게 정보를 사는 해법. 해법마다 관계·신용이 갈린다. */
+export function guInfoChoice(state: StoryState, choice: GuInfoChoice,
+    ctx: StoryContext): StoryEffects {
+  if (state.stage !== 1) return fail(state, "구무진과 거래할 단계가 아니다");
+  const next = clone(state);
+  next.choices.guInfo = choice;
+  const reveal = "구무진: “패는 개봉 암시장 경매에 오르오. 천마신교 잠입자 적소천도 노리고 있지. 홍등가에서 만나 보시오.”";
+  switch (choice) {
+    case "pay":
+      if (ctx.gold < GU_INFO_PRICE)
+        return fail(state, `정보값 ${GU_INFO_PRICE}냥이 부족하다`);
+      next.stage = 2; bump(next, "gu", 12);
+      return effects(next, "정보값 30냥을 치렀다", reveal,
+        { gold: -GU_INFO_PRICE, credit: 2 });
+    case "promise":
+      next.stage = 2; next.flags.guDebt = true; bump(next, "gu", 4);
+      return effects(next, "패를 찾으면 몫을 나누기로 약속했다",
+        `${reveal} (빚 ${GU_DEBT_GOLD}냥이 1막 끝에 정산된다)`);
+    case "credit":
+      if (ctx.credit < GU_CREDIT_MIN)
+        return fail(state, `신용 ${GU_CREDIT_MIN} 이상이어야 외상이 된다 (지금 ${Math.round(ctx.credit)})`);
+      next.stage = 2; next.flags.guDebt = true; bump(next, "gu", 8);
+      return effects(next, "신용으로 외상을 텄다",
+        `${reveal} (빚 ${GU_DEBT_GOLD}냥이 1막 끝에 정산된다)`, { credit: -2 });
+    case "threaten":
+      next.stage = 2; next.flags.guThreatened = true; bump(next, "gu", -15);
+      return effects(next, "협박해 정보를 뜯어냈다", reveal,
+        { credit: -6, standing: -3,
+          ledger: [{ subject: "story_gu_mujin", kind: "grudge", amount: 10,
+            reason: "정보를 협박으로 뜯어감" }] });
+  }
+}
+
+/** 단계 2: 적소천의 제안을 듣는다 (선택은 다음 단계에서). */
+export function meetJeok(state: StoryState): StoryEffects {
+  if (state.stage !== 2) return fail(state, "적소천과 접선할 단계가 아니다");
+  const next = clone(state);
+  next.stage = 3;
+  bump(next, "jeok", 3);
+  return effects(next, "적소천의 제안을 들었다",
+    "적소천: “설연화는 누명, 구무진은 빚, 나는 서열. 패 하나에 세 사람의 인생이 걸렸지. 누구와 함께할 텐가?” 세 사람이 개봉에 모였다.");
+}
+
+const HOSTILE_PAIRS = new Set(["jeongpa>magyo", "magyo>jeongpa"]);
+
+/**
+ * 단계 3: 누구와 함께 패를 되찾을지 고른다 — 진영 선택과 얽히는 분기.
+ * 내 진영과 같은 편이면 관계·공헌이 붙고, 원수 진영 편에 서면
+ * 평판/신용 대가와 내 진영의 원한이 남는다. 낭인은 대가 없이 고른다.
+ */
+export function chooseBranch(state: StoryState, branch: StoryBranch,
+    ctx: StoryContext): StoryEffects {
+  if (state.stage !== 3) return fail(state, "편을 고를 단계가 아니다");
+  const def = STORY_BRANCHES[branch];
+  if (!def) return fail(state, "모르는 해법이다");
+  const next = clone(state);
+  next.branch = branch;
+  next.stage = 4;
+  next.choices.branch = branch;
+  const ledger: StoryLedgerEntry[] = [];
+  const factionGrudges: Record<string, number> = {};
+  let standing = 0, credit = 0, contribution = 0;
+  const ally = def.allyId ? storyCharById(def.allyId)! : null;
+  if (ally) {
+    bump(next, ally.id, 10);
+    for (const c of STORY_CHARACTERS)
+      if (c.id !== ally.id) bump(next, c.id, -8);
+  } else {
+    bump(next, "seol", -5); bump(next, "gu", 5); credit += 3;
+  }
+  const match = ctx.faction === def.faction;
+  const hostile = HOSTILE_PAIRS.has(`${ctx.faction}>${def.faction}`);
+  if (match && ally) {
+    bump(next, ally.id, 10);
+    if (ctx.sectFaction === def.faction) contribution = 15;
+  } else if (hostile && ally) {
+    // 원수 진영 편에 서는 대가: 정파가 마교 편이면 평판, 마교가 정파 편이면 신용과 소문
+    if (ctx.faction === "jeongpa") standing = -8; else credit = -6;
+    factionGrudges[ctx.faction] = 15;
+    ledger.push({ subject: ally.npcId, kind: "gratitude", amount: 10,
+      reason: "원수 진영임에도 편에 서 줌" });
+  } else if (ctx.faction === "nangin" && ally) {
+    credit += 2; // 낭인의 선택은 신용으로 읽힌다
+  }
+  const allyText = ally ? `${ally.name}와(과) 함께한다` : "홀로 간다";
+  return effects(next, `★ ${def.name} — ${allyText}`,
+    `${def.method}. ${hostile ? "원수 진영의 편에 섰다는 소문이 퍼질 것이다." :
+      match ? "같은 진영의 일이라 대우가 다르다." : ""}`,
+    { standing, credit, contribution, ledger, factionGrudges });
+}
+
+/** 단계 4 회수 방법: 전투 / 사파 뒷거래 매수. */
+export function recoveryPlan(state: StoryState, method: "fight" | "buyout",
+    ctx: StoryContext): StoryEffects {
+  if (state.stage !== 4 || !state.branch)
+    return fail(state, "패를 되찾을 단계가 아니다");
+  const def = STORY_BRANCHES[state.branch];
+  if (method === "buyout") {
+    if (!def.buyoutGold) return fail(state, "이 해법에는 뒷거래가 없다");
+    if (ctx.gold < def.buyoutGold)
+      return fail(state, `뒷거래 값 ${def.buyoutGold}냥이 부족하다`);
+    const next = clone(state);
+    next.stage = 5;
+    next.choices.recovery = "buyout";
+    bump(next, "gu", 8);
+    return effects(next, "뒷거래로 청운패를 빼냈다",
+      "구무진: “피 안 보고 끝났소. 이제 패를 어쩔 거요?”",
+      { gold: -def.buyoutGold, credit: 4 });
+  }
+  const next = clone(state);
+  next.choices.recovery = "fight";
+  return effects(next, "경매장으로 간다",
+    `패를 노리는 살수 ${def.foeCount}명이 막아선다. 제압하면 패를 되찾는다.`);
+}
+
+/** 단계 4 전투 승리 (게임 레이어가 살수 전원 제압을 확인하고 호출). */
+export function completeRecoveryFight(state: StoryState): StoryEffects {
+  if (state.stage !== 4 || !state.branch)
+    return fail(state, "패를 되찾을 단계가 아니다");
+  const next = clone(state);
+  next.stage = 5;
+  const def = STORY_BRANCHES[state.branch];
+  if (def.allyId) bump(next, def.allyId, 8);
+  const standing = state.branch === "orthodox" ? 6
+    : state.branch === "magyo" ? -6 : 0;
+  return effects(next, "청운패를 되찾았다",
+    state.branch === "orthodox"
+      ? "공개 회수 현장을 본 사람들이 소문을 퍼뜨린다. 이제 패의 처분을 정할 차례다."
+      : "패가 손에 들어왔다. 이제 처분을 정할 차례다.",
+    { standing });
+}
+
+function act2For(branch: StoryBranch, disposition: StoryDisposition,
+    state: StoryState): Act2Unlock {
+  if (disposition === "betray")
+    return { route: "추적받는 자", allyId: null,
+      antagonistId: STORY_BRANCHES[branch].allyId ?? "seol",
+      conditionText: "2막 「추적」: 신용 20 이상으로 회복하면 옛 동료의 추적을 마주할 수 있다",
+      requires: { minCredit: 20 } };
+  switch (branch) {
+    case "orthodox":
+      return { route: "맹주령 공개", allyId: "seol", antagonistId: "jeok",
+        conditionText: "2막 「맹주령 공개」: 평판 20 이상이면 무림맹 대회에서 패를 공개할 수 있다",
+        requires: { minStanding: 20 } };
+    case "sapa":
+      return { route: "암시장 장부", allyId: "gu", antagonistId: "jeok",
+        conditionText: "2막 「암시장 장부」: 신용 35 이상이면 하오문 장부의 다음 쪽을 볼 수 있다",
+        requires: { minCredit: 35 } };
+    case "magyo":
+      return { route: "서열 회복", allyId: "jeok", antagonistId: "seol",
+        conditionText: "2막 「서열 회복」: 평판 -10 이하(악명)이면 적소천이 교의 다음 임무를 전한다",
+        requires: { maxStanding: -10 } };
+    case "independent":
+      return { route: "패의 주인", allyId: null, antagonistId: "jeok",
+        conditionText: "2막 「패의 주인」: 신용 30 이상이면 세 진영의 제안을 모두 받아 비교할 수 있다",
+        requires: { minCredit: 30 } };
+  }
+}
+
+/** 다음 막 조건 충족 여부 (현재 평판/신용 기준). */
+export function act2ConditionMet(unlock: Act2Unlock | null,
+    ctx: { standing: number; credit: number }): boolean {
+  if (!unlock) return false;
+  const r = unlock.requires;
+  if (r.minStanding !== undefined && ctx.standing < r.minStanding) return false;
+  if (r.maxStanding !== undefined && ctx.standing > r.maxStanding) return false;
+  if (r.minCredit !== undefined && ctx.credit < r.minCredit) return false;
+  return true;
+}
+
+/**
+ * 단계 5: 패의 처분 — 약속대로 건넨다(honor) / 챙겨 떠난다(betray).
+ * 구무진 빚은 여기서 정산되고, 결과로 관계·평판/신용·은원·진영 원한과
+ * 다음 막 조건이 갈린다. 1막 완료.
+ */
+export function resolveAct1(state: StoryState, disposition: StoryDisposition,
+    ctx: StoryContext): StoryEffects {
+  if (state.stage !== 5 || !state.branch)
+    return fail(state, "패의 처분을 정할 단계가 아니다");
+  const branch = state.branch;
+  const def = STORY_BRANCHES[branch];
+  const next = clone(state);
+  next.stage = STORY_FINAL_STAGE;
+  next.disposition = disposition;
+  next.choices.disposition = disposition;
+  next.completedAtGameMin = ctx.gameMin;
+  next.act2Unlock = act2For(branch, disposition, next);
+
+  let gold = 0, standing = 0, credit = 0, contribution = 0;
+  const ledger: StoryLedgerEntry[] = [];
+  const factionGrudges: Record<string, number> = {};
+  const ally = def.allyId ? storyCharById(def.allyId)! : null;
+
+  // 구무진 빚 정산 (약속/외상 해법의 장기 결과)
+  let debtText = "";
+  if (next.flags.guDebt) {
+    next.flags.guDebt = false;
+    if (disposition === "honor" && ctx.gold >= GU_DEBT_GOLD) {
+      gold -= GU_DEBT_GOLD; bump(next, "gu", 6);
+      debtText = ` 구무진 빚 ${GU_DEBT_GOLD}냥을 갚았다.`;
+    } else if (disposition === "honor") {
+      credit -= 8; bump(next, "gu", -10);
+      debtText = " 구무진 빚을 갚지 못해 신용이 깎였다.";
+      ledger.push({ subject: "story_gu_mujin", kind: "grudge", amount: 12,
+        reason: "정보값 외상을 갚지 않음" });
+    } else {
+      bump(next, "gu", -12);
+      debtText = " 구무진 빚까지 떼먹었다.";
+      ledger.push({ subject: "story_gu_mujin", kind: "grudge", amount: 18,
+        reason: "정보값 외상을 떼먹고 패까지 챙김" });
+    }
+  }
+
+  if (disposition === "betray") {
+    gold += 150; credit -= 15; standing -= 8;
+    if (ally) {
+      // 쌓은 관계가 있어도 배신은 원수 수준으로 떨어진다
+      next.relations[ally.id] = Math.min(next.relations[ally.id] - 35, -30);
+      ledger.push({ subject: ally.npcId, kind: "grudge", amount: 30,
+        reason: "청운패를 챙겨 약속을 저버림" });
+      factionGrudges[ally.faction] = (factionGrudges[ally.faction] || 0) + 20;
+    } else {
+      next.relations.seol = Math.min(next.relations.seol - 25, -30);
+      ledger.push({ subject: "story_seol_yeonhwa", kind: "grudge", amount: 25,
+        reason: "아버지의 패를 챙겨 떠남" });
+      factionGrudges.jeongpa = 15;
+    }
+    return effects(next, "★ 1막 완료 — 패를 챙겨 떠났다",
+      `암시장에 넘기면 150냥. 대신 약속을 저버린 이름이 남는다.${debtText} ${next.act2Unlock.conditionText}`,
+      { gold, standing, credit, ledger, factionGrudges });
+  }
+
+  // honor: 해법마다 다른 결말
+  switch (branch) {
+    case "orthodox":
+      gold += 60; standing += 12; credit += 4;
+      bump(next, "seol", 25); bump(next, "jeok", -15);
+      ledger.push({ subject: "story_seol_yeonhwa", kind: "gratitude", amount: 30,
+        reason: "청운패를 되찾아 누명을 벗겨 줌" });
+      ledger.push({ subject: "story_jeok_socheon", kind: "grudge", amount: 15,
+        reason: "맹주령 회수를 방해함" });
+      factionGrudges.magyo = 10;
+      if (ctx.sectFaction === "jeongpa") contribution = 20;
+      break;
+    case "sapa":
+      gold += 120; credit += 10; standing -= 4;
+      bump(next, "gu", 25); bump(next, "seol", -12);
+      ledger.push({ subject: "story_gu_mujin", kind: "gratitude", amount: 25,
+        reason: "패를 팔아 빚을 갚게 해 줌" });
+      ledger.push({ subject: "story_seol_yeonhwa", kind: "grudge", amount: 12,
+        reason: "아버지의 패가 암시장으로 사라짐" });
+      if (ctx.sectFaction === "sapa") contribution = 20;
+      break;
+    case "magyo":
+      gold += 90; standing -= 12; credit += 2;
+      bump(next, "jeok", 25); bump(next, "seol", -20);
+      ledger.push({ subject: "story_jeok_socheon", kind: "gratitude", amount: 25,
+        reason: "청운패를 교에 바치게 해 줌" });
+      ledger.push({ subject: "story_seol_yeonhwa", kind: "grudge", amount: 20,
+        reason: "아버지의 패를 마교에 넘김" });
+      factionGrudges.jeongpa = 20;
+      if (ctx.sectFaction === "magyo") contribution = 20;
+      break;
+    case "independent":
+      gold += 40; standing += 6; credit += 8;
+      bump(next, "seol", 12); bump(next, "gu", 6); bump(next, "jeok", -6);
+      ledger.push({ subject: "story_seol_yeonhwa", kind: "gratitude", amount: 18,
+        reason: "어느 진영에도 넘기지 않고 누명을 벗겨 줌" });
+      break;
+  }
+  const ending = branch === "orthodox"
+    ? "설연화가 패를 무림맹에 공개했다. 설무극의 누명이 벗겨지기 시작했다."
+    : branch === "sapa"
+      ? "구무진이 패를 팔아 빚을 갚았다. 설연화의 눈빛이 차갑게 식었다."
+      : branch === "magyo"
+        ? "적소천이 패를 들고 밤길로 사라졌다. 정파에 의심의 씨앗이 뿌려졌다."
+        : "패를 어느 진영에도 넘기지 않고 진실만 공개했다. 세 사람이 각자 다른 표정으로 떠났다.";
+  return effects(next, `★ 1막 완료 — ${def.name}`, `${ending}${debtText} ${next.act2Unlock.conditionText}`,
+    { gold, standing, credit, contribution, ledger, factionGrudges });
+}
+
+/** 완료 뒤 후일담 한 줄 (인물별, 결과에 따라 갈린다). */
+export function storyEpilogueLine(state: StoryState, charId: StoryCharId): string | null {
+  if (state.stage < STORY_FINAL_STAGE || !state.branch) return null;
+  const rel = state.relations[charId];
+  const name = storyCharById(charId)!.name;
+  if (state.disposition === "betray")
+    return rel <= -30
+      ? `${name}: “패를 챙겨 떠난 자가 무슨 낯으로…” (관계 ${relationLabel(rel)})`
+      : `${name}: “소문은 들었소. 그 패, 오래 들고 있지 마시오.”`;
+  return rel >= 30
+    ? `${name}: “그때 일은 잊지 않겠어요. 다음 막이 열리면 함께하죠.” (관계 ${relationLabel(rel)})`
+    : rel <= -10
+      ? `${name}: “청운패 일은 끝났소. 우리 사이는 여기까지요.” (관계 ${relationLabel(rel)})`
+      : `${name}: “청운패 일은 고마웠소. 강호에서 또 봅시다.”`;
+}
+
+// ---------- 세이브 정리 (구버전 호환: 없으면 새 1막) ----------
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const BRANCHES: StoryBranch[] = ["orthodox", "sapa", "magyo", "independent"];
+
+export function sanitizeStoryState(raw: unknown): StoryState {
+  const out = emptyStoryState();
+  if (!isObj(raw)) return out;
+  const stage = typeof raw.stage === "number" && Number.isFinite(raw.stage)
+    ? Math.floor(raw.stage) : 0;
+  if (stage < 0 || stage > STORY_FINAL_STAGE) return out;
+  out.stage = stage;
+  if (typeof raw.branch === "string" && BRANCHES.includes(raw.branch as StoryBranch))
+    out.branch = raw.branch as StoryBranch;
+  // 분기 없이 회수 단계 이후면 깨진 상태로 보고 선택 단계로 되돌린다
+  if (out.stage >= 4 && !out.branch) out.stage = 3;
+  if (raw.disposition === "honor" || raw.disposition === "betray")
+    out.disposition = raw.disposition;
+  if (isObj(raw.relations))
+    for (const c of STORY_CHARACTERS) {
+      const v = raw.relations[c.id];
+      if (typeof v === "number" && Number.isFinite(v))
+        out.relations[c.id] = clampRelation(v);
+    }
+  if (isObj(raw.choices))
+    for (const [k, v] of Object.entries(raw.choices))
+      if (typeof v === "string") out.choices[k] = v;
+  if (isObj(raw.flags))
+    for (const [k, v] of Object.entries(raw.flags))
+      if (typeof v === "boolean") out.flags[k] = v;
+  if (typeof raw.completedAtGameMin === "number" &&
+      Number.isFinite(raw.completedAtGameMin))
+    out.completedAtGameMin = raw.completedAtGameMin;
+  if (out.stage >= STORY_FINAL_STAGE && out.branch && out.disposition) {
+    // 다음 막 조건은 저장값을 믿지 않고 결과에서 다시 계산한다 (일관성)
+    out.act2Unlock = act2For(out.branch, out.disposition, out);
+  } else if (out.stage >= STORY_FINAL_STAGE) {
+    out.stage = 5; // 완료 표시만 있고 결과가 없으면 처분 단계로 복구
+    out.completedAtGameMin = null;
+  }
+  return out;
+}

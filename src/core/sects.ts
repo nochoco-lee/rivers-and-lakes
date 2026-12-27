@@ -38,6 +38,7 @@ export interface OriginDef {
   cons: string; // 단점 한 줄
   intro: string; // 시작 토스트
   spawn?: [number, number]; // 거점 안 시작 좌표 [x, z] (없으면 travelPoint)
+  legacy?: boolean; // 구 출신: 시작 화면에서 숨기되 기존 세이브 기록은 유지
 }
 
 export interface FormerSect {
@@ -182,10 +183,20 @@ export const sectById = (sects: SectDef[], id: string | null) =>
 export const originById = (origins: OriginDef[], id: string | null) =>
   origins.find((o) => o.id === id) || null;
 export const originsForFaction = (origins: OriginDef[], faction: PlayerFaction) =>
-  origins.filter((o) => o.faction === faction);
-/** 이 거점을 본거지로 삼는 문파 (없으면 null). */
-export const sectAtHub = (sects: SectDef[], hubId: string) =>
-  sects.find((s) => s.homeHubId === hubId) || null;
+  origins.filter((o) => o.faction === faction && !o.legacy);
+/**
+ * 이 거점을 본거지로 삼는 문파 (없으면 null).
+ * 스승 문하처럼 한 거점에 조직과 문하가 겹치면 내 소속을 우선한다.
+ */
+export const sectAtHub = (sects: SectDef[], hubId: string,
+  preferredSectId?: string | null) => {
+  if (preferredSectId) {
+    const mine = sects.find((s) => s.id === preferredSectId &&
+      s.homeHubId === hubId);
+    if (mine) return mine;
+  }
+  return sects.find((s) => s.homeHubId === hubId) || null;
+};
 /** 이 NPC가 문파 접선 창구인가 (입문·이탈·공헌 안내). */
 export function isSectContact(sect: SectDef,
     npc: { role?: string; job?: string | null; name?: string }): boolean {
