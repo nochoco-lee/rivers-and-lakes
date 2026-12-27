@@ -234,7 +234,7 @@
      "z": -5.5,
      "role": "commoner",
      "color": 5929546,
-     "line": "주문하시겠습니까, 객관님?"
+     "line": "객관님, 무엇을 드시겠습니까?"
     },
     {
      "id": "beggar",
@@ -1463,7 +1463,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -1720,7 +1720,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -1787,7 +1787,7 @@
     },
     {
      "id": "huashan_cook",
-     "name": "식당 담당",
+     "name": "제자 식당지기",
      "x": 32,
      "z": -27.1,
      "y": 5.14,
@@ -3341,7 +3341,7 @@
     },
     {
      "kind": "hall",
-     "sign": "해동여관",
+     "sign": "해동객잔",
      "facility": "inn",
      "x": -123,
      "z": -108.4,
@@ -4320,7 +4320,7 @@
     },
     {
      "kind": "hall",
-     "sign": "금호여관",
+     "sign": "금호객잔",
      "facility": "inn",
      "x": 65.8,
      "z": -53.8,
@@ -4395,7 +4395,7 @@
     },
     {
      "kind": "hall",
-     "sign": "남산여관",
+     "sign": "남산객잔",
      "facility": "inn",
      "x": 75.3,
      "z": -23.2,
@@ -4409,7 +4409,7 @@
     },
     {
      "kind": "hall",
-     "sign": "남산여관",
+     "sign": "남산객잔",
      "facility": "inn",
      "x": 65,
      "z": -3.5,
@@ -6577,7 +6577,7 @@
     },
     {
      "id": "hz_owner0",
-     "name": "해동여관 주인",
+     "name": "해동객잔 주인",
      "x": -123,
      "z": -110,
      "role": "commoner",
@@ -6764,7 +6764,7 @@
     },
     {
      "id": "hz_owner17",
-     "name": "남산여관 주인",
+     "name": "남산객잔 주인",
      "x": 66.6,
      "z": -3.5,
      "role": "commoner",
@@ -9160,7 +9160,7 @@
     },
     {
      "kind": "hall",
-     "sign": "모란여관",
+     "sign": "모란객잔",
      "facility": "inn",
      "x": 63,
      "z": 54,
@@ -9655,7 +9655,7 @@
     },
     {
      "kind": "hall",
-     "sign": "북문여관",
+     "sign": "북문객잔",
      "facility": "inn",
      "x": -43.5,
      "z": 48.8,
@@ -11214,7 +11214,7 @@
     },
     {
      "id": "ly_garden_innkeeper",
-     "name": "모란여관 주인",
+     "name": "모란객잔 주인",
      "x": 60.2,
      "z": 54,
      "role": "commoner",
@@ -11291,7 +11291,7 @@
     },
     {
      "id": "ly_owner2",
-     "name": "북문여관 주인",
+     "name": "북문객잔 주인",
      "x": -41.1,
      "z": 48.8,
      "role": "commoner",
@@ -17477,7 +17477,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -17734,7 +17734,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -17801,7 +17801,7 @@
     },
     {
      "id": "shaolin_cook",
-     "name": "식당 담당",
+     "name": "제자 식당지기",
      "x": 32,
      "z": -27.1,
      "y": 5.14,
@@ -19179,7 +19179,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -19436,7 +19436,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -19503,7 +19503,7 @@
     },
     {
      "id": "wudang_cook",
-     "name": "식당 담당",
+     "name": "제자 식당지기",
      "x": 32,
      "z": -27.1,
      "y": 5.14,
@@ -20881,7 +20881,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -21138,7 +21138,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -21205,7 +21205,7 @@
     },
     {
      "id": "emei_cook",
-     "name": "식당 담당",
+     "name": "제자 식당지기",
      "x": 32,
      "z": -27.1,
      "y": 5.14,
@@ -22583,7 +22583,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -22840,7 +22840,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -22907,7 +22907,7 @@
     },
     {
      "id": "kunlun_cook",
-     "name": "식당 담당",
+     "name": "제자 식당지기",
      "x": 32,
      "z": -27.1,
      "y": 5.14,
@@ -24285,7 +24285,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -24542,7 +24542,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -24609,7 +24609,7 @@
     },
     {
      "id": "kongtong_cook",
-     "name": "식당 담당",
+     "name": "제자 식당지기",
      "x": 32,
      "z": -27.1,
      "y": 5.14,
@@ -25987,7 +25987,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -26244,7 +26244,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -26311,7 +26311,7 @@
     },
     {
      "id": "qingcheng_cook",
-     "name": "식당 담당",
+     "name": "제자 식당지기",
      "x": 32,
      "z": -27.1,
      "y": 5.14,
@@ -27689,7 +27689,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -27946,7 +27946,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -28013,7 +28013,7 @@
     },
     {
      "id": "diancang_cook",
-     "name": "식당 담당",
+     "name": "제자 식당지기",
      "x": 32,
      "z": -27.1,
      "y": 5.14,
@@ -29448,7 +29448,7 @@
     },
     {
      "kind": "hall",
-     "sign": "동시여관",
+     "sign": "동시객잔",
      "facility": "inn",
      "x": 63,
      "z": 26,
@@ -31421,7 +31421,7 @@
     },
     {
      "id": "xa_east_innkeeper",
-     "name": "동시여관 주인",
+     "name": "동시객잔 주인",
      "x": 60.2,
      "z": 26,
      "role": "commoner",
@@ -37582,7 +37582,7 @@
     },
     {
      "kind": "hall",
-     "sign": "금강여관",
+     "sign": "금강객잔",
      "facility": "inn",
      "x": 63,
      "z": 26,
@@ -39482,7 +39482,7 @@
     },
     {
      "id": "cd_east_innkeeper",
-     "name": "금강여관 주인",
+     "name": "금강객잔 주인",
      "x": 60.2,
      "z": 26,
      "role": "commoner",
@@ -41237,7 +41237,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "market",
-     "line": "주문하시겠습니까? 황사진 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 황사진 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.4
     },
@@ -42116,7 +42116,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "market",
-     "line": "주문하시겠습니까? 접경 소식은 공짜로 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 접경 소식은 공짜로 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.4
     },
@@ -42466,7 +42466,7 @@
      "maxX": 56,
      "minZ": -18,
      "maxZ": 19,
-     "desc": "객전·식당·숙소·하위 서열 테라스. 산문 허락을 받은 손님까지."
+     "desc": "객전·교도 식당·숙소·하위 서열 테라스. 산문 허락을 받은 손님까지."
     },
     {
      "id": "path_south",
@@ -43206,7 +43206,7 @@
      "wallColor": 4866120,
      "roofColor": 2761260,
      "zone": "outer",
-     "sign": "교내 식당",
+     "sign": "교도 식당",
      "facility": "restaurant"
     },
     {
@@ -43881,7 +43881,7 @@
      "role": "commoner",
      "job": "waiter",
      "zone": "village",
-     "line": "주문하시겠습니까? 산 위 서열 소식도 들려드리지요.",
+     "line": "무엇을 드시겠습니까? 산 위 서열 소식도 들려드리지요.",
      "color": 10123850,
      "wanderRadius": 1.2
     },
@@ -44156,7 +44156,7 @@
      "role": "commoner",
      "job": "porter",
      "zone": "village",
-     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "line": "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
      "color": 10123850,
      "route": [
       [
@@ -44293,7 +44293,7 @@
     },
     {
      "id": "magyo_hq_cook",
-     "name": "식당 담당",
+     "name": "교도 식당지기",
      "x": 32,
      "z": 9.4,
      "y": 3.14,
@@ -44358,7 +44358,7 @@
     },
     {
      "id": "magyo_hq_supply",
-     "name": "보급 담당",
+     "name": "보급지기",
      "x": 27,
      "z": -14.1,
      "y": 6.14,
@@ -44493,7 +44493,7 @@
     },
     {
      "id": "magyo_hq_spy",
-     "name": "첩보 담당",
+     "name": "첩보 교도",
      "x": 14,
      "z": -52.1,
      "y": 9.14,
@@ -44532,7 +44532,7 @@
     },
     {
      "id": "magyo_hq_discipline",
-     "name": "교율 담당",
+     "name": "교율 교도",
      "x": 0,
      "z": -36.6,
      "y": 9.14,
@@ -44715,6 +44715,1762 @@
     "start": {
      "x": 0,
      "z": -19
+    }
+   }
+  },
+  {
+   "id": "gaebang",
+   "bounds": {
+    "minX": -56,
+    "maxX": 56,
+    "minZ": -66,
+    "maxZ": 66
+   },
+   "ground": {
+    "w": 160,
+    "d": 180,
+    "color": 8231516,
+    "x": 0,
+    "z": 0
+   },
+   "palette": {
+    "wall": 11575422,
+    "roof": 5919300,
+    "leaf": 5929540,
+    "rock": 9079424
+   },
+   "zones": [
+    {
+     "id": "path",
+     "name": "분타 앞길",
+     "kind": "sect_path",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": 18,
+     "maxZ": 34,
+     "desc": "문지기에게 용무를 밝히고 허락을 받는 길목. 누구나 오간다."
+    },
+    {
+     "id": "core",
+     "name": "사당 안쪽",
+     "kind": "sect_core",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": -66,
+     "maxZ": -18,
+     "desc": "분타 사당·정보각·장서각. 소속 제자만 들어간다."
+    },
+    {
+     "id": "outer",
+     "name": "분타 마당",
+     "kind": "sect_outer",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": -18,
+     "maxZ": 18,
+     "desc": "객전·제자 식당·연무장·정보 교환소. 허락받은 손님까지."
+    },
+    {
+     "id": "village",
+     "name": "낙양 길목",
+     "kind": "sect_village",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": 34,
+     "maxZ": 66,
+     "desc": "낙양 코앞 장터. 객잔·상점·주민이 있어 초보가 성장할 수 있다."
+    }
+   ],
+   "roads": [
+    {
+     "x": 0,
+     "z": 53,
+     "w": 100,
+     "d": 7,
+     "color": 12890248
+    },
+    {
+     "x": 0,
+     "z": 26,
+     "w": 7,
+     "d": 80,
+     "color": 12365446
+    },
+    {
+     "x": 0,
+     "z": 4,
+     "w": 84,
+     "d": 6,
+     "color": 12101768
+    },
+    {
+     "x": 0,
+     "z": -26,
+     "w": 84,
+     "d": 6,
+     "color": 11443838
+    },
+    {
+     "x": 0,
+     "z": -44,
+     "w": 84,
+     "d": 6,
+     "color": 11443838
+    }
+   ],
+   "elements": [
+    {
+     "kind": "fence",
+     "x": -29,
+     "z": 18,
+     "w": 54,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 0,
+     "zone": "outer"
+    },
+    {
+     "kind": "fence",
+     "x": 29,
+     "z": 18,
+     "w": 54,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 0,
+     "zone": "outer"
+    },
+    {
+     "kind": "fence",
+     "x": -29,
+     "z": -18,
+     "w": 54,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 0,
+     "zone": "core"
+    },
+    {
+     "kind": "fence",
+     "x": 29,
+     "z": -18,
+     "w": 54,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 0,
+     "zone": "core"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": 18,
+     "baseY": 0,
+     "sign": "개방 분타",
+     "color": 6978106,
+     "zone": "path"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": -18,
+     "baseY": 0,
+     "color": 5925428,
+     "zone": "path"
+    },
+    {
+     "kind": "arena",
+     "x": 0,
+     "z": -2,
+     "w": 18,
+     "d": 12,
+     "baseY": 0,
+     "ring": true,
+     "zone": "outer"
+    },
+    {
+     "kind": "signpost",
+     "x": 3,
+     "z": 62,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -16,
+     "z": 46,
+     "w": 13,
+     "d": 8,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "길목객잔",
+     "facility": "inn"
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 46,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "길목약방",
+     "facility": "pharmacy"
+    },
+    {
+     "kind": "hall",
+     "x": -34,
+     "z": 46,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "길목서점",
+     "facility": "book"
+    },
+    {
+     "kind": "hall",
+     "x": 34,
+     "z": 46,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "길목포목점",
+     "facility": "cloth"
+    },
+    {
+     "kind": "hall",
+     "x": 47,
+     "z": 46,
+     "w": 9,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "낙양역참",
+     "facility": "station"
+    },
+    {
+     "kind": "hall",
+     "x": -47,
+     "z": 46,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -16,
+     "z": 60,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "길목잡화점",
+     "facility": "shop",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 60,
+     "w": 10,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "길목대장간",
+     "facility": "smithy",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": -34,
+     "z": 60,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "길목주루",
+     "facility": "restaurant",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 34,
+     "z": 60,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "sign": "길목전당포",
+     "facility": "pawn",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": -47,
+     "z": 60,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 47,
+     "z": 60,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 13351060,
+     "roofColor": 6969924,
+     "zone": "village",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "stall",
+     "x": -7,
+     "z": 52,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "만두 노점",
+     "zone": "village",
+     "color": 8022586
+    },
+    {
+     "kind": "stall",
+     "x": 7,
+     "z": 52,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "건량 노점",
+     "zone": "village",
+     "color": 8022586
+    },
+    {
+     "kind": "stall",
+     "x": -24,
+     "z": 52,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "약초 노점",
+     "zone": "village",
+     "color": 8022586
+    },
+    {
+     "kind": "stall",
+     "x": 24,
+     "z": 52,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "말먹이 노점",
+     "zone": "village",
+     "color": 8022586
+    },
+    {
+     "kind": "table",
+     "x": -12,
+     "z": 51,
+     "zone": "village"
+    },
+    {
+     "kind": "table",
+     "x": 12,
+     "z": 51,
+     "zone": "village"
+    },
+    {
+     "kind": "chest",
+     "x": -21,
+     "z": 44,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -20,
+     "z": 26,
+     "w": 6,
+     "d": 6,
+     "h": 5,
+     "baseY": 0,
+     "wallColor": 12101768,
+     "roofColor": 6445130,
+     "zone": "path"
+    },
+    {
+     "kind": "hall",
+     "x": 20,
+     "z": 26,
+     "w": 6,
+     "d": 6,
+     "h": 5,
+     "baseY": 0,
+     "wallColor": 12101768,
+     "roofColor": 6445130,
+     "zone": "path"
+    },
+    {
+     "kind": "stall",
+     "x": -12,
+     "z": 28,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "보급 노점",
+     "zone": "path",
+     "color": 8022586
+    },
+    {
+     "kind": "stall",
+     "x": 12,
+     "z": 28,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "보급 노점",
+     "zone": "path",
+     "color": 8022586
+    },
+    {
+     "kind": "hall",
+     "x": -32,
+     "z": 8,
+     "w": 12,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer",
+     "sign": "객전",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -46,
+     "z": 8,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 32,
+     "z": 8,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer",
+     "sign": "제자 식당",
+     "facility": "restaurant"
+    },
+    {
+     "kind": "hall",
+     "x": 46,
+     "z": 8,
+     "w": 9,
+     "d": 6,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer",
+     "sign": "제자 숙소",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -32,
+     "z": -10,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer",
+     "sign": "정보 교환소",
+     "facility": "info"
+    },
+    {
+     "kind": "hall",
+     "x": -46,
+     "z": -10,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 32,
+     "z": -10,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer",
+     "sign": "분타 약방",
+     "facility": "pharmacy"
+    },
+    {
+     "kind": "hall",
+     "x": 46,
+     "z": -10,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": -16,
+     "z": 12,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 12,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 11575422,
+     "roofColor": 5919300,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 0,
+     "z": -34,
+     "w": 15,
+     "d": 8,
+     "h": 4.6,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core",
+     "sign": "분타 사당",
+     "facility": "office"
+    },
+    {
+     "kind": "hall",
+     "x": -28,
+     "z": -34,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core",
+     "sign": "정보각",
+     "facility": "info"
+    },
+    {
+     "kind": "hall",
+     "x": 28,
+     "z": -34,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core",
+     "sign": "장서각",
+     "facility": "book"
+    },
+    {
+     "kind": "hall",
+     "x": -14,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core",
+     "sign": "비급각",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": 14,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core",
+     "sign": "제자 숙소",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -44,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": 44,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": -20,
+     "z": -52,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core",
+     "sign": "분타주 거처",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 20,
+     "z": -52,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core",
+     "sign": "장로 거처",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 0,
+     "z": -52,
+     "w": 12,
+     "d": 7,
+     "h": 4.2,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core",
+     "sign": "계율당",
+     "facility": "office"
+    },
+    {
+     "kind": "hall",
+     "x": -40,
+     "z": -52,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": 40,
+     "z": -52,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 10654836,
+     "roofColor": 5129788,
+     "zone": "core"
+    }
+   ],
+   "props": [
+    {
+     "kind": "tree",
+     "x": -52,
+     "z": 40,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": 52,
+     "z": 56,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": -24,
+     "z": 40,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": 24,
+     "z": 40,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": -52,
+     "z": 12,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": 52,
+     "z": 12,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": -52,
+     "z": -28,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": 52,
+     "z": -28,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": -36,
+     "z": -60,
+     "color": 5929540
+    },
+    {
+     "kind": "tree",
+     "x": 36,
+     "z": -60,
+     "color": 5929540
+    },
+    {
+     "kind": "bamboo",
+     "x": -52,
+     "z": 24,
+     "color": 5929540
+    },
+    {
+     "kind": "bamboo",
+     "x": 52,
+     "z": 24,
+     "color": 5929540
+    },
+    {
+     "kind": "bamboo",
+     "x": -38,
+     "z": -16,
+     "color": 5929540
+    },
+    {
+     "kind": "bamboo",
+     "x": 38,
+     "z": -16,
+     "color": 5929540
+    },
+    {
+     "kind": "lantern",
+     "x": -8,
+     "z": 52,
+     "baseY": 0,
+     "color": 16757610
+    },
+    {
+     "kind": "lantern",
+     "x": 8,
+     "z": 52,
+     "baseY": 0,
+     "color": 16757610
+    },
+    {
+     "kind": "lantern",
+     "x": -5,
+     "z": 20,
+     "baseY": 0,
+     "color": 13154378
+    },
+    {
+     "kind": "lantern",
+     "x": 5,
+     "z": 20,
+     "baseY": 0,
+     "color": 13154378
+    },
+    {
+     "kind": "lantern",
+     "x": -14,
+     "z": 4,
+     "baseY": 0,
+     "color": 11053114
+    },
+    {
+     "kind": "lantern",
+     "x": 14,
+     "z": 4,
+     "baseY": 0,
+     "color": 11053114
+    },
+    {
+     "kind": "lantern",
+     "x": -14,
+     "z": -14,
+     "baseY": 0,
+     "color": 11053114
+    },
+    {
+     "kind": "lantern",
+     "x": 14,
+     "z": -14,
+     "baseY": 0,
+     "color": 11053114
+    },
+    {
+     "kind": "lantern",
+     "x": -10,
+     "z": -26,
+     "baseY": 0,
+     "color": 6978090
+    },
+    {
+     "kind": "lantern",
+     "x": 10,
+     "z": -26,
+     "baseY": 0,
+     "color": 6978090
+    },
+    {
+     "kind": "lantern",
+     "x": -10,
+     "z": -44,
+     "baseY": 0,
+     "color": 6978090
+    },
+    {
+     "kind": "lantern",
+     "x": 10,
+     "z": -44,
+     "baseY": 0,
+     "color": 6978090
+    },
+    {
+     "kind": "banner",
+     "x": -7,
+     "z": 19,
+     "baseY": 0,
+     "color": 6978106
+    },
+    {
+     "kind": "banner",
+     "x": 7,
+     "z": 19,
+     "baseY": 0,
+     "color": 6978106
+    },
+    {
+     "kind": "banner",
+     "x": -10,
+     "z": -31,
+     "baseY": 0,
+     "color": 5925428
+    },
+    {
+     "kind": "banner",
+     "x": 10,
+     "z": -31,
+     "baseY": 0,
+     "color": 5925428
+    },
+    {
+     "kind": "rock",
+     "x": -18,
+     "z": 30,
+     "baseY": 0,
+     "scale": 1.1,
+     "color": 9079424
+    },
+    {
+     "kind": "rock",
+     "x": 18,
+     "z": 32,
+     "baseY": 0,
+     "scale": 1,
+     "color": 9079424
+    },
+    {
+     "kind": "rock",
+     "x": -24,
+     "z": 2,
+     "baseY": 0,
+     "scale": 0.9,
+     "color": 9079424
+    },
+    {
+     "kind": "rock",
+     "x": 24,
+     "z": -6,
+     "baseY": 0,
+     "scale": 1,
+     "color": 9079424
+    },
+    {
+     "kind": "rock",
+     "x": -36,
+     "z": -44,
+     "baseY": 0,
+     "scale": 0.9,
+     "color": 9079424
+    },
+    {
+     "kind": "well",
+     "x": -26,
+     "z": 55
+    },
+    {
+     "kind": "cart",
+     "x": 10,
+     "z": 64
+    },
+    {
+     "kind": "jar",
+     "x": -10,
+     "z": 44
+    },
+    {
+     "kind": "jar",
+     "x": 12,
+     "z": 44
+    },
+    {
+     "kind": "crate",
+     "x": 40,
+     "z": 2
+    },
+    {
+     "kind": "crate",
+     "x": -40,
+     "z": -16
+    },
+    {
+     "kind": "herb",
+     "x": -16,
+     "z": 30,
+     "tag": "herb",
+     "label": "길목 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 18,
+     "z": 28,
+     "tag": "herb",
+     "label": "길목 약초"
+    },
+    {
+     "kind": "herb",
+     "x": -24,
+     "z": 24,
+     "tag": "herb",
+     "label": "길목 약초"
+    }
+   ],
+   "npcs": [
+    {
+     "id": "gaebang_innkeeper",
+     "name": "객잔 주인",
+     "x": -16,
+     "z": 42.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "innkeeper",
+     "zone": "village",
+     "line": "어서 오시오. 낙양이 코앞이라 손님이 끊이지 않소. 개방 소식은 점소이 귀가 밝소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_waiter",
+     "name": "점소이",
+     "x": -13,
+     "z": 48,
+     "y": 0,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "village",
+     "line": "무엇을 드시겠습니까? 분타 거지들 소식도 덤으로 들려드리지요.",
+     "color": 10123850,
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "gaebang_pharmacist",
+     "name": "약방 주인",
+     "x": 16,
+     "z": 43.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "village",
+     "line": "거지 제자들 상처약까지 대느라 약재가 늘 모자라오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_bookseller",
+     "name": "서점 주인",
+     "x": -34,
+     "z": 43.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "기초 비급과 낙양 지리서를 두었소. 개방 비급은 분타 안에서만 다루오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_clothier",
+     "name": "포목점 주인",
+     "x": 34,
+     "z": 43.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "누더기 기우는 천도, 새 도포 천도 있소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_station",
+     "name": "역참지기",
+     "x": 47,
+     "z": 43.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "village",
+     "line": "말은 남쪽 길목 표지에서 빌리시오. 낙양까지는 금방이오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_grocer",
+     "name": "잡화점 주인",
+     "x": -16,
+     "z": 62.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "건량이며 밧줄이며, 길 떠날 채비는 여기서 챙기시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_smith",
+     "name": "대장장이",
+     "x": 16,
+     "z": 62.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "smith",
+     "zone": "village",
+     "line": "죽봉에 철심 박는 일도 내가 하오. 검 벼리기도 맡으시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_restaurant",
+     "name": "주루 주인",
+     "x": -34,
+     "z": 62.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "restaurant_host",
+     "zone": "village",
+     "line": "낙양 소식은 술잔 기울이는 자리에서 다 나오오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_pawn",
+     "name": "전당포 주인",
+     "x": 34,
+     "z": 62.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "맡길 물건이 있으면 값을 쳐 드리리다. 출처는 묻지 않소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_informant",
+     "name": "길목 정보상",
+     "x": -5,
+     "z": 53,
+     "y": 0,
+     "role": "sapa",
+     "job": "informant",
+     "zone": "village",
+     "line": "개방 분타 코앞에서 정보를 사다니, 값은 제대로 치러야 하오.",
+     "color": 5913182,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "gaebang_resident1",
+     "name": "길목 주민",
+     "x": -26,
+     "z": 53,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "낙양이 코앞이라 장터가 늘 북적이오. 분타 안은 우리도 함부로 못 가오.",
+     "color": 10123850,
+     "wanderRadius": 3,
+     "route": [
+      [
+       -26,
+       53
+      ],
+      [
+       -8,
+       53
+      ],
+      [
+       -8,
+       56
+      ],
+      [
+       -26,
+       56
+      ]
+     ]
+    },
+    {
+     "id": "gaebang_resident2",
+     "name": "길목 주민",
+     "x": 26,
+     "z": 56,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "거지 제자들이 새벽이면 연무장에서 봉술을 익히오.",
+     "color": 10123850,
+     "wanderRadius": 3,
+     "route": [
+      [
+       26,
+       53
+      ],
+      [
+       8,
+       53
+      ],
+      [
+       8,
+       56
+      ],
+      [
+       26,
+       56
+      ]
+     ]
+    },
+    {
+     "id": "gaebang_resident3",
+     "name": "길목 주민",
+     "x": -42,
+     "z": 53,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "소식을 사려면 분타 문지기에게 용무를 밝히고 허락부터 받으시오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "gaebang_resident4",
+     "name": "길목 주민",
+     "x": 42,
+     "z": 56,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "약초는 길목 뒤 언덕에서 캐오. 객잔에서 의뢰도 받는다오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "gaebang_resident5",
+     "name": "길목 주민",
+     "x": -10,
+     "z": 53,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "신입 제자들은 길목 의뢰부터 하며 크는 게 순서요.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "gaebang_resident6",
+     "name": "길목 주민",
+     "x": 12,
+     "z": 56,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "밤이면 사당 쪽에서 타구봉 부딪는 소리가 여기까지 들리오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "gaebang_traveler",
+     "name": "행상인",
+     "x": 4,
+     "z": 58,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "낙양 장에 물건 대러 가는 길이오. 개방 소식 하나 사 갈까 하오.",
+     "color": 10123850,
+     "route": [
+      [
+       4,
+       58
+      ],
+      [
+       4,
+       52
+      ],
+      [
+       -24,
+       52
+      ],
+      [
+       -24,
+       58
+      ]
+     ],
+     "speed": 1.5
+    },
+    {
+     "id": "gaebang_porter",
+     "name": "짐꾼",
+     "x": 3,
+     "z": 50,
+     "y": 0,
+     "role": "commoner",
+     "job": "porter",
+     "zone": "village",
+     "line": "분타 제자 식당까지 쌀을 져 나르는 길이오.",
+     "color": 10123850,
+     "route": [
+      [
+       3,
+       52
+      ],
+      [
+       3,
+       22
+      ],
+      [
+       3,
+       8
+      ],
+      [
+       24,
+       8
+      ],
+      [
+       32,
+       8
+      ]
+     ],
+     "speed": 1.6
+    },
+    {
+     "id": "gaebang_guard1",
+     "name": "분타 문지기",
+     "x": -3.4,
+     "z": 20.5,
+     "y": 0,
+     "role": "martial",
+     "job": "guard",
+     "zone": "path",
+     "line": "멈추시오. 분타 마당은 허락 없이 들어갈 수 없소. 용무를 밝히시오.",
+     "color": 6978122,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "gaebang_guard2",
+     "name": "분타 문지기",
+     "x": 3.4,
+     "z": 20.5,
+     "y": 0,
+     "role": "beggar",
+     "job": "guard",
+     "zone": "path",
+     "line": "헤헤, 같은 정파면 허락은 해 드리리다. 마교 놈은 예외요.",
+     "color": 9075282,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "gaebang_path_patrol",
+     "name": "순찰 제자",
+     "x": 14,
+     "z": 26,
+     "y": 0,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "path",
+     "line": "분타 앞길을 순찰 중이오. 문 앞에서는 예를 갖추시오.",
+     "color": 6978122,
+     "route": [
+      [
+       14,
+       26
+      ],
+      [
+       14,
+       20
+      ],
+      [
+       -14,
+       20
+      ],
+      [
+       -14,
+       26
+      ]
+     ],
+     "speed": 1.7
+    },
+    {
+     "id": "gaebang_messenger",
+     "name": "전령 거지",
+     "x": 0,
+     "z": 32,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "path",
+     "line": "낙양과 분타를 오가는 전령이오. 소식은 정보 교환소에서 사시오.",
+     "color": 9075282,
+     "route": [
+      [
+       0,
+       32
+      ],
+      [
+       0,
+       21
+      ],
+      [
+       0,
+       8
+      ],
+      [
+       -24,
+       8
+      ],
+      [
+       -32,
+       8
+      ]
+     ],
+     "speed": 2
+    },
+    {
+     "id": "gaebang_host",
+     "name": "지객 제자",
+     "x": -32,
+     "z": 5.4,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "손님은 객전에서 쉬시오. 사당 안쪽은 소속 제자만 들어가오.",
+     "color": 6978122,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_cook",
+     "name": "제자 식당지기",
+     "x": 32,
+     "z": 5.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "outer",
+     "line": "제자 식사는 여기서 하오. 손님도 허락이 있으면 드시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_info_clerk",
+     "name": "정보 교환지기",
+     "x": -32,
+     "z": -12.6,
+     "y": 0,
+     "role": "beggar",
+     "job": "informant",
+     "zone": "outer",
+     "line": "천하 소식은 여기서 사고파오. 값은 소식 무게대로요.",
+     "color": 9075282,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_sect_pharmacist",
+     "name": "약방 제자",
+     "x": 32,
+     "z": -12.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "outer",
+     "line": "봉술 수련하다 다친 제자들이 오는 곳이오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_npc2",
+     "name": "개방 거지",
+     "x": 8,
+     "z": -2,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "outer",
+     "line": "한 푼만 주시오… 죽봉법은 내가 가르치오. 소식은 덤이오.",
+     "color": 9075282,
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "gaebang_arena_disciple",
+     "name": "연무장 제자",
+     "x": -8,
+     "z": -2,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "수련이라면 마당 연무장부터요. 타구봉법은 분타주님께 배우오.",
+     "color": 6978122,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "gaebang_outer_patrol",
+     "name": "순찰 제자",
+     "x": 18,
+     "z": 4,
+     "y": 0,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "outer",
+     "line": "분타 마당을 순찰 중이오. 허락 없는 자는 물러나시오.",
+     "color": 6978122,
+     "route": [
+      [
+       18,
+       4
+      ],
+      [
+       18,
+       -14
+      ],
+      [
+       -18,
+       -14
+      ],
+      [
+       -18,
+       4
+      ]
+     ],
+     "speed": 1.7
+    },
+    {
+     "id": "gaebang_outer_disciple1",
+     "name": "개방 제자",
+     "x": -24,
+     "z": 14,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "outer",
+     "line": "신입은 길목 의뢰와 분타 의뢰로 공헌부터 쌓으시오.",
+     "color": 9075282,
+     "wanderRadius": 3
+    },
+    {
+     "id": "gaebang_outer_disciple2",
+     "name": "개방 제자",
+     "x": 24,
+     "z": -14,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "outer",
+     "line": "죽봉법은 마당의 개방 거지에게, 항룡장은 정보원 거지에게 배우오.",
+     "color": 9075282,
+     "wanderRadius": 3
+    },
+    {
+     "id": "gaebang_beggar1",
+     "name": "동냥 거지",
+     "x": -14,
+     "z": 16.5,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "outer",
+     "line": "헤헤, 밥 한 끼 값이면 낙양 소식 하나 들려드리리다.",
+     "color": 9075282,
+     "wanderRadius": 2
+    },
+    {
+     "id": "gaebang_beggar2",
+     "name": "동냥 거지",
+     "x": 14,
+     "z": 16.5,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "outer",
+     "line": "어젯밤 표행이 낙양으로 들어갔지요. 더는 공짜가 아니오.",
+     "color": 9075282,
+     "wanderRadius": 2
+    },
+    {
+     "id": "gaebang_inner_guard",
+     "name": "내문지기",
+     "x": 3.4,
+     "z": -15.5,
+     "y": 0,
+     "role": "martial",
+     "job": "guard",
+     "zone": "path",
+     "line": "내문 안쪽은 소속 제자만 들어가오. 손님은 객전으로 돌아가시오.",
+     "color": 6978122,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "gaebang_steward",
+     "name": "사당지기",
+     "x": 0,
+     "z": -37.1,
+     "y": 0,
+     "role": "beggar",
+     "job": "clerk",
+     "zone": "core",
+     "line": "사당에서는 분타의 큰일을 논하오. 분타주님은 사당 앞에 계시오.",
+     "color": 9075282,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_info_keeper",
+     "name": "정보각지기",
+     "x": -28,
+     "z": -36.6,
+     "y": 0,
+     "role": "beggar",
+     "job": "clerk",
+     "zone": "core",
+     "line": "천하 소식 장부는 여기서만 열람하오. 소속과 지위가 서야 하오.",
+     "color": 9075282,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_librarian",
+     "name": "장서각지기",
+     "x": 28,
+     "z": -36.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "clerk",
+     "zone": "core",
+     "line": "비급은 소속과 지위가 서야 열람할 수 있소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_discipline",
+     "name": "계율 제자",
+     "x": 0,
+     "z": -54.6,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "개방 규율을 어기면 파문까지 각오하시오.",
+     "color": 6978122,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "gaebang_npc1",
+     "name": "개방 분타주",
+     "x": 0,
+     "z": -26,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "소문값은 비싸지만, 개방 정보는 정확하오. 타구봉법은 내가 전수하오.",
+     "color": 6978122,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "gaebang_npc3",
+     "name": "정보원 거지",
+     "x": -20,
+     "z": -26,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "core",
+     "line": "어젯밤 표행이 지나갔지요. 항룡장은 나만 가르치오. 공헌이 서야 하오.",
+     "color": 9075282,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "gaebang_elder",
+     "name": "개방 장로",
+     "x": 20,
+     "z": -26,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "젊은 제자는 귀를 열고 입을 닫는 법부터 익히게.",
+     "color": 6978122,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "gaebang_core_disciple1",
+     "name": "개방 제자",
+     "x": -12,
+     "z": -44,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "core",
+     "line": "사당 안쪽은 조용히 소식을 정리하는 곳이오.",
+     "color": 9075282,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "gaebang_core_disciple2",
+     "name": "개방 제자",
+     "x": 12,
+     "z": -44,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "core",
+     "line": "항룡장은 정보원 거지님만 전수하오. 지위와 공헌이 서야 하오.",
+     "color": 9075282,
+     "wanderRadius": 2.5
+    }
+   ],
+   "travelPoint": {
+    "x": 0,
+    "z": 62
+   },
+   "exits": [
+    {
+     "x": 0,
+     "z": 66,
+     "label": "낙양 길"
+    }
+   ],
+   "spawnPoints": {
+    "start": {
+     "x": 0,
+     "z": -4
     }
    }
   }
