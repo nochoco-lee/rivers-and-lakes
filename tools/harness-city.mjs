@@ -105,6 +105,7 @@ const sceneMod = await import(`../src/game/scene.js${q}`);
 const charMod = await import(`../src/game/characters.js${q}`);
 const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
+const hostilityMod = await import(`../src/game/hostility.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -518,6 +519,86 @@ check("선명도·모델링 극한 다듬기: 옅은 안개·바닥 산포·캐�
   assert.equal(charMod.styleForNpc("기녀", "commoner"), "female");
   assert.equal(charMod.styleForNpc("관졸", "commoner"), "guard");
   console.log(`    fog vis60=${(vis60 * 100).toFixed(1)}% instanced=${instanced}/${instances} styles=${[...styles].join(",")}`);
+});
+
+
+check("문파 적대: 마교인이 정파 문파(화산)에 들어가면 경고→무시 시 적대", () => {
+  S.faction = "magyo"; S.player.standing = -20; S.player.disguised = false;
+  S.sectGrudges = {}; S.factionGrudges = {};
+  loadLocation("huashan", "travel");
+  S.player.pos.set(0, 3.14, 18); // 산문 근처
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, `경고 단계여야 함 (stage=${S.sectAlert.stage})`);
+  // 경고 무시하고 안쪽(정상 방향)으로 더 들어간다
+  S.player.pos.set(0, 12.14, -17);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 3, "무단 진입 시 적대");
+  assert.ok(S.npcs.some((n) => n.hostileT > 0), "제자가 공격 태세");
+});
+
+check("문파 적대: 자기 문파는 환영(평온), 정파인이 마교 본산은 경고", () => {
+  S.faction = "jeongpa"; S.player.standing = 30;
+  loadLocation("huashan", "travel");
+  S.player.pos.set(0, 12.14, -17);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "자기 문파 평온");
+  loadLocation("magyo_hq", "travel");
+  S.player.pos.set(0, 3.14, 18);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, "정파인 마교 본산 경고");
+});
+
+check("문파 적대: 문파 내 목격 살인 → 전체 적대 + 장로 등장 + 원한 기록", () => {
+  S.faction = "nangin"; S.player.standing = 15; S.player.hp = 100;
+  S.sectGrudges = {}; S.factionGrudges = {};
+  loadLocation("huashan", "travel");
+  const victim = S.npcs.find((n) => n.role === "martial");
+  const witness = S.npcs.find((n) => n !== victim && n.active);
+  victim.downed = true; victim.hp = 1;
+  S.player.pos.set(victim.pos.x + 1, victim.pos.y, victim.pos.z);
+  witness.pos.set(victim.pos.x + 3, victim.pos.y, victim.pos.z); // 목격자 배치
+  tryInteract(); // 확인 사살
+  assert.equal(victim.dead, true);
+  assert.equal(S.sectAlert.stage, 3, "문파 전체 적대");
+  assert.ok(S.npcs.some((n) => n.isElder && n.hostileT > 0), "장로 등장·공격 태세");
+  assert.ok((S.sectGrudges.huashan || 0) >= 60, `원한 기록 ${S.sectGrudges.huashan}`);
+  assert.ok((S.factionGrudges.jeongpa || 0) > 0, "정파 전체로 소문 원한");
+  // 다른 정파 문파에서도 경계가 오른다
+  loadLocation("wudang", "travel");
+  S.player.pos.set(0, 3.14, 18);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.ok(S.sectAlert.stage >= 1, `타 문파 경계 (stage=${S.sectAlert.stage})`);
+  S.sectGrudges = {}; S.factionGrudges = {};
+});
+
+check("문파 적대: 아무도 못 본 살인은 즉시 적대가 아니다 (흔적만)", () => {
+  S.faction = "nangin"; S.player.standing = 15;
+  S.npcPersist = {}; // 앞 체크의 사망 기록 초기화
+  loadLocation("huashan", "travel");
+  const victim = S.npcs.find((n) => n.role === "martial" && !n.dead);
+  victim.downed = true; victim.hp = 1; victim.active = true;
+  for (const n of S.npcs) if (n !== victim) n.pos.set(25, 0, 25); // 목격자 없음
+  S.player.pos.set(victim.pos.x + 1, victim.pos.y, victim.pos.z);
+  const traces0 = S.traces.length;
+  tryInteract();
+  assert.equal(victim.dead, true);
+  assert.ok(S.sectAlert.stage < 3, `즉시 적대 아님 (stage=${S.sectAlert.stage})`);
+  assert.ok(S.traces.length > traces0, "흔적은 남는다");
+});
+
+check("HUD 정리: 압축 칩·접이식 상세·경계 칩", () => {
+  const html = readFileSync(new URL("index.html", root), "utf8");
+  for (const id of ["chips", "alertChip", "btnDetail", "detailPanel"])
+    assert.ok(html.includes(`id="${id}"`), `${id} 존재`);
+  // 배속/조작법은 상세 패널 안에 있다 (상단 상시 노출 아님)
+  const panel = html.slice(html.indexOf('id="detailPanel"'), html.indexOf('id="questLine"'));
+  assert.ok(panel.includes('id="speedPanel"') && panel.includes('id="help"'));
+  S.faction = "magyo"; loadLocation("huashan", "travel");
+  S.player.pos.set(0, 3.14, 18);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  uiMod.updateHud();
+  assert.notEqual(elements.get("alertChip").style.display, "none", "경고 칩 표시");
+  assert.ok(elements.get("alertChip").textContent.includes("경고"));
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

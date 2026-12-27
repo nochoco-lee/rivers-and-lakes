@@ -1,0 +1,145 @@
+// 문파/세력 적대 반응 규칙 (엔진 독립 코어, docs/sect-hostility.md).
+// 핵심: 소속이 다르면 문파는 경계하고, 목격된 살인은 문파 전체를 적으로 만든다.
+// 아무도 못 본 범죄는 즉시 적대가 아니다 — 증거 조사(docs/evidence-investigation.md)가
+// 지목으로 이어질 때 비로소 세력이 안다.
+
+import type { CrimeType, Faction } from "./types.ts";
+
+/** 거점 세력. 플레이어 소속(Faction)과 달리 중립/세외가 있다. */
+export type HubFaction = "jeongpa" | "sapa" | "magyo" | "seoe" | "neutral";
+
+/** 경계 단계: 0 평온, 1 경계(감시·따라다님), 2 경고(나가라고 함), 3 적대(공격). */
+export type AlertStage = 0 | 1 | 2 | 3;
+export const ALERT_STAGE_NAME: Record<AlertStage, string> = {
+  0: "평온", 1: "경계", 2: "경고", 3: "적대",
+};
+
+export interface AlertInput {
+  playerFaction: Faction;
+  hubFaction: HubFaction;
+  /** 거점 종류: sect/magyo/sapa 같은 본거지인가, city/village 같은 열린 곳인가 */
+  hubKind: string;
+  standing: number;   // 평판 -100~100
+  credit: number;     // 신용 0~100 (사파 구역 판정)
+  disguised: boolean; // 위장 중이면 소속이 한 단계 덜 드러난다
+  /** 이 거점 세력과 쌓인 원한 (문파 내 살인 등). 0이면 없음 */
+  sectGrudge: number;
+  /** 같은 진영 다른 문파와 쌓인 원한 — 소문으로 경계가 오른다 */
+  alliedGrudge: number;
+  /** 이 거점에서 범죄가 목격·지목돼 세력이 플레이어를 아는가 */
+  knownCriminal: boolean;
+}
+
+const isHomeGround = (kind: string) =>
+  kind === "sect" || kind === "magyo" || kind === "sapa" || kind === "seoe";
+
+/** 플레이어 소속이 이 거점 세력의 일원인가 (자기 문파/세력 본거지). */
+export function isOwnFaction(player: Faction, hub: HubFaction): boolean {
+  return player !== "nangin" && player === hub;
+}
+
+/**
+ * 거점에 들어섰을 때의 기본 경계 단계.
+ * - 자기 세력 본거지: 환영(0). 단 원한이 쌓였거나 평판이 바닥이면 경계부터.
+ * - 적대 진영 본거지(마교↔정파): 경고(2) — 문지기가 막아선다. 위장하면 경계(1).
+ * - 긴장 진영(사파↔정파, 마교↔사파, 세외의 외지인): 경계(1).
+ * - 사파 본거지는 신용으로 판정: 신용이 높으면 손님, 낮으면 경계.
+ * - 도시/마을(중립): 평온. 악명이 극심하면 경계/경고.
+ * - 이 거점과 원한이 크면(살인 등) 보자마자 적대(3).
+ */
+export function baseAlertStage(input: AlertInput): AlertStage {
+  const { playerFaction: pf, hubFaction: hf, hubKind, standing, credit,
+    disguised, sectGrudge, alliedGrudge, knownCriminal } = input;
+
+  if (sectGrudge >= 60) return 3;          // 이 문파 사람을 죽인 자 — 보자마자 적대
+  if (sectGrudge >= 25) return 2;          // 큰 원한 — 들어오지 마라
+
+  let stage: number;
+  if (hf === "neutral" || !isHomeGround(hubKind)) {
+    // 열린 도시/마을: 소속으로는 막지 않는다. 악명만 문제다.
+    stage = standing <= -85 ? 2 : standing <= -55 ? 1 : 0;
+  } else if (isOwnFaction(pf, hf)) {
+    stage = standing <= -60 ? 1 : 0;       // 자기 문파라도 마두는 경계받는다
+  } else if ((pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo")) {
+    stage = 2;                             // 정·마는 서로의 본산에 못 들어간다
+  } else if (hf === "sapa") {
+    // 사파 본거지: 신용이 곧 통행증. 정파인은 신용이 있어도 한 단계 경계.
+    stage = credit >= 35 ? 0 : credit >= 15 ? 1 : 1;
+    if (pf === "jeongpa") stage = Math.max(stage, 1);
+    if (standing <= -55) stage = Math.max(stage, 1);
+  } else if (hf === "seoe") {
+    stage = standing >= 45 ? 0 : 1;        // 세외는 외지인을 경계한다. 명숙은 손님
+  } else {
+    // 정파 문파에 사파/낭인, 마교 본산에 사파/낭인
+    stage = pf === "sapa" ? 1 : standing <= -35 ? 1 : 0;
+    if (hf === "magyo" && pf !== "nangin") stage = Math.max(stage, 1);
+  }
+
+  // 소문·원한이 경계를 끌어올린다
+  if (alliedGrudge >= 60) stage = Math.max(stage, 2);       // 같은 진영 문파를 건드린 자
+  else if (alliedGrudge >= 25) stage = Math.max(stage, 1);
+  if (knownCriminal && isHomeGround(hubKind)) stage = Math.max(stage, 1);
+  if (knownCriminal && standing <= -55 && isHomeGround(hubKind)) stage = Math.max(stage, 2);
+
+  // 위장은 소속 노출을 한 단계 낮춘다 (원한으로 인한 적대는 못 속인다)
+  if (disguised && sectGrudge < 25) stage = Math.max(0, stage - 1);
+  return Math.min(3, stage) as AlertStage;
+}
+
+/**
+ * 경고(2)를 무시했을 때의 격상 판정.
+ * 경고 후에도 안쪽으로 더 들어가거나, 제한 시간이 지나도 거점에 남아 있으면 적대(3).
+ * 출구(역참/길목) 쪽으로 물러나면 경계(1)로 가라앉는다.
+ */
+export function warningEscalation(opts: {
+  secondsSinceWarn: number;
+  /** 경고 시점보다 거점 중심에 가까워진 거리(m). 양수면 더 들어갔다 */
+  movedDeeperMeters: number;
+  /** 출구 근처인가 */
+  nearExit: boolean;
+  warnSeconds?: number;
+}): AlertStage {
+  if (opts.nearExit) return 1;
+  if (opts.movedDeeperMeters > 6) return 3;
+  if (opts.secondsSinceWarn >= (opts.warnSeconds ?? 12)) return 3;
+  return 2;
+}
+
+export interface WitnessedCrimeReaction {
+  stage: AlertStage;      // 목격 직후 세력 반응
+  elderAppears: boolean;  // 장로/문주급 강자 등장
+  sectGrudgeGain: number; // 이 거점 세력과의 원한 증가
+  alliedGrudgeGain: number; // 같은 진영 전체로 퍼지는 원한(소문)
+}
+
+/**
+ * 거점 안에서 범죄가 목격됐을 때 세력의 즉각 반응.
+ * 본거지(문파/마교/사파/세외)에서 사람을 죽이면 그 세력 전체가 적대하고
+ * 장로급이 나온다. 폭행은 제자들이 달려든다. 도시에서는 순찰 개입 수준
+ * (기존 구역 규칙이 담당)이라 여기서는 원한만 적게 쌓인다.
+ * 목격자가 없으면 이 함수는 호출되지 않는다 — 흔적·조사로만 이어진다.
+ */
+export function witnessedCrimeReaction(
+  crime: CrimeType, hubKind: string, victimIsMember: boolean,
+): WitnessedCrimeReaction {
+  const home = isHomeGround(hubKind);
+  if (crime === "KILLING") {
+    return home
+      ? { stage: 3, elderAppears: true, sectGrudgeGain: victimIsMember ? 80 : 55, alliedGrudgeGain: 35 }
+      : { stage: 2, elderAppears: false, sectGrudgeGain: 30, alliedGrudgeGain: 15 };
+  }
+  if (crime === "ASSAULT") {
+    return home
+      ? { stage: 3, elderAppears: false, sectGrudgeGain: victimIsMember ? 35 : 20, alliedGrudgeGain: 10 }
+      : { stage: 1, elderAppears: false, sectGrudgeGain: 10, alliedGrudgeGain: 0 };
+  }
+  // 난동/절도: 본거지에서는 경고 단계까지
+  return { stage: home ? 2 : 1, elderAppears: false,
+    sectGrudgeGain: home ? 12 : 5, alliedGrudgeGain: 0 };
+}
+
+/** 원한은 게임 시간으로 식는다 (하루에 이만큼). 살인 원한은 오래간다. */
+export const SECT_GRUDGE_DECAY_PER_DAY = 4;
+export function decaySectGrudge(grudge: number, elapsedGameMin: number): number {
+  return Math.max(0, grudge - SECT_GRUDGE_DECAY_PER_DAY * elapsedGameMin / 1440);
+}

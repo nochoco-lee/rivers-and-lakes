@@ -1,9 +1,10 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271010";
-import { M, S, checkTitleChange } from "./state.js?v=202612271010";
-import { label } from "./scene.js?v=202612271010";
-import { toast } from "./ui.js?v=202612271010";
+import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271102";
+import { M, S, checkTitleChange } from "./state.js?v=202612271102";
+import { label } from "./scene.js?v=202612271102";
+import { toast } from "./ui.js?v=202612271102";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271102";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -14,6 +15,9 @@ export function npcLine(n) {
     return S.faction === "jeongpa" ? `반갑소, ${t}. 순찰 중이오.` : "강호의 평온은 협으로 지킨다.";
   }
   if (n.role === "martial") {
+    if (S.sectAlert && S.sectAlert.stage >= 3) return "살인자! 본문의 검을 받아라!";
+    if (S.sectAlert && S.sectAlert.stage === 2) return "물러나시오. 더 들어오면 검을 뽑겠소.";
+    if (S.sectAlert && S.sectAlert.stage === 1) return "…어디서 온 누구시오? 지켜보고 있소.";
     if (n.memories.length) return `소문은 들었소, ${t}. 이곳에서는 몸가짐을 조심하시오.`;
     if (S.player.standing >= 45) return `오, ${t}이(가) 오셨군요. ${n.line}`;
     return n.line;
@@ -163,6 +167,8 @@ export function commitCrime(crime, opts = {}) {
     S.hero.state = "warn"; S.hero.timer = 2.5;
     toast("⚔ 정파 협객: “멈추시오! 지금 뭘 하는 게요!”", 3000);
   }
+  // 문파/세력 반응: 본거지에서 목격된 폭행·살인은 세력 전체를 적으로 만든다
+  onCrimeWitnessed(crime, opts.victim);
   // 도시 구역 반응: 관아 거리(orthodox)는 순찰 관졸·무림맹 사람이 확실히 개입하고,
   // 시전 거리(border)는 확률적으로, 홍등가(alley)에서는 개입이 약한 대신 왈패가
   // 자기 구역 소란에 반응한다. 개입자는 hostileT 추격 AI(sim.js)를 쓴다.

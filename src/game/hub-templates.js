@@ -1,12 +1,12 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271010";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271010";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271010";
-import { AssetManager } from "./assets.js?v=202612271010";
-import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612271010";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612271010";
-import { inferNpcJob } from "./rules.js?v=202612271010";
+import { M, S } from "./state.js?v=202612271102";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271102";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271102";
+import { AssetManager } from "./assets.js?v=202612271102";
+import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612271102";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612271102";
+import { inferNpcJob } from "./rules.js?v=202612271102";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.

@@ -1,14 +1,14 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271010";
-import { $ } from "./dom.js?v=202612271010";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271010";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271010";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271010";
-import { camYaw } from "./input.js?v=202612271010";
-import { updateQuestPanel } from "./actions.js?v=202612271010";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612271010";
-import { cityQuestHudLine } from "./quests.js?v=202612271010";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271102";
+import { $ } from "./dom.js?v=202612271102";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271102";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271102";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271102";
+import { camYaw } from "./input.js?v=202612271102";
+import { updateQuestPanel } from "./actions.js?v=202612271102";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612271102";
+import { cityQuestHudLine } from "./quests.js?v=202612271102";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -92,13 +92,27 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
   }
   edge.innerHTML = edgeHtml;
   const info = terrainAtWorld(pw.x, pw.z);
-  const first = near[0];
-  $("compassInfo").textContent = `🧭 ${info.regionName} ${TERRAIN_NAME[info.terrain]}` +
-    (inHub ? " · 경계를 나가면 야외" : S.horse.mounted ? " · 🐎 기마" : " · 도보") +
-    (near.length ? `\n가까운 거점: ${near.slice(0, 3).map((h) => `${h.name} ${fmtDist(h.dist)}`).join(" · ")}` : "");
+  // 거점 안에서는 한 줄만 (구역명은 ☰ 상세 패널). 야외에서만 가까운 거점 안내.
+  $("compassInfo").textContent = inHub
+    ? `🧭 ${info.regionName}`
+    : `🧭 ${info.regionName} ${TERRAIN_NAME[info.terrain]}${S.horse.mounted ? " · 🐎" : ""}` +
+      (near.length ? `\n${near.slice(0, 3).map((h) => `${h.name} ${fmtDist(h.dist)}`).join(" · ")}` : "");
 }
+let detailBound = false;
 export function updateHud() {
   const p = S.player;
+  if (!detailBound) { // ☰ 상세 패널 토글 (은원/구역/배속/조작법은 접어둔다)
+    detailBound = true;
+    const btn = $("btnDetail"), panel = $("detailPanel");
+    if (btn && panel && btn.addEventListener)
+      btn.addEventListener("click", () => panel.classList.toggle("open"));
+  }
+  const alertChip = $("alertChip"); // 문파 경계 단계는 상시 칩으로만 알린다
+  if (alertChip) {
+    const stage = (!S.wilderness && S.sectAlert) ? S.sectAlert.stage : 0;
+    alertChip.style.display = stage > 0 ? "" : "none";
+    alertChip.textContent = stage === 3 ? "⚔ 적대!" : stage === 2 ? "⚠ 경고" : "👁 경계";
+  }
   $("clockLine").textContent = `${fmtClock(S.gameMin)} · ${S.timeScale}배속`;
   $("hpNum").textContent = `${Math.ceil(p.hp)}/${effMaxHp()}`;
   $("hpFill").style.width = Math.max(0, p.hp / effMaxHp() * 100) + "%";

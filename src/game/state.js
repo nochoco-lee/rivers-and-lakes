@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612271010";
-import { toast } from "./ui.js?v=202612271010";
+import { titleFor } from "./rules.js?v=202612271102";
+import { toast } from "./ui.js?v=202612271102";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -41,6 +41,10 @@ export const S = {
   // 방향 이동 개편: 지도 선택 이동 폐기. 거점 경계를 걸어 나가면 야외 청크 스트리밍.
   wilderness: null, // {originId, worldX, worldZ, travelMeters, eventAtMeters, eventWaiting}
   horse: { rented: false, mounted: false }, // 역참 대여 / 탑승 상태
+  // 문파/세력 적대 반응 (docs/sect-hostility.md, 코어 hostility.ts 미러)
+  sectAlert: null,   // 현재 거점 경계 {locationId, stage, warnT, warnDistToCenter, announced, elderSpawned}
+  sectGrudges: {},   // locationId -> 원한 수치 (문파 내 살인 등, 게임 시간으로 식는다)
+  factionGrudges: {}, // 진영(jeongpa/sapa/magyo/seoe) -> 소문으로 퍼진 원한
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;

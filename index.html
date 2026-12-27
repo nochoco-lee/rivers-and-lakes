@@ -9,14 +9,34 @@
   html,body { width:100%; height:100%; overflow:hidden; background:#87b5d6; touch-action:none;
     font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; user-select:none; -webkit-user-select:none; }
   #game { position:fixed; inset:0; display:block; }
-  #hud { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:10px; z-index:10;
-    background:rgba(20,16,10,.62); color:#f5ead2; border:1px solid rgba(245,234,210,.35);
-    border-radius:10px; padding:10px 12px; font-size:14px; line-height:1.55; min-width:190px; pointer-events:none; }
-  #hud .title { font-size:16px; font-weight:700; letter-spacing:2px; }
-  .bar { height:9px; background:rgba(255,255,255,.18); border-radius:5px; overflow:hidden; margin:2px 0 5px; }
+  /* HUD: 상단은 압축 칩만. 상세는 ☰ 패널로 접는다 (화면 가림 최소화) */
+  #hud { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:8px; z-index:10;
+    background:rgba(20,16,10,.55); color:#f5ead2; border:1px solid rgba(245,234,210,.3);
+    border-radius:10px; padding:6px 9px; font-size:12px; line-height:1.35; width:148px; pointer-events:none; }
+  #hud .title { display:none; }
+  #clockLine { font-size:11.5px; }
+  .barRow { display:flex; align-items:center; gap:5px; margin-top:3px; }
+  .barRow .ico { font-size:11px; width:14px; text-align:center; }
+  .bar { flex:1; height:8px; background:rgba(255,255,255,.18); border-radius:5px; overflow:hidden; }
   .bar > div { height:100%; transition:width .15s; }
   #hpFill { background:#d94f3d; } #enFill { background:#4fa3d9; }
-  #titleLine { color:#ffd75e; font-size:15px; font-weight:700; }
+  #hpNum { font-size:11px; min-width:44px; text-align:right; }
+  #titleLine { color:#ffd75e; font-size:12px; font-weight:700; margin-top:3px; white-space:nowrap; overflow:hidden; }
+  #chips { position:fixed; top:calc(8px + env(safe-area-inset-top)); right:8px; z-index:14;
+    display:flex; gap:5px; align-items:center; }
+  .chip { background:rgba(20,16,10,.55); color:#ffe9b8; border:1px solid rgba(245,234,210,.3);
+    border-radius:999px; padding:4px 9px; font-size:12px; font-weight:700; white-space:nowrap; }
+  #alertChip { display:none; background:rgba(150,30,20,.8); color:#fff; border-color:rgba(255,180,160,.7); }
+  #btnDetail { cursor:pointer; width:30px; height:26px; padding:0; text-align:center; font-size:14px; }
+  #detailPanel { position:fixed; top:calc(42px + env(safe-area-inset-top)); right:8px; z-index:14;
+    display:none; width:min(270px,78vw); background:rgba(20,16,10,.82); color:#f5ead2;
+    border:1px solid rgba(245,234,210,.35); border-radius:12px; padding:10px 12px;
+    font-size:12.5px; line-height:1.6; }
+  #detailPanel.open { display:block; }
+  #questLine { position:fixed; left:8px; bottom:calc(158px + env(safe-area-inset-bottom)); z-index:10;
+    background:rgba(20,16,10,.55); color:#ffd75e; border-radius:8px; padding:4px 9px;
+    font-size:12px; font-weight:700; white-space:pre-line; pointer-events:none; max-width:62vw; }
+  #questLine:empty { display:none; }
   #startOverlay { position:fixed; inset:0; z-index:30; background:rgba(12,10,6,.82);
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
     color:#f5ead2; text-align:center; padding:20px; }
@@ -31,13 +51,11 @@
     background:rgba(20,16,10,.78); color:#ffe9b8; padding:10px 18px; border-radius:10px;
     font-size:16px; font-weight:700; text-align:center; opacity:0; transition:opacity .25s;
     pointer-events:none; max-width:88vw; }
-  #help { position:fixed; right:10px; top:calc(52px + env(safe-area-inset-top)); z-index:10;
-    background:rgba(20,16,10,.55); color:#f5ead2; border-radius:10px; padding:9px 12px;
-    font-size:12.5px; line-height:1.6; pointer-events:none; }
+  #help { font-size:12px; line-height:1.6; color:#d8c9a8; margin-top:8px;
+    border-top:1px solid rgba(245,234,210,.25); padding-top:7px; }
   /* 모바일 터치 컨트롤 */
   #touch { display:none; }
   body.touch #touch { display:block; }
-  body.touch #help { display:none; }
   #joyBase { position:fixed; left:22px; bottom:calc(26px + env(safe-area-inset-bottom)); z-index:12;
     width:124px; height:124px; border-radius:50%; background:rgba(20,16,10,.55);
     border:2px solid rgba(255,233,184,.7); touch-action:none; }
@@ -53,14 +71,11 @@
   #btnAct { right:22px;  bottom:calc(188px + env(safe-area-inset-bottom)); }
   #btnDis { right:112px; bottom:calc(112px + env(safe-area-inset-bottom)); }
   #btnMed { left:22px; bottom:calc(166px + env(safe-area-inset-bottom)); }
-  #speedPanel { position:fixed; right:10px; top:calc(10px + env(safe-area-inset-top)); z-index:14;
-    display:flex; gap:5px; align-items:center; background:rgba(20,16,10,.55);
-    border-radius:10px; padding:6px 8px; color:#f5ead2; font-size:12px; }
-  body.touch #speedPanel { top:calc(10px + env(safe-area-inset-top)); }
+  #speedPanel { display:flex; gap:5px; align-items:center; color:#f5ead2; font-size:12px; margin-top:7px; }
   .speedBtn { background:rgba(245,234,210,.12); color:#ffe9b8; border:1px solid rgba(255,233,184,.5);
     border-radius:7px; padding:4px 8px; font-size:12.5px; font-weight:700; cursor:pointer; }
   .speedBtn.on { background:rgba(180,60,40,.8); color:#fff; }
-  #questPanel { position:fixed; right:10px; top:calc(52px + env(safe-area-inset-top)); z-index:14;
+  #questPanel { position:fixed; right:8px; top:calc(42px + env(safe-area-inset-top)); z-index:13;
     display:none; flex-direction:column; gap:5px; align-items:flex-end; }
   .questBtn { background:rgba(20,16,10,.65); color:#ffe9b8; border:1px solid rgba(255,233,184,.55);
     border-radius:8px; padding:6px 10px; font-size:12.5px; font-weight:700; cursor:pointer; }
@@ -72,17 +87,17 @@
     font-size:15.5px; font-weight:700; text-align:left; }
   .menuBtn:active { background:rgba(180,60,40,.7); }
   #btnMap { left:22px; bottom:calc(242px + env(safe-area-inset-bottom)); }
-  #compass { position:fixed; left:50%; top:calc(10px + env(safe-area-inset-top)); transform:translateX(-50%);
-    z-index:20; background:rgba(20,16,10,.62); color:#ffe9b8; border:1px solid rgba(245,234,210,.35);
-    border-radius:10px; padding:6px 10px 7px; font-size:13px; font-weight:700; text-align:center;
-    pointer-events:none; width:min(460px,72vw); }
-  #compassBar { position:relative; height:26px; overflow:hidden; border-radius:7px;
+  #compass { position:fixed; left:50%; top:calc(8px + env(safe-area-inset-top)); transform:translateX(-50%);
+    z-index:20; background:rgba(20,16,10,.5); color:#ffe9b8; border:1px solid rgba(245,234,210,.28);
+    border-radius:10px; padding:4px 8px 5px; font-size:12px; font-weight:700; text-align:center;
+    pointer-events:none; width:min(360px,52vw); }
+  #compassBar { position:relative; height:22px; overflow:hidden; border-radius:7px;
     background:linear-gradient(90deg,rgba(245,234,210,.06),rgba(245,234,210,.16),rgba(245,234,210,.06)); }
   .compassTick { position:absolute; top:2px; transform:translateX(-50%); font-size:11px; color:#d8c9a8; }
   #compassCenter { position:absolute; left:50%; top:0; transform:translateX(-50%); color:#ffd75e; font-size:12px; }
   .compassMarker { position:absolute; top:12px; transform:translateX(-50%); font-size:11px; font-weight:700;
     white-space:nowrap; text-shadow:0 1px 3px #000; }
-  #compassInfo { margin-top:3px; font-size:12.5px; line-height:1.45; white-space:normal; }
+  #compassInfo { margin-top:2px; font-size:11px; line-height:1.35; white-space:normal; color:#e8dcc0; }
   #edgeMarkers { position:fixed; inset:0; z-index:20; pointer-events:none; overflow:hidden; }
   .edgeMarker { position:absolute; transform:translate(-50%,-50%); background:rgba(20,16,10,.88);
     border:2px solid rgba(255,233,184,.85); border-radius:999px; padding:5px 11px;
@@ -134,35 +149,47 @@
   .mapBtn:disabled { background:rgba(90,90,90,.7); color:#ccc; cursor:default; }
   .mapBtn.ghost { background:rgba(20,16,10,.8); color:#ffe9b8; }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612271010"></script>
+<script src="src/game/vendor/three.min.js?v=202612271102"></script>
 </head>
 <body>
 <canvas id="game"></canvas>
 
 <div id="hud">
   <div class="title">江湖行 강호행</div>
-  <div id="clockLine" style="color:#ffd75e;font-weight:700">1일차 09:00 아침</div>
-  <div>체력 <span id="hpNum">100</span></div>
-  <div class="bar"><div id="hpFill" style="width:100%"></div></div>
-  <div>경공 에너지</div>
-  <div class="bar"><div id="enFill" style="width:100%"></div></div>
+  <div id="clockLine" style="color:#ffd75e;font-weight:700">1일차 09:00</div>
+  <div class="barRow"><span class="ico">❤</span><div class="bar"><div id="hpFill" style="width:100%"></div></div><span id="hpNum">100/100</span></div>
+  <div class="barRow"><span class="ico">⚡</span><div class="bar"><div id="enFill" style="width:100%"></div></div></div>
   <div id="titleLine">무명소졸</div>
-  <div>평판 <span id="standing">15</span> · 신용 <span id="credit">20</span></div>
-  <div id="ledgerLine" style="font-size:12px;color:#d8c9a8">은원 장부: 은혜 0 · 원한 0</div>
-  <div>금화 <span id="gold">0</span>냥 <span id="disguiseState"></span></div>
-  <div style="font-size:12px;color:#d8c9a8"><span id="zone">객잔 마당</span> · 소문 아는 이 <span id="rumorCount">0</span>명</div>
-  <div id="statusLine" style="font-size:12px;color:#a8d8a8"></div>
-  <div id="questLine" style="font-size:12.5px;color:#ffd75e;white-space:pre-line"></div>
 </div>
+<div id="chips">
+  <span class="chip" id="alertChip">⚠ 경계</span>
+  <span class="chip" title="금화">💰 <span id="gold">0</span></span>
+  <span class="chip" title="평판">🏮 <span id="standing">15</span></span>
+  <span class="chip" title="신용">🤝 <span id="credit">20</span></span>
+  <button class="chip" id="btnDetail" title="상세 정보">☰</button>
+</div>
+<div id="detailPanel">
+  <div id="zoneLine">📍 <span id="zone">객잔 마당</span></div>
+  <div id="ledgerLine">은원 장부: 은혜 0 · 원한 0</div>
+  <div>소문 아는 이 <span id="rumorCount">0</span>명 <span id="disguiseState"></span></div>
+  <div id="statusLine" style="color:#a8d8a8"></div>
+  <div id="speedPanel">배속
+    <button class="speedBtn" data-scale="1">1x</button>
+    <button class="speedBtn on" data-scale="6">6x</button>
+    <button class="speedBtn" data-scale="60">60x</button>
+    <button class="speedBtn" data-scale="600">600x</button>
+  </div>
+  <div id="help">
+    <b>조작</b> WASD 이동 · 드래그 시점 · Space 경공<br>
+    F/클릭 공격 · E 상호작용 · Q 위장 · R 운기 · M 지도<br>
+    하루는 실제 4시간(6배속). 지도는 위치 확인용, 이동은 직접 걸어서.<br>
+    거점 경계를 나가면 야외 길이 이어지고, 역참에서 말을 빌리면 빠르다.
+  </div>
+</div>
+<div id="questLine"></div>
 
 <div id="compass"><div id="compassBar"><div id="compassMarkers"></div><div id="compassCenter">▼</div></div><div id="compassInfo">🧭 방향 안내</div></div>
 <div id="edgeMarkers"></div>
-<div id="speedPanel">배속
-  <button class="speedBtn" data-scale="1">1x</button>
-  <button class="speedBtn on" data-scale="6">6x</button>
-  <button class="speedBtn" data-scale="60">60x</button>
-  <button class="speedBtn" data-scale="600">600x</button>
-</div>
 <div id="questPanel"></div>
 <div id="mapOverlay">
   <div id="mapTitle">江湖地圖 강호지도</div>
@@ -184,13 +211,6 @@
 </div>
 <div id="menuOverlay"><div id="menuTitle"></div><div id="menuBtns" style="display:flex;flex-direction:column;gap:10px;align-items:center"></div></div>
 
-<div id="help">
-  <b>조작</b><br>
-  WASD 이동 · 마우스 드래그 시점<br>
-  Space 경공 · F/클릭 공격<br>
-  E 상호작용 · Q 위장(삿갓) · R 운기조식 · M 지도<br>
-  <span style="color:#ffd75e">하루는 실제 4시간(6배속). 우상단 배속으로<br>조사(3일~2주)·복수를 빨리 돌려볼 수 있다.<br>지도는 위치 확인용. 이동은 그 방향으로 직접 걸어서 한다.<br>거점 경계를 나가면 야외 길이 이어지고, 역참에서 말을 빌리면 빠르다.<br>운기조식은 체력 빠른 회복, 운기 중 무방비.</span>
-</div>
 
 <div id="toast"></div>
 
@@ -214,6 +234,6 @@
   <div class="tbtn" id="btnMap">지도</div>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612271010"></script>
+<script type="module" src="src/game/main.js?v=202612271102"></script>
 </body>
 </html>

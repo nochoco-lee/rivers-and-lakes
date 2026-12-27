@@ -1,23 +1,25 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js?v=202612271010";
-import { HORSE_SPEED } from "./data.js?v=202612271010";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271010";
-import { groundHeight, resolveColliders } from "./physics.js?v=202612271010";
-import { spawnBrother } from "./hub-chunk.js?v=202612271010";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271010";
-import { toast } from "./ui.js?v=202612271010";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271010";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271010";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js?v=202612271010";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271010";
-import { updateQuestReach } from "./quests.js?v=202612271010";
+import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js?v=202612271102";
+import { HORSE_SPEED } from "./data.js?v=202612271102";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271102";
+import { groundHeight, resolveColliders } from "./physics.js?v=202612271102";
+import { spawnBrother } from "./hub-chunk.js?v=202612271102";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271102";
+import { toast } from "./ui.js?v=202612271102";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271102";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271102";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js?v=202612271102";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271102";
+import { updateQuestReach } from "./quests.js?v=202612271102";
+import { updateSectAlert } from "./hostility.js?v=202612271102";
 
 export function step(dt) {
   const p = S.player;
   if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting)) return; // 소속 선택 전/지도/사건 선택 중 정지
   S.tick++;
   updateQuestReach(); // 야외 조사 지점 도달 판정
+  updateSectAlert(dt); // 문파/세력 경계·경고·적대 단계
   // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
   const elapsedGameMin = dt * S.timeScale / 60;
   S.gameMin += elapsedGameMin;
@@ -141,6 +143,7 @@ export function step(dt) {
     if (n === M.hero || n === M.bandit || n === M.brother) continue; // 아래 전용 AI
     if (S.duel && S.duel.opponent === n) continue; // 비무 AI는 아래에서
     if (n.hostileT > 0) continue; // 반격 AI는 아래 전투 블록에서
+    if (n.guardDuty && S.sectAlert && (S.sectAlert.stage === 1 || S.sectAlert.stage === 2)) continue; // 문지기 감시 중
     let speed = n.speed || 0.9, dest = null;
     if (n.fleeT > 0) { // 맞으면 플레이어 반대쪽으로 도망
       n.fleeT -= npcDt; speed = 3.4;
@@ -288,7 +291,7 @@ export function step(dt) {
     for (const n of S.npcs)
       if (n.hostileT > 0 && n.active && !n.downed && !n.dead && n !== M.brother) {
         n.hostileT -= dt;
-        combatMove(n, 4.4, 6);
+        combatMove(n, n.combatSpeed || 4.4, n.dmg || 6); // 장로급은 더 빠르고 세다
       }
     if (S.revenge && S.revenge.state === "coming") {
       if (!S.revenge.warned && S.gameMin >= S.revenge.warnGameMin) {

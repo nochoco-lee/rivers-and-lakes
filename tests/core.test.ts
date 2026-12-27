@@ -1124,3 +1124,61 @@ test("길 묻기: 장소 목록은 주요 시설 먼저, 같은 이름은 하나
   const sorted = sortAskablePlaces(places, { x: 0, z: 0 });
   assert.deepEqual(sorted.map((p) => p.name), ["역참·길목", "서호객잔", "떡집"]);
 });
+
+import { baseAlertStage, warningEscalation, witnessedCrimeReaction, decaySectGrudge } from "../src/core/hostility.ts";
+
+const alertBase = { standing: 15, credit: 20, disguised: false,
+  sectGrudge: 0, alliedGrudge: 0, knownCriminal: false };
+
+test("문파 적대: 마교인은 정파 문파에서 경고, 정파인은 마교 본산에서 경고", () => {
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo",
+    hubFaction: "jeongpa", hubKind: "sect", standing: -20 }), 2);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "jeongpa",
+    hubFaction: "magyo", hubKind: "magyo", standing: 30 }), 2);
+  // 위장하면 한 단계 낮아진다
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo", disguised: true,
+    hubFaction: "jeongpa", hubKind: "sect", standing: -20 }), 1);
+});
+
+test("문파 적대: 자기 문파는 환영, 사파 본거지는 신용으로, 도시는 악명만", () => {
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "jeongpa",
+    hubFaction: "jeongpa", hubKind: "sect", standing: 30 }), 0);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo",
+    hubFaction: "magyo", hubKind: "magyo", standing: -20 }), 0);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "nangin", credit: 40,
+    hubFaction: "sapa", hubKind: "sapa" }), 0);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "nangin", credit: 5,
+    hubFaction: "sapa", hubKind: "sapa" }), 1);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "magyo",
+    hubFaction: "neutral", hubKind: "city", standing: -20 }), 0);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "nangin",
+    hubFaction: "neutral", hubKind: "city", standing: -90 }), 2);
+});
+
+test("문파 적대: 원한이 쌓이면 보자마자 경고/적대, 소문은 같은 진영에 퍼진다", () => {
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "nangin", sectGrudge: 80,
+    hubFaction: "jeongpa", hubKind: "sect" }), 3);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "nangin", sectGrudge: 30,
+    hubFaction: "jeongpa", hubKind: "sect" }), 2);
+  assert.equal(baseAlertStage({ ...alertBase, playerFaction: "nangin", alliedGrudge: 35,
+    hubFaction: "jeongpa", hubKind: "sect" }), 1);
+  assert.ok(decaySectGrudge(80, 1440 * 10) < 80);
+  assert.equal(decaySectGrudge(3, 1440 * 10), 0);
+});
+
+test("문파 적대: 경고 무시하면 적대, 출구로 물러나면 경계로 가라앉는다", () => {
+  assert.equal(warningEscalation({ secondsSinceWarn: 3, movedDeeperMeters: 0, nearExit: false }), 2);
+  assert.equal(warningEscalation({ secondsSinceWarn: 3, movedDeeperMeters: 8, nearExit: false }), 3);
+  assert.equal(warningEscalation({ secondsSinceWarn: 13, movedDeeperMeters: 0, nearExit: false }), 3);
+  assert.equal(warningEscalation({ secondsSinceWarn: 13, movedDeeperMeters: 8, nearExit: true }), 1);
+});
+
+test("문파 적대: 본거지 목격 살인은 전체 적대+장로, 폭행은 제자 전체 적대", () => {
+  const kill = witnessedCrimeReaction("KILLING", "sect", true);
+  assert.equal(kill.stage, 3); assert.equal(kill.elderAppears, true);
+  assert.ok(kill.sectGrudgeGain >= 60 && kill.alliedGrudgeGain > 0);
+  const assault = witnessedCrimeReaction("ASSAULT", "sect", true);
+  assert.equal(assault.stage, 3); assert.equal(assault.elderAppears, false);
+  const cityKill = witnessedCrimeReaction("KILLING", "city", false);
+  assert.ok(cityKill.stage < 3 && !cityKill.elderAppears);
+});

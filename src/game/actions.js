@@ -1,16 +1,17 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271010";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271010";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271010";
-import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271010";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271010";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271010";
-import { $ } from "./dom.js?v=202612271010";
-import { toast } from "./ui.js?v=202612271010";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271010";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271010";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271010";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271102";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271102";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271102";
+import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271102";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271102";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271102";
+import { $ } from "./dom.js?v=202612271102";
+import { toast } from "./ui.js?v=202612271102";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271102";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271102";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271102";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271102";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -313,6 +314,12 @@ export function tryInteract() {
     if (n.active && n.downed && !n.dead && n.pos.distanceTo(p.pos) < 2.4) {
       n.dead = true; n.downed = false; n.mesh.group.visible = false;
       questEvent("defeat", n.id);
+      // 확인 사살 목격 판정: 본 사람이 있으면 문파/세력 전체가 반응한다.
+      // 아무도 못 봤으면 흔적·조사로만 이어진다 (증거 시스템 유지).
+      const killRange = WITNESS_RANGE * (p.disguised ? DISGUISE_FACTOR : 1);
+      const killWitnesses = S.npcs.filter((w) => w !== n && w.active && !w.dead && !w.downed &&
+        w.pos.distanceTo(p.pos) <= killRange && w.role !== "bandit");
+      for (const w of killWitnesses) { w.memories.push(`evt_kill_${++S.eventSeq}`); w.disposition = Math.max(-100, w.disposition - 30); }
       if (isVillain(n)) {
         // 악당 확인 사살: 대폭 완화. 다만 연줄의 원한은 남는다.
         p.standing = clampStanding(p.standing - VILLAIN_EXECUTE_LOSS);
@@ -330,6 +337,8 @@ export function tryInteract() {
         if (n === M.hero) S.hero.state = "dead";
         toast(`☠ ${n.name}을(를) 확인 사살했다. 영구 사망, 평판 -${CRIME_STANDING.KILLING}. 은원은 반드시 돌아온다`, 4400);
       }
+      if (killWitnesses.length) onCrimeWitnessed("KILLING", n);
+      else if (!isVillain(n)) toast("아무도 보지 못했다… 하지만 흔적이 남았다", 3000);
       checkTitleChange();
       return;
     }
