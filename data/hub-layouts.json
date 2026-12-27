@@ -895,7 +895,7 @@
      "wallColor": 14735560,
      "roofColor": 5925498,
      "zone": "outer",
-     "sign": "사문 식당",
+     "sign": "제자 식당",
      "facility": "restaurant"
     },
     {
@@ -3135,7 +3135,7 @@
     },
     {
      "kind": "hall",
-     "sign": "하오문 연락처",
+     "sign": "하오문 연락당",
      "facility": "info",
      "x": -80,
      "z": 34,
@@ -8058,7 +8058,7 @@
      "maxX": -52,
      "minZ": -44,
      "maxZ": 95,
-     "desc": "개방 분타와 객당, 거지들이 모이는 골목. 하오문 연락처도 숨어 있고 관졸의 눈이 적다."
+     "desc": "개방 분타와 객당, 거지들이 모이는 골목. 하오문 연락당도 숨어 있고 관졸의 눈이 적다."
     },
     {
      "id": "orthodox",
@@ -9020,7 +9020,7 @@
     },
     {
      "kind": "hall",
-     "sign": "하오문 연락처",
+     "sign": "하오문 연락당",
      "facility": "info",
      "x": -63,
      "z": -30,
@@ -13232,7 +13232,7 @@
     },
     {
      "kind": "hall",
-     "sign": "하오문 연락처",
+     "sign": "하오문 연락당",
      "facility": "info",
      "x": 63,
      "z": -30,
@@ -16909,7 +16909,7 @@
      "wallColor": 12101768,
      "roofColor": 9071162,
      "zone": "outer",
-     "sign": "사문 식당",
+     "sign": "제자 식당",
      "facility": "restaurant"
     },
     {
@@ -18611,7 +18611,7 @@
      "wallColor": 14212296,
      "roofColor": 4876906,
      "zone": "outer",
-     "sign": "사문 식당",
+     "sign": "제자 식당",
      "facility": "restaurant"
     },
     {
@@ -20313,7 +20313,7 @@
      "wallColor": 14469336,
      "roofColor": 6969978,
      "zone": "outer",
-     "sign": "사문 식당",
+     "sign": "제자 식당",
      "facility": "restaurant"
     },
     {
@@ -22015,7 +22015,7 @@
      "wallColor": 15265008,
      "roofColor": 5929626,
      "zone": "outer",
-     "sign": "사문 식당",
+     "sign": "제자 식당",
      "facility": "restaurant"
     },
     {
@@ -23717,7 +23717,7 @@
      "wallColor": 14207144,
      "roofColor": 8022602,
      "zone": "outer",
-     "sign": "사문 식당",
+     "sign": "제자 식당",
      "facility": "restaurant"
     },
     {
@@ -25419,7 +25419,7 @@
      "wallColor": 13623496,
      "roofColor": 4880986,
      "zone": "outer",
-     "sign": "사문 식당",
+     "sign": "제자 식당",
      "facility": "restaurant"
     },
     {
@@ -27121,7 +27121,7 @@
      "wallColor": 14209216,
      "roofColor": 6978186,
      "zone": "outer",
-     "sign": "사문 식당",
+     "sign": "제자 식당",
      "facility": "restaurant"
     },
     {
@@ -29070,7 +29070,7 @@
     },
     {
      "kind": "hall",
-     "sign": "화산파 연락처",
+     "sign": "화산파 연락당",
      "facility": "info",
      "x": -38,
      "z": -58,
@@ -29112,7 +29112,7 @@
     },
     {
      "kind": "hall",
-     "sign": "하오문 연락처",
+     "sign": "하오문 연락당",
      "facility": "info",
      "x": -63,
      "z": -86,
@@ -33431,7 +33431,7 @@
     },
     {
      "kind": "hall",
-     "sign": "하오문 연락처",
+     "sign": "하오문 연락당",
      "facility": "info",
      "x": -63,
      "z": -30,
@@ -37232,7 +37232,7 @@
     },
     {
      "kind": "hall",
-     "sign": "청성파 연락처",
+     "sign": "청성파 연락당",
      "facility": "info",
      "x": -38,
      "z": -58,
@@ -37302,7 +37302,7 @@
     },
     {
      "kind": "hall",
-     "sign": "하오문 연락처",
+     "sign": "하오문 연락당",
      "facility": "info",
      "x": -63,
      "z": -30,
@@ -40730,7 +40730,7 @@
      "z": -31,
      "w": 14,
      "d": 10,
-     "h": 4.0,
+     "h": 4,
      "wallColor": 14996664,
      "roofColor": 6961706,
      "sign": "접경 객잔",
@@ -41521,7 +41521,7 @@
     },
     {
      "id": "orthodox",
-     "name": "순찰 초소 거리",
+     "name": "순찰 망루 거리",
      "kind": "orthodox",
      "minX": -52,
      "maxX": -26,
@@ -41587,10 +41587,10 @@
      "z": -31,
      "w": 13,
      "d": 10,
-     "h": 4.0,
+     "h": 4,
      "wallColor": 14212296,
      "roofColor": 3820138,
-     "sign": "순찰 초소",
+     "sign": "순찰 망루",
      "facility": "office",
      "zone": "orthodox"
     },
@@ -41600,7 +41600,7 @@
      "z": -31,
      "w": 14,
      "d": 10,
-     "h": 4.0,
+     "h": 4,
      "wallColor": 14996664,
      "roofColor": 6961706,
      "sign": "접경 객잔",
@@ -41989,7 +41989,7 @@
      "kind": "rock",
      "x": 46,
      "z": -36,
-     "scale": 1.0,
+     "scale": 1,
      "color": 9075304
     }
    ],
@@ -42405,6 +42405,2318 @@
      8
     ]
    ]
+  },
+  {
+   "id": "magyo_hq",
+   "bounds": {
+    "minX": -64,
+    "maxX": 64,
+    "minZ": -82,
+    "maxZ": 84
+   },
+   "ground": {
+    "w": 176,
+    "d": 214,
+    "color": 6187608,
+    "x": 0,
+    "z": 1
+   },
+   "palette": {
+    "wall": 4866120,
+    "roof": 2761260,
+    "leaf": 3820094,
+    "rock": 5591132
+   },
+   "zones": [
+    {
+     "id": "path",
+     "name": "천마로",
+     "kind": "sect_path",
+     "minX": 4,
+     "maxX": 16,
+     "minZ": -18,
+     "maxZ": -9,
+     "desc": "내문으로 오르는 산길. 누구나 오가되 내문 안쪽은 소속 교도만."
+    },
+    {
+     "id": "core",
+     "name": "천마전 일대",
+     "kind": "sect_core",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": -82,
+     "maxZ": -18,
+     "desc": "서열전 연무장·천마전·장서각. 소속 교도만 들어간다."
+    },
+    {
+     "id": "path_main",
+     "name": "천마로",
+     "kind": "sect_path",
+     "minX": -16,
+     "maxX": 16,
+     "minZ": 14,
+     "maxZ": 38,
+     "desc": "흑석촌에서 산문으로 오르는 길. 누구나 오간다."
+    },
+    {
+     "id": "outer",
+     "name": "교내 마당",
+     "kind": "sect_outer",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": -18,
+     "maxZ": 19,
+     "desc": "객전·식당·숙소·하위 서열 테라스. 산문 허락을 받은 손님까지."
+    },
+    {
+     "id": "path_south",
+     "name": "천마로",
+     "kind": "sect_path",
+     "minX": -64,
+     "maxX": 64,
+     "minZ": 19,
+     "maxZ": 38,
+     "desc": "산문 앞 길목. 누구나 오간다."
+    },
+    {
+     "id": "village",
+     "name": "흑석촌",
+     "kind": "sect_village",
+     "minX": -64,
+     "maxX": 64,
+     "minZ": 38,
+     "maxZ": 84,
+     "desc": "산 아래 보급촌. 객잔·상점·주민이 있어 초보가 성장할 수 있다."
+    }
+   ],
+   "roads": [
+    {
+     "x": 0,
+     "z": 67,
+     "w": 112,
+     "d": 7,
+     "color": 12101768
+    },
+    {
+     "x": 0,
+     "z": 61,
+     "w": 7,
+     "d": 46,
+     "color": 11575424
+    },
+    {
+     "x": 0,
+     "z": 28.5,
+     "w": 7,
+     "d": 19,
+     "color": 11049080
+    },
+    {
+     "x": 0,
+     "z": 7.5,
+     "w": 44,
+     "d": 5,
+     "color": 11049080,
+     "y": 3.14
+    },
+    {
+     "x": 0,
+     "z": -6.5,
+     "w": 44,
+     "d": 5,
+     "color": 11049080,
+     "y": 6.14
+    },
+    {
+     "x": 0,
+     "z": -42,
+     "w": 84,
+     "d": 6,
+     "color": 10127986,
+     "y": 9.14
+    }
+   ],
+   "elements": [
+    {
+     "kind": "terrace",
+     "x": 0,
+     "z": -38,
+     "w": 104,
+     "d": 40,
+     "h": 9,
+     "color": 5591132,
+     "topColor": 5134924
+    },
+    {
+     "kind": "terrace",
+     "x": 0,
+     "z": -6.5,
+     "w": 44,
+     "d": 5,
+     "h": 6,
+     "color": 5591132,
+     "topColor": 5134924
+    },
+    {
+     "kind": "terrace",
+     "x": -37,
+     "z": -6.5,
+     "w": 30,
+     "d": 23,
+     "h": 6,
+     "color": 5591132,
+     "topColor": 5134924
+    },
+    {
+     "kind": "terrace",
+     "x": 37,
+     "z": -6.5,
+     "w": 30,
+     "d": 23,
+     "h": 6,
+     "color": 5591132,
+     "topColor": 5134924
+    },
+    {
+     "kind": "terrace",
+     "x": 0,
+     "z": 7.5,
+     "w": 44,
+     "d": 5,
+     "h": 3,
+     "color": 5591132,
+     "topColor": 5134924
+    },
+    {
+     "kind": "terrace",
+     "x": -37,
+     "z": 12,
+     "w": 30,
+     "d": 14,
+     "h": 3,
+     "color": 5591132,
+     "topColor": 5134924
+    },
+    {
+     "kind": "terrace",
+     "x": 37,
+     "z": 12,
+     "w": 30,
+     "d": 14,
+     "h": 3,
+     "color": 5591132,
+     "topColor": 5134924
+    },
+    {
+     "kind": "ramp",
+     "surface": "rough",
+     "x": 0,
+     "z": -13.5,
+     "w": 44,
+     "d": 9,
+     "axis": "z",
+     "h0": 9.14,
+     "h1": 6.14,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "path",
+     "x": 10,
+     "z": -13.5,
+     "w": 6,
+     "d": 9,
+     "axis": "z",
+     "h0": 9.14,
+     "h1": 6.14
+    },
+    {
+     "kind": "ramp",
+     "surface": "rough",
+     "x": 0,
+     "z": 0.5,
+     "w": 44,
+     "d": 9,
+     "axis": "z",
+     "h0": 6.14,
+     "h1": 3.14,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "path",
+     "x": -10,
+     "z": 0.5,
+     "w": 6,
+     "d": 9,
+     "axis": "z",
+     "h0": 6.14,
+     "h1": 3.14
+    },
+    {
+     "kind": "ramp",
+     "surface": "rough",
+     "x": 0,
+     "z": 14.5,
+     "w": 44,
+     "d": 9,
+     "axis": "z",
+     "h0": 3.14,
+     "h1": 0,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "path",
+     "x": 10,
+     "z": 14.5,
+     "w": 6,
+     "d": 9,
+     "axis": "z",
+     "h0": 3.14,
+     "h1": 0
+    },
+    {
+     "kind": "ramp",
+     "surface": "slope",
+     "x": -58,
+     "z": -38,
+     "w": 12,
+     "d": 40,
+     "axis": "x",
+     "h0": 2.14,
+     "h1": 9.14,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "slope",
+     "x": 58,
+     "z": -38,
+     "w": 12,
+     "d": 40,
+     "axis": "x",
+     "h0": 9.14,
+     "h1": 2.14,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "slope",
+     "x": -58,
+     "z": -6.5,
+     "w": 12,
+     "d": 23,
+     "axis": "x",
+     "h0": 0.14,
+     "h1": 6.14,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "slope",
+     "x": 58,
+     "z": -6.5,
+     "w": 12,
+     "d": 23,
+     "axis": "x",
+     "h0": 6.14,
+     "h1": 0.14,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "slope",
+     "x": -58,
+     "z": 12,
+     "w": 12,
+     "d": 14,
+     "axis": "x",
+     "h0": 0.14,
+     "h1": 3.14,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "slope",
+     "x": 58,
+     "z": 12,
+     "w": 12,
+     "d": 14,
+     "axis": "x",
+     "h0": 3.14,
+     "h1": 0.14,
+     "color": 5591132
+    },
+    {
+     "kind": "ramp",
+     "surface": "rough",
+     "x": 0,
+     "z": -64,
+     "w": 104,
+     "d": 12,
+     "axis": "z",
+     "h0": 0.14,
+     "h1": 9.14,
+     "color": 5591132
+    },
+    {
+     "kind": "fence",
+     "x": -24,
+     "z": -18,
+     "w": 56,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 9.14,
+     "zone": "core"
+    },
+    {
+     "kind": "fence",
+     "x": 34,
+     "z": -18,
+     "w": 36,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 9.14,
+     "zone": "core"
+    },
+    {
+     "kind": "fence",
+     "x": -37,
+     "z": 19,
+     "w": 30,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 3.14,
+     "zone": "outer"
+    },
+    {
+     "kind": "fence",
+     "x": 37,
+     "z": 19,
+     "w": 30,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 3.14,
+     "zone": "outer"
+    },
+    {
+     "kind": "fence",
+     "x": -30,
+     "z": 38,
+     "w": 52,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 0,
+     "zone": "village"
+    },
+    {
+     "kind": "fence",
+     "x": 30,
+     "z": 38,
+     "w": 52,
+     "d": 0.35,
+     "h": 1.1,
+     "baseY": 0,
+     "zone": "village"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": 20.5,
+     "baseY": 0,
+     "sign": "천마신교",
+     "color": 9054762,
+     "zone": "path"
+    },
+    {
+     "kind": "gate",
+     "x": 10,
+     "z": -18,
+     "baseY": 9.14,
+     "color": 6954788,
+     "zone": "path"
+    },
+    {
+     "kind": "arena",
+     "x": 0,
+     "z": -19.6,
+     "w": 30,
+     "d": 5,
+     "baseY": 9.14,
+     "ring": true,
+     "zone": "core"
+    },
+    {
+     "kind": "arena",
+     "x": 0,
+     "z": -6.5,
+     "w": 20,
+     "d": 4.6,
+     "baseY": 6.14,
+     "zone": "outer"
+    },
+    {
+     "kind": "arena",
+     "x": 0,
+     "z": 7.5,
+     "w": 20,
+     "d": 4.6,
+     "baseY": 3.14,
+     "zone": "outer"
+    },
+    {
+     "kind": "signpost",
+     "x": 3,
+     "z": 80,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -16,
+     "z": 58,
+     "w": 13,
+     "d": 8,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "흑석객잔",
+     "facility": "inn"
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 58,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "흑석약방",
+     "facility": "pharmacy"
+    },
+    {
+     "kind": "hall",
+     "x": -34,
+     "z": 58,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "흑석서점",
+     "facility": "book"
+    },
+    {
+     "kind": "hall",
+     "x": 34,
+     "z": 58,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "서역포목점",
+     "facility": "cloth"
+    },
+    {
+     "kind": "hall",
+     "x": -16,
+     "z": 76,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "흑석잡화점",
+     "facility": "shop",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 76,
+     "w": 10,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "흑석대장간",
+     "facility": "smithy",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": -34,
+     "z": 76,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "흑석주루",
+     "facility": "restaurant",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 34,
+     "z": 76,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "서역상회",
+     "facility": "warehouse",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 48,
+     "z": 58,
+     "w": 9,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village",
+     "sign": "흑석역참",
+     "facility": "station"
+    },
+    {
+     "kind": "hall",
+     "x": -48,
+     "z": 58,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -48,
+     "z": 76,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": 48,
+     "z": 76,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -52,
+     "z": 67,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": 54,
+     "z": 67,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 6969934,
+     "roofColor": 3812400,
+     "zone": "village"
+    },
+    {
+     "kind": "stall",
+     "x": -7,
+     "z": 63,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "약초 노점",
+     "zone": "village",
+     "color": 8010298
+    },
+    {
+     "kind": "stall",
+     "x": 7,
+     "z": 63,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "건량 노점",
+     "zone": "village",
+     "color": 8010298
+    },
+    {
+     "kind": "stall",
+     "x": -7,
+     "z": 70,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "철물 노점",
+     "zone": "village",
+     "color": 8010298
+    },
+    {
+     "kind": "stall",
+     "x": 24,
+     "z": 70,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "말먹이 노점",
+     "zone": "village",
+     "color": 8010298
+    },
+    {
+     "kind": "table",
+     "x": -12,
+     "z": 63,
+     "zone": "village"
+    },
+    {
+     "kind": "table",
+     "x": -20,
+     "z": 63,
+     "zone": "village"
+    },
+    {
+     "kind": "chest",
+     "x": -21,
+     "z": 56,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -20,
+     "z": 26,
+     "w": 6,
+     "d": 6,
+     "h": 6,
+     "baseY": 0,
+     "wallColor": 5589580,
+     "roofColor": 3024430,
+     "zone": "path_south"
+    },
+    {
+     "kind": "hall",
+     "x": 20,
+     "z": 26,
+     "w": 6,
+     "d": 6,
+     "h": 6,
+     "baseY": 0,
+     "wallColor": 5589580,
+     "roofColor": 3024430,
+     "zone": "path_south"
+    },
+    {
+     "kind": "stall",
+     "x": -12,
+     "z": 32,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "보급 노점",
+     "zone": "path_main",
+     "color": 8010298
+    },
+    {
+     "kind": "stall",
+     "x": 12,
+     "z": 32,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "보급 노점",
+     "zone": "path_main",
+     "color": 8010298
+    },
+    {
+     "kind": "hall",
+     "x": -40,
+     "z": 12,
+     "w": 12,
+     "d": 7,
+     "h": 4,
+     "baseY": 3.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer",
+     "sign": "객전",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -27,
+     "z": 12,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 3.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 32,
+     "z": 12,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 3.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer",
+     "sign": "교내 식당",
+     "facility": "restaurant"
+    },
+    {
+     "kind": "hall",
+     "x": 45,
+     "z": 12,
+     "w": 10,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 3.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer",
+     "sign": "교도 숙소",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -40,
+     "z": -12,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 6.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer",
+     "sign": "교내 약방",
+     "facility": "pharmacy"
+    },
+    {
+     "kind": "hall",
+     "x": -40,
+     "z": -1,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 6.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer",
+     "sign": "철사장 거처",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -27,
+     "z": -12,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 6.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": -27,
+     "z": -1,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 6.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 40,
+     "z": -12,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 6.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer",
+     "sign": "교내 대장간",
+     "facility": "smithy"
+    },
+    {
+     "kind": "hall",
+     "x": 40,
+     "z": -1,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 6.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer",
+     "sign": "음풍당",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 27,
+     "z": -12,
+     "w": 8,
+     "d": 6,
+     "h": 3.6,
+     "baseY": 6.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer",
+     "sign": "보급창고",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": 27,
+     "z": -1,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 6.14,
+     "wallColor": 4866120,
+     "roofColor": 2761260,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 0,
+     "z": -50,
+     "w": 17,
+     "d": 8,
+     "h": 5,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core",
+     "sign": "천마전",
+     "facility": "office"
+    },
+    {
+     "kind": "hall",
+     "x": -30,
+     "z": -50,
+     "w": 11,
+     "d": 7,
+     "h": 4.2,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core",
+     "sign": "호법당",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 30,
+     "z": -50,
+     "w": 11,
+     "d": 7,
+     "h": 4.2,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core",
+     "sign": "천마장서각",
+     "facility": "book"
+    },
+    {
+     "kind": "hall",
+     "x": -14,
+     "z": -50,
+     "w": 8,
+     "d": 6,
+     "h": 3.8,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core",
+     "sign": "비급각",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": 14,
+     "z": -50,
+     "w": 8,
+     "d": 6,
+     "h": 3.8,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core",
+     "sign": "첩보각",
+     "facility": "office"
+    },
+    {
+     "kind": "hall",
+     "x": -45,
+     "z": -50,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": 45,
+     "z": -50,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": -30,
+     "z": -34,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core",
+     "sign": "혈마당",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 30,
+     "z": -34,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core",
+     "sign": "사자당",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 0,
+     "z": -34,
+     "w": 12,
+     "d": 7,
+     "h": 4.2,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core",
+     "sign": "교율당",
+     "facility": "office"
+    },
+    {
+     "kind": "hall",
+     "x": -45,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": 45,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 9.14,
+     "wallColor": 4077124,
+     "roofColor": 2038308,
+     "zone": "core"
+    },
+    {
+     "kind": "peak",
+     "x": -44,
+     "z": -76,
+     "scale": 10,
+     "color": 5591132
+    },
+    {
+     "kind": "peak",
+     "x": 0,
+     "z": -80,
+     "scale": 11,
+     "color": 5591132
+    },
+    {
+     "kind": "peak",
+     "x": 44,
+     "z": -76,
+     "scale": 10,
+     "color": 5591132
+    },
+    {
+     "kind": "peak",
+     "x": -60,
+     "z": -44,
+     "scale": 9,
+     "color": 5591132
+    },
+    {
+     "kind": "peak",
+     "x": 60,
+     "z": -40,
+     "scale": 9,
+     "color": 5591132
+    },
+    {
+     "kind": "peak",
+     "x": -60,
+     "z": 30,
+     "scale": 7,
+     "color": 5591132
+    },
+    {
+     "kind": "peak",
+     "x": 60,
+     "z": 34,
+     "scale": 6,
+     "color": 5591132
+    }
+   ],
+   "props": [
+    {
+     "kind": "pine",
+     "x": -56,
+     "z": 52,
+     "baseY": 0,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": 56,
+     "z": 72,
+     "baseY": 0,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": -24,
+     "z": 52,
+     "baseY": 0,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": 24,
+     "z": 52,
+     "baseY": 0,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": -28,
+     "z": 32,
+     "baseY": 0,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": 28,
+     "z": 34,
+     "baseY": 0,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": -49,
+     "z": 17,
+     "baseY": 3.14,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": 49,
+     "z": 17,
+     "baseY": 3.14,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": -49,
+     "z": -16,
+     "baseY": 6.14,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": 49,
+     "z": -16,
+     "baseY": 6.14,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": -49,
+     "z": -56,
+     "baseY": 9.14,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": 49,
+     "z": -56,
+     "baseY": 9.14,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": -20,
+     "z": -56,
+     "baseY": 9.14,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": 20,
+     "z": -56,
+     "baseY": 9.14,
+     "color": 3820094
+    },
+    {
+     "kind": "lantern",
+     "x": -8,
+     "z": 64,
+     "baseY": 0,
+     "color": 16757610
+    },
+    {
+     "kind": "lantern",
+     "x": 8,
+     "z": 64,
+     "baseY": 0,
+     "color": 16757610
+    },
+    {
+     "kind": "lantern",
+     "x": -5,
+     "z": 24,
+     "baseY": 0,
+     "color": 12728874
+    },
+    {
+     "kind": "lantern",
+     "x": 5,
+     "z": 24,
+     "baseY": 0,
+     "color": 12728874
+    },
+    {
+     "kind": "lantern",
+     "x": -5,
+     "z": 32,
+     "baseY": 0,
+     "color": 12728874
+    },
+    {
+     "kind": "lantern",
+     "x": 5,
+     "z": 32,
+     "baseY": 0,
+     "color": 12728874
+    },
+    {
+     "kind": "lantern",
+     "x": -14,
+     "z": 7.5,
+     "baseY": 3.14,
+     "color": 10496570
+    },
+    {
+     "kind": "lantern",
+     "x": 14,
+     "z": 7.5,
+     "baseY": 3.14,
+     "color": 10496570
+    },
+    {
+     "kind": "lantern",
+     "x": -14,
+     "z": -6.5,
+     "baseY": 6.14,
+     "color": 10496570
+    },
+    {
+     "kind": "lantern",
+     "x": 14,
+     "z": -6.5,
+     "baseY": 6.14,
+     "color": 10496570
+    },
+    {
+     "kind": "lantern",
+     "x": -18,
+     "z": -19.6,
+     "baseY": 9.14,
+     "color": 8003370
+    },
+    {
+     "kind": "lantern",
+     "x": 18,
+     "z": -19.6,
+     "baseY": 9.14,
+     "color": 8003370
+    },
+    {
+     "kind": "lantern",
+     "x": -10,
+     "z": -42,
+     "baseY": 9.14,
+     "color": 8003370
+    },
+    {
+     "kind": "lantern",
+     "x": 10,
+     "z": -42,
+     "baseY": 9.14,
+     "color": 8003370
+    },
+    {
+     "kind": "banner",
+     "x": -7,
+     "z": 22,
+     "baseY": 0,
+     "color": 12728874
+    },
+    {
+     "kind": "banner",
+     "x": 7,
+     "z": 22,
+     "baseY": 0,
+     "color": 12728874
+    },
+    {
+     "kind": "banner",
+     "x": -10,
+     "z": -45,
+     "baseY": 9.14,
+     "color": 8003370
+    },
+    {
+     "kind": "banner",
+     "x": 10,
+     "z": -45,
+     "baseY": 9.14,
+     "color": 8003370
+    },
+    {
+     "kind": "rock",
+     "x": -18,
+     "z": 30,
+     "baseY": 0,
+     "scale": 1.2,
+     "color": 5591132
+    },
+    {
+     "kind": "rock",
+     "x": 18,
+     "z": 34,
+     "baseY": 0,
+     "scale": 1,
+     "color": 5591132
+    },
+    {
+     "kind": "rock",
+     "x": -24,
+     "z": 12,
+     "baseY": 3.14,
+     "scale": 0.9,
+     "color": 5591132
+    },
+    {
+     "kind": "rock",
+     "x": 24,
+     "z": -4,
+     "baseY": 6.14,
+     "scale": 1.1,
+     "color": 5591132
+    },
+    {
+     "kind": "rock",
+     "x": -36,
+     "z": -28,
+     "baseY": 9.14,
+     "scale": 1,
+     "color": 5591132
+    },
+    {
+     "kind": "well",
+     "x": -26,
+     "z": 67
+    },
+    {
+     "kind": "cart",
+     "x": 10,
+     "z": 74
+    },
+    {
+     "kind": "jar",
+     "x": -10,
+     "z": 56
+    },
+    {
+     "kind": "jar",
+     "x": 12,
+     "z": 56
+    },
+    {
+     "kind": "crate",
+     "x": 42,
+     "z": 8,
+     "baseY": 3.14
+    },
+    {
+     "kind": "crate",
+     "x": -42,
+     "z": -16,
+     "baseY": 6.14
+    },
+    {
+     "kind": "herb",
+     "x": -16,
+     "z": 30,
+     "tag": "herb",
+     "label": "산약초"
+    },
+    {
+     "kind": "herb",
+     "x": 18,
+     "z": 28,
+     "tag": "herb",
+     "label": "산약초"
+    },
+    {
+     "kind": "herb",
+     "x": -24,
+     "z": 24,
+     "tag": "herb",
+     "label": "산약초"
+    }
+   ],
+   "npcs": [
+    {
+     "id": "magyo_hq_innkeeper",
+     "name": "객잔 주인",
+     "x": -16,
+     "z": 54.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "innkeeper",
+     "zone": "village",
+     "line": "어서 오시오. 본산 산문까지는 천마로 한참이오. 정파 놈이면 여기서 돌아가시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_waiter",
+     "name": "점소이",
+     "x": -13,
+     "z": 60,
+     "y": 0,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "village",
+     "line": "주문하시겠습니까? 산 위 서열 소식도 들려드리지요.",
+     "color": 10123850,
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "magyo_hq_pharmacist",
+     "name": "약방 주인",
+     "x": 16,
+     "z": 55.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "village",
+     "line": "서열전에서 실려 내려오는 교도가 많아 약이 늘 부족하오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_bookseller",
+     "name": "서점 주인",
+     "x": -34,
+     "z": 55.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "기초 비급부터 서역 지리서까지 있소. 마공 비급은 본산에서만 다루오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_clothier",
+     "name": "포목점 주인",
+     "x": 34,
+     "z": 55.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "교도 도포도 여기서 맞춰 가오. 검은 천이 제일 잘 나가오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_grocer",
+     "name": "잡화점 주인",
+     "x": -16,
+     "z": 78.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "건량이며 금창약이며, 산 오르기 전에 챙기시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_smith",
+     "name": "대장장이",
+     "x": 16,
+     "z": 78.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "smith",
+     "zone": "village",
+     "line": "교도들 검도 내가 벼리오. 서열전 전날은 줄이 길소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_restaurant",
+     "name": "주루 주인",
+     "x": -34,
+     "z": 78.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "restaurant_host",
+     "zone": "village",
+     "line": "하산한 교도들이 한잔하는 곳이오. 서열 얘기는 여기서 다 나오오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_caravan",
+     "name": "서역상회 행수",
+     "x": 34,
+     "z": 78.6,
+     "y": 0,
+     "role": "sapa",
+     "job": "merchant",
+     "zone": "village",
+     "line": "서역 물건은 여기서, 중원 소식도 여기서 사 가시오.",
+     "color": 5913182,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_station",
+     "name": "역참지기",
+     "x": 48,
+     "z": 55.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "village",
+     "line": "말은 남쪽 길목 표지에서 빌리시오. 혈운관까지는 먼 길이오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_informant",
+     "name": "흑석촌 정보상",
+     "x": -5,
+     "z": 64,
+     "y": 0,
+     "role": "sapa",
+     "job": "informant",
+     "zone": "village",
+     "line": "본산 서열이 어떻게 바뀌었는지, 값만 치르면 알려주지.",
+     "color": 5913182,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "magyo_hq_resident1",
+     "name": "흑석촌 주민",
+     "x": -26,
+     "z": 64,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "천마신교 덕에 이 마을이 먹고사오. 산문 안은 우리도 함부로 못 가오.",
+     "color": 10123850,
+     "wanderRadius": 3,
+     "route": [
+      [
+       -26,
+       64
+      ],
+      [
+       -8,
+       64
+      ],
+      [
+       -8,
+       69
+      ],
+      [
+       -26,
+       69
+      ]
+     ]
+    },
+    {
+     "id": "magyo_hq_resident2",
+     "name": "흑석촌 주민",
+     "x": 26,
+     "z": 69,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "천마로는 비 오면 미끄러우니 조심하시오.",
+     "color": 10123850,
+     "wanderRadius": 3,
+     "route": [
+      [
+       26,
+       64
+      ],
+      [
+       8,
+       64
+      ],
+      [
+       8,
+       69
+      ],
+      [
+       26,
+       69
+      ]
+     ]
+    },
+    {
+     "id": "magyo_hq_resident3",
+     "name": "흑석촌 주민",
+     "x": -42,
+     "z": 64,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "밤이면 정상 연무장에서 검 부딪는 소리가 여기까지 들리오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "magyo_hq_resident4",
+     "name": "흑석촌 주민",
+     "x": 42,
+     "z": 69,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "손님이면 산문지기에게 용무를 밝히고 허락을 받으시오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "magyo_hq_resident5",
+     "name": "흑석촌 주민",
+     "x": -10,
+     "z": 64,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "약초는 산자락에서 캐오. 객잔에서 의뢰도 받는다오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "magyo_hq_resident6",
+     "name": "흑석촌 주민",
+     "x": 12,
+     "z": 69,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "신입 교도들은 마을에서 의뢰하며 크는 게 순서요.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "magyo_hq_traveler",
+     "name": "사파 행상인",
+     "x": 4,
+     "z": 72,
+     "y": 0,
+     "role": "sapa",
+     "job": "merchant",
+     "zone": "village",
+     "line": "본산에 물건 대러 왔는데 산문 허락부터 받아야 한다더군.",
+     "color": 5913182,
+     "route": [
+      [
+       4,
+       72
+      ],
+      [
+       4,
+       64
+      ],
+      [
+       -24,
+       64
+      ],
+      [
+       -24,
+       72
+      ]
+     ],
+     "speed": 1.5
+    },
+    {
+     "id": "magyo_hq_porter",
+     "name": "짐꾼",
+     "x": 3,
+     "z": 60,
+     "y": 0,
+     "role": "commoner",
+     "job": "porter",
+     "zone": "village",
+     "line": "산 위 식당까지 쌀을 져 나르는 길이오.",
+     "color": 10123850,
+     "route": [
+      [
+       3,
+       62
+      ],
+      [
+       3,
+       28
+      ],
+      [
+       10,
+       16
+      ],
+      [
+       10,
+       8
+      ],
+      [
+       24,
+       12
+      ],
+      [
+       34,
+       12
+      ]
+     ],
+     "speed": 1.6
+    },
+    {
+     "id": "magyo_hq_guard1",
+     "name": "산문지기",
+     "x": -3.4,
+     "z": 23,
+     "y": 0,
+     "role": "martial",
+     "job": "guard",
+     "zone": "path_main",
+     "line": "멈추시오. 산문 안은 허락 없이 들어갈 수 없소. 용무를 밝히시오.",
+     "color": 4864586,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_hq_guard2",
+     "name": "산문지기",
+     "x": 3.4,
+     "z": 23,
+     "y": 0,
+     "role": "martial",
+     "job": "guard",
+     "zone": "path_main",
+     "line": "정파 놈은 허락 대상이 아니오. 사파와 낭인은 신용과 용무를 보오.",
+     "color": 4864586,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_hq_path_patrol",
+     "name": "순찰 교도",
+     "x": 14,
+     "z": 30,
+     "y": 0,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "path_main",
+     "line": "천마로를 순찰 중이오. 산문 앞에서는 예를 갖추시오.",
+     "color": 4864586,
+     "route": [
+      [
+       14,
+       30
+      ],
+      [
+       14,
+       22
+      ],
+      [
+       -14,
+       22
+      ],
+      [
+       -14,
+       30
+      ]
+     ],
+     "speed": 1.7
+    },
+    {
+     "id": "magyo_hq_messenger",
+     "name": "전령 교도",
+     "x": 0,
+     "z": 36,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "path_main",
+     "line": "흑석촌과 본산을 오가는 전령이오. 서열 소식은 감독에게 물으시오.",
+     "color": 4864586,
+     "route": [
+      [
+       0,
+       36
+      ],
+      [
+       0,
+       24
+      ],
+      [
+       10,
+       16
+      ],
+      [
+       10,
+       8
+      ],
+      [
+       0,
+       7.5
+      ]
+     ],
+     "speed": 2
+    },
+    {
+     "id": "magyo_hq_host",
+     "name": "지객 교도",
+     "x": -40,
+     "z": 9.4,
+     "y": 3.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "손님은 객전에서 쉬시오. 정상 테라스는 소속 교도만 오르오.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_cook",
+     "name": "식당 담당",
+     "x": 32,
+     "z": 9.4,
+     "y": 3.14,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "outer",
+     "line": "교도 식사는 여기서 하오. 손님도 허락이 있으면 드시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_sect_pharmacist",
+     "name": "약방 교도",
+     "x": -40,
+     "z": -14.6,
+     "y": 6.14,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "outer",
+     "line": "서열전에서 다친 교도들이 오는 곳이오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_iron_disciple",
+     "name": "철사장 제자",
+     "x": -40,
+     "z": -3.6,
+     "y": 6.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "스승님은 중간 테라스에서 서열을 지키고 계시오.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_sect_smith",
+     "name": "대장간 교도",
+     "x": 40,
+     "z": -14.6,
+     "y": 6.14,
+     "role": "commoner",
+     "job": "smith",
+     "zone": "outer",
+     "line": "본산 검을 벼리는 곳이오. 서열전 전날은 맡기지 마시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_yinpung_disciple",
+     "name": "음풍당 교도",
+     "x": 40,
+     "z": -3.6,
+     "y": 6.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "당주님은 중간 테라스에서 바람 소리를 듣고 계시오.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_supply",
+     "name": "보급 담당",
+     "x": 27,
+     "z": -14.1,
+     "y": 6.14,
+     "role": "commoner",
+     "job": "clerk",
+     "zone": "outer",
+     "line": "식량과 약재는 여기서 나눠 주오. 배급은 감독에게도 받을 수 있소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_arena_disciple",
+     "name": "연무장 교도",
+     "x": 14,
+     "z": 7.5,
+     "y": 3.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "수련이라면 하위 마당부터요. 서열전은 정상 연무장에서 감독이 주관하오.",
+     "color": 4864586,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "magyo_hq_outer_patrol",
+     "name": "순찰 교도",
+     "x": 18,
+     "z": 7.5,
+     "y": 3.14,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "outer",
+     "line": "교내 마당을 순찰 중이오. 허락 없는 자는 물러나시오.",
+     "color": 4864586,
+     "route": [
+      [
+       18,
+       7.5
+      ],
+      [
+       18,
+       -6.5
+      ],
+      [
+       -18,
+       -6.5
+      ],
+      [
+       -18,
+       7.5
+      ]
+     ],
+     "speed": 1.7
+    },
+    {
+     "id": "magyo_hq_outer_disciple1",
+     "name": "교도",
+     "x": -24,
+     "z": 16,
+     "y": 3.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "신입은 마을 의뢰와 교내 의뢰로 공헌부터 쌓으시오.",
+     "color": 4864586,
+     "wanderRadius": 3
+    },
+    {
+     "id": "magyo_hq_outer_disciple2",
+     "name": "교도",
+     "x": 24,
+     "z": -16,
+     "y": 6.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "혈영보는 하위 테라스의 교도에게, 혈마공은 혈마당주에게 배우오.",
+     "color": 4864586,
+     "wanderRadius": 3
+    },
+    {
+     "id": "magyo_hq_inner_guard",
+     "name": "내문지기",
+     "x": 13.5,
+     "z": -16.5,
+     "y": 8.64,
+     "role": "martial",
+     "job": "guard",
+     "zone": "path",
+     "line": "내문 안쪽은 소속 교도만 오르오. 손님은 객전으로 돌아가시오.",
+     "color": 4864586,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_hq_steward",
+     "name": "천마전 집사",
+     "x": 0,
+     "z": -53.1,
+     "y": 9.14,
+     "role": "martial",
+     "job": "clerk",
+     "zone": "core",
+     "line": "천마전에서는 교의 큰일을 논하오. 교주님은 모습을 드러내지 않으시오.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_guardian_disciple",
+     "name": "호법당 교도",
+     "x": -30,
+     "z": -52.6,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "좌호법님은 연무장 곁에서 서열을 지키고 계시오.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_librarian",
+     "name": "장서각지기",
+     "x": 30,
+     "z": -52.6,
+     "y": 9.14,
+     "role": "commoner",
+     "job": "clerk",
+     "zone": "core",
+     "line": "비급은 소속과 지위가 서야 열람할 수 있소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_spy",
+     "name": "첩보 담당",
+     "x": 14,
+     "z": -52.1,
+     "y": 9.14,
+     "role": "martial",
+     "job": "informant",
+     "zone": "core",
+     "line": "정파 순찰 동향은 값어치가 있지. 교도라면 싸게 알려주지.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_blood_disciple",
+     "name": "혈마당 교도",
+     "x": -30,
+     "z": -36.6,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "당주님은 연무장 서쪽에서 서열을 지키고 계시오.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_envoy_disciple",
+     "name": "사자당 교도",
+     "x": 30,
+     "z": -36.6,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "좌사자님은 연무장 동쪽에서 서열을 지키고 계시오.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_discipline",
+     "name": "교율 담당",
+     "x": 0,
+     "z": -36.6,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "서열 없이 마공을 훔쳐 배우면 교율이 가만두지 않소.",
+     "color": 4864586,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_hq_core_guard",
+     "name": "천마전 수위",
+     "x": 0,
+     "z": -44,
+     "y": 9.14,
+     "role": "martial",
+     "job": "guard",
+     "zone": "core",
+     "line": "천마전 앞에서는 무기를 거두시오.",
+     "color": 4864586,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_hq_core_disciple1",
+     "name": "교도",
+     "x": -18,
+     "z": -28,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "정상 테라스는 조용히 수련하는 곳이오.",
+     "color": 4864586,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "magyo_hq_core_disciple2",
+     "name": "교도",
+     "x": 18,
+     "z": -28,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "천마신공은 좌호법님만 전수하오. 서열과 공헌이 서야 하오.",
+     "color": 4864586,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "magyo_hq_npc3",
+     "name": "교도",
+     "x": -6,
+     "z": 7.5,
+     "y": 3.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "중원 놈들은 우리를 마두라 부르지. 서열전? 덤벼 봐라.",
+     "color": 4864586,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_rank_bloodhand",
+     "name": "혈수객",
+     "x": 6,
+     "z": 7.5,
+     "y": 3.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "내 자리가 탐나면 피로 값을 치러라.",
+     "color": 6957626,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_rank_ironpalm",
+     "name": "철사장",
+     "x": -6,
+     "z": -6.5,
+     "y": 6.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "장법 한 번에 뼈가 울릴 것이다. 각오했나?",
+     "color": 3816010,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_rank_yinpung",
+     "name": "음풍당주",
+     "x": 6,
+     "z": -6.5,
+     "y": 6.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "바람 소리가 들리면 이미 늦은 것이다.",
+     "color": 2767434,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_rank_bloodhall",
+     "name": "혈마당주",
+     "x": -15.5,
+     "z": -19.6,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "혈마공의 맛을 보여 주마. 살아서 내려가면 인정하지.",
+     "color": 8003370,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_rank_leftenvoy",
+     "name": "좌사자",
+     "x": 15.5,
+     "z": -19.6,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "교주님의 그림자 아래, 내 서열은 함부로 노리는 게 아니다.",
+     "color": 4860506,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_rank_rightguardian",
+     "name": "우호법",
+     "x": -6.8,
+     "z": -19.6,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "호법의 자리는 빼앗는 자의 것이다. 그럴 만한 그릇인가?",
+     "color": 5906234,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_hq_npc1",
+     "name": "마교 호법",
+     "x": -4,
+     "z": -19.6,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "교에 들어온 이상, 서열로 말하라. 나를 꺾으면 교주 다음이다.",
+     "color": 2761260,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "magyo_hq_npc2",
+     "name": "서열전 감독",
+     "x": 5,
+     "z": -20.5,
+     "y": 9.14,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "연무장에서 이기면 자리가 오른다. 도전·교내 의뢰·배급은 내게 말하라.",
+     "color": 3811898,
+     "wanderRadius": 0.8
+    }
+   ],
+   "travelPoint": {
+    "x": 0,
+    "z": 80
+   },
+   "exits": [
+    {
+     "x": 0,
+     "z": 84,
+     "label": "산 아래 길"
+    }
+   ],
+   "spawnPoints": {
+    "start": {
+     "x": 0,
+     "z": -19
+    }
+   }
   }
  ]
 }

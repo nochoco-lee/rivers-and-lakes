@@ -218,6 +218,10 @@ const playerSectMod = await import(`../src/game/player-sect.js${q}`);
 const meditationMod = await import(`../src/game/meditation.js${q}`);
 const coreMeditation = await import("../src/core/meditation.ts");
 const corePlayerSect = await import("../src/core/player-sect.ts");
+const wildlifeMod = await import(`../src/game/wildlife.js${q}`);
+const coreWildlife = await import("../src/core/wildlife.ts");
+const npcMenusMod = await import(`../src/game/npc-menus.js${q}`);
+const coreNpcMenus = await import("../src/core/npc-menus.ts");
 
 let passed = 0;
 const check = (name, fn) => {
@@ -3016,6 +3020,147 @@ check("마교 콘텐츠: 서열전 사다리·하극상·교내 의뢰·배급·
 });
 
 
+check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프리뷰·경계·분타 구분", () => {
+  const layout = hubLayoutOf("magyo_hq");
+  assert.ok(layout, "본산 레이아웃 데이터");
+  assert.equal(layout.bounds.maxX - layout.bounds.minX, 128);
+  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 166);
+  assert.equal(hubArrivalRadius("magyo_hq"), 88);
+  assert.deepEqual(layout.travelPoint, { x: 0, z: 80 });
+  assert.ok(layout.zones.every((z) => !/정파구역|사파구역|마교구역|핵심구역/.test(z.name)),
+    "구역명은 장소명만 (이름표 없음)");
+  assert.ok(layout.elements.filter((e) => e.kind === "gate" && e.z === -18)
+    .every((e) => !e.sign), "내문 간판 없음 (등롱 색으로 읽힌다)");
+
+  // 소속 교도 시작: 정상 연무장, 핵심 구역 평온, 감독·사다리 자리 유지
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  sectsMod.applyOrigin("origin_magyo");
+  S.magyo = null; S.ledger = []; S.sectVisits = {}; S.npcPersist = {};
+  S.sectGrudges = {}; S.factionGrudges = {}; S.gameMin = 9 * 60;
+  loadLocation("magyo_hq", "start");
+  S.started = true; S.player.downed = false; S.player.hp = 100;
+  assert.ok(S.npcs.length >= 50, `본산 NPC ${S.npcs.length}명`);
+  assert.ok(S.openBuildings.length >= 24, `열린 건물 ${S.openBuildings.length}채`);
+  assert.ok(Math.abs(S.player.pos.y - magyoMod.MAGYO_ARENA.y) < 1.5,
+    `시작 위치 정상 테라스 y=${S.player.pos.y}`);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "소속 교도 핵심 구역 평온");
+  for (const rung of magyoMod.MAGYO_LADDER) {
+    const n = npc(rung.npcId);
+    assert.ok(n && n.zone, `사다리 ${rung.name} 상주·구역`);
+    assert.ok(Math.abs(n.home.x - rung.spot[0]) < 0.01 &&
+      Math.abs(n.home.z - rung.spot[1]) < 0.01, `${rung.name} 자리 유지`);
+  }
+  const menuLabels = () => elements.get("menuBtns").children.map((b) => b.textContent);
+  const talk = (id) => { const n = npc(id);
+    for (const m of S.npcs)
+      if (m !== n && m.active && m.pos.distanceTo(n.pos) < 2.4) m.pos.x += 25;
+    S.player.pos.set(n.pos.x + 1.2, n.pos.y, n.pos.z); tryInteract();
+    return menuLabels(); };
+  let labels = talk("magyo_hq_npc2");
+  assert.ok(labels.some((l) => l.includes("교내 의뢰 받기")), labels.join("|"));
+  assert.ok(labels.some((l) => l.includes("교내 배급 식사")), labels.join("|"));
+  labels = talk("magyo_hq_npc3");
+  assert.ok(labels.some((l) => l.includes("서열전 도전")), labels.join("|"));
+  assert.ok(martialMod.teacherArtsHere(npc("magyo_hq_npc3"))
+    .some((a) => a.id === "magyo_blood_step"), "교도가 혈영보 지정 스승");
+  assert.ok(martialMod.teacherArtsHere(npc("magyo_rank_bloodhall"))
+    .some((a) => a.id === "hyeolma_art"), "혈마당주가 혈마공 지정 스승");
+  // 교내 생활: 숙소 운기·식당·약방·장서각·연무장 수련이 본산 안에서 닿는다
+  labels = talk("magyo_hq_host");
+  assert.ok(labels.some((l) => l.includes("사문 숙소에서 운기조식")), labels.join("|"));
+  assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_cook")), "교내 식당 상점·식사");
+  assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_sect_pharmacist")),
+    "교내 약방 치료·상점");
+  assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_innkeeper")), "흑석객잔 상점");
+  assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_pharmacist")), "흑석약방 상점");
+  labels = talk("magyo_hq_librarian");
+  assert.ok(labels.some((l) => l.includes("장서각 열람") && !l.includes("불가")),
+    labels.join("|"));
+  labels = talk("magyo_hq_arena_disciple");
+  assert.ok(labels.some((l) => l.includes("연무장 수련")), labels.join("|"));
+  // 거점 내 의뢰 풀 (교내 의뢰와 별개로 마을·교내 의뢰인이 낸다)
+  let questOffers = 0;
+  for (let period = 0; period < 24; period++) {
+    S.gameMin = period * quests.QUEST_REFRESH_GAME_MIN + 540;
+    questOffers += quests.questDefsHere().length;
+  }
+  assert.ok(questOffers > 0, `본산 의뢰 풀 ${questOffers}건`);
+  S.gameMin = 9 * 60;
+
+  // 프리뷰 실루엣: 레이아웃 건물·테라스가 그대로 선다
+  const preview = buildHubPreview(locationById("magyo_hq"));
+  let meshes = 0;
+  preview.traverse((o) => { if (o.isMesh) meshes++; });
+  assert.ok(meshes > 150, `본산 프리뷰 meshes=${meshes}`);
+
+  // 낭인 손님: 마을 평온 → 무단 외곽 경고 → 산문 허락 후 외곽 평온, 핵심 제한
+  S.faction = "nangin"; S.player.standing = 15; S.player.credit = 20;
+  S.player.disguised = false;
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  S.sectVisits = {}; S.npcPersist = {};
+  loadLocation("magyo_hq", "travel");
+  assert.ok(Math.abs(S.player.pos.z - 80) <= 8, `도착은 흑석촌 역참 z=${S.player.pos.z}`);
+  S.player.pos.set(0, 0, 67); // 흑석촌
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "흑석촌은 공개·평온");
+  assert.equal(zoneKindAt(0, 67), "sect_village");
+  S.player.pos.set(-6, 3.14, 7.5); // 허락 없이 하위 테라스(외곽)
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, `무단 진입 경고 stage=${S.sectAlert.stage}`);
+  S.player.pos.set(0, 0, 67);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.ok(S.sectAlert.stage <= 1, "마을로 물러나면 가라앉음");
+  const guard = npc("magyo_hq_guard1");
+  S.player.pos.set(guard.pos.x + 1.2, guard.pos.y, guard.pos.z);
+  tryInteract();
+  clickMenuOption("산문 출입 허락 청하기 — 의뢰·용무");
+  assert.ok(S.sectVisits.magyo_hq, "산문 허락 기록");
+  S.player.pos.set(-6, 3.14, 7.5);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "허락받은 손님 외곽 평온");
+  S.player.pos.set(0, 9.14, -19.6); // 서열전 연무장(핵심)
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, "손님 핵심 구역 제한 경고");
+  // 정파인은 허락 대상이 아니고 본산에서 즉시 적대다
+  S.faction = "jeongpa"; S.player.standing = 30; S.sectVisits = {};
+  assert.equal(sectAccessMod.requestSectPermit(locationById("magyo_hq"),
+    "quest", "산문지기").granted, false, "정파 허락 거부");
+  loadLocation("magyo_hq", "travel");
+  S.player.pos.set(0, 0.35, 18.8);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 3, "정파인 본산 즉시 적대");
+
+  // 경계 이탈: 남쪽 경계를 나가면 야외로 이어지고, 도착 오프셋은 bounds 안
+  S.faction = "magyo"; S.player.standing = -20;
+  S.affiliation = { originId: "origin_magyo", sectId: "magyo",
+    contribution: 10, joinedAtGameMin: 0, former: [] };
+  loadLocation("magyo_hq", "travel");
+  S.player.pos.set(0, 0, 84);
+  enterWilderness(0, 1);
+  assert.ok(S.wilderness, "경계 이탈 야외 전환");
+  loadLocation("magyo_hq", "travel", { x: 0, z: 88 });
+  assert.ok(S.player.pos.z <= 84, `도착 스폰 z=${S.player.pos.z}`);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.wilderness, null, "도착 직후 야외로 되돌아가지 않음");
+
+  // 분타 구분: 혈운관에는 감독·서열전 메뉴가 없다 (본산 전용 유지)
+  loadLocation("magyo_outpost", "travel");
+  assert.ok(!npc("magyo_hq_npc2"), "분타에 서열전 감독 없음");
+  assert.equal(magyoMod.magyoMenuOptions(S.npcs.find((n) => n.active), () => {}).length,
+    0, "분타 서열전 메뉴 없음");
+  console.log(`    magyo_hq npcs=${layout.npcs.length} previewMeshes=${meshes} ` +
+    `questOffers24=${questOffers}`);
+  S.faction = "nangin"; S.player.standing = 15; S.sectVisits = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  S.revenge = null; S.accusation = null; S.gameMin = 600;
+  S.player.hp = 100; S.player.downed = false; S.player.disguised = false;
+  loadLocation("hangzhou", "travel");
+});
+
+
 check("범죄·현상금: 전리품 드롭/줍기/기물파손/무단침입, 게시→추격자→변제/자수·세이브", () => {
   // 코어/게임 패리티
   assert.deepEqual(crimeMod.CRIME_DEFS, coreCrime.CRIME_DEFS);
@@ -3791,11 +3936,25 @@ check("주이야기 1막 「청운패」: 인물 3명·분기·전투·처분·�
   assert.ok(storyMod.storyState().relations.gu > 0, "구무진 관계 상승");
   // 2단계: 개봉 적소천 제안 → 세 사람 집결
   loadLocation("kaifeng", "travel");
+  // 적소천은 목표 문구의 랜드마크(흑련기루 88,-30) 앞 거리에 서 있어야 한다
+  const jeokNpc = npc("story_jeok_socheon");
+  assert.ok(jeokNpc, "개봉에 적소천 스폰");
+  assert.ok(Math.hypot(jeokNpc.pos.x - 88, jeokNpc.pos.z + 30) < 15,
+    `적소천이 흑련기루 앞 (${jeokNpc.pos.x},${jeokNpc.pos.z})`);
+  assert.match(storyMod.storyHudLine(), /흑련기루/, "목표 문구에 랜드마크");
+  const storyPlace = directionsMod.questTargetPlace();
+  assert.ok(storyPlace && storyPlace.name.includes("적소천"),
+    `길 묻기로 적소천 찾기: ${storyPlace && storyPlace.name}`);
   talkStory("story_jeok_socheon", "제안을 듣는다");
   clickMenuOption("모두 듣고 고르겠다");
   assert.equal(storyMod.storyState().stage, 3);
   assert.ok(npc("story_seol_yeonhwa") && npc("story_gu_mujin"),
     "개봉에 세 사람 집결");
+  for (const id of ["story_seol_yeonhwa", "story_gu_mujin", "story_jeok_socheon"]) {
+    const m = npc(id);
+    assert.ok(Math.hypot(m.pos.x - 88, m.pos.z + 30) < 20,
+      `집결 지점 흑련기루 앞 ${id} (${m.pos.x},${m.pos.z})`);
+  }
   // 3단계: 정파식 선택 (낭인이라 신용 소폭 상승)
   const credit0 = p.credit;
   talkStory("story_seol_yeonhwa", "누구와 함께");
@@ -4451,6 +4610,365 @@ check("접경 전선: 세력도·함락/탈환·순찰·물가·의뢰·소식·
   S.faction = "nangin"; S.player.standing = 15;
   loadLocation("hangzhou", "travel");
 });
+
+check("야외 산짐승 사냥: 지형별 스폰·도망/무리/반격·전리품 경제·세이브", () => {
+  // 코어/게임 패리티: 종 표·위험도·스폰 계획·행동·전리품·기록 정리
+  assert.deepEqual(wildlifeMod.SPECIES, coreWildlife.SPECIES, "종 표 패리티");
+  const rngSeq = (seed) => () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (const terrain of ["plain", "mountain", "water", "jungle", "snow", "desert"])
+    for (const tier of [0, 1, 2, 3]) {
+      assert.deepEqual(wildlifeMod.planSpawn(terrain, tier, rngSeq(99)),
+        coreWildlife.planSpawn(terrain, tier, rngSeq(99)),
+        `스폰 계획 패리티 ${terrain}/${tier}`);
+      assert.equal(wildlifeMod.dangerTier(terrain, tier * 300, tier * 900),
+        coreWildlife.dangerTier(terrain, tier * 300, tier * 900));
+    }
+  for (const sense of [
+    { behavior: "flee", speciesId: "deer", hpFrac: 1, dist: 5, detect: 15, aggro: 0, provoked: false, packAlive: 2 },
+    { behavior: "counter", speciesId: "bear", hpFrac: 0.1, dist: 5, detect: 13, aggro: 13, provoked: true, packAlive: 1 },
+    { behavior: "pack", speciesId: "wolf", hpFrac: 1, dist: 10, detect: 17, aggro: 0, provoked: false, packAlive: 4 },
+    { behavior: "pack", speciesId: "wolf", hpFrac: 1, dist: 10, detect: 17, aggro: 0, provoked: true, packAlive: 1 },
+  ]) assert.equal(wildlifeMod.animalDecision(sense),
+    coreWildlife.animalDecision(sense), "행동 판정 패리티");
+  for (const id of ["rabbit", "deer", "wolf", "bear", "tiger", "snow_bear"])
+    assert.deepEqual(wildlifeMod.animalLoot(id, [0.7, 0.1, 0.1]),
+      coreWildlife.animalLoot(id, [0.7, 0.1, 0.1]), `전리품 패리티 ${id}`);
+  assert.deepEqual(wildlifeMod.sanitizeHunting(
+    { kills: { wolf: 2 }, harvested: 1, depleted: { "1,1": 99999 } }, 540),
+    coreWildlife.sanitizeHunting(
+      { kills: { wolf: 2 }, harvested: 1, depleted: { "1,1": 99999 } }, 540));
+
+  // 야외 진입: 짐승이 실제로 돌아다니기 시작한다 (거점 안에서는 없음)
+  loadLocation("hangzhou", "travel");
+  assert.equal(wildlifeMod.animals.length, 0, "거점 안에는 짐승 없음");
+  S.player.pos.set(0, 0, 132);
+  enterWilderness(0, 1);
+  assert.ok(S.wilderness, "야외 전환");
+  S.roadEvents = []; S.npcs = []; S.revenge = null; S.duel = null;
+  S.boatVoyage = null; S.ride = null; S.horse.mounted = false;
+  S.wilderness.eventAtMeters = 1e9; S.menuOpen = false;
+  S.hunting = wildlifeMod.emptyHunting();
+  S.player.hp = 100; S.player.downed = false; S.player.drunkUntil = 0;
+  S.player.injuryT = 0; S.player.armed = true; S.player.attackCd = 0;
+  wildlifeMod.clearAnimals();
+  for (let i = 0; i < 10; i++) step(1 / 30);
+  assert.ok(wildlifeMod.animals.length > 0,
+    `야외 짐승 스폰 ${wildlifeMod.animals.length}마리`);
+  assert.ok(wildlifeMod.animals.every((a) => a.group.parent === M.chunkGroup),
+    "짐승 메시가 야외 청크에 붙음");
+
+  // 도망: 사슴은 알아채면 달아난다
+  wildlifeMod.clearAnimals();
+  const deer = wildlifeMod.spawnPackAt(S.player.pos.x + 8, S.player.pos.z, "deer")[0];
+  assert.ok(deer, "사슴 스폰");
+  const deerDist0 = Math.hypot(deer.pos.x - S.player.pos.x, deer.pos.z - S.player.pos.z);
+  for (let i = 0; i < 60; i++) step(1 / 30);
+  const deerDist1 = Math.hypot(deer.pos.x - S.player.pos.x, deer.pos.z - S.player.pos.z);
+  assert.ok(deerDist1 > deerDist0 + 2, `사슴 도망 ${deerDist0.toFixed(1)} -> ${deerDist1.toFixed(1)}m`);
+
+  // 무리: 늑대를 치면 무리가 함께 덤벼 플레이어가 다친다
+  wildlifeMod.clearAnimals();
+  const wolves = wildlifeMod.spawnPackAt(
+    S.player.pos.x, S.player.pos.z + 6, "wolf");
+  assert.ok(wolves.length >= 2, `늑대 무리 ${wolves.length}마리`);
+  wolves[0].pos.set(S.player.pos.x, wolves[0].pos.y, S.player.pos.z + 1.6);
+  S.player.yaw = 0; S.player.attackCd = 0; S.player.hp = 100;
+  tryAttack();
+  assert.ok(wolves[0].provoked, "맞은 늑대 자극");
+  assert.ok(wolves.every((w) => w.provoked), "무리 전체 자극");
+  for (let i = 0; i < 150 && S.player.hp >= 100; i++) step(1 / 30);
+  assert.ok(S.player.hp < 100, `늑대 반격으로 피해 hp=${S.player.hp}`);
+  assert.ok(wolves.some((w) => w.mode === "chase"), "늑대 추격 모드");
+
+  // 반격 짐승 사냥 -> 사체 채집 -> 고기·가죽이 인벤토리/식사/판매로 연결
+  wildlifeMod.clearAnimals();
+  S.player.hp = 100; S.player.downed = false;
+  const boar = wildlifeMod.spawnPackAt(
+    S.player.pos.x, S.player.pos.z + 1.6, "boar")[0];
+  boar.hp = 5;
+  const meatBefore = economyMod.itemCount(S.inventory, "raw_meat");
+  S.player.yaw = 0; S.player.attackCd = 0;
+  tryAttack();
+  assert.ok(boar.dead, "멧돼지 사냥 성공");
+  assert.equal(wildlifeMod.hunting().kills.boar, 1, "사냥 기록");
+  const w = S.wilderness;
+  assert.ok(wildlifeMod.isDepleted(wildlifeMod.hunting(),
+    w.worldX0 + boar.pos.x, w.worldZ0 + boar.pos.z, S.gameMin),
+    "사냥한 일대 고갈 기록");
+  tryInteract();
+  assert.ok(economyMod.itemCount(S.inventory, "raw_meat") > meatBefore,
+    "사체에서 생고기 획득");
+  assert.equal(wildlifeMod.hunting().harvested, 1, "채집 기록");
+  assert.ok(!wildlifeMod.animals.includes(boar), "채집한 사체 제거");
+  // 생고기 식사: 체력·포만감
+  S.player.hp = 50; S.player.satietyUntil = 0;
+  assert.ok(economyMod.useConsumable("raw_meat"), "생고기 먹기");
+  assert.ok(S.player.hp > 50 && S.player.satietyUntil > S.gameMin,
+    "생고기 체력·포만감 효과");
+  // 가죽 판매가: 전문 상점(포목점)에서 팔리고 차익은 없다
+  const hide = economyMod.itemDefById("animal_hide");
+  assert.ok(hide && economyMod.shopBuys(hide, "cloth"), "포목점이 가죽 매입");
+  assert.ok(economyMod.sellPrice(hide, { shop: "cloth" }) <
+    economyMod.buyPrice(hide, { shop: "cloth", hubKind: "village" }),
+    "가죽 차익 없음");
+  assert.ok(economyMod.itemDefById("bear_pelt").price >
+    economyMod.itemDefById("animal_hide").price, "곰 가죽이 더 비싸다");
+
+  // 위험 지역: 남만 밀림 멀리에서는 위험도가 오르고 밀림 종이 나온다
+  const nanman = hubWorldPos("nanman");
+  w.worldX = nanman.x + 520; w.worldZ = nanman.z + 300;
+  w.worldX0 = w.worldX - S.player.pos.x; w.worldZ0 = w.worldZ - S.player.pos.z;
+  const danger = wildlifeMod.dangerHere(S.player.pos.x, S.player.pos.z);
+  assert.ok(danger.tier >= 2, `밀림 위험도 ${danger.tier} (${danger.terrain})`);
+  wildlifeMod.clearAnimals();
+  for (let i = 0; i < 10; i++) step(1 / 30);
+  assert.ok(wildlifeMod.animals.length > 0, "위험 지역에도 짐승 스폰");
+  assert.ok(wildlifeMod.animals.every((a) => a.def.terrains[danger.terrain]),
+    "스폰 종이 지형과 맞음");
+
+  // 세이브 왕복 + 구세이브(사냥 기록 없음) + 깨진 기록 복구
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.hunting.kills.boar, 1, "사냥 기록 세이브 포함");
+  saveMod.applySaveData(saved);
+  assert.equal(wildlifeMod.hunting().kills.boar, 1, "사냥 기록 이어하기 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.hunting;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구세이브 통과");
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(wildlifeMod.hunting(), wildlifeMod.emptyHunting(),
+    "구세이브는 빈 사냥 기록");
+  const broken = saveMod.loadSaveData(fakeStorage);
+  broken.hunting = { kills: "깨짐" };
+  assert.equal(saveMod.validateGameSave(broken).ok, false);
+  const repaired = saveMod.repairGameSave(broken);
+  assert.ok(repaired && saveMod.validateGameSave(repaired.data).ok,
+    "깨진 사냥 기록 복구");
+
+  // 상태 복원 (뒤 perf 체크에 영향 없게)
+  wildlifeMod.clearAnimals();
+  S.hunting = wildlifeMod.emptyHunting();
+  S.player.hp = 100; S.faction = "nangin"; S.player.standing = 15;
+  loadLocation("hangzhou", "travel");
+  assert.equal(wildlifeMod.animals.length, 0, "거점 복귀 후 짐승 정리");
+});
+
+
+check("NPC 메뉴 세계관 감사: 마차는 역참만, 직업별 메뉴 게이트·이름", () => {
+  assert.deepEqual(npcMenusMod.MENU_GATES, coreNpcMenus.MENU_GATES,
+    "메뉴 게이트 표 패리티");
+  for (const [id, npcInfo] of [
+    ["station_carriage", { name: "무림맹 제자", job: "martial", role: "martial" }],
+    ["station_carriage", { name: "역참지기", job: "station_keeper", role: "commoner" }],
+    ["treat", { name: "주민", job: "resident", role: "commoner" }],
+    ["duel", { name: "주민", job: "resident", role: "commoner" }],
+    ["sect_founding", { name: "정보상", job: "informant", role: "sapa" }],
+  ]) assert.equal(npcMenusMod.menuAllowed(id, npcInfo),
+    coreNpcMenus.menuAllowed(id, npcInfo), `게이트 패리티 ${id}`);
+  loadLocation("kaifeng", "travel");
+  S.started = true; S.menuOpen = false; S.duel = null; S.accusation = null;
+  const menuLabelsFor = (n) => {
+    for (const m of S.npcs)
+      if (m !== n && m.active && m.pos.distanceTo(n.pos) < 4) m.pos.x += 25;
+    S.player.pos.set(n.pos.x + 1.2, n.pos.y, n.pos.z);
+    S.player.downed = false;
+    tryInteract();
+    const labels = elements.get("menuBtns").children.map((b) => b.textContent);
+    S.menuOpen = false;
+    const overlay = elements.get("menuOverlay");
+    if (overlay) overlay.style.display = "none";
+    return labels;
+  };
+  // 무림맹 제자(ally_master/무인)에게는 마차·말 메뉴가 없어야 한다
+  const ally = S.npcs.find((n) => n.active && !n.dead &&
+    (n.job === "ally_master" || /무림맹/.test(n.name)));
+  assert.ok(ally, `개봉 무림맹 NPC ${ally && ally.name}`);
+  const allyLabels = menuLabelsFor(ally);
+  assert.ok(!allyLabels.some((l) => l.includes("마차")),
+    `무림맹 제자 메뉴에 마차 없음: ${allyLabels.join(" | ")}`);
+  assert.ok(!allyLabels.some((l) => l.includes("말 구매")),
+    "무림맹 제자 메뉴에 말 구매 없음");
+  // 역참지기에게는 마차 메뉴가 있어야 한다
+  const keeper = S.npcs.find((n) => n.active && !n.dead &&
+    n.job === "station_keeper");
+  assert.ok(keeper, "개봉 역참지기");
+  const keeperLabels = menuLabelsFor(keeper);
+  assert.ok(keeperLabels.some((l) => l.includes("역참 마차")),
+    `역참지기 메뉴에 마차: ${keeperLabels.join(" | ")}`);
+  // 주민에게는 상점·비무·치료 메뉴가 없어야 한다
+  const resident = S.npcs.find((n) => n.active && !n.dead &&
+    n.job === "resident" && n.role === "commoner");
+  assert.ok(resident, "개봉 주민");
+  const resLabels = menuLabelsFor(resident);
+  for (const banned of ["마차", "물건 사고팔기", "비무 신청", "치료받기", "검 벼리기"])
+    assert.ok(!resLabels.some((l) => l.includes(banned)),
+      `주민 메뉴에 ${banned} 없음: ${resLabels.join(" | ")}`);
+  // 간판 이름: 현대어 연락처가 레이아웃에 없어야 한다
+  const layout = hubLayoutOf("kaifeng");
+  assert.ok(!layout.elements.some((e) => (e.sign || "").includes("연락처")),
+    "연락처 간판 없음 (연락당으로 교체)");
+  assert.ok(layout.elements.some((e) => e.sign === "하오문 연락당"),
+    "하오문 연락당 간판");
+  loadLocation("hangzhou", "travel");
+});
+
+check("사파·마교 지정 스승: 고수 본인 전수·신용/대가/원한·서열/공헌·안내", () => {
+  // 코어/게임 패리티: 스승 표·자격·비용이 같은 규칙이다
+  assert.deepEqual(martialMod.SAPA_MASTER_TEACHERS, coreMartial.SAPA_MASTER_TEACHERS,
+    "사파 고수 스승 표 패리티");
+  const arts = martialMod.martialArtDefs();
+  const king = arts.find((a) => a.id === "poison_master_king");
+  const cheonma = arts.find((a) => a.id === "cheonma_qigong");
+  for (const [art, ctx] of [
+    [king, { sectId: "poison_master", rank: 2, credit: 39,
+      learned: { poison_master_bone: { xp: 0 } }, via: "teacher" }],
+    [cheonma, { sectId: "magyo", rank: 2, contribution: 90, magyoRank: 24,
+      learned: { hyeolma_art: { xp: 0 } }, via: "teacher" }],
+  ]) assert.deepEqual(martialMod.learnEligibility(art, ctx),
+    coreMartial.learnEligibility(art, ctx), `자격 패리티 ${art.id}`);
+  assert.equal(martialMod.teachCost(king, "sapa", false, 1, { ownSect: true, credit: 60 }),
+    coreMartial.teachCost(king, "sapa", false, 1, { ownSect: true, credit: 60 }),
+    "사파 전수비 패리티");
+
+  // 독왕 제자: 성도에 구양독 본인이 서 있고, 지부장은 문하 무공을 못 가르친다
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  assert.equal(mainMod.startNewGame("origin_poison_disciple"), true);
+  S.player.armed = true; S.player.downed = false; S.ledger = [];
+  const guyangdok = npc("poison_master_npc");
+  assert.ok(guyangdok && guyangdok.name === "독왕 구양독" && guyangdok.active,
+    "구양독 본인 스폰");
+  assert.ok(martialMod.teacherArtsHere(guyangdok)
+    .some((a) => a.id === "poison_master_king"), "구양독이 상승 전수");
+  const ally = npc("cd_ally_master");
+  assert.ok(ally && !martialMod.teacherArtsHere(ally)
+    .some((a) => a.id === "sapa_poison_palm"), "지부장은 독왕 문하 전수 불가");
+  const guide = martialMod.teacherMenuOptions(ally).map((o) => o.label);
+  assert.ok(guide.some((l) => l.includes("만독귀종") && l.includes("독왕 구양독")),
+    `지정 스승 안내: ${guide.join("|")}`);
+  // 신용 문턱: 39면 자격 없음, 40이면 전수 메뉴가 열린다
+  S.affiliation.contribution = 90;
+  S.martial.learned.poison_master_bone = { xp: 0, source: "teacher" };
+  S.player.credit = 39; S.player.gold = 1000;
+  delete S.inventory.spirit_herb;
+  let labels = martialMod.teacherMenuOptions(guyangdok).map((o) => o.label);
+  assert.ok(labels.some((l) => l.includes("만독귀종") && l.includes("자격 없음")),
+    `신용 부족 자격 없음: ${labels.join("|")}`);
+  S.player.credit = 40;
+  let opt = martialMod.teacherMenuOptions(guyangdok)
+    .find((o) => o.label.includes("만독귀종 전수받기"));
+  assert.ok(opt && opt.label.includes("영약초×1"), `물건 대가 표시: ${opt?.label}`);
+  opt.fn(); // 영약초가 없으면 전수되지 않는다
+  assert.ok(!martialMod.learnedEntry("poison_master_king"), "대가 없이는 전수 불가");
+  S.inventory.spirit_herb = 1;
+  const goldBefore = S.player.gold;
+  opt = martialMod.teacherMenuOptions(guyangdok)
+    .find((o) => o.label.includes("만독귀종 전수받기"));
+  opt.fn();
+  assert.ok(martialMod.learnedEntry("poison_master_king"), "대가 치르고 전수");
+  assert.equal(S.inventory.spirit_herb, undefined, "영약초 소모");
+  assert.ok(S.player.gold < goldBefore, "사파 전수비는 돈이 든다");
+  // 스승 원한 게이트: 원한이 있으면 중급 지도/전수 자격이 막힌다
+  delete S.martial.learned.poison_master_king;
+  S.ledger.push({ subject: "poison_master_npc", target: "player",
+    kind: "grudge", amount: 15, reason: "하네스", settled: false });
+  labels = martialMod.teacherMenuOptions(guyangdok).map((o) => o.label);
+  assert.ok(labels.some((l) => l.includes("만독귀종") && l.includes("자격 없음")),
+    "스승 원한이면 전수 거부");
+  S.ledger = [];
+
+  // 마교: 혈마공은 혈마당주만, 서열 17위 이상+공헌 30, 돈은 들지 않는다
+  assert.equal(mainMod.startNewGame("origin_magyo"), true);
+  S.player.armed = true; S.player.downed = false;
+  const bloodhall = npc("magyo_rank_bloodhall");
+  const supervisor = npc("magyo_hq_npc2");
+  assert.ok(bloodhall && supervisor, "본산 서열 NPC");
+  assert.ok(martialMod.teacherArtsHere(bloodhall)
+    .some((a) => a.id === "hyeolma_art"), "혈마당주가 혈마공 전수");
+  assert.ok(!martialMod.teacherArtsHere(supervisor)
+    .some((a) => a.id === "hyeolma_art"), "감독은 혈마공 전수 불가");
+  const magyoGuide = martialMod.teacherMenuOptions(supervisor).map((o) => o.label);
+  assert.ok(magyoGuide.some((l) => l.includes("혈마공") && l.includes("혈마당주")),
+    `마교 지정 스승 안내: ${magyoGuide.join("|")}`);
+  S.affiliation.contribution = 30; S.player.gold = 500;
+  magyoMod.magyoState().playerRank = 24;
+  labels = martialMod.teacherMenuOptions(bloodhall).map((o) => o.label);
+  assert.ok(labels.some((l) => l.includes("혈마공") && l.includes("자격 없음")),
+    `서열 부족 자격 없음: ${labels.join("|")}`);
+  magyoMod.magyoState().playerRank = 17;
+  opt = martialMod.teacherMenuOptions(bloodhall)
+    .find((o) => o.label.includes("혈마공 전수받기"));
+  assert.ok(opt && opt.label.includes("돈 없음"), `마교 전수 표시: ${opt?.label}`);
+  opt.fn();
+  assert.ok(martialMod.learnedEntry("hyeolma_art"), "서열·공헌으로 혈마공 전수");
+  assert.equal(S.player.gold, 500, "마교 자기 교 전수는 돈이 들지 않는다");
+  // 분타에서는 대표 무공 전수 대신 본산 지정 스승 안내가 닿는다
+  S.frontline = null;
+  loadLocation("magyo_outpost", "travel");
+  const outpostDisciple = npc("magyo_outpost_disciple");
+  assert.ok(outpostDisciple && !martialMod.teacherArtsHere(outpostDisciple)
+    .some((a) => a.id === "cheonma_qigong"), "분타 교도는 천마신공 전수 불가");
+  const outpostGuide = martialMod.teacherMenuOptions(outpostDisciple)
+    .map((o) => o.label);
+  assert.ok(outpostGuide.some((l) => l.includes("천마신공") && l.includes("마교 호법")),
+    `분타 안내: ${outpostGuide.join("|")}`);
+  // 나머지 고수 본인도 각 거점에 서서 자기 문하 무공을 전수한다
+  for (const [hub, npcId, artId] of [
+    ["suzhou", "dart_master_npc", "dart_master_rain"],
+    ["heukdo", "black_master_npc", "black_master_night"],
+    ["surochae", "river_master_npc", "river_master_dragon"],
+    ["inn_village", "sapa_master_npc", "master_nameless_art"],
+  ]) {
+    loadLocation(hub, "travel");
+    const master = npc(npcId);
+    assert.ok(master && master.active && !master.dead, `${hub} 스승 본인 스폰`);
+    assert.ok(martialMod.teacherArtsHere(master).some((a) => a.id === artId),
+      `${hub} 스승 상승 전수 목록`);
+  }
+  loadLocation("hangzhou", "travel");
+});
+
+check("테스트 진입: ?test=1 파라미터 파싱·기본 진입·세이브 보호", () => {
+  assert.equal(mainMod.parseTestParams(""), null, "파라미터 없으면 일반 시작");
+  assert.equal(mainMod.parseTestParams("?origin=origin_magyo"), null,
+    "test=1 없으면 시작 화면 유지");
+  const def = mainMod.parseTestParams("?test=1");
+  assert.equal(def.origin, "origin_nangin_hangzhou", "기본 캐릭터는 항주 낭인");
+  assert.equal(def.hub, null);
+  const full = mainMod.parseTestParams(
+    "?test=1&origin=origin_magyo&hub=magyo_hq&x=0&z=67&yaw=90&time=18:30&weather=rain&freeze=1");
+  assert.deepEqual(full, { origin: "origin_magyo", hub: "magyo_hq", x: 0, z: 67,
+    yawDeg: 90, gameMin: 18 * 60 + 30, weather: "rain", freeze: true });
+  assert.equal(mainMod.parseTestParams("?test=1&weather=없는날씨").weather, null,
+    "모르는 날씨는 자동 날씨로");
+  assert.equal(mainMod.parseTestParams("?test=1&time=7.5").gameMin, 450);
+  // 실제 진입: 시작 화면 없이 장면에 서고, 세이브는 쓰지 않는다
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(mainMod.startTestEntry(full), true);
+  assert.equal(S.started, true);
+  assert.equal(S.locationId, "magyo_hq");
+  assert.equal(S.player.pos.z, 67);
+  assert.equal(S.gameMin, 18 * 60 + 30);
+  assert.equal(S.timeScale, 0, "freeze는 시간 정지");
+  assert.equal(elements.get("startOverlay").style.display, "none",
+    "시작 화면이 닫혀 있다");
+  assert.equal(saveMod.saveGame(fakeStorage), false, "테스트 모드는 세이브를 쓰지 않는다");
+  assert.equal(store.size, 0, "기존 세이브를 덮지 않는다");
+  // 정리: 일반 상태로 되돌린다
+  S.testMode = false; S.timeScale = 6;
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  S.faction = "nangin"; S.player.standing = 15; S.gameMin = 600;
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  loadLocation("hangzhou", "travel");
+});
+
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
   loadLocation("hangzhou", "travel");

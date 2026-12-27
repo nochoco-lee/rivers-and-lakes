@@ -186,7 +186,7 @@ function buildSect(cfg) {
   hall(-32, -24, 12, 8, 4.2, OUTER_Y, "객전", "house", O);
   owner("host", "지객 제자", -32, -24, 8, OUTER_Y, "martial", "martial", O,
     "손님은 객전에서 쉬시오. 핵심 구역은 본문 제자만 들어가오.");
-  hall(32, -24, 11, 8, 4, OUTER_Y, "사문 식당", "restaurant", O);
+  hall(32, -24, 11, 8, 4, OUTER_Y, "제자 식당", "restaurant", O);
   owner("cook", "식당 담당", 32, -24, 8, OUTER_Y, "commoner", "waiter", O,
     "제자 식사는 여기서 하오. 손님도 허락이 있으면 드시오.");
   hall(-32, -6, 12, 7, 3.8, OUTER_Y, "외문제자 숙소", "house", O);

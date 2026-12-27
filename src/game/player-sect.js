@@ -5,13 +5,13 @@
 // 거점 데이터(geography/hub-layouts)는 건드리지 않는다. 거처는 기존 거점
 // 건물(간판·시설·좌표 참조) 매입/임대 또는 야외 거처(월드 좌표)로 기록하고,
 // 상호작용은 그 건물/좌표 근처에서 메뉴로 연다.
-import { S, effMaxHp } from "./state.js?v=202612272350";
-import { toast } from "./ui.js?v=202612272350";
-import { WORLD_LOCATIONS, hubArrivalRadius, hubWorldPos, sectDefs } from "./data.js?v=202612272350";
-import { affiliation } from "./sects.js?v=202612272350";
-import { addItem, inventoryEntries, itemDefById, removeItem } from "./economy.js?v=202612272350";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612272350";
-import { playSfx } from "./audio.js?v=202612272350";
+import { S, effMaxHp } from "./state.js?v=202612272359";
+import { toast } from "./ui.js?v=202612272359";
+import { WORLD_LOCATIONS, hubArrivalRadius, hubWorldPos, sectDefs } from "./data.js?v=202612272359";
+import { affiliation } from "./sects.js?v=202612272359";
+import { addItem, inventoryEntries, itemDefById, removeItem } from "./economy.js?v=202612272359";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612272359";
+import { playSfx } from "./audio.js?v=202612272359";
 
 // ---------- 코어 미러 (src/core/player-sect.ts와 같은 규칙) ----------
 export const FOUNDING_FEE = 50;
@@ -445,7 +445,7 @@ export function updatePlayerSect() {
 
 // ---------- 메뉴 ----------
 const SUGGESTED_NAMES = ["청운문", "백호파", "무영회", "천검문"];
-const FOUNDING_NPC_JOBS = new Set(["innkeeper", "officer", "informant", "station_keeper"]);
+const FOUNDING_NPC_JOBS = new Set(["innkeeper", "officer", "clerk"]); // 개파 신고 창구 (npc-menus sect_founding)
 
 /** 거처 후보 건물: 지금 거점의 민가·창고·무관 중 가까운 순. */
 function residenceCandidates() {

@@ -1,14 +1,14 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612272350";
-import { M, S } from "./state.js?v=202612272350";
-import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612272350";
-import { AssetManager } from "./assets.js?v=202612272350";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612272350";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612272350";
-import { buildInnVillage } from "./hub.js?v=202612272350";
-import { assignSchedules } from "./schedule.js?v=202612272350";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612272350";
+import { hubLayoutOf } from "./data.js?v=202612272359";
+import { M, S } from "./state.js?v=202612272359";
+import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612272359";
+import { AssetManager } from "./assets.js?v=202612272359";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612272359";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612272359";
+import { buildInnVillage } from "./hub.js?v=202612272359";
+import { assignSchedules } from "./schedule.js?v=202612272359";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612272359";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -236,7 +236,7 @@ export function buildLayoutElement(el, loc) {
     case "terrace": { // 산악 테라스: 플랫폼 + 절벽 측면 충돌
       const h = el.h || 3;
       box(el.w || 34, h, el.d || 6, el.color ?? 0x8a8a90, el.x, h / 2, el.z, M.chunkGroup, "stone").castShadow = false;
-      box(el.w || 34, 0.18, el.d || 6, 0x7fae56, el.x, h + 0.05, el.z, M.chunkGroup, "ground").castShadow = false;
+      box(el.w || 34, 0.18, el.d || 6, el.topColor ?? 0x7fae56, el.x, h + 0.05, el.z, M.chunkGroup, "ground").castShadow = false;
       addPlatform(el.x, el.z, el.w || 34, el.d || 6, h + 0.14);
       addCollider(el.x, el.z, el.w || 34, el.d || 6, h + 0.14);
       break;
@@ -398,14 +398,17 @@ export function scatterGroundDetail(layout) {
     for (let i = 0; i < n; i++) {
       const t = (rnd() - 0.5) * len, side = rnd() < 0.5 ? -1 : 1;
       const edge = side * (wid / 2 + 0.25 + rnd() * 0.9);
-      tufts.push(alongX ? [road.x + t, road.z + edge] : [road.x + edge, road.z + t]);
+      tufts.push(alongX ? [road.x + t, road.z + edge, road.y || 0]
+        : [road.x + edge, road.z + t, road.y || 0]);
       if (rnd() < 0.55) { // 길 위 낙엽
         const lt = (rnd() - 0.5) * len, lo = (rnd() - 0.5) * wid * 0.85;
-        leaves.push(alongX ? [road.x + lt, road.z + lo] : [road.x + lo, road.z + lt]);
+        leaves.push(alongX ? [road.x + lt, road.z + lo, road.y || 0]
+          : [road.x + lo, road.z + lt, road.y || 0]);
       }
       if (rnd() < 0.05) { // 물웅덩이 (드물게)
         const pt = (rnd() - 0.5) * len, po = (rnd() - 0.5) * wid * 0.6;
-        puddles.push(alongX ? [road.x + pt, road.z + po] : [road.x + po, road.z + pt]);
+        puddles.push(alongX ? [road.x + pt, road.z + po, road.y || 0]
+          : [road.x + po, road.z + pt, road.y || 0]);
       }
     }
   }
@@ -417,24 +420,24 @@ export function scatterGroundDetail(layout) {
   const addInstanced = (geo, material, pts, place) => {
     if (!pts.length) return;
     const inst = new THREE.InstancedMesh(geo, material, pts.length);
-    pts.forEach(([x, z], i) => { place(x, z, i); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
+    pts.forEach(([x, z, y], i) => { place(x, z, i, y || 0); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
     inst.instanceMatrix.needsUpdate = true;
     inst.receiveShadow = true;
     M.chunkGroup.add(inst);
   };
-  addInstanced(tuftGeometry(), tuftMaterial(0x6fa84e), verge, (x, z) => {
-    dummy.position.set(x, 0.02, z);
+  addInstanced(tuftGeometry(), tuftMaterial(0x6fa84e), verge, (x, z, i, y) => {
+    dummy.position.set(x, y + 0.02, z);
     dummy.rotation.set(0, rnd() * 6.28, 0);
     const sc = 0.65 + rnd() * 0.55; dummy.scale.set(sc, sc * (0.75 + rnd() * 0.45), sc);
   });
   addInstanced(new THREE.CircleGeometry(0.22, 6),
-    new THREE.MeshPhongMaterial({ color: 0xc88a4a }), leaves, (x, z, i) => {
-      dummy.position.set(x, 0.085, z);
+    new THREE.MeshPhongMaterial({ color: 0xc88a4a }), leaves, (x, z, i, y) => {
+      dummy.position.set(x, y + 0.085, z);
       dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
       const sc = 0.7 + rnd() * 1.1; dummy.scale.set(sc, sc * 0.7, 1);
     });
-  addInstanced(new THREE.CircleGeometry(0.85, 14), waterMat(0x9ac4dc), puddles, (x, z) => {
-    dummy.position.set(x, 0.075, z);
+  addInstanced(new THREE.CircleGeometry(0.85, 14), waterMat(0x9ac4dc), puddles, (x, z, i, y) => {
+    dummy.position.set(x, y + 0.075, z);
     dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
     dummy.scale.set(1 + rnd() * 0.9, 0.62 + rnd() * 0.5, 1);
   });

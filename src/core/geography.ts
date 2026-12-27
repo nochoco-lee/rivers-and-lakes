@@ -1062,6 +1062,9 @@ export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
   // 외곽+핵심 구역 128x166m. 마을 외곽에서 전환해 산문으로 걸어 오른다.
   shaolin: 88, wudang: 88, huashan: 88, emei: 88, kunlun: 88,
   kongtong: 88, qingcheng: 88, diancang: 88,
+  // 마교 본산 확장 (2026-12-27, A8): 문파 거점과 같은 128x166m.
+  // 이웃 혈운관까지 약 1,172m라 도착 반경이 겹치지 않는다.
+  magyo_hq: 88,
   // 마교 접경 거점 (2026-12-27): 레이아웃 104x84m, 외곽에서 전환한다.
   // 이웃 거점 중심 간격 742m 이상이라 도착 반경이 겹치지 않는다.
   magyo_outpost: 62, border_market: 62,

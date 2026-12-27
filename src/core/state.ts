@@ -7,6 +7,7 @@ import { emptyAffiliation, sanitizeAffiliation } from "./sects.ts";
 import { emptyBounty, sanitizeBounty } from "./crime.ts";
 import { sanitizeOwnedHorse } from "./horse.ts";
 import { emptyFrontline, sanitizeFrontline } from "./frontline.ts";
+import { emptyHunting, sanitizeHunting } from "./wildlife.ts";
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -74,6 +75,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
     accusation: null,
     bounty: emptyBounty(),
     frontline: emptyFrontline(START_GAME_MINUTES),
+    hunting: emptyHunting(),
     nextEventSeq: 1,
   };
 }
@@ -123,6 +125,7 @@ export function deserialize(json: string): WorldState {
   w.wildernessTravelMeters ??= 0;
   w.bounty = sanitizeBounty(w.bounty); // 구 세이브: 현상금 없음
   w.frontline = sanitizeFrontline(w.frontline, w.gameMinutes); // 구 세이브: 기본 전선
+  w.hunting = sanitizeHunting(w.hunting, w.gameMinutes); // 구 세이브: 사냥 기록 없음
   return w;
 }
 

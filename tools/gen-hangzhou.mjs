@@ -123,7 +123,7 @@ reserve(0, 18, 26, 16);     // 시전 광장 (노점·사건 무대)
 hall("홍련기루", "gisaeng", -114, -30, 12, 8, 4.2, E, "alley", 0x6a4a52, 0x8a2a3a);
 hall("흑호도박장", "gambling", -114, 2, 11, 8, 3.8, E, "alley", 0x5e4a52, 0x3d2f3a);
 hall("암시장", "blackmarket", -80, -30, 11, 8, 3.6, W, "alley", 0x655040, 0x3a2f3a);
-hall("하오문 연락처", "info", -80, 34, 9, 7, 3.5, W, "alley", 0x5a4a5e, 0x2f2a3a);
+hall("하오문 연락당", "info", -80, 34, 9, 7, 3.5, W, "alley", 0x5a4a5e, 0x2f2a3a);
 hall("흑도전당포", "pawn", -114, 34, 9, 7, 3.5, E, "alley", 0x65584a, 0x3a3230);
 hall("야광주막", "inn", -80, 2, 10, 7, 3.6, W, "alley", 0x6a5548, 0x4a2f3a);
 hall("독초약방", "pharmacy", -114, 66, 9, 7, 3.5, E, "alley", 0x4e5a4a, 0x2f3a2f);

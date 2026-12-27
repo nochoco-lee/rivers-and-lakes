@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "무공 정의. 형식·검증은 src/core/martial.ts validateMartialArts, 설계는 docs/martial-growth.md. direction=대인duel/광역area/경공lightness/방어defense/독암기hidden, origin=sect문파/jianghu강호/fortune기연. 문파 무공은 sect+sectStage(입문intro/중급mid/상승advanced)+requiredRank+prereq로 성장 경로가 정해지고 소속·전수 허락 없이 비급으로 익히면 훔쳐 배운 것으로 기록된다. bonusPerStage=위력, balance.speed=공격 속도, balance.energyCost=경공 소모, balance.learnDifficulty=습득 난이도 1~5.",
+  "note": "무공 정의. 형식·검증은 src/core/martial.ts validateMartialArts, 설계는 docs/martial-growth.md. direction=대인duel/광역area/경공lightness/방어defense/독암기hidden, origin=sect문파/jianghu강호/fortune기연. 문파 무공은 sect+sectStage(입문intro/중급mid/상승advanced)+requiredRank+prereq로 성장 경로가 정해지고 소속·전수 허락 없이 비급으로 익히면 훔쳐 배운 것으로 기록된다. bonusPerStage=위력, balance.speed=공격 속도, balance.energyCost=경공 소모, balance.learnDifficulty=습득 난이도 1~5. 지정 스승: 문파 무공은 teacherNpcId 한 명만 전수한다(정파=공헌 requiredContribution, 사파=신용 requiredCredit+전수비·상승은 teachItemId 대가, 마교=공헌+서열 requiredMagyoRank 이하).",
   "arts": [
     {
       "id": "basic_fist",
@@ -567,7 +567,12 @@
       },
       "sect": "poison_master",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredCredit": 10,
+      "teacherNpcId": "poison_master_npc",
+      "teacherName": "독왕 구양독",
+      "teacherPlace": "성도 뒷골목 독초약방 앞",
+      "specialTeacher": false
     },
     {
       "id": "sapa_yin_wind_palm",
@@ -956,7 +961,12 @@
       },
       "sect": "black_master",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredCredit": 10,
+      "teacherNpcId": "black_master_npc",
+      "teacherName": "흑도 거두 마삼도",
+      "teacherPlace": "흑도 뒷골목 서쪽 거리",
+      "specialTeacher": false
     },
     {
       "id": "heukdo_night_step",
@@ -981,7 +991,12 @@
       "sect": "heukdo",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "heukdo_intro_blade"
+      "prereq": "heukdo_intro_blade",
+      "requiredCredit": 25,
+      "teacherNpcId": "heukdo_npc2",
+      "teacherName": "도박장 문지기",
+      "teacherPlace": "흑도 뒷골목 도박장 앞",
+      "specialTeacher": false
     },
     {
       "id": "heukdo_blood_palm",
@@ -1006,7 +1021,14 @@
       "sect": "heukdo",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "heukdo_night_step"
+      "prereq": "heukdo_night_step",
+      "requiredCredit": 40,
+      "teachItemId": "jade_token",
+      "teachItemCount": 1,
+      "teacherNpcId": "heukdo_npc3",
+      "teacherName": "암시장 상인",
+      "teacherPlace": "흑도 뒷골목 암시장",
+      "specialTeacher": true
     },
     {
       "id": "huashan_wildgoose_sword",
@@ -1287,7 +1309,13 @@
       },
       "sect": "magyo",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredContribution": 0,
+      "requiredMagyoRank": 24,
+      "teacherNpcId": "magyo_hq_npc3",
+      "teacherName": "교도",
+      "teacherPlace": "천마신교 본산",
+      "specialTeacher": false
     },
     {
       "id": "hyeolma_art",
@@ -1312,7 +1340,13 @@
       "sect": "magyo",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "magyo_blood_step"
+      "prereq": "magyo_blood_step",
+      "requiredContribution": 30,
+      "requiredMagyoRank": 17,
+      "teacherNpcId": "magyo_rank_bloodhall",
+      "teacherName": "혈마당주",
+      "teacherPlace": "천마신교 본산 연무장",
+      "specialTeacher": false
     },
     {
       "id": "cheonma_qigong",
@@ -1338,7 +1372,13 @@
       "sect": "magyo",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "hyeolma_art"
+      "prereq": "hyeolma_art",
+      "requiredContribution": 90,
+      "requiredMagyoRank": 11,
+      "teacherNpcId": "magyo_hq_npc1",
+      "teacherName": "마교 호법",
+      "teacherPlace": "천마신교 본산 연무장",
+      "specialTeacher": true
     },
     {
       "id": "nokrim_blade",
@@ -1362,7 +1402,12 @@
       },
       "sect": "nokrim",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredCredit": 10,
+      "teacherNpcId": "nokrim_npc2",
+      "teacherName": "산채 졸개",
+      "teacherPlace": "녹림 산채",
+      "specialTeacher": false
     },
     {
       "id": "nokrim_iron_body",
@@ -1387,7 +1432,12 @@
       "sect": "nokrim",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "nokrim_blade"
+      "prereq": "nokrim_blade",
+      "requiredCredit": 25,
+      "teacherNpcId": "nokrim_npc3",
+      "teacherName": "망보기",
+      "teacherPlace": "녹림 산채",
+      "specialTeacher": false
     },
     {
       "id": "nokrim_mountain_blade",
@@ -1412,7 +1462,14 @@
       "sect": "nokrim",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "nokrim_iron_body"
+      "prereq": "nokrim_iron_body",
+      "requiredCredit": 40,
+      "teachItemId": "wine_bottle",
+      "teachItemCount": 2,
+      "teacherNpcId": "nokrim_npc1",
+      "teacherName": "녹림 채주",
+      "teacherPlace": "녹림 산채 채주 막사 앞",
+      "specialTeacher": true
     },
     {
       "id": "qingcheng_pine_sword",
@@ -1522,7 +1579,12 @@
       },
       "sect": "sapa_master",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredCredit": 10,
+      "teacherNpcId": "sapa_master_npc",
+      "teacherName": "무명객",
+      "teacherPlace": "객잔 마을 동쪽 골목",
+      "specialTeacher": false
     },
     {
       "id": "master_wander_sword",
@@ -1547,7 +1609,12 @@
       "sect": "sapa_master",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "master_basic_palm"
+      "prereq": "master_basic_palm",
+      "requiredCredit": 25,
+      "teacherNpcId": "sapa_master_npc",
+      "teacherName": "무명객",
+      "teacherPlace": "객잔 마을 동쪽 골목",
+      "specialTeacher": false
     },
     {
       "id": "master_nameless_art",
@@ -1572,7 +1639,14 @@
       "sect": "sapa_master",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "master_wander_sword"
+      "prereq": "master_wander_sword",
+      "requiredCredit": 40,
+      "teachItemId": "book",
+      "teachItemCount": 1,
+      "teacherNpcId": "sapa_master_npc",
+      "teacherName": "무명객",
+      "teacherPlace": "객잔 마을 동쪽 골목",
+      "specialTeacher": true
     },
     {
       "id": "shaolin_hong_fist",
@@ -1682,7 +1756,12 @@
       },
       "sect": "river_master",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredCredit": 10,
+      "teacherNpcId": "river_master_npc",
+      "teacherName": "수적 두목 강표",
+      "teacherPlace": "수로채 나루터 부두 끝",
+      "specialTeacher": false
     },
     {
       "id": "surochae_wave_step",
@@ -1707,7 +1786,12 @@
       "sect": "surochae",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "surochae_intro_blade"
+      "prereq": "surochae_intro_blade",
+      "requiredCredit": 25,
+      "teacherNpcId": "surochae_npc2",
+      "teacherName": "뱃사공",
+      "teacherPlace": "수로채 나루터 부두",
+      "specialTeacher": false
     },
     {
       "id": "surochae_surge_palm",
@@ -1732,7 +1816,14 @@
       "sect": "surochae",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "surochae_wave_step"
+      "prereq": "surochae_wave_step",
+      "requiredCredit": 40,
+      "teachItemId": "silk_bolt",
+      "teachItemCount": 1,
+      "teacherNpcId": "surochae_npc1",
+      "teacherName": "수로채 두목",
+      "teacherPlace": "수로채 나루터 부두",
+      "specialTeacher": true
     },
     {
       "id": "wudang_cotton_palm",
@@ -1866,7 +1957,12 @@
       },
       "sect": "dart_master",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredCredit": 10,
+      "teacherNpcId": "dart_master_npc",
+      "teacherName": "비수객 유엽",
+      "teacherPlace": "소주 뒷골목 암시장 앞",
+      "specialTeacher": false
     },
     {
       "id": "poison_master_bone",
@@ -1891,7 +1987,12 @@
       "sect": "poison_master",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "sapa_poison_palm"
+      "prereq": "sapa_poison_palm",
+      "requiredCredit": 25,
+      "teacherNpcId": "poison_master_npc",
+      "teacherName": "독왕 구양독",
+      "teacherPlace": "성도 뒷골목 독초약방 앞",
+      "specialTeacher": false
     },
     {
       "id": "poison_master_king",
@@ -1916,7 +2017,14 @@
       "sect": "poison_master",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "poison_master_bone"
+      "prereq": "poison_master_bone",
+      "requiredCredit": 40,
+      "teachItemId": "spirit_herb",
+      "teachItemCount": 1,
+      "teacherNpcId": "poison_master_npc",
+      "teacherName": "독왕 구양독",
+      "teacherPlace": "성도 뒷골목 독초약방 앞",
+      "specialTeacher": true
     },
     {
       "id": "dart_master_leaf",
@@ -1941,7 +2049,12 @@
       "sect": "dart_master",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "sapa_smoke_dart"
+      "prereq": "sapa_smoke_dart",
+      "requiredCredit": 25,
+      "teacherNpcId": "dart_master_npc",
+      "teacherName": "비수객 유엽",
+      "teacherPlace": "소주 뒷골목 암시장 앞",
+      "specialTeacher": false
     },
     {
       "id": "dart_master_rain",
@@ -1966,7 +2079,14 @@
       "sect": "dart_master",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "dart_master_leaf"
+      "prereq": "dart_master_leaf",
+      "requiredCredit": 40,
+      "teachItemId": "throwing_knife",
+      "teachItemCount": 5,
+      "teacherNpcId": "dart_master_npc",
+      "teacherName": "비수객 유엽",
+      "teacherPlace": "소주 뒷골목 암시장 앞",
+      "specialTeacher": true
     },
     {
       "id": "black_master_three_cuts",
@@ -1991,7 +2111,12 @@
       "sect": "black_master",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "heukdo_dagger"
+      "prereq": "heukdo_dagger",
+      "requiredCredit": 25,
+      "teacherNpcId": "black_master_npc",
+      "teacherName": "흑도 거두 마삼도",
+      "teacherPlace": "흑도 뒷골목 서쪽 거리",
+      "specialTeacher": false
     },
     {
       "id": "black_master_night",
@@ -2016,7 +2141,14 @@
       "sect": "black_master",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "black_master_three_cuts"
+      "prereq": "black_master_three_cuts",
+      "requiredCredit": 40,
+      "teachItemId": "smoke_bomb",
+      "teachItemCount": 2,
+      "teacherNpcId": "black_master_npc",
+      "teacherName": "흑도 거두 마삼도",
+      "teacherPlace": "흑도 뒷골목 서쪽 거리",
+      "specialTeacher": true
     },
     {
       "id": "river_master_tide",
@@ -2041,7 +2173,12 @@
       "sect": "river_master",
       "sectStage": "mid",
       "requiredRank": 1,
-      "prereq": "surochae_wave_blade"
+      "prereq": "surochae_wave_blade",
+      "requiredCredit": 25,
+      "teacherNpcId": "river_master_npc",
+      "teacherName": "수적 두목 강표",
+      "teacherPlace": "수로채 나루터 부두 끝",
+      "specialTeacher": false
     },
     {
       "id": "river_master_dragon",
@@ -2066,7 +2203,14 @@
       "sect": "river_master",
       "sectStage": "advanced",
       "requiredRank": 2,
-      "prereq": "river_master_tide"
+      "prereq": "river_master_tide",
+      "requiredCredit": 40,
+      "teachItemId": "animal_hide",
+      "teachItemCount": 2,
+      "teacherNpcId": "river_master_npc",
+      "teacherName": "수적 두목 강표",
+      "teacherPlace": "수로채 나루터 부두 끝",
+      "specialTeacher": true
     },
     {
       "id": "heukdo_intro_blade",
@@ -2090,7 +2234,12 @@
       },
       "sect": "heukdo",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredCredit": 10,
+      "teacherNpcId": "heukdo_npc1",
+      "teacherName": "흑도 왈패",
+      "teacherPlace": "흑도 뒷골목",
+      "specialTeacher": false
     },
     {
       "id": "surochae_intro_blade",
@@ -2114,7 +2263,12 @@
       },
       "sect": "surochae",
       "sectStage": "intro",
-      "requiredRank": 0
+      "requiredRank": 0,
+      "requiredCredit": 10,
+      "teacherNpcId": "surochae_npc3",
+      "teacherName": "짐꾼",
+      "teacherPlace": "수로채 나루터",
+      "specialTeacher": false
     }
   ]
 }

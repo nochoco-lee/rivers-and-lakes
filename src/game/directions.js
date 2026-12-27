@@ -2,12 +2,12 @@
 // 거점 안에서 역참 방향을 상시 표시하지 않는다. NPC에게 물어보면 각자
 // 성격·직업·구역에 따라 다른 방식으로 알려준다. 답변 후에는 NPC가 가리키는
 // 방향 힌트가 잠시만(10초) 화면 가장자리에 뜬다 — 상시 마커가 아니다.
-import { hubLayoutOf } from "./data.js?v=202612272350";
-import { M, S } from "./state.js?v=202612272350";
-import { inferNpcJob } from "./rules.js?v=202612272350";
-import { locationById } from "./map.js?v=202612272350";
-import { toast } from "./ui.js?v=202612272350";
-import { activeCityQuests, currentStageOf } from "./quests.js?v=202612272350";
+import { hubLayoutOf } from "./data.js?v=202612272359";
+import { M, S } from "./state.js?v=202612272359";
+import { inferNpcJob } from "./rules.js?v=202612272359";
+import { locationById } from "./map.js?v=202612272359";
+import { toast } from "./ui.js?v=202612272359";
+import { activeCityQuests, currentStageOf } from "./quests.js?v=202612272359";
 
 // ---------- 코어 미러 (directions.ts와 같은 알고리즘) ----------
 export function bearingName(dx, dz) {
@@ -210,6 +210,15 @@ export function npcDirectionInfo(n) {
  */
 export function questTargetPlace() {
   if (S.wilderness) return null;
+  // 주이야기 인물(★)이 이 거점에 서 있으면 맨 먼저 물어볼 수 있다.
+  // 상시 마커는 두지 않는 설계라, 못 찾으면 길 묻기로 닿게 한다.
+  const storyNpcs = S.npcs.filter((x) => x.job === "story" && x.active && !x.dead);
+  if (storyNpcs.length) {
+    const n = storyNpcs.sort((a, b) =>
+      a.pos.distanceTo(S.player.pos) - b.pos.distanceTo(S.player.pos))[0];
+    return { id: `story:${n.id}`, name: `${n.name} (주이야기)`,
+      x: n.pos.x, z: n.pos.z, facility: null, quest: true };
+  }
   for (const { def, prog } of activeCityQuests()) {
     const st = currentStageOf(def, prog);
     if (!st) continue;

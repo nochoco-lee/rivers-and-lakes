@@ -100,6 +100,8 @@ export interface GameSaveData {
   playerSect?: unknown;
   /** 접경 전선 상태 (core/frontline.ts FrontState). 구버전에는 없을 수 있다. */
   frontline?: unknown;
+  /** 산짐승 사냥 기록 (core/wildlife.ts HuntingState). 구버전에는 없을 수 있다. */
+  hunting?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -351,6 +353,19 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push("frontline.log가 배열이 아니다");
     }
   }
+  // 사냥 기록은 구버전 세이브에 없을 수 있다 (wildlife sanitizeHunting).
+  const hunting = (data as Record<string, unknown>).hunting;
+  if (hunting !== undefined && hunting !== null) {
+    if (!isObj(hunting)) errors.push("hunting이 객체가 아니다");
+    else {
+      if (hunting.kills !== undefined && !isObj(hunting.kills))
+        errors.push("hunting.kills가 객체가 아니다");
+      if (hunting.harvested !== undefined && !isNum(hunting.harvested))
+        errors.push("hunting.harvested가 숫자가 아니다");
+      if (hunting.depleted !== undefined && !isObj(hunting.depleted))
+        errors.push("hunting.depleted가 객체가 아니다");
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -523,6 +538,10 @@ export function repairGameSave(data: unknown):
   }
   if (d.lootDrops !== undefined && !Array.isArray(d.lootDrops))
     fix("lootDrops", () => { d.lootDrops = []; });
+  dropIf("hunting", (v) => v !== null && (!isObj(v) ||
+    (v.kills !== undefined && !isObj(v.kills)) ||
+    (v.harvested !== undefined && !isNum(v.harvested)) ||
+    (v.depleted !== undefined && !isObj(v.depleted))));
   return validateGameSave(d).ok ? { data: d, repairs } : null;
 }
 

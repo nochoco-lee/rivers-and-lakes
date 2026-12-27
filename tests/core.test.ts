@@ -2390,7 +2390,10 @@ test("무공: 스승 매칭과 전수 비용 (원수 진영 거부)", async () =
   // 문파 본거지 무인 / 마교 본산 무인 / 사파 본거지
   assert.ok(ids(teacherArtsForNpc({ role: "martial" }, arts,
     { hubKind: "sect", hubFaction: "jeongpa" })).includes("jaha_qigong"));
-  assert.ok(ids(teacherArtsForNpc({ role: "martial" }, arts,
+  // 마교 문파 무공은 지정 스승만 (혈마공=혈마당주, 감독·일반 교도는 불가)
+  assert.ok(ids(teacherArtsForNpc({ id: "magyo_rank_bloodhall", role: "martial" }, arts,
+    { hubKind: "magyo", hubFaction: "magyo" })).includes("hyeolma_art"));
+  assert.ok(!ids(teacherArtsForNpc({ id: "magyo_hq_npc2", role: "martial" }, arts,
     { hubKind: "magyo", hubFaction: "magyo" })).includes("hyeolma_art"));
   assert.ok(ids(teacherArtsForNpc({ role: "sapa" }, arts,
     { hubKind: "sapa", hubFaction: "sapa" })).includes("nakyeong_palm"));
@@ -2662,6 +2665,115 @@ test("무공 자격: 소속·지위·하위 단계·전수 허락·훔쳐 배우
   assert.deepEqual(cleaned.permissions, [intro.id]);
   // 구버전 세이브(permissions 없음) 호환
   assert.deepEqual(sanitizeMartial({ learned: {}, focus: null }).permissions, []);
+});
+
+test("사파·마교 지정 스승: 신용·대가·원한 / 서열·공헌 게이트", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { validateMartialArts, teacherArtsForNpc, teachCost, learnEligibility,
+    permissionEligibility, SAPA_MASTER_TEACHERS } =
+    await import("../src/core/martial.ts");
+  const data = JSON.parse(readFileSync(
+    new URL("../data/martial-arts.json", import.meta.url), "utf8"));
+  const arts = data.arts;
+  const byId = (id: string) => arts.find((a: { id: string }) => a.id === id);
+  const ids = (list: { id: string }[]) => list.map((a) => a.id);
+  // 전 진영 문파 무공에 지정 스승이 있고, 진영별 게이트 수치가 갖춰졌다
+  assert.deepEqual(validateMartialArts(data), []);
+  const sectArts = arts.filter((a: { tier: string }) => a.tier === "sect");
+  assert.ok(sectArts.every((a: { teacherNpcId?: string }) => a.teacherNpcId),
+    "문파 무공 전부 지정 스승");
+  for (const a of sectArts.filter((x: { faction: string }) => x.faction === "sapa")) {
+    assert.equal(typeof a.requiredCredit, "number", a.id);
+    assert.equal(a.requiredContribution, undefined, `${a.id} 사파는 공헌 문턱 없음`);
+  }
+  for (const a of sectArts.filter((x: { faction: string }) => x.faction === "magyo")) {
+    assert.equal(typeof a.requiredMagyoRank, "number", a.id);
+    assert.equal(typeof a.requiredContribution, "number", a.id);
+  }
+  // 검증이 게이트 누락을 잡는다
+  const broken = JSON.parse(JSON.stringify(data));
+  delete broken.arts.find((a: { id: string }) => a.id === "poison_master_king").requiredCredit;
+  delete broken.arts.find((a: { id: string }) => a.id === "cheonma_qigong").teacherNpcId;
+  assert.ok(validateMartialArts(broken).length >= 2, "게이트 누락 검출");
+  // 고수 문하 스승 본인 표: 문하 4곳+무명객, 무공 데이터의 지정 스승과 일치
+  assert.equal(SAPA_MASTER_TEACHERS.length, 5);
+  for (const master of SAPA_MASTER_TEACHERS) {
+    const mine = sectArts.filter((a: { sect?: string }) => a.sect === master.sectId);
+    assert.equal(mine.length, 3, master.sectId);
+    assert.ok(mine.every((a: { teacherNpcId?: string; teacherName?: string }) =>
+      a.teacherNpcId === master.npcId && a.teacherName === master.name),
+      `${master.sectId} 전 단계 스승 본인 전수`);
+  }
+  // 지정 스승만 전수: 구양독은 독왕 문하 3종, 성도 무림맹 지부장은 불가
+  const guyangdok = ids(teacherArtsForNpc(
+    { id: "poison_master_npc", name: "독왕 구양독", job: "sapa", role: "sapa" }, arts,
+    { hubId: "chengdu", sectId: "poison_master", sectFaction: "sapa",
+      hubKind: "city", isSectContact: true }));
+  assert.ok(guyangdok.includes("sapa_poison_palm") &&
+    guyangdok.includes("poison_master_king"), "구양독 전수 목록");
+  const ally = ids(teacherArtsForNpc(
+    { id: "cd_ally_master", job: "ally_master", role: "martial" }, arts,
+    { hubId: "chengdu", sectId: "poison_master", sectFaction: "sapa", hubKind: "city" }));
+  assert.ok(!ally.includes("sapa_poison_palm"), "남의 문파 무공은 지부장도 못 가르침");
+  // 겹치는 거점: 흑도 조직이 sectHere여도 마삼도 본인 전수 목록은 유지된다
+  const masamdo = ids(teacherArtsForNpc(
+    { id: "black_master_npc", name: "흑도 거두 마삼도", job: "sapa", role: "sapa" }, arts,
+    { hubId: "heukdo", sectId: "heukdo", sectFaction: "sapa", hubKind: "sapa",
+      isSectContact: true }));
+  assert.ok(masamdo.includes("black_master_night"), "마삼도 상승 전수");
+  assert.ok(!masamdo.includes("heukdo_blood_palm"), "조직 상승은 암시장 상인 몫");
+  // 조직 단계 스승: 채주만 상승, 졸개는 입문만
+  const chief = ids(teacherArtsForNpc({ id: "nokrim_npc1", role: "sapa" }, arts,
+    { hubId: "nokrim", sectId: "nokrim", sectFaction: "sapa", hubKind: "sapa",
+      isSectContact: true }));
+  assert.ok(chief.includes("nokrim_mountain_blade") && !chief.includes("nokrim_blade"));
+  // 사파 자격: 신용·스승 원한은 스승 거래 게이트, 비급은 훔쳐 배우기가 아니다
+  const king = byId("poison_master_king");
+  const poisonCtx = { sectId: "poison_master", rank: 2,
+    learned: { poison_master_bone: { xp: 0 } }, via: "teacher" as const };
+  assert.equal(learnEligibility(king, { ...poisonCtx, credit: 39 }).ok, false);
+  assert.ok(learnEligibility(king, { ...poisonCtx, credit: 39 })
+    .reason.includes("신용"));
+  assert.equal(learnEligibility(king, { ...poisonCtx, credit: 40 }).ok, true);
+  assert.equal(learnEligibility(king,
+    { ...poisonCtx, credit: 80, teacherGrudge: 10 }).ok, false, "스승 원한 거부");
+  const manual = learnEligibility(king,
+    { ...poisonCtx, credit: 0, teacherGrudge: 99, via: "manual" as const });
+  assert.equal(manual.ok, true); assert.equal(manual.stolen, false,
+    "소속원의 비급 습득은 신용과 무관하게 정당");
+  // 사파 대가: 자기 문하라도 돈이 들고, 신용이 높으면 깎인다. 상승은 물건 대가
+  assert.ok(teachCost(king, "sapa", false, 1, { ownSect: true, credit: 40 })! > 0);
+  assert.ok(teachCost(king, "sapa", false, 1, { ownSect: true, credit: 60 })! <
+    teachCost(king, "sapa", false, 1, { ownSect: true, credit: 40 })!);
+  assert.equal(king.teachItemId, "spirit_herb");
+  // 마교 자격: 공헌+서열 둘 다, 서열 없이 비급으로 익히면 교율 위반(훔쳐 배움)
+  const cheonma = byId("cheonma_qigong");
+  const magyoCtx = { sectId: "magyo", rank: 2, contribution: 90,
+    learned: { hyeolma_art: { xp: 0 } }, via: "teacher" as const };
+  assert.equal(learnEligibility(cheonma, { ...magyoCtx, magyoRank: 24 }).ok, false);
+  assert.ok(learnEligibility(cheonma, { ...magyoCtx, magyoRank: 24 })
+    .reason.includes("서열"));
+  assert.equal(learnEligibility(cheonma, { ...magyoCtx, magyoRank: 11 }).ok, true);
+  assert.equal(learnEligibility(cheonma,
+    { ...magyoCtx, contribution: 50, magyoRank: 5 }).ok, false, "공헌도 필요");
+  const magyoManual = learnEligibility(cheonma,
+    { ...magyoCtx, magyoRank: 24, via: "manual" as const });
+  assert.equal(magyoManual.stolen, true, "서열 없이 익힌 천마신공은 발각 대가 대상");
+  // 마교 자기 교 전수는 돈이 아니라 서열·공헌으로 연다
+  assert.equal(teachCost(cheonma, "magyo", false, 1, { ownSect: true }), 0);
+  assert.ok(teachCost(cheonma, "sapa", false)! > 0, "남의 진영은 전수비");
+  // 전수 허락 잣대: 사파는 신용, 마교는 낮은 평판
+  const poisonIntro = byId("sapa_poison_palm");
+  assert.equal(permissionEligibility(poisonIntro, { playerFaction: "nangin",
+    standing: 90, credit: 20, sectGrudge: 0, sectId: null }).ok, false,
+    "사파 허락은 평판이 아니라 신용");
+  assert.equal(permissionEligibility(poisonIntro, { playerFaction: "nangin",
+    standing: 0, credit: 35, sectGrudge: 0, sectId: null }).ok, true);
+  const magyoIntro = byId("magyo_blood_step");
+  assert.equal(permissionEligibility(magyoIntro, { playerFaction: "nangin",
+    standing: 60, sectGrudge: 0, sectId: null }).ok, false, "협객에게는 마공 허락 불가");
+  assert.equal(permissionEligibility(magyoIntro, { playerFaction: "nangin",
+    standing: 0, sectGrudge: 0, sectId: null }).ok, true);
 });
 
 test("무공 방향성: 대인/광역/방어/독암기 상성 판정", async () => {
@@ -5331,4 +5443,314 @@ test("운기조식 장소 제한: 방·숙소·사부 거주 공간에서만", (
   assert.ok(room && !innRoomActive(room, "suzhou", 500), "다른 객잔 방 아님");
   assert.equal(sanitizeInnRoom({ hubId: 3 }), null);
   assert.equal(sanitizeInnRoom(undefined), null);
+});
+
+test("야외 산짐승: 지형별 종·위험도·무리·행동·전리품·세이브", async () => {
+  const W = await import("../src/core/wildlife.ts");
+  const { readFileSync } = await import("node:fs");
+  // 종 구성: 모든 지형에 도망 짐승과 맹수가 있고, 전리품 아이템이 실재한다
+  const items = JSON.parse(readFileSync(
+    new URL("../data/items.json", import.meta.url), "utf8")).items;
+  const itemIds = new Set(items.map((i: any) => i.id));
+  for (const id of W.HUNTING_ITEM_IDS)
+    assert.ok(itemIds.has(id), `전리품 아이템 ${id} 정의 존재`);
+  for (const terrain of ["plain", "mountain", "water", "jungle", "snow",
+      "desert"] as const) {
+    const here = W.SPECIES.filter((s) => s.terrains[terrain]);
+    assert.ok(here.some((s) => s.behavior === "flee"), `${terrain} 사냥감`);
+    assert.ok(here.some((s) => s.behavior !== "flee"), `${terrain} 맹수`);
+  }
+  assert.equal(W.speciesById("wolf")!.behavior, "pack");
+  assert.equal(W.speciesById("bear")!.behavior, "counter");
+  assert.equal(W.speciesById("없는짐승"), null);
+
+  // 위험도: 거점 코앞은 눌리고, 멀고 험할수록 오른다
+  assert.equal(W.dangerTier("jungle", 100), 0, "거점 코앞 밀림도 안전");
+  assert.equal(W.dangerTier("plain", 200), 0);
+  assert.equal(W.dangerTier("mountain", 250), 1);
+  assert.equal(W.dangerTier("jungle", 500), 3, "먼 밀림은 맹수의 땅");
+  assert.equal(W.dangerTier("snow", 900), 3);
+  assert.ok(W.dangerTier("desert", 900) > W.dangerTier("desert", 250));
+  assert.ok(W.wildlifeTarget(3) > W.wildlifeTarget(0));
+
+  // 스폰 계획: 결정적 난수에서 재현되고, 위험하면 맹수 비중·무리·수치가 오른다
+  const rngSeq = (seed: number) => () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648;
+  };
+  const predatorShare = (tier: number) => {
+    const rand = rngSeq(42); let pred = 0, packSum = 0, n = 400;
+    for (let i = 0; i < n; i++) {
+      const plan = W.planSpawn("mountain", tier, rand)!;
+      const def = W.speciesById(plan.speciesId)!;
+      if (def.behavior !== "flee") pred++;
+      packSum += plan.count;
+      assert.equal(plan.hp, Math.round(def.hp * W.dangerHpFactor(tier)));
+      assert.equal(plan.dmg, Math.round(def.dmg * W.dangerDmgFactor(tier)));
+    }
+    return { share: pred / n, avgCount: packSum / n };
+  };
+  const safe = predatorShare(0), danger = predatorShare(3);
+  assert.ok(danger.share > safe.share + 0.25,
+    `맹수 비중 ${safe.share.toFixed(2)} -> ${danger.share.toFixed(2)}`);
+  assert.ok(danger.avgCount > safe.avgCount, "위험하면 무리가 크다");
+  for (const terrain of ["plain", "water", "jungle", "snow", "desert"] as const)
+    assert.ok(W.planSpawn(terrain, 2, rngSeq(7)), `${terrain} 스폰 계획`);
+
+  // 행동: 도망/반격/무리 규칙
+  const sense = (over: any) => ({
+    behavior: "flee", speciesId: "deer", hpFrac: 1, dist: 30,
+    detect: 15, aggro: 0, provoked: false, packAlive: 1, ...over });
+  assert.equal(W.animalDecision(sense({})), "wander");
+  assert.equal(W.animalDecision(sense({ dist: 10 })), "flee", "사슴은 알아채면 도망");
+  assert.equal(W.animalDecision(sense({ provoked: true })), "flee");
+  assert.equal(W.animalDecision(sense({
+    behavior: "counter", speciesId: "bear", aggro: 13, dist: 20 })), "wander");
+  assert.equal(W.animalDecision(sense({
+    behavior: "counter", speciesId: "bear", aggro: 13, dist: 10 })), "chase",
+    "곰은 가까이 오면 덤빈다");
+  assert.equal(W.animalDecision(sense({
+    behavior: "counter", speciesId: "bear", aggro: 13, dist: 5,
+    hpFrac: 0.1 })), "chase", "곰은 빈사여도 끝까지");
+  assert.equal(W.animalDecision(sense({
+    behavior: "counter", speciesId: "boar", aggro: 7, dist: 5,
+    hpFrac: 0.1, provoked: true })), "flee", "멧돼지는 빈사면 달아난다");
+  assert.equal(W.animalDecision(sense({
+    behavior: "pack", speciesId: "wolf", dist: 12, packAlive: 4 })), "chase",
+    "늑대 무리는 덤빈다");
+  assert.equal(W.animalDecision(sense({
+    behavior: "pack", speciesId: "wolf", dist: 12, packAlive: 1 })), "flee",
+    "혼자 남은 늑대는 달아난다");
+  assert.equal(W.animalDecision(sense({
+    behavior: "pack", speciesId: "wolf", dist: 3, packAlive: 4,
+    hpFrac: 0.2, provoked: true })), "flee", "빈사 늑대는 무리에서도 이탈");
+
+  // 전리품: 고기는 항상, 가죽·특수는 확률. 생고기는 식사 효과와 연결
+  assert.deepEqual(W.animalLoot("rabbit", [0, 0.9, 0.9]),
+    [{ itemId: "raw_meat", count: 1 }]);
+  const deerLoot = W.animalLoot("deer", [0.99, 0, 0]);
+  assert.ok(deerLoot.some((e) => e.itemId === "raw_meat" && e.count === 3));
+  assert.ok(deerLoot.some((e) => e.itemId === "animal_hide"));
+  assert.ok(deerLoot.some((e) => e.itemId === "deer_antler"));
+  assert.ok(W.animalLoot("bear", [0, 0, 0])
+    .some((e) => e.itemId === "bear_pelt"), "곰 가죽");
+  assert.ok(W.animalLoot("tiger", [0, 0, 0])
+    .some((e) => e.itemId === "tiger_pelt"), "호랑이 가죽");
+  assert.deepEqual(W.animalLoot("없는짐승", [0, 0, 0]), []);
+  const meat = items.find((i: any) => i.id === "raw_meat");
+  assert.ok(meat.effect.hp > 0 && meat.effect.satietyMin > 0, "생고기 식사 효과");
+
+  // 전리품 경제: 어느 상점에서도 판매가 < 매입가 (차익 없음)
+  const E = await import("../src/core/economy.ts");
+  for (const id of W.HUNTING_ITEM_IDS) {
+    const item = items.find((i: any) => i.id === id);
+    for (const shop of E.SHOP_KINDS)
+      if (E.shopBuys(item, shop))
+        assert.ok(E.sellPrice(item, { shop }) <
+          E.buyPrice(item, { shop, hubKind: "village" }),
+          `${id} ${shop} 차익 없음`);
+  }
+
+  // 사냥 기록 정리·고갈·세이브 왕복·구버전 호환·깨진 값 복구
+  const h = W.sanitizeHunting({
+    kills: { wolf: 3, 없는짐승: 9, deer: -1 }, harvested: 5,
+    depleted: { "1,2": 5000, "3,4": 100, "깨짐": 5000 } }, 1000);
+  assert.deepEqual(h.kills, { wolf: 3 });
+  assert.equal(h.harvested, 5);
+  assert.deepEqual(h.depleted, { "1,2": 5000 }, "만료·깨진 고갈 셀 제거");
+  assert.ok(W.isDepleted(h, 80, 160, 1000));
+  assert.ok(!W.isDepleted(h, 800, 160, 1000));
+  assert.deepEqual(W.sanitizeHunting(null, 0), W.emptyHunting());
+  const world = createWorld("nangin");
+  world.hunting = h;
+  assert.deepEqual(deserialize(serialize(world)).hunting, h);
+  const old = JSON.parse(serialize(createWorld("nangin")));
+  delete old.hunting;
+  assert.deepEqual(deserialize(JSON.stringify(old)).hunting, W.emptyHunting(),
+    "구 세이브는 빈 사냥 기록");
+  const saveData: any = { schemaVersion: 1, faction: "nangin",
+    locationId: "inn_village", savedAtGameMin: 0, gameMin: 540, timeScale: 6,
+    debt: 0, questSeed: 1, roadEventSeq: 0, eventSeq: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100,
+      energy: 100, gold: 30, standing: 15, credit: 20, heat: 0,
+      disguised: false, accusationCount: 0, injuryT: 0, satietyUntil: 0,
+      drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null,
+    quests: {}, cityQuests: {}, questCooldowns: {}, visited: [],
+    npcPersist: {}, innPersist: null, roadEvents: [], sectGrudges: {},
+    factionGrudges: {}, hunting: { kills: "깨짐" } };
+  assert.equal(validateGameSave(saveData).ok, false, "깨진 사냥 기록은 검증에서 잡힌다");
+  const repaired = repairGameSave(saveData);
+  assert.ok(repaired && validateGameSave(repaired.data).ok, "깨진 사냥 기록만 버리고 복구");
+});
+
+test("주이야기 1막 개봉 집결: 적소천은 흑련기루 앞, 목표 문구에 랜드마크", async () => {
+  const ST = await import("../src/core/story.ts");
+  const jeok = ST.storyCharById("jeok")!;
+  // 개봉 흑련기루는 레이아웃 (88,-30). 적소천과 집결 지점은 그 앞 거리다.
+  assert.ok(Math.hypot(jeok.spot[0] - 88, jeok.spot[1] + 30) < 15,
+    `적소천 자리 ${jeok.spot}`);
+  for (const [id, spot] of Object.entries(ST.STORY_KAIFENG_SPOTS))
+    assert.ok(Math.hypot(spot[0] - 88, spot[1] + 30) < 20,
+      `집결 자리 ${id} ${spot}`);
+  assert.match(ST.STORY_STAGES[2].objective, /흑련기루/);
+});
+
+test("NPC 메뉴 게이트: 마차는 역참만, 직업별 메뉴가 세계관에 맞는다", async () => {
+  const M = await import("../src/core/npc-menus.ts");
+  const ally = { id: "ally1", name: "무림맹 제자", job: "martial", role: "martial" };
+  assert.equal(M.menuAllowed("station_carriage", ally), false,
+    "무림맹 제자에게 마차 메뉴 없음");
+  assert.equal(M.menuAllowed("station_horse", ally), false);
+  assert.equal(M.menuAllowed("station_carriage",
+    { name: "역참지기", job: "station_keeper", role: "commoner" }), true);
+  assert.equal(M.menuAllowed("station_carriage",
+    { name: "낙타 마방 주인", job: "merchant", role: "commoner" }), true,
+    "마방 주인도 마차 창구");
+  assert.equal(M.menuAllowed("treat",
+    { name: "약방 주인", job: "pharmacist", role: "commoner" }), true);
+  assert.equal(M.menuAllowed("treat", ally), false);
+  assert.equal(M.menuAllowed("meal",
+    { name: "기녀", job: "gisaeng", role: "commoner" }), true);
+  assert.equal(M.menuAllowed("inn_room",
+    { name: "기녀", job: "gisaeng", role: "commoner" }), false,
+    "기루에서는 객실을 빌리지 않는다");
+  assert.equal(M.menuAllowed("duel", ally), true);
+  assert.equal(M.menuAllowed("duel",
+    { name: "주민", job: "resident", role: "commoner" }), false);
+  assert.equal(M.menuAllowed("sect_founding",
+    { name: "정보상", job: "informant", role: "sapa" }), false,
+    "개파 신고는 정보상에게 하지 않는다");
+  assert.equal(M.menuAllowed("sect_founding",
+    { name: "관아 서리", job: "clerk", role: "commoner" }), true);
+  assert.equal(M.menuAllowed("없는메뉴", ally), false);
+  // 표 무결성: id 중복 없음, provider·근거 기록
+  const ids = M.MENU_GATES.map((g) => g.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const g of M.MENU_GATES)
+    assert.ok(g.provider && g.note && g.label, `메뉴 행 ${g.id}`);
+});
+
+test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전 일대와 서열 정합", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f: string) => JSON.parse(readFileSync(
+    new URL(`../data/${f}`, import.meta.url), "utf8"));
+  const data = read("hub-layouts.json");
+  const worldmap = read("worldmap.json");
+  const { validateHubLayouts, hubLayoutById, isOpenBuilding, zoneAt } =
+    await import("../src/core/hub-layout.ts");
+  const { MAGYO_ARENA, MAGYO_LADDER, MAGYO_SUPERVISOR_ID, MAGYO_PATROL_POINTS,
+    MAGYO_GATE_POINT } = await import("../src/core/magyo.ts");
+  const { hubArrivalRadius, hubPreviewRadius } =
+    await import("../src/core/geography.ts");
+  const { zoneKindAccessTier, sectAccessDecision, permitDecision } =
+    await import("../src/core/sect-access.ts");
+
+  assert.deepEqual(validateHubLayouts(data,
+    worldmap.locations.map((l: { id: string }) => l.id)), []);
+  assert.equal(data.layouts.length, 18, "레이아웃 거점 18곳 (템플릿 폴백 6곳)");
+  const hq = hubLayoutById(data, "magyo_hq")!;
+  assert.ok(hq, "마교 본산 레이아웃이 있어야 한다");
+  assert.deepEqual(hq.bounds, { minX: -64, maxX: 64, minZ: -82, maxZ: 84 });
+  assert.deepEqual(hq.travelPoint, { x: 0, z: 80 });
+  assert.deepEqual(hq.spawnPoints?.start, { x: 0, z: -19 });
+  const loc = worldmap.locations.find((l: any) => l.id === "magyo_hq");
+  assert.deepEqual(loc.travelPoint, hq.travelPoint, "월드맵 역참과 레이아웃 동기화");
+  assert.equal(hubArrivalRadius("magyo_hq"), 88);
+  assert.ok(hubPreviewRadius("magyo_hq") >= 190, "프리뷰는 도착 전에 보인다");
+
+  // 구역 4등급: 마을·산길 공개, 마당 손님, 정상 소속원만
+  const kinds = new Set((hq.zones || []).map((z) => z.kind));
+  for (const k of ["sect_village", "sect_path", "sect_outer", "sect_core"])
+    assert.ok(kinds.has(k), `구역 등급 ${k}`);
+  const tierAt = (x: number, z: number) =>
+    zoneKindAccessTier(zoneAt(hq, x, z)?.kind);
+  assert.equal(tierAt(0, 67), "public", "흑석촌 공개");
+  assert.equal(tierAt(0, 23), "public", "산문 앞 공개 (허락 창구)");
+  assert.equal(tierAt(0, MAGYO_GATE_POINT.z), "public", "산문 경계 지점 공개");
+  assert.equal(tierAt(10, -13.5), "public", "내문 산길 공개");
+  assert.equal(tierAt(-40, 12), "guest", "객전은 허락받은 손님까지");
+  assert.equal(tierAt(-6, 7.5), "guest", "하위 서열 테라스는 손님 구역");
+  assert.equal(tierAt(MAGYO_ARENA.x, MAGYO_ARENA.z), "core", "연무장은 소속원만");
+  assert.equal(tierAt(0, -50), "core", "천마전은 소속원만");
+  assert.ok(hq.npcs.filter((n) => n.job === "guard").length >= 3, "산문·내문지기");
+
+  // 건물 규모·겹침·간판 규칙
+  const halls = hq.elements.filter((e) => e.kind === "hall");
+  const open = halls.filter((e) => isOpenBuilding(e));
+  const closed = halls.filter((e) => !isOpenBuilding(e));
+  assert.ok(halls.length >= 36, `건물 ${halls.length}채`);
+  assert.ok(open.length >= 24, `이름 붙은 열린 건물 ${open.length}채`);
+  assert.ok(open.every((e) => e.sign && e.facility), "열린 건물은 간판+facility");
+  assert.ok(closed.every((e) => !e.sign), "닫힌 건물은 이름 없음");
+  for (let i = 0; i < halls.length; i++) for (let j = i + 1; j < halls.length; j++) {
+    const a = halls[i], b = halls[j];
+    if (Math.abs((a.baseY || 0) - (b.baseY || 0)) > 0.5) continue;
+    assert.ok(Math.abs(a.x - b.x) >= (a.w! + b.w!) / 2 - 0.1 ||
+      Math.abs(a.z - b.z) >= (a.d! + b.d!) / 2 - 0.1,
+      `건물 겹침 ${a.sign || "?"} / ${b.sign || "?"}`);
+  }
+  const facilities = new Set(open.map((e) => e.facility));
+  for (const f of ["inn", "restaurant", "pharmacy", "smithy", "book", "cloth",
+    "shop", "warehouse", "station", "house", "office"])
+    assert.ok(facilities.has(f), `시설 ${f}`);
+  for (const sign of ["흑석객잔", "객전", "교내 식당", "교도 숙소", "천마전",
+    "호법당", "천마장서각", "혈마당", "교율당"])
+    assert.ok(open.some((e) => e.sign === sign), `간판 ${sign}`);
+
+  // NPC 밀도와 생활·의뢰 직업 구성 (초보가 본산 안에서 성장 가능)
+  assert.ok(hq.npcs.length >= 50, `NPC ${hq.npcs.length}명`);
+  const jobs = new Set(hq.npcs.map((n) => n.job));
+  for (const j of ["innkeeper", "waiter", "pharmacist", "smith", "merchant",
+    "restaurant_host", "station_keeper", "informant", "resident", "porter",
+    "guard", "patrol", "martial", "clerk"])
+    assert.ok(jobs.has(j), `직업 ${j}`);
+  assert.ok(hq.npcs.some((n) => /지객/.test(n.name)), "지객(숙소·수련 창구)");
+  assert.ok(hq.npcs.some((n) => /식당 담당/.test(n.name)), "식당 담당(식사·숙소)");
+  assert.ok(hq.npcs.some((n) => /장서각/.test(n.name)), "장서각지기(열람)");
+
+  // 서열 사다리·감독·연무장·순찰 지점이 코어 상수와 정확히 일치 (세이브 호환)
+  for (const rung of MAGYO_LADDER) {
+    const n = hq.npcs.find((m) => m.id === rung.npcId);
+    assert.ok(n, `사다리 NPC ${rung.npcId} 레이아웃 상주`);
+    assert.deepEqual([n!.x, n!.z, n!.y], rung.spot, `${rung.name} 자리`);
+    assert.equal(n!.name, rung.name);
+  }
+  const supervisor = hq.npcs.find((n) => n.id === MAGYO_SUPERVISOR_ID);
+  assert.ok(supervisor, "감독이 레이아웃에 상주한다 (없으면 사라진다)");
+  assert.deepEqual([supervisor!.x, supervisor!.z, supervisor!.y], [5, -20.5, 9.14]);
+  assert.equal(supervisor!.zone, "core");
+  const arena = hq.elements.find((e) => e.kind === "arena" && e.ring);
+  assert.ok(arena && arena.x === MAGYO_ARENA.x && arena.z === MAGYO_ARENA.z &&
+    arena.baseY === MAGYO_ARENA.y, "서열전 연무장 좌표 일치");
+  for (const p of MAGYO_PATROL_POINTS)
+    assert.ok(p.x >= hq.bounds.minX && p.x <= hq.bounds.maxX &&
+      p.z >= hq.bounds.minZ && p.z <= hq.bounds.maxZ, `순찰 지점 ${p.id} bounds 안`);
+  // 지정 스승 배치: 혈영보(교도)는 손님 구역, 혈마공·천마신공은 핵심 구역
+  const zoneOf = (id: string) => hq.npcs.find((n) => n.id === id)?.zone;
+  assert.equal(zoneOf("magyo_hq_npc3"), "outer");
+  assert.equal(zoneOf("magyo_rank_bloodhall"), "core");
+  assert.equal(zoneOf("magyo_hq_npc1"), "core");
+
+  // 산문 허락: 신용 있는 사파·낭인은 손님, 정파는 거부, 핵심은 소속원만
+  const permitBase = { hubFaction: "magyo" as const, isMember: false,
+    disguised: false, sectGrudge: 0, standing: 0, credit: 40,
+    knownCriminal: false, alliedGrudge: 0, purpose: "quest" as const };
+  assert.equal(permitDecision({ ...permitBase, playerFaction: "sapa" }).granted,
+    true, "신용 있는 사파 손님 허락");
+  assert.equal(permitDecision({ ...permitBase, playerFaction: "sapa", credit: 10 })
+    .granted, false, "신용 낮은 사파 거부");
+  assert.equal(permitDecision({ ...permitBase, playerFaction: "nangin" }).granted,
+    true, "낭인 손님 허락");
+  assert.equal(permitDecision({ ...permitBase, playerFaction: "jeongpa",
+    standing: 30 }).granted, false, "정파는 원수라 허락 대상이 아니다");
+  const accessBase = { hubFaction: "magyo" as const, disguised: false, sectGrudge: 0 };
+  assert.equal(sectAccessDecision({ ...accessBase, playerFaction: "sapa",
+    isMember: false, tier: "guest", hasPermit: true }).allowed, true);
+  assert.equal(sectAccessDecision({ ...accessBase, playerFaction: "sapa",
+    isMember: false, tier: "core", hasPermit: true }).allowed, false,
+    "손님도 정상 테라스는 제한");
+  assert.equal(sectAccessDecision({ ...accessBase, playerFaction: "magyo",
+    isMember: true, tier: "core", hasPermit: false }).allowed, true,
+    "소속 교도는 핵심까지 자유");
 });

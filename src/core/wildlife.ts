@@ -1,0 +1,254 @@
+// 야외 산짐승 사냥 (docs/wildlife-hunting.md, spec-review 우선순위 26번)
+// 거점 밖 야외에서 지형별 짐승이 돌아다니고, 행동(도망/반격/무리)과
+// 전리품(고기·가죽 등)이 경제·식사와 연결된다. 위험 지역일수록 강한
+// 짐승이 나온다. 여기서는 종 정의·위험도·스폰 계획·행동 판정·전리품·
+// 사냥 기록 정리의 순수 규칙만 둔다. 게임 미러: src/game/wildlife.js
+// (하네스 패리티 검사). 메시·이동 적용은 게임 레이어 몫이다.
+
+export type TerrainKind = "plain" | "mountain" | "water" | "jungle" |
+  "snow" | "desert";
+export type AnimalBehavior = "flee" | "counter" | "pack";
+
+export interface SpeciesDef {
+  id: string;
+  name: string;
+  icon: string;
+  behavior: AnimalBehavior;
+  /** 지형별 등장 가중치. 없는 지형에는 나오지 않는다. */
+  terrains: Partial<Record<TerrainKind, number>>;
+  hp: number;
+  dmg: number;          // 반격/무리 짐승의 한 대 피해 (도망 짐승은 0)
+  speed: number;        // m/s (도망·추격 속도)
+  detect: number;       // 플레이어를 알아채는 거리 (m)
+  aggro: number;        // 반격 짐승이 먼저 덤비는 거리 (m, 그 외 0)
+  size: number;         // 메시 배율 (토끼 0.45 ~ 곰 1.5)
+  color: number;
+  meat: [number, number]; // 생고기 개수 범위
+  hideChance: number;     // 짐승 가죽 확률
+  special?: { itemId: string; chance: number }; // 뿔·이빨·귀한 가죽
+  herd?: [number, number]; // 무리/떼 크기 범위 (기본 1)
+}
+
+export const SPECIES: SpeciesDef[] = [
+  { id: "rabbit", name: "토끼", icon: "🐇", behavior: "flee",
+    terrains: { plain: 5, water: 3, mountain: 1 },
+    hp: 18, dmg: 0, speed: 5.4, detect: 9, aggro: 0, size: 0.45,
+    color: 0xb8a88e, meat: [1, 1], hideChance: 0.3 },
+  { id: "deer", name: "사슴", icon: "🦌", behavior: "flee",
+    terrains: { plain: 4, water: 4, mountain: 2 },
+    hp: 55, dmg: 0, speed: 6.2, detect: 15, aggro: 0, size: 1.0,
+    color: 0x9a6b42, meat: [2, 3], hideChance: 0.8,
+    special: { itemId: "deer_antler", chance: 0.35 }, herd: [1, 3] },
+  { id: "goat", name: "산양", icon: "🐐", behavior: "flee",
+    terrains: { mountain: 5 },
+    hp: 45, dmg: 0, speed: 5.8, detect: 13, aggro: 0, size: 0.8,
+    color: 0xcbbfa8, meat: [2, 2], hideChance: 0.7, herd: [1, 3] },
+  { id: "monkey", name: "원숭이", icon: "🐒", behavior: "flee",
+    terrains: { jungle: 5 },
+    hp: 35, dmg: 0, speed: 6.4, detect: 14, aggro: 0, size: 0.6,
+    color: 0x7a5a3c, meat: [1, 1], hideChance: 0.3, herd: [2, 4] },
+  { id: "fox", name: "사막여우", icon: "🦊", behavior: "flee",
+    terrains: { desert: 5 },
+    hp: 25, dmg: 0, speed: 6.2, detect: 13, aggro: 0, size: 0.55,
+    color: 0xd8a860, meat: [1, 1], hideChance: 0.65 },
+  { id: "reindeer", name: "순록", icon: "🦌", behavior: "flee",
+    terrains: { snow: 5 },
+    hp: 70, dmg: 0, speed: 6.0, detect: 15, aggro: 0, size: 1.1,
+    color: 0x8a7a68, meat: [3, 3], hideChance: 0.9,
+    special: { itemId: "deer_antler", chance: 0.5 }, herd: [1, 3] },
+  { id: "boar", name: "멧돼지", icon: "🐗", behavior: "counter",
+    terrains: { plain: 2, mountain: 3, water: 2, jungle: 3 },
+    hp: 95, dmg: 9, speed: 5.2, detect: 11, aggro: 7, size: 0.9,
+    color: 0x5c4632, meat: [3, 3], hideChance: 0.8 },
+  { id: "wolf", name: "늑대", icon: "🐺", behavior: "pack",
+    terrains: { mountain: 3, snow: 3, plain: 1 },
+    hp: 65, dmg: 8, speed: 6.6, detect: 17, aggro: 0, size: 0.85,
+    color: 0x6a6e78, meat: [2, 2], hideChance: 0.7,
+    special: { itemId: "wolf_fang", chance: 0.4 }, herd: [2, 5] },
+  { id: "jackal", name: "자칼", icon: "🐺", behavior: "pack",
+    terrains: { desert: 3 },
+    hp: 45, dmg: 6, speed: 6.4, detect: 16, aggro: 0, size: 0.7,
+    color: 0xb08c52, meat: [1, 2], hideChance: 0.5,
+    special: { itemId: "wolf_fang", chance: 0.25 }, herd: [2, 5] },
+  { id: "bear", name: "곰", icon: "🐻", behavior: "counter",
+    terrains: { mountain: 2, jungle: 1 },
+    hp: 230, dmg: 16, speed: 5.4, detect: 13, aggro: 13, size: 1.5,
+    color: 0x4c3826, meat: [4, 5], hideChance: 0,
+    special: { itemId: "bear_pelt", chance: 0.9 } },
+  { id: "tiger", name: "호랑이", icon: "🐯", behavior: "counter",
+    terrains: { jungle: 2, mountain: 1 },
+    hp: 195, dmg: 18, speed: 7.2, detect: 19, aggro: 16, size: 1.25,
+    color: 0xd88a34, meat: [3, 3], hideChance: 0,
+    special: { itemId: "tiger_pelt", chance: 0.9 } },
+  { id: "snow_bear", name: "백곰", icon: "🐻‍❄️", behavior: "counter",
+    terrains: { snow: 2 },
+    hp: 270, dmg: 19, speed: 5.6, detect: 15, aggro: 15, size: 1.6,
+    color: 0xe4e8ea, meat: [5, 5], hideChance: 0,
+    special: { itemId: "bear_pelt", chance: 0.95 } },
+];
+export const speciesById = (id: string) =>
+  SPECIES.find((s) => s.id === id) ?? null;
+
+/** 전리품 아이템 id (data/items.json에 정의가 있어야 한다). */
+export const HUNTING_ITEM_IDS = ["raw_meat", "animal_hide", "deer_antler",
+  "wolf_fang", "bear_pelt", "tiger_pelt"];
+
+// ---------- 위험도 ----------
+// 지형 기본 위험 + 거점에서 멀수록 + 고지대일수록 오른다 (0~3).
+// 거점 코앞(distToHub 작음)은 치안이 닿아 위험이 눌린다.
+const TERRAIN_DANGER: Record<TerrainKind, number> = {
+  plain: 0, water: 0, desert: 1, mountain: 1, jungle: 2, snow: 2,
+};
+export function dangerTier(terrain: TerrainKind, distToHub: number,
+    elevation = 0): number {
+  let tier = TERRAIN_DANGER[terrain] ?? 0;
+  if (distToHub > 420) tier += 1;
+  if (distToHub > 850) tier += 1;
+  if (elevation > 2600) tier += 1;
+  if (distToHub < 170) tier = Math.min(tier, 0); // 거점 코앞은 안전하다
+  else if (distToHub < 300) tier = Math.min(tier, 1);
+  return Math.max(0, Math.min(3, tier));
+}
+export const DANGER_NAME = ["한적한 들", "짐승이 다니는 길", "위험한 산야",
+  "맹수의 땅"];
+/** 위험도별 동시 개체 목표 수 (무리 포함). */
+export const wildlifeTarget = (tier: number) => 6 + Math.max(0, Math.min(3, tier)) * 2;
+/** 위험도별 체력·피해 배율. */
+export const dangerHpFactor = (tier: number) => 1 + tier * 0.22;
+export const dangerDmgFactor = (tier: number) => 1 + tier * 0.18;
+
+// ---------- 스폰 계획 ----------
+// rand는 0~1 난수 함수 (결정성 테스트용으로 주입한다).
+export interface SpawnPlan {
+  speciesId: string;
+  count: number;   // 무리 크기
+  tier: number;
+  hp: number;      // 개체 체력 (위험도 반영)
+  dmg: number;
+}
+/** 지형·위험도에서 종 하나와 무리 크기를 고른다. 나올 종이 없으면 null. */
+export function planSpawn(terrain: TerrainKind, tier: number,
+    rand: () => number): SpawnPlan | null {
+  const t = Math.max(0, Math.min(3, tier));
+  const pool: { def: SpeciesDef; w: number }[] = [];
+  for (const def of SPECIES) {
+    const base = def.terrains[terrain];
+    if (!base) continue;
+    // 위험할수록 맹수(반격/무리) 비중이 오르고, 안전한 들에서는 사냥감이 많다
+    const w = def.behavior === "flee"
+      ? base * (1.2 - 0.18 * t)
+      : base * (0.3 + 0.6 * t);
+    if (w > 0) pool.push({ def, w });
+  }
+  if (!pool.length) return null;
+  const total = pool.reduce((a, p) => a + p.w, 0);
+  let roll = rand() * total;
+  let def = pool[pool.length - 1].def;
+  for (const p of pool) { roll -= p.w; if (roll <= 0) { def = p.def; break; } }
+  const [lo, hi] = def.herd ?? [1, 1];
+  let count = lo + Math.floor(rand() * (hi - lo + 1));
+  if (def.behavior === "pack") count = Math.min(6, count + t); // 위험하면 무리가 크다
+  if (def.id === "boar" && t >= 2 && rand() < 0.4) count = 2;
+  return {
+    speciesId: def.id, count, tier: t,
+    hp: Math.round(def.hp * dangerHpFactor(t)),
+    dmg: Math.round(def.dmg * dangerDmgFactor(t)),
+  };
+}
+
+// ---------- 행동 판정 ----------
+export type AnimalMode = "wander" | "flee" | "chase";
+export interface AnimalSense {
+  behavior: AnimalBehavior;
+  speciesId: string;
+  hpFrac: number;     // 0~1
+  dist: number;       // 플레이어까지 거리 (m)
+  detect: number;
+  aggro: number;
+  provoked: boolean;  // 맞았거나 무리가 당했다
+  packAlive: number;  // 같은 무리 생존 수 (자기 포함)
+}
+/**
+ * 짐승 행동: 도망 짐승은 알아채면 달아나고, 반격 짐승은 가까이 오면
+ * 덤비며(멧돼지는 빈사면 달아나고 곰·호랑이는 끝까지), 무리 짐승은
+ * 셋 이상이면 덤비고 혼자 남거나 빈사면 달아난다.
+ */
+export function animalDecision(s: AnimalSense): AnimalMode {
+  const hurt = s.hpFrac < 0.25;
+  if (s.behavior === "flee")
+    return (s.provoked || s.dist < s.detect) ? "flee" : "wander";
+  if (s.behavior === "counter") {
+    if (s.speciesId === "boar" && s.hpFrac < 0.18) return "flee";
+    return (s.provoked || s.dist < s.aggro) ? "chase" : "wander";
+  }
+  // pack
+  if (hurt) return "flee";
+  if (s.provoked) return s.packAlive >= 2 ? "chase" : "flee";
+  if (s.packAlive >= 3 && s.dist < s.detect) return "chase";
+  if (s.packAlive <= 1 && s.dist < s.detect) return "flee";
+  return "wander";
+}
+
+// ---------- 전리품 ----------
+export interface LootEntry { itemId: string; count: number }
+/** 사체에서 얻는 것. rands는 0~1 값 배열 (고기 수·가죽·특수 순). */
+export function animalLoot(speciesId: string, rands: number[]): LootEntry[] {
+  const def = speciesById(speciesId);
+  if (!def) return [];
+  const r = (i: number) => {
+    const v = rands[i];
+    return typeof v === "number" && Number.isFinite(v)
+      ? Math.min(0.999, Math.max(0, v)) : 0.5;
+  };
+  const out: LootEntry[] = [];
+  const meat = def.meat[0] +
+    Math.floor(r(0) * (def.meat[1] - def.meat[0] + 1));
+  if (meat > 0) out.push({ itemId: "raw_meat", count: meat });
+  if (def.hideChance > 0 && r(1) < def.hideChance)
+    out.push({ itemId: "animal_hide", count: 1 });
+  if (def.special && r(2) < def.special.chance)
+    out.push({ itemId: def.special.itemId, count: 1 });
+  return out;
+}
+
+// ---------- 사냥 기록 (세이브) ----------
+// 개체 자체는 저장하지 않는다 (야외에 다시 들어가면 새로 돌아다닌다).
+// 대신 종별 사냥 수와, 사냥한 일대의 고갈(하루 동안 그 셀에 짐승이
+// 안 나옴 — 한 자리 무한 파밍 방지)을 저장한다.
+export interface HuntingState {
+  kills: Record<string, number>;
+  harvested: number;
+  depleted: Record<string, number>; // "cx,cz" 셀 -> 다시 나올 gameMin
+}
+export const emptyHunting = (): HuntingState =>
+  ({ kills: {}, harvested: 0, depleted: {} });
+export const DEPLETED_CELL = 72; // m
+export const DEPLETE_MIN = 1440; // 하루
+export const depletedKey = (worldX: number, worldZ: number) =>
+  `${Math.floor(worldX / DEPLETED_CELL)},${Math.floor(worldZ / DEPLETED_CELL)}`;
+export function sanitizeHunting(raw: unknown, gameMin: number): HuntingState {
+  const out = emptyHunting();
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return out;
+  const d = raw as Record<string, unknown>;
+  if (typeof d.kills === "object" && d.kills !== null && !Array.isArray(d.kills))
+    for (const [id, n] of Object.entries(d.kills as Record<string, unknown>))
+      if (speciesById(id) && typeof n === "number" && Number.isFinite(n) && n > 0)
+        out.kills[id] = Math.floor(n);
+  if (typeof d.harvested === "number" && Number.isFinite(d.harvested) &&
+      d.harvested > 0)
+    out.harvested = Math.floor(d.harvested);
+  if (typeof d.depleted === "object" && d.depleted !== null &&
+      !Array.isArray(d.depleted)) {
+    const entries = Object.entries(d.depleted as Record<string, unknown>)
+      .filter(([k, v]) => /^-?\d+,-?\d+$/.test(k) &&
+        typeof v === "number" && Number.isFinite(v) && v > gameMin)
+      .sort((a, b) => (b[1] as number) - (a[1] as number))
+      .slice(0, 60);
+    for (const [k, v] of entries) out.depleted[k] = v as number;
+  }
+  return out;
+}
+/** 이 월드 좌표 일대가 사냥으로 고갈됐는가. */
+export const isDepleted = (h: HuntingState, worldX: number, worldZ: number,
+    gameMin: number) =>
+  (h.depleted[depletedKey(worldX, worldZ)] ?? 0) > gameMin;

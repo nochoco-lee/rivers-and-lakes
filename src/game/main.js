@@ -1,28 +1,28 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612272350";
-import { M, S } from "./state.js?v=202612272350";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612272350";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612272350";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612272350";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612272350";
-import { $ } from "./dom.js?v=202612272350";
-import { toast, updateHud } from "./ui.js?v=202612272350";
-import { camPitch, camYaw } from "./input.js?v=202612272350";
-import { step } from "./sim.js?v=202612272350";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612272350";
-import { restoreWilderness } from "./wilderness.js?v=202612272350";
-import { restoreBoatVoyage } from "./river.js?v=202612272350";
-import { locationById } from "./map.js?v=202612272350";
-import { refreshMartialStats } from "./martial.js?v=202612272350";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612272350";
-import { groundHeight, waterAt } from "./physics.js?v=202612272350";
-import { terrainAtWorld } from "./data.js?v=202612272350";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612272350";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612272350";
-import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612272350";
-import { ensureHorse } from "./horse.js?v=202612272350";
-import { updateWeatherFx } from "./weather-fx.js?v=202612272350";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612272359";
+import { M, S } from "./state.js?v=202612272359";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612272359";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612272359";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612272359";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612272359";
+import { $ } from "./dom.js?v=202612272359";
+import { toast, updateHud } from "./ui.js?v=202612272359";
+import { camPitch, camYaw } from "./input.js?v=202612272359";
+import { step } from "./sim.js?v=202612272359";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612272359";
+import { restoreWilderness } from "./wilderness.js?v=202612272359";
+import { restoreBoatVoyage } from "./river.js?v=202612272359";
+import { locationById } from "./map.js?v=202612272359";
+import { refreshMartialStats } from "./martial.js?v=202612272359";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612272359";
+import { groundHeight, waterAt } from "./physics.js?v=202612272359";
+import { terrainAtWorld } from "./data.js?v=202612272359";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612272359";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612272359";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612272359";
+import { ensureHorse } from "./horse.js?v=202612272359";
+import { updateWeatherFx } from "./weather-fx.js?v=202612272359";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -343,6 +343,7 @@ export function startNewGame(originId) {
   S.bounty = null; // 현상금 장부는 빈 상태부터 (crime.js 기본값)
   S.story = null; // 주이야기 1막은 처음부터 (story.js 기본값)
   S.lootDrops = []; S.player.armed = false; // 전리품·무장 초기화
+  S.hunting = null; // 사냥 기록도 빈 상태부터 (wildlife.js 기본값)
   const origin = applyOrigin(originId);
   if (!origin) return false;
   refreshMartialStats(); // 시작 무공 영구 수치 반영
@@ -479,7 +480,74 @@ $("mapMeBtn").addEventListener("click", () => mapCenterPlayer(Math.max(mapView.z
   box.addEventListener("pointercancel", endPointer);
 }
 
+// ---------- 테스트 진입 (?test=1 / test.html, docs/test-entry.md) ----------
+// 그래픽 스크린캡처·자동 테스트가 시작 화면(진영/출신 선택)에서 막히지 않게
+// 기본 캐릭터로 바로 3D 장면에 들어간다. 테스트 모드는 세이브를 쓰지 않는다
+// (save.js saveGame 가드). 파라미터: origin, hub, x, z, yaw(도), time(HH:MM),
+// weather(clear/cloudy/rain/storm/fog/snow/dust), freeze=1(시간 정지).
+export function parseTestParams(search) {
+  const q = new URLSearchParams(search || "");
+  if (q.get("test") !== "1") return null;
+  const num = (key) => {
+    const v = q.get(key);
+    const n = v === null ? NaN : Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  let gameMin = null;
+  const time = q.get("time");
+  if (time) {
+    const m = time.match(/^(\d{1,2})(?::(\d{1,2}))?$/);
+    if (m) gameMin = (Number(m[1]) % 24) * 60 + Math.min(59, Number(m[2] || 0));
+    else if (Number.isFinite(Number(time)))
+      gameMin = Math.floor(((Number(time) % 24) + 24) % 24 * 60);
+  }
+  const weather = q.get("weather");
+  return {
+    origin: q.get("origin") || "origin_nangin_hangzhou",
+    hub: q.get("hub") || null,
+    x: num("x"), z: num("z"), yawDeg: num("yaw"),
+    gameMin,
+    weather: WEATHER_KINDS.includes(weather) ? weather : null,
+    freeze: q.get("freeze") === "1",
+  };
+}
+export function startTestEntry(params) {
+  if (!params) return false;
+  S.testMode = true; // startNewGame의 즉시 저장부터 막는다
+  let origin = params.origin;
+  if (!originDefById(origin)) {
+    console.warn(`[test] 모르는 origin ${origin} — 기본 출신으로 시작`);
+    origin = "origin_nangin_hangzhou";
+  }
+  if (!startNewGame(origin)) return false;
+  if (params.hub && params.hub !== S.locationId) {
+    if (locationById(params.hub)) loadLocation(params.hub, "travel");
+    else console.warn(`[test] 모르는 hub ${params.hub} — 출신 거점 유지`);
+  }
+  if (params.x !== null || params.z !== null) {
+    const x = params.x ?? S.player.pos.x, z = params.z ?? S.player.pos.z;
+    const y = groundHeight(x, z, 99);
+    S.player.pos.set(x, y > 20 ? 0 : y, z);
+  }
+  if (params.yawDeg !== null) S.player.yaw = params.yawDeg * Math.PI / 180;
+  if (params.gameMin !== null) S.gameMin = params.gameMin;
+  if (params.weather) forceWeather(params.weather, 0.85, 100000);
+  if (params.freeze) S.timeScale = 0;
+  if (typeof document !== "undefined" && document.body)
+    document.body.dataset.testMode = "ready";
+  if (typeof window !== "undefined")
+    window.__ganghohaengTest = { started: true, origin, hub: S.locationId,
+      x: S.player.pos.x, z: S.player.pos.z, gameMin: S.gameMin };
+  console.log(`[test] entered origin=${origin} hub=${S.locationId} ` +
+    `pos=(${S.player.pos.x.toFixed(1)},${S.player.pos.z.toFixed(1)}) ` +
+    `gameMin=${Math.round(S.gameMin)} weather=${params.weather || "auto"}`);
+  return true;
+}
+
 // 지도 이동 버튼 없음: 지도는 위치 확인용, 이동은 직접 걸어서 한다.
-loadLocation("inn_village", "travel"); // 시작 화면 배경 + 객잔 청크 준비
+const testParams = typeof location !== "undefined"
+  ? parseTestParams(location.search) : null;
+if (!startTestEntry(testParams))
+  loadLocation("inn_village", "travel"); // 시작 화면 배경 + 객잔 청크 준비
 requestAnimationFrame(frame);
 
