@@ -12,18 +12,18 @@ function rng(seed) {
 }
 
 // 솔잎 층: 가장자리가 들쭉날쭉한 납작한 덩어리 + 바깥으로 삐친 잎
-function pad(leaf, [cx, cy, cz], r, rnd) {
-  const n = 18;
+function pad(leaf, [cx, cy, cz], r, rnd, needles = true) {
+  const n = 12;
   const jag = Array.from({ length: n }, (_, i) => (i % 2 ? 0.76 : 1.02) + rnd() * 0.16);
   const ring = (k, y, useJag = true) => Array.from({ length: n }, (_, i) => {
     const a = (i / n) * TAU, s = k * (useJag ? jag[i] : 0.9 + jag[i] * 0.1);
     return [cx + Math.cos(a) * r * s, cy + y * r + (rnd() - 0.5) * r * 0.06, cz + Math.sin(a) * r * s * 0.86];
   });
-  leaf.loft([ring(0.25, -0.04, false), ring(1, -0.06), ring(0.82, 0.14), ring(0.5, 0.3, false), ring(0.16, 0.37, false)],
-    (j, i) => [0x6a6a6a, 0x9c9c9c, 0xd2d2d2, 0xf0f0f0, 0xffffff][j], { smooth: false });
+  leaf.loft([ring(1, -0.06), ring(0.82, 0.14), ring(0.5, 0.3, false), ring(0.16, 0.37, false)],
+    (j, i) => [0x8c8c8c, 0xd2d2d2, 0xf0f0f0, 0xffffff][j], { smooth: false });
   // 윗면의 솔잎 다발: 매끈한 갓 모양이 되지 않게 잔가시를 세운다
   const top = [[0.16, 0.37], [0.5, 0.3], [0.82, 0.14], [1.04, -0.05]];
-  const tufts = Math.round(18 + r * 20);
+  const tufts = needles ? Math.round(6 + r * 10) : 0;
   for (let i = 0; i < tufts; i++) {
     const a = rnd() * TAU, k = 0.2 + Math.sqrt(rnd()) * 0.86;
     const ca = Math.cos(a), sa = Math.sin(a);
@@ -42,13 +42,13 @@ export function buildPine() {
   const bark = new Part(), leaf = new Part(), rnd = rng(77);
   const BARK = 0x6a4a34;
   const barkColor = (j, i) => ((i + (j >> 1)) % 3 === 0 ? 0x4c3426 : i % 2 ? BARK : 0x7a5840);
-  const trunk = spline([[0, 0, 0], [0.04, 0.7, 0.02], [0.34, 1.5, 0.06], [0.42, 2.35, -0.04], [0.2, 3.1, 0], [0.3, 3.75, 0]], 4);
+  const trunk = spline([[0, 0, 0], [0.04, 0.7, 0.02], [0.34, 1.5, 0.06], [0.42, 2.35, -0.04], [0.2, 3.1, 0], [0.3, 3.75, 0]], 2);
   const R = [[0, 0.34], [0.1, 0.22], [0.45, 0.17], [0.75, 0.12], [1, 0.05]];
-  bark.tube(trunk, trunk.map((_, i) => sample(R, i / (trunk.length - 1))[0]), barkColor, { seg: 9, smooth: false });
+  bark.tube(trunk, trunk.map((_, i) => sample(R, i / (trunk.length - 1))[0]), barkColor, { seg: 7, smooth: false });
   for (let i = 0; i < 6; i++) { // 뿌리
     const a = (i / 6) * TAU + rnd() * 0.5, len = 0.55 + rnd() * 0.3;
     bark.tube([[Math.cos(a) * 0.08, 0.4, Math.sin(a) * 0.08], [Math.cos(a) * len * 0.55, 0.11, Math.sin(a) * len * 0.55],
-      [Math.cos(a) * len, 0.01, Math.sin(a) * len]], [0.13, 0.08, 0.02], BARK, { seg: 6, smooth: false });
+      [Math.cos(a) * len, 0.01, Math.sin(a) * len]], [0.13, 0.08, 0.02], BARK, { seg: 5, smooth: false });
   }
   // [가지 시작 높이, 층 중심, 크기]
   const limbs = [
@@ -59,13 +59,13 @@ export function buildPine() {
     let from = trunk[0];
     for (const p of trunk) if (Math.abs(p[1] - h) < Math.abs(from[1] - h)) from = p;
     const mid = [mix(from[0], c[0], 0.5), mix(from[1], c[1], 0.3), mix(from[2], c[2], 0.55)];
-    bark.tube(spline([from, mid, [c[0], c[1] - 0.04, c[2]]], 3), [0.09, 0.08, 0.07, 0.06, 0.05, 0.04, 0.025],
-      BARK, { seg: 6, smooth: false });
+    bark.tube(spline([from, mid, [c[0], c[1] - 0.04, c[2]]], 2), [0.09, 0.075, 0.06, 0.045, 0.025],
+      BARK, { seg: 5, smooth: false });
     pad(leaf, c, r, rnd);
-    pad(leaf, [c[0] + (rnd() - 0.5) * r, c[1] - r * 0.22, c[2] + (rnd() - 0.5) * r], r * 0.55, rnd);
+    pad(leaf, [c[0] + (rnd() - 0.5) * r, c[1] - r * 0.22, c[2] + (rnd() - 0.5) * r], r * 0.55, rnd, false);
   }
   for (const [x, z, s] of [[0.78, 0.52, 0.4], [-0.66, -0.5, 0.28], [1.02, 0.2, 0.2]])
-    bark.blob([x, s * 0.35, z], s, s * 0.7, s * 0.85, s > 0.3 ? 0x8a8884 : 0x767470, 7, 4, false);
+    bark.blob([x, s * 0.35, z], s, s * 0.7, s * 0.85, s > 0.3 ? 0x8a8884 : 0x767470, 6, 3, false);
   return node("pine", bark, { children: [node("leaves", leaf, { material: "leaf" })] });
 }
 

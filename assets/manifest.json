@@ -34,7 +34,7 @@
   },
   "pine": {
    "path": "models/pine.gltf",
-   "version": 3
+   "version": 4
   },
   "table": {
    "path": "models/table.gltf",
@@ -42,5 +42,5 @@
   }
  },
  "schemaVersion": 1,
- "version": 7
+ "version": 8
 }
