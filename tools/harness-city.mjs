@@ -228,6 +228,10 @@ const indoorMod = await import(`../src/game/indoor.js${q}`);
 const coreIndoor = await import("../src/core/indoor.ts");
 const levyMod = await import(`../src/game/levy.js${q}`);
 const coreLevy = await import("../src/core/levy.ts");
+const tabooMod = await import(`../src/game/taboo-aftermath.js${q}`);
+const coreTaboo = await import("../src/core/taboo-aftermath.ts");
+const orgVaultMod = await import(`../src/game/org-vault.js${q}`);
+const coreOrgVault = await import("../src/core/org-vault.ts");
 
 let passed = 0;
 const check = (name, fn) => {
@@ -5428,6 +5432,138 @@ check("징수·세외 객원 무공: 통행 패·흥정·빙공/고독 전수·�
   clickMenuOption("고독길들이기 전수받기");
   assert.ok(S.martial.learned.nanman_godok_intro, "고독 습득");
   assert.ok(S.martial.learned.nanman_godok_intro.tabooTrace > 0, "독공 흔적");
+  S.faction = "nangin"; S.player.credit = 20;
+  loadLocation("hangzhou", "travel");
+});
+
+
+check("금기 정화·토벌대·조직 금고: 메뉴·소집·장부·세이브", () => {
+  // 코어/게임 패리티
+  const entries = [{ artId: "x", kind: "poison", trace: 80, seen: 3,
+    severity: 3, seenAgeDays: 0 }];
+  const pctx = { faction: "nangin", credit: 20, standing: 15, gameMin: 10000 };
+  assert.deepEqual(tabooMod.purificationQuote(entries, "pharmacist", pctx),
+    coreTaboo.purificationQuote(entries, "pharmacist", pctx));
+  const pursuitCtx = { jeongpaGrudge: 60, totalSeen: 3, maxTrace: 60,
+    heat: 40, standing: 0 };
+  assert.equal(tabooMod.tabooPursuitScore(pursuitCtx),
+    coreTaboo.tabooPursuitScore(pursuitCtx));
+  assert.deepEqual(tabooMod.pursuitProfile(3), coreTaboo.pursuitProfile(3));
+  const orgDef = orgVaultMod.orgVaultByHub("nokrim");
+  const accessCtx = { sectId: "nokrim", faction: "sapa", credit: 60,
+    contribution: 100, sectGrudge: 0 };
+  assert.deepEqual(orgVaultMod.orgAccess(orgDef, accessCtx),
+    coreOrgVault.orgAccess(coreOrgVault.orgVaultByHub("nokrim"), accessCtx));
+  const recA = orgVaultMod.emptyOrgVault(orgDef, 0);
+  const recB = coreOrgVault.emptyOrgVault(coreOrgVault.orgVaultByHub("nokrim"), 0);
+  assert.deepEqual(
+    orgVaultMod.settleOrgVault(orgDef, recA, 3 * 1440, { silk_bolt: 60 }),
+    coreOrgVault.settleOrgVault(coreOrgVault.orgVaultByHub("nokrim"), recB,
+      3 * 1440, { silk_bolt: 60 }));
+  assert.deepEqual(recA, recB, "조직 금고 정산 패리티");
+
+  // 정화: 약방 메뉴에서 흔적만 줄고 목격 횟수는 남는다.
+  loadLocation("hangzhou", "travel");
+  S.faction = "nangin"; S.wilderness = null; S.duel = null; S.revenge = null;
+  S.gameMin = 6 * 1440 + 12 * 60;
+  S.player.gold = 1000; S.player.credit = 20; S.player.standing = 15;
+  S.player.heat = 40; S.player.downed = false; S.horse.mounted = false;
+  S.factionGrudges = { jeongpa: 60 }; S.sectGrudges = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  S.martial = { learned: { nanman_godok_intro: { xp: 100,
+    tabooTrace: 80, tabooKind: "poison", tabooSeen: 3,
+    tabooSeenAt: S.gameMin - 1440 } }, focus: "nanman_godok_intro",
+    teacherCd: {}, permissions: [] };
+  S.tabooPurification = tabooMod.emptyPurification();
+  S.tabooPursuit = tabooMod.emptyTabooPursuit();
+  tabooMod.noteTabooWitness();
+  assert.ok(S.tabooPursuit.dueGameMin > S.gameMin + 1440, "토벌대 지연 소집");
+  const pharmacist = S.npcs.find((n) => n.job === "pharmacist");
+  assert.ok(pharmacist, "항주 약방 주인");
+  const goldBeforePurify = S.player.gold, timeBeforePurify = S.gameMin;
+  talkTo(pharmacist.id, "금기 흔적 정화");
+  assert.ok(S.martial.learned.nanman_godok_intro.tabooTrace < 80, "흔적 정화");
+  assert.equal(S.martial.learned.nanman_godok_intro.tabooSeen, 3, "목격 기록 유지");
+  assert.ok(S.player.gold < goldBeforePurify, "정화 비용");
+  assert.equal(S.gameMin, timeBeforePurify + 360, "해독 6시간");
+  assert.ok(S.tabooPurification.cooldownUntilGameMin > S.gameMin, "정화 쿨다운");
+
+  // 속죄: 무림맹 창구에서 원한과 소집을 푼다.
+  const ally = S.npcs.find((n) => n.job === "ally_master");
+  assert.ok(ally, "항주 무림맹 창구");
+  const grudgeBefore = S.factionGrudges.jeongpa;
+  talkTo(ally.id, "금기 사용 속죄하기");
+  assert.ok(S.factionGrudges.jeongpa < grudgeBefore, "속죄로 원한 감소");
+  assert.equal(S.tabooPursuit.dueGameMin, null, "속죄로 소집 해제");
+  assert.ok(S.tabooPursuit.lastAtonedAtGameMin !== null);
+
+  // 토벌대 도래와 격퇴 해결.
+  S.factionGrudges = { jeongpa: 90 }; S.player.heat = 60;
+  S.player.standing = -10;
+  S.martial.learned.nanman_godok_intro.tabooTrace = 85;
+  S.tabooPursuit = tabooMod.emptyTabooPursuit();
+  S.tabooPursuit.dueGameMin = S.gameMin;
+  S.player.pos.set(0, 0, 25.2);
+  tabooMod.updateTabooAftermath(1);
+  const pursuit = S.npcs.filter((n) => n.isTabooPursuit && n.active);
+  assert.ok(pursuit.length >= 2, `토벌대 스폰 ${pursuit.length}명`);
+  assert.ok(pursuit.every((n) => n.job === "orthodox_pursuit"));
+  const grudgeBeforeRepel = S.factionGrudges.jeongpa;
+  for (const n of pursuit) { n.downed = true; n.hostileT = 0; }
+  tabooMod.updateTabooAftermath(1);
+  assert.equal(S.tabooPursuit.repelledCount, 1, "격퇴 기록");
+  assert.ok(S.factionGrudges.jeongpa > grudgeBeforeRepel, "격퇴하면 원한 상승");
+  for (const n of pursuit) n.active = false;
+
+  // 조직 금고: 징수금이 쌓이고, 장물 처분·입출금이 장부에 남는다.
+  loadLocation("nokrim", "travel");
+  S.faction = "jeongpa"; S.gameMin = 7 * 1440 + 12 * 60;
+  S.player.gold = 800; S.player.credit = 60; S.player.standing = 40;
+  S.player.downed = false; S.horse.mounted = false;
+  S.levies = {}; S.sectVisits = {}; S.sectGrudges = {}; S.factionGrudges = {};
+  S.orgVaults = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  const vaultBeforeLevy = orgVaultMod.orgRecord(orgDef).gold;
+  talkTo("nokrim_toll", "산길 통행 패");
+  assert.ok(orgVaultMod.orgRecord(orgDef).gold > vaultBeforeLevy,
+    "통행료가 조직 금고로 들어간다");
+  assert.ok(orgVaultMod.orgRecord(orgDef).totalLevy > 0);
+  S.faction = "sapa";
+  S.affiliation = { originId: null, sectId: "nokrim", contribution: 100,
+    joinedAtGameMin: S.gameMin, former: [] };
+  S.inventory = { silk_bolt: 1, dried_ration: 1 };
+  const fence = npc("nokrim_fence");
+  const stockBefore = orgVaultMod.orgRecord(orgDef).stock.silk_bolt || 0;
+  assert.equal(economyMod.sellToShop(fence, "silk_bolt"), true, "장물 처분");
+  assert.equal(orgVaultMod.orgRecord(orgDef).stock.silk_bolt, stockBefore + 1,
+    "처분한 장물이 조직 재고로");
+  assert.ok(orgVaultMod.orgRecord(orgDef).ledger
+    .some((e) => e.kind === "fence_sell"), "장물 장부 기록");
+  const vaultBeforeDeposit = orgVaultMod.orgRecord(orgDef).gold;
+  talkTo("nokrim_warehouse", "조직 금고에 50냥 입금");
+  assert.equal(orgVaultMod.orgRecord(orgDef).gold, vaultBeforeDeposit + 50);
+  talkTo("nokrim_warehouse", "조직 금고에서 20냥 출금");
+  assert.equal(orgVaultMod.orgRecord(orgDef).gold, vaultBeforeDeposit + 30);
+  talkTo("nokrim_warehouse", "소지품을 장물 창고에 입고");
+  clickMenuOption("건량 1점 입고");
+  assert.ok(orgVaultMod.orgRecord(orgDef).stock.dried_ration >= 1, "장물 입고");
+  talkTo("nokrim_warehouse", "장물 창고에서 출고");
+  clickMenuOption("비단 한 필 1점 출고");
+  assert.ok((S.inventory.silk_bolt || 0) >= 1, "장물 출고");
+
+  const saved = saveMod.collectSaveData();
+  assert.deepEqual(saved.orgVaults, S.orgVaults, "조직 금고 세이브 포함");
+  assert.deepEqual(saved.tabooPursuit, S.tabooPursuit, "토벌대 세이브 포함");
+  assert.equal(saveMod.validateGameSave(saved).ok, true);
+  assert.equal(coreSave.validateGameSave(saved).ok, true);
+  const oldSave = JSON.parse(JSON.stringify(saved));
+  delete oldSave.orgVaults; delete oldSave.tabooPurification;
+  delete oldSave.tabooPursuit;
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(S.orgVaults, {}, "구버전은 빈 조직 장부");
+  assert.equal(S.tabooPursuit.count, 0, "구버전은 빈 토벌 기록");
   S.faction = "nangin"; S.player.credit = 20;
   loadLocation("hangzhou", "travel");
 });
