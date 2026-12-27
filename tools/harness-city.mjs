@@ -222,6 +222,8 @@ const wildlifeMod = await import(`../src/game/wildlife.js${q}`);
 const coreWildlife = await import("../src/core/wildlife.ts");
 const npcMenusMod = await import(`../src/game/npc-menus.js${q}`);
 const coreNpcMenus = await import("../src/core/npc-menus.ts");
+const indoorMod = await import(`../src/game/indoor.js${q}`);
+const coreIndoor = await import("../src/core/indoor.ts");
 
 let passed = 0;
 const check = (name, fn) => {
@@ -2391,13 +2393,14 @@ check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·�
     coreRoadside.scaledBuildingSize(8, 6, 1.25));
 
   // 건물 규모: 이름 있는 건물 9m급 규모는 레이아웃 거점(흑도)이 이어받았다.
-  // 남은 템플릿 폴백(북해빙궁)은 열린 건물이 없어 로딩만 확인한다.
+  // 북해빙궁까지 전 거점이 레이아웃이라 열린 건물이 있다.
   loadLocation("heukdo", "travel");
   assert.ok(S.openBuildings.some((b) => b.w >= 9),
     `흑도 열린 건물 규모 ${S.openBuildings.map((b) => `${b.w}x${b.d}`).join(",")}`);
   loadLocation("bukhae", "travel");
-  assert.equal(S.locationId, "bukhae", "템플릿 폴백 로딩");
-  assert.ok(S.npcs.length >= 3, "북해빙궁 NPC 스폰");
+  assert.equal(S.locationId, "bukhae", "북해빙궁 레이아웃 로딩");
+  assert.ok(S.openBuildings.length >= 20, "북해빙궁 열린 건물");
+  assert.ok(S.npcs.length >= 40, "북해빙궁 NPC 스폰");
 
   // 객잔이 서는 청크를 결정적으로 찾는다 (거점 근처·사막·설원 제외)
   let found = null;
@@ -5244,6 +5247,94 @@ check("남만 레이아웃: 장터·길목·마당·제단 로딩·기존 NPC·�
   assert.equal(sectAccessMod.requestSectPermit(locationById("nanman"),
     "quest", guard.name).granted, true, "정파 신용이 서면 손님 허락");
   S.faction = "nangin"; S.player.credit = 20;
+  loadLocation("hangzhou", "travel");
+});
+
+check("북해빙궁 레이아웃: 장터·길목·마당·안쪽 로딩·기존 NPC·신용 허락", () => {
+  const layout = hubLayoutOf("bukhae");
+  assert.ok(layout, "북해빙궁 레이아웃 (fetch/내장 폴백)");
+  assert.deepEqual(layout.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  assert.deepEqual(layout.travelPoint, { x: 0, z: 86.8 });
+  assert.equal(hubArrivalRadius("bukhae"), 106);
+  loadLocation("bukhae", "travel");
+  assert.equal(S.locationId, "bukhae");
+  assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
+  for (const name of ["빙궁 제자", "빙궁 문지기", "설원 사냥꾼"])
+    assert.ok(S.npcs.some((n) => n.name === name), `기존 NPC ${name} 스폰`);
+  assert.ok(S.npcs.some((n) => n.job === "guard"), "문지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "station_keeper"), "역참지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "pharmacist"), "약방 주인 스폰");
+  const guard = S.npcs.find((n) => n.id === "bukhae_guard1");
+  S.faction = "jeongpa"; S.player.standing = 15; S.player.credit = 5;
+  S.sectVisits = {}; S.sectGrudges = {}; S.factionGrudges = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  assert.ok(sectAccessMod.gateMenuOptions(guard, locationById("bukhae")).length > 0,
+    "문지기 허락 메뉴");
+  assert.equal(sectAccessMod.requestSectPermit(locationById("bukhae"),
+    "quest", guard.name).granted, false, "정파 신용 부족은 거부");
+  S.player.credit = 40;
+  assert.equal(sectAccessMod.requestSectPermit(locationById("bukhae"),
+    "quest", guard.name).granted, true, "정파 신용이 서면 손님 허락");
+  S.faction = "nangin"; S.player.credit = 20;
+  loadLocation("hangzhou", "travel");
+});
+
+check("실내 활동: 탁자 앉아 식사·침상 취침·주루 손님 자리", () => {
+  // 코어/게임 패리티
+  const probe = { sign: "설원객잔", facility: "inn", x: -22.4, z: 64.4,
+    w: 18.2, d: 11.2, rotationY: 0 };
+  assert.deepEqual(indoorMod.indoorSeats(probe), coreIndoor.indoorSeats(probe));
+  assert.deepEqual(indoorMod.indoorBed(probe), coreIndoor.indoorBed(probe));
+  assert.deepEqual(indoorMod.INDOOR_PRICES, { ...coreIndoor.INDOOR_PRICES });
+  assert.deepEqual(
+    indoorMod.sleepDecision(20 * 60, { facility: "inn", roomActive: true }),
+    coreIndoor.sleepDecision(20 * 60, { facility: "inn", roomActive: true }));
+
+  loadLocation("bukhae", "travel");
+  S.faction = "nangin"; S.wilderness = null; S.duel = null; S.revenge = null;
+  // 주루 손님: 여가/밤놀이/휴식 앵커 중 실내 탁자 자리가 있다
+  const guestAnchors = S.npcs.flatMap((n) =>
+    Object.values(n.schedule?.anchors || {}).filter((a) => a.seat));
+  assert.ok(guestAnchors.length >= 5,
+    `손님 자리 앵커 ${guestAnchors.length}개`);
+  assert.ok(guestAnchors.every((a) =>
+    ["inn", "restaurant", "tea", "gisaeng"].includes(a.seat.facility)),
+    "손님 자리는 객잔·주루·다루·기루 탁자");
+
+  // 탁자 앉아 식사: 낮, 주인 근무 중
+  const inn = S.openBuildings.find((b) => b.facility === "inn");
+  assert.ok(inn, "객잔 열린 건물");
+  const seatHit = indoorMod.nearestIndoorSeat(S.openBuildings,
+    indoorMod.indoorSeats(inn)[0].x, indoorMod.indoorSeats(inn)[0].z);
+  assert.ok(seatHit, "객잔 탁자 자리");
+  S.gameMin = 3 * 1440 + 12 * 60;
+  S.player.gold = 100; S.player.hp = 50; S.player.downed = false;
+  S.horse.mounted = false;
+  S.player.pos.set(seatHit.spot.x, 0, seatHit.spot.z);
+  tryInteract();
+  clickMenuOption("앉아 식사 주문");
+  assert.equal(S.player.gold, 85, "식사 15냥");
+  assert.ok(S.player.hp > 50, "식사 체력 회복");
+  assert.equal(S.gameMin, 3 * 1440 + 12 * 60 + 30, "앉아 먹는 30분 경과");
+  assert.ok(Math.abs(S.player.pos.x - seatHit.spot.x) < 0.01, "자리에 앉음");
+
+  // 침상 취침: 객실 없으면 거부, 빌리면 아침 7시 기상
+  const bedHit = indoorMod.nearestIndoorBed(S.openBuildings,
+    indoorMod.indoorBed(inn).x, indoorMod.indoorBed(inn).z);
+  assert.ok(bedHit, "객잔 침상 자리");
+  S.gameMin = 3 * 1440 + 20 * 60;
+  S.innRoom = null; S.player.hp = 40;
+  S.player.pos.set(bedHit.spot.x, 0, bedHit.spot.z);
+  tryInteract();
+  clickMenuOption("침상에서 잔다");
+  assert.equal(S.gameMin, 3 * 1440 + 20 * 60, "객실 없으면 못 잔다");
+  S.innRoom = { hubId: "bukhae", untilGameMin: S.gameMin + 720 };
+  tryInteract();
+  clickMenuOption("침상에서 잔다");
+  assert.equal(S.gameMin, 4 * 1440 + 7 * 60, "아침 7시 기상");
+  assert.ok(S.player.hp >= S.player.maxHp, "취침 후 체력 가득");
+  S.innRoom = null;
   loadLocation("hangzhou", "travel");
 });
 
