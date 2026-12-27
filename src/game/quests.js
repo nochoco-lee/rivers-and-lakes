@@ -4,19 +4,20 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612280828";
-import { M, S, checkTitleChange } from "./state.js?v=202612280828";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280828";
-import { addLedger } from "./systems.js?v=202612280828";
-import { toast } from "./ui.js?v=202612280828";
-import { makeNpc } from "./characters.js?v=202612280828";
-import { grantItem, itemDefById } from "./economy.js?v=202612280828";
-import { questGiverAvailable } from "./schedule.js?v=202612280828";
-import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612280828";
-import { playerSectQuestText } from "./player-sect.js?v=202612280828";
-import { box, label } from "./scene.js?v=202612280828";
-import { playSfx } from "./audio.js?v=202612280828";
-import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612280828";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612280849";
+import { M, S, checkTitleChange } from "./state.js?v=202612280849";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280849";
+import { addLedger } from "./systems.js?v=202612280849";
+import { toast } from "./ui.js?v=202612280849";
+import { makeNpc } from "./characters.js?v=202612280849";
+import { grantItem, itemDefById } from "./economy.js?v=202612280849";
+import { questGiverAvailable } from "./schedule.js?v=202612280849";
+import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612280849";
+import { playerSectQuestText } from "./player-sect.js?v=202612280849";
+import { box, label } from "./scene.js?v=202612280849";
+import { playSfx } from "./audio.js?v=202612280849";
+import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612280849";
+import { orgQuestHubId, refundOrgQuestRewardFor, reserveOrgQuestRewardFor, settleOrgQuestRewardFor } from "./org-vault.js?v=202612280849";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -217,6 +218,8 @@ export function instantiateQuest(t, ctx, giver, period) {
     openable: t.openable ? { gold: Math.round(gold * 0.6), creditLoss: 8,
       rewardGold: Math.round(gold * 0.3) } : undefined,
     originHubId: ctx.hub.id, destHubId: dest?.id, cooldownDays: t.cooldownDays,
+    orgHubId: orgQuestHubId({ originHubId: ctx.hub.id, source: t.source,
+      giver: giver.id, giverRole: giver.role }),
   };
 }
 
@@ -288,9 +291,19 @@ export function activeCityQuests() {
 export function acceptCityQuest(id) {
   const def = questDefById(id);
   if (!def || S.cityQuests[id]) return false;
-  S.cityQuests[id] = { questId: id, state: "active", stage: 0, count: 0,
+  const prog = { questId: id, state: "active", stage: 0, count: 0,
     opened: false, acceptedGameMin: S.gameMin, def, spawned: {} };
-  toast(`📜 의뢰 수락: ${def.title}`, 2600); // 목표는 퀘스트 트래커 한 곳에만 표시
+  S.cityQuests[id] = prog;
+  const reserved = reserveOrgQuestRewardFor(def);
+  let orgText = "";
+  if (reserved) {
+    prog.orgReservedGold = reserved.reservedGold;
+    prog.orgReservedItems = reserved.reservedItems;
+    prog.orgMissingItems = reserved.missingItems;
+    orgText = ` · ${reserved.def.orgName} 금고 보상 ${reserved.reservedGold}냥 예약` +
+      (reserved.shortfallGold ? ` (부족 ${reserved.shortfallGold}냥은 완료 때 정산)` : "");
+  }
+  toast(`📜 의뢰 수락: ${def.title}${orgText}`, reserved ? 4200 : 2600); // 목표는 퀘스트 트래커 한 곳에만 표시
   spawnQuestEntities();
   return true;
 }
@@ -303,6 +316,9 @@ function applyReward(def, prog) {
   const p = S.player, r = def.reward || {};
   let gold = r.gold || 0;
   if (prog.opened && def.openable) gold = def.openable.rewardGold;
+  const orgReservedItems = [...(prog.orgReservedItems || [])];
+  const orgSettled = settleOrgQuestRewardFor(def, prog, gold);
+  if (orgSettled) gold = orgSettled.paidGold;
   p.gold += gold;
   if (r.standing) p.standing = clampStanding(p.standing + r.standing);
   if (r.credit) p.credit = Math.max(0, Math.min(100, p.credit + r.credit));
@@ -312,8 +328,13 @@ function applyReward(def, prog) {
   if (prog.opened && def.openable)
     addLedger(def.giver, "player", "grudge", 10, "맡긴 물건이 열려 있었다");
   const parts = [];
-  if (gold) parts.push(`${gold}냥`);
-  for (const ri of r.items || []) {
+  if (gold) parts.push(orgSettled ? `${orgSettled.def.orgName} 금고 ${gold}냥` : `${gold}냥`);
+  if (orgSettled?.debtGold)
+    parts.push(`미지급 빚 ${orgSettled.debtGold}냥 (장물전당포·창고지기에게 청구)`);
+  const grantItems = orgSettled
+    ? [...orgReservedItems, ...orgSettled.grantedItems]
+    : (r.items || []);
+  for (const ri of grantItems) {
     if (!grantItem(ri.item, ri.count)) continue;
     const def = itemDefById(ri.item);
     parts.push(`${def.icon} ${def.name} ${ri.count}개`);
@@ -373,6 +394,7 @@ export function questEvent(type, target) {
 export function abandonCityQuest(id) {
   const prog = S.cityQuests[id], def = prog?.def;
   if (!def || prog.state !== "active") return false;
+  const orgRefund = refundOrgQuestRewardFor(def, prog);
   prog.state = "abandoned";
   setCooldown(def);
   // 문파 의뢰를 저버리면 공헌이 깎인다 (소속 의무의 대가)
@@ -382,7 +404,8 @@ export function abandonCityQuest(id) {
   const loss = def.abandonCreditLoss ?? 5;
   S.player.credit = Math.max(0, S.player.credit - loss);
   addLedger(def.giver, "player", "grudge", 5, "의뢰를 저버림");
-  toast(`의뢰를 포기했다: ${def.title} (신용 -${loss})`, 3000);
+  toast(`의뢰를 포기했다: ${def.title} (신용 -${loss}` +
+    `${orgRefund?.refunded ? ` · ${orgRefund.def.orgName} 금고 예약 ${orgRefund.refunded}냥 반환` : ""})`, 3400);
   return true;
 }
 

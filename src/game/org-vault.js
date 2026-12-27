@@ -1,12 +1,12 @@
 // org-vault.js — 사파 조직 장물 장부·금고 (코어 org-vault.ts 미러 + 런타임)
 // 설계 docs/org-vault.md. 징수금·장물 처분이 조직 자금으로 쌓이고,
 // 소속·신용·지위로 열람·입금·출금이 갈린다.
-import { S, checkTitleChange } from "./state.js?v=202612280828";
-import { toast } from "./ui.js?v=202612280828";
-import { itemDefById, itemDefs } from "./data.js?v=202612280828";
-import { affiliation } from "./sects.js?v=202612280828";
-import { commitCrime } from "./systems.js?v=202612280828";
-import { playSfx } from "./audio.js?v=202612280828";
+import { S, checkTitleChange } from "./state.js?v=202612280849";
+import { toast } from "./ui.js?v=202612280849";
+import { itemDefById, itemDefs } from "./data.js?v=202612280849";
+import { affiliation } from "./sects.js?v=202612280849";
+import { commitCrime } from "./systems.js?v=202612280849";
+import { playSfx } from "./audio.js?v=202612280849";
 
 // ---------- 코어 미러 규칙 ----------
 export const GAME_MIN_PER_DAY = 1440;
@@ -14,18 +14,21 @@ export const ORG_VAULTS = [
   { hubId: "nokrim", sectId: "nokrim", orgName: "녹림 산채",
     fenceNpcId: "nokrim_fence",
     keeperNpcIds: ["nokrim_warehouse", "nokrim_steward"],
+    collectorNpcId: "nokrim_toll",
     vaultSigns: ["은전 창고"], warehouseSigns: ["장물 창고"],
     initialGold: 420, dailyIncome: 46, dailyUpkeep: 30,
     initialStock: { silk_bolt: 2, animal_hide: 4, wine_bottle: 3, rope: 2 } },
   { hubId: "heukdo", sectId: "heukdo", orgName: "흑도 조직",
     fenceNpcId: "heukdo_fence",
     keeperNpcIds: ["heukdo_steward", "heukdo_npc3"],
+    collectorNpcId: "heukdo_toll",
     vaultSigns: ["조직 금고"], warehouseSigns: ["암시장"],
     initialGold: 560, dailyIncome: 58, dailyUpkeep: 38,
     initialStock: { jade_token: 1, silk_bolt: 2, smoke_bomb: 3, wine_bottle: 4 } },
   { hubId: "surochae", sectId: "surochae", orgName: "수로채",
     fenceNpcId: "surochae_fence",
     keeperNpcIds: ["surochae_warehouse", "surochae_steward"],
+    collectorNpcId: "surochae_toll",
     vaultSigns: ["은전 창고"], warehouseSigns: ["장물 창고"],
     initialGold: 480, dailyIncome: 52, dailyUpkeep: 34,
     initialStock: { silk_bolt: 3, animal_hide: 3, throwing_knife: 4, rope: 3 } },
@@ -48,6 +51,8 @@ export function emptyOrgVault(def, gameMin = 0) {
     withdrawDay: -1, withdrawnGold: 0, withdrawnItems: 0,
     lastTheftDay: -1, lastDepositDay: -1,
     totalLevy: 0, totalFence: 0, totalTheft: 0,
+    rewardDebt: 0, totalQuestReward: 0, npcLevyCount: 0,
+    lastNpcLevyPeriod: -1,
   };
 }
 const isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -71,7 +76,8 @@ export function sanitizeOrgVaults(raw, validItemIds, gameMin = 0) {
       ? v.ledger.filter(isObj).slice(-40).map((e) => ({
           gameMin: Math.max(0, num(e.gameMin)),
           kind: (["levy", "fence_sell", "fence_buy", "deposit", "withdraw",
-            "stock_in", "stock_out", "settlement", "theft"]
+            "stock_in", "stock_out", "settlement", "theft",
+            "quest_reserve", "quest_refund", "quest_reward"]
             .includes(e.kind) ? e.kind : "settlement"),
           gold: Math.floor(num(e.gold)),
           ...(typeof e.itemId === "string" && (!valid || valid.has(e.itemId))
@@ -90,6 +96,10 @@ export function sanitizeOrgVaults(raw, validItemIds, gameMin = 0) {
     rec.totalLevy = Math.max(0, Math.floor(num(v.totalLevy)));
     rec.totalFence = Math.max(0, Math.floor(num(v.totalFence)));
     rec.totalTheft = Math.max(0, Math.floor(num(v.totalTheft)));
+    rec.rewardDebt = Math.max(0, Math.floor(num(v.rewardDebt)));
+    rec.totalQuestReward = Math.max(0, Math.floor(num(v.totalQuestReward)));
+    rec.npcLevyCount = Math.max(0, Math.floor(num(v.npcLevyCount)));
+    rec.lastNpcLevyPeriod = Math.floor(num(v.lastNpcLevyPeriod, -1));
     out[def.hubId] = rec;
   }
   return out;
@@ -198,6 +208,97 @@ export function orgTheftQuote(rec, gameMin) {
   return { ok: true, gold: Math.min(160, Math.max(20, Math.floor(rec.gold * 0.25))),
     reason: "" };
 }
+
+export function orgQuestHubId(def) {
+  if (def?.orgHubId && orgVaultByHub(def.orgHubId)) return def.orgHubId;
+  const org = def?.originHubId ? orgVaultByHub(def.originHubId) : null;
+  if (!org) return null;
+  if (def.source === "sapa" || def.source === "alley") return org.hubId;
+  if (def.giver === org.fenceNpcId || def.giver === org.collectorNpcId ||
+      org.keeperNpcIds.includes(def.giver || "")) return org.hubId;
+  return null;
+}
+export function reserveOrgQuestReward(rec, input) {
+  const due = Math.max(0, Math.floor(input.gold || 0));
+  const reservedGold = Math.min(rec.gold, due);
+  if (reservedGold > 0)
+    recordOrgGold(rec, "quest_reserve", -reservedGold, input.gameMin,
+      `의뢰 보상 예약: ${input.title}`);
+  const reservedItems = [], missingItems = [];
+  for (const reward of input.items || []) {
+    const count = Math.max(0, Math.floor(reward.count || 0));
+    if (!count) continue;
+    const take = Math.min(rec.stock[reward.item] || 0, count);
+    if (take > 0) {
+      recordOrgStock(rec, reward.item, -take, input.gameMin,
+        `의뢰 보상 예약: ${input.title}`);
+      reservedItems.push({ item: reward.item, count: take });
+    }
+    if (take < count) missingItems.push({ item: reward.item, count: count - take });
+  }
+  return { reservedGold, shortfallGold: due - reservedGold,
+    reservedItems, missingItems };
+}
+export function refundOrgQuestReward(rec, input) {
+  const gold = Math.max(0, Math.floor(input.reservedGold || 0));
+  if (gold > 0)
+    recordOrgGold(rec, "quest_refund", gold, input.gameMin,
+      `의뢰 보상 예약 반환: ${input.title}`);
+  for (const reward of input.reservedItems || [])
+    if (reward.count > 0)
+      recordOrgStock(rec, reward.item, reward.count, input.gameMin,
+        `의뢰 보상 예약 반환: ${input.title}`);
+  return gold;
+}
+export function settleOrgQuestReward(rec, input) {
+  const due = Math.max(0, Math.floor(input.dueGold || 0));
+  const reserved = Math.max(0, Math.floor(input.reservedGold || 0));
+  const refundedGold = Math.max(0, reserved - due);
+  if (refundedGold > 0)
+    recordOrgGold(rec, "quest_refund", refundedGold, input.gameMin,
+      `의뢰 보상 예약 초과분 반환: ${input.title}`);
+  const fromReserve = Math.min(reserved, due);
+  const extraDue = due - fromReserve;
+  const extraPaid = Math.min(rec.gold, extraDue);
+  if (extraPaid > 0)
+    recordOrgGold(rec, "quest_reward", -extraPaid, input.gameMin,
+      `의뢰 보상 지급: ${input.title}`);
+  const grantedItems = [];
+  let itemDebtGold = 0;
+  for (const reward of input.missingItems || []) {
+    const count = Math.max(0, Math.floor(reward.count || 0));
+    if (!count) continue;
+    const take = Math.min(rec.stock[reward.item] || 0, count);
+    if (take > 0) {
+      recordOrgStock(rec, reward.item, -take, input.gameMin,
+        `의뢰 보상 지급: ${input.title}`);
+      grantedItems.push({ item: reward.item, count: take });
+    }
+    if (take < count)
+      itemDebtGold += Math.max(1, Math.floor(input.itemPrices?.[reward.item] || 10)) *
+        (count - take);
+  }
+  const debtGold = extraDue - extraPaid + itemDebtGold;
+  if (debtGold > 0) {
+    rec.rewardDebt += debtGold;
+    pushLedger(rec, { gameMin: input.gameMin, kind: "quest_reward", gold: 0,
+      label: `의뢰 보상 미지급 빚: ${input.title} ${debtGold}냥` });
+  }
+  const paidGold = fromReserve + extraPaid;
+  rec.totalQuestReward += paidGold;
+  return { paidGold, debtGold, refundedGold, grantedItems, itemDebtGold };
+}
+export function claimOrgRewardDebt(rec, gameMin) {
+  const paidGold = Math.min(rec.gold, Math.max(0, rec.rewardDebt));
+  if (paidGold > 0) {
+    recordOrgGold(rec, "quest_reward", -paidGold, gameMin,
+      "의뢰 보상 빚 상환");
+    rec.rewardDebt -= paidGold;
+    rec.totalQuestReward += paidGold;
+  }
+  return { paidGold, remainingDebt: rec.rewardDebt };
+}
+
 export const orgStockCount = (rec) =>
   Object.values(rec.stock).reduce((s, n) => s + n, 0);
 
@@ -223,6 +324,60 @@ export function recordLevyIncome(hubId, gold, label) {
   const def = orgVaultByHub(hubId);
   if (!def || gold <= 0) return 0;
   return recordOrgGold(orgRecord(def), "levy", gold, S.gameMin, label);
+}
+
+/** 표행·행상 NPC가 낸 징수금도 같은 금고·장부로 들어간다. */
+export function recordNpcLevyIncome(hubId, gold, label, period = null) {
+  const def = orgVaultByHub(hubId);
+  if (!def) return 0;
+  const rec = orgRecord(def);
+  if (period !== null) rec.lastNpcLevyPeriod = period;
+  if (gold <= 0) return 0;
+  rec.npcLevyCount++;
+  return recordOrgGold(rec, "levy", gold, S.gameMin, label);
+}
+export const orgNpcLevyPeriodSeen = (hubId, period) => {
+  const def = orgVaultByHub(hubId);
+  return !!def && orgRecord(def).lastNpcLevyPeriod >= period;
+};
+export function markOrgNpcLevyPeriod(hubId, period) {
+  const def = orgVaultByHub(hubId);
+  if (def) orgRecord(def).lastNpcLevyPeriod = Math.max(
+    orgRecord(def).lastNpcLevyPeriod, period);
+}
+/** 조직 의뢰 수락 시 보상 예약 (quests.js). 조직 의뢰가 아니면 null. */
+export function reserveOrgQuestRewardFor(def) {
+  const hubId = orgQuestHubId(def);
+  if (!hubId) return null;
+  const org = orgVaultByHub(hubId), rec = orgRecord(org);
+  const result = reserveOrgQuestReward(rec, {
+    gold: def.reward?.gold || 0, items: def.reward?.items || [],
+    gameMin: S.gameMin, title: def.title });
+  return { def: org, rec, ...result };
+}
+export function refundOrgQuestRewardFor(def, prog) {
+  const hubId = orgQuestHubId(def);
+  if (!hubId || !prog) return null;
+  const org = orgVaultByHub(hubId), rec = orgRecord(org);
+  const refunded = refundOrgQuestReward(rec, {
+    reservedGold: prog.orgReservedGold || 0,
+    reservedItems: prog.orgReservedItems || [],
+    gameMin: S.gameMin, title: def.title });
+  prog.orgReservedGold = 0; prog.orgReservedItems = [];
+  return { def: org, rec, refunded };
+}
+export function settleOrgQuestRewardFor(def, prog, dueGold) {
+  const hubId = orgQuestHubId(def);
+  if (!hubId) return null;
+  const org = orgVaultByHub(hubId), rec = orgRecord(org);
+  const result = settleOrgQuestReward(rec, {
+    dueGold, reservedGold: prog?.orgReservedGold || 0,
+    missingItems: prog?.orgMissingItems || [], itemPrices: itemPrices(),
+    gameMin: S.gameMin, title: def.title });
+  if (prog) {
+    prog.orgReservedGold = 0; prog.orgReservedItems = []; prog.orgMissingItems = [];
+  }
+  return { def: org, rec, ...result };
 }
 /** 장물전당포 거래 전 금고 잔액 확인. 조직 돈이 없으면 비싼 장물을 못 산다. */
 export function fenceTradeQuote(npc, item, price, side) {
@@ -263,7 +418,8 @@ function stockText(rec) {
 }
 function ledgerText(def, rec, full) {
   const head = `📒 ${def.orgName} 장부 — 금고 ${rec.gold}냥 · 장물 ${orgStockCount(rec)}점` +
-    ` (${stockText(rec)}) · 누적 징수 ${rec.totalLevy}냥 · 장물 거래 ${rec.totalFence}냥`;
+    ` (${stockText(rec)}) · 누적 징수 ${rec.totalLevy}냥 · 장물 거래 ${rec.totalFence}냥` +
+    ` · 의뢰 보상 ${rec.totalQuestReward}냥${rec.rewardDebt ? ` · 미지급 빚 ${rec.rewardDebt}냥` : ""}`;
   if (!full) return head;
   const recent = [...rec.ledger].slice(-5).reverse().map((e) =>
     `${e.label} ${e.gold > 0 ? "+" : ""}${e.gold}냥 (잔액 ${e.balance})`);
@@ -397,6 +553,19 @@ function orgMenuOptions(def, source, showMenu) {
     fn: () => toast(access.canViewSummary
       ? ledgerText(def, rec, access.canViewLedger)
       : `${source?.name || def.orgName}: “${access.reason}.”`, 7200) });
+  if (rec.rewardDebt > 0)
+    opts.push({ label: `📜 의뢰 보상 빚 ${rec.rewardDebt}냥 청구 (금고 ${rec.gold}냥)`,
+      fn: () => {
+        const claim = claimOrgRewardDebt(rec, S.gameMin);
+        if (!claim.paidGold) {
+          toast(`${def.orgName} 금고가 비어 의뢰 보상 빚 ${rec.rewardDebt}냥을 아직 못 치른다. 징수·정산 뒤 다시 오시오`, 5200);
+          return;
+        }
+        S.player.gold += claim.paidGold;
+        playSfx("coin");
+        toast(`📜 ${def.orgName}에서 의뢰 보상 빚 ${claim.paidGold}냥을 받았다` +
+          (claim.remainingDebt ? ` (남은 빚 ${claim.remainingDebt}냥)` : " (빚 청산)"), 5200);
+      } });
   if (access.canDeposit) {
     for (const amount of [20, 50, 100].filter((n) => p.gold >= n))
       opts.push({ label: `🏦 조직 금고에 ${amount}냥 입금`,
