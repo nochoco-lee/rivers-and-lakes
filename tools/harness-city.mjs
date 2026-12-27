@@ -1876,6 +1876,19 @@ check("무공 성장: 비급·스승·기연 습득, 운기·실전·경공 수�
   assert.deepEqual(martialMod.exposureConsequence(plum, { playerSectId: "wudang" }),
     coreMartial.exposureConsequence(plum, { playerSectId: "wudang" }),
     "발각 대가 패리티");
+  // 금기 무공 패리티: 분류·흔적·목격 대가·주화입마 가중
+  for (const art of arts) {
+    assert.equal(martialMod.tabooSeverity(art),
+      coreMartial.tabooSeverity(art), `금기 무게 패리티 ${art.id}`);
+    assert.equal(martialMod.deviationRisk("sapa", art, "combat", 80),
+      coreMartial.deviationRisk("sapa", art, "combat", 80),
+      `금기 주화입마 패리티 ${art.id}`);
+    assert.deepEqual(martialMod.tabooWitnessConsequence(art,
+      { playerFaction: "nangin", hubFaction: "neutral", seenCount: 1 }),
+      coreMartial.tabooWitnessConsequence(art,
+      { playerFaction: "nangin", hubFaction: "neutral", seenCount: 1 }),
+      `금기 목격 패리티 ${art.id}`);
+  }
   // 기연은 문파 무공을 주지 않는다
   for (const seed of ["cave1", "cave2", "cave3", "master9"]) {
     const fa = martialMod.grantFortuneManual(seed);
@@ -2369,11 +2382,14 @@ check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·�
   assert.deepEqual(roadsideMod.scaledBuildingSize(8, 6, 1.25),
     coreRoadside.scaledBuildingSize(8, 6, 1.25));
 
-  // 건물 규모: 템플릿 거점(흑도 뒷골목) 이름 있는 건물이 9m 폭으로 커졌다
-  // (도시 6곳은 전부 레이아웃 도시로 확장돼 템플릿 대상이 아니다)
+  // 건물 규모: 이름 있는 건물 9m급 규모는 레이아웃 거점(흑도)이 이어받았다.
+  // 남은 템플릿 폴백(북해빙궁·남만)은 열린 건물이 없어 로딩만 확인한다.
   loadLocation("heukdo", "travel");
-  assert.ok(S.openBuildings.some((b) => b.w === 9 && b.d === 6.5),
-    `템플릿 건물 규모 ${S.openBuildings.map((b) => `${b.w}x${b.d}`).join(",")}`);
+  assert.ok(S.openBuildings.some((b) => b.w >= 9),
+    `흑도 열린 건물 규모 ${S.openBuildings.map((b) => `${b.w}x${b.d}`).join(",")}`);
+  loadLocation("bukhae", "travel");
+  assert.equal(S.locationId, "bukhae", "템플릿 폴백 로딩");
+  assert.ok(S.npcs.length >= 3, "북해빙궁 NPC 스폰");
 
   // 객잔이 서는 청크를 결정적으로 찾는다 (거점 근처·사막·설원 제외)
   let found = null;
@@ -5066,6 +5082,126 @@ check("녹림 산채 레이아웃: 길목·관문·마당·후채 로딩·지정
     "quest", guard.name).granted, false, "정파 신용 부족은 거부");
   S.player.credit = 40;
   assert.equal(sectAccessMod.requestSectPermit(locationById("nokrim"),
+    "quest", guard.name).granted, true, "정파 신용이 서면 손님 허락");
+  S.faction = "nangin"; S.player.credit = 20;
+  loadLocation("hangzhou", "travel");
+});
+
+check("흑도 뒷골목 레이아웃: 홍등 골목·어귀·마당·안쪽 로딩·지정 스승·신용 허락", () => {
+  const layout = hubLayoutOf("heukdo");
+  assert.ok(layout, "흑도 레이아웃 (fetch/내장 폴백)");
+  assert.deepEqual(layout.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
+  assert.deepEqual(layout.travelPoint, { x: 0, z: 62 });
+  assert.deepEqual(layout.spawnPoints.start, { x: -18, z: 0 });
+  assert.equal(hubArrivalRadius("heukdo"), 76);
+  loadLocation("heukdo", "travel");
+  assert.equal(S.locationId, "heukdo");
+  assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
+  for (const [id, name] of [["heukdo_npc1", "흑도 왈패"],
+      ["heukdo_npc2", "도박장 문지기"], ["heukdo_npc3", "암시장 상인"],
+      ["black_master_npc", "흑도 거두 마삼도"]]) {
+    const n = S.npcs.find((m) => m.id === id);
+    assert.ok(n && n.name === name, `지정 스승 ${name} 스폰`);
+  }
+  assert.ok(S.npcs.some((n) => n.job === "guard"), "골목지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "station_keeper"), "역참지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "gambling_host"), "도박장 주인 스폰");
+  const guard = S.npcs.find((n) => n.id === "heukdo_guard1");
+  // 정파는 신용이 통행증: 낮으면 어귀에서 막히고, 서면 손님으로 들인다
+  S.faction = "jeongpa"; S.player.standing = 15; S.player.credit = 5;
+  S.sectVisits = {}; S.sectGrudges = {}; S.factionGrudges = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  assert.ok(sectAccessMod.gateMenuOptions(guard, locationById("heukdo")).length > 0,
+    "골목지기 허락 메뉴");
+  assert.equal(sectAccessMod.requestSectPermit(locationById("heukdo"),
+    "quest", guard.name).granted, false, "정파 신용 부족은 거부");
+  S.player.credit = 40;
+  assert.equal(sectAccessMod.requestSectPermit(locationById("heukdo"),
+    "quest", guard.name).granted, true, "정파 신용이 서면 손님 허락");
+  S.faction = "nangin"; S.player.credit = 20;
+  loadLocation("hangzhou", "travel");
+});
+
+check("금기 무공 대가: 몸 흔적·목격 평판/원한/소문/은원·쿨다운·본거지 면제", () => {
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin"; S.wilderness = null;
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  S.sectGrudges = {}; S.factionGrudges = {}; S.ledger = []; S.revenge = null;
+  S.player.standing = 50; S.player.credit = 40; S.player.heat = 0;
+  S.player.disguised = false; S.player.downed = false;
+  martialMod.resetMartial();
+  // 흡정마공 습득: 몸 흔적이 남는다
+  martialMod.applyMartialGain("fortune_absorb_art", 0, "fortune", "fortune");
+  const entry = martialMod.learnedEntry("fortune_absorb_art");
+  assert.ok(entry && entry.tabooTrace > 0, `습득 흔적 ${entry?.tabooTrace}`);
+  assert.equal(entry.tabooKind, "demon");
+  // 무인 목격자 앞에서 실전 사용: 평판·정파 원한·주목도·소문·은원
+  const witness = S.npcs.find((n) => n.role === "martial" && n.active && !n.dead);
+  assert.ok(witness, "무인 목격자");
+  witness.memories = [];
+  S.player.pos.set(witness.pos.x + 2, witness.pos.y, witness.pos.z);
+  const standing0 = S.player.standing;
+  assert.equal(martialMod.checkTabooExposure("combat"), true, "금기 목격");
+  assert.ok(S.player.standing < standing0, "평판 하락");
+  assert.ok((S.factionGrudges.jeongpa || 0) > 0, "정파 원한");
+  assert.ok(S.player.heat > 0, "관아 주목도");
+  assert.ok(witness.memories.length > 0, "목격자 소문 기억");
+  assert.ok(S.ledger.some((e) => e.kind === "grudge" &&
+    e.reason.includes("흡정마공")), "은원 장부 기록");
+  assert.equal(entry.tabooSeen, 1);
+  // 하루 쿨다운 안에서는 같은 무공 목격 대가를 다시 치르지 않는다
+  assert.equal(martialMod.checkTabooExposure("combat"), false, "목격 쿨다운");
+  // 흔적이 선명하면 무인 대사가 알아본다
+  entry.tabooTrace = 80;
+  const line = systemsMod.npcLine(witness);
+  assert.ok(line.includes("마기"), `흔적 대사: ${line}`);
+  // 세이브 왕복에도 흔적·목격 기록이 남는다
+  const cleaned = martialMod.sanitizeMartial(
+    JSON.parse(JSON.stringify(S.martial)),
+    martialMod.martialArtDefs().map((a) => a.id));
+  assert.equal(cleaned.learned.fortune_absorb_art.tabooTrace, 80);
+  assert.equal(cleaned.learned.fortune_absorb_art.tabooSeen, 1);
+  martialMod.resetMartial();
+  S.ledger = []; S.factionGrudges = {}; S.player.heat = 0;
+  loadLocation("hangzhou", "travel");
+});
+
+check("수로채 나루터 레이아웃: 마을·관문·마당·안채 로딩·지정 스승·배편·신용 허락", () => {
+  const layout = hubLayoutOf("surochae");
+  assert.ok(layout, "수로채 레이아웃 (fetch/내장 폴백)");
+  assert.deepEqual(layout.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
+  assert.deepEqual(layout.travelPoint, { x: -8, z: 62 });
+  assert.deepEqual(layout.spawnPoints.start, { x: -8, z: 0 });
+  assert.equal(hubArrivalRadius("surochae"), 76);
+  loadLocation("surochae", "travel");
+  assert.equal(S.locationId, "surochae");
+  assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
+  for (const [id, name] of [["surochae_npc1", "수로채 두목"],
+      ["surochae_npc2", "뱃사공"], ["surochae_npc3", "짐꾼"],
+      ["river_master_npc", "수적 두목 강표"]]) {
+    const n = S.npcs.find((m) => m.id === id);
+    assert.ok(n && n.name === name, `지정 스승 ${name} 스폰`);
+  }
+  assert.ok(S.npcs.some((n) => n.job === "guard"), "관문지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "station_keeper"), "역참지기 스폰");
+  // 배편: 공개 마을 부두 뱃사공에게 메뉴가 열린다 (허락 없이 승선)
+  const ferry = S.npcs.find((n) => n.id === "surochae_ferryman");
+  assert.ok(ferry && ferry.job === "boatman", "공개 부두 뱃사공 스폰");
+  assert.ok(riverMod.portBoatmanMenuOptions(ferry).length > 0, "배편 메뉴");
+  const guard = S.npcs.find((n) => n.id === "surochae_guard1");
+  // 정파는 신용이 통행증: 낮으면 관문에서 막히고, 서면 손님으로 들인다
+  S.faction = "jeongpa"; S.player.standing = 15; S.player.credit = 5;
+  S.sectVisits = {}; S.sectGrudges = {}; S.factionGrudges = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  assert.ok(sectAccessMod.gateMenuOptions(guard, locationById("surochae")).length > 0,
+    "관문지기 허락 메뉴");
+  assert.equal(sectAccessMod.requestSectPermit(locationById("surochae"),
+    "quest", guard.name).granted, false, "정파 신용 부족은 거부");
+  S.player.credit = 40;
+  assert.equal(sectAccessMod.requestSectPermit(locationById("surochae"),
     "quest", guard.name).granted, true, "정파 신용이 서면 손님 허락");
   S.faction = "nangin"; S.player.credit = 20;
   loadLocation("hangzhou", "travel");
