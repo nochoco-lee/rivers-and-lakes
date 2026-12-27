@@ -4,18 +4,18 @@
 // NPC를 실제로 세우고(일과 연동), 멀어지면 시야 밖에서 치운다. 객잔은 앉아
 // 식사하는 자리, 숙박/운기조식 방(습격 없는 밤), 정보 거래·길 소문·간단
 // 의뢰가 모이는 거점으로 동작한다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612272256";
-import { makeNpc } from "./characters.js?v=202612272256";
-import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612272256";
-import { itemCount, removeItem } from "./economy.js?v=202612272256";
-import { applyMartialGain, martialState } from "./martial.js?v=202612272256";
-import { addLedger } from "./systems.js?v=202612272256";
-import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612272256";
-import { nearestHubs } from "./data.js?v=202612272256";
-import { advanceGameTime } from "./map.js?v=202612272256";
-import { toast } from "./ui.js?v=202612272256";
-import { playSfx } from "./audio.js?v=202612272256";
-import { frontInfoLine } from "./frontline.js?v=202612272256";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612280020";
+import { makeNpc } from "./characters.js?v=202612280020";
+import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612280020";
+import { itemCount, removeItem } from "./economy.js?v=202612280020";
+import { applyMartialGain, martialState } from "./martial.js?v=202612280020";
+import { addLedger } from "./systems.js?v=202612280020";
+import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612280020";
+import { nearestHubs } from "./data.js?v=202612280020";
+import { advanceGameTime } from "./map.js?v=202612280020";
+import { toast } from "./ui.js?v=202612280020";
+import { playSfx } from "./audio.js?v=202612280020";
+import { frontInfoLine } from "./frontline.js?v=202612280020";
 
 // ---------- 코어 미러 (src/core/roadside-inn.ts와 같은 규칙) ----------
 export const ROADSIDE_INN_SIZE = { w: 11, d: 8, h: 3.8 };
@@ -243,7 +243,7 @@ function spawnStaff(site) {
       wander: 0.35, line: `어서 오시오. ${site.name}이오. 방도 있고, 길 소식도 있소.` },
     { suffix: "waiter", name: names.waiter, job: "waiter", color: 0x5a7a4a,
       spot: ROADSIDE_INN_SPOTS.waiter, rest: ROADSIDE_INN_SPOTS.waiterRest,
-      wander: 1.5, line: "주문하시겠습니까, 객관님? 앉으실 자리도 있습죠." },
+      wander: 1.5, line: "객관님, 무엇을 드시겠습니까? 앉으실 자리도 있습죠." },
     { suffix: "guest", name: names.guest, job: "traveler", color: 0x7a6a8a,
       spot: ROADSIDE_INN_SPOTS.guest, rest: ROADSIDE_INN_SPOTS.guestRest,
       wander: 0.3, line: "길이 험해 여기서 쉬는 중이오. 소문이나 나눕시다." },

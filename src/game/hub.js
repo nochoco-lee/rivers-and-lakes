@@ -1,12 +1,12 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612272256";
-import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612272256";
-import { texturedMat } from "./textures.js?v=202612272256";
-import { AssetManager } from "./assets.js?v=202612272256";
-import { addCollider, addPlatform } from "./physics.js?v=202612272256";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612272256";
-import { assignSchedules } from "./schedule.js?v=202612272256";
+import { M, S } from "./state.js?v=202612280020";
+import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612280020";
+import { texturedMat } from "./textures.js?v=202612280020";
+import { AssetManager } from "./assets.js?v=202612280020";
+import { addCollider, addPlatform } from "./physics.js?v=202612280020";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280020";
+import { assignSchedules } from "./schedule.js?v=202612280020";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {
@@ -116,7 +116,7 @@ export function buildInnVillage() {
   bamboo(-13, -6); bamboo(13, -10); bamboo(-14, 4); bamboo(14, 6); bamboo(-9, -16); bamboo(10, -17);
   tree(-16, 12); tree(17, 14); tree(18, -4); tree(-18, -12);
   M.innkeeper = makeNpc("innkeeper", "객잔 주인", -4.5, -11.5, 0x8a6a2e, "어서 오시오. 술 한 잔 하시겠소?");
-  makeNpc("waiter", "점소이", 1.5, -5.5, 0x5a7a4a, "주문하시겠습니까, 객관님?");
+  makeNpc("waiter", "점소이", 1.5, -5.5, 0x5a7a4a, "객관님, 무엇을 드시겠습니까?");
   makeNpc("beggar", "개방 거지", -5.5, 5.5, 0x6a6a6a, "한 푼만 주시오… 강호 소식은 개방이 다 압니다.", "beggar");
   makeNpc("sapa1", "사파 왈패", 16.5, 8.5, 0x5a3a5e, "여긴 우리 구역이오. 볼일 없으면 가시오.", "sapa");
   makeNpc("sapa2", "도박꾼", 19.5, 5.5, 0x7a4a3a, "한 판만 더… 이번엔 딸 것 같소.", "sapa");
