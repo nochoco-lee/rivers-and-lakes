@@ -178,11 +178,14 @@
    "name": "천마신교",
    "faction": "magyo",
    "homeHubId": "magyo_hq",
-   "desc": "강자지존의 마교. 서열로 오르고, 원한으로 되갚는다.",
+   "desc": "강자지존의 마교. 서열로 오르고, 원한으로 되갚는다. 접경 전초(혈운관)가 중원으로 나가는 분타다.",
    "representativeArtId": "hyeolma_art",
    "contactRoles": [
     "sapa",
     "martial"
+   ],
+   "branchHubIds": [
+    "magyo_outpost"
    ]
   },
   {
@@ -563,11 +566,34 @@
    ],
    "startItems": {},
    "pros": "가장 빠른 성장 · 서열전·하극상으로 빼앗아 오름 · 혈마공·천마신공 접근",
-   "cons": "중원과 너무 멂 · 정파와 즉시 적대 · 주화입마",
+   "cons": "중원까지 접경 거점을 거쳐야 함 · 정파와 즉시 적대 · 주화입마",
    "intro": "천마신교 본산 정상이다. 서열전 감독에게 서열과 교내 의뢰를 묻고, 바로 위 서열부터 꺾어 올라라.",
    "spawn": [
     0,
     -19
+   ]
+  },
+  {
+   "id": "origin_magyo_border",
+   "faction": "magyo",
+   "name": "천마신교 접경 교도",
+   "sectId": "magyo",
+   "hubId": "magyo_outpost",
+   "standing": -15,
+   "credit": 5,
+   "gold": 45,
+   "startArts": [
+    "magyo_blood_step"
+   ],
+   "startItems": {
+    "dried_ration": 1
+   },
+   "pros": "접경에서 시작해 중원이 가깝다 · 전초 의뢰·교역·정보로 공헌을 쌓는다 · 빠른 성장",
+   "cons": "서열전은 본산까지 가야 한다 · 정파 순찰의 경계 · 주화입마",
+   "intro": "혈운관 접경 전초다. 대장에게 전초 의뢰를 받고, 황사진 시장을 거쳐 중원으로 나가거나 본산으로 돌아가 서열에 도전하라.",
+   "spawn": [
+    0,
+    30
    ]
   },
   {

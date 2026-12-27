@@ -362,6 +362,78 @@
       }
     },
     {
+      "id": "magyo_outpost",
+      "name": "혈운관 접경 전초",
+      "region": "곤륜 서쪽 접경",
+      "faction": "magyo",
+      "kind": "border",
+      "template": "magyo_fortress",
+      "mapX": 34,
+      "mapY": 37,
+      "desc": "천마신교가 중원으로 나가는 길목에 세운 접경 전초. 교도·사파 상인·정보상이 섞이고, 정파인은 경고부터 받는다.",
+      "travelPoint": {
+        "x": 0,
+        "z": 34
+      },
+      "npcs": [
+        {
+          "name": "혈운관 대장",
+          "role": "martial",
+          "line": "교의 전초에 온 것을 환영한다. 서열은 본산에서, 일은 여기서 쌓아라."
+        },
+        {
+          "name": "전초 순찰 교도",
+          "role": "martial",
+          "line": "접경은 본산과 다르다. 정파 순찰도, 사파 장사꾼도 오간다."
+        },
+        {
+          "name": "암시장 상인",
+          "role": "sapa",
+          "line": "마교 물건도 중원 물건도 다 있소. 값만 치르시오."
+        }
+      ],
+      "startSpawn": {
+        "x": 0,
+        "z": 30
+      }
+    },
+    {
+      "id": "border_market",
+      "name": "황사진 접경 시장",
+      "region": "곤륜 서쪽 길목",
+      "faction": "neutral",
+      "kind": "border",
+      "template": "city",
+      "mapX": 38,
+      "mapY": 41,
+      "desc": "곤륜 순찰과 마교 연락책, 사파 상인이 같은 장터에서 마주치는 접경 시장. 거래는 되지만 서로를 놓치지 않는다.",
+      "travelPoint": {
+        "x": 0,
+        "z": 34
+      },
+      "npcs": [
+        {
+          "name": "곤륜 순찰 제자",
+          "role": "martial",
+          "line": "시장에서는 검을 거두시오. 마교 놈들도 여기서는 장사꾼 행세를 하니."
+        },
+        {
+          "name": "서역 상회 행수",
+          "role": "martial",
+          "line": "상회 일로 오셨소? 교의 전언이라면 조용히 전하시오."
+        },
+        {
+          "name": "접경 정보상",
+          "role": "sapa",
+          "line": "접경 소식은 비싸오. 정파 순찰 동선부터 마교 보급까지."
+        }
+      ],
+      "startSpawn": {
+        "x": 0,
+        "z": 30
+      }
+    },
+    {
       "id": "nokrim",
       "name": "녹림 산채",
       "region": "태행산",
@@ -890,14 +962,24 @@
       "hours": 120
     },
     {
-      "from": "kunlun",
-      "to": "magyo_hq",
-      "hours": 72
+      "from": "magyo_hq",
+      "to": "magyo_outpost",
+      "hours": 24
     },
     {
-      "from": "kongtong",
-      "to": "magyo_hq",
-      "hours": 120
+      "from": "magyo_outpost",
+      "to": "border_market",
+      "hours": 20
+    },
+    {
+      "from": "border_market",
+      "to": "kunlun",
+      "hours": 16
+    },
+    {
+      "from": "kunlun",
+      "to": "kongtong",
+      "hours": 84
     }
   ]
 }

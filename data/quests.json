@@ -167,7 +167,8 @@
    "conditions": {
     "hubKinds": [
      "city",
-     "village"
+     "village",
+     "border"
     ]
    },
    "items": [
@@ -289,7 +290,8 @@
    "cooldownDays": 3,
    "conditions": {
     "hubKinds": [
-     "city"
+     "city",
+     "border"
     ]
    },
    "items": [
@@ -352,7 +354,8 @@
    "cooldownDays": 3,
    "conditions": {
     "hubKinds": [
-     "city"
+     "city",
+     "border"
     ]
    },
    "openable": true
@@ -579,7 +582,8 @@
    "conditions": {
     "hubKinds": [
      "city",
-     "village"
+     "village",
+     "border"
     ]
    },
    "items": [
@@ -697,7 +701,8 @@
    "cooldownDays": 3,
    "conditions": {
     "hubKinds": [
-     "city"
+     "city",
+     "border"
     ]
    }
   },
@@ -1645,7 +1650,8 @@
    "cooldownDays": 5,
    "conditions": {
     "hubKinds": [
-     "magyo"
+     "magyo",
+     "border"
     ],
     "playerFactions": [
      "magyo"
@@ -2221,7 +2227,8 @@
       "kinds": [
        "sect",
        "city",
-       "sapa"
+       "sapa",
+       "border"
       ]
      },
      "distance": [
@@ -2251,10 +2258,208 @@
    "cooldownDays": 14,
    "conditions": {
     "hubKinds": [
-     "magyo"
+     "magyo",
+     "border"
     ],
     "playerFactions": [
      "magyo"
+    ]
+   }
+  },
+  {
+   "id": "border_magyo_order",
+   "scope": "hub",
+   "source": "magyo",
+   "titles": [
+    "접경 전언",
+    "연락책에게 전하라"
+   ],
+   "descs": [
+    "접경 연락망에 교의 전언을 전하라. 정파 순찰의 눈에 띄지 마라.",
+    "시장 쪽 연락책이 기다린다. 전언을 전하고 보고하라."
+   ],
+   "giver": {
+    "roles": [
+     "martial"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 교의 전언을 전하라",
+     "target": {
+      "jobs": [
+       "merchant",
+       "informant",
+       "innkeeper"
+      ],
+      "roles": [
+       "sapa",
+       "commoner"
+      ]
+     },
+     "doneText": "{target}: “전언은 받았다. 교에 충성을.”"
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     45,
+     85
+    ],
+    "standing": -3,
+    "credit": 5,
+    "gratitude": 8,
+    "reason": "접경 전언을 전함",
+    "rewardItems": [
+     {
+      "item": "wound_powder",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubIds": [
+     "magyo_outpost",
+     "border_market"
+    ],
+    "playerFactions": [
+     "magyo"
+    ]
+   }
+  },
+  {
+   "id": "border_jeongpa_patrol",
+   "scope": "hub",
+   "source": "sect",
+   "titles": [
+    "접경 시장 순찰",
+    "마교 연락망 감시"
+   ],
+   "descs": [
+    "시장에 마교 연락책이 섞여 있다. 상인들에게 동향을 물어보고 보고해 주시오.",
+    "접경은 한 치도 방심할 수 없소. 시장을 둘러보고 이상한 움직임을 확인해 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "patrol"
+    ],
+    "roles": [
+     "hero"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 시장 동향을 물어보라",
+     "target": {
+      "jobs": [
+       "merchant",
+       "innkeeper",
+       "beggar"
+      ],
+      "roles": [
+       "commoner"
+      ]
+     },
+     "doneText": "{target}: “서역 상회 쪽 사람이 밤마다 오갑니다. 조심하시오.”"
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     40,
+     75
+    ],
+    "standing": 6,
+    "gratitude": 10,
+    "reason": "접경 순찰을 도와 줌",
+    "rewardItems": [
+     {
+      "item": "dried_ration",
+      "count": 2,
+      "chance": 0.6
+     }
+    ]
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubIds": [
+     "border_market"
+    ],
+    "playerFactions": [
+     "jeongpa",
+     "nangin"
+    ],
+    "minStanding": 0
+   }
+  },
+  {
+   "id": "border_caravan",
+   "scope": "hub",
+   "source": "border",
+   "titles": [
+    "접경 상단 짐 확인",
+    "역참 보급 확인"
+   ],
+   "descs": [
+    "상단 짐이 역참에 닿았는지 확인해 주시오. 접경 길은 보급이 생명이라오.",
+    "말 먹이와 건량이 도착했는지 역참 쪽에 물어봐 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant",
+     "escort"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 보급 도착을 확인하라",
+     "target": {
+      "jobs": [
+       "station_keeper",
+       "porter"
+      ]
+     },
+     "doneText": "{target}: “보급 짐, 무사히 도착했소. 접경 길은 험하니 조심하시오.”"
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     45,
+     80
+    ],
+    "credit": 6,
+    "gratitude": 10,
+    "reason": "접경 보급을 확인해 줌",
+    "rewardItems": [
+     {
+      "item": "jerky",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubKinds": [
+     "border"
     ]
    }
   }

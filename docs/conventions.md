@@ -147,6 +147,9 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     미러, 설계 `docs/river-travel.md`. 강 폭·나루터 데이터는
     `data/geography.json` 원본, 야외 강/다리/부두 렌더링은
     `wilderness.js`, 회전 물 구역·플랫폼은 `physics.js`)
+  - `player-sect.js` 자기 문파 창설·거처/재산 (규칙은 코어
+    `src/core/player-sect.ts` 미러, 설계 `docs/player-sect.md`.
+    거점 데이터는 건드리지 않고 거처를 건물 참조/월드 좌표로 기록한다)
   - `horse.js` 말 소유·육성 (규칙은 코어 `src/core/horse.ts` 미러,
     설계 `docs/horse-ownership.md`. 말 메시 위치 판정만 하고 모델은
     characters.js 기존 것을 main.js가 재사용한다)

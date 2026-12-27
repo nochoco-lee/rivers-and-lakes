@@ -40556,6 +40556,1855 @@
     "leaf": 5147204,
     "rock": 9079440
    }
+  },
+  {
+   "id": "magyo_outpost",
+   "bounds": {
+    "minX": -52,
+    "maxX": 52,
+    "minZ": -42,
+    "maxZ": 42
+   },
+   "ground": {
+    "w": 160,
+    "d": 140,
+    "color": 10127976,
+    "x": 0,
+    "z": 0
+   },
+   "palette": {
+    "wall": 9075314,
+    "roof": 2761260,
+    "leaf": 3820094,
+    "rock": 6971992
+   },
+   "zones": [
+    {
+     "id": "alley",
+     "name": "뒷거래 골목",
+     "kind": "alley",
+     "minX": 30,
+     "maxX": 52,
+     "minZ": -42,
+     "maxZ": 14,
+     "desc": "암시장·전당포·주루. 사파 상인과 정보상이 드나든다."
+    },
+    {
+     "id": "fortress",
+     "name": "혈운관 요새",
+     "kind": "fortress",
+     "minX": -52,
+     "maxX": -8,
+     "minZ": -42,
+     "maxZ": 14,
+     "desc": "본당·마공각·막사·연무장. 교도들이 지키는 전초의 심장."
+    },
+    {
+     "id": "market",
+     "name": "전초 장터",
+     "kind": "border",
+     "minX": -8,
+     "maxX": 30,
+     "minZ": -42,
+     "maxZ": 14,
+     "desc": "객잔·약방·잡화점. 교도도 사파 상인도 거래한다."
+    },
+    {
+     "id": "gate",
+     "name": "남문·역참",
+     "kind": "gate",
+     "minX": -52,
+     "maxX": 52,
+     "minZ": 14,
+     "maxZ": 42,
+     "desc": "역참과 마방, 남문. 본산과 황사진으로 가는 길목."
+    }
+   ],
+   "roads": [
+    {
+     "x": 0,
+     "z": 0,
+     "w": 8,
+     "d": 84,
+     "color": 13351306
+    },
+    {
+     "x": 0,
+     "z": 8,
+     "w": 104,
+     "d": 7,
+     "color": 12890248
+    },
+    {
+     "x": -27,
+     "z": -22,
+     "w": 46,
+     "d": 5,
+     "color": 12101768
+    },
+    {
+     "x": 27,
+     "z": -22,
+     "w": 46,
+     "d": 5,
+     "color": 12101768
+    }
+   ],
+   "elements": [
+    {
+     "kind": "hall",
+     "x": -37,
+     "z": -31,
+     "w": 15,
+     "d": 10,
+     "h": 4.4,
+     "wallColor": 6969944,
+     "roofColor": 2761260,
+     "sign": "혈운관 본당",
+     "facility": "house",
+     "zone": "fortress"
+    },
+    {
+     "kind": "hall",
+     "x": -17,
+     "z": -31,
+     "w": 12,
+     "d": 9,
+     "h": 3.8,
+     "wallColor": 8022626,
+     "roofColor": 3352110,
+     "sign": "마공각 서점",
+     "facility": "book",
+     "zone": "fortress"
+    },
+    {
+     "kind": "hall",
+     "x": -37,
+     "z": -16,
+     "w": 13,
+     "d": 9,
+     "h": 3.4,
+     "wallColor": 9075304,
+     "roofColor": 4009786,
+     "sign": "교도 막사",
+     "facility": "house",
+     "zone": "fortress"
+    },
+    {
+     "kind": "hall",
+     "x": -17,
+     "z": -16,
+     "w": 12,
+     "d": 9,
+     "h": 3.4,
+     "wallColor": 10125926,
+     "roofColor": 4864562,
+     "sign": "보급 창고",
+     "facility": "warehouse",
+     "zone": "fortress"
+    },
+    {
+     "kind": "arena",
+     "x": -37,
+     "z": -1,
+     "w": 17,
+     "d": 12,
+     "zone": "fortress"
+    },
+    {
+     "kind": "hall",
+     "x": -17,
+     "z": -1,
+     "w": 12,
+     "d": 9,
+     "h": 3.6,
+     "wallColor": 11049088,
+     "roofColor": 4868693,
+     "sign": "대장간",
+     "facility": "smithy",
+     "zone": "fortress"
+    },
+    {
+     "kind": "hall",
+     "x": 17,
+     "z": -31,
+     "w": 14,
+     "d": 10,
+     "h": 4.0,
+     "wallColor": 14996664,
+     "roofColor": 6961706,
+     "sign": "접경 객잔",
+     "facility": "inn",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 39,
+     "z": -31,
+     "w": 12,
+     "d": 9,
+     "h": 3.6,
+     "wallColor": 6968648,
+     "roofColor": 4009786,
+     "sign": "암시장",
+     "facility": "blackmarket",
+     "zone": "alley"
+    },
+    {
+     "kind": "hall",
+     "x": 17,
+     "z": -16,
+     "w": 12,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 15260864,
+     "roofColor": 5917242,
+     "sign": "잡화점",
+     "facility": "shop",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 39,
+     "z": -16,
+     "w": 12,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 14667956,
+     "roofColor": 4864586,
+     "sign": "전당포",
+     "facility": "pawn",
+     "zone": "alley"
+    },
+    {
+     "kind": "hall",
+     "x": 17,
+     "z": -1,
+     "w": 12,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 14738636,
+     "roofColor": 4876874,
+     "sign": "약방",
+     "facility": "pharmacy",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 39,
+     "z": -1,
+     "w": 12,
+     "d": 9,
+     "h": 3.8,
+     "wallColor": 14993592,
+     "roofColor": 9054778,
+     "sign": "주루",
+     "facility": "restaurant",
+     "zone": "alley"
+    },
+    {
+     "kind": "hall",
+     "x": -20,
+     "z": 22,
+     "w": 13,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 14207144,
+     "roofColor": 5916210,
+     "sign": "역참",
+     "facility": "station",
+     "zone": "gate"
+    },
+    {
+     "kind": "hall",
+     "x": 20,
+     "z": 22,
+     "w": 13,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 13350032,
+     "roofColor": 5916210,
+     "sign": "마방",
+     "facility": "station",
+     "zone": "gate"
+    },
+    {
+     "kind": "hall",
+     "x": -39,
+     "z": 22,
+     "w": 11,
+     "d": 8,
+     "h": 3.2,
+     "wallColor": 15260864,
+     "roofColor": 6969930,
+     "sign": "민가",
+     "facility": "house",
+     "zone": "gate"
+    },
+    {
+     "kind": "hall",
+     "x": 39,
+     "z": 22,
+     "w": 11,
+     "d": 8,
+     "h": 3.4,
+     "wallColor": 10125926,
+     "roofColor": 4864562,
+     "sign": "상단 창고",
+     "facility": "warehouse",
+     "zone": "gate"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": 37,
+     "sign": "혈운관",
+     "color": 9054762,
+     "zone": "gate"
+    },
+    {
+     "kind": "signpost",
+     "x": 3,
+     "z": 34,
+     "zone": "gate"
+    },
+    {
+     "kind": "fence",
+     "x": -27,
+     "z": -39,
+     "w": 50,
+     "d": 0.4,
+     "h": 1.6,
+     "color": 8022616
+    },
+    {
+     "kind": "fence",
+     "x": 27,
+     "z": -39,
+     "w": 50,
+     "d": 0.4,
+     "h": 1.6,
+     "color": 8022616
+    },
+    {
+     "kind": "fence",
+     "x": -50,
+     "z": -20,
+     "w": 0.4,
+     "d": 38,
+     "h": 1.6,
+     "color": 8022616
+    },
+    {
+     "kind": "fence",
+     "x": -50,
+     "z": 24,
+     "w": 0.4,
+     "d": 24,
+     "h": 1.6,
+     "color": 8022616
+    },
+    {
+     "kind": "fence",
+     "x": 50,
+     "z": -20,
+     "w": 0.4,
+     "d": 38,
+     "h": 1.6,
+     "color": 8022616
+    },
+    {
+     "kind": "fence",
+     "x": 50,
+     "z": 24,
+     "w": 0.4,
+     "d": 24,
+     "h": 1.6,
+     "color": 8022616
+    },
+    {
+     "kind": "stall",
+     "x": 7,
+     "z": -9,
+     "zone": "market"
+    },
+    {
+     "kind": "stall",
+     "x": -7,
+     "z": 13,
+     "zone": "gate"
+    },
+    {
+     "kind": "stall",
+     "x": 33,
+     "z": 6,
+     "zone": "alley"
+    },
+    {
+     "kind": "table",
+     "x": 13,
+     "z": -24,
+     "zone": "market"
+    },
+    {
+     "kind": "chest",
+     "x": -24,
+     "z": -27,
+     "zone": "fortress"
+    }
+   ],
+   "props": [
+    {
+     "kind": "banner",
+     "x": -4,
+     "z": 34
+    },
+    {
+     "kind": "banner",
+     "x": 4,
+     "z": 34
+    },
+    {
+     "kind": "banner",
+     "x": -8,
+     "z": -24
+    },
+    {
+     "kind": "banner",
+     "x": 8,
+     "z": -24
+    },
+    {
+     "kind": "lantern",
+     "x": -5,
+     "z": -18
+    },
+    {
+     "kind": "lantern",
+     "x": 5,
+     "z": -18
+    },
+    {
+     "kind": "lantern",
+     "x": -5,
+     "z": 2
+    },
+    {
+     "kind": "lantern",
+     "x": 5,
+     "z": 2
+    },
+    {
+     "kind": "lantern",
+     "x": 33,
+     "z": -22,
+     "color": 9054826
+    },
+    {
+     "kind": "lantern",
+     "x": 45,
+     "z": -6,
+     "color": 12728906
+    },
+    {
+     "kind": "crate",
+     "x": -10,
+     "z": -13
+    },
+    {
+     "kind": "crate",
+     "x": -9,
+     "z": -11
+    },
+    {
+     "kind": "crate",
+     "x": 32,
+     "z": 18
+    },
+    {
+     "kind": "jar",
+     "x": 12,
+     "z": 3
+    },
+    {
+     "kind": "cart",
+     "x": 10,
+     "z": 26
+    },
+    {
+     "kind": "well",
+     "x": -10,
+     "z": 28
+    },
+    {
+     "kind": "pine",
+     "x": -47,
+     "z": -35,
+     "snow": false,
+     "color": 3820094
+    },
+    {
+     "kind": "pine",
+     "x": 47,
+     "z": 32,
+     "color": 3820094
+    },
+    {
+     "kind": "rock",
+     "x": -46,
+     "z": 12,
+     "scale": 1.4,
+     "color": 6971992
+    },
+    {
+     "kind": "rock",
+     "x": 46,
+     "z": -36,
+     "scale": 1.2,
+     "color": 6971992
+    },
+    {
+     "kind": "rock",
+     "x": -14,
+     "z": 36,
+     "scale": 0.9,
+     "color": 6971992
+    }
+   ],
+   "npcs": [
+    {
+     "id": "magyo_outpost_chief",
+     "name": "혈운관 대장",
+     "x": -30,
+     "z": -23,
+     "y": 0,
+     "role": "martial",
+     "job": "chief",
+     "zone": "fortress",
+     "line": "교의 전초에 온 것을 환영한다. 서열은 본산에서, 일은 여기서 쌓아라.",
+     "color": 5907506,
+     "route": [
+      [
+       -30,
+       -23
+      ],
+      [
+       -8,
+       -23
+      ],
+      [
+       -8,
+       -6
+      ],
+      [
+       -27,
+       -6
+      ]
+     ],
+     "wanderRadius": 1
+    },
+    {
+     "id": "magyo_outpost_patrol1",
+     "name": "전초 순찰 교도",
+     "x": -8,
+     "z": -34,
+     "y": 0,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "fortress",
+     "line": "접경은 본산과 다르다. 정파 순찰도, 사파 장사꾼도 오간다.",
+     "color": 5907506,
+     "route": [
+      [
+       -8,
+       -34
+      ],
+      [
+       -8,
+       12
+      ],
+      [
+       -30,
+       12
+      ],
+      [
+       -30,
+       -23
+      ]
+     ]
+    },
+    {
+     "id": "magyo_outpost_patrol2",
+     "name": "동문 순찰 교도",
+     "x": 27,
+     "z": 8,
+     "y": 0,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "market",
+     "line": "황사진 쪽 길은 내가 지킨다. 정파 놈이 보이면 바로 알리시오.",
+     "color": 5907506,
+     "route": [
+      [
+       27,
+       8
+      ],
+      [
+       6,
+       8
+      ],
+      [
+       6,
+       -20
+      ],
+      [
+       27,
+       -20
+      ]
+     ]
+    },
+    {
+     "id": "magyo_outpost_guard",
+     "name": "남문지기",
+     "x": 4,
+     "z": 34,
+     "y": 0,
+     "role": "martial",
+     "job": "guard",
+     "zone": "gate",
+     "line": "본산은 서쪽, 황사진은 동쪽이다. 정파인은 여기서부터 경고다.",
+     "color": 5907506,
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "magyo_outpost_disciple",
+     "name": "연무장 교도",
+     "x": -37,
+     "z": -1,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "fortress",
+     "line": "본산 서열전까지는 여기서 몸을 만든다. 비무 한 판 하겠소?",
+     "color": 6957626,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "magyo_outpost_bookseller",
+     "name": "마공각 서점 주인",
+     "x": -17,
+     "z": -27.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "fortress",
+     "line": "마공 비급은 교도에게만 판다. 기초 무학은 누구에게나.",
+     "color": 9075290,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_outpost_smith",
+     "name": "대장장이",
+     "x": -17,
+     "z": 2.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "smith",
+     "zone": "fortress",
+     "line": "접경에서는 검이 곧 목숨이오. 날부터 세우시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_outpost_innkeeper",
+     "name": "객잔 주인",
+     "x": 13,
+     "z": -27,
+     "y": 0,
+     "role": "commoner",
+     "job": "innkeeper",
+     "zone": "market",
+     "line": "어서 오시오. 접경 객잔은 소문이 밥보다 비싸오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_outpost_waiter",
+     "name": "점소이",
+     "x": 20,
+     "z": -23,
+     "y": 0,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "market",
+     "line": "주문하시겠습니까? 황사진 소식도 들려드리지요.",
+     "color": 10123850,
+     "wanderRadius": 1.4
+    },
+    {
+     "id": "magyo_outpost_pharmacist",
+     "name": "약방 주인",
+     "x": 17,
+     "z": 2.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "market",
+     "line": "사막 길에서는 물과 금창약이 금보다 귀하오.",
+     "color": 8034922,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_outpost_grocer",
+     "name": "잡화점 주인",
+     "x": 17,
+     "z": -12.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "건량이며 밧줄이며, 접경 길 채비는 여기서 끝내시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_outpost_blackmarket",
+     "name": "암시장 상인",
+     "x": 39,
+     "z": -27.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "merchant",
+     "zone": "alley",
+     "line": "마교 물건도 중원 물건도 다 있소. 값만 치르시오.",
+     "color": 5913182,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_outpost_informant",
+     "name": "접경 정보상",
+     "x": 45,
+     "z": -8,
+     "y": 0,
+     "role": "sapa",
+     "job": "informant",
+     "zone": "alley",
+     "line": "곤륜 순찰 동선, 궁금하지 않소? 값은 흥정하기 나름이오.",
+     "color": 6965866,
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "magyo_outpost_pawn",
+     "name": "전당포 주인",
+     "x": 39,
+     "z": -12.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "alley",
+     "line": "접경에서 주운 물건도 값을 쳐주오. 출처는 묻지 않소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_outpost_restaurant",
+     "name": "주루 주인",
+     "x": 39,
+     "z": 2.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "restaurant_host",
+     "zone": "alley",
+     "line": "술 한 잔 하시오. 접경 밤은 길고, 이야기는 많소.",
+     "color": 10512970,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "magyo_outpost_trader",
+     "name": "사파 행상인",
+     "x": 8,
+     "z": -20,
+     "y": 0,
+     "role": "sapa",
+     "job": "merchant",
+     "zone": "market",
+     "line": "전초와 황사진을 오가며 장사하오. 신용만 지키면 거래는 환영이오.",
+     "color": 5913182,
+     "route": [
+      [
+       8,
+       -20
+      ],
+      [
+       8,
+       8
+      ],
+      [
+       24,
+       8
+      ],
+      [
+       24,
+       -12
+      ]
+     ]
+    },
+    {
+     "id": "magyo_outpost_escort",
+     "name": "표사",
+     "x": 6,
+     "z": 16,
+     "y": 0,
+     "role": "martial",
+     "job": "escort",
+     "zone": "gate",
+     "line": "황사진까지 표행 호위라면 우리에게 맡기시오. 접경 길은 험하오.",
+     "color": 14209732,
+     "wanderRadius": 1.6
+    },
+    {
+     "id": "magyo_outpost_station",
+     "name": "역참지기",
+     "x": -20,
+     "z": 25.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "gate",
+     "line": "말은 역참에서 빌리시오. 본산까지는 서쪽 길이다.",
+     "color": 9075290,
+     "wanderRadius": 0.5
+    },
+    {
+     "id": "magyo_outpost_stable",
+     "name": "마방 주인",
+     "x": 20,
+     "z": 25.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "gate",
+     "line": "접경 말은 발이 튼튼하오. 사서 길들이면 여정이 달라지오.",
+     "color": 9075290,
+     "wanderRadius": 0.5
+    },
+    {
+     "id": "magyo_outpost_porter",
+     "name": "짐꾼",
+     "x": 28,
+     "z": 28,
+     "y": 0,
+     "role": "commoner",
+     "job": "porter",
+     "zone": "gate",
+     "line": "보급 짐이 산더미요. 본산까지 실어 날라야 하오.",
+     "color": 10127978,
+     "wanderRadius": 1.8
+    },
+    {
+     "id": "magyo_outpost_beggar",
+     "name": "개방 거지",
+     "x": -6,
+     "z": 29,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "gate",
+     "line": "한 푼만 주시오… 접경 소식은 개방이 다 압니다.",
+     "color": 6974058,
+     "wanderRadius": 1.5
+    },
+    {
+     "id": "magyo_outpost_spy",
+     "name": "서역 길손",
+     "x": 25,
+     "z": 31,
+     "y": 0,
+     "role": "commoner",
+     "job": "traveler",
+     "zone": "gate",
+     "line": "그저 지나가는 길손이오. 곤륜 쪽 바람이 차더군요.",
+     "color": 8030874,
+     "wanderRadius": 2
+    },
+    {
+     "id": "magyo_outpost_resident",
+     "name": "전초 주민",
+     "x": -32,
+     "z": 28,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "gate",
+     "line": "여기 살면 마교도 정파도 이웃이오. 서로 건드리지 않는 게 법이지요.",
+     "color": 10521192,
+     "wanderRadius": 2.2
+    }
+   ],
+   "travelPoint": {
+    "x": 0,
+    "z": 34
+   },
+   "exits": [
+    {
+     "x": 0,
+     "z": 42,
+     "label": "남쪽 길"
+    },
+    {
+     "x": 52,
+     "z": 8,
+     "label": "황사진 쪽 길"
+    },
+    {
+     "x": -52,
+     "z": 8,
+     "label": "본산 쪽 길"
+    }
+   ],
+   "spawnPoints": {
+    "start": {
+     "x": 0,
+     "z": 30
+    }
+   },
+   "patrolWaypoints": [
+    [
+     -8,
+     -34
+    ],
+    [
+     -8,
+     12
+    ],
+    [
+     6,
+     12
+    ],
+    [
+     6,
+     -20
+    ]
+   ]
+  },
+  {
+   "id": "border_market",
+   "bounds": {
+    "minX": -52,
+    "maxX": 52,
+    "minZ": -42,
+    "maxZ": 42
+   },
+   "ground": {
+    "w": 160,
+    "d": 140,
+    "color": 11048046,
+    "x": 0,
+    "z": 0
+   },
+   "palette": {
+    "wall": 14733488,
+    "roof": 5917242,
+    "leaf": 5929546,
+    "rock": 9075304
+   },
+   "zones": [
+    {
+     "id": "alley",
+     "name": "뒷거래 골목",
+     "kind": "alley",
+     "minX": 30,
+     "maxX": 52,
+     "minZ": -42,
+     "maxZ": 14,
+     "desc": "암시장·도박장·주루. 사파의 질서가 통한다."
+    },
+    {
+     "id": "orthodox",
+     "name": "순찰 초소 거리",
+     "kind": "orthodox",
+     "minX": -52,
+     "maxX": -26,
+     "minZ": -42,
+     "maxZ": 14,
+     "desc": "곤륜 순찰과 표국이 지키는 서쪽 거리."
+    },
+    {
+     "id": "market",
+     "name": "접경 장터",
+     "kind": "border",
+     "minX": -26,
+     "maxX": 30,
+     "minZ": -42,
+     "maxZ": 14,
+     "desc": "객잔·상점·서역 상회. 정파와 마교가 같은 장터에서 마주친다."
+    },
+    {
+     "id": "gate",
+     "name": "남문·역참",
+     "kind": "gate",
+     "minX": -52,
+     "maxX": 52,
+     "minZ": 14,
+     "maxZ": 42,
+     "desc": "역참과 마방, 남문. 혈운관과 곤륜으로 가는 길목."
+    }
+   ],
+   "roads": [
+    {
+     "x": 0,
+     "z": 0,
+     "w": 8,
+     "d": 84,
+     "color": 13351306
+    },
+    {
+     "x": 0,
+     "z": 8,
+     "w": 104,
+     "d": 7,
+     "color": 12890248
+    },
+    {
+     "x": -27,
+     "z": -22,
+     "w": 46,
+     "d": 5,
+     "color": 12101768
+    },
+    {
+     "x": 27,
+     "z": -22,
+     "w": 46,
+     "d": 5,
+     "color": 12101768
+    }
+   ],
+   "elements": [
+    {
+     "kind": "hall",
+     "x": -39,
+     "z": -31,
+     "w": 13,
+     "d": 10,
+     "h": 4.0,
+     "wallColor": 14212296,
+     "roofColor": 3820138,
+     "sign": "순찰 초소",
+     "facility": "office",
+     "zone": "orthodox"
+    },
+    {
+     "kind": "hall",
+     "x": -17,
+     "z": -31,
+     "w": 14,
+     "d": 10,
+     "h": 4.0,
+     "wallColor": 14996664,
+     "roofColor": 6961706,
+     "sign": "접경 객잔",
+     "facility": "inn",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 17,
+     "z": -31,
+     "w": 13,
+     "d": 10,
+     "h": 3.8,
+     "wallColor": 14207152,
+     "roofColor": 5907506,
+     "sign": "서역 상회",
+     "facility": "house",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 39,
+     "z": -31,
+     "w": 12,
+     "d": 9,
+     "h": 3.6,
+     "wallColor": 6968648,
+     "roofColor": 4009786,
+     "sign": "암시장",
+     "facility": "blackmarket",
+     "zone": "alley"
+    },
+    {
+     "kind": "hall",
+     "x": -39,
+     "z": -16,
+     "w": 13,
+     "d": 9,
+     "h": 3.8,
+     "wallColor": 14735552,
+     "roofColor": 4872810,
+     "sign": "표국",
+     "facility": "bureau",
+     "zone": "orthodox"
+    },
+    {
+     "kind": "hall",
+     "x": -17,
+     "z": -16,
+     "w": 12,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 15260864,
+     "roofColor": 5917242,
+     "sign": "잡화점",
+     "facility": "shop",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 17,
+     "z": -16,
+     "w": 12,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 14667956,
+     "roofColor": 4864586,
+     "sign": "전당포",
+     "facility": "pawn",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 39,
+     "z": -16,
+     "w": 12,
+     "d": 9,
+     "h": 3.6,
+     "wallColor": 6639680,
+     "roofColor": 4009786,
+     "sign": "도박장",
+     "facility": "gambling",
+     "zone": "alley"
+    },
+    {
+     "kind": "hall",
+     "x": -39,
+     "z": -1,
+     "w": 12,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 14738636,
+     "roofColor": 4876874,
+     "sign": "약방",
+     "facility": "pharmacy",
+     "zone": "orthodox"
+    },
+    {
+     "kind": "hall",
+     "x": -17,
+     "z": -1,
+     "w": 12,
+     "d": 9,
+     "h": 3.6,
+     "wallColor": 11049088,
+     "roofColor": 4868693,
+     "sign": "대장간",
+     "facility": "smithy",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 17,
+     "z": -1,
+     "w": 12,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 14997728,
+     "roofColor": 6969978,
+     "sign": "포목점",
+     "facility": "cloth",
+     "zone": "market"
+    },
+    {
+     "kind": "hall",
+     "x": 39,
+     "z": -1,
+     "w": 12,
+     "d": 9,
+     "h": 3.8,
+     "wallColor": 14993592,
+     "roofColor": 9054778,
+     "sign": "주루",
+     "facility": "restaurant",
+     "zone": "alley"
+    },
+    {
+     "kind": "hall",
+     "x": -20,
+     "z": 22,
+     "w": 13,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 14207144,
+     "roofColor": 5916210,
+     "sign": "역참",
+     "facility": "station",
+     "zone": "gate"
+    },
+    {
+     "kind": "hall",
+     "x": 20,
+     "z": 22,
+     "w": 13,
+     "d": 9,
+     "h": 3.5,
+     "wallColor": 13350032,
+     "roofColor": 5916210,
+     "sign": "마방",
+     "facility": "station",
+     "zone": "gate"
+    },
+    {
+     "kind": "hall",
+     "x": -39,
+     "z": 22,
+     "w": 11,
+     "d": 8,
+     "h": 3.2,
+     "wallColor": 15260864,
+     "roofColor": 6969930,
+     "sign": "민가",
+     "facility": "house",
+     "zone": "gate"
+    },
+    {
+     "kind": "hall",
+     "x": 39,
+     "z": 22,
+     "w": 11,
+     "d": 8,
+     "h": 3.4,
+     "wallColor": 10125926,
+     "roofColor": 4864562,
+     "sign": "상단 창고",
+     "facility": "warehouse",
+     "zone": "gate"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": 37,
+     "sign": "황사진",
+     "color": 9062970,
+     "zone": "gate"
+    },
+    {
+     "kind": "signpost",
+     "x": 3,
+     "z": 34,
+     "zone": "gate"
+    },
+    {
+     "kind": "fence",
+     "x": -27,
+     "z": -39,
+     "w": 50,
+     "d": 0.4,
+     "h": 1.2,
+     "color": 10127986
+    },
+    {
+     "kind": "fence",
+     "x": 27,
+     "z": -39,
+     "w": 50,
+     "d": 0.4,
+     "h": 1.2,
+     "color": 10127986
+    },
+    {
+     "kind": "fence",
+     "x": -50,
+     "z": -20,
+     "w": 0.4,
+     "d": 38,
+     "h": 1.2,
+     "color": 10127986
+    },
+    {
+     "kind": "fence",
+     "x": -50,
+     "z": 24,
+     "w": 0.4,
+     "d": 24,
+     "h": 1.2,
+     "color": 10127986
+    },
+    {
+     "kind": "fence",
+     "x": 50,
+     "z": -20,
+     "w": 0.4,
+     "d": 38,
+     "h": 1.2,
+     "color": 10127986
+    },
+    {
+     "kind": "fence",
+     "x": 50,
+     "z": 24,
+     "w": 0.4,
+     "d": 24,
+     "h": 1.2,
+     "color": 10127986
+    },
+    {
+     "kind": "stall",
+     "x": 7,
+     "z": -9,
+     "zone": "market"
+    },
+    {
+     "kind": "stall",
+     "x": -7,
+     "z": -9,
+     "zone": "market"
+    },
+    {
+     "kind": "stall",
+     "x": 7,
+     "z": 13,
+     "zone": "gate"
+    },
+    {
+     "kind": "stall",
+     "x": 33,
+     "z": 6,
+     "zone": "alley"
+    },
+    {
+     "kind": "table",
+     "x": -21,
+     "z": -24,
+     "zone": "market"
+    }
+   ],
+   "props": [
+    {
+     "kind": "banner",
+     "x": -4,
+     "z": 34
+    },
+    {
+     "kind": "banner",
+     "x": 4,
+     "z": 34
+    },
+    {
+     "kind": "banner",
+     "x": -30,
+     "z": -24
+    },
+    {
+     "kind": "banner",
+     "x": 24,
+     "z": -24
+    },
+    {
+     "kind": "lantern",
+     "x": -5,
+     "z": -18
+    },
+    {
+     "kind": "lantern",
+     "x": 5,
+     "z": -18
+    },
+    {
+     "kind": "lantern",
+     "x": -5,
+     "z": 2
+    },
+    {
+     "kind": "lantern",
+     "x": 5,
+     "z": 2
+    },
+    {
+     "kind": "lantern",
+     "x": 33,
+     "z": -22,
+     "color": 9054826
+    },
+    {
+     "kind": "lantern",
+     "x": 45,
+     "z": -6,
+     "color": 12728906
+    },
+    {
+     "kind": "crate",
+     "x": -30,
+     "z": -12
+    },
+    {
+     "kind": "crate",
+     "x": 32,
+     "z": 18
+    },
+    {
+     "kind": "jar",
+     "x": -12,
+     "z": 3
+    },
+    {
+     "kind": "cart",
+     "x": 10,
+     "z": 26
+    },
+    {
+     "kind": "well",
+     "x": -10,
+     "z": 28
+    },
+    {
+     "kind": "tree",
+     "x": -47,
+     "z": -35,
+     "color": 5929546
+    },
+    {
+     "kind": "pine",
+     "x": 47,
+     "z": 32,
+     "color": 5143130
+    },
+    {
+     "kind": "rock",
+     "x": -46,
+     "z": 12,
+     "scale": 1.1,
+     "color": 9075304
+    },
+    {
+     "kind": "rock",
+     "x": 46,
+     "z": -36,
+     "scale": 1.0,
+     "color": 9075304
+    }
+   ],
+   "npcs": [
+    {
+     "id": "border_market_patrol",
+     "name": "곤륜 순찰 제자",
+     "x": -30,
+     "z": -23,
+     "y": 0,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "orthodox",
+     "line": "시장에서는 검을 거두시오. 마교 놈들도 여기서는 장사꾼 행세를 하니.",
+     "color": 14214380,
+     "route": [
+      [
+       -30,
+       -23
+      ],
+      [
+       -8,
+       -23
+      ],
+      [
+       -8,
+       8
+      ],
+      [
+       -30,
+       8
+      ]
+     ],
+     "faction": "jeongpa"
+    },
+    {
+     "id": "border_market_hero",
+     "name": "정파 협객",
+     "x": -6,
+     "z": -14,
+     "y": 0,
+     "role": "hero",
+     "job": "martial",
+     "zone": "market",
+     "line": "접경의 평온은 협으로 지킨다. 마교의 그림자는 놓치지 않겠소.",
+     "color": 15261900,
+     "route": [
+      [
+       -6,
+       -14
+      ],
+      [
+       6,
+       -14
+      ],
+      [
+       6,
+       8
+      ],
+      [
+       -6,
+       8
+      ]
+     ]
+    },
+    {
+     "id": "border_market_officer",
+     "name": "순찰 관졸",
+     "x": -39,
+     "z": -24,
+     "y": 0,
+     "role": "commoner",
+     "job": "officer",
+     "zone": "orthodox",
+     "line": "관아는 강호 일에 잘 끼지 않지만, 시장 질서는 우리 몫이오.",
+     "color": 8030880,
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "border_market_bureau",
+     "name": "표국주",
+     "x": -39,
+     "z": -12.5,
+     "y": 0,
+     "role": "martial",
+     "job": "bureau_chief",
+     "zone": "orthodox",
+     "line": "곤륜까지 표행이라면 우리 표국이오. 접경 길은 값을 더 받소.",
+     "color": 14209732,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_escort",
+     "name": "표사",
+     "x": -30,
+     "z": -8,
+     "y": 0,
+     "role": "martial",
+     "job": "escort",
+     "zone": "orthodox",
+     "line": "혈운관 쪽 표행은 목숨을 걸어야 하오. 호위료는 그만큼이오.",
+     "color": 14209732,
+     "wanderRadius": 1.6
+    },
+    {
+     "id": "border_market_innkeeper",
+     "name": "객잔 주인",
+     "x": -21,
+     "z": -27,
+     "y": 0,
+     "role": "commoner",
+     "job": "innkeeper",
+     "zone": "market",
+     "line": "어서 오시오. 정파도 마교도, 객잔에서는 손님이오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_waiter",
+     "name": "점소이",
+     "x": -13,
+     "z": -23,
+     "y": 0,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "market",
+     "line": "주문하시겠습니까? 접경 소식은 공짜로 들려드리지요.",
+     "color": 10123850,
+     "wanderRadius": 1.4
+    },
+    {
+     "id": "border_market_liaison",
+     "name": "서역 상회 행수",
+     "x": 17,
+     "z": -27,
+     "y": 0,
+     "role": "martial",
+     "job": "merchant",
+     "zone": "market",
+     "line": "상회 일로 오셨소? 교의 전언이라면 조용히 전하시오.",
+     "color": 5907506,
+     "wanderRadius": 0.5,
+     "faction": "magyo"
+    },
+    {
+     "id": "border_market_liaison2",
+     "name": "상회 짐꾼",
+     "x": 23,
+     "z": -23,
+     "y": 0,
+     "role": "sapa",
+     "job": "porter",
+     "zone": "market",
+     "line": "짐은 무겁고 길은 멀지요. 상회 일은 묻지 않는 게 법이오.",
+     "color": 6965842,
+     "wanderRadius": 1.6
+    },
+    {
+     "id": "border_market_grocer",
+     "name": "잡화점 주인",
+     "x": -17,
+     "z": -12.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "건량이며 약이며, 접경 채비는 여기서 끝내시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_pawn",
+     "name": "전당포 주인",
+     "x": 17,
+     "z": -12.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "접경 물건은 출처를 묻지 않소. 값은 후하게 쳐주오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_pharmacist",
+     "name": "약방 주인",
+     "x": -39,
+     "z": 2.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "orthodox",
+     "line": "순찰 제자들이 다쳐 오는 일이 많아 약이 늘 부족하오.",
+     "color": 8034922,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_smith",
+     "name": "대장장이",
+     "x": -17,
+     "z": 2.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "smith",
+     "zone": "market",
+     "line": "접경에서는 검이 곧 목숨이오. 날부터 세우시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_clothier",
+     "name": "포목점 주인",
+     "x": 17,
+     "z": 2.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "market",
+     "line": "서역 비단도, 중원 무명도 있소. 사막 길에는 두꺼운 옷이 좋소.",
+     "color": 11569824,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_blackmarket",
+     "name": "암시장 상인",
+     "x": 39,
+     "z": -27.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "merchant",
+     "zone": "alley",
+     "line": "묻지 말고, 값만 치르시오. 접경 암시장은 밤이 제철이오.",
+     "color": 5913182,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_informant",
+     "name": "접경 정보상",
+     "x": 45,
+     "z": -8,
+     "y": 0,
+     "role": "sapa",
+     "job": "informant",
+     "zone": "alley",
+     "line": "접경 소식은 비싸오. 정파 순찰 동선부터 마교 보급까지.",
+     "color": 6965866,
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "border_market_gambling",
+     "name": "도박장 주인",
+     "x": 39,
+     "z": -12.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "gambling_host",
+     "zone": "alley",
+     "line": "한 판 하시겠소? 빚은 몸으로 갚는 거요.",
+     "color": 8014394,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_restaurant",
+     "name": "주루 주인",
+     "x": 39,
+     "z": 2.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "restaurant_host",
+     "zone": "alley",
+     "line": "술 한 잔 하시오. 접경 밤은 길고, 이야기는 많소.",
+     "color": 10512970,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "border_market_station",
+     "name": "역참지기",
+     "x": -20,
+     "z": 25.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "gate",
+     "line": "말은 역참에서 빌리시오. 곤륜은 동쪽, 혈운관은 서쪽이다.",
+     "color": 9075290,
+     "wanderRadius": 0.5
+    },
+    {
+     "id": "border_market_stable",
+     "name": "마방 주인",
+     "x": 20,
+     "z": 25.5,
+     "y": 0,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "gate",
+     "line": "접경 말은 발이 튼튼하오. 사서 길들이면 여정이 달라지오.",
+     "color": 9075290,
+     "wanderRadius": 0.5
+    },
+    {
+     "id": "border_market_porter",
+     "name": "짐꾼",
+     "x": 28,
+     "z": 28,
+     "y": 0,
+     "role": "commoner",
+     "job": "porter",
+     "zone": "gate",
+     "line": "상단 짐이 산더미요. 곤륜까지 실어 날라야 하오.",
+     "color": 10127978,
+     "wanderRadius": 1.8
+    },
+    {
+     "id": "border_market_beggar",
+     "name": "개방 거지",
+     "x": -6,
+     "z": 29,
+     "y": 0,
+     "role": "beggar",
+     "job": "beggar",
+     "zone": "gate",
+     "line": "한 푼만 주시오… 접경 소식은 개방이 다 압니다.",
+     "color": 6974058,
+     "wanderRadius": 1.5
+    },
+    {
+     "id": "border_market_trader",
+     "name": "사파 행상인",
+     "x": 8,
+     "z": -20,
+     "y": 0,
+     "role": "sapa",
+     "job": "merchant",
+     "zone": "market",
+     "line": "혈운관과 황사진을 오가며 장사하오. 신용만 지키면 거래는 환영이오.",
+     "color": 5913182,
+     "route": [
+      [
+       8,
+       -20
+      ],
+      [
+       8,
+       8
+      ],
+      [
+       24,
+       8
+      ],
+      [
+       24,
+       -12
+      ]
+     ]
+    },
+    {
+     "id": "border_market_resident",
+     "name": "시장 주민",
+     "x": -32,
+     "z": 28,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "gate",
+     "line": "여기 살면 정파도 마교도 이웃이오. 장터에서는 서로 건드리지 않지요.",
+     "color": 10521192,
+     "wanderRadius": 2.2
+    }
+   ],
+   "travelPoint": {
+    "x": 0,
+    "z": 34
+   },
+   "exits": [
+    {
+     "x": 0,
+     "z": 42,
+     "label": "남쪽 길"
+    },
+    {
+     "x": 52,
+     "z": 8,
+     "label": "곤륜 쪽 길"
+    },
+    {
+     "x": -52,
+     "z": 8,
+     "label": "혈운관 쪽 길"
+    }
+   ],
+   "spawnPoints": {
+    "start": {
+     "x": 0,
+     "z": 30
+    }
+   },
+   "patrolWaypoints": [
+    [
+     -30,
+     -23
+    ],
+    [
+     -8,
+     -23
+    ],
+    [
+     -8,
+     8
+    ],
+    [
+     -30,
+     8
+    ]
+   ]
   }
  ]
 }

@@ -557,7 +557,7 @@
    "desc": "사파 독장. 독 기운을 실어 은밀히 상하게 한다. 강호 금기라 눈총이 따른다.",
    "manualItem": "manual_sapa_poison_palm",
    "bonusPerStage": {
-    "attack": 6,
+    "attack": 5,
     "maxHp": 2
    },
    "balance": {
@@ -751,7 +751,7 @@
    "manualItem": "manual_emei_cloud_step",
    "bonusPerStage": {
     "maxEnergy": 12,
-    "attack": 1
+    "attack": 2
    },
    "balance": {
     "speed": 1.05,
@@ -1095,7 +1095,7 @@
    "bonusPerStage": {
     "maxHp": 12,
     "energyRegen": 0.8,
-    "attack": 2
+    "attack": 4
    },
    "balance": {
     "speed": 1.0,
@@ -1119,7 +1119,7 @@
    "desc": "곤륜 입문 검법. 눈 덮인 산처럼 차분히 막아 서는 검세.",
    "manualItem": "manual_kunlun_snow_sword",
    "bonusPerStage": {
-    "attack": 3,
+    "attack": 4,
     "maxHp": 6
    },
    "balance": {
@@ -1168,7 +1168,7 @@
    "desc": "곤륜 상승 검법. 구름 속 용처럼 검세가 크게 휘돌아 무리를 쓸어낸다.",
    "manualItem": "manual_kunlun_dragon_sword",
    "bonusPerStage": {
-    "attack": 7,
+    "attack": 9,
     "maxHp": 5
    },
    "balance": {
@@ -1215,7 +1215,7 @@
    "desc": "천마신교의 금기 마공. 성장이 빠르지만 주화입마의 위험이 따른다. 전수는 본산에서만.",
    "manualItem": "manual_blood",
    "bonusPerStage": {
-    "attack": 7,
+    "attack": 9,
     "maxHp": 4
    },
    "balance": {
@@ -1240,7 +1240,7 @@
    "desc": "천마신교의 내공심법. 빠르게 차오르나 주화입마가 따른다. 전수는 본산에서만.",
    "manualItem": "manual_cheonma",
    "bonusPerStage": {
-    "attack": 3,
+    "attack": 7,
     "maxHp": 8,
     "energyRegen": 0.8
    },
@@ -1638,7 +1638,7 @@
    "desc": "무당 입문 면장. 부드럽게 받아 흘리는 방어의 기초.",
    "manualItem": "manual_wudang_cotton_palm",
    "bonusPerStage": {
-    "attack": 2,
+    "attack": 3,
     "maxHp": 7,
     "energyRegen": 0.3
    },
@@ -1760,7 +1760,7 @@
    "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
    "manualItem": "manual_poison_master_bone",
    "bonusPerStage": {
-    "attack": 7,
+    "attack": 6,
     "maxHp": 3
    },
    "balance": {
@@ -1785,7 +1785,7 @@
    "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
    "manualItem": "manual_poison_master_king",
    "bonusPerStage": {
-    "attack": 10,
+    "attack": 7,
     "maxHp": 4
    },
    "balance": {
@@ -1810,7 +1810,7 @@
    "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
    "manualItem": "manual_dart_master_leaf",
    "bonusPerStage": {
-    "attack": 7,
+    "attack": 6,
     "maxHp": 2
    },
    "balance": {
@@ -1835,7 +1835,7 @@
    "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
    "manualItem": "manual_dart_master_rain",
    "bonusPerStage": {
-    "attack": 10,
+    "attack": 7,
     "maxHp": 3
    },
    "balance": {
@@ -1860,7 +1860,7 @@
    "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
    "manualItem": "manual_black_master_three_cuts",
    "bonusPerStage": {
-    "attack": 8,
+    "attack": 7,
     "maxHp": 3
    },
    "balance": {
@@ -1885,7 +1885,7 @@
    "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
    "manualItem": "manual_black_master_night",
    "bonusPerStage": {
-    "attack": 6,
+    "attack": 7,
     "maxHp": 4
    },
    "balance": {
@@ -1910,7 +1910,7 @@
    "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
    "manualItem": "manual_river_master_tide",
    "bonusPerStage": {
-    "attack": 8,
+    "attack": 6,
     "maxHp": 4
    },
    "balance": {
@@ -1935,7 +1935,7 @@
    "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
    "manualItem": "manual_river_master_dragon",
    "bonusPerStage": {
-    "attack": 11,
+    "attack": 8,
     "maxHp": 5
    },
    "balance": {
