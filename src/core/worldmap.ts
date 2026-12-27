@@ -27,7 +27,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       {
         "name": "점소이",
         "role": "commoner",
-        "line": "주문하시겠습니까?"
+        "line": "무엇을 드시겠습니까?"
       },
       {
         "name": "개방 거지",
@@ -308,7 +308,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "desc": "천하 정보가 모이는 개방의 거점. 거지들의 눈은 어디에나 있다.",
     "travelPoint": {
       "x": 0,
-      "z": 22
+      "z": 62
     },
     "npcs": [
       {

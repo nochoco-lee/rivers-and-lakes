@@ -82,7 +82,7 @@ export const GEOGRAPHY: {
     {
       "id": "gaebang",
       "name": "개방 낙양 분타",
-      "lon": 111.9,
+      "lon": 111.75,
       "lat": 35.0
     },
     {
@@ -1067,7 +1067,7 @@ export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
   magyo_hq: 88,
   // 마교 접경 거점 (2026-12-27): 레이아웃 104x84m, 외곽에서 전환한다.
   // 이웃 거점 중심 간격 742m 이상이라 도착 반경이 겹치지 않는다.
-  magyo_outpost: 62, border_market: 62,
+  magyo_outpost: 62, border_market: 62, gaebang: 76,
 };
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
