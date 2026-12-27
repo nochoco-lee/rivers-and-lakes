@@ -2521,7 +2521,7 @@ test("무공 확장: 문파 15곳 3단계 체계·강호/기연·방향 분포",
   }
   // 출신 시작 무공은 자기 문파 입문 무공이다
   for (const origin of sects.origins) {
-    if (!origin.sectId) continue;
+    if (!origin.sectId || origin.legacy) continue; // 구 출신은 기록 유지용
     const start = arts.find((a: { id: string }) => a.id === origin.startArts[0]);
     assert.equal(start.sect, origin.sectId, `${origin.id} 시작 무공 소속`);
     assert.equal(start.sectStage, "intro", `${origin.id} 시작 무공 단계`);
@@ -2815,20 +2815,33 @@ test("문파·출신: 데이터 검증과 시작 선택 세분화 (data/sects.js
     hubIds: hubs, artIds: arts.map((a: { id: string }) => a.id),
     itemIds: items.map((i: { id: string }) => i.id),
   }), []);
-  // 정파는 구파일방 9 + 사천당가, 사파는 녹림/흑도/수로채/스승 소집단,
+  // 정파는 구파일방 9 + 사천당가, 사파는 고수 4인의 제자(조직 졸개 아님),
   // 마교는 본산 단일, 낭인은 도시 지점 선택
   const jeongpa = originsForFaction(data.origins, "jeongpa");
   assert.equal(jeongpa.length, 10, "구파일방 9 + 당가");
   assert.ok(jeongpa.some((o: { sectId: string }) => o.sectId === "dangga"));
   assert.deepEqual(originsForFaction(data.origins, "sapa")
     .map((o: { sectId: string }) => o.sectId).sort(),
-    ["heukdo", "nokrim", "sapa_master", "surochae"]);
+    ["black_master", "dart_master", "poison_master", "river_master"],
+    "사파 시작은 고수 제자 4종");
+  // 구 조직 출신은 legacy로 숨기되 데이터에 남아 기존 세이브가 유지된다
+  for (const id of ["origin_nokrim", "origin_heukdo", "origin_surochae",
+      "origin_sapa_master"]) {
+    const legacy = data.origins.find((o: { id: string }) => o.id === id);
+    assert.ok(legacy && legacy.legacy, `${id} legacy 유지`);
+  }
+  // 조직(녹림/흑도/수로채)은 가입 가능한 세력으로 남는다
+  for (const id of ["nokrim", "heukdo", "surochae"])
+    assert.ok(data.sects.some((x: { id: string }) => x.id === id),
+      `${id} 조직 유지`);
   assert.equal(originsForFaction(data.origins, "magyo").length, 1);
   assert.ok(originsForFaction(data.origins, "nangin").length >= 3);
   // 모든 출신에 장단점이 있고, 소속 출신은 본거지에서 시작한다
   for (const o of data.origins) {
     assert.ok(o.pros && o.cons, `${o.id} 장단점`);
-    if (o.sectId) assert.equal(sectAtHub(data.sects, o.hubId)?.id, o.sectId);
+    if (o.sectId) assert.equal(
+      sectAtHub(data.sects, o.hubId, o.sectId)?.id, o.sectId,
+      `${o.id} 본거지에서 시작 (겹치는 거점은 내 소속 우선)`);
   }
   // 당가 접선 창구는 성도 약방, 당가 무공은 독/암기 방향(hidden)
   const dangga = data.sects.find((s: { id: string }) => s.id === "dangga");
@@ -4148,4 +4161,322 @@ test("말 운용·도난: 따라오기/기다리기/마구간/탁송, 도둑과 
     horse: { rented: false, mounted: false, owned: h } }).ok, true);
   assert.equal(validateGameSave({ ...base,
     horse: { rented: false, mounted: false, owned: { breedId: 3 } } }).ok, false);
+});
+
+import { STORY_BRANCHES, STORY_CHARACTERS, STORY_STAGES, acceptAct1,
+  act2ConditionMet, chooseBranch, completeRecoveryFight, emptyStoryState,
+  guInfoChoice, meetJeok, recoveryPlan, relationLabel, resolveAct1,
+  sanitizeStoryState, storyCharsAtHub, storyEpilogueLine,
+  storyObjectiveHubId } from "../src/core/story.ts";
+import type { StoryBranch, StoryState } from "../src/core/story.ts";
+
+const storyCtx = (over: Record<string, unknown> = {}) => ({
+  faction: "nangin", sectFaction: null, gold: 200, standing: 15,
+  credit: 20, gameMin: 600, ...over,
+});
+function storyToChoice(guChoice: "pay" | "promise" | "credit" | "threaten" = "pay",
+    ctx = storyCtx()): StoryState {
+  let s = acceptAct1(emptyStoryState(), true).state;
+  s = guInfoChoice(s, guChoice, ctx).state;
+  s = meetJeok(s).state;
+  return s;
+}
+function storyToDispose(branch: StoryBranch, ctx = storyCtx(),
+    guChoice: "pay" | "promise" | "credit" | "threaten" = "pay"): StoryState {
+  let s = chooseBranch(storyToChoice(guChoice, ctx), branch, ctx).state;
+  s = completeRecoveryFight(s).state;
+  return s;
+}
+
+test("주이야기 1막: 인물 3명·단계 목적지·거점별 등장 인물", () => {
+  assert.equal(STORY_CHARACTERS.length, 3);
+  assert.deepEqual(STORY_CHARACTERS.map((c) => c.faction),
+    ["jeongpa", "sapa", "magyo"], "정·사·마 인물 아크");
+  assert.equal(new Set(STORY_CHARACTERS.map((c) => c.npcId)).size, 3);
+  for (const c of STORY_CHARACTERS) assert.ok(c.arc.length > 20, `${c.name} 사연`);
+  const s0 = emptyStoryState();
+  assert.equal(storyObjectiveHubId(s0), "inn_village");
+  assert.deepEqual(storyCharsAtHub(s0, "inn_village").map((c) => c.id), ["seol"]);
+  assert.deepEqual(storyCharsAtHub(s0, "hangzhou"), []);
+  const s1 = acceptAct1(s0, true).state;
+  assert.equal(s1.stage, 1);
+  assert.equal(storyObjectiveHubId(s1), "luoyang");
+  assert.deepEqual(storyCharsAtHub(s1, "luoyang").map((c) => c.id), ["gu"]);
+  const s3 = storyToChoice();
+  assert.equal(s3.stage, 3);
+  assert.deepEqual(storyCharsAtHub(s3, "kaifeng").map((c) => c.id),
+    ["seol", "gu", "jeok"], "선택 단계에 세 사람 집결");
+  // 거절해도 다시 받을 수 있고 관계만 한 번 깎인다
+  const refused = acceptAct1(s0, false);
+  assert.equal(refused.state.stage, 0);
+  assert.equal(refused.state.relations.seol, -2);
+  assert.equal(acceptAct1(refused.state, false).state.relations.seol, -2,
+    "반복 거절로 관계가 계속 깎이지 않는다");
+  assert.equal(acceptAct1(refused.state, true).state.stage, 1);
+  assert.equal(STORY_STAGES.length, 7);
+});
+
+test("주이야기 1막: 구무진 정보 해법마다 관계·신용·빚이 갈린다", () => {
+  const s1 = acceptAct1(emptyStoryState(), true).state;
+  const pay = guInfoChoice(s1, "pay", storyCtx({ gold: 100 }));
+  assert.equal(pay.gold, -30); assert.equal(pay.credit, 2);
+  assert.equal(pay.state.relations.gu, 12);
+  assert.equal(pay.state.flags.guDebt, undefined);
+  assert.equal(guInfoChoice(s1, "pay", storyCtx({ gold: 10 })).ok, false,
+    "금화 부족이면 정보 거래 불가");
+  const promise = guInfoChoice(s1, "promise", storyCtx({ gold: 0 }));
+  assert.equal(promise.state.flags.guDebt, true);
+  assert.equal(promise.state.relations.gu, 4);
+  assert.equal(guInfoChoice(s1, "credit", storyCtx({ credit: 20 })).ok, false,
+    "신용 부족이면 외상 불가");
+  const credit = guInfoChoice(s1, "credit", storyCtx({ credit: 40 }));
+  assert.equal(credit.state.flags.guDebt, true);
+  assert.equal(credit.state.relations.gu, 8);
+  const threaten = guInfoChoice(s1, "threaten", storyCtx());
+  assert.equal(threaten.state.relations.gu, -15);
+  assert.equal(threaten.credit, -6); assert.equal(threaten.standing, -3);
+  assert.equal(threaten.ledger[0].kind, "grudge");
+  // 단계가 아니면 거래 불가
+  assert.equal(guInfoChoice(emptyStoryState(), "pay", storyCtx()).ok, false);
+});
+
+test("주이야기 1막: 진영 선택 분기 — 같은 편/원수 편/낭인/홀로", () => {
+  const s3 = storyToChoice();
+  // 정파 소속이 정파식: 관계 가산 + 공헌
+  const match = chooseBranch(s3, "orthodox",
+    storyCtx({ faction: "jeongpa", sectFaction: "jeongpa" }));
+  assert.equal(match.state.branch, "orthodox");
+  assert.equal(match.state.stage, 4);
+  assert.equal(match.contribution, 15);
+  assert.ok(match.state.relations.seol >= 25, `설연화 관계 ${match.state.relations.seol}`);
+  assert.ok(match.state.relations.jeok < 0, "적소천 관계 하락");
+  // 정파가 마교 편: 평판 대가 + 내 진영 원한 + 적소천 은혜 장부
+  const hostile = chooseBranch(s3, "magyo",
+    storyCtx({ faction: "jeongpa", sectFaction: "jeongpa" }));
+  assert.equal(hostile.standing, -8);
+  assert.equal(hostile.factionGrudges.jeongpa, 15);
+  assert.equal(hostile.ledger[0].kind, "gratitude");
+  // 마교가 정파 편: 신용 대가
+  const hostile2 = chooseBranch(s3, "orthodox", storyCtx({ faction: "magyo" }));
+  assert.equal(hostile2.credit, -6);
+  assert.equal(hostile2.factionGrudges.magyo, 15);
+  // 낭인은 대가 없이 고르고 신용이 오른다
+  const nangin = chooseBranch(s3, "sapa", storyCtx({ faction: "nangin" }));
+  assert.equal(nangin.credit, 2); assert.equal(nangin.standing, 0);
+  assert.deepEqual(nangin.factionGrudges, {});
+  // 홀로: 살수가 가장 많고 신용 보상
+  const alone = chooseBranch(s3, "independent", storyCtx());
+  assert.equal(alone.credit, 3);
+  assert.equal(STORY_BRANCHES.independent.foeCount, 3);
+  assert.ok(STORY_BRANCHES.magyo.foeCount < STORY_BRANCHES.orthodox.foeCount,
+    "마교식 기습은 살수가 적다");
+  assert.equal(relationLabel(35), "신뢰");
+  assert.equal(relationLabel(-35), "원수");
+});
+
+test("주이야기 1막: 회수 해법과 처분에 따라 결말·다음 막 조건이 갈린다", () => {
+  // 사파 뒷거래: 전투 없이 회수, 다른 해법은 매수 불가
+  const sapa4 = chooseBranch(storyToChoice(), "sapa", storyCtx()).state;
+  const buyout = recoveryPlan(sapa4, "buyout", storyCtx({ gold: 100 }));
+  assert.equal(buyout.state.stage, 5); assert.equal(buyout.gold, -80);
+  assert.equal(recoveryPlan(sapa4, "buyout", storyCtx({ gold: 10 })).ok, false);
+  const ortho4 = chooseBranch(storyToChoice(), "orthodox", storyCtx()).state;
+  assert.equal(recoveryPlan(ortho4, "buyout", storyCtx()).ok, false);
+  // 정파식 약속 이행: 평판·관계·은원·2막 조건(평판 20)
+  const ortho = resolveAct1(storyToDispose("orthodox"), "honor",
+    storyCtx({ faction: "jeongpa", sectFaction: "jeongpa" }));
+  assert.equal(ortho.state.stage, 6);
+  assert.equal(ortho.standing, 12); assert.equal(ortho.contribution, 20);
+  assert.ok(ortho.state.relations.seol >= 30);
+  assert.ok(ortho.ledger.some((e) => e.kind === "gratitude" &&
+    e.subject === "story_seol_yeonhwa"));
+  assert.equal(ortho.state.act2Unlock?.route, "맹주령 공개");
+  assert.equal(act2ConditionMet(ortho.state.act2Unlock,
+    { standing: 19, credit: 100 }), false);
+  assert.equal(act2ConditionMet(ortho.state.act2Unlock,
+    { standing: 20, credit: 0 }), true);
+  // 마교식: 평판 하락·정파 원한·2막 조건(악명)
+  const magyo = resolveAct1(storyToDispose("magyo"), "honor",
+    storyCtx({ faction: "magyo", sectFaction: "magyo" }));
+  assert.equal(magyo.standing, -12);
+  assert.equal(magyo.factionGrudges.jeongpa, 20);
+  assert.equal(magyo.state.act2Unlock?.requires.maxStanding, -10);
+  // 사파식: 금화·신용, 설연화 원한
+  const sapa = resolveAct1(storyToDispose("sapa"), "honor", storyCtx());
+  assert.equal(sapa.gold, 120); assert.equal(sapa.credit, 10);
+  assert.ok(sapa.state.relations.gu >= 30);
+  assert.ok(sapa.state.relations.seol < 0);
+  // 배신: 어느 해법이든 금화 대신 신용·관계·원한, 2막은 추적
+  const betray = resolveAct1(storyToDispose("orthodox"), "betray", storyCtx());
+  assert.equal(betray.gold, 150); assert.equal(betray.credit, -15);
+  assert.ok(betray.state.relations.seol <= -10);
+  assert.ok(betray.ledger.some((e) => e.kind === "grudge" && e.amount >= 25));
+  assert.equal(betray.state.act2Unlock?.route, "추적받는 자");
+  assert.equal(betray.state.act2Unlock?.antagonistId, "seol");
+  // 구무진 빚 정산: 약속 해법이면 1막 끝에 갚거나 신용이 깎인다
+  const debtPaid = resolveAct1(
+    storyToDispose("independent", storyCtx(), "promise"), "honor",
+    storyCtx({ gold: 100 }));
+  assert.equal(debtPaid.gold, 40 - 40, "보상 40 - 빚 40");
+  const debtUnpaid = resolveAct1(
+    storyToDispose("independent", storyCtx(), "promise"), "honor",
+    storyCtx({ gold: 10 }));
+  assert.ok(debtUnpaid.credit < 8, "빚 미납 신용 하락");
+  assert.ok(storyEpilogueLine(ortho.state, "seol")?.includes("설연화"));
+  assert.ok(storyEpilogueLine(betray.state, "seol")?.includes("패를 챙겨"));
+});
+
+test("주이야기 1막 세이브: 왕복·구버전 호환·깨진 값 정리", () => {
+  const done = resolveAct1(storyToDispose("sapa"), "honor", storyCtx()).state;
+  const round = sanitizeStoryState(JSON.parse(JSON.stringify(done)));
+  assert.equal(round.stage, 6);
+  assert.equal(round.branch, "sapa");
+  assert.equal(round.disposition, "honor");
+  assert.equal(round.relations.gu, done.relations.gu);
+  assert.equal(round.act2Unlock?.route, "암시장 장부",
+    "다음 막 조건은 결과에서 재계산");
+  assert.equal(sanitizeStoryState(undefined).stage, 0, "구버전은 새 1막");
+  assert.equal(sanitizeStoryState(null).stage, 0);
+  assert.equal(sanitizeStoryState({ stage: 99 }).stage, 0, "범위 밖 단계는 초기화");
+  assert.equal(sanitizeStoryState({ stage: 4 }).stage, 3,
+    "분기 없이 회수 단계면 선택 단계로 복구");
+  assert.equal(sanitizeStoryState({ stage: 6, branch: "sapa" }).stage, 5,
+    "처분 없는 완료는 처분 단계로 복구");
+  assert.equal(sanitizeStoryState({ stage: 2, relations: { seol: 999 } })
+    .relations.seol, 100, "관계 클램프");
+  // 게임 세이브 검증: story 없음(구버전) 통과, 깨진 모양 거부
+  const base = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 600, faction: "nangin",
+    locationId: "hangzhou", gameMin: 600, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100,
+      energy: 100, gold: 30, standing: 15, credit: 20, heat: 0,
+      disguised: false, accusationCount: 0, injuryT: 0, satietyUntil: 0,
+      drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null, quests: {},
+    cityQuests: {}, questCooldowns: {}, questSeed: 1, visited: [], npcPersist: {},
+    innPersist: null, roadEvents: [], roadEventSeq: 0, eventSeq: 0,
+    sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(base).ok, true, "구버전(story 없음) 통과");
+  assert.equal(validateGameSave({ ...base, story: done }).ok, true);
+  assert.equal(validateGameSave({ ...base, story: { stage: "셋" } }).ok, false);
+  assert.equal(validateGameSave({ ...base, story: 42 }).ok, false);
+});
+
+// ---------- 전리품 드롭/줍기 (2026-12-27 피드백 전환) ----------
+import { lootDropFor, lootPickupCrime, sanitizeLootDrops } from "../src/core/crime.ts";
+
+test("전리품: 악당·상인은 두둑하고 거지는 거의 없으며 아이템 확률이 갈린다", () => {
+  const villain = lootDropFor({ role: "sapa", villain: true }, 0.5, 0.1);
+  assert.ok(villain.gold >= 15, `악당 금화 ${villain.gold}`);
+  assert.ok(villain.itemId, "악당은 실전 물건을 떨어뜨린다");
+  const merchant = lootDropFor({ job: "merchant" }, 0.5, 0.1);
+  assert.ok(merchant.gold > villain.gold, "상인 지갑이 더 두둑하다");
+  assert.ok(["silk_bolt", "jade_token", "book", "wound_powder"]
+    .includes(merchant.itemId!), "상인은 값나가는 물건");
+  const beggar = lootDropFor({ job: "beggar" }, 0.5, 0.99);
+  assert.ok(beggar.gold <= 2 && !beggar.itemId, "거지는 거의 없다");
+  const master = lootDropFor({ role: "martial", maxHp: 200 }, 0.5, 0.99);
+  const novice = lootDropFor({ role: "martial", maxHp: 60 }, 0.5, 0.99);
+  assert.ok(master.gold > novice.gold, "고수급은 지갑도 두둑하다");
+  assert.equal(lootDropFor({ role: "commoner" }, 0.5, 0.99).itemId, null,
+    "확률 밖이면 아이템 없음");
+});
+
+test("전리품 줍기: 악당 전리품은 정당, 무고한 사람의 물건은 절도", () => {
+  assert.equal(lootPickupCrime(true), null);
+  assert.equal(lootPickupCrime(false), "THEFT");
+  const drops = sanitizeLootDrops([
+    { id: "a", hubId: "hangzhou", x: 1, z: 2, gold: 20, itemId: "jerky",
+      sourceName: "왈패", villain: true, expiresGameMin: 5000 },
+    { id: "b", hubId: "hangzhou", gold: 5, expiresGameMin: 100 }, // 만료
+    { id: "c", gold: "많이", expiresGameMin: 5000 }, // 깨짐
+    "쓰레기",
+  ], 1000);
+  assert.equal(drops.length, 1);
+  assert.equal(drops[0].gold, 20);
+  assert.deepEqual(sanitizeLootDrops(undefined, 0), [], "구버전은 빈 목록");
+});
+
+// ---------- 무장/비무장·구역별 단속 (2026-12-27 지시) ----------
+import { armedAllowance, armedWarnStep, emptyArmedWarn, guardDensity,
+  isGuardNpc } from "../src/core/armed.ts";
+
+test("무장 허용: 야외·사파 영역·사파 거점은 자유, 정파 구역은 단속", () => {
+  const base = { armed: true, inHub: true, hubFaction: "neutral",
+    zoneKind: "orthodox", standing: 15 };
+  assert.equal(armedAllowance({ ...base, armed: false }).level, "free");
+  assert.equal(armedAllowance({ ...base, inHub: false }).level, "free",
+    "야외 무장은 자연스럽다");
+  assert.equal(armedAllowance({ ...base, zoneKind: "alley" }).level, "free",
+    "사파 영역은 단속 없음");
+  assert.equal(armedAllowance({ ...base, hubFaction: "sapa" }).level,
+    "tolerated", "사파 거점은 약하게");
+  assert.equal(armedAllowance({ ...base, hubFaction: "magyo" }).level,
+    "tolerated");
+  const orthodox = armedAllowance(base);
+  assert.equal(orthodox.level, "warn");
+  assert.ok(orthodox.graceSec < armedAllowance(
+    { ...base, zoneKind: "border" }).graceSec, "정파 구역 유예가 가장 짧다");
+});
+
+test("무장 허용: 본거지 소속·지위·평판이 허용 범위를 넓힌다", () => {
+  const base = { armed: true, inHub: true, hubFaction: "jeongpa",
+    zoneKind: "orthodox", standing: 15 };
+  assert.equal(armedAllowance({ ...base, isSectHomeMember: true,
+    sectRank: 1 }).level, "free", "본거지 소속원은 허용");
+  assert.equal(armedAllowance({ ...base, isSectHomeMember: true,
+    sectRank: 0 }).level, "tolerated", "외문제자는 봐준다");
+  assert.equal(armedAllowance({ ...base, standing: 50 }).level, "tolerated",
+    "협객 명성은 눈감아 준다");
+  const villain = armedAllowance({ ...base, standing: -40 });
+  assert.equal(villain.level, "strict");
+  assert.ok(villain.graceSec < armedAllowance(base).graceSec,
+    "마두는 유예가 짧다");
+  assert.ok(armedAllowance({ ...base, sectRank: 3 }).graceSec >
+    armedAllowance(base).graceSec, "문파 지위가 있으면 예우");
+});
+
+test("무장 단속: 경고→유예→공격, 해제하면 풀리고 치안 담당 없으면 경고도 없다", () => {
+  const ctx = { armed: true, inHub: true, hubFaction: "neutral",
+    zoneKind: "orthodox", standing: 15 };
+  const st = emptyArmedWarn();
+  assert.equal(armedWarnStep(st, ctx, false, 1), null, "보는 이 없으면 경고 없음");
+  assert.equal(armedWarnStep(st, ctx, true, 0.1), "warn");
+  assert.equal(armedWarnStep(st, ctx, true, 3), null, "유예 중");
+  assert.equal(armedWarnStep(st, ctx, true, 4), "hostile", "유예 초과 시 공격");
+  assert.equal(armedWarnStep(st, { ...ctx, armed: false }, true, 0.1),
+    "cleared", "무장 해제하면 풀린다");
+  assert.equal(st.hostile, false);
+  // 사파 영역에서는 경고 자체가 없다
+  const st2 = emptyArmedWarn();
+  assert.equal(armedWarnStep(st2, { ...ctx, zoneKind: "alley" }, true, 10),
+    null);
+});
+
+test("치안 담당 밀도: 사파 영역 0, 정파 구역 최고 (구역 성격 차등)", () => {
+  assert.equal(guardDensity("alley"), 0);
+  assert.ok(guardDensity("orthodox") > guardDensity("market"));
+  assert.ok(guardDensity("market") > guardDensity("alley"));
+  assert.ok(guardDensity("orthodox", "sapa") < guardDensity("orthodox"));
+  assert.equal(isGuardNpc({ job: "patrol" }, false), true);
+  assert.equal(isGuardNpc({ role: "hero" }, false), true);
+  assert.equal(isGuardNpc({ role: "martial" }, false), false,
+    "일반 무인은 치안 담당이 아니다");
+  assert.equal(isGuardNpc({ role: "martial" }, true), true,
+    "본거지 무인은 치안 담당");
+  assert.equal(isGuardNpc({ role: "sapa", job: "merchant" }, false), false);
+});
+
+// ---------- 공식 대결 면제 (2026-12-27 서열전 적대 버그) ----------
+import { isSanctionedDuelHit } from "../src/core/hostility.ts";
+
+test("공식 대결: 상대 타격만 면제, 구경꾼·대결 없음은 범죄 경로 유지", () => {
+  assert.equal(isSanctionedDuelHit("magyo_rank_bloodhand",
+    "magyo_rank_bloodhand"), true, "서열전 상대 타격은 범죄 아님");
+  assert.equal(isSanctionedDuelHit("magyo_rank_bloodhand", "magyo_hq_npc2"),
+    false, "구경꾼 타격은 면제 아님");
+  assert.equal(isSanctionedDuelHit(null, "magyo_hq_npc2"), false);
+  assert.equal(isSanctionedDuelHit(undefined, undefined), false);
 });

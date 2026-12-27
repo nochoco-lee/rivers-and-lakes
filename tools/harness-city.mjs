@@ -29,7 +29,9 @@ class El {
   get innerHTML() { return this._html || ""; }
   appendChild(c) { this.children.push(c); c.parent = this; return c; }
   addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); }
-  click() { for (const fn of this._listeners.click || []) fn({ preventDefault() {} }); }
+  click() { const e = { preventDefault() {}, target: this };
+    for (const fn of this._listeners.click || []) fn(e);
+    if (this.onclick) this.onclick(e); }
   getContext() {
     return { font: "", textAlign: "", fillStyle: "", fillRect() {}, fillText() {},
       clearRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
@@ -193,14 +195,27 @@ const { waterAt } = await import(`../src/game/physics.js${q}`);
 const coreCrime = await import("../src/core/crime.ts");
 const horseMod = await import(`../src/game/horse.js${q}`);
 const coreHorse = await import("../src/core/horse.ts");
+const lootMod = await import(`../src/game/loot.js${q}`);
+const armedMod = await import(`../src/game/armed.js${q}`);
+const coreArmed = await import("../src/core/armed.ts");
+const storyMod = await import(`../src/game/story.js${q}`);
+const coreStory = await import("../src/core/story.ts");
+const actionsMod = await import(`../src/game/actions.js${q}`);
 
 let passed = 0;
-const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
+const check = (name, fn) => {
+  if (process.env.HARNESS_ONLY && !process.env.HARNESS_ONLY.split(",").some((k) => name.includes(k))) return;
+  fn(); passed++; console.log("  ok -", name);
+  if (process.env.HARNESS_MEM)
+    console.log(`    mem rss=${Math.round(process.memoryUsage().rss / 1048576)}MB heap=${Math.round(process.memoryUsage().heapUsed / 1048576)}MB`);
+  if (global.gc) global.gc(); }; // --expose-gc 시 체크 사이 메모리 회수
 const npc = (id) => S.npcs.find((n) => n.id === id);
 function clickMenuOption(substr) {
   const box = elements.get("menuBtns");
-  const btn = box.children.find((b) => b.textContent.includes(substr));
-  assert.ok(btn, `메뉴 옵션 없음: ${substr} (있는 것: ${box.children.map((b) => b.textContent).join(" | ")})`);
+  const closeBtn = elements.get("menuCloseBtn");
+  const btn = box.children.find((b) => b.textContent.includes(substr)) ||
+    (closeBtn && closeBtn.textContent.includes(substr) ? closeBtn : null);
+  assert.ok(btn, `메뉴 옵션 없음: ${substr} (있는 것: ${box.children.map((b) => b.textContent).join(" | ")} / 취소: ${closeBtn?.textContent})`);
   btn.click();
 }
 function talkTo(id, optionSubstr) {
@@ -213,6 +228,7 @@ function talkTo(id, optionSubstr) {
 console.log(`[harness-city] fetch=${noFetch ? "disabled(폴백)" : "local"}`);
 loadLocation("hangzhou", "travel");
 S.started = true;
+S.player.armed = true; // 기존 전투 체크 전제 (비무장 차단은 무장 체크에서 따로 검증)
 // 날씨 전이가 기존 체크(인구·이동·소문)를 흔들지 않게 맑음으로 고정한다.
 // 날씨 자체의 전이·영향은 마지막 날씨 체크에서 강제 날씨로 검증한다.
 weatherMod.forceWeather("clear", 0.5, 100000);
@@ -1404,7 +1420,7 @@ check("경제: 인벤토리·상점 매매·소모품 사용·의뢰 아이템 �
   clickMenuOption("팔기: 🌿 금창약");
   assert.equal(S.inventory.wound_powder, 1, "판매 후 소지 1개");
   assert.ok(S.player.gold < 500, "사고팔면 판매가가 낮아 손해");
-  clickMenuOption("그만둔다");
+  clickMenuOption("취소하고 나가기");
   // 잡화점(잡화상 주인)에서도 사고팔 수 있다
   const grocer = npc("hz_grocer");
   assert.equal(economyMod.shopContextForNpc(grocer).shop, "general");
@@ -1413,7 +1429,7 @@ check("경제: 인벤토리·상점 매매·소모품 사용·의뢰 아이템 �
   assert.equal(S.inventory.rope, 1);
   clickMenuOption("팔기: 🪢 밧줄");
   assert.equal(S.inventory.rope, undefined);
-  clickMenuOption("그만둔다");
+  clickMenuOption("취소하고 나가기");
   // 전당포는 옥패를 후하게 사 주고, 약방은 서책을 사지 않는다
   economyMod.grantItem("jade_token", 1);
   const pawn = S.npcs.find((n) => economyMod.shopContextForNpc(n)?.shop === "pawn");
@@ -1531,7 +1547,7 @@ check("무공 성장: 비급·스승·기연 습득, 운기·실전·경공 수�
   assert.ok(bookshop, "서점 주인 존재");
   talkTo(bookshop.id, "물건 사고팔기");
   clickMenuOption("사기: 📕 청풍검법 비급");
-  clickMenuOption("그만둔다");
+  clickMenuOption("취소하고 나가기");
   assert.equal(S.inventory.manual_sword, 1, "비급 구매");
   assert.equal(useInventoryItem("manual_sword"), true, "비급 읽기");
   assert.equal(S.inventory.manual_sword, undefined, "비급 소모");
@@ -1789,7 +1805,7 @@ check("NPC 일과: 시간대별 인구 구성·통근·영업/의뢰 연동·세
   tryInteract();
   assert.ok(elements.get("menuBtns").children
     .some((b) => b.textContent.includes("🍚 식사 (15냥")), "밤 객잔 식사 가능");
-  clickMenuOption("그만둔다");
+  clickMenuOption("취소하고 나가기");
   S.gameMin = 23 * 60 + 30;
   assert.equal(scheduleMod.npcOnDuty(waiter), false, "점소이 23시 반 휴식");
 
@@ -1850,11 +1866,19 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
       coreSects.sectPerks(coreSects.rankForContribution(c)));
   }
   const sects = sectsMod.sectDefs(), origins = sectsMod.originDefs();
-  assert.equal(sects.length, 15, `문파 ${sects.length}곳`);
-  assert.equal(origins.length, 19, `출신 ${origins.length}종`);
+  assert.equal(sects.length, 19, `문파·문하 ${sects.length}곳`);
+  assert.equal(origins.length, 23, `출신 ${origins.length}종 (legacy 4 포함)`);
   assert.deepEqual(
     sectsMod.originsForFaction(origins, "jeongpa").map((o) => o.id),
     coreSects.originsForFaction(origins, "jeongpa").map((o) => o.id));
+  // 사파 시작은 고수 제자 4종, 구 조직 출신은 legacy로 숨겨진다
+  assert.deepEqual(
+    sectsMod.originsForFaction(origins, "sapa").map((o) => o.id).sort(),
+    ["origin_black_disciple", "origin_dart_disciple",
+     "origin_poison_disciple", "origin_river_disciple"]);
+  assert.deepEqual(
+    sectsMod.originsForFaction(origins, "sapa").map((o) => o.id),
+    coreSects.originsForFaction(origins, "sapa").map((o) => o.id));
   const huashan = sects.find((x) => x.id === "huashan");
   const eligCtx = { faction: "nangin", standing: 15, credit: 20, sectGrudge: 0 };
   assert.deepEqual(
@@ -1916,7 +1940,7 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
     .map((b) => b.textContent).join(" | ");
   assert.ok(gateLabels.includes("매화검법") && gateLabels.includes("자격 없음"),
     `대표 무공 자격 게이트: ${gateLabels.slice(0, 120)}`);
-  clickMenuOption("그만둔다");
+  clickMenuOption("취소하고 나가기");
   talkMountain("화산파에 입문한다");
   assert.equal(S.affiliation.sectId, "huashan", "입문");
   assert.equal(S.faction, "jeongpa", "입문으로 진영 전환");
@@ -2156,7 +2180,7 @@ check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·�
   tryInteract();
   assert.ok(elements.get("menuBtns").children
     .some((b) => b.textContent.includes("이 자리에 앉아 식사")), "탁자 자리 메뉴");
-  clickMenuOption("그만둔다");
+  clickMenuOption("취소하고 나가기");
   // 간단 의뢰 수락 (종류는 결정적; 납품형이면 물건을 채워 완료까지)
   owner.pos.set(site.x + roadsideMod.ROADSIDE_INN_SPOTS.owner.x, 0,
     site.z + roadsideMod.ROADSIDE_INN_SPOTS.owner.z);
@@ -2648,7 +2672,7 @@ check("마교 콘텐츠: 서열전 사다리·하극상·교내 의뢰·배급·
 });
 
 
-check("범죄·현상금: 소매치기/상점 절도/협박/기물파손/무단침입, 게시→추격자→변제/자수·세이브", () => {
+check("범죄·현상금: 전리품 드롭/줍기/협박/기물파손/무단침입, 게시→추격자→변제/자수·세이브", () => {
   // 코어/게임 패리티
   assert.deepEqual(crimeMod.CRIME_DEFS, coreCrime.CRIME_DEFS);
   const bq = coreCrime.emptyBounty();
@@ -2658,6 +2682,11 @@ check("범죄·현상금: 소매치기/상점 절도/협박/기물파손/무단�
   const pers = behaviorMod.personalityFor("m1", "merchant");
   assert.equal(crimeMod.pickpocketChance({ victim: pers, night: true }),
     coreCrime.pickpocketChance({ victim: pers, night: true }));
+  assert.deepEqual(lootMod.lootDropFor({ role: "sapa", villain: true }, 0.5, 0.1),
+    coreCrime.lootDropFor({ role: "sapa", villain: true }, 0.5, 0.1));
+  assert.deepEqual(lootMod.sanitizeLootDrops(
+    [{ id: "a", gold: 9, expiresGameMin: 9999 }], 0),
+    coreCrime.sanitizeLootDrops([{ id: "a", gold: 9, expiresGameMin: 9999 }], 0));
   assert.deepEqual(crimeMod.sanitizeBounty({ amount: 180, crimes: { THEFT: 2, NOPE: 1 } }),
     coreCrime.sanitizeBounty({ amount: 180, crimes: { THEFT: 2, NOPE: 1 } }));
   assert.deepEqual(
@@ -2680,27 +2709,36 @@ check("범죄·현상금: 소매치기/상점 절도/협박/기물파손/무단�
   const realRandom = Math.random;
   Math.random = () => 0; // 성공 판정 고정
   try {
-    // 소매치기: 목격자를 곁에 두고 실행 → 금화 + 현상금 장부
+    // 훔치기 메뉴 동사는 제거됐다: NPC 메뉴에 소매치기/진열품 훔치기 없음
     const merchant = S.npcs.find((n) => n.job === "merchant" && n.active);
     const witness = S.npcs.find((n) => n !== merchant && n.active && !n.dead);
-    p.pos.set(merchant.pos.x + 1.2, 0, merchant.pos.z);
-    witness.pos.set(merchant.pos.x + 2.5, 0, merchant.pos.z);
-    const gold0 = p.gold;
-    assert.equal(crimeMod.attemptPickpocket(merchant), true);
-    assert.ok(p.gold > gold0, "소매치기 전리품");
-    assert.ok(crimeMod.bountyState().amount > 0, "목격 범죄가 현상금 장부에 쌓인다");
-    assert.ok(S.ledger.some((e) => e.subject === merchant.id &&
-      e.kind === "grudge"), "피해자 원한 기록");
+    p.pos.set(merchant.pos.x + 1.2, merchant.pos.y, merchant.pos.z);
+    tryInteract();
+    const menuLabels = elements.get("menuBtns").children
+      .map((b) => b.textContent).join(" | ");
+    assert.ok(!/소매치기|진열품 훔치기/.test(menuLabels),
+      `훔치기 메뉴 없음: ${menuLabels}`);
+    assert.ok(elements.get("menuCloseBtn").textContent.includes("취소"),
+      "고정 취소 버튼이 목록 밖에 있다");
+    clickMenuOption("취소하고 나가기");
+    assert.equal(S.menuOpen, false, "취소로 메뉴가 닫힌다");
 
-    // 상점 물건 훔치기: 진열품이 소지품으로
-    const shopNpc = S.npcs.find((n) => n.active &&
-      economyMod.shopContextForNpc(n)?.open);
-    assert.ok(shopNpc, "영업 중 상점 주인");
-    p.pos.set(shopNpc.pos.x + 1.2, 0, shopNpc.pos.z);
-    const inv0 = Object.values(S.inventory).reduce((a, b) => a + b, 0);
-    assert.equal(crimeMod.attemptShoplift(shopNpc), true);
-    assert.ok(Object.values(S.inventory).reduce((a, b) => a + b, 0) > inv0,
-      "훔친 물건이 소지품에 들어간다");
+    // 전리품: 무고한 상인을 쓰러뜨리면 떨어지고, 주우면 절도로 기록된다
+    witness.pos.set(merchant.pos.x + 2.5, witness.pos.y, merchant.pos.z);
+    S.lootDrops = [];
+    actionsMod.downNpc(merchant);
+    assert.equal(S.lootDrops.length, 1, "쓰러지면 전리품 드롭");
+    assert.ok(S.lootDrops[0].gold > 0, "상인 전리품 금화");
+    assert.equal(S.lootDrops[0].villain, false);
+    const gold0 = p.gold;
+    p.pos.set(S.lootDrops[0].x + 0.8, S.lootDrops[0].y, S.lootDrops[0].z);
+    assert.equal(lootMod.tryPickupLoot(), true, "상호작용으로 줍기");
+    assert.ok(p.gold > gold0, "전리품 금화 획득");
+    assert.equal(S.lootDrops.length, 0, "주운 드롭은 사라진다");
+    assert.ok(crimeMod.bountyState().amount > 0,
+      "무고한 사람의 전리품은 절도로 현상금 장부에 쌓인다");
+    merchant.downed = false; merchant.hp = merchant.maxHp;
+    merchant.mesh.group.rotation.z = 0;
 
     // 협박·강탈: 겁 많은 약한 상인은 굴복해 돈을 낸다
     const victim = S.npcs.find((n) => n.job === "merchant" && n !== merchant && n.active);
@@ -2937,9 +2975,10 @@ check("강 확장·배 운항·수적: 나루터 승선→항해→수적→수�
   // 통행료를 요구하며 멈출 수 있다. 요구하면 내고 계속 간다.
   for (let i = 0; i < 12000 && S.boatVoyage; i++) {
     step(1 / 30);
-    if (S.boatVoyage?.pirate?.state === "demanding") {
+    if (S.menuOpen) { // 요구 메뉴는 통행료, 추격 선택 메뉴는 항해 계속으로 닫는다
       const box = elements.get("menuBtns");
-      const btn = box.children.find((b) => b.textContent.includes("통행료"));
+      const btn = box.children.find((b) => b.textContent.includes("통행료")) ||
+        box.children.find((b) => b.textContent.includes("항해를 계속한다"));
       if (btn) btn.click();
     }
   }
@@ -3143,6 +3182,15 @@ check("모바일 버튼 배치: 조이스틱·도약 등 터치 버튼이 겹치
           `${W}x${H}에서 ${a.id}와 ${b.id} 겹침`);
       }
   }
+  // 시작 화면(출신 선택) 터치 스크롤: body touch-action:none에 막히지 않게
+  // 오버레이와 스크롤 영역이 pan-y를 명시하고, 작은 화면에서는 위에서 쌓는다
+  for (const sel of ["#startOverlay", "#originBtns", "#menuBtns", "#detailPanel"])
+    assert.ok(new RegExp(sel.replace("#", "#") + "\\s*\\{[^}]*touch-action:pan-y")
+      .test(html), `${sel} 터치 스크롤 허용`);
+  assert.ok(/#startOverlay\s*\{[^}]*overflow-y:auto/.test(html),
+    "시작 화면 전체 스크롤");
+  assert.ok(/@media \(max-height:760px\)[\s\S]*?#startOverlay \{ justify-content:flex-start/
+    .test(html), "작은 화면에서 시작 화면 위쪽 정렬+스크롤");
   // 도약은 공격 아래 같은 열에 있다
   assert.ok(rules.btnLeap.bottom < rules.btnAtk.bottom, "도약이 공격 아래");
   assert.ok(Math.abs(rules.btnLeap.right - rules.btnAtk.right) < 16,
@@ -3190,6 +3238,252 @@ check("거점 지도 무결성: 벽 관통·회전 대문·닫힌 건물 NPC·�
     "지도 수주 거점 마크");
   assert.ok((marks.get("suzhou") || []).some((m) => m.kind === "target"), "지도 목적 거점 마크");
   delete S.cityQuests.__harness_q;
+});
+
+
+check("메뉴 취소·즉시 닫힘 방지: 고정 취소 버튼·Esc·배경·강제 메뉴 기본 해법·메뉴 중 정지", () => {
+  S.gameMin = 10 * 60;
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin";
+  const p = S.player; p.downed = false; p.hp = 100;
+  // 긴 상점 메뉴에서도 취소 버튼은 스크롤 목록 밖에 항상 있다
+  const shopNpc = S.npcs.find((n) => n.active &&
+    economyMod.shopContextForNpc(n)?.open);
+  assert.ok(shopNpc, "영업 중 상점 주인");
+  for (const m of S.npcs)
+    if (m !== shopNpc && m.active && m.pos.distanceTo(shopNpc.pos) < 2.4) m.pos.x += 25;
+  p.pos.set(shopNpc.pos.x + 1.2, shopNpc.pos.y, shopNpc.pos.z);
+  tryInteract();
+  clickMenuOption("물건 사고팔기");
+  assert.equal(S.menuOpen, true);
+  assert.ok(elements.get("menuBtns").children.length >= 3, "긴 구매 목록");
+  assert.ok(elements.get("menuCloseBtn").textContent.includes("취소하고 나가기"),
+    "취소가 목록 아래에 묻히지 않는다");
+  // 메뉴가 열린 동안 세계는 멈추고 입력이 새지 않는다
+  const tick0 = S.tick, pos0 = { x: p.pos.x, z: p.pos.z };
+  inputMod.input.attack = true; inputMod.input.interact = true;
+  step(1 / 30);
+  assert.equal(S.tick, tick0, "메뉴 중 시뮬 정지");
+  assert.equal(inputMod.input.attack, false, "쌓인 입력은 버린다");
+  assert.deepEqual({ x: p.pos.x, z: p.pos.z }, pos0);
+  // 취소 버튼으로 나간다
+  clickMenuOption("취소하고 나가기");
+  assert.equal(S.menuOpen, false);
+  assert.equal(elements.get("menuOverlay").style.display, "none");
+  // Esc 취소
+  tryInteract();
+  assert.equal(S.menuOpen, true);
+  assert.equal(actionsMod.cancelMenu(), true, "Esc 경로(cancelMenu)");
+  assert.equal(S.menuOpen, false);
+  assert.equal(actionsMod.cancelMenu(), false, "닫힌 메뉴 취소는 무해");
+  // 강제 선택 메뉴: 취소하면 기본 해법이 실행돼 상태가 멈추지 않는다
+  let resolved = null;
+  actionsMod.showMenu("강제 선택 시험",
+    [{ label: "선택지", fn: () => { resolved = "choice"; } }],
+    { label: "✕ 취소하고 기본 해법", fn: () => { resolved = "default"; } });
+  clickMenuOption("취소하고 기본 해법");
+  assert.equal(resolved, "default");
+  assert.equal(S.menuOpen, false);
+});
+
+check("무장/비무장: 비무장 공격 불가·정파 구역 경고→공격·해제 시 중지·사파 영역 단속 없음", () => {
+  // 코어/게임 패리티
+  const ctx = { armed: true, inHub: true, hubFaction: "neutral",
+    zoneKind: "orthodox", standing: 15 };
+  assert.deepEqual(armedMod.armedAllowance(ctx), coreArmed.armedAllowance(ctx));
+  assert.equal(armedMod.guardDensity("alley"), coreArmed.guardDensity("alley"));
+  assert.equal(armedMod.isGuardNpc({ job: "patrol" }, false),
+    coreArmed.isGuardNpc({ job: "patrol" }, false));
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin";
+  const p = S.player;
+  p.hp = 200; p.maxHp = 200; p.downed = false; p.standing = 15;
+  p.credit = 20; S.affiliation = { originId: null, sectId: null,
+    contribution: 0, joinedAtGameMin: null, former: [] };
+  // 사파 영역(alley)에는 치안 담당이 배치되지 않는다
+  const layout = hubLayoutOf("hangzhou");
+  const alley = layout.zones.find((z) => z.kind === "alley");
+  assert.ok(alley, "항주 홍등가 구역");
+  const guardsInAlley = S.npcs.filter((n) =>
+    armedMod.isGuardNpc(n, false) &&
+    n.home.x >= alley.minX && n.home.x <= alley.maxX &&
+    n.home.z >= alley.minZ && n.home.z <= alley.maxZ);
+  assert.equal(guardsInAlley.length, 0, "사파 영역에 포졸·협객 없음");
+  // 비무장이면 공격이 나가지 않는다
+  armedMod.setArmed(false, true);
+  assert.equal(armedMod.isArmed(), false);
+  p.attackCd = 0; p.swingT = 0;
+  tryAttack();
+  assert.equal(p.swingT, 0, "비무장 공격 차단");
+  // 정파 구역에서 무장하면 치안 담당이 경고하고, 유예가 지나면 공격한다
+  const guard = S.npcs.find((n) => n.active && armedMod.isGuardNpc(n, false));
+  assert.ok(guard, "치안 담당 존재");
+  const orthodox = layout.zones.find((z) => z.kind === "orthodox");
+  p.pos.set((orthodox.minX + orthodox.maxX) / 2, 0,
+    (orthodox.minZ + orthodox.maxZ) / 2);
+  guard.pos.set(p.pos.x + 3, p.pos.y, p.pos.z);
+  guard.home.set(guard.pos.x, guard.pos.y, guard.pos.z);
+  guard.dead = false; guard.downed = false; guard.hostileT = 0;
+  armedMod.setArmed(true, true);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(armedMod.armedWarnState().warned, true, "무장해제 경고");
+  for (let i = 0; i < 30 * 12 && !armedMod.armedWarnState().hostile; i++)
+    step(1 / 30);
+  assert.equal(armedMod.armedWarnState().hostile, true, "유예 초과 시 제압");
+  assert.ok((guard.hostileT || 0) > 0, "치안 담당이 공격한다");
+  // 무장을 거두면 멈춘다
+  armedMod.setArmed(false, true);
+  step(1 / 30);
+  assert.equal(armedMod.armedWarnState().hostile, false, "해제하면 단속 종료");
+  assert.equal(guard.hostileT || 0, 0, "치안 담당 공격 중지");
+  // 사파 영역에서는 무장해도 경고가 없다
+  p.pos.set((alley.minX + alley.maxX) / 2, 0, (alley.minZ + alley.maxZ) / 2);
+  guard.pos.set(p.pos.x + 3, p.pos.y, p.pos.z);
+  armedMod.setArmed(true, true);
+  for (let i = 0; i < 30 * 3; i++) step(1 / 30);
+  assert.equal(armedMod.armedWarnState().warned, false, "사파 영역 단속 없음");
+  armedMod.setArmed(true, true); // 이후 체크 전제 복원
+});
+
+
+check("공식 대결 면제: 서열전 공격이 범죄·세력 적대로 번지지 않는다 (회귀)", () => {
+  assert.equal(hostilityMod.isSanctionedDuelHit("a", "a"), true);
+  assert.equal(hostilityMod.isSanctionedDuelHit("a", "b"), false);
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  sectsMod.applyOrigin("origin_magyo");
+  S.magyo = null; S.ledger = []; S.traces = []; S.gameMin = 9 * 60;
+  loadLocation("magyo_hq", "start");
+  S.started = true;
+  const p = S.player;
+  p.hp = 200; p.maxHp = 200; p.downed = false;
+  const opp = npc("magyo_hq_npc3");
+  const bystander = npc("magyo_hq_npc2"); // 감독: 구경꾼
+  assert.ok(opp && bystander);
+  assert.equal(magyoMod.startRankDuel(opp, "challenge"), true, "서열전 시작");
+  assert.equal(p.armed, true, "서열전 진입 시 자동 무장");
+  // 구경꾼을 상대 바로 옆 호 안에 세운다 (광역 스플래시·오타 상황)
+  bystander.pos.set(opp.pos.x, opp.pos.y, opp.pos.z + 0.8);
+  bystander.hostileT = 0; bystander.provokedByPlayer = false;
+  const byHp = bystander.hp, oppHp = opp.hp;
+  const heat0 = p.heat, traces0 = S.traces.length;
+  const grudge0 = S.sectGrudges.magyo_hq || 0;
+  for (let i = 0; i < 3 && S.duel; i++) {
+    p.pos.set(opp.pos.x - 1.2, opp.pos.y, opp.pos.z);
+    p.yaw = Math.PI / 2; p.attackCd = 0;
+    bystander.pos.set(opp.pos.x, opp.pos.y, opp.pos.z + 0.8);
+    tryAttack();
+  }
+  assert.ok(opp.hp < oppHp || !S.duel, "상대는 맞는다");
+  assert.equal(bystander.hp, byHp, "구경꾼은 맞지 않는다 (스플래시 차단)");
+  assert.equal(bystander.hostileT || 0, 0, "구경꾼이 적대하지 않는다");
+  assert.equal(bystander.provokedByPlayer, false);
+  assert.equal(p.heat, heat0, "서열전 공격은 수배 열기를 올리지 않는다");
+  assert.equal(S.traces.length, traces0, "흔적이 남지 않는다");
+  assert.equal(S.sectGrudges.magyo_hq || 0, grudge0, "마교 원한이 쌓이지 않는다");
+  assert.ok(!S.sectAlert || S.sectAlert.stage < 3,
+    `마교 적대 단계 아님 (stage=${S.sectAlert?.stage})`);
+  assert.ok(!S.ledger.some((e) => e.target === "player" &&
+    e.reason === "폭행"), "폭행 원한 기록 없음");
+  // 대결을 끝내고 일반 공격은 여전히 범죄 경로를 탄다 (면제는 대결 한정)
+  if (S.duel) { opp.hp = 1; p.pos.set(opp.pos.x - 1.2, opp.pos.y, opp.pos.z);
+    p.yaw = Math.PI / 2; p.attackCd = 0; tryAttack(); }
+  assert.equal(S.duel, null, "서열전 종료");
+});
+
+check("주이야기 1막 「청운패」: 인물 3명·분기·전투·처분·세이브·★ 표시", () => {
+  // 코어/게임 패리티
+  assert.deepEqual(storyMod.STORY_CHARACTERS, coreStory.STORY_CHARACTERS);
+  assert.deepEqual(storyMod.STORY_BRANCHES, coreStory.STORY_BRANCHES);
+  assert.deepEqual(storyMod.sanitizeStoryState({ stage: 99, branch: "nope" }),
+    coreStory.sanitizeStoryState({ stage: 99, branch: "nope" }));
+  S.story = null; S.faction = "nangin"; S.started = true;
+  const p = S.player;
+  p.gold = 500; p.hp = 300; p.maxHp = 300; p.downed = false;
+  p.standing = 15; p.credit = 20; p.armed = false;
+  const talkStory = (npcId, option) => {
+    const n = npc(npcId);
+    assert.ok(n, `주이야기 인물 ${npcId}`);
+    assert.ok(n.name.startsWith("★"), `★ 표시 ${n.name}`);
+    for (const m of S.npcs)
+      if (m !== n && m.active && m.pos.distanceTo(n.pos) < 4) m.pos.x += 25;
+    p.pos.set(n.pos.x + 1.2, n.pos.y, n.pos.z);
+    tryInteract();
+    clickMenuOption(option);
+  };
+  // 0단계: 객잔 마을 설연화
+  loadLocation("inn_village", "travel");
+  assert.match(storyMod.storyHudLine(), /★ 주이야기 1막/);
+  talkStory("story_seol_yeonhwa", "사연을 듣고 돕는다");
+  clickMenuOption("돕겠다");
+  assert.equal(storyMod.storyState().stage, 1);
+  // 1단계: 낙양 구무진 정보 구매
+  loadLocation("luoyang", "travel");
+  talkStory("story_gu_mujin", "청운패의 행방을 묻는다");
+  const gold0 = p.gold;
+  clickMenuOption("정보값 30냥을 낸다");
+  assert.equal(storyMod.storyState().stage, 2);
+  assert.ok(p.gold < gold0, "정보값 지불");
+  assert.ok(storyMod.storyState().relations.gu > 0, "구무진 관계 상승");
+  // 2단계: 개봉 적소천 제안 → 세 사람 집결
+  loadLocation("kaifeng", "travel");
+  talkStory("story_jeok_socheon", "제안을 듣는다");
+  clickMenuOption("모두 듣고 고르겠다");
+  assert.equal(storyMod.storyState().stage, 3);
+  assert.ok(npc("story_seol_yeonhwa") && npc("story_gu_mujin"),
+    "개봉에 세 사람 집결");
+  // 3단계: 정파식 선택 (낭인이라 신용 소폭 상승)
+  const credit0 = p.credit;
+  talkStory("story_seol_yeonhwa", "누구와 함께");
+  clickMenuOption("정파식 공개 회수");
+  assert.equal(storyMod.storyState().stage, 4);
+  assert.equal(storyMod.storyState().branch, "orthodox");
+  assert.ok(p.credit > credit0, "낭인이 한 편을 들면 신용 상승");
+  // 4단계: 경매장 회수 전투 (자동 무장) → 살수 제압
+  talkStory("story_seol_yeonhwa", "경매장으로 간다");
+  assert.equal(p.armed, true, "전투 진입 시 자동 무장");
+  const foes = S.npcs.filter((n) => n.job === "story_foe");
+  assert.equal(foes.length, 2, "정파식 살수 2명");
+  for (const f of foes) { f.hp = 0; actionsMod.downNpc(f); }
+  step(1 / 30);
+  assert.equal(storyMod.storyState().stage, 5, "전원 제압 시 회수 완료");
+  // 5단계: 약속 이행 → 결말·관계·다음 막 조건
+  const standing0 = p.standing;
+  talkStory("story_seol_yeonhwa", "처분을 정한다");
+  clickMenuOption("약속대로 한다");
+  const st = storyMod.storyState();
+  assert.equal(st.stage, 6);
+  assert.equal(st.disposition, "honor");
+  assert.ok(st.relations.seol >= 25, `설연화 관계 ${st.relations.seol}`);
+  assert.ok(p.standing > standing0, "정파식 결말 평판 상승");
+  assert.equal(st.act2Unlock.route, "맹주령 공개");
+  assert.match(storyMod.storyHudLine(), /완료/);
+  assert.match(storyMod.storyDetailLine(), /설연화/);
+  // 세이브 왕복 + 구버전 호환 + 전리품/무장 포함
+  S.lootDrops = [{ id: "harness_loot", hubId: "kaifeng", x: 1, z: 2, y: 0,
+    worldX: 0, worldZ: 0, gold: 33, itemId: "jerky", sourceName: "시험",
+    villain: true, expiresGameMin: S.gameMin + 2000 }];
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.story.branch, "orthodox", "선택이 세이브에 남는다");
+  assert.equal(saved.player.armed, true, "무장 상태 세이브");
+  assert.equal(saved.lootDrops.length, 1, "전리품 드롭 세이브");
+  assert.deepEqual(saveMod.validateGameSave(saved),
+    coreSave.validateGameSave(saved), "세이브 검증 패리티");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.story; delete oldSave.lootDrops; delete oldSave.player.armed;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 통과");
+  saveMod.applySaveData(oldSave);
+  assert.equal(storyMod.storyState().stage, 0, "구버전은 새 1막");
+  assert.deepEqual(S.lootDrops, [], "구버전 전리품 없음");
+  assert.equal(p.armed, false, "구버전은 비무장");
+  saveMod.applySaveData(saved);
+  assert.equal(storyMod.storyState().stage, 6, "이야기 복원");
+  assert.equal(S.lootDrops.length, 1, "전리품 복원");
+  p.armed = true; // 이후 체크 전제
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

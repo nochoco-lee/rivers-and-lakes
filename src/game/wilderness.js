@@ -1,23 +1,24 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271731";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271731";
-import { M, S, checkTitleChange } from "./state.js?v=202612271731";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271731";
-import { texturedMat } from "./textures.js?v=202612271731";
-import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612271731";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271731";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271731";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271731";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271731";
-import { toast, updateHud } from "./ui.js?v=202612271731";
-import { addLedger } from "./systems.js?v=202612271731";
-import { showMenu } from "./actions.js?v=202612271731";
-import { spawnQuestEntities } from "./quests.js?v=202612271731";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271731";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271731";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612271731";
-import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612271731";
+import { clampStanding } from "./rules.js?v=202612271821";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271821";
+import { M, S, checkTitleChange } from "./state.js?v=202612271821";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271821";
+import { texturedMat } from "./textures.js?v=202612271821";
+import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612271821";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271821";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271821";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271821";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271821";
+import { toast, updateHud } from "./ui.js?v=202612271821";
+import { addLedger } from "./systems.js?v=202612271821";
+import { showMenu } from "./actions.js?v=202612271821";
+import { spawnLootDrops } from "./loot.js?v=202612271821";
+import { spawnQuestEntities } from "./quests.js?v=202612271821";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271821";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271821";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612271821";
+import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612271821";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -651,6 +652,9 @@ export function setWildernessFog(terrain) { // 프리뷰(190m)가 안개 속에�
   scene.fog.far = terrain === "jungle" ? 170 : 260;
 }
 export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 (코어 exitToWilderness 미러)
+  S.menuOpen = false;
+  const overlay = document.getElementById("menuOverlay");
+  if (overlay) overlay.style.display = "none";
   const originId = S.locationId, hub = hubWorldPos(originId);
   if (!hub) return;
   const p = S.player;
@@ -678,10 +682,14 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   if (S.revenge && S.revenge.state === "fighting") spawnBrother();
   S.collectibles = []; // 거점 수집물은 청크와 함께 사라진다
   spawnQuestEntities(true); // 야외 퀘스트 대상(도적·수집물·조사 지점) 배치
+  spawnLootDrops(); // 야외 전리품 복원 (loot.js)
   updateHud();
 }
 export function restoreWilderness(saved) { // 세이브 이어하기: 야외 한복판에서 그대로 재개
   if (!saved) return false;
+  S.menuOpen = false;
+  const overlay = document.getElementById("menuOverlay");
+  if (overlay) overlay.style.display = "none";
   const p = S.player;
   if (M.chunkGroup) disposeChunk(M.chunkGroup);
   disposeSurroundings();
@@ -704,6 +712,7 @@ export function restoreWilderness(saved) { // 세이브 이어하기: 야외 한
   if (S.revenge && S.revenge.state === "fighting") spawnBrother();
   S.collectibles = [];
   spawnQuestEntities(true);
+  spawnLootDrops(); // 야외 전리품 복원 (loot.js)
   updateHud();
   return true;
 }
@@ -811,7 +820,10 @@ export function showTravelEvent(kind) {
           p.hp = Math.max(1, p.hp - 10); advanceGameTime(12 * 60);
           p.pos.z += 30; if (S.wilderness) S.wilderness.worldZ += 30;
           resume("겨우 따돌렸지만 다치고 길이 늦어졌다. 체력 -10, 반나절 지연"); } },
-    ]);
+    ], { label: "✕ 취소하고 달아난다", fn: () => {
+          p.hp = Math.max(1, p.hp - 10); advanceGameTime(12 * 60);
+          p.pos.z += 30; if (S.wilderness) S.wilderness.worldZ += 30;
+          resume("겨우 따돌렸지만 다치고 길이 늦어졌다. 체력 -10, 반나절 지연"); } });
   } else if (kind === "toll") {
     showMenu("녹림 산적들이 길목을 막고 통행료를 요구한다.", [
       { label: "통행료 15냥을 낸다", fn: () => {
@@ -824,7 +836,10 @@ export function showTravelEvent(kind) {
           advanceGameTime(8 * 60); p.pos.x += 8;
           if (S.wilderness) S.wilderness.worldX += 8;
           resume("산길을 돌아갔다. 8시간 지연"); } },
-    ]);
+    ], { label: "✕ 취소하고 우회한다", fn: () => {
+          advanceGameTime(8 * 60); p.pos.x += 8;
+          if (S.wilderness) S.wilderness.worldX += 8;
+          resume("산길을 돌아갔다. 8시간 지연"); } });
   } else { // injured
     const hurt = makeNpc("travel_injured", "부상당한 행인", p.pos.x + 2, p.pos.z - 5,
       0x9a7a4a, "도와주시오…", "commoner", 0);
@@ -842,6 +857,10 @@ export function showTravelEvent(kind) {
             p.standing = clampStanding(p.standing - 5);
             resume("…행인을 뒤로하고 지나쳤다. 정파의 이름이 부끄럽다. 평판 -5");
           } else resume("강호의 길은 원래 험하다. 그대로 지나쳤다."); } },
-    ]);
+    ], { label: "✕ 취소하고 지나친다", fn: () => {
+          if (S.faction === "jeongpa") {
+            p.standing = clampStanding(p.standing - 5);
+            resume("…행인을 뒤로하고 지나쳤다. 정파의 이름이 부끄럽다. 평판 -5");
+          } else resume("강호의 길은 원래 험하다. 그대로 지나쳤다."); } });
   }
 }
