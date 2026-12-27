@@ -104,6 +104,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
 - 모듈 목록 (`src/game/`):
   - `rules.js` 규칙 상수·시간·호칭 (코어 미러) / `data.js` 월드맵·지리·레이아웃 데이터
   - `state.js` 전역 상태 `S`와 재할당 참조 `M` / `dom.js` DOM 헬퍼 `$`
+  - `geom.js`·`roof.js` 순수 지오메트리(THREE 없음). 에셋 빌더 `tools/models/`와 런타임이 공용
   - `scene.js` 렌더러·씬·카메라·조명·도형 헬퍼 / `assets.js` 매니페스트·glTF 로더·폴백
   - `physics.js` 충돌·지면 / `characters.js` 캐릭터·말 메시
   - `hub.js` 객잔 마을 / `hub-templates.js` 거점 템플릿 / `hub-layout.js` 레이아웃 빌더
@@ -130,6 +131,8 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `weather.js` 날씨 상태·기후·영향 (규칙은 코어 `src/core/weather.ts`
     미러, 설계 `docs/weather.md`) / `weather-fx.js` 비·눈·황사 파티클
     (scene.js를 건드리지 않고 scene 익스포트에 얹는다)
+  - `magyo.js` 마교 서열전·하극상·교내 의뢰 (규칙은 코어
+    `src/core/magyo.ts` 미러, 설계 `docs/magyo.md`)
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
   - 모듈 간 공유는 명시적 import/export로만 한다. 전역 변수 새로 만들지 않는다.
