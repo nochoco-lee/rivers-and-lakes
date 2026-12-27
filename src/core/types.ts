@@ -41,7 +41,8 @@ export interface PlayerState {
   satietyUntilGameMin: number; // 포만감 버프 종료 게임 분 (식사)
   drunkUntilGameMin: number;   // 취기 디버프 종료 게임 분 (술)
   horseRented: boolean;        // 역참에서 빌린 말이 있는가
-  mounted: boolean;            // 말에 타고 있는가 (이동 속도 2.6배)
+  ownedHorse: import("./horse.ts").OwnedHorse | null; // 소유 말 (core/horse.ts, 구 세이브는 null)
+  mounted: boolean;            // 말에 타고 있는가 (대여 2.6배, 소유 말은 품종·숙련별)
   dashT: number;               // 경공 대시 남은 시간 초 (lightness.ts)
   dashDirX: number;            // 경공 대시 방향
   dashDirZ: number;
@@ -183,6 +184,7 @@ export interface WorldState {
   travel: TravelJourney | null; // (구) 지도 선택 여정. 방향 이동 개편 후에는 사용하지 않는다
   inWilderness: boolean;       // 거점 밖 야외 청크 스트리밍 구간인가
   worldPosition: { x: number; z: number }; // 축약 월드 좌표(m). 지리 골격 기준 (geography.ts)
+  worldScale?: number; // 월드 스케일(m/도). 구 세이브는 90으로 보고 worldPosition 환산
   wildernessOriginId: string | null;       // 야외로 나온 출발 거점 (즉시 재입장 방지)
   wildernessTravelMeters: number;          // 이번 야외 이동 누적 거리(m)
   visitedLocationIds: string[];
@@ -214,6 +216,8 @@ export type Command =
   | { type: "OPEN_PARCEL" }                             // 배달 보따리 열기 (신용 하락)
   | { type: "TRAVEL"; toLocationId: string }            // (구) 지도 선택 이동. 방향 이동으로 대체됨
   | { type: "RENT_HORSE" }                              // 역참에서 말 대여·탑승
+  | { type: "BUY_HORSE"; breedId: string; name: string } // 역참/마방에서 말 구매·소유 (horse.ts)
+  | { type: "SELL_HORSE" }                              // 소유 말 되팔기
   | { type: "RETURN_HORSE" }                            // 역참에 말 반납
   | { type: "SET_MOUNTED"; mounted: boolean }           // 말에서 내리기/다시 타기
   | { type: "DAMAGE"; amount: number };                 // 전투 판정 결과 반영 (임시)

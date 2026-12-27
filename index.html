@@ -33,9 +33,9 @@
     border:1px solid rgba(245,234,210,.35); border-radius:12px; padding:10px 12px;
     font-size:12.5px; line-height:1.6; }
   #detailPanel.open { display:block; }
-  #questLine { position:fixed; left:8px; bottom:calc(158px + env(safe-area-inset-bottom)); z-index:10;
+  #questLine { position:fixed; left:8px; top:calc(102px + env(safe-area-inset-top)); z-index:10;
     background:rgba(20,16,10,.55); color:#ffd75e; border-radius:8px; padding:4px 9px;
-    font-size:12px; font-weight:700; white-space:pre-line; pointer-events:none; max-width:62vw; }
+    font-size:12px; font-weight:700; white-space:pre-line; pointer-events:none; max-width:min(62vw,340px); }
   #questLine:empty { display:none; }
   #startOverlay { position:fixed; inset:0; z-index:30; background:rgba(12,10,6,.82);
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
@@ -56,7 +56,7 @@
   /* 모바일 터치 컨트롤 */
   #touch { display:none; }
   body.touch #touch { display:block; }
-  #joyBase { position:fixed; left:22px; bottom:calc(26px + env(safe-area-inset-bottom)); z-index:12;
+  #joyBase { position:fixed; left:18px; bottom:calc(24px + env(safe-area-inset-bottom)); z-index:12;
     width:124px; height:124px; border-radius:50%; background:rgba(20,16,10,.55);
     border:2px solid rgba(255,233,184,.7); touch-action:none; }
   #joyKnob { position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
@@ -66,12 +66,15 @@
     font-size:14px; font-weight:700; display:flex; align-items:center; justify-content:center;
     touch-action:none; }
   .tbtn:active { background:rgba(180,60,40,.75); }
-  #btnAtk { right:22px;  bottom:calc(96px + env(safe-area-inset-bottom)); width:78px; height:78px; font-size:16px; }
-  #btnDash{ right:112px; bottom:calc(30px + env(safe-area-inset-bottom)); }
-  #btnLeap{ right:196px; bottom:calc(30px + env(safe-area-inset-bottom)); width:56px; height:56px; font-size:13px; }
-  #btnAct { right:22px;  bottom:calc(188px + env(safe-area-inset-bottom)); }
-  #btnDis { right:112px; bottom:calc(112px + env(safe-area-inset-bottom)); }
-  #btnMed { left:22px; bottom:calc(166px + env(safe-area-inset-bottom)); }
+  /* 오른쪽 버튼 클러스터는 화면 오른쪽 172px 안에 모아, 좁은 세로 화면
+     (320px)에서도 왼쪽 조이스틱(18~142px)과 겹치지 않는다.
+     도약은 공격 바로 아래에 둔다 (2026-12-27 피드백: 조이스틱과 겹침). */
+  #btnAtk { right:18px;  bottom:calc(88px + env(safe-area-inset-bottom)); width:78px; height:78px; font-size:16px; }
+  #btnLeap{ right:26px;  bottom:calc(18px + env(safe-area-inset-bottom)); width:62px; height:62px; font-size:13px; }
+  #btnDash{ right:104px; bottom:calc(24px + env(safe-area-inset-bottom)); }
+  #btnAct { right:18px;  bottom:calc(178px + env(safe-area-inset-bottom)); }
+  #btnDis { right:100px; bottom:calc(102px + env(safe-area-inset-bottom)); width:60px; height:60px; font-size:13px; }
+  #btnMed { left:22px; bottom:calc(162px + env(safe-area-inset-bottom)); width:60px; height:60px; }
   #speedPanel { display:flex; gap:5px; align-items:center; color:#f5ead2; font-size:12px; margin-top:7px; }
   .speedBtn { background:rgba(245,234,210,.12); color:#ffe9b8; border:1px solid rgba(255,233,184,.5);
     border-radius:7px; padding:4px 8px; font-size:12.5px; font-weight:700; cursor:pointer; }
@@ -93,7 +96,7 @@
     background:rgba(20,16,10,.85); border:2px solid rgba(255,233,184,.55); color:#ffe9b8;
     font-size:15.5px; font-weight:700; text-align:left; }
   .menuBtn:active { background:rgba(180,60,40,.7); }
-  #btnMap { left:22px; bottom:calc(242px + env(safe-area-inset-bottom)); }
+  #btnMap { left:22px; bottom:calc(232px + env(safe-area-inset-bottom)); width:60px; height:60px; }
   /* 나침반: 항상 보이는 방위 바 (거점 안팎 공통). 동서남북을 굵고 크게, 북은 붉게 */
   #compass { position:fixed; left:50%; top:calc(8px + env(safe-area-inset-top)); transform:translateX(-50%);
     z-index:20; background:rgba(20,16,10,.78); color:#ffe9b8; border:1.5px solid rgba(255,233,184,.55);
@@ -141,6 +144,10 @@
   .mapNode.labelHidden .mapLabel { display:none; }
   .mapNode.current .dot { box-shadow:0 0 0 4px rgba(255,215,94,.9),0 0 14px 4px rgba(255,215,94,.55); }
   .mapNode.current .mapLabel { color:#ffd75e; }
+  .mapNode .mapQuest { position:absolute; left:14px; top:-10px; font-size:13px;
+    filter:drop-shadow(0 1px 2px rgba(0,0,0,.8)); pointer-events:none; }
+  .questInfo { background:rgba(20,16,10,.65); color:#ffe9b8; border:1px solid rgba(255,233,184,.35);
+    border-radius:8px; padding:4px 8px; font-size:12px; max-width:min(78vw,340px); }
   .mapNode.selected { color:#ffd75e; font-size:13px; z-index:3; }
   .mapNode.selected .dot { box-shadow:0 0 0 3px rgba(255,255,255,.9); }
   #mapPlayer { position:absolute; transform:translate(-50%,-100%); z-index:4; pointer-events:none;
@@ -163,7 +170,7 @@
   .mapBtn:disabled { background:rgba(90,90,90,.7); color:#ccc; cursor:default; }
   .mapBtn.ghost { background:rgba(20,16,10,.8); color:#ffe9b8; }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612271649"></script>
+<script src="src/game/vendor/three.min.js?v=202612271731"></script>
 <!-- hex 색을 sRGB로 해석해 출력 단계의 sRGB 인코딩과 짝을 맞춘다 (모듈보다 먼저 실행) -->
 <script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
 </head>
@@ -221,7 +228,7 @@
     무공은 비급·스승·기연으로 익히고 운기·실전·경공으로 경지를 올린다.<br>
     문파 본거지에서 입문하고, 문파 의뢰 공헌으로 지위를 올린다.<br>
     하루는 실제 4시간(6배속). 지도는 위치 확인용, 이동은 직접 걸어서.<br>
-    거점 경계를 나가면 야외 길이 이어지고, 역참에서 말을 빌리면 빠르다.
+    거점 경계를 나가면 야외 길이 이어진다. 역참에서 말을 빌리거나 사서 이름 붙여 키울 수 있다 (내리면 E로 말 명령).
   </div>
 </div>
 <div id="questLine"></div>
@@ -279,6 +286,6 @@
   <div class="tbtn" id="btnMap">지도</div>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612271649"></script>
+<script type="module" src="src/game/main.js?v=202612271731"></script>
 </body>
 </html>

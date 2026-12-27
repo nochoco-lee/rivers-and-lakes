@@ -1,10 +1,11 @@
 import type { WorldState, Faction } from "./types.ts";
 import { TIME_SCALE_DEFAULT, START_GAME_MINUTES } from "./time.ts";
 import { FACTION_START_LOCATION } from "./worldmap.ts";
-import { hubWorldPos } from "./geography.ts";
+import { hubWorldPos, WORLD_SCALE } from "./geography.ts";
 import { emptyMartial, sanitizeMartial } from "./martial.ts";
 import { emptyAffiliation, sanitizeAffiliation } from "./sects.ts";
 import { emptyBounty, sanitizeBounty } from "./crime.ts";
+import { sanitizeOwnedHorse } from "./horse.ts";
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -45,6 +46,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
       satietyUntilGameMin: 0,
       drunkUntilGameMin: 0,
       horseRented: false,
+      ownedHorse: null,
       mounted: false,
       dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0,
     },
@@ -64,6 +66,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
     travel: null,
     inWilderness: false,
     worldPosition: hubWorldPos(FACTION_START_LOCATION[faction]) ?? { x: 0, z: 0 },
+    worldScale: WORLD_SCALE,
     wildernessOriginId: null,
     wildernessTravelMeters: 0,
     visitedLocationIds: [FACTION_START_LOCATION[faction]],
@@ -103,10 +106,17 @@ export function deserialize(json: string): WorldState {
   w.player.satietyUntilGameMin ??= 0;
   w.player.drunkUntilGameMin ??= 0;
   w.player.horseRented ??= false;
+  w.player.ownedHorse = sanitizeOwnedHorse(w.player.ownedHorse); // 구 세이브: 소유 말 없음
   w.player.mounted ??= false;
   w.player.dashT ??= 0; w.player.dashDirX ??= 0; w.player.dashDirZ ??= 1; w.player.dashCooldownT ??= 0;
   w.inWilderness ??= false;
   w.worldPosition ??= hubWorldPos(w.currentLocationId) ?? { x: 0, z: 0 };
+  // 월드 스케일 개편(90→360m/도): 구 세이브 월드 좌표를 새 스케일로 환산한다.
+  if (w.worldScale !== WORLD_SCALE) {
+    const ratio = WORLD_SCALE / (w.worldScale || 90);
+    w.worldPosition = { x: w.worldPosition.x * ratio, z: w.worldPosition.z * ratio };
+    w.worldScale = WORLD_SCALE;
+  }
   w.wildernessOriginId ??= null;
   w.wildernessTravelMeters ??= 0;
   w.bounty = sanitizeBounty(w.bounty); // 구 세이브: 현상금 없음

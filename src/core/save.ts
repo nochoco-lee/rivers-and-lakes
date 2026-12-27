@@ -11,6 +11,8 @@ export const SAVE_FACTIONS = ["jeongpa", "sapa", "magyo", "nangin"] as const;
 export interface GameSaveData {
   schemaVersion: typeof SAVE_SCHEMA_VERSION;
   savedAtGameMin: number;
+  /** 월드 스케일(m/도). 구버전 세이브에는 없을 수 있다 (없으면 90으로 보고 좌표 환산). */
+  worldScale?: number;
   faction: string;
   locationId: string;
   gameMin: number;
@@ -43,7 +45,9 @@ export interface GameSaveData {
     travelMeters: number;
     eventAtMeters: number;
   } | null;
-  horse: { rented: boolean; mounted: boolean };
+  horse: { rented: boolean; mounted: boolean;
+    /** 소유 말 (core/horse.ts OwnedHorse). 구버전 세이브에는 없을 수 있다. */
+    owned?: unknown };
   ledger: unknown[];
   traces: unknown[];
   accusation: unknown;
@@ -98,6 +102,8 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
     errors.push(`지원하지 않는 schemaVersion: ${String(data.schemaVersion)}`);
   if (!SAVE_FACTIONS.includes(data.faction as typeof SAVE_FACTIONS[number]))
     errors.push(`알 수 없는 소속: ${String(data.faction)}`);
+  if (data.worldScale !== undefined && (!isNum(data.worldScale) || data.worldScale <= 0))
+    errors.push("worldScale가 올바르지 않다");
   if (typeof data.locationId !== "string" || !data.locationId)
     errors.push("locationId 없음");
   for (const k of ["savedAtGameMin", "gameMin", "timeScale", "debt", "questSeed",
@@ -125,6 +131,22 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
   if (!isObj(data.horse) || typeof data.horse.rented !== "boolean" ||
       typeof data.horse.mounted !== "boolean")
     errors.push("horse 상태가 올바르지 않다");
+  // 소유 말은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 모르는 품종·깨진 값은 적용 시점에 걸러 낸다 (horse sanitizeOwnedHorse).
+  else if (data.horse.owned !== undefined && data.horse.owned !== null) {
+    const o = data.horse.owned;
+    if (!isObj(o)) errors.push("horse.owned가 객체가 아니다");
+    else {
+      if (typeof o.breedId !== "string")
+        errors.push("horse.owned.breedId가 문자열이 아니다");
+      for (const k of ["xp", "distanceMeters", "stamina", "condition"])
+        if (o[k] !== undefined && (!isNum(o[k]) || (o[k] as number) < 0))
+          errors.push(`horse.owned.${k}가 올바르지 않다`);
+      if (o.mode !== undefined &&
+          !["follow", "wait", "stabled"].includes(o.mode as string))
+        errors.push("horse.owned.mode가 올바르지 않다");
+    }
+  }
   for (const k of ["ledger", "traces", "visited", "roadEvents"] as const)
     if (!Array.isArray(data[k])) errors.push(`${k}가 배열이 아니다`);
   for (const k of ["quests", "cityQuests", "questCooldowns", "npcPersist",

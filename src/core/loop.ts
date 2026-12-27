@@ -10,6 +10,7 @@ import { rentHorse, returnHorse, setMounted, moveSpeed, advanceWilderness } from
 import { nextRandom } from "./state.ts";
 import { decayBounty } from "./crime.ts";
 import { DASH_SPEED, startDash, leapVelocity } from "./lightness.ts";
+import { buyHorse, horsePresent, horseSpeed, recordRiding, restHorse, sellHorse } from "./horse.ts";
 
 export const FIXED_DT = 1 / 30;
 
@@ -27,13 +28,18 @@ export function step(state: WorldState, commands: Command[], dt: number = FIXED_
         if (p.downed) break; // 행동불능 중에는 못 움직인다
         if (cmd.dirX !== 0 || cmd.dirZ !== 0) p.meditating = false; // 움직이면 운기 중단
         const len = Math.hypot(cmd.dirX, cmd.dirZ);
-        // 말 타고 있으면 빠르다 (역참 대여). 내상 중 저하.
-        const speed = moveSpeed(p.mounted, p.internalInjuryTicks > 0);
+        // 말 타고 있으면 빠르다 (대여 고정, 소유 말은 품종·숙련·지구력별). 내상 중 저하.
+        const mountSpd = p.mounted && horsePresent(p.ownedHorse) && !p.horseRented
+          ? horseSpeed(p.ownedHorse!) : undefined;
+        const speed = moveSpeed(p.mounted, p.internalInjuryTicks > 0, mountSpd);
         if (len > 0) {
           const dx = (cmd.dirX / len) * speed * dt;
           const dz = (cmd.dirZ / len) * speed * dt;
           p.position.x += dx;
           p.position.z += dz;
+          // 소유 말을 타고 달린 거리만큼 숙련·지구력이 움직인다 (horse.ts)
+          if (p.mounted && horsePresent(p.ownedHorse) && !p.horseRented)
+            recordRiding(p.ownedHorse!, Math.hypot(dx, dz));
           // 야외에서는 월드 좌표도 함께 움직이고 거리만큼 게임 시간이 흐른다.
           // 거점에 닿으면 advanceWilderness가 도착 처리한다.
           if (state.inWilderness) advanceWilderness(state, dx, dz);
@@ -104,6 +110,12 @@ export function step(state: WorldState, commands: Command[], dt: number = FIXED_
       case "RETURN_HORSE":
         returnHorse(state);
         break;
+      case "BUY_HORSE":
+        buyHorse(p, cmd.breedId, cmd.name, state.gameMinutes);
+        break;
+      case "SELL_HORSE":
+        sellHorse(p);
+        break;
       case "SET_MOUNTED":
         setMounted(state, cmd.mounted);
         break;
@@ -138,6 +150,8 @@ export function step(state: WorldState, commands: Command[], dt: number = FIXED_
   checkQuestCompletion(state);
   decayWanted(state, elapsedGameMin);
   driftStanding(state, elapsedGameMin);
+  if (p.ownedHorse) restHorse(p.ownedHorse, elapsedGameMin,
+    state.gameMinutes, p.mounted); // 내린 말은 지구력·컨디션 회복 (horse.ts)
   decayBounty(state.bounty, elapsedGameMin,
     { gameMin: state.gameMinutes, disguised: p.wanted.disguised });
   state.tick++;

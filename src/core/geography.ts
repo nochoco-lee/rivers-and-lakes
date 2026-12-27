@@ -18,8 +18,8 @@ export const GEOGRAPHY: {
   hubs: GeoHub[]; mountainRanges: GeoRange[]; rivers: GeoRiver[]; regions: GeoRegion[]; ports: GeoPort[];
 } = {
   "schemaVersion": 1,
-  "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다. 강 폭(widthMeters)·항행 가능 여부·나루터(ports)는 2026-12-27 강 확장+배 운항(spec-review 18번)에서 추가.",
-  "worldScaleMetersPerDegree": 90,
+  "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다. 강 폭(widthMeters)·항행 가능 여부·나루터(ports)는 2026-12-27 강 확장+배 운항(spec-review 18번)에서 추가. 2026-12-27 거점 간격 개편: 도시가 커져 거점 경계가 겹치던 문제를 세계 스케일 90→360m/도(4배)로 풀고, 객잔 마을·흑도·청성·소림 좌표를 게임적으로 조금 벌렸다. 여정 게임 시간은 m당 소모를 1/4로 줄여 유지한다.",
+  "worldScaleMetersPerDegree": 360,
   "origin": {
     "lon": 105,
     "lat": 33
@@ -28,14 +28,14 @@ export const GEOGRAPHY: {
     {
       "id": "inn_village",
       "name": "객잔 마을",
-      "lon": 111.7,
-      "lat": 34.75
+      "lon": 111.2,
+      "lat": 34.55
     },
     {
       "id": "shaolin",
       "name": "숭산 소림사",
-      "lon": 113.03,
-      "lat": 34.51
+      "lon": 113.25,
+      "lat": 34.42
     },
     {
       "id": "wudang",
@@ -70,8 +70,8 @@ export const GEOGRAPHY: {
     {
       "id": "qingcheng",
       "name": "청성산 청성파",
-      "lon": 103.57,
-      "lat": 30.9
+      "lon": 103.35,
+      "lat": 31.05
     },
     {
       "id": "diancang",
@@ -100,8 +100,8 @@ export const GEOGRAPHY: {
     {
       "id": "heukdo",
       "name": "흑도 뒷골목",
-      "lon": 114.6,
-      "lat": 34.55
+      "lon": 114.85,
+      "lat": 34.35
     },
     {
       "id": "surochae",
@@ -892,7 +892,7 @@ export const GEOGRAPHY: {
   ]
 };
 
-export const WORLD_SCALE = GEOGRAPHY.worldScaleMetersPerDegree; // 축약 월드: 1도 = 90m
+export const WORLD_SCALE = GEOGRAPHY.worldScaleMetersPerDegree; // 축약 월드: 1도 = 360m (2026-12-27 거점 간격 개편, 기존 90m에서 4배)
 export const GEO_ORIGIN = GEOGRAPHY.origin;
 
 /** 위경도 → 축약 월드 좌표(m). 동쪽 +x, 북쪽 -z (전방 -Z 규약과 지도 방위 일치). */
@@ -1045,7 +1045,7 @@ export const HUB_PREVIEW_DROP_RADIUS = 235; // 이보다 멀어지면 프리뷰 
  * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
  */
 export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
-  hangzhou: 148, luoyang: 118, kaifeng: 118, xian: 118, suzhou: 118,
+  hangzhou: 148, luoyang: 118, kaifeng: 118, xian: 118, suzhou: 118, chengdu: 118,
   // 문파 거점 확장 (2026-12-27, spec-review 19번): 산 아래 마을+산길+산문+
   // 외곽+핵심 구역 128x166m. 마을 외곽에서 전환해 산문으로 걸어 오른다.
   shaolin: 88, wudang: 88, huashan: 88, emei: 88, kunlun: 88,
@@ -1068,18 +1068,25 @@ export function hubPreviewVisible(dist: number, id = ""): boolean {
 export function compassHubMarkersVisible(inWilderness: boolean): boolean {
   return inWilderness;
 }
-/** 축약 월드 1m 이동 시 소모 게임 분. 거리/속도에 연동 (항주→서안 도보 약 7일, 기마 약 3일). */
-export const GAME_MIN_PER_METER = { walk: 10, horse: 4 } as const;
+/** 축약 월드 1m 이동 시 소모 게임 분. 거리/속도에 연동 (항주→서안 도보 약 7일, 기마 약 3일).
+ *  세계 스케일 4배(360m/도)에 맞춰 m당 소모를 기존의 1/4로 줄여
+ *  여정 게임 시간은 그대로 두고 실제 이동 거리만 늘렸다. */
+export const GAME_MIN_PER_METER = { walk: 2.5, horse: 1 } as const;
 export function travelGameMinutes(distanceMeters: number, mounted: boolean): number {
   return distanceMeters * (mounted ? GAME_MIN_PER_METER.horse : GAME_MIN_PER_METER.walk);
 }
-export function moveSpeed(mounted: boolean, injured: boolean): number {
-  return (mounted ? HORSE_SPEED : WALK_SPEED) * (injured ? 0.6 : 1);
+export function moveSpeed(mounted: boolean, injured: boolean,
+    mountSpeed: number = HORSE_SPEED): number {
+  return (mounted ? mountSpeed : WALK_SPEED) * (injured ? 0.6 : 1);
 }
 
-/** 역참에서 말 대여. 돈이 없으면 실패. 이미 빌렸으면 탑승만 한다. */
+/** 역참에서 말 대여. 돈이 없으면 실패. 이미 빌렸으면 탑승만 한다.
+ *  소유 말이 곁에 있으면 대여 대신 내 말을 탄다 (horse.ts). */
 export function rentHorse(state: WorldState): boolean {
   const p = state.player;
+  if (p.ownedHorse && !p.ownedHorse.lost && p.ownedHorse.mode !== "stabled") {
+    p.mounted = true; p.meditating = false; return true;
+  }
   if (p.horseRented) { p.mounted = true; return true; }
   if (p.gold < HORSE_RENT_COST) return false;
   p.gold -= HORSE_RENT_COST;
@@ -1088,18 +1095,20 @@ export function rentHorse(state: WorldState): boolean {
   p.meditating = false;
   return true;
 }
-/** 말에서 내리기/다시 타기. 빌린 말이 없으면 실패. */
+/** 말에서 내리기/다시 타기. 빌린 말도 소유 말(곁에 있을 때)도 없으면 실패. */
 export function setMounted(state: WorldState, mounted: boolean): boolean {
   const p = state.player;
-  if (mounted && !p.horseRented) return false;
+  const ownPresent = !!p.ownedHorse && !p.ownedHorse.lost &&
+    p.ownedHorse.mode !== "stabled";
+  if (mounted && !p.horseRented && !ownPresent) return false;
   p.mounted = mounted;
   if (mounted) p.meditating = false;
   return true;
 }
-/** 역참에 말 반납. */
+/** 역참에 대여 말 반납. 소유 말은 반납 대상이 아니다. */
 export function returnHorse(state: WorldState): void {
   state.player.horseRented = false;
-  state.player.mounted = false;
+  if (!state.player.ownedHorse) state.player.mounted = false;
 }
 
 /**
