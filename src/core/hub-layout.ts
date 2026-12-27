@@ -40,7 +40,8 @@ export interface HubElement {
   // hall 전용 (도시 레퍼런스: docs/hub-reference-city.md)
   facility?: string;       // inn/bureau/office/pharmacy/smithy/restaurant/tea/
                            // gisaeng/gambling/blackmarket/shop/cloth/silk/book/
-                           // pawn/warehouse/station/shrine/house 등 내부 가구·서비스 결정
+                           // pawn/warehouse/station/shrine/house/caravan(서안
+                           // 서역상단 회관) 등 내부 가구·서비스 결정
   open?: boolean;          // 문 열림 여부. 기본: sign 있으면 true, 없으면 false
   zone?: string;           // 속한 구역 id (zones 참조)
   // ramp 전용

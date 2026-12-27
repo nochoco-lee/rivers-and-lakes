@@ -1,13 +1,15 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271527";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271527";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271527";
-import { AssetManager } from "./assets.js?v=202612271527";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271527";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612271527";
-import { inferNpcJob } from "./rules.js?v=202612271527";
-import { assignSchedules } from "./schedule.js?v=202612271527";
+import { M, S } from "./state.js?v=202612271605";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612271605";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271605";
+import { AssetManager } from "./assets.js?v=202612271605";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271605";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612271605";
+import { inferNpcJob } from "./rules.js?v=202612271605";
+import { assignSchedules } from "./schedule.js?v=202612271605";
+import { Part } from "./geom.js?v=202612271605";
+import { curvedRoof } from "./roof.js?v=202612271605";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -32,34 +34,50 @@ export function groundPlane(w, d, color, x = 0, z = 0, y = 0, kind = "ground") {
   g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true;
   M.chunkGroup.add(g); return g;
 }
-// 곡선 처마 지붕 (열린/닫힌 건물 공용): 3단 경사 + 처마 끝 들림 + 치미
+// 곡선 기와 지붕 (열린 건물 + 에셋 로드 전 전각). 같은 크기는 지오메트리를,
+// 같은 색은 재질을 공유한다 (거점 하나에 수백 채).
+const roofGeos = new Map(), roofMats = new Map();
+function roofGeometry(w, d, h) {
+  const key = `${w}|${d}|${h}`;
+  if (!roofGeos.has(key)) {
+    const tile = new Part(), wood = new Part();
+    curvedRoof(tile, wood, { W: w, D: d, eaveY: h + 0.2, ridgeY: h + 1.25, over: 0.7, lift: 0.36,
+      ribGap: 0.66, ribSteps: 3, cols: 6, rows: 4, ribR: 0.1, rafters: false, beasts: false });
+    for (const s of [-1, 1]) { // 처마 받침 보: 벽과 지붕 사이를 메운다
+      wood.box(w + 0.3, 0.26, 0.24, 0x5f3f24, 0, h + 0.03, s * d / 2);
+      wood.box(0.24, 0.26, d + 0.3, 0x5f3f24, s * w / 2, h + 0.03, 0);
+      wood.box(w + 0.32, 0.07, 0.26, 0x3a6a62, 0, h - 0.11, s * d / 2);
+    }
+    roofGeos.set(key, [tile, wood].map((part) => {
+      const geo = partToGeometry(part); geo.userData.shared = true; return geo;
+    }));
+  }
+  return roofGeos.get(key);
+}
+function roofMaterial(color) {
+  if (!roofMats.has(color)) {
+    const m = new THREE.MeshPhongMaterial({ color, vertexColors: true, shininess: 12, specular: 0x202028 });
+    m.userData.sharedMat = true;
+    roofMats.set(color, m);
+  }
+  return roofMats.get(color);
+}
+// 기와 색은 어두운 팔레트가 많아 골이 읽히도록 조금 밝힌다
+export function tileColor(hex) {
+  const lift = (shift) => {
+    const v = (hex >> shift) & 255;
+    return Math.round(v + (255 - v) * 0.14) << shift;
+  };
+  return lift(16) | lift(8) | lift(0);
+}
 export function addRoof(w, d, h, roofColor) {
-  const meshes = [];
-  for (const dir of [-1, 1]) {
-    const segs = [[0.16, h + 0.78, 0.52], [0.42, h + 0.52, 0.38], [0.68, h + 0.34, 0.2]];
-    for (const [zf, ry, tilt] of segs) {
-      const seg = box(w + 1.15, 0.16, d * 0.34 + 0.5, roofColor,
-        0, ry, dir * d * zf, M.chunkGroup, "roof");
-      seg.rotation.x = -dir * tilt;
-      meshes.push(seg);
-    }
-    for (const sx of [-1, 1]) { // 처마 끝 치켜올림
-      const tip = box(0.55, 0.14, 0.9, roofColor,
-        sx * (w / 2 + 0.45), h + 0.42, dir * (d / 2 + 0.55), M.chunkGroup, "roof");
-      tip.rotation.set(-dir * 0.15, 0, sx * 0.45);
-      meshes.push(tip);
-    }
-    // 처마 밑 그늘 띠
-    box(w + 0.5, 0.14, 0.3, 0x4a3826, 0, h + 0.12, dir * (d / 2 + 0.28));
-  }
-  const ridge = box(w + 0.85, 0.26, 0.6, 0x3a3a44, 0, h + 0.98, 0, M.chunkGroup, "roof");
-  meshes.push(ridge);
-  for (const sx of [-1, 1]) {
-    const orn = box(0.34, 0.62, 0.55, 0x3a3a44, sx * (w / 2 + 0.42), h + 1.22, 0, M.chunkGroup, "roof");
-    orn.rotation.z = sx * -0.4;
-    meshes.push(orn);
-  }
-  return meshes;
+  const [tile, wood] = roofGeometry(w, d, h);
+  return [[tile, tileColor(roofColor)], [wood, 0xffffff]].map(([geo, color]) => {
+    const m = new THREE.Mesh(geo, roofMaterial(color));
+    m.castShadow = true; m.receiveShadow = true;
+    M.chunkGroup.add(m);
+    return m;
+  });
 }
 // 창호 창 (닫힌 건물용): 틀 + 격자살 + 창호지
 export function latticeWindow(x, y, z, w = 1.0, hgt = 1.1, lit = false) {
@@ -114,17 +132,18 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, o
   addCollider(x, z, w, d, baseY + h);
   addPlatform(x, z, w, d, baseY + h + 0.75);
   if (signText) {
-    const board = signBoard(signText, Math.min(w * 0.66, 3.6), 0.78);
-    board.position.set(0, h - 0.3, d / 2 + 0.24);
+    const board = signBoard(signText, Math.min(w * 0.5, 3.2), 0.72);
+    board.position.set(0, h - 0.62, d / 2 + 0.24);
     board.userData.keepWithAsset = true;
     g.add(board);
     const lb = label(signText, "#ffd75e");
-    lb.position.set(0, h + 0.42, d / 2 + 0.5); lb.scale.set(2.4, 0.6, 1);
+    lb.position.set(0, h + 0.3, d / 2 + 1.1); lb.scale.set(2.4, 0.6, 1);
     lb.userData.keepWithAsset = true;
     g.add(lb);
   }
   // 전각 에셋(8x6 기준)을 건물 크기에 맞춰 스케일 교체. 충돌/플랫폼은 그대로.
-  AssetManager.place("hall", g, { scale: [w / 8, (h + 0.9) / 5.3, d / 6] });
+  AssetManager.place("hall", g, { scale: [w / 8, (h + 0.9) / 5.3, d / 6],
+    tint: { wall: wallColor, roof: tileColor(roofColor) }, shareTint: true });
   return g;
 }
 // ---------- 열린 건물 (2026-12-27 사용자 지시) ----------
@@ -221,10 +240,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     cyl(0.05, 0.05, 0.72, accent, side * (doorW / 2 + 0.62), 0.36, d / 2 + 0.95);
   }
   // 세로 간판 (거리에서 읽히는 무협식 표식, 글씨 텍스처)
-  box(0.46, 1.78, 0.09, DARK, w / 2 - 0.45, h - 0.75, d / 2 + 0.4);
+  box(0.46, 1.78, 0.09, DARK, w / 2 - 0.45, h - 0.97, d / 2 + 0.4);
   if (signText) {
     const vboard = signBoard(signText, 0.4, 1.66, true);
-    vboard.position.set(w / 2 - 0.45, h - 0.75, d / 2 + 0.46);
+    vboard.position.set(w / 2 - 0.45, h - 0.97, d / 2 + 0.46);
     g.add(vboard);
   }
   for (const side of [-1, 1]) {
@@ -246,17 +265,16 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     registerLantern(inner, 0xffb060, 1.25, 13);
   }
   // 간판 널(글씨 텍스처) + 이름표
-  box(Math.min(w * 0.72, 4.6) + 0.16, 0.92, 0.12, DARK, 0, h - 0.32, d / 2 + 0.14);
+  box(Math.min(w * 0.72, 4.6) + 0.16, 0.92, 0.12, DARK, 0, h - 0.52, d / 2 + 0.14);
   if (signText) {
     const board = signBoard(signText, Math.min(w * 0.72, 4.6), 0.8);
-    board.position.set(0, h - 0.32, d / 2 + 0.22);
+    board.position.set(0, h - 0.52, d / 2 + 0.22);
     g.add(board);
     const lb = label(signText, "#ffd75e");
-    lb.position.set(0, h + 0.42, d / 2 + 0.55); lb.scale.set(2.7, 0.68, 1);
+    lb.position.set(0, h + 0.36, d / 2 + 1.1); lb.scale.set(2.7, 0.68, 1);
     g.add(lb);
   }
   const roofMeshes = addRoof(w, d, h, roofColor);
-  const r1 = roofMeshes[0], r2 = roofMeshes[3];
   const swap = Math.abs(sin) === 1;
   addPlatform(x, z, swap ? d + 0.6 : w + 0.6, swap ? w + 0.6 : d + 0.6, baseY + h + 0.8);
   // ----- 내부 가구 (facility별) -----
@@ -374,7 +392,8 @@ export function pineAt(x, z, baseY = 0, snow = false) {
     }
   }
   M.chunkGroup = saved;
-  AssetManager.place("pine", g);
+  AssetManager.place("pine", g, { rotationY: (Math.abs(x * 7.3 + z * 3.1) % 6.28),
+    tint: snow ? { leaf: 0xbcd0cc } : null, shareTint: true });
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }
 export function rockAt(x, z, baseY = 0, s = 1, color = 0x8a8a90) {

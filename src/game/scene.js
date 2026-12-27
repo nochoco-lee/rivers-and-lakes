@@ -3,8 +3,9 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612271527";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271527";
+import { M } from "./state.js?v=202612271605";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271605";
+import { Part } from "./geom.js?v=202612271605";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -401,6 +402,37 @@ export function addGroundPatch(geo, seed = 1, amp = 0.16) {
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
   return geo;
 }
+// geom.js의 Part → BufferGeometry (정점색은 이미 linear)
+export function partToGeometry(part) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(part.pos), 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(part.nor), 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(part.col), 3));
+  geo.setIndex(new THREE.BufferAttribute(part.pos.length / 3 > 65535
+    ? new Uint32Array(part.idx) : new Uint16Array(part.idx), 1));
+  return geo;
+}
+// 풀 포기(원점 = 밑동). 정점색은 명암만 담고 색은 재질이 정한다.
+let tuftGeo = null;
+export function tuftGeometry() {
+  if (tuftGeo) return tuftGeo;
+  const tuft = new Part();
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, r = 0.03 + (i % 3) * 0.05, h = 0.2 + ((i * 5) % 7) * 0.035;
+    const dx = Math.cos(a), dz = Math.sin(a), w = 0.028;
+    const at = (t, side) => [dx * (r + t * t * h * 0.55) - dz * side, h * t, dz * (r + t * t * h * 0.55) + dx * side];
+    const up = [dx * 0.25, 1, dz * 0.25];
+    tuft.leafTri(at(0, -w), at(0, w), at(0.6, w * 0.55), 0x9a9a9a, up);
+    tuft.leafTri(at(0, -w), at(0.6, w * 0.55), at(0.6, -w * 0.55), 0xbcbcbc, up);
+    tuft.leafTri(at(0.6, -w * 0.55), at(0.6, w * 0.55), at(1, 0), 0xf4f4f4, up);
+  }
+  tuftGeo = partToGeometry(tuft);
+  tuftGeo.userData.shared = true;
+  return tuftGeo;
+}
+export function tuftMaterial(color) {
+  return new THREE.MeshLambertMaterial({ color, vertexColors: true });
+}
 // kind(선택): textures.js 절차 텍스처 종류. 반복 수는 상자 실제 크기로 계산한다.
 const _boxGeoCache = new Map(), _cylGeoCache = new Map();
 function boxGeo(w, h, d) {
@@ -464,7 +496,7 @@ export function label(text, color = "#fff") {
   g.fill();
   g.strokeStyle = "rgba(217,177,61,.75)"; g.lineWidth = 3; g.stroke();
   g.fillStyle = color; g.fillText(text, 256, 84);
-  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; tex.encoding = THREE.sRGBEncoding;
   const material = new THREE.SpriteMaterial({ map: tex, depthTest: false });
   material.userData.sharedMat = true;
   _labelCache.set(cacheKey, material);
@@ -479,6 +511,12 @@ export function signBoard(text, w = 2.6, h = 0.72, vertical = false) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), _signCache.get(cacheKey));
   m.castShadow = true; m.userData.sharedAsset = true;
   return m;
+}
+export function addInnPlaque(holder, text) {
+  const board = signBoard(text, 2.72, 0.54);
+  board.position.set(0, 3.17, 5.93);
+  board.userData.keepWithAsset = true;
+  holder.add(board);
 }
 function makeSignMaterial(text, vertical) {
   const cv = document.createElement("canvas");
@@ -509,7 +547,7 @@ function makeSignMaterial(text, vertical) {
     }
     g.fillText(text, cv.width / 2, cv.height / 2 + 4);
   }
-  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8;
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.encoding = THREE.sRGBEncoding;
   const material = new THREE.MeshPhongMaterial({ map: tex, shininess: 10 });
   material.userData.sharedMat = true;
   return material;

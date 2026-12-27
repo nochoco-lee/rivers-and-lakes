@@ -1,12 +1,12 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271527";
-import { box, cyl, label, mat, registerLantern } from "./scene.js?v=202612271527";
-import { texturedMat } from "./textures.js?v=202612271527";
-import { AssetManager } from "./assets.js?v=202612271527";
-import { addCollider, addPlatform } from "./physics.js?v=202612271527";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271527";
-import { assignSchedules } from "./schedule.js?v=202612271527";
+import { M, S } from "./state.js?v=202612271605";
+import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612271605";
+import { texturedMat } from "./textures.js?v=202612271605";
+import { AssetManager } from "./assets.js?v=202612271605";
+import { addCollider, addPlatform } from "./physics.js?v=202612271605";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271605";
+import { assignSchedules } from "./schedule.js?v=202612271605";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {
@@ -46,7 +46,10 @@ export function buildInnVillage() {
   const sign = label("객잔 客棧", "#ffd75e"); sign.position.set(0, 3.1, -2.4); sign.scale.set(3.2, 0.8, 1); M.chunkGroup.add(sign);
   { // 에셋은 중심 (0,-8)에 배치. 로드되면 폴백을 숨기고 지붕 가림은 광선 판정에 맡긴다.
     const holder = new THREE.Group(); holder.position.set(0, 0, -8); holder.userData.occluderGroup = true; M.chunkGroup.add(holder);
-    AssetManager.place("inn", holder, { onLoad() { innGroup.visible = false; M.innRoof = []; } });
+    AssetManager.place("inn", holder, { onLoad() {
+      innGroup.visible = false; M.innRoof = [];
+      addInnPlaque(holder, "客棧");
+    } });
   }
 
   // 마당 담장 (낮은 벽, 경공 발판) + 대문

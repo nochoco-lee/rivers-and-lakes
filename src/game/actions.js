@@ -1,26 +1,27 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271527";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271527";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271527";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271527";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271527";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271527";
-import { $ } from "./dom.js?v=202612271527";
-import { toast } from "./ui.js?v=202612271527";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271527";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271527";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271527";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271527";
-import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271527";
-import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271527";
-import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271527";
-import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271527";
-import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271527";
-import { perksHere, sectMenuOptions } from "./sects.js?v=202612271527";
-import { gateMenuOptions } from "./sect-access.js?v=202612271527";
-import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271527";
-import { playSfx } from "./audio.js?v=202612271527";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271605";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271605";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271605";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271605";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271605";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271605";
+import { $ } from "./dom.js?v=202612271605";
+import { toast } from "./ui.js?v=202612271605";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271605";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271605";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271605";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271605";
+import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271605";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271605";
+import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271605";
+import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271605";
+import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271605";
+import { perksHere, sectMenuOptions } from "./sects.js?v=202612271605";
+import { gateMenuOptions } from "./sect-access.js?v=202612271605";
+import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271605";
+import { playSfx } from "./audio.js?v=202612271605";
+import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612271605";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -212,6 +213,7 @@ export function startDuel(n) {
   toast(`⚔ ${n.name}에게 비무를 신청했다. 죽이지 않는 대결이다. 이기면 평판 +8, 지면 -4`, 3800);
 }
 export function endDuel(won) {
+  if (S.duel?.kind === "magyo_rank") { resolveRankDuel(won); return; } // 서열전 결과는 magyo.js
   const n = S.duel.opponent, p = S.player;
   S.duel = null;
   n.hp = n.maxHp; // 비무 패배는 행동불능이 아닌 패배 선언
@@ -470,7 +472,8 @@ export let questPanelKey = "";
 export function updateQuestPanel() {
   const city = activeCityQuests()
     .map(({ def, prog }) => `${def.id}:${prog.stage}:${prog.opened ? 1 : 0}`).join(",");
-  const key = `${S.quests.bandit_hunt ? 1 : 0}${S.quests.delivery ? (S.quests.delivery.opened ? 2 : 1) : 0}|${city}`;
+  const magyoErrand = S.magyo?.errand;
+  const key = `${S.quests.bandit_hunt ? 1 : 0}${S.quests.delivery ? (S.quests.delivery.opened ? 2 : 1) : 0}|${city}|${magyoErrand ? `${magyoErrand.kind}:${magyoErrand.done.length}:${magyoErrand.ready ? 1 : 0}` : ""}`;
   if (key === questPanelKey) return;
   questPanelKey = key;
   const panel = $("questPanel"); panel.innerHTML = "";
@@ -488,6 +491,9 @@ export function updateQuestPanel() {
       add(`📦 ${def.title} 보따리 열기`, () => openCityQuestParcel(def.id));
     add(`${def.title} 포기`, () => abandonCityQuest(def.id));
   }
+  if (magyoErrand)
+    add(`📜 교내 의뢰 ${MAGYO_ERRANDS[magyoErrand.kind].title}${magyoErrand.ready ? " (보고 가능)" : ""} 포기`,
+      () => abandonMagyoErrand());
   panel.style.display = panel.children.length ? "flex" : "none";
 }
 
@@ -666,6 +672,9 @@ export function tryInteract() {
     // 산문 출입 허락 (산문지기 NPC, sect-access.js): 목적별 시간 제한 허락
     if (!n.roadEventId && npcAvailable(n))
       opts.push(...gateMenuOptions(n, locationById(S.locationId)));
+    // 마교 서열전·하극상·교내 의뢰 (본산 감독/서열 상대, magyo.js)
+    if (!n.roadEventId && npcAvailable(n))
+      opts.push(...magyoMenuOptions(n, showMenu));
     if (n.id === "innkeeper" && S.debt > 0)
       opts.push({ label: `💰 배상하기 (${Math.min(20, S.debt)}냥, 빚 ${S.debt}냥)`, fn: () => {
         const pay = Math.min(20, S.debt);
@@ -705,7 +714,8 @@ export function tryInteract() {
         grat.settled = true; p.hp = Math.min(effMaxHp(), p.hp + 40);
         toast("객잔 주인: “배상해 준 정이 있으니, 뜨끈한 국밥 한 그릇 하시오.” 체력 +40", 4000);
       }});
-    if (n === M.hero || n.role === "sapa" || n.role === "martial")
+    if ((n === M.hero || n.role === "sapa" || n.role === "martial") &&
+        !(S.locationId === "magyo_hq" && (n.magyoRung || n.id === "magyo_hq_npc2")))
       opts.push({ label: "⚔ 비무 신청", fn: () => startDuel(n) });
     // 길 묻기: 거점 내에서는 상시 방향 표시 대신 NPC에게 물어본다.
     // 퀘스트 대상이 이 거점 안에 있으면 맨 먼저 물어볼 수 있다.

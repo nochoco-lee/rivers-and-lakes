@@ -76,6 +76,8 @@ export interface GameSaveData {
   sectVisits?: unknown;
   /** 날씨 상태 (core/weather.ts WeatherState). 구버전에는 없을 수 있다. */
   weather?: unknown;
+  /** 마교 서열전 상태 (core/magyo.ts MagyoState). 구버전에는 없을 수 있다. */
+  magyo?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -203,6 +205,23 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
       if (typeof w.kind !== "string") errors.push("weather.kind가 문자열이 아니다");
       for (const k of ["intensity", "sinceGameMin", "untilGameMin", "seed"])
         if (!isNum(w[k])) errors.push(`weather.${k}가 숫자가 아니다`);
+    }
+  }
+  // 마교 서열 상태는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (magyo sanitizeMagyoState).
+  if (data.magyo !== undefined && data.magyo !== null) {
+    if (!isObj(data.magyo)) errors.push("magyo가 객체가 아니다");
+    else {
+      const m = data.magyo as Record<string, unknown>;
+      if (m.playerRank !== undefined && !isNum(m.playerRank))
+        errors.push("magyo.playerRank가 숫자가 아니다");
+      if (m.opponentRanks !== undefined && !isObj(m.opponentRanks))
+        errors.push("magyo.opponentRanks가 객체가 아니다");
+      if (m.pendingChallenge !== undefined && m.pendingChallenge !== null &&
+          !isObj(m.pendingChallenge))
+        errors.push("magyo.pendingChallenge가 객체가 아니다");
+      if (m.errand !== undefined && m.errand !== null && !isObj(m.errand))
+        errors.push("magyo.errand가 객체가 아니다");
     }
   }
   return { ok: errors.length === 0, errors };

@@ -1,26 +1,26 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271527";
-import { M, S } from "./state.js?v=202612271527";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271527";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271527";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271527";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271527";
-import { $ } from "./dom.js?v=202612271527";
-import { toast, updateHud } from "./ui.js?v=202612271527";
-import { camPitch, camYaw } from "./input.js?v=202612271527";
-import { step } from "./sim.js?v=202612271527";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271527";
-import { restoreWilderness } from "./wilderness.js?v=202612271527";
-import { locationById } from "./map.js?v=202612271527";
-import { refreshMartialStats } from "./martial.js?v=202612271527";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271527";
-import { groundHeight, waterAt } from "./physics.js?v=202612271527";
-import { terrainAtWorld } from "./data.js?v=202612271527";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271527";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271527";
-import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271527";
-import { updateWeatherFx } from "./weather-fx.js?v=202612271527";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271605";
+import { M, S } from "./state.js?v=202612271605";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271605";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271605";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271605";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271605";
+import { $ } from "./dom.js?v=202612271605";
+import { toast, updateHud } from "./ui.js?v=202612271605";
+import { camPitch, camYaw } from "./input.js?v=202612271605";
+import { step } from "./sim.js?v=202612271605";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271605";
+import { restoreWilderness } from "./wilderness.js?v=202612271605";
+import { locationById } from "./map.js?v=202612271605";
+import { refreshMartialStats } from "./martial.js?v=202612271605";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271605";
+import { groundHeight, waterAt } from "./physics.js?v=202612271605";
+import { terrainAtWorld } from "./data.js?v=202612271605";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271605";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271605";
+import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271605";
+import { updateWeatherFx } from "./weather-fx.js?v=202612271605";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -64,9 +64,9 @@ export function updateSky() {
   const night = A[7] + (B[7] - A[7]) * t;
   nightFactor = night;
   dawnDuskFactor = Math.max(0, 1 - Math.abs(night - 0.5) * 2.4) * (sunInt > 0.3 ? 1 : 0.4);
-  skyUniforms.topColor.value.copy(top);
-  skyUniforms.horizonColor.value.copy(horizon);
-  skyUniforms.bottomColor.value.copy(fog).multiplyScalar(0.72);
+  skyUniforms.topColor.value.copy(top).convertLinearToSRGB();
+  skyUniforms.horizonColor.value.copy(horizon).convertLinearToSRGB();
+  skyUniforms.bottomColor.value.copy(fog).convertLinearToSRGB().multiplyScalar(0.72);
   skyUniforms.night.value = night;
   scene.background.copy(horizon);
   scene.fog.color.copy(fog);
@@ -81,12 +81,13 @@ export function updateSky() {
   const sunDir = new THREE.Vector3(Math.cos(ang), Math.max(0.06, Math.sin(ang)), 0.42).normalize();
   if (night > 0.6) sunDir.set(-0.45, 0.75, -0.3).normalize(); // 달
   skyUniforms.sunDir.value.copy(sunDir);
-  skyUniforms.sunColor.value.copy(lerpHex(A[5], B[5], t, new THREE.Color()));
+  const sunColor = lerpHex(A[5], B[5], t, new THREE.Color());
+  skyUniforms.sunColor.value.copy(sunColor).convertLinearToSRGB();
   skyUniforms.sunGlow.value = 0.25 + (1 - night) * 0.75;
   sun.position.set(pp.x + sunDir.x * 42, pp.y + sunDir.y * 42, pp.z + sunDir.z * 42);
   sun.target.position.set(pp.x, pp.y, pp.z);
   sun.intensity = sunInt;
-  sun.color.copy(skyUniforms.sunColor.value);
+  sun.color.copy(sunColor);
   // 반구광: 하늘색/지면색 반사. 반사광(bounce)은 태양 반대쪽에서 약하게
   hemi.color.copy(top).lerp(horizon, 0.45);
   hemi.groundColor.copy(fog).multiplyScalar(0.62);
@@ -106,7 +107,7 @@ export function syncMeshes(dt = 1 / 60) {
   updateSky();
   const mounted = S.horse.mounted;
   playerMesh.group.position.copy(p.pos);
-  if (mounted) playerMesh.group.position.y += 1.02 + Math.abs(Math.sin(S.tick * 0.55)) * 0.09; // 말 위 + 달리는 흔들림
+  if (mounted) playerMesh.group.position.y += 0.7 + Math.abs(Math.sin(S.tick * 0.55)) * 0.09; // 말 위 + 달리는 흔들림
   playerMesh.group.rotation.y = p.yaw;
   horseMesh.group.visible = mounted;
   if (mounted) {
@@ -305,6 +306,7 @@ const FACTION_CHOICES = [
 ];
 export function startNewGame(originId) {
   resetWeather(); // 새 강호의 첫 하늘은 출신 거점 기후로 다시 굴린다
+  S.magyo = null; // 마교 서열은 신입(24위)부터 다시 (magyo.js 기본값)
   const origin = applyOrigin(originId);
   if (!origin) return false;
   refreshMartialStats(); // 시작 무공 영구 수치 반영

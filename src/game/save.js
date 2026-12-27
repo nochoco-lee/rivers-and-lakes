@@ -3,15 +3,16 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271527";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271527";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271527";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271527";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271527";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271527";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612271527";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271527";
-import { WORLD_LOCATIONS } from "./data.js?v=202612271527";
+import { S } from "./state.js?v=202612271605";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271605";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271605";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271605";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271605";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271605";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612271605";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271605";
+import { WORLD_LOCATIONS } from "./data.js?v=202612271605";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271605";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -123,6 +124,21 @@ export function validateGameSave(data) {
         if (!isNum(data.weather[k])) errors.push(`weather.${k}가 숫자가 아니다`);
     }
   }
+  if (data.magyo !== undefined && data.magyo !== null) {
+    if (!isObj(data.magyo)) errors.push("magyo가 객체가 아니다");
+    else {
+      if (data.magyo.playerRank !== undefined && !isNum(data.magyo.playerRank))
+        errors.push("magyo.playerRank가 숫자가 아니다");
+      if (data.magyo.opponentRanks !== undefined && !isObj(data.magyo.opponentRanks))
+        errors.push("magyo.opponentRanks가 객체가 아니다");
+      if (data.magyo.pendingChallenge !== undefined &&
+          data.magyo.pendingChallenge !== null && !isObj(data.magyo.pendingChallenge))
+        errors.push("magyo.pendingChallenge가 객체가 아니다");
+      if (data.magyo.errand !== undefined && data.magyo.errand !== null &&
+          !isObj(data.magyo.errand))
+        errors.push("magyo.errand가 객체가 아니다");
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -199,6 +215,7 @@ export function collectSaveData() {
     audio: getAudioSettings(), // 음소거·볼륨 (구버전 세이브에는 없음)
     sectVisits: clone(S.sectVisits || {}), // 산문 출입 허락 (구버전 세이브에는 없음)
     weather: clone(ensureWeather()), // 날씨 상태 (구버전 세이브에는 없음)
+    magyo: clone(S.magyo || emptyMagyoState()), // 마교 서열전 상태 (구버전 세이브에는 없음)
   };
 }
 
@@ -262,6 +279,8 @@ export function applySaveData(data) {
     WORLD_LOCATIONS.map((l) => l.id));
   // 날씨: 구버전/깨진 값은 비워 두고 현재 기후로 새로 굴린다 (ensureWeather)
   S.weather = sanitizeWeather(data.weather);
+  // 마교 서열: 구버전은 신입 서열부터, 깨진 값은 걸러 낸다
+  S.magyo = sanitizeMagyoState(data.magyo);
   S.duel = null;
   S.locationId = data.locationId;
   return {

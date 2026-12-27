@@ -871,7 +871,7 @@ export const HUB_PREVIEW_DROP_RADIUS = 235; // 이보다 멀어지면 프리뷰 
  * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
  */
 export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
-  hangzhou: 148, luoyang: 118, kaifeng: 118,
+  hangzhou: 148, luoyang: 118, kaifeng: 118, xian: 118,
   // 문파 거점 확장 (2026-12-27, spec-review 19번): 산 아래 마을+산길+산문+
   // 외곽+핵심 구역 128x166m. 마을 외곽에서 전환해 산문으로 걸어 오른다.
   shaolin: 88, wudang: 88, huashan: 88, emei: 88, kunlun: 88,
