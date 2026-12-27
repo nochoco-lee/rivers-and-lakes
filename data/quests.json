@@ -742,8 +742,8 @@
    ],
    "reward": {
     "goldRange": [
-     30,
-     55
+     40,
+     70
     ],
     "standing": 6,
     "gratitude": 10,
@@ -808,8 +808,8 @@
    ],
    "reward": {
     "goldRange": [
-     25,
-     45
+     35,
+     55
     ],
     "standing": 4,
     "gratitude": 10,
@@ -2461,6 +2461,276 @@
     "hubKinds": [
      "border"
     ]
+   }
+  },
+  {
+   "id": "front_jeongpa_defense",
+   "scope": "hub",
+   "source": "sect",
+   "titles": [
+    "접경 방어선",
+    "황사진을 지켜라"
+   ],
+   "descs": [
+    "마교 정찰대가 시장 밖까지 다가왔다. 방어선을 도와 그들을 물리쳐 주시오.",
+    "전선이 기울고 있소. 습격대를 꺾어야 시장이 버티오."
+   ],
+   "giver": {
+    "jobs": [
+     "patrol"
+    ],
+    "roles": [
+     "hero"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "defeat_spawn_hub",
+     "text": "{foe}을(를) 물리쳐라",
+     "count": [
+      2,
+      3
+     ],
+     "foeNames": [
+      "마교 정찰 교도",
+      "마교 습격 교도"
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     70,
+     120
+    ],
+    "standing": 8,
+    "gratitude": 12,
+    "reason": "접경 방어선을 지킴",
+    "rewardItems": [
+     {
+      "item": "wound_powder",
+      "count": 1,
+      "chance": 0.6
+     }
+    ]
+   },
+   "chance": 0.55,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubIds": [
+     "magyo_outpost",
+     "border_market"
+    ],
+    "hubFactions": [
+     "jeongpa",
+     "neutral"
+    ],
+    "playerFactions": [
+     "jeongpa",
+     "nangin"
+    ],
+    "minStanding": 0,
+    "frontMax": 20
+   }
+  },
+  {
+   "id": "front_magyo_raid",
+   "scope": "hub",
+   "source": "magyo",
+   "titles": [
+    "접경 보급로 습격",
+    "정파 순찰을 꺾어라"
+   ],
+   "descs": [
+    "정파 순찰이 보급로를 지키고 있다. 그들을 꺾어 접경의 숨통을 끊어라.",
+    "교의 전선을 밀 때다. 순찰대를 습격하고 돌아와 보고하라."
+   ],
+   "giver": {
+    "roles": [
+     "martial"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "defeat_spawn_hub",
+     "text": "{foe}을(를) 물리쳐라",
+     "count": [
+      2,
+      3
+     ],
+     "foeNames": [
+      "곤륜 순찰 제자",
+      "무림맹 순찰 무인"
+     ]
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     70,
+     120
+    ],
+    "standing": -6,
+    "credit": 5,
+    "gratitude": 12,
+    "reason": "접경 보급로를 습격함",
+    "rewardItems": [
+     {
+      "item": "wound_powder",
+      "count": 1,
+      "chance": 0.6
+     }
+    ]
+   },
+   "chance": 0.55,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubIds": [
+     "magyo_outpost",
+     "border_market"
+    ],
+    "hubFactions": [
+     "magyo",
+     "neutral"
+    ],
+    "playerFactions": [
+     "magyo"
+    ],
+    "frontMin": -20
+   }
+  },
+  {
+   "id": "front_smuggle",
+   "scope": "hub",
+   "source": "border",
+   "titles": [
+    "접경 밀수 보급",
+    "밤길 짐 운반"
+   ],
+   "descs": [
+    "순찰의 눈을 피해 짐을 역참 쪽으로 넘겨 주시오. 값은 후하게 치르겠소.",
+    "보급이 아쉬운 때요. 이 짐만 닿으면 장터가 산다오. 묻지 말고 옮겨 주시오."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant",
+     "informant"
+    ],
+    "roles": [
+     "sapa"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 밀수 짐을 넘겨라",
+     "target": {
+      "jobs": [
+       "station_keeper",
+       "porter"
+      ]
+     },
+     "doneText": "{target}: “짐은 받았다. 본 적 없는 거요.”"
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     80,
+     140
+    ],
+    "credit": 4,
+    "gratitude": 8,
+    "reason": "접경 밀수 보급을 운반함"
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "openable": true,
+   "conditions": {
+    "hubIds": [
+     "magyo_outpost",
+     "border_market"
+    ],
+    "playerFactions": [
+     "sapa",
+     "nangin"
+    ],
+    "minCredit": 10,
+    "supplyMax": 75
+   }
+  },
+  {
+   "id": "front_broker",
+   "scope": "hub",
+   "source": "border",
+   "titles": [
+    "양쪽 거래 중개",
+    "접경 장터 살리기"
+   ],
+   "descs": [
+    "정파도 마교도 서로 얼굴을 못 보니 거래가 끊겼소. 중간에서 말을 전해 장터를 살려 주시오.",
+    "양쪽 상인의 조건을 맞춰 주시오. 신용 있는 사람만 할 수 있는 일이오."
+   ],
+   "giver": {
+    "jobs": [
+     "merchant"
+    ]
+   },
+   "stages": [
+    {
+     "kind": "talk_target",
+     "text": "{target}에게 거래 조건을 전하라",
+     "target": {
+      "jobs": [
+       "merchant",
+       "innkeeper"
+      ]
+     },
+     "doneText": "{target}: “그 조건이면 거래를 다시 트겠소.”"
+    },
+    {
+     "kind": "talk_giver",
+     "text": "{giver}에게 보고하라"
+    }
+   ],
+   "reward": {
+    "goldRange": [
+     60,
+     110
+    ],
+    "credit": 8,
+    "gratitude": 10,
+    "reason": "양쪽 거래를 중개함",
+    "rewardItems": [
+     {
+      "item": "jerky",
+      "count": 1,
+      "chance": 0.5
+     }
+    ]
+   },
+   "chance": 0.5,
+   "cooldownDays": 3,
+   "conditions": {
+    "hubIds": [
+     "magyo_outpost",
+     "border_market"
+    ],
+    "playerFactions": [
+     "sapa",
+     "nangin"
+    ],
+    "minCredit": 20,
+    "supplyMax": 80
    }
   }
  ]

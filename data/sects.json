@@ -338,8 +338,8 @@
    "sectId": "kunlun",
    "hubId": "kunlun",
    "standing": 30,
-   "credit": 12,
-   "gold": 30,
+   "credit": 16,
+   "gold": 60,
    "startArts": [
     "kunlun_snow_sword"
    ],
@@ -402,7 +402,7 @@
    "hubId": "diancang",
    "standing": 28,
    "credit": 10,
-   "gold": 30,
+   "gold": 50,
    "startArts": [
     "diancang_leaf_sword"
    ],
@@ -423,7 +423,7 @@
    "hubId": "gaebang",
    "standing": 26,
    "credit": 18,
-   "gold": 15,
+   "gold": 30,
    "startArts": [
     "gaebang_bamboo_staff"
    ],
@@ -604,7 +604,7 @@
    "hubId": "hangzhou",
    "standing": 15,
    "credit": 20,
-   "gold": 60,
+   "gold": 90,
    "startArts": [],
    "startItems": {
     "dried_ration": 1
@@ -625,7 +625,7 @@
    "hubId": "inn_village",
    "standing": 15,
    "credit": 20,
-   "gold": 45,
+   "gold": 75,
    "startArts": [],
    "startItems": {
     "dried_ration": 2
@@ -646,7 +646,7 @@
    "hubId": "luoyang",
    "standing": 15,
    "credit": 22,
-   "gold": 55,
+   "gold": 85,
    "startArts": [],
    "startItems": {},
    "pros": "중원 중심 도시 · 소림·개방과 가까워 입문 길 열림",
@@ -665,7 +665,7 @@
    "hubId": "suzhou",
    "standing": 15,
    "credit": 20,
-   "gold": 55,
+   "gold": 80,
    "startArts": [],
    "startItems": {
     "silk_bolt": 1
