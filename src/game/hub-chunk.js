@@ -1,17 +1,17 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271447";
-import { M, S } from "./state.js?v=202612271447";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271447";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271447";
-import { makeNpc } from "./characters.js?v=202612271447";
-import { buildLocationScene } from "./hub-layout.js?v=202612271447";
-import { locationById } from "./map.js?v=202612271447";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271447";
-import { updateHud } from "./ui.js?v=202612271447";
-import { makeTraceMarker } from "./systems.js?v=202612271447";
-import { spawnQuestEntities } from "./quests.js?v=202612271447";
-import { resetSectAlert } from "./hostility.js?v=202612271447";
+import { hubLayoutOf } from "./data.js?v=202612271527";
+import { M, S } from "./state.js?v=202612271527";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271527";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271527";
+import { makeNpc } from "./characters.js?v=202612271527";
+import { buildLocationScene } from "./hub-layout.js?v=202612271527";
+import { locationById } from "./map.js?v=202612271527";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271527";
+import { updateHud } from "./ui.js?v=202612271527";
+import { makeTraceMarker } from "./systems.js?v=202612271527";
+import { spawnQuestEntities } from "./quests.js?v=202612271527";
+import { resetSectAlert } from "./hostility.js?v=202612271527";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -224,7 +224,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
     if (p.pos.y > 20) p.pos.y = 0; // 지붕 플랫폼 오인 방지 (스폰 지점은 지면/테라스)
   }
   hubPreviews.clear(); // 프리뷰는 야외 청크와 함께 dispose됐다
-  p.vy = 0; p.meditating = false;
+  p.vy = 0; p.airPeakY = null; p.meditating = false;
   M.compassLastAt = -1e9; // 거점 전환 직후 나침반이 옛 거점 기준으로 남지 않게
   lanternLight.position.set(p.pos.x, p.pos.y + 3, p.pos.z - 2);
   alleyLight.position.set(id === "inn_village" ? 15 : p.pos.x, 3, id === "inn_village" ? 7 : p.pos.z);

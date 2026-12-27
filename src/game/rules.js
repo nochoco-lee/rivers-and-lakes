@@ -1,7 +1,7 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271447";
-import { hubLayoutOf } from "./data.js?v=202612271447";
+import { S } from "./state.js?v=202612271527";
+import { hubLayoutOf } from "./data.js?v=202612271527";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;

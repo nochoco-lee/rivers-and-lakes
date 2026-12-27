@@ -1,24 +1,26 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271447";
-import { M, S } from "./state.js?v=202612271447";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271447";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271447";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271447";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271447";
-import { $ } from "./dom.js?v=202612271447";
-import { toast, updateHud } from "./ui.js?v=202612271447";
-import { camPitch, camYaw } from "./input.js?v=202612271447";
-import { step } from "./sim.js?v=202612271447";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271447";
-import { restoreWilderness } from "./wilderness.js?v=202612271447";
-import { locationById } from "./map.js?v=202612271447";
-import { refreshMartialStats } from "./martial.js?v=202612271447";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271447";
-import { groundHeight, waterAt } from "./physics.js?v=202612271447";
-import { terrainAtWorld } from "./data.js?v=202612271447";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271447";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271447";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271527";
+import { M, S } from "./state.js?v=202612271527";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271527";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271527";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271527";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271527";
+import { $ } from "./dom.js?v=202612271527";
+import { toast, updateHud } from "./ui.js?v=202612271527";
+import { camPitch, camYaw } from "./input.js?v=202612271527";
+import { step } from "./sim.js?v=202612271527";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271527";
+import { restoreWilderness } from "./wilderness.js?v=202612271527";
+import { locationById } from "./map.js?v=202612271527";
+import { refreshMartialStats } from "./martial.js?v=202612271527";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271527";
+import { groundHeight, waterAt } from "./physics.js?v=202612271527";
+import { terrainAtWorld } from "./data.js?v=202612271527";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271527";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271527";
+import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271527";
+import { updateWeatherFx } from "./weather-fx.js?v=202612271527";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -50,7 +52,15 @@ export function updateSky() {
   const horizon = lerpHex(A[2], B[2], t, new THREE.Color());
   const fog = lerpHex(A[3], B[3], t, new THREE.Color());
   if (S.fogTint) fog.lerp(_skyB.setHex(S.fogTint), 0.55); // 남만 독안개/북해 설무
-  const sunInt = A[4] + (B[4] - A[4]) * t;
+  // 날씨 (docs/weather.md): 하늘 회색 혼합·안개 틴트·태양 감쇠
+  const wx = currentWeatherEffects();
+  const grey = wx.skyGrey * (1 - (A[7] + (B[7] - A[7]) * t) * 0.45);
+  if (grey > 0.01) {
+    top.lerp(_skyB.setHex(0x5e6c7c), grey * 0.75);
+    horizon.lerp(_skyB.setHex(0x9aa8b4), grey * 0.7);
+  }
+  if (wx.fogTint) fog.lerp(_skyB.setHex(wx.fogTint), 0.45 + wx.skyGrey * 0.3);
+  const sunInt = (A[4] + (B[4] - A[4]) * t) * wx.sunFactor;
   const night = A[7] + (B[7] - A[7]) * t;
   nightFactor = night;
   dawnDuskFactor = Math.max(0, 1 - Math.abs(night - 0.5) * 2.4) * (sunInt > 0.3 ? 1 : 0.4);
@@ -61,8 +71,9 @@ export function updateSky() {
   scene.background.copy(horizon);
   scene.fog.color.copy(fog);
   // 기존 코드가 scene.fog.far로 시야를 정한다 → 지수 밀도로 환산
-  scene.fog.density = 0.52 / Math.max(40, scene.fog.far || 190); // 먼 거리만 녹게 (뿌연 화면 방지)
-  renderer.toneMappingExposure = A[6] + (B[6] - A[6]) * t;
+  // 날씨 시야: 안개·폭우일수록 밀도가 올라 먼 풍경이 먼저 사라진다
+  scene.fog.density = 0.52 / Math.max(40, scene.fog.far || 190) * wx.fogDensityFactor;
+  renderer.toneMappingExposure = (A[6] + (B[6] - A[6]) * t) * (1 - wx.skyGrey * 0.07);
   // 태양 궤도: 새벽 동쪽 낮게 → 정오 높게 → 황혼 서쪽 낮게. 밤에는 달빛으로 전환
   const dayT = Math.min(1, Math.max(0, (h - 5.8) / 13.2));
   const ang = dayT * Math.PI;
@@ -84,8 +95,9 @@ export function updateSky() {
   bounce.target.position.set(pp.x, pp.y, pp.z);
   bounce.color.copy(horizon);
   bounce.intensity = 0.16 + sunInt * 0.22; // 림 라이트
-  lanternLight.intensity = night * 1.1;
-  alleyLight.intensity = night * 1.0;
+  // 비 오는 밤 객잔 등롱: 궂은 날일수록 등불이 더 따뜻하게 번진다
+  lanternLight.intensity = night * 1.1 * wx.lanternFactor;
+  alleyLight.intensity = night * 1.0 * wx.lanternFactor;
 }
 
 // ---------- 렌더 동기화 ----------
@@ -120,8 +132,13 @@ export function syncMeshes(dt = 1 / 60) {
     animatePerson(n.mesh, dt, { downed: n.downed, swinging: n.swingT > 0 });
     if (n.swingT > 0) n.mesh.armR.rotation.x = -2.2 * Math.sin(n.swingT / 0.3 * Math.PI);
   }
-  updateLanterns(p.pos, nightFactor, S.tick);
-  updateEffects(dt, p.pos, nightFactor, dawnDuskFactor);
+  const wx = currentWeatherEffects();
+  updateLanterns(p.pos, Math.min(1.35, nightFactor * wx.lanternFactor), S.tick);
+  // 안개 날씨에는 땅안개 스프라이트도 짙어진다 (scene.js 미수정, 입력만 조정)
+  const mistBoost = currentWeather().kind === "fog" ? 0.95
+    : wx.precip === "rain" ? 0.35 : 0;
+  updateEffects(dt, p.pos, nightFactor, Math.max(dawnDuskFactor, mistBoost));
+  updateWeatherFx(dt, p.pos, wx, nightFactor, lastSheltered);
   playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
   // 3인칭 카메라 궤도
   const dist = 9.5, target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
@@ -140,7 +157,7 @@ export function syncMeshes(dt = 1 / 60) {
 // 장소·구역·시설·시간대·주변 인구로 환경음 믹스를 정한다. 컨텍스트는
 // 첫 입력 뒤에만 생기고(registerAudioUnlock), 그전에는 무음이다.
 registerAudioUnlock();
-let audioFrame = 0, prevAudioPlace = null;
+let audioFrame = 0, prevAudioPlace = null, lastSheltered = false;
 function updateAudioPlace() {
   if (++audioFrame % 12 !== 0 && prevAudioPlace) return; // 약 0.2초마다
   const p = S.player;
@@ -151,6 +168,7 @@ function updateAudioPlace() {
     p.pos.y < b.baseY + 2.6);
   const facility = building ? building.facility : null;
   const roadsideInn = !!S.wilderness && insideRoadsideInn();
+  lastSheltered = !!facility || roadsideInn; // 실내에서는 날씨 파티클을 끈다
   const clock = clockOf(S.gameMin);
   let npcNear = 0;
   for (const n of S.npcs)
@@ -167,6 +185,8 @@ function updateAudioPlace() {
     hour: clock.hour + clock.minute / 60,
     npcNear,
     elevation: p.pos.y,
+    weatherKind: currentWeather().kind, // 빗소리·천둥 레이어 (docs/weather.md)
+    weatherIntensity: currentWeather().intensity,
   });
   // 진입 큐: 객잔 문 풍경 / 문파 본거지 종
   const place = `${S.wilderness ? "wild" : S.locationId}|${facility || ""}|${roadsideInn ? "roadside" : ""}`;
@@ -284,6 +304,7 @@ const FACTION_CHOICES = [
   ["nangin", "낭인 (독자 노선)", "시작 도시를 고른다. 규율도 보호도 없다. 문파 입문은 나중에 스스로 연다."],
 ];
 export function startNewGame(originId) {
+  resetWeather(); // 새 강호의 첫 하늘은 출신 거점 기후로 다시 굴린다
   const origin = applyOrigin(originId);
   if (!origin) return false;
   refreshMartialStats(); // 시작 무공 영구 수치 반영

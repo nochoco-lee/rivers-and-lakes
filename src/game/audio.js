@@ -7,7 +7,7 @@
 
 // ---------- 코어 미러 (src/core/audio.ts와 같은 규칙) ----------
 export const AUDIO_LAYERS = [
-  "wind", "water", "market", "inn", "nightlife", "birds", "crickets",
+  "wind", "water", "market", "inn", "nightlife", "birds", "crickets", "rain",
 ];
 export const MASTER_VOLUME_CAP = 0.45;
 export const DEFAULT_AUDIO_VOLUME = 0.8;
@@ -43,7 +43,7 @@ export function dayFactor(hour) {
   return 0;
 }
 export function ambientMixFor(input = {}) {
-  const mix = { wind: 0, water: 0, market: 0, inn: 0, nightlife: 0, birds: 0, crickets: 0 };
+  const mix = { wind: 0, water: 0, market: 0, inn: 0, nightlife: 0, birds: 0, crickets: 0, rain: 0 };
   const hour = typeof input.hour === "number" && Number.isFinite(input.hour)
     ? input.hour : 12;
   const day = dayFactor(hour);
@@ -110,6 +110,26 @@ export function ambientMixFor(input = {}) {
   mix.crickets = nature * night * 0.8 *
     (terrain === "snow" || terrain === "desert" ? 0.15 : 1);
 
+  // 날씨 (docs/weather.md, 코어 미러): 빗소리 레이어 + 바깥 소리 감쇠.
+  const wk = input.weatherKind || null;
+  const wi = clamp01(typeof input.weatherIntensity === "number" &&
+    Number.isFinite(input.weatherIntensity) ? input.weatherIntensity : 0.7);
+  if (wk === "rain" || wk === "storm") {
+    const base = wk === "storm" ? 0.95 : 0.5 + wi * 0.4;
+    const roofed = indoor || !!input.insideRoadsideInn;
+    mix.rain = roofed ? base * 0.48 : base;
+    mix.wind = clamp01(mix.wind + (wk === "storm" ? 0.35 : 0.1) * wi * (indoor ? 0.3 : 1));
+    mix.market *= wk === "storm" ? 0.3 : 0.55;
+    mix.nightlife *= indoor ? 1 : 0.6;
+    mix.birds *= 0.12; mix.crickets *= 0.25;
+    if (mix.inn > 0) mix.inn = clamp01(mix.inn * 1.18);
+  } else if (wk === "snow" || wk === "dust") {
+    mix.wind = clamp01(mix.wind + (wk === "dust" ? 0.45 : 0.28) * wi * (indoor ? 0.25 : 1));
+    mix.birds *= 0.2; mix.crickets *= 0.1; mix.market *= 0.6;
+  } else if (wk === "fog") {
+    mix.birds *= 0.45; mix.market *= 0.8;
+  }
+
   for (const layer of AUDIO_LAYERS) mix[layer] = clamp01(mix[layer]);
   return mix;
 }
@@ -122,7 +142,7 @@ export function dominantLayer(mix) {
 export const AUDIO_SFX = [
   "swing", "hit", "hurt", "dash", "leap", "land", "footstep", "hoof",
   "tableBreak", "throwHit", "coin", "questComplete", "sectBell", "innDoor",
-  "rankUp", "uiClick",
+  "rankUp", "uiClick", "thunder",
 ];
 export const SFX_SPECS = {
   swing:        { durationSec: 0.16, gain: 0.35, cooldownMs: 120 },
@@ -141,6 +161,7 @@ export const SFX_SPECS = {
   innDoor:      { durationSec: 0.5,  gain: 0.5,  cooldownMs: 800 },
   rankUp:       { durationSec: 1.1,  gain: 0.6,  cooldownMs: 800 },
   uiClick:      { durationSec: 0.06, gain: 0.25, cooldownMs: 60 },
+  thunder:      { durationSec: 2.2,  gain: 0.75, cooldownMs: 4000 },
 };
 export const sfxSpec = (name) => SFX_SPECS[name] || null;
 export function footstepIntervalSec(speedMps, mounted = false) {
@@ -158,7 +179,7 @@ let currentMix = ambientMixFor({});
 let currentInput = {};
 let activeVoices = 0;
 const lastSfxAt = new Map();
-const nextEventAt = { birds: 0, crickets: 0, inn: 0, nightlife: 0, market: 0 };
+const nextEventAt = { birds: 0, crickets: 0, inn: 0, nightlife: 0, market: 0, thunder: 0 };
 let lastMixAppliedAt = -1e9;
 let footstepAcc = 0;
 const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -220,6 +241,7 @@ const LAYER_NOISE = {
   market:    { type: "bandpass", freq: 650, q: 0.4, scale: 0.13, lfoHz: 0.21, lfoDepth: 120, amHz: 3.1 },
   inn:       { type: "bandpass", freq: 520, q: 0.4, scale: 0.11, lfoHz: 0.17, lfoDepth: 90,  amHz: 2.2 },
   nightlife: { type: "bandpass", freq: 760, q: 0.4, scale: 0.1,  lfoHz: 0.19, lfoDepth: 110, amHz: 1.7 },
+  rain:      { type: "highpass", freq: 1150, q: 0.4, scale: 0.17, lfoHz: 0.09, lfoDepth: 220, amHz: 0 },
 };
 function buildGraph() {
   master = ctx.createGain();
@@ -339,6 +361,11 @@ export function updateAudioScene(input = {}) {
   }
   if (due("market", currentMix.market, 1600, 4200)) {
     if (Math.random() < 0.3) cupClink("market"); else woodBlock("market");
+  }
+  // 폭우의 천둥: 7~20초 간격으로 멀리서 울린다 (실내에서는 작게)
+  if (currentInput.weatherKind === "storm" && t >= nextEventAt.thunder) {
+    nextEventAt.thunder = t + 7000 + Math.random() * 13000;
+    playSfx("thunder", currentInput.facility ? 0.55 : 1);
   }
   return { ...currentMix };
 }
@@ -490,6 +517,12 @@ export function playSfx(name, intensity = 1) {
       break;
     case "uiClick":
       tone({ freq: 880, dur: 0.06, gain: g * 0.4 });
+      break;
+    case "thunder": // 낮은 노이즈가 길게 굴러간다
+      noiseBurst({ freq: 220, freqEnd: 55, dur: 2.1, gain: g * 0.8 });
+      noiseBurst({ type: "bandpass", freq: 480, freqEnd: 140, q: 0.8,
+        dur: 0.7, gain: g * 0.35, delay: 0.06 });
+      tone({ freq: 52, freqEnd: 36, dur: 1.8, gain: g * 0.4 });
       break;
     default:
       return false;

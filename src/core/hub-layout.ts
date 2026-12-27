@@ -241,6 +241,15 @@ export function validateHubLayouts(data: unknown, knownHubIds?: string[]): strin
         if (b && (rx < b.minX - 2 || rx > b.maxX + 2 || rz < b.minZ - 2 || rz > b.maxZ + 2))
           errors.push(`${at}: npc ${npc.id} 동선이 bounds 밖에 있다`);
     }
+    // 문파 출입 등급 구역 (sect-access.ts): 핵심/외곽이 있으면 마을·산길과
+    // 산문지기(guard)가 함께 있어야 허락 절차가 성립한다.
+    const zoneKinds = new Set((layout.zones || []).map((z) => z.kind));
+    if (zoneKinds.has("sect_core") || zoneKinds.has("sect_outer")) {
+      for (const k of ["sect_village", "sect_path", "sect_outer", "sect_core"])
+        if (!zoneKinds.has(k)) errors.push(`${at}: 문파 구역 ${k}가 없다`);
+      if (!(layout.npcs || []).some((n) => n.job === "guard"))
+        errors.push(`${at}: 산문지기(job guard)가 없다`);
+    }
     if ((layout as { quests?: unknown }).quests)
       errors.push(`${at}: quests는 레이아웃이 아니라 data/quests.json 풀에 둔다`);
     if (b && layout.travelPoint &&

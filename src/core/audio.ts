@@ -12,6 +12,7 @@ export const AUDIO_LAYERS = [
   "nightlife", // 홍등가: 기루 현악·북·웃음 섞인 웅성거림
   "birds",     // 새벽·낮 새소리
   "crickets",  // 밤 풀벌레
+  "rain",      // 빗소리 (실내에서는 지붕 빗소리, docs/weather.md)
 ] as const;
 export type AudioLayer = typeof AUDIO_LAYERS[number];
 export type AmbientMix = Record<AudioLayer, number>;
@@ -72,6 +73,10 @@ export interface AudioSceneInput {
   npcNear?: number;
   /** 고도(m). 높을수록 바람이 세진다. */
   elevation?: number;
+  /** 날씨 종류 (core/weather.ts WeatherKind). 비/폭우면 빗소리 레이어. */
+  weatherKind?: string | null;
+  /** 날씨 세기 0.3~1. */
+  weatherIntensity?: number;
 }
 
 const DAY_KEYS: Array<[number, number]> = [
@@ -88,7 +93,7 @@ export function dayFactor(hour: number): number {
 }
 
 const emptyMix = (): AmbientMix => ({
-  wind: 0, water: 0, market: 0, inn: 0, nightlife: 0, birds: 0, crickets: 0,
+  wind: 0, water: 0, market: 0, inn: 0, nightlife: 0, birds: 0, crickets: 0, rain: 0,
 });
 
 /**
@@ -169,6 +174,28 @@ export function ambientMixFor(input: AudioSceneInput = {}): AmbientMix {
   mix.crickets = nature * night * 0.8 *
     (terrain === "snow" || terrain === "desert" ? 0.15 : 1);
 
+  // 날씨 (docs/weather.md): 비/폭우는 빗소리가 주인공이 되고 바깥 소리가
+  // 잦아든다. 실내에서는 지붕 빗소리로 줄고 객잔 웅성거림이 오히려 커진다
+  // (비를 피해 사람들이 모인다). 눈·황사는 바람이 세지고 새·풀벌레가 멎는다.
+  const wk = input.weatherKind || null;
+  const wi = clamp01(typeof input.weatherIntensity === "number" &&
+    Number.isFinite(input.weatherIntensity) ? input.weatherIntensity : 0.7);
+  if (wk === "rain" || wk === "storm") {
+    const base = wk === "storm" ? 0.95 : 0.5 + wi * 0.4;
+    const roofed = indoor || !!input.insideRoadsideInn;
+    mix.rain = roofed ? base * 0.48 : base;
+    mix.wind = clamp01(mix.wind + (wk === "storm" ? 0.35 : 0.1) * wi * (indoor ? 0.3 : 1));
+    mix.market *= wk === "storm" ? 0.3 : 0.55;
+    mix.nightlife *= indoor ? 1 : 0.6;
+    mix.birds *= 0.12; mix.crickets *= 0.25;
+    if (mix.inn > 0) mix.inn = clamp01(mix.inn * 1.18);
+  } else if (wk === "snow" || wk === "dust") {
+    mix.wind = clamp01(mix.wind + (wk === "dust" ? 0.45 : 0.28) * wi * (indoor ? 0.25 : 1));
+    mix.birds *= 0.2; mix.crickets *= 0.1; mix.market *= 0.6;
+  } else if (wk === "fog") {
+    mix.birds *= 0.45; mix.market *= 0.8;
+  }
+
   for (const layer of AUDIO_LAYERS) mix[layer] = clamp01(mix[layer]);
   return mix;
 }
@@ -185,7 +212,7 @@ export function dominantLayer(mix: AmbientMix): AudioLayer | "quiet" {
 export const AUDIO_SFX = [
   "swing", "hit", "hurt", "dash", "leap", "land", "footstep", "hoof",
   "tableBreak", "throwHit", "coin", "questComplete", "sectBell", "innDoor",
-  "rankUp", "uiClick",
+  "rankUp", "uiClick", "thunder",
 ] as const;
 export type AudioSfx = typeof AUDIO_SFX[number];
 
@@ -208,6 +235,7 @@ export const SFX_SPECS: Record<AudioSfx, SfxSpec> = {
   innDoor:      { durationSec: 0.5,  gain: 0.5,  cooldownMs: 800 },
   rankUp:       { durationSec: 1.1,  gain: 0.6,  cooldownMs: 800 },
   uiClick:      { durationSec: 0.06, gain: 0.25, cooldownMs: 60 },
+  thunder:      { durationSec: 2.2,  gain: 0.75, cooldownMs: 4000 },
 };
 export const sfxSpec = (name: string): SfxSpec | null =>
   (SFX_SPECS as Record<string, SfxSpec>)[name] || null;

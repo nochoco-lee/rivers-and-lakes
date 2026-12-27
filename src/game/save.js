@@ -3,12 +3,15 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271447";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271447";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271447";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271447";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271447";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271447";
+import { S } from "./state.js?v=202612271527";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271527";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271527";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271527";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271527";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271527";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612271527";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271527";
+import { WORLD_LOCATIONS } from "./data.js?v=202612271527";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -101,6 +104,25 @@ export function validateGameSave(data) {
         errors.push("audio.volume이 숫자가 아니다");
     }
   }
+  if (data.sectVisits !== undefined) {
+    if (!isObj(data.sectVisits)) errors.push("sectVisits가 객체가 아니다");
+    else for (const [hubId, v] of Object.entries(data.sectVisits)) {
+      if (!isObj(v)) { errors.push(`sectVisits.${hubId}가 객체가 아니다`); continue; }
+      if (typeof v.purpose !== "string")
+        errors.push(`sectVisits.${hubId}.purpose가 올바르지 않다`);
+      if (!isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
+        errors.push(`sectVisits.${hubId} 시각이 숫자가 아니다`);
+    }
+  }
+  if (data.weather !== undefined && data.weather !== null) {
+    if (!isObj(data.weather)) errors.push("weather가 객체가 아니다");
+    else {
+      if (typeof data.weather.kind !== "string")
+        errors.push("weather.kind가 문자열이 아니다");
+      for (const k of ["intensity", "sinceGameMin", "untilGameMin", "seed"])
+        if (!isNum(data.weather[k])) errors.push(`weather.${k}가 숫자가 아니다`);
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -170,11 +192,13 @@ export function collectSaveData() {
     sectGrudges: clone(S.sectGrudges),
     factionGrudges: clone(S.factionGrudges),
     inventory: clone(S.inventory || {}),
-    martial: clone(S.martial || { learned: {}, focus: null, teacherCd: {} }),
+    martial: clone(S.martial || { learned: {}, focus: null, teacherCd: {}, permissions: [] }),
     affiliation: clone(S.affiliation || emptyAffiliation()),
     roadsideInns: clone(S.roadsideInns || {}),
     roadsideErrand: clone(S.roadsideErrand),
     audio: getAudioSettings(), // 음소거·볼륨 (구버전 세이브에는 없음)
+    sectVisits: clone(S.sectVisits || {}), // 산문 출입 허락 (구버전 세이브에는 없음)
+    weather: clone(ensureWeather()), // 날씨 상태 (구버전 세이브에는 없음)
   };
 }
 
@@ -233,6 +257,11 @@ export function applySaveData(data) {
   S.roadsideErrand = sanitizeRoadsideErrand(data.roadsideErrand);
   // 소리 설정: 구버전 세이브면 지금 설정을 유지하고, 있으면 정리해 적용한다
   if (data.audio !== undefined) setAudioSettings(data.audio);
+  // 산문 출입 허락: 구버전은 없음, 깨진 허락·모르는 거점은 걸러 낸다
+  S.sectVisits = sanitizeSectVisits(data.sectVisits,
+    WORLD_LOCATIONS.map((l) => l.id));
+  // 날씨: 구버전/깨진 값은 비워 두고 현재 기후로 새로 굴린다 (ensureWeather)
+  S.weather = sanitizeWeather(data.weather);
   S.duel = null;
   S.locationId = data.locationId;
   return {

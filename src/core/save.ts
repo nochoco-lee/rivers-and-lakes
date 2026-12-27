@@ -72,6 +72,10 @@ export interface GameSaveData {
   roadsideErrand?: unknown;
   /** 소리 설정 {muted, volume} (core/audio.ts). 구버전에는 없을 수 있다. */
   audio?: unknown;
+  /** 산문 출입 허락 hubId->permit (core/sect-access.ts). 구버전에는 없을 수 있다. */
+  sectVisits?: unknown;
+  /** 날씨 상태 (core/weather.ts WeatherState). 구버전에는 없을 수 있다. */
+  weather?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -176,6 +180,29 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push("audio.muted가 불리언이 아니다");
       if (a.volume !== undefined && !isNum(a.volume))
         errors.push("audio.volume이 숫자가 아니다");
+    }
+  }
+  // 산문 출입 허락은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 허락은 적용 시점에 걸러 낸다 (sect-access sanitizeSectVisits).
+  if (data.sectVisits !== undefined) {
+    if (!isObj(data.sectVisits)) errors.push("sectVisits가 객체가 아니다");
+    else for (const [hubId, v] of Object.entries(data.sectVisits)) {
+      if (!isObj(v)) { errors.push(`sectVisits.${hubId}가 객체가 아니다`); continue; }
+      if (typeof v.purpose !== "string")
+        errors.push(`sectVisits.${hubId}.purpose가 올바르지 않다`);
+      if (!isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
+        errors.push(`sectVisits.${hubId} 시각이 숫자가 아니다`);
+    }
+  }
+  // 날씨는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (weather sanitizeWeather).
+  if (data.weather !== undefined && data.weather !== null) {
+    if (!isObj(data.weather)) errors.push("weather가 객체가 아니다");
+    else {
+      const w = data.weather as Record<string, unknown>;
+      if (typeof w.kind !== "string") errors.push("weather.kind가 문자열이 아니다");
+      for (const k of ["intensity", "sinceGameMin", "untilGameMin", "seed"])
+        if (!isNum(w[k])) errors.push(`weather.${k}가 숫자가 아니다`);
     }
   }
   return { ok: errors.length === 0, errors };

@@ -1,16 +1,17 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612271447";
-import { locationById } from "./map.js?v=202612271447";
-import { makeNpc } from "./characters.js?v=202612271447";
-import { groundHeight } from "./physics.js?v=202612271447";
-import { moveNpcToward } from "./pathfinding.js?v=202612271447";
-import { toast } from "./ui.js?v=202612271447";
-import { addLedger } from "./systems.js?v=202612271447";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271447";
-import { zoneKindAt } from "./rules.js?v=202612271447";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271447";
+import { S } from "./state.js?v=202612271527";
+import { locationById } from "./map.js?v=202612271527";
+import { makeNpc } from "./characters.js?v=202612271527";
+import { groundHeight } from "./physics.js?v=202612271527";
+import { moveNpcToward } from "./pathfinding.js?v=202612271527";
+import { toast } from "./ui.js?v=202612271527";
+import { addLedger } from "./systems.js?v=202612271527";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271527";
+import { zoneKindAt } from "./rules.js?v=202612271527";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271527";
+import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612271527";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -131,16 +132,28 @@ export function spawnElder(loc) {
   return elder;
 }
 
-/** 현재 거점의 기본 경계 단계 (원한·소문·소속 반영). */
-export function currentBaseStage(loc) {
+/** 현재 거점의 기본 경계 단계 (원한·소문·소속·출입 등급 반영). */
+export function currentBaseStage(loc, access = currentSectAccess(loc)) {
   const p = S.player;
-  return baseAlertStage({
+  let stage = baseAlertStage({
     playerFaction: S.faction, hubFaction: loc.faction, hubKind: loc.kind,
     standing: p.standing, credit: p.credit, disguised: p.disguised,
     sectGrudge: S.sectGrudges[loc.id] || 0,
     alliedGrudge: S.factionGrudges[loc.faction] || 0,
     knownCriminal: S.npcs.some((n) => n.memories.length > 0) || !!S.accusation,
   });
+  // 출입 등급 구역이 있는 문파 거점: 산 아래 마을·산길(공개)에서는 소속만으로
+  // 경계하지 않는다 (원수 진영·원한은 기존 규칙 유지). 허락받은 손님도 평온.
+  if (access && stage < 3 && (S.sectGrudges[loc.id] || 0) < 25) {
+    if (access.tier === "public" && access.decision.relation !== "blood_enemy") {
+      const allied = S.factionGrudges[loc.faction] || 0;
+      const cap = allied >= 60 ? 2 : allied >= 25 || p.standing <= -55 ? 1 : 0;
+      stage = Math.min(stage, cap);
+    }
+    else if (!access.violation && access.tier === "guest" && !access.isMember)
+      stage = 0;
+  }
+  return stage;
 }
 
 /**
@@ -327,12 +340,47 @@ export function updateSectAlert(dt) {
   for (const k of Object.keys(S.factionGrudges))
     S.factionGrudges[k] = Math.max(0, S.factionGrudges[k] - decay);
 
-  const base = currentBaseStage(loc);
-  if (!a.welcomed && base === 0 && isHomeGround(loc.kind) && isOwnFaction(S.faction, loc.faction)) {
+  const access = currentSectAccess(loc);
+  const base = currentBaseStage(loc, access);
+  // 산문 허락 안내: 허락 없이 산길에서 산문에 가까워지면 한 번 알린다.
+  if (access && !access.isMember && !access.hasPermit && !a.gateHinted &&
+      access.zone && access.zone.kind === "sect_path") {
+    const guard = S.npcs.find((n) => n.job === "guard" && n.active && !n.dead);
+    if (guard && guard.pos.distanceTo(p.pos) < 20) {
+      a.gateHinted = true;
+      toast(`🚪 산문 앞이다. ${guard.name}에게 용무를 밝히고 허락을 받아야 ` +
+        `객전·연무장에 들어갈 수 있다 (핵심 구역은 소속원만)`, 5200);
+    }
+  }
+  // 무단 진입: 허락 없이 외곽/핵심 구역에 있으면 경고 → 유예 후 적대.
+  // 허용 구역으로 물러나면 경계로 가라앉는다 (원한·원수 적대는 기존 규칙).
+  const accessViolation = !!(access && access.violation && base < 3);
+  if (accessViolation) {
+    a.accessT = (a.accessT || 0) + dt;
+    const expired = access.permit && !access.hasPermit;
+    const reason = expired
+      ? "허락 시간이 지났소. 산문 밖으로 물러나시오!"
+      : access.tier === "core"
+        ? "핵심 구역은 본문 제자만 들어오오. 당장 물러나시오!"
+        : "허락 없이 산문을 넘었소. 물러나 산문지기에게 허락을 받으시오!";
+    const stage = intrusionStage({ tier: access.tier, allowed: false,
+      secondsInside: a.accessT });
+    if (stage === 3) { if (a.stage < 3) setStage(loc, 3); }
+    else if (a.stage !== 2) setStage(loc, 2, reason); // 위장 등으로 적대에서 경고로 가라앉음
+    else if (!a.accessWarned) { a.accessWarned = true; toast(`⚠ ${reason}`, 4200); }
+  }
+  if (!accessViolation && a.accessT) { a.accessT = 0; a.accessWarned = false; }
+  // 무단 진입 경고를 받고 허용 구역으로 물러나면 경계로 가라앉는다.
+  if (access && !access.violation && a.stage === 2 && base < 2) {
+    setStage(loc, 1); toast("물러나자 경계가 조금 풀렸다… 산문에서 허락을 받자", 3200);
+  }
+  if (!a.welcomed && base === 0 && isHomeGround(loc.kind) &&
+      (access ? access.isMember : isOwnFaction(S.faction, loc.faction))) {
     a.welcomed = true;
     toast(`🏯 ${loc.name}에 돌아왔다. 제자들이 예를 갖춘다.`, 3200);
   }
-  if (a.stage < base) setStage(loc, base);
+  if (accessViolation) { /* 위 무단 진입 판정이 단계를 정한다 */ }
+  else if (a.stage < base) setStage(loc, base);
   else if (a.stage === 2) {
     a.warnT += dt;
     const next = warningEscalation({
@@ -349,7 +397,7 @@ export function updateSectAlert(dt) {
     const members = sectMembers();
     const nearest = members.length
       ? Math.min(...members.map((n) => n.pos.distanceTo(p.pos))) : Infinity;
-    if (base < 3 && (nearest > 42 || p.pos.y > 3.2 || p.disguised)) {
+    if (base < 3 && (nearest > 42 || (!access && p.pos.y > 3.2) || p.disguised)) {
       a.calmT = (a.calmT || 0) + dt;
       if (a.calmT > 5) {
         a.calmT = 0;
@@ -422,8 +470,11 @@ export function updateSectAlert(dt) {
           crimeSeverity: a.stage === 2 ? 0.45 : 0.15, witnessed: true,
           escapeChance: 0.4, grudge: S.sectGrudges[loc.id] || 0,
         });
-        if (decision.action === "attack") { setStage(loc, 3); break; }
-        if (decision.action === "call_help" && !a.elderSpawned && isHomeGround(loc.kind)) {
+        // 무단 진입 경고 중에는 유예 시간(intrusionStage)이 격상을 정한다.
+        // 문지기 판단이 경고를 건너뛰어 바로 공격하게 두지 않는다.
+        if (decision.action === "attack" && !accessViolation) { setStage(loc, 3); break; }
+        if (decision.action === "call_help" && !accessViolation &&
+            !a.elderSpawned && isHomeGround(loc.kind)) {
           a.elderSpawned = true; spawnElder(loc);
         }
         g.guardAction = decision.action;

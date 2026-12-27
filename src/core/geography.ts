@@ -870,7 +870,13 @@ export const HUB_PREVIEW_DROP_RADIUS = 235; // 이보다 멀어지면 프리뷰 
  * bounds가 220m급 이상인 도시는 중심 30m 도착으로는 성벽 밖에서 걸어 들어올 수 없어
  * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
  */
-export const HUB_RADIUS_OVERRIDES: Record<string, number> = { hangzhou: 148, luoyang: 118, kaifeng: 118 };
+export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
+  hangzhou: 148, luoyang: 118, kaifeng: 118,
+  // 문파 거점 확장 (2026-12-27, spec-review 19번): 산 아래 마을+산길+산문+
+  // 외곽+핵심 구역 128x166m. 마을 외곽에서 전환해 산문으로 걸어 오른다.
+  shaolin: 88, wudang: 88, huashan: 88, emei: 88, kunlun: 88,
+  kongtong: 88, qingcheng: 88, diancang: 88,
+};
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
 }
@@ -960,21 +966,25 @@ export function advanceWilderness(state: WorldState, dx: number, dz: number): st
   const origin = state.wildernessOriginId ? hubWorldPos(state.wildernessOriginId) : null;
   const originDist = origin
     ? Math.hypot(origin.x - state.worldPosition.x, origin.z - state.worldPosition.z) : Infinity;
+  // 큰 거점(도시 118m·문파 88m) 도착 반경은 이웃 거점까지 덮을 수 있다.
+  // 반경 안에 든 거점 중 가장 가까운 곳에 도착한다 (낙양으로 가는데 소림
+  // 반경에 먼저 닿았다고 소림에 도착하지 않게). 출발 거점에 더 가까운
+  // 동안은 다른 거점 도착으로 치지 않는다 (나가자마자 이웃 도착 방지).
+  let best: { id: string; dist: number } | null = null;
   for (const h of GEOGRAPHY.hubs) {
-    // 출발 거점도 같은 규칙: 25m 이상 움직인 뒤 반경 안에 다시 닿으면 재입장.
-    // 단 큰 도시(낙양·개봉 118m) 도착 반경이 이웃 거점까지 덮으므로, 출발 거점에
-    // 더 가까운 동안은 다른 거점 도착으로 치지 않는다 (객잔 마을을 나가자마자
-    // 낙양에 도착해 버리는 것 방지).
     const w = worldFromLonLat(h.lon, h.lat);
     const hubDist = Math.hypot(w.x - state.worldPosition.x, w.z - state.worldPosition.z);
     if (h.id !== state.wildernessOriginId && originDist < hubDist) continue;
-    if (hubDist <= hubArrivalRadius(h.id)) {
-      state.inWilderness = false;
-      state.currentLocationId = h.id;
-      state.wildernessOriginId = null;
-      if (!state.visitedLocationIds.includes(h.id)) state.visitedLocationIds.push(h.id);
-      return h.id;
-    }
+    if (hubDist <= hubArrivalRadius(h.id) && (!best || hubDist < best.dist))
+      best = { id: h.id, dist: hubDist };
+  }
+  if (best) {
+    state.inWilderness = false;
+    state.currentLocationId = best.id;
+    state.wildernessOriginId = null;
+    if (!state.visitedLocationIds.includes(best.id))
+      state.visitedLocationIds.push(best.id);
+    return best.id;
   }
   return null;
 }
