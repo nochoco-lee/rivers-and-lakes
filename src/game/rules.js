@@ -1,11 +1,15 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271109";
-import { hubLayoutOf } from "./data.js?v=202612271109";
+import { S } from "./state.js?v=202612271120";
+import { hubLayoutOf } from "./data.js?v=202612271120";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
-export const LIGHTNESS_COST = 25, LIGHTNESS_REGEN = 5; // 내공 계열이라 회복은 더디다 (코어 동일)
+// 경공 = 대시/질주 (코어 lightness.ts 미러). 도약은 별도 동작.
+export const LIGHTNESS_REGEN = 5; // 내공 계열이라 회복은 더디다
+export const DASH_SPEED = 16, DASH_DURATION = 0.45, DASH_COST = 18, DASH_COOLDOWN = 0.25;
+export const LEAP_VEL = 9.5, DASH_LEAP_VEL = 11.5, WALL_KICK_VEL = 10, WALL_KICK_COST = 8;
+export const WATER_RUN_MIN_SPEED = 9;
 export const GAME_MIN_PER_DAY = 1440;
 export const INVESTIGATION_DAYS = { TABLE_BROKEN: [3, 4], THEFT: [4, 7], ASSAULT: [6, 10], KILLING: [10, 14] };
 export const EVIDENCE_BASE_DAYS = { TABLE_BROKEN: 3, THEFT: 5, ASSAULT: 7, KILLING: 10 };
@@ -22,7 +26,7 @@ export function clockOf(gameMin) { // 코어 time.ts clockOf 미러
 }
 export const fmtClock = (gm) => { const c = clockOf(gm);
   return `${c.day}일차 ${String(c.hour).padStart(2, "0")}:${String(c.minute).padStart(2, "0")} ${c.phase}`; };
-export const GRAVITY = 18, JUMP_VEL = 12;
+export const GRAVITY = 18;
 export const WITNESS_RANGE = 12, DISGUISE_FACTOR = 0.4;
 export const HEAT_THRESHOLDS = [10, 40, 100];
 export const CRIME_HEAT = { TABLE_BROKEN: 8, THEFT: 15, ASSAULT: 30, KILLING: 80 };

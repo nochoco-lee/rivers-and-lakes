@@ -1,17 +1,17 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, JUMP_VEL, LIGHTNESS_COST, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271109";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271109";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271109";
-import { groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271109";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271109";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271109";
-import { $ } from "./dom.js?v=202612271109";
-import { toast } from "./ui.js?v=202612271109";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271109";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271109";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271109";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271109";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271120";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271120";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271120";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271120";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271120";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271120";
+import { $ } from "./dom.js?v=202612271120";
+import { toast } from "./ui.js?v=202612271120";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271120";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271120";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271120";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271120";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -35,14 +35,49 @@ export function hurtPlayer(amount) { // 피격 중앙 처리: 운기 중이면 �
   p.hp -= dmg; p.hurtT = 0.3;
   if (p.hp <= 0) downPlayer();
 }
-export function tryJump() {
-  S.player.meditating = false;
+// 경공 = 전방 대시/질주 (점프가 아니다). 방향은 이동 입력이 있으면 그쪽, 없으면 바라보는 쪽.
+// 급경사는 대시로 오르고, 물 위는 대시 속도를 유지하는 동안 수면을 밟는다 (sim.js).
+export function tryDash(dirX, dirZ) {
   const p = S.player;
+  p.meditating = false;
+  if (p.downed || S.horse.mounted) return false;
+  if (p.dashT > 0 || p.dashCooldownT > 0) return false;
+  if (p.energy < DASH_COST) { toast("경공 에너지가 부족하다"); return false; }
+  let dx = dirX, dz = dirZ;
+  if (!dx && !dz) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); }
+  const len = Math.hypot(dx, dz) || 1;
+  p.energy -= DASH_COST;
+  p.dashT = DASH_DURATION;
+  p.dashDirX = dx / len; p.dashDirZ = dz / len;
+  p.dashCooldownT = DASH_DURATION + DASH_COOLDOWN;
+  p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
+  return true;
+}
+// 도약은 경공과 별도 동작. 대시 중 도약하면 더 높이·멀리 뛰고,
+// 공중에서 벽 가까이 도약하면 벽을 차고 오른다 (벽차기, 에너지 소모).
+export function tryLeap() {
+  const p = S.player;
+  p.meditating = false;
+  if (p.downed || S.horse.mounted) return false;
   const ground = groundHeight(p.pos.x, p.pos.z, p.pos.y);
-  if (p.pos.y > ground + 0.05) return;               // 공중에서는 불가
-  if (p.energy < LIGHTNESS_COST) { toast("경공 에너지가 부족하다"); return; }
-  p.energy -= LIGHTNESS_COST;
-  p.vy = JUMP_VEL;
+  if (p.pos.y <= ground + 0.05) { // 지면 도약
+    p.vy = p.dashT > 0 ? DASH_LEAP_VEL : LEAP_VEL;
+    if (p.airPeakY == null) p.airPeakY = p.pos.y;
+    return true;
+  }
+  // 벽차기: 바라보는 쪽 0.9m 안에 발보다 높은 벽이 있으면 차고 오른다
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+  const px = p.pos.x + fx * 0.9, pz = p.pos.z + fz * 0.9;
+  const wall = colliders.some((c) => px >= c.minX && px <= c.maxX &&
+    pz >= c.minZ && pz <= c.maxZ && c.top > p.pos.y + 0.55);
+  if (!wall) return false;
+  if (p.energy < WALL_KICK_COST) { toast("경공 에너지가 부족하다"); return false; }
+  p.energy -= WALL_KICK_COST;
+  p.vy = WALL_KICK_VEL;
+  // 벽 반대쪽으로 살짝 튕기며 대시 방향을 유지해 벽을 타고 오른다
+  if (p.dashT <= 0) { p.dashT = 0.22; p.dashDirX = fx; p.dashDirZ = fz; }
+  toast("🧱 벽을 차고 올랐다!", 1200);
+  return true;
 }
 export function downNpc(n) { // 행동불능: 죽지 않는다. 확인 사살은 별도 상호작용
   n.downed = true; n.downT = 20; n.fleeT = 0; n.hostileT = 0;

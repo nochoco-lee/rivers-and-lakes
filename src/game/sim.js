@@ -1,18 +1,18 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED } from "./rules.js?v=202612271109";
-import { HORSE_SPEED } from "./data.js?v=202612271109";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271109";
-import { groundHeight, resolveColliders } from "./physics.js?v=202612271109";
-import { spawnBrother } from "./hub-chunk.js?v=202612271109";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271109";
-import { toast } from "./ui.js?v=202612271109";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271109";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271109";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryInteract, tryJump } from "./actions.js?v=202612271109";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271109";
-import { updateQuestReach } from "./quests.js?v=202612271109";
-import { updateSectAlert } from "./hostility.js?v=202612271109";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271120";
+import { HORSE_SPEED } from "./data.js?v=202612271120";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271120";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271120";
+import { spawnBrother } from "./hub-chunk.js?v=202612271120";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271120";
+import { toast } from "./ui.js?v=202612271120";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271120";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271120";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271120";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271120";
+import { updateQuestReach } from "./quests.js?v=202612271120";
+import { updateSectAlert } from "./hostility.js?v=202612271120";
 
 export function step(dt) {
   const p = S.player;
@@ -37,19 +37,68 @@ export function step(dt) {
   }
   const len = Math.hypot(ix, iz);
   if (len > 0.12) p.meditating = false; // 움직이면 운기 중단
+  // 이동 방향 (카메라 기준). 경공 대시 방향 결정에도 쓴다.
+  let moveWx = 0, moveWz = 0;
   if (len > 0.12) {
     const s = Math.min(1, len);
     ix = ix / len * s; iz = iz / len * s;
-    // 카메라 전방(-Z 기준 camYaw) 좌표계로 변환
     const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
-    const wx = ix * cos + iz * sin, wz = -ix * sin + iz * cos;
-    const spd = (S.horse.mounted ? HORSE_SPEED : MOVE_SPEED) * (p.injuryT > 0 ? 0.6 : 1);
-    const dx = wx * spd * dt, dz = wz * spd * dt;
-    p.pos.x += dx;
-    p.pos.z += dz;
-    p.yaw = Math.atan2(wx, wz);
-    if (S.wilderness) updateWilderness(dx, dz); // 월드 좌표·게임 시간·사건·도착
+    moveWx = ix * cos + iz * sin; moveWz = -ix * sin + iz * cos;
   }
+  // 행동 명령: 경공 대시(Space)와 도약(Shift)은 별도 동작이다.
+  if (input.dash) { tryDash(moveWx, moveWz); input.dash = false; }
+  if (input.leap) { tryLeap(); input.leap = false; }
+  if (input.attack) { tryAttack(); input.attack = false; }
+  if (input.interact) { tryInteract(); input.interact = false; }
+  if (input.disguise) { toggleDisguise(); input.disguise = false; }
+  if (input.meditate) { toggleMeditation(); input.meditate = false; }
+
+  const groundedBefore = p.pos.y <= groundHeight(p.pos.x, p.pos.z, p.pos.y) + 0.05 && p.vy <= 0;
+  const dashing = p.dashT > 0 && !p.downed;
+  let totalDx = 0, totalDz = 0;
+  const applyMove = (dx, dz, lightness) => {
+    // 경사 판정: 급경사(35° 초과)는 걸어 오를 수 없고 등고선으로 미끄러진다.
+    // 경공 대시/공중에서는 급경사도 오른다.
+    const adj = adjustMoveForSlope(p.pos, dx, dz, lightness);
+    p.pos.x += adj.dx; p.pos.z += adj.dz;
+    totalDx += adj.dx; totalDz += adj.dz;
+    return adj;
+  };
+  if (dashing) {
+    // 경공 대시: 고정 방향으로 빠르게 미끄러진다. 오르막에서는 조금 느려지지만
+    // 급경사도 오르고, 거친 노면 영향도 받지 않는다.
+    const t = terrainAt(p.pos.x, p.pos.z, p.pos.y);
+    const uphill = t.gx * p.dashDirX + t.gz * p.dashDirZ;
+    const spd = DASH_SPEED * (uphill > 0 ? 1 / (1 + uphill * 0.55) : 1);
+    applyMove(p.dashDirX * spd * dt, p.dashDirZ * spd * dt, true);
+    p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
+    p.dashT = Math.max(0, p.dashT - dt);
+  } else if (len > 0.12) {
+    // 도보/승마: 경사·거친 노면(길 밖 바위·수풀)이 속도를 깎는다.
+    const t = terrainAt(p.pos.x, p.pos.z, p.pos.y);
+    const mlen = Math.hypot(moveWx, moveWz) || 1;
+    const uphill = (t.gx * moveWx + t.gz * moveWz) / mlen;
+    const wading = !S.horse.mounted && waterAt(p.pos.x, p.pos.z) ? 0.45 : 1; // 물속에서는 느리다
+    const spd = (S.horse.mounted ? HORSE_SPEED : MOVE_SPEED) *
+      (p.injuryT > 0 ? 0.6 : 1) * slopeSpeedFactor(uphill, t.rough && !S.horse.mounted) * wading;
+    applyMove(moveWx * spd * dt, moveWz * spd * dt, !groundedBefore);
+    p.yaw = Math.atan2(moveWx, moveWz);
+  }
+  if (p.dashCooldownT > 0) p.dashCooldownT = Math.max(0, p.dashCooldownT - dt);
+  // 급비탈 미끄러짐: 서 있을 수 없는 경사에서는 아래로 미끄러진다 (대시 중 제외).
+  if (groundedBefore && !dashing && !S.horse.mounted && !p.downed) {
+    const sv = slideVelocityAt(p.pos.x, p.pos.z, p.pos.y);
+    if (sv.vx || sv.vz) {
+      applyMove(sv.vx * dt, sv.vz * dt, true);
+      p.pos.y = groundHeight(p.pos.x, p.pos.z, p.pos.y + 0.55);
+      if ((p.slideToastT || 0) <= 0) {
+        toast("⛰ 급비탈이라 미끄러진다! 산길로 가거나 경공으로 오르자", 2200);
+        p.slideToastT = 4;
+      }
+    }
+  }
+  if (p.slideToastT > 0) p.slideToastT -= dt;
+  if (S.wilderness && (totalDx || totalDz)) updateWilderness(totalDx, totalDz);
   if (!S.wilderness) {
     // 거점 경계를 걸어 나가면 야외로 전환 (산 정상 등 높은 곳에서는 불가: 산을 내려와야 한다)
     // 주의: 이탈 임계값을 두면 안 된다. 도보 한 틱 이동량(5.5/30≈0.183m)이
@@ -65,20 +114,17 @@ export function step(dt) {
       p.pos.z = Math.max(b.minZ, Math.min(b.maxZ, p.pos.z));
     }
   }
-  resolveColliders(p.pos, 0.42, p.pos.y);
+  resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) });
 
-  // 행동 명령 소비
-  if (input.jump) { tryJump(); input.jump = false; }
-  if (input.attack) { tryAttack(); input.attack = false; }
-  if (input.interact) { tryInteract(); input.interact = false; }
-  if (input.disguise) { toggleDisguise(); input.disguise = false; }
-  if (input.meditate) { toggleMeditation(); input.meditate = false; }
-
-  // 중력/지면 (지붕·담장·탁자 윗면 포함) + 낙하 피해
-  // 계단 없이 절벽에서 떨어지면 대가를 치른다: 5m 초과부터 피해, 11m 이상은 행동불능.
-  // 경공 점프(정점 약 4m) 착지는 무피해.
+  // 중력/지면 (지붕·담장·탁자 윗면 포함) + 낙하 피해.
+  // 절벽 아래 평지에 떨어지면 큰 피해, 비탈에 착지하면 미끄러지며 충격이 줄어든다.
+  // 물 위 달리기: 경공 대시 속도를 유지하는 동안 수면을 밟고 달린다.
   const prevY = p.pos.y;
-  const ground = groundHeight(p.pos.x, p.pos.z, prevY);
+  const water = waterAt(p.pos.x, p.pos.z);
+  const onWater = water && dashing && DASH_SPEED >= WATER_RUN_MIN_SPEED &&
+    p.pos.y <= water.surfaceY + 0.6;
+  let ground = groundHeight(p.pos.x, p.pos.z, prevY);
+  if (onWater) ground = Math.max(ground, water.surfaceY);
   if (p.pos.y > ground || p.vy > 0) {
     if (p.airPeakY == null) p.airPeakY = p.pos.y;
     p.airPeakY = Math.max(p.airPeakY, p.pos.y);
@@ -87,22 +133,28 @@ export function step(dt) {
     // 착지 판정은 이동 전 발 높이 기준 지면으로 한다. 이동 후 높이로 재면
     // 빠른 낙하에서 한 틱에 플랫폼 윗면 아래 0.55m 넘게 파고들어
     // groundHeight가 그 플랫폼을 제외해 테라스를 뚫고 땅속까지 떨어진다.
-    const g2 = groundHeight(p.pos.x, p.pos.z, prevY);
+    let g2 = groundHeight(p.pos.x, p.pos.z, prevY);
+    if (onWater) g2 = Math.max(g2, water.surfaceY);
     if (p.vy <= 0 && prevY >= g2 - 0.55 && p.pos.y <= g2) {
       const drop = (p.airPeakY ?? p.pos.y) - g2;
+      const landing = terrainAt(p.pos.x, p.pos.z, g2 + 0.55);
+      const out = fallOutcome(drop, onWater ? 0 : landing.grade);
       p.pos.y = g2; p.vy = 0; p.airPeakY = null;
-      if (drop >= 11 && !p.downed) {
+      if (out.downed && !p.downed) {
         p.hp = 0; toast(`💥 ${Math.round(drop)}m 아래로 떨어졌다! 중상으로 행동불능…`, 4000);
         downPlayer();
-      } else if (drop > 5 && !p.downed) {
-        const dmg = Math.round((drop - 5) * 10);
-        p.hp -= dmg; p.hurtT = 0.3;
-        toast(`💥 ${Math.round(drop)}m 낙하! 체력 -${dmg}`, 3200);
+      } else if (out.damage > 0 && !p.downed) {
+        p.hp -= out.damage; p.hurtT = 0.3;
+        toast(out.slid
+          ? `⛰ 비탈을 미끄러져 내려왔다. 체력 -${out.damage}`
+          : `💥 ${Math.round(drop)}m 낙하! 체력 -${out.damage}`, 3200);
         if (p.hp <= 0) downPlayer();
+      } else if (out.slid && drop > 3 && !p.downed) {
+        toast("⛰ 비탈을 미끄러져 무사히 내려왔다", 1800);
       }
     } else if (p.pos.y < 0) { p.pos.y = 0; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망
   } else { p.pos.y = ground; p.airPeakY = null; }
-  resolveColliders(p.pos, 0.42, p.pos.y); // 낙하 후에도 벽 안에 남지 않게 한 번 더 해소
+  resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
   if (p.pos.y < 0) p.pos.y = 0;
 
   if (p.meditating && !p.downed) // 운기조식: 체력 아주 빠르게 (내공은 아래 더딘 회복)
@@ -181,7 +233,8 @@ export function step(dt) {
         const d = dest.clone().sub(n.pos); d.y = 0;
         if (d.length() > 0.2) {
           d.normalize();
-          n.pos.addScaledVector(d, speed * npcDt);
+          const adj = adjustMoveForSlope(n.pos, d.x * speed * npcDt, d.z * speed * npcDt);
+          n.pos.x += adj.dx; n.pos.z += adj.dz;
           resolveColliders(n.pos, 0.42, n.pos.y);
           n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
         }
@@ -259,7 +312,8 @@ export function step(dt) {
     } else if (n.fleeT > 0) {
       n.fleeT -= dt;
       const d = n.pos.clone().sub(p.pos); d.y = 0; d.normalize();
-      n.pos.addScaledVector(d, 3.6 * dt);
+      const adj = adjustMoveForSlope(n.pos, d.x * 3.6 * dt, d.z * 3.6 * dt);
+      n.pos.x += adj.dx; n.pos.z += adj.dz;
       resolveColliders(n.pos, 0.42, 0);
       n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
     }

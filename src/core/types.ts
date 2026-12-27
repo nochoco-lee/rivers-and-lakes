@@ -39,6 +39,10 @@ export interface PlayerState {
   drunkUntilGameMin: number;   // 취기 디버프 종료 게임 분 (술)
   horseRented: boolean;        // 역참에서 빌린 말이 있는가
   mounted: boolean;            // 말에 타고 있는가 (이동 속도 2.6배)
+  dashT: number;               // 경공 대시 남은 시간 초 (lightness.ts)
+  dashDirX: number;            // 경공 대시 방향
+  dashDirZ: number;
+  dashCooldownT: number;       // 경공 대시 쿨다운 남은 시간 초
 }
 
 export type CrimeType = "TABLE_BROKEN" | "THEFT" | "ASSAULT" | "KILLING";
@@ -178,7 +182,8 @@ export interface WorldState {
 export type Command =
   | { type: "MOVE"; dirX: number; dirZ: number }        // 정규화된 이동 방향 (월드 기준)
   | { type: "TURN"; yaw: number }
-  | { type: "JUMP_LIGHTNESS" }                          // 경공 도약
+  | { type: "DASH_LIGHTNESS"; dirX: number; dirZ: number } // 경공 대시/질주 (전방 미끄러지듯)
+  | { type: "JUMP" }                                    // 도약 (경공과 별도, 대시 중이면 더 높다)
   | { type: "ATTACK" }
   | { type: "INTERACT"; targetId: string }
   | { type: "COMMIT_CRIME"; crime: CrimeType }          // Phase 1 상호작용이 발행

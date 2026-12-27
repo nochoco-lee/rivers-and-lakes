@@ -13,15 +13,23 @@ test("이동: MOVE 커맨드가 고정 틱만큼 위치를 옮긴다", () => {
   assert.equal(s.tick, 30);
 });
 
-test("경공: 에너지가 소모되고, 부족하면 도약하지 못한다", () => {
+test("경공: 점프가 아니라 전방 대시다 (에너지 소모, 도약은 별도)", () => {
   const s = createWorld();
-  step(s, [{ type: "JUMP_LIGHTNESS" }]);
-  assert.ok(s.player.position.y > 0);
-  assert.ok(s.player.lightnessEnergy < 100);
-  s.player.lightnessEnergy = 10;
-  const y = s.player.position.y;
-  step(s, [{ type: "JUMP_LIGHTNESS" }]);
-  assert.ok(s.player.position.y <= y, "에너지 부족 시 상승 없음");
+  const x0 = s.player.position.x, y0 = s.player.position.y;
+  step(s, [{ type: "DASH_LIGHTNESS", dirX: 1, dirZ: 0 }]);
+  assert.ok(s.player.position.x > x0 + 0.4, `대시로 전진 x=${s.player.position.x}`);
+  assert.equal(s.player.position.y, y0, "대시는 뜨지 않는다");
+  assert.ok(s.player.lightnessEnergy < 100, "에너지 소모");
+  for (let i = 0; i < 20; i++) step(s, []); // 대시 종료+쿨다운 경과
+  assert.ok(s.player.position.x > x0 + 6, `대시 거리 약 7m x=${s.player.position.x}`);
+  // 에너지 부족이면 대시 불가
+  s.player.lightnessEnergy = 10; s.player.dashCooldownT = 0;
+  const x1 = s.player.position.x;
+  step(s, [{ type: "DASH_LIGHTNESS", dirX: 1, dirZ: 0 }]);
+  assert.equal(s.player.position.x, x1, "에너지 부족 시 대시 없음");
+  // 도약은 별도 동작이고 에너지 없이도 뛴다
+  step(s, [{ type: "JUMP" }]);
+  assert.ok(s.player.position.y > y0, "도약으로 뜬다");
 });
 
 test("체력: DAMAGE로 감소하고 0 아래로 내려가지 않는다", () => {
@@ -841,10 +849,15 @@ test("거점 레이아웃 데이터: hub-layouts.json 검증과 3곳 데이터�
   assert.ok(inn.npcs.some((n) => n.role === "bandit"));
   assert.ok(inn.elements.some((e) => e.kind === "inn_building"));
   assert.ok(inn.elements.some((e) => e.kind === "table"));
-  // 화산파: 테라스+경사로가 데이터에 있다
+  // 화산파: 테라스 3단 + 산길/거친 비탈/완충 비탈이 데이터에 있다 (산 지형 개선)
   const hua = hubLayoutById(data, "huashan")!;
-  assert.ok(hua.elements.filter((e) => e.kind === "terrace").length >= 4);
-  assert.ok(hua.elements.filter((e) => e.kind === "ramp").length >= 4);
+  assert.equal(hua.elements.filter((e) => e.kind === "terrace").length, 3);
+  const ramps = hua.elements.filter((e) => e.kind === "ramp");
+  assert.ok(ramps.filter((e) => e.surface === "path").length >= 3, "산길 3단");
+  assert.ok(ramps.filter((e) => e.surface === "rough").length >= 3, "거친 비탈 3단");
+  assert.ok(ramps.filter((e) => e.surface === "slope").length >= 6, "옆면 완충 비탈");
+  for (const r of ramps.filter((e) => e.surface === "path"))
+    assert.ok(Math.abs(r.h1! - r.h0!) / (r.d ?? 9) <= 0.38, "산길은 완만하다");
   // 깨진 데이터는 명시적으로 실패한다
   const broken = JSON.parse(JSON.stringify(data));
   broken.layouts[0].elements.push({ kind: "castle", x: 0, z: 0 });
@@ -1210,4 +1223,76 @@ test("문파 적대: 본거지 목격 살인은 전체 적대+장로, 폭행은 
   assert.equal(assault.stage, 3); assert.equal(assault.elderAppears, false);
   const cityKill = witnessedCrimeReaction("KILLING", "city", false);
   assert.ok(cityKill.stage < 3 && !cityKill.elderAppears);
+});
+
+import { classifyGrade, canClimbGrade, isSlideGrade, slopeSpeedFactor,
+  adjustMoveForSlope, slideVelocity, fallOutcome, MAX_WALK_GRADE, PATH_MAX_GRADE }
+  from "../src/core/terrain.ts";
+import { canDash, startDash, newDashState, leapVelocity, canRunOnWater,
+  DASH_SPEED, LEAP_VEL, DASH_LEAP_VEL } from "../src/core/lightness.ts";
+
+test("산 지형 경사: 산길/거친 비탈/급비탈/절벽 분류와 오르기 판정", () => {
+  assert.equal(classifyGrade(0.33), "path");   // 새 산길 3m/9m
+  assert.equal(classifyGrade(PATH_MAX_GRADE), "path");
+  assert.equal(classifyGrade(0.6), "rough");   // 길 밖 비탈
+  assert.equal(classifyGrade(1.0), "slide");   // 급비탈
+  assert.equal(classifyGrade(2.0), "cliff");
+  assert.ok(canClimbGrade(MAX_WALK_GRADE));
+  assert.ok(!canClimbGrade(1.0), "급경사는 걸어 못 오른다");
+  assert.ok(canClimbGrade(1.0, true), "경공 대시로는 오른다");
+  assert.ok(isSlideGrade(1.0) && !isSlideGrade(0.5));
+  // 거친 노면·오르막은 느리고, 산길 평지는 그대로
+  assert.ok(slopeSpeedFactor(0.33, true) < slopeSpeedFactor(0.33, false));
+  assert.ok(slopeSpeedFactor(0.33, false) < 1);
+  assert.equal(slopeSpeedFactor(0, false), 1);
+});
+
+test("산 지형 경사: 급경사 오르막은 등고선으로 미끄러지고 경공은 통과", () => {
+  // 기울기 (0,-1): 북쪽(-z)으로 갈수록 높아지는 급비탈
+  const blocked = adjustMoveForSlope(0, -1, 0, -1);
+  assert.ok(blocked.blocked && Math.abs(blocked.dz) < 1e-9, "오르막 성분 제거");
+  const contour = adjustMoveForSlope(1, 0, 0, -1);
+  assert.ok(!contour.blocked && contour.dx === 1, "등고선 이동은 허용");
+  const dash = adjustMoveForSlope(0, -1, 0, -1, true);
+  assert.ok(!dash.blocked && dash.dz === -1, "경공 대시는 급경사도 오른다");
+  const sv = slideVelocity(0, -1);
+  assert.ok(sv.vz > 0, "급비탈에서는 아래(+z)로 미끄러진다");
+  assert.equal(slideVelocity(0, -0.33).vz, 0, "산길에서는 미끄러지지 않는다");
+});
+
+test("낙하: 비탈 착지는 미끄러지며 경감, 절벽 아래 평지는 큰 피해", () => {
+  assert.equal(fallOutcome(3, 0).damage, 0);
+  assert.ok(fallOutcome(12, 0).downed, "평지 12m 낙하 행동불능");
+  const slope = fallOutcome(12, 0.8);
+  assert.ok(slope.slid && !slope.downed && slope.damage === 0, "비탈 착지 경감");
+  assert.ok(fallOutcome(9, 0).damage > 0);
+});
+
+test("경공 대시 규칙: 쿨다운·에너지·도약·물 위 달리기", () => {
+  const dash = newDashState();
+  assert.ok(canDash(100, dash));
+  const r = startDash(dash, 100, 3, 4);
+  assert.ok(r.ok && r.energy < 100);
+  assert.ok(Math.abs(Math.hypot(dash.dashDirX, dash.dashDirZ) - 1) < 1e-9, "방향 정규화");
+  assert.ok(!canDash(100, dash), "대시 중/쿨다운 중 재대시 불가");
+  assert.ok(DASH_SPEED > 14.3, "말보다 빠른 순간 질주");
+  assert.ok(leapVelocity(true) === DASH_LEAP_VEL && DASH_LEAP_VEL > LEAP_VEL,
+    "대시 중 도약이 더 높다");
+  assert.ok(canRunOnWater(true, DASH_SPEED));
+  assert.ok(!canRunOnWater(false, DASH_SPEED), "대시 없이 물 위를 달릴 수 없다");
+});
+
+test("A* 길찾기: 급경사는 오르지 못하고 산길로, 거친 비탈은 피한다", () => {
+  // 북쪽 테라스(h6) + 급비탈(x<0, 6m/5m=1.2) + 산길(x 2..6, 3m/9m) + 거친 비탈
+  const platforms = [{ minX: -10, maxX: 10, minZ: -10, maxZ: -5, top: 6.14 }];
+  const colliders = [{ minX: -10, maxX: 10, minZ: -10, maxZ: -5, top: 6.14 }];
+  const ramps = [
+    { minX: -10, maxX: 0, minZ: -5, maxZ: 0, axis: "z" as const, h0: 6.14, h1: 0, kind: "rough" },
+    { minX: 2, maxX: 6, minZ: -5, maxZ: 4, axis: "z" as const, h0: 6.14, h1: 3.14, kind: "path" },
+    { minX: 2, maxX: 6, minZ: 4, maxZ: 13, axis: "z" as const, h0: 3.14, h1: 0, kind: "path" },
+  ];
+  const grid = buildNavGrid(colliders, platforms, ramps, { minX: -10, maxX: 10, minZ: -10, maxZ: 14 });
+  const path = findPath(grid, { x: -5, z: 8 }, { x: -5, z: -8 });
+  assert.ok(path, "산길로 테라스에 오를 수 있어야 한다");
+  assert.ok(path!.some((wp) => wp.x >= 2 && wp.x <= 6), `산길 통과: ${JSON.stringify(path)}`);
 });

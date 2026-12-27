@@ -1,7 +1,7 @@
 // pathfinding.js — 격자 A* 길찾기
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271109";
-import { colliders, groundHeight, platforms, ramps, resolveColliders } from "./physics.js?v=202612271109";
+import { S } from "./state.js?v=202612271120";
+import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, resolveColliders, slopeSpeedFactor, terrainAt } from "./physics.js?v=202612271120";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
 
@@ -11,7 +11,7 @@ import { colliders, groundHeight, platforms, ramps, resolveColliders } from "./p
 // 테라스 절벽은 오르지 못하며 경사로로 올라간다.
 export const NAV_CELL_SIZE = 1, NAV_AGENT_RADIUS = 0.42;
 export const NAV_JUMP_HEIGHT = 1.3, NAV_STEP_HEIGHT = 0.55;
-export const NAV_MAX_STEP_UP = 0.65, NAV_MAX_DROP = 5;
+export const NAV_MAX_STEP_UP = 0.7, NAV_MAX_DROP = 5, NAV_MAX_DROP_GRADE = 0.9;
 export let navGrid = null, navBuiltTick = -1e9, navSceneKey = "";
 export function navGroundYAt(x, z) {
   let g = 0;
@@ -40,7 +40,8 @@ export function buildNavGrid() {
   const height = Math.max(1, Math.floor((b.maxZ - b.minZ) / NAV_CELL_SIZE) + 1);
   const grid = { cellSize: NAV_CELL_SIZE, originX: b.minX, originZ: b.minZ, width, height,
     blocked: new Uint8Array(width * height), jumpable: new Uint8Array(width * height),
-    groundY: new Float32Array(width * height) };
+    groundY: new Float32Array(width * height),
+    rough: new Uint8Array(width * height), path: new Uint8Array(width * height) };
   // 큰 거점(88x84m, 충돌체 수백 개)에서도 빠르게: 셀×충돌체 전수 비교 대신
   // 플랫폼/경사로/충돌체가 덮는 셀 범위만 칠한다.
   const cellRange = (minX, maxX, minZ, maxZ) => ({
@@ -68,6 +69,8 @@ export function buildNavGrid() {
       const h = ramp.h0 + (ramp.h1 - ramp.h0) * Math.min(1, Math.max(0, t));
       const idx = cz * width + cx;
       if (h > grid.groundY[idx]) grid.groundY[idx] = h;
+      if (ramp.kind === "rough") grid.rough[idx] = 1;
+      if ((ramp.kind ?? "path") === "path") { grid.path[idx] = 1; grid.rough[idx] = 0; }
     }
   }
   for (const c of colliders) {
@@ -117,6 +120,10 @@ export function navLineClear(x0, z0, x1, z1, feetY) {
     const idx = cz * grid.width + cx;
     if (grid.blocked[idx] || grid.jumpable[idx]) return false;
   }
+  // 급경사·절벽을 가로지르는 직선은 A*로 산길을 찾게 한다.
+  const gy0 = navGroundYAt(x0, z0), gy1 = navGroundYAt(x1, z1);
+  if (dist > 0.5 && ((gy1 - gy0) / dist > NAV_MAX_STEP_UP ||
+      (gy0 - gy1) / dist > NAV_MAX_DROP_GRADE)) return false;
   return true;
 }
 export function findPathAStar(grid, start, goal) {
@@ -204,10 +211,14 @@ export function findPathAStar(grid, start, goal) {
       const nIdx = nz * width + nx;
       if (closed[nIdx]) continue;
       const dy = grid.groundY[nIdx] - curY;
-      if (dy > NAV_MAX_STEP_UP || dy < -NAV_MAX_DROP) continue;
-      let cost = mult * grid.cellSize;
+      const run = mult * grid.cellSize;
+      if (dy / run > NAV_MAX_STEP_UP || dy < -NAV_MAX_DROP ||
+          -dy / run > NAV_MAX_DROP_GRADE) continue; // 급경사·절벽 금지
+      let cost = run;
       if (grid.jumpable[nIdx]) cost += 2.5;
       if (dy > 0.05) cost += dy * 0.6;
+      if (grid.rough[nIdx]) cost += 2.2; // 길 밖은 피하고 산길로
+      if (grid.path[nIdx]) cost *= 0.82;
       const tentative = gScore[cur] + cost;
       if (tentative < gScore[nIdx]) {
         gScore[nIdx] = tentative;
@@ -279,8 +290,13 @@ export function moveNpcToward(n, tx, tz, speed, dt) {
   }
   const len = Math.hypot(mx, mz);
   if (len > 0.05) {
-    n.pos.x += mx / len * speed * dt;
-    n.pos.z += mz / len * speed * dt;
+    // NPC도 경사·거친 노면 영향을 받는다 (급경사는 오르지 못하고 산길로 돌아간다).
+    const t = terrainAt(n.pos.x, n.pos.z, n.pos.y);
+    const uphill = (t.gx * mx + t.gz * mz) / len;
+    const spd = speed * slopeSpeedFactor(uphill, t.rough);
+    const adj = adjustMoveForSlope(n.pos, mx / len * spd * dt, mz / len * spd * dt,
+      n.jumpT > 0);
+    n.pos.x += adj.dx; n.pos.z += adj.dz;
     resolveColliders(n.pos, NAV_AGENT_RADIUS, n.pos.y + (n.jumpT > 0 ? 1.2 : 0));
     n.mesh.group.rotation.y = Math.atan2(mx, mz);
   }

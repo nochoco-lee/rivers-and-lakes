@@ -1,13 +1,13 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271109";
-import { M, S } from "./state.js?v=202612271109";
-import { box, cyl, label, mat, waterMat } from "./scene.js?v=202612271109";
-import { AssetManager } from "./assets.js?v=202612271109";
-import { addCollider, addPlatform, addRamp, colliders } from "./physics.js?v=202612271109";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271109";
-import { buildInnVillage } from "./hub.js?v=202612271109";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271109";
+import { hubLayoutOf } from "./data.js?v=202612271120";
+import { M, S } from "./state.js?v=202612271120";
+import { box, cyl, label, mat, waterMat } from "./scene.js?v=202612271120";
+import { AssetManager } from "./assets.js?v=202612271120";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders } from "./physics.js?v=202612271120";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271120";
+import { buildInnVillage } from "./hub.js?v=202612271120";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271120";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -192,6 +192,7 @@ export function buildLayoutElement(el, loc) {
     case "canal": { // 운하: 물 평면 + 다리(들) + 배. 다리에서만 건널 수 있게 물에 충돌
       const cw = el.w || 7, cd = el.d || 60;
       groundPlane(cw, cd, 0x4a7a9a, el.x, el.z, 0.04, null); // 운하 물
+      addWaterZone(el.x - cw / 2, el.x + cw / 2, el.z - cd / 2, el.z + cd / 2, 0.06);
       groundPlane(cw - 1.2, cd, 0x5a8ab0, el.x, el.z, 0.06, null);
       const bridges = el.bridges && el.bridges.length ? el.bridges : [el.z - 2];
       // 다리 구간을 빼고 물 충돌을 나눠 등록한다 (다리 위 플랫폼이 건너게 한다)
@@ -200,12 +201,12 @@ export function buildLayoutElement(el, loc) {
       for (const bz of sorted) {
         const segEnd = bz - 1.5;
         if (segEnd > segStart)
-          addCollider(el.x, (segStart + segEnd) / 2, cw, segEnd - segStart, 0.55);
+          addCollider(el.x, (segStart + segEnd) / 2, cw, segEnd - segStart, 0.55, { water: true });
         segStart = bz + 1.5;
       }
       if (el.z + cd / 2 > segStart)
         addCollider(el.x, (segStart + el.z + cd / 2) / 2, cw,
-          el.z + cd / 2 - segStart, 0.55);
+          el.z + cd / 2 - segStart, 0.55, { water: true });
       for (const bz of bridges) {
         // 아치 다리: 상판 + 난간 + 계단 느낌의 양끝 경사
         box(cw + 1.2, 0.3, 3.0, 0xb8a888, el.x, 0.62, bz, M.chunkGroup, "stone");
@@ -219,7 +220,7 @@ export function buildLayoutElement(el, loc) {
           ramp.rotation.z = -sx * 0.32;
           const inner = el.x + sx * (cw / 2 + 0.4), outer = el.x + sx * (cw / 2 + 2.0);
           addRamp(Math.min(inner, outer), Math.max(inner, outer),
-            bz - 1.5, bz + 1.5, "x", sx < 0 ? 0.05 : 0.77, sx < 0 ? 0.77 : 0.05);
+            bz - 1.5, bz + 1.5, "x", sx < 0 ? 0.05 : 0.77, sx < 0 ? 0.77 : 0.05, "path");
         }
       }
       break;
@@ -232,18 +233,26 @@ export function buildLayoutElement(el, loc) {
       addCollider(el.x, el.z, el.w || 34, el.d || 6, h + 0.14);
       break;
     }
-    case "ramp": { // 산길 경사로 + 돌계단
+    case "ramp": { // 산길/비탈 경사로. surface: path(산길)|rough(거친 비탈)|slope(완충 비탈)
       const w = el.w || 4.4, d = el.d || 5, axis = el.axis || "z";
-      if (axis === "z") addRamp(el.x - w / 2, el.x + w / 2, el.z - d / 2, el.z + d / 2, "z", el.h0, el.h1);
-      else addRamp(el.x - w / 2, el.x + w / 2, el.z - d / 2, el.z + d / 2, "x", el.h0, el.h1);
-      const len = Math.hypot(d, el.h0 - el.h1);
-      const slab = box(w, 0.25, len, 0xcbb98a, el.x, (el.h0 + el.h1) / 2 - 0.1, el.z, M.chunkGroup, "stone");
-      slab.rotation.x = Math.atan2(el.h0 - el.h1, d);
-      for (let i = 0; i < 5; i++) {
-        const t = i / 4;
-        box(w - 0.4, 0.18, 0.9, 0xb8a888, el.x,
-          el.h0 + (el.h1 - el.h0) * t + 0.05, el.z - d / 2 + d * t);
-      }
+      const surface = el.surface || "path";
+      if (axis === "z") addRamp(el.x - w / 2, el.x + w / 2, el.z - d / 2, el.z + d / 2, "z", el.h0, el.h1, surface);
+      else addRamp(el.x - w / 2, el.x + w / 2, el.z - d / 2, el.z + d / 2, "x", el.h0, el.h1, surface);
+      const run = axis === "z" ? d : w;
+      const len = Math.hypot(run, el.h0 - el.h1);
+      const color = surface === "path" ? 0xcbb98a : (el.color ?? 0x8a8a90);
+      const slab = axis === "z"
+        ? box(w, 0.25, len, color, el.x, (el.h0 + el.h1) / 2 - 0.08, el.z, M.chunkGroup, "stone")
+        : box(len, 0.25, d, color, el.x, (el.h0 + el.h1) / 2 - 0.08, el.z, M.chunkGroup, "stone");
+      if (axis === "z") slab.rotation.x = Math.atan2(el.h0 - el.h1, d);
+      else slab.rotation.z = Math.atan2(el.h1 - el.h0, w);
+      slab.castShadow = false;
+      if (surface === "path" && axis === "z") // 산길 돌계단
+        for (let i = 0; i < 7; i++) {
+          const t = i / 6;
+          box(w - 0.4, 0.14, 0.85, 0xb8a888, el.x,
+            el.h0 + (el.h1 - el.h0) * t + 0.04, el.z - d / 2 + d * t);
+        }
       break;
     }
     case "arena": { // 연무장 바닥

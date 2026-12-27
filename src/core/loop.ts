@@ -8,12 +8,11 @@ import { gameMinutesPerTick } from "./time.ts";
 import { beginTravel } from "./worldmap.ts";
 import { rentHorse, returnHorse, setMounted, moveSpeed, advanceWilderness } from "./geography.ts";
 import { nextRandom } from "./state.ts";
+import { DASH_SPEED, startDash, leapVelocity } from "./lightness.ts";
 
 export const FIXED_DT = 1 / 30;
 
-const LIGHTNESS_COST = 25;     // 경공 1회 에너지
-// 경공 에너지 회복은 systems.ts LIGHTNESS_REGEN_PER_SEC (내공 계열, 더딤)
-const LIGHTNESS_LIFT = 3;      // 도약 높이 m (Phase 1에서 물리로 교체)
+// 경공 = 대시/질주, 도약은 별도 (lightness.ts). 에너지 회복은 더디다.
 
 /**
  * 고정 틱 상태 전이. 같은 (state, commands)면 항상 같은 결과.
@@ -43,12 +42,22 @@ export function step(state: WorldState, commands: Command[], dt: number = FIXED_
       case "TURN":
         p.yaw = cmd.yaw;
         break;
-      case "JUMP_LIGHTNESS":
+      case "DASH_LIGHTNESS": {
         p.meditating = false;
-        if (p.lightnessEnergy >= LIGHTNESS_COST) {
-          p.lightnessEnergy -= LIGHTNESS_COST;
-          p.position.y += LIGHTNESS_LIFT;
+        const dash = { dashT: p.dashT, dashDirX: p.dashDirX, dashDirZ: p.dashDirZ,
+          dashCooldownT: p.dashCooldownT };
+        const r = startDash(dash, p.lightnessEnergy, cmd.dirX, cmd.dirZ, p.downed, p.mounted);
+        if (r.ok) {
+          p.lightnessEnergy = r.energy;
+          p.dashT = dash.dashT; p.dashDirX = dash.dashDirX; p.dashDirZ = dash.dashDirZ;
+          p.dashCooldownT = dash.dashCooldownT;
         }
+        break;
+      }
+      case "JUMP":
+        p.meditating = false;
+        // 도약은 경공과 별도. 코어 흉내 물리: 대시 중이면 더 높이 뜬다.
+        if (!p.downed) p.position.y += leapVelocity(p.dashT > 0) * 0.22;
         break;
       case "ATTACK":
         p.meditating = false;
@@ -102,6 +111,14 @@ export function step(state: WorldState, commands: Command[], dt: number = FIXED_
         break;
     }
   }
+  // 경공 대시 이동: 고정 방향으로 빠르게 미끄러진다 (급경사 오르기는 게임 물리 몫).
+  if (p.dashT > 0 && !p.downed) {
+    const dx = p.dashDirX * DASH_SPEED * dt, dz = p.dashDirZ * DASH_SPEED * dt;
+    p.position.x += dx; p.position.z += dz;
+    if (state.inWilderness) advanceWilderness(state, dx, dz);
+    p.dashT = Math.max(0, p.dashT - dt);
+  }
+  if (p.dashCooldownT > 0) p.dashCooldownT = Math.max(0, p.dashCooldownT - dt);
   // 중력 흉내: 지면(y=0)으로 복귀. Phase 1에서 충돌/지형 높이로 교체.
   if (p.position.y > 0) p.position.y = Math.max(0, p.position.y - 9.8 * dt);
   // 운기조식: 체력 아주 빠르게, 내공(경공 에너지)은 더디게. 시간 점프 없음.

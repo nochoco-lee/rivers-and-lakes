@@ -45,6 +45,7 @@ export interface HubElement {
   zone?: string;           // 속한 구역 id (zones 참조)
   // ramp 전용
   axis?: "x" | "z"; h0?: number; h1?: number;
+  surface?: "path" | "rough" | "slope"; // 산길|거친 비탈|완충 비탈 (terrain.ts)
   // arena 전용
   ring?: boolean;
   // peak 전용
@@ -189,6 +190,16 @@ export function validateHubLayouts(data: unknown, knownHubIds?: string[]): strin
         errors.push(`${at}: element ${el.kind} 좌표 이상`);
       if (el.kind === "ramp" && (el.h0 === undefined || el.h1 === undefined))
         errors.push(`${at}: ramp에 h0/h1 없음`);
+      if (el.kind === "ramp" && el.surface &&
+          !["path", "rough", "slope"].includes(el.surface))
+        errors.push(`${at}: ramp surface 이상 "${el.surface}"`);
+      // 산길은 완만해야 한다 (경사도 0.38 이하, terrain.ts PATH_MAX_GRADE)
+      if (el.kind === "ramp" && (el.surface ?? "path") === "path" &&
+          el.h0 !== undefined && el.h1 !== undefined) {
+        const run = (el.axis === "x" ? el.w : el.d) ?? 5;
+        if (Math.abs(el.h1 - el.h0) / run > 0.38 + 1e-9)
+          errors.push(`${at}: 산길 경사가 너무 급하다 (${el.x},${el.z})`);
+      }
     }
     for (const prop of layout.props ?? [])
       if (!PROP_KINDS.has(prop.kind)) errors.push(`${at}: 모르는 prop kind "${prop.kind}"`);

@@ -1,11 +1,20 @@
 // physics.js — 충돌체/플랫폼/지면 판정
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271109";
+import { S } from "./state.js?v=202612271120";
 
 // ---------- 충돌/지면 ----------
 // colliders: 벽 등 XZ AABB (top 아래에 있을 때만 막음)
 // platforms: 올라설 수 있는 윗면 (지붕/담장/탁자)
-export const colliders = [], platforms = [], ramps = []; // ramps: 산길 경사로
+export const colliders = [], platforms = [], ramps = []; // ramps: 산길/비탈 경사로
+export const roughZones = []; // 길 밖 바위·수풀 구역 (이동 느려짐)
+export const waterZones = []; // 물 구역 (경공 대시 중 수면 달리기)
+// 경사 규칙 (코어 terrain.ts 미러, 2026-12-27 산 지형 개선)
+export const PATH_MAX_GRADE = 0.38, MAX_WALK_GRADE = 0.7, CLIFF_MIN_GRADE = 1.4;
+export const ROUGH_SPEED_FACTOR = 0.45, SLIDE_SPEED = 4.2;
+export function clearTerrain() {
+  colliders.length = 0; platforms.length = 0; ramps.length = 0;
+  roughZones.length = 0; waterZones.length = 0;
+}
 // 공간 인덱스 (2026-12-27 항주 10배 확장): 충돌체 수천 개를 매번 전수 검사하면
 // 큰 도시에서 틱이 무거워진다. 16m 격자에 등록해 근처 것만 검사한다.
 // 배열이 교체/추가되면 길이·첫 원소 변화로 감지해 다시 만든다.
@@ -54,10 +63,32 @@ function nearPlatforms(x, z) {
   }
   return platIndex.get(Math.floor(x / CELL) + "," + Math.floor(z / CELL)) || [];
 }
-export function addCollider(x, z, w, d, top) { colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top }); }
+export function addCollider(x, z, w, d, top, opts = {}) { colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top, water: !!opts.water }); }
 export function addPlatform(x, z, w, d, top) { platforms.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top }); }
-export function addRamp(minX, maxX, minZ, maxZ, axis, h0, h1) {
-  ramps.push({ minX, maxX, minZ, maxZ, axis, h0, h1 });
+// kind: "path"(산길) | "rough"(거친 비탈) | "slope"(완충 비탈) | "bridge" 등.
+// 거친 비탈은 오를 수 있어도 바위·수풀로 느리고, 산길은 완만하고 빠르다.
+export function addRamp(minX, maxX, minZ, maxZ, axis, h0, h1, kind = "path") {
+  ramps.push({ minX, maxX, minZ, maxZ, axis, h0, h1, kind });
+}
+export function addRoughZone(minX, maxX, minZ, maxZ) {
+  roughZones.push({ minX, maxX, minZ, maxZ });
+}
+export function addWaterZone(minX, maxX, minZ, maxZ, surfaceY = 0.05) {
+  waterZones.push({ minX, maxX, minZ, maxZ, surfaceY });
+}
+export function waterAt(x, z) {
+  for (const w of waterZones)
+    if (x >= w.minX && x <= w.maxX && z >= w.minZ && z <= w.maxZ) return w;
+  return null;
+}
+export function rampHeightAt(r, x, z) {
+  const t = r.axis === "z" ? (z - r.minZ) / Math.max(0.001, r.maxZ - r.minZ)
+                           : (x - r.minX) / Math.max(0.001, r.maxX - r.minX);
+  return r.h0 + (r.h1 - r.h0) * Math.min(1, Math.max(0, t));
+}
+export function rampGradient(r) { // 높이 기울기 벡터 (높아지는 방향, 크기=grade)
+  if (r.axis === "z") return { gx: 0, gz: (r.h1 - r.h0) / Math.max(0.001, r.maxZ - r.minZ) };
+  return { gx: (r.h1 - r.h0) / Math.max(0.001, r.maxX - r.minX), gz: 0 };
 }
 export function groundHeight(x, z, feetY) {
   let g = 0;
@@ -66,17 +97,101 @@ export function groundHeight(x, z, feetY) {
       g = Math.max(g, p.top);
   for (const r of ramps) {
     if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
-    const t = r.axis === "z" ? (z - r.minZ) / (r.maxZ - r.minZ)
-                             : (x - r.minX) / (r.maxX - r.minX);
-    const h = r.h0 + (r.h1 - r.h0) * Math.min(1, Math.max(0, t));
+    const h = rampHeightAt(r, x, z);
     if (h <= feetY + 0.55) g = Math.max(g, h);
   }
   return g;
 }
-export function resolveColliders(pos, radius, feetY) {
+// 지형 표면 높이: 지붕 같은 좁은 플랫폼은 제외하고 테라스·비탈·산길만 본다.
+// 경사 판정(오를 수 있는가)은 이 표면 기준으로 한다.
+export function surfaceHeightAt(x, z) {
+  let g = 0;
+  for (const p of nearPlatforms(x, z)) {
+    if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
+    const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
+    // 테라스처럼 측면 충돌체 윗면과 같은 플랫폼은 지형이다 (지붕은 아니다).
+    const solid = nearColliders(x, z).some((c) => Math.abs(c.top - p.top) < 0.01 &&
+      x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
+    if (p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
+  }
+  for (const r of ramps) {
+    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    g = Math.max(g, rampHeightAt(r, x, z));
+  }
+  return g;
+}
+// 현재 지점 지형: 높이·경사도·기울기·노면 종류. 산길이 거친 비탈과 겹치면 산길 우선.
+export function terrainAt(x, z, feetY = 99) {
+  let best = null;
+  for (const r of ramps) {
+    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    const h = rampHeightAt(r, x, z);
+    if (h > feetY + 0.55) continue;
+    const { gx, gz } = rampGradient(r);
+    const cand = { height: h, grade: Math.hypot(gx, gz), gx, gz,
+      kind: r.kind || "path", rough: r.kind === "rough" };
+    if (!best || cand.height > best.height + 0.02 ||
+        (Math.abs(cand.height - best.height) <= 0.02 && best.rough && !cand.rough))
+      best = cand;
+  }
+  const platH = groundHeight(x, z, feetY);
+  if (!best || platH > best.height + 0.02)
+    best = { height: platH, grade: 0, gx: 0, gz: 0, kind: "flat", rough: false };
+  if (!best.rough && best.kind !== "path")
+    for (const rz of roughZones)
+      if (x >= rz.minX && x <= rz.maxX && z >= rz.minZ && z <= rz.maxZ) {
+        best.rough = true; if (best.kind === "flat") best.kind = "rough";
+        break;
+      }
+  return best;
+}
+export function slopeSpeedFactor(uphillGrade, rough = false) { // 코어 terrain.ts 미러
+  let f = 1;
+  if (uphillGrade > 0) f = 1 / (1 + uphillGrade * 1.35);
+  else if (uphillGrade < -0.08) f = Math.min(1.18, 1 - uphillGrade * 0.35);
+  if (rough) f *= ROUGH_SPEED_FACTOR;
+  return f;
+}
+// 이동 조정: 급경사(grade>0.70) 오르막 성분을 제거해 등고선으로 미끄러뜨린다.
+// 경공 대시/공중(lightness)이면 급경사도 오른다. 절벽(표면 높이 급점프)도 같은 규칙.
+export function adjustMoveForSlope(pos, dx, dz, lightness = false) {
+  const len = Math.hypot(dx, dz);
+  if (lightness || len <= 1e-9) return { dx, dz, blocked: false, grade: 0 };
+  const cur = surfaceHeightAt(pos.x, pos.z);
+  const dest = surfaceHeightAt(pos.x + dx, pos.z + dz);
+  const grade = (dest - cur) / len; // 이동 방향 오르막 경사도
+  if (grade <= MAX_WALK_GRADE) return { dx, dz, blocked: false, grade };
+  // 기울기 방향: 지형 기울기가 있으면 그쪽, 없으면(절벽) 이동 방향 자체가 오르막
+  const t = terrainAt(pos.x, pos.z, pos.y);
+  let ux, uz;
+  if (t.grade > 0.05) { ux = t.gx / t.grade; uz = t.gz / t.grade; }
+  else { ux = dx / len; uz = dz / len; }
+  const uphill = dx * ux + dz * uz;
+  if (uphill <= 0) return { dx, dz, blocked: false, grade };
+  return { dx: dx - uphill * ux, dz: dz - uphill * uz, blocked: true, grade };
+}
+// 급비탈 미끄러짐 속도 (서 있을 수 없는 경사). 경공 대시 중에는 호출하지 않는다.
+export function slideVelocityAt(x, z, feetY) {
+  const t = terrainAt(x, z, feetY);
+  if (t.grade <= MAX_WALK_GRADE || t.grade > CLIFF_MIN_GRADE)
+    return { vx: 0, vz: 0, grade: t.grade };
+  const speed = SLIDE_SPEED * Math.min(1.8, (t.grade - MAX_WALK_GRADE) / 0.35 + 0.55);
+  return { vx: -t.gx / t.grade * speed, vz: -t.gz / t.grade * speed, grade: t.grade };
+}
+// 낙하 판정 (코어 fallOutcome 미러): 비탈 착지는 미끄러지며 충격 경감.
+export function fallOutcome(drop, landingGrade) {
+  const slid = landingGrade > 0.25 && landingGrade <= CLIFF_MIN_GRADE; // 산길 경사(0.33)도 포함
+  const effectiveDrop = slid ? drop * 0.35 : drop;
+  if (effectiveDrop >= 11) return { damage: 0, downed: true, slid, effectiveDrop };
+  if (effectiveDrop > 5)
+    return { damage: Math.round((effectiveDrop - 5) * 10), downed: false, slid, effectiveDrop };
+  return { damage: 0, downed: false, slid, effectiveDrop };
+}
+export function resolveColliders(pos, radius, feetY, opts = {}) {
   // 겹친 충돌체 사이에서 한쪽으로 밀려 다른 쪽에 박히는 끼임을 줄이려 2회 반복
   for (let pass = 0; pass < 2; pass++)
   for (const c of nearColliders(pos.x, pos.z)) {
+    if (opts.skipWater && c.water) continue; // 경공 대시 물 위 달리기
     if (feetY >= c.top - 0.3) continue; // 위에 올라선 상태면 통과
     const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
     const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
@@ -104,13 +219,13 @@ export function spawnSurfaceHeight(x, z) {
   for (const p of nearPlatforms(x, z)) {
     if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
     const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
-    if (p.top <= 1.2 || area >= 300) g = Math.max(g, p.top);
+    const solid = nearColliders(x, z).some((c) => Math.abs(c.top - p.top) < 0.01 &&
+      x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
+    if (p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
     if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
-    const t = r.axis === "z" ? (z - r.minZ) / (r.maxZ - r.minZ)
-                             : (x - r.minX) / (r.maxX - r.minX);
-    g = Math.max(g, r.h0 + (r.h1 - r.h0) * Math.min(1, Math.max(0, t)));
+    g = Math.max(g, rampHeightAt(r, x, z));
   }
   return g;
 }

@@ -1,12 +1,12 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271109";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271109";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271109";
-import { AssetManager } from "./assets.js?v=202612271109";
-import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612271109";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612271109";
-import { inferNpcJob } from "./rules.js?v=202612271109";
+import { M, S } from "./state.js?v=202612271120";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271120";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271120";
+import { AssetManager } from "./assets.js?v=202612271120";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271120";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612271120";
+import { inferNpcJob } from "./rules.js?v=202612271120";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -464,60 +464,97 @@ export function spawnLocNpcs(loc, spots) {
     npc.zone = null;
   });
 }
-// 산악 문파: 정상 전각 → 지그재그 산길(테라스+경사로) → 산문 → 산 아래 길목.
-// 화산파처럼 정상에서 시작하면 산을 내려와야 마을/길에 닿는다.
+// 산악 문파 (2026-12-27 산 지형 개선): 정상 전각 → 지그재그 산길 → 산문 → 산 아래 길목.
+// 예전 테라스 절벽+가파른 계단(3m/5m=31°)을 버리고, 높이 9m를 3단으로 나눠
+// 각 단을 9m 비탈(경사도 0.33, 약 18°)로 잇는다. 비탈 전체는 바위·수풀의 거친
+// 노면이라 느리고, 그 위를 지그재그로 오르는 산길(너비 4.4m)만 완만하고 빠르다.
+// 옆면은 완충 비탈이라 떨어져도 미끄러져 내려올 뿐 절벽 낙사로 죽지 않는다.
+// 급경사(35° 초과)는 걸어 오를 수 없고 경공 대시로만 오른다 (physics.js 경사 판정).
+export const MOUNTAIN_LEVELS = [ // [테라스 중심z, 깊이, 높이]
+  [-23.5, 11, 9], [-6.5, 5, 6], [7.5, 5, 3],
+];
+export const MOUNTAIN_BANDS = [ // [z시작, z끝, 시작높이, 끝높이, 산길 중심x]
+  [-18, -9, 9.14, 6.14, 10], [-4, 5, 6.14, 3.14, -10], [10, 19, 3.14, 0, 10],
+];
 export function buildMountainSect(loc, opts = {}) {
   const [wallC, roofC, leafC] = opts.palette || SECT_PALETTE[loc.id] || [0xe0d8c8, 0x5a6a7a, 0x5a7a4a];
   const rockC = opts.rockColor || 0x8a8a90;
   groundPlane(90, 90, opts.groundColor || 0x6f9a52);
-  // 테라스(높이 12→9→6→3→0)와 경사로
-  const terraces = [ // [중심z, 깊이, 높이]
-    [-22, 12, 12], [-8, 6, 9], [3, 6, 6], [14, 6, 3],
-  ];
-  for (const [cz, d, h] of terraces) {
+  for (const [cz, d, h] of MOUNTAIN_LEVELS) {
     box(34, h, d, rockC, 0, h / 2, cz).castShadow = false;
     box(34, 0.18, d, opts.groundColor || 0x7fae56, 0, h + 0.05, cz).castShadow = false;
     addPlatform(0, cz, 34, d, h + 0.14);
-    // 절벽 측면 충돌: 테라스에서 떨어져도 벽을 통과하지 못한다 (위에서는 통과해 낙하 가능)
-    addCollider(0, cz, 34, d, h + 0.14);
+    addCollider(0, cz, 34, d, h + 0.14); // 측면 충돌 (위에서는 비탈로 내려갈 수 있다)
+    // 옆면 완충 비탈: 테라스 옆으로 떨어져도 미끄러져 내려온다 (절벽 낙사 방지)
+    for (const side of [-1, 1]) {
+      const x0 = side * 17, x1 = side * 27;
+      const hLow = Math.max(0, h - 7);
+      addRamp(Math.min(x0, x1), Math.max(x0, x1), cz - d / 2, cz + d / 2, "x",
+        side < 0 ? hLow + 0.14 : h + 0.14, side < 0 ? h + 0.14 : hLow + 0.14, "slope");
+      const slab = box(10.4, 0.3, d, rockC, side * 22, (h + hLow) / 2, cz);
+      slab.rotation.z = side * Math.atan2(h - hLow, 10);
+      slab.castShadow = false;
+    }
   }
-  const rampDefs = [ // [중심x, z시작, z끝, 시작높이, 끝높이]
-    [10, -16, -11, 12.14, 9.14], [-10, -5, 0, 9.14, 6.14],
-    [10, 6, 11, 6.14, 3.14], [-10, 17, 22, 3.14, 0],
-  ];
-  for (const [rx, z0, z1, h0, h1] of rampDefs) {
-    addRamp(rx - 2.2, rx + 2.2, z0, z1, "z", h0, h1);
-    const len = Math.hypot(z1 - z0, h0 - h1);
-    const slab = box(4.4, 0.25, len, 0xcbb98a, rx, (h0 + h1) / 2 - 0.1, (z0 + z1) / 2);
+  for (const [z0, z1, h0, h1, pathX] of MOUNTAIN_BANDS) {
+    // 비탈 전체: 거친 노면 (바위·수풀, 느림)
+    addRamp(-17, 17, z0, z1, "z", h0, h1, "rough");
+    const bandLen = Math.hypot(z1 - z0, h0 - h1);
+    const band = box(34, 0.3, bandLen, rockC, 0, (h0 + h1) / 2 - 0.12, (z0 + z1) / 2);
+    band.rotation.x = Math.atan2(h0 - h1, z1 - z0);
+    band.castShadow = false;
+    // 산길: 완만하고 빠른 길 (돌 포장 + 낮은 돌계단 + 가장자리 돌)
+    addRamp(pathX - 2.2, pathX + 2.2, z0, z1, "z", h0, h1, "path");
+    const slab = box(4.4, 0.22, bandLen, 0xcbb98a, pathX, (h0 + h1) / 2 - 0.02, (z0 + z1) / 2,
+      M.chunkGroup, "stone");
     slab.rotation.x = Math.atan2(h0 - h1, z1 - z0);
-    for (let i = 0; i < 5; i++) { // 돌계단
-      const t = i / 4;
-      box(4.0, 0.18, 0.9, 0xb8a888, rx, h0 + (h1 - h0) * t + 0.05, z0 + (z1 - z0) * t);
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6;
+      box(4.0, 0.14, 0.85, 0xb8a888, pathX, h0 + (h1 - h0) * t + 0.04, z0 + (z1 - z0) * t);
+    }
+    for (const side of [-1, 1]) // 길 가장자리 돌 (길이 눈에 읽히게)
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4;
+        rockAt(pathX + side * 2.7, z0 + (z1 - z0) * t, h0 + (h1 - h0) * t - 0.25, 0.45, rockC);
+      }
+    // 길 밖 울퉁불퉁: 바위·수풀 산포 (결정적 배치, 산길 구간은 비운다)
+    for (let i = 0; i < 14; i++) {
+      const x = -15 + ((i * 37 + z0 * 13) % 30 + 30) % 30;
+      if (Math.abs(x - pathX) < 3.4) continue;
+      const z = z0 + 0.8 + ((i * 29) % 75) / 75 * (z1 - z0 - 1.6);
+      const y = h0 + (h1 - h0) * (z - z0) / (z1 - z0);
+      if (i % 3 === 0) rockAt(x, z, y - 0.3, 0.7 + (i % 4) * 0.22, rockC);
+      else {
+        const bush = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6),
+          mat(opts.snow ? 0xdce8e4 : leafC));
+        bush.scale.y = 0.62; bush.position.set(x, y + 0.25, z);
+        bush.castShadow = true; M.chunkGroup.add(bush);
+      }
     }
   }
   // 정상 전각 3채 + 연무장
-  building(0, -24.5, 11, 6, 4.2, 12.14, wallC, roofC, loc.name);
-  building(-11, -20, 6, 5, 3.2, 12.14, wallC, roofC, opts.leftHall || "객당");
-  building(11, -20, 6, 5, 3.2, 12.14, wallC, roofC, opts.rightHall || "장서각");
-  box(13, 0.1, 5, 0xcbb98a, 0, 12.2, -17.5, M.chunkGroup, "dirt").castShadow = false; // 연무장
+  building(0, -25, 11, 6, 4.2, 9.14, wallC, roofC, loc.name);
+  building(-11, -20.5, 6, 5, 3.2, 9.14, wallC, roofC, opts.leftHall || "객당");
+  building(11, -20.5, 6, 5, 3.2, 9.14, wallC, roofC, opts.rightHall || "장서각");
+  box(13, 0.1, 4.2, 0xcbb98a, 0, 9.2, -19.6, M.chunkGroup, "dirt").castShadow = false; // 연무장
   if (opts.arena) { // 마교 서열전 연무장
     const ring = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24),
       new THREE.MeshBasicMaterial({ color: 0xd94f3d, transparent: true, opacity: 0.35 }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(0, 12.28, -17.5); M.chunkGroup.add(ring);
+    ring.rotation.x = -Math.PI / 2; ring.position.set(0, 9.28, -19.6); M.chunkGroup.add(ring);
   }
-  gateAt(0, 20, 3.14, loc.name.split(" ").pop(), opts.gateColor);
+  gateAt(0, 20.5, 0, loc.name.split(" ").pop(), opts.gateColor);
   signpostAt(loc.travelPoint.x + 2.5, loc.travelPoint.z, 0);
   // 산세: 양옆 봉우리·바위·소나무
-  for (const [x, z, s] of [[-24, -20, 9], [24, -16, 11], [-25, -2, 7], [25, 6, 8], [-23, 16, 6], [24, 20, 5]]) {
+  for (const [x, z, s] of [[-26, -22, 9], [26, -18, 11], [-27, -2, 7], [27, 6, 8], [-25, 16, 6], [26, 21, 5]]) {
     const peak = new THREE.Mesh(new THREE.ConeGeometry(s, s * 1.9, 7), mat(rockC));
     peak.position.set(x, s * 0.8, z); peak.castShadow = true; M.chunkGroup.add(peak);
   }
   const treeFn = opts.snow ? (x, z, y) => pineAt(x, z, y, true) : (x, z, y) => tree(x, z, y, leafC);
-  treeFn(-14, -17, 12.14); treeFn(14, -17, 12.14); treeFn(-13, -8, 9.14);
-  treeFn(13, 3, 6.14); treeFn(-13, 14, 3.14); treeFn(8, 24, 0); treeFn(-9, 25, 0);
-  rockAt(-6, -11, 9.14, 1.2, rockC); rockAt(6, 0, 6.14, 1, rockC); rockAt(-5, 22, 0, 1.4, rockC);
-  if (opts.lanterns) { lanternAt(-4, -16.5, 12.14); lanternAt(4, -16.5, 12.14); lanternAt(0, 23, 0); }
-  spawnLocNpcs(loc, [[-4, -17.5, 12.14], [5, -18.5, 12.14], [0, 18.5, 3.14]]);
+  treeFn(-14.5, -19, 9.14); treeFn(14.5, -19, 9.14); treeFn(-13, -6.5, 6.14);
+  treeFn(13, 7.5, 3.14); treeFn(-13, 7.5, 3.14); treeFn(8, 24, 0); treeFn(-9, 25, 0);
+  rockAt(-6, -20, 9.14, 1.1, rockC); rockAt(6, -6.5, 6.14, 1, rockC); rockAt(-5, 23, 0, 1.4, rockC);
+  if (opts.lanterns) { lanternAt(-4, -18.6, 9.14); lanternAt(4, -18.6, 9.14); lanternAt(0, 23, 0); }
+  spawnLocNpcs(loc, [[-4, -19.6, 9.14], [5, -20.5, 9.14], [0, 18.8, 0.35]]);
   S.bounds = { minX: -29, maxX: 29, minZ: -29, maxZ: 29 };
 }
 export function buildCity(loc) {
@@ -548,6 +585,7 @@ export function buildCity(loc) {
   }
   if (loc.id === "hangzhou" || loc.id === "suzhou") { // 운하
     groundPlane(7, 60, 0x4a7a9a, 21, 0, 0.04, null); // 운하 물
+    addWaterZone(17.5, 24.5, -30, 30, 0.06);
     box(7, 0.3, 2.4, 0xb8a888, 21, 0.55, -2); addPlatform(21, -2, 7, 2.4, 0.7);
     box(3.2, 0.7, 1.4, 0x7a5230, 21, 0.35, 8); // 배
     cyl(0.06, 0.06, 3.2, 0x5f4630, 21, 2.0, 8);
@@ -577,6 +615,7 @@ export function buildAlleyCity(loc) { // 흑도 뒷골목
 export function buildDock(loc) { // 수로채 나루터
   groundPlane(50, 70, 0x7a9a5e, -12, 0);
   groundPlane(44, 80, 0x3e6a8a, 24, 0, 0.03, null); // 강
+  addWaterZone(2, 46, -40, 40, 0.05);
   box(18, 0.35, 4.5, 0x9a7a52, 6, 0.35, 0); addPlatform(6, 0, 18, 4.5, 0.53); // 부두
   box(14, 0.35, 3.5, 0x9a7a52, 4, 0.35, 10); addPlatform(4, 10, 14, 3.5, 0.53);
   for (const [x, z, ry] of [[16, -6, 0.4], [19, 7, -0.3], [14, 14, 0.9]]) { // 배
@@ -602,8 +641,12 @@ export function buildStockade(loc) { // 녹림 산채
   box(36, 0.18, 18, 0x7fae56, 0, 4.05, -16).castShadow = false;
   addPlatform(0, -16, 36, 18, 4.14);
   addCollider(0, -16, 36, 18, 4.14); // 절벽 측면 충돌
-  addRamp(-3, 3, -7, 1, "z", 4.14, 0);
-  const slab = box(6, 0.25, 9.2, 0xcbb98a, 0, 1.95, -3); slab.rotation.x = Math.atan2(4.14, 8);
+  // 산채 오르막: 완만한 산길(경사도 0.38) + 양옆 거친 비탈 (절벽 낙사 방지)
+  addRamp(-18, 18, -7, 4, "z", 4.14, 0, "rough");
+  const apron = box(36, 0.3, 11.8, 0x8a8a7a, 0, 1.95, -1.5);
+  apron.rotation.x = Math.atan2(4.14, 11); apron.castShadow = false;
+  addRamp(-3, 3, -7, 4, "z", 4.14, 0, "path");
+  const slab = box(6, 0.25, 11.8, 0xcbb98a, 0, 2.02, -1.5); slab.rotation.x = Math.atan2(4.14, 11);
   // 목책
   for (let x = -17; x <= 17; x += 1.7) {
     if (Math.abs(x) > 3.4) cyl(0.14, 0.17, 3.4, 0x6a4f30, x, 4.14 + 1.7, -7.2);

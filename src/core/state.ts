@@ -40,6 +40,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
       drunkUntilGameMin: 0,
       horseRented: false,
       mounted: false,
+      dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0,
     },
     npcs: [
       { id: "innkeeper_01", position: { x: 3, y: 0, z: -2 }, disposition: 20, memories: [], hp: 60, downed: false, dead: false },
@@ -93,6 +94,7 @@ export function deserialize(json: string): WorldState {
   w.player.drunkUntilGameMin ??= 0;
   w.player.horseRented ??= false;
   w.player.mounted ??= false;
+  w.player.dashT ??= 0; w.player.dashDirX ??= 0; w.player.dashDirZ ??= 1; w.player.dashCooldownT ??= 0;
   w.inWilderness ??= false;
   w.worldPosition ??= hubWorldPos(w.currentLocationId) ?? { x: 0, z: 0 };
   w.wildernessOriginId ??= null;

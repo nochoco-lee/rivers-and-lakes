@@ -1,19 +1,19 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271109";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271109";
-import { M, S, checkTitleChange } from "./state.js?v=202612271109";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271109";
-import { texturedMat } from "./textures.js?v=202612271109";
-import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612271109";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271109";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271109";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271109";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271109";
-import { toast, updateHud } from "./ui.js?v=202612271109";
-import { addLedger } from "./systems.js?v=202612271109";
-import { showMenu } from "./actions.js?v=202612271109";
-import { spawnQuestEntities } from "./quests.js?v=202612271109";
+import { clampStanding } from "./rules.js?v=202612271120";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271120";
+import { M, S, checkTitleChange } from "./state.js?v=202612271120";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271120";
+import { texturedMat } from "./textures.js?v=202612271120";
+import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271120";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271120";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271120";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271120";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271120";
+import { toast, updateHud } from "./ui.js?v=202612271120";
+import { addLedger } from "./systems.js?v=202612271120";
+import { showMenu } from "./actions.js?v=202612271120";
+import { spawnQuestEntities } from "./quests.js?v=202612271120";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -349,20 +349,20 @@ export function buildHubPreview(loc) {
       const [wallC, roofC, leafC] = magyo ? [0x4a4048, 0x2a222c, 0x3a4a3e]
         : SECT_PALETTE[loc.id] || [0xe0d8c8, 0x5a6a7a, 0x5a7a4a];
       const rockC = magyo ? 0x55505c : 0x8a8a90;
-      for (const [cz, d, h] of [[-22, 12, 12], [-8, 6, 9], [3, 6, 6], [14, 6, 3]]) {
+      for (const [cz, d, h] of [[-23.5, 11, 9], [-6.5, 5, 6], [7.5, 5, 3]]) {
         previewBox(g, 34, h, d, rockC, 0, h / 2, cz);
         previewBox(g, 34, 0.18, d, groundC, 0, h + 0.05, cz);
       }
-      previewBuilding(g, 0, -24.5, 11, 6, 4.2, 12.14, wallC, roofC);
-      previewBuilding(g, -11, -20, 6, 5, 3.2, 12.14, wallC, roofC);
-      previewBuilding(g, 11, -20, 6, 5, 3.2, 12.14, wallC, roofC);
-      previewBox(g, 0.5, 4.2, 0.5, magyo ? 0x8a2a2a : 0xa03a2a, -2.6, 3.14 + 2.1, 20); // 산문
-      previewBox(g, 0.5, 4.2, 0.5, magyo ? 0x8a2a2a : 0xa03a2a, 2.6, 3.14 + 2.1, 20);
-      previewBox(g, 7.2, 0.5, 0.7, 0x4a4a55, 0, 3.14 + 4.35, 20);
+      previewBuilding(g, 0, -25, 11, 6, 4.2, 9.14, wallC, roofC);
+      previewBuilding(g, -11, -20.5, 6, 5, 3.2, 9.14, wallC, roofC);
+      previewBuilding(g, 11, -20.5, 6, 5, 3.2, 9.14, wallC, roofC);
+      previewBox(g, 0.5, 4.2, 0.5, magyo ? 0x8a2a2a : 0xa03a2a, -2.6, 2.1, 20.5); // 산문
+      previewBox(g, 0.5, 4.2, 0.5, magyo ? 0x8a2a2a : 0xa03a2a, 2.6, 2.1, 20.5);
+      previewBox(g, 7.2, 0.5, 0.7, 0x4a4a55, 0, 4.35, 20.5);
       previewPeak(g, -24, -20, 9, rockC); previewPeak(g, 24, -16, 11, rockC);
       previewPeak(g, -25, -2, 7, rockC); previewPeak(g, 25, 6, 8, rockC);
-      previewTree(g, -14, -17, 12.14, leafC); previewTree(g, 14, -17, 12.14, leafC);
-      labelY = 23;
+      previewTree(g, -14.5, -19, 9.14, leafC); previewTree(g, 14.5, -19, 9.14, leafC);
+      labelY = 20;
       break;
     }
     case "city": {
@@ -487,7 +487,7 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   const worldX = hub.x + p.pos.x, worldZ = hub.z + p.pos.z;
   if (M.chunkGroup) { saveChunkState(); disposeChunk(M.chunkGroup); }
   disposeSurroundings(); // 야외 청크가 같은 월드 좌표·해시로 같은 풍경을 이어받는다
-  colliders.length = 0; platforms.length = 0; ramps.length = 0;
+  clearTerrain();
   S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);

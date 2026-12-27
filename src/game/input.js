@@ -1,20 +1,21 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271109";
-import { canvas } from "./scene.js?v=202612271109";
-import { closeMap, openMap } from "./map.js?v=202612271109";
-import { $ } from "./dom.js?v=202612271109";
-import { toast } from "./ui.js?v=202612271109";
+import { S } from "./state.js?v=202612271120";
+import { canvas } from "./scene.js?v=202612271120";
+import { closeMap, openMap } from "./map.js?v=202612271120";
+import { $ } from "./dom.js?v=202612271120";
+import { toast } from "./ui.js?v=202612271120";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
-export const input = { moveX: 0, moveZ: 0, jump: false, attack: false, interact: false, disguise: false, meditate: false };
+export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, interact: false, disguise: false, meditate: false };
 export const keys = {};
 export let camYaw = 0, camPitch = 0.42; // 카메라 궤도 각
 
 addEventListener("keydown", (e) => {
   if (e.repeat) return;
   keys[e.code] = true;
-  if (e.code === "Space") { input.jump = true; e.preventDefault(); }
+  if (e.code === "Space") { input.dash = true; e.preventDefault(); } // 경공 대시
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.leap = true; // 도약 (별도)
   if (e.code === "KeyF") input.attack = true;
   if (e.code === "KeyE") input.interact = true;
   if (e.code === "KeyQ") input.disguise = true;
@@ -64,7 +65,7 @@ export const joy = { active: false, id: null, x: 0, y: 0 };
     joy.x = dx / max; joy.y = dy / max; setKnob(dx, dy);
   }
   const bind = (id, key) => $(id).addEventListener("pointerdown", (e) => { e.preventDefault(); input[key] = true; });
-  bind("btnAtk", "attack"); bind("btnJump", "jump"); bind("btnAct", "interact"); bind("btnDis", "disguise"); bind("btnMed", "meditate");
+  bind("btnAtk", "attack"); bind("btnDash", "dash"); bind("btnLeap", "leap"); bind("btnAct", "interact"); bind("btnDis", "disguise"); bind("btnMed", "meditate");
   $("btnMap").addEventListener("pointerdown", (e) => { e.preventDefault(); if (S.mapOpen) closeMap(); else openMap(); });
 }
 document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });

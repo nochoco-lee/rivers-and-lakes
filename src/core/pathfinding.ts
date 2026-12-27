@@ -10,6 +10,7 @@ export interface NavPlatform { minX: number; maxX: number; minZ: number; maxZ: n
 export interface NavRamp {
   minX: number; maxX: number; minZ: number; maxZ: number;
   axis: "x" | "z"; h0: number; h1: number;
+  kind?: string; // "path"(산길) | "rough"(거친 비탈) | "slope"(완충 비탈)
 }
 export interface NavBounds { minX: number; maxX: number; minZ: number; maxZ: number }
 
@@ -22,6 +23,8 @@ export interface NavGrid {
   blocked: Uint8Array;  // 1 = 벽 (통과 불가)
   jumpable: Uint8Array; // 1 = 낮은 장애물 (점프/경공으로 뛰어넘기 가능, 추가 비용)
   groundY: Float32Array; // 셀 지면 높이 (플랫폼/경사로 반영)
+  rough?: Uint8Array;    // 1 = 길 밖 거친 노면 (바위·수풀, 비용 큼)
+  path?: Uint8Array;     // 1 = 산길 (비용 작음)
 }
 
 export interface PathWaypoint { x: number; z: number; y: number; jump: boolean }
@@ -44,8 +47,9 @@ export const NAV_CELL_SIZE = 1;       // 1m 격자 (거점 60m → 60x60)
 export const NAV_AGENT_RADIUS = 0.42; // 플레이어/NPC 충돌 반경과 동일
 export const NAV_JUMP_HEIGHT = 1.3;   // 담장(1.1m)은 경공으로, 성벽(4.5m)은 불가
 export const NAV_STEP_HEIGHT = 0.55;  // groundHeight의 발판 허용치와 동일
-export const NAV_MAX_STEP_UP = 0.65;
+export const NAV_MAX_STEP_UP = 0.7;  // 1m 셀 기준 경사도 0.70 (35°) = 걸어 오를 수 있는 상한 (terrain.ts)
 export const NAV_MAX_DROP = 5;
+export const NAV_MAX_DROP_GRADE = 0.9; // 내리막도 급하면(절벽) 내려가지 않는다
 
 /** 셀 중심 월드 좌표. */
 export function navCellCenter(grid: NavGrid, cx: number, cz: number): { x: number; z: number } {
@@ -108,6 +112,8 @@ export function buildNavGrid(
     blocked: new Uint8Array(width * height),
     jumpable: new Uint8Array(width * height),
     groundY: new Float32Array(width * height),
+    rough: new Uint8Array(width * height),
+    path: new Uint8Array(width * height),
   };
   for (let cz = 0; cz < height; cz++) {
     for (let cx = 0; cx < width; cx++) {
@@ -115,6 +121,11 @@ export function buildNavGrid(
       const idx = cz * width + cx;
       const gy = groundYAt(platforms, ramps, colliders, x, z);
       grid.groundY[idx] = gy;
+      for (const r of ramps) {
+        if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+        if (r.kind === "rough") grid.rough![idx] = 1;
+        if ((r.kind ?? "path") === "path") { grid.path![idx] = 1; grid.rough![idx] = 0; }
+      }
       let blocked = false, jumpable = false;
       for (const c of colliders) {
         if (x < c.minX - radius || x > c.maxX + radius ||
@@ -139,6 +150,8 @@ export function navGridFromStrings(rows: string[], cellSize = 1): NavGrid {
     blocked: new Uint8Array(width * height),
     jumpable: new Uint8Array(width * height),
     groundY: new Float32Array(width * height),
+    rough: new Uint8Array(width * height),
+    path: new Uint8Array(width * height),
   };
   rows.forEach((row, cz) => {
     [...row].forEach((ch, cx) => {
@@ -255,10 +268,14 @@ export function findPath(
       const nIdx = nz * width + nx;
       if (closed[nIdx]) continue;
       const dy = grid.groundY[nIdx] - curY;
-      if (dy > maxStepUp || dy < -maxDrop) continue; // 절벽 오르기/자살 낙하 금지
-      let cost = mult * grid.cellSize;
+      const run = mult * grid.cellSize;
+      // 경사 판정: 급경사(35° 초과)는 오르지 못하고, 절벽 내리막도 내려가지 않는다.
+      if (dy / run > maxStepUp || dy < -maxDrop || -dy / run > NAV_MAX_DROP_GRADE) continue;
+      let cost = run;
       if (grid.jumpable[nIdx]) cost += jumpCost;
       if (dy > 0.05) cost += dy * 0.6; // 오르막은 조금 비싸다 (경사로 선호)
+      if (grid.rough?.[nIdx]) cost += 2.2; // 길 밖 바위·수풀은 피한다 (산길 선호)
+      if (grid.path?.[nIdx]) cost *= 0.82;
       const tentative = gScore[cur] + cost;
       if (tentative < gScore[nIdx]) {
         gScore[nIdx] = tentative;

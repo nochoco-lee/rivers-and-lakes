@@ -67,7 +67,8 @@
     touch-action:none; }
   .tbtn:active { background:rgba(180,60,40,.75); }
   #btnAtk { right:22px;  bottom:calc(96px + env(safe-area-inset-bottom)); width:78px; height:78px; font-size:16px; }
-  #btnJump{ right:112px; bottom:calc(30px + env(safe-area-inset-bottom)); }
+  #btnDash{ right:112px; bottom:calc(30px + env(safe-area-inset-bottom)); }
+  #btnLeap{ right:196px; bottom:calc(30px + env(safe-area-inset-bottom)); width:56px; height:56px; font-size:13px; }
   #btnAct { right:22px;  bottom:calc(188px + env(safe-area-inset-bottom)); }
   #btnDis { right:112px; bottom:calc(112px + env(safe-area-inset-bottom)); }
   #btnMed { left:22px; bottom:calc(166px + env(safe-area-inset-bottom)); }
@@ -149,7 +150,7 @@
   .mapBtn:disabled { background:rgba(90,90,90,.7); color:#ccc; cursor:default; }
   .mapBtn.ghost { background:rgba(20,16,10,.8); color:#ffe9b8; }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612271109"></script>
+<script src="src/game/vendor/three.min.js?v=202612271120"></script>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -180,7 +181,7 @@
     <button class="speedBtn" data-scale="600">600x</button>
   </div>
   <div id="help">
-    <b>조작</b> WASD 이동 · 드래그 시점 · Space 경공<br>
+    <b>조작</b> WASD 이동 · 드래그 시점 · Space 경공 대시 · Shift 도약<br>
     F/클릭 공격 · E 상호작용 · Q 위장 · R 운기 · M 지도<br>
     하루는 실제 4시간(6배속). 지도는 위치 확인용, 이동은 직접 걸어서.<br>
     거점 경계를 나가면 야외 길이 이어지고, 역참에서 말을 빌리면 빠르다.
@@ -227,13 +228,14 @@
 <div id="touch">
   <div id="joyBase"><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffe9b8;font-size:13px;font-weight:700;pointer-events:none">이동</div><div id="joyKnob"></div></div>
   <div class="tbtn" id="btnAtk">공격</div>
-  <div class="tbtn" id="btnJump">경공</div>
+  <div class="tbtn" id="btnDash">경공</div>
+  <div class="tbtn" id="btnLeap">도약</div>
   <div class="tbtn" id="btnAct">상호작용</div>
   <div class="tbtn" id="btnDis">위장</div>
   <div class="tbtn" id="btnMed">운기</div>
   <div class="tbtn" id="btnMap">지도</div>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612271109"></script>
+<script type="module" src="src/game/main.js?v=202612271120"></script>
 </body>
 </html>

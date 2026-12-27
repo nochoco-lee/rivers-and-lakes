@@ -1,17 +1,17 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271109";
-import { M, S } from "./state.js?v=202612271109";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271109";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612271109";
-import { makeNpc } from "./characters.js?v=202612271109";
-import { buildLocationScene } from "./hub-layout.js?v=202612271109";
-import { locationById } from "./map.js?v=202612271109";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271109";
-import { updateHud } from "./ui.js?v=202612271109";
-import { makeTraceMarker } from "./systems.js?v=202612271109";
-import { spawnQuestEntities } from "./quests.js?v=202612271109";
-import { resetSectAlert } from "./hostility.js?v=202612271109";
+import { hubLayoutOf } from "./data.js?v=202612271120";
+import { M, S } from "./state.js?v=202612271120";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271120";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271120";
+import { makeNpc } from "./characters.js?v=202612271120";
+import { buildLocationScene } from "./hub-layout.js?v=202612271120";
+import { locationById } from "./map.js?v=202612271120";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271120";
+import { updateHud } from "./ui.js?v=202612271120";
+import { makeTraceMarker } from "./systems.js?v=202612271120";
+import { spawnQuestEntities } from "./quests.js?v=202612271120";
+import { resetSectAlert } from "./hostility.js?v=202612271120";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -185,7 +185,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   if (!loc) return false;
   if (M.chunkGroup) { saveChunkState(); disposeChunk(M.chunkGroup); }
   disposeSurroundings();
-  colliders.length = 0; platforms.length = 0; ramps.length = 0;
+  clearTerrain();
   S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
   S.duel = null; S.fogTint = null; scene.fog.near = 55; scene.fog.far = 190; // 외곽 서라운드가 안개 속에서 드러나게
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);

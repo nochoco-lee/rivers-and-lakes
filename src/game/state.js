@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612271109";
-import { toast } from "./ui.js?v=202612271109";
+import { titleFor } from "./rules.js?v=202612271120";
+import { toast } from "./ui.js?v=202612271120";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -20,6 +20,7 @@ export const S = {
     energy: 100, gold: 30, standing: 15, credit: 20,
     heat: 0, disguised: false,
     attackCd: 0, swingT: 0, hurtT: 0,
+    dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0, slideToastT: 0,
     downed: false, downT: 0, injuryT: 0, accusationCount: 0,
     meditating: false, satietyUntil: 0, drunkUntil: 0,
   },

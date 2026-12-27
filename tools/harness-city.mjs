@@ -92,9 +92,11 @@ await tick(); await tick(); // 에셋/레이아웃 fetch 반영 대기
 const { S, M } = await import(`../src/game/state.js${q}`);
 const { loadLocation, updateHubLod, updateOccluders } = await import(`../src/game/hub-chunk.js${q}`);
 const { step } = await import(`../src/game/sim.js${q}`);
-const { tryInteract, tryAttack } = await import(`../src/game/actions.js${q}`);
+const { tryInteract, tryAttack, tryDash, tryLeap } = await import(`../src/game/actions.js${q}`);
 const quests = await import(`../src/game/quests.js${q}`);
-const { resolveColliders, colliders } = await import(`../src/game/physics.js${q}`);
+const { resolveColliders, colliders, addRamp, terrainAt, groundHeight } =
+  await import(`../src/game/physics.js${q}`);
+const { keys } = await import(`../src/game/input.js${q}`);
 const { WORLD_LOCATIONS, hubArrivalRadius, hubLayoutOf, hubPreviewRadius, questTemplates } =
   await import(`../src/game/data.js${q}`);
 const { buildHubPreview, enterWilderness, surroundInfo } =
@@ -526,7 +528,7 @@ check("문파 적대: 마교인이 정파 문파(화산)에 들어가면 발견 
   S.faction = "magyo"; S.player.standing = -20; S.player.disguised = false;
   S.sectGrudges = {}; S.factionGrudges = {};
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 3.14, 18); // 산문 근처
+  S.player.pos.set(0, 0.35, 18.8); // 산문 근처
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 3, `발견 즉시 적대여야 함 (stage=${S.sectAlert.stage})`);
   assert.ok(S.npcs.some((n) => n.hostileT > 0), "제자가 공격 태세");
@@ -542,11 +544,11 @@ check("문파 적대: 마교인이 정파 문파(화산)에 들어가면 발견 
 check("문파 적대: 자기 문파는 환영(평온), 정파인이 마교 본산은 즉시 적대", () => {
   S.faction = "jeongpa"; S.player.standing = 30;
   loadLocation("huashan", "travel");
-  S.player.pos.set(0, 12.14, -17);
+  S.player.pos.set(0, 9.14, -19.6);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 0, "자기 문파 평온");
   loadLocation("magyo_hq", "travel");
-  S.player.pos.set(0, 3.14, 18);
+  S.player.pos.set(0, 0.35, 18.8);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.sectAlert.stage, 3, "정파인 마교 본산 즉시 적대");
 });
@@ -568,7 +570,7 @@ check("문파 적대: 문파 내 목격 살인 → 전체 적대 + 장로 등장
   assert.ok((S.factionGrudges.jeongpa || 0) > 0, "정파 전체로 소문 원한");
   // 다른 정파 문파에서도 경계가 오른다
   loadLocation("wudang", "travel");
-  S.player.pos.set(0, 3.14, 18);
+  S.player.pos.set(0, 0.35, 18.8);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.ok(S.sectAlert.stage >= 1, `타 문파 경계 (stage=${S.sectAlert.stage})`);
   S.sectGrudges = {}; S.factionGrudges = {};
@@ -621,11 +623,95 @@ check("HUD 정리: 압축 칩·접이식 상세·경계 칩", () => {
   const panel = html.slice(html.indexOf('id="detailPanel"'), html.indexOf('id="questLine"'));
   assert.ok(panel.includes('id="speedPanel"') && panel.includes('id="help"'));
   S.faction = "magyo"; loadLocation("huashan", "travel");
-  S.player.pos.set(0, 3.14, 18);
+  S.player.pos.set(0, 0.35, 18.8);
   for (let i = 0; i < 30; i++) step(1 / 30);
   uiMod.updateHud();
   assert.notEqual(elements.get("alertChip").style.display, "none", "적대 칩 표시");
   assert.ok(elements.get("alertChip").textContent.includes("적대"));
+});
+
+check("산 지형: 산길로 걸어 정상까지, 길 밖은 느리다", () => {
+  S.faction = "jeongpa"; S.player.standing = 30; S.player.hp = 100;
+  S.sectGrudges = {}; S.factionGrudges = {}; S.npcPersist = {};
+  loadLocation("huashan", "travel");
+  const walk = (key, until, maxTicks = 900) => {
+    keys[key] = true;
+    for (let i = 0; i < maxTicks && !until(); i++) step(1 / 30);
+    keys[key] = false;
+  };
+  // 산 아래 산길(x=10)에서 지그재그로 정상까지 걸어 오른다 (계단 절벽 없음)
+  S.player.pos.set(10, 0, 19); S.player.vy = 0;
+  walk("KeyW", () => S.player.pos.z <= 7.6);            // 1단 산길 → 테라스
+  assert.ok(S.player.pos.y > 2.8, `1단 도착 y=${S.player.pos.y}`);
+  walk("KeyA", () => S.player.pos.x <= -10);            // 테라스 횡단
+  walk("KeyW", () => S.player.pos.z <= -6.4);           // 2단 산길
+  assert.ok(S.player.pos.y > 5.8, `2단 도착 y=${S.player.pos.y} pos=${S.player.pos.x},${S.player.pos.z}`);
+  walk("KeyD", () => S.player.pos.x >= 10);
+  walk("KeyW", () => S.player.pos.z <= -19);            // 3단 산길 → 정상
+  assert.ok(S.player.pos.y > 8.8, `정상 도착 y=${S.player.pos.y}`);
+  // 길 밖 거친 비탈은 산길보다 느리다
+  const measure = (x) => {
+    S.player.pos.set(x, groundHeight(x, 14.5, 99), 14.5); S.player.vy = 0;
+    keys.KeyW = true;
+    for (let i = 0; i < 60; i++) step(1 / 30);
+    keys.KeyW = false;
+    return 14.5 - S.player.pos.z;
+  };
+  const pathDist = measure(10), roughDist = measure(0);
+  assert.ok(roughDist < pathDist * 0.75,
+    `거친 비탈이 느려야 함 path=${pathDist.toFixed(1)} rough=${roughDist.toFixed(1)}`);
+  assert.equal(terrainAt(10, 14.5, 99).kind, "path");
+  assert.equal(terrainAt(0, 14.5, 99).kind, "rough");
+});
+
+check("산 지형: 급경사는 못 오르고 미끄러지며, 경공 대시로 오른다", () => {
+  S.faction = "jeongpa"; S.player.hp = 100; S.player.energy = 100;
+  loadLocation("huashan", "travel");
+  // 검증용 급비탈 (경사도 1.0, 약 45°)
+  addRamp(-24, -16, 14, 19, "z", 5, 0, "rough");
+  S.player.pos.set(-20, 2.5, 16.5); S.player.vy = 0; S.player.dashT = 0;
+  keys.KeyW = true; // 북쪽 오르막 시도
+  for (let i = 0; i < 60; i++) step(1 / 30);
+  keys.KeyW = false;
+  assert.ok(S.player.pos.z > 16.5, `급경사에서 미끄러져 내려감 z=${S.player.pos.z}`);
+  assert.ok(S.player.pos.y < 2.5, `오르지 못함 y=${S.player.pos.y}`);
+  // 경공 대시로는 급경사를 오른다
+  S.player.pos.set(-20, 0.5, 18.5); S.player.vy = 0; S.player.energy = 100;
+  S.player.dashCooldownT = 0;
+  assert.ok(tryDash(0, -1), "대시 시작");
+  for (let i = 0; i < 20; i++) step(1 / 30);
+  assert.ok(S.player.pos.z < 16, `대시로 급경사 오름 z=${S.player.pos.z}`);
+  assert.ok(S.player.pos.y > 1.5, `대시로 높이 오름 y=${S.player.pos.y}`);
+});
+
+check("낙하: 비탈 착지는 미끄러지며 무사하고, 경공 대시+도약·물 위 달리기", () => {
+  S.faction = "jeongpa"; S.player.hp = 100; S.player.downed = false;
+  loadLocation("huashan", "travel");
+  S.player.pos.set(0, 12, 14.5); S.player.vy = 0; S.player.airPeakY = null; // 거친 비탈 위 10m 낙하
+  for (let i = 0; i < 90 && S.player.pos.y > groundHeight(0, 14.5, 99) + 0.1; i++) step(1 / 30);
+  assert.ok(!S.player.downed && S.player.hp >= 90,
+    `비탈 착지 경감 hp=${S.player.hp} downed=${S.player.downed}`);
+  // 도약은 별도, 대시 중 도약이 더 높다
+  loadLocation("inn_village", "travel");
+  S.player.pos.set(0, 0, 15); S.player.vy = 0; S.player.energy = 100;
+  tryLeap();
+  let peak = 0;
+  for (let i = 0; i < 40; i++) { step(1 / 30); peak = Math.max(peak, S.player.pos.y); }
+  assert.ok(peak > 2 && peak < 3.2, `일반 도약 정점 ${peak.toFixed(2)}m`);
+  S.player.pos.set(0, 0, 15); S.player.vy = 0; S.player.energy = 100; S.player.dashCooldownT = 0;
+  assert.ok(tryDash(0, -1));
+  tryLeap();
+  peak = 0;
+  for (let i = 0; i < 40; i++) { step(1 / 30); peak = Math.max(peak, S.player.pos.y); }
+  assert.ok(peak > 3.2, `대시+도약 정점 ${peak.toFixed(2)}m (지붕 오르기 가능)`);
+  // 물 위 달리기: 항주 운하를 경공 대시로 건넌다
+  S.faction = "nangin"; S.player.standing = 15;
+  loadLocation("hangzhou", "travel");
+  S.player.pos.set(84, 0, 20); S.player.vy = 0; S.player.energy = 100; S.player.dashCooldownT = 0;
+  assert.ok(tryDash(1, 0), "운하 쪽 대시");
+  for (let i = 0; i < 16; i++) step(1 / 30);
+  assert.ok(S.player.pos.x > 90, `수면 위를 달려 운하 진입 x=${S.player.pos.x}`);
+  assert.ok(S.player.pos.y < 0.6 && !S.player.downed, `수면 유지 y=${S.player.pos.y}`);
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

@@ -1,15 +1,15 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271109";
-import { M, S } from "./state.js?v=202612271109";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271109";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271109";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271109";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271109";
-import { $ } from "./dom.js?v=202612271109";
-import { toast, updateHud } from "./ui.js?v=202612271109";
-import { camPitch, camYaw } from "./input.js?v=202612271109";
-import { step } from "./sim.js?v=202612271109";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271120";
+import { M, S } from "./state.js?v=202612271120";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271120";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271120";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271120";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271120";
+import { $ } from "./dom.js?v=202612271120";
+import { toast, updateHud } from "./ui.js?v=202612271120";
+import { camPitch, camYaw } from "./input.js?v=202612271120";
+import { step } from "./sim.js?v=202612271120";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -101,7 +101,7 @@ export function syncMeshes(dt = 1 / 60) {
   if (p.swingT > 0) playerMesh.armR.rotation.x = -2.4 * Math.sin(p.swingT / 0.28 * Math.PI);
   animatePerson(playerMesh, dt, {
     mounted, meditating: p.meditating, downed: p.downed,
-    airborne: !mounted && (p.vy > 1.2 || (p.airPeakY != null && p.pos.y > 0.4 && p.vy < -1)),
+    airborne: !mounted && (p.dashT > 0 || p.vy > 1.2 || (p.airPeakY != null && p.pos.y > 0.4 && p.vy < -1)), // 경공 대시 자세
     swinging: p.swingT > 0,
   });
   // NPC 걷기 애니메이션 (보이는 것만, 먼 NPC는 생략해 성능 유지)
