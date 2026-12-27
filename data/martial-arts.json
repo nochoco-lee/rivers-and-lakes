@@ -1,2274 +1,2286 @@
 {
-  "schemaVersion": 1,
-  "note": "무공 정의. 형식·검증은 src/core/martial.ts validateMartialArts, 설계는 docs/martial-growth.md. direction=대인duel/광역area/경공lightness/방어defense/독암기hidden, origin=sect문파/jianghu강호/fortune기연. 문파 무공은 sect+sectStage(입문intro/중급mid/상승advanced)+requiredRank+prereq로 성장 경로가 정해지고 소속·전수 허락 없이 비급으로 익히면 훔쳐 배운 것으로 기록된다. bonusPerStage=위력, balance.speed=공격 속도, balance.energyCost=경공 소모, balance.learnDifficulty=습득 난이도 1~5. 지정 스승: 문파 무공은 teacherNpcId 한 명만 전수한다(정파=공헌 requiredContribution, 사파=신용 requiredCredit+전수비·상승은 teachItemId 대가, 마교=공헌+서열 requiredMagyoRank 이하).",
-  "arts": [
-    {
-      "id": "basic_fist",
-      "name": "기초 권법",
-      "icon": "👊",
-      "kind": "palm",
-      "faction": "neutral",
-      "tier": "basic",
-      "desc": "강호 입문의 기본 권법. 몸이 단단해진다.",
-      "manualItem": "manual_basic_fist",
-      "bonusPerStage": {
-        "attack": 2,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 1
-      },
-      "direction": "defense",
-      "origin": "jianghu"
-    },
-    {
-      "id": "basic_step",
-      "name": "기초 보법",
-      "icon": "🦶",
-      "kind": "lightness",
-      "faction": "neutral",
-      "tier": "basic",
-      "desc": "누구나 익히는 기초 보법. 경공 입문.",
-      "manualItem": "manual_basic_step",
-      "bonusPerStage": {
-        "maxEnergy": 10
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 0.95,
-        "learnDifficulty": 1
-      },
-      "direction": "lightness",
-      "origin": "jianghu"
-    },
-    {
-      "id": "samjae_sword",
-      "name": "삼재검법",
-      "icon": "🗡",
-      "kind": "sword",
-      "faction": "neutral",
-      "tier": "basic",
-      "desc": "누구나 익히는 기초 검법. 약하지만 싸고 빠르다.",
-      "manualItem": "manual_samjae",
-      "bonusPerStage": {
-        "attack": 3
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 1.0,
-        "learnDifficulty": 1
-      },
-      "direction": "duel",
-      "origin": "jianghu"
-    },
-    {
-      "id": "biyeon_lightness",
-      "name": "비연경공",
-      "icon": "🕊",
-      "kind": "lightness",
-      "faction": "neutral",
-      "tier": "common",
-      "desc": "제비처럼 가벼운 경공. 경공 에너지가 늘고 회복이 빨라진다.",
-      "manualItem": "manual_lightness",
-      "bonusPerStage": {
-        "maxEnergy": 15,
-        "energyRegen": 0.8
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 0.85,
-        "learnDifficulty": 3
-      },
-      "direction": "lightness",
-      "origin": "jianghu"
-    },
-    {
-      "id": "cheongpung_sword",
-      "name": "청풍검법",
-      "icon": "⚔",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "common",
-      "desc": "정파의 정통 검법. 맑은 바람처럼 곧고 빠른 검세.",
-      "manualItem": "manual_sword",
-      "bonusPerStage": {
-        "attack": 5
-      },
-      "balance": {
-        "speed": 1.08,
-        "energyCost": 1.0,
-        "learnDifficulty": 3
-      },
-      "direction": "duel",
-      "origin": "jianghu"
-    },
-    {
-      "id": "fortune_absorb_art",
-      "name": "흡정마공",
-      "icon": "🌑",
-      "kind": "demon",
-      "faction": "magyo",
-      "tier": "common",
-      "direction": "duel",
-      "origin": "fortune",
-      "desc": "기연으로 흘러나온 금기 마공. 상대 기운을 빼앗는다. 주화입마가 심하다.",
-      "manualItem": "manual_fortune_absorb_art",
-      "bonusPerStage": {
-        "attack": 8,
-        "maxHp": 6,
-        "energyRegen": 0.5
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      }
-    },
-    {
-      "id": "fortune_carefree_step",
-      "name": "소요보",
-      "icon": "🍃",
-      "kind": "lightness",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "lightness",
-      "origin": "fortune",
-      "desc": "기연 경공. 소요하며 바람처럼 사라진다.",
-      "manualItem": "manual_fortune_carefree_step",
-      "bonusPerStage": {
-        "maxEnergy": 18,
-        "attack": 3
-      },
-      "balance": {
-        "speed": 1.12,
-        "energyCost": 0.82,
-        "learnDifficulty": 5
-      }
-    },
-    {
-      "id": "fortune_golden_bell",
-      "name": "금종조",
-      "icon": "🔔",
-      "kind": "qigong",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "defense",
-      "origin": "fortune",
-      "desc": "기연 내공. 종을 씌운 듯 몸을 지킨다.",
-      "manualItem": "manual_fortune_golden_bell",
-      "bonusPerStage": {
-        "maxHp": 16,
-        "energyRegen": 0.6,
-        "attack": 1
-      },
-      "balance": {
-        "speed": 0.95,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      }
-    },
-    {
-      "id": "fortune_thunder_palm",
-      "name": "벽력장",
-      "icon": "⚡",
-      "kind": "palm",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "area",
-      "origin": "fortune",
-      "desc": "기연 장법. 벼락처럼 터지는 장력이 무리를 흩는다.",
-      "manualItem": "manual_fortune_thunder_palm",
-      "bonusPerStage": {
-        "attack": 8,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.08,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      }
-    },
-    {
-      "id": "fortune_water_float",
-      "name": "수상표",
-      "icon": "🌊",
-      "kind": "lightness",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "lightness",
-      "origin": "fortune",
-      "desc": "기연으로만 닿는 경공. 물 위에 떠서 흐른다.",
-      "manualItem": "manual_fortune_water_float",
-      "bonusPerStage": {
-        "maxEnergy": 20,
-        "energyRegen": 0.8
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 0.8,
-        "learnDifficulty": 5
-      }
-    },
-    {
-      "id": "gwiyeong_step",
-      "name": "귀영보",
-      "icon": "👣",
-      "kind": "lightness",
-      "faction": "sapa",
-      "tier": "common",
-      "desc": "사파의 귀신 같은 보법. 경공과 기습에 함께 실린다.",
-      "manualItem": "manual_shadow",
-      "bonusPerStage": {
-        "maxEnergy": 10,
-        "attack": 2
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 0.9,
-        "learnDifficulty": 3
-      },
-      "direction": "lightness",
-      "origin": "jianghu"
-    },
-    {
-      "id": "jaha_qigong",
-      "name": "자하신공",
-      "icon": "🧘",
-      "kind": "qigong",
-      "faction": "jeongpa",
-      "tier": "common",
-      "desc": "정파 내공심법. 기혈이 두터워지고 내공 회복이 빨라진다.",
-      "manualItem": "manual_qi",
-      "bonusPerStage": {
-        "maxHp": 10,
-        "energyRegen": 0.6
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 3
-      },
-      "direction": "defense",
-      "origin": "jianghu"
-    },
-    {
-      "id": "jianghu_bagua_palm",
-      "name": "팔괘장",
-      "icon": "☰",
-      "kind": "palm",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "area",
-      "origin": "jianghu",
-      "desc": "강호 장법. 팔괘를 밟으며 사방의 상대를 상대한다.",
-      "manualItem": "manual_jianghu_bagua_palm",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 0.95,
-        "learnDifficulty": 3
-      }
-    },
-    {
-      "id": "jianghu_chain_sword",
-      "name": "연환검법",
-      "icon": "⚔",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "common",
-      "direction": "area",
-      "origin": "jianghu",
-      "desc": "정파 강호 검법. 끊이지 않는 연환 검세로 무리를 상대한다.",
-      "manualItem": "manual_jianghu_chain_sword",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.08,
-        "energyCost": 1.0,
-        "learnDifficulty": 3
-      }
-    },
-    {
-      "id": "jianghu_guard_qi",
-      "name": "호신강기",
-      "icon": "🛡",
-      "kind": "qigong",
-      "faction": "jeongpa",
-      "tier": "common",
-      "direction": "defense",
-      "origin": "jianghu",
-      "desc": "정파 내공. 기운을 둘러 몸을 지킨다.",
-      "manualItem": "manual_jianghu_guard_qi",
-      "bonusPerStage": {
-        "maxHp": 12,
-        "energyRegen": 0.6
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      }
-    },
-    {
-      "id": "jianghu_iron_shirt",
-      "name": "철포삼",
-      "icon": "🛡",
-      "kind": "qigong",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "defense",
-      "origin": "jianghu",
-      "desc": "강호 외공. 몸을 단련해 장기전에 버틴다.",
-      "manualItem": "manual_jianghu_iron_shirt",
-      "bonusPerStage": {
-        "maxHp": 10,
-        "attack": 1
-      },
-      "balance": {
-        "speed": 0.95,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      }
-    },
-    {
-      "id": "jianghu_meteor_dart",
-      "name": "유성추법",
-      "icon": "☄",
-      "kind": "hidden",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "hidden",
-      "origin": "jianghu",
-      "desc": "강호 암기술. 유성추를 던져 멀리서 제압한다.",
-      "manualItem": "manual_jianghu_meteor_dart",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxEnergy": 4
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.95,
-        "learnDifficulty": 3
-      }
-    },
-    {
-      "id": "jianghu_shadow_kick",
-      "name": "무영각",
-      "icon": "🦶",
-      "kind": "palm",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "duel",
-      "origin": "jianghu",
-      "desc": "강호 각법. 그림자 없는 발차기로 한 상대를 노린다.",
-      "manualItem": "manual_jianghu_shadow_kick",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxEnergy": 6
-      },
-      "balance": {
-        "speed": 1.14,
-        "energyCost": 0.92,
-        "learnDifficulty": 3
-      }
-    },
-    {
-      "id": "jianghu_tiger_sword",
-      "name": "맹호검법",
-      "icon": "🐯",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "common",
-      "direction": "duel",
-      "origin": "jianghu",
-      "desc": "정파 강호 검법. 맹호처럼 한 상대를 덮친다.",
-      "manualItem": "manual_jianghu_tiger_sword",
-      "bonusPerStage": {
-        "attack": 6
-      },
-      "balance": {
-        "speed": 1.06,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      }
-    },
-    {
-      "id": "jianghu_water_step",
-      "name": "등평도수",
-      "icon": "💧",
-      "kind": "lightness",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "lightness",
-      "origin": "jianghu",
-      "desc": "강호 경공. 물 위를 걷듯 가볍게 건넌다.",
-      "manualItem": "manual_jianghu_water_step",
-      "bonusPerStage": {
-        "maxEnergy": 15,
-        "energyRegen": 0.5
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 0.86,
-        "learnDifficulty": 3
-      }
-    },
-    {
-      "id": "jianghu_wave_blade",
-      "name": "파도도법",
-      "icon": "🔪",
-      "kind": "sword",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "area",
-      "origin": "jianghu",
-      "desc": "강호에서 흔히 도는 도법. 파도처럼 넓게 휘둘러 무리에 강하다.",
-      "manualItem": "manual_jianghu_wave_blade",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 2
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      }
-    },
-    {
-      "id": "jianghu_xingyi_fist",
-      "name": "형의권",
-      "icon": "👊",
-      "kind": "palm",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "duel",
-      "origin": "jianghu",
-      "desc": "강호 권법. 짐승의 형상을 본떠 한 상대를 몰아붙인다.",
-      "manualItem": "manual_jianghu_xingyi_fist",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      }
-    },
-    {
-      "id": "magyo_blood_sea",
-      "name": "혈해마공",
-      "icon": "🩸",
-      "kind": "demon",
-      "faction": "magyo",
-      "tier": "common",
-      "direction": "area",
-      "origin": "jianghu",
-      "desc": "마교 밖으로 흘러나온 마공. 혈해처럼 넓게 몰아친다. 주화입마 주의.",
-      "manualItem": "manual_magyo_blood_sea",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      }
-    },
-    {
-      "id": "nakyeong_palm",
-      "name": "낙영장법",
-      "icon": "✋",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "common",
-      "desc": "사파의 실전 장법. 그림자 떨어지듯 묵직한 장력이 실린다.",
-      "manualItem": "manual_palm",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 6
-      },
-      "balance": {
-        "speed": 0.98,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "direction": "area",
-      "origin": "jianghu"
-    },
-    {
-      "id": "sapa_blood_step",
-      "name": "혈영신법",
-      "icon": "🩸",
-      "kind": "lightness",
-      "faction": "sapa",
-      "tier": "common",
-      "direction": "lightness",
-      "origin": "jianghu",
-      "desc": "사파 경공. 피 그림자처럼 빠르게 사라진다.",
-      "manualItem": "manual_sapa_blood_step",
-      "bonusPerStage": {
-        "maxEnergy": 16,
-        "attack": 3
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.85,
-        "learnDifficulty": 4
-      }
-    },
-    {
-      "id": "sapa_bone_claw",
-      "name": "백골조",
-      "icon": "🦴",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "common",
-      "direction": "duel",
-      "origin": "jianghu",
-      "desc": "사파 조법. 뼈를 움켜쥐는 손톱으로 한 상대를 노린다.",
-      "manualItem": "manual_sapa_bone_claw",
-      "bonusPerStage": {
-        "attack": 7
-      },
-      "balance": {
-        "speed": 1.12,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      }
-    },
-    {
-      "id": "sapa_poison_palm",
-      "name": "오독장",
-      "icon": "☠",
-      "kind": "hidden",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "hidden",
-      "origin": "sect",
-      "desc": "사파 독장. 독 기운을 실어 은밀히 상하게 한다. 강호 금기라 눈총이 따른다.",
-      "manualItem": "manual_sapa_poison_palm",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxHp": 2
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "sect": "poison_master",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredCredit": 10,
-      "teacherNpcId": "poison_master_npc",
-      "teacherName": "독왕 구양독",
-      "teacherPlace": "성도 뒷골목 독초약방 앞",
-      "specialTeacher": false
-    },
-    {
-      "id": "sapa_yin_wind_palm",
-      "name": "음풍장",
-      "icon": "🌬",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "common",
-      "direction": "area",
-      "origin": "jianghu",
-      "desc": "사파 장법. 음산한 바람처럼 장력이 넓게 퍼진다.",
-      "manualItem": "manual_sapa_yin_wind_palm",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.02,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      }
-    },
-    {
-      "id": "dangga_needle",
-      "name": "당가 비침술",
-      "icon": "🪡",
-      "kind": "hidden",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "hidden",
-      "origin": "sect",
-      "desc": "당가 입문 암기술. 소매 속 비침으로 은밀히 제압한다.",
-      "manualItem": "manual_dangga_needle",
-      "bonusPerStage": {
-        "attack": 3,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.95,
-        "learnDifficulty": 3
-      },
-      "sect": "dangga",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "cd_dangga_pharmacist",
-      "teacherName": "당가 약재상",
-      "specialTeacher": false
-    },
-    {
-      "id": "dangga_hidden_art",
-      "name": "당가 추혼침법",
-      "icon": "🪡",
-      "kind": "hidden",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "sect": "dangga",
-      "desc": "사천당가의 암기·독 방향 무공. 빠르고 은밀하지만 정면 대결은 약하고, 독 사용은 강호의 눈총을 받는다.",
-      "manualItem": "manual_dangga",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.12,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "direction": "hidden",
-      "origin": "sect",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "dangga_needle",
-      "requiredContribution": 30,
-      "teacherNpcId": "cd_dangga_contact",
-      "teacherName": "당가 접선책",
-      "specialTeacher": false
-    },
-    {
-      "id": "dangga_rain",
-      "name": "당가 만천화우",
-      "icon": "🌧",
-      "kind": "hidden",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "hidden",
-      "origin": "sect",
-      "desc": "당가 상승 암기술. 하늘 가득 꽃비가 내리듯 암기가 쏟아진다. 정면 대결은 약하고 독의 눈총이 따른다.",
-      "manualItem": "manual_dangga_rain",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxEnergy": 8
-      },
-      "balance": {
-        "speed": 1.15,
-        "energyCost": 0.9,
-        "learnDifficulty": 5
-      },
-      "sect": "dangga",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "dangga_hidden_art",
-      "requiredContribution": 90,
-      "teacherNpcId": "cd_dangga_youth",
-      "teacherName": "당가 자제",
-      "specialTeacher": true
-    },
-    {
-      "id": "diancang_leaf_sword",
-      "name": "점창 유엽검",
-      "icon": "🍃",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "점창 입문 검법. 버들잎처럼 가볍게 흘러드는 검세.",
-      "manualItem": "manual_diancang_leaf_sword",
-      "bonusPerStage": {
-        "attack": 3,
-        "maxEnergy": 8
-      },
-      "balance": {
-        "speed": 1.12,
-        "energyCost": 0.9,
-        "learnDifficulty": 2
-      },
-      "sect": "diancang",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "diancang_npc1",
-      "teacherName": "연무장 사형",
-      "specialTeacher": false
-    },
-    {
-      "id": "diancang_whirl_sword",
-      "name": "점창 회풍검",
-      "icon": "🌪",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "점창 중급 검법. 바람을 감아 무리 속에서 회전한다.",
-      "manualItem": "manual_diancang_whirl_sword",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxEnergy": 6
-      },
-      "balance": {
-        "speed": 1.08,
-        "energyCost": 0.92,
-        "learnDifficulty": 4
-      },
-      "sect": "diancang",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "diancang_leaf_sword",
-      "requiredContribution": 30,
-      "teacherNpcId": "diancang_chief_disciple",
-      "teacherName": "수제자",
-      "specialTeacher": false
-    },
-    {
-      "id": "diancang_flying_sword",
-      "name": "점창 어검술",
-      "icon": "🗡",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "점창 상승 절기. 검을 손에서 떠나보내듯 한 상대를 집요하게 노린다.",
-      "manualItem": "manual_diancang_flying_sword",
-      "bonusPerStage": {
-        "attack": 8,
-        "maxEnergy": 4
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "sect": "diancang",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "diancang_whirl_sword",
-      "requiredContribution": 90,
-      "teacherNpcId": "diancang_elder",
-      "teacherName": "장로",
-      "specialTeacher": false
-    },
-    {
-      "id": "emei_cloud_step",
-      "name": "아미 운보",
-      "icon": "☁",
-      "kind": "lightness",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "아미 입문 보법. 구름 위를 걷듯 가볍게 몸을 뺀다.",
-      "manualItem": "manual_emei_cloud_step",
-      "bonusPerStage": {
-        "maxEnergy": 12,
-        "attack": 2
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 0.9,
-        "learnDifficulty": 2
-      },
-      "sect": "emei",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "emei_npc1",
-      "teacherName": "연무장 사형",
-      "specialTeacher": false
-    },
-    {
-      "id": "emei_golden_sword",
-      "name": "아미 금정검법",
-      "icon": "⚔",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "아미 중급 검법. 금정봉의 해돋이처럼 곧고 날카롭다.",
-      "manualItem": "manual_emei_golden_sword",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "sect": "emei",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "emei_cloud_step",
-      "requiredContribution": 30,
-      "teacherNpcId": "emei_chief_disciple",
-      "teacherName": "수제자",
-      "specialTeacher": false
-    },
-    {
-      "id": "emei_whirlwind_sword",
-      "name": "아미 회풍검",
-      "icon": "🌀",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "아미 상승 검법. 회오리바람처럼 돌아 무리 한가운데서 길을 연다.",
-      "manualItem": "manual_emei_whirlwind_sword",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.08,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "sect": "emei",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "emei_golden_sword",
-      "requiredContribution": 90,
-      "teacherNpcId": "emei_elder",
-      "teacherName": "장로",
-      "specialTeacher": false
-    },
-    {
-      "id": "gaebang_bamboo_staff",
-      "name": "개방 죽봉법",
-      "icon": "🎋",
-      "kind": "staff",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "개방 입문 봉법. 대나무 봉을 넓게 휘둘러 무리를 밀어낸다.",
-      "manualItem": "manual_gaebang_bamboo_staff",
-      "bonusPerStage": {
-        "attack": 3,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.02,
-        "energyCost": 0.97,
-        "learnDifficulty": 2
-      },
-      "sect": "gaebang",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "gaebang_npc2",
-      "teacherName": "개방 거지",
-      "specialTeacher": false
-    },
-    {
-      "id": "gaebang_dog_staff",
-      "name": "개방 타구봉법",
-      "icon": "🦯",
-      "kind": "staff",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "desc": "개방의 타구봉법. 봉이 길어 경공과 함께 쓰기 좋다.",
-      "manualItem": "manual_gaebang",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 0.95,
-        "learnDifficulty": 4
-      },
-      "sect": "gaebang",
-      "direction": "area",
-      "origin": "sect",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "gaebang_bamboo_staff",
-      "requiredContribution": 30,
-      "teacherNpcId": "gaebang_npc1",
-      "teacherName": "개방 분타주",
-      "specialTeacher": false
-    },
-    {
-      "id": "gaebang_dragon_palm",
-      "name": "개방 항룡장",
-      "icon": "🐉",
-      "kind": "palm",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "개방 상승 장법. 용을 항복시키는 묵직한 일장이 결투를 끝낸다.",
-      "manualItem": "manual_gaebang_dragon_palm",
-      "bonusPerStage": {
-        "attack": 8,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 0.98,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "gaebang",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "gaebang_dog_staff",
-      "requiredContribution": 90,
-      "teacherNpcId": "gaebang_npc3",
-      "teacherName": "정보원 거지",
-      "specialTeacher": true
-    },
-    {
-      "id": "heukdo_dagger",
-      "name": "흑도 단도술",
-      "icon": "🗡",
-      "kind": "hidden",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "hidden",
-      "origin": "sect",
-      "desc": "흑도 입문 단도술. 뒷골목에서 은밀히 찌르는 법.",
-      "manualItem": "manual_heukdo_dagger",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxEnergy": 4
-      },
-      "balance": {
-        "speed": 1.12,
-        "energyCost": 0.95,
-        "learnDifficulty": 2
-      },
-      "sect": "black_master",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredCredit": 10,
-      "teacherNpcId": "black_master_npc",
-      "teacherName": "흑도 거두 마삼도",
-      "teacherPlace": "흑도 뒷골목 서쪽 거리",
-      "specialTeacher": false
-    },
-    {
-      "id": "heukdo_night_step",
-      "name": "흑도 야행보",
-      "icon": "🌙",
-      "kind": "lightness",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "흑도 중급 보법. 밤 골목을 소리 없이 오간다.",
-      "manualItem": "manual_heukdo_night_step",
-      "bonusPerStage": {
-        "maxEnergy": 15,
-        "attack": 2
-      },
-      "balance": {
-        "speed": 1.08,
-        "energyCost": 0.88,
-        "learnDifficulty": 4
-      },
-      "sect": "heukdo",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "heukdo_intro_blade",
-      "requiredCredit": 25,
-      "teacherNpcId": "heukdo_npc2",
-      "teacherName": "도박장 문지기",
-      "teacherPlace": "흑도 뒷골목 도박장 앞",
-      "specialTeacher": false
-    },
-    {
-      "id": "heukdo_blood_palm",
-      "name": "흑도 혈수장",
-      "icon": "🩸",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "흑도 상승 장법. 피를 부르는 일장으로 결투를 끝낸다.",
-      "manualItem": "manual_heukdo_blood_palm",
-      "bonusPerStage": {
-        "attack": 8,
-        "maxHp": 2
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "heukdo",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "heukdo_night_step",
-      "requiredCredit": 40,
-      "teachItemId": "jade_token",
-      "teachItemCount": 1,
-      "teacherNpcId": "heukdo_npc3",
-      "teacherName": "암시장 상인",
-      "teacherPlace": "흑도 뒷골목 암시장",
-      "specialTeacher": true
-    },
-    {
-      "id": "huashan_wildgoose_sword",
-      "name": "화산 낙안검",
-      "icon": "🪶",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "화산 입문 검법. 기러기 떨어지듯 빠르고 곧은 검세.",
-      "manualItem": "manual_huashan_wildgoose_sword",
-      "bonusPerStage": {
-        "attack": 4
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 1.0,
-        "learnDifficulty": 3
-      },
-      "sect": "huashan",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "huashan_npc1",
-      "teacherName": "연무장 사형",
-      "specialTeacher": false
-    },
-    {
-      "id": "huashan_plum_sword",
-      "name": "화산 매화검법",
-      "icon": "🌸",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "desc": "화산파의 매화검법. 빠르고 화려한 검세, 전수는 화산에서만.",
-      "manualItem": "manual_huashan",
-      "bonusPerStage": {
-        "attack": 6
-      },
-      "balance": {
-        "speed": 1.15,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "huashan",
-      "direction": "duel",
-      "origin": "sect",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "huashan_wildgoose_sword",
-      "requiredContribution": 30,
-      "teacherNpcId": "huashan_chief_disciple",
-      "teacherName": "수제자",
-      "specialTeacher": false
-    },
-    {
-      "id": "huashan_plum_bloom",
-      "name": "화산 매화만발검",
-      "icon": "🌸",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "화산 상승 검법. 매화가 만발하듯 검광이 사방으로 퍼져 무리를 벤다.",
-      "manualItem": "manual_huashan_plum_bloom",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.12,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "sect": "huashan",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "huashan_plum_sword",
-      "requiredContribution": 90,
-      "teacherNpcId": "huashan_elder",
-      "teacherName": "장로",
-      "specialTeacher": false
-    },
-    {
-      "id": "kongtong_mountain_fist",
-      "name": "공동 산악권",
-      "icon": "⛰",
-      "kind": "palm",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "공동 입문 권법. 산의 무게를 실어 넓게 내지른다.",
-      "manualItem": "manual_kongtong_mountain_fist",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 0.97,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "kongtong",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "kongtong_npc1",
-      "teacherName": "연무장 사형",
-      "specialTeacher": false
-    },
-    {
-      "id": "kongtong_flying_palm",
-      "name": "공동 비룡장",
-      "icon": "🐲",
-      "kind": "palm",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "공동 중급 장법. 비룡이 치솟듯 한 점을 꿰뚫는 장력.",
-      "manualItem": "manual_kongtong_flying_palm",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "sect": "kongtong",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "kongtong_mountain_fist",
-      "requiredContribution": 30,
-      "teacherNpcId": "kongtong_chief_disciple",
-      "teacherName": "수제자",
-      "specialTeacher": false
-    },
-    {
-      "id": "kongtong_primordial_qi",
-      "name": "공동 혼원공",
-      "icon": "🧘",
-      "kind": "qigong",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "defense",
-      "origin": "sect",
-      "desc": "공동 상승 내공. 혼원의 기운으로 오래 버티고 내상을 다스린다.",
-      "manualItem": "manual_kongtong_primordial_qi",
-      "bonusPerStage": {
-        "maxHp": 12,
-        "energyRegen": 0.8,
-        "attack": 4
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "kongtong",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "kongtong_flying_palm",
-      "requiredContribution": 90,
-      "teacherNpcId": "kongtong_elder",
-      "teacherName": "장로",
-      "specialTeacher": false
-    },
-    {
-      "id": "kunlun_snow_sword",
-      "name": "곤륜 설산검",
-      "icon": "❄",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "defense",
-      "origin": "sect",
-      "desc": "곤륜 입문 검법. 눈 덮인 산처럼 차분히 막아 서는 검세.",
-      "manualItem": "manual_kunlun_snow_sword",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 6
-      },
-      "balance": {
-        "speed": 0.97,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "kunlun",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "kunlun_npc1",
-      "teacherName": "연무장 사형",
-      "specialTeacher": false
-    },
-    {
-      "id": "kunlun_snow_step",
-      "name": "곤륜 답설보",
-      "icon": "👣",
-      "kind": "lightness",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "곤륜 중급 경공. 눈 위에 자국 없이 달리는 서역 길목의 보법.",
-      "manualItem": "manual_kunlun_snow_step",
-      "bonusPerStage": {
-        "maxEnergy": 16,
-        "energyRegen": 0.6
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 0.85,
-        "learnDifficulty": 4
-      },
-      "sect": "kunlun",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "kunlun_snow_sword",
-      "requiredContribution": 30,
-      "teacherNpcId": "kunlun_chief_disciple",
-      "teacherName": "수제자",
-      "specialTeacher": false
-    },
-    {
-      "id": "kunlun_dragon_sword",
-      "name": "곤륜 운룡검법",
-      "icon": "🐉",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "곤륜 상승 검법. 구름 속 용처럼 검세가 크게 휘돌아 무리를 쓸어낸다.",
-      "manualItem": "manual_kunlun_dragon_sword",
-      "bonusPerStage": {
-        "attack": 9,
-        "maxHp": 5
-      },
-      "balance": {
-        "speed": 1.02,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "sect": "kunlun",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "kunlun_snow_step",
-      "requiredContribution": 90,
-      "teacherNpcId": "kunlun_elder",
-      "teacherName": "장로",
-      "specialTeacher": false
-    },
-    {
-      "id": "magyo_blood_step",
-      "name": "마교 혈영보",
-      "icon": "👣",
-      "kind": "lightness",
-      "faction": "magyo",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "천마신교 입문 보법. 피 그림자처럼 빠르게 파고든다. 주화입마 주의.",
-      "manualItem": "manual_magyo_blood_step",
-      "bonusPerStage": {
-        "maxEnergy": 14,
-        "attack": 2
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.88,
-        "learnDifficulty": 3
-      },
-      "sect": "magyo",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "requiredMagyoRank": 24,
-      "teacherNpcId": "magyo_hq_npc3",
-      "teacherName": "교도",
-      "teacherPlace": "천마신교 본산",
-      "specialTeacher": false
-    },
-    {
-      "id": "hyeolma_art",
-      "name": "혈마공",
-      "icon": "🩸",
-      "kind": "demon",
-      "faction": "magyo",
-      "tier": "sect",
-      "desc": "천마신교의 금기 마공. 성장이 빠르지만 주화입마의 위험이 따른다. 전수는 본산에서만.",
-      "manualItem": "manual_blood",
-      "bonusPerStage": {
-        "attack": 9,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "direction": "duel",
-      "origin": "sect",
-      "sect": "magyo",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "magyo_blood_step",
-      "requiredContribution": 30,
-      "requiredMagyoRank": 17,
-      "teacherNpcId": "magyo_rank_bloodhall",
-      "teacherName": "혈마당주",
-      "teacherPlace": "천마신교 본산 연무장",
-      "specialTeacher": false
-    },
-    {
-      "id": "cheonma_qigong",
-      "name": "천마신공",
-      "icon": "🌑",
-      "kind": "qigong",
-      "faction": "magyo",
-      "tier": "sect",
-      "desc": "천마신교의 내공심법. 빠르게 차오르나 주화입마가 따른다. 전수는 본산에서만.",
-      "manualItem": "manual_cheonma",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxHp": 8,
-        "energyRegen": 0.8
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "direction": "defense",
-      "origin": "sect",
-      "sect": "magyo",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "hyeolma_art",
-      "requiredContribution": 90,
-      "requiredMagyoRank": 11,
-      "teacherNpcId": "magyo_hq_npc1",
-      "teacherName": "마교 호법",
-      "teacherPlace": "천마신교 본산 연무장",
-      "specialTeacher": true
-    },
-    {
-      "id": "nokrim_blade",
-      "name": "녹림 막도법",
-      "icon": "🔪",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "녹림 입문 도법. 산길에서 무리를 상대로 휘두르는 실전 도법.",
-      "manualItem": "manual_nokrim_blade",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "nokrim",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredCredit": 10,
-      "teacherNpcId": "nokrim_npc2",
-      "teacherName": "산채 졸개",
-      "teacherPlace": "녹림 산채",
-      "specialTeacher": false
-    },
-    {
-      "id": "nokrim_iron_body",
-      "name": "녹림 철신공",
-      "icon": "🛡",
-      "kind": "qigong",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "defense",
-      "origin": "sect",
-      "desc": "녹림 중급 외공. 몸을 철처럼 단련해 오래 버틴다.",
-      "manualItem": "manual_nokrim_iron_body",
-      "bonusPerStage": {
-        "maxHp": 12,
-        "attack": 2
-      },
-      "balance": {
-        "speed": 0.95,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "sect": "nokrim",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "nokrim_blade",
-      "requiredCredit": 25,
-      "teacherNpcId": "nokrim_npc3",
-      "teacherName": "망보기",
-      "teacherPlace": "녹림 산채",
-      "specialTeacher": false
-    },
-    {
-      "id": "nokrim_mountain_blade",
-      "name": "녹림 개산대도",
-      "icon": "🪓",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "녹림 상승 도법. 산을 가르는 대도가 한 상대를 찍어 누른다.",
-      "manualItem": "manual_nokrim_mountain_blade",
-      "bonusPerStage": {
-        "attack": 8,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 0.95,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "nokrim",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "nokrim_iron_body",
-      "requiredCredit": 40,
-      "teachItemId": "wine_bottle",
-      "teachItemCount": 2,
-      "teacherNpcId": "nokrim_npc1",
-      "teacherName": "녹림 채주",
-      "teacherPlace": "녹림 산채 채주 막사 앞",
-      "specialTeacher": true
-    },
-    {
-      "id": "qingcheng_pine_sword",
-      "name": "청성 송풍검",
-      "icon": "🌲",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "청성 입문 검법. 소나무 바람처럼 가볍고 빠른 검세.",
-      "manualItem": "manual_qingcheng_pine_sword",
-      "bonusPerStage": {
-        "attack": 3,
-        "maxEnergy": 8
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.92,
-        "learnDifficulty": 2
-      },
-      "sect": "qingcheng",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "qingcheng_npc1",
-      "teacherName": "연무장 사형",
-      "specialTeacher": false
-    },
-    {
-      "id": "qingcheng_shadow_sword",
-      "name": "청성 무영검",
-      "icon": "🌫",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "청성 중급 검법. 그림자 없이 파고드는 결투용 검법.",
-      "manualItem": "manual_qingcheng_shadow_sword",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxEnergy": 4
-      },
-      "balance": {
-        "speed": 1.14,
-        "energyCost": 0.95,
-        "learnDifficulty": 4
-      },
-      "sect": "qingcheng",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "qingcheng_pine_sword",
-      "requiredContribution": 30,
-      "teacherNpcId": "qingcheng_chief_disciple",
-      "teacherName": "수제자",
-      "specialTeacher": false
-    },
-    {
-      "id": "qingcheng_net_sword",
-      "name": "청성 천라검망",
-      "icon": "🕸",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "청성 상승 검법. 하늘의 그물처럼 검망이 펼쳐져 무리를 가둔다.",
-      "manualItem": "manual_qingcheng_net_sword",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.06,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "sect": "qingcheng",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "qingcheng_shadow_sword",
-      "requiredContribution": 90,
-      "teacherNpcId": "qingcheng_librarian",
-      "teacherName": "장서각지기",
-      "specialTeacher": true
-    },
-    {
-      "id": "master_basic_palm",
-      "name": "스승의 기초장",
-      "icon": "✋",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "이름 없는 스승의 입문 장법. 화려하지 않으나 결투의 기본이 단단하다.",
-      "manualItem": "manual_master_basic_palm",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "sapa_master",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredCredit": 10,
-      "teacherNpcId": "sapa_master_npc",
-      "teacherName": "무명객",
-      "teacherPlace": "객잔 마을 동쪽 골목",
-      "specialTeacher": false
-    },
-    {
-      "id": "master_wander_sword",
-      "name": "무명 유랑검",
-      "icon": "🗡",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "스승 문하 중급 검법. 떠돌며 익히는 가볍고 빠른 검세.",
-      "manualItem": "manual_master_wander_sword",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxEnergy": 8
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.92,
-        "learnDifficulty": 4
-      },
-      "sect": "sapa_master",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "master_basic_palm",
-      "requiredCredit": 25,
-      "teacherNpcId": "sapa_master_npc",
-      "teacherName": "무명객",
-      "teacherPlace": "객잔 마을 동쪽 골목",
-      "specialTeacher": false
-    },
-    {
-      "id": "master_nameless_art",
-      "name": "무명객 절기",
-      "icon": "🌑",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "스승이 마지막에 전하는 절기. 이름이 없어 더 무섭다.",
-      "manualItem": "manual_master_nameless_art",
-      "bonusPerStage": {
-        "attack": 8,
-        "maxEnergy": 4
-      },
-      "balance": {
-        "speed": 1.12,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "sect": "sapa_master",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "master_wander_sword",
-      "requiredCredit": 40,
-      "teachItemId": "book",
-      "teachItemCount": 1,
-      "teacherNpcId": "sapa_master_npc",
-      "teacherName": "무명객",
-      "teacherPlace": "객잔 마을 동쪽 골목",
-      "specialTeacher": true
-    },
-    {
-      "id": "shaolin_hong_fist",
-      "name": "소림 홍권",
-      "icon": "👊",
-      "kind": "palm",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "소림 입문 권법. 넓게 휘두르는 홍권으로 무리를 상대한다.",
-      "manualItem": "manual_shaolin_hong_fist",
-      "bonusPerStage": {
-        "attack": 3,
-        "maxHp": 5
-      },
-      "balance": {
-        "speed": 0.98,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "shaolin",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "shaolin_npc1",
-      "teacherName": "연무장 사형",
-      "specialTeacher": false
-    },
-    {
-      "id": "shaolin_arhat_fist",
-      "name": "소림 나한권",
-      "icon": "🛕",
-      "kind": "palm",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "desc": "소림의 나한권. 느리지만 묵직하고 몸이 금강처럼 단단해진다.",
-      "manualItem": "manual_shaolin",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxHp": 8
-      },
-      "balance": {
-        "speed": 0.92,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "shaolin",
-      "direction": "defense",
-      "origin": "sect",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "shaolin_hong_fist",
-      "requiredContribution": 30,
-      "teacherNpcId": "shaolin_chief_disciple",
-      "teacherName": "수제자",
-      "specialTeacher": false
-    },
-    {
-      "id": "shaolin_vajra_palm",
-      "name": "소림 금강장",
-      "icon": "🖐",
-      "kind": "palm",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "소림 상승 장법. 금강처럼 무거운 장력이 사방을 누른다. 느린 대신 위력이 크다.",
-      "manualItem": "manual_shaolin_vajra_palm",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxHp": 8
-      },
-      "balance": {
-        "speed": 0.9,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "shaolin",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "shaolin_arhat_fist",
-      "requiredContribution": 90,
-      "teacherNpcId": "shaolin_librarian",
-      "teacherName": "장서각지기",
-      "specialTeacher": true
-    },
-    {
-      "id": "surochae_wave_blade",
-      "name": "수로채 낭도법",
-      "icon": "🌊",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "수로채 입문 도법. 파도처럼 밀려드는 넓은 도세.",
-      "manualItem": "manual_surochae_wave_blade",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "river_master",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredCredit": 10,
-      "teacherNpcId": "river_master_npc",
-      "teacherName": "수적 두목 강표",
-      "teacherPlace": "수로채 나루터 부두 끝",
-      "specialTeacher": false
-    },
-    {
-      "id": "surochae_wave_step",
-      "name": "수로채 답랑보",
-      "icon": "👣",
-      "kind": "lightness",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "수로채 중급 경공. 물결 위를 밟듯 배와 배 사이를 오간다.",
-      "manualItem": "manual_surochae_wave_step",
-      "bonusPerStage": {
-        "maxEnergy": 16,
-        "energyRegen": 0.5
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 0.85,
-        "learnDifficulty": 4
-      },
-      "sect": "surochae",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "surochae_intro_blade",
-      "requiredCredit": 25,
-      "teacherNpcId": "surochae_npc2",
-      "teacherName": "뱃사공",
-      "teacherPlace": "수로채 나루터 부두",
-      "specialTeacher": false
-    },
-    {
-      "id": "surochae_surge_palm",
-      "name": "수로채 격랑장",
-      "icon": "🌊",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "수로채 상승 장법. 격랑이 치듯 장력이 무리를 쓸어낸다.",
-      "manualItem": "manual_surochae_surge_palm",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxHp": 6
-      },
-      "balance": {
-        "speed": 0.97,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "surochae",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "surochae_wave_step",
-      "requiredCredit": 40,
-      "teachItemId": "silk_bolt",
-      "teachItemCount": 1,
-      "teacherNpcId": "surochae_npc1",
-      "teacherName": "수로채 두목",
-      "teacherPlace": "수로채 나루터 부두",
-      "specialTeacher": true
-    },
-    {
-      "id": "wudang_cotton_palm",
-      "name": "무당 면장",
-      "icon": "☁",
-      "kind": "palm",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "defense",
-      "origin": "sect",
-      "desc": "무당 입문 면장. 부드럽게 받아 흘리는 방어의 기초.",
-      "manualItem": "manual_wudang_cotton_palm",
-      "bonusPerStage": {
-        "attack": 3,
-        "maxHp": 7,
-        "energyRegen": 0.3
-      },
-      "balance": {
-        "speed": 0.95,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "wudang",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredContribution": 0,
-      "teacherNpcId": "wudang_npc1",
-      "teacherName": "연무장 사형",
-      "specialTeacher": false
-    },
-    {
-      "id": "wudang_taiji_sword",
-      "name": "무당 태극검",
-      "icon": "☯",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "desc": "무당의 태극검. 부드럽게 받아 흘리며 내공이 함께 돈다.",
-      "manualItem": "manual_wudang",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 6,
-        "energyRegen": 0.4
-      },
-      "balance": {
-        "speed": 0.95,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "sect": "wudang",
-      "direction": "defense",
-      "origin": "sect",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "wudang_cotton_palm",
-      "requiredContribution": 30,
-      "teacherNpcId": "wudang_chief_disciple",
-      "teacherName": "수제자",
-      "specialTeacher": false
-    },
-    {
-      "id": "wudang_liangyi_sword",
-      "name": "무당 양의검법",
-      "icon": "☯",
-      "kind": "sword",
-      "faction": "jeongpa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "무당 상승 검법. 음양이 맞물려 한 상대를 빈틈없이 몰아붙인다.",
-      "manualItem": "manual_wudang_liangyi_sword",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxHp": 6,
-        "energyRegen": 0.5
-      },
-      "balance": {
-        "speed": 1.05,
-        "energyCost": 0.95,
-        "learnDifficulty": 5
-      },
-      "sect": "wudang",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "wudang_taiji_sword",
-      "requiredContribution": 90,
-      "teacherNpcId": "wudang_librarian",
-      "teacherName": "장서각지기",
-      "specialTeacher": true
-    },
-    {
-      "id": "jianghu_poison_needle",
-      "name": "강호 독침술",
-      "icon": "🪡",
-      "kind": "hidden",
-      "faction": "neutral",
-      "tier": "common",
-      "direction": "hidden",
-      "origin": "jianghu",
-      "desc": "강호에 도는 독침술. 은밀하지만 정면 대결은 약하고 독은 눈총을 받는다.",
-      "manualItem": "manual_jianghu_poison_needle",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxEnergy": 5
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.95,
-        "learnDifficulty": 3
-      }
-    },
-    {
-      "id": "sapa_smoke_dart",
-      "name": "사파 연막표",
-      "icon": "🪡",
-      "kind": "hidden",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "hidden",
-      "origin": "sect",
-      "desc": "사파 암기술. 연막과 함께 표창을 던져 빠져나간다.",
-      "manualItem": "manual_sapa_smoke_dart",
-      "bonusPerStage": {
-        "attack": 5,
-        "maxEnergy": 6
-      },
-      "balance": {
-        "speed": 1.1,
-        "energyCost": 0.95,
-        "learnDifficulty": 3
-      },
-      "sect": "dart_master",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredCredit": 10,
-      "teacherNpcId": "dart_master_npc",
-      "teacherName": "비수객 유엽",
-      "teacherPlace": "소주 뒷골목 암시장 앞",
-      "specialTeacher": false
-    },
-    {
-      "id": "poison_master_bone",
-      "name": "백골독조",
-      "icon": "☠",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "hidden",
-      "origin": "sect",
-      "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
-      "manualItem": "manual_poison_master_bone",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "sect": "poison_master",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "sapa_poison_palm",
-      "requiredCredit": 25,
-      "teacherNpcId": "poison_master_npc",
-      "teacherName": "독왕 구양독",
-      "teacherPlace": "성도 뒷골목 독초약방 앞",
-      "specialTeacher": false
-    },
-    {
-      "id": "poison_master_king",
-      "name": "만독귀종",
-      "icon": "☠",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "hidden",
-      "origin": "sect",
-      "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
-      "manualItem": "manual_poison_master_king",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "poison_master",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "poison_master_bone",
-      "requiredCredit": 40,
-      "teachItemId": "spirit_herb",
-      "teachItemCount": 1,
-      "teacherNpcId": "poison_master_npc",
-      "teacherName": "독왕 구양독",
-      "teacherPlace": "성도 뒷골목 독초약방 앞",
-      "specialTeacher": true
-    },
-    {
-      "id": "dart_master_leaf",
-      "name": "유엽비도",
-      "icon": "🍃",
-      "kind": "hidden",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "hidden",
-      "origin": "sect",
-      "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
-      "manualItem": "manual_dart_master_leaf",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxHp": 2
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "sect": "dart_master",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "sapa_smoke_dart",
-      "requiredCredit": 25,
-      "teacherNpcId": "dart_master_npc",
-      "teacherName": "비수객 유엽",
-      "teacherPlace": "소주 뒷골목 암시장 앞",
-      "specialTeacher": false
-    },
-    {
-      "id": "dart_master_rain",
-      "name": "만천화우",
-      "icon": "🌸",
-      "kind": "hidden",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
-      "manualItem": "manual_dart_master_rain",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "dart_master",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "dart_master_leaf",
-      "requiredCredit": 40,
-      "teachItemId": "throwing_knife",
-      "teachItemCount": 5,
-      "teacherNpcId": "dart_master_npc",
-      "teacherName": "비수객 유엽",
-      "teacherPlace": "소주 뒷골목 암시장 앞",
-      "specialTeacher": true
-    },
-    {
-      "id": "black_master_three_cuts",
-      "name": "마삼도 삼절도",
-      "icon": "🔪",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
-      "manualItem": "manual_black_master_three_cuts",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "sect": "black_master",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "heukdo_dagger",
-      "requiredCredit": 25,
-      "teacherNpcId": "black_master_npc",
-      "teacherName": "흑도 거두 마삼도",
-      "teacherPlace": "흑도 뒷골목 서쪽 거리",
-      "specialTeacher": false
-    },
-    {
-      "id": "black_master_night",
-      "name": "흑야행",
-      "icon": "🌙",
-      "kind": "lightness",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "lightness",
-      "origin": "sect",
-      "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
-      "manualItem": "manual_black_master_night",
-      "bonusPerStage": {
-        "attack": 7,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "black_master",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "black_master_three_cuts",
-      "requiredCredit": 40,
-      "teachItemId": "smoke_bomb",
-      "teachItemCount": 2,
-      "teacherNpcId": "black_master_npc",
-      "teacherName": "흑도 거두 마삼도",
-      "teacherPlace": "흑도 뒷골목 서쪽 거리",
-      "specialTeacher": true
-    },
-    {
-      "id": "river_master_tide",
-      "name": "강표 조수장",
-      "icon": "🌊",
-      "kind": "palm",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "area",
-      "origin": "sect",
-      "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
-      "manualItem": "manual_river_master_tide",
-      "bonusPerStage": {
-        "attack": 6,
-        "maxHp": 4
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 4
-      },
-      "sect": "river_master",
-      "sectStage": "mid",
-      "requiredRank": 1,
-      "prereq": "surochae_wave_blade",
-      "requiredCredit": 25,
-      "teacherNpcId": "river_master_npc",
-      "teacherName": "수적 두목 강표",
-      "teacherPlace": "수로채 나루터 부두 끝",
-      "specialTeacher": false
-    },
-    {
-      "id": "river_master_dragon",
-      "name": "번강룡",
-      "icon": "🐉",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
-      "manualItem": "manual_river_master_dragon",
-      "bonusPerStage": {
-        "attack": 8,
-        "maxHp": 5
-      },
-      "balance": {
-        "speed": 1.03,
-        "energyCost": 1.0,
-        "learnDifficulty": 5
-      },
-      "sect": "river_master",
-      "sectStage": "advanced",
-      "requiredRank": 2,
-      "prereq": "river_master_tide",
-      "requiredCredit": 40,
-      "teachItemId": "animal_hide",
-      "teachItemCount": 2,
-      "teacherNpcId": "river_master_npc",
-      "teacherName": "수적 두목 강표",
-      "teacherPlace": "수로채 나루터 부두 끝",
-      "specialTeacher": true
-    },
-    {
-      "id": "heukdo_intro_blade",
-      "name": "흑도 입문도",
-      "icon": "🔪",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "조직에 가입한 뒤 배우는 입문 도법.",
-      "manualItem": "manual_heukdo_intro_blade",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "heukdo",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredCredit": 10,
-      "teacherNpcId": "heukdo_npc1",
-      "teacherName": "흑도 왈패",
-      "teacherPlace": "흑도 뒷골목",
-      "specialTeacher": false
-    },
-    {
-      "id": "surochae_intro_blade",
-      "name": "수로채 입문도",
-      "icon": "🔪",
-      "kind": "sword",
-      "faction": "sapa",
-      "tier": "sect",
-      "direction": "duel",
-      "origin": "sect",
-      "desc": "조직에 가입한 뒤 배우는 입문 도법.",
-      "manualItem": "manual_surochae_intro_blade",
-      "bonusPerStage": {
-        "attack": 4,
-        "maxHp": 3
-      },
-      "balance": {
-        "speed": 1.0,
-        "energyCost": 1.0,
-        "learnDifficulty": 2
-      },
-      "sect": "surochae",
-      "sectStage": "intro",
-      "requiredRank": 0,
-      "requiredCredit": 10,
-      "teacherNpcId": "surochae_npc3",
-      "teacherName": "짐꾼",
-      "teacherPlace": "수로채 나루터",
-      "specialTeacher": false
-    }
-  ]
+ "schemaVersion": 1,
+ "note": "무공 정의. 형식·검증은 src/core/martial.ts validateMartialArts, 설계는 docs/martial-growth.md. direction=대인duel/광역area/경공lightness/방어defense/독암기hidden, origin=sect문파/jianghu강호/fortune기연. 문파 무공은 sect+sectStage(입문intro/중급mid/상승advanced)+requiredRank+prereq로 성장 경로가 정해지고 소속·전수 허락 없이 비급으로 익히면 훔쳐 배운 것으로 기록된다. bonusPerStage=위력, balance.speed=공격 속도, balance.energyCost=경공 소모, balance.learnDifficulty=습득 난이도 1~5. 지정 스승: 문파 무공은 teacherNpcId 한 명만 전수한다(정파=공헌 requiredContribution, 사파=신용 requiredCredit+전수비·상승은 teachItemId 대가, 마교=공헌+서열 requiredMagyoRank 이하).",
+ "arts": [
+  {
+   "id": "basic_fist",
+   "name": "기초 권법",
+   "icon": "👊",
+   "kind": "palm",
+   "faction": "neutral",
+   "tier": "basic",
+   "desc": "강호 입문의 기본 권법. 몸이 단단해진다.",
+   "manualItem": "manual_basic_fist",
+   "bonusPerStage": {
+    "attack": 2,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 1
+   },
+   "direction": "defense",
+   "origin": "jianghu"
+  },
+  {
+   "id": "basic_step",
+   "name": "기초 보법",
+   "icon": "🦶",
+   "kind": "lightness",
+   "faction": "neutral",
+   "tier": "basic",
+   "desc": "누구나 익히는 기초 보법. 경공 입문.",
+   "manualItem": "manual_basic_step",
+   "bonusPerStage": {
+    "maxEnergy": 10
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.95,
+    "learnDifficulty": 1
+   },
+   "direction": "lightness",
+   "origin": "jianghu"
+  },
+  {
+   "id": "samjae_sword",
+   "name": "삼재검법",
+   "icon": "🗡",
+   "kind": "sword",
+   "faction": "neutral",
+   "tier": "basic",
+   "desc": "누구나 익히는 기초 검법. 약하지만 싸고 빠르다.",
+   "manualItem": "manual_samjae",
+   "bonusPerStage": {
+    "attack": 3
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 1.0,
+    "learnDifficulty": 1
+   },
+   "direction": "duel",
+   "origin": "jianghu"
+  },
+  {
+   "id": "biyeon_lightness",
+   "name": "비연경공",
+   "icon": "🕊",
+   "kind": "lightness",
+   "faction": "neutral",
+   "tier": "common",
+   "desc": "제비처럼 가벼운 경공. 경공 에너지가 늘고 회복이 빨라진다.",
+   "manualItem": "manual_lightness",
+   "bonusPerStage": {
+    "maxEnergy": 15,
+    "energyRegen": 0.8
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.85,
+    "learnDifficulty": 3
+   },
+   "direction": "lightness",
+   "origin": "jianghu"
+  },
+  {
+   "id": "cheongpung_sword",
+   "name": "청풍검법",
+   "icon": "⚔",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "common",
+   "desc": "정파의 정통 검법. 맑은 바람처럼 곧고 빠른 검세.",
+   "manualItem": "manual_sword",
+   "bonusPerStage": {
+    "attack": 5
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 1.0,
+    "learnDifficulty": 3
+   },
+   "direction": "duel",
+   "origin": "jianghu"
+  },
+  {
+   "id": "fortune_absorb_art",
+   "name": "흡정마공",
+   "icon": "🌑",
+   "kind": "demon",
+   "faction": "magyo",
+   "tier": "common",
+   "direction": "duel",
+   "origin": "fortune",
+   "desc": "기연으로 흘러나온 금기 마공. 상대 기운을 빼앗는다. 주화입마가 심하다.",
+   "manualItem": "manual_fortune_absorb_art",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 6,
+    "energyRegen": 0.5
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "taboo": "demon"
+  },
+  {
+   "id": "fortune_carefree_step",
+   "name": "소요보",
+   "icon": "🍃",
+   "kind": "lightness",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "lightness",
+   "origin": "fortune",
+   "desc": "기연 경공. 소요하며 바람처럼 사라진다.",
+   "manualItem": "manual_fortune_carefree_step",
+   "bonusPerStage": {
+    "maxEnergy": 18,
+    "attack": 3
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.82,
+    "learnDifficulty": 5
+   }
+  },
+  {
+   "id": "fortune_golden_bell",
+   "name": "금종조",
+   "icon": "🔔",
+   "kind": "qigong",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "defense",
+   "origin": "fortune",
+   "desc": "기연 내공. 종을 씌운 듯 몸을 지킨다.",
+   "manualItem": "manual_fortune_golden_bell",
+   "bonusPerStage": {
+    "maxHp": 16,
+    "energyRegen": 0.6,
+    "attack": 1
+   },
+   "balance": {
+    "speed": 0.95,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   }
+  },
+  {
+   "id": "fortune_thunder_palm",
+   "name": "벽력장",
+   "icon": "⚡",
+   "kind": "palm",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "area",
+   "origin": "fortune",
+   "desc": "기연 장법. 벼락처럼 터지는 장력이 무리를 흩는다.",
+   "manualItem": "manual_fortune_thunder_palm",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   }
+  },
+  {
+   "id": "fortune_water_float",
+   "name": "수상표",
+   "icon": "🌊",
+   "kind": "lightness",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "lightness",
+   "origin": "fortune",
+   "desc": "기연으로만 닿는 경공. 물 위에 떠서 흐른다.",
+   "manualItem": "manual_fortune_water_float",
+   "bonusPerStage": {
+    "maxEnergy": 20,
+    "energyRegen": 0.8
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.8,
+    "learnDifficulty": 5
+   }
+  },
+  {
+   "id": "gwiyeong_step",
+   "name": "귀영보",
+   "icon": "👣",
+   "kind": "lightness",
+   "faction": "sapa",
+   "tier": "common",
+   "desc": "사파의 귀신 같은 보법. 경공과 기습에 함께 실린다.",
+   "manualItem": "manual_shadow",
+   "bonusPerStage": {
+    "maxEnergy": 10,
+    "attack": 2
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 0.9,
+    "learnDifficulty": 3
+   },
+   "direction": "lightness",
+   "origin": "jianghu"
+  },
+  {
+   "id": "jaha_qigong",
+   "name": "자하신공",
+   "icon": "🧘",
+   "kind": "qigong",
+   "faction": "jeongpa",
+   "tier": "common",
+   "desc": "정파 내공심법. 기혈이 두터워지고 내공 회복이 빨라진다.",
+   "manualItem": "manual_qi",
+   "bonusPerStage": {
+    "maxHp": 10,
+    "energyRegen": 0.6
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 3
+   },
+   "direction": "defense",
+   "origin": "jianghu"
+  },
+  {
+   "id": "jianghu_bagua_palm",
+   "name": "팔괘장",
+   "icon": "☰",
+   "kind": "palm",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "area",
+   "origin": "jianghu",
+   "desc": "강호 장법. 팔괘를 밟으며 사방의 상대를 상대한다.",
+   "manualItem": "manual_jianghu_bagua_palm",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 0.95,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "jianghu_chain_sword",
+   "name": "연환검법",
+   "icon": "⚔",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "common",
+   "direction": "area",
+   "origin": "jianghu",
+   "desc": "정파 강호 검법. 끊이지 않는 연환 검세로 무리를 상대한다.",
+   "manualItem": "manual_jianghu_chain_sword",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 1.0,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "jianghu_guard_qi",
+   "name": "호신강기",
+   "icon": "🛡",
+   "kind": "qigong",
+   "faction": "jeongpa",
+   "tier": "common",
+   "direction": "defense",
+   "origin": "jianghu",
+   "desc": "정파 내공. 기운을 둘러 몸을 지킨다.",
+   "manualItem": "manual_jianghu_guard_qi",
+   "bonusPerStage": {
+    "maxHp": 12,
+    "energyRegen": 0.6
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "jianghu_iron_shirt",
+   "name": "철포삼",
+   "icon": "🛡",
+   "kind": "qigong",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "defense",
+   "origin": "jianghu",
+   "desc": "강호 외공. 몸을 단련해 장기전에 버틴다.",
+   "manualItem": "manual_jianghu_iron_shirt",
+   "bonusPerStage": {
+    "maxHp": 10,
+    "attack": 1
+   },
+   "balance": {
+    "speed": 0.95,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   }
+  },
+  {
+   "id": "jianghu_meteor_dart",
+   "name": "유성추법",
+   "icon": "☄",
+   "kind": "hidden",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "hidden",
+   "origin": "jianghu",
+   "desc": "강호 암기술. 유성추를 던져 멀리서 제압한다.",
+   "manualItem": "manual_jianghu_meteor_dart",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.95,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "jianghu_shadow_kick",
+   "name": "무영각",
+   "icon": "🦶",
+   "kind": "palm",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "duel",
+   "origin": "jianghu",
+   "desc": "강호 각법. 그림자 없는 발차기로 한 상대를 노린다.",
+   "manualItem": "manual_jianghu_shadow_kick",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxEnergy": 6
+   },
+   "balance": {
+    "speed": 1.14,
+    "energyCost": 0.92,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "jianghu_tiger_sword",
+   "name": "맹호검법",
+   "icon": "🐯",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "common",
+   "direction": "duel",
+   "origin": "jianghu",
+   "desc": "정파 강호 검법. 맹호처럼 한 상대를 덮친다.",
+   "manualItem": "manual_jianghu_tiger_sword",
+   "bonusPerStage": {
+    "attack": 6
+   },
+   "balance": {
+    "speed": 1.06,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "jianghu_water_step",
+   "name": "등평도수",
+   "icon": "💧",
+   "kind": "lightness",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "lightness",
+   "origin": "jianghu",
+   "desc": "강호 경공. 물 위를 걷듯 가볍게 건넌다.",
+   "manualItem": "manual_jianghu_water_step",
+   "bonusPerStage": {
+    "maxEnergy": 15,
+    "energyRegen": 0.5
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.86,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "jianghu_wave_blade",
+   "name": "파도도법",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "area",
+   "origin": "jianghu",
+   "desc": "강호에서 흔히 도는 도법. 파도처럼 넓게 휘둘러 무리에 강하다.",
+   "manualItem": "manual_jianghu_wave_blade",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 2
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   }
+  },
+  {
+   "id": "jianghu_xingyi_fist",
+   "name": "형의권",
+   "icon": "👊",
+   "kind": "palm",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "duel",
+   "origin": "jianghu",
+   "desc": "강호 권법. 짐승의 형상을 본떠 한 상대를 몰아붙인다.",
+   "manualItem": "manual_jianghu_xingyi_fist",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   }
+  },
+  {
+   "id": "magyo_blood_sea",
+   "name": "혈해마공",
+   "icon": "🩸",
+   "kind": "demon",
+   "faction": "magyo",
+   "tier": "common",
+   "direction": "area",
+   "origin": "jianghu",
+   "desc": "마교 밖으로 흘러나온 마공. 혈해처럼 넓게 몰아친다. 주화입마 주의.",
+   "manualItem": "manual_magyo_blood_sea",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "taboo": "demon"
+  },
+  {
+   "id": "nakyeong_palm",
+   "name": "낙영장법",
+   "icon": "✋",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "common",
+   "desc": "사파의 실전 장법. 그림자 떨어지듯 묵직한 장력이 실린다.",
+   "manualItem": "manual_palm",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 6
+   },
+   "balance": {
+    "speed": 0.98,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "direction": "area",
+   "origin": "jianghu"
+  },
+  {
+   "id": "sapa_blood_step",
+   "name": "혈영신법",
+   "icon": "🩸",
+   "kind": "lightness",
+   "faction": "sapa",
+   "tier": "common",
+   "direction": "lightness",
+   "origin": "jianghu",
+   "desc": "사파 경공. 피 그림자처럼 빠르게 사라진다.",
+   "manualItem": "manual_sapa_blood_step",
+   "bonusPerStage": {
+    "maxEnergy": 16,
+    "attack": 3
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.85,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "sapa_bone_claw",
+   "name": "백골조",
+   "icon": "🦴",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "common",
+   "direction": "duel",
+   "origin": "jianghu",
+   "desc": "사파 조법. 뼈를 움켜쥐는 손톱으로 한 상대를 노린다.",
+   "manualItem": "manual_sapa_bone_claw",
+   "bonusPerStage": {
+    "attack": 7
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "sapa_poison_palm",
+   "name": "오독장",
+   "icon": "☠",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "사파 독장. 독 기운을 실어 은밀히 상하게 한다. 강호 금기라 눈총이 따른다.",
+   "manualItem": "manual_sapa_poison_palm",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxHp": 2
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "poison_master",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "poison_master_npc",
+   "teacherName": "독왕 구양독",
+   "teacherPlace": "성도 뒷골목 독초약방 앞",
+   "specialTeacher": false,
+   "taboo": "poison"
+  },
+  {
+   "id": "sapa_yin_wind_palm",
+   "name": "음풍장",
+   "icon": "🌬",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "common",
+   "direction": "area",
+   "origin": "jianghu",
+   "desc": "사파 장법. 음산한 바람처럼 장력이 넓게 퍼진다.",
+   "manualItem": "manual_sapa_yin_wind_palm",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.02,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "dangga_needle",
+   "name": "당가 비침술",
+   "icon": "🪡",
+   "kind": "hidden",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "당가 입문 암기술. 소매 속 비침으로 은밀히 제압한다.",
+   "manualItem": "manual_dangga_needle",
+   "bonusPerStage": {
+    "attack": 3,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.95,
+    "learnDifficulty": 3
+   },
+   "sect": "dangga",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "cd_dangga_pharmacist",
+   "teacherName": "당가 약재상",
+   "specialTeacher": false
+  },
+  {
+   "id": "dangga_hidden_art",
+   "name": "당가 추혼침법",
+   "icon": "🪡",
+   "kind": "hidden",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "sect": "dangga",
+   "desc": "사천당가의 암기·독 방향 무공. 빠르고 은밀하지만 정면 대결은 약하고, 독 사용은 강호의 눈총을 받는다.",
+   "manualItem": "manual_dangga",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "direction": "hidden",
+   "origin": "sect",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "dangga_needle",
+   "requiredContribution": 30,
+   "teacherNpcId": "cd_dangga_contact",
+   "teacherName": "당가 접선책",
+   "specialTeacher": false,
+   "taboo": "poison"
+  },
+  {
+   "id": "dangga_rain",
+   "name": "당가 만천화우",
+   "icon": "🌧",
+   "kind": "hidden",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "당가 상승 암기술. 하늘 가득 꽃비가 내리듯 암기가 쏟아진다. 정면 대결은 약하고 독의 눈총이 따른다.",
+   "manualItem": "manual_dangga_rain",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxEnergy": 8
+   },
+   "balance": {
+    "speed": 1.15,
+    "energyCost": 0.9,
+    "learnDifficulty": 5
+   },
+   "sect": "dangga",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "dangga_hidden_art",
+   "requiredContribution": 90,
+   "teacherNpcId": "cd_dangga_youth",
+   "teacherName": "당가 자제",
+   "specialTeacher": true,
+   "taboo": "poison"
+  },
+  {
+   "id": "diancang_leaf_sword",
+   "name": "점창 유엽검",
+   "icon": "🍃",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "점창 입문 검법. 버들잎처럼 가볍게 흘러드는 검세.",
+   "manualItem": "manual_diancang_leaf_sword",
+   "bonusPerStage": {
+    "attack": 3,
+    "maxEnergy": 8
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.9,
+    "learnDifficulty": 2
+   },
+   "sect": "diancang",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "diancang_npc1",
+   "teacherName": "연무장 사형",
+   "specialTeacher": false
+  },
+  {
+   "id": "diancang_whirl_sword",
+   "name": "점창 회풍검",
+   "icon": "🌪",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "점창 중급 검법. 바람을 감아 무리 속에서 회전한다.",
+   "manualItem": "manual_diancang_whirl_sword",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxEnergy": 6
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 0.92,
+    "learnDifficulty": 4
+   },
+   "sect": "diancang",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "diancang_leaf_sword",
+   "requiredContribution": 30,
+   "teacherNpcId": "diancang_chief_disciple",
+   "teacherName": "수제자",
+   "specialTeacher": false
+  },
+  {
+   "id": "diancang_flying_sword",
+   "name": "점창 어검술",
+   "icon": "🗡",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "점창 상승 절기. 검을 손에서 떠나보내듯 한 상대를 집요하게 노린다.",
+   "manualItem": "manual_diancang_flying_sword",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "diancang",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "diancang_whirl_sword",
+   "requiredContribution": 90,
+   "teacherNpcId": "diancang_elder",
+   "teacherName": "장로",
+   "specialTeacher": false
+  },
+  {
+   "id": "emei_cloud_step",
+   "name": "아미 운보",
+   "icon": "☁",
+   "kind": "lightness",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "아미 입문 보법. 구름 위를 걷듯 가볍게 몸을 뺀다.",
+   "manualItem": "manual_emei_cloud_step",
+   "bonusPerStage": {
+    "maxEnergy": 12,
+    "attack": 2
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 0.9,
+    "learnDifficulty": 2
+   },
+   "sect": "emei",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "emei_npc1",
+   "teacherName": "연무장 사형",
+   "specialTeacher": false
+  },
+  {
+   "id": "emei_golden_sword",
+   "name": "아미 금정검법",
+   "icon": "⚔",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "아미 중급 검법. 금정봉의 해돋이처럼 곧고 날카롭다.",
+   "manualItem": "manual_emei_golden_sword",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "emei",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "emei_cloud_step",
+   "requiredContribution": 30,
+   "teacherNpcId": "emei_chief_disciple",
+   "teacherName": "수제자",
+   "specialTeacher": false
+  },
+  {
+   "id": "emei_whirlwind_sword",
+   "name": "아미 회풍검",
+   "icon": "🌀",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "아미 상승 검법. 회오리바람처럼 돌아 무리 한가운데서 길을 연다.",
+   "manualItem": "manual_emei_whirlwind_sword",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "emei",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "emei_golden_sword",
+   "requiredContribution": 90,
+   "teacherNpcId": "emei_elder",
+   "teacherName": "장로",
+   "specialTeacher": false
+  },
+  {
+   "id": "gaebang_bamboo_staff",
+   "name": "개방 죽봉법",
+   "icon": "🎋",
+   "kind": "staff",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "개방 입문 봉법. 대나무 봉을 넓게 휘둘러 무리를 밀어낸다.",
+   "manualItem": "manual_gaebang_bamboo_staff",
+   "bonusPerStage": {
+    "attack": 3,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.02,
+    "energyCost": 0.97,
+    "learnDifficulty": 2
+   },
+   "sect": "gaebang",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "gaebang_npc2",
+   "teacherName": "개방 거지",
+   "specialTeacher": false
+  },
+  {
+   "id": "gaebang_dog_staff",
+   "name": "개방 타구봉법",
+   "icon": "🦯",
+   "kind": "staff",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "desc": "개방의 타구봉법. 봉이 길어 경공과 함께 쓰기 좋다.",
+   "manualItem": "manual_gaebang",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 0.95,
+    "learnDifficulty": 4
+   },
+   "sect": "gaebang",
+   "direction": "area",
+   "origin": "sect",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "gaebang_bamboo_staff",
+   "requiredContribution": 30,
+   "teacherNpcId": "gaebang_npc1",
+   "teacherName": "개방 분타주",
+   "specialTeacher": false
+  },
+  {
+   "id": "gaebang_dragon_palm",
+   "name": "개방 항룡장",
+   "icon": "🐉",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "개방 상승 장법. 용을 항복시키는 묵직한 일장이 결투를 끝낸다.",
+   "manualItem": "manual_gaebang_dragon_palm",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 0.98,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "gaebang",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "gaebang_dog_staff",
+   "requiredContribution": 90,
+   "teacherNpcId": "gaebang_npc3",
+   "teacherName": "정보원 거지",
+   "specialTeacher": true
+  },
+  {
+   "id": "heukdo_dagger",
+   "name": "흑도 단도술",
+   "icon": "🗡",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "흑도 입문 단도술. 뒷골목에서 은밀히 찌르는 법.",
+   "manualItem": "manual_heukdo_dagger",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.95,
+    "learnDifficulty": 2
+   },
+   "sect": "black_master",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "black_master_npc",
+   "teacherName": "흑도 거두 마삼도",
+   "teacherPlace": "흑도 뒷골목 서쪽 거리",
+   "specialTeacher": false
+  },
+  {
+   "id": "heukdo_night_step",
+   "name": "흑도 야행보",
+   "icon": "🌙",
+   "kind": "lightness",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "흑도 중급 보법. 밤 골목을 소리 없이 오간다.",
+   "manualItem": "manual_heukdo_night_step",
+   "bonusPerStage": {
+    "maxEnergy": 15,
+    "attack": 2
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 0.88,
+    "learnDifficulty": 4
+   },
+   "sect": "heukdo",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "heukdo_intro_blade",
+   "requiredCredit": 25,
+   "teacherNpcId": "heukdo_npc2",
+   "teacherName": "도박장 문지기",
+   "teacherPlace": "흑도 뒷골목 도박장 앞",
+   "specialTeacher": false
+  },
+  {
+   "id": "heukdo_blood_palm",
+   "name": "흑도 혈수장",
+   "icon": "🩸",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "흑도 상승 장법. 피를 부르는 일장으로 결투를 끝낸다.",
+   "manualItem": "manual_heukdo_blood_palm",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 2
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "heukdo",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "heukdo_night_step",
+   "requiredCredit": 40,
+   "teachItemId": "jade_token",
+   "teachItemCount": 1,
+   "teacherNpcId": "heukdo_npc3",
+   "teacherName": "암시장 상인",
+   "teacherPlace": "흑도 뒷골목 암시장",
+   "specialTeacher": true,
+   "taboo": "blood"
+  },
+  {
+   "id": "huashan_wildgoose_sword",
+   "name": "화산 낙안검",
+   "icon": "🪶",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "화산 입문 검법. 기러기 떨어지듯 빠르고 곧은 검세.",
+   "manualItem": "manual_huashan_wildgoose_sword",
+   "bonusPerStage": {
+    "attack": 4
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 1.0,
+    "learnDifficulty": 3
+   },
+   "sect": "huashan",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "huashan_npc1",
+   "teacherName": "연무장 사형",
+   "specialTeacher": false
+  },
+  {
+   "id": "huashan_plum_sword",
+   "name": "화산 매화검법",
+   "icon": "🌸",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "desc": "화산파의 매화검법. 빠르고 화려한 검세, 전수는 화산에서만.",
+   "manualItem": "manual_huashan",
+   "bonusPerStage": {
+    "attack": 6
+   },
+   "balance": {
+    "speed": 1.15,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "huashan",
+   "direction": "duel",
+   "origin": "sect",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "huashan_wildgoose_sword",
+   "requiredContribution": 30,
+   "teacherNpcId": "huashan_chief_disciple",
+   "teacherName": "수제자",
+   "specialTeacher": false
+  },
+  {
+   "id": "huashan_plum_bloom",
+   "name": "화산 매화만발검",
+   "icon": "🌸",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "화산 상승 검법. 매화가 만발하듯 검광이 사방으로 퍼져 무리를 벤다.",
+   "manualItem": "manual_huashan_plum_bloom",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "huashan",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "huashan_plum_sword",
+   "requiredContribution": 90,
+   "teacherNpcId": "huashan_elder",
+   "teacherName": "장로",
+   "specialTeacher": false
+  },
+  {
+   "id": "kongtong_mountain_fist",
+   "name": "공동 산악권",
+   "icon": "⛰",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "공동 입문 권법. 산의 무게를 실어 넓게 내지른다.",
+   "manualItem": "manual_kongtong_mountain_fist",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 0.97,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "kongtong",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "kongtong_npc1",
+   "teacherName": "연무장 사형",
+   "specialTeacher": false
+  },
+  {
+   "id": "kongtong_flying_palm",
+   "name": "공동 비룡장",
+   "icon": "🐲",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "공동 중급 장법. 비룡이 치솟듯 한 점을 꿰뚫는 장력.",
+   "manualItem": "manual_kongtong_flying_palm",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "kongtong",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "kongtong_mountain_fist",
+   "requiredContribution": 30,
+   "teacherNpcId": "kongtong_chief_disciple",
+   "teacherName": "수제자",
+   "specialTeacher": false
+  },
+  {
+   "id": "kongtong_primordial_qi",
+   "name": "공동 혼원공",
+   "icon": "🧘",
+   "kind": "qigong",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "desc": "공동 상승 내공. 혼원의 기운으로 오래 버티고 내상을 다스린다.",
+   "manualItem": "manual_kongtong_primordial_qi",
+   "bonusPerStage": {
+    "maxHp": 12,
+    "energyRegen": 0.8,
+    "attack": 4
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "kongtong",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "kongtong_flying_palm",
+   "requiredContribution": 90,
+   "teacherNpcId": "kongtong_elder",
+   "teacherName": "장로",
+   "specialTeacher": false
+  },
+  {
+   "id": "kunlun_snow_sword",
+   "name": "곤륜 설산검",
+   "icon": "❄",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "desc": "곤륜 입문 검법. 눈 덮인 산처럼 차분히 막아 서는 검세.",
+   "manualItem": "manual_kunlun_snow_sword",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 6
+   },
+   "balance": {
+    "speed": 0.97,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "kunlun",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "kunlun_npc1",
+   "teacherName": "연무장 사형",
+   "specialTeacher": false
+  },
+  {
+   "id": "kunlun_snow_step",
+   "name": "곤륜 답설보",
+   "icon": "👣",
+   "kind": "lightness",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "곤륜 중급 경공. 눈 위에 자국 없이 달리는 서역 길목의 보법.",
+   "manualItem": "manual_kunlun_snow_step",
+   "bonusPerStage": {
+    "maxEnergy": 16,
+    "energyRegen": 0.6
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.85,
+    "learnDifficulty": 4
+   },
+   "sect": "kunlun",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "kunlun_snow_sword",
+   "requiredContribution": 30,
+   "teacherNpcId": "kunlun_chief_disciple",
+   "teacherName": "수제자",
+   "specialTeacher": false
+  },
+  {
+   "id": "kunlun_dragon_sword",
+   "name": "곤륜 운룡검법",
+   "icon": "🐉",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "곤륜 상승 검법. 구름 속 용처럼 검세가 크게 휘돌아 무리를 쓸어낸다.",
+   "manualItem": "manual_kunlun_dragon_sword",
+   "bonusPerStage": {
+    "attack": 9,
+    "maxHp": 5
+   },
+   "balance": {
+    "speed": 1.02,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "kunlun",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "kunlun_snow_step",
+   "requiredContribution": 90,
+   "teacherNpcId": "kunlun_elder",
+   "teacherName": "장로",
+   "specialTeacher": false
+  },
+  {
+   "id": "magyo_blood_step",
+   "name": "마교 혈영보",
+   "icon": "👣",
+   "kind": "lightness",
+   "faction": "magyo",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "천마신교 입문 보법. 피 그림자처럼 빠르게 파고든다. 주화입마 주의.",
+   "manualItem": "manual_magyo_blood_step",
+   "bonusPerStage": {
+    "maxEnergy": 14,
+    "attack": 2
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.88,
+    "learnDifficulty": 3
+   },
+   "sect": "magyo",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "requiredMagyoRank": 24,
+   "teacherNpcId": "magyo_hq_npc3",
+   "teacherName": "교도",
+   "teacherPlace": "천마신교 본산",
+   "specialTeacher": false,
+   "taboo": "demon"
+  },
+  {
+   "id": "hyeolma_art",
+   "name": "혈마공",
+   "icon": "🩸",
+   "kind": "demon",
+   "faction": "magyo",
+   "tier": "sect",
+   "desc": "천마신교의 금기 마공. 성장이 빠르지만 주화입마의 위험이 따른다. 전수는 본산에서만.",
+   "manualItem": "manual_blood",
+   "bonusPerStage": {
+    "attack": 9,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "direction": "duel",
+   "origin": "sect",
+   "sect": "magyo",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "magyo_blood_step",
+   "requiredContribution": 30,
+   "requiredMagyoRank": 17,
+   "teacherNpcId": "magyo_rank_bloodhall",
+   "teacherName": "혈마당주",
+   "teacherPlace": "천마신교 본산 연무장",
+   "specialTeacher": false,
+   "taboo": "demon"
+  },
+  {
+   "id": "cheonma_qigong",
+   "name": "천마신공",
+   "icon": "🌑",
+   "kind": "qigong",
+   "faction": "magyo",
+   "tier": "sect",
+   "desc": "천마신교의 내공심법. 빠르게 차오르나 주화입마가 따른다. 전수는 본산에서만.",
+   "manualItem": "manual_cheonma",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 8,
+    "energyRegen": 0.8
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "direction": "defense",
+   "origin": "sect",
+   "sect": "magyo",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "hyeolma_art",
+   "requiredContribution": 90,
+   "requiredMagyoRank": 11,
+   "teacherNpcId": "magyo_hq_npc1",
+   "teacherName": "마교 호법",
+   "teacherPlace": "천마신교 본산 연무장",
+   "specialTeacher": true,
+   "taboo": "demon"
+  },
+  {
+   "id": "nokrim_blade",
+   "name": "녹림 막도법",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "녹림 입문 도법. 산길에서 무리를 상대로 휘두르는 실전 도법.",
+   "manualItem": "manual_nokrim_blade",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "nokrim",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "nokrim_npc2",
+   "teacherName": "산채 졸개",
+   "teacherPlace": "녹림 산채",
+   "specialTeacher": false
+  },
+  {
+   "id": "nokrim_iron_body",
+   "name": "녹림 철신공",
+   "icon": "🛡",
+   "kind": "qigong",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "desc": "녹림 중급 외공. 몸을 철처럼 단련해 오래 버틴다.",
+   "manualItem": "manual_nokrim_iron_body",
+   "bonusPerStage": {
+    "maxHp": 12,
+    "attack": 2
+   },
+   "balance": {
+    "speed": 0.95,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "nokrim",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "nokrim_blade",
+   "requiredCredit": 25,
+   "teacherNpcId": "nokrim_npc3",
+   "teacherName": "망보기",
+   "teacherPlace": "녹림 산채",
+   "specialTeacher": false
+  },
+  {
+   "id": "nokrim_mountain_blade",
+   "name": "녹림 개산대도",
+   "icon": "🪓",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "녹림 상승 도법. 산을 가르는 대도가 한 상대를 찍어 누른다.",
+   "manualItem": "manual_nokrim_mountain_blade",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 0.95,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "nokrim",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "nokrim_iron_body",
+   "requiredCredit": 40,
+   "teachItemId": "wine_bottle",
+   "teachItemCount": 2,
+   "teacherNpcId": "nokrim_npc1",
+   "teacherName": "녹림 채주",
+   "teacherPlace": "녹림 산채 채주 막사 앞",
+   "specialTeacher": true
+  },
+  {
+   "id": "qingcheng_pine_sword",
+   "name": "청성 송풍검",
+   "icon": "🌲",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "청성 입문 검법. 소나무 바람처럼 가볍고 빠른 검세.",
+   "manualItem": "manual_qingcheng_pine_sword",
+   "bonusPerStage": {
+    "attack": 3,
+    "maxEnergy": 8
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.92,
+    "learnDifficulty": 2
+   },
+   "sect": "qingcheng",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "qingcheng_npc1",
+   "teacherName": "연무장 사형",
+   "specialTeacher": false
+  },
+  {
+   "id": "qingcheng_shadow_sword",
+   "name": "청성 무영검",
+   "icon": "🌫",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "청성 중급 검법. 그림자 없이 파고드는 결투용 검법.",
+   "manualItem": "manual_qingcheng_shadow_sword",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.14,
+    "energyCost": 0.95,
+    "learnDifficulty": 4
+   },
+   "sect": "qingcheng",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "qingcheng_pine_sword",
+   "requiredContribution": 30,
+   "teacherNpcId": "qingcheng_chief_disciple",
+   "teacherName": "수제자",
+   "specialTeacher": false
+  },
+  {
+   "id": "qingcheng_net_sword",
+   "name": "청성 천라검망",
+   "icon": "🕸",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "청성 상승 검법. 하늘의 그물처럼 검망이 펼쳐져 무리를 가둔다.",
+   "manualItem": "manual_qingcheng_net_sword",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.06,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "qingcheng",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "qingcheng_shadow_sword",
+   "requiredContribution": 90,
+   "teacherNpcId": "qingcheng_librarian",
+   "teacherName": "장서각지기",
+   "specialTeacher": true
+  },
+  {
+   "id": "master_basic_palm",
+   "name": "스승의 기초장",
+   "icon": "✋",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "이름 없는 스승의 입문 장법. 화려하지 않으나 결투의 기본이 단단하다.",
+   "manualItem": "manual_master_basic_palm",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "sapa_master",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "sapa_master_npc",
+   "teacherName": "무명객",
+   "teacherPlace": "객잔 마을 동쪽 골목",
+   "specialTeacher": false
+  },
+  {
+   "id": "master_wander_sword",
+   "name": "무명 유랑검",
+   "icon": "🗡",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "스승 문하 중급 검법. 떠돌며 익히는 가볍고 빠른 검세.",
+   "manualItem": "manual_master_wander_sword",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxEnergy": 8
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.92,
+    "learnDifficulty": 4
+   },
+   "sect": "sapa_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "master_basic_palm",
+   "requiredCredit": 25,
+   "teacherNpcId": "sapa_master_npc",
+   "teacherName": "무명객",
+   "teacherPlace": "객잔 마을 동쪽 골목",
+   "specialTeacher": false
+  },
+  {
+   "id": "master_nameless_art",
+   "name": "무명객 절기",
+   "icon": "🌑",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "스승이 마지막에 전하는 절기. 이름이 없어 더 무섭다.",
+   "manualItem": "manual_master_nameless_art",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "sapa_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "master_wander_sword",
+   "requiredCredit": 40,
+   "teachItemId": "book",
+   "teachItemCount": 1,
+   "teacherNpcId": "sapa_master_npc",
+   "teacherName": "무명객",
+   "teacherPlace": "객잔 마을 동쪽 골목",
+   "specialTeacher": true
+  },
+  {
+   "id": "shaolin_hong_fist",
+   "name": "소림 홍권",
+   "icon": "👊",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "소림 입문 권법. 넓게 휘두르는 홍권으로 무리를 상대한다.",
+   "manualItem": "manual_shaolin_hong_fist",
+   "bonusPerStage": {
+    "attack": 3,
+    "maxHp": 5
+   },
+   "balance": {
+    "speed": 0.98,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "shaolin",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "shaolin_npc1",
+   "teacherName": "연무장 사형",
+   "specialTeacher": false
+  },
+  {
+   "id": "shaolin_arhat_fist",
+   "name": "소림 나한권",
+   "icon": "🛕",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "desc": "소림의 나한권. 느리지만 묵직하고 몸이 금강처럼 단단해진다.",
+   "manualItem": "manual_shaolin",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxHp": 8
+   },
+   "balance": {
+    "speed": 0.92,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "shaolin",
+   "direction": "defense",
+   "origin": "sect",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "shaolin_hong_fist",
+   "requiredContribution": 30,
+   "teacherNpcId": "shaolin_chief_disciple",
+   "teacherName": "수제자",
+   "specialTeacher": false
+  },
+  {
+   "id": "shaolin_vajra_palm",
+   "name": "소림 금강장",
+   "icon": "🖐",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "소림 상승 장법. 금강처럼 무거운 장력이 사방을 누른다. 느린 대신 위력이 크다.",
+   "manualItem": "manual_shaolin_vajra_palm",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 8
+   },
+   "balance": {
+    "speed": 0.9,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "shaolin",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "shaolin_arhat_fist",
+   "requiredContribution": 90,
+   "teacherNpcId": "shaolin_librarian",
+   "teacherName": "장서각지기",
+   "specialTeacher": true
+  },
+  {
+   "id": "surochae_wave_blade",
+   "name": "수로채 낭도법",
+   "icon": "🌊",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "수로채 입문 도법. 파도처럼 밀려드는 넓은 도세.",
+   "manualItem": "manual_surochae_wave_blade",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "river_master",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "river_master_npc",
+   "teacherName": "수적 두목 강표",
+   "teacherPlace": "수로채 나루터 부두 끝",
+   "specialTeacher": false
+  },
+  {
+   "id": "surochae_wave_step",
+   "name": "수로채 답랑보",
+   "icon": "👣",
+   "kind": "lightness",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "수로채 중급 경공. 물결 위를 밟듯 배와 배 사이를 오간다.",
+   "manualItem": "manual_surochae_wave_step",
+   "bonusPerStage": {
+    "maxEnergy": 16,
+    "energyRegen": 0.5
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.85,
+    "learnDifficulty": 4
+   },
+   "sect": "surochae",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "surochae_intro_blade",
+   "requiredCredit": 25,
+   "teacherNpcId": "surochae_npc2",
+   "teacherName": "뱃사공",
+   "teacherPlace": "수로채 나루터 부두",
+   "specialTeacher": false
+  },
+  {
+   "id": "surochae_surge_palm",
+   "name": "수로채 격랑장",
+   "icon": "🌊",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "수로채 상승 장법. 격랑이 치듯 장력이 무리를 쓸어낸다.",
+   "manualItem": "manual_surochae_surge_palm",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 6
+   },
+   "balance": {
+    "speed": 0.97,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "surochae",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "surochae_wave_step",
+   "requiredCredit": 40,
+   "teachItemId": "silk_bolt",
+   "teachItemCount": 1,
+   "teacherNpcId": "surochae_npc1",
+   "teacherName": "수로채 두목",
+   "teacherPlace": "수로채 나루터 부두",
+   "specialTeacher": true
+  },
+  {
+   "id": "wudang_cotton_palm",
+   "name": "무당 면장",
+   "icon": "☁",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "desc": "무당 입문 면장. 부드럽게 받아 흘리는 방어의 기초.",
+   "manualItem": "manual_wudang_cotton_palm",
+   "bonusPerStage": {
+    "attack": 3,
+    "maxHp": 7,
+    "energyRegen": 0.3
+   },
+   "balance": {
+    "speed": 0.95,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "wudang",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "wudang_npc1",
+   "teacherName": "연무장 사형",
+   "specialTeacher": false
+  },
+  {
+   "id": "wudang_taiji_sword",
+   "name": "무당 태극검",
+   "icon": "☯",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "desc": "무당의 태극검. 부드럽게 받아 흘리며 내공이 함께 돈다.",
+   "manualItem": "manual_wudang",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 6,
+    "energyRegen": 0.4
+   },
+   "balance": {
+    "speed": 0.95,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "wudang",
+   "direction": "defense",
+   "origin": "sect",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "wudang_cotton_palm",
+   "requiredContribution": 30,
+   "teacherNpcId": "wudang_chief_disciple",
+   "teacherName": "수제자",
+   "specialTeacher": false
+  },
+  {
+   "id": "wudang_liangyi_sword",
+   "name": "무당 양의검법",
+   "icon": "☯",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "무당 상승 검법. 음양이 맞물려 한 상대를 빈틈없이 몰아붙인다.",
+   "manualItem": "manual_wudang_liangyi_sword",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 6,
+    "energyRegen": 0.5
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "wudang",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "wudang_taiji_sword",
+   "requiredContribution": 90,
+   "teacherNpcId": "wudang_librarian",
+   "teacherName": "장서각지기",
+   "specialTeacher": true
+  },
+  {
+   "id": "jianghu_poison_needle",
+   "name": "강호 독침술",
+   "icon": "🪡",
+   "kind": "hidden",
+   "faction": "neutral",
+   "tier": "common",
+   "direction": "hidden",
+   "origin": "jianghu",
+   "desc": "강호에 도는 독침술. 은밀하지만 정면 대결은 약하고 독은 눈총을 받는다.",
+   "manualItem": "manual_jianghu_poison_needle",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.95,
+    "learnDifficulty": 3
+   },
+   "taboo": "poison"
+  },
+  {
+   "id": "sapa_smoke_dart",
+   "name": "사파 연막표",
+   "icon": "🪡",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "사파 암기술. 연막과 함께 표창을 던져 빠져나간다.",
+   "manualItem": "manual_sapa_smoke_dart",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxEnergy": 6
+   },
+   "balance": {
+    "speed": 1.1,
+    "energyCost": 0.95,
+    "learnDifficulty": 3
+   },
+   "sect": "dart_master",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "dart_master_npc",
+   "teacherName": "비수객 유엽",
+   "teacherPlace": "소주 뒷골목 암시장 앞",
+   "specialTeacher": false
+  },
+  {
+   "id": "poison_master_bone",
+   "name": "백골독조",
+   "icon": "☠",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_poison_master_bone",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "poison_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "sapa_poison_palm",
+   "requiredCredit": 25,
+   "teacherNpcId": "poison_master_npc",
+   "teacherName": "독왕 구양독",
+   "teacherPlace": "성도 뒷골목 독초약방 앞",
+   "specialTeacher": false,
+   "taboo": "poison"
+  },
+  {
+   "id": "poison_master_king",
+   "name": "만독귀종",
+   "icon": "☠",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_poison_master_king",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "poison_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "poison_master_bone",
+   "requiredCredit": 40,
+   "teachItemId": "spirit_herb",
+   "teachItemCount": 1,
+   "teacherNpcId": "poison_master_npc",
+   "teacherName": "독왕 구양독",
+   "teacherPlace": "성도 뒷골목 독초약방 앞",
+   "specialTeacher": true,
+   "taboo": "poison"
+  },
+  {
+   "id": "dart_master_leaf",
+   "name": "유엽비도",
+   "icon": "🍃",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_dart_master_leaf",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 2
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "dart_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "sapa_smoke_dart",
+   "requiredCredit": 25,
+   "teacherNpcId": "dart_master_npc",
+   "teacherName": "비수객 유엽",
+   "teacherPlace": "소주 뒷골목 암시장 앞",
+   "specialTeacher": false
+  },
+  {
+   "id": "dart_master_rain",
+   "name": "만천화우",
+   "icon": "🌸",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_dart_master_rain",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "dart_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "dart_master_leaf",
+   "requiredCredit": 40,
+   "teachItemId": "throwing_knife",
+   "teachItemCount": 5,
+   "teacherNpcId": "dart_master_npc",
+   "teacherName": "비수객 유엽",
+   "teacherPlace": "소주 뒷골목 암시장 앞",
+   "specialTeacher": true
+  },
+  {
+   "id": "black_master_three_cuts",
+   "name": "마삼도 삼절도",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_black_master_three_cuts",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "black_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "heukdo_dagger",
+   "requiredCredit": 25,
+   "teacherNpcId": "black_master_npc",
+   "teacherName": "흑도 거두 마삼도",
+   "teacherPlace": "흑도 뒷골목 서쪽 거리",
+   "specialTeacher": false
+  },
+  {
+   "id": "black_master_night",
+   "name": "흑야행",
+   "icon": "🌙",
+   "kind": "lightness",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_black_master_night",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "black_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "black_master_three_cuts",
+   "requiredCredit": 40,
+   "teachItemId": "smoke_bomb",
+   "teachItemCount": 2,
+   "teacherNpcId": "black_master_npc",
+   "teacherName": "흑도 거두 마삼도",
+   "teacherPlace": "흑도 뒷골목 서쪽 거리",
+   "specialTeacher": true
+  },
+  {
+   "id": "river_master_tide",
+   "name": "강표 조수장",
+   "icon": "🌊",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_river_master_tide",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "river_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "surochae_wave_blade",
+   "requiredCredit": 25,
+   "teacherNpcId": "river_master_npc",
+   "teacherName": "수적 두목 강표",
+   "teacherPlace": "수로채 나루터 부두 끝",
+   "specialTeacher": false
+  },
+  {
+   "id": "river_master_dragon",
+   "name": "번강룡",
+   "icon": "🐉",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_river_master_dragon",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 5
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "river_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "river_master_tide",
+   "requiredCredit": 40,
+   "teachItemId": "animal_hide",
+   "teachItemCount": 2,
+   "teacherNpcId": "river_master_npc",
+   "teacherName": "수적 두목 강표",
+   "teacherPlace": "수로채 나루터 부두 끝",
+   "specialTeacher": true
+  },
+  {
+   "id": "heukdo_intro_blade",
+   "name": "흑도 입문도",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "조직에 가입한 뒤 배우는 입문 도법.",
+   "manualItem": "manual_heukdo_intro_blade",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "heukdo",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "heukdo_npc1",
+   "teacherName": "흑도 왈패",
+   "teacherPlace": "흑도 뒷골목",
+   "specialTeacher": false
+  },
+  {
+   "id": "surochae_intro_blade",
+   "name": "수로채 입문도",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "조직에 가입한 뒤 배우는 입문 도법.",
+   "manualItem": "manual_surochae_intro_blade",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "surochae",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "surochae_npc3",
+   "teacherName": "짐꾼",
+   "teacherPlace": "수로채 나루터",
+   "specialTeacher": false
+  }
+ ]
 }

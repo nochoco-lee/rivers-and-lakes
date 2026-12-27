@@ -158,6 +158,8 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     단순 도형으로 세우고 그래픽 파일은 건드리지 않는다)
   - `npc-menus.js` NPC 상호작용 메뉴 게이트 표 (규칙은 코어
     `src/core/npc-menus.ts` 미러, 설계 `docs/npc-menus.md`)
+  - `display.js` 표시 설정 보관 (인근 거점 안내 온오프, 규칙은 코어
+    `src/core/display.ts` 미러, 설계 `docs/directions.md`)
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
   - 모듈 간 공유는 명시적 import/export로만 한다. 전역 변수 새로 만들지 않는다.

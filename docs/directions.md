@@ -38,9 +38,22 @@
 - 거점 내 화면 가장자리 "출구·역참 N m" 상시 마커 제거.
 - 유지: 야외 나침반·가까운 거점 안내, 퀘스트 HUD 단계 문구, 지도.
 
+## 인근 거점 안내 토글 (2026-12-28)
+거점 밖(야외)의 인근 거점 방향·거리 안내는 ☰ 상세 패널의
+"🧭 인근 거점 안내 켜짐/꺼짐" 버튼으로 온오프할 수 있다. 기본은 켜짐.
+끄면 나침반 바의 거점 마커, 화면 가장자리 방향 지시자, 나침반 아래
+가까운 거점 거리 목록이 모두 숨는다. 나침반 방위 눈금·현재 방위·
+지역명과 거점 안 길 묻기 힌트(10초)는 설정과 무관하게 그대로다.
+설정은 소리 설정과 같은 방식으로 세이브에 `display: {nearbyHubGuide}`로
+저장돼 자동 저장(localStorage)·세이브 파일에 함께 유지되고, 구버전
+세이브(display 없음)는 켜짐으로 시작한다.
+
 ## 구현
 - 코어 `src/core/directions.ts`: answerDirections/directionKnowledge/
   directionStyle/sortAskablePlaces (순수 로직, 테스트 있음).
 - 게임 `src/game/directions.js`: 같은 알고리즘 미러 + 장소 목록/퀘스트
   대상 변환/길값 지불/힌트. 메뉴 연결은 `src/game/actions.js`,
   힌트 표시는 `src/game/ui.js` updateCompass.
+- 표시 설정은 코어 `src/core/display.ts`(기본값·정리·표시 판정)와
+  게임 미러 `src/game/display.js`(상태 보관), 토글·마커 게이팅은
+  `src/game/ui.js`, 세이브 연동은 `src/core/save.ts`·`src/game/save.js`.
