@@ -23,6 +23,7 @@ import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } fro
 import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612280028";
 import { ensureHorse } from "./horse.js?v=202612280028";
 import { updateWeatherFx } from "./weather-fx.js?v=202612280028";
+import { updateWater } from "./water.js?v=202612280028";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -40,6 +41,7 @@ export const SKY_KEYS = [
   [24,   0x0a1226, 0x1c2a44, 0x16203a, 0.14, 0x9db8e8, 0.92, 1],
 ];
 export const _skyA = new THREE.Color(), _skyB = new THREE.Color();
+const _cloudColor = new THREE.Color();
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function lerpHex(a, b, t, out) { _c1.setHex(a); _c2.setHex(b); return out.copy(_c1).lerp(_c2, t); }
 export let nightFactor = 0, dawnDuskFactor = 0;
@@ -70,6 +72,8 @@ export function updateSky() {
   skyUniforms.horizonColor.value.copy(horizon).convertLinearToSRGB();
   skyUniforms.bottomColor.value.copy(fog).convertLinearToSRGB().multiplyScalar(0.72);
   skyUniforms.night.value = night;
+  skyUniforms.cloudCover.value = Math.min(0.96,
+    0.16 + wx.skyGrey * 0.95 + (currentWeather().kind === "clear" ? 0 : 0.06));
   scene.background.copy(horizon);
   scene.fog.color.copy(fog);
   // 기존 코드가 scene.fog.far로 시야를 정한다 → 지수 밀도로 환산
@@ -86,6 +90,11 @@ export function updateSky() {
   const sunColor = lerpHex(A[5], B[5], t, new THREE.Color());
   skyUniforms.sunColor.value.copy(sunColor).convertLinearToSRGB();
   skyUniforms.sunGlow.value = 0.25 + (1 - night) * 0.75;
+  // 구름 색: 맑으면 흰 구름, 흐리면 회색, 밤이면 어둡게, 새벽/황혼엔 햇빛을 머금는다
+  _cloudColor.setHex(0xffffff).lerp(_skyB.setHex(0x6b7787), Math.min(1, wx.skyGrey * 1.05));
+  _cloudColor.multiplyScalar(1 - night * 0.74);
+  _cloudColor.lerp(sunColor, dawnDuskFactor * 0.3);
+  skyUniforms.cloudColor.value.copy(_cloudColor).convertLinearToSRGB();
   sun.position.set(pp.x + sunDir.x * 42, pp.y + sunDir.y * 42, pp.z + sunDir.z * 42);
   sun.target.position.set(pp.x, pp.y, pp.z);
   sun.intensity = sunInt;
@@ -150,6 +159,10 @@ export function syncMeshes(dt = 1 / 60) {
     if (n.swingT > 0) n.mesh.armR.rotation.x = -2.2 * Math.sin(n.swingT / 0.3 * Math.PI);
   }
   const wx = currentWeatherEffects();
+  updateWater(dt, {
+    night: nightFactor, skyColor: hemi.color,
+    rain: wx.precip && wx.precip !== "none" ? Math.min(1, wx.precipRate || 0) : 0,
+  });
   updateLanterns(p.pos, Math.min(1.35, nightFactor * wx.lanternFactor), S.tick);
   // 안개 날씨에는 땅안개 스프라이트도 짙어진다 (scene.js 미수정, 입력만 조정)
   const mistBoost = currentWeather().kind === "fog" ? 0.95

@@ -106,6 +106,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `state.js` 전역 상태 `S`와 재할당 참조 `M` / `dom.js` DOM 헬퍼 `$`
   - `geom.js`·`roof.js` 순수 지오메트리(THREE 없음). 에셋 빌더 `tools/models/`와 런타임이 공용
   - `scene.js` 렌더러·씬·카메라·조명·도형 헬퍼 / `assets.js` 매니페스트·glTF 로더·폴백
+  - `water.js` 물 재질·파동 노멀맵·수면 UV·수면 갱신 / `landforms.js` 절차 산·설선·산록 지형
   - `physics.js` 충돌·지면 / `characters.js` 캐릭터·말 메시
   - `hub.js` 객잔 마을 / `hub-templates.js` 거점 템플릿 / `hub-layout.js` 레이아웃 빌더
   - `hub-chunk.js` 청크 로드·카메라 가림 / `wilderness.js` 야외 스트리밍·서라운드·프리뷰

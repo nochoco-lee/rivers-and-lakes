@@ -165,6 +165,8 @@ const { buildHubPreview, enterWilderness, surroundInfo, updateWildChunks, hashRa
 const { locationById, questHubMarks } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 const sceneMod = await import(`../src/game/scene.js${q}`);
+const waterMod = await import(`../src/game/water.js${q}`);
+const landformMod = await import(`../src/game/landforms.js${q}`);
 const charMod = await import(`../src/game/characters.js${q}`);
 const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
@@ -553,6 +555,33 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
   assert.ok(mistSprites.length > 0, "안개 스프라이트");
   console.log(`    lanterns=${lanternRegistry.length} lit=${lit}/${lanternPool.length} ` +
     `petals=${petalPoints.geometry.drawRange.count}`);
+});
+
+check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절차 산 설선/산록·구름 유니폼", () => {
+  const wm = waterMod.waterMat(0x3e6a8a);
+  const scale0 = wm.normalScale.x;
+  waterMod.updateWater(0.5, { night: 0.7, rain: 0.5, skyColor: new THREE.Color(0x446688) });
+  const ws = waterMod.waterState();
+  assert.ok(wm.isMeshPhongMaterial && wm.normalMap?.isDataTexture, "물 노멀맵 재질");
+  assert.ok(wm.userData.sharedMat, "공용 물 재질 표시");
+  assert.ok(ws.time > 0 && (ws.offset[0] !== 0 || ws.offset[1] !== 0), "물결 오프셋 진행");
+  assert.ok(wm.normalScale.x > scale0, "비 올 때 물결 노멀 강화");
+  const plane = new THREE.PlaneGeometry(14, 28);
+  const uv = plane.attributes.uv;
+  const u0 = uv.getX(1), v0 = uv.getY(1);
+  waterMod.scaleWaterUV(plane, 14, 28);
+  assert.ok(Math.abs(uv.getX(1) - u0 * 14 / waterMod.WATER_TILE_METERS) < 1e-6, "물 UV 가로 타일");
+  assert.ok(Math.abs(uv.getY(1) - v0 * 28 / waterMod.WATER_TILE_METERS) < 1e-6, "물 UV 세로 타일");
+  const peak = landformMod.mountainPeak({ x: 1, z: 2, size: 5, snow: true, skirtColor: 0x6f9a52 });
+  const meshes = peak.children.filter((c) => c.isMesh);
+  assert.ok(meshes.length >= 4, `산 구성 메시 ${meshes.length}`);
+  assert.ok(meshes.some((m) => m.geometry.userData.shared), "산 지오메트리 공유 캐시");
+  assert.ok(meshes.some((m) => m.geometry.attributes.color), "산 면 명암 버텍스 컬러");
+  const st = landformMod.landformStats();
+  assert.ok(st.variants > 0 && st.rockTriangles > 0 && st.snowTriangles > 0, "산 변형 통계");
+  assert.ok(sceneMod.skyUniforms.cloudCover.value > 0 && sceneMod.skyUniforms.cloudColor.value, "구름 유니폼");
+  console.log(`    waterMats=${ws.materials} offsets=${ws.offset.map((v) => v.toFixed(2)).join(",")} ` +
+    `peaks=${st.variants} rockTris=${st.rockTriangles} snowTris=${st.snowTriangles}`);
 });
 
 check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세", () => {

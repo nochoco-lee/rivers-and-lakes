@@ -52,6 +52,9 @@ export const skyUniforms = {
   sunColor: { value: new THREE.Color(0xffe9c0) },
   sunGlow: { value: 0.55 },
   night: { value: 0 },
+  time: { value: 0 },
+  cloudCover: { value: 0.22 },
+  cloudColor: { value: new THREE.Color(0xffffff) },
 };
 const skyDome = new THREE.Mesh(
   new THREE.SphereGeometry(360, 24, 14),
@@ -61,9 +64,21 @@ const skyDome = new THREE.Mesh(
       void main(){ vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `varying vec3 vDir;
-      uniform vec3 topColor, horizonColor, bottomColor, sunColor, sunDir;
-      uniform float sunGlow, night;
+      uniform vec3 topColor, horizonColor, bottomColor, sunColor, sunDir, cloudColor;
+      uniform float sunGlow, night, time, cloudCover;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
+      float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float noise2(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+                   mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p){
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) { v += a * noise2(p); p = p * 2.03 + vec2(13.7, 7.1); a *= 0.5; }
+        return v;
+      }
       void main(){
         float h = clamp(vDir.y, -1.0, 1.0);
         vec3 col = h > 0.0
@@ -75,6 +90,14 @@ const skyDome = new THREE.Mesh(
           vec3 cell = floor(normalize(vDir) * 90.0);
           float star = step(0.997, hash(cell)) * night * smoothstep(0.02, 0.35, h);
           col += vec3(0.9, 0.95, 1.0) * star * 0.8;
+        }
+        if (h > 0.0 && cloudCover > 0.01) {
+          vec2 p = vDir.xz / max(vDir.y, 0.08);
+          p = p * 0.55 + vec2(time * 0.0045, time * 0.0018);
+          float shape = fbm(p * 1.4) * 0.72 + fbm(p * 2.9 + vec2(7.3, 1.9)) * 0.28;
+          float cloud = smoothstep(1.0 - cloudCover, 1.0 - cloudCover * 0.55, shape);
+          cloud *= smoothstep(0.02, 0.24, h);
+          col = mix(col, cloudColor, cloud * 0.9);
         }
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -258,6 +281,7 @@ export function updateEffects(dt, playerPos, night, dawnDusk) {
   effectsTime += dt;
   const t = effectsTime;
   skyDome.position.copy(camera.position);
+  skyUniforms.time.value = effectsTime;
   // 꽃잎: 플레이어 주변 44m 상자 안에서 떨어지며 흔들린다 (상자는 플레이어를 따라간다)
   {
     const pos = petals.geometry.attributes.position, n = QUALITY.petals;
@@ -358,10 +382,6 @@ export const mat = (c, vertex = false) => {
 // 스스로 빛나는 재질 (창호 불빛·등롱): 밤에도 밝게 보인다
 export const glowMat = (c, intensity = 0.85) => new THREE.MeshPhongMaterial({
   color: c, emissive: c, emissiveIntensity: intensity, flatShading: true,
-});
-// 물: 하늘 반사 흉내 (specular 하이라이트 + 반투명)
-export const waterMat = (c = 0x3e6a8a) => new THREE.MeshPhongMaterial({
-  color: c, transparent: true, opacity: 0.88, shininess: 140, specular: 0xbfe0f2,
 });
 // 정점 색상 그라데이션: 아래 어둡게(AO), 위 밝게. 지면 패치 노이즈에도 쓴다.
 export function addVertexGradient(geo, bottom = 0.76, top = 1.06) {

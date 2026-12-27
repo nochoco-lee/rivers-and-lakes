@@ -3,7 +3,9 @@
 import { clampStanding } from "./rules.js?v=202612280028";
 import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280028";
 import { M, S, checkTitleChange } from "./state.js?v=202612280028";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280028";
+import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280028";
+import { waterMat, scaleWaterUV, WATER_TILE_METERS } from "./water.js?v=202612280028";
+import { mountainPeak } from "./landforms.js?v=202612280028";
 import { texturedMat } from "./textures.js?v=202612280028";
 import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612280028";
 import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280028";
@@ -132,12 +134,16 @@ export function buildWildChunk(cx, cz, ctx = null) {
     ];
     const poly = clipPoly(quad, chunkRect);
     if (poly.length < 3) return false;
-    const pos = [];
-    for (const p of poly) pos.push(p.x - originX, y, p.z - originZ);
+    const pos = [], uv = [];
+    for (const p of poly) {
+      pos.push(p.x - originX, y, p.z - originZ);
+      uv.push(p.x / WATER_TILE_METERS, p.z / WATER_TILE_METERS); // 월드 좌표 기준 물결 이음매 없음
+    }
     const idx = [];
     for (let i = 1; i < poly.length - 1; i++) idx.push(0, i, i + 1);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
     const material = isWater ? waterMat(color) : mat(color);
@@ -273,13 +279,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
         Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
     if (info.terrain === "mountain" && r < 0.3) {
       const s2 = 4 + rand() * 6;
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(s2, s2 * 1.9, 8), mat(0x84848e));
-      peak.position.set(x, gy + s2 * 0.8, z); peak.rotation.y = rand() * 3;
-      peak.castShadow = true; group.add(peak);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(s2 * 0.34, s2 * 0.62, 8), mat(0xf2f6f8));
-      cap.position.set(x, gy + s2 * 1.44, z); cap.rotation.y = peak.rotation.y; group.add(cap);
-      const skirt = new THREE.Mesh(new THREE.ConeGeometry(s2 * 1.25, s2 * 0.7, 8), mat(0x6f9a52));
-      skirt.position.set(x, gy + s2 * 0.3, z); skirt.rotation.y = peak.rotation.y + 0.4; group.add(skirt);
+      group.add(mountainPeak({
+        x, z, baseY: gy, size: s2, color: 0x84848e, snow: true,
+        seed: x * 31 + z * 17, ridges: 2, skirtColor: 0x6f9a52,
+      }));
       addCollider(x, z, s2 * 0.9, s2 * 0.9, s2 * 1.6);
     } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, gy, true);
     else if (info.terrain === "jungle" && r < 0.8) tree(x, z, gy, pal.leaf);
@@ -427,9 +430,8 @@ export function previewTree(g, x, z, baseY, leafC, s = 1) {
   const c = new THREE.Mesh(new THREE.SphereGeometry(1.8 * s, 8, 6), mat(leafC));
   c.position.set(x, baseY + 3.4 * s, z); g.add(c);
 }
-export function previewPeak(g, x, z, s, c) {
-  const peak = new THREE.Mesh(new THREE.ConeGeometry(s, s * 1.9, 7), mat(c));
-  peak.position.set(x, s * 0.8, z); g.add(peak);
+export function previewPeak(g, x, z, s, c, opts = {}) {
+  g.add(mountainPeak({ x, z, baseY: 0, size: s, color: c, ridges: 1, ...opts }));
 }
 export function buildHubPreview(loc) {
   const g = new THREE.Group();
@@ -467,8 +469,9 @@ export function buildHubPreview(loc) {
         previewBox(g, 0.5, 4.2, 0.5, el.color ?? 0xa03a2a, el.x + 2.6, baseY + 2.1, el.z);
         previewBox(g, 7.2, 0.5, 0.7, 0x4a4a55, el.x, baseY + 4.35, el.z);
       } else if (el.kind === "canal") {
+        const cw = el.w || 7, cd = el.d || 60;
         const water = new THREE.Mesh(
-          new THREE.PlaneGeometry(el.w || 7, el.d || 60), mat(0x4a7a9a));
+          scaleWaterUV(new THREE.PlaneGeometry(cw, cd), cw, cd), waterMat(0x4a7a9a));
         water.rotation.x = -Math.PI / 2; water.position.set(el.x, 0.05, el.z);
         g.add(water);
         for (const bz of el.bridges || [el.z - 2])
@@ -558,7 +561,8 @@ export function buildHubPreview(loc) {
       }
       break;
     case "dock": {
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(44, 80), mat(0x3e6a8a));
+      const water = new THREE.Mesh(
+        scaleWaterUV(new THREE.PlaneGeometry(44, 80), 44, 80), waterMat(0x3e6a8a));
       water.rotation.x = -Math.PI / 2; water.position.set(24, 0.02, 0); g.add(water);
       previewBox(g, 18, 0.35, 4.5, 0x9a7a52, 6, 0.35, 0);
       previewBuilding(g, -14, -8, 7, 5, 3.2, 0, 0x8a7358, 0x5a4632);
