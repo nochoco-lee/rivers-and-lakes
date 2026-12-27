@@ -9,17 +9,17 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612280123";
-import { M, S, checkTitleChange } from "./state.js?v=202612280123";
-import { box, cyl, label } from "./scene.js?v=202612280123";
-import { makeNpc } from "./characters.js?v=202612280123";
-import { toast } from "./ui.js?v=202612280123";
-import { addLedger } from "./systems.js?v=202612280123";
-import { clampStanding } from "./rules.js?v=202612280123";
-import { locationById } from "./map.js?v=202612280123";
-import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612280123";
-import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612280123";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612280123";
+import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612280703";
+import { M, S, checkTitleChange } from "./state.js?v=202612280703";
+import { box, cyl, label } from "./scene.js?v=202612280703";
+import { makeNpc } from "./characters.js?v=202612280703";
+import { toast } from "./ui.js?v=202612280703";
+import { addLedger } from "./systems.js?v=202612280703";
+import { clampStanding } from "./rules.js?v=202612280703";
+import { locationById } from "./map.js?v=202612280703";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612280703";
+import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612280703";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612280703";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -38,15 +38,15 @@ export const RIDE_SPEED = {
 export function rideFare(kind, distanceMeters, opts = {}) {
   if (kind === "caravan" && opts.escorting) return 0;
   const d = Math.max(0, distanceMeters);
-  const base = kind === "carriage" ? 18 + d * 0.055 : 8 + d * 0.03;
+  const base = kind === "carriage" ? 18 + d * (0.055 / 1.4) : 8 + d * (0.03 / 1.4); // 504m/도 환산
   const trendDiscount = kind === "carriage"
     ? Math.max(0, Math.min(0.25, (opts.jeongpaTrend || 0) / 200)) : 0;
   const creditDiscount = Math.max(0, Math.min(0.2, ((opts.credit || 0) - 30) / 350));
   return Math.max(5, Math.round(base * (1 - trendDiscount - creditDiscount)));
 }
 export function rideGameMinutes(kind, distanceMeters) {
-  // 여정 게임 시간은 거리·수단 속도 비례 (걷기 2.5분/m 기준 환산)
-  return Math.round(Math.max(0, distanceMeters) * (kind === "carriage" ? 0.55 : 1.1));
+  // 여정 게임 시간은 거리·수단 속도 비례 (걷기 2.5/1.4분/m 기준 환산)
+  return Math.round(Math.max(0, distanceMeters) * (kind === "carriage" ? 0.55 / 1.4 : 1.1 / 1.4));
 }
 
 /** 표행/마차와 녹림의 NPC끼리 대결 판정. 전력비와 운으로 갈리고 양쪽에 피해가 남는다. */

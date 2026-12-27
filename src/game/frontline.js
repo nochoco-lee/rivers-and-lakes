@@ -2,10 +2,10 @@
 // 곤륜-마교 접경(혈운관·황사진)은 고정 지도가 아니라 밀고 밀리는 전선이다.
 // 세력도는 시간·NPC 사건·플레이어 행동(의뢰·서열·전투·보급)으로 움직이고,
 // 극단에서는 거점 장악이 바뀐다. 소식은 길 소식(worldNews)과 객잔 정보로 닿는다.
-import { S } from "./state.js?v=202612280123";
-import { toast } from "./ui.js?v=202612280123";
-import { hubWorldPos } from "./data.js?v=202612280123";
-import { makeNpc } from "./characters.js?v=202612280123";
+import { S } from "./state.js?v=202612280703";
+import { toast } from "./ui.js?v=202612280703";
+import { hubWorldPos } from "./data.js?v=202612280703";
+import { makeNpc } from "./characters.js?v=202612280703";
 
 // ---------- 코어 미러 규칙 (src/core/frontline.ts와 같은 수치) ----------
 export const FRONT_HUB_IDS = ["magyo_outpost", "border_market"];
@@ -375,7 +375,7 @@ export function spawnFrontPatrols(hubId) {
   }
   S.npcs = S.npcs.filter((x) => !x.frontPatrol);
   const plan = frontPatrolPlan(frontline(), hubId);
-  const spots = [[-14, 18], [14, 18], [0, -6], [-24, -14], [24, -14]];
+  const spots = [[-19.6, 25.2], [19.6, 25.2], [0, -8.4], [-33.6, -19.6], [33.6, -19.6]]; // 거점 1.4배 확대 좌표
   const spawned = [];
   let idx = 0;
   for (const group of plan) {

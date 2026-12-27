@@ -1,14 +1,14 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612280123";
-import { M, S } from "./state.js?v=202612280123";
-import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280123";
-import { AssetManager } from "./assets.js?v=202612280123";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612280123";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280123";
-import { buildInnVillage } from "./hub.js?v=202612280123";
-import { assignSchedules } from "./schedule.js?v=202612280123";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612280123";
+import { hubLayoutOf } from "./data.js?v=202612280703";
+import { M, S } from "./state.js?v=202612280703";
+import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280703";
+import { AssetManager } from "./assets.js?v=202612280703";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612280703";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280703";
+import { buildInnVillage } from "./hub.js?v=202612280703";
+import { assignSchedules } from "./schedule.js?v=202612280703";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612280703";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -525,8 +525,8 @@ export function buildLocationScene(loc) {
   const layout = hubLayoutOf(loc.id); // 데이터 기반 거점 (data/hub-layouts.json)
   if (layout) { buildHubFromLayout(loc, layout); return; }
   switch (loc.template) {
-    case "inn": buildInnVillage(); signpostAt(2.5, 18, 0);
-      S.bounds = { minX: -26, maxX: 26, minZ: -24, maxZ: 26 }; break;
+    case "inn": buildInnVillage(); signpostAt(3.5, 25.2, 0); // 레이아웃 없을 때만 쓰는 폴백 (내장 레이아웃이 우선)
+      S.bounds = { minX: -36.4, maxX: 36.4, minZ: -33.6, maxZ: 36.4 }; break;
     case "mountain_sect":
       buildMountainSect(loc, { snow: loc.id === "kunlun",
         leftHall: loc.id === "shaolin" ? "달마당" : "객당",
