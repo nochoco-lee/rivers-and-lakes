@@ -2661,7 +2661,7 @@ check("모바일 무장 버튼 + 상단 HUD 겹침: 큰 버튼 터치 토글, �
   const armedBottom = num(/#btnArmed \{[^}]*bottom:calc\((\d+)px/, "무장 버튼 bottom");
   assert.ok(armedW >= 64 && armedH >= 64, `무장 버튼 터치 크기 ${armedW}x${armedH}`);
   const compassTopStacked = num(/@media \(max-width:1100px\) \{\s*#compass \{ top:calc\((\d+)px/, "나침반 stacked top");
-  const questTopStacked = num(/#questLine \{ top:calc\((\d+)px[^}]*max-width:52vw/, "의뢰줄 stacked top");
+  const questTopStacked = num(/#questTracker \{ top:calc\((\d+)px[^}]*max-width:78vw/, "퀘스트 트래커 stacked top");
   const touchBtn = (id, defW = 66, defH = 66) => {
     const m = css.match(new RegExp(`#${id}\\s*\\{([^}]*)\\}`));
     assert.ok(m, id);
@@ -2687,17 +2687,17 @@ check("모바일 무장 버튼 + 상단 HUD 겹침: 큰 버튼 터치 토글, �
     }
     const chipsW = Math.min(chipsMaxW, chipWidths.reduce((a, b) => a + b, 0) + gap * 6);
     rects.chips = { x: W - 8 - chipsW, y: 8, w: chipsW, h: rows * 30 + (rows - 1) * gap };
-    const compassW = stacked ? Math.min(430, W * 0.92) : Math.min(430, W * 0.56);
+    const compassW = stacked ? Math.min(340, W * 0.92) : Math.min(320, W * 0.52);
     rects.compass = { x: (W - compassW) / 2, y: stacked ? compassTopStacked : 8,
-      w: compassW, h: stacked ? 78 : 92 };
+      w: compassW, h: 58 };
+    // 퀘스트 표시는 트래커 한 곳: 최대 3줄(≈56px). 버튼 열은 눌렀을 때만
+    // 트래커 바로 아래에 열리므로 겹침 검사도 그 위치로 한다.
     rects.questLine = short
-      ? { x: 154, y: questTopStacked, w: Math.min(W * 0.52, W - 340), h: 44 }
+      ? { x: 154, y: questTopStacked, w: Math.min(W * 0.52, W - 340), h: 56 }
       : { x: 8, y: stacked ? questTopStacked : 102,
-          w: stacked ? W * 0.52 : Math.min(W * 0.62, 340), h: 44 };
-    const qpW = stacked ? Math.min(160, W * 0.42) : 160;
-    rects.questPanel = short
-      ? { x: 154, y: 232, w: W - 154 - 190, h: 44 }
-      : { x: W - 8 - qpW, y: stacked ? questTopStacked : 42, w: qpW, h: 152 };
+          w: stacked ? W * 0.78 : Math.min(W * 0.62, 340), h: 56 };
+    rects.questPanel = { x: rects.questLine.x, y: rects.questLine.y + 61,
+      w: Math.min(rects.questLine.w, 220), h: short ? 52 : 120 };
     rects.btnArmed = { x: W - armedRight - armedW, y: H - armedBottom - armedH, w: armedW, h: armedH };
     rects.joyBase = { x: 18, y: H - 24 - 124, w: 124, h: 124 };
     for (const id of ["btnAtk", "btnDash", "btnLeap", "btnAct", "btnDis", "btnMed", "btnMap"]) {
@@ -2718,7 +2718,34 @@ check("모바일 무장 버튼 + 상단 HUD 겹침: 큰 버튼 터치 토글, �
       assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H,
         `${W}x${H} ${name} 화면 밖 ${JSON.stringify(r)}`);
   }
+  // 퀘스트 중복 제거: 패널은 버튼만(정보 줄 없음), 기본 숨김, 트래커 탭으로 연다
+  const actionsSrc = readFileSync(new URL("src/game/actions.js", root), "utf8");
+  assert.ok(!actionsSrc.includes("questInfo"), "의뢰 패널에 정보 줄 중복 없음");
+  assert.ok(css.includes("#questPanel.open"), "버튼 열은 열렸을 때만 표시");
+  assert.ok(html.indexOf('id="questPanel"') > html.indexOf('id="questTracker"') &&
+    html.indexOf('id="questPanel"') < html.indexOf('id="compass"'), "버튼 열이 트래커 안에 있음");
   console.log(`    armedBtn=${armedW}x${armedH} viewports=${viewports.length} 무겹침`);
+  // WebGL 컨텍스트 상실/복원: 복원 시 전 재질·텍스처 강제 갱신 + 그림자맵 폐기
+  const canvasEl = elements.get("game");
+  // needsUpdate는 쓰기 전용 세터라 version 증가로 갱신 여부를 본다
+  const matVer = new Map(), texVer = new Map();
+  sceneMod.scene.traverse((o) => {
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) { matVer.set(m, m.version);
+      for (const v of Object.values(m)) if (v && v.isTexture) texVer.set(v, v.version); }
+  });
+  const matCount = matVer.size, texCount = texVer.size;
+  sceneMod.sun.shadow.map = { dispose() { this.disposed = true; } };
+  canvasEl.dispatch("webglcontextlost");
+  mainMod.frame(performance.now() + 16); // 상실 중에는 그리지 않고 죽지 않는다
+  canvasEl.dispatch("webglcontextrestored");
+  let matUpdated = 0, texUpdated = 0;
+  for (const [m, v] of matVer) if (m.version > v) matUpdated++;
+  for (const [t, v] of texVer) if (t.version > v) texUpdated++;
+  assert.ok(matCount > 0 && matUpdated === matCount, `복원 시 재질 갱신 ${matUpdated}/${matCount}`);
+  assert.ok(texCount === 0 || texUpdated > 0, `복원 시 텍스처 재업로드 ${texUpdated}/${texCount}`);
+  assert.equal(sceneMod.sun.shadow.map, null, "복원 시 그림자맵 폐기(검은 지면 방지)");
+  console.log(`    glRestore mats=${matUpdated} tex=${texUpdated}`);
 });
 
 check("날씨: 기후·전이·영향(시야/이동/소문/NPC 동선)·연출·소리·세이브", () => {
@@ -5007,6 +5034,40 @@ check("개방 분타 레이아웃: 길목·마당·사당 로딩·지정 스승�
     "문지기 허락 메뉴");
   assert.equal(sectAccessMod.requestSectPermit(locationById("gaebang"),
     "quest", guard.name).granted, true, "낭인 손님 허락");
+  loadLocation("hangzhou", "travel");
+});
+
+check("녹림 산채 레이아웃: 길목·관문·마당·후채 로딩·지정 스승·신용 허락", () => {
+  const layout = hubLayoutOf("nokrim");
+  assert.ok(layout, "녹림 레이아웃 (fetch/내장 폴백)");
+  assert.deepEqual(layout.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
+  assert.deepEqual(layout.travelPoint, { x: 0, z: 62 });
+  assert.deepEqual(layout.spawnPoints.start, { x: 0, z: -8 });
+  assert.equal(hubArrivalRadius("nokrim"), 76);
+  loadLocation("nokrim", "travel");
+  assert.equal(S.locationId, "nokrim");
+  assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
+  for (const [id, name] of [["nokrim_npc1", "녹림 채주"],
+      ["nokrim_npc2", "산채 졸개"], ["nokrim_npc3", "망보기"]]) {
+    const n = S.npcs.find((m) => m.id === id);
+    assert.ok(n && n.name === name, `지정 스승 ${name} 스폰`);
+  }
+  assert.ok(S.npcs.some((n) => n.job === "guard"), "관문지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "station_keeper"), "역참지기 스폰");
+  const guard = S.npcs.find((n) => n.id === "nokrim_guard1");
+  // 정파는 신용이 통행증: 낮으면 관문에서 막히고, 서면 손님으로 들인다
+  S.faction = "jeongpa"; S.player.standing = 15; S.player.credit = 5;
+  S.sectVisits = {}; S.sectGrudges = {}; S.factionGrudges = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  assert.ok(sectAccessMod.gateMenuOptions(guard, locationById("nokrim")).length > 0,
+    "관문지기 허락 메뉴");
+  assert.equal(sectAccessMod.requestSectPermit(locationById("nokrim"),
+    "quest", guard.name).granted, false, "정파 신용 부족은 거부");
+  S.player.credit = 40;
+  assert.equal(sectAccessMod.requestSectPermit(locationById("nokrim"),
+    "quest", guard.name).granted, true, "정파 신용이 서면 손님 허락");
+  S.faction = "nangin"; S.player.credit = 20;
   loadLocation("hangzhou", "travel");
 });
 
