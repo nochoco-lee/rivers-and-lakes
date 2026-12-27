@@ -1,11 +1,11 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271120";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271120";
-import { M, S } from "./state.js?v=202612271120";
-import { $ } from "./dom.js?v=202612271120";
-import { toast } from "./ui.js?v=202612271120";
-import { updateTraces } from "./systems.js?v=202612271120";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271236";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271236";
+import { M, S } from "./state.js?v=202612271236";
+import { $ } from "./dom.js?v=202612271236";
+import { toast } from "./ui.js?v=202612271236";
+import { updateTraces } from "./systems.js?v=202612271236";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);

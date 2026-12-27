@@ -1,0 +1,726 @@
+// 낙양·개봉 도시 레이아웃 생성기 (2026-12-27).
+// data/hub-layouts.json의 luoyang·kaifeng 항목만 다시 쓴다. 다른 거점은 건드리지 않는다.
+// 패턴 설명: docs/hub-reference-city.md (항주 레퍼런스)
+// 사용법: node tools/gen-cities.mjs && node tools/embed-hub-layouts.mjs
+//
+// 규모: 두 도시 모두 bounds 220x210m, 성벽 x±102·z-97..95, 성문 4곳, 역참은 남문 밖.
+// 낙양: 북쪽 백마사 거리(관아·백마사·서원·표국) / 서쪽 개방 골목(분타·객당·하오문) /
+//       중앙 모란 시전 / 동쪽 모란원 거리 / 남쪽 골목 / 남문·역참.
+// 개봉: 북쪽 관아 거리(관아·무림맹·표국) / 동쪽 홍등가(기루·도박장·암시장·하오문) /
+//       중앙 시전 거리 / 서쪽 골목(창고) / 남쪽 골목 / 남문·역참.
+// 구역 이름표를 써 붙이지 않는다: HUD는 장소명만, 경계는 담장·문·등롱 색·깃발·
+// 건물 팔레트·NPC 구성으로 분위기만으로 읽히게 한다. 경계 문에는 간판이 없다.
+// 퀘스트는 이 레이아웃이 아니라 data/quests.json 풀에서 생성된다. 그래서 시설 주인
+// job(객잔/약방/대장간/표국/관졸/정보상/거지 등)과 구역 NPC 구성을 갖추는 게 핵심이다.
+// bounds 반경이 30m를 넘으므로 도착 반경 오버라이드가 필요하다
+// (src/core/geography.ts HUB_RADIUS_OVERRIDES, src/game/data.js 미러: luoyang/kaifeng 118).
+import { readFileSync, writeFileSync } from "node:fs";
+
+const E = Math.PI / 2;   // 문이 동쪽(+x)
+const W = -Math.PI / 2;  // 문이 서쪽(-x)
+const N = Math.PI;       // 문이 북쪽(-z)
+// rotationY 0=남, PI/2=동, -PI/2=서, PI=북 (로컬 +z가 문 방향)
+
+// 공통 도시 골격: 대로 격자 사이 구획을 생성기가 채운다 (항주 fillBlock 패턴).
+const NS_AVENUES = [-78, -52, -26, 0, 26, 52, 78];       // 남북 대로 x
+const EW_AVENUES = [-72, -44, -16, 12, 40, 68];          // 동서 대로 z
+const X_BLOCKS = [[-98, -82], [-74, -56], [-48, -30], [-22, -4], [4, 22], [30, 48], [56, 74], [82, 98]];
+const Z_BLOCKS = [[-93, -76], [-68, -48], [-40, -20], [-12, 8], [16, 36], [44, 64], [72, 91]];
+
+const FAMILY = ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권"];
+const SHOP_KIND = [
+  ["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["약방", "pharmacy"],
+  ["포목점", "cloth"], ["잡화상", "shop"], ["미곡상", "shop"], ["떡집", "shop"],
+  ["서점", "book"], ["전당포", "pawn"], ["대장간", "smithy"], ["비단상", "silk"],
+  ["주막", "inn"], ["여관", "inn"], ["상회", "shop"],
+];
+const ORTHODOX_KIND = [
+  ["서점", "book"], ["다루", "tea"], ["약방", "pharmacy"], ["포목점", "cloth"],
+  ["상회", "shop"], ["전당포", "pawn"], ["무관", "martial"], ["서원", "book"],
+];
+const ALLEY_KIND = [
+  ["기루", "gisaeng"], ["도박장", "gambling"], ["주막", "inn"], ["전당포", "pawn"],
+  ["약방", "pharmacy"], ["객잔", "inn"], ["상회", "shop"], ["암시장", "blackmarket"],
+];
+const OWNER_LINE = {
+  inn: "어서 오시오. 방도 있고 술도 있소.", restaurant: "맛은 보장하오. 앉으시오.",
+  tea: "차 한 잔 하시겠소?", pharmacy: "약재는 신선한 것만 쓰오.",
+  cloth: "천 구경하시오.", silk: "비단이 곱소. 만져 보시오.",
+  pawn: "무엇을 맡기시겠소?", smithy: "검 벼리는 건 맡기시오.",
+  book: "책 구경하시오.", shop: "구경하시오. 없는 게 없소.",
+  gisaeng: "호호, 처음 오셨나요?", gambling: "판돈만 있으면 환영이오.",
+  blackmarket: "없는 물건은 없소. 묻지 않는 게 규칙이지.",
+  info: "소문은 돈으로 사는 거요.", warehouse: "짐은 여기 다 있소.",
+  station: "말 빌리려면 성문 밖 표지로 가시오.", house: "무슨 일이시오?",
+  martial: "수련생을 받고 있소.", shrine: "소원을 빌어 보시게.",
+  bureau: "표물 맡길 일 있으면 찾아오시오.", office: "무슨 일로 오셨소?",
+};
+const OWNER_JOB = {
+  inn: "innkeeper", restaurant: "restaurant_host", tea: "tea_host",
+  pharmacy: "pharmacist", smithy: "smith", gisaeng: "gisaeng",
+  gambling: "gambling_host", blackmarket: "informant", info: "informant",
+  house: "resident", station: "station_keeper", bureau: "bureau_chief",
+  office: "officer", warehouse: "merchant", martial: "ally_master",
+  shrine: "shrine_keeper",
+};
+
+function makeCity(cfg) {
+  // 결정적 난수 (도시마다 시드 고정: 생성 결과가 매번 같아야 레이아웃 diff가 안정적이다)
+  let seed = cfg.seed;
+  const rand = () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+  const r1 = (v) => +v.toFixed(1);
+
+  const elements = [], props = [], roads = [], npcs = [];
+  const reserved = []; // 랜드마크·광장 자리 (블록 채우기가 침범하지 않게)
+  const reserve = (x, z, w, d) =>
+    reserved.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  const overlapsReserved = (x, z, w, d) => reserved.some((r) =>
+    x + w / 2 > r.minX && x - w / 2 < r.maxX && z + d / 2 > r.minZ && z - d / 2 < r.maxZ);
+  const zoneAt = (x, z) => { // 먼저 선언된 구역이 우선 (코어 zoneAt와 동일)
+    for (const zn of cfg.zones)
+      if (x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ) return zn.id;
+    return cfg.zones[cfg.zones.length - 1].id;
+  };
+  const zoneKind = Object.fromEntries(cfg.zones.map((z) => [z.id, z.kind]));
+  const palOf = (zone) => cfg.palettes[zone] || cfg.palettes.border;
+
+  const npc = (suffix, name, x, z, role, job, zone, line, extra = {}) =>
+    npcs.push({ id: `${cfg.prefix}_${suffix}`, name, x: r1(x), z: r1(z), role, job, zone, line, ...extra });
+  const IN = { wanderRadius: 0.6 };
+
+  // ----- 성벽 (x±102, z-97..95) · 성문 4곳 · 망루 -----
+  const wall = (x, z, w, d, h = 4.5, color = cfg.wallColor) =>
+    elements.push({ kind: "wall", x, z, w, d, h, color });
+  wall(-52.5, -97, 99, 1.6); wall(52.5, -97, 99, 1.6);        // 북벽 (북문 틈)
+  wall(-52.5, 95, 99, 1.6); wall(52.5, 95, 99, 1.6);          // 남벽 (남문 틈)
+  wall(-102, -44, 1.6, 106); wall(-102, 55, 1.6, 80);         // 서벽 (서문 틈 z9..15)
+  wall(102, -44, 1.6, 106); wall(102, 55, 1.6, 80);           // 동벽 (동문 틈)
+  elements.push({ kind: "gate", x: 0, z: 95, sign: `${cfg.ko} 남문`, color: cfg.gateColor });
+  elements.push({ kind: "gate", x: 0, z: -97, sign: `${cfg.ko} 북문`, color: cfg.gateColor });
+  elements.push({ kind: "gate", x: -102, z: 12, sign: `${cfg.ko} 서문`, color: cfg.gateColor, rotationY: E });
+  elements.push({ kind: "gate", x: 102, z: 12, sign: `${cfg.ko} 동문`, color: cfg.gateColor, rotationY: E });
+  for (const [x, z] of [[-102, -97], [102, -97], [-102, 95], [102, 95],
+    [-52, -97], [52, -97], [-52, 95], [52, 95], [-102, -44], [102, -44], [-102, 68], [102, 68]])
+    elements.push({ kind: "hall", x, z, w: 4.5, d: 4.5, h: 6.5, zone: "gate",
+      wallColor: 0xa89880, roofColor: 0x4a4a55 }); // 망루 (이름 없음=닫힌 문)
+
+  // ----- 구역 경계 담장 (이름표 없이 등롱·깃발 색으로만 읽힌다) -----
+  const fence = (x, z, w, d, color) =>
+    elements.push({ kind: "fence", x: r1(x), z: r1(z), w: r1(w), d: r1(d), h: 1.6, color });
+  for (const f of cfg.fences) {
+    let start = f.from;
+    for (const g of [...f.gaps, f.to]) {
+      const end = g === f.to ? f.to : g - 3.5;
+      if (end - start > 2) {
+        if (f.axis === "z") fence((start + end) / 2, f.at, end - start, 0.5, f.color);
+        else fence(f.at, (start + end) / 2, 0.5, end - start, f.color);
+      }
+      start = g + 3.5;
+    }
+    for (const g of f.gaps) { // 이름표 없는 경계 문 + 분위기 등·깃발
+      if (f.axis === "z") {
+        elements.push({ kind: "gate", x: g, z: f.at, color: f.gateColor });
+        props.push({ kind: "lantern", x: g - 3.4, z: f.at - 2.5, color: f.lanternColor });
+        props.push({ kind: "lantern", x: g + 3.4, z: f.at - 2.5, color: f.lanternColor });
+        props.push({ kind: "banner", x: g + 4.6, z: f.at + 2.5, color: f.bannerColor });
+      } else {
+        elements.push({ kind: "gate", x: f.at, z: g, color: f.gateColor, rotationY: E });
+        props.push({ kind: "lantern", x: f.at + f.lanternSide * 2.5, z: g - 3.4, color: f.lanternColor });
+        props.push({ kind: "lantern", x: f.at + f.lanternSide * 2.5, z: g + 3.4, color: f.lanternColor });
+        props.push({ kind: "banner", x: f.at - f.lanternSide * 2.5, z: g + 4.6, color: f.bannerColor });
+      }
+    }
+  }
+
+  // ----- 광장 (노점·사건 무대) -----
+  for (const p of cfg.plazas) {
+    reserve(p.x, p.z, p.w + 2, p.d + 2);
+    roads.push({ x: p.x, z: p.z, w: p.w, d: p.d, color: p.color });
+    if (p.arena) elements.push({ kind: "arena", x: p.x, z: p.z, w: p.w - 4, d: p.d - 3, ring: true, zone: p.zone });
+  }
+
+  // ----- 랜드마크: 이름 붙은 열린 건물 + 실내 주인 -----
+  const usedSigns = new Set();
+  for (const [sign, facility, x, z, w, d, rotationY, zone, owners] of cfg.landmarks) {
+    const pal = palOf(zone);
+    elements.push({ kind: "hall", sign, facility, x, z, w, d, h: r1(3.5 + rand() * 1.1),
+      ...(rotationY ? { rotationY } : {}), zone,
+      wallColor: pick(pal.wall), roofColor: pick(pal.roof) });
+    reserve(x, z, w + 3, d + 3);
+    usedSigns.add(sign);
+    const door = rotationY === E ? [1, 0] : rotationY === W ? [-1, 0]
+      : rotationY === N ? [0, -1] : [0, 1];
+    for (const [suffix, name, role, job, line, along, side] of owners || []) {
+      const a = along ?? (d / 2 - 0.7), s = side ?? 0; // 카운터 뒤 (문 반대쪽)
+      npc(suffix, name, x - door[0] * a - door[1] * s, z - door[1] * a + door[0] * s,
+        role, job, zone, line, IN);
+    }
+  }
+
+  // ----- 노점: 시전 광장·골목 광장·남문 광장 -----
+  let stallIdx = 0;
+  const stall = (x, z, color) => {
+    elements.push({ kind: "stall", sign: cfg.stallSigns[stallIdx++ % cfg.stallSigns.length],
+      x, z, w: 2.4, d: 1.4, h: 0.9, color });
+    reserve(x, z, 3, 2.4);
+  };
+  for (const x of [-12, -6, 6, 12]) { stall(x, 6, pick(cfg.stallColors)); stall(x, 18, pick(cfg.stallColors)); }
+  for (const dx of [-6, 6]) { stall(cfg.alleySide * 63 + dx, 6, 0x8a2a3a); stall(cfg.alleySide * 63 + dx, 18, 0x8a2a3a); }
+  for (const x of [-8, 8]) { stall(x, 76, pick(cfg.stallColors)); stall(x, 86, pick(cfg.stallColors)); }
+
+  elements.push({ kind: "signpost", x: 4, z: 100 }); // 남문 밖 역참 표지 (말 대여)
+
+  // ----- 블록 채우기: 대로 사이 구획을 건물로 채운다 -----
+  const generatedOwners = [];
+  for (const [x0, x1] of X_BLOCKS) for (const [z0, z1] of Z_BLOCKS) {
+    const cols = Math.max(1, Math.round((x1 - x0) / 10));
+    const rows = Math.max(1, Math.round((z1 - z0) / 10));
+    const cellW = (x1 - x0) / cols, cellD = (z1 - z0) / rows;
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      if (rand() < 0.2) continue; // 빈터·마당
+      const cx = x0 + (i + 0.5) * cellW + (rand() - 0.5) * 0.8;
+      const cz = z0 + (j + 0.5) * cellD + (rand() - 0.5) * 0.8;
+      // 셀 안에 가둬 이웃 건물·경계 담장과 겹치지 않게 한다
+      const w = Math.min(6.5 + rand() * 2.5, cellW - 1.6);
+      const d = Math.min(5.5 + rand() * 2, cellD - 1.6);
+      const h = 3 + rand() * 1.1;
+      if (overlapsReserved(cx, cz, w + 1, d + 1)) continue;
+      const zone = zoneAt(cx, cz), kind = zoneKind[zone], pal = palOf(zone);
+      const dxEdge = Math.min(cx - x0, x1 - cx), dzEdge = Math.min(cz - z0, z1 - cz);
+      const rotationY = dxEdge < dzEdge ? (cx - x0 < x1 - cx ? W : E)
+        : (cz - z0 < z1 - cz ? N : 0);
+      if (rand() < pal.named) {
+        let sign = null, facility = null;
+        for (let t = 0; t < 10 && !sign; t++) {
+          let s, f;
+          if ((kind === "residential" || zone === "garden") && rand() < 0.7) {
+            s = pick(FAMILY) + "씨네"; f = "house";
+          } else {
+            const pool = kind === "alley" ? ALLEY_KIND
+              : kind === "orthodox" ? ORTHODOX_KIND : SHOP_KIND;
+            const [suffix, fac] = pick(pool);
+            s = pick(kind === "alley" ? cfg.alleyPrefixes : cfg.prefixes) + suffix; f = fac;
+          }
+          if (!usedSigns.has(s)) { sign = s; facility = f; }
+        }
+        if (!sign) continue;
+        usedSigns.add(sign);
+        elements.push({ kind: "hall", sign, facility, x: r1(cx), z: r1(cz),
+          w: r1(w), d: r1(d), h: r1(h), ...(rotationY ? { rotationY } : {}), zone,
+          wallColor: pick(pal.wall), roofColor: pick(pal.roof) });
+        if (rand() < 0.45) generatedOwners.push({ sign, facility, x: cx, z: cz, d, rotationY, zone });
+      } else {
+        elements.push({ kind: "hall", x: r1(cx), z: r1(cz), w: r1(w), d: r1(d), h: r1(h),
+          zone, wallColor: pick(pal.wall), roofColor: pick(pal.roof) });
+      }
+    }
+  }
+  let ownerIdx = 0;
+  for (const o of generatedOwners) {
+    const door = o.rotationY === E ? [1, 0] : o.rotationY === W ? [-1, 0]
+      : o.rotationY === N ? [0, -1] : [0, 1];
+    const along = Math.max(1.3, o.d / 2 - 1.1);
+    npc(`owner${ownerIdx++}`, `${o.sign} 주인`, o.x - door[0] * along, o.z - door[1] * along,
+      zoneKind[o.zone] === "alley" ? "sapa" : "commoner",
+      OWNER_JOB[o.facility] || "merchant", o.zone,
+      OWNER_LINE[o.facility] || "어서 오시오.", IN);
+  }
+
+  // ----- 길 -----
+  for (const x of NS_AVENUES)
+    roads.push({ x, z: -1, w: x === 0 ? 8 : 6, d: 190, color: cfg.roadColor });
+  for (const z of EW_AVENUES)
+    roads.push({ x: 0, z, w: 202, d: z === 12 ? 7 : 6, color: cfg.roadColor });
+  roads.push({ x: 0, z: 101, w: 7, d: 14, color: cfg.roadColor });    // 남문 밖 역참 길
+  roads.push({ x: 0, z: -101, w: 7, d: 10, color: cfg.roadColor });   // 북문 밖 길
+  roads.push({ x: -106, z: 12, w: 10, d: 6, color: cfg.roadColor });  // 서문 밖 길
+  roads.push({ x: 106, z: 12, w: 10, d: 6, color: cfg.roadColor });   // 동문 밖 길
+
+  // ----- 소품 -----
+  const prop = (kind, x, z, extra = {}) => props.push({ kind, x: r1(x), z: r1(z), ...extra });
+  for (const z of [-84, -58, -30, -2, 26, 54, 82]) { prop("lantern", -4.6, z); prop("lantern", 4.6, z); }
+  for (const z of [-58, -30, -2, 26, 54, 82]) // 골목 붉은 등 행렬
+    prop("lantern", cfg.alleySide * 75.4, z, { color: 0xd94f3d });
+  for (const x of [-52, -26, 26, 52]) // 관아 쪽 옅은 등 행렬
+    prop("lantern", x + 3.4, -75.4, { color: 0xdfe8f0 });
+  for (const [x, z] of [[-14, 6], [14, 18], [-8, 76], [8, 86], [-38, -75], [38, -75],
+    [-75, 68], [75, 68], [-26, 44], [26, -16]])
+    prop("tree", x, z, { color: pick(cfg.treeColors) });
+  for (const z of [-58, -30, -2, 26, 54]) // 테마 거리 나무 (낙양 모란빛 / 개봉 버드나무빛)
+    prop("tree", cfg.themeSide * 75.4, z, { color: pick(cfg.themeTreeColors) });
+  for (const [x, z] of [[10, 88], [-10, 88], [24, 6], [-24, 18], [cfg.alleySide * 70, 6],
+    [cfg.alleySide * 56, 18], [-70, -75], [70, -75]])
+    prop("crate", x, z);
+  for (const [x, z] of [[-18, 12], [18, 12], [cfg.alleySide * 63, 20], [0, 88]]) prop("jar", x, z);
+  prop("cart", -6, 88); prop("cart", 24, 40, { rotationY: 0.6 }); prop("cart", -24, -44);
+  prop("well", 12, 12); prop("well", cfg.alleySide * 63, 4); prop("well", -26, 82);
+  prop("banner", -5, 92); prop("banner", 5, 92, { color: cfg.bannerColor });
+  prop("banner", -10, -78, { color: cfg.bannerColor }); prop("banner", 10, -78);
+  for (const p of cfg.collectibles) prop(p.kind, p.x, p.z, { tag: p.tag, label: p.label });
+
+  // ----- 동선 NPC: 순찰·표사·짐꾼·거지·왈패 (대로 위 웨이포인트) -----
+  for (const [suffix, name, role, job, zone, line, route, speed] of cfg.routes)
+    npc(suffix, name, route[0][0], route[0][1], role, job, zone, line,
+      { route, speed: speed ?? 1.4 });
+
+  // ----- 배회 NPC: 대로·광장 위에서 구역 밀도를 만든다 -----
+  let wanderIdx = 0;
+  for (const [zone, role, job, name, line, cx, cz, count, axis] of cfg.wander)
+    for (let i = 0; i < count; i++) {
+      const along = (rand() - 0.5) * 16, side = (rand() - 0.5) * 3;
+      npc(`wander${wanderIdx++}`, name,
+        axis === "z" ? cx + side : cx + along, axis === "z" ? cz + along : cz + side,
+        role, job, zone, line, { wanderRadius: r1(3 + rand() * 3) });
+    }
+  for (const [suffix, name, x, z, role, job, zone, line, extra] of cfg.extras)
+    npc(suffix, name, x, z, role, job, zone, line, extra || { wanderRadius: 2.5 });
+
+  const layout = {
+    id: cfg.id,
+    bounds: { minX: -110, maxX: 110, minZ: -105, maxZ: 105 },
+    ground: { w: 244, d: 234, color: cfg.groundColor, x: 0, z: 0 },
+    zones: cfg.zones, roads, elements, props, npcs,
+    travelPoint: { x: 0, z: 100 },
+    exits: [{ dir: "south", x: 0, z: 103 }, { dir: "north", x: 0, z: -103 },
+      { dir: "west", x: -108, z: 12 }, { dir: "east", x: 108, z: 12 }],
+    spawnPoints: { start: { x: 0, z: 100 } },
+    palette: cfg.palette,
+  };
+
+  // ----- 생성 검증: 건물 겹침·간판/NPC id 중복·동선/배회 지점 건물 안 -----
+  const halls = elements.filter((e) => e.kind === "hall");
+  const aabb = (e) => {
+    const swap = e.rotationY && Math.abs(Math.sin(e.rotationY)) > 0.5;
+    return { hw: (swap ? e.d : e.w) / 2, hd: (swap ? e.w : e.d) / 2 };
+  };
+  let overlaps = 0;
+  for (let i = 0; i < halls.length; i++) for (let j = i + 1; j < halls.length; j++) {
+    const a = halls[i], b = halls[j], A = aabb(a), B = aabb(b);
+    if (Math.abs(a.x - b.x) < A.hw + B.hw - 0.2 && Math.abs(a.z - b.z) < A.hd + B.hd - 0.2) {
+      overlaps++;
+      console.warn(`[${cfg.id}] 건물 겹침: ${a.sign || "무명"}(${a.x},${a.z}) vs ${b.sign || "무명"}(${b.x},${b.z})`);
+    }
+  }
+  const npcIds = new Set();
+  for (const n of npcs) {
+    if (npcIds.has(n.id)) console.warn(`[${cfg.id}] npc id 중복: ${n.id}`);
+    npcIds.add(n.id);
+    const points = n.route || ((n.wanderRadius ?? 2) > 0.6 ? [[n.x, n.z]] : []);
+    for (const [px, pz] of points)
+      for (const hld of halls) {
+        const { hw, hd } = aabb(hld);
+        if (Math.abs(px - hld.x) < hw && Math.abs(pz - hld.z) < hd)
+          console.warn(`[${cfg.id}] ${n.id} 지점(${px},${pz})이 건물 ${hld.sign || "무명"}(${hld.x},${hld.z}) 안`);
+      }
+  }
+  const named = halls.filter((e) => e.sign).length;
+  const indoor = npcs.filter((n) => (n.wanderRadius ?? 2) <= 0.6).length;
+  const routed = npcs.filter((n) => n.route).length;
+  const jobs = [...new Set(npcs.map((n) => n.job))].sort();
+  console.log(`${cfg.id}: bounds 220x210 zones=${cfg.zones.length} ` +
+    `buildings=${halls.length} named-open=${named} closed=${halls.length - named} ` +
+    `stalls=${elements.filter((e) => e.kind === "stall").length} ` +
+    `npcs=${npcs.length} indoor=${indoor} routes=${routed} ` +
+    `props=${props.length} roads=${roads.length} overlaps=${overlaps}`);
+  console.log(`  jobs(${jobs.length}): ${jobs.join(",")}`);
+  return layout;
+}
+
+// ================= 낙양: 개방·모란·고도 =================
+const luoyang = {
+  id: "luoyang", ko: "낙양", prefix: "ly", seed: 20261228,
+  groundColor: 0x8aa862, roadColor: 0xcbb98a, wallColor: 0x9a8a76,
+  gateColor: 0xa03a2a, bannerColor: 0x3a5a8a, alleySide: -1, themeSide: 1,
+  treeColors: [0x4e8a44, 0x5a9a4e, 0x6a9a52],
+  themeTreeColors: [0xe88ab0, 0xd96a9a, 0xf0a8c0, 0x7ab86a], // 모란빛
+  stallColors: [0xc26a8a, 0xd9a44e, 0xb05a3a, 0xe88ab0],
+  stallSigns: ["모란노점", "꽃노점", "만두노점", "차노점", "부채노점", "당과노점",
+    "약재노점", "떡노점", "서책노점", "장신구노점", "과일노점", "우산노점"],
+  prefixes: ["모란", "백마", "낙수", "고도", "청운", "월하", "청풍", "백련", "금호", "옥수",
+    "남산", "북문", "동문", "태평", "영풍", "한림", "송림", "죽림", "매화", "청수",
+    "금강", "옥련", "풍월", "해동"],
+  alleyPrefixes: ["흑호", "야광", "홍련", "흑련", "월하", "취선", "금호", "청풍"],
+  palette: { wall: 0xe8dcc0, roof: 0x5a5a66, leaf: 0x4e8a44, rock: 0x8a8a90 },
+  zones: [
+    { id: "gate", name: "남문·역참", kind: "gate", minX: -26, maxX: 26, minZ: 72, maxZ: 105,
+      desc: "성문과 역참·마방. 도시의 입구." },
+    { id: "alley", name: "개방 골목", kind: "alley", minX: -102, maxX: -52, minZ: -44, maxZ: 95,
+      desc: "개방 분타와 객당, 거지들이 모이는 골목. 하오문 연락처도 숨어 있고 관졸의 눈이 적다." },
+    { id: "orthodox", name: "백마사 거리", kind: "orthodox", minX: -102, maxX: 102, minZ: -97, maxZ: -44,
+      desc: "관아·백마사·서원·표국. 고도의 위엄이 남은 거리라 범죄를 저지르면 관졸이 바로 개입한다." },
+    { id: "garden", name: "모란원 거리", kind: "residential", minX: 52, maxX: 102, minZ: -44, maxZ: 72,
+      desc: "모란원과 화훼상, 다루가 늘어선 동쪽 거리. 모란 필 때면 천하가 모인다." },
+    { id: "border", name: "모란 시전", kind: "border", minX: -52, maxX: 52, minZ: -44, maxZ: 72,
+      desc: "시전·객잔·주루. 온갖 강호인이 섞이는 거리라 소문이 양쪽으로 번진다." },
+    { id: "residential", name: "남쪽 골목", kind: "residential", minX: -52, maxX: 102, minZ: 72, maxZ: 95,
+      desc: "민가와 우물. 이름 없는 집은 문이 닫혀 있다." },
+  ],
+  palettes: {
+    orthodox: { wall: [0xe8e0cc, 0xdce4da, 0xe4d8bc, 0xd8e0d4], roof: [0x4a6a5a, 0x5a6a7a, 0x6a4a3a], named: 0.38 },
+    border: { wall: [0xe8dcc0, 0xe4d0b8, 0xf0e4cc, 0xf4e0e4], roof: [0x8a4a3a, 0xa03a2a, 0xc26a8a, 0x6a5a7a], named: 0.5 },
+    alley: { wall: [0x8a7a68, 0x7a6a58, 0x6a5548, 0x9a8a76], roof: [0x5a4a3a, 0x6a5548, 0x4a3a34], named: 0.36 },
+    garden: { wall: [0xf4e8e4, 0xe8dcc0, 0xdce8d0, 0xf0e4cc], roof: [0xc26a8a, 0x7a4a6a, 0x5a7a4a], named: 0.28 },
+    residential: { wall: [0xe8dcc0, 0xe4dcc4, 0xdccfb4], roof: [0x6a5a44, 0x5a6a4a, 0x7a6a52], named: 0.2 },
+    gate: { wall: [0xdcc8a8, 0xe4d4b8], roof: [0x6a4a3a, 0x7a4a3a], named: 0.3 },
+  },
+  fences: [
+    { axis: "z", at: -48, from: -102, to: 102, gaps: NS_AVENUES, color: 0x9aa48a,
+      gateColor: 0x4a6a5a, lanternColor: 0xdfe8f0, bannerColor: 0x3a5a8a },
+    { axis: "x", at: -56, from: -44, to: 95, gaps: [-16, 12, 40, 68], color: 0x7a6a52,
+      gateColor: 0x6a5a3a, lanternColor: 0xf2c14e, bannerColor: 0x8a7a3a, lanternSide: -1 },
+    { axis: "x", at: 56, from: -44, to: 72, gaps: [-16, 12, 40, 68], color: 0xa88a94,
+      gateColor: 0xc26a8a, lanternColor: 0xf4c8d8, bannerColor: 0xc26a8a, lanternSide: 1 },
+  ],
+  plazas: [
+    { x: 0, z: 12, w: 30, d: 16, color: 0xd4c49a },
+    { x: -63, z: 12, w: 20, d: 16, color: 0xb8a888, arena: true, zone: "alley" },
+    { x: 0, z: 80, w: 28, d: 20, color: 0xd4c49a },
+    { x: 0, z: -72, w: 34, d: 12, color: 0xd4c49a },
+  ],
+  landmarks: [
+    // [간판, facility, x, z, w, d, rotationY, zone, [[suffix, 이름, role, job, 대사, along?, side?]]]
+    ["낙양 관아", "office", 0, -86, 16, 8, 0, "orthodox", [
+      ["officer", "관졸 두목", "martial", "officer", "낙양 관아다. 개방 골목에 수배범이 숨어 있다더군. 잡아 오면 현상금을 주지.", 3.3, 3],
+      ["clerk", "관아 서리", "commoner", "clerk", "고도라 호적이 천 년치요… 서류가 산더미요.", 3.3, -4]]],
+    ["백마사", "shrine", -38, -86, 11, 7, 0, "orthodox", [
+      ["monk_keeper", "백마사 승려", "martial", "shrine_keeper", "아미타불. 백마사에 오신 것을 환영하오."]]],
+    ["무림맹 낙양 지부", "office", 38, -86, 12, 7, 0, "orthodox", [
+      ["ally_master", "무림맹 지부장", "martial", "ally_master", "무림맹 낙양 지부요. 소림이 지척이라 강호인이 많이 드나드오."]]],
+    ["고도서원", "book", -63, -86, 10, 7, 0, "orthodox", [
+      ["bookseller", "서원 주인", "commoner", "merchant", "낙양은 천 년 고도요. 지리지를 보면 역사가 보이오."]]],
+    ["모란표국", "bureau", 63, -86, 12, 8, 0, "orthodox", [
+      ["bureau_chief", "모란표국주", "martial", "bureau_chief", "표물 맡길 일 있으면 모란표국이오. 남문 역참으로 보낼 짐이 있는데…", 3.3, 2],
+      ["escort1", "표사", "martial", "escort", "표행 길은 험하오. 검을 갈고 있어야지.", 1.5, -3]]],
+    ["개방 낙양 분타", "house", -88, -86, 10, 7, 0, "orthodox", [
+      ["beggar_elder", "개방 분타주", "beggar", "beggar", "헤헤, 개방 낙양 분타요. 천하 소문은 거지 귀가 제일 빠르지요."]]],
+    ["낙양무관", "martial", 88, -86, 10, 7, 0, "orthodox", [
+      ["martial_master", "무관 교관", "martial", "ally_master", "소림 제자들도 가끔 들르오. 한 수 배우겠소?"]]],
+    ["낙양약방", "pharmacy", 38, -58, 9, 7, N, "orthodox", [
+      ["pharmacist_n", "낙양약방 주인", "commoner", "pharmacist", "모란 뿌리는 약재로도 쓰이오. 좋은 것만 골랐소."]]],
+    ["청운서점", "book", -38, -58, 9, 7, N, "orthodox", [
+      ["bookseller2", "서점 주인", "commoner", "merchant", "무공 비급은 없소. 시집과 지리지는 많지요."]]],
+    ["모란객잔", "inn", -15, -30, 12, 8, E, "border", [
+      ["innkeeper", "모란객잔 주인", "commoner", "innkeeper", "어서 오시오. 모란 필 때면 방이 동나오. 한데 내 옥패를 기루에 맡긴 뒤로…", 3.3, 2],
+      ["waiter", "점소이", "commoner", "waiter", "주문하시겠어요? 낙양 소문이라면 제가 다 압니다!", 0.5, -2.5]]],
+    ["낙양주루", "restaurant", 15, -30, 10, 8, W, "border", [
+      ["restaurant", "낙양주루 주인", "commoner", "restaurant_host", "낙양 수석(水席)은 천하제일이오. 앉으시오."]]],
+    ["모란다루", "tea", -15, -2, 10, 7, E, "border", [
+      ["tea", "모란다루 주인", "commoner", "tea_host", "모란차 한 잔 하시겠소? 향이 그윽하오."]]],
+    ["백초약방", "pharmacy", 15, -2, 10, 7, W, "border", [
+      ["pharmacist", "백초약방 주인", "commoner", "pharmacist", "약초가 떨어졌소. 캐다 주면 값을 치르리다."]]],
+    ["백련대장간", "smithy", -15, 26, 9, 7, E, "border", [
+      ["smith", "대장장이", "commoner", "smith", "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지."]]],
+    ["낙양전당포", "pawn", 15, 26, 9, 7, W, "border", [
+      ["pawn", "전당포 주인", "commoner", "merchant", "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다."]]],
+    ["모란포목점", "cloth", -15, 54, 9, 7, E, "border", [
+      ["cloth", "포목점 주인", "commoner", "merchant", "모란 무늬 비단이며 무명이며, 없는 천이 없소."]]],
+    ["모란상회", "shop", 15, 54, 10, 7, W, "border", [
+      ["merchant_chief", "모란상회 행수", "commoner", "merchant", "남문 역참까지 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…"]]],
+    ["금호상회", "shop", -38, -30, 10, 7, E, "border", [
+      ["grocer", "금호상회 주인", "commoner", "merchant", "잡화는 다 있소. 구경하시오."]]],
+    ["미곡상", "shop", 38, -30, 10, 7, W, "border", [
+      ["rice", "미곡상 주인", "commoner", "merchant", "올해 쌀값이 올랐소. 미리 사 두시오."]]],
+    ["개방 객당", "house", -88, -30, 10, 7, E, "alley", [
+      ["beggar_host", "개방 객당지기", "beggar", "beggar", "거지들 객당이오. 소문 하나 사 가시겠소?"]]],
+    ["하오문 연락처", "info", -63, -30, 9, 7, W, "alley", [
+      ["informant", "하오문 정보상", "sapa", "informant", "개방 거지가 우리 구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지."]]],
+    ["모란기루", "gisaeng", -88, -2, 11, 8, E, "alley", [
+      ["gisaeng", "기녀 모란", "commoner", "gisaeng", "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호."]]],
+    ["낙양도박장", "gambling", -63, 26, 10, 7, W, "alley", [
+      ["gambling_host", "도박장 주인", "sapa", "gambling_host", "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?"]]],
+    ["암시장", "blackmarket", -88, 26, 10, 7, E, "alley", [
+      ["blackmarket", "암시장 상인", "sapa", "informant", "없는 물건은 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?"]]],
+    ["야광주막", "inn", -63, 54, 10, 7, W, "alley", [
+      ["alley_innkeeper", "야광주막 주인", "commoner", "innkeeper", "밤손님 전용이오. 조용히 쉬다 가시오."]]],
+    ["독초약방", "pharmacy", -88, 54, 9, 7, E, "alley", [
+      ["alley_pharmacist", "독초약방 주인", "sapa", "pharmacist", "독도 약도 종이 한 장 차이요. 뭘 찾으시오?"]]],
+    ["모란원", "house", 88, -30, 11, 8, W, "garden", [
+      ["garden_keeper", "모란원지기", "commoner", "resident", "모란은 꽃 중의 왕이오. 함부로 꺾지 마시오."]]],
+    ["화훼상", "shop", 63, -30, 9, 7, E, "garden", [
+      ["flower_merchant", "화훼상 주인", "commoner", "merchant", "모란 묘목이며 씨앗이며, 다 있소."]]],
+    ["백모란다루", "tea", 88, -2, 10, 7, W, "garden", [
+      ["garden_tea", "백모란다루 주인", "commoner", "tea_host", "모란원 보며 차 한 잔, 낙양의 풍류요."]]],
+    ["낙양서점", "book", 63, 26, 9, 7, E, "garden", [
+      ["garden_bookseller", "서점 주인", "commoner", "merchant", "모란 시집이 잘 팔리오."]]],
+    ["모란여관", "inn", 63, 54, 10, 7, E, "garden", [
+      ["garden_innkeeper", "모란여관 주인", "commoner", "innkeeper", "모란 구경 오셨소? 방이 있소."]]],
+    ["역참", "station", 17, 82, 10, 7, W, "gate", [
+      ["station", "역참지기", "commoner", "station_keeper", "역참이오. 말 빌리려면 성문 밖 표지로 가시오."]]],
+    ["마방", "station", -17, 82, 10, 7, E, "gate", [
+      ["stable", "마방 주인", "commoner", "merchant", "좋은 말이 많소. 여물도 팝니다."]]],
+    ["남문주막", "inn", 38, 82, 10, 7, N, "residential", [
+      ["south_innkeeper", "남문주막 주인", "commoner", "innkeeper", "길손들 주막이오. 한 잔 하시겠소?"]]],
+    ["김씨네", "house", -38, 82, 8, 6, N, "residential", [
+      ["resident_kim", "김씨", "commoner", "resident", "이웃집이랑 담장 때문에 다투는 중이오…"]]],
+  ],
+  collectibles: [
+    { kind: "herb", x: 54.5, z: -30, tag: "luoyang_herb", label: "모란원 약초" },
+    { kind: "herb", x: 54.5, z: 26, tag: "luoyang_herb", label: "모란원 약초" },
+    { kind: "herb", x: 80.5, z: -2, tag: "luoyang_herb", label: "모란원 약초" },
+    { kind: "herb", x: 80.5, z: 54, tag: "luoyang_herb", label: "모란원 약초" },
+    { kind: "crate", x: -24, z: 20, tag: "luoyang_iron", label: "철광석 상자" },
+    { kind: "crate", x: -24, z: 34, tag: "luoyang_iron", label: "철광석 상자" },
+    { kind: "crate", x: 10, z: 72, tag: "luoyang_cargo", label: "역참 짐" },
+    { kind: "crate", x: -10, z: 72, tag: "luoyang_cargo", label: "역참 짐" },
+    { kind: "crate", x: 54.5, z: -72, tag: "luoyang_cargo", label: "표국 짐" },
+  ],
+  routes: [
+    ["patrol1", "순찰 관졸", "martial", "patrol", "orthodox", "백마사 거리 순찰 중이오. 소란 피우면 바로 잡아가오.",
+      [[-52, -72], [52, -72], [52, -75], [-52, -75]], 1.5],
+    ["patrol2", "순찰 관졸", "martial", "patrol", "border", "모란 시전을 돌고 있소. 왈패들 조심하시오.",
+      [[-52, 12], [52, 12], [52, 9], [-52, 9]], 1.5],
+    ["patrol3", "순찰 관졸", "martial", "patrol", "gate", "남문 일대를 지키고 있소.",
+      [[-26, 68], [26, 68], [26, 88], [-26, 88]], 1.4],
+    ["ally_disciple", "무림맹 제자", "martial", "patrol", "border", "무림맹에서 시전을 살피라 보내셨소.",
+      [[0, -68], [0, 64], [3, 64], [3, -68]], 1.6],
+    ["escort2", "표사", "martial", "escort", "border", "표물을 역참까지 호위하는 길이오.",
+      [[63, -72], [52, -72], [52, 68], [26, 68], [26, 82]], 1.6],
+    ["porter1", "짐꾼", "commoner", "porter", "border", "짐이 무겁소… 역참까지만 가면 되오.",
+      [[-26, -44], [0, -44], [0, 72]], 1.3],
+    ["porter2", "짐꾼", "commoner", "porter", "garden", "모란 묘목을 시전까지 나르는 중이오.",
+      [[78, -16], [52, -16], [26, -16]], 1.3],
+    ["merchant_route", "행상인", "commoner", "merchant", "gate", "낙양 모란이 필 때면 천하가 모이오.",
+      [[0, 88], [0, -44], [-26, -44], [-26, 12], [0, 12]], 1.2],
+    ["beggar_route", "개방 거지", "beggar", "beggar", "alley", "헤헤, 낙양 소문은 개방이 제일 빠르지요. 하오문이 우리를 캐고 다닌다던데…",
+      [[-78, -30], [-78, 54]], 1.2],
+    ["beggar_route2", "거지", "beggar", "beggar", "border", "시전 광장이 목이 좋소… 한 푼만 주시오.",
+      [[26, 40], [26, -16], [-26, -16], [-26, 40]], 1.1],
+    ["sapa1", "사파 왈패", "sapa", "sapa", "alley", "여긴 우리 골목이오. 조용히 지나가시오.",
+      [[-52, -16], [-52, 40]], 1.2],
+    ["sapa2", "사파 왈패", "sapa", "sapa", "border", "시전 광장은 우리도 드나드는 곳이오. 뭘 봐?",
+      [[-12, 9], [12, 9], [12, 15], [-12, 15]], 1.3],
+    ["traveler1", "여행객", "commoner", "traveler", "gate", "모란 구경 왔소. 낙양이 과연 고도요.",
+      [[0, 88], [0, -68]], 1.4],
+    ["kid", "아이", "commoner", "resident", "border", "모란 사 주세요!",
+      [[-26, -16], [26, -16], [26, 40], [-26, 40]], 1.8],
+    ["scholar", "서생", "commoner", "traveler", "orthodox", "과거 보러 가는 길이오. 백마사부터 들렀다 가오.",
+      [[26, -72], [26, -16], [26, 40]], 1.1],
+    ["flower_seller", "모란 행상", "commoner", "merchant", "garden", "모란 사시오, 모란! 오늘 핀 꽃이오.",
+      [[78, -30], [78, 54]], 1.2],
+  ],
+  wander: [
+    ["orthodox", "commoner", "resident", "주민", "백마사 앞은 늘 조용하오.", -26, -72, 4, "x"],
+    ["orthodox", "martial", "traveler", "무림인", "소림에서 내려오는 길이오.", 26, -72, 3, "x"],
+    ["border", "commoner", "resident", "주민", "시전은 늘 북적이오.", -26, 40, 5, "x"],
+    ["border", "commoner", "merchant", "행상인", "물건 보시오, 물건!", 26, 40, 4, "x"],
+    ["alley", "beggar", "beggar", "거지", "개방 골목에서는 서로 돕고 사오.", -78, 12, 5, "z"],
+    ["alley", "commoner", "resident", "주민", "밤에는 시끄럽소…", -78, 68, 3, "z"],
+    ["garden", "commoner", "resident", "주민", "모란 향이 온 거리에 가득하오.", 78, 12, 5, "z"],
+    ["residential", "commoner", "resident", "주민", "우물물이 시원하오.", 52, 82, 4, "z"],
+    ["gate", "commoner", "traveler", "여행객", "낙양에 막 도착했소.", 0, 88, 3, "x"],
+  ],
+  extras: [
+    ["thief", "현상수배범 흑삼", -63, 20, "sapa", "wanted", "alley",
+      "뭘 봐? 관졸한테 일렀다간 가만 안 둔다.", { wanderRadius: 2, color: 0x3a2a3a }],
+    ["debtor", "빚쟁이 상인", -38, 12, "commoner", "merchant", "border",
+      "도박장 빚이… 도박장 주인한테 조금만 기다려 달라 전해 주시오.", { wanderRadius: 1.5 }],
+    ["elder", "동네 노인", 52, 82, "commoner", "resident", "residential",
+      "고도서원에서 책 한 권 받아다 주겠나? 다리가 시원찮아서…", { wanderRadius: 1.2 }],
+  ],
+};
+
+// ================= 개봉: 무림맹/관아 vs 흑도 홍등가 =================
+const kaifeng = {
+  id: "kaifeng", ko: "개봉", prefix: "kf", seed: 20261229,
+  groundColor: 0x84a45e, roadColor: 0xc4b184, wallColor: 0x8a7a68,
+  gateColor: 0x8a3a2a, bannerColor: 0x3a4a6a, alleySide: 1, themeSide: -1,
+  treeColors: [0x4e8a44, 0x5a9a4e, 0x3e7a44],
+  themeTreeColors: [0x6ab86a, 0x5a9a5e, 0x7ac47a], // 변하 버드나무빛
+  stallColors: [0xb05a3a, 0xd9a44e, 0x6a9a5a, 0x7a8ab8],
+  stallSigns: ["과일노점", "만두노점", "차노점", "부채노점", "당과노점", "약재노점",
+    "생선노점", "떡노점", "우산노점", "서책노점", "장신구노점", "꽃노점"],
+  prefixes: ["변하", "철탑", "대량", "청운", "월하", "청풍", "백련", "금호", "옥수", "남산",
+    "북문", "동문", "태평", "영풍", "한림", "송림", "죽림", "매화", "청수", "금강",
+    "옥련", "풍월", "해동", "강남"],
+  alleyPrefixes: ["흑호", "흑련", "홍련", "야광", "취선", "월하", "금호", "청풍"],
+  palette: { wall: 0xe4d4b8, roof: 0x4a4a55, leaf: 0x4e8a44, rock: 0x8a8a90 },
+  zones: [
+    { id: "gate", name: "남문·역참", kind: "gate", minX: -26, maxX: 26, minZ: 72, maxZ: 105,
+      desc: "성문과 역참·마방. 도시의 입구." },
+    { id: "alley", name: "홍등가", kind: "alley", minX: 52, maxX: 102, minZ: -97, maxZ: 95,
+      desc: "기루·도박장·암시장·하오문. 붉은 등이 줄지어 있고 관졸의 눈이 적다." },
+    { id: "orthodox", name: "관아 거리", kind: "orthodox", minX: -102, maxX: 52, minZ: -97, maxZ: -44,
+      desc: "관아·무림맹·표국·서원. 범죄를 저지르면 관졸과 무림맹 사람이 바로 개입한다." },
+    { id: "border", name: "시전 거리", kind: "border", minX: -52, maxX: 52, minZ: -44, maxZ: 72,
+      desc: "시전·객잔·주루. 번화한 시전과 뒷골목이 맞붙어 소문이 양쪽으로 번진다." },
+    { id: "residential_west", name: "서쪽 골목", kind: "residential", minX: -102, maxX: -52, minZ: -44, maxZ: 72,
+      desc: "변하 창고와 민가. 짐꾼들이 오가는 조용한 서쪽 골목." },
+    { id: "residential", name: "남쪽 골목", kind: "residential", minX: -102, maxX: 52, minZ: 72, maxZ: 95,
+      desc: "민가와 우물. 이름 없는 집은 문이 닫혀 있다." },
+  ],
+  palettes: {
+    orthodox: { wall: [0xe8e0cc, 0xdce4da, 0xe4d8bc, 0xd8e0d4], roof: [0x3e5a4a, 0x4a6a5a, 0x5a6a7a], named: 0.38 },
+    border: { wall: [0xe8dcc0, 0xe4d0b8, 0xd8e4d4, 0xf0e4cc], roof: [0x8a4a3a, 0x4a7a5a, 0xa03a2a, 0x6a5a7a], named: 0.5 },
+    alley: { wall: [0x6a4a52, 0x5e4a52, 0x655040, 0x8a7a68], roof: [0x3d2f3a, 0x8a2a3a, 0x2f2a3a], named: 0.38 },
+    residential_west: { wall: [0xdcc8a8, 0xe8dcc0, 0xcbb894], roof: [0x5a4632, 0x6a5a44, 0x5a6a4a], named: 0.22 },
+    residential: { wall: [0xe8dcc0, 0xe4dcc4, 0xdccfb4], roof: [0x6a5a44, 0x5a6a4a, 0x7a6a52], named: 0.2 },
+    gate: { wall: [0xdcc8a8, 0xe4d4b8], roof: [0x6a4a3a, 0x7a4a3a], named: 0.3 },
+  },
+  fences: [
+    { axis: "z", at: -48, from: -102, to: 52, gaps: [-78, -52, -26, 0, 26, 52], color: 0x9aa48a,
+      gateColor: 0x4a6a5a, lanternColor: 0xdfe8f0, bannerColor: 0x3a5a8a },
+    { axis: "x", at: 56, from: -97, to: 95, gaps: EW_AVENUES, color: 0x6a5548,
+      gateColor: 0x8a2a3a, lanternColor: 0xd94f3d, bannerColor: 0x8a2a3a, lanternSide: 1 },
+  ],
+  plazas: [
+    { x: 0, z: 12, w: 30, d: 16, color: 0xd4c49a },
+    { x: 63, z: 12, w: 20, d: 16, color: 0x8a7a68 },
+    { x: 0, z: 80, w: 28, d: 20, color: 0xd4c49a },
+    { x: -26, z: -72, w: 34, d: 12, color: 0xd4c49a, arena: true, zone: "orthodox" },
+  ],
+  landmarks: [
+    ["개봉 관아", "office", 0, -86, 16, 8, 0, "orthodox", [
+      ["officer", "관졸 두목", "martial", "officer", "개봉 관아다. 홍등가에 수배범이 숨어 있다더군. 잡아 오면 현상금을 주지.", 3.3, 3],
+      ["clerk", "관아 서리", "commoner", "clerk", "호적이며 세금이며, 서류가 산더미요…", 3.3, -4]]],
+    ["무림맹 개봉 지부", "office", -38, -86, 13, 7, 0, "orthodox", [
+      ["ally_master", "무림맹 지부장", "martial", "ally_master", "무림맹 개봉 지부요. 관아 거리에서는 질서를 지키시오."]]],
+    ["철탑표국", "bureau", 38, -86, 12, 8, 0, "orthodox", [
+      ["bureau_chief", "철탑표국주", "martial", "bureau_chief", "표물 맡길 일 있으면 철탑표국이오. 항주까지 표행이 잦소.", 3.3, 2],
+      ["escort1", "표사", "martial", "escort", "표행 길은 험하오. 검을 갈고 있어야지.", 1.5, -3]]],
+    ["개봉서원", "book", -63, -86, 10, 7, 0, "orthodox", [
+      ["bookseller", "서원 주인", "commoner", "merchant", "개봉은 옛 도읍이오. 지리지를 보면 역사가 보이오."]]],
+    ["무림맹 계율당", "office", -88, -86, 11, 7, 0, "orthodox", [
+      ["ally_elder", "계율당 장로", "martial", "ally_master", "시전 광장에서 왈패가 소란을 피운다오. 정파의 이름으로 제압해 주겠소?"]]],
+    ["홍련기루", "gisaeng", 63, -86, 12, 8, 0, "alley", [
+      ["gisaeng", "기녀 홍련", "commoner", "gisaeng", "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호."]]],
+    ["흑도 객당", "house", 88, -86, 10, 7, 0, "alley", [
+      ["heukdo_boss", "흑도 두목", "sapa", "informant", "홍등가 일은 내가 다 아오. 소문 값은 비싸오."]]],
+    ["개봉약방", "pharmacy", 38, -58, 9, 7, N, "orthodox", [
+      ["pharmacist_n", "개봉약방 주인", "commoner", "pharmacist", "약재는 신선한 것만 쓰오."]]],
+    ["개봉무관", "martial", -38, -58, 11, 7, N, "orthodox", [
+      ["martial_master", "무관 교관", "martial", "ally_master", "수련생을 받고 있소. 한 수 배우겠소?"]]],
+    ["흑호도박장", "gambling", 63, -58, 11, 8, N, "alley", [
+      ["gambling_host", "흑호도박장 주인", "sapa", "gambling_host", "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?"]]],
+    ["암시장", "blackmarket", 88, -58, 10, 7, N, "alley", [
+      ["blackmarket", "암시장 상인", "sapa", "informant", "없는 물건은 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?"]]],
+    ["개봉객잔", "inn", -15, -30, 12, 8, E, "border", [
+      ["innkeeper", "개봉객잔 주인", "commoner", "innkeeper", "어서 오시오. 시전은 번화하고 뒷골목은 조심하시오. 한데 내 옥패를 기루에 맡긴 뒤로…", 3.3, 2],
+      ["waiter", "점소이", "commoner", "waiter", "주문하시겠어요? 개봉 소문이라면 제가 다 압니다!", 0.5, -2.5]]],
+    ["변하주루", "restaurant", 15, -30, 10, 8, W, "border", [
+      ["restaurant", "변하주루 주인", "commoner", "restaurant_host", "변하 물고기 요리는 개봉 제일이오."]]],
+    ["청풍다루", "tea", -15, -2, 10, 7, E, "border", [
+      ["tea", "청풍다루 주인", "commoner", "tea_host", "차 한 잔 하시겠소?"]]],
+    ["백초약방", "pharmacy", 15, -2, 10, 7, W, "border", [
+      ["pharmacist", "백초약방 주인", "commoner", "pharmacist", "약초가 떨어졌소. 캐다 주면 값을 치르리다."]]],
+    ["철탑대장간", "smithy", -15, 26, 9, 7, E, "border", [
+      ["smith", "대장장이", "commoner", "smith", "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지."]]],
+    ["개봉전당포", "pawn", 15, 26, 9, 7, W, "border", [
+      ["pawn", "전당포 주인", "commoner", "merchant", "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다."]]],
+    ["개봉포목점", "cloth", -15, 54, 9, 7, E, "border", [
+      ["cloth", "포목점 주인", "commoner", "merchant", "비단이며 무명이며, 없는 천이 없소."]]],
+    ["개봉상회", "shop", 15, 54, 10, 7, W, "border", [
+      ["merchant_chief", "개봉상회 행수", "commoner", "merchant", "남문 역참까지 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…"]]],
+    ["잡화상", "shop", -38, -30, 9, 7, E, "border", [
+      ["grocer", "잡화상 주인", "commoner", "merchant", "잡화는 다 있소. 구경하시오."]]],
+    ["미곡상", "shop", 38, -30, 10, 7, W, "border", [
+      ["rice", "미곡상 주인", "commoner", "merchant", "올해 쌀값이 올랐소. 미리 사 두시오."]]],
+    ["흑련기루", "gisaeng", 88, -30, 11, 8, W, "alley", [
+      ["gisaeng2", "기녀 흑련", "commoner", "gisaeng", "호호, 처음 오셨나요? 홍등가 밤은 길어요."]]],
+    ["하오문 연락처", "info", 63, -30, 9, 7, E, "alley", [
+      ["informant", "하오문 정보상", "sapa", "informant", "개방 거지가 우리 구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지."]]],
+    ["야광주막", "inn", 88, -2, 10, 7, W, "alley", [
+      ["alley_innkeeper", "야광주막 주인", "commoner", "innkeeper", "밤손님 전용이오. 조용히 쉬다 가시오."]]],
+    ["독초약방", "pharmacy", 63, 26, 9, 7, E, "alley", [
+      ["alley_pharmacist", "독초약방 주인", "sapa", "pharmacist", "독도 약도 종이 한 장 차이요. 뭘 찾으시오?"]]],
+    ["흑도전당포", "pawn", 88, 26, 9, 7, W, "alley", [
+      ["alley_pawn", "흑도전당포 주인", "sapa", "merchant", "출처는 묻지 않소. 맡기시겠소?"]]],
+    ["개봉도박장", "gambling", 88, 54, 10, 7, W, "alley", [
+      ["gambling_host2", "도박장 주인", "sapa", "gambling_host", "한 판만 더 하면 딸 수 있소. 앉으시오."]]],
+    ["변하창고", "warehouse", -88, -30, 11, 8, E, "residential_west", [
+      ["warehouse", "변하창고지기", "commoner", "merchant", "곡물이며 비단이며, 변하로 들어온 짐이 다 여기 있소."]]],
+    ["곡물창고", "warehouse", -63, -2, 10, 7, W, "residential_west", [
+      ["warehouse_porter", "창고 짐꾼", "commoner", "porter", "창고 짐 두 개만 시전까지 실어다 주면 값을 치르리다."]]],
+    ["서쪽주막", "inn", -88, 26, 10, 7, E, "residential_west", [
+      ["west_innkeeper", "서쪽주막 주인", "commoner", "innkeeper", "뱃사람들 술집이오. 한 잔 하시겠소?"]]],
+    ["김씨네", "house", -63, 26, 8, 6, W, "residential_west", [
+      ["resident_kim", "김씨", "commoner", "resident", "이웃집이랑 담장 때문에 다투는 중이오…"]]],
+    ["우물가 서당", "book", -88, 54, 10, 7, E, "residential_west", [
+      ["west_bookseller", "서당 훈장", "commoner", "merchant", "아이들 글 가르치는 서당이오."]]],
+    ["역참", "station", 17, 82, 10, 7, W, "gate", [
+      ["station", "역참지기", "commoner", "station_keeper", "역참이오. 말 빌리려면 성문 밖 표지로 가시오."]]],
+    ["마방", "station", -17, 82, 10, 7, E, "gate", [
+      ["stable", "마방 주인", "commoner", "merchant", "좋은 말이 많소. 여물도 팝니다."]]],
+    ["남문주막", "inn", 38, 82, 10, 7, N, "residential", [
+      ["south_innkeeper", "남문주막 주인", "commoner", "innkeeper", "길손들 주막이오. 한 잔 하시겠소?"]]],
+    ["박씨네", "house", -38, 82, 8, 6, N, "residential", [
+      ["resident_park", "박씨", "commoner", "resident", "서쪽 골목은 조용해서 살기 좋소."]]],
+  ],
+  collectibles: [
+    { kind: "herb", x: -54.5, z: -30, tag: "kaifeng_herb", label: "변하 약초" },
+    { kind: "herb", x: -54.5, z: 26, tag: "kaifeng_herb", label: "변하 약초" },
+    { kind: "herb", x: -80.5, z: -2, tag: "kaifeng_herb", label: "변하 약초" },
+    { kind: "herb", x: -80.5, z: 54, tag: "kaifeng_herb", label: "변하 약초" },
+    { kind: "crate", x: -24, z: 20, tag: "kaifeng_iron", label: "철광석 상자" },
+    { kind: "crate", x: -24, z: 34, tag: "kaifeng_iron", label: "철광석 상자" },
+    { kind: "crate", x: -80.5, z: -44, tag: "kaifeng_cargo", label: "창고 짐" },
+    { kind: "crate", x: -54.5, z: 12, tag: "kaifeng_cargo", label: "창고 짐" },
+    { kind: "crate", x: 10, z: 72, tag: "kaifeng_cargo", label: "역참 짐" },
+  ],
+  routes: [
+    ["patrol1", "순찰 관졸", "martial", "patrol", "orthodox", "관아 거리 순찰 중이오. 소란 피우면 바로 잡아가오.",
+      [[-52, -72], [26, -72], [26, -75], [-52, -75]], 1.5],
+    ["patrol2", "순찰 관졸", "martial", "patrol", "border", "시전 거리를 돌고 있소. 왈패들 조심하시오.",
+      [[-52, 12], [52, 12], [52, 9], [-52, 9]], 1.5],
+    ["patrol3", "순찰 관졸", "martial", "patrol", "gate", "남문 일대를 지키고 있소.",
+      [[-26, 68], [26, 68], [26, 88], [-26, 88]], 1.4],
+    ["ally_disciple", "무림맹 제자", "martial", "patrol", "border", "무림맹에서 시전 거리를 살피라 보내셨소.",
+      [[0, -68], [0, 64], [3, 64], [3, -68]], 1.6],
+    ["escort2", "표사", "martial", "escort", "border", "표물을 역참까지 호위하는 길이오.",
+      [[38, -72], [26, -72], [26, 68], [26, 82]], 1.6],
+    ["porter1", "짐꾼", "commoner", "porter", "residential_west", "창고에서 시전까지 짐을 나르는 중이오.",
+      [[-78, -16], [-52, -16], [-26, -16]], 1.3],
+    ["porter2", "짐꾼", "commoner", "porter", "border", "짐이 무겁소… 역참까지만 가면 되오.",
+      [[-26, -44], [0, -44], [0, 72]], 1.3],
+    ["merchant_route", "행상인", "commoner", "merchant", "gate", "개봉 시전은 물건이 좋아서 멀리서도 온다오.",
+      [[0, 88], [0, -44], [-26, -44], [-26, 12], [0, 12]], 1.2],
+    ["beggar_route", "개방 거지", "beggar", "beggar", "border", "헤헤, 개봉 소문은 개방이 제일 빠르지요. 하오문이 우리를 캐고 다닌다던데…",
+      [[26, 40], [26, -16], [-26, -16], [-26, 40]], 1.2],
+    ["sapa1", "사파 왈패", "sapa", "sapa", "alley", "여긴 우리 구역이오. 조용히 지나가시오.",
+      [[78, -44], [78, 54]], 1.2],
+    ["sapa2", "사파 왈패", "sapa", "sapa", "border", "시전 광장은 우리도 드나드는 곳이오. 뭘 봐?",
+      [[-12, 9], [12, 9], [12, 15], [-12, 15]], 1.3],
+    ["traveler1", "여행객", "commoner", "traveler", "gate", "개봉 구경 왔소. 시전이 과연 번화하오.",
+      [[0, 88], [0, -68]], 1.4],
+    ["kid", "아이", "commoner", "resident", "border", "당과 사 주세요!",
+      [[-26, -16], [26, -16], [26, 40], [-26, 40]], 1.8],
+    ["scholar", "서생", "commoner", "traveler", "orthodox", "과거 보러 가는 길이오. 청풍다루 차가 좋다더군.",
+      [[-26, -72], [-26, -16], [-26, 40]], 1.1],
+    ["boatman_route", "변하 뱃사공", "commoner", "boatman", "residential_west", "변하 배는 내가 맡소. 창고 짐 두 개만 실어다 주면 값을 치르리다.",
+      [[-78, 40], [-78, -44]], 1.1],
+  ],
+  wander: [
+    ["orthodox", "commoner", "resident", "주민", "관아 앞은 늘 조용하오.", -26, -72, 4, "x"],
+    ["orthodox", "martial", "traveler", "무림인", "무림맹 지부에 볼일이 있소.", 26, -72, 3, "x"],
+    ["border", "commoner", "resident", "주민", "시전은 늘 북적이오.", -26, 40, 5, "x"],
+    ["border", "commoner", "merchant", "행상인", "물건 보시오, 물건!", 26, 40, 4, "x"],
+    ["alley", "sapa", "sapa", "사파 왈패", "홍등가 밤은 길소.", 78, 12, 5, "z"],
+    ["alley", "commoner", "resident", "주민", "밤에는 시끄럽소…", 78, 68, 3, "z"],
+    ["residential_west", "commoner", "porter", "짐꾼", "짐이 끝이 없소.", -78, 12, 4, "z"],
+    ["residential", "commoner", "resident", "주민", "우물물이 시원하오.", -52, 82, 4, "z"],
+    ["gate", "commoner", "traveler", "여행객", "개봉에 막 도착했소.", 0, 88, 3, "x"],
+  ],
+  extras: [
+    ["thief", "현상수배범 흑삼", 63, 20, "sapa", "wanted", "alley",
+      "뭘 봐? 관졸한테 일렀다간 가만 안 둔다.", { wanderRadius: 2, color: 0x3a2a3a }],
+    ["debtor", "빚쟁이 상인", 38, 12, "commoner", "merchant", "border",
+      "도박장 빚이… 흑호도박장 주인한테 조금만 기다려 달라 전해 주시오.", { wanderRadius: 1.5 }],
+    ["elder", "동네 노인", -52, 82, "commoner", "resident", "residential",
+      "개봉서원에서 책 한 권 받아다 주겠나? 다리가 시원찮아서…", { wanderRadius: 1.2 }],
+  ],
+};
+
+const path = new URL("../data/hub-layouts.json", import.meta.url);
+const data = JSON.parse(readFileSync(path, "utf8"));
+for (const cfg of [luoyang, kaifeng]) {
+  const layout = makeCity(cfg);
+  const idx = data.layouts.findIndex((l) => l.id === cfg.id);
+  if (idx >= 0) data.layouts[idx] = layout; else data.layouts.push(layout);
+}
+writeFileSync(path, JSON.stringify(data, null, 1) + "\n");
+console.log(`hub-layouts: ${data.layouts.map((l) => l.id).join(", ")}`);

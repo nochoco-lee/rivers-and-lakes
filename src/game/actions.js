@@ -1,17 +1,18 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271120";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271120";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271120";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271120";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271120";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271120";
-import { $ } from "./dom.js?v=202612271120";
-import { toast } from "./ui.js?v=202612271120";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271120";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271120";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271120";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271120";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271236";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271236";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271236";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271236";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271236";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271236";
+import { $ } from "./dom.js?v=202612271236";
+import { toast } from "./ui.js?v=202612271236";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271236";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271236";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271236";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271236";
+import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271236";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -387,6 +388,7 @@ export function tryInteract() {
     return;
   }
 
+  if (tryRoadEventObjectInteract()) return; // 기연 동굴·영약초 지점
   // 퀘스트 수집물 (약초 등): 해당 의뢰 단계가 있을 때만 캔다.
   // 근처에 의뢰와 무관한 수집물이 섞여 있어도 필요한 것을 먼저 찾는다.
   let unneededCollectible = null;
@@ -434,7 +436,7 @@ export function tryInteract() {
   for (const n of S.npcs) {
     if (!n.active || n.dead || n.downed || n.pos.distanceTo(p.pos) >= 2.4) continue;
     const grat = S.ledger.find((e) => e.subject === n.id && e.kind === "gratitude" && !e.settled);
-    const opts = [];
+    const opts = [...roadEventMenuOptions(n)]; // 표행 호위·통행료·기연 가르침 등
     if (S.accusation && (n.id === "innkeeper" || n === M.hero || n.role === "martial" || n.job === "officer"))
       opts.push({ label: "📜 지목 소명하기", fn: () => vindicate() });
     // 데이터 기반 도시 의뢰: 수주 / talk 단계 진행

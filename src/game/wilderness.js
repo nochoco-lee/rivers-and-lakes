@@ -1,19 +1,20 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271120";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271120";
-import { M, S, checkTitleChange } from "./state.js?v=202612271120";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271120";
-import { texturedMat } from "./textures.js?v=202612271120";
-import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271120";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271120";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271120";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271120";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271120";
-import { toast, updateHud } from "./ui.js?v=202612271120";
-import { addLedger } from "./systems.js?v=202612271120";
-import { showMenu } from "./actions.js?v=202612271120";
-import { spawnQuestEntities } from "./quests.js?v=202612271120";
+import { clampStanding } from "./rules.js?v=202612271236";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271236";
+import { M, S, checkTitleChange } from "./state.js?v=202612271236";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271236";
+import { texturedMat } from "./textures.js?v=202612271236";
+import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271236";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271236";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271236";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271236";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271236";
+import { toast, updateHud } from "./ui.js?v=202612271236";
+import { addLedger } from "./systems.js?v=202612271236";
+import { showMenu } from "./actions.js?v=202612271236";
+import { spawnQuestEntities } from "./quests.js?v=202612271236";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271236";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -509,6 +510,7 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   updateHud();
 }
 export function arriveWilderness(id) { // 거점에 닿음 → 거점 씬 로드 (접근 위치·방향 그대로 이어진다)
+  detachAllRoadEventMeshes(); // 표행 등은 상태만 남아 추상으로 계속 간다
   const w = S.wilderness, hub = hubWorldPos(id);
   const approachOffset = w && hub ? { x: w.worldX - hub.x, z: w.worldZ - hub.z } : null;
   S.wilderness = null;
@@ -534,24 +536,31 @@ export function updateWilderness(dx, dz) { // 매 틱 이동 반영: 월드 좌�
   const info = terrainAtWorld(w.worldX, w.worldZ);
   S.fogTint = TERRAIN_PALETTE[info.terrain].fog;
   setWildernessFog(info.terrain);
-  // 길 위 사건: 일정 거리마다 확률 발생
+  // 길 위 사건: 일정 거리마다 표행·녹림·기연이 실제로 길 위에 나타난다.
+  // 메뉴로 끝나지 않고 NPC가 이동·행동하며, 시야를 벗어나도 추상으로 계속 간다.
   if (w.travelMeters >= w.eventAtMeters) {
-    w.eventAtMeters = w.travelMeters + 170 + Math.random() * 160;
-    const kind = rollTravelEvent(24);
-    if (kind) { w.eventWaiting = true; showTravelEvent(kind); return; }
+    w.eventAtMeters = w.travelMeters + 230 + Math.random() * 220;
+    maybeSpawnRoadEvent();
   }
   if (w.travelMeters < 25) return; // 막 나왔을 때 즉시 재입장 방지
+  const origin = w.originId ? hubWorldPos(w.originId) : null;
+  const originDist = origin ? Math.hypot(origin.x - w.worldX, origin.z - w.worldZ) : Infinity;
   for (const h of GEOGRAPHY.hubs) {
     // 출발 거점도 같은 규칙: 25m 이상 움직인 뒤 반경 안에 다시 닿으면 재입장한다.
     // (경계를 나가자마자 위치가 거점 반경 안이라, 이 가드가 없으면 즉시 되돌아간다)
+    // 단 큰 도시(낙양·개봉 118m) 도착 반경이 이웃 거점까지 덮으므로, 출발 거점에
+    // 더 가까운 동안은 다른 거점 도착으로 치지 않는다 (코어 advanceWilderness 미러).
     const hw = worldFromLonLat(h.lon, h.lat);
-    if (Math.hypot(hw.x - w.worldX, hw.z - w.worldZ) <= hubArrivalRadius(h.id)) {
+    const hubDist = Math.hypot(hw.x - w.worldX, hw.z - w.worldZ);
+    if (h.id !== w.originId && originDist < hubDist) continue;
+    if (hubDist <= hubArrivalRadius(h.id)) {
       arriveWilderness(h.id);
       return;
     }
   }
 }
 
+// (구) 메뉴 선택형 길 위 사건 — road-events.js의 지속 사건으로 대체됨. 호환용으로만 남긴다.
 export function showTravelEvent(kind) {
   const p = S.player;
   const resume = (msg) => {

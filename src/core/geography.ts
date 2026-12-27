@@ -866,11 +866,11 @@ export const HUB_ARRIVAL_RADIUS = 30; // 이 거리 안에 닿으면 거점 씬 
 export const HUB_PREVIEW_RADIUS = 190; // 이 거리부터 거점 실루엣을 야외 월드에 렌더링
 export const HUB_PREVIEW_DROP_RADIUS = 235; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스)
 /**
- * 큰 거점의 도착 반경 (2026-12-27 항주 10배 확장).
- * bounds가 280m급인 도시는 중심 30m 도착으로는 성벽 밖에서 걸어 들어올 수 없어
+ * 큰 거점의 도착 반경 (2026-12-27 항주 10배 확장, 낙양·개봉 220m급 추가).
+ * bounds가 220m급 이상인 도시는 중심 30m 도착으로는 성벽 밖에서 걸어 들어올 수 없어
  * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
  */
-export const HUB_RADIUS_OVERRIDES: Record<string, number> = { hangzhou: 148 };
+export const HUB_RADIUS_OVERRIDES: Record<string, number> = { hangzhou: 148, luoyang: 118, kaifeng: 118 };
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
 }
@@ -957,10 +957,18 @@ export function advanceWilderness(state: WorldState, dx: number, dz: number): st
   state.wildernessTravelMeters += dist;
   state.gameMinutes += travelGameMinutes(dist, state.player.mounted);
   if (state.wildernessTravelMeters < 25) return null; // 막 나왔을 때 즉시 재입장 방지
+  const origin = state.wildernessOriginId ? hubWorldPos(state.wildernessOriginId) : null;
+  const originDist = origin
+    ? Math.hypot(origin.x - state.worldPosition.x, origin.z - state.worldPosition.z) : Infinity;
   for (const h of GEOGRAPHY.hubs) {
-    // 출발 거점도 같은 규칙: 25m 이상 움직인 뒤 반경 안에 다시 닿으면 재입장
+    // 출발 거점도 같은 규칙: 25m 이상 움직인 뒤 반경 안에 다시 닿으면 재입장.
+    // 단 큰 도시(낙양·개봉 118m) 도착 반경이 이웃 거점까지 덮으므로, 출발 거점에
+    // 더 가까운 동안은 다른 거점 도착으로 치지 않는다 (객잔 마을을 나가자마자
+    // 낙양에 도착해 버리는 것 방지).
     const w = worldFromLonLat(h.lon, h.lat);
-    if (Math.hypot(w.x - state.worldPosition.x, w.z - state.worldPosition.z) <= hubArrivalRadius(h.id)) {
+    const hubDist = Math.hypot(w.x - state.worldPosition.x, w.z - state.worldPosition.z);
+    if (h.id !== state.wildernessOriginId && originDist < hubDist) continue;
+    if (hubDist <= hubArrivalRadius(h.id)) {
       state.inWilderness = false;
       state.currentLocationId = h.id;
       state.wildernessOriginId = null;

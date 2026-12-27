@@ -108,6 +108,7 @@ const charMod = await import(`../src/game/characters.js${q}`);
 const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
 const hostilityMod = await import(`../src/game/hostility.js${q}`);
+const roadMod = await import(`../src/game/road-events.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -712,6 +713,71 @@ check("낙하: 비탈 착지는 미끄러지며 무사하고, 경공 대시+도�
   for (let i = 0; i < 16; i++) step(1 / 30);
   assert.ok(S.player.pos.x > 90, `수면 위를 달려 운하 진입 x=${S.player.pos.x}`);
   assert.ok(S.player.pos.y < 0.6 && !S.player.downed, `수면 유지 y=${S.player.pos.y}`);
+});
+
+
+check("낙양·개봉 확장: 데이터 레이아웃 도시 로딩 (구역·열린 건물·NPC)", () => {
+  for (const id of ["luoyang", "kaifeng"]) {
+    const layout = hubLayoutOf(id);
+    assert.ok(layout, `${id} 레이아웃 없음`);
+    assert.ok(layout.zones.length >= 5, `${id} zones=${layout.zones.length}`);
+    loadLocation(id, "travel");
+    assert.equal(S.locationId, id);
+    assert.ok(S.npcs.length >= 70, `${id} npcs=${S.npcs.length}`);
+    assert.ok(S.openBuildings.length >= 35, `${id} open=${S.openBuildings.length}`);
+    assert.ok(hubArrivalRadius(id) > 90, `${id} 도착 반경 ${hubArrivalRadius(id)}`);
+  }
+});
+
+check("길 위 표행: 시야 안에서 계속 이동하고, 시야 밖에서도 추상으로 목적지까지 간다", () => {
+  loadLocation("hangzhou", "travel");
+  S.player.pos.set(0, 0, 132);
+  enterWilderness(0, 1);
+  assert.ok(S.wilderness, "야외 전환");
+  S.roadEvents = [];
+  const w = S.wilderness;
+  const ev = roadMod.createRoadEvent("caravan", {
+    worldX: w.worldX + 30, worldZ: w.worldZ,
+    originHubId: "hangzhou", destHubId: "kaifeng", heading: -Math.PI / 2,
+  });
+  const x0 = ev.worldX;
+  for (let i = 0; i < 90; i++) step(1 / 30); // 3초: 표행이 실제로 이동 + 메시 스폰
+  assert.ok(Math.abs(ev.worldX - x0) + Math.abs(ev.worldZ - w.worldZ) > 4, `표행 이동 ${x0} -> ${ev.worldX},${ev.worldZ}`);
+  assert.ok(ev._npcs && ev._npcs.length >= 5, `표행 NPC 메시 ${ev._npcs && ev._npcs.length}`);
+  assert.ok(S.npcs.some((n) => n.roadEventId === ev.id), "표행 NPC가 씬에 있음");
+  // 플레이어가 멀리 떨어지면 메시는 치워지지만 표행은 계속 간다
+  w.worldX -= 400; w.worldZ -= 400;
+  const x1 = ev.worldX;
+  for (let i = 0; i < 90; i++) step(1 / 30);
+  assert.ok(!ev._npcs, "시야 밖 메시 분리");
+  assert.ok(Math.abs(ev.worldX - x1) > 2, `추상 진행 ${x1} -> ${ev.worldX}`);
+  assert.ok(!ev.resolved, "표행이 사라지지 않음");
+});
+
+check("녹림 도망→산채 드러남: 쫓아가면 산채가 나타나고 채주가 합류한다", () => {
+  const w = S.wilderness;
+  assert.ok(w, "야외 상태 유지");
+  S.roadEvents = S.roadEvents.filter((e) => e.kind !== "bandits");
+  const ev = roadMod.createRoadEvent("bandits", {
+    worldX: w.worldX + 20, worldZ: w.worldZ, heading: 0,
+  });
+  ev.hideoutX = w.worldX + 90; ev.hideoutZ = w.worldZ;
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.ok(ev._npcs && ev._npcs.length === 3, "산적 메시 스폰");
+  ev.members[0].down = true; // 한 명 제압 → 도망
+  if (ev._npcs[0]) ev._npcs[0].downed = true;
+  // 플레이어가 뒤쫓는 상황을 흉내: 산채 근처로 이동하며 틱 진행
+  for (let i = 0; i < 900 && ev.state !== "hideout"; i++) {
+    w.worldX = ev.worldX - 25; w.worldZ = ev.worldZ;
+    S.player.pos.x = ev.worldX - 25 - w.worldX0;
+    S.player.pos.z = ev.worldZ - w.worldZ0;
+    step(1 / 30);
+  }
+  assert.equal(ev.state, "hideout", `산채 도달 state=${ev.state}`);
+  assert.ok(ev.revealed, "산채 드러남");
+  assert.ok(ev.members.some((m) => m.job === "bandit_chief"), "채주 합류");
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.ok(ev._hideoutGroup, "산채 구조물 스폰");
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

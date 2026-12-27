@@ -1,0 +1,571 @@
+// road-events.js — 거점 간 야외 길 위 사건 (표행·녹림·행상인·부상자·기연)
+// 설계: docs/road-events.md, 코어 미러 src/core/road-events.ts
+//
+// 핵심 원칙 (사용자 지시 2026-12-27):
+// - 사건은 메뉴 선택으로 끝나지 않는다. NPC가 실제로 길 위를 이동·행동한다.
+// - 시야에 나타난 NPC는 시야에서 사라지지 않는 이상 계속 표행을 지속한다.
+//   메시를 치우는 거리(140m)는 시야(안개/라벨)보다 멀리 잡아, 눈앞에서
+//   갑자기 사라지는 일이 없게 한다. 상태 자체는 월드 좌표로 계속 진행된다.
+// - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
+//   거점 안에 들어가 있어도 표행은 길을 계속 간다.
+// - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
+import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612271236";
+import { M, S, checkTitleChange } from "./state.js?v=202612271236";
+import { box, cyl, label } from "./scene.js?v=202612271236";
+import { makeNpc } from "./characters.js?v=202612271236";
+import { toast } from "./ui.js?v=202612271236";
+import { addLedger } from "./systems.js?v=202612271236";
+import { clampStanding } from "./rules.js?v=202612271236";
+import { locationById } from "./map.js?v=202612271236";
+
+export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
+export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
+const MAX_ACTIVE = 4;
+
+const hubName = (id) => (locationById(id) || {}).name || id;
+const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+
+// ---------- 생성 ----------
+function membersFor(kind) {
+  switch (kind) {
+    case "caravan": return [
+      { role: "escort", name: "표두", job: "escort", off: [0, 3.2], color: 0x4a5a7a },
+      { role: "escort", name: "표사", job: "escort", off: [-1.8, -0.5], color: 0x5a6a8a },
+      { role: "escort", name: "표사", job: "escort", off: [1.8, -0.5], color: 0x5a6a8a },
+      { role: "commoner", name: "상단 행수", job: "merchant", off: [0, -3.4], color: 0x8a6a3a },
+      { role: "commoner", name: "짐꾼", job: "porter", off: [-1.4, -5.2], color: 0x7a7a6a },
+    ];
+    case "merchant": return [
+      { role: "commoner", name: "행상인", job: "merchant", off: [0, 1.6], color: 0x9a7a4a },
+      { role: "commoner", name: "짐꾼", job: "porter", off: [0.8, -1.8], color: 0x7a7a6a },
+    ];
+    case "bandits": return [
+      { role: "bandit", name: "녹림 산적", job: "bandit", off: [0, 0], color: 0x3a3a3a },
+      { role: "bandit", name: "녹림 산적", job: "bandit", off: [-2.6, -1.6], color: 0x44403a },
+      { role: "bandit", name: "녹림 산적", job: "bandit", off: [2.6, -1.6], color: 0x3d3833 },
+    ];
+    case "injured": return [
+      { role: "commoner", name: "부상당한 행인", job: "traveler", off: [0, 0], color: 0x9a7a4a },
+    ];
+    case "fortune_master": return [
+      { role: "martial", name: "은거 고수", job: "master", off: [0, 0], color: 0xd8d8e0 },
+    ];
+    default: return []; // fortune_cave / fortune_herb 는 지점 오브젝트
+  }
+}
+
+export function createRoadEvent(kind, opts = {}) {
+  const ev = {
+    id: `road_${++S.roadEventSeq}`,
+    kind,
+    state: kind === "bandits" ? "demand" : kind.startsWith("fortune") || kind === "injured" ? "waiting" : "traveling",
+    worldX: opts.worldX ?? 0, worldZ: opts.worldZ ?? 0,
+    heading: opts.heading ?? 0,
+    destHubId: opts.destHubId || null,
+    originHubId: opts.originHubId || null,
+    destX: opts.destX ?? null, destZ: opts.destZ ?? null,
+    hideoutX: opts.hideoutX ?? null, hideoutZ: opts.hideoutZ ?? null,
+    speed: kind === "caravan" ? 3.2 : kind === "merchant" ? 4.0 : 0, // 코어 ROAD_EVENT_SPEED 미러
+    members: membersFor(kind).map((m) => ({ ...m, down: false, hp: null })),
+    createdGameMin: S.gameMin,
+    expiresGameMin: S.gameMin + (kind.startsWith("fortune") ? 60 * 30 : 60 * 20),
+    revealed: false, resolved: false, announced: false,
+    escorting: false, legs: 0, pauseT: 0,
+    _npcs: null, _group: null,
+  };
+  S.roadEvents.push(ev);
+  return ev;
+}
+
+/** 플레이어 앞쪽 길 위 지점: 가장 가까운 거점 간 길에 투영해 앞뒤로 배치 */
+function roadPointAhead(aheadMeters) {
+  const w = S.wilderness;
+  if (!w) return null;
+  let best = null;
+  for (const r of WORLD_ROUTES) {
+    const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
+    if (!a || !b) continue;
+    const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
+    const t = Math.max(0, Math.min(1, ((w.worldX - a.x) * dx + (w.worldZ - a.z) * dz) / (len * len)));
+    const px = a.x + dx * t, pz = a.z + dz * t;
+    const d = dist2(w.worldX, w.worldZ, px, pz);
+    if (!best || d < best.d) best = { r, a, b, t, px, pz, d, len, ux: dx / len, uz: dz / len };
+  }
+  if (!best) return null;
+  // 플레이어가 향한 쪽(또는 목적지 쪽)으로 aheadMeters 만큼 앞선 지점
+  const towardB = best.t < 0.92;
+  const sign = towardB ? 1 : -1;
+  const x = best.px + best.ux * aheadMeters * sign;
+  const z = best.pz + best.uz * aheadMeters * sign;
+  return {
+    worldX: x, worldZ: z,
+    originHubId: towardB ? best.r.from : best.r.to,
+    destHubId: towardB ? best.r.to : best.r.from,
+    heading: Math.atan2(best.ux * sign, best.uz * sign),
+  };
+}
+
+const KIND_WEIGHTS = [
+  ["caravan", 34], ["merchant", 20], ["bandits", 24],
+  ["injured", 12], ["fortune_cave", 4], ["fortune_master", 3], ["fortune_herb", 3],
+];
+export function rollRoadEventKind(rand = Math.random()) {
+  const total = KIND_WEIGHTS.reduce((s, [, w]) => s + w, 0);
+  let x = rand * total;
+  for (const [kind, w] of KIND_WEIGHTS) { x -= w; if (x <= 0) return kind; }
+  return "caravan";
+}
+
+/** 야외 이동 중 가끔 사건을 만든다 (wilderness updateWilderness에서 호출) */
+export function maybeSpawnRoadEvent() {
+  const w = S.wilderness;
+  if (!w) return null;
+  if (S.roadEvents.filter((e) => !e.resolved).length >= MAX_ACTIVE) return null;
+  const kind = rollRoadEventKind();
+  const ahead = 58 + Math.random() * 30; // 시야 끝자락에서 나타나 다가오게
+  const pt = roadPointAhead(ahead);
+  if (!pt) return null;
+  const ev = createRoadEvent(kind, pt);
+  if (kind === "bandits") {
+    // 산채는 길에서 벗어난 산기슭 어딘가. 도망가면 그쪽으로 달아난다.
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const px = -Math.cos(pt.heading) * side, pz = Math.sin(pt.heading) * side;
+    ev.hideoutX = pt.worldX + px * (140 + Math.random() * 110);
+    ev.hideoutZ = pt.worldZ + pz * (140 + Math.random() * 110);
+    ev.speed = 0;
+  }
+  if (kind.startsWith("fortune")) {
+    // 기연은 길에서 조금 벗어난 곳에 (탐색 보상)
+    const side = Math.random() < 0.5 ? -1 : 1;
+    ev.worldX += -Math.cos(pt.heading) * side * (16 + Math.random() * 22);
+    ev.worldZ += Math.sin(pt.heading) * side * (16 + Math.random() * 22);
+    ev.destHubId = null;
+  }
+  return ev;
+}
+
+/** 세계가 살아 있게: 표행 1~2개는 플레이어와 무관하게 길을 오간다 */
+export function ensureAmbientCaravans() {
+  const caravans = S.roadEvents.filter((e) => e.kind === "caravan" && !e.resolved);
+  if (caravans.length >= 2) return;
+  const routes = WORLD_ROUTES.filter((r) => r.hours >= 12);
+  const r = routes[Math.floor(Math.random() * routes.length)];
+  const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
+  if (!a || !b) return;
+  const t = 0.15 + Math.random() * 0.7;
+  createRoadEvent("caravan", {
+    worldX: a.x + (b.x - a.x) * t, worldZ: a.z + (b.z - a.z) * t,
+    originHubId: r.from, destHubId: r.to,
+    heading: Math.atan2(b.x - a.x, b.z - a.z),
+  });
+}
+
+// ---------- 메시 동기화 ----------
+function localOf(ev) {
+  const w = S.wilderness;
+  return { x: ev.worldX - w.worldX0, z: ev.worldZ - w.worldZ0 };
+}
+function memberLocal(ev, m) {
+  const c = localOf(ev);
+  const sin = Math.sin(ev.heading), cos = Math.cos(ev.heading);
+  // off = [좌우, 전후] (전후 +가 진행 방향)
+  return { x: c.x + m.off[0] * cos + m.off[1] * sin, z: c.z - m.off[0] * sin + m.off[1] * cos };
+}
+
+function buildCart(ev) {
+  const g = new THREE.Group();
+  const saved = M.chunkGroup; M.chunkGroup = g;
+  box(1.7, 0.75, 2.6, 0x8a6a44, 0, 0.85, 0, g, "wood");
+  box(1.5, 0.55, 2.2, 0xc2a878, 0, 1.45, 0, g, "cloth"); // 짐 보따리
+  box(0.08, 1.5, 0.08, 0x6a4a2a, 0, 2.1, 1.1, g);          // 표기 깃대
+  box(0.75, 0.5, 0.05, 0xa03a2a, 0.4, 2.6, 1.1, g);       // 표국 깃발
+  for (const [x, z] of [[-0.95, 0.85], [0.95, 0.85], [-0.95, -0.85], [0.95, -0.85]]) {
+    const wheel = cyl(0.42, 0.42, 0.12, 0x5a4632, x, 0.42, z, g, 12, "wood");
+    wheel.rotation.z = Math.PI / 2;
+  }
+  M.chunkGroup = saved;
+  const lb = label(ev.kind === "caravan" ? "표행" : "행상 수레", "#ffe9b8");
+  lb.position.y = 3.4; lb.scale.set(1.9, 0.48, 1); g.add(lb);
+  M.chunkGroup.add(g);
+  return g;
+}
+
+function buildFortuneSite(ev) {
+  const g = new THREE.Group();
+  const saved = M.chunkGroup; M.chunkGroup = g;
+  if (ev.kind === "fortune_cave") {
+    // 바위 동굴 입구
+    const rock = new THREE.Mesh(new THREE.ConeGeometry(3.4, 5.2, 8),
+      new THREE.MeshLambertMaterial({ color: 0x7a7a82 }));
+    rock.position.y = 2.2; rock.castShadow = true; g.add(rock);
+    box(1.5, 2.1, 0.4, 0x14100c, 0, 1.05, 2.35, g); // 어두운 입구
+    const lb = label("동굴", "#cfd8ff"); lb.position.y = 4.6; lb.scale.set(1.7, 0.42, 1); g.add(lb);
+  } else { // fortune_herb
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9;
+      cyl(0.05, 0.09, 0.9, 0x3e8a4e, Math.cos(a) * 0.7, 0.45, Math.sin(a) * 0.7, g, 6);
+      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6),
+        new THREE.MeshLambertMaterial({ color: 0xe8f4ff }));
+      bud.position.set(Math.cos(a) * 0.7, 1.0, Math.sin(a) * 0.7); g.add(bud);
+    }
+    const lb = label("영약초", "#b8ffb8"); lb.position.y = 2.1; lb.scale.set(1.9, 0.48, 1); g.add(lb);
+  }
+  M.chunkGroup = saved;
+  const c = localOf(ev);
+  g.position.set(c.x, 0, c.z);
+  M.chunkGroup.add(g);
+  return g;
+}
+
+function buildHideout(ev) {
+  // 산채: 목책·망루·천막·장물 상자. 드러나기 전에는 만들지 않는다.
+  const g = new THREE.Group();
+  const saved = M.chunkGroup; M.chunkGroup = g;
+  for (let i = 0; i < 14; i++) { // 목책 울타리 (입구 한쪽 비움)
+    const a = (i / 14) * Math.PI * 2;
+    if (Math.abs(a - Math.PI * 0.5) < 0.3) continue;
+    cyl(0.09, 0.11, 2.6, 0x6a5138, Math.cos(a) * 9, 1.3, Math.sin(a) * 9, g, 7, "wood");
+  }
+  box(2.2, 0.18, 2.2, 0x8a6a44, -5, 3.4, -5, g, "wood"); // 망루 지붕
+  for (const [x, z] of [[-5.9, -5.9], [-4.1, -5.9], [-5.9, -4.1], [-4.1, -4.1]])
+    cyl(0.09, 0.11, 3.4, 0x6a5138, x, 1.7, z, g, 7, "wood");
+  box(3.6, 1.9, 3.0, 0x9a8a6a, 3.5, 0.95, -3.5, g, "cloth"); // 천막
+  box(3.0, 1.6, 2.6, 0x8a7a5e, -3.5, 0.8, 3.5, g, "cloth");
+  box(1.1, 0.8, 0.9, 0x7a5230, 0, 0.4, 0, g, "wood");        // 장물 상자
+  box(0.9, 0.6, 0.8, 0xc2a878, 1.3, 0.3, 0.6, g, "cloth");
+  const lb = label("녹림 산채", "#ffb8a8"); lb.position.y = 5.2; lb.scale.set(2.6, 0.65, 1); g.add(lb);
+  M.chunkGroup = saved;
+  const w = S.wilderness;
+  g.position.set(ev.hideoutX - w.worldX0, 0, ev.hideoutZ - w.worldZ0);
+  M.chunkGroup.add(g);
+  return g;
+}
+
+function spawnMeshes(ev) {
+  if (ev._npcs || !S.wilderness || !M.chunkGroup) return;
+  ev._npcs = [];
+  ev.members.forEach((m, i) => {
+    if (m.down) return;
+    const at = memberLocal(ev, m);
+    const npc = makeNpc(`${ev.id}_${i}`, m.name, at.x, at.z, m.color,
+      lineFor(ev, m), m.role === "escort" ? "martial" : m.role, 0);
+    npc.job = m.job;
+    npc.roadEventId = ev.id;
+    npc.roadMemberIdx = i;
+    npc.wanderRadius = 0;
+    npc.route = null;
+    if (m.hp != null) { npc.hp = m.hp; }
+    if (m.role === "bandit") { npc.maxHp = 60; npc.hp = m.hp ?? 60; npc.aggressor = true; }
+    if (m.job === "master") { npc.maxHp = 220; npc.hp = m.hp ?? 220; }
+    if (ev.kind === "injured") { npc.mesh.group.rotation.z = Math.PI / 2; npc.mesh.group.position.y = 0.3; }
+    ev._npcs.push(npc);
+  });
+  if (ev.kind === "caravan" || ev.kind === "merchant") ev._group = buildCart(ev);
+  if (ev.kind === "fortune_cave" || ev.kind === "fortune_herb") ev._group = buildFortuneSite(ev);
+  if (ev.kind === "bandits" && ev.revealed && !ev._hideoutGroup) ev._hideoutGroup = buildHideout(ev);
+  if (!ev.announced) {
+    ev.announced = true;
+    const msg = {
+      caravan: `🐎 길 앞에 ${hubName(ev.destHubId)}로 가는 표행이 보인다. 표두에게 말을 걸 수 있다.`,
+      merchant: "🧺 행상인이 수레를 끌고 길을 간다.",
+      bandits: "⚔ 길목을 막은 녹림 산적들이 보인다!",
+      injured: "🩹 길가에 부상당한 행인이 쓰러져 있다.",
+      fortune_cave: "🕳 길에서 벗어난 바위 아래 동굴 입구가 보인다… 기연일까?",
+      fortune_master: "🧘 길가 바위에 은거 고수가 앉아 있다. 범상치 않은 기운이다.",
+      fortune_herb: "🌿 은은한 향과 함께 영약초 군락이 보인다!",
+    }[ev.kind];
+    if (msg) toast(msg, 4200);
+  }
+}
+
+function detachMeshes(ev) {
+  if (ev._npcs) {
+    for (const npc of ev._npcs) {
+      const m = ev.members[npc.roadMemberIdx];
+      if (m) { m.hp = npc.hp; if (npc.downed || npc.dead) m.down = true; }
+      npc.mesh.group.visible = false;
+      const idx = S.npcs.indexOf(npc);
+      if (idx >= 0) S.npcs.splice(idx, 1);
+    }
+    ev._npcs = null;
+  }
+  if (ev._group) { ev._group.visible = false; ev._group = null; }
+  if (ev._hideoutGroup) { ev._hideoutGroup.visible = false; ev._hideoutGroup = null; }
+}
+
+/** 거점 진입 등 씬 전환 시 전부 분리 (상태는 유지, 추상 진행) */
+export function detachAllRoadEventMeshes() {
+  for (const ev of S.roadEvents) detachMeshes(ev);
+}
+
+function lineFor(ev, m) {
+  if (ev.kind === "caravan") return m.job === "merchant"
+    ? `${hubName(ev.destHubId)}까지 표물을 실어 가는 길이오.`
+    : `표행 호위 중이오. ${hubName(ev.destHubId)}까지 무사히 가야 하오.`;
+  if (ev.kind === "merchant") return "물건 보시오. 길에서 파는 물건이 싸오.";
+  if (ev.kind === "bandits") return ev.state === "fleeing" ? "젠장, 산채로 돌아가자!"
+    : "이 길은 녹림의 땅이다. 통행료를 내놔!";
+  if (ev.kind === "injured") return "도와주시오… 다리를 다쳤소…";
+  if (ev.kind === "fortune_master") return "젊은이가 여기까지 왔는가. 한 수 가르쳐 줄까?";
+  return "어서 오시오.";
+}
+
+// ---------- 진행 ----------
+function moveToward(ev, tx, tz, speed, dt) {
+  const dx = tx - ev.worldX, dz = tz - ev.worldZ;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.01) return 0;
+  ev.heading = Math.atan2(dx, dz);
+  const step = Math.min(d, speed * dt);
+  ev.worldX += (dx / d) * step;
+  ev.worldZ += (dz / d) * step;
+  return d - step;
+}
+
+function playerWorld() {
+  return S.wilderness ? { x: S.wilderness.worldX, z: S.wilderness.worldZ } : null;
+}
+
+function advanceEvent(ev, dt) {
+  const pw = playerWorld();
+  const distP = pw ? dist2(ev.worldX, ev.worldZ, pw.x, pw.z) : Infinity;
+  if (ev.pauseT > 0) { ev.pauseT -= dt; return; }
+
+  if (ev.kind === "caravan" || ev.kind === "merchant") {
+    const dest = hubWorldPos(ev.destHubId);
+    if (!dest) { ev.resolved = true; return; }
+    // 플레이어가 말을 거는 중(가까이)에는 잠시 멈춘다
+    const talking = distP < 4.5;
+    if (!talking) {
+      const remain = moveToward(ev, dest.x, dest.z, ev.speed, dt);
+      if (remain <= 34) { // 거점 외곽 도착
+        if (ev.escorting && distP < 90) {
+          S.player.gold += 45;
+          S.player.standing = clampStanding(S.player.standing + 6);
+          S.player.credit = Math.min(100, S.player.credit + 4);
+          addLedger(ev.id, "player", "gratitude", 20, "표행 호위");
+          toast(`🐎 표행이 ${hubName(ev.destHubId)}에 무사히 닿았다! 호위 사례 45냥, 평판 +6, 신용 +4`, 4600);
+          checkTitleChange();
+        } else if (distP < 90) {
+          toast(`🐎 표행이 ${hubName(ev.destHubId)} 성문 안으로 들어갔다.`, 3400);
+        }
+        ev.escorting = false;
+        ev.legs++;
+        if (ev.legs >= 3) { ev.resolved = true; return; }
+        // 짐을 부리고 반대 방향 표행을 꾸려 다시 길을 나선다 (사라지지 않는다)
+        const tmp = ev.originHubId; ev.originHubId = ev.destHubId; ev.destHubId = tmp;
+        ev.pauseT = 20;
+        ev.announced = distP < ROAD_EVENT_DROP;
+      }
+    }
+  } else if (ev.kind === "bandits") {
+    const anyDown = ev.members.some((m) => m.down);
+    const hurt = ev._npcs && ev._npcs.some((n) => n.hp < n.maxHp * 0.45);
+    if (ev.state === "demand") {
+      if (anyDown || hurt) {
+        ev.state = "fleeing";
+        if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 0; }
+        if (distP < 120) toast("🏃 산적들이 산채 쪽으로 달아난다! 따라가면 산채가 드러날 것이다.", 4200);
+      } else if (pw && distP < 42 && distP > 6.5) {
+        moveToward(ev, pw.x, pw.z, 2.6, dt); // 길목을 막으러 다가온다
+      } else if (pw && distP <= 6.5 && !ev.demanded) {
+        ev.demanded = true;
+        toast("⚔ 녹림 산적: “통행료 20냥을 내놔! 아니면 검으로 말하자.” (산적에게 상호작용)", 4600);
+      }
+    } else if (ev.state === "fighting") {
+      if (anyDown || hurt) {
+        ev.state = "fleeing";
+        if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 0; }
+        if (distP < 120) toast("🏃 산적들이 산채 쪽으로 달아난다! 따라가면 산채가 드러날 것이다.", 4200);
+      }
+    } else if (ev.state === "fleeing") {
+      const remain = moveToward(ev, ev.hideoutX, ev.hideoutZ, 6.0, dt);
+      if (pw && dist2(ev.hideoutX, ev.hideoutZ, pw.x, pw.z) < 70 && !ev.revealed) {
+        ev.revealed = true;
+        toast("🏕 산적들이 달아난 곳에 녹림 산채가 드러났다! 목책과 장물 상자가 보인다.", 4600);
+        if (S.wilderness && ev._npcs && !ev._hideoutGroup) ev._hideoutGroup = buildHideout(ev);
+      }
+      if (remain <= 3) {
+        ev.state = "hideout";
+        // 산채에 닿으면 두목과 졸개가 합류한다
+        if (!ev.members.some((m) => m.job === "bandit_chief")) {
+          ev.members.push(
+            { role: "bandit", name: "녹림 채주", job: "bandit_chief", off: [0, 2.5], color: 0x5a2a2a, down: false, hp: null },
+            { role: "bandit", name: "산채 졸개", job: "bandit", off: [-3.4, -1], color: 0x44403a, down: false, hp: null },
+            { role: "bandit", name: "산채 졸개", job: "bandit", off: [3.4, -1], color: 0x3d3833, down: false, hp: null },
+          );
+          detachMeshes(ev); // 다음 동기화에서 두목 포함해 다시 세운다
+        }
+      }
+    } else if (ev.state === "hideout") {
+      if (pw && dist2(ev.hideoutX, ev.hideoutZ, pw.x, pw.z) < 70 && !ev.revealed) {
+        ev.revealed = true;
+        toast("🏕 녹림 산채가 드러났다! 목책과 장물 상자가 보인다.", 4600);
+        if (S.wilderness && ev._npcs && !ev._hideoutGroup) ev._hideoutGroup = buildHideout(ev);
+      }
+      ev.worldX = ev.hideoutX; ev.worldZ = ev.hideoutZ;
+      const guardsDown = ev.members.filter((m) => !m.down).length === 0;
+      if (guardsDown && !ev.looted) {
+        ev.looted = true;
+        S.player.gold += 80;
+        S.player.standing = clampStanding(S.player.standing + 8);
+        toast("🏕 산채를 소탕하고 장물 상자에서 80냥을 회수했다! 평판 +8", 4600);
+        checkTitleChange();
+        ev.resolved = true;
+      }
+    }
+  }
+  // 만료: 시야 안에서는 절대 사라지지 않는다. 멀리 있을 때만 조용히 정리.
+  if (!ev.resolved && S.gameMin > ev.expiresGameMin && distP > ROAD_EVENT_DROP &&
+      ev.kind !== "caravan") {
+    ev.resolved = true;
+  }
+}
+
+function syncMeshes(ev) {
+  const pw = playerWorld();
+  if (!pw || !M.chunkGroup) { detachMeshes(ev); return; }
+  const anchorX = ev.kind === "bandits" && ev.state === "hideout" ? ev.hideoutX : ev.worldX;
+  const anchorZ = ev.kind === "bandits" && ev.state === "hideout" ? ev.hideoutZ : ev.worldZ;
+  const distP = dist2(anchorX, anchorZ, pw.x, pw.z);
+  if (distP <= ROAD_EVENT_SIGHT) spawnMeshes(ev);
+  else if (distP > ROAD_EVENT_DROP) detachMeshes(ev);
+  if (!ev._npcs) return;
+  // 멤버 위치를 사건 위치에 붙인다 (표행 대열 유지)
+  for (const npc of ev._npcs) {
+    const m = ev.members[npc.roadMemberIdx];
+    if (!m) continue;
+    if (npc.downed || npc.dead) { m.down = true; continue; }
+    if (npc.hostileT > 0) continue; // 전투 중에는 전투 AI가 움직인다
+    const at = memberLocal(ev, m);
+    npc.pos.x = at.x; npc.pos.z = at.z; npc.pos.y = 0;
+    npc.home.copy(npc.pos);
+    npc.mesh.group.position.copy(npc.pos);
+    npc.mesh.group.rotation.y = ev.heading;
+  }
+  if (ev._group && (ev.kind === "caravan" || ev.kind === "merchant")) {
+    const c = localOf(ev);
+    ev._group.position.set(c.x, 0, c.z);
+    ev._group.rotation.y = ev.heading;
+  }
+}
+
+/** sim 틱에서 호출. 거점 안에서도 추상 진행한다. */
+export function updateRoadEvents(dt) {
+  if (!S.started) return;
+  // 추상 진행 속도: 배속이 높으면 세계도 빨리 돈다 (상한으로 폭주 방지)
+  const scale = S.wilderness ? 1 : Math.min(10, Math.max(1, S.timeScale / 6));
+  ensureAmbientCaravans();
+  for (const ev of [...S.roadEvents]) {
+    if (ev.resolved) { detachMeshes(ev); continue; }
+    advanceEvent(ev, dt * scale);
+    syncMeshes(ev);
+  }
+  S.roadEvents = S.roadEvents.filter((e) => !e.resolved);
+}
+
+// ---------- 상호작용 (actions.js 메뉴에 붙인다) ----------
+export function roadEventMenuOptions(npc) {
+  if (!npc.roadEventId) return [];
+  const ev = S.roadEvents.find((e) => e.id === npc.roadEventId);
+  if (!ev || ev.resolved) return [];
+  const p = S.player, opts = [];
+  if (ev.kind === "caravan" || ev.kind === "merchant") {
+    opts.push({ label: `🧭 어디로 가는 길이오?`, fn: () =>
+      toast(`${npc.name}: “${hubName(ev.destHubId)}까지 가오. 길은 험하지만 표행은 멈추지 않지.”`, 3600) });
+    if (ev.kind === "caravan" && !ev.escorting)
+      opts.push({ label: "🐎 표행 호위를 돕겠다 (도착 시 사례)", fn: () => {
+        ev.escorting = true;
+        toast("표두: “든든하오! 표행 곁에서 함께 갑시다. 녹림이 나타나면 검을 보태시오.”", 4200);
+      } });
+    opts.push({ label: "🍚 길에서 요기하기 (10냥, 체력+30)", fn: () => {
+      if (p.gold < 10) { toast("행수: “10냥도 없으면 곤란하오.”"); return; }
+      p.gold -= 10; p.hp = Math.min(p.maxHp, p.hp + 30);
+      toast("표행과 함께 요기했다. 체력 +30", 3000);
+    } });
+  } else if (ev.kind === "bandits") {
+    if (ev.state === "demand" || ev.state === "fighting") {
+      opts.push({ label: "💰 통행료 20냥을 낸다", fn: () => {
+        if (p.gold < 20) { toast("산적: “돈이 없으면 몸으로 때워라!”"); startBanditFight(ev); return; }
+        p.gold -= 20;
+        ev.state = "fleeing"; ev.paid = true;
+        toast("녹림의 법대로 통행료를 냈다. 산적들이 산채 쪽으로 물러간다. (따라가면 산채가 드러난다)", 4200);
+      } });
+      if (S.faction === "sapa" || p.credit >= 50)
+        opts.push({ label: "🤝 녹림의 법을 아는 사이요 (신용으로 통과)", fn: () => {
+          ev.state = "fleeing"; ev.paid = true;
+          toast("산적: “신용 있는 분이셨군. 지나가시오.” 산적들이 물러간다.", 3800);
+        } });
+      opts.push({ label: "⚔ 거부하고 싸운다", fn: () => startBanditFight(ev) });
+    } else if (ev.state === "hideout" && npc.job === "bandit_chief") {
+      opts.push({ label: "💰 장물 값을 치르고 물러가라 (60냥, 신용+)", fn: () => {
+        if (p.gold < 60) { toast("채주: “60냥도 없이 흥정이라니!”"); return; }
+        p.gold -= 60; p.credit = Math.min(100, p.credit + 6);
+        ev.resolved = true; detachMeshes(ev);
+        toast("채주와 거래가 성립됐다. 산채는 조용히 흩어졌다. 신용 +6", 4200);
+      } });
+      opts.push({ label: "⚔ 산채를 소탕하겠다", fn: () => startBanditFight(ev) });
+    }
+  } else if (ev.kind === "injured") {
+    opts.push({ label: "🩹 치료해 주고 일으켜 세운다", fn: () => {
+      p.standing = clampStanding(p.standing + 5);
+      addLedger(ev.id, "player", "gratitude", 15, "길에서 구해줌");
+      ev.resolved = true; detachMeshes(ev);
+      toast("행인을 구했다. 평판 +5, 은혜가 기록됐다.", 3800);
+      checkTitleChange();
+    } });
+  } else if (ev.kind === "fortune_master") {
+    opts.push({ label: "🙏 가르침을 청한다", fn: () => {
+      if (ev.claimed) { toast("고수: “이미 한 수 전했네. 정진하게.”"); return; }
+      ev.claimed = true;
+      p.energy = 100; p.hp = Math.min(p.maxHp, p.hp + 40);
+      p.weaponBuffUntil = S.gameMin + 24 * 60;
+      p.standing = clampStanding(p.standing + 3);
+      toast("🧘 고수의 한 수 가르침! 내공이 차오르고 검세가 날카로워졌다. (공격력+10 · 하루)", 4600);
+      checkTitleChange();
+    } });
+  }
+  return opts;
+}
+
+function startBanditFight(ev) {
+  ev.state = "fighting";
+  if (ev._npcs) for (const n of ev._npcs) if (!n.downed && !n.dead) n.hostileT = 30;
+  toast("⚔ 산적들이 덤벼든다!", 3000);
+}
+
+/** 동굴·영약초 같은 지점 오브젝트 상호작용. 처리했으면 true. */
+export function tryRoadEventObjectInteract() {
+  if (!S.wilderness) return false;
+  const pw = playerWorld(), p = S.player;
+  for (const ev of S.roadEvents) {
+    if (ev.resolved || ev.claimed) continue;
+    if (ev.kind !== "fortune_cave" && ev.kind !== "fortune_herb") continue;
+    if (dist2(ev.worldX, ev.worldZ, pw.x, pw.z) > 4.2) continue;
+    ev.claimed = true;
+    if (ev.kind === "fortune_cave") {
+      p.gold += 70;
+      p.weaponBuffUntil = S.gameMin + 24 * 60;
+      p.standing = clampStanding(p.standing + 4);
+      toast("🕳 동굴 안에서 옛 고수의 비급과 금화 70냥을 찾았다! 검세가 깊어졌다. (공격력+10 · 하루) 평판 +4", 5200);
+    } else {
+      p.hp = p.maxHp; p.energy = 100; p.injuryT = 0;
+      toast("🌿 영약초를 달여 마셨다. 체력·내공이 가득 차고 내상이 가셨다!", 4600);
+    }
+    ev.resolved = true;
+    detachMeshes(ev);
+    checkTitleChange();
+    return true;
+  }
+  return false;
+}
+
+/** 하네스/디버그용 요약 */
+export function roadEventSummary() {
+  return S.roadEvents.map((e) => ({
+    id: e.id, kind: e.kind, state: e.state,
+    worldX: Math.round(e.worldX), worldZ: Math.round(e.worldZ),
+    destHubId: e.destHubId, revealed: e.revealed,
+    meshes: e._npcs ? e._npcs.length : 0,
+  }));
+}

@@ -1,18 +1,19 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271120";
-import { HORSE_SPEED } from "./data.js?v=202612271120";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271120";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271120";
-import { spawnBrother } from "./hub-chunk.js?v=202612271120";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271120";
-import { toast } from "./ui.js?v=202612271120";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271120";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271120";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271120";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271120";
-import { updateQuestReach } from "./quests.js?v=202612271120";
-import { updateSectAlert } from "./hostility.js?v=202612271120";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271236";
+import { HORSE_SPEED } from "./data.js?v=202612271236";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271236";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271236";
+import { spawnBrother } from "./hub-chunk.js?v=202612271236";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271236";
+import { toast } from "./ui.js?v=202612271236";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271236";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271236";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271236";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271236";
+import { updateQuestReach } from "./quests.js?v=202612271236";
+import { updateSectAlert } from "./hostility.js?v=202612271236";
+import { updateRoadEvents } from "./road-events.js?v=202612271236";
 
 export function step(dt) {
   const p = S.player;
@@ -20,6 +21,7 @@ export function step(dt) {
   S.tick++;
   updateQuestReach(); // 야외 조사 지점 도달 판정
   updateSectAlert(dt); // 문파/세력 경계·경고·적대 단계
+  updateRoadEvents(dt); // 표행·녹림·기연: 시야 안 지속 행동, 밖은 추상 진행
   // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
   const elapsedGameMin = dt * S.timeScale / 60;
   S.gameMin += elapsedGameMin;
@@ -195,6 +197,7 @@ export function step(dt) {
     if (n === M.hero || n === M.bandit || n === M.brother) continue; // 아래 전용 AI
     if (S.duel && S.duel.opponent === n) continue; // 비무 AI는 아래에서
     if (n.hostileT > 0) continue; // 반격 AI는 아래 전투 블록에서
+    if (n.roadEventId) continue; // 길 위 사건 NPC는 road-events가 대열로 움직인다
     if (n.guardDuty && S.sectAlert && (S.sectAlert.stage === 1 || S.sectAlert.stage === 2)) continue; // 문지기 감시 중
     let speed = n.speed || 0.9, dest = null;
     if (n.fleeT > 0) { // 맞으면 플레이어 반대쪽으로 도망

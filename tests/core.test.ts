@@ -1296,3 +1296,212 @@ test("A* 길찾기: 급경사는 오르지 못하고 산길로, 거친 비탈은
   assert.ok(path, "산길로 테라스에 오를 수 있어야 한다");
   assert.ok(path!.some((wp) => wp.x >= 2 && wp.x <= 6), `산길 통과: ${JSON.stringify(path)}`);
 });
+
+import { rollRoadEventKind, rollFortuneKind, roadEventWeights, fortuneShare,
+  createRoadEvent, advanceRoadEvent, engageBanditAmbush, beginBanditFlight,
+  resolveRoadEvent, isRoadEventDone, memberWorldPosition,
+  ROAD_EVENT_KINDS } from "../src/core/road-events.ts";
+import type { TravelTerrain } from "../src/core/types.ts";
+
+// 결정적 난수 (mulberry32) — 가중치 표본 테스트용
+function seededRand(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test("야외 이벤트: 표행은 시야 밖에서도 같은 속도로 목적지까지 진행해 도착한다", () => {
+  const mk = () => createRoadEvent("caravan", {
+    id: "cv1", worldX: 0, worldZ: 0, createdGameMin: 540,
+    originHubId: "origin_hub", destHubId: "dest_hub", destX: 320, destZ: 0,
+  });
+  const seen = mk(), unseen = mk();
+  assert.equal(seen.state, "traveling");
+  assert.ok(seen.members.some((m) => m.role === "escort_leader"));
+  assert.ok(seen.members.some((m) => m.role === "cart"));
+  // 시야 안(플레이어 근접)과 시야 밖(null) 모두 같은 속도로 전진한다
+  for (let i = 0; i < 10; i++) {
+    advanceRoadEvent(seen, 5, { x: seen.worldX, z: seen.worldZ });
+    advanceRoadEvent(unseen, 5, null);
+  }
+  assert.equal(unseen.worldX, seen.worldX);
+  assert.ok(Math.abs(unseen.worldX - 3.2 * 50) < 1e-9, `50초 진행 x=${unseen.worldX}`);
+  assert.equal(unseen.state, "traveling");
+  // 시야 밖에서 큰 dt로 따라잡아도 목적지를 overshoot하지 않고 도착한다
+  const r = advanceRoadEvent(unseen, 10000, null);
+  assert.ok(r.arrived && r.done);
+  assert.equal(unseen.state, "arrived");
+  assert.equal(unseen.worldX, 320);
+  assert.equal(unseen.worldZ, 0);
+  assert.ok(isRoadEventDone(unseen));
+  // 도착 후에는 더 움직이지 않는다
+  assert.equal(advanceRoadEvent(unseen, 60, null).movedMeters, 0);
+  assert.equal(unseen.worldX, 320);
+  // 행상인도 같은 규칙으로 이동·도착한다
+  const merchant = createRoadEvent("merchant", {
+    worldX: 0, worldZ: 0, createdGameMin: 0, destHubId: "dest_hub", destX: 0, destZ: -200,
+  });
+  advanceRoadEvent(merchant, 25, null);
+  assert.ok(Math.abs(merchant.worldZ - -100) < 1e-9, `행상인 z=${merchant.worldZ}`);
+  assert.ok(advanceRoadEvent(merchant, 25, null).arrived);
+});
+
+test("야외 이벤트: 녹림은 통행료 요구 → 거부/전투 → 산채로 도망, 쫓아가면 산채가 드러난다", () => {
+  const bandits = createRoadEvent("bandit_ambush", {
+    id: "bd1", worldX: 0, worldZ: 0, createdGameMin: 540, terrain: "mountain",
+    hideoutX: 180, hideoutZ: 0,
+  });
+  assert.equal(bandits.state, "demanding_toll");
+  assert.ok(bandits.tollGold > 0);
+  assert.ok(bandits.members.some((m) => m.role === "bandit_leader"));
+  // 통행료 요구 중에는 제자리에서 버틴다
+  assert.equal(advanceRoadEvent(bandits, 30, { x: 5, z: 0 }).movedMeters, 0);
+  assert.equal(bandits.worldX, 0);
+  // 거부 → 전투 → 밀려서 도망
+  assert.ok(engageBanditAmbush(bandits));
+  assert.equal(bandits.state, "fighting");
+  assert.ok(beginBanditFlight(bandits));
+  assert.equal(bandits.state, "fleeing");
+  // 도망 중에는 산채 쪽으로 실제로 이동한다 (플레이어가 뒤에서 쫓는 중)
+  const r1 = advanceRoadEvent(bandits, 10, { x: 0, z: 0 });
+  assert.ok(Math.abs(r1.movedMeters - 60) < 1e-9, `도망 거리 ${r1.movedMeters}`);
+  assert.equal(bandits.worldX, 60);
+  assert.ok(!bandits.revealed, "아직 산채 도달 전이라 드러나지 않는다");
+  // 쫓아온 플레이어가 근처에 있는 채로 산채에 닿으면 그 자리에서 드러난다
+  const r2 = advanceRoadEvent(bandits, 20, { x: 150, z: 0 }, { gameMin: 600 });
+  assert.ok(r2.reachedHideout && r2.revealedNow);
+  assert.equal(bandits.state, "at_hideout");
+  assert.equal(bandits.worldX, 180);
+  assert.ok(bandits.revealed);
+  assert.equal(bandits.revealedGameMin, 600);
+  // 드러난 산채는 만료 시각이 지나도 사라지지 않는다
+  const r3 = advanceRoadEvent(bandits, 0, null, { gameMin: bandits.expiresGameMin + 99999 });
+  assert.ok(!r3.expired && bandits.state === "at_hideout");
+
+  // 따돌려진 경우: 시야 밖에서 산채에 닿아도 드러나지 않다가, 나중에 근접하면 드러난다
+  const lost = createRoadEvent("bandit_ambush", {
+    worldX: 0, worldZ: 0, createdGameMin: 0, hideoutX: 0, hideoutZ: -180,
+  });
+  assert.ok(beginBanditFlight(lost)); // demanding_toll에서 바로 도망도 가능
+  const rl = advanceRoadEvent(lost, 100, null);
+  assert.ok(rl.reachedHideout && !rl.revealedNow && !lost.revealed);
+  assert.equal(lost.state, "at_hideout");
+  const rf = advanceRoadEvent(lost, 0, { x: 10, z: -170 });
+  assert.ok(rf.revealedNow && lost.revealed, "산채 근처에 가면 드러난다");
+
+  // 산채 좌표를 안 주면 습격 지점에서 140~260m 떨어진 곳에 확정된다
+  const auto = createRoadEvent("bandit_ambush", {
+    worldX: 100, worldZ: 100, createdGameMin: 0, rand: seededRand(7),
+  });
+  const hd = Math.hypot(auto.hideoutX! - 100, auto.hideoutZ! - 100);
+  assert.ok(hd >= 140 && hd <= 260, `산채 거리 ${hd}`);
+  // 통행료를 내면 해결되고 더 이상 전진하지 않는다
+  assert.ok(resolveRoadEvent(auto, "paid_toll"));
+  assert.ok(auto.resolved && auto.outcome === "paid_toll" && isRoadEventDone(auto));
+  assert.equal(advanceRoadEvent(auto, 60, null).movedMeters, 0);
+});
+
+test("야외 이벤트: 기연은 어느 지형에서도 레어하고, 산길에선 녹림이 는다", () => {
+  const terrains: TravelTerrain[] = ["plain", "mountain", "water", "jungle", "snow", "desert"];
+  for (const t of terrains) {
+    const w = roadEventWeights(t);
+    assert.ok(fortuneShare(t) < 0.05, `${t} 기연 비율 ${fortuneShare(t)}`);
+    assert.ok(ROAD_EVENT_KINDS.every((k) => k === "fortune" || w[k] > w.fortune),
+      `${t}에서 기연이 가장 드물어야 한다`);
+  }
+  assert.ok(roadEventWeights("mountain").bandit_ambush >
+    roadEventWeights("plain").bandit_ambush, "산길 녹림 가중치");
+  assert.ok(roadEventWeights("mountain").fortune >
+    roadEventWeights("plain").fortune, "산길 기연(동굴) 가중치");
+  // 구간 경계: rand 0은 표행, 1에 가까우면 기연
+  assert.equal(rollRoadEventKind(() => 0, "plain"), "caravan");
+  assert.equal(rollRoadEventKind(() => 0.9999, "mountain"), "fortune");
+  // 표본: 기연은 나오긴 하되 5% 미만, 표행이 훨씬 흔하다
+  const rand = seededRand(42);
+  const counts: Record<string, number> = {};
+  for (let i = 0; i < 20000; i++) {
+    const k = rollRoadEventKind(rand, "plain");
+    counts[k] = (counts[k] ?? 0) + 1;
+  }
+  assert.ok(counts.fortune > 0 && counts.fortune < 1000, `기연 표본 ${counts.fortune}`);
+  assert.ok(counts.caravan > counts.fortune * 5, "표행이 기연보다 훨씬 흔하다");
+  assert.ok(ROAD_EVENT_KINDS.every((k) => counts[k] > 0), "모든 종류가 나온다");
+  // 기연 세부 종류: 동굴 비급 > 고수 조우 > 영약 순으로 흔하다
+  assert.equal(rollFortuneKind(() => 0), "cave_manual");
+  assert.equal(rollFortuneKind(() => 0.6), "master");
+  assert.equal(rollFortuneKind(() => 0.95), "elixir");
+  const fortune = createRoadEvent("fortune", {
+    worldX: 50, worldZ: -50, createdGameMin: 0, terrain: "mountain", rand: () => 0,
+  });
+  assert.equal(fortune.fortuneKind, "cave_manual");
+  assert.equal(fortune.state, "waiting");
+  // 가까이 가면 기연 장소가 드러난다
+  assert.ok(!advanceRoadEvent(fortune, 0, { x: 500, z: 500 }).revealedNow);
+  assert.ok(advanceRoadEvent(fortune, 0, { x: 60, z: -50 }).revealedNow);
+  assert.ok(fortune.revealed);
+});
+
+test("야외 이벤트: 정지 사건은 시야 밖에서만 만료되고, 시야 안에서는 지속한다", () => {
+  const injured = createRoadEvent("injured", {
+    worldX: 10, worldZ: 10, createdGameMin: 0,
+  });
+  assert.equal(injured.state, "waiting");
+  assert.equal(injured.speed, 0);
+  // 만료 시각이 지나도 플레이어가 보고 있으면 사라지지 않는다
+  const seen = advanceRoadEvent(injured, 10, { x: 15, z: 10 },
+    { gameMin: injured.expiresGameMin + 1 });
+  assert.ok(!seen.expired && injured.state === "waiting");
+  // 시야 밖(추상 진행)이면 만료된다
+  const gone = advanceRoadEvent(injured, 10, null,
+    { gameMin: injured.expiresGameMin + 1 });
+  assert.ok(gone.expired && gone.done && injured.state === "expired");
+  // 이동 중 표행은 만료 시각을 넘겨 전진시켜도 증발하지 않고 도착한다
+  const caravan = createRoadEvent("caravan", {
+    worldX: 0, worldZ: 0, createdGameMin: 0, destX: 100, destZ: 0,
+  });
+  const r = advanceRoadEvent(caravan, 1000, null,
+    { gameMin: caravan.expiresGameMin + 99999 });
+  assert.ok(r.arrived && !r.expired && caravan.state === "arrived");
+});
+
+test("야외 이벤트: 상태는 JSON 왕복으로 그대로 복원된다 (직렬화 가능)", () => {
+  const events = [
+    createRoadEvent("caravan", {
+      id: "s1", worldX: 12.5, worldZ: -40, createdGameMin: 540, terrain: "water",
+      originHubId: "origin_hub", destHubId: "dest_hub", destX: 400, destZ: -300,
+    }),
+    createRoadEvent("bandit_ambush", {
+      id: "s2", worldX: 0, worldZ: 0, createdGameMin: 540, terrain: "mountain",
+      rand: seededRand(3),
+    }),
+    createRoadEvent("merchant", {
+      id: "s3", worldX: 0, worldZ: 0, createdGameMin: 540, destX: -100, destZ: 100,
+    }),
+    createRoadEvent("injured", { id: "s4", worldX: 5, worldZ: 5, createdGameMin: 540 }),
+    createRoadEvent("fortune", {
+      id: "s5", worldX: 5, worldZ: 5, createdGameMin: 540, fortuneKind: "elixir",
+    }),
+  ];
+  // 전진·전이시켜 다양한 상태로 만든 뒤에도 왕복이 깨지지 않는다
+  advanceRoadEvent(events[0], 30, null);
+  beginBanditFlight(events[1]);
+  advanceRoadEvent(events[1], 100, { x: events[1].hideoutX!, z: events[1].hideoutZ! },
+    { gameMin: 700 });
+  resolveRoadEvent(events[3], "helped");
+  for (const ev of events) {
+    const restored = JSON.parse(JSON.stringify(ev));
+    assert.deepEqual(restored, ev, `${ev.kind} JSON 왕복`);
+  }
+  // 구성원 월드 좌표: 진행 방향(동쪽 +x) 기준 전방/측면 오프셋이 회전한다
+  const caravan = events[0];
+  caravan.headingX = 1; caravan.headingZ = 0;
+  const leader = caravan.members.find((m) => m.role === "escort_leader")!;
+  const pos = memberWorldPosition(caravan, leader);
+  assert.ok(Math.abs(pos.x - (caravan.worldX + 4.5)) < 1e-9);
+  assert.ok(Math.abs(pos.z - caravan.worldZ) < 1e-9);
+});
