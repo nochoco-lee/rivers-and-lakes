@@ -1,18 +1,18 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612280038";
-import { locationById } from "./map.js?v=202612280038";
-import { makeNpc } from "./characters.js?v=202612280038";
-import { groundHeight } from "./physics.js?v=202612280038";
-import { moveNpcToward } from "./pathfinding.js?v=202612280038";
-import { toast } from "./ui.js?v=202612280038";
-import { addLedger } from "./systems.js?v=202612280038";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612280038";
-import { zoneKindAt } from "./rules.js?v=202612280038";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612280038";
-import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612280038";
-import { effectiveFactionOf, frontline } from "./frontline.js?v=202612280038";
+import { S } from "./state.js?v=202612280059";
+import { locationById } from "./map.js?v=202612280059";
+import { makeNpc } from "./characters.js?v=202612280059";
+import { groundHeight } from "./physics.js?v=202612280059";
+import { moveNpcToward } from "./pathfinding.js?v=202612280059";
+import { toast } from "./ui.js?v=202612280059";
+import { addLedger } from "./systems.js?v=202612280059";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612280059";
+import { zoneKindAt } from "./rules.js?v=202612280059";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612280059";
+import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612280059";
+import { effectiveFactionOf, frontline } from "./frontline.js?v=202612280059";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -196,8 +196,13 @@ export function currentBaseStage(loc, access = currentSectAccess(loc)) {
   });
   // 출입 등급 구역이 있는 문파 거점: 산 아래 마을·산길(공개)에서는 소속만으로
   // 경계하지 않는다 (원수 진영·원한은 기존 규칙 유지). 허락받은 손님도 평온.
+  // 예외: 사파 산채의 관문 앞길(sect_path)은 신용을 재는 자리라, 신용 낮은
+  // 긴장 진영은 공개 구역이어도 경계(1)를 받는다 (녹림 통행료 관문).
   if (access && stage < 3 && (S.sectGrudges[loc.id] || 0) < 25) {
-    if (access.tier === "public" && access.decision.relation !== "blood_enemy") {
+    const sapaGate = effFaction === "sapa" && access.zone &&
+      access.zone.kind === "sect_path";
+    if (access.tier === "public" && !sapaGate &&
+        access.decision.relation !== "blood_enemy") {
       const allied = S.factionGrudges[effFaction] || 0;
       const cap = allied >= 60 ? 2 : allied >= 25 || p.standing <= -55 ? 1 : 0;
       stage = Math.min(stage, cap);

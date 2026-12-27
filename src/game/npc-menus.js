@@ -1,7 +1,7 @@
 // npc-menus.js — NPC 상호작용 메뉴 게이트 판정 (코어 src/core/npc-menus.ts 미러)
 // 게이트 정의는 data/npc-menus.json이 단일 출처다. fetch 실패 시
 // data.js 내장 복사본(NPC_MENUS_EMBEDDED)을 쓴다. 설계 docs/npc-menus.md.
-import { npcMenuGates } from "./data.js?v=202612280038";
+import { npcMenuGates } from "./data.js?v=202612280059";
 
 export const menuGates = () => npcMenuGates();
 // 모듈 로드 시점의 게이트 표 (내장 복사본 기준). 판정은 menuAllowed가

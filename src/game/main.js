@@ -1,28 +1,28 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280038";
-import { M, S } from "./state.js?v=202612280038";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280038";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280038";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280038";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280038";
-import { $ } from "./dom.js?v=202612280038";
-import { toast, updateHud } from "./ui.js?v=202612280038";
-import { camPitch, camYaw } from "./input.js?v=202612280038";
-import { step } from "./sim.js?v=202612280038";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612280038";
-import { restoreWilderness } from "./wilderness.js?v=202612280038";
-import { restoreBoatVoyage } from "./river.js?v=202612280038";
-import { locationById } from "./map.js?v=202612280038";
-import { refreshMartialStats } from "./martial.js?v=202612280038";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612280038";
-import { groundHeight, waterAt } from "./physics.js?v=202612280038";
-import { terrainAtWorld } from "./data.js?v=202612280038";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612280038";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612280038";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612280038";
-import { ensureHorse } from "./horse.js?v=202612280038";
-import { updateWeatherFx } from "./weather-fx.js?v=202612280038";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280059";
+import { M, S } from "./state.js?v=202612280059";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280059";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280059";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280059";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280059";
+import { $ } from "./dom.js?v=202612280059";
+import { toast, updateHud } from "./ui.js?v=202612280059";
+import { camPitch, camYaw } from "./input.js?v=202612280059";
+import { step } from "./sim.js?v=202612280059";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612280059";
+import { restoreWilderness } from "./wilderness.js?v=202612280059";
+import { restoreBoatVoyage } from "./river.js?v=202612280059";
+import { locationById } from "./map.js?v=202612280059";
+import { refreshMartialStats } from "./martial.js?v=202612280059";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612280059";
+import { groundHeight, waterAt } from "./physics.js?v=202612280059";
+import { terrainAtWorld } from "./data.js?v=202612280059";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612280059";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612280059";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612280059";
+import { ensureHorse } from "./horse.js?v=202612280059";
+import { updateWeatherFx } from "./weather-fx.js?v=202612280059";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -219,9 +219,45 @@ function updateAudioPlace() {
 
 // ---------- 메인 루프: 고정 틱 accumulator ----------
 export let last = performance.now(), acc = 0;
+// 브라우저를 나갔다 돌아오면 모바일 GPU가 WebGL 컨텍스트를 버리는 일이
+// 있다. 복원 뒤에도 그림자맵·캔버스 텍스처가 검게 남아 지면만 까매지는
+// 증상(2026-12-28 피드백)을 막으려고, 복원/복귀 시 렌더 상태를 강제
+// 갱신한다: 전 재질·텍스처 재업로드, 그림자맵 폐기, 크기·조명 재적용.
+let glContextLost = false;
+export function refreshRenderState() {
+  last = performance.now(); acc = 0; // 복귀 직후 dt 폭주·품질 강등 방지
+  resize();
+  const textures = new Set();
+  scene.traverse((obj) => {
+    const mats = Array.isArray(obj.material) ? obj.material
+      : obj.material ? [obj.material] : [];
+    for (const mat of mats) {
+      mat.needsUpdate = true;
+      for (const v of Object.values(mat))
+        if (v && v.isTexture) textures.add(v);
+      if (mat.uniforms)
+        for (const u of Object.values(mat.uniforms))
+          if (u && u.value && u.value.isTexture) textures.add(u.value);
+    }
+  });
+  for (const tex of textures) tex.needsUpdate = true;
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  renderer.shadowMap.needsUpdate = true;
+  updateSky(); // 조명·안개·노출을 현재 시각 기준으로 다시 쓴다
+}
+canvas.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault(); // 복원 이벤트를 받을 수 있게 한다
+  glContextLost = true;
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  glContextLost = false;
+  refreshRenderState();
+});
+addEventListener("pageshow", (e) => { if (e.persisted) refreshRenderState(); });
 export function frame(now) {
   requestAnimationFrame(frame);
-  const realDt = Math.min(0.25, (now - last) / 1000);
+  if (glContextLost) { last = now; return; } // 복원 전에는 그리지 않는다
+  const realDt = Math.min(0.25, Math.max(0, (now - last) / 1000));
   acc += realDt;
   last = now;
   while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
@@ -323,7 +359,10 @@ export function frame(now) {
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { saveGame(); setAudioSuspended(true); }
-    else setAudioSuspended(false);
+    else {
+      setAudioSuspended(false);
+      if (!glContextLost) refreshRenderState(); // 복귀 시 렌더 상태 강제 갱신
+    }
   });
   addEventListener("pagehide", () => saveGame());
 }
