@@ -1,15 +1,15 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280703";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612280703";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280703";
-import { AssetManager } from "./assets.js?v=202612280703";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280703";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612280703";
-import { inferNpcJob } from "./rules.js?v=202612280703";
-import { assignSchedules } from "./schedule.js?v=202612280703";
-import { Part } from "./geom.js?v=202612280703";
-import { curvedRoof } from "./roof.js?v=202612280703";
+import { M, S } from "./state.js?v=202612280728";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612280728";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280728";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612280728";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280728";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612280728";
+import { inferNpcJob } from "./rules.js?v=202612280728";
+import { assignSchedules } from "./schedule.js?v=202612280728";
+import { Part } from "./geom.js?v=202612280728";
+import { curvedRoof } from "./roof.js?v=202612280728";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -406,7 +406,7 @@ export function pineAt(x, z, baseY = 0, snow = false) {
     }
   }
   M.chunkGroup = saved;
-  AssetManager.place("pine", g, { rotationY: (Math.abs(x * 7.3 + z * 3.1) % 6.28),
+  AssetManager.place("pine", g, { lod: PINE_LOD, rotationY: (Math.abs(x * 7.3 + z * 3.1) % 6.28),
     tint: snow ? { leaf: 0xbcd0cc } : null, shareTint: true });
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }

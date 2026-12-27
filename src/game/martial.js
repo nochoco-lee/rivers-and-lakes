@@ -6,16 +6,16 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280703";
-import { S, effMaxHp } from "./state.js?v=202612280703";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280703";
-import { toast } from "./ui.js?v=202612280703";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280703";
-import { npcFaction } from "./behavior.js?v=202612280703";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280703";
-import { makeNpc } from "./characters.js?v=202612280703";
-import { addLedger } from "./systems.js?v=202612280703";
-import { safeSpawnNear } from "./physics.js?v=202612280703";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280728";
+import { S, effMaxHp } from "./state.js?v=202612280728";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280728";
+import { toast } from "./ui.js?v=202612280728";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280728";
+import { npcFaction } from "./behavior.js?v=202612280728";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280728";
+import { makeNpc } from "./characters.js?v=202612280728";
+import { addLedger } from "./systems.js?v=202612280728";
+import { safeSpawnNear } from "./physics.js?v=202612280728";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
