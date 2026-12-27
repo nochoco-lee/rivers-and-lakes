@@ -742,9 +742,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 72,
     "mapY": 17,
     "desc": "얼음 궁전과 빙공의 세외세력. 차갑고 폐쇄적이다.",
-    "travelPoint": {
-      "x": 0, "z": 33.6
-    },
+    "travelPoint": {"x": 0, "z": 86.8},
     "npcs": [
       {
         "name": "빙궁 제자",

@@ -1084,6 +1084,9 @@ export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
   // 남만 레이아웃 확장 (트랙 A): 흑도·수로채와 같은 156.8x184.8m.
   // 가장 가까운 점창까지 약 1,600m라 도착 반경이 겹치지 않는다.
   nanman: 106,
+  // 북해빙궁 레이아웃 확장 (트랙 A): 남만과 같은 156.8x184.8m.
+  // 가장 가까운 녹림까지 약 2,900m라 도착 반경이 겹치지 않는다.
+  bukhae: 106,
 };
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;

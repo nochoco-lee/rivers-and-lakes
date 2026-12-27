@@ -160,6 +160,9 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     `src/core/npc-menus.ts` 미러, 설계 `docs/npc-menus.md`)
   - `display.js` 표시 설정 보관 (인근 거점 안내 온오프, 규칙은 코어
     `src/core/display.ts` 미러, 설계 `docs/directions.md`)
+  - `indoor.js` 거점 실내 활동 (탁자 앉아 식사·침상 취침·주루 손님
+    자리, 규칙은 코어 `src/core/indoor.ts` 미러, 설계 `docs/indoor.md`.
+    자리는 열린 건물 가구 배치에서 파생한다)
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
   - 모듈 간 공유는 명시적 import/export로만 한다. 전역 변수 새로 만들지 않는다.

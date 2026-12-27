@@ -1,6 +1,6 @@
 // assets.js — 에셋 매니페스트 + glTF 로더 + 폴백
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { collectOccluders } from "./hub-chunk.js?v=202612280703";
+import { collectOccluders } from "./hub-chunk.js?v=202612280728";
 
 // ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
 // assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
@@ -133,6 +133,8 @@ export function scheduleCollectOccluders() {
   collectScheduled = true;
   setTimeout(() => { collectScheduled = false; collectOccluders(); }, 0);
 }
+// 소나무는 수백 그루라 멀리서는 가벼운 모델을 쓴다
+export const PINE_LOD = { id: "pine_far", distance: 30 };
 export const AssetManager = {
   manifest: null, manifestUrl: null, templates: new Map(), tints: new Map(), failed: false,
   async init() {
@@ -170,15 +172,14 @@ export const AssetManager = {
     return this.templates.get(id).promise;
   },
   // placeholder 그룹에 에셋을 비동기로 붙인다. 로드 성공 시 폴백 자식을 숨긴다.
-  // opts: {scale:[x,y,z], rotationY, tint:{materialName:hex}, shareTint, onLoad(root)}
+  // opts: {scale:[x,y,z], rotationY, tint:{materialName:hex}, shareTint, lod:{id,distance}, onLoad(root)}
   place(id, placeholder, opts = {}) {
-    const attach = (template) => {
-      if (!template || !placeholder.parent) return; // 청크가 이미 교체됨
+    const own = new Map(); // 이 인스턴스 전용 재질 (이름당 하나)
+    const make = (template) => {
       const root = template.clone(true);
       root.traverse((o) => { if (o.isMesh) o.userData.sharedAsset = true; });
       if (opts.scale) root.scale.set(...opts.scale);
       if (opts.rotationY) root.rotation.y = opts.rotationY;
-      const own = new Map(); // 이 인스턴스 전용 재질 (이름당 하나)
       if (opts.tint) root.traverse((o) => {
         if (!o.isMesh || opts.tint[o.material.name] == null) return;
         const name = o.material.name, color = opts.tint[name];
@@ -193,6 +194,17 @@ export const AssetManager = {
         o.material = cache.get(key);
         if (!opts.shareTint) { o.userData.sharedAsset = false; o.userData.ownedMaterial = true; }
       });
+      return root;
+    };
+    const attach = (template, farTemplate) => {
+      if (!template || !placeholder.parent) return; // 청크가 이미 교체됨
+      let root = make(template);
+      if (farTemplate && THREE.LOD) { // 카메라에서 멀면 가벼운 모델로 바꿔 그린다
+        const lod = new THREE.LOD();
+        lod.addLevel(root, 0);
+        lod.addLevel(make(farTemplate), opts.lod.distance);
+        root = lod;
+      }
       for (const child of [...placeholder.children])
         if (!child.userData.keepWithAsset) child.visible = false;
       placeholder.add(root);
@@ -202,9 +214,10 @@ export const AssetManager = {
     };
     // 이미 로드된 템플릿은 동기로 붙인다. 비동기 큐에 쌓이면 교체된 옛 청크를
     // 클로저가 붙잡아 메모리가 샌다 (거점 재입장 반복 시).
-    const cached = this.templates.get(id);
-    if (cached && cached.template !== undefined) attach(cached.template);
-    else this.load(id).then(attach);
+    const ids = opts.lod ? [id, opts.lod.id] : [id];
+    const cached = ids.map((k) => this.templates.get(k));
+    if (cached.every((c) => c && c.template !== undefined)) attach(...cached.map((c) => c.template));
+    else Promise.all(ids.map((k) => this.load(k))).then((t) => attach(...t));
     return placeholder;
   },
 };
