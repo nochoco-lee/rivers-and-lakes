@@ -3,7 +3,7 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271314";
+import { S } from "./state.js?v=202612271324";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -198,4 +198,68 @@ export function deleteSave(storage = defaultStorage()) {
 export function saveSummary(data) {
   return { faction: data.faction, day: Math.floor(data.gameMin / 1440) + 1,
     locationId: data.locationId };
+}
+
+// ---------- 세이브 파일 내보내기/가져오기 (다른 기기에서 이어하기) ----------
+// 브라우저 localStorage 세이브는 그 브라우저에만 산다. JSON 파일로 내보내
+// 다른 PC/폰에서 가져오면 같은 강호를 이어갈 수 있다. 검증은 코어 미러.
+
+/** 코어 parseSaveFile 미러: JSON 텍스트 → 검증된 세이브 또는 거부 이유. */
+export function parseSaveFile(text) {
+  let data;
+  try { data = JSON.parse(text); }
+  catch { return { ok: false, errors: ["JSON 파일이 아니다"] }; }
+  const v = validateGameSave(data);
+  return v.ok ? { ok: true, data, errors: [] } : { ok: false, errors: v.errors };
+}
+
+const FACTION_FILE_NAMES = { jeongpa: "정파", sapa: "사파", magyo: "마교", nangin: "낭인" };
+
+/** 코어 saveFileName 미러: ganghohaeng-낭인-3일차-20261227-1321.json */
+export function saveFileName(data, now = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
+    `-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const faction = FACTION_FILE_NAMES[data.faction] ?? data.faction;
+  return `ganghohaeng-${faction}-${saveSummary(data).day}일차-${stamp}.json`;
+}
+
+/** 내보낼 파일 내용. 게임 중이면 현재 상태, 시작 화면이면 저장된 세이브. */
+export function exportSaveFile(now = new Date()) {
+  const data = S.started ? collectSaveData() : loadSaveData();
+  if (!data) return null;
+  return { filename: saveFileName(data, now), text: JSON.stringify(data, null, 2), data };
+}
+
+/** 파일 다운로드 (모바일 포함: Blob + a[download]). 성공하면 파일명, 없으면 null. */
+export function downloadSaveFile() {
+  const out = exportSaveFile();
+  if (!out) return null;
+  const blob = new Blob([out.text], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = out.filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return out.filename;
+}
+
+/** 가져온 세이브를 검증해 localStorage에 쓴다. 깨진 파일은 쓰지 않는다. */
+export function importSaveText(text, storage = defaultStorage()) {
+  const parsed = parseSaveFile(text);
+  if (!parsed.ok) return parsed;
+  if (!storage) return { ok: false, errors: ["저장소를 쓸 수 없다"] };
+  try { storage.setItem(SAVE_KEY, JSON.stringify(parsed.data)); }
+  catch { return { ok: false, errors: ["저장소에 쓸 수 없다 (공간 부족?)"] }; }
+  return { ok: true, data: parsed.data, errors: [] };
+}
+
+/** 파일 객체(File/Blob)에서 읽어 가져오기. */
+export async function importSaveFile(file, storage = defaultStorage()) {
+  let text;
+  try { text = await file.text(); }
+  catch { return { ok: false, errors: ["파일을 읽을 수 없다"] }; }
+  return importSaveText(text, storage);
 }

@@ -1,21 +1,21 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271314";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271314";
-import { M, S, checkTitleChange } from "./state.js?v=202612271314";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271314";
-import { texturedMat } from "./textures.js?v=202612271314";
-import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271314";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271314";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271314";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271314";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271314";
-import { toast, updateHud } from "./ui.js?v=202612271314";
-import { addLedger } from "./systems.js?v=202612271314";
-import { showMenu } from "./actions.js?v=202612271314";
-import { spawnQuestEntities } from "./quests.js?v=202612271314";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271314";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271314";
+import { clampStanding } from "./rules.js?v=202612271324";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271324";
+import { M, S, checkTitleChange } from "./state.js?v=202612271324";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271324";
+import { texturedMat } from "./textures.js?v=202612271324";
+import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271324";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271324";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271324";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271324";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271324";
+import { toast, updateHud } from "./ui.js?v=202612271324";
+import { addLedger } from "./systems.js?v=202612271324";
+import { showMenu } from "./actions.js?v=202612271324";
+import { spawnQuestEntities } from "./quests.js?v=202612271324";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271324";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271324";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.

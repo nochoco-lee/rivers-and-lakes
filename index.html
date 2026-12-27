@@ -150,7 +150,7 @@
   .mapBtn:disabled { background:rgba(90,90,90,.7); color:#ccc; cursor:default; }
   .mapBtn.ghost { background:rgba(20,16,10,.8); color:#ffe9b8; }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612271314"></script>
+<script src="src/game/vendor/three.min.js?v=202612271324"></script>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -180,8 +180,10 @@
     <button class="speedBtn" data-scale="60">60x</button>
     <button class="speedBtn" data-scale="600">600x</button>
   </div>
-  <div id="savePanel" style="display:flex;gap:5px;align-items:center;margin-top:7px">저장
+  <div id="savePanel" style="display:flex;gap:5px;align-items:center;margin-top:7px;flex-wrap:wrap">저장
     <button class="speedBtn" id="btnSaveNow">지금 저장</button>
+    <button class="speedBtn" id="btnExportSave">파일로 내보내기</button>
+    <button class="speedBtn" id="btnImportSave">파일 가져오기</button>
     <button class="speedBtn" id="btnDeleteSave">세이브 삭제</button>
     <span id="saveState" style="color:#a8d8a8"></span>
   </div>
@@ -225,6 +227,12 @@
   <p>강호에 첫발을 내딛는다. 어떤 소속으로 시작하겠는가?<br>
   소속이 초기 평판과 시작 위치, 세상이 너를 대하는 방식을 정한다.</p>
   <button class="factionBtn" id="btnContinue" style="display:none">이어하기<small id="continueInfo"></small></button>
+  <div style="display:flex;gap:8px;justify-content:center;margin:6px 0">
+    <button class="speedBtn" id="btnExportSaveStart">세이브 파일 내보내기</button>
+    <button class="speedBtn" id="btnImportSaveStart">세이브 파일 가져오기</button>
+  </div>
+  <p style="font-size:12.5px;color:#d8c9a8">진행은 이 브라우저에 자동 저장된다. 다른 PC·폰에서 이어하려면 세이브 파일을 내보내 그쪽에서 가져오면 된다.</p>
+  <input type="file" id="saveFileInput" accept=".json,application/json" style="display:none">
   <p id="newGameNote" style="display:none;font-size:12.5px;color:#d8c9a8">아래 소속을 고르면 새 게임으로 시작해 기존 세이브를 덮어쓴다. 진행은 자동 저장된다.</p>
   <button class="factionBtn" data-faction="jeongpa">정파 제자 (화산파)<small>평판 +30 · 소협으로 화산 정상에서 시작. 산을 내려와야 강호에 닿는다. 악행 방관 시 평판이 깎인다.</small></button>
   <button class="factionBtn" data-faction="sapa">사파 (흑도 뒷골목)<small>신용 40 · 개봉 뒷골목에서 시작. 자유롭지만, 악행이 쌓이면 정파가 주목한다.</small></button>
@@ -243,6 +251,6 @@
   <div class="tbtn" id="btnMap">지도</div>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612271314"></script>
+<script type="module" src="src/game/main.js?v=202612271324"></script>
 </body>
 </html>

@@ -1,19 +1,19 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271314";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271314";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271314";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271314";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271314";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271314";
-import { $ } from "./dom.js?v=202612271314";
-import { toast } from "./ui.js?v=202612271314";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271314";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271314";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271314";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271314";
-import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271314";
-import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271314";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271324";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271324";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271324";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271324";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271324";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271324";
+import { $ } from "./dom.js?v=202612271324";
+import { toast } from "./ui.js?v=202612271324";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271324";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271324";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271324";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271324";
+import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271324";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271324";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {

@@ -7,7 +7,7 @@ import { clockOf, formatClock, gameMinutesForRealSeconds, GAME_MIN_PER_DAY, TIME
 import { FACTION_START } from "../src/core/state.ts";
 import { BEHAVIOR_RULES, decideBehavior, decideGroupBehavior, personalityFor, playerPowerOf, powerOf, validateBehaviorRules } from "../src/core/behavior.ts";
 import type { Personality } from "../src/core/behavior.ts";
-import { validateGameSave, saveSummary, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
+import { validateGameSave, saveSummary, parseSaveFile, saveFileName, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
 
 test("이동: MOVE 커맨드가 고정 틱만큼 위치를 옮긴다", () => {
   const s = createWorld();
@@ -1682,4 +1682,27 @@ test("세이브: 검증이 정상 세이브를 통과시키고 깨진 세이브�
   assert.equal(validateGameSave({ ...good, wilderness: {
     originId: "hangzhou", worldX: 10, worldZ: 20, worldX0: 0, worldZ0: 0,
     travelMeters: 100, eventAtMeters: 300 } }).ok, true);
+});
+
+test("세이브 파일: 내보내기/가져오기 왕복과 파일명", () => {
+  const good = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 2000, faction: "nangin",
+    locationId: "hangzhou", gameMin: 2000, timeScale: 6, debt: 20,
+    player: { pos: { x: 1, y: 0, z: 2 }, yaw: 0, hp: 80, maxHp: 100, energy: 90,
+      gold: 123, standing: 42, credit: 33, heat: 0, disguised: false,
+      accusationCount: 1, injuryT: 0, satietyUntil: 0, drunkUntil: 0 },
+    wilderness: null, horse: { rented: true, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null,
+    quests: {}, cityQuests: {}, questCooldowns: {}, questSeed: 1,
+    visited: ["hangzhou"], npcPersist: {}, innPersist: null,
+    roadEvents: [], roadEventSeq: 0, eventSeq: 0, sectGrudges: {}, factionGrudges: {},
+  };
+  const text = JSON.stringify(good, null, 2);
+  const parsed = parseSaveFile(text);
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.data, good);
+  assert.equal(parseSaveFile("not json").ok, false);
+  assert.equal(parseSaveFile(JSON.stringify({ schemaVersion: 99 })).ok, false);
+  assert.equal(saveFileName(good as never, new Date(2026, 11, 27, 13, 21)),
+    "ganghohaeng-낭인-2일차-20261227-1321.json");
 });

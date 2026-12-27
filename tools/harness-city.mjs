@@ -882,6 +882,33 @@ check("세이브/이어하기: 자동 저장 왕복으로 세계가 세션을 �
   assert.equal(saveMod.loadSaveData(fakeStorage), null);
 });
 
+check("세이브 파일: 내보내기/가져오기 왕복으로 다른 기기에서 이어진다", () => {
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin";
+  S.player.gold = 555; S.gameMin = 1440 * 2 + 60; // 3일차
+  const out = saveMod.exportSaveFile(new Date(2026, 11, 27, 13, 21));
+  assert.ok(out, "내보내기 내용");
+  assert.equal(out.filename, "ganghohaeng-낭인-3일차-20261227-1321.json");
+  // 코어/게임 파싱·파일명 패리티
+  assert.deepEqual(saveMod.parseSaveFile(out.text), coreSave.parseSaveFile(out.text));
+  assert.equal(saveMod.saveFileName(out.data, new Date(2026, 11, 27, 13, 21)),
+    coreSave.saveFileName(out.data, new Date(2026, 11, 27, 13, 21)));
+  // 다른 기기(빈 저장소)에 가져오면 그대로 이어진다
+  const res = saveMod.importSaveText(out.text, fakeStorage);
+  assert.equal(res.ok, true);
+  assert.equal(saveMod.loadSaveData(fakeStorage).player.gold, 555);
+  // 깨진 파일은 거부하고 기존 세이브를 건드리지 않는다
+  assert.equal(saveMod.importSaveText("not json", fakeStorage).ok, false);
+  assert.equal(saveMod.importSaveText(JSON.stringify({ schemaVersion: 99 }), fakeStorage).ok, false);
+  assert.equal(saveMod.loadSaveData(fakeStorage).player.gold, 555);
+});
+
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
   loadLocation("hangzhou", "travel");
   S.player.pos.set(0, 0, 18);

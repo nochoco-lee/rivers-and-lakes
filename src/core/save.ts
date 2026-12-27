@@ -113,3 +113,26 @@ export function saveSummary(data: GameSaveData): { faction: string; day: number;
     locationId: data.locationId,
   };
 }
+
+/** 세이브 파일(JSON 텍스트) 파싱+검증. 깨진 파일은 이유와 함께 거부한다. */
+export function parseSaveFile(text: string): { ok: boolean; data?: GameSaveData; errors: string[] } {
+  let data: unknown;
+  try { data = JSON.parse(text); }
+  catch { return { ok: false, errors: ["JSON 파일이 아니다"] }; }
+  const v = validateGameSave(data);
+  return v.ok ? { ok: true, data: data as GameSaveData, errors: [] }
+              : { ok: false, errors: v.errors };
+}
+
+const FACTION_FILE_NAMES: Record<string, string> = {
+  jeongpa: "정파", sapa: "사파", magyo: "마교", nangin: "낭인",
+};
+
+/** 내보내기 파일명: ganghohaeng-낭인-3일차-20261227-1321.json */
+export function saveFileName(data: GameSaveData, now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
+    `-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const faction = FACTION_FILE_NAMES[data.faction] ?? data.faction;
+  return `ganghohaeng-${faction}-${saveSummary(data).day}일차-${stamp}.json`;
+}

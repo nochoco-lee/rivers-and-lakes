@@ -1,18 +1,18 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271314";
-import { M, S } from "./state.js?v=202612271314";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271314";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271314";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271314";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271314";
-import { $ } from "./dom.js?v=202612271314";
-import { toast, updateHud } from "./ui.js?v=202612271314";
-import { camPitch, camYaw } from "./input.js?v=202612271314";
-import { step } from "./sim.js?v=202612271314";
-import { applySaveData, deleteSave, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271314";
-import { restoreWilderness } from "./wilderness.js?v=202612271314";
-import { locationById } from "./map.js?v=202612271314";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271324";
+import { M, S } from "./state.js?v=202612271324";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271324";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271324";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271324";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271324";
+import { $ } from "./dom.js?v=202612271324";
+import { toast, updateHud } from "./ui.js?v=202612271324";
+import { camPitch, camYaw } from "./input.js?v=202612271324";
+import { step } from "./sim.js?v=202612271324";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271324";
+import { restoreWilderness } from "./wilderness.js?v=202612271324";
+import { locationById } from "./map.js?v=202612271324";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -145,6 +145,21 @@ export function frame(now) {
 // ---------- 세이브/이어하기 (docs/spec-review.md 지속성) ----------
 // 자동 저장은 sim 틱(30초마다)과 페이지 숨김/종료 시점에 한다.
 {
+  // 세이브 데이터로 게임을 시작/재개한다 (이어하기·파일 가져오기 공용)
+  const startFromSave = (data) => {
+    const sum = saveSummary(data);
+    const at = applySaveData(data);
+    M.lastTitle = titleFor(S.player.standing);
+    if (at.wilderness) restoreWilderness(at.wilderness);
+    else {
+      loadLocation(at.locationId, "travel");
+      // 저장한 자리 그대로 선다 (역참으로 순간이동하지 않는다)
+      S.player.pos.set(at.playerPos.x, at.playerPos.y, at.playerPos.z);
+    }
+    S.started = true;
+    $("startOverlay").style.display = "none";
+    toast(`📜 ${sum.day}일차, 강호로 돌아왔다. 세계는 너를 기억하고 있다`, 4200);
+  };
   const saved = loadSaveData();
   if (saved) {
     const sum = saveSummary(saved);
@@ -156,20 +171,36 @@ export function frame(now) {
     $("newGameNote").style.display = "";
     btn.addEventListener("click", () => {
       const data = loadSaveData();
-      if (!data) return;
-      const at = applySaveData(data);
-      M.lastTitle = titleFor(S.player.standing);
-      if (at.wilderness) restoreWilderness(at.wilderness);
-      else {
-        loadLocation(at.locationId, "travel");
-        // 저장한 자리 그대로 선다 (역참으로 순간이동하지 않는다)
-        S.player.pos.set(at.playerPos.x, at.playerPos.y, at.playerPos.z);
-      }
-      S.started = true;
-      $("startOverlay").style.display = "none";
-      toast(`📜 ${sum.day}일차, 강호로 돌아왔다. 세계는 너를 기억하고 있다`, 4200);
+      if (data) startFromSave(data);
     });
   }
+  // 세이브 파일 내보내기/가져오기 (다른 PC·폰에서 이어하기)
+  const doExport = () => {
+    if (S.started) saveGame(); // 현재 상태부터 저장하고 그걸 내보낸다
+    const name = downloadSaveFile();
+    toast(name ? `📜 세이브 파일을 내보냈다: ${name}` : "내보낼 세이브가 없다", 3600);
+  };
+  const fileInput = $("saveFileInput");
+  const doImportClick = () => { fileInput.value = ""; fileInput.click(); };
+  for (const id of ["btnExportSave", "btnExportSaveStart"]) {
+    const b = $(id); if (b) b.addEventListener("click", doExport);
+  }
+  for (const id of ["btnImportSave", "btnImportSaveStart"]) {
+    const b = $(id); if (b) b.addEventListener("click", doImportClick);
+  }
+  if (fileInput) fileInput.addEventListener("change", async () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    const existing = loadSaveData();
+    if ((existing || S.started) && typeof confirm === "function" &&
+        !confirm("지금 세이브를 가져온 파일로 덮어쓴다. 계속하겠는가?")) return;
+    const res = await importSaveFile(file);
+    if (!res.ok) {
+      toast(`세이브 파일을 읽을 수 없다: ${res.errors.join(", ")}`, 4200);
+      return;
+    }
+    startFromSave(res.data);
+  });
   const saveNow = $("btnSaveNow"), del = $("btnDeleteSave"), state = $("saveState");
   if (saveNow) saveNow.addEventListener("click", () => {
     const ok = saveGame();
