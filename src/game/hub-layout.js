@@ -1,14 +1,14 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271527";
-import { M, S } from "./state.js?v=202612271527";
-import { box, cyl, label, mat, waterMat } from "./scene.js?v=202612271527";
-import { AssetManager } from "./assets.js?v=202612271527";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders } from "./physics.js?v=202612271527";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271527";
-import { buildInnVillage } from "./hub.js?v=202612271527";
-import { assignSchedules } from "./schedule.js?v=202612271527";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271527";
+import { hubLayoutOf } from "./data.js?v=202612271600";
+import { M, S } from "./state.js?v=202612271600";
+import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271600";
+import { AssetManager } from "./assets.js?v=202612271600";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders } from "./physics.js?v=202612271600";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271600";
+import { buildInnVillage } from "./hub.js?v=202612271600";
+import { assignSchedules } from "./schedule.js?v=202612271600";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271600";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -70,8 +70,10 @@ export function buildLayoutElement(el, loc) {
       }
       const holder = new THREE.Group(); holder.position.set(el.x, baseY, el.z);
       holder.userData.occluderGroup = true; M.chunkGroup.add(holder);
-      AssetManager.place(el.asset || "inn", holder,
-        { onLoad() { innGroup.visible = false; M.innRoof = []; } });
+      AssetManager.place(el.asset || "inn", holder, { onLoad() {
+        innGroup.visible = false; M.innRoof = [];
+        if (!el.asset) addInnPlaque(holder, el.sign || "客棧");
+      } });
       break;
     }
     case "den_building": { // 도박장: 서쪽 문, 지붕 플랫폼
@@ -402,6 +404,10 @@ export function scatterGroundDetail(layout) {
       }
     }
   }
+  // 교차로에서는 다른 길 위로 올라온 포기를 걷어낸다
+  const onRoad = ([x, z]) => (layout.roads || []).some((r) =>
+    Math.abs(x - r.x) < r.w / 2 + 0.1 && Math.abs(z - r.z) < r.d / 2 + 0.1);
+  const verge = tufts.filter((p) => !onRoad(p));
   const dummy = new THREE.Object3D();
   const addInstanced = (geo, material, pts, place) => {
     if (!pts.length) return;
@@ -411,10 +417,10 @@ export function scatterGroundDetail(layout) {
     inst.receiveShadow = true;
     M.chunkGroup.add(inst);
   };
-  addInstanced(new THREE.ConeGeometry(0.17, 0.55, 5), mat(0x5f9a4a), tufts, (x, z) => {
-    dummy.position.set(x, 0.24, z);
-    dummy.rotation.set((rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.5);
-    const sc = 0.75 + rnd() * 0.9; dummy.scale.set(sc, sc * (0.8 + rnd() * 0.7), sc);
+  addInstanced(tuftGeometry(), tuftMaterial(0x6fa84e), verge, (x, z) => {
+    dummy.position.set(x, 0.02, z);
+    dummy.rotation.set(0, rnd() * 6.28, 0);
+    const sc = 0.65 + rnd() * 0.55; dummy.scale.set(sc, sc * (0.75 + rnd() * 0.45), sc);
   });
   addInstanced(new THREE.CircleGeometry(0.22, 6),
     new THREE.MeshPhongMaterial({ color: 0xc88a4a }), leaves, (x, z, i) => {

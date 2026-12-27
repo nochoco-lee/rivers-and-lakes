@@ -1,23 +1,24 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271527";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612271527";
-import { AssetManager } from "./assets.js?v=202612271527";
-import { addCollider } from "./physics.js?v=202612271527";
+import { M, S } from "./state.js?v=202612271600";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612271600";
+import { AssetManager } from "./assets.js?v=202612271600";
+import { addCollider } from "./physics.js?v=202612271600";
+import { Part } from "./geom.js?v=202612271600";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
 // NPC 직업·이름으로 스타일이 정해져 전원이 같은 사람으로 보이지 않는다.
 export const PERSON_STYLES = {
   martial:  { show: ["hair_sangtu", "sword_back"], trim: 0xd9b13d },
-  female:   { show: ["hair_bun"], trim: 0xd98ab8 },
+  female:   { show: ["hair_bun", "jade"], trim: 0xd98ab8 },
   elder:    { show: ["hair_sangtu", "beard", "prop_staff"], trim: 0x9a8a72 },
   monk:     { show: ["hair_bald", "beads", "prop_staff"], trim: 0xc8a86a },
   beggar:   { show: ["hair_long", "patches", "prop_bowl", "gourd"], trim: 0x8a7a5a },
   sapa:     { show: ["hat_hood", "prop_blade"], trim: 0x8a2a3a },
   guard:    { show: ["helmet", "armor", "prop_blade"], trim: 0xc23a2a },
-  scholar:  { show: ["hat_gat", "book_box", "prop_fan"], trim: 0x4a6a8a },
-  merchant: { show: ["hat_cap", "basket"], trim: 0xc8a86a },
+  scholar:  { show: ["hat_gat", "book_box", "prop_fan", "jade"], trim: 0x4a6a8a },
+  merchant: { show: ["hat_cap", "basket", "jade"], trim: 0xc8a86a },
   commoner: { show: ["hair_sangtu"], trim: 0x8a6a48 },
   worker:   { show: ["hat_cap", "mustache"], trim: 0x7a8a6a },
   child:    { show: ["hair_sangtu"], trim: 0xe86a4a, scale: 0.72 },
@@ -26,7 +27,7 @@ export const PERSON_STYLES = {
 const STYLE_NODES = ["hair_sangtu", "hair_bun", "hair_long", "hair_bald", "beard",
   "mustache", "hat_gat", "hat_hood", "hat_cap", "helmet", "armor", "patches",
   "beads", "sword_back", "gourd", "basket", "book_box",
-  "prop_staff", "prop_fan", "prop_blade", "prop_bowl"];
+  "prop_staff", "prop_fan", "prop_blade", "prop_bowl", "jade"];
 export function styleForNpc(name = "", role = "") {
   const n = name;
   if (/아이|소년|소녀|동자/.test(n)) return "child";
@@ -138,10 +139,15 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
         const n = root.getObjectByName(name);
         if (n && !def.show.includes(name) && n.parent) n.parent.remove(n); // 안 쓰는 변형 제거
       }
+      if (seedKey === "player") { // 검을 뽑아 들었으니 등에는 빈 검집만
+        const hilt = root.getObjectByName("sword_hilt");
+        if (hilt) hilt.visible = false;
+      }
       const satgatNode = root.getObjectByName("hat_satgat");
       if (satgatNode) { satgatNode.visible = false; person.hat = satgatNode; }
       const assetArm = root.getObjectByName("arm_r");
       if (assetArm) {
+        if (person.sword) person.sword.position.set(0.054, -0.625, 0.025); // 새 모델의 손 위치
         for (const child of [...person.armR.children])
           if (child.userData.keepWithAsset) assetArm.add(child);
         person.armR = assetArm;
@@ -152,8 +158,13 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
       if (assetLegL) person.legL = assetLegL;
       const assetLegR = root.getObjectByName("leg_r");
       if (assetLegR) person.legR = assetLegR;
-      const robe = root.getObjectByName("robe");
-      if (robe) { person.skirt = robe; person.body = robe.children.find((c) => c.isMesh) || robe; }
+      const torso = root.getObjectByName("torso");
+      if (torso) person.body = torso.children.find((c) => c.isMesh) || torso;
+      person.upper = root.getObjectByName("upper") || null;
+      person.skirtF = root.getObjectByName("skirt_f") || null;
+      person.skirtB = root.getObjectByName("skirt_b") || null;
+      if (person.skirtF) person.skirt = null;
+      person.root = root;
       const assetHead = root.getObjectByName("skin");
       if (assetHead) person.head = assetHead;
       if (typeof playerMesh !== "undefined" && person === playerMesh) updateSatgat();
@@ -163,10 +174,22 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
 }
 // 플레이어 (검 + 삿갓)
 export const playerMesh = makePerson(0x2e5f8a, 0xd9b13d, scene, "wanderer", "player"); // 플레이어는 청크와 무관하게 상시 존재
-{
-  const sword = box(0.05, 1.0, 0.11, 0xd8dee6, 0, -0.95, 0, playerMesh.armR);
-  sword.rotation.x = 0.3;
+{ // 손에 든 검: 칼날·코등이·자루·수술 (원점 = 손)
+  const blade = new Part();
+  const sec = (z, w, t) => [[w, 0, z], [0, t, z], [-w, 0, z], [0, -t, z]];
+  blade.loft([sec(0.07, 0.03, 0.008), sec(0.66, 0.024, 0.007), sec(0.82, 0.002, 0.001)], 0xe4eaf2, { smooth: false });
+  blade.rbox(0.13, 0.035, 0.035, 0.01, 0xd9b13d, 0, 0, 0.06);
+  blade.tube([[0, 0, -0.11], [0, 0, 0.05]], 0.018, 0x4a2a22, { seg: 8 });
+  blade.blob([0, 0, -0.125], 0.027, 0.027, 0.027, 0xd9b13d, 8, 5);
+  blade.tube([[0, -0.02, -0.14], [0, -0.09, -0.16], [0, -0.19, -0.16]], [0.006, 0.012, 0.022], 0xb8322a, { seg: 6 });
+  const sword = new THREE.Mesh(partToGeometry(blade), new THREE.MeshPhongMaterial({
+    vertexColors: true, shininess: 60, specular: 0x8890a0, side: THREE.DoubleSide }));
+  sword.castShadow = true;
+  sword.position.set(0.17, -0.84, 0);
+  sword.rotation.x = 0.75; // 앞 아래를 겨눈다
   sword.userData.keepWithAsset = true; // 캐릭터 에셋 교체 후에도 검 유지
+  playerMesh.armR.add(sword);
+  playerMesh.sword = sword;
 }
 export const satgat = cyl(0.02, 0.52, 0.3, 0xc9a86a, 0, 1.95, 0, playerMesh.group, 14);
 satgat.userData.keepWithAsset = true;
@@ -251,7 +274,7 @@ export function bamboo(x, z, baseY = 0) {
   const mound = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 7), mat(0x6a7a4a));
   mound.scale.y = 0.32; mound.position.y = 0.08; g.add(mound); // 밑동 풀
   M.chunkGroup = saved;
-  AssetManager.place("bamboo", g);
+  AssetManager.place("bamboo", g, { rotationY: rnd() * 6.28 });
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }
 export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
@@ -302,7 +325,9 @@ export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
     g.add(grass);
   }
   M.chunkGroup = saved;
-  AssetManager.place("pine", g, { scale: [1.15, 1.05, 1.15] });
+  const size = 0.9 + rnd() * 0.3; // 거점·지형 잎색을 입히고 크기와 방향을 흩는다
+  AssetManager.place("pine", g, { scale: [1.15 * size, 1.05 * size, 1.15 * size], rotationY: rnd() * 6.28,
+    tint: { leaf: leafColor }, shareTint: true });
   addCollider(x, z, 0.8, 0.8, baseY + 5);
 }
 
@@ -338,41 +363,55 @@ export function animatePerson(person, dt, opts = {}) {
   const bob = Math.abs(Math.cos(ph)) * (0.035 + run * 0.05) * blend;
   const breathe = Math.sin(performance.now() * 0.0016 + ph) * 0.012 * (1 - blend);
 
+  // 자락 앞판·뒤판 (앞으로 젖히면 음수)
+  const drape = (front, back) => {
+    if (person.skirtF) person.skirtF.rotation.x = front;
+    if (person.skirtB) person.skirtB.rotation.x = back;
+  };
+  if (person.root) person.root.position.y = opts.meditating ? -0.66 : 0; // 가부좌는 바닥에 앉는다
+  if (person.upper) person.upper.position.y = 0;
   if (opts.meditating) { // 가부좌: 다리 접고 팔을 무릎에
-    if (person.legL) { person.legL.rotation.set(-1.35, 0.5, 0.7); }
-    if (person.legR) { person.legR.rotation.set(-1.35, -0.5, -0.7); }
-    if (person.armL) person.armL.rotation.set(-0.55, 0, 0.35);
-    if (person.armR && !opts.swinging) person.armR.rotation.set(-0.55, 0, -0.35);
+    if (person.legL) { person.legL.rotation.set(-1.45, -0.9, 0); }
+    if (person.legR) { person.legR.rotation.set(-1.45, 0.9, 0); }
+    if (person.armL) person.armL.rotation.set(-0.55, 0, -0.12);
+    if (person.armR && !opts.swinging) person.armR.rotation.set(-0.55, 0, 0.12);
     if (person.skirt) person.skirt.rotation.set(0, 0, 0);
+    drape(-1.3, 0.9);
     return;
   }
   if (opts.airborne) { // 경공: 한 다리 접고 한 다리 뻗고 팔 펼침
     if (person.legL) person.legL.rotation.set(-0.85, 0, 0.12);
     if (person.legR) person.legR.rotation.set(0.55, 0, -0.12);
-    if (person.armL) person.armL.rotation.set(-0.4, 0, 0.85);
-    if (person.armR && !opts.swinging) person.armR.rotation.set(0.35, 0, -0.85);
+    if (person.armL) person.armL.rotation.set(-0.4, 0, -0.95);
+    if (person.armR && !opts.swinging) person.armR.rotation.set(0.35, 0, 0.95);
     if (person.skirt) person.skirt.rotation.set(0.16, 0, Math.sin(ph * 2) * 0.06);
+    drape(-0.7, 0.65);
     return;
   }
   if (opts.mounted) { // 말 위: 다리 벌려 감싸고 몸은 트롯에 맡긴다
-    if (person.legL) person.legL.rotation.set(-0.5, 0, 0.55);
-    if (person.legR) person.legR.rotation.set(-0.5, 0, -0.55);
-    if (person.armL) person.armL.rotation.set(-0.45, 0, 0.15);
-    if (person.armR && !opts.swinging) person.armR.rotation.set(-0.2, 0, -0.1);
+    if (person.legL) person.legL.rotation.set(-0.75, 0, -0.55);
+    if (person.legR) person.legR.rotation.set(-0.75, 0, 0.55);
+    if (person.armL) person.armL.rotation.set(-0.55, 0, 0.05);
+    if (person.armR && !opts.swinging) person.armR.rotation.set(-0.3, 0, 0.1);
     if (person.skirt) person.skirt.rotation.set(0.08, 0, 0);
+    drape(-1.0, 0.55);
     return;
   }
   if (person.legL) person.legL.rotation.set(legSwing, 0, 0.03);
   if (person.legR) person.legR.rotation.set(-legSwing, 0, -0.03);
-  if (person.armL) person.armL.rotation.set(-armSwing + breathe, 0, 0.1 + blend * 0.05);
+  if (person.armL) person.armL.rotation.set(-armSwing + breathe, 0, -0.07 - blend * 0.05);
   if (person.armR && !opts.swinging)
-    person.armR.rotation.set(armSwing - 0.08 + breathe, 0, -0.1 - blend * 0.05);
+    person.armR.rotation.set(armSwing - 0.08 + breathe, 0, 0.07 + blend * 0.05);
+  // 자락: 앞판은 앞으로 나간 다리를, 뒤판은 뒤로 빠진 다리를 따라간다
+  drape(Math.min(legSwing, -legSwing) * 0.8 - run * 0.08 * blend,
+    Math.max(legSwing, -legSwing) * 0.65 + run * 0.18 * blend);
   if (person.skirt) { // 도포 자락: 걸음 반대쪽으로 늦게 흔들린다
     person.skirt.rotation.z = Math.sin(ph - 0.7) * 0.07 * blend;
     person.skirt.rotation.x = (0.04 + run * 0.1) * blend + Math.cos(ph * 2 - 0.7) * 0.025 * blend;
   }
   // 몸 상하 흔들림은 그룹 자식 전체가 아니라 몸통/머리에만 살짝 (위치 판정과 분리)
-  if (person.body && person.body.position) person.body.position.y =
+  if (person.upper) person.upper.position.y = bob + breathe * 0.5;
+  else if (person.body && person.body.position) person.body.position.y =
     (person.body.userData.baseY ??= person.body.position.y) + bob + breathe * 0.5;
   return { speed: spd, blend, phase: ph };
 }

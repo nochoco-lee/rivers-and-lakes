@@ -104,6 +104,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
 - 모듈 목록 (`src/game/`):
   - `rules.js` 규칙 상수·시간·호칭 (코어 미러) / `data.js` 월드맵·지리·레이아웃 데이터
   - `state.js` 전역 상태 `S`와 재할당 참조 `M` / `dom.js` DOM 헬퍼 `$`
+  - `geom.js`·`roof.js` 순수 지오메트리(THREE 없음). 에셋 빌더 `tools/models/`와 런타임이 공용
   - `scene.js` 렌더러·씬·카메라·조명·도형 헬퍼 / `assets.js` 매니페스트·glTF 로더·폴백
   - `physics.js` 충돌·지면 / `characters.js` 캐릭터·말 메시
   - `hub.js` 객잔 마을 / `hub-templates.js` 거점 템플릿 / `hub-layout.js` 레이아웃 빌더

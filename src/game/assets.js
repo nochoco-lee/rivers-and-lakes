@@ -1,6 +1,6 @@
 // assets.js — 에셋 매니페스트 + glTF 로더 + 폴백
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { collectOccluders } from "./hub-chunk.js?v=202612271527";
+import { collectOccluders } from "./hub-chunk.js?v=202612271600";
 
 // ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
 // assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
@@ -74,7 +74,7 @@ export function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝�
     const base = pbr.baseColorFactor || [1, 1, 1, 1];
     const mat = new THREE.MeshPhongMaterial({
       color: new THREE.Color(base[0], base[1], base[2]),
-      vertexColors: true, flatShading: true, shininess: 7, specular: 0x1e1e26,
+      vertexColors: true, flatShading: !(m.extras && m.extras.smooth), shininess: 7, specular: 0x1e1e26,
       transparent: base[3] < 1, opacity: base[3],
       side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     });
@@ -98,6 +98,7 @@ export function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝�
     }
     if (prim.indices != null)
       geo.setIndex(new THREE.BufferAttribute(glbAccessorData(gltf, bin, prim.indices), 1));
+    geo.userData.shared = true; // 템플릿 공유: 청크 dispose에서 제외
     return { geo, material: materials[prim.material || 0] || materials[0] };
   }));
   const buildNode = (index) => {
@@ -110,7 +111,7 @@ export function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝�
     if (def.mesh != null)
       for (const { geo, material } of geometries[def.mesh]) {
         const mesh = new THREE.Mesh(geo, material);
-        mesh.castShadow = true; mesh.receiveShadow = true;
+        mesh.castShadow = !(def.extras && def.extras.noShadow); mesh.receiveShadow = true;
         mesh.userData.sharedAsset = true; // 캐시 공유: 청크 dispose에서 제외
         obj.add(mesh);
       }
@@ -133,7 +134,7 @@ export function scheduleCollectOccluders() {
   setTimeout(() => { collectScheduled = false; collectOccluders(); }, 0);
 }
 export const AssetManager = {
-  manifest: null, manifestUrl: null, templates: new Map(), failed: false,
+  manifest: null, manifestUrl: null, templates: new Map(), tints: new Map(), failed: false,
   async init() {
     if (this.manifest || this.failed) return;
     try {
@@ -169,7 +170,7 @@ export const AssetManager = {
     return this.templates.get(id).promise;
   },
   // placeholder 그룹에 에셋을 비동기로 붙인다. 로드 성공 시 폴백 자식을 숨긴다.
-  // opts: {scale:[x,y,z], rotationY, tint:{materialName:hex}, onLoad(root)}
+  // opts: {scale:[x,y,z], rotationY, tint:{materialName:hex}, shareTint, onLoad(root)}
   place(id, placeholder, opts = {}) {
     const attach = (template) => {
       if (!template || !placeholder.parent) return; // 청크가 이미 교체됨
@@ -177,12 +178,20 @@ export const AssetManager = {
       root.traverse((o) => { if (o.isMesh) o.userData.sharedAsset = true; });
       if (opts.scale) root.scale.set(...opts.scale);
       if (opts.rotationY) root.rotation.y = opts.rotationY;
+      const own = new Map(); // 이 인스턴스 전용 재질 (이름당 하나)
       if (opts.tint) root.traverse((o) => {
-        if (o.isMesh && opts.tint[o.material.name] != null) {
-          o.material = o.material.clone(); // 인스턴스별 재질 (공유 캐시 오염 방지)
-          o.material.color.setHex(opts.tint[o.material.name]);
-          o.userData.sharedAsset = false; o.userData.ownedMaterial = true;
+        if (!o.isMesh || opts.tint[o.material.name] == null) return;
+        const name = o.material.name, color = opts.tint[name];
+        const cache = opts.shareTint ? this.tints : own;
+        const key = opts.shareTint ? o.material.uuid + "|" + color : name;
+        if (!cache.has(key)) {
+          const m = o.material.clone();
+          m.color.setHex(color);
+          if (opts.shareTint) m.userData.sharedMat = true; // 가림 반투명 시 복제해서 쓴다
+          cache.set(key, m);
         }
+        o.material = cache.get(key);
+        if (!opts.shareTint) { o.userData.sharedAsset = false; o.userData.ownedMaterial = true; }
       });
       for (const child of [...placeholder.children])
         if (!child.userData.keepWithAsset) child.visible = false;

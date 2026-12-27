@@ -520,7 +520,9 @@ check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { meditating: true });
   assert.ok(Math.abs(person.legL.rotation.x) > 1.2, `운기 가부좌 ${person.legL.rotation.x.toFixed(2)}`);
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { airborne: true, speed: 8 });
-  assert.ok(person.armL.rotation.z > 0.3, `경공 팔 벌림 ${person.armL.rotation.z.toFixed(2)}`);
+  // 왼팔은 -x쪽이라 z 회전이 음수라야 몸 바깥으로 벌어진다 (오른팔은 반대)
+  assert.ok(person.armL.rotation.z < -0.3, `경공 왼팔 벌림 ${person.armL.rotation.z.toFixed(2)}`);
+  assert.ok(person.armR.rotation.z > 0.3, `경공 오른팔 벌림 ${person.armR.rotation.z.toFixed(2)}`);
   sceneMod.scene.remove(person.group);
 });
 

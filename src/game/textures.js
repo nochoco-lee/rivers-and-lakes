@@ -279,7 +279,7 @@ export function textureFor(kind, repeatX = 1, repeatY = 1) {
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(rx, ry);
     tex.anisotropy = 8; // 비스듬히 보는 바닥이 뿌옇지 않게
-    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.encoding = THREE.sRGBEncoding;
     textureCache.set(key, tex);
   }
   return textureCache.get(key);

@@ -4,9 +4,9 @@
 // 여기서는 현재 위치(거점/야외 월드 좌표)로 기후 입력을 만들고,
 // S.weather를 전진시키며, 다른 시스템이 읽을 영향값을 제공한다.
 // 연출은 weather-fx.js + main.js 하늘, 소리는 audio.js가 맡는다.
-import { S } from "./state.js?v=202612271527";
-import { hubGeo, hubWorldPos, lonLatFromWorld, terrainAtWorld } from "./data.js?v=202612271527";
-import { clockOf } from "./rules.js?v=202612271527";
+import { S } from "./state.js?v=202612271600";
+import { hubGeo, hubWorldPos, lonLatFromWorld, terrainAtWorld } from "./data.js?v=202612271600";
+import { clockOf } from "./rules.js?v=202612271600";
 
 // ---------- 코어 미러 (src/core/weather.ts와 같은 규칙) ----------
 export const WEATHER_KINDS = ["clear", "cloudy", "rain", "storm", "fog", "snow", "dust"];

@@ -1,26 +1,26 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271527";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271527";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271527";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271527";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271527";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271527";
-import { $ } from "./dom.js?v=202612271527";
-import { toast } from "./ui.js?v=202612271527";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271527";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271527";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271527";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271527";
-import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271527";
-import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271527";
-import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271527";
-import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271527";
-import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271527";
-import { perksHere, sectMenuOptions } from "./sects.js?v=202612271527";
-import { gateMenuOptions } from "./sect-access.js?v=202612271527";
-import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271527";
-import { playSfx } from "./audio.js?v=202612271527";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271600";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271600";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271600";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271600";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271600";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271600";
+import { $ } from "./dom.js?v=202612271600";
+import { toast } from "./ui.js?v=202612271600";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271600";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271600";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271600";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271600";
+import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271600";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271600";
+import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271600";
+import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271600";
+import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271600";
+import { perksHere, sectMenuOptions } from "./sects.js?v=202612271600";
+import { gateMenuOptions } from "./sect-access.js?v=202612271600";
+import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271600";
+import { playSfx } from "./audio.js?v=202612271600";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
