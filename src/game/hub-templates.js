@@ -1,12 +1,12 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270404";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270404";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612270404";
-import { AssetManager } from "./assets.js?v=202612270404";
-import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270404";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612270404";
-import { inferNpcJob } from "./rules.js?v=202612270404";
+import { M, S } from "./state.js?v=202612270948";
+import { box, cyl, glowMat, label, mat, registerLantern, scene } from "./scene.js?v=202612270948";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612270948";
+import { AssetManager } from "./assets.js?v=202612270948";
+import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270948";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612270948";
+import { inferNpcJob } from "./rules.js?v=202612270948";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -100,8 +100,9 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   const furn = (lx, lz, lw, ld, lh, color) => {
     box(lw, lh, ld, color, lx, lh / 2, lz); colLocal(lx, lz, lw, ld, lh);
   };
-  // 바닥 (실내임을 알 수 있게 흙바닥과 다른 색)
-  box(w - 0.1, 0.08, d - 0.1, 0xb09a78, 0, 0.04, 0, M.chunkGroup, "wood"); // 실내 마루
+  // 기단(돌 받침) + 바닥
+  box(w + 0.7, 0.3, d + 0.7, 0x9a8a76, 0, 0.02, 0, M.chunkGroup, "stone");
+  box(w - 0.1, 0.08, d - 0.1, 0xb09a78, 0, 0.2, 0, M.chunkGroup, "wood"); // 실내 마루
   // 벽: 뒷벽·옆벽 통짜, 앞벽은 문 구멍 + 인방
   const t = 0.35, doorW = w >= 9 ? 2.2 : 1.8, doorH = Math.min(2.3, h - 0.5);
   const wallSeg = (lw, ld, lx, lz) => { box(lw, h, ld, wallColor, lx, h / 2, lz, M.chunkGroup, "wall"); colLocal(lx, lz, lw, ld, h); };
@@ -128,20 +129,46 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   // 모서리 기둥 + 창 (불빛이 새는 창호)
   for (const sx of [-1, 1]) {
     cyl(0.15, 0.15, h, accent, sx * (w / 2 - 0.1), h / 2, d / 2 + 0.1);
+    cyl(0.26, 0.32, 0.3, 0x9a8a76, sx * (w / 2 - 0.1), 0.15, d / 2 + 0.1); // 주춧돌
+    box(0.55, 0.2, 0.55, DARK, sx * (w / 2 - 0.1), h - 0.12, d / 2 + 0.1); // 공포 받침
     if (segW > 1.7) {
       const wx = sx * (doorW / 2 + segW / 2);
-      box(1.0, 1.05, 0.07, 0xffd9a0, wx, 1.75, d / 2 + 0.03);
+      box(1.0, 1.05, 0.07, 0xffd9a0, wx, 1.75, d / 2 + 0.03).material = glowMat(0xffd9a0, 0.75);
       box(1.06, 0.09, 0.09, DARK, wx, 2.3, d / 2 + 0.03);
       box(1.06, 0.09, 0.09, DARK, wx, 1.2, d / 2 + 0.03);
+      // 창호 살 (격자 문양)
+      for (const off of [-0.25, 0, 0.25]) box(0.045, 1.05, 0.09, DARK, wx + off, 1.75, d / 2 + 0.05);
+      box(1.0, 0.045, 0.09, DARK, wx, 1.75, d / 2 + 0.05);
     }
-    box(0.07, 1.0, 0.95, 0xffd9a0, sx * (w / 2 + 0.02), 1.75, 0); // 옆창
+    box(0.07, 1.0, 0.95, 0xffd9a0, sx * (w / 2 + 0.02), 1.75, 0).material = glowMat(0xffd9a0, 0.75); // 옆창
   }
   // 문 앞 계단 + 등롱 (열려 있음을 멀리서도 알 수 있게)
-  box(doorW + 0.8, 0.16, 0.7, 0x9a8a76, 0, 0.08, d / 2 + 0.45);
+  box(doorW + 1.1, 0.16, 0.95, 0x9a8a76, 0, 0.08, d / 2 + 0.55, M.chunkGroup, "stone");
+  box(doorW + 0.7, 0.16, 0.6, 0xb8a888, 0, 0.22, d / 2 + 0.38, M.chunkGroup, "stone");
+  for (const side of [-1, 1]) { // 문 앞 난간
+    box(0.09, 0.09, 1.0, DARK, side * (doorW / 2 + 0.62), 0.72, d / 2 + 0.55);
+    cyl(0.05, 0.05, 0.72, accent, side * (doorW / 2 + 0.62), 0.36, d / 2 + 0.95);
+  }
+  // 세로 간판 (거리에서 읽히는 무협식 표식)
+  box(0.42, 1.7, 0.09, DARK, w / 2 - 0.45, h - 0.75, d / 2 + 0.42);
+  box(0.3, 1.5, 0.05, accent, w / 2 - 0.45, h - 0.75, d / 2 + 0.48);
   for (const side of [-1, 1]) {
-    cyl(0.17, 0.17, 0.44, facility === "gisaeng" || facility === "gambling" ? 0xd94f3d : 0xf2c14e,
+    const lampColor = facility === "gisaeng" || facility === "gambling" ? 0xd94f3d : 0xf2c14e;
+    const lampMesh = cyl(0.17, 0.17, 0.44, lampColor,
       side * (doorW / 2 + 0.55), 2.45, d / 2 + 0.4);
+    lampMesh.material = glowMat(lampColor, 0.95);
     box(0.05, 0.5, 0.05, DARK, side * (doorW / 2 + 0.55), 2.85, d / 2 + 0.4);
+    // 문 앞 등롱: 밤에 실제 점광원 (가까운 것만 풀에서 켜진다)
+    registerLantern(lampMesh,
+      facility === "gisaeng" || facility === "gambling" ? 0xff4a3a
+      : facility === "blackmarket" ? 0xb46ae8 : 0xffa050,
+      facility === "gisaeng" ? 2.0 : 1.4, 15);
+  }
+  // 실내 불빛: 창호로 새는 빛 + 실내 점광원 하나
+  {
+    const inner = new THREE.Object3D();
+    inner.position.set(0, 2.1, 0); g.add(inner);
+    registerLantern(inner, 0xffb060, 1.25, 13);
   }
   // 간판 널 + 이름표
   box(Math.min(w * 0.72, 4.6), 0.8, 0.12, DARK, 0, h - 0.32, d / 2 + 0.16);
@@ -150,13 +177,34 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     lb.position.set(0, h + 0.32, d / 2 + 0.55); lb.scale.set(2.9, 0.72, 1);
     g.add(lb);
   }
-  // 지붕 (실내 진입 시 반투명 처리 대상)
-  const slabD = d / 2 + 0.85;
-  const r1 = box(w + 1.0, 0.18, slabD, roofColor, 0, h + 0.45, -d / 4, M.chunkGroup, "roof");
-  r1.rotation.x = 0.42;
-  const r2 = box(w + 1.0, 0.18, slabD, roofColor, 0, h + 0.45, d / 4, M.chunkGroup, "roof");
-  r2.rotation.x = -0.42;
-  const ridge = box(w + 0.7, 0.22, 0.55, 0x3a3a44, 0, h + 0.88, 0, M.chunkGroup, "roof");
+  // 지붕: 곡선 처마 (3단 경사로 오목한 곡선 + 처마 끝 살짝 들림)
+  const roofMeshes = [];
+  for (const dir of [-1, 1]) {
+    const segs = [ // [중심 z 비율, 높이, 기울기]
+      [0.16, h + 0.78, 0.52], [0.42, h + 0.52, 0.38], [0.68, h + 0.34, 0.2],
+    ];
+    for (const [zf, ry, tilt] of segs) {
+      const seg = box(w + 1.15, 0.16, d * 0.34 + 0.5, roofColor,
+        0, ry, dir * d * zf, M.chunkGroup, "roof");
+      seg.rotation.x = -dir * tilt;
+      roofMeshes.push(seg);
+    }
+    // 처마 끝 치켜올림
+    for (const sx of [-1, 1]) {
+      const tip = box(0.55, 0.14, 0.9, roofColor,
+        sx * (w / 2 + 0.45), h + 0.42, dir * (d / 2 + 0.55), M.chunkGroup, "roof");
+      tip.rotation.set(-dir * 0.15, 0, sx * 0.45);
+      roofMeshes.push(tip);
+    }
+  }
+  const ridge = box(w + 0.85, 0.26, 0.6, 0x3a3a44, 0, h + 0.98, 0, M.chunkGroup, "roof");
+  roofMeshes.push(ridge);
+  for (const sx of [-1, 1]) { // 용마루 양끝 치미 장식
+    const orn = box(0.34, 0.62, 0.55, 0x3a3a44, sx * (w / 2 + 0.42), h + 1.22, 0, M.chunkGroup, "roof");
+    orn.rotation.z = sx * -0.4;
+    roofMeshes.push(orn);
+  }
+  const r1 = roofMeshes[0], r2 = roofMeshes[3];
   const swap = Math.abs(sin) === 1;
   addPlatform(x, z, swap ? d + 0.6 : w + 0.6, swap ? w + 0.6 : d + 0.6, baseY + h + 0.8);
   // ----- 내부 가구 (facility별) -----
@@ -236,7 +284,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   if (!S.wilderness) {
     const hw = (swap ? d : w) / 2, hd = (swap ? w : d) / 2;
     S.openBuildings.push({ sign: signText, facility, x, z, w, d, rotationY: rotY,
-      baseY, group: g, roofMeshes: [r1, r2, ridge],
+      baseY, group: g, roofMeshes,
       minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
   }
   return g;
@@ -264,8 +312,9 @@ export function lanternAt(x, z, baseY = 0, color = 0xc23a2a) {
   const g = new THREE.Group(); g.position.set(x, baseY, z); M.chunkGroup.add(g);
   const saved = M.chunkGroup; M.chunkGroup = g;
   cyl(0.05, 0.05, 2.6, 0x5f4630, 0, 1.3, 0);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), mat(color));
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), glowMat(color, 0.95));
   lamp.position.set(0, 2.5, 0); g.add(lamp);
+  registerLantern(lamp, color === 0xc23a2a ? 0xff5a3a : 0xffa050, 1.6, 16);
   M.chunkGroup = saved;
   AssetManager.place("lantern", g);
 }

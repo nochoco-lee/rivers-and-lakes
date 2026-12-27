@@ -459,25 +459,37 @@ function buildLantern() {
   return node("lantern", p);
 }
 
-// ---------- 7. 무인 캐릭터 (노드 분리: arm_r 피벗 유지) ----------
+// ---------- 7. 무인 캐릭터 (노드 분리: 팔·다리 피벗, 걷기 애니메이션) ----------
 function buildCharacter() {
   const robe = new Part(); // 도포 몸통·치마·다리·띠 (재질 robe로 색 교체 가능)
-  robe.cyl(0.27, 0.4, 0.95, 0xffffff, 0, 0.92, 0, 12);          // 몸통
-  robe.cyl(0.4, 0.52, 0.55, 0xffffff, 0, 0.42, 0, 12);          // 치마 자락
+  robe.cyl(0.26, 0.38, 0.95, 0xffffff, 0, 0.94, 0, 14);         // 몸통
+  robe.cyl(0.38, 0.58, 0.62, 0xffffff, 0, 0.4, 0, 14);          // 넓게 퍼지는 자락
+  robe.cyl(0.58, 0.62, 0.09, 0xffffff, 0, 0.13, 0, 14);         // 자락 끝단
+  robe.box(0.3, 0.62, 0.05, 0xffffff, 0, 0.62, 0.47, [0.18, 0, 0]); // 앞자락 겹침
   robe.box(0.34, 0.1, 0.06, 0xffffff, 0, 1.28, 0.27, [0.5, 0, 0]); // 옷깃 V
   robe.box(0.34, 0.1, 0.06, 0xffffff, 0, 1.28, 0.27, [-0.5, 0, 0]);
   const belt = new Part();
   belt.cyl(0.42, 0.44, 0.16, 0xffffff, 0, 0.78, 0, 12);
   belt.box(0.16, 0.42, 0.05, 0xffffff, 0.18, 0.52, 0.42, [0.12, 0, 0.08]); // 띠 자락
   belt.sphere(0.09, 0xffffff, -0.3, 0.72, 0.3, 8, 6);           // 옥패
-  const legs = new Part();
-  for (const sx of [-1, 1]) {
-    legs.cyl(0.11, 0.13, 0.5, 0xffffff, sx * 0.16, 0.28, 0, 9); // 바지
-    legs.box(0.16, 0.1, 0.34, 0x2a2a2a, sx * 0.16, 0.05, 0.06); // 신발
-    legs.box(0.16, 0.16, 0.1, 0x2a2a2a, sx * 0.16, 0.12, -0.1);
-  }
+  belt.box(0.09, 0.95, 0.16, 0x3a3a44, 0.14, 1.12, -0.34, [0.12, 0, 0.5]); // 등 뒤 검집
+  belt.cyl(0.035, 0.035, 0.3, 0x2a2a2a, 0.38, 1.62, -0.38, 7, [0, 0, 0.5]); // 검자루
+  belt.sphere(0.055, C.gold, 0.46, 1.76, -0.38, 8, 6);          // 검수
+  const legGeo = () => { // 피벗 = 고관절(0.58), 아래로 뻗음: 걷기 스윙용 노드 분리
+    const leg = new Part();
+    leg.cyl(0.11, 0.13, 0.5, 0xffffff, 0, -0.3, 0, 9); // 바지
+    leg.box(0.16, 0.1, 0.34, 0x2a2a2a, 0, -0.53, 0.06); // 신발
+    leg.box(0.16, 0.16, 0.1, 0x2a2a2a, 0, -0.46, -0.1);
+    return leg;
+  };
   const head = new Part();
-  head.sphere(0.24, C.skin, 0, 1.68, 0, 14, 10, 1.08);
+  head.sphere(0.235, C.skin, 0, 1.68, 0, 16, 12, 1.1);
+  head.sphere(0.028, 0x2a2118, -0.085, 1.71, 0.215, 6, 5);      // 눈
+  head.sphere(0.028, 0x2a2118, 0.085, 1.71, 0.215, 6, 5);
+  head.box(0.09, 0.02, 0.02, 0x2a2118, -0.085, 1.79, 0.22);     // 눈썹
+  head.box(0.09, 0.02, 0.02, 0x2a2118, 0.085, 1.79, 0.22);
+  head.sphere(0.045, C.skin, -0.24, 1.66, 0, 7, 6);             // 귀
+  head.sphere(0.045, C.skin, 0.24, 1.66, 0, 7, 6);
   head.cyl(0.1, 0.13, 0.18, C.skin, 0, 1.44, 0, 9);             // 목
   head.sphere(0.13, 0x2a2118, 0, 1.9, -0.1, 10, 7, 0.8);        // 상투 머리
   head.sphere(0.085, 0x2a2118, 0, 2.0, -0.12, 9, 7);            // 상투
@@ -487,15 +499,17 @@ function buildCharacter() {
   hat.cyl(0.56, 0.58, 0.045, 0xb8945a, 0, 1.81, 0, 16);
   const armGeo = (sx) => {
     const a = new Part(); // 피벗 = 어깨, 아래로 뻗음
-    a.cyl(0.13, 0.17, 0.42, 0xffffff, sx * 0.05, -0.2, 0, 10, [0, 0, sx * 0.18]); // 소매
-    a.cyl(0.085, 0.1, 0.4, 0xffffff, sx * 0.12, -0.58, 0, 9, [0, 0, sx * 0.1]);   // 팔
+    a.cyl(0.15, 0.26, 0.5, 0xffffff, sx * 0.07, -0.24, 0, 12, [0, 0, sx * 0.2]); // 넓은 소매
+    a.cyl(0.26, 0.3, 0.1, 0xffffff, sx * 0.12, -0.5, 0, 12, [0, 0, sx * 0.2]);   // 소매 끝단
+    a.cyl(0.08, 0.095, 0.38, 0xffffff, sx * 0.14, -0.64, 0, 9, [0, 0, sx * 0.1]); // 팔
     a.sphere(0.095, C.skin, sx * 0.16, -0.82, 0, 9, 7);                          // 손
     return a;
   };
   return node("character", null, { children: [
     node("robe", robe, { material: "robe" }),
     node("belt", belt, { material: "belt" }),
-    node("legs", legs, { material: "legs" }),
+    node("leg_l", legGeo(), { t: [-0.16, 0.58, 0], material: "legs" }),
+    node("leg_r", legGeo(), { t: [0.16, 0.58, 0], material: "legs" }),
     node("head", head),
     node("hat", hat),
     node("arm_l", armGeo(-1), { t: [-0.4, 1.36, 0], material: "robe" }),

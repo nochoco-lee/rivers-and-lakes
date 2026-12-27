@@ -1,49 +1,86 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612270404";
-import { M, S } from "./state.js?v=202612270404";
-import { alleyLight, camera, hemi, lanternLight, renderer, scene, sun } from "./scene.js?v=202612270404";
-import { horseMesh, playerMesh } from "./characters.js?v=202612270404";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612270404";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612270404";
-import { $ } from "./dom.js?v=202612270404";
-import { toast, updateHud } from "./ui.js?v=202612270404";
-import { camPitch, camYaw } from "./input.js?v=202612270404";
-import { step } from "./sim.js?v=202612270404";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612270948";
+import { M, S } from "./state.js?v=202612270948";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612270948";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612270948";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612270948";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612270948";
+import { $ } from "./dom.js?v=202612270948";
+import { toast, updateHud } from "./ui.js?v=202612270948";
+import { camPitch, camYaw } from "./input.js?v=202612270948";
+import { step } from "./sim.js?v=202612270948";
 
 // ---------- 낮밤 조명 ----------
-export const SKY_KEYS = [ // [시각, 하늘색, 태양 강도]
-  [0, 0x141c33, 0.12], [5, 0x1c2440, 0.15], [6.5, 0xe8a06a, 0.7], [9, 0x87b5d6, 1.6],
-  [16, 0x87b5d6, 1.6], [18, 0xd97a4a, 0.75], [19.5, 0x2a3050, 0.2], [24, 0x141c33, 0.12],
+// 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
+// 새벽/황혼은 따뜻하고 길게, 낮은 맑고, 밤은 달빛+등불이 주인공이다.
+export const SKY_KEYS = [
+  [0,    0x0a1226, 0x1c2a44, 0x16203a, 0.14, 0x9db8e8, 0.92, 1],
+  [4.5,  0x0d1730, 0x243354, 0x1a2745, 0.16, 0x9db8e8, 0.94, 1],
+  [6,    0x35507e, 0xe8a06a, 0xc9a184, 0.55, 0xffa860, 1.05, 0.45],
+  [7.5,  0x4a7fb5, 0xd8e6ee, 0xbcd2e2, 1.25, 0xffd9a8, 1.1, 0.08],
+  [10,   0x3a6ea8, 0xcfe4f2, 0xaecfe4, 1.65, 0xfff2d8, 1.12, 0],
+  [15.5, 0x3d72ac, 0xd2e2ec, 0xb4cede, 1.55, 0xffeecf, 1.12, 0],
+  [17.5, 0x46618f, 0xf0a868, 0xd8a888, 0.95, 0xffa860, 1.08, 0.12],
+  [18.8, 0x2c3a63, 0xd96a4a, 0x9a6a72, 0.4, 0xff8a50, 1.0, 0.55],
+  [20,   0x101a36, 0x2c3a5c, 0x1e2a48, 0.18, 0xa8c0e8, 0.94, 1],
+  [24,   0x0a1226, 0x1c2a44, 0x16203a, 0.14, 0x9db8e8, 0.92, 1],
 ];
 export const _skyA = new THREE.Color(), _skyB = new THREE.Color();
+const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function lerpHex(a, b, t, out) { _c1.setHex(a); _c2.setHex(b); return out.copy(_c1).lerp(_c2, t); }
+export let nightFactor = 0, dawnDuskFactor = 0;
 export function updateSky() {
   const c = clockOf(S.gameMin);
   const h = c.hour + c.minute / 60;
   let i = 0;
   while (i < SKY_KEYS.length - 2 && h >= SKY_KEYS[i + 1][0]) i++;
-  const [h0, col0, int0] = SKY_KEYS[i], [h1, col1, int1] = SKY_KEYS[i + 1];
-  const t = Math.min(1, Math.max(0, (h - h0) / (h1 - h0)));
-  _skyA.setHex(col0); _skyB.setHex(col1); _skyA.lerp(_skyB, t);
-  scene.background.copy(_skyA);
-  scene.fog.color.copy(_skyA);
-  if (S.fogTint) scene.fog.color.lerp(_skyB.setHex(S.fogTint), 0.55); // 남만 독안개/북해 설무
-  const sunInt = int0 + (int1 - int0) * t;
-  sun.intensity = sunInt;
-  const ang = (h - 6) / 12 * Math.PI; // 해돋이(6시)~해넘이(18시) 궤도
-  // 그림자 카메라(±30m)가 플레이어를 따라다녀야 큰 도시 외곽에서도 그림자가 생긴다
+  const A = SKY_KEYS[i], B = SKY_KEYS[i + 1];
+  const t = Math.min(1, Math.max(0, (h - A[0]) / (B[0] - A[0])));
+  const top = lerpHex(A[1], B[1], t, new THREE.Color());
+  const horizon = lerpHex(A[2], B[2], t, new THREE.Color());
+  const fog = lerpHex(A[3], B[3], t, new THREE.Color());
+  if (S.fogTint) fog.lerp(_skyB.setHex(S.fogTint), 0.55); // 남만 독안개/북해 설무
+  const sunInt = A[4] + (B[4] - A[4]) * t;
+  const night = A[7] + (B[7] - A[7]) * t;
+  nightFactor = night;
+  dawnDuskFactor = Math.max(0, 1 - Math.abs(night - 0.5) * 2.4) * (sunInt > 0.3 ? 1 : 0.4);
+  skyUniforms.topColor.value.copy(top);
+  skyUniforms.horizonColor.value.copy(horizon);
+  skyUniforms.bottomColor.value.copy(fog).multiplyScalar(0.72);
+  skyUniforms.night.value = night;
+  scene.background.copy(horizon);
+  scene.fog.color.copy(fog);
+  // 기존 코드가 scene.fog.far로 시야를 정한다 → 지수 밀도로 환산
+  scene.fog.density = 1.15 / Math.max(40, scene.fog.far || 190);
+  renderer.toneMappingExposure = A[6] + (B[6] - A[6]) * t;
+  // 태양 궤도: 새벽 동쪽 낮게 → 정오 높게 → 황혼 서쪽 낮게. 밤에는 달빛으로 전환
+  const dayT = Math.min(1, Math.max(0, (h - 5.8) / 13.2));
+  const ang = dayT * Math.PI;
   const pp = S.player.pos;
-  sun.position.set(pp.x + Math.cos(ang) * 30, Math.max(4, Math.sin(ang) * 32), pp.z + 14);
-  sun.target.position.set(pp.x, 0, pp.z);
-  sun.color.setHex(h < 8 || h > 16.5 ? 0xffb070 : 0xfff2d8);
-  hemi.intensity = 0.35 + sunInt * 0.4;
-  const night = c.phase === "밤" ? 1 : c.phase === "황혼" || c.phase === "새벽" ? 0.5 : 0;
-  lanternLight.intensity = night * 1.4;
-  alleyLight.intensity = night * 1.2;
+  const sunDir = new THREE.Vector3(Math.cos(ang), Math.max(0.06, Math.sin(ang)), 0.42).normalize();
+  if (night > 0.6) sunDir.set(-0.45, 0.75, -0.3).normalize(); // 달
+  skyUniforms.sunDir.value.copy(sunDir);
+  skyUniforms.sunColor.value.copy(lerpHex(A[5], B[5], t, new THREE.Color()));
+  skyUniforms.sunGlow.value = 0.25 + (1 - night) * 0.75;
+  sun.position.set(pp.x + sunDir.x * 42, pp.y + sunDir.y * 42, pp.z + sunDir.z * 42);
+  sun.target.position.set(pp.x, pp.y, pp.z);
+  sun.intensity = sunInt;
+  sun.color.copy(skyUniforms.sunColor.value);
+  // 반구광: 하늘색/지면색 반사. 반사광(bounce)은 태양 반대쪽에서 약하게
+  hemi.color.copy(top).lerp(horizon, 0.45);
+  hemi.groundColor.copy(fog).multiplyScalar(0.62);
+  hemi.intensity = 0.34 + sunInt * 0.42;
+  bounce.position.set(pp.x - sunDir.x * 30, pp.y + 16, pp.z - sunDir.z * 30);
+  bounce.target.position.set(pp.x, pp.y, pp.z);
+  bounce.color.copy(horizon);
+  bounce.intensity = 0.1 + sunInt * 0.16;
+  lanternLight.intensity = night * 1.1;
+  alleyLight.intensity = night * 1.0;
 }
 
 // ---------- 렌더 동기화 ----------
-export function syncMeshes() {
+export function syncMeshes(dt = 1 / 60) {
   const p = S.player;
   updateSky();
   const mounted = S.horse.mounted;
@@ -57,9 +94,25 @@ export function syncMeshes() {
     const trot = Math.sin(S.tick * 0.55) * 0.65;
     horseMesh.legs[0].rotation.x = trot; horseMesh.legs[3].rotation.x = trot;
     horseMesh.legs[1].rotation.x = -trot; horseMesh.legs[2].rotation.x = -trot;
+    horseMesh.group.position.y += Math.abs(Math.sin(S.tick * 0.55)) * 0.07; // 트롯 상하
+    horseMesh.group.rotation.x = Math.sin(S.tick * 0.55) * 0.035;
   }
-  playerMesh.group.scale.y = p.meditating ? 0.68 : 1; // 가부좌 자세 흉내
-  playerMesh.armR.rotation.x = p.swingT > 0 ? -2.4 * Math.sin(p.swingT / 0.28 * Math.PI) : -0.15;
+  playerMesh.group.scale.y = p.meditating ? 0.82 : 1; // 가부좌 자세
+  if (p.swingT > 0) playerMesh.armR.rotation.x = -2.4 * Math.sin(p.swingT / 0.28 * Math.PI);
+  animatePerson(playerMesh, dt, {
+    mounted, meditating: p.meditating, downed: p.downed,
+    airborne: !mounted && (p.vy > 1.2 || (p.airPeakY != null && p.pos.y > 0.4 && p.vy < -1)),
+    swinging: p.swingT > 0,
+  });
+  // NPC 걷기 애니메이션 (보이는 것만, 먼 NPC는 생략해 성능 유지)
+  for (const n of S.npcs) {
+    if (!n.active || n.dead || !n.mesh.group.visible) continue;
+    if (n.mesh.group.position.distanceToSquared(p.pos) > 60 * 60) continue;
+    animatePerson(n.mesh, dt, { downed: n.downed, swinging: n.swingT > 0 });
+    if (n.swingT > 0) n.mesh.armR.rotation.x = -2.2 * Math.sin(n.swingT / 0.3 * Math.PI);
+  }
+  updateLanterns(p.pos, nightFactor, S.tick);
+  updateEffects(dt, p.pos, nightFactor, dawnDuskFactor);
   playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
   // 3인칭 카메라 궤도
   const dist = 9.5, target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
@@ -82,7 +135,8 @@ export function frame(now) {
   acc += realDt;
   last = now;
   while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
-  syncMeshes();
+  updateQuality(realDt);
+  syncMeshes(Math.min(realDt, 0.05));
   renderer.render(scene, camera);
 }
 // ---------- 시작 소속 선택 ----------

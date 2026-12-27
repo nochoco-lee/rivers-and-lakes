@@ -33,7 +33,9 @@ class El {
   getContext() {
     return { font: "", textAlign: "", fillStyle: "", fillRect() {}, fillText() {},
       clearRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
-      moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {}, scale() {} };
+      moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {}, scale() {},
+      createRadialGradient() { return { addColorStop() {} }; },
+      createLinearGradient() { return { addColorStop() {} }; } };
   }
   getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 600 }; }
   setPointerCapture() {}
@@ -95,6 +97,8 @@ const { buildHubPreview, enterWilderness, surroundInfo } =
   await import(`../src/game/wilderness.js${q}`);
 const { locationById } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
+const sceneMod = await import(`../src/game/scene.js${q}`);
+const charMod = await import(`../src/game/characters.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -391,6 +395,46 @@ check("경계 이탈 연속성: 남문 밖에서 야외로 나가고 위치가 �
   assert.ok(S.player.pos.z <= 140, `도착 스폰 z=${S.player.pos.z}`);
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.equal(S.wilderness, null);
+});
+
+check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·파티클", () => {
+  const { renderer, scene, skyUniforms, lightPool: lanternPool, lanternRegistry,
+    updateLanterns, updateEffects, petals: petalPoints, embers: emberPoints, mists: mistSprites } = sceneMod;
+  assert.equal(renderer.toneMapping, globalThis.THREE.ACESFilmicToneMapping);
+  assert.ok(scene.fog.isFogExp2, "FogExp2");
+  assert.ok(skyUniforms.topColor.value && skyUniforms.sunDir.value, "하늘 셰이더 유니폼");
+  assert.ok(lanternRegistry.length > 20, `등록 등롱 ${lanternRegistry.length}`);
+  S.player.pos.set(0, 0, 18);
+  updateLanterns(S.player.pos, 1, 1000); // 밤: 풀 광원 켜짐
+  const lit = lanternPool.filter((l) => l.intensity > 0).length;
+  assert.ok(lit > 0 && lit <= lanternPool.length, `밤 점광원 ${lit}/${lanternPool.length}`);
+  updateLanterns(S.player.pos, 0, 1010); // 낮: 꺼짐
+  assert.ok(lanternPool.every((l) => l.intensity === 0), "낮에는 점광원 꺼짐");
+  updateEffects(0.016, S.player.pos, 1, 0);
+  assert.ok(petalPoints.geometry.drawRange.count > 0, "꽃잎 파티클");
+  assert.ok(emberPoints.material.opacity > 0, "밤 불티");
+  assert.ok(mistSprites.length > 0, "안개 스프라이트");
+  console.log(`    lanterns=${lanternRegistry.length} lit=${lit}/${lanternPool.length} ` +
+    `petals=${petalPoints.geometry.drawRange.count}`);
+});
+
+check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세", () => {
+  const person = charMod.makePerson(0x4a6a8a, 0x2a3a5a, sceneMod.scene);
+  let maxLeg = 0, maxArm = 0;
+  for (let i = 0; i < 40; i++) {
+    person.group.position.z += 0.09; // 걷는 속도 흉내
+    charMod.animatePerson(person, 1 / 30, {});
+    maxLeg = Math.max(maxLeg, Math.abs(person.legL.rotation.x));
+    maxArm = Math.max(maxArm, Math.abs(person.armL.rotation.x));
+  }
+  assert.ok(maxLeg > 0.3, `다리 스윙 ${maxLeg.toFixed(2)}`);
+  assert.ok(maxArm > 0.2, `팔 스윙 ${maxArm.toFixed(2)}`);
+  assert.ok(person.legL.rotation.x * person.legR.rotation.x <= 0.01, "양다리 반대 위상");
+  for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { meditating: true });
+  assert.ok(Math.abs(person.legL.rotation.x) > 1.2, `운기 가부좌 ${person.legL.rotation.x.toFixed(2)}`);
+  for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { airborne: true, speed: 8 });
+  assert.ok(person.armL.rotation.z > 0.3, `경공 팔 벌림 ${person.armL.rotation.z.toFixed(2)}`);
+  sceneMod.scene.remove(person.group);
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

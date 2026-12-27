@@ -1,1 +1,46 @@
-{"assets": {"bamboo": {"path": "models/bamboo.gltf", "version": 1}, "character": {"path": "models/character.gltf", "version": 1}, "chest": {"path": "models/chest.gltf", "version": 1}, "city_gate": {"path": "models/city_gate.gltf", "version": 1}, "hall": {"path": "models/hall.gltf", "version": 1}, "horse": {"path": "models/horse.gltf", "version": 1}, "inn": {"path": "models/inn.gltf", "version": 1}, "lantern": {"path": "models/lantern.gltf", "version": 1}, "pine": {"path": "models/pine.gltf", "version": 1}, "table": {"path": "models/table.gltf", "version": 1}}, "schemaVersion": 1, "version": 3}
+{
+ "assets": {
+  "bamboo": {
+   "path": "models/bamboo.gltf",
+   "version": 1
+  },
+  "character": {
+   "path": "models/character.gltf",
+   "version": 3
+  },
+  "chest": {
+   "path": "models/chest.gltf",
+   "version": 1
+  },
+  "city_gate": {
+   "path": "models/city_gate.gltf",
+   "version": 1
+  },
+  "hall": {
+   "path": "models/hall.gltf",
+   "version": 1
+  },
+  "horse": {
+   "path": "models/horse.gltf",
+   "version": 1
+  },
+  "inn": {
+   "path": "models/inn.gltf",
+   "version": 1
+  },
+  "lantern": {
+   "path": "models/lantern.gltf",
+   "version": 1
+  },
+  "pine": {
+   "path": "models/pine.gltf",
+   "version": 1
+  },
+  "table": {
+   "path": "models/table.gltf",
+   "version": 1
+  }
+ },
+ "schemaVersion": 1,
+ "version": 5
+}

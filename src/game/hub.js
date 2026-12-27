@@ -1,11 +1,11 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270404";
-import { box, cyl, label, mat } from "./scene.js?v=202612270404";
-import { texturedMat } from "./textures.js?v=202612270404";
-import { AssetManager } from "./assets.js?v=202612270404";
-import { addCollider, addPlatform } from "./physics.js?v=202612270404";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270404";
+import { M, S } from "./state.js?v=202612270948";
+import { box, cyl, label, mat, registerLantern } from "./scene.js?v=202612270948";
+import { texturedMat } from "./textures.js?v=202612270948";
+import { AssetManager } from "./assets.js?v=202612270948";
+import { addCollider, addPlatform } from "./physics.js?v=202612270948";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270948";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {
@@ -36,6 +36,12 @@ export function buildInnVillage() {
   M.chunkGroup = savedChunkInn;
   addPlatform(0, -8, 15.2, 10.8, 3.6);           // 지붕 윗면 (경공으로 착지 가능)
   // 간판
+  { // 객잔 문 앞 등불 + 실내 불빛
+    const doorLamp = new THREE.Object3D(); doorLamp.position.set(0, 2.6, -2.4); M.chunkGroup.add(doorLamp);
+    registerLantern(doorLamp, 0xffa050, 1.9, 17);
+    const innerLamp = new THREE.Object3D(); innerLamp.position.set(0, 2.4, -8); M.chunkGroup.add(innerLamp);
+    registerLantern(innerLamp, 0xffb060, 1.5, 15);
+  }
   const sign = label("객잔 客棧", "#ffd75e"); sign.position.set(0, 3.1, -2.4); sign.scale.set(3.2, 0.8, 1); M.chunkGroup.add(sign);
   { // 에셋은 중심 (0,-8)에 배치. 로드되면 폴백을 숨기고 지붕 가림은 광선 판정에 맡긴다.
     const holder = new THREE.Group(); holder.position.set(0, 0, -8); holder.userData.occluderGroup = true; M.chunkGroup.add(holder);
@@ -97,6 +103,7 @@ export function buildInnVillage() {
       cyl(0.05, 0.05, 2.6, WOOD, lx, 1.3, lz);
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), mat(0xc23a2a));
       lamp.position.set(lx, 2.5, lz); M.chunkGroup.add(lamp);
+      registerLantern(lamp, 0xff5a3a, 1.8, 16);
     }
     box(2.2, 0.9, 1.1, 0x4a6a4a, 18, 0.45, 7); addCollider(18, 7, 2.2, 1.1, 0.95); // 노름판
     const alleySign = label("뒷골목", "#d8c9a8"); alleySign.position.set(12.5, 2.2, 2); M.chunkGroup.add(alleySign);
