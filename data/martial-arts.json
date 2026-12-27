@@ -551,9 +551,9 @@
    "icon": "☠",
    "kind": "hidden",
    "faction": "sapa",
-   "tier": "common",
+   "tier": "sect",
    "direction": "hidden",
-   "origin": "jianghu",
+   "origin": "sect",
    "desc": "사파 독장. 독 기운을 실어 은밀히 상하게 한다. 강호 금기라 눈총이 따른다.",
    "manualItem": "manual_sapa_poison_palm",
    "bonusPerStage": {
@@ -564,7 +564,10 @@
     "speed": 1.05,
     "energyCost": 1.0,
     "learnDifficulty": 4
-   }
+   },
+   "sect": "poison_master",
+   "sectStage": "intro",
+   "requiredRank": 0
   },
   {
    "id": "sapa_yin_wind_palm",
@@ -903,7 +906,7 @@
     "energyCost": 0.95,
     "learnDifficulty": 2
    },
-   "sect": "heukdo",
+   "sect": "black_master",
    "sectStage": "intro",
    "requiredRank": 0
   },
@@ -930,7 +933,7 @@
    "sect": "heukdo",
    "sectStage": "mid",
    "requiredRank": 1,
-   "prereq": "heukdo_dagger"
+   "prereq": "heukdo_intro_blade"
   },
   {
    "id": "heukdo_blood_palm",
@@ -1569,7 +1572,7 @@
     "energyCost": 1.0,
     "learnDifficulty": 2
    },
-   "sect": "surochae",
+   "sect": "river_master",
    "sectStage": "intro",
    "requiredRank": 0
   },
@@ -1596,7 +1599,7 @@
    "sect": "surochae",
    "sectStage": "mid",
    "requiredRank": 1,
-   "prereq": "surochae_wave_blade"
+   "prereq": "surochae_intro_blade"
   },
   {
    "id": "surochae_surge_palm",
@@ -1727,9 +1730,9 @@
    "icon": "🪡",
    "kind": "hidden",
    "faction": "sapa",
-   "tier": "common",
+   "tier": "sect",
    "direction": "hidden",
-   "origin": "jianghu",
+   "origin": "sect",
    "desc": "사파 암기술. 연막과 함께 표창을 던져 빠져나간다.",
    "manualItem": "manual_sapa_smoke_dart",
    "bonusPerStage": {
@@ -1740,7 +1743,258 @@
     "speed": 1.1,
     "energyCost": 0.95,
     "learnDifficulty": 3
-   }
+   },
+   "sect": "dart_master",
+   "sectStage": "intro",
+   "requiredRank": 0
+  },
+  {
+   "id": "poison_master_bone",
+   "name": "백골독조",
+   "icon": "☠",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_poison_master_bone",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "poison_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "sapa_poison_palm"
+  },
+  {
+   "id": "poison_master_king",
+   "name": "만독귀종",
+   "icon": "☠",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_poison_master_king",
+   "bonusPerStage": {
+    "attack": 10,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "poison_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "poison_master_bone"
+  },
+  {
+   "id": "dart_master_leaf",
+   "name": "유엽비도",
+   "icon": "🍃",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_dart_master_leaf",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 2
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "dart_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "sapa_smoke_dart"
+  },
+  {
+   "id": "dart_master_rain",
+   "name": "만천화우",
+   "icon": "🌸",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_dart_master_rain",
+   "bonusPerStage": {
+    "attack": 10,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "dart_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "dart_master_leaf"
+  },
+  {
+   "id": "black_master_three_cuts",
+   "name": "마삼도 삼절도",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_black_master_three_cuts",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "black_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "heukdo_dagger"
+  },
+  {
+   "id": "black_master_night",
+   "name": "흑야행",
+   "icon": "🌙",
+   "kind": "lightness",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_black_master_night",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "black_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "black_master_three_cuts"
+  },
+  {
+   "id": "river_master_tide",
+   "name": "강표 조수장",
+   "icon": "🌊",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 mid 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_river_master_tide",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   },
+   "sect": "river_master",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "surochae_wave_blade"
+  },
+  {
+   "id": "river_master_dragon",
+   "name": "번강룡",
+   "icon": "🐉",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "사파 고수 문하의 advanced 무공. 스승에게 공헌과 지위로 전수받는다.",
+   "manualItem": "manual_river_master_dragon",
+   "bonusPerStage": {
+    "attack": 11,
+    "maxHp": 5
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 5
+   },
+   "sect": "river_master",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "river_master_tide"
+  },
+  {
+   "id": "heukdo_intro_blade",
+   "name": "흑도 입문도",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "조직에 가입한 뒤 배우는 입문 도법.",
+   "manualItem": "manual_heukdo_intro_blade",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "heukdo",
+   "sectStage": "intro",
+   "requiredRank": 0
+  },
+  {
+   "id": "surochae_intro_blade",
+   "name": "수로채 입문도",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "조직에 가입한 뒤 배우는 입문 도법.",
+   "manualItem": "manual_surochae_intro_blade",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "surochae",
+   "sectStage": "intro",
+   "requiredRank": 0
   }
  ]
 }

@@ -133,10 +133,16 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     (scene.js를 건드리지 않고 scene 익스포트에 얹는다)
   - `magyo.js` 마교 서열전·하극상·교내 의뢰 (규칙은 코어
     `src/core/magyo.ts` 미러, 설계 `docs/magyo.md`)
-  - `crime.js` 범죄 동사(소매치기·상점 절도·협박·기물파손·무단침입)+
+  - `crime.js` 범죄 동사(협박·기물파손·무단침입)+
     현상금 게시/추격자/변제/자수 (규칙은 코어 `src/core/crime.ts` 미러,
     설계 `docs/crime-and-bounty.md`. 범죄 수치 단일 출처는 코어
     `CRIME_DEFS`이며 게임 `rules.js` 표는 파생 미러다)
+  - `loot.js` 전리품 드롭/줍기 (규칙은 코어 `src/core/crime.ts`
+    `lootDropFor` 미러, 설계 `docs/crime-and-bounty.md`)
+  - `armed.js` 무장/비무장·구역별 단속 (규칙은 코어
+    `src/core/armed.ts` 미러)
+  - `story.js` 주이야기 1막 「청운패」 (규칙은 코어
+    `src/core/story.ts` 미러, 설계 `docs/story-act1.md`)
   - `river.js` 강 확장·배 운항·수적 (규칙은 코어 `src/core/river.ts`
     미러, 설계 `docs/river-travel.md`. 강 폭·나루터 데이터는
     `data/geography.json` 원본, 야외 강/다리/부두 렌더링은

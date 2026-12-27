@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "note": "문파·출신(시작 선택) 정의. 형식·검증은 src/core/sects.ts validateSectsData, 설계는 docs/sects-and-affiliation.md. 출신은 초기 소속(sectId)과 시작 거점을 정하고 세이브에 남는다. 마교는 본산 단일 시작(접경 거점 없음 — docs/faction-balance.md 검토), 낭인은 도시 지점 선택.",
+ "note": "문파·출신(시작 선택) 정의. 형식·검증은 src/core/sects.ts validateSectsData, 설계는 docs/sects-and-affiliation.md. 출신은 초기 소속(sectId)과 시작 거점을 정하고 세이브에 남는다. 마교는 본산 단일 시작(접경 거점 없음 — docs/faction-balance.md 검토), 낭인은 도시 지점 선택. 사파 시작은 조직 졸개가 아니라 사파 고수(독왕·암기 고수·흑도 거두·수적 두목)의 제자로 시작한다 (2026-12-27 피드백). 녹림/흑도/수로채 조직은 나중에 가입하거나 세울 수 있는 세력으로 남고, 구 출신(origin_nokrim 등)은 legacy로 표시해 시작 화면에서 숨기되 기존 세이브 출신 기록은 유지한다.",
  "sects": [
   {
    "id": "shaolin",
@@ -180,6 +180,61 @@
    "homeHubId": "magyo_hq",
    "desc": "강자지존의 마교. 서열로 오르고, 원한으로 되갚는다.",
    "representativeArtId": "hyeolma_art",
+   "contactRoles": [
+    "sapa",
+    "martial"
+   ]
+  },
+  {
+   "id": "poison_master",
+   "name": "독왕 구양독 문하",
+   "faction": "sapa",
+   "homeHubId": "chengdu",
+   "desc": "독왕 구양독의 제자. 성도 약방 뒤편에서 독과 암기를 배운다. 조직이 아니라 스승의 이름이 곧 간판이다.",
+   "representativeArtId": "poison_master_bone",
+   "contactRoles": [
+    "martial",
+    "sapa"
+   ],
+   "contactJobs": [
+    "pharmacist"
+   ],
+   "contactNameIncludes": [
+    "약재상",
+    "약방"
+   ]
+  },
+  {
+   "id": "dart_master",
+   "name": "비수객 유엽 문하",
+   "faction": "sapa",
+   "homeHubId": "suzhou",
+   "desc": "암기 고수 비수객 유엽의 제자. 소주 운하 가에서 비수와 연막, 경공을 배운다.",
+   "representativeArtId": "dart_master_leaf",
+   "contactRoles": [
+    "martial",
+    "sapa"
+   ]
+  },
+  {
+   "id": "black_master",
+   "name": "흑도 거두 마삼도 문하",
+   "faction": "sapa",
+   "homeHubId": "heukdo",
+   "desc": "개봉 흑도 거두 마삼도의 제자. 조직원이 아니라 거두 개인의 제자라, 흑도 가입은 나중의 선택이다.",
+   "representativeArtId": "black_master_three_cuts",
+   "contactRoles": [
+    "sapa",
+    "martial"
+   ]
+  },
+  {
+   "id": "river_master",
+   "name": "수적 두목 강표 문하",
+   "faction": "sapa",
+   "homeHubId": "surochae",
+   "desc": "장강 수적 두목 강표의 제자. 나루터에서 낭도법과 물길 읽는 법을 배운다. 수로채 가입은 나중의 선택이다.",
+   "representativeArtId": "river_master_tide",
    "contactRoles": [
     "sapa",
     "martial"
@@ -423,7 +478,8 @@
    "spawn": [
     0,
     -8
-   ]
+   ],
+   "legacy": true
   },
   {
    "id": "origin_heukdo",
@@ -444,7 +500,8 @@
    "spawn": [
     -18,
     0
-   ]
+   ],
+   "legacy": true
   },
   {
    "id": "origin_surochae",
@@ -467,7 +524,8 @@
    "spawn": [
     -8,
     0
-   ]
+   ],
+   "legacy": true
   },
   {
    "id": "origin_sapa_master",
@@ -488,7 +546,8 @@
    "spawn": [
     13,
     10
-   ]
+   ],
+   "legacy": true
   },
   {
    "id": "origin_magyo",
@@ -591,6 +650,98 @@
    "spawn": [
     0,
     18
+   ]
+  },
+  {
+   "id": "origin_poison_disciple",
+   "faction": "sapa",
+   "name": "독왕 구양독의 제자",
+   "sectId": "poison_master",
+   "hubId": "chengdu",
+   "standing": 2,
+   "credit": 28,
+   "gold": 35,
+   "startArts": [
+    "sapa_poison_palm"
+   ],
+   "startItems": {
+    "antidote": 1,
+    "poison_needle": 2
+   },
+   "pros": "독·암기(hidden) 천장이 높음 · 성도 도시 시작 · 스승 전수 3단계",
+   "cons": "독은 강호 금기라 정파 눈총·평판 리스크 · 정면 대결 약함",
+   "intro": "성도 약방 뒤편, 독왕 구양독의 문하다. 스승의 이름은 방패이자 족쇄다.",
+   "spawn": [
+    6,
+    -2
+   ]
+  },
+  {
+   "id": "origin_dart_disciple",
+   "faction": "sapa",
+   "name": "비수객 유엽의 제자",
+   "sectId": "dart_master",
+   "hubId": "suzhou",
+   "standing": 6,
+   "credit": 32,
+   "gold": 40,
+   "startArts": [
+    "sapa_smoke_dart"
+   ],
+   "startItems": {
+    "throwing_knife": 3
+   },
+   "pros": "암기·경공 성장 · 소주 운하 도시 시작 · 만천화우까지 전수",
+   "cons": "정면 화력 낮음 · 비수 보급이 생명줄",
+   "intro": "소주 운하 가, 비수객 유엽의 문하다. 잎사귀처럼 가볍게, 비수처럼 정확하게.",
+   "spawn": [
+    0,
+    18
+   ]
+  },
+  {
+   "id": "origin_black_disciple",
+   "faction": "sapa",
+   "name": "흑도 거두 마삼도의 제자",
+   "sectId": "black_master",
+   "hubId": "heukdo",
+   "standing": 5,
+   "credit": 42,
+   "gold": 45,
+   "startArts": [
+    "heukdo_dagger"
+   ],
+   "startItems": {},
+   "pros": "암시장·정보상 접근 · 신용 높음 · 흑도 가입은 나중 선택",
+   "cons": "관아·정파 순찰의 눈 · 스승의 원한까지 물려받음",
+   "intro": "개봉 흑도 뒷골목이다. 너는 조직원이 아니라 거두 마삼도 개인의 제자다.",
+   "spawn": [
+    -18,
+    0
+   ]
+  },
+  {
+   "id": "origin_river_disciple",
+   "faction": "sapa",
+   "name": "수적 두목 강표의 제자",
+   "sectId": "river_master",
+   "hubId": "surochae",
+   "standing": 3,
+   "credit": 38,
+   "gold": 40,
+   "startArts": [
+    "surochae_wave_blade"
+   ],
+   "startItems": {
+    "rope": 1,
+    "jerky": 1
+   },
+   "pros": "수로·표행 접점 · 배와 물길에 강함 · 수로채 가입은 나중 선택",
+   "cons": "육지 세력권 좁음 · 정파 토벌 시선",
+   "intro": "장강 나루터, 수적 두목 강표의 문하다. 강 위에서는 스승의 이름이 통행증이다.",
+   "spawn": [
+    -8,
+    0
    ]
   }
  ]

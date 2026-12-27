@@ -1380,6 +1380,156 @@
    "effect": {
     "manual": "sapa_smoke_dart"
    }
+  },
+  {
+   "id": "manual_poison_master_bone",
+   "name": "백골독조 비급",
+   "icon": "☠",
+   "category": "manual",
+   "desc": "백골독조 비급. 읽으면 무공을 익히거나 숙련이 오른다.",
+   "price": 190,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "poison_master_bone"
+   }
+  },
+  {
+   "id": "manual_poison_master_king",
+   "name": "만독귀종 비급",
+   "icon": "☠",
+   "category": "manual",
+   "desc": "만독귀종 비급. 읽으면 무공을 익히거나 숙련이 오른다.",
+   "price": 190,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "poison_master_king"
+   }
+  },
+  {
+   "id": "manual_dart_master_leaf",
+   "name": "유엽비도 비급",
+   "icon": "🍃",
+   "category": "manual",
+   "desc": "유엽비도 비급. 읽으면 무공을 익히거나 숙련이 오른다.",
+   "price": 190,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "dart_master_leaf"
+   }
+  },
+  {
+   "id": "manual_dart_master_rain",
+   "name": "만천화우 비급",
+   "icon": "🌸",
+   "category": "manual",
+   "desc": "만천화우 비급. 읽으면 무공을 익히거나 숙련이 오른다.",
+   "price": 190,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "dart_master_rain"
+   }
+  },
+  {
+   "id": "manual_black_master_three_cuts",
+   "name": "마삼도 삼절도 비급",
+   "icon": "🔪",
+   "category": "manual",
+   "desc": "마삼도 삼절도 비급. 읽으면 무공을 익히거나 숙련이 오른다.",
+   "price": 190,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "black_master_three_cuts"
+   }
+  },
+  {
+   "id": "manual_black_master_night",
+   "name": "흑야행 비급",
+   "icon": "🌙",
+   "category": "manual",
+   "desc": "흑야행 비급. 읽으면 무공을 익히거나 숙련이 오른다.",
+   "price": 190,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "black_master_night"
+   }
+  },
+  {
+   "id": "manual_river_master_tide",
+   "name": "강표 조수장 비급",
+   "icon": "🌊",
+   "category": "manual",
+   "desc": "강표 조수장 비급. 읽으면 무공을 익히거나 숙련이 오른다.",
+   "price": 190,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "river_master_tide"
+   }
+  },
+  {
+   "id": "manual_river_master_dragon",
+   "name": "번강룡 비급",
+   "icon": "🐉",
+   "category": "manual",
+   "desc": "번강룡 비급. 읽으면 무공을 익히거나 숙련이 오른다.",
+   "price": 190,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "river_master_dragon"
+   }
+  },
+  {
+   "id": "manual_heukdo_intro_blade",
+   "name": "흑도 입문도 비급",
+   "icon": "🔪",
+   "category": "manual",
+   "desc": "흑도 입문도 비급.",
+   "price": 120,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "heukdo_intro_blade"
+   }
+  },
+  {
+   "id": "manual_surochae_intro_blade",
+   "name": "수로채 입문도 비급",
+   "icon": "🔪",
+   "category": "manual",
+   "desc": "수로채 입문도 비급.",
+   "price": 120,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "effect": {
+    "manual": "surochae_intro_blade"
+   }
   }
  ],
  "note": "아이템 정의. 형식·검증은 src/core/economy.ts validateItems, 설계는 docs/economy.md. shops[0]이 전문 상점(매입가 할인)이다.",
