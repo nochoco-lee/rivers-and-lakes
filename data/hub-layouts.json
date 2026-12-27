@@ -53752,6 +53752,1833 @@
      "z": 86.8
     }
    }
+  },
+  {
+   "id": "bukhae",
+   "bounds": {
+    "minX": -78.4,
+    "maxX": 78.4,
+    "minZ": -92.4,
+    "maxZ": 92.4
+   },
+   "ground": {
+    "w": 224,
+    "d": 252,
+    "color": 14674158,
+    "x": 0,
+    "z": 0
+   },
+   "palette": {
+    "wall": 11847896,
+    "roof": 3426410,
+    "leaf": 14477540,
+    "rock": 13162722
+   },
+   "zones": [
+    {
+     "id": "path",
+     "name": "빙문 길목",
+     "kind": "sect_path",
+     "minX": -78.4,
+     "maxX": 78.4,
+     "minZ": 25.2,
+     "maxZ": 47.6,
+     "desc": "얼음벽과 빙문 길목. 문지기에게 용무를 밝히고 허락을 받는 길목. 누구나 오간다."
+    },
+    {
+     "id": "core",
+     "name": "빙궁 안쪽",
+     "kind": "sect_core",
+     "minX": -78.4,
+     "maxX": 78.4,
+     "minZ": -92.4,
+     "maxZ": -25.2,
+     "desc": "빙궁 대전·빙공 비급각·한빙고·궁주 거처. 빙궁 사람만 들어간다."
+    },
+    {
+     "id": "outer",
+     "name": "빙궁 마당",
+     "kind": "sect_outer",
+     "minX": -78.4,
+     "maxX": 78.4,
+     "minZ": -25.2,
+     "maxZ": 25.2,
+     "desc": "손님 빙옥·한빙약방·빙검 대장간·연무장. 허락받은 손님까지."
+    },
+    {
+     "id": "village",
+     "name": "설원 장터",
+     "kind": "sect_village",
+     "minX": -78.4,
+     "maxX": 78.4,
+     "minZ": 47.6,
+     "maxZ": 92.4,
+     "desc": "중원 상단과 맞닿은 교역 장터. 객잔·상점·주민이 있어 초보가 성장할 수 있다."
+    }
+   ],
+   "roads": [
+    {
+     "x": 0,
+     "z": 74.2,
+     "w": 140,
+     "d": 9.8,
+     "color": 12109004
+    },
+    {
+     "x": 0,
+     "z": 36.4,
+     "w": 9.8,
+     "d": 112,
+     "color": 11452364
+    },
+    {
+     "x": 0,
+     "z": 5.6,
+     "w": 117.6,
+     "d": 8.4,
+     "color": 10794692
+    },
+    {
+     "x": 0,
+     "z": -36.4,
+     "w": 117.6,
+     "d": 8.4,
+     "color": 10268864
+    },
+    {
+     "x": 0,
+     "z": -61.6,
+     "w": 117.6,
+     "d": 8.4,
+     "color": 10268864
+    }
+   ],
+   "elements": [
+    {
+     "kind": "fence",
+     "x": -40.6,
+     "z": 25.2,
+     "w": 75.6,
+     "d": 0.56,
+     "h": 2.6,
+     "baseY": 0,
+     "color": 10469588,
+     "zone": "outer"
+    },
+    {
+     "kind": "fence",
+     "x": 40.6,
+     "z": 25.2,
+     "w": 75.6,
+     "d": 0.56,
+     "h": 2.6,
+     "baseY": 0,
+     "color": 10469588,
+     "zone": "outer"
+    },
+    {
+     "kind": "fence",
+     "x": -40.6,
+     "z": -25.2,
+     "w": 75.6,
+     "d": 0.56,
+     "h": 2.6,
+     "baseY": 0,
+     "color": 10469588,
+     "zone": "core"
+    },
+    {
+     "kind": "fence",
+     "x": 40.6,
+     "z": -25.2,
+     "w": 75.6,
+     "d": 0.56,
+     "h": 2.6,
+     "baseY": 0,
+     "color": 10469588,
+     "zone": "core"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": 25.2,
+     "baseY": 0,
+     "sign": "북해빙궁",
+     "color": 3821170,
+     "zone": "path"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": -25.2,
+     "baseY": 0,
+     "color": 3031138,
+     "zone": "path"
+    },
+    {
+     "kind": "arena",
+     "x": 0,
+     "z": -2.8,
+     "w": 25.2,
+     "d": 16.8,
+     "baseY": 0,
+     "ring": true,
+     "zone": "outer"
+    },
+    {
+     "kind": "signpost",
+     "x": 4.2,
+     "z": 86.8,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -22.4,
+     "z": 64.4,
+     "w": 18.2,
+     "d": 11.2,
+     "h": 4.83,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "설원객잔",
+     "facility": "inn"
+    },
+    {
+     "kind": "hall",
+     "x": 22.4,
+     "z": 64.4,
+     "w": 14,
+     "d": 9.8,
+     "h": 4.14,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "빙설약방",
+     "facility": "pharmacy"
+    },
+    {
+     "kind": "hall",
+     "x": -47.6,
+     "z": 64.4,
+     "w": 14,
+     "d": 9.8,
+     "h": 4.14,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "모피잡화점",
+     "facility": "shop"
+    },
+    {
+     "kind": "hall",
+     "x": 47.6,
+     "z": 64.4,
+     "w": 14,
+     "d": 9.8,
+     "h": 4.14,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "모피포목점",
+     "facility": "cloth"
+    },
+    {
+     "kind": "hall",
+     "x": 65.8,
+     "z": 64.4,
+     "w": 12.6,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "북해역참",
+     "facility": "station"
+    },
+    {
+     "kind": "hall",
+     "x": -65.8,
+     "z": 64.4,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.68,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -22.4,
+     "z": 84,
+     "w": 16.8,
+     "d": 9.8,
+     "h": 5.06,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "설원주루",
+     "facility": "restaurant",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 22.4,
+     "z": 84,
+     "w": 14,
+     "d": 9.8,
+     "h": 4.37,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "모피전당포",
+     "facility": "pawn",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": -47.6,
+     "z": 84,
+     "w": 15.4,
+     "d": 9.8,
+     "h": 4.37,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "빙공서점",
+     "facility": "book",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 47.6,
+     "z": 84,
+     "w": 14,
+     "d": 9.8,
+     "h": 4.14,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "sign": "가죽공방",
+     "facility": "shop",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": -65.8,
+     "z": 84,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.68,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 65.8,
+     "z": 84,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.68,
+     "baseY": 0,
+     "wallColor": 14209730,
+     "roofColor": 4872818,
+     "zone": "village",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "stall",
+     "x": -9.8,
+     "z": 72.8,
+     "w": 3.12,
+     "d": 1.8,
+     "h": 0.9,
+     "sign": "모피 노점",
+     "zone": "village",
+     "color": 6979222
+    },
+    {
+     "kind": "stall",
+     "x": 9.8,
+     "z": 72.8,
+     "w": 3.12,
+     "d": 1.8,
+     "h": 0.9,
+     "sign": "건어 노점",
+     "zone": "village",
+     "color": 6979222
+    },
+    {
+     "kind": "stall",
+     "x": -33.6,
+     "z": 72.8,
+     "w": 3.12,
+     "d": 1.8,
+     "h": 0.9,
+     "sign": "약재 노점",
+     "zone": "village",
+     "color": 6979222
+    },
+    {
+     "kind": "stall",
+     "x": 33.6,
+     "z": 72.8,
+     "w": 3.12,
+     "d": 1.8,
+     "h": 0.9,
+     "sign": "가죽 노점",
+     "zone": "village",
+     "color": 6979222
+    },
+    {
+     "kind": "table",
+     "x": -16.8,
+     "z": 71.4,
+     "zone": "village"
+    },
+    {
+     "kind": "table",
+     "x": 16.8,
+     "z": 71.4,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -28,
+     "z": 36.4,
+     "w": 8.4,
+     "d": 8.4,
+     "h": 7.48,
+     "baseY": 0,
+     "wallColor": 12899036,
+     "roofColor": 4084334,
+     "zone": "path"
+    },
+    {
+     "kind": "hall",
+     "x": 28,
+     "z": 36.4,
+     "w": 8.4,
+     "d": 8.4,
+     "h": 7.48,
+     "baseY": 0,
+     "wallColor": 12899036,
+     "roofColor": 4084334,
+     "zone": "path"
+    },
+    {
+     "kind": "stall",
+     "x": -16.8,
+     "z": 39.2,
+     "w": 3.12,
+     "d": 1.8,
+     "h": 0.9,
+     "sign": "보급 노점",
+     "zone": "path",
+     "color": 5926538
+    },
+    {
+     "kind": "stall",
+     "x": 16.8,
+     "z": 39.2,
+     "w": 3.12,
+     "d": 1.8,
+     "h": 0.9,
+     "sign": "보급 노점",
+     "zone": "path",
+     "color": 5926538
+    },
+    {
+     "kind": "hall",
+     "x": -44.8,
+     "z": 11.2,
+     "w": 16.8,
+     "d": 9.8,
+     "h": 4.6,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer",
+     "sign": "손님 빙옥",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -64.4,
+     "z": 11.2,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 44.8,
+     "z": 11.2,
+     "w": 15.4,
+     "d": 9.8,
+     "h": 4.6,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer",
+     "sign": "한빙약방",
+     "facility": "pharmacy"
+    },
+    {
+     "kind": "hall",
+     "x": 64.4,
+     "z": 11.2,
+     "w": 12.6,
+     "d": 8.4,
+     "h": 4.14,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer",
+     "sign": "제자 숙소",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -44.8,
+     "z": -14,
+     "w": 15.4,
+     "d": 9.8,
+     "h": 4.37,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer",
+     "sign": "빙어 건조장",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": -64.4,
+     "z": -14,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 44.8,
+     "z": -14,
+     "w": 15.4,
+     "d": 9.8,
+     "h": 4.37,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer",
+     "sign": "빙검 대장간",
+     "facility": "smithy"
+    },
+    {
+     "kind": "hall",
+     "x": 64.4,
+     "z": -14,
+     "w": 12.6,
+     "d": 8.4,
+     "h": 4.14,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer",
+     "sign": "얼음 창고",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": -22.4,
+     "z": 16.8,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 22.4,
+     "z": 16.8,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 11847896,
+     "roofColor": 3426410,
+     "zone": "outer"
+    },
+    {
+     "kind": "chest",
+     "x": -33.6,
+     "z": -14,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 0,
+     "z": -47.6,
+     "w": 21,
+     "d": 11.2,
+     "h": 5.29,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core",
+     "sign": "빙궁 대전",
+     "facility": "shrine"
+    },
+    {
+     "kind": "hall",
+     "x": -39.2,
+     "z": -47.6,
+     "w": 15.4,
+     "d": 9.8,
+     "h": 4.6,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core",
+     "sign": "빙공 비급각",
+     "facility": "book"
+    },
+    {
+     "kind": "hall",
+     "x": 39.2,
+     "z": -47.6,
+     "w": 15.4,
+     "d": 9.8,
+     "h": 4.6,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core",
+     "sign": "한빙고",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": -19.6,
+     "z": -47.6,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 4.14,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core",
+     "sign": "빙기 창고",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": 19.6,
+     "z": -47.6,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 4.14,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core",
+     "sign": "궁주 거처",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -61.6,
+     "z": -47.6,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": 61.6,
+     "z": -47.6,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": -28,
+     "z": -72.8,
+     "w": 15.4,
+     "d": 9.8,
+     "h": 4.6,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core",
+     "sign": "장로 거처",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 28,
+     "z": -72.8,
+     "w": 15.4,
+     "d": 9.8,
+     "h": 4.6,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core",
+     "sign": "제자 빙옥",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 0,
+     "z": -72.8,
+     "w": 16.8,
+     "d": 9.8,
+     "h": 4.83,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core",
+     "sign": "빙조 사당",
+     "facility": "shrine"
+    },
+    {
+     "kind": "hall",
+     "x": -56,
+     "z": -72.8,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": 56,
+     "z": -72.8,
+     "w": 11.2,
+     "d": 8.4,
+     "h": 3.91,
+     "baseY": 0,
+     "wallColor": 11060444,
+     "roofColor": 2768482,
+     "zone": "core"
+    }
+   ],
+   "props": [
+    {
+     "kind": "pine",
+     "x": -72.8,
+     "z": 56,
+     "color": 14477540,
+     "snow": true
+    },
+    {
+     "kind": "pine",
+     "x": 72.8,
+     "z": 78.4,
+     "color": 14477540,
+     "snow": true
+    },
+    {
+     "kind": "pine",
+     "x": -72.8,
+     "z": 16.8,
+     "color": 14477540,
+     "snow": true
+    },
+    {
+     "kind": "pine",
+     "x": 72.8,
+     "z": 16.8,
+     "color": 14477540,
+     "snow": true
+    },
+    {
+     "kind": "pine",
+     "x": -72.8,
+     "z": -39.2,
+     "color": 14477540,
+     "snow": true
+    },
+    {
+     "kind": "pine",
+     "x": 72.8,
+     "z": -39.2,
+     "color": 14477540,
+     "snow": true
+    },
+    {
+     "kind": "pine",
+     "x": -50.4,
+     "z": -84,
+     "color": 14477540,
+     "snow": true
+    },
+    {
+     "kind": "pine",
+     "x": 50.4,
+     "z": -84,
+     "color": 14477540,
+     "snow": true
+    },
+    {
+     "kind": "pine",
+     "x": -70,
+     "z": 42,
+     "color": 14477540,
+     "snow": true,
+     "scale": 0.8
+    },
+    {
+     "kind": "pine",
+     "x": 70,
+     "z": 42,
+     "color": 14477540,
+     "snow": true,
+     "scale": 0.8
+    },
+    {
+     "kind": "pine",
+     "x": -70,
+     "z": -11.2,
+     "color": 14477540,
+     "snow": true,
+     "scale": 0.8
+    },
+    {
+     "kind": "pine",
+     "x": 70,
+     "z": -11.2,
+     "color": 14477540,
+     "snow": true,
+     "scale": 0.8
+    },
+    {
+     "kind": "pine",
+     "x": -42,
+     "z": 89.6,
+     "color": 14477540,
+     "snow": true,
+     "scale": 0.8
+    },
+    {
+     "kind": "pine",
+     "x": 42,
+     "z": 89.6,
+     "color": 14477540,
+     "snow": true,
+     "scale": 0.8
+    },
+    {
+     "kind": "lantern",
+     "x": -11.2,
+     "z": 72.8,
+     "baseY": 0,
+     "color": 15247421
+    },
+    {
+     "kind": "lantern",
+     "x": 11.2,
+     "z": 72.8,
+     "baseY": 0,
+     "color": 15247421
+    },
+    {
+     "kind": "lantern",
+     "x": -11.2,
+     "z": 61.6,
+     "baseY": 0,
+     "color": 15247421
+    },
+    {
+     "kind": "lantern",
+     "x": 11.2,
+     "z": 61.6,
+     "baseY": 0,
+     "color": 15247421
+    },
+    {
+     "kind": "lantern",
+     "x": -7,
+     "z": 28,
+     "baseY": 0,
+     "color": 6994152
+    },
+    {
+     "kind": "lantern",
+     "x": 7,
+     "z": 28,
+     "baseY": 0,
+     "color": 6994152
+    },
+    {
+     "kind": "lantern",
+     "x": -19.6,
+     "z": 5.6,
+     "baseY": 0,
+     "color": 12574962
+    },
+    {
+     "kind": "lantern",
+     "x": 19.6,
+     "z": 5.6,
+     "baseY": 0,
+     "color": 12574962
+    },
+    {
+     "kind": "lantern",
+     "x": -19.6,
+     "z": -19.6,
+     "baseY": 0,
+     "color": 12574962
+    },
+    {
+     "kind": "lantern",
+     "x": 19.6,
+     "z": -19.6,
+     "baseY": 0,
+     "color": 12574962
+    },
+    {
+     "kind": "lantern",
+     "x": -14,
+     "z": -36.4,
+     "baseY": 0,
+     "color": 9083624
+    },
+    {
+     "kind": "lantern",
+     "x": 14,
+     "z": -36.4,
+     "baseY": 0,
+     "color": 9083624
+    },
+    {
+     "kind": "lantern",
+     "x": -14,
+     "z": -61.6,
+     "baseY": 0,
+     "color": 9083624
+    },
+    {
+     "kind": "lantern",
+     "x": 14,
+     "z": -61.6,
+     "baseY": 0,
+     "color": 9083624
+    },
+    {
+     "kind": "banner",
+     "x": -9.8,
+     "z": 26.6,
+     "baseY": 0,
+     "color": 2768482
+    },
+    {
+     "kind": "banner",
+     "x": 9.8,
+     "z": 26.6,
+     "baseY": 0,
+     "color": 2768482
+    },
+    {
+     "kind": "banner",
+     "x": -14,
+     "z": -43.4,
+     "baseY": 0,
+     "color": 1977934
+    },
+    {
+     "kind": "banner",
+     "x": 14,
+     "z": -43.4,
+     "baseY": 0,
+     "color": 1977934
+    },
+    {
+     "kind": "rock",
+     "x": -25.2,
+     "z": 53.2,
+     "baseY": 0,
+     "scale": 1,
+     "color": 13162722
+    },
+    {
+     "kind": "rock",
+     "x": 25.2,
+     "z": 56,
+     "baseY": 0,
+     "scale": 0.9,
+     "color": 13162722
+    },
+    {
+     "kind": "rock",
+     "x": 50.4,
+     "z": -61.6,
+     "baseY": 0,
+     "scale": 0.9,
+     "color": 13162722
+    },
+    {
+     "kind": "rock",
+     "x": -25.2,
+     "z": 42,
+     "baseY": 0,
+     "scale": 0.8,
+     "color": 13162722
+    },
+    {
+     "kind": "rock",
+     "x": 25.2,
+     "z": 44.8,
+     "baseY": 0,
+     "scale": 0.8,
+     "color": 13162722
+    },
+    {
+     "kind": "rock",
+     "x": -33.6,
+     "z": 2.8,
+     "baseY": 0,
+     "scale": 0.8,
+     "color": 13162722
+    },
+    {
+     "kind": "rock",
+     "x": 33.6,
+     "z": -8.4,
+     "baseY": 0,
+     "scale": 0.8,
+     "color": 13162722
+    },
+    {
+     "kind": "well",
+     "x": -36.4,
+     "z": 77
+    },
+    {
+     "kind": "cart",
+     "x": 14,
+     "z": 89.6
+    },
+    {
+     "kind": "jar",
+     "x": -14,
+     "z": 61.6
+    },
+    {
+     "kind": "jar",
+     "x": 16.8,
+     "z": 61.6
+    },
+    {
+     "kind": "crate",
+     "x": 56,
+     "z": 2.8
+    },
+    {
+     "kind": "crate",
+     "x": -56,
+     "z": -22.4
+    },
+    {
+     "kind": "crate",
+     "x": -29.4,
+     "z": -39.2
+    },
+    {
+     "kind": "crate",
+     "x": 29.4,
+     "z": -39.2
+    }
+   ],
+   "npcs": [
+    {
+     "id": "bukhae_innkeeper",
+     "name": "객잔 주인",
+     "x": -22.4,
+     "z": 60.06,
+     "y": 0,
+     "role": "commoner",
+     "job": "innkeeper",
+     "zone": "village",
+     "line": "어서 오시오. 북해 바람은 뼈까지 시리오. 안쪽 소식은 점소이 귀가 밝소.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_waiter",
+     "name": "점소이",
+     "x": -18.2,
+     "z": 67.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "village",
+     "line": "무엇을 드시겠습니까? 빙궁 마당에 용무가 있으면 문지기에게 허락부터 받으시지요.",
+     "color": 10127986,
+     "wanderRadius": 1.68
+    },
+    {
+     "id": "bukhae_pharmacist",
+     "name": "약방 주인",
+     "x": 22.4,
+     "z": 60.76,
+     "y": 0,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "village",
+     "line": "동상에 걸리면 손부터 녹이지 마시오. 약부터 바르고 천천히 녹여야 하오.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_grocer",
+     "name": "잡화점 주인",
+     "x": -47.6,
+     "z": 60.76,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "방한 모피며 설피며, 설원 채비는 여기서 챙기시오.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_clothier",
+     "name": "포목점 주인",
+     "x": 47.6,
+     "z": 60.76,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "북해 모피는 중원 상단도 여기까지 와서 사 가오. 값은 신용 따라 다르오.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_station",
+     "name": "역참지기",
+     "x": 65.8,
+     "z": 61.46,
+     "y": 0,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "village",
+     "line": "말은 장터 남쪽 표지에서 빌리시오. 눈보라가 오기 전에 길을 나서시오.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_restaurant",
+     "name": "주루 주인",
+     "x": -22.4,
+     "z": 87.64,
+     "y": 0,
+     "role": "commoner",
+     "job": "restaurant_host",
+     "zone": "village",
+     "line": "뜨거운 술 한 잔이면 얼었던 속이 풀리오. 소식은 술잔 자리에서 다 나오오.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_pawn",
+     "name": "전당포 주인",
+     "x": 22.4,
+     "z": 87.64,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "희귀 모피면 값을 쳐 드리리다. 출처는 묻지 않소.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_bookseller",
+     "name": "서점 주인",
+     "x": -47.6,
+     "z": 87.64,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "설원 지리서와 빙공 입문서를 두었소. 비급은 빙궁 안쪽에서만 다루오.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_leather",
+     "name": "가죽 장인",
+     "x": 47.6,
+     "z": 87.64,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "가죽 갑옷이며 설피며, 설원 살림은 가죽공이오.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_hunter",
+     "name": "설원 사냥꾼",
+     "x": -7,
+     "z": 74.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "informant",
+     "zone": "village",
+     "line": "북해 바람은 뼈까지 시리오. 빙궁 마당은 문지기 허락이 있어야 드오.",
+     "color": 10127986,
+     "wanderRadius": 3.5
+    },
+    {
+     "id": "bukhae_resident1",
+     "name": "장터 주민",
+     "x": -36.4,
+     "z": 74.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "장터까지는 중원 상단도 오가오. 빙궁 마당은 우리도 함부로 못 가오.",
+     "color": 10127986,
+     "wanderRadius": 4.2,
+     "route": [
+      [
+       -36.4,
+       74.2
+      ],
+      [
+       -11.2,
+       74.2
+      ],
+      [
+       -11.2,
+       78.4
+      ],
+      [
+       -36.4,
+       78.4
+      ]
+     ]
+    },
+    {
+     "id": "bukhae_resident2",
+     "name": "장터 주민",
+     "x": 36.4,
+     "z": 78.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "밤이면 오로라가 장터 끝까지 떠오르오. 중원의 법은 여기까지 닿지 않소.",
+     "color": 10127986,
+     "wanderRadius": 4.2,
+     "route": [
+      [
+       36.4,
+       74.2
+      ],
+      [
+       11.2,
+       74.2
+      ],
+      [
+       11.2,
+       78.4
+      ],
+      [
+       36.4,
+       78.4
+      ]
+     ]
+    },
+    {
+     "id": "bukhae_resident3",
+     "name": "장터 주민",
+     "x": -58.8,
+     "z": 74.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "마당에 용무가 있으면 문지기에게 밝히고 허락부터 받으시오. 신용이 서면 진영이 달라도 들인다오.",
+     "color": 10127986,
+     "wanderRadius": 4.2
+    },
+    {
+     "id": "bukhae_resident4",
+     "name": "장터 주민",
+     "x": 58.8,
+     "z": 78.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "객잔에서 의뢰도 받는다오. 점소이 귀가 제일 밝소.",
+     "color": 10127986,
+     "wanderRadius": 4.2
+    },
+    {
+     "id": "bukhae_resident5",
+     "name": "장터 주민",
+     "x": -14,
+     "z": 74.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "눈보라가 치면 얼음벽 안쪽으로 피하시오. 설원에서는 방향을 잃으면 끝이오.",
+     "color": 10127986,
+     "wanderRadius": 4.2
+    },
+    {
+     "id": "bukhae_resident6",
+     "name": "장터 주민",
+     "x": 16.8,
+     "z": 78.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "한빙약방은 빙궁 마당에 있소. 손님으로 들면 귀한 약을 구할 수 있소.",
+     "color": 10127986,
+     "wanderRadius": 4.2
+    },
+    {
+     "id": "bukhae_traveler",
+     "name": "상단 행상",
+     "x": 5.6,
+     "z": 81.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "중원에서 모피 사러 온 길이오. 값부터 흥정해야겠소.",
+     "color": 10127986,
+     "route": [
+      [
+       5.6,
+       81.2
+      ],
+      [
+       5.6,
+       72.8
+      ],
+      [
+       -33.6,
+       72.8
+      ],
+      [
+       -33.6,
+       81.2
+      ]
+     ],
+     "speed": 1.5
+    },
+    {
+     "id": "bukhae_porter",
+     "name": "짐꾼",
+     "x": 4.2,
+     "z": 70,
+     "y": 0,
+     "role": "commoner",
+     "job": "porter",
+     "zone": "village",
+     "line": "빙궁 마당까지 약재를 져 나르는 길이오. 길목에서 짐 검사를 받소.",
+     "color": 10127986,
+     "route": [
+      [
+       4.2,
+       72.8
+      ],
+      [
+       4.2,
+       30.8
+      ],
+      [
+       4.2,
+       11.2
+      ],
+      [
+       33.6,
+       11.2
+      ],
+      [
+       39.2,
+       11.2
+      ]
+     ],
+     "speed": 1.6
+    },
+    {
+     "id": "bukhae_guard1",
+     "name": "빙궁 문지기",
+     "x": -4.76,
+     "z": 28.7,
+     "y": 0,
+     "role": "martial",
+     "job": "guard",
+     "zone": "path",
+     "line": "중원인은 용건을 말하라. 빙궁의 문은 쉽게 열리지 않는다.",
+     "color": 4876954,
+     "wanderRadius": 1.12
+    },
+    {
+     "id": "bukhae_guard2",
+     "name": "빙궁 문지기",
+     "x": 4.76,
+     "z": 28.7,
+     "y": 0,
+     "role": "martial",
+     "job": "guard",
+     "zone": "path",
+     "line": "외지인은 경계하는 법이오. 신용이 서면 손님으로 들이오.",
+     "color": 4876954,
+     "wanderRadius": 1.12
+    },
+    {
+     "id": "bukhae_inspector",
+     "name": "짐 검사꾼",
+     "x": 16.8,
+     "z": 41.3,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "path",
+     "line": "들여오는 짐은 여기서 검사하오. 무기를 숨기면 마당 문이 닫히오.",
+     "color": 10127986,
+     "wanderRadius": 0.84
+    },
+    {
+     "id": "bukhae_path_patrol",
+     "name": "순찰 제자",
+     "x": 19.6,
+     "z": 36.4,
+     "y": 0,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "path",
+     "line": "빙문 길목을 순찰 중이오. 얼음벽은 넘지 마시오.",
+     "color": 4876954,
+     "route": [
+      [
+       19.6,
+       36.4
+      ],
+      [
+       19.6,
+       28
+      ],
+      [
+       -19.6,
+       28
+      ],
+      [
+       -19.6,
+       36.4
+      ]
+     ],
+     "speed": 1.7
+    },
+    {
+     "id": "bukhae_messenger",
+     "name": "전령",
+     "x": 0,
+     "z": 44.8,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "path",
+     "line": "장터와 마당을 오가는 전령이오. 중원 소식은 궁주님께 먼저 가오.",
+     "color": 4876954,
+     "route": [
+      [
+       0,
+       44.8
+      ],
+      [
+       0,
+       29.4
+      ],
+      [
+       0,
+       11.2
+      ],
+      [
+       -33.6,
+       11.2
+      ],
+      [
+       -39.2,
+       11.2
+      ]
+     ],
+     "speed": 2
+    },
+    {
+     "id": "bukhae_host",
+     "name": "지객 제자",
+     "x": -44.8,
+     "z": 7.56,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "손님은 빙옥에서 쉬시오. 빙궁 안쪽은 우리 사람만 들어가오.",
+     "color": 4876954,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_cold_pharmacist",
+     "name": "한빙약방 주인",
+     "x": 44.8,
+     "z": 7.56,
+     "y": 0,
+     "role": "martial",
+     "job": "pharmacist",
+     "zone": "outer",
+     "line": "한빙단은 빙공 수련의 열을 식히오. 손님에게는 값만 받고 파오.",
+     "color": 4876954,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_fishmonger",
+     "name": "건어상",
+     "x": -44.8,
+     "z": -17.64,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "outer",
+     "line": "말린 빙어는 여기서 처분하시오. 신용이 서면 값을 후하게 쳐 드리리다.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_smith",
+     "name": "빙궁 대장장이",
+     "x": 44.8,
+     "z": -17.64,
+     "y": 0,
+     "role": "commoner",
+     "job": "smith",
+     "zone": "outer",
+     "line": "빙검 벼리기와 갑옷 수선은 내가 하오. 값은 신용 따라 다르오.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_disciple",
+     "name": "빙궁 제자",
+     "x": 11.2,
+     "z": -2.8,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "빙궁의 문은 쉽게 열리지 않는다. 신용만 지키면 거래는 환영이오.",
+     "color": 4876954,
+     "wanderRadius": 1.68
+    },
+    {
+     "id": "bukhae_arena_disciple",
+     "name": "연무장 제자",
+     "x": -11.2,
+     "z": -2.8,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "수련이라면 마당 연무장부터요. 빙공 비급은 안쪽에서만 다루오.",
+     "color": 4876954,
+     "wanderRadius": 3.5
+    },
+    {
+     "id": "bukhae_outer_patrol",
+     "name": "순찰 제자",
+     "x": 25.2,
+     "z": 5.6,
+     "y": 0,
+     "role": "martial",
+     "job": "patrol",
+     "zone": "outer",
+     "line": "빙궁 마당을 순찰 중이오. 허락 없는 자는 물러나시오.",
+     "color": 4876954,
+     "route": [
+      [
+       25.2,
+       5.6
+      ],
+      [
+       25.2,
+       -19.6
+      ],
+      [
+       -25.2,
+       -19.6
+      ],
+      [
+       -25.2,
+       5.6
+      ]
+     ],
+     "speed": 1.7
+    },
+    {
+     "id": "bukhae_disciple1",
+     "name": "빙궁 제자",
+     "x": -33.6,
+     "z": 19.6,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "신입 손님은 장터 의뢰와 마당 의뢰로 신용부터 쌓으시오.",
+     "color": 4876954,
+     "wanderRadius": 4.2
+    },
+    {
+     "id": "bukhae_disciple2",
+     "name": "빙궁 제자",
+     "x": 33.6,
+     "z": -19.6,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "건어는 건조장에서, 빙검은 대장간에서 다루오.",
+     "color": 4876954,
+     "wanderRadius": 4.2
+    },
+    {
+     "id": "bukhae_drinker1",
+     "name": "술꾼 제자",
+     "x": -19.6,
+     "z": 23.1,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "헤헤, 설원주가 도오. 한 잔 하시겠소?",
+     "color": 4876954,
+     "wanderRadius": 2.8
+    },
+    {
+     "id": "bukhae_drinker2",
+     "name": "술꾼 제자",
+     "x": -11.2,
+     "z": 23.1,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "outer",
+     "line": "어젯밤 빙궁 대전에서 종소리가 났지요. 더는 공짜 소식이 아니오.",
+     "color": 4876954,
+     "wanderRadius": 2.8
+    },
+    {
+     "id": "bukhae_inner_guard",
+     "name": "내문지기",
+     "x": 4.76,
+     "z": -21.7,
+     "y": 0,
+     "role": "martial",
+     "job": "guard",
+     "zone": "path",
+     "line": "내문 안쪽은 우리 사람만 들어가오. 손님은 빙옥으로 돌아가시오.",
+     "color": 4876954,
+     "wanderRadius": 1.12
+    },
+    {
+     "id": "bukhae_hall_keeper",
+     "name": "대전지기",
+     "x": 0,
+     "z": -51.94,
+     "y": 0,
+     "role": "martial",
+     "job": "shrine_keeper",
+     "zone": "core",
+     "line": "대전에서는 궁주님께 예를 올리오. 외지인은 내문 밖에서 기다리시오.",
+     "color": 4876954,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_library",
+     "name": "비급각지기",
+     "x": -39.2,
+     "z": -51.24,
+     "y": 0,
+     "role": "martial",
+     "job": "clerk",
+     "zone": "core",
+     "line": "빙공 비급은 빙궁 사람만 열람할 수 있소.",
+     "color": 4876954,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_cold_store",
+     "name": "한빙고지기",
+     "x": 39.2,
+     "z": -51.24,
+     "y": 0,
+     "role": "martial",
+     "job": "merchant",
+     "zone": "core",
+     "line": "묻지 말고, 값만 치르시오. 한빙고 물건은 우리 사람에게만 다루오.",
+     "color": 4876954,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_elder_house",
+     "name": "장로 시종",
+     "x": -28,
+     "z": -76.44,
+     "y": 0,
+     "role": "commoner",
+     "job": "clerk",
+     "zone": "core",
+     "line": "장로님은 빙궁 안쪽 일을 논하시오. 손님은 마당까지요.",
+     "color": 10127986,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_ancestor",
+     "name": "사당지기",
+     "x": 0,
+     "z": -76.44,
+     "y": 0,
+     "role": "martial",
+     "job": "shrine_keeper",
+     "zone": "core",
+     "line": "빙조께 올리는 제사는 이 사당에서 지내오. 배신하면 설원이 기억하오.",
+     "color": 4876954,
+     "wanderRadius": 0.56
+    },
+    {
+     "id": "bukhae_lord",
+     "name": "빙궁 궁주",
+     "x": 0,
+     "z": -36.4,
+     "y": 0,
+     "role": "martial",
+     "job": "chief",
+     "zone": "core",
+     "line": "북해는 우리 땅이오. 신용은 목숨보다 무겁소.",
+     "color": 4876954,
+     "wanderRadius": 1.12
+    },
+    {
+     "id": "bukhae_elder",
+     "name": "빙궁 장로",
+     "x": -28,
+     "z": -36.4,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "젊은 제자는 귀를 열고 입을 닫는 법부터 익히게.",
+     "color": 4876954,
+     "wanderRadius": 1.12
+    },
+    {
+     "id": "bukhae_heir",
+     "name": "궁주 후계자",
+     "x": 28,
+     "z": -36.4,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "중원 상단과의 거래는 장터에서 끝내오. 안쪽은 열지 않소.",
+     "color": 4876954,
+     "wanderRadius": 1.12
+    },
+    {
+     "id": "bukhae_core_disciple1",
+     "name": "빙궁 제자",
+     "x": -16.8,
+     "z": -61.6,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "빙궁 안쪽은 조용히 빙공을 정리하는 곳이오.",
+     "color": 4876954,
+     "wanderRadius": 3.5
+    },
+    {
+     "id": "bukhae_core_disciple2",
+     "name": "빙궁 제자",
+     "x": 16.8,
+     "z": -61.6,
+     "y": 0,
+     "role": "martial",
+     "job": "martial",
+     "zone": "core",
+     "line": "빙공 비급은 비급각지기만 다루오. 손님은 마당 약방까지요.",
+     "color": 4876954,
+     "wanderRadius": 3.5
+    }
+   ],
+   "travelPoint": {
+    "x": 0,
+    "z": 86.8
+   },
+   "exits": [
+    {
+     "x": 0,
+     "z": 92.4,
+     "label": "설원 길"
+    }
+   ],
+   "spawnPoints": {
+    "start": {
+     "x": 0,
+     "z": 86.8
+    }
+   }
   }
  ],
  "hubScale": 1.4
