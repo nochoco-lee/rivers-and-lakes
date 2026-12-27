@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612280739";
-import { toast } from "./ui.js?v=202612280739";
+import { titleFor } from "./rules.js?v=202612280810";
+import { toast } from "./ui.js?v=202612280810";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -60,6 +60,7 @@ export const S = {
   roadsideInns: {},  // siteId -> {rumorDay, errandDoneDay} (세이브 포함)
   roadsideErrand: null, // 진행 중 길가 객잔 간단 의뢰 (세이브 포함)
   sectVisits: {},    // hubId -> 산문 출입 허락 {purpose, grantedAtGameMin, expiresAtGameMin} (sect-access.js, 세이브 포함)
+  levies: {},        // hubId -> 징수 기록 {paidUntilGameMin,lastPaidDay,quoteGold,...} (levy.js, 세이브 포함)
   sectGrudges: {},   // locationId -> 원한 수치 (문파 내 살인 등, 게임 시간으로 식는다)
   factionGrudges: {}, // 진영(jeongpa/sapa/magyo/seoe) -> 소문으로 퍼진 원한
   weather: null,     // 날씨 상태 {kind,intensity,since/untilGameMin,seed,regionKey} (weather.js, 세이브 포함)

@@ -3,27 +3,28 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612280739";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612280739";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612280739";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612280739";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612280739";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612280739";
-import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612280739";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612280739";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612280739";
-import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612280739";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612280739";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612280739";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612280739";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612280739";
-import { sanitizeStoryState, storyState } from "./story.js?v=202612280739";
-import { sanitizeLootDrops } from "./loot.js?v=202612280739";
-import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612280739";
-import { sanitizePlayerSect } from "./player-sect.js?v=202612280739";
-import { frontline, sanitizeFrontline } from "./frontline.js?v=202612280739";
-import { sanitizeInnRoom } from "./meditation.js?v=202612280739";
-import { hunting, sanitizeHunting } from "./wildlife.js?v=202612280739";
+import { S } from "./state.js?v=202612280810";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612280810";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612280810";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612280810";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612280810";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612280810";
+import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612280810";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612280810";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612280810";
+import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612280810";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612280810";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612280810";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612280810";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612280810";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612280810";
+import { sanitizeLootDrops } from "./loot.js?v=202612280810";
+import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612280810";
+import { sanitizePlayerSect } from "./player-sect.js?v=202612280810";
+import { frontline, sanitizeFrontline } from "./frontline.js?v=202612280810";
+import { sanitizeInnRoom } from "./meditation.js?v=202612280810";
+import { hunting, sanitizeHunting } from "./wildlife.js?v=202612280810";
+import { sanitizeLevies } from "./levy.js?v=202612280810";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브
@@ -153,6 +154,16 @@ export function validateGameSave(data) {
         errors.push(`sectVisits.${hubId}.purpose가 올바르지 않다`);
       if (!isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
         errors.push(`sectVisits.${hubId} 시각이 숫자가 아니다`);
+    }
+  }
+  if (data.levies !== undefined) {
+    if (!isObj(data.levies)) errors.push("levies가 객체가 아니다");
+    else for (const [hubId, v] of Object.entries(data.levies)) {
+      if (!isObj(v)) { errors.push(`levies.${hubId}가 객체가 아니다`); continue; }
+      for (const k of ["paidUntilGameMin", "lastPaidDay", "quoteGold",
+          "quoteUntilGameMin", "refusedAtGameMin"])
+        if (v[k] !== undefined && !isNum(v[k]))
+          errors.push(`levies.${hubId}.${k}가 숫자가 아니다`);
     }
   }
   if (data.weather !== undefined && data.weather !== null) {
@@ -399,6 +410,7 @@ export function repairGameSave(data) {
           !isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
         fix(`sectVisits.${hubId}`, () => { delete d.sectVisits[hubId]; });
   }
+  dropIf("levies", (v) => !isObj(v));
   dropIf("innRoom", (v) => v !== null && (!isObj(v) ||
     typeof v.hubId !== "string" || !isNum(v.untilGameMin)));
   dropIf("weather", (v) => v !== null && (!isObj(v) || typeof v.kind !== "string" ||
@@ -536,6 +548,7 @@ export function collectSaveData() {
     audio: getAudioSettings(), // 음소거·볼륨 (구버전 세이브에는 없음)
     display: getDisplaySettings(), // 인근 거점 안내 온오프 (구버전 세이브에는 없음)
     sectVisits: clone(S.sectVisits || {}), // 산문 출입 허락 (구버전 세이브에는 없음)
+    levies: clone(S.levies || {}), // 사파 거점 징수 기록 (구버전 세이브에는 없음)
     weather: clone(ensureWeather()), // 날씨 상태 (구버전 세이브에는 없음)
     magyo: clone(S.magyo || emptyMagyoState()), // 마교 서열전 상태 (구버전 세이브에는 없음)
     bounty: clone(bountyState()), // 현상금 장부 (구버전 세이브에는 없음)
@@ -658,6 +671,7 @@ export function applySaveData(data) {
   // 산문 출입 허락: 구버전은 없음, 깨진 허락·모르는 거점은 걸러 낸다
   S.sectVisits = sanitizeSectVisits(data.sectVisits,
     WORLD_LOCATIONS.map((l) => l.id));
+  S.levies = sanitizeLevies(data.levies); // 구버전은 빈 기록
   // 날씨: 구버전/깨진 값은 비워 두고 현재 기후로 새로 굴린다 (ensureWeather)
   S.weather = sanitizeWeather(data.weather);
   // 마교 서열: 구버전은 신입 서열부터, 깨진 값은 걸러 낸다
