@@ -6,7 +6,7 @@
   },
   "character": {
    "path": "models/character.gltf",
-   "version": 5
+   "version": 6
   },
   "chest": {
    "path": "models/chest.gltf",
@@ -34,7 +34,7 @@
   },
   "pine": {
    "path": "models/pine.gltf",
-   "version": 3
+   "version": 4
   },
   "table": {
    "path": "models/table.gltf",
@@ -42,5 +42,5 @@
   }
  },
  "schemaVersion": 1,
- "version": 7
+ "version": 8
 }
