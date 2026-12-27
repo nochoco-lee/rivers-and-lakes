@@ -3,22 +3,23 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271851";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271851";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271851";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271851";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271851";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271851";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612271851";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271851";
-import { WORLD_LOCATIONS, WORLD_SCALE } from "./data.js?v=202612271851";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271851";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612271851";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612271851";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612271851";
-import { sanitizeStoryState, storyState } from "./story.js?v=202612271851";
-import { sanitizeLootDrops } from "./loot.js?v=202612271851";
-import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612271851";
+import { S } from "./state.js?v=202612271914";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271914";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271914";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271914";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271914";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271914";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612271914";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271914";
+import { WORLD_LOCATIONS, WORLD_SCALE } from "./data.js?v=202612271914";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271914";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612271914";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612271914";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612271914";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612271914";
+import { sanitizeLootDrops } from "./loot.js?v=202612271914";
+import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612271914";
+import { sanitizePlayerSect } from "./player-sect.js?v=202612271914";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -208,6 +209,25 @@ export function validateGameSave(data) {
         errors.push("story.relations가 객체가 아니다");
     }
   }
+  // 자기 문파는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (player-sect sanitizePlayerSect).
+  if (data.playerSect !== undefined && data.playerSect !== null) {
+    if (!isObj(data.playerSect)) errors.push("playerSect가 객체가 아니다");
+    else {
+      if (typeof data.playerSect.name !== "string")
+        errors.push("playerSect.name이 문자열이 아니다");
+      if (!["jeongpa", "sapa", "magyo", "neutral"].includes(data.playerSect.faction))
+        errors.push("playerSect.faction이 올바르지 않다");
+      if (!isObj(data.playerSect.residence))
+        errors.push("playerSect.residence가 객체가 아니다");
+      if (data.playerSect.disciples !== undefined &&
+          !Array.isArray(data.playerSect.disciples))
+        errors.push("playerSect.disciples가 배열이 아니다");
+      if (data.playerSect.storage !== undefined &&
+          !isObj(data.playerSect.storage))
+        errors.push("playerSect.storage가 객체가 아니다");
+    }
+  }
   if (data.lootDrops !== undefined && !Array.isArray(data.lootDrops))
     errors.push("lootDrops가 배열이 아니다");
   return { ok: errors.length === 0, errors };
@@ -299,6 +319,7 @@ export function collectSaveData() {
     ride: clone(S.ride), // 동승/마차 (구버전 세이브에는 없음)
     worldNews: clone(S.worldNews || []),
     factionTrends: clone(S.factionTrends || emptyFactionTrends()),
+    playerSect: clone(S.playerSect), // 자기 문파·거처/재산 (구버전 세이브에는 없음)
   };
 }
 
@@ -326,6 +347,7 @@ export function applySaveData(data) {
     }
     const anchor = data.horse?.owned?.anchor;
     if (anchor && anchor.scope === "wilderness") mul(anchor, ["x", "z"]);
+    mul(data.playerSect?.residence, ["worldX", "worldZ"]); // 야외 거처 월드 좌표
     data.worldScale = WORLD_SCALE;
   }
   const p = S.player;
@@ -402,6 +424,11 @@ export function applySaveData(data) {
   S.ride = data.ride && typeof data.ride === "object" ? clone(data.ride) : null;
   S.worldNews = sanitizeWorldNews(data.worldNews, S.gameMin);
   S.factionTrends = sanitizeFactionTrends(data.factionTrends);
+  // 자기 문파: 구버전은 없음, 깨진 값·모르는 거점/아이템은 걸러 낸다
+  S.playerSect = sanitizePlayerSect(data.playerSect, {
+    hubIds: WORLD_LOCATIONS.map((l) => l.id),
+    itemIds: itemDefs().map((it) => it.id),
+  });
   S.duel = null;
   S.locationId = data.locationId;
   return {

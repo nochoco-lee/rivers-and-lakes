@@ -1,14 +1,14 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271851";
-import { M, S } from "./state.js?v=202612271851";
-import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271851";
-import { AssetManager } from "./assets.js?v=202612271851";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612271851";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271851";
-import { buildInnVillage } from "./hub.js?v=202612271851";
-import { assignSchedules } from "./schedule.js?v=202612271851";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271851";
+import { hubLayoutOf } from "./data.js?v=202612271914";
+import { M, S } from "./state.js?v=202612271914";
+import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271914";
+import { AssetManager } from "./assets.js?v=202612271914";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612271914";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271914";
+import { buildInnVillage } from "./hub.js?v=202612271914";
+import { assignSchedules } from "./schedule.js?v=202612271914";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271914";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -468,6 +468,7 @@ export function buildHubFromLayout(loc, layout) {
     const npc = makeNpc(def.id, def.name, def.x, def.z,
       def.color ?? NPC_COLORS[def.role] ?? 0x9a7a4a, def.line, def.role, def.y || 0);
     npc.job = def.job || null;          // 서비스/의뢰 수주 메뉴 결정 (actions.js)
+    npc.faction = def.faction || null;  // 접경 시장 연락책·순찰처럼 거점 진영과 다를 때
     npc.zone = def.zone || null;
     npc.route = def.route || null;      // 일과 동선 (sim.js, A* 경유)
     npc.routeIdx = 0; npc.routePauseT = 0;

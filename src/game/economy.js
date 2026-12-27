@@ -4,12 +4,12 @@
 // 상점 NPC 매칭은 직업(job, 없으면 이름 추정)+이름 키워드로 한다:
 // 약방 주인→약방, 전당포 주인→전당포, 행상인→잡화점 등. 기존 시설
 // 서비스(치료/벼리기/식사)는 actions.js에 그대로 있고, 여기는 물건 거래다.
-import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612271851";
-import { S } from "./state.js?v=202612271851";
-import { inAlley, inferNpcJob } from "./rules.js?v=202612271851";
-import { toast } from "./ui.js?v=202612271851";
-import { playSfx } from "./audio.js?v=202612271851";
-import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612271851";
+import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612271914";
+import { S } from "./state.js?v=202612271914";
+import { inAlley, inferNpcJob } from "./rules.js?v=202612271914";
+import { toast } from "./ui.js?v=202612271914";
+import { playSfx } from "./audio.js?v=202612271914";
+import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612271914";
 
 export const ITEM_CATEGORIES = ["food", "medicine", "weapon", "misc", "manual"];
 export const SHOP_KINDS = ["general", "pharmacy", "smithy", "inn",
@@ -66,8 +66,10 @@ export function shopKindForNpc(npc) {
   if (/대장간/.test(name)) return "smithy";
   return "general";
 }
+// 본거지 배율은 코어 economy.ts 미러 (2026-12-27 진영 밸런스: 사문 지원 방향)
 const HUB_PRICE_FACTOR = {
-  village: 1.0, city: 1.1, sect: 1.15, sapa: 1.2, magyo: 1.25, seoe: 1.3,
+  village: 1.0, city: 1.1, sect: 1.05, sapa: 1.1, magyo: 1.15, seoe: 1.3,
+  border: 1.18, // 접경 보급은 비싸다 (분타 지위 할인이 일부 상쇄)
 };
 export function buyPrice(item, ctx) {
   let factor = HUB_PRICE_FACTOR[ctx.hubKind || ""] ?? 1.0;
@@ -161,7 +163,7 @@ export function shopContextForNpc(n) {
   // 문파 본거지 상점은 지위 따라 할인 (sects.js sectPerks.shopDiscount 미러 수치)
   const aff = S.affiliation;
   const homeSect = !S.wilderness && aff && aff.sectId
-    ? sectDefs().find((x) => x.id === aff.sectId && x.homeHubId === S.locationId) : null;
+    ? sectDefs().find((x) => x.id === aff.sectId && (x.homeHubId === S.locationId || (x.branchHubIds || []).includes(S.locationId))) : null;
   const rank = !homeSect ? 0
     : aff.contribution >= 200 ? 3 : aff.contribution >= 90 ? 2
     : aff.contribution >= 30 ? 1 : 0;

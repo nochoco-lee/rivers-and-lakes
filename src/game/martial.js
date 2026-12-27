@@ -6,12 +6,13 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612271851";
-import { S, effMaxHp } from "./state.js?v=202612271851";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271851";
-import { toast } from "./ui.js?v=202612271851";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612271851";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612271851";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612271914";
+import { S, effMaxHp } from "./state.js?v=202612271914";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612271914";
+import { toast } from "./ui.js?v=202612271914";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612271914";
+import { npcFaction } from "./behavior.js?v=202612271914";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612271914";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -169,6 +170,15 @@ export function teacherArtsForNpc(npc, arts, ctx = {}) {
   if (ctx.hubKind === "magyo" && npc.role === "martial")
     return dedup([...basic, ...common("magyo"), ...common("sapa"),
       ...arts.filter((a) => a.tier === "sect" && a.sect === "magyo")]);
+  if (ctx.hubKind === "border" && npc.role === "martial") {
+    // 접경 거점: 분타 교도·시장 연락책은 마교 공통 무공까지, 곤륜 순찰은
+    // 정파 공통 무공까지 전수한다. 문파 대표 무공은 본거지·분타 접선만.
+    const f = ctx.npcFaction || ctx.hubFaction;
+    if (f === "magyo")
+      return dedup([...basic, ...common("magyo"), ...common("sapa"), ...neutralCommon]);
+    if (f === "jeongpa")
+      return dedup([...basic, ...common("jeongpa"), ...neutralCommon]);
+  }
   if (ctx.hubKind === "sapa" && (npc.role === "sapa" || npc.role === "martial"))
     return dedup([...basic, ...common("sapa"), ...neutralCommon]);
   if ((job === "sapa" || job === "gambling_host" || job === "informant") &&
@@ -483,6 +493,7 @@ export function teacherContextHere(npc) {
   const info = npc ? { role: npc.role,
     job: npc.job || inferNpcJob(npc.name, npc.role), name: npc.name } : null;
   return { hubId: S.locationId, hubKind: loc?.kind, hubFaction: loc?.faction,
+    npcFaction: npc ? npcFaction(npc) : undefined,
     sectId: sect?.id, sectFaction: sect?.faction,
     isSectContact: !!(sect && info && isSectContact(sect, info)) };
 }

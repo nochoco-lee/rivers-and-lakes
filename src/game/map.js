@@ -1,11 +1,11 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271851";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271851";
-import { M, S } from "./state.js?v=202612271851";
-import { $ } from "./dom.js?v=202612271851";
-import { toast } from "./ui.js?v=202612271851";
-import { updateTraces } from "./systems.js?v=202612271851";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271914";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271914";
+import { M, S } from "./state.js?v=202612271914";
+import { $ } from "./dom.js?v=202612271914";
+import { toast } from "./ui.js?v=202612271914";
+import { updateTraces } from "./systems.js?v=202612271914";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -45,7 +45,7 @@ export function rollTravelEvent(hours) {
 }
 export const fmtHours = (h) => h < 24 ? `${h}시간` : `${Math.floor(h / 24)}일 ${h % 24}시간`;
 export const FACTION_NAME = { jeongpa: "정파", sapa: "사파", magyo: "마교", neutral: "중립", seoe: "세외" };
-export const KIND_NAME = { village: "마을", sect: "문파", magyo: "마교 본산", sapa: "사파 지역", city: "도시", seoe: "세외" };
+export const KIND_NAME = { village: "마을", sect: "문파", magyo: "마교 본산", sapa: "사파 지역", city: "도시", seoe: "세외", border: "접경 거점" };
 export let mapSelectedId = null;
 export function nearTravelPoint() {
   const loc = locationById(S.locationId);
@@ -60,12 +60,13 @@ export function playerWorldPos() { // 현재 월드 좌표 (야외면 실좌표,
 // ---------- 지도 (2026-12-27 가독성 개선: 확대/이동·라벨 단계·겹침 회피) ----------
 // 코어 geography.ts mapLabelTier/mapLabelVisible 미러.
 export const mapLabelTier = (kind) =>
-  (kind === "city" || kind === "magyo" || kind === "seoe" || kind === "village") ? 0
+  (kind === "city" || kind === "magyo" || kind === "seoe" || kind === "village" ||
+   kind === "border") ? 0
   : kind === "sect" ? 1 : 2;
 export const mapLabelMaxTier = (zoom) => zoom < 1.35 ? 0 : zoom < 2.3 ? 1 : 2;
 export const mapLabelVisible = (kind, zoom, isCurrent = false, isSelected = false) =>
   isCurrent || isSelected || mapLabelTier(kind) <= mapLabelMaxTier(zoom);
-export const HUB_ICON = { city: "城", sect: "派", sapa: "邪", magyo: "魔", seoe: "外", village: "村" };
+export const HUB_ICON = { city: "城", sect: "派", sapa: "邪", magyo: "魔", seoe: "外", village: "村", border: "境" };
 export const HUB_COLOR = { jeongpa: "#7ab5d6", sapa: "#c07ac0", magyo: "#e05a44", seoe: "#6ad6a8", neutral: "#e8c86a" };
 // 지도 평면 좌표: 경도/위도를 그대로 쓴다 (x=lon, y=-lat). 거점 실제 위치 관계 유지.
 export const mapCoordOf = (loc) => { const g = hubGeo(loc.id); return { x: g.lon, y: -g.lat }; };

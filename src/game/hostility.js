@@ -1,29 +1,31 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612271851";
-import { locationById } from "./map.js?v=202612271851";
-import { makeNpc } from "./characters.js?v=202612271851";
-import { groundHeight } from "./physics.js?v=202612271851";
-import { moveNpcToward } from "./pathfinding.js?v=202612271851";
-import { toast } from "./ui.js?v=202612271851";
-import { addLedger } from "./systems.js?v=202612271851";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271851";
-import { zoneKindAt } from "./rules.js?v=202612271851";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271851";
-import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612271851";
+import { S } from "./state.js?v=202612271914";
+import { locationById } from "./map.js?v=202612271914";
+import { makeNpc } from "./characters.js?v=202612271914";
+import { groundHeight } from "./physics.js?v=202612271914";
+import { moveNpcToward } from "./pathfinding.js?v=202612271914";
+import { toast } from "./ui.js?v=202612271914";
+import { addLedger } from "./systems.js?v=202612271914";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271914";
+import { zoneKindAt } from "./rules.js?v=202612271914";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612271914";
+import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612271914";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
 const isHomeGround = (kind) =>
   kind === "sect" || kind === "magyo" || kind === "sapa" || kind === "seoe";
+export const isBorderHub = (kind) => kind === "border"; // 접경 거점 (코어 미러)
 export const isOwnFaction = (pf, hf) => pf !== "nangin" && pf === hf;
 /** 정파↔마교는 원수지간 — 발견하면 경고 없이 바로 공격한다. */
 export const isBloodEnemy = (pf, hf) =>
   (pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo");
 export function encounterReaction({ playerFaction: pf, npcFaction: nf, context, disguised }) {
   if (isBloodEnemy(pf, nf)) return disguised ? "watch" : "attack";
-  if (pf === "magyo" && nf === "neutral" && (context === "city" || context === "border"))
+  // 접경 장터 일반인은 마교인에게 익숙해 도망치지 않는다 (코어 미러).
+  if (pf === "magyo" && nf === "neutral" && context === "city")
     return disguised ? "none" : "flee";
   return "none";
 }
@@ -33,7 +35,32 @@ export function baseAlertStage({ playerFaction: pf, hubFaction: hf, hubKind,
   if (sectGrudge >= 60) return 3;
   if (sectGrudge >= 25) return 2;
   let stage;
-  if (hf === "neutral" || !isHomeGround(hubKind)) {
+  if (hubKind === "border") {
+    // 접경 거점 (2026-12-27): 본거지처럼 발견 즉시 전면전이 아니라
+    // 경계·경고·거래가 섞이는 완충 지대다. 마교 세력이 중원 길목까지
+    // 뻗었지만, 정파 순찰도 같은 장터에 있어 서로 눈치를 본다.
+    if (hf === "magyo") {
+      // 혈운관 접경 전초: 천마신교 분타. 교도는 평온, 사파는 신용으로
+      // 거래하고, 정파인은 경고부터 받는다 (물러나지 않으면 적대 격상).
+      if (pf === "magyo")
+        stage = standing <= -60 ? 1 : 0; // 악명 높은 교도는 분타에서도 경계
+      else if (pf === "jeongpa")
+        stage = disguised ? 1 : 2; // 원수지만 접경이라 경고부터
+      else if (pf === "sapa")
+        stage = credit >= 15 ? 0 : 1; // 신용 있는 사파는 거래 상대
+      else
+        stage = standing <= -35 ? 1 : 0; // 낭인 손님은 대체로 받는다
+    } else {
+      // 황사진 접경 시장: 중립 장터. 마교인도 바로 공격받지 않고
+      // 곤륜 순찰의 감시(경계)를 받는다. 악명이 높으면 경고까지.
+      if (pf === "magyo")
+        stage = disguised ? 0 : standing <= -55 ? 2 : 1;
+      else if (pf === "sapa")
+        stage = credit >= 15 ? 0 : 1; // 신용 낮은 사파는 순찰이 경계
+      else
+        stage = standing <= -55 ? 1 : 0; // 정파·낭인은 평온
+    }
+  } else if (hf === "neutral" || !isHomeGround(hubKind)) {
     // 도시: 위장 안 한 마교인은 정파 순찰·협객이 발견 즉시 공격한다
     if (pf === "magyo" && !disguised) stage = 3;
     else stage = standing <= -85 ? 2 : standing <= -55 ? 1 : 0;
@@ -53,8 +80,8 @@ export function baseAlertStage({ playerFaction: pf, hubFaction: hf, hubKind,
   }
   if (alliedGrudge >= 60) stage = Math.max(stage, 2);
   else if (alliedGrudge >= 25) stage = Math.max(stage, 1);
-  if (knownCriminal && isHomeGround(hubKind)) stage = Math.max(stage, 1);
-  if (knownCriminal && standing <= -55 && isHomeGround(hubKind)) stage = Math.max(stage, 2);
+  if (knownCriminal && (isHomeGround(hubKind) || isBorderHub(hubKind))) stage = Math.max(stage, 1);
+  if (knownCriminal && standing <= -55 && (isHomeGround(hubKind) || isBorderHub(hubKind))) stage = Math.max(stage, 2);
   if (disguised && sectGrudge < 25 && !isBloodEnemy(pf, hf))
     stage = Math.max(0, stage - 1);
   return Math.min(3, stage);
@@ -68,7 +95,7 @@ export function warningEscalation({ secondsSinceWarn, movedDeeperMeters, nearExi
 }
 
 export function witnessedCrimeReaction(crime, hubKind, victimIsMember) {
-  const home = isHomeGround(hubKind);
+  const home = isHomeGround(hubKind) || isBorderHub(hubKind); // 접경도 목격 범죄는 본거지급
   if (crime === "KILLING") return home
     ? { stage: 3, elderAppears: true, sectGrudgeGain: victimIsMember ? 80 : 55, alliedGrudgeGain: 35 }
     : { stage: 2, elderAppears: false, sectGrudgeGain: 30, alliedGrudgeGain: 15 };
@@ -190,7 +217,11 @@ export function cityAttackers(loc) {
     .slice(0, cap);
 }
 const isCityMagyoHunt = (loc) =>
-  loc.faction === "neutral" && S.faction === "magyo" && !S.player.disguised;
+  loc.faction === "neutral" && S.faction === "magyo" && !S.player.disguised &&
+  loc.kind !== "border"; // 접경 시장은 경계 감시까지만, 도시처럼 사냥하지 않는다
+// 접경 시장에서 적대(3)까지 격상되면 곤륜 순찰·협객만 공격한다 (상인·연락책 제외).
+const isBorderMarketHunt = (loc) =>
+  S.faction === "magyo" && loc.kind === "border" && loc.faction === "neutral";
 
 function setStage(loc, stage, reason, perception = {}) {
   const a = S.sectAlert;
@@ -210,7 +241,7 @@ function setStage(loc, stage, reason, perception = {}) {
     // 동료·의무·성격으로 공격/감시/도움 요청/도망을 정한다. 원수 본거지에서는
     // bloodEnemy 가중치가 커서 사실상 전원이 검을 뽑는다.
     const blood = isBloodEnemy(S.faction, loc.faction) || isCityMagyoHunt(loc);
-    const candidates = isCityMagyoHunt(loc) ? cityAttackers(loc) : sectMembers();
+    const candidates = (isCityMagyoHunt(loc) || isBorderMarketHunt(loc)) ? cityAttackers(loc) : sectMembers();
     let attackers = 0;
     for (const n of candidates) {
       if (isCityMagyoHunt(loc)) { // cityAttackers에서 이미 결정됨
@@ -224,7 +255,8 @@ function setStage(loc, stage, reason, perception = {}) {
       });
       applyNpcDecision(n, decision, { hostileSeconds: 20, fleeSeconds: 6 });
       if (decision.action === "attack" || decision.action === "call_help") attackers++;
-      if (decision.action === "call_help" && !a.elderSpawned && isHomeGround(loc.kind)) {
+      if (decision.action === "call_help" && !a.elderSpawned &&
+          (isHomeGround(loc.kind) || isBorderHub(loc.kind))) {
         a.elderSpawned = true; spawnElder(loc); // 도움 요청 = 장로 소환
       }
     }
@@ -276,7 +308,7 @@ export function onCrimeWitnessed(crime, victim) {
     S.sectAlert.elderSpawned = true;
     spawnElder(loc);
   }
-  if (crime === "KILLING" && isHomeGround(loc.kind))
+  if (crime === "KILLING" && (isHomeGround(loc.kind) || isBorderHub(loc.kind)))
     addLedger(`sect_${loc.id}`, "player", "grudge", 60, `${loc.name}에서의 살인`);
   return reaction;
 }
@@ -298,7 +330,8 @@ function updateBorderEncounter() {
   if (S.faction !== "magyo" && S.faction !== "jeongpa") return;
   const w = S.wilderness;
   for (const loc of WORLD_LOCATIONS) {
-    if (!isBloodEnemy(S.faction, loc.faction) || !isHomeGround(loc.kind)) continue;
+    if (!isBloodEnemy(S.faction, loc.faction) ||
+        !(isHomeGround(loc.kind) || isBorderHub(loc.kind))) continue; // 혈운관 근처 정파인도 순찰과 마주친다
     const hw = hubWorldPos(loc.id);
     if (!hw) continue;
     const dist = Math.hypot(hw.x - w.worldX, hw.z - w.worldZ);
@@ -386,7 +419,8 @@ export function updateSectAlert(dt) {
   if (access && !access.violation && a.stage === 2 && base < 2) {
     setStage(loc, 1); toast("물러나자 경계가 조금 풀렸다… 산문에서 허락을 받자", 3200);
   }
-  if (!a.welcomed && base === 0 && isHomeGround(loc.kind) &&
+  if (!a.welcomed && base === 0 &&
+      (isHomeGround(loc.kind) || isBorderHub(loc.kind)) &&
       (access ? access.isMember : isOwnFaction(S.faction, loc.faction))) {
     a.welcomed = true;
     toast(`🏯 ${loc.name}에 돌아왔다. 제자들이 예를 갖춘다.`, 3200);
@@ -418,7 +452,7 @@ export function updateSectAlert(dt) {
       }
     } else {
       a.calmT = 0;
-      const attackers = isCityMagyoHunt(loc) ? cityAttackers(loc)
+      const attackers = (isCityMagyoHunt(loc) || isBorderMarketHunt(loc)) ? cityAttackers(loc)
         : members.filter((n) => n.pos.distanceTo(p.pos) < 45);
       for (const n of attackers) {
         // 도망/항복/감시를 택한 구성원은 적대 단계에서도 다시 끌어오지 않는다.
@@ -433,7 +467,8 @@ export function updateSectAlert(dt) {
             grudge: S.sectGrudges[loc.id] || 0,
           });
           applyNpcDecision(n, decision, { hostileSeconds: 6, fleeSeconds: 5 });
-          if (decision.action === "call_help" && !a.elderSpawned && isHomeGround(loc.kind)) {
+          if (decision.action === "call_help" && !a.elderSpawned &&
+          (isHomeGround(loc.kind) || isBorderHub(loc.kind))) {
             a.elderSpawned = true; spawnElder(loc);
           }
         } else if (!n.behavior || n.behavior.action === "attack" || n.isElder) {
@@ -468,6 +503,8 @@ export function updateSectAlert(dt) {
   // 경계(1)·경고(2): 문지기 1~2명이 다가와 감시/막아선다
   if ((a.stage === 1 || a.stage === 2) && !p.downed) {
     const guards = sectMembers()
+      .filter((n) => loc.kind !== "border" ||
+        (npcFaction(n) !== S.faction && npcFaction(n) !== "sapa"))
       .sort((x, y) => x.pos.distanceTo(p.pos) - y.pos.distanceTo(p.pos)).slice(0, 2);
     for (const g of guards) {
       if (g.hostileT > 0 || (S.duel && S.duel.opponent === g)) continue;
@@ -484,9 +521,11 @@ export function updateSectAlert(dt) {
         });
         // 무단 진입 경고 중에는 유예 시간(intrusionStage)이 격상을 정한다.
         // 문지기 판단이 경고를 건너뛰어 바로 공격하게 두지 않는다.
-        if (decision.action === "attack" && !accessViolation) { setStage(loc, 3); break; }
+        if (decision.action === "attack" && !accessViolation &&
+            loc.kind !== "border") { setStage(loc, 3); break; }
         if (decision.action === "call_help" && !accessViolation &&
-            !a.elderSpawned && isHomeGround(loc.kind)) {
+            !a.elderSpawned &&
+            (isHomeGround(loc.kind) || isBorderHub(loc.kind))) {
           a.elderSpawned = true; spawnElder(loc);
         }
         g.guardAction = decision.action;

@@ -4,12 +4,12 @@
 // 낭인은 문파 본거지의 접선 창구 NPC에게 입문하고, 문파 의뢰로 공헌을
 // 쌓아 지위가 오르며, 지위 따라 대표 무공 전수·시설 할인·NPC 대우가
 // 갈린다. 이탈/파문은 원한을 남기고 낭인으로 돌아간다.
-import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612271851";
-import { S } from "./state.js?v=202612271851";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271851";
-import { toast } from "./ui.js?v=202612271851";
-import { STARTING_INVENTORY } from "./economy.js?v=202612271851";
-import { playSfx } from "./audio.js?v=202612271851";
+import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612271914";
+import { S } from "./state.js?v=202612271914";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612271914";
+import { toast } from "./ui.js?v=202612271914";
+import { STARTING_INVENTORY } from "./economy.js?v=202612271914";
+import { playSfx } from "./audio.js?v=202612271914";
 
 // ---------- 코어 미러 (src/core/sects.ts와 같은 규칙) ----------
 export const emptyAffiliation = () => ({
@@ -52,13 +52,16 @@ export const sectById = (sects, id) => sects.find((s) => s.id === id) || null;
 export const originById = (origins, id) => origins.find((o) => o.id === id) || null;
 export const originsForFaction = (origins, faction) =>
   origins.filter((o) => o.faction === faction && !o.legacy);
+export const sectHubIds = (sect) =>
+  [sect.homeHubId, ...(sect.branchHubIds || [])]; // 본거지+분타 (코어 미러)
+export const isSectHub = (sect, hubId) => sectHubIds(sect).includes(hubId);
 export const sectAtHub = (sects, hubId, preferredSectId) => {
   if (preferredSectId) {
     const mine = sects.find((s) => s.id === preferredSectId &&
-      s.homeHubId === hubId);
+      isSectHub(s, hubId));
     if (mine) return mine;
   }
-  return sects.find((s) => s.homeHubId === hubId) || null;
+  return sects.find((s) => isSectHub(s, hubId)) || null;
 };
 export function isSectContact(sect, npc) {
   if (npc.role && sect.contactRoles.includes(npc.role)) return true;
@@ -101,7 +104,7 @@ export function contributionForQuest(quest, sect) {
   const sectSources = ["sect", "magyo", "sapa", "ally"];
   if (!quest.source || !sectSources.includes(quest.source)) return 0;
   const base = quest.scope === "long" ? 30 : quest.scope === "field" ? 20 : 12;
-  if (quest.originHubId === sect.homeHubId) return base;
+  if (quest.originHubId && isSectHub(sect, quest.originHubId)) return base; // 분타 전액
   const sourceFaction = quest.source === "sect" || quest.source === "ally"
     ? "jeongpa" : quest.source;
   return sourceFaction === sect.faction ? Math.floor(base / 2) : 0;
@@ -190,6 +193,9 @@ export function affiliationLine() {
     const next = contributionToNextRank(aff.contribution);
     parts.push(`${sect.name} ${rankName(sect.faction, aff.contribution)}` +
       ` (공헌 ${Math.floor(aff.contribution)}${next === null ? " · 최고 지위" : ` · 다음 지위까지 ${next}`})`);
+  } else if (S.playerSect) {
+    const ps = S.playerSect;
+    parts.push(`${ps.name} 문주 (제자 ${ps.disciples.length} · 자금 ${Math.floor(ps.treasury)}냥 · 문파 평판 ${Math.round(ps.reputation)})`);
   } else parts.push("무소속 낭인");
   return parts.join(" · ");
 }
@@ -217,6 +223,7 @@ export function applyOrigin(originId) {
   for (const artId of origin.startArts || [])
     learned[artId] = { xp: 0, source: "origin" };
   S.martial = { learned, focus: (origin.startArts || [])[0] || null, teacherCd: {}, permissions: [] };
+  S.playerSect = null; // 새 게임: 자기 문파 없음 (player-sect.js)
   S.affiliation = {
     originId: origin.id,
     sectId: origin.sectId,
@@ -231,6 +238,10 @@ export function applyOrigin(originId) {
 export function joinSectHere(npc) {
   const sect = sectContactHere(npc) || sectHere();
   if (!sect) return false;
+  if (S.playerSect) { // 자기 문파 문주는 남의 문파에 입문할 수 없다 (해산 먼저)
+    toast(`${npc ? npc.name : sect.name}: “${S.playerSect.name} 문주께서 어찌 남의 문하에 드시오. 문파를 해산하고 오시오.”`, 4600);
+    return false;
+  }
   const p = S.player;
   const elig = joinEligibility(affiliation(), sect, {
     faction: S.faction, standing: p.standing, credit: p.credit,

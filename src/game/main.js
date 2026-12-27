@@ -1,28 +1,28 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271851";
-import { M, S } from "./state.js?v=202612271851";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271851";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271851";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271851";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271851";
-import { $ } from "./dom.js?v=202612271851";
-import { toast, updateHud } from "./ui.js?v=202612271851";
-import { camPitch, camYaw } from "./input.js?v=202612271851";
-import { step } from "./sim.js?v=202612271851";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271851";
-import { restoreWilderness } from "./wilderness.js?v=202612271851";
-import { restoreBoatVoyage } from "./river.js?v=202612271851";
-import { locationById } from "./map.js?v=202612271851";
-import { refreshMartialStats } from "./martial.js?v=202612271851";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271851";
-import { groundHeight, waterAt } from "./physics.js?v=202612271851";
-import { terrainAtWorld } from "./data.js?v=202612271851";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271851";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271851";
-import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271851";
-import { ensureHorse } from "./horse.js?v=202612271851";
-import { updateWeatherFx } from "./weather-fx.js?v=202612271851";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271914";
+import { M, S } from "./state.js?v=202612271914";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271914";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271914";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271914";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271914";
+import { $ } from "./dom.js?v=202612271914";
+import { toast, updateHud } from "./ui.js?v=202612271914";
+import { camPitch, camYaw } from "./input.js?v=202612271914";
+import { step } from "./sim.js?v=202612271914";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271914";
+import { restoreWilderness } from "./wilderness.js?v=202612271914";
+import { restoreBoatVoyage } from "./river.js?v=202612271914";
+import { locationById } from "./map.js?v=202612271914";
+import { refreshMartialStats } from "./martial.js?v=202612271914";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271914";
+import { groundHeight, waterAt } from "./physics.js?v=202612271914";
+import { terrainAtWorld } from "./data.js?v=202612271914";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271914";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271914";
+import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271914";
+import { ensureHorse } from "./horse.js?v=202612271914";
+import { updateWeatherFx } from "./weather-fx.js?v=202612271914";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -314,7 +314,7 @@ export function frame(now) {
 const FACTION_CHOICES = [
   ["jeongpa", "정파", "구파일방·세가 중 출신 문파를 고른다. 규율과 지원, 느린 대신 단단한 성장."],
   ["sapa", "사파", "녹림·흑도·수로채·스승 소집단 중 고른다. 자유롭고 빠르지만 토벌과 신용의 세계."],
-  ["magyo", "마교", "천마신교 본산 단일 시작. 가장 빠른 성장, 대신 중원과 멀고 정파와 즉시 적대."],
+  ["magyo", "마교", "천마신교 본산 또는 접경 전초(혈운관) 시작. 가장 빠른 성장, 대신 정파와 적대하고 중원까지 접경을 거쳐야 한다."],
   ["nangin", "낭인 (독자 노선)", "시작 도시를 고른다. 규율도 보호도 없다. 문파 입문은 나중에 스스로 연다."],
 ];
 export function startNewGame(originId) {

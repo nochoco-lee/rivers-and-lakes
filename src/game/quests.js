@@ -4,17 +4,18 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612271851";
-import { M, S, checkTitleChange } from "./state.js?v=202612271851";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271851";
-import { addLedger } from "./systems.js?v=202612271851";
-import { toast } from "./ui.js?v=202612271851";
-import { makeNpc } from "./characters.js?v=202612271851";
-import { grantItem, itemDefById } from "./economy.js?v=202612271851";
-import { questGiverAvailable } from "./schedule.js?v=202612271851";
-import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612271851";
-import { box, label } from "./scene.js?v=202612271851";
-import { playSfx } from "./audio.js?v=202612271851";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612271914";
+import { M, S, checkTitleChange } from "./state.js?v=202612271914";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612271914";
+import { addLedger } from "./systems.js?v=202612271914";
+import { toast } from "./ui.js?v=202612271914";
+import { makeNpc } from "./characters.js?v=202612271914";
+import { grantItem, itemDefById } from "./economy.js?v=202612271914";
+import { questGiverAvailable } from "./schedule.js?v=202612271914";
+import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612271914";
+import { playerSectQuestText } from "./player-sect.js?v=202612271914";
+import { box, label } from "./scene.js?v=202612271914";
+import { playSfx } from "./audio.js?v=202612271914";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -227,7 +228,7 @@ export function generateQuestOffers(ctx = questContext()) {
   }
   candidates.sort((a, b) => a.score - b.score);
   const perGiver = new Map(), seen = new Set(), offers = [];
-  const cap = ctx.hub.kind === "city" ? 8 : 4;
+  const cap = ctx.hub.kind === "city" ? 8 : ctx.hub.kind === "border" ? 6 : 4;
   for (const c of candidates) {
     if (offers.length >= cap) break;
     const key = `${c.t.id}|${c.giver.id}`;
@@ -303,6 +304,8 @@ function applyReward(def, prog) {
   if (r.credit) parts.push(`신용 ${r.credit > 0 ? "+" : ""}${r.credit}`);
   const contribText = contributionForCompletedQuest(def); // 문파 의뢰면 공헌도 오른다
   if (contribText) parts.push(contribText.replace(/^ · /, ""));
+  const ownSectText = playerSectQuestText(def); // 자기 문파면 문파 공헌·평판 (player-sect.js)
+  if (ownSectText) parts.push(ownSectText);
   playSfx("questComplete");
   toast(`✅ 의뢰 완료: ${def.title}${parts.length ? ` (${parts.join(" · ")})` : ""}`, 3800);
   checkTitleChange();
@@ -354,7 +357,7 @@ export function abandonCityQuest(id) {
   setCooldown(def);
   // 문파 의뢰를 저버리면 공헌이 깎인다 (소속 의무의 대가)
   if (currentSect() && ["sect", "magyo", "sapa", "ally"].includes(def.source) &&
-      def.originHubId === currentSect().homeHubId)
+      (def.originHubId === currentSect().homeHubId || (currentSect().branchHubIds || []).includes(def.originHubId)))
     affiliation().contribution = Math.max(0, affiliation().contribution - 5);
   const loss = def.abandonCreditLoss ?? 5;
   S.player.credit = Math.max(0, S.player.credit - loss);

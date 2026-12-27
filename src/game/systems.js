@@ -1,15 +1,15 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271851";
-import { M, S, checkTitleChange } from "./state.js?v=202612271851";
-import { label } from "./scene.js?v=202612271851";
-import { toast } from "./ui.js?v=202612271851";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271851";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271851";
-import { npcScheduleDialogue } from "./schedule.js?v=202612271851";
-import { sectDefs } from "./data.js?v=202612271851";
-import { currentWeatherEffects } from "./weather.js?v=202612271851";
-import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612271851";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271914";
+import { M, S, checkTitleChange } from "./state.js?v=202612271914";
+import { label } from "./scene.js?v=202612271914";
+import { toast } from "./ui.js?v=202612271914";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271914";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271914";
+import { npcScheduleDialogue } from "./schedule.js?v=202612271914";
+import { sectDefs } from "./data.js?v=202612271914";
+import { currentWeatherEffects } from "./weather.js?v=202612271914";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612271914";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -17,7 +17,7 @@ export function npcLine(n) {
   // 문파 대우: 내 문파 본거지에서는 지위 따라 부르는 말이 갈린다 (sects.js)
   const aff = S.affiliation;
   const homeSect = !S.wilderness && aff && aff.sectId
-    ? sectDefs().find((x) => x.id === aff.sectId && x.homeHubId === S.locationId) : null;
+    ? sectDefs().find((x) => x.id === aff.sectId && (x.homeHubId === S.locationId || (x.branchHubIds || []).includes(S.locationId))) : null;
   if (homeSect && (n.role === "martial" || n.role === "sapa" || n.role === "beggar") &&
       !(S.sectAlert && S.sectAlert.stage >= 2) && !n.memories.length) {
     const rank = aff.contribution >= 200 ? 3 : aff.contribution >= 90 ? 2
