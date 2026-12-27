@@ -131,7 +131,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `weather.js` 날씨 상태·기후·영향 (규칙은 코어 `src/core/weather.ts`
     미러, 설계 `docs/weather.md`) / `weather-fx.js` 비·눈·황사 파티클
     (scene.js를 건드리지 않고 scene 익스포트에 얹는다)
-  - `magyo.js` 마교 서열전·하극상·교내 의뢰 (규칙은 코어
+  - `magyo.js` 마교 서열전·하극상·교내 의뢰·파벌 정치·교주전 (규칙은 코어
     `src/core/magyo.ts` 미러, 설계 `docs/magyo.md`)
   - `crime.js` 범죄(실제 행동만: 기물파손·무단침입·전리품 절도)+
     현상금 게시/추격자/변제/자수 (규칙은 코어 `src/core/crime.ts` 미러,

@@ -46473,6 +46473,1824 @@
      "z": -4
     }
    }
+  },
+  {
+   "id": "nokrim",
+   "bounds": {
+    "minX": -56,
+    "maxX": 56,
+    "minZ": -66,
+    "maxZ": 66
+   },
+   "ground": {
+    "w": 160,
+    "d": 180,
+    "color": 7309902,
+    "x": 0,
+    "z": 0
+   },
+   "palette": {
+    "wall": 10125142,
+    "roof": 4996392,
+    "leaf": 4880958,
+    "rock": 8026734
+   },
+   "zones": [
+    {
+     "id": "path",
+     "name": "통행료 관문",
+     "kind": "sect_path",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": 18,
+     "maxZ": 34,
+     "desc": "망루와 목책 관문. 관문지기에게 용무를 밝히고 허락을 받는 길목. 누구나 오간다."
+    },
+    {
+     "id": "core",
+     "name": "후채",
+     "kind": "sect_core",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": -66,
+     "maxZ": -18,
+     "desc": "채주 막사·장물 창고·비급 막사·형당. 소속 졸개만 들어간다."
+    },
+    {
+     "id": "outer",
+     "name": "산채 마당",
+     "kind": "sect_outer",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": -18,
+     "maxZ": 18,
+     "desc": "손님막사·장물전당포·산채 대장간·졸개 식당·연무장. 허락받은 손님까지."
+    },
+    {
+     "id": "village",
+     "name": "태행산 길목",
+     "kind": "sect_village",
+     "minX": -56,
+     "maxX": 56,
+     "minZ": 34,
+     "maxZ": 66,
+     "desc": "표행이 쉬는 주막거리. 객잔·상점·주민이 있어 초보가 성장할 수 있다."
+    }
+   ],
+   "roads": [
+    {
+     "x": 0,
+     "z": 53,
+     "w": 100,
+     "d": 7,
+     "color": 12098158
+    },
+    {
+     "x": 0,
+     "z": 26,
+     "w": 7,
+     "d": 80,
+     "color": 11047016
+    },
+    {
+     "x": 0,
+     "z": 4,
+     "w": 84,
+     "d": 6,
+     "color": 10519132
+    },
+    {
+     "x": 0,
+     "z": -26,
+     "w": 84,
+     "d": 6,
+     "color": 9729616
+    },
+    {
+     "x": 0,
+     "z": -44,
+     "w": 84,
+     "d": 6,
+     "color": 9729616
+    }
+   ],
+   "elements": [
+    {
+     "kind": "fence",
+     "x": -29,
+     "z": 18,
+     "w": 54,
+     "d": 0.4,
+     "h": 2.4,
+     "baseY": 0,
+     "color": 5916210,
+     "zone": "outer"
+    },
+    {
+     "kind": "fence",
+     "x": 29,
+     "z": 18,
+     "w": 54,
+     "d": 0.4,
+     "h": 2.4,
+     "baseY": 0,
+     "color": 5916210,
+     "zone": "outer"
+    },
+    {
+     "kind": "fence",
+     "x": -29,
+     "z": -18,
+     "w": 54,
+     "d": 0.4,
+     "h": 2.4,
+     "baseY": 0,
+     "color": 5916210,
+     "zone": "core"
+    },
+    {
+     "kind": "fence",
+     "x": 29,
+     "z": -18,
+     "w": 54,
+     "d": 0.4,
+     "h": 2.4,
+     "baseY": 0,
+     "color": 5916210,
+     "zone": "core"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": 18,
+     "baseY": 0,
+     "sign": "녹림 산채",
+     "color": 4086318,
+     "zone": "path"
+    },
+    {
+     "kind": "gate",
+     "x": 0,
+     "z": -18,
+     "baseY": 0,
+     "color": 3361055,
+     "zone": "path"
+    },
+    {
+     "kind": "arena",
+     "x": 0,
+     "z": -2,
+     "w": 18,
+     "d": 12,
+     "baseY": 0,
+     "ring": true,
+     "zone": "outer"
+    },
+    {
+     "kind": "signpost",
+     "x": 3,
+     "z": 62,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -16,
+     "z": 46,
+     "w": 13,
+     "d": 8,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "산길객잔",
+     "facility": "inn"
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 46,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "길목약방",
+     "facility": "pharmacy"
+    },
+    {
+     "kind": "hall",
+     "x": -34,
+     "z": 46,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "길목건량점",
+     "facility": "shop"
+    },
+    {
+     "kind": "hall",
+     "x": 34,
+     "z": 46,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "안장점",
+     "facility": "shop"
+    },
+    {
+     "kind": "hall",
+     "x": 47,
+     "z": 46,
+     "w": 9,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "태행역참",
+     "facility": "station"
+    },
+    {
+     "kind": "hall",
+     "x": -47,
+     "z": 46,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -16,
+     "z": 60,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "길목잡화점",
+     "facility": "shop",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 60,
+     "w": 10,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "길목주루",
+     "facility": "restaurant",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": -34,
+     "z": 60,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "길목전당포",
+     "facility": "pawn",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 34,
+     "z": 60,
+     "w": 10,
+     "d": 7,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "sign": "길목서점",
+     "facility": "book",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": -47,
+     "z": 60,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "hall",
+     "x": 47,
+     "z": 60,
+     "w": 8,
+     "d": 6,
+     "h": 3.2,
+     "baseY": 0,
+     "wallColor": 12888184,
+     "roofColor": 6967608,
+     "zone": "village",
+     "rotationY": 3.141592653589793
+    },
+    {
+     "kind": "stall",
+     "x": -7,
+     "z": 52,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "술 노점",
+     "zone": "village",
+     "color": 6978106
+    },
+    {
+     "kind": "stall",
+     "x": 7,
+     "z": 52,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "건량 노점",
+     "zone": "village",
+     "color": 6978106
+    },
+    {
+     "kind": "stall",
+     "x": -24,
+     "z": 52,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "약초 노점",
+     "zone": "village",
+     "color": 6978106
+    },
+    {
+     "kind": "stall",
+     "x": 24,
+     "z": 52,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "말먹이 노점",
+     "zone": "village",
+     "color": 6978106
+    },
+    {
+     "kind": "table",
+     "x": -12,
+     "z": 51,
+     "zone": "village"
+    },
+    {
+     "kind": "table",
+     "x": 12,
+     "z": 51,
+     "zone": "village"
+    },
+    {
+     "kind": "hall",
+     "x": -20,
+     "z": 26,
+     "w": 6,
+     "d": 6,
+     "h": 6.5,
+     "baseY": 0,
+     "wallColor": 11047016,
+     "roofColor": 5719342,
+     "zone": "path"
+    },
+    {
+     "kind": "hall",
+     "x": 20,
+     "z": 26,
+     "w": 6,
+     "d": 6,
+     "h": 6.5,
+     "baseY": 0,
+     "wallColor": 11047016,
+     "roofColor": 5719342,
+     "zone": "path"
+    },
+    {
+     "kind": "stall",
+     "x": -12,
+     "z": 28,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "보급 노점",
+     "zone": "path",
+     "color": 5925428
+    },
+    {
+     "kind": "stall",
+     "x": 12,
+     "z": 28,
+     "w": 2.6,
+     "d": 1.5,
+     "h": 0.9,
+     "sign": "보급 노점",
+     "zone": "path",
+     "color": 5925428
+    },
+    {
+     "kind": "hall",
+     "x": -32,
+     "z": 8,
+     "w": 12,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer",
+     "sign": "손님막사",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -46,
+     "z": 8,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 32,
+     "z": 8,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer",
+     "sign": "졸개 식당",
+     "facility": "restaurant"
+    },
+    {
+     "kind": "hall",
+     "x": 46,
+     "z": 8,
+     "w": 9,
+     "d": 6,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer",
+     "sign": "졸개 숙소",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -32,
+     "z": -10,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer",
+     "sign": "장물전당포",
+     "facility": "pawn"
+    },
+    {
+     "kind": "hall",
+     "x": -46,
+     "z": -10,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 32,
+     "z": -10,
+     "w": 11,
+     "d": 7,
+     "h": 3.8,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer",
+     "sign": "산채 대장간",
+     "facility": "smithy"
+    },
+    {
+     "kind": "hall",
+     "x": 46,
+     "z": -10,
+     "w": 9,
+     "d": 6,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer",
+     "sign": "무기 창고",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": -16,
+     "z": 12,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 16,
+     "z": 12,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 10125142,
+     "roofColor": 4996392,
+     "zone": "outer"
+    },
+    {
+     "kind": "chest",
+     "x": -24,
+     "z": -10,
+     "zone": "outer"
+    },
+    {
+     "kind": "hall",
+     "x": 0,
+     "z": -34,
+     "w": 15,
+     "d": 8,
+     "h": 4.6,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core",
+     "sign": "채주 막사",
+     "facility": "office"
+    },
+    {
+     "kind": "hall",
+     "x": -28,
+     "z": -34,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core",
+     "sign": "장물 창고",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": 28,
+     "z": -34,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core",
+     "sign": "비급 막사",
+     "facility": "book"
+    },
+    {
+     "kind": "hall",
+     "x": -14,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core",
+     "sign": "은전 창고",
+     "facility": "warehouse"
+    },
+    {
+     "kind": "hall",
+     "x": 14,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.6,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core",
+     "sign": "부채주 거처",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": -44,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": 44,
+     "z": -34,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": -20,
+     "z": -52,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core",
+     "sign": "형당",
+     "facility": "office"
+    },
+    {
+     "kind": "hall",
+     "x": 20,
+     "z": -52,
+     "w": 11,
+     "d": 7,
+     "h": 4,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core",
+     "sign": "채주 거처",
+     "facility": "house"
+    },
+    {
+     "kind": "hall",
+     "x": 0,
+     "z": -52,
+     "w": 12,
+     "d": 7,
+     "h": 4.2,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core",
+     "sign": "의형제 사당",
+     "facility": "shrine"
+    },
+    {
+     "kind": "hall",
+     "x": -40,
+     "z": -52,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core"
+    },
+    {
+     "kind": "hall",
+     "x": 40,
+     "z": -52,
+     "w": 8,
+     "d": 6,
+     "h": 3.4,
+     "baseY": 0,
+     "wallColor": 8876108,
+     "roofColor": 4076066,
+     "zone": "core"
+    }
+   ],
+   "props": [
+    {
+     "kind": "tree",
+     "x": -52,
+     "z": 40,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": 52,
+     "z": 56,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": -24,
+     "z": 40,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": 24,
+     "z": 40,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": -52,
+     "z": 12,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": 52,
+     "z": 12,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": -52,
+     "z": -28,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": 52,
+     "z": -28,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": -36,
+     "z": -60,
+     "color": 4880958
+    },
+    {
+     "kind": "tree",
+     "x": 36,
+     "z": -60,
+     "color": 4880958
+    },
+    {
+     "kind": "pine",
+     "x": -52,
+     "z": 24,
+     "color": 4880958
+    },
+    {
+     "kind": "pine",
+     "x": 52,
+     "z": 24,
+     "color": 4880958
+    },
+    {
+     "kind": "pine",
+     "x": -38,
+     "z": -16,
+     "color": 4880958
+    },
+    {
+     "kind": "pine",
+     "x": 38,
+     "z": -16,
+     "color": 4880958
+    },
+    {
+     "kind": "pine",
+     "x": -52,
+     "z": 62,
+     "color": 4880958
+    },
+    {
+     "kind": "pine",
+     "x": 52,
+     "z": 40,
+     "color": 4880958
+    },
+    {
+     "kind": "lantern",
+     "x": -8,
+     "z": 52,
+     "baseY": 0,
+     "color": 16757610
+    },
+    {
+     "kind": "lantern",
+     "x": 8,
+     "z": 52,
+     "baseY": 0,
+     "color": 16757610
+    },
+    {
+     "kind": "lantern",
+     "x": -5,
+     "z": 20,
+     "baseY": 0,
+     "color": 16734778
+    },
+    {
+     "kind": "lantern",
+     "x": 5,
+     "z": 20,
+     "baseY": 0,
+     "color": 16734778
+    },
+    {
+     "kind": "lantern",
+     "x": -14,
+     "z": 4,
+     "baseY": 0,
+     "color": 15243834
+    },
+    {
+     "kind": "lantern",
+     "x": 14,
+     "z": 4,
+     "baseY": 0,
+     "color": 15243834
+    },
+    {
+     "kind": "lantern",
+     "x": -14,
+     "z": -14,
+     "baseY": 0,
+     "color": 15243834
+    },
+    {
+     "kind": "lantern",
+     "x": 14,
+     "z": -14,
+     "baseY": 0,
+     "color": 15243834
+    },
+    {
+     "kind": "lantern",
+     "x": -10,
+     "z": -26,
+     "baseY": 0,
+     "color": 12073514
+    },
+    {
+     "kind": "lantern",
+     "x": 10,
+     "z": -26,
+     "baseY": 0,
+     "color": 12073514
+    },
+    {
+     "kind": "lantern",
+     "x": -10,
+     "z": -44,
+     "baseY": 0,
+     "color": 12073514
+    },
+    {
+     "kind": "lantern",
+     "x": 10,
+     "z": -44,
+     "baseY": 0,
+     "color": 12073514
+    },
+    {
+     "kind": "banner",
+     "x": -7,
+     "z": 19,
+     "baseY": 0,
+     "color": 4090414
+    },
+    {
+     "kind": "banner",
+     "x": 7,
+     "z": 19,
+     "baseY": 0,
+     "color": 4090414
+    },
+    {
+     "kind": "banner",
+     "x": -10,
+     "z": -31,
+     "baseY": 0,
+     "color": 3035682
+    },
+    {
+     "kind": "banner",
+     "x": 10,
+     "z": -31,
+     "baseY": 0,
+     "color": 3035682
+    },
+    {
+     "kind": "rock",
+     "x": -18,
+     "z": 30,
+     "baseY": 0,
+     "scale": 1.1,
+     "color": 8026734
+    },
+    {
+     "kind": "rock",
+     "x": 18,
+     "z": 32,
+     "baseY": 0,
+     "scale": 1,
+     "color": 8026734
+    },
+    {
+     "kind": "rock",
+     "x": -24,
+     "z": 2,
+     "baseY": 0,
+     "scale": 0.9,
+     "color": 8026734
+    },
+    {
+     "kind": "rock",
+     "x": 24,
+     "z": -6,
+     "baseY": 0,
+     "scale": 1,
+     "color": 8026734
+    },
+    {
+     "kind": "rock",
+     "x": -36,
+     "z": -44,
+     "baseY": 0,
+     "scale": 0.9,
+     "color": 8026734
+    },
+    {
+     "kind": "well",
+     "x": -26,
+     "z": 55
+    },
+    {
+     "kind": "cart",
+     "x": 10,
+     "z": 64
+    },
+    {
+     "kind": "jar",
+     "x": -10,
+     "z": 44
+    },
+    {
+     "kind": "jar",
+     "x": 12,
+     "z": 44
+    },
+    {
+     "kind": "crate",
+     "x": 40,
+     "z": 2
+    },
+    {
+     "kind": "crate",
+     "x": -40,
+     "z": -16
+    },
+    {
+     "kind": "crate",
+     "x": -21,
+     "z": -28
+    },
+    {
+     "kind": "herb",
+     "x": -16,
+     "z": 30,
+     "tag": "herb",
+     "label": "산길 약초"
+    },
+    {
+     "kind": "herb",
+     "x": 18,
+     "z": 28,
+     "tag": "herb",
+     "label": "산길 약초"
+    },
+    {
+     "kind": "herb",
+     "x": -24,
+     "z": 24,
+     "tag": "herb",
+     "label": "산길 약초"
+    }
+   ],
+   "npcs": [
+    {
+     "id": "nokrim_innkeeper",
+     "name": "객잔 주인",
+     "x": -16,
+     "z": 42.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "innkeeper",
+     "zone": "village",
+     "line": "어서 오시오. 태행산 길목이라 표행이 끊이지 않소. 산채 소식은 점소이 귀가 밝소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_waiter",
+     "name": "점소이",
+     "x": -13,
+     "z": 48,
+     "y": 0,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "village",
+     "line": "무엇을 드시겠습니까? 통행료 흥정은 관문지기 앞에서 하시는 게 낫지요.",
+     "color": 10123850,
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "nokrim_pharmacist",
+     "name": "약방 주인",
+     "x": 16,
+     "z": 43.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "pharmacist",
+     "zone": "village",
+     "line": "산길에서 다친 표사와 졸개 상처약까지 대느라 약재가 늘 모자라오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_grocer",
+     "name": "건량점 주인",
+     "x": -34,
+     "z": 43.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "건량이며 밧줄이며, 산 넘을 채비는 여기서 챙기시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_saddler",
+     "name": "안장점 주인",
+     "x": 34,
+     "z": 43.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "안장 끈이 끊어지면 산길에서 낭패요. 말먹이도 두었소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_station",
+     "name": "역참지기",
+     "x": 47,
+     "z": 43.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "station_keeper",
+     "zone": "village",
+     "line": "말은 남쪽 길목 표지에서 빌리시오. 산채 관문까지는 금방이오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_shopkeeper",
+     "name": "잡화점 주인",
+     "x": -16,
+     "z": 62.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "횃불이며 부싯돌이며, 밤산길 채비는 여기서 챙기시오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_restaurant",
+     "name": "주루 주인",
+     "x": 16,
+     "z": 62.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "restaurant_host",
+     "zone": "village",
+     "line": "표행 소식은 술잔 기울이는 자리에서 다 나오오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_pawn",
+     "name": "전당포 주인",
+     "x": -34,
+     "z": 62.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "맡길 물건이 있으면 값을 쳐 드리리다. 출처는 묻지 않소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_bookseller",
+     "name": "서점 주인",
+     "x": 34,
+     "z": 62.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "기초 비급과 태행산 지리서를 두었소. 녹림 비급은 산채 안에서만 다루오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_informant",
+     "name": "길목 정보상",
+     "x": -5,
+     "z": 53,
+     "y": 0,
+     "role": "sapa",
+     "job": "informant",
+     "zone": "village",
+     "line": "산채 코앞에서 정보를 사다니, 값은 제대로 치러야 하오.",
+     "color": 4876858,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "nokrim_resident1",
+     "name": "길목 주민",
+     "x": -26,
+     "z": 53,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "태행산 길목이라 표행이 늘 오가오. 산채 마당은 우리도 함부로 못 가오.",
+     "color": 10123850,
+     "wanderRadius": 3,
+     "route": [
+      [
+       -26,
+       53
+      ],
+      [
+       -8,
+       53
+      ],
+      [
+       -8,
+       56
+      ],
+      [
+       -26,
+       56
+      ]
+     ]
+    },
+    {
+     "id": "nokrim_resident2",
+     "name": "길목 주민",
+     "x": 26,
+     "z": 56,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "새벽이면 연무장에서 막도 휘두르는 소리가 여기까지 들리오.",
+     "color": 10123850,
+     "wanderRadius": 3,
+     "route": [
+      [
+       26,
+       53
+      ],
+      [
+       8,
+       53
+      ],
+      [
+       8,
+       56
+      ],
+      [
+       26,
+       56
+      ]
+     ]
+    },
+    {
+     "id": "nokrim_resident3",
+     "name": "길목 주민",
+     "x": -42,
+     "z": 53,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "산채에 용무가 있으면 관문지기에게 밝히고 허락부터 받으시오. 신용이 서면 정파도 들인다오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "nokrim_resident4",
+     "name": "길목 주민",
+     "x": 42,
+     "z": 56,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "약초는 길목 뒤 산자락에서 캐오. 객잔에서 의뢰도 받는다오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "nokrim_resident5",
+     "name": "길목 주민",
+     "x": -10,
+     "z": 53,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "통행료를 내면 산길은 안전하오. 안 내고 버티면 그게 더 비싸지오.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "nokrim_resident6",
+     "name": "길목 주민",
+     "x": 12,
+     "z": 56,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "village",
+     "line": "밤이면 망루 횃불이 산길 끝까지 보이오. 망보기가 표행을 세는 거요.",
+     "color": 10123850,
+     "wanderRadius": 3
+    },
+    {
+     "id": "nokrim_traveler",
+     "name": "행상인",
+     "x": 4,
+     "z": 58,
+     "y": 0,
+     "role": "commoner",
+     "job": "merchant",
+     "zone": "village",
+     "line": "산 너머 장에 물건 대러 가는 길이오. 통행료부터 흥정해야겠소.",
+     "color": 10123850,
+     "route": [
+      [
+       4,
+       58
+      ],
+      [
+       4,
+       52
+      ],
+      [
+       -24,
+       52
+      ],
+      [
+       -24,
+       58
+      ]
+     ],
+     "speed": 1.5
+    },
+    {
+     "id": "nokrim_porter",
+     "name": "짐꾼",
+     "x": 3,
+     "z": 50,
+     "y": 0,
+     "role": "commoner",
+     "job": "porter",
+     "zone": "village",
+     "line": "졸개 식당까지 쌀을 져 나르는 길이오. 관문에서 짐 검사를 받소.",
+     "color": 10123850,
+     "route": [
+      [
+       3,
+       52
+      ],
+      [
+       3,
+       22
+      ],
+      [
+       3,
+       8
+      ],
+      [
+       24,
+       8
+      ],
+      [
+       32,
+       8
+      ]
+     ],
+     "speed": 1.6
+    },
+    {
+     "id": "nokrim_guard1",
+     "name": "관문지기",
+     "x": -3.4,
+     "z": 20.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "guard",
+     "zone": "path",
+     "line": "멈추시오. 산길은 우리 땅이오. 통행료와 용무를 밝히시오. 마당은 허락 없이 못 들어가오.",
+     "color": 4876858,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "nokrim_guard2",
+     "name": "관문지기",
+     "x": 3.4,
+     "z": 20.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "guard",
+     "zone": "path",
+     "line": "같은 사파면 허락은 해 드리리다. 정파는 신용이 서야 손님으로 들이오.",
+     "color": 4876858,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "nokrim_toll",
+     "name": "통행료 징수꾼",
+     "x": 12,
+     "z": 29.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "merchant",
+     "zone": "path",
+     "line": "표행 한 대에 얼마, 행상 한 짐에 얼마. 값이 정해져 있으니 흥정은 짧게 하시오.",
+     "color": 4876858,
+     "wanderRadius": 0.6
+    },
+    {
+     "id": "nokrim_path_patrol",
+     "name": "순찰 졸개",
+     "x": 14,
+     "z": 26,
+     "y": 0,
+     "role": "sapa",
+     "job": "patrol",
+     "zone": "path",
+     "line": "관문 앞길을 순찰 중이오. 목책은 넘지 마시오.",
+     "color": 4876858,
+     "route": [
+      [
+       14,
+       26
+      ],
+      [
+       14,
+       20
+      ],
+      [
+       -14,
+       20
+      ],
+      [
+       -14,
+       26
+      ]
+     ],
+     "speed": 1.7
+    },
+    {
+     "id": "nokrim_messenger",
+     "name": "전령 졸개",
+     "x": 0,
+     "z": 32,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "path",
+     "line": "길목과 산채를 오가는 전령이오. 표행 소식은 채주님께 먼저 가오.",
+     "color": 4876858,
+     "route": [
+      [
+       0,
+       32
+      ],
+      [
+       0,
+       21
+      ],
+      [
+       0,
+       8
+      ],
+      [
+       -24,
+       8
+      ],
+      [
+       -32,
+       8
+      ]
+     ],
+     "speed": 2
+    },
+    {
+     "id": "nokrim_host",
+     "name": "지객 졸개",
+     "x": -32,
+     "z": 5.4,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "outer",
+     "line": "손님은 손님막사에서 쉬시오. 후채는 소속 졸개만 들어가오.",
+     "color": 4876858,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_cook",
+     "name": "식당지기",
+     "x": 32,
+     "z": 5.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "waiter",
+     "zone": "outer",
+     "line": "졸개 밥은 여기서 하오. 허락받은 손님도 드시오. 술은 따로 값을 받소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_fence",
+     "name": "장물전당포 주인",
+     "x": -32,
+     "z": -12.6,
+     "y": 0,
+     "role": "sapa",
+     "job": "merchant",
+     "zone": "outer",
+     "line": "장물은 여기서 처분하시오. 신용이 서면 값을 후하게 쳐 드리리다. 출처는 묻지 않소.",
+     "color": 4876858,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_smith",
+     "name": "산채 대장장이",
+     "x": 32,
+     "z": -12.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "smith",
+     "zone": "outer",
+     "line": "막도 벼리기와 갑옷 수선은 내가 하오. 값은 신용 따라 다르오.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_npc2",
+     "name": "산채 졸개",
+     "x": 8,
+     "z": -2,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "outer",
+     "line": "채주님 심기를 거스르지 마시오. 막도법은 내가 가르치오. 신용부터 쌓으시오.",
+     "color": 4876858,
+     "wanderRadius": 1.2
+    },
+    {
+     "id": "nokrim_npc3",
+     "name": "망보기",
+     "x": 10.5,
+     "z": 14.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "outer",
+     "line": "표행이 오는지 망보는 중이오. 철신공은 내가 가르치오. 몸이 버텨야 산길에서 사오.",
+     "color": 4876858,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "nokrim_arena_bandit",
+     "name": "연무장 졸개",
+     "x": -8,
+     "z": -2,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "outer",
+     "line": "수련이라면 마당 연무장부터요. 개산대도는 채주님께 배우오.",
+     "color": 4876858,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "nokrim_outer_patrol",
+     "name": "순찰 졸개",
+     "x": 18,
+     "z": 4,
+     "y": 0,
+     "role": "sapa",
+     "job": "patrol",
+     "zone": "outer",
+     "line": "산채 마당을 순찰 중이오. 허락 없는 자는 물러나시오.",
+     "color": 4876858,
+     "route": [
+      [
+       18,
+       4
+      ],
+      [
+       18,
+       -14
+      ],
+      [
+       -18,
+       -14
+      ],
+      [
+       -18,
+       4
+      ]
+     ],
+     "speed": 1.7
+    },
+    {
+     "id": "nokrim_bandit1",
+     "name": "산채 졸개",
+     "x": -24,
+     "z": 14,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "outer",
+     "line": "신입은 길목 의뢰와 산채 의뢰로 신용부터 쌓으시오.",
+     "color": 4876858,
+     "wanderRadius": 3
+    },
+    {
+     "id": "nokrim_bandit2",
+     "name": "산채 졸개",
+     "x": 24,
+     "z": -14,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "outer",
+     "line": "장물은 장물전당포에서, 무기는 산채 대장간에서 다루오.",
+     "color": 4876858,
+     "wanderRadius": 3
+    },
+    {
+     "id": "nokrim_drinker1",
+     "name": "술꾼 졸개",
+     "x": -14,
+     "z": 16.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "outer",
+     "line": "헤헤, 통행료 받은 날은 술이 도오. 한 잔 하시겠소?",
+     "color": 4876858,
+     "wanderRadius": 2
+    },
+    {
+     "id": "nokrim_drinker2",
+     "name": "술꾼 졸개",
+     "x": -8,
+     "z": 16.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "outer",
+     "line": "어젯밤 표행이 산을 넘었지요. 더는 공짜 소식이 아니오.",
+     "color": 4876858,
+     "wanderRadius": 2
+    },
+    {
+     "id": "nokrim_inner_guard",
+     "name": "내문지기",
+     "x": 3.4,
+     "z": -15.5,
+     "y": 0,
+     "role": "sapa",
+     "job": "guard",
+     "zone": "path",
+     "line": "내문 안쪽은 소속 졸개만 들어가오. 손님은 손님막사로 돌아가시오.",
+     "color": 4876858,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "nokrim_steward",
+     "name": "막사지기",
+     "x": 0,
+     "z": -37.1,
+     "y": 0,
+     "role": "sapa",
+     "job": "clerk",
+     "zone": "core",
+     "line": "막사에서는 산채의 큰일을 논하오. 채주님은 막사 앞에 계시오.",
+     "color": 4876858,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_warehouse",
+     "name": "장물 창고지기",
+     "x": -28,
+     "z": -36.6,
+     "y": 0,
+     "role": "sapa",
+     "job": "clerk",
+     "zone": "core",
+     "line": "장물 장부는 여기서만 열람하오. 소속과 신용이 서야 하오.",
+     "color": 4876858,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_librarian",
+     "name": "비급지기",
+     "x": 28,
+     "z": -36.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "clerk",
+     "zone": "core",
+     "line": "비급은 소속과 지위가 서야 열람할 수 있소.",
+     "color": 10123850,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_discipline",
+     "name": "형당지기",
+     "x": -20,
+     "z": -54.6,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "core",
+     "line": "산채 규율을 어기면 형당에서 값을 치르오. 의형제라도 예외는 없소.",
+     "color": 4876858,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_shrine",
+     "name": "사당지기",
+     "x": 0,
+     "z": -54.6,
+     "y": 0,
+     "role": "sapa",
+     "job": "clerk",
+     "zone": "core",
+     "line": "의형제 결의는 이 사당에서 맺소. 배신하면 강호가 기억하오.",
+     "color": 4876858,
+     "wanderRadius": 0.4
+    },
+    {
+     "id": "nokrim_npc1",
+     "name": "녹림 채주",
+     "x": 0,
+     "z": -26,
+     "y": 0,
+     "role": "sapa",
+     "job": "chief",
+     "zone": "core",
+     "line": "산길은 우리 땅이오. 통행료는 섭섭지 않게. 개산대도는 내가 전수하오.",
+     "color": 4876858,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "nokrim_deputy",
+     "name": "부채주",
+     "x": -20,
+     "z": -26,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "core",
+     "line": "채주님 다음은 나요. 산채 일은 신용으로 굴러가오.",
+     "color": 4876858,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "nokrim_elder",
+     "name": "원로 졸개",
+     "x": 20,
+     "z": -26,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "core",
+     "line": "젊은 졸개는 귀를 열고 입을 닫는 법부터 익히게.",
+     "color": 4876858,
+     "wanderRadius": 0.8
+    },
+    {
+     "id": "nokrim_core_bandit1",
+     "name": "산채 졸개",
+     "x": -12,
+     "z": -44,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "core",
+     "line": "후채는 조용히 장물을 정리하는 곳이오.",
+     "color": 4876858,
+     "wanderRadius": 2.5
+    },
+    {
+     "id": "nokrim_core_bandit2",
+     "name": "산채 졸개",
+     "x": 12,
+     "z": -44,
+     "y": 0,
+     "role": "sapa",
+     "job": "sapa",
+     "zone": "core",
+     "line": "개산대도는 채주님만 전수하오. 지위와 신용이 서야 하오.",
+     "color": 4876858,
+     "wanderRadius": 2.5
+    }
+   ],
+   "travelPoint": {
+    "x": 0,
+    "z": 62
+   },
+   "exits": [
+    {
+     "x": 0,
+     "z": 66,
+     "label": "태행산 길"
+    }
+   ],
+   "spawnPoints": {
+    "start": {
+     "x": 0,
+     "z": -8
+    }
+   }
   }
  ]
 }
