@@ -48,7 +48,16 @@ export interface PlayerState {
   dashCooldownT: number;       // 경공 대시 쿨다운 남은 시간 초
 }
 
-export type CrimeType = "TABLE_BROKEN" | "THEFT" | "ASSAULT" | "KILLING";
+export type CrimeType =
+  | "TABLE_BROKEN"   // 객잔 난동 (탁자 파손)
+  | "VANDALISM"      // 기물파손 (간판·문짝·노점)
+  | "PICKPOCKET"     // 소매치기
+  | "THEFT"          // 절도 (상자·보따리)
+  | "SHOPLIFTING"    // 상점 물건 훔치기
+  | "TRESPASS"       // 무단침입 (산문 핵심 구역·밤 닫힌 상점)
+  | "EXTORTION"      // 협박·강탈
+  | "ASSAULT"        // 폭행
+  | "KILLING";       // 살인
 
 export interface MemoryEvent {
   eventId: string;
@@ -178,6 +187,7 @@ export interface WorldState {
   wildernessTravelMeters: number;          // 이번 야외 이동 누적 거리(m)
   visitedLocationIds: string[];
   accusation: Accusation | null;
+  bounty: import("./crime.ts").BountyState; // 현상금 장부 (core/crime.ts)
   nextEventSeq: number;
 }
 

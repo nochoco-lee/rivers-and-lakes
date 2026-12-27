@@ -1,18 +1,19 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271605";
-import { M, S } from "./state.js?v=202612271605";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271605";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271605";
-import { makeNpc } from "./characters.js?v=202612271605";
-import { buildLocationScene } from "./hub-layout.js?v=202612271605";
-import { locationById } from "./map.js?v=202612271605";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271605";
-import { updateHud } from "./ui.js?v=202612271605";
-import { makeTraceMarker } from "./systems.js?v=202612271605";
-import { spawnQuestEntities } from "./quests.js?v=202612271605";
-import { resetSectAlert } from "./hostility.js?v=202612271605";
-import { spawnMagyoNpcs } from "./magyo.js?v=202612271605";
+import { hubLayoutOf } from "./data.js?v=202612271649";
+import { M, S } from "./state.js?v=202612271649";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271649";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271649";
+import { makeNpc } from "./characters.js?v=202612271649";
+import { buildLocationScene } from "./hub-layout.js?v=202612271649";
+import { locationById } from "./map.js?v=202612271649";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271649";
+import { updateHud } from "./ui.js?v=202612271649";
+import { makeTraceMarker } from "./systems.js?v=202612271649";
+import { spawnQuestEntities } from "./quests.js?v=202612271649";
+import { resetSectAlert } from "./hostility.js?v=202612271649";
+import { spawnMagyoNpcs } from "./magyo.js?v=202612271649";
+import { spawnPortBoatman } from "./river.js?v=202612271649";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -195,6 +196,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   if (!S.visited.includes(id)) S.visited.push(id);
   buildLocationScene(loc);
   spawnMagyoNpcs(); // 천마신교 본산이면 서열 사다리 NPC를 세운다 (magyo.js)
+  spawnPortBoatman(id); // 나루터 거점이면 뱃사공을 세운다 (river.js)
   collectLodGroups();
   buildHubSurroundings(loc); // 경계 밖 야외 풍경 미리 렌더링 (서라운드도 LOD 등록)
   if (scene.fog.far < 140) scene.fog.far = 140; // 밀림/빙궁 안개에서도 외곽이 갑자기 나타나지 않게

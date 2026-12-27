@@ -2,8 +2,8 @@
 // 설계: docs/npc-behavior.md. 상황 인식 → 특징 벡터 → 선언적 규칙(BEHAVIOR_RULES)
 // → 유틸리티 점수 → 행동. "한 명 쓰러지면 도망" 같은 하드코딩을 여기로 모았다.
 // 규칙 표/성격 원형은 코어와 같아야 하며, 하네스가 코어와 결정 패리티를 검사한다.
-import { S } from "./state.js?v=202612271605";
-import { WORLD_LOCATIONS } from "./data.js?v=202612271605";
+import { S } from "./state.js?v=202612271649";
+import { WORLD_LOCATIONS } from "./data.js?v=202612271649";
 
 export const PERSONALITY_TRAITS = [
   "bravery", "timidity", "loyalty", "greed", "honor", "vengefulness", "caution",
@@ -24,6 +24,7 @@ export const PERSONALITY_ARCHETYPES = {
   escort:    { bravery: 0.70, timidity: 0.25, loyalty: 0.85, greed: 0.35, honor: 0.65, vengefulness: 0.40, caution: 0.55 },
   revenge:   { bravery: 0.75, timidity: 0.20, loyalty: 0.85, greed: 0.15, honor: 0.60, vengefulness: 0.95, caution: 0.35 },
   master:    { bravery: 0.80, timidity: 0.10, loyalty: 0.50, greed: 0.10, honor: 0.80, vengefulness: 0.30, caution: 0.60 },
+  bounty_hunter: { bravery: 0.70, timidity: 0.25, loyalty: 0.30, greed: 0.90, honor: 0.35, vengefulness: 0.30, caution: 0.55 },
 };
 
 export const BEHAVIOR_ACTION_NAME = {

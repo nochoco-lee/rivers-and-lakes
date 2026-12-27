@@ -1,24 +1,24 @@
 import type { WorldState, CrimeType, Reputation, Trace, LedgerEntry, InvestigationStage, Quest, QuestKind, NpcState } from "./types.ts";
 import { daysToGameMinutes, hoursToGameMinutes, GAME_MIN_PER_DAY } from "./time.ts";
 import { nextRandom } from "./state.ts";
+import { CRIME_DEFS, addCrimeToBounty, bountyTier, crimeCreditLoss,
+  crimeStandingLoss } from "./crime.ts";
+import { WORLD_LOCATIONS } from "./worldmap.ts";
 
 // --- 주목도 (구 수배, Phase 1.5 재해석) ---
 // 포졸 즉시 출동은 폐기. heat는 관아·무림맹이 사건을 얼마나 주목하는가의 내부 수치이며,
 // 임계값을 넘어도 즉시 출동하지 않는다 (지연·예고 후 반응은 Phase 2).
 const HEAT_THRESHOLDS = [10, 40, 100];
-export const CRIME_HEAT: Record<CrimeType, number> = {
-  TABLE_BROKEN: 8,
-  THEFT: 15,
-  ASSAULT: 30,
-  KILLING: 80,
-};
-const CRIME_HONOR_LOSS: Record<CrimeType, number> = {
-  TABLE_BROKEN: 2, THEFT: 5, ASSAULT: 10, KILLING: 30,
-};
-/** 목격/지목 시 단일 평판 축 하락폭 (Phase 2). */
-export const CRIME_STANDING_LOSS: Record<CrimeType, number> = {
-  TABLE_BROKEN: 6, THEFT: 12, ASSAULT: 20, KILLING: 45,
-};
+// 범죄 수치의 단일 출처는 core/crime.ts CRIME_DEFS다. 아래 표는 기존
+// 이름으로 내보내는 파생 표다 (게임 rules.js 미러와 대조한다).
+const derive = <K extends keyof typeof CRIME_DEFS.TABLE_BROKEN>(key: K) =>
+  Object.fromEntries(Object.entries(CRIME_DEFS).map(([c, d]) => [c, d[key]])) as
+    Record<CrimeType, typeof CRIME_DEFS.TABLE_BROKEN[K]>;
+export const CRIME_HEAT: Record<CrimeType, number> = derive("heat");
+const CRIME_HONOR_LOSS: Record<CrimeType, number> = derive("honorLoss");
+/** 목격/지목 시 단일 평판 축 하락폭 (Phase 2, 진영 보정 전 기준값). */
+export const CRIME_STANDING_LOSS: Record<CrimeType, number> = derive("standingLoss");
+export const CRIME_SEVERITY: Record<CrimeType, number> = derive("severity");
 export const clampStanding = (v: number) => Math.max(-100, Math.min(100, v));
 
 export function wantedLevelForHeat(heat: number): number {
@@ -68,7 +68,7 @@ export function commitCrime(
   state.traces.push(trace);
   if (opts.victimId) {
     addLedger(state, opts.victimId, p.id, "grudge",
-      crime === "KILLING" ? 60 : crime === "ASSAULT" ? 25 : 10, CRIME_NAME_KO[crime]);
+      CRIME_DEFS[crime].grudge, CRIME_NAME_KO[crime]);
   }
   const range = WITNESS_RANGE * (p.wanted.disguised ? DISGUISE_RANGE_FACTOR : 1);
   const witnesses = state.npcs.filter((npc) => {
@@ -87,27 +87,30 @@ export function commitCrime(
   p.wanted.heat += CRIME_HEAT[crime];
   p.wanted.level = wantedLevelForHeat(p.wanted.heat);
   p.wanted.seenTicksAgo = 0;
-  p.reputation.standing = clampStanding(p.reputation.standing - CRIME_STANDING_LOSS[crime]);
-  p.reputation.credit = Math.max(0, p.reputation.credit - 1);
+  // 진영별 대가: 정파는 규율로 평판이 더 깎이고, 사파는 신용이, 마교는 덜 깎인다
+  p.reputation.standing = clampStanding(
+    p.reputation.standing - crimeStandingLoss(crime, p.faction));
+  p.reputation.credit = Math.max(0, p.reputation.credit - crimeCreditLoss(crime, p.faction));
+  // 목격된 범죄는 현상금 장부에 쌓인다. 문턱을 넘으면 게시되고 추격자가 온다.
+  // 마교 본산 안 범죄는 무시된다 (강자지존, 게시문이 붙지 않는다).
+  const hubFaction = state.inWilderness ? null
+    : WORLD_LOCATIONS.find((l) => l.id === state.currentLocationId)?.faction;
+  addCrimeToBounty(state.bounty, crime,
+    { faction: p.faction, hubFaction, gameMin: state.gameMinutes });
   return witnesses.map((n) => n.id);
 }
 
-export const CRIME_NAME_KO: Record<CrimeType, string> = {
-  TABLE_BROKEN: "객잔 난동", THEFT: "절도", ASSAULT: "폭행", KILLING: "살인",
-};
+export const CRIME_NAME_KO: Record<CrimeType, string> = derive("name");
 
 /** 조사 기간(게임 일수): 사건 규모별 3일~2주. rand는 0~1 결정적 난수. */
-export const INVESTIGATION_DAYS: Record<CrimeType, [number, number]> = {
-  TABLE_BROKEN: [3, 4], THEFT: [4, 7], ASSAULT: [6, 10], KILLING: [10, 14],
-};
+export const INVESTIGATION_DAYS: Record<CrimeType, [number, number]> =
+  derive("investigationDays");
 export function investigationDays(crime: CrimeType, rand: number): number {
   const [lo, hi] = INVESTIGATION_DAYS[crime];
   return lo + rand * (hi - lo);
 }
 /** 흔적 수명(게임 일수): 물증은 며칠, 무공 흔적이 선명할수록 정황이 오래(1~2주) 남는다. */
-const EVIDENCE_BASE_DAYS: Record<CrimeType, number> = {
-  TABLE_BROKEN: 3, THEFT: 5, ASSAULT: 7, KILLING: 10,
-};
+const EVIDENCE_BASE_DAYS: Record<CrimeType, number> = derive("evidenceBaseDays");
 export function evidenceDays(crime: CrimeType, clarity: number): number {
   return EVIDENCE_BASE_DAYS[crime] + clarity * 4;
 }
@@ -120,9 +123,7 @@ export function investigationStage(state: WorldState, trace: Trace): Investigati
 }
 
 /** 지목 확률 (Phase 2): 범죄 중대성 + 무공 흔적 선명도. 정파는 결정적 증거(clarity>=0.85) 없으면 대폭 감소. */
-const IDENTIFY_BASE: Record<CrimeType, number> = {
-  TABLE_BROKEN: 0.25, THEFT: 0.4, ASSAULT: 0.55, KILLING: 0.75,
-};
+const IDENTIFY_BASE: Record<CrimeType, number> = derive("identifyBase");
 export function identifyProbability(state: WorldState, trace: Trace): number {
   let prob = IDENTIFY_BASE[trace.crime] + Math.max(0, trace.clarity - 0.35) * 0.5;
   if (trace.disguised) prob *= 0.5;
@@ -147,10 +148,13 @@ export function investigateTraces(state: WorldState): Trace[] {
     trace.resolved = true;
     if (nextRandom(state) < identifyProbability(state, trace)) {
       trace.identified = true;
-      const loss = Math.round(CRIME_STANDING_LOSS[trace.crime] * 0.8);
+      const loss = Math.round(crimeStandingLoss(trace.crime, state.player.faction) * 0.8);
       state.player.reputation.standing = clampStanding(state.player.reputation.standing - loss);
       state.player.accusationCount++;
       state.accusation = { crime: trace.crime, standingLoss: loss, tick: state.tick };
+      // 지목된 순간에야 현상금도 붙는다 (아무도 몰랐던 범죄의 대가)
+      addCrimeToBounty(state.bounty, trace.crime,
+        { faction: state.player.faction, gameMin: state.gameMinutes });
       // 소문 발생: 개방 거지·객잔 주인이 먼저 안다
       const eventId = `evt_identified_${trace.id}`;
       for (const npc of state.npcs) {
@@ -319,6 +323,8 @@ export function executeNpc(state: WorldState, npcId: string): boolean {
   p.wanted.heat += CRIME_HEAT.KILLING;
   p.wanted.level = wantedLevelForHeat(p.wanted.heat);
   addLedger(state, npcId, p.id, "grudge", 60, "살해");
+  addCrimeToBounty(state.bounty, "KILLING",
+    { faction: p.faction, gameMin: state.gameMinutes });
   // 무공 흔적이 결정적으로 선명한 흔적도 남는다
   const seq = state.nextEventSeq++;
   state.traces.push({
@@ -340,6 +346,7 @@ export function buyInfo(state: WorldState): string | null {
   p.gold -= INFO_COST;
   const pending = state.traces.filter((t) => !t.resolved);
   if (state.accusation) return "accusation";
+  if (bountyTier(state.bounty.amount) > 0) return "bounty";
   if (pending.length) {
     // 가장 진행된 조사의 단계를 알려준다 (수소문 중 → 용의자 좁혀짐)
     const stage = pending.some((t) => investigationStage(state, t) === "용의자 좁혀짐")

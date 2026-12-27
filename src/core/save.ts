@@ -78,6 +78,12 @@ export interface GameSaveData {
   weather?: unknown;
   /** 마교 서열전 상태 (core/magyo.ts MagyoState). 구버전에는 없을 수 있다. */
   magyo?: unknown;
+  /** 현상금 장부 (core/crime.ts BountyState). 구버전에는 없을 수 있다. */
+  bounty?: unknown;
+  /** 배 항해 상태 (core/river.ts BoatVoyage). 구버전에는 없을 수 있다. */
+  boatVoyage?: unknown;
+  /** 드러난 수채 기록. 구버전에는 없을 수 있다. */
+  riverHideouts?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -224,6 +230,38 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push("magyo.errand가 객체가 아니다");
     }
   }
+  // 현상금 장부는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (crime sanitizeBounty).
+  if (data.bounty !== undefined && data.bounty !== null) {
+    if (!isObj(data.bounty)) errors.push("bounty가 객체가 아니다");
+    else {
+      const b = data.bounty as Record<string, unknown>;
+      if (b.amount !== undefined && (!isNum(b.amount) || b.amount < 0))
+        errors.push("bounty.amount가 올바르지 않다");
+      if (b.crimes !== undefined && !isObj(b.crimes))
+        errors.push("bounty.crimes가 객체가 아니다");
+      for (const k of ["postedAtGameMin", "lastCrimeAtGameMin", "hunterDueGameMin"])
+        if (b[k] !== undefined && b[k] !== null && !isNum(b[k]))
+          errors.push(`bounty.${k}가 숫자가 아니다`);
+    }
+  }
+  // 배 항해는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (river sanitizeVoyage).
+  const bv = (data as Record<string, unknown>).boatVoyage;
+  if (bv !== undefined && bv !== null) {
+    if (!isObj(bv)) errors.push("boatVoyage가 객체가 아니다");
+    else {
+      if (typeof bv.fromPortId !== "string" || typeof bv.toPortId !== "string")
+        errors.push("boatVoyage.fromPortId/toPortId가 문자열이 아니다");
+      if (!Array.isArray(bv.waypoints))
+        errors.push("boatVoyage.waypoints가 배열이 아니다");
+      for (const k of ["worldX", "worldZ", "heading"])
+        if (!isNum(bv[k])) errors.push(`boatVoyage.${k}가 숫자가 아니다`);
+    }
+  }
+  const rh = (data as Record<string, unknown>).riverHideouts;
+  if (rh !== undefined && rh !== null && !isObj(rh))
+    errors.push("riverHideouts가 객체가 아니다");
   return { ok: errors.length === 0, errors };
 }
 

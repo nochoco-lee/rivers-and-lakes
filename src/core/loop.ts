@@ -8,6 +8,7 @@ import { gameMinutesPerTick } from "./time.ts";
 import { beginTravel } from "./worldmap.ts";
 import { rentHorse, returnHorse, setMounted, moveSpeed, advanceWilderness } from "./geography.ts";
 import { nextRandom } from "./state.ts";
+import { decayBounty } from "./crime.ts";
 import { DASH_SPEED, startDash, leapVelocity } from "./lightness.ts";
 
 export const FIXED_DT = 1 / 30;
@@ -137,6 +138,8 @@ export function step(state: WorldState, commands: Command[], dt: number = FIXED_
   checkQuestCompletion(state);
   decayWanted(state, elapsedGameMin);
   driftStanding(state, elapsedGameMin);
+  decayBounty(state.bounty, elapsedGameMin,
+    { gameMin: state.gameMinutes, disguised: p.wanted.disguised });
   state.tick++;
   return state;
 }

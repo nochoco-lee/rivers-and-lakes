@@ -1,16 +1,17 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271605";
-import { canvas } from "./scene.js?v=202612271605";
-import { closeMap, openMap } from "./map.js?v=202612271605";
-import { $ } from "./dom.js?v=202612271605";
-import { toast } from "./ui.js?v=202612271605";
-import { toggleMute, unlockAudio } from "./audio.js?v=202612271605";
+import { S } from "./state.js?v=202612271649";
+import { canvas } from "./scene.js?v=202612271649";
+import { closeMap, openMap } from "./map.js?v=202612271649";
+import { $ } from "./dom.js?v=202612271649";
+import { toast } from "./ui.js?v=202612271649";
+import { toggleMute, unlockAudio } from "./audio.js?v=202612271649";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, interact: false, disguise: false, meditate: false };
 export const keys = {};
 export let camYaw = 0, camPitch = 0.42; // 카메라 궤도 각
+export function setCamYaw(v) { camYaw = v; } // 하네스/디버그용 시점 방향 설정
 
 addEventListener("keydown", (e) => {
   unlockAudio(); // 첫 입력에서 오디오 시작 (자동재생 정책)

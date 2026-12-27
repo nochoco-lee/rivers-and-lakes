@@ -4,6 +4,7 @@ import { FACTION_START_LOCATION } from "./worldmap.ts";
 import { hubWorldPos } from "./geography.ts";
 import { emptyMartial, sanitizeMartial } from "./martial.ts";
 import { emptyAffiliation, sanitizeAffiliation } from "./sects.ts";
+import { emptyBounty, sanitizeBounty } from "./crime.ts";
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -67,6 +68,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
     wildernessTravelMeters: 0,
     visitedLocationIds: [FACTION_START_LOCATION[faction]],
     accusation: null,
+    bounty: emptyBounty(),
     nextEventSeq: 1,
   };
 }
@@ -107,6 +109,7 @@ export function deserialize(json: string): WorldState {
   w.worldPosition ??= hubWorldPos(w.currentLocationId) ?? { x: 0, z: 0 };
   w.wildernessOriginId ??= null;
   w.wildernessTravelMeters ??= 0;
+  w.bounty = sanitizeBounty(w.bounty); // 구 세이브: 현상금 없음
   return w;
 }
 

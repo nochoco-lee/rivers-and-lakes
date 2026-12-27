@@ -8,16 +8,17 @@ export type TerrainKind = TravelTerrain; // plain/mountain/water/jungle/snow/des
 
 export interface GeoHub { id: string; name: string; lon: number; lat: number }
 export interface GeoRange { name: string; height: number; points: [number, number][] }
-export interface GeoRiver { name: string; points: [number, number][] }
+export interface GeoRiver { id: string; name: string; widthMeters: number; navigable: boolean; danger: number; points: [number, number][] }
+export interface GeoPort { id: string; hubId: string; name: string; riverId: string; lon: number; lat: number }
 export interface GeoRegion { name: string; terrain: TerrainKind; polygon: [number, number][] }
 
 export const GEOGRAPHY: {
   schemaVersion: 1; note: string; worldScaleMetersPerDegree: number;
   origin: { lon: number; lat: number };
-  hubs: GeoHub[]; mountainRanges: GeoRange[]; rivers: GeoRiver[]; regions: GeoRegion[];
+  hubs: GeoHub[]; mountainRanges: GeoRange[]; rivers: GeoRiver[]; regions: GeoRegion[]; ports: GeoPort[];
 } = {
   "schemaVersion": 1,
-  "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다.",
+  "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다. 강 폭(widthMeters)·항행 가능 여부·나루터(ports)는 2026-12-27 강 확장+배 운항(spec-review 18번)에서 추가.",
   "worldScaleMetersPerDegree": 90,
   "origin": {
     "lon": 105,
@@ -385,7 +386,11 @@ export const GEOGRAPHY: {
   ],
   "rivers": [
     {
+      "id": "huanghe",
       "name": "황하",
+      "widthMeters": 56,
+      "navigable": true,
+      "danger": 0.35,
       "points": [
         [
           96,
@@ -430,7 +435,11 @@ export const GEOGRAPHY: {
       ]
     },
     {
+      "id": "janggang",
       "name": "장강",
+      "widthMeters": 64,
+      "navigable": true,
+      "danger": 0.55,
       "points": [
         [
           97,
@@ -479,7 +488,11 @@ export const GEOGRAPHY: {
       ]
     },
     {
+      "id": "wei",
       "name": "위수",
+      "widthMeters": 32,
+      "navigable": true,
+      "danger": 0.2,
       "points": [
         [
           104.5,
@@ -500,7 +513,11 @@ export const GEOGRAPHY: {
       ]
     },
     {
+      "id": "hanshu",
       "name": "한수",
+      "widthMeters": 40,
+      "navigable": true,
+      "danger": 0.4,
       "points": [
         [
           107,
@@ -521,7 +538,11 @@ export const GEOGRAPHY: {
       ]
     },
     {
+      "id": "canal",
       "name": "강남 운하·수향",
+      "widthMeters": 28,
+      "navigable": true,
+      "danger": 0.25,
       "points": [
         [
           118,
@@ -542,7 +563,11 @@ export const GEOGRAPHY: {
       ]
     },
     {
+      "id": "zhujiang",
       "name": "주강 상류",
+      "widthMeters": 44,
+      "navigable": true,
+      "danger": 0.3,
       "points": [
         [
           102,
@@ -559,6 +584,56 @@ export const GEOGRAPHY: {
         [
           113.3,
           23.1
+        ]
+      ]
+    },
+    {
+      "id": "minjiang",
+      "name": "민강",
+      "widthMeters": 30,
+      "navigable": true,
+      "danger": 0.3,
+      "points": [
+        [
+          103.57,
+          30.9
+        ],
+        [
+          104.07,
+          30.67
+        ],
+        [
+          103.95,
+          29.95
+        ],
+        [
+          104.0,
+          29.3
+        ]
+      ]
+    },
+    {
+      "id": "grand_canal",
+      "name": "대운하·변하",
+      "widthMeters": 26,
+      "navigable": true,
+      "danger": 0.35,
+      "points": [
+        [
+          114.3,
+          34.8
+        ],
+        [
+          115.4,
+          33.9
+        ],
+        [
+          116.8,
+          33.0
+        ],
+        [
+          118.8,
+          32.1
         ]
       ]
     }
@@ -740,6 +815,80 @@ export const GEOGRAPHY: {
         ]
       ]
     }
+  ],
+  "ports": [
+    {
+      "id": "chengdu",
+      "hubId": "chengdu",
+      "name": "성도 나루터",
+      "riverId": "minjiang",
+      "lon": 104.07,
+      "lat": 30.67
+    },
+    {
+      "id": "emei",
+      "hubId": "emei",
+      "name": "아미산 아래 나루터",
+      "riverId": "janggang",
+      "lon": 103.48,
+      "lat": 29.34
+    },
+    {
+      "id": "wudang",
+      "hubId": "wudang",
+      "name": "무당산 아래 한수 나루터",
+      "riverId": "hanshu",
+      "lon": 111.0,
+      "lat": 32.4
+    },
+    {
+      "id": "xian",
+      "hubId": "xian",
+      "name": "서안 위수 나루터",
+      "riverId": "wei",
+      "lon": 108.94,
+      "lat": 34.34
+    },
+    {
+      "id": "luoyang",
+      "hubId": "luoyang",
+      "name": "낙양 황하 나루터",
+      "riverId": "huanghe",
+      "lon": 112.45,
+      "lat": 34.78
+    },
+    {
+      "id": "kaifeng",
+      "hubId": "kaifeng",
+      "name": "개봉 변하 나루터",
+      "riverId": "grand_canal",
+      "lon": 114.3,
+      "lat": 34.8
+    },
+    {
+      "id": "surochae",
+      "hubId": "surochae",
+      "name": "수로채 나루터",
+      "riverId": "janggang",
+      "lon": 116.0,
+      "lat": 30.5
+    },
+    {
+      "id": "suzhou",
+      "hubId": "suzhou",
+      "name": "소주 운하 나루터",
+      "riverId": "canal",
+      "lon": 120.58,
+      "lat": 31.3
+    },
+    {
+      "id": "hangzhou",
+      "hubId": "hangzhou",
+      "name": "항주 운하 나루터",
+      "riverId": "canal",
+      "lon": 120.15,
+      "lat": 30.27
+    }
   ]
 };
 
@@ -798,6 +947,28 @@ export function nearestRiverDistDeg(lon: number, lat: number): number {
 }
 
 /**
+ * 가장 가까운 강과 그 폭 기준 판정 (2026-12-27 강 확장, spec-review 18번).
+ * 강마다 폭이 다르다: 장강 64m·황하 56m처럼 큰 배가 다닐 수로가 있고,
+ * 운하 28m처럼 좁은 수로도 있다. inWater는 중심선에서 폭/2 안쪽,
+ * nearBank는 물가(폭/2+14m) 안쪽이다. 렌더링·물 판정·지형 판정이 같은 폭을 쓴다.
+ */
+export interface NearestRiver {
+  river: GeoRiver; distDeg: number; distMeters: number;
+  inWater: boolean; nearBank: boolean;
+}
+export function nearestRiver(lon: number, lat: number): NearestRiver {
+  let best: GeoRiver = GEOGRAPHY.rivers[0], bestD = Infinity;
+  for (const r of GEOGRAPHY.rivers) {
+    const d = distToPolyline(lon, lat, r.points);
+    if (d < bestD) { bestD = d; best = r; }
+  }
+  const distMeters = bestD * WORLD_SCALE;
+  return { river: best, distDeg: bestD, distMeters,
+    inWater: distMeters <= best.widthMeters / 2,
+    nearBank: distMeters <= best.widthMeters / 2 + 14 };
+}
+
+/**
  * 위치의 고도(m, 대략). 산맥 폴리라인에 가까울수록 높고, 서쪽·북쪽으로 갈수록
  * 전반적으로 높아진다 (서고동저 지형). 렌더러 풍경·HUD용.
  */
@@ -810,7 +981,7 @@ export function elevationAt(lon: number, lat: number): number {
   return Math.round(Math.max(5, 60 + ridge + west + north + basin));
 }
 
-export interface TerrainInfo { terrain: TerrainKind; elevation: number; regionName: string }
+export interface TerrainInfo { terrain: TerrainKind; elevation: number; regionName: string; riverName: string | null }
 
 /**
  * 위치(위경도)의 지형 타입 판정. 실제 지리와 맞게:
@@ -822,6 +993,7 @@ export function terrainAt(lon: number, lat: number): TerrainInfo {
   const range = nearestRange(lon, lat);
   const region = GEOGRAPHY.regions.find((r) => inPolygon(lon, lat, r.polygon));
   const nearRange = range.distDeg < 0.45;
+  const river = nearestRiver(lon, lat);
   let terrain: TerrainKind;
   if (lat >= 44.5 || (region && region.terrain === "snow")) terrain = "snow";
   else if (region && region.terrain === "jungle") terrain = "jungle";
@@ -831,15 +1003,17 @@ export function terrainAt(lon: number, lat: number): TerrainInfo {
   else if (region && region.terrain === "plain" && range.distDeg >= 0.18) terrain = "plain";
   else if (nearRange || elevation >= 1500) terrain = "mountain";
   else if (region && region.terrain === "water") terrain = "water";
-  else if (nearestRiverDistDeg(lon, lat) < 0.35 && lat < 33.5) terrain = "water";
+  // 강 확장(18번): 폭 기준 물가 안쪽이면 수향 지형이다 (위도 제한 폐기 — 황하도 강이다).
+  else if (river.nearBank) terrain = "water";
   else if (region) terrain = region.terrain;
   else terrain = lat < 27 ? "mountain" : "plain";
-  const regionName = nearRange && terrain === "mountain" ? range.name
+  const regionName = river.inWater ? river.river.name
+    : nearRange && terrain === "mountain" ? range.name
     : region ? region.name
     : terrain === "snow" ? "북해 설원" : terrain === "desert" ? "서역 사막"
     : terrain === "water" ? "강남 수향" : terrain === "jungle" ? "남만 밀림"
     : terrain === "mountain" ? "산지" : "중원 평야";
-  return { terrain, elevation, regionName };
+  return { terrain, elevation, regionName, riverName: river.nearBank ? river.river.name : null };
 }
 export function terrainAtWorld(x: number, z: number): TerrainInfo {
   const { lon, lat } = lonLatFromWorld(x, z);
@@ -871,7 +1045,7 @@ export const HUB_PREVIEW_DROP_RADIUS = 235; // 이보다 멀어지면 프리뷰 
  * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
  */
 export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
-  hangzhou: 148, luoyang: 118, kaifeng: 118, xian: 118,
+  hangzhou: 148, luoyang: 118, kaifeng: 118, xian: 118, suzhou: 118,
   // 문파 거점 확장 (2026-12-27, spec-review 19번): 산 아래 마을+산길+산문+
   // 외곽+핵심 구역 128x166m. 마을 외곽에서 전환해 산문으로 걸어 오른다.
   shaolin: 88, wudang: 88, huashan: 88, emei: 88, kunlun: 88,
@@ -1020,8 +1194,36 @@ export function compassRelativeAngle(bearing: number, camYaw: number): number {
   // 목표 방위(북=0, 시계방향) = π - bearing, 카메라 전방 방위 = -camYaw
   return normalizeAngle((Math.PI - bearing) - (-camYaw));
 }
+/**
+ * 나침반 바 반시야각 (2026-12-27 사용자 지시: 동서남북은 알아야 한다).
+ * ±60°였을 때는 정북을 보면 동·서가 바 밖에 있어 방위를 읽을 수 없었다.
+ * ±108°로 넓히면 어느 방향을 보든 8방위 눈금 중 4개 이상, 4방위 중
+ * 최소 2개(정방향에서는 3개)가 항상 바 안에 보인다.
+ */
+export const COMPASS_HALF_FOV = Math.PI * 0.6;
+/** 나침반 눈금: 북=0, 시계방향. cardinal=동서남북(굵게), 나머지는 간방위. */
+export const COMPASS_TICKS: { label: string; angle: number; cardinal: boolean }[] = [
+  { label: "북", angle: 0, cardinal: true },
+  { label: "북동", angle: Math.PI / 4, cardinal: false },
+  { label: "동", angle: Math.PI / 2, cardinal: true },
+  { label: "동남", angle: Math.PI * 3 / 4, cardinal: false },
+  { label: "남", angle: Math.PI, cardinal: true },
+  { label: "남서", angle: -Math.PI * 3 / 4, cardinal: false },
+  { label: "서", angle: -Math.PI / 2, cardinal: true },
+  { label: "서북", angle: -Math.PI / 4, cardinal: false },
+];
+/** 카메라 전방 방위(북=0, 시계방향, 0..2π). camYaw=0이면 북쪽을 본다. */
+export function compassHeading(camYaw: number): number {
+  const h = (-camYaw) % (Math.PI * 2);
+  return h < 0 ? h + Math.PI * 2 : h;
+}
+/** 방위각(북=0, 시계방향) → 8방위 이름. */
+export function compassPointName(heading: number): string {
+  const idx = Math.round(compassHeading(-heading) / (Math.PI / 4)) % 8;
+  return COMPASS_TICKS[idx].label;
+}
 /** 나침반 바 위 위치 비율(-1..1). 시야각(±halfFov) 밖이면 null. */
-export function compassBarRatio(relAngle: number, halfFov = Math.PI / 3): number | null {
+export function compassBarRatio(relAngle: number, halfFov = COMPASS_HALF_FOV): number | null {
   if (Math.abs(relAngle) > halfFov) return null;
   return relAngle / halfFov;
 }

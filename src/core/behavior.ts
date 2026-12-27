@@ -53,6 +53,7 @@ export const PERSONALITY_ARCHETYPES: Record<string, Personality> = {
   escort:    { bravery: 0.70, timidity: 0.25, loyalty: 0.85, greed: 0.35, honor: 0.65, vengefulness: 0.40, caution: 0.55 },
   revenge:   { bravery: 0.75, timidity: 0.20, loyalty: 0.85, greed: 0.15, honor: 0.60, vengefulness: 0.95, caution: 0.35 },
   master:    { bravery: 0.80, timidity: 0.10, loyalty: 0.50, greed: 0.10, honor: 0.80, vengefulness: 0.30, caution: 0.60 },
+  bounty_hunter: { bravery: 0.70, timidity: 0.25, loyalty: 0.30, greed: 0.90, honor: 0.35, vengefulness: 0.30, caution: 0.55 },
 };
 
 /** 진영 성향. 정파는 뭉치고, 사파는 흩어지고, 마교는 강자지존이다. */

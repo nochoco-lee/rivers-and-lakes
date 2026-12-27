@@ -1,27 +1,29 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271605";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271605";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271605";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271605";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271605";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271605";
-import { $ } from "./dom.js?v=202612271605";
-import { toast } from "./ui.js?v=202612271605";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271605";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271605";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271605";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271605";
-import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271605";
-import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271605";
-import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271605";
-import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271605";
-import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271605";
-import { perksHere, sectMenuOptions } from "./sects.js?v=202612271605";
-import { gateMenuOptions } from "./sect-access.js?v=202612271605";
-import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271605";
-import { playSfx } from "./audio.js?v=202612271605";
-import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612271605";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271649";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271649";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271649";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271649";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271649";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271649";
+import { $ } from "./dom.js?v=202612271649";
+import { toast } from "./ui.js?v=202612271649";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271649";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271649";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271649";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271649";
+import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271649";
+import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js?v=202612271649";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271649";
+import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271649";
+import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271649";
+import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271649";
+import { perksHere, sectMenuOptions } from "./sects.js?v=202612271649";
+import { gateMenuOptions } from "./sect-access.js?v=202612271649";
+import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271649";
+import { playSfx } from "./audio.js?v=202612271649";
+import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612271649";
+import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js?v=202612271649";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -193,6 +195,8 @@ export function tryAttack() {
     }
     return;
   }
+  // 기물파손: 이름 붙은 건물 간판·문짝 (crime.js)
+  if (tryVandalizeBuilding(fx, fz, inArc)) return;
   // 탁자 파손
   for (const t of S.tables) {
     if (!t.broken && Math.abs(p.pos.y) < 1.6 && inArc(t.x, t.z, 2.2)) {
@@ -270,6 +274,7 @@ export function buyInfo() { // 객잔 정보 거래: 점소이에게 10냥
   const pending = S.traces.filter((t) => !t.resolved);
   let info;
   if (S.accusation) info = `지목된 ${CRIME_NAME[S.accusation.crime]} 건은 객잔 주인이나 협객에게 소명하면 평판 일부를 회복할 수 있답니다.`;
+  else if (bountyTier(bountyState().amount) > 0) info = `게시문이 붙었어요: ${bountyPosterLine(bountyState())}. 추격자가 오기 전에 관아에서 변제하거나 자수하는 게 나을지도 몰라요. 개방 거지도 뒷거래로 내려준대요.`;
   else if (pending.length) {
     const tr = pending[0];
     const stage = investigationStage(tr);
@@ -528,7 +533,10 @@ export function tryInteract() {
         if (n === M.hero) S.hero.state = "dead";
         toast(`☠ ${n.name}을(를) 확인 사살했다. 영구 사망, 평판 -${CRIME_STANDING.KILLING}. 은원은 반드시 돌아온다`, 4400);
       }
-      if (killWitnesses.length) onCrimeWitnessed("KILLING", n);
+      if (killWitnesses.length) {
+        onCrimeWitnessed("KILLING", n);
+        if (!isVillain(n)) recordWitnessedCrime("KILLING"); // 목격 살인은 현상금이 크게 붙는다
+      }
       else if (!isVillain(n)) toast("아무도 보지 못했다… 하지만 흔적이 남았다", 3000);
       checkTitleChange();
       return;
@@ -544,6 +552,7 @@ export function tryInteract() {
   }
 
   if (tryRoadEventObjectInteract()) return; // 기연 동굴·영약초 지점
+  if (tryBoatObjectInteract()) return; // 수채 장물 상자
   // 퀘스트 수집물 (약초 등): 해당 의뢰 단계가 있을 때만 캔다.
   // 근처에 의뢰와 무관한 수집물이 섞여 있어도 필요한 것을 먼저 찾는다.
   let unneededCollectible = null;
@@ -592,7 +601,8 @@ export function tryInteract() {
     if (!n.active || n.dead || n.downed || n.pos.distanceTo(p.pos) >= 2.4) continue;
     const grat = S.ledger.find((e) => e.subject === n.id && e.kind === "gratitude" && !e.settled);
     const opts = [...roadEventMenuOptions(n), ...roadsideMenuOptions(n)]; // 표행 호위·통행료·기연, 길가 객잔 서비스
-    if (n.surrendered)
+    opts.push(...boatMenuOptions(n)); // 선원·승객·수적·정박 중 뱃사공 (river.js)
+    if (n.surrendered && n.pirateIdx === undefined)
       opts.push({ label: "🙏 항복을 받아준다 (무장 해제·풀어주기)", fn: () => {
         n.surrendered = false; n.fleeT = 6; n.disposition = Math.min(100, n.disposition + 10);
         const loot = isVillain(n) ? 15 : 0;
@@ -649,13 +659,12 @@ export function tryInteract() {
     if (n.job === "informant" && onDuty)
       opts.push({ label: "🗞 정보 거래 (10냥)", fn: () => buyInfo() });
     if (n.job === "boatman" && onDuty)
-      opts.push({ label: "⛵ 배편 묻기", fn: () =>
-        toast(`${n.name}: “운하 배는 아침저녁으로 뜨오. 표물 실은 배는 표국에서 맡기지요.”`, 3400) });
+      opts.push(...portBoatmanMenuOptions(n)); // 나루터 배편: 목적지·운임·승선 (river.js)
     if (!onDuty && n.job === "pharmacist") closedService("🌿 치료받기");
     if (!onDuty && n.job === "smith") closedService("⚒ 검 벼리기");
     if (!onDuty && n.job === "gambling_host") closedService("🎲 노름 한 판");
     if (!onDuty && n.job === "informant") closedService("🗞 정보 거래");
-    if (!onDuty && n.job === "boatman") closedService("⛵ 배편 묻기");
+    if (!onDuty && n.job === "boatman") closedService("⛵ 배편 타기");
     const shopCtx = shopContextForNpc(n);
     if (shopCtx)
       opts.push({ label: shopCtx.open
@@ -675,6 +684,9 @@ export function tryInteract() {
     // 마교 서열전·하극상·교내 의뢰 (본산 감독/서열 상대, magyo.js)
     if (!n.roadEventId && npcAvailable(n))
       opts.push(...magyoMenuOptions(n, showMenu));
+    // 범죄 동사(소매치기·진열품 절도·협박)와 현상금 확인/변제/자수 (crime.js)
+    if (!n.roadEventId)
+      opts.push(...crimeMenuOptions(n));
     if (n.id === "innkeeper" && S.debt > 0)
       opts.push({ label: `💰 배상하기 (${Math.min(20, S.debt)}냥, 빚 ${S.debt}냥)`, fn: () => {
         const pay = Math.min(20, S.debt);

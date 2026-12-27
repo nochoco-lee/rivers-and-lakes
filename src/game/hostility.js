@@ -1,17 +1,17 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612271605";
-import { locationById } from "./map.js?v=202612271605";
-import { makeNpc } from "./characters.js?v=202612271605";
-import { groundHeight } from "./physics.js?v=202612271605";
-import { moveNpcToward } from "./pathfinding.js?v=202612271605";
-import { toast } from "./ui.js?v=202612271605";
-import { addLedger } from "./systems.js?v=202612271605";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271605";
-import { zoneKindAt } from "./rules.js?v=202612271605";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271605";
-import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612271605";
+import { S } from "./state.js?v=202612271649";
+import { locationById } from "./map.js?v=202612271649";
+import { makeNpc } from "./characters.js?v=202612271649";
+import { groundHeight } from "./physics.js?v=202612271649";
+import { moveNpcToward } from "./pathfinding.js?v=202612271649";
+import { toast } from "./ui.js?v=202612271649";
+import { addLedger } from "./systems.js?v=202612271649";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271649";
+import { zoneKindAt } from "./rules.js?v=202612271649";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271649";
+import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612271649";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -72,9 +72,14 @@ export function witnessedCrimeReaction(crime, hubKind, victimIsMember) {
   if (crime === "KILLING") return home
     ? { stage: 3, elderAppears: true, sectGrudgeGain: victimIsMember ? 80 : 55, alliedGrudgeGain: 35 }
     : { stage: 2, elderAppears: false, sectGrudgeGain: 30, alliedGrudgeGain: 15 };
+  if (crime === "EXTORTION") return home
+    ? { stage: 3, elderAppears: false, sectGrudgeGain: victimIsMember ? 30 : 18, alliedGrudgeGain: 8 }
+    : { stage: 1, elderAppears: false, sectGrudgeGain: 8, alliedGrudgeGain: 0 };
   if (crime === "ASSAULT") return home
     ? { stage: 3, elderAppears: false, sectGrudgeGain: victimIsMember ? 35 : 20, alliedGrudgeGain: 10 }
     : { stage: 1, elderAppears: false, sectGrudgeGain: 10, alliedGrudgeGain: 0 };
+  if (crime === "TRESPASS") return { stage: home ? 2 : 1, elderAppears: false,
+    sectGrudgeGain: home ? 6 : 3, alliedGrudgeGain: 0 };
   return { stage: home ? 2 : 1, elderAppears: false, sectGrudgeGain: home ? 12 : 5, alliedGrudgeGain: 0 };
 }
 
@@ -152,6 +157,8 @@ export function currentBaseStage(loc, access = currentSectAccess(loc)) {
     }
     else if (!access.violation && access.tier === "guest" && !access.isMember)
       stage = 0;
+    // 소속원은 소문·범죄 기록만으로 경계하지 않는다 (원한이 크면 기존 규칙)
+    if (access.isMember) stage = 0;
   }
   return stage;
 }
@@ -248,7 +255,7 @@ export function onCrimeWitnessed(crime, victim) {
   if (reaction.alliedGrudgeGain > 0 && loc.faction !== "neutral")
     S.factionGrudges[loc.faction] = (S.factionGrudges[loc.faction] || 0) + reaction.alliedGrudgeGain;
   if (!S.sectAlert || S.sectAlert.locationId !== loc.id) resetSectAlert(loc);
-  const severity = crime === "KILLING" ? 1 : crime === "ASSAULT" ? 0.65 : 0.3;
+  const severity = crime === "KILLING" ? 1 : crime === "ASSAULT" || crime === "EXTORTION" ? 0.65 : 0.3;
   if (reaction.stage > S.sectAlert.stage) setStage(loc, reaction.stage,
     crime === "KILLING" ? "살인자다! 잡아라!" : "감히 본문에서 행패를!",
     { crimeSeverity: severity });

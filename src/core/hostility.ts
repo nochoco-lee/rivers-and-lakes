@@ -163,10 +163,22 @@ export function witnessedCrimeReaction(
       ? { stage: 3, elderAppears: true, sectGrudgeGain: victimIsMember ? 80 : 55, alliedGrudgeGain: 35 }
       : { stage: 2, elderAppears: false, sectGrudgeGain: 30, alliedGrudgeGain: 15 };
   }
+  if (crime === "EXTORTION") {
+    // 협박·강탈: 본거지 구성원이 당하면 전체가 나선다
+    return home
+      ? { stage: 3, elderAppears: false, sectGrudgeGain: victimIsMember ? 30 : 18, alliedGrudgeGain: 8 }
+      : { stage: 1, elderAppears: false, sectGrudgeGain: 8, alliedGrudgeGain: 0 };
+  }
   if (crime === "ASSAULT") {
     return home
       ? { stage: 3, elderAppears: false, sectGrudgeGain: victimIsMember ? 35 : 20, alliedGrudgeGain: 10 }
       : { stage: 1, elderAppears: false, sectGrudgeGain: 10, alliedGrudgeGain: 0 };
+  }
+  if (crime === "TRESPASS") {
+    // 무단침입은 출입 시스템의 경고→적대 격상이 본체다. 범죄 기록은
+    // 현상금·흔적·평판으로 남고, 세력 원한은 소량만 쌓인다.
+    return { stage: home ? 2 : 1, elderAppears: false,
+      sectGrudgeGain: home ? 6 : 3, alliedGrudgeGain: 0 };
   }
   // 난동/절도: 본거지에서는 경고 단계까지
   return { stage: home ? 2 : 1, elderAppears: false,
