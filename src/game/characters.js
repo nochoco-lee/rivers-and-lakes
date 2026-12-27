@@ -1,10 +1,10 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280739";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280739";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612280739";
-import { addCollider } from "./physics.js?v=202612280739";
-import { Part } from "./geom.js?v=202612280739";
+import { M, S } from "./state.js?v=202612280810";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280810";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612280810";
+import { addCollider } from "./physics.js?v=202612280810";
+import { Part } from "./geom.js?v=202612280810";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -172,6 +172,7 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
       person.root = root;
       const assetHead = root.getObjectByName("skin");
       if (assetHead) person.head = assetHead;
+      person.headPivot = root.getObjectByName("head") || null; // 고개 돌리기
       if (typeof playerMesh !== "undefined" && person === playerMesh) updateSatgat();
     },
   });
@@ -386,10 +387,47 @@ function applyAttack(person, t, variant, standing) {
   }
 }
 
-/** opts.attack = 공격 진행도(0~1). 연속 공격은 두 가지 베기를 번갈아 쓴다 */
+// NPC 대기 동작: [오른팔 x, z, 팔꿈치, 팔뚝 안쪽, 왼팔 x, z, 팔꿈치, 팔뚝 안쪽, 고개 숙임, 고개 흔들림 폭]
+// 팔뚝 안쪽 값 = 몸 가운데로 모으는 정도. look은 팔을 그대로 두고 고개만 돌린다
+const IDLES = {
+  look: { head: 0, turn: 0.75 },
+  fold: { arms: [-0.3, 0.05, 1.5, 1.0, -0.42, -0.05, 1.45, 1.0], head: 0, turn: 0.25 }, // 팔짱
+  behind: { arms: [0.42, 0.04, 0.3, 0.75, 0.42, -0.04, 0.3, 0.75], head: -0.06, turn: 0.45 }, // 뒷짐
+  chin: { arms: [-0.55, -0.12, 2.3, 0.45, -0.2, -0.05, 1.45, 1.0], head: 0.1, turn: 0.12 }, // 턱 괴고 생각
+};
+const IDLE_KINDS = Object.keys(IDLES);
+
+function applyIdle(person, dt, still) {
+  const s = person.idle || (person.idle = { kind: null, t: 0, dur: 0, wait: Math.random() * 3, w: 0, side: 1 });
+  if (!still) { s.kind = null; s.w = 0; s.wait = 0.5 + Math.random() * 2; return; }
+  if (!s.kind) {
+    s.wait -= dt;
+    if (s.wait > 0) return;
+    // 지팡이를 쥔 사람은 팔을 바꾸지 않는다
+    s.kind = person.staffHeld ? "look" : IDLE_KINDS[Math.floor(Math.random() * IDLE_KINDS.length)];
+    s.t = 0; s.dur = 3 + Math.random() * 4; s.side = Math.random() < 0.5 ? -1 : 1;
+  }
+  s.t += dt;
+  const out = s.t > s.dur;
+  s.w = Math.max(0, Math.min(1, s.w + (out ? -dt : dt) / 0.6));
+  const g = IDLES[s.kind], w = ease(s.w), mix = (from, to) => from + (to - from) * w;
+  const head = person.headPivot;
+  if (head) head.rotation.set(g.head * w, Math.sin(s.t * 1.3) * g.turn * s.side * w, 0);
+  if (g.arms) [[person.armR, person.foreR, g.arms.slice(0, 4), -1], [person.armL, person.foreL, g.arms.slice(4), 1]]
+    .forEach(([arm, fore, [x, z, elbow, inward], sign]) => {
+      if (!arm) return;
+      arm.rotation.x = mix(arm.rotation.x, x); arm.rotation.z = mix(arm.rotation.z, z);
+      if (fore) fore.rotation.set(mix(fore.rotation.x, -elbow), 0, sign * inward * w);
+    });
+  if (out && s.w === 0) { s.kind = null; s.wait = 1 + Math.random() * 4; }
+}
+
+/** opts.idle = 가만히 있을 때 대기 동작(NPC용). opts.attack = 공격 진행도(0~1). 연속 공격은 두 가지 베기를 번갈아 쓴다 */
 export function animatePerson(person, dt, opts = {}) {
   const result = poseBody(person, dt, opts);
   const a = person.anim;
+  if (opts.idle) applyIdle(person, dt, !!a && a.blend < 0.05 && a.speed < 0.25 &&
+    !(opts.swinging || opts.downed || opts.dead || opts.meditating || opts.airborne || opts.mounted));
   if (opts.attack == null || opts.downed || opts.dead) { a.attackT = null; return result; }
   if (a.attackT == null || opts.attack < a.attackT) a.combo = ((a.combo ?? -1) + 1) % ATTACKS.length;
   a.attackT = opts.attack;
@@ -434,7 +472,9 @@ function poseBody(person, dt, opts) {
   if (person.upper) { person.upper.position.set(0, 0, 0); person.upper.rotation.set(0, 0, 0); }
   // 팔꿈치(앞으로 굽힘 = 음수)·무릎(뒤로 굽힘 = 양수)
   const bend = (elbowL, elbowR, kneeL, kneeR) => {
-    if (person.foreL) person.foreL.rotation.x = -elbowL;
+    if (person.headPivot) person.headPivot.rotation.set(0, 0, 0);
+    if (person.foreL) person.foreL.rotation.set(-elbowL, 0, 0);
+    if (person.foreR) person.foreR.rotation.z = 0;
     if (person.foreR) person.foreR.rotation.x = opts.swinging ? -0.3 : person.staffHeld ? 0 : -elbowR;
     if (person.shinL) person.shinL.rotation.x = kneeL;
     if (person.shinR) person.shinR.rotation.x = kneeR;

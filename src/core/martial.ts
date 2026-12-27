@@ -56,6 +56,8 @@ export interface MartialArtDef {
   teacherName?: string; // 지정 스승 표시 이름 (안내 대사, 실제 NPC 이름과 일치)
   teacherPlace?: string; // 지정 스승이 있는 곳 (안내 대사, 사파·마교)
   specialTeacher?: boolean; // 특수 무공: 단계 스승이 아닌 특정 NPC가 전수
+  guestTeachable?: boolean; // 세외 객원 전수: 소속 없이 신용·대가·단계별 허락으로 배운다
+  sectName?: string; // 소속 문파 데이터가 없는 세외 세력 표시 이름
   taboo?: TabooKind; // 금기 무공: 몸 흔적·목격 대가·주화입마 가중 (docs/taboo-martial.md)
   prereq?: string; // 먼저 익혀야 하는 같은 문파 하위 단계 무공 id
   desc: string;
@@ -178,6 +180,10 @@ export function validateMartialArts(data: unknown,
           (typeof art.requiredContribution !== "number" ||
            typeof art.requiredMagyoRank !== "number"))
         errors.push(`${at}: 마교 문파 무공은 공헌·서열 문턱이 있어야 한다`);
+      if (art.guestTeachable &&
+          (art.faction !== "neutral" || typeof art.requiredCredit !== "number" ||
+           !art.sectName || !art.teacherPlace))
+        errors.push(`${at}: 세외 객원 무공은 neutral·신용 문턱·sectName·teacherPlace가 있어야 한다`);
       if (art.teachItemId &&
           !(Number.isInteger(art.teachItemCount) && (art.teachItemCount || 0) > 0))
         errors.push(`${at}: teachItemId가 있으면 teachItemCount가 양의 정수여야 한다`);
@@ -513,6 +519,10 @@ export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
   // 지정 스승(장서각지기·정보원 거지 등)은 무인 역할이 아니어도 그 무공만은
   // 전수한다. 특수 무공은 그 한 사람에게만 배울 수 있다 (24번).
   const designated = arts.filter((a) => a.teacherNpcId && npc.id === a.teacherNpcId);
+  // 세외 객원 스승(남만 고독 술사·북해 지객 제자 등)은 자기 세력 무공과
+  // 기초 무학만 전수한다. 정파 공통 무공이 섞이면 세계관이 어긋난다.
+  if (designated.some((a) => a.guestTeachable))
+    return dedup([...basic, ...designated]);
   // 겹치는 거점(흑도 조직/마삼도 문하)에서는 sectHere가 다른 문파여도
   // 지정 스승 본인의 전수 목록이 사라지면 안 된다.
   if (designated.length && npc.role !== "martial" &&
@@ -570,7 +580,7 @@ export function teachCost(art: MartialArtDef, playerFaction: PlayerFaction,
   if (opts.ownSect && art.tier === "sect" &&
       (art.faction === "jeongpa" || art.faction === "magyo")) return 0;
   const difficulty = art.balance?.learnDifficulty ?? 3;
-  const creditDiscount = art.faction === "sapa"
+  const creditDiscount = art.faction === "sapa" || art.guestTeachable
     ? ((opts.credit || 0) >= 50 ? 0.3 : (opts.credit || 0) >= 35 ? 0.15 : 0) : 0;
   const discount = Math.min(0.9, Math.max(0, (opts.discount || 0) + creditDiscount));
   if (alreadyLearned) return Math.round(25 * stage * (1 - discount)); // 지도받기
@@ -619,7 +629,8 @@ export function learnEligibility(art: MartialArtDef,
     ctx: LearnContext): LearnEligibility {
   const no = { ok: true, stolen: false, permission: false, reason: "" };
   if (art.tier !== "sect" || !art.sect) return no;
-  if ((ctx.permissions || []).includes(art.id))
+  const prereqOk0 = !art.prereq || !!ctx.learned?.[art.prereq];
+  if ((ctx.permissions || []).includes(art.id) && prereqOk0)
     return { ...no, permission: true };
   const isMember = ctx.sectId === art.sect;
   const rankOk = (ctx.rank || 0) >= (art.requiredRank || 0);
@@ -632,17 +643,17 @@ export function learnEligibility(art: MartialArtDef,
     (ctx.magyoRank ?? 99) <= art.requiredMagyoRank;
   // 사파 신용·스승 원한은 거래 게이트다. 비급으로 익히는 길까지
   // 훔쳐 배우기로 만들지 않는다 (사파는 비급 거래가 일상이다).
-  const creditOk = art.faction !== "sapa" || ctx.via !== "teacher" ||
+  const creditOk = (art.faction !== "sapa" && !art.guestTeachable) || ctx.via !== "teacher" ||
     typeof art.requiredCredit !== "number" ||
     (ctx.credit || 0) >= art.requiredCredit;
-  const grudgeOk = art.faction !== "sapa" || ctx.via !== "teacher" ||
+  const grudgeOk = (art.faction !== "sapa" && !art.guestTeachable) || ctx.via !== "teacher" ||
     (ctx.teacherGrudge || 0) < TEACHER_GRUDGE_REFUSE;
   const prereqOk = !art.prereq || !!ctx.learned?.[art.prereq];
   if (isMember && rankOk && contributionOk && magyoRankOk && creditOk &&
       grudgeOk && prereqOk) return no;
   const stageName = art.sectStage ? SECT_STAGE_NAMES[art.sectStage] : "";
   const reason = !isMember
-    ? `${art.name}은(는) ${art.sect} 문파의 ${stageName} 무공이라 소속·전수 허락 없이는 정당하게 배울 수 없다`
+    ? `${art.name}은(는) ${art.sectName || art.sect}의 ${stageName} 무공이라 소속·전수 허락 없이는 정당하게 배울 수 없다`
     : !prereqOk
       ? `하위 단계 무공을 먼저 익혀야 한다`
       : !contributionOk
@@ -663,13 +674,34 @@ export function learnEligibility(art: MartialArtDef,
 export const PERMISSION_STANDING = 50;
 export const PERMISSION_COST = 100;
 export const PERMISSION_CREDIT = 35; // 사파 전수 허락 신용 문턱
+export function permissionCost(art: MartialArtDef): number {
+  return art.guestTeachable
+    ? PERMISSION_COST * (art.sectStage === "advanced" ? 3
+      : art.sectStage === "mid" ? 2 : 1)
+    : PERMISSION_COST;
+}
 export function permissionEligibility(art: MartialArtDef, ctx: {
   playerFaction: PlayerFaction; standing: number; sectGrudge: number;
   credit?: number;
   sectId?: string | null; permissions?: string[];
+  learned?: Record<string, LearnedArt>;
 }): { ok: boolean; reason: string } {
-  if (art.tier !== "sect" || art.sectStage !== "intro")
+  if (art.tier !== "sect" || (!art.guestTeachable && art.sectStage !== "intro"))
     return { ok: false, reason: "전수 허락은 문파 입문 무공에만 열린다" };
+  if (art.guestTeachable) {
+    if ((ctx.permissions || []).includes(art.id))
+      return { ok: false, reason: "이미 전수 허락을 받았다" };
+    if (ctx.sectGrudge >= 25)
+      return { ok: false, reason: "이 세력과 원한이 깊어 허락하지 않는다" };
+    if (art.prereq && !ctx.learned?.[art.prereq])
+      return { ok: false, reason: "하위 단계 무공을 먼저 익혀야 한다" };
+    if ((ctx.credit || 0) < (art.requiredCredit || PERMISSION_CREDIT))
+      return { ok: false,
+        reason: `신용 ${art.requiredCredit || PERMISSION_CREDIT} 이상이어야 객원 전수를 허락한다 (현재 ${ctx.credit || 0})` };
+    if (ctx.standing <= -35)
+      return { ok: false, reason: "악명이 자자해 객원으로 들일 수 없다" };
+    return { ok: true, reason: "" };
+  }
   if (ctx.sectId === art.sect)
     return { ok: false, reason: "이미 이 문파의 일원이다" };
   if ((ctx.permissions || []).includes(art.id))
@@ -732,7 +764,7 @@ export function exposureConsequence(art: MartialArtDef, ctx: {
       : Math.floor(base.grudge / 3) + sev * 3,
     standingLoss: Math.max(art.faction === "jeongpa" ? base.standing : 0,
       sev * 5),
-    creditLoss: art.faction === "sapa" ? base.standing : 0,
+    creditLoss: art.faction === "sapa" || art.guestTeachable ? base.standing : 0,
     expel: otherSect || (ownSect && stage === "advanced"),
     pursuit: !ownSect && sectGrudge >= 25,
     heat: Math.floor(base.grudge / 4) + sev * 5,

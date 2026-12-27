@@ -84,6 +84,8 @@ export interface GameSaveData {
   display?: unknown;
   /** 산문 출입 허락 hubId->permit (core/sect-access.ts). 구버전에는 없을 수 있다. */
   sectVisits?: unknown;
+  /** 사파 거점 징수 기록 hubId->record (core/levy.ts). 구버전에는 없을 수 있다. */
+  levies?: unknown;
   /** 빌린 객잔 방 (core/meditation.ts InnRoom). 구버전에는 없을 수 있다. */
   innRoom?: unknown;
   /** 날씨 상태 (core/weather.ts WeatherState). 구버전에는 없을 수 있다. */
@@ -255,6 +257,16 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push(`sectVisits.${hubId}.purpose가 올바르지 않다`);
       if (!isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
         errors.push(`sectVisits.${hubId} 시각이 숫자가 아니다`);
+    }
+  }
+  if (data.levies !== undefined) {
+    if (!isObj(data.levies)) errors.push("levies가 객체가 아니다");
+    else for (const [hubId, v] of Object.entries(data.levies)) {
+      if (!isObj(v)) { errors.push(`levies.${hubId}가 객체가 아니다`); continue; }
+      for (const k of ["paidUntilGameMin", "lastPaidDay", "quoteGold",
+          "quoteUntilGameMin", "refusedAtGameMin"])
+        if (v[k] !== undefined && !isNum(v[k]))
+          errors.push(`levies.${hubId}.${k}가 숫자가 아니다`);
     }
   }
   // 날씨는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
@@ -507,6 +519,7 @@ export function repairGameSave(data: unknown):
           !isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
         fix(`sectVisits.${hubId}`, () => { delete d.sectVisits[hubId]; });
   }
+  dropIf("levies", (v) => !isObj(v));
   dropIf("innRoom", (v) => v !== null && (!isObj(v) ||
     typeof v.hubId !== "string" || !isNum(v.untilGameMin)));
   dropIf("weather", (v) => v !== null && (!isObj(v) || typeof v.kind !== "string" ||
