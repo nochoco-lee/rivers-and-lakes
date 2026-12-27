@@ -1,20 +1,24 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271421";
-import { M, S } from "./state.js?v=202612271421";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271421";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271421";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271421";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271421";
-import { $ } from "./dom.js?v=202612271421";
-import { toast, updateHud } from "./ui.js?v=202612271421";
-import { camPitch, camYaw } from "./input.js?v=202612271421";
-import { step } from "./sim.js?v=202612271421";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271421";
-import { restoreWilderness } from "./wilderness.js?v=202612271421";
-import { locationById } from "./map.js?v=202612271421";
-import { resetInventory } from "./economy.js?v=202612271421";
-import { resetMartial } from "./martial.js?v=202612271421";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271447";
+import { M, S } from "./state.js?v=202612271447";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271447";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271447";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271447";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271447";
+import { $ } from "./dom.js?v=202612271447";
+import { toast, updateHud } from "./ui.js?v=202612271447";
+import { camPitch, camYaw } from "./input.js?v=202612271447";
+import { step } from "./sim.js?v=202612271447";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271447";
+import { restoreWilderness } from "./wilderness.js?v=202612271447";
+import { locationById } from "./map.js?v=202612271447";
+import { refreshMartialStats } from "./martial.js?v=202612271447";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271447";
+import { groundHeight, waterAt } from "./physics.js?v=202612271447";
+import { terrainAtWorld } from "./data.js?v=202612271447";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271447";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271447";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -132,6 +136,51 @@ export function syncMeshes(dt = 1 / 60) {
   updateHud();
 }
 
+// ---------- 소리 장면 (docs/audio.md) ----------
+// 장소·구역·시설·시간대·주변 인구로 환경음 믹스를 정한다. 컨텍스트는
+// 첫 입력 뒤에만 생기고(registerAudioUnlock), 그전에는 무음이다.
+registerAudioUnlock();
+let audioFrame = 0, prevAudioPlace = null;
+function updateAudioPlace() {
+  if (++audioFrame % 12 !== 0 && prevAudioPlace) return; // 약 0.2초마다
+  const p = S.player;
+  const loc = locationById(S.locationId);
+  const zone = S.wilderness ? null : zoneAtPos(p.pos.x, p.pos.z);
+  const building = S.wilderness ? null : (S.openBuildings || []).find((b) =>
+    p.pos.x > b.minX && p.pos.x < b.maxX && p.pos.z > b.minZ && p.pos.z < b.maxZ &&
+    p.pos.y < b.baseY + 2.6);
+  const facility = building ? building.facility : null;
+  const roadsideInn = !!S.wilderness && insideRoadsideInn();
+  const clock = clockOf(S.gameMin);
+  let npcNear = 0;
+  for (const n of S.npcs)
+    if (n.active && !n.dead && n.pos.distanceToSquared(p.pos) < 25 * 25) npcNear++;
+  updateAudioScene({
+    wilderness: !!S.wilderness,
+    locationKind: loc ? loc.kind : null,
+    zoneKind: zone ? zone.kind : null,
+    facility,
+    insideRoadsideInn: roadsideInn,
+    nearWater: !!waterAt(p.pos.x, p.pos.z) || (zone && zone.kind === "canal"),
+    terrain: S.wilderness
+      ? terrainAtWorld(S.wilderness.worldX, S.wilderness.worldZ).terrain : null,
+    hour: clock.hour + clock.minute / 60,
+    npcNear,
+    elevation: p.pos.y,
+  });
+  // 진입 큐: 객잔 문 풍경 / 문파 본거지 종
+  const place = `${S.wilderness ? "wild" : S.locationId}|${facility || ""}|${roadsideInn ? "roadside" : ""}`;
+  if (S.started && prevAudioPlace && place !== prevAudioPlace) {
+    if ((facility && ["inn", "restaurant", "tea", "gisaeng"].includes(facility)) ||
+        (roadsideInn && !prevAudioPlace.endsWith("|roadside")))
+      playSfx("innDoor");
+    else if (!S.wilderness && loc && (loc.kind === "sect" || loc.kind === "magyo") &&
+        !prevAudioPlace.startsWith(`${S.locationId}|`))
+      playSfx("sectBell");
+  }
+  prevAudioPlace = place;
+}
+
 // ---------- 메인 루프: 고정 틱 accumulator ----------
 export let last = performance.now(), acc = 0;
 export function frame(now) {
@@ -141,6 +190,7 @@ export function frame(now) {
   last = now;
   while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
   updateQuality(realDt);
+  updateAudioPlace();
   syncMeshes(Math.min(realDt, 0.05));
   renderer.render(scene, camera);
 }
@@ -168,8 +218,12 @@ export function frame(now) {
     const loc = locationById(sum.locationId);
     const btn = $("btnContinue");
     btn.style.display = "";
+    const originName = originDefById(saved.affiliation?.originId)?.name;
+    const sectName = sectDefById(saved.affiliation?.sectId)?.name;
     $("continueInfo").textContent =
-      `${FACTION_START[sum.faction].name} · ${sum.day}일차 · ${saved.wilderness ? "야외 길 위" : (loc ? loc.name : sum.locationId)}에서 이어진다`;
+      `${originName || FACTION_START[sum.faction].name}` +
+      `${sectName ? ` · ${sectName} 소속` : ""} · ${sum.day}일차 · ` +
+      `${saved.wilderness ? "야외 길 위" : (loc ? loc.name : sum.locationId)}에서 이어진다`;
     $("newGameNote").style.display = "";
     btn.addEventListener("click", () => {
       const data = loadSaveData();
@@ -215,33 +269,82 @@ export function frame(now) {
     toast("세이브를 지웠다. 다음 시작은 새 강호다", 3000);
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") saveGame();
+    if (document.visibilityState === "hidden") { saveGame(); setAudioSuspended(true); }
+    else setAudioSuspended(false);
   });
   addEventListener("pagehide", () => saveGame());
 }
-// ---------- 시작 소속 선택 ----------
-document.querySelectorAll(".factionBtn[data-faction]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const f = btn.dataset.faction, st = FACTION_START[f], p = S.player;
-    S.faction = f;
-    resetInventory(); // 새 게임은 기본 채비(건량·금창약)부터
-    resetMartial(); // 무공 성장도 처음부터 (영구 수치 초기화)
-    p.standing = st.standing; p.credit = st.credit;
-    M.lastTitle = titleFor(p.standing);
-    const startLoc = { jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "hangzhou" }[f];
-    loadLocation(startLoc, "start");
-    S.started = true;
-    saveGame(); // 새 게임 시작 즉시 저장 (기존 세이브 덮어씀)
-    $("startOverlay").style.display = "none";
-    const intro = {
-      jeongpa: "화산 정상, 화산파 연무장이다. 강호에 나가려면 산길로 산을 내려가 경계를 걸어 나가라. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
-      sapa: "개봉 흑도 뒷골목이다. 붉은 등 아래, 관졸의 눈이 닿지 않는 거리다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
-      magyo: "천마신교 본산 정상이다. 서열전 연무장이 보인다. 산을 내려가 경계를 걸어 나가면 접경 너머 중원이다. (지도 M·나침반)",
-      nangin: "무명소졸 낭인. 항주 성안이다. 이름은 스스로 만드는 것이다. 경계를 걸어 나가면 야외 길이 이어진다. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",
-    }[f];
-    toast(intro, 5200);
-  });
-});
+// ---------- 시작 선택: 진영 → 출신(문파·집단·지점) 2단계 ----------
+// 선택지는 data/sects.json 데이터로 분리돼 있고 (fetch 실패 시 내장 복사본),
+// 출신마다 장단점이 표시되며 출신은 세이브에 남는다 (docs/faction-balance.md).
+const FACTION_CHOICES = [
+  ["jeongpa", "정파", "구파일방·세가 중 출신 문파를 고른다. 규율과 지원, 느린 대신 단단한 성장."],
+  ["sapa", "사파", "녹림·흑도·수로채·스승 소집단 중 고른다. 자유롭고 빠르지만 토벌과 신용의 세계."],
+  ["magyo", "마교", "천마신교 본산 단일 시작. 가장 빠른 성장, 대신 중원과 멀고 정파와 즉시 적대."],
+  ["nangin", "낭인 (독자 노선)", "시작 도시를 고른다. 규율도 보호도 없다. 문파 입문은 나중에 스스로 연다."],
+];
+export function startNewGame(originId) {
+  const origin = applyOrigin(originId);
+  if (!origin) return false;
+  refreshMartialStats(); // 시작 무공 영구 수치 반영
+  M.lastTitle = titleFor(S.player.standing);
+  loadLocation(origin.hubId, "start");
+  if (origin.spawn) {
+    const [x, z] = origin.spawn;
+    const y = groundHeight(x, z, 99);
+    S.player.pos.set(x, y > 20 ? 0 : y, z);
+  }
+  S.started = true;
+  saveGame(); // 새 게임 시작 즉시 저장 (기존 세이브 덮어씀)
+  $("startOverlay").style.display = "none";
+  toast(`${origin.intro} 경계를 걸어 나가면 야외 길이 이어진다. (지도 M·나침반)`, 5600);
+  return true;
+}
+{
+  const factionBox = $("factionBtns"), originBox = $("originBtns");
+  const renderOrigins = (faction) => {
+    if (!originBox) return;
+    originBox.innerHTML = "";
+    originBox.style.display = "flex";
+    if (factionBox) factionBox.style.display = "none";
+    for (const origin of originsForFaction(originDefs(), faction)) {
+      const b = document.createElement("button");
+      b.className = "factionBtn";
+      b.dataset.origin = origin.id;
+      b.innerHTML = "";
+      const title = document.createElement("span");
+      title.textContent = origin.name;
+      const small = document.createElement("small");
+      small.textContent = `장점: ${origin.pros} · 단점: ${origin.cons}` +
+        ` (평판 ${origin.standing > 0 ? "+" : ""}${origin.standing} · 신용 ${origin.credit} · 금화 ${origin.gold}냥)`;
+      b.appendChild(title); b.appendChild(small);
+      b.addEventListener("click", () => startNewGame(origin.id));
+      originBox.appendChild(b);
+    }
+    const back = document.createElement("button");
+    back.className = "factionBtn";
+    back.textContent = "← 진영 다시 고르기";
+    back.addEventListener("click", () => {
+      originBox.style.display = "none";
+      if (factionBox) factionBox.style.display = "flex";
+    });
+    originBox.appendChild(back);
+  };
+  if (factionBox) {
+    for (const [faction, name, desc] of FACTION_CHOICES) {
+      const b = document.createElement("button");
+      b.className = "factionBtn";
+      b.dataset.faction = faction;
+      const title = document.createElement("span");
+      title.textContent = name;
+      const small = document.createElement("small");
+      small.textContent = desc;
+      b.appendChild(title); b.appendChild(small);
+      b.addEventListener("click", () => renderOrigins(faction));
+      factionBox.appendChild(b);
+    }
+  }
+}
 $("mapCloseBtn").addEventListener("click", closeMap);
 // 지도 조작: 드래그 이동 · 핀치/휠 확대 · 버튼 (모바일 터치 포함)
 $("mapZoomIn").addEventListener("click", () => mapZoomAt(1.45));

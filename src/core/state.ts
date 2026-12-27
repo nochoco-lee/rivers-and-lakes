@@ -3,6 +3,7 @@ import { TIME_SCALE_DEFAULT, START_GAME_MINUTES } from "./time.ts";
 import { FACTION_START_LOCATION } from "./worldmap.ts";
 import { hubWorldPos } from "./geography.ts";
 import { emptyMartial, sanitizeMartial } from "./martial.ts";
+import { emptyAffiliation, sanitizeAffiliation } from "./sects.ts";
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -35,6 +36,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
       gold: 30,
       inventory: { dried_ration: 2, wound_powder: 1 },
       martial: emptyMartial(),
+      affiliation: emptyAffiliation(),
       downed: false,
       internalInjuryTicks: 0,
       accusationCount: 0,
@@ -94,6 +96,7 @@ export function deserialize(json: string): WorldState {
   w.player.maxHp ??= 100;
   w.player.inventory ??= {}; // 구 세이브 호환: 소지품 없으면 빈 인벤토리
   w.player.martial = sanitizeMartial(w.player.martial); // 구 세이브: 무공 없음
+  w.player.affiliation = sanitizeAffiliation(w.player.affiliation); // 구 세이브: 무소속
   w.player.meditating ??= false;
   w.player.satietyUntilGameMin ??= 0;
   w.player.drunkUntilGameMin ??= 0;

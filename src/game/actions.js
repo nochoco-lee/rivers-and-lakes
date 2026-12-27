@@ -1,22 +1,25 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271421";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271421";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271421";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271421";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271421";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271421";
-import { $ } from "./dom.js?v=202612271421";
-import { toast } from "./ui.js?v=202612271421";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271421";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271421";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271421";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271421";
-import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271421";
-import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271421";
-import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271421";
-import { attackBonus, learnFromManual, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271421";
-import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271421";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271447";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271447";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271447";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271447";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271447";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271447";
+import { $ } from "./dom.js?v=202612271447";
+import { toast } from "./ui.js?v=202612271447";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271447";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271447";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271447";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271447";
+import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271447";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271447";
+import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612271447";
+import { attackBonus, learnFromManual, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612271447";
+import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612271447";
+import { perksHere, sectMenuOptions } from "./sects.js?v=202612271447";
+import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612271447";
+import { playSfx } from "./audio.js?v=202612271447";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -38,6 +41,7 @@ export function hurtPlayer(amount) { // 피격 중앙 처리: 운기 중이면 �
     toast("💥 운기 중에 습격당했다! 내상을 입었다", 3200);
   }
   p.hp -= dmg; p.hurtT = 0.3;
+  playSfx("hurt", Math.min(1.2, 0.5 + dmg / 20));
   if (p.hp <= 0) downPlayer();
 }
 // 경공 = 전방 대시/질주 (점프가 아니다). 방향은 이동 입력이 있으면 그쪽, 없으면 바라보는 쪽.
@@ -58,6 +62,7 @@ export function tryDash(dirX, dirZ) {
   p.dashCooldownT = DASH_DURATION + DASH_COOLDOWN;
   p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
   trainByAction("dash"); // 경공 수련 (습득한 경공 숙련 상승)
+  playSfx("dash");
   return true;
 }
 // 도약은 경공과 별도 동작. 대시 중 도약하면 더 높이·멀리 뛰고,
@@ -70,6 +75,7 @@ export function tryLeap() {
   if (p.pos.y <= ground + 0.05) { // 지면 도약
     p.vy = p.dashT > 0 ? DASH_LEAP_VEL : LEAP_VEL;
     if (p.airPeakY == null) p.airPeakY = p.pos.y;
+    playSfx("leap");
     return true;
   }
   // 벽차기: 바라보는 쪽 0.9m 안에 발보다 높은 벽이 있으면 차고 오른다
@@ -84,6 +90,7 @@ export function tryLeap() {
   // 벽 반대쪽으로 살짝 튕기며 대시 방향을 유지해 벽을 타고 오른다
   if (p.dashT <= 0) { p.dashT = 0.22; p.dashDirX = fx; p.dashDirZ = fz; }
   toast("🧱 벽을 차고 올랐다!", 1200);
+  playSfx("leap", 0.9);
   return true;
 }
 export function downNpc(n) { // 행동불능: 죽지 않는다. 확인 사살은 별도 상호작용
@@ -98,6 +105,7 @@ export function tryAttack() {
   if (p.attackCd > 0 || p.downed) return;
   p.meditating = false;
   p.attackCd = (p.injuryT > 0 ? 0.7 : 0.45) / (p.attackSpeedFactor || 1); p.swingT = 0.28;
+  playSfx("swing");
   if (isDrunk() && Math.random() < 0.3) { toast("🍶 취해서 헛쳤다!", 1400); return; }
   // 기본 피해 + 무공 영구 보너스 + 임시 버프(벼리기/숫돌). 내상 중 기본 피해 저하.
   const dmg = (p.injuryT > 0 ? 15 : 30) + attackBonus() +
@@ -112,6 +120,7 @@ export function tryAttack() {
     if (!n.active || n.dead || n.downed) continue;
     if (Math.abs(n.pos.y - p.pos.y) > 2.2 || !inArc(n.pos.x, n.pos.z, 2.3)) continue;
     n.hp -= dmg; n.swingT = 0.2;
+    playSfx("hit", Math.min(1.2, 0.6 + dmg / 50));
     trainByAction("combat"); // 실전 수련 (검법·장법·마공 숙련 상승)
     n.pos.x += fx * 0.7; n.pos.z += fz * 0.7;
     if (S.duel && S.duel.opponent === n) { // 비무: 패배 선언, 죽음 없음
@@ -173,6 +182,7 @@ export function tryAttack() {
   for (const t of S.tables) {
     if (!t.broken && Math.abs(p.pos.y) < 1.6 && inArc(t.x, t.z, 2.2)) {
       t.broken = true; t.respawnT = 25;
+      playSfx("tableBreak");
       t.group.rotation.z = 0.5; t.group.position.y = -0.25;
       commitCrime("TABLE_BROKEN");
       return;
@@ -281,13 +291,16 @@ export function hideMenu() { $("menuOverlay").style.display = "none"; }
 // ---------- 식사/술 (코어 buyMeal 미러) ----------
 export function buyMeal(kind) {
   const p = S.player;
-  const cost = kind === "meal" ? 15 : 12;
+  // 사문 식사: 본거지에서는 정식제자(rank 1+)부터 식사가 무료다 (sects.js)
+  const freeMeal = kind === "meal" && !!perksHere()?.freeMeal;
+  const cost = freeMeal ? 0 : kind === "meal" ? 15 : 12;
   if (p.gold < cost) { toast(`금화가 부족하다 (${cost}냥 필요)`); return; }
   p.gold -= cost; p.meditating = false;
+  if (cost > 0) playSfx("coin");
   if (kind === "meal") {
     p.satietyUntil = S.gameMin + 6 * 60; // 포만감 6시간(게임 시간)
     p.hp = Math.min(effMaxHp(), p.hp + 40);
-    toast("🍚 뜨끈한 국밥 한 그릇. 체력 +40, 포만감(최대 체력 +20) 6시간", 3400);
+    toast(freeMeal ? "🍚 사문 식사다. 체력 +40, 포만감(최대 체력 +20) 6시간" : "🍚 뜨끈한 국밥 한 그릇. 체력 +40, 포만감(최대 체력 +20) 6시간", 3400);
   } else {
     p.drunkUntil = S.gameMin + 3 * 60; // 취기 3시간(게임 시간)
     p.energy = Math.min(p.maxEnergy || 100, p.energy + 30);
@@ -351,6 +364,7 @@ export function useInventoryItem(itemId) {
   p.meditating = false; p.swingT = 0.28;
   const throwDmg = item.effect.throwDamage + Math.round(attackBonus() / 2);
   n.hp -= throwDmg; n.swingT = 0.2;
+  playSfx("throwHit");
   trainByAction("combat"); // 암기도 실전 수련
   toast(`${item.icon} ${item.name}이(가) ${n.name}에게 꽂혔다! 피해 ${throwDmg}`, 3200);
   if (S.duel && S.duel.opponent === n) {
@@ -403,6 +417,7 @@ export function completeQuest(kind) {
   const q = S.quests[kind], p = S.player;
   if (!q) return;
   S.quests[kind] = null;
+  playSfx("questComplete");
   if (kind === "bandit_hunt") {
     p.gold += 40;
     p.standing = clampStanding(p.standing + 8);
@@ -556,7 +571,7 @@ export function tryInteract() {
   for (const n of S.npcs) {
     if (!n.active || n.dead || n.downed || n.pos.distanceTo(p.pos) >= 2.4) continue;
     const grat = S.ledger.find((e) => e.subject === n.id && e.kind === "gratitude" && !e.settled);
-    const opts = [...roadEventMenuOptions(n)]; // 표행 호위·통행료·기연 가르침 등
+    const opts = [...roadEventMenuOptions(n), ...roadsideMenuOptions(n)]; // 표행 호위·통행료·기연, 길가 객잔 서비스
     if (n.surrendered)
       opts.push({ label: "🙏 항복을 받아준다 (무장 해제·풀어주기)", fn: () => {
         n.surrendered = false; n.fleeT = 6; n.disposition = Math.min(100, n.disposition + 10);
@@ -586,12 +601,18 @@ export function tryInteract() {
       label: `${label} (지금은 영업 종료)`,
       fn: () => toast(`${n.name}: “${npcScheduleDialogue(n) || "지금은 영업이 끝났소."}”`, 3400),
     });
-    if (n.job === "pharmacist" && onDuty)
-      opts.push({ label: "🌿 치료받기 (20냥, 체력+60·내상 해소)", fn: () => {
-        if (p.gold < 20) { toast("약방 주인: “약값 20냥이 없으면 곤란하오.” (금화 부족)"); return; }
-        p.gold -= 20; p.hp = Math.min(effMaxHp(), p.hp + 60); p.injuryT = 0;
-        toast("🌿 약을 달여 마셨다. 체력 +60, 내상이 가셨다", 3200);
+    if (n.job === "pharmacist" && onDuty) {
+      const freeTreat = !!perksHere()?.freeTreatment; // 핵심제자(rank 2+) 본거지 치료 무료
+      opts.push({ label: freeTreat
+          ? "🌿 치료받기 (사문 혜택 무료, 체력+60·내상 해소)"
+          : "🌿 치료받기 (20냥, 체력+60·내상 해소)", fn: () => {
+        if (!freeTreat && p.gold < 20) { toast("약방 주인: “약값 20냥이 없으면 곤란하오.” (금화 부족)"); return; }
+        if (!freeTreat) p.gold -= 20;
+        p.hp = Math.min(effMaxHp(), p.hp + 60); p.injuryT = 0;
+        toast(freeTreat ? "🌿 사문 약방에서 치료받았다. 체력 +60, 내상 해소"
+          : "🌿 약을 달여 마셨다. 체력 +60, 내상이 나았다", 3200);
       } });
+    }
     if (n.job === "smith" && onDuty)
       opts.push({ label: "⚒ 검 벼리기 (25냥, 공격력+10 · 12시간)", fn: () => {
         if (p.gold < 25) { toast("대장장이: “벼리는 값 25냥은 받아야 하오.” (금화 부족)"); return; }
@@ -625,6 +646,9 @@ export function tryInteract() {
     if (!n.roadEventId && npcAvailable(n) && teacherArtsHere(n).length)
       opts.push({ label: "🙏 무공 전수 청하기", fn: () =>
         showMenu(`${n.name}: “무공은 거저 얻는 것이 아니네.”`, teacherMenuOptions(n)) });
+    // 문파 입문·지위·이탈 (본거지 접선 창구 NPC, sects.js)
+    if (!n.roadEventId && npcAvailable(n))
+      opts.push(...sectMenuOptions(n, showMenu));
     if (n.id === "innkeeper" && S.debt > 0)
       opts.push({ label: `💰 배상하기 (${Math.min(20, S.debt)}냥, 빚 ${S.debt}냥)`, fn: () => {
         const pay = Math.min(20, S.debt);
@@ -650,7 +674,7 @@ export function tryInteract() {
     if (n.id === "innkeeper" || n.id === "waiter" || n.name.includes("점소이") ||
         ["innkeeper", "waiter", "restaurant_host", "tea_host", "gisaeng"].includes(n.job)) {
       if (onDuty) {
-        opts.push({ label: "🍚 식사 (15냥, 체력+40·포만감)", fn: () => buyMeal("meal") });
+        opts.push({ label: perksHere()?.freeMeal ? "🍚 식사 (사문 혜택 무료, 체력+40·포만감)" : "🍚 식사 (15냥, 체력+40·포만감)", fn: () => buyMeal("meal") });
         opts.push({ label: "🍶 술 (12냥, 내공+·취기)", fn: () => buyMeal("wine") });
       } else closedService("🍚 식사·술");
     }
@@ -686,6 +710,14 @@ export function tryInteract() {
     if (opts.length === 1) { opts[0].fn(); return; }
     showMenu(`${n.name}: “${npcLine(n)}”`, opts);
     return;
+  }
+  { // 길가 객잔 탁자 자리: 앉아서 식사 주문/소문 듣기
+    const seat = nearestRoadsideSeat();
+    if (seat) {
+      showMenu(`${seat.site.name} 탁자 자리 — 앉아서 쉬어 가겠소?`,
+        roadsideSeatOptions(seat));
+      return;
+    }
   }
   if (S.horse.rented) { // 대상이 없으면 말에서 내리기/다시 타기
     S.horse.mounted = !S.horse.mounted;

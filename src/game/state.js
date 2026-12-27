@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612271421";
-import { toast } from "./ui.js?v=202612271421";
+import { titleFor } from "./rules.js?v=202612271447";
+import { toast } from "./ui.js?v=202612271447";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -50,6 +50,11 @@ export const S = {
   roadEventSeq: 0,
   inventory: { dried_ration: 2, wound_powder: 1 }, // 소지품 itemId->개수 (economy.js, 세이브 포함)
   martial: { learned: {}, focus: null, teacherCd: {} }, // 무공 성장 (martial.js, 세이브 포함)
+  // 문파 소속·출신 (sects.js, 세이브 포함): originId는 평생 기록, sectId는 현재 소속
+  affiliation: { originId: null, sectId: null, contribution: 0, joinedAtGameMin: null, former: [] },
+  roadsideSites: [], // 현재 야외 청크에 선 길가 객잔 부지 (런타임, 청크에서 파생)
+  roadsideInns: {},  // siteId -> {rumorDay, errandDoneDay} (세이브 포함)
+  roadsideErrand: null, // 진행 중 길가 객잔 간단 의뢰 (세이브 포함)
   sectGrudges: {},   // locationId -> 원한 수치 (문파 내 살인 등, 게임 시간으로 식는다)
   factionGrudges: {}, // 진영(jeongpa/sapa/magyo/seoe) -> 소문으로 퍼진 원한
 };

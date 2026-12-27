@@ -1,16 +1,33 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271421";
-import { M, S, checkTitleChange } from "./state.js?v=202612271421";
-import { label } from "./scene.js?v=202612271421";
-import { toast } from "./ui.js?v=202612271421";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271421";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271421";
-import { npcScheduleDialogue } from "./schedule.js?v=202612271421";
+import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271447";
+import { M, S, checkTitleChange } from "./state.js?v=202612271447";
+import { label } from "./scene.js?v=202612271447";
+import { toast } from "./ui.js?v=202612271447";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271447";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271447";
+import { npcScheduleDialogue } from "./schedule.js?v=202612271447";
+import { sectDefs } from "./data.js?v=202612271447";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
   const t = titleFor(S.player.standing);
+  // 문파 대우: 내 문파 본거지에서는 지위 따라 부르는 말이 갈린다 (sects.js)
+  const aff = S.affiliation;
+  const homeSect = !S.wilderness && aff && aff.sectId
+    ? sectDefs().find((x) => x.id === aff.sectId && x.homeHubId === S.locationId) : null;
+  if (homeSect && (n.role === "martial" || n.role === "sapa" || n.role === "beggar") &&
+      !(S.sectAlert && S.sectAlert.stage >= 2) && !n.memories.length) {
+    const rank = aff.contribution >= 200 ? 3 : aff.contribution >= 90 ? 2
+      : aff.contribution >= 30 ? 1 : 0;
+    const names = { jeongpa: ["외문제자", "정식제자", "핵심제자", "장로후보"],
+      sapa: ["졸개", "정예", "간부", "부두목"],
+      magyo: ["교도", "정예교도", "호법후보", "장로후보"] }[homeSect.faction];
+    return rank >= 2
+      ? `${names[rank]}님 오셨습니까. ${n.line}`
+      : rank >= 1 ? `오, ${names[rank]}. ${n.line}`
+      : `${names[rank]}, 수련은 게을리하지 마시오. ${n.line}`;
+  }
   if (n.role === "hero") {
     if (S.hero.state === "warn" || S.hero.state === "fight") return "멈추시오! 협객의 검은 악을 용서치 않소!";
     if (n.memories.length) return `소문은 들었소, ${t}. 몸가짐을 조심하시오.`;

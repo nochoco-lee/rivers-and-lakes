@@ -1,10 +1,11 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271421";
-import { canvas } from "./scene.js?v=202612271421";
-import { closeMap, openMap } from "./map.js?v=202612271421";
-import { $ } from "./dom.js?v=202612271421";
-import { toast } from "./ui.js?v=202612271421";
+import { S } from "./state.js?v=202612271447";
+import { canvas } from "./scene.js?v=202612271447";
+import { closeMap, openMap } from "./map.js?v=202612271447";
+import { $ } from "./dom.js?v=202612271447";
+import { toast } from "./ui.js?v=202612271447";
+import { toggleMute, unlockAudio } from "./audio.js?v=202612271447";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, interact: false, disguise: false, meditate: false };
@@ -12,6 +13,7 @@ export const keys = {};
 export let camYaw = 0, camPitch = 0.42; // 카메라 궤도 각
 
 addEventListener("keydown", (e) => {
+  unlockAudio(); // 첫 입력에서 오디오 시작 (자동재생 정책)
   if (e.repeat) return;
   keys[e.code] = true;
   if (e.code === "Space") { input.dash = true; e.preventDefault(); } // 경공 대시
@@ -22,12 +24,14 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyR") input.meditate = true;
   if (e.code === "KeyM") { if (S.mapOpen) closeMap(); else openMap(); }
   if (e.code === "KeyI") $("detailPanel").classList.toggle("open"); // 소지품 패널
+  if (e.code === "KeyN") toast(toggleMute() ? "🔇 소리를 껐다 (N)" : "🔊 소리를 켰다 (N)", 1600);
 });
 addEventListener("keyup", (e) => keys[e.code] = false);
 
 // 카메라 드래그 (마우스/터치 공용) + 클릭 공격
 export let drag = null;
 canvas.addEventListener("pointerdown", (e) => {
+  unlockAudio();
   if (e.pointerType === "touch" && e.clientX < innerWidth * 0.45) return; // 왼쪽은 조이스틱 영역
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, t: performance.now() };
   canvas.setPointerCapture(e.pointerId);

@@ -8,6 +8,7 @@ import { FACTION_START } from "../src/core/state.ts";
 import { BEHAVIOR_RULES, decideBehavior, decideGroupBehavior, personalityFor, playerPowerOf, powerOf, validateBehaviorRules } from "../src/core/behavior.ts";
 import type { Personality } from "../src/core/behavior.ts";
 import { validateGameSave, saveSummary, parseSaveFile, saveFileName, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
+import { ambientMixFor, canStartAudio, dayFactor, dominantLayer, effectiveMasterGain, footstepIntervalSec, sanitizeAudioSettings, sfxSpec, AUDIO_LAYERS, MASTER_VOLUME_CAP, MAX_AUDIO_VOICES } from "../src/core/audio.ts";
 
 test("이동: MOVE 커맨드가 고정 틱만큼 위치를 옮긴다", () => {
   const s = createWorld();
@@ -2296,4 +2297,337 @@ test("행동: 진영 성향 — 정파는 뭉치고 사파는 흩어지고 마�
     "attack");
   assert.equal(decideGroupBehavior(members("sapa"), groupPerception).action,
     "flee");
+});
+
+test("문파·출신: 데이터 검증과 시작 선택 세분화 (data/sects.json)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { validateSectsData, originsForFaction, sectAtHub, isSectContact } =
+    await import("../src/core/sects.ts");
+  const read = (f: string) => JSON.parse(readFileSync(
+    new URL(`../data/${f}`, import.meta.url), "utf8"));
+  const data = read("sects.json");
+  const hubs = read("geography.json").hubs.map((h: { id: string }) => h.id);
+  const arts = read("martial-arts.json").arts;
+  const items = read("items.json").items;
+  assert.deepEqual(validateSectsData(data, {
+    hubIds: hubs, artIds: arts.map((a: { id: string }) => a.id),
+    itemIds: items.map((i: { id: string }) => i.id),
+  }), []);
+  // 정파는 구파일방 9 + 사천당가, 사파는 녹림/흑도/수로채/스승 소집단,
+  // 마교는 본산 단일, 낭인은 도시 지점 선택
+  const jeongpa = originsForFaction(data.origins, "jeongpa");
+  assert.equal(jeongpa.length, 10, "구파일방 9 + 당가");
+  assert.ok(jeongpa.some((o: { sectId: string }) => o.sectId === "dangga"));
+  assert.deepEqual(originsForFaction(data.origins, "sapa")
+    .map((o: { sectId: string }) => o.sectId).sort(),
+    ["heukdo", "nokrim", "sapa_master", "surochae"]);
+  assert.equal(originsForFaction(data.origins, "magyo").length, 1);
+  assert.ok(originsForFaction(data.origins, "nangin").length >= 3);
+  // 모든 출신에 장단점이 있고, 소속 출신은 본거지에서 시작한다
+  for (const o of data.origins) {
+    assert.ok(o.pros && o.cons, `${o.id} 장단점`);
+    if (o.sectId) assert.equal(sectAtHub(data.sects, o.hubId)?.id, o.sectId);
+  }
+  // 당가 접선 창구는 성도 약방, 당가 무공은 독/암기 방향(hidden)
+  const dangga = data.sects.find((s: { id: string }) => s.id === "dangga");
+  assert.equal(isSectContact(dangga,
+    { role: "commoner", job: "pharmacist", name: "약재상" }), true);
+  assert.equal(isSectContact(dangga,
+    { role: "commoner", job: "merchant", name: "성도 상인" }), false);
+  const dangArt = arts.find((a: { id: string }) => a.id === "dangga_hidden_art");
+  assert.ok(dangArt && dangArt.kind === "hidden" && dangArt.sect === "dangga");
+  assert.ok(validateSectsData({ schemaVersion: 2, sects: [], origins: [] }).length > 0);
+});
+
+test("문파: 입문 자격 — 낭인 기본, 진영 전환 문턱, 원수·원한·파문 거부", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { joinEligibility, joinSect, emptyAffiliation } =
+    await import("../src/core/sects.ts");
+  const data = JSON.parse(readFileSync(
+    new URL("../data/sects.json", import.meta.url), "utf8"));
+  const sect = (id: string) => data.sects.find((s: { id: string }) => s.id === id);
+  const ctx = { faction: "nangin" as const, standing: 15, credit: 20, sectGrudge: 0 };
+  // 낭인은 정파·사파 입문 가능, 마교는 협객 이름이 낮아야 받아준다
+  for (const id of ["huashan", "nokrim"])
+    assert.equal(joinEligibility(emptyAffiliation(), sect(id), ctx).ok, true, id);
+  assert.equal(joinEligibility(emptyAffiliation(), sect("magyo"), ctx).ok, false);
+  assert.equal(joinEligibility(emptyAffiliation(), sect("magyo"),
+    { ...ctx, standing: 0 }).ok, true);
+  const joined = joinSect(emptyAffiliation(), sect("huashan"), 1000);
+  assert.equal(joined.faction, "jeongpa");
+  assert.equal(joined.state.sectId, "huashan");
+  // 이미 소속이면 다른 문파 입문 불가
+  assert.equal(joinEligibility(joined.state, sect("shaolin"),
+    { ...ctx, faction: "jeongpa" }).ok, false);
+  // 정↔마 원수 거부, 사파→정파는 평판 문턱, 원한 깊으면 거부
+  assert.equal(joinEligibility(emptyAffiliation(), sect("magyo"),
+    { ...ctx, faction: "jeongpa" }).ok, false);
+  assert.equal(joinEligibility(emptyAffiliation(), sect("huashan"),
+    { ...ctx, faction: "sapa", standing: 5 }).ok, false);
+  assert.equal(joinEligibility(emptyAffiliation(), sect("huashan"),
+    { ...ctx, faction: "sapa", standing: 25 }).ok, true);
+  assert.equal(joinEligibility(emptyAffiliation(), sect("huashan"),
+    { ...ctx, sectGrudge: 40 }).ok, false);
+  assert.equal(joinEligibility(emptyAffiliation(), sect("huashan"),
+    { ...ctx, standing: -30 }).ok, false);
+  // 파문당한 문파 재입문 거부
+  const expelled = { ...emptyAffiliation(),
+    former: [{ sectId: "huashan", reason: "expel" as const, gameMin: 0 }] };
+  assert.equal(joinEligibility(expelled, sect("huashan"), ctx).ok, false);
+});
+
+test("문파: 공헌·승급·지위 혜택과 의뢰 공헌 환산", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { rankForContribution, rankName, contributionToNextRank, sectPerks,
+    contributionForQuest, gainContribution, emptyAffiliation } =
+    await import("../src/core/sects.ts");
+  const data = JSON.parse(readFileSync(
+    new URL("../data/sects.json", import.meta.url), "utf8"));
+  const huashan = data.sects.find((s: { id: string }) => s.id === "huashan");
+  assert.equal(rankForContribution(0), 0);
+  assert.equal(rankName("jeongpa", 0), "외문제자");
+  assert.equal(rankName("jeongpa", 30), "정식제자");
+  assert.equal(rankName("sapa", 90), "간부");
+  assert.equal(rankName("magyo", 200), "장로후보");
+  assert.equal(contributionToNextRank(10), 20);
+  assert.equal(contributionToNextRank(500), null);
+  // 지위 혜택: 대표 무공 해금·전수 할인·시설 무료가 단계로 열린다
+  assert.equal(sectPerks(0).canLearnRepresentative, false);
+  assert.equal(sectPerks(1).canLearnRepresentative, true);
+  assert.ok(sectPerks(3).teachDiscount > sectPerks(1).teachDiscount);
+  assert.equal(sectPerks(1).freeMeal, true);
+  assert.equal(sectPerks(2).freeTreatment, true);
+  // 의뢰 공헌: 본거지 문파 의뢰가 본류, 타지 같은 진영은 절반, 무관하면 0
+  assert.equal(contributionForQuest(
+    { source: "sect", scope: "hub", originHubId: "huashan" }, huashan), 12);
+  assert.equal(contributionForQuest(
+    { source: "sect", scope: "long", originHubId: "shaolin" }, huashan), 15);
+  assert.equal(contributionForQuest(
+    { source: "inn", scope: "hub", originHubId: "huashan" }, huashan), 0);
+  assert.equal(contributionForQuest(
+    { source: "sect", scope: "hub", originHubId: "huashan" }, null), 0);
+  // 공헌 가산과 승급 판정 (소속 없으면 무효)
+  let st = { ...emptyAffiliation(), sectId: "huashan", contribution: 10 };
+  const up = gainContribution(st, 25);
+  assert.equal(up.rankUp, true);
+  assert.equal(up.rank, 1);
+  st = up.state;
+  assert.equal(gainContribution(emptyAffiliation(), 50).gained, 0);
+});
+
+test("문파: 이탈·파문 대가와 세이브 호환", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { leaveSect, sanitizeAffiliation, emptyAffiliation } =
+    await import("../src/core/sects.ts");
+  const data = JSON.parse(readFileSync(
+    new URL("../data/sects.json", import.meta.url), "utf8"));
+  const sect = (id: string) => data.sects.find((s: { id: string }) => s.id === id);
+  const member = { originId: "origin_huashan", sectId: "huashan",
+    contribution: 100, joinedAtGameMin: 0, former: [] };
+  const leave = leaveSect(member, sect("huashan"), { gameMin: 5000 });
+  assert.equal(leave.faction, "nangin");
+  assert.equal(leave.state.sectId, null);
+  assert.equal(leave.state.contribution, 0);
+  assert.equal(leave.state.originId, "origin_huashan", "출신 기록은 남는다");
+  assert.ok(leave.grudgeGain > 15, "지위 높을수록 이탈 원한이 크다");
+  assert.ok(leave.standingLoss > 0, "정파 이탈은 평판 대가");
+  const expel = leaveSect(member, sect("huashan"),
+    { expelled: true, gameMin: 5000 });
+  assert.ok(expel.grudgeGain > leave.grudgeGain, "파문이 이탈보다 무겁다");
+  const sapaLeave = leaveSect({ ...member, sectId: "nokrim" }, sect("nokrim"),
+    { gameMin: 1 });
+  assert.ok(sapaLeave.creditLoss > 0, "사파 이탈은 신용 대가");
+  // 세이브 정리: 구버전 없음=무소속, 모르는 문파·출신 제거
+  assert.deepEqual(sanitizeAffiliation(undefined), emptyAffiliation());
+  const cleaned = sanitizeAffiliation({
+    originId: "ghost", sectId: "huashan", contribution: 45,
+    former: [{ sectId: "nokrim", reason: "expel", gameMin: 10 },
+      { sectId: "ghost", reason: "leave", gameMin: 1 }],
+  }, { sectIds: data.sects.map((s: { id: string }) => s.id),
+    originIds: data.origins.map((o: { id: string }) => o.id) });
+  assert.equal(cleaned.originId, null);
+  assert.equal(cleaned.sectId, "huashan");
+  assert.equal(cleaned.contribution, 45);
+  assert.equal(cleaned.former.length, 1);
+  // 코어 월드·세이브 검증 호환
+  assert.deepEqual(createWorld().player.affiliation, emptyAffiliation());
+  const old = JSON.parse(serialize(createWorld()));
+  delete old.player.affiliation;
+  assert.deepEqual(deserialize(JSON.stringify(old)).player.affiliation,
+    emptyAffiliation());
+});
+
+test("길가 객잔: 청크 추첨·이름·자리와 건물 규모 배율 계획", async () => {
+  const { roadsideSiteKind, roadsideInnId, roadsideInnNames, ROADSIDE_INN_SIZE,
+    ROADSIDE_INN_SPOTS, BUILDING_SCALE_PLAN, scaledBuildingSize } =
+    await import("../src/core/roadside-inn.ts");
+  // 확률 구간: 객잔 3% + 폐사찰 3%, 거점 근처·사막·설원은 없음
+  assert.equal(roadsideSiteKind(0.01, "plain", false), "inn");
+  assert.equal(roadsideSiteKind(0.045, "mountain", false), "shrine");
+  assert.equal(roadsideSiteKind(0.5, "plain", false), null);
+  assert.equal(roadsideSiteKind(0.01, "plain", true), null);
+  assert.equal(roadsideSiteKind(0.01, "desert", false), null);
+  assert.equal(roadsideSiteKind(0.01, "snow", false), null);
+  // 같은 청크는 같은 객잔·같은 주인 (결정적)
+  const id = roadsideInnId(12, -7);
+  assert.deepEqual(roadsideInnNames(id), roadsideInnNames(id));
+  assert.ok(roadsideInnNames(id).inn.endsWith("객잔"));
+  // 본관은 탁자 3개·침상이 들어가는 크기이고 자리는 실내 안에 있다
+  assert.ok(ROADSIDE_INN_SIZE.w >= 11 && ROADSIDE_INN_SIZE.d >= 8);
+  for (const spot of [ROADSIDE_INN_SPOTS.owner, ROADSIDE_INN_SPOTS.waiter,
+      ROADSIDE_INN_SPOTS.bedside, ROADSIDE_INN_SPOTS.meditation,
+      ...ROADSIDE_INN_SPOTS.seats]) {
+    assert.ok(Math.abs(spot.x) < ROADSIDE_INN_SIZE.w / 2, `자리 x ${spot.x}`);
+    assert.ok(Math.abs(spot.z) < ROADSIDE_INN_SIZE.d / 2, `자리 z ${spot.z}`);
+  }
+  // 배율 계획: 길가·템플릿은 적용, 레이아웃 도시는 재생성 뒤로 미룸
+  const plan = Object.fromEntries(BUILDING_SCALE_PLAN.map((e) => [e.kind, e]));
+  assert.equal(plan.roadside_inn.applied, true);
+  assert.equal(plan.template_named.scale, 1.25);
+  assert.equal(plan.city_named.applied, false);
+  assert.deepEqual(scaledBuildingSize(8, 6, 1.25), { w: 10, d: 7.5 });
+  assert.deepEqual(scaledBuildingSize(7, 5, plan.roadside_inn.scale),
+    { w: 11, d: 7.9 });
+});
+
+test("길가 객잔: 숙박·운기 방 시간과 습격 없는 밤 (복수 연기)", async () => {
+  const { lodgingPlan, meditationRoomPlan, deferredRevengeDue,
+    ROADSIDE_INN_PRICES } = await import("../src/core/roadside-inn.ts");
+  // 저녁 20시 숙박 → 다음 날 아침 7시 기상 (11시간)
+  const night = lodgingPlan(20 * 60);
+  assert.equal(night.ok, true);
+  assert.equal(night.wakeGameMin, 1440 + 7 * 60);
+  assert.equal(night.durationMin, 11 * 60);
+  // 새벽 2시 숙박 → 그날 아침 7시 기상
+  assert.equal(lodgingPlan(1440 + 2 * 60).wakeGameMin, 1440 + 7 * 60);
+  // 낮에는 숙박 접수 없음 (운기 방 안내)
+  assert.equal(lodgingPlan(10 * 60).ok, false);
+  // 운기 방은 시간대 무관 2시간
+  assert.equal(meditationRoomPlan(10 * 60).durationMin, 120);
+  // 복수 도래가 휴식 구간에 걸리면 기상 후 2시간으로 미룬다
+  assert.equal(deferredRevengeDue(1440 + 3 * 60, 1440 + 7 * 60),
+    1440 + 9 * 60);
+  assert.equal(deferredRevengeDue(1440 + 12 * 60, 1440 + 7 * 60), null);
+  assert.equal(deferredRevengeDue(null, 1000), null);
+  assert.ok(ROADSIDE_INN_PRICES.lodging > ROADSIDE_INN_PRICES.meal);
+});
+
+test("길가 객잔: 간단 의뢰·정보 우선순위·세이브 호환", async () => {
+  const { roadsideErrandKind, ROADSIDE_ERRANDS, roadsideInfoKind,
+    sanitizeRoadsideInns, sanitizeRoadsideErrand } =
+    await import("../src/core/roadside-inn.ts");
+  // 근처 녹림이 있으면 그 의뢰가 우선, 없으면 객잔+날짜 결정적
+  assert.equal(roadsideErrandKind("roadside_inn_1_2", 3, true), "bandit_watch");
+  assert.equal(roadsideErrandKind("roadside_inn_1_2", 3, false),
+    roadsideErrandKind("roadside_inn_1_2", 3, false));
+  assert.ok(ROADSIDE_ERRANDS.parcel.rewardGold > 0);
+  // 정보 우선순위: 닥친 일부터
+  const base = { accused: false, tracePending: false, revengeComing: false,
+    banditsNear: false, caravanNear: false, rumorSpread: false };
+  assert.equal(roadsideInfoKind({ ...base, accused: true, banditsNear: true }),
+    "accusation");
+  assert.equal(roadsideInfoKind({ ...base, banditsNear: true }), "bandits");
+  assert.equal(roadsideInfoKind(base), "roads");
+  // 세이브 정리: 구버전 없음=빈 상태, 깨진 기록 제거
+  assert.deepEqual(sanitizeRoadsideInns(undefined), {});
+  assert.deepEqual(sanitizeRoadsideInns({
+    roadside_inn_1_2: { rumorDay: 3, errandDoneDay: 2 },
+    ghost: { rumorDay: 1 }, roadside_inn_9_9: "깨짐",
+  }), { roadside_inn_1_2: { rumorDay: 3, errandDoneDay: 2 } });
+  assert.equal(sanitizeRoadsideErrand(undefined), null);
+  assert.equal(sanitizeRoadsideErrand({ siteId: "x", kind: "parcel" }), null);
+  assert.equal(sanitizeRoadsideErrand({
+    siteId: "roadside_inn_1_2", kind: "parcel", day: 2,
+    targetHubId: "luoyang", targetName: "낙양",
+  })?.targetHubId, "luoyang");
+  // 코어 세이브 검증: 구버전(객잔 필드 없음) 통과, 깨진 모양 거부
+  const good = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 2000, faction: "nangin",
+    locationId: "hangzhou", gameMin: 2000, timeScale: 6, debt: 0,
+    player: { pos: { x: 1, y: 0, z: 2 }, yaw: 0, hp: 80, maxHp: 100, energy: 90,
+      gold: 123, standing: 42, credit: 33, heat: 0, disguised: false,
+      accusationCount: 0, injuryT: 0, satietyUntil: 0, drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null,
+    quests: {}, cityQuests: {}, questCooldowns: {}, questSeed: 1,
+    visited: [], npcPersist: {}, innPersist: null,
+    roadEvents: [], roadEventSeq: 0, eventSeq: 0, sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(good).ok, true, "구버전 세이브 통과");
+  assert.equal(validateGameSave({ ...good,
+    roadsideInns: { roadside_inn_1_2: { rumorDay: 1, errandDoneDay: 0 } },
+    roadsideErrand: { siteId: "roadside_inn_1_2", kind: "parcel" } }).ok, true);
+  assert.equal(validateGameSave({ ...good, roadsideInns: [] }).ok, false);
+  assert.equal(validateGameSave({ ...good, roadsideErrand: "깨짐" }).ok, false);
+});
+
+test("소리: 환경음 믹스가 장소·시간대로 갈린다 (시장 낮/홍등가 밤/객잔/야외)", () => {
+  const marketDay = ambientMixFor({ locationKind: "city", zoneKind: "border", hour: 10, npcNear: 18 });
+  const marketNight = ambientMixFor({ locationKind: "city", zoneKind: "border", hour: 23, npcNear: 18 });
+  assert.ok(marketDay.market > 0.6, `낮 시장 ${marketDay.market}`);
+  assert.ok(marketNight.market < marketDay.market * 0.3, "밤 시장은 조용하다");
+  assert.equal(dominantLayer(marketDay), "market");
+  const redNight = ambientMixFor({ locationKind: "city", zoneKind: "alley", hour: 22, npcNear: 14 });
+  const redDay = ambientMixFor({ locationKind: "city", zoneKind: "alley", hour: 10, npcNear: 14 });
+  assert.ok(redNight.nightlife > 0.5 && redNight.nightlife > redDay.nightlife * 2,
+    `홍등가 밤 ${redNight.nightlife} vs 낮 ${redDay.nightlife}`);
+  const inn = ambientMixFor({ locationKind: "city", facility: "inn", hour: 19, npcNear: 8 });
+  assert.ok(inn.inn > 0.7 && inn.wind < 0.05 && inn.market === 0, "객잔 실내는 객잔 소리가 주인공");
+  const roadside = ambientMixFor({ wilderness: true, insideRoadsideInn: true, hour: 20 });
+  assert.ok(roadside.inn > 0.5, "길가 객잔도 객잔 분위기");
+  const wildDawn = ambientMixFor({ wilderness: true, terrain: "plain", hour: 6.2 });
+  const wildNight = ambientMixFor({ wilderness: true, terrain: "plain", hour: 23 });
+  assert.ok(wildDawn.birds > wildNight.birds && wildNight.crickets > 0.5,
+    "새벽은 새, 밤은 풀벌레");
+  const mountain = ambientMixFor({ wilderness: true, terrain: "mountain", hour: 12, elevation: 20 });
+  const canal = ambientMixFor({ locationKind: "city", zoneKind: "canal", hour: 12, nearWater: true });
+  assert.ok(mountain.wind > 0.65, `산 바람 ${mountain.wind}`);
+  assert.ok(canal.water > 0.6, `운하 물소리 ${canal.water}`);
+  const sect = ambientMixFor({ locationKind: "sect", hour: 7 });
+  assert.ok(sect.wind > marketDay.wind && sect.birds > marketDay.birds, "문파는 바람·새소리");
+  for (const mix of [marketDay, redNight, inn, wildNight])
+    for (const layer of AUDIO_LAYERS)
+      assert.ok(mix[layer] >= 0 && mix[layer] <= 1, `${layer} 게인 범위`);
+  assert.ok(dayFactor(12) === 1 && dayFactor(0) === 0 && dayFactor(18.5) < 0.6);
+});
+
+test("소리: 음소거·볼륨 상한·자동재생 정책과 세이브 호환", () => {
+  assert.deepEqual(sanitizeAudioSettings(undefined), { muted: false, volume: 0.8 });
+  assert.deepEqual(sanitizeAudioSettings({ muted: true, volume: 5 }), { muted: true, volume: 1 });
+  assert.deepEqual(sanitizeAudioSettings({ muted: "yes", volume: "loud" }),
+    { muted: false, volume: 0.8 });
+  assert.equal(effectiveMasterGain({ muted: true, volume: 1 }), 0);
+  assert.ok(effectiveMasterGain({ muted: false, volume: 1 }) <= MASTER_VOLUME_CAP);
+  assert.equal(canStartAudio(false, true), false, "첫 입력 전에는 시작하지 않는다");
+  assert.equal(canStartAudio(true, false), false);
+  assert.equal(canStartAudio(true, true), true);
+  // 세이브: audio 없음(구버전) 통과, 있으면 모양 검증
+  const base = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 600, faction: "nangin",
+    locationId: "hangzhou", gameMin: 600, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100, energy: 100,
+      gold: 30, standing: 15, credit: 20, heat: 0, disguised: false,
+      accusationCount: 0, injuryT: 0, satietyUntil: 0, drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null, quests: {},
+    cityQuests: {}, questCooldowns: {}, questSeed: 1, visited: [], npcPersist: {},
+    innPersist: null, roadEvents: [], roadEventSeq: 0, eventSeq: 0,
+    sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(base).ok, true, "구버전 세이브(audio 없음) 통과");
+  assert.equal(validateGameSave({ ...base, audio: { muted: true, volume: 0.4 } }).ok, true);
+  assert.equal(validateGameSave({ ...base, audio: { muted: "yes" } }).ok, false);
+  assert.equal(validateGameSave({ ...base, audio: 3 }).ok, false);
+});
+
+test("소리: 효과음 스펙 상한과 발걸음 간격", () => {
+  for (const name of ["hit", "dash", "questComplete", "sectBell", "innDoor"]) {
+    const spec = sfxSpec(name)!;
+    assert.ok(spec.gain > 0 && spec.gain <= 1 && spec.cooldownMs > 0, name);
+  }
+  assert.equal(sfxSpec("없는소리"), null);
+  assert.ok(MAX_AUDIO_VOICES <= 32, "보이스 상한으로 성능·클리핑 방지");
+  assert.equal(footstepIntervalSec(0), Infinity, "멈추면 발걸음 없음");
+  assert.ok(footstepIntervalSec(5.5) < footstepIntervalSec(2), "빠르면 잦다");
+  assert.ok(footstepIntervalSec(14, true) >= 0.16, "기마도 하한 유지");
 });

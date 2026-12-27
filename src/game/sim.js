@@ -1,23 +1,25 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271421";
-import { HORSE_SPEED } from "./data.js?v=202612271421";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271421";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271421";
-import { spawnBrother } from "./hub-chunk.js?v=202612271421";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271421";
-import { toast } from "./ui.js?v=202612271421";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271421";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271421";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271421";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271421";
-import { updateQuestReach } from "./quests.js?v=202612271421";
-import { updateSectAlert } from "./hostility.js?v=202612271421";
-import { updateRoadEvents } from "./road-events.js?v=202612271421";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271421";
-import { saveGame } from "./save.js?v=202612271421";
-import { martialMeditationTick } from "./martial.js?v=202612271421";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271421";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271447";
+import { HORSE_SPEED } from "./data.js?v=202612271447";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271447";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271447";
+import { spawnBrother } from "./hub-chunk.js?v=202612271447";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271447";
+import { toast } from "./ui.js?v=202612271447";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271447";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271447";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271447";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271447";
+import { updateQuestReach } from "./quests.js?v=202612271447";
+import { updateSectAlert } from "./hostility.js?v=202612271447";
+import { updateRoadEvents } from "./road-events.js?v=202612271447";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271447";
+import { saveGame } from "./save.js?v=202612271447";
+import { martialMeditationTick } from "./martial.js?v=202612271447";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271447";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271447";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612271447";
 
 export function step(dt) {
   const p = S.player;
@@ -27,6 +29,7 @@ export function step(dt) {
   updateQuestReach(); // 야외 조사 지점 도달 판정
   updateSectAlert(dt); // 문파/세력 경계·경고·적대 단계
   updateRoadEvents(dt); // 표행·녹림·기연: 시야 안 지속 행동, 밖은 추상 진행
+  updateRoadsideInns(); // 길가 객잔 상주 NPC 스폰/정리 + 간단 의뢰 완료 판정
   // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
   const elapsedGameMin = dt * S.timeScale / 60;
   S.gameMin += elapsedGameMin;
@@ -147,6 +150,7 @@ export function step(dt) {
       const landing = terrainAt(p.pos.x, p.pos.z, g2 + 0.55);
       const out = fallOutcome(drop, onWater ? 0 : landing.grade);
       p.pos.y = g2; p.vy = 0; p.airPeakY = null;
+      if (drop > 1.1 && !onWater) playSfx("land", Math.min(1.25, 0.45 + drop / 7));
       if (out.downed && !p.downed) {
         p.hp = 0; toast(`💥 ${Math.round(drop)}m 아래로 떨어졌다! 중상으로 행동불능…`, 4000);
         downPlayer();
@@ -163,6 +167,14 @@ export function step(dt) {
   } else { p.pos.y = ground; p.airPeakY = null; }
   resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
   if (p.pos.y < 0) p.pos.y = 0;
+  // 발걸음/말발굽: 실제 이동 거리 누적 (경공 대시·공중에서는 없음)
+  {
+    const moved = Math.hypot(totalDx, totalDz);
+    const groundedNow = p.vy === 0 &&
+      p.pos.y <= groundHeight(p.pos.x, p.pos.z, p.pos.y) + 0.06;
+    updateFootsteps(moved, moved / dt, S.horse.mounted,
+      groundedNow && !dashing && !p.downed);
+  }
 
   if (p.meditating && !p.downed) { // 운기조식: 체력 회복 + 지정 무공 수련
     p.hp = Math.min(effMaxHp(), p.hp + 3.5 * dt);
@@ -414,6 +426,7 @@ export function step(dt) {
         moveNpcToward(n, p.pos.x, p.pos.z, speed, dt);
       } else if (n.attackCd <= 0 && !p.downed) {
         n.attackCd = 1.1; n.swingT = 0.3;
+        playSfx("swing", 0.7);
         if (!n.provokedByPlayer && !(S.duel && S.duel.opponent === n)) n.aggressor = true; // 먼저 공격한 자
         hurtPlayer(dmg);
       }
@@ -466,7 +479,11 @@ export function step(dt) {
         S.revenge.warned = true;
         toast("🗞 소문: 원한 맺힌 집안의 형제가 내일쯤 닿는다고 한다…", 4200);
       }
-      if (S.gameMin >= S.revenge.dueGameMin) {
+      if (S.gameMin >= S.revenge.dueGameMin && insideRoadsideInn()) {
+        // 객잔 안에서는 습격이 없다: 복수자는 밖에서 기다리다 물러난다
+        S.revenge.dueGameMin = S.gameMin + 120;
+        toast("🏮 복수자가 객잔 안으로는 들어오지 못하고 밖에서 기다리다 물러났다…", 4200);
+      } else if (S.gameMin >= S.revenge.dueGameMin) {
         const decision = revengeDueDecision();
         if (decision.action === "prepare_revenge" && (S.revenge.prepared || 0) < 2) {
           // 상대가 너무 강하면 지금 덤비지 않고 더 준비해 온다 (동료까지 데려온다)

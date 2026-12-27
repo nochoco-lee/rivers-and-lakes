@@ -3,9 +3,12 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271421";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271421";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271421";
+import { S } from "./state.js?v=202612271447";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271447";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271447";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271447";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271447";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271447";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -69,6 +72,33 @@ export function validateGameSave(data) {
         }
       if (m.focus !== undefined && m.focus !== null && typeof m.focus !== "string")
         errors.push("martial.focus가 올바르지 않다");
+    }
+  }
+  if (data.affiliation !== undefined) {
+    if (!isObj(data.affiliation)) errors.push("affiliation이 객체가 아니다");
+    else {
+      const a = data.affiliation;
+      for (const k of ["originId", "sectId"])
+        if (a[k] !== undefined && a[k] !== null && typeof a[k] !== "string")
+          errors.push(`affiliation.${k}가 올바르지 않다`);
+      if (a.contribution !== undefined && (!isNum(a.contribution) || a.contribution < 0))
+        errors.push("affiliation.contribution이 올바르지 않다");
+      if (a.former !== undefined && !Array.isArray(a.former))
+        errors.push("affiliation.former가 배열이 아니다");
+    }
+  }
+  if (data.roadsideInns !== undefined && !isObj(data.roadsideInns))
+    errors.push("roadsideInns가 객체가 아니다");
+  if (data.roadsideErrand !== undefined && data.roadsideErrand !== null &&
+      !isObj(data.roadsideErrand))
+    errors.push("roadsideErrand가 객체가 아니다");
+  if (data.audio !== undefined) {
+    if (!isObj(data.audio)) errors.push("audio가 객체가 아니다");
+    else {
+      if (data.audio.muted !== undefined && typeof data.audio.muted !== "boolean")
+        errors.push("audio.muted가 불리언이 아니다");
+      if (data.audio.volume !== undefined && !isNum(data.audio.volume))
+        errors.push("audio.volume이 숫자가 아니다");
     }
   }
   return { ok: errors.length === 0, errors };
@@ -141,6 +171,10 @@ export function collectSaveData() {
     factionGrudges: clone(S.factionGrudges),
     inventory: clone(S.inventory || {}),
     martial: clone(S.martial || { learned: {}, focus: null, teacherCd: {} }),
+    affiliation: clone(S.affiliation || emptyAffiliation()),
+    roadsideInns: clone(S.roadsideInns || {}),
+    roadsideErrand: clone(S.roadsideErrand),
+    audio: getAudioSettings(), // 음소거·볼륨 (구버전 세이브에는 없음)
   };
 }
 
@@ -189,6 +223,16 @@ export function applySaveData(data) {
   // 무공 성장: 구버전은 빈 상태, 모르는 무공은 걸러 내고 수치를 다시 반영한다
   S.martial = sanitizeMartial(data.martial, martialArtDefs().map((a) => a.id));
   refreshMartialStats();
+  // 문파 소속·출신: 구버전은 무소속, 모르는 문파·출신은 걸러 낸다
+  S.affiliation = sanitizeAffiliation(data.affiliation, {
+    sectIds: sectDefs().map((x) => x.id),
+    originIds: originDefs().map((x) => x.id),
+  });
+  // 길가 객잔 기록·진행 의뢰: 구버전은 빈 상태, 깨진 기록은 걸러 낸다
+  S.roadsideInns = sanitizeRoadsideInns(data.roadsideInns);
+  S.roadsideErrand = sanitizeRoadsideErrand(data.roadsideErrand);
+  // 소리 설정: 구버전 세이브면 지금 설정을 유지하고, 있으면 정리해 적용한다
+  if (data.audio !== undefined) setAudioSettings(data.audio);
   S.duel = null;
   S.locationId = data.locationId;
   return {

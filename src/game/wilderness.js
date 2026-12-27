@@ -1,21 +1,22 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271421";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271421";
-import { M, S, checkTitleChange } from "./state.js?v=202612271421";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271421";
-import { texturedMat } from "./textures.js?v=202612271421";
-import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271421";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271421";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271421";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271421";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271421";
-import { toast, updateHud } from "./ui.js?v=202612271421";
-import { addLedger } from "./systems.js?v=202612271421";
-import { showMenu } from "./actions.js?v=202612271421";
-import { spawnQuestEntities } from "./quests.js?v=202612271421";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271421";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271421";
+import { clampStanding } from "./rules.js?v=202612271447";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271447";
+import { M, S, checkTitleChange } from "./state.js?v=202612271447";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271447";
+import { texturedMat } from "./textures.js?v=202612271447";
+import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271447";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271447";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271447";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271447";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271447";
+import { toast, updateHud } from "./ui.js?v=202612271447";
+import { addLedger } from "./systems.js?v=202612271447";
+import { showMenu } from "./actions.js?v=202612271447";
+import { spawnQuestEntities } from "./quests.js?v=202612271447";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271447";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271447";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612271447";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -114,11 +115,18 @@ export function buildWildChunk(cx, cz, ctx = null) {
     inst.instanceMatrix.needsUpdate = true;
     group.add(inst);
   }
+  // 길가 객잔/폐사찰 자리 결정 (독립 해시 스트림이라 소품 배치와 무관하게
+  // 같은 청크는 같은 건물이다. docs/roadside-inn.md)
+  const siteKind = roadsideSiteKind(hashRand(cx, cz, 99)(), info.terrain, nearHub);
+  const siteSize = siteKind === "inn" ? ROADSIDE_INN_SIZE : ROADSIDE_SHRINE_SIZE;
+  const siteX = lx - 10, siteZ = lz;
   // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
   const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
   for (let i = 0; i < props; i++) {
     const x = lx + (rand() - 0.5) * (CHUNK - 4), z = lz + (rand() - 0.5) * (CHUNK - 4), r = rand();
     if (insideHubArea(x, z)) continue; // 거점 씬 건물과 겹치는 자리에는 심지 않는다
+    if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1.2 &&
+        Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
     if (info.terrain === "mountain" && r < 0.3) {
       const s2 = 4 + rand() * 6;
       const peak = new THREE.Mesh(new THREE.ConeGeometry(s2, s2 * 1.9, 8), mat(0x84848e));
@@ -138,9 +146,18 @@ export function buildWildChunk(cx, cz, ctx = null) {
     else if (r < 0.85) rockAt(x, z, gy, 0.8 + rand() * 0.9);
     else lanternAt(x, z, gy);
   }
-  // 길가 객잔/폐사찰 (탐색 포인트, 드물게)
-  if (!nearHub && rand() < 0.06 && info.terrain !== "desert" && info.terrain !== "snow")
-    building(lx - 10, lz, 7, 5, 3.2, gy, 0xe8dcc0, 0x4a4a55, rand() < 0.5 ? "길가 객잔" : "폐사찰");
+  // 길가 객잔/폐사찰 (탐색 포인트, 드물게). 객잔은 주인·점소이가 상주하는
+  // 정보·의뢰 거점이다 (roadside-inn.js). 서라운드(visualOnly)에서는 건물만
+  // 미리 보이고 부지 등록은 야외 청크에서만 한다.
+  if (siteKind === "inn") {
+    building(siteX, siteZ, ROADSIDE_INN_SIZE.w, ROADSIDE_INN_SIZE.d,
+      ROADSIDE_INN_SIZE.h, gy, 0xe8dcc0, 0x4a4a55, "길가 객잔");
+    if (!ctx) registerRoadsideInn(cx, cz, siteX, siteZ,
+      siteX + originX, siteZ + originZ);
+  } else if (siteKind === "shrine") {
+    building(siteX, siteZ, ROADSIDE_SHRINE_SIZE.w, ROADSIDE_SHRINE_SIZE.d,
+      ROADSIDE_SHRINE_SIZE.h, gy, 0xd8c8b0, 0x7a4a3a, "폐사찰");
+  }
   const myColliders = colliders.splice(collBefore); // 청크 언로드 시 함께 제거
   const myPlatforms = platforms.splice(platBefore);
   M.chunkGroup = savedChunk;
@@ -229,7 +246,10 @@ export function updateWildChunks() { // 플레이어 주변 청크만 로드, �
     if (wanted.has(key)) continue;
     disposeChunk(ch.group);
     wildChunks.delete(key);
+    const [ccx, ccz] = key.split(",").map(Number);
+    unregisterRoadsideInnChunk(ccx, ccz); // 객잔 부지·상주 NPC도 시야 밖에서 정리
   }
+  updateRoadsideInns(); // 가까워진 객잔에 주인·점소이를 세운다
   // 충돌/플랫폼은 살아 있는 청크 것만
   colliders.length = 0; platforms.length = 0;
   for (const ch of wildChunks.values()) {
@@ -490,7 +510,7 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   if (M.chunkGroup) { saveChunkState(); disposeChunk(M.chunkGroup); }
   disposeSurroundings(); // 야외 청크가 같은 월드 좌표·해시로 같은 풍경을 이어받는다
   clearTerrain();
-  S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
+  S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; clearRoadsideInns();
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId, worldX, worldZ, worldX0: hub.x, worldZ0: hub.z,
@@ -516,7 +536,7 @@ export function restoreWilderness(saved) { // 세이브 이어하기: 야외 한
   if (M.chunkGroup) disposeChunk(M.chunkGroup);
   disposeSurroundings();
   clearTerrain();
-  S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
+  S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; clearRoadsideInns();
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId: saved.originId ?? S.locationId,

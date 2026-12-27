@@ -156,7 +156,7 @@
   .mapBtn:disabled { background:rgba(90,90,90,.7); color:#ccc; cursor:default; }
   .mapBtn.ghost { background:rgba(20,16,10,.8); color:#ffe9b8; }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612271421"></script>
+<script src="src/game/vendor/three.min.js?v=202612271447"></script>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -173,11 +173,13 @@
   <span class="chip" title="금화">💰 <span id="gold">0</span></span>
   <span class="chip" title="평판">🏮 <span id="standing">15</span></span>
   <span class="chip" title="신용">🤝 <span id="credit">20</span></span>
+  <button class="chip" id="btnMute" title="소리 켜기/끄기 (N)">🔊</button>
   <button class="chip" id="btnBag" title="소지품 (I)">🎒</button>
   <button class="chip" id="btnDetail" title="상세 정보">☰</button>
 </div>
 <div id="detailPanel">
   <div id="zoneLine">📍 <span id="zone">객잔 마당</span></div>
+  <div id="sectLine">🏯 무소속 낭인</div>
   <div id="ledgerLine">은원 장부: 은혜 0 · 원한 0</div>
   <div>소문 아는 이 <span id="rumorCount">0</span>명 <span id="disguiseState"></span></div>
   <div id="statusLine" style="color:#a8d8a8"></div>
@@ -186,6 +188,10 @@
   </div>
   <div id="martialPanel" style="margin-top:7px;border-top:1px solid rgba(245,234,210,.25);padding-top:7px"><b>🥋 무공</b> <span style="color:#d8c9a8">(운기·실전·경공으로 수련)</span>
     <div id="martialList"></div>
+  </div>
+  <div id="audioPanel" style="display:flex;gap:6px;align-items:center;margin-top:7px">소리
+    <input type="range" id="audioVolume" min="0" max="100" value="80" style="flex:1">
+    <span style="color:#d8c9a8">🔊/N 음소거</span>
   </div>
   <div id="speedPanel">배속
     <button class="speedBtn" data-scale="1">1x</button>
@@ -202,8 +208,9 @@
   </div>
   <div id="help">
     <b>조작</b> WASD 이동 · 드래그 시점 · Space 경공 대시 · Shift 도약<br>
-    F/클릭 공격 · E 상호작용 · Q 위장 · R 운기(수련) · M 지도 · I 소지품<br>
+    F/클릭 공격 · E 상호작용 · Q 위장 · R 운기(수련) · M 지도 · I 소지품 · N 소리<br>
     무공은 비급·스승·기연으로 익히고 운기·실전·경공으로 경지를 올린다.<br>
+    문파 본거지에서 입문하고, 문파 의뢰 공헌으로 지위를 올린다.<br>
     하루는 실제 4시간(6배속). 지도는 위치 확인용, 이동은 직접 걸어서.<br>
     거점 경계를 나가면 야외 길이 이어지고, 역참에서 말을 빌리면 빠르다.
   </div>
@@ -239,7 +246,7 @@
 <div id="startOverlay">
   <h1>江湖行 강호행</h1>
   <p>강호에 첫발을 내딛는다. 어떤 소속으로 시작하겠는가?<br>
-  소속이 초기 평판과 시작 위치, 세상이 너를 대하는 방식을 정한다.</p>
+  진영을 고른 뒤 출신(문파·집단·시작 지점)을 고른다. 출신이 초기 소속·평판·시작 위치를 정하고 세이브에 남는다.</p>
   <button class="factionBtn" id="btnContinue" style="display:none">이어하기<small id="continueInfo"></small></button>
   <div style="display:flex;gap:8px;justify-content:center;margin:6px 0">
     <button class="speedBtn" id="btnExportSaveStart">세이브 파일 내보내기</button>
@@ -247,11 +254,9 @@
   </div>
   <p style="font-size:12.5px;color:#d8c9a8">진행은 이 브라우저에 자동 저장된다. 다른 PC·폰에서 이어하려면 세이브 파일을 내보내 그쪽에서 가져오면 된다.</p>
   <input type="file" id="saveFileInput" accept=".json,application/json" style="display:none">
-  <p id="newGameNote" style="display:none;font-size:12.5px;color:#d8c9a8">아래 소속을 고르면 새 게임으로 시작해 기존 세이브를 덮어쓴다. 진행은 자동 저장된다.</p>
-  <button class="factionBtn" data-faction="jeongpa">정파 제자 (화산파)<small>평판 +30 · 소협으로 화산 정상에서 시작. 산을 내려와야 강호에 닿는다. 악행 방관 시 평판이 깎인다.</small></button>
-  <button class="factionBtn" data-faction="sapa">사파 (흑도 뒷골목)<small>신용 40 · 개봉 뒷골목에서 시작. 자유롭지만, 악행이 쌓이면 정파가 주목한다.</small></button>
-  <button class="factionBtn" data-faction="magyo">마교 (천마신교 본산)<small>평판 -20 · 서역 본산에서 시작. 강자는 빼앗아 오른다. 중원은 너를 두려워한다.</small></button>
-  <button class="factionBtn" data-faction="nangin">낭인 (독자 노선)<small>평판 +15 · 신용 20 · 객잔 마을에서 시작. 규율도 보호도 없다. 길은 스스로 연다.</small></button>
+  <p id="newGameNote" style="display:none;font-size:12.5px;color:#d8c9a8">아래에서 새 게임을 시작하면 기존 세이브를 덮어쓴다. 진행은 자동 저장된다.</p>
+  <div id="factionBtns" style="display:flex;flex-direction:column;gap:10px;align-items:center"></div>
+  <div id="originBtns" style="display:none;flex-direction:column;gap:8px;align-items:center;max-height:52vh;overflow-y:auto;padding:2px"></div>
 </div>
 
 <div id="touch">
@@ -265,6 +270,6 @@
   <div class="tbtn" id="btnMap">지도</div>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612271421"></script>
+<script type="module" src="src/game/main.js?v=202612271447"></script>
 </body>
 </html>

@@ -6,11 +6,12 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs } from "./data.js?v=202612271421";
-import { S, effMaxHp } from "./state.js?v=202612271421";
-import { inferNpcJob } from "./rules.js?v=202612271421";
-import { toast } from "./ui.js?v=202612271421";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612271421";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs } from "./data.js?v=202612271447";
+import { S, effMaxHp } from "./state.js?v=202612271447";
+import { inferNpcJob } from "./rules.js?v=202612271447";
+import { toast } from "./ui.js?v=202612271447";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612271447";
+import { affiliation, currentRank, isSectContact, sectHere, sectPerks } from "./sects.js?v=202612271447";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -91,7 +92,7 @@ export function gainMartialXp(state, artId, amount, source) {
 export function trainsByMethod(art, method) {
   switch (method) {
     case "combat": return art.kind === "sword" || art.kind === "palm" ||
-      art.kind === "staff" || art.kind === "demon";
+      art.kind === "staff" || art.kind === "demon" || art.kind === "hidden";
     case "dash": return art.kind === "lightness";
     default: return true;
   }
@@ -123,10 +124,12 @@ export function teacherArtsForNpc(npc, arts, ctx = {}) {
   const neutralCommon = common("neutral");
   const dedup = (list) => [...new Map(list.map((a) => [a.id, a])).values()];
   if (job === "master") return [...arts];
-  if (ctx.hubId && npc.role === "martial") {
-    const sectArts = arts.filter((a) => a.tier === "sect" && a.sect === ctx.hubId);
-    if (sectArts.length) return dedup([...basic, ...common("jeongpa"),
-      ...neutralCommon, ...sectArts]);
+  // 문파 대표 무공은 그 문파 본거지의 접선 창구만 전수한다 (코어 미러)
+  if ((ctx.hubId || ctx.sectId) && (npc.role === "martial" || ctx.isSectContact)) {
+    const sectArts = arts.filter((a) => a.tier === "sect" &&
+      (a.sect === ctx.sectId || a.sect === ctx.hubId));
+    if (sectArts.length) return dedup([...basic,
+      ...common(ctx.sectFaction || "jeongpa"), ...neutralCommon, ...sectArts]);
   }
   if (job === "ally_master")
     return dedup([...basic, ...common("jeongpa"), ...neutralCommon]);
@@ -147,13 +150,14 @@ export function teacherArtsForNpc(npc, arts, ctx = {}) {
       (a.kind === "sword" || a.kind === "lightness"))]);
   return [];
 }
-export function teachCost(art, playerFaction, alreadyLearned, stage = 1) {
+export function teachCost(art, playerFaction, alreadyLearned, stage = 1, opts = {}) {
   if (opposingFactions(playerFaction, art.faction)) return null;
   const difficulty = art.balance?.learnDifficulty ?? 3;
-  if (alreadyLearned) return 25 * stage;
+  const discount = Math.min(0.9, Math.max(0, opts.discount || 0));
+  if (alreadyLearned) return Math.round(25 * stage * (1 - discount));
   const base = art.faction === playerFaction ? 60
     : art.faction === "neutral" || playerFaction === "nangin" ? 80 : 120;
-  return Math.round(base * (0.5 + difficulty * 0.25));
+  return Math.round(base * (0.5 + difficulty * 0.25) * (1 - discount));
 }
 export function sanitizeMartial(raw, validIds) {
   const out = emptyMartial();
@@ -327,25 +331,43 @@ export function learnFromFortuneMaster(seedText) {
 }
 
 // ---------- 스승 전수 메뉴 재료 (actions.js가 메뉴로 만든다) ----------
-export function teacherContextHere() {
+export function teacherContextHere(npc) {
   const loc = WORLD_LOCATIONS.find((l) => l.id === S.locationId);
-  return S.wilderness ? { hubKind: "village", hubFaction: "neutral" }
-    : { hubId: S.locationId, hubKind: loc?.kind, hubFaction: loc?.faction };
+  if (S.wilderness) return { hubKind: "village", hubFaction: "neutral" };
+  const sect = sectHere();
+  const info = npc ? { role: npc.role,
+    job: npc.job || inferNpcJob(npc.name, npc.role), name: npc.name } : null;
+  return { hubId: S.locationId, hubKind: loc?.kind, hubFaction: loc?.faction,
+    sectId: sect?.id, sectFaction: sect?.faction,
+    isSectContact: !!(sect && info && isSectContact(sect, info)) };
 }
 export function teacherArtsHere(npc) {
   if (!npc) return [];
   return teacherArtsForNpc(
     { id: npc.id, name: npc.name, job: npc.job || inferNpcJob(npc.name, npc.role),
       role: npc.role },
-    martialArtDefs(), teacherContextHere());
+    martialArtDefs(), teacherContextHere(npc));
 }
 /** 스승 메뉴 옵션 목록 [{label, fn}]. 전수/지도 실행까지 포함한다. */
 export function teacherMenuOptions(npc) {
   const p = S.player, opts = [];
+  const sect = sectHere();
+  const isMember = !!sect && affiliation().sectId === sect.id;
+  const perks = isMember ? sectPerks(currentRank()) : null;
   for (const art of teacherArtsHere(npc)) {
     const entry = learnedEntry(art.id);
     const stage = entry ? stageOf(entry.xp) : 1;
-    const cost = teachCost(art, S.faction, !!entry, stage);
+    // 문파 대표 무공은 본문 정식제자(rank 1+)부터 전수한다 (지위 해금).
+    // 비급으로 익히는 길은 그대로 열려 있다.
+    if (art.tier === "sect" && !entry &&
+        !(isMember && perks.canLearnRepresentative)) {
+      opts.push({ label: `${art.icon} ${art.name} — ${sect ? sect.name : "문파"} 정식제자부터 전수한다`,
+        fn: () => toast(`${npc.name}: “${art.name}은(는) 본문 정식제자에게만 전하네. ` +
+          `${isMember ? "공헌을 쌓아 지위를 올리게" : "입문부터 하게"}.”`, 4200) });
+      continue;
+    }
+    const cost = teachCost(art, S.faction, !!entry, stage,
+      { discount: perks ? perks.teachDiscount : 0 });
     if (cost === null) {
       opts.push({ label: `${art.icon} ${art.name} — 원수 진영이라 가르쳐 주지 않는다`,
         fn: () => toast(`${npc.name}: “${art.name}은(는) 네놈 진영에 전할 수 없다.”`, 3600) });

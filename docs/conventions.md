@@ -121,6 +121,12 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     설계 `docs/npc-behavior.md`)
   - `schedule.js` NPC 시간대 일과·상점 영업 시간 (규칙은 코어
     `src/core/schedule.ts` 미러, 설계 `docs/npc-schedule.md`)
+  - `sects.js` 문파 입문·공헌·승급·이탈 + 시작 출신 선택 (규칙은 코어
+    `src/core/sects.ts` 미러, 정의는 `data/sects.json`,
+    설계 `docs/sects-and-affiliation.md`)
+  - `audio.js` 절차 생성 소리 (환경음 믹스·효과음 스펙은 코어
+    `src/core/audio.ts` 미러, WebAudio 합성은 게임 레이어 전용,
+    설계 `docs/audio.md`. 컨텍스트는 첫 사용자 입력 뒤에만 만든다)
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
   - 모듈 간 공유는 명시적 import/export로만 한다. 전역 변수 새로 만들지 않는다.
@@ -149,7 +155,12 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   `node tools/embed-martial.mjs`로 내장 폴백을 동기화한다. 경지·수련·
   스승 규칙은 코어 `src/core/martial.ts`와 게임 미러를 함께 고친다.
   비급 아이템(`manual_*`)은 items.json에 있고 무공의 `manualItem`과
-  서로를 가리킨다.
+  서로를 가리킨다. 문파 대표 무공의 `sect`는 문파 id다 (당가처럼
+  본거지 거점 id와 다를 수 있다).
+- 문파·출신 정의는 `data/sects.json`에 둔다. 고치면
+  `node tools/embed-sects.mjs`로 내장 폴백을 동기화한다. 입문 자격·
+  공헌·지위·이탈 규칙은 코어 `src/core/sects.ts`와 게임 미러를 함께
+  고친다.
 
 ## 캐시 무효화
 - Pages 배포 후 브라우저 캐시로 옛 모듈이 남는 문제가 있었다(2026-12-27). 배포할 때마다 index.html의 스크립트와 src/game/*.js의 import 경로에 붙은 `?v=YYYYMMDDHHMM` 버전을 일괄 갱신한다.

@@ -1,16 +1,18 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271421";
-import { $ } from "./dom.js?v=202612271421";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271421";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271421";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271421";
-import { camYaw } from "./input.js?v=202612271421";
-import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271421";
-import { inventoryEntries } from "./economy.js?v=202612271421";
-import { bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271421";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612271421";
-import { cityQuestHudLine } from "./quests.js?v=202612271421";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271447";
+import { $ } from "./dom.js?v=202612271447";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271447";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271447";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271447";
+import { camYaw } from "./input.js?v=202612271447";
+import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271447";
+import { inventoryEntries } from "./economy.js?v=202612271447";
+import { bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271447";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612271447";
+import { cityQuestHudLine } from "./quests.js?v=202612271447";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271447";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271447";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -194,9 +196,26 @@ export function updateHud() {
       if (btn && panel && btn.addEventListener)
         btn.addEventListener("click", () => panel.classList.toggle("open"));
     }
+    const muteBtn = $("btnMute");
+    if (muteBtn && muteBtn.addEventListener)
+      muteBtn.addEventListener("click", () => {
+        unlockAudio();
+        toast(toggleMute() ? "🔇 소리를 껐다 (N)" : "🔊 소리를 켰다 (N)", 1600);
+      });
+    const vol = $("audioVolume");
+    if (vol && vol.addEventListener)
+      vol.addEventListener("input", () => { unlockAudio(); setVolume(Number(vol.value) / 100); });
   }
   updateInventoryPanel();
   updateMartialPanel();
+  const muteBtn = $("btnMute"); // 음소거 상태 표시 동기화
+  if (muteBtn) {
+    const label = getAudioSettings().muted ? "🔇" : "🔊";
+    if (muteBtn.textContent !== label) muteBtn.textContent = label;
+  }
+  const vol = $("audioVolume");
+  if (vol && document.activeElement !== vol)
+    vol.value = String(Math.round(getAudioSettings().volume * 100));
   const alertChip = $("alertChip"); // 문파 경계 단계는 상시 칩으로만 알린다
   if (alertChip) {
     const stage = (!S.wilderness && S.sectAlert) ? S.sectAlert.stage : 0;
@@ -207,7 +226,12 @@ export function updateHud() {
   $("hpNum").textContent = `${Math.ceil(p.hp)}/${effMaxHp()}`;
   $("hpFill").style.width = Math.max(0, p.hp / effMaxHp() * 100) + "%";
   $("enFill").style.width = Math.max(0, Math.min(100, p.energy / (p.maxEnergy || 100) * 100)) + "%";
-  $("titleLine").textContent = `${FACTION_START[S.faction].name} · ${titleFor(p.standing)}`;
+  const _sect = currentSect();
+  $("titleLine").textContent = _sect
+    ? `${_sect.name} ${rankName(_sect.faction, S.affiliation.contribution)} · ${titleFor(p.standing)}`
+    : `${FACTION_START[S.faction].name} · ${titleFor(p.standing)}`;
+  const sectLine = $("sectLine");
+  if (sectLine) sectLine.textContent = `🏯 ${affiliationLine()}`;
   $("standing").textContent = Math.round(p.standing);
   $("credit").textContent = Math.round(p.credit);
   const gr = S.ledger.filter((e) => e.kind === "gratitude" && !e.settled).length;

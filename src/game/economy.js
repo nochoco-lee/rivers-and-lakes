@@ -4,11 +4,12 @@
 // 상점 NPC 매칭은 직업(job, 없으면 이름 추정)+이름 키워드로 한다:
 // 약방 주인→약방, 전당포 주인→전당포, 행상인→잡화점 등. 기존 시설
 // 서비스(치료/벼리기/식사)는 actions.js에 그대로 있고, 여기는 물건 거래다.
-import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs } from "./data.js?v=202612271421";
-import { S } from "./state.js?v=202612271421";
-import { inAlley, inferNpcJob } from "./rules.js?v=202612271421";
-import { toast } from "./ui.js?v=202612271421";
-import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612271421";
+import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612271447";
+import { S } from "./state.js?v=202612271447";
+import { inAlley, inferNpcJob } from "./rules.js?v=202612271447";
+import { toast } from "./ui.js?v=202612271447";
+import { playSfx } from "./audio.js?v=202612271447";
+import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612271447";
 
 export const ITEM_CATEGORIES = ["food", "medicine", "weapon", "misc", "manual"];
 export const SHOP_KINDS = ["general", "pharmacy", "smithy", "inn",
@@ -73,6 +74,7 @@ export function buyPrice(item, ctx) {
   if (ctx.shop === "blackmarket") factor *= 1.25;
   else if (ctx.shop === "pawn") factor *= 0.95;
   else if (item.shops[0] === ctx.shop) factor *= 0.9;
+  factor *= 1 - Math.min(0.3, Math.max(0, ctx.discount || 0)); // 문파 지위 할인
   return Math.max(1, Math.round(item.price * factor));
 }
 export function sellPrice(item, ctx) {
@@ -156,7 +158,15 @@ export function shopContextForNpc(n) {
   const loc = WORLD_LOCATIONS.find((l) => l.id === S.locationId);
   // 영업 시간 + 주인 근무 시간이 맞아야 거래할 수 있다 (schedule.js)
   const open = canTradeAt(npcScheduleInfo(n), shop, S.gameMin);
-  return { shop, hubKind: S.wilderness ? "village" : (loc ? loc.kind : "village"),
+  // 문파 본거지 상점은 지위 따라 할인 (sects.js sectPerks.shopDiscount 미러 수치)
+  const aff = S.affiliation;
+  const homeSect = !S.wilderness && aff && aff.sectId
+    ? sectDefs().find((x) => x.id === aff.sectId && x.homeHubId === S.locationId) : null;
+  const rank = !homeSect ? 0
+    : aff.contribution >= 200 ? 3 : aff.contribution >= 90 ? 2
+    : aff.contribution >= 30 ? 1 : 0;
+  const discount = [0, 0.1, 0.2, 0.3][rank];
+  return { shop, discount, hubKind: S.wilderness ? "village" : (loc ? loc.kind : "village"),
     open, hoursLabel: shopHoursLabel(shop),
     shopOpen: shopOpenAt(shop, S.gameMin) };
 }
@@ -192,6 +202,7 @@ export function buyFromShop(npc, itemId) {
     return false;
   }
   S.inventory = res.inventory; p.gold = res.gold;
+  playSfx("coin");
   toast(`${item.icon} ${item.name}을(를) ${res.price}냥에 샀다 (소지 ${itemCount(S.inventory, item.id)}개, 금화 ${p.gold}냥)`, 3000);
   return true;
 }
@@ -209,6 +220,7 @@ export function sellToShop(npc, itemId) {
     return false;
   }
   S.inventory = res.inventory; p.gold = res.gold;
+  playSfx("coin");
   toast(`${item.icon} ${item.name}을(를) ${res.price}냥에 팔았다 (금화 ${p.gold}냥)`, 3000);
   return true;
 }

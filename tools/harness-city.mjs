@@ -59,6 +59,54 @@ globalThis.document = {
   addEventListener() {},
 };
 globalThis.window = globalThis;
+
+// --- WebAudio 스텁: 노드 생성/시작 횟수만 기록한다 (실제 소리는 없음) ---
+const audioStub = { contexts: 0, oscillators: 0, sources: 0, gains: 0, started: 0 };
+globalThis.__audioStub = audioStub;
+class FakeParam {
+  constructor(v = 0) { this.value = v; }
+  setValueAtTime(v) { this.value = v; }
+  linearRampToValueAtTime(v) { this.value = v; }
+  exponentialRampToValueAtTime(v) { this.value = v; }
+  setTargetAtTime(v) { this.value = v; }
+}
+class FakeNode { connect() {} }
+globalThis.AudioContext = class {
+  constructor() {
+    audioStub.contexts++;
+    this.sampleRate = 44100; this.currentTime = 0; this.state = "running";
+    this.destination = new FakeNode();
+  }
+  createGain() { audioStub.gains++; const n = new FakeNode(); n.gain = new FakeParam(1); return n; }
+  createOscillator() {
+    audioStub.oscillators++;
+    const n = new FakeNode();
+    n.type = "sine"; n.frequency = new FakeParam(440); n.onended = null;
+    n.start = () => { audioStub.started++; }; n.stop = () => {};
+    return n;
+  }
+  createBufferSource() {
+    audioStub.sources++;
+    const n = new FakeNode();
+    n.buffer = null; n.loop = false; n.playbackRate = new FakeParam(1); n.onended = null;
+    n.start = () => { audioStub.started++; }; n.stop = () => {};
+    return n;
+  }
+  createBiquadFilter() {
+    const n = new FakeNode();
+    n.type = "lowpass"; n.frequency = new FakeParam(350); n.Q = new FakeParam(1);
+    return n;
+  }
+  createDynamicsCompressor() {
+    const n = new FakeNode();
+    n.threshold = new FakeParam(0); n.ratio = new FakeParam(1);
+    n.attack = new FakeParam(0); n.release = new FakeParam(0);
+    return n;
+  }
+  createBuffer(ch, len) { return { getChannelData: () => new Float32Array(len) }; }
+  async resume() { this.state = "running"; }
+  async suspend() { this.state = "suspended"; }
+};
 globalThis.innerWidth = 800; globalThis.innerHeight = 600;
 globalThis.devicePixelRatio = 1;
 globalThis.addEventListener = () => {};
@@ -92,14 +140,15 @@ await tick(); await tick(); // 에셋/레이아웃 fetch 반영 대기
 const { S, M } = await import(`../src/game/state.js${q}`);
 const { loadLocation, updateHubLod, updateOccluders } = await import(`../src/game/hub-chunk.js${q}`);
 const { step } = await import(`../src/game/sim.js${q}`);
-const { tryInteract, tryAttack, tryDash, tryLeap, useInventoryItem } = await import(`../src/game/actions.js${q}`);
+const { tryInteract, tryAttack, tryDash, tryLeap, useInventoryItem, buyMeal, completeQuest } = await import(`../src/game/actions.js${q}`);
 const quests = await import(`../src/game/quests.js${q}`);
 const { resolveColliders, colliders, addRamp, terrainAt, groundHeight } =
   await import(`../src/game/physics.js${q}`);
 const { keys } = await import(`../src/game/input.js${q}`);
-const { WORLD_LOCATIONS, hubArrivalRadius, hubLayoutOf, hubPreviewRadius, questTemplates } =
+const { WORLD_LOCATIONS, hubArrivalRadius, hubLayoutOf, hubPreviewRadius, questTemplates,
+  GEOGRAPHY, terrainAtWorld, worldFromLonLat } =
   await import(`../src/game/data.js${q}`);
-const { buildHubPreview, enterWilderness, surroundInfo } =
+const { buildHubPreview, enterWilderness, surroundInfo, updateWildChunks, hashRand, CHUNK } =
   await import(`../src/game/wilderness.js${q}`);
 const { locationById } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
@@ -120,6 +169,13 @@ const coreMartial = await import("../src/core/martial.ts");
 const scheduleMod = await import(`../src/game/schedule.js${q}`);
 const coreSchedule = await import("../src/core/schedule.ts");
 const systemsMod = await import(`../src/game/systems.js${q}`);
+const sectsMod = await import(`../src/game/sects.js${q}`);
+const coreSects = await import("../src/core/sects.ts");
+const mainMod = await import(`../src/game/main.js${q}`);
+const roadsideMod = await import(`../src/game/roadside-inn.js${q}`);
+const coreRoadside = await import("../src/core/roadside-inn.ts");
+const audioMod = await import(`../src/game/audio.js${q}`);
+const coreAudio = await import("../src/core/audio.ts");
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -1275,6 +1331,143 @@ check("NPC 일과: 시간대별 인구 구성·통근·영업/의뢰 연동·세
     "로드 후에도 밤 일과 (귀가 상태)");
 });
 
+
+check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·이탈·세이브", () => {
+  // 코어/게임 패리티: 지위·혜택·입문 자격·공헌 환산·이탈 대가·정리
+  for (const c of [0, 10, 30, 90, 200, 999]) {
+    assert.equal(sectsMod.rankForContribution(c), coreSects.rankForContribution(c));
+    assert.deepEqual(sectsMod.sectPerks(sectsMod.rankForContribution(c)),
+      coreSects.sectPerks(coreSects.rankForContribution(c)));
+  }
+  const sects = sectsMod.sectDefs(), origins = sectsMod.originDefs();
+  assert.equal(sects.length, 15, `문파 ${sects.length}곳`);
+  assert.equal(origins.length, 19, `출신 ${origins.length}종`);
+  assert.deepEqual(
+    sectsMod.originsForFaction(origins, "jeongpa").map((o) => o.id),
+    coreSects.originsForFaction(origins, "jeongpa").map((o) => o.id));
+  const huashan = sects.find((x) => x.id === "huashan");
+  const eligCtx = { faction: "nangin", standing: 15, credit: 20, sectGrudge: 0 };
+  assert.deepEqual(
+    sectsMod.joinEligibility(sectsMod.emptyAffiliation(), huashan, eligCtx),
+    coreSects.joinEligibility(coreSects.emptyAffiliation(), huashan, eligCtx));
+  assert.equal(sectsMod.contributionForQuest(
+    { source: "sect", scope: "field", originHubId: "huashan" }, huashan),
+    coreSects.contributionForQuest(
+      { source: "sect", scope: "field", originHubId: "huashan" }, huashan));
+  assert.deepEqual(sectsMod.sanitizeAffiliation({ sectId: "ghost", contribution: 5 },
+    { sectIds: sects.map((x) => x.id) }),
+    coreSects.sanitizeAffiliation({ sectId: "ghost", contribution: 5 },
+      { sectIds: sects.map((x) => x.id) }));
+  // 시작 화면 2단계: 진영 4 → 정파 출신 10 (구파일방+당가), 장단점 표시
+  const factionBtns = elements.get("factionBtns");
+  assert.equal(factionBtns.children.length, 4, "진영 선택지 4");
+  factionBtns.children[0].click();
+  const originBtns = elements.get("originBtns");
+  assert.equal(originBtns.children.length, 11, "정파 출신 10 + 뒤로");
+  const originLabels = originBtns.children
+    .map((b) => b.children.map((c) => c.textContent).join(" ")).join(" | ");
+  assert.ok(originLabels.includes("사천당가") && originLabels.includes("장점:") &&
+    originLabels.includes("단점:"), `출신 장단점 표시: ${originLabels.slice(0, 80)}`);
+  // 당가 출신 시작: 성도, 독침 소지, 기본 보법, 소속 기록
+  assert.equal(mainMod.startNewGame("origin_dangga"), true);
+  assert.equal(S.faction, "jeongpa");
+  assert.equal(S.locationId, "chengdu");
+  assert.equal(S.affiliation.sectId, "dangga");
+  assert.equal(S.affiliation.originId, "origin_dangga");
+  assert.ok(S.inventory.poison_needle >= 2, "당가 시작 독침");
+  assert.ok(martialMod.learnedEntry("basic_step"), "시작 무공");
+  // 핵심제자(rank 2)면 본거지 상점 할인 + 치료 무료 혜택 수치
+  S.affiliation.contribution = 90;
+  const pharmacist = S.npcs.find((n) => n.name.includes("약재상"));
+  assert.ok(pharmacist, "성도 약재상 (당가 접선 창구)");
+  const shopCtx = economyMod.shopContextForNpc(pharmacist);
+  assert.equal(shopCtx.discount, 0.2, "지위 상점 할인");
+  assert.equal(sectsMod.perksHere().freeTreatment, true);
+  // 낭인으로 다시 시작해 화산에 입문한다
+  assert.equal(mainMod.startNewGame("origin_nangin_hangzhou"), true);
+  assert.equal(S.faction, "nangin");
+  assert.equal(S.affiliation.sectId, null);
+  assert.ok(S.player.gold >= 60, "낭인 시작 자금");
+  loadLocation("huashan", "travel");
+  S.gameMin = 600; S.sectGrudges = {};
+  const disciple = npc("huashan_npc1");
+  const talkMountain = (substr) => {
+    S.player.pos.set(disciple.pos.x + 1.2, disciple.pos.y, disciple.pos.z);
+    tryInteract();
+    clickMenuOption(substr);
+  };
+  // 입문 전에는 대표 무공 전수가 막힌다
+  talkMountain("무공 전수 청하기");
+  const gateLabels = elements.get("menuBtns").children
+    .map((b) => b.textContent).join(" | ");
+  assert.ok(gateLabels.includes("매화검법") && gateLabels.includes("정식제자부터"),
+    `대표 무공 지위 게이트: ${gateLabels.slice(0, 120)}`);
+  clickMenuOption("그만둔다");
+  talkMountain("화산파에 입문한다");
+  assert.equal(S.affiliation.sectId, "huashan", "입문");
+  assert.equal(S.faction, "jeongpa", "입문으로 진영 전환");
+  // 문파 의뢰 완료 → 공헌 + 승급 (기존 공헌 20 + 순찰 12 = 정식제자)
+  S.affiliation.contribution = 20;
+  S.player.gold = 1000;
+  const def = { id: "harness_sect_quest", templateId: "sect_patrol",
+    title: "문파 순찰 보고", source: "sect", scope: "hub",
+    originHubId: "huashan", giver: disciple.id, cooldownDays: 1,
+    reward: { gold: 40, standing: 6 },
+    stages: [{ type: "talk", target: disciple.id, hubId: "huashan",
+      text: "순찰 보고" }] };
+  S.cityQuests[def.id] = { questId: def.id, state: "active", stage: 0,
+    count: 0, opened: false, def, spawned: {} };
+  quests.questEvent("talk", disciple.id);
+  assert.equal(S.cityQuests[def.id].state, "done", "문파 의뢰 완료");
+  assert.equal(S.affiliation.contribution, 32, "공헌 +12");
+  assert.equal(sectsMod.currentRank(), 1, "정식제자 승급");
+  // 승급 후 대표 무공 전수 해금 + 전수 할인, 사문 식사 무료
+  const goldBefore = S.player.gold;
+  talkMountain("무공 전수 청하기");
+  clickMenuOption("화산 매화검법 전수받기");
+  assert.ok(martialMod.learnedEntry("huashan_plum_sword"), "매화검법 전수 해금");
+  assert.ok(goldBefore - S.player.gold <
+    martialMod.teachCost(martialMod.martialArtById("huashan_plum_sword"),
+      "jeongpa", false), "지위 전수 할인 적용");
+  const goldBeforeMeal = S.player.gold;
+  buyMeal("meal");
+  assert.equal(S.player.gold, goldBeforeMeal, "사문 식사 무료");
+  // 이탈: 확인 메뉴 → 낭인 + 원한 + 출신 기록 유지
+  talkMountain("화산파 떠나기");
+  clickMenuOption("떠난다");
+  assert.equal(S.affiliation.sectId, null, "이탈");
+  assert.equal(S.faction, "nangin");
+  assert.ok(S.sectGrudges.huashan > 0, "이탈 원한 기록");
+  assert.equal(S.affiliation.originId, "origin_nangin_hangzhou", "출신 기록 유지");
+  assert.equal(S.affiliation.former.length, 1);
+  // 세이브 왕복: 소속·출신·공헌 유지, 구버전은 무소속
+  S.affiliation = { originId: "origin_huashan", sectId: "huashan",
+    contribution: 45, joinedAtGameMin: 0, former: [] };
+  S.faction = "jeongpa";
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const savedAff = JSON.parse(JSON.stringify(S.affiliation));
+  S.affiliation = sectsMod.emptyAffiliation();
+  saveMod.applySaveData(saveMod.loadSaveData(fakeStorage));
+  assert.deepEqual(S.affiliation, savedAff, "세이브 왕복 소속 유지");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.affiliation;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  assert.deepEqual(saveMod.validateGameSave(oldSave),
+    coreSave.validateGameSave(oldSave), "구버전 검증 패리티");
+  saveMod.applySaveData(oldSave);
+  assert.equal(S.affiliation.sectId, null, "구버전은 무소속으로 이어진다");
+  // 상세 패널 소속 줄
+  uiMod.updateHud();
+  assert.ok(elements.get("sectLine").textContent.includes("무소속"),
+    `소속 표시: ${elements.get("sectLine").textContent}`);
+});
+
 check("세이브/이어하기: 자동 저장 왕복으로 세계가 세션을 넘어 기억된다", () => {
   const store = new Map();
   const fakeStorage = {
@@ -1346,6 +1539,287 @@ check("세이브 파일: 내보내기/가져오기 왕복으로 다른 기기에
   assert.equal(saveMod.importSaveText("not json", fakeStorage).ok, false);
   assert.equal(saveMod.importSaveText(JSON.stringify({ schemaVersion: 99 }), fakeStorage).ok, false);
   assert.equal(saveMod.loadSaveData(fakeStorage).player.gold, 555);
+});
+
+check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·건물 규모·세이브", () => {
+  // 코어/게임 패리티: 상수·추첨·이름·숙박·의뢰·정보·정리·배율 계획
+  assert.deepEqual(roadsideMod.ROADSIDE_INN_SIZE, { ...coreRoadside.ROADSIDE_INN_SIZE });
+  assert.deepEqual(roadsideMod.ROADSIDE_INN_PRICES, { ...coreRoadside.ROADSIDE_INN_PRICES });
+  assert.deepEqual(roadsideMod.BUILDING_SCALE_PLAN, coreRoadside.BUILDING_SCALE_PLAN);
+  assert.deepEqual(roadsideMod.ROADSIDE_ERRANDS, coreRoadside.ROADSIDE_ERRANDS);
+  for (const roll of [0.01, 0.045, 0.5])
+    for (const terrain of ["plain", "mountain", "desert", "snow"])
+      assert.equal(roadsideMod.roadsideSiteKind(roll, terrain, false),
+        coreRoadside.roadsideSiteKind(roll, terrain, false));
+  assert.deepEqual(roadsideMod.roadsideInnNames("roadside_inn_3_-4"),
+    coreRoadside.roadsideInnNames("roadside_inn_3_-4"));
+  for (const gm of [600, 20 * 60, 1440 + 120]) {
+    assert.deepEqual(roadsideMod.lodgingPlan(gm), coreRoadside.lodgingPlan(gm));
+    assert.deepEqual(roadsideMod.meditationRoomPlan(gm),
+      coreRoadside.meditationRoomPlan(gm));
+  }
+  assert.equal(roadsideMod.deferredRevengeDue(100, 200),
+    coreRoadside.deferredRevengeDue(100, 200));
+  assert.equal(roadsideMod.roadsideErrandKind("roadside_inn_1_2", 3, false),
+    coreRoadside.roadsideErrandKind("roadside_inn_1_2", 3, false));
+  assert.deepEqual(roadsideMod.sanitizeRoadsideInns({ roadside_inn_1_2: { rumorDay: 2 } }),
+    coreRoadside.sanitizeRoadsideInns({ roadside_inn_1_2: { rumorDay: 2 } }));
+  assert.deepEqual(roadsideMod.scaledBuildingSize(8, 6, 1.25),
+    coreRoadside.scaledBuildingSize(8, 6, 1.25));
+
+  // 건물 규모: 템플릿 도시(서안) 이름 있는 건물이 10m 폭으로 커졌다
+  loadLocation("xian", "travel");
+  assert.ok(S.openBuildings.some((b) => b.w === 10 && b.d === 7),
+    `템플릿 건물 규모 ${S.openBuildings.map((b) => `${b.w}x${b.d}`).join(",")}`);
+
+  // 객잔이 서는 청크를 결정적으로 찾는다 (거점 근처·사막·설원 제외)
+  let found = null;
+  for (let cx = -60; cx <= 60 && !found; cx++)
+    for (let cz = -60; cz <= 60 && !found; cz++) {
+      const wx = cx * CHUNK + CHUNK / 2, wz = cz * CHUNK + CHUNK / 2;
+      const nearHub = GEOGRAPHY.hubs.some((h) => {
+        const hw = worldFromLonLat(h.lon, h.lat);
+        return Math.hypot(hw.x - wx, hw.z - wz) < 60;
+      });
+      if (roadsideMod.roadsideSiteKind(hashRand(cx, cz, 99)(),
+          terrainAtWorld(wx, wz).terrain, nearHub) === "inn")
+        found = { cx, cz, wx: wx - 10, wz };
+    }
+  assert.ok(found, "길가 객잔 청크를 찾았다");
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin";
+  S.player.pos.set(0, 0, 132);
+  enterWilderness(0, 1);
+  // 객잔 앞으로 이동 (월드 좌표 직접 배치 + 청크 갱신)
+  S.wilderness.worldX = found.wx; S.wilderness.worldZ = found.wz + 9;
+  S.wilderness.travelMeters = 500;
+  S.player.pos.set(found.wx - S.wilderness.worldX0, 0,
+    found.wz + 9 - S.wilderness.worldZ0);
+  S.wilderness.chunkCx = null; S.wilderness.chunkCz = null;
+  updateWildChunks();
+  const summary = roadsideMod.roadsideInnSummary();
+  const siteInfo = summary.find((s) => s.id === roadsideMod.roadsideInnId(found.cx, found.cz));
+  assert.ok(siteInfo, `객잔 부지 등록 ${JSON.stringify(summary)}`);
+  assert.equal(siteInfo.staffCount, 3, "주인·점소이·길손 상주");
+  const site = S.roadsideSites.find((s) => s.id === siteInfo.id);
+  const owner = S.npcs.find((n) => n.roadsideInnId === site.id && n.roadsideRole === "owner");
+  const waiter = S.npcs.find((n) => n.roadsideInnId === site.id && n.roadsideRole === "waiter");
+  assert.equal(owner.job, "innkeeper");
+  assert.equal(waiter.job, "waiter");
+  assert.ok(owner.schedule && waiter.schedule, "일과 연동 앵커");
+  assert.equal(roadsideMod.insideRoadsideInn(), true, "안전 반경 안");
+  assert.equal(roadMod.maybeSpawnRoadEvent(), null, "객잔 안에서는 새 사건 없음");
+
+  // 낮: 앉아 식사 + 정보 거래 + 길 소문 + 간단 의뢰
+  S.gameMin = 1440 + 600; // 2일차 10:00
+  S.player.gold = 500; S.player.hp = 40; S.roadsideErrand = null;
+  S.roadsideInns = {}; S.revenge = null; S.accusation = null; S.traces = [];
+  const gold0 = S.player.gold, min0 = S.gameMin;
+  S.player.pos.set(owner.pos.x + 1.2, 0, owner.pos.z);
+  tryInteract();
+  clickMenuOption("자리에 앉아 식사");
+  assert.equal(S.player.gold, gold0 - 15, "식사값");
+  assert.ok(S.player.hp > 40, "식사 체력 회복");
+  assert.equal(S.gameMin, min0 + 30, "앉아 먹는 시간 경과");
+  assert.ok(roadsideMod.nearestRoadsideSeat(0.6), "자리에 앉아 있다");
+  S.player.pos.set(waiter.pos.x + 1.2, 0, waiter.pos.z);
+  tryInteract();
+  clickMenuOption("정보 거래");
+  assert.equal(S.player.gold, gold0 - 25, "정보값 10냥");
+  tryInteract();
+  clickMenuOption("길 소문 듣기");
+  assert.equal(S.roadsideInns[site.id].rumorDay, 2, "소문 하루 1회 기록");
+  // 탁자 자리 상호작용
+  const seat = roadsideMod.ROADSIDE_INN_SPOTS.seats[2];
+  S.player.pos.set(site.x + seat.x, 0, site.z + seat.z);
+  // 점소이가 가까우면 NPC 메뉴가 먼저이므로 점소이를 멀리 둔다
+  for (const staff of S.npcs.filter((n) => n.roadsideInnId === site.id))
+    staff.pos.set(site.x - 5, 0, site.z - 3);
+  tryInteract();
+  assert.ok(elements.get("menuBtns").children
+    .some((b) => b.textContent.includes("이 자리에 앉아 식사")), "탁자 자리 메뉴");
+  clickMenuOption("그만둔다");
+  // 간단 의뢰 수락 (종류는 결정적; 납품형이면 물건을 채워 완료까지)
+  owner.pos.set(site.x + roadsideMod.ROADSIDE_INN_SPOTS.owner.x, 0,
+    site.z + roadsideMod.ROADSIDE_INN_SPOTS.owner.z);
+  S.player.pos.set(owner.pos.x + 1.2, 0, owner.pos.z);
+  tryInteract();
+  clickMenuOption("간단 의뢰:");
+  assert.ok(S.roadsideErrand, "의뢰 수락");
+  const errandDef = roadsideMod.ROADSIDE_ERRANDS[S.roadsideErrand.kind];
+  if (errandDef.itemId) {
+    S.inventory[errandDef.itemId] = errandDef.itemCount;
+    const goldBefore = S.player.gold;
+    tryInteract();
+    clickMenuOption("납품하기");
+    assert.equal(S.roadsideErrand, null, "납품 완료");
+    assert.ok(S.player.gold > goldBefore, "의뢰 보상");
+  }
+
+  // 밤 숙박: 습격 없는 밤 (복수 도래가 밤에 걸려도 기상 후로 미뤄진다)
+  S.gameMin = 1440 + 20 * 60; // 2일차 20:00
+  S.player.hp = 25; S.player.injuryT = 20;
+  S.revenge = { state: "coming", forId: "x", dueGameMin: 1440 + 26 * 60,
+    warnGameMin: 1440 + 2 * 60, warned: true, prepared: 0 };
+  const goldNight = S.player.gold;
+  S.player.pos.set(owner.pos.x + 1.2, 0, owner.pos.z);
+  tryInteract();
+  clickMenuOption("숙박 (25냥");
+  assert.equal(S.gameMin, 2880 + 7 * 60, "다음 날 아침 7시 기상");
+  assert.equal(S.player.gold, goldNight - 25, "숙박료");
+  assert.ok(S.player.hp >= S.player.maxHp, "체력 가득");
+  assert.equal(S.player.injuryT, 0, "내상 해소");
+  assert.ok(S.revenge.dueGameMin > S.gameMin, "복수 도래 연기 (습격 없는 밤)");
+  assert.equal(S.revenge.state, "coming", "복수자가 밤에 습격하지 않았다");
+  // 객잔 안에서 복수 도래 시각이 되어도 들어오지 못한다
+  S.revenge.dueGameMin = S.gameMin;
+  step(1 / 30);
+  assert.ok(S.revenge.dueGameMin > S.gameMin, "객잔 안 복수 연기");
+  assert.equal(S.revenge.state, "coming");
+  S.revenge = null;
+
+  // 운기조식 방: 낮에도 2시간
+  S.gameMin = 2880 + 600;
+  S.player.hp = 30;
+  const minMed = S.gameMin;
+  S.player.pos.set(owner.pos.x + 1.2, 0, owner.pos.z);
+  tryInteract();
+  clickMenuOption("운기조식 방");
+  assert.equal(S.gameMin, minMed + 120, "운기 방 2시간");
+  assert.ok(S.player.hp > 30, "운기 체력 회복");
+
+  // 세이브 왕복: 객잔 기록·진행 의뢰 유지, 구버전은 빈 상태
+  S.roadsideErrand = { siteId: site.id, kind: "parcel", day: 3,
+    targetHubId: "luoyang", targetName: "낙양", banditEventId: null };
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.deepEqual(saveMod.validateGameSave(saved), coreSave.validateGameSave(saved));
+  assert.equal(saved.roadsideErrand.targetHubId, "luoyang");
+  S.roadsideInns = {}; S.roadsideErrand = null;
+  saveMod.applySaveData(saved);
+  assert.equal(S.roadsideErrand.kind, "parcel", "세이브 왕복 의뢰 유지");
+  assert.ok(S.roadsideInns[site.id], "세이브 왕복 객잔 기록 유지");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.roadsideInns; delete oldSave.roadsideErrand;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(S.roadsideInns, {});
+  assert.equal(S.roadsideErrand, null);
+  console.log(`    roadside inn ${site.name} chunk=${found.cx},${found.cz} staff=3`);
+});
+
+
+check("소리: 절차 환경음·효과음·음소거·자동재생 정책·세이브 설정", () => {
+  // 코어/게임 패리티: 믹스·설정·스펙·발걸음 간격
+  const scenes = [
+    { locationKind: "city", zoneKind: "border", hour: 10, npcNear: 18 },
+    { locationKind: "city", zoneKind: "alley", hour: 22, npcNear: 14 },
+    { locationKind: "city", facility: "inn", hour: 19, npcNear: 8 },
+    { wilderness: true, terrain: "mountain", hour: 23, elevation: 18 },
+    { wilderness: true, insideRoadsideInn: true, hour: 20 },
+    { locationKind: "sect", hour: 6.2 },
+  ];
+  for (const scene of scenes)
+    assert.deepEqual(audioMod.ambientMixFor(scene), coreAudio.ambientMixFor(scene));
+  assert.deepEqual(audioMod.SFX_SPECS, coreAudio.SFX_SPECS);
+  assert.deepEqual(audioMod.sanitizeAudioSettings({ muted: true, volume: 5 }),
+    coreAudio.sanitizeAudioSettings({ muted: true, volume: 5 }));
+  assert.equal(audioMod.effectiveMasterGain({ muted: false, volume: 1 }),
+    coreAudio.effectiveMasterGain({ muted: false, volume: 1 }));
+  assert.ok(audioMod.effectiveMasterGain({ muted: false, volume: 1 }) <=
+    audioMod.MASTER_VOLUME_CAP, "볼륨 상한");
+  assert.equal(audioMod.footstepIntervalSec(5.5), coreAudio.footstepIntervalSec(5.5));
+
+  // 자동재생 정책: 첫 입력(unlock) 전에는 컨텍스트가 없고 무음이다
+  assert.equal(audioMod.audioState().started, false, "입력 전 오디오 미시작");
+  assert.equal(audioMod.playSfx("hit"), false, "입력 전 효과음 없음");
+  const marketMix = audioMod.updateAudioScene(scenes[0]);
+  assert.equal(audioMod.dominantLayer(marketMix), "market", "낮 시전은 시장 소리");
+  assert.equal(audioMod.audioState().started, false, "믹스 계산만으로 시작하지 않는다");
+
+  // 첫 입력 뒤 시작: 환경음 루프(노이즈 소스+LFO)가 실제로 구성된다
+  assert.equal(audioMod.unlockAudio(), true);
+  assert.equal(audioMod.audioState().started, true);
+  assert.equal(globalThis.__audioStub.contexts, 1);
+  assert.ok(globalThis.__audioStub.sources >= 5, "환경음 노이즈 레이어 5종");
+  assert.ok(globalThis.__audioStub.started >= 10, "레이어+LFO 시작");
+
+  // 장소·시간대 전환
+  const innMix = audioMod.updateAudioScene(scenes[2]);
+  assert.ok(innMix.inn > 0.7 && innMix.market === 0, "객잔 실내");
+  const redMix = audioMod.updateAudioScene(scenes[1]);
+  assert.ok(redMix.nightlife > 0.5, "홍등가 밤");
+  const wildMix = audioMod.updateAudioScene(scenes[3]);
+  assert.ok(wildMix.wind > 0.6 && wildMix.crickets > 0.3, "밤 산: 바람+풀벌레");
+
+  // 효과음 + 쿨다운 + 발걸음
+  assert.equal(audioMod.playSfx("hit"), true);
+  assert.equal(audioMod.playSfx("hit"), false, "연타 쿨다운");
+  assert.equal(audioMod.playSfx("없는소리"), false);
+  assert.equal(audioMod.playSfx("questComplete"), true);
+  audioMod.resetFootsteps();
+  assert.equal(audioMod.updateFootsteps(0.5, 5.5, false, true), false, "한 걸음 미만");
+  assert.equal(audioMod.updateFootsteps(1.6, 5.5, false, true), true, "발걸음");
+  assert.equal(audioMod.updateFootsteps(3, 14, true, true), true, "말발굽");
+
+  // 기존 시스템 훅: 경공 대시·공격 휘두름·객잔 의뢰 완료가 소리를 낸다
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.player.energy = 100; S.player.dashT = 0;
+  S.player.dashCooldownT = 0; S.player.attackCd = 0; S.player.downed = false;
+  const startedBefore = globalThis.__audioStub.started;
+  assert.equal(tryDash(0, 1), true);
+  tryAttack();
+  S.quests.delivery = { state: "active", opened: false };
+  completeQuest("delivery");
+  assert.ok(globalThis.__audioStub.started > startedBefore + 3,
+    `훅 효과음 노드 ${globalThis.__audioStub.started - startedBefore}개`);
+
+  // 음소거 토글(칩 버튼) + 볼륨 슬라이더
+  uiMod.updateHud();
+  const muteBtn = elements.get("btnMute");
+  assert.ok(muteBtn && muteBtn._listeners.click?.length, "음소거 칩 바인딩");
+  muteBtn.click();
+  assert.equal(audioMod.getAudioSettings().muted, true);
+  assert.equal(audioMod.audioState().masterGain, 0);
+  assert.equal(audioMod.playSfx("dash"), false, "음소거 중 효과음 없음");
+  muteBtn.click();
+  assert.equal(audioMod.getAudioSettings().muted, false);
+  const vol = elements.get("audioVolume");
+  vol.value = "30";
+  for (const fn of vol._listeners.input || []) fn();
+  assert.equal(audioMod.getAudioSettings().volume, 0.3);
+
+  // 세이브 포함 + 구버전 호환
+  audioMod.setMuted(true);
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.deepEqual(saved.audio, { muted: true, volume: 0.3 });
+  assert.deepEqual(saveMod.validateGameSave(saved), coreSave.validateGameSave(saved));
+  audioMod.setAudioSettings({ muted: false, volume: 0.8 });
+  saveMod.applySaveData(saved);
+  assert.deepEqual(audioMod.getAudioSettings(), { muted: true, volume: 0.3 },
+    "세이브의 음소거·볼륨 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.audio;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  audioMod.setAudioSettings({ muted: false, volume: 0.8 });
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(audioMod.getAudioSettings(), { muted: false, volume: 0.8 },
+    "구버전 세이브는 지금 설정 유지");
+  console.log(`    audio stub contexts=${globalThis.__audioStub.contexts} ` +
+    `osc=${globalThis.__audioStub.oscillators} sources=${globalThis.__audioStub.sources}`);
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

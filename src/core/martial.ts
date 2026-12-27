@@ -5,7 +5,7 @@
 // 차이는 속도·안정성·리스크의 모양이다 — 정파는 운기가 안정적이고,
 // 사파는 실전이 빠르며, 마교는 전부 빠르지만 주화입마 위험이 따른다.
 
-export type MartialKind = "sword" | "palm" | "staff" | "lightness" | "qigong" | "demon";
+export type MartialKind = "sword" | "palm" | "staff" | "lightness" | "qigong" | "demon" | "hidden";
 /** basic=누구나 배우는 기초 무학, common=진영 무공, sect=문파 대표 무공. */
 export type MartialTier = "basic" | "common" | "sect";
 export type MartialFaction = "jeongpa" | "sapa" | "magyo" | "neutral";
@@ -47,7 +47,7 @@ export interface MartialState {
 export const emptyMartial = (): MartialState => ({ learned: {}, focus: null, teacherCd: {} });
 
 export const MARTIAL_KINDS: MartialKind[] =
-  ["sword", "palm", "staff", "lightness", "qigong", "demon"];
+  ["sword", "palm", "staff", "lightness", "qigong", "demon", "hidden"];
 export const MARTIAL_TIERS: MartialTier[] = ["basic", "common", "sect"];
 export const MARTIAL_FACTIONS: MartialFaction[] =
   ["jeongpa", "sapa", "magyo", "neutral"];
@@ -216,7 +216,7 @@ export function gainMartialXp(state: MartialState, artId: string, amount: number
 export function trainsByMethod(art: MartialArtDef, method: TrainMethod): boolean {
   switch (method) {
     case "combat": return art.kind === "sword" || art.kind === "palm" ||
-      art.kind === "staff" || art.kind === "demon";
+      art.kind === "staff" || art.kind === "demon" || art.kind === "hidden";
     case "dash": return art.kind === "lightness";
     default: return true; // meditation/manual/teacher/fortune은 대상이 정해져 있다
   }
@@ -262,6 +262,9 @@ export interface TeacherContext {
   hubId?: string;      // 현재 거점 id (문파 무공 전수 판정)
   hubKind?: string;    // village/city/sect/sapa/magyo/seoe
   hubFaction?: string; // jeongpa/sapa/magyo/seoe/neutral
+  sectId?: string;     // 현재 거점을 본거지로 삼는 문파 id (당가=chengdu)
+  sectFaction?: MartialFaction; // 그 문파 진영 (공통 무공 목록용)
+  isSectContact?: boolean; // 이 NPC가 문파 접선 창구인가 (당가 약방 등)
 }
 /**
  * 이 NPC가 가르칠 수 있는 무공 목록. 스승이 아니면 빈 배열.
@@ -280,11 +283,15 @@ export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
   const dedup = (list: MartialArtDef[]) =>
     [...new Map(list.map((a) => [a.id, a])).values()];
   if (job === "master") return [...arts]; // 은거 고수
-  // 문파 대표 무공은 그 문파 본거지의 무인만 전수한다 (화산 매화검법 등)
-  if (ctx.hubId && npc.role === "martial") {
-    const sectArts = arts.filter((a) => a.tier === "sect" && a.sect === ctx.hubId);
-    if (sectArts.length) return dedup([...basic, ...common("jeongpa"),
-      ...neutralCommon, ...sectArts]);
+  // 문파 대표 무공은 그 문파 본거지의 접선 창구만 전수한다 (화산 매화검법,
+  // 성도 당가 약방의 추혼침법 등). sect 필드는 문파 id이며, 구 데이터의
+  // 거점 id와도 대조한다 (화산 등 본거지=문파 id인 경우).
+  if ((ctx.hubId || ctx.sectId) &&
+      (npc.role === "martial" || ctx.isSectContact)) {
+    const sectArts = arts.filter((a) => a.tier === "sect" &&
+      (a.sect === ctx.sectId || a.sect === ctx.hubId));
+    if (sectArts.length) return dedup([...basic,
+      ...common(ctx.sectFaction || "jeongpa"), ...neutralCommon, ...sectArts]);
   }
   if (job === "ally_master")
     return dedup([...basic, ...common("jeongpa"), ...neutralCommon]);
@@ -307,14 +314,16 @@ export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
 }
 /** 전수 비용(냥): 같은 진영이면 싸고, 남의 진영 무공은 비싸다. 원수 진영은 거부. */
 export function teachCost(art: MartialArtDef, playerFaction: PlayerFaction,
-    alreadyLearned: boolean, stage = 1): number | null {
+    alreadyLearned: boolean, stage = 1,
+    opts: { discount?: number } = {}): number | null {
   if (opposingFactions(playerFaction, art.faction)) return null; // 스승이 거부
   const difficulty = art.balance?.learnDifficulty ?? 3;
-  if (alreadyLearned) return 25 * stage; // 지도받기: 경지가 높을수록 비싸다
+  const discount = Math.min(0.9, Math.max(0, opts.discount || 0));
+  if (alreadyLearned) return Math.round(25 * stage * (1 - discount)); // 지도받기
   // 습득 난이도가 전수비에 반영된다 (기본 무학은 싸고 문파 무공은 비싸다)
   const base = art.faction === playerFaction ? 60
     : art.faction === "neutral" || playerFaction === "nangin" ? 80 : 120;
-  return Math.round(base * (0.5 + difficulty * 0.25));
+  return Math.round(base * (0.5 + difficulty * 0.25) * (1 - discount));
 }
 /** 지도 1회 숙련도 / 같은 스승 재지도 쿨다운(게임 분). */
 export const TEACHER_XP = 30;

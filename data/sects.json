@@ -1,0 +1,597 @@
+{
+ "schemaVersion": 1,
+ "note": "문파·출신(시작 선택) 정의. 형식·검증은 src/core/sects.ts validateSectsData, 설계는 docs/sects-and-affiliation.md. 출신은 초기 소속(sectId)과 시작 거점을 정하고 세이브에 남는다. 마교는 본산 단일 시작(접경 거점 없음 — docs/faction-balance.md 검토), 낭인은 도시 지점 선택.",
+ "sects": [
+  {
+   "id": "shaolin",
+   "name": "소림사",
+   "faction": "jeongpa",
+   "homeHubId": "shaolin",
+   "desc": "천하무공의 근원. 산문 규율이 엄격하지만 내공·권법의 천장이 높다.",
+   "representativeArtId": "shaolin_arhat_fist",
+   "contactRoles": [
+    "martial"
+   ]
+  },
+  {
+   "id": "wudang",
+   "name": "무당파",
+   "faction": "jeongpa",
+   "homeHubId": "wudang",
+   "desc": "태극의 이치를 검에 담은 도가 문파. 균형과 장기전에 강하다.",
+   "representativeArtId": "wudang_taiji_sword",
+   "contactRoles": [
+    "martial"
+   ]
+  },
+  {
+   "id": "huashan",
+   "name": "화산파",
+   "faction": "jeongpa",
+   "homeHubId": "huashan",
+   "desc": "험준한 화산의 검파. 매화검법의 속도가 이름값을 한다.",
+   "representativeArtId": "huashan_plum_sword",
+   "contactRoles": [
+    "martial"
+   ]
+  },
+  {
+   "id": "emei",
+   "name": "아미파",
+   "faction": "jeongpa",
+   "homeHubId": "emei",
+   "desc": "구름 위 아미산의 문파. 검과 약방이 함께 있다.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "martial"
+   ]
+  },
+  {
+   "id": "kunlun",
+   "name": "곤륜파",
+   "faction": "jeongpa",
+   "homeHubId": "kunlun",
+   "desc": "서역 길목, 마교 접경과 가장 가까운 정파 문파.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "martial"
+   ]
+  },
+  {
+   "id": "kongtong",
+   "name": "공동파",
+   "faction": "jeongpa",
+   "homeHubId": "kongtong",
+   "desc": "서북 산세의 오래된 도가 문파. 권법에 산의 기운을 빌린다.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "martial"
+   ]
+  },
+  {
+   "id": "qingcheng",
+   "name": "청성파",
+   "faction": "jeongpa",
+   "homeHubId": "qingcheng",
+   "desc": "푸른 산세와 검술, 성도와 가까운 사천의 문파.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "martial"
+   ]
+  },
+  {
+   "id": "diancang",
+   "name": "점창파",
+   "faction": "jeongpa",
+   "homeHubId": "diancang",
+   "desc": "남쪽 먼 산의 검파. 어검술 전설이 깃들어 있다.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "martial"
+   ]
+  },
+  {
+   "id": "gaebang",
+   "name": "개방",
+   "faction": "jeongpa",
+   "homeHubId": "gaebang",
+   "desc": "천하 정보가 모이는 거지들의 문파. 도시 생활과 소문에 강하다.",
+   "representativeArtId": "gaebang_dog_staff",
+   "contactRoles": [
+    "martial",
+    "beggar"
+   ]
+  },
+  {
+   "id": "dangga",
+   "name": "사천당가",
+   "faction": "jeongpa",
+   "homeHubId": "chengdu",
+   "desc": "독과 암기의 세가. 성도 약방이 당가의 접선 창구다. 정파 안에서도 독을 쓰는 눈총을 받는다.",
+   "representativeArtId": "dangga_hidden_art",
+   "contactRoles": [
+    "martial"
+   ],
+   "contactJobs": [
+    "pharmacist"
+   ],
+   "contactNameIncludes": [
+    "약재상",
+    "약방"
+   ]
+  },
+  {
+   "id": "nokrim",
+   "name": "녹림",
+   "faction": "sapa",
+   "homeHubId": "nokrim",
+   "desc": "산길을 지키는 산채 연합. 통행료가 곧 질서다.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "sapa",
+    "martial"
+   ]
+  },
+  {
+   "id": "heukdo",
+   "name": "흑도",
+   "faction": "sapa",
+   "homeHubId": "heukdo",
+   "desc": "개봉 뒷골목의 조직. 암시장·도박장·정보상이 얽혀 있다.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "sapa",
+    "martial"
+   ]
+  },
+  {
+   "id": "surochae",
+   "name": "수로채",
+   "faction": "sapa",
+   "homeHubId": "surochae",
+   "desc": "장강 나루터를 지배하는 수적 조직. 강 위에서는 그들의 법이 통한다.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "sapa",
+    "martial"
+   ]
+  },
+  {
+   "id": "sapa_master",
+   "name": "무명 스승 문하",
+   "faction": "sapa",
+   "homeHubId": "inn_village",
+   "desc": "이름 없는 스승 아래 모인 소집단. 제약은 적고 보호도 적다.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "sapa"
+   ],
+   "contactJobs": [
+    "sapa"
+   ],
+   "contactNameIncludes": [
+    "사파 왈패"
+   ]
+  },
+  {
+   "id": "magyo",
+   "name": "천마신교",
+   "faction": "magyo",
+   "homeHubId": "magyo_hq",
+   "desc": "강자지존의 마교. 서열로 오르고, 원한으로 되갚는다.",
+   "representativeArtId": null,
+   "contactRoles": [
+    "sapa",
+    "martial"
+   ]
+  }
+ ],
+ "origins": [
+  {
+   "id": "origin_shaolin",
+   "faction": "jeongpa",
+   "name": "소림사 제자",
+   "sectId": "shaolin",
+   "hubId": "shaolin",
+   "standing": 32,
+   "credit": 8,
+   "gold": 20,
+   "startArts": [
+    "basic_fist"
+   ],
+   "startItems": {},
+   "pros": "나한권 전수 접근 · 낙양과 가까움 · 단단한 내공",
+   "cons": "산문 규율이 가장 엄격함 · 검법 계열 약함",
+   "intro": "숭산 소림사 연무장이다. 산문을 내려가면 낙양이 가깝다.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_wudang",
+   "faction": "jeongpa",
+   "name": "무당파 제자",
+   "sectId": "wudang",
+   "hubId": "wudang",
+   "standing": 30,
+   "credit": 10,
+   "gold": 25,
+   "startArts": [
+    "samjae_sword"
+   ],
+   "startItems": {},
+   "pros": "태극검 전수 접근 · 균형 성장 · 성도 방면",
+   "cons": "중원 중심에서 다소 멂 · 폭발력 낮음",
+   "intro": "무당산 정상이다. 태극의 검은 다투지 않으나 막을 줄 안다.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_huashan",
+   "faction": "jeongpa",
+   "name": "화산파 제자",
+   "sectId": "huashan",
+   "hubId": "huashan",
+   "standing": 30,
+   "credit": 10,
+   "gold": 25,
+   "startArts": [
+    "samjae_sword"
+   ],
+   "startItems": {},
+   "pros": "매화검법 전수 접근 · 서안과 가까워 하산이 빠름",
+   "cons": "산을 내려와야 강호 · 문파 규율",
+   "intro": "화산 정상, 화산파 연무장이다. 산길로 내려가 경계를 걸어 나가라.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_emei",
+   "faction": "jeongpa",
+   "name": "아미파 제자",
+   "sectId": "emei",
+   "hubId": "emei",
+   "standing": 30,
+   "credit": 10,
+   "gold": 25,
+   "startArts": [
+    "samjae_sword"
+   ],
+   "startItems": {
+    "wound_powder": 1
+   },
+   "pros": "약방이 가까움 · 사천 생활권",
+   "cons": "대표 무공 전수는 없음 · 성도까지 산길",
+   "intro": "아미산 정상이다. 구름 아래 성도가 있다.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_kunlun",
+   "faction": "jeongpa",
+   "name": "곤륜파 제자",
+   "sectId": "kunlun",
+   "hubId": "kunlun",
+   "standing": 30,
+   "credit": 12,
+   "gold": 30,
+   "startArts": [
+    "samjae_sword"
+   ],
+   "startItems": {},
+   "pros": "마교 접경 최전선 · 순찰 공헌 기회 많음",
+   "cons": "중원과 멀고 춥다 · 접경 충돌 위험",
+   "intro": "곤륜산 정상이다. 서쪽 바람 너머 마교의 그림자가 가깝다.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_kongtong",
+   "faction": "jeongpa",
+   "name": "공동파 제자",
+   "sectId": "kongtong",
+   "hubId": "kongtong",
+   "standing": 30,
+   "credit": 10,
+   "gold": 25,
+   "startArts": [
+    "basic_fist"
+   ],
+   "startItems": {},
+   "pros": "권법 수련 · 서북 생활권",
+   "cons": "대표 무공 전수는 없음 · 중원 중심과 멂",
+   "intro": "공동산 정상이다. 산의 기운을 권에 빌리는 법을 배운다.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_qingcheng",
+   "faction": "jeongpa",
+   "name": "청성파 제자",
+   "sectId": "qingcheng",
+   "hubId": "qingcheng",
+   "standing": 30,
+   "credit": 10,
+   "gold": 25,
+   "startArts": [
+    "samjae_sword"
+   ],
+   "startItems": {},
+   "pros": "성도와 가까움 · 검술 수련",
+   "cons": "대표 무공 전수는 없음 · 당가와 같은 사천 생활권",
+   "intro": "청성산 정상이다. 산 아래 성도의 밥 냄새가 닿을 듯하다.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_diancang",
+   "faction": "jeongpa",
+   "name": "점창파 제자",
+   "sectId": "diancang",
+   "hubId": "diancang",
+   "standing": 28,
+   "credit": 10,
+   "gold": 30,
+   "startArts": [
+    "basic_step"
+   ],
+   "startItems": {},
+   "pros": "경공 수련 · 남만 소문에 가까움",
+   "cons": "중원과 가장 먼 정파 · 대표 무공 전수 없음",
+   "intro": "점창산 정상이다. 남쪽 먼 산에서 강호는 아직 소문이다.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_gaebang",
+   "faction": "jeongpa",
+   "name": "개방 제자",
+   "sectId": "gaebang",
+   "hubId": "gaebang",
+   "standing": 26,
+   "credit": 18,
+   "gold": 15,
+   "startArts": [
+    "basic_fist"
+   ],
+   "startItems": {},
+   "pros": "타구봉법 전수 · 정보망과 도시 생활 · 낙양 인접",
+   "cons": "거지 신분이라 대우가 갈림 · 돈이 적음",
+   "intro": "낙양 개방 분타다. 천하 소식은 거지의 귀를 먼저 지난다.",
+   "spawn": [
+    0,
+    -4
+   ]
+  },
+  {
+   "id": "origin_dangga",
+   "faction": "jeongpa",
+   "name": "사천당가 자제",
+   "sectId": "dangga",
+   "hubId": "chengdu",
+   "standing": 24,
+   "credit": 14,
+   "gold": 45,
+   "startArts": [
+    "basic_step"
+   ],
+   "startItems": {
+    "poison_needle": 2,
+    "antidote": 1
+   },
+   "pros": "당가 암기·독 방향 무공 · 약방·암기 보급 · 도시 시작",
+   "cons": "독은 강호 금기라 눈총과 평판 리스크 · 정면 대결 약함",
+   "intro": "성도 당가 약방 앞이다. 독과 암기는 당가의 자랑이자 짐이다.",
+   "spawn": [
+    0,
+    18
+   ]
+  },
+  {
+   "id": "origin_nokrim",
+   "faction": "sapa",
+   "name": "녹림 산채 졸개",
+   "sectId": "nokrim",
+   "hubId": "nokrim",
+   "standing": 0,
+   "credit": 35,
+   "gold": 35,
+   "startArts": [
+    "basic_fist"
+   ],
+   "startItems": {
+    "jerky": 1
+   },
+   "pros": "통행료·장물 수입 · 실전 수련 빠름 · 산채 기반",
+   "cons": "정파 토벌 대상 · 도시에서는 신용으로만 통행",
+   "intro": "녹림 산채다. 산길은 우리 땅, 통행료가 질서다.",
+   "spawn": [
+    0,
+    -8
+   ]
+  },
+  {
+   "id": "origin_heukdo",
+   "faction": "sapa",
+   "name": "흑도 왈패",
+   "sectId": "heukdo",
+   "hubId": "heukdo",
+   "standing": 5,
+   "credit": 40,
+   "gold": 40,
+   "startArts": [
+    "basic_step"
+   ],
+   "startItems": {},
+   "pros": "암시장·도박장·정보상 · 개봉 시전과 인접",
+   "cons": "관아·정파 순찰의 눈 · 신용이 무너지면 거래 단절",
+   "intro": "개봉 흑도 뒷골목이다. 붉은 등 아래 관졸의 눈이 닿지 않는다.",
+   "spawn": [
+    -18,
+    0
+   ]
+  },
+  {
+   "id": "origin_surochae",
+   "faction": "sapa",
+   "name": "수로채 졸개",
+   "sectId": "surochae",
+   "hubId": "surochae",
+   "standing": 2,
+   "credit": 38,
+   "gold": 35,
+   "startArts": [
+    "basic_step"
+   ],
+   "startItems": {
+    "rope": 1
+   },
+   "pros": "수로·표행 접점 · 항주 방면 접근",
+   "cons": "육지 세력권이 좁음 · 배 콘텐츠는 아직 얇음",
+   "intro": "수로채 나루터다. 강 위에서는 수로채의 법이 통한다.",
+   "spawn": [
+    -8,
+    0
+   ]
+  },
+  {
+   "id": "origin_sapa_master",
+   "faction": "sapa",
+   "name": "스승 소집단 제자",
+   "sectId": "sapa_master",
+   "hubId": "inn_village",
+   "standing": 8,
+   "credit": 30,
+   "gold": 30,
+   "startArts": [
+    "basic_fist"
+   ],
+   "startItems": {},
+   "pros": "소속 제약 최소 · 객잔 마을에서 바로 강호 생활",
+   "cons": "세력 보호 없음 · 천장은 기연 의존",
+   "intro": "객잔 마을이다. 이름 없는 스승의 가르침만 들고 강호에 선다.",
+   "spawn": [
+    13,
+    10
+   ]
+  },
+  {
+   "id": "origin_magyo",
+   "faction": "magyo",
+   "name": "천마신교 교도",
+   "sectId": "magyo",
+   "hubId": "magyo_hq",
+   "standing": -20,
+   "credit": 0,
+   "gold": 30,
+   "startArts": [
+    "basic_fist"
+   ],
+   "startItems": {},
+   "pros": "가장 빠른 성장 · 혈마공·천마신공 접근 · 공포의 존재감",
+   "cons": "중원과 너무 멂 · 정파와 즉시 적대 · 주화입마",
+   "intro": "천마신교 본산 정상이다. 서열전 연무장이 보인다. 강자는 빼앗아 오른다.",
+   "spawn": [
+    0,
+    -19
+   ]
+  },
+  {
+   "id": "origin_nangin_hangzhou",
+   "faction": "nangin",
+   "name": "낭인 (항주)",
+   "sectId": null,
+   "hubId": "hangzhou",
+   "standing": 15,
+   "credit": 20,
+   "gold": 60,
+   "startArts": [],
+   "startItems": {
+    "dried_ration": 1
+   },
+   "pros": "완전한 자유 · 대도시 상점·의뢰 · 시작 자금 넉넉",
+   "cons": "사문 지원·전수 할인 없음 · 무공 없이 시작",
+   "intro": "항주 성안이다. 이름은 스스로 만드는 것이다.",
+   "spawn": [
+    0,
+    18
+   ]
+  },
+  {
+   "id": "origin_nangin_inn",
+   "faction": "nangin",
+   "name": "낭인 (객잔 마을)",
+   "sectId": null,
+   "hubId": "inn_village",
+   "standing": 15,
+   "credit": 20,
+   "gold": 45,
+   "startArts": [],
+   "startItems": {
+    "dried_ration": 2
+   },
+   "pros": "소문과 의뢰가 모이는 객잔 마을 · 어느 진영과도 적대 없음",
+   "cons": "기반 시설이 얇음 · 무공 없이 시작",
+   "intro": "객잔 마을이다. 강호인이 오가는 길목에서 첫발을 뗀다.",
+   "spawn": [
+    0,
+    15
+   ]
+  },
+  {
+   "id": "origin_nangin_luoyang",
+   "faction": "nangin",
+   "name": "낭인 (낙양)",
+   "sectId": null,
+   "hubId": "luoyang",
+   "standing": 15,
+   "credit": 22,
+   "gold": 55,
+   "startArts": [],
+   "startItems": {},
+   "pros": "중원 중심 도시 · 소림·개방과 가까워 입문 길 열림",
+   "cons": "사문 지원 없음 · 무공 없이 시작",
+   "intro": "낙양 성안이다. 모란과 고도 사이, 문파의 문이 가깝다.",
+   "spawn": [
+    0,
+    18
+   ]
+  },
+  {
+   "id": "origin_nangin_suzhou",
+   "faction": "nangin",
+   "name": "낭인 (소주)",
+   "sectId": null,
+   "hubId": "suzhou",
+   "standing": 15,
+   "credit": 20,
+   "gold": 55,
+   "startArts": [],
+   "startItems": {
+    "silk_bolt": 1
+   },
+   "pros": "수향 도시 · 비단 한 필을 들고 시작",
+   "cons": "사문 지원 없음 · 무공 없이 시작",
+   "intro": "소주 운하 가다. 비단 한 필이 첫 밑천이다.",
+   "spawn": [
+    0,
+    18
+   ]
+  }
+ ]
+}

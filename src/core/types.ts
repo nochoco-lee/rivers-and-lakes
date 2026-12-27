@@ -33,6 +33,7 @@ export interface PlayerState {
   gold: number;
   inventory: Record<string, number>; // 소지품 itemId->개수 (core/economy.ts)
   martial: import("./martial.ts").MartialState; // 무공 성장 (core/martial.ts)
+  affiliation: import("./sects.ts").AffiliationState; // 문파 소속·출신 (core/sects.ts)
   downed: boolean;            // 행동불능(중상). 부활이 아니다 (docs/death-and-revenge.md)
   internalInjuryTicks: number; // 내상 남은 틱 (이동/공격 저하)
   accusationCount: number;     // 누적 지목 횟수 (반복 지목 시 소명 회복량 감소)

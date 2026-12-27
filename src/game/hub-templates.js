@@ -1,13 +1,13 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271421";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271421";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271421";
-import { AssetManager } from "./assets.js?v=202612271421";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271421";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612271421";
-import { inferNpcJob } from "./rules.js?v=202612271421";
-import { assignSchedules } from "./schedule.js?v=202612271421";
+import { M, S } from "./state.js?v=202612271447";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat } from "./scene.js?v=202612271447";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271447";
+import { AssetManager } from "./assets.js?v=202612271447";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271447";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612271447";
+import { inferNpcJob } from "./rules.js?v=202612271447";
+import { assignSchedules } from "./schedule.js?v=202612271447";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -73,6 +73,11 @@ export function latticeWindow(x, y, z, w = 1.0, hgt = 1.1, lit = false) {
   for (const off of [-w / 4, 0, w / 4]) box(0.04, hgt, 0.09, DARK, x + off, y, z + 0.04);
   for (const off of [-hgt / 4, hgt / 4]) box(w, 0.04, 0.09, DARK, x, y + off, z + 0.04);
 }
+// 건물 규모 상향 (docs/roadside-inn.md, spec-review 17번): 이름 있는 건물은
+// 실내가 좁다는 피드백에 따라 평면 1.25배를 목표로 한다. 템플릿 거점은
+// 간격이 검증되는 곳부터 적용했고(도시 8x6→10x7 등), 레이아웃 도시는 블록
+// 셀(약 10m)이 꽉 차 있어 제자리 확대 시 길·이웃과 겹치므로 재생성+그래픽
+// 트랙 조율 뒤로 미뤘다 (BUILDING_SCALE_PLAN, roadside-inn.js).
 export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, opts = {}) {
   // 이름이 붙은 건물은 문이 열려 들어갈 수 있다 (opts.open=false로만 닫는다)
   if (signText && opts.open !== false)
@@ -537,9 +542,9 @@ export function buildMountainSect(loc, opts = {}) {
     }
   }
   // 정상 전각 3채 + 연무장
-  building(0, -25, 11, 6, 4.2, 9.14, wallC, roofC, loc.name);
-  building(-11, -20.5, 6, 5, 3.2, 9.14, wallC, roofC, opts.leftHall || "객당");
-  building(11, -20.5, 6, 5, 3.2, 9.14, wallC, roofC, opts.rightHall || "장서각");
+  building(0, -25, 12, 6.5, 4.4, 9.14, wallC, roofC, loc.name);
+  building(-11, -20.5, 7, 5.5, 3.5, 9.14, wallC, roofC, opts.leftHall || "객당");
+  building(11, -20.5, 7, 5.5, 3.5, 9.14, wallC, roofC, opts.rightHall || "장서각");
   box(13, 0.1, 4.2, 0xcbb98a, 0, 9.2, -19.6, M.chunkGroup, "dirt").castShadow = false; // 연무장
   if (opts.arena) { // 마교 서열전 연무장
     const ring = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24),
@@ -575,11 +580,11 @@ export function buildCity(loc) {
   gateAt(0, 20, 0, loc.name + " 남문", 0x8a4a3a);
   for (const [x, z] of [[-25, -22], [25, -22], [-25, 20], [25, 20]]) // 성루
     building(x, z, 4, 4, 6, 0, 0xa89880, 0x4a4a55);
-  building(0, -17, 12, 6, 4.5, 0, 0xe4d8bc, 0x6a4a3a, "관아");
+  building(0, -17, 14, 7, 4.8, 0, 0xe4d8bc, 0x6a4a3a, "관아");
   const signs = ["객잔", "표국", "상점", "약방", "주루", "포목점", "대장간", "서점"];
   let si = 0;
   for (const bx of [-11, 11]) for (const bz of [-13, -5, 3, 11]) {
-    building(bx + (bx < 0 ? -2 : 2), bz, 8, 6, 3.4 + (si % 3) * 0.5, 0,
+    building(bx + (bx < 0 ? -2 : 2), bz, 10, 7, 3.8 + (si % 3) * 0.5, 0,
       [0xe8dcc0, 0xdfd0b4, 0xe4d4c0][si % 3], 0x4a4a55, signs[si % signs.length]);
     si++;
   }
@@ -606,7 +611,7 @@ export function buildAlleyCity(loc) { // 흑도 뒷골목
   const signs = ["도박장", "기루", "암시장", "전당포", "주루", "약방"];
   let si = 0;
   for (const bz of [-9, 9]) for (const bx of [-16, -6, 4, 14]) {
-    building(bx, bz, 8, 6, 3.6 + (si % 2), 0, [0x6a5548, 0x5e4a52, 0x655040][si % 3],
+    building(bx, bz, 9, 6.5, 3.9 + (si % 2), 0, [0x6a5548, 0x5e4a52, 0x655040][si % 3],
       0x3d2f3a, signs[si % signs.length]);
     si++;
   }
@@ -628,9 +633,9 @@ export function buildDock(loc) { // 수로채 나루터
     const sail = box(0.08, 2.6, 2.2, 0xe8dcc0, x, 2.9, z); sail.rotation.y = ry;
     addPlatform(x, z, 5.5, 2.0, 0.95);
   }
-  building(-14, -8, 7, 5, 3.2, 0, 0x8a7358, 0x5a4632, "수로채");
-  building(-15, 4, 6, 5, 3.0, 0, 0x9a8266, 0x5a4632, "창고");
-  building(-8, 13, 6, 5, 3.0, 0, 0x8a7358, 0x5a4632, "주막");
+  building(-14, -8, 8.5, 6, 3.5, 0, 0x8a7358, 0x5a4632, "수로채");
+  building(-15, 4, 7.5, 6, 3.3, 0, 0x9a8266, 0x5a4632, "창고");
+  building(-8, 13, 7.5, 6, 3.3, 0, 0x8a7358, 0x5a4632, "주막");
   for (const [x, z] of [[-4, -4], [-2, 6], [0, -10]]) { // 짐짝
     box(1.2, 1.2, 1.2, 0xa8885e, x, 0.6, z); addCollider(x, z, 1.2, 1.2, 1.2);
   }
@@ -659,9 +664,9 @@ export function buildStockade(loc) { // 녹림 산채
   addCollider(-10.5, -7.2, 13, 0.5, 7.5); addCollider(10.5, -7.2, 13, 0.5, 7.5);
   addCollider(0, -24.8, 35, 0.5, 7.5);
   gateAt(0, -7.2, 4.14, "녹림 산채", 0x5a4632);
-  building(0, -20, 10, 6, 3.8, 4.14, 0x8a7358, 0x5a4632, "채주 막사");
-  building(-11, -14, 6, 5, 3.0, 4.14, 0x9a8266, 0x5a4632, "졸개 막사");
-  building(11, -14, 6, 5, 3.0, 4.14, 0x9a8266, 0x5a4632, "창고");
+  building(0, -20, 11.5, 6.5, 4.0, 4.14, 0x8a7358, 0x5a4632, "채주 막사");
+  building(-11, -14, 7.5, 5.5, 3.3, 4.14, 0x9a8266, 0x5a4632, "졸개 막사");
+  building(11, -14, 7.5, 5.5, 3.3, 4.14, 0x9a8266, 0x5a4632, "창고");
   // 망루
   for (const [x, z] of [[-15, -9], [15, -9]]) {
     cyl(0.16, 0.2, 6, 0x6a4f30, x, 4.14 + 3, z);
@@ -677,7 +682,7 @@ export function buildStockade(loc) { // 녹림 산채
 export function buildBeggarHq(loc) { // 개방 분타: 허물어진 사당과 움막
   groundPlane(80, 70, 0x8a9a62);
   box(30, 0.06, 26, 0xb8a888, 0, 0.03, -2, M.chunkGroup, "dirt").castShadow = false;
-  building(0, -14, 12, 7, 4.2, 0, 0xb8a890, 0x6a6258, "개방 분타");
+  building(0, -14, 13.5, 7.5, 4.5, 0, 0xb8a890, 0x6a6258, "개방 분타");
   const broken = box(6, 0.2, 5, 0x6a6258, 8, 4.6, -14); broken.rotation.z = 0.35; // 무너진 지붕
   for (const [x, z] of [[-13, -4], [13, -4], [-13, 8], [13, 8]]) { // 움막
     const hut = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.6, 8), mat(0xa89068));

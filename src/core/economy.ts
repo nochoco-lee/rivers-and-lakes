@@ -131,6 +131,7 @@ export function shopKindForNpc(npc: ShopNpcInfo): ShopKind | null {
 export interface PriceContext {
   shop: ShopKind;
   hubKind?: string; // village/city/sect/sapa/magyo/seoe
+  discount?: number; // 문파 지위 할인 (본거지 상점, sects.ts sectPerks)
 }
 const HUB_PRICE_FACTOR: Record<string, number> = {
   village: 1.0, city: 1.1, sect: 1.15, sapa: 1.2, magyo: 1.25, seoe: 1.3,
@@ -141,6 +142,7 @@ export function buyPrice(item: ItemDef, ctx: PriceContext): number {
   if (ctx.shop === "blackmarket") factor *= 1.25;
   else if (ctx.shop === "pawn") factor *= 0.95; // 중고라 싸게 판다
   else if (item.shops[0] === ctx.shop) factor *= 0.9; // 전문 상점
+  factor *= 1 - Math.min(0.3, Math.max(0, ctx.discount || 0));
   return Math.max(1, Math.round(item.price * factor));
 }
 /** 판매가: 기준가 비율. 전당포가 가장 후하고, 어디서든 매입가보다 낮다. */

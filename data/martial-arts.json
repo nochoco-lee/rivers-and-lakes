@@ -269,6 +269,26 @@
     "learnDifficulty": 4
    },
    "sect": "gaebang"
+  },
+  {
+   "id": "dangga_hidden_art",
+   "name": "당가 추혼침법",
+   "icon": "🪡",
+   "kind": "hidden",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "sect": "dangga",
+   "desc": "사천당가의 암기·독 방향 무공. 빠르고 은밀하지만 정면 대결은 약하고, 독 사용은 강호의 눈총을 받는다.",
+   "manualItem": "manual_dangga",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   }
   }
  ]
 }

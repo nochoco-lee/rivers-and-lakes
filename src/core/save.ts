@@ -64,6 +64,14 @@ export interface GameSaveData {
   inventory?: Record<string, number>;
   /** 무공 성장 상태 (core/martial.ts MartialState). 구버전에는 없을 수 있다. */
   martial?: unknown;
+  /** 문파 소속·출신 (core/sects.ts AffiliationState). 구버전에는 없을 수 있다. */
+  affiliation?: unknown;
+  /** 길가 객잔 기록 (core/roadside-inn.ts). 구버전에는 없을 수 있다. */
+  roadsideInns?: unknown;
+  /** 진행 중 길가 객잔 간단 의뢰. 구버전에는 없을 수 있다. */
+  roadsideErrand?: unknown;
+  /** 소리 설정 {muted, volume} (core/audio.ts). 구버전에는 없을 수 있다. */
+  audio?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -132,6 +140,42 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         }
       if (m.focus !== undefined && m.focus !== null && typeof m.focus !== "string")
         errors.push("martial.focus가 올바르지 않다");
+    }
+  }
+  // 문파 소속·출신은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 모르는 문파·출신 id는 적용 시점에 걸러 낸다 (sects sanitizeAffiliation).
+  if (data.affiliation !== undefined) {
+    if (!isObj(data.affiliation)) errors.push("affiliation이 객체가 아니다");
+    else {
+      const a = data.affiliation as { originId?: unknown; sectId?: unknown;
+        contribution?: unknown; former?: unknown };
+      for (const k of ["originId", "sectId"] as const)
+        if (a[k] !== undefined && a[k] !== null && typeof a[k] !== "string")
+          errors.push(`affiliation.${k}가 올바르지 않다`);
+      if (a.contribution !== undefined &&
+          (!isNum(a.contribution) || a.contribution < 0))
+        errors.push("affiliation.contribution이 올바르지 않다");
+      if (a.former !== undefined && !Array.isArray(a.former))
+        errors.push("affiliation.former가 배열이 아니다");
+    }
+  }
+  // 길가 객잔 상태는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 기록은 적용 시점에 걸러 낸다 (roadside-inn sanitize*).
+  if (data.roadsideInns !== undefined && !isObj(data.roadsideInns))
+    errors.push("roadsideInns가 객체가 아니다");
+  if (data.roadsideErrand !== undefined && data.roadsideErrand !== null &&
+      !isObj(data.roadsideErrand))
+    errors.push("roadsideErrand가 객체가 아니다");
+  // 소리 설정은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 범위를 벗어난 볼륨은 적용 시점에 정리한다 (audio sanitizeAudioSettings).
+  if (data.audio !== undefined) {
+    if (!isObj(data.audio)) errors.push("audio가 객체가 아니다");
+    else {
+      const a = data.audio as { muted?: unknown; volume?: unknown };
+      if (a.muted !== undefined && typeof a.muted !== "boolean")
+        errors.push("audio.muted가 불리언이 아니다");
+      if (a.volume !== undefined && !isNum(a.volume))
+        errors.push("audio.volume이 숫자가 아니다");
     }
   }
   return { ok: errors.length === 0, errors };
