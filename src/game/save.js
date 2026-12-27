@@ -3,25 +3,25 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612272240";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612272240";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612272240";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612272240";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612272240";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612272240";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612272240";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612272240";
-import { WORLD_LOCATIONS, WORLD_SCALE } from "./data.js?v=202612272240";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612272240";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612272240";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612272240";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612272240";
-import { sanitizeStoryState, storyState } from "./story.js?v=202612272240";
-import { sanitizeLootDrops } from "./loot.js?v=202612272240";
-import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612272240";
-import { sanitizePlayerSect } from "./player-sect.js?v=202612272240";
-import { frontline, sanitizeFrontline } from "./frontline.js?v=202612272240";
-import { sanitizeInnRoom } from "./meditation.js?v=202612272240";
+import { S } from "./state.js?v=202612272350";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612272350";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612272350";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612272350";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612272350";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612272350";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612272350";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612272350";
+import { WORLD_LOCATIONS, WORLD_SCALE } from "./data.js?v=202612272350";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612272350";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612272350";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612272350";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612272350";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612272350";
+import { sanitizeLootDrops } from "./loot.js?v=202612272350";
+import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612272350";
+import { sanitizePlayerSect } from "./player-sect.js?v=202612272350";
+import { frontline, sanitizeFrontline } from "./frontline.js?v=202612272350";
+import { sanitizeInnRoom } from "./meditation.js?v=202612272350";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브

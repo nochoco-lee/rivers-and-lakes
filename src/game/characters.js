@@ -1,10 +1,10 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612272240";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612272240";
-import { AssetManager } from "./assets.js?v=202612272240";
-import { addCollider } from "./physics.js?v=202612272240";
-import { Part } from "./geom.js?v=202612272240";
+import { M, S } from "./state.js?v=202612272350";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612272350";
+import { AssetManager } from "./assets.js?v=202612272350";
+import { addCollider } from "./physics.js?v=202612272350";
+import { Part } from "./geom.js?v=202612272350";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -148,8 +148,9 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
       const assetArm = root.getObjectByName("arm_r");
       if (assetArm) {
         if (person.sword) person.sword.position.set(0.054, -0.625, 0.025); // 새 모델의 손 위치
+        const grip = assetArm.getObjectByName("grip_r") || assetArm; // 손에 든 것은 아래팔을 따라간다
         for (const child of [...person.armR.children])
-          if (child.userData.keepWithAsset) assetArm.add(child);
+          if (child.userData.keepWithAsset) grip.add(child);
         person.armR = assetArm;
       }
       const assetArmL = root.getObjectByName("arm_l");
@@ -158,6 +159,10 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
       if (assetLegL) person.legL = assetLegL;
       const assetLegR = root.getObjectByName("leg_r");
       if (assetLegR) person.legR = assetLegR;
+      for (const [key, name] of [["foreL", "fore_l"], ["foreR", "fore_r"], ["shinL", "shin_l"], ["shinR", "shin_r"]])
+        person[key] = root.getObjectByName(name) || null; // 팔꿈치·무릎
+      const staff = root.getObjectByName("prop_staff");
+      person.staffHeld = !!(staff && staff.visible);
       const torso = root.getObjectByName("torso");
       if (torso) person.body = torso.children.find((c) => c.isMesh) || torso;
       person.upper = root.getObjectByName("upper") || null;
@@ -369,7 +374,14 @@ export function animatePerson(person, dt, opts = {}) {
     if (person.skirtB) person.skirtB.rotation.x = back;
   };
   if (person.root) person.root.position.y = opts.meditating ? -0.66 : 0; // 가부좌는 바닥에 앉는다
-  if (person.upper) person.upper.position.y = 0;
+  if (person.upper) { person.upper.position.set(0, 0, 0); person.upper.rotation.set(0, 0, 0); }
+  // 팔꿈치(앞으로 굽힘 = 음수)·무릎(뒤로 굽힘 = 양수)
+  const bend = (elbowL, elbowR, kneeL, kneeR) => {
+    if (person.foreL) person.foreL.rotation.x = -elbowL;
+    if (person.foreR) person.foreR.rotation.x = opts.swinging ? -0.3 : person.staffHeld ? 0 : -elbowR;
+    if (person.shinL) person.shinL.rotation.x = kneeL;
+    if (person.shinR) person.shinR.rotation.x = kneeR;
+  };
   if (opts.meditating) { // 가부좌: 다리 접고 팔을 무릎에
     if (person.legL) { person.legL.rotation.set(-1.45, -0.9, 0); }
     if (person.legR) { person.legR.rotation.set(-1.45, 0.9, 0); }
@@ -377,6 +389,7 @@ export function animatePerson(person, dt, opts = {}) {
     if (person.armR && !opts.swinging) person.armR.rotation.set(-0.55, 0, 0.12);
     if (person.skirt) person.skirt.rotation.set(0, 0, 0);
     drape(-1.3, 0.9);
+    bend(0.75, 0.75, 2.3, 2.3);
     return;
   }
   if (opts.airborne) { // 경공: 한 다리 접고 한 다리 뻗고 팔 펼침
@@ -386,6 +399,7 @@ export function animatePerson(person, dt, opts = {}) {
     if (person.armR && !opts.swinging) person.armR.rotation.set(0.35, 0, 0.95);
     if (person.skirt) person.skirt.rotation.set(0.16, 0, Math.sin(ph * 2) * 0.06);
     drape(-0.7, 0.65);
+    bend(0.35, 0.35, 1.5, 0.45);
     return;
   }
   if (opts.mounted) { // 말 위: 다리 벌려 감싸고 몸은 트롯에 맡긴다
@@ -395,6 +409,7 @@ export function animatePerson(person, dt, opts = {}) {
     if (person.armR && !opts.swinging) person.armR.rotation.set(-0.3, 0, 0.1);
     if (person.skirt) person.skirt.rotation.set(0.08, 0, 0);
     drape(-1.0, 0.55);
+    bend(0.7, 0.7, 1.1, 1.1);
     return;
   }
   if (person.legL) person.legL.rotation.set(legSwing, 0, 0.03);
@@ -402,6 +417,11 @@ export function animatePerson(person, dt, opts = {}) {
   if (person.armL) person.armL.rotation.set(-armSwing + breathe, 0, -0.07 - blend * 0.05);
   if (person.armR && !opts.swinging)
     person.armR.rotation.set(armSwing - 0.08 + breathe, 0, 0.07 + blend * 0.05);
+  // 무릎은 다리가 앞으로 나가는 동안 접고 디딜 때 편다. 팔꿈치는 달릴수록 접고 앞으로 갈 때 더 접는다
+  const lift = Math.cos(ph), kneeAmp = (0.95 + run * 0.85) * blend, stance = (0.05 + run * 0.2) * blend;
+  const elbow = 0.14 + run * 1.15 * blend, pump = 0.4 * blend;
+  bend(elbow + Math.max(0, Math.sin(ph)) * pump, elbow + Math.max(0, -Math.sin(ph)) * pump,
+    stance + Math.max(0, -lift) * kneeAmp, stance + Math.max(0, lift) * kneeAmp);
   // 자락: 앞판은 앞으로 나간 다리를, 뒤판은 뒤로 빠진 다리를 따라간다
   drape(Math.min(legSwing, -legSwing) * 0.8 - run * 0.08 * blend,
     Math.max(legSwing, -legSwing) * 0.65 + run * 0.18 * blend);
@@ -410,7 +430,11 @@ export function animatePerson(person, dt, opts = {}) {
     person.skirt.rotation.x = (0.04 + run * 0.1) * blend + Math.cos(ph * 2 - 0.7) * 0.025 * blend;
   }
   // 몸 상하 흔들림은 그룹 자식 전체가 아니라 몸통/머리에만 살짝 (위치 판정과 분리)
-  if (person.upper) person.upper.position.y = bob + breathe * 0.5;
+  if (person.upper) { // 골반을 축으로 앞으로 숙이고 걸음에 맞춰 어깨를 비튼다
+    const lean = (0.035 + run * 0.17) * blend, hip = 0.92;
+    person.upper.rotation.set(lean, Math.sin(ph) * (0.07 + run * 0.05) * blend, 0);
+    person.upper.position.set(0, bob + breathe * 0.5 + hip * (1 - Math.cos(lean)), -hip * Math.sin(lean));
+  }
   else if (person.body && person.body.position) person.body.position.y =
     (person.body.userData.baseY ??= person.body.position.y) + bob + breathe * 0.5;
   return { speed: spd, blend, phase: ph };

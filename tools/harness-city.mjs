@@ -559,6 +559,7 @@ check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세
     charMod.animatePerson(person, 1 / 30, {});
     maxLeg = Math.max(maxLeg, Math.abs(person.legL.rotation.x));
     maxArm = Math.max(maxArm, Math.abs(person.armL.rotation.x));
+    if (person.shinL) assert.ok(person.shinL.rotation.x >= 0 && (!person.foreL || person.foreL.rotation.x <= 0), "관절은 한 방향으로만 굽음");
   }
   assert.ok(maxLeg > 0.3, `다리 스윙 ${maxLeg.toFixed(2)}`);
   assert.ok(maxArm > 0.2, `팔 스윙 ${maxArm.toFixed(2)}`);

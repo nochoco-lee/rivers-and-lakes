@@ -7,6 +7,8 @@ import { node } from "./gltf.mjs";
 
 const W = 0xffffff, DARK = 0x1c1410, GOLD = 0xd9b13d, RED = 0xb8322a;
 const PIVOT = { skirt: 1.04, arm: [0.218, 1.43], leg: [0.095, 0.92] };
+// 관절 위치 (각각 어깨·고관절 기준)
+const ELBOW = [0.042, -0.31, -0.004], KNEE = [0, -0.43, 0.008];
 const TAU = Math.PI * 2;
 
 // ---------- 몸통 ----------
@@ -106,7 +108,7 @@ function sleeveRing(c, rx, rz, drape, seg = 14) {
   });
 }
 function buildArm(sx) {
-  const sleeve = new Part(), cuff = new Part(), hand = new Part();
+  const sleeve = new Part(), lower = new Part(), cuff = new Part(), hand = new Part();
   const st = [ // [중심, 반폭, 반깊이, 처짐]: 첫 고리는 몸통 안에서 시작해 어깨선을 잇는다
     [[-0.078, -0.012, 0], 0.012, 0.035, 0], [[-0.04, 0.018, 0], 0.046, 0.058, 0],
     [[0.003, 0.004, 0], 0.056, 0.068, 0], [[0.022, -0.06, 0], 0.056, 0.07, 0],
@@ -114,13 +116,15 @@ function buildArm(sx) {
     [[0.052, -0.43, -0.012], 0.084, 0.112, 0.07], [[0.058, -0.51, -0.016], 0.094, 0.124, 0.13],
   ];
   const rings = st.map(([c, rx, rz, dr]) => sleeveRing([c[0] * sx, c[1], c[2]], rx, rz, dr));
-  sleeve.loft(rings, W, { capEnd: false });
+  sleeve.loft(rings.slice(0, 6), W, { capEnd: false }); // 위팔
+  lower.loft(rings.slice(5), W, { capStart: false, capEnd: false }); // 아래팔
+  lower.blob([ELBOW[0] * sx, ELBOW[1], ELBOW[2]], 0.063, 0.083, 0.083, W, 12, 7); // 굽혀도 틈이 없게
   const lip = (ring, center, s, dy) => ring.map((p) => [center + (p[0] - center) * s, p[1] + dy, p[2] * s]);
   const end = rings[rings.length - 1], cx = 0.058 * sx;
   cuff.grid([lip(end, cx, 1.035, 0.052), lip(end, cx, 1.06, -0.004), lip(end, cx, 0.9, 0.006)], W,
     { closed: true });
   // 소매 안쪽 그늘
-  sleeve.grid([lip(end, cx, 0.92, 0.004), sleeveRing([0.045 * sx, -0.4, -0.01], 0.03, 0.035, 0)],
+  lower.grid([lip(end, cx, 0.92, 0.004), sleeveRing([0.045 * sx, -0.4, -0.01], 0.03, 0.035, 0)],
     0x777777, { closed: true });
   // 손목·손바닥·손가락·엄지
   hand.tube([[0.046 * sx, -0.36, 0], [0.054 * sx, -0.56, 0.008]], [0.033, 0.026], W, { seg: 8 });
@@ -130,21 +134,22 @@ function buildArm(sx) {
     W, { seg: 8 });
   hand.tube([[0.05 * sx, -0.575, 0.035], [0.042 * sx, -0.61, 0.064], [0.034 * sx, -0.635, 0.062]],
     [0.017, 0.014, 0.009], W, { seg: 6 });
-  return { sleeve, cuff, hand };
+  return { sleeve, lower, cuff, hand };
 }
 
 // ---------- 다리 (원점 = 고관절) ----------
 function buildLeg() {
-  const leg = new Part();
-  leg.tube([[0, 0.02, 0], [0, -0.18, 0.004], [0, -0.4, 0.008], [0, -0.53, 0], [0, -0.6, 0]],
-    [0.082, 0.082, 0.064, 0.072, 0.052], W, { seg: 10 });
+  const thigh = new Part(), leg = new Part(); // leg = 무릎 아래
+  thigh.tube([[0, 0.02, 0], [0, -0.18, 0.004], KNEE], [0.082, 0.082, 0.064], W, { seg: 10 });
+  leg.blob(KNEE, 0.064, 0.064, 0.064, W, 10, 6);
+  leg.tube([KNEE, [0, -0.53, 0], [0, -0.6, 0]], [0.064, 0.072, 0.052], W, { seg: 10 });
   const boot = 0x5a5250;
   leg.tube([[0, -0.575, 0], [0, -0.72, -0.004], [0, -0.855, -0.01]], [0.063, 0.052, 0.05], boot, { seg: 10 });
   leg.lathe([[0.068, -0.598], [0.07, -0.566], [0.058, -0.558]], 0xc8c0b0, { seg: 10 }); // 목단
   leg.tube([[0, -0.868, -0.065], [0, -0.868, -0.03], [0, -0.877, 0.045], [0, -0.884, 0.11], [0, -0.858, 0.158]],
     [[0.036, 0.038], [0.056, 0.048], [0.058, 0.042], [0.048, 0.03], [0.016, 0.014]], boot, { seg: 10 });
   leg.rbox(0.096, 0.018, 0.17, 0.007, 0xc4bcb0, 0, -0.907, 0.022); // 흰 신바닥
-  return leg;
+  return { thigh, shin: leg };
 }
 
 // ---------- 머리 ----------
@@ -459,12 +464,25 @@ export function buildCharacter() {
   const flat = { noShadow: true };
   const underHair = hairCap();
   const under = (name) => node(name, underHair, { material: "hair", ...flat }); // 모자를 벗기면 함께 사라진다
+  // 관절 노드: 피벗(name) 아래에 원래 좌표를 되돌리는 노드(off)를 두어 모델 좌표를 그대로 쓴다
+  const joint = (name, at, off, opts, children) => node(name, null, { t: at, children: [
+    node(off, opts.part, { material: opts.material, t: at.map((v) => -v), children }),
+  ] });
   const arm = (sx, name, children = []) => {
     const a = buildArm(sx), side = name.slice(-1);
     return node(name, a.sleeve, { material: "robe", t: [sx * PIVOT.arm[0], PIVOT.arm[1], 0], children: [
-      node("cuff_" + side, a.cuff, { material: "trim", ...flat }),
-      node("hand_" + side, a.hand, { material: "skin", ...flat }),
-      ...children,
+      joint("fore_" + side, [ELBOW[0] * sx, ELBOW[1], ELBOW[2]], "grip_" + side,
+        { part: a.lower, material: "robe" }, [
+          node("cuff_" + side, a.cuff, { material: "trim", ...flat }),
+          node("hand_" + side, a.hand, { material: "skin", ...flat }),
+          ...children,
+        ]),
+    ] });
+  };
+  const legNode = (sx, name) => {
+    const side = name.slice(-1);
+    return node(name, leg.thigh, { material: "legs", t: [sx * PIVOT.leg[0], PIVOT.leg[1], 0], children: [
+      joint("shin_" + side, KNEE, "foot_" + side, { part: leg.shin, material: "legs" }, []),
     ] });
   };
   const panel = (name, p) => node(name, p.panel, { material: "robe", t: [0, PIVOT.skirt, 0], children: [
@@ -509,7 +527,7 @@ export function buildCharacter() {
         node("prop_bowl", props.bowl),
       ]),
     ] }),
-    node("leg_l", leg, { material: "legs", t: [-PIVOT.leg[0], PIVOT.leg[1], 0] }),
-    node("leg_r", leg, { material: "legs", t: [PIVOT.leg[0], PIVOT.leg[1], 0] }),
+    legNode(-1, "leg_l"),
+    legNode(1, "leg_r"),
   ] });
 }
