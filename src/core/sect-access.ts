@@ -208,3 +208,70 @@ export function intrusionStage(opts: {
     : INTRUSION_GRACE_SEC.guest;
   return opts.secondsInside >= grace ? 3 : 2;
 }
+// ---------- 문파원/외인 생활 액션 분기 (우선순위 23번) ----------
+export type SectLifeAction =
+  | "arenaTraining" | "sectMeal" | "sectLodging" | "library"
+  | "sectQuest" | "duel" | "teaching";
+export interface SectLifeAccess {
+  relation: SectRelation;
+  tone: "member" | "same_faction_guest" | "guest" | "outsider" | "blood_enemy";
+  actions: Record<SectLifeAction, boolean>;
+  /** 막힌 액션의 이유 (대사로 드러낸다). 열린 액션은 빈 문자열. */
+  reasons: Record<SectLifeAction, string>;
+  greeting: string;
+}
+/**
+ * 문파 거점 안에서 소속이 생활 액션을 어떻게 가르는가.
+ * 소속원은 사문 일상(연무장 수련·사문 식사·숙소·장서각·문파 의뢰·대련·전수)이
+ * 전부 열리고, 허락받은 외인은 객전·연무장 범위(대련·전수 청하기·의뢰 용무·
+ * 객전 식사)만 열린다. 숙소와 장서각은 허락이 있어도 소속원 전용이다.
+ * 허락 없는 외인은 산 아래 마을 시설만 쓰고, 원수 진영은 전부 막힌다.
+ */
+export function sectLifeAccess(input: {
+  relation: SectRelation; tier: SectAccessTier; hasPermit: boolean;
+  purpose?: VisitPurpose | null;
+}): SectLifeAccess {
+  const { relation, tier, hasPermit, purpose } = input;
+  const member = relation === "member";
+  const guest = !member && relation !== "blood_enemy" && hasPermit;
+  const purposeOk = (list: VisitPurpose[]) =>
+    member || (guest && (!purpose || list.includes(purpose)));
+  const actions: Record<SectLifeAction, boolean> = {
+    arenaTraining: member,
+    sectMeal: member || guest,
+    sectLodging: member,
+    library: member,
+    sectQuest: member || purposeOk(["quest", "join"]),
+    duel: member || guest,
+    teaching: member || purposeOk(["teaching", "join"]),
+  };
+  const noPermit = "산문 허락 없이는 사문 안쪽 일을 청할 수 없다. 산문지기에게 용무를 밝히시오";
+  const memberOnly = "숙소와 장서각은 본문 제자만 드나든다. 손님은 객전과 연무장까지요";
+  const blood = "원수 진영의 자와는 말도 섞지 않는다";
+  const purposeReason = "허락받은 용무가 아니다. 산문지기에게 목적을 다시 밝히시오";
+  const reasonFor = (a: SectLifeAction): string => {
+    if (actions[a]) return "";
+    if (relation === "blood_enemy") return blood;
+    if (a === "sectLodging" || a === "library" || a === "arenaTraining")
+      return guest ? memberOnly : noPermit;
+    if (guest) return purposeReason;
+    return tier === "public"
+      ? "그 일은 산문 안에서만 한다. 먼저 산문지기에게 허락을 받으시오"
+      : noPermit;
+  };
+  const reasons = Object.fromEntries(
+    (Object.keys(actions) as SectLifeAction[]).map((a) => [a, reasonFor(a)]),
+  ) as Record<SectLifeAction, string>;
+  const tone = member ? "member"
+    : relation === "blood_enemy" ? "blood_enemy"
+    : guest && relation === "same_faction" ? "same_faction_guest"
+    : guest ? "guest" : "outsider";
+  const greeting = member
+    ? "사문으로 돌아오셨소. 연무장과 숙소, 장서각은 언제든 쓰시오"
+    : relation === "blood_enemy" ? blood
+    : guest && relation === "same_faction"
+      ? "같은 진영의 손님이시군요. 객전과 연무장까지 드시오. 숙소와 장서각은 본문 제자만 드나듭니다"
+    : guest ? "허락받은 손님이시군요. 객전 밖으로는 나가지 마시오"
+    : "외인이 산문 안쪽 일을 청하려면 먼저 산문지기에게 허락을 받으시오";
+  return { relation, tone, actions, reasons, greeting };
+}

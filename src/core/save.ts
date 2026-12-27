@@ -80,6 +80,8 @@ export interface GameSaveData {
   audio?: unknown;
   /** 산문 출입 허락 hubId->permit (core/sect-access.ts). 구버전에는 없을 수 있다. */
   sectVisits?: unknown;
+  /** 빌린 객잔 방 (core/meditation.ts InnRoom). 구버전에는 없을 수 있다. */
+  innRoom?: unknown;
   /** 날씨 상태 (core/weather.ts WeatherState). 구버전에는 없을 수 있다. */
   weather?: unknown;
   /** 마교 서열전 상태 (core/magyo.ts MagyoState). 구버전에는 없을 수 있다. */
@@ -469,6 +471,8 @@ export function repairGameSave(data: unknown):
           !isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
         fix(`sectVisits.${hubId}`, () => { delete d.sectVisits[hubId]; });
   }
+  dropIf("innRoom", (v) => v !== null && (!isObj(v) ||
+    typeof v.hubId !== "string" || !isNum(v.untilGameMin)));
   dropIf("weather", (v) => v !== null && (!isObj(v) || typeof v.kind !== "string" ||
     ["intensity", "sinceGameMin", "untilGameMin", "seed"].some((k) => !isNum(v[k]))));
   dropIf("magyo", (v) => v !== null && (!isObj(v) ||

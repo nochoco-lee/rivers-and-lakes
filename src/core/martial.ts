@@ -42,6 +42,10 @@ export interface MartialArtDef {
   sect?: string; // tier=sect일 때 소속 문파 id (예: huashan, 당가=dangga)
   sectStage?: SectStage; // 문파 단계 (입문/중급/상승)
   requiredRank?: number; // 전수에 필요한 문파 지위 0~2 (단계와 일치)
+  requiredContribution?: number; // 정파 자기 문파 전수 공헌 문턱 (24번)
+  teacherNpcId?: string; // 정파 문파 무공 지정 스승 NPC id (24번)
+  teacherName?: string; // 지정 스승 표시 이름 (안내 대사)
+  specialTeacher?: boolean; // 특수 무공: 단계 스승이 아닌 특정 NPC가 전수
   prereq?: string; // 먼저 익혀야 하는 같은 문파 하위 단계 무공 id
   desc: string;
   manualItem: string; // data/items.json 비급 아이템 id
@@ -143,6 +147,10 @@ export function validateMartialArts(data: unknown,
         errors.push(`${at}: 문파 단계(sectStage)가 없다`);
       else if (art.requiredRank !== SECT_STAGE_RANK[art.sectStage])
         errors.push(`${at}: requiredRank가 단계와 어긋난다`);
+      if (art.faction === "jeongpa" &&
+          (!art.teacherNpcId || !art.teacherName ||
+           typeof art.requiredContribution !== "number"))
+        errors.push(`${at}: 정파 문파 무공은 지정 스승·공헌 문턱이 있어야 한다`);
       if (art.sectStage !== "intro" && !art.prereq)
         errors.push(`${at}: 중급/상승 무공인데 prereq(하위 단계)가 없다`);
     } else if (art.sect || art.sectStage || art.prereq) {
@@ -388,6 +396,11 @@ export interface TeacherContext {
  * 기본 무학은 어느 스승에게나 배울 수 있고, 문파 대표 무공(매화검법 등)은
  * 그 문파 본거지에서만 전수된다.
  */
+/** 정파 문파 무공의 지정 스승인가 (24번). 지정이 없으면 기존 규칙. */
+export function isDesignatedTeacher(npc: TeacherNpcInfo, art: MartialArtDef): boolean {
+  if (!art.teacherNpcId) return true;
+  return !!npc.id && npc.id === art.teacherNpcId;
+}
 export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
     ctx: TeacherContext = {}): MartialArtDef[] {
   const job = npc.job || "";
@@ -399,13 +412,19 @@ export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
     [...new Map(list.map((a) => [a.id, a])).values()];
   // 은거 고수는 강호·기연 무공만 전수한다. 남의 문파 절기를 가르치지 않는다.
   if (job === "master") return arts.filter((a) => a.tier !== "sect");
+  // 지정 스승(장서각지기·정보원 거지 등)은 무인 역할이 아니어도 그 무공만은
+  // 전수한다. 특수 무공은 그 한 사람에게만 배울 수 있다 (24번).
+  const designated = arts.filter((a) => a.teacherNpcId && npc.id === a.teacherNpcId);
+  if (designated.length && npc.role !== "martial" && !ctx.isSectContact)
+    return dedup([...basic, ...designated]);
   // 문파 대표 무공은 그 문파 본거지의 접선 창구만 전수한다 (화산 매화검법,
   // 성도 당가 약방의 추혼침법 등). sect 필드는 문파 id이며, 구 데이터의
   // 거점 id와도 대조한다 (화산 등 본거지=문파 id인 경우).
   if ((ctx.hubId || ctx.sectId) &&
       (npc.role === "martial" || ctx.isSectContact)) {
     const sectArts = arts.filter((a) => a.tier === "sect" &&
-      (a.sect === ctx.sectId || a.sect === ctx.hubId));
+      (a.sect === ctx.sectId || a.sect === ctx.hubId) &&
+      isDesignatedTeacher(npc, a));
     if (sectArts.length) return dedup([...basic,
       ...common(ctx.sectFaction || "jeongpa"), ...neutralCommon, ...sectArts]);
   }
@@ -441,8 +460,10 @@ export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
 /** 전수 비용(냥): 같은 진영이면 싸고, 남의 진영 무공은 비싸다. 원수 진영은 거부. */
 export function teachCost(art: MartialArtDef, playerFaction: PlayerFaction,
     alreadyLearned: boolean, stage = 1,
-    opts: { discount?: number } = {}): number | null {
+    opts: { discount?: number; ownSect?: boolean } = {}): number | null {
   if (opposingFactions(playerFaction, art.faction)) return null; // 스승이 거부
+  // 정파 자기 문파 전수·지도는 돈이 아니라 공헌으로 연다 (24번)
+  if (opts.ownSect && art.tier === "sect" && art.faction === "jeongpa") return 0;
   const difficulty = art.balance?.learnDifficulty ?? 3;
   const discount = Math.min(0.9, Math.max(0, opts.discount || 0));
   if (alreadyLearned) return Math.round(25 * stage * (1 - discount)); // 지도받기
@@ -464,6 +485,7 @@ export type LearnVia = "teacher" | "manual" | "fortune" | "origin";
 export interface LearnContext {
   sectId?: string | null;   // 현재 소속 문파
   rank?: number;            // 현재 문파 지위 0~3
+  contribution?: number;    // 현재 문파 공헌 (정파 전수 문턱)
   learned?: Record<string, LearnedArt>;
   permissions?: string[];   // 전수 허락 받은 무공 id
   via: LearnVia;
@@ -489,13 +511,18 @@ export function learnEligibility(art: MartialArtDef,
     return { ...no, permission: true };
   const isMember = ctx.sectId === art.sect;
   const rankOk = (ctx.rank || 0) >= (art.requiredRank || 0);
+  const contributionOk = art.faction !== "jeongpa" ||
+    typeof art.requiredContribution !== "number" ||
+    (ctx.contribution || 0) >= art.requiredContribution;
   const prereqOk = !art.prereq || !!ctx.learned?.[art.prereq];
-  if (isMember && rankOk && prereqOk) return no;
+  if (isMember && rankOk && contributionOk && prereqOk) return no;
   const stageName = art.sectStage ? SECT_STAGE_NAMES[art.sectStage] : "";
   const reason = !isMember
     ? `${art.name}은(는) ${art.sect} 문파의 ${stageName} 무공이라 소속·전수 허락 없이는 정당하게 배울 수 없다`
     : !prereqOk
       ? `하위 단계 무공을 먼저 익혀야 한다`
+      : !contributionOk
+        ? `공헌이 부족하다 (${art.name} 전수는 공헌 ${art.requiredContribution} 이상, 현재 ${ctx.contribution || 0})`
       : `지위가 부족하다 (${stageName} 무공은 지위 ${art.requiredRank} 이상)`;
   if (ctx.via === "teacher" || ctx.via === "origin")
     return { ok: false, stolen: false, permission: false, reason };

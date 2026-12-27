@@ -1,46 +1,53 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612272051";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612272051";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612272051";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612272051";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612272051";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612272051";
-import { $ } from "./dom.js?v=202612272051";
-import { toast } from "./ui.js?v=202612272051";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612272051";
-import { onCrimeWitnessed } from "./hostility.js?v=202612272051";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questOriginLabel, questsOfferedBy } from "./quests.js?v=202612272051";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612272051";
-import { latestWorldNewsLine, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612272051";
-import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js?v=202612272051";
-import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612272051";
-import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612272051";
-import { attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612272051";
-import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612272051";
-import { perksHere, sectMenuOptions } from "./sects.js?v=202612272051";
-import { gateMenuOptions } from "./sect-access.js?v=202612272051";
-import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612272051";
-import { playSfx } from "./audio.js?v=202612272051";
-import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612272051";
-import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js?v=202612272051";
-import { horsePresent, mountHorse, onPlayerDownedMounted, ownedHorse, stationHorseOptions, tryHorseInteract } from "./horse.js?v=202612272051";
-import { storyHudLine, storyMenuOptions, storyState } from "./story.js?v=202612272051";
-import { dropLootFromNpc, tryPickupLoot } from "./loot.js?v=202612272051";
-import { isArmed, setArmed } from "./armed.js?v=202612272051";
-import { enterWilderness } from "./wilderness.js?v=202612272051";
-import { playerSectFoundingOptions, playerSectRecruitOptions, tryPlayerSectInteract } from "./player-sect.js?v=202612272051";
-import { frontCombatResolved, frontInfoLine } from "./frontline.js?v=202612272051";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612272133";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612272133";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612272133";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612272133";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612272133";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612272133";
+import { $ } from "./dom.js?v=202612272133";
+import { toast } from "./ui.js?v=202612272133";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612272133";
+import { onCrimeWitnessed } from "./hostility.js?v=202612272133";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questOriginLabel, questsOfferedBy } from "./quests.js?v=202612272133";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612272133";
+import { latestWorldNewsLine, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612272133";
+import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js?v=202612272133";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612272133";
+import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612272133";
+import { applyMartialGain, attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612272133";
+import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612272133";
+import { perksHere, sectMenuOptions } from "./sects.js?v=202612272133";
+import { currentSectLife, gateMenuOptions, isSectInnerNpc } from "./sect-access.js?v=202612272133";
+import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612272133";
+import { playSfx } from "./audio.js?v=202612272133";
+import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612272133";
+import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js?v=202612272133";
+import { horsePresent, mountHorse, onPlayerDownedMounted, ownedHorse, stationHorseOptions, tryHorseInteract } from "./horse.js?v=202612272133";
+import { storyHudLine, storyMenuOptions, storyState } from "./story.js?v=202612272133";
+import { dropLootFromNpc, tryPickupLoot } from "./loot.js?v=202612272133";
+import { isArmed, setArmed } from "./armed.js?v=202612272133";
+import { enterWilderness } from "./wilderness.js?v=202612272133";
+import { playerSectFoundingOptions, playerSectRecruitOptions, tryPlayerSectInteract } from "./player-sect.js?v=202612272133";
+import { frontCombatResolved, frontInfoLine } from "./frontline.js?v=202612272133";
+import { INN_ROOM_COST, INN_ROOM_DURATION_MIN, innRoomActive, meditationHere } from "./meditation.js?v=202612272133";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
   const p = S.player;
   if (p.downed) return;
   if (S.horse.mounted) { toast("말 위에서는 운기조식을 할 수 없다. 말에서 내려 쉬자 (상호작용)"); return; }
-  p.meditating = !p.meditating;
-  toast(p.meditating
-    ? "🧘 가부좌를 틀고 운기조식을 시작했다. 체력이 빠르게 찬다 (운기 중 무방비!)"
-    : "운기조식을 마쳤다", 2600);
+  if (!p.meditating) {
+    // 장소 제한 (25번): 객잔 방·문파 숙소·사부 거주 공간 등에서만
+    const decision = meditationHere();
+    if (!decision.allowed) { toast(`🧘 ${decision.guidance}`, 4600); return; }
+    p.meditating = true;
+    toast(`🧘 ${decision.place}에서 가부좌를 틀고 운기조식을 시작했다. 체력이 빠르게 찬다 (운기 중 무방비!)`, 2600);
+    return;
+  }
+  p.meditating = false;
+  toast("운기조식을 마쳤다", 2600);
 }
 export function hurtPlayer(amount) { // 피격 중앙 처리: 운기 중이면 내상+중단+피해 증폭 (코어 damagePlayer 미러)
   const p = S.player;
@@ -709,6 +716,15 @@ export function tryInteract() {
   for (const n of S.npcs) {
     if (!n.active || n.dead || n.downed || n.pos.distanceTo(p.pos) >= 2.4) continue;
     const grat = S.ledger.find((e) => e.subject === n.id && e.kind === "gratitude" && !e.settled);
+    // 문파원/외인 생활 액션 분기 (23번): 사문 안쪽 NPC의 시설·의뢰·전수·
+    // 대련은 소속·허락 범위로 갈리고, 막히면 이유가 메뉴 대사로 드러난다.
+    const sectLifeCtx = currentSectLife(locationById(S.locationId));
+    const sectLife = sectLifeCtx?.life || null;
+    const sectInner = !!sectLife && isSectInnerNpc(n);
+    const sectBlocked = (label, action) => opts.push({
+      label: `${label} — ${sectLife.relation === "member" ? "지금은 불가" : "외인은 불가"}`,
+      fn: () => toast(`${n.name}: “${sectLife.reasons[action]}.”`, 4600),
+    });
     const opts = [...storyMenuOptions(n, showMenu), // ★ 주이야기 인물 메뉴 (맨 앞)
       ...roadEventMenuOptions(n), ...roadsideMenuOptions(n)]; // 표행 호위·통행료·기연, 길가 객잔 서비스
     opts.push(...boatMenuOptions(n)); // 선원·승객·수적·정박 중 뱃사공 (river.js)
@@ -728,7 +744,9 @@ export function tryInteract() {
     if (S.accusation && (n.id === "innkeeper" || n === M.hero || n.role === "martial" || n.job === "officer"))
       opts.push({ label: "📜 지목 소명하기", fn: () => vindicate() });
     // 데이터 기반 도시 의뢰: 수주 / talk 단계 진행
-    for (const def of questsOfferedBy(n.id))
+    if (sectInner && !sectLife.actions.sectQuest && questsOfferedBy(n.id).length)
+      sectBlocked("📜 문파 의뢰", "sectQuest");
+    for (const def of sectInner && !sectLife.actions.sectQuest ? [] : questsOfferedBy(n.id))
       opts.push({ label: `📜 의뢰 받기: ${def.title}`, fn: () =>
         showMenu(`${n.name}: “${def.desc}”`, [
           { label: `수락한다 (보상 ${def.reward.gold || 0}냥${def.reward.standing ? `·평판 ${def.reward.standing > 0 ? "+" : ""}${def.reward.standing}` : ""}${def.reward.credit ? `·신용 +${def.reward.credit}` : ""}${(def.reward.items || []).map((ri) => { const d = itemDefById(ri.item); return d ? `·${d.icon}${d.name} ${ri.count}개` : ""; }).join("")})`,
@@ -745,7 +763,7 @@ export function tryInteract() {
       label: `${label} (지금은 영업 종료)`,
       fn: () => toast(`${n.name}: “${npcScheduleDialogue(n) || "지금은 영업이 끝났소."}”`, 3400),
     });
-    if (n.job === "pharmacist" && onDuty) {
+    if (n.job === "pharmacist" && onDuty && !(sectInner && !sectLife.actions.sectMeal)) {
       const freeTreat = !!perksHere()?.freeTreatment; // 핵심제자(rank 2+) 본거지 치료 무료
       opts.push({ label: freeTreat
           ? "🌿 치료받기 (사문 혜택 무료, 체력+60·내상 해소)"
@@ -757,38 +775,49 @@ export function tryInteract() {
           : "🌿 약을 달여 마셨다. 체력 +60, 내상이 나았다", 3200);
       } });
     }
-    if (n.job === "smith" && onDuty)
+    if (n.job === "smith" && onDuty && !(sectInner && !sectLife.actions.sectMeal))
       opts.push({ label: "⚒ 검 벼리기 (25냥, 공격력+10 · 12시간)", fn: () => {
         if (p.gold < 25) { toast("대장장이: “벼리는 값 25냥은 받아야 하오.” (금화 부족)"); return; }
         p.gold -= 25; p.weaponBuffUntil = S.gameMin + 12 * 60;
         toast("⚒ 검날이 서슬 퍼렇게 섰다. 공격력 +10 (게임 시간 12시간)", 3200);
       } });
-    if (n.job === "gambling_host" && onDuty)
+    if (n.job === "gambling_host" && onDuty && !(sectInner && !sectLife.actions.sectMeal))
       opts.push({ label: "🎲 노름 한 판 (10냥 걸기)", fn: () => {
         if (p.gold < 10) { toast("노름꾼: “판돈 10냥도 없으면 구경이나 하시오.” (금화 부족)"); return; }
         p.gold -= 10;
         if (Math.random() < 0.45) { p.gold += 25; toast("🎲 이겼다! 25냥을 땄다", 3000); }
         else toast("🎲 졌다… 10냥이 날아갔다. 노름은 원래 이런 법", 3000);
       } });
-    if (n.job === "informant" && onDuty)
+    if (n.job === "informant" && onDuty && !(sectInner && !sectLife.actions.sectMeal))
       opts.push({ label: "🗞 정보 거래 (10냥)", fn: () => buyInfo() });
-    if (n.job === "boatman" && onDuty)
+    if (n.job === "boatman" && onDuty && !(sectInner && !sectLife.actions.sectMeal))
       opts.push(...portBoatmanMenuOptions(n)); // 나루터 배편: 목적지·운임·승선 (river.js)
     if (!onDuty && n.job === "pharmacist") closedService("🌿 치료받기");
     if (!onDuty && n.job === "smith") closedService("⚒ 검 벼리기");
     if (!onDuty && n.job === "gambling_host") closedService("🎲 노름 한 판");
     if (!onDuty && n.job === "informant") closedService("🗞 정보 거래");
     if (!onDuty && n.job === "boatman") closedService("⛵ 배편 타기");
+    if (sectInner && !sectLife.actions.sectMeal &&
+        ["pharmacist", "smith", "gambling_host", "informant", "boatman"].includes(n.job))
+      sectBlocked("🏯 사문 시설 이용하기", "sectMeal");
     const shopCtx = shopContextForNpc(n);
-    if (shopCtx)
+    if (shopCtx && sectInner && !sectLife.actions.sectMeal)
+      sectBlocked(`🛒 물건 사고팔기 (${SHOP_NAME[shopCtx.shop]})`, "sectMeal");
+    else if (shopCtx)
       opts.push({ label: shopCtx.open
           ? `🛒 물건 사고팔기 (${SHOP_NAME[shopCtx.shop]} · ${shopCtx.hoursLabel})`
           : `🛒 물건 사고팔기 (${SHOP_NAME[shopCtx.shop]} · 영업 종료 ${shopCtx.hoursLabel})`,
         fn: () => showShopMenu(n) });
     // 스승 전수: 무림맹 지부장·표국주·문파 무인·사파 고수 등 (기연 고수는 전용 메뉴)
-    if (!n.roadEventId && npcAvailable(n) && teacherArtsHere(n).length)
-      opts.push({ label: "🙏 무공 전수 청하기", fn: () =>
-        showMenu(`${n.name}: “무공은 거저 얻는 것이 아니네.”`, teacherMenuOptions(n)) });
+    if (!n.roadEventId && npcAvailable(n) && teacherArtsHere(n).length) {
+      if (sectLife && sectInner && !sectLife.actions.teaching)
+        sectBlocked("🙏 무공 전수 청하기", "teaching");
+      else
+        opts.push({ label: "🙏 무공 전수 청하기", fn: () =>
+          showMenu(`${n.name}: “${sectLife?.relation === "member"
+            ? "사문 무공은 공헌으로 여는 법이네." : "무공은 거저 얻는 것이 아니네."}”`,
+            teacherMenuOptions(n)) });
+    }
     // 문파 입문·지위·이탈 (본거지 접선 창구 NPC, sects.js)
     if (!n.roadEventId && npcAvailable(n))
       opts.push(...sectMenuOptions(n, showMenu));
@@ -829,9 +858,24 @@ export function tryInteract() {
       opts.push({ label: "📦 보따리 전달하기", fn: () => completeQuest("delivery") });
     if (n.id === "innkeeper" || n.id === "waiter" || n.name.includes("점소이") ||
         ["innkeeper", "waiter", "restaurant_host", "tea_host", "gisaeng"].includes(n.job)) {
-      if (onDuty) {
+      if (sectInner && !sectLife.actions.sectMeal) sectBlocked("🍚 사문 식사", "sectMeal");
+      else if (onDuty) {
         opts.push({ label: perksHere()?.freeMeal ? "🍚 식사 (사문 혜택 무료, 체력+40·포만감)" : "🍚 식사 (15냥, 체력+40·포만감)", fn: () => buyMeal("meal") });
         opts.push({ label: "🍶 술 (12냥, 내공+·취기)", fn: () => buyMeal("wine") });
+        if (["innkeeper", "waiter"].includes(n.job) || n.id === "innkeeper" || n.name.includes("점소이")) {
+          const roomActive = innRoomActive(S.innRoom, S.locationId, S.gameMin);
+          opts.push({ label: roomActive
+              ? `🛏 객실 이용 중 (운기조식 가능 · ${Math.max(1, Math.round((S.innRoom.untilGameMin - S.gameMin) / 60))}시간 남음)`
+              : `🛏 객실 빌리기 (${INN_ROOM_COST}냥 · 12시간, 방에서 운기조식 가능)`,
+            fn: () => {
+              if (roomActive) { toast(`${n.name}: “방은 이미 잡아 두셨소. 편히 운기하시오.”`, 3400); return; }
+              if (p.gold < INN_ROOM_COST) { toast(`${n.name}: “객실은 ${INN_ROOM_COST}냥이오.” (금화 부족)`, 3400); return; }
+              p.gold -= INN_ROOM_COST;
+              S.innRoom = { hubId: S.locationId,
+                untilGameMin: S.gameMin + INN_ROOM_DURATION_MIN };
+              toast(`🛏 객실을 빌렸다. 12시간 동안 이 객잔 방에서 운기조식할 수 있다`, 4200);
+            } });
+        }
       } else closedService("🍚 식사·술");
     }
     if (grat && n.id === "merchant")
@@ -845,8 +889,50 @@ export function tryInteract() {
         toast("객잔 주인: “배상해 준 정이 있으니, 뜨끈한 국밥 한 그릇 하시오.” 체력 +40", 4000);
       }});
     if ((n === M.hero || n.role === "sapa" || n.role === "martial") &&
-        !(S.locationId === "magyo_hq" && (n.magyoRung || n.id === "magyo_hq_npc2")))
-      opts.push({ label: "⚔ 비무 신청", fn: () => startDuel(n) });
+        !(S.locationId === "magyo_hq" && (n.magyoRung || n.id === "magyo_hq_npc2"))) {
+      if (sectInner && !sectLife.actions.duel) sectBlocked("⚔ 비무 신청", "duel");
+      else opts.push({ label: "⚔ 비무 신청", fn: () => startDuel(n) });
+    }
+    // 사문 일상 액션 (23번): 소속원은 연무장 수련·장서각·숙소 운기가
+    // 열리고, 외인은 숙소·장서각이 왜 막히는지 대사로 듣는다.
+    if (sectLife && sectInner) {
+      const focusId = martialState().focus;
+      if (sectLife.actions.arenaTraining && /연무장|지객|수제자|장로/.test(n.name || ""))
+        opts.push({ label: "🏯 연무장 수련 (지정 무공 숙련+, 6시간에 1회)", fn: () => {
+          if (!focusId) { toast("수련할 무공을 먼저 익히고 지정하자 (☰ 상세 패널)"); return; }
+          const key = `sect_arena_${S.locationId}`;
+          if (S.gameMin < (martialState().teacherCd[key] || 0)) {
+            toast(`${n.name}: “오늘 연무장 수련은 여기까지네. 몸이 식은 뒤 다시 오게.”`, 3600); return;
+          }
+          martialState().teacherCd[key] = S.gameMin + 360;
+          const res = applyMartialGain(focusId, 12, "teacher", "sect_training");
+          if (res && !res.stageUp) toast(`🏯 연무장에서 사형제와 겨루며 수련했다. 숙련 +${Math.round(res.gained)}`, 3600);
+        } });
+      if (/장서각/.test(n.name || "")) {
+        if (sectLife.actions.library)
+          opts.push({ label: "📚 장서각 열람 (지정 무공 숙련+, 하루 1회)", fn: () => {
+            if (!focusId) { toast("읽을 무공을 먼저 익히고 지정하자 (☰ 상세 패널)"); return; }
+            const key = `sect_library_${S.locationId}`;
+            if (S.gameMin < (martialState().teacherCd[key] || 0)) {
+              toast(`${n.name}: “오늘 열람은 여기까지요. 내일 다시 오시오.”`, 3600); return;
+            }
+            martialState().teacherCd[key] = S.gameMin + 1440;
+            const res = applyMartialGain(focusId, 15, "manual", "sect_library");
+            if (res && !res.stageUp) toast(`📚 장서각에서 비급 주석을 읽었다. 숙련 +${Math.round(res.gained)}`, 3600);
+          } });
+        else sectBlocked("📚 장서각 열람", "library");
+      }
+      if (/지객|식당 담당|수제자|장로/.test(n.name || "")) {
+        if (sectLife.actions.sectLodging)
+          opts.push({ label: "🛏 사문 숙소에서 운기조식", fn: () => {
+            if (sectLifeCtx.tier === "public") {
+              toast(`${n.name}: “숙소는 산문 안쪽이네. 외문제자 숙소나 제자 숙소로 가서 운기하게.”`, 4200); return;
+            }
+            toggleMeditation();
+          } });
+        else sectBlocked("🛏 사문 숙소 이용하기", "sectLodging");
+      }
+    }
     // 길 묻기: 거점 내에서는 상시 방향 표시 대신 NPC에게 물어본다.
     // 퀘스트 대상이 이 거점 안에 있으면 맨 먼저 물어볼 수 있다.
     if (!S.wilderness) {
