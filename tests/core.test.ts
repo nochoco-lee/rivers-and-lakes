@@ -5667,7 +5667,7 @@ test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전
 
   assert.deepEqual(validateHubLayouts(data,
     worldmap.locations.map((l: { id: string }) => l.id)), []);
-  assert.equal(data.layouts.length, 20, "레이아웃 거점 20곳 (템플릿 폴백 4곳)");
+  assert.equal(data.layouts.length, 22, "레이아웃 거점 22곳 (템플릿 폴백 2곳: 남만·북해빙궁)");
   const hq = hubLayoutById(data, "magyo_hq")!;
   assert.ok(hq, "마교 본산 레이아웃이 있어야 한다");
   assert.deepEqual(hq.bounds, { minX: -64, maxX: 64, minZ: -82, maxZ: 84 });

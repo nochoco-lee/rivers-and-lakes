@@ -1,35 +1,35 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612280059";
-import { HORSE_SPEED } from "./data.js?v=202612280059";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612280059";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612280059";
-import { spawnBrother } from "./hub-chunk.js?v=202612280059";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612280059";
-import { toast } from "./ui.js?v=202612280059";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612280059";
-import { camYaw, input, joy, keys } from "./input.js?v=202612280059";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612280059";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612280059";
-import { updateQuestReach } from "./quests.js?v=202612280059";
-import { updateSectAlert } from "./hostility.js?v=202612280059";
-import { alightRide, updateRoadEvents } from "./road-events.js?v=202612280059";
-import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612280059";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612280059";
-import { saveGame } from "./save.js?v=202612280059";
-import { martialMeditationTick } from "./martial.js?v=202612280059";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612280059";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612280059";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612280059";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612280059";
-import { updateMagyo } from "./magyo.js?v=202612280059";
-import { updateCrime } from "./crime.js?v=202612280059";
-import { currentMountSpeed, updateHorse } from "./horse.js?v=202612280059";
-import { updateStory } from "./story.js?v=202612280059";
-import { updateArmed } from "./armed.js?v=202612280059";
-import { updatePlayerSect } from "./player-sect.js?v=202612280059";
-import { updateFrontline } from "./frontline.js?v=202612280059";
-import { updateWildlife } from "./wildlife.js?v=202612280059";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, isVillain } from "./rules.js?v=202612280123";
+import { HORSE_SPEED } from "./data.js?v=202612280123";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612280123";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612280123";
+import { spawnBrother } from "./hub-chunk.js?v=202612280123";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612280123";
+import { toast } from "./ui.js?v=202612280123";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612280123";
+import { camYaw, input, joy, keys } from "./input.js?v=202612280123";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612280123";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612280123";
+import { updateQuestReach } from "./quests.js?v=202612280123";
+import { updateSectAlert } from "./hostility.js?v=202612280123";
+import { alightRide, updateRoadEvents } from "./road-events.js?v=202612280123";
+import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612280123";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612280123";
+import { saveGame } from "./save.js?v=202612280123";
+import { martialMeditationTick } from "./martial.js?v=202612280123";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612280123";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612280123";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612280123";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612280123";
+import { updateMagyo } from "./magyo.js?v=202612280123";
+import { updateCrime } from "./crime.js?v=202612280123";
+import { currentMountSpeed, updateHorse } from "./horse.js?v=202612280123";
+import { updateStory } from "./story.js?v=202612280123";
+import { updateArmed } from "./armed.js?v=202612280123";
+import { updatePlayerSect } from "./player-sect.js?v=202612280123";
+import { updateFrontline } from "./frontline.js?v=202612280123";
+import { updateWildlife } from "./wildlife.js?v=202612280123";
 
 export function step(dt) {
   const p = S.player;
@@ -503,7 +503,9 @@ export function step(dt) {
               let joined = 0;
               for (const a of S.npcs)
                 if (a !== n && a.active && !a.dead && !a.downed && !a.surrendered &&
-                    (a.role === "martial" || a.role === "sapa" || a.role === "hero") &&
+                    // 살수·도적의 도움 요청에 도시 무인·협객이 합류하면 안 된다 (공범만)
+                    (isVillain(n) ? a.role === "bandit"
+                      : a.role === "martial" || a.role === "sapa" || a.role === "hero") &&
                     a.pos.distanceTo(n.pos) < 30) { a.hostileT = Math.max(a.hostileT || 0, 12); joined++; }
               toast(joined ? `${n.name}: “도와주시오!” 동료 ${joined}명이 달려온다!`
                 : `${n.name}: “도와주시오!” 하지만 달려오는 이는 없다…`, 3600);

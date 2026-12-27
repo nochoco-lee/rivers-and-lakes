@@ -1,15 +1,15 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612280059";
-import { M, S, checkTitleChange } from "./state.js?v=202612280059";
-import { label } from "./scene.js?v=202612280059";
-import { toast } from "./ui.js?v=202612280059";
-import { onCrimeWitnessed } from "./hostility.js?v=202612280059";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612280059";
-import { npcScheduleDialogue } from "./schedule.js?v=202612280059";
-import { sectDefs } from "./data.js?v=202612280059";
-import { currentWeatherEffects } from "./weather.js?v=202612280059";
-import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612280059";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612280123";
+import { M, S, checkTitleChange } from "./state.js?v=202612280123";
+import { label } from "./scene.js?v=202612280123";
+import { toast } from "./ui.js?v=202612280123";
+import { onCrimeWitnessed } from "./hostility.js?v=202612280123";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612280123";
+import { npcScheduleDialogue } from "./schedule.js?v=202612280123";
+import { sectDefs } from "./data.js?v=202612280123";
+import { currentWeatherEffects } from "./weather.js?v=202612280123";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612280123";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -50,6 +50,16 @@ export function npcLine(n) {
     if (hasPermit)
       return `허락받은 손님이시군요. 객전 밖으로는 나가지 마시오. ${n.line}`;
     return `외인이 산문 안쪽 일을 청하려면 먼저 산문지기에게 허락을 받으시오. ${n.line}`;
+  }
+  // 금기 흔적이 선명한 몸은 무인이 알아본다 (소문 기억보다 먼저 닿는 눈총)
+  if (n.role === "martial" || n.role === "hero") {
+    const traced = Object.values(S.martial?.learned || {})
+      .filter((e) => (e.tabooTrace || 0) >= 50)
+      .sort((a, b) => (b.tabooTrace || 0) - (a.tabooTrace || 0))[0];
+    if (traced && !(S.sectAlert && S.sectAlert.stage >= 2)) {
+      const aura = { demon: "마기", poison: "독기", blood: "혈기" }[traced.tabooKind] || "금기의 기운";
+      return `…몸에서 ${aura}가 새어 나오오. 금기 무공의 흔적은 숨길 수 없소.`;
+    }
   }
   if (n.role === "hero") {
     if (S.hero.state === "warn" || S.hero.state === "fight") return "멈추시오! 협객의 검은 악을 용서치 않소!";
@@ -192,7 +202,8 @@ export function vindicate() { // 소명: 반복 지목일수록 회복량 감소
 
 export function commitCrime(crime, opts = {}) {
   const p = S.player;
-  if (crime === "ASSAULT" && opts.victim && isVillain(opts.victim)) return false; // 토벌/정당방위
+  if ((crime === "ASSAULT" || crime === "KILLING" || crime === "THEFT") &&
+      opts.victim && isVillain(opts.victim)) return false; // 토벌/정당방위·악당 전리품
   // 공식 대결(비무·서열전) 상대 타격은 범죄가 아니다: 흔적·목격·원한·현상금 없음
   if (opts.victim && S.duel && S.duel.opponent === opts.victim) return false;
   const trace = leaveTrace(crime, p.pos.x, p.pos.z, opts.martial);

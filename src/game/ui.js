@@ -1,24 +1,25 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612280059";
-import { $ } from "./dom.js?v=202612280059";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612280059";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612280059";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612280059";
-import { camYaw } from "./input.js?v=202612280059";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612280059";
-import { inventoryEntries } from "./economy.js?v=202612280059";
-import { DIRECTION_NAMES, SECT_STAGE_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612280059";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612280059";
-import { cityQuestHudLine } from "./quests.js?v=202612280059";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612280059";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612280059";
-import { weatherHudLine } from "./weather.js?v=202612280059";
-import { magyoLine } from "./magyo.js?v=202612280059";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612280059";
-import { horseHudLine } from "./horse.js?v=202612280059";
-import { storyHudLine } from "./story.js?v=202612280059";
-import { toggleArmed } from "./armed.js?v=202612280059";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612280123";
+import { $ } from "./dom.js?v=202612280123";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612280123";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612280123";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612280123";
+import { camYaw } from "./input.js?v=202612280123";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612280123";
+import { inventoryEntries } from "./economy.js?v=202612280123";
+import { DIRECTION_NAMES, SECT_STAGE_NAMES, TABOO_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, tabooTraceStage, xpToNextStage } from "./martial.js?v=202612280123";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612280123";
+import { cityQuestHudLine } from "./quests.js?v=202612280123";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612280123";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612280123";
+import { weatherHudLine } from "./weather.js?v=202612280123";
+import { magyoLine } from "./magyo.js?v=202612280123";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612280123";
+import { horseHudLine } from "./horse.js?v=202612280123";
+import { storyHudLine } from "./story.js?v=202612280123";
+import { toggleArmed } from "./armed.js?v=202612280123";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612280123";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -57,7 +58,9 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
   // 가까운 거점 방향·거리는 거점 밖(야외)에서만 보여준다 (사용자 피드백).
   // 거점 안에서는 상시 방향 표시가 없다 — 역참이든 퀘스트 대상이든
   // NPC에게 길 묻기로 알아낸다. 답변 직후 10초만 가리키는 힌트가 뜬다.
-  const near = S.wilderness
+  // ☰ 패널에서 인근 거점 안내를 끄면 야외에서도 마커·가장자리 지시자·
+  // 거리 목록을 모두 숨긴다 (나침반 방위·지역명은 그대로, display.js).
+  const near = nearbyHubGuideVisible(!!S.wilderness, getDisplaySettings())
     ? nearestHubs(pw.x, pw.z, 5)
         .map((h) => ({ ...h, loc: locationById(h.id), rel: compassRelativeAngle(h.bearing, camYaw) }))
     : [];
@@ -168,7 +171,7 @@ export function updateMartialPanel() {
   if (!list) return;
   const st = martialState();
   const entries = martialArtDefs().filter((a) => st.learned[a.id]);
-  const key = entries.map((a) => `${a.id}:${Math.floor(st.learned[a.id].xp)}:${st.learned[a.id].stolen ? "s" : ""}${st.learned[a.id].exposed ? "x" : ""}`).join(",") +
+  const key = entries.map((a) => `${a.id}:${Math.floor(st.learned[a.id].xp)}:${st.learned[a.id].stolen ? "s" : ""}${st.learned[a.id].exposed ? "x" : ""}:${Math.floor(st.learned[a.id].tabooTrace || 0)}`).join(",") +
     `|${st.focus || ""}`;
   if (key === martialKey) return;
   martialKey = key;
@@ -190,6 +193,7 @@ export function updateMartialPanel() {
       ` [${DIRECTION_NAMES[art.direction] || art.direction}` +
       `${art.sectStage ? ` · 문파 ${SECT_STAGE_NAMES[art.sectStage]}` : art.origin === "fortune" ? " · 기연" : " · 강호"}]` +
       `${entry.stolen ? (entry.exposed ? " ⚠훔쳐 배움(발각)" : " ⚠훔쳐 배움") : entry.permission ? " · 전수 허락" : ""}` +
+      `${art.taboo ? ` · ☠금기 ${TABOO_NAMES[art.taboo]} 흔적 ${tabooTraceStage(entry.tabooTrace || 0)}${entry.tabooSeen ? ` 목격 ${entry.tabooSeen}회` : ""}` : ""}` +
       ` (숙련 ${Math.floor(entry.xp)}${remain === null ? " · 극의" : ` · 다음 경지까지 ${remain}`})` +
       ` — ${bonusText(art.bonusPerStage, stageOf(entry.xp))}`;
     name.title = art.desc;
@@ -238,6 +242,13 @@ export function updateHud() {
     const vol = $("audioVolume");
     if (vol && vol.addEventListener)
       vol.addEventListener("input", () => { unlockAudio(); setVolume(Number(vol.value) / 100); });
+    const guideBtn = $("btnHubGuide"); // 인근 거점 안내 온오프 (세이브에 유지)
+    if (guideBtn && guideBtn.addEventListener)
+      guideBtn.addEventListener("click", () => {
+        const on = toggleNearbyHubGuide();
+        M.compassLastAt = -1e9; // 다음 HUD 갱신에서 바로 반영
+        toast(on ? "🧭 인근 거점 안내를 켰다" : "🧭 인근 거점 안내를 껐다", 1600);
+      });
   }
   updateInventoryPanel();
   updateMartialPanel();
@@ -249,6 +260,14 @@ export function updateHud() {
   const vol = $("audioVolume");
   if (vol && document.activeElement !== vol)
     vol.value = String(Math.round(getAudioSettings().volume * 100));
+  const guideBtn = $("btnHubGuide"); // 인근 거점 안내 토글 상태 표시 동기화
+  if (guideBtn) {
+    const on = getDisplaySettings().nearbyHubGuide;
+    const label = on ? "🧭 인근 거점 안내 켜짐" : "🧭 인근 거점 안내 꺼짐";
+    if (guideBtn.textContent !== label) guideBtn.textContent = label;
+    guideBtn.classList.toggle("on", on);
+    if (guideBtn.setAttribute) guideBtn.setAttribute("aria-pressed", String(on));
+  }
   const armedBtn = $("btnArmed"); // 무장 버튼: 현재 상태 + 누르면 할 일
   if (armedBtn) {
     const label = p.armed ? "⚔ 무장중\n눌러 해제" : "🕊 비무장\n눌러 무장";
