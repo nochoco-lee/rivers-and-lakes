@@ -1,24 +1,24 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271914";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271914";
-import { M, S, checkTitleChange } from "./state.js?v=202612271914";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271914";
-import { texturedMat } from "./textures.js?v=202612271914";
-import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612271914";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271914";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271914";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271914";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271914";
-import { toast, updateHud } from "./ui.js?v=202612271914";
-import { addLedger } from "./systems.js?v=202612271914";
-import { showMenu } from "./actions.js?v=202612271914";
-import { spawnLootDrops } from "./loot.js?v=202612271914";
-import { spawnQuestEntities } from "./quests.js?v=202612271914";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271914";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271914";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612271914";
-import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612271914";
+import { clampStanding } from "./rules.js?v=202612272051";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612272051";
+import { M, S, checkTitleChange } from "./state.js?v=202612272051";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612272051";
+import { texturedMat } from "./textures.js?v=202612272051";
+import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612272051";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612272051";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612272051";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612272051";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612272051";
+import { toast, updateHud } from "./ui.js?v=202612272051";
+import { addLedger } from "./systems.js?v=202612272051";
+import { showMenu } from "./actions.js?v=202612272051";
+import { spawnLootDrops } from "./loot.js?v=202612272051";
+import { spawnQuestEntities } from "./quests.js?v=202612272051";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612272051";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612272051";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612272051";
+import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612272051";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.

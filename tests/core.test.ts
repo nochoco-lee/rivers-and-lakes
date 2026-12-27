@@ -7,7 +7,7 @@ import { clockOf, formatClock, gameMinutesForRealSeconds, GAME_MIN_PER_DAY, TIME
 import { FACTION_START } from "../src/core/state.ts";
 import { BEHAVIOR_RULES, decideBehavior, decideGroupBehavior, personalityFor, playerPowerOf, powerOf, validateBehaviorRules } from "../src/core/behavior.ts";
 import type { Personality } from "../src/core/behavior.ts";
-import { validateGameSave, saveSummary, parseSaveFile, saveFileName, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
+import { validateGameSave, repairGameSave, saveSummary, parseSaveFile, saveFileName, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
 import { ambientMixFor, canStartAudio, dayFactor, dominantLayer, effectiveMasterGain, footstepIntervalSec, sanitizeAudioSettings, sfxSpec, AUDIO_LAYERS, MASTER_VOLUME_CAP, MAX_AUDIO_VOICES } from "../src/core/audio.ts";
 import { WEATHER_KINDS, advanceWeather, initialWeather, rollWeather, sanitizeWeather, seasonOf, shelterActivity, weatherEffects, weatherLine, weatherRegionKey, weatherRng, weatherWeights } from "../src/core/weather.ts";
 import { MAGYO_LADDER, emptyMagyoState, forfeitMagyoChallenge, issueMagyoChallenge, magyoChallengeEligibility, magyoErrandGuardTick, magyoErrandOffer, magyoErrandStep, magyoIncomingCandidate, magyoNextOpponent, magyoRankTitle, magyoSupplyDiscount, resolveMagyoDuel, sanitizeMagyoState, startMagyoErrand } from "../src/core/magyo.ts";
@@ -2060,6 +2060,38 @@ test("세이브 파일: 내보내기/가져오기 왕복과 파일명", () => {
   assert.equal(parseSaveFile(JSON.stringify({ schemaVersion: 99 })).ok, false);
   assert.equal(saveFileName(good as never, new Date(2026, 11, 27, 13, 21)),
     "ganghohaeng-낭인-2일차-20261227-1321.json");
+});
+
+test("세이브 복구: 깨진 필드만 고쳐 살리고 미래 버전은 거부한다", () => {
+  const broken = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: null, faction: "???",
+    locationId: null, gameMin: 2000, timeScale: 6, debt: 0,
+    player: { pos: { x: null, y: 0, z: 2 }, yaw: 0, hp: "많음", maxHp: 100,
+      energy: 90, gold: null, standing: 42, credit: 33, heat: 0,
+      disguised: "아니오", armed: "예", accusationCount: 0, injuryT: 0,
+      satietyUntil: 0, drunkUntil: 0 },
+    wilderness: { worldX: "x" }, horse: null,
+    ledger: {}, traces: [], accusation: null, revenge: null,
+    quests: {}, cityQuests: {}, questCooldowns: {}, questSeed: 1,
+    visited: ["hangzhou"], npcPersist: {}, innPersist: null,
+    roadEvents: [], roadEventSeq: 0, eventSeq: 0, sectGrudges: {},
+    factionGrudges: {}, inventory: { wine_bottle: -1 },
+    affiliation: { originId: 42, sectId: null, contribution: -5, former: "x" },
+    weather: { kind: 7 }, playerSect: { name: 3, faction: "중립", residence: null },
+  };
+  assert.equal(validateGameSave(broken).ok, false);
+  const repaired = repairGameSave(broken);
+  assert.ok(repaired && repaired.repairs.length >= 8);
+  assert.equal(validateGameSave(repaired.data).ok, true);
+  assert.equal(repaired.data.gameMin, 2000, "멀쩡한 필드는 유지");
+  assert.equal(repaired.data.player.standing, 42);
+  assert.equal(repaired.data.wilderness, null, "깨진 야외 좌표는 거점으로");
+  // 가져오기 파일도 복구해 받는다
+  assert.equal(parseSaveFile(JSON.stringify(broken)).ok, true);
+  // 미래 버전·객체 아님은 복구 불가
+  assert.equal(repairGameSave({ schemaVersion: 99 }), null);
+  assert.equal(repairGameSave(null), null);
+  assert.equal(repairGameSave("x"), null);
 });
 
 test("경제: 아이템 데이터 검증과 분류·상점 취급 (data/items.json)", async () => {
@@ -4554,6 +4586,117 @@ test("주이야기 2막: 다섯 갈래 조건·시작·단서·대결·결단", 
   assert.equal(storyAct2RouteDef(betrayedGu)!.clueCharId, "seol");
 });
 
+
+import { STORY_ACT3_CHOICES, act3ConditionMet, act3FoeCount,
+  act3MediationOpen, act3RepLine, act3Support, chooseAct3,
+  act3ConfrontationPlan, completeAct3Fight, hearAct3Rep, resolveAct3,
+  startAct3, storyAct3AnchorCharId } from "../src/core/story.ts";
+
+function act2Done(branch: StoryBranch, disposition: "honor" | "betray",
+    choice: "truth" | "mercy") {
+  let s = act1Done(branch, disposition);
+  const over = branch === "magyo" && disposition === "honor"
+    ? { standing: -20, credit: 60 } : { standing: 45, credit: 60 };
+  s = startAct2(s, storyCtx(over)).state;
+  s = act2ClueChoice(s, "ask", storyCtx({ ...over, gold: 300 })).state;
+  s = completeAct2Fight(s).state;
+  return resolveAct2(s, choice, storyCtx(over)).state;
+}
+
+test("주이야기 3막 「강호의 판」: 조건·대표 청취·해법·대결·결말", () => {
+  const truth = act2Done("orthodox", "honor", "truth");
+  // 진실 결단: 평판 절댓값 40 미만이면 잠금, 음수 악명도 열린다
+  assert.equal(act3ConditionMet(truth, { standing: 39, credit: 99 }), false);
+  assert.equal(act3ConditionMet(truth, { standing: -40, credit: 0 }), true);
+  assert.equal(startAct3(truth, storyCtx({ standing: 10 })).ok, false);
+  const mercy = act2Done("sapa", "honor", "mercy");
+  assert.equal(act3ConditionMet(mercy, { standing: 99, credit: 49 }), false);
+  assert.equal(act3ConditionMet(mercy, { standing: 0, credit: 50 }), true);
+  assert.equal(storyObjectiveHubId(truth), "inn_village", "소집자 홈 거점");
+  let s = startAct3(truth, storyCtx({ standing: 45 })).state;
+  assert.equal(s.act, 3); assert.equal(s.act3Stage, 1);
+  assert.equal(storyObjectiveHubId(s), "kaifeng");
+  assert.deepEqual(storyCharsAtHub(s, "kaifeng").map((c) => c.id),
+    ["seol", "gu", "jeok"], "세 대표 개봉 집결");
+  assert.match(act3RepLine(s, "seol"), /의리/, "1막 동행 반영");
+  s = hearAct3Rep(s, "seol").state;
+  assert.equal(s.act3Stage, 1);
+  assert.match(storyObjectiveText(s), /구무진·적소천/, "남은 대표 표시");
+  s = hearAct3Rep(hearAct3Rep(s, "gu").state, "jeok").state;
+  assert.equal(s.act3Stage, 2, "세 대표 청취 후 해법 선택");
+  // 지지: 동행했던 설연화(정파)가 가장 높다
+  assert.ok(act3Support(s, "jeongpa") > act3Support(s, "magyo"));
+  // 다섯 해법 × 두 결말 전부 완주 가능하고 결말 이름이 갈린다
+  const endings = new Set<string>();
+  for (const choice of Object.keys(STORY_ACT3_CHOICES) as
+      (keyof typeof STORY_ACT3_CHOICES)[]) {
+    const picked = chooseAct3(s, choice, storyCtx({ credit: 60 }));
+    assert.equal(picked.ok, true, `${choice} 선택`);
+    assert.equal(picked.state.act3Stage, 3);
+    assert.ok(act3FoeCount(picked.state) >= 2);
+    if (STORY_ACT3_CHOICES[choice].buyoutGold) {
+      const bought = act3ConfrontationPlan(picked.state, "buyout",
+        storyCtx({ gold: 500 }));
+      assert.equal(bought.state.act3Stage, 4, `${choice} 무마`);
+      assert.equal(bought.gold, -STORY_ACT3_CHOICES[choice].buyoutGold);
+    }
+    const fought = completeAct3Fight(picked.state).state;
+    assert.equal(fought.act3Stage, 4);
+    for (const final of ["share", "claim"] as const) {
+      const end = resolveAct3(fought, final,
+        storyCtx({ sectFaction: "jeongpa" }));
+      assert.equal(end.state.act3Stage, 5);
+      assert.ok(end.state.act3Ending);
+      endings.add(end.state.act3Ending!);
+      assert.match(end.detail, /청운패.*2막/, "이력 회고");
+      assert.match(storyEpilogueLine(end.state, "seol")!, /강호의 판/);
+      const restored = sanitizeStoryState(
+        JSON.parse(JSON.stringify(end.state)));
+      assert.equal(restored.act3Stage, 5, "3막 세이브 복원");
+      assert.equal(restored.act3Ending, end.state.act3Ending);
+      assert.equal(restored.act, 3);
+    }
+  }
+  assert.equal(endings.size, 10, "해법 5 × 결말 2 = 10종");
+  // 문파 소속 공헌: 정파 문파 + 정파 해법, 중재는 절반
+  const jeongpaPick = chooseAct3(s, "jeongpa", storyCtx()).state;
+  assert.equal(resolveAct3(completeAct3Fight(jeongpaPick).state, "share",
+    storyCtx({ sectFaction: "jeongpa" })).contribution, 30);
+  const medPick = chooseAct3(s, "mediation", storyCtx({ credit: 60 })).state;
+  assert.equal(resolveAct3(completeAct3Fight(medPick).state, "share",
+    storyCtx({ sectFaction: "jeongpa" })).contribution, 15);
+  // 원수 진영 편들기 대가: 정파 플레이어가 마교 편
+  const hostile = chooseAct3(s, "magyo",
+    storyCtx({ faction: "jeongpa", sectFaction: "jeongpa" }));
+  assert.ok(hostile.standing < 0 && hostile.factionGrudges.jeongpa > 0);
+  // 중재 잠금: 신용 낮고 관계 합도 낮으면 불가
+  const cold = { ...s, relations: { seol: -50, gu: -50, jeok: -50 } };
+  assert.equal(act3MediationOpen(cold, { credit: 10 }), false);
+  assert.equal(chooseAct3(cold, "mediation",
+    storyCtx({ credit: 10 })).ok, false);
+  // 배신 이력: 사죄(진실) 뒤에는 지지 회복, 대가(온정)면 더 낮다
+  const betrayTruth = act2Done("sapa", "betray", "truth");
+  const betrayMercy = act2Done("sapa", "betray", "mercy");
+  assert.ok(act3Support(betrayTruth, "sapa") >
+    act3Support(betrayMercy, "sapa"), "배신·결단 반영");
+  assert.match(act3RepLine(betrayMercy, "gu"), /대가로 끝낸/);
+  assert.equal(storyAct3AnchorCharId(
+    { ...s, act3Choice: "magyo" }), "jeok");
+  // 구버전/깨진 세이브: 3막 필드 없으면 0, 결단 없는 완료는 복구
+  const old = sanitizeStoryState(JSON.parse(JSON.stringify(truth)));
+  assert.equal(old.act3Stage, 0); assert.equal(old.act3Choice, null);
+  const doneState = resolveAct3(
+    completeAct3Fight(chooseAct3(s, "independent", storyCtx()).state).state,
+    "claim", storyCtx()).state;
+  const broken = sanitizeStoryState({ ...doneState, act3Final: null });
+  assert.equal(broken.act3Stage, 4, "결단 없는 완료는 결단 단계로");
+  const noChoice = sanitizeStoryState({ ...doneState, act3Choice: null });
+  assert.equal(noChoice.act3Stage, 2, "해법 없는 대결 이후는 선택 단계로");
+  const premature = sanitizeStoryState(
+    { ...truth, act2Stage: 3, act3Stage: 3, act3Choice: "sapa" });
+  assert.equal(premature.act3Stage, 0, "2막 미완료면 3막 없음");
+});
+
 test("표행 동승·역참 마차 운임과 NPC끼리 사건·소식·동향", () => {
   assert.equal(rideFare("caravan", 800, { escorting: true }), 0, "호위 무료");
   assert.ok(rideFare("carriage", 800) > rideFare("caravan", 800));
@@ -4900,4 +5043,211 @@ test("마교 접경 거점: 혈운관 전초·황사진 시장 — 길·진영 �
   assert.ok(!patrol.some((a: any) => a.faction === "magyo"));
   assert.ok(horseStockForHubKind("border").some((b) => b.id === "dayuan"),
     "접경 역참 대완마 재고");
+});
+
+test("접경 전선: 세력도·함락/탈환·보급·물가·순찰·의뢰 영향", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f: string) => JSON.parse(readFileSync(
+    new URL(`../data/${f}`, import.meta.url), "utf8"));
+  const F = await import("../src/core/frontline.ts");
+  const { baseAlertStage } = await import("../src/core/hostility.ts");
+  const { buyPrice, sellPrice } = await import("../src/core/economy.ts");
+  const { generateQuestOffers, validateQuestTemplates, QUEST_REFRESH_GAME_MIN } =
+    await import("../src/core/quests.ts");
+  const { hubWorldPos } = await import("../src/core/geography.ts");
+  const { validateGameSave, repairGameSave } = await import("../src/core/save.ts");
+  const { createWorld, serialize, deserialize } = await import("../src/core/state.ts");
+
+  // 기본 전선: 혈운관 마교 분타, 황사진 중립, 마교 약간 우세
+  const start = F.emptyFrontline(540);
+  assert.equal(start.control.magyo_outpost, "magyo");
+  assert.equal(start.control.border_market, "neutral");
+  assert.equal(F.frontPhase(start.balance), "contested");
+  assert.equal(F.effectiveHubFaction("border_market", "neutral", start), "neutral");
+  assert.equal(F.effectiveHubFaction("hangzhou", "neutral", start), "neutral");
+
+  // 예고 소문 → 황사진 함락 → 히스테리시스 탈환(중립 복귀)
+  let r = F.applyFrontDelta(start, 65, 0, 1000); // -10 -> 55
+  assert.equal(r.state.balance, 55);
+  assert.ok(r.events.some((e: any) => e.kind === "warning"), "함락 예고 소문");
+  assert.equal(r.state.control.border_market, "neutral", "예고 단계에선 아직 중립");
+  r = F.applyFrontDelta(r.state, 15, 0, 2000); // 70
+  assert.equal(r.state.control.border_market, "jeongpa", "황사진 정파 함락");
+  assert.ok(r.events.some((e: any) => e.kind === "capture" && e.severity === 3));
+  r = F.applyFrontDelta(r.state, -20, 0, 3000); // 50: 히스테리시스 유지
+  assert.equal(r.state.control.border_market, "jeongpa", "경계에서 매일 뒤집히지 않는다");
+  r = F.applyFrontDelta(r.state, -20, 0, 4000); // 30
+  assert.equal(r.state.control.border_market, "neutral", "수비대 철수 → 중립 장터");
+  assert.ok(r.events.some((e: any) => e.kind === "release"));
+
+  // 마교 쪽 함락 + 혈운관 함락/탈환
+  r = F.applyFrontDelta(start, -60, 0, 1000); // -70
+  assert.equal(r.state.control.border_market, "magyo", "황사진 마교 장악");
+  r = F.applyFrontDelta(start, 100, 0, 1000); // 90
+  assert.equal(r.state.control.magyo_outpost, "jeongpa", "혈운관 함락");
+  assert.equal(r.state.control.border_market, "jeongpa");
+  r = F.applyFrontDelta(r.state, -40, 0, 2000); // 50
+  assert.equal(r.state.control.magyo_outpost, "magyo", "혈운관 탈환");
+  assert.equal(r.state.control.border_market, "jeongpa",
+    "시장은 히스테리시스로 아직 정파 장악 (35 아래에서 중립)");
+
+  // 장악 진영 경계: 정파 장악 거점에서 마교인은 경고부터, 정파는 평온
+  const base = { standing: 15, credit: 40, disguised: false,
+    sectGrudge: 0, alliedGrudge: 0, knownCriminal: false };
+  const stage = (pf: string, hf: string, extra: any = {}) => baseAlertStage({
+    ...base, playerFaction: pf as any, hubFaction: hf as any,
+    hubKind: "border", ...extra });
+  assert.equal(stage("magyo", "jeongpa", { standing: -20 }), 2);
+  assert.equal(stage("magyo", "jeongpa", { standing: -20, disguised: true }), 1);
+  assert.equal(stage("jeongpa", "jeongpa", { standing: 30 }), 0);
+  assert.equal(stage("sapa", "jeongpa"), 0, "신용 있는 사파는 양쪽 거래");
+  // 중립 시장도 전선이 기울면 감시 방향이 기운다
+  assert.equal(stage("magyo", "neutral", { standing: -20, frontBalance: -50 }), 0,
+    "마교 우세면 시장 감시가 느슨하다");
+  assert.equal(stage("magyo", "neutral", { standing: -20, frontBalance: 50 }), 2,
+    "정파 우세면 마교인 경고");
+  assert.equal(stage("magyo", "neutral",
+    { standing: -20, disguised: true, frontBalance: 50 }), 1, "위장해도 경계");
+  assert.equal(stage("jeongpa", "neutral", { standing: 30, frontBalance: -50 }), 1,
+    "마교 우세면 정파가 감시받는다");
+  assert.equal(stage("magyo", "neutral", { standing: -20 }), 1, "기본값은 기존 규칙");
+
+  // 일일 진행: 결정적 rng로 사건이 나고, 극단은 회귀로 식는다
+  let seed = 42;
+  const rng = () => { seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648; };
+  let front = { ...start, balance: 90, supply: 20,
+    control: { magyo_outpost: "jeongpa" as const, border_market: "jeongpa" as const } };
+  const adv = F.advanceFrontline(front, 540 + 30 * 1440, rng);
+  assert.ok(Math.abs(adv.state.balance) < 90, `극단 회귀 ${adv.state.balance}`);
+  assert.ok(adv.state.log.length > 0, "전선 사건 기록");
+  assert.equal(adv.state.lastTickGameMin, 540 + 30 * 1440);
+  const noAdv = F.advanceFrontline(start, 540 + 600, rng);
+  assert.equal(noAdv.events.length, 0, "하루 안이면 진행 없음");
+
+  // 플레이어 행동 영향: 의뢰·서열·전투
+  assert.equal(F.frontQuestDelta("front_jeongpa_defense", "jeongpa")!.delta, 10);
+  assert.equal(F.frontQuestDelta("front_magyo_raid", "magyo")!.delta, -10);
+  assert.equal(F.frontQuestDelta("front_smuggle", "sapa")!.supplyDelta, 6);
+  assert.equal(F.frontQuestDelta("front_broker", "nangin")!.delta, 0);
+  assert.equal(F.frontQuestDelta("office_bounty", "nangin"), null);
+  assert.equal(F.frontRankDelta(20, 17), -3, "서열 상승은 마교 우세");
+  assert.equal(F.frontRankDelta(17, 20), 2);
+  assert.equal(F.frontVictimFaction({ name: "전초 순찰 교도", role: "martial",
+    job: "patrol" }, "magyo_outpost"), "magyo");
+  assert.equal(F.frontVictimFaction({ name: "곤륜 순찰 제자", role: "martial",
+    job: "patrol" }, "border_market"), "jeongpa");
+  assert.equal(F.frontVictimFaction({ name: "객잔 주인", role: "commoner" },
+    "border_market"), null);
+  assert.equal(F.frontCombatDelta("magyo", true), 6);
+  assert.equal(F.frontCombatDelta("jeongpa", false), -3);
+  assert.ok(F.frontQuestGoldFactor(100) > F.frontQuestGoldFactor(0),
+    "긴장할수록 접경 의뢰 위험 수당");
+
+  // 물가: 보급 차단·긴장은 비싸고, 장악 진영 일원은 싸고, 사파는 덜 비싸다
+  const tense = { ...start, balance: -70, supply: 20,
+    control: { magyo_outpost: "magyo" as const, border_market: "magyo" as const } };
+  const item = { id: "x", name: "x", price: 100, shops: ["general"] } as any;
+  const priceFor = (pf: string, f: any) => buyPrice(item,
+    { shop: "general", hubKind: "border",
+      frontFactor: F.frontPriceFactor(f, "border_market", pf) });
+  assert.ok(priceFor("jeongpa", tense) > priceFor("jeongpa", start), "긴장·보급 차단 물가");
+  assert.ok(priceFor("magyo", tense) < priceFor("jeongpa", tense), "장악 진영 일원 할인");
+  assert.ok(priceFor("sapa", tense) < priceFor("jeongpa", tense), "사파 양쪽 거래");
+  assert.equal(F.frontPriceFactor(tense, "hangzhou", "jeongpa"), 1, "접경 밖 무영향");
+  const sell = sellPrice(item, { shop: "blackmarket", hubKind: "border",
+    frontSellFactor: F.frontSellFactor(tense, "border_market") });
+  assert.ok(sell > sellPrice(item, { shop: "blackmarket", hubKind: "border" }),
+    "보급 차단 시 암시장 매입가 상승");
+  assert.ok(sell < buyPrice(item, { shop: "blackmarket", hubKind: "border",
+    frontFactor: F.frontPriceFactor(tense, "border_market", "sapa") }),
+    "그래도 매입가보다 낮다 (차익 없음)");
+
+  // 순찰 구성: 장악·긴장에 따라 달라진다
+  assert.deepEqual(F.frontPatrolPlan(start, "border_market").map((p: any) => p.faction),
+    ["jeongpa", "magyo"], "중립 시장은 양쪽 감시");
+  assert.equal(F.frontPatrolPlan(tense, "border_market")[0].count, 4, "긴장 시 수비 증원");
+  assert.deepEqual(F.frontPatrolPlan(start, "hangzhou"), []);
+
+  // 전선 의뢰 4종: 조건(전선/보급/진영)으로 실제로 생성된다
+  const pool = read("quests.json");
+  assert.equal(pool.templates.length, 45);
+  assert.deepEqual(validateQuestTemplates(pool), []);
+  const worldmap = read("worldmap.json");
+  const layouts = read("hub-layouts.json");
+  const hubInfo = (l: any, faction?: string) => {
+    const layout = layouts.layouts.find((x: any) => x.id === l.id);
+    const w = hubWorldPos(l.id) || { x: 0, z: 0 };
+    return { id: l.id, name: l.name, kind: l.kind, template: l.template,
+      faction: faction ?? l.faction, worldX: w.x, worldZ: w.z,
+      npcs: layout ? layout.npcs.filter((n: any) => !n.inactive).map((n: any) => ({
+        id: n.id, name: n.name, job: n.job || "resident", role: n.role,
+        zoneKind: n.zone || null }))
+        : (l.npcs || []).map((n: any, i: number) => ({ id: `${l.id}_npc${i + 1}`,
+            name: n.name, job: "resident", role: n.role, zoneKind: null })) };
+  };
+  const offersOver = (hubId: string, extra: any) => {
+    const loc = worldmap.locations.find((l: any) => l.id === hubId);
+    const locations = worldmap.locations.map((l: any) =>
+      hubInfo(l, l.id === hubId ? extra.hubFaction : undefined));
+    const out: any[] = [];
+    for (let period = 0; period < 80; period++)
+      out.push(...generateQuestOffers(pool.templates, {
+        seed: 20261227, gameMin: period * QUEST_REFRESH_GAME_MIN + 540,
+        faction: "nangin", standing: 15, credit: 40,
+        hub: locations.find((l: any) => l.id === hubId), locations,
+        cooldownUntil: {}, activeTemplateIds: [], ...extra.ctx }));
+    return out;
+  };
+  const defense = offersOver("border_market",
+    { ctx: { faction: "jeongpa", standing: 30, frontBalance: -30, frontSupply: 40 } });
+  assert.ok(defense.some((q) => q.templateId === "front_jeongpa_defense"),
+    "정파 방어 의뢰 등장");
+  const defenseCalm = offersOver("border_market",
+    { ctx: { faction: "jeongpa", standing: 30, frontBalance: 60, frontSupply: 40 } });
+  assert.ok(!defenseCalm.some((q) => q.templateId === "front_jeongpa_defense"),
+    "정파 압도면 방어 의뢰 없음");
+  const raid = offersOver("magyo_outpost",
+    { ctx: { faction: "magyo", standing: -15, frontBalance: 30, frontSupply: 40 } });
+  assert.ok(raid.some((q) => q.templateId === "front_magyo_raid"), "마교 습격 의뢰 등장");
+  const smuggle = offersOver("border_market",
+    { ctx: { faction: "sapa", credit: 40, frontBalance: -30, frontSupply: 30 } });
+  assert.ok(smuggle.some((q) => q.templateId === "front_smuggle"), "사파 밀수 의뢰 등장");
+  assert.ok(smuggle.some((q) => q.templateId === "front_broker"), "양쪽 거래 중개 등장");
+  const smuggleFull = offersOver("border_market",
+    { ctx: { faction: "sapa", credit: 40, frontBalance: -30, frontSupply: 95 } });
+  assert.ok(!smuggleFull.some((q) => q.templateId === "front_smuggle"),
+    "보급 풍족이면 밀수 의뢰 없음");
+
+  // 세이브: 포함·구버전 호환·깨진 값 정리/복구
+  const world = createWorld("nangin");
+  world.frontline = { ...start, balance: -70,
+    control: { magyo_outpost: "magyo", border_market: "magyo" } };
+  const restored = deserialize(serialize(world));
+  assert.equal(restored.frontline!.balance, -70);
+  assert.equal(restored.frontline!.control.border_market, "magyo");
+  const old = JSON.parse(serialize(createWorld("nangin")));
+  delete old.frontline;
+  assert.equal(deserialize(JSON.stringify(old)).frontline!.balance, -10,
+    "구 세이브는 기본 전선");
+  assert.equal(F.sanitizeFrontline({ balance: "x", control: { border_market: "??" } })
+    .control.border_market, "neutral");
+  assert.equal(F.sanitizeFrontline(null).supply, 50);
+  const saveData: any = { schemaVersion: 1, faction: "nangin",
+    locationId: "border_market", savedAtGameMin: 0, gameMin: 540, timeScale: 6,
+    debt: 0, questSeed: 1, roadEventSeq: 0, eventSeq: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100,
+      energy: 100, gold: 30, standing: 15, credit: 20, heat: 0,
+      disguised: false, accusationCount: 0, injuryT: 0, satietyUntil: 0,
+      drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null,
+    quests: {}, cityQuests: {}, questCooldowns: {}, visited: [],
+    npcPersist: {}, innPersist: null, roadEvents: [], sectGrudges: {},
+    factionGrudges: {}, frontline: { balance: "깨짐" } };
+  assert.equal(validateGameSave(saveData).ok, false, "깨진 전선은 검증에서 잡힌다");
+  const repaired = repairGameSave(saveData);
+  assert.ok(repaired && validateGameSave(repaired.data).ok, "깨진 전선만 버리고 복구");
+  assert.ok(F.frontIsNoteworthy(tense) && !F.frontIsNoteworthy(start));
+  assert.ok(F.frontStatusLine(tense).includes("황사진은 마교 장악"));
 });

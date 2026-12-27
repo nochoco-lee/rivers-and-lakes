@@ -21,7 +21,12 @@ class El {
     this.tagName = tag; this.children = []; this.style = {}; this.dataset = {};
     this._listeners = {}; this._text = ""; this.className = "";
     this.width = 300; this.height = 150;
-    this.classList = { add() {}, toggle() {}, contains: () => false };
+    const classes = new Set();
+    this.classList = { add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      toggle: (c, force) => { const on = force ?? !classes.has(c);
+        if (on) classes.add(c); else classes.delete(c); return on; },
+      contains: (c) => classes.has(c) };
   }
   set textContent(v) { this._text = String(v); }
   get textContent() { return this._text; }
@@ -203,10 +208,12 @@ const coreHorse = await import("../src/core/horse.ts");
 const lootMod = await import(`../src/game/loot.js${q}`);
 const armedMod = await import(`../src/game/armed.js${q}`);
 const coreArmed = await import("../src/core/armed.ts");
+const frontlineMod = await import(`../src/game/frontline.js${q}`);
+const coreFrontline = await import("../src/core/frontline.ts");
+const actionsMod = await import(`../src/game/actions.js${q}`);
 const storyMod = await import(`../src/game/story.js${q}`);
 const coreStory = await import("../src/core/story.ts");
 const coreRoad = await import("../src/core/road-events.ts");
-const actionsMod = await import(`../src/game/actions.js${q}`);
 const playerSectMod = await import(`../src/game/player-sect.js${q}`);
 const corePlayerSect = await import("../src/core/player-sect.ts");
 
@@ -2094,6 +2101,88 @@ check("세이브 파일: 내보내기/가져오기 왕복으로 다른 기기에
   assert.equal(saveMod.loadSaveData(fakeStorage).player.gold, 555);
 });
 
+check("세이브 복구: 깨진 필드 복구·백업 폴백·저장 버튼→패널 닫힘→재로드 이어하기", () => {
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin";
+  S.player.gold = 888; S.gameMin = 1440 + 600;
+  // 최근 시스템 상태(문파 창설·주이야기 2막·전리품·무장)도 왕복한다
+  S.playerSect = playerSectMod.createPlayerSect({ name: "하네스문",
+    faction: "neutral", residence: { kind: "wild", hubId: null,
+      buildingSign: null, facility: null, worldX: 10, worldZ: 20 },
+    gameMin: S.gameMin, standing: 15, credit: 20 });
+  S.story = { ...storyMod.emptyStoryState(), act: 2, stage: 6,
+    act2Stage: 2, relations: { seol: 10, gu: 0, jeok: -5 } };
+  S.lootDrops = [{ id: "loot_harness", itemId: "wine_bottle", count: 1,
+    x: 1, z: 2, y: 0, hubId: "hangzhou", expiresAtGameMin: S.gameMin + 600,
+    stolen: false }];
+  S.player.armed = true;
+  assert.equal(saveMod.saveGame(fakeStorage), true, "저장 성공");
+  const good = saveMod.loadSaveData(fakeStorage);
+  assert.equal(good.playerSect.name, "하네스문", "자기 문파 저장");
+  assert.equal(good.story.act2Stage, 2, "주이야기 2막 저장");
+  assert.equal(good.lootDrops.length, 1, "전리품 저장");
+  assert.equal(good.player.armed, true, "무장 상태 저장");
+
+  // 깨진 필드(NaN→null, 음수 공헌, 깨진 서브시스템)가 섞여도 복구해 이어진다
+  const broken = JSON.parse(JSON.stringify(good));
+  broken.player.gold = null; broken.player.hp = "많음";
+  broken.affiliation = { originId: 42, sectId: null, contribution: -30, former: "x" };
+  broken.weather = { kind: 7 }; broken.boatVoyage = { fromPortId: 1 };
+  broken.inventory = { wine_bottle: -2, dried_ration: 3 };
+  broken.playerSect.faction = "중립"; broken.playerSect.residence = null;
+  assert.equal(saveMod.validateGameSave(broken).ok, false, "깨진 세이브는 검증 거부");
+  const repaired = saveMod.repairGameSave(broken);
+  assert.ok(repaired && repaired.repairs.length >= 5, "복구 항목 기록");
+  assert.deepEqual(repaired, coreSave.repairGameSave(broken), "복구 코어/게임 패리티");
+  assert.equal(saveMod.validateGameSave(repaired.data).ok, true, "복구 후 검증 통과");
+  assert.equal(repaired.data.playerSect.name, "하네스문", "복구해도 자기 문파 유지");
+  store.set(saveMod.SAVE_KEY, JSON.stringify(broken));
+  const recovered = saveMod.loadSaveData(fakeStorage);
+  assert.ok(recovered, "깨진 본 세이브 복구 로드 (이어하기 표시 가능)");
+  assert.equal(recovered.player.gold, 0, "깨진 금화만 기본값");
+  assert.equal(saveMod.saveSummary(recovered).day, 2, "이어하기 요약 재료");
+  // 복구본으로 본 세이브가 정리됐다
+  assert.equal(saveMod.validateGameSave(
+    JSON.parse(store.get(saveMod.SAVE_KEY))).ok, true, "본 세이브 정리");
+
+  // 본 세이브가 복구 불가(JSON 깨짐)면 직전 백업으로 되돌린다
+  S.player.gold = 999;
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  assert.ok(store.get(saveMod.SAVE_BACKUP_KEY), "직전 정상 세이브 백업");
+  store.set(saveMod.SAVE_KEY, "{깨진 json");
+  const fromBackup = saveMod.loadSaveData(fakeStorage);
+  assert.ok(fromBackup, "백업 폴백 로드");
+  assert.equal(fromBackup.player.gold, 0, "백업은 직전 저장 시점");
+  assert.equal(saveMod.rawSaveExists(fakeStorage), true, "원본 존재 확인");
+
+  // 상태가 깨진 채(NaN) 저장해도 검증 가능한 세이브만 쓴다
+  S.player.gold = NaN; S.player.hp = Infinity;
+  assert.equal(saveMod.saveGame(fakeStorage), true, "깨진 상태 저장도 복구해 씀");
+  const stored = JSON.parse(store.get(saveMod.SAVE_KEY));
+  assert.equal(saveMod.validateGameSave(stored).ok, true, "저장본 검증 통과");
+  S.player.gold = 888; S.player.hp = 100;
+
+  // 저장 버튼: 패널이 닫혀 화면이 어둡게 남지 않고, 재로드 시 이어하기 재료가 있다
+  globalThis.localStorage = fakeStorage;
+  try {
+    const panel = elements.get("detailPanel");
+    panel.classList.add("open");
+    elements.get("btnSaveNow").click();
+    assert.equal(panel.classList.contains("open"), false, "저장 후 상세 패널 닫힘");
+    assert.equal(elements.get("saveState").textContent, "저장됨", "저장 상태 표시");
+    const reloaded = saveMod.loadSaveData(fakeStorage); // 새로고침 시뮬레이션
+    assert.ok(reloaded && reloaded.player.gold === 888, "재로드 이어하기 데이터");
+    assert.ok(saveMod.saveSummary(reloaded).locationId, "이어하기 요약 장소");
+  } finally { delete globalThis.localStorage; }
+  S.playerSect = null; S.story = null; S.lootDrops = [];
+});
+
 check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·건물 규모·세이브", () => {
   // 코어/게임 패리티: 상수·추첨·이름·숙박·의뢰·정보·정리·배율 계획
   assert.deepEqual(roadsideMod.ROADSIDE_INN_SIZE, { ...coreRoadside.ROADSIDE_INN_SIZE });
@@ -2377,6 +2466,100 @@ check("소리: 절차 환경음·효과음·음소거·자동재생 정책·세�
     `osc=${globalThis.__audioStub.oscillators} sources=${globalThis.__audioStub.sources}`);
 });
 
+
+check("모바일 무장 버튼 + 상단 HUD 겹침: 큰 버튼 터치 토글, 대표 뷰포트 사각형 무겹침", () => {
+  const html = readFileSync(new URL("index.html", root), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  // 무장 버튼은 상단 칩이 아니라 터치 클러스터에 있다 (나침반에 깔리지 않음)
+  const chipsHtml = html.slice(html.indexOf('id="chips"'), html.indexOf('id="detailPanel"'));
+  const touchHtml = html.slice(html.indexOf('id="touch"'));
+  assert.ok(!chipsHtml.includes("btnArmed"), "무장 버튼이 상단 칩에 없음");
+  assert.ok(touchHtml.includes('id="btnArmed"'), "무장 버튼이 터치 클러스터에 있음");
+  assert.ok(css.includes("flex-wrap:wrap"), "칩 줄 줄바꿈");
+  // 키 분리: R=운기 전용, T=무장 (예전엔 R이 둘 다 토글했다)
+  const inputSrc = readFileSync(new URL("src/game/input.js", root), "utf8");
+  assert.ok(!/KeyR[^\n]*toggleArmed/.test(inputSrc), "R은 무장을 토글하지 않음");
+  assert.ok(/KeyT[^\n]*toggleArmed/.test(inputSrc), "T가 무장 토글");
+  assert.ok(html.includes("T 무장/해제"), "도움말에 무장 키 안내");
+  // 터치(pointerdown)로 실제 토글 + 라벨이 상태/행동을 함께 표시
+  const btn = elements.get("btnArmed");
+  const before = S.player.armed === true;
+  uiMod.updateHud();
+  assert.ok(btn.textContent.includes(before ? "무장중" : "비무장"), "버튼 상태 라벨");
+  assert.ok(btn.textContent.includes(before ? "눌러 해제" : "눌러 무장"), "버튼 행동 라벨");
+  btn.dispatch("pointerdown");
+  assert.equal(S.player.armed, !before, "무장 버튼 터치 토글");
+  btn.dispatch("pointerdown");
+  assert.equal(S.player.armed, before, "무장 버튼 재터치 복원");
+  // CSS에서 핵심 수치를 읽어 대표 뷰포트 사각형 겹침을 검사한다.
+  // 높이 추정: HUD 86~90(시계 2줄 포함), 나침반 78(정보 1줄)/92(2줄),
+  // 의뢰줄 44(2줄), 의뢰 버튼 열 152(4개), 칩 너비는 라벨 길이 추정.
+  const num = (re, label) => { const m = css.match(re); assert.ok(m, label); return Number(m[1]); };
+  const armedW = num(/#btnArmed \{[^}]*width:(\d+)px/, "무장 버튼 너비");
+  const armedH = num(/#btnArmed \{[^}]*height:(\d+)px/, "무장 버튼 높이");
+  const armedRight = num(/#btnArmed \{ right:(\d+)px/, "무장 버튼 right");
+  const armedBottom = num(/#btnArmed \{[^}]*bottom:calc\((\d+)px/, "무장 버튼 bottom");
+  assert.ok(armedW >= 64 && armedH >= 64, `무장 버튼 터치 크기 ${armedW}x${armedH}`);
+  const compassTopStacked = num(/@media \(max-width:1100px\) \{\s*#compass \{ top:calc\((\d+)px/, "나침반 stacked top");
+  const questTopStacked = num(/#questLine \{ top:calc\((\d+)px[^}]*max-width:52vw/, "의뢰줄 stacked top");
+  const touchBtn = (id, defW = 66, defH = 66) => {
+    const m = css.match(new RegExp(`#${id}\\s*\\{([^}]*)\\}`));
+    assert.ok(m, id);
+    const body = m[1];
+    const get = (re) => { const x = body.match(re); return x ? Number(x[1]) : null; };
+    return { right: get(/right:(\d+)px/), left: get(/left:(\d+)px/),
+      bottom: get(/bottom:calc\((\d+)px/), w: get(/width:(\d+)px/) ?? defW,
+      h: get(/height:(\d+)px/) ?? defH };
+  };
+  const viewports = [[360, 740], [390, 844], [430, 932], [800, 360], [1024, 768], [1280, 800]];
+  for (const [W, H] of viewports) {
+    const stacked = W <= 1100, small = W <= 480, short = H <= 500;
+    const rects = {};
+    const hudW = small ? 136 : 148;
+    rects.hud = { x: 8, y: 8, w: hudW, h: small ? 86 : 90 };
+    // 칩: 경계 칩까지 뜬 최악 경우 너비 추정으로 줄바꿈 시뮬레이션
+    const chipWidths = [70, 62, 58, 58, 36, 36, 34], gap = small ? 4 : 5;
+    const chipsMaxW = W - (small ? 160 : 176);
+    let rows = 1, rowW = 0;
+    for (const w of chipWidths) {
+      const add = (rowW ? gap : 0) + w;
+      if (rowW && rowW + add > chipsMaxW) { rows++; rowW = w; } else rowW += add;
+    }
+    const chipsW = Math.min(chipsMaxW, chipWidths.reduce((a, b) => a + b, 0) + gap * 6);
+    rects.chips = { x: W - 8 - chipsW, y: 8, w: chipsW, h: rows * 30 + (rows - 1) * gap };
+    const compassW = stacked ? Math.min(430, W * 0.92) : Math.min(430, W * 0.56);
+    rects.compass = { x: (W - compassW) / 2, y: stacked ? compassTopStacked : 8,
+      w: compassW, h: stacked ? 78 : 92 };
+    rects.questLine = short
+      ? { x: 154, y: questTopStacked, w: Math.min(W * 0.52, W - 340), h: 44 }
+      : { x: 8, y: stacked ? questTopStacked : 102,
+          w: stacked ? W * 0.52 : Math.min(W * 0.62, 340), h: 44 };
+    const qpW = stacked ? Math.min(160, W * 0.42) : 160;
+    rects.questPanel = short
+      ? { x: 154, y: 232, w: W - 154 - 190, h: 44 }
+      : { x: W - 8 - qpW, y: stacked ? questTopStacked : 42, w: qpW, h: 152 };
+    rects.btnArmed = { x: W - armedRight - armedW, y: H - armedBottom - armedH, w: armedW, h: armedH };
+    rects.joyBase = { x: 18, y: H - 24 - 124, w: 124, h: 124 };
+    for (const id of ["btnAtk", "btnDash", "btnLeap", "btnAct", "btnDis", "btnMed", "btnMap"]) {
+      const b = touchBtn(id);
+      if (short && id === "btnMed") { b.left = 154; b.bottom = 24; }
+      if (short && id === "btnMap") { b.left = 224; b.bottom = 24; }
+      rects[id] = { x: b.left ?? (W - b.right - b.w), y: H - b.bottom - b.h, w: b.w, h: b.h };
+    }
+    const names = Object.keys(rects);
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+      const a = rects[names[i]], b = rects[names[j]];
+      const overlap = a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 &&
+        a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
+      assert.ok(!overlap, `${W}x${H} ${names[i]}↔${names[j]} 겹침 ` +
+        `(${JSON.stringify(a)} vs ${JSON.stringify(b)})`);
+    }
+    for (const [name, r] of Object.entries(rects))
+      assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H,
+        `${W}x${H} ${name} 화면 밖 ${JSON.stringify(r)}`);
+  }
+  console.log(`    armedBtn=${armedW}x${armedH} viewports=${viewports.length} 무겹침`);
+});
 
 check("날씨: 기후·전이·영향(시야/이동/소문/NPC 동선)·연출·소리·세이브", () => {
   // 코어/게임 패리티: 가중치·영향·굴림·전이·정리·계절
@@ -3186,15 +3369,44 @@ check("모바일 버튼 배치: 조이스틱·도약 등 터치 버튼이 겹치
           `${W}x${H}에서 ${a.id}와 ${b.id} 겹침`);
       }
   }
-  // 시작 화면(출신 선택) 터치 스크롤: body touch-action:none에 막히지 않게
-  // 오버레이와 스크롤 영역이 pan-y를 명시하고, 작은 화면에서는 위에서 쌓는다
+  // 시작 화면(진영/출신 선택) 터치 스크롤 회귀 방지 (실기기에서 안 먹혔던 건):
+  // ① 전역 touchmove preventDefault가 스크롤 영역을 막으면 안 된다
+  // ② html/body에 touch-action:none이 있으면 안 된다 (캔버스에만)
+  // ③ 오버레이는 safe center/flex-start + dvh, 자손까지 pan-y
   for (const sel of ["#startOverlay", "#originBtns", "#menuBtns", "#detailPanel"])
     assert.ok(new RegExp(sel.replace("#", "#") + "\\s*\\{[^}]*touch-action:pan-y")
       .test(html), `${sel} 터치 스크롤 허용`);
   assert.ok(/#startOverlay\s*\{[^}]*overflow-y:auto/.test(html),
     "시작 화면 전체 스크롤");
-  assert.ok(/@media \(max-height:760px\)[\s\S]*?#startOverlay \{ justify-content:flex-start/
-    .test(html), "작은 화면에서 시작 화면 위쪽 정렬+스크롤");
+  assert.ok(/#startOverlay\s*\{[^}]*justify-content:flex-start; justify-content:safe center/
+    .test(html), "시작 화면 넘칠 때 위쪽부터 스크롤 (safe center)");
+  assert.ok(/#startOverlay\s*\{[^}]*height:100dvh/.test(html),
+    "시작 화면 dvh 높이");
+  assert.ok(/#startOverlay \* \{ touch-action:pan-y/.test(html),
+    "시작 화면 버튼 위 스와이프도 스크롤");
+  assert.ok(/#originBtns \{ max-height:52vh; max-height:52dvh; overflow-y:auto/
+    .test(html), "출신 목록 자체 스크롤 (dvh 폴백)");
+  assert.ok(!/html,body \{[^}]*touch-action:none/.test(html),
+    "html/body touch-action:none 없음");
+  assert.ok(/#game \{[^}]*touch-action:none/.test(html),
+    "게임 캔버스만 touch-action:none");
+  const inputSrc = readFileSync(new URL("src/game/input.js", root), "utf8");
+  assert.ok(!/addEventListener\("touchmove", \(e\) => e\.preventDefault\(\)/
+    .test(inputSrc), "전역 touchmove 무조건 차단 없음");
+  assert.ok(/isScrollableTouchTarget\(e\.target\)/.test(inputSrc),
+    "touchmove는 스크롤 영역 밖에서만 차단");
+  // 스크롤 영역 판정: 버튼→출신 목록→시작 오버레이 체인은 허용, 캔버스는 차단
+  const chain = (ids) => ids.reduceRight((parent, id) =>
+    ({ id, parentElement: parent }), null);
+  assert.equal(inputMod.isScrollableTouchTarget(
+    chain(["", "originBtns", "startOverlay"])), true, "출신 버튼 스크롤 허용");
+  assert.equal(inputMod.isScrollableTouchTarget(
+    chain(["", "factionBtns", "startOverlay"])), true, "진영 버튼 스크롤 허용");
+  assert.equal(inputMod.isScrollableTouchTarget(
+    chain(["", "menuBtns", "menuOverlay"])), true, "메뉴 목록 스크롤 허용");
+  assert.equal(inputMod.isScrollableTouchTarget(
+    chain(["game"])), false, "게임 캔버스는 차단 유지");
+  assert.equal(inputMod.isScrollableTouchTarget(null), false);
   // 도약은 공격 아래 같은 열에 있다
   assert.ok(rules.btnLeap.bottom < rules.btnAtk.bottom, "도약이 공격 아래");
   assert.ok(Math.abs(rules.btnLeap.right - rules.btnAtk.right) < 16,
@@ -3571,6 +3783,76 @@ check("주이야기 2막 「맹주령 공개」: 조건·단서·대결·결단�
   p.armed = true;
 });
 
+
+check("주이야기 3막 「강호의 판」: 소집·대표 청취·해법·대결·결말·세이브", () => {
+  assert.deepEqual(storyMod.STORY_ACT3_CHOICES, coreStory.STORY_ACT3_CHOICES);
+  const p = S.player;
+  p.gold = 600; p.hp = 300; p.maxHp = 300; p.downed = false;
+  // 2막 진실 결단 직후 상태가 이어진다 (평판은 시간 감쇠가 있어 명시 설정)
+  assert.equal(storyMod.storyState().act2Stage, 4);
+  p.standing = 45; // 진실 결단 3막 조건: 평판 절댓값 40+
+  assert.match(storyMod.storyHudLine(), /3막.*조건 충족/);
+  const talkStory = (npcId, option) => {
+    const n = npc(npcId);
+    assert.ok(n, `3막 인물 ${npcId}`);
+    assert.ok(n.name.startsWith("★"), `★ 표시 ${n.name}`);
+    for (const m of S.npcs)
+      if (m !== n && m.active && m.pos.distanceTo(n.pos) < 4) m.pos.x += 25;
+    p.pos.set(n.pos.x + 1.2, n.pos.y, n.pos.z);
+    tryInteract();
+    clickMenuOption(option);
+  };
+  loadLocation("inn_village", "travel");
+  talkStory("story_seol_yeonhwa", "소집에 응한다");
+  clickMenuOption("3막을 시작한다");
+  assert.equal(storyMod.storyState().act3Stage, 1);
+  assert.match(storyMod.storyHudLine(), /3막 「강호의 판」/);
+  loadLocation("kaifeng", "travel");
+  for (const id of ["story_seol_yeonhwa", "story_gu_mujin",
+      "story_jeok_socheon"])
+    talkStory(id, "대표 입장 듣기");
+  assert.equal(storyMod.storyState().act3Stage, 2, "세 대표 청취 완료");
+  talkStory("story_seol_yeonhwa", "해법 고르기");
+  const labels = elements.get("menuBtns").children
+    .map((b) => b.textContent).join(" | ");
+  for (const name of ["정파의 판", "사파의 판", "마교의 판", "삼자 중재",
+      "홀로 서는 판"])
+    assert.ok(labels.includes(name), `해법 ${name}: ${labels}`);
+  clickMenuOption("정파의 판");
+  assert.equal(storyMod.storyState().act3Stage, 3);
+  assert.equal(storyMod.storyState().act3Choice, "jeongpa");
+  talkStory("story_seol_yeonhwa", "맞선다");
+  const foes = S.npcs.filter((n) => n.job === "story_foe" && n.active &&
+    !n.dead && !n.downed);
+  assert.equal(foes.length, storyMod.act3FoeCount(storyMod.storyState()),
+    "지지 반영 적 수");
+  assert.ok(foes.every((f) => f.name.includes("마교 자객")), "정파 해법의 적");
+  for (const f of foes) { f.hp = 0; actionsMod.downNpc(f); }
+  step(1 / 30);
+  assert.equal(storyMod.storyState().act3Stage, 4, "대결 완료");
+  talkStory("story_seol_yeonhwa", "마지막 결단");
+  clickMenuOption("판을 나눈다");
+  const st = storyMod.storyState();
+  assert.equal(st.act3Stage, 5);
+  assert.equal(st.act3Ending, "무림맹의 판");
+  assert.match(storyMod.storyHudLine(), /3막.*완료/);
+  assert.match(storyMod.storyDetailLine(), /3막/);
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.story.act3Stage, 5, "3막 세이브");
+  saveMod.applySaveData(saved);
+  assert.equal(storyMod.storyState().act3Ending, "무림맹의 판", "3막 복원");
+  assert.deepEqual(
+    storyMod.sanitizeStoryState({ ...st, act3Final: null }),
+    coreStory.sanitizeStoryState({ ...st, act3Final: null }),
+    "깨진 3막 정리 패리티");
+  p.armed = true;
+});
+
 check("표행 동승·역참 마차·NPC끼리 사건·소식·동향", () => {
   // 코어/게임 패리티
   assert.equal(roadMod.rideFare("carriage", 800, { jeongpaTrend: 40 }),
@@ -3864,6 +4146,161 @@ check("마교 접경 거점: 혈운관 전초·황사진 시장 로딩·진영 �
   assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구세이브 통과");
   loadLocation("hangzhou", "travel");
   S.faction = "nangin";
+});
+
+
+check("접경 전선: 세력도·함락/탈환·순찰·물가·의뢰·소식·세이브", () => {
+  // 코어/게임 패리티: 같은 입력이면 같은 전선 결과
+  const rngSeq = () => { let seed = 7; return () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }; };
+  for (const delta of [-80, -55, 40, 65, 100]) {
+    const a = frontlineMod.applyFrontDelta(frontlineMod.emptyFrontline(540), delta, -20, 1000);
+    const b = coreFrontline.applyFrontDelta(coreFrontline.emptyFrontline(540), delta, -20, 1000);
+    assert.deepEqual(a, b, `전선 변화 패리티 delta=${delta}`);
+  }
+  const advA = frontlineMod.advanceFrontline(frontlineMod.emptyFrontline(540), 540 + 10 * 1440, rngSeq());
+  const advB = coreFrontline.advanceFrontline(coreFrontline.emptyFrontline(540), 540 + 10 * 1440, rngSeq());
+  assert.deepEqual(advA, advB, "일일 전선 진행 패리티");
+  for (const pf of ["jeongpa", "magyo", "sapa", "nangin"])
+    for (const fb of [-70, -30, 0, 30, 70]) {
+      const front = { ...frontlineMod.emptyFrontline(540), balance: fb, supply: 25 };
+      assert.equal(frontlineMod.frontPriceFactor(front, "border_market", pf),
+        coreFrontline.frontPriceFactor(front, "border_market", pf), "전선 물가 패리티");
+      assert.deepEqual(frontlineMod.frontPatrolPlan(front, "border_market"),
+        coreFrontline.frontPatrolPlan(front, "border_market"), "순찰 구성 패리티");
+      const input = { playerFaction: pf, hubFaction: "neutral", hubKind: "border",
+        standing: -20, credit: 40, disguised: false, sectGrudge: 0,
+        alliedGrudge: 0, knownCriminal: false, frontBalance: fb };
+      assert.equal(hostilityMod.baseAlertStage(input),
+        coreHostility.baseAlertStage(input), "전선 경계 패리티");
+    }
+  assert.deepEqual(frontlineMod.frontQuestDelta("front_smuggle", "sapa"),
+    coreFrontline.frontQuestDelta("front_smuggle", "sapa"));
+  assert.equal(frontlineMod.frontCombatDelta("magyo", true),
+    coreFrontline.frontCombatDelta("magyo", true));
+
+  // 기본 전선: 중립 시장은 양쪽 감시 순찰, 마교인은 경계 감시
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  S.frontline = frontlineMod.emptyFrontline(S.gameMin);
+  S.faction = "magyo"; S.player.standing = -15; S.player.credit = 40;
+  S.player.disguised = false; S.player.downed = false; S.sectGrudges = {};
+  S.factionGrudges = {}; S.accusation = null; S.traces = []; S.revenge = null;
+  loadLocation("border_market", "travel");
+  const patrols0 = S.npcs.filter((n) => n.frontPatrol);
+  assert.equal(patrols0.length, 2, "중립 시장 전선 순찰 2명");
+  assert.deepEqual(patrols0.map((n) => n.faction).sort(), ["jeongpa", "magyo"]);
+  for (let i = 0; i < 10; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 1, "기본 전선에서 마교인은 경계 감시");
+
+  // 플레이어 행동(의뢰·전투)으로 전선을 밀어 황사진 함락
+  const newsBefore = (S.worldNews || []).length;
+  frontlineMod.shiftFrontline(-80, -25, "테스트 전선 이동");
+  assert.equal(frontlineMod.frontline().control.border_market, "magyo", "황사진 마교 장악");
+  assert.ok((S.worldNews || []).length > newsBefore, "함락 소식이 길 소식으로 발행");
+  loadLocation("border_market", "travel");
+  const patrols1 = S.npcs.filter((n) => n.frontPatrol);
+  assert.ok(patrols1.length >= 3 && patrols1.every((n) => n.faction === "magyo"),
+    `장악 후 마교 순찰만: ${patrols1.map((n) => n.faction)}`);
+  for (let i = 0; i < 10; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "장악한 시장에서는 교도가 평온");
+  // 물가: 긴장+보급 차단이라 비싸고, 원수(정파)가 사파보다 더 낸다
+  const grocer = S.npcs.find((n) => /잡화점/.test(n.name));
+  S.faction = "jeongpa";
+  const priceJeongpa = economyMod.shopContextForNpc(grocer).frontFactor;
+  S.faction = "sapa";
+  const priceSapa = economyMod.shopContextForNpc(grocer).frontFactor;
+  assert.ok(priceJeongpa > priceSapa && priceSapa > 1,
+    `전선 물가 정파 ${priceJeongpa} > 사파 ${priceSapa} > 1`);
+  // 정파인은 장악된 시장에서 경고부터
+  S.faction = "jeongpa"; S.player.standing = 30;
+  loadLocation("border_market", "travel");
+  for (let i = 0; i < 10; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, "마교 장악 시장에서 정파인 경고");
+
+  // 객잔 정보로 전선 소식이 닿는다
+  S.player.gold = Math.max(S.player.gold, 50);
+  if (S.bounty) S.bounty.amount = 0;
+  actionsMod.buyInfo();
+  assert.ok(elements.get("toast").textContent.includes("접경"),
+    `객잔 전선 정보: ${elements.get("toast").textContent}`);
+
+  // 사파 밀수/중개 의뢰가 실제로 뜨고, 완료하면 보급이 오른다
+  S.frontline = { ...frontlineMod.emptyFrontline(S.gameMin),
+    balance: -30, supply: 30 };
+  S.faction = "sapa"; S.player.credit = 40; S.player.standing = 5;
+  loadLocation("border_market", "travel");
+  let broker = null, brokerPeriod = 0; const templatesHere = new Set();
+  for (let period = 0; period < 80; period++)
+    for (const q of quests.questDefsHere(period * 360 + 540)) {
+      templatesHere.add(q.templateId);
+      if (q.templateId === "front_broker" && !broker) { broker = q; brokerPeriod = period; }
+    }
+  assert.ok(templatesHere.has("front_smuggle"), `밀수 의뢰 후보: ${[...templatesHere]}`);
+  assert.ok(broker, "양쪽 거래 중개 의뢰 후보");
+  S.gameMin = brokerPeriod * 360 + 540; // 의뢰가 뜬 구간으로 맞춰 수락한다
+  frontlineMod.frontline().lastTickGameMin = S.gameMin;
+  assert.equal(quests.acceptCityQuest(broker.id), true);
+  const supplyBefore = frontlineMod.frontline().supply;
+  quests.questEvent("talk", broker.stages[0].target);
+  quests.questEvent("talk", broker.stages[1].target);
+  assert.equal(S.cityQuests[broker.id].state, "done", "중개 의뢰 완료");
+  assert.equal(frontlineMod.frontline().supply, supplyBefore + 8,
+    "중개 완료로 접경 보급 상승");
+
+  // 접경 전투(순찰 제압)는 전선을 민다
+  S.frontline = { ...frontlineMod.emptyFrontline(S.gameMin),
+    balance: -70, supply: 50,
+    control: { magyo_outpost: "magyo", border_market: "magyo" } };
+  loadLocation("border_market", "travel");
+  const patrol = S.npcs.find((n) => n.frontPatrol && n.faction === "magyo");
+  const balanceBefore = frontlineMod.frontline().balance;
+  actionsMod.downNpc(patrol);
+  assert.equal(frontlineMod.frontline().balance, balanceBefore + 3,
+    "마교 순찰 제압으로 전선이 정파 쪽으로");
+
+  // 일일 진행: 시간이 흐르면 NPC 사건으로 전선이 산다
+  const front = frontlineMod.frontline();
+  front.lastTickGameMin = S.gameMin - 3 * 1440;
+  const events = frontlineMod.updateFrontline();
+  assert.ok(Array.isArray(events), "일일 전선 진행 실행");
+  assert.equal(frontlineMod.frontline().lastTickGameMin, S.gameMin);
+
+  // 혈운관 함락: 분타 혜택이 끊기고 순찰·경계가 뒤집힌다
+  frontlineMod.shiftFrontline(200, 0, "테스트 함락");
+  assert.equal(frontlineMod.frontline().control.magyo_outpost, "jeongpa", "혈운관 함락");
+  S.faction = "magyo"; S.player.standing = -15;
+  loadLocation("magyo_outpost", "travel");
+  assert.equal(sectsMod.sectHere(), null, "함락된 분타는 사문 혜택 없음");
+  assert.ok(S.npcs.filter((n) => n.frontPatrol)
+    .every((n) => n.faction === "jeongpa"), "함락 후 정파 수비 순찰");
+  for (let i = 0; i < 10; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, "함락된 전초에서 마교인 경고");
+
+  // 세이브 왕복 + 구세이브(전선 없음) + 깨진 전선 복구
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.frontline.control.magyo_outpost, "jeongpa", "전선 세이브 포함");
+  saveMod.applySaveData(saved);
+  assert.equal(frontlineMod.frontline().control.magyo_outpost, "jeongpa",
+    "전선 이어하기 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.frontline;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구세이브 통과");
+  saveMod.applySaveData(oldSave);
+  assert.equal(frontlineMod.frontline().balance, -10, "구세이브는 기본 전선");
+  const broken = saveMod.loadSaveData(fakeStorage);
+  broken.frontline = { balance: "깨짐" };
+  assert.equal(saveMod.validateGameSave(broken).ok, false);
+  const repaired = saveMod.repairGameSave(broken);
+  assert.ok(repaired && saveMod.validateGameSave(repaired.data).ok, "깨진 전선 복구");
+
+  // 상태 복원 (뒤 perf 체크에 영향 없게)
+  S.frontline = frontlineMod.emptyFrontline(S.gameMin);
+  S.faction = "nangin"; S.player.standing = 15;
+  loadLocation("hangzhou", "travel");
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
