@@ -557,6 +557,20 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
     `petals=${petalPoints.geometry.drawRange.count}`);
 });
 
+check("말 걸음: 서 있으면 다리가 멈추고 달리면 움직인다", () => {
+  const horse = charMod.horseMesh;
+  horse.anim = null;
+  for (let i = 0; i < 20; i++) charMod.animateHorse(horse, 1 / 30);
+  assert.ok(horse.legs.every((l) => Math.abs(l.rotation.x) < 1e-6), "정지");
+  let max = 0;
+  for (let i = 0; i < 30; i++) {
+    horse.group.position.z += 0.3;
+    charMod.animateHorse(horse, 1 / 30);
+    max = Math.max(max, Math.abs(horse.legs[0].rotation.x));
+  }
+  assert.ok(max > 0.3, `달리기 다리 ${max.toFixed(2)}`);
+});
+
 check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세", () => {
   const person = charMod.makePerson(0x4a6a8a, 0x2a3a5a, sceneMod.scene);
   let maxLeg = 0, maxArm = 0;

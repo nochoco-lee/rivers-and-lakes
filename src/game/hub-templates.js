@@ -1,15 +1,15 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280800";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612280800";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280800";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612280800";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280800";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612280800";
-import { inferNpcJob } from "./rules.js?v=202612280800";
-import { assignSchedules } from "./schedule.js?v=202612280800";
-import { Part } from "./geom.js?v=202612280800";
-import { curvedRoof } from "./roof.js?v=202612280800";
+import { M, S } from "./state.js?v=202612280815";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612280815";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280815";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612280815";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280815";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612280815";
+import { inferNpcJob } from "./rules.js?v=202612280815";
+import { assignSchedules } from "./schedule.js?v=202612280815";
+import { Part } from "./geom.js?v=202612280815";
+import { curvedRoof } from "./roof.js?v=202612280815";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.

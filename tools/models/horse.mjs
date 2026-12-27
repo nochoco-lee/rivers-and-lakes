@@ -118,28 +118,37 @@ function buildTack() {
 
 // 다리: 원점 = 어깨/고관절, 지면은 -1.05
 function buildLeg(front) {
-  const l = new Part();
+  const l = new Part(), low = new Part(); // low = 앞무릎·뒷비절 아래
   const pts = front
     ? [[0, 0.1, 0], [0, -0.18, 0.012], [0, -0.45, 0.02], [0, -0.53, 0.028], [0, -0.62, 0.018], [0, -0.86, 0.018], [0, -0.93, 0.045], [0, -0.985, 0.068]]
     : [[0, 0.12, 0.04], [0, -0.14, 0.035], [0, -0.38, -0.07], [0, -0.5, -0.115], [0, -0.6, -0.095], [0, -0.86, -0.045], [0, -0.93, -0.015], [0, -0.985, 0.012]];
   const radii = front
     ? [[0.09, 0.14], [0.072, 0.092], [0.05, 0.058], [0.058, 0.064], [0.038, 0.044], [0.038, 0.046], [0.052, 0.056], [0.042, 0.048]]
     : [[0.11, 0.19], [0.096, 0.145], [0.056, 0.078], [0.052, 0.082], [0.04, 0.05], [0.038, 0.048], [0.052, 0.058], [0.042, 0.048]];
-  l.tube(pts, radii, (j) => (j >= 4 ? DARK : COAT), { seg: 10 });
+  const k = pts[3], r = radii[3];
+  l.tube(pts.slice(0, 4), radii.slice(0, 4), COAT, { seg: 10 });
+  low.blob(k, r[0] * 1.02, r[1] * 0.98, r[1] * 0.98, COAT, 10, 6); // 굽혀도 틈이 없게
+  low.tube(pts.slice(3), radii.slice(3), (j) => (j >= 1 ? DARK : COAT), { seg: 10 });
   const z = pts[pts.length - 1][2] + 0.008;
-  l.lathe([[0.002, -1.05], [0.078, -1.048], [0.058, -0.97], [0.04, -0.96]], 0x241c18, { z, seg: 12, sz: 1.1 });
-  return l;
+  low.lathe([[0.002, -1.05], [0.078, -1.048], [0.058, -0.97], [0.04, -0.96]], 0x241c18, { z, seg: 12, sz: 1.1 });
+  return { upper: l, low, knee: k };
 }
 
 export function buildHorse() {
   const body = buildBody();
   body.merge(buildTack());
   const front = buildLeg(true), back = buildLeg(false);
+  // 관절 노드 아래에 원래 좌표를 되돌리는 노드를 둔다
+  const leg = (side, g, at) => node("leg_" + side, g.upper, { t: at, children: [
+    node("knee_" + side, null, { t: g.knee, children: [
+      node("shank_" + side, g.low, { t: g.knee.map((v) => -v) }),
+    ] }),
+  ] });
   return node("horse", null, { children: [
     node("body", body),
-    node("leg_fl", front, { t: [-0.17, 1.05, 0.56] }),
-    node("leg_fr", front, { t: [0.17, 1.05, 0.56] }),
-    node("leg_bl", back, { t: [-0.18, 1.05, -0.62] }),
-    node("leg_br", back, { t: [0.18, 1.05, -0.62] }),
+    leg("fl", front, [-0.17, 1.05, 0.56]),
+    leg("fr", front, [0.17, 1.05, 0.56]),
+    leg("bl", back, [-0.18, 1.05, -0.62]),
+    leg("br", back, [0.18, 1.05, -0.62]),
   ] });
 }

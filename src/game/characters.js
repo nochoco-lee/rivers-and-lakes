@@ -1,10 +1,10 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280800";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280800";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612280800";
-import { addCollider } from "./physics.js?v=202612280800";
-import { Part } from "./geom.js?v=202612280800";
+import { M, S } from "./state.js?v=202612280815";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280815";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612280815";
+import { addCollider } from "./physics.js?v=202612280815";
+import { Part } from "./geom.js?v=202612280815";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -227,7 +227,10 @@ export const horseMesh = (() => {
   AssetManager.place("horse", g, { onLoad(root) {
     const names = ["leg_fl", "leg_fr", "leg_bl", "leg_br"];
     const assetLegs = names.map((n) => root.getObjectByName(n));
-    if (assetLegs.every(Boolean)) horse.legs = assetLegs;
+    if (assetLegs.every(Boolean)) {
+      horse.legs = assetLegs;
+      horse.knees = names.map((n) => root.getObjectByName(n.replace("leg_", "knee_")));
+    }
     const assetBody = root.getObjectByName("body");
     if (assetBody) horse.body = assetBody;
   } });
@@ -335,6 +338,28 @@ export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
   AssetManager.place("pine", g, { lod: PINE_LOD, scale: [1.15 * size, 1.05 * size, 1.15 * size], rotationY: rnd() * 6.28,
     tint: { leaf: leafColor }, shareTint: true });
   addCollider(x, z, 0.8, 0.8, baseY + 5);
+}
+
+// 말 걸음: 실제 이동 속도로 대각선 트롯을 굴린다. 서 있으면 다리를 모으고 선다.
+export function animateHorse(horse, dt) {
+  const a = horse.anim || (horse.anim = { phase: 0, amp: 0, x: null, z: null });
+  const p = horse.group.position;
+  let d = a.x == null ? 0 : Math.hypot(p.x - a.x, p.z - a.z);
+  if (d > 3) d = 0; // 순간이동
+  a.x = p.x; a.z = p.z;
+  const speed = dt > 0 ? Math.min(16, d / dt) : 0;
+  a.amp += (Math.min(1, speed / 5) - a.amp) * Math.min(1, dt * 8);
+  if (speed > 0.25) a.phase += dt * (4 + speed * 0.9);
+  const s = Math.sin(a.phase), c = Math.cos(a.phase), swing = s * 0.55 * a.amp;
+  // 순서: 앞왼, 앞오른, 뒤왼, 뒤오른. 대각선 다리가 같이 움직인다
+  [1, -1, -1, 1].forEach((side, i) => {
+    horse.legs[i].rotation.x = swing * side;
+    const knee = horse.knees && horse.knees[i];
+    if (!knee) return;
+    const lift = Math.max(0, -c * side) * a.amp; // 다리가 앞으로 나가는 동안 접는다
+    knee.rotation.x = i < 2 ? lift * 1.5 : -lift * 0.8; // 앞무릎은 뒤로, 뒷비절은 앞으로
+  });
+  return { bob: Math.abs(s) * 0.08 * a.amp, pitch: Math.sin(a.phase * 2) * 0.03 * a.amp };
 }
 
 // ---------- 절차 걷기 애니메이션 ----------
