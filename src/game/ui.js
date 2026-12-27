@@ -1,20 +1,21 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271605";
-import { $ } from "./dom.js?v=202612271605";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271605";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271605";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271605";
-import { camYaw } from "./input.js?v=202612271605";
-import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271605";
-import { inventoryEntries } from "./economy.js?v=202612271605";
-import { DIRECTION_NAMES, SECT_STAGE_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271605";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612271605";
-import { cityQuestHudLine } from "./quests.js?v=202612271605";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271605";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271605";
-import { weatherHudLine } from "./weather.js?v=202612271605";
-import { magyoLine } from "./magyo.js?v=202612271605";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271649";
+import { $ } from "./dom.js?v=202612271649";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271649";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271649";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271649";
+import { camYaw } from "./input.js?v=202612271649";
+import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271649";
+import { inventoryEntries } from "./economy.js?v=202612271649";
+import { DIRECTION_NAMES, SECT_STAGE_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271649";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612271649";
+import { cityQuestHudLine } from "./quests.js?v=202612271649";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271649";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271649";
+import { weatherHudLine } from "./weather.js?v=202612271649";
+import { magyoLine } from "./magyo.js?v=202612271649";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612271649";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -25,7 +26,18 @@ export function toast(msg, ms = 2600) {
 // 코어 geography.ts compassRelativeAngle/compassBarRatio/edgeMarkerRatio 미러
 export const normalizeAngle = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a <= -Math.PI) a += Math.PI * 2; return a; };
 export const compassRelativeAngle = (bearing, yaw) => normalizeAngle((Math.PI - bearing) - (-yaw)); // 0=전방, +=오른쪽
-export const compassBarRatio = (rel, halfFov = Math.PI / 3) => Math.abs(rel) > halfFov ? null : rel / halfFov;
+// 나침반 반시야각 ±108°: 정북을 봐도 동·서가 바 양쪽에 보인다 (코어 COMPASS_HALF_FOV 미러)
+export const COMPASS_HALF_FOV = Math.PI * 0.6;
+export const COMPASS_TICKS = [
+  ["북", 0, true], ["북동", Math.PI / 4, false], ["동", Math.PI / 2, true],
+  ["동남", Math.PI * 3 / 4, false], ["남", Math.PI, true],
+  ["남서", -Math.PI * 3 / 4, false], ["서", -Math.PI / 2, true],
+  ["서북", -Math.PI / 4, false],
+];
+export const compassHeading = (yaw) => { const h = (-yaw) % (Math.PI * 2); return h < 0 ? h + Math.PI * 2 : h; };
+export const compassPointName = (heading) =>
+  COMPASS_TICKS[Math.round(compassHeading(-heading) / (Math.PI / 4)) % 8][0];
+export const compassBarRatio = (rel, halfFov = COMPASS_HALF_FOV) => Math.abs(rel) > halfFov ? null : rel / halfFov;
 export const edgeMarkerRatio = (rel) => {
   const sx = Math.sin(rel), sy = -Math.cos(rel), m = Math.max(Math.abs(sx), Math.abs(sy)) || 1;
   return { x: sx / m, y: sy / m };
@@ -33,7 +45,7 @@ export const edgeMarkerRatio = (rel) => {
 export const fmtDist = (m) => m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
 export function updateCompass(force = false) { // 방향 안내: 가까운 거점 5곳은 야외에서만
   const now = performance.now();
-  if (!force && now - M.compassLastAt < 120) return; // HUD 매 프레임 갱신과 분리해 DOM 부담을 줄인다
+  if (!force && now - M.compassLastAt < 50) return; // HUD 매 프레임 갱신과 분리해 DOM 부담을 줄인다
   M.compassLastAt = now;
   const pw = playerWorldPos();
   const inHub = !S.wilderness;
@@ -44,15 +56,20 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
     ? nearestHubs(pw.x, pw.z, 5)
         .map((h) => ({ ...h, loc: locationById(h.id), rel: compassRelativeAngle(h.bearing, camYaw) }))
     : [];
-  // 나침반 바: 방위 눈금(북/동/남/서) + 거점 마커
+  // 나침반 바: 8방위 눈금(동서남북 굵게, 북은 붉게) + 거점 마커.
+  // 거점 안팎 모두 항상 보인다. ±108°라 어느 방향을 봐도 방위를 읽을 수 있다.
   const bar = $("compassMarkers");
   let barHtml = "";
-  const heading = -camYaw; // 카메라 전방 방위 (북=0, 시계방향)
-  for (const [label, ang] of [["북", 0], ["동", Math.PI / 2], ["남", Math.PI], ["서", -Math.PI / 2]]) {
+  const heading = compassHeading(camYaw); // 카메라 전방 방위 (북=0, 시계방향)
+  for (const [label, ang, cardinal] of COMPASS_TICKS) {
     const ratio = compassBarRatio(normalizeAngle(ang - heading));
     if (ratio !== null)
-      barHtml += `<span class="compassTick" style="left:${50 + ratio * 48}%">${label}</span>`;
+      barHtml += `<span class="compassTick${cardinal ? " cardinal" : ""}${label === "북" ? " north" : ""}" ` +
+        `style="left:${50 + ratio * 48}%">${label}</span>`;
   }
+  const headingEl = $("compassHeading");
+  if (headingEl)
+    headingEl.textContent = `🧭 ${compassPointName(heading)} ${Math.round(heading * 180 / Math.PI)}°`;
   near.forEach((h, i) => {
     const ratio = compassBarRatio(h.rel);
     if (ratio === null) return;
@@ -245,6 +262,8 @@ export function updateHud() {
   const gr = S.ledger.filter((e) => e.kind === "gratitude" && !e.settled).length;
   const gu = S.ledger.filter((e) => e.kind === "grudge" && !e.settled).length;
   $("ledgerLine").textContent = `은원 장부: 은혜 ${gr} · 원한 ${gu}` +
+    (bountyTier(bountyState().amount) > 0
+      ? ` · 📜 ${bountyPosterLine(bountyState())} (관아·개방에서 변제/자수)` : "") +
     (S.accusation ? " · ⚠ 지목됨 (객잔 주인/협객에게 소명)" : "") +
     (p.injuryT > 0 ? " · 내상" : "") + (S.duel ? " · ⚔ 비무 중" : "");
   const _loc = locationById(S.locationId);

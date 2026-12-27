@@ -3,16 +3,18 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271605";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271605";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271605";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271605";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271605";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271605";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612271605";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271605";
-import { WORLD_LOCATIONS } from "./data.js?v=202612271605";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271605";
+import { S } from "./state.js?v=202612271649";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271649";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271649";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271649";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271649";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271649";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612271649";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271649";
+import { WORLD_LOCATIONS } from "./data.js?v=202612271649";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271649";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612271649";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612271649";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -139,6 +141,37 @@ export function validateGameSave(data) {
         errors.push("magyo.errand가 객체가 아니다");
     }
   }
+  // 현상금 장부는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
+  // 깨진 값은 적용 시점에 정리한다 (crime sanitizeBounty).
+  if (data.bounty !== undefined && data.bounty !== null) {
+    if (!isObj(data.bounty)) errors.push("bounty가 객체가 아니다");
+    else {
+      const b = data.bounty;
+      if (b.amount !== undefined && (!isNum(b.amount) || b.amount < 0))
+        errors.push("bounty.amount가 올바르지 않다");
+      if (b.crimes !== undefined && !isObj(b.crimes))
+        errors.push("bounty.crimes가 객체가 아니다");
+      for (const k of ["postedAtGameMin", "lastCrimeAtGameMin", "hunterDueGameMin"])
+        if (b[k] !== undefined && b[k] !== null && !isNum(b[k]))
+          errors.push(`bounty.${k}가 숫자가 아니다`);
+    }
+  }
+  // 배 항해는 구버전 세이브에 없을 수 있다. 모양만 검증하고 적용 시 정리한다.
+  if (data.boatVoyage !== undefined && data.boatVoyage !== null) {
+    if (!isObj(data.boatVoyage)) errors.push("boatVoyage가 객체가 아니다");
+    else {
+      const bv = data.boatVoyage;
+      if (typeof bv.fromPortId !== "string" || typeof bv.toPortId !== "string")
+        errors.push("boatVoyage.fromPortId/toPortId가 문자열이 아니다");
+      if (!Array.isArray(bv.waypoints))
+        errors.push("boatVoyage.waypoints가 배열이 아니다");
+      for (const k of ["worldX", "worldZ", "heading"])
+        if (!isNum(bv[k])) errors.push(`boatVoyage.${k}가 숫자가 아니다`);
+    }
+  }
+  if (data.riverHideouts !== undefined && data.riverHideouts !== null &&
+      !isObj(data.riverHideouts))
+    errors.push("riverHideouts가 객체가 아니다");
   return { ok: errors.length === 0, errors };
 }
 
@@ -216,6 +249,9 @@ export function collectSaveData() {
     sectVisits: clone(S.sectVisits || {}), // 산문 출입 허락 (구버전 세이브에는 없음)
     weather: clone(ensureWeather()), // 날씨 상태 (구버전 세이브에는 없음)
     magyo: clone(S.magyo || emptyMagyoState()), // 마교 서열전 상태 (구버전 세이브에는 없음)
+    bounty: clone(bountyState()), // 현상금 장부 (구버전 세이브에는 없음)
+    boatVoyage: clone(S.boatVoyage), // 배 항해 (구버전 세이브에는 없음)
+    riverHideouts: clone(S.riverHideouts || {}), // 드러난 수채
   };
 }
 
@@ -281,6 +317,11 @@ export function applySaveData(data) {
   S.weather = sanitizeWeather(data.weather);
   // 마교 서열: 구버전은 신입 서열부터, 깨진 값은 걸러 낸다
   S.magyo = sanitizeMagyoState(data.magyo);
+  // 현상금: 구버전은 빈 장부, 깨진 값은 걸러 낸다
+  S.bounty = sanitizeBounty(data.bounty);
+  // 배 항해: 구버전은 없음, 깨진 항해는 버리고 야외/거점으로 이어진다
+  S.boatVoyage = sanitizeVoyage(data.boatVoyage);
+  S.riverHideouts = sanitizeRiverHideouts(data.riverHideouts);
   S.duel = null;
   S.locationId = data.locationId;
   return {

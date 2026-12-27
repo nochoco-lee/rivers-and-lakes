@@ -1,6 +1,6 @@
 // physics.js — 충돌체/플랫폼/지면 판정
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271605";
+import { S } from "./state.js?v=202612271649";
 
 // ---------- 충돌/지면 ----------
 // colliders: 벽 등 XZ AABB (top 아래에 있을 때만 막음)
@@ -65,6 +65,20 @@ function nearPlatforms(x, z) {
 }
 export function addCollider(x, z, w, d, top, opts = {}) { colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top, water: !!opts.water }); }
 export function addPlatform(x, z, w, d, top) { platforms.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top }); }
+// 회전 플랫폼 (다리 상판처럼 길 방향으로 놓인 판). heading은 yaw(atan2(dx,dz)).
+// AABB 필드는 공간 인덱스용 경계 상자이고, 실제 포함 판정은 로컬 좌표로 한다.
+export function addRotatedPlatform(cx, cz, halfW, halfL, heading, top) {
+  const r = Math.hypot(halfW, halfL);
+  platforms.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, top,
+    rot: { cx, cz, halfW, halfL, sin: Math.sin(heading), cos: Math.cos(heading) } });
+}
+export function platformContains(p, x, z) {
+  if (!p.rot) return x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ;
+  const dx = x - p.rot.cx, dz = z - p.rot.cz;
+  const side = dx * p.rot.cos - dz * p.rot.sin;
+  const fwd = dx * p.rot.sin + dz * p.rot.cos;
+  return Math.abs(side) <= p.rot.halfW && Math.abs(fwd) <= p.rot.halfL;
+}
 // kind: "path"(산길) | "rough"(거친 비탈) | "slope"(완충 비탈) | "bridge" 등.
 // 거친 비탈은 오를 수 있어도 바위·수풀로 느리고, 산길은 완만하고 빠르다.
 export function addRamp(minX, maxX, minZ, maxZ, axis, h0, h1, kind = "path") {
@@ -76,9 +90,23 @@ export function addRoughZone(minX, maxX, minZ, maxZ) {
 export function addWaterZone(minX, maxX, minZ, maxZ, surfaceY = 0.05) {
   waterZones.push({ minX, maxX, minZ, maxZ, surfaceY });
 }
+// 회전 물 구역 (강 구간처럼 비스듬한 수면). heading은 강 하류 방향 yaw.
+export function addRotatedWaterZone(cx, cz, halfW, halfL, heading, surfaceY = 0.05) {
+  const r = Math.hypot(halfW, halfL);
+  waterZones.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, surfaceY,
+    rot: { cx, cz, halfW, halfL, sin: Math.sin(heading), cos: Math.cos(heading) } });
+}
 export function waterAt(x, z) {
-  for (const w of waterZones)
-    if (x >= w.minX && x <= w.maxX && z >= w.minZ && z <= w.maxZ) return w;
+  for (const w of waterZones) {
+    if (x < w.minX || x > w.maxX || z < w.minZ || z > w.maxZ) continue;
+    if (w.rot) {
+      const dx = x - w.rot.cx, dz = z - w.rot.cz;
+      const side = dx * w.rot.cos - dz * w.rot.sin;
+      const fwd = dx * w.rot.sin + dz * w.rot.cos;
+      if (Math.abs(side) > w.rot.halfW || Math.abs(fwd) > w.rot.halfL) continue;
+    }
+    return w;
+  }
   return null;
 }
 export function rampHeightAt(r, x, z) {
@@ -93,7 +121,7 @@ export function rampGradient(r) { // 높이 기울기 벡터 (높아지는 방�
 export function groundHeight(x, z, feetY) {
   let g = 0;
   for (const p of nearPlatforms(x, z))
-    if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && p.top <= feetY + 0.55)
+    if (platformContains(p, x, z) && p.top <= feetY + 0.55)
       g = Math.max(g, p.top);
   for (const r of ramps) {
     if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
@@ -107,8 +135,9 @@ export function groundHeight(x, z, feetY) {
 export function surfaceHeightAt(x, z) {
   let g = 0;
   for (const p of nearPlatforms(x, z)) {
-    if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
-    const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
+    if (!platformContains(p, x, z)) continue;
+    const area = p.rot ? p.rot.halfW * p.rot.halfL * 4
+      : (p.maxX - p.minX) * (p.maxZ - p.minZ);
     // 테라스처럼 측면 충돌체 윗면과 같은 플랫폼은 지형이다 (지붕은 아니다).
     const solid = nearColliders(x, z).some((c) => Math.abs(c.top - p.top) < 0.01 &&
       x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
@@ -217,8 +246,9 @@ export function resolveColliders(pos, radius, feetY, opts = {}) {
 export function spawnSurfaceHeight(x, z) {
   let g = 0;
   for (const p of nearPlatforms(x, z)) {
-    if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
-    const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
+    if (!platformContains(p, x, z)) continue;
+    const area = p.rot ? p.rot.halfW * p.rot.halfL * 4
+      : (p.maxX - p.minX) * (p.maxZ - p.minZ);
     const solid = nearColliders(x, z).some((c) => Math.abs(c.top - p.top) < 0.01 &&
       x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
     if (p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);

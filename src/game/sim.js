@@ -1,27 +1,29 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271605";
-import { HORSE_SPEED } from "./data.js?v=202612271605";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271605";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271605";
-import { spawnBrother } from "./hub-chunk.js?v=202612271605";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271605";
-import { toast } from "./ui.js?v=202612271605";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271605";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271605";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271605";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271605";
-import { updateQuestReach } from "./quests.js?v=202612271605";
-import { updateSectAlert } from "./hostility.js?v=202612271605";
-import { updateRoadEvents } from "./road-events.js?v=202612271605";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271605";
-import { saveGame } from "./save.js?v=202612271605";
-import { martialMeditationTick } from "./martial.js?v=202612271605";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271605";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271605";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612271605";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612271605";
-import { updateMagyo } from "./magyo.js?v=202612271605";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271649";
+import { HORSE_SPEED } from "./data.js?v=202612271649";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271649";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271649";
+import { spawnBrother } from "./hub-chunk.js?v=202612271649";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271649";
+import { toast } from "./ui.js?v=202612271649";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271649";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271649";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271649";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271649";
+import { updateQuestReach } from "./quests.js?v=202612271649";
+import { updateSectAlert } from "./hostility.js?v=202612271649";
+import { updateRoadEvents } from "./road-events.js?v=202612271649";
+import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612271649";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271649";
+import { saveGame } from "./save.js?v=202612271649";
+import { martialMeditationTick } from "./martial.js?v=202612271649";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271649";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271649";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612271649";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612271649";
+import { updateMagyo } from "./magyo.js?v=202612271649";
+import { updateCrime } from "./crime.js?v=202612271649";
 
 export function step(dt) {
   const p = S.player;
@@ -31,8 +33,10 @@ export function step(dt) {
   updateQuestReach(); // 야외 조사 지점 도달 판정
   updateSectAlert(dt); // 문파/세력 경계·경고·적대 단계
   updateRoadEvents(dt); // 표행·녹림·기연: 시야 안 지속 행동, 밖은 추상 진행
+  if (updateBoatVoyage(dt) === "arrived") return; // 배 항해·수적 (river.js). 도착하면 거점 로드로 스텝 종료
   updateRoadsideInns(); // 길가 객잔 상주 NPC 스폰/정리 + 간단 의뢰 완료 판정
   updateMagyo(dt); // 마교 서열전 링아웃·항복·교내 의뢰·하극상 도전장 (본산 소속원만)
+  updateCrime(dt); // 현상금 식음·추격자 예고/도래·무단침입 감지 (crime.js)
   // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
   const elapsedGameMin = dt * S.timeScale / 60;
   S.gameMin += elapsedGameMin;
@@ -174,6 +178,7 @@ export function step(dt) {
   } else { p.pos.y = ground; p.airPeakY = null; }
   resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
   if (p.pos.y < 0) p.pos.y = 0;
+  clampPlayerToDeck(); // 승선 중에는 갑판 난간 밖으로 나가지 않는다 (river.js)
   // 발걸음/말발굽: 실제 이동 거리 누적 (경공 대시·공중에서는 없음)
   {
     const moved = Math.hypot(totalDx, totalDz);
@@ -230,6 +235,7 @@ export function step(dt) {
     if (S.duel && S.duel.opponent === n) continue; // 비무 AI는 아래에서
     if (n.hostileT > 0) continue; // 반격 AI는 아래 전투 블록에서
     if (n.roadEventId) continue; // 길 위 사건 NPC는 road-events가 대열로 움직인다
+    if (n.onBoat) { n.mesh.group.position.copy(n.pos); continue; } // 선원·승객은 갑판에 머문다 (river.js가 실어 나른다)
     if (n.guardDuty && S.sectAlert && (S.sectAlert.stage === 1 || S.sectAlert.stage === 2)) continue; // 문지기 감시 중
     let speed = n.speed || 0.9, dest = null;
     if (n.fleeT > 0) { // 맞으면 플레이어 반대쪽으로 도망
@@ -458,7 +464,7 @@ export function step(dt) {
       if (n.hostileT > 0 && n.active && !n.downed && !n.dead && n !== M.brother) {
         n.hostileT -= dt;
         n.decideT = (n.decideT || 0) - dt;
-        if (n.decideT <= 0 && !n.roadEventId && !(S.duel && S.duel.opponent === n)) {
+        if (n.decideT <= 0 && !n.roadEventId && n.pirateIdx === undefined && !(S.duel && S.duel.opponent === n)) { // 수적은 무리 단위로 river.js가 재판단
           n.decideT = 1.6;
           const decision = decideForNpc(n, "combat", {
             homeGround: !!(S.sectAlert && S.sectAlert.stage >= 3),
@@ -485,7 +491,7 @@ export function step(dt) {
             continue;
           }
         }
-        if (n.hostileT > 0) combatMove(n, n.combatSpeed || 4.4, n.dmg || 6);
+        if (n.hostileT > 0) { combatMove(n, n.combatSpeed || 4.4, n.dmg || 6); keepNpcOnDeck(n); }
       }
     if (S.revenge && S.revenge.state === "coming") {
       if (!S.revenge.warned && S.gameMin >= S.revenge.warnGameMin) {

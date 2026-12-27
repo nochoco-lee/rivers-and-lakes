@@ -4,16 +4,16 @@
 // 맞바꾸고, 꺾인 상대의 원한이 하극상 도전으로 돌아오며, 교내 의뢰가
 // 도전 사이 공헌을 쌓는 일상이다. 도전자는 유틸리티 AI(behavior.js)가
 // 성격·원한·전력으로 정한다 — 하드코딩 분기가 아니다.
-import { S, effMaxHp } from "./state.js?v=202612271605";
-import { clampStanding } from "./rules.js?v=202612271605";
-import { toast } from "./ui.js?v=202612271605";
-import { makeNpc } from "./characters.js?v=202612271605";
-import { assignSchedules } from "./schedule.js?v=202612271605";
-import { decideForNpc } from "./behavior.js?v=202612271605";
-import { addLedger } from "./systems.js?v=202612271605";
-import { affiliation, gainContribution, rankName } from "./sects.js?v=202612271605";
-import { grantItem, itemDefById } from "./economy.js?v=202612271605";
-import { playSfx } from "./audio.js?v=202612271605";
+import { S, effMaxHp } from "./state.js?v=202612271649";
+import { clampStanding } from "./rules.js?v=202612271649";
+import { toast } from "./ui.js?v=202612271649";
+import { makeNpc } from "./characters.js?v=202612271649";
+import { assignSchedules } from "./schedule.js?v=202612271649";
+import { decideForNpc } from "./behavior.js?v=202612271649";
+import { addLedger } from "./systems.js?v=202612271649";
+import { affiliation, gainContribution, rankName } from "./sects.js?v=202612271649";
+import { grantItem, itemDefById } from "./economy.js?v=202612271649";
+import { playSfx } from "./audio.js?v=202612271649";
 
 // ---------- 코어 미러 (src/core/magyo.ts와 같은 규칙) ----------
 export const MAGYO_HUB_ID = "magyo_hq";

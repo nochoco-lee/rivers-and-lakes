@@ -450,7 +450,6 @@ test("배달 의뢰: 전달 보상+신용, 보따리 열면 신용 하락+보상
 });
 
 // ---------- Phase 3 1차: 월드맵·거점·빠른 이동 ----------
-import { readFileSync } from "node:fs";
 import { WORLD_LOCATIONS, WORLD_ROUTES, FACTION_START_LOCATION, locationById,
   findRoute, travelEventChance, rollTravelEvent, beginTravel, advanceTravel, travelRoadLength, travelTerrain } from "../src/core/worldmap.ts";
 
@@ -585,7 +584,8 @@ import { GEOGRAPHY, terrainAt, elevationAt, worldFromLonLat, lonLatFromWorld,
   hubGeo, nearestHubs, rentHorse, returnHorse, setMounted, moveSpeed,
   travelGameMinutes, exitToWilderness, advanceWilderness, HORSE_RENT_COST,
   HORSE_SPEED, WALK_SPEED, mapLabelVisible, mapLabelMaxTier,
-  compassRelativeAngle, compassBarRatio, edgeMarkerRatio,
+  compassRelativeAngle, compassBarRatio, edgeMarkerRatio, COMPASS_TICKS,
+  COMPASS_HALF_FOV, compassHeading, compassPointName,
   HUB_PREVIEW_RADIUS, hubPreviewVisible, compassHubMarkersVisible,
   hubArrivalRadius, hubPreviewRadius, hubPreviewDropRadius } from "../src/core/geography.ts";
 
@@ -711,6 +711,27 @@ test("나침반 방향: 전방 거점은 위, 오른쪽 거점은 오른쪽으�
   assert.equal(compassBarRatio(0), 0);
   assert.equal(compassBarRatio(Math.PI), null);
   assert.ok(compassBarRatio(Math.PI / 6) > 0);
+  // 동서남북은 알아야 한다: 어느 방향을 봐도 8방위 눈금 4개 이상,
+  // 4방위 2개 이상이 바 안에 보인다. 정북이면 북·동·서가 함께 보인다.
+  for (let deg = 0; deg < 360; deg += 5) {
+    const heading = deg * Math.PI / 180;
+    const visible = COMPASS_TICKS.filter((tk) =>
+      compassBarRatio(Math.atan2(Math.sin(tk.angle - heading),
+        Math.cos(tk.angle - heading))) !== null);
+    assert.ok(visible.length >= 4, `${deg}° 눈금 ${visible.length}개`);
+    assert.ok(visible.filter((tk) => tk.cardinal).length >= 2, `${deg}° 4방위`);
+  }
+  const northFacing = COMPASS_TICKS.filter((tk) =>
+    compassBarRatio(tk.angle) !== null).map((tk) => tk.label);
+  for (const label of ["북", "동", "서"]) assert.ok(northFacing.includes(label));
+  assert.ok(COMPASS_HALF_FOV > Math.PI / 2, "동·서가 바 안에 들어오는 반시야각");
+  // 카메라 방향 → 방위 이름/각도 (camYaw=0 북, -π/2 동, π 남, π/2 서)
+  assert.equal(compassPointName(compassHeading(0)), "북");
+  assert.equal(compassPointName(compassHeading(-Math.PI / 2)), "동");
+  assert.equal(compassPointName(compassHeading(Math.PI)), "남");
+  assert.equal(compassPointName(compassHeading(Math.PI / 2)), "서");
+  assert.equal(compassPointName(compassHeading(-Math.PI / 4)), "북동");
+  assert.ok(Math.abs(compassHeading(-Math.PI / 2) - Math.PI / 2) < 1e-9);
   // 가장자리 지시자: 전방=위, 오른쪽=오른쪽, 뒤=아래
   assert.deepEqual(edgeMarkerRatio(0), { x: 0, y: -1 });
   const r = edgeMarkerRatio(Math.PI / 2);
@@ -1011,6 +1032,107 @@ test("서안 확장: 레이아웃 도시 규모·구역·서역상단 회관·�
   assert.deepEqual(xa.travelPoint, { x: 0, z: 100 });
   assert.equal((xa.exits || []).length, 4);
   assert.equal(xa.quests, undefined); // 의뢰는 data/quests.json 풀에서 생성
+});
+
+test("소주 확장: 수향 레이아웃 도시 규모·운하 다리·비단 시설·도착 반경", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { isOpenBuilding, zoneAt } = await import("../src/core/hub-layout.ts");
+  const { hubArrivalRadius, hubPreviewRadius } = await import("../src/core/geography.ts");
+  const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+  const worldmap = JSON.parse(readFileSync(new URL("../data/worldmap.json", import.meta.url), "utf8"));
+  assert.deepEqual(validateHubLayouts(data, worldmap.locations.map((l: { id: string }) => l.id)), []);
+  const sz = hubLayoutById(data, "suzhou")!;
+  assert.ok(sz, "소주 레이아웃이 있어야 한다 (템플릿 폴백 아님)");
+  assert.equal(sz.bounds.maxX - sz.bounds.minX, 220);
+  assert.equal(sz.bounds.maxZ - sz.bounds.minZ, 210);
+  assert.equal((sz.zones || []).length, 7);
+  const kinds = new Set((sz.zones || []).map((z) => z.kind));
+  for (const k of ["orthodox", "alley", "border", "canal", "residential", "gate"])
+    assert.ok(kinds.has(k), `구역 성격 ${k}`);
+  // 구역 직접 표기 없음: HUD는 장소명만 (부학 거리/산당가 뒷골목/관전가 시전/정원 거리)
+  for (const z of sz.zones)
+    assert.ok(!/정파구역|사파구역|접경구역|주거구역/.test(z.name), `구역명 ${z.name}`);
+  const boundaryGates = sz.elements.filter((e) => e.kind === "gate" &&
+    (e.z === -48 || e.x === -56));
+  assert.ok(boundaryGates.length >= 8, `경계 문 ${boundaryGates.length}곳`);
+  assert.ok(boundaryGates.every((e) => !e.sign), "경계 문 간판 없음 (등롱·깃발·운하로 읽힌다)");
+  assert.ok(sz.props.some((pr) => pr.kind === "lantern" && pr.color === 0xdfe8f0 && pr.z < -48),
+    "부학 거리 쪽 옅은 등");
+  assert.ok(sz.props.some((pr) => pr.kind === "lantern" && pr.color === 0xd94f3d && pr.x < -56),
+    "산당가 뒷골목 쪽 붉은 등");
+  // 구역 판정: 부학/뒷골목/시전/운하/정원/남문
+  assert.equal(zoneAt(sz, 0, -86)?.kind, "orthodox");
+  assert.equal(zoneAt(sz, -88, -2)?.kind, "alley");
+  assert.equal(zoneAt(sz, 0, 12)?.kind, "border");
+  assert.equal(zoneAt(sz, 65, 12)?.kind, "canal");
+  assert.equal(zoneAt(sz, 88, -2)?.name, "정원 거리");
+  assert.equal(zoneAt(sz, 0, 100)?.kind, "gate");
+  // 운하·다리·배: 동서 대로마다 다리 6곳, 건물은 물 안에 없다
+  const canal = sz.elements.find((e) => e.kind === "canal") as any;
+  assert.ok(canal && canal.x === 65 && canal.bridges.length === 6, "운하와 다리 6곳");
+  assert.ok(sz.props.filter((pr) => pr.kind === "boat").length >= 3, "운하 배");
+  const halls = sz.elements.filter((e) => e.kind === "hall");
+  const open = halls.filter((e) => isOpenBuilding(e));
+  const closed = halls.filter((e) => !isOpenBuilding(e));
+  // 운하·물가 산책로 자리만큼 건물은 서안(103채)보다 적다
+  assert.ok(halls.length >= 85, `건물 ${halls.length}채`);
+  assert.ok(open.length >= 45, `이름 붙은 열린 건물 ${open.length}채`);
+  assert.ok(closed.length >= 38, `이름 없는 닫힌 건물 ${closed.length}채`);
+  assert.ok(open.every((e) => e.sign && e.facility), "열린 건물은 간판+facility");
+  assert.ok(closed.every((e) => !e.sign), "닫힌 건물은 이름 없음");
+  const aabb = (e: any) => {
+    const swap = e.rotationY && Math.abs(Math.sin(e.rotationY)) > 0.5;
+    return { hw: (swap ? e.d : e.w) / 2, hd: (swap ? e.w : e.d) / 2 };
+  };
+  for (const hld of halls) {
+    const { hw } = aabb(hld);
+    assert.ok(hld.x + hw <= canal.x - canal.w / 2 + 0.01 ||
+      hld.x - hw >= canal.x + canal.w / 2 - 0.01,
+      `건물 ${hld.sign || "무명"}(${hld.x},${hld.z})이 운하 물에 걸쳤다`);
+  }
+  for (let i = 0; i < halls.length; i++) for (let j = i + 1; j < halls.length; j++) {
+    const a = halls[i], b = halls[j], A = aabb(a), B = aabb(b);
+    assert.ok(!(Math.abs(a.x - b.x) < A.hw + B.hw - 0.2 &&
+      Math.abs(a.z - b.z) < A.hd + B.hd - 0.2),
+      `건물 겹침: ${a.sign || "무명"}(${a.x},${a.z}) vs ${b.sign || "무명"}(${b.x},${b.z})`);
+  }
+  // 필수 시설 + 소주 고유 시설(강남직조국·비단상·다루·정원)
+  const facilities = new Set(open.map((e) => e.facility));
+  for (const f of ["inn", "restaurant", "bureau", "office", "pharmacy", "smithy",
+    "gisaeng", "gambling", "blackmarket", "station", "tea", "silk", "warehouse"])
+    assert.ok(facilities.has(f), `시설 ${f}`);
+  const silkWorks = open.find((e) => e.sign === "강남직조국")!;
+  assert.equal(silkWorks.facility, "silk");
+  assert.ok(open.filter((e) => e.facility === "silk").length >= 3, "비단 시설 3곳 이상");
+  assert.ok(open.filter((e) => e.facility === "tea").length >= 2, "다루 2곳 이상");
+  for (const sign of ["졸정원", "창랑정", "사자림", "한산사"])
+    assert.ok(open.some((e) => e.sign === sign), `랜드마크 ${sign}`);
+  // 사람: 실내 주인·동선·뱃사공, 직조국 상주(행수·장인=상인 의뢰 경로)
+  assert.ok(sz.npcs.length >= 100, `NPC ${sz.npcs.length}명`);
+  assert.ok(sz.npcs.filter((n) => n.route && n.route.length >= 2).length >= 15, "일과 동선 NPC");
+  assert.ok(sz.npcs.filter((n) => (n.wanderRadius ?? 2) <= 0.6).length >= 40, "실내 NPC");
+  const jobs = new Set(sz.npcs.map((n) => n.job));
+  for (const j of ["innkeeper", "waiter", "officer", "patrol", "escort", "pharmacist",
+    "smith", "boatman", "beggar", "gisaeng", "gambling_host", "informant",
+    "bureau_chief", "station_keeper", "ally_master", "wanted", "tea_host"])
+    assert.ok(jobs.has(j), `역할 ${j}`);
+  const chief = sz.npcs.find((n) => n.id === "sz_silk_chief")!;
+  const artisan = sz.npcs.find((n) => n.id === "sz_silk_artisan")!;
+  assert.equal(chief.job, "merchant");
+  assert.equal(artisan.job, "merchant");
+  assert.ok(Math.abs(chief.x - silkWorks.x) < silkWorks.w! / 2 + 2 &&
+    Math.abs(chief.z - silkWorks.z) < silkWorks.d! / 2 + 2, "직조국 행수는 건물 안에 상주");
+  // 동선 지점은 운하 물 안이 아니다 (다리 위만 허용)
+  for (const n of sz.npcs) for (const [rx, rz] of n.route || [])
+    assert.ok(Math.abs(rx - canal.x) >= canal.w / 2 ||
+      canal.bridges.some((bz: number) => Math.abs(rz - bz) < 1.5),
+      `${n.id} 동선(${rx},${rz})이 운하 물 안`);
+  // 도착/프리뷰/경계 정합
+  assert.equal(hubArrivalRadius("suzhou"), 118);
+  assert.ok(hubPreviewRadius("suzhou") > hubArrivalRadius("suzhou") + 80);
+  assert.deepEqual(sz.travelPoint, { x: 0, z: 100 });
+  assert.equal((sz.exits || []).length, 4);
+  assert.equal(sz.quests, undefined); // 의뢰는 data/quests.json 풀에서 생성
 });
 
 test("데이터 의뢰: 단계 진행·보상·열기·포기 (코어 quests.ts)", async () => {
@@ -3288,4 +3410,404 @@ test("마교 교내 의뢰: 날짜 순환·순찰/전언/경계 진행·세이�
   assert.equal(validateGameSave({ ...base, magyo: emptyMagyoState() }).ok, true);
   assert.equal(validateGameSave({ ...base, magyo: { playerRank: "x" } }).ok, false);
   assert.equal(validateGameSave({ ...base, magyo: [] }).ok, false);
+});
+
+// ---------- 범죄 동사 확장 + 현상금 (spec-review 8번) ----------
+import { CRIME_DEFS, CRIME_TYPES, addCrimeToBounty, applyBountySettle,
+  bountyHunterDue, bountyHunterWarning, bountyPosterLine, bountySettleQuote,
+  bountyTier, crimeCreditLoss, crimeStandingLoss, decayBounty, emptyBounty,
+  extortionDecision, extortionDemand, hunterDecision, hunterProfile,
+  pickpocketChance, pickpocketLoot, rescheduleHunter, sanitizeBounty,
+  shopliftChance } from "../src/core/crime.ts";
+
+test("범죄 정의: 9종 전부 목격/흔적/조사/현상금 수치가 있다", () => {
+  assert.equal(CRIME_TYPES.length, 9);
+  for (const crime of CRIME_TYPES) {
+    const def = CRIME_DEFS[crime];
+    assert.ok(def.name && def.heat > 0 && def.standingLoss > 0, crime);
+    assert.ok(def.severity > 0 && def.severity <= 1, crime);
+    assert.ok(investigationDays(crime, 0) >= 3, crime);
+    assert.ok(investigationDays(crime, 1) <= 14, crime);
+    assert.ok(def.bountyPoints > 0, crime);
+  }
+  // 심각도 순서: 살인 > 협박/폭행 > 절도 계열 > 난동
+  assert.ok(CRIME_DEFS.KILLING.severity > CRIME_DEFS.EXTORTION.severity);
+  assert.ok(CRIME_DEFS.EXTORTION.severity > CRIME_DEFS.PICKPOCKET.severity);
+  assert.ok(CRIME_DEFS.KILLING.bountyPoints > CRIME_DEFS.ASSAULT.bountyPoints);
+});
+
+test("범죄 진영 차이: 정파 평판 가중, 사파 신용, 마교 완화", () => {
+  assert.ok(crimeStandingLoss("THEFT", "jeongpa") >
+    crimeStandingLoss("THEFT", "nangin"));
+  assert.ok(crimeStandingLoss("THEFT", "magyo") <
+    crimeStandingLoss("THEFT", "nangin"));
+  assert.ok(crimeCreditLoss("PICKPOCKET", "sapa") >
+    crimeCreditLoss("PICKPOCKET", "nangin"), "사파는 절도가 들키면 신용 타격");
+  assert.equal(crimeCreditLoss("ASSAULT", "sapa"),
+    crimeCreditLoss("ASSAULT", "nangin"), "폭행은 신용 추가 타격 없음");
+  // 실제 커밋에도 반영된다: 같은 절도, 정파가 더 깎인다
+  const losses = (["jeongpa", "magyo"] as const).map((faction) => {
+    const s = createWorld(faction);
+    const before = s.player.reputation.standing;
+    commitCrime(s, "THEFT");
+    return before - s.player.reputation.standing;
+  });
+  assert.ok(losses[0] > losses[1]);
+});
+
+test("현상금: 목격 범죄가 쌓이면 게시되고, 무목격은 지목 전까지 안 붙는다", () => {
+  const s = createWorld("nangin");
+  commitCrime(s, "THEFT"); // 목격 (객잔 주인)
+  assert.ok(s.bounty.amount > 0);
+  assert.equal(bountyTier(s.bounty.amount), 0, "아직 게시 문턱 아래");
+  commitCrime(s, "EXTORTION", { victimId: "merchant_01" });
+  assert.ok(bountyTier(s.bounty.amount) >= 1, "누적되면 게시된다");
+  assert.ok(s.bounty.postedAtGameMin !== null);
+  assert.ok(s.bounty.hunterDueGameMin !== null, "추격자 일정이 잡힌다");
+  assert.match(bountyPosterLine(s.bounty), /현상수배|수배/);
+  // 아무도 못 본 범죄는 현상금이 안 붙는다
+  const s2 = createWorld("nangin");
+  s2.player.position = { x: 500, y: 0, z: 500 };
+  commitCrime(s2, "KILLING");
+  assert.equal(s2.bounty.amount, 0);
+  // 마교 본산 안 범죄는 무시된다
+  const b = emptyBounty();
+  const ignored = addCrimeToBounty(b, "KILLING",
+    { faction: "magyo", hubFaction: "magyo", gameMin: 0 });
+  assert.equal(ignored.ignored, true);
+  assert.equal(b.amount, 0);
+});
+
+test("현상금: 추격자 예고→도래, 식음, 재일정", () => {
+  const b = emptyBounty();
+  addCrimeToBounty(b, "KILLING", { faction: "nangin", gameMin: 0 });
+  assert.equal(bountyTier(b.amount), 2, "살인 한 건이면 2단계 현상수배");
+  assert.ok(b.hunterDueGameMin !== null);
+  assert.equal(bountyHunterWarning(b, 0), false, "아직 예고 아님");
+  assert.equal(bountyHunterDue(b, 0), false);
+  const due = b.hunterDueGameMin!;
+  assert.equal(bountyHunterWarning(b, due - 24 * 60), true, "하루 전 예고");
+  assert.equal(bountyHunterWarning(b, due), false, "예고는 한 번만");
+  assert.equal(bountyHunterDue(b, due), true);
+  // 최근 범죄 하루 안에는 식지 않고, 그 뒤로는 천천히 식는다
+  decayBounty(b, GAME_MIN_PER_DAY, { gameMin: 60 });
+  assert.equal(b.amount, 160);
+  decayBounty(b, GAME_MIN_PER_DAY * 10,
+    { gameMin: GAME_MIN_PER_DAY * 2, disguised: true });
+  assert.ok(b.amount < 160, "위장 은둔하면 빨리 식는다");
+  // 문턱 아래로 식으면 게시가 내려간다
+  const b2 = emptyBounty();
+  addCrimeToBounty(b2, "ASSAULT", { faction: "nangin", gameMin: 0 });
+  assert.equal(bountyTier(b2.amount), 1);
+  decayBounty(b2, GAME_MIN_PER_DAY * 30, { gameMin: GAME_MIN_PER_DAY * 2 });
+  assert.equal(bountyTier(b2.amount), 0);
+  assert.equal(b2.hunterDueGameMin, null);
+  // 물러난 뒤 재일정
+  const b3 = emptyBounty();
+  addCrimeToBounty(b3, "KILLING", { faction: "nangin", gameMin: 0 });
+  rescheduleHunter(b3, 1000);
+  assert.ok(b3.hunterDueGameMin! > 1000);
+  assert.equal(hunterProfile(3).count, 2);
+  assert.ok(hunterProfile(3).hp > hunterProfile(1).hp);
+});
+
+test("현상금 변제/자수: 전액·일부·진영별 대가", () => {
+  const mk = () => {
+    const b = emptyBounty();
+    addCrimeToBounty(b, "KILLING", { faction: "nangin", gameMin: 0 });
+    return b; // 160냥
+  };
+  const pay = bountySettleQuote(mk(), 500, "pay", "nangin");
+  assert.equal(pay.cleared, true);
+  assert.equal(pay.cost, 160);
+  const partial = bountySettleQuote(mk(), 60, "pay", "nangin");
+  assert.equal(partial.cleared, false);
+  assert.equal(partial.remaining, 100);
+  assert.equal(bountySettleQuote(mk(), 0, "pay", "nangin").ok, false);
+  assert.equal(bountySettleQuote(emptyBounty(), 500, "pay", "nangin").ok, false);
+  // 자수: 벌금 60% + 투옥 시간, 정파는 속죄·사파는 신용 하락·마교는 경멸
+  const sur = bountySettleQuote(mk(), 500, "surrender", "jeongpa");
+  assert.equal(sur.cost, 96);
+  assert.ok(sur.timeSkipMin > 0);
+  assert.ok(sur.standingDelta > 0);
+  assert.ok(bountySettleQuote(mk(), 500, "surrender", "sapa").creditDelta < 0);
+  assert.ok(bountySettleQuote(mk(), 500, "surrender", "magyo").standingDelta < 0);
+  assert.ok(bountySettleQuote(mk(), 500, "pay", "sapa").creditDelta > 0,
+    "사파는 돈으로 무마하면 신용을 지킨다");
+  const b = mk();
+  applyBountySettle(b, bountySettleQuote(b, 500, "pay", "nangin"), "pay");
+  assert.equal(b.amount, 0);
+  assert.deepEqual(b.crimes, {});
+  assert.equal(b.paidTotal, 160);
+});
+
+test("범죄 시도 판정: 소매치기/상점 절도 확률과 전리품", () => {
+  const cautious = personalityFor("x", "merchant");
+  const careless = { ...cautious, caution: 0.05, bravery: 0.05 };
+  assert.ok(pickpocketChance({ victim: careless }) >
+    pickpocketChance({ victim: cautious }), "신중한 피해자는 어렵다");
+  assert.ok(pickpocketChance({ victim: cautious, disguised: true, night: true }) >
+    pickpocketChance({ victim: cautious }), "위장+밤이면 쉽다");
+  assert.ok(pickpocketChance({ victim: cautious, victimAlert: true }) <
+    pickpocketChance({ victim: cautious }), "경계 중인 상대는 어렵다");
+  assert.ok(pickpocketChance({ victim: cautious, playerStanding: -90 }) <
+    pickpocketChance({ victim: cautious }), "마두는 얼굴이 알려졌다");
+  assert.ok(pickpocketLoot("merchant", 0.5) > pickpocketLoot("beggar", 0.5));
+  assert.ok(shopliftChance({ ownerPresent: false }) >
+    shopliftChance({ ownerPresent: true, ownerDistance: 2 }),
+    "주인이 가까우면 어렵다");
+  assert.ok(shopliftChance({ ownerPresent: true, ownerDistance: 10 }) >
+    shopliftChance({ ownerPresent: true, ownerDistance: 2 }));
+});
+
+test("협박 반응: 겁 많은 상인은 굴복하고, 강한 무림인은 굴복하지 않는다", () => {
+  const timidMerchant = { ...personalityFor("m", "merchant"),
+    bravery: 0.05, timidity: 0.95, greed: 0.9, honor: 0.05, caution: 0.8 };
+  const weak = extortionDecision({
+    victim: timidMerchant, victimPower: 4, playerPower: 22,
+    playerStanding: -40, playerCredit: 10,
+    demand: extortionDemand("merchant"), victimGold: 90, witnessed: true,
+  });
+  assert.equal(weak.action, "negotiate");
+  assert.ok(weak.pays > 0 && weak.pays <= extortionDemand("merchant"));
+  const braveMartial = { ...personalityFor("w", "martial"),
+    bravery: 0.95, timidity: 0.05, honor: 0.95, greed: 0.05 };
+  const strong = extortionDecision({
+    victim: braveMartial, victimPower: 26, playerPower: 10,
+    playerStanding: 10, playerCredit: 10,
+    demand: 18, victimGold: 35, witnessed: true, homeGround: true,
+  });
+  assert.notEqual(strong.action, "negotiate");
+  assert.equal(strong.pays, 0);
+});
+
+test("추격자 판단: 탐욕으로 덤비고, 압도적으로 강하면 뇌물/물러남", () => {
+  const base = { seedKey: "hunter_1", tier: 2, amount: 180,
+    playerStanding: -50, playerCredit: 10, playerGold: 200 };
+  const bold = hunterDecision({ ...base, selfPower: 20, playerPower: 12 });
+  assert.ok(["attack", "call_help", "demand"].includes(bold.action),
+    `유리하면 덤빈다: ${bold.action}`);
+  assert.equal(bold.bribe, 54);
+  const weak = hunterDecision({ ...base, selfPower: 6, playerPower: 40 });
+  assert.ok(!["attack", "call_help"].includes(weak.action),
+    `압도당하면 덤비지 않는다: ${weak.action}`);
+});
+
+test("현상금 세이브: 왕복·구버전 호환·깨진 값 정리", () => {
+  const s = createWorld("nangin");
+  commitCrime(s, "EXTORTION", { victimId: "merchant_01" });
+  commitCrime(s, "ASSAULT", { victimId: "merchant_01" });
+  assert.ok(bountyTier(s.bounty.amount) >= 1);
+  const restored = deserialize(serialize(s));
+  assert.deepEqual(restored.bounty, s.bounty);
+  // 구버전 코어 세이브(bounty 없음)
+  const raw = JSON.parse(serialize(s));
+  delete raw.bounty;
+  assert.deepEqual(deserialize(JSON.stringify(raw)).bounty, emptyBounty());
+  assert.deepEqual(sanitizeBounty(undefined), emptyBounty());
+  assert.deepEqual(sanitizeBounty("깨짐"), emptyBounty());
+  const dirty = sanitizeBounty({ amount: 180,
+    crimes: { THEFT: 2, NOPE: 9 }, hunterDueGameMin: "x" });
+  assert.equal(dirty.amount, 180);
+  assert.deepEqual(dirty.crimes, { THEFT: 2 });
+  assert.equal(dirty.hunterDueGameMin, null);
+  // 게임 세이브 검증: bounty 없음(구버전) 통과, 깨진 모양 거부
+  const base = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 600, faction: "nangin",
+    locationId: "hangzhou", gameMin: 600, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100,
+      energy: 100, gold: 30, standing: 15, credit: 20, heat: 0,
+      disguised: false, accusationCount: 0, injuryT: 0, satietyUntil: 0,
+      drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null, quests: {},
+    cityQuests: {}, questCooldowns: {}, questSeed: 1, visited: [], npcPersist: {},
+    innPersist: null, roadEvents: [], roadEventSeq: 0, eventSeq: 0,
+    sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(base).ok, true, "구버전(bounty 없음) 통과");
+  const b = emptyBounty();
+  addCrimeToBounty(b, "KILLING", { faction: "nangin", gameMin: 0 });
+  assert.equal(validateGameSave({ ...base, bounty: b }).ok, true);
+  assert.equal(validateGameSave({ ...base, bounty: { amount: "x" } }).ok, false);
+  assert.equal(validateGameSave({ ...base, bounty: [] }).ok, false);
+});
+
+// ---------- 강 확장·배 운항·수적 (spec-review 18번) ----------
+import { nearestRiver } from "../src/core/geography.ts";
+import { BOAT_DECK, advanceVoyage, boatFare, boatGameMinutes, boatSpeed,
+  bridgePoints, clampToDeck, createVoyage, decidePirateAction, deckToWorld,
+  onDeck, pirateEncounterChance, pirateHideoutPoint, portAtHub, portById,
+  riverAtWorld, riverRoute, riverRoutesFrom, sanitizeVoyage,
+  voyageRemainingMeters, worldToDeck } from "../src/core/river.ts";
+import { readFileSync } from "node:fs";
+
+test("강 확장: 주요 강 폭·항행·위험도와 나루터 데이터 (JSON=코어)", () => {
+  const json = JSON.parse(readFileSync(new URL("../data/geography.json", import.meta.url), "utf8"));
+  assert.deepEqual(json.rivers, GEOGRAPHY.rivers);
+  assert.deepEqual(json.ports, GEOGRAPHY.ports);
+  const byId = Object.fromEntries(GEOGRAPHY.rivers.map((r) => [r.id, r]));
+  assert.ok(byId.janggang.widthMeters >= 60, "장강은 큰 배가 다닐 만큼 넓다");
+  assert.ok(byId.huanghe.widthMeters >= 50);
+  assert.ok(byId.minjiang && byId.grand_canal, "민강·대운하 신설");
+  for (const r of GEOGRAPHY.rivers) {
+    assert.ok(r.widthMeters >= 26 && r.navigable, `${r.name} 항행 가능 폭`);
+    assert.ok(r.danger >= 0 && r.danger <= 1);
+  }
+  assert.equal(GEOGRAPHY.ports.length, 9);
+  for (const p of GEOGRAPHY.ports) {
+    assert.ok(byId[p.riverId], `${p.name} 강 연결`);
+    assert.equal(portAtHub(p.hubId)?.id, p.id);
+  }
+});
+
+test("강 지형 판정: 폭 안은 물, 둑 너머는 아니고 강 이름이 나온다", () => {
+  const suro = worldFromLonLat(116.0, 30.5); // 수로채 = 장강 위
+  const at = riverAtWorld(suro.x, suro.z);
+  assert.equal(at.riverId, "janggang");
+  assert.ok(at.inWater && at.nearBank);
+  const far = riverAtWorld(suro.x, suro.z - 300);
+  assert.ok(!far.inWater, "강에서 멀면 물이 아니다");
+  assert.equal(terrainAt(116.0, 30.5).terrain, "water");
+  assert.equal(terrainAt(116.0, 30.5).riverName, "장강");
+  assert.equal(terrainAt(120.15, 30.27).terrain, "water", "항주 운하");
+  assert.equal(nearestRiver(108.94, 34.34).river.id, "wei", "서안은 위수");
+});
+
+test("다리: 길이 강을 건너는 지점에 강폭만큼의 다리가 선다", async () => {
+  const { WORLD_ROUTES } = await import("../src/core/worldmap.ts");
+  const { hubWorldPos } = await import("../src/core/geography.ts");
+  const bridges = bridgePoints(WORLD_ROUTES, hubWorldPos);
+  assert.ok(bridges.length >= 4, `다리 ${bridges.length}곳`);
+  for (const b of bridges) {
+    assert.ok(b.widthMeters >= 26);
+    const at = riverAtWorld(b.x, b.z);
+    assert.ok(at.inWater, `${b.riverName} 다리는 강 위에 있다`);
+  }
+  assert.ok(bridges.some((b) => b.riverId === "janggang"));
+});
+
+test("수로 그래프: 모든 나루터 쌍이 배로 이어진다", () => {
+  for (const from of GEOGRAPHY.ports) {
+    const routes = riverRoutesFrom(from.id);
+    assert.equal(routes.length, GEOGRAPHY.ports.length - 1, `${from.name} 출발 항로`);
+    for (const r of routes) {
+      assert.ok(r.distanceMeters > 0 && r.waypoints.length >= 2);
+      assert.ok(r.downstreamRatio >= 0 && r.downstreamRatio <= 1);
+      // 항로 웨이포인트는 강 위/둑 근처를 지난다 (합류 지점 제외 여유)
+      const mid = r.waypoints[Math.floor(r.waypoints.length / 2)];
+      assert.ok(riverAtWorld(mid.x, mid.z).nearBank, `${from.id}→${r.toPortId} 중간점 물가`);
+    }
+  }
+  const hzSz = riverRoute("hangzhou", "suzhou")!;
+  const szHz = riverRoute("suzhou", "hangzhou")!;
+  assert.ok(hzSz.downstreamRatio < szHz.downstreamRatio, "항주→소주는 상류, 반대는 하류");
+  assert.ok(boatSpeed(szHz) > boatSpeed(hzSz), "하류가 빠르다");
+  assert.ok(boatGameMinutes(hzSz) > boatGameMinutes(szHz), "상류는 게임 시간도 오래 걸린다");
+});
+
+test("운임: 거리 비례, 수로채 식구 반값, 신용 할인, 최소 운임", () => {
+  const short = riverRoute("hangzhou", "suzhou")!;
+  const long = riverRoute("xian", "chengdu")!;
+  assert.ok(boatFare(long) > boatFare(short));
+  assert.ok(boatFare(short, { surochaeMember: true }) <= boatFare(short) / 2 + 1);
+  assert.ok(boatFare(long, { credit: 60 }) < boatFare(long));
+  assert.ok(boatFare(short) >= 5);
+});
+
+test("항해 전진: 웨이포인트를 따라 도착하고 overshoot하지 않는다", () => {
+  const route = riverRoute("hangzhou", "suzhou")!;
+  const v = createVoyage(route, boatFare(route), 0);
+  let guard = 0, gameMin = 0;
+  while (v.state === "sailing" && guard++ < 10000) {
+    const adv = advanceVoyage(v, 0.5);
+    gameMin += adv.gameMinutes;
+    assert.ok(v.traveledMeters <= route.distanceMeters + 1e-6);
+  }
+  assert.equal(v.state, "arrived");
+  assert.ok(Math.abs(v.traveledMeters - route.distanceMeters) < 0.01);
+  assert.equal(voyageRemainingMeters(v), 0);
+  assert.ok(gameMin > 0, "항해 중 게임 시간이 흐른다");
+  const dest = portById("suzhou")!;
+  const dw = worldFromLonLat(dest.lon, dest.lat);
+  assert.ok(Math.hypot(v.worldX - dw.x, v.worldZ - dw.z) < 1, "소주 나루터 도착");
+});
+
+test("갑판: 변환 왕복과 난간 클램프", () => {
+  const route = riverRoute("suzhou", "hangzhou")!;
+  const v = createVoyage(route, 10, 0);
+  const w = deckToWorld(v, 1.5, 4);
+  const d = worldToDeck(v, w.x, w.z);
+  assert.ok(Math.abs(d.side - 1.5) < 1e-9 && Math.abs(d.forward - 4) < 1e-9);
+  assert.ok(onDeck(v, w.x, w.z));
+  const c = clampToDeck(99, -99);
+  assert.ok(c.side <= BOAT_DECK.width / 2 && c.forward >= -BOAT_DECK.length / 2);
+});
+
+const pirateBase = {
+  piratePower: 20, targetPower: 15, greed: 0.7, bravery: 0.5,
+  timidity: 0.4, caution: 0.4, cargoValue: 0.6, playerStanding: 15,
+  playerCredit: 20, surochaeMember: false, sapaFaction: false,
+  night: false, escapeChance: 0.9, membersDownRatio: 0, hpRatio: 1,
+};
+test("수적 유틸리티 AI: 우세+탐욕은 통행료, 열세+악명은 도망, 식구는 무시", () => {
+  assert.equal(decidePirateAction(pirateBase).action, "demand_toll");
+  assert.equal(decidePirateAction({ ...pirateBase,
+    piratePower: 6, targetPower: 30, playerStanding: -80, timidity: 0.8 }).action, "flee");
+  assert.equal(decidePirateAction({ ...pirateBase,
+    surochaeMember: true }).action, "ignore");
+  assert.equal(decidePirateAction({ ...pirateBase,
+    piratePower: 40, targetPower: 8, bravery: 0.95, greed: 0.2,
+    caution: 0.05, night: true }).action, "attack");
+  // 전투에서 밀리면(쓰러진 비율·체력) 도망/항복 쪽으로 기운다
+  const losing = decidePirateAction({ ...pirateBase,
+    membersDownRatio: 0.67, hpRatio: 0.3 });
+  assert.ok(["flee", "ignore"].includes(losing.action), `밀리면 ${losing.action}`);
+  assert.ok(decidePirateAction(pirateBase).tollGold > 0);
+});
+
+test("수적 조우 확률: 수로채 식구 0, 밤·위험한 강에서 증가, 신용으로 감소", () => {
+  assert.equal(pirateEncounterChance({ riverDanger: 0.55, night: true,
+    surochaeMember: true }), 0);
+  const day = pirateEncounterChance({ riverDanger: 0.55, night: false });
+  const night = pirateEncounterChance({ riverDanger: 0.55, night: true });
+  const calm = pirateEncounterChance({ riverDanger: 0.2, night: false });
+  assert.ok(night > day && day > calm);
+  assert.ok(pirateEncounterChance({ riverDanger: 0.55, night: false, credit: 60 }) < day);
+  const hideout = pirateHideoutPoint(0, 0, () => 0.5);
+  assert.ok(Number.isFinite(hideout.x) && Number.isFinite(hideout.z));
+});
+
+test("항해 세이브: 왕복·구버전 호환·깨진 값 정리", () => {
+  const route = riverRoute("kaifeng", "surochae")!;
+  const v = createVoyage(route, boatFare(route), 600);
+  advanceVoyage(v, 3);
+  const restored = sanitizeVoyage(JSON.parse(JSON.stringify(v)));
+  assert.ok(restored);
+  assert.equal(restored!.toPortId, "surochae");
+  assert.ok(Math.abs(restored!.worldX - v.worldX) < 1e-9);
+  assert.equal(sanitizeVoyage(undefined), null, "구버전(없음)은 항해 없음");
+  assert.equal(sanitizeVoyage("깨짐"), null);
+  assert.equal(sanitizeVoyage({ ...v, toPortId: "없는나루" }), null);
+  assert.equal(sanitizeVoyage({ ...v, state: "arrived" }), null);
+  const halted = sanitizeVoyage({ ...v, state: "halted", pirate: null });
+  assert.equal(halted!.state, "sailing", "수적 없는 halted는 항해로 복구");
+  // 게임 세이브 검증: boatVoyage 없음(구버전) 통과, 깨진 모양 거부
+  const base = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 600, faction: "nangin",
+    locationId: "hangzhou", gameMin: 600, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 0, z: 0 }, yaw: 0, hp: 100, maxHp: 100,
+      energy: 100, gold: 30, standing: 15, credit: 20, heat: 0,
+      disguised: false, accusationCount: 0, injuryT: 0, satietyUntil: 0,
+      drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null, quests: {},
+    cityQuests: {}, questCooldowns: {}, questSeed: 1, visited: [], npcPersist: {},
+    innPersist: null, roadEvents: [], roadEventSeq: 0, eventSeq: 0,
+    sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(base).ok, true, "구버전(boatVoyage 없음) 통과");
+  assert.equal(validateGameSave({ ...base, boatVoyage: v }).ok, true);
+  assert.equal(validateGameSave({ ...base, boatVoyage: { worldX: "x" } }).ok, false);
+  assert.equal(validateGameSave({ ...base, riverHideouts: [] }).ok, false);
 });

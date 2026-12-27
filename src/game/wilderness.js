@@ -1,22 +1,22 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271605";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271605";
-import { M, S, checkTitleChange } from "./state.js?v=202612271605";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271605";
-import { texturedMat } from "./textures.js?v=202612271605";
-import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271605";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271605";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271605";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271605";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271605";
-import { toast, updateHud } from "./ui.js?v=202612271605";
-import { addLedger } from "./systems.js?v=202612271605";
-import { showMenu } from "./actions.js?v=202612271605";
-import { spawnQuestEntities } from "./quests.js?v=202612271605";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271605";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271605";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612271605";
+import { clampStanding } from "./rules.js?v=202612271649";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271649";
+import { M, S, checkTitleChange } from "./state.js?v=202612271649";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271649";
+import { texturedMat } from "./textures.js?v=202612271649";
+import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612271649";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271649";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271649";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271649";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271649";
+import { toast, updateHud } from "./ui.js?v=202612271649";
+import { addLedger } from "./systems.js?v=202612271649";
+import { showMenu } from "./actions.js?v=202612271649";
+import { spawnQuestEntities } from "./quests.js?v=202612271649";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271649";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271649";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612271649";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -81,19 +81,155 @@ export function buildWildChunk(cx, cz, ctx = null) {
       break;
     }
   }
-  // 강: 하천 폴리라인(위경도→월드)에 가까운 청크에는 물줄기를 깐다
-  for (const river of nearHub ? [] : GEOGRAPHY.rivers) { // 거점 자리의 물은 프리뷰가 그린다
-    const pts = river.points.map(([lon, lat]) => worldFromLonLat(lon, lat));
-    let near = false;
-    for (let i = 0; i < pts.length - 1 && !near; i++)
-      near = distToSeg(centerWorldX, centerWorldZ, pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z) < CHUNK * 0.6;
-    if (near) {
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(9, CHUNK + 2, 4, 12), waterMat(0x3e6a8a));
-      water.rotation.x = -Math.PI / 2; water.position.set(lx + 11, gy + 0.05, lz);
-      water.receiveShadow = true; group.add(water);
-      for (const bx of [lx + 6.3, lx + 15.7]) // 물가 자갈 띠
-        box(0.8, 0.12, CHUNK + 2, 0xa89880, bx, gy + 0.06, lz, M.chunkGroup, "stone").castShadow = false;
-      break;
+  // 강 확장 (spec-review 18번): 강마다 폭이 있는 수로로 그린다. 예전 9m 장식
+  // 물줄기를 폭(장강 64m·황하 56m·운하 28m) 있는 리본으로 교체하고, 둑 띠와
+  // 물 판정(회전 물 구역: 얕은 물가 걷기 느려짐·경공 수면 달리기)을 함께 등록한다.
+  // 거점 영역 안에서는 거점 씬/프리뷰의 물(운하·부두)이 담당하므로 그리지 않되,
+  // 배에 탄 동안은 항로 전체에 강이 이어져야 하므로 거점 영역에서도 그린다.
+  const chunkRect = { minX: cx * CHUNK, maxX: cx * CHUNK + CHUNK,
+    minZ: cz * CHUNK, maxZ: cz * CHUNK + CHUNK };
+  const inHubArea = (wx, wz) => GEOGRAPHY.hubs.some((h) => {
+    const hw = worldFromLonLat(h.lon, h.lat);
+    const layout = hubLayoutOf(h.id);
+    if (layout && layout.bounds) {
+      const b = layout.bounds;
+      return wx > hw.x + b.minX - 4 && wx < hw.x + b.maxX + 4 &&
+        wz > hw.z + b.minZ - 4 && wz < hw.z + b.maxZ + 4;
+    }
+    return Math.hypot(hw.x - wx, hw.z - wz) < 40;
+  });
+  const aboard = !!S.boatVoyage && S.boatVoyage.state !== "anchored";
+  const skipRiverHere = !aboard && inHubArea(centerWorldX, centerWorldZ);
+  const clipPoly = (poly, rect) => { // Sutherland–Hodgman: 리본을 청크 경계로 자른다
+    let out = poly;
+    const edges = [
+      [(p) => p.x >= rect.minX, (a, b) => { const t = (rect.minX - a.x) / (b.x - a.x || 1e-9); return { x: rect.minX, z: a.z + (b.z - a.z) * t }; }],
+      [(p) => p.x <= rect.maxX, (a, b) => { const t = (rect.maxX - a.x) / (b.x - a.x || 1e-9); return { x: rect.maxX, z: a.z + (b.z - a.z) * t }; }],
+      [(p) => p.z >= rect.minZ, (a, b) => { const t = (rect.minZ - a.z) / (b.z - a.z || 1e-9); return { x: a.x + (b.x - a.x) * t, z: rect.minZ }; }],
+      [(p) => p.z <= rect.maxZ, (a, b) => { const t = (rect.maxZ - a.z) / (b.z - a.z || 1e-9); return { x: a.x + (b.x - a.x) * t, z: rect.maxZ }; }],
+    ];
+    for (const [inside, cross] of edges) {
+      const input = out; out = [];
+      for (let i = 0; i < input.length; i++) {
+        const cur = input[i], prv = input[(i + input.length - 1) % input.length];
+        if (inside(cur)) { if (!inside(prv)) out.push(cross(prv, cur)); out.push(cur); }
+        else if (inside(prv)) out.push(cross(prv, cur));
+      }
+      if (!out.length) break;
+    }
+    return out;
+  };
+  const ribbonMesh = (seg, width, y, color, isWater) => {
+    const px = seg.headingZ, pz = -seg.headingX, hw = width / 2;
+    const quad = [
+      { x: seg.ax + px * hw, z: seg.az + pz * hw },
+      { x: seg.bx + px * hw, z: seg.bz + pz * hw },
+      { x: seg.bx - px * hw, z: seg.bz - pz * hw },
+      { x: seg.ax - px * hw, z: seg.az - pz * hw },
+    ];
+    const poly = clipPoly(quad, chunkRect);
+    if (poly.length < 3) return false;
+    const pos = [];
+    for (const p of poly) pos.push(p.x - originX, y, p.z - originZ);
+    const idx = [];
+    for (let i = 1; i < poly.length - 1; i++) idx.push(0, i, i + 1);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const material = isWater ? waterMat(color) : mat(color);
+    material.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.receiveShadow = true;
+    mesh.userData.riverRibbon = seg.riverId;
+    group.add(mesh);
+    return true;
+  };
+  const waterBefore = waterZones.length;
+  if (!skipRiverHere) {
+    for (const seg of riverSegments()) {
+      // 청크와 닿을 수 없는 구간은 건너뛴다 (확장 경계 상자 검사)
+      const hw = seg.widthMeters / 2 + 8;
+      if (Math.max(seg.ax, seg.bx) + hw < chunkRect.minX ||
+          Math.min(seg.ax, seg.bx) - hw > chunkRect.maxX ||
+          Math.max(seg.az, seg.bz) + hw < chunkRect.minZ ||
+          Math.min(seg.az, seg.bz) - hw > chunkRect.maxZ) continue;
+      const waterColor = seg.riverId === "huanghe" ? 0x8a7a4a
+        : seg.riverId === "canal" || seg.riverId === "grand_canal" ? 0x4a7a9a : 0x3e6a8a;
+      ribbonMesh(seg, seg.widthMeters + 7, gy + 0.03, 0xc2b088, false); // 둑 모래 띠
+      if (!ribbonMesh(seg, seg.widthMeters, gy + 0.055, waterColor, true)) continue;
+      if (ctx && ctx.visualOnly) continue; // 서라운드는 시각 전용
+      // 물 판정: 중심선을 청크 확장 영역으로 잘라 회전 물 구역으로 등록.
+      // 로컬 좌표계(플레이어 pos와 동일)로 변환한다.
+      const ex = seg.widthMeters / 2 + 2;
+      const rect = { minX: chunkRect.minX - ex, maxX: chunkRect.maxX + ex,
+        minZ: chunkRect.minZ - ex, maxZ: chunkRect.maxZ + ex };
+      let t0 = 0, t1 = 1;
+      const dx = seg.bx - seg.ax, dz = seg.bz - seg.az;
+      for (const [p, q] of [[-dx, seg.ax - rect.minX], [dx, rect.maxX - seg.ax],
+                            [-dz, seg.az - rect.minZ], [dz, rect.maxZ - seg.az]]) {
+        if (Math.abs(p) < 1e-9) { if (q < 0) { t0 = 1; t1 = 0; } continue; }
+        const t = q / p;
+        if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+      }
+      if (t1 > t0) {
+        const mx = seg.ax + dx * (t0 + t1) / 2 - originX;
+        const mz = seg.az + dz * (t0 + t1) / 2 - originZ;
+        addRotatedWaterZone(mx, mz, seg.widthMeters / 2,
+          seg.length * (t1 - t0) / 2 + 1,
+          Math.atan2(seg.headingX, seg.headingZ), 0.06);
+      }
+    }
+    // 다리: 길이 강을 건너는 지점에 상판+난간. 넓어진 강도 기존 길로 건넌다.
+    for (const bp of bridgePoints()) {
+      if (bp.x < chunkRect.minX || bp.x > chunkRect.maxX ||
+          bp.z < chunkRect.minZ || bp.z > chunkRect.maxZ) continue;
+      const heading = Math.atan2(bp.roadHeadingX, bp.roadHeadingZ);
+      const len = bp.widthMeters + 18, bx = bp.x - originX, bz = bp.z - originZ;
+      const deck = box(4.6, 0.35, len, 0xb8a888, bx, gy + 0.72, bz, group, "stone");
+      deck.rotation.y = heading; deck.userData.bridge = bp.riverId;
+      if (!(ctx && ctx.visualOnly))
+        addRotatedPlatform(bx, bz, 2.3, len / 2, heading, gy + 0.9);
+      for (const side of [-1, 1]) {
+        const rx = bx + Math.cos(heading) * side * 2.15;
+        const rz = bz - Math.sin(heading) * side * 2.15;
+        const rail = box(0.22, 0.55, len, 0x9a8a76, rx, gy + 1.2, rz, group, "stone");
+        rail.rotation.y = heading;
+        if (!(ctx && ctx.visualOnly))
+          for (let d = -len / 2 + 3; d < len / 2 - 2; d += 4)
+            addCollider(rx + Math.sin(heading) * d, rz + Math.cos(heading) * d,
+              0.55, 0.55, gy + 1.5);
+      }
+      for (const d of [-len / 3, 0, len / 3]) { // 교각
+        const pier = box(3.6, 0.9, 1.1, 0x8a7a66,
+          bx + Math.sin(heading) * d, gy + 0.3, bz + Math.cos(heading) * d, group, "stone");
+        pier.rotation.y = heading;
+      }
+      const lb = label(`${bp.riverName} 다리`, "#ffe9b8");
+      lb.position.set(bx, gy + 3.4, bz); lb.scale.set(3.2, 0.8, 1);
+      group.add(lb);
+    }
+    // 나루터 부두: 배편을 타는 자리. 거점 영역 안 나루터는 거점 씬이 담당한다.
+    for (const port of GEOGRAPHY.ports) {
+      const pw = portWorldPos(port);
+      if (pw.x < chunkRect.minX || pw.x > chunkRect.maxX ||
+          pw.z < chunkRect.minZ || pw.z > chunkRect.maxZ) continue;
+      if (!aboard && inHubArea(pw.x, pw.z)) continue;
+      const px = pw.x - originX, pz = pw.z - originZ;
+      const at = riverAtWorld(pw.x, pw.z);
+      const heading = Math.atan2(at.headingX, at.headingZ);
+      const pier = box(3.4, 0.35, 15, 0x9a7a52, px, gy + 0.55, pz, group, "wood");
+      pier.rotation.y = heading; pier.userData.portDock = port.id;
+      if (!(ctx && ctx.visualOnly))
+        addRotatedPlatform(px, pz, 1.7, 7.5, heading, gy + 0.73);
+      for (const [sx, sz] of [[-1.4, -6], [1.4, -6], [-1.4, 6], [1.4, 6]])
+        cyl(0.14, 0.16, 1.1, 0x6a4f30,
+          px + sx * Math.cos(heading) + sz * Math.sin(heading), gy + 0.4,
+          pz - sx * Math.sin(heading) + sz * Math.cos(heading), group, 7, "wood");
+      const lb = label(port.name, "#ffe9b8");
+      lb.position.set(px, gy + 3.6, pz); lb.scale.set(3.6, 0.9, 1);
+      group.add(lb);
+      lanternAt(px + 2.4, pz, gy + 0.7);
     }
   }
   // 풀 포기·꽃 산포 (인스턴싱, 청크당 드로우콜 1개)
@@ -107,7 +243,9 @@ export function buildWildChunk(cx, cz, ctx = null) {
       dummy.position.set(lx + (trand() - 0.5) * (CHUNK - 2), gy + 0.02,
         lz + (trand() - 0.5) * (CHUNK - 2));
       dummy.rotation.set(0, trand() * 6.28, 0);
-      const sc = 0.8 + trand() * 1.1;
+      const inRiver = riverAtWorld(dummy.position.x + originX,
+        dummy.position.z + originZ).inWater;
+      const sc = inRiver ? 0 : 0.8 + trand() * 1.1; // 강물 위에 풀을 심지 않는다
       dummy.scale.set(sc, sc * (0.8 + trand() * 0.8), sc);
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
@@ -117,7 +255,9 @@ export function buildWildChunk(cx, cz, ctx = null) {
   }
   // 길가 객잔/폐사찰 자리 결정 (독립 해시 스트림이라 소품 배치와 무관하게
   // 같은 청크는 같은 건물이다. docs/roadside-inn.md)
-  const siteKind = roadsideSiteKind(hashRand(cx, cz, 99)(), info.terrain, nearHub);
+  let siteKind = roadsideSiteKind(hashRand(cx, cz, 99)(), info.terrain, nearHub);
+  if (siteKind && riverAtWorld(lx - 10 + originX, lz + originZ).nearBank)
+    siteKind = null; // 객잔/폐사찰이 강물·물가에 서지 않게
   const siteSize = siteKind === "inn" ? ROADSIDE_INN_SIZE : ROADSIDE_SHRINE_SIZE;
   const siteX = lx - 10, siteZ = lz;
   // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
@@ -125,6 +265,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   for (let i = 0; i < props; i++) {
     const x = lx + (rand() - 0.5) * (CHUNK - 4), z = lz + (rand() - 0.5) * (CHUNK - 4), r = rand();
     if (insideHubArea(x, z)) continue; // 거점 씬 건물과 겹치는 자리에는 심지 않는다
+    if (riverAtWorld(x + originX, z + originZ).inWater) continue; // 강물 위 소품 금지
     if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1.2 &&
         Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
     if (info.terrain === "mountain" && r < 0.3) {
@@ -160,11 +301,13 @@ export function buildWildChunk(cx, cz, ctx = null) {
   }
   const myColliders = colliders.splice(collBefore); // 청크 언로드 시 함께 제거
   const myPlatforms = platforms.splice(platBefore);
+  const myWaterZones = waterZones.splice(waterBefore);
   M.chunkGroup = savedChunk;
   // 서라운드(visualOnly)는 충돌을 등록하지 않는다. 경계를 나가면 야외 청크가
   // 같은 자리에서 충돌 포함해 다시 구성된다.
   return { group, colliders: ctx && ctx.visualOnly ? [] : myColliders,
-    platforms: ctx && ctx.visualOnly ? [] : myPlatforms, terrain: info.terrain };
+    platforms: ctx && ctx.visualOnly ? [] : myPlatforms,
+    waterZones: ctx && ctx.visualOnly ? [] : myWaterZones, terrain: info.terrain };
 }
 
 // ---------- 거점 외곽 서라운드 (2026-12-27 피드백) ----------
@@ -251,10 +394,11 @@ export function updateWildChunks() { // 플레이어 주변 청크만 로드, �
   }
   updateRoadsideInns(); // 가까워진 객잔에 주인·점소이를 세운다
   // 충돌/플랫폼은 살아 있는 청크 것만
-  colliders.length = 0; platforms.length = 0;
+  colliders.length = 0; platforms.length = 0; waterZones.length = 0;
   for (const ch of wildChunks.values()) {
     colliders.push(...ch.colliders);
     if (ch.platforms) platforms.push(...ch.platforms);
+    if (ch.waterZones) waterZones.push(...ch.waterZones);
   }
   collectOccluders();
 }
@@ -477,6 +621,11 @@ export function buildHubPreview(loc) {
 export function updateHubPreviews() { // 일정 거리 이내 거점 실루엣을 야외 월드에 세우고, 멀어지면 치운다
   const w = S.wilderness;
   if (!w) return;
+  if (S.boatVoyage && S.boatVoyage.state !== "anchored") { // 배 위에서는 거점 실루엣을 세우지 않는다 (강이 거점을 관통해 배가 건물 속을 지나지 않게)
+    for (const [, pv] of [...hubPreviews]) disposeChunk(pv.group);
+    hubPreviews = new Map();
+    return;
+  }
   for (const h of GEOGRAPHY.hubs) {
     const hw = worldFromLonLat(h.lon, h.lat);
     const dist = Math.hypot(hw.x - w.worldX, hw.z - w.worldZ);
@@ -589,6 +738,10 @@ export function arriveWilderness(id) { // 거점에 닿음 → 거점 씬 로드
 export function updateWilderness(dx, dz) { // 매 틱 이동 반영: 월드 좌표·게임 시간·사건·도착 (코어 advanceWilderness 미러)
   const w = S.wilderness;
   if (!w || w.eventWaiting) return;
+  if (S.boatVoyage && S.boatVoyage.state !== "anchored") { // 항해 중 월드 좌표·도착은 river.js가 담당한다 (갑판 이동으로 거점에 도착하지 않게)
+    updateWildChunks();
+    return;
+  }
   w.worldX += dx; w.worldZ += dz;
   const dist = Math.hypot(dx, dz);
   w.travelMeters += dist;

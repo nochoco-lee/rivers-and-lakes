@@ -1,26 +1,27 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271605";
-import { M, S } from "./state.js?v=202612271605";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271605";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271605";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271605";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271605";
-import { $ } from "./dom.js?v=202612271605";
-import { toast, updateHud } from "./ui.js?v=202612271605";
-import { camPitch, camYaw } from "./input.js?v=202612271605";
-import { step } from "./sim.js?v=202612271605";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271605";
-import { restoreWilderness } from "./wilderness.js?v=202612271605";
-import { locationById } from "./map.js?v=202612271605";
-import { refreshMartialStats } from "./martial.js?v=202612271605";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271605";
-import { groundHeight, waterAt } from "./physics.js?v=202612271605";
-import { terrainAtWorld } from "./data.js?v=202612271605";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271605";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271605";
-import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271605";
-import { updateWeatherFx } from "./weather-fx.js?v=202612271605";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271649";
+import { M, S } from "./state.js?v=202612271649";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271649";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271649";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271649";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271649";
+import { $ } from "./dom.js?v=202612271649";
+import { toast, updateHud } from "./ui.js?v=202612271649";
+import { camPitch, camYaw } from "./input.js?v=202612271649";
+import { step } from "./sim.js?v=202612271649";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271649";
+import { restoreWilderness } from "./wilderness.js?v=202612271649";
+import { restoreBoatVoyage } from "./river.js?v=202612271649";
+import { locationById } from "./map.js?v=202612271649";
+import { refreshMartialStats } from "./martial.js?v=202612271649";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271649";
+import { groundHeight, waterAt } from "./physics.js?v=202612271649";
+import { terrainAtWorld } from "./data.js?v=202612271649";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271649";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271649";
+import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271649";
+import { updateWeatherFx } from "./weather-fx.js?v=202612271649";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -223,7 +224,7 @@ export function frame(now) {
     const sum = saveSummary(data);
     const at = applySaveData(data);
     M.lastTitle = titleFor(S.player.standing);
-    if (at.wilderness) restoreWilderness(at.wilderness);
+    if (at.wilderness) { restoreWilderness(at.wilderness); restoreBoatVoyage(); } // 항해 중이면 배·선원·수적 복원
     else {
       loadLocation(at.locationId, "travel");
       // 저장한 자리 그대로 선다 (역참으로 순간이동하지 않는다)
@@ -307,6 +308,7 @@ const FACTION_CHOICES = [
 export function startNewGame(originId) {
   resetWeather(); // 새 강호의 첫 하늘은 출신 거점 기후로 다시 굴린다
   S.magyo = null; // 마교 서열은 신입(24위)부터 다시 (magyo.js 기본값)
+  S.bounty = null; // 현상금 장부는 빈 상태부터 (crime.js 기본값)
   const origin = applyOrigin(originId);
   if (!origin) return false;
   refreshMartialStats(); // 시작 무공 영구 수치 반영

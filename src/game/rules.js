@@ -1,7 +1,7 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271605";
-import { hubLayoutOf } from "./data.js?v=202612271605";
+import { S } from "./state.js?v=202612271649";
+import { hubLayoutOf } from "./data.js?v=202612271649";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
@@ -11,8 +11,8 @@ export const DASH_SPEED = 16, DASH_DURATION = 0.45, DASH_COST = 18, DASH_COOLDOW
 export const LEAP_VEL = 9.5, DASH_LEAP_VEL = 11.5, WALL_KICK_VEL = 10, WALL_KICK_COST = 8;
 export const WATER_RUN_MIN_SPEED = 9;
 export const GAME_MIN_PER_DAY = 1440;
-export const INVESTIGATION_DAYS = { TABLE_BROKEN: [3, 4], THEFT: [4, 7], ASSAULT: [6, 10], KILLING: [10, 14] };
-export const EVIDENCE_BASE_DAYS = { TABLE_BROKEN: 3, THEFT: 5, ASSAULT: 7, KILLING: 10 };
+export const INVESTIGATION_DAYS = { TABLE_BROKEN: [3, 4], VANDALISM: [3, 5], PICKPOCKET: [3, 6], THEFT: [4, 7], SHOPLIFTING: [4, 7], TRESPASS: [3, 6], EXTORTION: [5, 9], ASSAULT: [6, 10], KILLING: [10, 14] };
+export const EVIDENCE_BASE_DAYS = { TABLE_BROKEN: 3, VANDALISM: 4, PICKPOCKET: 4, THEFT: 5, SHOPLIFTING: 5, TRESPASS: 4, EXTORTION: 7, ASSAULT: 7, KILLING: 10 };
 export const investigationDays = (crime) => { const [lo, hi] = INVESTIGATION_DAYS[crime]; return lo + Math.random() * (hi - lo); };
 export const evidenceDays = (crime, clarity) => EVIDENCE_BASE_DAYS[crime] + clarity * 4;
 export function clockOf(gameMin) { // 코어 time.ts clockOf 미러
@@ -29,16 +29,18 @@ export const fmtClock = (gm) => { const c = clockOf(gm);
 export const GRAVITY = 18;
 export const WITNESS_RANGE = 12, DISGUISE_FACTOR = 0.4;
 export const HEAT_THRESHOLDS = [10, 40, 100];
-export const CRIME_HEAT = { TABLE_BROKEN: 8, THEFT: 15, ASSAULT: 30, KILLING: 80 };
-export const CRIME_HONOR = { TABLE_BROKEN: 2, THEFT: 5, ASSAULT: 10, KILLING: 30 };
-export const CRIME_STANDING = { TABLE_BROKEN: 6, THEFT: 12, ASSAULT: 20, KILLING: 45 }; // 코어 동일
-export const IDENTIFY_BASE = { TABLE_BROKEN: 0.25, THEFT: 0.4, ASSAULT: 0.55, KILLING: 0.75 };
+export const CRIME_HEAT = { TABLE_BROKEN: 8, VANDALISM: 10, PICKPOCKET: 12, THEFT: 15, SHOPLIFTING: 16, TRESPASS: 14, EXTORTION: 28, ASSAULT: 30, KILLING: 80 };
+export const CRIME_HONOR = { TABLE_BROKEN: 2, VANDALISM: 4, PICKPOCKET: 4, THEFT: 5, SHOPLIFTING: 5, TRESPASS: 5, EXTORTION: 10, ASSAULT: 10, KILLING: 30 };
+export const CRIME_STANDING = { TABLE_BROKEN: 6, VANDALISM: 7, PICKPOCKET: 8, THEFT: 12, SHOPLIFTING: 10, TRESPASS: 8, EXTORTION: 16, ASSAULT: 20, KILLING: 45 }; // 코어 동일 (진영 보정 전)
+export const CRIME_SEVERITY = { TABLE_BROKEN: 0.25, VANDALISM: 0.3, PICKPOCKET: 0.3, THEFT: 0.4, SHOPLIFTING: 0.35, TRESPASS: 0.35, EXTORTION: 0.6, ASSAULT: 0.6, KILLING: 1 };
+export const CRIME_GRUDGE = { TABLE_BROKEN: 10, VANDALISM: 10, PICKPOCKET: 12, THEFT: 10, SHOPLIFTING: 15, TRESPASS: 12, EXTORTION: 30, ASSAULT: 25, KILLING: 60 };
+export const IDENTIFY_BASE = { TABLE_BROKEN: 0.25, VANDALISM: 0.35, PICKPOCKET: 0.38, THEFT: 0.4, SHOPLIFTING: 0.42, TRESPASS: 0.45, EXTORTION: 0.6, ASSAULT: 0.55, KILLING: 0.75 };
 export const clampStanding = (v) => Math.max(-100, Math.min(100, v));
 // 악당 판정 (코어 isVillainNpc 미러): 도적·산적·복수자·먼저 공격한 자.
 // 이들을 제압하는 것은 악행이 아니라 평판 상승/무변화, 확인 사살도 대폭 완화.
 export const VILLAIN_DOWN_BONUS = 4, VILLAIN_EXECUTE_LOSS = 3;
 export const isVillain = (n) => n.role === "bandit" || n.role === "revenge" || n.aggressor === true;
-export const CRIME_NAME = { TABLE_BROKEN: "객잔 난동", THEFT: "절도", ASSAULT: "폭행", KILLING: "살인" };
+export const CRIME_NAME = { TABLE_BROKEN: "객잔 난동", VANDALISM: "기물파손", PICKPOCKET: "소매치기", THEFT: "절도", SHOPLIFTING: "상점 절도", TRESPASS: "무단침입", EXTORTION: "협박·강탈", ASSAULT: "폭행", KILLING: "살인" };
 export const RUMOR_RANGE = 3.5, RUMOR_RANGE_BEGGAR = 9;
 export const FACTION_START = { // 코어 state.ts FACTION_START와 동일 (단일 평판 축)
   jeongpa: { standing: 30, credit: 10, x: 0, z: 11, name: "정파 제자" },

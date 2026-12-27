@@ -1,14 +1,15 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271605";
-import { M, S, checkTitleChange } from "./state.js?v=202612271605";
-import { label } from "./scene.js?v=202612271605";
-import { toast } from "./ui.js?v=202612271605";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271605";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271605";
-import { npcScheduleDialogue } from "./schedule.js?v=202612271605";
-import { sectDefs } from "./data.js?v=202612271605";
-import { currentWeatherEffects } from "./weather.js?v=202612271605";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271649";
+import { M, S, checkTitleChange } from "./state.js?v=202612271649";
+import { label } from "./scene.js?v=202612271649";
+import { toast } from "./ui.js?v=202612271649";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271649";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271649";
+import { npcScheduleDialogue } from "./schedule.js?v=202612271649";
+import { sectDefs } from "./data.js?v=202612271649";
+import { currentWeatherEffects } from "./weather.js?v=202612271649";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612271649";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -142,13 +143,14 @@ export function updateTraces() {
     if (S.gameMin < tr.resolveGameMin) continue;
     tr.resolved = true; if (tr.marker) M.chunkGroup.remove(tr.marker); if (tr.lb) M.chunkGroup.remove(tr.lb);
     if (Math.random() < identifyProbability(tr)) {
-      const loss = Math.round(CRIME_STANDING[tr.crime] * 0.8);
+      const loss = Math.round(crimeStandingLoss(tr.crime, S.faction) * 0.8);
       p.standing = clampStanding(p.standing - loss);
       p.accusationCount++;
       S.accusation = { crime: tr.crime, loss };
       const ev = `evt_identified_${++S.eventSeq}`;
       for (const n of S.npcs)
         if ((n.role === "beggar" || n.id === "innkeeper") && !n.dead) n.memories.push(ev);
+      recordIdentifiedCrime(tr.crime); // 지목된 순간 현상금도 붙는다
       toast(`⚠ 조사 끝에 ${CRIME_NAME[tr.crime]}의 범인으로 지목됐다! 평판 -${loss}. 객잔 주인이나 협객에게 소명할 수 있다`, 4200);
       checkTitleChange();
     }
@@ -172,7 +174,7 @@ export function commitCrime(crime, opts = {}) {
   if (crime === "ASSAULT" && opts.victim && isVillain(opts.victim)) return false; // 토벌/정당방위
   const trace = leaveTrace(crime, p.pos.x, p.pos.z, opts.martial);
   if (opts.victim) addLedger(opts.victim.id, "player", "grudge",
-    crime === "KILLING" ? 60 : crime === "ASSAULT" ? 25 : 10, CRIME_NAME[crime]);
+    CRIME_GRUDGE[crime], CRIME_NAME[crime]);
   // 안개·폭우에서는 목격 범위도 좁아진다 (docs/weather.md)
   const range = WITNESS_RANGE * (p.disguised ? DISGUISE_FACTOR : 1) *
     currentWeatherEffects().witnessFactor;
@@ -191,17 +193,20 @@ export function commitCrime(crime, opts = {}) {
   const zKind = zoneKindAt(p.pos.x, p.pos.z);
   const zRule = zoneRule(zKind);
   p.heat += Math.round(CRIME_HEAT[crime] * zRule.heatMultiplier);
-  p.standing = clampStanding(p.standing - CRIME_STANDING[crime]);
-  p.credit = Math.max(0, p.credit - 1);
+  // 진영별 대가 (crime.js): 정파 평판 가중, 사파 신용, 마교 완화
+  const standingLoss = crimeStandingLoss(crime, S.faction);
+  p.standing = clampStanding(p.standing - standingLoss);
+  p.credit = Math.max(0, p.credit - crimeCreditLoss(crime, S.faction));
+  recordWitnessedCrime(crime); // 목격된 범죄는 현상금 장부에 쌓인다
   if (crime === "TABLE_BROKEN") S.debt += 20;
   if (crime === "THEFT") S.debt += 50;
   const names = witnesses.map((n) => n.name).join(", ");
-  toast(`⚠ ${CRIME_NAME[crime]} 목격! ${names}이(가) 봤다 — 평판 -${CRIME_STANDING[crime]}, 소문이 퍼지기 시작한다`, 3200);
+  toast(`⚠ ${CRIME_NAME[crime]} 목격! ${names}이(가) 봤다 — 평판 -${standingLoss}, 소문이 퍼지기 시작한다`, 3200);
   checkTitleChange();
   const heroSaw = S.locationId === "inn_village" && witnesses.includes(M.hero) && S.hero.state === "patrol";
   if (heroSaw) {
     // 협객 개입: 경미하면 경고, 살인 등 심각하면 바로 검을 뽑는다. 전력·성격 반영.
-    const severity = crime === "KILLING" ? 1 : crime === "ASSAULT" ? 0.6 : 0.25;
+    const severity = CRIME_SEVERITY[crime];
     const decision = decideForNpc(M.hero, "witnessed_crime", {
       crimeSeverity: severity, duty: 0.75, witnessed: true,
       terrainAdvantage: zKind === "orthodox" ? 0.3 : zKind === "alley" ? -0.3 : 0,
@@ -223,7 +228,7 @@ export function commitCrime(crime, opts = {}) {
     // 구역 개입도 확률 주사위가 아니라 각자 상황 판단으로: 관아 거리에서는
     // 의무·지형 우위가 커서 개입이 확실해지고, 홍등가에서는 왈패가 자기 구역을
     // 지키려 하며, 경미한 소란은 경고로 끝날 수 있다.
-    const severity = crime === "KILLING" ? 1 : crime === "ASSAULT" ? 0.6 : 0.25;
+    const severity = CRIME_SEVERITY[crime];
     const enforcers = witnesses.filter((n) =>
       n.job === "patrol" || n.job === "officer" || n.job === "ally_master");
     const sapaWatch = witnesses.filter((n) => n.role === "sapa" && n.job === "sapa");
