@@ -1,10 +1,10 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280028";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280028";
-import { AssetManager } from "./assets.js?v=202612280028";
-import { addCollider } from "./physics.js?v=202612280028";
-import { Part } from "./geom.js?v=202612280028";
+import { M, S } from "./state.js?v=202612280038";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280038";
+import { AssetManager } from "./assets.js?v=202612280038";
+import { addCollider } from "./physics.js?v=202612280038";
+import { Part } from "./geom.js?v=202612280038";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -340,7 +340,64 @@ export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
 // 실제 이동 속도로 위상을 굴려 팔다리 스윙·몸 흔들림·도포 자락을 만든다.
 // 정지 시 숨쉬기, 달리기 시 큰 스윙+전경, 경공(공중) 시 다리 벌림+팔 펼침,
 // 운기 시 가부좌, 공격 스윙은 오른팔만 애니메이션이 양보한다.
+// 공격 자세 키: [진행도, 오른팔 x, 오른팔 z, 오른팔꿈치, 왼팔 x, 왼팔 z, 왼팔꿈치, 몸통 비틀기, 숙임]
+// 음수 x = 앞으로, 팔꿈치 값 = 굽힘, 몸통 양수 = 오른어깨를 뒤로
+const ATTACKS = [
+  [ // 내려베기: 머리 위로 들어 올려 비스듬히 긋는다
+    [0.2, -2.5, 0.45, 1.5, -0.7, -0.3, 0.9, 0.4, -0.06],
+    [0.46, -0.95, -0.15, 0.1, 0.35, -0.4, 0.5, -0.4, 0.2],
+    [0.7, -0.25, -0.35, 0.25, 0.45, -0.4, 0.5, -0.5, 0.22],
+  ],
+  [ // 가로베기: 왼쪽으로 감았다가 바깥으로 쓸어낸다
+    [0.2, -1.35, -0.75, 1.5, -0.4, -0.35, 0.8, -0.45, 0.04],
+    [0.46, -1.45, 0.55, 0.15, 0.1, -0.6, 0.6, 0.25, 0.1],
+    [0.7, -1.15, 1.05, 0.2, 0.2, -0.65, 0.6, 0.45, 0.1],
+  ],
+];
+const ease = (k) => k * k * (3 - 2 * k);
+
+// 걷기·자세 위에 공격 동작을 덮어쓴다. t = 0(시작)~1(끝)
+function applyAttack(person, t, variant, standing) {
+  const { armL, armR, foreL, foreR, upper } = person;
+  if (!armR) return;
+  // 시작·끝은 지금 자세라서 걷기와 매끄럽게 이어진다
+  const rest = [0, armR.rotation.x, armR.rotation.z, foreR ? -foreR.rotation.x : 0,
+    armL ? armL.rotation.x : 0, armL ? armL.rotation.z : 0, foreL ? -foreL.rotation.x : 0, 0, 0];
+  const keys = [rest, ...ATTACKS[variant], [1, ...rest.slice(1)]];
+  let i = 0;
+  while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const A = keys[i], B = keys[i + 1], k = ease(Math.max(0, Math.min(1, (t - A[0]) / (B[0] - A[0]))));
+  const [, rx, rz, re, lx, lz, le, yaw, lean] = A.map((v, j) => v + (B[j] - v) * k);
+  armR.rotation.set(rx, 0, rz);
+  if (armL) armL.rotation.set(lx, 0, lz);
+  if (foreR) foreR.rotation.x = -re;
+  if (foreL) foreL.rotation.x = -le;
+  if (upper) {
+    upper.rotation.y += yaw; upper.rotation.x += lean;
+    upper.position.z -= 0.92 * Math.sin(lean); // 골반을 축으로 숙인다
+  }
+  const w = Math.sin(Math.PI * t) * standing; // 서 있을 때만 앞발을 내딛는다
+  if (w > 0 && person.legL && person.legR) {
+    person.legL.rotation.x -= 0.45 * w; person.legR.rotation.x += 0.3 * w;
+    if (person.skirtF) person.skirtF.rotation.x -= 0.45 * w; // 내딛는 다리를 자락이 따라간다
+    if (person.shinL) person.shinL.rotation.x += 0.4 * w;
+    if (person.shinR) person.shinR.rotation.x += 0.1 * w;
+    if (person.root) person.root.position.y -= 0.055 * w;
+  }
+}
+
+/** opts.attack = 공격 진행도(0~1). 연속 공격은 두 가지 베기를 번갈아 쓴다 */
 export function animatePerson(person, dt, opts = {}) {
+  const result = poseBody(person, dt, opts);
+  const a = person.anim;
+  if (opts.attack == null || opts.downed || opts.dead) { a.attackT = null; return result; }
+  if (a.attackT == null || opts.attack < a.attackT) a.combo = ((a.combo ?? -1) + 1) % ATTACKS.length;
+  a.attackT = opts.attack;
+  applyAttack(person, opts.attack, a.combo, opts.mounted || opts.airborne ? 0 : 1 - a.blend);
+  return result;
+}
+
+function poseBody(person, dt, opts) {
   const a = person.anim || (person.anim = { phase: 0, speed: 0, prevX: null, prevZ: null, blend: 0 });
   const g = person.group;
   if (opts.downed || opts.dead) { a.speed = 0; return; }
