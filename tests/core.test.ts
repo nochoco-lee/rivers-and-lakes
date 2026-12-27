@@ -5667,7 +5667,7 @@ test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전
 
   assert.deepEqual(validateHubLayouts(data,
     worldmap.locations.map((l: { id: string }) => l.id)), []);
-  assert.equal(data.layouts.length, 19, "레이아웃 거점 19곳 (템플릿 폴백 5곳)");
+  assert.equal(data.layouts.length, 20, "레이아웃 거점 20곳 (템플릿 폴백 4곳)");
   const hq = hubLayoutById(data, "magyo_hq")!;
   assert.ok(hq, "마교 본산 레이아웃이 있어야 한다");
   assert.deepEqual(hq.bounds, { minX: -64, maxX: 64, minZ: -82, maxZ: 84 });
@@ -5831,4 +5831,28 @@ test("개방 분타 레이아웃: 낙양 길목·분타 마당·사당 안쪽과
     hubFaction: "jeongpa", isMember: true, tier: "core",
     hasPermit: false, disguised: false, sectGrudge: 0 });
   assert.equal(member.allowed, true, "소속원은 사당 안쪽 자유");
+});
+
+test("주이야기 목표 문구: 모든 단계가 장소+인물+행동을 명시한다", () => {
+  const texts: string[] = [];
+  for (let stage = 0; stage <= 5; stage++) {
+    const s = emptyStoryState();
+    s.stage = stage;
+    if (stage >= 4) s.branch = "sapa";
+    texts.push(storyObjectiveText(s));
+  }
+  // 2막 전 단계 + 3막 전 단계 (정파식 약속 이행 경로)
+  const done = act1Done("orthodox", "honor");
+  for (let act2Stage = 0; act2Stage <= 3; act2Stage++)
+    texts.push(storyObjectiveText({ ...done, act2Stage }));
+  for (let act3Stage = 0; act3Stage <= 4; act3Stage++)
+    texts.push(storyObjectiveText({ ...done, act2Stage: 4, act3Stage,
+      act3Choice: act3Stage >= 3 ? "jeongpa" : null }));
+  for (const t of texts) {
+    assert.match(t, /말을 걸어/, `행동 명시: ${t}`);
+    assert.match(t, /객잔 마을|낙양|개봉/, `장소 명시: ${t}`);
+    assert.match(t, /설연화|구무진|적소천|대표/, `인물 명시: ${t}`);
+  }
+  assert.match(texts[3], /설연화·구무진·적소천 중 한 명/);
+  assert.match(texts[3], /정파식\/사파식\/마교식\/홀로/);
 });
