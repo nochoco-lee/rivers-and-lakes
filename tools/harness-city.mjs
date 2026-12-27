@@ -3068,7 +3068,7 @@ check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프�
   // 교내 생활: 숙소 운기·식당·약방·장서각·연무장 수련이 본산 안에서 닿는다
   labels = talk("magyo_hq_host");
   assert.ok(labels.some((l) => l.includes("사문 숙소에서 운기조식")), labels.join("|"));
-  assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_cook")), "교내 식당 상점·식사");
+  assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_cook")), "교도 식당 상점·식사");
   assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_sect_pharmacist")),
     "교내 약방 치료·상점");
   assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_innkeeper")), "흑석객잔 상점");
@@ -4758,8 +4758,12 @@ check("야외 산짐승 사냥: 지형별 스폰·도망/무리/반격·전리�
 
 
 check("NPC 메뉴 세계관 감사: 마차는 역참만, 직업별 메뉴 게이트·이름", () => {
-  assert.deepEqual(npcMenusMod.MENU_GATES, coreNpcMenus.MENU_GATES,
-    "메뉴 게이트 표 패리티");
+  const npcMenusData = JSON.parse(readFileSync(
+    new URL("../data/npc-menus.json", import.meta.url), "utf8"));
+  assert.deepEqual(coreNpcMenus.validateNpcMenus(npcMenusData), [],
+    "npc-menus.json 검증");
+  assert.deepEqual(npcMenusMod.menuGates(), npcMenusData.gates,
+    "메뉴 게이트 데이터 패리티 (fetch/내장 폴백)");
   for (const [id, npcInfo] of [
     ["station_carriage", { name: "무림맹 제자", job: "martial", role: "martial" }],
     ["station_carriage", { name: "역참지기", job: "station_keeper", role: "commoner" }],
@@ -4767,7 +4771,8 @@ check("NPC 메뉴 세계관 감사: 마차는 역참만, 직업별 메뉴 게이
     ["duel", { name: "주민", job: "resident", role: "commoner" }],
     ["sect_founding", { name: "정보상", job: "informant", role: "sapa" }],
   ]) assert.equal(npcMenusMod.menuAllowed(id, npcInfo),
-    coreNpcMenus.menuAllowed(id, npcInfo), `게이트 패리티 ${id}`);
+    coreNpcMenus.menuAllowed(id, npcInfo, npcMenusData.gates),
+    `게이트 패리티 ${id}`);
   loadLocation("kaifeng", "travel");
   S.started = true; S.menuOpen = false; S.duel = null; S.accusation = null;
   const menuLabelsFor = (n) => {
@@ -4965,6 +4970,35 @@ check("테스트 진입: ?test=1 파라미터 파싱·기본 진입·세이브 �
   S.faction = "nangin"; S.player.standing = 15; S.gameMin = 600;
   S.affiliation = { originId: null, sectId: null, contribution: 0,
     joinedAtGameMin: null, former: [] };
+  loadLocation("hangzhou", "travel");
+});
+
+
+
+check("개방 분타 레이아웃: 길목·마당·사당 로딩·지정 스승·허락", () => {
+  const layout = hubLayoutOf("gaebang");
+  assert.ok(layout, "개방 레이아웃 (fetch/내장 폴백)");
+  assert.deepEqual(layout.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
+  assert.equal(hubArrivalRadius("gaebang"), 76);
+  loadLocation("gaebang", "travel");
+  assert.equal(S.locationId, "gaebang");
+  assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
+  for (const [id, name] of [["gaebang_npc1", "개방 분타주"],
+      ["gaebang_npc2", "개방 거지"], ["gaebang_npc3", "정보원 거지"]]) {
+    const n = S.npcs.find((m) => m.id === id);
+    assert.ok(n && n.name === name, `지정 스승 ${name} 스폰`);
+  }
+  assert.ok(S.npcs.some((n) => n.job === "guard"), "문지기 스폰");
+  assert.ok(S.npcs.some((n) => n.job === "station_keeper"), "역참지기 스폰");
+  // 외인 낭인은 마당 허락을 문지기에게 받아야 한다
+  S.faction = "nangin"; S.player.standing = 15; S.sectVisits = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  const guard = S.npcs.find((n) => n.id === "gaebang_guard1");
+  assert.ok(sectAccessMod.gateMenuOptions(guard, locationById("gaebang")).length > 0,
+    "문지기 허락 메뉴");
+  assert.equal(sectAccessMod.requestSectPermit(locationById("gaebang"),
+    "quest", guard.name).granted, true, "낭인 손님 허락");
   loadLocation("hangzhou", "travel");
 });
 
