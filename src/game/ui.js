@@ -1,22 +1,24 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271731";
-import { $ } from "./dom.js?v=202612271731";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271731";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271731";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271731";
-import { camYaw } from "./input.js?v=202612271731";
-import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271731";
-import { inventoryEntries } from "./economy.js?v=202612271731";
-import { DIRECTION_NAMES, SECT_STAGE_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271731";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612271731";
-import { cityQuestHudLine } from "./quests.js?v=202612271731";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271731";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271731";
-import { weatherHudLine } from "./weather.js?v=202612271731";
-import { magyoLine } from "./magyo.js?v=202612271731";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612271731";
-import { horseHudLine } from "./horse.js?v=202612271731";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271821";
+import { $ } from "./dom.js?v=202612271821";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271821";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271821";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271821";
+import { camYaw } from "./input.js?v=202612271821";
+import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271821";
+import { inventoryEntries } from "./economy.js?v=202612271821";
+import { DIRECTION_NAMES, SECT_STAGE_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271821";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612271821";
+import { cityQuestHudLine } from "./quests.js?v=202612271821";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271821";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271821";
+import { weatherHudLine } from "./weather.js?v=202612271821";
+import { magyoLine } from "./magyo.js?v=202612271821";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612271821";
+import { horseHudLine } from "./horse.js?v=202612271821";
+import { storyDetailLine, storyHudLine } from "./story.js?v=202612271821";
+import { toggleArmed } from "./armed.js?v=202612271821";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -219,6 +221,9 @@ export function updateHud() {
       if (btn && panel && btn.addEventListener)
         btn.addEventListener("click", () => panel.classList.toggle("open"));
     }
+    const armedBtn = $("btnArmed");
+    if (armedBtn && armedBtn.addEventListener)
+      armedBtn.addEventListener("click", () => { unlockAudio(); toggleArmed(); });
     const muteBtn = $("btnMute");
     if (muteBtn && muteBtn.addEventListener)
       muteBtn.addEventListener("click", () => {
@@ -239,6 +244,12 @@ export function updateHud() {
   const vol = $("audioVolume");
   if (vol && document.activeElement !== vol)
     vol.value = String(Math.round(getAudioSettings().volume * 100));
+  const armedBtn = $("btnArmed"); // 무장 토글 칩 (R)
+  if (armedBtn) {
+    const label = p.armed ? "⚔ 무장" : "🕊 비무장";
+    if (armedBtn.textContent !== label) armedBtn.textContent = label;
+    armedBtn.style.background = p.armed ? "rgba(160,50,35,.85)" : "";
+  }
   const alertChip = $("alertChip"); // 문파 경계 단계는 상시 칩으로만 알린다
   if (alertChip) {
     const stage = (!S.wilderness && S.sectAlert) ? S.sectAlert.stage : 0;
@@ -266,6 +277,7 @@ export function updateHud() {
     (bountyTier(bountyState().amount) > 0
       ? ` · 📜 ${bountyPosterLine(bountyState())} (관아·개방에서 변제/자수)` : "") +
     (S.accusation ? " · ⚠ 지목됨 (객잔 주인/협객에게 소명)" : "") +
+    `\n${storyDetailLine()}` +
     (p.injuryT > 0 ? " · 내상" : "") + (S.duel ? " · ⚔ 비무 중" : "");
   const _loc = locationById(S.locationId);
   if (S.wilderness) {
@@ -295,7 +307,7 @@ export function updateHud() {
   if (S.gameMin < (p.weaponBuffUntil || 0))
     status.push(`⚒ 검 벼림 (공격력 +10, ${Math.ceil((p.weaponBuffUntil - S.gameMin) / 60)}시간 남음)`);
   $("statusLine").textContent = status.join(" · ");
-  const q = [];
+  const q = [storyHudLine()]; // ★ 주이야기 1막 (절차 의뢰 📜와 구분)
   if (S.quests.bandit_hunt) q.push("📜 의뢰: 도적 토벌 (서쪽 외곽/행패 도적 처치)");
   if (S.quests.delivery) q.push(`📦 의뢰: 보따리 배달 → 도박장 사파 왈패${S.quests.delivery.opened ? " (열어봄!)" : ""}`);
   const cityLine = cityQuestHudLine(); // 데이터 기반 도시 의뢰

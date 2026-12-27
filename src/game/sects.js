@@ -4,12 +4,12 @@
 // 낭인은 문파 본거지의 접선 창구 NPC에게 입문하고, 문파 의뢰로 공헌을
 // 쌓아 지위가 오르며, 지위 따라 대표 무공 전수·시설 할인·NPC 대우가
 // 갈린다. 이탈/파문은 원한을 남기고 낭인으로 돌아간다.
-import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612271731";
-import { S } from "./state.js?v=202612271731";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271731";
-import { toast } from "./ui.js?v=202612271731";
-import { STARTING_INVENTORY } from "./economy.js?v=202612271731";
-import { playSfx } from "./audio.js?v=202612271731";
+import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612271821";
+import { S } from "./state.js?v=202612271821";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612271821";
+import { toast } from "./ui.js?v=202612271821";
+import { STARTING_INVENTORY } from "./economy.js?v=202612271821";
+import { playSfx } from "./audio.js?v=202612271821";
 
 // ---------- 코어 미러 (src/core/sects.ts와 같은 규칙) ----------
 export const emptyAffiliation = () => ({
@@ -51,9 +51,15 @@ export function sectPerks(rank) {
 export const sectById = (sects, id) => sects.find((s) => s.id === id) || null;
 export const originById = (origins, id) => origins.find((o) => o.id === id) || null;
 export const originsForFaction = (origins, faction) =>
-  origins.filter((o) => o.faction === faction);
-export const sectAtHub = (sects, hubId) =>
-  sects.find((s) => s.homeHubId === hubId) || null;
+  origins.filter((o) => o.faction === faction && !o.legacy);
+export const sectAtHub = (sects, hubId, preferredSectId) => {
+  if (preferredSectId) {
+    const mine = sects.find((s) => s.id === preferredSectId &&
+      s.homeHubId === hubId);
+    if (mine) return mine;
+  }
+  return sects.find((s) => s.homeHubId === hubId) || null;
+};
 export function isSectContact(sect, npc) {
   if (npc.role && sect.contactRoles.includes(npc.role)) return true;
   if (npc.job && (sect.contactJobs || []).includes(npc.job)) return true;
@@ -157,7 +163,8 @@ export const affiliation = () => (S.affiliation ||= emptyAffiliation());
 export const currentSect = () => sectDefById(affiliation().sectId);
 export const currentOrigin = () => originDefById(affiliation().originId);
 export const currentRank = () => rankForContribution(affiliation().contribution);
-export const sectHere = () => (S.wilderness ? null : sectAtHub(sectDefs(), S.locationId));
+export const sectHere = () => (S.wilderness ? null
+  : sectAtHub(sectDefs(), S.locationId, affiliation().sectId));
 export const isMemberHere = () => {
   const sect = sectHere();
   return !!sect && affiliation().sectId === sect.id;

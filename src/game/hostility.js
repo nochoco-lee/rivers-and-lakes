@@ -1,17 +1,17 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612271731";
-import { locationById } from "./map.js?v=202612271731";
-import { makeNpc } from "./characters.js?v=202612271731";
-import { groundHeight } from "./physics.js?v=202612271731";
-import { moveNpcToward } from "./pathfinding.js?v=202612271731";
-import { toast } from "./ui.js?v=202612271731";
-import { addLedger } from "./systems.js?v=202612271731";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271731";
-import { zoneKindAt } from "./rules.js?v=202612271731";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271731";
-import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612271731";
+import { S } from "./state.js?v=202612271821";
+import { locationById } from "./map.js?v=202612271821";
+import { makeNpc } from "./characters.js?v=202612271821";
+import { groundHeight } from "./physics.js?v=202612271821";
+import { moveNpcToward } from "./pathfinding.js?v=202612271821";
+import { toast } from "./ui.js?v=202612271821";
+import { addLedger } from "./systems.js?v=202612271821";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271821";
+import { zoneKindAt } from "./rules.js?v=202612271821";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271821";
+import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612271821";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -245,8 +245,13 @@ function setStage(loc, stage, reason, perception = {}) {
  * 범죄가 목격됐을 때 세력 반응을 적용한다 (systems.commitCrime / 확인 사살에서 호출).
  * 목격자가 없으면 호출하지 않는다 — 그 경우 흔적·조사만 남는다.
  */
+export const isSanctionedDuelHit = (duelOpponentId, victimId) =>
+  !!duelOpponentId && duelOpponentId === victimId;
 export function onCrimeWitnessed(crime, victim) {
   if (S.wilderness) return null;
+  // 공식 대결 상대 타격은 세력 적대로 번지지 않는다 (서열전 버그 수정)
+  if (victim && isSanctionedDuelHit(S.duel?.opponent?.id, victim.id))
+    return null;
   const loc = locationById(S.locationId);
   if (!loc) return null;
   const reaction = witnessedCrimeReaction(crime, loc.kind, isMemberVictim(loc, victim));

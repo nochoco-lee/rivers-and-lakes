@@ -1,15 +1,15 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271731";
-import { M, S, checkTitleChange } from "./state.js?v=202612271731";
-import { label } from "./scene.js?v=202612271731";
-import { toast } from "./ui.js?v=202612271731";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271731";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271731";
-import { npcScheduleDialogue } from "./schedule.js?v=202612271731";
-import { sectDefs } from "./data.js?v=202612271731";
-import { currentWeatherEffects } from "./weather.js?v=202612271731";
-import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612271731";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271821";
+import { M, S, checkTitleChange } from "./state.js?v=202612271821";
+import { label } from "./scene.js?v=202612271821";
+import { toast } from "./ui.js?v=202612271821";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271821";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271821";
+import { npcScheduleDialogue } from "./schedule.js?v=202612271821";
+import { sectDefs } from "./data.js?v=202612271821";
+import { currentWeatherEffects } from "./weather.js?v=202612271821";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612271821";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -172,6 +172,8 @@ export function vindicate() { // 소명: 반복 지목일수록 회복량 감소
 export function commitCrime(crime, opts = {}) {
   const p = S.player;
   if (crime === "ASSAULT" && opts.victim && isVillain(opts.victim)) return false; // 토벌/정당방위
+  // 공식 대결(비무·서열전) 상대 타격은 범죄가 아니다: 흔적·목격·원한·현상금 없음
+  if (opts.victim && S.duel && S.duel.opponent === opts.victim) return false;
   const trace = leaveTrace(crime, p.pos.x, p.pos.z, opts.martial);
   if (opts.victim) addLedger(opts.victim.id, "player", "grudge",
     CRIME_GRUDGE[crime], CRIME_NAME[crime]);

@@ -3,19 +3,21 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271731";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271731";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271731";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271731";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271731";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271731";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612271731";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271731";
-import { WORLD_LOCATIONS, WORLD_SCALE } from "./data.js?v=202612271731";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271731";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612271731";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612271731";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612271731";
+import { S } from "./state.js?v=202612271821";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271821";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271821";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271821";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271821";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271821";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612271821";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271821";
+import { WORLD_LOCATIONS, WORLD_SCALE } from "./data.js?v=202612271821";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271821";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612271821";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612271821";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612271821";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612271821";
+import { sanitizeLootDrops } from "./loot.js?v=202612271821";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -45,6 +47,8 @@ export function validateGameSave(data) {
       "heat", "accusationCount", "injuryT", "satietyUntil", "drunkUntil"])
       if (!isNum(p[k])) errors.push(`player.${k}가 숫자가 아니다`);
     if (typeof p.disguised !== "boolean") errors.push("player.disguised가 불리언이 아니다");
+    if (p.armed !== undefined && typeof p.armed !== "boolean")
+      errors.push("player.armed가 불리언이 아니다");
     if (p.weaponBuffUntil !== undefined && !isNum(p.weaponBuffUntil))
       errors.push("player.weaponBuffUntil가 숫자가 아니다");
   }
@@ -190,6 +194,21 @@ export function validateGameSave(data) {
   if (data.riverHideouts !== undefined && data.riverHideouts !== null &&
       !isObj(data.riverHideouts))
     errors.push("riverHideouts가 객체가 아니다");
+  // 주이야기 1막은 구버전 세이브에 없을 수 있다 (코어 validateGameSave 미러).
+  if (data.story !== undefined && data.story !== null) {
+    if (!isObj(data.story)) errors.push("story가 객체가 아니다");
+    else {
+      if (data.story.stage !== undefined && !isNum(data.story.stage))
+        errors.push("story.stage가 숫자가 아니다");
+      if (data.story.branch !== undefined && data.story.branch !== null &&
+          typeof data.story.branch !== "string")
+        errors.push("story.branch가 올바르지 않다");
+      if (data.story.relations !== undefined && !isObj(data.story.relations))
+        errors.push("story.relations가 객체가 아니다");
+    }
+  }
+  if (data.lootDrops !== undefined && !Array.isArray(data.lootDrops))
+    errors.push("lootDrops가 배열이 아니다");
   return { ok: errors.length === 0, errors };
 }
 
@@ -227,7 +246,7 @@ export function collectSaveData() {
       // 행동불능 상태로 저장했으면 깨어난 상태로 이어진다 (죽음은 대가지 삭제가 아니다)
       hp: Math.max(10, p.hp), maxHp: p.maxHp, energy: p.energy,
       gold: p.gold, standing: p.standing, credit: p.credit, heat: p.heat,
-      disguised: p.disguised, accusationCount: p.accusationCount,
+      disguised: p.disguised, armed: p.armed === true, accusationCount: p.accusationCount,
       injuryT: p.injuryT, satietyUntil: p.satietyUntil, drunkUntil: p.drunkUntil,
       weaponBuffUntil: p.weaponBuffUntil || 0,
     },
@@ -272,6 +291,10 @@ export function collectSaveData() {
     bounty: clone(bountyState()), // 현상금 장부 (구버전 세이브에는 없음)
     boatVoyage: clone(S.boatVoyage), // 배 항해 (구버전 세이브에는 없음)
     riverHideouts: clone(S.riverHideouts || {}), // 드러난 수채
+    story: clone(storyState()), // 주이야기 1막 (구버전 세이브에는 없음)
+    lootDrops: (S.lootDrops || []).map((d) => { // 전리품 드롭 (메시 참조 제외)
+      const { _group, ...rest } = d; return clone(rest);
+    }),
   };
 }
 
@@ -312,6 +335,7 @@ export function applySaveData(data) {
   p.gold = data.player.gold; p.standing = data.player.standing;
   p.credit = data.player.credit; p.heat = data.player.heat;
   p.disguised = data.player.disguised;
+  p.armed = data.player.armed === true; // 구버전 세이브는 비무장
   p.accusationCount = data.player.accusationCount;
   p.injuryT = data.player.injuryT;
   p.satietyUntil = data.player.satietyUntil;
@@ -367,6 +391,10 @@ export function applySaveData(data) {
   // 배 항해: 구버전은 없음, 깨진 항해는 버리고 야외/거점으로 이어진다
   S.boatVoyage = sanitizeVoyage(data.boatVoyage);
   S.riverHideouts = sanitizeRiverHideouts(data.riverHideouts);
+  // 주이야기 1막: 구버전은 새 1막, 깨진 값은 정리한다 (선택·관계 유지)
+  S.story = sanitizeStoryState(data.story);
+  // 전리품 드롭: 구버전은 없음, 만료·깨진 드롭은 걸러 낸다
+  S.lootDrops = sanitizeLootDrops(data.lootDrops, S.gameMin);
   S.duel = null;
   S.locationId = data.locationId;
   return {

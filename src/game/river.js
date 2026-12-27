@@ -6,20 +6,21 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271731";
-import { M, S, checkTitleChange } from "./state.js?v=202612271731";
-import { clampStanding } from "./rules.js?v=202612271731";
-import { box, cyl, label } from "./scene.js?v=202612271731";
-import { makeNpc } from "./characters.js?v=202612271731";
-import { toast, updateHud } from "./ui.js?v=202612271731";
-import { addLedger } from "./systems.js?v=202612271731";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271731";
-import { affiliation } from "./sects.js?v=202612271731";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612271731";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612271731";
-import { locationById, advanceGameTime } from "./map.js?v=202612271731";
-import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612271731";
-import { showMenu } from "./actions.js?v=202612271731";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271821";
+import { M, S, checkTitleChange } from "./state.js?v=202612271821";
+import { clampStanding } from "./rules.js?v=202612271821";
+import { box, cyl, label } from "./scene.js?v=202612271821";
+import { makeNpc } from "./characters.js?v=202612271821";
+import { toast, updateHud } from "./ui.js?v=202612271821";
+import { addLedger } from "./systems.js?v=202612271821";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271821";
+import { affiliation } from "./sects.js?v=202612271821";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612271821";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612271821";
+import { locationById, advanceGameTime } from "./map.js?v=202612271821";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612271821";
+import { showMenu } from "./actions.js?v=202612271821";
+import { dropLootFromNpc } from "./loot.js?v=202612271821";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -683,7 +684,8 @@ function showPirateDemandMenu() {
     startPirateFight();
   } });
   opts.push({ label: "⛵ 돛을 올리고 달아난다 (물살 승부)", fn: () => fleeByBoat() });
-  showMenu(`🏴 수적 두목: “이 물길은 우리 수채 땅이다. 통행료 ${toll}냥을 내놔라!”`, opts);
+  showMenu(`🏴 수적 두목: “이 물길은 우리 수채 땅이다. 통행료 ${toll}냥을 내놔라!”`, opts,
+    { label: "✕ 취소하고 달아난다", fn: () => fleeByBoat() });
 }
 function offerPirateToll(amount, negotiationValue, creditOffer = false) {
   const v = S.boatVoyage, pirate = v.pirate, p = S.player;
@@ -783,7 +785,7 @@ function offerChaseOrContinue() {
   showMenu("뱃사공: “수채가 어디인지 봤소. 쫓아가 소탕하시겠소, 그냥 항해를 계속하시겠소?”", [
     { label: "🏴 수채를 쫓아가 소탕한다", fn: () => chaseHideout() },
     { label: "⛵ 항해를 계속한다", fn: () => resumeSailing("배가 다시 물살을 탄다.") },
-  ]);
+  ], { label: "✕ 취소하고 항해 계속", fn: () => resumeSailing("배가 다시 물살을 탄다.") });
 }
 function resumeSailing(msg) {
   const v = S.boatVoyage;
@@ -1012,6 +1014,7 @@ function updatePirateFight(dt) {
         if (target.hp <= 0 && !target.downed) {
           target.downed = true; target.downT = 60; target.hostileT = 0;
           target.mesh.group.rotation.z = Math.PI / 2;
+          dropLootFromNpc(target); // 수적 전리품 드롭 (loot.js)
           toast(`${target.name}이(가) 선원의 노에 맞아 쓰러졌다!`, 3000);
         }
       }

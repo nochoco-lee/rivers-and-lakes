@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612271731";
-import { toast } from "./ui.js?v=202612271731";
+import { titleFor } from "./rules.js?v=202612271821";
+import { toast } from "./ui.js?v=202612271821";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -20,7 +20,7 @@ export const S = {
     energy: 100, maxEnergy: 100, energyRegenBonus: 0, // 경공 상한/회복은 무공 성장으로 오른다 (martial.js)
     weaponBuffUntil: 0, attackBonus: 0, attackSpeedFactor: 1, dashCostFactor: 1, // 검 벼리기·숫돌 임시 공격력 +10 종료 게임 분
     gold: 30, standing: 15, credit: 20,
-    heat: 0, disguised: false,
+    heat: 0, disguised: false, armed: false, // 무장 상태 (armed.js): 비무장이면 공격 불가
     attackCd: 0, swingT: 0, hurtT: 0,
     dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0, slideToastT: 0,
     downed: false, downT: 0, injuryT: 0, accusationCount: 0,
@@ -40,7 +40,7 @@ export const S = {
   locationId: "inn_village", visited: [], // 현재 거점 청크 / 방문 기록
   bounds: { minX: -26, maxX: 26, minZ: -24, maxZ: 26 },
   npcPersist: {}, innPersist: null, // 거점을 떠났다 돌아와도 NPC/객잔 상태 유지
-  mapOpen: false, travel: null, fogTint: null,
+  mapOpen: false, menuOpen: false, travel: null, fogTint: null, // menuOpen: 대화 메뉴 중 시뮬 정지
   // 방향 이동 개편: 지도 선택 이동 폐기. 거점 경계를 걸어 나가면 야외 청크 스트리밍.
   wilderness: null, // {originId, worldX, worldZ, travelMeters, eventAtMeters, eventWaiting}
   boatVoyage: null, // 배 항해 상태 (river.js, 직렬화 가능). anchored면 수채 앞 정박
@@ -65,6 +65,8 @@ export const S = {
   weather: null,     // 날씨 상태 {kind,intensity,since/untilGameMin,seed,regionKey} (weather.js, 세이브 포함)
   magyo: null,       // 마교 서열전·하극상·교내 의뢰 상태 (magyo.js, 세이브 포함. null이면 기본값)
   bounty: null,      // 현상금 장부 (crime.js, 세이브 포함. null이면 빈 장부)
+  story: null,       // 주이야기 1막 상태 (story.js, 세이브 포함. null이면 새 1막)
+  lootDrops: [],     // 전리품 드롭 (loot.js, 세이브 포함)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;
