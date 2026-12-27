@@ -1,27 +1,28 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271649";
-import { M, S } from "./state.js?v=202612271649";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271649";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271649";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271649";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271649";
-import { $ } from "./dom.js?v=202612271649";
-import { toast, updateHud } from "./ui.js?v=202612271649";
-import { camPitch, camYaw } from "./input.js?v=202612271649";
-import { step } from "./sim.js?v=202612271649";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271649";
-import { restoreWilderness } from "./wilderness.js?v=202612271649";
-import { restoreBoatVoyage } from "./river.js?v=202612271649";
-import { locationById } from "./map.js?v=202612271649";
-import { refreshMartialStats } from "./martial.js?v=202612271649";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271649";
-import { groundHeight, waterAt } from "./physics.js?v=202612271649";
-import { terrainAtWorld } from "./data.js?v=202612271649";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271649";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271649";
-import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271649";
-import { updateWeatherFx } from "./weather-fx.js?v=202612271649";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271731";
+import { M, S } from "./state.js?v=202612271731";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271731";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271731";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271731";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271731";
+import { $ } from "./dom.js?v=202612271731";
+import { toast, updateHud } from "./ui.js?v=202612271731";
+import { camPitch, camYaw } from "./input.js?v=202612271731";
+import { step } from "./sim.js?v=202612271731";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271731";
+import { restoreWilderness } from "./wilderness.js?v=202612271731";
+import { restoreBoatVoyage } from "./river.js?v=202612271731";
+import { locationById } from "./map.js?v=202612271731";
+import { refreshMartialStats } from "./martial.js?v=202612271731";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271731";
+import { groundHeight, waterAt } from "./physics.js?v=202612271731";
+import { terrainAtWorld } from "./data.js?v=202612271731";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271731";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271731";
+import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271731";
+import { ensureHorse } from "./horse.js?v=202612271731";
+import { updateWeatherFx } from "./weather-fx.js?v=202612271731";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -110,7 +111,10 @@ export function syncMeshes(dt = 1 / 60) {
   playerMesh.group.position.copy(p.pos);
   if (mounted) playerMesh.group.position.y += 0.7 + Math.abs(Math.sin(S.tick * 0.55)) * 0.09; // 말 위 + 달리는 흔들림
   playerMesh.group.rotation.y = p.yaw;
-  horseMesh.group.visible = mounted;
+  // 말 메시: 타고 있으면 플레이어 아래, 내리면 곁(따라오기)/기다리는 자리.
+  // 위치 판정은 horse.js updateHorsePos, 여기서는 기존 모델을 놓기만 한다.
+  const horsePos = ensureHorse().pos;
+  horseMesh.group.visible = mounted || !!horsePos.visible;
   if (mounted) {
     horseMesh.group.position.copy(p.pos);
     horseMesh.group.rotation.y = p.yaw;
@@ -119,6 +123,14 @@ export function syncMeshes(dt = 1 / 60) {
     horseMesh.legs[1].rotation.x = -trot; horseMesh.legs[2].rotation.x = -trot;
     horseMesh.group.position.y += Math.abs(Math.sin(S.tick * 0.55)) * 0.07; // 트롯 상하
     horseMesh.group.rotation.x = Math.sin(S.tick * 0.55) * 0.035;
+  } else if (horsePos.visible) {
+    horseMesh.group.position.set(horsePos.x, horsePos.y || 0, horsePos.z);
+    horseMesh.group.rotation.y = horsePos.yaw || 0;
+    horseMesh.group.rotation.x = 0;
+    const walk = (horsePos.moving || 0) > 0.3
+      ? Math.sin(S.tick * 0.35) * 0.4 : 0;
+    horseMesh.legs[0].rotation.x = walk; horseMesh.legs[3].rotation.x = walk;
+    horseMesh.legs[1].rotation.x = -walk; horseMesh.legs[2].rotation.x = -walk;
   }
   playerMesh.group.scale.y = p.meditating ? 0.82 : 1; // 가부좌 자세
   if (p.swingT > 0) playerMesh.armR.rotation.x = -2.4 * Math.sin(p.swingT / 0.28 * Math.PI);

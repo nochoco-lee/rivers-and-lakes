@@ -1,14 +1,14 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271649";
-import { M, S } from "./state.js?v=202612271649";
-import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271649";
-import { AssetManager } from "./assets.js?v=202612271649";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders } from "./physics.js?v=202612271649";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271649";
-import { buildInnVillage } from "./hub.js?v=202612271649";
-import { assignSchedules } from "./schedule.js?v=202612271649";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271649";
+import { hubLayoutOf } from "./data.js?v=202612271731";
+import { M, S } from "./state.js?v=202612271731";
+import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271731";
+import { AssetManager } from "./assets.js?v=202612271731";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612271731";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271731";
+import { buildInnVillage } from "./hub.js?v=202612271731";
+import { assignSchedules } from "./schedule.js?v=202612271731";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612271731";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -26,6 +26,9 @@ export function buildLayoutElement(el, loc) {
       // 이름 붙은 건물은 문이 열려 들어갈 수 있다 (el.open=false로만 닫는다).
       // 열린 건물은 building()이 회전까지 반영해 벽·가구 충돌을 만든다.
       const open = el.open ?? !!el.sign;
+      if (!open) { const [cw0, cd0] = rotatedColliderDims(el.w || 8, el.d || 6, el.rotationY || 0);
+        (S.closedHalls = S.closedHalls || []).push({ minX: el.x - cw0 / 2, maxX: el.x + cw0 / 2,
+          minZ: el.z - cd0 / 2, maxZ: el.z + cd0 / 2 }); }
       const g = building(el.x, el.z, el.w || 8, el.d || 6, el.h || 3.4, baseY,
         el.wallColor ?? 0xe8dcc0, el.roofColor ?? 0x4a4a55, el.sign || null,
         { open, facility: el.facility, rotationY: el.rotationY || 0 });
@@ -62,7 +65,8 @@ export function buildLayoutElement(el, loc) {
       const ridge = box(w + 1.6, 0.3, 1.2, 0x3a3a44, el.x, baseY + h + 1.25, el.z, M.chunkGroup, "roof");
       M.innRoof = [roofL, roofR, ridge];
       M.chunkGroup = saved;
-      addPlatform(el.x, el.z, w + 1.2, d + 0.8, baseY + h + 0.4); // 지붕 윗면
+      addRoofPlatforms(el.x, el.z, w, d, baseY, h, false,
+        { minX: el.x - w / 2, maxX: el.x + w / 2, minZ: el.z - d / 2, maxZ: el.z + d / 2, wallTopY: baseY + h }); // 지붕 윗면 (실내 천장 착지 방지)
       if (el.sign) {
         const sign = label(el.sign, "#ffd75e");
         sign.position.set(el.x, baseY + h - 0.1, el.z + d / 2 + 0.6);
@@ -90,7 +94,8 @@ export function buildLayoutElement(el, loc) {
       const dr = box(w + 1.2, 0.25, d + 1.2, el.roofColor ?? 0x3d2f3a,
         el.x, baseY + h + 0.35, el.z, M.chunkGroup, "roof");
       dr.rotation.z = 0.1; M.denRoof.push(dr);
-      addPlatform(el.x, el.z, w + 0.8, d + 0.8, baseY + h + 0.3);
+      addRoofPlatforms(el.x, el.z, w, d, baseY, h, false,
+        { minX: el.x - w / 2, maxX: el.x + w / 2, minZ: el.z - d / 2, maxZ: el.z + d / 2, wallTopY: baseY + h });
       if (el.sign) {
         const dsign = label(el.sign, "#ff9a8a");
         dsign.position.set(el.x - w / 2 - 0.4, baseY + h - 0.3, el.z);
@@ -107,8 +112,7 @@ export function buildLayoutElement(el, loc) {
         box(5.2, 0.3, 1.4, 0x4a4a55, el.x, baseY + 2.75, el.z, M.chunkGroup, "roof");
         addPlatform(el.x, el.z, 5.2, 1.4, baseY + 2.9);
       } else {
-        const g = gateAt(el.x, el.z, baseY, el.sign || null, el.color ?? 0xa03a2a); // 간판 없는 문은 이름표 없음
-        if (el.rotationY && g) g.rotation.y = el.rotationY;
+        gateAt(el.x, el.z, baseY, el.sign || null, el.color ?? 0xa03a2a, el.rotationY || 0); // 간판 없는 문은 이름표 없음
       }
       break;
     }
@@ -159,6 +163,7 @@ export function buildLayoutElement(el, loc) {
     }
     case "stall": { // 노점 (간판이 있어도 건물은 아니라 문 개념 없음)
       const g = new THREE.Group(); g.position.set(el.x, baseY, el.z);
+      g.userData.occluderGroup = true;
       if (el.rotationY) g.rotation.y = el.rotationY;
       M.chunkGroup.add(g);
       const saved = M.chunkGroup; M.chunkGroup = g;
@@ -437,7 +442,7 @@ export function scatterGroundDetail(layout) {
 }
 export function buildHubFromLayout(loc, layout) {
   S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
-  S.openBuildings = []; S.collectibles = [];
+  S.openBuildings = []; S.collectibles = []; S.closedHalls = [];
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
   for (const road of layout.roads || []) {
@@ -487,8 +492,17 @@ export function buildHubFromLayout(loc, layout) {
       if (def.inactive) { M.brother.active = false; M.brother.mesh.group.visible = false; }
     }
   }
+  S.bounds = { ...layout.bounds }; // safeSpawnNear가 쓰므로 NPC 재배치 전에 설정
   assignSchedules(S.npcs, layout); // 시간대 일과 앵커 + 현재 시간대 위치 배치
-  S.bounds = { ...layout.bounds };
+  // 닫힌 건물 안에 스폰된 NPC(항주 배회 주민 등)는 벽을 뚫고 나오므로 밖으로 옮긴다
+  for (const npc of S.npcs) {
+    if ((S.closedHalls || []).some((r) => npc.pos.x > r.minX && npc.pos.x < r.maxX &&
+        npc.pos.z > r.minZ && npc.pos.z < r.maxZ)) {
+      const spot = safeSpawnNear(npc.pos.x, npc.pos.z);
+      npc.pos.set(spot.x, spot.y, spot.z);
+      if (npc.home) { npc.home.x = spot.x; npc.home.z = spot.z; }
+    }
+  }
   // 거점을 떠났다 돌아와도 객잔 상태 유지 (기존 동작)
   if (loc.id === "inn_village" && S.innPersist) {
     const ip = S.innPersist;

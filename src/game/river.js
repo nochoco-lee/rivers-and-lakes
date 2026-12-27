@@ -6,19 +6,20 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271649";
-import { M, S, checkTitleChange } from "./state.js?v=202612271649";
-import { clampStanding } from "./rules.js?v=202612271649";
-import { box, cyl, label } from "./scene.js?v=202612271649";
-import { makeNpc } from "./characters.js?v=202612271649";
-import { toast, updateHud } from "./ui.js?v=202612271649";
-import { addLedger } from "./systems.js?v=202612271649";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271649";
-import { affiliation } from "./sects.js?v=202612271649";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612271649";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612271649";
-import { locationById, advanceGameTime } from "./map.js?v=202612271649";
-import { showMenu } from "./actions.js?v=202612271649";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271731";
+import { M, S, checkTitleChange } from "./state.js?v=202612271731";
+import { clampStanding } from "./rules.js?v=202612271731";
+import { box, cyl, label } from "./scene.js?v=202612271731";
+import { makeNpc } from "./characters.js?v=202612271731";
+import { toast, updateHud } from "./ui.js?v=202612271731";
+import { addLedger } from "./systems.js?v=202612271731";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271731";
+import { affiliation } from "./sects.js?v=202612271731";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612271731";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612271731";
+import { locationById, advanceGameTime } from "./map.js?v=202612271731";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612271731";
+import { showMenu } from "./actions.js?v=202612271731";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -151,8 +152,8 @@ export function riverRoutesFrom(fromPortId) {
 export const riverRoute = (from, to) =>
   riverRoutesFrom(from).find((r) => r.toPortId === to) || null;
 
-export const BOAT_BASE_FARE = 8, BOAT_FARE_PER_METER = 0.055, BOAT_SPEED = 9;
-export const BOAT_GAME_MIN_PER_METER = { downstream: 4, upstream: 7 };
+export const BOAT_BASE_FARE = 8, BOAT_FARE_PER_METER = 0.01375, BOAT_SPEED = 14;
+export const BOAT_GAME_MIN_PER_METER = { downstream: 1, upstream: 1.75 };
 export function boatFare(route, ctx = {}) {
   let fare = BOAT_BASE_FARE + route.distanceMeters * BOAT_FARE_PER_METER;
   if (ctx.surochaeMember) fare *= 0.5;
@@ -504,7 +505,14 @@ export function startVoyage(fromPortId, toPortId) {
   }
   p.gold -= fare;
   if (S.horse.mounted) S.horse.mounted = false;
-  const horseNote = S.horse.rented ? " 말은 나루터 마구간에 맡겼다." : "";
+  // 소유 말은 배에 못 오른다: 출발 거점 마구간에 맡기고, 도착지 역참에서
+  // 탁송으로 불러온다 (horse.js). 대여 말도 나루터 마구간행.
+  const ownHorse = ownedHorse();
+  let horseNote = "";
+  if (horsePresent(ownHorse)) {
+    setHorseMode(ownHorse, "stabled", null, S.locationId);
+    horseNote = ` ${ownHorse.name}은(는) 나루터 마구간에 맡겼다. 도착지 역참에서 탁송으로 부르자.`;
+  } else if (S.horse.rented) horseNote = " 대여 말은 나루터 마구간에 맡겼다.";
   S.boatVoyage = createVoyage(route, fare, S.gameMin,
     `voyage_${Math.round(S.gameMin)}_${fromPortId}_${toPortId}`);
   kinGreeted = false;

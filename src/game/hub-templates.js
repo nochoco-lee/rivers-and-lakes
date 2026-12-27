@@ -1,15 +1,15 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612271649";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612271649";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271649";
-import { AssetManager } from "./assets.js?v=202612271649";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271649";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612271649";
-import { inferNpcJob } from "./rules.js?v=202612271649";
-import { assignSchedules } from "./schedule.js?v=202612271649";
-import { Part } from "./geom.js?v=202612271649";
-import { curvedRoof } from "./roof.js?v=202612271649";
+import { M, S } from "./state.js?v=202612271731";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612271731";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612271731";
+import { AssetManager } from "./assets.js?v=202612271731";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612271731";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612271731";
+import { inferNpcJob } from "./rules.js?v=202612271731";
+import { assignSchedules } from "./schedule.js?v=202612271731";
+import { Part } from "./geom.js?v=202612271731";
+import { curvedRoof } from "./roof.js?v=202612271731";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -79,6 +79,17 @@ export function addRoof(w, d, h, roofColor) {
     return m;
   });
 }
+
+// 지붕 밟기 플랫폼: 곡선 지붕(처마 h+0.2, 용마루 h+1.25)을 따라 스트립으로 나눈다.
+// rot90이면 건물 로컬 z축이 월드 x축이 된다. roofRect가 있으면 실내 천장 착지를 막는다.
+export function addRoofPlatforms(x, z, w, d, baseY, h, rot90 = false, roofRect = null) {
+  const strips = [[-0.42, 0.34], [-0.21, 0.72], [0, 1.02], [0.21, 0.72], [0.42, 0.34]];
+  for (const [t, lift] of strips) {
+    const off = t * (d + 1.1), depth = (d + 1.1) / 5 + 0.06;
+    if (rot90) addPlatform(x + off, z, depth, w + 0.7, baseY + h + lift, { roofRect });
+    else addPlatform(x, z + off, w + 0.7, depth, baseY + h + lift, { roofRect });
+  }
+}
 // 창호 창 (닫힌 건물용): 틀 + 격자살 + 창호지
 export function latticeWindow(x, y, z, w = 1.0, hgt = 1.1, lit = false) {
   const DARK = 0x4a3826;
@@ -130,7 +141,7 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, o
   } else latticeWindow(w / 4 + 0.3, 1.8, d / 2 + 0.03, 0.85, 1.0, false);
   M.chunkGroup = saved;
   addCollider(x, z, w, d, baseY + h);
-  addPlatform(x, z, w, d, baseY + h + 0.75);
+  addRoofPlatforms(x, z, w, d, baseY, h);
   if (signText) {
     const board = signBoard(signText, Math.min(w * 0.5, 3.2), 0.72);
     board.position.set(0, h - 0.62, d / 2 + 0.24);
@@ -276,7 +287,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   }
   const roofMeshes = addRoof(w, d, h, roofColor);
   const swap = Math.abs(sin) === 1;
-  addPlatform(x, z, swap ? d + 0.6 : w + 0.6, swap ? w + 0.6 : d + 0.6, baseY + h + 0.8);
+  const roofRect = { minX: x - (swap ? d : w) / 2, maxX: x + (swap ? d : w) / 2,
+    minZ: z - (swap ? w : d) / 2, maxZ: z + (swap ? w : d) / 2, wallTopY: baseY + h };
+  addRoofPlatforms(x, z, w, d, baseY, h, swap, roofRect);
+  addPlatform(x, z, swap ? d - 0.1 : w - 0.1, swap ? w - 0.1 : d - 0.1, baseY + 0.24); // 실내 마루
   // ----- 내부 가구 (facility별) -----
   const counter = () => furn(0, -d / 2 + 1.15, Math.min(w * 0.58, 4.6), 0.7, 1.05, WOODC);
   const shelf = (lx) => {
@@ -441,8 +455,8 @@ export function signpostAt(x, z, baseY = 0) { // 역참·길목 표지: 빠른 �
     new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.2 }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, baseY + 0.07, z); M.chunkGroup.add(ring);
 }
-export function gateAt(x, z, baseY, text, color = 0xa03a2a) { // 산문/성문 패방
-  const g = new THREE.Group(); g.position.set(x, baseY, z); g.userData.occluderGroup = true; M.chunkGroup.add(g);
+export function gateAt(x, z, baseY, text, color = 0xa03a2a, rotationY = 0) { // 산문/성문 패방
+  const g = new THREE.Group(); g.position.set(x, baseY, z); g.rotation.y = rotationY; g.userData.occluderGroup = true; M.chunkGroup.add(g);
   const saved = M.chunkGroup; M.chunkGroup = g;
   for (const sx of [-1, 1]) {
     cyl(0.3, 0.4, 4.4, color, sx * 2.6, 2.2, 0, M.chunkGroup, 12);
@@ -475,8 +489,9 @@ export function gateAt(x, z, baseY, text, color = 0xa03a2a) { // 산문/성문 �
     lb.scale.set(2.7, 0.68, 1); lb.userData.keepWithAsset = true; g.add(lb);
   }
   AssetManager.place("city_gate", g);
-  addCollider(x - 2.6, z, 0.6, 0.6, baseY + 4.2);
-  addCollider(x + 2.6, z, 0.6, 0.6, baseY + 4.2);
+  const gc = Math.cos(rotationY), gs = Math.sin(rotationY);
+  for (const lx of [-3.65, -2.6, 2.6, 3.65]) // 주기둥 + 버팀 기둥 (회전 반영)
+    addCollider(x + lx * gc, z - lx * gs, 0.62, 0.62, baseY + 4.2);
   return g;
 }
 export const NPC_COLORS = { martial: 0xd8d2c4, sapa: 0x5a3a5e, beggar: 0x6a6a6a, commoner: 0x9a7a4a };

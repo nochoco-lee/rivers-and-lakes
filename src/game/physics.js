@@ -1,6 +1,6 @@
 // physics.js — 충돌체/플랫폼/지면 판정
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271649";
+import { S } from "./state.js?v=202612271731";
 
 // ---------- 충돌/지면 ----------
 // colliders: 벽 등 XZ AABB (top 아래에 있을 때만 막음)
@@ -64,7 +64,7 @@ function nearPlatforms(x, z) {
   return platIndex.get(Math.floor(x / CELL) + "," + Math.floor(z / CELL)) || [];
 }
 export function addCollider(x, z, w, d, top, opts = {}) { colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top, water: !!opts.water }); }
-export function addPlatform(x, z, w, d, top) { platforms.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top }); }
+export function addPlatform(x, z, w, d, top, opts = {}) { platforms.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top, roofRect: opts.roofRect || null }); }
 // 회전 플랫폼 (다리 상판처럼 길 방향으로 놓인 판). heading은 yaw(atan2(dx,dz)).
 // AABB 필드는 공간 인덱스용 경계 상자이고, 실제 포함 판정은 로컬 좌표로 한다.
 export function addRotatedPlatform(cx, cz, halfW, halfL, heading, top) {
@@ -120,9 +120,14 @@ export function rampGradient(r) { // 높이 기울기 벡터 (높아지는 방�
 }
 export function groundHeight(x, z, feetY) {
   let g = 0;
-  for (const p of nearPlatforms(x, z))
-    if (platformContains(p, x, z) && p.top <= feetY + 0.55)
-      g = Math.max(g, p.top);
+  for (const p of nearPlatforms(x, z)) {
+    if (!platformContains(p, x, z) || p.top > feetY + 0.55) continue;
+    // 열린 건물 지붕 플랫폼은 실내(벽 윗면보다 아래)에서 천장으로 밟히면 안 된다.
+    // 실내 도약/대시도약 정점이 지붕 가장자리 높이에 닿아 천장 위에 서는 버그 방지.
+    const rr = p.roofRect;
+    if (rr && feetY < rr.wallTopY && x > rr.minX && x < rr.maxX && z > rr.minZ && z < rr.maxZ) continue;
+    g = Math.max(g, p.top);
+  }
   for (const r of ramps) {
     if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
     const h = rampHeightAt(r, x, z);
@@ -141,7 +146,9 @@ export function surfaceHeightAt(x, z) {
     // 테라스처럼 측면 충돌체 윗면과 같은 플랫폼은 지형이다 (지붕은 아니다).
     const solid = nearColliders(x, z).some((c) => Math.abs(c.top - p.top) < 0.01 &&
       x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
-    if (p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
+    // 마루·문턱 같은 낮은 단차(<=0.35)는 걸어 오르는 발판이라 경사 판정에서 뺀다.
+    // 넣으면 한 틱 이동으로 0.24m를 오르는 셈이 돼 급경사로 막힌다.
+    if ((p.top > 0.35 && p.top <= 1.2) || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
     if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
@@ -221,7 +228,7 @@ export function resolveColliders(pos, radius, feetY, opts = {}) {
   for (let pass = 0; pass < 2; pass++)
   for (const c of nearColliders(pos.x, pos.z)) {
     if (opts.skipWater && c.water) continue; // 경공 대시 물 위 달리기
-    if (feetY >= c.top - 0.3) continue; // 위에 올라선 상태면 통과
+    if (feetY >= c.top - 0.12) continue; // 위에 올라선 상태면 통과
     const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
     const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
     const dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
@@ -280,3 +287,18 @@ export function safeSpawnNear(x, z) {
   return { x: fx, y: spawnSurfaceHeight(fx, fz), z: fz };
 }
 
+
+// 빠른 이동(경공 대시 16m/s·기마 16m/s)은 한 틱에 0.53m를 움직여 두께 0.35m
+// 벽을 건너뛰어 반대쪽으로 밀려나는 관통이 생긴다. 이동 구간을 잘게 나눠
+// 각 지점에서 충돌을 풀어 벽을 뚫지 못하게 한다.
+export function resolveCollidersSwept(pos, radius, feetY, fromX, fromZ, opts = {}) {
+  const dx = pos.x - fromX, dz = pos.z - fromZ;
+  const dist = Math.hypot(dx, dz);
+  const steps = Math.max(1, Math.ceil(dist / 0.16));
+  if (steps === 1) { resolveColliders(pos, radius, feetY, opts); return; }
+  pos.x = fromX; pos.z = fromZ;
+  for (let i = 0; i < steps; i++) {
+    pos.x += dx / steps; pos.z += dz / steps;
+    resolveColliders(pos, radius, feetY, opts);
+  }
+}

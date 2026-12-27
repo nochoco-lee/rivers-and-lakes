@@ -1,11 +1,11 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271649";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271649";
-import { M, S } from "./state.js?v=202612271649";
-import { $ } from "./dom.js?v=202612271649";
-import { toast } from "./ui.js?v=202612271649";
-import { updateTraces } from "./systems.js?v=202612271649";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271731";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271731";
+import { M, S } from "./state.js?v=202612271731";
+import { $ } from "./dom.js?v=202612271731";
+import { toast } from "./ui.js?v=202612271731";
+import { updateTraces } from "./systems.js?v=202612271731";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -90,6 +90,26 @@ export function clampMapView() {
   mapView.cx = Math.max(76, Math.min(126, mapView.cx));
   mapView.cy = Math.max(-52, Math.min(-17, mapView.cy));
 }
+
+// 진행 중 의뢰의 수주 거점/목적 거점 (S.cityQuests 직접 읽기 — 순환 import 회피)
+export function questHubMarks() {
+  const marks = new Map(); // hubId -> [{title, giverName, kind}]
+  const push = (hubId, m) => { if (!hubId) return;
+    if (!marks.has(hubId)) marks.set(hubId, []); marks.get(hubId).push(m); };
+  for (const prog of Object.values(S.cityQuests || {})) {
+    if (prog.state !== "active" || !prog.def) continue;
+    const def = prog.def;
+    push(def.originHubId, { title: def.title, giverName: def.giverName, kind: "origin" });
+    const st = def.stages && def.stages[prog.stage];
+    if (st && st.hubId && st.hubId !== def.originHubId)
+      push(st.hubId, { title: def.title, giverName: def.giverName, kind: "target" });
+    else if (def.destHubId && def.destHubId !== def.originHubId)
+      push(def.destHubId, { title: def.title, giverName: def.giverName, kind: "target" });
+  }
+  if (S.quests.bandit_hunt) push("inn_village", { title: "도적 토벌", giverName: "점소이", kind: "origin" });
+  if (S.quests.delivery) push("inn_village", { title: "보따리 배달", giverName: "상인", kind: "origin" });
+  return marks;
+}
 export function renderMap() {
   if (!S.mapOpen) return;
   clampMapView();
@@ -141,6 +161,7 @@ export function renderMap() {
     }
   }
   nodes.innerHTML = "";
+  const qMarks = questHubMarks();
   for (const it of items) {
     const b = document.createElement("button");
     b.className = `mapNode ${it.loc.faction} ${it.loc.kind}` +
@@ -150,7 +171,9 @@ export function renderMap() {
     b.style.left = it.px + "px"; b.style.top = it.py + "px";
     b.style.display = (it.px < -70 || it.px > W + 70 || it.py < -50 || it.py > H + 50) ? "none" : "";
     const [ox, oy] = it.labelOffset || [0, 0];
+    const qm = qMarks.get(it.loc.id) || [];
     b.innerHTML = `<span class="dot">${HUB_ICON[it.loc.kind] || "●"}</span>` +
+      (qm.length ? `<span class="mapQuest" title="${qm.map((m) => `${m.title} (${m.giverName})`).join(", ")}">📜${qm.length > 1 ? qm.length : ""}</span>` : "") +
       `<span class="mapLabel" style="transform:translate(calc(-50% + ${ox}px), ${oy}px)">${it.loc.name}</span>`;
     b.addEventListener("click", () => { if (!M.mapDragMoved) selectMapLocation(it.loc.id); });
     nodes.appendChild(b);
@@ -200,6 +223,9 @@ export function selectMapLocation(id) { // 정보만 보여준다. 이동 버튼
   let html = `<b style="color:#ffd75e">${loc.name}</b> · ${loc.region} · ${FACTION_NAME[loc.faction]} ${KIND_NAME[loc.kind]}` +
     (S.visited.includes(id) ? " · 방문함" : "") + `<br>${loc.desc}` +
     `<br>지형: ${ter.regionName} · 고도 약 ${ter.elevation}m · 실제 좌표 동경 ${geo.lon}° 북위 ${geo.lat}°`;
+  const qmHere = questHubMarks().get(id) || [];
+  for (const m of qmHere)
+    html += `<br>📜 ${m.kind === "origin" ? "여기서 받은 의뢰" : "의뢰 목적지"}: <b>${m.title}</b> (의뢰인 ${m.giverName})`;
   if (!S.wilderness && id === S.locationId) html += `<br>지금 이곳에 있다. 경계를 걸어 나가면 야외 길이 이어진다.`;
   else html += `<br>여기서 <b>${dirName}쪽</b>으로 약 ${Math.round(dist)}m (축약 거리). ` +
     `도보 약 ${fmtHours(Math.round(dist * GAME_MIN_PER_METER.walk / 60))}, ` +

@@ -1,29 +1,30 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271649";
-import { HORSE_SPEED } from "./data.js?v=202612271649";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271649";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271649";
-import { spawnBrother } from "./hub-chunk.js?v=202612271649";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271649";
-import { toast } from "./ui.js?v=202612271649";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271649";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271649";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271649";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271649";
-import { updateQuestReach } from "./quests.js?v=202612271649";
-import { updateSectAlert } from "./hostility.js?v=202612271649";
-import { updateRoadEvents } from "./road-events.js?v=202612271649";
-import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612271649";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271649";
-import { saveGame } from "./save.js?v=202612271649";
-import { martialMeditationTick } from "./martial.js?v=202612271649";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271649";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271649";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612271649";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612271649";
-import { updateMagyo } from "./magyo.js?v=202612271649";
-import { updateCrime } from "./crime.js?v=202612271649";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271731";
+import { HORSE_SPEED } from "./data.js?v=202612271731";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271731";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271731";
+import { spawnBrother } from "./hub-chunk.js?v=202612271731";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271731";
+import { toast } from "./ui.js?v=202612271731";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271731";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271731";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271731";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271731";
+import { updateQuestReach } from "./quests.js?v=202612271731";
+import { updateSectAlert } from "./hostility.js?v=202612271731";
+import { updateRoadEvents } from "./road-events.js?v=202612271731";
+import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612271731";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271731";
+import { saveGame } from "./save.js?v=202612271731";
+import { martialMeditationTick } from "./martial.js?v=202612271731";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271731";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271731";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612271731";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612271731";
+import { updateMagyo } from "./magyo.js?v=202612271731";
+import { updateCrime } from "./crime.js?v=202612271731";
+import { currentMountSpeed, updateHorse } from "./horse.js?v=202612271731";
 
 export function step(dt) {
   const p = S.player;
@@ -76,6 +77,7 @@ export function step(dt) {
 
   const groundedBefore = p.pos.y <= groundHeight(p.pos.x, p.pos.z, p.pos.y) + 0.05 && p.vy <= 0;
   const dashing = p.dashT > 0 && !p.downed;
+  const moveFromX = p.pos.x, moveFromZ = p.pos.z;
   let totalDx = 0, totalDz = 0;
   const applyMove = (dx, dz, lightness) => {
     // 경사 판정: 급경사(35° 초과)는 걸어 오를 수 없고 등고선으로 미끄러진다.
@@ -100,7 +102,7 @@ export function step(dt) {
     const mlen = Math.hypot(moveWx, moveWz) || 1;
     const uphill = (t.gx * moveWx + t.gz * moveWz) / mlen;
     const wading = !S.horse.mounted && waterAt(p.pos.x, p.pos.z) ? 0.45 : 1; // 물속에서는 느리다
-    const spd = (S.horse.mounted ? HORSE_SPEED : MOVE_SPEED) * wx.moveFactor *
+    const spd = (S.horse.mounted ? (currentMountSpeed() ?? HORSE_SPEED) : MOVE_SPEED) * wx.moveFactor *
       (p.injuryT > 0 ? 0.6 : 1) * slopeSpeedFactor(uphill, t.rough && !S.horse.mounted) * wading;
     applyMove(moveWx * spd * dt, moveWz * spd * dt, !groundedBefore);
     p.yaw = Math.atan2(moveWx, moveWz);
@@ -135,7 +137,8 @@ export function step(dt) {
       p.pos.z = Math.max(b.minZ, Math.min(b.maxZ, p.pos.z));
     }
   }
-  resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) });
+  resolveCollidersSwept(p.pos, 0.42, p.pos.y, moveFromX, moveFromZ,
+    { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) });
 
   // 중력/지면 (지붕·담장·탁자 윗면 포함) + 낙하 피해.
   // 절벽 아래 평지에 떨어지면 큰 피해, 비탈에 착지하면 미끄러지며 충격이 줄어든다.
@@ -186,6 +189,7 @@ export function step(dt) {
       p.pos.y <= groundHeight(p.pos.x, p.pos.z, p.pos.y) + 0.06;
     updateFootsteps(moved, moved / dt, S.horse.mounted,
       groundedNow && !dashing && !p.downed);
+    updateHorse(dt, S.horse.mounted && groundedNow ? moved : 0); // 숙련·지구력·도난·말 위치 (horse.js)
   }
 
   if (p.meditating && !p.downed) { // 운기조식: 체력 회복 + 지정 무공 수련

@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612271649";
-import { toast } from "./ui.js?v=202612271649";
+import { titleFor } from "./rules.js?v=202612271731";
+import { toast } from "./ui.js?v=202612271731";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -45,7 +45,9 @@ export const S = {
   wilderness: null, // {originId, worldX, worldZ, travelMeters, eventAtMeters, eventWaiting}
   boatVoyage: null, // 배 항해 상태 (river.js, 직렬화 가능). anchored면 수채 앞 정박
   riverHideouts: {}, // 드러난 수채 {key: {x, z, revealed, looted}} (월드 좌표)
-  horse: { rented: false, mounted: false }, // 역참 대여 / 탑승 상태
+  // 역참 대여 / 탑승 / 소유 말 (horse.js, 세이브 포함). pos는 말 메시 런타임 위치.
+  horse: { rented: false, mounted: false, owned: null,
+    pos: { x: 0, z: 0, yaw: 0, visible: false } },
   // 문파/세력 적대 반응 (docs/sect-hostility.md, 코어 hostility.ts 미러)
   sectAlert: null,   // 현재 거점 경계 {locationId, stage, warnT, warnDistToCenter, announced, elderSpawned}
   roadEvents: [],    // 야외 길 위 사건 (표행·녹림·기연, 월드 좌표로 지속)

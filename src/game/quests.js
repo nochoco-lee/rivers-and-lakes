@@ -4,17 +4,17 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612271649";
-import { M, S, checkTitleChange } from "./state.js?v=202612271649";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271649";
-import { addLedger } from "./systems.js?v=202612271649";
-import { toast } from "./ui.js?v=202612271649";
-import { makeNpc } from "./characters.js?v=202612271649";
-import { grantItem, itemDefById } from "./economy.js?v=202612271649";
-import { questGiverAvailable } from "./schedule.js?v=202612271649";
-import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612271649";
-import { box, label } from "./scene.js?v=202612271649";
-import { playSfx } from "./audio.js?v=202612271649";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612271731";
+import { M, S, checkTitleChange } from "./state.js?v=202612271731";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612271731";
+import { addLedger } from "./systems.js?v=202612271731";
+import { toast } from "./ui.js?v=202612271731";
+import { makeNpc } from "./characters.js?v=202612271731";
+import { grantItem, itemDefById } from "./economy.js?v=202612271731";
+import { questGiverAvailable } from "./schedule.js?v=202612271731";
+import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612271731";
+import { box, label } from "./scene.js?v=202612271731";
+import { playSfx } from "./audio.js?v=202612271731";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -271,7 +271,7 @@ export function acceptCityQuest(id) {
   if (!def || S.cityQuests[id]) return false;
   S.cityQuests[id] = { questId: id, state: "active", stage: 0, count: 0,
     opened: false, acceptedGameMin: S.gameMin, def, spawned: {} };
-  toast(`📜 의뢰 수락: ${def.title}\n${def.stages[0].text}`, 3600);
+  toast(`📜 의뢰 수락: ${def.title} (${questOriginLabel(def)})\n${def.stages[0].text}`, 3600);
   spawnQuestEntities();
   return true;
 }
@@ -374,6 +374,13 @@ export function openCityQuestParcel(id) {
   return true;
 }
 
+/** 수주 거점·의뢰인 표기 (어디서 누구에게 받았는지). */
+export function questOriginLabel(def) {
+  const hub = WORLD_LOCATIONS.find((l) => l.id === def.originHubId);
+  const parts = [hub ? hub.name : def.originHubId, def.giverName].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "";
+}
+
 /** HUD 한 줄 요약: 진행 중 의뢰의 현재 단계. */
 export function cityQuestHudLine() {
   const act = activeCityQuests();
@@ -382,7 +389,8 @@ export function cityQuestHudLine() {
   const st = currentStageOf(def, prog);
   const count = st && st.count > 1 ? ` (${prog.count}/${st.count})` : "";
   const more = act.length > 1 ? ` 외 ${act.length - 1}건` : "";
-  return `📜 ${def.title}: ${st ? st.text : ""}${count}${more}`;
+  const origin = questOriginLabel(def);
+  return `📜 ${def.title}${origin ? ` (${origin})` : ""}: ${st ? st.text : ""}${count}${more}`;
 }
 
 // ---------- 퀘스트 대상 스폰 (수집물·적·조사 지점) ----------

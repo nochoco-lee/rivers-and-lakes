@@ -1,19 +1,19 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271649";
-import { M, S } from "./state.js?v=202612271649";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271649";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271649";
-import { makeNpc } from "./characters.js?v=202612271649";
-import { buildLocationScene } from "./hub-layout.js?v=202612271649";
-import { locationById } from "./map.js?v=202612271649";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271649";
-import { updateHud } from "./ui.js?v=202612271649";
-import { makeTraceMarker } from "./systems.js?v=202612271649";
-import { spawnQuestEntities } from "./quests.js?v=202612271649";
-import { resetSectAlert } from "./hostility.js?v=202612271649";
-import { spawnMagyoNpcs } from "./magyo.js?v=202612271649";
-import { spawnPortBoatman } from "./river.js?v=202612271649";
+import { hubLayoutOf } from "./data.js?v=202612271731";
+import { M, S } from "./state.js?v=202612271731";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271731";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271731";
+import { makeNpc } from "./characters.js?v=202612271731";
+import { buildLocationScene } from "./hub-layout.js?v=202612271731";
+import { locationById } from "./map.js?v=202612271731";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271731";
+import { updateHud } from "./ui.js?v=202612271731";
+import { makeTraceMarker } from "./systems.js?v=202612271731";
+import { spawnQuestEntities } from "./quests.js?v=202612271731";
+import { resetSectAlert } from "./hostility.js?v=202612271731";
+import { spawnMagyoNpcs } from "./magyo.js?v=202612271731";
+import { spawnPortBoatman } from "./river.js?v=202612271731";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -61,7 +61,7 @@ export function ghostOccluder(m) {
     m.userData.ownedMaterial = true;
   }
   m.userData._occ = { opacity: m.material.opacity, transparent: m.material.transparent,
-    depthWrite: m.material.depthWrite, castShadow: m.castShadow };
+    depthWrite: m.material.depthWrite, castShadow: m.castShadow, visible: m.visible };
   m.material.transparent = true; m.material.opacity = 0.14; m.material.needsUpdate = true;
   m.material.depthWrite = false; m.castShadow = false;
   hiddenOccluders.add(m);
@@ -71,8 +71,7 @@ export function restoreOccluders() {
     const o = m.userData._occ;
     if (o) { m.material.opacity = o.opacity; m.material.transparent = o.transparent;
       m.material.depthWrite = o.depthWrite; m.castShadow = o.castShadow;
-      m.material.needsUpdate = true; }
-    m.visible = true;
+      m.material.needsUpdate = true; m.visible = o.visible !== false; }
   }
   hiddenOccluders.clear();
 }
@@ -90,6 +89,9 @@ export function collectOccluders() {
       // 큰 거점에서는 후보가 수천 개가 된다. 정적 메시의 월드 좌표를 캐시해
       // 매 프레임 플레이어 근처 것만 광선 검사한다 (성능).
       o.userData._worldPos = o.getWorldPosition(new THREE.Vector3());
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      const bs = o.geometry.boundingSphere;
+      o.userData._boundR = bs ? bs.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) : 0;
       occluderCandidates.push(o);
     }
   });
@@ -99,8 +101,13 @@ export function ghostOccluderGroup(mesh) {
   // occluderGroup(전각/성문/객잔) 단위로 전체를 반투명하게 한다.
   let n = mesh, group = null;
   while (n) { if (n.userData && n.userData.occluderGroup) { group = n; break; } n = n.parent; }
+  if (!group) { // 청크 직속 그룹(노점·소품 등) 단위로 묶는다
+    n = mesh;
+    while (n.parent && n.parent !== M.chunkGroup) n = n.parent;
+    if (n !== mesh && n.isGroup) group = n;
+  }
   if (!group) { ghostOccluder(mesh); return; }
-  group.traverse((o) => { if (o.isMesh && o.visible) ghostOccluder(o); });
+  group.traverse((o) => { if (o.isMesh) ghostOccluder(o); });
 }
 export function updateOccluders(target) {
   restoreOccluders();
@@ -136,7 +143,8 @@ export function updateOccluders(target) {
     const wp = o.userData._worldPos;
     if (!wp) return true;
     const dx = wp.x - base.x, dz = wp.z - base.z;
-    return dx * dx + dz * dz < 17 * 17;
+    const rr = 17 + Math.min(o.userData._boundR || 0, 40);
+    return dx * dx + dz * dz < rr * rr;
   });
   for (const pt of points) {
     const dir = pt.clone().sub(camera.position);
@@ -152,7 +160,7 @@ export function updateOccluders(target) {
 // ---------- 거리 LOD (2026-12-27 항주 10배 확장) ----------
 // 큰 도시는 건물 수백 채·소품 수백 개가 한 청크에 들어간다. 안개(fog far 190)
 // 너머 그룹은 그리지 않고, 간판 이름표는 가까이서만 보인다. 충돌·시뮬은 그대로다.
-export const LOD_HIDE_DIST = 135, LOD_SHOW_DIST = 122, LOD_LABEL_DIST = 58;
+export const LOD_HIDE_DIST = 178, LOD_SHOW_DIST = 164, LOD_LABEL_DIST = 58;
 export function collectLodGroups() {
   S.lodGroups = [];
   if (!M.chunkGroup) return;
@@ -163,7 +171,14 @@ export function collectLodGroups() {
     if (isPerson) continue; // NPC 메시는 sim.js가 거리로 켜고 끈다
     const labels = [];
     child.traverse((o) => { if (o.isSprite) labels.push(o); });
-    S.lodGroups.push({ group: child, x: child.position.x, z: child.position.z, labels });
+    // 그룹 원점이 실제 위치와 다른 경우(월드 좌표로 지은 본체 등)가 있어
+    // 바운딩 박스 중심을 쓴다. 너무 큰 그룹(서라운드 등)은 항상 그린다.
+    const bb = new THREE.Box3().setFromObject(child);
+    if (bb.isEmpty()) continue;
+    const size = bb.getSize(new THREE.Vector3());
+    if (size.x > 70 || size.z > 70) continue;
+    const center = bb.getCenter(new THREE.Vector3());
+    S.lodGroups.push({ group: child, x: center.x, z: center.z, labels });
   }
 }
 let lodLastTick = -1e9;
