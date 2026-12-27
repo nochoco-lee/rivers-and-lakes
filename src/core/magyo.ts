@@ -1,4 +1,4 @@
-// 마교 콘텐츠: 서열전 + 하극상 + 교내 의뢰 (순수 로직)
+// 마교 콘텐츠: 서열전 + 하극상 + 교내 의뢰 + 파벌 정치 + 교주전 (순수 로직)
 // 설계: docs/magyo.md, docs/faction-balance.md(억울함→원한→하극상 루프),
 // docs/spec-review.md 우선순위 14번. 게임 미러: src/game/magyo.js
 // (하네스 패리티 검사).
@@ -74,6 +74,7 @@ export const magyoRungIndex = (npcId: string) =>
 
 /** 서열 숫자 → 칭호. */
 export function magyoRankTitle(rank: number): string {
+  if (rank <= 1) return "천마교주";
   if (rank <= 2) return "좌호법급";
   if (rank <= 5) return "호법급";
   if (rank <= 11) return "당주급";
@@ -87,6 +88,75 @@ export function magyoSupplyDiscount(rank: number): number {
   if (rank <= 17) return 0.25;
   return 0;
 }
+
+
+// ---------- 파벌 정치 ----------
+// 본산 핵심 구역의 세 당(혈마당·사자당·호법당)이 교내 정치의 축이다.
+// 서열은 개인의 강함이지만, 교주 자리는 강함만으로 앉을 수 없다 —
+// 파벌 과반의 지지가 있어야 도전이 공식으로 인정된다. 지지도는
+// 교내 의뢰·서열전·후원(선택)으로 움직이고, 한쪽을 올리면 다른 쪽이
+// 식는 경우가 있어 전부 다 잡기는 어렵다.
+export type MagyoFactionId = "blood" | "envoy" | "guardian";
+export interface MagyoFaction {
+  id: MagyoFactionId;
+  name: string; // 당 이름 (본산 건물과 같다)
+  building: string;
+  memberNpcIds: string[]; // 서열 사다리 소속 인물
+  discipleNpcId: string; // 본산 레이아웃의 당 교도 NPC
+  errandKind: MagyoErrandKind; // 이 파벌이 중히 여기는 교내 의뢰
+  desc: string;
+  perk: string; // 지지 40 이상 혜택 설명
+}
+export const MAGYO_FACTION_START_SUPPORT = 20;
+export const MAGYO_FACTION_PERK_SUPPORT = 40; // 혜택이 열리는 지지
+export const MAGYO_FACTION_LEADER_SUPPORT = 55; // 교주전 지지로 세는 지지
+export const MAGYO_FACTION_LEADER_COUNT = 2; // 필요한 지지 파벌 수 (과반)
+export const MAGYO_PLEDGE_COST = 60; // 파벌 후원금 (냥, 파벌당 하루 1회)
+export const MAGYO_PLEDGE_GAIN = 7;
+export const MAGYO_FACTIONS: MagyoFaction[] = [
+  { id: "blood", name: "혈마당", building: "혈마당",
+    memberNpcIds: ["magyo_rank_bloodhall", "magyo_rank_bloodhand"],
+    discipleNpcId: "magyo_hq_blood_disciple", errandKind: "gate_guard",
+    desc: "무력과 접경 전선을 중히 여기는 당. 산문 경계와 서열전 승리에 반응한다.",
+    perk: "지지 40+: 교내 배급 식사·치료 회복 +20" },
+  { id: "envoy", name: "사자당", building: "사자당",
+    memberNpcIds: ["magyo_rank_leftenvoy", "magyo_rank_yinpung"],
+    discipleNpcId: "magyo_hq_envoy_disciple", errandKind: "message",
+    desc: "전언·첩보·교섭을 맡는 당. 교내 전언과 후원금에 반응한다.",
+    perk: "지지 40+: 교내 의뢰 보고 금화 +15냥 (전언망 후원)" },
+  { id: "guardian", name: "호법당", building: "호법당",
+    memberNpcIds: ["magyo_hq_npc1", "magyo_rank_rightguardian"],
+    discipleNpcId: "magyo_hq_guardian_disciple", errandKind: "patrol",
+    desc: "교율과 본산 수호를 맡는 당. 본산 순찰과 질서 있는 승부에 반응한다.",
+    perk: "지지 40+: 하극상 도전장 응답 기한 +1일" },
+];
+export const magyoFactionById = (id: string) =>
+  MAGYO_FACTIONS.find((f) => f.id === id) || null;
+/** NPC가 속한 파벌 (사다리 인물·당 교도). 무소속이면 null. */
+export function magyoFactionOfNpc(npcId: string): MagyoFaction | null {
+  return MAGYO_FACTIONS.find((f) =>
+    f.memberNpcIds.includes(npcId) || f.discipleNpcId === npcId) || null;
+}
+export const magyoErrandFaction = (kind: MagyoErrandKind): MagyoFaction =>
+  MAGYO_FACTIONS.find((f) => f.errandKind === kind)!;
+
+// ---------- 교주 ----------
+// 교주는 서열 사다리 밖 1위 자리다. 서열 2위(좌호법급)만, 파벌 과반의
+// 지지를 등에 업고, 공헌 지위가 선 자만 공식 교주전에 설 수 있다.
+// 등극 뒤에는 전 교주(2위)만 복위 도전을 낼 수 있다 — 교주전은
+// 아래 서열이 함부로 거는 하극상이 아니라는 교율이다.
+export const MAGYO_LEADER_ID = "magyo_leader";
+export const MAGYO_LEADER = {
+  npcId: MAGYO_LEADER_ID, name: "천마교주", formerName: "전 교주",
+  title: "천마교주", rank: 1,
+  maxHp: 340, dmg: 15, speed: 5.1, color: 0x1a1420,
+  line: "서열 2위까지 올랐다면 알 것이다. 이 자리는 빼앗는 자의 것이다. 단, 교가 너를 따를 때만.",
+  formerLine: "자리를 빼앗겼을 뿐, 교는 아직 나를 기억한다. 방심하면 되찾겠다.",
+  spot: [0, -40, 9.14] as [number, number, number], // 천마전 앞
+};
+export const MAGYO_LEADER_REQUIRED_RANK = 2;
+export const MAGYO_LEADER_REQUIRED_CONTRIBUTION = 120;
+export const MAGYO_LEADER_COOLDOWN_MIN = 3 * 1440; // 패배·폐위 뒤 재도전 간격
 
 // ---------- 교내 의뢰 ----------
 export type MagyoErrandKind = "patrol" | "message" | "gate_guard";
@@ -175,6 +245,11 @@ export interface MagyoState {
   nextIncomingAt: number | null; // 다음 하극상 도전 판정 gameMin
   errand: MagyoErrand | null;
   errandDoneDay: number; // 마지막으로 의뢰를 마친(또는 포기한) 일차
+  factionSupport: Record<MagyoFactionId, number>; // 파벌별 지지도 0~100
+  factionPledgeDay: Record<MagyoFactionId, number>; // 파벌별 마지막 후원 일차
+  isLeader: boolean; // 천마교주 등극 여부 (서열 1위)
+  leaderCooldownUntil: number; // 교주전 재도전 가능 gameMin
+  leaderAttempts: number; // 교주전 도전 횟수 (방어전 제외)
 }
 export const emptyMagyoState = (): MagyoState => ({
   playerRank: MAGYO_START_RANK,
@@ -182,9 +257,120 @@ export const emptyMagyoState = (): MagyoState => ({
   wins: 0, losses: 0, cooldownUntil: {},
   pendingChallenge: null, nextIncomingAt: null,
   errand: null, errandDoneDay: -1,
+  factionSupport: { blood: MAGYO_FACTION_START_SUPPORT,
+    envoy: MAGYO_FACTION_START_SUPPORT, guardian: MAGYO_FACTION_START_SUPPORT },
+  factionPledgeDay: { blood: -1, envoy: -1, guardian: -1 },
+  isLeader: false, leaderCooldownUntil: 0, leaderAttempts: 0,
 });
 export const magyoOpponentRank = (state: MagyoState, npcId: string) =>
   state.opponentRanks[npcId] ?? magyoRungById(npcId)?.rank ?? MAGYO_START_RANK;
+/** 교주 자리 보유자의 서열 (내가 교주면 전 교주가 2위). */
+export const magyoLeaderRank = (state: MagyoState) => state.isLeader ? 2 : 1;
+
+const clampSupport = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+/** 상태 깊은 복사 (중첩 기록까지 — 원본 불변 보장). */
+export function cloneMagyoState(state: MagyoState): MagyoState {
+  return { ...state,
+    opponentRanks: { ...state.opponentRanks },
+    cooldownUntil: { ...state.cooldownUntil },
+    pendingChallenge: state.pendingChallenge ? { ...state.pendingChallenge } : null,
+    errand: state.errand ? { ...state.errand,
+      targets: [...state.errand.targets], done: [...state.errand.done] } : null,
+    factionSupport: { ...state.factionSupport },
+    factionPledgeDay: { ...state.factionPledgeDay } };
+}
+export const magyoFactionSupport = (state: MagyoState, id: MagyoFactionId) =>
+  clampSupport(state.factionSupport?.[id] ?? MAGYO_FACTION_START_SUPPORT);
+/** 지지도가 기준 이상인 파벌 목록. */
+export const magyoSupportingFactions = (state: MagyoState,
+    threshold = MAGYO_FACTION_LEADER_SUPPORT) =>
+  MAGYO_FACTIONS.filter((f) => magyoFactionSupport(state, f.id) >= threshold);
+/** 파벌 지지 변동 적용 (불변, 0~100 클램프). */
+export function applyMagyoFactionDelta(state: MagyoState,
+    delta: Partial<Record<MagyoFactionId, number>>): MagyoState {
+  const next = cloneMagyoState(state);
+  for (const f of MAGYO_FACTIONS)
+    if (delta[f.id]) next.factionSupport[f.id] =
+      clampSupport(magyoFactionSupport(state, f.id) + delta[f.id]!);
+  return next;
+}
+const supportDiff = (before: MagyoState, after: MagyoState):
+    Record<MagyoFactionId, number> => Object.fromEntries(MAGYO_FACTIONS.map(
+  (f) => [f.id, magyoFactionSupport(after, f.id) -
+    magyoFactionSupport(before, f.id)])) as Record<MagyoFactionId, number>;
+
+export interface MagyoFactionPerks {
+  supplyHealBonus: number; // 혈마당 지지 (+교주 등극)
+  errandGoldBonus: number; // 사자당 지지 (+교주 등극)
+  challengeGraceMin: number; // 호법당 지지: 도전장 기한 연장
+}
+/** 파벌 지지 혜택 (교주전 자격과 별개의 실제 효과). */
+export function magyoFactionPerks(state: MagyoState): MagyoFactionPerks {
+  const has = (id: MagyoFactionId) =>
+    magyoFactionSupport(state, id) >= MAGYO_FACTION_PERK_SUPPORT;
+  return {
+    supplyHealBonus: (has("blood") ? 20 : 0) + (state.isLeader ? 20 : 0),
+    errandGoldBonus: (has("envoy") ? 15 : 0) + (state.isLeader ? 20 : 0),
+    challengeGraceMin: has("guardian") ? 1440 : 0,
+  };
+}
+/**
+ * 교내 의뢰가 파벌 지지도에 주는 변동. 의뢰 종류마다 중히 여기는 당이
+ * 다르고(순찰=호법당, 전언=사자당, 산문 경계=혈마당), 완료하면 그 당이
+ * 크게, 나머지 당이 조금 오른다. 포기하면 그 당의 신뢰를 잃는다.
+ */
+export function magyoErrandSupportDelta(kind: MagyoErrandKind, completed: boolean):
+    Record<MagyoFactionId, number> {
+  const main = magyoErrandFaction(kind).id;
+  return Object.fromEntries(MAGYO_FACTIONS.map((f) => [f.id,
+    completed ? (f.id === main ? 8 : 2) : (f.id === main ? -6 : -1)])) as
+    Record<MagyoFactionId, number>;
+}
+export const applyMagyoErrandSupport = (state: MagyoState,
+    kind: MagyoErrandKind, completed: boolean) =>
+  applyMagyoFactionDelta(state, magyoErrandSupportDelta(kind, completed));
+/**
+ * 파벌 후원 (선택 경로): 금화를 내고 한 파벌의 지지를 사면 다른 파벌은
+ * 식는다. 파벌당 하루 1회 — 돈만으로 하루에 교를 사지는 못한다.
+ */
+export function pledgeMagyoFaction(state: MagyoState, factionId: MagyoFactionId,
+    day: number, gold: number): { ok: boolean; reason: string;
+    state: MagyoState; cost: number } {
+  const faction = magyoFactionById(factionId);
+  if (!faction) return { ok: false, reason: "그런 파벌은 없다", state, cost: 0 };
+  if (state.factionPledgeDay[factionId] >= day)
+    return { ok: false, state, cost: 0,
+      reason: `${faction.name}: “오늘 후원은 이미 받았다. 내일 다시 보자.”` };
+  if (magyoFactionSupport(state, factionId) >= 100)
+    return { ok: false, state, cost: 0,
+      reason: `${faction.name}의 지지는 이미 가득하다` };
+  if (gold < MAGYO_PLEDGE_COST)
+    return { ok: false, state, cost: 0,
+      reason: `후원금 ${MAGYO_PLEDGE_COST}냥이 필요하다 (소지금 ${gold}냥)` };
+  const delta = Object.fromEntries(MAGYO_FACTIONS.map((f) =>
+    [f.id, f.id === factionId ? MAGYO_PLEDGE_GAIN : -2])) as
+    Record<MagyoFactionId, number>;
+  const next = applyMagyoFactionDelta(state, delta);
+  next.factionPledgeDay[factionId] = day;
+  return { ok: true, reason: "", state: next, cost: MAGYO_PLEDGE_COST };
+}
+/**
+ * 서열전이 파벌 지지도에 주는 변동. 소속 파벌의 강자를 꺾으면 그 당이
+ * 강자를 인정하고(+12) 다른 당은 경계한다(-2). 무소속 상대를 꺾으면
+ * 교 전체가 조금 인정한다. 패배·방어 실패는 위신을 깎는다.
+ */
+export function magyoDuelSupportDelta(npcId: string, won: boolean,
+    kind: "challenge" | "defense"): Record<MagyoFactionId, number> {
+  const faction = magyoFactionOfNpc(npcId);
+  const all = (main: number, other: number) => Object.fromEntries(
+    MAGYO_FACTIONS.map((f) => [f.id,
+      !faction ? main : f.id === faction.id ? main : other])) as
+    Record<MagyoFactionId, number>;
+  if (won && kind === "challenge") return faction ? all(12, -2) : all(2, 2);
+  if (won) return faction ? all(6, 0) : all(1, 1);
+  if (kind === "defense") return faction ? all(-6, -2) : all(-2, -2);
+  return faction ? all(-4, 0) : all(-1, -1);
+}
 
 /** 바로 위 서열 상대 (공식 도전 대상). 최고 서열이면 null. */
 export function magyoNextOpponent(state: MagyoState): MagyoRung | null {
@@ -200,6 +386,7 @@ export function magyoNextOpponent(state: MagyoState): MagyoRung | null {
 /** 하극상 후보: 내 아래 서열 중 가장 가까운 자 (원한이 깊으면 그쪽 우선). */
 export function magyoIncomingCandidate(state: MagyoState,
     grudges: Record<string, number> = {}): MagyoRung | null {
+  if (state.isLeader) return null; // 교주에게는 전 교주만 복위 도전을 낸다
   const below = MAGYO_LADDER.filter(
     (r) => magyoOpponentRank(state, r.npcId) > state.playerRank);
   if (!below.length) return null;
@@ -252,6 +439,7 @@ export interface MagyoDuelResult {
   credit: number;
   grudge: number; // 진 쪽이 이긴 쪽에게 품는 원한 (은원 장부)
   itemId: string | null; // 이정표 보상 아이템
+  supportDelta: Record<MagyoFactionId, number>; // 파벌 지지도 변동 (실제 적용분)
 }
 /**
  * 서열전 결과 적용 (불변).
@@ -263,17 +451,19 @@ export function resolveMagyoDuel(state: MagyoState, npcId: string,
     won: boolean, kind: "challenge" | "defense", gameMin: number): MagyoDuelResult {
   const idx = Math.max(0, magyoRungIndex(npcId));
   const oppRank = magyoOpponentRank(state, npcId);
-  const next: MagyoState = {
-    ...state,
-    opponentRanks: { ...state.opponentRanks },
-    cooldownUntil: { ...state.cooldownUntil },
-    pendingChallenge: kind === "defense" ? null : state.pendingChallenge,
-    wins: state.wins + (won ? 1 : 0),
-    losses: state.losses + (won ? 0 : 1),
-  };
+  const next = cloneMagyoState(state);
+  next.pendingChallenge = kind === "defense" ? null : state.pendingChallenge;
+  next.wins = state.wins + (won ? 1 : 0);
+  next.losses = state.losses + (won ? 0 : 1);
+  // 서열전 결과는 파벌 정치로 번진다 (소속 당의 인정/위신 하락)
+  const supportDelta = magyoDuelSupportDelta(npcId, won, kind);
+  for (const f of MAGYO_FACTIONS)
+    next.factionSupport[f.id] = clampSupport(
+      magyoFactionSupport(state, f.id) + supportDelta[f.id]);
   const base = { state: next, kind, won, rankBefore: state.playerRank,
     rankAfter: state.playerRank, contribution: 0, gold: 0,
-    standing: 0, credit: 0, grudge: 0, itemId: null as string | null };
+    standing: 0, credit: 0, grudge: 0, itemId: null as string | null,
+    supportDelta: supportDiff(state, next) };
   if (won && kind === "challenge") {
     next.playerRank = oppRank;
     next.opponentRanks[npcId] = state.playerRank;
@@ -307,11 +497,13 @@ export function resolveMagyoDuel(state: MagyoState, npcId: string,
 /** 하극상 도전장 발급. */
 export function issueMagyoChallenge(state: MagyoState, npcId: string,
     gameMin: number): MagyoState {
-  return { ...state, opponentRanks: { ...state.opponentRanks },
-    cooldownUntil: { ...state.cooldownUntil },
-    pendingChallenge: { npcId, issuedAtGameMin: gameMin,
-      expiresAtGameMin: gameMin + MAGYO_PENDING_EXPIRE_MIN },
-    nextIncomingAt: null };
+  const next = cloneMagyoState(state);
+  next.pendingChallenge = { npcId, issuedAtGameMin: gameMin,
+    // 호법당 지지가 높으면 교율이 응답 기한을 하루 더 준다
+    expiresAtGameMin: gameMin + MAGYO_PENDING_EXPIRE_MIN +
+      magyoFactionPerks(state).challengeGraceMin };
+  next.nextIncomingAt = null;
+  return next;
 }
 /**
  * 도전 거부/기한 초과: 싸우지 않고 서열을 내준다 (약육강식의 대가).
@@ -321,22 +513,136 @@ export function forfeitMagyoChallenge(state: MagyoState, gameMin: number):
     MagyoDuelResult | null {
   const pending = state.pendingChallenge;
   if (!pending) return null;
+  if (pending.npcId === MAGYO_LEADER_ID) {
+    // 전 교주의 복위 도전을 피하면 교주 자리를 내준다
+    if (!state.isLeader) return null;
+    const next = cloneMagyoState(state);
+    next.pendingChallenge = null;
+    next.isLeader = false;
+    next.playerRank = MAGYO_LEADER_REQUIRED_RANK;
+    next.losses = state.losses + 1;
+    next.leaderCooldownUntil = gameMin + MAGYO_LEADER_COOLDOWN_MIN;
+    next.nextIncomingAt = gameMin + MAGYO_INCOMING_INTERVAL_MIN;
+    for (const f of MAGYO_FACTIONS)
+      next.factionSupport[f.id] = clampSupport(
+        magyoFactionSupport(state, f.id) - 10);
+    return { state: next, kind: "defense", won: false,
+      rankBefore: 1, rankAfter: MAGYO_LEADER_REQUIRED_RANK,
+      contribution: -30, gold: 0, standing: 5, credit: -8,
+      grudge: 16, itemId: null, supportDelta: supportDiff(state, next) };
+  }
   const idx = Math.max(0, magyoRungIndex(pending.npcId));
   const oppRank = magyoOpponentRank(state, pending.npcId);
-  const next: MagyoState = {
-    ...state, opponentRanks: { ...state.opponentRanks },
-    cooldownUntil: { ...state.cooldownUntil,
-      [pending.npcId]: gameMin + MAGYO_CHALLENGE_COOLDOWN_MIN },
-    pendingChallenge: null,
-    nextIncomingAt: gameMin + MAGYO_INCOMING_INTERVAL_MIN,
-    losses: state.losses + 1,
-    playerRank: oppRank,
-  };
+  const next = cloneMagyoState(state);
+  next.cooldownUntil[pending.npcId] = gameMin + MAGYO_CHALLENGE_COOLDOWN_MIN;
+  next.pendingChallenge = null;
+  next.nextIncomingAt = gameMin + MAGYO_INCOMING_INTERVAL_MIN;
+  next.losses = state.losses + 1;
+  next.playerRank = oppRank;
   next.opponentRanks[pending.npcId] = state.playerRank;
+  const faction = magyoFactionOfNpc(pending.npcId);
+  for (const f of MAGYO_FACTIONS)
+    next.factionSupport[f.id] = clampSupport(magyoFactionSupport(state, f.id) +
+      (faction && f.id === faction.id ? -6 : -2));
   return { state: next, kind: "defense", won: false,
     rankBefore: state.playerRank, rankAfter: oppRank,
     contribution: -10, gold: 0, standing: 2, credit: -3,
-    grudge: 8 + idx, itemId: null };
+    grudge: 8 + idx, itemId: null, supportDelta: supportDiff(state, next) };
+}
+
+// ---------- 교주전 ----------
+export interface MagyoLeaderContext extends MagyoChallengeContext {
+  contribution: number; // 천마신교 공헌
+}
+/**
+ * 교주전 자격. 부족한 조건을 전부 목록으로 돌려준다 — 감독/교주 메뉴가
+ * 그대로 읽어 줘서 플레이어가 무엇을 채워야 하는지 알 수 있다.
+ */
+export function magyoLeaderEligibility(state: MagyoState,
+    ctx: MagyoLeaderContext): { ok: boolean; missing: string[] } {
+  const missing: string[] = [];
+  if (state.isLeader) missing.push("이미 천마교주다. 전 교주의 복위 도전에 대비하라");
+  if (!ctx.isMember) missing.push("천마신교 소속이 아니다. 먼저 입문하라");
+  if (!ctx.atHub) missing.push("교주전은 본산 연무장에서만 치른다");
+  if (ctx.duelActive) missing.push("이미 대결 중이다");
+  if (ctx.playerHp <= 10) missing.push("몸을 추스르고 오라 (체력 10 이하)");
+  if (!state.isLeader && state.playerRank > MAGYO_LEADER_REQUIRED_RANK)
+    missing.push(`서열 ${MAGYO_LEADER_REQUIRED_RANK}위(좌호법급)까지 올라야 한다 ` +
+      `(현재 ${state.playerRank}위)`);
+  if (ctx.contribution < MAGYO_LEADER_REQUIRED_CONTRIBUTION)
+    missing.push(`공헌 ${MAGYO_LEADER_REQUIRED_CONTRIBUTION} 이상이 필요하다 ` +
+      `(현재 ${Math.floor(ctx.contribution)})`);
+  const supporting = magyoSupportingFactions(state);
+  if (supporting.length < MAGYO_FACTION_LEADER_COUNT) {
+    const detail = MAGYO_FACTIONS.map((f) =>
+      `${f.name} ${magyoFactionSupport(state, f.id)}`).join(" · ");
+    missing.push(`파벌 ${MAGYO_FACTION_LEADER_COUNT}곳 이상의 지지 ` +
+      `${MAGYO_FACTION_LEADER_SUPPORT} 이상이 필요하다 ` +
+      `(현재 ${supporting.length}곳 — ${detail})`);
+  }
+  if (state.pendingChallenge)
+    missing.push("걸려 있는 하극상 도전장을 먼저 해결하라");
+  if (ctx.gameMin < state.leaderCooldownUntil)
+    missing.push(`교주전 재도전은 ` +
+      `${Math.ceil((state.leaderCooldownUntil - ctx.gameMin) / 1440)}일 뒤에나 가능하다`);
+  return { ok: missing.length === 0, missing };
+}
+/**
+ * 교주전 결과 적용 (불변). 공식 대결이라 범죄/적대 파이프라인을 타지
+ * 않는다 (게임 쪽 S.duel 서열전 면제 재사용).
+ * - 도전 승리: 서열 1위 등극 + 큰 보상. 지지 파벌은 더 굳어지고
+ *   반대 파벌은 반발한다. 전 교주의 원한과 복위 도전이 예약된다.
+ * - 도전 패배: 서열 유지, 공헌·금화 상실, 전 파벌 위신 하락, 3일 쿨다운.
+ * - 방어(복위 도전) 승리: 자리 유지. 패배: 서열 2위로 폐위 + 쿨다운.
+ */
+export function resolveMagyoLeaderDuel(state: MagyoState, won: boolean,
+    kind: "challenge" | "defense", gameMin: number): MagyoDuelResult {
+  const next = cloneMagyoState(state);
+  next.pendingChallenge = kind === "defense" ? null : state.pendingChallenge;
+  next.wins = state.wins + (won ? 1 : 0);
+  next.losses = state.losses + (won ? 0 : 1);
+  if (kind === "challenge") next.leaderAttempts = state.leaderAttempts + 1;
+  const setSupport = (fn: (f: MagyoFaction) => number) => {
+    for (const f of MAGYO_FACTIONS)
+      next.factionSupport[f.id] = clampSupport(
+        magyoFactionSupport(state, f.id) + fn(f));
+  };
+  const base = { state: next, kind, won, rankBefore: state.playerRank,
+    rankAfter: state.playerRank, contribution: 0, gold: 0,
+    standing: 0, credit: 0, grudge: 0, itemId: null as string | null,
+    supportDelta: supportDiff(state, next) };
+  const finish = (patch: Partial<MagyoDuelResult>): MagyoDuelResult =>
+    ({ ...base, ...patch, supportDelta: supportDiff(state, next) });
+  if (won && kind === "challenge") {
+    next.isLeader = true;
+    next.playerRank = 1;
+    next.nextIncomingAt = gameMin + MAGYO_INCOMING_INTERVAL_MIN;
+    setSupport((f) => magyoFactionSupport(state, f.id) >=
+      MAGYO_FACTION_LEADER_SUPPORT ? 10 : -15);
+    return finish({ rankAfter: 1, contribution: 60, gold: 300,
+      standing: -10, credit: 10, grudge: 30, itemId: "spirit_herb" });
+  }
+  if (won && kind === "defense") {
+    next.nextIncomingAt = gameMin + MAGYO_INCOMING_INTERVAL_MIN;
+    setSupport((f) => magyoFactionSupport(state, f.id) >=
+      MAGYO_FACTION_LEADER_SUPPORT ? 5 : -5);
+    return finish({ rankAfter: 1, contribution: 20, gold: 80,
+      standing: -2, credit: 3, grudge: 18 });
+  }
+  if (!won && kind === "defense") {
+    next.isLeader = false;
+    next.playerRank = MAGYO_LEADER_REQUIRED_RANK;
+    next.leaderCooldownUntil = gameMin + MAGYO_LEADER_COOLDOWN_MIN;
+    next.nextIncomingAt = gameMin + MAGYO_INCOMING_INTERVAL_MIN;
+    setSupport(() => -8);
+    return finish({ rankAfter: MAGYO_LEADER_REQUIRED_RANK,
+      contribution: -30, gold: -100, standing: 5, credit: -5, grudge: 24 });
+  }
+  // 도전 패배
+  next.leaderCooldownUntil = gameMin + MAGYO_LEADER_COOLDOWN_MIN;
+  setSupport(() => -5);
+  return finish({ contribution: -20, gold: -100, standing: 3, credit: -5,
+    grudge: 20 });
 }
 
 // ---------- 세이브 정리 ----------
@@ -362,9 +668,27 @@ export function sanitizeMagyoState(raw: unknown): MagyoState {
       const v = num((r.cooldownUntil as Record<string, unknown>)[rung.npcId]);
       if (v !== null) out.cooldownUntil[rung.npcId] = v;
     }
+  // 파벌 정치·교주 (구버전 세이브에는 없음 — 기본 지지도에서 시작)
+  if (typeof r.factionSupport === "object" && r.factionSupport !== null)
+    for (const f of MAGYO_FACTIONS) {
+      const v = num((r.factionSupport as Record<string, unknown>)[f.id]);
+      if (v !== null) out.factionSupport[f.id] = clampSupport(v);
+    }
+  if (typeof r.factionPledgeDay === "object" && r.factionPledgeDay !== null)
+    for (const f of MAGYO_FACTIONS) {
+      const v = num((r.factionPledgeDay as Record<string, unknown>)[f.id]);
+      if (v !== null) out.factionPledgeDay[f.id] = Math.floor(v);
+    }
+  out.isLeader = r.isLeader === true;
+  out.leaderCooldownUntil = Math.max(0, num(r.leaderCooldownUntil) ?? 0);
+  out.leaderAttempts = Math.max(0, Math.floor(num(r.leaderAttempts) ?? 0));
+  // 서열 1위인데 등극 기록이 없으면 등극으로 복원하고, 등극했으면 1위로 맞춘다
+  if (out.playerRank <= 1) { out.playerRank = 1; out.isLeader = true; }
+  if (out.isLeader) out.playerRank = 1;
   const pc = r.pendingChallenge as Record<string, unknown> | null;
   if (pc && typeof pc === "object" && typeof pc.npcId === "string" &&
-      magyoRungById(pc.npcId) &&
+      // 교주에게는 전 교주(복위 도전)만, 그 외에는 사다리 상대만 도전장을 낸다
+      (out.isLeader ? pc.npcId === MAGYO_LEADER_ID : !!magyoRungById(pc.npcId)) &&
       num(pc.issuedAtGameMin) !== null && num(pc.expiresAtGameMin) !== null)
     out.pendingChallenge = { npcId: pc.npcId,
       issuedAtGameMin: num(pc.issuedAtGameMin)!,

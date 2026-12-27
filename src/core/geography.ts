@@ -1068,6 +1068,9 @@ export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
   // 마교 접경 거점 (2026-12-27): 레이아웃 104x84m, 외곽에서 전환한다.
   // 이웃 거점 중심 간격 742m 이상이라 도착 반경이 겹치지 않는다.
   magyo_outpost: 62, border_market: 62, gaebang: 76,
+  // 녹림 산채 확장 (트랙 A): 개방과 같은 112x132m. 가장 가까운 개봉까지
+  // 약 1,014m라 도착 반경(개봉 118+녹림 76)이 겹치지 않는다.
+  nokrim: 76,
 };
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;

@@ -57,17 +57,17 @@ export const storyCharByNpcId = (npcId: string): StoryCharacter | null =>
 /** 단계 정의: 0 만남 → 1 정보 → 2 접선 → 3 선택 → 4 회수 → 5 처분 → 6 완료. */
 export const STORY_STAGES = [
   { id: "meet_seol", hubId: "inn_village", hubName: "객잔 마을",
-    objective: "객잔 마을에서 설연화의 사연을 듣는다" },
+    objective: "객잔 마을에서 ★설연화에게 말을 걸어 사연을 듣고 돕겠다고 하라" },
   { id: "meet_gu", hubId: "luoyang", hubName: "낙양",
-    objective: "낙양 개방 골목에서 구무진에게 패의 행방을 산다" },
+    objective: "낙양 개방 골목의 ★구무진에게 말을 걸어 청운패 행방을 사라 (정보값 필요)" },
   { id: "meet_jeok", hubId: "kaifeng", hubName: "개봉",
-    objective: "개봉 홍등가 흑련기루 앞에서 적소천의 제안을 듣는다" },
+    objective: "개봉 홍등가 흑련기루 앞 ★적소천에게 말을 걸어 제안을 들으라" },
   { id: "choose_side", hubId: "kaifeng", hubName: "개봉",
-    objective: "개봉에서 누구와 함께 패를 되찾을지 고른다" },
+    objective: "개봉 흑련기루 앞 설연화·구무진·적소천 중 한 명에게 말을 걸어 해법을 고르라 (정파식/사파식/마교식/홀로)" },
   { id: "recover", hubId: "kaifeng", hubName: "개봉",
-    objective: "개봉 경매장에서 청운패를 되찾는다" },
+    objective: "개봉 흑련기루 앞 동행에게 말을 걸어 경매장으로 가라" },
   { id: "dispose", hubId: "kaifeng", hubName: "개봉",
-    objective: "되찾은 청운패의 처분을 정한다" },
+    objective: "개봉 흑련기루 앞 동행에게 말을 걸어 청운패 처분을 고르라 (약속대로/챙겨 떠난다)" },
   { id: "done", hubId: "kaifeng", hubName: "개봉",
     objective: "1막 완료 — 다음 막의 조건이 정해졌다" },
 ] as const;
@@ -374,36 +374,52 @@ export function storyObjectiveHubId(state: StoryState): string | null {
     : state.act2Stage === 1 ? def.clueHubId : def.clashHubId;
 }
 export function storyObjectiveText(state: StoryState): string {
-  if (state.stage < STORY_FINAL_STAGE)
+  // 목표 문구는 항상 장소+인물+행동으로 쓴다 ("고른다/정한다"만으로는
+  // 뭘 해야 할지 알 수 없다는 플레이 피드백, 2026-12-28).
+  const hubName = (id: string) => id === "inn_village" ? "객잔 마을"
+    : id === "luoyang" ? "낙양 개방 골목" : "개봉 흑련기루 앞";
+  if (state.stage < STORY_FINAL_STAGE) {
+    if ((state.stage === 4 || state.stage === 5) && state.branch) {
+      const def = STORY_BRANCHES[state.branch];
+      const ally = storyCharById(def.allyId ?? "seol")!.name;
+      return state.stage === 4
+        ? `개봉 흑련기루 앞 ★${ally}에게 말을 걸어 '경매장으로 간다'를 고르라 (살수 ${def.foeCount}명과 싸움${def.buyoutGold ? `, 또는 뒷거래 ${def.buyoutGold}냥` : ""})`
+        : `개봉 흑련기루 앞 ★${ally}에게 말을 걸어 청운패 처분을 고르라 (약속대로/챙겨 떠난다)`;
+    }
     return STORY_STAGES[Math.min(state.stage, STORY_FINAL_STAGE)].objective;
+  }
   const def = storyAct2RouteDef(state);
   if (!def) return "1막 완료";
   if (state.act2Stage >= 4) {
     if (state.act3Stage >= 5)
       return `3막 「${STORY_ACT3_TITLE}」 완료 — ${state.act3Ending ?? ""}`;
-    const start3 = storyCharById(def.startCharId)!.name;
+    const start3 = storyCharById(def.startCharId)!;
     if (state.act3Stage === 0)
-      return `${start3}에게 3막 「${STORY_ACT3_TITLE}」 소집을 받는다`;
+      return `${hubName(start3.homeHubId)} ★${start3.name}에게 말을 걸어 3막 「${STORY_ACT3_TITLE}」 소집에 응하라 (조건 미달이면 조건을 확인하라)`;
     if (state.act3Stage === 1) {
       const left = STORY_CHARACTERS
         .filter((c) => !state.flags[`act3Heard_${c.id}`])
         .map((c) => c.name).join("·");
-      return `개봉에서 세 진영 대표의 입장을 듣는다 (남음: ${left || "없음"})`;
+      return `개봉 흑련기루 앞 세 대표(설연화·구무진·적소천)에게 각각 말을 걸어 입장을 들으라 (남음: ${left || "없음"})`;
     }
     if (state.act3Stage === 2)
-      return "개봉에서 강호의 판을 누구와, 어떻게 정리할지 고른다";
+      return "개봉 흑련기루 앞 대표 중 한 명에게 말을 걸어 해법을 고르라 (정파/사파/마교/삼자 중재/홀로)";
     const choice = state.act3Choice
       ? STORY_ACT3_CHOICES[state.act3Choice] : null;
+    const anchor = storyCharById(storyAct3AnchorCharId(state) ?? def.startCharId)!.name;
     if (state.act3Stage === 3)
-      return `개봉에서 ${choice?.foeName ?? "적"}과(와) 맞선다`;
-    return `3막 「${STORY_ACT3_TITLE}」의 마지막 결단을 내린다`;
+      return `개봉 흑련기루 앞 ★${anchor}에게 말을 걸어 '판을 깨려는 자들과 맞선다'를 고르라 (${choice?.foeName ?? "적"}과 싸움)`;
+    return `개봉 흑련기루 앞 ★${anchor}에게 말을 걸어 마지막 결단을 고르라 (판을 나눈다/내 이름으로 쥔다)`;
   }
   const start = storyCharById(def.startCharId)!.name;
   const clue = storyCharById(def.clueCharId)!.name;
-  return state.act2Stage === 0 ? `${start}에게 2막 「${def.title}」을(를) 시작한다`
-    : state.act2Stage === 1 ? `${clue}에게 단서를 확인한다 — ${def.clueText}`
-    : state.act2Stage === 2 ? def.clashText
-    : `2막 「${def.title}」의 결단을 내린다`;
+  return state.act2Stage === 0
+      ? `${hubName(def.startHubId)} ★${start}에게 말을 걸어 2막 「${def.title}」을 시작하라 (조건 미달이면 조건을 확인하라)`
+    : state.act2Stage === 1
+      ? `${hubName(def.clueHubId)} ★${clue}에게 말을 걸어 단서를 받으라 — ${def.clueText}`
+    : state.act2Stage === 2
+      ? `개봉 흑련기루 앞 ★${start}에게 말을 걸어 '대결에 나선다'를 고르라 — ${def.clashText}`
+    : `개봉 흑련기루 앞 ★${start}에게 말을 걸어 2막 결단을 고르라 (${def.truthLabel} / ${def.mercyLabel})`;
 }
 
 /** 이 거점에 지금 서 있어야 하는 주이야기 인물 (단계 따라 이동한다). */

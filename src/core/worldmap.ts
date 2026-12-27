@@ -448,7 +448,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "desc": "산길을 지키는 녹림의 산채. 통행료가 곧 질서다.",
     "travelPoint": {
       "x": 0,
-      "z": 24
+      "z": 62
     },
     "npcs": [
       {

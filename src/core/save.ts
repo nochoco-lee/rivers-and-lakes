@@ -494,7 +494,11 @@ export function repairGameSave(data: unknown):
     (v.playerRank !== undefined && !isNum(v.playerRank)) ||
     (v.opponentRanks !== undefined && !isObj(v.opponentRanks)) ||
     (v.pendingChallenge != null && !isObj(v.pendingChallenge)) ||
-    (v.errand != null && !isObj(v.errand))));
+    (v.errand != null && !isObj(v.errand)) ||
+    (v.factionSupport !== undefined && !isObj(v.factionSupport)) ||
+    (v.factionPledgeDay !== undefined && !isObj(v.factionPledgeDay)) ||
+    (v.isLeader !== undefined && typeof v.isLeader !== "boolean") ||
+    (v.leaderCooldownUntil !== undefined && !isNum(v.leaderCooldownUntil))));
   if (d.bounty !== undefined && d.bounty !== null) {
     if (!isObj(d.bounty)) fix("bounty", () => { delete d.bounty; });
     else {
