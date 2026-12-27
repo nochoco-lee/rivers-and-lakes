@@ -1,7 +1,7 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612280059";
-import { hubLayoutOf } from "./data.js?v=202612280059";
+import { S } from "./state.js?v=202612280123";
+import { hubLayoutOf } from "./data.js?v=202612280123";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
@@ -36,10 +36,11 @@ export const CRIME_SEVERITY = { TABLE_BROKEN: 0.25, VANDALISM: 0.3, PICKPOCKET: 
 export const CRIME_GRUDGE = { TABLE_BROKEN: 10, VANDALISM: 10, PICKPOCKET: 12, THEFT: 10, SHOPLIFTING: 15, TRESPASS: 12, EXTORTION: 30, ASSAULT: 25, KILLING: 60 };
 export const IDENTIFY_BASE = { TABLE_BROKEN: 0.25, VANDALISM: 0.35, PICKPOCKET: 0.38, THEFT: 0.4, SHOPLIFTING: 0.42, TRESPASS: 0.45, EXTORTION: 0.6, ASSAULT: 0.55, KILLING: 0.75 };
 export const clampStanding = (v) => Math.max(-100, Math.min(100, v));
-// 악당 판정 (코어 isVillainNpc 미러): 도적·산적·복수자·먼저 공격한 자.
+// 악당 판정 (코어 isVillainNpc 미러): 도적·산적·복수자·먼저 공격한 자·주이야기 살수.
 // 이들을 제압하는 것은 악행이 아니라 평판 상승/무변화, 확인 사살도 대폭 완화.
 export const VILLAIN_DOWN_BONUS = 4, VILLAIN_EXECUTE_LOSS = 3;
-export const isVillain = (n) => n.role === "bandit" || n.role === "revenge" || n.aggressor === true;
+export const isVillain = (n) => !!n && (n.role === "bandit" || n.role === "revenge" ||
+  n.aggressor === true || n.job === "story_foe");
 export const CRIME_NAME = { TABLE_BROKEN: "객잔 난동", VANDALISM: "기물파손", PICKPOCKET: "소매치기", THEFT: "절도", SHOPLIFTING: "상점 절도", TRESPASS: "무단침입", EXTORTION: "협박·강탈", ASSAULT: "폭행", KILLING: "살인" };
 export const RUMOR_RANGE = 3.5, RUMOR_RANGE_BEGGAR = 9;
 export const FACTION_START = { // 코어 state.ts FACTION_START와 동일 (단일 평판 축)

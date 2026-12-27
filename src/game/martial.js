@@ -6,15 +6,16 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280059";
-import { S, effMaxHp } from "./state.js?v=202612280059";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280059";
-import { toast } from "./ui.js?v=202612280059";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280059";
-import { npcFaction } from "./behavior.js?v=202612280059";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280059";
-import { makeNpc } from "./characters.js?v=202612280059";
-import { safeSpawnNear } from "./physics.js?v=202612280059";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280123";
+import { S, effMaxHp } from "./state.js?v=202612280123";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280123";
+import { toast } from "./ui.js?v=202612280123";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280123";
+import { npcFaction } from "./behavior.js?v=202612280123";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280123";
+import { makeNpc } from "./characters.js?v=202612280123";
+import { addLedger } from "./systems.js?v=202612280123";
+import { safeSpawnNear } from "./physics.js?v=202612280123";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -30,6 +31,8 @@ export const DIRECTION_NAMES = {
   duel: "대인", area: "광역", lightness: "경공", defense: "방어·내공", hidden: "독·암기",
 };
 export const SECT_STAGE_NAMES = { intro: "입문", mid: "중급", advanced: "상승" };
+export const TABOO_KINDS = ["demon", "poison", "blood"];
+export const TABOO_NAMES = { demon: "마공", poison: "독공", blood: "혈공" };
 export function stageOf(xp) {
   let stage = 1;
   for (let i = 0; i < STAGE_XP.length; i++) if (xp >= STAGE_XP[i]) stage = i + 1;
@@ -106,7 +109,12 @@ export function gainMartialXp(state, artId, amount, source, opts = {}) {
       [artId]: { xp: nextXp, source: prev?.source || source,
         ...(prev?.stolen || opts.stolen ? { stolen: true } : {}),
         ...(prev?.permission || opts.permission ? { permission: true } : {}),
-        ...(prev?.exposed ? { exposed: true } : {}) } },
+        ...(prev?.exposed ? { exposed: true } : {}),
+        ...(prev?.tabooTrace ? { tabooTrace: prev.tabooTrace } : {}),
+        ...(prev?.tabooKind ? { tabooKind: prev.tabooKind } : {}),
+        ...(prev?.tabooSeen ? { tabooSeen: prev.tabooSeen } : {}),
+        ...(prev?.tabooSeenAt !== undefined
+          ? { tabooSeenAt: prev.tabooSeenAt } : {}) } },
     focus: state.focus || artId,
     teacherCd: { ...state.teacherCd },
     permissions: [...(state.permissions || [])],
@@ -139,11 +147,41 @@ export function trainingMultiplier(playerFaction, art, method) {
   if (method === "meditation" && art.kind === "qigong") mult *= 1.5;
   return mult;
 }
-export function deviationRisk(playerFaction, art, method) {
-  if (method === "manual" || method === "fortune") return 0;
-  if (art.faction === "magyo") return playerFaction === "magyo" ? 0.015 : 0.05;
-  if (playerFaction === "magyo") return 0.008;
+export function tabooSeverity(art) {
+  if (!art.taboo) return 0;
+  if (art.sectStage === "advanced" || art.origin === "fortune") return 3;
+  if (art.sectStage === "intro") return 1;
+  return 2;
+}
+export function tabooTraceGain(art, method, learnedNew = false) {
+  const sev = tabooSeverity(art);
+  if (!sev) return 0;
+  if (learnedNew) return sev * 2;
+  if (method === "combat") return sev * 0.6;
+  if (method === "dash" || method === "meditation" || method === "teacher")
+    return sev * 0.3;
   return 0;
+}
+export function tabooTraceStage(trace) {
+  if (!(trace > 0)) return "없음";
+  if (trace < 25) return "옅음";
+  if (trace < 50) return "선명";
+  if (trace < 75) return "깊음";
+  return "골수";
+}
+export function tabooWitnessRange(trace) {
+  return trace >= 75 ? 30 : trace >= 50 ? 26 : trace >= 25 ? 22 : 20;
+}
+export function deviationRisk(playerFaction, art, method, trace = 0) {
+  if (method === "manual" || method === "fortune") return 0;
+  let risk = 0;
+  if (art.faction === "magyo") risk = playerFaction === "magyo" ? 0.015 : 0.05;
+  else if (playerFaction === "magyo") risk = 0.008;
+  const sev = tabooSeverity(art);
+  if (sev && art.faction !== "magyo")
+    risk += (art.taboo === "blood" ? 0.006 : 0.004) * sev;
+  if (sev) risk += Math.min(100, Math.max(0, trace)) / 100 * 0.02;
+  return Math.round(risk * 10000) / 10000;
 }
 export const opposingFactions = (a, b) =>
   (a === "jeongpa" && b === "magyo") || (a === "magyo" && b === "jeongpa");
@@ -315,13 +353,48 @@ export function exposureConsequence(art, ctx) {
     : { grudge: 20, standing: 5 };
   const ownSect = !!ctx.playerSectId && ctx.playerSectId === art.sect;
   const otherSect = !!ctx.playerSectId && ctx.playerSectId !== art.sect;
+  const sev = tabooSeverity(art);
+  const sectGrudge = (ownSect ? Math.floor(base.grudge / 2) : base.grudge) +
+    sev * 10;
   return {
-    sectGrudge: ownSect ? Math.floor(base.grudge / 2) : base.grudge,
-    factionGrudge: ownSect ? 0 : Math.floor(base.grudge / 3),
-    standingLoss: art.faction === "jeongpa" ? base.standing : 0,
+    sectGrudge,
+    factionGrudge: ownSect ? sev * 3
+      : Math.floor(base.grudge / 3) + sev * 3,
+    standingLoss: Math.max(art.faction === "jeongpa" ? base.standing : 0,
+      sev * 5),
     creditLoss: art.faction === "sapa" ? base.standing : 0,
     expel: otherSect || (ownSect && stage === "advanced"),
-    pursuit: !ownSect && base.grudge >= 25,
+    pursuit: !ownSect && sectGrudge >= 25,
+    heat: Math.floor(base.grudge / 4) + sev * 5,
+    ledgerGrudge: Math.floor(base.grudge / 3) + sev * 5,
+    rumor: true,
+    traceGain: sev * 4,
+  };
+}
+export const TABOO_WITNESS_COOLDOWN_MIN = 1440;
+export function tabooWitnessConsequence(art, ctx) {
+  const none = { standingLoss: 0, creditLoss: 0, jeongpaGrudge: 0, heat: 0,
+    ledgerGrudge: 0, rumor: false, traceGain: 0, exempt: true };
+  const sev = tabooSeverity(art);
+  if (!sev) return none;
+  const atHome = !!art.sect && ctx.hubSectId === art.sect &&
+    ctx.playerSectId === art.sect;
+  const demonAtHome = art.taboo === "demon" &&
+    ctx.playerFaction === "magyo" && ctx.hubFaction === "magyo";
+  if (atHome || demonAtHome) return none;
+  const seen = Math.min(4, Math.max(0, ctx.seenCount || 0));
+  const mult = 1 + seen * 0.5;
+  const sapaAlley = ctx.hubFaction === "sapa" && art.taboo !== "demon";
+  const standingBase = sapaAlley ? sev : sev * (art.taboo === "poison" ? 3 : 4);
+  return {
+    standingLoss: Math.round(standingBase * mult),
+    creditLoss: sapaAlley ? 0 : sev,
+    jeongpaGrudge: Math.round(sev * (art.taboo === "demon" ? 6 : 4) * mult),
+    heat: Math.round(sev * 5 * mult),
+    ledgerGrudge: Math.round(sev * 5 * mult),
+    rumor: true,
+    traceGain: sev * 3,
+    exempt: false,
   };
 }
 
@@ -342,6 +415,18 @@ export function sanitizeMartial(raw, validIds) {
       if (entry.stolen === true) clean.stolen = true;
       if (entry.permission === true) clean.permission = true;
       if (entry.exposed === true) clean.exposed = true;
+      if (typeof entry.tabooTrace === "number" &&
+          Number.isFinite(entry.tabooTrace) && entry.tabooTrace > 0)
+        clean.tabooTrace = Math.min(100, entry.tabooTrace);
+      if (typeof entry.tabooKind === "string" &&
+          TABOO_KINDS.includes(entry.tabooKind))
+        clean.tabooKind = entry.tabooKind;
+      if (typeof entry.tabooSeen === "number" &&
+          Number.isFinite(entry.tabooSeen) && entry.tabooSeen > 0)
+        clean.tabooSeen = Math.floor(entry.tabooSeen);
+      if (typeof entry.tabooSeenAt === "number" &&
+          Number.isFinite(entry.tabooSeenAt) && entry.tabooSeenAt >= 0)
+        clean.tabooSeenAt = entry.tabooSeenAt;
       out.learned[id] = clean;
     }
   }
@@ -407,25 +492,37 @@ export function applyMartialGain(artId, baseAmount, method, source, opts = {}) {
   if (prev && prev.xp >= MAX_XP) return null;
   let amount = baseAmount * trainingMultiplier(S.faction, art, method);
   // 주화입마: 무리한 수련의 대가. 숙련은 절반만 오르고 내상을 입는다.
-  const risk = deviationRisk(S.faction, art, method);
+  // 금기 흔적이 깊을수록 확률과 내상이 함께 커진다 (몸이 기억한다).
+  const traceBefore = prev?.tabooTrace || 0;
+  const risk = deviationRisk(S.faction, art, method, traceBefore);
   let deviated = false;
   if (risk > 0 && Math.random() < risk) {
     deviated = true;
     amount *= 0.5;
     const p = S.player;
-    p.hp = Math.max(1, p.hp - 15);
-    p.injuryT = Math.max(p.injuryT, 25);
+    p.hp = Math.max(1, p.hp - 15 - Math.floor(traceBefore / 25) * 5);
+    p.injuryT = Math.max(p.injuryT, 25 + Math.min(50, traceBefore / 2));
     p.meditating = false;
   }
   const res = gainMartialXp(martialState(), artId, amount, source, opts);
   S.martial = res.state;
+  // 금기 무공은 익히고 쓸수록 몸에 흔적이 남는다 (세이브·목격 인식·대사 연동)
+  const entry = learnedEntry(artId);
+  if (entry && art.taboo) {
+    entry.tabooKind = art.taboo;
+    entry.tabooTrace = Math.min(100, (entry.tabooTrace || 0) +
+      tabooTraceGain(art, method, res.learnedNew) + (deviated ? 10 : 0));
+  }
   refreshMartialStats();
   if (deviated)
-    toast(`🩸 주화입마! 기혈이 뒤틀렸다. 내상과 함께 ${art.name} 숙련은 절반만 올랐다`, 4200);
+    toast(`🩸 주화입마! 기혈이 뒤틀렸다. 내상과 함께 ${art.name} 숙련은 절반만 올랐다` +
+      `${art.taboo ? ` · 몸 흔적 ${tabooTraceStage(entry?.tabooTrace || 0)}` : ""}`, 4200);
   if (res.learnedNew) {
     toast(`${art.icon} ${art.name}을(를) 익혔다! 경지 입문 — ${bonusText(art.bonusPerStage, 1)} (영구)`, 4600);
     if (opts.stolen)
       toast(`⚠ ${art.name}은(는) 훔쳐 배운 무공이다. 주인 문파 사람 앞에서 쓰면 발각되어 원한·추격·파문이 따른다`, 5600);
+    if (art.taboo)
+      toast(`☠ ${art.name}은(는) 금기 ${TABOO_NAMES[art.taboo]}이다. 쓸수록 몸에 흔적이 남고, 무인 목격자 앞에서는 평판·원한·소문이 따른다`, 5600);
   }
   else if (res.stageUp)
     toast(`${art.icon} ${art.name} 경지가 ${STAGE_NAMES[res.stage - 1]}(으)로 올랐다! ${bonusText(art.bonusPerStage, res.stage)} (영구)`, 4600);
@@ -441,6 +538,7 @@ export function trainByAction(method) {
     applyMartialGain(art.id, base, method, method);
   }
   checkStolenExposure();
+  checkTabooExposure(method);
 }
 /**
  * 훔쳐 배운 문파 무공 사용 발각: 주인 문파 본거지나 내 문파 본거지에서
@@ -451,10 +549,10 @@ export function trainByAction(method) {
 export function checkStolenExposure() {
   const st = martialState(), here = sectHere(), p = S.player;
   if (!here || S.wilderness) return false;
-  const witness = (S.npcs || []).some((n) => n.active && !n.dead && !n.downed &&
+  const witnesses = (S.npcs || []).filter((n) => n.active && !n.dead && !n.downed &&
     ["martial", "hero", "sapa"].includes(n.role) &&
     n.pos.distanceTo(p.pos) < 20);
-  if (!witness) return false;
+  if (!witnesses.length) return false;
   for (const art of martialArtDefs()) {
     const entry = st.learned[art.id];
     if (!entry?.stolen || entry.exposed || art.tier !== "sect") continue;
@@ -470,11 +568,81 @@ export function checkStolenExposure() {
         (S.factionGrudges[art.faction] || 0) + cons.factionGrudge;
     if (cons.standingLoss) p.standing = clampStanding(p.standing - cons.standingLoss);
     if (cons.creditLoss) p.credit = Math.max(0, p.credit - cons.creditLoss);
+    // 세계가 기억한다: 목격자 소문 기억 + 은원 장부 + 관아 주목도
+    p.heat = (p.heat || 0) + cons.heat;
+    const eventId = `evt_taboo_${++S.eventSeq}`;
+    for (const n of witnesses) {
+      if (!n.memories.includes(eventId)) n.memories.push(eventId);
+      n.disposition = Math.max(-100, (n.disposition ?? 20) - 10);
+    }
+    addLedger(witnesses[0].id, "player", "grudge", cons.ledgerGrudge,
+      `훔쳐 배운 ${art.name} 발각`);
+    if (art.taboo) {
+      entry.tabooKind = art.taboo;
+      entry.tabooTrace = Math.min(100, (entry.tabooTrace || 0) + cons.traceGain);
+      entry.tabooSeen = (entry.tabooSeen || 0) + 1;
+      entry.tabooSeenAt = S.gameMin;
+    }
     toast(`⚠ 훔쳐 배운 ${art.name}이(가) 발각됐다! ${owner ? owner.name : art.sect} 원한 +${cons.sectGrudge}` +
       `${cons.pursuit ? " — 주인 문파의 추격·적대가 시작된다" : ""}` +
       `${cons.standingLoss ? ` · 평판 -${cons.standingLoss}` : ""}` +
-      `${cons.creditLoss ? ` · 신용 -${cons.creditLoss}` : ""}`, 6200);
+      `${cons.creditLoss ? ` · 신용 -${cons.creditLoss}` : ""}` +
+      ` · 소문이 퍼지기 시작한다`, 6200);
     if (cons.expel) leaveCurrentSect(true); // 파문 (소속 문파 원한 추가)
+    return true;
+  }
+  return false;
+}
+/**
+ * 금기 무공 목격: 정당하게 배웠어도 무인·협객·관졸 목격자 앞에서 쓰면
+ * 평판·정파 원한·주목도·은원·소문이 남는다 (코어 tabooWitnessConsequence).
+ * 자기 본거지 안(교내 마공·당가 독공)은 정당해 대가가 없고, 같은 무공
+ * 목격 대가는 하루 쿨다운이 있다 (흔적은 쿨다운과 무관하게 쌓인다).
+ * 흔적이 선명할수록 인식 범위가 넓어진다.
+ */
+export function checkTabooExposure(method = "combat") {
+  const st = martialState(), p = S.player;
+  const loc = WORLD_LOCATIONS.find((l) => l.id === S.locationId);
+  const here = S.wilderness ? null : sectHere();
+  for (const art of martialArtDefs()) {
+    const entry = st.learned[art.id];
+    if (!entry || !art.taboo) continue;
+    if (method === "combat" || method === "dash") {
+      if (!trainsByMethod(art, method)) continue;
+    } else if (method === "meditation" && st.focus !== art.id) continue;
+    if (entry.tabooSeenAt !== undefined &&
+        S.gameMin - entry.tabooSeenAt < TABOO_WITNESS_COOLDOWN_MIN) continue;
+    const range = tabooWitnessRange(entry.tabooTrace || 0) *
+      (p.disguised ? 0.6 : 1);
+    const witnesses = (S.npcs || []).filter((n) => n.active && !n.dead &&
+      !n.downed && (["martial", "hero"].includes(n.role) ||
+        ["patrol", "officer", "ally_master"].includes(n.job)) &&
+      n.pos.distanceTo(p.pos) < range);
+    if (!witnesses.length) continue;
+    const cons = tabooWitnessConsequence(art, {
+      playerFaction: S.faction, playerSectId: affiliation().sectId,
+      hubFaction: S.wilderness ? "neutral" : loc?.faction,
+      hubSectId: here?.id || null, seenCount: entry.tabooSeen || 0,
+    });
+    if (cons.exempt) continue;
+    entry.tabooKind = art.taboo;
+    entry.tabooSeen = (entry.tabooSeen || 0) + 1;
+    entry.tabooSeenAt = S.gameMin;
+    entry.tabooTrace = Math.min(100, (entry.tabooTrace || 0) + cons.traceGain);
+    if (cons.standingLoss) p.standing = clampStanding(p.standing - cons.standingLoss);
+    if (cons.creditLoss) p.credit = Math.max(0, p.credit - cons.creditLoss);
+    S.factionGrudges.jeongpa = (S.factionGrudges.jeongpa || 0) + cons.jeongpaGrudge;
+    p.heat = (p.heat || 0) + cons.heat;
+    const eventId = `evt_taboo_${++S.eventSeq}`;
+    for (const n of witnesses) {
+      if (!n.memories.includes(eventId)) n.memories.push(eventId);
+      n.disposition = Math.max(-100, (n.disposition ?? 20) - 8);
+    }
+    addLedger(witnesses[0].id, "player", "grudge", cons.ledgerGrudge,
+      `금기 ${TABOO_NAMES[art.taboo]} ${art.name} 목격`);
+    toast(`☠ 금기 ${TABOO_NAMES[art.taboo]} ${art.name} 사용이 목격됐다! 평판 -${cons.standingLoss}` +
+      ` · 정파 원한 +${cons.jeongpaGrudge} · 소문이 퍼지기 시작한다` +
+      `${entry.tabooSeen > 1 ? ` (목격 ${entry.tabooSeen}번째 — 소문이 굳고 있다)` : ""}`, 6200);
     return true;
   }
   return false;
@@ -494,6 +662,12 @@ export function martialMeditationTick(dt) {
   const amount = meditationXpChunk;
   meditationXpChunk = 0;
   applyMartialGain(focus, amount, "meditation", "meditation");
+  if (art.taboo) checkTabooExposure("meditation");
+  else {
+    // 바른 운기는 금기 흔적을 천천히 씻는다 (완전히 지우는 길은 아니다)
+    for (const e of Object.values(martialState().learned))
+      if (e.tabooTrace > 0) e.tabooTrace = Math.max(0, e.tabooTrace - 0.2);
+  }
 }
 
 /** 비급 아이템 사용: 새로 익히거나 숙련 +40. 극의면 소모하지 않는다. */

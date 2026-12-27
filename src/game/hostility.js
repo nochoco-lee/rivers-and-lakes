@@ -1,18 +1,18 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612280059";
-import { locationById } from "./map.js?v=202612280059";
-import { makeNpc } from "./characters.js?v=202612280059";
-import { groundHeight } from "./physics.js?v=202612280059";
-import { moveNpcToward } from "./pathfinding.js?v=202612280059";
-import { toast } from "./ui.js?v=202612280059";
-import { addLedger } from "./systems.js?v=202612280059";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612280059";
-import { zoneKindAt } from "./rules.js?v=202612280059";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612280059";
-import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612280059";
-import { effectiveFactionOf, frontline } from "./frontline.js?v=202612280059";
+import { S } from "./state.js?v=202612280123";
+import { locationById } from "./map.js?v=202612280123";
+import { makeNpc } from "./characters.js?v=202612280123";
+import { groundHeight } from "./physics.js?v=202612280123";
+import { moveNpcToward } from "./pathfinding.js?v=202612280123";
+import { toast } from "./ui.js?v=202612280123";
+import { addLedger } from "./systems.js?v=202612280123";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612280123";
+import { isVillain, zoneKindAt } from "./rules.js?v=202612280123";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612280123";
+import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612280123";
+import { effectiveFactionOf, frontline } from "./frontline.js?v=202612280123";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -110,7 +110,11 @@ export function warningEscalation({ secondsSinceWarn, movedDeeperMeters, nearExi
   return 2;
 }
 
-export function witnessedCrimeReaction(crime, hubKind, victimIsMember) {
+export function witnessedCrimeReaction(crime, hubKind, victimIsMember,
+    victimIsVillain = false) {
+  // 악당 토벌/정당방위(주이야기 살수 포함)는 목격돼도 세력 적대가 아니다.
+  if (victimIsVillain) return { stage: 0, elderAppears: false,
+    sectGrudgeGain: 0, alliedGrudgeGain: 0 };
   const home = isHomeGround(hubKind) || isBorderHub(hubKind); // 접경도 목격 범죄는 본거지급
   if (crime === "KILLING") return home
     ? { stage: 3, elderAppears: true, sectGrudgeGain: victimIsMember ? 80 : 55, alliedGrudgeGain: 35 }
@@ -310,9 +314,13 @@ export function onCrimeWitnessed(crime, victim) {
   // 공식 대결 상대 타격은 세력 적대로 번지지 않는다 (서열전 버그 수정)
   if (victim && isSanctionedDuelHit(S.duel?.opponent?.id, victim.id))
     return null;
+  // 악당(도적·먼저 공격한 자·주이야기 살수) 처치는 범죄가 아니다:
+  // 전리품을 줍거나 확인 사살해도 거점 전체가 적대하면 안 된다.
+  if (victim && isVillain(victim)) return null;
   const loc = locationById(S.locationId);
   if (!loc) return null;
-  const reaction = witnessedCrimeReaction(crime, loc.kind, isMemberVictim(loc, victim));
+  const reaction = witnessedCrimeReaction(crime, loc.kind,
+    isMemberVictim(loc, victim), isVillain(victim));
   if (reaction.sectGrudgeGain > 0)
     S.sectGrudges[loc.id] = (S.sectGrudges[loc.id] || 0) + reaction.sectGrudgeGain;
   const effFaction = effectiveFactionOf(loc);

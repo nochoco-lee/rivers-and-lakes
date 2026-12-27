@@ -4,13 +4,13 @@
 // lootDropFor/lootPickupCrime/sanitizeLootDrops 미러다.
 // 악당 전리품은 토벌 보상으로 정당하고, 무고한 사람의 물건을 주우면
 // 절도(THEFT) 목격/흔적/현상금 파이프라인을 탄다.
-import { M, S } from "./state.js?v=202612280059";
-import { isVillain } from "./rules.js?v=202612280059";
-import { toast } from "./ui.js?v=202612280059";
-import { box, label } from "./scene.js?v=202612280059";
-import { grantItem, itemDefById } from "./economy.js?v=202612280059";
-import { commitCrime } from "./systems.js?v=202612280059";
-import { playSfx } from "./audio.js?v=202612280059";
+import { M, S } from "./state.js?v=202612280123";
+import { isVillain } from "./rules.js?v=202612280123";
+import { toast } from "./ui.js?v=202612280123";
+import { box, label } from "./scene.js?v=202612280123";
+import { grantItem, itemDefById } from "./economy.js?v=202612280123";
+import { commitCrime } from "./systems.js?v=202612280123";
+import { playSfx } from "./audio.js?v=202612280123";
 
 // ---------- 코어 미러 ----------
 const clamp01 = (v) =>
@@ -42,6 +42,11 @@ export function lootDropFor(npc, randGold, randItem) {
   return { gold, itemId };
 }
 export const lootPickupCrime = (villain) => villain ? null : "THEFT";
+/** 코어 isVillainLootSource 미러: 플래그가 빠진 구 드롭도 살수 출처면 정당. */
+export function isVillainLootSource(drop) {
+  return !!drop && (drop.villain === true || drop.sourceJob === "story_foe" ||
+    /살수|도적|산적|수적|현상수배범/.test(drop.sourceName ?? ""));
+}
 export const LOOT_DROP_TTL_MIN = 2 * 1440;
 export const LOOT_DROP_CAP = 40;
 export function sanitizeLootDrops(raw, gameMin) {
@@ -62,7 +67,8 @@ export function sanitizeLootDrops(raw, gameMin) {
       gold: Math.round(gold),
       itemId: typeof d.itemId === "string" ? d.itemId : null,
       sourceName: typeof d.sourceName === "string" ? d.sourceName : "누군가",
-      villain: d.villain === true,
+      sourceJob: typeof d.sourceJob === "string" ? d.sourceJob : null,
+      villain: isVillainLootSource(d),
       expiresGameMin: expires,
     });
     if (out.length >= LOOT_DROP_CAP) break;
@@ -135,7 +141,7 @@ export function dropLootFromNpc(n) {
     worldX: S.wilderness ? S.wilderness.worldX0 + n.pos.x : 0,
     worldZ: S.wilderness ? S.wilderness.worldZ0 + n.pos.z : 0,
     gold: roll.gold, itemId: roll.itemId,
-    sourceName: n.name, villain,
+    sourceName: n.name, sourceJob: n.job ?? null, villain,
     expiresGameMin: S.gameMin + LOOT_DROP_TTL_MIN,
   };
   drops.push(d);
@@ -167,7 +173,7 @@ export function tryPickupLoot() {
     if (item) parts.push(`${item.icon} ${item.name}`);
   }
   playSfx("coin");
-  const crime = lootPickupCrime(best.villain);
+  const crime = lootPickupCrime(isVillainLootSource(best));
   if (crime) {
     const witnessed = commitCrime(crime, {});
     toast(witnessed
