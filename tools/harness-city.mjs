@@ -5553,6 +5553,65 @@ check("금기 정화·토벌대·조직 금고: 메뉴·소집·장부·세이�
   clickMenuOption("비단 한 필 1점 출고");
   assert.ok((S.inventory.silk_bolt || 0) >= 1, "장물 출고");
 
+  // 조직 의뢰 보상: 수락 예약 → 포기 반환, 부족분은 빚으로 청구한다.
+  assert.deepEqual(
+    levyMod.npcLevyScenePlan(levyMod.levyByHub("nokrim"), S.gameMin, S.questSeed),
+    coreLevy.npcLevyScenePlan(coreLevy.levyByHub("nokrim"), S.gameMin, S.questSeed),
+    "NPC 징수 계획 패리티");
+  const orgRec = orgVaultMod.orgRecord(orgDef);
+  orgRec.gold = 500; orgRec.rewardDebt = 0;
+  const orgOffers = quests.questDefsHere(S.gameMin)
+    .filter((d) => d.orgHubId === "nokrim" && !S.cityQuests[d.id]);
+  assert.ok(orgOffers.length > 0, "녹림 조직 의뢰 제안");
+  const orgOffer = orgOffers[0];
+  const vaultBeforeAccept = orgRec.gold;
+  assert.equal(quests.acceptCityQuest(orgOffer.id), true);
+  const orgProg = S.cityQuests[orgOffer.id];
+  assert.equal(orgProg.orgReservedGold, Math.min(vaultBeforeAccept,
+    orgOffer.reward.gold || 0), "수락 때 금고 보상 예약");
+  assert.equal(orgRec.gold, vaultBeforeAccept - orgProg.orgReservedGold);
+  assert.equal(quests.abandonCityQuest(orgOffer.id), true);
+  assert.equal(orgRec.gold, vaultBeforeAccept, "포기하면 예약 반환");
+  const debtSettle = orgVaultMod.settleOrgQuestRewardFor(
+    { ...orgOffer, reward: { gold: orgRec.gold + 37 } },
+    { orgReservedGold: 0, orgReservedItems: [], orgMissingItems: [] },
+    orgRec.gold + 37);
+  assert.equal(debtSettle.debtGold, 37, "금고 부족분은 조직 빚");
+  orgRec.gold += 50;
+  const playerGoldBeforeClaim = S.player.gold;
+  talkTo("nokrim_warehouse", "의뢰 보상 빚");
+  assert.equal(S.player.gold, playerGoldBeforeClaim + 37, "보상 빚 청구 지급");
+  assert.equal(orgRec.rewardDebt, 0);
+
+  // 표행·행상 징수 장면: 스폰 → 협상 → 금고 입금/기간 기록.
+  loadLocation("hangzhou", "travel");
+  levyMod.updateLevyScenes(0.1);
+  loadLocation("nokrim", "travel");
+  orgRec.lastNpcLevyPeriod = -1;
+  let sceneMin = S.gameMin, scenePlan = null;
+  for (let i = 0; i < 160 && !scenePlan; i++) {
+    sceneMin = 8 * 1440 + 8 * 60 + i * 30;
+    scenePlan = levyMod.npcLevyScenePlan(levyMod.levyByHub("nokrim"),
+      sceneMin, S.questSeed);
+  }
+  assert.ok(scenePlan, "징수 장면 구간 존재");
+  S.gameMin = sceneMin;
+  const collector = npc("nokrim_toll");
+  S.player.pos.set(collector.pos.x, collector.pos.y, collector.pos.z + 6);
+  levyMod.updateLevyScenes(0.1);
+  const scene = levyMod.levySceneState();
+  assert.ok(scene && scene.members.length >= 2 && scene.cart, "징수 무리·수레 스폰");
+  const vaultBeforeScene = orgRec.gold, npcLevyBefore = orgRec.npcLevyCount;
+  scene.phase = "negotiating"; scene.timer = 0;
+  levyMod.updateLevyScenes(0.1);
+  assert.equal(orgRec.lastNpcLevyPeriod, scenePlan.period, "징수 구간 기록");
+  if (scene.decision.paidGold > 0) {
+    assert.equal(orgRec.gold, vaultBeforeScene + scene.decision.paidGold,
+      "NPC 징수금이 조직 금고로");
+    assert.equal(orgRec.npcLevyCount, npcLevyBefore + 1);
+  }
+  assert.ok(["proceeding", "leaving"].includes(scene.phase), "장면 결과 뒤 이동");
+
   const saved = saveMod.collectSaveData();
   assert.deepEqual(saved.orgVaults, S.orgVaults, "조직 금고 세이브 포함");
   assert.deepEqual(saved.tabooPursuit, S.tabooPursuit, "토벌대 세이브 포함");

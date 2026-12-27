@@ -13,7 +13,12 @@ import {
   ORG_VAULTS, orgVaultByHub, orgVaultByNpc, emptyOrgVault,
   sanitizeOrgVaults, orgAccess, recordOrgGold, recordOrgStock,
   settleOrgVault, orgWithdrawQuote, orgTheftQuote, orgStockCount,
+  claimOrgRewardDebt, orgQuestHubId, refundOrgQuestReward,
+  reserveOrgQuestReward, settleOrgQuestReward,
 } from "../src/core/org-vault.ts";
+import {
+  NPC_LEVY_PERIOD_MIN, levyByHub, npcLevyDecision, npcLevyScenePlan,
+} from "../src/core/levy.ts";
 import { validateNpcMenus, menuAllowed } from "../src/core/npc-menus.ts";
 import { validateGameSave, repairGameSave } from "../src/core/save.ts";
 
@@ -184,4 +189,63 @@ test("메뉴 게이트와 세이브: 지정 창구만, 구버전·깨진 값 복
   const repaired = repairGameSave(broken);
   assert.ok(repaired);
   assert.equal(validateGameSave(repaired!.data).ok, true);
+});
+
+test("조직 의뢰 보상: 예약·부족 빚·포기 반환이 금고와 맞는다", () => {
+  const def = orgVaultByHub("nokrim")!;
+  const rec = emptyOrgVault(def, 0);
+  rec.gold = 30; rec.stock = { stolen_jade: 1 };
+  const quest = { originHubId: "nokrim", source: "sapa", giver: "nokrim_toll" };
+  assert.equal(orgQuestHubId(quest), "nokrim");
+  assert.equal(orgQuestHubId({ originHubId: "nokrim", source: "inn",
+    giver: "nokrim_inn" }), null);
+  const reserved = reserveOrgQuestReward(rec, { gold: 50,
+    items: [{ item: "stolen_jade", count: 2 }], gameMin: 10, title: "통행료 수금" });
+  assert.equal(reserved.reservedGold, 30);
+  assert.equal(reserved.shortfallGold, 20);
+  assert.equal(rec.gold, 0);
+  assert.equal(rec.stock.stolen_jade, undefined);
+  recordOrgGold(rec, "levy", 12, 20, "통행료");
+  const settled = settleOrgQuestReward(rec, { dueGold: 50,
+    reservedGold: reserved.reservedGold, missingItems: reserved.missingItems,
+    itemPrices: { stolen_jade: 25 }, gameMin: 30, title: "통행료 수금" });
+  assert.equal(settled.paidGold, 42);
+  assert.equal(settled.debtGold, 33); // 금화 부족 8 + 장물 1개 값 25
+  assert.equal(rec.rewardDebt, 33);
+  recordOrgGold(rec, "settlement", 40, 40, "일일 정산");
+  const claim = claimOrgRewardDebt(rec, 50);
+  assert.deepEqual(claim, { paidGold: 33, remainingDebt: 0 });
+  assert.equal(rec.totalQuestReward, 75);
+
+  const rec2 = emptyOrgVault(def, 0); rec2.gold = 80;
+  const r2 = reserveOrgQuestReward(rec2, { gold: 45, items: [],
+    gameMin: 0, title: "장부 회수" });
+  assert.equal(rec2.gold, 35);
+  refundOrgQuestReward(rec2, { reservedGold: r2.reservedGold,
+    reservedItems: r2.reservedItems, gameMin: 5, title: "장부 회수" });
+  assert.equal(rec2.gold, 80);
+  assert.ok(rec2.ledger.some((e) => e.kind === "quest_refund"));
+});
+
+test("표행·행상 징수: 낮 구간 계획과 전력·신용별 판정", () => {
+  const def = levyByHub("nokrim")!;
+  assert.equal(npcLevyScenePlan(def, 2 * 60, 7), null); // 새벽에는 안 온다
+  let plan = null, planMin = 0;
+  for (let gameMin = 8 * 60; gameMin < 8 * 60 + NPC_LEVY_PERIOD_MIN * 40; gameMin += 30) {
+    plan = npcLevyScenePlan(def, gameMin, 7);
+    if (plan) { planMin = gameMin; break; }
+  }
+  assert.ok(plan);
+  assert.deepEqual(npcLevyScenePlan(def, planMin, 7), plan);
+  const weak = npcLevyDecision(def, { kind: "merchant", label: "행상",
+    cargoGold: 150, escortPower: 8, credit: 20, faction: "neutral" });
+  assert.equal(weak.outcome, "paid");
+  assert.ok(weak.paidGold >= 8);
+  const exempt = npcLevyDecision(def, { kind: "caravan", label: "표행",
+    cargoGold: 500, escortPower: 50, credit: 60, faction: "sapa" });
+  assert.deepEqual([exempt.outcome, exempt.paidGold], ["exempt", 0]);
+  const strong = npcLevyDecision(def, { kind: "caravan", label: "표행",
+    cargoGold: 650, escortPower: 90, credit: 10, faction: "jeongpa" },
+    { orgPower: 44, seedKey: "strong" });
+  assert.ok(["refused_left", "standoff_paid", "negotiated"].includes(strong.outcome));
 });
