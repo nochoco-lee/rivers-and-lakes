@@ -43,7 +43,7 @@ const SHOP_KIND = [
   ["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["약방", "pharmacy"],
   ["포목점", "cloth"], ["잡화상", "shop"], ["미곡상", "shop"], ["떡집", "shop"],
   ["서점", "book"], ["전당포", "pawn"], ["대장간", "smithy"], ["비단상", "silk"],
-  ["주막", "inn"], ["여관", "inn"], ["상회", "shop"],
+  ["주막", "inn"], ["객잔", "inn"], ["상회", "shop"],
 ];
 const ORTHODOX_KIND = [
   ["서점", "book"], ["다루", "tea"], ["약방", "pharmacy"], ["포목점", "cloth"],
@@ -482,8 +482,8 @@ const luoyang = {
       ["garden_tea", "백모란다루 주인", "commoner", "tea_host", "모란원 보며 차 한 잔, 낙양의 풍류요."]]],
     ["낙양서점", "book", 63, 26, 9, 7, E, "garden", [
       ["garden_bookseller", "서점 주인", "commoner", "merchant", "모란 시집이 잘 팔리오."]]],
-    ["모란여관", "inn", 63, 54, 10, 7, E, "garden", [
-      ["garden_innkeeper", "모란여관 주인", "commoner", "innkeeper", "모란 구경 오셨소? 방이 있소."]]],
+    ["모란객잔", "inn", 63, 54, 10, 7, E, "garden", [
+      ["garden_innkeeper", "모란객잔 주인", "commoner", "innkeeper", "모란 구경 오셨소? 방이 있소."]]],
     ["역참", "station", 17, 82, 10, 7, W, "gate", [
       ["station", "역참지기", "commoner", "station_keeper", "역참이오. 말 빌리려면 성문 밖 표지로 가시오."]]],
     ["마방", "station", -17, 82, 10, 7, E, "gate", [
@@ -871,8 +871,8 @@ const xian = {
       ["east_bookseller", "동시서점 주인", "commoner", "merchant", "서역 여행기가 잘 팔리오."]]],
     ["동시포목점", "cloth", 88, -2, 9, 7, W, "east_market", [
       ["east_cloth", "동시포목점 주인", "commoner", "merchant", "천 구경하시오."]]],
-    ["동시여관", "inn", 63, 26, 10, 7, E, "east_market", [
-      ["east_innkeeper", "동시여관 주인", "commoner", "innkeeper", "동시 구경 오셨소? 방이 있소."]]],
+    ["동시객잔", "inn", 63, 26, 10, 7, E, "east_market", [
+      ["east_innkeeper", "동시객잔 주인", "commoner", "innkeeper", "동시 구경 오셨소? 방이 있소."]]],
     ["석류상회", "shop", 88, 26, 10, 7, W, "east_market", [
       ["pomegranate", "석류상회 주인", "commoner", "merchant", "석류며 건과일이며, 다 있소."]]],
     ["동시주루", "restaurant", 63, 54, 10, 7, E, "east_market", [
@@ -974,14 +974,14 @@ const suzhou = {
     border: [["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["다루", "tea"],
       ["약방", "pharmacy"], ["포목점", "cloth"], ["잡화상", "shop"], ["서점", "book"],
       ["전당포", "pawn"], ["대장간", "smithy"], ["비단상", "silk"], ["비단상", "silk"],
-      ["주막", "inn"], ["여관", "inn"], ["상회", "shop"]],
+      ["주막", "inn"], ["객잔", "inn"], ["상회", "shop"]],
     orthodox: [["서점", "book"], ["다루", "tea"], ["약방", "pharmacy"], ["포목점", "cloth"],
       ["상회", "shop"], ["전당포", "pawn"], ["무관", "martial"], ["서원", "book"],
       ["비단상", "silk"]],
     alley: [["기루", "gisaeng"], ["도박장", "gambling"], ["주막", "inn"], ["전당포", "pawn"],
       ["약방", "pharmacy"], ["객잔", "inn"], ["상회", "shop"], ["암시장", "blackmarket"]],
     garden: [["다루", "tea"], ["비단상", "silk"], ["서점", "book"], ["포목점", "cloth"],
-      ["상회", "shop"], ["여관", "inn"], ["다루", "tea"], ["비단상", "silk"]],
+      ["상회", "shop"], ["객잔", "inn"], ["다루", "tea"], ["비단상", "silk"]],
   },
   extraStalls: [[59, 6, 0x7ab5a8], [59, 18, 0xd9a44e], [71, 6, 0xc26a8a], [71, 18, 0x8a9a5a]],
   zones: [
@@ -1194,7 +1194,7 @@ const chengdu = {
     border: [["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["다루", "tea"],
       ["약방", "pharmacy"], ["포목점", "cloth"], ["잡화상", "shop"], ["서점", "book"],
       ["전당포", "pawn"], ["대장간", "smithy"], ["비단상", "silk"], ["다루", "tea"],
-      ["주막", "inn"], ["여관", "inn"], ["상회", "shop"]],
+      ["주막", "inn"], ["객잔", "inn"], ["상회", "shop"]],
     orthodox: [["서점", "book"], ["다루", "tea"], ["약방", "pharmacy"], ["포목점", "cloth"],
       ["상회", "shop"], ["전당포", "pawn"], ["무관", "martial"], ["서원", "book"],
       ["비단상", "silk"]],
@@ -1203,7 +1203,7 @@ const chengdu = {
       ["약방", "pharmacy"]],
     east_market: [["비단상", "silk"], ["비단상", "silk"], ["포목점", "cloth"],
       ["다루", "tea"], ["다루", "tea"], ["서점", "book"], ["상회", "shop"],
-      ["여관", "inn"], ["포목점", "cloth"]],
+      ["객잔", "inn"], ["포목점", "cloth"]],
   },
   zones: [
     { id: "gate", name: "남문·역참", kind: "gate", minX: -26, maxX: 26, minZ: 72, maxZ: 105,
@@ -1316,8 +1316,8 @@ const chengdu = {
       ["embroidery_artisan", "자수 장인", "commoner", "merchant", "촉 자수는 손이 백 번 가오. 무늬를 보시오."]]],
     ["금강서점", "book", 88, -2, 9, 7, W, "east_market", [
       ["east_bookseller", "금강서점 주인", "commoner", "merchant", "두보 시집이 잘 팔리오."]]],
-    ["금강여관", "inn", 63, 26, 10, 7, E, "east_market", [
-      ["east_innkeeper", "금강여관 주인", "commoner", "innkeeper", "금강 구경 오셨소? 방이 있소."]]],
+    ["금강객잔", "inn", 63, 26, 10, 7, E, "east_market", [
+      ["east_innkeeper", "금강객잔 주인", "commoner", "innkeeper", "금강 구경 오셨소? 방이 있소."]]],
     ["차상회", "shop", 88, 26, 10, 7, W, "east_market", [
       ["tea_merchant", "차상회 행수", "commoner", "merchant", "몽정차며 아미차며, 사천 차는 다 여기 있소."]]],
     ["금강주루", "restaurant", 63, 54, 10, 7, E, "east_market", [

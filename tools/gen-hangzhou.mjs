@@ -161,7 +161,7 @@ const SHOP_KIND = [
   ["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["약방", "pharmacy"],
   ["포목점", "cloth"], ["잡화상", "shop"], ["미곡상", "shop"], ["어물전", "shop"],
   ["떡집", "shop"], ["서점", "book"], ["전당포", "pawn"], ["대장간", "smithy"],
-  ["비단상", "silk"], ["주막", "inn"], ["여관", "inn"], ["상회", "shop"],
+  ["비단상", "silk"], ["주막", "inn"], ["객잔", "inn"], ["상회", "shop"],
 ];
 const ALLEY_KIND = [
   ["기루", "gisaeng"], ["도박장", "gambling"], ["주막", "inn"], ["전당포", "pawn"],

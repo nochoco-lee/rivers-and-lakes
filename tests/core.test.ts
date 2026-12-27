@@ -5597,38 +5597,57 @@ test("주이야기 1막 개봉 집결: 적소천은 흑련기루 앞, 목표 문
 });
 
 test("NPC 메뉴 게이트: 마차는 역참만, 직업별 메뉴가 세계관에 맞는다", async () => {
+  const { readFileSync } = await import("node:fs");
   const M = await import("../src/core/npc-menus.ts");
+  const data = JSON.parse(readFileSync(
+    new URL("../data/npc-menus.json", import.meta.url), "utf8"));
+  assert.deepEqual(M.validateNpcMenus(data), [], "npc-menus.json 검증");
+  const gates = data.gates;
+  const allowed = (id: string, npc: object) => M.menuAllowed(id, npc, gates);
   const ally = { id: "ally1", name: "무림맹 제자", job: "martial", role: "martial" };
-  assert.equal(M.menuAllowed("station_carriage", ally), false,
+  assert.equal(allowed("station_carriage", ally), false,
     "무림맹 제자에게 마차 메뉴 없음");
-  assert.equal(M.menuAllowed("station_horse", ally), false);
-  assert.equal(M.menuAllowed("station_carriage",
+  assert.equal(allowed("station_horse", ally), false);
+  assert.equal(allowed("station_carriage",
     { name: "역참지기", job: "station_keeper", role: "commoner" }), true);
-  assert.equal(M.menuAllowed("station_carriage",
+  assert.equal(allowed("station_carriage",
     { name: "낙타 마방 주인", job: "merchant", role: "commoner" }), true,
     "마방 주인도 마차 창구");
-  assert.equal(M.menuAllowed("treat",
+  assert.equal(allowed("treat",
     { name: "약방 주인", job: "pharmacist", role: "commoner" }), true);
-  assert.equal(M.menuAllowed("treat", ally), false);
-  assert.equal(M.menuAllowed("meal",
+  assert.equal(allowed("treat", ally), false);
+  assert.equal(allowed("meal",
     { name: "기녀", job: "gisaeng", role: "commoner" }), true);
-  assert.equal(M.menuAllowed("inn_room",
+  assert.equal(allowed("inn_room",
     { name: "기녀", job: "gisaeng", role: "commoner" }), false,
     "기루에서는 객실을 빌리지 않는다");
-  assert.equal(M.menuAllowed("duel", ally), true);
-  assert.equal(M.menuAllowed("duel",
+  assert.equal(allowed("duel", ally), true);
+  assert.equal(allowed("duel",
     { name: "주민", job: "resident", role: "commoner" }), false);
-  assert.equal(M.menuAllowed("sect_founding",
+  assert.equal(allowed("sect_founding",
     { name: "정보상", job: "informant", role: "sapa" }), false,
     "개파 신고는 정보상에게 하지 않는다");
-  assert.equal(M.menuAllowed("sect_founding",
+  assert.equal(allowed("sect_founding",
     { name: "관아 서리", job: "clerk", role: "commoner" }), true);
-  assert.equal(M.menuAllowed("없는메뉴", ally), false);
-  // 표 무결성: id 중복 없음, provider·근거 기록
-  const ids = M.MENU_GATES.map((g) => g.id);
-  assert.equal(new Set(ids).size, ids.length);
-  for (const g of M.MENU_GATES)
-    assert.ok(g.provider && g.note && g.label, `메뉴 행 ${g.id}`);
+  assert.equal(allowed("없는메뉴", ally), false);
+  // 대사·이름 전수 감사 (27번): 데이터 이름/대사에 현대어가 없어야 한다
+  const banned = ["연락처", "호텔", "카페", "레벨", "퀘스트", "아이템",
+    "스킬", "포인트", "미션", "전화", "버스", "택시", "아파트", "회사",
+    "학교", "병원", "경찰", "은행", "여관", "담당", "주문하시겠습니까"];
+  for (const f of ["hub-layouts", "worldmap", "sects", "quests", "items",
+                   "martial-arts", "npc-menus"]) {
+    const raw = JSON.parse(readFileSync(
+      new URL(`../data/${f}.json`, import.meta.url), "utf8"));
+    const walk = (x: unknown, key = ""): void => {
+      if (Array.isArray(x)) return x.forEach((v) => walk(v, key));
+      if (x && typeof x === "object")
+        return Object.entries(x).forEach(([k, v]) => walk(v, k));
+      if (typeof x === "string" && key !== "note")
+        for (const w of banned)
+          assert.ok(!x.includes(w), `${f}.json 현대어 "${w}": ${x.slice(0, 40)}`);
+    };
+    walk(raw);
+  }
 });
 
 test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전 일대와 서열 정합", async () => {
@@ -5648,7 +5667,7 @@ test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전
 
   assert.deepEqual(validateHubLayouts(data,
     worldmap.locations.map((l: { id: string }) => l.id)), []);
-  assert.equal(data.layouts.length, 18, "레이아웃 거점 18곳 (템플릿 폴백 6곳)");
+  assert.equal(data.layouts.length, 19, "레이아웃 거점 19곳 (템플릿 폴백 5곳)");
   const hq = hubLayoutById(data, "magyo_hq")!;
   assert.ok(hq, "마교 본산 레이아웃이 있어야 한다");
   assert.deepEqual(hq.bounds, { minX: -64, maxX: 64, minZ: -82, maxZ: 84 });
@@ -5694,7 +5713,7 @@ test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전
   for (const f of ["inn", "restaurant", "pharmacy", "smithy", "book", "cloth",
     "shop", "warehouse", "station", "house", "office"])
     assert.ok(facilities.has(f), `시설 ${f}`);
-  for (const sign of ["흑석객잔", "객전", "교내 식당", "교도 숙소", "천마전",
+  for (const sign of ["흑석객잔", "객전", "교도 식당", "교도 숙소", "천마전",
     "호법당", "천마장서각", "혈마당", "교율당"])
     assert.ok(open.some((e) => e.sign === sign), `간판 ${sign}`);
 
@@ -5706,7 +5725,7 @@ test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전
     "guard", "patrol", "martial", "clerk"])
     assert.ok(jobs.has(j), `직업 ${j}`);
   assert.ok(hq.npcs.some((n) => /지객/.test(n.name)), "지객(숙소·수련 창구)");
-  assert.ok(hq.npcs.some((n) => /식당 담당/.test(n.name)), "식당 담당(식사·숙소)");
+  assert.ok(hq.npcs.some((n) => /식당지기/.test(n.name)), "식당지기(식사·숙소)");
   assert.ok(hq.npcs.some((n) => /장서각/.test(n.name)), "장서각지기(열람)");
 
   // 서열 사다리·감독·연무장·순찰 지점이 코어 상수와 정확히 일치 (세이브 호환)
@@ -5753,4 +5772,63 @@ test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전
   assert.equal(sectAccessDecision({ ...accessBase, playerFaction: "magyo",
     isMember: true, tier: "core", hasPermit: false }).allowed, true,
     "소속 교도는 핵심까지 자유");
+});
+
+test("개방 분타 레이아웃: 낙양 길목·분타 마당·사당 안쪽과 지정 스승 정합", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f: string) => JSON.parse(readFileSync(
+    new URL(`../data/${f}`, import.meta.url), "utf8"));
+  const data = read("hub-layouts.json");
+  const worldmap = read("worldmap.json");
+  const arts = read("martial-arts.json").arts;
+  const { validateHubLayouts, hubLayoutById, isOpenBuilding, zoneAt } =
+    await import("../src/core/hub-layout.ts");
+  const { hubArrivalRadius, hubWorldPos } =
+    await import("../src/core/geography.ts");
+  const { zoneKindAccessTier, sectAccessDecision } =
+    await import("../src/core/sect-access.ts");
+
+  assert.deepEqual(validateHubLayouts(data,
+    worldmap.locations.map((l: { id: string }) => l.id)), []);
+  const hub = hubLayoutById(data, "gaebang")!;
+  assert.ok(hub, "개방 분타 레이아웃이 있어야 한다");
+  assert.deepEqual(hub.bounds, { minX: -56, maxX: 56, minZ: -66, maxZ: 66 });
+  assert.deepEqual(hub.travelPoint, { x: 0, z: 62 });
+  assert.deepEqual(hub.spawnPoints?.start, { x: 0, z: -4 },
+    "개방 출신 시작 자리(마당) 유지");
+  const loc = worldmap.locations.find((l: any) => l.id === "gaebang");
+  assert.deepEqual(loc.travelPoint, hub.travelPoint, "월드맵 역참 동기화");
+  assert.equal(hubArrivalRadius("gaebang"), 76);
+  // 낙양(118)과 도착 반경이 겹치지 않는다 (중심 거리 241m)
+  const a = hubWorldPos("gaebang")!, b = hubWorldPos("luoyang")!;
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >
+    hubArrivalRadius("gaebang") + hubArrivalRadius("luoyang"),
+    "개방-낙양 도착 반경 무겹침");
+  const tierAt = (x: number, z: number) =>
+    zoneKindAccessTier(zoneAt(hub, x, z)?.kind);
+  assert.equal(tierAt(0, 53), "public", "낙양 길목 공개");
+  assert.equal(tierAt(0, 26), "public", "분타 앞길 공개 (허락 창구)");
+  assert.equal(tierAt(0, -4), "guest", "분타 마당은 허락받은 손님까지");
+  assert.equal(tierAt(0, -34), "core", "사당 안쪽은 소속원만");
+  assert.ok(hub.npcs.filter((n) => n.job === "guard").length >= 3, "문지기");
+  const halls = hub.elements.filter((e) => e.kind === "hall");
+  assert.ok(halls.length >= 30 && halls.filter((e) => isOpenBuilding(e)).length >= 20,
+    `건물 ${halls.length}채`);
+  for (const sign of ["길목객잔", "객전", "제자 식당", "정보 교환소",
+                      "분타 사당", "정보각", "장서각"])
+    assert.ok(halls.some((e) => e.sign === sign), `간판 ${sign}`);
+  // 지정 스승 3인이 무공 데이터와 id·이름·구역 등급이 맞는다
+  for (const art of arts.filter((x: any) => x.sectId === "gaebang")) {
+    const t = hub.npcs.find((n) => n.id === art.teacherNpcId);
+    assert.ok(t && t.name === art.teacherName,
+      `${art.name} 지정 스승 ${art.teacherName} 스폰`);
+  }
+  const guest = sectAccessDecision({ playerFaction: "nangin",
+    hubFaction: "jeongpa", isMember: false, tier: "guest",
+    hasPermit: false, disguised: false, sectGrudge: 0 });
+  assert.equal(guest.requiredAction, "ask_gate", "외인은 문지기 허락 필요");
+  const member = sectAccessDecision({ playerFaction: "jeongpa",
+    hubFaction: "jeongpa", isMember: true, tier: "core",
+    hasPermit: false, disguised: false, sectGrudge: 0 });
+  assert.equal(member.allowed, true, "소속원은 사당 안쪽 자유");
 });

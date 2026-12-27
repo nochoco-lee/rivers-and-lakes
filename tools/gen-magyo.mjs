@@ -7,7 +7,7 @@
 //     산문 경계 지점, 산문 (0,20.5), 시작 스폰 (0,-19)
 // 그래서 기존 세이브의 서열·의뢰 상태와 NPC id가 그대로 이어진다.
 // 공간 구조: 흑석촌(산 아래 보급촌, 공개) → 천마로(산길·산문, 공개) →
-//   교내 마당(하위·중위 테라스 날개, 허락받은 손님까지: 객전·식당·숙소·
+//   교내 마당(하위·중위 테라스 날개, 허락받은 손님까지: 객전·교도 식당·숙소·
 //   약방·대장간·하위 서열) → 내문 → 천마전 일대(정상 테라스, 소속원만:
 //   서열전 연무장·천마전·장서각·당주/호법 거처). 구역 구분은 이름표가
 //   아니라 등롱·깃발 색(마을 따뜻한 주황 → 산길 붉은색 → 핵심 짙은 적색),
@@ -107,7 +107,7 @@ function buildMagyoHq() {
   owner("magyo_hq_innkeeper", "객잔 주인", -16, 58, 8, 0, "commoner", "innkeeper", V,
     "어서 오시오. 본산 산문까지는 천마로 한참이오. 정파 놈이면 여기서 돌아가시오.");
   npc("magyo_hq_waiter", "점소이", -13, 60, 0, "commoner", "waiter", V,
-    "주문하시겠습니까? 산 위 서열 소식도 들려드리지요.", { wanderRadius: 1.2 });
+    "무엇을 드시겠습니까? 산 위 서열 소식도 들려드리지요.", { wanderRadius: 1.2 });
   hall(16, 58, 10, 7, 3.6, 0, "흑석약방", "pharmacy", V);
   owner("magyo_hq_pharmacist", "약방 주인", 16, 58, 7, 0, "commoner", "pharmacist", V,
     "서열전에서 실려 내려오는 교도가 많아 약이 늘 부족하오.");
@@ -162,7 +162,7 @@ function buildMagyoHq() {
     "본산에 물건 대러 왔는데 산문 허락부터 받아야 한다더군.",
     { route: [[4, 72], [4, 64], [-24, 64], [-24, 72]], speed: 1.5 });
   npc("magyo_hq_porter", "짐꾼", 3, 60, 0, "commoner", "porter", V,
-    "산 위 식당까지 쌀을 져 나르는 길이오.",
+    "산 위 교도 식당까지 쌀을 져 나르는 길이오.",
     { route: [[3, 62], [3, 28], [10, 16], [10, 8], [24, 12], [34, 12]], speed: 1.6 });
 
   // ---------- 천마로 (산길·산문, 공개) ----------
@@ -191,8 +191,8 @@ function buildMagyoHq() {
   owner("magyo_hq_host", "지객 교도", -40, 12, 7, LOW_Y, "martial", "martial", O,
     "손님은 객전에서 쉬시오. 정상 테라스는 소속 교도만 오르오.");
   hall(-27, 12, 8, 6, 3.4, LOW_Y, null, null, O);
-  hall(32, 12, 11, 7, 4, LOW_Y, "교내 식당", "restaurant", O);
-  owner("magyo_hq_cook", "식당 담당", 32, 12, 7, LOW_Y, "commoner", "waiter", O,
+  hall(32, 12, 11, 7, 4, LOW_Y, "교도 식당", "restaurant", O);
+  owner("magyo_hq_cook", "교도 식당지기", 32, 12, 7, LOW_Y, "commoner", "waiter", O,
     "교도 식사는 여기서 하오. 손님도 허락이 있으면 드시오.");
   hall(45, 12, 10, 7, 3.8, LOW_Y, "교도 숙소", "house", O);
   hall(-40, -12, 11, 7, 3.8, MID_Y, "교내 약방", "pharmacy", O);
@@ -210,7 +210,7 @@ function buildMagyoHq() {
   owner("magyo_hq_yinpung_disciple", "음풍당 교도", 40, -1, 7, MID_Y, "martial",
     "martial", O, "당주님은 중간 테라스에서 바람 소리를 듣고 계시오.");
   hall(27, -12, 8, 6, 3.6, MID_Y, "보급창고", "warehouse", O);
-  owner("magyo_hq_supply", "보급 담당", 27, -12, 6, MID_Y, "commoner", "clerk", O,
+  owner("magyo_hq_supply", "보급지기", 27, -12, 6, MID_Y, "commoner", "clerk", O,
     "식량과 약재는 여기서 나눠 주오. 배급은 감독에게도 받을 수 있소.");
   hall(27, -1, 8, 6, 3.4, MID_Y, null, null, O);
   npc("magyo_hq_arena_disciple", "연무장 교도", 14, 7.5, LOW_Y, "martial", "martial", O,
@@ -241,7 +241,7 @@ function buildMagyoHq() {
     "비급은 소속과 지위가 서야 열람할 수 있소.");
   hall(-14, -50, 8, 6, 3.8, CORE_Y, "비급각", "warehouse", C);
   hall(14, -50, 8, 6, 3.8, CORE_Y, "첩보각", "office", C);
-  owner("magyo_hq_spy", "첩보 담당", 14, -50, 6, CORE_Y, "martial", "informant", C,
+  owner("magyo_hq_spy", "첩보 교도", 14, -50, 6, CORE_Y, "martial", "informant", C,
     "정파 순찰 동향은 값어치가 있지. 교도라면 싸게 알려주지.");
   hall(-45, -50, 8, 6, 3.4, CORE_Y, null, null, C);
   hall(45, -50, 8, 6, 3.4, CORE_Y, null, null, C);
@@ -252,7 +252,7 @@ function buildMagyoHq() {
   owner("magyo_hq_envoy_disciple", "사자당 교도", 30, -34, 7, CORE_Y, "martial",
     "martial", C, "좌사자님은 연무장 동쪽에서 서열을 지키고 계시오.");
   hall(0, -34, 12, 7, 4.2, CORE_Y, "교율당", "office", C);
-  owner("magyo_hq_discipline", "교율 담당", 0, -34, 7, CORE_Y, "martial", "martial", C,
+  owner("magyo_hq_discipline", "교율 교도", 0, -34, 7, CORE_Y, "martial", "martial", C,
     "서열 없이 마공을 훔쳐 배우면 교율이 가만두지 않소.");
   hall(-45, -34, 8, 6, 3.4, CORE_Y, null, null, C);
   hall(45, -34, 8, 6, 3.4, CORE_Y, null, null, C);
@@ -347,7 +347,7 @@ function buildMagyoHq() {
         desc: "흑석촌에서 산문으로 오르는 길. 누구나 오간다." },
       { id: "outer", name: "교내 마당", kind: "sect_outer",
         minX: -56, maxX: 56, minZ: -18, maxZ: 19,
-        desc: "객전·식당·숙소·하위 서열 테라스. 산문 허락을 받은 손님까지." },
+        desc: "객전·교도 식당·숙소·하위 서열 테라스. 산문 허락을 받은 손님까지." },
       { id: "path_south", name: "천마로", kind: "sect_path",
         minX: -64, maxX: 64, minZ: 19, maxZ: 38,
         desc: "산문 앞 길목. 누구나 오간다." },

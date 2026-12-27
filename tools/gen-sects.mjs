@@ -117,7 +117,7 @@ function buildSect(cfg) {
   owner("innkeeper", "객잔 주인", -16, 58, 8, 0, "commoner", "innkeeper", V,
     `어서 오시오. ${cfg.village}에서 ${cfg.short} 산문까지는 산길 한참이오.`);
   npc("waiter", "점소이", -13, 60, 0, "commoner", "waiter", V,
-    "주문하시겠습니까? 산 위 소식도 들려드리지요.", { wanderRadius: 1.2 });
+    "무엇을 드시겠습니까? 산 위 소식도 들려드리지요.", { wanderRadius: 1.2 });
   hall(16, 58, 10, 7, 3.6, 0, `${cfg.village} 약방`, "pharmacy", V);
   owner("pharmacist", "약방 주인", 16, 58, 7, 0, "commoner", "pharmacist", V,
     "산에서 다쳐 내려오는 제자들이 많아 약이 늘 부족하오.");
@@ -171,7 +171,7 @@ function buildSect(cfg) {
     `${cfg.name}에 구경 가려는데 산문 허락을 받아야 한다더군.`,
     { wanderRadius: 3 });
   npc("porter1", "짐꾼", 3, 60, 0, "commoner", "porter", V,
-    "산 위 식당까지 쌀을 져 나르는 길이오.",
+    "산 위 제자 식당까지 쌀을 져 나르는 길이오.",
     { route: [[3, 62], [3, 30], [3, 12], [3, -2], [3, 30]], speed: 1.6 });
 
   // ---------- 외곽·객전 (허락받은 손님까지) ----------
@@ -187,7 +187,7 @@ function buildSect(cfg) {
   owner("host", "지객 제자", -32, -24, 8, OUTER_Y, "martial", "martial", O,
     "손님은 객전에서 쉬시오. 핵심 구역은 본문 제자만 들어가오.");
   hall(32, -24, 11, 8, 4, OUTER_Y, "제자 식당", "restaurant", O);
-  owner("cook", "식당 담당", 32, -24, 8, OUTER_Y, "commoner", "waiter", O,
+  owner("cook", "제자 식당지기", 32, -24, 8, OUTER_Y, "commoner", "waiter", O,
     "제자 식사는 여기서 하오. 손님도 허락이 있으면 드시오.");
   hall(-32, -6, 12, 7, 3.8, OUTER_Y, "외문제자 숙소", "house", O);
   hall(32, -8, 10, 7, 3.8, OUTER_Y, "사문 약방", "pharmacy", O);
