@@ -1,16 +1,16 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612270157";
-import { M, S } from "./state.js?v=202612270157";
-import { alleyLight, camera, lanternLight, scene } from "./scene.js?v=202612270157";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612270157";
-import { makeNpc } from "./characters.js?v=202612270157";
-import { buildLocationScene } from "./hub-layout.js?v=202612270157";
-import { locationById } from "./map.js?v=202612270157";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612270157";
-import { updateHud } from "./ui.js?v=202612270157";
-import { makeTraceMarker } from "./systems.js?v=202612270157";
-import { spawnQuestEntities } from "./quests.js?v=202612270157";
+import { hubLayoutOf } from "./data.js?v=202612270404";
+import { M, S } from "./state.js?v=202612270404";
+import { alleyLight, camera, lanternLight, scene } from "./scene.js?v=202612270404";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear } from "./physics.js?v=202612270404";
+import { makeNpc } from "./characters.js?v=202612270404";
+import { buildLocationScene } from "./hub-layout.js?v=202612270404";
+import { locationById } from "./map.js?v=202612270404";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612270404";
+import { updateHud } from "./ui.js?v=202612270404";
+import { makeTraceMarker } from "./systems.js?v=202612270404";
+import { spawnQuestEntities } from "./quests.js?v=202612270404";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -19,7 +19,7 @@ export function disposeChunk(group) {
     if (o.geometry) o.geometry.dispose();
     if (o.material) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
+      for (const m of mats) { if (m.map && !(m.userData && m.userData.sharedMap)) m.map.dispose(); m.dispose(); } // 절차 텍스처는 공유라 버리지 않는다
     }
   });
   if (group.parent) group.parent.remove(group); else scene.remove(group);

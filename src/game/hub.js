@@ -1,36 +1,37 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270157";
-import { box, cyl, label, mat } from "./scene.js?v=202612270157";
-import { AssetManager } from "./assets.js?v=202612270157";
-import { addCollider, addPlatform } from "./physics.js?v=202612270157";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270157";
+import { M, S } from "./state.js?v=202612270404";
+import { box, cyl, label, mat } from "./scene.js?v=202612270404";
+import { texturedMat } from "./textures.js?v=202612270404";
+import { AssetManager } from "./assets.js?v=202612270404";
+import { addCollider, addPlatform } from "./physics.js?v=202612270404";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270404";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {
   S.tables = []; S.chest = null;
   // ---------- 월드 건설 ----------
   // 땅 (마당 + 길)
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), mat(0x7fae56));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), texturedMat("ground", 0x7fae56, 15, 15));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; M.chunkGroup.add(ground);
-  box(7, 0.06, 34, 0xcbb98a, 0, 0.03, 8).castShadow = false;       // 흙길
-  box(20, 0.06, 15, 0xb8a888, 0, 0.03, 1).castShadow = false;      // 객잔 마당
+  box(7, 0.06, 34, 0xcbb98a, 0, 0.03, 8, M.chunkGroup, "dirt").castShadow = false;       // 흙길
+  box(20, 0.06, 15, 0xb8a888, 0, 0.03, 1, M.chunkGroup, "dirt").castShadow = false;      // 객잔 마당
 
   // 객잔 건물: x -7..7, z -13..-3, 벽 높이 3.2, 지붕 윗면 3.6
   // 폴백 도형을 그룹에 모아두고 inn 에셋 로드 시 교체한다 (충돌/플랫폼은 유지).
   const WALL = 0xe8dcc0, ROOF = 0x4a4a55;
   const innGroup = new THREE.Group(); innGroup.userData.occluderGroup = true; M.chunkGroup.add(innGroup);
   const savedChunkInn = M.chunkGroup; M.chunkGroup = innGroup;
-  function wall(w, d, x, z) { box(w, 3.2, d, WALL, x, 1.6, z); addCollider(x, z, w, d, 3.2); }
+  function wall(w, d, x, z) { box(w, 3.2, d, WALL, x, 1.6, z, M.chunkGroup, "wall"); addCollider(x, z, w, d, 3.2); }
   wall(14.4, 0.4, 0, -13);                       // 뒷벽
   wall(0.4, 10.4, -7, -8); wall(0.4, 10.4, 7, -8); // 옆벽
   wall(5.6, 0.4, -4.4, -3); wall(5.6, 0.4, 4.4, -3); // 앞벽 (문 구멍 x -1.2..1.2)
-  box(2.4, 0.9, 0.4, WALL, 0, 2.75, -3);          // 문 위 인방
+  box(2.4, 0.9, 0.4, WALL, 0, 2.75, -3, M.chunkGroup, "wall");          // 문 위 인방
   for (const px of [-7, -2.4, 2.4, 7]) cyl(0.16, 0.16, 3.2, 0xa03a2a, px, 1.6, -2.7); // 기둥
   // 지붕: 경사면 2장 + 올라설 수 있는 평평한 윗면 플랫폼
-  const roofL = box(15.6, 0.25, 6.4, ROOF, 0, 3.95, -10.6); roofL.rotation.x = 0.24;
-  const roofR = box(15.6, 0.25, 6.4, ROOF, 0, 3.95, -5.4);  roofR.rotation.x = -0.24;
-  const ridge = box(15.6, 0.3, 1.2, 0x3a3a44, 0, 4.45, -8);    // 용마루
+  const roofL = box(15.6, 0.25, 6.4, ROOF, 0, 3.95, -10.6, M.chunkGroup, "roof"); roofL.rotation.x = 0.24;
+  const roofR = box(15.6, 0.25, 6.4, ROOF, 0, 3.95, -5.4, M.chunkGroup, "roof");  roofR.rotation.x = -0.24;
+  const ridge = box(15.6, 0.3, 1.2, 0x3a3a44, 0, 4.45, -8, M.chunkGroup, "roof");    // 용마루
   M.innRoof = [roofL, roofR, ridge]; // 실내 진입 시 반투명 처리
   M.chunkGroup = savedChunkInn;
   addPlatform(0, -8, 15.2, 10.8, 3.6);           // 지붕 윗면 (경공으로 착지 가능)
@@ -42,19 +43,19 @@ export function buildInnVillage() {
   }
 
   // 마당 담장 (낮은 벽, 경공 발판) + 대문
-  function fence(w, d, x, z) { box(w, 1.1, d, 0x9a8a72, x, 0.55, z); addCollider(x, z, w, d, 1.1); addPlatform(x, z, w, d, 1.1); }
+  function fence(w, d, x, z) { box(w, 1.1, d, 0x9a8a72, x, 0.55, z, M.chunkGroup, "wall"); addCollider(x, z, w, d, 1.1); addPlatform(x, z, w, d, 1.1); }
   fence(9, 0.35, -6.5, 7); fence(9, 0.35, 6.5, 7);
   fence(0.35, 14, -11, 0);
   fence(0.35, 8, 11, -3); fence(0.35, 4, 11, 5); // 동쪽 담장: z 1..3 틈 → 뒷골목
   box(0.35, 2.6, 0.35, WOOD, -2, 1.3, 7); box(0.35, 2.6, 0.35, WOOD, 2, 1.3, 7);
-  box(5.2, 0.3, 1.4, ROOF, 0, 2.75, 7); addPlatform(0, 7, 5.2, 1.4, 2.9); // 대문 지붕
+  box(5.2, 0.3, 1.4, ROOF, 0, 2.75, 7, M.chunkGroup, "roof"); addPlatform(0, 7, 5.2, 1.4, 2.9); // 대문 지붕
 
   // 대나무/나무
 
   // 탁자 (부술 수 있음)
   function makeTable(x, z) {
     const g = new THREE.Group(); g.position.set(x, 0, z); M.chunkGroup.add(g);
-    const top = box(1.5, 0.1, 1.0, WOOD, 0, 0.78, 0, g);
+    const top = box(1.5, 0.1, 1.0, WOOD, 0, 0.78, 0, g, "wood");
     for (const [lx, lz] of [[-0.6, -0.35], [0.6, -0.35], [-0.6, 0.35], [0.6, 0.35]])
       box(0.1, 0.75, 0.1, 0x5f3f24, lx, 0.38, lz, g);
     cyl(0.09, 0.11, 0.28, 0xd8d2c4, 0.3, 0.97, 0.1, g); // 술병
@@ -69,7 +70,7 @@ export function buildInnVillage() {
   // 보물상자 (절도 대상)
   {
     const g = new THREE.Group(); g.position.set(5.6, 0, -11.8); M.chunkGroup.add(g);
-    box(1.1, 0.6, 0.75, 0x8a5a28, 0, 0.3, 0, g);
+    box(1.1, 0.6, 0.75, 0x8a5a28, 0, 0.3, 0, g, "wood");
     const lid = box(1.15, 0.22, 0.8, 0xa06a30, 0, 0.7, 0, g);
     box(0.18, 0.3, 0.06, 0xd9b13d, 0, 0.55, 0.4, g);
     const lb = label("상자", "#ffd75e"); lb.position.set(0, 1.5, 0);
@@ -81,15 +82,15 @@ export function buildInnVillage() {
 
   M.denRoof = []; // 도박장 지붕 (실내 진입 시 반투명)
   // ---------- 뒷골목/도박장 (동쪽, x>12: 붉은 등, 순찰 개입 약함) ----------
-  box(13, 0.06, 20, 0x8a7a68, 17.5, 0.03, 1).castShadow = false; // 뒷골목 땅
+  box(13, 0.06, 20, 0x8a7a68, 17.5, 0.03, 1, M.chunkGroup, "dirt").castShadow = false; // 뒷골목 땅
   {
     // 도박장 건물: x 15..21, z 4..10, 문은 서쪽(x=15, z 6..8)
     const DW = 0x6a5548;
-    function dwall(w, d, x, z) { box(w, 3.0, d, DW, x, 1.5, z); addCollider(x, z, w, d, 3.0); }
+    function dwall(w, d, x, z) { box(w, 3.0, d, DW, x, 1.5, z, M.chunkGroup, "wall"); addCollider(x, z, w, d, 3.0); }
     dwall(6.4, 0.4, 18, 10); dwall(6.4, 0.4, 18, 4);
     dwall(0.4, 6.4, 21, 7);
     dwall(0.4, 2.2, 15, 5.1); dwall(0.4, 2.2, 15, 8.9); // 서쪽 벽 (문 틈 z 6.2..7.8)
-    const dr = box(7.2, 0.25, 7.2, 0x3d2f3a, 18, 3.35, 7); dr.rotation.z = 0.1; M.denRoof.push(dr);
+    const dr = box(7.2, 0.25, 7.2, 0x3d2f3a, 18, 3.35, 7, M.chunkGroup, "roof"); dr.rotation.z = 0.1; M.denRoof.push(dr);
     addPlatform(18, 7, 6.8, 6.8, 3.3);
     const dsign = label("도박장 賭博場", "#ff9a8a"); dsign.position.set(14.6, 2.7, 7); dsign.scale.set(3.0, 0.75, 1); M.chunkGroup.add(dsign);
     for (const [lx, lz] of [[14.2, 3.2], [14.2, 10.8], [13, -2]]) { // 붉은 등롱

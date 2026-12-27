@@ -1,11 +1,12 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612270157";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270157";
-import { AssetManager } from "./assets.js?v=202612270157";
-import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270157";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612270157";
-import { inferNpcJob } from "./rules.js?v=202612270157";
+import { M, S } from "./state.js?v=202612270404";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612270404";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612270404";
+import { AssetManager } from "./assets.js?v=202612270404";
+import { addCollider, addPlatform, addRamp } from "./physics.js?v=202612270404";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612270404";
+import { inferNpcJob } from "./rules.js?v=202612270404";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -16,8 +17,12 @@ export const SECT_PALETTE = { // 문파별 색감
   kunlun: [0xe8ecf0, 0x5a7a9a, 0x9ab8c8], kongtong: [0xd8c8a8, 0x7a6a4a, 0x6a7a4a],
   qingcheng: [0xcfe0c8, 0x4a7a5a, 0x3e7a44], diancang: [0xd8d0c0, 0x6a7a8a, 0x5a8a6a],
 };
-export function groundPlane(w, d, color, x = 0, z = 0, y = 0) {
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(color));
+// kind: 절차 텍스처 종류. 물 평면은 kind=null로 넘겨 단색을 유지한다.
+export function groundPlane(w, d, color, x = 0, z = 0, y = 0, kind = "ground") {
+  const material = kind
+    ? texturedMat(kind, color, w / TEXTURE_TILE_METERS[kind], d / TEXTURE_TILE_METERS[kind])
+    : mat(color);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
   g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true;
   M.chunkGroup.add(g); return g;
 }
@@ -27,11 +32,11 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, o
     return openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signText, opts);
   const g = new THREE.Group(); g.position.set(x, baseY, z); g.userData.occluderGroup = true; M.chunkGroup.add(g);
   const saved = M.chunkGroup; M.chunkGroup = g;
-  box(w, h, d, wallColor, 0, h / 2, 0);
+  box(w, h, d, wallColor, 0, h / 2, 0, M.chunkGroup, "wall");
   const slabD = d / 2 + 0.7;
-  const r1 = box(w + 0.8, 0.18, slabD, roofColor, 0, h + 0.42, -d / 4);
+  const r1 = box(w + 0.8, 0.18, slabD, roofColor, 0, h + 0.42, -d / 4, M.chunkGroup, "roof");
   r1.rotation.x = 0.42;
-  const r2 = box(w + 0.8, 0.18, slabD, roofColor, 0, h + 0.42, d / 4);
+  const r2 = box(w + 0.8, 0.18, slabD, roofColor, 0, h + 0.42, d / 4, M.chunkGroup, "roof");
   r2.rotation.x = -0.42;
   box(1.24, 2.02, 0.1, 0x54381f, 0, 1.01, d / 2 + 0.03); // 문틀
   box(1.1, 1.9, 0.12, 0x3a2a1c, 0, 0.95, d / 2 + 0.05); // 닫힌 문짝
@@ -96,17 +101,17 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     box(lw, lh, ld, color, lx, lh / 2, lz); colLocal(lx, lz, lw, ld, lh);
   };
   // 바닥 (실내임을 알 수 있게 흙바닥과 다른 색)
-  box(w - 0.1, 0.08, d - 0.1, 0xb09a78, 0, 0.04, 0);
+  box(w - 0.1, 0.08, d - 0.1, 0xb09a78, 0, 0.04, 0, M.chunkGroup, "wood"); // 실내 마루
   // 벽: 뒷벽·옆벽 통짜, 앞벽은 문 구멍 + 인방
   const t = 0.35, doorW = w >= 9 ? 2.2 : 1.8, doorH = Math.min(2.3, h - 0.5);
-  const wallSeg = (lw, ld, lx, lz) => { box(lw, h, ld, wallColor, lx, h / 2, lz); colLocal(lx, lz, lw, ld, h); };
+  const wallSeg = (lw, ld, lx, lz) => { box(lw, h, ld, wallColor, lx, h / 2, lz, M.chunkGroup, "wall"); colLocal(lx, lz, lw, ld, h); };
   wallSeg(w, t, 0, -d / 2 + t / 2);
   wallSeg(t, d, -w / 2 + t / 2, 0);
   wallSeg(t, d, w / 2 - t / 2, 0);
   const segW = (w - doorW) / 2;
   wallSeg(segW, t, -(doorW / 2 + segW / 2), d / 2 - t / 2);
   wallSeg(segW, t, doorW / 2 + segW / 2, d / 2 - t / 2);
-  box(doorW, h - doorH, t, wallColor, 0, doorH + (h - doorH) / 2, d / 2 - t / 2); // 인방
+  box(doorW, h - doorH, t, wallColor, 0, doorH + (h - doorH) / 2, d / 2 - t / 2, M.chunkGroup, "wall"); // 인방
   // 열린 문짝: 경첩을 축으로 바깥쪽으로 활짝 젖혀져 있다
   for (const side of [-1, 1]) {
     const hinge = new THREE.Group();
@@ -114,7 +119,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     hinge.rotation.y = side * 2.35;
     g.add(hinge);
     const hs = M.chunkGroup; M.chunkGroup = hinge;
-    box(doorW / 2, doorH, 0.09, 0x6a4a2e, -side * doorW / 4, doorH / 2, 0);
+    box(doorW / 2, doorH, 0.09, 0x6a4a2e, -side * doorW / 4, doorH / 2, 0, M.chunkGroup, "wood");
     box(doorW / 2 - 0.15, 0.5, 0.11, 0x54381f, -side * doorW / 4, doorH - 0.45, 0); // 문살
     M.chunkGroup = hs;
     cyl(0.13, 0.13, h, accent, side * (doorW / 2 + 0.18), h / 2, d / 2 + 0.22); // 문기둥
@@ -147,11 +152,11 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   }
   // 지붕 (실내 진입 시 반투명 처리 대상)
   const slabD = d / 2 + 0.85;
-  const r1 = box(w + 1.0, 0.18, slabD, roofColor, 0, h + 0.45, -d / 4);
+  const r1 = box(w + 1.0, 0.18, slabD, roofColor, 0, h + 0.45, -d / 4, M.chunkGroup, "roof");
   r1.rotation.x = 0.42;
-  const r2 = box(w + 1.0, 0.18, slabD, roofColor, 0, h + 0.45, d / 4);
+  const r2 = box(w + 1.0, 0.18, slabD, roofColor, 0, h + 0.45, d / 4, M.chunkGroup, "roof");
   r2.rotation.x = -0.42;
-  const ridge = box(w + 0.7, 0.22, 0.55, 0x3a3a44, 0, h + 0.88, 0);
+  const ridge = box(w + 0.7, 0.22, 0.55, 0x3a3a44, 0, h + 0.88, 0, M.chunkGroup, "roof");
   const swap = Math.abs(sin) === 1;
   addPlatform(x, z, swap ? d + 0.6 : w + 0.6, swap ? w + 0.6 : d + 0.6, baseY + h + 0.8);
   // ----- 내부 가구 (facility별) -----
@@ -334,7 +339,7 @@ export function buildMountainSect(loc, opts = {}) {
   building(0, -24.5, 11, 6, 4.2, 12.14, wallC, roofC, loc.name);
   building(-11, -20, 6, 5, 3.2, 12.14, wallC, roofC, opts.leftHall || "객당");
   building(11, -20, 6, 5, 3.2, 12.14, wallC, roofC, opts.rightHall || "장서각");
-  box(13, 0.1, 5, 0xcbb98a, 0, 12.2, -17.5).castShadow = false; // 연무장
+  box(13, 0.1, 5, 0xcbb98a, 0, 12.2, -17.5, M.chunkGroup, "dirt").castShadow = false; // 연무장
   if (opts.arena) { // 마교 서열전 연무장
     const ring = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24),
       new THREE.MeshBasicMaterial({ color: 0xd94f3d, transparent: true, opacity: 0.35 }));
@@ -357,8 +362,8 @@ export function buildMountainSect(loc, opts = {}) {
 }
 export function buildCity(loc) {
   groundPlane(90, 90, 0x86a85e);
-  box(8, 0.06, 52, 0xcbb98a, 0, 0.03, 2).castShadow = false; // 큰길
-  box(40, 0.06, 7, 0xc4b088, 0, 0.03, -8).castShadow = false; // 시전 거리
+  box(8, 0.06, 52, 0xcbb98a, 0, 0.03, 2, M.chunkGroup, "dirt").castShadow = false; // 큰길
+  box(40, 0.06, 7, 0xc4b088, 0, 0.03, -8, M.chunkGroup, "dirt").castShadow = false; // 시전 거리
   // 성벽 + 남문
   const wallC = 0x9a8a76;
   box(50, 4.5, 1.2, wallC, 0, 2.25, -22); addCollider(0, -22, 50, 1.2, 4.5); addPlatform(0, -22, 50, 1.2, 4.5);
@@ -382,7 +387,7 @@ export function buildCity(loc) {
     const awn = box(2.8, 0.1, 1.9, 0xb05a3a, x, 2.0, z); awn.rotation.x = 0.18;
   }
   if (loc.id === "hangzhou" || loc.id === "suzhou") { // 운하
-    groundPlane(7, 60, 0x4a7a9a, 21, 0, 0.04);
+    groundPlane(7, 60, 0x4a7a9a, 21, 0, 0.04, null); // 운하 물
     box(7, 0.3, 2.4, 0xb8a888, 21, 0.55, -2); addPlatform(21, -2, 7, 2.4, 0.7);
     box(3.2, 0.7, 1.4, 0x7a5230, 21, 0.35, 8); // 배
     cyl(0.06, 0.06, 3.2, 0x5f4630, 21, 2.0, 8);
@@ -395,7 +400,7 @@ export function buildCity(loc) {
 }
 export function buildAlleyCity(loc) { // 흑도 뒷골목
   groundPlane(80, 60, 0x6a6258);
-  box(56, 0.06, 7, 0x8a7a68, 0, 0.03, 0).castShadow = false;
+  box(56, 0.06, 7, 0x8a7a68, 0, 0.03, 0, M.chunkGroup, "dirt").castShadow = false;
   const signs = ["도박장", "기루", "암시장", "전당포", "주루", "약방"];
   let si = 0;
   for (const bz of [-9, 9]) for (const bx of [-16, -6, 4, 14]) {
@@ -411,7 +416,7 @@ export function buildAlleyCity(loc) { // 흑도 뒷골목
 }
 export function buildDock(loc) { // 수로채 나루터
   groundPlane(50, 70, 0x7a9a5e, -12, 0);
-  groundPlane(44, 80, 0x3e6a8a, 24, 0, 0.03); // 강
+  groundPlane(44, 80, 0x3e6a8a, 24, 0, 0.03, null); // 강
   box(18, 0.35, 4.5, 0x9a7a52, 6, 0.35, 0); addPlatform(6, 0, 18, 4.5, 0.53); // 부두
   box(14, 0.35, 3.5, 0x9a7a52, 4, 0.35, 10); addPlatform(4, 10, 14, 3.5, 0.53);
   for (const [x, z, ry] of [[16, -6, 0.4], [19, 7, -0.3], [14, 14, 0.9]]) { // 배
@@ -464,7 +469,7 @@ export function buildStockade(loc) { // 녹림 산채
 }
 export function buildBeggarHq(loc) { // 개방 분타: 허물어진 사당과 움막
   groundPlane(80, 70, 0x8a9a62);
-  box(30, 0.06, 26, 0xb8a888, 0, 0.03, -2).castShadow = false;
+  box(30, 0.06, 26, 0xb8a888, 0, 0.03, -2, M.chunkGroup, "dirt").castShadow = false;
   building(0, -14, 12, 7, 4.2, 0, 0xb8a890, 0x6a6258, "개방 분타");
   const broken = box(6, 0.2, 5, 0x6a6258, 8, 4.6, -14); broken.rotation.z = 0.35; // 무너진 지붕
   for (const [x, z] of [[-13, -4], [13, -4], [-13, 8], [13, 8]]) { // 움막
@@ -498,7 +503,7 @@ export function buildJungle(loc) { // 남만 밀림
       new THREE.MeshBasicMaterial({ color: 0x7ad64a, transparent: true, opacity: 0.55 }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.06, z); M.chunkGroup.add(pool);
   }
-  box(5, 0.06, 44, 0x8a7a5a, 0, 0.03, 6).castShadow = false;
+  box(5, 0.06, 44, 0x8a7a5a, 0, 0.03, 6, M.chunkGroup, "dirt").castShadow = false;
   signpostAt(loc.travelPoint.x + 3, loc.travelPoint.z, 0);
   spawnLocNpcs(loc, [[-4, -6, 0], [5, -10, 0], [0, 14, 0]]);
   S.bounds = { minX: -28, maxX: 28, minZ: -28, maxZ: 28 };
@@ -529,7 +534,7 @@ export function buildIcePalace(loc) { // 북해빙궁
     addCollider(x, z, 1.6 * s, 1.6 * s, 4.2 * s);
   }
   pineAt(-14, 2, 0, true); pineAt(15, -2, 0, true); pineAt(-18, 16, 0, true); pineAt(11, 20, 0, true);
-  box(6, 0.06, 40, 0xd4e4ee, 0, 0.03, 6).castShadow = false;
+  box(6, 0.06, 40, 0xd4e4ee, 0, 0.03, 6, M.chunkGroup, "dirt").castShadow = false;
   signpostAt(loc.travelPoint.x + 3, loc.travelPoint.z, 0);
   spawnLocNpcs(loc, [[0, -11, 0], [-6, -6, 0], [4, 14, 0]]);
   S.bounds = { minX: -28, maxX: 28, minZ: -28, maxZ: 28 };

@@ -1,18 +1,19 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612270157";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612270157";
-import { M, S, checkTitleChange } from "./state.js?v=202612270157";
-import { box, cyl, label, mat, scene } from "./scene.js?v=202612270157";
-import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612270157";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270157";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612270157";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612270157";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612270157";
-import { toast, updateHud } from "./ui.js?v=202612270157";
-import { addLedger } from "./systems.js?v=202612270157";
-import { showMenu } from "./actions.js?v=202612270157";
-import { spawnQuestEntities } from "./quests.js?v=202612270157";
+import { clampStanding } from "./rules.js?v=202612270404";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612270404";
+import { M, S, checkTitleChange } from "./state.js?v=202612270404";
+import { box, cyl, label, mat, scene } from "./scene.js?v=202612270404";
+import { texturedMat } from "./textures.js?v=202612270404";
+import { addCollider, colliders, platforms, ramps } from "./physics.js?v=202612270404";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612270404";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612270404";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612270404";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612270404";
+import { toast, updateHud } from "./ui.js?v=202612270404";
+import { addLedger } from "./systems.js?v=202612270404";
+import { showMenu } from "./actions.js?v=202612270404";
+import { spawnQuestEntities } from "./quests.js?v=202612270404";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -52,7 +53,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
   const platBefore = platforms.length;
   // 로컬 좌표: 월드 좌표에서 원점(worldX0/worldZ0)을 뺀 값. 플레이어 로컬 pos와 일치.
   const lx = centerWorldX - originX, lz = centerWorldZ - originZ;
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(CHUNK + 0.4, CHUNK + 0.4), mat(pal.ground));
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(CHUNK + 0.4, CHUNK + 0.4),
+    texturedMat("ground", pal.ground, (CHUNK + 0.4) / 6, (CHUNK + 0.4) / 6));
   g.rotation.x = -Math.PI / 2; g.position.set(lx, gy, lz); g.receiveShadow = true; group.add(g);
   const rand = hashRand(cx, cz, 7);
   // 거점 프리뷰가 서는 자리(반경 40m)에는 소품을 심지 않는다 (건물 안에 나무/바위가 박히지 않게)
@@ -69,7 +71,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
     const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
     if (distToSeg(centerWorldX, centerWorldZ, a.x, a.z, b.x, b.z) < CHUNK * 0.72) {
       const ang = Math.atan2(b.x - a.x, b.z - a.z);
-      const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, gy + 0.035, lz);
+      const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, gy + 0.035, lz, M.chunkGroup, "dirt");
       road.rotation.y = ang; road.castShadow = false;
       break;
     }
@@ -210,15 +212,15 @@ export function updateWildChunks() { // 플레이어 주변 청크만 로드, �
 // 도착 반경(30m)에서 갑자기 거점 씬이 나타나지 않도록, HUB_PREVIEW_RADIUS(190m)
 // 이내에 들어오면 거점 주요 건물을 야외 월드의 실제 위치·방향에 실루엣으로 세운다.
 // 안개(fog far 260) 속에서 서서히 드러나고, 도착하면 접근 오프셋 그대로 스폰해 이어진다.
-export function previewBox(g, w, h, d, c, x, y, z) {
-  const m = box(w, h, d, c, x, y, z, g); m.castShadow = false; return m;
+export function previewBox(g, w, h, d, c, x, y, z, kind = null) {
+  const m = box(w, h, d, c, x, y, z, g, kind); m.castShadow = false; return m;
 }
 export function previewBuilding(g, x, z, w, d, h, baseY, wallC, roofC) {
-  previewBox(g, w, h, d, wallC, x, baseY + h / 2, z);
+  previewBox(g, w, h, d, wallC, x, baseY + h / 2, z, "wall");
   const slabD = d / 2 + 0.7;
-  const r1 = previewBox(g, w + 0.8, 0.18, slabD, roofC, x, baseY + h + 0.42, z - d / 4);
+  const r1 = previewBox(g, w + 0.8, 0.18, slabD, roofC, x, baseY + h + 0.42, z - d / 4, "roof");
   r1.rotation.x = 0.42;
-  const r2 = previewBox(g, w + 0.8, 0.18, slabD, roofC, x, baseY + h + 0.42, z + d / 4);
+  const r2 = previewBox(g, w + 0.8, 0.18, slabD, roofC, x, baseY + h + 0.42, z + d / 4, "roof");
   r2.rotation.x = -0.42;
 }
 export function previewTree(g, x, z, baseY, leafC, s = 1) {
@@ -241,11 +243,11 @@ export function buildHubPreview(loc) {
     const b = layout.bounds;
     const radius = Math.max(Math.abs(b.minX), b.maxX, Math.abs(b.minZ), b.maxZ) + 6;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 32),
-      mat(layout.ground.color));
+      texturedMat("ground", layout.ground.color, radius / 3, radius / 3));
     disc.rotation.x = -Math.PI / 2; disc.position.y = -0.04; g.add(disc);
     for (const road of layout.roads || []) {
       const m = previewBox(g, road.w, 0.06, road.d, road.color ?? 0xcbb98a,
-        road.x, 0.02, road.z);
+        road.x, 0.02, road.z, "dirt");
       if (road.rotationY) m.rotation.y = road.rotationY;
     }
     for (const el of layout.elements) {
@@ -259,7 +261,8 @@ export function buildHubPreview(loc) {
           el.wallColor ?? 0xe8dcc0, el.roofColor ?? 0x4a4a55);
       } else if (el.kind === "wall" || el.kind === "fence") {
         const m = previewBox(g, el.w || 10, el.h || 4.5, el.d || 1.2,
-          el.color ?? 0x9a8a76, el.x, baseY + (el.h || 4.5) / 2, el.z);
+          el.color ?? 0x9a8a76, el.x, baseY + (el.h || 4.5) / 2, el.z,
+          el.kind === "wall" ? "stone" : "wall");
         if (el.rotationY) m.rotation.y = el.rotationY;
       } else if (el.kind === "gate") {
         previewBox(g, 0.5, 4.2, 0.5, el.color ?? 0xa03a2a, el.x - 2.6, 2.1, el.z);
@@ -275,7 +278,7 @@ export function buildHubPreview(loc) {
       } else if (el.kind === "terrace") {
         previewBox(g, el.w || 34, el.h || 3, el.d || 6, el.color ?? 0x8a8a90,
           el.x, (el.h || 3) / 2, el.z);
-        previewBox(g, el.w || 34, 0.18, el.d || 6, 0x7fae56, el.x, (el.h || 3) + 0.05, el.z);
+        previewBox(g, el.w || 34, 0.18, el.d || 6, 0x7fae56, el.x, (el.h || 3) + 0.05, el.z, "ground");
       } else if (el.kind === "peak") {
         previewPeak(g, el.x, el.z, el.scale || 8, el.color ?? 0x8a8a90);
       } else if (el.kind === "stall" && layout.elements.length <= 160) {
@@ -300,7 +303,7 @@ export function buildHubPreview(loc) {
   const groundC = { inn: 0x7fae56, mountain_sect: 0x6f9a52, magyo_fortress: 0x5e6a58,
     city: 0x86a85e, alley_city: 0x6a6258, dock: 0x7a9a5e, bandit_stockade: 0x6f9a52,
     beggar_hq: 0x8a9a62, jungle: 0x3e6a3a, ice_palace: 0xe8f0f4 }[loc.template] || 0x7fae56;
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(36, 28), mat(groundC));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(36, 28), texturedMat("ground", groundC, 12, 12));
   disc.rotation.x = -Math.PI / 2; disc.position.y = -0.04; g.add(disc);
   let labelY = 15;
   switch (loc.template) {

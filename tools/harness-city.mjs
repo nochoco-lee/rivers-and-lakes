@@ -139,6 +139,34 @@ check("항주 10배 로딩: bounds 280x275 / NPC 110+ / 열린 건물 75+ / 퀘�
     `colliders=${colliders.length} surroundChunks=${surroundInfo.chunks}`);
 });
 
+check("절차 텍스처(B1): 기와·벽·지면·흙길·돌·나무 적용, 공유 텍스처/가림 안전", () => {
+  const kinds = {};
+  let shared = 0, textured = 0;
+  M.chunkGroup.traverse((o) => {
+    const m = o.material;
+    if (m && m.userData && m.userData.textureKind) {
+      kinds[m.userData.textureKind] = (kinds[m.userData.textureKind] || 0) + 1;
+      textured++;
+      if (m.userData.sharedMap && m.map) shared++;
+      assert.ok(m.map.repeat.x > 0 && m.map.repeat.y > 0, "반복 수 양수");
+    }
+  });
+  for (const k of ["roof", "wall", "ground", "dirt", "stone", "wood"])
+    assert.ok(kinds[k] > 0, `텍스처 종류 ${k} 적용됨 (${JSON.stringify(kinds)})`);
+  assert.equal(shared, textured, "절차 텍스처는 전부 공유 표시 (dispose 보호)");
+  // 같은 종류·반복이면 텍스처 객체를 공유하고, 재질은 메시마다 달라
+  // 가림 반투명이 다른 건물로 번지지 않는다.
+  const roofs = [];
+  M.chunkGroup.traverse((o) => {
+    if (o.material && o.material.userData && o.material.userData.textureKind === "roof")
+      roofs.push(o);
+  });
+  assert.ok(roofs.length > 10, `기와 지붕 ${roofs.length}개`);
+  assert.ok(new Set(roofs.map((o) => o.material)).size === roofs.length,
+    "재질은 메시별 (가림 반투명 격리)");
+  console.log(`    textured=${textured} kinds=${JSON.stringify(kinds)}`);
+});
+
 check("구역 분리: 관아 거리/홍등가/시전/운하/골목/성문 판정과 규칙", () => {
   assert.equal(zoneKindAt(0, -96), "orthodox");
   assert.equal(zoneKindAt(-97, 18), "alley");
