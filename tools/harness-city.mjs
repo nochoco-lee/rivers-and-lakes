@@ -29,7 +29,11 @@ class El {
   get innerHTML() { return this._html || ""; }
   appendChild(c) { this.children.push(c); c.parent = this; return c; }
   addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); }
-  click() { const e = { preventDefault() {}, target: this };
+  dispatch(type) { const e = { preventDefault() {}, target: this, detail: 1 };
+    for (const fn of this._listeners[type] || []) fn(e);
+    const handler = this[`on${type}`];
+    if (handler) handler(e); }
+  click() { const e = { preventDefault() {}, target: this, detail: 1 };
     for (const fn of this._listeners.click || []) fn(e);
     if (this.onclick) this.onclick(e); }
   getContext() {
@@ -200,6 +204,7 @@ const armedMod = await import(`../src/game/armed.js${q}`);
 const coreArmed = await import("../src/core/armed.ts");
 const storyMod = await import(`../src/game/story.js${q}`);
 const coreStory = await import("../src/core/story.ts");
+const coreRoad = await import("../src/core/road-events.ts");
 const actionsMod = await import(`../src/game/actions.js${q}`);
 
 let passed = 0;
@@ -216,6 +221,7 @@ function clickMenuOption(substr) {
   const btn = box.children.find((b) => b.textContent.includes(substr)) ||
     (closeBtn && closeBtn.textContent.includes(substr) ? closeBtn : null);
   assert.ok(btn, `메뉴 옵션 없음: ${substr} (있는 것: ${box.children.map((b) => b.textContent).join(" | ")} / 취소: ${closeBtn?.textContent})`);
+  btn.dispatch("pointerdown"); // 메뉴가 열린 뒤의 새 눌림 (고스트 클릭 방지)
   btn.click();
 }
 function talkTo(id, optionSubstr) {
@@ -1283,7 +1289,8 @@ check("길 위 표행: 시야 안에서 계속 이동하고, 시야 밖에서도
 check("녹림 도망→산채 드러남: 쫓아가면 산채가 나타나고 채주가 합류한다", () => {
   const w = S.wilderness;
   assert.ok(w, "야외 상태 유지");
-  S.roadEvents = S.roadEvents.filter((e) => e.kind !== "bandits");
+  S.roadEvents = []; // 표행 도착 보상 등 외부 상태와 분리해 판단만 본다
+  S.player.credit = 0; S.player.standing = 0;
   const ev = roadMod.createRoadEvent("bandits", {
     worldX: w.worldX + 20, worldZ: w.worldZ, heading: 0,
   });
@@ -1359,7 +1366,8 @@ check("NPC 행동: 코어/게임 결정 패리티 + 녹림은 상대가 약하�
   // 상황 의존성: 한 명 쓰러져도 플레이어가 약하면 녹림은 도망가지 않는다
   const w = S.wilderness;
   assert.ok(w, "야외 상태 유지");
-  S.roadEvents = S.roadEvents.filter((e) => e.kind !== "bandits");
+  S.roadEvents = []; // 표행 도착 보상 등 외부 상태와 분리해 판단만 본다
+  S.player.credit = 0; S.player.standing = 0;
   const ev = roadMod.createRoadEvent("bandits", {
     worldX: w.worldX + 18, worldZ: w.worldZ, heading: 0,
   });
@@ -1367,7 +1375,8 @@ check("NPC 행동: 코어/게임 결정 패리티 + 녹림은 상대가 약하�
   ev.state = "fighting";
   ev.members[0].down = true;
   const hp0 = S.player.hp;
-  S.player.hp = 18; // 약해진 플레이어
+  S.player.hp = 5; // 약해진 플레이어 (폴백 데이터에서도 확실히 약하게)
+  S.player.attackBonus = 0; S.player.weaponBuffUntil = 0;
   for (let i = 0; i < 90; i++) step(1 / 30);
   assert.notEqual(ev.state, "fleeing",
     `약한 상대 앞에서는 도망가지 않음 state=${ev.state} behavior=${ev.behaviorAction}`);
@@ -2672,7 +2681,7 @@ check("마교 콘텐츠: 서열전 사다리·하극상·교내 의뢰·배급·
 });
 
 
-check("범죄·현상금: 전리품 드롭/줍기/협박/기물파손/무단침입, 게시→추격자→변제/자수·세이브", () => {
+check("범죄·현상금: 전리품 드롭/줍기/기물파손/무단침입, 게시→추격자→변제/자수·세이브", () => {
   // 코어/게임 패리티
   assert.deepEqual(crimeMod.CRIME_DEFS, coreCrime.CRIME_DEFS);
   const bq = coreCrime.emptyBounty();
@@ -2716,8 +2725,8 @@ check("범죄·현상금: 전리품 드롭/줍기/협박/기물파손/무단침�
     tryInteract();
     const menuLabels = elements.get("menuBtns").children
       .map((b) => b.textContent).join(" | ");
-    assert.ok(!/소매치기|진열품 훔치기/.test(menuLabels),
-      `훔치기 메뉴 없음: ${menuLabels}`);
+    assert.ok(!/소매치기|진열품 훔치기|협박해/.test(menuLabels),
+      `범죄 메뉴 동사 없음: ${menuLabels}`);
     assert.ok(elements.get("menuCloseBtn").textContent.includes("취소"),
       "고정 취소 버튼이 목록 밖에 있다");
     clickMenuOption("취소하고 나가기");
@@ -2740,16 +2749,8 @@ check("범죄·현상금: 전리품 드롭/줍기/협박/기물파손/무단침�
     merchant.downed = false; merchant.hp = merchant.maxHp;
     merchant.mesh.group.rotation.z = 0;
 
-    // 협박·강탈: 겁 많은 약한 상인은 굴복해 돈을 낸다
-    const victim = S.npcs.find((n) => n.job === "merchant" && n !== merchant && n.active);
-    victim.personality = { ...behaviorMod.personalityFor(victim.id, "merchant"),
-      bravery: 0.05, timidity: 0.95, greed: 0.9, honor: 0.05, caution: 0.8 };
-    victim.maxHp = 40; victim.hp = 40; victim.dmg = 2;
-    p.standing = -40;
-    p.pos.set(victim.pos.x + 1.2, 0, victim.pos.z);
-    const gold1 = p.gold;
-    assert.equal(crimeMod.attemptExtortion(victim), true, "협박 굴복");
-    assert.ok(p.gold > gold1, "강탈한 금화");
+    // 협박 메뉴 동사는 제거됐다: 실제 행동(공격·전리품)만 범죄가 된다
+    assert.equal(crimeMod.attemptExtortion, undefined, "협박 실행 함수 없음");
 
     // 기물파손: 이름 붙은 건물 앞에서 공격
     const building = S.openBuildings.find((b) => b.facility === "shop") ||
@@ -2771,7 +2772,7 @@ check("범죄·현상금: 전리품 드롭/줍기/협박/기물파손/무단침�
   // 현상금 게시: 범죄 누적 → 게시문 + 추격자 일정
   const b = crimeMod.bountyState();
   crimeMod.addCrimeToBounty(b, "ASSAULT", { faction: "nangin", gameMin: S.gameMin });
-  crimeMod.addCrimeToBounty(b, "EXTORTION", { faction: "nangin", gameMin: S.gameMin });
+  crimeMod.addCrimeToBounty(b, "THEFT", { faction: "nangin", gameMin: S.gameMin });
   assert.ok(crimeMod.bountyTier(b.amount) >= 1, `게시 단계 ${crimeMod.bountyTier(b.amount)}`);
   assert.ok(b.hunterDueGameMin !== null);
   assert.match(crimeMod.bountyPosterLine(b), /냥/);
@@ -3484,6 +3485,178 @@ check("주이야기 1막 「청운패」: 인물 3명·분기·전투·처분·�
   assert.equal(storyMod.storyState().stage, 6, "이야기 복원");
   assert.equal(S.lootDrops.length, 1, "전리품 복원");
   p.armed = true; // 이후 체크 전제
+});
+
+check("메뉴 고스트 클릭: 상호작용 탭이 비무 신청까지 누르지 않는다", () => {
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.duel = null;
+  const p = S.player;
+  p.hp = 200; p.maxHp = 200; p.downed = false; p.armed = true;
+  const target = S.npcs.find((n) => n.active && !n.dead && !n.downed &&
+    n.role === "martial" && !n.roadEventId && !n.storyCharId);
+  assert.ok(target, "비무 상대");
+  for (const m of S.npcs)
+    if (m !== target && m.active && m.pos.distanceTo(target.pos) < 4) m.pos.x += 25;
+  p.pos.set(target.pos.x + 1.2, target.pos.y, target.pos.z);
+  tryInteract();
+  assert.equal(S.menuOpen, true, "메뉴 열림");
+  const duelBtn = elements.get("menuBtns").children
+    .find((b) => b.textContent.includes("비무"));
+  assert.ok(duelBtn, `비무 항목: ${elements.get("menuBtns").children.map((b) => b.textContent).join(" | ")}`);
+  duelBtn.click(); // 같은 탭의 고스트 클릭: 버튼에서 눌림이 시작된 적 없다
+  assert.equal(S.duel, null, "고스트 클릭으로 비무가 시작되지 않는다");
+  assert.equal(S.menuOpen, true, "메뉴는 그대로 열려 있다");
+  const closeBtn = elements.get("menuCloseBtn");
+  closeBtn.click();
+  assert.equal(S.menuOpen, true, "취소도 고스트 클릭으로는 닫히지 않는다");
+  clickMenuOption("취소하고 나가기"); // 새 눌림이면 정상 동작
+  assert.equal(S.menuOpen, false, "새 눌림으로 취소");
+});
+
+check("주이야기 2막 「맹주령 공개」: 조건·단서·대결·결단·세이브", () => {
+  assert.deepEqual(storyMod.STORY_ACT2_ROUTES, coreStory.STORY_ACT2_ROUTES);
+  const p = S.player;
+  p.gold = 600; p.hp = 300; p.maxHp = 300; p.downed = false;
+  p.standing = 10; p.credit = 30; // 1막 정파식 완료 상태가 이어져 있다
+  assert.equal(storyMod.storyState().act2Stage, 0);
+  const talkStory = (npcId, option) => {
+    const n = npc(npcId);
+    assert.ok(n, `2막 인물 ${npcId}`);
+    for (const m of S.npcs)
+      if (m !== n && m.active && m.pos.distanceTo(n.pos) < 4) m.pos.x += 25;
+    p.pos.set(n.pos.x + 1.2, n.pos.y, n.pos.z);
+    tryInteract();
+    clickMenuOption(option);
+  };
+  loadLocation("inn_village", "travel");
+  talkStory("story_seol_yeonhwa", "조건을 확인한다"); // 평판 10 < 20
+  assert.equal(storyMod.storyState().act2Stage, 0, "조건 미달이면 시작 안 됨");
+  p.standing = 25;
+  talkStory("story_seol_yeonhwa", "시작한다");
+  clickMenuOption("2막을 시작한다");
+  assert.equal(storyMod.storyState().act2Stage, 1);
+  assert.match(storyMod.storyHudLine(), /2막 「맹주령 공개」/);
+  loadLocation("luoyang", "travel");
+  talkStory("story_gu_mujin", "2막 단서를 확인한다");
+  const labels = elements.get("menuBtns").children.map((b) => b.textContent).join(" | ");
+  assert.ok(!/협박해/.test(labels), `2막에도 협박 메뉴 없음: ${labels}`);
+  clickMenuOption("단서를 받는다");
+  assert.equal(storyMod.storyState().act2Stage, 2);
+  loadLocation("kaifeng", "travel");
+  talkStory("story_seol_yeonhwa", "대결에 나선다");
+  const foes = S.npcs.filter((n) => n.job === "story_foe");
+  assert.equal(foes.length, 3, "맹 내부 살수 3명");
+  for (const f of foes) { f.hp = 0; actionsMod.downNpc(f); }
+  step(1 / 30);
+  assert.equal(storyMod.storyState().act2Stage, 3, "대결 완료");
+  talkStory("story_seol_yeonhwa", "결단을 내린다");
+  clickMenuOption("장부까지 공개");
+  const st = storyMod.storyState();
+  assert.equal(st.act2Stage, 4);
+  assert.equal(st.act2Choice, "truth");
+  assert.match(st.act3Condition, /3막/);
+  assert.match(storyMod.storyHudLine(), /2막.*완료/);
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.story.act2Stage, 4, "2막 세이브");
+  saveMod.applySaveData(saved);
+  assert.equal(storyMod.storyState().act2Choice, "truth", "2막 복원");
+  p.armed = true;
+});
+
+check("표행 동승·역참 마차·NPC끼리 사건·소식·동향", () => {
+  // 코어/게임 패리티
+  assert.equal(roadMod.rideFare("carriage", 800, { jeongpaTrend: 40 }),
+    coreRoad.rideFare("carriage", 800, { jeongpaTrend: 40 }));
+  assert.deepEqual(
+    roadMod.resolveNpcClash({ escortPower: 200, banditPower: 70, rand: () => 0.2 }),
+    coreRoad.resolveNpcClash({ escortPower: 200, banditPower: 70, rand: () => 0.2 }));
+  assert.deepEqual(roadMod.sanitizeWorldNews([{ bad: 1 }], 0),
+    coreRoad.sanitizeWorldNews([{ bad: 1 }], 0));
+  assert.deepEqual(roadMod.sanitizeFactionTrends({ jeongpa: 999 }),
+    coreRoad.sanitizeFactionTrends({ jeongpa: 999 }));
+
+  const p = S.player;
+  p.gold = 500; p.hp = 120; p.maxHp = 200; p.energy = 20; p.downed = false;
+  S.roadEvents = []; S.ride = null; S.worldNews = [];
+  S.factionTrends = roadMod.emptyFactionTrends();
+  // 역참 마차: 메뉴 → 운임 → 야외 진입 콜백 → 동승 이동
+  loadLocation("hangzhou", "travel");
+  S.wilderness = null;
+  let menuTitle = "", menuOpts = [], entered = false;
+  const carriageOpts = roadMod.stationCarriageOptions(
+    (title, opts) => { menuTitle = title; menuOpts = opts; },
+    () => { entered = true; });
+  assert.equal(carriageOpts.length, 1, "역참 마차 메뉴");
+  carriageOpts[0].fn();
+  assert.match(menuTitle, /역참 마차/);
+  assert.ok(menuOpts.length >= 1, "이웃 거점 행선지");
+  const gold0 = p.gold;
+  menuOpts[0].fn();
+  assert.equal(entered, true, "마차 타면 야외로 나간다");
+  assert.ok(p.gold < gold0, "운임 지불");
+  assert.equal(S.ride.kind, "carriage");
+  const carriage = S.roadEvents.find((e) => e.kind === "carriage");
+  assert.ok(carriage?.passenger, "마차 동승 상태");
+  // 야외에서 동승 이동: 플레이어가 수레와 함께 움직인다
+  const hw = hubWorldPos("hangzhou");
+  S.wilderness = { originId: "hangzhou", worldX: carriage.worldX,
+    worldZ: carriage.worldZ, worldX0: hw.x, worldZ0: hw.z,
+    travelMeters: 0, eventAtMeters: 99999, eventWaiting: false };
+  p.pos.set(carriage.worldX - hw.x, 0, carriage.worldZ - hw.z);
+  const before = { x: carriage.worldX, z: carriage.worldZ, px: p.pos.x };
+  const move = roadMod.updateRoadEvents(1);
+  assert.ok(move?.ride, "동승 이동 반환");
+  assert.ok(Math.hypot(carriage.worldX - before.x,
+    carriage.worldZ - before.z) > 5, "마차가 실제로 간다");
+  assert.ok(p.pos.x !== before.px || move.dz !== 0, "플레이어가 함께 움직인다");
+  assert.equal(roadMod.alightRide("시험 하차"), true);
+  assert.equal(S.ride, null);
+
+  // NPC끼리 사건: 표행과 녹림이 맞붙으면 결과·소식·동향이 남는다
+  S.roadEvents = []; S.worldNews = [];
+  S.factionTrends = roadMod.emptyFactionTrends();
+  const caravan = roadMod.createRoadEvent("caravan", {
+    worldX: hw.x + 500, worldZ: hw.z + 500,
+    originHubId: "hangzhou", destHubId: "suzhou", heading: 0 });
+  const bandits = roadMod.createRoadEvent("bandits", {
+    worldX: hw.x + 524, worldZ: hw.z + 510,
+    originHubId: "hangzhou", destHubId: "suzhou", heading: 0 });
+  bandits.hideoutX = bandits.worldX + 180;
+  bandits.hideoutZ = bandits.worldZ + 90;
+  S.wilderness.worldX = hw.x; S.wilderness.worldZ = hw.z; // 플레이어는 멀리
+  roadMod.updateRoadEvents(0.1);
+  assert.ok(caravan.clashOutcome, `대결 결과 ${caravan.clashOutcome}`);
+  assert.equal(S.worldNews.length, 1, "소식 생성");
+  assert.ok(S.worldNews[0].arriveGameMin > S.gameMin, "소식은 늦게 닿는다");
+  assert.ok(S.factionTrends.jeongpa !== 0 || S.factionTrends.sapa !== 0,
+    "세력 동향 변화");
+  // 소식이 닿으면 정보 거래로 들을 수 있다
+  S.wilderness = null;
+  S.gameMin = S.worldNews[0].arriveGameMin + 1;
+  const line = roadMod.latestWorldNewsLine(true);
+  assert.match(line, /길 소식/);
+  assert.match(line, /세력 동향/);
+  // 세이브 왕복
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.worldNews.length, 1, "소식 세이브");
+  assert.ok(saved.factionTrends, "동향 세이브");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.ride; delete oldSave.worldNews; delete oldSave.factionTrends;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 통과");
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(S.worldNews, [], "구버전 소식 없음");
+  S.roadEvents = []; S.ride = null;
+  loadLocation("hangzhou", "travel");
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

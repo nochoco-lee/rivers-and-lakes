@@ -4480,3 +4480,117 @@ test("공식 대결: 상대 타격만 면제, 구경꾼·대결 없음은 범죄
   assert.equal(isSanctionedDuelHit(null, "magyo_hq_npc2"), false);
   assert.equal(isSanctionedDuelHit(undefined, undefined), false);
 });
+
+// ---------- 주이야기 2막 / 동승·NPC 사건 (2026-12-27 자율 개선) ----------
+import { STORY_ACT2_ROUTES, act2ClueChoice, act2ConfrontationPlan,
+  completeAct2Fight, resolveAct2, startAct2, storyAct2RouteDef,
+  storyAct2RouteId, storyObjectiveText } from "../src/core/story.ts";
+import { applyTrendDelta, createWorldNews, decayFactionTrends,
+  emptyFactionTrends, factionTrendLine, newsArrivalGameMin, resolveNpcClash,
+  rideFare, rideGameMinutes, sanitizeFactionTrends,
+  sanitizeWorldNews } from "../src/core/road-events.ts";
+
+function act1Done(branch: StoryBranch, disposition: "honor" | "betray") {
+  let s = storyToChoice("pay");
+  s = chooseBranch(s, branch, storyCtx()).state;
+  s = completeRecoveryFight(s).state;
+  return resolveAct1(s, disposition, storyCtx()).state;
+}
+
+test("주이야기 2막: 다섯 갈래 조건·시작·단서·대결·결단", () => {
+  const cases = [
+    ["orthodox", "honor", "orthodox", { standing: 25 }],
+    ["sapa", "honor", "sapa", { credit: 40 }],
+    ["magyo", "honor", "magyo", { standing: -15 }],
+    ["independent", "honor", "independent", { credit: 35 }],
+    ["orthodox", "betray", "pursuit", { credit: 25 }],
+  ] as const;
+  for (const [branch, disposition, routeId, ctxOver] of cases) {
+    const done = act1Done(branch, disposition);
+    assert.equal(storyAct2RouteId(done), routeId, `${branch}/${disposition}`);
+    const def = storyAct2RouteDef(done)!;
+    assert.equal(def.id, routeId);
+    assert.equal(STORY_ACT2_ROUTES[routeId].title, def.title);
+    // 조건 미달이면 시작 불가
+    const locked = startAct2(done, storyCtx({ standing: 0, credit: 0 }));
+    assert.equal(locked.state.act2Stage, 0, `${routeId} 조건 잠금`);
+    let s = startAct2(done, storyCtx(ctxOver)).state;
+    assert.equal(s.act, 2); assert.equal(s.act2Stage, 1);
+    assert.equal(storyObjectiveHubId(s), def.clueHubId);
+    assert.ok(storyObjectiveText(s).length > 10, "2막 목표 문구");
+    const clue = act2ClueChoice(s, "ask",
+      storyCtx({ ...ctxOver, gold: 200 }));
+    s = clue.state;
+    assert.equal(s.act2Stage, 2, `${routeId} 단서 후 대결`);
+    assert.equal(storyObjectiveHubId(s), "kaifeng");
+    assert.deepEqual(storyCharsAtHub(s, "kaifeng").map((c) => c.id).sort(),
+      ["gu", "jeok", "seol"], "대결 단계 세 사람 집결");
+    if (def.buyoutGold) {
+      const bought = act2ConfrontationPlan(s, "buyout",
+        storyCtx({ gold: 500 }));
+      assert.equal(bought.state.act2Stage, 3, `${routeId} 돈으로 무마`);
+      assert.equal(bought.gold, -def.buyoutGold);
+    }
+    s = completeAct2Fight(s).state;
+    assert.equal(s.act2Stage, 3);
+    const truth = resolveAct2(s, "truth", storyCtx(ctxOver));
+    assert.equal(truth.state.act2Stage, 4);
+    assert.equal(truth.state.act2Choice, "truth");
+    assert.match(truth.state.act3Condition!, /평판 절댓값 40/);
+    const mercy = resolveAct2(s, "mercy", storyCtx(ctxOver));
+    assert.equal(mercy.state.act2Choice, "mercy");
+    assert.match(mercy.state.act3Condition!, /신용 50/);
+    assert.match(storyEpilogueLine(truth.state, def.startCharId)!, /2막/);
+    // 세이브 정리: 완료 상태 유지, 깨진 완료는 결단 단계로 복구
+    const restored = sanitizeStoryState(JSON.parse(JSON.stringify(truth.state)));
+    assert.equal(restored.act2Stage, 4);
+    assert.equal(restored.act2Choice, "truth");
+    const broken = sanitizeStoryState({ ...truth.state, act2Choice: null });
+    assert.equal(broken.act2Stage, 3, "선택 없는 완료는 복구");
+  }
+  // 추적 갈래: 배신한 상대가 시작 인물
+  const betrayedGu = act1Done("sapa", "betray");
+  assert.equal(storyAct2RouteDef(betrayedGu)!.startCharId, "gu");
+  assert.equal(storyAct2RouteDef(betrayedGu)!.clueCharId, "seol");
+});
+
+test("표행 동승·역참 마차 운임과 NPC끼리 사건·소식·동향", () => {
+  assert.equal(rideFare("caravan", 800, { escorting: true }), 0, "호위 무료");
+  assert.ok(rideFare("carriage", 800) > rideFare("caravan", 800));
+  assert.ok(rideFare("carriage", 800, { jeongpaTrend: 80 }) <
+    rideFare("carriage", 800), "정파 동향 할인");
+  assert.ok(rideGameMinutes("carriage", 800) <
+    rideGameMinutes("caravan", 800), "마차가 빠르다");
+
+  const repels = resolveNpcClash({ escortPower: 220, banditPower: 80,
+    rand: () => 0.2 });
+  assert.equal(repels.outcome, "caravan_repels");
+  assert.ok(repels.banditDown >= 1 && repels.trendDelta.jeongpa > 0);
+  const looted = resolveNpcClash({ escortPower: 50, banditPower: 160,
+    rand: () => 0.9 });
+  assert.equal(looted.outcome, "bandits_loot");
+  assert.ok(looted.lootGold > 0 && looted.trendDelta.sapa > 0);
+  const standoff = resolveNpcClash({ escortPower: 100, banditPower: 105,
+    rand: () => 0.55 });
+  assert.equal(standoff.outcome, "standoff");
+  // 플레이어 도움이 결과를 뒤집는다
+  const helped = resolveNpcClash({ escortPower: 60, banditPower: 120,
+    playerHelpPower: 140, rand: () => 0.2 });
+  assert.equal(helped.outcome, "caravan_repels");
+
+  // 소식은 거리만큼 늦게, 큰 사건일수록 빨리 닿는다
+  assert.ok(newsArrivalGameMin(0, 1400, 3) < newsArrivalGameMin(0, 1400, 1));
+  const news = createWorldNews("n1", "표행이 털렸다", 100, 700, "hangzhou", 3);
+  assert.ok(news.arriveGameMin > 100);
+  assert.equal(sanitizeWorldNews([news, { bad: 1 },
+    { ...news, id: "old", arriveGameMin: -99999 }], 100).length, 1,
+    "깨진·오래된 소식 제거");
+
+  let trends = applyTrendDelta(emptyFactionTrends(), repels.trendDelta);
+  assert.ok(trends.jeongpa > 0 && trends.sapa < 0);
+  trends = decayFactionTrends(trends, 10);
+  assert.ok(Math.abs(trends.jeongpa) < 4, "동향은 식는다");
+  assert.deepEqual(sanitizeFactionTrends({ jeongpa: 999, sapa: "x" }),
+    { jeongpa: 100, sapa: 0, magyo: 0 });
+  assert.match(factionTrendLine(trends), /세력 동향/);
+});
