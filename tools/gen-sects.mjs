@@ -11,6 +11,9 @@
 //   제자 숙소·장로 거처).
 // 출입 판정은 src/core/sect-access.ts, 설계 docs/sect-hub-access.md.
 // 사용: node tools/gen-sects.mjs && node tools/embed-hub-layouts.mjs
+// 주의(2026-12-28): 이 생성기는 옛 스케일(1.0) 좌표를 쓴다. 재생성 뒤에는
+// node tools/scale-hub-layouts.mjs 1.4 1.15 를 해당 거점에만 적용하거나
+// 좌표를 1.4배로 고쳐야 한다 (전체 재적용하면 다른 거점이 또 커진다).
 import { readFileSync, writeFileSync } from "node:fs";
 
 const SECTS = [

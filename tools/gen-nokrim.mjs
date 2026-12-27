@@ -18,6 +18,9 @@
 // 망루 아래, 녹림 채주=개산대도 후채 채주 막사 앞)은 무공 데이터
 // teacherNpcId와 같은 id·이름으로 스폰한다.
 // 사용: node tools/gen-nokrim.mjs && node tools/embed-hub-layouts.mjs
+// 주의(2026-12-28): 이 생성기는 옛 스케일(1.0) 좌표를 쓴다. 재생성 뒤에는
+// node tools/scale-hub-layouts.mjs 1.4 1.15 를 해당 거점에만 적용하거나
+// 좌표를 1.4배로 고쳐야 한다 (전체 재적용하면 다른 거점이 또 커진다).
 import { readFileSync, writeFileSync } from "node:fs";
 
 // 구역별 팔레트: 길목은 사람 사는 흙벽, 안쪽으로 갈수록 어두운 목재·올리브.

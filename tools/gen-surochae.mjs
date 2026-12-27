@@ -22,6 +22,9 @@
 // 흑도 등 다른 레이아웃 생성기와 순서 무관하게 양쪽이 남는다. 병합 후
 // 두 생성기와 embed를 다시 돌리면 된다.
 // 사용: node tools/gen-surochae.mjs && node tools/embed-hub-layouts.mjs
+// 주의(2026-12-28): 이 생성기는 옛 스케일(1.0) 좌표를 쓴다. 재생성 뒤에는
+// node tools/scale-hub-layouts.mjs 1.4 1.15 를 해당 거점에만 적용하거나
+// 좌표를 1.4배로 고쳐야 한다 (전체 재적용하면 다른 거점이 또 커진다).
 import { readFileSync, writeFileSync } from "node:fs";
 
 // 구역별 팔레트: 마을은 밝은 흙벽·청회색 지붕, 안쪽으로 갈수록 어둡다.
