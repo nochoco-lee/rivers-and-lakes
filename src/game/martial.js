@@ -6,16 +6,16 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280739";
-import { S, effMaxHp } from "./state.js?v=202612280739";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280739";
-import { toast } from "./ui.js?v=202612280739";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280739";
-import { npcFaction } from "./behavior.js?v=202612280739";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280739";
-import { makeNpc } from "./characters.js?v=202612280739";
-import { addLedger } from "./systems.js?v=202612280739";
-import { safeSpawnNear } from "./physics.js?v=202612280739";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280810";
+import { S, effMaxHp } from "./state.js?v=202612280810";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280810";
+import { toast } from "./ui.js?v=202612280810";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280810";
+import { npcFaction } from "./behavior.js?v=202612280810";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280810";
+import { makeNpc } from "./characters.js?v=202612280810";
+import { addLedger } from "./systems.js?v=202612280810";
+import { safeSpawnNear } from "./physics.js?v=202612280810";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -218,6 +218,10 @@ export function teacherArtsForNpc(npc, arts, ctx = {}) {
   // 은거 고수는 강호·기연 무공만 전수한다 (남의 문파 절기 제외, 코어 미러)
   if (job === "master") return arts.filter((a) => a.tier !== "sect");
   const designated = arts.filter((a) => a.teacherNpcId && npc.id === a.teacherNpcId);
+  // 세외 객원 스승(남만 고독 술사·북해 지객 제자 등)은 자기 세력 무공과
+  // 기초 무학만 전수한다. 정파 공통 무공이 섞이면 세계관이 어긋난다.
+  if (designated.some((a) => a.guestTeachable))
+    return dedup([...basic, ...designated]);
   // 겹치는 거점(흑도 조직/마삼도 문하)에서는 sectHere가 다른 문파여도
   // 지정 스승 본인의 전수 목록이 사라지면 안 된다.
   if (designated.length && npc.role !== "martial" &&
@@ -268,7 +272,7 @@ export function teachCost(art, playerFaction, alreadyLearned, stage = 1, opts = 
   if (opts.ownSect && art.tier === "sect" &&
       (art.faction === "jeongpa" || art.faction === "magyo")) return 0;
   const difficulty = art.balance?.learnDifficulty ?? 3;
-  const creditDiscount = art.faction === "sapa"
+  const creditDiscount = art.faction === "sapa" || art.guestTeachable
     ? ((opts.credit || 0) >= 50 ? 0.3 : (opts.credit || 0) >= 35 ? 0.15 : 0) : 0;
   const discount = Math.min(0.9, Math.max(0, (opts.discount || 0) + creditDiscount));
   if (alreadyLearned) return Math.round(25 * stage * (1 - discount));
@@ -280,7 +284,8 @@ export const TEACHER_GRUDGE_REFUSE = 10;
 export function learnEligibility(art, ctx) {
   const no = { ok: true, stolen: false, permission: false, reason: "" };
   if (art.tier !== "sect" || !art.sect) return no;
-  if ((ctx.permissions || []).includes(art.id))
+  const prereqOk0 = !art.prereq || !!ctx.learned?.[art.prereq];
+  if ((ctx.permissions || []).includes(art.id) && prereqOk0)
     return { ...no, permission: true };
   const isMember = ctx.sectId === art.sect;
   const rankOk = (ctx.rank || 0) >= (art.requiredRank || 0);
@@ -291,16 +296,16 @@ export function learnEligibility(art, ctx) {
   const magyoRankOk = art.faction !== "magyo" ||
     typeof art.requiredMagyoRank !== "number" ||
     (ctx.magyoRank ?? 99) <= art.requiredMagyoRank;
-  const creditOk = art.faction !== "sapa" || ctx.via !== "teacher" ||
+  const creditOk = (art.faction !== "sapa" && !art.guestTeachable) || ctx.via !== "teacher" ||
     typeof art.requiredCredit !== "number" ||
     (ctx.credit || 0) >= art.requiredCredit;
-  const grudgeOk = art.faction !== "sapa" || ctx.via !== "teacher" ||
+  const grudgeOk = (art.faction !== "sapa" && !art.guestTeachable) || ctx.via !== "teacher" ||
     (ctx.teacherGrudge || 0) < TEACHER_GRUDGE_REFUSE;
   const prereqOk = !art.prereq || !!ctx.learned?.[art.prereq];
   if (isMember && rankOk && contributionOk && magyoRankOk && creditOk &&
       grudgeOk && prereqOk) return no;
   const stageName = art.sectStage ? SECT_STAGE_NAMES[art.sectStage] : "";
-  const owner = sectDefById(art.sect)?.name || art.sect;
+  const owner = sectDefById(art.sect)?.name || art.sectName || art.sect;
   const reason = !isMember
     ? `${art.name}은(는) ${owner}의 ${stageName} 무공이라 소속·전수 허락 없이는 정당하게 배울 수 없다`
     : !prereqOk
@@ -321,9 +326,29 @@ export function learnEligibility(art, ctx) {
 export const PERMISSION_STANDING = 50;
 export const PERMISSION_CREDIT = 35;
 export const PERMISSION_COST = 100;
+export function permissionCost(art) {
+  return art.guestTeachable
+    ? PERMISSION_COST * (art.sectStage === "advanced" ? 3
+      : art.sectStage === "mid" ? 2 : 1)
+    : PERMISSION_COST;
+}
 export function permissionEligibility(art, ctx) {
-  if (art.tier !== "sect" || art.sectStage !== "intro")
+  if (art.tier !== "sect" || (!art.guestTeachable && art.sectStage !== "intro"))
     return { ok: false, reason: "전수 허락은 문파 입문 무공에만 열린다" };
+  if (art.guestTeachable) {
+    if ((ctx.permissions || []).includes(art.id))
+      return { ok: false, reason: "이미 전수 허락을 받았다" };
+    if (ctx.sectGrudge >= 25)
+      return { ok: false, reason: "이 세력과 원한이 깊어 허락하지 않는다" };
+    if (art.prereq && !ctx.learned?.[art.prereq])
+      return { ok: false, reason: "하위 단계 무공을 먼저 익혀야 한다" };
+    if ((ctx.credit || 0) < (art.requiredCredit || PERMISSION_CREDIT))
+      return { ok: false,
+        reason: `신용 ${art.requiredCredit || PERMISSION_CREDIT} 이상이어야 객원 전수를 허락한다 (현재 ${ctx.credit || 0})` };
+    if (ctx.standing <= -35)
+      return { ok: false, reason: "악명이 자자해 객원으로 들일 수 없다" };
+    return { ok: true, reason: "" };
+  }
   if (ctx.sectId === art.sect)
     return { ok: false, reason: "이미 이 문파의 일원이다" };
   if ((ctx.permissions || []).includes(art.id))
@@ -362,7 +387,7 @@ export function exposureConsequence(art, ctx) {
       : Math.floor(base.grudge / 3) + sev * 3,
     standingLoss: Math.max(art.faction === "jeongpa" ? base.standing : 0,
       sev * 5),
-    creditLoss: art.faction === "sapa" ? base.standing : 0,
+    creditLoss: art.faction === "sapa" || art.guestTeachable ? base.standing : 0,
     expel: otherSect || (ownSect && stage === "advanced"),
     pursuit: !ownSect && sectGrudge >= 25,
     heat: Math.floor(base.grudge / 4) + sev * 5,
@@ -808,7 +833,8 @@ export function teacherMenuOptions(npc) {
       const elig = learnEligibility(art,
         { ...learnContextHere(npc), via: "teacher" });
       if (!elig.ok) {
-        const owner = sectDefById(art.sect);
+        const owner = sectDefById(art.sect) ||
+          (art.guestTeachable ? { name: art.sectName, homeHubId: art.sect } : null);
         opts.push({ label: `${art.icon} ${art.name} (${SECT_STAGE_NAMES[art.sectStage]}${dirLabel}) — 자격 없음`,
           fn: () => toast(`${npc.name}: “${elig.reason}. ` +
             `${affiliation().sectId === art.sect ? "공헌을 쌓아 지위를 올리고 하위 단계부터 익히게" : "입문하거나 전수 허락을 받게"}.”`, 4600) });
@@ -819,19 +845,20 @@ export function teacherMenuOptions(npc) {
             playerFaction: S.faction, standing: p.standing, credit: p.credit,
             sectGrudge: S.sectGrudges[owner.homeHubId] || 0,
             sectId: affiliation().sectId,
+            learned: martialState().learned,
             permissions: martialState().permissions || [] });
           opts.push({ label: perm.ok
-              ? `🏯 ${art.name} 전수 허락 청하기 (기부 ${PERMISSION_COST}냥)`
+              ? `🏯 ${art.name} 전수 허락 청하기 (기부 ${permissionCost(art)}냥)`
               : `🏯 ${art.name} 전수 허락 문의`,
             fn: () => {
               if (!perm.ok) {
                 toast(`${npc.name}: “${perm.reason}.”`, 4200); return;
               }
-              if (p.gold < PERMISSION_COST) {
-                toast(`${npc.name}: “기부금은 ${PERMISSION_COST}냥이오.” (금화 부족)`, 3400);
+              if (p.gold < permissionCost(art)) {
+                toast(`${npc.name}: “기부금은 ${permissionCost(art)}냥이오.” (금화 부족)`, 3400);
                 return;
               }
-              p.gold -= PERMISSION_COST;
+              p.gold -= permissionCost(art);
               (martialState().permissions ||= []).push(art.id);
               toast(`🏯 ${owner.name}이(가) ${art.name} 전수를 허락했다. 이제 스승에게 정당하게 배울 수 있다`, 5200);
             } });

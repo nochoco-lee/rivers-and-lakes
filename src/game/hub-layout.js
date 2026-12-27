@@ -1,14 +1,16 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612280739";
-import { M, S } from "./state.js?v=202612280739";
-import { box, cyl, label, mat, waterMat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280739";
-import { AssetManager } from "./assets.js?v=202612280739";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612280739";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280739";
-import { buildInnVillage } from "./hub.js?v=202612280739";
-import { assignSchedules } from "./schedule.js?v=202612280739";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612280739";
+import { hubLayoutOf } from "./data.js?v=202612280810";
+import { M, S } from "./state.js?v=202612280810";
+import { box, cyl, label, mat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280810";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612280810";
+import { mountainPeak } from "./landforms.js?v=202612280810";
+import { AssetManager } from "./assets.js?v=202612280810";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612280810";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280810";
+import { buildInnVillage } from "./hub.js?v=202612280810";
+import { assignSchedules } from "./schedule.js?v=202612280810";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612280810";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -273,12 +275,13 @@ export function buildLayoutElement(el, loc) {
       }
       break;
     }
-    case "peak": { // 봉우리
+    case "peak": { // 봉우리 (공용 landforms 산 생성기; el.snow로 설선 선택)
       const s = el.scale || 8;
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(s, s * 1.9, 7),
-        mat(el.color ?? 0x8a8a90));
-      peak.position.set(el.x, baseY + s * 0.8, el.z); peak.castShadow = true;
-      M.chunkGroup.add(peak);
+      M.chunkGroup.add(mountainPeak({
+        x: el.x, z: el.z, baseY, size: s, color: el.color ?? 0x8a8a90,
+        snow: !!el.snow, seed: el.x * 31 + el.z * 17, ridges: 2,
+        skirtColor: el.skirtColor ?? null,
+      }));
       break;
     }
     case "signpost":
@@ -436,7 +439,8 @@ export function scatterGroundDetail(layout) {
       dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
       const sc = 0.7 + rnd() * 1.1; dummy.scale.set(sc, sc * 0.7, 1);
     });
-  addInstanced(new THREE.CircleGeometry(0.85, 14), waterMat(0x9ac4dc), puddles, (x, z, i, y) => {
+  addInstanced(scaleWaterUV(new THREE.CircleGeometry(0.85, 14), 1.7, 1.7),
+    waterMat(0x9ac4dc), puddles, (x, z, i, y) => {
     dummy.position.set(x, y + 0.075, z);
     dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
     dummy.scale.set(1 + rnd() * 0.9, 0.62 + rnd() * 0.5, 1);

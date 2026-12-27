@@ -1,15 +1,17 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280739";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, waterMat, partToGeometry } from "./scene.js?v=202612280739";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280739";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612280739";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280739";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612280739";
-import { inferNpcJob } from "./rules.js?v=202612280739";
-import { assignSchedules } from "./schedule.js?v=202612280739";
-import { Part } from "./geom.js?v=202612280739";
-import { curvedRoof } from "./roof.js?v=202612280739";
+import { M, S } from "./state.js?v=202612280810";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612280810";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612280810";
+import { mountainPeak } from "./landforms.js?v=202612280810";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280810";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612280810";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280810";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612280810";
+import { inferNpcJob } from "./rules.js?v=202612280810";
+import { assignSchedules } from "./schedule.js?v=202612280810";
+import { Part } from "./geom.js?v=202612280810";
+import { curvedRoof } from "./roof.js?v=202612280810";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -29,7 +31,8 @@ export function groundPlane(w, d, color, x = 0, z = 0, y = 0, kind = "ground") {
   const segX = Math.min(28, Math.max(1, Math.round(w / 4)));
   const segZ = Math.min(28, Math.max(1, Math.round(d / 4)));
   const geo = new THREE.PlaneGeometry(w, d, segX, segZ);
-  if (!isWater) addGroundPatch(geo, Math.round(x * 3 + z * 7 + w), 0.17);
+  if (isWater) scaleWaterUV(geo, w, d);
+  else addGroundPatch(geo, Math.round(x * 3 + z * 7 + w), 0.17);
   const g = new THREE.Mesh(geo, material);
   g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true;
   M.chunkGroup.add(g); return g;
@@ -587,10 +590,13 @@ export function buildMountainSect(loc, opts = {}) {
   }
   gateAt(0, 20.5, 0, loc.name.split(" ").pop(), opts.gateColor);
   signpostAt(loc.travelPoint.x + 2.5, loc.travelPoint.z, 0);
-  // 산세: 양옆 봉우리·바위·소나무
+  // 산세: 양옆 봉우리·바위·소나무 (공용 landforms 산 생성기)
   for (const [x, z, s] of [[-26, -22, 9], [26, -18, 11], [-27, -2, 7], [27, 6, 8], [-25, 16, 6], [26, 21, 5]]) {
-    const peak = new THREE.Mesh(new THREE.ConeGeometry(s, s * 1.9, 7), mat(rockC));
-    peak.position.set(x, s * 0.8, z); peak.castShadow = true; M.chunkGroup.add(peak);
+    M.chunkGroup.add(mountainPeak({
+      x, z, baseY: 0, size: s, color: rockC,
+      snow: !!opts.snow, seed: x * 31 + z * 17, ridges: 2,
+      skirtColor: opts.groundColor || 0x6f9a52,
+    }));
   }
   const treeFn = opts.snow ? (x, z, y) => pineAt(x, z, y, true) : (x, z, y) => tree(x, z, y, leafC);
   treeFn(-14.5, -19, 9.14); treeFn(14.5, -19, 9.14); treeFn(-13, -6.5, 6.14);
@@ -745,7 +751,7 @@ export function buildJungle(loc) { // 남만 밀림 (2026-12-28 거점 1.4배 �
     addPlatform(x, z, 8.4, 6.3, 2.53);
   }
   for (const [x, z] of [[-9.8, 8.4], [11.2, 14], [-18.2, -2.8]]) { // 독 늪
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(3.64, 18),
+    const pool = new THREE.Mesh(scaleWaterUV(new THREE.CircleGeometry(3.64, 18), 7.28, 7.28),
       waterMat(0x5ab84a));
     pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.06, z); M.chunkGroup.add(pool);
   }
@@ -771,7 +777,7 @@ export function buildIcePalace(loc) { // 북해빙궁 (2026-12-28 거점 1.4배 
   const lb = label("북해빙궁", "#dff2ff"); lb.position.set(0, 6.44, -18.48);
   lb.scale.set(3.4, 0.85, 1); M.chunkGroup.add(lb);
   box(1.6, 3, 0.15, 0x3a6a8a, 0, 1.5, -18.83);
-  const lake = new THREE.Mesh(new THREE.CircleGeometry(12.6, 26),
+  const lake = new THREE.Mesh(scaleWaterUV(new THREE.CircleGeometry(12.6, 26), 25.2, 25.2),
     waterMat(0xbfe0f2));
   lake.rotation.x = -Math.PI / 2; lake.position.set(19.6, 0.05, 11.2); M.chunkGroup.add(lake);
   for (const [x, z, s] of [[-22.4, -11.2, 1.6], [22.4, -14, 1.3], [-26.6, 11.2, 1.1], [28, 25.2, 1.5], [-16.8, 25.2, 0.9]]) {
