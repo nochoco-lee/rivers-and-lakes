@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612271527";
-import { toast } from "./ui.js?v=202612271527";
+import { titleFor } from "./rules.js?v=202612271605";
+import { toast } from "./ui.js?v=202612271605";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -59,6 +59,7 @@ export const S = {
   sectGrudges: {},   // locationId -> 원한 수치 (문파 내 살인 등, 게임 시간으로 식는다)
   factionGrudges: {}, // 진영(jeongpa/sapa/magyo/seoe) -> 소문으로 퍼진 원한
   weather: null,     // 날씨 상태 {kind,intensity,since/untilGameMin,seed,regionKey} (weather.js, 세이브 포함)
+  magyo: null,       // 마교 서열전·하극상·교내 의뢰 상태 (magyo.js, 세이브 포함. null이면 기본값)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;

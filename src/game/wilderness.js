@@ -1,22 +1,22 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271527";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271527";
-import { M, S, checkTitleChange } from "./state.js?v=202612271527";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271527";
-import { texturedMat } from "./textures.js?v=202612271527";
-import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271527";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271527";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271527";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271527";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271527";
-import { toast, updateHud } from "./ui.js?v=202612271527";
-import { addLedger } from "./systems.js?v=202612271527";
-import { showMenu } from "./actions.js?v=202612271527";
-import { spawnQuestEntities } from "./quests.js?v=202612271527";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271527";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271527";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612271527";
+import { clampStanding } from "./rules.js?v=202612271605";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271605";
+import { M, S, checkTitleChange } from "./state.js?v=202612271605";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612271605";
+import { texturedMat } from "./textures.js?v=202612271605";
+import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271605";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271605";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271605";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271605";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271605";
+import { toast, updateHud } from "./ui.js?v=202612271605";
+import { addLedger } from "./systems.js?v=202612271605";
+import { showMenu } from "./actions.js?v=202612271605";
+import { spawnQuestEntities } from "./quests.js?v=202612271605";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271605";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271605";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612271605";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -100,13 +100,13 @@ export function buildWildChunk(cx, cz, ctx = null) {
   if (info.terrain !== "desert" && info.terrain !== "snow") {
     const tuftCount = 110;
     const inst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(0.17, 0.55, 5), mat(pal.leaf), tuftCount);
+      tuftGeometry(), tuftMaterial(pal.leaf), tuftCount);
     const dummy = new THREE.Object3D();
     const trand = hashRand(cx, cz, 21);
     for (let i = 0; i < tuftCount; i++) {
-      dummy.position.set(lx + (trand() - 0.5) * (CHUNK - 2), gy + 0.24,
+      dummy.position.set(lx + (trand() - 0.5) * (CHUNK - 2), gy + 0.02,
         lz + (trand() - 0.5) * (CHUNK - 2));
-      dummy.rotation.set((trand() - 0.5) * 0.5, trand() * 6.28, (trand() - 0.5) * 0.5);
+      dummy.rotation.set(0, trand() * 6.28, 0);
       const sc = 0.8 + trand() * 1.1;
       dummy.scale.set(sc, sc * (0.8 + trand() * 0.8), sc);
       dummy.updateMatrix();

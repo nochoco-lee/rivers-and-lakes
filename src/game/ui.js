@@ -1,19 +1,20 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271527";
-import { $ } from "./dom.js?v=202612271527";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271527";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271527";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271527";
-import { camYaw } from "./input.js?v=202612271527";
-import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271527";
-import { inventoryEntries } from "./economy.js?v=202612271527";
-import { DIRECTION_NAMES, SECT_STAGE_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271527";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612271527";
-import { cityQuestHudLine } from "./quests.js?v=202612271527";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271527";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271527";
-import { weatherHudLine } from "./weather.js?v=202612271527";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612271605";
+import { $ } from "./dom.js?v=202612271605";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612271605";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271605";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612271605";
+import { camYaw } from "./input.js?v=202612271605";
+import { updateQuestPanel, useInventoryItem } from "./actions.js?v=202612271605";
+import { inventoryEntries } from "./economy.js?v=202612271605";
+import { DIRECTION_NAMES, SECT_STAGE_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, xpToNextStage } from "./martial.js?v=202612271605";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612271605";
+import { cityQuestHudLine } from "./quests.js?v=202612271605";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612271605";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612271605";
+import { weatherHudLine } from "./weather.js?v=202612271605";
+import { magyoLine } from "./magyo.js?v=202612271605";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -235,7 +236,10 @@ export function updateHud() {
     ? `${_sect.name} ${rankName(_sect.faction, S.affiliation.contribution)} · ${titleFor(p.standing)}`
     : `${FACTION_START[S.faction].name} · ${titleFor(p.standing)}`;
   const sectLine = $("sectLine");
-  if (sectLine) sectLine.textContent = `🏯 ${affiliationLine()}`;
+  if (sectLine) {
+    const ml = magyoLine(); // 마교 소속이면 서열·도전장·교내 의뢰도 함께
+    sectLine.textContent = `🏯 ${affiliationLine()}${ml ? ` · ⚔ ${ml}` : ""}`;
+  }
   $("standing").textContent = Math.round(p.standing);
   $("credit").textContent = Math.round(p.credit);
   const gr = S.ledger.filter((e) => e.kind === "gratitude" && !e.settled).length;

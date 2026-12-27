@@ -1,26 +1,27 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271527";
-import { HORSE_SPEED } from "./data.js?v=202612271527";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271527";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271527";
-import { spawnBrother } from "./hub-chunk.js?v=202612271527";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271527";
-import { toast } from "./ui.js?v=202612271527";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271527";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271527";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271527";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271527";
-import { updateQuestReach } from "./quests.js?v=202612271527";
-import { updateSectAlert } from "./hostility.js?v=202612271527";
-import { updateRoadEvents } from "./road-events.js?v=202612271527";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271527";
-import { saveGame } from "./save.js?v=202612271527";
-import { martialMeditationTick } from "./martial.js?v=202612271527";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271527";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271527";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612271527";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612271527";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271605";
+import { HORSE_SPEED } from "./data.js?v=202612271605";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271605";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271605";
+import { spawnBrother } from "./hub-chunk.js?v=202612271605";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271605";
+import { toast } from "./ui.js?v=202612271605";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271605";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271605";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271605";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271605";
+import { updateQuestReach } from "./quests.js?v=202612271605";
+import { updateSectAlert } from "./hostility.js?v=202612271605";
+import { updateRoadEvents } from "./road-events.js?v=202612271605";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271605";
+import { saveGame } from "./save.js?v=202612271605";
+import { martialMeditationTick } from "./martial.js?v=202612271605";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612271605";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612271605";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612271605";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612271605";
+import { updateMagyo } from "./magyo.js?v=202612271605";
 
 export function step(dt) {
   const p = S.player;
@@ -31,6 +32,7 @@ export function step(dt) {
   updateSectAlert(dt); // 문파/세력 경계·경고·적대 단계
   updateRoadEvents(dt); // 표행·녹림·기연: 시야 안 지속 행동, 밖은 추상 진행
   updateRoadsideInns(); // 길가 객잔 상주 NPC 스폰/정리 + 간단 의뢰 완료 판정
+  updateMagyo(dt); // 마교 서열전 링아웃·항복·교내 의뢰·하극상 도전장 (본산 소속원만)
   // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
   const elapsedGameMin = dt * S.timeScale / 60;
   S.gameMin += elapsedGameMin;
@@ -444,7 +446,8 @@ export function step(dt) {
       n.mesh.armR.rotation.x = n.swingT > 0 ? -2.2 * Math.sin(n.swingT / 0.3 * Math.PI) : 0;
     };
     if (S.duel && S.duel.opponent !== M.hero && !S.duel.opponent.downed && !S.duel.opponent.dead)
-      combatMove(S.duel.opponent, 4.4, 6);
+      combatMove(S.duel.opponent, S.duel.opponent.combatSpeed || 4.4,
+        S.duel.opponent.dmg || 6); // 서열전 상대는 서열만큼 강하다 (magyo.js)
     if (S.quests.bandit_hunt && S.banditEvent.state === "done" &&
         !M.bandit.downed && !M.bandit.dead && M.bandit.pos.distanceTo(p.pos) < 9)
       combatMove(M.bandit, 4.2, 6); // 토벌 대상 도적은 가까이 가면 덤빈다

@@ -181,6 +181,8 @@ const coreSectAccess = await import("../src/core/sect-access.ts");
 const weatherMod = await import(`../src/game/weather.js${q}`);
 const coreWeather = await import("../src/core/weather.ts");
 const weatherFxMod = await import(`../src/game/weather-fx.js${q}`);
+const magyoMod = await import(`../src/game/magyo.js${q}`);
+const coreMagyo = await import("../src/core/magyo.ts");
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -520,7 +522,9 @@ check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { meditating: true });
   assert.ok(Math.abs(person.legL.rotation.x) > 1.2, `운기 가부좌 ${person.legL.rotation.x.toFixed(2)}`);
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { airborne: true, speed: 8 });
-  assert.ok(person.armL.rotation.z > 0.3, `경공 팔 벌림 ${person.armL.rotation.z.toFixed(2)}`);
+  // 왼팔은 -x쪽이라 z 회전이 음수라야 몸 바깥으로 벌어진다 (오른팔은 반대)
+  assert.ok(person.armL.rotation.z < -0.3, `경공 왼팔 벌림 ${person.armL.rotation.z.toFixed(2)}`);
+  assert.ok(person.armR.rotation.z > 0.3, `경공 오른팔 벌림 ${person.armR.rotation.z.toFixed(2)}`);
   sceneMod.scene.remove(person.group);
 });
 
@@ -930,8 +934,8 @@ check("낙하: 비탈 착지는 미끄러지며 무사하고, 경공 대시+도�
 });
 
 
-check("낙양·개봉 확장: 데이터 레이아웃 도시 로딩 (구역·열린 건물·NPC)", () => {
-  for (const id of ["luoyang", "kaifeng"]) {
+check("낙양·개봉·서안 확장: 데이터 레이아웃 도시 로딩 (구역·열린 건물·NPC)", () => {
+  for (const id of ["luoyang", "kaifeng", "xian"]) {
     const layout = hubLayoutOf(id);
     assert.ok(layout, `${id} 레이아웃 없음`);
     assert.ok(layout.zones.length >= 5, `${id} zones=${layout.zones.length}`);
@@ -941,6 +945,79 @@ check("낙양·개봉 확장: 데이터 레이아웃 도시 로딩 (구역·열�
     assert.ok(S.openBuildings.length >= 35, `${id} open=${S.openBuildings.length}`);
     assert.ok(hubArrivalRadius(id) > 90, `${id} 도착 반경 ${hubArrivalRadius(id)}`);
   }
+});
+
+check("서안 확장: 서역상단 회관·구역 분위기·시설 서비스·의뢰 풀·프리뷰·경계", () => {
+  S.gameMin = 600; // 낮 10시: 약방 영업 + 상단주 근무 (일과 연동)
+  const layout = hubLayoutOf("xian");
+  assert.ok(layout, "서안 레이아웃 없음 (템플릿 폴백 아님)");
+  assert.equal(layout.bounds.maxX - layout.bounds.minX, 220);
+  assert.equal(layout.bounds.maxZ - layout.bounds.minZ, 210);
+  assert.equal(layout.zones.length, 6);
+  assert.ok(layout.zones.every((z) => !/정파구역|사파구역|접경구역/.test(z.name)),
+    "HUD 구역명은 장소명만");
+  assert.ok(layout.elements.filter((e) => e.kind === "gate" &&
+    (e.z === -48 || e.x === -56 || e.x === 56)).every((e) => !e.sign),
+    "경계 문 간판 없음 (등롱·깃발 분위기로 읽힌다)");
+  loadLocation("xian", "travel");
+  assert.equal(S.locationId, "xian");
+  assert.ok(S.npcs.length >= 95, `npcs=${S.npcs.length}`);
+  assert.ok(S.openBuildings.length >= 50, `open=${S.openBuildings.length}`);
+  assert.equal(hubArrivalRadius("xian"), 118);
+  assert.ok(hubPreviewRadius("xian") > hubArrivalRadius("xian") + 80);
+  // 구역 판정: 관아 거리/서시 뒷골목/주작대로 시전/동시 거리/남문
+  assert.equal(zoneKindAt(0, -86), "orthodox");
+  assert.equal(zoneKindAt(-88, -2), "alley");
+  assert.equal(zoneKindAt(0, 12), "border");
+  assert.equal(zoneKindAt(78, 12), "market");
+  assert.equal(zoneKindAt(0, 100), "gate");
+  assert.ok(inAlley(-88, -2) && !inAlley(0, 12));
+  // 고유 시설: 서역상단 회관 열린 문으로 걸어 들어가고 상단주·통역이 상주한다
+  const caravan = S.openBuildings.find((b) => b.sign === "서역상단 회관");
+  assert.ok(caravan && caravan.facility === "caravan", "서역상단 회관 열린 건물");
+  const chief = npc("xa_caravan_chief"), interpreter = npc("xa_interpreter");
+  assert.equal(chief.job, "bureau_chief");
+  assert.equal(interpreter.job, "informant");
+  assert.equal(scheduleMod.scheduleAt(chief, 600).activity, "work", "상단주 낮 근무");
+  assert.equal(scheduleMod.scheduleAt(interpreter, 22 * 60).activity, "work", "통역 밤 근무");
+  const p = S.player;
+  p.pos.set(-80, 0, -2); // 서시 광장에서 회관 문(동쪽, x=-84) 앞
+  for (let i = 0; i < 140; i++) { p.pos.x -= 0.06; resolveColliders(p.pos, 0.42, 0); }
+  assert.ok(p.pos.x < -86, `회관 문 통과 실패 x=${p.pos.x}`);
+  updateOccluders(new THREE.Vector3(p.pos.x, 1.7, p.pos.z));
+  assert.ok(caravan.roofMeshes.every((m) => m.material.transparent && m.material.opacity < 0.2),
+    "회관 실내 지붕이 반투명해야 한다");
+  // 시설 서비스: 서안약방 치료
+  S.player.hp = 40; S.player.gold = 100;
+  talkTo("xa_pharmacist_n", "치료받기");
+  assert.ok(S.player.hp >= 95, `hp=${S.player.hp}`);
+  // 퀘스트 풀 연동: 여러 시점에서 서안 NPC가 의뢰인이 되는 가용 의뢰가 생긴다
+  const givers = new Set(); let offers = 0;
+  for (let i = 0; i < 24; i++) {
+    const defs = quests.questDefsHere(600 + i * 360);
+    offers += defs.length;
+    for (const d of defs) givers.add(d.giver);
+  }
+  assert.ok(offers > 0, `서안 가용 의뢰 ${offers}건`);
+  assert.ok([...givers].some((g) => String(g).startsWith("xa_")),
+    `서안 의뢰인 ${[...givers].join(",")}`);
+  S.gameMin = 600;
+  // 프리뷰 실루엣이 레이아웃에서 생성된다
+  const g = buildHubPreview(locationById("xian"));
+  let meshes = 0;
+  g.traverse((o) => { if (o.isMesh) meshes++; });
+  assert.ok(meshes > 200, `preview meshes=${meshes}`);
+  // 경계 이탈: 남문 밖에서 야외로 나가고, 도착 반경 오프셋은 bounds 안으로 클램프
+  loadLocation("xian", "travel");
+  S.player.pos.set(0, 0, 103);
+  enterWilderness(0, 1);
+  assert.ok(S.wilderness, "서안 남문 밖 야외 전환 실패");
+  loadLocation("xian", "travel", { x: 0, z: 118 });
+  assert.ok(S.player.pos.z <= 105, `도착 스폰 z=${S.player.pos.z}`);
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.wilderness, null);
+  console.log(`    xian npcs=${S.npcs.length} open=${S.openBuildings.length} ` +
+    `previewMeshes=${meshes} questOffers24=${offers} givers=${givers.size}`);
 });
 
 check("길 위 표행: 시야 안에서 계속 이동하고, 시야 밖에서도 추상으로 목적지까지 간다", () => {
@@ -1784,8 +1861,8 @@ check("길가 객잔: 상주 NPC·앉아 식사·숙박 안전·정보/의뢰·�
   assert.deepEqual(roadsideMod.scaledBuildingSize(8, 6, 1.25),
     coreRoadside.scaledBuildingSize(8, 6, 1.25));
 
-  // 건물 규모: 템플릿 도시(서안) 이름 있는 건물이 10m 폭으로 커졌다
-  loadLocation("xian", "travel");
+  // 건물 규모: 템플릿 도시(소주) 이름 있는 건물이 10m 폭으로 커졌다
+  loadLocation("suzhou", "travel");
   assert.ok(S.openBuildings.some((b) => b.w === 10 && b.d === 7),
     `템플릿 건물 규모 ${S.openBuildings.map((b) => `${b.w}x${b.d}`).join(",")}`);
 
@@ -2175,6 +2252,175 @@ check("날씨: 기후·전이·영향(시야/이동/소문/NPC 동선)·연출·
   weatherMod.forceWeather("clear", 0.5, 100000); // perf 체크 결정성
   S.gameMin = 600;
   console.log(`    weather sheltered=${sheltered} walk clear=${clearDist.toFixed(1)}m snow=${snowDist.toFixed(1)}m`);
+});
+
+
+check("마교 콘텐츠: 서열전 사다리·하극상·교내 의뢰·배급·세이브", () => {
+  // 코어/게임 패리티
+  assert.deepEqual(magyoMod.MAGYO_LADDER, coreMagyo.MAGYO_LADDER);
+  const ctx = { isMember: true, atHub: true, gameMin: 600, duelActive: false, playerHp: 100 };
+  assert.deepEqual(
+    magyoMod.magyoChallengeEligibility(magyoMod.emptyMagyoState(), "magyo_hq_npc1", ctx),
+    coreMagyo.magyoChallengeEligibility(coreMagyo.emptyMagyoState(), "magyo_hq_npc1", ctx));
+  assert.deepEqual(
+    magyoMod.resolveMagyoDuel(magyoMod.emptyMagyoState(), "magyo_hq_npc3", true, "challenge", 600),
+    coreMagyo.resolveMagyoDuel(coreMagyo.emptyMagyoState(), "magyo_hq_npc3", true, "challenge", 600));
+  assert.deepEqual(magyoMod.sanitizeMagyoState({ playerRank: 11, errand: { kind: "patrol", day: 0, done: ["gate"] } }),
+    coreMagyo.sanitizeMagyoState({ playerRank: 11, errand: { kind: "patrol", day: 0, done: ["gate"] } }));
+
+  // 마교 출신으로 본산 시작: 사다리 8인 + 감독이 테라스별로 선다
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  sectsMod.applyOrigin("origin_magyo");
+  S.magyo = null; S.ledger = []; S.gameMin = 9 * 60; // 1일차 아침 (순찰 의뢰)
+  loadLocation("magyo_hq", "start");
+  S.started = true;
+  const ladderNpcs = S.npcs.filter((n) => n.magyoRung);
+  assert.equal(ladderNpcs.length, 8, `서열 사다리 ${ladderNpcs.length}인`);
+  assert.ok(npc("magyo_hq_npc2"), "서열전 감독 상주");
+  assert.ok(npc("magyo_hq_npc1").pos.y > npc("magyo_hq_npc3").pos.y,
+    "높은 서열일수록 높은 테라스");
+  assert.equal(npc("magyo_hq_npc1").maxHp, 280);
+  assert.equal(magyoMod.magyoState().playerRank, 24, "신입 서열 24위");
+  const talkAt = (id, substr) => {
+    const n = npc(id);
+    S.player.pos.set(n.pos.x + 1.2, n.pos.y, n.pos.z);
+    S.player.hp = Math.max(S.player.hp, 60);
+    S.player.downed = false;
+    tryInteract();
+    clickMenuOption(substr);
+  };
+  const fightToWin = () => {
+    for (let i = 0; i < 30 && S.duel; i++) {
+      const n = S.duel.opponent;
+      S.player.pos.set(magyoMod.MAGYO_ARENA.x - 1.2, magyoMod.MAGYO_ARENA.y, magyoMod.MAGYO_ARENA.z);
+      S.player.yaw = Math.PI / 2;
+      n.pos.set(magyoMod.MAGYO_ARENA.x + 0.6, magyoMod.MAGYO_ARENA.y, magyoMod.MAGYO_ARENA.z);
+      S.player.attackCd = 0;
+      tryAttack();
+    }
+    assert.equal(S.duel, null, "대결 종료");
+  };
+
+  // 교내 의뢰 1일차 순찰: 수주→지점 3곳→보고→공헌/금화
+  const gold0 = S.player.gold, contrib0 = S.affiliation.contribution;
+  talkAt("magyo_hq_npc2", "교내 의뢰 받기: 본산 순찰");
+  assert.equal(magyoMod.magyoState().errand.kind, "patrol");
+  for (const point of magyoMod.MAGYO_PATROL_POINTS) {
+    S.player.pos.set(point.x, point.y, point.z);
+    step(1 / 30);
+  }
+  assert.equal(magyoMod.magyoState().errand.ready, true, "순찰 완료 보고 가능");
+  talkAt("magyo_hq_npc2", "교내 의뢰 보고: 본산 순찰");
+  assert.equal(magyoMod.magyoState().errand, null);
+  assert.ok(S.player.gold > gold0 && S.affiliation.contribution > contrib0,
+    "의뢰 보상 공헌·금화");
+
+  // 서열전 도전 승리: 교도(20위) 꺾고 자리 맞바꿈 + 원한 기록
+  S.player.hp = 100;
+  talkAt("magyo_hq_npc3", "서열전 도전");
+  assert.equal(S.duel.kind, "magyo_rank");
+  assert.ok(Math.abs(S.player.pos.y - magyoMod.MAGYO_ARENA.y) < 0.01, "연무장에서 대결");
+  fightToWin();
+  assert.equal(magyoMod.magyoState().playerRank, 20, "서열 20위로 상승");
+  assert.equal(magyoMod.magyoOpponentRank(magyoMod.magyoState(), "magyo_hq_npc3"), 24);
+  assert.ok(S.ledger.some((e) => e.subject === "magyo_hq_npc3" &&
+    e.target === "player" && e.kind === "grudge"), "꺾인 상대의 원한이 남는다");
+
+  // 다음 상대 혈수객에게 도전했다가 패배: 쿨다운 + 내 원한
+  S.player.hp = 100;
+  talkAt("magyo_rank_bloodhand", "서열전 도전");
+  assert.equal(S.duel.kind, "magyo_rank");
+  S.player.hp = 3;
+  for (let i = 0; i < 180 && S.duel; i++) step(1 / 30);
+  assert.equal(S.duel, null, "패배로 대결 종료");
+  assert.equal(magyoMod.magyoState().playerRank, 20, "도전 패배는 서열 유지");
+  assert.equal(magyoMod.magyoState().losses, 1);
+  assert.ok(S.ledger.some((e) => e.subject === "player" &&
+    e.target === "magyo_rank_bloodhand" && e.kind === "grudge"), "패배의 원한");
+  assert.equal(magyoMod.startRankDuel(npc("magyo_rank_bloodhand"), "challenge"),
+    false, "쿨다운 중 재도전 불가");
+
+  // 하극상: 원한 깊은 혈수객이 유틸리티 AI 판단으로 도전장을 낸다
+  S.player.hp = 100;
+  S.ledger.push({ subject: "magyo_rank_bloodhand", target: "player",
+    kind: "grudge", amount: 40, reason: "서열을 빼앗긴 굴욕", settled: false });
+  magyoMod.magyoState().nextIncomingAt = S.gameMin;
+  step(1 / 30);
+  // 후보 중 누가 덤빌지는 성격·원한·전력 판단이라 특정 인물을 강제하지 않는다
+  // (원한 깊은 혈수객이 물러서면 다음 후보가 도전할 수 있다).
+  const challengerId = magyoMod.magyoState().pendingChallenge?.npcId;
+  assert.ok(["magyo_rank_bloodhand", "magyo_hq_npc3"].includes(challengerId),
+    `하극상 도전장 발급: ${challengerId}`);
+  talkAt("magyo_hq_npc2", "하극상 도전에 응한다");
+  assert.equal(S.duel.rankKind, "defense");
+  fightToWin();
+  assert.equal(magyoMod.magyoState().playerRank, 20, "방어 성공 서열 유지");
+  assert.equal(magyoMod.magyoState().pendingChallenge, null);
+
+  // 도전 거부 대가 → 강등 → 쿨다운 뒤 되갚기 (하극상 루프)
+  S.magyo = magyoMod.issueMagyoChallenge(magyoMod.magyoState(), "magyo_hq_npc3", S.gameMin);
+  assert.equal(magyoMod.refuseRankChallenge(), true);
+  assert.equal(magyoMod.magyoState().playerRank, 24, "거부하면 서열을 내준다");
+  S.gameMin += 12 * 60 + 1; // 재도전 쿨다운 경과
+  S.player.hp = 100;
+  talkAt("magyo_hq_npc3", "서열전 도전");
+  fightToWin();
+  assert.equal(magyoMod.magyoState().playerRank, 20, "하극상으로 자리 되찾기");
+
+  // 링아웃 패배: 연무장을 벗어나면 패배 선언
+  S.player.hp = 100;
+  talkAt("magyo_rank_bloodhand", "서열전 도전");
+  assert.equal(S.duel.kind, "magyo_rank");
+  S.player.pos.set(magyoMod.MAGYO_ARENA.x + 12, magyoMod.MAGYO_ARENA.y, magyoMod.MAGYO_ARENA.z);
+  step(1 / 30);
+  assert.equal(S.duel, null, "링아웃으로 종료");
+  assert.equal(magyoMod.magyoState().playerRank, 20);
+
+  // 본산 배급: 감독에게 식사 (서열 20위는 정가)
+  S.player.hp = 50;
+  const goldBeforeMeal = S.player.gold;
+  talkAt("magyo_hq_npc2", "교내 배급 식사");
+  assert.equal(S.player.gold, goldBeforeMeal - 15);
+  assert.ok(S.player.hp > 50, "배급 식사로 체력 회복");
+
+  // 교내 의뢰 2일차 전언 / 3일차 산문 경계
+  S.gameMin = 1440 + 9 * 60;
+  talkAt("magyo_hq_npc2", "교내 의뢰 받기: 교내 전언");
+  for (const targetId of [...magyoMod.magyoState().errand.targets])
+    talkAt(targetId, "감독의 전언을 전한다");
+  assert.equal(magyoMod.magyoState().errand.ready, true, "전언 완료");
+  talkAt("magyo_hq_npc2", "교내 의뢰 보고: 교내 전언");
+  S.gameMin = 2 * 1440 + 9 * 60;
+  S.revenge = null; // 은원 복수자는 별도 체크에서 검증 — 경계 의뢰만 격리한다
+  talkAt("magyo_hq_npc2", "교내 의뢰 받기: 산문 경계");
+  S.player.pos.set(magyoMod.MAGYO_GATE_POINT.x, 0, magyoMod.MAGYO_GATE_POINT.z);
+  for (let i = 0; i < 16 * 30 && !magyoMod.magyoState().errand.ready; i++)
+    step(1 / 30);
+  assert.equal(magyoMod.magyoState().errand.ready, true, "산문 경계 완료");
+  talkAt("magyo_hq_npc2", "교내 의뢰 보고: 산문 경계");
+  assert.equal(magyoMod.magyoState().errand, null);
+
+  // 세이브 왕복 + 구버전 호환
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.magyo.playerRank, 20, "서열 세이브 포함");
+  assert.deepEqual(saveMod.validateGameSave(saved), coreSave.validateGameSave(saved));
+  magyoMod.magyoState().playerRank = 24;
+  saveMod.applySaveData(saved);
+  assert.equal(magyoMod.magyoState().playerRank, 20, "서열 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.magyo;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
+  saveMod.applySaveData(oldSave);
+  assert.equal(magyoMod.magyoState().playerRank, 24, "구버전은 신입 서열부터");
+  console.log(`    magyo rank=${saved.magyo.playerRank} wins=${saved.magyo.wins} ` +
+    `losses=${saved.magyo.losses} ladder=${ladderNpcs.length}인`);
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

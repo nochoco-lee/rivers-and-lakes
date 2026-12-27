@@ -10,6 +10,7 @@ import type { Personality } from "../src/core/behavior.ts";
 import { validateGameSave, saveSummary, parseSaveFile, saveFileName, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
 import { ambientMixFor, canStartAudio, dayFactor, dominantLayer, effectiveMasterGain, footstepIntervalSec, sanitizeAudioSettings, sfxSpec, AUDIO_LAYERS, MASTER_VOLUME_CAP, MAX_AUDIO_VOICES } from "../src/core/audio.ts";
 import { WEATHER_KINDS, advanceWeather, initialWeather, rollWeather, sanitizeWeather, seasonOf, shelterActivity, weatherEffects, weatherLine, weatherRegionKey, weatherRng, weatherWeights } from "../src/core/weather.ts";
+import { MAGYO_LADDER, emptyMagyoState, forfeitMagyoChallenge, issueMagyoChallenge, magyoChallengeEligibility, magyoErrandGuardTick, magyoErrandOffer, magyoErrandStep, magyoIncomingCandidate, magyoNextOpponent, magyoRankTitle, magyoSupplyDiscount, resolveMagyoDuel, sanitizeMagyoState, startMagyoErrand } from "../src/core/magyo.ts";
 
 test("이동: MOVE 커맨드가 고정 틱만큼 위치를 옮긴다", () => {
   const s = createWorld();
@@ -926,6 +927,90 @@ test("도시 레퍼런스: 항주 규모·구역·열린 건물·NPC·퀘스트"
   assert.ok(zoneRule("alley").heroInterventionChance < zoneRule("border").heroInterventionChance);
   assert.ok(zoneRule("orthodox").heatMultiplier > zoneRule("alley").heatMultiplier);
   assert.ok(zoneRule("border").rumorSpread > zoneRule("orthodox").rumorSpread);
+});
+
+test("서안 확장: 레이아웃 도시 규모·구역·서역상단 회관·도착 반경", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { isOpenBuilding, zoneAt } = await import("../src/core/hub-layout.ts");
+  const { hubArrivalRadius, hubPreviewRadius } = await import("../src/core/geography.ts");
+  const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+  const worldmap = JSON.parse(readFileSync(new URL("../data/worldmap.json", import.meta.url), "utf8"));
+  assert.deepEqual(validateHubLayouts(data, worldmap.locations.map((l: { id: string }) => l.id)), []);
+  const xa = hubLayoutById(data, "xian")!;
+  assert.ok(xa, "서안 레이아웃이 있어야 한다 (템플릿 폴백 아님)");
+  assert.equal(xa.bounds.maxX - xa.bounds.minX, 220);
+  assert.equal(xa.bounds.maxZ - xa.bounds.minZ, 210);
+  assert.equal((xa.zones || []).length, 6);
+  const kinds = new Set((xa.zones || []).map((z) => z.kind));
+  for (const k of ["orthodox", "alley", "border", "market", "residential", "gate"])
+    assert.ok(kinds.has(k), `구역 성격 ${k}`);
+  // 구역 직접 표기 없음: HUD는 장소명만 (관아 거리/서시 뒷골목/주작대로 시전/동시 거리)
+  for (const z of xa.zones)
+    assert.ok(!/정파구역|사파구역|접경구역|주거구역/.test(z.name), `구역명 ${z.name}`);
+  const boundaryGates = xa.elements.filter((e) => e.kind === "gate" &&
+    (e.z === -48 || e.x === -56 || e.x === 56));
+  assert.ok(boundaryGates.length >= 12, `경계 문 ${boundaryGates.length}곳`);
+  assert.ok(boundaryGates.every((e) => !e.sign), "경계 문 간판 없음 (등롱·깃발 분위기로 읽힌다)");
+  assert.ok(xa.props.some((pr) => pr.kind === "lantern" && pr.color === 0xdfe8f0 && pr.z < -48),
+    "관아 거리 쪽 옅은 등");
+  assert.ok(xa.props.some((pr) => pr.kind === "lantern" && pr.color === 0xd94f3d && pr.x < -56),
+    "서시 뒷골목 쪽 붉은 등");
+  // 구역 판정: 관아/서시/시전/동시/남쪽 골목/남문
+  assert.equal(zoneAt(xa, 0, -86)?.kind, "orthodox");
+  assert.equal(zoneAt(xa, -88, -2)?.kind, "alley");
+  assert.equal(zoneAt(xa, 0, 12)?.kind, "border");
+  assert.equal(zoneAt(xa, 78, 12)?.kind, "market");
+  assert.equal(zoneAt(xa, 52, 82)?.kind, "residential");
+  assert.equal(zoneAt(xa, 0, 100)?.kind, "gate");
+  // 건물: 이름 붙은 열린 문 / 이름 없는 닫힌 문, 겹침 0
+  const halls = xa.elements.filter((e) => e.kind === "hall");
+  const open = halls.filter((e) => isOpenBuilding(e));
+  const closed = halls.filter((e) => !isOpenBuilding(e));
+  assert.ok(halls.length >= 95, `건물 ${halls.length}채`);
+  assert.ok(open.length >= 50, `이름 붙은 열린 건물 ${open.length}채`);
+  assert.ok(closed.length >= 40, `이름 없는 닫힌 건물 ${closed.length}채`);
+  assert.ok(open.every((e) => e.sign && e.facility), "열린 건물은 간판+facility");
+  assert.ok(closed.every((e) => !e.sign), "닫힌 건물은 이름 없음");
+  const aabb = (e: any) => {
+    const swap = e.rotationY && Math.abs(Math.sin(e.rotationY)) > 0.5;
+    return { hw: (swap ? e.d : e.w) / 2, hd: (swap ? e.w : e.d) / 2 };
+  };
+  for (let i = 0; i < halls.length; i++) for (let j = i + 1; j < halls.length; j++) {
+    const a = halls[i], b = halls[j], A = aabb(a), B = aabb(b);
+    assert.ok(!(Math.abs(a.x - b.x) < A.hw + B.hw - 0.2 &&
+      Math.abs(a.z - b.z) < A.hd + B.hd - 0.2),
+      `건물 겹침: ${a.sign || "무명"}(${a.x},${a.z}) vs ${b.sign || "무명"}(${b.x},${b.z})`);
+  }
+  // 필수 시설 + 서안 고유 시설(서역상단 회관·낙타 마방)
+  const facilities = new Set(open.map((e) => e.facility));
+  for (const f of ["inn", "restaurant", "bureau", "office", "pharmacy", "smithy",
+    "gisaeng", "gambling", "blackmarket", "station", "tea", "caravan"])
+    assert.ok(facilities.has(f), `시설 ${f}`);
+  const caravan = open.find((e) => e.facility === "caravan")!;
+  assert.equal(caravan.sign, "서역상단 회관");
+  assert.equal(caravan.zone, "alley");
+  assert.ok(open.some((e) => e.sign === "낙타 마방" && e.facility === "station"));
+  // 사람: 실내 주인·동선·구역별 구성, 회관 상주(상단주=표국 의뢰, 통역=정보전)
+  assert.ok(xa.npcs.length >= 95, `NPC ${xa.npcs.length}명`);
+  assert.ok(xa.npcs.filter((n) => n.route && n.route.length >= 2).length >= 14, "일과 동선 NPC");
+  assert.ok(xa.npcs.filter((n) => (n.wanderRadius ?? 2) <= 0.6).length >= 40, "실내 NPC");
+  const jobs = new Set(xa.npcs.map((n) => n.job));
+  for (const j of ["innkeeper", "waiter", "officer", "patrol", "escort", "pharmacist",
+    "smith", "beggar", "gisaeng", "gambling_host", "informant", "bureau_chief",
+    "station_keeper", "ally_master", "wanted"])
+    assert.ok(jobs.has(j), `역할 ${j}`);
+  const chief = xa.npcs.find((n) => n.id === "xa_caravan_chief")!;
+  const interpreter = xa.npcs.find((n) => n.id === "xa_interpreter")!;
+  assert.equal(chief.job, "bureau_chief");
+  assert.equal(interpreter.job, "informant");
+  assert.ok(Math.abs(chief.x - caravan.x) < caravan.w! / 2 + 1 &&
+    Math.abs(chief.z - caravan.z) < caravan.d! / 2 + 2, "상단주는 회관 안에 상주");
+  // 도착/프리뷰/경계 정합: 성벽 밖에서 전환, 역참은 남문 밖, 출구 4방향
+  assert.equal(hubArrivalRadius("xian"), 118);
+  assert.ok(hubPreviewRadius("xian") > hubArrivalRadius("xian") + 80);
+  assert.deepEqual(xa.travelPoint, { x: 0, z: 100 });
+  assert.equal((xa.exits || []).length, 4);
+  assert.equal(xa.quests, undefined); // 의뢰는 data/quests.json 풀에서 생성
 });
 
 test("데이터 의뢰: 단계 진행·보상·열기·포기 (코어 quests.ts)", async () => {
@@ -3050,4 +3135,157 @@ test("날씨: 소리 연동(빗소리·지붕·천둥)과 세이브 호환", () 
   assert.equal(sanitizeWeather({ ...w, kind: "hail" }), null, "모르는 날씨는 탈락");
   assert.equal(sanitizeWeather(null), null);
   assert.ok(weatherLine(w, 600).includes("봄"), "HUD 날씨+계절");
+});
+
+
+test("마교 서열전: 사다리 8인·바로 위 서열만 도전·자격 판정", () => {
+  assert.equal(MAGYO_LADDER.length, 8);
+  const ranks = MAGYO_LADDER.map((r) => r.rank);
+  assert.deepEqual(ranks, [20, 17, 14, 11, 8, 5, 3, 2], "서열 사다리");
+  // 강한 상대일수록 체력·피해가 크다 (성장 체감)
+  for (let i = 1; i < MAGYO_LADDER.length; i++) {
+    assert.ok(MAGYO_LADDER[i].maxHp > MAGYO_LADDER[i - 1].maxHp);
+    assert.ok(MAGYO_LADDER[i].dmg >= MAGYO_LADDER[i - 1].dmg);
+  }
+  const st = emptyMagyoState();
+  assert.equal(st.playerRank, 24, "신입 서열");
+  assert.equal(magyoNextOpponent(st)?.npcId, "magyo_hq_npc3", "첫 상대는 교도");
+  const ctx = { isMember: true, atHub: true, gameMin: 600, duelActive: false, playerHp: 100 };
+  assert.equal(magyoChallengeEligibility(st, "magyo_hq_npc3", ctx).ok, true);
+  // 순서 건너뛰기·비소속·본산 밖·체력 부족은 막힌다
+  assert.equal(magyoChallengeEligibility(st, "magyo_hq_npc1", ctx).ok, false);
+  assert.match(magyoChallengeEligibility(st, "magyo_hq_npc1", ctx).reason, /순서를 지켜라/);
+  assert.equal(magyoChallengeEligibility(st, "magyo_hq_npc3",
+    { ...ctx, isMember: false }).ok, false);
+  assert.equal(magyoChallengeEligibility(st, "magyo_hq_npc3",
+    { ...ctx, atHub: false }).ok, false);
+  assert.equal(magyoChallengeEligibility(st, "magyo_hq_npc3",
+    { ...ctx, playerHp: 5 }).ok, false);
+  assert.equal(magyoRankTitle(2), "좌호법급");
+  assert.equal(magyoSupplyDiscount(24), 0);
+  assert.equal(magyoSupplyDiscount(11), 0.5);
+  assert.equal(magyoSupplyDiscount(5), 1, "호법급은 배급 무료");
+});
+
+test("마교 서열전: 승리하면 자리 맞바꿈+보상+원한, 패배하면 빼앗기고 쿨다운", () => {
+  const st = emptyMagyoState();
+  const win = resolveMagyoDuel(st, "magyo_hq_npc3", true, "challenge", 600);
+  assert.equal(win.rankBefore, 24);
+  assert.equal(win.rankAfter, 20, "교도 서열을 빼앗는다");
+  assert.equal(win.state.opponentRanks["magyo_hq_npc3"], 24, "상대는 내 자리로");
+  assert.ok(win.contribution > 0 && win.gold > 0 && win.grudge > 0,
+    "공헌·금화·상대 원한");
+  assert.ok(win.standing < 0, "마교 서열 상승은 악명으로 남는다");
+  assert.equal(win.state.nextIncomingAt, 600 + 2 * 1440, "하극상 예약");
+  assert.equal(magyoNextOpponent(win.state)?.rank, 17, "다음 상대는 혈수객");
+  // 원본 상태는 불변
+  assert.equal(st.playerRank, 24);
+  // 패배: 서열 유지, 공헌·금화 상실, 재도전 쿨다운 12시간
+  const lose = resolveMagyoDuel(st, "magyo_hq_npc3", false, "challenge", 600);
+  assert.equal(lose.rankAfter, 24);
+  assert.ok(lose.contribution < 0 && lose.gold < 0 && lose.grudge > 0);
+  const ctx = { isMember: true, atHub: true, duelActive: false, playerHp: 100 };
+  assert.equal(magyoChallengeEligibility(lose.state, "magyo_hq_npc3",
+    { ...ctx, gameMin: 600 + 60 }).ok, false, "쿨다운 중 재도전 불가");
+  assert.equal(magyoChallengeEligibility(lose.state, "magyo_hq_npc3",
+    { ...ctx, gameMin: 600 + 12 * 60 }).ok, true, "12시간 뒤 재도전 가능");
+  // 사다리 끝까지 오르면 교주 다음 서열, 이정표 아이템 보상
+  let cur = st;
+  for (const rung of MAGYO_LADDER)
+    cur = resolveMagyoDuel(cur, rung.npcId, true, "challenge", 600).state;
+  assert.equal(cur.playerRank, 2);
+  assert.equal(magyoNextOpponent(cur), null, "더 오를 서열이 없다");
+  const top = resolveMagyoDuel(
+    { ...st, playerRank: 3 }, "magyo_hq_npc1", true, "challenge", 600);
+  assert.equal(top.itemId, "spirit_herb", "호법급 이정표 보상");
+});
+
+test("마교 하극상: 원한 깊은 후보 우선, 방어 승패·거부 대가", () => {
+  let st = resolveMagyoDuel(emptyMagyoState(), "magyo_hq_npc3", true,
+    "challenge", 600).state; // 서열 20위, 교도는 24위로 밀려남
+  st = resolveMagyoDuel(st, "magyo_rank_bloodhand", true, "challenge", 700).state;
+  assert.equal(st.playerRank, 17);
+  // 원한이 깊은 교도(24위)가 가까운 혈수객(20위)보다 먼저 노린다
+  const cand = magyoIncomingCandidate(st, { magyo_hq_npc3: 30 });
+  assert.equal(cand?.npcId, "magyo_hq_npc3", "원한 우선 하극상 후보");
+  assert.equal(magyoIncomingCandidate(st, {})?.npcId, "magyo_rank_bloodhand",
+    "원한이 없으면 가장 가까운 아래 서열");
+  // 방어 승리: 서열 유지 + 보상
+  const issued = issueMagyoChallenge(st, "magyo_rank_bloodhand", 800);
+  assert.equal(issued.pendingChallenge?.expiresAtGameMin, 800 + 1440);
+  const defWin = resolveMagyoDuel(issued, "magyo_rank_bloodhand", true,
+    "defense", 900);
+  assert.equal(defWin.rankAfter, 17);
+  assert.equal(defWin.state.pendingChallenge, null);
+  assert.ok(defWin.contribution > 0);
+  // 방어 패배: 서열 맞바꿈 강등 + 재도전 쿨다운 (하극상 되갚기 루프)
+  const defLose = resolveMagyoDuel(issued, "magyo_rank_bloodhand", false,
+    "defense", 900);
+  assert.equal(defLose.rankAfter, 20, "자리를 빼앗긴다");
+  assert.equal(defLose.state.opponentRanks["magyo_rank_bloodhand"], 17);
+  assert.equal(magyoNextOpponent(defLose.state)?.npcId, "magyo_rank_bloodhand",
+    "빼앗긴 상대가 바로 위 서열 — 되갚을 수 있다");
+  // 거부/기한 초과: 싸우지 않고 서열을 내준다
+  const forfeit = forfeitMagyoChallenge(issued, 900)!;
+  assert.equal(forfeit.rankAfter, 20);
+  assert.ok(forfeit.contribution < 0 && forfeit.credit < 0);
+  assert.equal(forfeitMagyoChallenge(st, 900), null, "도전장 없으면 무효");
+});
+
+test("마교 교내 의뢰: 날짜 순환·순찰/전언/경계 진행·세이브 호환", () => {
+  assert.notEqual(magyoErrandOffer(0), magyoErrandOffer(1), "매일 다른 의뢰");
+  assert.equal(magyoErrandOffer(3), magyoErrandOffer(0), "3일 순환");
+  // 순찰: 지점 3곳을 모두 돌아야 보고 가능
+  let patrol = startMagyoErrand("patrol", 0);
+  assert.equal(patrol.targets.length, 3);
+  patrol = magyoErrandStep(patrol, "gate").errand;
+  assert.equal(patrol.ready, false);
+  patrol = magyoErrandStep(patrol, "gate").errand; // 중복은 진행 없음
+  assert.equal(patrol.done.length, 1);
+  patrol = magyoErrandStep(patrol, "mid").errand;
+  patrol = magyoErrandStep(patrol, "arena").errand;
+  assert.equal(patrol.ready, true);
+  // 전언: 대상 3인 결정적 선택
+  const msg = startMagyoErrand("message", 1);
+  assert.equal(msg.targets.length, 3);
+  assert.deepEqual(startMagyoErrand("message", 1).targets, msg.targets);
+  assert.equal(magyoErrandStep(msg, "magyo_hq_npc2").advanced,
+    msg.targets.includes("magyo_hq_npc2"), "대상 아닌 NPC는 진행 없음");
+  // 산문 경계: 자리에 있을 때만 쌓인다
+  let guard = startMagyoErrand("gate_guard", 2);
+  guard = magyoErrandGuardTick(guard, 10, false).errand;
+  assert.equal(guard.guardSec, 0, "자리를 비우면 안 쌓인다");
+  guard = magyoErrandGuardTick(guard, 10, true).errand;
+  assert.equal(guard.ready, false);
+  guard = magyoErrandGuardTick(guard, 10, true).errand;
+  assert.equal(guard.ready, true);
+  // 세이브 정리: 구버전/깨진 값은 기본값, 모르는 상대는 탈락
+  assert.deepEqual(sanitizeMagyoState(undefined), emptyMagyoState());
+  assert.deepEqual(sanitizeMagyoState("깨짐"), emptyMagyoState());
+  const dirty = sanitizeMagyoState({ playerRank: 11,
+    opponentRanks: { magyo_hq_npc3: 24, unknown_npc: 1 },
+    pendingChallenge: { npcId: "unknown_npc", issuedAtGameMin: 0, expiresAtGameMin: 1 },
+    errand: { kind: "patrol", day: 0, done: ["gate", "nowhere"], ready: false } });
+  assert.equal(dirty.playerRank, 11);
+  assert.equal(dirty.opponentRanks["magyo_hq_npc3"], 24);
+  assert.equal(dirty.pendingChallenge, null, "모르는 도전자는 탈락");
+  assert.deepEqual(dirty.errand?.done, ["gate"]);
+  // 세이브 검증: magyo 없음(구버전) 통과, 있으면 모양 검증
+  const base = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 600, faction: "magyo",
+    locationId: "magyo_hq", gameMin: 600, timeScale: 6, debt: 0,
+    player: { pos: { x: 0, y: 9.14, z: -19.6 }, yaw: 0, hp: 100, maxHp: 100,
+      energy: 100, gold: 30, standing: -20, credit: 0, heat: 0,
+      disguised: false, accusationCount: 0, injuryT: 0, satietyUntil: 0,
+      drunkUntil: 0 },
+    wilderness: null, horse: { rented: false, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null, quests: {},
+    cityQuests: {}, questCooldowns: {}, questSeed: 1, visited: [], npcPersist: {},
+    innPersist: null, roadEvents: [], roadEventSeq: 0, eventSeq: 0,
+    sectGrudges: {}, factionGrudges: {},
+  };
+  assert.equal(validateGameSave(base).ok, true, "구버전(magyo 없음) 통과");
+  assert.equal(validateGameSave({ ...base, magyo: emptyMagyoState() }).ok, true);
+  assert.equal(validateGameSave({ ...base, magyo: { playerRank: "x" } }).ok, false);
+  assert.equal(validateGameSave({ ...base, magyo: [] }).ok, false);
 });
