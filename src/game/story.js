@@ -3,32 +3,32 @@
 // 설계: docs/story-act1.md. 절차 의뢰(quests.js, 📜)와 구분되게 ★로 표시하고
 // HUD·의뢰 패널·지도에 따로 올린다. 인물은 단계 따라 거점을 옮겨 다니며
 // (객잔 마을→낙양→개봉 집결), 해법 선택은 세이브에 남아 다음 막 조건을 정한다.
-import { S, checkTitleChange } from "./state.js?v=202612280123";
-import { clampStanding } from "./rules.js?v=202612280123";
-import { toast } from "./ui.js?v=202612280123";
-import { makeNpc } from "./characters.js?v=202612280123";
-import { safeSpawnNear } from "./physics.js?v=202612280123";
-import { addLedger } from "./systems.js?v=202612280123";
-import { affiliation, currentSect, gainContribution, rankName } from "./sects.js?v=202612280123";
-import { playSfx } from "./audio.js?v=202612280123";
-import { setArmed } from "./armed.js?v=202612280123";
+import { S, checkTitleChange } from "./state.js?v=202612280703";
+import { clampStanding } from "./rules.js?v=202612280703";
+import { toast } from "./ui.js?v=202612280703";
+import { makeNpc } from "./characters.js?v=202612280703";
+import { safeSpawnNear } from "./physics.js?v=202612280703";
+import { addLedger } from "./systems.js?v=202612280703";
+import { affiliation, currentSect, gainContribution, rankName } from "./sects.js?v=202612280703";
+import { playSfx } from "./audio.js?v=202612280703";
+import { setArmed } from "./armed.js?v=202612280703";
 
 // ---------- 코어 미러 (src/core/story.ts와 같은 규칙) ----------
 export const STORY_TITLE = "청운패";
 export const STORY_CHARACTERS = [
   { id: "seol", npcId: "story_seol_yeonhwa", name: "설연화",
     title: "무림맹 전령 · 청운표국 표두의 딸", faction: "jeongpa",
-    homeHubId: "inn_village", spot: [3.5, 11], color: 0x3a6a8a, role: "martial",
+    homeHubId: "inn_village", spot: [4.9, 15.4], color: 0x3a6a8a, role: "martial",
     line: "청운패를 되찾아 아버지의 누명을 벗겨야 해요. 도와주시겠어요?",
     arc: "10년 전 표행 습격으로 아버지 설무극이 맹주령을 빼돌렸다는 누명을 썼다. 패를 공개 회수해 누명을 벗기는 것이 목표." },
   { id: "gu", npcId: "story_gu_mujin", name: "구무진",
     title: "하오문 정보상 · 그날 표행의 생존자", faction: "sapa",
-    homeHubId: "luoyang", spot: [-54, 20], color: 0x6a4a2a, role: "sapa",
+    homeHubId: "luoyang", spot: [-75.6, 28], color: 0x6a4a2a, role: "sapa",
     line: "정보는 공짜가 아니오. 그날 밤 진실도, 패가 어디 있는지도 말이오.",
     arc: "그날 표행에서 혼자 살아남아 빚더미에 앉았다. 패를 암시장에 팔아 빚을 갚고 동생을 빼내려 한다. 진실을 아는 유일한 생존자." },
   { id: "jeok", npcId: "story_jeok_socheon", name: "적소천",
     title: "천마신교 잠입자 · 서열에서 밀려난 자", faction: "magyo",
-    homeHubId: "kaifeng", spot: [80, -30], color: 0x5a2432, role: "sapa",
+    homeHubId: "kaifeng", spot: [112, -42], color: 0x5a2432, role: "sapa",
     line: "맹주령 하나면 정파는 서로를 의심하지. 그 틈이 내 서열을 되돌릴 길이다.",
     arc: "하극상에 져 서열을 잃고 중원에 잠입했다. 청운패를 교에 바쳐 서열을 회복하려 하며, 정파 내분을 노린다." },
 ];
@@ -361,7 +361,7 @@ export function storyCharsAtHub(state, hubId) {
   }
 }
 export const STORY_KAIFENG_SPOTS = {
-  seol: [80, -23], gu: [80, -37], jeok: [80, -30],
+  seol: [112, -32.2], gu: [112, -51.8], jeok: [112, -42],
 };
 export function storySpotFor(state, char, hubId) {
   if (hubId === "kaifeng" && ((state.stage >= 3 && state.stage <= 5) ||
