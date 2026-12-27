@@ -1,13 +1,13 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612271914";
-import { canvas } from "./scene.js?v=202612271914";
-import { closeMap, openMap } from "./map.js?v=202612271914";
-import { $ } from "./dom.js?v=202612271914";
-import { toast } from "./ui.js?v=202612271914";
-import { toggleMute, unlockAudio } from "./audio.js?v=202612271914";
-import { cancelMenu } from "./actions.js?v=202612271914";
-import { toggleArmed } from "./armed.js?v=202612271914";
+import { S } from "./state.js?v=202612272051";
+import { canvas } from "./scene.js?v=202612272051";
+import { closeMap, openMap } from "./map.js?v=202612272051";
+import { $ } from "./dom.js?v=202612272051";
+import { toast } from "./ui.js?v=202612272051";
+import { toggleMute, unlockAudio } from "./audio.js?v=202612272051";
+import { cancelMenu } from "./actions.js?v=202612272051";
+import { toggleArmed } from "./armed.js?v=202612272051";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, interact: false, disguise: false, meditate: false };
@@ -26,7 +26,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyQ") input.disguise = true;
   if (e.code === "KeyR") input.meditate = true;
   if (e.code === "Escape") { cancelMenu(); if (S.mapOpen) closeMap(); }
-  if (e.code === "KeyR" && !e.repeat && S.started && !S.menuOpen) toggleArmed();
+  if (e.code === "KeyT" && S.started && !S.menuOpen) toggleArmed(); // 무장/해제 (R은 운기 전용)
   if (e.code === "KeyM") { if (S.mapOpen) closeMap(); else openMap(); }
   if (e.code === "KeyI") $("detailPanel").classList.toggle("open"); // 소지품 패널
   if (e.code === "KeyN") toast(toggleMute() ? "🔇 소리를 껐다 (N)" : "🔊 소리를 켰다 (N)", 1600);
@@ -78,7 +78,29 @@ export const joy = { active: false, id: null, x: 0, y: 0 };
   bind("btnAtk", "attack"); bind("btnDash", "dash"); bind("btnLeap", "leap"); bind("btnAct", "interact"); bind("btnDis", "disguise"); bind("btnMed", "meditate");
   $("btnMap").addEventListener("pointerdown", (e) => { e.preventDefault(); if (S.mapOpen) closeMap(); else openMap(); });
 }
-document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+// 전역 touchmove 차단은 게임 화면의 당겨 새로고침·고무줄 스크롤만 막는다.
+// 시작 화면(진영/출신 선택)·메뉴·패널처럼 실제로 스크롤되는 영역 안에서는
+// 막으면 안 된다 — 예전에는 무조건 막아 실기기에서 선택 화면이 전혀
+// 스크롤되지 않았다 (CSS pan-y만으로는 이 핸들러를 이길 수 없다).
+const SCROLLABLE_IDS = new Set(["startOverlay", "originBtns", "menuBtns",
+  "detailPanel", "questPanel", "mapInfo"]);
+export function isScrollableTouchTarget(target) {
+  let el = target;
+  for (let depth = 0; el && depth < 12; depth++, el = el.parentElement) {
+    if (el.id && SCROLLABLE_IDS.has(el.id)) return true;
+    if (typeof el.scrollHeight === "number" &&
+        typeof el.clientHeight === "number" &&
+        el.scrollHeight > el.clientHeight + 1 &&
+        typeof getComputedStyle === "function") {
+      const oy = getComputedStyle(el).overflowY;
+      if (oy === "auto" || oy === "scroll") return true;
+    }
+  }
+  return false;
+}
+document.addEventListener("touchmove", (e) => {
+  if (!isScrollableTouchTarget(e.target)) e.preventDefault();
+}, { passive: false });
 // 배속 조절 (검증용, 기본 6배속=하루 실제 4시간)
 document.querySelectorAll(".speedBtn").forEach((btn) => {
   btn.addEventListener("click", () => {

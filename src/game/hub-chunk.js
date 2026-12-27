@@ -1,21 +1,22 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271914";
-import { M, S } from "./state.js?v=202612271914";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271914";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271914";
-import { makeNpc } from "./characters.js?v=202612271914";
-import { buildLocationScene } from "./hub-layout.js?v=202612271914";
-import { locationById } from "./map.js?v=202612271914";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271914";
-import { updateHud } from "./ui.js?v=202612271914";
-import { makeTraceMarker } from "./systems.js?v=202612271914";
-import { spawnQuestEntities } from "./quests.js?v=202612271914";
-import { resetSectAlert } from "./hostility.js?v=202612271914";
-import { spawnMagyoNpcs } from "./magyo.js?v=202612271914";
-import { spawnPortBoatman } from "./river.js?v=202612271914";
-import { spawnStoryNpcs } from "./story.js?v=202612271914";
-import { spawnLootDrops } from "./loot.js?v=202612271914";
+import { hubLayoutOf } from "./data.js?v=202612272051";
+import { M, S } from "./state.js?v=202612272051";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612272051";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612272051";
+import { makeNpc } from "./characters.js?v=202612272051";
+import { buildLocationScene } from "./hub-layout.js?v=202612272051";
+import { locationById } from "./map.js?v=202612272051";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612272051";
+import { updateHud } from "./ui.js?v=202612272051";
+import { makeTraceMarker } from "./systems.js?v=202612272051";
+import { spawnQuestEntities } from "./quests.js?v=202612272051";
+import { resetSectAlert } from "./hostility.js?v=202612272051";
+import { spawnMagyoNpcs } from "./magyo.js?v=202612272051";
+import { spawnPortBoatman } from "./river.js?v=202612272051";
+import { spawnStoryNpcs } from "./story.js?v=202612272051";
+import { spawnLootDrops } from "./loot.js?v=202612272051";
+import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612272051";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -216,6 +217,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   if (!S.visited.includes(id)) S.visited.push(id);
   buildLocationScene(loc);
   spawnMagyoNpcs(); // 천마신교 본산이면 서열 사다리 NPC를 세운다 (magyo.js)
+  spawnFrontPatrols(id); // 접경 거점이면 전선 장악·긴장대로 순찰을 세운다 (frontline.js)
   spawnStoryNpcs(); // 주이야기 인물이 이 거점에 있어야 하면 세운다 (story.js)
   spawnLootDrops(); // 이 거점에 떨어진 전리품 복원 (loot.js)
   spawnPortBoatman(id); // 나루터 거점이면 뱃사공을 세운다 (river.js)
@@ -256,6 +258,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   alleyLight.position.set(id === "inn_village" ? 15 : p.pos.x, 3, id === "inn_village" ? 7 : p.pos.z);
   if (S.revenge && S.revenge.state === "fighting") spawnBrother();
   resetSectAlert(loc); // 거점 경계 단계 초기화 (소속·원한으로 다음 틱에 판정)
+  announceFrontOnEnter(id); // 접경 전선이 평소와 다르면 입장 분위기 안내
   spawnQuestEntities(true); // 진행 중 퀘스트 대상을 이 거점 씬에 재배치
   updateHubLod(true);
   updateHud();

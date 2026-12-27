@@ -4,17 +4,18 @@
 // 맞바꾸고, 꺾인 상대의 원한이 하극상 도전으로 돌아오며, 교내 의뢰가
 // 도전 사이 공헌을 쌓는 일상이다. 도전자는 유틸리티 AI(behavior.js)가
 // 성격·원한·전력으로 정한다 — 하드코딩 분기가 아니다.
-import { S, effMaxHp } from "./state.js?v=202612271914";
-import { clampStanding } from "./rules.js?v=202612271914";
-import { toast } from "./ui.js?v=202612271914";
-import { makeNpc } from "./characters.js?v=202612271914";
-import { assignSchedules } from "./schedule.js?v=202612271914";
-import { decideForNpc } from "./behavior.js?v=202612271914";
-import { addLedger } from "./systems.js?v=202612271914";
-import { affiliation, gainContribution, rankName } from "./sects.js?v=202612271914";
-import { grantItem, itemDefById } from "./economy.js?v=202612271914";
-import { playSfx } from "./audio.js?v=202612271914";
-import { setArmed } from "./armed.js?v=202612271914";
+import { S, effMaxHp } from "./state.js?v=202612272051";
+import { clampStanding } from "./rules.js?v=202612272051";
+import { toast } from "./ui.js?v=202612272051";
+import { makeNpc } from "./characters.js?v=202612272051";
+import { assignSchedules } from "./schedule.js?v=202612272051";
+import { decideForNpc } from "./behavior.js?v=202612272051";
+import { addLedger } from "./systems.js?v=202612272051";
+import { affiliation, gainContribution, rankName } from "./sects.js?v=202612272051";
+import { grantItem, itemDefById } from "./economy.js?v=202612272051";
+import { playSfx } from "./audio.js?v=202612272051";
+import { setArmed } from "./armed.js?v=202612272051";
+import { frontRankDelta, shiftFrontline } from "./frontline.js?v=202612272051";
 
 // ---------- 코어 미러 (src/core/magyo.ts와 같은 규칙) ----------
 export const MAGYO_HUB_ID = "magyo_hq";
@@ -433,6 +434,10 @@ function applyDuelResult(res, npc, reason) {
       addLedger("player", npc.id, "grudge", res.grudge,
         reason === "forfeit" ? "도전을 피한 수치" : "서열전에서 진 굴욕");
   }
+  // 서열 변동은 접경 전선 사기로 이어진다 (frontline.js)
+  shiftFrontline(frontRankDelta(res.rankBefore, res.rankAfter), 0,
+    res.rankAfter < res.rankBefore ? "교내 강자가 올라 접경 사기가 올랐다."
+      : "교내 서열이 흔들려 접경이 술렁인다.");
   const rankText = res.rankAfter !== res.rankBefore
     ? `서열 ${res.rankBefore}위 → ${res.rankAfter}위 (${magyoRankTitle(res.rankAfter)})`
     : `서열 ${res.rankAfter}위 유지`;

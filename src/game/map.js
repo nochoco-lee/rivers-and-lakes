@@ -1,11 +1,12 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271914";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271914";
-import { M, S } from "./state.js?v=202612271914";
-import { $ } from "./dom.js?v=202612271914";
-import { toast } from "./ui.js?v=202612271914";
-import { updateTraces } from "./systems.js?v=202612271914";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612272051";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612272051";
+import { M, S } from "./state.js?v=202612272051";
+import { $ } from "./dom.js?v=202612272051";
+import { toast } from "./ui.js?v=202612272051";
+import { updateTraces } from "./systems.js?v=202612272051";
+import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612272051";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -113,6 +114,18 @@ export function questHubMarks() {
   if (storyStage < storyHubByStage.length)
     push(storyHubByStage[storyStage],
       { title: "주이야기 1막 「청운패」", giverName: "설연화·구무진·적소천", kind: "story" });
+  else if (S.story && (S.story.act2Stage || 0) >= 4 &&
+      (S.story.act3Stage || 0) < 5) {
+    // 3막: 소집자는 2막 시작 인물(홈 거점), 시작 뒤에는 개봉 집결
+    const home3 = { seol: "inn_village", gu: "luoyang", jeok: "kaifeng" };
+    const ally3 = { orthodox: "seol", sapa: "gu", magyo: "jeok", independent: null }[S.story.branch];
+    const route3 = S.story.disposition === "betray" ? "pursuit" : S.story.branch;
+    const start3 = route3 === "pursuit" ? (ally3 || "seol")
+      : { orthodox: "seol", sapa: "gu", magyo: "jeok", independent: "seol" }[route3];
+    const hub3 = (S.story.act3Stage || 0) === 0 ? home3[start3] : "kaifeng";
+    if (hub3) push(hub3,
+      { title: "주이야기 3막 「강호의 판」", giverName: "설연화·구무진·적소천", kind: "story" });
+  }
   else if (S.story && (S.story.act2Stage || 0) < 4) {
     const home = { seol: "inn_village", gu: "luoyang", jeok: "kaifeng" };
     const ally = { orthodox: "seol", sapa: "gu", magyo: "jeok", independent: null }[S.story.branch];
@@ -187,7 +200,7 @@ export function renderMap() {
   const qMarks = questHubMarks();
   for (const it of items) {
     const b = document.createElement("button");
-    b.className = `mapNode ${it.loc.faction} ${it.loc.kind}` +
+    b.className = `mapNode ${effectiveFactionOf(it.loc)} ${it.loc.kind}` + // 접경은 장악 진영 색
       (it.isCurrent ? " current" : "") + (it.isSelected ? " selected" : "") +
       (it.labelOffset ? "" : " labelHidden");
     b.dataset.id = it.loc.id;
@@ -251,7 +264,8 @@ export function selectMapLocation(id) { // 정보만 보여준다. 이동 버튼
   const dirs = ["남", "남동", "동", "북동", "북", "북서", "서", "남서"]; // bearing atan2(dx,dz): 남=0, 동=90도
   const dirName = dirs[Math.round(((bearing * 180 / Math.PI) + 360) % 360 / 45) % 8];
   const geo = hubGeo(id), ter = terrainAt(geo.lon, geo.lat);
-  let html = `<b style="color:#ffd75e">${loc.name}</b> · ${loc.region} · ${FACTION_NAME[loc.faction]} ${KIND_NAME[loc.kind]}` +
+  let html = `<b style="color:#ffd75e">${loc.name}</b> · ${loc.region} · ${FACTION_NAME[effectiveFactionOf(loc)]} ${KIND_NAME[loc.kind]}` +
+    (isFrontHub(id) ? `<br>⚔ ${frontStatusLine(frontlineState())}` : "") +
     (S.visited.includes(id) ? " · 방문함" : "") + `<br>${loc.desc}` +
     `<br>지형: ${ter.regionName} · 고도 약 ${ter.elevation}m · 실제 좌표 동경 ${geo.lon}° 북위 ${geo.lat}°`;
   const qmHere = questHubMarks().get(id) || [];
@@ -269,6 +283,7 @@ export function selectMapLocation(id) { // 정보만 보여준다. 이동 버튼
 }
 export function advanceGameTime(gameMin) { // 이동 중에도 세계는 흐른다
   S.gameMin += gameMin;
+  updateFrontline(); // 시간 점프만큼 접경 전선도 진행한다 (frontline.js)
   updateTraces();
   if (S.revenge && S.revenge.state === "coming" && !S.revenge.warned &&
       S.gameMin >= S.revenge.warnGameMin) {

@@ -4,18 +4,19 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612271914";
-import { M, S, checkTitleChange } from "./state.js?v=202612271914";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271914";
-import { addLedger } from "./systems.js?v=202612271914";
-import { toast } from "./ui.js?v=202612271914";
-import { makeNpc } from "./characters.js?v=202612271914";
-import { grantItem, itemDefById } from "./economy.js?v=202612271914";
-import { questGiverAvailable } from "./schedule.js?v=202612271914";
-import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612271914";
-import { playerSectQuestText } from "./player-sect.js?v=202612271914";
-import { box, label } from "./scene.js?v=202612271914";
-import { playSfx } from "./audio.js?v=202612271914";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612272051";
+import { M, S, checkTitleChange } from "./state.js?v=202612272051";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612272051";
+import { addLedger } from "./systems.js?v=202612272051";
+import { toast } from "./ui.js?v=202612272051";
+import { makeNpc } from "./characters.js?v=202612272051";
+import { grantItem, itemDefById } from "./economy.js?v=202612272051";
+import { questGiverAvailable } from "./schedule.js?v=202612272051";
+import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612272051";
+import { playerSectQuestText } from "./player-sect.js?v=202612272051";
+import { box, label } from "./scene.js?v=202612272051";
+import { playSfx } from "./audio.js?v=202612272051";
+import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612272051";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -74,7 +75,8 @@ function hubNpcInfos(loc) {
 function hubInfo(loc) {
   const w = hubWorldPos(loc.id) || { x: 0, z: 0 };
   return { id: loc.id, name: loc.name, kind: loc.kind, template: loc.template,
-    faction: loc.faction, worldX: w.x, worldZ: w.z, npcs: hubNpcInfos(loc) };
+    faction: effectiveHubFaction(loc.id, loc.faction, frontline()),
+    worldX: w.x, worldZ: w.z, npcs: hubNpcInfos(loc) };
 }
 export function questContext(gameMin = S.gameMin) {
   const loc = WORLD_LOCATIONS.find((l) => l.id === S.locationId) || WORLD_LOCATIONS[0];
@@ -83,6 +85,7 @@ export function questContext(gameMin = S.gameMin) {
     standing: S.player.standing, credit: S.player.credit,
     hub: hubInfo(loc), locations: WORLD_LOCATIONS.map(hubInfo),
     cooldownUntil: S.questCooldowns,
+    frontBalance: frontline().balance, frontSupply: frontline().supply,
     activeTemplateIds: Object.values(S.cityQuests)
       .filter((p) => p.state === "active" && p.def).map((p) => p.def.templateId),
   };
@@ -99,6 +102,9 @@ function templateConditionsOk(t, ctx) {
   if (c.hubIds && !c.hubIds.includes(ctx.hub.id)) return false;
   if (c.excludeHubIds && c.excludeHubIds.includes(ctx.hub.id)) return false;
   if (c.phases && !c.phases.includes(phaseOfGameMin(ctx.gameMin))) return false;
+  if (c.frontMin !== undefined && (ctx.frontBalance ?? 0) < c.frontMin) return false;
+  if (c.frontMax !== undefined && (ctx.frontBalance ?? 0) > c.frontMax) return false;
+  if (c.supplyMax !== undefined && (ctx.frontSupply ?? 50) > c.supplyMax) return false;
   if ((ctx.cooldownUntil[questCooldownKey(t.id, ctx.hub.id)] || 0) > ctx.gameMin)
     return false;
   if (ctx.activeTemplateIds.includes(t.id)) return false;
@@ -135,7 +141,8 @@ export function instantiateQuest(t, ctx, giver, period) {
   const instanceId = `q_${t.id}_${ctx.hub.id}_${giver.id}_${period}`;
   const item = t.items?.length ? pick(rng, t.items) : "물건";
   const place = t.places?.length ? pick(rng, t.places) : "거점 밖 길목";
-  const gold = rangeInt(rng, t.reward.goldRange);
+  const gold = Math.round(rangeInt(rng, t.reward.goldRange) *
+    (ctx.hub.kind === "border" ? frontQuestGoldFactor(ctx.frontBalance ?? 0) : 1)); // 접경 위험 수당
   const rewardItems = (t.reward.rewardItems || [])
     .filter((ri) => rng() < ri.chance)
     .map((ri) => ({ item: ri.item, count: ri.count }));
@@ -306,6 +313,8 @@ function applyReward(def, prog) {
   if (contribText) parts.push(contribText.replace(/^ · /, ""));
   const ownSectText = playerSectQuestText(def); // 자기 문파면 문파 공헌·평판 (player-sect.js)
   if (ownSectText) parts.push(ownSectText);
+  const frontText = frontQuestCompleted(def.templateId); // 접경 의뢰는 전선을 민다
+  if (frontText) parts.push(`⚔ ${frontText}`);
   playSfx("questComplete");
   toast(`✅ 의뢰 완료: ${def.title}${parts.length ? ` (${parts.join(" · ")})` : ""}`, 3800);
   checkTitleChange();

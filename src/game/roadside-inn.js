@@ -4,17 +4,18 @@
 // NPC를 실제로 세우고(일과 연동), 멀어지면 시야 밖에서 치운다. 객잔은 앉아
 // 식사하는 자리, 숙박/운기조식 방(습격 없는 밤), 정보 거래·길 소문·간단
 // 의뢰가 모이는 거점으로 동작한다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612271914";
-import { makeNpc } from "./characters.js?v=202612271914";
-import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612271914";
-import { itemCount, removeItem } from "./economy.js?v=202612271914";
-import { applyMartialGain, martialState } from "./martial.js?v=202612271914";
-import { addLedger } from "./systems.js?v=202612271914";
-import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612271914";
-import { nearestHubs } from "./data.js?v=202612271914";
-import { advanceGameTime } from "./map.js?v=202612271914";
-import { toast } from "./ui.js?v=202612271914";
-import { playSfx } from "./audio.js?v=202612271914";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612272051";
+import { makeNpc } from "./characters.js?v=202612272051";
+import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612272051";
+import { itemCount, removeItem } from "./economy.js?v=202612272051";
+import { applyMartialGain, martialState } from "./martial.js?v=202612272051";
+import { addLedger } from "./systems.js?v=202612272051";
+import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612272051";
+import { nearestHubs } from "./data.js?v=202612272051";
+import { advanceGameTime } from "./map.js?v=202612272051";
+import { toast } from "./ui.js?v=202612272051";
+import { playSfx } from "./audio.js?v=202612272051";
+import { frontInfoLine } from "./frontline.js?v=202612272051";
 
 // ---------- 코어 미러 (src/core/roadside-inn.ts와 같은 규칙) ----------
 export const ROADSIDE_INN_SIZE = { w: 11, d: 8, h: 3.8 };
@@ -386,6 +387,7 @@ export function hearRoadRumor(site) {
   let msg;
   if (bandits) msg = `이 근처 길목에 녹림이 통행료를 걷는다는 소문이오. 조심하시오.`;
   else if (caravan) msg = `${hubNameOf(caravan.destHubId)}로 가는 표행이 이 길을 지난다오. 호위를 구할지도 모르오.`;
+  else if (frontInfoLine()) msg = frontInfoLine(); // 접경 전선 소식이 길까지 닿는다
   else if (S.revenge && S.revenge.state === "coming")
     msg = "원한 맺힌 집안에서 복수를 준비 중이라는 소문이 돌고 있소.";
   else msg = `가까운 거점은 ${near.map((h) => `${h.name} 약 ${Math.round(h.dist)}m`).join(", ")}이오. 길은 그쪽으로 이어지오.`;

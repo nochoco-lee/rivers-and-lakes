@@ -4,12 +4,13 @@
 // 낭인은 문파 본거지의 접선 창구 NPC에게 입문하고, 문파 의뢰로 공헌을
 // 쌓아 지위가 오르며, 지위 따라 대표 무공 전수·시설 할인·NPC 대우가
 // 갈린다. 이탈/파문은 원한을 남기고 낭인으로 돌아간다.
-import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612271914";
-import { S } from "./state.js?v=202612271914";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612271914";
-import { toast } from "./ui.js?v=202612271914";
-import { STARTING_INVENTORY } from "./economy.js?v=202612271914";
-import { playSfx } from "./audio.js?v=202612271914";
+import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612272051";
+import { S } from "./state.js?v=202612272051";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612272051";
+import { toast } from "./ui.js?v=202612272051";
+import { STARTING_INVENTORY } from "./economy.js?v=202612272051";
+import { playSfx } from "./audio.js?v=202612272051";
+import { frontline } from "./frontline.js?v=202612272051";
 
 // ---------- 코어 미러 (src/core/sects.ts와 같은 규칙) ----------
 export const emptyAffiliation = () => ({
@@ -166,8 +167,13 @@ export const affiliation = () => (S.affiliation ||= emptyAffiliation());
 export const currentSect = () => sectDefById(affiliation().sectId);
 export const currentOrigin = () => originDefById(affiliation().originId);
 export const currentRank = () => rankForContribution(affiliation().contribution);
-export const sectHere = () => (S.wilderness ? null
-  : sectAtHub(sectDefs(), S.locationId, affiliation().sectId));
+export const sectHere = () => {
+  if (S.wilderness) return null;
+  // 혈운관 분타가 정파에 함락되면 분타 혜택·접선이 끊긴다 (frontline.js)
+  if (S.locationId === "magyo_outpost" &&
+      frontline().control.magyo_outpost !== "magyo") return null;
+  return sectAtHub(sectDefs(), S.locationId, affiliation().sectId);
+};
 export const isMemberHere = () => {
   const sect = sectHere();
   return !!sect && affiliation().sectId === sect.id;

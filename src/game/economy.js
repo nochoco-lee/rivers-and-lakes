@@ -4,12 +4,13 @@
 // 상점 NPC 매칭은 직업(job, 없으면 이름 추정)+이름 키워드로 한다:
 // 약방 주인→약방, 전당포 주인→전당포, 행상인→잡화점 등. 기존 시설
 // 서비스(치료/벼리기/식사)는 actions.js에 그대로 있고, 여기는 물건 거래다.
-import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612271914";
-import { S } from "./state.js?v=202612271914";
-import { inAlley, inferNpcJob } from "./rules.js?v=202612271914";
-import { toast } from "./ui.js?v=202612271914";
-import { playSfx } from "./audio.js?v=202612271914";
-import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612271914";
+import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612272051";
+import { S } from "./state.js?v=202612272051";
+import { inAlley, inferNpcJob } from "./rules.js?v=202612272051";
+import { toast } from "./ui.js?v=202612272051";
+import { playSfx } from "./audio.js?v=202612272051";
+import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612272051";
+import { frontPriceFactor, frontSellFactor, frontline } from "./frontline.js?v=202612272051";
 
 export const ITEM_CATEGORIES = ["food", "medicine", "weapon", "misc", "manual"];
 export const SHOP_KINDS = ["general", "pharmacy", "smithy", "inn",
@@ -77,6 +78,7 @@ export function buyPrice(item, ctx) {
   else if (ctx.shop === "pawn") factor *= 0.95;
   else if (item.shops[0] === ctx.shop) factor *= 0.9;
   factor *= 1 - Math.min(0.3, Math.max(0, ctx.discount || 0)); // 문파 지위 할인
+  factor *= ctx.frontFactor ?? 1; // 접경 전선 물가 (frontline.js)
   return Math.max(1, Math.round(item.price * factor));
 }
 export function sellPrice(item, ctx) {
@@ -84,7 +86,8 @@ export function sellPrice(item, ctx) {
     : ctx.shop === "blackmarket" ? 0.55
     : item.shops[0] === ctx.shop ? 0.5
     : ctx.shop === "general" ? 0.45 : 0.4;
-  return Math.max(1, Math.floor(item.price * ratio));
+  const front = ctx.shop === "blackmarket" ? (ctx.frontSellFactor ?? 1) : 1;
+  return Math.max(1, Math.floor(item.price * ratio * front));
 }
 export function shopBuys(item, shop) {
   return shop === "pawn" || shop === "general" || shop === "blackmarket" ||
@@ -162,13 +165,20 @@ export function shopContextForNpc(n) {
   const open = canTradeAt(npcScheduleInfo(n), shop, S.gameMin);
   // 문파 본거지 상점은 지위 따라 할인 (sects.js sectPerks.shopDiscount 미러 수치)
   const aff = S.affiliation;
-  const homeSect = !S.wilderness && aff && aff.sectId
+  const branchLost = S.locationId === "magyo_outpost" &&
+    frontline().control.magyo_outpost !== "magyo"; // 분타 함락 시 할인 중단
+  const homeSect = !S.wilderness && aff && aff.sectId && !branchLost
     ? sectDefs().find((x) => x.id === aff.sectId && (x.homeHubId === S.locationId || (x.branchHubIds || []).includes(S.locationId))) : null;
   const rank = !homeSect ? 0
     : aff.contribution >= 200 ? 3 : aff.contribution >= 90 ? 2
     : aff.contribution >= 30 ? 1 : 0;
   const discount = [0, 0.1, 0.2, 0.3][rank];
   return { shop, discount, hubKind: S.wilderness ? "village" : (loc ? loc.kind : "village"),
+    // 접경 전선 물가: 긴장·보급 차단이면 비싸고 장악 진영 일원은 싸다
+    frontFactor: S.wilderness ? 1
+      : frontPriceFactor(frontline(), S.locationId, S.faction),
+    frontSellFactor: S.wilderness ? 1
+      : frontSellFactor(frontline(), S.locationId),
     open, hoursLabel: shopHoursLabel(shop),
     shopOpen: shopOpenAt(shop, S.gameMin) };
 }
