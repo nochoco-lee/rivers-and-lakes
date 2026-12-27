@@ -1611,6 +1611,94 @@
     "blackmarket",
     "pawn"
    ]
+  },
+  {
+   "id": "manual_bukhae_hanbing_qigong",
+   "name": "한빙심법 비급",
+   "icon": "❄",
+   "category": "manual",
+   "price": 145,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "한빙심법 비급. 읽으면 무공을 익히거나 숙련이 오른다. 세외 비급이라 객원 전수 허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "bukhae_hanbing_qigong"
+   }
+  },
+  {
+   "id": "manual_bukhae_bingbaek_sword",
+   "name": "빙백검법 비급",
+   "icon": "🧊",
+   "category": "manual",
+   "price": 240,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "빙백검법 비급. 읽으면 무공을 익히거나 숙련이 오른다. 세외 비급이라 객원 전수 허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "bukhae_bingbaek_sword"
+   }
+  },
+  {
+   "id": "manual_bukhae_ice_palm",
+   "name": "북해빙장 비급",
+   "icon": "🌨",
+   "category": "manual",
+   "price": 340,
+   "shops": [
+    "blackmarket"
+   ],
+   "desc": "북해빙장 비급. 읽으면 무공을 익히거나 숙련이 오른다. 세외 비급이라 객원 전수 허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "bukhae_ice_palm"
+   }
+  },
+  {
+   "id": "manual_nanman_godok_intro",
+   "name": "고독길들이기 비급",
+   "icon": "🪲",
+   "category": "manual",
+   "price": 145,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "고독길들이기 비급. 읽으면 무공을 익히거나 숙련이 오른다. 세외 비급이라 객원 전수 허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "nanman_godok_intro"
+   }
+  },
+  {
+   "id": "manual_nanman_godok_palm",
+   "name": "고독장 비급",
+   "icon": "☠",
+   "category": "manual",
+   "price": 240,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "고독장 비급. 읽으면 무공을 익히거나 숙련이 오른다. 세외 비급이라 객원 전수 허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "nanman_godok_palm"
+   }
+  },
+  {
+   "id": "manual_nanman_mango_art",
+   "name": "만고귀종 비급",
+   "icon": "🦂",
+   "category": "manual",
+   "price": 340,
+   "shops": [
+    "blackmarket"
+   ],
+   "desc": "만고귀종 비급. 읽으면 무공을 익히거나 숙련이 오른다. 세외 비급이라 객원 전수 허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "nanman_mango_art"
+   }
   }
  ],
  "note": "아이템 정의. 형식·검증은 src/core/economy.ts validateItems, 설계는 docs/economy.md. shops[0]이 전문 상점(매입가 할인)이다.",

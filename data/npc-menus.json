@@ -236,6 +236,18 @@
    "note": "승선 중 선원·수적에게만"
   },
   {
+   "id": "levy",
+   "label": "🧾 통행료·자릿세·강세",
+   "ids": [
+    "nokrim_toll",
+    "heukdo_toll",
+    "surochae_toll"
+   ],
+   "where": "hub",
+   "provider": "levy.levyMenuOptions",
+   "note": "징수꾼 본인에게만. 녹림 통행료·흑도 자릿세·수로채 강세"
+  },
+  {
    "id": "directions",
    "label": "🧭 길 묻기",
    "where": "hub",
