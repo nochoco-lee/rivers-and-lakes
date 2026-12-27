@@ -6,9 +6,11 @@
 <title>강호행(江湖行) — 실제 지도 기반 방향 이동 프로토타입</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { width:100%; height:100%; overflow:hidden; background:#87b5d6; touch-action:none;
+  /* touch-action:none을 html/body에 걸면 조상 교집합 규칙/구형 WebKit에서
+     시작 화면·메뉴 스크롤까지 막힐 수 있다. 게임 캔버스에만 건다. */
+  html,body { width:100%; height:100%; overflow:hidden; background:#87b5d6;
     font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; user-select:none; -webkit-user-select:none; }
-  #game { position:fixed; inset:0; display:block; }
+  #game { position:fixed; inset:0; display:block; touch-action:none; }
   /* HUD: 상단은 압축 칩만. 상세는 ☰ 패널로 접는다 (화면 가림 최소화) */
   #hud { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:8px; z-index:10;
     background:rgba(20,16,10,.55); color:#f5ead2; border:1px solid rgba(245,234,210,.3);
@@ -22,13 +24,19 @@
   #hpFill { background:#d94f3d; } #enFill { background:#4fa3d9; }
   #hpNum { font-size:11px; min-width:44px; text-align:right; }
   #titleLine { color:#ffd75e; font-size:12px; font-weight:700; margin-top:3px; white-space:nowrap; overflow:hidden; }
+  /* 칩 줄은 HUD(왼쪽 148px) 침범 없이 오른쪽 영역 안에서만 줄바꿈한다.
+     예전에는 한 줄 nowrap이라 모바일에서 나침반·HUD 위로 겹쳐 무장 칩이
+     나침반(z20) 아래 깔려 보이지도 눌리지도 않았다 (2026-12-27 피드백). */
   #chips { position:fixed; top:calc(8px + env(safe-area-inset-top)); right:8px; z-index:14;
-    display:flex; gap:5px; align-items:center; }
+    display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:flex-end;
+    max-width:calc(100vw - 176px); }
   .chip { background:rgba(20,16,10,.55); color:#ffe9b8; border:1px solid rgba(245,234,210,.3);
-    border-radius:999px; padding:4px 9px; font-size:12px; font-weight:700; white-space:nowrap; }
+    border-radius:999px; padding:4px 9px; font-size:12px; font-weight:700; white-space:nowrap;
+    min-height:30px; display:inline-flex; align-items:center; justify-content:center; }
+  button.chip { cursor:pointer; font-family:inherit; }
   #alertChip { display:none; background:rgba(150,30,20,.8); color:#fff; border-color:rgba(255,180,160,.7); }
-  #btnDetail { cursor:pointer; width:30px; height:26px; padding:0; text-align:center; font-size:14px; }
-  #detailPanel { position:fixed; top:calc(42px + env(safe-area-inset-top)); right:8px; z-index:14;
+  #btnDetail { cursor:pointer; width:34px; height:30px; padding:0; text-align:center; font-size:14px; }
+  #detailPanel { position:fixed; top:calc(46px + env(safe-area-inset-top)); right:8px; z-index:22;
     display:none; width:min(270px,78vw); background:rgba(20,16,10,.82); color:#f5ead2;
     border:1px solid rgba(245,234,210,.35); border-radius:12px; padding:10px 12px;
     font-size:12.5px; line-height:1.6; max-height:82dvh; overflow-y:auto;
@@ -38,20 +46,26 @@
     background:rgba(20,16,10,.55); color:#ffd75e; border-radius:8px; padding:4px 9px;
     font-size:12px; font-weight:700; white-space:pre-line; pointer-events:none; max-width:min(62vw,340px); }
   #questLine:empty { display:none; }
+  /* 시작 화면: 내용 전체가 스크롤 영역이다. flex 중앙 정렬은 내용이
+     넘칠 때 위쪽이 잘려 도달할 수 없으므로 flex-start를 기본으로 하고,
+     지원하는 브라우저에서만 safe center로 가운데 둔다. */
   #startOverlay { position:fixed; inset:0; z-index:30; background:rgba(12,10,6,.82);
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    height:100vh; height:100dvh;
+    display:flex; flex-direction:column; align-items:center;
+    justify-content:flex-start; justify-content:safe center; gap:14px;
     color:#f5ead2; text-align:center; padding:20px;
+    padding-top:calc(20px + env(safe-area-inset-top));
+    padding-bottom:calc(24px + env(safe-area-inset-bottom));
     overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain;
     -webkit-overflow-scrolling:touch; }
-  /* 작은 화면: 위에서부터 쌓고 전체를 스크롤한다 (버튼 도달 보장) */
+  /* 버튼 위에서 시작한 스와이프도 스크롤이 되게 자손까지 pan-y 명시 */
+  #startOverlay * { touch-action:pan-y; }
   @media (max-height:760px) {
-    #startOverlay { justify-content:flex-start;
-      padding-top:calc(16px + env(safe-area-inset-top));
-      padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
     #startOverlay h1 { font-size:24px; }
   }
   #factionBtns, #originBtns { flex:none; width:100%; }
-  #originBtns { touch-action:pan-y; overscroll-behavior:contain;
+  #originBtns { max-height:52vh; max-height:52dvh; overflow-y:auto;
+    touch-action:pan-y; overscroll-behavior:contain;
     -webkit-overflow-scrolling:touch; }
   #startOverlay h1 { font-size:30px; letter-spacing:6px; color:#ffd75e; }
   #startOverlay p { font-size:14px; line-height:1.6; max-width:520px; }
@@ -60,7 +74,7 @@
     font-size:16px; font-weight:700; text-align:left; }
   .factionBtn small { display:block; font-size:12.5px; font-weight:400; color:#e8dcc0; margin-top:3px; line-height:1.5; }
   .factionBtn:active { background:rgba(180,60,40,.6); }
-  #toast { position:fixed; left:50%; bottom:24%; transform:translateX(-50%); z-index:11;
+  #toast { position:fixed; left:50%; bottom:24%; transform:translateX(-50%); z-index:26;
     background:rgba(20,16,10,.78); color:#ffe9b8; padding:10px 18px; border-radius:10px;
     font-size:16px; font-weight:700; text-align:center; opacity:0; transition:opacity .25s;
     pointer-events:none; max-width:88vw; }
@@ -93,12 +107,14 @@
     border-radius:7px; padding:4px 8px; font-size:12.5px; font-weight:700; cursor:pointer; }
   .speedBtn.on { background:rgba(180,60,40,.8); color:#fff; }
   #questPanel { position:fixed; right:8px; top:calc(42px + env(safe-area-inset-top)); z-index:13;
-    display:none; flex-direction:column; gap:5px; align-items:flex-end; }
+    display:none; flex-direction:column; gap:5px; align-items:flex-end;
+    max-height:min(46dvh,340px); overflow-y:auto; touch-action:pan-y;
+    overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   .questBtn { background:rgba(20,16,10,.65); color:#ffe9b8; border:1px solid rgba(255,233,184,.55);
     border-radius:8px; padding:6px 10px; font-size:12.5px; font-weight:700; cursor:pointer; }
   #menuOverlay { position:fixed; inset:0; z-index:25; background:rgba(12,10,6,.55);
     display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:20px; }
-  #menuBtns { max-height:62vh; overflow-y:auto; padding:2px;
+  #menuBtns { max-height:62vh; max-height:62dvh; overflow-y:auto; padding:2px;
     touch-action:pan-y; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   #menuCloseBtn { width:min(400px,88vw); padding:12px 16px; border-radius:12px; cursor:pointer;
     background:rgba(120,40,30,.9); border:2px solid rgba(255,180,150,.8); color:#fff;
@@ -110,10 +126,18 @@
     border-radius:7px; padding:3px 9px; font-size:12px; font-weight:700; cursor:pointer; }
   #menuTitle { color:#ffd75e; font-size:19px; font-weight:700; text-align:center; max-width:88vw; line-height:1.5; }
   .menuBtn { width:min(400px,88vw); padding:12px 16px; border-radius:12px; cursor:pointer;
+    touch-action:pan-y;
     background:rgba(20,16,10,.85); border:2px solid rgba(255,233,184,.55); color:#ffe9b8;
     font-size:15.5px; font-weight:700; text-align:left; }
   .menuBtn:active { background:rgba(180,60,40,.7); }
   #btnMap { left:22px; bottom:calc(232px + env(safe-area-inset-bottom)); width:60px; height:60px; }
+  /* 무장/해제 전용 큰 버튼: 상단 칩에서 빼서 오른쪽 터치 클러스터에 둔다.
+     상호작용 왼쪽·위장 위라 기존 버튼과 겹치지 않고, 가로 화면(높이 360px)
+     에서도 상단 HUD 아래에 들어간다. 상태와 누르면 할 일을 함께 적는다. */
+  #btnArmed { right:100px; bottom:calc(178px + env(safe-area-inset-bottom));
+    width:72px; height:72px; z-index:13; font-family:inherit; cursor:pointer;
+    font-size:12.5px; line-height:1.3; white-space:pre-line; text-align:center;
+    border-color:rgba(168,216,168,.9); }
   /* 나침반: 항상 보이는 방위 바 (거점 안팎 공통). 동서남북을 굵고 크게, 북은 붉게 */
   #compass { position:fixed; left:50%; top:calc(8px + env(safe-area-inset-top)); transform:translateX(-50%);
     z-index:20; background:rgba(20,16,10,.78); color:#ffe9b8; border:1.5px solid rgba(255,233,184,.55);
@@ -187,8 +211,37 @@
     border-radius:10px; padding:10px 18px; font-size:15px; font-weight:700; cursor:pointer; }
   .mapBtn:disabled { background:rgba(90,90,90,.7); color:#ccc; cursor:default; }
   .mapBtn.ghost { background:rgba(20,16,10,.8); color:#ffe9b8; }
+  /* 좁은 화면 상단 재배치 (2026-12-27 피드백: 상단 UI 겹침):
+     1행 HUD(왼쪽)+칩(오른쪽, 줄바꿈), 2행 나침반, 3행 의뢰줄/의뢰 버튼.
+     나침반 정보는 한 줄로 잘라 높이를 고정한다 (겹침 계산 가능하게). */
+  @media (max-width:1100px) {
+    #compass { top:calc(98px + env(safe-area-inset-top)); width:min(430px,92vw); }
+    #compassInfo { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #questLine { top:calc(182px + env(safe-area-inset-top)); max-width:52vw; }
+    #questPanel { top:calc(182px + env(safe-area-inset-top)); max-height:min(40dvh,300px); }
+    .questBtn { max-width:42vw; }
+    #detailPanel { top:calc(98px + env(safe-area-inset-top)); }
+  }
+  /* 가로 화면(높이 짧음): 왼쪽 세로 버튼 열이 HUD까지 올라오지 않게
+     운기·지도를 조이스틱 오른쪽 아래로 내린다. */
+  @media (max-height:500px) {
+    #btnMed { left:154px; bottom:calc(24px + env(safe-area-inset-bottom)); }
+    #btnMap { left:224px; bottom:calc(24px + env(safe-area-inset-bottom)); }
+    /* 의뢰줄은 조이스틱 위로 겹치지 않게 오른쪽으로 비켜 둔다 */
+    #questLine { left:154px; max-width:min(52vw, calc(100vw - 340px)); }
+    /* 의뢰 패널은 오른쪽 터치 클러스터를 덮지 않게 가운데 아래 띠로 */
+    #questPanel { top:calc(232px + env(safe-area-inset-top)); left:154px; right:190px;
+      max-height:44px; align-items:flex-start; }
+  }
+  @media (max-width:480px) {
+    #hud { width:136px; padding:5px 7px; }
+    #clockLine { font-size:10.5px; }
+    #titleLine { font-size:11px; }
+    #chips { max-width:calc(100vw - 160px); gap:4px; }
+    .chip { padding:3px 7px; font-size:11.5px; }
+  }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612271914"></script>
+<script src="src/game/vendor/three.min.js?v=202612272051"></script>
 <!-- hex 색을 sRGB로 해석해 출력 단계의 sRGB 인코딩과 짝을 맞춘다 (모듈보다 먼저 실행) -->
 <script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
 </head>
@@ -207,7 +260,6 @@
   <span class="chip" title="금화">💰 <span id="gold">0</span></span>
   <span class="chip" title="평판">🏮 <span id="standing">15</span></span>
   <span class="chip" title="신용">🤝 <span id="credit">20</span></span>
-  <button class="chip" id="btnArmed" title="무장/해제 (R)">🕊 비무장</button>
   <button class="chip" id="btnMute" title="소리 켜기/끄기 (N)">🔊</button>
   <button class="chip" id="btnBag" title="소지품 (I)">🎒</button>
   <button class="chip" id="btnDetail" title="상세 정보">☰</button>
@@ -243,7 +295,8 @@
   </div>
   <div id="help">
     <b>조작</b> WASD 이동 · 드래그 시점 · Space 경공 대시 · Shift 도약<br>
-    F/클릭 공격 · E 상호작용 · Q 위장 · R 운기(수련) · M 지도 · I 소지품 · N 소리<br>
+    F/클릭 공격 · E 상호작용 · Q 위장 · R 운기(수련) · T 무장/해제 · M 지도 · I 소지품 · N 소리<br>
+    무장/해제는 오른쪽 아래 큰 무장 버튼으로도 된다. 거점 안 무장은 경계를 산다.<br>
     무공은 비급·스승·기연으로 익히고 운기·실전·경공으로 경지를 올린다.<br>
     문파 본거지에서 입문하고, 문파 의뢰 공헌으로 지위를 올린다.<br>
     하루는 실제 4시간(6배속). 지도는 위치 확인용, 이동은 직접 걸어서.<br>
@@ -291,7 +344,7 @@
   <input type="file" id="saveFileInput" accept=".json,application/json" style="display:none">
   <p id="newGameNote" style="display:none;font-size:12.5px;color:#d8c9a8">아래에서 새 게임을 시작하면 기존 세이브를 덮어쓴다. 진행은 자동 저장된다.</p>
   <div id="factionBtns" style="display:flex;flex-direction:column;gap:10px;align-items:center"></div>
-  <div id="originBtns" style="display:none;flex-direction:column;gap:8px;align-items:center;max-height:52vh;overflow-y:auto;padding:2px"></div>
+  <div id="originBtns" style="display:none;flex-direction:column;gap:8px;align-items:center;padding:2px"></div>
 </div>
 
 <div id="touch">
@@ -303,8 +356,10 @@
   <div class="tbtn" id="btnDis">위장</div>
   <div class="tbtn" id="btnMed">운기</div>
   <div class="tbtn" id="btnMap">지도</div>
+  <button class="tbtn" id="btnArmed" title="무장/해제 (T)">🕊 비무장
+눌러 무장</button>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612271914"></script>
+<script type="module" src="src/game/main.js?v=202612272051"></script>
 </body>
 </html>

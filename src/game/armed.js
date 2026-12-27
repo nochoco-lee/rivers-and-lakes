@@ -4,11 +4,11 @@
 // 무장해제를 경고하다가, 유예가 지나면 공격한다. 야외·사파 영역
 // (홍등가·뒷골목)·사파/마교 거점에서는 단속이 없거나 약하다.
 // 자기 문파 본거지 소속원·높은 지위·높은 평판은 허용 범위가 넓다.
-import { S } from "./state.js?v=202612271914";
-import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612271914";
-import { zoneKindAt } from "./rules.js?v=202612271914";
-import { toast, updateHud } from "./ui.js?v=202612271914";
-import { playSfx } from "./audio.js?v=202612271914";
+import { S } from "./state.js?v=202612272051";
+import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612272051";
+import { zoneKindAt } from "./rules.js?v=202612272051";
+import { toast, updateHud } from "./ui.js?v=202612272051";
+import { playSfx } from "./audio.js?v=202612272051";
 
 // ---------- 코어 미러 ----------
 export function armedAllowance(ctx) {
@@ -97,7 +97,7 @@ export function setArmed(on, silent = false) {
   S.player.armed = !!on;
   if (!silent) {
     playSfx(on ? "draw" : "click");
-    toast(on ? "⚔ 무장했다. 거점 안에서는 경계를 살 수 있다 (R로 해제)"
+    toast(on ? "⚔ 무장했다. 거점 안에서는 경계를 살 수 있다 (무장 버튼/T로 해제)"
       : "🕊 무장을 거뒀다.", 2600);
   }
   updateHud();
@@ -154,7 +154,7 @@ export function updateArmed(dt) {
     warnedGuardIds = new Set(guards.map((g) => g.id));
     const g = guards[0];
     toast(`⚠ ${g ? g.name : "치안 담당"}: “거점 안에서 무장을 거두시오! ` +
-      `${Math.round(allow.graceSec)}초 안에 해제하지 않으면 제압하겠소.” (R)`, 4200);
+      `${Math.round(allow.graceSec)}초 안에 오른쪽 무장 버튼을 눌러 해제하시오.”`, 4200);
     // 주변 사람들이 경계한다
     for (const n of S.npcs) {
       if (n.dead || n.downed || n.role !== "commoner") continue;
@@ -165,7 +165,7 @@ export function updateArmed(dt) {
     for (const g of guards) { g.hostileT = Math.max(g.hostileT || 0, 14); }
     warnedGuardIds = new Set(guards.map((g) => g.id));
     toast("⚔ 무장해제 경고를 무시했다! 치안 담당이 제압에 나선다. " +
-      "무장을 거두면(R) 멈춘다.", 4200);
+      "무장 버튼을 눌러 거두면 멈춘다.", 4200);
   } else if (event === "cleared") {
     for (const n of S.npcs)
       if (warnedGuardIds.has(n.id) && (n.hostileT || 0) > 0) n.hostileT = 0;

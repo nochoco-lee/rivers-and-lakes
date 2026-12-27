@@ -132,6 +132,8 @@ export interface PriceContext {
   shop: ShopKind;
   hubKind?: string; // village/city/sect/sapa/magyo/seoe
   discount?: number; // 문파 지위 할인 (본거지 상점, sects.ts sectPerks)
+  frontFactor?: number; // 접경 전선 물가 계수 (frontline.ts, 접경 거점만)
+  frontSellFactor?: number; // 접경 보급 차단 시 암시장 매입가 계수
 }
 // 본거지(sect/sapa/magyo)는 지위 할인(최대 30%)과 겹쳐 사문 지원이 되도록
 // 도시보다 비싸지 않게 둔다 (2026-12-27 진영 밸런스 검증: 기존 1.15/1.2/1.25는
@@ -147,6 +149,7 @@ export function buyPrice(item: ItemDef, ctx: PriceContext): number {
   else if (ctx.shop === "pawn") factor *= 0.95; // 중고라 싸게 판다
   else if (item.shops[0] === ctx.shop) factor *= 0.9; // 전문 상점
   factor *= 1 - Math.min(0.3, Math.max(0, ctx.discount || 0));
+  factor *= ctx.frontFactor ?? 1; // 접경 전선 물가 (긴장·보급·장악 진영)
   return Math.max(1, Math.round(item.price * factor));
 }
 /** 판매가: 기준가 비율. 전당포가 가장 후하고, 어디서든 매입가보다 낮다. */
@@ -155,7 +158,10 @@ export function sellPrice(item: ItemDef, ctx: PriceContext): number {
     : ctx.shop === "blackmarket" ? 0.55
     : item.shops[0] === ctx.shop ? 0.5
     : ctx.shop === "general" ? 0.45 : 0.4;
-  return Math.max(1, Math.floor(item.price * ratio));
+  // 보급이 끊긴 접경 암시장은 물건을 비싸게 사 준다 (밀수 이득, frontline.ts).
+  // 그래도 같은 거점 매입가보다는 낮게 유지된다 (접경 물가 1.18배 기준).
+  const front = ctx.shop === "blackmarket" ? (ctx.frontSellFactor ?? 1) : 1;
+  return Math.max(1, Math.floor(item.price * ratio * front));
 }
 /** 이 상점이 이 아이템을 사 주는가. 전당포·잡화점·암시장은 뭐든 산다. */
 export function shopBuys(item: ItemDef, shop: ShopKind): boolean {

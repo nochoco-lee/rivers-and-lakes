@@ -6,6 +6,7 @@ import { emptyMartial, sanitizeMartial } from "./martial.ts";
 import { emptyAffiliation, sanitizeAffiliation } from "./sects.ts";
 import { emptyBounty, sanitizeBounty } from "./crime.ts";
 import { sanitizeOwnedHorse } from "./horse.ts";
+import { emptyFrontline, sanitizeFrontline } from "./frontline.ts";
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -72,6 +73,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
     visitedLocationIds: [FACTION_START_LOCATION[faction]],
     accusation: null,
     bounty: emptyBounty(),
+    frontline: emptyFrontline(START_GAME_MINUTES),
     nextEventSeq: 1,
   };
 }
@@ -120,6 +122,7 @@ export function deserialize(json: string): WorldState {
   w.wildernessOriginId ??= null;
   w.wildernessTravelMeters ??= 0;
   w.bounty = sanitizeBounty(w.bounty); // 구 세이브: 현상금 없음
+  w.frontline = sanitizeFrontline(w.frontline, w.gameMinutes); // 구 세이브: 기본 전선
   return w;
 }
 

@@ -28,6 +28,8 @@ export interface AlertInput {
   alliedGrudge: number;
   /** 이 거점에서 범죄가 목격·지목돼 세력이 플레이어를 아는가 */
   knownCriminal: boolean;
+  /** 접경 전선 세력도 -100(마교)~+100(정파). 접경 거점 경계에만 영향 (frontline.ts) */
+  frontBalance?: number;
 }
 
 const isHomeGround = (kind: string) =>
@@ -106,15 +108,32 @@ export function baseAlertStage(input: AlertInput): AlertStage {
         stage = credit >= 15 ? 0 : 1; // 신용 있는 사파는 거래 상대
       else
         stage = standing <= -35 ? 1 : 0; // 낭인 손님은 대체로 받는다
+    } else if (hf === "jeongpa") {
+      // 정파가 장악한 접경 거점 (황사진 함락/혈운관 함락, frontline.ts):
+      // 혈운관의 거울상 — 정파는 평온, 마교인은 경고부터 받는다.
+      if (pf === "jeongpa")
+        stage = standing <= -35 ? 1 : 0;
+      else if (pf === "magyo")
+        stage = disguised ? 1 : 2; // 원수지만 접경이라 경고부터
+      else if (pf === "sapa")
+        stage = credit >= 15 ? 0 : 1;
+      else
+        stage = standing <= -55 ? 1 : 0;
     } else {
       // 황사진 접경 시장: 중립 장터. 마교인도 바로 공격받지 않고
       // 곤륜 순찰의 감시(경계)를 받는다. 악명이 높으면 경고까지.
+      // 전선이 기울면 감시의 방향도 기운다 (frontline.ts 세력도).
+      const fb = input.frontBalance ?? 0;
       if (pf === "magyo")
-        stage = disguised ? 0 : standing <= -55 ? 2 : 1;
+        stage = fb <= -40 ? 0 // 마교 우세: 연락망이 시장을 쥐어 감시가 느슨하다
+          : disguised ? (fb >= 40 ? 2 : 0) // 정파 우세면 위장해도 경계 (아래 위장 감산 후 1)
+          : standing <= -55 || fb >= 40 ? 2 : 1;
+      else if (pf === "jeongpa")
+        stage = fb <= -40 ? 1 : standing <= -55 ? 1 : 0; // 마교 우세면 정파가 감시받는다
       else if (pf === "sapa")
         stage = credit >= 15 ? 0 : 1; // 신용 낮은 사파는 순찰이 경계
       else
-        stage = standing <= -55 ? 1 : 0; // 정파·낭인은 평온
+        stage = standing <= -55 ? 1 : 0; // 낭인은 평온
     }
   } else if (hf === "neutral" || !isHomeGround(hubKind)) {
     // 열린 도시/마을: 사파·낭인은 막지 않지만, 마교인은 정파 순찰·협객의

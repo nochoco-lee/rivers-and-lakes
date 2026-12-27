@@ -96,6 +96,8 @@ export interface GameSaveData {
   lootDrops?: unknown;
   /** 자기 문파 상태 (core/player-sect.ts PlayerSectState). 구버전에는 없을 수 있다. */
   playerSect?: unknown;
+  /** 접경 전선 상태 (core/frontline.ts FrontState). 구버전에는 없을 수 있다. */
+  frontline?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -332,7 +334,192 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
   const lootDrops = (data as Record<string, unknown>).lootDrops;
   if (lootDrops !== undefined && !Array.isArray(lootDrops))
     errors.push("lootDrops가 배열이 아니다");
+  // 접경 전선은 구버전 세이브에 없을 수 있다 (frontline sanitizeFrontline).
+  const frontline = (data as Record<string, unknown>).frontline;
+  if (frontline !== undefined && frontline !== null) {
+    if (!isObj(frontline)) errors.push("frontline이 객체가 아니다");
+    else {
+      if (frontline.balance !== undefined && !isNum(frontline.balance))
+        errors.push("frontline.balance가 숫자가 아니다");
+      if (frontline.supply !== undefined && !isNum(frontline.supply))
+        errors.push("frontline.supply가 숫자가 아니다");
+      if (frontline.control !== undefined && !isObj(frontline.control))
+        errors.push("frontline.control이 객체가 아니다");
+      if (frontline.log !== undefined && !Array.isArray(frontline.log))
+        errors.push("frontline.log가 배열이 아니다");
+    }
+  }
   return { ok: errors.length === 0, errors };
+}
+
+/**
+ * 깨진 세이브 복구 (2026-12-27 피드백: 저장 후 이어하기가 안 나옴).
+ * 검증에서 거부되던 세이브를 통째로 버리지 않고, 깨진 필드만 기본값으로
+ * 되돌려 살린다. 객체가 아니거나 미래 schemaVersion이면 복구 불가(null).
+ * 게임 src/game/save.js repairGameSave 미러.
+ */
+export function repairGameSave(data: unknown):
+    { data: GameSaveData; repairs: string[] } | null {
+  if (!isObj(data)) return null;
+  if (isNum(data.schemaVersion) && data.schemaVersion > SAVE_SCHEMA_VERSION)
+    return null; // 미래 버전은 함부로 건드리지 않는다
+  const repairs = [];
+  const fix = (label: string, fn: () => void) => { fn(); repairs.push(label); };
+  const d = JSON.parse(JSON.stringify(data)) as Record<string, any>;
+  if (d.schemaVersion !== SAVE_SCHEMA_VERSION)
+    fix("schemaVersion", () => { d.schemaVersion = SAVE_SCHEMA_VERSION; });
+  if (!SAVE_FACTIONS.includes(d.faction))
+    fix("faction", () => { d.faction = "nangin"; });
+  if (d.worldScale !== undefined && (!isNum(d.worldScale) || d.worldScale <= 0))
+    fix("worldScale", () => { delete d.worldScale; });
+  if (typeof d.locationId !== "string" || !d.locationId)
+    fix("locationId", () => { d.locationId = "inn_village"; });
+  const numDefaults = { savedAtGameMin: 540, gameMin: 540, timeScale: 6,
+    debt: 0, questSeed: 20261227, roadEventSeq: 0, eventSeq: 0 };
+  for (const [k, def] of Object.entries(numDefaults))
+    if (!isNum(d[k])) fix(k, () => { d[k] = def; });
+  if (!isObj(d.player)) fix("player", () => { d.player = {}; });
+  const p = d.player;
+  if (!isObj(p.pos)) fix("player.pos", () => { p.pos = {}; });
+  for (const k of ["x", "y", "z"])
+    if (!isNum(p.pos[k])) fix(`player.pos.${k}`, () => { p.pos[k] = 0; });
+  const playerDefaults = { yaw: 0, hp: 100, maxHp: 100, energy: 100, gold: 0,
+    standing: 15, credit: 20, heat: 0, accusationCount: 0, injuryT: 0,
+    satietyUntil: 0, drunkUntil: 0 };
+  for (const [k, def] of Object.entries(playerDefaults))
+    if (!isNum(p[k])) fix(`player.${k}`, () => { p[k] = def; });
+  if (typeof p.disguised !== "boolean")
+    fix("player.disguised", () => { p.disguised = p.disguised === true; });
+  if (p.armed !== undefined && typeof p.armed !== "boolean")
+    fix("player.armed", () => { p.armed = p.armed === true; });
+  if (p.weaponBuffUntil !== undefined && !isNum(p.weaponBuffUntil))
+    fix("player.weaponBuffUntil", () => { p.weaponBuffUntil = 0; });
+  if (d.wilderness !== null && d.wilderness !== undefined) {
+    const w = d.wilderness;
+    if (!isObj(w) || ["worldX", "worldZ", "worldX0", "worldZ0",
+        "travelMeters", "eventAtMeters"].some((k) => !isNum(w[k])))
+      fix("wilderness", () => { d.wilderness = null; }); // 거점으로 이어진다
+  }
+  if (!isObj(d.horse) || typeof d.horse.rented !== "boolean" ||
+      typeof d.horse.mounted !== "boolean")
+    fix("horse", () => { d.horse = { rented: false, mounted: false, owned: null }; });
+  else if (d.horse.owned !== undefined && d.horse.owned !== null) {
+    const o = d.horse.owned;
+    if (!isObj(o) || typeof o.breedId !== "string")
+      fix("horse.owned", () => { d.horse.owned = null; });
+    else {
+      for (const k of ["xp", "distanceMeters", "stamina", "condition"])
+        if (o[k] !== undefined && (!isNum(o[k]) || o[k] < 0))
+          fix(`horse.owned.${k}`, () => { o[k] = 0; });
+      if (o.mode !== undefined && !["follow", "wait", "stabled"].includes(o.mode))
+        fix("horse.owned.mode", () => { o.mode = "follow"; });
+    }
+  }
+  for (const k of ["ledger", "traces", "visited", "roadEvents"])
+    if (!Array.isArray(d[k])) fix(k, () => { d[k] = []; });
+  for (const k of ["quests", "cityQuests", "questCooldowns", "npcPersist",
+      "sectGrudges", "factionGrudges"])
+    if (!isObj(d[k])) fix(k, () => { d[k] = {}; });
+  if (d.inventory !== undefined) {
+    if (!isObj(d.inventory)) fix("inventory", () => { d.inventory = {}; });
+    else for (const [id, n] of Object.entries(d.inventory))
+      if (!isNum(n) || n < 0) fix(`inventory.${id}`, () => { delete d.inventory[id]; });
+  }
+  if (d.martial !== undefined) {
+    if (!isObj(d.martial)) fix("martial", () => { delete d.martial; });
+    else {
+      if (d.martial.learned !== undefined && !isObj(d.martial.learned))
+        fix("martial.learned", () => { d.martial.learned = {}; });
+      else if (isObj(d.martial.learned))
+        for (const [id, entry] of Object.entries(d.martial.learned)) {
+          const xp = isObj(entry) ? entry.xp : undefined;
+          if (!isNum(xp) || xp < 0)
+            fix(`martial.learned.${id}`, () => { delete d.martial.learned[id]; });
+        }
+      if (d.martial.focus !== undefined && d.martial.focus !== null &&
+          typeof d.martial.focus !== "string")
+        fix("martial.focus", () => { d.martial.focus = null; });
+    }
+  }
+  if (d.affiliation !== undefined) {
+    if (!isObj(d.affiliation)) fix("affiliation", () => { delete d.affiliation; });
+    else {
+      const a = d.affiliation;
+      for (const k of ["originId", "sectId"])
+        if (a[k] !== undefined && a[k] !== null && typeof a[k] !== "string")
+          fix(`affiliation.${k}`, () => { a[k] = null; });
+      if (a.contribution !== undefined && (!isNum(a.contribution) || a.contribution < 0))
+        fix("affiliation.contribution", () => { a.contribution = 0; });
+      if (a.former !== undefined && !Array.isArray(a.former))
+        fix("affiliation.former", () => { a.former = []; });
+    }
+  }
+  // 선택 서브시스템은 모양이 깨졌으면 그 부분만 버리고 나머지를 살린다
+  // (적용 시 sanitize*가 기본값으로 채운다).
+  const dropIf = (k: string, bad: (v: any) => boolean) => { if (d[k] !== undefined && bad(d[k])) fix(k, () => { delete d[k]; }); };
+  dropIf("roadsideInns", (v) => !isObj(v));
+  dropIf("roadsideErrand", (v) => v !== null && !isObj(v));
+  dropIf("audio", (v) => !isObj(v) ||
+    (v.muted !== undefined && typeof v.muted !== "boolean") ||
+    (v.volume !== undefined && !isNum(v.volume)));
+  if (d.sectVisits !== undefined) {
+    if (!isObj(d.sectVisits)) fix("sectVisits", () => { delete d.sectVisits; });
+    else for (const [hubId, v] of Object.entries(d.sectVisits))
+      if (!isObj(v) || typeof v.purpose !== "string" ||
+          !isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
+        fix(`sectVisits.${hubId}`, () => { delete d.sectVisits[hubId]; });
+  }
+  dropIf("weather", (v) => v !== null && (!isObj(v) || typeof v.kind !== "string" ||
+    ["intensity", "sinceGameMin", "untilGameMin", "seed"].some((k) => !isNum(v[k]))));
+  dropIf("magyo", (v) => v !== null && (!isObj(v) ||
+    (v.playerRank !== undefined && !isNum(v.playerRank)) ||
+    (v.opponentRanks !== undefined && !isObj(v.opponentRanks)) ||
+    (v.pendingChallenge != null && !isObj(v.pendingChallenge)) ||
+    (v.errand != null && !isObj(v.errand))));
+  if (d.bounty !== undefined && d.bounty !== null) {
+    if (!isObj(d.bounty)) fix("bounty", () => { delete d.bounty; });
+    else {
+      const b = d.bounty;
+      if (b.amount !== undefined && (!isNum(b.amount) || b.amount < 0))
+        fix("bounty.amount", () => { b.amount = 0; });
+      if (b.crimes !== undefined && !isObj(b.crimes))
+        fix("bounty.crimes", () => { b.crimes = {}; });
+      for (const k of ["postedAtGameMin", "lastCrimeAtGameMin", "hunterDueGameMin"])
+        if (b[k] !== undefined && b[k] !== null && !isNum(b[k]))
+          fix(`bounty.${k}`, () => { b[k] = null; });
+    }
+  }
+  dropIf("boatVoyage", (v) => v !== null && (!isObj(v) ||
+    typeof v.fromPortId !== "string" || typeof v.toPortId !== "string" ||
+    !Array.isArray(v.waypoints) ||
+    ["worldX", "worldZ", "heading"].some((k) => !isNum(v[k]))));
+  dropIf("riverHideouts", (v) => v !== null && !isObj(v));
+  dropIf("frontline", (v) => v !== null && (!isObj(v) ||
+    (v.balance !== undefined && !isNum(v.balance)) ||
+    (v.supply !== undefined && !isNum(v.supply)) ||
+    (v.control !== undefined && !isObj(v.control)) ||
+    (v.log !== undefined && !Array.isArray(v.log))));
+  dropIf("story", (v) => v !== null && (!isObj(v) ||
+    (v.stage !== undefined && !isNum(v.stage)) ||
+    (v.branch != null && typeof v.branch !== "string") ||
+    (v.relations !== undefined && !isObj(v.relations))));
+  if (d.playerSect !== undefined && d.playerSect !== null) {
+    if (!isObj(d.playerSect)) fix("playerSect", () => { d.playerSect = null; });
+    else {
+      const s = d.playerSect;
+      if (typeof s.name !== "string") fix("playerSect.name", () => { s.name = "무명 문파"; });
+      if (!["jeongpa", "sapa", "magyo", "neutral"].includes(s.faction))
+        fix("playerSect.faction", () => { s.faction = "neutral"; });
+      if (!isObj(s.residence)) fix("playerSect.residence", () => { s.residence = { kind: "wild" }; });
+      if (s.disciples !== undefined && !Array.isArray(s.disciples))
+        fix("playerSect.disciples", () => { s.disciples = []; });
+      if (s.storage !== undefined && !isObj(s.storage))
+        fix("playerSect.storage", () => { s.storage = {}; });
+    }
+  }
+  if (d.lootDrops !== undefined && !Array.isArray(d.lootDrops))
+    fix("lootDrops", () => { d.lootDrops = []; });
+  return validateGameSave(d).ok ? { data: d, repairs } : null;
 }
 
 /** 시작 화면 "이어하기" 요약 문구 재료 (소속·날짜·장소 id). */
@@ -350,8 +537,10 @@ export function parseSaveFile(text: string): { ok: boolean; data?: GameSaveData;
   try { data = JSON.parse(text); }
   catch { return { ok: false, errors: ["JSON 파일이 아니다"] }; }
   const v = validateGameSave(data);
-  return v.ok ? { ok: true, data: data as GameSaveData, errors: [] }
-              : { ok: false, errors: v.errors };
+  if (v.ok) return { ok: true, data: data as GameSaveData, errors: [] };
+  const repaired = repairGameSave(data); // 깨진 필드만 고쳐 살린다
+  return repaired ? { ok: true, data: repaired.data, errors: [] }
+                  : { ok: false, errors: v.errors };
 }
 
 const FACTION_FILE_NAMES: Record<string, string> = {

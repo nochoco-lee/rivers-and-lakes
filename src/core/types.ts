@@ -190,6 +190,7 @@ export interface WorldState {
   visitedLocationIds: string[];
   accusation: Accusation | null;
   bounty: import("./crime.ts").BountyState; // 현상금 장부 (core/crime.ts)
+  frontline?: import("./frontline.ts").FrontState; // 접경 전선 (core/frontline.ts, 구 세이브 없음)
   nextEventSeq: number;
 }
 

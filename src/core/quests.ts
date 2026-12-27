@@ -9,6 +9,7 @@ import type { WorldState } from "./types.ts";
 import { addLedger, clampStanding } from "./systems.ts";
 import { addItem } from "./economy.ts";
 import { questGiverAvailable } from "./schedule.ts";
+import { frontQuestGoldFactor } from "./frontline.ts";
 
 export type QuestStageType = "talk" | "collect" | "defeat" | "reach";
 export interface QuestStageDef {
@@ -218,6 +219,8 @@ export interface QuestTemplate {
     minCredit?: number; hubKinds?: string[]; hubTemplates?: string[];
     hubFactions?: string[]; hubIds?: string[]; excludeHubIds?: string[];
     phases?: string[]; // 새벽/아침/낮/황혼/밤
+    frontMin?: number; frontMax?: number; // 접경 전선 세력도 범위 (frontline.ts)
+    supplyMax?: number; // 접경 보급이 이 이하일 때만 (보급 의뢰)
   };
   items?: string[];
   places?: string[];
@@ -241,6 +244,8 @@ export interface QuestGenContext {
   locations: QuestHubInfo[]; // 장거리 목적지 후보 (월드 좌표·NPC 포함)
   cooldownUntil: Record<string, number>; // "templateId@hubId" -> gameMin
   activeTemplateIds: string[];           // 이미 진행 중인 템플릿은 중복 제안 안 함
+  frontBalance?: number; // 접경 전선 세력도 (frontline.ts, 없으면 0)
+  frontSupply?: number;  // 접경 보급 (없으면 50)
 }
 export const QUEST_REFRESH_GAME_MIN = 360; // 6게임시간마다 의뢰 목록이 바뀐다
 export const questPeriodOf = (gameMin: number) =>
@@ -295,6 +300,9 @@ function templateConditionsOk(t: QuestTemplate, ctx: QuestGenContext): boolean {
   if (c.hubIds && !c.hubIds.includes(ctx.hub.id)) return false;
   if (c.excludeHubIds && c.excludeHubIds.includes(ctx.hub.id)) return false;
   if (c.phases && !c.phases.includes(phaseOfGameMin(ctx.gameMin))) return false;
+  if (c.frontMin !== undefined && (ctx.frontBalance ?? 0) < c.frontMin) return false;
+  if (c.frontMax !== undefined && (ctx.frontBalance ?? 0) > c.frontMax) return false;
+  if (c.supplyMax !== undefined && (ctx.frontSupply ?? 50) > c.supplyMax) return false;
   if ((ctx.cooldownUntil[questCooldownKey(t.id, ctx.hub.id)] || 0) > ctx.gameMin)
     return false;
   if (ctx.activeTemplateIds.includes(t.id)) return false;
@@ -336,7 +344,9 @@ export function instantiateQuest(
   const instanceId = `q_${t.id}_${ctx.hub.id}_${giver.id}_${period}`;
   const item = t.items?.length ? pick(rng, t.items) : "물건";
   const place = t.places?.length ? pick(rng, t.places) : "거점 밖 길목";
-  const gold = rangeInt(rng, t.reward.goldRange);
+  // 접경 의뢰는 전선이 긴장할수록 위험 수당이 붙는다 (frontline.ts)
+  const gold = Math.round(rangeInt(rng, t.reward.goldRange) *
+    (ctx.hub.kind === "border" ? frontQuestGoldFactor(ctx.frontBalance ?? 0) : 1));
   const rewardItems = (t.reward.rewardItems || [])
     .filter((ri) => rng() < ri.chance)
     .map((ri) => ({ item: ri.item, count: ri.count }));
@@ -488,6 +498,12 @@ export function validateQuestTemplates(data: unknown): string[] {
     for (const ri of r.rewardItems || [])
       if (!ri.item || !(ri.count >= 1) || !(ri.chance > 0 && ri.chance <= 1))
         errors.push(`${at}: reward.rewardItems 이상 ${JSON.stringify(ri)}`);
+    const cond = t.conditions || {};
+    for (const k of ["frontMin", "frontMax"] as const)
+      if (cond[k] !== undefined && !(cond[k]! >= -100 && cond[k]! <= 100))
+        errors.push(`${at}: conditions.${k} 범위 이상 ${cond[k]}`);
+    if (cond.supplyMax !== undefined && !(cond.supplyMax >= 0 && cond.supplyMax <= 100))
+      errors.push(`${at}: conditions.supplyMax 범위 이상 ${cond.supplyMax}`);
     if (t.scope === "long" && !t.stages?.some((s) => s.kind === "deliver_dest"))
       errors.push(`${at}: 장거리인데 deliver_dest 단계가 없다`);
     if (t.scope === "field" && !t.stages?.some((s) => s.kind.endsWith("_field")))

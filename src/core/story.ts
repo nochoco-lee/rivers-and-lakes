@@ -11,6 +11,8 @@ export type GuInfoChoice = "pay" | "promise" | "credit" | "threaten";
 export type StoryDisposition = "honor" | "betray";
 export type StoryAct2Route = StoryBranch | "pursuit";
 export type StoryAct2Choice = "truth" | "mercy";
+export type StoryAct3Choice = "jeongpa" | "sapa" | "magyo" | "mediation" | "independent";
+export type StoryAct3Final = "share" | "claim";
 
 export interface StoryCharacter {
   id: StoryCharId;
@@ -109,7 +111,7 @@ export interface Act2Unlock {
 }
 
 export interface StoryState {
-  act: 1 | 2;
+  act: 1 | 2 | 3;
   stage: number;
   branch: StoryBranch | null;
   disposition: StoryDisposition | null;
@@ -123,13 +125,22 @@ export interface StoryState {
   act2Choice: StoryAct2Choice | null;
   completedAct2AtGameMin: number | null;
   act3Condition: string | null;
+  /** 3막 단계: 0 미시작(조건 대기) → 1 대표 입장 청취 → 2 해법 선택
+   *  → 3 대결 → 4 최종 결단 → 5 완료. */
+  act3Stage: number;
+  act3Choice: StoryAct3Choice | null;
+  act3Final: StoryAct3Final | null;
+  act3Ending: string | null;
+  completedAct3AtGameMin: number | null;
 }
 
 export function emptyStoryState(): StoryState {
   return { act: 1, stage: 0, branch: null, disposition: null,
     relations: { seol: 0, gu: 0, jeok: 0 }, choices: {}, flags: {},
     act2Unlock: null, completedAtGameMin: null, act2Stage: 0,
-    act2Choice: null, completedAct2AtGameMin: null, act3Condition: null };
+    act2Choice: null, completedAct2AtGameMin: null, act3Condition: null,
+    act3Stage: 0, act3Choice: null, act3Final: null, act3Ending: null,
+    completedAct3AtGameMin: null };
 }
 
 const clampRelation = (v: number) => Math.max(-100, Math.min(100, Math.round(v)));
@@ -229,11 +240,136 @@ export function storyAct2RouteDef(state: StoryState): StoryAct2RouteDef | null {
   return def;
 }
 
+
+/** 3막 「강호의 판」 해법: 세 진영 편들기·중재·홀로. */
+export interface StoryAct3ChoiceDef {
+  id: StoryAct3Choice; name: string;
+  faction: "jeongpa" | "sapa" | "magyo" | "nangin";
+  repId: StoryCharId | null;
+  method: string;
+  foeName: string; foeCount: number; foeHp: number; foeDmg: number;
+  buyoutGold: number;
+  endingShare: string; endingClaim: string;
+}
+export const STORY_ACT3_CHOICES: Record<StoryAct3Choice, StoryAct3ChoiceDef> = {
+  jeongpa: { id: "jeongpa", name: "정파의 판", faction: "jeongpa", repId: "seol",
+    method: "설연화와 무림맹의 질서로 강호의 판을 정리한다",
+    foeName: "판을 깨려는 마교 자객", foeCount: 3, foeHp: 80, foeDmg: 8,
+    buyoutGold: 0, endingShare: "무림맹의 판", endingClaim: "맹주령의 주인" },
+  sapa: { id: "sapa", name: "사파의 판", faction: "sapa", repId: "gu",
+    method: "구무진과 하오문의 거래망으로 강호의 판을 쥔다",
+    foeName: "거래를 막으려는 해결사", foeCount: 3, foeHp: 75, foeDmg: 8,
+    buyoutGold: 120, endingShare: "암시장의 판", endingClaim: "장부의 주인" },
+  magyo: { id: "magyo", name: "마교의 판", faction: "magyo", repId: "jeok",
+    method: "적소천과 천마신교의 위엄으로 강호의 판을 뒤집는다",
+    foeName: "판을 막으려는 정파 추적대원", foeCount: 3, foeHp: 85, foeDmg: 9,
+    buyoutGold: 0, endingShare: "천마의 판", endingClaim: "서열 위의 이름" },
+  mediation: { id: "mediation", name: "삼자 중재", faction: "nangin", repId: null,
+    method: "세 진영 대표를 한자리에 앉혀 협정으로 판을 나눈다",
+    foeName: "협정을 깨려는 무명 자객", foeCount: 3, foeHp: 78, foeDmg: 8,
+    buyoutGold: 150, endingShare: "삼자 협정", endingClaim: "협정의 주인" },
+  independent: { id: "independent", name: "홀로 서는 판", faction: "nangin",
+    repId: null, method: "어느 진영에도 기대지 않고 홀로 판의 중심에 선다",
+    foeName: "판을 노리는 무명 살수", foeCount: 4, foeHp: 72, foeDmg: 8,
+    buyoutGold: 0, endingShare: "강호에 맡긴 판", endingClaim: "홀로 선 판의 주인" },
+};
+export const STORY_ACT3_TITLE = "강호의 판";
+/** 3막 소집자: 2막을 함께한 시작 인물. */
+export function storyAct3StartCharId(state: StoryState): StoryCharId | null {
+  return storyAct2RouteDef(state)?.startCharId ?? null;
+}
+/** 대결·결단 메뉴를 여는 인물: 고른 진영 대표, 중재·홀로는 소집자. */
+export function storyAct3AnchorCharId(state: StoryState): StoryCharId | null {
+  if (state.act3Choice) {
+    const rep = STORY_ACT3_CHOICES[state.act3Choice].repId;
+    if (rep) return rep;
+  }
+  return storyAct3StartCharId(state);
+}
+export function act3ConditionText(state: StoryState): string | null {
+  if (!state.act2Choice) return null;
+  return state.act2Choice === "truth"
+    ? "3막 「강호의 판」: 평판 절댓값 40 이상이면 세 진영의 대표와 마주할 수 있다"
+    : "3막 「강호의 판」: 신용 50 이상이면 세 진영의 대표와 마주할 수 있다";
+}
+/** 3막 조건: 2막 결단이 진실이면 평판 절댓값 40+, 온정이면 신용 50+. */
+export function act3ConditionMet(state: StoryState,
+    ctx: { standing: number; credit: number }): boolean {
+  if (state.act2Stage < 4 || !state.act2Choice) return false;
+  return state.act2Choice === "truth"
+    ? Math.abs(ctx.standing) >= 40 : ctx.credit >= 50;
+}
+/** 배신으로 원한이 남은 인물 (1막 동행, 홀로였으면 설연화). */
+export function storyBetrayedCharId(state: StoryState): StoryCharId | null {
+  if (state.disposition !== "betray" || !state.branch) return null;
+  return STORY_BRANCHES[state.branch].allyId ?? "seol";
+}
+/**
+ * 해법에 대한 지지 점수: 대표와의 관계 + 1막 동행/배신 + 2막 결단.
+ * 대결 적 수와 중재 가능 여부를 가른다.
+ */
+export function act3Support(state: StoryState, choice: StoryAct3Choice): number {
+  const def = STORY_ACT3_CHOICES[choice];
+  const ally = state.branch ? STORY_BRANCHES[state.branch].allyId : null;
+  if (choice === "mediation") {
+    const avg = (state.relations.seol + state.relations.gu +
+      state.relations.jeok) / 3;
+    return Math.round(avg) + (state.act2Choice === "mercy" ? 10 : 0) +
+      (state.disposition === "betray" && state.act2Choice === "truth" ? 10 : 0);
+  }
+  if (!def.repId) return 0; // 홀로: 지지도 방해도 없다
+  let score = state.relations[def.repId];
+  if (ally === def.repId && state.disposition === "honor") score += 15;
+  if (storyBetrayedCharId(state) === def.repId)
+    score += state.act2Choice === "truth" ? -5 : -20;
+  return score;
+}
+/** 중재는 신용이 높거나 세 사람 모두와 사이가 나쁘지 않을 때만 열린다. */
+export function act3MediationOpen(state: StoryState,
+    ctx: { credit: number }): boolean {
+  const sum = state.relations.seol + state.relations.gu + state.relations.jeok;
+  return ctx.credit >= 40 || sum >= 30 ||
+    (state.act2Choice === "mercy" && ctx.credit >= 30);
+}
+/** 대결 적 수: 지지가 강하면 한 명 줄고, 원한이 깊으면 한 명 는다. */
+export function act3FoeCount(state: StoryState): number {
+  if (!state.act3Choice) return 0;
+  const def = STORY_ACT3_CHOICES[state.act3Choice];
+  const support = act3Support(state, state.act3Choice);
+  return Math.max(2, def.foeCount + (support >= 30 ? -1 : support <= -20 ? 1 : 0));
+}
+/** 대표 입장 한 줄: 1막 처분·2막 결단에 따라 말이 달라진다. */
+export function act3RepLine(state: StoryState, charId: StoryCharId): string {
+  const betrayed = storyBetrayedCharId(state) === charId;
+  const ally = state.branch ? STORY_BRANCHES[state.branch].allyId : null;
+  const tail = betrayed
+    ? (state.act2Choice === "truth"
+      ? "사죄는 받았소. 그래도 이번 판에서 당신을 믿을지는 내 몫이오."
+      : "대가로 끝낸 사이요. 이번엔 값을 먼저 치르시오.")
+    : ally === charId && state.disposition === "honor"
+      ? "청운패 때 함께한 의리를 잊지 않았소."
+      : state.act2Choice === "truth"
+        ? "진실을 공개한 당신이라면 판을 맡길 수 있소."
+        : "온정을 택한 당신이라면 피 없이 끝낼 수 있겠소.";
+  const head = charId === "seol"
+    ? "설연화: “무림맹의 질서가 서야 강호가 삽니다. 정파의 판에 서 주세요.”"
+    : charId === "gu"
+      ? "구무진: “질서든 위엄이든, 결국 거래요. 사파의 판이 제일 솔직하오.”"
+      : "적소천: “낡은 질서는 이미 썩었다. 마교의 판으로 뒤집자.”";
+  return `${head} ${tail}`;
+}
+
 /** 현재 단계의 목적지 거점 (지도 ★ 표시·HUD용). 완료면 null. */
 export function storyObjectiveHubId(state: StoryState): string | null {
   if (state.stage < STORY_FINAL_STAGE) return STORY_STAGES[state.stage].hubId;
   const def = storyAct2RouteDef(state);
-  if (!def || state.act2Stage >= 4) return null;
+  if (!def) return null;
+  if (state.act2Stage >= 4) {
+    if (state.act3Stage >= 5) return null;
+    if (state.act3Stage === 0)
+      return storyCharById(def.startCharId)!.homeHubId;
+    return "kaifeng"; // 세 대표가 개봉에 모인다
+  }
   return state.act2Stage === 0 ? def.startHubId
     : state.act2Stage === 1 ? def.clueHubId : def.clashHubId;
 }
@@ -242,7 +378,26 @@ export function storyObjectiveText(state: StoryState): string {
     return STORY_STAGES[Math.min(state.stage, STORY_FINAL_STAGE)].objective;
   const def = storyAct2RouteDef(state);
   if (!def) return "1막 완료";
-  if (state.act2Stage >= 4) return `2막 「${def.title}」 완료`;
+  if (state.act2Stage >= 4) {
+    if (state.act3Stage >= 5)
+      return `3막 「${STORY_ACT3_TITLE}」 완료 — ${state.act3Ending ?? ""}`;
+    const start3 = storyCharById(def.startCharId)!.name;
+    if (state.act3Stage === 0)
+      return `${start3}에게 3막 「${STORY_ACT3_TITLE}」 소집을 받는다`;
+    if (state.act3Stage === 1) {
+      const left = STORY_CHARACTERS
+        .filter((c) => !state.flags[`act3Heard_${c.id}`])
+        .map((c) => c.name).join("·");
+      return `개봉에서 세 진영 대표의 입장을 듣는다 (남음: ${left || "없음"})`;
+    }
+    if (state.act3Stage === 2)
+      return "개봉에서 강호의 판을 누구와, 어떻게 정리할지 고른다";
+    const choice = state.act3Choice
+      ? STORY_ACT3_CHOICES[state.act3Choice] : null;
+    if (state.act3Stage === 3)
+      return `개봉에서 ${choice?.foeName ?? "적"}과(와) 맞선다`;
+    return `3막 「${STORY_ACT3_TITLE}」의 마지막 결단을 내린다`;
+  }
   const start = storyCharById(def.startCharId)!.name;
   const clue = storyCharById(def.clueCharId)!.name;
   return state.act2Stage === 0 ? `${start}에게 2막 「${def.title}」을(를) 시작한다`
@@ -256,6 +411,8 @@ export function storyCharsAtHub(state: StoryState, hubId: string): StoryCharacte
   const byId = (id: StoryCharId) => storyCharById(id)!;
   if (state.stage >= STORY_FINAL_STAGE) {
     const def = storyAct2RouteDef(state);
+    if (state.act3Stage >= 1 && state.act3Stage <= 4)
+      return hubId === "kaifeng" ? [...STORY_CHARACTERS] : [];
     if (def && state.act2Stage >= 2 && state.act2Stage <= 3)
       return hubId === def.clashHubId ? [...STORY_CHARACTERS] : [];
     // 2막 시작·단서 인물은 각자 제자리(홈 거점)에 있고, 완료 뒤에도 그렇다.
@@ -283,7 +440,8 @@ export const STORY_KAIFENG_SPOTS: Record<StoryCharId, [number, number]> = {
 export function storySpotFor(state: StoryState, char: StoryCharacter,
     hubId: string): [number, number] {
   if (hubId === "kaifeng" && ((state.stage >= 3 && state.stage <= 5) ||
-      (state.stage >= STORY_FINAL_STAGE && state.act2Stage >= 2 && state.act2Stage <= 3)))
+      (state.stage >= STORY_FINAL_STAGE && state.act2Stage >= 2 && state.act2Stage <= 3) ||
+      (state.act3Stage >= 1 && state.act3Stage <= 4)))
     return STORY_KAIFENG_SPOTS[char.id];
   return char.spot;
 }
@@ -711,9 +869,7 @@ export function resolveAct2(state: StoryState, choice: StoryAct2Choice,
   next.act = 2; next.act2Stage = 4; next.act2Choice = choice;
   next.choices.act2Choice = choice;
   next.completedAct2AtGameMin = ctx.gameMin;
-  next.act3Condition = choice === "truth"
-    ? "3막 「강호의 판」: 평판 절댓값 40 이상이면 세 진영의 대표와 마주할 수 있다"
-    : "3막 「강호의 판」: 신용 50 이상이면 세 진영의 대표와 마주할 수 있다";
+  next.act3Condition = act3ConditionText(next);
   let gold = 0, standing = 0, credit = 0, contribution = 0;
   const ledger: StoryLedgerEntry[] = [];
   const factionGrudges: Record<string, number> = {};
@@ -742,13 +898,251 @@ export function resolveAct2(state: StoryState, choice: StoryAct2Choice,
     { gold, standing, credit, contribution, ledger, factionGrudges });
 }
 
+
+/** 3막 시작: 2막 완료 + 결단별 조건(진실 평판 절댓값 40 / 온정 신용 50). */
+export function startAct3(state: StoryState, ctx: StoryContext): StoryEffects {
+  if (state.act2Stage < 4 || state.act3Stage !== 0)
+    return fail(state, "3막을 시작할 단계가 아니다");
+  if (!act3ConditionMet(state, ctx))
+    return fail(state, act3ConditionText(state) || "3막 조건이 충족되지 않았다");
+  const next = clone(state);
+  next.act = 3; next.act3Stage = 1;
+  const startId = storyAct3StartCharId(state);
+  if (startId) bump(next, startId, 5);
+  const route = storyAct2RouteDef(state);
+  const history = `${STORY_BRANCHES[state.branch!].name}` +
+    `${state.disposition === "betray" ? "·배신" : ""}, 2막 「${route?.title}」 ` +
+    `${state.act2Choice === "truth" ? "진실" : "온정"} 결단`;
+  return effects(next, `★ 주이야기 3막 「${STORY_ACT3_TITLE}」 시작`,
+    `세 진영 대표가 개봉에 모인다. 당신의 이력(${history})을 모두가 안다. ` +
+    "세 대표의 입장을 모두 듣고 판을 정리할 해법을 골라야 한다.");
+}
+
+/** 3막 대표 입장 청취: 세 사람을 모두 들으면 해법 선택 단계로. */
+export function hearAct3Rep(state: StoryState,
+    charId: StoryCharId): StoryEffects {
+  if (state.act3Stage !== 1) return fail(state, "대표 입장을 들을 단계가 아니다");
+  const next = clone(state);
+  const key = `act3Heard_${charId}`;
+  if (next.flags[key])
+    return effects(next, `${storyCharById(charId)!.name}의 입장`,
+      act3RepLine(state, charId));
+  next.flags[key] = true;
+  bump(next, charId, 3);
+  const heard = STORY_CHARACTERS.filter((c) => next.flags[`act3Heard_${c.id}`]).length;
+  if (heard >= 3) next.act3Stage = 2;
+  return effects(next,
+    heard >= 3 ? "세 대표의 입장을 모두 들었다"
+      : `${storyCharById(charId)!.name}의 입장을 들었다 (${heard}/3)`,
+    act3RepLine(state, charId) +
+    (heard >= 3 ? " 이제 누구와, 어떻게 판을 정리할지 고를 차례다." : ""));
+}
+
+/**
+ * 3막 해법 선택: 진영 편들기·중재·홀로. 내 진영·문파 소속과 원수 관계,
+ * 1막 동행/배신, 2막 결단이 관계·평판/신용·은원·진영 원한으로 반영된다.
+ */
+export function chooseAct3(state: StoryState, choice: StoryAct3Choice,
+    ctx: StoryContext): StoryEffects {
+  if (state.act3Stage !== 2) return fail(state, "판을 고를 단계가 아니다");
+  const def = STORY_ACT3_CHOICES[choice];
+  if (!def) return fail(state, "모르는 해법이다");
+  if (choice === "mediation" && !act3MediationOpen(state, ctx))
+    return fail(state,
+      "중재는 신용 40 이상이거나 세 대표와의 관계 합이 30 이상이어야 열린다");
+  const next = clone(state);
+  next.act3Stage = 3; next.act3Choice = choice;
+  next.choices.act3Choice = choice;
+  let standing = 0, credit = 0;
+  const ledger: StoryLedgerEntry[] = [];
+  const factionGrudges: Record<string, number> = {};
+  const ally = state.branch ? STORY_BRANCHES[state.branch].allyId : null;
+  if (def.repId) {
+    const rep = storyCharById(def.repId)!;
+    bump(next, def.repId, 12);
+    for (const c of STORY_CHARACTERS)
+      if (c.id !== def.repId) bump(next, c.id, -8);
+    if (ally === def.repId && state.disposition === "honor") {
+      bump(next, def.repId, 8);
+      ledger.push({ subject: rep.npcId, kind: "gratitude", amount: 15,
+        reason: "청운패 때의 의리를 3막까지 이음" });
+    }
+    if (storyBetrayedCharId(state) === def.repId) {
+      if (state.act2Choice === "truth") {
+        bump(next, def.repId, 10);
+        ledger.push({ subject: rep.npcId, kind: "gratitude", amount: 15,
+          reason: "사죄 뒤 다시 편에 서 줌" });
+      } else {
+        bump(next, def.repId, -5);
+        ledger.push({ subject: rep.npcId, kind: "grudge", amount: 8,
+          reason: "대가로 끝낸 사이를 다시 끌어들임" });
+      }
+    }
+    const match = ctx.faction === def.faction;
+    const hostile = HOSTILE_PAIRS.has(`${ctx.faction}>${def.faction}`);
+    if (match) credit += 3;
+    else if (hostile) {
+      if (ctx.faction === "jeongpa") standing -= 8; else credit -= 6;
+      factionGrudges[ctx.faction] = 15;
+    } else if (ctx.faction === "nangin") credit += 2;
+    if (ctx.sectFaction && HOSTILE_PAIRS.has(`${ctx.sectFaction}>${def.faction}`)) {
+      credit -= 4;
+      factionGrudges[ctx.sectFaction] =
+        (factionGrudges[ctx.sectFaction] || 0) + 15;
+    }
+  } else if (choice === "mediation") {
+    for (const c of STORY_CHARACTERS) bump(next, c.id, 6);
+    credit += 5;
+    if (state.act2Choice === "mercy") credit += 3;
+  } else { // independent
+    bump(next, "seol", -4); bump(next, "gu", 4); bump(next, "jeok", -4);
+    credit += 4;
+    if (ctx.faction !== "nangin") factionGrudges[ctx.faction] = 8;
+  }
+  const support = act3Support(state, choice);
+  return effects(next, `★ ${def.name} — ${def.method}`,
+    `지지 ${support >= 0 ? "+" : ""}${support}. ` +
+    `${def.foeName} ${act3FoeCount(next)}명이 판을 깨려 한다.`,
+    { standing, credit, ledger, factionGrudges });
+}
+
+/** 3막 대결: 전투 또는 돈으로 무마(사파·중재만). */
+export function act3ConfrontationPlan(state: StoryState,
+    method: "fight" | "buyout", ctx: StoryContext): StoryEffects {
+  if (!state.act3Choice || state.act3Stage !== 3)
+    return fail(state, "대결할 단계가 아니다");
+  const def = STORY_ACT3_CHOICES[state.act3Choice];
+  if (method === "buyout") {
+    if (!def.buyoutGold) return fail(state, "이 해법은 돈으로 무마할 수 없다");
+    if (ctx.gold < def.buyoutGold)
+      return fail(state, `무마 값 ${def.buyoutGold}냥이 부족하다`);
+    const next = clone(state);
+    next.act3Stage = 4; next.choices.act3Confrontation = "buyout";
+    const anchor = storyAct3AnchorCharId(state);
+    if (anchor) bump(next, anchor, 4);
+    return effects(next, "돈으로 대결을 무마했다",
+      "피는 피했지만 마지막 결단은 남았다.",
+      { gold: -def.buyoutGold, credit: 3 });
+  }
+  const next = clone(state);
+  next.choices.act3Confrontation = "fight";
+  return effects(next, `★ ${def.foeName}과(와) 맞선다`,
+    `${def.foeName} ${act3FoeCount(state)}명이 막아선다. 제압하면 결단의 순간이 온다.`);
+}
+export function completeAct3Fight(state: StoryState): StoryEffects {
+  if (!state.act3Choice || state.act3Stage !== 3)
+    return fail(state, "대결할 단계가 아니다");
+  const next = clone(state);
+  next.act3Stage = 4;
+  const anchor = storyAct3AnchorCharId(state);
+  if (anchor) bump(next, anchor, 8);
+  const standing = state.act3Choice === "jeongpa" ? 5
+    : state.act3Choice === "magyo" ? -5
+    : state.act3Choice === "mediation" ? 3 : 0;
+  return effects(next, "판을 깨려는 자들을 물리쳤다",
+    "이제 판을 어떻게 남길지 마지막 결단을 내릴 차례다.", { standing });
+}
+
+/**
+ * 3막 최종 결단: 판을 나눈다(share) / 내 이름으로 쥔다(claim).
+ * 해법·2막 결단·문파 소속에 따라 결말 이름과 보상이 갈린다.
+ */
+export function resolveAct3(state: StoryState, final: StoryAct3Final,
+    ctx: StoryContext): StoryEffects {
+  if (!state.act3Choice || state.act3Stage !== 4)
+    return fail(state, "결단할 단계가 아니다");
+  const def = STORY_ACT3_CHOICES[state.act3Choice];
+  const next = clone(state);
+  next.act = 3; next.act3Stage = 5; next.act3Final = final;
+  next.choices.act3Final = final;
+  next.completedAct3AtGameMin = ctx.gameMin;
+  next.act3Ending = final === "share" ? def.endingShare : def.endingClaim;
+  let gold = 0, standing = 0, credit = 0, contribution = 0;
+  const ledger: StoryLedgerEntry[] = [];
+  const factionGrudges: Record<string, number> = {};
+  const share = final === "share";
+  switch (state.act3Choice) {
+    case "jeongpa":
+      if (share) { gold = 80; standing = 15; credit = 6; bump(next, "seol", 20); }
+      else { gold = 140; standing = 8; credit = -4; bump(next, "seol", 5); }
+      bump(next, "gu", -10); bump(next, "jeok", -15);
+      factionGrudges.magyo = 15;
+      break;
+    case "sapa":
+      if (share) { gold = 120; standing = -4; credit = 15; bump(next, "gu", 20); }
+      else { gold = 220; standing = -8; credit = 6; bump(next, "gu", 5); }
+      bump(next, "seol", share ? -8 : -15); bump(next, "jeok", -8);
+      if (!share) factionGrudges.jeongpa = 10;
+      break;
+    case "magyo":
+      if (share) { gold = 100; standing = -15; credit = 6; bump(next, "jeok", 20); }
+      else { gold = 180; standing = -20; credit = -2; bump(next, "jeok", 5); }
+      bump(next, "seol", -20); bump(next, "gu", -8);
+      factionGrudges.jeongpa = 20;
+      break;
+    case "mediation":
+      if (share) {
+        gold = 60; standing = 8; credit = 15;
+        for (const c of STORY_CHARACTERS) bump(next, c.id, 15);
+      } else {
+        gold = 160; standing = 2; credit = 4;
+        for (const c of STORY_CHARACTERS) bump(next, c.id, -5);
+      }
+      break;
+    case "independent":
+      if (share) {
+        gold = 40; standing = 6; credit = 12;
+        bump(next, "seol", 10); bump(next, "gu", 8); bump(next, "jeok", -4);
+      } else {
+        gold = 200; credit = 2;
+        for (const c of STORY_CHARACTERS) {
+          bump(next, c.id, -10);
+          factionGrudges[c.faction] = 10;
+        }
+      }
+      break;
+  }
+  // 2막 결단의 그림자: 진실은 평판을, 온정은 신용을 더한다
+  if (state.act2Choice === "truth") {
+    standing += state.act3Choice === "magyo" ? -5 : 5; credit += 3;
+  } else {
+    credit += 6;
+    for (const c of STORY_CHARACTERS) bump(next, c.id, 3);
+  }
+  if (def.repId) {
+    const rep = storyCharById(def.repId)!;
+    ledger.push({ subject: rep.npcId,
+      kind: share ? "gratitude" : "grudge", amount: share ? 30 : 10,
+      reason: share ? `3막 「${STORY_ACT3_TITLE}」의 판을 함께 나눔`
+        : `3막 「${STORY_ACT3_TITLE}」의 판을 제 이름으로 쥠` });
+  } else if (state.act3Choice === "mediation" && share) {
+    for (const c of STORY_CHARACTERS)
+      ledger.push({ subject: c.npcId, kind: "gratitude", amount: 20,
+        reason: "삼자 협정을 성사시킴" });
+  }
+  if (ctx.sectFaction) {
+    if (ctx.sectFaction === def.faction) contribution = 30;
+    else if (state.act3Choice === "mediation") contribution = 15;
+  }
+  const route = storyAct2RouteDef(state);
+  const recap = `청운패(${STORY_BRANCHES[state.branch!].name}` +
+    `${state.disposition === "betray" ? "·배신" : ""})에서 2막 「${route?.title}」 ` +
+    `${state.act2Choice === "truth" ? "진실" : "온정"}을 거쳐, ` +
+    `강호의 판은 「${next.act3Ending}」(으)로 남았다.`;
+  return effects(next, `★ 3막 완료 — 「${next.act3Ending}」`, recap,
+    { gold, standing, credit, contribution, ledger, factionGrudges });
+}
+
 /** 완료 뒤 후일담 한 줄 (인물별, 결과에 따라 갈린다). */
 export function storyEpilogueLine(state: StoryState, charId: StoryCharId): string | null {
   if (state.stage < STORY_FINAL_STAGE || !state.branch) return null;
   const rel = state.relations[charId];
+  if (state.act3Stage >= 5) {
+    return `${storyCharById(charId)!.name}: “강호의 판은 「${state.act3Ending}」(으)로 남았소. 그 판 위에서 또 봅시다.” (관계 ${relationLabel(rel)})`;
+  }
   if (state.act2Stage >= 4) {
     const def = storyAct2RouteDef(state);
-    return `${storyCharById(charId)!.name}: “2막 「${def?.title}」의 결단은 강호에 남았소. 다음 판이 열리면 또 봅시다.” (관계 ${relationLabel(rel)})`;
+    return `${storyCharById(charId)!.name}: “2막 「${def?.title}」의 결단은 강호에 남았소. 세 진영의 판이 열리면 또 봅시다.” (관계 ${relationLabel(rel)})`;
   }
   const name = storyCharById(charId)!.name;
   if (state.disposition === "betray")
@@ -804,6 +1198,20 @@ export function sanitizeStoryState(raw: unknown): StoryState {
       Number.isFinite(raw.completedAct2AtGameMin))
     out.completedAct2AtGameMin = raw.completedAct2AtGameMin;
   if (typeof raw.act3Condition === "string") out.act3Condition = raw.act3Condition;
+  const act3Stage = typeof raw.act3Stage === "number" &&
+      Number.isFinite(raw.act3Stage) ? Math.floor(raw.act3Stage) : 0;
+  out.act3Stage = Math.max(0, Math.min(5, act3Stage));
+  const ACT3_CHOICES: StoryAct3Choice[] =
+    ["jeongpa", "sapa", "magyo", "mediation", "independent"];
+  if (typeof raw.act3Choice === "string" &&
+      ACT3_CHOICES.includes(raw.act3Choice as StoryAct3Choice))
+    out.act3Choice = raw.act3Choice as StoryAct3Choice;
+  if (raw.act3Final === "share" || raw.act3Final === "claim")
+    out.act3Final = raw.act3Final;
+  if (typeof raw.act3Ending === "string") out.act3Ending = raw.act3Ending;
+  if (typeof raw.completedAct3AtGameMin === "number" &&
+      Number.isFinite(raw.completedAct3AtGameMin))
+    out.completedAct3AtGameMin = raw.completedAct3AtGameMin;
   if (out.stage >= STORY_FINAL_STAGE && out.branch && out.disposition) {
     // 다음 막 조건은 저장값을 믿지 않고 결과에서 다시 계산한다 (일관성)
     out.act2Unlock = act2For(out.branch, out.disposition, out);
@@ -818,6 +1226,27 @@ export function sanitizeStoryState(raw: unknown): StoryState {
   } else if (out.act2Stage >= 4 && !out.act2Choice) {
     out.act2Stage = 3; out.completedAct2AtGameMin = null; out.act3Condition = null;
   }
-  out.act = out.act2Stage > 0 ? 2 : 1;
+  // 3막은 2막 완료 뒤에만 존재한다. 조건 문구는 결단에서 다시 계산한다.
+  if (out.act2Stage >= 4 && out.act2Choice)
+    out.act3Condition = act3ConditionText(out);
+  if (out.act2Stage < 4 || !out.act2Choice) {
+    out.act3Stage = 0; out.act3Choice = null; out.act3Final = null;
+    out.act3Ending = null; out.completedAct3AtGameMin = null;
+  } else {
+    const heardAll = STORY_CHARACTERS.every((c) => out.flags[`act3Heard_${c.id}`]);
+    if (out.act3Stage >= 2 && !heardAll) out.act3Stage = 1;
+    if (out.act3Stage >= 3 && !out.act3Choice) out.act3Stage = 2;
+    if (out.act3Stage >= 5 && !out.act3Final) {
+      out.act3Stage = 4; out.act3Ending = null;
+      out.completedAct3AtGameMin = null;
+    }
+    if (out.act3Stage >= 5 && out.act3Choice && out.act3Final)
+      out.act3Ending = out.act3Final === "share"
+        ? STORY_ACT3_CHOICES[out.act3Choice].endingShare
+        : STORY_ACT3_CHOICES[out.act3Choice].endingClaim;
+    if (out.act3Stage < 5) { out.act3Final = null; out.act3Ending = null; }
+    if (out.act3Stage < 3) out.act3Choice = null;
+  }
+  out.act = out.act3Stage > 0 ? 3 : out.act2Stage > 0 ? 2 : 1;
   return out;
 }
