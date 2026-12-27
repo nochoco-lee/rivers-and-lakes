@@ -186,6 +186,7 @@ export interface WorldState {
   inWilderness: boolean;       // 거점 밖 야외 청크 스트리밍 구간인가
   worldPosition: { x: number; z: number }; // 축약 월드 좌표(m). 지리 골격 기준 (geography.ts)
   worldScale?: number; // 월드 스케일(m/도). 구 세이브는 90으로 보고 worldPosition 환산
+  hubScale?: number; // 거점·건물 스케일. 구 세이브는 1로 보고 로컬 좌표 환산 (2026-12-28 1.4배)
   wildernessOriginId: string | null;       // 야외로 나온 출발 거점 (즉시 재입장 방지)
   wildernessTravelMeters: number;          // 이번 야외 이동 누적 거리(m)
   visitedLocationIds: string[];

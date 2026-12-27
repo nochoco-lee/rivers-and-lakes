@@ -518,15 +518,15 @@ export function rideFare(kind: RideKind, distanceMeters: number,
     opts: { escorting?: boolean; jeongpaTrend?: number; credit?: number } = {}): number {
   if (kind === "caravan" && opts.escorting) return 0;
   const d = Math.max(0, distanceMeters);
-  const base = kind === "carriage" ? 18 + d * 0.055 : 8 + d * 0.03;
+  const base = kind === "carriage" ? 18 + d * (0.055 / 1.4) : 8 + d * (0.03 / 1.4); // 504m/도 환산
   const trendDiscount = kind === "carriage"
     ? Math.max(0, Math.min(0.25, (opts.jeongpaTrend || 0) / 200)) : 0;
   const creditDiscount = Math.max(0, Math.min(0.2, ((opts.credit || 0) - 30) / 350));
   return Math.max(5, Math.round(base * (1 - trendDiscount - creditDiscount)));
 }
 export function rideGameMinutes(kind: RideKind, distanceMeters: number): number {
-  // 여정 게임 시간은 거리·수단 속도 비례 (걷기 2.5분/m 기준 환산)
-  return Math.round(Math.max(0, distanceMeters) * (kind === "carriage" ? 0.55 : 1.1));
+  // 여정 게임 시간은 거리·수단 속도 비례 (걷기 2.5/1.4분/m 기준 환산)
+  return Math.round(Math.max(0, distanceMeters) * (kind === "carriage" ? 0.55 / 1.4 : 1.1 / 1.4));
 }
 
 export type NpcClashOutcome = "caravan_repels" | "bandits_loot" | "standoff";
