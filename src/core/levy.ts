@@ -129,3 +129,115 @@ export function sanitizeLevies(raw: unknown): LevyState {
   }
   return out;
 }
+
+// ---------- 표행·행상 NPC 징수 장면 ----------
+// 플레이어만 징수당하면 사파 거점의 질서가 숫자로만 보인다. 낮 시간대마다
+// 표행/행상 무리가 관문에 들어와 징수꾼과 실제로 흥정하고, 결과는 조직
+// 금고·장부에 남는다. 장면 자체(스폰·이동)는 게임 레이어가 맡고, 여기서는
+// 언제 어떤 무리가 와서 얼마를 내는지만 결정적으로 판정한다.
+export const NPC_LEVY_PERIOD_MIN = 180; // 3게임시간마다 한 번 굴린다
+export type NpcLevyVisitorKind = "caravan" | "merchant";
+export interface NpcLevyVisitor {
+  kind: NpcLevyVisitorKind;
+  label: string;
+  cargoGold: number;    // 짐 규모(냥 환산)
+  escortPower: number;  // 표사 전력. 행상은 낮다
+  credit: number;
+  faction: "jeongpa" | "sapa" | "neutral";
+}
+export interface NpcLevyPlan {
+  period: number;
+  visitor: NpcLevyVisitor;
+}
+const levyHash = (text: string) => {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i); h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+};
+const levyRand = (key: string) => {
+  let seed = levyHash(key) || 1;
+  return () => {
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+/**
+ * 이번 구간에 징수 장면이 있는가. 낮(7~19시)에만, 구간마다 결정적으로
+ * 굴려 같은 세이브·같은 시각에는 같은 무리가 온다. seed는 퀘스트 시드 재사용.
+ */
+export function npcLevyScenePlan(
+  def: LevyDef, gameMin: number, seed = 0,
+): NpcLevyPlan | null {
+  const hour = Math.floor((Math.max(0, gameMin) % 1440) / 60);
+  if (hour < 7 || hour >= 19) return null;
+  const period = Math.floor(Math.max(0, gameMin) / NPC_LEVY_PERIOD_MIN);
+  const rng = levyRand(`${seed}|npc-levy|${def.hubId}|${period}`);
+  if (rng() >= 0.68) return null;
+  const caravan = rng() < 0.55;
+  const factionRoll = rng();
+  const visitor: NpcLevyVisitor = caravan
+    ? { kind: "caravan", label: "표행",
+        cargoGold: 260 + Math.floor(rng() * 420),
+        escortPower: 34 + Math.floor(rng() * 42),
+        credit: 15 + Math.floor(rng() * 55),
+        faction: factionRoll < 0.45 ? "jeongpa" : factionRoll < 0.65 ? "sapa" : "neutral" }
+    : { kind: "merchant", label: "행상",
+        cargoGold: 90 + Math.floor(rng() * 220),
+        escortPower: 6 + Math.floor(rng() * 16),
+        credit: 10 + Math.floor(rng() * 60),
+        faction: factionRoll < 0.25 ? "jeongpa" : factionRoll < 0.55 ? "sapa" : "neutral" };
+  return { period, visitor };
+}
+export type NpcLevyOutcome =
+  | "exempt" | "paid" | "negotiated" | "standoff_paid" | "refused_left";
+export interface NpcLevyDecision {
+  outcome: NpcLevyOutcome;
+  quoteGold: number;
+  paidGold: number;
+  reason: string;
+}
+/**
+ * 징수 판정. 짐이 클수록, 정파 표행일수록 비싸고 신용이 서면 깎인다.
+ * 표사 전력이 조직 관문 전력보다 훨씬 세면 거부하고 돌아서며, 비슷하면
+ * 대치 끝에 조금 깎아 낸다. 행상은 대개 낸다.
+ */
+export function npcLevyDecision(
+  def: LevyDef, visitor: NpcLevyVisitor,
+  opts: { orgPower?: number; seedKey?: string } = {},
+): NpcLevyDecision {
+  if (visitor.faction === "sapa" && visitor.credit >= 50)
+    return { outcome: "exempt", quoteGold: 0, paidGold: 0,
+      reason: "신용이 선 사파 상단이라 징수 면제다" };
+  let quote = def.baseGold * (visitor.kind === "caravan" ? 2.4 : 1.15) +
+    Math.min(34, visitor.cargoGold * 0.045);
+  if (visitor.faction === "jeongpa") quote *= 1.25;
+  else if (visitor.faction === "sapa") quote *= 0.68;
+  if (visitor.credit >= 35) quote *= 0.82;
+  else if (visitor.credit < 10) quote *= 1.15;
+  const quoteGold = Math.max(8, Math.round(quote));
+  const orgPower = Math.max(10, opts.orgPower || 46);
+  const ratio = visitor.escortPower / orgPower;
+  const roll = levyRand(opts.seedKey || `${def.hubId}|${visitor.kind}|${visitor.cargoGold}`)();
+  if (ratio >= 1.35 && quoteGold >= 42 && roll < 0.72)
+    return { outcome: "refused_left", quoteGold, paidGold: 0,
+      reason: "표사들이 길을 막고 서서 값을 거부하고 돌아선다" };
+  if (ratio >= 0.92 && quoteGold >= 36) {
+    const paidGold = Math.max(8, Math.round(quoteGold * (visitor.credit >= 30 ? 0.72 : 0.85)));
+    return { outcome: visitor.credit >= 30 ? "negotiated" : "standoff_paid",
+      quoteGold, paidGold,
+      reason: visitor.credit >= 30
+        ? "신용과 표사 위세를 보고 값을 깎아 준다"
+        : "한참 대치한 끝에 조금 깎아 내고 지나간다" };
+  }
+  if (visitor.credit >= 38 && quoteGold >= 28)
+    return { outcome: "negotiated", quoteGold,
+      paidGold: Math.max(8, Math.round(quoteGold * 0.78)),
+      reason: "단골 신용을 보고 값을 깎아 준다" };
+  return { outcome: "paid", quoteGold, paidGold: quoteGold,
+    reason: "정해진 값을 내고 패를 받는다" };
+}

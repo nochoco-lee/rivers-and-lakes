@@ -10,6 +10,10 @@ import { addLedger, clampStanding } from "./systems.ts";
 import { addItem } from "./economy.ts";
 import { questGiverAvailable } from "./schedule.ts";
 import { frontQuestGoldFactor } from "./frontline.ts";
+import {
+  emptyOrgVault, orgQuestHubId, orgVaultByHub, refundOrgQuestReward,
+  reserveOrgQuestReward, settleOrgQuestReward,
+} from "./org-vault.ts";
 
 export type QuestStageType = "talk" | "collect" | "defeat" | "reach";
 export interface QuestStageDef {
@@ -63,6 +67,8 @@ export interface QuestDef {
   destHubId?: string;
   giverName?: string;
   cooldownDays?: number;
+  /** 조직 의뢰면 보상금을 치를 사파 조직 거점 (org-vault.ts). */
+  orgHubId?: string | null;
 }
 export interface QuestProgress {
   questId: string;
@@ -73,6 +79,10 @@ export interface QuestProgress {
   acceptedGameMin: number;
   /** 수락한 인스턴스 정의 스냅샷 (거점을 떠나도 단계·보상이 유지된다) */
   def?: QuestDef;
+  /** 수락 때 조직 금고에서 떼어 둔 보상 예약분. */
+  orgReservedGold?: number;
+  orgReservedItems?: { item: string; count: number }[];
+  orgMissingItems?: { item: string; count: number }[];
 }
 
 const STAGE_TYPES = new Set(["talk", "collect", "defeat", "reach"]);
@@ -115,6 +125,30 @@ export function newQuestProgress(def: QuestDef, gameMin: number): QuestProgress 
     opened: false, acceptedGameMin: gameMin };
 }
 
+
+function orgRecordFor(state: WorldState, def: QuestDef) {
+  const hubId = orgQuestHubId(def);
+  if (!hubId || !state.orgVaults) return null;
+  const org = orgVaultByHub(hubId)!;
+  const rec = state.orgVaults[hubId] ||=
+    emptyOrgVault(org, state.gameMinutes);
+  return { org, rec };
+}
+/** 조직 의뢰 수락 시 금고 보상 예약. 조직 의뢰가 아니거나 금고 상태가 없으면 null. */
+export function reserveQuestReward(
+  state: WorldState, def: QuestDef, prog: QuestProgress,
+) {
+  const found = orgRecordFor(state, def);
+  if (!found) return null;
+  const result = reserveOrgQuestReward(found.rec, {
+    gold: def.reward.gold || 0, items: def.reward.items || [],
+    gameMin: state.gameMinutes, title: def.title });
+  prog.orgReservedGold = result.reservedGold;
+  prog.orgReservedItems = result.reservedItems;
+  prog.orgMissingItems = result.missingItems;
+  return { org: found.org, rec: found.rec, ...result };
+}
+
 /** 현재 단계. 완료/포기했으면 null. */
 export function currentStage(def: QuestDef, prog: QuestProgress): QuestStageDef | null {
   if (prog.state !== "active") return null;
@@ -145,11 +179,26 @@ export function advanceQuest(
   return "advanced";
 }
 
-/** 완료 보상 적용: 금화·평판·신용·은원·아이템. 반환: 실제 받은 금화. */
-export function applyQuestReward(state: WorldState, def: QuestDef, prog: QuestProgress): number {
+/** 완료 보상 적용: 금화·평판·신용·은원·아이템. 반환: 실제 받은 금화.
+ * 조직 의뢰는 예약분+금고 잔액에서 치르고, 모자란 몫은 조직 빚으로 남는다. */
+export function applyQuestReward(
+  state: WorldState, def: QuestDef, prog: QuestProgress,
+  opts: { itemPrices?: Record<string, number> } = {},
+): number {
   const p = state.player, r = def.reward || {};
   let gold = r.gold || 0;
   if (prog.opened && def.openable) gold = def.openable.rewardGold;
+  const orgFound = orgRecordFor(state, def);
+  let grantItems = r.items || [];
+  if (orgFound) {
+    const settled = settleOrgQuestReward(orgFound.rec, {
+      dueGold: gold, reservedGold: prog.orgReservedGold || 0,
+      missingItems: prog.orgMissingItems || [], itemPrices: opts.itemPrices,
+      gameMin: state.gameMinutes, title: def.title });
+    gold = settled.paidGold;
+    grantItems = [...(prog.orgReservedItems || []), ...settled.grantedItems];
+    prog.orgReservedGold = 0; prog.orgReservedItems = []; prog.orgMissingItems = [];
+  }
   p.gold += gold;
   if (r.standing) p.reputation.standing = clampStanding(p.reputation.standing + r.standing);
   if (r.credit) p.reputation.credit = Math.max(0, Math.min(100, p.reputation.credit + r.credit));
@@ -158,12 +207,20 @@ export function applyQuestReward(state: WorldState, def: QuestDef, prog: QuestPr
   if (r.grudge) addLedger(state, def.giver, p.id, "grudge", r.grudge, reason);
   if (prog.opened && def.openable)
     addLedger(state, def.giver, p.id, "grudge", 10, "맡긴 물건이 열려 있었다");
-  for (const ri of r.items || []) p.inventory = addItem(p.inventory || {}, ri.item, ri.count);
+  for (const ri of grantItems) p.inventory = addItem(p.inventory || {}, ri.item, ri.count);
   return gold;
 }
 
 /** 포기 대가: 신용 하락 + 의뢰인 원한 소량 (docs/quests.md). */
 export function applyQuestAbandon(state: WorldState, def: QuestDef, prog: QuestProgress): void {
+  const orgFound = orgRecordFor(state, def);
+  if (orgFound) {
+    refundOrgQuestReward(orgFound.rec, {
+      reservedGold: prog.orgReservedGold || 0,
+      reservedItems: prog.orgReservedItems || [],
+      gameMin: state.gameMinutes, title: def.title });
+    prog.orgReservedGold = 0; prog.orgReservedItems = []; prog.orgMissingItems = [];
+  }
   prog.state = "abandoned";
   const p = state.player;
   p.reputation.credit = Math.max(0,
@@ -432,6 +489,8 @@ export function instantiateQuest(
     openable: t.openable ? { gold: Math.round(gold * 0.6), creditLoss: 8,
       rewardGold: Math.round(gold * 0.3) } : undefined,
     originHubId: ctx.hub.id, destHubId: dest?.id, cooldownDays: t.cooldownDays,
+    orgHubId: orgQuestHubId({ originHubId: ctx.hub.id, source: t.source,
+      giver: giver.id, giverRole: giver.role }),
   };
 }
 

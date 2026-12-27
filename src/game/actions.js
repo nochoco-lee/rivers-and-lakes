@@ -1,43 +1,43 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612280828";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612280828";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612280828";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612280828";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612280828";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612280828";
-import { $ } from "./dom.js?v=202612280828";
-import { toast } from "./ui.js?v=202612280828";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612280828";
-import { onCrimeWitnessed } from "./hostility.js?v=202612280828";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612280828";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612280828";
-import { latestWorldNewsLine, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612280828";
-import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js?v=202612280828";
-import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612280828";
-import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612280828";
-import { applyMartialGain, attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612280828";
-import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612280828";
-import { perksHere, sectMenuOptions } from "./sects.js?v=202612280828";
-import { currentSectLife, gateMenuOptions, isSectInnerNpc } from "./sect-access.js?v=202612280828";
-import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612280828";
-import { playSfx } from "./audio.js?v=202612280828";
-import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612280828";
-import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js?v=202612280828";
-import { horsePresent, mountHorse, onPlayerDownedMounted, ownedHorse, stationHorseOptions, tryHorseInteract } from "./horse.js?v=202612280828";
-import { storyMenuOptions, storyState } from "./story.js?v=202612280828";
-import { dropLootFromNpc, tryPickupLoot } from "./loot.js?v=202612280828";
-import { isArmed, setArmed } from "./armed.js?v=202612280828";
-import { enterWilderness } from "./wilderness.js?v=202612280828";
-import { playerSectFoundingOptions, playerSectRecruitOptions, tryPlayerSectInteract } from "./player-sect.js?v=202612280828";
-import { frontCombatResolved, frontInfoLine } from "./frontline.js?v=202612280828";
-import { INN_ROOM_COST, INN_ROOM_DURATION_MIN, innRoomActive, meditationHere } from "./meditation.js?v=202612280828";
-import { tryHarvestCarcass, tryHitAnimal, tryThrowAtAnimal } from "./wildlife.js?v=202612280828";
-import { menuAllowed } from "./npc-menus.js?v=202612280828";
-import { tryIndoorInteract } from "./indoor.js?v=202612280828";
-import { levyMenuOptions } from "./levy.js?v=202612280828";
-import { tabooAtonementMenuOptions, tabooPurificationMenuOptions, tabooPursuitMenuOptions } from "./taboo-aftermath.js?v=202612280828";
-import { orgVaultMenuOptions, tryOrgVaultInteract } from "./org-vault.js?v=202612280828";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612280849";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612280849";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612280849";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612280849";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612280849";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612280849";
+import { $ } from "./dom.js?v=202612280849";
+import { toast } from "./ui.js?v=202612280849";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612280849";
+import { onCrimeWitnessed } from "./hostility.js?v=202612280849";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612280849";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612280849";
+import { latestWorldNewsLine, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612280849";
+import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js?v=202612280849";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612280849";
+import { SHOP_NAME, buyFromShop, buyPrice, grantItem, itemCount, itemDefById, itemDefs, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, useConsumable } from "./economy.js?v=202612280849";
+import { applyMartialGain, attackBonus, directionFactors, learnFromManual, martialArtDefs, martialState, teacherArtsHere, teacherMenuOptions, trainByAction } from "./martial.js?v=202612280849";
+import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js?v=202612280849";
+import { perksHere, sectMenuOptions } from "./sects.js?v=202612280849";
+import { currentSectLife, gateMenuOptions, isSectInnerNpc } from "./sect-access.js?v=202612280849";
+import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js?v=202612280849";
+import { playSfx } from "./audio.js?v=202612280849";
+import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js?v=202612280849";
+import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js?v=202612280849";
+import { horsePresent, mountHorse, onPlayerDownedMounted, ownedHorse, stationHorseOptions, tryHorseInteract } from "./horse.js?v=202612280849";
+import { storyMenuOptions, storyState } from "./story.js?v=202612280849";
+import { dropLootFromNpc, tryPickupLoot } from "./loot.js?v=202612280849";
+import { isArmed, setArmed } from "./armed.js?v=202612280849";
+import { enterWilderness } from "./wilderness.js?v=202612280849";
+import { playerSectFoundingOptions, playerSectRecruitOptions, tryPlayerSectInteract } from "./player-sect.js?v=202612280849";
+import { frontCombatResolved, frontInfoLine } from "./frontline.js?v=202612280849";
+import { INN_ROOM_COST, INN_ROOM_DURATION_MIN, innRoomActive, meditationHere } from "./meditation.js?v=202612280849";
+import { tryHarvestCarcass, tryHitAnimal, tryThrowAtAnimal } from "./wildlife.js?v=202612280849";
+import { menuAllowed } from "./npc-menus.js?v=202612280849";
+import { tryIndoorInteract } from "./indoor.js?v=202612280849";
+import { levyMenuOptions, levySceneMenuOptions } from "./levy.js?v=202612280849";
+import { tabooAtonementMenuOptions, tabooPurificationMenuOptions, tabooPursuitMenuOptions } from "./taboo-aftermath.js?v=202612280849";
+import { orgVaultMenuOptions, tryOrgVaultInteract } from "./org-vault.js?v=202612280849";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -786,7 +786,7 @@ export function tryInteract() {
     for (const def of sectInner && !sectLife.actions.sectQuest ? [] : questsOfferedBy(n.id))
       opts.push({ label: `📜 의뢰 받기: ${def.title}`, fn: () =>
         showMenu(`${n.name}: “${def.desc}”`, [
-          { label: `수락한다 (보상 ${def.reward.gold || 0}냥${def.reward.standing ? `·평판 ${def.reward.standing > 0 ? "+" : ""}${def.reward.standing}` : ""}${def.reward.credit ? `·신용 +${def.reward.credit}` : ""}${(def.reward.items || []).map((ri) => { const d = itemDefById(ri.item); return d ? `·${d.icon}${d.name} ${ri.count}개` : ""; }).join("")})`,
+          { label: `수락한다 (보상 ${def.reward.gold || 0}냥${def.orgHubId ? "·조직 금고" : ""}${def.reward.standing ? `·평판 ${def.reward.standing > 0 ? "+" : ""}${def.reward.standing}` : ""}${def.reward.credit ? `·신용 +${def.reward.credit}` : ""}${(def.reward.items || []).map((ri) => { const d = itemDefById(ri.item); return d ? `·${d.icon}${d.name} ${ri.count}개` : ""; }).join("")})`,
             fn: () => acceptCityQuest(def.id) },
         ]) });
     for (const { def, prog } of activeCityQuests()) {

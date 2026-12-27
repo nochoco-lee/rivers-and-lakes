@@ -194,6 +194,7 @@ export interface WorldState {
   bounty: import("./crime.ts").BountyState; // 현상금 장부 (core/crime.ts)
   frontline?: import("./frontline.ts").FrontState; // 접경 전선 (core/frontline.ts, 구 세이브 없음)
   hunting?: import("./wildlife.ts").HuntingState; // 산짐승 사냥 기록 (core/wildlife.ts, 구 세이브 없음)
+  orgVaults?: import("./org-vault.ts").OrgVaultState; // 사파 조직 금고 (core/org-vault.ts, 구 세이브 없음)
   nextEventSeq: number;
 }
 
