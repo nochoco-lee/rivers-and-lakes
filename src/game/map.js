@@ -1,11 +1,11 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271821";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271821";
-import { M, S } from "./state.js?v=202612271821";
-import { $ } from "./dom.js?v=202612271821";
-import { toast } from "./ui.js?v=202612271821";
-import { updateTraces } from "./systems.js?v=202612271821";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612271851";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612271851";
+import { M, S } from "./state.js?v=202612271851";
+import { $ } from "./dom.js?v=202612271851";
+import { toast } from "./ui.js?v=202612271851";
+import { updateTraces } from "./systems.js?v=202612271851";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -106,12 +106,28 @@ export function questHubMarks() {
     else if (def.destHubId && def.destHubId !== def.originHubId)
       push(def.destHubId, { title: def.title, giverName: def.giverName, kind: "target" });
   }
-  // ★ 주이야기 1막 목적지 (절차 의뢰 📜와 구분). 단계→거점은 story.js STORY_STAGES 미러.
+  // ★ 주이야기 목적지 (절차 의뢰 📜와 구분). 1막 단계와 2막 갈래 거점은 story.js 미러.
   const storyHubByStage = ["inn_village", "luoyang", "kaifeng", "kaifeng", "kaifeng", "kaifeng"];
   const storyStage = S.story && typeof S.story.stage === "number" ? S.story.stage : 0;
   if (storyStage < storyHubByStage.length)
     push(storyHubByStage[storyStage],
       { title: "주이야기 1막 「청운패」", giverName: "설연화·구무진·적소천", kind: "story" });
+  else if (S.story && (S.story.act2Stage || 0) < 4) {
+    const home = { seol: "inn_village", gu: "luoyang", jeok: "kaifeng" };
+    const ally = { orthodox: "seol", sapa: "gu", magyo: "jeok", independent: null }[S.story.branch];
+    const route = S.story.disposition === "betray" ? "pursuit" : S.story.branch;
+    const startChar = route === "pursuit" ? (ally || "seol")
+      : { orthodox: "seol", sapa: "gu", magyo: "jeok", independent: "seol" }[route];
+    const clueChar = route === "sapa" ? "seol"
+      : route === "pursuit" && startChar === "gu" ? "seol" : "gu";
+    const act2Stage = S.story.act2Stage || 0;
+    const hub = act2Stage === 0 ? home[startChar]
+      : act2Stage === 1 ? home[clueChar] : "kaifeng";
+    const title = { orthodox: "맹주령 공개", sapa: "암시장 장부", magyo: "서열 회복",
+      independent: "패의 주인", pursuit: "추적" }[route];
+    if (hub && title) push(hub,
+      { title: `주이야기 2막 「${title}」`, giverName: "설연화·구무진·적소천", kind: "story" });
+  }
   if (S.quests.bandit_hunt) push("inn_village", { title: "도적 토벌", giverName: "점소이", kind: "origin" });
   if (S.quests.delivery) push("inn_village", { title: "보따리 배달", giverName: "상인", kind: "origin" });
   return marks;
@@ -184,7 +200,12 @@ export function renderMap() {
       (storyMark ? `<span class="mapQuest" title="주이야기 1막 「청운패」 목적지">★</span>` : "") +
       (questMark.length ? `<span class="mapQuest" title="${questMark.map((m) => `${m.title} (${m.giverName})`).join(", ")}">📜${questMark.length > 1 ? questMark.length : ""}</span>` : "") +
       `<span class="mapLabel" style="transform:translate(calc(-50% + ${ox}px), ${oy}px)">${it.loc.name}</span>`;
-    b.addEventListener("click", () => { if (!M.mapDragMoved) selectMapLocation(it.loc.id); });
+    let nodeDown = false;
+    b.addEventListener("pointerdown", () => { nodeDown = true; });
+    b.addEventListener("click", (e) => {
+      if ((nodeDown || !e.detail) && !M.mapDragMoved)
+        selectMapLocation(it.loc.id);
+    });
     nodes.appendChild(b);
   }
   const pw = playerWorldPos(), pll = lonLatFromWorld(pw.x, pw.z);

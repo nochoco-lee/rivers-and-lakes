@@ -9,21 +9,131 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612271821";
-import { M, S, checkTitleChange } from "./state.js?v=202612271821";
-import { box, cyl, label } from "./scene.js?v=202612271821";
-import { makeNpc } from "./characters.js?v=202612271821";
-import { toast } from "./ui.js?v=202612271821";
-import { addLedger } from "./systems.js?v=202612271821";
-import { clampStanding } from "./rules.js?v=202612271821";
-import { locationById } from "./map.js?v=202612271821";
-import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271821";
-import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612271821";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271821";
+import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612271851";
+import { M, S, checkTitleChange } from "./state.js?v=202612271851";
+import { box, cyl, label } from "./scene.js?v=202612271851";
+import { makeNpc } from "./characters.js?v=202612271851";
+import { toast } from "./ui.js?v=202612271851";
+import { addLedger } from "./systems.js?v=202612271851";
+import { clampStanding } from "./rules.js?v=202612271851";
+import { locationById } from "./map.js?v=202612271851";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271851";
+import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612271851";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271851";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
 const MAX_ACTIVE = 4;
+
+// ---------- 표행 동승·역참 마차 / NPC끼리 사건·세력 동향 ----------
+// spec-review 11번(NPC끼리 사건)과 이동 수단 후속(표행 동승·역참 마차).
+// 플레이어가 없어도 표행과 녹림은 길에서 맞붙고, 결과는 소식이 돼
+// 거점까지 거리만큼 늦게 닿는다. 세력 동향은 그 누적이다.
+
+export const RIDE_SPEED = {
+  caravan: 8,    // 승객이 타면 표행이 속보로 간다 (도보보다 빠름)
+  carriage: 16,  // 역참 마차: 기마급, 대신 운임과 길 위 사건 위험
+};
+/** 운임: 거리 비례 + 기본료. 표행은 호위 중이면 무료, 마차는 정파 동향이 좋으면 할인. */
+export function rideFare(kind, distanceMeters, opts = {}) {
+  if (kind === "caravan" && opts.escorting) return 0;
+  const d = Math.max(0, distanceMeters);
+  const base = kind === "carriage" ? 18 + d * 0.055 : 8 + d * 0.03;
+  const trendDiscount = kind === "carriage"
+    ? Math.max(0, Math.min(0.25, (opts.jeongpaTrend || 0) / 200)) : 0;
+  const creditDiscount = Math.max(0, Math.min(0.2, ((opts.credit || 0) - 30) / 350));
+  return Math.max(5, Math.round(base * (1 - trendDiscount - creditDiscount)));
+}
+export function rideGameMinutes(kind, distanceMeters) {
+  // 여정 게임 시간은 거리·수단 속도 비례 (걷기 2.5분/m 기준 환산)
+  return Math.round(Math.max(0, distanceMeters) * (kind === "carriage" ? 0.55 : 1.1));
+}
+
+/** 표행/마차와 녹림의 NPC끼리 대결 판정. 전력비와 운으로 갈리고 양쪽에 피해가 남는다. */
+export function resolveNpcClash(input) {
+  const rand = input.rand ?? Math.random;
+  const escort = Math.max(1, input.escortPower + (input.playerHelpPower || 0));
+  const bandit = Math.max(1, input.banditPower);
+  const ratio = escort / bandit;
+  const roll = rand();
+  if (ratio >= 1.25 || (ratio >= 0.9 && roll < 0.45)) {
+    return { outcome: "caravan_repels",
+      escortDown: roll < 0.3 ? 1 : 0, banditDown: 1 + (roll < 0.5 ? 1 : 0),
+      lootGold: 0, trendDelta: { jeongpa: 4, sapa: -3 },
+      headline: "표사들이 녹림을 물리치고 길을 열었다" };
+  }
+  if (ratio <= 0.72 || (ratio < 0.95 && roll > 0.72)) {
+    return { outcome: "bandits_loot",
+      escortDown: 1 + (roll > 0.85 ? 1 : 0), banditDown: roll < 0.25 ? 1 : 0,
+      lootGold: 60 + Math.round(rand() * 70),
+      trendDelta: { jeongpa: -3, sapa: 5 },
+      headline: "녹림이 표행을 털어 산채로 달아났다" };
+  }
+  return { outcome: "standoff", escortDown: 0, banditDown: 0, lootGold: 0,
+    trendDelta: { jeongpa: 1, sapa: 1 },
+    headline: "표행과 녹림이 길목에서 대치하다 물러났다" };
+}
+
+/** 소식이 거점까지 닿는 시간: 개방/하오문 망을 타도 거리만큼 늦는다. */
+export function newsArrivalGameMin(createdGameMin, distanceMeters, severity = 1) {
+  const speed = severity >= 3 ? 14 : severity === 2 ? 10 : 7; // m/게임분
+  return Math.round(createdGameMin + Math.max(20, distanceMeters / speed));
+}
+export function createWorldNews(id, text, createdGameMin, distanceMeters, hubId, severity = 1) {
+  return { id, text, severity: Math.max(1, Math.min(3, Math.round(severity))),
+    createdGameMin, arriveGameMin: newsArrivalGameMin(createdGameMin, distanceMeters, severity),
+    hubId, read: false };
+}
+export function sanitizeWorldNews(raw, gameMin = 0) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const n of raw) {
+    if (!n || typeof n !== "object") continue;
+    const o = n;
+    if (typeof o.id !== "string" || typeof o.text !== "string") continue;
+    const created = typeof o.createdGameMin === "number" ? o.createdGameMin : gameMin;
+    const arrive = typeof o.arriveGameMin === "number" ? o.arriveGameMin : created;
+    if (gameMin - arrive > 7 * 1440) continue; // 일주일 지난 소식은 버린다
+    out.push({ id: o.id, text: o.text.slice(0, 160),
+      severity: Math.max(1, Math.min(3, Math.round(
+        typeof o.severity === "number" ? o.severity : 1))),
+      createdGameMin: created, arriveGameMin: arrive,
+      hubId: typeof o.hubId === "string" ? o.hubId : null,
+      read: o.read === true });
+  }
+  return out.slice(-24);
+}
+export const emptyFactionTrends = () =>
+  ({ jeongpa: 0, sapa: 0, magyo: 0 });
+export function applyTrendDelta(trends, delta) {
+  const out = { ...trends };
+  for (const k of ["jeongpa", "sapa", "magyo"])
+    if (typeof delta[k] === "number")
+      out[k] = Math.max(-100, Math.min(100, Math.round((out[k] + delta[k]) * 10) / 10));
+  return out;
+}
+/** 동향은 하루에 조금씩 0으로 식는다 (세계는 한 사건으로 영원히 기울지 않는다). */
+export function decayFactionTrends(trends, days) {
+  const f = Math.pow(0.92, Math.max(0, days));
+  return { jeongpa: Math.round(trends.jeongpa * f * 10) / 10,
+    sapa: Math.round(trends.sapa * f * 10) / 10,
+    magyo: Math.round(trends.magyo * f * 10) / 10 };
+}
+export function sanitizeFactionTrends(raw) {
+  const out = emptyFactionTrends();
+  if (!raw || typeof raw !== "object") return out;
+  const o = raw;
+  for (const k of ["jeongpa", "sapa", "magyo"])
+    if (typeof o[k] === "number" && Number.isFinite(o[k]))
+      out[k] = Math.max(-100, Math.min(100, o[k]));
+  return out;
+}
+export function factionTrendLine(trends) {
+  const label = (v) => v >= 25 ? "세짐" : v >= 8 ? "조금 세짐"
+    : v <= -25 ? "약해짐" : v <= -8 ? "조금 약해짐" : "보통";
+  return `세력 동향 — 정파 ${label(trends.jeongpa)} · 사파 ${label(trends.sapa)} · 마교 ${label(trends.magyo)}`;
+}
+
 
 const hubName = (id) => (locationById(id) || {}).name || id;
 const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
@@ -37,6 +147,10 @@ function membersFor(kind) {
       { role: "escort", name: "표사", job: "escort", off: [1.8, -0.5], color: 0x5a6a8a },
       { role: "commoner", name: "상단 행수", job: "merchant", off: [0, -3.4], color: 0x8a6a3a },
       { role: "commoner", name: "짐꾼", job: "porter", off: [-1.4, -5.2], color: 0x7a7a6a },
+    ];
+    case "carriage": return [
+      { role: "commoner", name: "역참 마부", job: "porter", off: [0, 2.6], color: 0x6a5a3a },
+      { role: "escort", name: "마차 호위", job: "escort", off: [1.8, -0.5], color: 0x4a5a7a },
     ];
     case "merchant": return [
       { role: "commoner", name: "행상인", job: "merchant", off: [0, 1.6], color: 0x9a7a4a },
@@ -68,12 +182,12 @@ export function createRoadEvent(kind, opts = {}) {
     originHubId: opts.originHubId || null,
     destX: opts.destX ?? null, destZ: opts.destZ ?? null,
     hideoutX: opts.hideoutX ?? null, hideoutZ: opts.hideoutZ ?? null,
-    speed: kind === "caravan" ? 3.2 : kind === "merchant" ? 4.0 : 0, // 코어 ROAD_EVENT_SPEED 미러
+    speed: kind === "caravan" ? 3.2 : kind === "merchant" ? 4.0 : kind === "carriage" ? RIDE_SPEED.carriage : 0, // 코어 ROAD_EVENT_SPEED 미러
     members: membersFor(kind).map((m) => ({ ...m, down: false, hp: null })),
     createdGameMin: S.gameMin,
     expiresGameMin: S.gameMin + (kind.startsWith("fortune") ? 60 * 30 : 60 * 20),
     revealed: false, resolved: false, announced: false,
-    escorting: false, legs: 0, pauseT: 0,
+    escorting: false, legs: 0, pauseT: 0, passenger: false, clashAtGameMin: null, clashOutcome: null,
     _npcs: null, _group: null,
   };
   S.roadEvents.push(ev);
@@ -188,7 +302,7 @@ function buildCart(ev) {
     wheel.rotation.z = Math.PI / 2;
   }
   M.chunkGroup = saved;
-  const lb = label(ev.kind === "caravan" ? "표행" : "행상 수레", "#ffe9b8");
+  const lb = label(ev.kind === "caravan" ? "표행" : ev.kind === "carriage" ? "역참 마차" : "행상 수레", "#ffe9b8");
   lb.position.y = 3.4; lb.scale.set(1.9, 0.48, 1); g.add(lb);
   M.chunkGroup.add(g);
   return g;
@@ -264,7 +378,7 @@ function spawnMeshes(ev) {
     if (ev.kind === "injured") { npc.mesh.group.rotation.z = Math.PI / 2; npc.mesh.group.position.y = 0.3; }
     ev._npcs.push(npc);
   });
-  if (ev.kind === "caravan" || ev.kind === "merchant") ev._group = buildCart(ev);
+  if (["caravan","merchant","carriage"].includes(ev.kind)) ev._group = buildCart(ev);
   if (ev.kind === "fortune_cave" || ev.kind === "fortune_herb") ev._group = buildFortuneSite(ev);
   if (ev.kind === "bandits" && ev.revealed && !ev._hideoutGroup) ev._hideoutGroup = buildHideout(ev);
   if (!ev.announced) {
@@ -303,6 +417,8 @@ export function detachAllRoadEventMeshes() {
 }
 
 function lineFor(ev, m) {
+  if (ev.kind === "carriage") return m.job === "escort"
+    ? `${hubName(ev.destHubId)}행 마차를 호위 중이오.` : "역참 마차요. 타려면 말을 거시오.";
   if (ev.kind === "caravan") return m.job === "merchant"
     ? `${hubName(ev.destHubId)}까지 표물을 실어 가는 길이오.`
     : `표행 호위 중이오. ${hubName(ev.destHubId)}까지 무사히 가야 하오.`;
@@ -379,48 +495,190 @@ function playerWorld() {
   return S.wilderness ? { x: S.wilderness.worldX, z: S.wilderness.worldZ } : null;
 }
 
+// ---------- 동승·마차 / 소식·동향 런타임 ----------
+export const factionTrends = () => (S.factionTrends ||= emptyFactionTrends());
+export const worldNews = () => (S.worldNews ||= []);
+export function arrivedWorldNews() {
+  return worldNews().filter((n) => !n.read && S.gameMin >= n.arriveGameMin);
+}
+export function latestWorldNewsLine(consume = true) {
+  const arrived = arrivedWorldNews();
+  if (!arrived.length) return null;
+  const n = arrived[arrived.length - 1];
+  if (consume) n.read = true;
+  return `길 소식: ${n.text} (${factionTrendLine(factionTrends())})`;
+}
+function publishNews(text, worldX, worldZ, severity = 2) {
+  const pw = playerWorld();
+  const dist = pw ? dist2(worldX, worldZ, pw.x, pw.z) : 600;
+  const news = createWorldNews(`news_${++S.eventSeq}`, text, S.gameMin,
+    dist, S.wilderness ? null : S.locationId, severity);
+  S.worldNews = sanitizeWorldNews([...worldNews(), news], S.gameMin);
+  return news;
+}
+export function alightRide(reason = "내렸다") {
+  const ev = S.roadEvents.find((e) => e.passenger && !e.resolved);
+  S.ride = null;
+  if (!ev) return false;
+  ev.passenger = false;
+  if (ev.kind === "carriage") { ev.resolved = true; detachMeshes(ev); }
+  toast(`🐎 ${reason}. 길 위에 섰다.`, 3200);
+  return true;
+}
+function boardRide(ev, fare) {
+  if (S.player.gold < fare) { toast(`운임 ${fare}냥이 부족하다.`); return false; }
+  S.player.gold -= fare;
+  S.player.meditating = false;
+  S.horse.mounted = false;
+  ev.passenger = true;
+  S.ride = { kind: ev.kind, eventId: ev.id, destHubId: ev.destHubId,
+    fare, startedGameMin: S.gameMin };
+  toast(ev.kind === "carriage"
+    ? `🛒 역참 마차에 올랐다. ${hubName(ev.destHubId)}까지 운임 ${fare}냥. 움직이면 내린다.`
+    : `🐎 표행 수레에 올랐다. ${hubName(ev.destHubId)}까지${fare ? ` 운임 ${fare}냥` : " 호위라 무료"}. 쉬면서 갈 수 있다.`, 4600);
+  return true;
+}
+/** 역참 마차 메뉴: actions.js가 역참 표지·역참지기 메뉴에 붙인다. */
+export function stationCarriageOptions(showMenu, enterWildernessCb) {
+  if (S.wilderness || S.ride) return [];
+  const from = hubWorldPos(S.locationId);
+  if (!from) return [];
+  const routes = WORLD_ROUTES.filter((r) =>
+    r.from === S.locationId || r.to === S.locationId);
+  if (!routes.length) return [];
+  return [{ label: "🛒 역참 마차 타기 (이웃 거점까지 빠르게)", fn: () => {
+    const opts = routes.map((r) => {
+      const destId = r.from === S.locationId ? r.to : r.from;
+      const dest = hubWorldPos(destId);
+      const dist = dest ? dist2(from.x, from.z, dest.x, dest.z) : 0;
+      const fare = rideFare("carriage", dist,
+        { jeongpaTrend: factionTrends().jeongpa, credit: S.player.credit });
+      const hours = Math.round(rideGameMinutes("carriage", dist) / 6) / 10;
+      return { label: `🛒 ${hubName(destId)}행 마차 (${Math.round(dist)}m · 운임 ${fare}냥 · 약 ${hours}시간)`,
+        fn: () => {
+          const own = S.horse.owned;
+          if (own && !own.lost && own.mode !== "stabled") {
+            own.mode = "stabled"; own.stabledAt = S.locationId; own.anchor = null;
+          }
+          if (S.horse.rented) { S.horse.rented = false; S.horse.mounted = false; }
+          const ev = createRoadEvent("carriage", {
+            worldX: from.x + S.player.pos.x, worldZ: from.z + S.player.pos.z,
+            originHubId: S.locationId, destHubId: destId,
+            heading: Math.atan2(dest.x - from.x, dest.z - from.z),
+          });
+          ev.legs = 2; // 도착하면 한 번으로 끝난다
+          ev.announced = true;
+          if (!boardRide(ev, fare)) { ev.resolved = true; return; }
+          enterWildernessCb(destId);
+        } };
+    });
+    showMenu("🛒 역참 마차 — 이웃 거점까지, 길 위 사건은 있을 수 있다", opts);
+  } }];
+}
+function resolveClash(ev, bandits, distP) {
+  ev.clashAtGameMin = S.gameMin;
+  bandits.clashAtGameMin = S.gameMin;
+  const members = groupMembers(ev);
+  const escortPower = members.filter((m, i) =>
+    !ev.members[i].down && ev.members[i].job === "escort")
+    .reduce((sum, m) => sum + m.power, 0) || 60;
+  const banditPower = groupMembers(bandits)
+    .filter((m, i) => !bandits.members[i].down)
+    .reduce((sum, m) => sum + m.power, 0) || 70;
+  const playerHelp = distP < 55 && (ev.escorting || ev.passenger)
+    ? currentPlayerPower() : 0;
+  const result = resolveNpcClash({ escortPower, banditPower,
+    playerHelpPower: playerHelp });
+  ev.clashOutcome = result.outcome;
+  bandits.clashOutcome = result.outcome;
+  const downSome = (event, count, jobs) => {
+    let left = count;
+    for (const m of event.members) {
+      if (!left) break;
+      if (!m.down && jobs.includes(m.job)) { m.down = true; left--; }
+    }
+    if (event._npcs) for (const n of event._npcs) {
+      if (event.members[n.roadMemberIdx]?.down) {
+        n.downed = true; n.hostileT = 0;
+      }
+    }
+  };
+  downSome(ev, result.escortDown, ["escort"]);
+  downSome(bandits, result.banditDown, ["bandit", "bandit_chief"]);
+  S.factionTrends = applyTrendDelta(factionTrends(), result.trendDelta);
+  publishNews(`${hubName(ev.originHubId)}-${hubName(ev.destHubId)} 길에서 ${result.headline}.`,
+    ev.worldX, ev.worldZ, result.outcome === "standoff" ? 1 : 3);
+  if (result.outcome === "caravan_repels") {
+    banditsFlee(bandits, distP,
+      distP < 120 ? "🏃 표사들이 검을 뽑자 산적들이 산채 쪽으로 물러간다!" : null);
+    if (distP < 120) toast("🐎 표두: “표행을 건드리는 자는 용서 않소!”", 3800);
+    if (ev.escorting && distP < 90) {
+      S.player.standing = clampStanding(S.player.standing + 3);
+      toast("⚔ 표행을 지켜냈다. 평판 +3", 3400); checkTitleChange();
+    }
+  } else if (result.outcome === "bandits_loot") {
+    ev.pauseT = Math.max(ev.pauseT || 0, 18);
+    banditsFlee(bandits, distP, distP < 120
+      ? `🏃 녹림이 장물 ${result.lootGold}냥어치를 챙겨 산채로 달아난다! 따라가면 산채가 드러난다.` : null);
+    if (ev.passenger) {
+      const lost = Math.min(S.player.gold, 15);
+      S.player.gold -= lost;
+      S.player.hp = Math.max(1, S.player.hp - 8);
+      toast(`⚔ 수레가 털렸다! 소지품 ${lost}냥을 빼앗기고 다쳤다. 산채를 쫓을 수 있다.`, 5200);
+    }
+  } else {
+    ev.pauseT = Math.max(ev.pauseT || 0, 12);
+    banditsFlee(bandits, distP,
+      distP < 120 ? "🤝 표행과 녹림이 대치하다 서로 물러났다." : null);
+  }
+  return result;
+}
+let nextAmbientClashAt = 0, lastTrendDecayGameMin = null;
+function maybeAmbientClash() {
+  if (S.gameMin < nextAmbientClashAt) return;
+  nextAmbientClashAt = S.gameMin + 900 + Math.random() * 900;
+  const caravan = S.roadEvents.find((e) => e.kind === "caravan" &&
+    !e.resolved && !e.passenger && e.state === "traveling");
+  if (!caravan) return;
+  const pw = playerWorld();
+  if (pw && dist2(caravan.worldX, caravan.worldZ, pw.x, pw.z) < 180) return;
+  if (S.roadEvents.filter((e) => !e.resolved).length >= MAX_ACTIVE + 2) return;
+  const bandits = createRoadEvent("bandits", {
+    worldX: caravan.worldX + 24, worldZ: caravan.worldZ + 10,
+    originHubId: caravan.originHubId, destHubId: caravan.destHubId,
+    heading: caravan.heading,
+  });
+  bandits.hideoutX = bandits.worldX + 180;
+  bandits.hideoutZ = bandits.worldZ + 90;
+  bandits.toll = 25;
+  bandits.announced = true;
+}
+
 function advanceEvent(ev, dt) {
   const pw = playerWorld();
   const distP = pw ? dist2(ev.worldX, ev.worldZ, pw.x, pw.z) : Infinity;
   if (ev.pauseT > 0) { ev.pauseT -= dt; return; }
 
-  if (ev.kind === "caravan" || ev.kind === "merchant") {
-    // 표행 호위 반응: 근처 녹림이 길목을 막거나 싸우고 있으면 표사 무리가
-    // 상황 판단으로 맞서거나(녹림이 물러남) 경고하거나, 짐꾼은 도망친다.
-    if (ev.kind === "caravan" && !ev.escortReacted) {
-      const bandits = S.roadEvents.find((e) => e !== ev && e.kind === "bandits" &&
-        !e.resolved && (e.state === "demand" || e.state === "fighting") &&
-        dist2(e.worldX, e.worldZ, ev.worldX, ev.worldZ) < 48);
-      if (bandits) {
-        ev.escortReacted = true;
-        const escorts = groupMembers(ev).filter((_, i) => ev.members[i].job === "escort");
-        const decision = decideGroupBehavior(escorts, {
-          context: "escort_threat", duty: 0.95, distance: 20,
-          threatPower: groupMembers(bandits).filter((m) => !m.down)
-            .reduce((sum, m) => sum + m.power, 0),
-          playerStanding: S.player.standing, escapeChance: 0.4, witnessed: true,
-        });
-        ev.behaviorAction = decision.action;
-        if (decision.action === "attack" || decision.action === "call_help") {
-          const banditDecision = banditGroupDecision(bandits, "combat", {
-            threatPower: currentPlayerPower() +
-              escorts.reduce((sum, m) => sum + m.power, 0),
-          });
-          if (["flee", "surrender", "negotiate", "prepare_revenge"].includes(banditDecision.action)) {
-            banditsFlee(bandits, distP, "🏃 표사들이 검을 뽑자 산적들이 산채 쪽으로 물러간다!");
-            toast("🐎 표두: “표행을 건드리는 자는 용서 않소!”", 3800);
-          } else toast("⚔ 표사들이 녹림과 맞선다! 도와주면 표행이 무사하다.", 3800);
-        } else if (decision.action === "warn") {
-          toast("🐎 표두: “녹림이오, 표국 깃발이 안 보이시오? 물러나시오!”", 3800);
-        }
-      }
+  if (["caravan", "merchant", "carriage"].includes(ev.kind)) {
+    // NPC끼리 사건: 표행/마차와 녹림이 맞붙으면 플레이어가 없어도 결과가 난다.
+    if (ev.kind !== "merchant" && ev.clashAtGameMin == null) {
+      const bandits = S.roadEvents.find((e) => e !== ev &&
+        e.kind === "bandits" && !e.resolved && e.clashAtGameMin == null &&
+        (e.state === "demand" || e.state === "fighting") &&
+        dist2(e.worldX, e.worldZ, ev.worldX, ev.worldZ) < 52 &&
+        // 플레이어가 직접 붙은 싸움은 빼앗지 않는다 (호위/동승 중일 때만 합류)
+        (ev.escorting || ev.passenger || !pw ||
+          dist2(e.worldX, e.worldZ, pw.x, pw.z) >= 40));
+      if (bandits) resolveClash(ev, bandits, distP);
     }
     const dest = hubWorldPos(ev.destHubId);
     if (!dest) { ev.resolved = true; return; }
     // 플레이어가 말을 거는 중(가까이)에는 잠시 멈춘다
-    const talking = distP < 4.5;
+    const talking = distP < 4.5 && !ev.passenger;
     if (!talking) {
-      const remain = moveToward(ev, dest.x, dest.z, ev.speed, dt);
+      const speed = ev.passenger && ev.kind === "caravan"
+          ? RIDE_SPEED.caravan : ev.speed;
+        const remain = moveToward(ev, dest.x, dest.z, speed, dt);
       if (remain <= 34) { // 거점 외곽 도착
         if (ev.escorting && distP < 90) {
           S.player.gold += 45;
@@ -430,7 +688,14 @@ function advanceEvent(ev, dt) {
           toast(`🐎 표행이 ${hubName(ev.destHubId)}에 무사히 닿았다! 호위 사례 45냥, 평판 +6, 신용 +4`, 4600);
           checkTitleChange();
         } else if (distP < 90) {
-          toast(`🐎 표행이 ${hubName(ev.destHubId)} 성문 안으로 들어갔다.`, 3400);
+          toast(`🐎 ${ev.kind === "carriage" ? "마차" : "표행"}이 ${hubName(ev.destHubId)} 성문 안으로 들어갔다.`, 3400);
+        }
+        if (ev.passenger) {
+          ev.passenger = false; S.ride = null;
+          S.player.hp = Math.min(S.player.maxHp, S.player.hp + 12);
+          S.player.energy = Math.min(S.player.maxEnergy || 100,
+            S.player.energy + 25);
+          toast(`🛒 ${hubName(ev.destHubId)}에 닿아 내렸다. 쉬며 온 덕에 체력·내공이 회복됐다.`, 4600);
         }
         ev.escorting = false;
         ev.legs++;
@@ -564,7 +829,7 @@ function syncMeshes(ev) {
     npc.mesh.group.position.copy(npc.pos);
     npc.mesh.group.rotation.y = ev.heading;
   }
-  if (ev._group && (ev.kind === "caravan" || ev.kind === "merchant")) {
+  if (ev._group && ["caravan","merchant","carriage"].includes(ev.kind)) {
     const c = localOf(ev);
     ev._group.position.set(c.x, 0, c.z);
     ev._group.rotation.y = ev.heading;
@@ -573,16 +838,44 @@ function syncMeshes(ev) {
 
 /** sim 틱에서 호출. 거점 안에서도 추상 진행한다. */
 export function updateRoadEvents(dt) {
-  if (!S.started) return;
-  // 추상 진행 속도: 배속이 높으면 세계도 빨리 돈다 (상한으로 폭주 방지)
+  if (!S.started) return null;
   const scale = S.wilderness ? 1 : Math.min(10, Math.max(1, S.timeScale / 6));
   ensureAmbientCaravans();
+  maybeAmbientClash();
+  if (lastTrendDecayGameMin === null) lastTrendDecayGameMin = S.gameMin;
+  const decayDays = (S.gameMin - lastTrendDecayGameMin) / 1440;
+  if (decayDays >= 0.25) {
+    S.factionTrends = decayFactionTrends(factionTrends(), decayDays);
+    lastTrendDecayGameMin = S.gameMin;
+  }
+  const arrived = arrivedWorldNews();
+  if (arrived.length && !S.wilderness) {
+    const n = arrived[arrived.length - 1];
+    n.read = true;
+    toast(`🗞 길 소식: ${n.text}`, 5200);
+  }
+  const rideBefore = S.roadEvents.find((e) => e.passenger && !e.resolved);
+  const beforeX = rideBefore?.worldX, beforeZ = rideBefore?.worldZ;
   for (const ev of [...S.roadEvents]) {
     if (ev.resolved) { detachMeshes(ev); continue; }
     advanceEvent(ev, dt * scale);
     syncMeshes(ev);
   }
   S.roadEvents = S.roadEvents.filter((e) => !e.resolved);
+  const ride = S.roadEvents.find((e) => e.passenger && !e.resolved);
+  if (ride && S.wilderness && beforeX !== undefined) {
+    const dx = ride.worldX - beforeX, dz = ride.worldZ - beforeZ;
+    if (dx || dz) {
+      S.player.pos.x += dx; S.player.pos.z += dz;
+      S.player.yaw = ride.heading;
+      S.player.hp = Math.min(S.player.maxHp, S.player.hp + dt * 0.35);
+      S.player.energy = Math.min(S.player.maxEnergy || 100,
+        S.player.energy + dt * 1.2);
+      return { dx, dz, ride: true };
+    }
+  }
+  if (!ride && S.ride && !S.wilderness) S.ride = null;
+  return null;
 }
 
 // ---------- 상호작용 (actions.js 메뉴에 붙인다) ----------
@@ -591,7 +884,7 @@ export function roadEventMenuOptions(npc) {
   const ev = S.roadEvents.find((e) => e.id === npc.roadEventId);
   if (!ev || ev.resolved) return [];
   const p = S.player, opts = [];
-  if (ev.kind === "caravan" || ev.kind === "merchant") {
+  if (["caravan","merchant","carriage"].includes(ev.kind)) {
     opts.push({ label: `🧭 어디로 가는 길이오?`, fn: () =>
       toast(`${npc.name}: “${hubName(ev.destHubId)}까지 가오. 길은 험하지만 표행은 멈추지 않지.”`, 3600) });
     if (ev.kind === "caravan" && !ev.escorting)
@@ -599,6 +892,20 @@ export function roadEventMenuOptions(npc) {
         ev.escorting = true;
         toast("표두: “든든하오! 표행 곁에서 함께 갑시다. 녹림이 나타나면 검을 보태시오.”", 4200);
       } });
+    if ((ev.kind === "caravan" || ev.kind === "carriage") && S.wilderness) {
+      if (ev.passenger) {
+        opts.push({ label: "🐎 여기서 내린다",
+          fn: () => alightRide("수레에서 내렸다") });
+      } else if (!S.ride) {
+        const dest = hubWorldPos(ev.destHubId);
+        const dist = dest ? dist2(ev.worldX, ev.worldZ, dest.x, dest.z) : 0;
+        const fare = rideFare(ev.kind, dist,
+          { escorting: ev.escorting,
+            jeongpaTrend: factionTrends().jeongpa, credit: p.credit });
+        opts.push({ label: `🛒 ${hubName(ev.destHubId)}까지 동승한다 (${Math.round(dist)}m · ${fare ? `운임 ${fare}냥` : "호위라 무료"} · 쉬며 이동)`,
+          fn: () => boardRide(ev, fare) });
+      }
+    }
     opts.push({ label: "🍚 길에서 요기하기 (10냥, 체력+30)", fn: () => {
       if (p.gold < 10) { toast("행수: “10냥도 없으면 곤란하오.”"); return; }
       p.gold -= 10; p.hp = Math.min(p.maxHp, p.hp + 30);

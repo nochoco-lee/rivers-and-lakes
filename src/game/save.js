@@ -3,21 +3,22 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612271821";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271821";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271821";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271821";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271821";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271821";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612271821";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271821";
-import { WORLD_LOCATIONS, WORLD_SCALE } from "./data.js?v=202612271821";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271821";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612271821";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612271821";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612271821";
-import { sanitizeStoryState, storyState } from "./story.js?v=202612271821";
-import { sanitizeLootDrops } from "./loot.js?v=202612271821";
+import { S } from "./state.js?v=202612271851";
+import { itemDefs, sanitizeInventory } from "./economy.js?v=202612271851";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612271851";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612271851";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612271851";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612271851";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612271851";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612271851";
+import { WORLD_LOCATIONS, WORLD_SCALE } from "./data.js?v=202612271851";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612271851";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612271851";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612271851";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612271851";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612271851";
+import { sanitizeLootDrops } from "./loot.js?v=202612271851";
+import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612271851";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_SCHEMA_VERSION = 1;
@@ -295,6 +296,9 @@ export function collectSaveData() {
     lootDrops: (S.lootDrops || []).map((d) => { // 전리품 드롭 (메시 참조 제외)
       const { _group, ...rest } = d; return clone(rest);
     }),
+    ride: clone(S.ride), // 동승/마차 (구버전 세이브에는 없음)
+    worldNews: clone(S.worldNews || []),
+    factionTrends: clone(S.factionTrends || emptyFactionTrends()),
   };
 }
 
@@ -395,6 +399,9 @@ export function applySaveData(data) {
   S.story = sanitizeStoryState(data.story);
   // 전리품 드롭: 구버전은 없음, 만료·깨진 드롭은 걸러 낸다
   S.lootDrops = sanitizeLootDrops(data.lootDrops, S.gameMin);
+  S.ride = data.ride && typeof data.ride === "object" ? clone(data.ride) : null;
+  S.worldNews = sanitizeWorldNews(data.worldNews, S.gameMin);
+  S.factionTrends = sanitizeFactionTrends(data.factionTrends);
   S.duel = null;
   S.locationId = data.locationId;
   return {

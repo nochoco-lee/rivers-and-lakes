@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612271821";
-import { toast } from "./ui.js?v=202612271821";
+import { titleFor } from "./rules.js?v=202612271851";
+import { toast } from "./ui.js?v=202612271851";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -67,6 +67,9 @@ export const S = {
   bounty: null,      // 현상금 장부 (crime.js, 세이브 포함. null이면 빈 장부)
   story: null,       // 주이야기 1막 상태 (story.js, 세이브 포함. null이면 새 1막)
   lootDrops: [],     // 전리품 드롭 (loot.js, 세이브 포함)
+  ride: null,        // 표행 동승/역참 마차 {kind,eventId,destHubId,fare} (road-events.js, 세이브 포함)
+  worldNews: [],     // 길 소식 (NPC끼리 사건, 거리만큼 늦게 도착. 세이브 포함)
+  factionTrends: null, // 세력 동향 {jeongpa,sapa,magyo} (null이면 보통, 세이브 포함)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;

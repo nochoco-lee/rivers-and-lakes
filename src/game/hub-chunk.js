@@ -1,21 +1,21 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612271821";
-import { M, S } from "./state.js?v=202612271821";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271821";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271821";
-import { makeNpc } from "./characters.js?v=202612271821";
-import { buildLocationScene } from "./hub-layout.js?v=202612271821";
-import { locationById } from "./map.js?v=202612271821";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271821";
-import { updateHud } from "./ui.js?v=202612271821";
-import { makeTraceMarker } from "./systems.js?v=202612271821";
-import { spawnQuestEntities } from "./quests.js?v=202612271821";
-import { resetSectAlert } from "./hostility.js?v=202612271821";
-import { spawnMagyoNpcs } from "./magyo.js?v=202612271821";
-import { spawnPortBoatman } from "./river.js?v=202612271821";
-import { spawnStoryNpcs } from "./story.js?v=202612271821";
-import { spawnLootDrops } from "./loot.js?v=202612271821";
+import { hubLayoutOf } from "./data.js?v=202612271851";
+import { M, S } from "./state.js?v=202612271851";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612271851";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612271851";
+import { makeNpc } from "./characters.js?v=202612271851";
+import { buildLocationScene } from "./hub-layout.js?v=202612271851";
+import { locationById } from "./map.js?v=202612271851";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612271851";
+import { updateHud } from "./ui.js?v=202612271851";
+import { makeTraceMarker } from "./systems.js?v=202612271851";
+import { spawnQuestEntities } from "./quests.js?v=202612271851";
+import { resetSectAlert } from "./hostility.js?v=202612271851";
+import { spawnMagyoNpcs } from "./magyo.js?v=202612271851";
+import { spawnPortBoatman } from "./river.js?v=202612271851";
+import { spawnStoryNpcs } from "./story.js?v=202612271851";
+import { spawnLootDrops } from "./loot.js?v=202612271851";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {

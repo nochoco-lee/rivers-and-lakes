@@ -1,28 +1,28 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271821";
-import { M, S } from "./state.js?v=202612271821";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271821";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271821";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271821";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271821";
-import { $ } from "./dom.js?v=202612271821";
-import { toast, updateHud } from "./ui.js?v=202612271821";
-import { camPitch, camYaw } from "./input.js?v=202612271821";
-import { step } from "./sim.js?v=202612271821";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271821";
-import { restoreWilderness } from "./wilderness.js?v=202612271821";
-import { restoreBoatVoyage } from "./river.js?v=202612271821";
-import { locationById } from "./map.js?v=202612271821";
-import { refreshMartialStats } from "./martial.js?v=202612271821";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271821";
-import { groundHeight, waterAt } from "./physics.js?v=202612271821";
-import { terrainAtWorld } from "./data.js?v=202612271821";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612271821";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271821";
-import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271821";
-import { ensureHorse } from "./horse.js?v=202612271821";
-import { updateWeatherFx } from "./weather-fx.js?v=202612271821";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612271851";
+import { M, S } from "./state.js?v=202612271851";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271851";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271851";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271851";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271851";
+import { $ } from "./dom.js?v=202612271851";
+import { toast, updateHud } from "./ui.js?v=202612271851";
+import { camPitch, camYaw } from "./input.js?v=202612271851";
+import { step } from "./sim.js?v=202612271851";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271851";
+import { restoreWilderness } from "./wilderness.js?v=202612271851";
+import { restoreBoatVoyage } from "./river.js?v=202612271851";
+import { locationById } from "./map.js?v=202612271851";
+import { refreshMartialStats } from "./martial.js?v=202612271851";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612271851";
+import { groundHeight, waterAt } from "./physics.js?v=202612271851";
+import { terrainAtWorld } from "./data.js?v=202612271851";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612271851";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612271851";
+import { currentWeather, currentWeatherEffects, resetWeather } from "./weather.js?v=202612271851";
+import { ensureHorse } from "./horse.js?v=202612271851";
+import { updateWeatherFx } from "./weather-fx.js?v=202612271851";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -357,13 +357,22 @@ export function startNewGame(originId) {
       small.textContent = `장점: ${origin.pros} · 단점: ${origin.cons}` +
         ` (평판 ${origin.standing > 0 ? "+" : ""}${origin.standing} · 신용 ${origin.credit} · 금화 ${origin.gold}냥)`;
       b.appendChild(title); b.appendChild(small);
-      b.addEventListener("click", () => startNewGame(origin.id));
+      // 진영 버튼을 누른 같은 탭이 그 자리의 출신까지 눌러 시작해 버리지 않게,
+      // 출신 버튼에서 새로 시작된 눌림이 있을 때만 실행한다 (메뉴와 같은 방지).
+      let down = false;
+      b.addEventListener("pointerdown", () => { down = true; });
+      b.addEventListener("click", (e) => {
+        if (down || !e.detail) startNewGame(origin.id);
+      });
       originBox.appendChild(b);
     }
     const back = document.createElement("button");
     back.className = "factionBtn";
     back.textContent = "← 진영 다시 고르기";
-    back.addEventListener("click", () => {
+    let backDown = false;
+    back.addEventListener("pointerdown", () => { backDown = true; });
+    back.addEventListener("click", (e) => {
+      if (!backDown && e.detail) return;
       originBox.style.display = "none";
       if (factionBox) factionBox.style.display = "flex";
     });
