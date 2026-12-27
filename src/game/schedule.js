@@ -3,10 +3,10 @@
 // 여기서는 레이아웃 데이터(구역·길)로 활동별 앵커 좌표를 산출하고,
 // 거점 로드 시 현재 시간대 위치에 NPC를 배치한다. 이후 이동은 sim.js가
 // 앵커를 향해 실제로 걸어가는 방식으로 처리한다 (사라지지 않는다).
-import { S } from "./state.js?v=202612272133";
-import { clockOf, inferNpcJob } from "./rules.js?v=202612272133";
-import { groundHeight } from "./physics.js?v=202612272133";
-import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612272133";
+import { S } from "./state.js?v=202612272256";
+import { clockOf, inferNpcJob } from "./rules.js?v=202612272256";
+import { groundHeight } from "./physics.js?v=202612272256";
+import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612272256";
 
 // ---------- 코어 미러 (src/core/schedule.ts와 같은 규칙) ----------
 export const SCHEDULE_SEGMENTS = {
@@ -272,8 +272,11 @@ function anchorsFor(npc, layout, profile, zoneKind) {
   const leisure = sectResident ? work
     : anchorForZoneKinds(layout, ["border", "market", "gate", "sect_village"], npc, "leisure")
     || roadAnchor(layout, npc, "leisure") || work;
+  // 문파 거점에는 홍등가가 없다: 밤 활동 앵커를 아무 길(핵심 구역 길 포함)에서
+  // 뽑으면 마을 주민이 밤에 본전 앞에 나타난다. 여가 앵커(마을)로 대신한다.
+  const sectHub = (layout?.zones || []).some((z) => z.kind?.startsWith("sect_"));
   const nightlife = anchorForZoneKinds(layout, ["alley"], npc, "nightlife")
-    || roadAnchor(layout, npc, "nightlife") || leisure;
+    || (sectHub ? leisure : roadAnchor(layout, npc, "nightlife")) || leisure;
   return {
     work, home, leisure, nightlife,
     // 여행객은 객잔 거리에서, 객잔 직원·무인·역참지기는 일터에서 쉰다

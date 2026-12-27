@@ -1,12 +1,12 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612272133";
-import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612272133";
-import { texturedMat } from "./textures.js?v=202612272133";
-import { AssetManager } from "./assets.js?v=202612272133";
-import { addCollider, addPlatform } from "./physics.js?v=202612272133";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612272133";
-import { assignSchedules } from "./schedule.js?v=202612272133";
+import { M, S } from "./state.js?v=202612272256";
+import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612272256";
+import { texturedMat } from "./textures.js?v=202612272256";
+import { AssetManager } from "./assets.js?v=202612272256";
+import { addCollider, addPlatform } from "./physics.js?v=202612272256";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612272256";
+import { assignSchedules } from "./schedule.js?v=202612272256";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {
