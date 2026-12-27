@@ -1,19 +1,20 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271236";
-import { HORSE_SPEED } from "./data.js?v=202612271236";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271236";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271236";
-import { spawnBrother } from "./hub-chunk.js?v=202612271236";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271236";
-import { toast } from "./ui.js?v=202612271236";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271236";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271236";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271236";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271236";
-import { updateQuestReach } from "./quests.js?v=202612271236";
-import { updateSectAlert } from "./hostility.js?v=202612271236";
-import { updateRoadEvents } from "./road-events.js?v=202612271236";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271250";
+import { HORSE_SPEED } from "./data.js?v=202612271250";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271250";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271250";
+import { spawnBrother } from "./hub-chunk.js?v=202612271250";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271250";
+import { toast } from "./ui.js?v=202612271250";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271250";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271250";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271250";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271250";
+import { updateQuestReach } from "./quests.js?v=202612271250";
+import { updateSectAlert } from "./hostility.js?v=202612271250";
+import { updateRoadEvents } from "./road-events.js?v=202612271250";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271250";
 
 export function step(dt) {
   const p = S.player;
@@ -194,6 +195,10 @@ export function step(dt) {
       }
       continue;
     }
+    if (n.surrendered) { // 항복한 NPC는 무기를 버리고 그 자리에 머문다
+      n.mesh.group.position.copy(n.pos);
+      continue;
+    }
     if (n === M.hero || n === M.bandit || n === M.brother) continue; // 아래 전용 AI
     if (S.duel && S.duel.opponent === n) continue; // 비무 AI는 아래에서
     if (n.hostileT > 0) continue; // 반격 AI는 아래 전투 블록에서
@@ -204,7 +209,9 @@ export function step(dt) {
       n.fleeT -= npcDt; speed = 3.4;
       dest = n.pos.clone().add(n.pos.clone().sub(p.pos).setY(0).normalize().multiplyScalar(6));
     } else if (n.memories.length && p.standing <= -35 && n.role === "commoner" &&
-               n.pos.distanceTo(p.pos) < 4) { // 마두를 보면 피한다
+               n.pos.distanceTo(p.pos) < 4 &&
+               decideForNpc(n, "encounter", { crimeSeverity: 0.6, witnessed: true }).action === "flee") {
+      // 마두를 보면 대개 피하지만, 겁·악명·거리에 따라 얼어붙어 지켜보기도 한다
       speed = 2.2;
       dest = n.pos.clone().add(n.pos.clone().sub(p.pos).setY(0).normalize().multiplyScalar(5));
     } else if (n.route && n.route.length) {
@@ -264,8 +271,21 @@ export function step(dt) {
       h.timer -= dt;
       if (distP > 20 || p.pos.y > 2.4) { h.state = "patrol"; toast("협객이 혀를 차며 순찰로 돌아갔다"); }
       else if (h.timer <= 0) {
-        h.state = "fight";
-        toast("⚔ 협객: “말로 해선 안 되겠군. 제압하겠소!”", 2800);
+        // 경고 후에도 협객이 판단한다: 한 번 더 기회를 줄 수도, 바로 제압할 수도 있다.
+        h.warnCount = (h.warnCount || 0) + 1;
+        const decision = decideForNpc(n, "witnessed_crime", {
+          crimeSeverity: 0.45 + h.warnCount * 0.25, duty: 0.75, witnessed: true,
+        });
+        if (decision.action === "warn" && h.warnCount < 2) {
+          h.timer = 2.5;
+          toast("⚔ 협객: “마지막 경고요. 물러나시오!”", 2600);
+        } else if (decision.action === "watch" || decision.action === "ignore") {
+          h.state = "patrol";
+          toast("협객이 혀를 차며 순찰로 돌아갔다");
+        } else {
+          h.state = "fight";
+          toast("⚔ 협객: “말로 해선 안 되겠군. 제압하겠소!”", 2800);
+        }
       }
     } else if (h.state === "duel") {
       if (distP > 1.6) moveToward(p.pos.x, p.pos.z, HERO_SPEED);
@@ -344,11 +364,41 @@ export function step(dt) {
     if (S.quests.bandit_hunt && S.banditEvent.state === "done" &&
         !M.bandit.downed && !M.bandit.dead && M.bandit.pos.distanceTo(p.pos) < 9)
       combatMove(M.bandit, 4.2, 6); // 토벌 대상 도적은 가까이 가면 덤빈다
-    // 반격 중인 무림인/산적 AI
+    // 반격 중인 무림인/산적 AI. 전투 중에도 주기적으로 재판단한다:
+    // 밀리면 도망/항복/협상/도움 요청으로 갈리고, 의리·협기가 높으면 끝까지 싸운다.
+    // (길 위 무리는 road-events가 무리 단위로, 문파 적대는 hostility가 재판단한다)
     for (const n of S.npcs)
       if (n.hostileT > 0 && n.active && !n.downed && !n.dead && n !== M.brother) {
         n.hostileT -= dt;
-        combatMove(n, n.combatSpeed || 4.4, n.dmg || 6); // 장로급은 더 빠르고 세다
+        n.decideT = (n.decideT || 0) - dt;
+        if (n.decideT <= 0 && !n.roadEventId && !(S.duel && S.duel.opponent === n)) {
+          n.decideT = 1.6;
+          const decision = decideForNpc(n, "combat", {
+            homeGround: !!(S.sectAlert && S.sectAlert.stage >= 3),
+            crimeSeverity: 0.6, witnessed: true,
+            negotiationValue: Math.min(1, p.gold / 60),
+          });
+          if (decision.action !== "attack") {
+            applyNpcDecision(n, decision, { fleeSeconds: 5 });
+            if (decision.action === "surrender")
+              toast(`${n.name}: “살려주시오! 항복하겠소!” (상호작용: 항복 받기)`, 3600);
+            else if (decision.action === "negotiate")
+              toast(`${n.name}: “잠깐, 말로 합시다!” 검을 거둔다.`, 3400);
+            else if (decision.action === "call_help") {
+              let joined = 0;
+              for (const a of S.npcs)
+                if (a !== n && a.active && !a.dead && !a.downed && !a.surrendered &&
+                    (a.role === "martial" || a.role === "sapa" || a.role === "hero") &&
+                    a.pos.distanceTo(n.pos) < 30) { a.hostileT = Math.max(a.hostileT || 0, 12); joined++; }
+              toast(joined ? `${n.name}: “도와주시오!” 동료 ${joined}명이 달려온다!`
+                : `${n.name}: “도와주시오!” 하지만 달려오는 이는 없다…`, 3600);
+              n.hostileT = Math.max(n.hostileT, 4); // 도움 부른 본인은 버틴다
+            } else if (decision.action === "prepare_revenge")
+              toast(`${n.name}: “오늘의 원한은 잊지 않겠다…”`, 3400);
+            continue;
+          }
+        }
+        if (n.hostileT > 0) combatMove(n, n.combatSpeed || 4.4, n.dmg || 6);
       }
     if (S.revenge && S.revenge.state === "coming") {
       if (!S.revenge.warned && S.gameMin >= S.revenge.warnGameMin) {
@@ -356,9 +406,24 @@ export function step(dt) {
         toast("🗞 소문: 원한 맺힌 집안의 형제가 내일쯤 닿는다고 한다…", 4200);
       }
       if (S.gameMin >= S.revenge.dueGameMin) {
-        S.revenge.state = "fighting";
-        spawnBrother();
-        toast("⚔ 복수자가 찾아왔다! “내 형제의 원한을 갚겠다!”", 4000);
+        const decision = revengeDueDecision();
+        if (decision.action === "prepare_revenge" && (S.revenge.prepared || 0) < 2) {
+          // 상대가 너무 강하면 지금 덤비지 않고 더 준비해 온다 (동료까지 데려온다)
+          S.revenge.prepared = (S.revenge.prepared || 0) + 1;
+          S.revenge.dueGameMin = S.gameMin + 2 * GAME_MIN_PER_DAY;
+          S.revenge.warnGameMin = S.revenge.dueGameMin - GAME_MIN_PER_DAY;
+          S.revenge.warned = false;
+          toast("🗞 소문: 복수자가 칼을 갈며 동료를 모으고 있다고 한다…", 4200);
+        } else {
+          S.revenge.state = "fighting";
+          spawnBrother();
+          if (S.revenge.prepared) {
+            M.brother.maxHp += S.revenge.prepared * 30;
+            M.brother.hp = M.brother.maxHp;
+            M.brother.dmg = 7 + S.revenge.prepared * 2;
+          }
+          toast("⚔ 복수자가 찾아왔다! “내 형제의 원한을 갚겠다!”", 4000);
+        }
       }
     } else if (S.revenge && S.revenge.state === "fighting" && !M.brother.downed && !M.brother.dead) {
       combatMove(M.brother, 4.7, 7);

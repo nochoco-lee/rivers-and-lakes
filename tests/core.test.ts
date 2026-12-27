@@ -5,6 +5,8 @@ import { step, FIXED_DT } from "../src/core/loop.ts";
 import { commitCrime, spreadRumor, wantedLevelForHeat, titleForReputation, compensate, resolveIntervention, identifyProbability, investigateTraces, investigationStage, investigationDays, evidenceDays, vindicate, vindicationRecovery, addLedger, pendingRevenges, revengeWarnings, dueRevenges, driftStanding, resolveDuel, downPlayer, recoverPlayer, damageNpc, executeNpc, attackNpc, isVillainNpc, buyInfo, INFO_COST, setMeditation, damagePlayer, buyMeal, isSatiated, isDrunk, effectiveMaxHp, MEAL_COST, acceptQuest, completeQuest, abandonQuest, openParcel, activeQuest, checkQuestCompletion } from "../src/core/systems.ts";
 import { clockOf, formatClock, gameMinutesForRealSeconds, GAME_MIN_PER_DAY, TIME_SCALE_DEFAULT } from "../src/core/time.ts";
 import { FACTION_START } from "../src/core/state.ts";
+import { BEHAVIOR_RULES, decideBehavior, decideGroupBehavior, personalityFor, playerPowerOf, powerOf, validateBehaviorRules } from "../src/core/behavior.ts";
+import type { Personality } from "../src/core/behavior.ts";
 
 test("이동: MOVE 커맨드가 고정 틱만큼 위치를 옮긴다", () => {
   const s = createWorld();
@@ -1504,4 +1506,149 @@ test("야외 이벤트: 상태는 JSON 왕복으로 그대로 복원된다 (직�
   const pos = memberWorldPosition(caravan, leader);
   assert.ok(Math.abs(pos.x - (caravan.worldX + 4.5)) < 1e-9);
   assert.ok(Math.abs(pos.z - caravan.worldZ) < 1e-9);
+});
+
+// ---------- NPC 행동 구조 (behavior.ts) ----------
+const PLAYER_POWER = playerPowerOf({ maxHp: 100, hp: 100, attackDamage: 30 });
+const pers = (over: Partial<Personality>): Personality => ({
+  bravery: 0.5, timidity: 0.5, loyalty: 0.5, greed: 0.5,
+  honor: 0.5, vengefulness: 0.5, caution: 0.5, ...over,
+});
+
+test("행동: 전력 열세+겁 많음→도망, 의리·협기 높음→끝까지 싸움/도움 요청", () => {
+  const situation = {
+    context: "combat" as const, selfPower: 4, threatPower: PLAYER_POWER,
+    hpRatio: 0.25, allyDownCount: 2, allyTotalCount: 3, escapeChance: 0.9, distance: 2,
+  };
+  const timid = decideBehavior(situation,
+    pers({ bravery: 0.1, timidity: 0.95, loyalty: 0.1, honor: 0.1 }));
+  assert.equal(timid.action, "flee", JSON.stringify(timid.scores.slice(0, 3)));
+  const loyal = decideBehavior(
+    { ...situation, duty: 0.8, homeGround: true },
+    pers({ bravery: 0.9, timidity: 0.1, loyalty: 0.95, honor: 0.9, vengefulness: 0.6 }));
+  assert.ok(["attack", "call_help"].includes(loyal.action),
+    `의리 높은 NPC는 도망가지 않는다: ${loyal.action}`);
+  // 도망칠 곳이 없으면 겁 많은 NPC는 항복한다
+  const cornered = decideBehavior(
+    { ...situation, hpRatio: 0.15, escapeChance: 0.05, playerStanding: 60 },
+    pers({ bravery: 0.1, timidity: 0.95, loyalty: 0.1, honor: 0.1, caution: 0.8 }));
+  assert.equal(cornered.action, "surrender", JSON.stringify(cornered.scores.slice(0, 3)));
+});
+
+test("행동: 탐욕→협상, 제안 없으면 요구. 협상 재료 없으면 협상 후보 자체가 없다", () => {
+  const greedy = pers({ greed: 0.95, honor: 0.1, bravery: 0.4 });
+  const offered = decideBehavior({
+    context: "toll_demand", selfPower: 18, threatPower: PLAYER_POWER,
+    negotiationValue: 0.9, playerCredit: 80, distance: 5,
+  }, greedy);
+  assert.equal(offered.action, "negotiate");
+  const noOffer = decideBehavior({
+    context: "toll_demand", selfPower: 27, threatPower: PLAYER_POWER,
+    negotiationValue: 0.1, playerCredit: 10, distance: 5,
+  }, greedy);
+  assert.equal(noOffer.action, "demand");
+  const noMaterial = decideBehavior({
+    context: "combat", selfPower: 18, threatPower: PLAYER_POWER, distance: 3,
+  }, greedy);
+  assert.ok(!noMaterial.scores.some((s) => s.action === "negotiate"),
+    "협상 재료가 없으면 게이트에서 탈락");
+});
+
+test("행동: 녹림 무리는 한 명 쓰러졌다고 무조건 도망가지 않는다 (상대 전력으로 갈린다)", () => {
+  const bandits = [0, 1, 2].map((i) => ({
+    personality: personalityFor(`road_1_${i}`, "bandit"),
+    power: powerOf({ maxHp: 60, damage: 6, martial: true }),
+  }));
+  const full = decideGroupBehavior(bandits, {
+    context: "combat", threatPower: PLAYER_POWER, escapeChance: 0.95, distance: 3,
+  });
+  assert.equal(full.action, "attack", "3명이면 맞선다");
+  const oneDown = bandits.map((m, i) => i === 0 ? { ...m, down: true } : m);
+  const fleeing = decideGroupBehavior(oneDown, {
+    context: "combat", threatPower: PLAYER_POWER, escapeChance: 0.95, distance: 3,
+  });
+  assert.equal(fleeing.action, "flee", "강한 상대에게 한 명 쓰러지면 산채로 도망");
+  const weakPlayer = playerPowerOf({ maxHp: 100, hp: 25, attackDamage: 15 });
+  const staying = decideGroupBehavior(oneDown, {
+    context: "combat", threatPower: weakPlayer, escapeChance: 0.95, distance: 3,
+  });
+  assert.equal(staying.action, "attack", "상대가 약하면 한 명 쓰러져도 계속 싸운다");
+});
+
+test("행동: 순찰은 경미한 범죄에 경고, 살인에는 공격. 원수는 즉시 공격, 위장하면 경고/감시", () => {
+  const patrol = personalityFor("patrol1", "patrol");
+  const base = {
+    context: "witnessed_crime" as const, selfPower: 10, allyPower: 10, allyCount: 1,
+    threatPower: PLAYER_POWER, duty: 0.9, homeGround: true, witnessed: true, distance: 8,
+  };
+  assert.equal(decideBehavior({ ...base, crimeSeverity: 0.2 }, patrol).action, "warn");
+  assert.equal(decideBehavior({ ...base, crimeSeverity: 1 }, patrol).action, "attack");
+  const disciple = personalityFor("d1", "martial");
+  const intrusion = {
+    context: "intrusion" as const, selfPower: 10, allyPower: 30, allyCount: 3,
+    threatPower: PLAYER_POWER, homeGround: true, duty: 0.8, distance: 10,
+  };
+  assert.equal(decideBehavior({ ...intrusion, bloodEnemy: true }, disciple).action, "attack");
+  // 위장 중이면 정체를 모르므로 bloodEnemy를 인식에 넣지 않는다 → 경고/감시
+  assert.ok(["warn", "watch"].includes(
+    decideBehavior({ ...intrusion, disguised: true }, disciple).action));
+});
+
+test("행동: 평민은 맞으면 도망, 무림인·표사는 반격. 마두를 본 평민은 피한다", () => {
+  const attacked = (role: string, noncombatant = false) => decideBehavior({
+    context: "attacked", selfPower: powerOf({ maxHp: 60, damage: 6, martial: !noncombatant }),
+    threatPower: PLAYER_POWER, hpRatio: 0.62, distance: 2,
+    noncombatant, escapeChance: 0.7,
+  }, personalityFor("npc1", role)).action;
+  assert.equal(attacked("commoner", true), "flee");
+  assert.equal(attacked("martial"), "attack");
+  assert.equal(attacked("escort"), "attack");
+  const feared = decideBehavior({
+    context: "encounter", selfPower: 4, threatPower: PLAYER_POWER,
+    noncombatant: true, playerStanding: -70, distance: 6, escapeChance: 0.8,
+  }, personalityFor("c1", "commoner"));
+  assert.equal(feared.action, "flee");
+});
+
+test("행동: 성격은 결정적이고 역할 원형에 개인차가 있다. 관성은 행동 뒤집힘을 막는다", () => {
+  const a = personalityFor("npc_42", "bandit");
+  const b = personalityFor("npc_42", "bandit");
+  assert.deepEqual(a, b);
+  const c = personalityFor("npc_43", "bandit");
+  assert.notDeepEqual(a, c);
+  for (const v of Object.values(a)) assert.ok(v >= 0 && v <= 1);
+  // 같은 상황이라도 현재 행동에 관성 보너스가 붙는다
+  const situation = {
+    context: "combat" as const, selfPower: 12, threatPower: PLAYER_POWER,
+    hpRatio: 0.6, escapeChance: 0.8, distance: 3,
+  };
+  const plain = decideBehavior(situation, pers({}));
+  const sticky = decideBehavior(situation, pers({}),
+    { currentAction: plain.scores[1].action, inertia: 5 });
+  assert.equal(sticky.action, plain.scores[1].action);
+});
+
+test("행동: 규칙 표 검증과 확장 (새 행동은 규칙 한 줄로 추가된다)", () => {
+  assert.deepEqual(validateBehaviorRules(), []);
+  assert.ok(validateBehaviorRules([
+    { action: "attack", contexts: "*", base: 0, weights: { nope: 1 } as never },
+  ]).length > 0, "모르는 특징 참조를 잡는다");
+  // 확장 예: 은혜가 크면 돕는 행동을 규칙으로 추가
+  const extended = [...BEHAVIOR_RULES, {
+    action: "ignore" as const, contexts: ["encounter" as const], base: -5,
+  }];
+  assert.ok(validateBehaviorRules(extended).some((e) => e.includes("중복")),
+    "중복 행동 규칙을 잡는다");
+  const custom = decideBehavior({
+    context: "encounter", selfPower: 8, threatPower: PLAYER_POWER, distance: 5,
+  }, pers({}), {
+    rules: [{ action: "watch", contexts: "*", base: 10 }],
+  });
+  assert.equal(custom.action, "watch", "호출자가 규칙 표를 바꿔 끼울 수 있다");
+  // 결정에는 이유가 붙는다 (디버그/대사용)
+  const d = decideBehavior({
+    context: "combat", selfPower: 4, threatPower: PLAYER_POWER, hpRatio: 0.3,
+    escapeChance: 0.9, distance: 2,
+  }, pers({ timidity: 0.9, bravery: 0.1 }));
+  assert.ok(d.scores[0].reasons.length > 0);
 });

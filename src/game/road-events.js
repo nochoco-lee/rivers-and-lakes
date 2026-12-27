@@ -9,14 +9,15 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612271236";
-import { M, S, checkTitleChange } from "./state.js?v=202612271236";
-import { box, cyl, label } from "./scene.js?v=202612271236";
-import { makeNpc } from "./characters.js?v=202612271236";
-import { toast } from "./ui.js?v=202612271236";
-import { addLedger } from "./systems.js?v=202612271236";
-import { clampStanding } from "./rules.js?v=202612271236";
-import { locationById } from "./map.js?v=202612271236";
+import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612271250";
+import { M, S, checkTitleChange } from "./state.js?v=202612271250";
+import { box, cyl, label } from "./scene.js?v=202612271250";
+import { makeNpc } from "./characters.js?v=202612271250";
+import { toast } from "./ui.js?v=202612271250";
+import { addLedger } from "./systems.js?v=202612271250";
+import { clampStanding } from "./rules.js?v=202612271250";
+import { locationById } from "./map.js?v=202612271250";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612271250";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -310,6 +311,50 @@ function lineFor(ev, m) {
   return "어서 오시오.";
 }
 
+// ---------- 무리 행동 판단 (behavior.js) ----------
+// 녹림/표행 무리는 "한 명 쓰러지면 도망" 같은 고정 규칙이 아니라, 남은 전력·
+// 우두머리 성격·도망칠 곳·상대 악명·협상 재료를 보고 주기적으로 재판단한다.
+function groupMembers(ev) {
+  return ev.members.map((m, i) => {
+    const npc = ev._npcs && ev._npcs.find((n) => n.roadMemberIdx === i);
+    return {
+      personality: npc ? ensurePersonality(npc) : personalityFor(`${ev.id}_${i}`, m.job),
+      power: npc ? npcPower(npc) : powerOf({
+        maxHp: m.job === "bandit_chief" ? 80 : m.job === "escort" ? 80 : 60,
+        hp: m.hp ?? undefined, damage: m.job === "bandit_chief" ? 8 : 6, martial: true }),
+      down: m.down || !!(npc && (npc.downed || npc.dead)),
+    };
+  });
+}
+function banditGroupDecision(ev, context, overrides = {}) {
+  const pw = playerWorld();
+  const decision = decideGroupBehavior(groupMembers(ev), {
+    context,
+    threatPower: currentPlayerPower(),
+    distance: pw ? dist2(ev.worldX, ev.worldZ, pw.x, pw.z) : 10,
+    duty: 0.3, escapeChance: 0.95, // 산채가 있다
+    homeGround: ev.state === "hideout",
+    playerStanding: S.player.standing, playerCredit: S.player.credit,
+    negotiationValue: 0.25, // 실제 제안이 있을 때만 호출자가 높여 준다
+    witnessed: false,
+    ...overrides,
+  }, { currentAction: ev.behaviorAction ?? null });
+  ev.behaviorAction = decision.action;
+  ev.behaviorScores = decision.scores.slice(0, 3);
+  return decision;
+}
+function banditsFlee(ev, distP, msg) {
+  ev.state = "fleeing";
+  if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 0; n.surrendered = false; }
+  if (distP < 120) toast(msg ||
+    "🏃 산적들이 산채 쪽으로 달아난다! 따라가면 산채가 드러날 것이다.", 4200);
+}
+function banditsSurrender(ev, distP) {
+  ev.state = "surrendered";
+  if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 0; n.surrendered = true; }
+  if (distP < 120) toast("🙏 산적들이 무기를 버리고 항복한다! (산적에게 상호작용)", 4200);
+}
+
 // ---------- 진행 ----------
 function moveToward(ev, tx, tz, speed, dt) {
   const dx = tx - ev.worldX, dz = tz - ev.worldZ;
@@ -332,6 +377,36 @@ function advanceEvent(ev, dt) {
   if (ev.pauseT > 0) { ev.pauseT -= dt; return; }
 
   if (ev.kind === "caravan" || ev.kind === "merchant") {
+    // 표행 호위 반응: 근처 녹림이 길목을 막거나 싸우고 있으면 표사 무리가
+    // 상황 판단으로 맞서거나(녹림이 물러남) 경고하거나, 짐꾼은 도망친다.
+    if (ev.kind === "caravan" && !ev.escortReacted) {
+      const bandits = S.roadEvents.find((e) => e !== ev && e.kind === "bandits" &&
+        !e.resolved && (e.state === "demand" || e.state === "fighting") &&
+        dist2(e.worldX, e.worldZ, ev.worldX, ev.worldZ) < 48);
+      if (bandits) {
+        ev.escortReacted = true;
+        const escorts = groupMembers(ev).filter((_, i) => ev.members[i].job === "escort");
+        const decision = decideGroupBehavior(escorts, {
+          context: "escort_threat", duty: 0.95, distance: 20,
+          threatPower: groupMembers(bandits).filter((m) => !m.down)
+            .reduce((sum, m) => sum + m.power, 0),
+          playerStanding: S.player.standing, escapeChance: 0.4, witnessed: true,
+        });
+        ev.behaviorAction = decision.action;
+        if (decision.action === "attack" || decision.action === "call_help") {
+          const banditDecision = banditGroupDecision(bandits, "combat", {
+            threatPower: currentPlayerPower() +
+              escorts.reduce((sum, m) => sum + m.power, 0),
+          });
+          if (["flee", "surrender", "negotiate", "prepare_revenge"].includes(banditDecision.action)) {
+            banditsFlee(bandits, distP, "🏃 표사들이 검을 뽑자 산적들이 산채 쪽으로 물러간다!");
+            toast("🐎 표두: “표행을 건드리는 자는 용서 않소!”", 3800);
+          } else toast("⚔ 표사들이 녹림과 맞선다! 도와주면 표행이 무사하다.", 3800);
+        } else if (decision.action === "warn") {
+          toast("🐎 표두: “녹림이오, 표국 깃발이 안 보이시오? 물러나시오!”", 3800);
+        }
+      }
+    }
     const dest = hubWorldPos(ev.destHubId);
     if (!dest) { ev.resolved = true; return; }
     // 플레이어가 말을 거는 중(가까이)에는 잠시 멈춘다
@@ -359,25 +434,54 @@ function advanceEvent(ev, dt) {
       }
     }
   } else if (ev.kind === "bandits") {
-    const anyDown = ev.members.some((m) => m.down);
-    const hurt = ev._npcs && ev._npcs.some((n) => n.hp < n.maxHp * 0.45);
+    // 무리 재판단: 요구/전투/산채에서 주기적으로 상황+성격으로 행동을 정한다.
+    // 한 명 쓰러졌다고 무조건 도망가지 않는다 — 남은 전력과 상대가 약하면
+    // 계속 싸우고, 밀리면 도망/항복/협상/도움 요청으로 갈린다.
+    ev.decideT = (ev.decideT || 0) - dt;
+    if (ev.decideT <= 0 && ["demand", "fighting", "hideout"].includes(ev.state) &&
+        distP < 130) {
+      ev.decideT = 1.2;
+      const context = ev.state === "demand" ? "toll_demand" : "combat";
+      // 절박할 때(절반 이상 쓰러짐)만 먼저 협상을 청한다. 평소에는 실제
+      // 제안(통행료/신용)이 있을 때만 협상 후보가 열린다 (게이트).
+      const downRatio = ev.members.filter((m) => m.down).length /
+        Math.max(1, ev.members.length);
+      const decision = banditGroupDecision(ev, context, {
+        negotiationValue: downRatio >= 0.5 ? 0.55 : 0.25,
+      });
+      if (decision.action === "flee" || decision.action === "prepare_revenge") {
+        if (decision.action === "prepare_revenge")
+          addLedger(ev.id, "player", "grudge", 30, "녹림을 건드림");
+        if (ev.state === "hideout") {
+          ev.state = "abandoned";
+          if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 8; }
+          if (distP < 120) toast("🏃 산적들이 산채를 버리고 흩어져 달아난다! 장물은 남아 있다.", 4200);
+        } else banditsFlee(ev, distP);
+      } else if (decision.action === "surrender") {
+        banditsSurrender(ev, distP);
+      } else if (decision.action === "negotiate") {
+        ev.state = "negotiating";
+        if (ev._npcs) for (const n of ev._npcs) n.hostileT = 0;
+        if (distP < 120) toast("🤝 산적: “잠깐, 말로 하자! 통행료만 내면 지나가게 해주겠소.” (산적에게 상호작용)", 4400);
+      } else if (decision.action === "attack" && ev.state === "demand" && distP < 14) {
+        startBanditFight(ev);
+      } else if (decision.action === "call_help" && !ev.helpCalled) {
+        ev.helpCalled = true;
+        ev.members.push({ role: "bandit", name: "산채 졸개", job: "bandit",
+          off: [4.2, -2.5], color: 0x3d3833, down: false, hp: null });
+        detachMeshes(ev);
+        if (distP < 120) toast("📣 산적이 휘파람을 불자 산채 졸개가 달려온다!", 3800);
+      }
+    }
     if (ev.state === "demand") {
-      if (anyDown || hurt) {
-        ev.state = "fleeing";
-        if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 0; }
-        if (distP < 120) toast("🏃 산적들이 산채 쪽으로 달아난다! 따라가면 산채가 드러날 것이다.", 4200);
-      } else if (pw && distP < 42 && distP > 6.5) {
+      if (pw && distP < 42 && distP > 6.5) {
         moveToward(ev, pw.x, pw.z, 2.6, dt); // 길목을 막으러 다가온다
       } else if (pw && distP <= 6.5 && !ev.demanded) {
         ev.demanded = true;
-        toast("⚔ 녹림 산적: “통행료 20냥을 내놔! 아니면 검으로 말하자.” (산적에게 상호작용)", 4600);
+        toast(`⚔ 녹림 산적: “통행료 ${ev.toll ?? 20}냥을 내놔! 아니면 검으로 말하자.” (산적에게 상호작용)`, 4600);
       }
     } else if (ev.state === "fighting") {
-      if (anyDown || hurt) {
-        ev.state = "fleeing";
-        if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 0; }
-        if (distP < 120) toast("🏃 산적들이 산채 쪽으로 달아난다! 따라가면 산채가 드러날 것이다.", 4200);
-      }
+      // 전투 자체는 sim의 hostile AI가 굴리고, 위 재판단이 도망/항복을 정한다.
     } else if (ev.state === "fleeing") {
       const remain = moveToward(ev, ev.hideoutX, ev.hideoutZ, 6.0, dt);
       if (pw && dist2(ev.hideoutX, ev.hideoutZ, pw.x, pw.z) < 70 && !ev.revealed) {
@@ -396,6 +500,15 @@ function advanceEvent(ev, dt) {
           );
           detachMeshes(ev); // 다음 동기화에서 두목 포함해 다시 세운다
         }
+      }
+    } else if (ev.state === "abandoned") {
+      // 산채를 버리고 달아났으면 장물을 회수할 수 있다.
+      if (pw && dist2(ev.hideoutX, ev.hideoutZ, pw.x, pw.z) < 12 && !ev.looted) {
+        ev.looted = true; ev.resolved = true;
+        S.player.gold += 80;
+        S.player.standing = clampStanding(S.player.standing + 8);
+        toast("🏕 빈 산채에서 장물 상자를 회수했다! 80냥, 평판 +8", 4600);
+        checkTitleChange();
       }
     } else if (ev.state === "hideout") {
       if (pw && dist2(ev.hideoutX, ev.hideoutZ, pw.x, pw.z) < 70 && !ev.revealed) {
@@ -484,25 +597,70 @@ export function roadEventMenuOptions(npc) {
       toast("표행과 함께 요기했다. 체력 +30", 3000);
     } });
   } else if (ev.kind === "bandits") {
-    if (ev.state === "demand" || ev.state === "fighting") {
-      opts.push({ label: "💰 통행료 20냥을 낸다", fn: () => {
-        if (p.gold < 20) { toast("산적: “돈이 없으면 몸으로 때워라!”"); startBanditFight(ev); return; }
-        p.gold -= 20;
-        ev.state = "fleeing"; ev.paid = true;
-        toast("녹림의 법대로 통행료를 냈다. 산적들이 산채 쪽으로 물러간다. (따라가면 산채가 드러난다)", 4200);
+    const toll = ev.toll ?? 20;
+    // 흥정 결과도 무리 판단으로 정한다. 탐욕스럽고 우세하면 더 요구하고(demand),
+    // 협상 재료가 좋으면 받아들이며(negotiate), 원한이 깊으면 돈도 소용없다(attack).
+    const offerToll = (amount, negotiationValue, creditOffer = false) => {
+      if (!creditOffer && p.gold < amount) {
+        toast("산적: “돈이 없으면 몸으로 때워라!”"); startBanditFight(ev); return;
+      }
+      const decision = banditGroupDecision(ev, "toll_demand", { negotiationValue });
+      if (decision.action === "negotiate" || decision.action === "flee" ||
+          decision.action === "surrender") {
+        if (!creditOffer) p.gold -= amount;
+        ev.paid = true;
+        banditsFlee(ev, 0, creditOffer
+          ? "산적: “신용 있는 분이셨군. 지나가시오.” 산적들이 물러간다."
+          : "녹림의 법대로 통행료를 냈다. 산적들이 산채 쪽으로 물러간다. (따라가면 산채가 드러난다)");
+      } else if (decision.action === "demand" && !ev.tollRaised) {
+        ev.tollRaised = true; ev.toll = toll + 15; ev.demanded = false;
+        ev.state = "demand";
+        toast(`산적: “그걸로는 모자라오. ${ev.toll}냥은 내놔야 지나가오!”`, 4200);
+      } else if (decision.action === "attack") {
+        toast("산적: “돈으로 때울 생각 마라!”", 3200);
+        startBanditFight(ev);
+      } else { // watch/ignore 등: 일단 물러난다
+        if (!creditOffer) p.gold -= amount;
+        ev.paid = true; banditsFlee(ev, 0);
+      }
+    };
+    if (ev.state === "surrendered") {
+      opts.push({ label: "🙏 항복을 받아준다 (장물 회수·풀어주기)", fn: () => {
+        ev.resolved = true;
+        p.gold += 30;
+        p.standing = clampStanding(p.standing + 6);
+        toast("산적들의 항복을 받고 장물 30냥을 회수했다. 평판 +6", 4200);
+        checkTitleChange(); detachMeshes(ev);
       } });
+    } else if (ev.state === "negotiating") {
+      opts.push({ label: `💰 통행료 ${Math.max(10, toll - 10)}냥으로 무마한다`, fn: () =>
+        offerToll(Math.max(10, toll - 10), 0.85) });
+      opts.push({ label: "⚔ 흥정은 없다, 싸운다", fn: () => startBanditFight(ev) });
+    } else if (ev.state === "demand" || ev.state === "fighting") {
+      opts.push({ label: `💰 통행료 ${toll}냥을 낸다`, fn: () => offerToll(toll, 0.9) });
       if (S.faction === "sapa" || p.credit >= 50)
-        opts.push({ label: "🤝 녹림의 법을 아는 사이요 (신용으로 통과)", fn: () => {
-          ev.state = "fleeing"; ev.paid = true;
-          toast("산적: “신용 있는 분이셨군. 지나가시오.” 산적들이 물러간다.", 3800);
-        } });
+        opts.push({ label: "🤝 녹림의 법을 아는 사이요 (신용으로 통과)", fn: () =>
+          offerToll(0, 0.65 + p.credit / 300, true) });
       opts.push({ label: "⚔ 거부하고 싸운다", fn: () => startBanditFight(ev) });
     } else if (ev.state === "hideout" && npc.job === "bandit_chief") {
-      opts.push({ label: "💰 장물 값을 치르고 물러가라 (60냥, 신용+)", fn: () => {
-        if (p.gold < 60) { toast("채주: “60냥도 없이 흥정이라니!”"); return; }
-        p.gold -= 60; p.credit = Math.min(100, p.credit + 6);
-        ev.resolved = true; detachMeshes(ev);
-        toast("채주와 거래가 성립됐다. 산채는 조용히 흩어졌다. 신용 +6", 4200);
+      const price = ev.chiefPrice ?? 60;
+      opts.push({ label: `💰 장물 값을 치르고 물러가라 (${price}냥, 신용+)`, fn: () => {
+        if (p.gold < price) { toast(`채주: “${price}냥도 없이 흥정이라니!”`); return; }
+        const decision = banditGroupDecision(ev, "toll_demand", {
+          negotiationValue: 0.85, homeGround: true, escapeChance: 0.5,
+        });
+        if (decision.action === "negotiate" || decision.action === "flee" ||
+            decision.action === "surrender") {
+          p.gold -= price; p.credit = Math.min(100, p.credit + 6);
+          ev.resolved = true; detachMeshes(ev);
+          toast("채주와 거래가 성립됐다. 산채는 조용히 흩어졌다. 신용 +6", 4200);
+        } else if (decision.action === "demand" && !ev.chiefPriceRaised) {
+          ev.chiefPriceRaised = true; ev.chiefPrice = price + 30;
+          toast(`채주: “장물 값이 그뿐이겠소? ${ev.chiefPrice}냥은 받아야겠소.”`, 4200);
+        } else {
+          toast("채주: “흥정은 끝났소. 검으로 말합시다!”", 3200);
+          startBanditFight(ev);
+        }
       } });
       opts.push({ label: "⚔ 산채를 소탕하겠다", fn: () => startBanditFight(ev) });
     }
@@ -565,7 +723,7 @@ export function roadEventSummary() {
   return S.roadEvents.map((e) => ({
     id: e.id, kind: e.kind, state: e.state,
     worldX: Math.round(e.worldX), worldZ: Math.round(e.worldZ),
-    destHubId: e.destHubId, revealed: e.revealed,
+    destHubId: e.destHubId, revealed: e.revealed, behavior: e.behaviorAction || null,
     meshes: e._npcs ? e._npcs.length : 0,
   }));
 }

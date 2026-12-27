@@ -1,18 +1,19 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271236";
-import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271236";
-import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271236";
-import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271236";
-import { playerMesh, updateSatgat } from "./characters.js?v=202612271236";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271236";
-import { $ } from "./dom.js?v=202612271236";
-import { toast } from "./ui.js?v=202612271236";
-import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271236";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271236";
-import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271236";
-import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271236";
-import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271236";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, isVillain, titleFor } from "./rules.js?v=202612271250";
+import { HORSE_RENT_COST, nearestHubs } from "./data.js?v=202612271250";
+import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js?v=202612271250";
+import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js?v=202612271250";
+import { playerMesh, updateSatgat } from "./characters.js?v=202612271250";
+import { locationById, nearTravelPoint, playerWorldPos } from "./map.js?v=202612271250";
+import { $ } from "./dom.js?v=202612271250";
+import { toast } from "./ui.js?v=202612271250";
+import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js?v=202612271250";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271250";
+import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js?v=202612271250";
+import { askDirections, askablePlacesHere, directionCost, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js?v=202612271250";
+import { roadEventMenuOptions, tryRoadEventObjectInteract } from "./road-events.js?v=202612271250";
+import { applyNpcDecision, decideForNpc } from "./behavior.js?v=202612271250";
 
 // ---------- 행동 ----------
 export function toggleMeditation() {
@@ -81,7 +82,7 @@ export function tryLeap() {
   return true;
 }
 export function downNpc(n) { // 행동불능: 죽지 않는다. 확인 사살은 별도 상호작용
-  n.downed = true; n.downT = 20; n.fleeT = 0; n.hostileT = 0;
+  n.downed = true; n.downT = 20; n.fleeT = 0; n.hostileT = 0; n.surrendered = false;
   n.mesh.group.rotation.z = Math.PI / 2; n.mesh.group.position.y = 0.3;
   toast(isVillain(n)
     ? `${n.name}을(를) 제압했다! 악당 토벌이라 평판이 오른다. (상호작용: 확인 사살 — 대가 대폭 완화)`
@@ -127,9 +128,35 @@ export function tryAttack() {
         checkTitleChange();
       } else commitCrime("ASSAULT", { martial: true, victim: n });
     } else {
-      if (n === M.hero && S.locationId === "inn_village" && (S.hero.state === "patrol" || S.hero.state === "warn")) S.hero.state = "fight";
-      else if (n.role === "martial" || n.role === "sapa" || n.role === "bandit" || n.role === "revenge") n.hostileT = 10; // 무림인은 반격한다
-      else n.fleeT = 4;
+      // 피격 반응은 역할 하드코딩이 아니라 상황+성격으로 정한다 (behavior.js):
+      // 전력·체력·동료·의무·성격에 따라 반격/도망/항복/협상/도움 요청이 갈린다.
+      const escortDuty = n.roadEventId && (n.job === "escort" || n.job === "porter");
+      const decision = decideForNpc(n, escortDuty ? "escort_threat" : "attacked", {
+        homeGround: !!(S.sectAlert && S.sectAlert.stage > 0),
+        crimeSeverity: 0.55, witnessed: true,
+        negotiationValue: Math.min(1, p.gold / 60),
+      });
+      if (n === M.hero && S.locationId === "inn_village" &&
+          (S.hero.state === "patrol" || S.hero.state === "warn") &&
+          (decision.action === "attack" || decision.action === "warn" || decision.action === "call_help"))
+        S.hero.state = "fight";
+      else {
+        applyNpcDecision(n, decision, { hostileSeconds: 10, fleeSeconds: 4 });
+        if (decision.action === "surrender")
+          toast(`${n.name}: “살려주시오! 항복하겠소!” (상호작용: 항복 받기)`, 3600);
+        else if (decision.action === "negotiate")
+          toast(`${n.name}: “잠깐! 말로 합시다. 서로 피 볼 것 없지 않소.”`, 3600);
+        else if (decision.action === "call_help") {
+          let joined = 0;
+          for (const a of S.npcs)
+            if (a !== n && a.active && !a.dead && !a.downed &&
+                (a.role === "martial" || a.role === "sapa" || a.role === "hero") &&
+                a.pos.distanceTo(n.pos) < 28) { a.hostileT = Math.max(a.hostileT || 0, 10); joined++; }
+          toast(joined ? `${n.name}: “여기요! 도와주시오!” 동료 ${joined}명이 달려온다!`
+            : `${n.name}: “도와주시오!” 하지만 달려오는 이는 없다…`, 3600);
+        } else if (decision.action === "prepare_revenge")
+          toast(`${n.name}: “오늘의 원한은 잊지 않겠다…” 물러나며 이를 간다.`, 3600);
+      }
       if (!isVillain(n)) commitCrime("ASSAULT", { martial: true, victim: n });
     }
     return;
@@ -437,6 +464,15 @@ export function tryInteract() {
     if (!n.active || n.dead || n.downed || n.pos.distanceTo(p.pos) >= 2.4) continue;
     const grat = S.ledger.find((e) => e.subject === n.id && e.kind === "gratitude" && !e.settled);
     const opts = [...roadEventMenuOptions(n)]; // 표행 호위·통행료·기연 가르침 등
+    if (n.surrendered)
+      opts.push({ label: "🙏 항복을 받아준다 (무장 해제·풀어주기)", fn: () => {
+        n.surrendered = false; n.fleeT = 6; n.disposition = Math.min(100, n.disposition + 10);
+        const loot = isVillain(n) ? 15 : 0;
+        if (loot) p.gold += loot;
+        p.standing = clampStanding(p.standing + 3);
+        toast(`${n.name}의 항복을 받았다.${loot ? ` 빼앗은 장물 ${loot}냥 회수.` : ""} 평판 +3`, 3800);
+        checkTitleChange();
+      } });
     if (S.accusation && (n.id === "innkeeper" || n === M.hero || n.role === "martial" || n.job === "officer"))
       opts.push({ label: "📜 지목 소명하기", fn: () => vindicate() });
     // 데이터 기반 도시 의뢰: 수주 / talk 단계 진행
@@ -554,7 +590,18 @@ export function resolveBanditEvent(intervened) {
   const ev = S.banditEvent, p = S.player;
   if (ev.state !== "active") return;
   ev.state = "done";
-  M.bandit.fleeT = 8; // 도적은 달아난다
+  // 도적의 다음 행동도 상황으로 정한다: 개입한 상대가 강하면 달아나거나 항복하고,
+  // 약해 보이면 오히려 덤빈다. 방관당한 경우(행상인만 털린 경우)는 물러난다.
+  if (intervened && !M.bandit.downed && !M.bandit.dead) {
+    const decision = decideForNpc(M.bandit, "combat", {
+      escapeChance: 0.85, crimeSeverity: 0.5, negotiationValue: Math.min(1, p.gold / 60),
+    });
+    applyNpcDecision(M.bandit, decision, { hostileSeconds: 12, fleeSeconds: 8 });
+    if (decision.action === "surrender")
+      toast("도적: “살려주시오! 항복하겠소!” (상호작용: 항복 받기)", 3600);
+    else if (decision.action === "attack")
+      toast("도적: “감히 끼어들어? 너부터 베겠다!”", 3200);
+  } else M.bandit.fleeT = 8;
   if (intervened) {
     p.standing = clampStanding(p.standing + 15);
     M.merchant.disposition = Math.min(100, M.merchant.disposition + 30);

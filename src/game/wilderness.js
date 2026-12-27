@@ -1,20 +1,21 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271236";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271236";
-import { M, S, checkTitleChange } from "./state.js?v=202612271236";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271236";
-import { texturedMat } from "./textures.js?v=202612271236";
-import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271236";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271236";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271236";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271236";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271236";
-import { toast, updateHud } from "./ui.js?v=202612271236";
-import { addLedger } from "./systems.js?v=202612271236";
-import { showMenu } from "./actions.js?v=202612271236";
-import { spawnQuestEntities } from "./quests.js?v=202612271236";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271236";
+import { clampStanding } from "./rules.js?v=202612271250";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271250";
+import { M, S, checkTitleChange } from "./state.js?v=202612271250";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271250";
+import { texturedMat } from "./textures.js?v=202612271250";
+import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271250";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271250";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271250";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271250";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271250";
+import { toast, updateHud } from "./ui.js?v=202612271250";
+import { addLedger } from "./systems.js?v=202612271250";
+import { showMenu } from "./actions.js?v=202612271250";
+import { spawnQuestEntities } from "./quests.js?v=202612271250";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271250";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271250";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -519,9 +520,23 @@ export function arriveWilderness(id) { // 거점에 닿음 → 거점 씬 로드
   loadLocation(id, "travel", approachOffset);
   toast(`🏮 ${loc.name}에 도착했다. ${loc.desc} (역참에서 말 대여/반납, 지도 M)`, 4600);
   if (S.revenge && S.revenge.state === "coming" && S.gameMin >= S.revenge.dueGameMin) {
-    S.revenge.state = "fighting";
-    spawnBrother();
-    toast("⚔ 복수자가 찾아왔다! “내 형제의 원한을 갚겠다!”", 4000);
+    const decision = revengeDueDecision();
+    if (decision.action === "prepare_revenge" && (S.revenge.prepared || 0) < 2) {
+      S.revenge.prepared = (S.revenge.prepared || 0) + 1;
+      S.revenge.dueGameMin = S.gameMin + 2 * 1440;
+      S.revenge.warnGameMin = S.revenge.dueGameMin - 1440;
+      S.revenge.warned = false;
+      toast("🗞 소문: 복수자가 칼을 갈며 동료를 모으고 있다고 한다…", 4200);
+    } else {
+      S.revenge.state = "fighting";
+      spawnBrother();
+      if (S.revenge.prepared && M.brother) {
+        M.brother.maxHp += S.revenge.prepared * 30;
+        M.brother.hp = M.brother.maxHp;
+        M.brother.dmg = 7 + S.revenge.prepared * 2;
+      }
+      toast("⚔ 복수자가 찾아왔다! “내 형제의 원한을 갚겠다!”", 4000);
+    }
   }
 }
 export function updateWilderness(dx, dz) { // 매 틱 이동 반영: 월드 좌표·게임 시간·사건·도착 (코어 advanceWilderness 미러)
@@ -573,7 +588,9 @@ export function showTravelEvent(kind) {
       const amb = makeNpc(`travel_bandit_${i}`, "길목 산적",
         p.pos.x + (i - 0.5) * 3, p.pos.z - 7 - i * 2,
         0x3a3a3a, "통행료를 내놔!", "bandit", 0);
-      amb.maxHp = 55; amb.hp = 55; amb.hostileT = 30; amb.aggressor = true;
+      amb.maxHp = 55; amb.hp = 55; amb.aggressor = true;
+      const decision = decideForNpc(amb, "combat", { escapeChance: 0.9, distance: 8 });
+      applyNpcDecision(amb, decision, { hostileSeconds: 30, fleeSeconds: 8 });
     }
     collectOccluders();
   };

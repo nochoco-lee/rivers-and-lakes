@@ -109,6 +109,8 @@ const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
 const hostilityMod = await import(`../src/game/hostility.js${q}`);
 const roadMod = await import(`../src/game/road-events.js${q}`);
+const behaviorMod = await import(`../src/game/behavior.js${q}`);
+const coreBehavior = await import("../src/core/behavior.ts");
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -778,6 +780,58 @@ check("녹림 도망→산채 드러남: 쫓아가면 산채가 나타나고 채
   assert.ok(ev.members.some((m) => m.job === "bandit_chief"), "채주 합류");
   for (let i = 0; i < 30; i++) step(1 / 30);
   assert.ok(ev._hideoutGroup, "산채 구조물 스폰");
+});
+
+check("NPC 행동: 코어/게임 결정 패리티 + 녹림은 상대가 약하면 도망가지 않는다", () => {
+  // 규칙 표 미러가 코어와 같은 결정을 내리는지 상황별로 대조
+  const scenarios = [
+    [{ context: "combat", selfPower: 4, threatPower: 15, hpRatio: 0.25,
+       allyDownCount: 2, allyTotalCount: 3, escapeChance: 0.9, distance: 2 },
+     { bravery: 0.1, timidity: 0.95, loyalty: 0.1, greed: 0.3, honor: 0.1, vengefulness: 0.2, caution: 0.8 }],
+    [{ context: "toll_demand", selfPower: 18, threatPower: 15,
+       negotiationValue: 0.9, playerCredit: 80, distance: 5 },
+     { bravery: 0.4, timidity: 0.5, loyalty: 0.3, greed: 0.95, honor: 0.1, vengefulness: 0.3, caution: 0.5 }],
+    [{ context: "witnessed_crime", selfPower: 10, allyPower: 10, allyCount: 1,
+       threatPower: 15, crimeSeverity: 0.2, duty: 0.9, homeGround: true, witnessed: true, distance: 8 },
+     coreBehavior.personalityFor("patrol1", "patrol")],
+    [{ context: "intrusion", selfPower: 10, allyPower: 30, allyCount: 3,
+       threatPower: 15, bloodEnemy: true, homeGround: true, duty: 0.8, distance: 10 },
+     coreBehavior.personalityFor("d1", "martial")],
+  ];
+  for (const [perception, personality] of scenarios) {
+    const core = coreBehavior.decideBehavior(perception, personality);
+    const game = behaviorMod.decideBehavior(perception, personality);
+    assert.equal(game.action, core.action,
+      `패리티 ${perception.context}: game=${game.action} core=${core.action}`);
+    assert.ok(Math.abs(game.scores[0].score - core.scores[0].score) < 1e-9, "점수 패리티");
+  }
+  assert.deepEqual(
+    behaviorMod.personalityFor("npc_42", "bandit"),
+    coreBehavior.personalityFor("npc_42", "bandit"), "성격 패리티");
+
+  // 상황 의존성: 한 명 쓰러져도 플레이어가 약하면 녹림은 도망가지 않는다
+  const w = S.wilderness;
+  assert.ok(w, "야외 상태 유지");
+  S.roadEvents = S.roadEvents.filter((e) => e.kind !== "bandits");
+  const ev = roadMod.createRoadEvent("bandits", {
+    worldX: w.worldX + 18, worldZ: w.worldZ, heading: 0,
+  });
+  ev.hideoutX = w.worldX + 120; ev.hideoutZ = w.worldZ;
+  ev.state = "fighting";
+  ev.members[0].down = true;
+  const hp0 = S.player.hp;
+  S.player.hp = 18; // 약해진 플레이어
+  for (let i = 0; i < 90; i++) step(1 / 30);
+  assert.notEqual(ev.state, "fleeing",
+    `약한 상대 앞에서는 도망가지 않음 state=${ev.state} behavior=${ev.behaviorAction}`);
+  // 플레이어가 멀쩡하면 같은 상황에서 산채로 도망간다
+  S.player.hp = S.player.maxHp;
+  ev.decideT = 0;
+  for (let i = 0; i < 90 && ev.state !== "fleeing"; i++) step(1 / 30);
+  assert.equal(ev.state, "fleeing",
+    `강한 상대 앞에서는 도망 state=${ev.state} behavior=${ev.behaviorAction}`);
+  S.player.hp = hp0;
+  S.roadEvents = S.roadEvents.filter((e) => e !== ev);
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

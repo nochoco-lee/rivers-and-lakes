@@ -1,10 +1,11 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271236";
-import { M, S, checkTitleChange } from "./state.js?v=202612271236";
-import { label } from "./scene.js?v=202612271236";
-import { toast } from "./ui.js?v=202612271236";
-import { onCrimeWitnessed } from "./hostility.js?v=202612271236";
+import { CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612271250";
+import { M, S, checkTitleChange } from "./state.js?v=202612271250";
+import { label } from "./scene.js?v=202612271250";
+import { toast } from "./ui.js?v=202612271250";
+import { onCrimeWitnessed } from "./hostility.js?v=202612271250";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612271250";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -52,6 +53,14 @@ export function addLedger(subject, target, kind, amount, reason) {
   if (kind === "grudge" && target === "player") {
     const e = S.ledger.find((x) => x.subject === subject && x.kind === "grudge" && !x.settled);
     if (e && e.amount >= 25 && !S.revenge && subject !== "brother") {
+      // 복수 준비 여부도 성격·전력으로 정한다. 원한이 커도 상대가 너무 강하고
+      // 겁이 많으면 삼키거나(무시) 돈으로 무마하려 한다(협상).
+      const decision = decideBehavior({
+        context: "revenge_due", selfPower: 12, threatPower: currentPlayerPower(),
+        grudge: e.amount, escapeChance: 0.8, distance: 20,
+        playerStanding: S.player.standing, negotiationValue: Math.min(1, S.player.gold / 80),
+      }, personalityFor(subject, "revenge"));
+      if (decision.action === "ignore" || decision.action === "negotiate") return;
       const due = S.gameMin + (2 + Math.random() * 3) * GAME_MIN_PER_DAY; // 2~5일 뒤
       S.revenge = { forId: subject, state: "coming", dueGameMin: due,
         warnGameMin: due - GAME_MIN_PER_DAY, warned: false };
@@ -163,9 +172,20 @@ export function commitCrime(crime, opts = {}) {
   toast(`⚠ ${CRIME_NAME[crime]} 목격! ${names}이(가) 봤다 — 평판 -${CRIME_STANDING[crime]}, 소문이 퍼지기 시작한다`, 3200);
   checkTitleChange();
   const heroSaw = S.locationId === "inn_village" && witnesses.includes(M.hero) && S.hero.state === "patrol";
-  if (heroSaw && Math.random() < zRule.heroInterventionChance) {
-    S.hero.state = "warn"; S.hero.timer = 2.5;
-    toast("⚔ 정파 협객: “멈추시오! 지금 뭘 하는 게요!”", 3000);
+  if (heroSaw) {
+    // 협객 개입: 경미하면 경고, 살인 등 심각하면 바로 검을 뽑는다. 전력·성격 반영.
+    const severity = crime === "KILLING" ? 1 : crime === "ASSAULT" ? 0.6 : 0.25;
+    const decision = decideForNpc(M.hero, "witnessed_crime", {
+      crimeSeverity: severity, duty: 0.75, witnessed: true,
+      terrainAdvantage: zKind === "orthodox" ? 0.3 : zKind === "alley" ? -0.3 : 0,
+    });
+    if (decision.action === "attack" || decision.action === "call_help") {
+      S.hero.state = "fight";
+      toast("⚔ 정파 협객: “멈추시오! 협객의 검은 악을 용서치 않소!”", 3200);
+    } else if (decision.action === "warn" || decision.action === "watch") {
+      S.hero.state = "warn"; S.hero.timer = 2.5; S.hero.warnCount = 0;
+      toast("⚔ 정파 협객: “멈추시오! 지금 뭘 하는 게요!”", 3000);
+    }
   }
   // 문파/세력 반응: 본거지에서 목격된 폭행·살인은 세력 전체를 적으로 만든다
   onCrimeWitnessed(crime, opts.victim);
@@ -173,17 +193,44 @@ export function commitCrime(crime, opts = {}) {
   // 시전 거리(border)는 확률적으로, 홍등가(alley)에서는 개입이 약한 대신 왈패가
   // 자기 구역 소란에 반응한다. 개입자는 hostileT 추격 AI(sim.js)를 쓴다.
   if (S.locationId !== "inn_village") {
+    // 구역 개입도 확률 주사위가 아니라 각자 상황 판단으로: 관아 거리에서는
+    // 의무·지형 우위가 커서 개입이 확실해지고, 홍등가에서는 왈패가 자기 구역을
+    // 지키려 하며, 경미한 소란은 경고로 끝날 수 있다.
+    const severity = crime === "KILLING" ? 1 : crime === "ASSAULT" ? 0.6 : 0.25;
     const enforcers = witnesses.filter((n) =>
       n.job === "patrol" || n.job === "officer" || n.job === "ally_master");
     const sapaWatch = witnesses.filter((n) => n.role === "sapa" && n.job === "sapa");
-    if (enforcers.length && Math.random() < zRule.heroInterventionChance) {
-      for (const n of enforcers.slice(0, 2)) n.hostileT = 14;
+    let acted = null;
+    for (const n of enforcers.slice(0, 3)) {
+      const decision = decideForNpc(n, "witnessed_crime", {
+        crimeSeverity: severity, witnessed: true,
+        homeGround: zKind === "orthodox",
+        terrainAdvantage: zKind === "orthodox" ? 0.35 : zKind === "alley" ? -0.35 : 0,
+      });
+      applyNpcDecision(n, decision, { hostileSeconds: 14 });
+      if (decision.action === "call_help")
+        for (const a of enforcers) if (a !== n) a.hostileT = Math.max(a.hostileT || 0, 14);
+      if (["attack", "warn", "call_help"].includes(decision.action)) acted = decision.action;
+    }
+    if (acted === "attack" || acted === "call_help")
       toast(zKind === "orthodox"
         ? "⚔ 순찰 관졸: “관아 거리에서 소란이라니! 잡아라!”"
         : "⚔ 순찰 관졸: “멈추시오! 시전에서 뭘 하는 게요!”", 3000);
-    } else if (zKind === "alley" && sapaWatch.length && Math.random() < 0.6) {
-      for (const n of sapaWatch.slice(0, 2)) n.hostileT = 12;
-      toast("⚔ 사파 왈패: “우리 구역에서 소란 피우지 마시오!”", 3000);
+    else if (acted === "warn")
+      toast("⚠ 순찰 관졸: “멈추시오! 더 소란 피우면 잡아가겠소!”", 3000);
+    if (!acted && zKind === "alley") {
+      for (const n of sapaWatch.slice(0, 2)) {
+        const decision = decideForNpc(n, "witnessed_crime", {
+          crimeSeverity: severity, witnessed: true, homeGround: true,
+          duty: 0.55, terrainAdvantage: 0.3,
+        });
+        applyNpcDecision(n, decision, { hostileSeconds: 12 });
+        if (["attack", "warn", "call_help"].includes(decision.action)) acted = decision.action;
+      }
+      if (acted)
+        toast(acted === "warn"
+          ? "⚠ 사파 왈패: “우리 구역에서 소란 피우지 마시오!”"
+          : "⚔ 사파 왈패: “우리 구역에서 소란이라니, 맛 좀 봐라!”", 3000);
     }
   }
   return true;
@@ -209,10 +256,17 @@ export function spreadRumors() {
           if (to.role === "beggar")
             toast("🗞 개방 거지가 소문을 접수했다. 이제 빠르게 퍼진다", 2600);
           else if (to.role === "hero" && S.locationId === "inn_village" && S.hero.state === "patrol" &&
-                   M.hero.pos.distanceTo(S.player.pos) < 14 &&
-                   Math.random() < zoneRule(zoneKindAt(S.player.pos.x, S.player.pos.z)).heroInterventionChance) {
-            S.hero.state = "warn"; S.hero.timer = 2.5;
-            toast("⚔ 정파 협객: “소문을 들었소. 해명해 보시오!”", 3000);
+                   M.hero.pos.distanceTo(S.player.pos) < 14) {
+            const decision = decideForNpc(M.hero, "witnessed_crime", {
+              crimeSeverity: 0.45, duty: 0.75, witnessed: true,
+            });
+            if (decision.action === "attack" || decision.action === "call_help") {
+              S.hero.state = "fight";
+              toast("⚔ 정파 협객: “소문을 들었소. 검으로 해명하시오!”", 3200);
+            } else if (decision.action === "warn" || decision.action === "watch") {
+              S.hero.state = "warn"; S.hero.timer = 2.5; S.hero.warnCount = 0;
+              toast("⚔ 정파 협객: “소문을 들었소. 해명해 보시오!”", 3000);
+            }
           }
         }
       }

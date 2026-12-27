@@ -1,15 +1,16 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612271236";
-import { locationById } from "./map.js?v=202612271236";
-import { makeNpc } from "./characters.js?v=202612271236";
-import { groundHeight } from "./physics.js?v=202612271236";
-import { moveNpcToward } from "./pathfinding.js?v=202612271236";
-import { toast } from "./ui.js?v=202612271236";
-import { addLedger } from "./systems.js?v=202612271236";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271236";
-import { zoneKindAt } from "./rules.js?v=202612271236";
+import { S } from "./state.js?v=202612271250";
+import { locationById } from "./map.js?v=202612271250";
+import { makeNpc } from "./characters.js?v=202612271250";
+import { groundHeight } from "./physics.js?v=202612271250";
+import { moveNpcToward } from "./pathfinding.js?v=202612271250";
+import { toast } from "./ui.js?v=202612271250";
+import { addLedger } from "./systems.js?v=202612271250";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612271250";
+import { zoneKindAt } from "./rules.js?v=202612271250";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcPower } from "./behavior.js?v=202612271250";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -121,7 +122,11 @@ export function spawnElder(loc) {
     "감히 본문에서 피를 보다니!", loc.faction === "sapa" ? "sapa" : "martial", y);
   elder.maxHp = 240; elder.hp = 240;
   elder.dmg = 12; elder.combatSpeed = 5.2; elder.isElder = true;
-  elder.hostileT = 30;
+  const decision = decideForNpc(elder, "witnessed_crime", {
+    homeGround: true, crimeSeverity: 1, duty: 0.95, witnessed: true, escapeChance: 0.3,
+  });
+  applyNpcDecision(elder, decision, { hostileSeconds: 30 });
+  if (decision.action !== "attack") elder.hostileT = 30; // 장로는 물러서지 않는다
   toast(`⚔ ${elder.name}이(가) 나타났다! “감히 여기서 피를 보다니, 목숨으로 갚아라!”`, 4200);
   return elder;
 }
@@ -147,15 +152,27 @@ export function cityAttackers(loc) {
   const border = zoneKindAt(p.pos.x, p.pos.z) === "border";
   const cap = (p.standing <= -85 ? 99 : p.standing <= -55 ? 5 : 3) + (border ? 2 : 0);
   const radius = (p.standing <= -85 ? 55 : p.standing <= -55 ? 45 : 35) + (border ? 10 : 0);
+  // 누가 달려들지는 각자 판단한다: 원수(마교인)를 본 순찰·협객은 대개 공격하지만,
+  // 혼자이고 겁이 많거나 상대 악명이 크면 감시·도움 요청으로 물러설 수 있다.
+  // cap은 "한 번에 몰리는 수"의 상한일 뿐, 행동 자체는 상황+성격이 정한다.
   return sectMembers()
     .filter((n) => n.pos.distanceTo(p.pos) < radius)
     .sort((x, y) => x.pos.distanceTo(p.pos) - y.pos.distanceTo(p.pos))
+    .filter((n) => {
+      const decision = decideForNpc(n, "encounter", {
+        bloodEnemy: true, crimeSeverity: 0.7, witnessed: true,
+        terrainAdvantage: border ? 0.15 : 0,
+      });
+      if (decision.action === "watch" || decision.action === "warn" ||
+          decision.action === "call_help") n.guardDuty = true;
+      return decision.action === "attack" || decision.action === "call_help";
+    })
     .slice(0, cap);
 }
 const isCityMagyoHunt = (loc) =>
   loc.faction === "neutral" && S.faction === "magyo" && !S.player.disguised;
 
-function setStage(loc, stage, reason) {
+function setStage(loc, stage, reason, perception = {}) {
   const a = S.sectAlert;
   if (!a || a.stage === stage) return;
   const prev = a.stage;
@@ -169,16 +186,36 @@ function setStage(loc, stage, reason) {
     toast(`⚠ ${who}: “${reason || "여기는 아무나 들어오는 곳이 아니오. 물러나시오!"}” (물러나지 않으면 공격한다)`, 4200);
   }
   if (stage === 3) {
-    if (isCityMagyoHunt(loc)) {
-      toast(`⚔ 마교인이다! 정파 순찰과 협객들이 검을 뽑고 달려든다!`, 4200);
-      for (const n of cityAttackers(loc)) n.hostileT = Math.max(n.hostileT || 0, 20);
-    } else if (isBloodEnemy(S.faction, loc.faction)) {
-      toast(`⚔ ${S.faction === "magyo" ? "마교 놈이다" : "정파 놈이다"}! 묻지도 않고 검부터 뽑는다!`, 4200);
-      for (const n of sectMembers()) n.hostileT = Math.max(n.hostileT || 0, 20);
-    } else {
-      toast(`⚔ ${loc.name} 전체가 적대한다! 제자들이 달려든다!`, 4200);
-      for (const n of sectMembers()) n.hostileT = Math.max(n.hostileT || 0, 20);
+    // 적대 단계에서도 구성원 전원이 기계적으로 달려들지는 않는다. 각자 전력·
+    // 동료·의무·성격으로 공격/감시/도움 요청/도망을 정한다. 원수 본거지에서는
+    // bloodEnemy 가중치가 커서 사실상 전원이 검을 뽑는다.
+    const blood = isBloodEnemy(S.faction, loc.faction) || isCityMagyoHunt(loc);
+    const candidates = isCityMagyoHunt(loc) ? cityAttackers(loc) : sectMembers();
+    let attackers = 0;
+    for (const n of candidates) {
+      if (isCityMagyoHunt(loc)) { // cityAttackers에서 이미 결정됨
+        n.hostileT = Math.max(n.hostileT || 0, 20); attackers++; continue;
+      }
+      const decision = decideForNpc(n, "intrusion", {
+        bloodEnemy: blood, homeGround: isHomeGround(loc.kind),
+        crimeSeverity: perception.crimeSeverity ?? (blood ? 0.8 : 0.55),
+        witnessed: true, escapeChance: 0.45,
+        grudge: S.sectGrudges[loc.id] || 0,
+      });
+      applyNpcDecision(n, decision, { hostileSeconds: 20, fleeSeconds: 6 });
+      if (decision.action === "attack" || decision.action === "call_help") attackers++;
+      if (decision.action === "call_help" && !a.elderSpawned && isHomeGround(loc.kind)) {
+        a.elderSpawned = true; spawnElder(loc); // 도움 요청 = 장로 소환
+      }
     }
+    if (isCityMagyoHunt(loc))
+      toast(`⚔ 마교인이다! 정파 순찰과 협객들이 검을 뽑고 달려든다!`, 4200);
+    else if (blood)
+      toast(`⚔ ${S.faction === "magyo" ? "마교 놈이다" : "정파 놈이다"}! 묻지도 않고 검부터 뽑는다!`, 4200);
+    else
+      toast(attackers
+        ? `⚔ ${loc.name} 전체가 적대한다! 제자들이 달려든다!`
+        : `👁 ${loc.name} 사람들이 경계하며 물러선다…`, 4200);
   }
   if (stage < 3 && prev === 3)
     for (const n of sectMembers()) if (!n.isElder) n.hostileT = 0;
@@ -198,10 +235,18 @@ export function onCrimeWitnessed(crime, victim) {
   if (reaction.alliedGrudgeGain > 0 && loc.faction !== "neutral")
     S.factionGrudges[loc.faction] = (S.factionGrudges[loc.faction] || 0) + reaction.alliedGrudgeGain;
   if (!S.sectAlert || S.sectAlert.locationId !== loc.id) resetSectAlert(loc);
+  const severity = crime === "KILLING" ? 1 : crime === "ASSAULT" ? 0.65 : 0.3;
   if (reaction.stage > S.sectAlert.stage) setStage(loc, reaction.stage,
-    crime === "KILLING" ? "살인자다! 잡아라!" : "감히 본문에서 행패를!");
+    crime === "KILLING" ? "살인자다! 잡아라!" : "감히 본문에서 행패를!",
+    { crimeSeverity: severity });
   else if (reaction.stage === 3)
-    for (const n of sectMembers()) n.hostileT = Math.max(n.hostileT || 0, 20);
+    for (const n of sectMembers()) {
+      const decision = decideForNpc(n, "witnessed_crime", {
+        homeGround: isHomeGround(loc.kind), crimeSeverity: severity,
+        witnessed: true, grudge: S.sectGrudges[loc.id] || 0, escapeChance: 0.45,
+      });
+      applyNpcDecision(n, decision, { hostileSeconds: 20, fleeSeconds: 6 });
+    }
   if (reaction.elderAppears && !S.sectAlert.elderSpawned) {
     S.sectAlert.elderSpawned = true;
     spawnElder(loc);
@@ -236,15 +281,31 @@ function updateBorderEncounter() {
     borderEncounterReadyAt = S.gameMin + 720;
     const dx = (hw.x - w.worldX) / (dist || 1), dz = (hw.z - w.worldZ) / (dist || 1);
     const name = loc.faction === "magyo" ? "마교 순찰 교도" : "정파 순찰 제자";
+    const patrol = [];
     for (let i = 0; i < 2; i++) {
       const x = p.pos.x + dx * 16 + (i ? 3 : -3), z = p.pos.z + dz * 16;
       const n = makeNpc(`border_${loc.id}_${Math.floor(S.gameMin)}_${i}`, name, x, z,
         loc.faction === "magyo" ? 0x5a1a1a : 0xe8e0cc,
         S.faction === "magyo" ? "마교 놈이다! 검을 뽑아라!" : "정파 놈이다! 죽여라!",
         "martial", groundHeight(x, z, 99));
-      n.hostileT = 30; n.dmg = 7; n.combatSpeed = 4.8;
+      n.dmg = 7; n.combatSpeed = 4.8;
+      patrol.push(n);
     }
-    toast(`⚔ 접경에서 ${name}와 마주쳤다! 원수끼리 말은 필요 없다!`, 4200);
+    // 접경 순찰도 무리 단위로 판단한다. 원수라 대개 바로 공격하지만, 상대가
+    // 압도적으로 강하면 감시하며 물러나 보고할 수도 있다.
+    const decision = decideGroupBehavior(
+      patrol.map((n) => ({ personality: ensurePersonality(n), power: npcPower(n) })),
+      { context: "encounter", bloodEnemy: true, duty: 0.8, distance: 16,
+        threatPower: currentPlayerPower(), playerStanding: p.standing, playerCredit: p.credit,
+        escapeChance: 0.7, witnessed: false },
+      { currentAction: null });
+    for (const n of patrol) {
+      n.behavior = { action: decision.action, context: "encounter", tick: S.tick };
+      applyNpcDecision(n, decision, { hostileSeconds: 30, fleeSeconds: 8 });
+    }
+    toast(decision.action === "attack" || decision.action === "call_help"
+      ? `⚔ 접경에서 ${name}와 마주쳤다! 원수끼리 말은 필요 없다!`
+      : `👁 접경에서 ${name}가 이쪽을 경계하며 물러난다… 보고가 올라갈 것이다.`, 4200);
     return;
   }
 }
@@ -298,7 +359,26 @@ export function updateSectAlert(dt) {
       a.calmT = 0;
       const attackers = isCityMagyoHunt(loc) ? cityAttackers(loc)
         : members.filter((n) => n.pos.distanceTo(p.pos) < 45);
-      for (const n of attackers) n.hostileT = Math.max(n.hostileT || 0, 6);
+      for (const n of attackers) {
+        // 도망/항복/감시를 택한 구성원은 적대 단계에서도 다시 끌어오지 않는다.
+        // 단, 주기적으로 재판단해 상황이 바뀌면(동료 합류 등) 다시 달려들 수 있다.
+        n.decideT = (n.decideT || 0) - dt;
+        if (n.decideT <= 0 && !n.isElder) {
+          n.decideT = 2.5;
+          const decision = decideForNpc(n, "combat", {
+            bloodEnemy: isBloodEnemy(S.faction, loc.faction),
+            homeGround: isHomeGround(loc.kind), crimeSeverity: 0.7,
+            witnessed: true, escapeChance: 0.45,
+            grudge: S.sectGrudges[loc.id] || 0,
+          });
+          applyNpcDecision(n, decision, { hostileSeconds: 6, fleeSeconds: 5 });
+          if (decision.action === "call_help" && !a.elderSpawned && isHomeGround(loc.kind)) {
+            a.elderSpawned = true; spawnElder(loc);
+          }
+        } else if (!n.behavior || n.behavior.action === "attack" || n.isElder) {
+          n.hostileT = Math.max(n.hostileT || 0, 6);
+        }
+      }
     }
   } else if (a.stage > base && a.stage === 1 && base === 0) {
     setStage(loc, 0);
@@ -310,7 +390,13 @@ export function updateSectAlert(dt) {
     let fled = false;
     for (const n of S.npcs) {
       if (!n.active || n.dead || n.downed || n.role !== "commoner") continue;
-      if (n.pos.distanceTo(p.pos) < radius) { n.fleeT = Math.max(n.fleeT || 0, 1.6); fled = true; }
+      if (n.pos.distanceTo(p.pos) >= radius) continue;
+      // 일반인도 전원 기계적으로 도망가지 않는다. 겁·악명·거리로 갈린다.
+      const decision = decideForNpc(n, "encounter", {
+        crimeSeverity: 0.7, witnessed: true, escapeChance: 0.8,
+      });
+      applyNpcDecision(n, decision, { fleeSeconds: 1.6 });
+      if (decision.action === "flee") fled = true;
     }
     if (fled && !a.cityFleeToasted) {
       a.cityFleeToasted = true;
@@ -324,8 +410,25 @@ export function updateSectAlert(dt) {
       .sort((x, y) => x.pos.distanceTo(p.pos) - y.pos.distanceTo(p.pos)).slice(0, 2);
     for (const g of guards) {
       if (g.hostileT > 0 || (S.duel && S.duel.opponent === g)) continue;
+      // 문지기도 판단한다: 대개 경고/감시지만, 원수거나 범죄 심각도가 높으면
+      // 단계와 무관하게 검을 뽑을 수 있다.
+      g.decideT = (g.decideT || 0) - dt;
+      if (g.decideT <= 0) {
+        g.decideT = 2;
+        const decision = decideForNpc(g, "intrusion", {
+          bloodEnemy: isBloodEnemy(S.faction, loc.faction) && !p.disguised,
+          homeGround: isHomeGround(loc.kind),
+          crimeSeverity: a.stage === 2 ? 0.45 : 0.15, witnessed: true,
+          escapeChance: 0.4, grudge: S.sectGrudges[loc.id] || 0,
+        });
+        if (decision.action === "attack") { setStage(loc, 3); break; }
+        if (decision.action === "call_help" && !a.elderSpawned && isHomeGround(loc.kind)) {
+          a.elderSpawned = true; spawnElder(loc);
+        }
+        g.guardAction = decision.action;
+      }
       const d = g.pos.distanceTo(p.pos);
-      const keep = a.stage === 2 ? 3.2 : 6.5; // 경고면 앞을 막고, 경계면 거리 두고 감시
+      const keep = (a.stage === 2 || g.guardAction === "warn") ? 3.2 : 6.5;
       if (d > keep + 0.6) moveNpcToward(g, p.pos.x, p.pos.z, a.stage === 2 ? 3.4 : 2.6, dt);
       else g.mesh.group.rotation.y = Math.atan2(p.pos.x - g.pos.x, p.pos.z - g.pos.z);
       g.mesh.group.position.copy(g.pos);
