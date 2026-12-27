@@ -593,7 +593,7 @@ test("지리 데이터: data/geography.json과 코어 상수가 일치하고 실
   const data = JSON.parse(readFileSync(new URL("../data/geography.json", import.meta.url), "utf8"));
   assert.equal(data.schemaVersion, 1);
   assert.deepEqual(data, JSON.parse(JSON.stringify(GEOGRAPHY)));
-  assert.equal(GEOGRAPHY.hubs.length, 22);
+  assert.equal(GEOGRAPHY.hubs.length, 24);
   // 실제 지리: 항주는 서안보다 동쪽·남쪽, 북해빙궁은 가장 북쪽, 남만은 가장 남쪽
   assert.ok(hubGeo("hangzhou")!.lon > hubGeo("xian")!.lon);
   assert.ok(hubGeo("hangzhou")!.lat < hubGeo("xian")!.lat);
@@ -2816,7 +2816,7 @@ test("문파·출신: 데이터 검증과 시작 선택 세분화 (data/sects.js
     itemIds: items.map((i: { id: string }) => i.id),
   }), []);
   // 정파는 구파일방 9 + 사천당가, 사파는 고수 4인의 제자(조직 졸개 아님),
-  // 마교는 본산 단일, 낭인은 도시 지점 선택
+  // 마교는 본산+접경 전초 2종, 낭인은 도시 지점 선택
   const jeongpa = originsForFaction(data.origins, "jeongpa");
   assert.equal(jeongpa.length, 10, "구파일방 9 + 당가");
   assert.ok(jeongpa.some((o: { sectId: string }) => o.sectId === "dangga"));
@@ -2834,7 +2834,7 @@ test("문파·출신: 데이터 검증과 시작 선택 세분화 (data/sects.js
   for (const id of ["nokrim", "heukdo", "surochae"])
     assert.ok(data.sects.some((x: { id: string }) => x.id === id),
       `${id} 조직 유지`);
-  assert.equal(originsForFaction(data.origins, "magyo").length, 1);
+  assert.equal(originsForFaction(data.origins, "magyo").length, 2);
   assert.ok(originsForFaction(data.origins, "nangin").length >= 3);
   // 모든 출신에 장단점이 있고, 소속 출신은 본거지에서 시작한다
   for (const o of data.origins) {
@@ -4593,4 +4593,311 @@ test("표행 동승·역참 마차 운임과 NPC끼리 사건·소식·동향", 
   assert.deepEqual(sanitizeFactionTrends({ jeongpa: 999, sapa: "x" }),
     { jeongpa: 100, sapa: 0, magyo: 0 });
   assert.match(factionTrendLine(trends), /세력 동향/);
+});
+
+test("문파 창설: 이름·진영 문턱·거처 비용·기존 소속 정합", async () => {
+  const ps = await import("../src/core/player-sect.ts");
+  const base = { hasSect: false, hasPlayerSect: false, gold: 1000,
+    standing: 20, credit: 30, name: "청운문", existingNames: ["화산파"],
+    faction: "jeongpa" as const, residenceKind: "buy" as const };
+  assert.equal(ps.foundingEligibility(base).ok, true);
+  assert.equal(ps.foundingEligibility(base).cost, 350, "개파식 50 + 매입 300");
+  assert.equal(ps.foundingCost("rent"), 110);
+  assert.equal(ps.foundingCost("wild"), 80);
+  assert.equal(ps.foundingEligibility({ ...base, hasSect: true }).ok, false,
+    "소속이 있으면 창설 불가 (먼저 이탈)");
+  assert.equal(ps.foundingEligibility({ ...base, hasPlayerSect: true }).ok, false);
+  assert.equal(ps.foundingEligibility({ ...base, name: "화산파" }).ok, false, "기존 문파명 중복");
+  assert.equal(ps.foundingEligibility({ ...base, name: "문" }).ok, false, "이름 너무 짧음");
+  assert.equal(ps.foundingEligibility({ ...base, gold: 100 }).ok, false, "금화 부족");
+  assert.equal(ps.foundingEligibility({ ...base, standing: -20 }).ok, false,
+    "정파는 평판 문턱");
+  assert.equal(ps.foundingEligibility({ ...base, faction: "sapa", credit: 5 }).ok,
+    false, "사파는 신용 문턱");
+  assert.equal(ps.foundingEligibility({ ...base, faction: "magyo", standing: 30 }).ok,
+    false, "마교 산하는 협객 이름 경계");
+  assert.equal(ps.foundingEligibility({ ...base, faction: "neutral",
+    standing: -90, credit: 0 }).ok, true, "중립은 문턱 없음");
+  assert.equal(ps.playerFactionFor("neutral"), "nangin");
+  assert.equal(ps.playerFactionFor("sapa"), "sapa");
+  const s = ps.createPlayerSect({ name: "청운문", faction: "jeongpa",
+    residence: { kind: "buy", hubId: "hangzhou", buildingSign: "민가",
+      facility: "house", x: 1, z: 2, worldX: null, worldZ: null },
+    gameMin: 600, standing: 20, credit: 30 });
+  assert.equal(s.facilities.kitchen, 1);
+  assert.equal(s.facilities.training, 1);
+  assert.equal(ps.discipleCap(s), 12);
+  assert.equal(ps.dailyUpkeep(s), 8, "매입 6 + 시설 2단계");
+});
+
+test("문파 유지비: 제자 수입·연체·제자 이탈·임대 퇴거", async () => {
+  const ps = await import("../src/core/player-sect.ts");
+  const mk = (kind: "buy" | "rent" | "wild") => ps.createPlayerSect({
+    name: "청운문", faction: "sapa",
+    residence: { kind, hubId: "hangzhou", buildingSign: "민가",
+      facility: "house", x: 0, z: 0, worldX: 10, worldZ: 20 },
+    gameMin: 0, standing: 0, credit: 50 });
+  // 자금이 있으면 수입이 들어오고 제자가 큰다
+  let s = mk("rent");
+  s.treasury = 200;
+  s = ps.recruitDisciple(s, { id: "n1", name: "주민 갑", role: "commoner", job: "resident" },
+    { hubId: "hangzhou", gameMin: 0, loyalty: 60, skill: 50 });
+  assert.ok(ps.dailyIncome(s) > 0, "사파 제자 수입");
+  const settled = ps.settleUpkeep(s, 1440 * 3 + 100);
+  assert.equal(settled.days, 3);
+  assert.equal(settled.shortfallDays, 0);
+  assert.equal(settled.state.disciples[0].skill, 53, "제자 실력 성장");
+  assert.equal(settled.state.lastUpkeepGameMin, 1440 * 3, "하루 미만은 다음 정산으로");
+  assert.equal(ps.settleUpkeep(settled.state, 1440 * 3 + 100).days, 0, "같은 날 재정산 없음");
+  // 자금이 없으면 연체·평판 하락·충성 하락 끝에 제자가 떠난다
+  let broke = mk("buy");
+  broke = ps.recruitDisciple(broke, { id: "n2", name: "주민 을", role: "commoner", job: "resident" },
+    { hubId: "hangzhou", gameMin: 0, loyalty: 20, skill: 20 });
+  const starved = ps.settleUpkeep(broke, 1440 * 3);
+  assert.equal(starved.shortfallDays, 3);
+  assert.deepEqual(starved.leftDisciples, ["주민 을"]);
+  assert.equal(starved.state.disciples.length, 0);
+  assert.ok(starved.state.reputation < broke.reputation, "연체 평판 하락");
+  // 임대 연체 3일이면 쫓겨나 야외 거처가 된다
+  const evicted = ps.settleUpkeep(mk("rent"), 1440 * 3);
+  assert.equal(evicted.evicted, true);
+  assert.equal(evicted.state.residence.kind, "wild");
+  assert.equal(evicted.state.residence.buildingSign, null);
+  assert.equal(evicted.state.arrears, 0);
+});
+
+test("문파 제자·보관함·시설·의뢰 공헌·세이브 정리", async () => {
+  const ps = await import("../src/core/player-sect.ts");
+  let s = ps.createPlayerSect({ name: "백호파", faction: "neutral",
+    residence: { kind: "wild", hubId: "inn_village", buildingSign: null,
+      facility: null, x: 0, z: 0, worldX: 100, worldZ: 200 },
+    gameMin: 0, standing: 10, credit: 20 });
+  const npc = { id: "res1", name: "객잔 마을 주민", role: "commoner",
+    job: "resident", disposition: 60 };
+  const elig = ps.recruitEligibility(s, npc, { standing: 10, credit: 20 });
+  assert.equal(elig.ok, true);
+  assert.ok(elig.loyalty >= 30 && elig.signingCost > 0);
+  assert.equal(ps.recruitEligibility(s,
+    { id: "inn", name: "객잔 주인", role: "commoner", job: "innkeeper" },
+    { standing: 10, credit: 20 }).ok, false, "생업 있는 자는 모집 불가");
+  s = ps.recruitDisciple(s, npc, { hubId: "inn_village", gameMin: 0,
+    loyalty: elig.loyalty, skill: elig.skill });
+  assert.equal(ps.recruitEligibility(s, npc, { standing: 10, credit: 20 }).ok,
+    false, "이미 제자");
+  // 보관함 정원
+  const dep = ps.storageTransfer(s, "dried_ration", 5, "deposit");
+  assert.equal(dep.ok, true);
+  assert.equal(ps.storageTransfer(dep.state, "dried_ration", 99, "deposit").ok,
+    false, "보관함 정원 초과");
+  const wd = ps.storageTransfer(dep.state, "dried_ration", 5, "withdraw");
+  assert.equal(wd.ok, true);
+  assert.equal(ps.storageUsed(wd.state), 0);
+  // 시설: 야외는 모닥불 식사+연무 가능, 약방은 확장해야
+  assert.equal(ps.facilityBenefit(s, "meal", 0).available, true);
+  assert.equal(ps.facilityBenefit(s, "treatment", 0).available, false);
+  assert.equal(ps.facilityBenefit(s, "training", 0).available, true);
+  const used = ps.markFacilityUsed(s, "meal", 0);
+  assert.equal(ps.facilityBenefit(used, "meal", 60).available, false, "하루 1회");
+  assert.equal(ps.facilityBenefit(used, "meal", 1440).available, true, "다음 날 다시");
+  s.treasury = 500;
+  const up = ps.facilityUpgrade(s, "clinic");
+  assert.equal(up.ok, true);
+  assert.equal(up.state.facilities.clinic, 1);
+  assert.equal(ps.facilityUpgrade(up.state, "clinic").ok, false,
+    "야외 거처는 시설 최대 1단계");
+  // 의뢰 공헌: 본거지 의뢰가 더 크다
+  const home = ps.playerSectQuestGain(s,
+    { scope: "field", originHubId: "inn_village", rewardStanding: 10 });
+  const away = ps.playerSectQuestGain(s,
+    { scope: "field", originHubId: "hangzhou", rewardStanding: 10 });
+  assert.ok(home.contribution > away.contribution);
+  assert.ok(home.reputation > away.reputation);
+  // 세이브 정리: 왕복 유지, 깨진 값은 null/걸러냄
+  const restored = ps.sanitizePlayerSect(JSON.parse(JSON.stringify(s)),
+    { hubIds: ["inn_village"], itemIds: ["dried_ration"] });
+  assert.equal(restored?.name, "백호파");
+  assert.equal(restored?.disciples.length, 1);
+  assert.equal(ps.sanitizePlayerSect(null), null);
+  assert.equal(ps.sanitizePlayerSect({ name: "x", faction: "neutral",
+    residence: { kind: "wild" } }), null, "깨진 이름 거부");
+  const ghost = ps.sanitizePlayerSect({ ...s,
+    storage: { ghost_item: 3, dried_ration: 2 },
+    disciples: [...s.disciples, s.disciples[0]] },
+    { hubIds: ["inn_village"], itemIds: ["dried_ration"] });
+  assert.deepEqual(ghost?.storage, { dried_ration: 2 }, "모르는 아이템 제거");
+  assert.equal(ghost?.disciples.length, 1, "중복 제자 제거");
+  assert.ok(ps.dissolveRefund(s) >= 500, "해산 시 자금 회수");
+});
+
+test("마교 접경 거점: 혈운관 전초·황사진 시장 — 길·진영 반응·분타·의뢰", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f: string) => JSON.parse(readFileSync(
+    new URL(`../data/${f}`, import.meta.url), "utf8"));
+  const worldmap = read("worldmap.json");
+  const layouts = read("hub-layouts.json");
+  const sectsData = read("sects.json");
+  const pool = read("quests.json");
+  const { hubWorldPos, hubArrivalRadius, mapLabelTier } =
+    await import("../src/core/geography.ts");
+  const { baseAlertStage, witnessedCrimeReaction, encounterReaction, isBorderHub } =
+    await import("../src/core/hostility.ts");
+  const { sectAtHub, isSectHub, contributionForQuest, originsForFaction } =
+    await import("../src/core/sects.ts");
+  const { generateQuestOffers, QUEST_REFRESH_GAME_MIN } =
+    await import("../src/core/quests.ts");
+  const { buyPrice, sellPrice } = await import("../src/core/economy.ts");
+  const { teacherArtsForNpc } = await import("../src/core/martial.ts");
+  const { horseStockForHubKind } = await import("../src/core/horse.ts");
+
+  // 거점·길: 본산→혈운관→황사진→곤륜으로 이어지고 전 거점 도달 가능
+  const loc = (id: string) => worldmap.locations.find((l: any) => l.id === id);
+  assert.equal(loc("magyo_outpost").kind, "border");
+  assert.equal(loc("magyo_outpost").faction, "magyo");
+  assert.equal(loc("border_market").kind, "border");
+  assert.equal(loc("border_market").faction, "neutral");
+  const route = (a: string, b: string) => worldmap.routes.some((r: any) =>
+    (r.from === a && r.to === b) || (r.from === b && r.to === a));
+  assert.ok(route("magyo_hq", "magyo_outpost") && route("magyo_outpost", "border_market") &&
+    route("border_market", "kunlun"), "접경 경유 길");
+  assert.ok(!route("kunlun", "magyo_hq") && !route("kongtong", "magyo_hq"),
+    "본산 직행 길은 없다 (접경을 거쳐야 한다)");
+  const adj = new Map<string, string[]>();
+  for (const r of worldmap.routes) {
+    adj.set(r.from, [...(adj.get(r.from) || []), r.to]);
+    adj.set(r.to, [...(adj.get(r.to) || []), r.from]);
+  }
+  const seen = new Set(["hangzhou"]), queue = ["hangzhou"];
+  while (queue.length) for (const n of adj.get(queue.pop()!) || [])
+    if (!seen.has(n)) { seen.add(n); queue.push(n); }
+  assert.equal(seen.size, worldmap.locations.length, "전 거점 도달 가능");
+  // 구간 거리: 각 구간이 실제 여정이되 본산→곤륜 직행보다 짧게 끊긴다
+  const dist = (a: string, b: string) => {
+    const pa = hubWorldPos(a)!, pb = hubWorldPos(b)!;
+    return Math.hypot(pa.x - pb.x, pa.z - pb.z);
+  };
+  for (const [a, b] of [["magyo_hq", "magyo_outpost"],
+      ["magyo_outpost", "border_market"], ["border_market", "kunlun"]] as const) {
+    assert.ok(dist(a, b) > 600 && dist(a, b) < 1400, `${a}→${b} ${Math.round(dist(a, b))}m`);
+    assert.ok(dist(a, b) - hubArrivalRadius(a) - hubArrivalRadius(b) > 400,
+      `${a}→${b} 도착 반경 간격`);
+  }
+  assert.equal(hubArrivalRadius("magyo_outpost"), 62);
+  assert.equal(mapLabelTier("border"), 0, "접경 라벨은 먼 줌에서도 표시");
+
+  // 레이아웃: 두 거점 모두 구역·NPC·상점이 갖춰진 실제 거점이다
+  for (const id of ["magyo_outpost", "border_market"]) {
+    const layout = layouts.layouts.find((l: any) => l.id === id);
+    assert.ok(layout, `${id} 레이아웃`);
+    assert.ok(layout.npcs.length >= 20, `${id} NPC ${layout.npcs.length}명`);
+    assert.ok(layout.zones.length >= 4, `${id} 구역 ${layout.zones.length}개`);
+    assert.ok(layout.elements.some((e: any) => /객잔/.test(e.sign || "")), `${id} 객잔`);
+    assert.ok(layout.elements.some((e: any) => /암시장/.test(e.sign || "")), `${id} 암시장`);
+    assert.ok(layout.elements.some((e: any) => /역참/.test(e.sign || "")), `${id} 역참`);
+  }
+  const outpostNpcs = layouts.layouts.find((l: any) => l.id === "magyo_outpost").npcs;
+  assert.ok(outpostNpcs.some((n: any) => /혈운관 대장/.test(n.name)), "분타 대장");
+  assert.ok(outpostNpcs.some((n: any) => /정보상/.test(n.name)), "접경 정보상");
+  const marketNpcs = layouts.layouts.find((l: any) => l.id === "border_market").npcs;
+  assert.ok(marketNpcs.some((n: any) => /곤륜 순찰/.test(n.name)), "곤륜 순찰");
+  assert.ok(marketNpcs.some((n: any) => /서역 상회 행수/.test(n.name)), "마교 연락책");
+
+  // 진영 반응 행렬: 본거지 즉시 적대와 도시 사냥 사이의 완충 지대
+  const base = { standing: 15, credit: 40, disguised: false,
+    sectGrudge: 0, alliedGrudge: 0, knownCriminal: false };
+  const stage = (pf: string, hubId: string, extra: any = {}) => baseAlertStage({
+    ...base, playerFaction: pf as any, hubFaction: loc(hubId).faction,
+    hubKind: loc(hubId).kind, ...extra });
+  assert.equal(stage("magyo", "magyo_outpost", { standing: -20 }), 0, "교도는 분타 평온");
+  assert.equal(stage("magyo", "border_market", { standing: -20 }), 1, "마교인은 시장 경계 감시");
+  assert.equal(stage("magyo", "border_market", { standing: -20, disguised: true }), 0, "위장하면 통과");
+  assert.equal(stage("magyo", "border_market", { standing: -70 }), 2, "악명 높으면 경고");
+  assert.equal(stage("jeongpa", "magyo_outpost", { standing: 30 }), 2, "정파인은 전초 경고부터");
+  assert.equal(stage("jeongpa", "magyo_outpost", { standing: 30, disguised: true }), 1, "위장 정파인 경계");
+  assert.equal(stage("jeongpa", "border_market", { standing: 30 }), 0, "정파인은 시장 평온");
+  assert.equal(stage("sapa", "magyo_outpost"), 0, "신용 있는 사파는 전초 거래 가능");
+  assert.equal(stage("sapa", "border_market"), 0, "사파는 시장 거래 가능");
+  assert.equal(stage("sapa", "magyo_outpost", { credit: 5 }), 1, "신용 낮은 사파 경계");
+  assert.equal(stage("nangin", "magyo_outpost"), 0, "낭인 손님 허용");
+  assert.ok(isBorderHub("border") && !isBorderHub("city"));
+  // 목격 살인은 접경에서도 본거지급 반응, 시장 일반인은 도망치지 않는다
+  assert.equal(witnessedCrimeReaction("KILLING", "border", true).stage, 3);
+  assert.equal(witnessedCrimeReaction("KILLING", "border", true).elderAppears, true);
+  assert.equal(encounterReaction({ playerFaction: "magyo", npcFaction: "neutral",
+    context: "border", disguised: false, standing: -20 }), "none");
+
+  // 분타: 혈운관은 천마신교 분타, 황사진은 아니다
+  const magyo = sectsData.sects.find((x: any) => x.id === "magyo");
+  assert.ok(isSectHub(magyo, "magyo_hq") && isSectHub(magyo, "magyo_outpost"));
+  assert.ok(!isSectHub(magyo, "border_market"));
+  assert.equal(sectAtHub(sectsData.sects, "magyo_outpost")?.id, "magyo");
+  assert.equal(sectAtHub(sectsData.sects, "border_market"), null);
+  assert.equal(contributionForQuest(
+    { source: "magyo", scope: "hub", originHubId: "magyo_outpost" }, magyo), 12,
+    "분타 의뢰 공헌 전액");
+  assert.equal(contributionForQuest(
+    { source: "magyo", scope: "hub", originHubId: "border_market" }, magyo), 6,
+    "시장 마교 의뢰는 절반");
+  const borderOrigin = originsForFaction(sectsData.origins, "magyo")
+    .find((o: any) => o.id === "origin_magyo_border");
+  assert.ok(borderOrigin && borderOrigin.hubId === "magyo_outpost", "접경 교도 출신");
+
+  // 접경 의뢰 3종이 실제로 생성된다 (의뢰인·대상 NPC 실재)
+  const hubInfo = (l: any) => {
+    const layout = layouts.layouts.find((x: any) => x.id === l.id);
+    const w = hubWorldPos(l.id) || { x: 0, z: 0 };
+    return { id: l.id, name: l.name, kind: l.kind, template: l.template,
+      faction: l.faction, worldX: w.x, worldZ: w.z,
+      npcs: layout ? layout.npcs.filter((n: any) => !n.inactive).map((n: any) => ({
+        id: n.id, name: n.name, job: n.job || "resident", role: n.role,
+        zoneKind: n.zone || null }))
+        : l.npcs.map((n: any, i: number) => ({ id: `${l.id}_npc${i + 1}`,
+            name: n.name, job: "resident", role: n.role, zoneKind: null })) };
+  };
+  const locations = worldmap.locations.map(hubInfo);
+  const offersOver = (hubId: string, extra: any) => {
+    const out: any[] = [];
+    for (let period = 0; period < 60; period++)
+      out.push(...generateQuestOffers(pool.templates, {
+        seed: 20261227, gameMin: period * QUEST_REFRESH_GAME_MIN + 540,
+        faction: "nangin", standing: 15, credit: 40,
+        hub: locations.find((l: any) => l.id === hubId), locations,
+        cooldownUntil: {}, activeTemplateIds: [], ...extra }));
+    return out;
+  };
+  const magyoOffers = [...offersOver("magyo_outpost", { faction: "magyo", standing: -15 }),
+    ...offersOver("border_market", { faction: "magyo", standing: -15 })];
+  assert.ok(magyoOffers.some((q) => q.templateId === "border_magyo_order"),
+    "마교 접경 전언 의뢰 등장");
+  const jeongpaOffers = offersOver("border_market", { faction: "jeongpa", standing: 30 });
+  assert.ok(jeongpaOffers.some((q) => q.templateId === "border_jeongpa_patrol"),
+    "정파 시장 동향 의뢰 등장");
+  assert.ok(!jeongpaOffers.some((q) => q.templateId === "border_magyo_order"),
+    "정파인은 마교 전언을 받지 못한다");
+  const caravan = [...offersOver("magyo_outpost", {}), ...offersOver("border_market", {})];
+  assert.ok(caravan.some((q) => q.templateId === "border_caravan"), "접경 보급 의뢰 등장");
+  assert.ok(caravan.every((q) => q.originHubId === "magyo_outpost" ||
+    q.originHubId === "border_market"));
+
+  // 가격·스승·말: 접경 보급은 비싸고, 연락책은 마교 공통 무공까지, 역참에 대완마
+  const item = { id: "x", name: "x", price: 100, shops: ["general"] } as any;
+  assert.ok(buyPrice(item, { shop: "general", hubKind: "border" }) >
+    buyPrice(item, { shop: "general", hubKind: "city" }), "접경 물가");
+  assert.ok(sellPrice(item, { shop: "general", hubKind: "border" }) <
+    buyPrice(item, { shop: "general", hubKind: "border" }), "판매가<매입가");
+  const arts = read("martial-arts.json").arts;
+  const liaison = teacherArtsForNpc(
+    { name: "서역 상회 행수", job: "merchant", role: "martial" }, arts,
+    { hubId: "border_market", hubKind: "border", hubFaction: "neutral",
+      npcFaction: "magyo" });
+  assert.ok(liaison.some((a: any) => a.faction === "magyo" && a.tier === "common"),
+    "연락책 마교 공통 무공 전수");
+  assert.ok(!liaison.some((a: any) => a.tier === "sect"), "대표 무공은 본거지·분타만");
+  const patrol = teacherArtsForNpc(
+    { name: "곤륜 순찰 제자", job: "patrol", role: "martial" }, arts,
+    { hubId: "border_market", hubKind: "border", hubFaction: "neutral",
+      npcFaction: "jeongpa" });
+  assert.ok(patrol.some((a: any) => a.faction === "jeongpa" && a.tier === "common"));
+  assert.ok(!patrol.some((a: any) => a.faction === "magyo"));
+  assert.ok(horseStockForHubKind("border").some((b) => b.id === "dayuan"),
+    "접경 역참 대완마 재고");
 });

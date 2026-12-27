@@ -164,6 +164,7 @@ const charMod = await import(`../src/game/characters.js${q}`);
 const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
 const hostilityMod = await import(`../src/game/hostility.js${q}`);
+const coreHostility = await import("../src/core/hostility.ts");
 const roadMod = await import(`../src/game/road-events.js${q}`);
 const behaviorMod = await import(`../src/game/behavior.js${q}`);
 const coreBehavior = await import("../src/core/behavior.ts");
@@ -206,6 +207,8 @@ const storyMod = await import(`../src/game/story.js${q}`);
 const coreStory = await import("../src/core/story.ts");
 const coreRoad = await import("../src/core/road-events.ts");
 const actionsMod = await import(`../src/game/actions.js${q}`);
+const playerSectMod = await import(`../src/game/player-sect.js${q}`);
+const corePlayerSect = await import("../src/core/player-sect.ts");
 
 let passed = 0;
 const check = (name, fn) => {
@@ -1876,7 +1879,7 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
   }
   const sects = sectsMod.sectDefs(), origins = sectsMod.originDefs();
   assert.equal(sects.length, 19, `문파·문하 ${sects.length}곳`);
-  assert.equal(origins.length, 23, `출신 ${origins.length}종 (legacy 4 포함)`);
+  assert.equal(origins.length, 24, `출신 ${origins.length}종 (legacy 4 포함)`);
   assert.deepEqual(
     sectsMod.originsForFaction(origins, "jeongpa").map((o) => o.id),
     coreSects.originsForFaction(origins, "jeongpa").map((o) => o.id));
@@ -3657,6 +3660,210 @@ check("표행 동승·역참 마차·NPC끼리 사건·소식·동향", () => {
   assert.deepEqual(S.worldNews, [], "구버전 소식 없음");
   S.roadEvents = []; S.ride = null;
   loadLocation("hangzhou", "travel");
+});
+
+
+check("문파 창설+거처/재산: 개파 신고→제자 모집→보관함/식사/시설→유지비 퇴거→세이브", () => {
+  // 코어/게임 패리티
+  const eligCtx = { hasSect: false, hasPlayerSect: false, gold: 1000,
+    standing: 20, credit: 30, name: "청운문", existingNames: ["화산파"],
+    faction: "jeongpa", residenceKind: "rent" };
+  assert.deepEqual(playerSectMod.foundingEligibility(eligCtx),
+    corePlayerSect.foundingEligibility(eligCtx), "창설 자격 패리티");
+  const probe = corePlayerSect.createPlayerSect({ name: "청운문",
+    faction: "jeongpa", residence: { kind: "rent", hubId: "hangzhou",
+      buildingSign: "민가", facility: "house", x: 0, z: 0,
+      worldX: null, worldZ: null },
+    gameMin: 0, standing: 20, credit: 30 });
+  assert.deepEqual(playerSectMod.settleUpkeep(probe, 1440 * 3),
+    corePlayerSect.settleUpkeep(probe, 1440 * 3), "유지비 정산 패리티");
+  assert.deepEqual(playerSectMod.sanitizePlayerSect(probe, { hubIds: ["hangzhou"] }),
+    corePlayerSect.sanitizePlayerSect(probe, { hubIds: ["hangzhou"] }),
+    "세이브 정리 패리티");
+  assert.equal(saveMod.validateGameSave({ ...saveMod.collectSaveData(),
+    playerSect: { name: 3 } }).ok, false, "깨진 playerSect 세이브 거부");
+  assert.equal(coreSave.validateGameSave({ ...saveMod.collectSaveData(),
+    playerSect: { name: 3 } }).ok, false, "코어 세이브 검증 패리티");
+
+  // 낭인으로 항주에서 개파 신고 (객잔 주인 메뉴 흐름)
+  const nangin = sectsMod.originDefs().find((o) => o.faction === "nangin");
+  sectsMod.applyOrigin(nangin.id);
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.wilderness = null; S.gameMin = 600;
+  S.player.gold = 1000; S.player.standing = 30; S.player.credit = 40;
+  const founding = playerSectMod.playerSectFoundingOptions(
+    { id: "innkeeper", name: "객잔 주인", job: "innkeeper" },
+    actionsMod.showMenu);
+  assert.equal(founding.length, 1, "개파 신고 메뉴");
+  founding[0].fn();
+  clickMenuOption("청운문");
+  clickMenuOption("정파 (무림맹");
+  clickMenuOption("건물 임대");
+  clickMenuOption("개파한다");
+  assert.equal(S.playerSect?.name, "청운문", "문파 창설");
+  assert.equal(S.faction, "jeongpa", "창설 진영이 플레이어 진영이 된다");
+  assert.equal(S.player.gold, 1000 - 110, "개파식+보증금 차감");
+  assert.equal(S.playerSect.residence.kind, "rent");
+  assert.ok(S.playerSect.residence.buildingSign, "기존 건물 임대 기록");
+  assert.match(sectsMod.affiliationLine(), /청운문 문주/, "소속 표시");
+  // 이미 문파가 있으면 창설 메뉴가 안 뜬다
+  assert.equal(playerSectMod.playerSectFoundingOptions(
+    { id: "innkeeper", name: "객잔 주인", job: "innkeeper" },
+    actionsMod.showMenu).length, 0);
+
+  // 제자 모집 (주민 NPC)
+  const recruit = { id: "harness_disciple", name: "항주 주민", role: "commoner",
+    job: "resident", disposition: 80, pos: S.player.pos };
+  const recruitOpts = playerSectMod.playerSectRecruitOptions(recruit);
+  assert.equal(recruitOpts.length, 1, "제자 모집 메뉴");
+  recruitOpts[0].fn();
+  assert.equal(S.playerSect.disciples.length, 1, "제자 모집");
+  assert.equal(playerSectMod.recruitNpc(
+    { id: "shopkeep", name: "약방 주인", role: "commoner", job: "pharmacist" }),
+    false, "생업 있는 자 모집 불가");
+
+  // 거처 상호작용: 보관함 맡기기 + 사문 식사 + 시설 확장
+  S.inventory = { dried_ration: 3 };
+  S.player.hp = 50;
+  S.player.pos.set(S.playerSect.residence.x, 0, S.playerSect.residence.z);
+  for (const n of S.npcs) n.pos.set(999, 0, 999); // NPC 메뉴가 먼저 열리지 않게
+  assert.equal(playerSectMod.atResidence(), true, "거처 판정");
+  tryInteract();
+  clickMenuOption("보관함 맡기기");
+  clickMenuOption("건량");
+  assert.equal(S.playerSect.storage.dried_ration, 3, "보관함 맡기기");
+  assert.equal(S.inventory.dried_ration || 0, 0);
+  tryInteract();
+  clickMenuOption("사문 식사");
+  assert.ok(S.player.hp > 50, "사문 식사 체력 회복");
+  assert.ok(S.player.satietyUntil > S.gameMin, "포만감");
+  S.playerSect.treasury = 500;
+  tryInteract();
+  clickMenuOption("시설 확장");
+  clickMenuOption("식당 1단계");
+  assert.equal(S.playerSect.facilities.kitchen, 2, "시설 확장");
+  assert.equal(S.playerSect.treasury, 500 - 160, "시설 비용은 문파 자금에서");
+
+  // 의뢰 완료 공헌·평판
+  const contrib0 = S.playerSect.contribution;
+  const gainText = playerSectMod.playerSectQuestText(
+    { scope: "field", originHubId: "hangzhou", reward: { standing: 10 } });
+  assert.match(gainText, /청운문 공헌/);
+  assert.ok(S.playerSect.contribution > contrib0, "문파 공헌 상승");
+
+  // 유지비 연체 3일 → 임대 거처에서 쫓겨나 야외 거처로
+  S.playerSect.treasury = 0;
+  S.playerSect.lastUpkeepGameMin = S.gameMin - 1440 * 3;
+  playerSectMod.updatePlayerSect();
+  assert.equal(S.playerSect.residence.kind, "wild", "연체 퇴거");
+  assert.equal(S.playerSect.residence.buildingSign, null);
+
+  // 세이브 왕복 + 구버전(없음) 호환
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.playerSect.name, "청운문", "문파 세이브");
+  assert.equal(saved.playerSect.disciples.length, 1, "제자 세이브");
+  assert.equal(saved.playerSect.storage.dried_ration, 3, "보관함 세이브");
+  saveMod.applySaveData(saved);
+  assert.equal(S.playerSect?.name, "청운문", "이어하기 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  delete oldSave.playerSect;
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 통과");
+  saveMod.applySaveData(oldSave);
+  assert.equal(S.playerSect, null, "구버전은 자기 문파 없음");
+  loadLocation("hangzhou", "travel");
+});
+
+
+check("마교 접경 거점: 혈운관 전초·황사진 시장 로딩·진영 반응·분타·의뢰·세이브", () => {
+  // 코어/게임 경계 단계 패리티 (접경 행렬 전체)
+  for (const pf of ["magyo", "jeongpa", "sapa", "nangin"])
+    for (const [hf, kind] of [["magyo", "border"], ["neutral", "border"]])
+      for (const disguised of [false, true])
+        for (const standing of [-70, -20, 30])
+          for (const credit of [5, 40]) {
+            const input = { playerFaction: pf, hubFaction: hf, hubKind: kind,
+              standing, credit, disguised, sectGrudge: 0, alliedGrudge: 0,
+              knownCriminal: false };
+            assert.equal(hostilityMod.baseAlertStage(input),
+              coreHostility.baseAlertStage(input),
+              `접경 경계 패리티 ${pf}/${hf}/위장${disguised}/${standing}/${credit}`);
+          }
+  assert.equal(hostilityMod.isBorderHub("border"), coreHostility.isBorderHub("border"));
+  assert.deepEqual(hostilityMod.witnessedCrimeReaction("KILLING", "border", true),
+    coreHostility.witnessedCrimeReaction("KILLING", "border", true));
+
+  // 접경 교도 출신으로 혈운관 시작: 분타 혜택이 본거지처럼 통한다
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  const origin = sectsMod.applyOrigin("origin_magyo_border");
+  assert.ok(origin && origin.hubId === "magyo_outpost", "접경 교도 출신");
+  S.gameMin = 10 * 60; S.sectGrudges = {}; S.factionGrudges = {};
+  loadLocation("magyo_outpost", "start");
+  S.started = true; S.player.armed = true; S.player.downed = false;
+  assert.equal(S.locationId, "magyo_outpost");
+  assert.ok(S.npcs.length >= 20, `혈운관 NPC ${S.npcs.length}명`);
+  assert.ok(S.npcs.some((n) => /혈운관 대장/.test(n.name)), "분타 대장 상주");
+  assert.ok(S.npcs.some((n) => /접경 정보상/.test(n.name)), "정보상 상주");
+  assert.ok(S.openBuildings.length >= 8, `혈운관 열린 건물 ${S.openBuildings.length}`);
+  assert.equal(sectsMod.sectHere()?.id, "magyo", "혈운관은 천마신교 분타");
+  assert.equal(sectsMod.isMemberHere(), true, "분타에서도 사문 일원");
+  assert.ok(sectsMod.perksHere(), "분타 사문 혜택");
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "교도는 분타에서 평온");
+  // 접경 의뢰 후보가 실제로 뜬다 (시점 구간을 돌려 확인)
+  const templatesHere = new Set();
+  for (let period = 0; period < 40; period++)
+    for (const q of quests.questDefsHere(period * 360 + 540))
+      templatesHere.add(q.templateId);
+  assert.ok(templatesHere.has("border_magyo_order") ||
+    templatesHere.has("border_caravan"),
+    `혈운관 접경 의뢰 후보: ${[...templatesHere].join(",")}`);
+
+  // 황사진 시장: 마교인은 사냥당하지 않고 경계 감시만 받는다
+  loadLocation("border_market", "travel");
+  assert.ok(S.npcs.length >= 20, `황사진 NPC ${S.npcs.length}명`);
+  assert.ok(S.npcs.some((n) => /곤륜 순찰/.test(n.name)), "곤륜 순찰 상주");
+  assert.ok(S.npcs.some((n) => /서역 상회 행수/.test(n.name)), "마교 연락책 상주");
+  assert.equal(sectsMod.sectHere(), null, "황사진은 분타가 아니다");
+  for (let i = 0; i < 30; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 1, "마교인은 시장에서 경계 감시 (즉시 적대 아님)");
+  assert.ok(S.npcs.every((n) => !(n.hostileT > 0)), "시장에서 먼저 공격받지 않는다");
+  // 연락책은 마교 공통 무공을 전수한다
+  const liaison = S.npcs.find((n) => /서역 상회 행수/.test(n.name));
+  assert.ok(martialMod.teacherArtsHere(liaison)
+    .some((a) => a.faction === "magyo" && a.tier === "common"), "연락책 전수");
+
+  // 정파인은 혈운관에서 경고부터 (본산처럼 즉시 적대 아님)
+  S.faction = "jeongpa"; S.player.standing = 30; S.player.disguised = false;
+  loadLocation("magyo_outpost", "travel");
+  for (let i = 0; i < 10; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 2, "정파인은 전초에서 경고 단계");
+  // 사파는 신용이 있으면 양쪽 다 거래할 수 있다 (평온)
+  S.faction = "sapa"; S.player.credit = 40;
+  loadLocation("magyo_outpost", "travel");
+  for (let i = 0; i < 10; i++) step(1 / 30);
+  assert.equal(S.sectAlert.stage, 0, "신용 있는 사파는 전초 평온");
+
+  // 접경 거점 세이브/이어하기 + 구세이브(접경 없음) 호환
+  S.faction = "magyo"; S.player.standing = -15;
+  loadLocation("border_market", "travel");
+  const store = new Map();
+  const fakeStorage = { getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  assert.equal(saveMod.saveGame(fakeStorage), true);
+  const saved = saveMod.loadSaveData(fakeStorage);
+  assert.equal(saved.locationId, "border_market", "접경 위치 세이브");
+  saveMod.applySaveData(saved);
+  assert.equal(S.locationId, "border_market", "접경 이어하기 복원");
+  const oldSave = saveMod.loadSaveData(fakeStorage);
+  oldSave.locationId = "magyo_hq"; // 접경 없던 시절 위치도 그대로 열린다
+  assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구세이브 통과");
+  loadLocation("hangzhou", "travel");
+  S.faction = "nangin";
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
