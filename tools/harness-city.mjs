@@ -165,6 +165,8 @@ const { buildHubPreview, enterWilderness, surroundInfo, updateWildChunks, hashRa
 const { locationById, questHubMarks } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 const sceneMod = await import(`../src/game/scene.js${q}`);
+const waterMod = await import(`../src/game/water.js${q}`);
+const landformMod = await import(`../src/game/landforms.js${q}`);
 const charMod = await import(`../src/game/characters.js${q}`);
 const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
@@ -224,6 +226,8 @@ const npcMenusMod = await import(`../src/game/npc-menus.js${q}`);
 const coreNpcMenus = await import("../src/core/npc-menus.ts");
 const indoorMod = await import(`../src/game/indoor.js${q}`);
 const coreIndoor = await import("../src/core/indoor.ts");
+const levyMod = await import(`../src/game/levy.js${q}`);
+const coreLevy = await import("../src/core/levy.ts");
 
 let passed = 0;
 const check = (name, fn) => {
@@ -557,6 +561,33 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
     `petals=${petalPoints.geometry.drawRange.count}`);
 });
 
+check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절차 산 설선/산록·구름 유니폼", () => {
+  const wm = waterMod.waterMat(0x3e6a8a);
+  const scale0 = wm.normalScale.x;
+  waterMod.updateWater(0.5, { night: 0.7, rain: 0.5, skyColor: new THREE.Color(0x446688) });
+  const ws = waterMod.waterState();
+  assert.ok(wm.isMeshPhongMaterial && wm.normalMap?.isDataTexture, "물 노멀맵 재질");
+  assert.ok(wm.userData.sharedMat, "공용 물 재질 표시");
+  assert.ok(ws.time > 0 && (ws.offset[0] !== 0 || ws.offset[1] !== 0), "물결 오프셋 진행");
+  assert.ok(wm.normalScale.x > scale0, "비 올 때 물결 노멀 강화");
+  const plane = new THREE.PlaneGeometry(14, 28);
+  const uv = plane.attributes.uv;
+  const u0 = uv.getX(1), v0 = uv.getY(1);
+  waterMod.scaleWaterUV(plane, 14, 28);
+  assert.ok(Math.abs(uv.getX(1) - u0 * 14 / waterMod.WATER_TILE_METERS) < 1e-6, "물 UV 가로 타일");
+  assert.ok(Math.abs(uv.getY(1) - v0 * 28 / waterMod.WATER_TILE_METERS) < 1e-6, "물 UV 세로 타일");
+  const peak = landformMod.mountainPeak({ x: 1, z: 2, size: 5, snow: true, skirtColor: 0x6f9a52 });
+  const meshes = peak.children.filter((c) => c.isMesh);
+  assert.ok(meshes.length >= 4, `산 구성 메시 ${meshes.length}`);
+  assert.ok(meshes.some((m) => m.geometry.userData.shared), "산 지오메트리 공유 캐시");
+  assert.ok(meshes.some((m) => m.geometry.attributes.color), "산 면 명암 버텍스 컬러");
+  const st = landformMod.landformStats();
+  assert.ok(st.variants > 0 && st.rockTriangles > 0 && st.snowTriangles > 0, "산 변형 통계");
+  assert.ok(sceneMod.skyUniforms.cloudCover.value > 0 && sceneMod.skyUniforms.cloudColor.value, "구름 유니폼");
+  console.log(`    waterMats=${ws.materials} offsets=${ws.offset.map((v) => v.toFixed(2)).join(",")} ` +
+    `peaks=${st.variants} rockTris=${st.rockTriangles} snowTris=${st.snowTriangles}`);
+});
+
 check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세", () => {
   const person = charMod.makePerson(0x4a6a8a, 0x2a3a5a, sceneMod.scene);
   let maxLeg = 0, maxArm = 0;
@@ -577,6 +608,10 @@ check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세
   charMod.animatePerson(person, 1 / 30, {});
   charMod.animatePerson(person, 1 / 30, { swinging: true, attack: 0.2 });
   assert.notEqual(person.anim.combo, first, "연속 공격은 다른 베기");
+  for (let i = 0; i < 300; i++) charMod.animatePerson(person, 1 / 30, { idle: true });
+  assert.ok(person.idle, "가만히 선 NPC는 대기 동작");
+  person.group.position.z += 1; charMod.animatePerson(person, 1 / 30, { idle: true });
+  assert.equal(person.idle.kind, null, "걸으면 대기 동작 해제");
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { meditating: true });
   assert.ok(Math.abs(person.legL.rotation.x) > 1.2, `운기 가부좌 ${person.legL.rotation.x.toFixed(2)}`);
   for (let i = 0; i < 30; i++) charMod.animatePerson(person, 1 / 30, { airborne: true, speed: 8 });
@@ -5338,6 +5373,64 @@ check("실내 활동: 탁자 앉아 식사·침상 취침·주루 손님 자리"
   loadLocation("hangzhou", "travel");
 });
 
+
+check("징수·세외 객원 무공: 통행 패·흥정·빙공/고독 전수·세이브", () => {
+  const def = levyMod.levyByHub("nokrim");
+  const probeCtx = { faction: "jeongpa", sectId: null, credit: 60,
+    standing: 40, gold: 500, sectGrudge: 0, gameMin: 10000,
+    record: levyMod.emptyLevyRecord() };
+  assert.deepEqual(levyMod.levyQuote(def, probeCtx),
+    coreLevy.levyQuote(coreLevy.levyByHub("nokrim"), probeCtx));
+  assert.deepEqual(levyMod.levyNegotiation(def, probeCtx),
+    coreLevy.levyNegotiation(coreLevy.levyByHub("nokrim"), probeCtx));
+
+  loadLocation("nokrim", "travel");
+  S.faction = "jeongpa"; S.wilderness = null; S.duel = null; S.revenge = null;
+  S.gameMin = 5 * 1440 + 12 * 60;
+  S.player.gold = 500; S.player.credit = 60; S.player.standing = 40;
+  S.player.downed = false; S.horse.mounted = false;
+  S.levies = {}; S.sectVisits = {}; S.sectGrudges = {}; S.factionGrudges = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  talkTo("nokrim_toll", "통행료 흥정하기");
+  assert.ok(S.levies.nokrim.quoteGold > 0, "흥정값 확정");
+  const goldBefore = S.player.gold, creditBefore = S.player.credit;
+  talkTo("nokrim_toll", "산길 통행 패");
+  assert.ok(S.player.gold < goldBefore, "통행료 납부");
+  assert.equal(S.player.credit, creditBefore + 1, "납부 신용 +1");
+  assert.ok(S.levies.nokrim.paidUntilGameMin > S.gameMin, "통행 패 기록");
+  assert.ok(S.sectVisits.nokrim.expiresAtGameMin > S.gameMin, "외곽 출입 허락 연동");
+  const saved = saveMod.collectSaveData();
+  assert.deepEqual(saved.levies, S.levies, "징수 기록 세이브 포함");
+  assert.equal(saveMod.validateGameSave(saved).ok, true);
+  assert.equal(coreSave.validateGameSave(saved).ok, true);
+
+  // 빙공: 허락받은 손님으로 마당 스승에게 객원 전수
+  loadLocation("bukhae", "travel");
+  S.player.gold = 1000; S.player.credit = 80;
+  S.martial = { learned: {}, focus: null, teacherCd: {}, permissions: [] };
+  S.sectVisits = { bukhae: sectAccessMod.makePermit("bukhae", "teaching", S.gameMin) };
+  talkTo("bukhae_host", "무공 전수 청하기");
+  clickMenuOption("한빙심법 전수 허락 청하기");
+  assert.ok(S.martial.permissions.includes("bukhae_hanbing_qigong"));
+  talkTo("bukhae_host", "무공 전수 청하기");
+  clickMenuOption("한빙심법 전수받기");
+  assert.ok(S.martial.learned.bukhae_hanbing_qigong, "빙공 습득");
+  assert.equal(S.martial.learned.bukhae_hanbing_qigong.permission, true);
+
+  // 고독: 같은 객원 경로, 독공 흔적이 남는다
+  loadLocation("nanman", "travel");
+  S.player.gold = 1000; S.player.credit = 80;
+  S.sectVisits = { nanman: sectAccessMod.makePermit("nanman", "teaching", S.gameMin) };
+  talkTo("nanman_poisoner", "무공 전수 청하기");
+  clickMenuOption("고독길들이기 전수 허락 청하기");
+  talkTo("nanman_poisoner", "무공 전수 청하기");
+  clickMenuOption("고독길들이기 전수받기");
+  assert.ok(S.martial.learned.nanman_godok_intro, "고독 습득");
+  assert.ok(S.martial.learned.nanman_godok_intro.tabooTrace > 0, "독공 흔적");
+  S.faction = "nangin"; S.player.credit = 20;
+  loadLocation("hangzhou", "travel");
+});
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
   loadLocation("hangzhou", "travel");
