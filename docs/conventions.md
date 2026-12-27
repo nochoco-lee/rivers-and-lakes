@@ -153,6 +153,11 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `horse.js` 말 소유·육성 (규칙은 코어 `src/core/horse.ts` 미러,
     설계 `docs/horse-ownership.md`. 말 메시 위치 판정만 하고 모델은
     characters.js 기존 것을 main.js가 재사용한다)
+  - `wildlife.js` 야외 산짐승 사냥 (규칙은 코어 `src/core/wildlife.ts`
+    미러, 설계 `docs/wildlife-hunting.md`. 짐승 메시는 scene 헬퍼
+    단순 도형으로 세우고 그래픽 파일은 건드리지 않는다)
+  - `npc-menus.js` NPC 상호작용 메뉴 게이트 표 (규칙은 코어
+    `src/core/npc-menus.ts` 미러, 설계 `docs/npc-menus.md`)
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
   - 모듈 간 공유는 명시적 import/export로만 한다. 전역 변수 새로 만들지 않는다.
@@ -183,6 +188,11 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   비급 아이템(`manual_*`)은 items.json에 있고 무공의 `manualItem`과
   서로를 가리킨다. 문파 대표 무공의 `sect`는 문파 id다 (당가처럼
   본거지 거점 id와 다를 수 있다).
+  문파 무공은 전 진영 `teacherNpcId/teacherName` 지정 스승 한 명만
+  전수하고, 해금 축은 진영별로 둔다(정파 `requiredContribution`,
+  사파 `requiredCredit`+상승 `teachItemId` 대가, 마교 공헌+
+  `requiredMagyoRank`). 사파 고수 본인 NPC는 코어
+  `SAPA_MASTER_TEACHERS` 표로 게임이 스폰한다.
 - 문파·출신 정의는 `data/sects.json`에 둔다. 고치면
   `node tools/embed-sects.mjs`로 내장 폴백을 동기화한다. 입문 자격·
   공헌·지위·이탈 규칙은 코어 `src/core/sects.ts`와 게임 미러를 함께

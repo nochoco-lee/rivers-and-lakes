@@ -47,6 +47,8 @@ export interface HubElement {
   // ramp 전용
   axis?: "x" | "z"; h0?: number; h1?: number;
   surface?: "path" | "rough" | "slope"; // 산길|거친 비탈|완충 비탈 (terrain.ts)
+  // terrace 전용
+  topColor?: number;       // 윗면 색 (기본 녹색. 마교 본산처럼 어두운 산은 따로 지정)
   // arena 전용
   ring?: boolean;
   // peak 전용

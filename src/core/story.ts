@@ -45,7 +45,7 @@ export const STORY_CHARACTERS: StoryCharacter[] = [
     arc: "그날 표행에서 혼자 살아남아 빚더미에 앉았다. 패를 암시장에 팔아 빚을 갚고 동생을 빼내려 한다. 진실을 아는 유일한 생존자." },
   { id: "jeok", npcId: "story_jeok_socheon", name: "적소천",
     title: "천마신교 잠입자 · 서열에서 밀려난 자", faction: "magyo",
-    homeHubId: "kaifeng", spot: [56, 20], color: 0x5a2432, role: "sapa",
+    homeHubId: "kaifeng", spot: [80, -30], color: 0x5a2432, role: "sapa",
     line: "맹주령 하나면 정파는 서로를 의심하지. 그 틈이 내 서열을 되돌릴 길이다.",
     arc: "하극상에 져 서열을 잃고 중원에 잠입했다. 청운패를 교에 바쳐 서열을 회복하려 하며, 정파 내분을 노린다." },
 ];
@@ -61,7 +61,7 @@ export const STORY_STAGES = [
   { id: "meet_gu", hubId: "luoyang", hubName: "낙양",
     objective: "낙양 개방 골목에서 구무진에게 패의 행방을 산다" },
   { id: "meet_jeok", hubId: "kaifeng", hubName: "개봉",
-    objective: "개봉 홍등가에서 적소천의 제안을 듣는다" },
+    objective: "개봉 홍등가 흑련기루 앞에서 적소천의 제안을 듣는다" },
   { id: "choose_side", hubId: "kaifeng", hubName: "개봉",
     objective: "개봉에서 누구와 함께 패를 되찾을지 고른다" },
   { id: "recover", hubId: "kaifeng", hubName: "개봉",
@@ -435,7 +435,7 @@ export function storyCharsAtHub(state: StoryState, hubId: string): StoryCharacte
 
 /** 개봉 집결 자리 (단계 3~5). 홈 자리와 겹치지 않게 흩어 놓는다. */
 export const STORY_KAIFENG_SPOTS: Record<StoryCharId, [number, number]> = {
-  seol: [8, 88], gu: [-8, 88], jeok: [56, 20],
+  seol: [80, -23], gu: [80, -37], jeok: [80, -30],
 };
 export function storySpotFor(state: StoryState, char: StoryCharacter,
     hubId: string): [number, number] {
@@ -515,7 +515,7 @@ export function guInfoChoice(state: StoryState, choice: GuInfoChoice,
   if (state.stage !== 1) return fail(state, "구무진과 거래할 단계가 아니다");
   const next = clone(state);
   next.choices.guInfo = choice;
-  const reveal = "구무진: “패는 개봉 암시장 경매에 오르오. 천마신교 잠입자 적소천도 노리고 있지. 홍등가에서 만나 보시오.”";
+  const reveal = "구무진: “패는 개봉 암시장 경매에 오르오. 천마신교 잠입자 적소천도 노리고 있지. 홍등가 흑련기루 앞에서 만나 보시오.”";
   switch (choice) {
     case "pay":
       if (ctx.gold < GU_INFO_PRICE)
