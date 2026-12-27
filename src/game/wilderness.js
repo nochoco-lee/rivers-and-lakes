@@ -1,21 +1,21 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612271250";
-import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271250";
-import { M, S, checkTitleChange } from "./state.js?v=202612271250";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271250";
-import { texturedMat } from "./textures.js?v=202612271250";
-import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271250";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271250";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271250";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271250";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271250";
-import { toast, updateHud } from "./ui.js?v=202612271250";
-import { addLedger } from "./systems.js?v=202612271250";
-import { showMenu } from "./actions.js?v=202612271250";
-import { spawnQuestEntities } from "./quests.js?v=202612271250";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271250";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271250";
+import { clampStanding } from "./rules.js?v=202612271314";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612271314";
+import { M, S, checkTitleChange } from "./state.js?v=202612271314";
+import { addGroundPatch, box, cyl, label, mat, scene, waterMat } from "./scene.js?v=202612271314";
+import { texturedMat } from "./textures.js?v=202612271314";
+import { addCollider, colliders, platforms, ramps, clearTerrain } from "./physics.js?v=202612271314";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612271314";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612271314";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612271314";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612271314";
+import { toast, updateHud } from "./ui.js?v=202612271314";
+import { addLedger } from "./systems.js?v=202612271314";
+import { showMenu } from "./actions.js?v=202612271314";
+import { spawnQuestEntities } from "./quests.js?v=202612271314";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612271314";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271314";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -509,6 +509,33 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   S.collectibles = []; // 거점 수집물은 청크와 함께 사라진다
   spawnQuestEntities(true); // 야외 퀘스트 대상(도적·수집물·조사 지점) 배치
   updateHud();
+}
+export function restoreWilderness(saved) { // 세이브 이어하기: 야외 한복판에서 그대로 재개
+  if (!saved) return false;
+  const p = S.player;
+  if (M.chunkGroup) disposeChunk(M.chunkGroup);
+  disposeSurroundings();
+  clearTerrain();
+  S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
+  S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
+  M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
+  S.wilderness = { originId: saved.originId ?? S.locationId,
+    worldX: saved.worldX, worldZ: saved.worldZ,
+    worldX0: saved.worldX0, worldZ0: saved.worldZ0,
+    // 막 재개했을 때 출발 거점 즉시 재입장 방지 (enterWilderness와 같은 가드)
+    travelMeters: Math.max(25, saved.travelMeters || 0),
+    eventAtMeters: saved.eventAtMeters || 300, eventWaiting: false };
+  p.vy = 0; p.meditating = false;
+  S.bounds = { minX: -1e9, maxX: 1e9, minZ: -1e9, maxZ: 1e9 };
+  M.compassLastAt = -1e9;
+  updateWildChunks();
+  updateHubPreviews();
+  setWildernessFog(terrainAtWorld(saved.worldX, saved.worldZ).terrain);
+  if (S.revenge && S.revenge.state === "fighting") spawnBrother();
+  S.collectibles = [];
+  spawnQuestEntities(true);
+  updateHud();
+  return true;
 }
 export function arriveWilderness(id) { // 거점에 닿음 → 거점 씬 로드 (접근 위치·방향 그대로 이어진다)
   detachAllRoadEventMeshes(); // 표행 등은 상태만 남아 추상으로 계속 간다

@@ -111,6 +111,8 @@ const hostilityMod = await import(`../src/game/hostility.js${q}`);
 const roadMod = await import(`../src/game/road-events.js${q}`);
 const behaviorMod = await import(`../src/game/behavior.js${q}`);
 const coreBehavior = await import("../src/core/behavior.ts");
+const saveMod = await import(`../src/game/save.js${q}`);
+const coreSave = await import("../src/core/save.ts");
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -832,6 +834,52 @@ check("NPC 행동: 코어/게임 결정 패리티 + 녹림은 상대가 약하�
     `강한 상대 앞에서는 도망 state=${ev.state} behavior=${ev.behaviorAction}`);
   S.player.hp = hp0;
   S.roadEvents = S.roadEvents.filter((e) => e !== ev);
+});
+
+check("세이브/이어하기: 자동 저장 왕복으로 세계가 세션을 넘어 기억된다", () => {
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.faction = "nangin";
+  S.player.gold = 777; S.player.standing = 42; S.player.credit = 33;
+  S.player.pos.set(3, 0, 18);
+  S.gameMin = 1440 + 600; // 2일차 10:00
+  S.ledger = [{ subject: "innkeeper", target: "player", kind: "gratitude",
+    amount: 20, reason: "하네스", settled: false }];
+  S.sectGrudges = { huashan: 55 };
+  assert.equal(saveMod.saveGame(fakeStorage), true, "저장 성공");
+  const data = saveMod.loadSaveData(fakeStorage);
+  assert.ok(data, "세이브 읽기");
+  // 코어/게임 검증 패리티
+  assert.deepEqual(saveMod.validateGameSave(data), coreSave.validateGameSave(data));
+  assert.deepEqual(saveMod.saveSummary(data), coreSave.saveSummary(data));
+  assert.equal(saveMod.saveSummary(data).day, 2);
+  // 상태를 흐트러뜨린 뒤 적용하면 저장 시점으로 돌아온다
+  S.player.gold = 0; S.player.standing = -90; S.ledger = []; S.sectGrudges = {};
+  S.gameMin = 540;
+  const at = saveMod.applySaveData(data);
+  assert.equal(at.locationId, "hangzhou");
+  assert.equal(at.wilderness, null);
+  assert.equal(S.player.gold, 777);
+  assert.equal(S.player.standing, 42);
+  assert.equal(S.ledger.length, 1);
+  assert.equal(S.sectGrudges.huashan, 55);
+  assert.equal(S.gameMin, 1440 + 600);
+  assert.ok(Math.abs(S.player.pos.x - 3) < 1e-9);
+  // 깨진 세이브는 읽지 않는다 (조용히 시작하지 않음)
+  store.set(saveMod.SAVE_KEY, JSON.stringify({ schemaVersion: 99 }));
+  assert.equal(saveMod.loadSaveData(fakeStorage), null);
+  store.set(saveMod.SAVE_KEY, "not json");
+  assert.equal(saveMod.loadSaveData(fakeStorage), null);
+  // 삭제하면 세이브 없음
+  saveMod.saveGame(fakeStorage);
+  assert.ok(saveMod.loadSaveData(fakeStorage));
+  saveMod.deleteSave(fakeStorage);
+  assert.equal(saveMod.loadSaveData(fakeStorage), null);
 });
 
 { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.

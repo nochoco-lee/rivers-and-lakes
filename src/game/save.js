@@ -1,0 +1,201 @@
+// save.js — 세이브/이어하기 (자동 저장 + 수동 저장)
+// 설계: docs/spec-review.md 1차 검토 상위 개선안 "지속성".
+// 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
+// 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
+// 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
+import { S } from "./state.js?v=202612271314";
+
+export const SAVE_KEY = "ganghohaeng-save-v1";
+export const SAVE_SCHEMA_VERSION = 1;
+const FACTIONS = ["jeongpa", "sapa", "magyo", "nangin"];
+const isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+
+/** 코어 validateGameSave 미러. */
+export function validateGameSave(data) {
+  const errors = [];
+  if (!isObj(data)) return { ok: false, errors: ["세이브가 객체가 아니다"] };
+  if (data.schemaVersion !== SAVE_SCHEMA_VERSION)
+    errors.push(`지원하지 않는 schemaVersion: ${String(data.schemaVersion)}`);
+  if (!FACTIONS.includes(data.faction)) errors.push(`알 수 없는 소속: ${String(data.faction)}`);
+  if (typeof data.locationId !== "string" || !data.locationId) errors.push("locationId 없음");
+  for (const k of ["savedAtGameMin", "gameMin", "timeScale", "debt", "questSeed",
+    "roadEventSeq", "eventSeq"])
+    if (!isNum(data[k])) errors.push(`${k}가 숫자가 아니다`);
+  const p = data.player;
+  if (!isObj(p)) errors.push("player 없음");
+  else {
+    if (!isObj(p.pos) || !isNum(p.pos.x) || !isNum(p.pos.y) || !isNum(p.pos.z))
+      errors.push("player.pos 좌표가 숫자가 아니다");
+    for (const k of ["yaw", "hp", "maxHp", "energy", "gold", "standing", "credit",
+      "heat", "accusationCount", "injuryT", "satietyUntil", "drunkUntil"])
+      if (!isNum(p[k])) errors.push(`player.${k}가 숫자가 아니다`);
+    if (typeof p.disguised !== "boolean") errors.push("player.disguised가 불리언이 아니다");
+  }
+  if (data.wilderness !== null && data.wilderness !== undefined) {
+    const w = data.wilderness;
+    if (!isObj(w)) errors.push("wilderness가 객체가 아니다");
+    else for (const k of ["worldX", "worldZ", "worldX0", "worldZ0",
+      "travelMeters", "eventAtMeters"])
+      if (!isNum(w[k])) errors.push(`wilderness.${k}가 숫자가 아니다`);
+  }
+  if (!isObj(data.horse) || typeof data.horse.rented !== "boolean" ||
+      typeof data.horse.mounted !== "boolean")
+    errors.push("horse 상태가 올바르지 않다");
+  for (const k of ["ledger", "traces", "visited", "roadEvents"])
+    if (!Array.isArray(data[k])) errors.push(`${k}가 배열이 아니다`);
+  for (const k of ["quests", "cityQuests", "questCooldowns", "npcPersist",
+    "sectGrudges", "factionGrudges"])
+    if (!isObj(data[k])) errors.push(`${k}가 객체가 아니다`);
+  return { ok: errors.length === 0, errors };
+}
+
+const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
+
+/** 현재 상태에서 직렬화 가능한 세이브 데이터를 모은다 (메시 참조 제거). */
+export function collectSaveData() {
+  const p = S.player;
+  // 현재 거점 NPC의 기억·관계·생사를 npcPersist에 먼저 합친다
+  // (hub-chunk saveChunkState와 같은 규칙 — 거점 전환 없이 저장해도 유지되게).
+  const npcPersist = clone(S.npcPersist) || {};
+  for (const n of S.npcs)
+    npcPersist[n.id] = { memories: [...n.memories], disposition: n.disposition,
+      hp: n.hp, dead: n.dead };
+  let innPersist = clone(S.innPersist);
+  if (S.locationId === "inn_village" && !S.wilderness)
+    innPersist = {
+      tablesBroken: S.tables.map((t) => t.broken),
+      chestLooted: !!(S.chest && S.chest.looted),
+      banditEvent: S.banditEvent ? clone(S.banditEvent) : null,
+      heroState: S.hero ? S.hero.state : "patrol",
+    };
+  return {
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    savedAtGameMin: S.gameMin,
+    faction: S.faction,
+    locationId: S.locationId,
+    gameMin: S.gameMin,
+    timeScale: S.timeScale,
+    debt: S.debt,
+    player: {
+      pos: { x: p.pos.x, y: p.pos.y, z: p.pos.z },
+      yaw: p.yaw,
+      // 행동불능 상태로 저장했으면 깨어난 상태로 이어진다 (죽음은 대가지 삭제가 아니다)
+      hp: Math.max(10, p.hp), maxHp: p.maxHp, energy: p.energy,
+      gold: p.gold, standing: p.standing, credit: p.credit, heat: p.heat,
+      disguised: p.disguised, accusationCount: p.accusationCount,
+      injuryT: p.injuryT, satietyUntil: p.satietyUntil, drunkUntil: p.drunkUntil,
+    },
+    wilderness: S.wilderness ? {
+      originId: S.wilderness.originId ?? null,
+      worldX: S.wilderness.worldX, worldZ: S.wilderness.worldZ,
+      worldX0: S.wilderness.worldX0, worldZ0: S.wilderness.worldZ0,
+      travelMeters: S.wilderness.travelMeters,
+      eventAtMeters: S.wilderness.eventAtMeters,
+    } : null,
+    horse: { rented: S.horse.rented, mounted: S.horse.mounted },
+    ledger: clone(S.ledger),
+    traces: S.traces.filter((t) => !t.resolved).map((t) => {
+      const { marker, lb, ...rest } = t; return clone(rest);
+    }),
+    accusation: clone(S.accusation),
+    revenge: clone(S.revenge),
+    quests: clone(S.quests),
+    cityQuests: clone(S.cityQuests),
+    questCooldowns: clone(S.questCooldowns),
+    questSeed: S.questSeed,
+    visited: [...S.visited],
+    npcPersist,
+    innPersist,
+    roadEvents: S.roadEvents.filter((e) => !e.resolved).map((e) => {
+      const { _npcs, _group, ...rest } = e; return clone(rest);
+    }),
+    roadEventSeq: S.roadEventSeq,
+    eventSeq: S.eventSeq,
+    sectGrudges: clone(S.sectGrudges),
+    factionGrudges: clone(S.factionGrudges),
+  };
+}
+
+/** 세이브 데이터를 S에 적용한다. 씬 로드는 호출자(main)가 한다.
+ *  반환: { locationId, wilderness, playerPos } — 어디서 이어지는지. */
+export function applySaveData(data) {
+  const v = validateGameSave(data);
+  if (!v.ok) throw new Error(`세이브를 읽을 수 없다: ${v.errors.join(", ")}`);
+  const p = S.player;
+  S.faction = data.faction;
+  S.gameMin = data.gameMin;
+  S.timeScale = data.timeScale;
+  S.debt = data.debt;
+  p.pos.set(data.player.pos.x, data.player.pos.y, data.player.pos.z);
+  p.yaw = data.player.yaw;
+  p.hp = data.player.hp; p.maxHp = data.player.maxHp; p.energy = data.player.energy;
+  p.gold = data.player.gold; p.standing = data.player.standing;
+  p.credit = data.player.credit; p.heat = data.player.heat;
+  p.disguised = data.player.disguised;
+  p.accusationCount = data.player.accusationCount;
+  p.injuryT = data.player.injuryT;
+  p.satietyUntil = data.player.satietyUntil;
+  p.drunkUntil = data.player.drunkUntil;
+  p.vy = 0; p.downed = false; p.downT = 0; p.meditating = false;
+  p.dashT = 0; p.dashCooldownT = 0; p.attackCd = 0; p.swingT = 0; p.hurtT = 0;
+  S.horse = { rented: data.horse.rented, mounted: data.horse.mounted };
+  S.ledger = clone(data.ledger);
+  S.traces = clone(data.traces).map((t) => ({ ...t, marker: null, lb: null }));
+  S.accusation = clone(data.accusation);
+  S.revenge = clone(data.revenge);
+  S.quests = clone(data.quests);
+  S.cityQuests = clone(data.cityQuests);
+  S.questCooldowns = clone(data.questCooldowns);
+  S.questSeed = data.questSeed;
+  S.visited = [...data.visited];
+  S.npcPersist = clone(data.npcPersist);
+  S.innPersist = clone(data.innPersist);
+  S.roadEvents = clone(data.roadEvents).map((e) => ({ ...e, _npcs: null, _group: null }));
+  S.roadEventSeq = data.roadEventSeq;
+  S.eventSeq = data.eventSeq;
+  S.sectGrudges = clone(data.sectGrudges);
+  S.factionGrudges = clone(data.factionGrudges);
+  S.duel = null;
+  S.locationId = data.locationId;
+  return {
+    locationId: data.locationId,
+    wilderness: data.wilderness ? { ...data.wilderness } : null,
+    playerPos: { ...data.player.pos },
+  };
+}
+
+function defaultStorage() {
+  try { return globalThis.localStorage || null; } catch { return null; }
+}
+
+/** 저장. 성공하면 true. 저장소가 없거나 꽉 차면 false (게임은 계속된다). */
+export function saveGame(storage = defaultStorage()) {
+  if (!storage || !S.started) return false;
+  try {
+    storage.setItem(SAVE_KEY, JSON.stringify(collectSaveData()));
+    return true;
+  } catch { return false; }
+}
+
+/** 저장된 세이브 읽기. 없거나 깨졌으면 null (깨진 세이브로 시작하지 않는다). */
+export function loadSaveData(storage = defaultStorage()) {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return validateGameSave(data).ok ? data : null;
+  } catch { return null; }
+}
+
+export function deleteSave(storage = defaultStorage()) {
+  if (!storage) return false;
+  try { storage.removeItem(SAVE_KEY); return true; } catch { return false; }
+}
+
+/** 시작 화면 요약: "낭인 · 3일차 · 항주" 재료. */
+export function saveSummary(data) {
+  return { faction: data.faction, day: Math.floor(data.gameMin / 1440) + 1,
+    locationId: data.locationId };
+}

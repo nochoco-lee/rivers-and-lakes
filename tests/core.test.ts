@@ -7,6 +7,7 @@ import { clockOf, formatClock, gameMinutesForRealSeconds, GAME_MIN_PER_DAY, TIME
 import { FACTION_START } from "../src/core/state.ts";
 import { BEHAVIOR_RULES, decideBehavior, decideGroupBehavior, personalityFor, playerPowerOf, powerOf, validateBehaviorRules } from "../src/core/behavior.ts";
 import type { Personality } from "../src/core/behavior.ts";
+import { validateGameSave, saveSummary, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
 
 test("이동: MOVE 커맨드가 고정 틱만큼 위치를 옮긴다", () => {
   const s = createWorld();
@@ -1651,4 +1652,34 @@ test("행동: 규칙 표 검증과 확장 (새 행동은 규칙 한 줄로 추�
     escapeChance: 0.9, distance: 2,
   }, pers({ timidity: 0.9, bravery: 0.1 }));
   assert.ok(d.scores[0].reasons.length > 0);
+});
+
+
+test("세이브: 검증이 정상 세이브를 통과시키고 깨진 세이브를 거부한다", () => {
+  const good = {
+    schemaVersion: SAVE_SCHEMA_VERSION, savedAtGameMin: 2000, faction: "nangin",
+    locationId: "hangzhou", gameMin: 2000, timeScale: 6, debt: 20,
+    player: { pos: { x: 1, y: 0, z: 2 }, yaw: 0, hp: 80, maxHp: 100, energy: 90,
+      gold: 123, standing: 42, credit: 33, heat: 0, disguised: false,
+      accusationCount: 1, injuryT: 0, satietyUntil: 0, drunkUntil: 0 },
+    wilderness: null, horse: { rented: true, mounted: false },
+    ledger: [], traces: [], accusation: null, revenge: null,
+    quests: {}, cityQuests: {}, questCooldowns: {}, questSeed: 1,
+    visited: ["hangzhou"], npcPersist: {}, innPersist: null,
+    roadEvents: [], roadEventSeq: 0, eventSeq: 0, sectGrudges: {}, factionGrudges: {},
+  };
+  assert.deepEqual(validateGameSave(good), { ok: true, errors: [] });
+  assert.deepEqual(saveSummary(good as never),
+    { faction: "nangin", day: 2, locationId: "hangzhou" });
+  // 모르는 버전/소속/좌표 깨짐은 명시적으로 거부 (조용히 시작하지 않는다)
+  assert.equal(validateGameSave({ ...good, schemaVersion: 99 }).ok, false);
+  assert.equal(validateGameSave({ ...good, faction: "unknown" }).ok, false);
+  assert.equal(validateGameSave({ ...good,
+    player: { ...good.player, pos: { x: Number.NaN, y: 0, z: 0 } } }).ok, false);
+  assert.equal(validateGameSave(null).ok, false);
+  assert.equal(validateGameSave({ ...good, ledger: {} }).ok, false);
+  // 야외 세이브도 좌표가 숫자면 통과
+  assert.equal(validateGameSave({ ...good, wilderness: {
+    originId: "hangzhou", worldX: 10, worldZ: 20, worldX0: 0, worldZ0: 0,
+    travelMeters: 100, eventAtMeters: 300 } }).ok, true);
 });

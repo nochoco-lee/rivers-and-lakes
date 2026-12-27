@@ -1,15 +1,18 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271250";
-import { M, S } from "./state.js?v=202612271250";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271250";
-import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271250";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271250";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271250";
-import { $ } from "./dom.js?v=202612271250";
-import { toast, updateHud } from "./ui.js?v=202612271250";
-import { camPitch, camYaw } from "./input.js?v=202612271250";
-import { step } from "./sim.js?v=202612271250";
+import { FACTION_START, FIXED_DT, clockOf, titleFor } from "./rules.js?v=202612271314";
+import { M, S } from "./state.js?v=202612271314";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612271314";
+import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612271314";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612271314";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612271314";
+import { $ } from "./dom.js?v=202612271314";
+import { toast, updateHud } from "./ui.js?v=202612271314";
+import { camPitch, camYaw } from "./input.js?v=202612271314";
+import { step } from "./sim.js?v=202612271314";
+import { applySaveData, deleteSave, loadSaveData, saveGame, saveSummary } from "./save.js?v=202612271314";
+import { restoreWilderness } from "./wilderness.js?v=202612271314";
+import { locationById } from "./map.js?v=202612271314";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -139,8 +142,52 @@ export function frame(now) {
   syncMeshes(Math.min(realDt, 0.05));
   renderer.render(scene, camera);
 }
+// ---------- 세이브/이어하기 (docs/spec-review.md 지속성) ----------
+// 자동 저장은 sim 틱(30초마다)과 페이지 숨김/종료 시점에 한다.
+{
+  const saved = loadSaveData();
+  if (saved) {
+    const sum = saveSummary(saved);
+    const loc = locationById(sum.locationId);
+    const btn = $("btnContinue");
+    btn.style.display = "";
+    $("continueInfo").textContent =
+      `${FACTION_START[sum.faction].name} · ${sum.day}일차 · ${saved.wilderness ? "야외 길 위" : (loc ? loc.name : sum.locationId)}에서 이어진다`;
+    $("newGameNote").style.display = "";
+    btn.addEventListener("click", () => {
+      const data = loadSaveData();
+      if (!data) return;
+      const at = applySaveData(data);
+      M.lastTitle = titleFor(S.player.standing);
+      if (at.wilderness) restoreWilderness(at.wilderness);
+      else {
+        loadLocation(at.locationId, "travel");
+        // 저장한 자리 그대로 선다 (역참으로 순간이동하지 않는다)
+        S.player.pos.set(at.playerPos.x, at.playerPos.y, at.playerPos.z);
+      }
+      S.started = true;
+      $("startOverlay").style.display = "none";
+      toast(`📜 ${sum.day}일차, 강호로 돌아왔다. 세계는 너를 기억하고 있다`, 4200);
+    });
+  }
+  const saveNow = $("btnSaveNow"), del = $("btnDeleteSave"), state = $("saveState");
+  if (saveNow) saveNow.addEventListener("click", () => {
+    const ok = saveGame();
+    if (state) state.textContent = ok ? "저장됨" : "저장 실패";
+    toast(ok ? "📜 저장했다. 다음에 와도 세계는 기억한다" : "저장할 수 없다 (저장소 문제)", 3000);
+  });
+  if (del) del.addEventListener("click", () => {
+    deleteSave();
+    if (state) state.textContent = "삭제됨";
+    toast("세이브를 지웠다. 다음 시작은 새 강호다", 3000);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveGame();
+  });
+  addEventListener("pagehide", () => saveGame());
+}
 // ---------- 시작 소속 선택 ----------
-document.querySelectorAll(".factionBtn").forEach((btn) => {
+document.querySelectorAll(".factionBtn[data-faction]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const f = btn.dataset.faction, st = FACTION_START[f], p = S.player;
     S.faction = f;
@@ -149,6 +196,7 @@ document.querySelectorAll(".factionBtn").forEach((btn) => {
     const startLoc = { jeongpa: "huashan", sapa: "heukdo", magyo: "magyo_hq", nangin: "hangzhou" }[f];
     loadLocation(startLoc, "start");
     S.started = true;
+    saveGame(); // 새 게임 시작 즉시 저장 (기존 세이브 덮어씀)
     $("startOverlay").style.display = "none";
     const intro = {
       jeongpa: "화산 정상, 화산파 연무장이다. 강호에 나가려면 산길로 산을 내려가 경계를 걸어 나가라. 역참에서 말을 빌리면 빠르다. (지도 M·나침반)",

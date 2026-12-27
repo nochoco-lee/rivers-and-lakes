@@ -1,0 +1,115 @@
+// save.ts — 게임 세이브 데이터 검증 (순수 로직)
+// 설계: docs/spec-review.md 1차 검토 상위 개선안 "지속성".
+// 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 게임 레이어
+// (src/game/save.js)가 상태를 모아 localStorage에 넣고, 여기서는 모양만 검증한다.
+// 모르는 버전·깨진 데이터는 조용히 시작하지 않고 명시적으로 거부한다
+// (docs/conventions.md §5).
+
+export const SAVE_SCHEMA_VERSION = 1 as const;
+export const SAVE_FACTIONS = ["jeongpa", "sapa", "magyo", "nangin"] as const;
+
+export interface GameSaveData {
+  schemaVersion: typeof SAVE_SCHEMA_VERSION;
+  savedAtGameMin: number;
+  faction: string;
+  locationId: string;
+  gameMin: number;
+  timeScale: number;
+  debt: number;
+  player: {
+    pos: { x: number; y: number; z: number };
+    yaw: number;
+    hp: number;
+    maxHp: number;
+    energy: number;
+    gold: number;
+    standing: number;
+    credit: number;
+    heat: number;
+    disguised: boolean;
+    accusationCount: number;
+    injuryT: number;
+    satietyUntil: number;
+    drunkUntil: number;
+  };
+  wilderness: {
+    originId: string | null;
+    worldX: number;
+    worldZ: number;
+    worldX0: number;
+    worldZ0: number;
+    travelMeters: number;
+    eventAtMeters: number;
+  } | null;
+  horse: { rented: boolean; mounted: boolean };
+  ledger: unknown[];
+  traces: unknown[];
+  accusation: unknown;
+  revenge: unknown;
+  quests: Record<string, unknown>;
+  cityQuests: Record<string, unknown>;
+  questCooldowns: Record<string, number>;
+  questSeed: number;
+  visited: string[];
+  npcPersist: Record<string, unknown>;
+  innPersist: unknown;
+  roadEvents: unknown[];
+  roadEventSeq: number;
+  eventSeq: number;
+  sectGrudges: Record<string, number>;
+  factionGrudges: Record<string, number>;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** 세이브 데이터 검증. 통과하면 그대로, 아니면 이유 목록을 돌려준다. */
+export function validateGameSave(data: unknown): { ok: boolean; errors: string[] } {
+  const errors: string[] = [];
+  if (!isObj(data)) return { ok: false, errors: ["세이브가 객체가 아니다"] };
+  if (data.schemaVersion !== SAVE_SCHEMA_VERSION)
+    errors.push(`지원하지 않는 schemaVersion: ${String(data.schemaVersion)}`);
+  if (!SAVE_FACTIONS.includes(data.faction as typeof SAVE_FACTIONS[number]))
+    errors.push(`알 수 없는 소속: ${String(data.faction)}`);
+  if (typeof data.locationId !== "string" || !data.locationId)
+    errors.push("locationId 없음");
+  for (const k of ["savedAtGameMin", "gameMin", "timeScale", "debt", "questSeed",
+    "roadEventSeq", "eventSeq"] as const)
+    if (!isNum(data[k])) errors.push(`${k}가 숫자가 아니다`);
+  const p = data.player;
+  if (!isObj(p)) errors.push("player 없음");
+  else {
+    if (!isObj(p.pos) || !isNum(p.pos.x) || !isNum(p.pos.y) || !isNum(p.pos.z))
+      errors.push("player.pos 좌표가 숫자가 아니다");
+    for (const k of ["yaw", "hp", "maxHp", "energy", "gold", "standing", "credit",
+      "heat", "accusationCount", "injuryT", "satietyUntil", "drunkUntil"] as const)
+      if (!isNum(p[k])) errors.push(`player.${k}가 숫자가 아니다`);
+    if (typeof p.disguised !== "boolean") errors.push("player.disguised가 불리언이 아니다");
+  }
+  if (data.wilderness !== null && data.wilderness !== undefined) {
+    const w = data.wilderness;
+    if (!isObj(w)) errors.push("wilderness가 객체가 아니다");
+    else for (const k of ["worldX", "worldZ", "worldX0", "worldZ0",
+      "travelMeters", "eventAtMeters"] as const)
+      if (!isNum(w[k])) errors.push(`wilderness.${k}가 숫자가 아니다`);
+  }
+  if (!isObj(data.horse) || typeof data.horse.rented !== "boolean" ||
+      typeof data.horse.mounted !== "boolean")
+    errors.push("horse 상태가 올바르지 않다");
+  for (const k of ["ledger", "traces", "visited", "roadEvents"] as const)
+    if (!Array.isArray(data[k])) errors.push(`${k}가 배열이 아니다`);
+  for (const k of ["quests", "cityQuests", "questCooldowns", "npcPersist",
+    "sectGrudges", "factionGrudges"] as const)
+    if (!isObj(data[k])) errors.push(`${k}가 객체가 아니다`);
+  return { ok: errors.length === 0, errors };
+}
+
+/** 시작 화면 "이어하기" 요약 문구 재료 (소속·날짜·장소 id). */
+export function saveSummary(data: GameSaveData): { faction: string; day: number; locationId: string } {
+  return {
+    faction: data.faction,
+    day: Math.floor(data.gameMin / 1440) + 1,
+    locationId: data.locationId,
+  };
+}

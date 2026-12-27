@@ -1,25 +1,27 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271250";
-import { HORSE_SPEED } from "./data.js?v=202612271250";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271250";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271250";
-import { spawnBrother } from "./hub-chunk.js?v=202612271250";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271250";
-import { toast } from "./ui.js?v=202612271250";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612271250";
-import { camYaw, input, joy, keys } from "./input.js?v=202612271250";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271250";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271250";
-import { updateQuestReach } from "./quests.js?v=202612271250";
-import { updateSectAlert } from "./hostility.js?v=202612271250";
-import { updateRoadEvents } from "./road-events.js?v=202612271250";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271250";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED } from "./rules.js?v=202612271314";
+import { HORSE_SPEED } from "./data.js?v=202612271314";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612271314";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612271314";
+import { spawnBrother } from "./hub-chunk.js?v=202612271314";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612271314";
+import { toast } from "./ui.js?v=202612271314";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612271314";
+import { camYaw, input, joy, keys } from "./input.js?v=202612271314";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap } from "./actions.js?v=202612271314";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612271314";
+import { updateQuestReach } from "./quests.js?v=202612271314";
+import { updateSectAlert } from "./hostility.js?v=202612271314";
+import { updateRoadEvents } from "./road-events.js?v=202612271314";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612271314";
+import { saveGame } from "./save.js?v=202612271314";
 
 export function step(dt) {
   const p = S.player;
   if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting)) return; // 소속 선택 전/지도/사건 선택 중 정지
   S.tick++;
+  if (S.tick % 900 === 0) saveGame(); // 자동 저장: 30초마다 (지속성, docs/spec-review.md)
   updateQuestReach(); // 야외 조사 지점 도달 판정
   updateSectAlert(dt); // 문파/세력 경계·경고·적대 단계
   updateRoadEvents(dt); // 표행·녹림·기연: 시야 안 지속 행동, 밖은 추상 진행

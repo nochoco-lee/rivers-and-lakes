@@ -112,6 +112,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `systems.js` 평판·소문·은원·조사 / `actions.js` 행동·비무·메뉴·객잔 의뢰
   - `quests.js` 퀘스트 풀 엔진 (코어 `src/core/quests.ts` 미러, 풀은 `data/quests.json`)
   - `pathfinding.js` A* 길찾기 / `sim.js` 고정 틱 스텝 / `main.js` 루프·시작·지도 조작 배선
+  - `save.js` 세이브/이어하기 (검증은 코어 `src/core/save.ts` 미러, localStorage 자동 저장)
 - 새 기능 추가 규칙:
   - 기능이 속한 모듈에 넣고, 새 모듈이 필요하면 위 목록과 이 문서에 함께 추가한다.
   - 모듈 간 공유는 명시적 import/export로만 한다. 전역 변수 새로 만들지 않는다.
