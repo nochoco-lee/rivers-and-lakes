@@ -1,12 +1,12 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290130";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612290130";
-import { M, S } from "./state.js?v=202612290130";
-import { $ } from "./dom.js?v=202612290130";
-import { toast } from "./ui.js?v=202612290130";
-import { updateTraces } from "./systems.js?v=202612290130";
-import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290130";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290140";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612290140";
+import { M, S } from "./state.js?v=202612290140";
+import { $ } from "./dom.js?v=202612290140";
+import { toast } from "./ui.js?v=202612290140";
+import { updateTraces } from "./systems.js?v=202612290140";
+import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290140";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -155,22 +155,40 @@ export function renderMap() {
   const line = (pts, stroke, width, dash) => `<polyline fill="none" stroke="${stroke}" stroke-width="${width}"` +
     (dash ? ` stroke-dasharray="${dash}"` : "") + ` points="` +
     pts.map(([lon, lat]) => { const p = mapProject(lon, -lat); return `${p.px.toFixed(1)},${p.py.toFixed(1)}`; }).join(" ") + `"/>`;
-  let svgHtml = "";
-  for (const r of GEOGRAPHY.regions) { // 지역 음영
-    const pts = r.polygon.map(([lon, lat]) => { const p = mapProject(lon, -lat); return `${p.px},${p.py}`; }).join(" ");
-    const fill = { water: "rgba(70,130,170,.20)", desert: "rgba(216,188,130,.20)", snow: "rgba(230,242,250,.22)",
-      jungle: "rgba(40,110,60,.25)", mountain: "rgba(150,130,100,.18)", plain: "rgba(190,200,130,.10)" }[r.terrain];
-    svgHtml += `<polygon points="${pts}" fill="${fill}"/>`;
+  // 2026-12-29 지도 시각 개선: 수묵 담채 강호지도 — 지역 음영은 가장자리를
+  // 흐리게 번지게 하고, 강은 번짐(글로우)+본줄 2겹 둥근 선, 산맥은 점묵
+  // (둥근 점선), 관도는 가는 먹선으로 그린다.
+  let svgHtml = `<defs>` +
+    `<filter id="mapInkWash" x="-12%" y="-12%" width="124%" height="124%">` +
+    `<feGaussianBlur stdDeviation="7"/></filter>` +
+    `<filter id="mapInkGlow" x="-15%" y="-15%" width="130%" height="130%">` +
+    `<feGaussianBlur stdDeviation="2.4"/></filter></defs>`;
+  let wash = "", roads = "", riversGlow = "", riversCore = "", ranges = "";
+  for (const r of GEOGRAPHY.regions) { // 지역 음영 (수묵 담채)
+    const pts = r.polygon.map(([lon, lat]) => { const p = mapProject(lon, -lat); return `${p.px.toFixed(1)},${p.py.toFixed(1)}`; }).join(" ");
+    const fill = { water: "rgba(86,150,190,.34)", desert: "rgba(214,188,134,.30)", snow: "rgba(228,240,250,.32)",
+      jungle: "rgba(54,124,74,.34)", mountain: "rgba(156,136,104,.26)", plain: "rgba(190,200,130,.16)" }[r.terrain] || "rgba(170,170,140,.2)";
+    wash += `<polygon points="${pts}" fill="${fill}"/>`;
   }
-  for (const river of GEOGRAPHY.rivers) svgHtml += line(river.points, "rgba(110,180,230,.55)", 2);
-  for (const range of GEOGRAPHY.mountainRanges) svgHtml += line(range.points, "rgba(200,180,150,.4)", 3, "1 5");
+  // 강: 실제 폭 데이터에 비례한 번짐 줄 + 본줄 (둥근 끝·이음)
+  for (const river of GEOGRAPHY.rivers) {
+    riversGlow += line(river.points, "rgba(120,186,230,.34)", Math.max(5, river.widthMeters / 9));
+    riversCore += line(river.points, "rgba(206,236,252,.86)", Math.max(1.5, river.widthMeters / 34));
+  }
+  for (const range of GEOGRAPHY.mountainRanges)
+    ranges += line(range.points, "rgba(226,208,178,.42)", 2.6, "0.5 6.5");
   for (const r of WORLD_ROUTES) {
     const a = locationById(r.from), b = locationById(r.to);
     if (!a || !b) continue;
     const ca = mapCoordOf(a), cb = mapCoordOf(b);
     const pa = mapProject(ca.x, ca.y), pb = mapProject(cb.x, cb.y);
-    svgHtml += `<line x1="${pa.px}" y1="${pa.py}" x2="${pb.px}" y2="${pb.py}" stroke="rgba(245,234,210,.30)" stroke-width="1.2"/>`;
+    roads += `<line x1="${pa.px.toFixed(1)}" y1="${pa.py.toFixed(1)}" x2="${pb.px.toFixed(1)}" y2="${pb.py.toFixed(1)}" ` +
+      `stroke="rgba(245,234,210,.24)" stroke-width="1" stroke-linecap="round"/>`;
   }
+  svgHtml += `<g filter="url(#mapInkWash)">${wash}</g>` +
+    `<g stroke-linecap="round" stroke-linejoin="round">${roads}</g>` +
+    `<g filter="url(#mapInkGlow)" stroke-linecap="round" stroke-linejoin="round">${riversGlow}</g>` +
+    `<g stroke-linecap="round" stroke-linejoin="round">${riversCore}${ranges}</g>`;
   svg.innerHTML = svgHtml;
   // 거점 노드 + 라벨 단계/겹침 회피
   const nodes = $("mapNodes");
@@ -237,7 +255,25 @@ export function mapZoomAt(factor, px, py) { // 커서/핀치 중심 기준 줌
   mapView.cx += before.x - after.x; mapView.cy += before.y - after.y;
   clampMapView(); renderMap();
 }
-export function mapFitAll() { mapView.cx = 102; mapView.cy = -34.5; mapView.zoom = 1; renderMap(); }
+// 전체 보기: 29개 거점의 실제 경도·위도 범위를 여유(2.2도)와 함께 박스에 꼭 맞춘다.
+// 예전엔 고정 중심(102, -34.5)·줌 1이라 지도가 한쪽으로 치우치고, 좁은 화면에서는
+// 일부 거점이 가장자리에 걸렸다. (2026-12-29 실제 브라우저 지도 점검)
+export function mapFitAll() {
+  const box = $("mapBox"), W = box.clientWidth || 800, H = box.clientHeight || 420;
+  let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+  for (const h of GEOGRAPHY.hubs) {
+    minLon = Math.min(minLon, h.lon); maxLon = Math.max(maxLon, h.lon);
+    minLat = Math.min(minLat, h.lat); maxLat = Math.max(maxLat, h.lat);
+  }
+  const pad = 2.2;
+  const dLon = (maxLon - minLon) + pad * 2, dLat = (maxLat - minLat) + pad * 2;
+  const sc0 = Math.min(W / 48, H / 33); // 줌 1 기준 px/도 (mapScale와 같은 식)
+  mapView.cx = (minLon + maxLon) / 2;
+  mapView.cy = -(minLat + maxLat) / 2;
+  mapView.zoom = Math.min(W / (dLon * sc0), H / (dLat * sc0));
+  clampMapView();
+  renderMap();
+}
 export function mapCenterPlayer(zoom) {
   const pw = playerWorldPos(), pll = lonLatFromWorld(pw.x, pw.z);
   mapView.cx = pll.lon; mapView.cy = -pll.lat;

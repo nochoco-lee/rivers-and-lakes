@@ -1,34 +1,34 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612290130";
-import { M, S } from "./state.js?v=202612290130";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612290130";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612290130";
-import { animateHorse, animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612290130";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612290130";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612290130";
-import { $ } from "./dom.js?v=202612290130";
-import { toast, updateHud } from "./ui.js?v=202612290130";
-import { camPitch, camYaw } from "./input.js?v=202612290130";
-import { step } from "./sim.js?v=202612290130";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612290130";
-import { restoreWilderness } from "./wilderness.js?v=202612290130";
-import { restoreBoatVoyage } from "./river.js?v=202612290130";
-import { locationById } from "./map.js?v=202612290130";
-import { refreshMartialStats } from "./martial.js?v=202612290130";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612290130";
-import { groundHeight, waterAt } from "./physics.js?v=202612290130";
-import { terrainAtWorld } from "./data.js?v=202612290130";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612290130";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612290130";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612290130";
-import { ensureHorse } from "./horse.js?v=202612290130";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612290130";
-import { updateWeatherFx } from "./weather-fx.js?v=202612290130";
-import { updateWater } from "./water.js?v=202612290130";
-import { updateWind } from "./wind.js?v=202612290130";
-import { updateSurfaceMaterials } from "./textures.js?v=202612290130";
-import { updateContactShadows } from "./contact-shadow.js?v=202612290130";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612290140";
+import { M, S } from "./state.js?v=202612290140";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612290140";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612290140";
+import { animateHorse, animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612290140";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612290140";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612290140";
+import { $ } from "./dom.js?v=202612290140";
+import { toast, updateHud } from "./ui.js?v=202612290140";
+import { camPitch, camYaw } from "./input.js?v=202612290140";
+import { step } from "./sim.js?v=202612290140";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612290140";
+import { restoreWilderness } from "./wilderness.js?v=202612290140";
+import { restoreBoatVoyage } from "./river.js?v=202612290140";
+import { locationById } from "./map.js?v=202612290140";
+import { refreshMartialStats } from "./martial.js?v=202612290140";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612290140";
+import { groundHeight, waterAt } from "./physics.js?v=202612290140";
+import { terrainAtWorld } from "./data.js?v=202612290140";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612290140";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612290140";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612290140";
+import { ensureHorse } from "./horse.js?v=202612290140";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612290140";
+import { updateWeatherFx } from "./weather-fx.js?v=202612290140";
+import { updateWater } from "./water.js?v=202612290140";
+import { updateWind } from "./wind.js?v=202612290140";
+import { updateSurfaceMaterials } from "./textures.js?v=202612290140";
+import { updateContactShadows } from "./contact-shadow.js?v=202612290140";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -441,6 +441,20 @@ const FACTION_CHOICES = [
   ["magyo", "마교", "천마신교 본산 또는 접경 전초(혈운관) 시작. 가장 빠른 성장, 대신 정파와 적대하고 중원까지 접경을 거쳐야 한다."],
   ["nangin", "낭인 (독자 노선)", "시작 도시를 고른다. 규율도 보호도 없다. 문파 입문은 나중에 스스로 연다."],
 ];
+// 큰 도시(항주 등)는 첫 거점을 만드는 데 몇 초 걸려 브라우저가 멈춘 것처럼
+// 보인다. 로딩 막을 두 프레임 먼저 그려 "눌렀는데 반응이 없다"는 인상을 없앤다
+// (2026-12-29 실제 브라우저에서 낭인(항주) 시작 시 3초 넘게 멈추던 문제).
+function startNewGameSmooth(originId) {
+  const ov = $("loadingOverlay"), txt = $("loadingText");
+  if (!ov) { startNewGame(originId); return; }
+  const name = originDefById(originId)?.name || "강호";
+  if (txt) txt.textContent = `${name} — 거점을 짓는 중…`;
+  ov.style.display = "flex";
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    try { startNewGame(originId); }
+    finally { ov.style.display = "none"; }
+  }));
+}
 export function startNewGame(originId) {
   resetWeather(); // 새 강호의 첫 하늘은 출신 거점 기후로 다시 굴린다
   S.magyo = null; // 마교 서열은 신입(24위)부터 다시 (magyo.js 기본값)
@@ -495,7 +509,7 @@ export function startNewGame(originId) {
       });
       b.addEventListener("click", (e) => {
         const fresh = down; down = false;
-        if (fresh || !e.detail) startNewGame(origin.id);
+        if (fresh || !e.detail) startNewGameSmooth(origin.id);
       });
       originBox.appendChild(b);
     }
