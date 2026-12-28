@@ -3,11 +3,12 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612282246";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612282246";
-import { applyWind, windMat } from "./wind.js?v=202612282246";
-import { configurePost, isPostEnabled } from "./post.js?v=202612282246";
-import { Part } from "./geom.js?v=202612282246";
+import { M } from "./state.js?v=202612282325";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612282325";
+import { applyWind, windMat } from "./wind.js?v=202612282325";
+import { configurePost, isPostEnabled } from "./post.js?v=202612282325";
+import { Part } from "./geom.js?v=202612282325";
+import { groundHeight, waterAt } from "./physics.js?v=202612282325";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -186,13 +187,88 @@ for (let i = 0; i < QUALITY_PRESETS.high.pointLights; i++) {
   const l = new THREE.PointLight(0xffa050, 0, 15, 2);
   scene.add(l); lightPool.push(l);
 }
+const LIGHT_POOL_MAX = 56;
+const lightPoolTexture = (() => {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+  const g = cv.getContext("2d");
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,0.9)");
+  grad.addColorStop(0.3, "rgba(255,255,255,0.52)");
+  grad.addColorStop(0.62, "rgba(255,255,255,0.16)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(cv);
+})();
+const lightPoolMat = new THREE.MeshBasicMaterial({
+  map: lightPoolTexture, color: 0xffffff, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+  polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+});
+const lightPoolGeo = new THREE.PlaneGeometry(1, 1);
+lightPoolGeo.rotateX(-Math.PI / 2);
+export const lanternLightPools = new THREE.InstancedMesh(lightPoolGeo, lightPoolMat, LIGHT_POOL_MAX);
+lanternLightPools.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+lanternLightPools.frustumCulled = false;
+lanternLightPools.visible = false;
+lanternLightPools.renderOrder = 0;
+scene.add(lanternLightPools);
+const _poolDummy = new THREE.Object3D();
+const _poolColor = new THREE.Color();
+const _poolEntries = [];
+function poolLimit() {
+  return QUALITY.level === "high" ? 56 : QUALITY.level === "medium" ? 34 : 18;
+}
+function clearLanternLightPools() {
+  _poolEntries.length = 0;
+  lanternLightPools.count = 0;
+  lanternLightPools.visible = false;
+  lightPoolMat.opacity = 0;
+}
+function updateLanternPoolColors(night, tick) {
+  const n = _poolEntries.length;
+  if (!n) { clearLanternLightPools(); return; }
+  for (let i = 0; i < n; i++) {
+    const e = _poolEntries[i];
+    const k = Math.min(1, 0.3 + e.strength * 0.25) * (0.9 + 0.1 * Math.sin(tick * 0.35 + e.phase));
+    _poolColor.setHex(e.color).multiplyScalar(k);
+    lanternLightPools.setColorAt(i, _poolColor);
+  }
+  if (lanternLightPools.instanceColor) lanternLightPools.instanceColor.needsUpdate = true;
+  lanternLightPools.count = n;
+  lanternLightPools.visible = true;
+  lightPoolMat.opacity = 0.38 * night;
+}
+function rebuildLanternLightPools(alive, night, tick) {
+  _poolEntries.length = 0;
+  const limit = poolLimit();
+  let written = 0;
+  for (let i = 0; i < alive.length && written < limit; i++) {
+    const a = alive[i];
+    if (a.d2 > 36 * 36) break;
+    const gy = groundHeight(a.x, a.z, Math.max(0, a.y - 1.6));
+    const zone = waterAt(a.x, a.z);
+    if (zone && gy <= zone.surfaceY + 0.25) continue;
+    const radius = Math.min(4.8, Math.max(2.0, a.e.dist * 0.22));
+    _poolDummy.position.set(a.x, gy + 0.078, a.z);
+    _poolDummy.rotation.set(0, 0, 0);
+    _poolDummy.scale.set(radius * 2, 1, radius * 2);
+    _poolDummy.updateMatrix();
+    lanternLightPools.setMatrixAt(written, _poolDummy.matrix);
+    _poolEntries.push({ color: a.e.color, strength: a.e.strength, phase: a.e.phase, radius });
+    written++;
+  }
+  lanternLightPools.instanceMatrix.needsUpdate = true;
+  updateLanternPoolColors(night, tick);
+}
 const _lp = new THREE.Vector3();
-let lanternTick = -1;
+let lanternTick = -1000;
 export function updateLanterns(playerPos, night, tick) {
   // 글로우 세기는 밤 정도에 비례 (낮에는 꺼진다)
   if (night <= 0.02) {
     lanternGlow.visible = false;
     for (const l of lightPool) l.intensity = 0;
+    clearLanternLightPools();
+    lanternTick = -1;
     return;
   }
   // 배치 글로우: 씬에 붙어 있고 조상이 보이는 등롱만 위치/색을 채운다.
@@ -218,6 +294,7 @@ export function updateLanterns(playerPos, night, tick) {
   glowGeometry.setDrawRange(0, gn);
   glowBatchMat.opacity = 0.85 * night;
   lanternGlow.visible = gn > 0;
+  updateLanternPoolColors(night, tick);
   if (tick - lanternTick < 10) { // 재배정은 1/3초마다, 깜빡임만 매 프레임
     for (const l of lightPool)
       if (l.intensity > 0 && l.userData.base != null)
@@ -239,6 +316,7 @@ export function updateLanterns(playerPos, night, tick) {
     if (d2 < 46 * 46) alive.push({ e, d2, x: _lp.x, y: _lp.y, z: _lp.z });
   }
   alive.sort((a, b) => a.d2 - b.d2);
+  rebuildLanternLightPools(alive, night, tick);
   const max = QUALITY.pointLights;
   for (let i = 0; i < lightPool.length; i++) {
     const l = lightPool[i], a = alive[i];
@@ -250,6 +328,16 @@ export function updateLanterns(playerPos, night, tick) {
     l.userData.phase = a.e.phase;
     l.intensity = l.userData.base;
   }
+}
+
+export function lanternLightPoolState() {
+  const first = _poolEntries[0];
+  return {
+    built: true, instances: lanternLightPools.count, max: LIGHT_POOL_MAX,
+    visible: lanternLightPools.visible, opacity: lightPoolMat.opacity,
+    entries: _poolEntries.length, radius: first ? first.radius : 0,
+    color: first ? first.color : 0,
+  };
 }
 
 // ---------- 파티클: 꽃잎/잎, 불티, 안개 ----------
