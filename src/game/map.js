@@ -1,12 +1,12 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290250";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612290250";
-import { M, S } from "./state.js?v=202612290250";
-import { $ } from "./dom.js?v=202612290250";
-import { toast } from "./ui.js?v=202612290250";
-import { updateTraces } from "./systems.js?v=202612290250";
-import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290250";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290260";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612290260";
+import { M, S } from "./state.js?v=202612290260";
+import { $ } from "./dom.js?v=202612290260";
+import { toast } from "./ui.js?v=202612290260";
+import { updateTraces } from "./systems.js?v=202612290260";
+import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290260";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -229,6 +229,8 @@ export function renderMap() {
   for (const it of visible) {
     it.labelOffset = null;
     if (!it.wantLabel) continue;
+    // 점이 지도 상자 밖으로 나간 노드의 라벨은 안쪽으로 끌어오지 않는다
+    if (it.px < 4 || it.px > W - 4 || it.py < 4 || it.py > H - 4) continue;
     const lw = it.loc.name.length * 12.5 + 18, half = lw / 2;
     const sideX = half + 14, sideX2 = half + 22;
     const offsets = [[0, 0], [0, -42], [sideX, -8], [-sideX, -8],
