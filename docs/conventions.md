@@ -114,6 +114,14 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     (`tryPostRender`)를 담당하고, medium/low는 직접 렌더 경로를 유지한다.
   - `contact-shadow.js`는 캐릭터·소품 아래 저비용 접지 블롭 섀도 인스턴싱을
     담당한다. `glowMat` 공유 재질은 `updateGlowMaterials`로 밤/낮 발광을 조절한다.
+  - `scene.js`의 `lanternLightPools`는 등롱 아래 지면 빛웅덩이를 단일
+    `InstancedMesh`(야간·품질별 상한)로 그린다. 점광원 풀과 별개이며 낮에는 꺼진다.
+  - `building-ao.js`는 건물 기저·처마·바닥 AO 밴드를 레이어당 단일
+    `InstancedMesh`로 깐다. 거점 빌더가 등록하고 `buildLocationScene` 끝에서
+    갱신하며, 재로딩·야외 전환 시 `clearBuildingAO()`로 비운다.
+  - `static-batch.js`는 `staticBatch` 표시 그룹의 직계 정적 메시를 재질·속성별로
+    병합한다. 에셋 대체 메시·바람 재질·지붕/등롱 참조·중첩 그룹은 제외하고
+    `buildLocationScene` 끝에서 한 번 실행해 드로우콜을 줄인다.
   - `physics.js` 충돌·지면 / `characters.js` 캐릭터·말 메시
   - `hub.js` 객잔 마을 / `hub-templates.js` 거점 템플릿 / `hub-layout.js` 레이아웃 빌더
   - `hub-chunk.js` 청크 로드·카메라 가림 / `wilderness.js` 야외 스트리밍·서라운드·프리뷰
