@@ -11,8 +11,24 @@ const root = new URL("../", import.meta.url);
 const threeSrc = readFileSync(new URL("src/game/vendor/three.min.js", root), "utf8");
 vm.runInThisContext(threeSrc);
 globalThis.THREE.WebGLRenderer = class {
-  constructor() { this.shadowMap = {}; }
-  setPixelRatio() {} setSize() {} render() {}
+  constructor() {
+    this.shadowMap = {};
+    this.info = { render: { calls: 0, triangles: 0, points: 0, lines: 0 } };
+  }
+  setPixelRatio() {} setSize() {}
+  render(scene) {
+    let calls = 0, tris = 0;
+    scene.traverseVisible((o) => {
+      if (o.isMesh) {
+        calls++;
+        const n = o.isInstancedMesh ? o.count : 1, g = o.geometry;
+        const verts = g ? (g.index ? g.index.count
+          : (g.attributes && g.attributes.position ? g.attributes.position.count : 0)) : 0;
+        tris += Math.floor(verts / 3) * n;
+      } else if (o.isPoints || o.isSprite || o.isLine) calls++;
+    });
+    this.info.render.calls = calls; this.info.render.triangles = tris;
+  }
 };
 
 // --- DOM 스텁 ---
@@ -339,6 +355,39 @@ check("거리 LOD: 남문에서는 반대편(북쪽) 건물 그룹이 숨는다"
   console.log(`    LOD visible=${visible}/${S.lodGroups.length} (남문 기준)`);
 });
 
+check("렌더 예산: 등롱 글로우 배치·원거리 소품 그림자 LOD·드로우콜 계측", () => {
+  loadLocation("hangzhou", "travel");
+  sceneMod.updateLanterns(S.player.pos, 1, 41);
+  const glowCount = sceneMod.lanternGlow.geometry.drawRange.count;
+  assert.ok(sceneMod.lanternGlow.isPoints && glowCount > 20,
+    `등롱 글로우 배치 ${glowCount}`);
+  let lanternSprites = 0;
+  for (const e of sceneMod.lanternRegistry)
+    e.obj.traverse((o) => { if (o.isSprite) lanternSprites++; });
+  assert.equal(lanternSprites, 0, "등롱별 스프라이트 제거");
+  S.player.pos.set(0, 0, 132);
+  updateHubLod(true);
+  const far = S.lodGroups.filter((e) => e.shadowOff && e.shadowMeshes && e.shadowMeshes.length);
+  assert.ok(far.length > 0, "원거리 소품 그림자 LOD 대상");
+  assert.ok(far.every((e) => e.shadowMeshes.every((m) => !m.castShadow)),
+    "원거리 소품 castShadow 꺼짐");
+  const target = far[0];
+  S.player.pos.set(target.x, 0, target.z);
+  updateHubLod(true);
+  assert.equal(target.shadowOff, false, "가까워지면 그림자 복원");
+  assert.ok(target.shadowMeshes.every((m) => m.castShadow), "가까운 소품 castShadow 켜짐");
+  S.player.pos.set(0, 0, 18);
+  updateHubLod(true);
+  sceneMod.renderer.render(sceneMod.scene, sceneMod.camera);
+  const st = sceneMod.updateRenderStats(true);
+  assert.ok(st.drawCalls > 0 && st.triangles > 0, "드로우콜/삼각형 계측");
+  assert.ok(st.rendererCalls != null && st.rendererTriangles != null, "renderer.info 기준선");
+  assert.ok(st.instancedMeshes >= 1 && st.instances > 100, "인스턴싱 계측");
+  console.log(`    drawCalls=${st.drawCalls} tris=${st.triangles} shadow=${st.shadowCasters} ` +
+    `inst=${st.instancedMeshes}/${st.instances} glow=${glowCount} ` +
+    `renderer=${st.rendererCalls}/${st.rendererTriangles}`);
+});
+
 check("이름 붙은 건물 진입: 서호객잔 문으로 걸어 들어간다", () => {
   const p = S.player;
   p.pos.set(-8, 0, -30); // 대로에서 서호객잔 문(동쪽, x=-11) 앞
@@ -540,7 +589,8 @@ check("경계 이탈 연속성: 남문 밖에서 야외로 나가고 위치가 �
 
 check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·파티클", () => {
   const { renderer, scene, skyUniforms, lightPool: lanternPool, lanternRegistry,
-    updateLanterns, updateEffects, petals: petalPoints, embers: emberPoints, mists: mistSprites } = sceneMod;
+    lanternGlow, updateLanterns, updateEffects, petals: petalPoints, embers: emberPoints,
+    mists: mistSprites } = sceneMod;
   assert.equal(renderer.toneMapping, globalThis.THREE.ACESFilmicToneMapping);
   assert.ok(scene.fog.isFogExp2, "FogExp2");
   assert.ok(skyUniforms.topColor.value && skyUniforms.sunDir.value, "하늘 셰이더 유니폼");
@@ -549,8 +599,12 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
   updateLanterns(S.player.pos, 1, 1000); // 밤: 풀 광원 켜짐
   const lit = lanternPool.filter((l) => l.intensity > 0).length;
   assert.ok(lit > 0 && lit <= lanternPool.length, `밤 점광원 ${lit}/${lanternPool.length}`);
+  assert.ok(lanternGlow.isPoints && lanternGlow.geometry.drawRange.count > 20,
+    "등롱 글로우 단일 배치");
+  assert.ok(lanternGlow.material.opacity > 0.5, "밤 글로우 불투명도");
   updateLanterns(S.player.pos, 0, 1010); // 낮: 꺼짐
   assert.ok(lanternPool.every((l) => l.intensity === 0), "낮에는 점광원 꺼짐");
+  assert.equal(lanternGlow.visible, false, "낮에는 글로우 꺼짐");
   updateEffects(0.016, S.player.pos, 1, 0);
   assert.ok(petalPoints.geometry.drawRange.count > 0, "꽃잎 파티클");
   assert.ok(emberPoints.material.opacity > 0, "밤 불티");
@@ -5077,7 +5131,7 @@ check("개방 분타 레이아웃: 길목·마당·사당 로딩·지정 스승�
 });
 
 
-{ // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
+if (!process.env.HARNESS_NO_PERF) { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
   loadLocation("hangzhou", "travel");
   S.player.pos.set(0, 0, 18);
   updateHubLod(true);
@@ -5086,8 +5140,12 @@ check("개방 분타 레이아웃: 길목·마당·사당 로딩·지정 스승�
   for (let i = 0; i < 600; i++) step(1 / 30);
   const ms = performance.now() - t0;
   const visible = S.lodGroups.filter((e) => e.group.visible).length;
+  sceneMod.renderer.render(sceneMod.scene, sceneMod.camera);
+  const rs = sceneMod.updateRenderStats(true);
   console.log(`  perf - 항주 600틱 ${ms.toFixed(0)}ms (${(ms / 600).toFixed(2)}ms/틱, ` +
     `NPC ${S.npcs.length}명, LOD visible ${visible}/${S.lodGroups.length}, ` +
-    `colliders ${colliders.length})`);
+    `colliders ${colliders.length}, drawCalls=${rs.drawCalls}, tris=${rs.triangles}, ` +
+    `shadow=${rs.shadowCasters}, inst=${rs.instancedMeshes}/${rs.instances}, ` +
+    `renderer=${rs.rendererCalls}/${rs.rendererTriangles})`);
 }
 console.log(`[harness-city] ${passed} checks passed (fetch=${noFetch ? "disabled" : "local"})`);

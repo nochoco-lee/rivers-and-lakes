@@ -142,25 +142,28 @@ const glowTexture = (() => {
   g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(cv);
 })();
-const glowMaterials = new Map();
-function glowMaterial(color) {
-  if (!glowMaterials.has(color)) {
-    const m = new THREE.SpriteMaterial({
-      map: glowTexture, color, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-    m.userData = { sharedMap: true };
-    glowMaterials.set(color, m);
-  }
-  return glowMaterials.get(color);
-}
+// 등롱 글로우는 등롱당 Sprite 1개(수백 드로우콜) 대신 Points 1개로 배치한다.
+// 각 항목의 월드 위치·색·조상 가시성은 updateLanterns에서 매 프레임 반영한다.
+const GLOW_MAX = 1600;
+const glowGeometry = new THREE.BufferGeometry();
+glowGeometry.setAttribute("position",
+  new THREE.BufferAttribute(new Float32Array(GLOW_MAX * 3), 3));
+glowGeometry.setAttribute("color",
+  new THREE.BufferAttribute(new Float32Array(GLOW_MAX * 3), 3));
+glowGeometry.setDrawRange(0, 0);
+const glowBatchMat = new THREE.PointsMaterial({
+  map: glowTexture, size: 2.6, sizeAttenuation: true, transparent: true, opacity: 0,
+  depthWrite: false, vertexColors: true, blending: THREE.AdditiveBlending,
+});
+glowBatchMat.userData = { sharedMap: true };
+export const lanternGlow = new THREE.Points(glowGeometry, glowBatchMat);
+lanternGlow.frustumCulled = false;
+lanternGlow.renderOrder = 2;
+scene.add(lanternGlow);
+const _glowColor = new THREE.Color();
 export const lanternRegistry = []; // {obj, color, strength, dist, phase} (disposeChunk가 prune)
 export function registerLantern(obj, color = 0xffa050, strength = 1.5, dist = 15) {
   if (!obj) return null;
-  const glow = new THREE.Sprite(glowMaterial(color));
-  glow.scale.set(2.6, 2.6, 1);
-  glow.userData.sharedAsset = true; // 공유 재질/텍스처 dispose 방지
-  obj.add(glow);
   const entry = { obj, color, strength, dist, phase: Math.random() * Math.PI * 2 };
   lanternRegistry.push(entry);
   return entry;
@@ -184,8 +187,34 @@ const _lp = new THREE.Vector3();
 let lanternTick = -1;
 export function updateLanterns(playerPos, night, tick) {
   // 글로우 세기는 밤 정도에 비례 (낮에는 꺼진다)
-  for (const m of glowMaterials.values()) m.opacity = 0.85 * night;
-  if (night <= 0.02) { for (const l of lightPool) l.intensity = 0; return; }
+  if (night <= 0.02) {
+    lanternGlow.visible = false;
+    for (const l of lightPool) l.intensity = 0;
+    return;
+  }
+  // 배치 글로우: 씬에 붙어 있고 조상이 보이는 등롱만 위치/색을 채운다.
+  const gpos = glowGeometry.attributes.position, gcol = glowGeometry.attributes.color;
+  let gn = 0;
+  for (let i = lanternRegistry.length - 1; i >= 0; i--) {
+    const e = lanternRegistry[i], obj = e.obj;
+    let n = obj, inScene = false, visible = true;
+    while (n) {
+      if (n === scene) { inScene = true; break; }
+      if (n.visible === false) visible = false;
+      n = n.parent;
+    }
+    if (!inScene) { lanternRegistry.splice(i, 1); continue; }
+    if (!visible || gn >= GLOW_MAX) continue;
+    obj.getWorldPosition(_lp);
+    gpos.setXYZ(gn, _lp.x, _lp.y, _lp.z);
+    _glowColor.setHex(e.color);
+    gcol.setXYZ(gn, _glowColor.r, _glowColor.g, _glowColor.b);
+    gn++;
+  }
+  gpos.needsUpdate = true; gcol.needsUpdate = true;
+  glowGeometry.setDrawRange(0, gn);
+  glowBatchMat.opacity = 0.85 * night;
+  lanternGlow.visible = gn > 0;
   if (tick - lanternTick < 10) { // 재배정은 1/3초마다, 깜빡임만 매 프레임
     for (const l of lightPool)
       if (l.intensity > 0 && l.userData.base != null)
@@ -378,6 +407,40 @@ export function updateQuality(dt) {
       else if (QUALITY.level === "medium") applyQuality("low");
     }
   } else slowTime = Math.max(0, slowTime - dt);
+}
+// ---------- 렌더 예산 계측 ----------
+// 하네스/디버그용: 실제 renderer.info가 있으면 렌더 패스 합계를, 없으면
+// 가시 오브젝트 기준 추정치를 준다. 매 프레임 비용을 줄이려 30프레임마다 갱신.
+export let frameStats = null;
+let statsFrame = 0;
+export function computeRenderStats() {
+  const out = { drawCalls: 0, triangles: 0, meshes: 0, instancedMeshes: 0,
+    instances: 0, shadowCasters: 0, sprites: 0, points: 0 };
+  scene.traverseVisible((o) => {
+    if (o.isMesh) {
+      const n = o.isInstancedMesh ? o.count : 1;
+      out.drawCalls++; out.meshes++;
+      if (o.isInstancedMesh) { out.instancedMeshes++; out.instances += o.count; }
+      const geo = o.geometry;
+      if (geo) {
+        const verts = geo.index ? geo.index.count
+          : (geo.attributes && geo.attributes.position ? geo.attributes.position.count : 0);
+        out.triangles += Math.floor(verts / 3) * n;
+      }
+      if (o.castShadow) out.shadowCasters++;
+    } else if (o.isSprite) { out.drawCalls++; out.sprites++; }
+    else if (o.isPoints) { out.drawCalls++; out.points++; }
+    else if (o.isLine) { out.drawCalls++; }
+  });
+  const info = renderer.info && renderer.info.render;
+  out.rendererCalls = info && Number.isFinite(info.calls) ? info.calls : null;
+  out.rendererTriangles = info && Number.isFinite(info.triangles) ? info.triangles : null;
+  return out;
+}
+export function updateRenderStats(force = false) {
+  if (!force && ++statsFrame % 30 !== 0) return frameStats;
+  frameStats = computeRenderStats();
+  return frameStats;
 }
 applyQuality(initialQuality());
 

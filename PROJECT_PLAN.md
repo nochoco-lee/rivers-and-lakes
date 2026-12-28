@@ -1109,3 +1109,16 @@ Renderer Adapter / UI 3계층 분리. Y-up, 1u=1m, 전방 -Z, glTF(.glb), 바닥
   (전 파일 ?v=202612280028 유지). 검증: 코어 테스트 183개 통과(TS 로더),
   변경 모듈 node --check, 하네스 6체크(그래픽·물산·바람/젖은/스냅/노멀맵·
   프리뷰·전거점·경계) 및 소리+날씨 2체크 통과. 실제 브라우저/폰 화면 미검증.
+
+- 2026-12-28 그래픽 개선 3차: 드로우콜 기준선·등롱 배치·그림자 LOD:
+  `scene.js`에서 등롱 글로우를 등롱별 Sprite 대신 단일 `Points` 배치
+  (`lanternGlow`)로 묶고 `computeRenderStats`/`updateRenderStats`로
+  가시 드로우콜·삼각형·그림자 캐스터·인스턴스와 `renderer.info.render`
+  기준선을 계측했다. `hub-chunk.js`에 `LOD_SHADOW_DIST=96` 히스테리시스
+  그림자 LOD를 넣어 반경 4.5m 이하 원거리 소품의 castShadow만 끄고,
+  하네스에 렌더 예산 체크와 선택적 `HARNESS_NO_PERF=1`을 추가했다.
+  `docs/graphics-improvements.md` 6단계 완료 표시. 커밋·푸시·캐시 버전
+  갱신 없음(?v=202612280028 유지). 검증: 코어 테스트 183개 통과, 변경
+  모듈 node --check, 하네스 LOD·렌더 예산·그래픽 연출·물산·바람/젖은/
+  스냅/노멀맵 6체크와 항주 프리뷰 통과(전 거점 로딩은 CPU 스로틀 환경에서
+  시간 초과). 실제 브라우저/폰 화면 미검증.

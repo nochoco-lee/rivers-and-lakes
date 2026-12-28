@@ -165,6 +165,22 @@ export function updateOccluders(target) {
 // 큰 도시는 건물 수백 채·소품 수백 개가 한 청크에 들어간다. 안개(fog far 190)
 // 너머 그룹은 그리지 않고, 간판 이름표는 가까이서만 보인다. 충돌·시뮬은 그대로다.
 export const LOD_HIDE_DIST = 178, LOD_SHOW_DIST = 164, LOD_LABEL_DIST = 58;
+export const LOD_SHADOW_DIST = 96, LOD_SHADOW_ON_DIST = 88, LOD_SHADOW_RADIUS = 4.5;
+function smallShadowCasters(group) {
+  const out = [], sc = new THREE.Vector3();
+  group.traverse((o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    const geo = o.geometry;
+    if (!geo) return;
+    if (!geo.boundingSphere) geo.computeBoundingSphere();
+    const bs = geo.boundingSphere;
+    if (!bs) return;
+    o.getWorldScale(sc);
+    const r = bs.radius * Math.max(Math.abs(sc.x), Math.abs(sc.y), Math.abs(sc.z));
+    if (r <= LOD_SHADOW_RADIUS) out.push(o); // 큰 건물은 계속 그림자를 드리운다
+  });
+  return out;
+}
 export function collectLodGroups() {
   S.lodGroups = [];
   if (!M.chunkGroup) return;
@@ -198,6 +214,16 @@ export function updateHubLod(force = false) {
     if (e.group.visible && e.labels.length) {
       const show = d < LOD_LABEL_DIST;
       for (const lb of e.labels) lb.visible = show;
+    }
+    // 원거리에서는 작은 소품의 그림자 패스 드로우콜을 끈다 (히스테리시스).
+    const shadowOff = e.shadowOff === true;
+    if ((!shadowOff && d > LOD_SHADOW_DIST) || (shadowOff && d < LOD_SHADOW_ON_DIST)) {
+      if (!e.shadowMeshes) e.shadowMeshes = smallShadowCasters(e.group);
+      if (e.shadowMeshes.length) {
+        const off = !shadowOff;
+        for (const m of e.shadowMeshes) m.castShadow = !off;
+        e.shadowOff = off;
+      }
     }
   }
 }
