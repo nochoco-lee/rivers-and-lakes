@@ -129,7 +129,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     `src/core/audio.ts` 미러, WebAudio 합성은 게임 레이어 전용,
     설계 `docs/audio.md`. 컨텍스트는 첫 사용자 입력 뒤에만 만든다)
   - `weather.js` 날씨 상태·기후·영향 (규칙은 코어 `src/core/weather.ts`
-    미러, 설계 `docs/weather.md`) / `weather-fx.js` 비·눈·황사 파티클
+    미러, 설계 `docs/weather.md`) / `weather-fx.js` 비·눈·황사 파티클 / `combat-fx.js` 검 궤적·타격 섬광
     (scene.js를 건드리지 않고 scene 익스포트에 얹는다)
   - `magyo.js` 마교 서열전·하극상·교내 의뢰·파벌 정치·교주전 (규칙은 코어
     `src/core/magyo.ts` 미러, 설계 `docs/magyo.md`)
