@@ -14,9 +14,30 @@ globalThis.THREE.WebGLRenderer = class {
   constructor() {
     this.shadowMap = {};
     this.info = { render: { calls: 0, triangles: 0, points: 0, lines: 0 } };
+    this.autoClear = true;
+    this._pixelRatio = 1;
+    this._width = 800; this._height = 600;
+    this._renderTarget = null;
+    this.renderCalls = 0; this.targetRenders = 0; this.targetSwitches = 0;
+    this.targets = new Set();
   }
-  setPixelRatio() {} setSize() {}
+  setPixelRatio(r) { this._pixelRatio = r; }
+  getPixelRatio() { return this._pixelRatio; }
+  setSize(w, h) { this._width = w; this._height = h; }
+  getSize(target) {
+    if (target && typeof target.set === "function") target.set(this._width, this._height);
+    return target || { x: this._width, y: this._height };
+  }
+  setRenderTarget(target) {
+    this._renderTarget = target || null;
+    this.targetSwitches++;
+    if (target) this.targets.add(target);
+  }
+  getRenderTarget() { return this._renderTarget; }
+  clear() {}
   render(scene) {
+    this.renderCalls++;
+    if (this._renderTarget) { this.targetRenders++; return; }
     let calls = 0, tris = 0;
     scene.traverseVisible((o) => {
       if (o.isMesh) {
@@ -181,6 +202,7 @@ const { buildHubPreview, enterWilderness, surroundInfo, updateWildChunks, hashRa
 const { locationById, questHubMarks } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 const sceneMod = await import(`../src/game/scene.js${q}`);
+const postMod = await import(`../src/game/post.js${q}`);
 const waterMod = await import(`../src/game/water.js${q}`);
 const landformMod = await import(`../src/game/landforms.js${q}`);
 const windMod = await import(`../src/game/wind.js${q}`);
@@ -611,6 +633,53 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
   assert.ok(mistSprites.length > 0, "안개 스프라이트");
   console.log(`    lanterns=${lanternRegistry.length} lit=${lit}/${lanternPool.length} ` +
     `petals=${petalPoints.geometry.drawRange.count}`);
+});
+
+check("포스트프로세스: high 저해상도 블룸·비네트/컬러 그레이드, medium/low 직접 렌더", () => {
+  const { renderer, scene, camera, QUALITY, skyUniforms } = sceneMod;
+  sceneMod.applyQuality("high");
+  assert.equal(QUALITY.level, "high");
+  assert.equal(postMod.isPostEnabled(), true);
+  assert.equal(skyUniforms.linearOut.value, 1);
+  const beforeSwitches = renderer.targetSwitches;
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), true);
+  const st = postMod.postState();
+  assert.equal(st.enabled, true);
+  assert.ok(st.sceneWidth > 0 && st.sceneWidth < 800 && st.sceneHeight < 600,
+    `장면 타깃 축소 ${st.sceneWidth}x${st.sceneHeight}`);
+  assert.ok(st.bloomWidth > 0 && st.bloomWidth < st.sceneWidth,
+    `블룸 타깃 저해상도 ${st.bloomWidth}x${st.bloomHeight}`);
+  assert.equal(st.bloomWidth, Math.max(1, Math.floor(800 * st.bloomScale)),
+    "블룸 타깃 비율");
+  assert.ok(st.passes >= 4, `포스트 패스 ${st.passes}`);
+  assert.ok(renderer.targetRenders >= 4, `타깃 렌더 ${renderer.targetRenders}`);
+  assert.ok(renderer.targetSwitches - beforeSwitches >= 5, "타깃 전환");
+  assert.equal(renderer.getRenderTarget(), null, "화면 타깃 복원");
+  const oldW = st.sceneWidth, oldH = st.sceneHeight;
+  const oldInnerW = globalThis.innerWidth, oldInnerH = globalThis.innerHeight;
+  globalThis.innerWidth = 1200; globalThis.innerHeight = 800;
+  sceneMod.resize();
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), true);
+  const rs = postMod.postState();
+  assert.ok(rs.sceneWidth > oldW && rs.sceneHeight > oldH,
+    `리사이즈 타깃 갱신 ${rs.sceneWidth}x${rs.sceneHeight}`);
+  globalThis.innerWidth = oldInnerW; globalThis.innerHeight = oldInnerH;
+  sceneMod.resize();
+  sceneMod.applyQuality("medium");
+  assert.equal(postMod.isPostEnabled(), false);
+  assert.equal(skyUniforms.linearOut.value, 0);
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), false, "medium 직접 렌더");
+  sceneMod.applyQuality("low");
+  assert.equal(postMod.isPostEnabled(), false);
+  assert.equal(skyUniforms.linearOut.value, 0);
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), false, "low 직접 렌더");
+  renderer.render(scene, camera);
+  assert.ok(renderer.info.render.calls > 0, "직접 렌더 경로 유지");
+  sceneMod.applyQuality("high");
+  assert.equal(postMod.isPostEnabled(), true);
+  assert.equal(skyUniforms.linearOut.value, 1);
+  console.log(`    post ${st.sceneWidth}x${st.sceneHeight} bloom=${st.bloomWidth}x${st.bloomHeight} ` +
+    `passes=${st.passes}`);
 });
 
 check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절차 산 설선/산록·구름 유니폼", () => {

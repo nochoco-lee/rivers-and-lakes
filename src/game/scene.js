@@ -6,6 +6,7 @@
 import { M } from "./state.js?v=202612280028";
 import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612280028";
 import { applyWind, windMat } from "./wind.js?v=202612280028";
+import { configurePost, isPostEnabled } from "./post.js?v=202612280028";
 import { Part } from "./geom.js?v=202612280028";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
@@ -56,6 +57,7 @@ export const skyUniforms = {
   time: { value: 0 },
   cloudCover: { value: 0.22 },
   cloudColor: { value: new THREE.Color(0xffffff) },
+  linearOut: { value: 0 },
 };
 const skyDome = new THREE.Mesh(
   new THREE.SphereGeometry(360, 24, 14),
@@ -66,7 +68,7 @@ const skyDome = new THREE.Mesh(
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `varying vec3 vDir;
       uniform vec3 topColor, horizonColor, bottomColor, sunColor, sunDir, cloudColor;
-      uniform float sunGlow, night, time, cloudCover;
+      uniform float sunGlow, night, time, cloudCover, linearOut;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
       float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float noise2(vec2 p){
@@ -100,6 +102,7 @@ const skyDome = new THREE.Mesh(
           cloud *= smoothstep(0.02, 0.24, h);
           col = mix(col, cloudColor, cloud * 0.9);
         }
+        if (linearOut > 0.5) col = pow(max(col, 0.0), vec3(2.2));
         gl_FragColor = vec4(col, 1.0);
       }`,
   }));
@@ -361,6 +364,8 @@ export function updateEffects(dt, playerPos, night, dawnDusk) {
 export function applyQuality(level) {
   QUALITY.level = level;
   Object.assign(QUALITY, QUALITY_PRESETS[level]);
+  configurePost(level);
+  skyUniforms.linearOut.value = isPostEnabled() ? 1 : 0;
   setNormalMapping(level !== "low");
   renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
   if (sun.shadow.mapSize.x !== QUALITY.shadowMap) {

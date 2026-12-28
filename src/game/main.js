@@ -3,6 +3,7 @@
 import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280028";
 import { M, S } from "./state.js?v=202612280028";
 import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612280028";
+import { tryPostRender } from "./post.js?v=202612280028";
 import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280028";
 import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280028";
 import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280028";
@@ -251,7 +252,7 @@ export function frame(now) {
   updateQuality(realDt);
   updateAudioPlace();
   syncMeshes(Math.min(realDt, 0.05));
-  renderer.render(scene, camera);
+  if (!tryPostRender(renderer, scene, camera)) renderer.render(scene, camera);
   updateRenderStats();
 }
 // ---------- 세이브/이어하기 (docs/spec-review.md 지속성) ----------
