@@ -3,12 +3,12 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612290140";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612290140";
-import { applyWind, windMat } from "./wind.js?v=202612290140";
-import { configurePost, isPostEnabled } from "./post.js?v=202612290140";
-import { Part } from "./geom.js?v=202612290140";
-import { groundHeight, waterAt } from "./physics.js?v=202612290140";
+import { M } from "./state.js?v=202612290150";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612290150";
+import { applyWind, windMat } from "./wind.js?v=202612290150";
+import { configurePost, isPostEnabled } from "./post.js?v=202612290150";
+import { Part } from "./geom.js?v=202612290150";
+import { groundHeight, waterAt } from "./physics.js?v=202612290150";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -90,6 +90,10 @@ const skyDome = new THREE.Mesh(
         vec3 col = h > 0.0
           ? mix(horizonColor, topColor, pow(h, 0.55))
           : mix(horizonColor, bottomColor, pow(-h, 0.6));
+        // 2026-12-29: 지평선 연무 띠 — 흐린 날에도 하늘과 땅 경계가 부드러운 봄 안개로 번지게
+        float hb = exp(-abs(h) * 9.0) * (1.0 - night);
+        vec3 hazeCol = mix(horizonColor, sunColor, 0.18 * sunGlow) * 1.08;
+        col = mix(col, hazeCol, hb * 0.32);
         float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
         col += sunColor * (pow(s, 350.0) * 1.6 + pow(s, 24.0) * 0.45 + pow(s, 4.0) * 0.16) * sunGlow;
         vec3 d = normalize(vDir);
@@ -434,26 +438,183 @@ for (let i = 0; i < QUALITY_PRESETS.high.mist; i++) {
   sp.userData = { x: Math.random(), z: Math.random(), drift: 0.1 + Math.random() * 0.25, ph: Math.random() * 6.28 };
   scene.add(sp); mists.push(sp);
 }
+// ---------- 수묵 원경 산맥 (지평선 실루엣 링) ----------
+// 도시 안에서도 사방 지평선에 겹겹의 산 능선이 수묵 담채처럼 흐리게 걸리게
+// 한다. 카메라 x/z를 따라 움직이고 밑동은 그날 하늘 지평선색에 녹아든다.
+// (2026-12-29 실제 브라우저: 항주 지평선이 평평한 회색 벽처럼 보이던 문제)
+const HORIZON_LAYERS = [
+  { r: 345, h: 54, amp: 34, ink: 0x748ea3, mix: 0.52, opacity: 0.55, seed: 1.3 },
+  { r: 298, h: 40, amp: 26, ink: 0x52727b, mix: 0.34, opacity: 0.68, seed: 4.1 },
+  { r: 252, h: 25, amp: 18, ink: 0x3f5e5a, mix: 0.17, opacity: 0.8, seed: 7.7 },
+];
+const horizonGroup = new THREE.Group();
+horizonGroup.name = "inkHorizon";
+horizonGroup.userData.shared = true;
+scene.add(horizonGroup);
+const horizonRanges = [];
+{
+  const SEG = 120, TAU = Math.PI * 2;
+  for (let li = 0; li < HORIZON_LAYERS.length; li++) {
+    const L = HORIZON_LAYERS[li];
+    const pos = new Float32Array((SEG + 1) * 2 * 3);
+    const hAttr = new Float32Array((SEG + 1) * 2);
+    const idx = [];
+    for (let i = 0; i <= SEG; i++) {
+      const a = (i / SEG) * TAU;
+      const n = 0.5 + 0.28 * Math.sin(a * 3 + L.seed) + 0.16 * Math.sin(a * 7 + L.seed * 1.9) +
+        0.09 * Math.sin(a * 13 + L.seed * 2.7) + 0.06 * Math.sin(a * 23 + L.seed * 3.3);
+      const k = Math.max(0.12, Math.min(1.15, n));
+      const top = L.h + L.amp * k;
+      const x = Math.cos(a) * L.r, z = Math.sin(a) * L.r;
+      const o = i * 6, h = i * 2;
+      pos[o] = x; pos[o + 1] = -30; pos[o + 2] = z;
+      pos[o + 3] = x; pos[o + 4] = top; pos[o + 5] = z;
+      hAttr[h] = 0; hAttr[h + 1] = 1;
+      if (i < SEG) {
+        const b = i * 2, t0 = b + 1, b2 = b + 2, t2 = b + 3;
+        idx.push(b, b2, t0, t0, b2, t2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("aH", new THREE.BufferAttribute(hAttr, 1));
+    geo.setIndex(idx);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTop: { value: new THREE.Color(L.ink) },
+        uBottom: { value: new THREE.Color(0xcfe4f2) },
+        uOpacity: { value: L.opacity },
+        uLinearOut: skyUniforms.linearOut,
+      },
+      vertexShader: `attribute float aH; varying float vH;
+        void main(){ vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform vec3 uTop, uBottom; uniform float uOpacity, uLinearOut; varying float vH;
+        void main(){
+          float k = smoothstep(0.0, 0.9, vH);
+          vec3 col = mix(uBottom, uTop, k);
+          if (uLinearOut > 0.5) col = pow(max(col, 0.0), vec3(2.2));
+          gl_FragColor = vec4(col, (0.2 + 0.8 * k) * uOpacity);
+        }`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -8 + li;
+    horizonGroup.add(mesh);
+    horizonRanges.push({ mesh, mat, def: L });
+  }
+}
+const _hrColor = new THREE.Color(), _hrHaze = new THREE.Color();
+
+// ---------- 길잡이 바람 결 (고스트 오브 쓰시마식 디제틱 유도) ----------
+// 진행 중인 주이야기/의뢰 목적지 방향으로 바람 줄무늬와 꽃잎이 살짝 흐른다.
+// 목적지가 없으면 산들바람만 남는다. main.js가 guide={x,z}를 넘겨준다.
+const STREAK_COUNT = 28;
+const streakTexture = (() => {
+  const cv = document.createElement("canvas"); cv.width = 16; cv.height = 128;
+  const g = cv.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "rgba(255,255,255,0)");
+  grad.addColorStop(0.35, "rgba(255,255,255,.5)");
+  grad.addColorStop(0.7, "rgba(255,255,255,.85)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad; g.fillRect(0, 0, 16, 128);
+  return new THREE.CanvasTexture(cv);
+})();
+const streakGeo = new THREE.PlaneGeometry(0.16, 3.4);
+streakGeo.rotateX(-Math.PI / 2);
+const streakMat = new THREE.MeshBasicMaterial({
+  map: streakTexture, color: 0xfff6e2, transparent: true, opacity: 0,
+  depthWrite: false, side: THREE.DoubleSide, fog: false,
+});
+const windStreaks = new THREE.InstancedMesh(streakGeo, streakMat, STREAK_COUNT);
+windStreaks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+windStreaks.frustumCulled = false;
+windStreaks.visible = false;
+windStreaks.renderOrder = 1;
+scene.add(windStreaks);
+const streakSeed = [];
+for (let i = 0; i < STREAK_COUNT; i++)
+  streakSeed.push({ x: (Math.random() - 0.5) * 40, z: (Math.random() - 0.5) * 40,
+    y: 0.35 + Math.random() * 1.9, spd: 6 + Math.random() * 5,
+    len: 0.7 + Math.random() * 0.8, w: 0.7 + Math.random() * 0.8 });
+const streakDummy = new THREE.Object3D();
+let guideK = 0, guideX = 1, guideZ = 0.15;
+
 let effectsTime = 0;
-export function updateEffects(dt, playerPos, night, dawnDusk, fireflyActivity = 1) {
+export function updateEffects(dt, playerPos, night, dawnDusk, fireflyActivity = 1, guide = null) {
   effectsTime += dt;
   const t = effectsTime;
   skyDome.position.copy(camera.position);
   skyUniforms.time.value = effectsTime;
+  // 길잡이 바람 방향 부드럽게 전환 (목적지 방향 → 없으면 산들바람)
+  if (guide && (guide.x || guide.z)) {
+    guideX += (guide.x - guideX) * Math.min(1, dt * 2.2);
+    guideZ += (guide.z - guideZ) * Math.min(1, dt * 2.2);
+    guideK += (1 - guideK) * Math.min(1, dt * 1.6);
+  } else {
+    guideK += (0 - guideK) * Math.min(1, dt * 0.8);
+  }
+  const gLen = Math.hypot(guideX, guideZ) || 1;
+  const gjx = guideX / gLen, gjz = guideZ / gLen;
+  const wrap44 = (v) => ((v % 44) + 44) % 44;
   // 꽃잎: 플레이어 주변 44m 상자 안에서 떨어지며 흔들린다 (상자는 플레이어를 따라간다)
+  // 길잡이 바람이 있으면 바람결을 따라 목적지 쪽으로 조금 더 실려 간다.
   {
     const pos = petals.geometry.attributes.position, n = QUALITY.petals;
     petals.geometry.setDrawRange(0, n);
+    const pwx = 0.7 + gjx * 3.2 * guideK, pwz = 0.15 + gjz * 3.2 * guideK;
     for (let i = 0; i < n; i++) {
       const s = petalSeed[i];
       const y = 9 - ((s.y * 9 + t * s.fall) % 9);
       pos.setXYZ(i,
-        playerPos.x + ((s.x * 44 + t * 0.7) % 44) - 22 + Math.sin(t * s.sway + s.ph) * 1.2,
+        playerPos.x + wrap44(s.x * 44 + t * pwx) - 22 + Math.sin(t * s.sway + s.ph) * 1.2,
         playerPos.y + y,
-        playerPos.z + s.z * 44 - 22 + Math.cos(t * s.sway * 0.8 + s.ph) * 1.2);
+        playerPos.z + wrap44(s.z * 44 + t * pwz) - 22 + Math.cos(t * s.sway * 0.8 + s.ph) * 1.2);
     }
     pos.needsUpdate = true;
     petals.material.opacity = 0.55 * (1 - night * 0.75);
+  }
+  // 바람 줄무늬: 길잡이 방향으로 흐르는 옅은 바람 결 (목적지가 있을 때만)
+  {
+    const show = guideK > 0.02 && night < 0.85;
+    windStreaks.visible = show;
+    streakMat.opacity = 0.34 * guideK * (1 - night * 0.55);
+    if (show) {
+      const rotY = Math.atan2(gjx, gjz);
+      for (let i = 0; i < STREAK_COUNT; i++) {
+        const s = streakSeed[i];
+        s.x += gjx * s.spd * dt * (0.35 + 0.65 * guideK);
+        s.z += gjz * s.spd * dt * (0.35 + 0.65 * guideK);
+        if (s.x > 20) s.x -= 40; else if (s.x < -20) s.x += 40;
+        if (s.z > 20) s.z -= 40; else if (s.z < -20) s.z += 40;
+        streakDummy.position.set(playerPos.x + s.x, playerPos.y + s.y + Math.sin(t * 1.7 + i) * 0.12,
+          playerPos.z + s.z);
+        streakDummy.rotation.set(0, rotY, 0);
+        streakDummy.scale.set(s.w, 1, s.len);
+        streakDummy.updateMatrix();
+        windStreaks.setMatrixAt(i, streakDummy.matrix);
+      }
+      windStreaks.instanceMatrix.needsUpdate = true;
+    }
+  }
+  // 수묵 원경 산맥: 카메라를 따라다니며 하늘 지평선 연무색에 밑동을 맞춘다
+  horizonGroup.position.set(camera.position.x, 0, camera.position.z);
+  {
+    const nightF = skyUniforms.night.value;
+    const horizon = skyUniforms.horizonColor.value, sunC = skyUniforms.sunColor.value;
+    _hrHaze.copy(horizon).lerp(
+      _hrColor.copy(horizon).lerp(sunC, 0.18 * skyUniforms.sunGlow.value).multiplyScalar(1.08),
+      0.32 * (1 - nightF));
+    for (const r of horizonRanges) {
+      const u = r.mat.uniforms;
+      u.uBottom.value.copy(_hrHaze);
+      _hrColor.setHex(r.def.ink).lerp(horizon, r.def.mix);
+      if (nightF > 0.01) _hrColor.multiplyScalar(1 - nightF * 0.68);
+      if (dawnDusk > 0.01) _hrColor.lerp(sunC, Math.min(0.35, dawnDusk * 0.22));
+      u.uTop.value.copy(_hrColor);
+      u.uOpacity.value = r.def.opacity * (1 - nightF * 0.12);
+    }
   }
   // 불티: 밤에 등불 주변처럼 떠오른다
   {

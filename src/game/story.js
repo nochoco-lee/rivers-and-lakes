@@ -3,15 +3,15 @@
 // 설계: docs/story-act1.md. 절차 의뢰(quests.js, 📜)와 구분되게 ★로 표시하고
 // HUD·의뢰 패널·지도에 따로 올린다. 인물은 단계 따라 거점을 옮겨 다니며
 // (객잔 마을→낙양→개봉 집결), 해법 선택은 세이브에 남아 다음 막 조건을 정한다.
-import { S, checkTitleChange } from "./state.js?v=202612290140";
-import { clampStanding } from "./rules.js?v=202612290140";
-import { toast } from "./ui.js?v=202612290140";
-import { makeNpc } from "./characters.js?v=202612290140";
-import { safeSpawnNear } from "./physics.js?v=202612290140";
-import { addLedger } from "./systems.js?v=202612290140";
-import { affiliation, currentSect, gainContribution, rankName } from "./sects.js?v=202612290140";
-import { playSfx } from "./audio.js?v=202612290140";
-import { setArmed } from "./armed.js?v=202612290140";
+import { S, checkTitleChange } from "./state.js?v=202612290150";
+import { clampStanding } from "./rules.js?v=202612290150";
+import { toast } from "./ui.js?v=202612290150";
+import { makeNpc } from "./characters.js?v=202612290150";
+import { safeSpawnNear } from "./physics.js?v=202612290150";
+import { addLedger } from "./systems.js?v=202612290150";
+import { affiliation, currentSect, gainContribution, rankName } from "./sects.js?v=202612290150";
+import { playSfx } from "./audio.js?v=202612290150";
+import { setArmed } from "./armed.js?v=202612290150";
 
 // ---------- 코어 미러 (src/core/story.ts와 같은 규칙) ----------
 export const STORY_TITLE = "청운패";

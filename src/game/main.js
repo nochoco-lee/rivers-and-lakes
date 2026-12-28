@@ -1,34 +1,35 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612290140";
-import { M, S } from "./state.js?v=202612290140";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612290140";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612290140";
-import { animateHorse, animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612290140";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612290140";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612290140";
-import { $ } from "./dom.js?v=202612290140";
-import { toast, updateHud } from "./ui.js?v=202612290140";
-import { camPitch, camYaw } from "./input.js?v=202612290140";
-import { step } from "./sim.js?v=202612290140";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612290140";
-import { restoreWilderness } from "./wilderness.js?v=202612290140";
-import { restoreBoatVoyage } from "./river.js?v=202612290140";
-import { locationById } from "./map.js?v=202612290140";
-import { refreshMartialStats } from "./martial.js?v=202612290140";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612290140";
-import { groundHeight, waterAt } from "./physics.js?v=202612290140";
-import { terrainAtWorld } from "./data.js?v=202612290140";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612290140";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612290140";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612290140";
-import { ensureHorse } from "./horse.js?v=202612290140";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612290140";
-import { updateWeatherFx } from "./weather-fx.js?v=202612290140";
-import { updateWater } from "./water.js?v=202612290140";
-import { updateWind } from "./wind.js?v=202612290140";
-import { updateSurfaceMaterials } from "./textures.js?v=202612290140";
-import { updateContactShadows } from "./contact-shadow.js?v=202612290140";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612290150";
+import { M, S } from "./state.js?v=202612290150";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612290150";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612290150";
+import { animateHorse, animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612290150";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612290150";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612290150";
+import { $ } from "./dom.js?v=202612290150";
+import { toast, updateHud } from "./ui.js?v=202612290150";
+import { camPitch, camYaw } from "./input.js?v=202612290150";
+import { step } from "./sim.js?v=202612290150";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612290150";
+import { restoreWilderness } from "./wilderness.js?v=202612290150";
+import { restoreBoatVoyage } from "./river.js?v=202612290150";
+import { locationById } from "./map.js?v=202612290150";
+import { refreshMartialStats } from "./martial.js?v=202612290150";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612290150";
+import { groundHeight, waterAt } from "./physics.js?v=202612290150";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612290150";
+import { storyObjectiveHubId } from "./story.js?v=202612290150";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612290150";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612290150";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612290150";
+import { ensureHorse } from "./horse.js?v=202612290150";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612290150";
+import { updateWeatherFx } from "./weather-fx.js?v=202612290150";
+import { updateWater } from "./water.js?v=202612290150";
+import { updateWind } from "./wind.js?v=202612290150";
+import { updateSurfaceMaterials } from "./textures.js?v=202612290150";
+import { updateContactShadows } from "./contact-shadow.js?v=202612290150";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -67,13 +68,17 @@ export function updateSky() {
   const wx = currentWeatherEffects();
   const grey = wx.skyGrey * (1 - (A[7] + (B[7] - A[7]) * t) * 0.45);
   if (grey > 0.01) {
-    top.lerp(_skyB.setHex(0x5e6c7c), grey * 0.75);
-    horizon.lerp(_skyB.setHex(0x9aa8b4), grey * 0.7);
+    // 흐린 날에도 차가운 회색 벽이 아니라 봄 안개의 따뜻한 회백색으로 번지게
+    top.lerp(_skyB.setHex(0x63788e), grey * 0.72);
+    horizon.lerp(_skyB.setHex(0xb8b9ab), grey * 0.66);
   }
   if (wx.fogTint) fog.lerp(_skyB.setHex(wx.fogTint), 0.45 + wx.skyGrey * 0.3);
   const sunInt = (A[4] + (B[4] - A[4]) * t) * wx.sunFactor;
   const night = A[7] + (B[7] - A[7]) * t;
   nightFactor = night;
+  // 흐린 낮의 안개도 살짝 따뜻한 회백색으로 (하늘·지평선과 이어지는 봄 연무)
+  if (wx.skyGrey > 0.01 && night < 0.9)
+    fog.lerp(_skyB.setHex(0xbcc0b2), 0.22 * wx.skyGrey * (1 - night));
   dawnDuskFactor = Math.max(0, 1 - Math.abs(night - 0.5) * 2.4) * (sunInt > 0.3 ? 1 : 0.4);
   skyUniforms.topColor.value.copy(top).convertLinearToSRGB();
   skyUniforms.horizonColor.value.copy(horizon).convertLinearToSRGB();
@@ -128,6 +133,31 @@ export function updateSky() {
   // 비 오는 밤 객잔 등롱: 궂은 날일수록 등불이 더 따뜻하게 번진다
   lanternLight.intensity = night * 1.1 * wx.lanternFactor;
   alleyLight.intensity = night * 1.0 * wx.lanternFactor;
+}
+
+// ---------- 길잡이 바람 ----------
+// 주이야기(없으면 진행 중 의뢰) 목적지 거점 방향. 고스트 오브 쓰시마의 바람길처럼
+// 꽃잎과 바람 줄무늬가 그쪽으로 살짝 흐른다 (scene.js updateEffects 6번째 인자).
+function guideWindDir(pp) {
+  if (!S.started) return null;
+  let targetHub = null;
+  if (S.story) { try { targetHub = storyObjectiveHubId(S.story); } catch { targetHub = null; } }
+  if (!targetHub || targetHub === S.locationId) {
+    targetHub = null;
+    for (const prog of Object.values(S.cityQuests || {})) {
+      if (!prog || prog.state !== "active" || !prog.def) continue;
+      const st = prog.def.stages && prog.def.stages[prog.stage];
+      const th = (st && st.hubId) || prog.def.destHubId || null;
+      if (th && th !== S.locationId) { targetHub = th; break; }
+    }
+  }
+  if (!targetHub) return null;
+  const hw = hubWorldPos(targetHub);
+  if (!hw) return null;
+  const pw = S.wilderness ? { x: S.wilderness.worldX, z: S.wilderness.worldZ } : pp;
+  const dx = hw.x - pw.x, dz = hw.z - pw.z, d = Math.hypot(dx, dz);
+  if (d < 25) return null;
+  return { x: dx / d, z: dz / d };
 }
 
 // ---------- 렌더 동기화 ----------
@@ -214,7 +244,8 @@ export function syncMeshes(dt = 1 / 60) {
   const wildTerrain = S.wilderness ? terrainAtWorld(S.wilderness.worldX, S.wilderness.worldZ).terrain : null;
   const fireflyActivity = nightFactor > 0.08 && (!wx.precip || wx.precip === "none") && wk !== "fog" &&
     wildTerrain !== "desert" && wildTerrain !== "snow" ? 1 : 0;
-  updateEffects(dt, p.pos, nightFactor, Math.max(dawnDuskFactor, mistBoost), fireflyActivity);
+  updateEffects(dt, p.pos, nightFactor, Math.max(dawnDuskFactor, mistBoost), fireflyActivity,
+    guideWindDir(p.pos));
   updateWeatherFx(dt, p.pos, wx, nightFactor, lastSheltered);
   playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
   // 3인칭 카메라 궤도
