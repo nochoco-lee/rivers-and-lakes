@@ -1,8 +1,8 @@
 // meditation.js — 운기조식 장소 제한 (코어 src/core/meditation.ts 미러, 25번)
-import { S } from "./state.js?v=202612290260";
-import { currentSectLife } from "./sect-access.js?v=202612290260";
-import { affiliation, sectHere } from "./sects.js?v=202612290260";
-import { atResidence } from "./player-sect.js?v=202612290260";
+import { S } from "./state.js?v=202612290270";
+import { currentSectLife } from "./sect-access.js?v=202612290270";
+import { affiliation, sectHere } from "./sects.js?v=202612290270";
+import { atResidence } from "./player-sect.js?v=202612290270";
 
 export const INN_ROOM_COST = 20;
 export const INN_ROOM_DURATION_MIN = 720;

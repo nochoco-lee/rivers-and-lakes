@@ -237,37 +237,7 @@ export function cityDressPlan(layout, hubId) {
     }
   }
 
-  // 2) travelPoint 진입로(첫 화면) 밀도 보강: 안쪽 잔디 띠(가장자리+5~10m)에
-  //    짧은 간격으로 화단·관목·석화분·등롱·깃발을 엇갈리게 놓는다.
-  for (const r of roads) {
-    if (rectDist(r, tp.x, tp.z) > 26) continue;
-    const alongX = r.w >= r.d;
-    const len = alongX ? r.w : r.d, wid = alongX ? r.d : r.w;
-    if (wid >= 26) continue;
-    for (const side of [-1, 1]) {
-      for (const extra of [5.4, 8.6]) {
-        let t = -len / 2 + 2.5, k = 0;
-        while (t < len / 2 - 2.5) {
-          const off = wid / 2 + extra + rng() * 1.2;
-          const x = alongX ? r.x + t : r.x + side * off;
-          const z = alongX ? r.z + side * off : r.z + t;
-          if (Math.hypot(x - tp.x, z - tp.z) < 32) {
-            const kp = (k + (side > 0 ? 1 : 0)) % 6, outer = extra > 6.5;
-            if (!outer && kp === 0) placePlanter(x, z, alongX ? 0 : Math.PI / 2);
-            else if (!outer && kp === 3) put("lantern", x, z, { color: 0xc23a2a });
-            else if (!outer && kp === 4) put("pennant", x, z, { rot: pick(4) * Math.PI / 2, variant: pick(4) });
-            else if (kp === 1 || kp === 2) blossomPatch(x, z, 4);
-            else if (kp === 5 || outer) put("shrub", x, z, { variant: pick(3), scale: 0.95 + rng() * 0.4, rot: rng() * 6.28 });
-            else blossomPatch(x, z, 3);
-          }
-          k++;
-          t += 7.2 + rng() * 2.0;
-        }
-      }
-    }
-  }
-
-  // 3) 대로 뒤편 잔디·빈 터 정원 클러스터: 가장자리에서 7~32m 안쪽에 16~21m 간격
+  // 잔디 정원 클러스터 (진입로 앞마당·뒤편 정원 공용)
   const gardenCluster = (x, z) => {
     const roll = rng();
     let kind = null;
@@ -301,6 +271,49 @@ export function cityDressPlan(layout, hubId) {
         put("barrel", bx + 0.82, bz + (rng() - 0.5) * 0.3, { variant: pick(2) });
     }
   };
+
+  // 2) travelPoint 진입로(첫 화면) 밀도 보강: 안쪽 잔디 띠(가장자리+5~10m)에
+  //    짧은 간격으로 화단·관목·석화분·등롱·깃발을 엇갈리게 놓는다.
+  for (const r of roads) {
+    if (rectDist(r, tp.x, tp.z) > 26) continue;
+    const alongX = r.w >= r.d;
+    const len = alongX ? r.w : r.d, wid = alongX ? r.d : r.w;
+    if (wid >= 26) continue;
+    for (const side of [-1, 1]) {
+      for (const extra of [5.4, 8.6]) {
+        let t = -len / 2 + 2.5, k = 0;
+        while (t < len / 2 - 2.5) {
+          const off = wid / 2 + extra + rng() * 1.2;
+          const x = alongX ? r.x + t : r.x + side * off;
+          const z = alongX ? r.z + side * off : r.z + t;
+          if (Math.hypot(x - tp.x, z - tp.z) < 32) {
+            const kp = (k + (side > 0 ? 1 : 0)) % 6, outer = extra > 6.5;
+            if (!outer && kp === 0) placePlanter(x, z, alongX ? 0 : Math.PI / 2);
+            else if (!outer && kp === 3) put("lantern", x, z, { color: 0xc23a2a });
+            else if (!outer && kp === 4) put("pennant", x, z, { rot: pick(4) * Math.PI / 2, variant: pick(4) });
+            else if (kp === 1 || kp === 2) blossomPatch(x, z, 4);
+            else if (kp === 5 || outer) put("shrub", x, z, { variant: pick(3), scale: 0.95 + rng() * 0.4, rot: rng() * 6.28 });
+            else blossomPatch(x, z, 3);
+          }
+          k++;
+          t += 7.2 + rng() * 2.0;
+        }
+      }
+    }
+  }
+
+  // 2.5) 도착지 앞마당: travelPoint 둘레 잔디(12~27m 고리)에 정원 클러스터.
+  //      성벽 밖 잔디에 역참이 놓인 도시(예: 남경 남문 앞)도 첫 화면이 살아난다.
+  for (const [rr, n] of [[12.5, 10], [18, 14], [24, 16]]) {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + rng() * 0.45;
+      const rad = rr + rng() * 2.5;
+      const x = tp.x + Math.cos(a) * rad, z = tp.z + Math.sin(a) * rad;
+      if (free(x, z, 1.5)) gardenCluster(x, z);
+    }
+  }
+
+  // 3) 대로 뒤편 잔디·빈 터 정원 클러스터: 가장자리에서 7~32m 안쪽에 16~21m 간격
   const lanes = [7.5, 12.5, 18.0, 23.5, 29.5];
   for (const r of roads) {
     if (used.tree >= caps.tree && used.bamboo >= caps.bamboo && used.planter >= caps.planter &&
