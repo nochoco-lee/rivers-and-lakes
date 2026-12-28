@@ -6,22 +6,22 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612290810";
-import { M, S, checkTitleChange } from "./state.js?v=202612290810";
-import { clampStanding } from "./rules.js?v=202612290810";
-import { box, cyl, label } from "./scene.js?v=202612290810";
-import { makeNpc } from "./characters.js?v=202612290810";
-import { toast, updateHud } from "./ui.js?v=202612290810";
-import { addLedger } from "./systems.js?v=202612290810";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612290810";
-import { affiliation } from "./sects.js?v=202612290810";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612290810";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612290810";
-import { locationById, advanceGameTime } from "./map.js?v=202612290810";
-import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612290810";
-import { showMenu } from "./actions.js?v=202612290810";
-import { dropLootFromNpc } from "./loot.js?v=202612290810";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290810";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612290802";
+import { M, S, checkTitleChange } from "./state.js?v=202612290802";
+import { clampStanding } from "./rules.js?v=202612290802";
+import { box, cyl, label } from "./scene.js?v=202612290802";
+import { makeNpc } from "./characters.js?v=202612290802";
+import { toast, updateHud } from "./ui.js?v=202612290802";
+import { addLedger } from "./systems.js?v=202612290802";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612290802";
+import { affiliation } from "./sects.js?v=202612290802";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612290802";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612290802";
+import { locationById, advanceGameTime } from "./map.js?v=202612290802";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612290802";
+import { showMenu } from "./actions.js?v=202612290802";
+import { dropLootFromNpc } from "./loot.js?v=202612290802";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290802";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -56,54 +56,29 @@ function subPolyline(river, a, b) {
 
 function routeEdges() {
   const janggangHanshu = W(114.3, 30.6), minjiangMouth = W(104.0, 29.3);
-  const weiMouth = W(110.2, 34.6), zhenjiangCanal = W(119.45, 31.985);
+  const weiMouth = W(110.2, 34.6), canalNorth = W(118.0, 32.0), canalMouth = W(118.8, 32.1);
   return [
     { a: "chengdu", b: "emei", legs: [
       { riverId: "minjiang", from: portW("chengdu"), to: minjiangMouth },
       { riverId: "janggang", from: minjiangMouth, to: portW("emei") } ] },
-    { a: "chengdu", b: "chongqing", legs: [
-      { riverId: "minjiang", from: portW("chengdu"), to: minjiangMouth },
-      { riverId: "janggang", from: minjiangMouth, to: portW("chongqing") } ] },
-    { a: "emei", b: "chongqing", legs: [
-      { riverId: "janggang", from: portW("emei"), to: portW("chongqing") } ] },
-    { a: "chongqing", b: "wuhan", legs: [
-      { riverId: "janggang", from: portW("chongqing"), to: portW("wuhan") } ] },
-    { a: "wuhan", b: "surochae", legs: [
-      { riverId: "janggang", from: portW("wuhan"), to: portW("surochae") } ] },
-    { a: "wudang", b: "wuhan", legs: [
-      { riverId: "hanshu", from: portW("wudang"), to: janggangHanshu } ] },
+    { a: "emei", b: "surochae", legs: [
+      { riverId: "janggang", from: portW("emei"), to: portW("surochae") } ] },
     { a: "wudang", b: "surochae", legs: [
       { riverId: "hanshu", from: portW("wudang"), to: janggangHanshu },
       { riverId: "janggang", from: janggangHanshu, to: portW("surochae") } ] },
-    { a: "surochae", b: "nanjing", legs: [
-      { riverId: "janggang", from: portW("surochae"), to: portW("nanjing") } ] },
-    { a: "nanjing", b: "yangzhou", legs: [
-      { riverId: "janggang", from: portW("nanjing"), to: zhenjiangCanal },
-      { riverId: "grand_canal", from: zhenjiangCanal, to: portW("yangzhou") } ] },
-    { a: "nanjing", b: "suzhou", legs: [
-      { riverId: "janggang", from: portW("nanjing"), to: zhenjiangCanal },
-      { riverId: "canal", from: zhenjiangCanal, to: portW("suzhou") } ] },
-    { a: "yangzhou", b: "suzhou", legs: [
-      { riverId: "grand_canal", from: portW("yangzhou"), to: zhenjiangCanal },
-      { riverId: "canal", from: zhenjiangCanal, to: portW("suzhou") } ] },
-    { a: "yangzhou", b: "hangzhou", legs: [
-      { riverId: "grand_canal", from: portW("yangzhou"), to: zhenjiangCanal },
-      { riverId: "canal", from: zhenjiangCanal, to: portW("hangzhou") } ] },
-    { a: "suzhou", b: "hangzhou", legs: [
-      { riverId: "canal", from: portW("suzhou"), to: portW("hangzhou") } ] },
-    { a: "suzhou", b: "surochae", legs: [
-      { riverId: "canal", from: portW("suzhou"), to: zhenjiangCanal },
-      { riverId: "janggang", from: zhenjiangCanal, to: portW("surochae") } ] },
-    { a: "kaifeng", b: "yangzhou", legs: [
-      { riverId: "grand_canal", from: portW("kaifeng"), to: portW("yangzhou") } ] },
-    { a: "kaifeng", b: "surochae", legs: [
-      { riverId: "grand_canal", from: portW("kaifeng"), to: zhenjiangCanal },
-      { riverId: "janggang", from: zhenjiangCanal, to: portW("surochae") } ] },
-    { a: "luoyang", b: "kaifeng", legs: [
-      { riverId: "huanghe", from: portW("luoyang"), to: portW("kaifeng") } ] },
     { a: "xian", b: "luoyang", legs: [
       { riverId: "wei", from: portW("xian"), to: weiMouth },
       { riverId: "huanghe", from: weiMouth, to: portW("luoyang") } ] },
+    { a: "luoyang", b: "kaifeng", legs: [
+      { riverId: "huanghe", from: portW("luoyang"), to: portW("kaifeng") } ] },
+    { a: "kaifeng", b: "surochae", legs: [
+      { riverId: "grand_canal", from: portW("kaifeng"), to: canalMouth },
+      { riverId: "janggang", from: canalMouth, to: portW("surochae") } ] },
+    { a: "suzhou", b: "hangzhou", legs: [
+      { riverId: "canal", from: portW("suzhou"), to: portW("hangzhou") } ] },
+    { a: "suzhou", b: "surochae", legs: [
+      { riverId: "canal", from: portW("suzhou"), to: canalNorth },
+      { riverId: "janggang", from: canalMouth, to: portW("surochae") } ] },
   ];
 }
 function edgePath(edge, forward) {
@@ -179,8 +154,8 @@ export function riverRoutesFrom(fromPortId) {
 export const riverRoute = (from, to) =>
   riverRoutesFrom(from).find((r) => r.toPortId === to) || null;
 
-export const BOAT_BASE_FARE = 8, BOAT_FARE_PER_METER = 0.01375 / 2.8, BOAT_SPEED = 14; // 코어 미러 (1008m/도)
-export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 2.8, upstream: 1.75 / 2.8 };
+export const BOAT_BASE_FARE = 8, BOAT_FARE_PER_METER = 0.01375 / 1.4, BOAT_SPEED = 14; // 코어 미러
+export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 1.4, upstream: 1.75 / 1.4 };
 export function boatFare(route, ctx = {}) {
   let fare = BOAT_BASE_FARE + route.distanceMeters * BOAT_FARE_PER_METER;
   if (ctx.surochaeMember) fare *= 0.5;
