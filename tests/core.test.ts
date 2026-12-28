@@ -4019,7 +4019,8 @@ test("강 확장: 주요 강 폭·항행·위험도와 나루터 데이터 (JSON
     assert.ok(r.widthMeters >= 26 && r.navigable, `${r.name} 항행 가능 폭`);
     assert.ok(r.danger >= 0 && r.danger <= 1);
   }
-  assert.equal(GEOGRAPHY.ports.length, 9);
+  // 2026-12-28: 양주·남경·무한·중경 4개 도시가 늘며 나루터도 9→13곳으로 늘었다.
+  assert.equal(GEOGRAPHY.ports.length, 13);
   for (const p of GEOGRAPHY.ports) {
     assert.ok(byId[p.riverId], `${p.name} 강 연결`);
     assert.equal(portAtHub(p.hubId)?.id, p.id);
