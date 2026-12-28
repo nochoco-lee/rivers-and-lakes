@@ -475,7 +475,7 @@ export function voyageRemainingMeters(v: BoatVoyage): number {
 // ---------- 갑판 ----------
 
 /** 큰 배 갑판 크기(m). 길이 방향이 진행 방향이다. */
-export const BOAT_DECK = { length: 17, width: 5.6, deckY: 1.05 } as const;
+export const BOAT_DECK = { length: 26, width: 8.4, deckY: 1.25 } as const;
 
 /**
  * 갑판 위 로컬 오프셋(좌우/전후)을 월드 좌표로. heading은 배의 yaw.
@@ -502,7 +502,7 @@ export function worldToDeck(
 
 /** 갑판 밖으로 나가지 않게 로컬 오프셋을 클램프한다 (난간). */
 export function clampToDeck(side: number, forward: number): { side: number; forward: number } {
-  const hw = BOAT_DECK.width / 2 - 0.45, hl = BOAT_DECK.length / 2 - 0.6;
+  const hw = BOAT_DECK.width / 2 - 0.5, hl = BOAT_DECK.length / 2 - 0.7;
   return { side: Math.max(-hw, Math.min(hw, side)),
            forward: Math.max(-hl, Math.min(hl, forward)) };
 }
@@ -700,6 +700,9 @@ export function sanitizeVoyage(raw: unknown): BoatVoyage | null {
     nextPirateAtMeters: isNum(raw.nextPirateAtMeters) ? raw.nextPirateAtMeters : 200,
     pirate, resume,
     anchoredAtHideout: !!raw.anchoredAtHideout,
-    pendingChoice: typeof raw.pendingChoice === "string" ? raw.pendingChoice : null,
+    // 격퇴/도주 뒤 선택 메뉴가 닫힌 채 저장됐어도 뱃사공에게서 재개할 수 있게
+    pendingChoice: typeof raw.pendingChoice === "string" ? raw.pendingChoice
+      : pirate && (pirate.state === "resolved" || pirate.state === "fleeing")
+        ? "chase_hideout" : null,
   };
 }
