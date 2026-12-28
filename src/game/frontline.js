@@ -2,10 +2,10 @@
 // 곤륜-마교 접경(혈운관·황사진)은 고정 지도가 아니라 밀고 밀리는 전선이다.
 // 세력도는 시간·NPC 사건·플레이어 행동(의뢰·서열·전투·보급)으로 움직이고,
 // 극단에서는 거점 장악이 바뀐다. 소식은 길 소식(worldNews)과 객잔 정보로 닿는다.
-import { S } from "./state.js?v=202612281502";
-import { toast } from "./ui.js?v=202612281502";
-import { hubWorldPos } from "./data.js?v=202612281502";
-import { makeNpc } from "./characters.js?v=202612281502";
+import { S } from "./state.js?v=202612282224";
+import { toast } from "./ui.js?v=202612282224";
+import { hubWorldPos } from "./data.js?v=202612282224";
+import { makeNpc } from "./characters.js?v=202612282224";
 
 // ---------- 코어 미러 규칙 (src/core/frontline.ts와 같은 수치) ----------
 export const FRONT_HUB_IDS = ["magyo_outpost", "border_market"];

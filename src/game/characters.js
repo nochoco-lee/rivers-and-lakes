@@ -1,11 +1,11 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612281502";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612281502";
-import { windMat } from "./wind.js?v=202612281502";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612281502";
-import { addCollider } from "./physics.js?v=202612281502";
-import { Part } from "./geom.js?v=202612281502";
+import { M, S } from "./state.js?v=202612282224";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612282224";
+import { windMat } from "./wind.js?v=202612282224";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612282224";
+import { addCollider } from "./physics.js?v=202612282224";
+import { Part } from "./geom.js?v=202612282224";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -454,17 +454,37 @@ function applyIdle(person, dt, still) {
   if (out && s.w === 0) { s.kind = null; s.wait = 1 + Math.random() * 4; }
 }
 
-/** opts.idle = 가만히 있을 때 대기 동작(NPC용). opts.attack = 공격 진행도(0~1). 연속 공격은 두 가지 베기를 번갈아 쓴다 */
+// 피격 움찔: 상체와 고개가 뒤로 젖고 팔이 벌어진다. t = 0(맞은 순간)~1
+function applyFlinch(person, t) {
+  const k = Math.sin(Math.PI * Math.sqrt(Math.max(0, Math.min(1, t))));
+  const { upper, headPivot, armL, armR, shinL, shinR } = person;
+  if (upper) {
+    upper.rotation.x -= 0.28 * k; upper.rotation.y += 0.18 * k;
+    upper.position.z += 0.92 * Math.sin(0.28 * k); // 골반을 축으로
+    upper.position.y += 0.92 * (1 - Math.cos(0.28 * k));
+  }
+  if (headPivot) headPivot.rotation.x -= 0.12 * k;
+  if (armL) armL.rotation.z -= 0.4 * k;
+  if (armR) armR.rotation.z += 0.4 * k;
+  if (shinL) shinL.rotation.x += 0.2 * k;
+  if (shinR) shinR.rotation.x += 0.3 * k;
+}
+
+/** opts.hit = 피격 진행도(0~1). opts.idle = 가만히 있을 때 대기 동작(NPC용). opts.attack = 공격 진행도(0~1). 연속 공격은 두 가지 베기를 번갈아 쓴다 */
 export function animatePerson(person, dt, opts = {}) {
   const result = poseBody(person, dt, opts);
   const a = person.anim;
   if (opts.idle) applyIdle(person, dt, !!a && a.blend < 0.05 && a.speed < 0.25 &&
-    !(opts.swinging || opts.downed || opts.dead || opts.meditating || opts.airborne || opts.mounted));
-  if (opts.attack == null || opts.downed || opts.dead) { a.attackT = null; return result; }
+    !(opts.swinging || opts.hit != null || opts.downed || opts.dead || opts.meditating || opts.airborne || opts.mounted));
+  const flinch = () => {
+    if (opts.hit != null && !opts.downed && !opts.dead) applyFlinch(person, opts.hit);
+    return result;
+  };
+  if (opts.attack == null || opts.downed || opts.dead) { if (a) a.attackT = null; return flinch(); }
   if (a.attackT == null || opts.attack < a.attackT) a.combo = ((a.combo ?? -1) + 1) % ATTACKS.length;
   a.attackT = opts.attack;
   applyAttack(person, opts.attack, a.combo, opts.mounted || opts.airborne ? 0 : 1 - a.blend);
-  return result;
+  return flinch();
 }
 
 function poseBody(person, dt, opts) {
