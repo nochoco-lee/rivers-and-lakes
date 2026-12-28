@@ -204,6 +204,8 @@ const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}
 const sceneMod = await import(`../src/game/scene.js${q}`);
 const postMod = await import(`../src/game/post.js${q}`);
 const contactMod = await import(`../src/game/contact-shadow.js${q}`);
+const aoMod = await import(`../src/game/building-ao.js${q}`);
+const batchMod = await import(`../src/game/static-batch.js${q}`);
 const waterMod = await import(`../src/game/water.js${q}`);
 const landformMod = await import(`../src/game/landforms.js${q}`);
 const windMod = await import(`../src/game/wind.js${q}`);
@@ -637,6 +639,29 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
     `petals=${petalPoints.geometry.drawRange.count}`);
 });
 
+check("등롱 바닥 광원: 야간 인스턴싱 풀·낮 비활성·점광원 수 유지", () => {
+  const { updateLanterns, lightPool, lanternLightPools, lanternLightPoolState, QUALITY } = sceneMod;
+  loadLocation("hangzhou", "travel");
+  S.player.pos.set(0, 0, 18);
+  updateLanterns(S.player.pos, 1, 2000);
+  const st = lanternLightPoolState();
+  assert.ok(lanternLightPools.isInstancedMesh, "바닥 광원 인스턴싱 메시");
+  assert.ok(st.instances > 0 && st.instances <= st.max, `바닥 광원 ${st.instances}/${st.max}`);
+  assert.equal(st.instances, st.entries, "엔트리와 인스턴스 수 일치");
+  assert.ok(st.opacity > 0.2 && st.opacity <= 0.4, `야간 광원 불투명도 ${st.opacity}`);
+  assert.ok(st.radius >= 2 && st.radius <= 4.8, `광원 반경 ${st.radius}`);
+  const lit = lightPool.filter((l) => l.intensity > 0).length;
+  assert.ok(lit > 0 && lit <= QUALITY.pointLights, `점광원 ${lit}/${QUALITY.pointLights}`);
+  updateLanterns(S.player.pos, 1, 2005);
+  assert.equal(lanternLightPoolState().instances, st.instances, "틱 사이 광원 수 유지");
+  updateLanterns(S.player.pos, 0, 2010);
+  const off = lanternLightPoolState();
+  assert.equal(off.visible, false, "낮에는 바닥 광원 꺼짐");
+  assert.equal(off.instances, 0, "낮에는 인스턴스 0");
+  assert.equal(off.opacity, 0, "낮에는 불투명도 0");
+  console.log(`    pools=${st.instances}/${st.max} radius=${st.radius.toFixed(2)} lit=${lit}`);
+});
+
 check("포스트프로세스: high 저해상도 블룸·비네트/컬러 그레이드, medium/low 직접 렌더", () => {
   const { renderer, scene, camera, QUALITY, skyUniforms } = sceneMod;
   sceneMod.applyQuality("high");
@@ -697,6 +722,49 @@ check("창호 불빛: 낮에는 은은하고 밤에는 따뜻하게 밝아진다
   const back = sceneMod.glowMaterialState();
   assert.ok(Math.abs(back.intensity - day.intensity) < 0.001, "낮 발광 복원");
   console.log(`    glow mats=${day.count} day=${day.intensity.toFixed(2)} night=${night.intensity.toFixed(2)}`);
+});
+
+check("건물 기저·처마 AO: 사방 인스턴싱 밴드·재로딩 정리", () => {
+  loadLocation("hangzhou", "travel");
+  const st = aoMod.buildingAOState();
+  assert.equal(st.built, true, "AO 인스턴싱 메시 생성");
+  assert.equal(st.visible, true, "AO 밴드 표시");
+  assert.ok(st.base > 100 && st.base <= st.max, `기저 밴드 ${st.base}/${st.max}`);
+  assert.equal(st.eave, st.base, "처마 밴드 수 일치");
+  assert.equal(st.ground, st.base, "바닥 밴드 수 일치");
+  assert.equal(st.base, st.baseTotal, "기저 엔트리 전량 반영");
+  assert.equal(st.baseTotal % 4, 0, "건물당 4면 엔트리");
+  loadLocation("hangzhou", "travel");
+  const again = aoMod.buildingAOState();
+  assert.equal(again.baseTotal, st.baseTotal, "재로딩 시 AO 누적 없음");
+  assert.equal(again.base, st.base, "재로딩 후 인스턴스 수 유지");
+  S.player.pos.set(0, 0, 138);
+  enterWilderness(0, 1);
+  const wild = aoMod.buildingAOState();
+  assert.equal(wild.baseTotal, 0, "야외 전환 시 AO 엔트리 정리");
+  assert.equal(wild.visible, false, "야외 전환 시 AO 숨김");
+  loadLocation("hangzhou", "travel");
+  assert.equal(aoMod.buildingAOState().base, st.base, "거점 복귀 시 AO 복원");
+  console.log(`    ao base=${st.base} eave=${st.eave} ground=${st.ground} max=${st.max}`);
+});
+
+check("정적 메시 병합: 열린 건물·소품 재질별 배치·드로우콜 절감", () => {
+  loadLocation("hangzhou", "travel");
+  const st = batchMod.staticBatchState();
+  assert.ok(st.groups > 10, `병합 대상 그룹 ${st.groups}`);
+  assert.ok(st.merged > 10, `병합 메시 ${st.merged}`);
+  assert.ok(st.saved > 100, `절감 메시 ${st.saved}`);
+  assert.ok(st.after < st.before, `메시 ${st.before}->${st.after}`);
+  const roofs = (S.openBuildings || []).flatMap((b) => b.roofMeshes || []);
+  assert.ok(roofs.length > 0 && roofs.every((m) => m.parent), "열린 건물 지붕 참조 유지");
+  assert.ok(sceneMod.lanternRegistry.length > 0 &&
+    sceneMod.lanternRegistry.every((e) => e.obj.parent), "등롱 참조 유지");
+  loadLocation("hangzhou", "travel");
+  const again = batchMod.staticBatchState();
+  assert.equal(again.before, st.before, "재로딩 시 병합 대상 수 동일");
+  assert.equal(again.after, st.after, "재로딩 시 병합 결과 동일");
+  console.log(`    groups=${st.groups} meshes=${st.before}->${st.after} ` +
+    `buckets=${st.merged} saved=${st.saved}`);
 });
 
 check("접지 그림자: 정적 소품·동적 캐릭터 인스턴싱 블롭과 거점 전환 정리", () => {

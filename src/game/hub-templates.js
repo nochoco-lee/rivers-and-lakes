@@ -13,6 +13,7 @@ import { inferNpcJob } from "./rules.js?v=202612280028";
 import { assignSchedules } from "./schedule.js?v=202612280028";
 import { Part } from "./geom.js?v=202612280028";
 import { curvedRoof } from "./roof.js?v=202612280028";
+import { addBuildingAO } from "./building-ao.js?v=202612280028";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -116,6 +117,7 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, o
   if (signText && opts.open !== false)
     return openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signText, opts);
   const g = new THREE.Group(); g.position.set(x, baseY, z); g.userData.occluderGroup = true; M.chunkGroup.add(g);
+  if (opts.ao !== false) addBuildingAO(x, z, w, d, h, baseY, opts.rotationY || 0);
   const saved = M.chunkGroup; M.chunkGroup = g;
   box(w + 0.7, 0.3, d + 0.7, 0x9a8a76, 0, 0.02, 0, M.chunkGroup, "stone"); // 기단
   box(w, h, d, wallColor, 0, h / 2, 0, M.chunkGroup, "wall");
@@ -192,7 +194,8 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   const cos = Math.round(Math.cos(rotY)), sin = Math.round(Math.sin(rotY));
   const g = new THREE.Group();
   g.position.set(x, baseY, z); g.rotation.y = rotY;
-  g.userData.occluderGroup = true; M.chunkGroup.add(g);
+  g.userData.occluderGroup = true; g.userData.staticBatch = true; M.chunkGroup.add(g);
+  if (opts.ao !== false) addBuildingAO(x, z, w, d, h, baseY, rotY);
   const saved = M.chunkGroup; M.chunkGroup = g;
   const accent = FACILITY_ACCENT[facility] ?? 0x7a4a32;
   const WOODC = 0x8a6a48, DARK = 0x4a3826;
