@@ -1,16 +1,16 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612290830";
-import { M, S, checkTitleChange } from "./state.js?v=202612290830";
-import { label } from "./scene.js?v=202612290830";
-import { toast } from "./ui.js?v=202612290830";
-import { onCrimeWitnessed } from "./hostility.js?v=202612290830";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612290830";
-import { npcScheduleDialogue } from "./schedule.js?v=202612290830";
-import { sectDefs } from "./data.js?v=202612290830";
-import { currentWeatherEffects } from "./weather.js?v=202612290830";
-import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612290830";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290830";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612300815";
+import { M, S, checkTitleChange } from "./state.js?v=202612300815";
+import { label } from "./scene.js?v=202612300815";
+import { toast } from "./ui.js?v=202612300815";
+import { onCrimeWitnessed } from "./hostility.js?v=202612300815";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612300815";
+import { npcScheduleDialogue } from "./schedule.js?v=202612300815";
+import { sectDefs } from "./data.js?v=202612300815";
+import { currentWeatherEffects } from "./weather.js?v=202612300815";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612300815";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612300815";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
