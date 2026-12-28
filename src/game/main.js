@@ -47,6 +47,7 @@ export const SKY_KEYS = [
 export const _skyA = new THREE.Color(), _skyB = new THREE.Color();
 const _cloudColor = new THREE.Color();
 const _sunFocus = new THREE.Vector3();
+const _moonDir = new THREE.Vector3();
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function lerpHex(a, b, t, out) { _c1.setHex(a); _c2.setHex(b); return out.copy(_c1).lerp(_c2, t); }
 export let nightFactor = 0, dawnDuskFactor = 0;
@@ -90,11 +91,18 @@ export function updateSky() {
   const ang = dayT * Math.PI;
   const pp = S.player.pos;
   const sunDir = new THREE.Vector3(Math.cos(ang), Math.max(0.06, Math.sin(ang)), 0.42).normalize();
-  if (night > 0.6) sunDir.set(-0.45, 0.75, -0.3).normalize(); // 달
+  const nh = h >= 18 ? h - 18 : h + 6;
+  const nightT = Math.min(1, Math.max(0, nh / 12));
+  _moonDir.set(Math.cos(nightT * Math.PI),
+    Math.max(0.10, Math.sin(nightT * Math.PI) * 0.82 + 0.06), -0.28).normalize();
+  skyUniforms.moonDir.value.copy(_moonDir);
+  const lunar = ((S.gameMin / 1440) / 29.53 + 0.5) % 1;
+  skyUniforms.moonPhase.value = 0.5 - 0.5 * Math.cos(lunar * Math.PI * 2);
+  if (night > 0.6) sunDir.copy(_moonDir);
   skyUniforms.sunDir.value.copy(sunDir);
   const sunColor = lerpHex(A[5], B[5], t, new THREE.Color());
   skyUniforms.sunColor.value.copy(sunColor).convertLinearToSRGB();
-  skyUniforms.sunGlow.value = 0.25 + (1 - night) * 0.75;
+  skyUniforms.sunGlow.value = 0.08 + (1 - night) * 0.92;
   // 구름 색: 맑으면 흰 구름, 흐리면 회색, 밤이면 어둡게, 새벽/황혼엔 햇빛을 머금는다
   _cloudColor.setHex(0xffffff).lerp(_skyB.setHex(0x6b7787), Math.min(1, wx.skyGrey * 1.05));
   _cloudColor.multiplyScalar(1 - night * 0.74);
@@ -180,7 +188,10 @@ export function syncMeshes(dt = 1 / 60) {
   // 안개 날씨에는 땅안개 스프라이트도 짙어진다 (scene.js 미수정, 입력만 조정)
   const mistBoost = currentWeather().kind === "fog" ? 0.95
     : wx.precip === "rain" ? 0.35 : 0;
-  updateEffects(dt, p.pos, nightFactor, Math.max(dawnDuskFactor, mistBoost));
+  const wildTerrain = S.wilderness ? terrainAtWorld(S.wilderness.worldX, S.wilderness.worldZ).terrain : null;
+  const fireflyActivity = nightFactor > 0.08 && !wx.precip && wk !== "fog" &&
+    wildTerrain !== "desert" && wildTerrain !== "snow" ? 1 : 0;
+  updateEffects(dt, p.pos, nightFactor, Math.max(dawnDuskFactor, mistBoost), fireflyActivity);
   updateWeatherFx(dt, p.pos, wx, nightFactor, lastSheltered);
   playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
   // 3인칭 카메라 궤도

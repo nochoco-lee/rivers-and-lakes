@@ -16,12 +16,12 @@ import { groundHeight, waterAt } from "./physics.js?v=202612280028";
 export const QUALITY = {
   level: "high", // high | medium | low
   pixelRatio: 2, shadowMap: 2048, shadowExtent: 34,
-  pointLights: 10, petals: 650, embers: 220, mist: 22,
+  pointLights: 10, petals: 650, embers: 220, mist: 22, fireflies: 90,
 };
 const QUALITY_PRESETS = {
-  high:   { pixelRatio: 2,   shadowMap: 2048, shadowExtent: 34, pointLights: 10, petals: 650, embers: 220, mist: 22 },
-  medium: { pixelRatio: 1.5, shadowMap: 1024, shadowExtent: 28, pointLights: 7,  petals: 380, embers: 140, mist: 14 },
-  low:    { pixelRatio: 1,   shadowMap: 512,  shadowExtent: 22, pointLights: 4,  petals: 160, embers: 70,  mist: 8 },
+  high:   { pixelRatio: 2,   shadowMap: 2048, shadowExtent: 34, pointLights: 10, petals: 650, embers: 220, mist: 22, fireflies: 90 },
+  medium: { pixelRatio: 1.5, shadowMap: 1024, shadowExtent: 28, pointLights: 7,  petals: 380, embers: 140, mist: 14, fireflies: 48 },
+  low:    { pixelRatio: 1,   shadowMap: 512,  shadowExtent: 22, pointLights: 4,  petals: 160, embers: 70,  mist: 8,  fireflies: 0 },
 };
 function initialQuality() {
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent || "") ||
@@ -52,6 +52,8 @@ export const skyUniforms = {
   horizonColor: { value: new THREE.Color(0xcfe4f2) },
   bottomColor: { value: new THREE.Color(0x8a9a7a) },
   sunDir: { value: new THREE.Vector3(0.5, 0.6, 0.3) },
+  moonDir: { value: new THREE.Vector3(-0.45, 0.75, -0.3) },
+  moonPhase: { value: 1 },
   sunColor: { value: new THREE.Color(0xffe9c0) },
   sunGlow: { value: 0.55 },
   night: { value: 0 },
@@ -68,8 +70,8 @@ const skyDome = new THREE.Mesh(
       void main(){ vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `varying vec3 vDir;
-      uniform vec3 topColor, horizonColor, bottomColor, sunColor, sunDir, cloudColor;
-      uniform float sunGlow, night, time, cloudCover, linearOut;
+      uniform vec3 topColor, horizonColor, bottomColor, sunColor, sunDir, moonDir, cloudColor;
+      uniform float sunGlow, night, time, cloudCover, linearOut, moonPhase;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
       float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float noise2(vec2 p){
@@ -90,10 +92,35 @@ const skyDome = new THREE.Mesh(
           : mix(horizonColor, bottomColor, pow(-h, 0.6));
         float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
         col += sunColor * (pow(s, 350.0) * 1.6 + pow(s, 24.0) * 0.45 + pow(s, 4.0) * 0.16) * sunGlow;
+        vec3 d = normalize(vDir);
         if (night > 0.03 && h > 0.02) {
-          vec3 cell = floor(normalize(vDir) * 90.0);
-          float star = step(0.997, hash(cell)) * night * smoothstep(0.02, 0.35, h);
-          col += vec3(0.9, 0.95, 1.0) * star * 0.8;
+          vec3 c1 = floor(d * 84.0), c2 = floor(d * 156.0);
+          float s1 = step(0.9965, hash(c1)), s2 = step(0.9992, hash(c2));
+          float tw1 = 0.72 + 0.28 * sin(time * 1.7 + hash(c1 + 11.0) * 6.2831);
+          float tw2 = 0.75 + 0.25 * sin(time * 2.3 + hash(c2 + 5.0) * 6.2831);
+          float starVis = night * smoothstep(0.02, 0.35, h) * (1.0 - cloudCover * 0.55);
+          col += vec3(0.86, 0.92, 1.0) * (s1 * tw1 * 0.75 + s2 * tw2 * 0.95) * starVis;
+        }
+        float mvis = smoothstep(0.02, 0.35, night);
+        if (mvis > 0.001) {
+          vec3 md = normalize(moonDir);
+          float mdot = dot(d, md);
+          if (mdot > 0.0) {
+            vec3 mr = cross(md, vec3(0.0, 1.0, 0.0));
+            if (dot(mr, mr) < 0.0001) mr = vec3(1.0, 0.0, 0.0);
+            mr = normalize(mr);
+            vec3 mu = normalize(cross(mr, md));
+            vec2 mp = vec2(dot(d, mr), dot(d, mu)) / max(mdot, 0.001);
+            float rr = length(mp), R = 0.02;
+            float disc = 1.0 - smoothstep(R * 0.82, R, rr);
+            float halfChord = sqrt(max(0.0, R * R - rr * rr));
+            float term = mp.x - (1.0 - 2.0 * moonPhase) * halfChord;
+            float lit = smoothstep(-0.0025, 0.0025, term);
+            float halo = pow(max(mdot, 0.0), 420.0) * 0.42 + pow(max(mdot, 0.0), 36.0) * 0.06;
+            col += vec3(0.52, 0.64, 0.86) * halo * mvis * (0.35 + 0.65 * moonPhase);
+            col = mix(col, vec3(0.07, 0.10, 0.15), disc * mvis * 0.45);
+            col = mix(col, vec3(0.93, 0.95, 1.0), disc * lit * mvis);
+          }
         }
         if (h > 0.0 && cloudCover > 0.01) {
           vec2 p = vDir.xz / max(vDir.y, 0.08);
@@ -367,9 +394,12 @@ export const petals = makePoints(QUALITY_PRESETS.high.petals, 0.15,
   softTexture("rgba(255,255,255,1)", "rgba(255,255,255,0)"), THREE.NormalBlending, 0.55);
 export const embers = makePoints(QUALITY_PRESETS.high.embers, 0.14,
   softTexture("rgba(255,220,160,1)", "rgba(255,120,40,0)"), THREE.AdditiveBlending, 0.9);
-const petalSeed = [], emberSeed = [];
+export const fireflies = makePoints(QUALITY_PRESETS.high.fireflies, 0.22,
+  softTexture("rgba(220,255,170,1)", "rgba(120,220,80,0)"), THREE.AdditiveBlending, 0.85);
+const petalSeed = [], emberSeed = [], fireflySeed = [];
 {
   const pc = petals.geometry.attributes.color, ec = embers.geometry.attributes.color;
+  const fc = fireflies.geometry.attributes.color;
   const c = new THREE.Color();
   for (let i = 0; i < QUALITY_PRESETS.high.petals; i++) {
     petalSeed.push({ x: Math.random(), y: Math.random(), z: Math.random(),
@@ -382,6 +412,13 @@ const petalSeed = [], emberSeed = [];
       rise: 0.3 + Math.random() * 0.7, sway: 1 + Math.random() * 2, ph: Math.random() * 6.28 });
     c.setHex(i % 3 ? 0xffa040 : 0xffd080);
     ec.setXYZ(i, c.r, c.g, c.b);
+  }
+  for (let i = 0; i < QUALITY_PRESETS.high.fireflies; i++) {
+    fireflySeed.push({ x: Math.random(), z: Math.random(), h: Math.random() * 1.3,
+      dx: 0.15 + Math.random() * 0.35, dz: 0.15 + Math.random() * 0.35,
+      sway: 0.5 + Math.random() * 1.1, ph: Math.random() * 6.28, ph2: Math.random() * 6.28 });
+    c.setHex(i % 4 === 0 ? 0xf0ffb0 : (i % 2 ? 0xd8ff8a : 0xb6f06a));
+    fc.setXYZ(i, c.r, c.g, c.b);
   }
 }
 // 안개 스프라이트: 땅 가까이 큰 옅은 덩어리가 천천히 흐른다
@@ -398,7 +435,7 @@ for (let i = 0; i < QUALITY_PRESETS.high.mist; i++) {
   scene.add(sp); mists.push(sp);
 }
 let effectsTime = 0;
-export function updateEffects(dt, playerPos, night, dawnDusk) {
+export function updateEffects(dt, playerPos, night, dawnDusk, fireflyActivity = 1) {
   effectsTime += dt;
   const t = effectsTime;
   skyDome.position.copy(camera.position);
@@ -433,6 +470,22 @@ export function updateEffects(dt, playerPos, night, dawnDusk) {
     }
     pos.needsUpdate = true;
     embers.material.opacity = 0.9 * night;
+  }
+  // 반딧불: 밤에 풀숲·물가 근처에서 천천히 떠오른다
+  {
+    const pos = fireflies.geometry.attributes.position, n = QUALITY.fireflies;
+    fireflies.geometry.setDrawRange(0, n);
+    fireflies.visible = night > 0.08 && fireflyActivity > 0 && n > 0;
+    fireflies.material.opacity = 0.85 * night * fireflyActivity;
+    if (fireflies.visible) for (let i = 0; i < n; i++) {
+      const s = fireflySeed[i];
+      const x = playerPos.x + ((s.x * 34 + t * s.dx) % 34) - 17 + Math.sin(t * s.sway + s.ph) * 1.1;
+      const z = playerPos.z + ((s.z * 34 + t * s.dz) % 34) - 17 + Math.cos(t * s.sway * 0.8 + s.ph) * 1.1;
+      if (waterAt(x, z)) { pos.setXYZ(i, x, -999, z); continue; }
+      const gy = Math.max(groundHeight(x, z, playerPos.y + 2), playerPos.y - 0.8);
+      pos.setXYZ(i, x, gy + 0.45 + s.h + Math.sin(t * 1.3 + s.ph2) * 0.35, z);
+    }
+    pos.needsUpdate = true;
   }
   // 안개: 새벽·황혼·밤에 짙어진다
   mistMaterial.opacity = 0.065 * Math.max(dawnDusk, night * 0.7); // 땅안개는 옅게 (화면이 뿌예지지 않게)
