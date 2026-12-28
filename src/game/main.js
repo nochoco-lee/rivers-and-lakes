@@ -2,7 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280028";
 import { M, S } from "./state.js?v=202612280028";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612280028";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612280028";
 import { tryPostRender } from "./post.js?v=202612280028";
 import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280028";
 import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280028";
@@ -27,6 +27,7 @@ import { updateWeatherFx } from "./weather-fx.js?v=202612280028";
 import { updateWater } from "./water.js?v=202612280028";
 import { updateWind } from "./wind.js?v=202612280028";
 import { updateSurfaceMaterials } from "./textures.js?v=202612280028";
+import { updateContactShadows } from "./contact-shadow.js?v=202612280028";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -163,6 +164,7 @@ export function syncMeshes(dt = 1 / 60) {
     animatePerson(n.mesh, dt, { downed: n.downed, swinging: n.swingT > 0 });
     if (n.swingT > 0) n.mesh.armR.rotation.x = -2.2 * Math.sin(n.swingT / 0.3 * Math.PI);
   }
+  updateContactShadows(p, S.npcs, horseMesh.group);
   const wx = currentWeatherEffects();
   updateWater(dt, {
     night: nightFactor, skyColor: hemi.color,
@@ -173,6 +175,7 @@ export function syncMeshes(dt = 1 / 60) {
   const wet = wx.precip === "rain" ? Math.min(1, wx.precipRate || 0)
     : wx.precip === "snow" ? Math.min(0.5, (wx.precipRate || 0) * 0.5) : 0;
   updateSurfaceMaterials({ wet, night: nightFactor });
+  updateGlowMaterials(nightFactor);
   updateLanterns(p.pos, Math.min(1.35, nightFactor * wx.lanternFactor), S.tick);
   // 안개 날씨에는 땅안개 스프라이트도 짙어진다 (scene.js 미수정, 입력만 조정)
   const mistBoost = currentWeather().kind === "fog" ? 0.95

@@ -471,10 +471,48 @@ export const mat = (c, vertex = false) => {
   }
   return _matCache.get(key);
 };
-// 스스로 빛나는 재질 (창호 불빛·등롱): 밤에도 밝게 보인다
-export const glowMat = (c, intensity = 0.85) => new THREE.MeshPhongMaterial({
-  color: c, emissive: c, emissiveIntensity: intensity, flatShading: true,
-});
+// 스스로 빛나는 재질 (창호 불빛·등롱): 낮에는 은은하게, 밤에는 따뜻하게
+const _glowCache = new Map();
+const _glowMats = new Set();
+const _glowWarm = new THREE.Color(0xffa64a);
+let _glowNight = 0;
+const _glowTmp = new THREE.Color();
+function applyGlowMaterial(m) {
+  const t = Math.max(0, Math.min(1, _glowNight));
+  m.emissiveIntensity = m.userData.glowBase * (0.3 + 0.85 * t);
+  _glowTmp.setHex(m.userData.glowHex).lerp(_glowWarm, t * 0.35);
+  m.emissive.copy(_glowTmp);
+}
+export const glowMat = (c, intensity = 0.85) => {
+  const key = c + "|" + intensity;
+  let m = _glowCache.get(key);
+  if (!m) {
+    m = new THREE.MeshPhongMaterial({
+      color: c, emissive: c, emissiveIntensity: intensity, flatShading: true,
+    });
+    m.userData.sharedMat = true;
+    m.userData.glowBase = intensity;
+    m.userData.glowHex = c;
+    applyGlowMaterial(m);
+    _glowCache.set(key, m);
+    _glowMats.add(m);
+  }
+  return m;
+};
+export function updateGlowMaterials(night = 0) {
+  const t = Math.max(0, Math.min(1, night));
+  if (Math.abs(t - _glowNight) < 0.005) return;
+  _glowNight = t;
+  for (const m of _glowMats) applyGlowMaterial(m);
+}
+export function glowMaterialState() {
+  const first = _glowMats.values().next().value;
+  return {
+    count: _glowMats.size, night: _glowNight,
+    intensity: first ? first.emissiveIntensity : 0,
+    emissive: first ? first.emissive.getHex() : 0,
+  };
+}
 // 정점 색상 그라데이션: 아래 어둡게(AO), 위 밝게. 지면 패치 노이즈에도 쓴다.
 export function addVertexGradient(geo, bottom = 0.76, top = 1.06) {
   const pos = geo.attributes.position;

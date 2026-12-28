@@ -10,6 +10,7 @@ import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNe
 import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280028";
 import { buildInnVillage } from "./hub.js?v=202612280028";
 import { assignSchedules } from "./schedule.js?v=202612280028";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612280028";
 import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612280028";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
@@ -195,6 +196,7 @@ export function buildLayoutElement(el, loc) {
         lb.position.set(0, 2.45, 0.4); lb.scale.set(1.9, 0.48, 1); g.add(lb);
       }
       M.chunkGroup = saved;
+      addStaticContactShadow(el.x, el.z, baseY, (el.w || 2.4) * 0.5, (el.d || 1.4) * 0.68, el.rotationY || 0);
       const [cw, cd] = rotatedColliderDims(el.w || 2.4, el.d || 1.4, el.rotationY || 0);
       addCollider(el.x, el.z, cw, cd, baseY + (el.h || 0.9) + 0.05);
       break;
@@ -302,6 +304,7 @@ export function buildLayoutProp(prop) {
     case "pine": M.chunkGroup = saved; pineAt(x, z, y, !!prop.snow); return;
     case "bamboo": M.chunkGroup = saved; bamboo(x, z, y); return;
     case "rock": M.chunkGroup = saved;
+      addStaticContactShadow(x, z, y, 0.72 * (prop.scale || 1), 0.62 * (prop.scale || 1), prop.rotationY || 0);
       rockAt(x, z, y, prop.scale || 1, prop.color ?? 0x8a8a90); return;
     case "lantern": M.chunkGroup = saved;
       lanternAt(x, z, y, prop.color ?? 0xc23a2a); return;
@@ -309,6 +312,7 @@ export function buildLayoutProp(prop) {
       box(0.9, 0.85, 0.9, 0xa8885e, 0, 0.42, 0, M.chunkGroup, "wood");
       box(0.95, 0.12, 0.95, 0x8a6a44, 0, 0.9, 0);
       addCollider(x, z, 0.95, 0.95, y + 0.95);
+      addStaticContactShadow(x, z, y, 0.68, 0.68, prop.rotationY || 0);
       break;
     case "jar": {
       const jarBody = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 9),
@@ -318,6 +322,7 @@ export function buildLayoutProp(prop) {
       cyl(0.3, 0.3, 0.07, 0x6a4530, 0, 1.08, 0); // 뚜껑
       cyl(0.47, 0.47, 0.09, 0x7a5238, 0, 0.52, 0); // 띠 무늬
       addCollider(x, z, 0.8, 0.8, y + 1.0);
+      addStaticContactShadow(x, z, y, 0.52, 0.52, prop.rotationY || 0);
       break;
     }
     case "cart": // 손수레
@@ -336,6 +341,7 @@ export function buildLayoutProp(prop) {
         box(1.15, 0.08, 0.08, 0x5f4630, 1.28, 0.58, sz * 0.4);
       }
       addCollider(x, z, 1.8, 1.2, y + 1.0);
+      addStaticContactShadow(x, z, y, 1.08, 0.74, prop.rotationY || 0);
       break;
     case "well": // 우물
       cyl(0.78, 0.88, 0.85, 0x9a8a76, 0, 0.42, 0, M.chunkGroup, 12, "stone");
@@ -349,6 +355,7 @@ export function buildLayoutProp(prop) {
       cyl(0.07, 0.07, 1.7, 0x7a5230, 0, 1.95, 0).rotation.z = Math.PI / 2; // 두레박 축
       cyl(0.16, 0.2, 0.3, 0x8a6a44, 0, 1.25, 0); // 두레박
       addCollider(x, z, 1.6, 1.6, y + 0.9);
+      addStaticContactShadow(x, z, y, 0.98, 0.98, prop.rotationY || 0);
       break;
     case "boat": // 운하 배 (뱃사공 옆)
       box(1.7, 0.5, 4.2, 0x7a5230, 0, 0.3, 0, M.chunkGroup, "wood");
@@ -361,11 +368,13 @@ export function buildLayoutProp(prop) {
       cabinRoof.rotation.x = Math.PI / 2; cabinRoof.scale.set(1, 1, 0.62); // 둥근 지붕 선실
       cyl(0.05, 0.05, 3.0, 0x5f4630, 0, 1.9, 1.2);
       windBox(0.06, 0.7, 0.5, 0xc23a2a, 0, 3.05, 1.45, M.chunkGroup, { amplitude: 0.12 }); // 깃발
+      addStaticContactShadow(x, z, y, 1.02, 2.2, prop.rotationY || 0);
       break;
     case "banner": // 깃발/현수막 기둥
       cyl(0.07, 0.09, 3.6, 0x5f4630, 0, 1.8, 0);
       windBox(0.08, 1.9, 0.65, prop.color ?? 0xc23a2a, 0, 2.45, 0.42);
       addCollider(x, z, 0.35, 0.35, y + 3.6);
+      addStaticContactShadow(x, z, y, 0.34, 0.34, prop.rotationY || 0);
       break;
     case "herb": { // 약초 등 수집물
       for (let i = 0; i < 5; i++) {
@@ -375,6 +384,7 @@ export function buildLayoutProp(prop) {
         leaf.castShadow = true; g.add(leaf);
       }
       cyl(0.09, 0.13, 0.3, 0xd98ab8, 0, 0.45, 0); // 꽃
+      addStaticContactShadow(x, z, y, 0.36, 0.36, prop.rotationY || 0);
       break;
     }
     default:
@@ -526,6 +536,7 @@ export function buildHubFromLayout(loc, layout) {
 }
 export function buildLocationScene(loc) {
   S.openBuildings = []; S.collectibles = [];
+  clearStaticContactShadows();
   const layout = hubLayoutOf(loc.id); // 데이터 기반 거점 (data/hub-layouts.json)
   if (layout) { buildHubFromLayout(loc, layout); return; }
   switch (loc.template) {

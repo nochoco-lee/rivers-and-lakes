@@ -203,6 +203,7 @@ const { locationById, questHubMarks } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 const sceneMod = await import(`../src/game/scene.js${q}`);
 const postMod = await import(`../src/game/post.js${q}`);
+const contactMod = await import(`../src/game/contact-shadow.js${q}`);
 const waterMod = await import(`../src/game/water.js${q}`);
 const landformMod = await import(`../src/game/landforms.js${q}`);
 const windMod = await import(`../src/game/wind.js${q}`);
@@ -400,6 +401,7 @@ check("렌더 예산: 등롱 글로우 배치·원거리 소품 그림자 LOD·�
   assert.ok(target.shadowMeshes.every((m) => m.castShadow), "가까운 소품 castShadow 켜짐");
   S.player.pos.set(0, 0, 18);
   updateHubLod(true);
+  contactMod.updateContactShadows(S.player, S.npcs, charMod.horseMesh.group);
   sceneMod.renderer.render(sceneMod.scene, sceneMod.camera);
   const st = sceneMod.updateRenderStats(true);
   assert.ok(st.drawCalls > 0 && st.triangles > 0, "드로우콜/삼각형 계측");
@@ -680,6 +682,38 @@ check("포스트프로세스: high 저해상도 블룸·비네트/컬러 그레�
   assert.equal(skyUniforms.linearOut.value, 1);
   console.log(`    post ${st.sceneWidth}x${st.sceneHeight} bloom=${st.bloomWidth}x${st.bloomHeight} ` +
     `passes=${st.passes}`);
+});
+
+check("창호 불빛: 낮에는 은은하고 밤에는 따뜻하게 밝아진다", () => {
+  sceneMod.updateGlowMaterials(0);
+  const day = sceneMod.glowMaterialState();
+  assert.ok(day.count > 0, `글로우 재질 ${day.count}`);
+  sceneMod.updateGlowMaterials(1);
+  const night = sceneMod.glowMaterialState();
+  assert.ok(night.intensity > day.intensity * 2.5,
+    `밤 발광 ${night.intensity.toFixed(2)} vs 낮 ${day.intensity.toFixed(2)}`);
+  assert.notEqual(night.emissive, day.emissive, "밤에는 색온도가 따뜻해짐");
+  sceneMod.updateGlowMaterials(0);
+  const back = sceneMod.glowMaterialState();
+  assert.ok(Math.abs(back.intensity - day.intensity) < 0.001, "낮 발광 복원");
+  console.log(`    glow mats=${day.count} day=${day.intensity.toFixed(2)} night=${night.intensity.toFixed(2)}`);
+});
+
+check("접지 그림자: 정적 소품·동적 캐릭터 인스턴싱 블롭과 거점 전환 정리", () => {
+  loadLocation("hangzhou", "travel");
+  const total0 = contactMod.contactShadowState().staticTotal;
+  assert.ok(total0 > 20, `정적 소품 그림자 ${total0}`);
+  loadLocation("hangzhou", "travel");
+  assert.equal(contactMod.contactShadowState().staticTotal, total0, "재로딩 시 누적 없음");
+  S.player.pos.set(0, 0, 18);
+  const n = contactMod.updateContactShadows(S.player, S.npcs, charMod.horseMesh.group);
+  const st = contactMod.contactShadowState();
+  assert.equal(st.built, true, "블롭 인스턴스 메시 생성");
+  assert.ok(n > st.staticCount, `동적 그림자 포함 ${n} > 정적 ${st.staticCount}`);
+  assert.ok(n <= st.max, `인스턴스 상한 ${n}/${st.max}`);
+  assert.equal(st.visible, true, "블롭 표시");
+  assert.ok(n <= st.staticCount + 1 + S.npcs.length, "NPC 수만큼만 추가");
+  console.log(`    blobs=${n}/${st.max} static=${st.staticTotal} dynamic=${n - st.staticCount}`);
 });
 
 check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절차 산 설선/산록·구름 유니폼", () => {

@@ -112,6 +112,8 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
     작은 원거리 소품 그림자 LOD는 `hub-chunk.js`의 `LOD_SHADOW_DIST`가 담당한다.
   - `post.js`는 high 품질 전용 저해상도 블룸·비네트/컬러 그레이드 포스트프로세스
     (`tryPostRender`)를 담당하고, medium/low는 직접 렌더 경로를 유지한다.
+  - `contact-shadow.js`는 캐릭터·소품 아래 저비용 접지 블롭 섀도 인스턴싱을
+    담당한다. `glowMat` 공유 재질은 `updateGlowMaterials`로 밤/낮 발광을 조절한다.
   - `physics.js` 충돌·지면 / `characters.js` 캐릭터·말 메시
   - `hub.js` 객잔 마을 / `hub-templates.js` 거점 템플릿 / `hub-layout.js` 레이아웃 빌더
   - `hub-chunk.js` 청크 로드·카메라 가림 / `wilderness.js` 야외 스트리밍·서라운드·프리뷰

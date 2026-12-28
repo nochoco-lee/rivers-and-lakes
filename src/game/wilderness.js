@@ -23,6 +23,7 @@ import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.j
 import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612280028";
 import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612280028";
 import { clearAnimals } from "./wildlife.js?v=202612280028";
+import { clearStaticContactShadows } from "./contact-shadow.js?v=202612280028";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -714,6 +715,7 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   clearTerrain();
   S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; clearRoadsideInns();
   clearAnimals(); // 짐승 개체는 씬과 함께 치우고 야외에서 새로 돌아다닌다
+  clearStaticContactShadows();
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId, worldX, worldZ, worldX0: hub.x, worldZ0: hub.z,
@@ -745,6 +747,7 @@ export function restoreWilderness(saved) { // 세이브 이어하기: 야외 한
   clearTerrain();
   S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; clearRoadsideInns();
   clearAnimals();
+  clearStaticContactShadows();
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId: saved.originId ?? S.locationId,
