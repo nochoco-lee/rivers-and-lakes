@@ -1401,3 +1401,20 @@ Renderer Adapter / UI 3계층 분리. Y-up, 1u=1m, 전방 -Z, glTF(.glb), 바닥
   메뉴로 수채 추격 가능)·항복 12초 뒤 자동 수락·요구 메뉴 재표시·
   전투 적대 유지·도망/이탈 수적 전투 제외·재개 시 갑판 수적 정리로
   고쳤다. 문서: docs/river-travel.md, docs/npc-schedule.md.
+
+- 2026-12-28 그래픽 병합(graphics/lantern-pools-ao-static-batch):
+  패치 6커밋 중 앞 5개(물·바람·렌더 예산·후처리·창호/접지)는 이미
+  반영돼 제외하고 마지막 커밋만 적용했다. 등롱 바닥 빛웅덩이
+  (`lanternLightPools` 단일 InstancedMesh 상한 56, 품질별 56/34/18,
+  낮 비활성), 건물 기저·처마·바닥 AO(`building-ao.js`, 레이어당
+  단일 InstancedMesh 상한 1024, 야외 길가 객잔/폐사찰 제외), 정적
+  메시 재질별 병합(`static-batch.js`, openBuilding·거점 소품 그룹,
+  지붕/등롱/에셋/바람 재질 제외)을 넣었다. 충돌 수동 병합:
+  hub-layout/hub-templates/wilderness는 현재 occluder·1.4배 코드에
+  맞춰 삽입했고, 정적 병합 버킷 키에 가림 분류(외피/실내/소품)를
+  포함하고 병합 메시에도 플래그를 복사해 외피만 반투명해지는 규약을
+  유지했다. 검증: 코어 테스트 293개, 변경 모듈 node --check,
+  하네스 98체크(fetch 정상, 항주 drawCalls=7003) + 폴백 관련
+  4체크(등롱 바닥 14/56·AO 728×3·정적 병합 150그룹
+  5437→2375, 999버킷·외피 반투명) 통과. 캐시 `?v=202612282246`
+  단일 유지, 푸시 없음. 실제 브라우저/폰 화면 미검증.
