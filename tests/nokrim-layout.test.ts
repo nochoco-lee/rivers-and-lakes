@@ -22,17 +22,17 @@ test("녹림 산채 레이아웃: 규모·기존 좌표 보존·도착 반경 �
     worldmap.locations.map((l: { id: string }) => l.id)), []);
   const hub = hubLayoutById(data, "nokrim")!;
   assert.ok(hub, "녹림 산채 레이아웃이 있어야 한다");
-  assert.deepEqual(hub.bounds, { minX: -156.8, maxX: 156.8, minZ: -184.8, maxZ: 184.8 });
-  // 역참은 길목으로 옮기고 월드맵과 동기화, 출신 시작 자리는 새 스케일 2.8배 좌표로 유지
-  assert.deepEqual(hub.travelPoint, { x: 0, z: 173.6 });
+  assert.deepEqual(hub.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  // 역참은 길목으로 옮기고 월드맵과 동기화, 출신 시작 자리는 기존 유지
+  assert.deepEqual(hub.travelPoint, { x: 0, z: 86.8 });
   const loc = worldmap.locations.find((l: any) => l.id === "nokrim");
   assert.deepEqual(loc.travelPoint, hub.travelPoint, "월드맵 역참 동기화");
-  assert.deepEqual(hub.spawnPoints?.start, { x: 0, z: -22.4 },
+  assert.deepEqual(hub.spawnPoints?.start, { x: 0, z: -11.2 },
     "legacy 출신 시작 자리 유지");
   const origin = sects.origins.find((o: any) => o.id === "origin_nokrim");
-  assert.deepEqual(origin.spawn, [0, -22.4], "출신 데이터 시작 자리와 일치");
-  // 도착 반경: 313.6x369.6m 확대 거점이라 212, 이웃 어느 거점과도 겹치지 않는다
-  assert.equal(hubArrivalRadius("nokrim"), 212);
+  assert.deepEqual(origin.spawn, [0, -11.2], "출신 데이터 시작 자리와 일치");
+  // 도착 반경: 개방과 같은 112x132m라 76, 이웃 어느 거점과도 겹치지 않는다
+  assert.equal(hubArrivalRadius("nokrim"), 106);
   const a = hubWorldPos("nokrim")!;
   for (const other of worldmap.locations) {
     if (other.id === "nokrim") continue;
@@ -98,11 +98,11 @@ test("녹림 산채 출입: 공개 길목·관문 허락·신용 분기·후채 
   const hub = hubLayoutById(read("hub-layouts.json"), "nokrim")!;
   const tierAt = (x: number, z: number) =>
     zoneKindAccessTier(zoneAt(hub, x, z)?.kind);
-  assert.equal(tierAt(0, 148.4), "public", "태행산 길목 공개");
-  assert.equal(tierAt(0, 72.8), "public", "통행료 관문 공개 (허락 창구)");
-  assert.equal(tierAt(0, 50.4), "public", "관문 문턱은 공개 쪽");
-  assert.equal(tierAt(0, -22.4), "guest", "산채 마당(시작 자리)은 허락 손님까지");
-  assert.equal(tierAt(0, -95.2), "core", "후채는 소속원만");
+  assert.equal(tierAt(0, 74.2), "public", "태행산 길목 공개");
+  assert.equal(tierAt(0, 36.4), "public", "통행료 관문 공개 (허락 창구)");
+  assert.equal(tierAt(0, 25.2), "public", "관문 문턱은 공개 쪽");
+  assert.equal(tierAt(0, -11.2), "guest", "산채 마당(시작 자리)은 허락 손님까지");
+  assert.equal(tierAt(0, -47.6), "core", "후채는 소속원만");
 
   const base = { hubFaction: "sapa" as const, isMember: false,
     hasPermit: false, disguised: false, sectGrudge: 0 };
