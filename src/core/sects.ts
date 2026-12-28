@@ -81,6 +81,13 @@ export function rankForContribution(contribution: number): number {
 }
 export const rankName = (faction: SectFaction, contribution: number) =>
   RANK_NAMES[faction][rankForContribution(contribution)];
+/** 개방 소속 지위 0~3 (정보망 혜택 판정). 개방 소속이 아니면 -1. */
+export function gaebangRank(
+  aff: { sectId: string | null; contribution: number },
+): number {
+  return aff.sectId === "gaebang"
+    ? rankForContribution(aff.contribution) : -1;
+}
 /** 다음 지위까지 남은 공헌도. 최고 지위면 null. */
 export function contributionToNextRank(contribution: number): number | null {
   const rank = rankForContribution(contribution);
