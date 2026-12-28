@@ -1,12 +1,12 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290240";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612290240";
-import { M, S } from "./state.js?v=202612290240";
-import { $ } from "./dom.js?v=202612290240";
-import { toast } from "./ui.js?v=202612290240";
-import { updateTraces } from "./systems.js?v=202612290240";
-import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290240";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290250";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612290250";
+import { M, S } from "./state.js?v=202612290250";
+import { $ } from "./dom.js?v=202612290250";
+import { toast } from "./ui.js?v=202612290250";
+import { updateTraces } from "./systems.js?v=202612290250";
+import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290250";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -223,20 +223,23 @@ export function renderMap() {
     if (it.port) placed.push({ x1: it.px - 26, y1: it.py - 2, x2: it.px - 8, y2: it.py + 14 });
   }
   // 라벨 CSS: .mapLabel { left:50%; top:31px } → 라벨 중심은 노드 중심에서 py+23 아래.
-  // 아래 → 위 → 좌우(글자 폭만큼 옆) → 대각선 → 더 먼 자리 순으로 피한다.
-  const LABEL_TOP = 23, LABEL_H = 20;
+  // 아래 → 위 → 좌우(글자 폭만큼 옆) → 대각선 → 둘째 줄 순으로 피하고,
+  // 지도 상자 밖으로 잘리는 자리와 겹치는 자리는 건너뛴다.
+  const LABEL_TOP = 23, LABEL_H = 24;
   for (const it of visible) {
     it.labelOffset = null;
     if (!it.wantLabel) continue;
     const lw = it.loc.name.length * 12.5 + 18, half = lw / 2;
     const sideX = half + 14, sideX2 = half + 22;
     const offsets = [[0, 0], [0, -42], [sideX, -8], [-sideX, -8],
-      [sideX, -36], [-sideX, -36], [sideX, 10], [-sideX, 10], [0, 30], [0, -68],
-      [sideX2, -54], [-sideX2, -54], [sideX2, 28], [-sideX2, 28], [0, 52], [0, -94],
-      [sideX2, -80], [-sideX2, -80]];
+      [sideX, -36], [-sideX, -36], [sideX, 10], [-sideX, 10], [0, 30],
+      [sideX2, -24], [-sideX2, -24], [sideX2, 12], [-sideX2, 12],
+      [0, -66], [0, 48], [sideX2, -52], [-sideX2, -52], [sideX2, 32], [-sideX2, 32],
+      [0, -90], [sideX2, -78], [-sideX2, -78]];
     for (const [ox, oy] of offsets) {
       const cx = it.px + ox, cy = it.py + LABEL_TOP + oy;
       const q = { x1: cx - half, y1: cy - LABEL_H / 2, x2: cx + half, y2: cy + LABEL_H / 2 };
+      if (q.x1 < 2 || q.x2 > W - 2 || q.y1 < 2 || q.y2 > H - 2) continue; // 지도 밖으로 잘리지 않게
       if (hits(q)) continue;
       placed.push(q); it.labelOffset = [ox, oy]; break;
     }
