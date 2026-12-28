@@ -6,17 +6,17 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280940";
-import { S, effMaxHp } from "./state.js?v=202612280940";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280940";
-import { npcFaction } from "./behavior.js?v=202612280940";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280940";
-import { makeNpc } from "./characters.js?v=202612280940";
-import { addLedger } from "./systems.js?v=202612280940";
-import { safeSpawnNear } from "./physics.js?v=202612280940";
-import { noteTabooWitness } from "./taboo-aftermath.js?v=202612280940";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612281038";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612281038";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612281038";
+import { toast } from "./ui.js?v=202612281038";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612281038";
+import { npcFaction } from "./behavior.js?v=202612281038";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612281038";
+import { makeNpc } from "./characters.js?v=202612281038";
+import { addLedger, commitCrime } from "./systems.js?v=202612281038";
+import { safeSpawnNear } from "./physics.js?v=202612281038";
+import { noteTabooWitness } from "./taboo-aftermath.js?v=202612281038";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -27,7 +27,8 @@ export const TEACHER_COOLDOWN_MIN = 1440;
 export const MANUAL_XP = 40;
 export const FORTUNE_XP = 60;
 export const emptyMartial = () =>
-  ({ learned: {}, active: [], focus: null, teacherCd: {}, permissions: [] });
+  ({ learned: {}, active: [], focus: null, teacherCd: {}, permissions: [],
+    libraryCd: {} });
 export const MAX_ACTIVE_ARTS = 3; // 동시 운용 상한 (코어 미러)
 export const DIRECTION_NAMES = {
   duel: "대인", area: "광역", lightness: "경공", defense: "방어·내공", hidden: "독·암기",
@@ -97,6 +98,7 @@ export function autoActiveArts(learned, arts, focus) {
 const withActive = (state, active) => ({
   learned: state.learned, active, focus: state.focus,
   teacherCd: { ...state.teacherCd }, permissions: [...(state.permissions || [])],
+  libraryCd: { ...(state.libraryCd || {}) },
 });
 export function toggleActiveArt(state, artId) {
   const active = normalizeActive(state.learned, state.active) || [];
@@ -181,6 +183,183 @@ export function directionFactors(learned, arts, targetCount = 1, active) {
     hiddenFactor: Math.round((1 + hidden * 0.05) * 1000) / 1000,
   };
 }
+// 초식 (코어 미러): 운용 무공 중 수련 지정 우선, 비무장에서는 방어·경공 대체.
+const TECHNIQUE_BASE = {
+  duel: { cost: 24, cooldownSec: 7, range: 3.4, arcDot: 0.15,
+    damageFactor: 1.75, splashFactor: 0, knockback: 1.2 },
+  area: { cost: 30, cooldownSec: 9, range: 3.1, arcDot: -0.15,
+    damageFactor: 1.25, splashFactor: 0.65, knockback: 0.9 },
+  hidden: { cost: 26, cooldownSec: 8, range: 9, arcDot: 0.72,
+    damageFactor: 1.15, splashFactor: 0, knockback: 0.3 },
+  defense: { cost: 20, cooldownSec: 8, range: 2.8, arcDot: -0.4,
+    damageFactor: 0, splashFactor: 0, knockback: 1.6 },
+  lightness: { cost: 18, cooldownSec: 6, range: 0, arcDot: 1,
+    damageFactor: 0, splashFactor: 0, knockback: 0 },
+};
+const round3 = (v) => Math.round(v * 1000) / 1000;
+export function techniquePlanForArt(art, entry) {
+  const stage = stageOf(entry.xp || 0);
+  const sectStage = art.sectStage === "advanced" ? 2
+    : art.sectStage === "mid" ? 1 : 0;
+  const base = TECHNIQUE_BASE[art.direction];
+  const up = stage - 1;
+  return {
+    artId: art.id, direction: art.direction, stage,
+    cost: Math.min(45, base.cost + up * 3 + sectStage * 2),
+    cooldownSec: Math.max(4, base.cooldownSec - up * 0.5),
+    range: round3(base.range + (art.direction === "hidden"
+      ? up * 0.5 : up * 0.15)),
+    arcDot: base.arcDot,
+    damageFactor: base.damageFactor
+      ? round3(base.damageFactor + up * 0.12 + sectStage * 0.05) : 0,
+    splashFactor: base.splashFactor
+      ? round3(Math.min(0.85, base.splashFactor + up * 0.05)) : 0,
+    knockback: round3(base.knockback + up * 0.15),
+    poisonDps: art.direction === "hidden" ? round3(0.8 + stage * 0.35) : 0,
+    poisonSec: art.direction === "hidden" ? 3 + stage : 0,
+    guardSec: art.direction === "defense" ? round3(3 + stage * 0.5) : 0,
+    guardFactor: art.direction === "defense"
+      ? round3(Math.max(0.25, 0.5 - stage * 0.05)) : 1,
+    dashSec: art.direction === "lightness" ? round3(0.42 + stage * 0.04) : 0,
+    dashSpeedFactor: art.direction === "lightness"
+      ? round3(1.35 + stage * 0.06) : 1,
+    requiresArmed: art.direction === "duel" || art.direction === "area" ||
+      art.direction === "hidden",
+    trainXp: 4,
+  };
+}
+export function chooseTechnique(state, arts, opts = {}) {
+  const byId = new Map(arts.map((a) => [a.id, a]));
+  const active = normalizeActive(state.learned, state.active) || [];
+  const plans = active.map((id) => {
+    const art = byId.get(id), entry = state.learned[id];
+    return art && entry ? techniquePlanForArt(art, entry) : null;
+  }).filter(Boolean);
+  if (!plans.length) return null;
+  const usable = plans.filter((p) => !p.requiresArmed || opts.armed);
+  const pool = usable.length ? usable : plans;
+  const focusPlan = pool.find((p) => p.artId === state.focus);
+  if (focusPlan) return focusPlan;
+  return [...pool].sort((a, b) =>
+    artPowerScore(byId.get(b.artId), state.learned[b.artId]) -
+    artPowerScore(byId.get(a.artId), state.learned[a.artId]) ||
+    a.artId.localeCompare(b.artId))[0];
+}
+// 장서각·비급각 침입 절도 (코어 미러)
+export function classifyLibrarySign(sign) {
+  const s = sign || "";
+  if (/정보각/.test(s)) return null;
+  if (/비급각|비급방|비급 막사|마공각|고독방|주술방/.test(s)) return "vault";
+  if (/장서각|장경각/.test(s)) return "archive";
+  return null;
+}
+export function sectForLibraryHub(hubId, arts) {
+  if (hubId === "magyo_hq" || hubId === "magyo_outpost") return "magyo";
+  if (hubId === "nanman" || hubId === "bukhae") return hubId;
+  return arts.some((a) => a.tier === "sect" && a.sect === hubId) ? hubId : null;
+}
+const SECT_STAGE_RANK = { intro: 0, mid: 1, advanced: 2 };
+export function libraryArts(arts, sectId, kind) {
+  const stages = kind === "archive" ? ["intro", "mid"] : ["mid", "advanced"];
+  return arts
+    .filter((a) => a.tier === "sect" && a.sect === sectId &&
+      !!a.sectStage && stages.includes(a.sectStage))
+    .sort((a, b) => SECT_STAGE_RANK[a.sectStage] -
+      SECT_STAGE_RANK[b.sectStage] || a.name.localeCompare(b.name));
+}
+export function libraryAccess(art, ctx) {
+  if (ctx.learned?.[art.id])
+    return { mode: "steal", copy: true,
+      reason: "이미 익힌 무공의 사본이라 숙련에 쓸 수 있다" };
+  if (art.prereq && !ctx.learned?.[art.prereq])
+    return { mode: "blocked", copy: false,
+      reason: "하위 단계 무공을 먼저 익혀야 이 비급을 이해할 수 있다" };
+  const elig = learnEligibility(art, { ...ctx, via: "manual" });
+  if (!elig.stolen)
+    return { mode: "formal", copy: false,
+      reason: elig.permission
+        ? "전수 허락을 받았으니 지정 스승에게 정식으로 배워야 한다"
+        : "정식 자격이 있어 지정 스승에게 전수받아야 한다" };
+  return { mode: "steal", copy: false, reason: elig.reason };
+}
+export const LIBRARY_STEAL_COOLDOWN_MIN = 7 * 1440;
+export const libraryCooldownKey = (hubId, sign) => `${hubId}:${sign}`;
+// NPC 무공 성장 (코어 미러)
+const npcHash = (str) => {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+};
+export function npcMartialProfile(input) {
+  const text = `${input.name || ""} ${input.job || ""} ${input.role || ""} ` +
+    `${input.faction || ""}`;
+  const master = !!input.isElder || input.role === "hero" ||
+    (typeof input.magyoRung === "number" && input.magyoRung <= 8) ||
+    /장로|문주|교주|호법|맹주|채주|두목|거두|독왕|스승|고수|협객|지부장|당주|좌호법|우호법|대장|ally_master/.test(text);
+  const martial = master ||
+    ["martial", "sapa", "bandit", "hero", "revenge", "beggar"]
+      .includes(input.role || "") ||
+    /무인|제자|순찰|관졸|표사|표국|도적|왈패|살수|수적|호위|문지기|경비|병사|교도|졸개|정예|간부|거지|patrol|officer|guard|escort|story/.test(text);
+  const tier = master ? "master" : martial ? "martial" : "common";
+  const h = npcHash(`${input.id || ""}|${input.name || ""}|${tier}`);
+  if (tier === "master")
+    return { tier, startXp: 180 + (h % 141), capXp: 350, dailyRate: 1.2 };
+  if (tier === "martial")
+    return { tier, startXp: 20 + (h % 121), capXp: 260, dailyRate: 2 };
+  return { tier, startXp: h % 36, capXp: 80, dailyRate: 0.35 };
+}
+export function advanceNpcMartialXp(profile, xp, fromGameMin, toGameMin) {
+  const cur = Math.min(profile.capXp, Math.max(0, xp || 0));
+  if (!(toGameMin > fromGameMin) || cur >= profile.capXp) return cur;
+  const days = (toGameMin - fromGameMin) / 1440;
+  const slow = Math.max(0.18, 1 - (cur / profile.capXp) * 0.72);
+  return round3(Math.min(profile.capXp,
+    cur + profile.dailyRate * days * slow));
+}
+export function initialNpcMartialXp(profile, gameMin) {
+  return advanceNpcMartialXp(profile, profile.startXp, 540, gameMin);
+}
+export function npcMartialEffects(profile, xp) {
+  const stage = stageOf(xp || 0);
+  const tierBonus = profile.tier === "master" ? 12
+    : profile.tier === "martial" ? 4 : 0;
+  return {
+    stage,
+    hpBonus: (stage - 1) * 8 + tierBonus + Math.floor((xp || 0) / 100) * 2,
+    damageBonus: round3(Math.min(5, (stage - 1) * 1.2 +
+      (profile.tier === "master" ? 1.2 : profile.tier === "martial" ? 0.4 : 0) +
+      (xp || 0) / 250)),
+    speedFactor: round3(1 + (stage - 1) * 0.035 +
+      (profile.tier === "master" ? 0.03 : 0)),
+    attackCooldownFactor: round3(Math.max(0.72,
+      1 - (stage - 1) * 0.06 - (profile.tier === "master" ? 0.03 : 0))),
+    label: profile.tier === "common" ? null : `${stageName(xp || 0)} 경지`,
+  };
+}
+export function gainNpcMartialXp(profile, state, amount, gameMin) {
+  const advanced = advanceNpcMartialXp(profile, state.xp,
+    state.lastGameMin, gameMin);
+  return { ...state,
+    xp: round3(Math.min(profile.capXp, Math.max(0, advanced + amount))),
+    lastGameMin: Math.max(state.lastGameMin, gameMin) };
+}
+export function sanitizeNpcMartial(raw, profile, gameMin = 540) {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    return null;
+  if (typeof raw.xp !== "number" || !Number.isFinite(raw.xp)) return null;
+  const num = (v, fallback, lo, hi) =>
+    typeof v === "number" && Number.isFinite(v)
+      ? Math.min(hi, Math.max(lo, v)) : fallback;
+  return {
+    xp: round3(Math.min(profile.capXp, Math.max(0, raw.xp))),
+    lastGameMin: num(raw.lastGameMin, gameMin, 0, Number.MAX_SAFE_INTEGER),
+    hpBonus: Math.round(num(raw.hpBonus, 0, 0, 80)),
+    baseMaxHp: Math.round(num(raw.baseMaxHp, 0, 0, 500)),
+  };
+}
 export function bonusText(b, stage = 1) {
   const parts = [];
   if (b.attack) parts.push(`공격력 +${b.attack * stage}`);
@@ -213,6 +392,7 @@ export function gainMartialXp(state, artId, amount, source, opts = {}) {
     focus: state.focus || artId,
     teacherCd: { ...state.teacherCd },
     permissions: [...(state.permissions || [])],
+    libraryCd: { ...(state.libraryCd || {}) },
   };
   return {
     state: next,
@@ -563,6 +743,13 @@ export function sanitizeMartial(raw, validIds) {
       if (typeof until === "number" && Number.isFinite(until))
         out.teacherCd[id] = until;
   }
+  if (typeof raw.libraryCd === "object" && raw.libraryCd !== null &&
+      !Array.isArray(raw.libraryCd)) {
+    for (const [key, until] of Object.entries(raw.libraryCd))
+      if (key && typeof until === "number" && Number.isFinite(until) &&
+          until >= 0)
+        out.libraryCd[key] = until;
+  }
   if (Array.isArray(raw.permissions))
     out.permissions = [...new Set(raw.permissions.filter(
       (id) => typeof id === "string" && (!valid || valid.has(id))))];
@@ -575,7 +762,11 @@ export function sanitizeMartial(raw, validIds) {
 }
 
 // ---------- 게임 상태 연동 ----------
-export const martialState = () => (S.martial ||= emptyMartial());
+export const martialState = () => {
+  const st = (S.martial ||= emptyMartial());
+  st.libraryCd ||= {};
+  return st;
+};
 export const learnedEntry = (artId) => martialState().learned[artId] || null;
 export const currentBonuses = () => {
   const st = martialState();
@@ -705,13 +896,38 @@ export function trainByAction(method) {
   checkStolenExposure();
   checkTabooExposure(method);
 }
+/** 지금 쓸 초식 계획 (운용 무공·무장 상태 반영). */
+export function currentTechniquePlan(armed) {
+  const plan = chooseTechnique(martialState(), martialArtDefs(),
+    { armed: !!armed });
+  if (!plan) return null;
+  const art = martialArtById(plan.artId);
+  return {
+    ...plan,
+    artName: art?.name || plan.artId,
+    cooldown: plan.cooldownSec,
+    push: plan.knockback,
+    poisonDuration: plan.poisonSec,
+    guardDuration: plan.guardSec,
+    dashDuration: plan.dashSec,
+    requiresWeapon: plan.requiresArmed,
+  };
+}
+/** 초식 사용 수련 + 훔친 무공·금기 발각 검사 (방어·경공 초식 포함). */
+export function trainTechnique(plan) {
+  if (!plan || S.player.downed) return null;
+  const res = applyMartialGain(plan.artId, plan.trainXp, "combat", "technique");
+  checkStolenExposure(plan.artId);
+  checkTabooExposure("combat", plan.artId);
+  return res;
+}
 /**
  * 훔쳐 배운 문파 무공 사용 발각: 주인 문파 본거지나 내 문파 본거지에서
  * 무인 목격자(20m 안) 앞에서 쓰면 드러난다. 대가는 코어
  * exposureConsequence 규칙 — 주인 문파 원한(추격 구간), 평판/신용,
  * 다른 문파 소속이면 파문. 한 번 발각되면 같은 무공으로 다시 치르지 않는다.
  */
-export function checkStolenExposure() {
+export function checkStolenExposure(onlyArtId = null) {
   const st = martialState(), here = sectHere(), p = S.player;
   if (!here || S.wilderness) return false;
   const witnesses = (S.npcs || []).filter((n) => n.active && !n.dead && !n.downed &&
@@ -719,6 +935,7 @@ export function checkStolenExposure() {
     n.pos.distanceTo(p.pos) < 20);
   if (!witnesses.length) return false;
   for (const art of martialArtDefs()) {
+    if (onlyArtId && art.id !== onlyArtId) continue;
     const entry = st.learned[art.id];
     // 슬롯 밖 무공은 쓰지 않은 것으로 본다 — 운용해야 발각된다
     if (!entry?.stolen || entry.exposed || art.tier !== "sect" ||
@@ -768,14 +985,17 @@ export function checkStolenExposure() {
  * 목격 대가는 하루 쿨다운이 있다 (흔적은 쿨다운과 무관하게 쌓인다).
  * 흔적이 선명할수록 인식 범위가 넓어진다.
  */
-export function checkTabooExposure(method = "combat") {
+export function checkTabooExposure(method = "combat", onlyArtId = null) {
   const st = martialState(), p = S.player;
   const loc = WORLD_LOCATIONS.find((l) => l.id === S.locationId);
   const here = S.wilderness ? null : sectHere();
   for (const art of martialArtDefs()) {
+    if (onlyArtId && art.id !== onlyArtId) continue;
     const entry = st.learned[art.id];
     if (!entry || !art.taboo) continue;
-    if (method === "combat" || method === "dash") {
+    if (onlyArtId) {
+      if (!isActiveArt(st, art.id)) continue;
+    } else if (method === "combat" || method === "dash") {
       if (!isActiveArt(st, art.id) || !trainsByMethod(art, method)) continue;
     } else if (method === "meditation" && st.focus !== art.id) continue;
     if (entry.tabooSeenAt !== undefined &&
@@ -912,6 +1132,278 @@ export function learnContextHere(npc) {
     permissions: martialState().permissions || [],
   };
 }
+// ---------- NPC 무공 성장 런타임 ----------
+/**
+ * NPC 성장 상태를 지연 초기화/갱신한다. characters.js를 건드리지 않고
+ * 시뮬레이션·전투·저장 시점에 여기서 최대 체력 보너스를 반영한다.
+ * 저장된 hpBonus/baseMaxHp로 재로드 때 중복 회복되지 않게 하고, 스승·
+ * 서열 상대처럼 외부 코드가 최대 체력을 기준값으로 되돌린 경우도 맞춘다.
+ */
+export function ensureNpcMartialGrowth(npc) {
+  if (!npc || !npc.id) return null;
+  const job = npc.job || inferNpcJob(npc.name, npc.role);
+  const magyoRung = typeof npc.magyoRank === "number" ? npc.magyoRank
+    : typeof npc.magyoRung === "number" ? npc.magyoRung : null;
+  const profile = npcMartialProfile({
+    id: npc.id, name: npc.name, role: npc.role, job,
+    faction: npc.faction || npcFaction(npc),
+    isElder: !!npc.isElder, magyoRung,
+  });
+  const profileKey = `${npc.id}|${npc.name}|${npc.role}|${job}|` +
+    `${npc.isElder ? 1 : 0}|${magyoRung ?? ""}`;
+  const existing = npc.martialGrowth;
+  if (existing && existing.profileKey === profileKey) {
+    const expected = existing.baseMaxHp + existing.hpBonus;
+    if (npc.maxHp !== expected) {
+      if (npc.maxHp === existing.baseMaxHp) {
+        npc.maxHp = expected;
+        if (!npc.dead && npc.hp >= existing.baseMaxHp) npc.hp = expected;
+        else if (!npc.dead) npc.hp = Math.min(expected, npc.hp);
+      } else {
+        existing.baseMaxHp = Math.max(1,
+          Math.round(npc.maxHp - existing.hpBonus));
+        npc.maxHp = existing.baseMaxHp + existing.hpBonus;
+        if (!npc.dead) npc.hp = Math.min(npc.maxHp, npc.hp);
+      }
+    }
+    existing.xp = advanceNpcMartialXp(profile, existing.xp,
+      existing.lastGameMin, S.gameMin);
+    existing.lastGameMin = Math.max(existing.lastGameMin, S.gameMin);
+    const effects = npcMartialEffects(profile, existing.xp);
+    const delta = effects.hpBonus - existing.hpBonus;
+    if (delta) {
+      npc.maxHp += delta;
+      if (!npc.dead && delta > 0 && !npc.downed)
+        npc.hp = Math.min(npc.maxHp, npc.hp + delta);
+      else if (!npc.dead) npc.hp = Math.min(npc.maxHp, npc.hp);
+      existing.hpBonus = effects.hpBonus;
+    }
+    Object.assign(existing, effects, { profile, tier: profile.tier });
+    return existing;
+  }
+  const saved = sanitizeNpcMartial(S.npcPersist?.[npc.id]?.martial,
+    profile, S.gameMin);
+  const prev = existing || saved;
+  const xp = prev
+    ? advanceNpcMartialXp(profile, prev.xp, prev.lastGameMin, S.gameMin)
+    : initialNpcMartialXp(profile, S.gameMin);
+  const effects = npcMartialEffects(profile, xp);
+  const prevBonus = prev?.hpBonus || 0;
+  const prevBase = prev?.baseMaxHp || 0;
+  let baseMaxHp;
+  if (prevBase > 0 && npc.maxHp > prevBase + prevBonus)
+    baseMaxHp = npc.maxHp - effects.hpBonus; // 외부에서 더 강한 기준값으로 교체됨
+  else if (prevBase > 0) baseMaxHp = prevBase;
+  else baseMaxHp = npc.maxHp || 55;
+  baseMaxHp = Math.max(1, Math.round(baseMaxHp));
+  const newMaxHp = baseMaxHp + effects.hpBonus;
+  if (npc.dead) {
+    npc.hp = Math.min(npc.hp, 0);
+  } else if (npc.hp >= baseMaxHp) {
+    npc.hp = newMaxHp; // 만피/기준값으로 되돌린 상태는 성장 최대치까지
+  } else if (prev && !npc.downed && npc.hp > 0) {
+    npc.hp = Math.min(newMaxHp,
+      npc.hp + Math.max(0, effects.hpBonus - prevBonus));
+  } else {
+    npc.hp = Math.min(newMaxHp, npc.hp); // 처음 볼 때 다친 NPC를 회복시키지 않음
+  }
+  npc.maxHp = newMaxHp;
+  npc.martialGrowth = {
+    profileKey, profile, tier: profile.tier, xp,
+    lastGameMin: S.gameMin, hpBonus: effects.hpBonus, baseMaxHp,
+    ...effects,
+  };
+  return npc.martialGrowth;
+}
+export function ensureAllNpcMartialGrowth(list = S.npcs) {
+  for (const npc of list || []) ensureNpcMartialGrowth(npc);
+}
+/** npcPersist 저장 레코드 (기억·관계·체력·생사 + 무공 성장). */
+export function npcPersistRecord(npc) {
+  const growth = ensureNpcMartialGrowth(npc);
+  return {
+    memories: [...(npc.memories || [])],
+    disposition: npc.disposition,
+    hp: npc.hp,
+    dead: npc.dead,
+    ...(growth ? { martial: {
+      xp: growth.xp, lastGameMin: growth.lastGameMin,
+      hpBonus: growth.hpBonus, baseMaxHp: growth.baseMaxHp,
+    } } : {}),
+  };
+}
+/** 전투를 겪은 NPC는 조금 더 자란다 (상한 유지). */
+export function gainNpcCombatGrowth(npc, amount = 0.3) {
+  const growth = ensureNpcMartialGrowth(npc);
+  if (!growth || npc.dead || npc.downed) return growth;
+  const next = gainNpcMartialXp(growth.profile, growth, amount, S.gameMin);
+  growth.xp = next.xp;
+  growth.lastGameMin = next.lastGameMin;
+  return ensureNpcMartialGrowth(npc);
+}
+/** 성장 반영 전투 수치: 기본 속도와 피해에 보너스를 얹는다. */
+export function npcCombatStats(npc, baseSpeed, baseDamage) {
+  const growth = ensureNpcMartialGrowth(npc);
+  return {
+    speed: baseSpeed * (growth?.speedFactor || 1),
+    damage: baseDamage + (growth?.damageBonus || 0),
+    cooldownFactor: growth?.attackCooldownFactor || 1,
+    growth,
+  };
+}
+
+// ---------- 장서각·비급각 건물 상호작용 ----------
+/** 플레이어가 실제로 들어간 장서·비급 건물 (밖에서는 열리지 않는다). */
+export function currentLibraryBuilding() {
+  if (S.wilderness) return null;
+  const p = S.player, arts = martialArtDefs();
+  const found = (S.openBuildings || [])
+    .map((building) => ({
+      building,
+      kind: classifyLibrarySign(building.sign),
+      sectId: sectForLibraryHub(S.locationId, arts),
+    }))
+    .filter(({ building, kind, sectId }) => kind && sectId &&
+      p.pos.x > building.minX && p.pos.x < building.maxX &&
+      p.pos.z > building.minZ && p.pos.z < building.maxZ &&
+      p.pos.y < (building.baseY || 0) + 2.8)
+    .sort((a, b) =>
+      Math.hypot(a.building.x - p.pos.x, a.building.z - p.pos.z) -
+      Math.hypot(b.building.x - p.pos.x, b.building.z - p.pos.z))[0];
+  return found || null;
+}
+function formalLibraryRead(info) {
+  const st = martialState();
+  const learnedSect = libraryArts(martialArtDefs(), info.sectId, "vault")
+    .concat(libraryArts(martialArtDefs(), info.sectId, "archive"))
+    .filter((art, i, arr) => arr.findIndex((a) => a.id === art.id) === i &&
+      st.learned[art.id]);
+  const focus = learnedSect.find((art) => art.id === st.focus);
+  const art = focus || [...learnedSect].sort((a, b) =>
+    (st.learned[b.id]?.xp || 0) - (st.learned[a.id]?.xp || 0))[0];
+  if (!art) {
+    toast("📚 아직 이 문파 무공을 익히지 않아 열람으로 숙련을 올릴 수 없다", 3600);
+    return false;
+  }
+  const key = `sect_library_${S.locationId}`;
+  if (S.gameMin < (st.teacherCd[key] || 0)) {
+    toast("📚 오늘 서가 열람은 이미 했다. 내일 다시 오자", 3400);
+    return false;
+  }
+  st.teacherCd[key] = S.gameMin + 1440; // 장서각지기 열람과 같은 쿨다운 공유
+  const res = applyMartialGain(art.id, 15, "manual", "sect_library");
+  if (res && !res.stageUp)
+    toast(`📚 ${info.building.sign}에서 ${art.name} 기록을 열람했다. 숙련 +${Math.round(res.gained)}`, 3800);
+  return true;
+}
+function stealLibraryManual(info, art) {
+  const current = currentLibraryBuilding();
+  if (!current || current.building.sign !== info.building.sign ||
+      current.sectId !== info.sectId || current.kind !== info.kind) {
+    toast("📚 서가 앞에 서 있어야 비급을 꺼낼 수 있다", 3200);
+    return false;
+  }
+  const access = libraryAccess(art, learnContextHere(null));
+  if (access.mode !== "steal") {
+    toast(`📚 ${art.name}: ${access.reason}`, 4600);
+    return false;
+  }
+  const st = martialState();
+  const key = libraryCooldownKey(S.locationId, info.building.sign);
+  const until = st.libraryCd[key] || 0;
+  if (S.gameMin < until) {
+    const days = Math.ceil((until - S.gameMin) / 1440);
+    toast(`📚 ${info.building.sign} 서가는 새로 채워지는 중이다. ${days}일 뒤에 다시 노릴 수 있다`, 4200);
+    return false;
+  }
+  if (!grantItem(art.manualItem, 1)) {
+    toast("📚 비급을 챙기지 못했다", 3200);
+    return false;
+  }
+  st.libraryCd[key] = S.gameMin + LIBRARY_STEAL_COOLDOWN_MIN;
+  const p = S.player;
+  const victim = (S.npcs || [])
+    .filter((n) => n.active && !n.dead && !n.downed && n.role !== "bandit" &&
+      n.pos.distanceTo(p.pos) < 40)
+    .sort((a, b) => {
+      const rank = (n) => /장서각|장경각|비급각|서고/.test(n.name || "") ? 0
+        : n.job === "guard" || ["martial", "sapa", "beggar"].includes(n.role)
+          ? 1 : 2;
+      return rank(a) - rank(b) ||
+        a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos);
+    })[0];
+  const witnessed = commitCrime("THEFT", victim ? { victim } : {});
+  if (witnessed) {
+    S.sectGrudges[S.locationId] = (S.sectGrudges[S.locationId] || 0) + 14;
+    const aff = affiliation();
+    let contributionLoss = 0;
+    if (aff.sectId === info.sectId && aff.contribution > 0) {
+      contributionLoss = Math.min(10, aff.contribution);
+      aff.contribution -= contributionLoss;
+    }
+    toast(`📕 ${art.name} 비급을 훔쳤지만 발각됐다! 문파 원한 +14` +
+      `${contributionLoss ? ` · 공헌 -${contributionLoss}` : ""}` +
+      ` · 읽으면 훔쳐 배운 기록이 남는다`, 5600);
+  } else {
+    toast(`📕 ${art.name} 비급을 몰래 챙겼다. 빈자리는 흔적으로 남아 조사를 부를 것이다`, 5200);
+  }
+  checkTitleChange();
+  return true;
+}
+/**
+ * 장서각·비급각 서가 메뉴. 장서각지기가 바로 곁에 있으면 NPC 메뉴를
+ * 먼저 열어 정식 열람·전수 안내와 충돌하지 않는다.
+ */
+export function tryLibraryInteract(showMenu) {
+  const info = currentLibraryBuilding();
+  if (!info) return false;
+  const p = S.player;
+  const keeperNear = (S.npcs || []).some((n) => n.active && !n.dead &&
+    !n.downed && /장서각|장경각|비급각|서고/.test(n.name || "") &&
+    n.pos.distanceTo(p.pos) < 2.4);
+  if (keeperNear) return false;
+  const arts = libraryArts(martialArtDefs(), info.sectId, info.kind);
+  if (!arts.length) return false;
+  const st = martialState();
+  const key = libraryCooldownKey(S.locationId, info.building.sign);
+  const until = st.libraryCd[key] || 0;
+  const cooldownDays = S.gameMin < until
+    ? Math.ceil((until - S.gameMin) / 1440) : 0;
+  const opts = [];
+  if (affiliation().sectId === info.sectId)
+    opts.push({ label: "📚 정식 열람 (익힌 문파 무공 숙련+, 하루 1회)",
+      fn: () => formalLibraryRead(info) });
+  const ctx = learnContextHere(null);
+  for (const art of arts) {
+    const access = libraryAccess(art, ctx);
+    const stage = SECT_STAGE_NAMES[art.sectStage];
+    const dir = DIRECTION_NAMES[art.direction];
+    if (access.mode === "steal") {
+      opts.push({
+        label: cooldownDays
+          ? `🔓 ${art.name} 비급 (${stage}·${dir}) — 서가 보충 중 ${cooldownDays}일`
+          : `🔓 ${art.name} 비급 훔치기 (${stage}·${dir}${access.copy ? "·사본" : ""})`,
+        fn: () => stealLibraryManual(info, art),
+      });
+    } else if (access.mode === "formal") {
+      opts.push({
+        label: `📖 ${art.name} (${stage}·${dir}) — 지정 스승 전수 필요`,
+        fn: () => toast(`📖 ${art.name}: ${access.reason}` +
+          `${art.teacherName ? ` (${art.teacherName})` : ""}`, 4800),
+      });
+    } else {
+      opts.push({
+        label: `⛔ ${art.name} (${stage}·${dir}) — 하위 단계 먼저`,
+        fn: () => toast(`⛔ ${art.name}: ${access.reason}`, 4400),
+      });
+    }
+  }
+  const kindName = info.kind === "vault" ? "비급 서가" : "장서 서가";
+  showMenu(`${info.building.sign} ${kindName} — 정식 자격이 없으면 훔치는 길뿐이다`,
+    opts);
+  return true;
+}
+
 /**
  * 사파 고수 문하 스승 본인을 거점에 세운다 (hub-chunk loadLocation에서 호출).
  * 죽은 스승은 npcPersist대로 돌아오지 않는다 — 전수 길도 함께 끊긴다.

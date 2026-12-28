@@ -9,17 +9,18 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612280940";
-import { M, S, checkTitleChange } from "./state.js?v=202612280940";
-import { box, cyl, label } from "./scene.js?v=202612280940";
-import { makeNpc } from "./characters.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
-import { addLedger } from "./systems.js?v=202612280940";
-import { clampStanding } from "./rules.js?v=202612280940";
-import { locationById } from "./map.js?v=202612280940";
-import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612280940";
-import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612280940";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612280940";
+import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612281038";
+import { M, S, checkTitleChange } from "./state.js?v=202612281038";
+import { box, cyl, label } from "./scene.js?v=202612281038";
+import { makeNpc } from "./characters.js?v=202612281038";
+import { toast } from "./ui.js?v=202612281038";
+import { addLedger } from "./systems.js?v=202612281038";
+import { clampStanding } from "./rules.js?v=202612281038";
+import { locationById } from "./map.js?v=202612281038";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612281038";
+import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612281038";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612281038";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612281038";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -304,6 +305,7 @@ function buildCart(ev) {
   M.chunkGroup = saved;
   const lb = label(ev.kind === "caravan" ? "표행" : ev.kind === "carriage" ? "역참 마차" : "행상 수레", "#ffe9b8");
   lb.position.y = 3.4; lb.scale.set(1.9, 0.48, 1); g.add(lb);
+  tagOccluder(g, "never"); // 수레·짐·깃발·이름표는 불투명
   M.chunkGroup.add(g);
   return g;
 }
@@ -318,6 +320,7 @@ function buildFortuneSite(ev) {
     rock.position.y = 2.2; rock.castShadow = true; g.add(rock);
     box(1.5, 2.1, 0.4, 0x14100c, 0, 1.05, 2.35, g); // 어두운 입구
     const lb = label("동굴", "#cfd8ff"); lb.position.y = 4.6; lb.scale.set(1.7, 0.42, 1); g.add(lb);
+    tagOccluder(g, "shell");
   } else { // fortune_herb
     for (let i = 0; i < 7; i++) {
       const a = i * 0.9;
@@ -327,6 +330,7 @@ function buildFortuneSite(ev) {
       bud.position.set(Math.cos(a) * 0.7, 1.0, Math.sin(a) * 0.7); g.add(bud);
     }
     const lb = label("영약초", "#b8ffb8"); lb.position.y = 2.1; lb.scale.set(1.9, 0.48, 1); g.add(lb);
+    tagOccluder(g, "never");
   }
   M.chunkGroup = saved;
   const c = localOf(ev);
@@ -349,9 +353,13 @@ function buildHideout(ev) {
     cyl(0.09, 0.11, 3.4, 0x6a5138, x, 1.7, z, g, 7, "wood");
   box(3.6, 1.9, 3.0, 0x9a8a6a, 3.5, 0.95, -3.5, g, "cloth"); // 천막
   box(3.0, 1.6, 2.6, 0x8a7a5e, -3.5, 0.8, 3.5, g, "cloth");
-  box(1.1, 0.8, 0.9, 0x7a5230, 0, 0.4, 0, g, "wood");        // 장물 상자
-  box(0.9, 0.6, 0.8, 0xc2a878, 1.3, 0.3, 0.6, g, "cloth");
+  const crate = box(1.1, 0.8, 0.9, 0x7a5230, 0, 0.4, 0, g, "wood"); // 장물 상자
+  const sack = box(0.9, 0.6, 0.8, 0xc2a878, 1.3, 0.3, 0.6, g, "cloth");
   const lb = label("녹림 산채", "#ffb8a8"); lb.position.y = 5.2; lb.scale.set(2.6, 0.65, 1); g.add(lb);
+  g.userData.occluderGroup = true;
+  tagOccluder(g, "shell"); // 목책·망루·천막만
+  tagOccluderMesh(crate, "never");
+  tagOccluderMesh(sack, "never");
   M.chunkGroup = saved;
   const w = S.wilderness;
   g.position.set(ev.hideoutX - w.worldX0, 0, ev.hideoutZ - w.worldZ0);

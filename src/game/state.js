@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
+import { titleFor } from "./rules.js?v=202612281038";
+import { toast } from "./ui.js?v=202612281038";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -22,6 +22,7 @@ export const S = {
     gold: 30, standing: 15, credit: 20,
     heat: 0, disguised: false, armed: false, // 무장 상태 (armed.js): 비무장이면 공격 불가
     attackCd: 0, swingT: 0, hurtT: 0,
+    techniqueCd: 0, guardT: 0, guardFactor: 1, dashSpeedFactor: 1, // 초식 일시 상태 (세이브 제외)
     dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0, slideToastT: 0,
     downed: false, downT: 0, injuryT: 0, accusationCount: 0,
     meditating: false, satietyUntil: 0, drunkUntil: 0,
@@ -54,7 +55,7 @@ export const S = {
   roadEventSeq: 0,
   inventory: { dried_ration: 2, wound_powder: 1 }, // 소지품 itemId->개수 (economy.js, 세이브 포함)
   shops: {},         // 상점별 재고·흥정 기록 shopKey->record (economy.js, 세이브 포함)
-  martial: { learned: {}, active: [], focus: null, teacherCd: {}, permissions: [] }, // 무공 성장·운용 슬롯 3개 (martial.js, 세이브 포함)
+  martial: { learned: {}, active: [], focus: null, teacherCd: {}, permissions: [], libraryCd: {} }, // 무공 성장·운용 슬롯 3개·장서각 쿨다운 (martial.js, 세이브 포함)
   // 문파 소속·출신 (sects.js, 세이브 포함): originId는 평생 기록, sectId는 현재 소속
   affiliation: { originId: null, sectId: null, contribution: 0, joinedAtGameMin: null, former: [] },
   roadsideSites: [], // 현재 야외 청크에 선 길가 객잔 부지 (런타임, 청크에서 파생)

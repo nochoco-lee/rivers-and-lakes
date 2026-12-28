@@ -4,20 +4,21 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612280940";
-import { M, S, checkTitleChange } from "./state.js?v=202612280940";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280940";
-import { addLedger } from "./systems.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
-import { makeNpc } from "./characters.js?v=202612280940";
-import { grantItem, itemDefById } from "./economy.js?v=202612280940";
-import { questGiverAvailable } from "./schedule.js?v=202612280940";
-import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612280940";
-import { playerSectQuestText } from "./player-sect.js?v=202612280940";
-import { box, label } from "./scene.js?v=202612280940";
-import { playSfx } from "./audio.js?v=202612280940";
-import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612280940";
-import { orgQuestHubId, refundOrgQuestRewardFor, reserveOrgQuestRewardFor, settleOrgQuestRewardFor } from "./org-vault.js?v=202612280940";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612281038";
+import { M, S, checkTitleChange } from "./state.js?v=202612281038";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612281038";
+import { addLedger } from "./systems.js?v=202612281038";
+import { toast } from "./ui.js?v=202612281038";
+import { makeNpc } from "./characters.js?v=202612281038";
+import { grantItem, itemDefById } from "./economy.js?v=202612281038";
+import { questGiverAvailable } from "./schedule.js?v=202612281038";
+import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612281038";
+import { playerSectQuestText } from "./player-sect.js?v=202612281038";
+import { box, label } from "./scene.js?v=202612281038";
+import { playSfx } from "./audio.js?v=202612281038";
+import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612281038";
+import { orgQuestHubId, refundOrgQuestRewardFor, reserveOrgQuestRewardFor, settleOrgQuestRewardFor } from "./org-vault.js?v=202612281038";
+import { tagOccluder } from "./occluder.js?v=202612281038";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -452,6 +453,7 @@ function spawnCollectible(tag, name, x, z) {
   M.chunkGroup = saved;
   const lb = label(name, "#b8ffb8");
   lb.position.set(0, 1.35, 0); lb.scale.set(1.7, 0.42, 1); g.add(lb);
+  tagOccluder(g, "never");
   S.collectibles.push({ tag, label: name, x, z, group: g, taken: false, quest: true });
 }
 function spawnFoe(id, name, x, z, line) {
@@ -467,6 +469,7 @@ function spawnReachMarker(st, x, z) {
   const ring = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24),
     new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.3 }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; g.add(ring);
+  tagOccluder(g, "never");
   const lb = label(st.label || "조사 지점", "#ffd75e");
   lb.position.y = 2.2; lb.scale.set(2.2, 0.55, 1); g.add(lb);
 }

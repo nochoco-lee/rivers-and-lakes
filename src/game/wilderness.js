@@ -1,28 +1,29 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612280940";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280940";
-import { M, S, checkTitleChange } from "./state.js?v=202612280940";
-import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280940";
-import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js?v=202612280940";
-import { mountainPeak } from "./landforms.js?v=202612280940";
-import { windMat } from "./wind.js?v=202612280940";
-import { texturedMat } from "./textures.js?v=202612280940";
-import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612280940";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280940";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612280940";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612280940";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612280940";
-import { toast, updateHud } from "./ui.js?v=202612280940";
-import { addLedger } from "./systems.js?v=202612280940";
-import { showMenu } from "./actions.js?v=202612280940";
-import { spawnLootDrops } from "./loot.js?v=202612280940";
-import { spawnQuestEntities } from "./quests.js?v=202612280940";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612280940";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612280940";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612280940";
-import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612280940";
-import { clearAnimals } from "./wildlife.js?v=202612280940";
+import { clampStanding } from "./rules.js?v=202612281038";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612281038";
+import { M, S, checkTitleChange } from "./state.js?v=202612281038";
+import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612281038";
+import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js?v=202612281038";
+import { mountainPeak } from "./landforms.js?v=202612281038";
+import { windMat } from "./wind.js?v=202612281038";
+import { texturedMat } from "./textures.js?v=202612281038";
+import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612281038";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612281038";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612281038";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612281038";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612281038";
+import { toast, updateHud } from "./ui.js?v=202612281038";
+import { addLedger } from "./systems.js?v=202612281038";
+import { showMenu } from "./actions.js?v=202612281038";
+import { spawnLootDrops } from "./loot.js?v=202612281038";
+import { spawnQuestEntities } from "./quests.js?v=202612281038";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612281038";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612281038";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612281038";
+import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612281038";
+import { clearAnimals } from "./wildlife.js?v=202612281038";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612281038";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -56,6 +57,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   const info = terrainAtWorld(centerWorldX, centerWorldZ);
   const pal = TERRAIN_PALETTE[info.terrain];
   const group = new THREE.Group();
+  group.userData.occluderBoundary = true; // 청크 전체가 한 번에 반투명해지지 않게
   (ctx && ctx.parent ? ctx.parent : M.chunkGroup).add(group);
   const savedChunk = M.chunkGroup; M.chunkGroup = group; // box/cyl/tree 등이 이 청크에 붙게
   const collBefore = colliders.length;
@@ -66,6 +68,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   addGroundPatch(groundGeo, cx * 31 + cz * 17, 0.2);
   const g = new THREE.Mesh(groundGeo,
     texturedMat("ground", pal.ground, (CHUNK + 0.4) / 4.5, (CHUNK + 0.4) / 4.5, true));
+  tagOccluderMesh(g, "never");
   g.rotation.x = -Math.PI / 2; g.position.set(lx, gy, lz); g.receiveShadow = true; group.add(g);
   const rand = hashRand(cx, cz, 7);
   // 거점 프리뷰가 서는 자리(반경 40m)에는 소품을 심지 않는다 (건물 안에 나무/바위가 박히지 않게)
@@ -83,6 +86,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
     if (distToSeg(centerWorldX, centerWorldZ, a.x, a.z, b.x, b.z) < CHUNK * 0.72) {
       const ang = Math.atan2(b.x - a.x, b.z - a.z);
       const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, gy + 0.035, lz, M.chunkGroup, "dirt");
+      tagOccluderMesh(road, "never");
       road.rotation.y = ang; road.castShadow = false;
       break;
     }
@@ -155,6 +159,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
     material.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
+    tagOccluderMesh(mesh, "never");
     mesh.userData.riverRibbon = seg.riverId;
     group.add(mesh);
     return true;
@@ -191,6 +196,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
     geo.setIndex(idx);
     const mesh = new THREE.Mesh(geo, foamMat());
     mesh.userData.riverFoam = seg.riverId;
+    tagOccluderMesh(mesh, "never");
     mesh.renderOrder = 1;
     group.add(mesh);
     return true;
@@ -238,6 +244,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
       const heading = Math.atan2(bp.roadHeadingX, bp.roadHeadingZ);
       const len = bp.widthMeters + 18, bx = bp.x - originX, bz = bp.z - originZ;
       const deck = box(4.6, 0.35, len, 0xb8a888, bx, gy + 0.72, bz, group, "stone");
+      tagOccluderMesh(deck, "never");
       deck.rotation.y = heading; deck.userData.bridge = bp.riverId;
       if (!(ctx && ctx.visualOnly))
         addRotatedPlatform(bx, bz, 2.3, len / 2, heading, gy + 0.9);
@@ -245,6 +252,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
         const rx = bx + Math.cos(heading) * side * 2.15;
         const rz = bz - Math.sin(heading) * side * 2.15;
         const rail = box(0.22, 0.55, len, 0x9a8a76, rx, gy + 1.2, rz, group, "stone");
+        tagOccluderMesh(rail, "never");
         rail.rotation.y = heading;
         if (!(ctx && ctx.visualOnly))
           for (let d = -len / 2 + 3; d < len / 2 - 2; d += 4)
@@ -254,11 +262,12 @@ export function buildWildChunk(cx, cz, ctx = null) {
       for (const d of [-len / 3, 0, len / 3]) { // 교각
         const pier = box(3.6, 0.9, 1.1, 0x8a7a66,
           bx + Math.sin(heading) * d, gy + 0.3, bz + Math.cos(heading) * d, group, "stone");
+        tagOccluderMesh(pier, "never");
         pier.rotation.y = heading;
       }
       const lb = label(`${bp.riverName} 다리`, "#ffe9b8");
       lb.position.set(bx, gy + 3.4, bz); lb.scale.set(3.2, 0.8, 1);
-      group.add(lb);
+      tagOccluder(lb, "never"); group.add(lb);
     }
     // 나루터 부두: 배편을 타는 자리. 거점 영역 안 나루터는 거점 씬이 담당한다.
     for (const port of GEOGRAPHY.ports) {
@@ -270,16 +279,17 @@ export function buildWildChunk(cx, cz, ctx = null) {
       const at = riverAtWorld(pw.x, pw.z);
       const heading = Math.atan2(at.headingX, at.headingZ);
       const pier = box(3.4, 0.35, 15, 0x9a7a52, px, gy + 0.55, pz, group, "wood");
+      tagOccluderMesh(pier, "never");
       pier.rotation.y = heading; pier.userData.portDock = port.id;
       if (!(ctx && ctx.visualOnly))
         addRotatedPlatform(px, pz, 1.7, 7.5, heading, gy + 0.73);
       for (const [sx, sz] of [[-1.4, -6], [1.4, -6], [-1.4, 6], [1.4, 6]])
-        cyl(0.14, 0.16, 1.1, 0x6a4f30,
+        tagOccluderMesh(cyl(0.14, 0.16, 1.1, 0x6a4f30,
           px + sx * Math.cos(heading) + sz * Math.sin(heading), gy + 0.4,
-          pz - sx * Math.sin(heading) + sz * Math.cos(heading), group, 7, "wood");
+          pz - sx * Math.sin(heading) + sz * Math.cos(heading), group, 7, "wood"), "never");
       const lb = label(port.name, "#ffe9b8");
       lb.position.set(px, gy + 3.6, pz); lb.scale.set(3.6, 0.9, 1);
-      group.add(lb);
+      tagOccluder(lb, "never"); group.add(lb);
       lanternAt(px + 2.4, pz, gy + 0.7);
     }
   }
@@ -302,6 +312,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
       inst.setMatrixAt(i, dummy.matrix);
     }
     inst.instanceMatrix.needsUpdate = true;
+    tagOccluderMesh(inst, "never");
     group.add(inst);
   }
   // 길가 객잔/폐사찰 자리 결정 (독립 해시 스트림이라 소품 배치와 무관하게

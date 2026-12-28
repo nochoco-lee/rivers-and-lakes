@@ -1,25 +1,25 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612280940";
-import { $ } from "./dom.js?v=202612280940";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612280940";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612280940";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612280940";
-import { camYaw } from "./input.js?v=202612280940";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612280940";
-import { inventoryEntries } from "./economy.js?v=202612280940";
-import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612280940";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612280940";
-import { cityQuestHudLine } from "./quests.js?v=202612280940";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612280940";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612280940";
-import { weatherHudLine } from "./weather.js?v=202612280940";
-import { magyoLine } from "./magyo.js?v=202612280940";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612280940";
-import { horseHudLine } from "./horse.js?v=202612280940";
-import { storyHudLine } from "./story.js?v=202612280940";
-import { toggleArmed } from "./armed.js?v=202612280940";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612280940";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612281038";
+import { $ } from "./dom.js?v=202612281038";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612281038";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612281038";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612281038";
+import { camYaw } from "./input.js?v=202612281038";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612281038";
+import { inventoryEntries } from "./economy.js?v=202612281038";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612281038";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612281038";
+import { cityQuestHudLine } from "./quests.js?v=202612281038";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612281038";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612281038";
+import { weatherHudLine } from "./weather.js?v=202612281038";
+import { magyoLine } from "./magyo.js?v=202612281038";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612281038";
+import { horseHudLine } from "./horse.js?v=202612281038";
+import { storyHudLine } from "./story.js?v=202612281038";
+import { toggleArmed } from "./armed.js?v=202612281038";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612281038";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -190,7 +190,7 @@ export function updateMartialPanel() {
     pendingReplaceId = null;
   const entries = martialArtDefs().filter((a) => st.learned[a.id]);
   const key = entries.map((a) => `${a.id}:${Math.floor(st.learned[a.id].xp)}:${st.learned[a.id].stolen ? "s" : ""}${st.learned[a.id].exposed ? "x" : ""}:${Math.floor(st.learned[a.id].tabooTrace || 0)}`).join(",") +
-    `|${st.focus || ""}|${active.join(",")}|${pendingReplaceId || ""}`;
+    `|${st.focus || ""}|${active.join(",")}|${pendingReplaceId || ""}|${S.player.armed ? "armed" : "unarmed"}`;
   if (key === martialKey) return;
   martialKey = key;
   martialRenderedAt = performance.now();
@@ -219,9 +219,13 @@ export function updateMartialPanel() {
   } else {
     const names = active.map((id) => byId.get(id)
       ? `${byId.get(id).name}(${DIRECTION_NAMES[byId.get(id).direction]})` : id);
+    const plan = currentTechniquePlan(S.player.armed);
     guide.textContent = `지금 운용 중 ${active.length}/${MAX_ACTIVE_ARTS}` +
       (names.length ? `: ${names.join(" · ")}` : " — 운용하기를 눌러 고르자") +
-      `. 슬롯 밖 무공은 효과가 나지 않는다.`;
+      `. 슬롯 밖 무공은 효과가 나지 않는다.` +
+      (plan
+        ? ` 초식(G): ${plan.artName} (${DIRECTION_NAMES[plan.direction]}, 내공 ${plan.cost}, 쿨다운 ${plan.cooldown.toFixed(1)}초${plan.requiresWeapon && !S.player.armed ? ", 무장 필요" : ""}).`
+        : " 초식(G)은 운용 무공이 있어야 쓸 수 있다.");
     list.appendChild(guide);
   }
   // 운용 중 먼저(슬롯 순서), 그다음 배운 무공. 좁은 화면에서 찾기 쉽게.
@@ -361,6 +365,26 @@ export function updateHud() {
     if (armedBtn.textContent !== label) armedBtn.textContent = label;
     armedBtn.style.background = p.armed ? "rgba(160,50,35,.9)" : "";
     armedBtn.style.borderColor = p.armed ? "rgba(255,180,150,.95)" : "";
+  }
+  const techBtn = $("btnTech"); // 초식 버튼: 무공·쿨다운·내공·무장 상태
+  if (techBtn) {
+    const plan = currentTechniquePlan(p.armed);
+    let label, ready = false;
+    if (!plan) label = "초식\n운용 없음";
+    else if ((p.techniqueCd || 0) > 0)
+      label = `초식\n${p.techniqueCd.toFixed(1)}초`;
+    else if (plan.requiresWeapon && !p.armed) label = "초식\n무장 필요";
+    else if (p.energy < plan.cost) label = "초식\n내공 부족";
+    else {
+      label = `초식\n${plan.artName.slice(0, 5)}`;
+      ready = true;
+    }
+    if (techBtn.textContent !== label) techBtn.textContent = label;
+    techBtn.title = plan
+      ? `초식 (G): ${plan.artName} · ${DIRECTION_NAMES[plan.direction]} · 내공 ${plan.cost} · 쿨다운 ${plan.cooldown.toFixed(1)}초`
+      : "초식 (G): 운용 중인 무공이 필요하다";
+    techBtn.style.background = ready ? "rgba(120,85,20,.88)" : "";
+    techBtn.style.opacity = ready ? "1" : "0.78";
   }
   const alertChip = $("alertChip"); // 문파 경계 단계는 상시 칩으로만 알린다
   if (alertChip) {
