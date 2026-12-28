@@ -84,9 +84,12 @@ export interface MartialState {
   focus: string | null; // 운기조식으로 수련할 무공 id (슬롯 밖이어도 수련은 된다)
   teacherCd: Record<string, number>; // npcId -> 다시 지도받을 수 있는 gameMin
   permissions: string[]; // 전수 허락을 받은 문파 무공 id (입문 단계만)
+  /** 장서각·비급각 절도 쿨다운: "거점:간판" -> 다시 훔칠 수 있는 gameMin. */
+  libraryCd: Record<string, number>;
 }
 export const emptyMartial = (): MartialState =>
-  ({ learned: {}, active: [], focus: null, teacherCd: {}, permissions: [] });
+  ({ learned: {}, active: [], focus: null, teacherCd: {}, permissions: [],
+    libraryCd: {} });
 /** 동시 운용 상한: 방향 조합(대인/광역/경공/방어/독암기) 빌드 선택의 핵심. */
 export const MAX_ACTIVE_ARTS = 3;
 
@@ -327,6 +330,7 @@ export interface ActiveChangeResult {
 const withActive = (state: MartialState, active: string[]): MartialState => ({
   learned: state.learned, active, focus: state.focus,
   teacherCd: { ...state.teacherCd }, permissions: [...(state.permissions || [])],
+  libraryCd: { ...(state.libraryCd || {}) },
 });
 /** 운용 켜기/끄기. 가득 찬 상태에서 켜려 하면 needsReplace로 알린다. */
 export function toggleActiveArt(state: MartialState,
@@ -447,6 +451,276 @@ export function directionFactors(learned: Record<string, LearnedArt>,
     hiddenFactor: Math.round((1 + hidden * 0.05) * 1000) / 1000,
   };
 }
+/**
+ * 초식: 운용 중인 무공 하나를 골라 내공(경공과 공유하는 에너지)을 써서
+ * 방향별 큰 기술을 낸다. 수련 지정 무공이 운용 중이고 지금 무장 상태로
+ * 쓸 수 있으면 그 무공을, 아니면 쓸 수 있는 운용 무공 중 가장 강한 것을
+ * 고른다. 대인·광역·독암기는 무장이 필요하고 방어·경공은 비무장에서도
+ * 쓸 수 있어, 비무장 상태에서는 방어/경공 초식으로 자연히 대체된다.
+ */
+export interface TechniquePlan {
+  artId: string;
+  direction: MartialDirection;
+  stage: number;          // 경지 단계 1~4
+  cost: number;           // 내공(에너지) 소모
+  cooldownSec: number;    // 재사용 대기 (실시간 초)
+  range: number;          // 사거리 m (경공은 0)
+  arcDot: number;         // 전방 판정 cos 하한 (낮을수록 넓다)
+  damageFactor: number;   // 기본 피해 배율 (방어·경공은 0)
+  splashFactor: number;   // 광역 보조 대상 피해 비율
+  knockback: number;      // 밀어내기 m
+  poisonDps: number;      // 독 지속 피해/초 (체력 1 아래로는 내리지 않음)
+  poisonSec: number;
+  guardSec: number;       // 방어 초식 지속
+  guardFactor: number;    // 방어 중 받는 피해 배율
+  dashSec: number;        // 경공 초식 대시 지속
+  dashSpeedFactor: number;
+  requiresArmed: boolean;
+  trainXp: number;        // 사용 시 해당 무공 수련량
+}
+const TECHNIQUE_BASE: Record<MartialDirection, {
+  cost: number; cooldownSec: number; range: number; arcDot: number;
+  damageFactor: number; splashFactor: number; knockback: number;
+}> = {
+  duel: { cost: 24, cooldownSec: 7, range: 3.4, arcDot: 0.15,
+    damageFactor: 1.75, splashFactor: 0, knockback: 1.2 },
+  area: { cost: 30, cooldownSec: 9, range: 3.1, arcDot: -0.15,
+    damageFactor: 1.25, splashFactor: 0.65, knockback: 0.9 },
+  hidden: { cost: 26, cooldownSec: 8, range: 9, arcDot: 0.72,
+    damageFactor: 1.15, splashFactor: 0, knockback: 0.3 },
+  defense: { cost: 20, cooldownSec: 8, range: 2.8, arcDot: -0.4,
+    damageFactor: 0, splashFactor: 0, knockback: 1.6 },
+  lightness: { cost: 18, cooldownSec: 6, range: 0, arcDot: 1,
+    damageFactor: 0, splashFactor: 0, knockback: 0 },
+};
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+export function techniquePlanForArt(art: MartialArtDef,
+    entry: LearnedArt): TechniquePlan {
+  const stage = stageOf(entry.xp || 0);
+  const sectStage = art.sectStage === "advanced" ? 2
+    : art.sectStage === "mid" ? 1 : 0;
+  const base = TECHNIQUE_BASE[art.direction];
+  const up = stage - 1;
+  return {
+    artId: art.id,
+    direction: art.direction,
+    stage,
+    cost: Math.min(45, base.cost + up * 3 + sectStage * 2),
+    cooldownSec: Math.max(4, base.cooldownSec - up * 0.5),
+    range: round3(base.range + (art.direction === "hidden"
+      ? up * 0.5 : up * 0.15)),
+    arcDot: base.arcDot,
+    damageFactor: base.damageFactor
+      ? round3(base.damageFactor + up * 0.12 + sectStage * 0.05) : 0,
+    splashFactor: base.splashFactor
+      ? round3(Math.min(0.85, base.splashFactor + up * 0.05)) : 0,
+    knockback: round3(base.knockback + up * 0.15),
+    poisonDps: art.direction === "hidden" ? round3(0.8 + stage * 0.35) : 0,
+    poisonSec: art.direction === "hidden" ? 3 + stage : 0,
+    guardSec: art.direction === "defense" ? round3(3 + stage * 0.5) : 0,
+    guardFactor: art.direction === "defense"
+      ? round3(Math.max(0.25, 0.5 - stage * 0.05)) : 1,
+    dashSec: art.direction === "lightness" ? round3(0.42 + stage * 0.04) : 0,
+    dashSpeedFactor: art.direction === "lightness"
+      ? round3(1.35 + stage * 0.06) : 1,
+    requiresArmed: art.direction === "duel" || art.direction === "area" ||
+      art.direction === "hidden",
+    trainXp: 4,
+  };
+}
+export function chooseTechnique(state: MartialState, arts: MartialArtDef[],
+    opts: { armed?: boolean } = {}): TechniquePlan | null {
+  const byId = new Map(arts.map((a) => [a.id, a]));
+  const active = normalizeActive(state.learned, state.active) || [];
+  const plans = active
+    .map((id) => {
+      const art = byId.get(id), entry = state.learned[id];
+      return art && entry ? techniquePlanForArt(art, entry) : null;
+    })
+    .filter((p): p is TechniquePlan => !!p);
+  if (!plans.length) return null;
+  const usable = plans.filter((p) => !p.requiresArmed || opts.armed);
+  const pool = usable.length ? usable : plans;
+  const focusPlan = pool.find((p) => p.artId === state.focus);
+  if (focusPlan) return focusPlan;
+  return [...pool].sort((a, b) =>
+    artPowerScore(byId.get(b.artId), state.learned[b.artId]) -
+    artPowerScore(byId.get(a.artId), state.learned[a.artId]) ||
+    a.artId.localeCompare(b.artId))[0];
+}
+
+/**
+ * 장서각·비급각 침입 절도. 건물 종류가 꺼낼 수 있는 단계를 정한다:
+ * 장서각/장경각은 입문·중급, 비급각류는 중급·상승. 정식 자격이 있는
+ * 미습득 무공은 여기서 공짜로 배우지 못하고 지정 스승 전수를 유지한다.
+ * 자격이 모자라거나 외인인 경우에만 비급을 훔칠 수 있고, 읽을 때 기존
+ * 습득 자격 규칙이 stolen 기록을 붙인다.
+ */
+export type LibraryKind = "archive" | "vault";
+export function classifyLibrarySign(sign: string | null | undefined):
+    LibraryKind | null {
+  const s = sign || "";
+  if (/정보각/.test(s)) return null; // 개방 정보망과 겹쳐 비급 절도 대상 아님
+  if (/비급각|비급방|비급 막사|마공각|고독방|주술방/.test(s)) return "vault";
+  if (/장서각|장경각/.test(s)) return "archive";
+  return null;
+}
+export function sectForLibraryHub(hubId: string,
+    arts: MartialArtDef[]): string | null {
+  if (hubId === "magyo_hq" || hubId === "magyo_outpost") return "magyo";
+  if (hubId === "nanman" || hubId === "bukhae") return hubId;
+  return arts.some((a) => a.tier === "sect" && a.sect === hubId) ? hubId : null;
+}
+export function libraryArts(arts: MartialArtDef[], sectId: string,
+    kind: LibraryKind): MartialArtDef[] {
+  const stages: SectStage[] = kind === "archive"
+    ? ["intro", "mid"] : ["mid", "advanced"];
+  return arts
+    .filter((a) => a.tier === "sect" && a.sect === sectId &&
+      !!a.sectStage && stages.includes(a.sectStage))
+    .sort((a, b) => SECT_STAGE_RANK[a.sectStage!] -
+      SECT_STAGE_RANK[b.sectStage!] || a.name.localeCompare(b.name));
+}
+export interface LibraryAccess {
+  mode: "steal" | "formal" | "blocked";
+  reason: string;
+  /** 이미 익힌 무공의 숙련용 사본을 훔치는 경우. */
+  copy: boolean;
+}
+export function libraryAccess(art: MartialArtDef,
+    ctx: Omit<LearnContext, "via">): LibraryAccess {
+  if (ctx.learned?.[art.id])
+    return { mode: "steal", copy: true,
+      reason: "이미 익힌 무공의 사본이라 숙련에 쓸 수 있다" };
+  if (art.prereq && !ctx.learned?.[art.prereq])
+    return { mode: "blocked", copy: false,
+      reason: "하위 단계 무공을 먼저 익혀야 이 비급을 이해할 수 있다" };
+  const elig = learnEligibility(art, { ...ctx, via: "manual" });
+  if (!elig.stolen)
+    return { mode: "formal", copy: false,
+      reason: elig.permission
+        ? "전수 허락을 받았으니 지정 스승에게 정식으로 배워야 한다"
+        : "정식 자격이 있어 지정 스승에게 전수받아야 한다" };
+  return { mode: "steal", copy: false, reason: elig.reason };
+}
+export const LIBRARY_STEAL_COOLDOWN_MIN = 7 * 1440;
+export const libraryCooldownKey = (hubId: string, sign: string) =>
+  `${hubId}:${sign}`;
+
+/**
+ * NPC 무공 성장. 이름·역할·직업으로 결정적으로 등급을 정하고, 게임
+ * 시간이 흐르면 숙련도가 상한까지 천천히 오른다. 일반 주민은 낮은
+ * 상한에서 멈춰 시간이 지나도 무림 고수가 되지 않는다. 전투를 겪으면
+ * 조금 더 오르지만 상한은 그대로다.
+ */
+export type NpcMartialTier = "master" | "martial" | "common";
+export interface NpcMartialProfile {
+  tier: NpcMartialTier;
+  startXp: number;
+  capXp: number;
+  dailyRate: number;
+}
+export interface NpcMartialState {
+  xp: number;
+  lastGameMin: number;
+  hpBonus: number;    // 이미 최대 체력에 반영된 보너스 (재로드 중복 방지)
+  baseMaxHp: number;  // 성장 보너스를 뺀 기준 최대 체력
+}
+export interface NpcMartialEffects {
+  stage: number;
+  hpBonus: number;
+  damageBonus: number;
+  speedFactor: number;
+  attackCooldownFactor: number;
+  label: string | null; // 무인급 이상만 경지를 드러낸다
+}
+const npcHash = (str: string) => {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+};
+export function npcMartialProfile(input: {
+  id?: string; name?: string; role?: string; job?: string;
+  faction?: string; isElder?: boolean; magyoRung?: number | null;
+}): NpcMartialProfile {
+  const text = `${input.name || ""} ${input.job || ""} ${input.role || ""} ` +
+    `${input.faction || ""}`;
+  const master = !!input.isElder || input.role === "hero" ||
+    (typeof input.magyoRung === "number" && input.magyoRung <= 8) ||
+    /장로|문주|교주|호법|맹주|채주|두목|거두|독왕|스승|고수|협객|지부장|당주|좌호법|우호법|대장|ally_master/.test(text);
+  const martial = master ||
+    ["martial", "sapa", "bandit", "hero", "revenge", "beggar"]
+      .includes(input.role || "") ||
+    /무인|제자|순찰|관졸|표사|표국|도적|왈패|살수|수적|호위|문지기|경비|병사|교도|졸개|정예|간부|거지|patrol|officer|guard|escort|story/.test(text);
+  const tier: NpcMartialTier = master ? "master" : martial ? "martial" : "common";
+  const h = npcHash(`${input.id || ""}|${input.name || ""}|${tier}`);
+  if (tier === "master")
+    return { tier, startXp: 180 + (h % 141), capXp: 350, dailyRate: 1.2 };
+  if (tier === "martial")
+    return { tier, startXp: 20 + (h % 121), capXp: 260, dailyRate: 2 };
+  return { tier, startXp: h % 36, capXp: 80, dailyRate: 0.35 };
+}
+export function advanceNpcMartialXp(profile: NpcMartialProfile, xp: number,
+    fromGameMin: number, toGameMin: number): number {
+  const cur = Math.min(profile.capXp, Math.max(0, xp || 0));
+  if (!(toGameMin > fromGameMin) || cur >= profile.capXp) return cur;
+  const days = (toGameMin - fromGameMin) / 1440;
+  const slow = Math.max(0.18, 1 - (cur / profile.capXp) * 0.72);
+  return round3(Math.min(profile.capXp,
+    cur + profile.dailyRate * days * slow));
+}
+/** 처음 만난 NPC도 게임 시작(1일차 09:00)부터 지난 시간만큼 자라 있다. */
+export function initialNpcMartialXp(profile: NpcMartialProfile,
+    gameMin: number): number {
+  return advanceNpcMartialXp(profile, profile.startXp, 540, gameMin);
+}
+export function npcMartialEffects(profile: NpcMartialProfile,
+    xp: number): NpcMartialEffects {
+  const stage = stageOf(xp || 0);
+  const tierBonus = profile.tier === "master" ? 12
+    : profile.tier === "martial" ? 4 : 0;
+  return {
+    stage,
+    hpBonus: (stage - 1) * 8 + tierBonus + Math.floor((xp || 0) / 100) * 2,
+    damageBonus: round3(Math.min(5, (stage - 1) * 1.2 +
+      (profile.tier === "master" ? 1.2 : profile.tier === "martial" ? 0.4 : 0) +
+      (xp || 0) / 250)),
+    speedFactor: round3(1 + (stage - 1) * 0.035 +
+      (profile.tier === "master" ? 0.03 : 0)),
+    attackCooldownFactor: round3(Math.max(0.72,
+      1 - (stage - 1) * 0.06 - (profile.tier === "master" ? 0.03 : 0))),
+    label: profile.tier === "common" ? null : `${stageName(xp || 0)} 경지`,
+  };
+}
+export function gainNpcMartialXp(profile: NpcMartialProfile,
+    state: NpcMartialState, amount: number,
+    gameMin: number): NpcMartialState {
+  const advanced = advanceNpcMartialXp(profile, state.xp,
+    state.lastGameMin, gameMin);
+  return { ...state,
+    xp: round3(Math.min(profile.capXp, Math.max(0, advanced + amount))),
+    lastGameMin: Math.max(state.lastGameMin, gameMin) };
+}
+export function sanitizeNpcMartial(raw: unknown,
+    profile: NpcMartialProfile, gameMin = 540): NpcMartialState | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
+    return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.xp !== "number" || !Number.isFinite(r.xp)) return null;
+  const num = (v: unknown, fallback: number, lo: number, hi: number) =>
+    typeof v === "number" && Number.isFinite(v)
+      ? Math.min(hi, Math.max(lo, v)) : fallback;
+  return {
+    xp: round3(Math.min(profile.capXp, Math.max(0, r.xp))),
+    lastGameMin: num(r.lastGameMin, gameMin, 0, Number.MAX_SAFE_INTEGER),
+    hpBonus: Math.round(num(r.hpBonus, 0, 0, 80)),
+    baseMaxHp: Math.round(num(r.baseMaxHp, 0, 0, 500)),
+  };
+}
+
 /** 보너스 한 줄 요약 (UI/토스트용). */
 export function bonusText(b: MartialBonus, stage = 1): string {
   const parts: string[] = [];
@@ -501,6 +775,7 @@ export function gainMartialXp(state: MartialState, artId: string, amount: number
     focus: state.focus || artId, // 처음 배운 무공이 기본 수련 대상
     teacherCd: { ...state.teacherCd },
     permissions: [...(state.permissions || [])],
+    libraryCd: { ...(state.libraryCd || {}) },
   };
   return {
     state: next,
@@ -975,7 +1250,7 @@ export function sanitizeMartial(raw: unknown,
   const valid = validIds ? new Set([...validIds].map(
     (v) => typeof v === "string" ? v : v.id)) : null;
   const r = raw as { learned?: unknown; active?: unknown; focus?: unknown;
-    teacherCd?: unknown; permissions?: unknown };
+    teacherCd?: unknown; permissions?: unknown; libraryCd?: unknown };
   if (typeof r.learned === "object" && r.learned !== null && !Array.isArray(r.learned)) {
     for (const [id, entry] of Object.entries(r.learned as Record<string, unknown>)) {
       if (valid && !valid.has(id)) continue;
@@ -1014,6 +1289,15 @@ export function sanitizeMartial(raw: unknown,
     for (const [id, until] of Object.entries(r.teacherCd as Record<string, unknown>))
       if (typeof until === "number" && Number.isFinite(until))
         out.teacherCd[id] = until;
+  }
+  // 구버전 세이브에는 libraryCd가 없다 (빈 기록으로 호환)
+  if (typeof r.libraryCd === "object" && r.libraryCd !== null &&
+      !Array.isArray(r.libraryCd)) {
+    for (const [key, until] of Object.entries(
+        r.libraryCd as Record<string, unknown>))
+      if (key && typeof until === "number" && Number.isFinite(until) &&
+          until >= 0)
+        out.libraryCd[key] = until;
   }
   // 구버전 세이브에는 permissions가 없다 (빈 배열로 호환)
   if (Array.isArray(r.permissions))

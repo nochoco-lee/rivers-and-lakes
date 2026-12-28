@@ -212,7 +212,8 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
   if (data.martial !== undefined) {
     if (!isObj(data.martial)) errors.push("martial이 객체가 아니다");
     else {
-      const m = data.martial as { learned?: unknown; active?: unknown; focus?: unknown };
+      const m = data.martial as { learned?: unknown; active?: unknown;
+        focus?: unknown; libraryCd?: unknown };
       if (m.learned !== undefined && !isObj(m.learned))
         errors.push("martial.learned가 객체가 아니다");
       else if (isObj(m.learned))
@@ -226,8 +227,28 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
           (!Array.isArray(m.active) || m.active.length > 3 ||
            m.active.some((id) => typeof id !== "string")))
         errors.push("martial.active가 올바르지 않다");
+      if (m.libraryCd !== undefined) {
+        if (!isObj(m.libraryCd)) errors.push("martial.libraryCd가 객체가 아니다");
+        else for (const [key, until] of Object.entries(m.libraryCd))
+          if (!key || !isNum(until) || until < 0)
+            errors.push(`martial.libraryCd.${key}가 올바르지 않다`);
+      }
     }
   }
+  if (isObj(data.npcPersist))
+    for (const [id, rec] of Object.entries(data.npcPersist)) {
+      if (!isObj(rec) || rec.martial === undefined) continue;
+      if (!isObj(rec.martial)) {
+        errors.push(`npcPersist.${id}.martial이 객체가 아니다`);
+        continue;
+      }
+      for (const k of ["xp", "lastGameMin", "hpBonus", "baseMaxHp"] as const)
+        if (rec.martial[k] !== undefined &&
+            (!isNum(rec.martial[k]) || (rec.martial[k] as number) < 0))
+          errors.push(`npcPersist.${id}.martial.${k}가 올바르지 않다`);
+      if (!isNum(rec.martial.xp))
+        errors.push(`npcPersist.${id}.martial.xp가 올바르지 않다`);
+    }
   // 문파 소속·출신은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
   // 모르는 문파·출신 id는 적용 시점에 걸러 낸다 (sects sanitizeAffiliation).
   if (data.affiliation !== undefined) {
@@ -560,8 +581,30 @@ export function repairGameSave(data: unknown):
             ? d.martial.active.filter(
                 (id: unknown) => typeof id === "string").slice(0, 3)
             : undefined; });
+      if (d.martial.libraryCd !== undefined) {
+        if (!isObj(d.martial.libraryCd))
+          fix("martial.libraryCd", () => { d.martial.libraryCd = {}; });
+        else for (const [key, until] of Object.entries(d.martial.libraryCd))
+          if (!key || !isNum(until) || until < 0)
+            fix(`martial.libraryCd.${key}`,
+              () => { delete d.martial.libraryCd[key]; });
+      }
     }
   }
+  if (isObj(d.npcPersist))
+    for (const [id, rec] of Object.entries(d.npcPersist)) {
+      if (!isObj(rec) || rec.martial === undefined) continue;
+      if (!isObj(rec.martial) || !isNum(rec.martial.xp) ||
+          rec.martial.xp < 0) {
+        fix(`npcPersist.${id}.martial`, () => { delete rec.martial; });
+        continue;
+      }
+      for (const k of ["lastGameMin", "hpBonus", "baseMaxHp"])
+        if (rec.martial[k] !== undefined &&
+            (!isNum(rec.martial[k]) || rec.martial[k] < 0))
+          fix(`npcPersist.${id}.martial.${k}`,
+            () => { delete rec.martial[k]; });
+    }
   if (d.affiliation !== undefined) {
     if (!isObj(d.affiliation)) fix("affiliation", () => { delete d.affiliation; });
     else {
