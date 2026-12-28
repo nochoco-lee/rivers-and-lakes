@@ -1436,3 +1436,10 @@ Renderer Adapter / UI 3계층 분리. Y-up, 1u=1m, 전방 -Z, glTF(.glb), 바닥
   판정한다(weather.js `precip === "none"` 처리 포함). 하네스에 야간 반딧불 체크를
   추가하고 `docs/graphics-improvements.md` 12단계·검증 수치, `docs/conventions.md`
   모듈 목록을 갱신했다.
+
+- 2026-12-29 새벽 자율 개선(실브라우저 감사 + 4단위, 커밋 f509089·65dbd8b·77471ed·a875821):
+  ① 수로 그래프: 양주·남경·무한·중경 나루터를 대운하·장강·한수·강남 운하 항로로 연결(코어 river.ts+게임 river.js 18간선), 대운하를 양주→진강 교차점(119.45,31.985)으로·강남 운하 북단을 진강으로 보정(geography 3미러 동기화). `수로 그래프` PASS, `강 확장` 나루터 9→13 갱신 → 267통과/26실패(기준 265/28).
+  ② 실브라우저 UX: 강호지도 `mapFitAll` 실제 거점 경계 맞춤+수묵 담채 스타일, HUD 초식·무장 원형→알약 라벨, 제목 화면 앞 서라운드 나무 제거(wilderness insideHubArea 레이아웃 bounds 기준), 출신 클릭 시 로딩 막.
+  ③ 그래픽 13단계: 카메라 추적 3겹 수묵 원경 산맥(0.8~5.1°)+하늘 지평선 연무 띠+흐린 날 따뜻한 안개색, 고스트 오브 쓰시마식 길잡이 바람(주이야기·의뢰 목적지 방향 꽃잎·바람 줄무늬 28), kongtong_resident3 bounds 안으로 이동.
+  ④ 실브라우저 감사·리서치(Where Winds Meet·Ghost of Tsushima·RDR2)는 `docs/spec-review.md` 2026-12-29 절, 그래픽 13단계는 `docs/graphics-improvements.md`, 새벽 작업 로그는 `scheduled-actions/🎮-rivers-and-lakes-새벽-개선/notes.md`.
+  검증: 코어 테스트 267/293 통과(선존 26실패는 2026-12-28 스케일 1008·2.8 대비 HUB_SCALE 1.4 기대값 불일치 — 사용자 결정 대기), 전 모듈 node --check, Pages 배포 성공·실브라우저 후 스크린샷 확인.
