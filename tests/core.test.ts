@@ -4107,6 +4107,14 @@ test("갑판: 변환 왕복과 난간 클램프", () => {
   assert.ok(onDeck(v, w.x, w.z));
   const c = clampToDeck(99, -99);
   assert.ok(c.side <= BOAT_DECK.width / 2 && c.forward >= -BOAT_DECK.length / 2);
+  // 객선은 사람 키에 비해 작아 보이지 않게 큰 배다 (2026-12-28 확대)
+  assert.ok(BOAT_DECK.length >= 24 && BOAT_DECK.width >= 8,
+    `갑판 ${BOAT_DECK.length}×${BOAT_DECK.width}m`);
+  // 격퇴 뒤 선택 메뉴 없이 저장된 항해는 재개 선택이 복원된다
+  const halted = sanitizeVoyage({ ...v, state: "halted", pendingChoice: null,
+    pirate: { state: "resolved", tollGold: 25, hideoutX: 0, hideoutZ: 0,
+      members: [{ hp: 0, maxHp: 80, down: true, chief: true }] } });
+  assert.equal(halted?.pendingChoice, "chase_hideout");
 });
 
 const pirateBase = {

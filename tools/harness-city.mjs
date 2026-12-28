@@ -864,6 +864,15 @@ check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세
   assert.ok(person.armL.rotation.z < -0.3, `경공 왼팔 벌림 ${person.armL.rotation.z.toFixed(2)}`);
   assert.ok(person.armR.rotation.z > 0.3, `경공 오른팔 벌림 ${person.armR.rotation.z.toFixed(2)}`);
   sceneMod.scene.remove(person.group);
+  // 배 위에서 가만히 선 사람: 배 이동량을 빼면 뛰지 않는다
+  const rider = charMod.makePerson(0x4a6a8a, 0x2a3a5a, sceneMod.scene);
+  for (let i = 0; i < 60; i++) {
+    rider.group.position.z += 14 / 30; // 배 속도만큼 실려 간다
+    charMod.animatePerson(rider, 1 / 30, { idle: true, carrierDz: 14 / 30 });
+  }
+  assert.ok(rider.anim.speed < 0.5, `갑판 위 상대 속도 ${rider.anim.speed.toFixed(2)}`);
+  assert.ok(rider.anim.blend < 0.2, "서 있는 선원은 달리기 자세가 아니다");
+  sceneMod.scene.remove(rider.group);
 });
 
 check("나침반: 거점 안팎 항상 동서남북이 보이고 카메라 방향을 따라간다", () => {
@@ -3923,6 +3932,8 @@ check("강 확장·배 운항·수적: 나루터 승선→항해→수적→수�
   }
   assert.ok(S.boatVoyage.pirate.hideoutRevealed, "수채 위치가 드러났다");
   assert.equal(S.boatVoyage.pendingChoice, "chase_hideout");
+  assert.ok(riverMod.BOAT_DECK.length >= 24 && riverMod.BOAT_DECK.width >= 8,
+    `큰 객선 갑판 ${riverMod.BOAT_DECK.length}×${riverMod.BOAT_DECK.width}m`);
 
   // 항해 중 세이브 왕복 + 복원
   const store = new Map();
@@ -3977,6 +3988,42 @@ check("강 확장·배 운항·수적: 나루터 승선→항해→수적→수�
   assert.equal(S.wilderness, null);
   assert.ok(portAtHub("suzhou"), "소주 나루터");
   assert.ok(S.npcs.some((n) => n.job === "boatman" && n.active), "소주 뱃사공");
+  // 격퇴 뒤 선택 메뉴를 닫아 버려도 배가 멈춘 채 남지 않는다:
+  // 다시 승선해 수적을 쓰러뜨리고 메뉴만 닫으면 잠시 뒤 자동 재개한다.
+  const boatman2 = S.npcs.find((n) => n.job === "boatman" && n.active);
+  p.gold = 600;
+  S.gameMin = Math.floor(S.gameMin / 1440) * 1440 + 10 * 60; // 뱃사공 근무 시간
+  for (const n of S.npcs) if (n !== boatman2) n.pos.x += 200; // 상호작용 대상 고정
+  p.pos.set(boatman2.pos.x + 0.5, boatman2.pos.y, boatman2.pos.z);
+  tryInteract();
+  clickMenuOption("배편 타기");
+  clickMenuOption("항주 운하 나루터");
+  clickMenuOption("승선한다");
+  assert.ok(S.boatVoyage, "재승선");
+  for (let i = 0; i < 90; i++) step(1 / 30);
+  assert.equal(riverMod.forcePirateEncounter(), true);
+  for (let i = 0; i < 200 && S.boatVoyage.pirate?.state === "approaching"; i++)
+    step(1 / 30);
+  if (S.boatVoyage.pirate?.state === "demanding")
+    clickMenuOption("거부하고 갑판에서 싸운다");
+  if (S.boatVoyage.pirate?.state === "fighting") {
+    for (const n of S.npcs) if (n.pirateIdx !== undefined) {
+      n.hp = 0; n.downed = true; n.hostileT = 0;
+    }
+    for (let i = 0; i < 10 && S.boatVoyage.pirate?.state === "fighting"; i++)
+      step(1 / 30);
+  }
+  assert.equal(S.boatVoyage.state, "halted", "격퇴 직후에는 선택 대기");
+  S.menuOpen = false; // 선택 메뉴를 닫아 버린 상황
+  const traveledBefore = S.boatVoyage.traveledMeters;
+  for (let i = 0; i < 60 * 8 && S.boatVoyage.state !== "sailing"; i++)
+    step(1 / 30);
+  assert.equal(S.boatVoyage.state, "sailing", "선택 없이도 항해 자동 재개");
+  assert.equal(S.boatVoyage.pirate, null, "수적 정리");
+  for (let i = 0; i < 90; i++) step(1 / 30);
+  assert.ok(S.boatVoyage.traveledMeters > traveledBefore, "재개 뒤 실제로 전진");
+  S.boatVoyage = null;
+  loadLocation("suzhou", "travel");
   console.log(`    river fare=${600 - goldAfterFare}냥 bridges=${bridgePoints().length} ` +
     `hideouts=${Object.keys(S.riverHideouts).length}`);
 });
