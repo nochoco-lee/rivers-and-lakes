@@ -792,67 +792,162 @@
   {
    "id": "yangzhou",
    "name": "양주",
-   "kind": "city",
+   "region": "강남",
    "faction": "neutral",
+   "kind": "city",
+   "template": "city",
+   "mapX": 71,
+   "mapY": 51,
    "desc": "대운하와 장강이 만나는 강남 최대 염업·풍류 도시. 이십사교와 수서호가 유명하다.",
    "travelPoint": {
     "x": 0,
     "z": 271.6
    },
-   "x": 194.1,
-   "y": 56.1
+   "npcs": [
+    {
+     "name": "염상 회주",
+     "role": "commoner",
+     "line": "강남 소금은 다 우리 손을 거치오."
+    },
+    {
+     "name": "뱃사공",
+     "role": "commoner",
+     "line": "대운하 배는 내가 맡소."
+    },
+    {
+     "name": "개방 거지",
+     "role": "beggar",
+     "line": "양주 소문은 내가 빠르오."
+    }
+   ]
   },
   {
    "id": "nanjing",
    "name": "남경",
-   "kind": "city",
+   "region": "강남",
    "faction": "neutral",
+   "kind": "city",
+   "template": "city",
+   "mapX": 70,
+   "mapY": 52,
    "desc": "육조고도 금릉. 진회하 밤뱃놀이와 무림맹 강남본부, 내성벽 황성이 자리한 대도시.",
    "travelPoint": {
     "x": 0,
     "z": 294
    },
-   "x": 187.9,
-   "y": 59.4
+   "npcs": [
+    {
+     "name": "금릉 총포두",
+     "role": "martial",
+     "line": "금릉 황성 내에선 한 치의 소란도 용납 못 한다."
+    },
+    {
+     "name": "뱃사공",
+     "role": "commoner",
+     "line": "진회하 야간 뱃놀이요."
+    },
+    {
+     "name": "유리탑 승려",
+     "role": "commoner",
+     "line": "밤마다 등불을 밝혀 천리를 비추던 금릉의 유리탑이오."
+    }
+   ]
   },
   {
    "id": "wuhan",
    "name": "무한",
-   "kind": "city",
+   "region": "호북",
    "faction": "neutral",
+   "kind": "city",
+   "template": "city",
+   "mapX": 65,
+   "mapY": 55,
    "desc": "장강과 한수가 합류하는 삼진회두. 황학루와 한구 나루터로 사방의 강호인이 모인다.",
    "travelPoint": {
     "x": 0,
     "z": 271.6
    },
-   "x": 143.0,
-   "y": 74.1
+   "npcs": [
+    {
+     "name": "황학루지기",
+     "role": "commoner",
+     "line": "천하 명루 황학루에 오신 걸 환영하오."
+    },
+    {
+     "name": "무창 포두",
+     "role": "martial",
+     "line": "수로가 넓으니 수적 조심하시오."
+    },
+    {
+     "name": "뱃사공",
+     "role": "commoner",
+     "line": "장강 나루터요."
+    }
+   ]
   },
   {
    "id": "chongqing",
    "name": "중경",
-   "kind": "city",
+   "region": "사천",
    "faction": "neutral",
+   "kind": "city",
+   "template": "city",
+   "mapX": 56,
+   "mapY": 58,
    "desc": "안개 낀 절벽 산성. 가릉강 협곡과 홍애동, 계단식 시가지가 특징이다.",
    "travelPoint": {
     "x": 0,
     "z": 271.6
    },
-   "x": 65.5,
-   "y": 84.4
+   "npcs": [
+    {
+     "name": "산성 포두",
+     "role": "martial",
+     "line": "험한 산성에서 범죄는 용납 못 한다."
+    },
+    {
+     "name": "홍애동객잔 주인",
+     "role": "commoner",
+     "line": "밤에 불 켜지면 장관이오."
+    },
+    {
+     "name": "조천문 망루지기",
+     "role": "commoner",
+     "line": "안개 낀 가릉강 합류점을 지키는 거대 망루요."
+    }
+   ]
   },
   {
    "id": "jinan",
    "name": "제남",
-   "kind": "city",
+   "region": "산동",
    "faction": "neutral",
+   "kind": "city",
+   "template": "city",
+   "mapX": 68,
+   "mapY": 42,
    "desc": "산동 무림의 중심지. 표돌천과 대형 비무대로 북방 호걸들이 몰려든다.",
    "travelPoint": {
     "x": 0,
     "z": 282.8
    },
-   "x": 171.2,
-   "y": 13.5
+   "npcs": [
+    {
+     "name": "제남 포두",
+     "role": "martial",
+     "line": "산동 호걸이라도 법은 지켜야 하오."
+    },
+    {
+     "name": "호걸객잔 주인",
+     "role": "commoner",
+     "line": "큰 사발에 술 한 잔 받으시오!"
+    },
+    {
+     "name": "초연루지기",
+     "role": "commoner",
+     "line": "대명호와 표돌천을 내려다보는 제남의 명루요."
+    }
+   ]
   }
  ],
  "routes": [
@@ -1045,9 +1140,7 @@
    "from": "kunlun",
    "to": "kongtong",
    "hours": 84
-  }
- ],
- "edges": [
+  },
   {
    "from": "yangzhou",
    "to": "suzhou",

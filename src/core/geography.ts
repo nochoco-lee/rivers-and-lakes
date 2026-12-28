@@ -168,7 +168,7 @@ export const GEOGRAPHY: {
       "name": "북해빙궁",
       "lon": 120.0,
       "lat": 47.0
-    }
+    },
     {
       "id": "yangzhou",
       "name": "양주",
@@ -930,6 +930,38 @@ export const GEOGRAPHY: {
       "riverId": "canal",
       "lon": 120.15,
       "lat": 30.27
+    },
+    {
+      "id": "yangzhou",
+      "hubId": "yangzhou",
+      "name": "양주 대운하 나루터",
+      "riverId": "grand_canal",
+      "lon": 119.41,
+      "lat": 32.75
+    },
+    {
+      "id": "nanjing",
+      "hubId": "nanjing",
+      "name": "남경 진회하 나루터",
+      "riverId": "janggang",
+      "lon": 118.79,
+      "lat": 32.06
+    },
+    {
+      "id": "wuhan",
+      "hubId": "wuhan",
+      "name": "무한 한구 나루터",
+      "riverId": "janggang",
+      "lon": 114.3,
+      "lat": 30.59
+    },
+    {
+      "id": "chongqing",
+      "hubId": "chongqing",
+      "name": "중경 조천문 나루터",
+      "riverId": "janggang",
+      "lon": 106.55,
+      "lat": 29.56
     }
   ]
 };
