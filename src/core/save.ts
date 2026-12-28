@@ -328,6 +328,8 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push(`orgVaults.${hubId}.stock이 객체가 아니다`);
       if (v.ledger !== undefined && !Array.isArray(v.ledger))
         errors.push(`orgVaults.${hubId}.ledger가 배열이 아니다`);
+      if (v.stockLots !== undefined && !Array.isArray(v.stockLots))
+        errors.push(`orgVaults.${hubId}.stockLots가 배열이 아니다`);
     }
   }
   for (const k of ["tabooPurification", "tabooPursuit"]) {
@@ -640,6 +642,7 @@ export function repairGameSave(data: unknown):
     Object.values(v).some((r) => !isObj(r) ||
       (r.gold !== undefined && (!isNum(r.gold) || r.gold < 0)) ||
       (r.stock !== undefined && !isObj(r.stock)) ||
+      (r.stockLots !== undefined && !Array.isArray(r.stockLots)) ||
       (r.ledger !== undefined && !Array.isArray(r.ledger))));
   dropIf("shops", (v) => !isObj(v) ||
     Object.values(v).some((r) => !isObj(r) ||
