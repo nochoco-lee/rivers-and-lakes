@@ -655,6 +655,66 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
     `petals=${petalPoints.geometry.drawRange.count}`);
 });
 
+check("밤하늘 달·별: 달 궤도·위상 주기·별 반짝임 유니폼", () => {
+  const { skyUniforms } = sceneMod;
+  const oldMin = S.gameMin;
+  const at = (hour) => {
+    S.gameMin = hour * 60;
+    mainMod.updateSky();
+    return { dir: skyUniforms.moonDir.value.clone(), phase: skyUniforms.moonPhase.value,
+      glow: skyUniforms.sunGlow.value, night: skyUniforms.night.value };
+  };
+  const dusk = at(18.5), midnight = at(0), dawn = at(5.5), deep = at(4);
+  assert.ok(skyUniforms.moonDir.value && skyUniforms.moonPhase.value !== undefined,
+    "달 유니폼");
+  assert.ok(dusk.dir.x > 0.6 && midnight.dir.y > 0.6 && dawn.dir.x < -0.6,
+    "달 동→남중→서 궤도");
+  assert.ok(midnight.dir.y > dusk.dir.y && midnight.dir.y > dawn.dir.y, "자정 달 고도");
+  assert.ok(midnight.glow < 0.2 && deep.glow < 0.2, "밤 태양 글로우 감소");
+  assert.ok(midnight.phase >= 0 && midnight.phase <= 1, "달 위상 범위");
+  S.gameMin = 0; mainMod.updateSky();
+  const p0 = skyUniforms.moonPhase.value;
+  S.gameMin = 14.765 * 1440; mainMod.updateSky();
+  const p1 = skyUniforms.moonPhase.value;
+  assert.ok(Math.abs(p0 - p1) > 0.8, `달 위상 반주기 변화 ${p0.toFixed(2)}->${p1.toFixed(2)}`);
+  S.gameMin = oldMin; mainMod.updateSky();
+  console.log(`    moon dusk.x=${dusk.dir.x.toFixed(2)} midnight.y=${midnight.dir.y.toFixed(2)} ` +
+    `dawn.x=${dawn.dir.x.toFixed(2)} phase=${p0.toFixed(2)}->${p1.toFixed(2)}`);
+});
+
+check("야간 반딧불: 품질별 수·밤 전용·지면 높이·활동 억제", () => {
+  const { fireflies, updateEffects, QUALITY } = sceneMod;
+  loadLocation("hangzhou", "travel");
+  S.player.pos.set(0, 0, 18);
+  updateEffects(0.016, S.player.pos, 1, 0, 1);
+  assert.ok(fireflies.isPoints, "반딧불 포인트");
+  assert.ok(fireflies.visible && fireflies.geometry.drawRange.count > 0, "밤 반딧불 표시");
+  assert.equal(fireflies.material.blending, globalThis.THREE.AdditiveBlending, "가산 혼합");
+  assert.ok(fireflies.material.opacity > 0.5, "밤 반딧불 불투명도");
+  const pos = fireflies.geometry.attributes.position;
+  let active = 0, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < fireflies.geometry.drawRange.count; i++) {
+    const y = pos.getY(i);
+    if (y < -10) continue;
+    active++; minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    assert.ok(Number.isFinite(y), `반딧불 y 유한 ${y}`);
+  }
+  assert.ok(active > 10 && minY > 0.05 && maxY < 4, `반딧불 지면 높이 ${active}개 ${minY.toFixed(2)}..${maxY.toFixed(2)}`);
+  updateEffects(0.016, S.player.pos, 0, 0, 1);
+  assert.equal(fireflies.visible, false, "낮에는 꺼짐");
+  const saved = QUALITY.fireflies;
+  QUALITY.fireflies = 0;
+  updateEffects(0.016, S.player.pos, 1, 0, 1);
+  assert.equal(fireflies.geometry.drawRange.count, 0, "저품질 0개");
+  assert.equal(fireflies.visible, false, "0개면 숨김");
+  QUALITY.fireflies = saved;
+  updateEffects(0.016, S.player.pos, 1, 0, 0);
+  assert.equal(fireflies.visible, false, "비·안개 등 활동 억제");
+  updateEffects(0.016, S.player.pos, 1, 0, 1);
+  console.log(`    fireflies=${fireflies.geometry.drawRange.count} active=${active} ` +
+    `y=${minY.toFixed(2)}..${maxY.toFixed(2)}`);
+});
+
 check("등롱 바닥 광원: 야간 인스턴싱 풀·낮 비활성·점광원 수 유지", () => {
   const { updateLanterns, lightPool, lanternLightPools, lanternLightPoolState, QUALITY } = sceneMod;
   loadLocation("hangzhou", "travel");

@@ -4,23 +4,23 @@
 // 맞바꾸고, 꺾인 상대의 원한이 하극상 도전으로 돌아오며, 교내 의뢰가
 // 도전 사이 공헌을 쌓는 일상이다. 도전자는 유틸리티 AI(behavior.js)가
 // 성격·원한·전력으로 정한다 — 하드코딩 분기가 아니다.
-import { S, effMaxHp } from "./state.js?v=202612290802";
-import { clampStanding } from "./rules.js?v=202612290802";
-import { toast } from "./ui.js?v=202612290802";
-import { makeNpc } from "./characters.js?v=202612290802";
-import { assignSchedules } from "./schedule.js?v=202612290802";
-import { decideForNpc } from "./behavior.js?v=202612290802";
-import { addLedger } from "./systems.js?v=202612290802";
-import { affiliation, gainContribution, rankName } from "./sects.js?v=202612290802";
-import { grantItem, itemDefById } from "./economy.js?v=202612290802";
-import { playSfx } from "./audio.js?v=202612290802";
-import { setArmed } from "./armed.js?v=202612290802";
-import { frontRankDelta, shiftFrontline } from "./frontline.js?v=202612290802";
+import { S, effMaxHp } from "./state.js?v=202612290830";
+import { clampStanding } from "./rules.js?v=202612290830";
+import { toast } from "./ui.js?v=202612290830";
+import { makeNpc } from "./characters.js?v=202612290830";
+import { assignSchedules } from "./schedule.js?v=202612290830";
+import { decideForNpc } from "./behavior.js?v=202612290830";
+import { addLedger } from "./systems.js?v=202612290830";
+import { affiliation, gainContribution, rankName } from "./sects.js?v=202612290830";
+import { grantItem, itemDefById } from "./economy.js?v=202612290830";
+import { playSfx } from "./audio.js?v=202612290830";
+import { setArmed } from "./armed.js?v=202612290830";
+import { frontRankDelta, shiftFrontline } from "./frontline.js?v=202612290830";
 
 // ---------- 코어 미러 (src/core/magyo.ts와 같은 규칙) ----------
 export const MAGYO_HUB_ID = "magyo_hq";
 export const MAGYO_SUPERVISOR_ID = "magyo_hq_npc2";
-export const MAGYO_ARENA = { x: 0, z: -27.44, y: 10.51, radius: 9.8 };
+export const MAGYO_ARENA = { x: 0, z: -54.88, y: 12.61, radius: 19.6 }; // 2.8배 확대
 export const MAGYO_START_RANK = 24;
 export const MAGYO_CHALLENGE_COOLDOWN_MIN = 12 * 60;
 export const MAGYO_INCOMING_INTERVAL_MIN = 2 * 1440;
@@ -30,35 +30,35 @@ export const MAGYO_LADDER = [
   { npcId: "magyo_hq_npc3", name: "교도", title: "하위 교도", rank: 20,
     maxHp: 75, dmg: 5, speed: 4.2, color: 0x4a3a4a,
     line: "중원 놈들은 우리를 마두라 부르지. 서열전? 덤벼 봐라.",
-    spot: [-8.4, 10.5, 3.61] },
+    spot: [-16.8, 21, 4.33] },
   { npcId: "magyo_rank_bloodhand", name: "혈수객", title: "정예 후보", rank: 17,
     maxHp: 95, dmg: 6, speed: 4.4, color: 0x6a2a3a,
     line: "내 자리가 탐나면 피로 값을 치러라.",
-    spot: [8.4, 10.5, 3.61] },
+    spot: [16.8, 21, 4.33] },
   { npcId: "magyo_rank_ironpalm", name: "철사장", title: "정예교도", rank: 14,
     maxHp: 115, dmg: 7, speed: 4.5, color: 0x3a3a4a,
     line: "장법 한 번에 뼈가 울릴 것이다. 각오했나?",
-    spot: [-8.4, -9.1, 7.06] },
+    spot: [-16.8, -18.2, 8.47] },
   { npcId: "magyo_rank_yinpung", name: "음풍당주", title: "당주", rank: 11,
     maxHp: 140, dmg: 8, speed: 4.6, color: 0x2a3a4a,
     line: "바람 소리가 들리면 이미 늦은 것이다.",
-    spot: [8.4, -9.1, 7.06] },
+    spot: [16.8, -18.2, 8.47] },
   { npcId: "magyo_rank_bloodhall", name: "혈마당주", title: "당주", rank: 8,
     maxHp: 170, dmg: 9, speed: 4.7, color: 0x7a1f2a,
     line: "혈마공의 맛을 보여 주마. 살아서 내려가면 인정하지.",
-    spot: [-21.7, -27.44, 10.51] },
+    spot: [-43.4, -54.88, 12.61] },
   { npcId: "magyo_rank_leftenvoy", name: "좌사자", title: "호법급", rank: 5,
     maxHp: 205, dmg: 11, speed: 4.8, color: 0x4a2a5a,
     line: "교주님의 그림자 아래, 내 서열은 함부로 노리는 게 아니다.",
-    spot: [21.7, -27.44, 10.51] },
+    spot: [43.4, -54.88, 12.61] },
   { npcId: "magyo_rank_rightguardian", name: "우호법", title: "호법", rank: 3,
     maxHp: 240, dmg: 12, speed: 4.9, color: 0x5a1f3a,
     line: "호법의 자리는 빼앗는 자의 것이다. 그럴 만한 그릇인가?",
-    spot: [-9.52, -27.44, 10.51] },
+    spot: [-19.04, -54.88, 12.61] },
   { npcId: "magyo_hq_npc1", name: "마교 호법", title: "좌호법", rank: 2,
     maxHp: 280, dmg: 13, speed: 5.0, color: 0x2a222c,
     line: "교에 들어온 이상, 서열로 말하라. 나를 꺾으면 교주 다음이다.",
-    spot: [-5.6, -27.44, 10.51] },
+    spot: [-11.2, -54.88, 12.61] },
 ];
 export const magyoRungById = (npcId) =>
   MAGYO_LADDER.find((r) => r.npcId === npcId) || null;
@@ -121,7 +121,7 @@ export const MAGYO_LEADER = {
   maxHp: 340, dmg: 15, speed: 5.1, color: 0x1a1420,
   line: "서열 2위까지 올랐다면 알 것이다. 이 자리는 빼앗는 자의 것이다. 단, 교가 너를 따를 때만.",
   formerLine: "자리를 빼앗겼을 뿐, 교는 아직 나를 기억한다. 방심하면 되찾겠다.",
-  spot: [0, -56, 10.51],
+  spot: [0, -112, 12.61], // 천마전 앞 (2.8배 확대)
 };
 export const MAGYO_LEADER_REQUIRED_RANK = 2;
 export const MAGYO_LEADER_REQUIRED_CONTRIBUTION = 120;
@@ -136,11 +136,11 @@ export const MAGYO_ERRANDS = {
     desc: "산문 앞에 서서 한동안 경계를 서라. 접경에서 정파 놈이 얼씬거린다." },
 };
 export const MAGYO_PATROL_POINTS = [
-  { id: "gate", name: "산문", x: 0, z: 26.32, y: 0 },
-  { id: "mid", name: "중간 테라스", x: 0, z: -9.1, y: 7.06 },
+  { id: "gate", name: "산문", x: 0, z: 52.64, y: 0 },
+  { id: "mid", name: "중간 테라스", x: 0, z: -18.2, y: 8.47 },
   { id: "arena", name: "연무장", x: MAGYO_ARENA.x, z: MAGYO_ARENA.z, y: MAGYO_ARENA.y },
 ];
-export const MAGYO_GATE_POINT = { x: 0, z: 26.32, y: 0, radius: 8.4 };
+export const MAGYO_GATE_POINT = { x: 0, z: 52.64, y: 0, radius: 16.8 };
 export const MAGYO_GUARD_SECONDS = 15;
 export function magyoErrandOffer(day) {
   const kinds = ["patrol", "message", "gate_guard"];

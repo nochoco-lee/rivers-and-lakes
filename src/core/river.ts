@@ -4,7 +4,7 @@
 // - 강 확장: 강마다 폭(widthMeters)이 데이터에 있다. 장강 64m·황하 56m처럼
 //   큰 배가 다닐 수로가 생기고, 지형 판정·렌더링·물 판정이 같은 폭을 쓴다
 //   (geography.ts nearestRiver). 예전 야외 물줄기는 9m 폭 장식이었다.
-// - 배 운항: 나루터(ports 9곳) 사이를 강 폴리라인을 따라 실제로 항해한다.
+// - 배 운항: 나루터(ports 13곳) 사이를 강 폴리라인을 따라 실제로 항해한다.
 //   순간이동이 아니라 갑판 위에 서서 이동하며, 갑판에서 걷고·싸우고·운기할 수
 //   있다. 운임은 거리 비례, 속도는 하류가 빠르고 상류가 느리다.
 // - 수적: 항해 중 수적 배가 붙어 유틸리티 AI로 통행료 요구/공격/도망을 정한다.
@@ -185,33 +185,57 @@ const portW = (id: string): Waypoint => portWorldPos(portById(id)!);
 
 /** 나루터 간 직접 항로 간선. 합류 지점을 거쳐 강을 갈아탄다. */
 function routeEdges(): RouteEdge[] {
-  const janggangHanshu = W(114.3, 30.6);   // 한수→장강 합류
+  const janggangHanshu = W(114.3, 30.6);   // 한수→장강 합류 (무한)
   const minjiangMouth = W(104.0, 29.3);    // 민강→장강 합류
   const weiMouth = W(110.2, 34.6);         // 위수→황하 합류
-  const canalNorth = W(118.0, 32.0);       // 강남 운하 북단
-  const canalMouth = W(118.8, 32.1);       // 운하→장강 합류 (진강 나루)
+  const zhenjiangCanal = W(119.45, 31.985); // 대운하·강남 운하↔장강 교차 (진강)
   return [
     { a: "chengdu", b: "emei", legs: [
       { riverId: "minjiang", from: portW("chengdu"), to: minjiangMouth },
       { riverId: "janggang", from: minjiangMouth, to: portW("emei") } ] },
-    { a: "emei", b: "surochae", legs: [
-      { riverId: "janggang", from: portW("emei"), to: portW("surochae") } ] },
+    { a: "chengdu", b: "chongqing", legs: [
+      { riverId: "minjiang", from: portW("chengdu"), to: minjiangMouth },
+      { riverId: "janggang", from: minjiangMouth, to: portW("chongqing") } ] },
+    { a: "emei", b: "chongqing", legs: [
+      { riverId: "janggang", from: portW("emei"), to: portW("chongqing") } ] },
+    { a: "chongqing", b: "wuhan", legs: [
+      { riverId: "janggang", from: portW("chongqing"), to: portW("wuhan") } ] },
+    { a: "wuhan", b: "surochae", legs: [
+      { riverId: "janggang", from: portW("wuhan"), to: portW("surochae") } ] },
+    { a: "wudang", b: "wuhan", legs: [
+      { riverId: "hanshu", from: portW("wudang"), to: janggangHanshu } ] },
     { a: "wudang", b: "surochae", legs: [
       { riverId: "hanshu", from: portW("wudang"), to: janggangHanshu },
       { riverId: "janggang", from: janggangHanshu, to: portW("surochae") } ] },
-    { a: "xian", b: "luoyang", legs: [
-      { riverId: "wei", from: portW("xian"), to: weiMouth },
-      { riverId: "huanghe", from: weiMouth, to: portW("luoyang") } ] },
-    { a: "luoyang", b: "kaifeng", legs: [
-      { riverId: "huanghe", from: portW("luoyang"), to: portW("kaifeng") } ] },
-    { a: "kaifeng", b: "surochae", legs: [
-      { riverId: "grand_canal", from: portW("kaifeng"), to: canalMouth },
-      { riverId: "janggang", from: canalMouth, to: portW("surochae") } ] },
+    { a: "surochae", b: "nanjing", legs: [
+      { riverId: "janggang", from: portW("surochae"), to: portW("nanjing") } ] },
+    { a: "nanjing", b: "yangzhou", legs: [
+      { riverId: "janggang", from: portW("nanjing"), to: zhenjiangCanal },
+      { riverId: "grand_canal", from: zhenjiangCanal, to: portW("yangzhou") } ] },
+    { a: "nanjing", b: "suzhou", legs: [
+      { riverId: "janggang", from: portW("nanjing"), to: zhenjiangCanal },
+      { riverId: "canal", from: zhenjiangCanal, to: portW("suzhou") } ] },
+    { a: "yangzhou", b: "suzhou", legs: [
+      { riverId: "grand_canal", from: portW("yangzhou"), to: zhenjiangCanal },
+      { riverId: "canal", from: zhenjiangCanal, to: portW("suzhou") } ] },
+    { a: "yangzhou", b: "hangzhou", legs: [
+      { riverId: "grand_canal", from: portW("yangzhou"), to: zhenjiangCanal },
+      { riverId: "canal", from: zhenjiangCanal, to: portW("hangzhou") } ] },
     { a: "suzhou", b: "hangzhou", legs: [
       { riverId: "canal", from: portW("suzhou"), to: portW("hangzhou") } ] },
     { a: "suzhou", b: "surochae", legs: [
-      { riverId: "canal", from: portW("suzhou"), to: canalNorth },
-      { riverId: "janggang", from: canalMouth, to: portW("surochae") } ] },
+      { riverId: "canal", from: portW("suzhou"), to: zhenjiangCanal },
+      { riverId: "janggang", from: zhenjiangCanal, to: portW("surochae") } ] },
+    { a: "kaifeng", b: "yangzhou", legs: [
+      { riverId: "grand_canal", from: portW("kaifeng"), to: portW("yangzhou") } ] },
+    { a: "kaifeng", b: "surochae", legs: [
+      { riverId: "grand_canal", from: portW("kaifeng"), to: zhenjiangCanal },
+      { riverId: "janggang", from: zhenjiangCanal, to: portW("surochae") } ] },
+    { a: "luoyang", b: "kaifeng", legs: [
+      { riverId: "huanghe", from: portW("luoyang"), to: portW("kaifeng") } ] },
+    { a: "xian", b: "luoyang", legs: [
+      { riverId: "wei", from: portW("xian"), to: weiMouth },
+      { riverId: "huanghe", from: weiMouth, to: portW("luoyang") } ] },
   ];
 }
 
@@ -223,15 +247,7 @@ function edgePath(edge: RouteEdge, forward: boolean): { waypoints: Waypoint[]; r
     const river = riverById(leg.riverId)!;
     const from = forward ? leg.from : leg.to;
     const to = forward ? leg.to : leg.from;
-    let pts: Waypoint[];
-    if (leg.riverId === "janggang" && !forward &&
-        Math.hypot(from.x - W(118.8, 32.1).x, from.z - W(118.8, 32.1).z) < 1 &&
-        edge.a === "suzhou") {
-      pts = subPolyline(river, from, to);
-    } else {
-      pts = subPolyline(river, from, to);
-    }
-    // 운하 북단↔장강 합류 사이 짧은 연결 구간은 직선으로 잇는다
+    const pts = subPolyline(river, from, to);
     for (const p of pts) {
       const last = waypoints[waypoints.length - 1];
       if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 0.5) waypoints.push(p);
@@ -322,9 +338,9 @@ export function riverRoute(fromPortId: string, toPortId: string): RiverRoute | n
 // ---------- 운임·속도·시간 ----------
 
 export const BOAT_BASE_FARE = 8;          // 기본 운임(냥)
-export const BOAT_FARE_PER_METER = 0.01375 / 1.4; // 거리 비례 운임 (504m/도 스케일 환산)
+export const BOAT_FARE_PER_METER = 0.01375 / 2.8; // 거리 비례 운임 (1008m/도 스케일 환산)
 export const BOAT_SPEED = 14;              // 큰 배 항해 속도 m/s (기마급. 세계 스케일 4배에 맞춰 9→14)
-export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 1.4, upstream: 1.75 / 1.4 } as const;
+export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 2.8, upstream: 1.75 / 2.8 } as const;
 
 export interface FareContext {
   /** 수로채 소속/출신이면 반값. */

@@ -22,14 +22,14 @@ test("남만 레이아웃: 규모·역참 동기화·도착 반경 무겹침", (
   assert.ok(data.layouts.length >= 23, "레이아웃 거점 23곳 이상");
   const hub = hubLayoutById(data, "nanman")!;
   assert.ok(hub, "남만 레이아웃이 있어야 한다");
-  assert.deepEqual(hub.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
-  // 역참은 밀림 장터로 옮기고 월드맵과 동기화
-  assert.deepEqual(hub.travelPoint, { x: 0, z: 86.8 });
+  assert.deepEqual(hub.bounds, { minX: -156.8, maxX: 156.8, minZ: -184.8, maxZ: 184.8 });
+  // 역참은 밀림 장터로 옮기고 월드맵과 동기화 (2.8배 확대)
+  assert.deepEqual(hub.travelPoint, { x: 0, z: 173.6 });
   const loc = worldmap.locations.find((l: any) => l.id === "nanman");
   assert.deepEqual(loc.travelPoint, hub.travelPoint, "월드맵 역참 동기화");
-  assert.deepEqual(hub.spawnPoints?.start, { x: 0, z: 86.8 });
-  // 도착 반경: 흑도·수로채와 같은 156.8x184.8m라 106, 이웃과 무겹침
-  assert.equal(hubArrivalRadius("nanman"), 106);
+  assert.deepEqual(hub.spawnPoints?.start, { x: 0, z: 173.6 });
+  // 도착 반경: 흑도·수로채와 같은 313.6x369.6m라 212, 이웃과 무겹침
+  assert.equal(hubArrivalRadius("nanman"), 212);
   const a = hubWorldPos("nanman")!;
   for (const other of worldmap.locations) {
     if (other.id === "nanman") continue;
@@ -104,11 +104,11 @@ test("남만 출입: 공개 장터·길목 허락·신용 분기·제단 안쪽 
   const hub = hubLayoutById(read("hub-layouts.json"), "nanman")!;
   const tierAt = (x: number, z: number) =>
     zoneKindAccessTier(zoneAt(hub, x, z)?.kind);
-  assert.equal(tierAt(0, 74.2), "public", "밀림 장터 공개");
-  assert.equal(tierAt(0, 36.4), "public", "덩굴 길목 공개 (허락 창구)");
-  assert.equal(tierAt(0, 25.2), "public", "길목 문턱은 공개 쪽");
+  assert.equal(tierAt(0, 148.4), "public", "밀림 장터 공개");
+  assert.equal(tierAt(0, 72.8), "public", "덩굴 길목 공개 (허락 창구)");
+  assert.equal(tierAt(0, 50.4), "public", "길목 문턱은 공개 쪽");
   assert.equal(tierAt(0, 0), "guest", "고상가옥 마당은 허락 손님까지");
-  assert.equal(tierAt(0, -47.6), "core", "제단 안쪽은 소속원만");
+  assert.equal(tierAt(0, -95.2), "core", "제단 안쪽은 소속원만");
 
   const base = { hubFaction: "seoe" as const, isMember: false,
     hasPermit: false, disguised: false, sectGrudge: 0 };

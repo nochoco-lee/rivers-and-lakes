@@ -1,20 +1,22 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612290802";
-import { M, S } from "./state.js?v=202612290802";
-import { box, cyl, label, mat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612290802";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612290802";
-import { mountainPeak } from "./landforms.js?v=202612290802";
-import { AssetManager } from "./assets.js?v=202612290802";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612290802";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290802";
-import { buildInnVillage } from "./hub.js?v=202612290802";
-import { assignSchedules } from "./schedule.js?v=202612290802";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612290802";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612290802";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612290802";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290802";
-import { batchStaticGroups } from "./static-batch.js?v=202612290802";
+import { hubLayoutOf } from "./data.js?v=202612290830";
+import { M, S } from "./state.js?v=202612290830";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612290830";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612290830";
+import { mountainPeak } from "./landforms.js?v=202612290830";
+import { AssetManager } from "./assets.js?v=202612290830";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612290830";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290830";
+import { buildInnVillage } from "./hub.js?v=202612290830";
+import { assignSchedules } from "./schedule.js?v=202612290830";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612290830";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612290830";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612290830";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290830";
+import { batchStaticGroups } from "./static-batch.js?v=202612290830";
+import { windMat } from "./wind.js?v=202612290830";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612290830";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -452,6 +454,62 @@ export function buildLayoutProp(prop) {
       addStaticContactShadow(x, z, y, 0.36, 0.36, prop.rotationY || 0);
       break;
     }
+    case "pagoda": { // 탑림 석탑: 기단 + 층층 탑신·처마 + 금 상륜 (2026-12-29 소림사 밀도 개편)
+      const s = prop.scale || 1;
+      const color = prop.color ?? 0x9a9488;
+      const dark = new THREE.Color(color).offsetHSL(0, 0, -0.09).getHex();
+      box(1.5 * s, 0.3 * s, 1.5 * s, color, 0, 0.15 * s, 0, M.chunkGroup, "stone");
+      box(1.15 * s, 0.24 * s, 1.15 * s, dark, 0, 0.42 * s, 0);
+      const tiers = Math.max(3, Math.min(6, Math.round(3 + s)));
+      let ty = 0.54 * s;
+      for (let i = 0; i < tiers; i++) {
+        const k = 1 - i * 0.14;
+        const bw = 0.8 * s * k, bh = 0.42 * s;
+        box(bw, bh, bw, color, 0, ty + bh / 2, 0, M.chunkGroup, "stone");
+        ty += bh;
+        const ew = bw + 0.44 * s * k;
+        box(ew, 0.12 * s, ew, dark, 0, ty + 0.06 * s, 0, M.chunkGroup, "roof");
+        box(ew * 0.6, 0.1 * s, ew * 0.6, color, 0, ty + 0.17 * s, 0, M.chunkGroup, "stone");
+        ty += 0.22 * s;
+      }
+      cyl(0.05 * s, 0.09 * s, 0.5 * s, 0xd9b13d, 0, ty + 0.25 * s, 0, M.chunkGroup, 8);
+      const fin = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 8, 6), mat(0xd9b13d));
+      fin.position.set(0, ty + 0.56 * s, 0); fin.castShadow = true; g.add(fin);
+      addCollider(x, z, 1.5 * s, 1.5 * s, y + ty + 0.5 * s);
+      addStaticContactShadow(x, z, y, 0.92 * s, 0.92 * s, prop.rotationY || 0);
+      tagOccluder(g, "shell"); M.chunkGroup = saved; return;
+    }
+    case "dummy": { // 목인항 목인 (나무 기둥 + 짚 몸통 훈련용 목인)
+      const s = prop.scale || 1;
+      cyl(0.13 * s, 0.17 * s, 0.5 * s, 0x5f4630, 0, 0.25 * s, 0, M.chunkGroup, 8);
+      cyl(0.07 * s, 0.07 * s, 1.5 * s, 0x6a4f30, 0, 1.25 * s, 0, M.chunkGroup, 8);
+      box(1.3 * s, 0.14 * s, 0.14 * s, 0x6a4f30, 0, 1.78 * s, 0);
+      box(0.26 * s, 0.2 * s, 0.2 * s, 0xb89a6a, 0, 1.9 * s, 0);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.27 * s, 0.2 * s, 0.78 * s, 9), mat(0xc2a878));
+      body.position.set(0, 1.4 * s, 0); body.castShadow = true; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.2 * s, 9, 7), mat(0xd8c8a0));
+      head.position.set(0, 2.05 * s, 0); head.castShadow = true; g.add(head);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.29 * s, 0.29 * s, 0.1 * s, 9), mat(0x9a3a2a));
+      band.position.set(0, 1.5 * s, 0); g.add(band);
+      addCollider(x, z, 0.7 * s, 0.7 * s, y + 2.2 * s);
+      addStaticContactShadow(x, z, y, 0.5 * s, 0.5 * s, prop.rotationY || 0);
+      tagOccluder(g, "shell"); M.chunkGroup = saved; return;
+    }
+    case "incense": { // 향로 (사찰 마당·전각 앞)
+      const s = prop.scale || 1;
+      cyl(0.5 * s, 0.62 * s, 0.16 * s, 0x9a8a76, 0, 0.08 * s, 0, M.chunkGroup, 12, "stone");
+      for (const a of [0, 2.094, 4.188])
+        cyl(0.07 * s, 0.09 * s, 0.34 * s, 0x6a5a44, Math.cos(a) * 0.3 * s, 0.35 * s, Math.sin(a) * 0.3 * s, M.chunkGroup, 7);
+      cyl(0.44 * s, 0.32 * s, 0.42 * s, 0x6a5a44, 0, 0.7 * s, 0, M.chunkGroup, 12);
+      cyl(0.5 * s, 0.44 * s, 0.09 * s, 0x7a6a50, 0, 0.95 * s, 0, M.chunkGroup, 12);
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.27 * s, 9, 6), glowMat(0xff7a2a, 0.9));
+      ember.scale.y = 0.5; ember.position.set(0, 0.97 * s, 0); g.add(ember);
+      for (const dx of [-0.12, 0, 0.12])
+        cyl(0.015 * s, 0.015 * s, 0.42 * s, 0x7a3a2a, dx * s, 1.22 * s, 0, M.chunkGroup, 5);
+      addCollider(x, z, 1.1 * s, 1.1 * s, y + 1.0 * s);
+      addStaticContactShadow(x, z, y, 0.62 * s, 0.62 * s, prop.rotationY || 0);
+      break;
+    }
     default:
       console.warn("[hub-layout] 모르는 prop kind:", prop.kind);
   }
@@ -554,6 +612,7 @@ export function buildHubFromLayout(loc, layout) {
   scatterGroundDetail(layout);
   for (const el of layout.elements) buildLayoutElement(el, loc);
   for (const prop of layout.props || []) buildLayoutProp(prop);
+  if (isCityDressLayout(layout)) buildCityDressing(layout, loc); // 도시 대로·빈 터 생활 장식 (2026-12-29 Phase 2)
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
   for (const def of layout.npcs) {
     const npc = makeNpc(def.id, def.name, def.x, def.z,
@@ -561,6 +620,7 @@ export function buildHubFromLayout(loc, layout) {
     npc.job = def.job || null;          // 서비스/의뢰 수주 메뉴 결정 (actions.js)
     npc.faction = def.faction || null;  // 접경 시장 연락책·순찰처럼 거점 진영과 다를 때
     npc.zone = def.zone || null;
+    npc.sectId = def.sectId || null;    // 방문 문파 제자·동문 지원 판정 (sim.js)
     npc.route = def.route || null;      // 일과 동선 (sim.js, A* 경유)
     npc.routeIdx = 0; npc.routePauseT = 0;
     npc.wanderRadius = def.wanderRadius ?? null;
@@ -607,6 +667,94 @@ export function buildHubFromLayout(loc, layout) {
     if (S.hero && ip.heroState && ip.heroState !== "fight" && ip.heroState !== "warn")
       S.hero.state = ip.heroState;
   }
+}
+// ---------- 도시 대로 생활 장식 메시 생성 (2026-12-29 Phase 2 · Unit 5) ----------
+// 계획(city-dress.js, 순수 계산)을 메시로 만든다. 수목·대나무·등롱은 기존 빌더
+// (에셋 LOD·등롱 풀·충돌·가림 분류 재사용), 반복 소품(석화분·관목·꽃·깃발·장독)은
+// InstancedMesh로 종류당 1~4 드로우콜만 쓴다.
+function dressInstanced(items, geo, material, setup, addColliderFn = null) {
+  if (!items.length) return null;
+  const inst = new THREE.InstancedMesh(geo, material, items.length);
+  const d = new THREE.Object3D();
+  items.forEach((it, i) => {
+    d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+    setup(it, d, i); d.updateMatrix(); inst.setMatrixAt(i, d.matrix);
+    if (addColliderFn) addColliderFn(it);
+  });
+  inst.instanceMatrix.needsUpdate = true;
+  inst.castShadow = true; inst.receiveShadow = true;
+  tagOccluderMesh(inst, "never"); // 풀·꽃·소품처럼 카메라 가림 반투명 대상이 아니다
+  M.chunkGroup.add(inst);
+  return inst;
+}
+function hashAngle(x, z) {
+  let h = (Math.round(x * 37) * 374761393 + Math.round(z * 53) * 668265263) >>> 0;
+  h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+  return (h / 4294967296) * Math.PI * 2;
+}
+export function buildCityDressing(layout, loc) {
+  const hubId = loc && loc.id;
+  const plan = cityDressPlan(layout, hubId);
+  if (!plan) return null;
+  // 수목·대나무·등롱: 기존 빌더 재사용 (에셋 모델·LOD·등롱 점광원·충돌 자동)
+  for (const t of plan.trees) buildLayoutProp({ kind: "tree", x: t.x, z: t.z, color: t.color });
+  for (const b of plan.bamboo) buildLayoutProp({ kind: "bamboo", x: b.x, z: b.z });
+  for (const l of plan.lanterns) buildLayoutProp({ kind: "lantern", x: l.x, z: l.z, color: l.color });
+  // 1) 석조 화분 + 화분 관목
+  if (plan.planters.length) {
+    const boxGeo = new THREE.BoxGeometry(1.9, 0.52, 1.0); boxGeo.translate(0, 0.26, 0);
+    const bushGeo = new THREE.SphereGeometry(0.56, 8, 6); bushGeo.scale(1.55, 0.72, 0.85); bushGeo.translate(0, 0.78, 0);
+    const bushMat = windMat(0x4f8c48, { amplitude: 0.05, frequency: 1.4, minY: 0.5, maxY: 1.15, cross: 0.5 });
+    const setup = (it, d) => { d.position.set(it.x, 0, it.z); d.rotation.y = it.rot; };
+    const collide = (it) => { const [cw, cd] = rotatedColliderDims(1.9, 1.0, it.rot); addCollider(it.x, it.z, cw, cd, 0.58); };
+    dressInstanced(plan.planters, boxGeo, mat(0x9d8f78), setup, collide);
+    dressInstanced(plan.planters, bushGeo, bushMat, setup);
+  }
+  // 2) 관목(둥근 덤불) — 색 변주 3가지
+  const shrubGeo = new THREE.SphereGeometry(0.7, 8, 5); shrubGeo.scale(1.12, 0.62, 1.0); shrubGeo.translate(0, 0.40, 0);
+  [0x4f8a44, 0x5f9a4e, 0x427c40].forEach((color, v) => {
+    const list = plan.shrubs.filter((s) => (s.variant % 3) === v);
+    dressInstanced(list, shrubGeo, windMat(color, { amplitude: 0.06, frequency: 1.35, minY: 0.08, maxY: 0.78, cross: 0.5 }),
+      (it, d) => { d.position.set(it.x, 0, it.z); d.rotation.y = hashAngle(it.x, it.z); d.scale.setScalar(it.scale); });
+  });
+  // 3) 꽃 포기 — 화단(지면)·화분 위 공용
+  const flowerGeo = new THREE.ConeGeometry(0.16, 0.46, 5); flowerGeo.translate(0, 0.23, 0);
+  [0xe88aa6, 0xf2d24e, 0xf4efe2, 0xb48ae0].forEach((color, v) => {
+    const list = plan.blossoms.filter((b) => (b.variant % 4) === v);
+    dressInstanced(list, flowerGeo, windMat(color, { amplitude: 0.07, frequency: 1.6, minY: 0.05, maxY: 0.45, cross: 0.5 }),
+      (it, d) => { d.position.set(it.x, it.y, it.z); d.rotation.y = hashAngle(it.x + 7, it.z - 3); d.scale.setScalar(it.scale); });
+  });
+  // 4) 깃발 기둥 + 펄럭이는 천 (바람 재질)
+  if (plan.pennants.length) {
+    const poleGeo = new THREE.CylinderGeometry(0.065, 0.095, 3.9, 7); poleGeo.translate(0, 1.95, 0);
+    dressInstanced(plan.pennants, poleGeo, mat(0x5f4630),
+      (it, d) => { d.position.set(it.x, 0, it.z); d.rotation.y = it.rot; },
+      (it) => addCollider(it.x, it.z, 0.24, 0.24, 3.9));
+    const clothGeo = new THREE.BoxGeometry(0.07, 1.9, 0.68); clothGeo.translate(0, 0, 0.42);
+    [0xc23a2a, 0x3f6a9a, 0xd9a13d, 0x4a8a6a].forEach((color, v) => {
+      const list = plan.pennants.filter((p) => (p.variant % 4) === v);
+      dressInstanced(list, clothGeo,
+        windMat(color, { amplitude: 0.15, frequency: 1.35, minY: -0.86, maxY: 0.86, cross: 0.7 }),
+        (it, d) => { d.position.set(it.x, 2.45, it.z); d.rotation.y = it.rot; });
+    });
+  }
+  // 5) 장독·나무통 — 길가 잔디 클러스터 소품
+  if (plan.barrels.length) {
+    const barrelGeo = new THREE.CylinderGeometry(0.33, 0.37, 0.82, 10); barrelGeo.translate(0, 0.41, 0);
+    [0x8a6a44, 0x7d5c3a].forEach((color, v) => {
+      const list = plan.barrels.filter((b) => (b.variant % 2) === v);
+      dressInstanced(list, barrelGeo, mat(color),
+        (it, d) => { d.position.set(it.x, 0, it.z); d.rotation.y = hashAngle(it.x, it.z); },
+        (it) => addCollider(it.x, it.z, 0.74, 0.74, 0.85));
+    });
+  }
+  const stats = { trees: plan.trees.length, bamboo: plan.bamboo.length, lanterns: plan.lanterns.length,
+    pennants: plan.pennants.length, planters: plan.planters.length, shrubs: plan.shrubs.length,
+    blossoms: plan.blossoms.length, barrels: plan.barrels.length };
+  if (typeof window !== "undefined") {
+    (window.__cityDressStats = window.__cityDressStats || {})[hubId || "?"] = stats;
+  }
+  return stats;
 }
 function finalizeHubScene() {
   if (!S.wilderness) {

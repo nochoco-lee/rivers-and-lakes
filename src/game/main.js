@@ -1,34 +1,35 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612290802";
-import { M, S } from "./state.js?v=202612290802";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612290802";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612290802";
-import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612290802";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612290802";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612290802";
-import { $ } from "./dom.js?v=202612290802";
-import { toast, updateHud } from "./ui.js?v=202612290802";
-import { camPitch, camYaw } from "./input.js?v=202612290802";
-import { step } from "./sim.js?v=202612290802";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612290802";
-import { restoreWilderness } from "./wilderness.js?v=202612290802";
-import { restoreBoatVoyage } from "./river.js?v=202612290802";
-import { locationById } from "./map.js?v=202612290802";
-import { refreshMartialStats } from "./martial.js?v=202612290802";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612290802";
-import { groundHeight, waterAt } from "./physics.js?v=202612290802";
-import { terrainAtWorld } from "./data.js?v=202612290802";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612290802";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612290802";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612290802";
-import { ensureHorse } from "./horse.js?v=202612290802";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612290802";
-import { updateWeatherFx } from "./weather-fx.js?v=202612290802";
-import { updateWater } from "./water.js?v=202612290802";
-import { updateWind } from "./wind.js?v=202612290802";
-import { updateSurfaceMaterials } from "./textures.js?v=202612290802";
-import { updateContactShadows } from "./contact-shadow.js?v=202612290802";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612290830";
+import { M, S } from "./state.js?v=202612290830";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612290830";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612290830";
+import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612290830";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612290830";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612290830";
+import { $ } from "./dom.js?v=202612290830";
+import { toast, updateHud } from "./ui.js?v=202612290830";
+import { camPitch, camYaw } from "./input.js?v=202612290830";
+import { step } from "./sim.js?v=202612290830";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612290830";
+import { restoreWilderness } from "./wilderness.js?v=202612290830";
+import { restoreBoatVoyage } from "./river.js?v=202612290830";
+import { locationById } from "./map.js?v=202612290830";
+import { refreshMartialStats } from "./martial.js?v=202612290830";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612290830";
+import { groundHeight, waterAt } from "./physics.js?v=202612290830";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612290830";
+import { storyObjectiveHubId } from "./story.js?v=202612290830";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612290830";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612290830";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612290830";
+import { ensureHorse } from "./horse.js?v=202612290830";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612290830";
+import { updateWeatherFx } from "./weather-fx.js?v=202612290830";
+import { updateWater } from "./water.js?v=202612290830";
+import { updateWind } from "./wind.js?v=202612290830";
+import { updateSurfaceMaterials } from "./textures.js?v=202612290830";
+import { updateContactShadows } from "./contact-shadow.js?v=202612290830";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -48,6 +49,7 @@ export const SKY_KEYS = [
 export const _skyA = new THREE.Color(), _skyB = new THREE.Color();
 const _cloudColor = new THREE.Color();
 const _sunFocus = new THREE.Vector3();
+const _moonDir = new THREE.Vector3();
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function lerpHex(a, b, t, out) { _c1.setHex(a); _c2.setHex(b); return out.copy(_c1).lerp(_c2, t); }
 export let nightFactor = 0, dawnDuskFactor = 0;
@@ -66,13 +68,17 @@ export function updateSky() {
   const wx = currentWeatherEffects();
   const grey = wx.skyGrey * (1 - (A[7] + (B[7] - A[7]) * t) * 0.45);
   if (grey > 0.01) {
-    top.lerp(_skyB.setHex(0x5e6c7c), grey * 0.75);
-    horizon.lerp(_skyB.setHex(0x9aa8b4), grey * 0.7);
+    // 흐린 날에도 차가운 회색 벽이 아니라 봄 안개의 따뜻한 회백색으로 번지게
+    top.lerp(_skyB.setHex(0x63788e), grey * 0.72);
+    horizon.lerp(_skyB.setHex(0xb8b9ab), grey * 0.66);
   }
   if (wx.fogTint) fog.lerp(_skyB.setHex(wx.fogTint), 0.45 + wx.skyGrey * 0.3);
   const sunInt = (A[4] + (B[4] - A[4]) * t) * wx.sunFactor;
   const night = A[7] + (B[7] - A[7]) * t;
   nightFactor = night;
+  // 흐린 낮의 안개도 살짝 따뜻한 회백색으로 (하늘·지평선과 이어지는 봄 연무)
+  if (wx.skyGrey > 0.01 && night < 0.9)
+    fog.lerp(_skyB.setHex(0xbcc0b2), 0.22 * wx.skyGrey * (1 - night));
   dawnDuskFactor = Math.max(0, 1 - Math.abs(night - 0.5) * 2.4) * (sunInt > 0.3 ? 1 : 0.4);
   skyUniforms.topColor.value.copy(top).convertLinearToSRGB();
   skyUniforms.horizonColor.value.copy(horizon).convertLinearToSRGB();
@@ -91,11 +97,18 @@ export function updateSky() {
   const ang = dayT * Math.PI;
   const pp = S.player.pos;
   const sunDir = new THREE.Vector3(Math.cos(ang), Math.max(0.06, Math.sin(ang)), 0.42).normalize();
-  if (night > 0.6) sunDir.set(-0.45, 0.75, -0.3).normalize(); // 달
+  const nh = h >= 18 ? h - 18 : h + 6;
+  const nightT = Math.min(1, Math.max(0, nh / 12));
+  _moonDir.set(Math.cos(nightT * Math.PI),
+    Math.max(0.10, Math.sin(nightT * Math.PI) * 0.82 + 0.06), -0.28).normalize();
+  skyUniforms.moonDir.value.copy(_moonDir);
+  const lunar = ((S.gameMin / 1440) / 29.53 + 0.5) % 1;
+  skyUniforms.moonPhase.value = 0.5 - 0.5 * Math.cos(lunar * Math.PI * 2);
+  if (night > 0.6) sunDir.copy(_moonDir);
   skyUniforms.sunDir.value.copy(sunDir);
   const sunColor = lerpHex(A[5], B[5], t, new THREE.Color());
   skyUniforms.sunColor.value.copy(sunColor).convertLinearToSRGB();
-  skyUniforms.sunGlow.value = 0.25 + (1 - night) * 0.75;
+  skyUniforms.sunGlow.value = 0.08 + (1 - night) * 0.92;
   // 구름 색: 맑으면 흰 구름, 흐리면 회색, 밤이면 어둡게, 새벽/황혼엔 햇빛을 머금는다
   _cloudColor.setHex(0xffffff).lerp(_skyB.setHex(0x6b7787), Math.min(1, wx.skyGrey * 1.05));
   _cloudColor.multiplyScalar(1 - night * 0.74);
@@ -120,6 +133,31 @@ export function updateSky() {
   // 비 오는 밤 객잔 등롱: 궂은 날일수록 등불이 더 따뜻하게 번진다
   lanternLight.intensity = night * 1.1 * wx.lanternFactor;
   alleyLight.intensity = night * 1.0 * wx.lanternFactor;
+}
+
+// ---------- 길잡이 바람 ----------
+// 주이야기(없으면 진행 중 의뢰) 목적지 거점 방향. 고스트 오브 쓰시마의 바람길처럼
+// 꽃잎과 바람 줄무늬가 그쪽으로 살짝 흐른다 (scene.js updateEffects 6번째 인자).
+function guideWindDir(pp) {
+  if (!S.started) return null;
+  let targetHub = null;
+  if (S.story) { try { targetHub = storyObjectiveHubId(S.story); } catch { targetHub = null; } }
+  if (!targetHub || targetHub === S.locationId) {
+    targetHub = null;
+    for (const prog of Object.values(S.cityQuests || {})) {
+      if (!prog || prog.state !== "active" || !prog.def) continue;
+      const st = prog.def.stages && prog.def.stages[prog.stage];
+      const th = (st && st.hubId) || prog.def.destHubId || null;
+      if (th && th !== S.locationId) { targetHub = th; break; }
+    }
+  }
+  if (!targetHub) return null;
+  const hw = hubWorldPos(targetHub);
+  if (!hw) return null;
+  const pw = S.wilderness ? { x: S.wilderness.worldX, z: S.wilderness.worldZ } : pp;
+  const dx = hw.x - pw.x, dz = hw.z - pw.z, d = Math.hypot(dx, dz);
+  if (d < 25) return null;
+  return { x: dx / d, z: dz / d };
 }
 
 // ---------- 렌더 동기화 ----------
@@ -204,7 +242,11 @@ export function syncMeshes(dt = 1 / 60) {
   // 안개 날씨에는 땅안개 스프라이트도 짙어진다 (scene.js 미수정, 입력만 조정)
   const mistBoost = currentWeather().kind === "fog" ? 0.95
     : wx.precip === "rain" ? 0.35 : 0;
-  updateEffects(dt, p.pos, nightFactor, Math.max(dawnDuskFactor, mistBoost));
+  const wildTerrain = S.wilderness ? terrainAtWorld(S.wilderness.worldX, S.wilderness.worldZ).terrain : null;
+  const fireflyActivity = nightFactor > 0.08 && (!wx.precip || wx.precip === "none") && wk !== "fog" &&
+    wildTerrain !== "desert" && wildTerrain !== "snow" ? 1 : 0;
+  updateEffects(dt, p.pos, nightFactor, Math.max(dawnDuskFactor, mistBoost), fireflyActivity,
+    guideWindDir(p.pos));
   updateWeatherFx(dt, p.pos, wx, nightFactor, lastSheltered);
   playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
   // 3인칭 카메라 궤도
@@ -431,6 +473,20 @@ const FACTION_CHOICES = [
   ["magyo", "마교", "천마신교 본산 또는 접경 전초(혈운관) 시작. 가장 빠른 성장, 대신 정파와 적대하고 중원까지 접경을 거쳐야 한다."],
   ["nangin", "낭인 (독자 노선)", "시작 도시를 고른다. 규율도 보호도 없다. 문파 입문은 나중에 스스로 연다."],
 ];
+// 큰 도시(항주 등)는 첫 거점을 만드는 데 몇 초 걸려 브라우저가 멈춘 것처럼
+// 보인다. 로딩 막을 두 프레임 먼저 그려 "눌렀는데 반응이 없다"는 인상을 없앤다
+// (2026-12-29 실제 브라우저에서 낭인(항주) 시작 시 3초 넘게 멈추던 문제).
+function startNewGameSmooth(originId) {
+  const ov = $("loadingOverlay"), txt = $("loadingText");
+  if (!ov) { startNewGame(originId); return; }
+  const name = originDefById(originId)?.name || "강호";
+  if (txt) txt.textContent = `${name} — 거점을 짓는 중…`;
+  ov.style.display = "flex";
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    try { startNewGame(originId); }
+    finally { ov.style.display = "none"; }
+  }));
+}
 export function startNewGame(originId) {
   resetWeather(); // 새 강호의 첫 하늘은 출신 거점 기후로 다시 굴린다
   S.magyo = null; // 마교 서열은 신입(24위)부터 다시 (magyo.js 기본값)
@@ -485,7 +541,7 @@ export function startNewGame(originId) {
       });
       b.addEventListener("click", (e) => {
         const fresh = down; down = false;
-        if (fresh || !e.detail) startNewGame(origin.id);
+        if (fresh || !e.detail) startNewGameSmooth(origin.id);
       });
       originBox.appendChild(b);
     }

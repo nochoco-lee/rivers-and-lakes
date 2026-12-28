@@ -4,8 +4,8 @@
 // 정문(0, +d/2)에서 제단·카운터(0, -d/2 쪽)까지 중앙 통로 |x| < 1.3은 항상 비운다.
 // 좌표 규칙: 로컬 +z = 문, -z = 뒤(제단/카운터/약장). 실내 마루 윗면 y = 0.24.
 // 탁자·침상 자리 규칙은 src/core/indoor.ts(및 게임 미러 indoor.js)와 같은 식이다.
-import { box, cyl, glowMat, mat } from "./scene.js?v=202612290810";
-import { M } from "./state.js?v=202612290810";
+import { box, cyl, glowMat, mat } from "./scene.js?v=202612290830";
+import { M } from "./state.js?v=202612290830";
 
 // 사찰/도가 전각 느낌(제단·금상·방석·향로)을 쓸지 판정한다.
 export function isTempleHall(signText, facility) {
