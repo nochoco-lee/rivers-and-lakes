@@ -8,9 +8,13 @@
    "path": "models/bamboo.gltf",
    "version": 3
   },
+  "character_far": {
+   "path": "models/character_far.gltf",
+   "version": 1
+  },
   "character": {
    "path": "models/character.gltf",
-   "version": 6
+   "version": 7
   },
   "chest": {
    "path": "models/chest.gltf",
