@@ -13,7 +13,18 @@
 export const WATER_TILE_METERS = 7; // 노멀맵 한 장이 덮는 수면 크기
 const NORMAL_SIZE = 256;
 
-let waveTex = null;
+let waveTex = null, whiteTex = null;
+
+// r149는 normalMap도 map의 uvTransform을 쓴다. map이 없으면 normal texture의
+// offset이 반영되지 않으므로, 1px 흰 map을 같은 UV 변환원으로 붙인다.
+function waterWhiteTexture() {
+  if (!whiteTex) {
+    whiteTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    whiteTex.wrapS = whiteTex.wrapT = THREE.RepeatWrapping;
+    whiteTex.needsUpdate = true;
+  }
+  return whiteTex;
+}
 
 // 타일 이음매 없는 파동 노멀맵. 정수 파수 사인파의 해석적 기울기로 만든다.
 function buildWaveTexture() {
@@ -56,6 +67,51 @@ export function waterNormalTexture() {
   return waveTex;
 }
 
+// ---------- 물가 거품 (강둑 가장자리 리본용 절차 알파) ----------
+const FOAM_SIZE = 64;
+let foamTex = null, foamMaterial = null;
+
+function buildFoamTexture() {
+  const data = new Uint8Array(FOAM_SIZE * FOAM_SIZE * 4);
+  const TAU = Math.PI * 2;
+  for (let y = 0; y < FOAM_SIZE; y++) {
+    for (let x = 0; x < FOAM_SIZE; x++) {
+      const u = x / FOAM_SIZE, v = y / FOAM_SIZE;
+      const n = 0.5 +
+        0.25 * Math.sin(TAU * (u * 2 + v)) +
+        0.15 * Math.sin(TAU * (u * 3 - v * 2) + 1.7) +
+        0.10 * Math.sin(TAU * (u * 5 + v * 4) + 0.3);
+      const streak = Math.pow(Math.max(0, Math.sin(TAU * (u * 3 + 0.35 * Math.sin(TAU * v)))), 3);
+      const a = Math.max(0, Math.min(1, (n - 0.34) * 2.1)) * (0.45 + 0.55 * streak);
+      const i = (y * FOAM_SIZE + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+      data[i + 3] = Math.round(a * 235);
+    }
+  }
+  const tex = new THREE.DataTexture(data, FOAM_SIZE, FOAM_SIZE, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function foamMat() {
+  if (!foamMaterial) {
+    foamTex = buildFoamTexture();
+    foamMaterial = new THREE.MeshBasicMaterial({
+      map: foamTex, color: 0xffffff, transparent: true, opacity: 0.42,
+      depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
+    foamMaterial.userData.sharedMat = true;
+    foamMaterial.userData.sharedMap = true;
+    foamMaterial.userData.foam = { baseOpacity: 0.42 };
+  }
+  return foamMaterial;
+}
+
 const matCache = new Map();
 const materials = [];
 
@@ -66,7 +122,8 @@ export function waterMat(color = 0x3e6a8a, opts = {}) {
   if (!matCache.has(key)) {
     const normalScale = 0.62 * waves;
     const m = new THREE.MeshPhongMaterial({
-      color, transparent: true, opacity, shininess: 160, specular: 0xcfe8f8,
+      color, map: waterWhiteTexture(), transparent: true, opacity,
+      shininess: 160, specular: 0xcfe8f8,
       normalMap: waterNormalTexture(), normalScale: new THREE.Vector2(normalScale, normalScale),
       side: THREE.DoubleSide,
     });
@@ -99,11 +156,19 @@ export function updateWater(dt, env = {}) {
   if (!Number.isFinite(dt) || dt <= 0) return;
   waterTime += dt;
   const tex = waterNormalTexture();
-  tex.offset.set((waterTime * 0.028) % 1, (waterTime * 0.017) % 1);
+  const ox = (waterTime * 0.028) % 1, oy = (waterTime * 0.017) % 1;
+  tex.offset.set(ox, oy);
+  if (whiteTex) whiteTex.offset.set(ox, oy); // map uvTransform -> vUv
+  if (foamTex) foamTex.offset.set((waterTime * 0.012) % 1, (waterTime * 0.045) % 1);
 
   const night = Math.max(0, Math.min(1, env.night ?? 0));
   const rain = Math.max(0, Math.min(1, env.rain ?? 0));
   const sky = env.skyColor || null;
+  if (foamMaterial) {
+    const base = foamMaterial.userData.foam.baseOpacity;
+    foamMaterial.opacity = Math.max(0, Math.min(0.9,
+      base * (0.85 + 0.15 * Math.sin(waterTime * 1.6)) + rain * 0.22));
+  }
   for (const m of materials) {
     const w = m.userData.water;
     m.color.copy(w.baseColor);
@@ -125,5 +190,7 @@ export function waterState() {
     time: waterTime,
     offset: waveTex ? [waveTex.offset.x, waveTex.offset.y] : [0, 0],
     textureSize: NORMAL_SIZE,
+    foam: !!foamMaterial,
+    foamOffset: foamTex ? [foamTex.offset.x, foamTex.offset.y] : [0, 0],
   };
 }

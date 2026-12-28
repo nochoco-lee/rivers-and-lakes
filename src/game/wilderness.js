@@ -4,8 +4,9 @@ import { clampStanding } from "./rules.js?v=202612280028";
 import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280028";
 import { M, S, checkTitleChange } from "./state.js?v=202612280028";
 import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280028";
-import { waterMat, scaleWaterUV, WATER_TILE_METERS } from "./water.js?v=202612280028";
+import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js?v=202612280028";
 import { mountainPeak } from "./landforms.js?v=202612280028";
+import { windMat } from "./wind.js?v=202612280028";
 import { texturedMat } from "./textures.js?v=202612280028";
 import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612280028";
 import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280028";
@@ -137,7 +138,11 @@ export function buildWildChunk(cx, cz, ctx = null) {
     const pos = [], uv = [];
     for (const p of poly) {
       pos.push(p.x - originX, y, p.z - originZ);
-      uv.push(p.x / WATER_TILE_METERS, p.z / WATER_TILE_METERS); // 월드 좌표 기준 물결 이음매 없음
+      // 강 방향(along/across) 기준 UV: 노멀맵 흐름이 하류를 따라간다
+      const dx = p.x - seg.ax, dz = p.z - seg.az;
+      const along = dx * seg.headingX + dz * seg.headingZ;
+      const across = dx * seg.headingZ - dz * seg.headingX;
+      uv.push(across / WATER_TILE_METERS, along / WATER_TILE_METERS);
     }
     const idx = [];
     for (let i = 1; i < poly.length - 1; i++) idx.push(0, i, i + 1);
@@ -154,6 +159,42 @@ export function buildWildChunk(cx, cz, ctx = null) {
     group.add(mesh);
     return true;
   };
+  // 강물 양쪽 가장자리 거품 띠. 한 세그먼트당 양안을 한 메시로 합친다.
+  const foamRibbon = (seg, width, y) => {
+    const px = seg.headingZ, pz = -seg.headingX, hw = width / 2;
+    const fw = Math.min(1.4, Math.max(0.35, width * 0.11));
+    const inner = Math.max(0, hw - fw), outer = hw;
+    const pos = [], uv = [], idx = [];
+    for (const side of [-1, 1]) {
+      const quad = [
+        { x: seg.ax + px * inner * side, z: seg.az + pz * inner * side },
+        { x: seg.bx + px * inner * side, z: seg.bz + pz * inner * side },
+        { x: seg.bx + px * outer * side, z: seg.bz + pz * outer * side },
+        { x: seg.ax + px * outer * side, z: seg.az + pz * outer * side },
+      ];
+      const poly = clipPoly(quad, chunkRect);
+      if (poly.length < 3) continue;
+      const base = pos.length / 3;
+      for (const p of poly) {
+        pos.push(p.x - originX, y, p.z - originZ);
+        const dx = p.x - seg.ax, dz = p.z - seg.az;
+        const along = dx * seg.headingX + dz * seg.headingZ;
+        const across = dx * px + dz * pz;
+        uv.push((across * side - inner) / Math.max(0.001, fw), along / WATER_TILE_METERS);
+      }
+      for (let i = 1; i < poly.length - 1; i++) idx.push(base, base + i, base + i + 1);
+    }
+    if (pos.length < 9) return false;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, foamMat());
+    mesh.userData.riverFoam = seg.riverId;
+    mesh.renderOrder = 1;
+    group.add(mesh);
+    return true;
+  };
   const waterBefore = waterZones.length;
   if (!skipRiverHere) {
     for (const seg of riverSegments()) {
@@ -167,6 +208,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
         : seg.riverId === "canal" || seg.riverId === "grand_canal" ? 0x4a7a9a : 0x3e6a8a;
       ribbonMesh(seg, seg.widthMeters + 7, gy + 0.03, 0xc2b088, false); // 둑 모래 띠
       if (!ribbonMesh(seg, seg.widthMeters, gy + 0.055, waterColor, true)) continue;
+      foamRibbon(seg, seg.widthMeters, gy + 0.075);
       if (ctx && ctx.visualOnly) continue; // 서라운드는 시각 전용
       // 물 판정: 중심선을 청크 확장 영역으로 잘라 회전 물 구역으로 등록.
       // 로컬 좌표계(플레이어 pos와 동일)로 변환한다.
@@ -427,7 +469,8 @@ export function previewBuilding(g, x, z, w, d, h, baseY, wallC, roofC) {
 export function previewTree(g, x, z, baseY, leafC, s = 1) {
   const trunk = cyl(0.22 * s, 0.3 * s, 2.2 * s, WOOD, x, baseY + 1.1 * s, z, g);
   trunk.castShadow = false;
-  const c = new THREE.Mesh(new THREE.SphereGeometry(1.8 * s, 8, 6), mat(leafC));
+  const c = new THREE.Mesh(new THREE.SphereGeometry(1.8 * s, 8, 6),
+    windMat(leafC, { amplitude: 0.10, frequency: 1.0, minY: -0.2, maxY: 0.9, cross: 0.5 }));
   c.position.set(x, baseY + 3.4 * s, z); g.add(c);
 }
 export function previewPeak(g, x, z, s, c, opts = {}) {

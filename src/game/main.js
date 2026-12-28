@@ -2,7 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280028";
 import { M, S } from "./state.js?v=202612280028";
-import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280028";
+import { alleyLight, bounce, camera, hemi, lanternLight, renderer, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280028";
 import { animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280028";
 import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280028";
 import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280028";
@@ -24,6 +24,8 @@ import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, res
 import { ensureHorse } from "./horse.js?v=202612280028";
 import { updateWeatherFx } from "./weather-fx.js?v=202612280028";
 import { updateWater } from "./water.js?v=202612280028";
+import { updateWind } from "./wind.js?v=202612280028";
+import { updateSurfaceMaterials } from "./textures.js?v=202612280028";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -42,6 +44,7 @@ export const SKY_KEYS = [
 ];
 export const _skyA = new THREE.Color(), _skyB = new THREE.Color();
 const _cloudColor = new THREE.Color();
+const _sunFocus = new THREE.Vector3();
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function lerpHex(a, b, t, out) { _c1.setHex(a); _c2.setHex(b); return out.copy(_c1).lerp(_c2, t); }
 export let nightFactor = 0, dawnDuskFactor = 0;
@@ -95,8 +98,9 @@ export function updateSky() {
   _cloudColor.multiplyScalar(1 - night * 0.74);
   _cloudColor.lerp(sunColor, dawnDuskFactor * 0.3);
   skyUniforms.cloudColor.value.copy(_cloudColor).convertLinearToSRGB();
-  sun.position.set(pp.x + sunDir.x * 42, pp.y + sunDir.y * 42, pp.z + sunDir.z * 42);
-  sun.target.position.set(pp.x, pp.y, pp.z);
+  snapShadowFocus(_sunFocus, pp.x, pp.y, pp.z, sunDir);
+  sun.position.set(_sunFocus.x + sunDir.x * 42, _sunFocus.y + sunDir.y * 42, _sunFocus.z + sunDir.z * 42);
+  sun.target.position.copy(_sunFocus);
   sun.intensity = sunInt;
   sun.color.copy(sunColor);
   // 반구광: 하늘색/지면색 반사. 반사광(bounce)은 태양 반대쪽에서 약하게
@@ -163,6 +167,11 @@ export function syncMeshes(dt = 1 / 60) {
     night: nightFactor, skyColor: hemi.color,
     rain: wx.precip && wx.precip !== "none" ? Math.min(1, wx.precipRate || 0) : 0,
   });
+  const wk = currentWeather().kind;
+  updateWind(dt, wk === "storm" ? 1.65 : wk === "dust" ? 1.5 : wx.precip === "rain" ? 1.25 : 1);
+  const wet = wx.precip === "rain" ? Math.min(1, wx.precipRate || 0)
+    : wx.precip === "snow" ? Math.min(0.5, (wx.precipRate || 0) * 0.5) : 0;
+  updateSurfaceMaterials({ wet, night: nightFactor });
   updateLanterns(p.pos, Math.min(1.35, nightFactor * wx.lanternFactor), S.tick);
   // 안개 날씨에는 땅안개 스프라이트도 짙어진다 (scene.js 미수정, 입력만 조정)
   const mistBoost = currentWeather().kind === "fog" ? 0.95

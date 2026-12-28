@@ -167,6 +167,8 @@ const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}
 const sceneMod = await import(`../src/game/scene.js${q}`);
 const waterMod = await import(`../src/game/water.js${q}`);
 const landformMod = await import(`../src/game/landforms.js${q}`);
+const windMod = await import(`../src/game/wind.js${q}`);
+const texturesMod = await import(`../src/game/textures.js${q}`);
 const charMod = await import(`../src/game/characters.js${q}`);
 const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
@@ -560,11 +562,14 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
 check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절차 산 설선/산록·구름 유니폼", () => {
   const wm = waterMod.waterMat(0x3e6a8a);
   const scale0 = wm.normalScale.x;
+  const foam = waterMod.foamMat();
   waterMod.updateWater(0.5, { night: 0.7, rain: 0.5, skyColor: new THREE.Color(0x446688) });
   const ws = waterMod.waterState();
-  assert.ok(wm.isMeshPhongMaterial && wm.normalMap?.isDataTexture, "물 노멀맵 재질");
+  assert.ok(wm.isMeshPhongMaterial && wm.normalMap?.isDataTexture && wm.map?.isDataTexture, "물 노멀맵/UV 구동 재질");
   assert.ok(wm.userData.sharedMat, "공용 물 재질 표시");
   assert.ok(ws.time > 0 && (ws.offset[0] !== 0 || ws.offset[1] !== 0), "물결 오프셋 진행");
+  assert.ok(foam.map?.isDataTexture && ws.foam, "강둑 거품 재질/텍스처");
+  assert.ok(ws.foamOffset[0] !== 0 || ws.foamOffset[1] !== 0, "거품 오프셋 진행");
   assert.ok(wm.normalScale.x > scale0, "비 올 때 물결 노멀 강화");
   const plane = new THREE.PlaneGeometry(14, 28);
   const uv = plane.attributes.uv;
@@ -582,6 +587,45 @@ check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절�
   assert.ok(sceneMod.skyUniforms.cloudCover.value > 0 && sceneMod.skyUniforms.cloudColor.value, "구름 유니폼");
   console.log(`    waterMats=${ws.materials} offsets=${ws.offset.map((v) => v.toFixed(2)).join(",")} ` +
     `peaks=${st.variants} rockTris=${st.rockTriangles} snowTris=${st.snowTriangles}`);
+});
+
+check("바람·젖은 표면·그림자 스냅·절차 노멀맵", () => {
+  const wm = windMod.windMat(0x4e8a44, { amplitude: 0.1 });
+  assert.ok(wm.userData.wind && wm.userData.sharedMat, "바람 재질 메타/공유");
+  const shader = { uniforms: {}, vertexShader: "#include <common>\nvoid main() {\n#include <begin_vertex>\n}" };
+  wm.onBeforeCompile(shader);
+  assert.ok(shader.uniforms.uWindTime && shader.vertexShader.includes("windGust"), "바람 버텍스 주입");
+  const t0 = windMod.windState().time;
+  windMod.updateWind(0.25, 1.5);
+  const wst = windMod.windState();
+  assert.ok(wst.time > t0 && Math.abs(wst.strength - 1.5) < 1e-6, "바람 유니폼 갱신");
+
+  texturesMod.setNormalMapping(true);
+  const tm = texturesMod.texturedMat("roof", 0x334455, 2.5, 2.5);
+  const dryShine = tm.shininess, dryColor = tm.color.getHex();
+  assert.ok(tm.normalMap?.isDataTexture, "절차 노멀맵 부착");
+  const ts = texturesMod.textureStats();
+  assert.ok(ts.normalMaps > 0, "노멀맵 통계");
+  texturesMod.updateSurfaceMaterials({ wet: 1 });
+  const wetShine = tm.shininess;
+  assert.ok(wetShine > dryShine, "젖은 지붕 광택 상승");
+  assert.ok(tm.color.getHex() !== dryColor, "젖은 지붕 색 어두워짐");
+  texturesMod.setNormalMapping(false);
+  assert.equal(tm.normalMap, null, "low 품질 노멀맵 해제");
+  texturesMod.setNormalMapping(true);
+  assert.ok(tm.normalMap?.isDataTexture, "노멀맵 재부착");
+  texturesMod.updateSurfaceMaterials({ wet: 0 });
+  assert.equal(tm.shininess, dryShine, "건조 시 광택 복원");
+  texturesMod.updateSurfaceMaterials({ wet: 0 });
+
+  const dir = new THREE.Vector3(0.5, 0.6, 0.3).normalize();
+  const f1 = sceneMod.snapShadowFocus(new THREE.Vector3(), 0, 0, 0, dir);
+  const f2 = sceneMod.snapShadowFocus(new THREE.Vector3(), 0.001, 0, 0.001, dir);
+  const f3 = sceneMod.snapShadowFocus(new THREE.Vector3(), 2, 0, 2, dir);
+  assert.ok(f1.distanceTo(f2) < 1e-6, "미세 이동 그림자 초점 고정");
+  assert.ok(f1.distanceTo(f3) > 0.1, "큰 이동 그림자 초점 추적");
+  console.log(`    windT=${wst.time.toFixed(2)} wetShine=${dryShine}->${wetShine} ` +
+    `normalMaps=${ts.normalMaps} shadowSnap=${f1.distanceTo(f2).toFixed(4)}`);
 });
 
 check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세", () => {

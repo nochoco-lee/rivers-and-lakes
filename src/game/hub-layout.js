@@ -2,7 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { hubLayoutOf } from "./data.js?v=202612280028";
 import { M, S } from "./state.js?v=202612280028";
-import { box, cyl, label, mat, addInnPlaque, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280028";
+import { box, cyl, label, mat, addInnPlaque, tuftGeometry, tuftMaterial, windBox } from "./scene.js?v=202612280028";
 import { waterMat, scaleWaterUV } from "./water.js?v=202612280028";
 import { mountainPeak } from "./landforms.js?v=202612280028";
 import { AssetManager } from "./assets.js?v=202612280028";
@@ -360,11 +360,11 @@ export function buildLayoutProp(prop) {
       const cabinRoof = cyl(0.85, 0.85, 1.9, 0x9a7a52, 0, 0.95, -0.6, M.chunkGroup, 10);
       cabinRoof.rotation.x = Math.PI / 2; cabinRoof.scale.set(1, 1, 0.62); // 둥근 지붕 선실
       cyl(0.05, 0.05, 3.0, 0x5f4630, 0, 1.9, 1.2);
-      box(0.06, 0.7, 0.5, 0xc23a2a, 0, 3.05, 1.45); // 깃발
+      windBox(0.06, 0.7, 0.5, 0xc23a2a, 0, 3.05, 1.45, M.chunkGroup, { amplitude: 0.12 }); // 깃발
       break;
     case "banner": // 깃발/현수막 기둥
       cyl(0.07, 0.09, 3.6, 0x5f4630, 0, 1.8, 0);
-      box(0.08, 1.9, 0.65, prop.color ?? 0xc23a2a, 0, 2.45, 0.42);
+      windBox(0.08, 1.9, 0.65, prop.color ?? 0xc23a2a, 0, 2.45, 0.42);
       addCollider(x, z, 0.35, 0.35, y + 3.6);
       break;
     case "herb": { // 약초 등 수집물
