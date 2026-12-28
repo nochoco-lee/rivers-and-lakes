@@ -849,6 +849,10 @@ check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세
   charMod.animatePerson(person, 1 / 30, {});
   charMod.animatePerson(person, 1 / 30, { swinging: true, attack: 0.2 });
   assert.notEqual(person.anim.combo, first, "연속 공격은 다른 베기");
+  charMod.animatePerson(person, 1 / 30, {});
+  const straight = person.upper ? person.upper.rotation.x : 0;
+  charMod.animatePerson(person, 1 / 30, { hit: 0.25 });
+  if (person.upper) assert.ok(person.upper.rotation.x < straight - 0.2, "맞으면 상체가 젖혀짐");
   for (let i = 0; i < 300; i++) charMod.animatePerson(person, 1 / 30, { idle: true });
   assert.ok(person.idle, "가만히 선 NPC는 대기 동작");
   person.group.position.z += 1; charMod.animatePerson(person, 1 / 30, { idle: true });
