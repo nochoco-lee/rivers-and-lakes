@@ -1,19 +1,20 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612282246";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612282246";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612282246";
-import { mountainPeak } from "./landforms.js?v=202612282246";
-import { windMat } from "./wind.js?v=202612282246";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612282246";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612282246";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612282246";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612282246";
-import { inferNpcJob } from "./rules.js?v=202612282246";
-import { assignSchedules } from "./schedule.js?v=202612282246";
-import { Part } from "./geom.js?v=202612282246";
-import { curvedRoof } from "./roof.js?v=202612282246";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612282246";
+import { M, S } from "./state.js?v=202612282325";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612282325";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612282325";
+import { mountainPeak } from "./landforms.js?v=202612282325";
+import { windMat } from "./wind.js?v=202612282325";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612282325";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612282325";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612282325";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612282325";
+import { inferNpcJob } from "./rules.js?v=202612282325";
+import { assignSchedules } from "./schedule.js?v=202612282325";
+import { Part } from "./geom.js?v=202612282325";
+import { curvedRoof } from "./roof.js?v=202612282325";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612282325";
+import { addBuildingAO } from "./building-ao.js?v=202612282325";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -129,6 +130,7 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, o
   if (signText && opts.open !== false)
     return openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signText, opts);
   const g = new THREE.Group(); g.position.set(x, baseY, z); g.userData.occluderGroup = true; M.chunkGroup.add(g);
+  if (opts.ao !== false) addBuildingAO(x, z, w, d, h, baseY, opts.rotationY || 0);
   const saved = M.chunkGroup; M.chunkGroup = g;
   const neverMeshes = [
     box(w + 0.7, 0.3, d + 0.7, 0x9a8a76, 0, 0.02, 0, M.chunkGroup, "stone"),
@@ -212,7 +214,8 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   const cos = Math.round(Math.cos(rotY)), sin = Math.round(Math.sin(rotY));
   const g = new THREE.Group();
   g.position.set(x, baseY, z); g.rotation.y = rotY;
-  g.userData.occluderGroup = true; M.chunkGroup.add(g);
+  g.userData.occluderGroup = true; g.userData.staticBatch = true; M.chunkGroup.add(g);
+  if (opts.ao !== false) addBuildingAO(x, z, w, d, h, baseY, rotY);
   const saved = M.chunkGroup; M.chunkGroup = g;
   const accent = FACILITY_ACCENT[facility] ?? 0x7a4a32;
   const WOODC = 0x8a6a48, DARK = 0x4a3826;
