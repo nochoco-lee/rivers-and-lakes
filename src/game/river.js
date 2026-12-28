@@ -6,22 +6,22 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612290270";
-import { M, S, checkTitleChange } from "./state.js?v=202612290270";
-import { clampStanding } from "./rules.js?v=202612290270";
-import { box, cyl, label } from "./scene.js?v=202612290270";
-import { makeNpc } from "./characters.js?v=202612290270";
-import { toast, updateHud } from "./ui.js?v=202612290270";
-import { addLedger } from "./systems.js?v=202612290270";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612290270";
-import { affiliation } from "./sects.js?v=202612290270";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612290270";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612290270";
-import { locationById, advanceGameTime } from "./map.js?v=202612290270";
-import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612290270";
-import { showMenu } from "./actions.js?v=202612290270";
-import { dropLootFromNpc } from "./loot.js?v=202612290270";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290270";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612290280";
+import { M, S, checkTitleChange } from "./state.js?v=202612290280";
+import { clampStanding } from "./rules.js?v=202612290280";
+import { box, cyl, label } from "./scene.js?v=202612290280";
+import { makeNpc } from "./characters.js?v=202612290280";
+import { toast, updateHud } from "./ui.js?v=202612290280";
+import { addLedger } from "./systems.js?v=202612290280";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612290280";
+import { affiliation } from "./sects.js?v=202612290280";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612290280";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612290280";
+import { locationById, advanceGameTime } from "./map.js?v=202612290280";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612290280";
+import { showMenu } from "./actions.js?v=202612290280";
+import { dropLootFromNpc } from "./loot.js?v=202612290280";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290280";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -179,8 +179,8 @@ export function riverRoutesFrom(fromPortId) {
 export const riverRoute = (from, to) =>
   riverRoutesFrom(from).find((r) => r.toPortId === to) || null;
 
-export const BOAT_BASE_FARE = 8, BOAT_FARE_PER_METER = 0.01375 / 1.4, BOAT_SPEED = 14; // 코어 미러
-export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 1.4, upstream: 1.75 / 1.4 };
+export const BOAT_BASE_FARE = 8, BOAT_FARE_PER_METER = 0.01375 / 2.8, BOAT_SPEED = 14; // 코어 미러 (1008m/도)
+export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 2.8, upstream: 1.75 / 2.8 };
 export function boatFare(route, ctx = {}) {
   let fare = BOAT_BASE_FARE + route.distanceMeters * BOAT_FARE_PER_METER;
   if (ctx.surochaeMember) fare *= 0.5;

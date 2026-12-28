@@ -23,17 +23,17 @@ test("수로채 나루터 레이아웃: 규모·기존 좌표 보존·도착 반
     worldmap.locations.map((l: { id: string }) => l.id)), []);
   const hub = hubLayoutById(data, "surochae")!;
   assert.ok(hub, "수로채 나루터 레이아웃이 있어야 한다");
-  assert.deepEqual(hub.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
-  // 역참은 나루 마을로 옮기고 월드맵과 동기화, 출신 시작 자리는 기존 유지
-  assert.deepEqual(hub.travelPoint, { x: -11.2, z: 86.8 });
+  assert.deepEqual(hub.bounds, { minX: -156.8, maxX: 156.8, minZ: -184.8, maxZ: 184.8 });
+  // 역참은 나루 마을로 옮기고 월드맵과 동기화, 출신 시작 자리는 새 스케일 2.8배 좌표로 유지
+  assert.deepEqual(hub.travelPoint, { x: -22.4, z: 173.6 });
   const loc = worldmap.locations.find((l: any) => l.id === "surochae");
   assert.deepEqual(loc.travelPoint, hub.travelPoint, "월드맵 역참 동기화");
-  assert.deepEqual(hub.spawnPoints?.start, { x: -11.2, z: 0 },
+  assert.deepEqual(hub.spawnPoints?.start, { x: -22.4, z: 0 },
     "legacy 출신 시작 자리 유지");
   const origin = sects.origins.find((o: any) => o.id === "origin_surochae");
-  assert.deepEqual(origin.spawn, [-11.2, 0], "출신 데이터 시작 자리와 일치");
-  // 도착 반경: 녹림과 같은 112x132m라 76, 이웃 어느 거점과도 겹치지 않는다
-  assert.equal(hubArrivalRadius("surochae"), 106);
+  assert.deepEqual(origin.spawn, [-22.4, 0], "출신 데이터 시작 자리와 일치");
+  // 도착 반경: 313.6x369.6m 확대 거점이라 212, 이웃 어느 거점과도 겹치지 않는다
+  assert.equal(hubArrivalRadius("surochae"), 212);
   const a = hubWorldPos("surochae")!;
   for (const other of worldmap.locations) {
     if (other.id === "surochae") continue;
@@ -57,13 +57,13 @@ test("수로채 나루터 레이아웃: 건물 겹침 0·강·NPC·시설 구성
         Math.abs(a.z - b.z) >= (a.d! + b.d!) / 2 - 0.1,
         `건물 겹침 ${a.sign || "?"} / ${b.sign || "?"}`);
     }
-  // 강(x>=44.8) 위에는 건물·NPC가 없다. 부두 다리 3곳이 강으로 뻗는다
+  // 강(x>=89.6) 위에는 건물·NPC가 없다. 부두 다리 3곳이 강으로 뻗는다
   for (const h of halls)
-    assert.ok(h.x + h.w! / 2 <= 44.81, `강 위 건물 ${h.sign || "?"}`);
-  for (const n of hub.npcs) assert.ok(n.x <= 44.8, `${n.id}가 강 위`);
+    assert.ok(h.x + h.w! / 2 <= 89.61, `강 위 건물 ${h.sign || "?"}`);
+  for (const n of hub.npcs) assert.ok(n.x <= 89.6, `${n.id}가 강 위`);
   const canal = hub.elements.find((e) => e.kind === "canal") as any;
-  assert.ok(canal && canal.x - canal.w / 2 === 44.8, "동쪽 강");
-  assert.deepEqual(canal.bridges, [74.2, 0, -61.6], "마을·마당·안채 부두");
+  assert.ok(canal && canal.x - canal.w / 2 === 89.6, "동쪽 강");
+  assert.deepEqual(canal.bridges, [148.4, 0, -123.2], "마을·마당·안채 부두");
   assert.ok((hub.props || []).filter((p) => p.kind === "boat").length >= 3,
     "부두 배");
   // 간판·구역 이름에 등급 이름표 금지 (목책·망루·간판으로 읽힌다)
@@ -108,11 +108,11 @@ test("수로채 나루터 출입: 공개 마을·관문 허락·신용 분기·�
   const hub = hubLayoutById(read("hub-layouts.json"), "surochae")!;
   const tierAt = (x: number, z: number) =>
     zoneKindAccessTier(zoneAt(hub, x, z)?.kind);
-  assert.equal(tierAt(-11.2, 74.2), "public", "나루 마을 공개");
-  assert.equal(tierAt(-11.2, 36.4), "public", "수채 관문 공개 (허락 창구)");
-  assert.equal(tierAt(-11.2, 25.2), "public", "관문 문턱은 공개 쪽");
-  assert.equal(tierAt(-11.2, 0), "guest", "수채 마당(시작 자리)은 허락 손님까지");
-  assert.equal(tierAt(-11.2, -47.6), "core", "안채는 소속원만");
+  assert.equal(tierAt(-22.4, 148.4), "public", "나루 마을 공개");
+  assert.equal(tierAt(-22.4, 72.8), "public", "수채 관문 공개 (허락 창구)");
+  assert.equal(tierAt(-22.4, 50.4), "public", "관문 문턱은 공개 쪽");
+  assert.equal(tierAt(-22.4, 0), "guest", "수채 마당(시작 자리)은 허락 손님까지");
+  assert.equal(tierAt(-22.4, -95.2), "core", "안채는 소속원만");
 
   const base = { hubFaction: "sapa" as const, isMember: false,
     hasPermit: false, disguised: false, sectGrudge: 0 };

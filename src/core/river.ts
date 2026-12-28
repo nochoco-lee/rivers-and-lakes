@@ -338,9 +338,9 @@ export function riverRoute(fromPortId: string, toPortId: string): RiverRoute | n
 // ---------- 운임·속도·시간 ----------
 
 export const BOAT_BASE_FARE = 8;          // 기본 운임(냥)
-export const BOAT_FARE_PER_METER = 0.01375 / 1.4; // 거리 비례 운임 (504m/도 스케일 환산)
+export const BOAT_FARE_PER_METER = 0.01375 / 2.8; // 거리 비례 운임 (1008m/도 스케일 환산)
 export const BOAT_SPEED = 14;              // 큰 배 항해 속도 m/s (기마급. 세계 스케일 4배에 맞춰 9→14)
-export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 1.4, upstream: 1.75 / 1.4 } as const;
+export const BOAT_GAME_MIN_PER_METER = { downstream: 1 / 2.8, upstream: 1.75 / 2.8 } as const;
 
 export interface FareContext {
   /** 수로채 소속/출신이면 반값. */

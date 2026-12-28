@@ -970,7 +970,7 @@ export const GEOGRAPHY: {
   ]
 };
 
-export const WORLD_SCALE = GEOGRAPHY.worldScaleMetersPerDegree; // 축약 월드: 1도 = 504m (2026-12-28 건물·거점 1.4배 확대에 비례, 기존 360m)
+export const WORLD_SCALE = GEOGRAPHY.worldScaleMetersPerDegree; // 축약 월드: 1도 = 1008m (2026-12-29 거점 2.8배 확대에 비례, 기존 360→504m)
 export const GEO_ORIGIN = GEOGRAPHY.origin;
 
 /** 위경도 → 축약 월드 좌표(m). 동쪽 +x, 북쪽 -z (전방 -Z 규약과 지도 방위 일치). */
@@ -1114,13 +1114,13 @@ export function nearestHubs(x: number, z: number, count = 3):
 export const WALK_SPEED = 5.5;        // 도보 m/s (프로토타입 MOVE_SPEED와 동일)
 export const HORSE_SPEED = 14.3;      // 기마 m/s (도보 2.6배)
 export const HORSE_RENT_COST = 20;    // 역참 말 대여료(냥)
-/** 거점·건물 스케일 (2026-12-28: 실내 활동 공간 확보를 위해 1.4배 확대).
- *  레이아웃 좌표(data/hub-layouts.json hubScale)·세계 스케일(504m/도)과 함께
+/** 거점·건물 스케일 (2026-12-28 1.4배 → 2026-12-29 2.8배 확대: 세계 스케일 1008m/도와 비례).
+ *  레이아웃 좌표(data/hub-layouts.json hubScale)·세계 스케일(1008m/도)과 함께
  *  움직인다. 구 세이브 거점 로컬 좌표 환산 기준(save.ts hubScale). */
-export const HUB_SCALE = 1.4;
-export const HUB_ARRIVAL_RADIUS = 42; // 이 거리 안에 닿으면 거점 씬 로드 (30 x HUB_SCALE)
-export const HUB_PREVIEW_RADIUS = 266; // 이 거리부터 거점 실루엣을 야외 월드에 렌더링 (190 x HUB_SCALE)
-export const HUB_PREVIEW_DROP_RADIUS = 329; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스)
+export const HUB_SCALE = 2.8;
+export const HUB_ARRIVAL_RADIUS = 84; // 이 거리 안에 닿으면 거점 씬 로드 (30 x HUB_SCALE)
+export const HUB_PREVIEW_RADIUS = 532; // 이 거리부터 거점 실루엣을 야외 월드에 렌더링 (190 x HUB_SCALE)
+export const HUB_PREVIEW_DROP_RADIUS = 595; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스: 532+63)
 /**
  * 큰 거점의 도착 반경 (2026-12-27 항주 10배 확장, 낙양·개봉 220m급 추가).
  * bounds가 220m급 이상인 도시는 중심 30m 도착으로는 성벽 밖에서 걸어 들어올 수 없어
@@ -1131,10 +1131,10 @@ export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
 }
 export function hubPreviewRadius(id: string): number {
-  return Math.max(HUB_PREVIEW_RADIUS, hubArrivalRadius(id) + 133);
+  return Math.max(HUB_PREVIEW_RADIUS, hubArrivalRadius(id) + 266);
 }
 export function hubPreviewDropRadius(id: string): number {
-  return hubPreviewRadius(id) + 63;
+  return hubPreviewRadius(id) + 126;
 }
 /** 거점 프리뷰 실루엣을 보여줄 거리인가. 도착 시 갑자기 나타나지 않게 미리 렌더링한다. */
 export function hubPreviewVisible(dist: number, id = ""): boolean {
@@ -1145,7 +1145,7 @@ export function compassHubMarkersVisible(inWilderness: boolean): boolean {
   return inWilderness;
 }
 /** 축약 월드 1m 이동 시 소모 게임 분. 거리/속도에 연동 (항주→서안 도보 약 7일, 기마 약 3일).
- *  세계 스케일이 커질 때마다(90→360→504m/도) m당 소모를 같은 비율로 줄여
+ *  세계 스케일이 커질 때마다(90→360→504→1008m/도) m당 소모를 같은 비율로 줄여
  *  여정 게임 시간은 그대로 두고 실제 이동 거리만 늘렸다. */
 export const GAME_MIN_PER_METER = { walk: 2.5 / HUB_SCALE, horse: 1 / HUB_SCALE } as const;
 export function travelGameMinutes(distanceMeters: number, mounted: boolean): number {

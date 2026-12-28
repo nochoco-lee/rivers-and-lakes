@@ -455,7 +455,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": -25.2,
+      "x": -50.4,
       "z": 0
     }
   },
