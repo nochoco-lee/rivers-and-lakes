@@ -6,22 +6,22 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612282224";
-import { M, S, checkTitleChange } from "./state.js?v=202612282224";
-import { clampStanding } from "./rules.js?v=202612282224";
-import { box, cyl, label } from "./scene.js?v=202612282224";
-import { makeNpc } from "./characters.js?v=202612282224";
-import { toast, updateHud } from "./ui.js?v=202612282224";
-import { addLedger } from "./systems.js?v=202612282224";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612282224";
-import { affiliation } from "./sects.js?v=202612282224";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612282224";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612282224";
-import { locationById, advanceGameTime } from "./map.js?v=202612282224";
-import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612282224";
-import { showMenu } from "./actions.js?v=202612282224";
-import { dropLootFromNpc } from "./loot.js?v=202612282224";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612282224";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612282246";
+import { M, S, checkTitleChange } from "./state.js?v=202612282246";
+import { clampStanding } from "./rules.js?v=202612282246";
+import { box, cyl, label } from "./scene.js?v=202612282246";
+import { makeNpc } from "./characters.js?v=202612282246";
+import { toast, updateHud } from "./ui.js?v=202612282246";
+import { addLedger } from "./systems.js?v=202612282246";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612282246";
+import { affiliation } from "./sects.js?v=202612282246";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612282246";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612282246";
+import { locationById, advanceGameTime } from "./map.js?v=202612282246";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612282246";
+import { showMenu } from "./actions.js?v=202612282246";
+import { dropLootFromNpc } from "./loot.js?v=202612282246";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612282246";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -211,7 +211,7 @@ export function voyageRemainingMeters(v) {
   }
   return d;
 }
-export const BOAT_DECK = { length: 17, width: 5.6, deckY: 1.05 };
+export const BOAT_DECK = { length: 26, width: 8.4, deckY: 1.25 };
 export function deckToWorld(v, side, forward) {
   const sin = Math.sin(v.heading), cos = Math.cos(v.heading);
   return { x: v.worldX + side * cos + forward * sin,
@@ -223,7 +223,7 @@ export function worldToDeck(v, x, z) {
   return { side: dx * cos - dz * sin, forward: dx * sin + dz * cos };
 }
 export function clampToDeck(side, forward) {
-  const hw = BOAT_DECK.width / 2 - 0.45, hl = BOAT_DECK.length / 2 - 0.6;
+  const hw = BOAT_DECK.width / 2 - 0.5, hl = BOAT_DECK.length / 2 - 0.7;
   return { side: Math.max(-hw, Math.min(hw, side)),
            forward: Math.max(-hl, Math.min(hl, forward)) };
 }
@@ -342,7 +342,9 @@ export function sanitizeVoyage(raw) { // 코어 sanitizeVoyage 미러
     startedGameMin: isNum(raw.startedGameMin) ? raw.startedGameMin : 0,
     nextPirateAtMeters: isNum(raw.nextPirateAtMeters) ? raw.nextPirateAtMeters : 200,
     pirate, resume, anchoredAtHideout: !!raw.anchoredAtHideout,
-    pendingChoice: typeof raw.pendingChoice === "string" ? raw.pendingChoice : null };
+    pendingChoice: typeof raw.pendingChoice === "string" ? raw.pendingChoice
+      : pirate && (pirate.state === "resolved" || pirate.state === "fleeing")
+        ? "chase_hideout" : null };
 }
 export function sanitizeRiverHideouts(raw) {
   const out = {};
@@ -356,6 +358,10 @@ export function sanitizeRiverHideouts(raw) {
 // ---------- 런타임: 배·선원·승객·수적·수채 ----------
 let boatGroup = null, pirateBoatGroup = null, hideoutGroup = null;
 let pirateApproachT = 0, pirateDecideT = 0, kinGreeted = false;
+// 격퇴 뒤 선택 메뉴가 닫혔거나 세이브 복원으로 메뉴가 사라져도 배가
+// 영원히 멈춰 있지 않게 하는 재개 타이머 (updateBoatVoyage). 메뉴가 열려
+// 있는 동안은 sim이 멈춰 타이머도 흐르지 않는다.
+let haltedChoiceT = 0, surrenderT = 0, demandMenuT = 0;
 const hideoutKey = (x, z) => `${Math.round(x)},${Math.round(z)}`;
 export const isAboard = () => !!S.boatVoyage && S.boatVoyage.state !== "anchored";
 export const surochaeMember = () => {
@@ -412,34 +418,47 @@ function buildBoatMesh(small = false) {
   const g = new THREE.Group();
   g.userData.occluderGroup = true;
   const saved = M.chunkGroup; M.chunkGroup = g;
-  const L = small ? 11 : BOAT_DECK.length + 2.5, Wd = small ? 4 : BOAT_DECK.width + 0.9;
-  const hull = box(Wd, 1.1, L, small ? 0x4a3a3a : 0x7a5230, 0, 0.55, 0, g, "wood");
+  // 객선은 갑판 26×8.4m, 선체 약 29×9.3m의 큰 배다 (2026-12-28 확대:
+  // 17m 갑판은 선원·승객·수적이 몰리면 사람 키에 비해 너무 작아 보였다).
+  // 수적 배도 그보다 작을 뿐 16.5m급으로 함께 키웠다.
+  const L = small ? 16.5 : BOAT_DECK.length + 3, Wd = small ? 5.8 : BOAT_DECK.width + 0.9;
+  const hull = box(Wd, 1.5, L, small ? 0x4a3a3a : 0x7a5230, 0, 0.72, 0, g, "wood");
   hull.userData.boatHull = true;
-  const bow = box(Wd * 0.72, 1.0, 2.6, small ? 0x4a3a3a : 0x8a6238, 0, 0.72, L / 2 + 0.9, g, "wood");
-  bow.rotation.x = -0.32;
-  box(Wd - 0.7, 0.18, L - 1.6, 0xa8825a, 0, BOAT_DECK.deckY - 0.09, 0, g, "wood"); // 갑판
-  for (const side of [-1, 1]) // 난간
-    box(0.16, 0.5, L - 1.4, 0x6a4f30, side * (Wd / 2 - 0.25), BOAT_DECK.deckY + 0.42, 0, g, "wood");
-  if (!small) { // 선실(객실) + 돛대·돛 + 등롱
-    tagOccluderMesh(box(3.6, 1.9, 5.2, 0x9a8266, 0,
-      BOAT_DECK.deckY + 0.95, -3.4, g, "wood"), "shell"); // 선실 벽
-    const roof = box(4.1, 0.22, 5.9, 0x4a4a55, 0, BOAT_DECK.deckY + 2.05, -3.4, g, "roof");
+  const bow = box(Wd * 0.7, 1.35, 3.8, small ? 0x4a3a3a : 0x8a6238, 0, 0.95, L / 2 + 1.3, g, "wood");
+  bow.rotation.x = -0.3;
+  const stern = box(Wd * 0.82, 1.2, 2.6, small ? 0x4a3a3a : 0x8a6238, 0, 0.9, -L / 2 - 0.7, g, "wood");
+  stern.rotation.x = 0.22;
+  box(Wd - 0.8, 0.2, L - 2.2, 0xa8825a, 0, BOAT_DECK.deckY - 0.1, 0, g, "wood"); // 갑판
+  for (const side of [-1, 1]) { // 난간 + 기둥
+    box(0.18, 0.55, L - 2.0, 0x6a4f30, side * (Wd / 2 - 0.28), BOAT_DECK.deckY + 0.5, 0, g, "wood");
+    for (let i = -3; i <= 3; i++)
+      box(0.16, 0.85, 0.16, 0x5f4630, side * (Wd / 2 - 0.28),
+        BOAT_DECK.deckY + 0.42, i * (L / 7.5), g, "wood");
+  }
+  if (!small) { // 선실(객실) + 돛대·돛 + 짐짝
+    tagOccluderMesh(box(5.4, 2.4, 7.6, 0x9a8266, 0,
+      BOAT_DECK.deckY + 1.2, -5.6, g, "wood"), "shell"); // 선실 벽
+    const roof = box(6.1, 0.26, 8.5, 0x4a4a55, 0, BOAT_DECK.deckY + 2.55, -5.6, g, "roof");
     tagOccluderMesh(roof, "shell");
-    roof.rotation.x = 0.08;
-    cyl(0.09, 0.12, 6.4, 0x5f4630, 0, BOAT_DECK.deckY + 3.2, 2.6, g, 8, "wood");
-    const sail = box(0.07, 3.4, 3.0, 0xe8dcc0, 0, BOAT_DECK.deckY + 3.7, 2.6, g, "cloth");
+    roof.rotation.x = 0.07;
+    cyl(0.13, 0.17, 9.2, 0x5f4630, 0, BOAT_DECK.deckY + 4.6, 4.2, g, 8, "wood");
+    const sail = box(0.08, 4.8, 4.4, 0xe8dcc0, 0, BOAT_DECK.deckY + 5.4, 4.2, g, "cloth");
     sail.rotation.y = 0.12;
-    box(1.1, 0.8, 0.9, 0xa8885e, -1.7, BOAT_DECK.deckY + 0.4, 5.6, g, "wood"); // 짐짝
-    box(0.9, 0.65, 0.8, 0xc2a878, 1.8, BOAT_DECK.deckY + 0.33, 4.6, g, "cloth");
+    cyl(0.1, 0.13, 7.0, 0x5f4630, 0, BOAT_DECK.deckY + 3.5, -11.2, g, 8, "wood");
+    const sail2 = box(0.08, 3.4, 3.2, 0xdccfb2, 0, BOAT_DECK.deckY + 4.2, -11.2, g, "cloth");
+    sail2.rotation.y = -0.08;
+    box(1.5, 1.1, 1.2, 0xa8885e, -2.7, BOAT_DECK.deckY + 0.55, 8.6, g, "wood"); // 짐짝
+    box(1.2, 0.9, 1.1, 0xc2a878, 2.8, BOAT_DECK.deckY + 0.45, 7.2, g, "cloth");
+    box(1.3, 0.95, 1.1, 0xa8885e, 2.9, BOAT_DECK.deckY + 0.48, -0.6, g, "wood");
     const lb = label("강호행 객선", "#ffe9b8");
-    lb.position.set(0, BOAT_DECK.deckY + 5.6, 0); lb.scale.set(3.4, 0.85, 1);
+    lb.position.set(0, BOAT_DECK.deckY + 8.2, 0); lb.scale.set(4.6, 1.15, 1);
     g.add(lb);
   } else {
-    cyl(0.07, 0.1, 4.6, 0x3a2e26, 0, BOAT_DECK.deckY + 2.3, 0.8, g, 8, "wood");
-    const sail = box(0.07, 2.4, 2.1, 0x6a5a4a, 0, BOAT_DECK.deckY + 2.8, 0.8, g, "cloth");
+    cyl(0.1, 0.14, 6.6, 0x3a2e26, 0, BOAT_DECK.deckY + 3.3, 1.2, g, 8, "wood");
+    const sail = box(0.08, 3.4, 3.0, 0x6a5a4a, 0, BOAT_DECK.deckY + 4.0, 1.2, g, "cloth");
     sail.rotation.y = -0.2;
     const lb = label("수적 배", "#ffb8a8");
-    lb.position.set(0, BOAT_DECK.deckY + 4.4, 0); lb.scale.set(2.6, 0.65, 1);
+    lb.position.set(0, BOAT_DECK.deckY + 6.2, 0); lb.scale.set(3.2, 0.8, 1);
     g.add(lb);
   }
   // 선체·갑판·난간·돛·짐·이름표는 불투명, 선실 벽·지붕만 가림 대상
@@ -466,16 +485,16 @@ function spawnBoatNpcs() {
   if (!v || !S.wilderness) return;
   const defs = [
     { id: "boat_boatman", name: "뱃사공", job: "boatman", role: "commoner",
-      color: 0x4a6a7a, side: 0, forward: 6.8,
+      color: 0x4a6a7a, side: 0, forward: 10.8,
       line: "물살이 좋소. 갑판에서 쉬시오, 수적이 붙으면 내가 소리치리다." },
     { id: "boat_sailor", name: "선원", job: "porter", role: "commoner",
-      color: 0x7a7a6a, side: -1.8, forward: 4.2,
+      color: 0x7a7a6a, side: -2.8, forward: 6.8,
       line: "돛줄을 단단히 묶었소. 강바람이 시원하구려." },
     { id: "boat_merchant", name: "승객 상인", job: "merchant", role: "commoner",
-      color: 0x8a6a3a, side: 1.6, forward: 0.6,
+      color: 0x8a6a3a, side: 2.5, forward: 1.2,
       line: "표물 실은 배보다 객선이 빠르지요. 요기나 하시겠소?" },
     { id: "boat_traveler", name: "승객 여행객", job: "traveler", role: "martial",
-      color: 0xd8d2c4, side: -1.5, forward: -0.8,
+      color: 0xd8d2c4, side: -2.6, forward: 2.4,
       line: "강 위에서 운기하면 마음이 맑아지오. 한 수 겨뤄도 좋고." },
   ];
   for (const d of defs) {
@@ -531,7 +550,7 @@ export function startVoyage(fromPortId, toPortId) {
   w.worldX = v.worldX; w.worldZ = v.worldZ;
   w.travelMeters = 100; // 출발 거점 즉시 재입장 방지 (항해 중 도착 판정은 river가 담당)
   w.chunkCx = null; w.chunkCz = null;
-  const deck = deckToWorld(v, 0, 1.8);
+  const deck = deckToWorld(v, 0, 3.2);
   const local = localOfWorld(deck.x, deck.z);
   p.pos.set(local.x, BOAT_DECK.deckY, local.z);
   p.vy = 0; p.meditating = false;
@@ -750,7 +769,7 @@ function startPirateFight() {
   pirate.state = "fighting";
   v.pendingChoice = null;
   pirateDecideT = 2.5;
-  const spots = [[1.8, 5.2], [-1.8, 3.4], [1.6, 1.2]];
+  const spots = [[2.7, 8.2], [-2.7, 5.4], [2.4, 2.2]];
   pirate.members.forEach((m, i) => {
     if (m.down) return;
     const id = `pirate_${i}`;
@@ -798,10 +817,35 @@ function offerChaseOrContinue() {
 function resumeSailing(msg) {
   const v = S.boatVoyage;
   if (pirateBoatGroup) { pirateBoatGroup.visible = false; }
+  // 갑판에 남은 수적(쓰러진 자 포함)은 배에서 내린 것으로 정리한다.
+  // 그대로 두면 항해 내내 갑판에 실려 가다 정신을 차리고 다시 덤빈다.
+  for (const n of S.npcs) if (n.pirateIdx !== undefined) {
+    n.onBoat = false; n.hostileT = 0; n.surrendered = false;
+    if (!n.downed && !n.dead) n.fleeT = Math.max(n.fleeT || 0, 6);
+  }
   v.pirate = null;
   v.pendingChoice = null;
   v.state = "sailing";
+  haltedChoiceT = 0; surrenderT = 0; demandMenuT = 0;
   if (msg) toast(msg, 3600);
+}
+/** 항복 수락 (메뉴/자동 공통): 장물 회수 후 추격 선택으로. */
+function acceptPirateSurrender() {
+  const v = S.boatVoyage, p = S.player;
+  if (!v || !v.pirate || v.pirate.state !== "surrendered") return;
+  p.gold += 35;
+  p.standing = clampStanding(p.standing + 6);
+  for (const n of S.npcs) if (n.pirateIdx !== undefined) {
+    n.surrendered = false; n.hostileT = 0; n.fleeT = 6; n.onBoat = false;
+  }
+  v.pirate.state = "resolved";
+  v.pirate.outcome = "surrendered";
+  v.pirate.hideoutRevealed = true;
+  revealHideout();
+  surrenderT = 0;
+  toast("수적들의 항복을 받고 장물 35냥을 회수했다. 평판 +6. 수채 위치도 불었다.", 5000);
+  checkTitleChange();
+  offerChaseOrContinue();
 }
 function chaseHideout() {
   const v = S.boatVoyage, pirate = v.pirate;
@@ -917,7 +961,7 @@ function resumeFromAnchored() {
   v.state = "sailing";
   v.pendingChoice = null;
   // 갑판으로 다시 오른다
-  const deck = deckToWorld(v, 0, 1.8);
+  const deck = deckToWorld(v, 0, 3.2);
   const local = localOfWorld(deck.x, deck.z);
   S.player.pos.set(local.x, BOAT_DECK.deckY, local.z);
   S.player.vy = 0;
@@ -936,18 +980,8 @@ export function boatMenuOptions(npc) {
   const v = S.boatVoyage, p = S.player, opts = [];
   if (!v) return opts;
   if (npc.pirateIdx !== undefined && v.pirate && v.pirate.state === "surrendered") {
-    opts.push({ label: "🙏 항복을 받아준다 (장물 회수·풀어주기)", fn: () => {
-      p.gold += 35;
-      p.standing = clampStanding(p.standing + 6);
-      for (const n of S.npcs) if (n.pirateIdx !== undefined) {
-        n.surrendered = false; n.hostileT = 0; n.fleeT = 6; n.onBoat = false;
-      }
-      v.pirate.hideoutRevealed = true;
-      revealHideout();
-      toast("수적들의 항복을 받고 장물 35냥을 회수했다. 평판 +6. 수채 위치도 불었다.", 5000);
-      checkTitleChange();
-      offerChaseOrContinue();
-    } });
+    opts.push({ label: "🙏 항복을 받아준다 (장물 회수·풀어주기)",
+      fn: () => acceptPirateSurrender() });
     return opts;
   }
   if (v.state === "anchored" && npc.id === "boat_boatman") {
@@ -1034,13 +1068,18 @@ function updatePirateFight(dt) {
       keepNpcOnDeck(crew);
     }
   }
-  // NPC 상태 → 멤버 상태 동기화
+  // NPC 상태 → 멤버 상태 동기화. 전투가 길어져 적대 타이머(30초)가
+  // 먼저 끝나면 수적이 멍하니 서 있고 배만 멈춰 있는 교착이 된다:
+  // 갑판 위 살아 있는 수적은 전투가 끝날 때까지 적대를 유지한다.
+  // 도망쳤거나 갑판을 벗어나 멀어진 수적은 전투에서 빠진 것으로 센다.
   for (const n of S.npcs) {
     if (n.pirateIdx === undefined) continue;
     const m = pirate.members[n.pirateIdx];
     if (!m) continue;
     m.hp = Math.max(0, n.hp);
-    if (n.downed || n.dead) m.down = true;
+    if (n.downed || n.dead || n.fleeT > 0 || !n.active ||
+        (!n.onBoat && n.pos.distanceTo(S.player.pos) > 30)) m.down = true;
+    else if (!m.down) n.hostileT = Math.max(n.hostileT || 0, 5);
   }
   const alive = pirate.members.filter((m) => !m.down);
   if (!alive.length) {
@@ -1099,11 +1138,36 @@ export function updateBoatVoyage(dt) {
   if (pirate && pirate.state === "approaching") {
     pirateApproachT -= dt;
     const t = Math.max(0, pirateApproachT / 3.2);
-    syncPirateBoat(13 - (1 - t) * 4.5, 14 * t + 1);
+    syncPirateBoat(16 - (1 - t) * 7, 16 * t + 1);
     if (pirateApproachT <= 0) pirateDecisionNow();
     return null;
   }
   if (pirate && pirate.state === "fighting") { updatePirateFight(dt); return null; }
+  if (v.state === "halted" && pirate) {
+    // 격퇴/도주 뒤 추격 선택 메뉴가 닫혔거나, 세이브 복원으로 메뉴 없이
+    // 멈춰 있는 경우: 잠시 기다렸다 뱃사공이 알아서 항해를 재개한다.
+    // (메뉴가 열려 있는 동안은 sim이 멈춰 이 타이머도 흐르지 않는다.
+    //  기다리는 동안 뱃사공에게 말하면 수채 추격을 고를 수 있다.)
+    if (pirate.state === "resolved" || pirate.state === "fleeing") {
+      haltedChoiceT += dt;
+      if (haltedChoiceT >= 6)
+        resumeSailing("⛵ 뱃사공: “수적은 물러났소. 항해를 계속하겠소.” 배가 다시 물살을 탄다.");
+      return null;
+    }
+    if (pirate.state === "surrendered") {
+      // 항복한 수적에게 말을 걸지 않아도 배가 영원히 멈춰 있지 않게,
+      // 잠시 뒤 항복을 받아준 것으로 정리하고 추격 선택으로 넘어간다.
+      surrenderT += dt;
+      if (surrenderT >= 12) acceptPirateSurrender();
+      return null;
+    }
+    if (pirate.state === "demanding") {
+      // 요구 메뉴가 어떤 이유로든 닫혔으면 다시 띄운다 (뱃사공 메뉴로도 가능).
+      demandMenuT += dt;
+      if (demandMenuT >= 2) { demandMenuT = 0; showPirateDemandMenu(); }
+      return null;
+    }
+  }
   if (v.state !== "sailing") return null;
 
   const adv = advanceVoyage(v, dt);
@@ -1153,7 +1217,7 @@ export function restoreBoatVoyage() {
   if (v.state === "anchored") {
     spawnHideoutCamp();
   } else {
-    const deck = deckToWorld(v, 0, 1.8);
+    const deck = deckToWorld(v, 0, 3.2);
     const local = localOfWorld(deck.x, deck.z);
     // 저장된 플레이어 위치가 갑판 위면 그대로, 아니면 갑판으로 올린다
     const pw = { x: S.player.pos.x + S.wilderness.worldX0,
@@ -1161,7 +1225,24 @@ export function restoreBoatVoyage() {
     const d = worldToDeck(v, pw.x, pw.z);
     if (Math.abs(d.side) > BOAT_DECK.width / 2 || Math.abs(d.forward) > BOAT_DECK.length / 2)
       S.player.pos.set(local.x, BOAT_DECK.deckY, local.z);
+    haltedChoiceT = 0; surrenderT = 0; demandMenuT = 0;
     if (v.pirate && v.pirate.state === "fighting") startPirateFight();
+    else if (v.pirate && v.pirate.state === "surrendered") {
+      // 항복한 수적 NPC가 복원되지 않으면 상호작용할 상대가 없어 배가
+      // 영원히 멈춘다: 갑판에 다시 세우고 항복 상태로 둔다.
+      startPirateFight();
+      v.pirate.state = "surrendered";
+      for (const n of S.npcs) if (n.pirateIdx !== undefined && !n.downed && !n.dead) {
+        n.hostileT = 0; n.surrendered = true;
+      }
+      if (pirateBoatGroup) pirateBoatGroup.visible = false;
+    } else if (v.pirate && (v.pirate.state === "resolved" ||
+        v.pirate.state === "fleeing")) {
+      // 격퇴 뒤 선택 전에 저장된 항해: 뱃사공 메뉴로 추격/계속을 고를 수
+      // 있고, 고르지 않으면 재개 타이머가 항해를 잇는다.
+      v.pendingChoice = "chase_hideout";
+      if (pirateBoatGroup) pirateBoatGroup.visible = false;
+    }
     else if (v.pirate && (v.pirate.state === "demanding" || v.pirate.state === "approaching")) {
       v.pirate.state = "demanding";
       v.pendingChoice = "pirate_demand";
@@ -1169,7 +1250,7 @@ export function restoreBoatVoyage() {
         pirateBoatGroup = buildBoatMesh(true);
         M.chunkGroup.add(pirateBoatGroup);
       }
-      syncPirateBoat(8.5, 1);
+      syncPirateBoat(9, 1);
     }
   }
   updateWildChunks();

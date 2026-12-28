@@ -1,34 +1,34 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612282224";
-import { M, S } from "./state.js?v=202612282224";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612282224";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612282224";
-import { animateHorse, animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612282224";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612282224";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612282224";
-import { $ } from "./dom.js?v=202612282224";
-import { toast, updateHud } from "./ui.js?v=202612282224";
-import { camPitch, camYaw } from "./input.js?v=202612282224";
-import { step } from "./sim.js?v=202612282224";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612282224";
-import { restoreWilderness } from "./wilderness.js?v=202612282224";
-import { restoreBoatVoyage } from "./river.js?v=202612282224";
-import { locationById } from "./map.js?v=202612282224";
-import { refreshMartialStats } from "./martial.js?v=202612282224";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612282224";
-import { groundHeight, waterAt } from "./physics.js?v=202612282224";
-import { terrainAtWorld } from "./data.js?v=202612282224";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612282224";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612282224";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612282224";
-import { ensureHorse } from "./horse.js?v=202612282224";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612282224";
-import { updateWeatherFx } from "./weather-fx.js?v=202612282224";
-import { updateWater } from "./water.js?v=202612282224";
-import { updateWind } from "./wind.js?v=202612282224";
-import { updateSurfaceMaterials } from "./textures.js?v=202612282224";
-import { updateContactShadows } from "./contact-shadow.js?v=202612282224";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612282246";
+import { M, S } from "./state.js?v=202612282246";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612282246";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612282246";
+import { animateHorse, animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612282246";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612282246";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612282246";
+import { $ } from "./dom.js?v=202612282246";
+import { toast, updateHud } from "./ui.js?v=202612282246";
+import { camPitch, camYaw } from "./input.js?v=202612282246";
+import { step } from "./sim.js?v=202612282246";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612282246";
+import { restoreWilderness } from "./wilderness.js?v=202612282246";
+import { restoreBoatVoyage } from "./river.js?v=202612282246";
+import { locationById } from "./map.js?v=202612282246";
+import { refreshMartialStats } from "./martial.js?v=202612282246";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612282246";
+import { groundHeight, waterAt } from "./physics.js?v=202612282246";
+import { terrainAtWorld } from "./data.js?v=202612282246";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612282246";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612282246";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612282246";
+import { ensureHorse } from "./horse.js?v=202612282246";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612282246";
+import { updateWeatherFx } from "./weather-fx.js?v=202612282246";
+import { updateWater } from "./water.js?v=202612282246";
+import { updateWind } from "./wind.js?v=202612282246";
+import { updateSurfaceMaterials } from "./textures.js?v=202612282246";
+import { updateContactShadows } from "./contact-shadow.js?v=202612282246";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -123,9 +123,25 @@ export function updateSky() {
 }
 
 // ---------- 렌더 동기화 ----------
+let _boatLocalPrev = null;
 export function syncMeshes(dt = 1 / 60) {
   const p = S.player;
   updateSky();
+  // 배가 실어 나른 만큼의 로컬 이동량. 갑판 위 사람의 걷기 애니메이션
+  // 속도에서 빼야 서 있는 선원·승객이 제자리에서 뛰지 않는다.
+  let carrierDx = 0, carrierDz = 0;
+  const voyage = S.boatVoyage;
+  if (voyage && S.wilderness && voyage.state !== "anchored") {
+    const bx = voyage.worldX - S.wilderness.worldX0;
+    const bz = voyage.worldZ - S.wilderness.worldZ0;
+    if (_boatLocalPrev) {
+      carrierDx = bx - _boatLocalPrev.x;
+      carrierDz = bz - _boatLocalPrev.z;
+      if (Math.hypot(carrierDx, carrierDz) > 3) { carrierDx = 0; carrierDz = 0; }
+    }
+    _boatLocalPrev = { x: bx, z: bz };
+  } else _boatLocalPrev = null;
+  const aboard = !!(voyage && voyage.state !== "anchored");
   const mounted = S.horse.mounted;
   playerMesh.group.position.copy(p.pos);
   playerMesh.group.rotation.y = p.yaw;
@@ -148,6 +164,7 @@ export function syncMeshes(dt = 1 / 60) {
   }
   playerMesh.group.scale.y = p.meditating ? 0.82 : 1; // 가부좌 자세
   animatePerson(playerMesh, dt, {
+    carrierDx: aboard ? carrierDx : 0, carrierDz: aboard ? carrierDz : 0,
     mounted, meditating: p.meditating, downed: p.downed,
     airborne: !mounted && (p.dashT > 0 || p.vy > 1.2 || (p.airPeakY != null && p.pos.y > 0.4 && p.vy < -1)), // 경공 대시 자세
     swinging: p.swingT > 0, attack: p.swingT > 0 ? 1 - p.swingT / 0.28 : null,
@@ -165,6 +182,7 @@ export function syncMeshes(dt = 1 / 60) {
     if (!n.active || n.dead || !n.mesh.group.visible) continue;
     if (n.mesh.group.position.distanceToSquared(p.pos) > 60 * 60) continue;
     animatePerson(n.mesh, dt, { downed: n.downed, swinging: n.swingT > 0, idle: true,
+      carrierDx: n.onBoat ? carrierDx : 0, carrierDz: n.onBoat ? carrierDz : 0,
       attack: n.swingT > 0 ? Math.max(0, 1 - n.swingT / 0.3) : null,
       hit: n.hitT > 0 ? 1 - n.hitT / 0.3 : null });
   }
