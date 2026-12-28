@@ -1,12 +1,12 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290230";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612290230";
-import { M, S } from "./state.js?v=202612290230";
-import { $ } from "./dom.js?v=202612290230";
-import { toast } from "./ui.js?v=202612290230";
-import { updateTraces } from "./systems.js?v=202612290230";
-import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290230";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290240";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612290240";
+import { M, S } from "./state.js?v=202612290240";
+import { $ } from "./dom.js?v=202612290240";
+import { toast } from "./ui.js?v=202612290240";
+import { updateTraces } from "./systems.js?v=202612290240";
+import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290240";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -218,19 +218,22 @@ export function renderMap() {
   const hits = (q) => placed.some((r) => q.x1 < r.x2 && q.x2 > r.x1 && q.y1 < r.y2 && q.y2 > r.y1);
   const visible = items.filter((it) => !(it.px < -70 || it.px > W + 70 || it.py < -50 || it.py > H + 50));
   for (const it of visible) { // 아이콘·목적지 표식은 라벨보다 먼저 자리를 차지한다
-    placed.push({ x1: it.px - 14, y1: it.py - 14, x2: it.px + 14, y2: it.py + 14 });
+    placed.push({ x1: it.px - 12, y1: it.py - 12, x2: it.px + 12, y2: it.py + 12 });
     if (it.qm.length) placed.push({ x1: it.px + 4, y1: it.py - 28, x2: it.px + 36 + (it.questMark.length > 1 || (it.storyMark && it.questMark.length) ? 14 : 0), y2: it.py - 2 });
     if (it.port) placed.push({ x1: it.px - 26, y1: it.py - 2, x2: it.px - 8, y2: it.py + 14 });
   }
-  const LABEL_TOP = 14, LABEL_H = 20;
+  // 라벨 CSS: .mapLabel { left:50%; top:31px } → 라벨 중심은 노드 중심에서 py+23 아래.
+  // 아래 → 위 → 좌우(글자 폭만큼 옆) → 대각선 → 더 먼 자리 순으로 피한다.
+  const LABEL_TOP = 23, LABEL_H = 20;
   for (const it of visible) {
     it.labelOffset = null;
     if (!it.wantLabel) continue;
     const lw = it.loc.name.length * 12.5 + 18, half = lw / 2;
-    const sideX = half + 16, sideX2 = half + 24;
-    const offsets = [[0, 0], [0, -30], [sideX, -6], [-sideX, -6], [0, 28],
-      [sideX, -28], [-sideX, -28], [sideX2, 16], [-sideX2, 16], [0, -52], [0, 46],
-      [sideX, -48], [-sideX, -48], [sideX2, 34], [-sideX2, 34], [0, -74], [0, 68]];
+    const sideX = half + 14, sideX2 = half + 22;
+    const offsets = [[0, 0], [0, -42], [sideX, -8], [-sideX, -8],
+      [sideX, -36], [-sideX, -36], [sideX, 10], [-sideX, 10], [0, 30], [0, -68],
+      [sideX2, -54], [-sideX2, -54], [sideX2, 28], [-sideX2, 28], [0, 52], [0, -94],
+      [sideX2, -80], [-sideX2, -80]];
     for (const [ox, oy] of offsets) {
       const cx = it.px + ox, cy = it.py + LABEL_TOP + oy;
       const q = { x1: cx - half, y1: cy - LABEL_H / 2, x2: cx + half, y2: cy + LABEL_H / 2 };

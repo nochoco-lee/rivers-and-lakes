@@ -230,7 +230,7 @@
   .mapNode.jeongpa .dot { background:#7ab5d6; } .mapNode.sapa .dot { background:#c07ac0; }
   .mapNode.magyo .dot { background:#e05a44; color:#fff; } .mapNode.seoe .dot { background:#6ad6a8; }
   .mapNode.city .dot { background:#e8c86a; } .mapNode.village .dot { background:#e8dcc0; }
-  .mapNode .mapLabel { position:absolute; left:50%; top:22px; transform:translateX(-50%);
+  .mapNode .mapLabel { position:absolute; left:50%; top:31px; transform:translateX(-50%);
     background:rgba(14,18,11,.88); border:1px solid rgba(245,234,210,.22); border-radius:6px;
     padding:1px 6px; pointer-events:none;
     text-shadow:0 1px 2px #000,0 0 5px rgba(0,0,0,.95); box-shadow:0 1px 3px rgba(0,0,0,.55); }
@@ -290,7 +290,7 @@
     .chip { padding:3px 7px; font-size:11.5px; }
   }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612290230"></script>
+<script src="src/game/vendor/three.min.js?v=202612290240"></script>
 <!-- hex 색을 sRGB로 해석해 출력 단계의 sRGB 인코딩과 짝을 맞춘다 (모듈보다 먼저 실행) -->
 <script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
 </head>
@@ -417,6 +417,6 @@
 눌러 무장</button>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612290230"></script>
+<script type="module" src="src/game/main.js?v=202612290240"></script>
 </body>
 </html>
