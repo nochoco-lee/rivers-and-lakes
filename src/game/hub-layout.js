@@ -1,20 +1,20 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612290150";
-import { M, S } from "./state.js?v=202612290150";
-import { box, cyl, label, mat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612290150";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612290150";
-import { mountainPeak } from "./landforms.js?v=202612290150";
-import { AssetManager } from "./assets.js?v=202612290150";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612290150";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290150";
-import { buildInnVillage } from "./hub.js?v=202612290150";
-import { assignSchedules } from "./schedule.js?v=202612290150";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612290150";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612290150";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612290150";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290150";
-import { batchStaticGroups } from "./static-batch.js?v=202612290150";
+import { hubLayoutOf } from "./data.js?v=202612290160";
+import { M, S } from "./state.js?v=202612290160";
+import { box, cyl, label, mat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612290160";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612290160";
+import { mountainPeak } from "./landforms.js?v=202612290160";
+import { AssetManager } from "./assets.js?v=202612290160";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612290160";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290160";
+import { buildInnVillage } from "./hub.js?v=202612290160";
+import { assignSchedules } from "./schedule.js?v=202612290160";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612290160";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612290160";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612290160";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290160";
+import { batchStaticGroups } from "./static-batch.js?v=202612290160";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.

@@ -3,12 +3,12 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612290150";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612290150";
-import { applyWind, windMat } from "./wind.js?v=202612290150";
-import { configurePost, isPostEnabled } from "./post.js?v=202612290150";
-import { Part } from "./geom.js?v=202612290150";
-import { groundHeight, waterAt } from "./physics.js?v=202612290150";
+import { M } from "./state.js?v=202612290160";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612290160";
+import { applyWind, windMat } from "./wind.js?v=202612290160";
+import { configurePost, isPostEnabled } from "./post.js?v=202612290160";
+import { Part } from "./geom.js?v=202612290160";
+import { groundHeight, waterAt } from "./physics.js?v=202612290160";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -442,10 +442,13 @@ for (let i = 0; i < QUALITY_PRESETS.high.mist; i++) {
 // 도시 안에서도 사방 지평선에 겹겹의 산 능선이 수묵 담채처럼 흐리게 걸리게
 // 한다. 카메라 x/z를 따라 움직이고 밑동은 그날 하늘 지평선색에 녹아든다.
 // (2026-12-29 실제 브라우저: 항주 지평선이 평평한 회색 벽처럼 보이던 문제)
+// 기본 카메라(내려다보는 각 camPitch 0.42rad)에서 화면에 보이는 하늘 띠는
+// 지평선 위 0~5°뿐이다. 능선 높이는 그 띠 안에 들어오도록 낮게 잡는다:
+// 먼 겹 2.4~5.1°, 중간 겹 1.7~4.1°, 가까운 겹 0.8~2.9°.
 const HORIZON_LAYERS = [
-  { r: 345, h: 54, amp: 34, ink: 0x748ea3, mix: 0.52, opacity: 0.55, seed: 1.3 },
-  { r: 298, h: 40, amp: 26, ink: 0x52727b, mix: 0.34, opacity: 0.68, seed: 4.1 },
-  { r: 252, h: 25, amp: 18, ink: 0x3f5e5a, mix: 0.17, opacity: 0.8, seed: 7.7 },
+  { r: 345, h: 18, amp: 16, ink: 0x6f8a9f, mix: 0.5, opacity: 0.62, seed: 1.3 },
+  { r: 298, h: 13, amp: 12, ink: 0x4a6b73, mix: 0.32, opacity: 0.74, seed: 4.1 },
+  { r: 252, h: 8, amp: 9, ink: 0x35534f, mix: 0.15, opacity: 0.86, seed: 7.7 },
 ];
 const horizonGroup = new THREE.Group();
 horizonGroup.name = "inkHorizon";
