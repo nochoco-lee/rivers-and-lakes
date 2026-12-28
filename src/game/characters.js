@@ -1,11 +1,11 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612282224";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612282224";
-import { windMat } from "./wind.js?v=202612282224";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612282224";
-import { addCollider } from "./physics.js?v=202612282224";
-import { Part } from "./geom.js?v=202612282224";
+import { M, S } from "./state.js?v=202612282246";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612282246";
+import { windMat } from "./wind.js?v=202612282246";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612282246";
+import { addCollider } from "./physics.js?v=202612282246";
+import { Part } from "./geom.js?v=202612282246";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -491,13 +491,26 @@ function poseBody(person, dt, opts) {
   const a = person.anim || (person.anim = { phase: 0, speed: 0, prevX: null, prevZ: null, blend: 0 });
   const g = person.group;
   if (opts.downed || opts.dead) { a.speed = 0; return; }
-  // 속도 추정: 그룹 위치 변화 (텔레포트/청크 전환은 무시)
+  // 속도 추정: 그룹 위치 변화에서 실어 나르는 것(배)의 이동을 뺀 상대 속도.
+  // 배 위 선원·승객은 가만히 서 있어도 배 속도(11~16m/s)만큼 위치가
+  // 움직여서, 빼지 않으면 전원이 제자리에서 달리는 것처럼 보였다.
+  // 또 sim 고정 틱(30Hz)과 렌더(60Hz)가 어긋나 한 프레임씩 몰아서
+  // 움직이므로, 순간 속도 대신 짧은 구간(0.15초) 평균으로 잰다.
+  // 먼 NPC의 간소화 이동(6/18틱 몰아서)도 이 평균으로 걷기로 보인다.
   let speed = opts.speed;
   if (speed == null) {
-    if (a.prevX == null || dt <= 0) speed = 0;
+    if (a.prevX == null || dt <= 0) speed = a.speed || 0;
     else {
-      const d = Math.hypot(g.position.x - a.prevX, g.position.z - a.prevZ);
-      speed = d > 3 ? 0 : d / dt;
+      const d = Math.hypot(
+        g.position.x - a.prevX - (opts.carrierDx || 0),
+        g.position.z - a.prevZ - (opts.carrierDz || 0));
+      a.distAcc = (a.distAcc || 0) + (d > 3 ? 0 : d); // 텔레포트/청크 전환 무시
+      a.timeAcc = (a.timeAcc || 0) + dt;
+      if (a.timeAcc >= 0.15) {
+        a.measured = a.distAcc / a.timeAcc;
+        a.distAcc = 0; a.timeAcc = 0;
+      }
+      speed = a.measured || 0;
     }
   }
   a.prevX = g.position.x; a.prevZ = g.position.z;
@@ -509,7 +522,9 @@ function poseBody(person, dt, opts) {
   if (moving) a.phase += dt * (2.2 + spd * 1.55); // 보폭 주기: 빠를수록 잦게
   const ph = a.phase;
   const run = Math.max(0, Math.min(1, (spd - 3.2) / 3)); // 달리기 정도
-  const swing = (0.5 + run * 0.45) * blend;
+  // 스윙 폭은 속도에 비례한다. 예전에는 산책 속도(1m/s)에서도 최대 폭으로
+  // 팔다리를 휘둘러 전원이 뛰는 것처럼 보였다.
+  const swing = (0.2 + Math.min(spd, 3.2) * 0.11 + run * 0.4) * blend;
   const legSwing = Math.sin(ph) * swing;
   const armSwing = Math.sin(ph) * swing * 0.75;
   const bob = Math.abs(Math.cos(ph)) * (0.035 + run * 0.05) * blend;
@@ -567,7 +582,7 @@ function poseBody(person, dt, opts) {
   if (person.armR && !opts.swinging)
     person.armR.rotation.set(armSwing - 0.08 + breathe, 0, 0.07 + blend * 0.05);
   // 무릎은 다리가 앞으로 나가는 동안 접고 디딜 때 편다. 팔꿈치는 달릴수록 접고 앞으로 갈 때 더 접는다
-  const lift = Math.cos(ph), kneeAmp = (0.95 + run * 0.85) * blend, stance = (0.05 + run * 0.2) * blend;
+  const lift = Math.cos(ph), kneeAmp = (0.3 + Math.min(spd, 3.2) * 0.16 + run * 0.7) * blend, stance = (0.05 + run * 0.2) * blend;
   const elbow = 0.14 + run * 1.15 * blend, pump = 0.4 * blend;
   bend(elbow + Math.max(0, Math.sin(ph)) * pump, elbow + Math.max(0, -Math.sin(ph)) * pump,
     stance + Math.max(0, -lift) * kneeAmp, stance + Math.max(0, lift) * kneeAmp);
