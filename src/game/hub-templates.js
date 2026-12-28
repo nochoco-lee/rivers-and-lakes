@@ -1,19 +1,19 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612281038";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612281038";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612281038";
-import { mountainPeak } from "./landforms.js?v=202612281038";
-import { windMat } from "./wind.js?v=202612281038";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612281038";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612281038";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612281038";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612281038";
-import { inferNpcJob } from "./rules.js?v=202612281038";
-import { assignSchedules } from "./schedule.js?v=202612281038";
-import { Part } from "./geom.js?v=202612281038";
-import { curvedRoof } from "./roof.js?v=202612281038";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612281038";
+import { M, S } from "./state.js?v=202612281228";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612281228";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612281228";
+import { mountainPeak } from "./landforms.js?v=202612281228";
+import { windMat } from "./wind.js?v=202612281228";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612281228";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612281228";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612281228";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612281228";
+import { inferNpcJob } from "./rules.js?v=202612281228";
+import { assignSchedules } from "./schedule.js?v=202612281228";
+import { Part } from "./geom.js?v=202612281228";
+import { curvedRoof } from "./roof.js?v=202612281228";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612281228";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -27,15 +27,23 @@ export const SECT_PALETTE = { // 문파별 색감
 // kind: 절차 텍스처 종류. 물 평면은 kind=null로 넘겨 단색을 유지한다.
 export function groundPlane(w, d, color, x = 0, z = 0, y = 0, kind = "ground") {
   const isWater = kind === null;
-  const material = kind
+  const shared = kind
     ? texturedMat(kind, color, w / TEXTURE_TILE_METERS[kind], d / TEXTURE_TILE_METERS[kind], true)
     : waterMat(color);
+  // 지면/수면 평면은 길·테라스·연무장 아래 깔리는 바탕이다. polygonOffset으로
+  // 깊이를 뒤로 밀어, 몇 cm 차이로 겹친 표면과 번갈아 이기는 깜빡임을 막는다.
+  const material = shared.clone();
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = 2;
+  material.polygonOffsetUnits = 2;
+  material.userData = { ...shared.userData, sharedMat: false, sharedMap: true };
   const segX = Math.min(28, Math.max(1, Math.round(w / 4)));
   const segZ = Math.min(28, Math.max(1, Math.round(d / 4)));
   const geo = new THREE.PlaneGeometry(w, d, segX, segZ);
   if (isWater) scaleWaterUV(geo, w, d);
   else addGroundPatch(geo, Math.round(x * 3 + z * 7 + w), 0.17);
   const g = new THREE.Mesh(geo, material);
+  g.userData.groundPlane = true;
   tagOccluderMesh(g, "never"); // 지면·물 평면은 반투명 대상이 아니다
   g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true;
   M.chunkGroup.add(g); return g;
@@ -484,9 +492,11 @@ export function signpostAt(x, z, baseY = 0) { // 역참·길목 표지: 빠른 �
   const lb = label("역참·길목", "#ffd75e"); lb.position.set(x, baseY + 3.25, z);
   lb.scale.set(2.0, 0.5, 1); tagOccluder(lb, "never"); M.chunkGroup.add(lb);
   const ring = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24),
-    new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.2 }));
+    new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.2,
+      depthWrite: false, polygonOffset: true,
+      polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   tagOccluderMesh(ring, "never");
-  ring.rotation.x = -Math.PI / 2; ring.position.set(x, baseY + 0.07, z); M.chunkGroup.add(ring);
+  ring.rotation.x = -Math.PI / 2; ring.position.set(x, baseY + 0.18, z); M.chunkGroup.add(ring);
 }
 export function gateAt(x, z, baseY, text, color = 0xa03a2a, rotationY = 0) { // 산문/성문 패방
   const g = new THREE.Group(); g.position.set(x, baseY, z); g.rotation.y = rotationY; g.userData.occluderGroup = true; M.chunkGroup.add(g);
@@ -631,9 +641,11 @@ export function buildMountainSect(loc, opts = {}) {
     M.chunkGroup, "dirt"), "never").castShadow = false; // 연무장
   if (opts.arena) { // 마교 서열전 연무장
     const ring = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24),
-      new THREE.MeshBasicMaterial({ color: 0xd94f3d, transparent: true, opacity: 0.35 }));
+      new THREE.MeshBasicMaterial({ color: 0xd94f3d, transparent: true, opacity: 0.35,
+        depthWrite: false, polygonOffset: true,
+        polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     tagOccluderMesh(ring, "never");
-    ring.rotation.x = -Math.PI / 2; ring.position.set(0, 9.28, -19.6); M.chunkGroup.add(ring);
+    ring.rotation.x = -Math.PI / 2; ring.position.set(0, 9.34, -19.6); M.chunkGroup.add(ring);
   }
   gateAt(0, 20.5, 0, loc.name.split(" ").pop(), opts.gateColor);
   signpostAt(loc.travelPoint.x + 2.5, loc.travelPoint.z, 0);
@@ -717,7 +729,7 @@ export function buildAlleyCity(loc) { // 흑도 뒷골목
 }
 export function buildDock(loc) { // 수로채 나루터
   groundPlane(50, 70, 0x7a9a5e, -12, 0);
-  groundPlane(44, 80, 0x3e6a8a, 24, 0, 0.03, null); // 강
+  groundPlane(44, 80, 0x3e6a8a, 24, 0, 0.05, null); // 강
   addWaterZone(2, 46, -40, 40, 0.05);
   tagOccluderMesh(box(18, 0.35, 4.5, 0x9a7a52, 6, 0.35, 0), "never");
   addPlatform(6, 0, 18, 4.5, 0.53); // 부두

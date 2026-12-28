@@ -1,13 +1,13 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612281038";
-import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612281038";
-import { texturedMat } from "./textures.js?v=202612281038";
-import { AssetManager } from "./assets.js?v=202612281038";
-import { addCollider, addPlatform } from "./physics.js?v=202612281038";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612281038";
-import { assignSchedules } from "./schedule.js?v=202612281038";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612281038";
+import { M, S } from "./state.js?v=202612281228";
+import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612281228";
+import { texturedMat } from "./textures.js?v=202612281228";
+import { AssetManager } from "./assets.js?v=202612281228";
+import { addCollider, addPlatform } from "./physics.js?v=202612281228";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612281228";
+import { assignSchedules } from "./schedule.js?v=202612281228";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612281228";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {

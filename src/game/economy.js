@@ -4,14 +4,14 @@
 // 상점 NPC 매칭은 직업(job, 없으면 이름 추정)+이름 키워드로 한다:
 // 약방 주인→약방, 전당포 주인→전당포, 행상인→잡화점 등. 기존 시설
 // 서비스(치료/벼리기/식사)는 actions.js에 그대로 있고, 여기는 물건 거래다.
-import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612281038";
-import { S } from "./state.js?v=202612281038";
-import { inAlley, inferNpcJob } from "./rules.js?v=202612281038";
-import { toast } from "./ui.js?v=202612281038";
-import { playSfx } from "./audio.js?v=202612281038";
-import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612281038";
-import { frontPriceFactor, frontSellFactor, frontline } from "./frontline.js?v=202612281038";
-import { fenceTradeQuote, recordFenceTrade } from "./org-vault.js?v=202612281038";
+import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612281228";
+import { S } from "./state.js?v=202612281228";
+import { inAlley, inferNpcJob } from "./rules.js?v=202612281228";
+import { toast } from "./ui.js?v=202612281228";
+import { playSfx } from "./audio.js?v=202612281228";
+import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612281228";
+import { frontPriceFactor, frontSellFactor, frontline } from "./frontline.js?v=202612281228";
+import { fenceTradeQuote, recordFenceTrade } from "./org-vault.js?v=202612281228";
 
 export const ITEM_CATEGORIES = ["food", "medicine", "weapon", "misc", "manual"];
 export const SHOP_KINDS = ["general", "pharmacy", "smithy", "inn",
@@ -483,8 +483,9 @@ export function buyFromShop(npc, itemId) {
     return false; // 품절: 재고는 날이 지나면 보충된다
   }
   const res = buyItem(S.inventory || {}, p.gold, item, ctx);
+  let fence = null;
   if (res.ok) {
-    const fence = fenceTradeQuote(npc, item, res.price, "buy");
+    fence = fenceTradeQuote(npc, item, res.price, "buy");
     if (!fence.ok) { toast(`${npc.name}: “${fence.reason}.”`, 4200); return false; }
   }
   if (!res.ok) {
@@ -492,13 +493,17 @@ export function buyFromShop(npc, itemId) {
       ? `${item.name}은 ${res.price}냥이오. 돈이 모자라 보이오` : res.reason}.”`, 3200);
     return false;
   }
-  S.inventory = res.inventory; p.gold = res.gold;
+  // 뜨겁거나 묵은 조직 장물은 실거래가가 깎이고, 들고 다니면 열기가 오른다.
+  const paidPrice = fence?.def ? fence.price : res.price;
+  S.inventory = res.inventory; p.gold = res.gold + (res.price - paidPrice);
+  if (fence?.heatGain) p.heat = (p.heat || 0) + fence.heatGain;
   const taken = takeStock(S.shops || {}, ctx.shopKey, ctx.shop,
     itemDefs(), item, ctx.day);
   S.shops = taken.state; // 진열 재고 1개 감소
-  recordFenceTrade(npc, item, res.price, "buy"); // 장물전당포면 조직 장부에 남는다
+  recordFenceTrade(npc, item, paidPrice, "buy"); // 장물전당포면 조직 장부에 남는다
   playSfx("coin");
-  toast(`${item.icon} ${item.name}을(를) ${res.price}냥에 샀다 (소지 ${itemCount(S.inventory, item.id)}개, 남은 재고 ${taken.count}개, 금화 ${p.gold}냥)`, 3000);
+  toast(`${item.icon} ${item.name}을(를) ${paidPrice}냥에 샀다 (소지 ${itemCount(S.inventory, item.id)}개, 남은 재고 ${taken.count}개, 금화 ${p.gold}냥)` +
+    (fence?.note ? ` · ${fence.note}${fence.heatGain ? ` (열기 +${fence.heatGain})` : ""}` : ""), 3600);
   return true;
 }
 /** 상점에 판매해 S에 반영. */
@@ -510,21 +515,25 @@ export function sellToShop(npc, itemId) {
     return false;
   }
   const res = sellItem(S.inventory || {}, p.gold, item, ctx);
+  let fence = null;
   if (res.ok) {
-    const fence = fenceTradeQuote(npc, item, res.price, "sell");
+    fence = fenceTradeQuote(npc, item, res.price, "sell");
     if (!fence.ok) { toast(`${npc.name}: “${fence.reason}.”`, 4600); return false; }
   }
   if (!res.ok) {
     toast(`${npc.name}: “${item.name}은(는) ${res.reason}.”`, 3000);
     return false;
   }
-  S.inventory = res.inventory; p.gold = res.gold;
+  // 조직 전력이 값을 정한다: 궁핍하면 후려치고 강성하면 후하게 친다.
+  const paidPrice = fence?.def ? fence.price : res.price;
+  S.inventory = res.inventory; p.gold = res.gold + (paidPrice - res.price);
   // 진열 품목이면 가게 재고로 들어가 다시 살 수 있다 (기준+5 상한)
   S.shops = addStock(S.shops || {}, ctx.shopKey, ctx.shop,
     itemDefs(), item, ctx.day).state;
-  recordFenceTrade(npc, item, res.price, "sell"); // 장물은 조직 재고·금고로 들어간다
+  recordFenceTrade(npc, item, paidPrice, "sell"); // 장물은 출처 lot와 함께 조직 재고로
   playSfx("coin");
-  toast(`${item.icon} ${item.name}을(를) ${res.price}냥에 팔았다 (금화 ${p.gold}냥)`, 3000);
+  toast(`${item.icon} ${item.name}을(를) ${paidPrice}냥에 팔았다 (금화 ${p.gold}냥)` +
+    (fence?.note ? ` · ${fence.note}` : ""), 3400);
   return true;
 }
 /**

@@ -1,22 +1,23 @@
 // levy.js — 사파 거점 징수 (코어 levy.ts 미러 + 게임 연동)
 // 녹림 통행료·흑도 자릿세·수로채 강세. 징수꾼에게 값을 내면 하루짜리
 // 통행 패와 함께 외곽 출입 허락(sectVisits)이 열린다. 설계 docs/levy.md.
-import { M, S } from "./state.js?v=202612281038";
-import { hubLayoutOf } from "./data.js?v=202612281038";
-import { makeNpc } from "./characters.js?v=202612281038";
-import { moveNpcToward } from "./pathfinding.js?v=202612281038";
-import { groundHeight } from "./physics.js?v=202612281038";
-import { box, cyl, label } from "./scene.js?v=202612281038";
-import { clampStanding } from "./rules.js?v=202612281038";
-import { addLedger } from "./systems.js?v=202612281038";
-import { toast } from "./ui.js?v=202612281038";
-import { affiliation } from "./sects.js?v=202612281038";
-import { makePermit } from "./sect-access.js?v=202612281038";
+import { M, S } from "./state.js?v=202612281228";
+import { hubLayoutOf } from "./data.js?v=202612281228";
+import { makeNpc } from "./characters.js?v=202612281228";
+import { moveNpcToward } from "./pathfinding.js?v=202612281228";
+import { groundHeight } from "./physics.js?v=202612281228";
+import { box, cyl, label } from "./scene.js?v=202612281228";
+import { clampStanding } from "./rules.js?v=202612281228";
+import { addLedger } from "./systems.js?v=202612281228";
+import { toast } from "./ui.js?v=202612281228";
+import { affiliation } from "./sects.js?v=202612281228";
+import { makePermit } from "./sect-access.js?v=202612281228";
 import {
-  markOrgNpcLevyPeriod, orgNpcLevyPeriodSeen, recordLevyIncome,
-  recordNpcLevyIncome,
-} from "./org-vault.js?v=202612281038";
-import { tagOccluder } from "./occluder.js?v=202612281038";
+  applyOrgStrengthLevyQuote, applyOrgStrengthNegotiation,
+  applyOrgStrengthRefusal, markOrgNpcLevyPeriod, orgNpcLevyPeriodSeen,
+  orgStrengthForHub, recordLevyIncome, recordNpcLevyIncome,
+} from "./org-vault.js?v=202612281228";
+import { tagOccluder } from "./occluder.js?v=202612281228";
 
 // ---------- 코어 미러 규칙 ----------
 export const LEVIES = [
@@ -120,7 +121,9 @@ export function levyMenuOptions(npc) {
   const def = levyByCollector(npc?.id);
   if (!def || S.locationId !== def.hubId || S.wilderness) return [];
   const p = S.player, rec = levyRecord(def.hubId);
-  const q = levyQuote(def, levyContext(def));
+  const strength = orgStrengthForHub(def.hubId);
+  const baseQuote = levyQuote(def, levyContext(def));
+  const q = applyOrgStrengthLevyQuote(baseQuote, strength);
   if (q.exempt || q.passActive) {
     const leftH = q.passActive
       ? Math.max(1, Math.round((rec.paidUntilGameMin - S.gameMin) / 60)) : 0;
@@ -128,9 +131,10 @@ export function levyMenuOptions(npc) {
       fn: () => toast(`${npc.name}: “${q.reason}. 마당까지는 드시오. ` +
         `안쪽 핵심 구역은 소속원만 들어가오.”`, 4600) }];
   }
-  const opts = [{ label: `🧾 ${def.name} ${q.gold}냥을 내고 ${def.passLabel}를 받는다 (하루)`,
+  const opts = [{ label: `🧾 ${def.name} ${q.gold}냥을 내고 ${def.passLabel}를 받는다 (하루·조직 전력 ${strength.label})`,
     fn: () => {
-      const now = levyQuote(def, levyContext(def));
+      const now = applyOrgStrengthLevyQuote(
+        levyQuote(def, levyContext(def)), orgStrengthForHub(def.hubId));
       if (now.exempt || now.passActive) {
         toast(`${npc.name}: “${now.reason}.”`, 3600); return;
       }
@@ -155,9 +159,14 @@ export function levyMenuOptions(npc) {
         `(하루 · 마당까지 출입${creditGain ? " · 신용 +1" : ""})`, 5000);
     } }];
   if (q.canNegotiate)
-    opts.push({ label: `🧾 ${def.name} 흥정하기 (신용·평판으로 깎기)`,
+    opts.push({ label: `🧾 ${def.name} 흥정하기 (신용·평판·조직 전력 ${strength.label})`,
       fn: () => {
-        const deal = levyNegotiation(def, levyContext(def));
+        const nowStrength = orgStrengthForHub(def.hubId);
+        const nowBase = levyQuote(def, levyContext(def));
+        const nowQuote = applyOrgStrengthLevyQuote(nowBase, nowStrength);
+        const deal = applyOrgStrengthNegotiation(
+          levyNegotiation(def, levyContext(def)),
+          nowBase.gold, nowQuote.gold, nowStrength);
         if (!deal.ok) {
           toast(`${npc.name}: “${deal.reason}. ${deal.gold}냥은 내시오.”`, 4200);
           return;
@@ -168,7 +177,8 @@ export function levyMenuOptions(npc) {
       } });
   opts.push({ label: `🧾 ${def.name} 내기를 거부한다`,
     fn: () => {
-      const cost = levyRefusal(levyContext(def));
+      const cost = applyOrgStrengthRefusal(
+        levyRefusal(levyContext(def)), orgStrengthForHub(def.hubId));
       rec.refusedAtGameMin = S.gameMin;
       if (!cost.repeated) {
         S.sectGrudges[def.hubId] =
@@ -176,7 +186,8 @@ export function levyMenuOptions(npc) {
         p.credit = Math.max(0, (p.credit || 0) - cost.creditLoss);
       }
       toast(`${npc.name}: “패 없이 마당에 들 생각은 마시오.”` +
-        (cost.repeated ? "" : " (원한 +2 · 신용 -1)"), 4400);
+        (cost.repeated ? ""
+          : ` (원한 +${cost.sectGrudge}${cost.creditLoss ? ` · 신용 -${cost.creditLoss}` : ""})`), 4400);
     } });
   return opts;
 }
@@ -332,10 +343,19 @@ function spawnLevyScene(def, plan, collector) {
   const len = Math.hypot(dx, dz) || 1;
   const gate = { x: collector.pos.x + dx / len * 3.4,
     z: collector.pos.z + dz / len * 3.4 };
-  const decision = npcLevyDecision(def, visitor, {
-    orgPower: 44 + Math.min(14, Math.max(0, S.sectGrudges[def.hubId] || 0) / 3),
+  const strength = orgStrengthForHub(def.hubId);
+  const rawDecision = npcLevyDecision(def, visitor, {
+    // 조직 전력은 금고·재고·빚이 정한다. 원한이 쌓이면 경계만 조금 더 선다.
+    orgPower: strength.guardPower +
+      Math.min(14, Math.max(0, S.sectGrudges[def.hubId] || 0) / 3),
     seedKey: `${S.questSeed}|npc-levy-decision|${def.hubId}|${plan.period}`,
   });
+  const decision = rawDecision.outcome === "exempt" ? rawDecision : {
+    ...rawDecision,
+    quoteGold: Math.max(8, Math.round(rawDecision.quoteGold * strength.levyFactor)),
+    paidGold: rawDecision.paidGold
+      ? Math.max(8, Math.round(rawDecision.paidGold * strength.levyFactor)) : 0,
+  };
   levyScene = {
     def, plan, visitor, decision, collector, members,
     cart: buildLevyCart(visitor.kind), phase: "approaching",
