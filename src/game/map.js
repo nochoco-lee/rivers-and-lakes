@@ -1,12 +1,12 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290220";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, terrainAt } from "./data.js?v=202612290220";
-import { M, S } from "./state.js?v=202612290220";
-import { $ } from "./dom.js?v=202612290220";
-import { toast } from "./ui.js?v=202612290220";
-import { updateTraces } from "./systems.js?v=202612290220";
-import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290220";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612290230";
+import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612290230";
+import { M, S } from "./state.js?v=202612290230";
+import { $ } from "./dom.js?v=202612290230";
+import { toast } from "./ui.js?v=202612290230";
+import { updateTraces } from "./systems.js?v=202612290230";
+import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612290230";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -163,17 +163,19 @@ export function renderMap() {
     `<feGaussianBlur stdDeviation="7"/></filter>` +
     `<filter id="mapInkGlow" x="-15%" y="-15%" width="130%" height="130%">` +
     `<feGaussianBlur stdDeviation="2.4"/></filter></defs>`;
-  let wash = "", roads = "", riversGlow = "", riversCore = "", ranges = "";
+  let wash = "", roads = "", riversGlow = "", riversCore = "", boatWays = "", ranges = "";
   for (const r of GEOGRAPHY.regions) { // 지역 음영 (수묵 담채)
     const pts = r.polygon.map(([lon, lat]) => { const p = mapProject(lon, -lat); return `${p.px.toFixed(1)},${p.py.toFixed(1)}`; }).join(" ");
     const fill = { water: "rgba(86,150,190,.34)", desert: "rgba(214,188,134,.30)", snow: "rgba(228,240,250,.32)",
       jungle: "rgba(54,124,74,.34)", mountain: "rgba(156,136,104,.26)", plain: "rgba(190,200,130,.16)" }[r.terrain] || "rgba(170,170,140,.2)";
     wash += `<polygon points="${pts}" fill="${fill}"/>`;
   }
-  // 강: 실제 폭 데이터에 비례한 번짐 줄 + 본줄 (둥근 끝·이음)
+  // 강: 실제 폭 데이터에 비례한 번짐 줄 + 본줄 (둥근 끝·이음). 항행 가능한 강에는
+  // 점선 뱃길 표시를 얹어 육로(관도)와 물길을 한눈에 구분한다 (2026-12-29 Phase 2).
   for (const river of GEOGRAPHY.rivers) {
     riversGlow += line(river.points, "rgba(120,186,230,.34)", Math.max(5, river.widthMeters / 9));
     riversCore += line(river.points, "rgba(206,236,252,.86)", Math.max(1.5, river.widthMeters / 34));
+    if (river.navigable) boatWays += line(river.points, "rgba(186,232,255,.95)", 2.6, "1 7");
   }
   for (const range of GEOGRAPHY.mountainRanges)
     ranges += line(range.points, "rgba(226,208,178,.42)", 2.6, "0.5 6.5");
@@ -188,49 +190,70 @@ export function renderMap() {
   svgHtml += `<g filter="url(#mapInkWash)">${wash}</g>` +
     `<g stroke-linecap="round" stroke-linejoin="round">${roads}</g>` +
     `<g filter="url(#mapInkGlow)" stroke-linecap="round" stroke-linejoin="round">${riversGlow}</g>` +
-    `<g stroke-linecap="round" stroke-linejoin="round">${riversCore}${ranges}</g>`;
+    `<g stroke-linecap="round" stroke-linejoin="round">${riversCore}${ranges}</g>` +
+    `<g stroke-linecap="round" stroke-linejoin="round">${boatWays}</g>`;
   svg.innerHTML = svgHtml;
-  // 거점 노드 + 라벨 단계/겹침 회피
+  // 거점 노드 + 라벨 단계/겹침 회피 (2026-12-29 Phase 2 · Unit 6 개정)
+  // 1) 모든 노드의 아이콘(점 22px + 나루터 배지)과 퀘스트 표식을 먼저 점유 상자로 잡고,
+  // 2) 우선순위(현재 위치 → 선택 → 주이야기/의뢰 목적지 → 도시/마교/세외/접경/마을 → 문파 → 사파)
+  //    순으로 라벨 자리를 찾는다. 자리가 없으면 라벨을 숨기고(줌인하면 다시 보임),
+  //    z-index도 우선순위대로 줘서 다른 노드의 아이콘이 라벨 글자 위에 얹히지 않게 한다.
   const nodes = $("mapNodes");
-  const placed = []; // 라벨 박스 {x1,y1,x2,y2}
+  const qMarks = questHubMarks();
+  const KIND_RANK = { city: 0, magyo: 1, seoe: 2, border: 3, village: 4, sect: 5, sapa: 6 };
   const items = WORLD_LOCATIONS.map((loc) => {
     const c = mapCoordOf(loc), p = mapProject(c.x, c.y);
     const isCurrent = !S.wilderness && loc.id === S.locationId;
     const isSelected = loc.id === mapSelectedId;
-    const priority = isCurrent ? 0 : isSelected ? 1 : mapLabelTier(loc.kind) * 10 +
-      (loc.kind === "city" ? 0 : loc.kind === "sect" ? 1 : 2);
-    return { loc, px: p.px, py: p.py, isCurrent, isSelected, priority,
+    const qm = qMarks.get(loc.id) || [];
+    const storyMark = qm.some((m) => m.kind === "story");
+    const questMark = qm.filter((m) => m.kind !== "story");
+    const priority = isCurrent ? 0 : isSelected ? 1
+      : storyMark ? 2 : questMark.length ? 3 : 10 + (KIND_RANK[loc.kind] ?? 7);
+    return { loc, px: p.px, py: p.py, isCurrent, isSelected, qm, storyMark, questMark, priority,
+      port: portAtHub(loc.id) || null,
       wantLabel: mapLabelVisible(loc.kind, mapView.zoom, isCurrent, isSelected) };
-  }).sort((a, b) => a.priority - b.priority);
-  const offsets = [[0, 0], [0, -34], [34, -12], [-34, -12], [30, 14], [-30, 14], [0, 26], [44, 4], [-44, 4]];
-  for (const it of items) {
+  }).sort((a, b) => a.priority - b.priority || a.loc.id.localeCompare(b.loc.id));
+  const placed = []; // 점유 박스 {x1,y1,x2,y2}
+  const hits = (q) => placed.some((r) => q.x1 < r.x2 && q.x2 > r.x1 && q.y1 < r.y2 && q.y2 > r.y1);
+  const visible = items.filter((it) => !(it.px < -70 || it.px > W + 70 || it.py < -50 || it.py > H + 50));
+  for (const it of visible) { // 아이콘·목적지 표식은 라벨보다 먼저 자리를 차지한다
+    placed.push({ x1: it.px - 14, y1: it.py - 14, x2: it.px + 14, y2: it.py + 14 });
+    if (it.qm.length) placed.push({ x1: it.px + 4, y1: it.py - 28, x2: it.px + 36 + (it.questMark.length > 1 || (it.storyMark && it.questMark.length) ? 14 : 0), y2: it.py - 2 });
+    if (it.port) placed.push({ x1: it.px - 26, y1: it.py - 2, x2: it.px - 8, y2: it.py + 14 });
+  }
+  const LABEL_TOP = 14, LABEL_H = 20;
+  for (const it of visible) {
     it.labelOffset = null;
-    if (!it.wantLabel || it.px < -60 || it.px > W + 60 || it.py < -40 || it.py > H + 40) continue;
-    const lw = it.loc.name.length * 12 + 16, lh = 20;
+    if (!it.wantLabel) continue;
+    const lw = it.loc.name.length * 12.5 + 18, half = lw / 2;
+    const sideX = half + 16, sideX2 = half + 24;
+    const offsets = [[0, 0], [0, -30], [sideX, -6], [-sideX, -6], [0, 28],
+      [sideX, -28], [-sideX, -28], [sideX2, 16], [-sideX2, 16], [0, -52], [0, 46],
+      [sideX, -48], [-sideX, -48], [sideX2, 34], [-sideX2, 34], [0, -74], [0, 68]];
     for (const [ox, oy] of offsets) {
-      const cx = it.px + ox, cy = it.py + 22 + oy;
-      const boxR = { x1: cx - lw / 2, y1: cy - lh / 2, x2: cx + lw / 2, y2: cy + lh / 2 };
-      if (placed.some((q) => boxR.x1 < q.x2 && boxR.x2 > q.x1 && boxR.y1 < q.y2 && boxR.y2 > q.y1)) continue;
-      placed.push(boxR); it.labelOffset = [ox, oy]; break;
+      const cx = it.px + ox, cy = it.py + LABEL_TOP + oy;
+      const q = { x1: cx - half, y1: cy - LABEL_H / 2, x2: cx + half, y2: cy + LABEL_H / 2 };
+      if (hits(q)) continue;
+      placed.push(q); it.labelOffset = [ox, oy]; break;
     }
   }
   nodes.innerHTML = "";
-  const qMarks = questHubMarks();
-  for (const it of items) {
+  for (const it of visible) {
     const b = document.createElement("button");
     b.className = `mapNode ${effectiveFactionOf(it.loc)} ${it.loc.kind}` + // 접경은 장악 진영 색
       (it.isCurrent ? " current" : "") + (it.isSelected ? " selected" : "") +
       (it.labelOffset ? "" : " labelHidden");
     b.dataset.id = it.loc.id;
     b.style.left = it.px + "px"; b.style.top = it.py + "px";
-    b.style.display = (it.px < -70 || it.px > W + 70 || it.py < -50 || it.py > H + 50) ? "none" : "";
+    // 높은 우선순위 노드의 라벨이 낮은 우선순위 노드의 점 위에 그려지게
+    b.style.zIndex = String(it.isSelected ? 60 : it.isCurrent ? 65 : it.storyMark ? 55 :
+      it.qm.length ? 52 : 40 - Math.min(it.priority, 25));
     const [ox, oy] = it.labelOffset || [0, 0];
-    const qm = qMarks.get(it.loc.id) || [];
-    const storyMark = qm.some((m) => m.kind === "story");
-    const questMark = qm.filter((m) => m.kind !== "story");
     b.innerHTML = `<span class="dot">${HUB_ICON[it.loc.kind] || "●"}</span>` +
-      (storyMark ? `<span class="mapQuest" title="주이야기 1막 「청운패」 목적지">★</span>` : "") +
-      (questMark.length ? `<span class="mapQuest" title="${questMark.map((m) => `${m.title} (${m.giverName})`).join(", ")}">📜${questMark.length > 1 ? questMark.length : ""}</span>` : "") +
+      (it.storyMark ? `<span class="mapQuest" title="주이야기 1막 「청운패」 목적지">★</span>` : "") +
+      (it.questMark.length ? `<span class="mapQuest" style="left:${it.storyMark ? 30 : 14}px" title="${it.questMark.map((m) => `${m.title} (${m.giverName})`).join(", ")}">📜${it.questMark.length > 1 ? it.questMark.length : ""}</span>` : "") +
+      (it.port ? `<span class="mapPort" title="${it.port.name} — 뱃길 나루터">⛵</span>` : "") +
       `<span class="mapLabel" style="transform:translate(calc(-50% + ${ox}px), ${oy}px)">${it.loc.name}</span>`;
     let nodeDown = false;
     b.addEventListener("pointerdown", () => { nodeDown = true; });
@@ -314,6 +337,11 @@ export function selectMapLocation(id) { // 정보만 보여준다. 이동 버튼
     `도보 약 ${fmtHours(Math.round(dist * GAME_MIN_PER_METER.walk / 60))}, ` +
     `기마 약 ${fmtHours(Math.round(dist * GAME_MIN_PER_METER.horse / 60))} (게임 시간). ` +
     `그 방향으로 직접 걸어가면 닿는다. 역참에서 말을 빌리면 빠르다.`;
+  const port = portAtHub(id);
+  if (port) {
+    const riverName = (GEOGRAPHY.rivers.find((r) => r.id === port.riverId) || {}).name || "물길";
+    html += `<br>⛵ <b>나루터</b>: ${port.name} (${riverName} 물가) — 뱃사공에게 말을 걸면 장강·대운하·운하 뱃길로 다른 나루터까지 배를 타고 갈 수 있다.`;
+  }
   $("mapInfo").innerHTML = html;
   renderMap();
 }

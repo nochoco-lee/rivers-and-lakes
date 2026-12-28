@@ -123,13 +123,14 @@
      2026-12-29: 원(66px) 안에서 "운용 없음"·"무장 필요" 같은 두 줄 라벨이
      가장자리에 붙어 뭉개지던 문제 → 글자 폭에 맞춘 알약(캡슐)형으로 넓혔다. */
   #btnTech { right:18px; bottom:calc(252px + env(safe-area-inset-bottom));
-    width:auto; min-width:88px; height:54px; padding:0 13px; border-radius:27px;
-    z-index:13; font-size:12.5px; line-height:1.25;
-    white-space:pre-line; text-align:center; border-color:rgba(255,215,94,.9); }
+    width:auto; min-width:106px; height:56px; padding:0 16px; border-radius:28px;
+    z-index:13; font-size:12.5px; line-height:1.35; letter-spacing:0; word-break:keep-all;
+    white-space:pre-line; text-align:center; border-color:rgba(255,215,94,.9);
+    box-shadow:0 2px 8px rgba(0,0,0,.35); }
   @media (max-height:500px) {
     /* 가로 화면에서는 위로 쌓지 않고 무장 버튼 왼쪽 열에 둔다 (나침반 겹침 방지) */
     #btnTech { right:206px; bottom:calc(178px + env(safe-area-inset-bottom));
-      width:auto; min-width:76px; height:46px; padding:0 10px; border-radius:23px;
+      width:auto; min-width:92px; height:46px; padding:0 12px; border-radius:23px;
       font-size:11px; }
     #btnArmed { width:auto; min-width:88px; height:46px; padding:0 10px; border-radius:23px;
       font-size:11px; }
@@ -230,7 +231,11 @@
   .mapNode.magyo .dot { background:#e05a44; color:#fff; } .mapNode.seoe .dot { background:#6ad6a8; }
   .mapNode.city .dot { background:#e8c86a; } .mapNode.village .dot { background:#e8dcc0; }
   .mapNode .mapLabel { position:absolute; left:50%; top:22px; transform:translateX(-50%);
-    background:rgba(16,20,12,.72); border-radius:6px; padding:1px 6px; pointer-events:none; }
+    background:rgba(14,18,11,.88); border:1px solid rgba(245,234,210,.22); border-radius:6px;
+    padding:1px 6px; pointer-events:none;
+    text-shadow:0 1px 2px #000,0 0 5px rgba(0,0,0,.95); box-shadow:0 1px 3px rgba(0,0,0,.55); }
+  .mapNode .mapPort { position:absolute; left:-7px; top:14px; font-size:10.5px; line-height:1;
+    filter:drop-shadow(0 1px 2px rgba(0,0,0,.95)); pointer-events:none; }
   .mapNode.labelHidden .mapLabel { display:none; }
   .mapNode.current .dot { box-shadow:0 0 0 4px rgba(255,215,94,.9),0 0 14px 4px rgba(255,215,94,.55); }
   .mapNode.current .mapLabel { color:#ffd75e; }
@@ -285,7 +290,7 @@
     .chip { padding:3px 7px; font-size:11.5px; }
   }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612290220"></script>
+<script src="src/game/vendor/three.min.js?v=202612290230"></script>
 <!-- hex 색을 sRGB로 해석해 출력 단계의 sRGB 인코딩과 짝을 맞춘다 (모듈보다 먼저 실행) -->
 <script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
 </head>
@@ -366,7 +371,7 @@
       <button class="mapCtlBtn wide" id="mapFitBtn">전체</button>
       <button class="mapCtlBtn wide" id="mapMeBtn">내 위치</button>
     </div>
-    <div id="mapLegend"><span style="color:#e8c86a">●</span> 도시 <span style="color:#7ab5d6">●</span> 문파 <span style="color:#c07ac0">●</span> 사파 <span style="color:#e05a44">●</span> 마교 <span style="color:#6ad6a8">●</span> 세외<br><span style="color:#ffd75e">▼</span> 현재 위치</div>
+    <div id="mapLegend"><span style="color:#e8c86a">●</span> 도시 <span style="color:#7ab5d6">●</span> 문파 <span style="color:#c07ac0">●</span> 사파 <span style="color:#e05a44">●</span> 마교 <span style="color:#6ad6a8">●</span> 세외<br><span style="color:#bfe6ff">•••</span> 뱃길(항행 강) <span>⛵</span> 나루터 · <span style="color:#ffd75e">▼</span> 현재 위치</div>
   </div>
   <div id="mapInfo"></div>
   <div id="mapBtns">
@@ -412,6 +417,6 @@
 눌러 무장</button>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612290220"></script>
+<script type="module" src="src/game/main.js?v=202612290230"></script>
 </body>
 </html>
