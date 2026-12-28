@@ -3,6 +3,7 @@
 // 규약: Y-up, 1 unit = 1m, 바닥 중앙 피벗(0,0,0), 전방 +Z(게임 내 회전으로 맞춤).
 // 모델 정의는 tools/models/, 지오메트리 도구는 src/game/geom.js·roof.js (게임과 공용).
 // 사용법: node tools/build-assets.mjs  (manifest.json의 에셋 version도 올릴 것)
+import { setLowDetail } from "../src/game/geom.js";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +31,7 @@ const ASSETS = [
   ["bamboo_far.gltf", () => buildBamboo(true), NATURE_MATERIALS, { shade: 3 }],
   ["lantern.gltf", buildLantern, { vertex: {}, lamp: { emissive: 0x7a1c0c } }, { shade: 2 }],
   ["character.gltf", buildCharacter, CHARACTER_MATERIALS, { shade: 1.6 }],
+  ["character_far.gltf", () => { setLowDetail(true); const n = buildCharacter(); setLowDetail(false); return n; }, CHARACTER_MATERIALS, { shade: 1.6 }],
   ["horse.gltf", buildHorse, { vertex: {} }, { shade: 1.6 }],
   ["table.gltf", buildTable, { vertex: {} }, { shade: 0.8 }],
   ["chest.gltf", buildChest, { vertex: {} }, { shade: 0.8 }],
