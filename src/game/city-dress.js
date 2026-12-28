@@ -94,8 +94,8 @@ export function cityDressPlan(layout, hubId) {
   const id = String(hubId || "");
   // 강남·수향 도시는 버드나무/대나무/화분 위주, 북방 도시는 깃발·등롱 위주
   const jiangnan = /hangzhou|suzhou|yangzhou|nanjing|wuhan|chongqing|chengdu/.test(id);
-  const caps = { tree: 50, bamboo: jiangnan ? 20 : 0, lantern: 20, pennant: 64,
-    planter: 70, shrub: 92, blossom: 170, barrel: 34 };
+  const caps = { tree: 56, bamboo: jiangnan ? 20 : 0, lantern: 24, pennant: 66,
+    planter: 82, shrub: 108, blossom: 200, barrel: 36 };
   const used = { tree: 0, bamboo: 0, lantern: 0, pennant: 0, planter: 0, shrub: 0, blossom: 0, barrel: 0 };
   // 대로변 리듬 열에서 먼저 쓰는 몫 (나머지는 뒤편 잔디 정원 클러스터용)
   const rowCap = { tree: 26, bamboo: 0, lantern: 20, pennant: 54, planter: 34, shrub: 30, blossom: 64, barrel: 0 };
@@ -237,7 +237,37 @@ export function cityDressPlan(layout, hubId) {
     }
   }
 
-  // 2) 대로 뒤편 잔디·빈 터 정원 클러스터: 가장자리에서 7~32m 안쪽에 16~21m 간격
+  // 2) travelPoint 진입로(첫 화면) 밀도 보강: 안쪽 잔디 띠(가장자리+5~10m)에
+  //    짧은 간격으로 화단·관목·석화분·등롱·깃발을 엇갈리게 놓는다.
+  for (const r of roads) {
+    if (rectDist(r, tp.x, tp.z) > 26) continue;
+    const alongX = r.w >= r.d;
+    const len = alongX ? r.w : r.d, wid = alongX ? r.d : r.w;
+    if (wid >= 26) continue;
+    for (const side of [-1, 1]) {
+      for (const extra of [5.4, 8.6]) {
+        let t = -len / 2 + 2.5, k = 0;
+        while (t < len / 2 - 2.5) {
+          const off = wid / 2 + extra + rng() * 1.2;
+          const x = alongX ? r.x + t : r.x + side * off;
+          const z = alongX ? r.z + side * off : r.z + t;
+          if (Math.hypot(x - tp.x, z - tp.z) < 32) {
+            const kp = (k + (side > 0 ? 1 : 0)) % 6, outer = extra > 6.5;
+            if (!outer && kp === 0) placePlanter(x, z, alongX ? 0 : Math.PI / 2);
+            else if (!outer && kp === 3) put("lantern", x, z, { color: 0xc23a2a });
+            else if (!outer && kp === 4) put("pennant", x, z, { rot: pick(4) * Math.PI / 2, variant: pick(4) });
+            else if (kp === 1 || kp === 2) blossomPatch(x, z, 4);
+            else if (kp === 5 || outer) put("shrub", x, z, { variant: pick(3), scale: 0.95 + rng() * 0.4, rot: rng() * 6.28 });
+            else blossomPatch(x, z, 3);
+          }
+          k++;
+          t += 7.2 + rng() * 2.0;
+        }
+      }
+    }
+  }
+
+  // 3) 대로 뒤편 잔디·빈 터 정원 클러스터: 가장자리에서 7~32m 안쪽에 16~21m 간격
   const gardenCluster = (x, z) => {
     const roll = rng();
     let kind = null;

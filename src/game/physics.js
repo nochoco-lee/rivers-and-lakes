@@ -1,6 +1,6 @@
 // physics.js — 충돌체/플랫폼/지면 판정
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612290210";
+import { S } from "./state.js?v=202612290220";
 
 // ---------- 충돌/지면 ----------
 // colliders: 벽 등 XZ AABB (top 아래에 있을 때만 막음)
