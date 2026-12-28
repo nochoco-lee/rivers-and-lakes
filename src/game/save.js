@@ -3,31 +3,31 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612290280";
-import { itemDefs, sanitizeInventory, sanitizeShopState } from "./economy.js?v=202612290280";
-import { martialArtDefs, npcPersistRecord, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612290280";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612290280";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612290280";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612290280";
-import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612290280";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612290280";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612290280";
-import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612290280";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612290280";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612290280";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612290280";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612290280";
-import { sanitizeStoryState, storyState } from "./story.js?v=202612290280";
-import { sanitizeLootDrops } from "./loot.js?v=202612290280";
-import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612290280";
-import { sanitizePlayerSect } from "./player-sect.js?v=202612290280";
-import { frontline, sanitizeFrontline } from "./frontline.js?v=202612290280";
-import { sanitizeInnRoom } from "./meditation.js?v=202612290280";
-import { hunting, sanitizeHunting } from "./wildlife.js?v=202612290280";
-import { infoNetworkState, sanitizeInfoNetwork } from "./info-network.js?v=202612290280";
-import { sanitizeLevies } from "./levy.js?v=202612290280";
-import { sanitizeOrgVaults } from "./org-vault.js?v=202612290280";
-import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js?v=202612290280";
+import { S } from "./state.js?v=202612290020";
+import { itemDefs, sanitizeInventory, sanitizeShopState } from "./economy.js?v=202612290020";
+import { martialArtDefs, npcPersistRecord, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612290020";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612290020";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612290020";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612290020";
+import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612290020";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612290020";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612290020";
+import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612290020";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612290020";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612290020";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612290020";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612290020";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612290020";
+import { sanitizeLootDrops } from "./loot.js?v=202612290020";
+import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612290020";
+import { sanitizePlayerSect } from "./player-sect.js?v=202612290020";
+import { frontline, sanitizeFrontline } from "./frontline.js?v=202612290020";
+import { sanitizeInnRoom } from "./meditation.js?v=202612290020";
+import { hunting, sanitizeHunting } from "./wildlife.js?v=202612290020";
+import { infoNetworkState, sanitizeInfoNetwork } from "./info-network.js?v=202612290020";
+import { sanitizeLevies } from "./levy.js?v=202612290020";
+import { sanitizeOrgVaults } from "./org-vault.js?v=202612290020";
+import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js?v=202612290020";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브

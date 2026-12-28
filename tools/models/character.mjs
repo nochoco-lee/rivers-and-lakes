@@ -168,10 +168,22 @@ const faceZ = (x, y, pad = 0.002) => {
   return rf * Math.sqrt(Math.max(0, 1 - Math.min(1, x / rx) ** 2)) + pad;
 };
 
+// 피부 음영(정점 색): 볼 홍조, 눈두덩·콧방울 옆·턱 밑 그늘
+function skinShade(p) {
+  const [x, y, z] = p, ax = Math.abs(x);
+  const near = (cx, cy, rx, ry) => z > 0 ? Math.max(0, 1 - Math.hypot((ax - cx) / rx, (y - cy) / ry)) : 0;
+  const cheek = near(0.082, 1.668, 0.05, 0.035), socket = near(0.05, 1.722, 0.052, 0.028),
+    side = near(0.022, 1.685, 0.02, 0.035), jaw = Math.max(0, Math.min(1, (1.6 - y) / 0.04));
+  const dim = 1 - socket * 0.12 - side * 0.1 - jaw * 0.12;
+  const c = [255 * dim, 255 * dim * (1 - cheek * 0.17), 255 * dim * (1 - cheek * 0.18)].map(Math.round);
+  return (c[0] << 16) | (c[1] << 8) | c[2];
+}
+
 function buildHeadBase() {
   const skin = new Part();
-  skin.grid(HEAD.map(([y]) => Array.from({ length: 20 }, (_, i) => headPoint((i / 20) * TAU, y))), W,
-    { closed: true });
+  const ys = Array.from({ length: 17 }, (_, j) => HEAD[0][0] + (HEAD[HEAD.length - 1][0] - HEAD[0][0]) * (j / 16));
+  skin.grid(ys.map((y) => Array.from({ length: 28 }, (_, i) => headPoint((i / 28) * TAU, y))),
+    (j, i, p) => skinShade(p), { closed: true });
   skin.tube([[0, 1.47, -0.004], [0, 1.54, 0], [0, 1.61, 0.008]], [0.062, 0.052, 0.056], W, { seg: 10 });
   // 코
   const top = [0, 1.722, faceZ(0, 1.722, 0)], tip = [0, 1.678, faceZ(0, 1.678, 0.028)],
@@ -181,18 +193,42 @@ function buildHeadBase() {
     skin.tri(top, wing, tip, W); skin.tri(wing, base, tip, W);
     skin.blob([s * 0.141, 1.705, -0.008], 0.018, 0.036, 0.026, 0xf4e4e0, 8, 5); // 귀
   }
+  return { skin };
+}
+
+// 얼굴 생김새 4종. 게임은 그중 하나만 남긴다
+const FACES = {
+  face: { brow: 0x241a14, browW: 0.0105, browY: [1.743, 1.754, 1.75], eye: 0.0085, lip: [0x96483f, 0xb4685c] },
+  face_f: { brow: 0x3a2a20, browW: 0.006, browY: [1.744, 1.759, 1.751], eye: 0.0096, lip: [0xb03a40, 0xd05a58], lash: true },
+  face_stern: { brow: 0x1a120c, browW: 0.0125, browY: [1.734, 1.75, 1.762], eye: 0.0065, lip: [0x84403a, 0xa45e54], frown: 0.005 },
+  face_old: { brow: 0x8a8378, browW: 0.009, browY: [1.745, 1.752, 1.741], eye: 0.0052, lip: [0x8a5a50, 0xa87268], lines: true, frown: 0.003 },
+};
+function buildFace(o) {
   const face = new Part();
   const stroke = (pts, width, color, pad) => ribbon(face, pts, width, color, pad,
     (x, y, p) => faceZ(Math.abs(x), y, p));
   for (const s of [-1, 1]) {
-    const x = s * 0.05;
-    face.blob([x, 1.713, faceZ(0.05, 1.713, -0.001)], 0.0155, 0.0105, 0.005, DARK, 10, 6);
-    face.blob([x + s * 0.004, 1.717, faceZ(0.05, 1.717, 0.005)], 0.003, 0.003, 0.002, W, 5, 3);
-    stroke([[s * 0.026, 1.721], [s * 0.052, 1.729], [s * 0.082, 1.723]], 0.006, DARK, 0.004);
-    stroke([[s * 0.022, 1.744], [s * 0.052, 1.756], [s * 0.09, 1.752]], 0.0095, 0x2a201a, 0.004);
+    const x = s * 0.05, h = o.eye * 1.1;
+    face.blob([x, 1.713, faceZ(0.05, 1.713, -0.002)], 0.0195, h, 0.005, 0xf2ece4, 10, 6); // 흰자
+    face.blob([x - s * 0.001, 1.7125, faceZ(0.05, 1.713, 0.0022)], o.eye, o.eye, 0.0025, 0x3a2416, 10, 6); // 홍채
+    face.blob([x - s * 0.001, 1.7125, faceZ(0.05, 1.713, 0.0042)], o.eye * 0.5, o.eye * 0.55, 0.0012, DARK, 8, 5);
+    face.blob([x + s * 0.003, 1.7125 + o.eye * 0.4, faceZ(0.05, 1.716, 0.0058)], 0.0022, 0.0022, 0.001, W, 5, 3);
+    stroke([[s * 0.029, 1.713 + h * 0.35], [s * 0.05, 1.713 + h * 1.05], [s * 0.071, 1.713 + h * 0.45],
+      ...(o.lash ? [[s * 0.08, 1.713 + h * 0.75]] : [])], o.lash ? 0.0062 : 0.0048, 0x1c120c, 0.0065); // 윗눈꺼풀
+    const [b0, b1, b2] = o.browY;
+    stroke([[s * 0.02, b0], [s * 0.04, (b0 + b1) / 2 + 0.002], [s * 0.062, b1]], o.browW, o.brow, 0.004);
+    stroke([[s * 0.06, b1], [s * 0.078, (b1 + b2) / 2 + 0.001], [s * 0.094, b2 - 0.003]], o.browW * 0.62, o.brow, 0.004);
+    if (o.lines) { // 눈가·팔자 주름
+      stroke([[s * 0.078, 1.712], [s * 0.098, 1.706]], 0.0028, 0xa8705a, 0.002);
+      stroke([[s * 0.028, 1.672], [s * 0.042, 1.648], [s * 0.046, 1.627]], 0.0034, 0xa8705a, 0.002);
+    }
   }
-  stroke([[-0.028, 1.632], [0, 1.628], [0.028, 1.632]], 0.009, 0xa8584e, 0.003);
-  return { skin, face };
+  if (o.lines) for (const y of [1.776, 1.793])
+    stroke([[-0.05, y], [0, y + 0.004], [0.05, y]], 0.0028, 0xa8705a, 0.002);
+  const f = o.frown || 0;
+  stroke([[-0.029, 1.632 - f], [-0.01, 1.6375], [0, 1.635], [0.01, 1.6375], [0.029, 1.632 - f]], 0.0068, o.lip[0], 0.003);
+  stroke([[-0.021, 1.627 - f], [0, 1.6235], [0.021, 1.627 - f]], 0.0085, o.lip[1], 0.0028);
+  return face;
 }
 
 // 머리를 덮는 껍질. line = [[|각도(도)|, 헤어라인 y], ...]
@@ -458,7 +494,7 @@ export function buildCharacter() {
   const { torso, collar, inner } = buildTorso();
   const { belt, jade } = buildBelt();
   const skirt = buildSkirt();
-  const { skin, face } = buildHeadBase();
+  const { skin } = buildHeadBase();
   const hair = buildHair(), beards = buildBeards(), hats = buildHats(), out = buildOutfits(), props = buildProps();
   const leg = buildLeg();
   const flat = { noShadow: true };
@@ -506,7 +542,7 @@ export function buildCharacter() {
       node("book_box", out.book),
       node("head", null, { children: [
         node("skin", skin, { material: "skin" }),
-        node("face", face, flat),
+        ...Object.entries(FACES).map(([name, o]) => node(name, buildFace(o), flat)),
         node("hair_sangtu", hair.sangtu, { material: "hair", children: [node("sangtu_pin", hair.sangtuPin, flat)] }),
         node("hair_bun", hair.bun, { material: "hair", children: [node("bun_pin", hair.bunPin, flat)] }),
         node("hair_long", hair.long, { material: "hair", children: [node("hair_tie", hair.tie, flat)] }),

@@ -10,7 +10,7 @@
   },
   "character": {
    "path": "models/character.gltf",
-   "version": 6
+   "version": 7
   },
   "chest": {
    "path": "models/chest.gltf",
