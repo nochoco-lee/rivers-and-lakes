@@ -107,7 +107,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `geom.js`·`roof.js` 순수 지오메트리(THREE 없음). 에셋 빌더 `tools/models/`와 런타임이 공용
   - `scene.js` 렌더러·씬·카메라·조명·도형 헬퍼 / `assets.js` 매니페스트·glTF 로더·폴백
   - `water.js` 물 재질·파동 노멀맵·수면 UV·거품·수면 갱신 / `landforms.js` 절차 산·설선·산록 지형
-  - `wind.js` 공용 바람 유니폼·정점 스웨이 재질 / `textures.js` 절차 텍스처·젖은 표면·절차 노멀맵
+  - `wind.js` 공용 바람 유니폼·정점 스웨이 재질 / `textures.js` 절차 텍스처·젖은 표면·눈 덮임·절차 노멀맵
   - `scene.js` 등롱 글로우는 단일 `Points` 배치(`lanternGlow`)와 렌더 통계(`updateRenderStats`)를 쓴다.
     작은 원거리 소품 그림자 LOD는 `hub-chunk.js`의 `LOD_SHADOW_DIST`가 담당한다.
   - `scene.js` 하늘 셰이더는 `skyUniforms`의 `moonDir`·`moonPhase`로 달 궤도·위상을

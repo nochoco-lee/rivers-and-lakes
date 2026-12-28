@@ -844,6 +844,24 @@ check("접지 그림자: 정적 소품·동적 캐릭터 인스턴싱 블롭과 
   console.log(`    blobs=${n}/${st.max} static=${st.staticTotal} dynamic=${n - st.staticCount}`);
 });
 
+check("눈 덮임 표면: 눈·설원 재질 밝아짐·광택 둔화·해제 복원", () => {
+  const tm = texturesMod.texturedMat("roof", 0x334455, 2.5, 2.5);
+  const lum = (hex) => ((hex >> 16) & 255) * 0.299 + ((hex >> 8) & 255) * 0.587 + (hex & 255) * 0.114;
+  texturesMod.updateSurfaceMaterials({ wet: 0, snow: 0 });
+  const baseColor = tm.color.getHex(), baseShine = tm.shininess;
+  texturesMod.updateSurfaceMaterials({ wet: 0, snow: 1 });
+  assert.equal(texturesMod.surfaceState().snow, 1, "눈 상태 기록");
+  assert.ok(lum(tm.color.getHex()) > lum(baseColor) + 25,
+    `눈 덮임 밝아짐 ${baseColor.toString(16)}->${tm.color.getHex().toString(16)}`);
+  const snowColorHex = tm.color.getHex(), snowShine = tm.shininess;
+  assert.ok(tm.shininess < baseShine, `눈 덮임 광택 둔화 ${baseShine}->${tm.shininess}`);
+  texturesMod.updateSurfaceMaterials({ wet: 0, snow: 0 });
+  assert.equal(tm.color.getHex(), baseColor, "눈 해제 색 복원");
+  assert.equal(tm.shininess, baseShine, "눈 해제 광택 복원");
+  console.log(`    snow roof lum=${lum(baseColor).toFixed(1)}->${lum(snowColorHex).toFixed(1)} ` +
+    `shine=${baseShine}->${snowShine}`);
+});
+
 check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절차 산 설선/산록·구름 유니폼", () => {
   const wm = waterMod.waterMat(0x3e6a8a);
   const scale0 = wm.normalScale.x;

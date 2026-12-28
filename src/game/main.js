@@ -182,7 +182,8 @@ export function syncMeshes(dt = 1 / 60) {
   updateWind(dt, wk === "storm" ? 1.65 : wk === "dust" ? 1.5 : wx.precip === "rain" ? 1.25 : 1);
   const wet = wx.precip === "rain" ? Math.min(1, wx.precipRate || 0)
     : wx.precip === "snow" ? Math.min(0.5, (wx.precipRate || 0) * 0.5) : 0;
-  updateSurfaceMaterials({ wet, night: nightFactor });
+  const snow = wx.precip === "snow" ? Math.min(1, wx.precipRate || 0) : 0;
+  updateSurfaceMaterials({ wet, snow, night: nightFactor });
   updateGlowMaterials(nightFactor);
   updateLanterns(p.pos, Math.min(1.35, nightFactor * wx.lanternFactor), S.tick);
   // 안개 날씨에는 땅안개 스프라이트도 짙어진다 (scene.js 미수정, 입력만 조정)
