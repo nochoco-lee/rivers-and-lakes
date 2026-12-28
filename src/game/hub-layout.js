@@ -1,22 +1,22 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612290830";
-import { M, S } from "./state.js?v=202612290830";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612290830";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612290830";
-import { mountainPeak } from "./landforms.js?v=202612290830";
-import { AssetManager } from "./assets.js?v=202612290830";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612290830";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290830";
-import { buildInnVillage } from "./hub.js?v=202612290830";
-import { assignSchedules } from "./schedule.js?v=202612290830";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612290830";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612290830";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612290830";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290830";
-import { batchStaticGroups } from "./static-batch.js?v=202612290830";
-import { windMat } from "./wind.js?v=202612290830";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612290830";
+import { hubLayoutOf } from "./data.js?v=202612290845";
+import { M, S } from "./state.js?v=202612290845";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612290845";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612290845";
+import { mountainPeak } from "./landforms.js?v=202612290845";
+import { AssetManager } from "./assets.js?v=202612290845";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612290845";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290845";
+import { buildInnVillage } from "./hub.js?v=202612290845";
+import { assignSchedules } from "./schedule.js?v=202612290845";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612290845";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612290845";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612290845";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290845";
+import { batchStaticGroups } from "./static-batch.js?v=202612290845";
+import { windMat } from "./wind.js?v=202612290845";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612290845";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -102,7 +102,10 @@ export function buildLayoutElement(el, loc) {
         const sign = label(el.sign, "#ffd75e");
         sign.position.set(el.x, baseY + h - 0.1, el.z + d / 2 + 0.6);
         sign.scale.set(3.2, 0.8, 1); tagOccluder(sign, "never");
-        M.chunkGroup.add(sign);
+        const signG = new THREE.Group(); signG.userData.buildingSign = true;
+        signG.add(sign); M.chunkGroup.add(signG);
+        (M.buildingSigns ||= []).push({ minX: el.x - w / 2, maxX: el.x + w / 2,
+          minZ: el.z - d / 2, maxZ: el.z + d / 2, topY: baseY + 2.6, group: signG });
       }
       const holder = new THREE.Group(); holder.position.set(el.x, baseY, el.z);
       holder.userData.occluderGroup = true; M.chunkGroup.add(holder);
@@ -142,7 +145,10 @@ export function buildLayoutElement(el, loc) {
         const dsign = label(el.sign, "#ff9a8a");
         dsign.position.set(el.x - w / 2 - 0.4, baseY + h - 0.3, el.z);
         dsign.scale.set(3.0, 0.75, 1); tagOccluder(dsign, "never");
-        M.chunkGroup.add(dsign);
+        const signG = new THREE.Group(); signG.userData.buildingSign = true;
+        signG.add(dsign); M.chunkGroup.add(signG);
+        (M.buildingSigns ||= []).push({ minX: el.x - w / 2, maxX: el.x + w / 2,
+          minZ: el.z - d / 2, maxZ: el.z + d / 2, topY: baseY + 2.6, group: signG });
       }
       tagOccluderMesh(box(2.2, 0.9, 1.1, 0x4a6a4a, el.x, baseY + 0.45, el.z),
         "interior"); // 노름판은 실내 가구
@@ -585,7 +591,7 @@ export function scatterGroundDetail(layout) {
   return { tufts: tufts.length, leaves: leaves.length, puddles: puddles.length };
 }
 export function buildHubFromLayout(loc, layout) {
-  S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
+  S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; M.buildingSigns = [];
   S.openBuildings = []; S.collectibles = []; S.closedHalls = [];
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
@@ -768,7 +774,7 @@ function finalizeHubScene() {
   updateBuildingAO();
 }
 export function buildLocationScene(loc) {
-  S.openBuildings = []; S.collectibles = [];
+  S.openBuildings = []; S.collectibles = []; M.buildingSigns = [];
   clearStaticContactShadows();
   clearBuildingAO();
   const layout = hubLayoutOf(loc.id); // 데이터 기반 거점 (data/hub-layouts.json)

@@ -1,13 +1,13 @@
 // hub.js — 객잔 마을 거점 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612290830";
-import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612290830";
-import { texturedMat } from "./textures.js?v=202612290830";
-import { AssetManager } from "./assets.js?v=202612290830";
-import { addCollider, addPlatform } from "./physics.js?v=202612290830";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290830";
-import { assignSchedules } from "./schedule.js?v=202612290830";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290830";
+import { M, S } from "./state.js?v=202612290845";
+import { box, cyl, label, mat, registerLantern, addInnPlaque } from "./scene.js?v=202612290845";
+import { texturedMat } from "./textures.js?v=202612290845";
+import { AssetManager } from "./assets.js?v=202612290845";
+import { addCollider, addPlatform } from "./physics.js?v=202612290845";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290845";
+import { assignSchedules } from "./schedule.js?v=202612290845";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290845";
 
 // ---------- 거점 청크: 객잔 마을 (기존 씬, 시작 거점) ----------
 export function buildInnVillage() {
@@ -49,7 +49,13 @@ export function buildInnVillage() {
     registerLantern(innerLamp, 0xffb060, 1.5, 15);
   }
   const sign = label("객잔 客棧", "#ffd75e"); sign.position.set(0, 3.1, -2.4);
-  sign.scale.set(3.2, 0.8, 1); tagOccluder(sign, "never"); M.chunkGroup.add(sign);
+  sign.scale.set(3.2, 0.8, 1); tagOccluder(sign, "never");
+  {
+    const signG = new THREE.Group(); signG.userData.buildingSign = true;
+    signG.add(sign); M.chunkGroup.add(signG);
+    (M.buildingSigns ||= []).push({ minX: -7.2, maxX: 7.2, minZ: -13.2, maxZ: -2.8,
+      topY: 2.6, group: signG });
+  }
   { // 에셋은 중심 (0,-8)에 배치. 로드되면 폴백을 숨기고 지붕 가림은 광선 판정에 맡긴다.
     const holder = new THREE.Group(); holder.position.set(0, 0, -8); holder.userData.occluderGroup = true; M.chunkGroup.add(holder);
     AssetManager.place("inn", holder, { onLoad() {
@@ -128,7 +134,12 @@ export function buildInnVillage() {
     addPlatform(18, 7, 6.8, 6.8, 3.3);
     const dsign = label("도박장 賭博場", "#ff9a8a"); dsign.position.set(14.6, 2.7, 7);
     dsign.scale.set(3.0, 0.75, 1); tagOccluder(dsign, "never");
-    M.chunkGroup.add(dsign);
+    {
+      const signG = new THREE.Group(); signG.userData.buildingSign = true;
+      signG.add(dsign); M.chunkGroup.add(signG);
+      (M.buildingSigns ||= []).push({ minX: 14.8, maxX: 21.2, minZ: 3.8, maxZ: 10.2,
+        topY: 2.6, group: signG });
+    }
     for (const [lx, lz] of [[14.2, 3.2], [14.2, 10.8], [13, -2]]) { // 붉은 등롱
       tagOccluderMesh(cyl(0.05, 0.05, 2.6, WOOD, lx, 1.3, lz), "never");
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), mat(0xc23a2a));

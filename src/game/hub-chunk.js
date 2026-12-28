@@ -1,24 +1,24 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612290830";
-import { M, S } from "./state.js?v=202612290830";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612290830";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612290830";
-import { makeNpc } from "./characters.js?v=202612290830";
-import { buildLocationScene } from "./hub-layout.js?v=202612290830";
-import { locationById } from "./map.js?v=202612290830";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612290830";
-import { updateHud } from "./ui.js?v=202612290830";
-import { makeTraceMarker } from "./systems.js?v=202612290830";
-import { spawnQuestEntities } from "./quests.js?v=202612290830";
-import { resetSectAlert } from "./hostility.js?v=202612290830";
-import { spawnMagyoNpcs } from "./magyo.js?v=202612290830";
-import { ensureAllNpcMartialGrowth, npcPersistRecord, spawnDesignatedTeacherNpcs } from "./martial.js?v=202612290830";
-import { spawnPortBoatman } from "./river.js?v=202612290830";
-import { spawnStoryNpcs } from "./story.js?v=202612290830";
-import { spawnLootDrops } from "./loot.js?v=202612290830";
-import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612290830";
-import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, occluderKind } from "./occluder.js?v=202612290830";
+import { hubLayoutOf } from "./data.js?v=202612290845";
+import { M, S } from "./state.js?v=202612290845";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612290845";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612290845";
+import { makeNpc } from "./characters.js?v=202612290845";
+import { buildLocationScene } from "./hub-layout.js?v=202612290845";
+import { locationById } from "./map.js?v=202612290845";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612290845";
+import { updateHud } from "./ui.js?v=202612290845";
+import { makeTraceMarker } from "./systems.js?v=202612290845";
+import { spawnQuestEntities } from "./quests.js?v=202612290845";
+import { resetSectAlert } from "./hostility.js?v=202612290845";
+import { spawnMagyoNpcs } from "./magyo.js?v=202612290845";
+import { ensureAllNpcMartialGrowth, npcPersistRecord, spawnDesignatedTeacherNpcs } from "./martial.js?v=202612290845";
+import { spawnPortBoatman } from "./river.js?v=202612290845";
+import { spawnStoryNpcs } from "./story.js?v=202612290845";
+import { spawnLootDrops } from "./loot.js?v=202612290845";
+import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612290845";
+import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, occluderKind } from "./occluder.js?v=202612290845";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -119,10 +119,13 @@ export function updateOccluders(target) {
   restoreOccluders();
   const p = S.player;
   // 실내에서는 광선이 닿지 않아도 지붕 자체를 반투명하게 한다
-  const inInn = S.locationId === "inn_village" &&
-    p.pos.x > -7.5 && p.pos.x < 7.5 && p.pos.z > -13.5 && p.pos.z < -2.5 && p.pos.y < 2.4;
-  const inDen = S.locationId === "inn_village" &&
-    p.pos.x > 14.5 && p.pos.x < 21.5 && p.pos.z > 3.5 && p.pos.z < 10.5 && p.pos.y < 2.4;
+  // (객잔 마을은 2.8배 확대 레이아웃 좌표 + 구 1배 폴백 좌표 둘 다 인정한다)
+  const inBox = (x0, x1, z0, z1) =>
+    p.pos.x > x0 && p.pos.x < x1 && p.pos.z > z0 && p.pos.z < z1;
+  const inInn = S.locationId === "inn_village" && p.pos.y < 2.4 &&
+    (inBox(-19.6, 19.6, -36.4, -8.4) || inBox(-7.5, 7.5, -13.5, -2.5));
+  const inDen = S.locationId === "inn_village" && p.pos.y < 2.4 &&
+    (inBox(42, 58.8, 11.2, 28) || inBox(14.5, 21.5, 3.5, 10.5));
   if (inInn) for (const m of M.innRoof) ghostOccluder(m);
   if (inDen) for (const m of M.denRoof) ghostOccluder(m);
   // 열린 건물 실내: 지붕을 반투명하게 (이름 붙은 건물 공통, 객잔과 같은 방식)
@@ -130,6 +133,14 @@ export function updateOccluders(target) {
     if (p.pos.x > b.minX && p.pos.x < b.maxX && p.pos.z > b.minZ && p.pos.z < b.maxZ &&
         p.pos.y < b.baseY + 2.6)
       for (const m of b.roofMeshes) ghostOccluder(m);
+  }
+  // 실내에 들어가면 그 건물의 외부 간판·이름표·문 앞 등롱을 숨긴다.
+  // (밖으로 나오면 다시 보인다 — NPC 이름표는 그룹 밖이라 영향 없다)
+  for (const s of M.buildingSigns || []) {
+    if (!s.group) continue;
+    const inside = p.pos.x > s.minX && p.pos.x < s.maxX &&
+      p.pos.z > s.minZ && p.pos.z < s.maxZ && p.pos.y < s.topY;
+    if (s.group.visible === inside) s.group.visible = !inside;
   }
   // 카메라와 플레이어 사이를 막는 벽·지붕·나무 등은 반투명하게 (모든 거점 공통)
   // 한 줄 광선만으로는 처마·벽 모서리가 몸을 가려도 놓친다. 머리/가슴/발과
@@ -193,6 +204,7 @@ export function collectLodGroups() {
     let n = child, isPerson = false;
     if (child.userData && child.userData.person) isPerson = true;
     if (isPerson) continue; // NPC 메시는 sim.js가 거리로 켜고 끈다
+    if (child.userData && child.userData.buildingSign) continue; // 간판 그룹은 실내 판정이 껐다 켠다
     const labels = [];
     child.traverse((o) => { if (o.isSprite) labels.push(o); });
     // 그룹 원점이 실제 위치와 다른 경우(월드 좌표로 지은 본체 등)가 있어
