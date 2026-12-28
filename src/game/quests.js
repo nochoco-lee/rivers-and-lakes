@@ -4,22 +4,22 @@
 // src/core/quests.ts(generateQuestOffers 등)와 같은 알고리즘의 미러다.
 // 수락한 인스턴스는 정의 스냅샷을 들고 있어 거점을 떠나도(야외·장거리)
 // 단계가 유지된다. 기존 객잔 의뢰 2종은 actions.js에 그대로 있다.
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612290755";
-import { M, S, checkTitleChange } from "./state.js?v=202612290755";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612290755";
-import { addLedger } from "./systems.js?v=202612290755";
-import { toast } from "./ui.js?v=202612290755";
-import { makeNpc } from "./characters.js?v=202612290755";
-import { grantItem, itemDefById } from "./economy.js?v=202612290755";
-import { questGiverAvailable } from "./schedule.js?v=202612290755";
-import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612290755";
-import { playerSectQuestText } from "./player-sect.js?v=202612290755";
-import { box, label } from "./scene.js?v=202612290755";
-import { playSfx } from "./audio.js?v=202612290755";
-import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612290755";
-import { orgQuestHubId, refundOrgQuestRewardFor, reserveOrgQuestRewardFor, settleOrgQuestRewardFor } from "./org-vault.js?v=202612290755";
-import { tagOccluder } from "./occluder.js?v=202612290755";
-import { accessibleFlatSpotNear } from "./physics.js?v=202612290755";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, questTemplates } from "./data.js?v=202612290810";
+import { M, S, checkTitleChange } from "./state.js?v=202612290810";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612290810";
+import { addLedger } from "./systems.js?v=202612290810";
+import { toast } from "./ui.js?v=202612290810";
+import { makeNpc } from "./characters.js?v=202612290810";
+import { grantItem, itemDefById } from "./economy.js?v=202612290810";
+import { questGiverAvailable } from "./schedule.js?v=202612290810";
+import { affiliation, contributionForCompletedQuest, currentSect } from "./sects.js?v=202612290810";
+import { playerSectQuestText } from "./player-sect.js?v=202612290810";
+import { box, label } from "./scene.js?v=202612290810";
+import { playSfx } from "./audio.js?v=202612290810";
+import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612290810";
+import { orgQuestHubId, refundOrgQuestRewardFor, reserveOrgQuestRewardFor, settleOrgQuestRewardFor } from "./org-vault.js?v=202612290810";
+import { tagOccluder } from "./occluder.js?v=202612290810";
+import { accessibleFlatSpotNear } from "./physics.js?v=202612290810";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
