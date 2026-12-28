@@ -11,8 +11,45 @@ const root = new URL("../", import.meta.url);
 const threeSrc = readFileSync(new URL("src/game/vendor/three.min.js", root), "utf8");
 vm.runInThisContext(threeSrc);
 globalThis.THREE.WebGLRenderer = class {
-  constructor() { this.shadowMap = {}; }
-  setPixelRatio() {} setSize() {} render() {}
+  constructor() {
+    this.shadowMap = {};
+    this.info = { render: { calls: 0, triangles: 0, points: 0, lines: 0 } };
+    this.autoClear = true;
+    this._pixelRatio = 1;
+    this._width = 800; this._height = 600;
+    this._renderTarget = null;
+    this.renderCalls = 0; this.targetRenders = 0; this.targetSwitches = 0;
+    this.targets = new Set();
+  }
+  setPixelRatio(r) { this._pixelRatio = r; }
+  getPixelRatio() { return this._pixelRatio; }
+  setSize(w, h) { this._width = w; this._height = h; }
+  getSize(target) {
+    if (target && typeof target.set === "function") target.set(this._width, this._height);
+    return target || { x: this._width, y: this._height };
+  }
+  setRenderTarget(target) {
+    this._renderTarget = target || null;
+    this.targetSwitches++;
+    if (target) this.targets.add(target);
+  }
+  getRenderTarget() { return this._renderTarget; }
+  clear() {}
+  render(scene) {
+    this.renderCalls++;
+    if (this._renderTarget) { this.targetRenders++; return; }
+    let calls = 0, tris = 0;
+    scene.traverseVisible((o) => {
+      if (o.isMesh) {
+        calls++;
+        const n = o.isInstancedMesh ? o.count : 1, g = o.geometry;
+        const verts = g ? (g.index ? g.index.count
+          : (g.attributes && g.attributes.position ? g.attributes.position.count : 0)) : 0;
+        tris += Math.floor(verts / 3) * n;
+      } else if (o.isPoints || o.isSprite || o.isLine) calls++;
+    });
+    this.info.render.calls = calls; this.info.render.triangles = tris;
+  }
 };
 
 // --- DOM 스텁 ---
@@ -149,7 +186,8 @@ await import(`../src/game/main.js${q}`);
 await tick(); await tick(); // 에셋/레이아웃 fetch 반영 대기
 
 const { S, M } = await import(`../src/game/state.js${q}`);
-const { loadLocation, updateHubLod, updateOccluders } = await import(`../src/game/hub-chunk.js${q}`);
+const { loadLocation, updateHubLod, updateOccluders, ghostOccluderGroup,
+  restoreOccluders } = await import(`../src/game/hub-chunk.js${q}`);
 const { step } = await import(`../src/game/sim.js${q}`);
 const { tryInteract, tryAttack, tryDash, tryLeap, useInventoryItem, buyMeal, completeQuest } = await import(`../src/game/actions.js${q}`);
 const quests = await import(`../src/game/quests.js${q}`);
@@ -165,6 +203,7 @@ const { buildHubPreview, enterWilderness, surroundInfo, updateWildChunks, hashRa
 const { locationById, questHubMarks } = await import(`../src/game/map.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 const sceneMod = await import(`../src/game/scene.js${q}`);
+const postMod = await import(`../src/game/post.js${q}`);
 const waterMod = await import(`../src/game/water.js${q}`);
 const landformMod = await import(`../src/game/landforms.js${q}`);
 const windMod = await import(`../src/game/wind.js${q}`);
@@ -237,6 +276,7 @@ const coreOrgVault = await import("../src/core/org-vault.ts");
 const infoMod = await import(`../src/game/info-network.js${q}`);
 const coreInfo = await import("../src/core/info-network.ts");
 const coreDirections = await import("../src/core/directions.ts");
+const occluderMod = await import(`../src/game/occluder.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => {
@@ -348,6 +388,39 @@ check("거리 LOD: 남문에서는 반대편(북쪽) 건물 그룹이 숨는다"
   assert.ok(visible < S.lodGroups.length * 0.75,
     `visible=${visible}/${S.lodGroups.length}`);
   console.log(`    LOD visible=${visible}/${S.lodGroups.length} (남문 기준)`);
+});
+
+check("렌더 예산: 등롱 글로우 배치·원거리 소품 그림자 LOD·드로우콜 계측", () => {
+  loadLocation("hangzhou", "travel");
+  sceneMod.updateLanterns(S.player.pos, 1, 41);
+  const glowCount = sceneMod.lanternGlow.geometry.drawRange.count;
+  assert.ok(sceneMod.lanternGlow.isPoints && glowCount > 20,
+    `등롱 글로우 배치 ${glowCount}`);
+  let lanternSprites = 0;
+  for (const e of sceneMod.lanternRegistry)
+    e.obj.traverse((o) => { if (o.isSprite) lanternSprites++; });
+  assert.equal(lanternSprites, 0, "등롱별 스프라이트 제거");
+  S.player.pos.set(0, 0, 184.8); // 남문 (거점 1.4배 확대 기준)
+  updateHubLod(true);
+  const far = S.lodGroups.filter((e) => e.shadowOff && e.shadowMeshes && e.shadowMeshes.length);
+  assert.ok(far.length > 0, "원거리 소품 그림자 LOD 대상");
+  assert.ok(far.every((e) => e.shadowMeshes.every((m) => !m.castShadow)),
+    "원거리 소품 castShadow 꺼짐");
+  const target = far[0];
+  S.player.pos.set(target.x, 0, target.z);
+  updateHubLod(true);
+  assert.equal(target.shadowOff, false, "가까워지면 그림자 복원");
+  assert.ok(target.shadowMeshes.every((m) => m.castShadow), "가까운 소품 castShadow 켜짐");
+  S.player.pos.set(0, 0, 25.2);
+  updateHubLod(true);
+  sceneMod.renderer.render(sceneMod.scene, sceneMod.camera);
+  const st = sceneMod.updateRenderStats(true);
+  assert.ok(st.drawCalls > 0 && st.triangles > 0, "드로우콜/삼각형 계측");
+  assert.ok(st.rendererCalls != null && st.rendererTriangles != null, "renderer.info 기준선");
+  assert.ok(st.instancedMeshes >= 1 && st.instances > 100, "인스턴싱 계측");
+  console.log(`    drawCalls=${st.drawCalls} tris=${st.triangles} shadow=${st.shadowCasters} ` +
+    `inst=${st.instancedMeshes}/${st.instances} glow=${glowCount} ` +
+    `renderer=${st.rendererCalls}/${st.rendererTriangles}`);
 });
 
 check("이름 붙은 건물 진입: 서호객잔 문으로 걸어 들어간다", () => {
@@ -551,7 +624,8 @@ check("경계 이탈 연속성: 남문 밖에서 야외로 나가고 위치가 �
 
 check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·파티클", () => {
   const { renderer, scene, skyUniforms, lightPool: lanternPool, lanternRegistry,
-    updateLanterns, updateEffects, petals: petalPoints, embers: emberPoints, mists: mistSprites } = sceneMod;
+    lanternGlow, updateLanterns, updateEffects, petals: petalPoints, embers: emberPoints,
+    mists: mistSprites } = sceneMod;
   assert.equal(renderer.toneMapping, globalThis.THREE.ACESFilmicToneMapping);
   assert.ok(scene.fog.isFogExp2, "FogExp2");
   assert.ok(skyUniforms.topColor.value && skyUniforms.sunDir.value, "하늘 셰이더 유니폼");
@@ -560,14 +634,78 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
   updateLanterns(S.player.pos, 1, 1000); // 밤: 풀 광원 켜짐
   const lit = lanternPool.filter((l) => l.intensity > 0).length;
   assert.ok(lit > 0 && lit <= lanternPool.length, `밤 점광원 ${lit}/${lanternPool.length}`);
+  assert.ok(lanternGlow.isPoints && lanternGlow.geometry.drawRange.count > 20,
+    "등롱 글로우 단일 배치");
+  assert.ok(lanternGlow.material.opacity > 0.5, "밤 글로우 불투명도");
   updateLanterns(S.player.pos, 0, 1010); // 낮: 꺼짐
   assert.ok(lanternPool.every((l) => l.intensity === 0), "낮에는 점광원 꺼짐");
+  assert.equal(lanternGlow.visible, false, "낮에는 글로우 꺼짐");
   updateEffects(0.016, S.player.pos, 1, 0);
   assert.ok(petalPoints.geometry.drawRange.count > 0, "꽃잎 파티클");
   assert.ok(emberPoints.material.opacity > 0, "밤 불티");
   assert.ok(mistSprites.length > 0, "안개 스프라이트");
   console.log(`    lanterns=${lanternRegistry.length} lit=${lit}/${lanternPool.length} ` +
     `petals=${petalPoints.geometry.drawRange.count}`);
+});
+
+check("포스트프로세스: high 저해상도 블룸·비네트/컬러 그레이드, medium/low 직접 렌더", () => {
+  const { renderer, scene, camera, QUALITY, skyUniforms } = sceneMod;
+  sceneMod.applyQuality("high");
+  assert.equal(QUALITY.level, "high");
+  assert.equal(postMod.isPostEnabled(), true);
+  assert.equal(skyUniforms.linearOut.value, 1);
+  const beforeSwitches = renderer.targetSwitches;
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), true);
+  const st = postMod.postState();
+  assert.equal(st.enabled, true);
+  assert.ok(st.sceneWidth > 0 && st.sceneWidth < 800 && st.sceneHeight < 600,
+    `장면 타깃 축소 ${st.sceneWidth}x${st.sceneHeight}`);
+  assert.ok(st.bloomWidth > 0 && st.bloomWidth < st.sceneWidth,
+    `블룸 타깃 저해상도 ${st.bloomWidth}x${st.bloomHeight}`);
+  assert.equal(st.bloomWidth, Math.max(1, Math.floor(800 * st.bloomScale)),
+    "블룸 타깃 비율");
+  assert.ok(st.passes >= 4, `포스트 패스 ${st.passes}`);
+  assert.ok(renderer.targetRenders >= 4, `타깃 렌더 ${renderer.targetRenders}`);
+  assert.ok(renderer.targetSwitches - beforeSwitches >= 5, "타깃 전환");
+  assert.equal(renderer.getRenderTarget(), null, "화면 타깃 복원");
+  // 컨텍스트 복원 경로: 타깃·쿼드를 버리면 다음 프레임에 같은 크기로 재생성된다.
+  postMod.resetPostTargets();
+  assert.equal(postMod.postState().sceneWidth, 0, "복원 시 타깃 해제");
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), true);
+  assert.equal(postMod.postState().sceneWidth, st.sceneWidth, "복원 후 타깃 재생성");
+  // 타깃 전환 실패 시 후처리를 끄고 직접 렌더 폴백 신호를 돌려준다.
+  const realSetTarget = renderer.setRenderTarget;
+  renderer.setRenderTarget = () => { throw new Error("target fail"); };
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), false, "실패 시 폴백");
+  renderer.setRenderTarget = realSetTarget;
+  assert.equal(postMod.isPostEnabled(), false, "실패 후 후처리 비활성");
+  sceneMod.applyQuality("high");
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), true, "품질 재적용 후 복구");
+  const oldW = st.sceneWidth, oldH = st.sceneHeight;
+  const oldInnerW = globalThis.innerWidth, oldInnerH = globalThis.innerHeight;
+  globalThis.innerWidth = 1200; globalThis.innerHeight = 800;
+  sceneMod.resize();
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), true);
+  const rs = postMod.postState();
+  assert.ok(rs.sceneWidth > oldW && rs.sceneHeight > oldH,
+    `리사이즈 타깃 갱신 ${rs.sceneWidth}x${rs.sceneHeight}`);
+  globalThis.innerWidth = oldInnerW; globalThis.innerHeight = oldInnerH;
+  sceneMod.resize();
+  sceneMod.applyQuality("medium");
+  assert.equal(postMod.isPostEnabled(), false);
+  assert.equal(skyUniforms.linearOut.value, 0);
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), false, "medium 직접 렌더");
+  sceneMod.applyQuality("low");
+  assert.equal(postMod.isPostEnabled(), false);
+  assert.equal(skyUniforms.linearOut.value, 0);
+  assert.equal(postMod.tryPostRender(renderer, scene, camera), false, "low 직접 렌더");
+  renderer.render(scene, camera);
+  assert.ok(renderer.info.render.calls > 0, "직접 렌더 경로 유지");
+  sceneMod.applyQuality("high");
+  assert.equal(postMod.isPostEnabled(), true);
+  assert.equal(skyUniforms.linearOut.value, 1);
+  console.log(`    post ${st.sceneWidth}x${st.sceneHeight} bloom=${st.bloomWidth}x${st.bloomHeight} ` +
+    `passes=${st.passes}`);
 });
 
 check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절차 산 설선/산록·구름 유니폼", () => {
@@ -1096,9 +1234,9 @@ check("문파 생활 분기: 소속원 일상·손님 객전 범위·외인 막�
   clickMenuOption("연무장 수련");
   assert.ok(S.martial.learned.huashan_wildgoose_sword.xp > 0, "연무장 수련 숙련 상승");
   labels = talk("huashan_librarian");
-  assert.ok(labels.some((l) => l.includes("📚 장서각 열람") && !l.includes("불가")));
+  assert.ok(labels.some((l) => l.includes("📚 서가 열람") && !l.includes("불가")));
   const xpBefore = S.martial.learned.huashan_wildgoose_sword.xp;
-  clickMenuOption("장서각 열람");
+  clickMenuOption("서가 열람");
   assert.ok(S.martial.learned.huashan_wildgoose_sword.xp > xpBefore, "장서각 숙련 상승");
   labels = talk("huashan_host");
   assert.ok(labels.some((l) => l.includes("사문 숙소에서 운기조식")), labels.join("|"));
@@ -3200,7 +3338,10 @@ check("마교 콘텐츠: 서열전 사다리·하극상·교내 의뢰·배급·
   assert.ok(npc("magyo_hq_npc2"), "서열전 감독 상주");
   assert.ok(npc("magyo_hq_npc1").pos.y > npc("magyo_hq_npc3").pos.y,
     "높은 서열일수록 높은 테라스");
-  assert.equal(npc("magyo_hq_npc1").maxHp, 280);
+  assert.ok(npc("magyo_hq_npc1").martialGrowth?.hpBonus > 0,
+    "서열 NPC 무공 성장 체력 보너스");
+  assert.equal(npc("magyo_hq_npc1").maxHp,
+    280 + npc("magyo_hq_npc1").martialGrowth.hpBonus);
   assert.equal(magyoMod.magyoState().playerRank, 24, "신입 서열 24위");
   const talkAt = (id, substr) => {
     const n = npc(id);
@@ -3400,7 +3541,7 @@ check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프�
   assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_innkeeper")), "흑석객잔 상점");
   assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_pharmacist")), "흑석약방 상점");
   labels = talk("magyo_hq_librarian");
-  assert.ok(labels.some((l) => l.includes("장서각 열람") && !l.includes("불가")),
+  assert.ok(labels.some((l) => l.includes("서가 열람") && !l.includes("불가")),
     labels.join("|"));
   labels = talk("magyo_hq_arena_disciple");
   assert.ok(labels.some((l) => l.includes("연무장 수련")), labels.join("|"));
@@ -5963,7 +6104,258 @@ check("개방 정보망: 소속/지위 차등·조기 소식·쿨다운·의뢰 
   loadLocation("hangzhou", "travel");
 });
 
-{ // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
+check("건물 외피 반투명·장서각 절도·초식·NPC 무공 성장 실제 경로", () => {
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  S.gameMin = 600; S.started = true; S.wilderness = null;
+  S.faction = "nangin"; S.sectVisits = {};
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  martialMod.resetMartial(); economyMod.resetInventory();
+  loadLocation("huashan", "travel");
+  Object.assign(S.player, { gold: 100, standing: 15, credit: 20, heat: 0,
+    disguised: false, downed: false, armed: true, injuryT: 0, drunkUntil: 0 });
+  S.debt = 0; S.sectGrudges = {};
+
+  // 건물 안: 벽·지붕·문·창문(shell)만 반투명, 가구·소품·NPC는 불투명 유지
+  const library = S.openBuildings.find((b) => b.sign === "장서각");
+  assert.ok(library?.group, "화산 장서각 열린 건물");
+  library.group.visible = true;
+  const buildingMeshes = [];
+  library.group.traverse((o) => { if (o.isMesh) buildingMeshes.push(o); });
+  const shell = buildingMeshes.filter((m) =>
+    occluderMod.occluderKind(m) === "shell");
+  const interior = buildingMeshes.filter((m) =>
+    occluderMod.occluderKind(m) === "interior");
+  const props = buildingMeshes.filter((m) =>
+    occluderMod.occluderKind(m) === "never");
+  assert.ok(shell.length > 5 && interior.length > 0 && props.length > 0,
+    `외피/가구/소품 분류 ${shell.length}/${interior.length}/${props.length}`);
+  const indoorNpc = S.npcs.find((n) => n.role === "commoner" && n.mesh?.group);
+  assert.ok(indoorNpc, "실내 NPC 표본");
+  indoorNpc.pos.set(library.x, library.baseY + 0.24, library.z);
+  indoorNpc.mesh.group.position.copy(indoorNpc.pos);
+  indoorNpc.mesh.group.visible = true;
+  const npcMeshes = [];
+  indoorNpc.mesh.group.traverse((o) => { if (o.isMesh) npcMeshes.push(o); });
+  assert.ok(npcMeshes.length > 0, "NPC 메시 존재");
+  const materialState = (m) => [m.material, m.material?.opacity,
+    m.material?.transparent];
+  const beforeGhost = new Map([...buildingMeshes, ...npcMeshes]
+    .map((m) => [m, materialState(m)]));
+  ghostOccluderGroup(shell[0]);
+  assert.ok(shell.every((m) => m.material.transparent &&
+    m.material.opacity < 0.2), "건물 외피만 반투명");
+  for (const m of [...interior, ...props, ...npcMeshes])
+    assert.deepEqual(materialState(m), beforeGhost.get(m),
+      "실내 가구·소품·NPC 재질 불변");
+  restoreOccluders();
+  for (const m of shell)
+    assert.deepEqual(materialState(m).slice(1),
+      beforeGhost.get(m).slice(1), "외피 불투명도 복원");
+
+  // 장서각 절도: 외인은 입문 비급을 훔치고, 중급은 하위 단계가 없어 막힌다
+  const libraryArts = martialMod.libraryArts(
+    martialMod.martialArtDefs(), "huashan", "archive");
+  const [introArt, midArt] = libraryArts;
+  assert.ok(introArt && midArt, "장서각 입문/중급 비급 목록");
+  for (const n of S.npcs) {
+    n.active = true; n.dead = false; n.downed = false;
+    n.hostileT = 0; n.fleeT = 0; n.memories = [];
+    n.pos.set(library.x + 300, library.baseY, library.z + 300);
+  }
+  const witnesses = S.npcs.filter((n) => n.role === "martial" &&
+    !/장서각|장경각|비급각|서고/.test(n.name || "")).slice(0, 2);
+  assert.equal(witnesses.length, 2, "절도 목격자 표본");
+  witnesses.forEach((n, i) => {
+    n.disposition = 20;
+    n.pos.set(library.x + 8 + i * 2, library.baseY + 0.24, library.z);
+  });
+  S.player.pos.set(library.x, library.baseY + 0.24, library.z);
+  const libraryInfo = martialMod.currentLibraryBuilding();
+  assert.deepEqual([libraryInfo?.building.sign, libraryInfo?.kind,
+    libraryInfo?.sectId], ["장서각", "archive", "huashan"]);
+  tryInteract();
+  let labels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(labels.some((l) => l.includes(`${introArt.name} 비급 훔치기`)),
+    `외인 절도 메뉴: ${labels.join(" | ")}`);
+  assert.ok(labels.some((l) => l.includes(midArt.name) &&
+    l.includes("하위 단계 먼저")), "중급 비급 하위 단계 차단");
+  assert.ok(elements.get("menuCloseBtn").textContent.includes("취소"),
+    "장서 메뉴 취소 버튼");
+  const standingBeforeSteal = S.player.standing;
+  clickMenuOption(`${introArt.name} 비급 훔치기`);
+  assert.equal(S.inventory[introArt.manualItem], 1, "훔친 비급 소지");
+  const libraryKey = martialMod.libraryCooldownKey("huashan", "장서각");
+  assert.ok(S.martial.libraryCd[libraryKey] > S.gameMin + 6 * 1440,
+    "서가 보충 쿨다운 기록");
+  assert.ok(S.sectGrudges.huashan >= 14, "발각 시 문파 원한");
+  assert.equal(S.debt, 50, "절도 빚 기록");
+  assert.ok(S.player.standing < standingBeforeSteal, "발각 시 평판 하락");
+  assert.equal(useInventoryItem(introArt.manualItem), true, "훔친 비급 읽기");
+  assert.equal(martialMod.learnedEntry(introArt.id)?.stolen, true,
+    "훔쳐 배운 무공 기록");
+  tryInteract();
+  labels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(labels.some((l) => l.includes(introArt.name) &&
+    l.includes("서가 보충 중")), "쿨다운 중 재절도 메뉴 표시");
+  clickMenuOption("서가 보충 중");
+  assert.equal(S.inventory[introArt.manualItem], undefined,
+    "쿨다운 중 비급을 다시 얻지 못한다");
+
+  // 정식 자격이 생기면 장서각에서 공짜로 배우지 않고 지정 스승으로 안내된다
+  S.faction = "jeongpa";
+  S.affiliation = { originId: "origin_huashan", sectId: "huashan",
+    contribution: 999, joinedAtGameMin: 0, former: [] };
+  martialMod.setFocus(introArt.id);
+  const introXpBeforeRead = martialMod.learnedEntry(introArt.id).xp;
+  tryInteract();
+  labels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(labels.some((l) => l.includes("정식 열람")), "소속원 정식 열람");
+  assert.ok(labels.some((l) => l.includes(midArt.name) &&
+    l.includes("지정 스승 전수 필요")), "정식 자격 중급은 스승 전수");
+  clickMenuOption("정식 열람");
+  assert.ok(martialMod.learnedEntry(introArt.id).xp > introXpBeforeRead,
+    "정식 열람 숙련 상승");
+  tryInteract();
+  clickMenuOption("지정 스승 전수 필요");
+  assert.ok(!martialMod.learnedEntry(midArt.id),
+    "장서각에서 중급 무공을 공짜로 배우지 않는다");
+
+  // 초식: 대인 적중·무대상 무소모·비무장 방어/경공·독암기·광역 스플래시
+  S.faction = "nangin";
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  loadLocation("hangzhou", "travel");
+  S.gameMin = 600;
+  S.martial = martialMod.sanitizeMartial({
+    learned: { cheongpung_sword: { xp: 80 }, jaha_qigong: { xp: 80 },
+      biyeon_lightness: { xp: 80 } },
+    active: ["cheongpung_sword", "jaha_qigong", "biyeon_lightness"],
+    focus: "cheongpung_sword", teacherCd: {}, permissions: [], libraryCd: {},
+  }, martialMod.martialArtDefs());
+  martialMod.refreshMartialStats();
+  Object.assign(S.player, { hp: S.player.maxHp, energy: 100, maxEnergy: 100,
+    armed: true, attackCd: 0, techniqueCd: 0, guardT: 0, guardFactor: 1,
+    dashT: 0, dashSpeedFactor: 1, downed: false, injuryT: 0, drunkUntil: 0,
+    weaponBuffUntil: 0, yaw: 0 });
+  S.player.pos.set(0, 0, 25.2);
+  for (const n of S.npcs) {
+    n.active = true; n.dead = false; n.downed = false;
+    n.hostileT = 0; n.fleeT = 0; n.surrendered = false;
+    n.pos.set(500, 0, 500);
+  }
+  const target = S.npcs.find((n) => n.job === "wanted") || S.npcs[0];
+  martialMod.ensureNpcMartialGrowth(target);
+  target.pos.set(0, 0, 27.2); target.hp = target.maxHp = 240;
+  let plan = martialMod.currentTechniquePlan(true);
+  assert.equal(plan.direction, "duel", "수련 지정 대인 초식 선택");
+  const targetHpBefore = target.hp;
+  const swordXpBefore = martialMod.learnedEntry("cheongpung_sword").xp;
+  assert.equal(actionsMod.tryTechnique(0, 1), true, "대인 초식 실행");
+  assert.equal(S.player.energy, 100 - plan.cost, "초식 내공 소모");
+  assert.ok(S.player.techniqueCd > 0 && target.hp < targetHpBefore,
+    "초식 쿨다운과 피해");
+  assert.ok(martialMod.learnedEntry("cheongpung_sword").xp > swordXpBefore,
+    "초식 사용 수련");
+  Object.assign(S.player, { energy: 100, attackCd: 0, techniqueCd: 0 });
+  target.pos.set(0, 0, 45);
+  assert.equal(actionsMod.tryTechnique(0, 1), false, "대상 없는 공격형 초식");
+  assert.equal(S.player.energy, 100, "무대상 초식은 내공 무소모");
+  martialMod.setFocus("jaha_qigong");
+  S.player.armed = false;
+  plan = martialMod.currentTechniquePlan(false);
+  assert.equal(plan.direction, "defense", "비무장 방어 초식 선택");
+  assert.equal(actionsMod.tryTechnique(0, 1), true, "방어 초식 실행");
+  assert.ok(S.player.guardT > 0 && S.player.guardFactor < 1,
+    "방어 초식 가드");
+  martialMod.setFocus("biyeon_lightness");
+  Object.assign(S.player, { energy: 100, attackCd: 0, techniqueCd: 0,
+    guardT: 0, guardFactor: 1, dashT: 0 });
+  assert.equal(actionsMod.tryTechnique(1, 0), true, "경공 초식 실행");
+  assert.ok(S.player.dashT > 0 && S.player.dashSpeedFactor > 1,
+    "경공 초식 대시 강화");
+  S.martial = martialMod.sanitizeMartial({
+    learned: { jianghu_meteor_dart: { xp: 80 },
+      jianghu_bagua_palm: { xp: 80 }, jaha_qigong: { xp: 80 } },
+    active: ["jianghu_meteor_dart", "jianghu_bagua_palm", "jaha_qigong"],
+    focus: "jianghu_meteor_dart", teacherCd: {}, permissions: [],
+    libraryCd: {},
+  }, martialMod.martialArtDefs());
+  martialMod.refreshMartialStats();
+  Object.assign(S.player, { hp: S.player.maxHp, energy: 100, armed: true,
+    attackCd: 0, techniqueCd: 0, dashT: 0, dashSpeedFactor: 1, yaw: 0 });
+  S.player.pos.set(0, 0, 25.2);
+  target.pos.set(0, 0, 31.2); target.hp = target.maxHp = 240;
+  target.poisonT = 0; target.poisonDps = 0; target.hostileT = 0;
+  target.fleeT = 0;
+  assert.equal(actionsMod.tryTechnique(0, 1), true, "독암기 초식 실행");
+  assert.ok(target.poisonT > 0 && target.poisonDps > 0, "독암기 중독");
+  const poisonTBefore = target.poisonT, poisonHpBefore = target.hp;
+  step(0.5);
+  assert.ok(target.poisonT < poisonTBefore && target.hp < poisonHpBefore,
+    "중독 지속 피해 진행");
+  martialMod.setFocus("jianghu_bagua_palm");
+  Object.assign(S.player, { energy: 100, attackCd: 0, techniqueCd: 0, yaw: 0 });
+  S.player.pos.set(0, 0, 25.2);
+  const splashTarget = S.npcs.find((n) => n !== target && n.role === "martial");
+  assert.ok(splashTarget, "광역 스플래시 표본");
+  target.pos.set(0, 0, 27.2); target.hp = target.maxHp = 240;
+  target.poisonT = 0; target.poisonDps = 0;
+  splashTarget.pos.set(0.8, 0, 27.4);
+  splashTarget.hp = splashTarget.maxHp = 240;
+  splashTarget.active = true; splashTarget.dead = false;
+  splashTarget.downed = false;
+  assert.equal(actionsMod.tryTechnique(0, 1), true, "광역 초식 실행");
+  assert.ok(target.hp < 240 && splashTarget.hp < 240 &&
+    splashTarget.hp >= 1, "광역 주 대상과 스플래시 피해");
+
+  // NPC 성장: 등급·시간 경과·전투 성장·전투 수치·세이브 왕복(중복 체력 없음)
+  const masterNpc = npc("hz_ally_master");
+  const martialNpc = S.npcs.find((n) => n.job === "patrol");
+  const commonNpc = S.npcs.find((n) => n.job === "merchant" &&
+    n.role === "commoner");
+  assert.ok(masterNpc && martialNpc && commonNpc, "NPC 성장 등급 표본");
+  const masterGrowth = martialMod.ensureNpcMartialGrowth(masterNpc);
+  const martialGrowth = martialMod.ensureNpcMartialGrowth(martialNpc);
+  const commonGrowth = martialMod.ensureNpcMartialGrowth(commonNpc);
+  assert.deepEqual([masterGrowth.tier, martialGrowth.tier, commonGrowth.tier],
+    ["master", "martial", "common"]);
+  assert.ok(masterGrowth.label && martialGrowth.label && !commonGrowth.label,
+    "무인·고수만 경지 표시");
+  assert.equal(martialNpc.maxHp,
+    martialGrowth.baseMaxHp + martialGrowth.hpBonus, "성장 체력 반영");
+  const npcXpBefore = martialGrowth.xp;
+  S.gameMin += 30 * 1440;
+  const grown = martialMod.ensureNpcMartialGrowth(martialNpc);
+  assert.ok(grown.xp > npcXpBefore && grown.xp <= grown.profile.capXp,
+    "시간 경과 NPC 성장과 상한");
+  const combatStats = martialMod.npcCombatStats(martialNpc, 3, 10);
+  assert.ok(combatStats.speed > 3 && combatStats.damage > 10 &&
+    combatStats.cooldownFactor < 1, "성장 전투 수치 반영");
+  assert.ok(grown.xp < grown.profile.capXp, "전투 성장 여유");
+  const combatXpBefore = grown.xp;
+  assert.ok(martialMod.gainNpcCombatGrowth(martialNpc, 1).xp >
+    combatXpBefore, "전투 경험 NPC 성장");
+  const saved = saveMod.collectSaveData();
+  assert.equal(saved.npcPersist[martialNpc.id].martial.xp,
+    martialMod.ensureNpcMartialGrowth(martialNpc).xp, "NPC 성장 세이브 기록");
+  assert.equal(saveMod.validateGameSave(saved).ok, true);
+  assert.equal(coreSave.validateGameSave(saved).ok, true);
+  const savedNpcXp = saved.npcPersist[martialNpc.id].martial.xp;
+  saveMod.applySaveData(saved);
+  loadLocation("hangzhou", "travel");
+  const restoredNpc = npc(martialNpc.id);
+  const restoredGrowth = martialMod.ensureNpcMartialGrowth(restoredNpc);
+  assert.ok(restoredGrowth.xp >= savedNpcXp - 0.001,
+    "세이브 후 NPC 성장 유지");
+  assert.equal(restoredNpc.maxHp,
+    restoredGrowth.baseMaxHp + restoredGrowth.hpBonus,
+    "재로드 체력 보너스 중복 없음");
+  S.gameMin = 600;
+  loadLocation("hangzhou", "travel");
+});
+
+if (!process.env.HARNESS_NO_PERF) { // 틱 성능 참고치 (실기기 프레임 보장은 아님). 접경 광장(가장 붐비는 곳) 기준.
   loadLocation("hangzhou", "travel");
   S.player.pos.set(0, 0, 25.2);
   updateHubLod(true);
@@ -5972,8 +6364,12 @@ check("개방 정보망: 소속/지위 차등·조기 소식·쿨다운·의뢰 
   for (let i = 0; i < 600; i++) step(1 / 30);
   const ms = performance.now() - t0;
   const visible = S.lodGroups.filter((e) => e.group.visible).length;
+  sceneMod.renderer.render(sceneMod.scene, sceneMod.camera);
+  const rs = sceneMod.updateRenderStats(true);
   console.log(`  perf - 항주 600틱 ${ms.toFixed(0)}ms (${(ms / 600).toFixed(2)}ms/틱, ` +
     `NPC ${S.npcs.length}명, LOD visible ${visible}/${S.lodGroups.length}, ` +
-    `colliders ${colliders.length})`);
+    `colliders ${colliders.length}, drawCalls=${rs.drawCalls}, tris=${rs.triangles}, ` +
+    `shadow=${rs.shadowCasters}, inst=${rs.instancedMeshes}/${rs.instances}, ` +
+    `renderer=${rs.rendererCalls}/${rs.rendererTriangles})`);
 }
 console.log(`[harness-city] ${passed} checks passed (fetch=${noFetch ? "disabled" : "local"})`);
