@@ -1,16 +1,16 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612280940";
-import { canvas } from "./scene.js?v=202612280940";
-import { closeMap, openMap } from "./map.js?v=202612280940";
-import { $ } from "./dom.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
-import { toggleMute, unlockAudio } from "./audio.js?v=202612280940";
-import { cancelMenu } from "./actions.js?v=202612280940";
-import { toggleArmed } from "./armed.js?v=202612280940";
+import { S } from "./state.js?v=202612281038";
+import { canvas } from "./scene.js?v=202612281038";
+import { closeMap, openMap } from "./map.js?v=202612281038";
+import { $ } from "./dom.js?v=202612281038";
+import { toast } from "./ui.js?v=202612281038";
+import { toggleMute, unlockAudio } from "./audio.js?v=202612281038";
+import { cancelMenu } from "./actions.js?v=202612281038";
+import { toggleArmed } from "./armed.js?v=202612281038";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
-export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, interact: false, disguise: false, meditate: false };
+export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, technique: false, interact: false, disguise: false, meditate: false };
 export const keys = {};
 export let camYaw = 0, camPitch = 0.42; // 카메라 궤도 각
 export function setCamYaw(v) { camYaw = v; } // 하네스/디버그용 시점 방향 설정
@@ -22,6 +22,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "Space") { input.dash = true; e.preventDefault(); } // 경공 대시
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.leap = true; // 도약 (별도)
   if (e.code === "KeyF") input.attack = true;
+  if (e.code === "KeyG") input.technique = true; // 초식 (내공 소모)
   if (e.code === "KeyE") input.interact = true;
   if (e.code === "KeyQ") input.disguise = true;
   if (e.code === "KeyR") input.meditate = true;
@@ -75,7 +76,7 @@ export const joy = { active: false, id: null, x: 0, y: 0 };
     joy.x = dx / max; joy.y = dy / max; setKnob(dx, dy);
   }
   const bind = (id, key) => $(id).addEventListener("pointerdown", (e) => { e.preventDefault(); input[key] = true; });
-  bind("btnAtk", "attack"); bind("btnDash", "dash"); bind("btnLeap", "leap"); bind("btnAct", "interact"); bind("btnDis", "disguise"); bind("btnMed", "meditate");
+  bind("btnAtk", "attack"); bind("btnTech", "technique"); bind("btnDash", "dash"); bind("btnLeap", "leap"); bind("btnAct", "interact"); bind("btnDis", "disguise"); bind("btnMed", "meditate");
   $("btnMap").addEventListener("pointerdown", (e) => { e.preventDefault(); if (S.mapOpen) closeMap(); else openMap(); });
 }
 // 전역 touchmove 차단은 게임 화면의 당겨 새로고침·고무줄 스크롤만 막는다.

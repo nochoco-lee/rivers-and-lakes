@@ -4,13 +4,14 @@
 // lootDropFor/lootPickupCrime/sanitizeLootDrops 미러다.
 // 악당 전리품은 토벌 보상으로 정당하고, 무고한 사람의 물건을 주우면
 // 절도(THEFT) 목격/흔적/현상금 파이프라인을 탄다.
-import { M, S } from "./state.js?v=202612280940";
-import { isVillain } from "./rules.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
-import { box, label } from "./scene.js?v=202612280940";
-import { grantItem, itemDefById } from "./economy.js?v=202612280940";
-import { commitCrime } from "./systems.js?v=202612280940";
-import { playSfx } from "./audio.js?v=202612280940";
+import { M, S } from "./state.js?v=202612281038";
+import { isVillain } from "./rules.js?v=202612281038";
+import { toast } from "./ui.js?v=202612281038";
+import { box, label } from "./scene.js?v=202612281038";
+import { grantItem, itemDefById } from "./economy.js?v=202612281038";
+import { commitCrime } from "./systems.js?v=202612281038";
+import { playSfx } from "./audio.js?v=202612281038";
+import { tagOccluder } from "./occluder.js?v=202612281038";
 
 // ---------- 코어 미러 ----------
 const clamp01 = (v) =>
@@ -110,6 +111,7 @@ function spawnLootMesh(d) {
   // 라벨은 고정 문구로 캐시를 공유한다 (금액별 라벨은 텍스처 캐시를 무한히 늘린다)
   const lb = label("💰 전리품", "#ffd75e");
   lb.position.set(0, 1.05, 0); lb.scale.set(1.9, 0.48, 1); g.add(lb);
+  tagOccluder(g, "never");
   d._group = g;
 }
 /** 현재 씬에 있어야 하는 드롭 메시를 세운다 (거점/야외 로드에서 호출). */

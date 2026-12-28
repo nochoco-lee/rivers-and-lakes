@@ -1,31 +1,32 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612280940";
-import { M, S } from "./state.js?v=202612280940";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateLanterns, updateQuality } from "./scene.js?v=202612280940";
-import { animateHorse, animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612280940";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612280940";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612280940";
-import { $ } from "./dom.js?v=202612280940";
-import { toast, updateHud } from "./ui.js?v=202612280940";
-import { camPitch, camYaw } from "./input.js?v=202612280940";
-import { step } from "./sim.js?v=202612280940";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612280940";
-import { restoreWilderness } from "./wilderness.js?v=202612280940";
-import { restoreBoatVoyage } from "./river.js?v=202612280940";
-import { locationById } from "./map.js?v=202612280940";
-import { refreshMartialStats } from "./martial.js?v=202612280940";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612280940";
-import { groundHeight, waterAt } from "./physics.js?v=202612280940";
-import { terrainAtWorld } from "./data.js?v=202612280940";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612280940";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612280940";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612280940";
-import { ensureHorse } from "./horse.js?v=202612280940";
-import { updateWeatherFx } from "./weather-fx.js?v=202612280940";
-import { updateWater } from "./water.js?v=202612280940";
-import { updateWind } from "./wind.js?v=202612280940";
-import { updateSurfaceMaterials } from "./textures.js?v=202612280940";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612281038";
+import { M, S } from "./state.js?v=202612281038";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612281038";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612281038";
+import { animateHorse, animatePerson, horseMesh, playerMesh } from "./characters.js?v=202612281038";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612281038";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612281038";
+import { $ } from "./dom.js?v=202612281038";
+import { toast, updateHud } from "./ui.js?v=202612281038";
+import { camPitch, camYaw } from "./input.js?v=202612281038";
+import { step } from "./sim.js?v=202612281038";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612281038";
+import { restoreWilderness } from "./wilderness.js?v=202612281038";
+import { restoreBoatVoyage } from "./river.js?v=202612281038";
+import { locationById } from "./map.js?v=202612281038";
+import { refreshMartialStats } from "./martial.js?v=202612281038";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612281038";
+import { groundHeight, waterAt } from "./physics.js?v=202612281038";
+import { terrainAtWorld } from "./data.js?v=202612281038";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612281038";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612281038";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612281038";
+import { ensureHorse } from "./horse.js?v=202612281038";
+import { updateWeatherFx } from "./weather-fx.js?v=202612281038";
+import { updateWater } from "./water.js?v=202612281038";
+import { updateWind } from "./wind.js?v=202612281038";
+import { updateSurfaceMaterials } from "./textures.js?v=202612281038";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -243,6 +244,7 @@ export let last = performance.now(), acc = 0;
 let glContextLost = false;
 export function refreshRenderState() {
   last = performance.now(); acc = 0; // 복귀 직후 dt 폭주·품질 강등 방지
+  resetPostTargets(); // 후처리 타깃·셰이더도 다음 프레임에 새로 만든다
   resize();
   const textures = new Set();
   scene.traverse((obj) => {
@@ -281,7 +283,11 @@ export function frame(now) {
   updateQuality(realDt);
   updateAudioPlace();
   syncMeshes(Math.min(realDt, 0.05));
-  renderer.render(scene, camera);
+  if (!tryPostRender(renderer, scene, camera)) {
+    skyUniforms.linearOut.value = isPostEnabled() ? 1 : 0;
+    renderer.render(scene, camera);
+  }
+  updateRenderStats();
 }
 // ---------- 세이브/이어하기 (docs/spec-review.md 지속성) ----------
 // 자동 저장은 sim 틱(30초마다)과 페이지 숨김/종료 시점에 한다.
