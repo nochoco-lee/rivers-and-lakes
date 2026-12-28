@@ -6,10 +6,14 @@
 // 기존 객잔 의뢰 2종(bandit_hunt/delivery)은 systems.ts에 그대로 둔다.
 // 렌더링 라이브러리 import 금지 (docs/conventions.md).
 import type { WorldState } from "./types.ts";
-import { addLedger, clampStanding } from "./systems.ts";
+import { addLedger, clampStanding, REVENGE_THRESHOLD } from "./systems.ts";
 import { addItem } from "./economy.ts";
 import { questGiverAvailable } from "./schedule.ts";
 import { frontQuestGoldFactor } from "./frontline.ts";
+import {
+  emptyOrgVault, orgQuestHubId, orgVaultByHub, refundOrgQuestReward,
+  reserveOrgQuestReward, settleOrgQuestReward,
+} from "./org-vault.ts";
 
 export type QuestStageType = "talk" | "collect" | "defeat" | "reach";
 export interface QuestStageDef {
@@ -63,6 +67,25 @@ export interface QuestDef {
   destHubId?: string;
   giverName?: string;
   cooldownDays?: number;
+  /** 조직 의뢰면 보상금을 치를 사파 조직 거점 (org-vault.ts). */
+  orgHubId?: string | null;
+  /** 은원 연쇄 의뢰면 원본 장부 항목 참조 (수주 경로 3, 아래 LedgerQuestMeta). */
+  ledger?: LedgerQuestMeta;
+}
+/** 은원 연쇄 의뢰 종류: 은혜 부탁/보은, 원한 도전장/화해. */
+export type LedgerQuestKind =
+  "gratitude_call" | "gratitude_repay" | "grudge_duel" | "grudge_reconcile";
+export interface LedgerQuestMeta {
+  kind: LedgerQuestKind;
+  /** 원본 장부 항목의 subject/target/kind (미정산 항목은 이 셋으로 유일하다).
+   *  게임 장부에는 항목 id가 없어 id 대신 이 참조를 스냅샷에 남긴다. */
+  subjectId: string;
+  targetId: string;
+  entryKind: "gratitude" | "grudge";
+  /** 완료 시 정산할 양 (수락 시점 장부 크기로 캡). 보따리를 열면 정산되지 않는다. */
+  settleAmount: number;
+  /** 원래 장부 사유 (설명·토스트 표기용) */
+  reason: string;
 }
 export interface QuestProgress {
   questId: string;
@@ -73,6 +96,10 @@ export interface QuestProgress {
   acceptedGameMin: number;
   /** 수락한 인스턴스 정의 스냅샷 (거점을 떠나도 단계·보상이 유지된다) */
   def?: QuestDef;
+  /** 수락 때 조직 금고에서 떼어 둔 보상 예약분. */
+  orgReservedGold?: number;
+  orgReservedItems?: { item: string; count: number }[];
+  orgMissingItems?: { item: string; count: number }[];
 }
 
 const STAGE_TYPES = new Set(["talk", "collect", "defeat", "reach"]);
@@ -103,6 +130,12 @@ export function validateQuestDefs(defs: unknown, npcIds?: string[]): string[] {
       if (st.type === "collect" && st.count !== undefined && !(st.count >= 1))
         errors.push(`${at}: collect count 이상`);
     }
+    if (def.ledger) {
+      const kinds = ["gratitude_call", "gratitude_repay", "grudge_duel", "grudge_reconcile"];
+      if (!kinds.includes(def.ledger.kind) || !def.ledger.subjectId ||
+          !def.ledger.targetId || !(def.ledger.settleAmount > 0))
+        errors.push(`${at}: ledger 메타 이상`);
+    }
     const r = def.reward || {};
     if (!r.gold && !r.standing && !r.credit && !r.gratitude && !r.grudge)
       errors.push(`${at}: 보상이 비어 있다 (돈만이 아닌 평판/신용/은원 중 하나는 있어야 한다)`);
@@ -113,6 +146,31 @@ export function validateQuestDefs(defs: unknown, npcIds?: string[]): string[] {
 export function newQuestProgress(def: QuestDef, gameMin: number): QuestProgress {
   return { questId: def.id, state: "active", stage: 0, count: 0,
     opened: false, acceptedGameMin: gameMin };
+}
+
+
+function orgRecordFor(state: WorldState, def: QuestDef) {
+  if (def.ledger) return null; // 은원 의뢰는 개인 관계라 조직 금고와 무관하다
+  const hubId = orgQuestHubId(def);
+  if (!hubId || !state.orgVaults) return null;
+  const org = orgVaultByHub(hubId)!;
+  const rec = state.orgVaults[hubId] ||=
+    emptyOrgVault(org, state.gameMinutes);
+  return { org, rec };
+}
+/** 조직 의뢰 수락 시 금고 보상 예약. 조직 의뢰가 아니거나 금고 상태가 없으면 null. */
+export function reserveQuestReward(
+  state: WorldState, def: QuestDef, prog: QuestProgress,
+) {
+  const found = orgRecordFor(state, def);
+  if (!found) return null;
+  const result = reserveOrgQuestReward(found.rec, {
+    gold: def.reward.gold || 0, items: def.reward.items || [],
+    gameMin: state.gameMinutes, title: def.title });
+  prog.orgReservedGold = result.reservedGold;
+  prog.orgReservedItems = result.reservedItems;
+  prog.orgMissingItems = result.missingItems;
+  return { org: found.org, rec: found.rec, ...result };
 }
 
 /** 현재 단계. 완료/포기했으면 null. */
@@ -145,30 +203,61 @@ export function advanceQuest(
   return "advanced";
 }
 
-/** 완료 보상 적용: 금화·평판·신용·은원·아이템. 반환: 실제 받은 금화. */
-export function applyQuestReward(state: WorldState, def: QuestDef, prog: QuestProgress): number {
+/** 완료 보상 적용: 금화·평판·신용·은원·아이템. 반환: 실제 받은 금화.
+ * 조직 의뢰는 예약분+금고 잔액에서 치르고, 모자란 몫은 조직 빚으로 남는다. */
+export function applyQuestReward(
+  state: WorldState, def: QuestDef, prog: QuestProgress,
+  opts: { itemPrices?: Record<string, number> } = {},
+): number {
   const p = state.player, r = def.reward || {};
   let gold = r.gold || 0;
   if (prog.opened && def.openable) gold = def.openable.rewardGold;
+  const orgFound = orgRecordFor(state, def);
+  let grantItems = r.items || [];
+  if (orgFound) {
+    const settled = settleOrgQuestReward(orgFound.rec, {
+      dueGold: gold, reservedGold: prog.orgReservedGold || 0,
+      missingItems: prog.orgMissingItems || [], itemPrices: opts.itemPrices,
+      gameMin: state.gameMinutes, title: def.title });
+    gold = settled.paidGold;
+    grantItems = [...(prog.orgReservedItems || []), ...settled.grantedItems];
+    prog.orgReservedGold = 0; prog.orgReservedItems = []; prog.orgMissingItems = [];
+  }
   p.gold += gold;
   if (r.standing) p.reputation.standing = clampStanding(p.reputation.standing + r.standing);
   if (r.credit) p.reputation.credit = Math.max(0, Math.min(100, p.reputation.credit + r.credit));
+  settleLedgerQuest(state, def, prog); // 은원 의뢰면 원본 장부를 정산한다
   const reason = r.reason || def.title;
   if (r.gratitude) addLedger(state, def.giver, p.id, "gratitude", r.gratitude, reason);
   if (r.grudge) addLedger(state, def.giver, p.id, "grudge", r.grudge, reason);
   if (prog.opened && def.openable)
     addLedger(state, def.giver, p.id, "grudge", 10, "맡긴 물건이 열려 있었다");
-  for (const ri of r.items || []) p.inventory = addItem(p.inventory || {}, ri.item, ri.count);
+  for (const ri of grantItems) p.inventory = addItem(p.inventory || {}, ri.item, ri.count);
   return gold;
 }
 
 /** 포기 대가: 신용 하락 + 의뢰인 원한 소량 (docs/quests.md). */
 export function applyQuestAbandon(state: WorldState, def: QuestDef, prog: QuestProgress): void {
+  const orgFound = orgRecordFor(state, def);
+  if (orgFound) {
+    refundOrgQuestReward(orgFound.rec, {
+      reservedGold: prog.orgReservedGold || 0,
+      reservedItems: prog.orgReservedItems || [],
+      gameMin: state.gameMinutes, title: def.title });
+    prog.orgReservedGold = 0; prog.orgReservedItems = []; prog.orgMissingItems = [];
+  }
   prog.state = "abandoned";
   const p = state.player;
   p.reputation.credit = Math.max(0,
     p.reputation.credit - (def.abandonCreditLoss ?? 5));
-  addLedger(state, def.giver, p.id, "grudge", 5, "의뢰를 저버림");
+  if (def.ledger?.kind === "gratitude_repay") {
+    // 보은 사례를 거절한 셈이라 원한은 생기지 않고, 은혜만 조금 가벼워진다
+    // (수락→포기 반복으로 같은 은혜를 파밍하지 못하게 장부가 실제로 줄어든다).
+    settleLedgerEntry(state, def.ledger, LEDGER_REPAY_ABANDON_SETTLE);
+  } else {
+    // 은혜 부탁·도전장·화해를 저버리면 원래 장부는 남고 원한이 얹힌다.
+    addLedger(state, def.giver, p.id, "grudge", 5, "의뢰를 저버림");
+  }
 }
 
 /** 보따리 열기 (사파식 해법): 내용물 획득, 신용 하락, 완료 보상 감소. */
@@ -432,6 +521,8 @@ export function instantiateQuest(
     openable: t.openable ? { gold: Math.round(gold * 0.6), creditLoss: 8,
       rewardGold: Math.round(gold * 0.3) } : undefined,
     originHubId: ctx.hub.id, destHubId: dest?.id, cooldownDays: t.cooldownDays,
+    orgHubId: orgQuestHubId({ originHubId: ctx.hub.id, source: t.source,
+      giver: giver.id, giverRole: giver.role }),
   };
 }
 
@@ -487,6 +578,249 @@ export function generateQuestOffers(
   take(true, hubQuota); // 거점 내 의뢰 우선 배정
   take(false, cap);     // 남은 자리는 야외/장거리(와 남은 거점 내)로
   return offers;
+}
+
+
+// ---------- 은원 연쇄 의뢰 (수주 경로 3, docs/quests.md) ----------
+// 풀 템플릿이 아니라 미정산 은원 장부에서 의뢰가 발생한다. 현재 거점에
+// 실제로 있는 NPC와 연결된 항목만 제안하고, 완료하면 원본 장부가 실제로
+// 정산(감소/종결)되므로 같은 장부로 반복 파밍할 수 없다. 남은 양이 있으면
+// 쿨다운 뒤 연쇄로 다시 이어진다. 게임 미러: src/game/quests.js
+/** 이 크기 미만 장부는 의뢰로 번지지 않는다 (비무 굴욕 5, 포기 원한 5 등). */
+export const LEDGER_QUEST_MIN_AMOUNT = 10;
+/** 종류별 1회 정산 상한. 화해가 가장 크게 풀고, 도전장은 체면만 회복한다. */
+export const LEDGER_SETTLE_CAP: Record<LedgerQuestKind, number> = {
+  gratitude_call: 20, gratitude_repay: 20, grudge_duel: 15, grudge_reconcile: 25,
+};
+/** 완료/포기 후 같은 NPC·같은 종류가 다시 제안되기까지 (일). */
+export const LEDGER_COOLDOWN_DAYS: Record<LedgerQuestKind, number> = {
+  gratitude_call: 4, gratitude_repay: 4, grudge_duel: 6, grudge_reconcile: 6,
+};
+/** 보은 의뢰를 포기하면 가벼워지는 은혜 양. */
+export const LEDGER_REPAY_ABANDON_SETTLE = 5;
+
+export interface LedgerQuestEntry {
+  subjectId: string; targetId: string;
+  kind: "gratitude" | "grudge"; amount: number; reason: string; settled: boolean;
+}
+export interface LedgerQuestNpc {
+  id: string; name: string; role?: string | null; job?: string | null;
+  zoneKind?: string | null;
+  active?: boolean; dead?: boolean; downed?: boolean; aggressor?: boolean;
+}
+export interface LedgerQuestContext {
+  seed: number;
+  gameMin: number;
+  playerId: string;
+  hubId: string;
+  hubName?: string;
+  /** 현재 거점에 실제로 있는 NPC만 넣는다 (없는 상대의 장부는 제안하지 않는다) */
+  npcs: LedgerQuestNpc[];
+  ledger: LedgerQuestEntry[];
+  cooldownUntil: Record<string, number>; // questCooldownKey(templateId, hubId) -> gameMin
+  /** 진행 중인 은원 의뢰 키 (ledgerQuestActiveKey). 형제 갈래(도전장/화해)도 막는다 */
+  activeLedgerKeys: string[];
+}
+export const ledgerQuestTemplateId = (kind: LedgerQuestKind, npcId: string) =>
+  `ledger_${kind}_${npcId}`;
+export const ledgerQuestActiveKey = (npcId: string, entryKind: string) =>
+  `${npcId}|${entryKind}`;
+
+/** 주이야기 인물·조직·적대 NPC는 은원 의뢰 상대가 되지 않는다.
+ *  주이야기 관계는 story 상태가 따로 들고 있어 절차 의뢰와 섞지 않는다. */
+export function ledgerQuestNpcEligible(npc: LedgerQuestNpc): boolean {
+  if (!npc.id || npc.active === false || npc.dead || npc.downed || npc.aggressor)
+    return false;
+  if (npc.id.startsWith("story_") || npc.id.startsWith("sect_")) return false;
+  if (npc.role === "bandit" || npc.role === "revenge") return false;
+  if (npc.job === "story_foe") return false;
+  return true;
+}
+
+const LEDGER_FOE_NAMES = ["도전 상대", "객잔 무뢰배", "길목 왈패", "떠돌이 검객"];
+const LEDGER_FOE_LINES = [
+  "은원은 칼로 갚는 법이지. 덤벼라!",
+  "체면이 걸린 승부다. 물러서지 마라!",
+  "말로 풀 일은 지났다. 손을 보자!",
+];
+
+/**
+ * 현재 거점 NPC와 연결된 미정산 장부에서 은원 의뢰를 만든다.
+ * - 내가 진 은혜(gratitude, subject=나): 상대의 부탁을 들어주면 은혜 정산.
+ * - 상대가 진 은혜(gratitude, subject=상대): 보은 사례를 받으면 은혜 정산.
+ * - 상대의 원한(grudge, subject=상대): 도전장(승부)과 화해(배상) 두 갈래 중 택일.
+ * - 내가 품은 원한은 상대가 제안할 일이 없어 의뢰가 되지 않는다.
+ * 같은 NPC에게 원한과 은혜가 함께 있으면 원한을 먼저 풀어야 은혜 의뢰가 뜬다.
+ */
+export function generateLedgerQuestOffers(ctx: LedgerQuestContext): QuestDef[] {
+  const present = new Map<string, LedgerQuestNpc>();
+  for (const npc of ctx.npcs)
+    if (ledgerQuestNpcEligible(npc) && !present.has(npc.id)) present.set(npc.id, npc);
+  const offers: QuestDef[] = [];
+  for (const npc of present.values()) {
+    const unsettled = ctx.ledger.filter((e) => !e.settled &&
+      e.amount >= LEDGER_QUEST_MIN_AMOUNT &&
+      ((e.subjectId === npc.id && e.targetId === ctx.playerId) ||
+       (e.subjectId === ctx.playerId && e.targetId === npc.id && e.kind === "gratitude")));
+    const grudge = unsettled.find((e) => e.kind === "grudge");
+    const entries: { entry: LedgerQuestEntry; kinds: LedgerQuestKind[] }[] = grudge
+      ? [{ entry: grudge, kinds: ["grudge_duel", "grudge_reconcile"] }]
+      : unsettled.filter((e) => e.kind === "gratitude").map((entry) => ({
+          entry,
+          kinds: [entry.subjectId === ctx.playerId
+            ? "gratitude_call" as const : "gratitude_repay" as const],
+        }));
+    for (const { entry, kinds } of entries) {
+      if (ctx.activeLedgerKeys.includes(ledgerQuestActiveKey(npc.id, entry.kind)))
+        continue;
+      // 같은 쌍·종류로 이미 종결된 항목 수 = 세대. 정산 후 새로 생긴 장부는
+      // 같은 양이어도 새 의뢰 id를 받아 완료 기록과 충돌하지 않는다.
+      const generation = ctx.ledger.filter((e) => e.settled &&
+        e.subjectId === entry.subjectId && e.targetId === entry.targetId &&
+        e.kind === entry.kind).length;
+      for (const kind of kinds) {
+        const templateId = ledgerQuestTemplateId(kind, npc.id);
+        if ((ctx.cooldownUntil[questCooldownKey(templateId, ctx.hubId)] || 0) > ctx.gameMin)
+          continue;
+        offers.push(instantiateLedgerQuest(ctx, npc, entry, kind, generation,
+          [...present.values()]));
+      }
+    }
+  }
+  return offers;
+}
+
+function instantiateLedgerQuest(
+  ctx: LedgerQuestContext, npc: LedgerQuestNpc, entry: LedgerQuestEntry,
+  kind: LedgerQuestKind, generation: number, present: LedgerQuestNpc[],
+): QuestDef {
+  const settle = Math.min(entry.amount, LEDGER_SETTLE_CAP[kind]);
+  const instanceId =
+    `q_ledger_${kind}_${ctx.hubId}_${npc.id}_g${generation}_a${Math.round(entry.amount)}`;
+  const rng = questRng(`${ctx.seed}|ledger|${kind}|${ctx.hubId}|${npc.id}|g${generation}`);
+  const meta: LedgerQuestMeta = {
+    kind, subjectId: entry.subjectId, targetId: entry.targetId,
+    entryKind: entry.kind, settleAmount: settle, reason: entry.reason,
+  };
+  const base = {
+    id: instanceId, templateId: ledgerQuestTemplateId(kind, npc.id),
+    scope: "hub" as const, source: "ledger", giver: npc.id, giverName: npc.name,
+    originHubId: ctx.hubId, cooldownDays: LEDGER_COOLDOWN_DAYS[kind],
+    orgHubId: null, ledger: meta,
+  };
+  const talkGiver = (text: string, doneText: string): QuestStageDef =>
+    ({ type: "talk", target: npc.id, hubId: ctx.hubId, text, doneText });
+  switch (kind) {
+    case "gratitude_call": {
+      // 내가 진 은혜: 부탁(보따리 전달)을 들어주면 은혜가 정산된다.
+      const others = present.filter((n) => n.id !== npc.id);
+      const sameZone = npc.zoneKind
+        ? others.filter((n) => n.zoneKind === npc.zoneKind) : [];
+      const pool = sameZone.length ? sameZone : others;
+      const target = pool.length ? pick(rng, pool) : null;
+      return { ...base,
+        title: `은혜 갚기: ${npc.name}의 부탁`,
+        desc: `${npc.name}: “지난 일(${entry.reason})로 신세를 졌으니, 이 부탁 하나로 ` +
+          `은혜를 없던 걸로 합시다. 이 보따리를 ${target ? target.name : "내게"}에게 ` +
+          `전해 주시오.” (은혜 ${Math.round(entry.amount)} 중 ${settle} 정산)`,
+        stages: [
+          { type: "collect", target: `${instanceId}_item0`, count: 1, hubId: ctx.hubId,
+            label: "맡긴 보따리", text: `${npc.name}이(가) 맡긴 보따리 챙기기`,
+            spawn: { kind: "collect", where: "hub", name: "맡긴 보따리", count: 1 } },
+          target
+            ? { type: "talk", target: target.id, hubId: ctx.hubId,
+                text: `${target.name}에게 보따리 전하기`,
+                doneText: `${target.name}이(가) 보따리를 받았다. ${npc.name}과의 은혜가 정리됐다.` }
+            : talkGiver(`${npc.name}에게 보따리 건네기`,
+                `${npc.name}: “고맙소. 은혜는 이걸로 갚은 셈 치겠소.”`),
+        ],
+        reward: { standing: 2, credit: 3, reason: "은혜를 갚음" },
+        openable: { gold: 15 + settle, creditLoss: 8, rewardGold: 0 },
+        abandonCreditLoss: 8 };
+    }
+    case "gratitude_repay": {
+      // 상대가 진 은혜: 보은 사례를 받되, 사례를 막는 행패부터 치워 준다.
+      const foe = pick(rng, LEDGER_FOE_NAMES);
+      return { ...base,
+        title: `보은: ${npc.name}의 사례`,
+        desc: `${npc.name}: “지난 일(${entry.reason})의 은혜를 갚고 싶소. 다만 요즘 ` +
+          `행패 부리는 자가 있어 사례를 준비하기 어렵소. 그자를 물리쳐 주면 ` +
+          `제대로 갚겠소.” (은혜 ${Math.round(entry.amount)} 중 ${settle} 정산)`,
+        stages: [
+          { type: "defeat", target: `${instanceId}_foe0`, count: 1, hubId: ctx.hubId,
+            label: foe, text: `${npc.name}을(를) 괴롭히는 ${foe} 물리치기`,
+            spawn: { kind: "foe", where: "hub", name: foe, count: 1,
+              line: "남의 일에 끼어들지 마라!" } },
+          talkGiver(`${npc.name}에게 돌아가 사례 받기`,
+            `${npc.name}: “은혜를 조금이나마 갚았소. 잊지 않겠소.”`),
+        ],
+        reward: { gold: 10 + settle * 2, standing: 2, reason: "보은을 받음",
+          items: [{ item: "wound_powder", count: 1 }] },
+        abandonCreditLoss: 2 };
+    }
+    case "grudge_duel": {
+      const foe = pick(rng, LEDGER_FOE_NAMES);
+      return { ...base,
+        title: `도전장: ${npc.name}의 원한`,
+        desc: `${npc.name}: “지난 일(${entry.reason})을 잊지 않았소. 말로 풀 생각은 ` +
+          `없으니, 내세운 상대와 승부를 보시오. 지면 원한은 더 깊어질 것이오.” ` +
+          `(이기면 원한 ${Math.round(entry.amount)} 중 ${settle} 정산)`,
+        stages: [
+          { type: "defeat", target: `${instanceId}_foe0`, count: 1, hubId: ctx.hubId,
+            label: foe, text: `${npc.name}이(가) 내세운 ${foe}와 승부하기`,
+            spawn: { kind: "foe", where: "hub", name: foe, count: 1,
+              line: pick(rng, LEDGER_FOE_LINES) } },
+          talkGiver(`${npc.name}에게 승부 결과 알리기`,
+            `${npc.name}: “…졌소. 원한은 이걸로 접겠소.”`),
+        ],
+        reward: { gold: 8 + settle, standing: 4, reason: "도전장에서 승부를 봄" },
+        abandonCreditLoss: 5 };
+    }
+    case "grudge_reconcile": {
+      return { ...base,
+        title: `화해: ${npc.name}에게 배상하기`,
+        desc: `${npc.name}: “지난 일(${entry.reason})의 원한을 풀고 싶다면, 배상 ` +
+          `보따리를 마련해 직접 건네시오. 진심이 보이면 원한을 접겠소.” ` +
+          `(원한 ${Math.round(entry.amount)} 중 ${settle} 정산)`,
+        stages: [
+          { type: "collect", target: `${instanceId}_item0`, count: 1, hubId: ctx.hubId,
+            label: "배상 보따리", text: "배상 보따리 마련하기",
+            spawn: { kind: "collect", where: "hub", name: "배상 보따리", count: 1 } },
+          talkGiver(`${npc.name}에게 배상 보따리 건네기`,
+            `${npc.name}: “이 정도면… 원한을 접겠소.”`),
+        ],
+        reward: { standing: 3, credit: 4, reason: "화해함" },
+        openable: { gold: 20 + settle, creditLoss: 8, rewardGold: 0 },
+        abandonCreditLoss: 5 };
+    }
+  }
+}
+
+/** 장부 항목을 amount만큼 정산한다. 0 이하가 되면 종결(settled)하고,
+ *  원한이 복수 임계 아래로 내려가면 예정된 복수도 거둔다. */
+export function settleLedgerEntry(
+  state: WorldState, meta: LedgerQuestMeta, amount: number,
+): { settledAmount: number; fullySettled: boolean } | null {
+  const entry = state.ledger.find((e) => e.subjectId === meta.subjectId &&
+    e.targetId === meta.targetId && e.kind === meta.entryKind && !e.settled);
+  if (!entry) return null;
+  const settledAmount = Math.min(amount, entry.amount);
+  entry.amount -= settledAmount;
+  if (entry.amount <= 0) { entry.amount = 0; entry.settled = true; }
+  if (entry.kind === "grudge" && entry.amount < REVENGE_THRESHOLD) {
+    entry.revengeDueGameMin = null;
+    entry.revengeWarned = false;
+  }
+  return { settledAmount, fullySettled: entry.settled };
+}
+
+/** 은원 의뢰 완료 정산. 보따리를 연 해법은 정산되지 않는다
+ *  (applyQuestReward가 대신 원한을 얹는다). */
+export function settleLedgerQuest(
+  state: WorldState, def: QuestDef, prog: QuestProgress,
+): { settledAmount: number; fullySettled: boolean } | null {
+  if (!def.ledger || (prog.opened && def.openable)) return null;
+  return settleLedgerEntry(state, def.ledger, def.ledger.settleAmount);
 }
 
 /** data/quests.json 검증. */

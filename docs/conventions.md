@@ -106,6 +106,14 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `state.js` 전역 상태 `S`와 재할당 참조 `M` / `dom.js` DOM 헬퍼 `$`
   - `geom.js`·`roof.js` 순수 지오메트리(THREE 없음). 에셋 빌더 `tools/models/`와 런타임이 공용
   - `scene.js` 렌더러·씬·카메라·조명·도형 헬퍼 / `assets.js` 매니페스트·glTF 로더·폴백
+  - `water.js` 물 재질·파동 노멀맵·수면 UV·거품·수면 갱신 / `landforms.js` 절차 산·설선·산록 지형
+  - `wind.js` 공용 바람 유니폼·정점 스웨이 재질 / `textures.js` 절차 텍스처·젖은 표면·절차 노멀맵
+  - `scene.js` 등롱 글로우는 단일 `Points` 배치(`lanternGlow`)와 렌더 통계(`updateRenderStats`)를 쓴다.
+    작은 원거리 소품 그림자 LOD는 `hub-chunk.js`의 `LOD_SHADOW_DIST`가 담당한다.
+  - `post.js`는 high 품질 전용 저해상도 블룸·비네트/컬러 그레이드 포스트프로세스
+    (`tryPostRender`)를 담당하고, medium/low는 직접 렌더 경로를 유지한다.
+  - `contact-shadow.js`는 캐릭터·소품 아래 저비용 접지 블롭 섀도 인스턴싱을
+    담당한다. `glowMat` 공유 재질은 `updateGlowMaterials`로 밤/낮 발광을 조절한다.
   - `physics.js` 충돌·지면 / `characters.js` 캐릭터·말 메시
   - `hub.js` 객잔 마을 / `hub-templates.js` 거점 템플릿 / `hub-layout.js` 레이아웃 빌더
   - `hub-chunk.js` 청크 로드·카메라 가림 / `wilderness.js` 야외 스트리밍·서라운드·프리뷰

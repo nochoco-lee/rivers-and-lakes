@@ -1,25 +1,30 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612280940";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280940";
-import { M, S, checkTitleChange } from "./state.js?v=202612280940";
-import { addGroundPatch, box, cyl, label, mat, scene, waterMat, tuftGeometry, tuftMaterial } from "./scene.js?v=202612280940";
-import { texturedMat } from "./textures.js?v=202612280940";
-import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612280940";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612280940";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612280940";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612280940";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612280940";
-import { toast, updateHud } from "./ui.js?v=202612280940";
-import { addLedger } from "./systems.js?v=202612280940";
-import { showMenu } from "./actions.js?v=202612280940";
-import { spawnLootDrops } from "./loot.js?v=202612280940";
-import { spawnQuestEntities } from "./quests.js?v=202612280940";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612280940";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612280940";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612280940";
-import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612280940";
-import { clearAnimals } from "./wildlife.js?v=202612280940";
+import { clampStanding } from "./rules.js?v=202612282215";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612282215";
+import { M, S, checkTitleChange } from "./state.js?v=202612282215";
+import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612282215";
+import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js?v=202612282215";
+import { mountainPeak } from "./landforms.js?v=202612282215";
+import { windMat } from "./wind.js?v=202612282215";
+import { texturedMat } from "./textures.js?v=202612282215";
+import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612282215";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612282215";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612282215";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612282215";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612282215";
+import { toast, updateHud } from "./ui.js?v=202612282215";
+import { addLedger } from "./systems.js?v=202612282215";
+import { showMenu } from "./actions.js?v=202612282215";
+import { spawnLootDrops } from "./loot.js?v=202612282215";
+import { spawnQuestEntities } from "./quests.js?v=202612282215";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612282215";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612282215";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612282215";
+import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612282215";
+import { clearAnimals } from "./wildlife.js?v=202612282215";
+import { clearStaticContactShadows } from "./contact-shadow.js?v=202612282215";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612282215";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -53,6 +58,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   const info = terrainAtWorld(centerWorldX, centerWorldZ);
   const pal = TERRAIN_PALETTE[info.terrain];
   const group = new THREE.Group();
+  group.userData.occluderBoundary = true; // 청크 전체가 한 번에 반투명해지지 않게
   (ctx && ctx.parent ? ctx.parent : M.chunkGroup).add(group);
   const savedChunk = M.chunkGroup; M.chunkGroup = group; // box/cyl/tree 등이 이 청크에 붙게
   const collBefore = colliders.length;
@@ -63,6 +69,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   addGroundPatch(groundGeo, cx * 31 + cz * 17, 0.2);
   const g = new THREE.Mesh(groundGeo,
     texturedMat("ground", pal.ground, (CHUNK + 0.4) / 4.5, (CHUNK + 0.4) / 4.5, true));
+  tagOccluderMesh(g, "never");
   g.rotation.x = -Math.PI / 2; g.position.set(lx, gy, lz); g.receiveShadow = true; group.add(g);
   const rand = hashRand(cx, cz, 7);
   // 거점 프리뷰가 서는 자리(반경 40m)에는 소품을 심지 않는다 (건물 안에 나무/바위가 박히지 않게)
@@ -79,7 +86,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
     const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
     if (distToSeg(centerWorldX, centerWorldZ, a.x, a.z, b.x, b.z) < CHUNK * 0.72) {
       const ang = Math.atan2(b.x - a.x, b.z - a.z);
-      const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, gy + 0.035, lz, M.chunkGroup, "dirt");
+      const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, gy + 0.065, lz, M.chunkGroup, "dirt"); // 지면과 분리
+      tagOccluderMesh(road, "never");
       road.rotation.y = ang; road.castShadow = false;
       break;
     }
@@ -132,19 +140,65 @@ export function buildWildChunk(cx, cz, ctx = null) {
     ];
     const poly = clipPoly(quad, chunkRect);
     if (poly.length < 3) return false;
-    const pos = [];
-    for (const p of poly) pos.push(p.x - originX, y, p.z - originZ);
+    const pos = [], uv = [];
+    for (const p of poly) {
+      pos.push(p.x - originX, y, p.z - originZ);
+      // 강 방향(along/across) 기준 UV: 노멀맵 흐름이 하류를 따라간다
+      const dx = p.x - seg.ax, dz = p.z - seg.az;
+      const along = dx * seg.headingX + dz * seg.headingZ;
+      const across = dx * seg.headingZ - dz * seg.headingX;
+      uv.push(across / WATER_TILE_METERS, along / WATER_TILE_METERS);
+    }
     const idx = [];
     for (let i = 1; i < poly.length - 1; i++) idx.push(0, i, i + 1);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
     const material = isWater ? waterMat(color) : mat(color);
     material.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
+    tagOccluderMesh(mesh, "never");
     mesh.userData.riverRibbon = seg.riverId;
+    group.add(mesh);
+    return true;
+  };
+  // 강물 양쪽 가장자리 거품 띠. 한 세그먼트당 양안을 한 메시로 합친다.
+  const foamRibbon = (seg, width, y) => {
+    const px = seg.headingZ, pz = -seg.headingX, hw = width / 2;
+    const fw = Math.min(1.4, Math.max(0.35, width * 0.11));
+    const inner = Math.max(0, hw - fw), outer = hw;
+    const pos = [], uv = [], idx = [];
+    for (const side of [-1, 1]) {
+      const quad = [
+        { x: seg.ax + px * inner * side, z: seg.az + pz * inner * side },
+        { x: seg.bx + px * inner * side, z: seg.bz + pz * inner * side },
+        { x: seg.bx + px * outer * side, z: seg.bz + pz * outer * side },
+        { x: seg.ax + px * outer * side, z: seg.az + pz * outer * side },
+      ];
+      const poly = clipPoly(quad, chunkRect);
+      if (poly.length < 3) continue;
+      const base = pos.length / 3;
+      for (const p of poly) {
+        pos.push(p.x - originX, y, p.z - originZ);
+        const dx = p.x - seg.ax, dz = p.z - seg.az;
+        const along = dx * seg.headingX + dz * seg.headingZ;
+        const across = dx * px + dz * pz;
+        uv.push((across * side - inner) / Math.max(0.001, fw), along / WATER_TILE_METERS);
+      }
+      for (let i = 1; i < poly.length - 1; i++) idx.push(base, base + i, base + i + 1);
+    }
+    if (pos.length < 9) return false;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, foamMat());
+    mesh.userData.riverFoam = seg.riverId;
+    tagOccluderMesh(mesh, "never");
+    mesh.renderOrder = 1;
     group.add(mesh);
     return true;
   };
@@ -161,6 +215,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
         : seg.riverId === "canal" || seg.riverId === "grand_canal" ? 0x4a7a9a : 0x3e6a8a;
       ribbonMesh(seg, seg.widthMeters + 7, gy + 0.03, 0xc2b088, false); // 둑 모래 띠
       if (!ribbonMesh(seg, seg.widthMeters, gy + 0.055, waterColor, true)) continue;
+      foamRibbon(seg, seg.widthMeters, gy + 0.075);
       if (ctx && ctx.visualOnly) continue; // 서라운드는 시각 전용
       // 물 판정: 중심선을 청크 확장 영역으로 잘라 회전 물 구역으로 등록.
       // 로컬 좌표계(플레이어 pos와 동일)로 변환한다.
@@ -190,6 +245,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
       const heading = Math.atan2(bp.roadHeadingX, bp.roadHeadingZ);
       const len = bp.widthMeters + 18, bx = bp.x - originX, bz = bp.z - originZ;
       const deck = box(4.6, 0.35, len, 0xb8a888, bx, gy + 0.72, bz, group, "stone");
+      tagOccluderMesh(deck, "never");
       deck.rotation.y = heading; deck.userData.bridge = bp.riverId;
       if (!(ctx && ctx.visualOnly))
         addRotatedPlatform(bx, bz, 2.3, len / 2, heading, gy + 0.9);
@@ -197,6 +253,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
         const rx = bx + Math.cos(heading) * side * 2.15;
         const rz = bz - Math.sin(heading) * side * 2.15;
         const rail = box(0.22, 0.55, len, 0x9a8a76, rx, gy + 1.2, rz, group, "stone");
+        tagOccluderMesh(rail, "never");
         rail.rotation.y = heading;
         if (!(ctx && ctx.visualOnly))
           for (let d = -len / 2 + 3; d < len / 2 - 2; d += 4)
@@ -206,11 +263,12 @@ export function buildWildChunk(cx, cz, ctx = null) {
       for (const d of [-len / 3, 0, len / 3]) { // 교각
         const pier = box(3.6, 0.9, 1.1, 0x8a7a66,
           bx + Math.sin(heading) * d, gy + 0.3, bz + Math.cos(heading) * d, group, "stone");
+        tagOccluderMesh(pier, "never");
         pier.rotation.y = heading;
       }
       const lb = label(`${bp.riverName} 다리`, "#ffe9b8");
       lb.position.set(bx, gy + 3.4, bz); lb.scale.set(3.2, 0.8, 1);
-      group.add(lb);
+      tagOccluder(lb, "never"); group.add(lb);
     }
     // 나루터 부두: 배편을 타는 자리. 거점 영역 안 나루터는 거점 씬이 담당한다.
     for (const port of GEOGRAPHY.ports) {
@@ -222,16 +280,17 @@ export function buildWildChunk(cx, cz, ctx = null) {
       const at = riverAtWorld(pw.x, pw.z);
       const heading = Math.atan2(at.headingX, at.headingZ);
       const pier = box(3.4, 0.35, 15, 0x9a7a52, px, gy + 0.55, pz, group, "wood");
+      tagOccluderMesh(pier, "never");
       pier.rotation.y = heading; pier.userData.portDock = port.id;
       if (!(ctx && ctx.visualOnly))
         addRotatedPlatform(px, pz, 1.7, 7.5, heading, gy + 0.73);
       for (const [sx, sz] of [[-1.4, -6], [1.4, -6], [-1.4, 6], [1.4, 6]])
-        cyl(0.14, 0.16, 1.1, 0x6a4f30,
+        tagOccluderMesh(cyl(0.14, 0.16, 1.1, 0x6a4f30,
           px + sx * Math.cos(heading) + sz * Math.sin(heading), gy + 0.4,
-          pz - sx * Math.sin(heading) + sz * Math.cos(heading), group, 7, "wood");
+          pz - sx * Math.sin(heading) + sz * Math.cos(heading), group, 7, "wood"), "never");
       const lb = label(port.name, "#ffe9b8");
       lb.position.set(px, gy + 3.6, pz); lb.scale.set(3.6, 0.9, 1);
-      group.add(lb);
+      tagOccluder(lb, "never"); group.add(lb);
       lanternAt(px + 2.4, pz, gy + 0.7);
     }
   }
@@ -254,6 +313,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
       inst.setMatrixAt(i, dummy.matrix);
     }
     inst.instanceMatrix.needsUpdate = true;
+    tagOccluderMesh(inst, "never");
     group.add(inst);
   }
   // 길가 객잔/폐사찰 자리 결정 (독립 해시 스트림이라 소품 배치와 무관하게
@@ -273,13 +333,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
         Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
     if (info.terrain === "mountain" && r < 0.3) {
       const s2 = 4 + rand() * 6;
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(s2, s2 * 1.9, 8), mat(0x84848e));
-      peak.position.set(x, gy + s2 * 0.8, z); peak.rotation.y = rand() * 3;
-      peak.castShadow = true; group.add(peak);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(s2 * 0.34, s2 * 0.62, 8), mat(0xf2f6f8));
-      cap.position.set(x, gy + s2 * 1.44, z); cap.rotation.y = peak.rotation.y; group.add(cap);
-      const skirt = new THREE.Mesh(new THREE.ConeGeometry(s2 * 1.25, s2 * 0.7, 8), mat(0x6f9a52));
-      skirt.position.set(x, gy + s2 * 0.3, z); skirt.rotation.y = peak.rotation.y + 0.4; group.add(skirt);
+      group.add(mountainPeak({
+        x, z, baseY: gy, size: s2, color: 0x84848e, snow: true,
+        seed: x * 31 + z * 17, ridges: 2, skirtColor: 0x6f9a52,
+      }));
       addCollider(x, z, s2 * 0.9, s2 * 0.9, s2 * 1.6);
     } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, gy, true);
     else if (info.terrain === "jungle" && r < 0.8) tree(x, z, gy, pal.leaf);
@@ -424,12 +481,12 @@ export function previewBuilding(g, x, z, w, d, h, baseY, wallC, roofC) {
 export function previewTree(g, x, z, baseY, leafC, s = 1) {
   const trunk = cyl(0.22 * s, 0.3 * s, 2.2 * s, WOOD, x, baseY + 1.1 * s, z, g);
   trunk.castShadow = false;
-  const c = new THREE.Mesh(new THREE.SphereGeometry(1.8 * s, 8, 6), mat(leafC));
+  const c = new THREE.Mesh(new THREE.SphereGeometry(1.8 * s, 8, 6),
+    windMat(leafC, { amplitude: 0.10, frequency: 1.0, minY: -0.2, maxY: 0.9, cross: 0.5 }));
   c.position.set(x, baseY + 3.4 * s, z); g.add(c);
 }
-export function previewPeak(g, x, z, s, c) {
-  const peak = new THREE.Mesh(new THREE.ConeGeometry(s, s * 1.9, 7), mat(c));
-  peak.position.set(x, s * 0.8, z); g.add(peak);
+export function previewPeak(g, x, z, s, c, opts = {}) {
+  g.add(mountainPeak({ x, z, baseY: 0, size: s, color: c, ridges: 1, ...opts }));
 }
 export function buildHubPreview(loc) {
   const g = new THREE.Group();
@@ -443,11 +500,11 @@ export function buildHubPreview(loc) {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 32),
       texturedMat("ground", layout.ground.color, radius / 3, radius / 3));
     disc.rotation.x = -Math.PI / 2; disc.position.y = -0.04; g.add(disc);
-    for (const road of layout.roads || []) {
+    (layout.roads || []).forEach((road, roadIdx) => {
       const m = previewBox(g, road.w, 0.06, road.d, road.color ?? 0xcbb98a,
-        road.x, (road.y ?? 0) + 0.02, road.z, "dirt");
+        road.x, (road.y ?? 0) + 0.02 + (roadIdx % 3) * 0.018, road.z, "dirt"); // 교차 윗면 분리
       if (road.rotationY) m.rotation.y = road.rotationY;
-    }
+    });
     for (const el of layout.elements) {
       const baseY = el.baseY || 0;
       if (el.kind === "hall" || el.kind === "inn_building" || el.kind === "den_building") {
@@ -467,8 +524,9 @@ export function buildHubPreview(loc) {
         previewBox(g, 0.5, 4.2, 0.5, el.color ?? 0xa03a2a, el.x + 2.6, baseY + 2.1, el.z);
         previewBox(g, 7.2, 0.5, 0.7, 0x4a4a55, el.x, baseY + 4.35, el.z);
       } else if (el.kind === "canal") {
+        const cw = el.w || 7, cd = el.d || 60;
         const water = new THREE.Mesh(
-          new THREE.PlaneGeometry(el.w || 7, el.d || 60), mat(0x4a7a9a));
+          scaleWaterUV(new THREE.PlaneGeometry(cw, cd), cw, cd), waterMat(0x4a7a9a));
         water.rotation.x = -Math.PI / 2; water.position.set(el.x, 0.05, el.z);
         g.add(water);
         for (const bz of el.bridges || [el.z - 2])
@@ -559,7 +617,8 @@ export function buildHubPreview(loc) {
       }
       break;
     case "dock": {
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(44, 80), mat(0x3e6a8a));
+      const water = new THREE.Mesh(
+        scaleWaterUV(new THREE.PlaneGeometry(44, 80), 44, 80), waterMat(0x3e6a8a));
       water.rotation.x = -Math.PI / 2; water.position.set(24, 0.02, 0); g.add(water);
       previewBox(g, 18, 0.35, 4.5, 0x9a7a52, 6, 0.35, 0);
       previewBuilding(g, -14, -8, 7, 5, 3.2, 0, 0x8a7358, 0x5a4632);
@@ -668,6 +727,7 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   clearTerrain();
   S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; clearRoadsideInns();
   clearAnimals(); // 짐승 개체는 씬과 함께 치우고 야외에서 새로 돌아다닌다
+  clearStaticContactShadows();
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId, worldX, worldZ, worldX0: hub.x, worldZ0: hub.z,
@@ -699,6 +759,7 @@ export function restoreWilderness(saved) { // 세이브 이어하기: 야외 한
   clearTerrain();
   S.npcs = []; S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; clearRoadsideInns();
   clearAnimals();
+  clearStaticContactShadows();
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId: saved.originId ?? S.locationId,

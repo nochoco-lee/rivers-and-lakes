@@ -1,6 +1,7 @@
 // assets.js — 에셋 매니페스트 + glTF 로더 + 폴백
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { collectOccluders } from "./hub-chunk.js?v=202612280940";
+import { collectOccluders } from "./hub-chunk.js?v=202612282215";
+import { tagOccluderMesh } from "./occluder.js?v=202612282215";
 
 // ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
 // assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
@@ -136,6 +137,31 @@ export function scheduleCollectOccluders() {
 // 소나무는 수백 그루라 멀리서는 가벼운 모델을 쓴다
 export const PINE_LOD = { id: "pine_far", distance: 30 };
 export const BAMBOO_LOD = { id: "bamboo_far", distance: 30 };
+const SHELL_ASSETS = new Set(["hall", "inn", "city_gate"]);
+const NEVER_ASSETS = new Set(["table", "chest", "lantern", "horse", "character"]);
+const TREE_ASSETS = new Set(["pine", "pine_far", "bamboo", "bamboo_far"]);
+/** 에셋 노드 이름으로 카메라 가림 범위를 정한다 (등롱·소품은 불투명). */
+export function tagAssetOccluders(root, assetId) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (NEVER_ASSETS.has(assetId)) { tagOccluderMesh(o, "never"); return; }
+    if (TREE_ASSETS.has(assetId)) { tagOccluderMesh(o, "shell"); return; }
+    if (!SHELL_ASSETS.has(assetId)) return;
+    const names = [];
+    let n = o;
+    while (n && n !== root.parent) {
+      if (n.name) names.push(n.name);
+      if (n === root) break;
+      n = n.parent;
+    }
+    if (names.includes("lanterns")) tagOccluderMesh(o, "never");
+    else if (names.some((name) =>
+      ["wall", "roof", "window_paper"].includes(name)))
+      tagOccluderMesh(o, "shell");
+    else tagOccluderMesh(o, "never");
+  });
+  return root;
+}
 export const AssetManager = {
   manifest: null, manifestUrl: null, templates: new Map(), tints: new Map(), failed: false,
   async init() {
@@ -176,9 +202,10 @@ export const AssetManager = {
   // opts: {scale:[x,y,z], rotationY, tint:{materialName:hex}, shareTint, lod:{id,distance}, onLoad(root)}
   place(id, placeholder, opts = {}) {
     const own = new Map(); // 이 인스턴스 전용 재질 (이름당 하나)
-    const make = (template) => {
+    const make = (template, assetId = id) => {
       const root = template.clone(true);
       root.traverse((o) => { if (o.isMesh) o.userData.sharedAsset = true; });
+      tagAssetOccluders(root, assetId);
       if (opts.scale) root.scale.set(...opts.scale);
       if (opts.rotationY) root.rotation.y = opts.rotationY;
       if (opts.tint) root.traverse((o) => {
@@ -203,7 +230,7 @@ export const AssetManager = {
       if (farTemplate && THREE.LOD) { // 카메라에서 멀면 가벼운 모델로 바꿔 그린다
         const lod = new THREE.LOD();
         lod.addLevel(root, 0);
-        lod.addLevel(make(farTemplate), opts.lod.distance);
+        lod.addLevel(make(farTemplate, opts.lod.id), opts.lod.distance);
         root = lod;
       }
       for (const child of [...placeholder.children])

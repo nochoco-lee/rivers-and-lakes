@@ -1,10 +1,11 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280940";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612280940";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612280940";
-import { addCollider } from "./physics.js?v=202612280940";
-import { Part } from "./geom.js?v=202612280940";
+import { M, S } from "./state.js?v=202612282215";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612282215";
+import { windMat } from "./wind.js?v=202612282215";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612282215";
+import { addCollider } from "./physics.js?v=202612282215";
+import { Part } from "./geom.js?v=202612282215";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -273,7 +274,9 @@ export function bamboo(x, z, baseY = 0) {
       cyl(0.072, 0.072, 0.055, 0x3e7a3e, bx + lean * (h / 4) * k * -1, (h / 4) * k, bz, M.chunkGroup, 8);
     for (let k = 0; k < 3; k++) { // 잎 다발
       const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.6, 6),
-        mat(k % 2 ? 0x3e8a3e : 0x55a84e));
+        windMat(k % 2 ? 0x3e8a3e : 0x55a84e, {
+          amplitude: 0.16, frequency: 1.45, minY: -0.35, maxY: 0.8, cross: 0.7,
+        }));
       const a = k * 1.26 + i * 0.7;
       leaf.position.set(bx + Math.cos(a) * 0.55, h - 0.25 - (k % 3) * 0.5, bz + Math.sin(a) * 0.55);
       leaf.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
@@ -319,7 +322,9 @@ export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
     const layers = [[0, 0, 0, 1, -0.05], [0.2, 0.34, -0.12, 0.7, 0.08]];
     for (const [ox, oy, oz, rs, dl] of layers) {
       const c = new THREE.Mesh(new THREE.SphereGeometry(r * rs, 10, 7),
-        mat(base.clone().offsetHSL((rnd() - 0.5) * 0.03, 0, dl).getHex()));
+        windMat(base.clone().offsetHSL((rnd() - 0.5) * 0.03, 0, dl).getHex(), {
+          amplitude: 0.11, frequency: 1.05, minY: -0.25, maxY: 0.9, cross: 0.55,
+        }));
       c.scale.y = 0.62;
       c.position.set(px + ox * r, py + oy * r, pz + oz * r);
       c.castShadow = true; g.add(c);
@@ -328,7 +333,9 @@ export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
   for (let i = 0; i < 4; i++) { // 밑동 풀 포기
     const a = i * 0.79 + rnd() * 0.4;
     const grass = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.6, 5),
-      mat(i % 2 ? 0x5a9a4a : 0x6aa854));
+      windMat(i % 2 ? 0x5a9a4a : 0x6aa854, {
+        amplitude: 0.12, frequency: 1.6, minY: -0.28, maxY: 0.3, cross: 0.5,
+      }));
     grass.position.set(Math.cos(a) * 0.68, 0.27, Math.sin(a) * 0.68);
     grass.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38);
     g.add(grass);

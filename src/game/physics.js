@@ -1,6 +1,6 @@
 // physics.js — 충돌체/플랫폼/지면 판정
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612280940";
+import { S } from "./state.js?v=202612282215";
 
 // ---------- 충돌/지면 ----------
 // colliders: 벽 등 XZ AABB (top 아래에 있을 때만 막음)
@@ -223,7 +223,87 @@ export function fallOutcome(drop, landingGrade) {
     return { damage: Math.round((effectiveDrop - 5) * 10), downed: false, slid, effectiveDrop };
   return { damage: 0, downed: false, slid, effectiveDrop };
 }
+/** 경사로 슬래브 아래(속이 찬 비탈 속)에 있는가. */
+export function isUnderRamp(x, z, feetY) {
+  return ramps.some((r) => x >= r.minX && x <= r.maxX &&
+    z >= r.minZ && z <= r.maxZ && rampHeightAt(r, x, z) > feetY + 0.55);
+}
+/**
+ * 접근 가능한 평지 지점 탐색 (퀘스트 수집물·적 스폰용).
+ * 건물 안/지붕 아래, 경사로 위·아래, 물, 절벽 가장자리를 피하고
+ * 앵커에서 가까운 평지를 돌려준다. 못 찾으면 null.
+ * opts: { avoidRects: [{minX,maxX,minZ,maxZ}], avoidPoints: [{x,z}], minSep }
+ */
+export function accessibleFlatSpotNear(x, z, opts = {}) {
+  const b = S.bounds || { minX: -90, maxX: 90, minZ: -90, maxZ: 90 };
+  const avoidRects = opts.avoidRects || [];
+  const avoidPoints = opts.avoidPoints || [];
+  const minSep = opts.minSep ?? 2.4;
+  const valid = (cx, cz) => {
+    if (cx < b.minX + 1 || cx > b.maxX - 1 ||
+        cz < b.minZ + 1 || cz > b.maxZ - 1) return null;
+    if (avoidPoints.some((p) => Math.hypot(p.x - cx, p.z - cz) < minSep))
+      return null;
+    if (avoidRects.some((r) => cx > r.minX - 0.5 && cx < r.maxX + 0.5 &&
+        cz > r.minZ - 0.5 && cz < r.maxZ + 0.5)) return null;
+    // 경사로 위도 아래도 아닌 평지여야 한다
+    if (ramps.some((r) => cx >= r.minX - 0.4 && cx <= r.maxX + 0.4 &&
+        cz >= r.minZ - 0.4 && cz <= r.maxZ + 0.4)) return null;
+    const y = spawnSurfaceHeight(cx, cz);
+    // 머리 위 플랫폼(지붕·테라스 아래·건물 안)이 있으면 제외
+    if (nearPlatforms(cx, cz).some((p) => platformContains(p, cx, cz) &&
+        p.top > y + 0.55)) return null;
+    if (waterAt(cx, cz)) return null;
+    if (nearColliders(cx, cz).some((c) =>
+        cx > c.minX - 0.75 && cx < c.maxX + 0.75 &&
+        cz > c.minZ - 0.75 && cz < c.maxZ + 0.75 && c.top > y + 0.55))
+      return null;
+    // 사방 1.1m가 비슷한 높이면 걸어 닿을 수 있는 평지다 (절벽·탁자 위 제외)
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      const nx = cx + Math.cos(a) * 1.1, nz = cz + Math.sin(a) * 1.1;
+      if (Math.abs(surfaceHeightAt(nx, nz) - y) > 0.4) return null;
+      if (isUnderRamp(nx, nz, y)) return null;
+    }
+    return { x: cx, y, z: cz };
+  };
+  for (const r of [0, 1.5, 3, 4.5, 6, 8, 10, 13, 16, 20, 25, 30, 36, 44, 54, 66]) {
+    const angles = r === 0 ? [0]
+      : Array.from({ length: 16 }, (_, i) => i * Math.PI / 8 + r * 0.37);
+    for (const a of angles) {
+      const hit = valid(x + Math.cos(a) * r, z + Math.sin(a) * r);
+      if (hit) return hit;
+    }
+  }
+  // 앵커 주변에서 못 찾으면 거점 전체를 격자로 훑어 가장 가까운 평지를 쓴다
+  const grid = [];
+  for (let gx = b.minX + 2; gx <= b.maxX - 2; gx += 2)
+    for (let gz = b.minZ + 2; gz <= b.maxZ - 2; gz += 2)
+      grid.push([Math.hypot(gx - x, gz - z), gx, gz]);
+  grid.sort((p, q) => p[0] - q[0]);
+  for (const [, gx, gz] of grid) {
+    const hit = valid(gx, gz);
+    if (hit) return hit;
+  }
+  return null;
+}
 export function resolveColliders(pos, radius, feetY, opts = {}) {
+  // 경사로 아래는 속이 찬 비탈이다. 옆으로 파고들면 가장 가까운 면으로 밀어낸다
+  // (낮은 발끝에서는 높이가 낮아 자연스럽게 올라타는 동선이 유지된다).
+  for (const r of ramps) {
+    if (pos.x < r.minX - radius || pos.x > r.maxX + radius ||
+        pos.z < r.minZ - radius || pos.z > r.maxZ + radius) continue;
+    if (rampHeightAt(r, pos.x, pos.z) <= feetY + 0.55) continue;
+    const exits = [
+      [pos.x - (r.minX - radius), () => { pos.x = r.minX - radius; }],
+      [(r.maxX + radius) - pos.x, () => { pos.x = r.maxX + radius; }],
+      [pos.z - (r.minZ - radius), () => { pos.z = r.minZ - radius; }],
+      [(r.maxZ + radius) - pos.z, () => { pos.z = r.maxZ + radius; }],
+    ].sort((a, b) => a[0] - b[0]);
+    // 얕게 파고든 경우만 되민다. 깊이 들어간 상태(급비탈 미끄러짐·낙하)를
+    // 반대편 면으로 순간이동시키면 안 된다.
+    if (exits[0][0] <= 1.0) exits[0][1]();
+  }
   // 겹친 충돌체 사이에서 한쪽으로 밀려 다른 쪽에 박히는 끼임을 줄이려 2회 반복
   for (let pass = 0; pass < 2; pass++)
   for (const c of nearColliders(pos.x, pos.z)) {

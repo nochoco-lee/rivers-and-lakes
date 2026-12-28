@@ -4,18 +4,18 @@
 // 맞바꾸고, 꺾인 상대의 원한이 하극상 도전으로 돌아오며, 교내 의뢰가
 // 도전 사이 공헌을 쌓는 일상이다. 도전자는 유틸리티 AI(behavior.js)가
 // 성격·원한·전력으로 정한다 — 하드코딩 분기가 아니다.
-import { S, effMaxHp } from "./state.js?v=202612280940";
-import { clampStanding } from "./rules.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
-import { makeNpc } from "./characters.js?v=202612280940";
-import { assignSchedules } from "./schedule.js?v=202612280940";
-import { decideForNpc } from "./behavior.js?v=202612280940";
-import { addLedger } from "./systems.js?v=202612280940";
-import { affiliation, gainContribution, rankName } from "./sects.js?v=202612280940";
-import { grantItem, itemDefById } from "./economy.js?v=202612280940";
-import { playSfx } from "./audio.js?v=202612280940";
-import { setArmed } from "./armed.js?v=202612280940";
-import { frontRankDelta, shiftFrontline } from "./frontline.js?v=202612280940";
+import { S, effMaxHp } from "./state.js?v=202612282215";
+import { clampStanding } from "./rules.js?v=202612282215";
+import { toast } from "./ui.js?v=202612282215";
+import { makeNpc } from "./characters.js?v=202612282215";
+import { assignSchedules } from "./schedule.js?v=202612282215";
+import { decideForNpc } from "./behavior.js?v=202612282215";
+import { addLedger } from "./systems.js?v=202612282215";
+import { affiliation, gainContribution, rankName } from "./sects.js?v=202612282215";
+import { grantItem, itemDefById } from "./economy.js?v=202612282215";
+import { playSfx } from "./audio.js?v=202612282215";
+import { setArmed } from "./armed.js?v=202612282215";
+import { frontRankDelta, shiftFrontline } from "./frontline.js?v=202612282215";
 
 // ---------- 코어 미러 (src/core/magyo.ts와 같은 규칙) ----------
 export const MAGYO_HUB_ID = "magyo_hq";
@@ -554,6 +554,7 @@ export function spawnMagyoNpcs() {
     npc.job = "martial";
     npc.faction = "magyo";
     npc.magyoRung = true;
+    npc.magyoRank = rung.rank;
     npc.magyoFaction = magyoFactionOfNpc(rung.npcId)?.id || null;
     npc.maxHp = rung.maxHp;
     npc.hp = rung.maxHp; // 본산에서는 상처를 추스르고 서열전에 선다
@@ -580,6 +581,7 @@ export function spawnMagyoNpcs() {
   leader.job = "martial";
   leader.faction = "magyo";
   leader.magyoLeader = true;
+  leader.magyoRank = MAGYO_LEADER.rank;
   leader.maxHp = MAGYO_LEADER.maxHp;
   leader.hp = MAGYO_LEADER.maxHp;
   leader.dmg = MAGYO_LEADER.dmg;

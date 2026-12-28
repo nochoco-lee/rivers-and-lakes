@@ -17,9 +17,9 @@ const byId = (id: string) => arts.find((a: any) => a.id === id);
 test("금기 무공 데이터: 마공·독공·혈공 분류와 무게", () => {
   assert.deepEqual(validateMartialArts(data), []);
   const taboo = arts.filter((a: any) => a.taboo);
-  assert.equal(taboo.length, 12, "금기 무공 12종");
+  assert.equal(taboo.length, 15, "금기 무공 15종 (남만 고독 3종 포함)");
   assert.equal(taboo.filter((a: any) => a.taboo === "demon").length, 5);
-  assert.equal(taboo.filter((a: any) => a.taboo === "poison").length, 6);
+  assert.equal(taboo.filter((a: any) => a.taboo === "poison").length, 9);
   assert.equal(taboo.filter((a: any) => a.taboo === "blood").length, 1);
   // 무게: 입문 1 < 중급·강호 2 < 상승·기연 3, 금기 아니면 0
   assert.equal(tabooSeverity(byId("magyo_blood_step")), 1);

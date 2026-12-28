@@ -1,23 +1,24 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612280940";
-import { M, S } from "./state.js?v=202612280940";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612280940";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612280940";
-import { makeNpc } from "./characters.js?v=202612280940";
-import { buildLocationScene } from "./hub-layout.js?v=202612280940";
-import { locationById } from "./map.js?v=202612280940";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612280940";
-import { updateHud } from "./ui.js?v=202612280940";
-import { makeTraceMarker } from "./systems.js?v=202612280940";
-import { spawnQuestEntities } from "./quests.js?v=202612280940";
-import { resetSectAlert } from "./hostility.js?v=202612280940";
-import { spawnMagyoNpcs } from "./magyo.js?v=202612280940";
-import { spawnDesignatedTeacherNpcs } from "./martial.js?v=202612280940";
-import { spawnPortBoatman } from "./river.js?v=202612280940";
-import { spawnStoryNpcs } from "./story.js?v=202612280940";
-import { spawnLootDrops } from "./loot.js?v=202612280940";
-import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612280940";
+import { hubLayoutOf } from "./data.js?v=202612282215";
+import { M, S } from "./state.js?v=202612282215";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612282215";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612282215";
+import { makeNpc } from "./characters.js?v=202612282215";
+import { buildLocationScene } from "./hub-layout.js?v=202612282215";
+import { locationById } from "./map.js?v=202612282215";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612282215";
+import { updateHud } from "./ui.js?v=202612282215";
+import { makeTraceMarker } from "./systems.js?v=202612282215";
+import { spawnQuestEntities } from "./quests.js?v=202612282215";
+import { resetSectAlert } from "./hostility.js?v=202612282215";
+import { spawnMagyoNpcs } from "./magyo.js?v=202612282215";
+import { ensureAllNpcMartialGrowth, npcPersistRecord, spawnDesignatedTeacherNpcs } from "./martial.js?v=202612282215";
+import { spawnPortBoatman } from "./river.js?v=202612282215";
+import { spawnStoryNpcs } from "./story.js?v=202612282215";
+import { spawnLootDrops } from "./loot.js?v=202612282215";
+import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612282215";
+import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, occluderKind } from "./occluder.js?v=202612282215";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -37,9 +38,7 @@ export function disposeChunk(group) {
   pruneLanterns();
 }
 export function saveChunkState() {
-  for (const n of S.npcs)
-    S.npcPersist[n.id] = { memories: [...n.memories], disposition: n.disposition,
-      hp: n.hp, dead: n.dead };
+  for (const n of S.npcs) S.npcPersist[n.id] = npcPersistRecord(n);
   if (S.locationId === "inn_village")
     S.innPersist = {
       tablesBroken: S.tables.map((t) => t.broken),
@@ -50,7 +49,8 @@ export function saveChunkState() {
   for (const tr of S.traces) { tr.marker = null; tr.lb = null; } // 마커는 청크와 함께 폐기
 }
 // ---------- 카메라 가림 제거 ----------
-// 카메라→플레이어 광선에 걸리는 건물 메시는 반투명하게 만든다.
+// 카메라→플레이어 광선에 걸리는 건물 외피(벽·지붕·문·창문)만 반투명하게
+// 만든다. 실내 가구·NPC·소품은 occluder.js 분류로 후보에서 제외한다.
 // visible=false로 완전히 숨기면 충돌체만 남아 "보이지 않는 벽"이 되므로
 // (2026-12-26 버그), 옅게라도 보이게 해 막힌 이유를 알 수 있게 한다.
 export let occluderCandidates = [];
@@ -87,31 +87,33 @@ export function collectOccluders() {
   M.chunkGroup.traverse((o) => {
     if (!o.isMesh) return;
     if (o.geometry && o.geometry.type === "PlaneGeometry") return; // 땅/운하 평면 제외
-    let n = o, isPerson = false;
-    while (n) { if (n.userData && (n.userData.person || n.userData.hubPreview)) { isPerson = true; break; } n = n.parent; }
-    if (!isPerson) {
-      // 큰 거점에서는 후보가 수천 개가 된다. 정적 메시의 월드 좌표를 캐시해
-      // 매 프레임 플레이어 근처 것만 광선 검사한다 (성능).
-      o.userData._worldPos = o.getWorldPosition(new THREE.Vector3());
-      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-      const bs = o.geometry.boundingSphere;
-      o.userData._boundR = bs ? bs.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) : 0;
-      occluderCandidates.push(o);
-    }
+    if (!isOccluderCandidate(o)) return; // 실내 가구·NPC·소품은 가림 후보가 아니다
+    // 큰 거점에서는 후보가 수천 개가 된다. 정적 메시의 월드 좌표를 캐시해
+    // 매 프레임 플레이어 근처 것만 광선 검사한다 (성능).
+    o.userData._worldPos = o.getWorldPosition(new THREE.Vector3());
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const bs = o.geometry.boundingSphere;
+    o.userData._boundR = bs ? bs.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) : 0;
+    occluderCandidates.push(o);
   });
 }
 export function ghostOccluderGroup(mesh) {
+  const kind = occluderKind(mesh);
+  if (kind === "interior" || kind === "never" || !isOccluderCandidate(mesh))
+    return;
   // 건물 한 부분만 반투명해지면 나머지 벽·지붕이 여전히 캐릭터를 가린다.
-  // occluderGroup(전각/성문/객잔) 단위로 전체를 반투명하게 한다.
+  // occluderGroup 단위로 묶되, 그룹 안에서는 외피 표시 메시만 반투명하게
+  // 한다. 실내 가구·소품·간판·등롱은 불투명을 유지한다.
   let n = mesh, group = null;
   while (n) { if (n.userData && n.userData.occluderGroup) { group = n; break; } n = n.parent; }
-  if (!group) { // 청크 직속 그룹(노점·소품 등) 단위로 묶는다
+  if (!group) { // 청크 직속 그룹(노점·나무 등) 단위로 묶는다
     n = mesh;
-    while (n.parent && n.parent !== M.chunkGroup) n = n.parent;
+    while (n.parent && n.parent !== M.chunkGroup &&
+        !n.parent.userData?.occluderBoundary) n = n.parent;
     if (n !== mesh && n.isGroup) group = n;
   }
   if (!group) { ghostOccluder(mesh); return; }
-  group.traverse((o) => { if (o.isMesh) ghostOccluder(o); });
+  for (const o of ghostableOccluderMeshes(group)) ghostOccluder(o);
 }
 export function updateOccluders(target) {
   restoreOccluders();
@@ -144,6 +146,7 @@ export function updateOccluders(target) {
   const hitMeshes = new Set();
   // 카메라-플레이어 사이를 막을 수 있는 건 플레이어 근처(카메라 거리+여유)뿐이다
   const near = occluderCandidates.filter((o) => {
+    if (!isOccluderVisible(o)) return false; // 에셋 교체로 숨긴 폴백·LOD 그룹 제외
     const wp = o.userData._worldPos;
     if (!wp) return true;
     const dx = wp.x - base.x, dz = wp.z - base.z;
@@ -165,6 +168,23 @@ export function updateOccluders(target) {
 // 큰 도시는 건물 수백 채·소품 수백 개가 한 청크에 들어간다. 안개(fog far 266, 거점 1.4배)
 // 너머 그룹은 그리지 않고, 간판 이름표는 가까이서만 보인다. 충돌·시뮬은 그대로다.
 export const LOD_HIDE_DIST = 249, LOD_SHOW_DIST = 230, LOD_LABEL_DIST = 81; // 거점 1.4배 확대 비례
+// 그림자 LOD도 패치 기준값(96/88m, 반경 4.5m)을 거점 1.4배 확대에 맞춰 환산한다.
+export const LOD_SHADOW_DIST = 134, LOD_SHADOW_ON_DIST = 123, LOD_SHADOW_RADIUS = 6.3;
+function smallShadowCasters(group, known = []) {
+  const out = [], knownSet = new Set(known), sc = new THREE.Vector3();
+  group.traverse((o) => {
+    if (!o.isMesh || (!o.castShadow && !knownSet.has(o))) return;
+    const geo = o.geometry;
+    if (!geo) return;
+    if (!geo.boundingSphere) geo.computeBoundingSphere();
+    const bs = geo.boundingSphere;
+    if (!bs) return;
+    o.getWorldScale(sc);
+    const r = bs.radius * Math.max(Math.abs(sc.x), Math.abs(sc.y), Math.abs(sc.z));
+    if (r <= LOD_SHADOW_RADIUS) out.push(o); // 큰 건물은 계속 그림자를 드리운다
+  });
+  return out;
+}
 export function collectLodGroups() {
   S.lodGroups = [];
   if (!M.chunkGroup) return;
@@ -198,6 +218,17 @@ export function updateHubLod(force = false) {
     if (e.group.visible && e.labels.length) {
       const show = d < LOD_LABEL_DIST;
       for (const lb of e.labels) lb.visible = show;
+    }
+    // 원거리에서는 작은 소품의 그림자 패스 드로우콜을 끈다 (히스테리시스).
+    // 비동기 에셋 교체로 뒤늦게 붙은 메시도 전환 시점에 다시 모아 합친다.
+    const shadowOff = e.shadowOff === true;
+    if ((!shadowOff && d > LOD_SHADOW_DIST) || (shadowOff && d < LOD_SHADOW_ON_DIST)) {
+      e.shadowMeshes = smallShadowCasters(e.group, e.shadowMeshes || []);
+      if (e.shadowMeshes.length) {
+        const off = !shadowOff;
+        for (const m of e.shadowMeshes) m.castShadow = !off;
+        e.shadowOff = off;
+      }
     }
   }
 }
@@ -262,6 +293,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   resetSectAlert(loc); // 거점 경계 단계 초기화 (소속·원한으로 다음 틱에 판정)
   announceFrontOnEnter(id); // 접경 전선이 평소와 다르면 입장 분위기 안내
   spawnQuestEntities(true); // 진행 중 퀘스트 대상을 이 거점 씬에 재배치
+  ensureAllNpcMartialGrowth(); // NPC 무공 성장 최대 체력을 첫 화면부터 반영
   updateHubLod(true);
   updateHud();
   return true;

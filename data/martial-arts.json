@@ -2281,6 +2281,204 @@
    "teacherName": "짐꾼",
    "teacherPlace": "수로채 나루터",
    "specialTeacher": false
+  },
+  {
+   "id": "bukhae_hanbing_qigong",
+   "name": "한빙심법",
+   "icon": "❄",
+   "kind": "qigong",
+   "faction": "neutral",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "sect": "bukhae",
+   "sectName": "북해빙궁",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 35,
+   "guestTeachable": true,
+   "teacherNpcId": "bukhae_host",
+   "teacherName": "지객 제자",
+   "teacherPlace": "북해빙궁 마당 손님 빙옥 앞",
+   "specialTeacher": false,
+   "desc": "북해빙궁 객원 입문 심법. 한기를 몸에 둘러 장기전과 추위에 버틴다. 빠른 검세는 약하다.",
+   "manualItem": "manual_bukhae_hanbing_qigong",
+   "bonusPerStage": {
+    "maxHp": 12,
+    "energyRegen": 0.5
+   },
+   "balance": {
+    "speed": 0.95,
+    "energyCost": 1.0,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "bukhae_bingbaek_sword",
+   "name": "빙백검법",
+   "icon": "🧊",
+   "kind": "sword",
+   "faction": "neutral",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "sect": "bukhae",
+   "sectName": "북해빙궁",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "bukhae_hanbing_qigong",
+   "requiredCredit": 50,
+   "guestTeachable": true,
+   "teacherNpcId": "bukhae_host",
+   "teacherName": "지객 제자",
+   "teacherPlace": "북해빙궁 마당 손님 빙옥 앞",
+   "specialTeacher": false,
+   "desc": "북해빙궁 객원 중급 검법. 얼음처럼 맑고 차가운 검세로 한 상대를 몰아붙인다. 무리 상대는 약하다.",
+   "manualItem": "manual_bukhae_bingbaek_sword",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "bukhae_ice_palm",
+   "name": "북해빙장",
+   "icon": "🌨",
+   "kind": "palm",
+   "faction": "neutral",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "sect": "bukhae",
+   "sectName": "북해빙궁",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "bukhae_bingbaek_sword",
+   "requiredCredit": 65,
+   "teachItemId": "spirit_herb",
+   "teachItemCount": 1,
+   "guestTeachable": true,
+   "teacherNpcId": "bukhae_arena_disciple",
+   "teacherName": "연무장 제자",
+   "teacherPlace": "북해빙궁 마당 연무장",
+   "specialTeacher": true,
+   "desc": "북해빙궁 객원 상승 장법. 북해의 한파처럼 장력이 넓게 퍼진다. 내공 소모와 수련 난도가 높다.",
+   "manualItem": "manual_bukhae_ice_palm",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxHp": 5,
+    "energyRegen": 0.4
+   },
+   "balance": {
+    "speed": 0.98,
+    "energyCost": 1.05,
+    "learnDifficulty": 5
+   }
+  },
+  {
+   "id": "nanman_godok_intro",
+   "name": "고독길들이기",
+   "icon": "🪲",
+   "kind": "hidden",
+   "faction": "neutral",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "sect": "nanman",
+   "sectName": "남만",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 35,
+   "guestTeachable": true,
+   "teacherNpcId": "nanman_poisoner",
+   "teacherName": "고독 술사",
+   "teacherPlace": "남만 고상가옥 마당 고독약방",
+   "specialTeacher": false,
+   "taboo": "poison",
+   "desc": "남만 객원 입문 고독술. 독충을 길들여 은밀히 상하게 한다. 정면 대결은 약하고 독의 눈총이 따른다.",
+   "manualItem": "manual_nanman_godok_intro",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 0.95,
+    "learnDifficulty": 3
+   }
+  },
+  {
+   "id": "nanman_godok_palm",
+   "name": "고독장",
+   "icon": "☠",
+   "kind": "palm",
+   "faction": "neutral",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "sect": "nanman",
+   "sectName": "남만",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "nanman_godok_intro",
+   "requiredCredit": 50,
+   "guestTeachable": true,
+   "teacherNpcId": "nanman_poisoner",
+   "teacherName": "고독 술사",
+   "teacherPlace": "남만 고상가옥 마당 고독약방",
+   "specialTeacher": false,
+   "taboo": "poison",
+   "desc": "남만 객원 중급 고독장. 고독의 독기를 장력에 실어 한 상대를 갉아먹는다. 강호의 눈총이 무겁다.",
+   "manualItem": "manual_nanman_godok_palm",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.03,
+    "energyCost": 1.0,
+    "learnDifficulty": 4
+   }
+  },
+  {
+   "id": "nanman_mango_art",
+   "name": "만고귀종",
+   "icon": "🦂",
+   "kind": "hidden",
+   "faction": "neutral",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "sect": "nanman",
+   "sectName": "남만",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "nanman_godok_palm",
+   "requiredCredit": 65,
+   "teachItemId": "spirit_herb",
+   "teachItemCount": 1,
+   "guestTeachable": true,
+   "teacherNpcId": "nanman_poisoner",
+   "teacherName": "고독 술사",
+   "teacherPlace": "남만 고상가옥 마당 고독약방",
+   "specialTeacher": true,
+   "taboo": "poison",
+   "desc": "남만 객원 상승 고독술. 만고가 한곳으로 모이듯 독기가 넓게 번진다. 몸 흔적과 목격 대가가 크다.",
+   "manualItem": "manual_nanman_mango_art",
+   "bonusPerStage": {
+    "attack": 7,
+    "maxEnergy": 6
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   }
   }
  ]
 }

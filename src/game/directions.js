@@ -2,12 +2,13 @@
 // 거점 안에서 역참 방향을 상시 표시하지 않는다. NPC에게 물어보면 각자
 // 성격·직업·구역에 따라 다른 방식으로 알려준다. 답변 후에는 NPC가 가리키는
 // 방향 힌트가 잠시만(10초) 화면 가장자리에 뜬다 — 상시 마커가 아니다.
-import { hubLayoutOf } from "./data.js?v=202612280940";
-import { M, S } from "./state.js?v=202612280940";
-import { inferNpcJob } from "./rules.js?v=202612280940";
-import { locationById } from "./map.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
-import { activeCityQuests, currentStageOf } from "./quests.js?v=202612280940";
+import { hubLayoutOf } from "./data.js?v=202612282215";
+import { M, S } from "./state.js?v=202612282215";
+import { inferNpcJob } from "./rules.js?v=202612282215";
+import { locationById } from "./map.js?v=202612282215";
+import { toast } from "./ui.js?v=202612282215";
+import { activeCityQuests, currentStageOf } from "./quests.js?v=202612282215";
+import { affiliation, gaebangRank } from "./sects.js?v=202612282215";
 
 // ---------- 코어 미러 (directions.ts와 같은 알고리즘) ----------
 export function bearingName(dx, dz) {
@@ -82,23 +83,29 @@ export function directionStyle(npc, place, knowledge) {
     return "direction";
   return hash01(`${npc.id}|style`) < 0.5 ? "direction" : "landmark";
 }
-export function directionCost(npc) {
+export function directionCost(npc, gaebangRank = -1) {
+  // 개방 거지 길값 우대 (코어 directionCost 미러): 정식+ 무료, 외문 1, 외인 2
+  if (npc.job === "beggar" || npc.role === "beggar")
+    return gaebangRank >= 1 ? 0 : gaebangRank === 0 ? 1 : 2;
   if (npc.job === "informant") return 3;
-  if (npc.job === "beggar" || npc.role === "beggar") return 2;
   return 0;
+}
+/** 지금 플레이어의 개방 지위를 반영한 길값 (메뉴 라벨·실행 공용). */
+export function directionCostForPlayer(npc) {
+  return directionCost(npc, gaebangRank(affiliation()));
 }
 const UNKNOWN_LINES = [
   "글쎄, 이 동네 사람은 아니라서… 객잔 점소이한테 물어보시오.",
   "그건 잘 모르겠소. 개방 거지나 점소이가 빠삭하오.",
   "음, 들어는 봤는데 어디쯤인지는… 다른 사람에게 물어보시오.",
 ];
-export function answerDirections(npc, place, from, landmarks = []) {
+export function answerDirections(npc, place, from, landmarks = [], gaebangRank = -1) {
   const dx = place.x - from.x, dz = place.z - from.z;
   const dist = Math.hypot(dx, dz);
   const bearing = Math.atan2(dx, -dz);
   const knowledge = directionKnowledge(npc, place);
   const style = directionStyle(npc, place, knowledge);
-  const cost = directionCost(npc);
+  const cost = directionCost(npc, gaebangRank);
   const dir = bearingName(dx, dz);
   const near = landmarks
     .filter((l) => l.id !== place.id && l.name !== place.name)
@@ -250,7 +257,8 @@ export function questTargetPlace() {
 export function askDirections(n, place) {
   const info = npcDirectionInfo(n);
   const places = askablePlacesHere();
-  const ans = answerDirections(info, place, S.player.pos, places);
+  const ans = answerDirections(info, place, S.player.pos, places,
+    gaebangRank(affiliation()));
   if (ans.knows && ans.cost > 0) {
     if (S.player.gold < ans.cost) {
       toast(`${n.name}: “길값 ${ans.cost}냥은 주셔야 자세히 알려주지요. ${place.name}은 대충 ${coarseBearingName(place.x - S.player.pos.x, place.z - S.player.pos.z)} 쪽이오.” (금화 부족)`, 4200);

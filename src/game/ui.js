@@ -1,25 +1,25 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612280940";
-import { $ } from "./dom.js?v=202612280940";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612280940";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612280940";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612280940";
-import { camYaw } from "./input.js?v=202612280940";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612280940";
-import { inventoryEntries } from "./economy.js?v=202612280940";
-import { DIRECTION_NAMES, SECT_STAGE_NAMES, TABOO_NAMES, bonusText, currentBonuses, martialArtDefs, martialState, setFocus, stageName, stageOf, tabooTraceStage, xpToNextStage } from "./martial.js?v=202612280940";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612280940";
-import { cityQuestHudLine } from "./quests.js?v=202612280940";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612280940";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612280940";
-import { weatherHudLine } from "./weather.js?v=202612280940";
-import { magyoLine } from "./magyo.js?v=202612280940";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612280940";
-import { horseHudLine } from "./horse.js?v=202612280940";
-import { storyHudLine } from "./story.js?v=202612280940";
-import { toggleArmed } from "./armed.js?v=202612280940";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612280940";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612282215";
+import { $ } from "./dom.js?v=202612282215";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612282215";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612282215";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612282215";
+import { camYaw } from "./input.js?v=202612282215";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612282215";
+import { inventoryEntries } from "./economy.js?v=202612282215";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612282215";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612282215";
+import { cityQuestHudLine } from "./quests.js?v=202612282215";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612282215";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612282215";
+import { weatherHudLine } from "./weather.js?v=202612282215";
+import { magyoLine } from "./magyo.js?v=202612282215";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612282215";
+import { horseHudLine } from "./horse.js?v=202612282215";
+import { storyHudLine } from "./story.js?v=202612282215";
+import { toggleArmed } from "./armed.js?v=202612282215";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612282215";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -165,16 +165,35 @@ export function updateInventoryPanel() {
   }
 }
 let martialKey = "";
-/** 무공 목록 렌더 (상세 패널). 경지·숙련·영구 보너스와 수련 지정 버튼. */
+let pendingReplaceId = null; // 슬롯 가득 참: 이 무공과 바꿀 대상을 고르는 중
+let martialRenderedAt = 0;
+/**
+ * 패널 버튼 고스트 클릭 방지 (메뉴 overlay와 같은 규칙): 버튼이 그려진 뒤
+ * 그 버튼에서 새로 시작된 눌림(pointerdown)이 있어야 click을 받는다.
+ * 키보드 Enter/Space(click detail 0)는 그대로 받는다.
+ */
+function bindPanelButton(btn, fn) {
+  let downAt = 0;
+  btn.addEventListener("pointerdown", () => { downAt = performance.now(); });
+  btn.addEventListener("click", (e) => {
+    if (downAt > martialRenderedAt || !e || !e.detail) fn();
+  });
+}
+/** 무공 목록 렌더 (상세 패널). 운용 슬롯 3개 교체 + 수련 지정. */
 export function updateMartialPanel() {
   const list = $("martialList");
   if (!list) return;
   const st = martialState();
+  const active = activeArtIds();
+  if (pendingReplaceId && (!st.learned[pendingReplaceId] ||
+      active.includes(pendingReplaceId) || active.length < MAX_ACTIVE_ARTS))
+    pendingReplaceId = null;
   const entries = martialArtDefs().filter((a) => st.learned[a.id]);
   const key = entries.map((a) => `${a.id}:${Math.floor(st.learned[a.id].xp)}:${st.learned[a.id].stolen ? "s" : ""}${st.learned[a.id].exposed ? "x" : ""}:${Math.floor(st.learned[a.id].tabooTrace || 0)}`).join(",") +
-    `|${st.focus || ""}`;
+    `|${st.focus || ""}|${active.join(",")}|${pendingReplaceId || ""}|${S.player.armed ? "armed" : "unarmed"}`;
   if (key === martialKey) return;
   martialKey = key;
+  martialRenderedAt = performance.now();
   list.innerHTML = "";
   if (!entries.length) {
     const empty = document.createElement("div");
@@ -182,39 +201,93 @@ export function updateMartialPanel() {
     list.appendChild(empty);
     return;
   }
-  for (const art of entries) {
+  const byId = new Map(entries.map((a) => [a.id, a]));
+  const guide = document.createElement("div");
+  guide.className = "martialGuide";
+  if (pendingReplaceId) {
+    const inn = byId.get(pendingReplaceId);
+    guide.textContent = `${inn.icon} ${inn.name}을(를) 운용하려면, 뺄 무공을 고르자. ` +
+      `(${DIRECTION_NAMES[inn.direction]}: ${DIRECTION_EFFECT_TEXT[inn.direction]})`;
+    list.appendChild(guide);
+    const cancel = document.createElement("button");
+    cancel.className = "invUseBtn";
+    cancel.textContent = "✕ 교체 취소";
+    bindPanelButton(cancel, () => {
+      pendingReplaceId = null; martialKey = ""; updateMartialPanel();
+    });
+    list.appendChild(cancel);
+  } else {
+    const names = active.map((id) => byId.get(id)
+      ? `${byId.get(id).name}(${DIRECTION_NAMES[byId.get(id).direction]})` : id);
+    const plan = currentTechniquePlan(S.player.armed);
+    guide.textContent = `지금 운용 중 ${active.length}/${MAX_ACTIVE_ARTS}` +
+      (names.length ? `: ${names.join(" · ")}` : " — 운용하기를 눌러 고르자") +
+      `. 슬롯 밖 무공은 효과가 나지 않는다.` +
+      (plan
+        ? ` 초식(G): ${plan.artName} (${DIRECTION_NAMES[plan.direction]}, 내공 ${plan.cost}, 쿨다운 ${plan.cooldown.toFixed(1)}초${plan.requiresWeapon && !S.player.armed ? ", 무장 필요" : ""}).`
+        : " 초식(G)은 운용 무공이 있어야 쓸 수 있다.");
+    list.appendChild(guide);
+  }
+  // 운용 중 먼저(슬롯 순서), 그다음 배운 무공. 좁은 화면에서 찾기 쉽게.
+  const ordered = [...active.map((id) => byId.get(id)).filter(Boolean),
+    ...entries.filter((a) => !active.includes(a.id))];
+  for (const art of ordered) {
     const entry = st.learned[art.id];
+    const on = isActiveArt(st, art.id);
     const row = document.createElement("div");
-    row.className = "invRow";
+    row.className = "invRow martialRow" + (on ? " activeArt" : "");
     const name = document.createElement("span");
     name.className = "invName";
     const remain = xpToNextStage(entry.xp);
-    name.textContent = `${art.icon} ${art.name} ${stageName(entry.xp)}` +
+    name.textContent = `${on ? "● 운용 중" : "○ 슬롯 밖"} ${art.icon} ${art.name} ${stageName(entry.xp)}` +
       ` [${DIRECTION_NAMES[art.direction] || art.direction}` +
       `${art.sectStage ? ` · 문파 ${SECT_STAGE_NAMES[art.sectStage]}` : art.origin === "fortune" ? " · 기연" : " · 강호"}]` +
+      ` — ${DIRECTION_EFFECT_TEXT[art.direction] || ""}` +
       `${entry.stolen ? (entry.exposed ? " ⚠훔쳐 배움(발각)" : " ⚠훔쳐 배움") : entry.permission ? " · 전수 허락" : ""}` +
       `${art.taboo ? ` · ☠금기 ${TABOO_NAMES[art.taboo]} 흔적 ${tabooTraceStage(entry.tabooTrace || 0)}${entry.tabooSeen ? ` 목격 ${entry.tabooSeen}회` : ""}` : ""}` +
       ` (숙련 ${Math.floor(entry.xp)}${remain === null ? " · 극의" : ` · 다음 경지까지 ${remain}`})` +
-      ` — ${bonusText(art.bonusPerStage, stageOf(entry.xp))}`;
+      ` — ${bonusText(art.bonusPerStage, stageOf(entry.xp))}${on ? "" : " (운용할 때만)"}`;
     name.title = art.desc;
     row.appendChild(name);
+    const btns = document.createElement("span");
+    btns.className = "martialBtns";
+    const slotBtn = document.createElement("button");
+    slotBtn.className = "invUseBtn";
+    if (pendingReplaceId && on) {
+      slotBtn.textContent = "이것과 교체";
+      bindPanelButton(slotBtn, () => {
+        replaceActive(art.id, pendingReplaceId);
+        pendingReplaceId = null; martialKey = ""; updateMartialPanel();
+      });
+      btns.appendChild(slotBtn);
+    } else if (!pendingReplaceId) {
+      slotBtn.textContent = on ? "운용 빼기" : "운용하기";
+      bindPanelButton(slotBtn, () => {
+        const res = toggleActive(art.id);
+        if (!res.ok && res.needsReplace) pendingReplaceId = art.id;
+        martialKey = ""; updateMartialPanel();
+      });
+      btns.appendChild(slotBtn);
+    }
     if (st.focus === art.id) {
       const mark = document.createElement("span");
       mark.textContent = "🧘 수련 중";
-      row.appendChild(mark);
+      btns.appendChild(mark);
     } else {
       const btn = document.createElement("button");
       btn.className = "invUseBtn";
       btn.textContent = "수련 지정";
-      btn.addEventListener("click", () => { setFocus(art.id); martialKey = ""; updateMartialPanel(); });
-      row.appendChild(btn);
+      bindPanelButton(btn, () => { setFocus(art.id); martialKey = ""; updateMartialPanel(); });
+      btns.appendChild(btn);
     }
+    row.appendChild(btns);
     list.appendChild(row);
   }
   const b = currentBonuses();
   const sum = document.createElement("div");
-  sum.textContent = `영구 보너스 합계: ${bonusText(b) || "없음"}` +
-    ` · 공격력 ${30 + b.attack} · 경공 에너지 상한 ${100 + b.maxEnergy}`;
+  sum.textContent = `운용 중인 무공 합계: ${bonusText(b) || "없음"}` +
+    ` · 공격력 ${30 + b.attack} · 경공 에너지 상한 ${100 + b.maxEnergy}` +
+    ` · 최대 체력 ${100 + b.maxHp}`;
   list.appendChild(sum);
 }
 export function updateHud() {
@@ -222,10 +295,28 @@ export function updateHud() {
   if (!detailBound) { // ☰ 상세 패널 토글 (은원/구역/배속/조작법은 접어둔다)
     detailBound = true;
     const panel = $("detailPanel");
+    let detailOpenedAt = 0;
     for (const id of ["btnDetail", "btnBag"]) {
       const btn = $(id);
       if (btn && panel && btn.addEventListener)
-        btn.addEventListener("click", () => panel.classList.toggle("open"));
+        btn.addEventListener("click", () => {
+          const open = panel.classList.toggle("open");
+          if (open) detailOpenedAt = performance.now();
+          else { pendingReplaceId = null; martialKey = ""; }
+        });
+    }
+    const closeBtn = $("detailCloseBtn"); // 패널 위쪽에 붙어 항상 보이는 닫기
+    if (closeBtn && panel && closeBtn.addEventListener) {
+      let closeDownAt = 0;
+      closeBtn.addEventListener("pointerdown",
+        () => { closeDownAt = performance.now(); });
+      closeBtn.addEventListener("click", (e) => {
+        // 여는 탭의 고스트 클릭으로 바로 닫히지 않게 한다
+        if (closeDownAt > detailOpenedAt || !e || !e.detail) {
+          panel.classList.remove("open");
+          pendingReplaceId = null; martialKey = "";
+        }
+      });
     }
     const armedBtn = $("btnArmed"); // 오른쪽 큰 무장 버튼 (터치 pointerdown)
     if (armedBtn && armedBtn.addEventListener)
@@ -274,6 +365,26 @@ export function updateHud() {
     if (armedBtn.textContent !== label) armedBtn.textContent = label;
     armedBtn.style.background = p.armed ? "rgba(160,50,35,.9)" : "";
     armedBtn.style.borderColor = p.armed ? "rgba(255,180,150,.95)" : "";
+  }
+  const techBtn = $("btnTech"); // 초식 버튼: 무공·쿨다운·내공·무장 상태
+  if (techBtn) {
+    const plan = currentTechniquePlan(p.armed);
+    let label, ready = false;
+    if (!plan) label = "초식\n운용 없음";
+    else if ((p.techniqueCd || 0) > 0)
+      label = `초식\n${p.techniqueCd.toFixed(1)}초`;
+    else if (plan.requiresWeapon && !p.armed) label = "초식\n무장 필요";
+    else if (p.energy < plan.cost) label = "초식\n내공 부족";
+    else {
+      label = `초식\n${plan.artName.slice(0, 5)}`;
+      ready = true;
+    }
+    if (techBtn.textContent !== label) techBtn.textContent = label;
+    techBtn.title = plan
+      ? `초식 (G): ${plan.artName} · ${DIRECTION_NAMES[plan.direction]} · 내공 ${plan.cost} · 쿨다운 ${plan.cooldown.toFixed(1)}초`
+      : "초식 (G): 운용 중인 무공이 필요하다";
+    techBtn.style.background = ready ? "rgba(120,85,20,.88)" : "";
+    techBtn.style.opacity = ready ? "1" : "0.78";
   }
   const alertChip = $("alertChip"); // 문파 경계 단계는 상시 칩으로만 알린다
   if (alertChip) {

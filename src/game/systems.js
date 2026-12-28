@@ -1,15 +1,16 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612280940";
-import { M, S, checkTitleChange } from "./state.js?v=202612280940";
-import { label } from "./scene.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
-import { onCrimeWitnessed } from "./hostility.js?v=202612280940";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612280940";
-import { npcScheduleDialogue } from "./schedule.js?v=202612280940";
-import { sectDefs } from "./data.js?v=202612280940";
-import { currentWeatherEffects } from "./weather.js?v=202612280940";
-import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612280940";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612282215";
+import { M, S, checkTitleChange } from "./state.js?v=202612282215";
+import { label } from "./scene.js?v=202612282215";
+import { toast } from "./ui.js?v=202612282215";
+import { onCrimeWitnessed } from "./hostility.js?v=202612282215";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612282215";
+import { npcScheduleDialogue } from "./schedule.js?v=202612282215";
+import { sectDefs } from "./data.js?v=202612282215";
+import { currentWeatherEffects } from "./weather.js?v=202612282215";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612282215";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612282215";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -131,9 +132,10 @@ export function makeTraceMarker(trace) {
   const marker = new THREE.Mesh(new THREE.CircleGeometry(0.55, 14),
     new THREE.MeshBasicMaterial({ color: 0x4a3420, transparent: true, opacity: 0.75 }));
   marker.rotation.x = -Math.PI / 2;
+  tagOccluderMesh(marker, "never");
   marker.position.set(trace.x, (trace.y || 0) + 0.06, trace.z); M.chunkGroup.add(marker);
   const lb = label("흔적", "#d8b98a"); lb.position.set(trace.x, (trace.y || 0) + 0.9, trace.z);
-  lb.scale.set(1.0, 0.25, 1); M.chunkGroup.add(lb);
+  lb.scale.set(1.0, 0.25, 1); tagOccluder(lb, "never"); M.chunkGroup.add(lb);
   trace.marker = marker; trace.lb = lb;
 }
 export function leaveTrace(crime, x, z, martial) {

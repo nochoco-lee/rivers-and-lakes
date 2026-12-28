@@ -70,6 +70,8 @@ export interface GameSaveData {
   factionGrudges: Record<string, number>;
   /** 소지품 itemId->개수. 구버전 세이브에는 없을 수 있다 (없으면 빈 인벤토리). */
   inventory?: Record<string, number>;
+  /** 상점별 재고·흥정 기록 shopKey->record (core/economy.ts ShopState). 구버전에는 없을 수 있다. */
+  shops?: unknown;
   /** 무공 성장 상태 (core/martial.ts MartialState). 구버전에는 없을 수 있다. */
   martial?: unknown;
   /** 문파 소속·출신 (core/sects.ts AffiliationState). 구버전에는 없을 수 있다. */
@@ -84,6 +86,14 @@ export interface GameSaveData {
   display?: unknown;
   /** 산문 출입 허락 hubId->permit (core/sect-access.ts). 구버전에는 없을 수 있다. */
   sectVisits?: unknown;
+  /** 사파 거점 징수 기록 hubId->record (core/levy.ts). 구버전에는 없을 수 있다. */
+  levies?: unknown;
+  /** 사파 조직 장물 장부·금고 hubId->record (core/org-vault.ts). 구버전에는 없을 수 있다. */
+  orgVaults?: unknown;
+  /** 금기 흔적 정화 기록 (core/taboo-aftermath.ts). 구버전에는 없을 수 있다. */
+  tabooPurification?: unknown;
+  /** 정파 토벌대 소집 기록 (core/taboo-aftermath.ts). 구버전에는 없을 수 있다. */
+  tabooPursuit?: unknown;
   /** 빌린 객잔 방 (core/meditation.ts InnRoom). 구버전에는 없을 수 있다. */
   innRoom?: unknown;
   /** 날씨 상태 (core/weather.ts WeatherState). 구버전에는 없을 수 있다. */
@@ -106,6 +116,8 @@ export interface GameSaveData {
   frontline?: unknown;
   /** 산짐승 사냥 기록 (core/wildlife.ts HuntingState). 구버전에는 없을 수 있다. */
   hunting?: unknown;
+  /** 개방 정보망 쿨다운 (core/info-network.ts). 구버전에는 없을 수 있다. */
+  infoNetwork?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -183,10 +195,25 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
   }
   // 무공 성장은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
   // 모르는 무공 id·숙련도는 적용 시점에 걸러 낸다 (martial sanitizeMartial).
+  if (data.shops !== undefined) {
+    if (!isObj(data.shops)) errors.push("shops가 객체가 아니다");
+    else for (const [key, v] of Object.entries(data.shops)) {
+      if (!isObj(v)) { errors.push(`shops.${key}가 객체가 아니다`); continue; }
+      if (v.stock !== undefined && !isObj(v.stock))
+        errors.push(`shops.${key}.stock이 객체가 아니다`);
+      else if (isObj(v.stock))
+        for (const [id, n] of Object.entries(v.stock))
+          if (!isNum(n) || n < 0) errors.push(`shops.${key}.stock.${id} 개수가 올바르지 않다`);
+      for (const k of ["day", "haggleDay", "haggle", "haggleAttempts", "haggleCooldownUntil"])
+        if (v[k] !== undefined && !isNum(v[k]))
+          errors.push(`shops.${key}.${k}가 숫자가 아니다`);
+    }
+  }
   if (data.martial !== undefined) {
     if (!isObj(data.martial)) errors.push("martial이 객체가 아니다");
     else {
-      const m = data.martial as { learned?: unknown; focus?: unknown };
+      const m = data.martial as { learned?: unknown; active?: unknown;
+        focus?: unknown; libraryCd?: unknown };
       if (m.learned !== undefined && !isObj(m.learned))
         errors.push("martial.learned가 객체가 아니다");
       else if (isObj(m.learned))
@@ -196,8 +223,32 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         }
       if (m.focus !== undefined && m.focus !== null && typeof m.focus !== "string")
         errors.push("martial.focus가 올바르지 않다");
+      if (m.active !== undefined &&
+          (!Array.isArray(m.active) || m.active.length > 3 ||
+           m.active.some((id) => typeof id !== "string")))
+        errors.push("martial.active가 올바르지 않다");
+      if (m.libraryCd !== undefined) {
+        if (!isObj(m.libraryCd)) errors.push("martial.libraryCd가 객체가 아니다");
+        else for (const [key, until] of Object.entries(m.libraryCd))
+          if (!key || !isNum(until) || until < 0)
+            errors.push(`martial.libraryCd.${key}가 올바르지 않다`);
+      }
     }
   }
+  if (isObj(data.npcPersist))
+    for (const [id, rec] of Object.entries(data.npcPersist)) {
+      if (!isObj(rec) || rec.martial === undefined) continue;
+      if (!isObj(rec.martial)) {
+        errors.push(`npcPersist.${id}.martial이 객체가 아니다`);
+        continue;
+      }
+      for (const k of ["xp", "lastGameMin", "hpBonus", "baseMaxHp"] as const)
+        if (rec.martial[k] !== undefined &&
+            (!isNum(rec.martial[k]) || (rec.martial[k] as number) < 0))
+          errors.push(`npcPersist.${id}.martial.${k}가 올바르지 않다`);
+      if (!isNum(rec.martial.xp))
+        errors.push(`npcPersist.${id}.martial.xp가 올바르지 않다`);
+    }
   // 문파 소속·출신은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
   // 모르는 문파·출신 id는 적용 시점에 걸러 낸다 (sects sanitizeAffiliation).
   if (data.affiliation !== undefined) {
@@ -256,6 +307,38 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
       if (!isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
         errors.push(`sectVisits.${hubId} 시각이 숫자가 아니다`);
     }
+  }
+  if (data.levies !== undefined) {
+    if (!isObj(data.levies)) errors.push("levies가 객체가 아니다");
+    else for (const [hubId, v] of Object.entries(data.levies)) {
+      if (!isObj(v)) { errors.push(`levies.${hubId}가 객체가 아니다`); continue; }
+      for (const k of ["paidUntilGameMin", "lastPaidDay", "quoteGold",
+          "quoteUntilGameMin", "refusedAtGameMin"])
+        if (v[k] !== undefined && !isNum(v[k]))
+          errors.push(`levies.${hubId}.${k}가 숫자가 아니다`);
+    }
+  }
+  if (data.orgVaults !== undefined) {
+    if (!isObj(data.orgVaults)) errors.push("orgVaults가 객체가 아니다");
+    else for (const [hubId, v] of Object.entries(data.orgVaults)) {
+      if (!isObj(v)) { errors.push(`orgVaults.${hubId}가 객체가 아니다`); continue; }
+      if (v.gold !== undefined && (!isNum(v.gold) || v.gold < 0))
+        errors.push(`orgVaults.${hubId}.gold가 올바르지 않다`);
+      if (v.stock !== undefined && !isObj(v.stock))
+        errors.push(`orgVaults.${hubId}.stock이 객체가 아니다`);
+      if (v.ledger !== undefined && !Array.isArray(v.ledger))
+        errors.push(`orgVaults.${hubId}.ledger가 배열이 아니다`);
+      if (v.stockLots !== undefined && !Array.isArray(v.stockLots))
+        errors.push(`orgVaults.${hubId}.stockLots가 배열이 아니다`);
+    }
+  }
+  for (const k of ["tabooPurification", "tabooPursuit"]) {
+    const v = data[k];
+    if (v !== undefined && v !== null && !isObj(v))
+      errors.push(`${k}가 객체가 아니다`);
+    else if (isObj(v)) for (const [field, value] of Object.entries(v))
+      if (value !== null && typeof value !== "boolean" && !isNum(value))
+        errors.push(`${k}.${field}가 올바르지 않다`);
   }
   // 날씨는 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
   // 깨진 값은 적용 시점에 정리한다 (weather sanitizeWeather).
@@ -383,6 +466,23 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push("hunting.depleted가 객체가 아니다");
     }
   }
+  // 개방 정보망 쿨다운은 구버전 세이브에 없을 수 있다 (sanitizeInfoNetwork).
+  const infoNetwork = (data as Record<string, unknown>).infoNetwork;
+  if (infoNetwork !== undefined && infoNetwork !== null) {
+    if (!isObj(infoNetwork)) errors.push("infoNetwork가 객체가 아니다");
+    else {
+      if (infoNetwork.lastByTopic !== undefined &&
+          !isObj(infoNetwork.lastByTopic))
+        errors.push("infoNetwork.lastByTopic이 객체가 아니다");
+      else if (isObj(infoNetwork.lastByTopic))
+        for (const [topic, v] of Object.entries(infoNetwork.lastByTopic))
+          if (!isNum(v) || v < 0)
+            errors.push(`infoNetwork.lastByTopic.${topic}가 올바르지 않다`);
+      if (infoNetwork.heardCount !== undefined &&
+          (!isNum(infoNetwork.heardCount) || infoNetwork.heardCount < 0))
+        errors.push("infoNetwork.heardCount가 올바르지 않다");
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -475,8 +575,38 @@ export function repairGameSave(data: unknown):
       if (d.martial.focus !== undefined && d.martial.focus !== null &&
           typeof d.martial.focus !== "string")
         fix("martial.focus", () => { d.martial.focus = null; });
+      if (d.martial.active !== undefined &&
+          (!Array.isArray(d.martial.active) || d.martial.active.length > 3 ||
+           d.martial.active.some((id: unknown) => typeof id !== "string")))
+        fix("martial.active", () => {
+          d.martial.active = Array.isArray(d.martial.active)
+            ? d.martial.active.filter(
+                (id: unknown) => typeof id === "string").slice(0, 3)
+            : undefined; });
+      if (d.martial.libraryCd !== undefined) {
+        if (!isObj(d.martial.libraryCd))
+          fix("martial.libraryCd", () => { d.martial.libraryCd = {}; });
+        else for (const [key, until] of Object.entries(d.martial.libraryCd))
+          if (!key || !isNum(until) || until < 0)
+            fix(`martial.libraryCd.${key}`,
+              () => { delete d.martial.libraryCd[key]; });
+      }
     }
   }
+  if (isObj(d.npcPersist))
+    for (const [id, rec] of Object.entries(d.npcPersist)) {
+      if (!isObj(rec) || rec.martial === undefined) continue;
+      if (!isObj(rec.martial) || !isNum(rec.martial.xp) ||
+          rec.martial.xp < 0) {
+        fix(`npcPersist.${id}.martial`, () => { delete rec.martial; });
+        continue;
+      }
+      for (const k of ["lastGameMin", "hpBonus", "baseMaxHp"])
+        if (rec.martial[k] !== undefined &&
+            (!isNum(rec.martial[k]) || rec.martial[k] < 0))
+          fix(`npcPersist.${id}.martial.${k}`,
+            () => { delete rec.martial[k]; });
+    }
   if (d.affiliation !== undefined) {
     if (!isObj(d.affiliation)) fix("affiliation", () => { delete d.affiliation; });
     else {
@@ -507,6 +637,23 @@ export function repairGameSave(data: unknown):
           !isNum(v.grantedAtGameMin) || !isNum(v.expiresAtGameMin))
         fix(`sectVisits.${hubId}`, () => { delete d.sectVisits[hubId]; });
   }
+  dropIf("levies", (v) => !isObj(v));
+  dropIf("orgVaults", (v) => !isObj(v) ||
+    Object.values(v).some((r) => !isObj(r) ||
+      (r.gold !== undefined && (!isNum(r.gold) || r.gold < 0)) ||
+      (r.stock !== undefined && !isObj(r.stock)) ||
+      (r.stockLots !== undefined && !Array.isArray(r.stockLots)) ||
+      (r.ledger !== undefined && !Array.isArray(r.ledger))));
+  dropIf("shops", (v) => !isObj(v) ||
+    Object.values(v).some((r) => !isObj(r) ||
+      (r.stock !== undefined && (!isObj(r.stock) ||
+        Object.values(r.stock).some((n) => !isNum(n) || n < 0))) ||
+      ["day", "haggleDay", "haggle", "haggleAttempts", "haggleCooldownUntil"]
+        .some((k) => r[k] !== undefined && !isNum(r[k]))));
+  for (const k of ["tabooPurification", "tabooPursuit"])
+    dropIf(k, (v) => v !== null && (!isObj(v) ||
+      Object.values(v).some((x) => x !== null &&
+        typeof x !== "boolean" && !isNum(x))));
   dropIf("innRoom", (v) => v !== null && (!isObj(v) ||
     typeof v.hubId !== "string" || !isNum(v.untilGameMin)));
   dropIf("weather", (v) => v !== null && (!isObj(v) || typeof v.kind !== "string" ||
@@ -567,6 +714,10 @@ export function repairGameSave(data: unknown):
     (v.kills !== undefined && !isObj(v.kills)) ||
     (v.harvested !== undefined && !isNum(v.harvested)) ||
     (v.depleted !== undefined && !isObj(v.depleted))));
+  dropIf("infoNetwork", (v) => v !== null && (!isObj(v) ||
+    (v.lastByTopic !== undefined && (!isObj(v.lastByTopic) ||
+      Object.values(v.lastByTopic).some((x) => !isNum(x) || x < 0))) ||
+    (v.heardCount !== undefined && (!isNum(v.heardCount) || v.heardCount < 0))));
   return validateGameSave(d).ok ? { data: d, repairs } : null;
 }
 

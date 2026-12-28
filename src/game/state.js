@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612280940";
-import { toast } from "./ui.js?v=202612280940";
+import { titleFor } from "./rules.js?v=202612282215";
+import { toast } from "./ui.js?v=202612282215";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -22,6 +22,7 @@ export const S = {
     gold: 30, standing: 15, credit: 20,
     heat: 0, disguised: false, armed: false, // 무장 상태 (armed.js): 비무장이면 공격 불가
     attackCd: 0, swingT: 0, hurtT: 0,
+    techniqueCd: 0, guardT: 0, guardFactor: 1, dashSpeedFactor: 1, // 초식 일시 상태 (세이브 제외)
     dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0, slideToastT: 0,
     downed: false, downT: 0, injuryT: 0, accusationCount: 0,
     meditating: false, satietyUntil: 0, drunkUntil: 0,
@@ -53,13 +54,18 @@ export const S = {
   roadEvents: [],    // 야외 길 위 사건 (표행·녹림·기연, 월드 좌표로 지속)
   roadEventSeq: 0,
   inventory: { dried_ration: 2, wound_powder: 1 }, // 소지품 itemId->개수 (economy.js, 세이브 포함)
-  martial: { learned: {}, focus: null, teacherCd: {}, permissions: [] }, // 무공 성장 (martial.js, 세이브 포함)
+  shops: {},         // 상점별 재고·흥정 기록 shopKey->record (economy.js, 세이브 포함)
+  martial: { learned: {}, active: [], focus: null, teacherCd: {}, permissions: [], libraryCd: {} }, // 무공 성장·운용 슬롯 3개·장서각 쿨다운 (martial.js, 세이브 포함)
   // 문파 소속·출신 (sects.js, 세이브 포함): originId는 평생 기록, sectId는 현재 소속
   affiliation: { originId: null, sectId: null, contribution: 0, joinedAtGameMin: null, former: [] },
   roadsideSites: [], // 현재 야외 청크에 선 길가 객잔 부지 (런타임, 청크에서 파생)
   roadsideInns: {},  // siteId -> {rumorDay, errandDoneDay} (세이브 포함)
   roadsideErrand: null, // 진행 중 길가 객잔 간단 의뢰 (세이브 포함)
   sectVisits: {},    // hubId -> 산문 출입 허락 {purpose, grantedAtGameMin, expiresAtGameMin} (sect-access.js, 세이브 포함)
+  levies: {},        // hubId -> 징수 기록 {paidUntilGameMin,lastPaidDay,quoteGold,...} (levy.js, 세이브 포함)
+  orgVaults: {},     // hubId -> 사파 조직 장물 장부·금고 (org-vault.js, 세이브 포함)
+  tabooPurification: null, // 금기 흔적 정화 기록 (taboo-aftermath.js, 세이브 포함)
+  tabooPursuit: null,      // 정파 토벌대 소집·해결 기록 (taboo-aftermath.js, 세이브 포함)
   sectGrudges: {},   // locationId -> 원한 수치 (문파 내 살인 등, 게임 시간으로 식는다)
   factionGrudges: {}, // 진영(jeongpa/sapa/magyo/seoe) -> 소문으로 퍼진 원한
   weather: null,     // 날씨 상태 {kind,intensity,since/untilGameMin,seed,regionKey} (weather.js, 세이브 포함)
@@ -73,6 +79,7 @@ export const S = {
   playerSect: null,  // 자기 문파 창설·거처/재산 (player-sect.js, 세이브 포함. null이면 없음)
   frontline: null,   // 접경 전선 세력도·장악 (frontline.js, 세이브 포함. null이면 기본 전선)
   hunting: null,     // 산짐승 사냥 기록·고갈 일대 (wildlife.js, 세이브 포함. null이면 빈 기록)
+  infoNetwork: null, // 개방 정보망 주제별 쿨다운·들은 횟수 (info-network.js, 세이브 포함)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;

@@ -6,21 +6,22 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612280940";
-import { M, S, checkTitleChange } from "./state.js?v=202612280940";
-import { clampStanding } from "./rules.js?v=202612280940";
-import { box, cyl, label } from "./scene.js?v=202612280940";
-import { makeNpc } from "./characters.js?v=202612280940";
-import { toast, updateHud } from "./ui.js?v=202612280940";
-import { addLedger } from "./systems.js?v=202612280940";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612280940";
-import { affiliation } from "./sects.js?v=202612280940";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612280940";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612280940";
-import { locationById, advanceGameTime } from "./map.js?v=202612280940";
-import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612280940";
-import { showMenu } from "./actions.js?v=202612280940";
-import { dropLootFromNpc } from "./loot.js?v=202612280940";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612282215";
+import { M, S, checkTitleChange } from "./state.js?v=202612282215";
+import { clampStanding } from "./rules.js?v=202612282215";
+import { box, cyl, label } from "./scene.js?v=202612282215";
+import { makeNpc } from "./characters.js?v=202612282215";
+import { toast, updateHud } from "./ui.js?v=202612282215";
+import { addLedger } from "./systems.js?v=202612282215";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612282215";
+import { affiliation } from "./sects.js?v=202612282215";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612282215";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612282215";
+import { locationById, advanceGameTime } from "./map.js?v=202612282215";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612282215";
+import { showMenu } from "./actions.js?v=202612282215";
+import { dropLootFromNpc } from "./loot.js?v=202612282215";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612282215";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -409,6 +410,7 @@ export function portBoatmanMenuOptions(npc) {
 
 function buildBoatMesh(small = false) {
   const g = new THREE.Group();
+  g.userData.occluderGroup = true;
   const saved = M.chunkGroup; M.chunkGroup = g;
   const L = small ? 11 : BOAT_DECK.length + 2.5, Wd = small ? 4 : BOAT_DECK.width + 0.9;
   const hull = box(Wd, 1.1, L, small ? 0x4a3a3a : 0x7a5230, 0, 0.55, 0, g, "wood");
@@ -419,8 +421,10 @@ function buildBoatMesh(small = false) {
   for (const side of [-1, 1]) // 난간
     box(0.16, 0.5, L - 1.4, 0x6a4f30, side * (Wd / 2 - 0.25), BOAT_DECK.deckY + 0.42, 0, g, "wood");
   if (!small) { // 선실(객실) + 돛대·돛 + 등롱
-    box(3.6, 1.9, 5.2, 0x9a8266, 0, BOAT_DECK.deckY + 0.95, -3.4, g, "wood");
+    tagOccluderMesh(box(3.6, 1.9, 5.2, 0x9a8266, 0,
+      BOAT_DECK.deckY + 0.95, -3.4, g, "wood"), "shell"); // 선실 벽
     const roof = box(4.1, 0.22, 5.9, 0x4a4a55, 0, BOAT_DECK.deckY + 2.05, -3.4, g, "roof");
+    tagOccluderMesh(roof, "shell");
     roof.rotation.x = 0.08;
     cyl(0.09, 0.12, 6.4, 0x5f4630, 0, BOAT_DECK.deckY + 3.2, 2.6, g, 8, "wood");
     const sail = box(0.07, 3.4, 3.0, 0xe8dcc0, 0, BOAT_DECK.deckY + 3.7, 2.6, g, "cloth");
@@ -438,6 +442,10 @@ function buildBoatMesh(small = false) {
     lb.position.set(0, BOAT_DECK.deckY + 4.4, 0); lb.scale.set(2.6, 0.65, 1);
     g.add(lb);
   }
+  // 선체·갑판·난간·돛·짐·이름표는 불투명, 선실 벽·지붕만 가림 대상
+  g.traverse((o) => {
+    if (o.isMesh && !o.userData.occluderShell) tagOccluderMesh(o, "never");
+  });
   M.chunkGroup = saved;
   return g;
 }
@@ -835,20 +843,25 @@ function spawnHideoutCamp() {
   const record = (S.riverHideouts || {})[key];
   if (!hideoutGroup || !hideoutGroup.parent) {
     hideoutGroup = new THREE.Group();
+    hideoutGroup.userData.occluderGroup = true;
     const saved = M.chunkGroup; M.chunkGroup = hideoutGroup;
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
       if (Math.abs(a - Math.PI * 0.5) < 0.3) continue;
-      cyl(0.09, 0.11, 2.6, 0x6a5138, Math.cos(a) * 9, 1.3, Math.sin(a) * 9,
-        hideoutGroup, 7, "wood");
+      tagOccluderMesh(cyl(0.09, 0.11, 2.6, 0x6a5138,
+        Math.cos(a) * 9, 1.3, Math.sin(a) * 9, hideoutGroup, 7, "wood"), "shell");
     }
-    box(3.6, 1.9, 3.0, 0x9a8a6a, 3.5, 0.95, -3.5, hideoutGroup, "cloth");
-    box(3.0, 1.6, 2.6, 0x8a7a5e, -3.5, 0.8, 3.5, hideoutGroup, "cloth");
-    box(1.1, 0.8, 0.9, 0x7a5230, 0, 0.4, 0, hideoutGroup, "wood"); // 장물 상자
-    box(0.9, 0.6, 0.8, 0xc2a878, 1.3, 0.3, 0.6, hideoutGroup, "cloth");
+    tagOccluderMesh(box(3.6, 1.9, 3.0, 0x9a8a6a, 3.5, 0.95, -3.5,
+      hideoutGroup, "cloth"), "shell");
+    tagOccluderMesh(box(3.0, 1.6, 2.6, 0x8a7a5e, -3.5, 0.8, 3.5,
+      hideoutGroup, "cloth"), "shell");
+    tagOccluderMesh(box(1.1, 0.8, 0.9, 0x7a5230, 0, 0.4, 0,
+      hideoutGroup, "wood"), "never"); // 장물 상자
+    tagOccluderMesh(box(0.9, 0.6, 0.8, 0xc2a878, 1.3, 0.3, 0.6,
+      hideoutGroup, "cloth"), "never");
     const lb = label("수로채 수채", "#ffb8a8");
     lb.position.y = 5.2; lb.scale.set(3.0, 0.75, 1);
-    hideoutGroup.add(lb);
+    tagOccluder(lb, "never"); hideoutGroup.add(lb);
     M.chunkGroup = saved;
     M.chunkGroup.add(hideoutGroup);
   }

@@ -2,8 +2,8 @@
 // 설계: docs/npc-behavior.md. 상황 인식 → 특징 벡터 → 선언적 규칙(BEHAVIOR_RULES)
 // → 유틸리티 점수 → 행동. "한 명 쓰러지면 도망" 같은 하드코딩을 여기로 모았다.
 // 규칙 표/성격 원형은 코어와 같아야 하며, 하네스가 코어와 결정 패리티를 검사한다.
-import { S } from "./state.js?v=202612280940";
-import { WORLD_LOCATIONS } from "./data.js?v=202612280940";
+import { S } from "./state.js?v=202612282215";
+import { WORLD_LOCATIONS } from "./data.js?v=202612282215";
 
 export const PERSONALITY_TRAITS = [
   "bravery", "timidity", "loyalty", "greed", "honor", "vengefulness", "caution",
@@ -353,7 +353,9 @@ export function ensurePersonality(npc) {
 export function npcPower(npc) {
   return powerOf({
     maxHp: npc.maxHp || 55, hp: npc.hp,
-    damage: npc.dmg || (MARTIAL_ROLES.has(npc.role) ? 6 : 2),
+    // 성장 보너스는 martial.js가 npc.martialGrowth에 둔다 (순환 import 방지)
+    damage: (npc.dmg || (MARTIAL_ROLES.has(npc.role) ? 6 : 2)) +
+      (npc.martialGrowth?.damageBonus || 0),
     martial: MARTIAL_ROLES.has(npc.role),
   });
 }

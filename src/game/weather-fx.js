@@ -3,15 +3,20 @@
 // 건드리지 않고, scene 익스포트에 이 모듈의 파티클만 얹는다.
 // 플레이어 주변 상자 안에서만 내리고 상자가 플레이어를 따라가므로
 // 거점·야외 어디서든 같은 비용이다. 실내에서는 main이 sheltered로 끈다.
-import { scene } from "./scene.js?v=202612280940";
+import { scene } from "./scene.js?v=202612282215";
+import { waterAt } from "./physics.js?v=202612282215";
 
 const RAIN_COUNT = 520;   // 비 줄기 (LineSegments)
 const FLAKE_COUNT = 700;  // 눈/황사 (Points 공용)
+const RIPPLE_COUNT = 24; // 빗방울 수면 물결 (InstancedMesh)
 const BOX = 46, HEIGHT = 20;
 
-let rainLines = null, flakes = null;
+let rainLines = null, flakes = null, rippleMesh = null;
+let rippleAcc = 0;
 let fxTime = 0;
-const rainSeed = [], flakeSeed = [];
+const rainSeed = [], flakeSeed = [], ripples = [];
+const rippleDummy = new THREE.Object3D();
+const rippleColor = new THREE.Color();
 
 function build() {
   // 비: 짧은 기울어진 선분. 점보다 빗줄기로 읽히고 등롱 빛에 반짝인다.
@@ -40,6 +45,25 @@ function build() {
     flakeSeed.push({ x: Math.random(), y: Math.random(), z: Math.random(),
       fall: 0.7 + Math.random() * 1.1, sway: 0.5 + Math.random() * 1.3,
       ph: Math.random() * 6.28 });
+
+  // 수면 빗방울 고리: 확장하며 additive 밝기를 0으로 페이드한다
+  const rippleGeo = new THREE.RingGeometry(0.26, 0.32, 16);
+  rippleGeo.rotateX(-Math.PI / 2);
+  const rippleMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  rippleMesh = new THREE.InstancedMesh(rippleGeo, rippleMat, RIPPLE_COUNT);
+  rippleMesh.frustumCulled = false;
+  rippleMesh.visible = false;
+  rippleMesh.renderOrder = 2;
+  scene.add(rippleMesh);
+  for (let i = 0; i < RIPPLE_COUNT; i++) {
+    ripples.push({ active: false, age: 0, life: 0, x: 0, z: 0, y: 0 });
+    rippleColor.setRGB(0, 0, 0);
+    rippleMesh.setColorAt(i, rippleColor);
+  }
+  rippleMesh.instanceColor.needsUpdate = true;
 }
 
 /**
@@ -101,6 +125,51 @@ export function updateWeatherFx(dt, playerPos, effects, night = 0, sheltered = f
     flakes.material.size = dust ? 0.11 : 0.17;
     flakes.material.opacity = (dust ? 0.55 : 0.85) * Math.min(1, rate + 0.2);
   }
+
+  // 빗방울 물결: 비 오는 날 플레이어 주변 수면에만 스폰한다
+  const rippleRain = !sheltered && effects?.precip === "rain" ? rate : 0;
+  if (rippleRain > 0.02) {
+    rippleAcc += rippleRain * dt * 34;
+    while (rippleAcc >= 1) {
+      rippleAcc--;
+      let slot = -1;
+      for (let i = 0; i < RIPPLE_COUNT; i++) if (!ripples[i].active) { slot = i; break; }
+      if (slot < 0) break;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const x = playerPos.x + (Math.random() - 0.5) * 28;
+        const z = playerPos.z + (Math.random() - 0.5) * 28;
+        const zone = waterAt(x, z);
+        if (!zone) continue;
+        ripples[slot] = { active: true, age: 0, life: 0.55 + Math.random() * 0.35,
+          x, z, y: zone.surfaceY + 0.055 };
+        break;
+      }
+    }
+  } else rippleAcc = 0;
+  let anyRipple = false;
+  for (let i = 0; i < RIPPLE_COUNT; i++) {
+    const r = ripples[i];
+    if (r.active) {
+      r.age += dt;
+      if (r.age >= r.life) r.active = false;
+    }
+    if (r.active) anyRipple = true;
+    const t01 = r.active ? r.age / r.life : 1;
+    const scale = r.active ? 0.35 + t01 * 2.1 : 0;
+    rippleDummy.position.set(r.x, r.y, r.z);
+    rippleDummy.rotation.set(0, 0, 0);
+    rippleDummy.scale.set(scale, 1, scale);
+    rippleDummy.updateMatrix();
+    rippleMesh.setMatrixAt(i, rippleDummy.matrix);
+    if (r.active) {
+      const fade = Math.pow(1 - t01, 1.4) * (0.65 + rippleRain * 0.35);
+      rippleColor.setRGB(fade * 0.72, fade * 0.86, fade);
+    } else rippleColor.setRGB(0, 0, 0);
+    rippleMesh.setColorAt(i, rippleColor);
+  }
+  rippleMesh.visible = anyRipple;
+  rippleMesh.instanceMatrix.needsUpdate = true;
+  rippleMesh.instanceColor.needsUpdate = true;
 }
 
 /** 하네스/디버그용 현재 파티클 상태. */
@@ -111,5 +180,7 @@ export function weatherFxState() {
     rainOpacity: rainLines ? rainLines.material.opacity : 0,
     flakesVisible: !!flakes?.visible,
     flakeOpacity: flakes ? flakes.material.opacity : 0,
+    ripples: ripples.filter((r) => r.active).length,
+    ripplesVisible: !!rippleMesh?.visible,
   };
 }

@@ -140,10 +140,15 @@ export function directionStyle(npc: DirectionNpc, place: DirectionPlace, knowled
   return hash01(`${npc.id}|style`) < 0.5 ? "direction" : "landmark";
 }
 
-/** 길 안내 값. 정보상은 돈을 받고, 나머지는 공짜로 알려준다. */
-export function directionCost(npc: DirectionNpc): number {
+/**
+ * 길 안내 값. 정보상은 돈을 받고, 나머지는 공짜로 알려준다.
+ * 개방 거지는 사문 제자에게 우대한다: 정식제자(rank 1+) 무료,
+ * 외문제자 1냥, 외인 2냥. 하오문 정보상은 개방 제자라도 3냥이다.
+ */
+export function directionCost(npc: DirectionNpc, gaebangRank = -1): number {
+  if (npc.job === "beggar" || npc.role === "beggar")
+    return gaebangRank >= 1 ? 0 : gaebangRank === 0 ? 1 : 2;
   if (npc.job === "informant") return 3;
-  if (npc.job === "beggar" || npc.role === "beggar") return 2;
   return 0;
 }
 
@@ -162,13 +167,14 @@ export function answerDirections(
   place: DirectionPlace,
   from: { x: number; z: number },
   landmarks: DirectionPlace[] = [],
+  gaebangRank = -1,
 ): DirectionAnswer {
   const dx = place.x - from.x, dz = place.z - from.z;
   const dist = Math.hypot(dx, dz);
   const bearing = Math.atan2(dx, -dz);
   const knowledge = directionKnowledge(npc, place);
   const style = directionStyle(npc, place, knowledge);
-  const cost = directionCost(npc);
+  const cost = directionCost(npc, gaebangRank);
   const dir = bearingName(dx, dz);
   const near = landmarks
     .filter((l) => l.id !== place.id && l.name !== place.name)
