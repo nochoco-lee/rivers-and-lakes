@@ -272,11 +272,14 @@ const coreLevy = await import("../src/core/levy.ts");
 const tabooMod = await import(`../src/game/taboo-aftermath.js${q}`);
 const coreTaboo = await import("../src/core/taboo-aftermath.ts");
 const orgVaultMod = await import(`../src/game/org-vault.js${q}`);
+const coreQuests = await import("../src/core/quests.ts");
 const coreOrgVault = await import("../src/core/org-vault.ts");
 const infoMod = await import(`../src/game/info-network.js${q}`);
 const coreInfo = await import("../src/core/info-network.ts");
 const coreDirections = await import("../src/core/directions.ts");
 const occluderMod = await import(`../src/game/occluder.js${q}`);
+const physicsMod = await import(`../src/game/physics.js${q}`);
+const hubLayoutMod = await import(`../src/game/hub-layout.js${q}`);
 
 let passed = 0;
 const check = (name, fn) => {
@@ -2401,7 +2404,7 @@ check("NPC 일과: 시간대별 인구 구성·통근·영업/의뢰 연동·세
 
   // 의뢰 가용성: 밤 의뢰 의뢰인은 활동 중인 NPC뿐이다
   S.gameMin = 22 * 60;
-  for (const q of quests.questDefsHere()) {
+  for (const q of quests.questDefsHere().filter((d) => !d.ledger)) {
     const giver = npc(q.giver);
     assert.ok(!giver || scheduleMod.npcAvailable(giver),
       `밤 의뢰 ${q.templateId} 의뢰인 ${q.giver} 활동 중`);
@@ -2579,7 +2582,8 @@ check("문파·출신: 시작 선택 세분화, 입문·공헌·승급·전수·
   assert.equal(S.affiliation.former.length, 1);
   // 세이브 왕복: 소속·출신·공헌 유지, 구버전은 무소속
   S.affiliation = { originId: "origin_huashan", sectId: "huashan",
-    contribution: 45, joinedAtGameMin: 0, former: [] };
+    contribution: 45, joinedAtGameMin: 0, former: [],
+    discipline: sectsMod.emptyDiscipline() };
   S.faction = "jeongpa";
   const store = new Map();
   const fakeStorage = {
@@ -6352,6 +6356,209 @@ check("건물 외피 반투명·장서각 절도·초식·NPC 무공 성장 실�
     restoredGrowth.baseMaxHp + restoredGrowth.hpBonus,
     "재로드 체력 보너스 중복 없음");
   S.gameMin = 600;
+  loadLocation("hangzhou", "travel");
+});
+
+
+check("조직 전력·장물 출처·은원 의뢰·강제 파문 실제 경로", () => {
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  // 코어/게임 패리티: 조직 전력·출처·규율·은원 의뢰 생성
+  const orgDef = orgVaultMod.orgVaultByHub("nokrim");
+  const prices = { silk_bolt: 60, animal_hide: 22, wine_bottle: 12, rope: 10 };
+  const recA = orgVaultMod.emptyOrgVault(orgDef, 0);
+  const recB = coreOrgVault.emptyOrgVault(coreOrgVault.orgVaultByHub("nokrim"), 0);
+  assert.deepEqual(orgVaultMod.orgStrength(orgDef, recA, prices, 0),
+    coreOrgVault.orgStrength(coreOrgVault.orgVaultByHub("nokrim"), recB, prices, 0),
+    "조직 전력 패리티");
+  assert.equal(orgVaultMod.orgStrength(orgDef, recA, prices, 0).tier, "sound");
+  assert.deepEqual(orgVaultMod.orgProvenanceSummary(recA, 0),
+    coreOrgVault.orgProvenanceSummary(recB, 0), "장물 출처 패리티");
+  const brokenVault = { nokrim: { gold: 100, stock: { silk_bolt: 2 },
+    stockLots: "깨짐", ledger: [] } };
+  assert.deepEqual(orgVaultMod.sanitizeOrgVaults(brokenVault, ["silk_bolt"], 0),
+    coreOrgVault.sanitizeOrgVaults(brokenVault, ["silk_bolt"], 0),
+    "깨진 stockLots 복구 패리티");
+  const huashan = sectsMod.sectDefById("huashan");
+  const badCtx = { standing: -50, credit: 40, sectGrudge: 40,
+    factionGrudge: 20, tabooTrace: 60, tabooSeen: 3, heat: 50 };
+  const member = { ...sectsMod.emptyAffiliation(), sectId: "huashan",
+    contribution: 10 };
+  assert.deepEqual(sectsMod.disciplinePressure(member, huashan, badCtx),
+    coreSects.disciplinePressure(
+      { ...coreSects.emptyAffiliation(), sectId: "huashan", contribution: 10 },
+      huashan, badCtx), "규율 압력 패리티");
+  const ledgerCtx = { seed: 7, gameMin: 600, playerId: "player",
+    hubId: "hangzhou", hubName: "항주",
+    npcs: [{ id: "hz_grocer", name: "잡화점 주인", job: "merchant",
+      role: "commoner", zoneKind: "market", active: true },
+      { id: "hz_waiter", name: "점소이", job: "waiter",
+        role: "commoner", zoneKind: "market", active: true }],
+    ledger: [{ subjectId: "player", targetId: "hz_grocer",
+      kind: "gratitude", amount: 15, reason: "빚을 갚아 줌", settled: false }],
+    cooldownUntil: {}, activeLedgerKeys: [] };
+  assert.deepEqual(quests.generateLedgerQuestOffers(ledgerCtx),
+    coreQuests.generateLedgerQuestOffers(ledgerCtx), "은원 의뢰 생성 패리티");
+
+  // 은원 의뢰 실제 메뉴: 수락 라벨 정산 표시 → 단계 진행 → 장부 종결·쿨다운
+  loadLocation("hangzhou", "travel");
+  S.started = true; S.wilderness = null; S.duel = null; S.revenge = null;
+  S.gameMin = 12 * 60; S.faction = "nangin";
+  S.affiliation = sectsMod.emptyAffiliation();
+  S.cityQuests = {}; S.questCooldowns = {};
+  S.ledger = [{ subject: "player", target: "hz_grocer", kind: "gratitude",
+    amount: 15, reason: "빚을 갚아 줌", settled: false }];
+  const ledgerOffer = quests.questsOfferedBy("hz_grocer")
+    .find((d) => d.ledger?.kind === "gratitude_call");
+  assert.ok(ledgerOffer, "은혜 갚기 의뢰 제안");
+  talkTo("hz_grocer", "은혜 갚기");
+  const acceptLabels = elements.get("menuBtns").children
+    .map((b) => b.textContent);
+  assert.ok(acceptLabels.some((l) => l.includes("은혜 정산 15")),
+    `수락 라벨 정산 표시: ${acceptLabels.join(" | ")}`);
+  clickMenuOption("수락한다");
+  assert.ok(S.cityQuests[ledgerOffer.id], "은원 의뢰 수락");
+  quests.questEvent("collect", ledgerOffer.stages[0].target);
+  quests.questEvent("talk", ledgerOffer.stages[1].target);
+  assert.equal(S.cityQuests[ledgerOffer.id].state, "done", "은원 의뢰 완료");
+  assert.equal(S.ledger[0].settled, true, "원본 은혜 장부 종결");
+  assert.ok(S.questCooldowns[`${ledgerOffer.templateId}@hangzhou`] > S.gameMin,
+    "은원 의뢰 쿨다운");
+  assert.ok(!quests.questsOfferedBy("hz_grocer")
+    .some((d) => d.ledger), "종결 뒤 같은 장부 재제안 없음");
+
+  // 조직 전력·출처 실제 거래: 장물 매각 lot와 장부 요약 표시
+  loadLocation("nokrim", "travel");
+  S.gameMin = 9 * 1440 + 12 * 60; S.faction = "sapa";
+  S.affiliation = { ...sectsMod.emptyAffiliation(), sectId: "nokrim",
+    contribution: 100, joinedAtGameMin: S.gameMin };
+  S.orgVaults = {}; S.inventory = { jade_token: 1 };
+  S.player.gold = 500; S.player.credit = 60; S.player.downed = false;
+  const orgRec = orgVaultMod.orgRecord(orgDef);
+  const strengthBefore = orgVaultMod.orgStrengthHere(orgDef);
+  assert.equal(strengthBefore.tier, "sound", "개시 조직 전력 건실");
+  assert.equal(economyMod.sellToShop(npc("nokrim_fence"), "jade_token"), true,
+    "뜨거운 장물 매각");
+  const prov = orgVaultMod.orgProvenanceSummary(orgRec, S.gameMin);
+  assert.equal(prov.bySource.player_sell, 1, "매각 출처 lot 기록");
+  assert.ok(prov.hot >= 1, "갓 판 장물은 뜨겁다");
+  assert.equal(orgRec.stockLots.reduce((sum, l) => sum + l.count, 0),
+    orgVaultMod.orgStockCount(orgRec), "lot 합계=재고 총량");
+  talkTo("nokrim_warehouse", "장물 장부 열람");
+  assert.ok(elements.get("toast").textContent.includes("조직 전력"),
+    `장부 전력 표시: ${elements.get("toast").textContent}`);
+  const savedOrg = saveMod.collectSaveData();
+  assert.deepEqual(savedOrg.orgVaults, S.orgVaults, "출처 lot 세이브 포함");
+  assert.equal(saveMod.validateGameSave(savedOrg).ok, true);
+  assert.equal(coreSave.validateGameSave(savedOrg).ok, true);
+  assert.deepEqual(saveMod.validateGameSave(savedOrg),
+    coreSave.validateGameSave(savedOrg), "stockLots 검증 패리티");
+
+  // 강제 파문 실제 경로: 최후통첩 → 유예 만료 → sim 점검에서 파문
+  loadLocation("hangzhou", "travel");
+  S.gameMin = 10 * 1440 + 12 * 60; S.faction = "jeongpa";
+  S.affiliation = { ...sectsMod.emptyAffiliation(), sectId: "huashan",
+    contribution: 10, joinedAtGameMin: 0 };
+  S.player.standing = -50; S.player.credit = 40; S.player.heat = 50;
+  S.player.downed = false; S.horse.mounted = false;
+  S.sectGrudges = { huashan: 40 }; S.factionGrudges = { jeongpa: 20 };
+  S.martial = { learned: { x: { xp: 100, tabooTrace: 60, tabooSeen: 3 } },
+    focus: null, teacherCd: {}, permissions: [], active: [] };
+  assert.equal(sectsMod.checkSectDiscipline({ force: true }), "final",
+    "악행 누적 최후통첩");
+  assert.equal(S.affiliation.sectId, "huashan", "첫 점검에서 바로 파문하지 않음");
+  assert.ok(sectsMod.affiliationLine().includes("파문 심사 중"),
+    `소속 줄 경고: ${sectsMod.affiliationLine()}`);
+  S.gameMin += sectsMod.DISCIPLINE_GRACE_MIN + 120;
+  step(1 / 30); // sim 주기 점검(updateSectDiscipline) 실제 호출
+  assert.equal(S.affiliation.sectId, null, "유예 만료 강제 파문");
+  assert.equal(S.faction, "nangin", "파문 뒤 낭인");
+  assert.equal(S.affiliation.former.at(-1)?.reason, "expel");
+  const savedDisc = saveMod.collectSaveData();
+  assert.equal(saveMod.validateGameSave(savedDisc).ok, true);
+  assert.equal(coreSave.validateGameSave(savedDisc).ok, true);
+  S.ledger = []; S.cityQuests = {}; S.questCooldowns = {};
+  S.sectGrudges = {}; S.factionGrudges = {}; S.player.heat = 0;
+  S.player.standing = 15; S.faction = "nangin";
+  S.affiliation = sectsMod.emptyAffiliation();
+  S.gameMin = 600;
+  loadLocation("hangzhou", "travel");
+});
+
+
+check("지면 깜빡임·퀘스트 스폰: 겹친 표면 분리, 경사로 아래 진입 차단, 평지 스폰", () => {
+  // 깊이 정밀도: near가 너무 작으면 먼 겹침 표면이 번갈아 이긴다
+  assert.ok(sceneMod.camera.near >= 0.3, `camera near ${sceneMod.camera.near}`);
+  // 길 층 분리: 겹치는 길은 다른 층, 안 겹치는 길은 같은 층 재사용
+  const layers = hubLayoutMod.roadSurfaceLayers([
+    { x: 0, z: 0, w: 100, d: 10 }, { x: 0, z: 0, w: 10, d: 100 },
+    { x: 80, z: 80, w: 10, d: 10 }]);
+  assert.notEqual(layers[0], layers[1], "교차로는 층 분리");
+  assert.equal(layers[2], 0, "안 겹치면 층 재사용");
+
+  loadLocation("shaolin", "travel");
+  S.started = true; S.wilderness = null; S.gameMin = 12 * 60;
+  const meshes = [];
+  M.chunkGroup.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  const ground = meshes.find((m) => m.userData.groundPlane);
+  assert.ok(ground?.material.polygonOffset, "지면 polygonOffset");
+  // 산길 슬래브가 거친 비탈보다 확실히 위에 있다 (윗면 동일 = 깜빡임)
+  const rough = meshes.find((m) => m.userData.rampSurface === "rough" &&
+    Math.abs(m.position.z - 40.6) < 0.1);
+  const path = meshes.find((m) => m.userData.rampSurface === "path" &&
+    Math.abs(m.position.z - 40.6) < 0.1);
+  assert.ok(rough && path, "소림사 경사로 표본");
+  assert.ok(path.position.y - rough.position.y >= 0.06,
+    `산길/비탈 윗면 분리 ${path.position.y - rough.position.y}`);
+  // 교차하는 길 윗면 높이 분리
+  const roadMeshes = meshes.filter((m) => m.userData.roadLayer !== undefined);
+  assert.ok(roadMeshes.length >= 4, "소림사 길 메시");
+  const tops = roadMeshes.map((m) => m.position.y + 0.035);
+  assert.ok(Math.abs(tops[0] - tops[1]) >= hubLayoutMod.ROAD_LAYER_LIFT - 1e-9,
+    `교차로 윗면 분리 ${tops[0]} vs ${tops[1]}`);
+
+  // 경사로 아래 진입 차단: 옆에서 파고들어도 비탈 속으로 못 들어간다
+  const under = { x: -52, y: 0, z: 40.6 };
+  for (let i = 0; i < 40; i++) {
+    under.x += 0.16;
+    physicsMod.resolveColliders(under, 0.42, 0);
+  }
+  assert.equal(physicsMod.isUnderRamp(under.x, under.z, 0), false,
+    `경사로 아래 진입 차단 x=${under.x.toFixed(2)}`);
+  // 경사로 위에 선 상태는 밀려나지 않는다
+  const onRamp = { x: 0, y: 2.96, z: 40.6 };
+  physicsMod.resolveColliders(onRamp, 0.42, onRamp.y);
+  assert.equal(onRamp.x, 0, "경사로 위에서는 그대로");
+
+  // 퀘스트 수집물: 테라스 의뢰인이어도 경사로 밑 y=0에 묻히지 않고 평지에 뜬다
+  const giver = S.npcs.find((n) => n.active && n.pos.y > 5) || S.npcs[0];
+  S.cityQuests = { q_test_tiles: { questId: "q_test_tiles", state: "active",
+    stage: 0, count: 0, opened: false, acceptedGameMin: S.gameMin, spawned: {},
+    def: { id: "q_test_tiles", title: "지붕 기와 모으기", giver: giver.id,
+      originHubId: "shaolin", reward: {},
+      stages: [{ type: "collect", target: "q_test_tiles_item", hubId: "shaolin",
+        text: "새 기와 모으기",
+        spawn: { kind: "collect", where: "hub", name: "새 기와", count: 3 } }] } } };
+  quests.spawnQuestEntities(true);
+  const tiles = S.collectibles.filter((c) => c.quest && c.tag === "q_test_tiles_item");
+  assert.equal(tiles.length, 3, "새 기와 3점 스폰");
+  for (const c of tiles) {
+    assert.equal(c.group.position.y, c.y, "수집물 높이 기록 일치");
+    assert.equal(physicsMod.isUnderRamp(c.x, c.z, c.y), false,
+      `경사로 아래 아님 (${c.x.toFixed(1)},${c.y.toFixed(1)},${c.z.toFixed(1)})`);
+    assert.ok(Math.abs(physicsMod.surfaceHeightAt(c.x, c.z) - c.y) <= 0.4,
+      "평지 표면 높이와 일치");
+    assert.ok(!(S.openBuildings || []).some((r) =>
+      c.x > r.minX && c.x < r.maxX && c.z > r.minZ && c.z < r.maxZ),
+      "건물 안 아님");
+  }
+  // 테라스 높이에서도 실제로 캘 수 있다 (y 게이트)
+  const tile = tiles[0];
+  for (const n of S.npcs) if (n.active) n.pos.x += 60;
+  S.player.pos.set(tile.x + 0.8, tile.y, tile.z);
+  S.player.downed = false; S.horse.mounted = false; S.menuOpen = false;
+  tryInteract();
+  assert.equal(tile.taken, true, "평지 수집물 상호작용 수집");
+  S.cityQuests = {};
   loadLocation("hangzhou", "travel");
 });
 
