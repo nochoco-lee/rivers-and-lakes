@@ -3,31 +3,31 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612281038";
-import { itemDefs, sanitizeInventory, sanitizeShopState } from "./economy.js?v=202612281038";
-import { martialArtDefs, npcPersistRecord, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612281038";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612281038";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612281038";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612281038";
-import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612281038";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612281038";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612281038";
-import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612281038";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612281038";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612281038";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612281038";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612281038";
-import { sanitizeStoryState, storyState } from "./story.js?v=202612281038";
-import { sanitizeLootDrops } from "./loot.js?v=202612281038";
-import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612281038";
-import { sanitizePlayerSect } from "./player-sect.js?v=202612281038";
-import { frontline, sanitizeFrontline } from "./frontline.js?v=202612281038";
-import { sanitizeInnRoom } from "./meditation.js?v=202612281038";
-import { hunting, sanitizeHunting } from "./wildlife.js?v=202612281038";
-import { infoNetworkState, sanitizeInfoNetwork } from "./info-network.js?v=202612281038";
-import { sanitizeLevies } from "./levy.js?v=202612281038";
-import { sanitizeOrgVaults } from "./org-vault.js?v=202612281038";
-import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js?v=202612281038";
+import { S } from "./state.js?v=202612281228";
+import { itemDefs, sanitizeInventory, sanitizeShopState } from "./economy.js?v=202612281228";
+import { martialArtDefs, npcPersistRecord, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612281228";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612281228";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612281228";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612281228";
+import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612281228";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612281228";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612281228";
+import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612281228";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612281228";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612281228";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612281228";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612281228";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612281228";
+import { sanitizeLootDrops } from "./loot.js?v=202612281228";
+import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612281228";
+import { sanitizePlayerSect } from "./player-sect.js?v=202612281228";
+import { frontline, sanitizeFrontline } from "./frontline.js?v=202612281228";
+import { sanitizeInnRoom } from "./meditation.js?v=202612281228";
+import { hunting, sanitizeHunting } from "./wildlife.js?v=202612281228";
+import { infoNetworkState, sanitizeInfoNetwork } from "./info-network.js?v=202612281228";
+import { sanitizeLevies } from "./levy.js?v=202612281228";
+import { sanitizeOrgVaults } from "./org-vault.js?v=202612281228";
+import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js?v=202612281228";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브
@@ -217,6 +217,8 @@ export function validateGameSave(data) {
         errors.push(`orgVaults.${hubId}.stock이 객체가 아니다`);
       if (v.ledger !== undefined && !Array.isArray(v.ledger))
         errors.push(`orgVaults.${hubId}.ledger가 배열이 아니다`);
+      if (v.stockLots !== undefined && !Array.isArray(v.stockLots))
+        errors.push(`orgVaults.${hubId}.stockLots가 배열이 아니다`);
     }
   }
   for (const k of ["tabooPurification", "tabooPursuit"]) {
@@ -520,6 +522,7 @@ export function repairGameSave(data) {
     Object.values(v).some((r) => !isObj(r) ||
       (r.gold !== undefined && (!isNum(r.gold) || r.gold < 0)) ||
       (r.stock !== undefined && !isObj(r.stock)) ||
+      (r.stockLots !== undefined && !Array.isArray(r.stockLots)) ||
       (r.ledger !== undefined && !Array.isArray(r.ledger))));
   dropIf("shops", (v) => !isObj(v) ||
     Object.values(v).some((r) => !isObj(r) ||

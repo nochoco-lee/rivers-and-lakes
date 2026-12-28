@@ -3,11 +3,11 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612281038";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612281038";
-import { applyWind, windMat } from "./wind.js?v=202612281038";
-import { configurePost, isPostEnabled } from "./post.js?v=202612281038";
-import { Part } from "./geom.js?v=202612281038";
+import { M } from "./state.js?v=202612281228";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612281228";
+import { applyWind, windMat } from "./wind.js?v=202612281228";
+import { configurePost, isPostEnabled } from "./post.js?v=202612281228";
+import { Part } from "./geom.js?v=202612281228";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -43,7 +43,7 @@ export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5d6);
 scene.fog = new THREE.FogExp2(0x9fc3dd, 0.0028); // 지수 안개: 먼 거리 분위기용만 (가까운 화면은 선명하게)
 scene.fog.near = 55; scene.fog.far = 190; // 기존 코드가 far로 시야를 정하므로 밀도 환산에 쓴다
-export const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 420);
+export const camera = new THREE.PerspectiveCamera(58, 1, 0.3, 420); // near 0.3: 깊이 정밀도 확보(z-fighting 방지)
 
 // ---------- 하늘 돔 (그라데이션 + 태양 글로우 + 별) ----------
 export const skyUniforms = {
