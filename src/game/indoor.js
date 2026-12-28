@@ -2,14 +2,14 @@
 // 주루 손님 자리 (규칙은 코어 src/core/indoor.ts 미러, docs/indoor.md).
 // 자리는 열린 건물(openBuildings)의 가구 배치에서 파생하므로 그래픽
 // 파일(scene/textures/characters)을 건드리지 않는다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612290730";
-import { toast } from "./ui.js?v=202612290730";
-import { advanceGameTime, locationById } from "./map.js?v=202612290730";
-import { fmtClock } from "./rules.js?v=202612290730";
-import { innRoomActive } from "./meditation.js?v=202612290730";
-import { currentSectLife } from "./sect-access.js?v=202612290730";
-import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js?v=202612290730";
-import { playSfx } from "./audio.js?v=202612290730";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612290800";
+import { toast } from "./ui.js?v=202612290800";
+import { advanceGameTime, locationById } from "./map.js?v=202612290800";
+import { fmtClock } from "./rules.js?v=202612290800";
+import { innRoomActive } from "./meditation.js?v=202612290800";
+import { currentSectLife } from "./sect-access.js?v=202612290800";
+import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js?v=202612290800";
+import { playSfx } from "./audio.js?v=202612290800";
 
 // ---------- 코어 미러 (src/core/indoor.ts와 같은 규칙) ----------
 export const INDOOR_SEATED_MIN = 30;
@@ -24,13 +24,58 @@ function toWorld(b, lx, lz) {
 }
 const yawToward = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 
+// 로컬 탁자 자리 (src/core/indoor.ts diningTableSpots 미러; hub-interiors.js와 같은 식)
+export function diningTableSpots(w, d, facility) {
+  if (facility === "house") {
+    const spots = [[w / 4, 0.2]];
+    if (w >= 20 && d >= 12) spots.push([-w / 4 - 0.2, 0.2]);
+    return spots;
+  }
+  const aisle = 1.35;
+  const bedSide = facility === "inn" || facility === "gisaeng";
+  const cols = Math.max(1, Math.min(4, Math.floor((w / 2 - aisle - 1.15) / 3.4)));
+  const rows = Math.max(1, Math.min(4, Math.floor((d - 3.2) / 3.6)));
+  const xa = aisle + 1.15, xb = w / 2 - 1.15;
+  const za = -d / 2 + 3.0, zb = d / 2 - 1.8;
+  const xs = [];
+  for (let k = 0; k < cols; k++) xs.push(cols === 1 ? (xa + xb) / 2 : xa + (k + 0.5) * (xb - xa) / cols);
+  const zs = [];
+  for (let r = 0; r < rows; r++) zs.push(rows === 1 ? (za + zb) / 2 : za + r * (zb - za) / (rows - 1));
+  const spots = [];
+  for (const z of zs) for (const x of xs) {
+    spots.push([-x, z]);
+    if (!(bedSide && w < 14)) spots.push([x, z]);
+  }
+  if (bedSide && rows > 1) {
+    const idx = spots.findIndex(([x, z]) => x > 0 && z === zs[0] && x === xs[xs.length - 1]);
+    if (idx >= 0 && spots.length > 1) spots.splice(idx, 1);
+  }
+  return spots;
+}
+export function bedSpots(w, d, facility) {
+  const out = [];
+  if (facility === "inn" || facility === "gisaeng") {
+    const n = Math.max(1, Math.min(4, Math.floor((d - 2.2) / 4.6)));
+    const z0 = -d / 2 + 1.6, z1 = d / 2 - 1.9;
+    for (let i = 0; i < n; i++)
+      out.push([w / 2 - 1.0, n === 1 ? z0 : z0 + (z1 - z0) * i / (n - 1)]);
+    return out;
+  }
+  if (facility === "house") {
+    const n = Math.max(1, Math.min(6, Math.floor((d - 3.2) / 2.45) + 1));
+    const z0 = -d / 2 + 1.6, z1 = d / 2 - 1.55;
+    for (let i = 0; i < n; i++) {
+      const z = n === 1 ? z0 : z0 + (z1 - z0) * i / (n - 1);
+      out.push([-w / 2 + 1.0, z], [w / 2 - 1.0, z]);
+    }
+    return out;
+  }
+  return out;
+}
 export function indoorSeats(b) {
   const facility = b.facility || "";
   if (!SEATED_FACILITIES.includes(facility)) return [];
-  const tables = facility === "house"
-    ? [[b.w / 4, 0.2]]
-    : [[-b.w / 4 - 0.4, 0.4], [b.w / 4 + 0.4, 0.4],
-       ...(b.w >= 9 ? [[0, b.d / 2 - 1.7]] : [])];
+  const tables = diningTableSpots(b.w, b.d, facility);
   const seats = [];
   for (const [tx, tz] of tables) {
     const table = toWorld(b, tx, tz);

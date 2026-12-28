@@ -1,22 +1,22 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612290730";
-import { M, S } from "./state.js?v=202612290730";
-import { box, cyl, label, mat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612290730";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612290730";
-import { mountainPeak } from "./landforms.js?v=202612290730";
-import { AssetManager } from "./assets.js?v=202612290730";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612290730";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290730";
-import { buildInnVillage } from "./hub.js?v=202612290730";
-import { assignSchedules } from "./schedule.js?v=202612290730";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612290730";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612290730";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612290730";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290730";
-import { batchStaticGroups } from "./static-batch.js?v=202612290730";
-import { windMat } from "./wind.js?v=202612290730";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612290730";
+import { hubLayoutOf } from "./data.js?v=202612290800";
+import { M, S } from "./state.js?v=202612290800";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612290800";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612290800";
+import { mountainPeak } from "./landforms.js?v=202612290800";
+import { AssetManager } from "./assets.js?v=202612290800";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612290800";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612290800";
+import { buildInnVillage } from "./hub.js?v=202612290800";
+import { assignSchedules } from "./schedule.js?v=202612290800";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612290800";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612290800";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612290800";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290800";
+import { batchStaticGroups } from "./static-batch.js?v=202612290800";
+import { windMat } from "./wind.js?v=202612290800";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612290800";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -452,6 +452,62 @@ export function buildLayoutProp(prop) {
       }
       cyl(0.09, 0.13, 0.3, 0xd98ab8, 0, 0.45, 0); // 꽃
       addStaticContactShadow(x, z, y, 0.36, 0.36, prop.rotationY || 0);
+      break;
+    }
+    case "pagoda": { // 탑림 석탑: 기단 + 층층 탑신·처마 + 금 상륜 (2026-12-29 소림사 밀도 개편)
+      const s = prop.scale || 1;
+      const color = prop.color ?? 0x9a9488;
+      const dark = new THREE.Color(color).offsetHSL(0, 0, -0.09).getHex();
+      box(1.5 * s, 0.3 * s, 1.5 * s, color, 0, 0.15 * s, 0, M.chunkGroup, "stone");
+      box(1.15 * s, 0.24 * s, 1.15 * s, dark, 0, 0.42 * s, 0);
+      const tiers = Math.max(3, Math.min(6, Math.round(3 + s)));
+      let ty = 0.54 * s;
+      for (let i = 0; i < tiers; i++) {
+        const k = 1 - i * 0.14;
+        const bw = 0.8 * s * k, bh = 0.42 * s;
+        box(bw, bh, bw, color, 0, ty + bh / 2, 0, M.chunkGroup, "stone");
+        ty += bh;
+        const ew = bw + 0.44 * s * k;
+        box(ew, 0.12 * s, ew, dark, 0, ty + 0.06 * s, 0, M.chunkGroup, "roof");
+        box(ew * 0.6, 0.1 * s, ew * 0.6, color, 0, ty + 0.17 * s, 0, M.chunkGroup, "stone");
+        ty += 0.22 * s;
+      }
+      cyl(0.05 * s, 0.09 * s, 0.5 * s, 0xd9b13d, 0, ty + 0.25 * s, 0, M.chunkGroup, 8);
+      const fin = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 8, 6), mat(0xd9b13d));
+      fin.position.set(0, ty + 0.56 * s, 0); fin.castShadow = true; g.add(fin);
+      addCollider(x, z, 1.5 * s, 1.5 * s, y + ty + 0.5 * s);
+      addStaticContactShadow(x, z, y, 0.92 * s, 0.92 * s, prop.rotationY || 0);
+      tagOccluder(g, "shell"); M.chunkGroup = saved; return;
+    }
+    case "dummy": { // 목인항 목인 (나무 기둥 + 짚 몸통 훈련용 목인)
+      const s = prop.scale || 1;
+      cyl(0.13 * s, 0.17 * s, 0.5 * s, 0x5f4630, 0, 0.25 * s, 0, M.chunkGroup, 8);
+      cyl(0.07 * s, 0.07 * s, 1.5 * s, 0x6a4f30, 0, 1.25 * s, 0, M.chunkGroup, 8);
+      box(1.3 * s, 0.14 * s, 0.14 * s, 0x6a4f30, 0, 1.78 * s, 0);
+      box(0.26 * s, 0.2 * s, 0.2 * s, 0xb89a6a, 0, 1.9 * s, 0);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.27 * s, 0.2 * s, 0.78 * s, 9), mat(0xc2a878));
+      body.position.set(0, 1.4 * s, 0); body.castShadow = true; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.2 * s, 9, 7), mat(0xd8c8a0));
+      head.position.set(0, 2.05 * s, 0); head.castShadow = true; g.add(head);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.29 * s, 0.29 * s, 0.1 * s, 9), mat(0x9a3a2a));
+      band.position.set(0, 1.5 * s, 0); g.add(band);
+      addCollider(x, z, 0.7 * s, 0.7 * s, y + 2.2 * s);
+      addStaticContactShadow(x, z, y, 0.5 * s, 0.5 * s, prop.rotationY || 0);
+      tagOccluder(g, "shell"); M.chunkGroup = saved; return;
+    }
+    case "incense": { // 향로 (사찰 마당·전각 앞)
+      const s = prop.scale || 1;
+      cyl(0.5 * s, 0.62 * s, 0.16 * s, 0x9a8a76, 0, 0.08 * s, 0, M.chunkGroup, 12, "stone");
+      for (const a of [0, 2.094, 4.188])
+        cyl(0.07 * s, 0.09 * s, 0.34 * s, 0x6a5a44, Math.cos(a) * 0.3 * s, 0.35 * s, Math.sin(a) * 0.3 * s, M.chunkGroup, 7);
+      cyl(0.44 * s, 0.32 * s, 0.42 * s, 0x6a5a44, 0, 0.7 * s, 0, M.chunkGroup, 12);
+      cyl(0.5 * s, 0.44 * s, 0.09 * s, 0x7a6a50, 0, 0.95 * s, 0, M.chunkGroup, 12);
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.27 * s, 9, 6), glowMat(0xff7a2a, 0.9));
+      ember.scale.y = 0.5; ember.position.set(0, 0.97 * s, 0); g.add(ember);
+      for (const dx of [-0.12, 0, 0.12])
+        cyl(0.015 * s, 0.015 * s, 0.42 * s, 0x7a3a2a, dx * s, 1.22 * s, 0, M.chunkGroup, 5);
+      addCollider(x, z, 1.1 * s, 1.1 * s, y + 1.0 * s);
+      addStaticContactShadow(x, z, y, 0.62 * s, 0.62 * s, prop.rotationY || 0);
       break;
     }
     default:
