@@ -43,64 +43,14 @@ function toWorld(b: IndoorBuilding, lx: number, lz: number) {
 const yawToward = (from: { x: number; z: number }, to: { x: number; z: number }) =>
   Math.atan2(to.x - from.x, to.z - from.z); // 전방 (sin yaw, cos yaw)
 
-/** 건물 안 탁자 자리 (로컬 좌표). src/game/hub-interiors.js diningTableSpots 미러.
- *  중앙 통로(|x| < 1.35)는 비우고 양옆 베이에만 놓는다. 객잔·기루는 오른쪽 맨
- *  뒷줄 한 자리를 침상에 내주고, 좁은 건물(w < 14)에서는 오른쪽 열을 뺀다. */
-export function diningTableSpots(w: number, d: number, facility: string): [number, number][] {
-  if (facility === "house") {
-    const spots: [number, number][] = [[w / 4, 0.2]];
-    if (w >= 20 && d >= 12) spots.push([-w / 4 - 0.2, 0.2]);
-    return spots;
-  }
-  const aisle = 1.35;
-  const bedSide = facility === "inn" || facility === "gisaeng";
-  const cols = Math.max(1, Math.min(4, Math.floor((w / 2 - aisle - 1.15) / 3.4)));
-  const rows = Math.max(1, Math.min(4, Math.floor((d - 3.2) / 3.6)));
-  const xa = aisle + 1.15, xb = w / 2 - 1.15;
-  const za = -d / 2 + 3.0, zb = d / 2 - 1.8;
-  const xs: number[] = [];
-  for (let k = 0; k < cols; k++) xs.push(cols === 1 ? (xa + xb) / 2 : xa + (k + 0.5) * (xb - xa) / cols);
-  const zs: number[] = [];
-  for (let r = 0; r < rows; r++) zs.push(rows === 1 ? (za + zb) / 2 : za + r * (zb - za) / (rows - 1));
-  const spots: [number, number][] = [];
-  for (const z of zs) for (const x of xs) {
-    spots.push([-x, z]);
-    if (!(bedSide && w < 14)) spots.push([x, z]);
-  }
-  if (bedSide && rows > 1) { // 침상 자리(오른쪽 맨 뒤)와 겹치는 탁자 하나를 덜어 둔다
-    const idx = spots.findIndex(([x, z]) => x > 0 && z === zs[0] && x === xs[xs.length - 1]);
-    if (idx >= 0 && spots.length > 1) spots.splice(idx, 1);
-  }
-  return spots;
-}
-
-/** 건물 안 침상 자리 (로컬 좌표). house는 왼쪽 뒤, inn/gisaeng은 오른쪽 뒤에서 시작. */
-export function bedSpots(w: number, d: number, facility: string): [number, number][] {
-  const out: [number, number][] = [];
-  if (facility === "inn" || facility === "gisaeng") {
-    const n = Math.max(1, Math.min(4, Math.floor((d - 2.2) / 4.6)));
-    const z0 = -d / 2 + 1.6, z1 = d / 2 - 1.9;
-    for (let i = 0; i < n; i++)
-      out.push([w / 2 - 1.0, n === 1 ? z0 : z0 + (z1 - z0) * i / (n - 1)]);
-    return out;
-  }
-  if (facility === "house") {
-    const n = Math.max(1, Math.min(6, Math.floor((d - 3.2) / 2.45) + 1));
-    const z0 = -d / 2 + 1.6, z1 = d / 2 - 1.55;
-    for (let i = 0; i < n; i++) {
-      const z = n === 1 ? z0 : z0 + (z1 - z0) * i / (n - 1);
-      out.push([-w / 2 + 1.0, z], [w / 2 - 1.0, z]);
-    }
-    return out;
-  }
-  return out;
-}
-
 /** 건물 안 탁자 자리 전부. 가구 배치와 같은 로컬 좌표를 쓴다. */
 export function indoorSeats(b: IndoorBuilding): IndoorSeat[] {
   const facility = b.facility || "";
   if (!(SEATED_FACILITIES as readonly string[]).includes(facility)) return [];
-  const tables = diningTableSpots(b.w, b.d, facility);
+  const tables: [number, number][] = facility === "house"
+    ? [[b.w / 4, 0.2]]
+    : [[-b.w / 4 - 0.4, 0.4], [b.w / 4 + 0.4, 0.4],
+       ...(b.w >= 9 ? [[0, b.d / 2 - 1.7] as [number, number]] : [])];
   const seats: IndoorSeat[] = [];
   for (const [tx, tz] of tables) {
     const table = toWorld(b, tx, tz);

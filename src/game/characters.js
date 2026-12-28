@@ -1,11 +1,11 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612290810";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612290810";
-import { windMat } from "./wind.js?v=202612290810";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612290810";
-import { addCollider } from "./physics.js?v=202612290810";
-import { Part } from "./geom.js?v=202612290810";
+import { M, S } from "./state.js?v=202612290802";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612290802";
+import { windMat } from "./wind.js?v=202612290802";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612290802";
+import { addCollider } from "./physics.js?v=202612290802";
+import { Part } from "./geom.js?v=202612290802";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -44,8 +44,45 @@ export function styleForNpc(name = "", role = "") {
   if (/협객|무인|제자|검객|표사|호위|복수자/.test(n) || role === "martial" || role === "hero") return "martial";
   return "commoner";
 }
-const SKIN_TONES = [0xf0c8a0, 0xe8b890, 0xf4d4ae, 0xdfa878];
+const SKIN_TONES = [0xe4b28a, 0xd8a27a, 0xecc09a, 0xc99268];
 const HAIR_TONES = [0x2a2118, 0x1c1610, 0x3a2c1e, 0x4a4038];
+// 원거리 LOD: 뼈대·재질·동작은 그대로 두고 메시의 지오메트리만 가벼운 것으로 바꿔 끼운다
+const meshKey = (o) => o.name || (o.parent ? o.parent.name + "#" + o.parent.children.indexOf(o) : "");
+function setupPersonLod(person, root) {
+  AssetManager.load("character_far").then((template) => {
+    if (!template) return;
+    const far = new Map();
+    template.traverse((o) => { if (o.isMesh) far.set(meshKey(o), o.geometry); });
+    const pairs = [];
+    root.traverse((o) => {
+      if (o.isMesh && far.has(meshKey(o))) pairs.push({ mesh: o, near: o.geometry, far: far.get(meshKey(o)), shadow: o.castShadow });
+    });
+    person.lodPairs = pairs;
+    person.lodFar = false;
+  });
+}
+
+/** 카메라 거리의 제곱으로 모델을 고른다. 경계에서 깜빡이지 않게 여유를 둔다 */
+export function updatePersonLod(person, distSq) {
+  if (!person.lodPairs) return;
+  const far = person.lodFar ? distSq > 20 * 20 : distSq > 24 * 24;
+  if (far === person.lodFar) return;
+  person.lodFar = far;
+  for (const p of person.lodPairs) {
+    p.mesh.geometry = far ? p.far : p.near;
+    p.mesh.castShadow = !far && p.shadow;
+  }
+}
+
+const FACE_NODES = ["face", "face_f", "face_stern", "face_old"];
+// 성별·나이·직업에 맞는 얼굴. 무인·방랑객은 둘 중 하나
+function faceFor(style, hash) {
+  if (style === "female") return "face_f";
+  if (style === "elder") return "face_old";
+  if (style === "sapa" || style === "guard") return "face_stern";
+  if ((style === "martial" || style === "beggar") && (hash >> 3) % 2) return "face_stern";
+  return "face";
+}
 function hashOf(str) {
   let h = 0;
   for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -140,6 +177,14 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
         const n = root.getObjectByName(name);
         if (n && !def.show.includes(name) && n.parent) n.parent.remove(n); // 안 쓰는 변형 제거
       }
+      const faceName = faceFor(style, hash);
+      if (seedKey !== "player") setupPersonLod(person, root);
+      for (const name of FACE_NODES) {
+        const n = root.getObjectByName(name);
+        if (n && name !== faceName && n.parent) n.parent.remove(n);
+      }
+      const headNode = root.getObjectByName("head"); // 머리 폭을 조금씩 달리한다
+      if (headNode && seedKey !== "player") headNode.scale.set(0.95 + ((hash >> 5) % 5) * 0.025, 1, 1);
       if (seedKey === "player") { // 검을 뽑아 들었으니 등에는 빈 검집만
         const hilt = root.getObjectByName("sword_hilt");
         if (hilt) hilt.visible = false;
