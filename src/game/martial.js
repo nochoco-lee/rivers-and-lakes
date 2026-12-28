@@ -6,17 +6,17 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280849";
-import { S, effMaxHp } from "./state.js?v=202612280849";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280849";
-import { toast } from "./ui.js?v=202612280849";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280849";
-import { npcFaction } from "./behavior.js?v=202612280849";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280849";
-import { makeNpc } from "./characters.js?v=202612280849";
-import { addLedger } from "./systems.js?v=202612280849";
-import { safeSpawnNear } from "./physics.js?v=202612280849";
-import { noteTabooWitness } from "./taboo-aftermath.js?v=202612280849";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612280940";
+import { S, effMaxHp } from "./state.js?v=202612280940";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280940";
+import { toast } from "./ui.js?v=202612280940";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612280940";
+import { npcFaction } from "./behavior.js?v=202612280940";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612280940";
+import { makeNpc } from "./characters.js?v=202612280940";
+import { addLedger } from "./systems.js?v=202612280940";
+import { safeSpawnNear } from "./physics.js?v=202612280940";
+import { noteTabooWitness } from "./taboo-aftermath.js?v=202612280940";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -27,9 +27,17 @@ export const TEACHER_COOLDOWN_MIN = 1440;
 export const MANUAL_XP = 40;
 export const FORTUNE_XP = 60;
 export const emptyMartial = () =>
-  ({ learned: {}, focus: null, teacherCd: {}, permissions: [] });
+  ({ learned: {}, active: [], focus: null, teacherCd: {}, permissions: [] });
+export const MAX_ACTIVE_ARTS = 3; // 동시 운용 상한 (코어 미러)
 export const DIRECTION_NAMES = {
   duel: "대인", area: "광역", lightness: "경공", defense: "방어·내공", hidden: "독·암기",
+};
+export const DIRECTION_EFFECT_TEXT = {
+  duel: "한 명과 싸울 때 강하다",
+  area: "여럿과 싸울 때 강하고 주변 적도 함께 맞는다",
+  lightness: "경공 대시에 드는 기운이 줄어든다",
+  defense: "덜 다치고 내공이 빨리 찬다",
+  hidden: "던지는 암기가 강해진다",
 };
 export const SECT_STAGE_NAMES = { intro: "입문", mid: "중급", advanced: "상승" };
 export const TABOO_KINDS = ["demon", "poison", "blood"];
@@ -44,10 +52,87 @@ export function xpToNextStage(xp) {
   const stage = stageOf(xp);
   return stage >= STAGE_XP.length ? null : STAGE_XP[stage] - xp;
 }
-export function martialBonuses(learned, arts) {
+// ---------- 운용 슬롯 최대 3개 (코어 미러) ----------
+// 슬롯 밖 무공은 보너스·방향 상성·속도·경공 소모·실전 수련·발각이 모두 없다.
+// 기본 공격·대시·도약은 무공과 무관하게 그대로 된다 (필수 이동 유지).
+export function normalizeActive(learned, active) {
+  if (active === undefined || active === null) return undefined;
+  const out = [];
+  for (const id of active)
+    if (typeof id === "string" && learned?.[id] && !out.includes(id) &&
+        out.length < MAX_ACTIVE_ARTS) out.push(id);
+  return out;
+}
+export function activeLearned(learned, active) {
+  const slots = normalizeActive(learned, active);
+  if (!slots) return learned || {};
+  const out = {};
+  for (const id of slots) out[id] = learned[id];
+  return out;
+}
+export const isActiveArt = (state, artId) =>
+  (normalizeActive(state.learned, state.active) || []).includes(artId);
+export function artPowerScore(art, entry) {
+  if (!entry) return -1;
+  const stage = stageOf(entry.xp || 0);
+  const b = art?.bonusPerStage || {};
+  const bonus = (b.attack || 0) * 3 + (b.maxHp || 0) + (b.maxEnergy || 0) * 0.8 +
+    (b.energyRegen || 0) * 12;
+  const speed = Math.max(0, ((art?.balance?.speed ?? 1) - 1)) * 20;
+  const light = Math.max(0, (1 - (art?.balance?.energyCost ?? 1))) * 20;
+  return stage * 100 + Math.min(99, (entry.xp || 0) / 4) + bonus * stage +
+    speed + light + (art?.balance?.learnDifficulty || 0);
+}
+export function autoActiveArts(learned, arts, focus) {
+  const byId = new Map((arts || []).map((a) => [a.id, a]));
+  const score = (id) => artPowerScore(byId.get(id), learned[id]) +
+    (id === focus ? 25 : 0);
+  const ranked = Object.keys(learned || {}).sort((x, y) =>
+    score(y) - score(x) || x.localeCompare(y));
+  const out = [];
+  for (const id of ranked)
+    if (!out.includes(id) && out.length < MAX_ACTIVE_ARTS) out.push(id);
+  return out;
+}
+const withActive = (state, active) => ({
+  learned: state.learned, active, focus: state.focus,
+  teacherCd: { ...state.teacherCd }, permissions: [...(state.permissions || [])],
+});
+export function toggleActiveArt(state, artId) {
+  const active = normalizeActive(state.learned, state.active) || [];
+  if (!state.learned[artId])
+    return { state: withActive(state, active), ok: false,
+      reason: "아직 배우지 않은 무공이다", needsReplace: false };
+  if (active.includes(artId))
+    return { state: withActive(state, active.filter((id) => id !== artId)),
+      ok: true, reason: "", needsReplace: false };
+  if (active.length >= MAX_ACTIVE_ARTS)
+    return { state: withActive(state, active), ok: false,
+      reason: `운용 슬롯 ${MAX_ACTIVE_ARTS}개가 가득 찼다. 바꿀 무공을 고르자`,
+      needsReplace: true };
+  return { state: withActive(state, [...active, artId]), ok: true,
+    reason: "", needsReplace: false };
+}
+export function replaceActiveArt(state, outId, inId) {
+  const active = normalizeActive(state.learned, state.active) || [];
+  if (!state.learned[inId] || !active.includes(outId))
+    return { state: withActive(state, active), ok: false,
+      reason: "바꿀 수 없는 무공이다", needsReplace: false };
+  if (active.includes(inId))
+    return { state: withActive(state, active), ok: true, reason: "",
+      needsReplace: false };
+  return { state: withActive(state,
+      active.map((id) => id === outId ? inId : id)),
+    ok: true, reason: "", needsReplace: false };
+}
+export function setActiveArts(state, ids) {
+  return withActive(state, normalizeActive(state.learned, ids) || []);
+}
+export function martialBonuses(learned, arts, active) {
+  const on = activeLearned(learned, active);
   const out = { attack: 0, maxEnergy: 0, energyRegen: 0, maxHp: 0 };
   for (const art of arts) {
-    const entry = learned?.[art.id];
+    const entry = on[art.id];
     if (!entry) continue;
     const stage = stageOf(entry.xp || 0);
     for (const k of Object.keys(out)) out[k] += (art.bonusPerStage[k] || 0) * stage;
@@ -55,30 +140,33 @@ export function martialBonuses(learned, arts) {
   out.energyRegen = Math.round(out.energyRegen * 100) / 100;
   return out;
 }
-export function combatSpeedFactor(learned, arts) {
+export function combatSpeedFactor(learned, arts, active) {
+  const on = activeLearned(learned, active);
   let best = 1;
   for (const art of arts) {
-    const entry = learned?.[art.id];
+    const entry = on[art.id];
     if (!entry || !trainsByMethod(art, "combat")) continue;
     const f = 1 + ((art.balance?.speed ?? 1) - 1) * stageOf(entry.xp || 0) / 4;
     if (f > best) best = f;
   }
   return Math.round(best * 1000) / 1000;
 }
-export function dashCostFactor(learned, arts) {
+export function dashCostFactor(learned, arts, active) {
+  const on = activeLearned(learned, active);
   let best = 1;
   for (const art of arts) {
-    const entry = learned?.[art.id];
+    const entry = on[art.id];
     if (!entry || art.kind !== "lightness") continue;
     const f = 1 - (1 - (art.balance?.energyCost ?? 1)) * stageOf(entry.xp || 0) / 4;
     if (f < best) best = f;
   }
   return Math.round(best * 1000) / 1000;
 }
-export function directionFactors(learned, arts, targetCount = 1) {
+export function directionFactors(learned, arts, targetCount = 1, active) {
+  const on = activeLearned(learned, active);
   const bestStage = {};
   for (const art of arts) {
-    const entry = learned?.[art.id];
+    const entry = on[art.id];
     if (!entry || !art.direction) continue;
     const stage = stageOf(entry.xp || 0);
     if (stage > (bestStage[art.direction] || 0)) bestStage[art.direction] = stage;
@@ -105,8 +193,7 @@ export function gainMartialXp(state, artId, amount, source, opts = {}) {
   const prev = state.learned[artId];
   const prevXp = prev?.xp || 0;
   const nextXp = Math.min(MAX_XP, Math.max(0, prevXp + amount));
-  const next = {
-    learned: { ...state.learned,
+  const learnedNext = { ...state.learned,
       [artId]: { xp: nextXp, source: prev?.source || source,
         ...(prev?.stolen || opts.stolen ? { stolen: true } : {}),
         ...(prev?.permission || opts.permission ? { permission: true } : {}),
@@ -115,7 +202,14 @@ export function gainMartialXp(state, artId, amount, source, opts = {}) {
         ...(prev?.tabooKind ? { tabooKind: prev.tabooKind } : {}),
         ...(prev?.tabooSeen ? { tabooSeen: prev.tabooSeen } : {}),
         ...(prev?.tabooSeenAt !== undefined
-          ? { tabooSeenAt: prev.tabooSeenAt } : {}) } },
+          ? { tabooSeenAt: prev.tabooSeenAt } : {}) } };
+  // 운용 슬롯 유지 + 새 무공은 빈 슬롯에만 바로 운용 (코어 미러)
+  const active = normalizeActive(learnedNext, state.active) ??
+    Object.keys(state.learned).slice(0, MAX_ACTIVE_ARTS);
+  const activated = !prev && active.length < MAX_ACTIVE_ARTS;
+  if (activated) active.push(artId);
+  const next = {
+    learned: learnedNext, active,
     focus: state.focus || artId,
     teacherCd: { ...state.teacherCd },
     permissions: [...(state.permissions || [])],
@@ -126,6 +220,8 @@ export function gainMartialXp(state, artId, amount, source, opts = {}) {
     stageUp: !!prev && stageOf(nextXp) > stageOf(prevXp),
     stage: stageOf(nextXp),
     gained: nextXp - prevXp,
+    activated,
+    activeFull: !prev && !activated,
   };
 }
 export function trainsByMethod(art, method) {
@@ -427,7 +523,10 @@ export function tabooWitnessConsequence(art, ctx) {
 export function sanitizeMartial(raw, validIds) {
   const out = emptyMartial();
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return out;
-  const valid = validIds ? new Set(validIds) : null;
+  const defs = validIds ? [...validIds].filter(
+    (v) => typeof v === "object" && v !== null) : [];
+  const valid = validIds ? new Set([...validIds].map(
+    (v) => typeof v === "string" ? v : v.id)) : null;
   if (typeof raw.learned === "object" && raw.learned !== null &&
       !Array.isArray(raw.learned)) {
     for (const [id, entry] of Object.entries(raw.learned)) {
@@ -467,14 +566,23 @@ export function sanitizeMartial(raw, validIds) {
   if (Array.isArray(raw.permissions))
     out.permissions = [...new Set(raw.permissions.filter(
       (id) => typeof id === "string" && (!valid || valid.has(id))))];
+  // 운용 슬롯: 새 세이브는 선택 유지, 구세이브는 강한 무공 3개 자동 선택
+  out.active = Array.isArray(raw.active)
+    ? (normalizeActive(out.learned,
+        raw.active.filter((id) => typeof id === "string")) || [])
+    : autoActiveArts(out.learned, defs.length ? defs : undefined, out.focus);
   return out;
 }
 
 // ---------- 게임 상태 연동 ----------
 export const martialState = () => (S.martial ||= emptyMartial());
 export const learnedEntry = (artId) => martialState().learned[artId] || null;
-export const currentBonuses = () =>
-  martialBonuses(martialState().learned, martialArtDefs());
+export const currentBonuses = () => {
+  const st = martialState();
+  return martialBonuses(st.learned, martialArtDefs(), st.active || []);
+};
+export const activeArtIds = () =>
+  normalizeActive(martialState().learned, martialState().active || []) || [];
 export const attackBonus = () => currentBonuses().attack;
 export const maxEnergyOf = () => S.player.maxEnergy || 100;
 
@@ -483,9 +591,10 @@ export function refreshMartialStats() {
   const p = S.player, b = currentBonuses();
   p.maxHp = 100 + b.maxHp;
   p.attackBonus = b.attack; // behavior.js 전력 판정이 순환 import 없이 읽는다
-  p.attackSpeedFactor = combatSpeedFactor(martialState().learned, martialArtDefs());
-  p.dashCostFactor = dashCostFactor(martialState().learned, martialArtDefs());
-  const dir = directionFactors(martialState().learned, martialArtDefs(), 1);
+  const st = martialState(), active = st.active || [];
+  p.attackSpeedFactor = combatSpeedFactor(st.learned, martialArtDefs(), active);
+  p.dashCostFactor = dashCostFactor(st.learned, martialArtDefs(), active);
+  const dir = directionFactors(st.learned, martialArtDefs(), 1, active);
   p.defenseFactor = dir.defenseFactor; // 방어 방향: 받는 피해 감소
   p.hiddenFactor = dir.hiddenFactor;   // 독·암기 방향: 투척 피해 증가
   p.maxEnergy = 100 + b.maxEnergy;
@@ -505,6 +614,33 @@ export function setFocus(artId) {
   const art = martialArtById(artId);
   toast(`${art.icon} 운기조식 수련 무공을 ${art.name}(으)로 정했다`, 2600);
   return true;
+}
+
+/**
+ * 상세 패널 빌드 교체: 운용 켜기/끄기. 가득 차면 needsReplace를 돌려주고
+ * UI가 바꿀 무공을 고르게 한다. 수치가 바로 다시 반영된다.
+ */
+export function toggleActive(artId) {
+  const res = toggleActiveArt(martialState(), artId);
+  S.martial = res.state;
+  if (res.ok) {
+    refreshMartialStats();
+    const art = martialArtById(artId);
+    toast(isActiveArt(S.martial, artId)
+      ? `${art.icon} ${art.name} 운용 시작 (${activeArtIds().length}/${MAX_ACTIVE_ARTS}) — ${DIRECTION_EFFECT_TEXT[art.direction]}`
+      : `${art.icon} ${art.name} 운용을 뺐다. 지금은 효과가 나지 않는다`, 3000);
+  }
+  return res;
+}
+export function replaceActive(outId, inId) {
+  const res = replaceActiveArt(martialState(), outId, inId);
+  S.martial = res.state;
+  if (res.ok) {
+    refreshMartialStats();
+    const out = martialArtById(outId), inn = martialArtById(inId);
+    toast(`${inn.icon} ${inn.name} 운용 시작, ${out.name}은(는) 뺐다 — ${DIRECTION_EFFECT_TEXT[inn.direction]}`, 3400);
+  }
+  return res;
 }
 
 /**
@@ -544,23 +680,26 @@ export function applyMartialGain(artId, baseAmount, method, source, opts = {}) {
     toast(`🩸 주화입마! 기혈이 뒤틀렸다. 내상과 함께 ${art.name} 숙련은 절반만 올랐다` +
       `${art.taboo ? ` · 몸 흔적 ${tabooTraceStage(entry?.tabooTrace || 0)}` : ""}`, 4200);
   if (res.learnedNew) {
-    toast(`${art.icon} ${art.name}을(를) 익혔다! 경지 입문 — ${bonusText(art.bonusPerStage, 1)} (영구)`, 4600);
+    toast(res.activated
+      ? `${art.icon} ${art.name}을(를) 익히고 바로 운용한다 (${activeArtIds().length}/${MAX_ACTIVE_ARTS}) — ${bonusText(art.bonusPerStage, 1)}`
+      : `${art.icon} ${art.name}을(를) 익혔다! 운용 슬롯 ${MAX_ACTIVE_ARTS}개가 가득 차 아직 효과는 없다. ☰ 무공에서 바꿔 운용하자`, 5200);
     if (opts.stolen)
       toast(`⚠ ${art.name}은(는) 훔쳐 배운 무공이다. 주인 문파 사람 앞에서 쓰면 발각되어 원한·추격·파문이 따른다`, 5600);
     if (art.taboo)
       toast(`☠ ${art.name}은(는) 금기 ${TABOO_NAMES[art.taboo]}이다. 쓸수록 몸에 흔적이 남고, 무인 목격자 앞에서는 평판·원한·소문이 따른다`, 5600);
   }
   else if (res.stageUp)
-    toast(`${art.icon} ${art.name} 경지가 ${STAGE_NAMES[res.stage - 1]}(으)로 올랐다! ${bonusText(art.bonusPerStage, res.stage)} (영구)`, 4600);
+    toast(`${art.icon} ${art.name} 경지가 ${STAGE_NAMES[res.stage - 1]}(으)로 올랐다! ${bonusText(art.bonusPerStage, res.stage)}${isActiveArt(S.martial, artId) ? " (운용 중)" : " (슬롯 밖이라 지금은 효과 없음)"}`, 4600);
   return res;
 }
 
-/** 실전 적중/경공 대시 수련: 방식에 맞는 습득 무공 전부에 숙련이 오른다. */
+/** 실전 적중/경공 대시 수련: 운용 중인 무공만 숙련이 오른다 (슬롯 밖은 운기로). */
 export function trainByAction(method) {
   const base = method === "combat" ? 3 : method === "dash" ? 2 : 0;
   if (!base || S.player.downed) return;
   for (const art of martialArtDefs()) {
-    if (!learnedEntry(art.id) || !trainsByMethod(art, method)) continue;
+    if (!isActiveArt(martialState(), art.id) ||
+        !trainsByMethod(art, method)) continue;
     applyMartialGain(art.id, base, method, method);
   }
   checkStolenExposure();
@@ -581,7 +720,9 @@ export function checkStolenExposure() {
   if (!witnesses.length) return false;
   for (const art of martialArtDefs()) {
     const entry = st.learned[art.id];
-    if (!entry?.stolen || entry.exposed || art.tier !== "sect") continue;
+    // 슬롯 밖 무공은 쓰지 않은 것으로 본다 — 운용해야 발각된다
+    if (!entry?.stolen || entry.exposed || art.tier !== "sect" ||
+        !isActiveArt(st, art.id)) continue;
     const ownSectId = affiliation().sectId;
     if (here.id !== art.sect && here.id !== ownSectId) continue;
     entry.exposed = true;
@@ -635,7 +776,7 @@ export function checkTabooExposure(method = "combat") {
     const entry = st.learned[art.id];
     if (!entry || !art.taboo) continue;
     if (method === "combat" || method === "dash") {
-      if (!trainsByMethod(art, method)) continue;
+      if (!isActiveArt(st, art.id) || !trainsByMethod(art, method)) continue;
     } else if (method === "meditation" && st.focus !== art.id) continue;
     if (entry.tabooSeenAt !== undefined &&
         S.gameMin - entry.tabooSeenAt < TABOO_WITNESS_COOLDOWN_MIN) continue;

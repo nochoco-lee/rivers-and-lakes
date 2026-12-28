@@ -4,14 +4,14 @@
 // 상점 NPC 매칭은 직업(job, 없으면 이름 추정)+이름 키워드로 한다:
 // 약방 주인→약방, 전당포 주인→전당포, 행상인→잡화점 등. 기존 시설
 // 서비스(치료/벼리기/식사)는 actions.js에 그대로 있고, 여기는 물건 거래다.
-import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612280849";
-import { S } from "./state.js?v=202612280849";
-import { inAlley, inferNpcJob } from "./rules.js?v=202612280849";
-import { toast } from "./ui.js?v=202612280849";
-import { playSfx } from "./audio.js?v=202612280849";
-import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612280849";
-import { frontPriceFactor, frontSellFactor, frontline } from "./frontline.js?v=202612280849";
-import { fenceTradeQuote, recordFenceTrade } from "./org-vault.js?v=202612280849";
+import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612280940";
+import { S } from "./state.js?v=202612280940";
+import { inAlley, inferNpcJob } from "./rules.js?v=202612280940";
+import { toast } from "./ui.js?v=202612280940";
+import { playSfx } from "./audio.js?v=202612280940";
+import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612280940";
+import { frontPriceFactor, frontSellFactor, frontline } from "./frontline.js?v=202612280940";
+import { fenceTradeQuote, recordFenceTrade } from "./org-vault.js?v=202612280940";
 
 export const ITEM_CATEGORIES = ["food", "medicine", "weapon", "misc", "manual"];
 export const SHOP_KINDS = ["general", "pharmacy", "smithy", "inn",
@@ -68,6 +68,53 @@ export function shopKindForNpc(npc) {
   if (/대장간/.test(name)) return "smithy";
   return "general";
 }
+/** 문자열 → 0..1 결정적 해시 (FNV-1a). 시세·재고·흥정 공용. */
+export function economyHash01(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  // 마무리 섞기: 마지막 글자(날짜·시도 횟수)만 달라도 값이 확 갈리게 한다
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d) >>> 0;
+  h ^= h >>> 15; h = Math.imul(h, 0x846ca68b) >>> 0;
+  h ^= h >>> 16;
+  return (h >>> 0) / 0x100000000;
+}
+
+// 지역 수요: 거점 종류마다 분류별 기본 시세 편차. 마을은 식량이 싸고
+// 약·비급이 비싸며, 도시는 잡화·비급이 싸고 식량이 비싸다. 세외·접경은
+// 보급이 어려워 전반적으로 비싸다 (기존 거점 물가 계수 위에 얹는 미세 조정).
+const MARKET_BIAS = {
+  village: { food: -0.04, medicine: 0.03, weapon: 0.02, misc: 0, manual: 0.05 },
+  city: { food: 0.03, medicine: -0.02, weapon: -0.02, misc: -0.04, manual: -0.03 },
+  sect: { food: 0.02, medicine: -0.03, weapon: -0.02, misc: 0.02, manual: -0.04 },
+  sapa: { food: 0.02, medicine: 0.02, weapon: 0.04, misc: 0.03, manual: 0.03 },
+  magyo: { food: 0.04, medicine: 0.05, weapon: 0.03, misc: 0.03, manual: 0.02 },
+  seoe: { food: 0.05, medicine: 0.06, weapon: 0.05, misc: 0.02, manual: 0.04 },
+  border: { food: 0.06, medicine: 0.06, weapon: 0.05, misc: 0.03, manual: 0.03 },
+};
+/**
+ * 오늘 이 거점의 분류 시세 계수 (0.88~1.12). 지역 수요 + 날짜 파동
+ * (-9%~+9%, 3% 단위). hubId/day가 없으면 1 (구 호출 호환).
+ * 같은 날·같은 거점·같은 분류는 언제 계산해도 같은 값이다.
+ */
+export function marketFactor(item, ctx) {
+  if (!ctx.hubId || ctx.day === undefined || !Number.isFinite(ctx.day)) return 1;
+  const day = Math.max(0, Math.floor(ctx.day));
+  const bias = MARKET_BIAS[ctx.hubKind || ""]?.[item.category] ?? 0;
+  const wave = (Math.floor(economyHash01(`${ctx.hubId}|${item.category}|${day}`) * 7) - 3) * 0.03;
+  return Math.round(Math.min(1.12, Math.max(0.88, 1 + bias + wave)) * 1000) / 1000;
+}
+/** 시세를 쉬운 말로: "시세 오름 +8%" / "시세 내림 -7%" / "시세 보통". */
+export function marketLabel(item, ctx) {
+  const pct = Math.round((marketFactor(item, ctx) - 1) * 100);
+  if (pct >= 5) return `시세 오름 +${pct}%`;
+  if (pct <= -5) return `시세 내림 ${pct}%`;
+  return "시세 보통";
+}
+const clampHaggle = (v) =>
+  Math.min(0.1, Math.max(-0.05, Number.isFinite(v) ? v : 0));
 // 본거지 배율은 코어 economy.ts 미러 (2026-12-27 진영 밸런스: 사문 지원 방향)
 const HUB_PRICE_FACTOR = {
   village: 1.0, city: 1.1, sect: 1.05, sapa: 1.1, magyo: 1.15, seoe: 1.3,
@@ -80,6 +127,8 @@ export function buyPrice(item, ctx) {
   else if (item.shops[0] === ctx.shop) factor *= 0.9;
   factor *= 1 - Math.min(0.3, Math.max(0, ctx.discount || 0)); // 문파 지위 할인
   factor *= ctx.frontFactor ?? 1; // 접경 전선 물가 (frontline.js)
+  factor *= marketFactor(item, ctx); // 오늘 시세 (거점·분류·날짜)
+  factor *= 1 - clampHaggle(ctx.haggle); // 흥정 할인/실패 시 값 오름
   return Math.max(1, Math.round(item.price * factor));
 }
 export function sellPrice(item, ctx) {
@@ -88,7 +137,12 @@ export function sellPrice(item, ctx) {
     : item.shops[0] === ctx.shop ? 0.5
     : ctx.shop === "general" ? 0.45 : 0.4;
   const front = ctx.shop === "blackmarket" ? (ctx.frontSellFactor ?? 1) : 1;
-  return Math.max(1, Math.floor(item.price * ratio * front));
+  // 시세·흥정은 판매가에 절반만 반영한다 (차익 방지, 코어 미러)
+  const market = 1 + (marketFactor(item, ctx) - 1) / 2;
+  const haggle = 1 + clampHaggle(ctx.haggle) / 2;
+  const price = Math.max(1, Math.floor(item.price * ratio * front * market * haggle));
+  // 상인은 자기 진열값보다 비싸게 사지 않는다 (판매가<매입가 최종 보장)
+  return Math.max(1, Math.min(price, buyPrice(item, ctx) - 1));
 }
 export function shopBuys(item, shop) {
   return shop === "pawn" || shop === "general" || shop === "blackmarket" ||
@@ -147,6 +201,163 @@ export function applyItemEffect(item, v) {
   return { beneficial: parts.length > 0, vitals: next, parts };
 }
 
+// ---------- 상점 재고·흥정 상태 (세이브 포함, 구세이브는 빈 상태) ----------
+// 상점 기록: stock은 기준 재고와 다른 품목만 적는 희소 기록(품절 0 포함),
+// haggle은 그날의 흥정 결과(+0.05/+0.10 할인, -0.05 값 오름). 코어 미러.
+export const emptyShopRecord = (day = 0) => ({
+  day, stock: {}, haggleDay: day, haggle: 0, haggleAttempts: 0,
+  haggleCooldownUntil: 0,
+});
+/** 상점 키: 거점+상점 종류+주인. 같은 주인이라도 거점이 다르면 다른 가게다. */
+export const shopKey = (hubId, shop, npcId) =>
+  `${hubId}:${shop}:${npcId}`;
+
+/** 이 상점의 기준 재고. 비싼 물건·비급일수록 적고, 전문 상점은 넉넉하다. */
+export function baseStock(item, shop, key) {
+  if (item.category === "manual") return 1; // 비급은 한 권뿐이다
+  let n = item.price >= 80 ? 2 : item.price >= 40 ? 3 : item.price >= 20 ? 5 : 8;
+  if (item.shops[0] === shop) n += 2; // 전문 상점
+  if (shop === "blackmarket") n -= 1; // 암시장은 물건이 귀하다
+  n += Math.floor(economyHash01(`${key}|stock|${item.id}`) * 3) - 1; // 가게마다 ±1
+  if (shop === "pawn") n = Math.min(n, 3); // 전당포는 중고 한두 점
+  return Math.max(1, n);
+}
+/**
+ * 상점 기록을 오늘 날짜로 맞춘다 (불변: 새 상태 반환).
+ * 날이 지나면 모자란 재고는 하루에 기준의 절반씩 보충되고, 플레이어가
+ * 팔아 넘친 재고는 하루 1개씩 다른 손님에게 팔려 기준 쪽으로 준다.
+ * 흥정 결과·시도 횟수는 날짜가 바뀌면 초기화된다.
+ */
+export function ensureShop(state, key, shop, items, day) {
+  const today = Math.max(0, Math.floor(day));
+  const prev = state[key];
+  const record = prev
+    ? { ...prev, stock: { ...prev.stock } } : emptyShopRecord(today);
+  if (record.day < today) {
+    const days = today - record.day;
+    const byId = new Map(items.map((it) => [it.id, it]));
+    for (const [id, count] of Object.entries(record.stock)) {
+      const item = byId.get(id);
+      if (!item || !item.shops.includes(shop)) { delete record.stock[id]; continue; }
+      const base = baseStock(item, shop, key);
+      const next = count < base
+        ? Math.min(base, count + Math.ceil(base / 2) * days)
+        : Math.max(base, count - days);
+      if (next === base) delete record.stock[id]; // 기준과 같으면 기록 생략
+      else record.stock[id] = next;
+    }
+    record.day = today;
+  }
+  if (record.haggleDay < today) {
+    record.haggleDay = today;
+    record.haggle = 0;
+    record.haggleAttempts = 0;
+    record.haggleCooldownUntil = 0;
+  }
+  return { state: { ...state, [key]: record }, record };
+}
+/** 지금 진열 재고 (ensureShop을 거친 기록 기준). */
+export const stockCount = (record, key, shop, item) =>
+  record.stock[item.id] ?? baseStock(item, shop, key);
+/** 재고 1개 차감 (구매 성공 시). 품절이면 ok=false이고 상태 불변. */
+export function takeStock(state, key, shop, items, item, day) {
+  const ensured = ensureShop(state, key, shop, items, day);
+  const count = stockCount(ensured.record, key, shop, item);
+  if (count <= 0) return { state: ensured.state, ok: false, count: 0 };
+  const record = { ...ensured.record,
+    stock: { ...ensured.record.stock, [item.id]: count - 1 } };
+  return { state: { ...ensured.state, [key]: record }, ok: true, count: count - 1 };
+}
+/** 재고 1개 추가 (판매 성공 시, 진열 품목만·기준+5 상한). */
+export function addStock(state, key, shop, items, item, day) {
+  const ensured = ensureShop(state, key, shop, items, day);
+  const count = stockCount(ensured.record, key, shop, item);
+  if (!item.shops.includes(shop)) return { state: ensured.state, count };
+  const next = Math.min(baseStock(item, shop, key) + 5, count + 1);
+  const record = { ...ensured.record,
+    stock: { ...ensured.record.stock, [item.id]: next } };
+  return { state: { ...ensured.state, [key]: record }, count: next };
+}
+
+const HAGGLE_BASE = {
+  inn: 0.55, general: 0.5, cloth: 0.5, book: 0.45,
+  pharmacy: 0.4, smithy: 0.4, pawn: 0.35, blackmarket: 0.3,
+};
+/** 흥정 성공 확률: 신용·평판·상인 호감도가 높을수록, 거듭할수록 낮아진다. */
+export function haggleChance(shop, ctx, attempts) {
+  const chance = HAGGLE_BASE[shop]
+    + Math.min(100, Math.max(0, ctx.credit)) / 100 * 0.25
+    + Math.min(100, Math.max(-50, ctx.standing)) / 100 * 0.15
+    + (((ctx.disposition ?? 20) - 20) / 100) * 0.2
+    - attempts * 0.15;
+  return Math.round(Math.min(0.85, Math.max(0.1, chance)) * 1000) / 1000;
+}
+/**
+ * 흥정 1회. 결과는 상점·날짜·시도 횟수 해시로 결정적이라 세이브를
+ * 되돌려 다시 굴릴 수 없다. 성공하면 그날 값이 5%씩(최대 10%) 깎이고
+ * 팔 때도 조금 후해진다. 실패하면 값이 5% 오르는 쪽으로 기울고
+ * 신용 -1, 상인 호감도 -3, 3시간 쿨다운이 붙는다. 하루 2회까지만
+ * 시도할 수 있어 무한 반복으로 값을 깎을 수 없다.
+ */
+export function attemptHaggle(state, key, shop, items, ctx) {
+  const ensured = ensureShop(state, key, shop, items, ctx.day);
+  const record = ensured.record;
+  const chance = haggleChance(shop, ctx, record.haggleAttempts);
+  const base = { state: ensured.state, haggle: record.haggle,
+    attempts: record.haggleAttempts, cooldownUntil: record.haggleCooldownUntil,
+    creditDelta: 0, dispositionDelta: 0, chance };
+  if (record.haggleAttempts >= 2)
+    return { ...base, canAttempt: false, success: false,
+      reason: "오늘은 더 흥정할 수 없다" };
+  if (ctx.gameMin < record.haggleCooldownUntil)
+    return { ...base, canAttempt: false, success: false,
+      reason: "상인이 한참 뒤에 다시 오라고 한다" };
+  const roll = economyHash01(`${key}|haggle|${record.haggleDay}|${record.haggleAttempts}`);
+  const success = roll < chance;
+  const attempts = record.haggleAttempts + 1;
+  const haggle = success
+    ? (record.haggle < 0 ? 0 : Math.min(0.1, record.haggle + 0.05))
+    : Math.max(-0.05, record.haggle - 0.05);
+  const cooldownUntil = attempts >= 2
+    ? (record.haggleDay + 1) * 1440 // 오늘 흥정은 끝, 내일 다시
+    : ctx.gameMin + (success ? 60 : 180);
+  const next = { ...record, haggle, haggleAttempts: attempts,
+    haggleCooldownUntil: cooldownUntil };
+  return { state: { ...ensured.state, [key]: next }, canAttempt: true, success,
+    haggle, attempts, cooldownUntil, chance,
+    creditDelta: success ? 0 : -1, dispositionDelta: success ? 2 : -3,
+    reason: success ? "흥정이 통했다" : "흥정이 어긋났다" };
+}
+/** 세이브/외부 입력 정리: 깨진 기록·모르는 아이템은 버린다 (구버전 호환). */
+export function sanitizeShopState(raw, validIds) {
+  const out = {};
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return out;
+  const valid = validIds ? new Set(validIds) : null;
+  const num = (v, fallback) =>
+    typeof v === "number" && Number.isFinite(v) ? v : fallback;
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+      continue;
+    const r = value;
+    const stock = {};
+    if (typeof r.stock === "object" && r.stock !== null && !Array.isArray(r.stock))
+      for (const [id, n] of Object.entries(r.stock)) {
+        if (valid && !valid.has(id)) continue;
+        if (typeof n !== "number" || !Number.isFinite(n)) continue;
+        stock[id] = Math.min(99, Math.max(0, Math.floor(n))); // 0=품절도 보존
+      }
+    out[key] = {
+      day: Math.max(0, Math.floor(num(r.day, 0))),
+      stock,
+      haggleDay: Math.max(0, Math.floor(num(r.haggleDay, 0))),
+      haggle: Math.round(clampHaggle(num(r.haggle, 0)) * 100) / 100,
+      haggleAttempts: Math.min(2, Math.max(0, Math.floor(num(r.haggleAttempts, 0)))),
+      haggleCooldownUntil: Math.max(0, num(r.haggleCooldownUntil, 0)),
+    };
+  }
+  return out;
+}
+
 // ---------- 게임 상태 연동 ----------
 /** NPC가 상점 주인이면 가격 컨텍스트, 아니면 null. */
 export function shopContextForNpc(n) {
@@ -174,7 +385,19 @@ export function shopContextForNpc(n) {
     : aff.contribution >= 200 ? 3 : aff.contribution >= 90 ? 2
     : aff.contribution >= 30 ? 1 : 0;
   const discount = [0, 0.1, 0.2, 0.3][rank];
-  return { shop, discount, hubKind: S.wilderness ? "village" : (loc ? loc.kind : "village"),
+  // 재고·시세·흥정: 상점 기록을 오늘 날짜로 맞춰 보충·흥정 초기화를
+  // 반영한다 (S.shops, 세이브 포함). 야외 행상인은 출발 거점 시세를 따른다.
+  const hubId = S.wilderness ? (S.wilderness.originId || "wild") : S.locationId;
+  const day = Math.floor(S.gameMin / 1440);
+  const key = shopKey(hubId, shop, n.id || n.name || "merchant");
+  const ensured = ensureShop(S.shops || {}, key, shop, itemDefs(), day);
+  S.shops = ensured.state;
+  return { shop, discount, hubId, day, shopKey: key,
+    haggle: ensured.record.haggle,
+    haggleAttempts: ensured.record.haggleAttempts,
+    haggleCooldownUntil: ensured.record.haggleCooldownUntil,
+    record: ensured.record,
+    hubKind: S.wilderness ? "village" : (loc ? loc.kind : "village"),
     // 접경 전선 물가: 긴장·보급 차단이면 비싸고 장악 진영 일원은 싸다
     frontFactor: S.wilderness ? 1
       : frontPriceFactor(frontline(), S.locationId, S.faction),
@@ -200,6 +423,52 @@ export function grantItem(id, count = 1) {
 export function resetInventory() {
   S.inventory = { ...STARTING_INVENTORY };
 }
+/** 상점 재고·흥정 기록 초기화 (새 게임·하네스 격리용). */
+export function resetShops() {
+  S.shops = {};
+}
+/** 이 상점의 품목 재고 (메뉴 표시용, 오늘 보충 반영). */
+export function stockForNpc(npc, itemId) {
+  const ctx = shopContextForNpc(npc), item = itemDefById(itemId);
+  if (!ctx || !item) return 0;
+  return stockCount(ctx.record, ctx.shopKey, ctx.shop, item);
+}
+/**
+ * 상인과 흥정한다. 성공하면 오늘 이 상점 값이 깎이고, 실패하면 값이
+ * 오르는 쪽으로 기울며 신용 -1·호감도 -3·쿨다운이 붙는다 (하루 2회).
+ */
+export function haggleWithShop(npc) {
+  const ctx = shopContextForNpc(npc), p = S.player;
+  if (!ctx) return null;
+  if (!ctx.open) {
+    toast(`${npc.name}: “지금은 문을 닫았소. 영업은 ${ctx.hoursLabel}이오.”`, 3200);
+    return null;
+  }
+  const res = attemptHaggle(S.shops || {}, ctx.shopKey, ctx.shop, itemDefs(), {
+    day: ctx.day, gameMin: S.gameMin, credit: p.credit, standing: p.standing,
+    disposition: npc.disposition ?? 20,
+  });
+  S.shops = res.state;
+  if (!res.canAttempt) {
+    toast(res.attempts >= 2
+      ? `${npc.name}: “오늘 흥정은 여기까지요. 내일 다시 오시오.”`
+      : `${npc.name}: “값 얘기는 한참 뒤에 다시 합시다.”`, 3400);
+    return res;
+  }
+  p.credit = Math.min(100, Math.max(0, p.credit + res.creditDelta));
+  npc.disposition = Math.min(100, Math.max(-100,
+    (npc.disposition ?? 20) + res.dispositionDelta));
+  if (res.success)
+    toast(res.haggle > 0
+      ? `${npc.name}: “좋소, 오늘은 ${Math.round(res.haggle * 100)}% 깎아 드리리다. 팔 때도 조금 후하게 쳐 드리죠.”`
+      : `${npc.name}: “알겠소, 오른 값은 거두리다. 원래 값으로 합시다.”`, 4200);
+  else
+    toast(res.haggle < 0
+      ? `${npc.name}: “흥정은 그만. 오히려 값을 ${Math.round(-res.haggle * 100)}% 올려 받겠소.” (신용 -1)`
+      : `${npc.name}: “깎아 준 값은 없던 일로 합시다.” (신용 -1)`, 4200);
+  playSfx("coin");
+  return res;
+}
 /** 상점에서 구매해 S에 반영. 메뉴는 actions.js가 만든다. */
 export function buyFromShop(npc, itemId) {
   const ctx = shopContextForNpc(npc), item = itemDefById(itemId), p = S.player;
@@ -207,6 +476,11 @@ export function buyFromShop(npc, itemId) {
   if (!ctx.open) {
     toast(`${npc.name}: “지금은 문을 닫았소. 영업은 ${ctx.hoursLabel}이오.”`, 3200);
     return false;
+  }
+  if (item.shops.includes(ctx.shop) &&
+      stockCount(ctx.record, ctx.shopKey, ctx.shop, item) <= 0) {
+    toast(`${npc.name}: “${item.name}은(는) 다 팔렸소. 내일 다시 오면 들여놓겠소.”`, 3400);
+    return false; // 품절: 재고는 날이 지나면 보충된다
   }
   const res = buyItem(S.inventory || {}, p.gold, item, ctx);
   if (res.ok) {
@@ -219,9 +493,12 @@ export function buyFromShop(npc, itemId) {
     return false;
   }
   S.inventory = res.inventory; p.gold = res.gold;
+  const taken = takeStock(S.shops || {}, ctx.shopKey, ctx.shop,
+    itemDefs(), item, ctx.day);
+  S.shops = taken.state; // 진열 재고 1개 감소
   recordFenceTrade(npc, item, res.price, "buy"); // 장물전당포면 조직 장부에 남는다
   playSfx("coin");
-  toast(`${item.icon} ${item.name}을(를) ${res.price}냥에 샀다 (소지 ${itemCount(S.inventory, item.id)}개, 금화 ${p.gold}냥)`, 3000);
+  toast(`${item.icon} ${item.name}을(를) ${res.price}냥에 샀다 (소지 ${itemCount(S.inventory, item.id)}개, 남은 재고 ${taken.count}개, 금화 ${p.gold}냥)`, 3000);
   return true;
 }
 /** 상점에 판매해 S에 반영. */
@@ -242,6 +519,9 @@ export function sellToShop(npc, itemId) {
     return false;
   }
   S.inventory = res.inventory; p.gold = res.gold;
+  // 진열 품목이면 가게 재고로 들어가 다시 살 수 있다 (기준+5 상한)
+  S.shops = addStock(S.shops || {}, ctx.shopKey, ctx.shop,
+    itemDefs(), item, ctx.day).state;
   recordFenceTrade(npc, item, res.price, "sell"); // 장물은 조직 재고·금고로 들어간다
   playSfx("coin");
   toast(`${item.icon} ${item.name}을(를) ${res.price}냥에 팔았다 (금화 ${p.gold}냥)`, 3000);

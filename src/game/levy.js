@@ -1,21 +1,21 @@
 // levy.js — 사파 거점 징수 (코어 levy.ts 미러 + 게임 연동)
 // 녹림 통행료·흑도 자릿세·수로채 강세. 징수꾼에게 값을 내면 하루짜리
 // 통행 패와 함께 외곽 출입 허락(sectVisits)이 열린다. 설계 docs/levy.md.
-import { M, S } from "./state.js?v=202612280849";
-import { hubLayoutOf } from "./data.js?v=202612280849";
-import { makeNpc } from "./characters.js?v=202612280849";
-import { moveNpcToward } from "./pathfinding.js?v=202612280849";
-import { groundHeight } from "./physics.js?v=202612280849";
-import { box, cyl, label } from "./scene.js?v=202612280849";
-import { clampStanding } from "./rules.js?v=202612280849";
-import { addLedger } from "./systems.js?v=202612280849";
-import { toast } from "./ui.js?v=202612280849";
-import { affiliation } from "./sects.js?v=202612280849";
-import { makePermit } from "./sect-access.js?v=202612280849";
+import { M, S } from "./state.js?v=202612280940";
+import { hubLayoutOf } from "./data.js?v=202612280940";
+import { makeNpc } from "./characters.js?v=202612280940";
+import { moveNpcToward } from "./pathfinding.js?v=202612280940";
+import { groundHeight } from "./physics.js?v=202612280940";
+import { box, cyl, label } from "./scene.js?v=202612280940";
+import { clampStanding } from "./rules.js?v=202612280940";
+import { addLedger } from "./systems.js?v=202612280940";
+import { toast } from "./ui.js?v=202612280940";
+import { affiliation } from "./sects.js?v=202612280940";
+import { makePermit } from "./sect-access.js?v=202612280940";
 import {
   markOrgNpcLevyPeriod, orgNpcLevyPeriodSeen, recordLevyIncome,
   recordNpcLevyIncome,
-} from "./org-vault.js?v=202612280849";
+} from "./org-vault.js?v=202612280940";
 
 // ---------- 코어 미러 규칙 ----------
 export const LEVIES = [

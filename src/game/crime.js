@@ -3,17 +3,18 @@
 // 무단침입이 목격/흔적/조사/평판과 연동되고, 악명이 쌓이면 현상금이
 // 게시돼 추격자가 예고 소문과 함께 찾아온다. 관아/개방에서 현상금을
 // 확인하고 변제하거나 자수할 수 있다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612280849";
-import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612280849";
-import { toast } from "./ui.js?v=202612280849";
-import { commitCrime } from "./systems.js?v=202612280849";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612280849";
-import { makeNpc } from "./characters.js?v=202612280849";
-import { groundHeight } from "./physics.js?v=202612280849";
-import { advanceGameTime, locationById } from "./map.js?v=202612280849";
-import { currentSectAccess } from "./sect-access.js?v=202612280849";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612280849";
-import { playSfx } from "./audio.js?v=202612280849";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612280940";
+import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612280940";
+import { toast } from "./ui.js?v=202612280940";
+import { commitCrime } from "./systems.js?v=202612280940";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612280940";
+import { makeNpc } from "./characters.js?v=202612280940";
+import { groundHeight } from "./physics.js?v=202612280940";
+import { advanceGameTime, locationById } from "./map.js?v=202612280940";
+import { currentSectAccess } from "./sect-access.js?v=202612280940";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612280940";
+import { playSfx } from "./audio.js?v=202612280940";
+import { affiliation, gaebangRank } from "./sects.js?v=202612280940";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [
@@ -557,7 +558,14 @@ export function bountyInfoText(n) {
       : "”");
 }
 
-/** 변제/자수 실행. viaBeggar면 개방 뒷거래 수수료 10%가 붙고 자수는 안 된다. */
+/** 개방 뒷거래 수수료율 (코어 info-network bountyBackdealFeeRate 미러):
+ *  외인 10%, 개방 외문제자 5%, 정식제자 이상 면제. */
+export function bountyBackdealFeeRate() {
+  const rank = gaebangRank(affiliation());
+  return rank >= 1 ? 0 : rank === 0 ? 0.05 : 0.1;
+}
+
+/** 변제/자수 실행. viaBeggar면 개방 뒷거래 수수료가 붙고 자수는 안 된다. */
 export function settleBounty(mode, viaBeggar = false) {
   const p = S.player, b = bountyState();
   if (viaBeggar && mode === "surrender") {
@@ -568,7 +576,7 @@ export function settleBounty(mode, viaBeggar = false) {
   if (!quote.ok) { toast(quote.reason); return false; }
   let cost = quote.cost;
   if (viaBeggar) {
-    cost = Math.ceil(quote.cost * 1.1);
+    cost = Math.ceil(quote.cost * (1 + bountyBackdealFeeRate()));
     if (p.gold < cost) {
       toast(`개방 정보원: “수수료까지 ${cost}냥이오. 모자라면 게시문은 그대로요.”`);
       return false;
@@ -615,8 +623,11 @@ export function crimeMenuOptions(n) {
     if (tier > 0) {
       const payQuote = bountySettleQuote(b, S.player.gold, "pay", S.faction);
       if (isBeggarInfo(n)) {
-        const feeCost = Math.ceil(b.amount * 1.1);
-        opts.push({ label: `💰 개방 뒷거래로 게시문 내리기 (${feeCost}냥, 수수료 포함)`,
+        const feeRate = bountyBackdealFeeRate();
+        const feeCost = Math.ceil(b.amount * (1 + feeRate));
+        opts.push({ label: feeRate === 0
+            ? `💰 개방 뒷거래로 게시문 내리기 (${feeCost}냥, 사문 우대 수수료 면제)`
+            : `💰 개방 뒷거래로 게시문 내리기 (${feeCost}냥, 수수료 ${Math.round(feeRate * 100)}% 포함)`,
           fn: () => settleBounty("pay", true) });
       } else {
         opts.push({ label: payQuote.cleared

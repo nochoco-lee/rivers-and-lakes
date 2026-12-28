@@ -1,17 +1,18 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612280849";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612280849";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612280849";
-import { mountainPeak } from "./landforms.js?v=202612280849";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280849";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612280849";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280849";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612280849";
-import { inferNpcJob } from "./rules.js?v=202612280849";
-import { assignSchedules } from "./schedule.js?v=202612280849";
-import { Part } from "./geom.js?v=202612280849";
-import { curvedRoof } from "./roof.js?v=202612280849";
+import { M, S } from "./state.js?v=202612280940";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612280940";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612280940";
+import { mountainPeak } from "./landforms.js?v=202612280940";
+import { windMat } from "./wind.js?v=202612280940";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280940";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612280940";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612280940";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612280940";
+import { inferNpcJob } from "./rules.js?v=202612280940";
+import { assignSchedules } from "./schedule.js?v=202612280940";
+import { Part } from "./geom.js?v=202612280940";
+import { curvedRoof } from "./roof.js?v=202612280940";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -398,7 +399,9 @@ export function pineAt(x, z, baseY = 0, snow = false) {
     branch.rotation.set(Math.atan2(pz, 1.3) * 0.5, 0, -Math.atan2(px - cx, 1.3));
     for (const [ox, oy, oz, rs, dl] of [[0, 0, 0, 1, 0], [0.18, 0.3, -0.1, 0.7, 0.08]]) {
       const c = new THREE.Mesh(new THREE.SphereGeometry(r * rs, 10, 7),
-        mat(new THREE.Color(leafC).offsetHSL(0, 0, dl).getHex()));
+        windMat(new THREE.Color(leafC).offsetHSL(0, 0, dl).getHex(), {
+          amplitude: 0.09, frequency: 1.0, minY: -0.2, maxY: 0.85, cross: 0.5,
+        }));
       c.scale.y = 0.42;
       c.position.set(px + ox * r, py + oy * r, pz + oz * r);
       c.castShadow = true; g.add(c);
@@ -572,7 +575,9 @@ export function buildMountainSect(loc, opts = {}) {
       if (i % 3 === 0) rockAt(x, z, y - 0.3, 0.7 + (i % 4) * 0.22, rockC);
       else {
         const bush = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6),
-          mat(opts.snow ? 0xdce8e4 : leafC));
+          windMat(opts.snow ? 0xdce8e4 : leafC, {
+            amplitude: 0.07, frequency: 1.25, minY: -0.3, maxY: 0.6, cross: 0.5,
+          }));
         bush.scale.y = 0.62; bush.position.set(x, y + 0.25, z);
         bush.castShadow = true; M.chunkGroup.add(bush);
       }
