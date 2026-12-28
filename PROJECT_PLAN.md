@@ -1367,3 +1367,12 @@ Renderer Adapter / UI 3계층 분리. Y-up, 1u=1m, 전방 -Z, glTF(.glb), 바닥
   테라스 거점에서 경사로 밑에 묻히던 것도 접근 가능한 평지 탐색
   (`accessibleFlatSpotNear`)으로 바꾸고, 경사로 아래 진입을 물리로
   차단했다. 하네스 회귀 체크 추가.
+
+- 2026-12-28 그래픽 개선 5차 병합(graphics/glow-contact-shadows):
+  창호·등롱 야간 emissive(`glowMat` 공유 캐시·`updateGlowMaterials`)와
+  접지 블롭 섀도(`contact-shadow.js`, 단일 InstancedMesh 최대 192,
+  플레이어·말·근접 NPC·거점 소품, 재로딩·야외 전환 시 정리)를
+  현재 코드에 수동 병합했다. 앞선 물·바람·렌더 예산·후처리 커밋은
+  이미 반영돼 있어 제외했다. 검증: 코어 테스트 293개, 변경 모듈
+  node --check, 하네스 95체크(fetch 정상)+폴백 관련 3체크 통과.
+  캐시 `?v=202612281228` 유지, 푸시 없음. 실제 브라우저/폰 화면 미검증.
