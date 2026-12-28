@@ -19,7 +19,7 @@ export const GEOGRAPHY: {
 } = {
   "schemaVersion": 1,
   "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다. 강 폭(widthMeters)·항행 가능 여부·나루터(ports)는 2026-12-27 강 확장+배 운항(spec-review 18번)에서 추가. 2026-12-27 거점 간격 개편: 도시가 커져 거점 경계가 겹치던 문제를 세계 스케일 90→360m/도(4배)로 풀고, 객잔 마을·흑도·청성·소림 좌표를 게임적으로 조금 벌렸다. 여정 게임 시간은 m당 소모를 1/4로 줄여 유지한다. 2026-12-27 마교 접경 거점: 본산(84.0,38.5)과 곤륜(92.0,36.5) 사이에 혈운관 접경 전초(87.2,37.9, 마교 분타)와 황사진 접경 시장(90.0,37.0, 중립 교역·정보 거점)을 추가해 여정을 세 구간으로 나눴다. 중심 간격 742~1,172m로 도착 반경(62m)이 겹치지 않는다.",
-  "worldScaleMetersPerDegree": 504,
+  "worldScaleMetersPerDegree": 1008,
   "origin": {
     "lon": 105,
     "lat": 33
@@ -169,6 +169,36 @@ export const GEOGRAPHY: {
       "lon": 120.0,
       "lat": 47.0
     }
+    {
+      "id": "yangzhou",
+      "name": "양주",
+      "lon": 119.41,
+      "lat": 32.75
+    },
+    {
+      "id": "nanjing",
+      "name": "남경",
+      "lon": 118.79,
+      "lat": 32.06
+    },
+    {
+      "id": "wuhan",
+      "name": "무한",
+      "lon": 114.3,
+      "lat": 30.59
+    },
+    {
+      "id": "chongqing",
+      "name": "중경",
+      "lon": 106.55,
+      "lat": 29.56
+    },
+    {
+      "id": "jinan",
+      "name": "제남",
+      "lon": 117.12,
+      "lat": 36.65
+    },
   ],
   "mountainRanges": [
     {
@@ -1060,34 +1090,7 @@ export const HUB_PREVIEW_DROP_RADIUS = 329; // 이보다 멀어지면 프리뷰 
  * bounds가 220m급 이상인 도시는 중심 30m 도착으로는 성벽 밖에서 걸어 들어올 수 없어
  * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
  */
-export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
-  hangzhou: 207, luoyang: 165, kaifeng: 165, xian: 165, suzhou: 165, chengdu: 165,
-  // 문파 거점 확장 (2026-12-27, spec-review 19번): 산 아래 마을+산길+산문+
-  // 외곽+핵심 구역 128x166m. 마을 외곽에서 전환해 산문으로 걸어 오른다.
-  shaolin: 123, wudang: 123, huashan: 123, emei: 123, kunlun: 123,
-  kongtong: 123, qingcheng: 123, diancang: 123,
-  // 마교 본산 확장 (2026-12-27, A8): 문파 거점과 같은 128x166m.
-  // 이웃 혈운관까지 약 1,172m라 도착 반경이 겹치지 않는다.
-  magyo_hq: 123,
-  // 마교 접경 거점 (2026-12-27): 레이아웃 104x84m, 외곽에서 전환한다.
-  // 이웃 거점 중심 간격 742m 이상이라 도착 반경이 겹치지 않는다.
-  magyo_outpost: 87, border_market: 87, gaebang: 106,
-  // 녹림 산채 확장 (트랙 A): 개방과 같은 112x132m. 가장 가까운 개봉까지
-  // 약 1,014m라 도착 반경(개봉 118+녹림 76)이 겹치지 않는다.
-  nokrim: 106,
-  // 흑도 뒷골목 확장 (트랙 A): 녹림과 같은 112x132m. 가장 가까운 개봉까지
-  // 약 307m라 도착 반경(개봉 118+흑도 76)이 겹치지 않는다.
-  heukdo: 106,
-  // 수로채 나루터 확장 (트랙 A): 녹림과 같은 112x132m. 가장 가까운
-  // 흑도까지 약 1,447m라 도착 반경(흑도 76+수로채 76)이 겹치지 않는다.
-  surochae: 106,
-  // 남만 레이아웃 확장 (트랙 A): 흑도·수로채와 같은 156.8x184.8m.
-  // 가장 가까운 점창까지 약 1,600m라 도착 반경이 겹치지 않는다.
-  nanman: 106,
-  // 북해빙궁 레이아웃 확장 (트랙 A): 남만과 같은 156.8x184.8m.
-  // 가장 가까운 녹림까지 약 2,900m라 도착 반경이 겹치지 않는다.
-  bukhae: 106,
-};
+export const HUB_RADIUS_OVERRIDES: Record<string, number> = { hangzhou: 414, luoyang: 330, kaifeng: 330, xian: 330, suzhou: 330, chengdu: 330, shaolin: 246, wudang: 246, huashan: 246, emei: 246, kunlun: 246, kongtong: 246, qingcheng: 246, diancang: 246, magyo_hq: 246, magyo_outpost: 174, border_market: 174, gaebang: 212, nokrim: 212, heukdo: 212, surochae: 212, nanman: 212, bukhae: 212, yangzhou: 353, nanjing: 380, wuhan: 353, chongqing: 353, jinan: 367 };
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
 }

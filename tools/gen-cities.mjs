@@ -419,7 +419,7 @@ const luoyang = {
     gate: { wall: [0xdcc8a8, 0xe4d4b8], roof: [0x6a4a3a, 0x7a4a3a], named: 0.3 },
   },
   fences: [
-    { axis: "z", at: -48, from: -102, to: 102, gaps: NS_AVENUES, color: 0x9aa48a,
+    { axis: "z", at: -48, from: -102, to: 102, gaps: [0, -52, 52], color: 0xa03a2a,
       gateColor: 0x4a6a5a, lanternColor: 0xdfe8f0, bannerColor: 0x3a5a8a },
     { axis: "x", at: -56, from: -44, to: 95, gaps: [-16, 12, 40, 68], color: 0x7a6a52,
       gateColor: 0x6a5a3a, lanternColor: 0xf2c14e, bannerColor: 0x8a7a3a, lanternSide: -1 },
@@ -427,10 +427,11 @@ const luoyang = {
       gateColor: 0xc26a8a, lanternColor: 0xf4c8d8, bannerColor: 0xc26a8a, lanternSide: 1 },
   ],
   plazas: [
-    { x: 0, z: 12, w: 30, d: 16, color: 0xd4c49a },
+    { x: 0, z: 12, w: 32, d: 18, color: 0xd4c49a },
     { x: -63, z: 12, w: 20, d: 16, color: 0xb8a888, arena: true, zone: "alley" },
+    { x: 78, z: 12, w: 34, d: 44, color: 0xe4d4d0 }, // 거대 모란원 정원 광장
     { x: 0, z: 80, w: 28, d: 20, color: 0xd4c49a },
-    { x: 0, z: -72, w: 34, d: 12, color: 0xd4c49a },
+    { x: 0, z: -72, w: 40, d: 14, color: 0xd8cab0 },
   ],
   landmarks: [
     // [간판, facility, x, z, w, d, rotationY, zone, [[suffix, 이름, role, job, 대사, along?, side?]]]
@@ -591,6 +592,7 @@ const kaifeng = {
   mainAveW: 9, subAveW: 5, ewMainW: 8, blockCellSize: 8.5,
   zoneFillEmpty: { alley: 0.05, border: 0.08, orthodox: 0.18, residential_west: 0.28, residential: 0.18 },
   palette: { wall: 0xe4d4b8, roof: 0x4a4a55, leaf: 0x4e8a44, rock: 0x8a8a90 },
+  canal: { x: -65, w: 9, bridges: EW_AVENUES, boats: [-58, -2, 26, 54] },
   zones: [
     { id: "gate", name: "남문·역참", kind: "gate", minX: -26, maxX: 26, minZ: 72, maxZ: 105,
       desc: "성문과 역참·마방. 도시의 입구." },
@@ -620,10 +622,10 @@ const kaifeng = {
       gateColor: 0x8a2a3a, lanternColor: 0xd94f3d, bannerColor: 0x8a2a3a, lanternSide: 1 },
   ],
   plazas: [
-    { x: 0, z: 12, w: 30, d: 16, color: 0xd4c49a },
-    { x: 63, z: 12, w: 20, d: 16, color: 0x8a7a68 },
+    { x: 0, z: 12, w: 46, d: 30, color: 0xd4be92 }, // 청명상하도 대시전 광장
+    { x: 78, z: 12, w: 18, d: 48, color: 0x7c5a5a }, // 길게 뻗은 홍등가 야시장 거리
     { x: 0, z: 80, w: 28, d: 20, color: 0xd4c49a },
-    { x: -26, z: -72, w: 34, d: 12, color: 0xd4c49a, arena: true, zone: "orthodox" },
+    { x: -26, z: -72, w: 44, d: 16, color: 0xd4c49a, arena: true, zone: "orthodox" },
   ],
   landmarks: [
     ["개봉부 관아", "office", 0, -86, 16, 8, 0, "orthodox", [
@@ -812,10 +814,11 @@ const xian = {
       gateColor: 0xb05a7a, lanternColor: 0xf2d8a0, bannerColor: 0xb05a7a, lanternSide: 1 },
   ],
   plazas: [
-    { x: 0, z: 12, w: 30, d: 16, color: 0xd4c49a },
-    { x: -63, z: 12, w: 20, d: 16, color: 0xb8a888, arena: true, zone: "alley" },
-    { x: 0, z: 80, w: 28, d: 20, color: 0xd4c49a },
-    { x: 0, z: -72, w: 34, d: 12, color: 0xd4c49a },
+    { x: 0, z: 12, w: 26, d: 24, color: 0xd9c7a2 },
+    { x: -78, z: 12, w: 30, d: 30, color: 0xbca886, arena: true, zone: "alley" }, // 서시 대상단 광장
+    { x: 78, z: 12, w: 30, d: 30, color: 0xd8c6a0 }, // 동시 대칭 방리 광장
+    { x: 0, z: 80, w: 34, d: 22, color: 0xd4c49a },
+    { x: 0, z: -72, w: 42, d: 14, color: 0xd4c49a },
   ],
   landmarks: [
     ["장안부 관아", "office", 0, -86, 16, 8, 0, "orthodox", [
@@ -1036,7 +1039,9 @@ const suzhou = {
     // 동쪽 경계는 담장이 아니라 운하 자체다 (다리 여섯 곳 + 물가 등)
   ],
   plazas: [
-    { x: 0, z: 12, w: 30, d: 16, color: 0xe0d4b4 },
+    { x: 0, z: 12, w: 28, d: 16, color: 0xe0d4b4 },
+    { x: 53, z: 12, w: 12, d: 52, color: 0xdad2be }, // 운하 서안 산책 광장
+    { x: 78, z: -2, w: 22, d: 36, color: 0xdbe2ce }, // 동쪽 정원 연못 광장
     { x: -63, z: 12, w: 20, d: 16, color: 0xb8a888, arena: true, zone: "alley" },
     { x: 0, z: 80, w: 28, d: 20, color: 0xe0d4b4 },
     { x: 0, z: -72, w: 34, d: 12, color: 0xe0d4b4 },
@@ -1211,6 +1216,7 @@ const chengdu = {
   mainAveW: 8, subAveW: 5.5, ewMainW: 7.5, blockCellSize: 9.5,
   zoneFillEmpty: { east_market: 0.22, border: 0.14, alley: 0.1, orthodox: 0.22, residential: 0.2 },
   palette: { wall: 0xece0c4, roof: 0x4a5a52, leaf: 0x4e8a44, rock: 0x8a8a90 },
+  canal: { x: 65, w: 8, bridges: EW_AVENUES, boats: [-30, 26, 54] },
   pools: { // 차·촉금(비단/자수)·약재 비중이 높은 촉의 시설 구성
     border: [["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["다루", "tea"],
       ["약방", "pharmacy"], ["포목점", "cloth"], ["춘희잡화상", "shop"], ["서점", "book"],
@@ -1257,8 +1263,9 @@ const chengdu = {
       gateColor: 0x2a8a7a, lanternColor: 0x7ab5a8, bannerColor: 0xc9a227, lanternSide: 1 },
   ],
   plazas: [
-    { x: 0, z: 12, w: 30, d: 16, color: 0xd8c49c },
-    { x: -63, z: 12, w: 20, d: 16, color: 0xb8a888, arena: true, zone: "alley" },
+    { x: 0, z: 12, w: 38, d: 24, color: 0xd8c49c }, // 춘희 차관·장터 광장
+    { x: -63, z: 12, w: 22, d: 18, color: 0xb8a888, arena: true, zone: "alley" },
+    { x: 84, z: -2, w: 20, d: 38, color: 0xc8d8be }, // 금강 동쪽 대나무 쉼터
     { x: 0, z: 80, w: 28, d: 20, color: 0xd8c49c },
     { x: 0, z: -72, w: 34, d: 12, color: 0xd8c49c },
   ],

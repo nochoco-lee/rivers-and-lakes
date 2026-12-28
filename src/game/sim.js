@@ -558,6 +558,45 @@ export function step(dt) {
         }
         if (n.hostileT > 0) { combatMove(n, n.combatSpeed || 4.4, n.dmg || 6); keepNpcOnDeck(n); }
       }
+    // 동문(같은 문파) 지원 AI: 플레이어가 적에게 공격당하면 근처 같은 문파원이 달려와 도와준다
+    const playerSectId = S.sect && S.sect.id ? S.sect.id : null;
+    if (playerSectId) {
+      const threat = S.npcs.find((n) => n.hostileT > 0 && n.active && !n.downed && !n.dead &&
+        n !== M.brother && n.pos.distanceTo(p.pos) < 42);
+      if (threat) {
+        for (const a of S.npcs) {
+          if (!a.active || a.dead || a.downed || a.surrendered || a === threat || a.hostileT > 0) continue;
+          const isSameSect = a.sectId === playerSectId ||
+            (typeof a.id === "string" && a.id.startsWith(playerSectId + "_"));
+          if (!isSameSect) continue;
+          if (a.pos.distanceTo(p.pos) > 58) continue;
+          if (!a._helpingSectT || a._helpingSectT <= 0) {
+            toast(`${a.name}: "동문! 물러나 있으시오, 내가 돕겠소!"`, 3200);
+          }
+          a._helpingSectT = 3.5;
+          const dx = threat.pos.x - a.pos.x, dz = threat.pos.z - a.pos.z;
+          const d = Math.hypot(dx, dz) || 1;
+          if (d > 2.2) {
+            const stepM = Math.min(d - 1.8, (a.speed || 2.8) * 1.65 * dt);
+            a.pos.x += (dx / d) * stepM;
+            a.pos.z += (dz / d) * stepM;
+            if (a.mesh) { a.mesh.position.x = a.pos.x; a.mesh.position.z = a.pos.z; }
+          } else {
+            a._helpAtkCd = (a._helpAtkCd || 0) - dt;
+            if (a._helpAtkCd <= 0) {
+              a._helpAtkCd = 1.1;
+              const dmg = a.role === "martial" ? 11 : 6;
+              threat.hp = Math.max(0, (threat.hp ?? 40) - dmg);
+              if (threat.hp <= 0) {
+                threat.downed = true; threat.hostileT = 0;
+                toast(`${a.name}이(가) ${threat.name}을(를) 제압했다!`, 3200);
+              }
+            }
+          }
+        }
+      }
+      for (const a of S.npcs) if (a._helpingSectT > 0) a._helpingSectT -= dt;
+    }
     if (S.revenge && S.revenge.state === "coming") {
       if (!S.revenge.warned && S.gameMin >= S.revenge.warnGameMin) {
         S.revenge.warned = true;
