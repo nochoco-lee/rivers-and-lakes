@@ -54,6 +54,16 @@ export function rotate(p, rot) { // Euler X→Y→Z
 
 const colorOf = (c) => (Array.isArray(c) ? c : rgb(c));
 
+// 원거리 모델용: 켜면 격자를 한 칸씩 건너뛰어 면 수를 줄인다 (양끝은 유지)
+let lowDetail = false;
+export function setLowDetail(on) { lowDetail = !!on; }
+const thin = (n, closed) => {
+  const keep = [], step = closed && n >= 12 ? 3 : 2;
+  for (let i = 0; i < n; i += step) keep.push(i);
+  if (!closed && keep[keep.length - 1] !== n - 1) keep.push(n - 1);
+  return keep;
+};
+
 export class Part {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.idx = []; }
   get triangles() { return this.idx.length / 3; }
@@ -90,6 +100,14 @@ export class Part {
   // rows[j][i] 격자면. closed면 열이 이어진다. smooth면 법선을 공유해 매끈하게.
   // color: hex 또는 (j, i, point) => hex
   grid(rows, color, { closed = false, smooth = true, ref = null } = {}) {
+    if (lowDetail) {
+      const R0 = rows.length, C0 = rows[0].length;
+      const ri = R0 > 2 ? thin(R0, false) : rows.map((_, i) => i);
+      const ci = C0 >= (closed ? 6 : 5) ? thin(C0, closed) : rows[0].map((_, i) => i);
+      const src = color;
+      if (typeof src === "function") color = (j, i, p) => src(ri[j], ci[i], p);
+      rows = ri.map((r) => ci.map((c) => rows[r][c]));
+    }
     const R = rows.length, C = rows[0].length, cells = closed ? C : C - 1;
     const colAt = (j, i) => colorOf(typeof color === "function" ? color(j, i, rows[j][i]) : color);
     const faces = [];
