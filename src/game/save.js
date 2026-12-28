@@ -3,30 +3,31 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612280849";
-import { itemDefs, sanitizeInventory } from "./economy.js?v=202612280849";
-import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612280849";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612280849";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612280849";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612280849";
-import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612280849";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612280849";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612280849";
-import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612280849";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612280849";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612280849";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612280849";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612280849";
-import { sanitizeStoryState, storyState } from "./story.js?v=202612280849";
-import { sanitizeLootDrops } from "./loot.js?v=202612280849";
-import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612280849";
-import { sanitizePlayerSect } from "./player-sect.js?v=202612280849";
-import { frontline, sanitizeFrontline } from "./frontline.js?v=202612280849";
-import { sanitizeInnRoom } from "./meditation.js?v=202612280849";
-import { hunting, sanitizeHunting } from "./wildlife.js?v=202612280849";
-import { sanitizeLevies } from "./levy.js?v=202612280849";
-import { sanitizeOrgVaults } from "./org-vault.js?v=202612280849";
-import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js?v=202612280849";
+import { S } from "./state.js?v=202612280940";
+import { itemDefs, sanitizeInventory, sanitizeShopState } from "./economy.js?v=202612280940";
+import { martialArtDefs, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612280940";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612280940";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612280940";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612280940";
+import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612280940";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612280940";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612280940";
+import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612280940";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612280940";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612280940";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612280940";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612280940";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612280940";
+import { sanitizeLootDrops } from "./loot.js?v=202612280940";
+import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612280940";
+import { sanitizePlayerSect } from "./player-sect.js?v=202612280940";
+import { frontline, sanitizeFrontline } from "./frontline.js?v=202612280940";
+import { sanitizeInnRoom } from "./meditation.js?v=202612280940";
+import { hunting, sanitizeHunting } from "./wildlife.js?v=202612280940";
+import { infoNetworkState, sanitizeInfoNetwork } from "./info-network.js?v=202612280940";
+import { sanitizeLevies } from "./levy.js?v=202612280940";
+import { sanitizeOrgVaults } from "./org-vault.js?v=202612280940";
+import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js?v=202612280940";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브
@@ -99,6 +100,20 @@ export function validateGameSave(data) {
     else for (const [id, n] of Object.entries(data.inventory))
       if (!isNum(n) || n < 0) errors.push(`inventory.${id} 개수가 올바르지 않다`);
   }
+  if (data.shops !== undefined) {
+    if (!isObj(data.shops)) errors.push("shops가 객체가 아니다");
+    else for (const [key, v] of Object.entries(data.shops)) {
+      if (!isObj(v)) { errors.push(`shops.${key}가 객체가 아니다`); continue; }
+      if (v.stock !== undefined && !isObj(v.stock))
+        errors.push(`shops.${key}.stock이 객체가 아니다`);
+      else if (isObj(v.stock))
+        for (const [id, n] of Object.entries(v.stock))
+          if (!isNum(n) || n < 0) errors.push(`shops.${key}.stock.${id} 개수가 올바르지 않다`);
+      for (const k of ["day", "haggleDay", "haggle", "haggleAttempts", "haggleCooldownUntil"])
+        if (v[k] !== undefined && !isNum(v[k]))
+          errors.push(`shops.${key}.${k}가 숫자가 아니다`);
+    }
+  }
   if (data.martial !== undefined) {
     if (!isObj(data.martial)) errors.push("martial이 객체가 아니다");
     else {
@@ -112,6 +127,10 @@ export function validateGameSave(data) {
         }
       if (m.focus !== undefined && m.focus !== null && typeof m.focus !== "string")
         errors.push("martial.focus가 올바르지 않다");
+      if (m.active !== undefined &&
+          (!Array.isArray(m.active) || m.active.length > 3 ||
+           m.active.some((id) => typeof id !== "string")))
+        errors.push("martial.active가 올바르지 않다");
     }
   }
   if (data.affiliation !== undefined) {
@@ -307,6 +326,21 @@ export function validateGameSave(data) {
         errors.push("hunting.depleted가 객체가 아니다");
     }
   }
+  if (data.infoNetwork !== undefined && data.infoNetwork !== null) {
+    if (!isObj(data.infoNetwork)) errors.push("infoNetwork가 객체가 아니다");
+    else {
+      if (data.infoNetwork.lastByTopic !== undefined &&
+          !isObj(data.infoNetwork.lastByTopic))
+        errors.push("infoNetwork.lastByTopic이 객체가 아니다");
+      else if (isObj(data.infoNetwork.lastByTopic))
+        for (const [topic, v] of Object.entries(data.infoNetwork.lastByTopic))
+          if (!isNum(v) || v < 0)
+            errors.push(`infoNetwork.lastByTopic.${topic}가 올바르지 않다`);
+      if (data.infoNetwork.heardCount !== undefined &&
+          (!isNum(data.infoNetwork.heardCount) || data.infoNetwork.heardCount < 0))
+        errors.push("infoNetwork.heardCount가 올바르지 않다");
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -400,6 +434,13 @@ export function repairGameSave(data) {
       if (d.martial.focus !== undefined && d.martial.focus !== null &&
           typeof d.martial.focus !== "string")
         fix("martial.focus", () => { d.martial.focus = null; });
+      if (d.martial.active !== undefined &&
+          (!Array.isArray(d.martial.active) || d.martial.active.length > 3 ||
+           d.martial.active.some((id) => typeof id !== "string")))
+        fix("martial.active", () => {
+          d.martial.active = Array.isArray(d.martial.active)
+            ? d.martial.active.filter((id) => typeof id === "string").slice(0, 3)
+            : undefined; });
     }
   }
   if (d.affiliation !== undefined) {
@@ -438,6 +479,12 @@ export function repairGameSave(data) {
       (r.gold !== undefined && (!isNum(r.gold) || r.gold < 0)) ||
       (r.stock !== undefined && !isObj(r.stock)) ||
       (r.ledger !== undefined && !Array.isArray(r.ledger))));
+  dropIf("shops", (v) => !isObj(v) ||
+    Object.values(v).some((r) => !isObj(r) ||
+      (r.stock !== undefined && (!isObj(r.stock) ||
+        Object.values(r.stock).some((n) => !isNum(n) || n < 0))) ||
+      ["day", "haggleDay", "haggle", "haggleAttempts", "haggleCooldownUntil"]
+        .some((k) => r[k] !== undefined && !isNum(r[k]))));
   for (const k of ["tabooPurification", "tabooPursuit"])
     dropIf(k, (v) => v !== null && (!isObj(v) ||
       Object.values(v).some((x) => x !== null &&
@@ -502,6 +549,10 @@ export function repairGameSave(data) {
     (v.kills !== undefined && !isObj(v.kills)) ||
     (v.harvested !== undefined && !isNum(v.harvested)) ||
     (v.depleted !== undefined && !isObj(v.depleted))));
+  dropIf("infoNetwork", (v) => v !== null && (!isObj(v) ||
+    (v.lastByTopic !== undefined && (!isObj(v.lastByTopic) ||
+      Object.values(v.lastByTopic).some((x) => !isNum(x) || x < 0))) ||
+    (v.heardCount !== undefined && (!isNum(v.heardCount) || v.heardCount < 0))));
   return validateGameSave(d).ok ? { data: d, repairs } : null;
 }
 
@@ -572,7 +623,8 @@ export function collectSaveData() {
     sectGrudges: clone(S.sectGrudges),
     factionGrudges: clone(S.factionGrudges),
     inventory: clone(S.inventory || {}),
-    martial: clone(S.martial || { learned: {}, focus: null, teacherCd: {}, permissions: [] }),
+    shops: clone(S.shops || {}), // 상점 재고·흥정 기록 (구버전 세이브에는 없음)
+    martial: clone(S.martial || { learned: {}, active: [], focus: null, teacherCd: {}, permissions: [] }),
     affiliation: clone(S.affiliation || emptyAffiliation()),
     roadsideInns: clone(S.roadsideInns || {}),
     roadsideErrand: clone(S.roadsideErrand),
@@ -599,6 +651,7 @@ export function collectSaveData() {
     frontline: clone(frontline()), // 접경 전선 세력도·장악 (구버전 세이브에는 없음)
     innRoom: clone(S.innRoom || null), // 빌린 객잔 방 (구버전 세이브에는 없음)
     hunting: clone(hunting()), // 산짐승 사냥 기록·고갈 일대 (구버전 세이브에는 없음)
+    infoNetwork: clone(infoNetworkState()), // 개방 정보망 쿨다운 (구버전에는 없음)
   };
 }
 
@@ -687,8 +740,10 @@ export function applySaveData(data) {
   S.factionGrudges = clone(data.factionGrudges);
   // 구버전 세이브(인벤토리 없음)는 빈 소지품으로, 모르는 아이템은 걸러 낸다
   S.inventory = sanitizeInventory(data.inventory, itemDefs().map((it) => it.id));
+  // 상점 재고·흥정: 구버전은 빈 기록(기준 재고부터), 깨진 기록은 걸러 낸다
+  S.shops = sanitizeShopState(data.shops, itemDefs().map((it) => it.id));
   // 무공 성장: 구버전은 빈 상태, 모르는 무공은 걸러 내고 수치를 다시 반영한다
-  S.martial = sanitizeMartial(data.martial, martialArtDefs().map((a) => a.id));
+  S.martial = sanitizeMartial(data.martial, martialArtDefs()); // 구세이브는 강한 무공 3개 자동 운용
   refreshMartialStats();
   // 문파 소속·출신: 구버전은 무소속, 모르는 문파·출신은 걸러 낸다
   S.affiliation = sanitizeAffiliation(data.affiliation, {
@@ -735,6 +790,7 @@ export function applySaveData(data) {
   S.frontline = sanitizeFrontline(data.frontline, S.gameMin);
   S.innRoom = sanitizeInnRoom(data.innRoom);
   S.hunting = sanitizeHunting(data.hunting, S.gameMin); // 구버전은 빈 기록
+  S.infoNetwork = sanitizeInfoNetwork(data.infoNetwork); // 구버전은 빈 쿨다운
   S.duel = null;
   S.locationId = data.locationId;
   return {

@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612280849";
-import { toast } from "./ui.js?v=202612280849";
+import { titleFor } from "./rules.js?v=202612280940";
+import { toast } from "./ui.js?v=202612280940";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -53,7 +53,8 @@ export const S = {
   roadEvents: [],    // 야외 길 위 사건 (표행·녹림·기연, 월드 좌표로 지속)
   roadEventSeq: 0,
   inventory: { dried_ration: 2, wound_powder: 1 }, // 소지품 itemId->개수 (economy.js, 세이브 포함)
-  martial: { learned: {}, focus: null, teacherCd: {}, permissions: [] }, // 무공 성장 (martial.js, 세이브 포함)
+  shops: {},         // 상점별 재고·흥정 기록 shopKey->record (economy.js, 세이브 포함)
+  martial: { learned: {}, active: [], focus: null, teacherCd: {}, permissions: [] }, // 무공 성장·운용 슬롯 3개 (martial.js, 세이브 포함)
   // 문파 소속·출신 (sects.js, 세이브 포함): originId는 평생 기록, sectId는 현재 소속
   affiliation: { originId: null, sectId: null, contribution: 0, joinedAtGameMin: null, former: [] },
   roadsideSites: [], // 현재 야외 청크에 선 길가 객잔 부지 (런타임, 청크에서 파생)
@@ -77,6 +78,7 @@ export const S = {
   playerSect: null,  // 자기 문파 창설·거처/재산 (player-sect.js, 세이브 포함. null이면 없음)
   frontline: null,   // 접경 전선 세력도·장악 (frontline.js, 세이브 포함. null이면 기본 전선)
   hunting: null,     // 산짐승 사냥 기록·고갈 일대 (wildlife.js, 세이브 포함. null이면 빈 기록)
+  infoNetwork: null, // 개방 정보망 주제별 쿨다운·들은 횟수 (info-network.js, 세이브 포함)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;

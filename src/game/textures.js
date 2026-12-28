@@ -269,6 +269,79 @@ function canvasFor(kind) {
 
 const bucket = (v) => Math.max(0.5, Math.round(v * 2) / 2);
 
+// ---------- 절차 노멀맵: 기존 명암 캔버스를 256px 소벨 기울기로 변환 ----------
+const NORMAL_SIZE = 256;
+const NORMAL_STRENGTH = {
+  roof: 0.55, wall: 0.45, ground: 0.35, dirt: 0.35, stone: 0.5,
+  wood: 0.42, paving: 0.5, cloth: 0.26, thatch: 0.45,
+};
+const normalDataCache = new Map(), normalTexCache = new Map();
+let normalEnabled = true;
+
+function buildNormalData(kind) {
+  const cv = canvasFor(kind);
+  const ctx = cv.getContext("2d");
+  const data = new Uint8Array(NORMAL_SIZE * NORMAL_SIZE * 4);
+  if (!ctx || typeof ctx.getImageData !== "function") { // 하네스 캔버스 스텁 폴백
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = 128; data[i + 1] = 128; data[i + 2] = 255; data[i + 3] = 255;
+    }
+    return data;
+  }
+  const src = ctx.getImageData(0, 0, SIZE, SIZE).data;
+  const scale = SIZE / NORMAL_SIZE;
+  const lum = (x, y) => {
+    x = ((x % SIZE) + SIZE) % SIZE; y = ((y % SIZE) + SIZE) % SIZE;
+    const i = (y * SIZE + x) * 4;
+    return (src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114) / 255;
+  };
+  for (let y = 0; y < NORMAL_SIZE; y++) {
+    const sy = SIZE - 1 - Math.floor(y * scale);
+    for (let x = 0; x < NORMAL_SIZE; x++) {
+      const sx = Math.floor(x * scale);
+      const dx = lum(sx + 1, sy) - lum(sx - 1, sy);
+      const dy = lum(sx, sy - 1) - lum(sx, sy + 1);
+      let nx = -dx * 4.5, ny = -dy * 4.5, nz = 1;
+      const inv = 1 / Math.hypot(nx, ny, nz);
+      nx *= inv; ny *= inv; nz *= inv;
+      const i = (y * NORMAL_SIZE + x) * 4;
+      data[i] = Math.round((nx * 0.5 + 0.5) * 255);
+      data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      data[i + 3] = 255;
+    }
+  }
+  return data;
+}
+
+export function normalTextureFor(kind) {
+  if (!PAINTERS[kind]) return null;
+  // r149는 normalMap도 map의 uvTransform(vUv)을 공유하므로 반복별 텍스처를
+  // 만들 필요 없이 종류별 1장만 공유한다 (메모리 절약).
+  if (!normalTexCache.has(kind)) {
+    if (!normalDataCache.has(kind)) normalDataCache.set(kind, buildNormalData(kind));
+    const tex = new THREE.DataTexture(normalDataCache.get(kind), NORMAL_SIZE, NORMAL_SIZE, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    normalTexCache.set(kind, tex);
+  }
+  return normalTexCache.get(kind);
+}
+
+export function setNormalMapping(enabled) {
+  normalEnabled = !!enabled;
+  for (const m of matCache.values()) {
+    const info = m.userData.normalInfo;
+    if (!info) continue;
+    m.normalMap = normalEnabled ? normalTextureFor(info.kind) : null;
+    m.needsUpdate = true;
+  }
+}
+
 export function textureFor(kind, repeatX = 1, repeatY = 1) {
   if (!PAINTERS[kind]) return null;
   const rx = bucket(repeatX), ry = bucket(repeatY);
@@ -288,6 +361,34 @@ export function textureFor(kind, repeatX = 1, repeatY = 1) {
 // 질감 재질. 재질은 메시마다 새로 만들어 가림 반투명이 번지지 않게 하고
 // 텍스처만 공유한다. vertex=true면 정점 그라데이션(AO 흉내)을 함께 쓴다.
 const matCache = new Map();
+const wetSpec = new THREE.Color(0x7e8b98);
+let surfaceWet = 0, appliedWet = -1;
+const WET_FACTOR = {
+  roof: 0.9, wall: 0.85, ground: 1, dirt: 0.85, stone: 0.95,
+  wood: 0.8, paving: 1, cloth: 0.45, thatch: 0.9,
+};
+
+function applySurface(m) {
+  const data = m.userData.surface;
+  if (!data) return;
+  const w = surfaceWet * (WET_FACTOR[data.kind] ?? 0.8);
+  m.color.setHex(data.baseColor).multiplyScalar(1 - w * 0.22);
+  const shine = data.kind === "cloth" ? 14 : data.kind === "wood" ? 26 : 55;
+  m.shininess = data.shininess + w * shine;
+  m.specular.setHex(data.specular).lerp(wetSpec, w * 0.72);
+}
+
+export function updateSurfaceMaterials(env = {}) {
+  const wet = Math.max(0, Math.min(1, Number(env.wet) || 0));
+  if (Math.abs(wet - appliedWet) < 0.004) return;
+  surfaceWet = wet; appliedWet = wet;
+  for (const m of matCache.values()) applySurface(m);
+}
+
+export function surfaceState() {
+  return { wet: surfaceWet, materials: matCache.size };
+}
+
 export function texturedMat(kind, color, repeatX = 1, repeatY = 1, vertex = false) {
   const map = textureFor(kind, repeatX, repeatY);
   if (!map) return new THREE.MeshPhongMaterial({ color, flatShading: true, vertexColors: vertex });
@@ -296,13 +397,23 @@ export function texturedMat(kind, color, repeatX = 1, repeatY = 1, vertex = fals
   const key = `${kind}|${color}|${map.repeat.x}|${map.repeat.y}|${vertex ? 1 : 0}`;
   if (!matCache.has(key)) {
     if (matCache.size > 700) matCache.clear();
+    const normalInfo = { kind };
+    const nScale = NORMAL_STRENGTH[kind] ?? 0.4;
+    const normalMap = normalEnabled ? normalTextureFor(kind) : null;
     const m = new THREE.MeshPhongMaterial({
       color, map, flatShading: true, vertexColors: vertex,
       shininess: 6, specular: 0x1c1c22,
+      normalMap, normalScale: new THREE.Vector2(nScale, nScale),
     });
     m.userData.sharedMap = true;
     m.userData.sharedMat = true;
     m.userData.textureKind = kind;
+    m.userData.normalInfo = normalInfo;
+    if (normalMap) m.userData.sharedMap = true;
+    m.userData.surface = {
+      kind, baseColor: color, shininess: 6, specular: 0x1c1c22,
+    };
+    applySurface(m);
     matCache.set(key, m);
   }
   return matCache.get(key);
@@ -310,5 +421,6 @@ export function texturedMat(kind, color, repeatX = 1, repeatY = 1, vertex = fals
 
 export function textureStats() {
   return { canvases: canvasCache.size, textures: textureCache.size,
+    normalMaps: normalTexCache.size, normalEnabled,
     kinds: [...canvasCache.keys()] };
 }

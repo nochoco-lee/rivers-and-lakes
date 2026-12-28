@@ -4,13 +4,13 @@
 // 낭인은 문파 본거지의 접선 창구 NPC에게 입문하고, 문파 의뢰로 공헌을
 // 쌓아 지위가 오르며, 지위 따라 대표 무공 전수·시설 할인·NPC 대우가
 // 갈린다. 이탈/파문은 원한을 남기고 낭인으로 돌아간다.
-import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612280849";
-import { S } from "./state.js?v=202612280849";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612280849";
-import { toast } from "./ui.js?v=202612280849";
-import { STARTING_INVENTORY } from "./economy.js?v=202612280849";
-import { playSfx } from "./audio.js?v=202612280849";
-import { frontline } from "./frontline.js?v=202612280849";
+import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612280940";
+import { S } from "./state.js?v=202612280940";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612280940";
+import { toast } from "./ui.js?v=202612280940";
+import { STARTING_INVENTORY } from "./economy.js?v=202612280940";
+import { playSfx } from "./audio.js?v=202612280940";
+import { frontline } from "./frontline.js?v=202612280940";
 
 // ---------- 코어 미러 (src/core/sects.ts와 같은 규칙) ----------
 export const emptyAffiliation = () => ({
@@ -34,6 +34,11 @@ export function rankForContribution(contribution) {
 }
 export const rankName = (faction, contribution) =>
   RANK_NAMES[faction][rankForContribution(contribution)];
+/** 개방 소속 지위 0~3 (정보망 혜택 판정). 개방 소속이 아니면 -1. */
+export function gaebangRank(aff) {
+  return aff.sectId === "gaebang"
+    ? rankForContribution(aff.contribution) : -1;
+}
 export function contributionToNextRank(contribution) {
   const rank = rankForContribution(contribution);
   return rank >= RANKS.length - 1
@@ -223,12 +228,13 @@ export function applyOrigin(originId) {
   p.injuryT = 0; p.satietyUntil = 0; p.drunkUntil = 0; p.weaponBuffUntil = 0;
   S.debt = 0;
   S.inventory = { ...STARTING_INVENTORY };
+  S.shops = {}; // 새 게임: 상점 재고·흥정 기록 초기화 (economy.js)
   for (const [id, n] of Object.entries(origin.startItems || {}))
     S.inventory[id] = (S.inventory[id] || 0) + n;
   const learned = {};
   for (const artId of origin.startArts || [])
     learned[artId] = { xp: 0, source: "origin" };
-  S.martial = { learned, focus: (origin.startArts || [])[0] || null, teacherCd: {}, permissions: [] };
+  S.martial = { learned, active: (origin.startArts || []).slice(0, 3), focus: (origin.startArts || [])[0] || null, teacherCd: {}, permissions: [] };
   S.playerSect = null; // 새 게임: 자기 문파 없음 (player-sect.js)
   S.affiliation = {
     originId: origin.id,

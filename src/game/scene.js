@@ -3,9 +3,10 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612280849";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612280849";
-import { Part } from "./geom.js?v=202612280849";
+import { M } from "./state.js?v=202612280940";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612280940";
+import { applyWind, windMat } from "./wind.js?v=202612280940";
+import { Part } from "./geom.js?v=202612280940";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -331,6 +332,7 @@ export function updateEffects(dt, playerPos, night, dawnDusk) {
 export function applyQuality(level) {
   QUALITY.level = level;
   Object.assign(QUALITY, QUALITY_PRESETS[level]);
+  setNormalMapping(level !== "low");
   renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
   if (sun.shadow.mapSize.x !== QUALITY.shadowMap) {
     sun.shadow.mapSize.set(QUALITY.shadowMap, QUALITY.shadowMap);
@@ -343,6 +345,28 @@ export function applyQuality(level) {
   resize();
 }
 let fpsEma = 60, slowTime = 0;
+// 그림자 초점을 텍셀 크기에 맞춰 고정 격자로 스냅한다. 플레이어가 움직일 때
+// 섀도우 맵 샘플이 반텍셀씩 흔들려 생기는 그림자 떨림을 줄인다.
+const _shadowRight = new THREE.Vector3(), _shadowUp = new THREE.Vector3();
+const _WORLD_UP = new THREE.Vector3(0, 1, 0);
+export function snapShadowFocus(out, x, y, z, sunDir) {
+  const texel = (QUALITY.shadowExtent * 2) / Math.max(1, QUALITY.shadowMap);
+  _shadowRight.crossVectors(_WORLD_UP, sunDir);
+  if (_shadowRight.lengthSq() < 1e-6) _shadowRight.set(1, 0, 0);
+  else _shadowRight.normalize();
+  _shadowUp.crossVectors(sunDir, _shadowRight).normalize();
+  const r = x * _shadowRight.x + y * _shadowRight.y + z * _shadowRight.z;
+  const u = x * _shadowUp.x + y * _shadowUp.y + z * _shadowUp.z;
+  const f = x * sunDir.x + y * sunDir.y + z * sunDir.z;
+  const qr = Math.round(r / texel) * texel;
+  const qu = Math.round(u / texel) * texel;
+  const qf = Math.round(f / texel) * texel;
+  return out.set(
+    _shadowRight.x * qr + _shadowUp.x * qu + sunDir.x * qf,
+    _shadowRight.y * qr + _shadowUp.y * qu + sunDir.y * qf,
+    _shadowRight.z * qr + _shadowUp.z * qu + sunDir.z * qf);
+}
+
 export function updateQuality(dt) {
   if (dt <= 0) return;
   fpsEma = fpsEma * 0.95 + (1 / dt) * 0.05;
@@ -450,7 +474,9 @@ export function tuftGeometry() {
   return tuftGeo;
 }
 export function tuftMaterial(color) {
-  return new THREE.MeshLambertMaterial({ color, vertexColors: true });
+  const m = new THREE.MeshLambertMaterial({ color, vertexColors: true });
+  // 풀 포기: 밑동은 고정하고 잎 끝만 바람에 흔들리게 (인스턴스별 월드 위상)
+  return applyWind(m, { amplitude: 0.075, frequency: 1.55, minY: 0, maxY: 0.32, cross: 0.45 });
 }
 // kind(선택): textures.js 절차 텍스처 종류. 반복 수는 상자 실제 크기로 계산한다.
 const _boxGeoCache = new Map(), _cylGeoCache = new Map();
@@ -485,6 +511,15 @@ export function box(w, h, d, c, x, y, z, parent = M.chunkGroup, kind = null) {
   } else material = mat(c, true);
   const geo = boxGeo(w, h, d);
   const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+// 바람에 흔들리는 천/깃발 상자. 지오메트리는 공용 박스 캐시, 재질은 wind.js 캐시.
+export function windBox(w, h, d, c, x, y, z, parent = M.chunkGroup, opts = {}) {
+  const m = new THREE.Mesh(boxGeo(w, h, d), windMat(c, {
+    vertexColors: true, amplitude: 0.16, frequency: 1.35,
+    minY: -(h / 2) * 0.92, maxY: (h / 2) * 0.92, cross: 0.7, ...opts,
+  }));
   m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
   parent.add(m); return m;
 }
