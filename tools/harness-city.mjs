@@ -167,6 +167,8 @@ const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}
 const sceneMod = await import(`../src/game/scene.js${q}`);
 const waterMod = await import(`../src/game/water.js${q}`);
 const landformMod = await import(`../src/game/landforms.js${q}`);
+const windMod = await import(`../src/game/wind.js${q}`);
+const texturesMod = await import(`../src/game/textures.js${q}`);
 const charMod = await import(`../src/game/characters.js${q}`);
 const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
@@ -232,6 +234,9 @@ const tabooMod = await import(`../src/game/taboo-aftermath.js${q}`);
 const coreTaboo = await import("../src/core/taboo-aftermath.ts");
 const orgVaultMod = await import(`../src/game/org-vault.js${q}`);
 const coreOrgVault = await import("../src/core/org-vault.ts");
+const infoMod = await import(`../src/game/info-network.js${q}`);
+const coreInfo = await import("../src/core/info-network.ts");
+const coreDirections = await import("../src/core/directions.ts");
 
 let passed = 0;
 const check = (name, fn) => {
@@ -568,11 +573,14 @@ check("그래픽 연출: ACES 톤매핑·지수안개·하늘·등롱 광원·�
 check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절차 산 설선/산록·구름 유니폼", () => {
   const wm = waterMod.waterMat(0x3e6a8a);
   const scale0 = wm.normalScale.x;
+  const foam = waterMod.foamMat();
   waterMod.updateWater(0.5, { night: 0.7, rain: 0.5, skyColor: new THREE.Color(0x446688) });
   const ws = waterMod.waterState();
-  assert.ok(wm.isMeshPhongMaterial && wm.normalMap?.isDataTexture, "물 노멀맵 재질");
+  assert.ok(wm.isMeshPhongMaterial && wm.normalMap?.isDataTexture && wm.map?.isDataTexture, "물 노멀맵/UV 구동 재질");
   assert.ok(wm.userData.sharedMat, "공용 물 재질 표시");
   assert.ok(ws.time > 0 && (ws.offset[0] !== 0 || ws.offset[1] !== 0), "물결 오프셋 진행");
+  assert.ok(foam.map?.isDataTexture && ws.foam, "강둑 거품 재질/텍스처");
+  assert.ok(ws.foamOffset[0] !== 0 || ws.foamOffset[1] !== 0, "거품 오프셋 진행");
   assert.ok(wm.normalScale.x > scale0, "비 올 때 물결 노멀 강화");
   const plane = new THREE.PlaneGeometry(14, 28);
   const uv = plane.attributes.uv;
@@ -590,6 +598,59 @@ check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절�
   assert.ok(sceneMod.skyUniforms.cloudCover.value > 0 && sceneMod.skyUniforms.cloudColor.value, "구름 유니폼");
   console.log(`    waterMats=${ws.materials} offsets=${ws.offset.map((v) => v.toFixed(2)).join(",")} ` +
     `peaks=${st.variants} rockTris=${st.rockTriangles} snowTris=${st.snowTriangles}`);
+});
+
+check("말 걸음: 서 있으면 다리가 멈추고 달리면 움직인다", () => {
+  const horse = charMod.horseMesh;
+  horse.anim = null;
+  for (let i = 0; i < 20; i++) charMod.animateHorse(horse, 1 / 30);
+  assert.ok(horse.legs.every((l) => Math.abs(l.rotation.x) < 1e-6), "정지");
+  let max = 0;
+  for (let i = 0; i < 30; i++) {
+    horse.group.position.z += 0.3;
+    charMod.animateHorse(horse, 1 / 30);
+    max = Math.max(max, Math.abs(horse.legs[0].rotation.x));
+  }
+  assert.ok(max > 0.3, `달리기 다리 ${max.toFixed(2)}`);
+});
+
+check("바람·젖은 표면·그림자 스냅·절차 노멀맵", () => {
+  const wm = windMod.windMat(0x4e8a44, { amplitude: 0.1 });
+  assert.ok(wm.userData.wind && wm.userData.sharedMat, "바람 재질 메타/공유");
+  const shader = { uniforms: {}, vertexShader: "#include <common>\nvoid main() {\n#include <begin_vertex>\n}" };
+  wm.onBeforeCompile(shader);
+  assert.ok(shader.uniforms.uWindTime && shader.vertexShader.includes("windGust"), "바람 버텍스 주입");
+  const t0 = windMod.windState().time;
+  windMod.updateWind(0.25, 1.5);
+  const wst = windMod.windState();
+  assert.ok(wst.time > t0 && Math.abs(wst.strength - 1.5) < 1e-6, "바람 유니폼 갱신");
+
+  texturesMod.setNormalMapping(true);
+  const tm = texturesMod.texturedMat("roof", 0x334455, 2.5, 2.5);
+  const dryShine = tm.shininess, dryColor = tm.color.getHex();
+  assert.ok(tm.normalMap?.isDataTexture, "절차 노멀맵 부착");
+  const ts = texturesMod.textureStats();
+  assert.ok(ts.normalMaps > 0, "노멀맵 통계");
+  texturesMod.updateSurfaceMaterials({ wet: 1 });
+  const wetShine = tm.shininess;
+  assert.ok(wetShine > dryShine, "젖은 지붕 광택 상승");
+  assert.ok(tm.color.getHex() !== dryColor, "젖은 지붕 색 어두워짐");
+  texturesMod.setNormalMapping(false);
+  assert.equal(tm.normalMap, null, "low 품질 노멀맵 해제");
+  texturesMod.setNormalMapping(true);
+  assert.ok(tm.normalMap?.isDataTexture, "노멀맵 재부착");
+  texturesMod.updateSurfaceMaterials({ wet: 0 });
+  assert.equal(tm.shininess, dryShine, "건조 시 광택 복원");
+  texturesMod.updateSurfaceMaterials({ wet: 0 });
+
+  const dir = new THREE.Vector3(0.5, 0.6, 0.3).normalize();
+  const f1 = sceneMod.snapShadowFocus(new THREE.Vector3(), 0, 0, 0, dir);
+  const f2 = sceneMod.snapShadowFocus(new THREE.Vector3(), 0.001, 0, 0.001, dir);
+  const f3 = sceneMod.snapShadowFocus(new THREE.Vector3(), 2, 0, 2, dir);
+  assert.ok(f1.distanceTo(f2) < 1e-6, "미세 이동 그림자 초점 고정");
+  assert.ok(f1.distanceTo(f3) > 0.1, "큰 이동 그림자 초점 추적");
+  console.log(`    windT=${wst.time.toFixed(2)} wetShine=${dryShine}->${wetShine} ` +
+    `normalMaps=${ts.normalMaps} shadowSnap=${f1.distanceTo(f2).toFixed(4)}`);
 });
 
 check("캐릭터 애니메이션: 걷기 팔다리 스윙·운기·경공 자세", () => {
@@ -1698,6 +1759,70 @@ check("경제: 인벤토리·상점 매매·소모품 사용·의뢰 아이템 �
   quests.questEvent("talk", "hz_pharmacist");
   assert.equal(S.inventory.dried_ration, rationBefore + 2, "의뢰 아이템 보상");
   delete S.cityQuests.harness_item_quest;
+  // 재고·시세·흥정: 코어 패리티 + 메뉴 표시 + 품절/보충
+  for (const item of economyMod.itemDefs())
+    for (const day of [0, 3, 7]) {
+      const c = { shop: "pharmacy", hubKind: "city", hubId: "hangzhou",
+        day, haggle: 0.05 };
+      assert.equal(economyMod.marketFactor(item, c),
+        coreEconomy.marketFactor(item, c), `시세 패리티 ${item.id}`);
+      assert.equal(economyMod.marketLabel(item, c),
+        coreEconomy.marketLabel(item, c), `시세 라벨 패리티 ${item.id}`);
+      assert.equal(economyMod.buyPrice(item, c), coreEconomy.buyPrice(item, c),
+        `시세·흥정 매입가 패리티 ${item.id}`);
+      assert.equal(economyMod.sellPrice(item, c), coreEconomy.sellPrice(item, c),
+        `시세·흥정 판매가 패리티 ${item.id}`);
+    }
+  const shopKey0 = economyMod.shopKey("hangzhou", "pharmacy", "hz_pharmacist");
+  assert.deepEqual(
+    economyMod.ensureShop({}, shopKey0, "pharmacy", economyMod.itemDefs(), 2),
+    coreEconomy.ensureShop({}, shopKey0, "pharmacy", economyMod.itemDefs(), 2),
+    "재고 보충 패리티");
+  assert.deepEqual(
+    economyMod.attemptHaggle({}, shopKey0, "pharmacy", economyMod.itemDefs(),
+      { day: 2, gameMin: 3480, credit: 50, standing: 15, disposition: 20 }),
+    coreEconomy.attemptHaggle({}, shopKey0, "pharmacy", economyMod.itemDefs(),
+      { day: 2, gameMin: 3480, credit: 50, standing: 15, disposition: 20 }),
+    "흥정 패리티");
+  assert.deepEqual(
+    economyMod.sanitizeShopState({ [shopKey0]: { day: 1,
+      stock: { wound_powder: 0, ghost: 2 }, haggle: 0.5, haggleAttempts: 9 } },
+      economyMod.itemDefs().map((it) => it.id)),
+    coreEconomy.sanitizeShopState({ [shopKey0]: { day: 1,
+      stock: { wound_powder: 0, ghost: 2 }, haggle: 0.5, haggleAttempts: 9 } },
+      economyMod.itemDefs().map((it) => it.id)),
+    "상점 상태 정리 패리티");
+  economyMod.resetShops();
+  S.player.gold = 5000;
+  const credit0 = S.player.credit;
+  const pharm = npc("hz_pharmacist");
+  const stock0 = economyMod.stockForNpc(pharm, "wound_powder");
+  assert.ok(stock0 >= 5, `약방 금창약 재고 ${stock0}`);
+  talkTo("hz_pharmacist", "물건 사고팔기");
+  let shopLabels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(shopLabels.some((l) => l.includes("흥정해 보기")), "메뉴에 흥정");
+  assert.ok(shopLabels.some((l) => l.includes(`재고 ${stock0}개`)), "메뉴에 재고");
+  assert.ok(shopLabels.some((l) => l.includes("시세")), "메뉴에 시세");
+  clickMenuOption("흥정해 보기"); // 거래 메뉴가 다시 열린다
+  assert.equal(economyMod.shopContextForNpc(pharm).haggleAttempts, 1,
+    "흥정 시도 기록");
+  shopLabels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(shopLabels.some((l) => l.includes("오늘 1번 남음")),
+    "흥정 남은 횟수 표시");
+  clickMenuOption("취소하고 나가기");
+  let boughtCount = 0;
+  while (economyMod.buyFromShop(pharm, "wound_powder")) boughtCount++;
+  assert.equal(boughtCount, stock0, "재고만큼만 살 수 있다");
+  assert.equal(economyMod.stockForNpc(pharm, "wound_powder"), 0, "품절");
+  talkTo("hz_pharmacist", "물건 사고팔기");
+  shopLabels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(shopLabels.some((l) => l.includes("품절: 🌿 금창약")), "품절 표시");
+  clickMenuOption("취소하고 나가기");
+  S.gameMin += 1440; // 다음 날: 절반 보충
+  assert.equal(economyMod.stockForNpc(pharm, "wound_powder"),
+    Math.ceil(stock0 / 2), "다음 날 재고 보충");
+  S.gameMin -= 1440;
+  S.player.credit = credit0;
   // 세이브에 인벤토리 포함 + 구버전(없음)은 빈 소지품
   const store = new Map();
   const fakeStorage = {
@@ -1707,16 +1832,21 @@ check("경제: 인벤토리·상점 매매·소모품 사용·의뢰 아이템 �
   };
   assert.equal(saveMod.saveGame(fakeStorage), true);
   const savedInv = { ...S.inventory };
-  S.inventory = {};
+  const savedShops = JSON.parse(JSON.stringify(S.shops));
+  assert.ok(Object.keys(savedShops).length > 0, "상점 재고·흥정 기록 존재");
+  S.inventory = {}; S.shops = {};
   saveMod.applySaveData(saveMod.loadSaveData(fakeStorage));
   assert.deepEqual(S.inventory, savedInv, "세이브 왕복 인벤토리 유지");
+  assert.deepEqual(S.shops, savedShops, "세이브 왕복 상점 기록 유지");
   const oldSave = saveMod.loadSaveData(fakeStorage);
   delete oldSave.inventory;
+  delete oldSave.shops;
   assert.equal(saveMod.validateGameSave(oldSave).ok, true, "구버전 세이브 통과");
   assert.deepEqual(saveMod.validateGameSave(oldSave),
     coreSave.validateGameSave(oldSave), "구버전 검증 패리티");
   saveMod.applySaveData(oldSave);
   assert.deepEqual(S.inventory, {}, "구버전은 빈 인벤토리로 이어진다");
+  assert.deepEqual(S.shops, {}, "구버전은 빈 상점 기록으로 이어진다");
   economyMod.resetInventory();
 });
 
@@ -1972,6 +2102,101 @@ check("무공 성장: 비급·스승·기연 습득, 운기·실전·경공 수�
     "허락 후 입문 무공 전수 가능");
   assert.ok(!teachOpts2.some((o) => o.label.includes("화산 매화만발검 전수받기")),
     "상승 무공은 허락으로도 전수 불가");
+  // --- 운용 슬롯 최대 3개 + 빌드 교체 UI ---
+  {
+    // 코어/게임 패리티: 슬롯 규칙·자동 선택·효과 on/off
+    let g = martialMod.emptyMartial(), c = coreMartial.emptyMartial();
+    for (const id of ["cheongpung_sword", "jianghu_bagua_palm",
+        "biyeon_lightness", "jaha_qigong"]) {
+      g = martialMod.gainMartialXp(g, id, 0, "manual").state;
+      c = coreMartial.gainMartialXp(c, id, 0, "manual").state;
+    }
+    assert.deepEqual(g, c, "슬롯 습득 패리티");
+    assert.deepEqual(g.active,
+      ["cheongpung_sword", "jianghu_bagua_palm", "biyeon_lightness"]);
+    assert.equal(martialMod.toggleActiveArt(g, "jaha_qigong").needsReplace,
+      coreMartial.toggleActiveArt(c, "jaha_qigong").needsReplace);
+    assert.deepEqual(
+      martialMod.replaceActiveArt(g, "jianghu_bagua_palm", "jaha_qigong").state,
+      coreMartial.replaceActiveArt(c, "jianghu_bagua_palm", "jaha_qigong").state,
+      "교체 패리티");
+    assert.deepEqual(martialMod.martialBonuses(g.learned, arts, g.active),
+      coreMartial.martialBonuses(c.learned, arts, c.active), "슬롯 보너스 패리티");
+    assert.deepEqual(martialMod.directionFactors(g.learned, arts, 3, g.active),
+      coreMartial.directionFactors(c.learned, arts, 3, c.active),
+      "슬롯 방향 패리티");
+    const oldRaw = { learned: { basic_fist: { xp: 0 },
+        cheongpung_sword: { xp: 350 }, biyeon_lightness: { xp: 350 },
+        jaha_qigong: { xp: 350 }, jianghu_bagua_palm: { xp: 0 } },
+      focus: "basic_fist" };
+    assert.deepEqual(martialMod.sanitizeMartial(oldRaw, arts),
+      coreMartial.sanitizeMartial(oldRaw, arts), "구세이브 자동 선택 패리티");
+    assert.equal(martialMod.sanitizeMartial(oldRaw, arts).active.length, 3);
+    // 게임 적용: 4번째 무공은 슬롯 밖이라 수치에 안 붙는다
+    martialMod.resetMartial();
+    S.faction = "nangin"; S.player.hp = 100; S.player.energy = 100;
+    for (const id of ["cheongpung_sword", "jianghu_bagua_palm",
+        "biyeon_lightness", "jaha_qigong"])
+      martialMod.applyMartialGain(id, 0, "manual", "manual");
+    assert.equal(S.player.attackBonus, 10, "운용 중 대인+광역 공격력만");
+    assert.equal(S.player.maxHp, 100, "자하신공 슬롯 밖이라 체력 보너스 없음");
+    assert.equal(S.player.maxEnergy, 120, "광역 5+경공 15");
+    // 상세 패널: 닫기 버튼 상시 + 고스트 클릭 방지 + 교체 2단계
+    const html = readFileSync(new URL("index.html", root), "utf8");
+    assert.ok(html.includes('id="detailCloseBtn"'), "상세 패널 닫기 버튼");
+    assert.ok(html.includes("무공 운용 (최대 3개)"), "슬롯 안내 문구");
+    const findBtn = (label, rowText) => {
+      const walk = (el) => [el, ...(el.children || []).flatMap(walk)];
+      return walk(elements.get("martialList")).find((el) =>
+        el.tagName === "button" && el.textContent === label &&
+        (!rowText || (el.parent?.parent?.children?.[0]?.textContent || "")
+          .includes(rowText)));
+    };
+    const guideText = () => elements.get("martialList").children
+      .map((r) => r.textContent).join(" ");
+    uiMod.updateMartialPanel();
+    assert.ok(guideText().includes("지금 운용 중 3/3"), guideText().slice(0, 80));
+    let btn = findBtn("운용하기", "자하신공");
+    assert.ok(btn, "자하신공 운용하기 버튼");
+    btn.click(); // pointerdown 없는 고스트 클릭은 무시
+    assert.ok(guideText().includes("지금 운용 중 3/3"), "고스트 클릭 무시");
+    btn.dispatch("pointerdown"); btn.click();
+    assert.ok(guideText().includes("뺄 무공을 고르자"), "교체 대상 선택 단계");
+    btn = findBtn("✕ 교체 취소");
+    assert.ok(btn, "교체 취소 버튼 상시 표시");
+    btn.dispatch("pointerdown"); btn.click();
+    assert.ok(guideText().includes("지금 운용 중 3/3"), "교체 취소로 복귀");
+    btn = findBtn("운용하기", "자하신공");
+    btn.dispatch("pointerdown"); btn.click();
+    btn = findBtn("이것과 교체", "팔괘장");
+    assert.ok(btn, "팔괘장과 교체 버튼");
+    btn.dispatch("pointerdown"); btn.click();
+    assert.deepEqual(S.martial.active,
+      ["cheongpung_sword", "jaha_qigong", "biyeon_lightness"]);
+    assert.equal(S.player.attackBonus, 5, "광역을 빼면 공격력 감소");
+    assert.equal(S.player.maxHp, 110, "방어·내공을 넣으면 체력 증가");
+    // 실전 수련은 운용 중인 무공만 오른다
+    martialMod.trainByAction("combat");
+    assert.equal(martialMod.learnedEntry("cheongpung_sword").xp, 3);
+    assert.equal(martialMod.learnedEntry("jianghu_bagua_palm").xp, 0,
+      "슬롯 밖 무공은 실전 수련 없음");
+    // 세이브 왕복 + 구세이브(active 삭제) 자동 선택
+    const store2 = new Map();
+    const storage2 = { getItem: (k) => store2.get(k) ?? null,
+      setItem: (k, v) => store2.set(k, String(v)),
+      removeItem: (k) => store2.delete(k) };
+    assert.equal(saveMod.saveGame(storage2), true);
+    const chosenActive = [...S.martial.active];
+    martialMod.resetMartial();
+    saveMod.applySaveData(saveMod.loadSaveData(storage2));
+    assert.deepEqual(S.martial.active, chosenActive, "선택 세이브 왕복");
+    assert.equal(S.player.maxHp, 110, "로드 후 슬롯 수치 복원");
+    const legacy = saveMod.loadSaveData(storage2);
+    delete legacy.martial.active; // 운용 제한 전 구세이브
+    saveMod.applySaveData(legacy);
+    assert.equal(S.martial.active.length, 3, "구세이브 강한 3개 자동 운용");
+    assert.ok(S.martial.active.includes("cheongpung_sword"));
+  }
   S.affiliation = { originId: null, sectId: null, contribution: 0,
     joinedAtGameMin: null, former: [] };
   S.sectGrudges = {}; S.factionGrudges = {};
@@ -5624,6 +5849,117 @@ check("금기 정화·토벌대·조직 금고: 메뉴·소집·장부·세이�
   assert.deepEqual(S.orgVaults, {}, "구버전은 빈 조직 장부");
   assert.equal(S.tabooPursuit.count, 0, "구버전은 빈 토벌 기록");
   S.faction = "nangin"; S.player.credit = 20;
+  loadLocation("hangzhou", "travel");
+});
+
+check("개방 정보망: 소속/지위 차등·조기 소식·쿨다운·의뢰 도달·세이브", () => {
+  // 코어/게임 패리티: 접근 등급·문구 파생·쿨다운·정리·수수료·길값
+  for (const [ctx, provider] of [
+    [{ sectId: null, contribution: 0, credit: 20 }, "gaebang"],
+    [{ sectId: null, contribution: 0, credit: 45 }, "informant"],
+    [{ sectId: "gaebang", contribution: 10, credit: 18 }, "gaebang"],
+    [{ sectId: "gaebang", contribution: 200, credit: 18 }, "gaebang"],
+    [{ sectId: "gaebang", contribution: 200, credit: 18 }, "informant"],
+  ]) assert.deepEqual(infoMod.infoAccess(ctx, provider),
+    coreInfo.infoAccess(ctx, provider), `접근 패리티 ${provider}`);
+  const snap = coreInfo.emptyInfoSnapshot(10000);
+  snap.bounty = { amount: 180, tier: 2, posterLine: "현상수배 180냥",
+    hunterDueGameMin: 11440 };
+  snap.worldNews = [{ id: "hn1", text: "녹림이 표행을 털었다", severity: 2,
+    createdGameMin: 9000, arriveGameMin: 11000, hubName: "태행산", read: false }];
+  const memAccess = coreInfo.infoAccess(
+    { sectId: "gaebang", contribution: 90, credit: 18 }, "gaebang");
+  for (const topic of coreInfo.INFO_TOPICS)
+    assert.deepEqual(infoMod.buildInfoLines(topic, snap, memAccess),
+      coreInfo.buildInfoLines(topic, snap, memAccess), `문구 패리티 ${topic}`);
+  assert.deepEqual(infoMod.sanitizeInfoNetwork({ lastByTopic: { world: 5 },
+    heardCount: 2 }), coreInfo.sanitizeInfoNetwork(
+    { lastByTopic: { world: 5 }, heardCount: 2 }), "정리 패리티");
+  assert.equal(infoMod.bountyBackdealFeeRate(1),
+    coreInfo.bountyBackdealFeeRate(1), "수수료 패리티");
+  const beggarInfo = { id: "b", name: "개방 거지", job: "beggar",
+    role: "beggar", x: 0, z: 0 };
+  assert.equal(directionsMod.directionCost(beggarInfo, 1),
+    coreDirections.directionCost(beggarInfo, 1), "길값 패리티");
+
+  // 개방 출신 시작: 핵심제자면 거지 소식이 무료고 먼 의뢰까지 닿는다
+  weatherMod.forceWeather("clear", 0.5, 100000);
+  assert.equal(mainMod.startNewGame("origin_gaebang"), true);
+  S.affiliation.contribution = 90; // 핵심제자
+  S.infoNetwork = null;
+  S.player.gold = 50;
+  S.worldNews = [{ id: "early1", text: "녹림이 개봉행 표행을 털었다",
+    severity: 2, createdGameMin: S.gameMin - 100,
+    arriveGameMin: S.gameMin + 1000, hubName: "개봉", read: false }];
+  const access = infoMod.playerInfoAccess("gaebang");
+  assert.equal(access.price, 0, "핵심제자 무료");
+  const leads = infoMod.infoSnapshot(access).questLeads;
+  assert.ok(leads.length > 0, "의뢰 소식 재료 존재");
+  assert.ok(leads.some((l) => l.distMeters > 900),
+    `외인 도달 밖 거점 의뢰까지 닿음: ${leads.map((l) => `${l.hubName}${l.distMeters}m`).join(",")}`);
+  assert.equal(directionsMod.directionCostForPlayer(beggarInfo), 0,
+    "핵심제자 길값 무료");
+  // 실제 메뉴: 거지 → 주제 → 소식 줄 목록 (취소 버튼 상시)
+  const beggar = npc("gaebang_npc2");
+  assert.ok(beggar, "개방 분타 거지 스폰");
+  for (const m of S.npcs)
+    if (m !== beggar && m.active && m.pos.distanceTo(beggar.pos) < 4) m.pos.x += 25;
+  S.player.pos.set(beggar.pos.x + 1.2, beggar.pos.y, beggar.pos.z);
+  S.player.downed = false;
+  tryInteract();
+  let labels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(labels.some((l) => l.includes("개방 정보망 소식") &&
+    l.includes("무료")), `정보망 메뉴: ${labels.join(" | ")}`);
+  assert.ok(elements.get("menuCloseBtn").textContent.includes("취소"),
+    "고정 취소 버튼");
+  clickMenuOption("개방 정보망 소식");
+  labels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(labels.some((l) => l.includes("먼 거점·전선 소식")),
+    `주제 목록: ${labels.join(" | ")}`);
+  clickMenuOption("먼 거점·전선 소식");
+  labels = elements.get("menuBtns").children.map((b) => b.textContent);
+  assert.ok(labels.some((l) => l.includes("녹림이 개봉행 표행을 털었다") &&
+    l.includes("아직 객잔에는 안 퍼진")), `조기 소식: ${labels.join(" | ")}`);
+  assert.equal(S.player.gold, 50, "무료라 금화 불변");
+  assert.equal(S.worldNews[0].read, true, "들은 길 소식 읽음 처리");
+  assert.equal(infoMod.infoNetworkState().heardCount, 1);
+  const again = infoMod.hearInfo(beggar, "world");
+  assert.equal(again.ok, false, "같은 주제 쿨다운 차단");
+  assert.ok(again.cooldownLeftMin > 0);
+  // 현상금 뒷거래 수수료 면제 라벨
+  S.bounty = { ...crimeMod.emptyBounty(), amount: 100,
+    postedAtGameMin: S.gameMin, hunterDueGameMin: S.gameMin + 1440 };
+  assert.equal(crimeMod.bountyBackdealFeeRate(), 0);
+  assert.ok(crimeMod.crimeMenuOptions(beggar)
+    .some((o) => o.label.includes("수수료 면제")), "뒷거래 면제 표시");
+  // 비소속 정보상: 정가 10냥, 조기 소식 없음, 쿨다운 12시간
+  S.affiliation = { originId: null, sectId: null, contribution: 0,
+    joinedAtGameMin: null, former: [] };
+  S.player.credit = 20; S.player.gold = 50; S.infoNetwork = null;
+  S.worldNews = [{ id: "early2", text: "아직 안 닿은 소식", severity: 2,
+    createdGameMin: S.gameMin - 100, arriveGameMin: S.gameMin + 1000,
+    hubName: "개봉", read: false }];
+  const informant = { name: "하오문 정보상", job: "informant", role: "sapa" };
+  const heard = infoMod.hearInfo(informant, "world");
+  assert.equal(heard.ok, true);
+  assert.equal(S.player.gold, 40, "정보상 정가 10냥");
+  assert.ok(!heard.lines.some((l) => l.includes("아직 안 닿은 소식")),
+    "외인은 조기 소식 없음");
+  assert.equal(S.worldNews[0].read, false);
+  assert.equal(crimeMod.bountyBackdealFeeRate(), 0.1, "외인 수수료 10%");
+  // 세이브 왕복 + 구버전(infoNetwork 없음) 호환
+  const saved = saveMod.collectSaveData();
+  assert.deepEqual(saved.infoNetwork, S.infoNetwork, "정보망 세이브 포함");
+  assert.equal(saveMod.validateGameSave(saved).ok, true);
+  assert.equal(coreSave.validateGameSave(saved).ok, true);
+  const oldSave = JSON.parse(JSON.stringify(saved));
+  delete oldSave.infoNetwork;
+  saveMod.applySaveData(oldSave);
+  assert.deepEqual(S.infoNetwork, { lastByTopic: {}, heardCount: 0 },
+    "구버전은 빈 쿨다운");
+  saveMod.applySaveData(saved);
+  assert.deepEqual(S.infoNetwork, saved.infoNetwork, "세이브 왕복 복원");
+  S.bounty = null; S.worldNews = []; S.infoNetwork = null;
   loadLocation("hangzhou", "travel");
 });
 
