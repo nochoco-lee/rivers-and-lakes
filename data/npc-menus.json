@@ -62,11 +62,28 @@
    "id": "info_trade",
    "label": "🗞 정보 거래",
    "jobs": [
-    "informant"
+    "waiter"
    ],
    "where": "any",
-   "provider": "actions/systems.buyInfo",
-   "note": "정보상과 객잔 점소이(소문 귀)만 정보를 판다"
+   "provider": "actions.buyInfo",
+   "note": "객잔 점소이(소문 귀)만 객잔 소문을 판다. 거지·정보상은 개방 정보망 메뉴",
+   "ids": [
+    "waiter"
+   ]
+  },
+  {
+   "id": "gaebang_info",
+   "label": "🗞 개방 정보망 소식 묻기",
+   "jobs": [
+    "beggar",
+    "informant"
+   ],
+   "roles": [
+    "beggar"
+   ],
+   "where": "any",
+   "provider": "info-network.infoMenuOptions",
+   "note": "거지·개방 제자와 정보상에게만. 소속/지위·신용으로 가격·도달 거리·조기 열람이 갈리고 주제별 쿨다운이 있다"
   },
   {
    "id": "boat_fare",
