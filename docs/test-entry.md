@@ -28,6 +28,9 @@ index.html?test=1
 | `time` | `time=18:30` 또는 `time=7.5` | 게임 시각 (1일차) |
 | `weather` | `weather=rain` | `clear`/`cloudy`/`rain`/`storm`/`fog`/`snow`/`dust` 중 하나를 고정 |
 | `freeze` | `freeze=1` | 게임 시간 정지 (조명이 고정돼 캡처 비교가 쉽다) |
+| `y` | `y=5.44` | 좌표의 바닥 높이를 강제(기본은 `groundHeight(x,z,99)` — 지붕이 있으면 지붕에 선다). 실내 촬영에 쓴다 |
+| `camdist` | `camdist=4.5` | 3인칭 카메라 거리(기본 9.5) — 히어로 클로즈업 촬영용 |
+| `campitch` | `campitch=12` | 카메라 높낮이(도, 기본 약 24°) — 낮게 잡으면 눈높이 시점 |
 
 예시:
 

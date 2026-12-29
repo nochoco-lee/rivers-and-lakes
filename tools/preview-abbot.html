@@ -7,99 +7,30 @@
 <title>방장 스님 히어로 모델 — 스튜디오 프리뷰</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #14161c; }
-  canvas { display: block; width: 100vw; height: 100vh; }
-  #hint { position: fixed; left: 10px; bottom: 8px; color: #9aa3b2; font: 12px sans-serif; opacity: 0.55; }
+  body { display: flex; flex-wrap: wrap; }
+  .cell { position: relative; width: 50vw; height: 50vh; }
+  body.single .cell { width: 100vw; height: 100vh; }
+  body.grid2x1 .cell { width: 50vw; height: 100vh; }
+  .cell canvas { display: block; width: 100%; height: 100%; }
+  .cap { position: absolute; left: 8px; top: 6px; color: #dfe6f2; font: 12px/1.3 sans-serif; opacity: 0.7; text-shadow: 0 1px 2px #000; pointer-events: none; }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="hint"></div>
+<div class="cell"><canvas id="c0"></canvas><div class="cap" id="cap0"></div></div>
+<div class="cell" id="cell1" style="display:none"><canvas id="c1"></canvas><div class="cap" id="cap1"></div></div>
 <script src="src/game/vendor/three.min.js"></script>
-<script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
-addEventListener("error", (e) => { const h = document.getElementById("hint"); if (h) h.textContent = "ERR " + (e.message || e.error); });
-addEventListener("unhandledrejection", (e) => { const h = document.getElementById("hint"); if (h) h.textContent = "REJ " + (e.reason && (e.reason.stack || e.reason.message || e.reason)); });
-</script>
+<script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
 <script type="module">
-try {
-// 절차 히어로 모델 프리뷰: ?view=full|quarter|side|back|face|face34|chest|staff|handl|top &light=studio|game &bg=dark|grey|day &spin=deg
+// 절차 히어로 모델 프리뷰.
+// ?view=full &  （단일, 전체 화면）
+// ?views=full,quarter,face,back  （그리드: 각 칸이 자기 캔버스로 zoom/크기 상관없이 깔끔하게 렌더）
+// &light=studio|game &bg=dark|grey|day &spin=deg
 const q = new URLSearchParams(location.search);
-const viewName = q.get("view") || "full";
+const viewList = (q.get("views") || "").split(",").map((s) => s.trim()).filter(Boolean);
+const names = viewList.length ? viewList : [q.get("view") || "full"];
 const lightMode = q.get("light") || "studio";
 const bgMode = q.get("bg") || "dark";
-const spin = Number(q.get("spin") || 0) * Math.PI / 180;
-
-const canvas = document.getElementById("c");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = lightMode === "game" ? 1.24 : 1.12;
-renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 60);
-
-if (bgMode === "day") scene.background = new THREE.Color(0x87b5d6);
-else if (bgMode === "grey") scene.background = new THREE.Color(0x5b6068);
-else scene.background = new THREE.Color(0x1b1e26);
-
-// ---------- 조명 ----------
-if (lightMode === "game") {
-  // 게임(scene.js)과 같은 광원 구성: 반구광 + 태양 + 반사 림
-  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5a, 0.95));
-  const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
-  sun.position.set(9, 14, 6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -3; sun.shadow.camera.right = 3; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -1;
-  sun.shadow.camera.near = 1; sun.shadow.camera.far = 40; sun.shadow.bias = -0.0006;
-  scene.add(sun); scene.add(sun.target); sun.target.position.set(0, 1.0, 0);
-  const bounce = new THREE.DirectionalLight(0xbfd4e8, 0.42);
-  bounce.position.set(-8, 6, -5);
-  scene.add(bounce);
-} else {
-  // 3점 스튜디오: 따뜻한 키 + 차가운 림 + 부드러운 필/반구
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x4a4034, 0.55));
-  const key = new THREE.DirectionalLight(0xfff0dc, 2.3);
-  key.position.set(3.2, 4.4, 4.2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -2.6; key.shadow.camera.right = 2.6; key.shadow.camera.top = 3.4; key.shadow.camera.bottom = -0.6;
-  key.shadow.camera.near = 1; key.shadow.camera.far = 20; key.shadow.bias = -0.0005; key.shadow.radius = 3;
-  scene.add(key); scene.add(key.target); key.target.position.set(0, 1.0, 0);
-  const rim = new THREE.DirectionalLight(0x9cc4ff, 1.5);
-  rim.position.set(-3.4, 3.0, -3.6);
-  scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xffe4cc, 0.5);
-  fill.position.set(-2.6, 1.2, 3.0);
-  scene.add(fill);
-}
-
-// ---------- 바닥 ----------
-const groundMat = new THREE.MeshStandardMaterial({
-  color: bgMode === "day" ? 0xcbb98a : 0x4c515c, roughness: 0.92, metalness: 0.0,
-});
-const ground = new THREE.Mesh(new THREE.CircleGeometry(14, 48), groundMat);
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
-scene.add(ground);
-// 은은한 원形 단상 라인
-const ringMat = new THREE.MeshStandardMaterial({ color: 0x6a6f7a, roughness: 0.7, metalness: 0.2 });
-const ringG = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.65, 64), ringMat);
-ringG.rotation.x = -Math.PI / 2; ringG.position.y = 0.002; scene.add(ringG);
-
-// ---------- 히어로 모델 ----------
-const hint = document.getElementById("hint");
-const heroModuleUrl = new URL("src/game/hero-abbot.js", document.baseURI).href;
-const mod = await import(`${heroModuleUrl}?t=${Date.now()}`);
-const hero = mod.createHeroAbbot(scene);
-const ok = await hero.heroReady;
-if (!ok) { hint.textContent = "load failed"; throw new Error("hero load failed"); }
-let tris = 0; hero.group.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.index) tris += o.geometry.index.count / 3; });
-hero.group.rotation.y = spin;
-// 첫 프레임은 세워 둔 자세
-if (hero.heroState.nodes && hero.heroState.nodes.upper) hero.heroState.nodes.upper.userData = {};
+const spinDeg = Number(q.get("spin") || 0);
 
 const VIEWS = {
   full:    { cam: [0.0, 1.12, 5.0],   tgt: [0, 0.97, 0],   fov: 26 },
@@ -109,65 +40,126 @@ const VIEWS = {
   face:    { cam: [0.20, 1.725, 1.12], tgt: [0, 1.700, 0.035], fov: 23 },
   face34:  { cam: [0.62, 1.76, 0.98],  tgt: [0, 1.695, 0.035], fov: 23 },
   faceL:   { cam: [-0.42, 1.70, 1.02], tgt: [0, 1.700, 0.035], fov: 23 },
-  nape:    { cam: [0.12, 1.78, -1.15], tgt: [0, 1.70, 0.0], fov: 24 },
   profile: { cam: [1.15, 1.72, 0.35],  tgt: [0, 1.70, 0.01], fov: 24 },
+  nape:    { cam: [0.12, 1.78, -1.15], tgt: [0, 1.70, 0.0], fov: 24 },
   chest:   { cam: [0.42, 1.44, 1.52],  tgt: [0, 1.30, 0.05], fov: 29 },
   staff:   { cam: [1.10, 1.62, 1.50],  tgt: [0.30, 1.45, 0.24], fov: 30 },
   stafftop:{ cam: [0.85, 1.95, 0.90],  tgt: [0.32, 1.88, 0.25], fov: 24 },
   handl:   { cam: [-0.56, 1.34, 1.06], tgt: [-0.07, 1.15, 0.22], fov: 26 },
-  top:     { cam: [0.0, 2.85, 1.15],   tgt: [0, 1.80, 0.03], fov: 25 },
   handr:   { cam: [0.85, 1.34, 0.86],  tgt: [0.33, 1.23, 0.24], fov: 26 },
+  top:     { cam: [0.0, 2.85, 1.15],   tgt: [0, 1.80, 0.03], fov: 25 },
   feet:    { cam: [0.55, 0.50, 1.35],  tgt: [0, 0.20, 0.05], fov: 28 },
 };
-// 한 화면에 여러 시점을 그리드로 렌더: ?views=full,face,quarter,back (없으면 view= 하나)
-const viewList = (q.get("views") || "").split(",").map((s) => s.trim()).filter(Boolean);
-const names = viewList.length ? viewList : [viewName];
-const cols = names.length <= 2 ? names.length : 2;
-const rowsN = Math.ceil(names.length / cols);
-const cams = names.map((nm) => {
-  const V = VIEWS[nm] || VIEWS.full;
-  const c = new THREE.PerspectiveCamera(V.fov, 1, 0.05, 60);
-  c.position.set(...V.cam);
-  c.lookAt(new THREE.Vector3(...V.tgt));
-  return c;
-});
 
-function renderAll() {
-  const W = canvas.clientWidth || innerWidth, H = canvas.clientHeight || innerHeight;
-  if (names.length === 1) {
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, W, H);
-    cams[0].aspect = W / H; cams[0].updateProjectionMatrix();
-    renderer.render(scene, cams[0]);
-    return;
+const cells = [];
+try {
+  const mod = await import(`${new URL("src/game/hero-abbot.js", document.baseURI).href}?t=${Date.now()}`);
+  let template = null;
+  let totalTris = 0;
+
+  for (let i = 0; i < names.length; i++) {
+    const cv = document.getElementById("c" + i);
+    const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(cv.clientWidth || innerWidth, cv.clientHeight || innerHeight, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = lightMode === "game" ? 1.24 : 1.12;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    if (bgMode === "day") scene.background = new THREE.Color(0x87b5d6);
+    else if (bgMode === "grey") scene.background = new THREE.Color(0x5b6068);
+    else scene.background = new THREE.Color(0x1b1e26);
+
+    if (lightMode === "game") {
+      scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5a, 0.95));
+      const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
+      sun.position.set(9, 14, 6); sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.camera.left = -3; sun.shadow.camera.right = 3; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -1;
+      sun.shadow.camera.near = 1; sun.shadow.camera.far = 40; sun.shadow.bias = -0.0006;
+      scene.add(sun); scene.add(sun.target); sun.target.position.set(0, 1.0, 0);
+      const bounce = new THREE.DirectionalLight(0xbfd4e8, 0.42);
+      bounce.position.set(-8, 6, -5); scene.add(bounce);
+    } else {
+      scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x4a4034, 0.55));
+      const key = new THREE.DirectionalLight(0xfff0dc, 2.3);
+      key.position.set(3.2, 4.4, 4.2); key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.camera.left = -2.6; key.shadow.camera.right = 2.6; key.shadow.camera.top = 3.4; key.shadow.camera.bottom = -0.6;
+      key.shadow.camera.near = 1; key.shadow.camera.far = 20; key.shadow.bias = -0.0005; key.shadow.radius = 3;
+      scene.add(key); scene.add(key.target); key.target.position.set(0, 1.0, 0);
+      const rim = new THREE.DirectionalLight(0x9cc4ff, 1.5);
+      rim.position.set(-3.4, 3.0, -3.6); scene.add(rim);
+      const fill = new THREE.DirectionalLight(0xffe4cc, 0.5);
+      fill.position.set(-2.6, 1.2, 3.0); scene.add(fill);
+    }
+
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(14, 48),
+      new THREE.MeshStandardMaterial({ color: bgMode === "day" ? 0xcbb98a : 0x4c515c, roughness: 0.92, metalness: 0.0 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.65, 64),
+      new THREE.MeshStandardMaterial({ color: 0x6a6f7a, roughness: 0.7, metalness: 0.2 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
+
+    // 같은 템플릿을 clone해서 씬마다 인스턴스 배치 (지오/재질 공유)
+    const hero = mod.createHeroAbbot(scene);
+    const ok = await hero.heroReady;
+    if (!ok) throw new Error("hero load failed");
+    if (!template) {
+      template = hero.root;
+      hero.root.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.index) totalTris += o.geometry.index.count / 3; });
+    }
+    hero.group.rotation.y = spinDeg * Math.PI / 180;
+
+    const V = VIEWS[names[i]] || VIEWS.full;
+    const cam = new THREE.PerspectiveCamera(V.fov, 1, 0.05, 60);
+    cam.position.set(...V.cam);
+    cam.lookAt(new THREE.Vector3(...V.tgt));
+    cells.push({ renderer, scene, cam, hero, cv, name: names[i] });
   }
-  renderer.setScissorTest(true);
-  const tw = Math.floor(W / cols), th = Math.floor(H / rowsN);
-  cams.forEach((c, i) => {
-    const col = i % cols, row = Math.floor(i / cols);
-    const x = col * tw, y = H - (row + 1) * th;
-    renderer.setViewport(x, y, tw, th);
-    renderer.setScissor(x, y, tw, th);
-    c.aspect = tw / th; c.updateProjectionMatrix();
-    renderer.render(scene, c);
-  });
-  renderer.setScissorTest(false);
-}
 
-// 애니메이션 미세 동작을 조금 진행시켜 자연스러운 프레임으로
-let last = performance.now();
-function frame() {
-  const now = performance.now();
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  hero.heroAnimate(dt, {});
-  renderAll();
+  function renderAll(dt) {
+    for (const c of cells) {
+      if (c.hero.heroAnimate) c.hero.heroAnimate(dt, {});
+      const w = c.cv.clientWidth || 1, h = c.cv.clientHeight || 1;
+      if (c.renderer.getSize(new THREE.Vector2()).x !== w) c.renderer.setSize(w, h, false);
+      c.cam.aspect = w / h; c.cam.updateProjectionMatrix();
+      c.renderer.render(c.scene, c.cam);
+    }
+  }
+  // 상태 제어 핸들 (캡처 도구가 읽기/조정)
+  window.__ab = {
+    cells: names,
+    setView(i, name) {
+      const V = VIEWS[name] || VIEWS.full; const c = cells[i];
+      c.cam.fov = V.fov; c.cam.position.set(...V.cam); c.cam.lookAt(new THREE.Vector3(...V.tgt)); c.name = name;
+      document.getElementById("cap" + i).textContent = name + " · " + Math.round(totalTris) + " tris";
+    },
+    setSpin(deg) { for (const c of cells) c.hero.group.rotation.y = deg * Math.PI / 180; },
+    render(dt = 0) { renderAll(dt); return true; },
+  };
+
+  if (names.length === 1) document.body.classList.add("single");
+  else if (names.length === 2) document.body.classList.add("grid2x1");
+  else document.getElementById("cell1").style.display = "block";
+
+  for (let i = 0; i < names.length; i++)
+    document.getElementById("cap" + i).textContent = names[i] + " · " + Math.round(totalTris) + " tris · " + lightMode;
+
+  let last = performance.now();
+  function frame() {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    renderAll(dt);
+    requestAnimationFrame(frame);
+  }
   requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-hint.textContent = `hero_abbot · ${Math.round(tris)} tris · ${names.join("+")} · light=${lightMode}`;
-document.body.dataset.ready = "1";
+  document.body.dataset.ready = "1";
 } catch (err) {
-  document.getElementById("hint").textContent = "ERR " + (err && (err.stack || err.message || err));
+  document.getElementById("cap0").textContent = "ERR " + (err && (err.stack || err.message || err));
   console.error(err);
 }
 </script>

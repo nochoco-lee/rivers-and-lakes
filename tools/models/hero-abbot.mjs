@@ -378,7 +378,7 @@ function faceVertex(θ, yl) {
 function buildHeadParts() {
   // --- 머리 격자 ---
   const thetas = [];
-  const N_SIDE = 14, N_FRONT = 42;
+  const N_SIDE = 13, N_FRONT = 40;
   for (let i = 0; i <= N_SIDE; i++) thetas.push(-PI + (PI - 1.30) * (i / N_SIDE));          // -π .. -1.30 (첫 열 = 뒤통수 이음매)
   for (let i = 1; i < N_FRONT; i++) thetas.push(-1.30 + (2.60 * i) / N_FRONT);               // -1.30 .. +1.30
   for (let i = 0; i <= N_SIDE; i++) thetas.push(1.30 + (PI - 1.30) * (i / N_SIDE));          // +1.30 .. +π (끝 열 = 첫 열과 같은 자리)
@@ -688,8 +688,8 @@ const SASH_C = C(0x7e4c1e);
 function buildTorsoPart(faceP) {
   // 1) 몸통 승복
   const torso = new PartUV("torso");
-  const ys = [0.985, 1.005, 1.03, 1.06, 1.095, 1.135, 1.175, 1.215, 1.255, 1.295, 1.335, 1.375, 1.41, 1.442, 1.468, 1.49, 1.51, 1.528, 1.542, 1.552];
-  const NS = 48;
+  const ys = [0.985, 1.005, 1.03, 1.06, 1.095, 1.14, 1.19, 1.24, 1.29, 1.34, 1.385, 1.425, 1.462, 1.492, 1.515, 1.535, 1.552];
+  const NS = 40;
   const rows = ys.map((y) => Array.from({ length: NS }, (_, i) => torsoPt((i / NS) * TAU, y, 0)));
   torso.grid(rows, (j, i, p) => {
     const y = p[1];
@@ -769,8 +769,8 @@ function buildSashTails(knotPt) {
 // 치마(아래도포)
 function buildSkirtPart() {
   const skirt = new PartUV("skirt");
-  const NS = 72;
-  const ts = [0, 0.05, 0.11, 0.18, 0.26, 0.35, 0.44, 0.53, 0.62, 0.71, 0.79, 0.86, 0.905, 0.94, 0.965, 0.985, 1.0];
+  const NS = 60;
+  const ts = [0, 0.06, 0.13, 0.21, 0.30, 0.40, 0.50, 0.60, 0.70, 0.79, 0.87, 0.925, 0.965, 0.988, 1.0];
   const rows = ts.map((t) => Array.from({ length: NS }, (_, i) => skirtPt((i / NS) * TAU, t, 0)));
   skirt.grid(rows, (j, i, p) => {
     const th = (i / NS) * TAU - PI;
@@ -830,10 +830,10 @@ function buildLegsAndShoes() {
       return [x, y, z];
     }));
     tmp.grid(rows, (j, i, p) => {
-      let f = 0.9 + 0.1 * ss(0.02, 0.07, p[1]) - 0.16 * ss(0.10, 0.17, p[2]);
+      let f = 0.9 + 0.1 * ss(0.02, 0.07, p[1]) - 0.14 * ss(0.10, 0.17, p[2]);
       if (p[2] > 0.15) f *= 0.9;
-      return mulC(lerpC(C(0xb59a68), C(0xd2b782), 0.4 + 0.3 * f), clamp(f, 0.6, 1.1));
-    }, { ref: [0, 0.05, 0.05], uvFn: (j, i, p) => [p[2] / 0.04, p[0] / 0.04] });
+      return mulC(lerpC(C(0x8b7552), C(0xa8926a), 0.35 + 0.35 * f), clamp(f, 0.55, 1.05));
+    }, { ref: [0, 0.05, 0.05], uvFn: (j, i, p) => [p[2] / 0.035, p[0] / 0.035] });
     // 발목 밴드(자락 밑에 숨는 부분)
     tmp.tube([[0, 0.07, -0.045], [0, 0.13, -0.050]], [[0.042, 0.046], [0.044, 0.048]], mulC(C(0x4a4038), 0.9), { seg: 12, ref: [1, 0, 0], caps: false, vMeter: 0.04 });
     // 발등 끈
@@ -866,7 +866,7 @@ function kasayaBandY(phi, s) {
 function buildKasaya() {
   const silk = new PartUV("kasaya_band");
   const trim = new PartUV("kasaya_trim");
-  const NP = 56;
+  const NP = 48;
   const outerCols = [-1, -0.72, -0.42, -0.14, 0.14, 0.42, 0.72, 1];
   const innerCols = [1, 0.66, 0.30, -0.06, -0.45, -1];
   const rows = [];
@@ -906,7 +906,7 @@ function buildKasaya() {
   });
 
   // 금박 테두리(띠 위/아래 가장자리) + 세로 이음선 + 전답(격자) 가로선
-  const bandCurve = (fn, s0, off = 0.0235, n = 76) => {
+  const bandCurve = (fn, s0, off = 0.0235, n = 56) => {
     const pts = [], nrm = [];
     for (let j = 0; j <= n; j++) {
       const phi = -PI + (TAU * j) / n;
@@ -952,7 +952,7 @@ function buildKasaya() {
   // --- 앞자락 패널 (오른쪽 앞으로 늘어짐) ---
   const mkPanel = (th0, th1, yTop, yBotFn, name, foldPhase) => {
     const part = new PartUV(name);
-    const NTH = 16, NT = 12;
+    const NTH = 14, NT = 10;
     const P = (u, t, off) => {
       const th = mix(th0, th1, u);
       const yb = yBotFn(u);
@@ -1364,10 +1364,10 @@ function buildAll() {
     droop: [0.0, 0.004, 0.008, 0.012, 0.022, 0.040, 0.058, 0.070],
   };
   const armL = {
-    path: [[-0.146, 1.450, 0.000], [-0.196, 1.420, 0.004], [-0.238, 1.335, 0.012], [-0.257, 1.230, 0.026], [-0.250, 1.140, 0.040], [-0.212, 1.128, 0.090], [-0.162, 1.122, 0.128], [-0.118, 1.120, 0.150]],
-    rx: [0.056, 0.065, 0.067, 0.065, 0.069, 0.077, 0.083, 0.085],
-    rz: [0.068, 0.075, 0.077, 0.077, 0.083, 0.093, 0.099, 0.103],
-    droop: [0.0, 0.004, 0.008, 0.014, 0.030, 0.056, 0.080, 0.094],
+    path: [[-0.146, 1.450, 0.000], [-0.196, 1.420, 0.004], [-0.238, 1.335, 0.012], [-0.257, 1.230, 0.026], [-0.250, 1.140, 0.040], [-0.232, 1.130, 0.066], [-0.206, 1.126, 0.092], [-0.162, 1.122, 0.128], [-0.118, 1.120, 0.150]],
+    rx: [0.056, 0.065, 0.067, 0.065, 0.066, 0.070, 0.077, 0.083, 0.085],
+    rz: [0.068, 0.075, 0.077, 0.077, 0.080, 0.086, 0.093, 0.099, 0.103],
+    droop: [0.0, 0.004, 0.008, 0.014, 0.028, 0.040, 0.058, 0.080, 0.094],
   };
   const sleeveR = buildSleeve(armR, OCHRE);
   const sleeveL = buildSleeve(armL, OCHRE);
