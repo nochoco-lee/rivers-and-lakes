@@ -151,6 +151,11 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `weather.js` 날씨 상태·기후·영향 (규칙은 코어 `src/core/weather.ts`
     미러, 설계 `docs/weather.md`) / `weather-fx.js` 비·눈·황사 파티클 / `combat-fx.js` 검 궤적·타격 섬광 / `person-merge.js` NPC 메시 병합
     (scene.js를 건드리지 않고 scene 익스포트에 얹는다)
+  - `hero-player.js` 주인공 히어로 모델 (몸은 `tools/models/hero-player.mjs` →
+    `hero_player_skinned.gltf`, 공용 24본. 흔들림·동작 옮기기·무기 교체) /
+    `hero-materials.js` 재질·색 / `hero-face.js` 두상·얼굴 텍스처 /
+    `hero-mesh.js` 메시 빌더 / `hero-weapons.js` 검·도·봉 (`S.player.weapon`,
+    `null`이면 맨몸. 아직 고르는 UI는 없다)
   - `magyo.js` 마교 서열전·하극상·교내 의뢰·파벌 정치·교주전 (규칙은 코어
     `src/core/magyo.ts` 미러, 설계 `docs/magyo.md`)
   - `crime.js` 범죄(실제 행동만: 기물파손·무단침입·전리품 절도)+

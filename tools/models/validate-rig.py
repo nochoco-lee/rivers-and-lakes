@@ -289,9 +289,12 @@ def main():
             fail("bone lists differ between models")
         else:
             ok("IDENTICAL 24 mixamorig:* bone names across hero_abbot_skinned.gltf and character_skinned.gltf")
+    h = check_model("hero_player_skinned.gltf")
+    if h and c and h["bones"] != c["bones"]:
+        fail("hero_player bone list differs from character")
     an = check_anims("shared_anims.gltf")
     print("\n== SUMMARY")
-    print(json.dumps({"hero_abbot_skinned": a, "character_skinned": c, "shared_anims": an,
+    print(json.dumps({"hero_abbot_skinned": a, "character_skinned": c, "hero_player_skinned": h, "shared_anims": an,
                       "bones": len(BONES), "deform": DEFORM, "failures": len(fails)}, ensure_ascii=False, indent=1))
     if fails:
         print(f"\nVALIDATION FAILED ({len(fails)} issues)")
