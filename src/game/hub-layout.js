@@ -629,6 +629,7 @@ export function buildHubFromLayout(loc, layout) {
     npc.routeIdx = 0; npc.routePauseT = 0;
     npc.wanderRadius = def.wanderRadius ?? null;
     npc.arenaRole = def.arenaRole || null; // 연무대 역할: spar_master(친선 비무)·rumor(소문꾼) — arena-pilot.js
+    npc.courtyardRole = def.courtyardRole || null; // 생활키트 역할: herb_keeper·tea_master·go_master·food_vendor·curio_vendor·gossip — courtyard-pilot.js
     if (def.speed) npc.speed = def.speed;
     if (def.job === "wanted") npc.aggressor = true; // 현상수배범: 토벌 대상(악당 판정)
     if (def.id === "innkeeper") M.innkeeper = npc;

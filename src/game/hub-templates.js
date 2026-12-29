@@ -298,7 +298,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
           box(0.06, 1.14, 0.1, DARK, px + 0.56, 1.75, sz * (d / 2 + 0.05));
           box(0.05, 1.0, 0.09, DARK, px, 1.75, sz * (d / 2 + 0.06));
         } else {
-          cyl(0.12, 0.14, hWall, accent, px, hWall / 2, sz * (d / 2 + 0.06), 8);
+          cyl(0.12, 0.14, hWall, accent, px, hWall / 2, sz * (d / 2 + 0.06), M.chunkGroup, 8);
         }
       }
     }
@@ -313,7 +313,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
           box(0.1, 1.14, 0.06, DARK, sx * (w / 2 + 0.05), 1.75, pz - 0.56);
           box(0.1, 1.14, 0.06, DARK, sx * (w / 2 + 0.05), 1.75, pz + 0.56);
         } else {
-          cyl(0.12, 0.14, hWall, accent, sx * (w / 2 + 0.06), hWall / 2, pz, 8);
+          cyl(0.12, 0.14, hWall, accent, sx * (w / 2 + 0.06), hWall / 2, pz, M.chunkGroup, 8);
         }
       }
     }

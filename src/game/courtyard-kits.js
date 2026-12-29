@@ -163,24 +163,27 @@ function drawHerbGarden(spec, style, g) {
   });
   for (const c of spec.colliders) {
     const lx = Lx(c), lz = Lz(c);
-    if (c.kind === "furnace") { // 연단로: 돌 받침 + 아가리 불빛 + 놋솥 + 연기
+    if (c.kind === "furnace") { // 연단로: 돌 받침 + 흙빛 솥몸통 + 아가리 불빛 + 놋솥 + 연기
       B(1.9, 0.26, 1.9, style.stoneDark, lx, 0.13, lz, "stone");
-      C(0.64, 0.8, 0.95, style.stone, lx, 0.74, lz, 14, "stone");
-      C(0.74, 0.74, 0.1, style.stoneDark, lx, 0.76, lz, 14);
-      B(0.56, 0.44, 0.1, DARK, lx, 0.62, lz + 0.72);
-      const mouth = B(0.44, 0.34, 0.08, 0xff7a2a, lx, 0.6, lz + 0.76);
+      C(0.64, 0.8, 0.95, 0x8a6a4e, lx, 0.74, lz, 14, "stone");
+      C(0.76, 0.76, 0.12, 0x5f4332, lx, 0.78, lz, 14);
+      C(0.7, 0.7, 0.09, 0x5f4332, lx, 0.42, lz, 14);
+      B(0.7, 0.5, 0.12, 0x3a2a1e, lx, 0.58, lz + 0.7); // 아가리 틀
+      const mouth = B(0.54, 0.36, 0.1, 0xff7a2a, lx, 0.56, lz + 0.75);
       mouth.material = glowMat(0xff7a2a, 0.95);
       registerLantern(mouth, 0xff7a2a, 1.9, 15);
-      B(0.66, 0.08, 0.14, style.stoneDark, lx, 0.88, lz + 0.73);
-      C(0.52, 0.64, 0.16, style.stoneDark, lx, 1.28, lz, 14);
-      const ember = sph(0.34, 10, 6, 0xff8a3a);
-      ember.material = glowMat(0xff8a3a, 0.9); ember.scale.y = 0.45;
-      ember.position.set(lx, 1.32, lz); g.add(ember);
-      C(0.24, 0.2, 0.26, 0x9a7a3a, lx + 0.26, 1.6, lz - 0.12, 10);
-      C(0.05, 0.05, 0.4, DARK, lx + 0.26, 1.9, lz - 0.12, 6).rotation.z = 0.5; // 국자 자루
-      for (const [oy, r] of [[1.95, 0.2], [2.2, 0.27]]) { // 연기 힌트 (따뜻한 빛무리)
-        const puff = sph(r, 8, 5, 0xffe0b8);
-        puff.material = glowMat(0xffe0b8, 0.28); puff.position.set(lx - 0.05, oy, lz + 0.04); g.add(puff);
+      B(0.78, 0.09, 0.16, 0x3a2a1e, lx, 0.88, lz + 0.72);
+      B(0.78, 0.09, 0.16, 0x3a2a1e, lx, 0.28, lz + 0.72);
+      C(0.52, 0.66, 0.16, 0x5f4332, lx, 1.29, lz, 14);
+      const ember = sph(0.36, 10, 6, 0xff8a3a);
+      ember.material = glowMat(0xff8a3a, 0.9); ember.scale.y = 0.42;
+      ember.position.set(lx, 1.34, lz); g.add(ember);
+      C(0.26, 0.21, 0.3, 0xb08a3a, lx + 0.22, 1.62, lz - 0.1, 10); // 놋 약탕기
+      C(0.3, 0.3, 0.05, 0x8a6a2a, lx + 0.22, 1.79, lz - 0.1, 10);
+      C(0.05, 0.05, 0.4, 0x3a2a1e, lx + 0.22, 1.95, lz - 0.1, 6).rotation.z = 0.5; // 국자 자루
+      for (const [oy, r] of [[2.08, 0.14], [2.26, 0.19]]) { // 연기 힌트 (따뜻한 빛무리)
+        const puff = sph(r, 8, 5, 0xffd8b0);
+        puff.material = glowMat(0xffd8b0, 0.16); puff.position.set(lx + 0.05, oy, lz - 0.04); g.add(puff);
       }
     } else if (c.kind === "rack") { // 약초 건조대
       for (const s of [-1, 1]) {
