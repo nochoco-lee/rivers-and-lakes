@@ -8,8 +8,8 @@
 // 객잔 깔개·상차림·보자기 카운터·등롱, 시설별 바닥 깔개·벽걸이·소품 보강.
 // 깔개·융단은 바닥 위 2겹 박스(테두리 아래, 바탕 위, 윗면 간격 18~22mm)로 얹어
 // z-fighting 없이 병합된다. 충돌은 두지 않는다(걸어 다니는 바닥 장식).
-import { box, cyl, glowMat, mat } from "./scene.js?v=202612290845";
-import { M } from "./state.js?v=202612290845";
+import { box, cyl, glowMat, mat } from "./scene.js?v=202612290950";
+import { M } from "./state.js?v=202612290950";
 
 // 사찰/도가 전각 느낌(제단·금상·방석·향로)을 쓸지 판정한다.
 export function isTempleHall(signText, facility) {

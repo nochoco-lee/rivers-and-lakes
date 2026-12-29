@@ -1,21 +1,21 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612290845";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612290845";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612290845";
-import { mountainPeak } from "./landforms.js?v=202612290845";
-import { windMat } from "./wind.js?v=202612290845";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612290845";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612290845";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612290845";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612290845";
-import { inferNpcJob } from "./rules.js?v=202612290845";
-import { assignSchedules } from "./schedule.js?v=202612290845";
-import { Part } from "./geom.js?v=202612290845";
-import { curvedRoof } from "./roof.js?v=202612290845";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290845";
-import { addBuildingAO } from "./building-ao.js?v=202612290845";
-import { buildInterior } from "./hub-interiors.js?v=202612290845";
+import { M, S } from "./state.js?v=202612290950";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612290950";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612290950";
+import { mountainPeak } from "./landforms.js?v=202612290950";
+import { windMat } from "./wind.js?v=202612290950";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612290950";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612290950";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612290950";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612290950";
+import { inferNpcJob } from "./rules.js?v=202612290950";
+import { assignSchedules } from "./schedule.js?v=202612290950";
+import { Part } from "./geom.js?v=202612290950";
+import { curvedRoof } from "./roof.js?v=202612290950";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290950";
+import { addBuildingAO } from "./building-ao.js?v=202612290950";
+import { buildInterior } from "./hub-interiors.js?v=202612290950";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -254,8 +254,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     box(doorW / 2, doorH, 0.09, 0x6a4a2e, -side * doorW / 4, doorH / 2, 0, M.chunkGroup, "wood");
     box(doorW / 2 - 0.15, 0.5, 0.11, 0x54381f, -side * doorW / 4, doorH - 0.45, 0); // 문살
     M.chunkGroup = hs;
-    cyl(0.13, 0.13, h, accent, side * (doorW / 2 + 0.18), h / 2, d / 2 + 0.22); // 문기둥
-    colLocal(side * (doorW / 2 + 0.18), d / 2 + 0.22, 0.3, 0.3, h);
+    // 문기둥: 처마 밑 공포 높이 아래에서 끝나게 낮춰 어떤 거점에서도 처마선 위로 솟지 않는다
+    const doorPillarH = Math.max(1.6, h - 0.5);
+    cyl(0.13, 0.13, doorPillarH, accent, side * (doorW / 2 + 0.18), doorPillarH / 2, d / 2 + 0.14); // 문기둥
+    colLocal(side * (doorW / 2 + 0.18), d / 2 + 0.14, 0.3, 0.3, h);
   }
   // 모서리 기둥 + 창 (불빛이 새는 창호)
   for (const sx of [-1, 1]) {
