@@ -118,6 +118,8 @@ export interface GameSaveData {
   hunting?: unknown;
   /** 개방 정보망 쿨다운 (core/info-network.ts). 구버전에는 없을 수 있다. */
   infoNetwork?: unknown;
+  /** 연무대 파일럿: 목인항 수련·친선 비무 기록 (game/arena-rules.js 규칙). 구버전에는 없을 수 있다. */
+  arena?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>

@@ -15,6 +15,7 @@
 // node tools/scale-hub-layouts.mjs 1.4 1.15 를 해당 거점에만 적용하거나
 // 좌표를 1.4배로 고쳐야 한다 (전체 재적용하면 다른 거점이 또 커진다).
 import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const E = Math.PI / 2;   // 문이 동쪽(+x)
 const W = -Math.PI / 2;  // 문이 서쪽(-x)
@@ -552,3 +553,10 @@ console.log(`hangzhou: bounds 280x275 (면적 ${(280 * 275 / (88 * 84)).toFixed(
   `buildings named-open=${named} closed=${buildings.length - named} ` +
   `stalls=${elements.filter((e) => e.kind === "stall").length} npcs=${npcs.length} ` +
   `zones=${hangzhou.zones.length} props=${props.length} roads=${roads.length}`);
+
+// 2026-12-29 연무대 파일럿(항주 비무장·주변 군중·빈 건물 채우기·동선 패치): 생성 뒤 멱등 패치를 다시 얹는다
+try {
+  execFileSync("python3", [new URL("./apply-arena-pilot.py", import.meta.url).pathname], { stdio: "inherit" });
+} catch (e) {
+  console.warn("arena pilot 패치 실패:", e.message);
+}

@@ -994,3 +994,10 @@ data["layouts"][idx] = shaolin
 with open(PATH, "w", encoding="utf-8") as f:
     f.write(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 print("wrote", PATH)
+
+# 2026-12-29 연무대 파일럿(소림 연무대·주변 승려·동선 패치): 생성 뒤 멱등 패치를 다시 얹는다
+try:
+    import apply_arena_pilot
+    apply_arena_pilot.apply(PATH)
+except Exception as _e:  # 패치 실패가 생성을 막지 않게
+    print("arena pilot 패치 실패:", _e)

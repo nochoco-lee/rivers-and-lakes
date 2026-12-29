@@ -1,20 +1,25 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612291430";
-import { M, S, checkTitleChange } from "./state.js?v=202612291430";
-import { label } from "./scene.js?v=202612291430";
-import { toast } from "./ui.js?v=202612291430";
-import { onCrimeWitnessed } from "./hostility.js?v=202612291430";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612291430";
-import { npcScheduleDialogue } from "./schedule.js?v=202612291430";
-import { sectDefs } from "./data.js?v=202612291430";
-import { currentWeatherEffects } from "./weather.js?v=202612291430";
-import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612291430";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291430";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612291905";
+import { M, S, checkTitleChange } from "./state.js?v=202612291905";
+import { label } from "./scene.js?v=202612291905";
+import { toast } from "./ui.js?v=202612291905";
+import { onCrimeWitnessed } from "./hostility.js?v=202612291905";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612291905";
+import { npcScheduleDialogue } from "./schedule.js?v=202612291905";
+import { sectDefs } from "./data.js?v=202612291905";
+import { currentWeatherEffects } from "./weather.js?v=202612291905";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612291905";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291905";
+import { sparMasterGreeting } from "./arena-rules.js?v=202612291905";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
   const t = titleFor(S.player.standing);
+  // 연무대 심판 인사는 비무 전적에 따라 바뀐다 (arena-rules.js).
+  if (!S.wilderness && n.arenaRole === "spar_master" &&
+      !(S.sectAlert && S.sectAlert.stage >= 2) && !n.memories.length)
+    return sparMasterGreeting(S.arena || null, S.locationId);
   // 문파 대우: 내 문파 본거지에서는 지위 따라 부르는 말이 갈린다 (sects.js)
   const aff = S.affiliation;
   const homeSect = !S.wilderness && aff && aff.sectId

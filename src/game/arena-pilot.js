@@ -1,0 +1,253 @@
+// arena-pilot.js — 연무대·목인항·의뢰 게시판·친선 비무·소문꾼 (초반 거점 콘텐츠 파일럿)
+// 2026-12-29: 소림(소림 연무대)·항주(항주 비무장)에 놓인 연무대 키트의 상호작용.
+// 규칙 수치는 arena-rules.js(순수 함수)에 두고, 여기서는 S/토스트/스킬 효과와 연결한다.
+// 진입점: actions.tryInteract() → tryArenaStationInteract / arenaNpcMenuOptions,
+//         actions.endDuel() → resolveArenaSpar, systems.npcLine() → sparMasterGreeting.
+import { S, checkTitleChange } from "./state.js?v=202612291905";
+import { toast } from "./ui.js?v=202612291905";
+import { playSfx } from "./audio.js?v=202612291905";
+import { spawnHit } from "./combat-fx.js?v=202612291905";
+import { clampStanding } from "./rules.js?v=202612291905";
+import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612291905";
+import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612291905";
+import { itemDefById } from "./economy.js?v=202612291905";
+import { setArmed } from "./armed.js?v=202612291905";
+import {
+  ARENA_DUMMY_CAP, ARENA_SPAR_REWARD, arenaDay, dummyDayInfo, dummyTrainingPlan, emptyArenaState,
+  recordDummyRound, recordSpar, rumorLine, rumorTier, sanitizeArenaState, sparMasterGreeting,
+  sparRecord, sparReward, sparScoreText,
+} from "./arena-rules.js?v=202612291905";
+
+/** S.arena (세이브 포함) — 없으면 빈 상태로 만든다. */
+export function arenaState() {
+  if (!S.arena || typeof S.arena !== "object") S.arena = emptyArenaState();
+  return S.arena;
+}
+
+const DUMMY_FLAVOR = {
+  shaolin: "소림 연무대 목인항에서 나한권 기본기를 닦았다. 짚 목인이 묵직하게 울린다.",
+  hangzhou: "항주 비무장 목인항에서 강남 장법 기본기를 닦았다. 나무 목인이 팔을 받아 낸다.",
+  default: "목인항에서 기본기를 닦았다. 나무 목인이 흔들린다.",
+};
+
+/** 수련·통찰을 쌓을 무공: 지정 무공 → 운용 중 무공 → 첫 learned. */
+export function focusArtId() {
+  const st = martialState();
+  const learned = st.learned || {};
+  if (st.focus && learned[st.focus]) return st.focus;
+  for (const id of st.active || []) if (learned[id]) return id;
+  const first = Object.keys(learned)[0];
+  return first || null;
+}
+
+function nearestDummyPoint(st) {
+  const p = S.player;
+  const pts = st.points?.length ? st.points : [{ x: st.x, z: st.z }];
+  let best = pts[0], bd = Infinity;
+  for (const pt of pts) {
+    const d = Math.hypot(pt.x - p.pos.x, pt.z - p.pos.z);
+    if (d < bd) { bd = d; best = pt; }
+  }
+  return best;
+}
+
+// ---------- 목인항 수련 ----------
+export function doDummyTraining(st) {
+  const p = S.player, hubId = S.locationId;
+  const state = arenaState();
+  const plan = dummyTrainingPlan(state, hubId, S.gameMin, p.energy);
+  if (!plan.ok) { toast(`🥋 ${plan.reason}`, 3200); return false; }
+  const artId = focusArtId();
+  const art = artId ? martialArtById(artId) : null;
+  if (!art) {
+    toast("🥋 목인을 칠 무공이 없다. 먼저 무공을 익히고 운용·지정하자 (☰ 상세 패널)", 4000);
+    return false;
+  }
+  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  S.gameMin += plan.cost.gameMin;
+  p.meditating = false; p.swingT = 0.3;
+  S.arena = recordDummyRound(state, hubId, S.gameMin);
+  // 타격 피드백: 소리 + 목인 자리 섬광
+  playSfx("hit", 0.85);
+  const pt = nearestDummyPoint(st);
+  spawnHit({ x: pt.x, y: 1.0, z: pt.z }, 0xffc84a);
+  const res = applyMartialGain(artId, plan.xp, "combat", "dummy_training");
+  const gained = res ? Math.round(res.gained) : 0;
+  const flavor = DUMMY_FLAVOR[hubId] || DUMMY_FLAVOR.default;
+  const tail = res
+    ? (gained > 0 ? `${art.name} 숙련 +${gained} (${stageName(learnedEntry(artId).xp)})` : `${art.name}은 이미 극의다`)
+    : `${art.name} 숙련은 오르지 않았다`;
+  toast(`🥋 ${flavor} ${tail} · 오늘 ${plan.count + 1}/${ARENA_DUMMY_CAP}회`, 4200);
+  return true;
+}
+
+// ---------- 의뢰 게시판 ----------
+/** 게시판에 붙는 '거점 안' 의뢰 — 거점을 떠나지 않고 끝낼 수 있는 것만. */
+export function boardOffers() {
+  if (S.wilderness) return [];
+  return questDefsHere().filter((def) => def && def.scope === "hub" && !def.ledger);
+}
+
+export function rewardSummary(def) {
+  const r = def.reward || {};
+  const parts = [];
+  if (r.gold) parts.push(`${r.gold}냥`);
+  if (r.standing) parts.push(`평판 ${r.standing > 0 ? "+" : ""}${r.standing}`);
+  if (r.credit) parts.push(`신용 +${r.credit}`);
+  for (const ri of r.items || []) {
+    const d = itemDefById(ri.item);
+    parts.push(`${d ? d.name : ri.item} ${ri.count}`);
+  }
+  return parts.join(" · ") || "보상 적음";
+}
+
+function showBoardMenu(showMenu, st) {
+  const offers = boardOffers();
+  const title = `${st.title || "의뢰 게시판"} — 거점 안에서 끝나는 의뢰 ${offers.length}건`;
+  const opts = [];
+  for (const def of offers.slice(0, 12)) {
+    const first = def.stages?.[0];
+    opts.push({
+      label: `📜 ${def.title} — ${def.giverName || ""} · ${first?.text || ""} (${rewardSummary(def)})`,
+      fn: () => { acceptCityQuest(def.id); },
+    });
+  }
+  if (!offers.length) {
+    opts.push({ label: "📜 지금은 붙은 의뢰가 없다 — 6게임시간마다 새로 붙는다", fn: () => {} });
+  }
+  const active = activeCityQuests();
+  if (active.length) {
+    opts.push({ label: `📋 진행 중인 의뢰 ${active.length}건 보기`, fn: () => {
+      toast(active.map(({ def }) => `📜 ${def.title}: ${def.stages[0]?.text || ""}`).join(" / "), 5200);
+    } });
+  }
+  showMenu(title, opts);
+}
+
+export function interactBoardStation(showMenu, st) {
+  showBoardMenu(showMenu, st);
+}
+
+// ---------- 상호작용 지점 (E) ----------
+/** tryInteract()에서 NPC 대화보다 먼저 호출. 목인항·게시판에 가까우면 메뉴를 연다. */
+export function tryArenaStationInteract(showMenu) {
+  if (S.wilderness) return false;
+  const stations = S.arenaStations || [];
+  if (!stations.length) return false;
+  const p = S.player;
+  let best = null;
+  for (const st of stations) {
+    let d;
+    if (st.kind === "dummies" && st.points?.length) {
+      d = Math.min(...st.points.map((pt) => Math.hypot(pt.x - p.pos.x, pt.z - p.pos.z)));
+    } else {
+      d = Math.hypot(st.x - p.pos.x, st.z - p.pos.z);
+    }
+    if (d > (st.radius || 2.6)) continue;
+    if (Math.abs(p.pos.y - (st.y || 0)) > 2.0) continue;
+    if (!best || d < best.d) best = { st, d };
+  }
+  if (!best) return false;
+  const st = best.st;
+  if (st.kind === "dummies") {
+    const plan = dummyTrainingPlan(arenaState(), S.locationId, S.gameMin, p.energy);
+    const count = st.points?.length || 1;
+    const opts = [
+      { label: plan.ok
+          ? `🥋 목인 항수 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 숙련 +${plan.xp} (오늘 ${plan.count}/${plan.cap}회)`
+          : `🥋 목인 항수 — ${plan.reason}`,
+        fn: () => doDummyTraining(st) },
+      { label: "💬 목인에 대해", fn: () => toast(
+          `${st.title || "목인항"}의 나무 목인 ${count}기다. ${S.locationId === "shaolin"
+            ? "소림 승려들이 나한권·장법의 기본을 여기서 다진다." : "항주 무인들이 장법과 검 초식을 여기서 풀어 본다."}` +
+          " (한 번에 내공 12·15분, 하루 6회까지 — 뒤로 갈수록 숙련 이득이 줄어든다)", 4600) },
+    ];
+    showMenu(`🥋 ${st.title || "목인항"} — 나무 목인 ${count}기 앞`, opts);
+    return true;
+  }
+  if (st.kind === "board") { showBoardMenu(showMenu, st); return true; }
+  return false;
+}
+
+// ---------- 친선 비무 (연무대 심판) ----------
+export function startArenaSpar(n) {
+  if (S.duel) { toast("이미 비무 중이다"); return false; }
+  if (!n || n.dead || n.downed) return false;
+  const cfg = ARENA_SPAR_REWARD.opponent;
+  n.combatSpeed = cfg.speed; n.dmg = cfg.dmg;
+  n.hostileT = 0; n.fleeT = 0; n.provokedByPlayer = false;
+  n.hp = n.maxHp;
+  S.duel = { opponent: n, kind: "arena_spar", hubId: S.locationId };
+  setArmed(true, true);
+  toast(`⚔ ${n.name}: “죽이지 않는 점검 대련이오. 실력을 보여 주시오!” (상대 체력을 모두 깎으면 승리·평판·은화)`, 4200);
+  return true;
+}
+
+/** actions.endDuel(won)에서 S.duel.kind === "arena_spar"일 때 불린다. */
+export function resolveArenaSpar(won) {
+  const duel = S.duel;
+  if (!duel || duel.kind !== "arena_spar") return false;
+  const n = duel.opponent, p = S.player, hubId = duel.hubId || S.locationId;
+  S.duel = null;
+  n.hp = n.maxHp; n.hostileT = 0; n.fleeT = 0; n.provokedByPlayer = false;
+  const state = arenaState();
+  const recBefore = sparRecord(state, hubId);
+  const res = sparReward(won, recBefore, S.gameMin);
+  S.arena = recordSpar(state, hubId, won, S.gameMin);
+  p.gold += res.gold;
+  if (res.standing) p.standing = clampStanding(p.standing + res.standing);
+  if (res.credit) p.credit = Math.min(100, p.credit + res.credit);
+  // 무공 통찰 (지정 무공 숙련)
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, res.xp, "combat", "arena_spar");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  const rec = sparRecord(S.arena, hubId);
+  const score = sparScoreText(rec);
+  const insightText = insight > 0 ? ` · ${artName} 통찰 +${insight}` : "";
+  if (won) {
+    toast(res.full
+      ? `⚔ 친선 비무 승리! ${n.name}: “훌륭한 솜씨요. 이거 받으시오.” 은화 +${res.gold}냥 · 평판 +${res.standing}${res.credit ? ` · 신용 +${res.credit}` : ""}${insightText} (${score})`
+      : `⚔ 친선 비무 승리! ${n.name}: “또 이겼군요.” 은화 +${res.gold}냥 · 평판 +${res.standing}${insightText} (${score}) — 같은 날 첫 승이 더 후하다`, 4600);
+  } else {
+    toast(`⚔ 친선 비무 패배… ${n.name}: “아직 멀었소. 한 수 배웠겠지.” ${insightText ? insightText.slice(3) : "통찰 +0"} (${score})`, 4600);
+  }
+  checkTitleChange();
+  return true;
+}
+
+/** NPC 메뉴에 붙는 연무대 항목 (심판: 친선 비무 / 소문꾼: 소문 듣기). */
+export function arenaNpcMenuOptions(n, showMenu) {
+  if (S.wilderness || !n || n.dead || n.downed) return [];
+  const opts = [];
+  if (n.arenaRole === "spar_master") {
+    const rec = sparRecord(arenaState(), S.locationId);
+    opts.push({
+      label: `⚔ 친선 비무 신청 — 연무대 일합 (${sparScoreText(rec)} · 승리 시 은화·평판·무공 통찰)`,
+      fn: () => startArenaSpar(n),
+    });
+  }
+  if (n.arenaRole === "rumor") {
+    const tier = rumorTier(arenaState(), S.locationId);
+    opts.push({
+      label: `🗞 소문·기연 단서 듣기 (${tier >= 2 ? "강호 소문" : tier >= 1 ? "거점 비밀" : "연무대 소문"})`,
+      fn: () => hearRumor(n),
+    });
+  }
+  return opts;
+}
+
+export function hearRumor(n) {
+  const tier = rumorTier(arenaState(), S.locationId);
+  const line = rumorLine(S.locationId, n.id, tier);
+  toast(`🗞 ${n.name}: “${line}”`, 6400);
+  return line;
+}
+
+/** systems.npcLine()에서 심판 인사말을 전적에 따라 바꿀 때 쓴다. */
+export function arenaNpcLine(n) {
+  if (!n || n.arenaRole !== "spar_master") return null;
+  return sparMasterGreeting(S.arena || null, S.locationId);
+}
