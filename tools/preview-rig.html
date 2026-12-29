@@ -114,6 +114,7 @@ function setView(v) {
   if (v === "front") { az = 0; el = 5 * Math.PI / 180; }
   else if (v === "quarter") { az = 30 * Math.PI / 180; el = 9 * Math.PI / 180; }
   else if (v === "sidequarter") { az = 62 * Math.PI / 180; el = 6 * Math.PI / 180; D = 5.25; }
+  else if (v === "sidequarterl") { az = -58 * Math.PI / 180; el = 6 * Math.PI / 180; D = 5.25; }
   else if (v === "side") { az = 90 * Math.PI / 180; el = 4 * Math.PI / 180; D = 5.15; }
   else if (v === "back") { az = 180 * Math.PI / 180; el = 7 * Math.PI / 180; }
   else if (v === "backquarter") { az = 148 * Math.PI / 180; el = 9 * Math.PI / 180; }
@@ -163,9 +164,8 @@ async function main() {
   if (BONES) {
     for (const rig of [abbot, char]) {
       const helper = new THREE.SkeletonHelper(rig.group);
-      helper.material.depthTest = false; helper.material.transparent = true; helper.material.opacity = 0.95;
-      helper.material.linewidth = 2; helper.renderOrder = 20;
-      helper.material.color.setHex(0x2fd3ff);
+      helper.material.depthTest = false; helper.material.depthWrite = false; helper.material.transparent = true; helper.material.opacity = 1.0;
+      helper.material.toneMapped = false; helper.renderOrder = 20;
       scene.add(helper); helpers.push(helper);
       for (const bone of rig.skeleton.bones) {
         const nm = bone.userData.gltfName.replace("mixamorig:", "");
@@ -220,7 +220,6 @@ async function main() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (playing) { abbot.update(dt); char.update(dt); }
-    for (const h of helpers) h.update();
     renderer.render(scene, camera);
     placeTag(tagA, abbot, 2.10); placeTag(tagB, char, 2.04);
     if (++frames === 2) { window.__rigReady = true; document.body.dataset.rigReady = "1"; }
