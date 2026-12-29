@@ -265,8 +265,10 @@ class PartUV {
 
 // ---------- 인체 비례 상수 ----------
 const FLOOR_Y = 0;
-const CROWN_Y = 1.862;              // 머리끝 높이 (약 6.8등신)
+const CROWN_Y = 1.856;              // 머리끝 높이 (약 6.8등신)
 const HEAD_C = [0, 1.735, 0.008];   // 머리 중심(머리 로컬 원점)
+const HEAD_WX = 1.21;               // 두개골 가로 확장 계수(정면 계란형 → 노승다운 넉넉한 얼굴, 폭:높이 ≈ 1:1.3)
+const HEAD_P = 0.98;
 const HEAD_TILT = 0.065;            // 고개를 살짝 숙임 (rad, +X)
 const H = (p) => add(rotate(p, [HEAD_TILT, 0, 0]), HEAD_C);   // 머리 로컬 → 월드
 const HN = (n) => rotate(n, [HEAD_TILT, 0, 0]);
@@ -280,31 +282,34 @@ const WHITE_HAIR = C(0xddd6c6);
 //  머리 — 조각된 두개골 + 얼굴 부조 (단일 스무스 그리드)
 // ============================================================
 // [yLocal, 반폭 rx, 앞 깊이 rzf, 뒤 깊이 rzb]
+// [yLocal, 반폭 rx(비확장 기준), 앞 깊이 rzf, 뒤 깊이 rzb] — 실제 x 반폭은 rx * HEAD_WX
+const HEAD_Y0 = -0.148, HEAD_Y1 = 0.1205;
 const HEAD_PROF = [
-  [-0.148, 0.027, 0.040, 0.029],
-  [-0.132, 0.046, 0.067, 0.050],
-  [-0.112, 0.060, 0.083, 0.069],
-  [-0.090, 0.069, 0.090, 0.083],
-  [-0.066, 0.0755, 0.094, 0.093],
-  [-0.040, 0.0785, 0.095, 0.101],
-  [-0.012, 0.0798, 0.0935, 0.106],
-  [0.014, 0.0802, 0.0925, 0.107],
+  [-0.148, 0.026, 0.040, 0.029],
+  [-0.132, 0.042, 0.067, 0.050],
+  [-0.112, 0.055, 0.083, 0.069],
+  [-0.090, 0.064, 0.090, 0.083],
+  [-0.066, 0.0715, 0.094, 0.093],
+  [-0.040, 0.0762, 0.095, 0.101],
+  [-0.012, 0.0788, 0.0935, 0.106],
+  [0.014, 0.0800, 0.0925, 0.107],
   [0.042, 0.0788, 0.0920, 0.105],
   [0.068, 0.0762, 0.0885, 0.098],
-  [0.090, 0.0698, 0.0805, 0.087],
-  [0.108, 0.0578, 0.0665, 0.071],
-  [0.121, 0.0372, 0.0425, 0.045],
-  [0.1275, 0.0120, 0.0140, 0.0150],
+  [0.088, 0.0698, 0.0805, 0.087],
+  [0.102, 0.0578, 0.0665, 0.071],
+  [0.113, 0.0372, 0.0425, 0.045],
+  [0.1205, 0.0120, 0.0140, 0.0150],
 ];
-const HEAD_P = 0.90;
 function headBase(θ, yl) {
-  const [rx, rzf, rzb] = sample(HEAD_PROF, yl);
+  const [rx0, rzf, rzb] = sample(HEAD_PROF, yl);
+  const rx = rx0 * HEAD_WX;
   const s = Math.sin(θ), c = Math.cos(θ);
   const sp = Math.sign(s) * Math.abs(s) ** HEAD_P, cp = Math.sign(c) * Math.abs(c) ** HEAD_P;
   return [rx * sp, yl, (c >= 0 ? rzf : rzb) * cp];
 }
 function headBaseZ(x, yl) {
-  const [rx, rzf] = sample(HEAD_PROF, yl);
+  const [rx0, rzf] = sample(HEAD_PROF, yl);
+  const rx = rx0 * HEAD_WX;
   const u = Math.min(1, Math.abs(x) / rx);
   const st = Math.pow(u, 1 / HEAD_P);
   const ct = Math.sqrt(Math.max(0, 1 - st * st));
@@ -333,13 +338,13 @@ function faceRelief(ax, y) {
   // 콧대: y +0.042 → -0.012
   if (y > -0.032) {
     const t = clamp((0.042 - y) / 0.052, 0, 1);
-    const rw = mix(0.0068, 0.0102, t);
+    const rw = mix(0.0076, 0.0114, t);
     const cap = (y < 0.050 ? 1 : G(y - 0.050, 0.010)) * (y > -0.016 ? 1 : G(y + 0.016, 0.006));
-    d += (0.0032 + 0.0095 * t) * G(ax, rw) * cap;
+    d += (0.0038 + 0.0120 * t) * G(ax, rw) * cap;
   }
   // 콧방울·콧등 끝
-  d += 0.0168 * G(ax, 0.0108) * G(y + 0.0188, 0.0100);
-  d += 0.0098 * G(ax - 0.0142, 0.0068) * G(y + 0.0246, 0.0068);
+  d += 0.0200 * G(ax, 0.0112) * G(y + 0.0188, 0.0100);
+  d += 0.0112 * G(ax - 0.0142, 0.0070) * G(y + 0.0246, 0.0068);
   // 콧구멍
   d -= 0.0038 * G(ax - 0.0088, 0.0040) * G(y + 0.0315, 0.0032);
   // 인중
@@ -369,149 +374,186 @@ function faceRelief(ax, y) {
 function faceVertex(θ, yl) {
   const b = headBase(θ, yl);
   const w = ss(-0.15, 0.55, Math.cos(θ));
-  const d = faceRelief(Math.abs(b[0]), yl) * w;
+  // 부조 상수는 비확장 x 기준(참고: HEAD_PROF 와 같은 옛 좌표계)
+  const d = faceRelief(Math.abs(b[0]) / HEAD_WX, yl) * w;
   // 변위 방향: 대략 바깥(radial). 정면에서는 +Z, 옆으로 갈수록 X로.
   const dir = norm([Math.sin(θ) * 0.92, 0.0, Math.cos(θ) + 0.15]);
   return add(b, mul(dir, d));
+}
+// 스케일된 월드 x, yl 에서의 얼굴 표면 z (부조 포함)
+function faceZAt(x, yl) {
+  const [rx0] = sample(HEAD_PROF, yl);
+  const rx = rx0 * HEAD_WX;
+  const u = Math.min(1, Math.abs(x) / rx);
+  const θ = Math.sign(x) * Math.asin(Math.pow(u, 1 / HEAD_P));
+  return faceVertex(θ, yl)[2];
 }
 
 function buildHeadParts() {
   // --- 머리 격자 ---
   const thetas = [];
-  const N_SIDE = 13, N_FRONT = 40;
+  const N_SIDE = 13, N_FRONT = 48;
   for (let i = 0; i <= N_SIDE; i++) thetas.push(-PI + (PI - 1.30) * (i / N_SIDE));          // -π .. -1.30 (첫 열 = 뒤통수 이음매)
   for (let i = 1; i < N_FRONT; i++) thetas.push(-1.30 + (2.60 * i) / N_FRONT);               // -1.30 .. +1.30
   for (let i = 0; i <= N_SIDE; i++) thetas.push(1.30 + (PI - 1.30) * (i / N_SIDE));          // +1.30 .. +π (끝 열 = 첫 열과 같은 자리)
   const ys = [];
   const addYs = (a, b, n) => { for (let i = 0; i < n; i++) ys.push(mix(a, b, i / n)); };
-  addYs(-0.148, -0.118, 7); addYs(-0.118, 0.104, 34); addYs(0.104, 0.1275, 6); ys.push(0.1275);
+  addYs(HEAD_Y0, -0.118, 7); addYs(-0.118, 0.100, 38); addYs(0.100, HEAD_Y1, 6); ys.push(HEAD_Y1);
   const rows = ys.map((yl) => thetas.map((θ) => faceVertex(θ, yl)));
   const headCol = (j, i, p) => {
-    const [x, yl] = [p[0], p[1]];
-    const ax = Math.abs(x);
+    const [x, yl] = [p[0] / HEAD_WX, p[1]];
+    const ax = Math.abs(x);   // 비확장 x 기준(부조·AO 상수와 같은 좌표계)
     // 정점색은 미세 AO 배수 (텍스처가 실제 살색)
     let ao = 1.0;
     ao -= 0.085 * G(ax - 0.0315, 0.023) * G(yl - 0.014, 0.015) * ss(0.2, 0.8, p[2] / 0.09);
-    ao -= 0.060 * G(ax, 0.014) * G(yl + 0.031, 0.006) * ss(0.2, 0.8, p[2] / 0.09);
-    ao -= 0.050 * G(ax, 0.020) * G(yl + 0.085, 0.006) * ss(0.2, 0.8, p[2] / 0.09);
-    ao -= 0.075 * ss(-0.118, -0.150, yl);
-    ao -= 0.045 * G(ax - 0.016, 0.010) * G(yl + 0.0565, 0.005);
+    ao -= 0.055 * G(ax, 0.014) * G(yl + 0.031, 0.006) * ss(0.2, 0.8, p[2] / 0.09);
+    ao -= 0.045 * G(ax, 0.020) * G(yl + 0.085, 0.006) * ss(0.2, 0.8, p[2] / 0.09);
+    ao -= 0.070 * ss(-0.118, -0.150, yl);
+    ao -= 0.040 * G(ax - 0.016, 0.010) * G(yl + 0.0565, 0.005);
     // 광대·이마는 살짝 밝게
     ao += 0.020 * G(ax - 0.050, 0.022) * G(yl + 0.020, 0.015);
-    ao += 0.015 * G(ax, 0.045) * G(yl - 0.074, 0.022);
+    ao += 0.015 * G(ax, 0.045) * G(yl - 0.072, 0.020);
     return [clamp(ao, 0, 1) * 1.0, clamp(ao, 0, 1) * 0.995, clamp(ao, 0, 1) * 0.985];
   };
   const head = new PartUV("head");
   head.grid(rows, headCol, {
     ref: [0, 0, 0],
-    uvFn: (j, i, p) => [0.5 + Math.atan2(p[0], p[2]) / TAU, (p[1] - (-0.148)) / (0.1275 + 0.148)],
+    uvFn: (j, i, p) => [0.5 + Math.atan2(p[0], p[2]) / TAU, (p[1] - HEAD_Y0) / (HEAD_Y1 - HEAD_Y0)],
   });
 
-  // --- 목 (머리 로컬과 별도, 월드 좌표로 생성) ---
+  // --- 목 (머리 로컬 좌표 — 머리와 함께 H() 변환된다) ---
+  // 두개골 안쪽(yl≈-0.01)부터 몸통 깊숙이(yl≈-0.44)까지 겹치도록 길게: 어떤 각도에서도 틈이 없다.
   const neck = new PartUV("neck");
-  const neckPath = [[0, 1.448, -0.014], [0, 1.492, -0.010], [0, 1.535, -0.004], [0, 1.572, 0.002], [0, 1.602, 0.006]];
-  neck.tube(neckPath, [[0.066, 0.062], [0.061, 0.058], [0.056, 0.054], [0.052, 0.052], [0.050, 0.052]], (j, i, p) => {
-    const f = 0.88 + 0.10 * ss(1.45, 1.55, p[1]) - 0.10 * G(Math.abs(p[0]), 0.02) * G(p[1] - 1.50, 0.02);
-    return mulC(SKIN, f);
-  }, { seg: 16, ref: [1, 0, 0], caps: false, vMeter: 0.05, uRep: 2 });
+  const neckPath = [
+    [0, -0.440, -0.020], [0, -0.365, -0.018], [0, -0.290, -0.016], [0, -0.220, -0.014],
+    [0, -0.165, -0.012], [0, -0.120, -0.012], [0, -0.075, -0.015], [0, -0.030, -0.020], [0, -0.004, -0.022],
+  ];
+  const neckRad = [[0.104, 0.096], [0.088, 0.083], [0.073, 0.068], [0.064, 0.060], [0.061, 0.057], [0.061, 0.057], [0.057, 0.054], [0.050, 0.048], [0.040, 0.040]];
+  neck.tube(neckPath, neckRad, (j, i, p) => {
+    // 턱 밑 그늘 + 목 앞쪽 미세 음영
+    const underJaw = ss(-0.02, -0.12, p[1]);          // 위(턱밑)로 갈수록 그늘
+    let f = 0.96 - 0.14 * underJaw + 0.06 * ss(-0.42, -0.15, p[1]);
+    f -= 0.05 * G(p[2] - 0.03, 0.03) * ss(-0.25, -0.05, p[1]);
+    return mulC(SKIN, clamp(f, 0.6, 1.02));
+  }, { seg: 18, ref: [1, 0, 0], caps: true, vMeter: 0.05, uRep: 2 });
 
-  // --- 귀 (머리 로컬) ---
+  // --- 귀 (머리 로컬): 머리 옆면에 밀착된 매끈한 귓바퀴 판 + 말린 헬릭스 테두리 + 복덕의 긴 귓불 ---
   const ears = new PartUV("ears");
   for (const s of [-1, 1]) {
-    const cEar = mulC(SKIN, 0.96), cEarD = mulC(SKIN, 0.80), cEarL = mulC(SKIN, 1.02);
-    // 귓바퀴 테두리(헬릭스)
-    const helix = spline([
-      [s * 0.0745, 0.058, 0.008], [s * 0.0825, 0.063, 0.002], [s * 0.0870, 0.051, -0.010],
-      [s * 0.0875, 0.031, -0.016], [s * 0.0850, 0.010, -0.010], [s * 0.0820, -0.006, 0.000],
+    const ex = s * (0.0802 * HEAD_WX + 0.0040), ey = 0.012, ez = -0.006;
+    const earCol = (j, i, p) => {
+      // 콘카(귓구멍 오목) 부분을 정점색으로 살짝 가라앉힘 — 별도 관이 겹치지 않아 이음매가 없다
+      const concha = G(p[2] - (ez + 0.008), 0.0115) * G(p[1] - (ey + 0.002), 0.016);
+      const rim = ss(0.008, 0.020, Math.abs(p[2] - ez)) * 0.35;
+      return mulC(SKIN, clamp(0.95 - 0.18 * concha + 0.05 * rim, 0.70, 1.0));
+    };
+    // 귓바퀴 판
+    ears.blob([ex, ey, ez], 0.0068, 0.031, 0.0208, earCol, { seg: 10, rings: 5 });
+    // 헬릭스(말린 테두리): 앞위 → 위 → 뒤 → 아래로 감기는 매끈한 관
+    const helixPts = spline([
+      [ex + s * 0.0014, ey + 0.028, ez + 0.013],
+      [ex + s * 0.0030, ey + 0.037, ez + 0.004],
+      [ex + s * 0.0034, ey + 0.036, ez - 0.010],
+      [ex + s * 0.0034, ey + 0.024, ez - 0.021],
+      [ex + s * 0.0032, ey + 0.006, ez - 0.026],
+      [ex + s * 0.0028, ey - 0.010, ez - 0.023],
+      [ex + s * 0.0022, ey - 0.022, ez - 0.012],
     ], 3);
-    ears.tube(helix, [[0.0052, 0.0062], [0.0054, 0.0064], [0.0050, 0.0060], [0.0048, 0.0058], [0.0052, 0.0062]], cEar, { seg: 5, ref: [0, 0, 1], vMeter: 0.03, uRep: 1 });
-    // 대이륜(안쪽 능선)
-    const anti = spline([[s * 0.0805, 0.051, 0.001], [s * 0.0840, 0.037, -0.004], [s * 0.0830, 0.019, 0.000]], 2);
-    ears.tube(anti, 0.0026, cEarD, { seg: 5, ref: [0, 0, 1], vMeter: 0.03 });
-    // 귓속 오목판(콘카) — 헬릭스 안쪽을 채우는 살판
-    ears.blob([s * 0.0800, 0.029, -0.003], 0.0042, 0.024, 0.011, mulC(SKIN, 0.90), { seg: 8, rings: 5 });
+    ears.tube(helixPts, [[0.0028, 0.0036], [0.0038, 0.0044], [0.0042, 0.0046], [0.0042, 0.0044], [0.0038, 0.0040], [0.0030, 0.0032], [0.0020, 0.0020]], (j, i, p) => mulC(SKIN, 0.90 + 0.10 * ss(0.02, 0.045, p[1])), { seg: 5, ref: [1, 0, 0], vMeter: 0.03 });
+    // 대이륜(안쪽 능선) — 얕게 도드라진 짧은 관
+    const antiPts = spline([[ex + s * 0.0044, ey + 0.020, ez - 0.002], [ex + s * 0.0050, ey + 0.008, ez - 0.006], [ex + s * 0.0046, ey - 0.006, ez - 0.004]], 2);
+    ears.tube(antiPts, [[0.0016, 0.0022], [0.0020, 0.0026], [0.0012, 0.0016]], mulC(SKIN, 0.86), { seg: 5, ref: [1, 0, 0], vMeter: 0.03 });
     // 이주(트라구스)
-    ears.blob([s * 0.0775, 0.021, 0.009], 0.0040, 0.0065, 0.0048, cEar, { seg: 5, rings: 3 });
+    ears.blob([ex + s * 0.0014, ey + 0.002, ez + 0.014], 0.0034, 0.0056, 0.0044, mulC(SKIN, 0.90), { seg: 6, rings: 3 });
     // 처진 긴 귓불 (복덕의 상징)
-    const lobe = spline([[s * 0.0780, -0.004, 0.002], [s * 0.0800, -0.020, 0.002], [s * 0.0795, -0.036, 0.004], [s * 0.0770, -0.048, 0.006]], 2);
-    ears.tube(lobe, [[0.0078, 0.0098], [0.0090, 0.0105], [0.0086, 0.0096], [0.0072, 0.0080], [0.0052, 0.0056], [0.0018, 0.0018]], cEarL, { seg: 7, ref: [1, 0, 0], vMeter: 0.03 });
+    ears.blob([ex - s * 0.0004, ey - 0.034, ez + 0.006], 0.0052, 0.0135, 0.0090, (j, i, p) => mulC(SKIN, 0.94 + 0.06 * ss(ey - 0.046, ey - 0.026, p[1])), { seg: 8, rings: 4 });
   }
 
-  // --- 눈 ---
+  // --- 눈: 살짝 들어간 아몬드형 눈구멍 + 반쯤 감아 차분한 노승의 눈꺼풀 ---
   const eyes = new PartUV("eyes_white");
   const irisP = new PartUV("iris");
   const glintP = new PartUV("glint");
   const lids = new PartUV("lids");
   const lashes = new PartUV("lashes");
   for (const s of [-1, 1]) {
-    const ex = s * 0.0315, ey = 0.0145;
-    const baseZ = headBaseZ(0.0315, ey);
-    const eyeZ = baseZ - 0.0108;           // 안와 안쪽에 자리잡은 안구
-    const R = 0.0110;
-    const O = [ex, ey, eyeZ];
-    // 흰자
-    eyes.blob(O, R, R, R, 0xe4d7c4, { seg: 10, rings: 7, uvFn: (j, i) => [(i % 10) / 10, j / 7] });
-    // 홍채: 앞으로 살짝 내민 둥근 판 (재질 iris + 방사형 텍스처)
-    const ir = 0.0061;
-    const ic = [ex, ey + 0.0008, eyeZ + R - 0.0012];
+    const ex = s * 0.0325 * HEAD_WX, ey = 0.0145;
+    const R = 0.0140;
+    const zf = faceZAt(ex, ey);              // 안와 바닥(부조 포함)
+    const O = [ex, ey, zf + 0.0060 - R];     // 각막 앞면이 안와 바닥보다 6mm 앞 — 바깥 얼굴 윤곽보다는 뒤(튀어나오지 않음)
+    // 흰자: 따뜻한 상아빛, 가장자리로 갈수록 그늘
+    eyes.blob(O, R, R, R, (j, i, q) => {
+      const dz = (q[2] - O[2]) / R;
+      const f = 0.76 + 0.24 * ss(-0.15, 0.85, dz);
+      return [f * 0.92, f * 0.89, f * 0.83];
+    }, { seg: 14, rings: 8, uvFn: (j, i) => [(i % 14) / 14, j / 8] });
+    // 홍채 + 동공: 구체 표면 위 원판 (방사형 텍스처 재질)
+    const ir = 0.0063, icy = ey + 0.0004;
+    const capZ = (r) => O[2] + Math.sqrt(Math.max(0, R * R - r * r));
     const rowsI = [];
-    const nR = 3, nA = 14;
+    const nR = 3, nA = 16;
     for (let r = 0; r <= nR; r++) {
       const rr = (r / nR) * ir;
       rowsI.push(Array.from({ length: nA + 1 }, (_, k) => {
         const a = (k / nA) * TAU;
-        const bulge = Math.sqrt(Math.max(0, 1 - (rr / (ir * 1.02)) ** 2)) * 0.0014;
-        return [ic[0] + Math.cos(a) * rr, ic[1] + Math.sin(a) * rr, ic[2] + bulge];
+        return [ex + Math.cos(a) * rr, icy + Math.sin(a) * rr, capZ(rr) + 0.00055];
       }));
     }
     irisP.grid(rowsI, 0xffffff, {
-      ref: [ic[0], ic[1], ic[2] - 0.05],
-      uvFn: (j, i, p) => [0.5 + (p[0] - ic[0]) / (2 * ir), 0.5 + (p[1] - ic[1]) / (2 * ir)],
+      ref: [ex, icy, O[2] - 0.05],
+      uvFn: (j, i, p) => [0.5 + (p[0] - ex) / (2 * ir), 0.5 + (p[1] - icy) / (2 * ir)],
     });
-    // 각막 하이라이트 (작은 흰 점 2개)
-    glintP.blob([ic[0] - s * 0.0016, ic[1] + 0.0020, ic[2] + 0.0018], 0.00095, 0.00095, 0.00045, 0xffffff, { seg: 5, rings: 3 });
-    glintP.blob([ic[0] + s * 0.0019, ic[1] - 0.0014, ic[2] + 0.0016], 0.00045, 0.00045, 0.00025, 0xffffff, { seg: 4, rings: 2 });
+    // 각막 하이라이트: 은은한 따뜻한 반짝임 2점(위쪽 키라이트 반사)
+    const glint = (gx, gy, gr) => glintP.blob([ex + gx, icy + gy, capZ(Math.hypot(gx, gy)) + 0.0012], gr, gr, gr * 0.45, 0xfff4e2, { seg: 6, rings: 3 });
+    glint(0.0020, 0.0019, 0.00085);
+    glint(-0.0018, -0.0013, 0.00038);
 
-    // 눈꺼풀: 반쯤 감은 부드러운 곡면 껍질
-    const Rl = R + 0.0014;
-    const lidPt = (a, phi) => [O[0] + Math.sin(a) * Math.cos(phi) * Rl, O[1] + Math.sin(phi) * Rl, O[2] + Math.cos(a) * Math.cos(phi) * Rl];
-    const aMax = 0.76, NA = 10, NP = 4;
-    const edgeU = (a) => 0.100 + 0.58 * Math.pow(Math.abs(a) / aMax, 1.7);
-    const edgeL = (a) => -0.185 + 0.50 * Math.pow(Math.abs(a) / 0.70, 1.8);
-    const rowsU = [], rowsL = [];
-    for (let j = 0; j <= NP; j++) {
-      rowsU.push(Array.from({ length: NA + 1 }, (_, i) => {
-        const a = mix(-aMax, aMax, i / NA);
-        const e = edgeU(a), top = 1.22;
-        return lidPt(a, mix(e, top, j / NP));
-      }));
-    }
-    for (let j = 0; j <= NP; j++) {
-      rowsL.push(Array.from({ length: NA + 1 }, (_, i) => {
-        const a = mix(-0.70, 0.70, i / NA);
-        const e = edgeL(a);
-        return lidPt(a, mix(-1.15, e, j / NP));
-      }));
-    }
-    const lidCol = (j, i, p) => {
-      const f = 0.86 + 0.12 * ss(0, NP, j); // 가장자리는 살짝 그늘
-      return mulC(SKIN, f);
+    // 눈꺼풀(위·아래): 눈구멍 위에 얹히는 피부 판 — 안쪽 가장자리가 눈꺼풀 마진, 바깥은 얼굴 피부로 스며든다
+    const w = 0.0138;                                        // 눈개구 반폭
+    const cornerY = (t) => ey + 0.0004 - 0.0008 * ((t + 1) / 2);   // 안각·외안각 선(외안각이 살짝 낮아 온화한 인상)
+    const yU = (t) => cornerY(t) + (ey + 0.0028 - cornerY(t)) * Math.pow(Math.max(0, 1 - t * t), 0.75); // 위 마진: 홍채 위 약 30%를 덮음
+    const yL = (t) => cornerY(t) + (ey - 0.0056 - cornerY(t)) * Math.pow(Math.max(0, 1 - t * t), 0.85);
+    const shellR = R + 0.0014;
+    const shellZ = (x, y) => { const dx = x - O[0], dy = y - O[1]; return O[2] + Math.sqrt(Math.max(0.00004, shellR * shellR - dx * dx - dy * dy)); };
+    const NX = 18, NP = 5;
+    const mkLid = (edgeFn, dir, hMax, tint) => {
+      const rowsLid = [];
+      for (let j = 0; j <= NP; j++) {
+        const v = j / NP;
+        rowsLid.push(Array.from({ length: NX + 1 }, (_, i) => {
+          const t = -1 + (2 * i) / NX;
+          const x = ex + s * w * t * (1 + 0.16 * v);
+          const yEdge = edgeFn(t);
+          const y = yEdge + dir * v * (hMax * (1 - 0.30 * t * t) + 0.0006);
+          const zM = Math.max(shellZ(x, yEdge), faceZAt(x, yEdge) + 0.0007);
+          const zOut = faceZAt(x, y) - 0.0006;
+          const z = mix(zM, zOut, ss(0.12, 1.0, v)) + 0.0006 * Math.sin(Math.PI * v);
+          return [x, y, z];
+        }));
+      }
+      lids.grid(rowsLid, (j, i, p) => {
+        const v = j / NP;
+        // 마진 쪽이 살짝 따뜻하게 그늘(속눈썹·눈꺼풀 접힘)
+        const f = tint * (0.86 + 0.14 * ss(0.0, 1.0, v));
+        return mulC(SKIN, clamp(f, 0.6, 1.02));
+      }, { ref: [O[0], O[1], O[2] - 0.05], uvFn: (j, i, p) => [p[0] * 3.0 + 0.5, p[1] * 3.0 + 0.5] });
     };
-    lids.grid(rowsU, lidCol, { ref: [O[0], O[1], O[2] - 0.05] });
-    lids.grid(rowsL, (j, i) => mulC(SKIN, 0.88 + 0.08 * (1 - j / NP)), { ref: [O[0], O[1], O[2] - 0.05] });
-    // 속눈썹 라인 (위 눈꺼풀 가장자리)
+    mkLid(yU, +1, 0.0095, 0.95);
+    mkLid(yL, -1, 0.0060, 0.92);
+    // 속눈썹 라인: 위 눈꺼풀 마진을 따라 가는 가느다란 짙은 선
     const lashPath = [];
-    for (let i = 0; i <= 14; i++) {
-      const a = mix(-aMax, aMax, i / 14);
-      const p = lidPt(a, edgeU(a) + 0.004);
-      lashPath.push([p[0], p[1], p[2] + 0.0004]);
+    for (let i = 0; i <= 18; i++) {
+      const t = -0.96 + 1.92 * (i / 18);
+      const x = ex + s * w * t;
+      const y = yU(t) + 0.0002;
+      const z = Math.max(shellZ(x, yU(t)), faceZAt(x, yU(t)) + 0.0007) + 0.00028;
+      lashPath.push([x, y, z]);
     }
-    lashes.tube(lashPath, [[0.0004, 0.0005], [0.0008, 0.0007], [0.0009, 0.0008], [0.0005, 0.0005]], C(0x2a1a12, 0.85), { seg: 5, ref: [0, 0, 1], vMeter: 0.03 });
+    lashes.tube(lashPath, [[0.00032, 0.00032], [0.00085, 0.00065], [0.00105, 0.00080], [0.00095, 0.00075], [0.00080, 0.00062], [0.00036, 0.00036]], C(0x35221a, 0.8), { seg: 5, ref: [0, 0, 1], vMeter: 0.03 });
   }
 
   // --- 계패(계율 상흔 6점: 2줄×3개) — 정수리 앞쪽 ---
   const scars = new PartUV("scars");
-  for (const [row, yl] of [[0, 0.1005], [1, 0.1120]]) {
+  for (const [row, yl] of [[0, 0.0965], [1, 0.1075]]) {
     for (const t of [-0.46, 0, 0.46]) {
       const p = faceVertex(t, yl);
       const n = norm([p[0], p[1] + 0.02, p[2]]);
@@ -520,11 +562,11 @@ function buildHeadParts() {
     }
   }
 
-  // --- 눈썹(흰 장미: 길게 밖으로 처지는 눈썹) ---
+  // --- 눈썹(흰 장미): 능선에 납작하게 붙어 바깥으로 완만히 처지는 부드러운 호 ---
   const brows = new PartUV("brows");
-  const faceP = (x, yl, lift = 0.004) => {
+  const faceP = (x, yl, lift = 0.0008) => {
     const [rx] = sample(HEAD_PROF, yl);
-    const xx = Math.sign(x) * Math.min(Math.abs(x), 0.955 * rx);
+    const xx = Math.sign(x) * Math.min(Math.abs(x), 0.975 * rx);
     const θ = Math.sign(xx) * Math.asin(clamp(Math.pow(Math.abs(xx) / rx, 1 / HEAD_P), 0, 1));
     const p = faceVertex(θ, yl);
     const dir = norm([Math.sin(θ), 0.08, Math.cos(θ)]);
@@ -532,29 +574,27 @@ function buildHeadParts() {
   };
   for (const s of [-1, 1]) {
     const strands = [
-      { pts: [[0.010, 0.0535], [0.026, 0.0615], [0.045, 0.0648], [0.062, 0.0608], [0.073, 0.0518], [0.080, 0.0400]], r: [0.0024, 0.0036, 0.0040, 0.0036, 0.0028, 0.0008], lift: 0.0020 },
-      { pts: [[0.018, 0.0495], [0.039, 0.0575], [0.058, 0.0590], [0.072, 0.0508], [0.081, 0.0380]], r: [0.0018, 0.0028, 0.0029, 0.0022, 0.0007], lift: 0.0032 },
-      { pts: [[0.008, 0.0578], [0.022, 0.0632], [0.036, 0.0650]], r: [0.0018, 0.0023, 0.0008], lift: 0.0026 },
-      { pts: [[0.028, 0.0645], [0.046, 0.0668], [0.061, 0.0625]], r: [0.0015, 0.0020, 0.0006], lift: 0.0028 },
-      { pts: [[0.050, 0.0640], [0.065, 0.0598], [0.076, 0.0498]], r: [0.0015, 0.0018, 0.0005], lift: 0.0024 },
+      { pts: [[0.012, 0.0515], [0.028, 0.0580], [0.046, 0.0608], [0.064, 0.0585], [0.078, 0.0510], [0.088, 0.0395]], r: [[0.0016, 0.0012], [0.0027, 0.0019], [0.0031, 0.0021], [0.0027, 0.0019], [0.0019, 0.0014], [0.0005, 0.0005]], lift: 0.0002 },
+      { pts: [[0.020, 0.0480], [0.040, 0.0542], [0.058, 0.0552], [0.073, 0.0495], [0.084, 0.0390]], r: [[0.0011, 0.0009], [0.0018, 0.0013], [0.0019, 0.0014], [0.0014, 0.0011], [0.0004, 0.0004]], lift: 0.0007 },
+      { pts: [[0.030, 0.0622], [0.048, 0.0642], [0.064, 0.0612], [0.076, 0.0535]], r: [[0.0010, 0.0008], [0.0014, 0.0011], [0.0012, 0.0009], [0.0004, 0.0004]], lift: 0.0005 },
     ];
     for (const st of strands) {
       const path = spline(st.pts.map(([x, yl]) => faceP(s * x, yl, st.lift)), 3);
-      brows.tube(path, st.r, (j) => lerpC(C(0xc9c0ae), C(0x9c9280), (j / path.length) * 0.6), { seg: 5, ref: [1, 0, 0], vMeter: 0.022 });
+      brows.tube(path, st.r, (j) => lerpC(C(0xd8d0bd), C(0xb0a794), (j / path.length) * 0.55), { seg: 6, ref: [1, 0, 0], vMeter: 0.022 });
     }
   }
 
-  // --- 콧수염(흰 수염: 콧방울 양쪽에서 입꼬리 밖으로 처지며 흐름) ---
+  // --- 콧수염: 콧방울 아래에서 윗입술을 부드럽게 감싸 입꼬리 밖으로 처지는 흰 수염 ---
   const stache = new PartUV("mustache");
   for (const s of [-1, 1]) {
     const strands = [
-      { pts: [[0.0025, -0.0365], [0.015, -0.0400], [0.027, -0.0470], [0.0335, -0.0570], [0.0365, -0.0700], [0.0360, -0.0850], [0.0335, -0.0970]], r: [0.0016, 0.0026, 0.0031, 0.0030, 0.0024, 0.0015, 0.0005], lift: 0.0026 },
-      { pts: [[0.0060, -0.0385], [0.020, -0.0435], [0.0305, -0.0515], [0.0350, -0.0620], [0.0360, -0.0760], [0.0345, -0.0890]], r: [0.0013, 0.0021, 0.0024, 0.0021, 0.0014, 0.0005], lift: 0.0040 },
-      { pts: [[0.0010, -0.0390], [0.0080, -0.0415], [0.0160, -0.0425]], r: [0.0014, 0.0017, 0.0006], lift: 0.0032 },
+      { pts: [[0.0028, -0.0362], [0.013, -0.0400], [0.024, -0.0462], [0.032, -0.0555], [0.037, -0.0665], [0.039, -0.0785]], r: [[0.0016, 0.0012], [0.0026, 0.0019], [0.0032, 0.0022], [0.0030, 0.0020], [0.0021, 0.0015], [0.0005, 0.0005]], lift: 0.0009 },
+      { pts: [[0.0065, -0.0390], [0.017, -0.0435], [0.0265, -0.0500], [0.0325, -0.0595], [0.0350, -0.0700]], r: [[0.0012, 0.0010], [0.0021, 0.0016], [0.0024, 0.0017], [0.0018, 0.0013], [0.0004, 0.0004]], lift: 0.0016 },
+      { pts: [[0.0012, -0.0388], [0.0075, -0.0415], [0.0140, -0.0442]], r: [[0.0013, 0.0010], [0.0016, 0.0012], [0.0005, 0.0005]], lift: 0.0014 },
     ];
     for (const st of strands) {
       const path = spline(st.pts.map(([x, yl]) => faceP(s * x, yl, st.lift)), 3);
-      stache.tube(path, st.r, (j) => lerpC(C(0xd9d2c2), C(0xb5ad9c), (j / path.length) * 0.55), { seg: 5, ref: [1, 0, 0], vMeter: 0.022 });
+      stache.tube(path, st.r, (j) => lerpC(C(0xdcd5c4), C(0xb9b19f), (j / path.length) * 0.5), { seg: 6, ref: [1, 0, 0], vMeter: 0.022 });
     }
   }
   return { head, neck, ears, eyes, irisP, glintP, lids, lashes, scars, brows, stache, faceP };
@@ -701,6 +741,7 @@ function buildTorsoPart(faceP) {
     const c = lerpC(OCHRE, OCHRE_L, ss(0.95, 1.05, f));
     return mulC(c, clamp(f, 0.55, 1.12));
   }, {
+    closed: true,
     ref: [0, 1.2, 0],
     uvFn: (j, i, p) => [(i / NS) * 20, p[1] / 0.05],
   });
@@ -726,12 +767,63 @@ function buildTorsoPart(faceP) {
   ribbonXY(inner, [[0.042, 1.550], [0.030, 1.512], [0.010, 1.470], [-0.008, 1.440]], 0.030, (j, i) => mulC(IVORY, i === 1 ? 1.0 : 0.88), 0.016);
   ribbonXY(inner, [[-0.044, 1.550], [-0.030, 1.505], [-0.006, 1.452], [0.026, 1.402], [0.056, 1.356]], 0.032, (j, i) => mulC(IVORY, i === 1 ? 1.0 : 0.88), 0.018);
 
+  // 4) 목 둘레 교령 깃 띠: 어깨에서 목으로 올라오는 속깃(아이보리) + 겉깃(황갈색)
+  //    앞은 낮게(가슴 라펠로 이어짐), 옆·뒤로 갈수록 높아져 목/뒤통수 밑을 빈틈없이 감싼다.
+  const mkCollarBand = (part, { yBot, yTopF, yTopB, cz, rTopX, rTopZ, offBot, riseA, riseB, colorAt, NJ = 6 }) => {
+    const NPHI = 48;
+    const spow = (v) => Math.sign(v) * Math.abs(v) ** 0.92;
+    const Pt = (φ, j) => {
+      const aφ = Math.abs(φ);
+      const w = ss(riseA, riseB, aφ);
+      const yTop = mix(yTopF, yTopB, w);
+      const sp = spow(Math.sin(φ)), cp = spow(Math.cos(φ));
+      if (j <= NJ) {
+        const s01 = ss(0, 1, j / NJ);
+        const pb = torsoPt(φ, yBot, offBot);
+        const y = mix(yBot, yTop, s01);
+        return [mix(pb[0], rTopX * sp, s01), y, mix(pb[2], cz + rTopZ * cp, s01)];
+      }
+      const k = j - NJ;
+      const shrink = 1 - 0.045 * k;
+      return [rTopX * shrink * sp, yTop - 0.005 * k, cz + rTopZ * shrink * cp];
+    };
+    const NROWS = NJ + 3;
+    const rowsB = [];
+    for (let j = 0; j <= NROWS; j++) rowsB.push(Array.from({ length: NPHI }, (_, i) => Pt(-PI + (TAU * i) / NPHI, j)));
+    part.grid(rowsB, (j, i, p) => colorAt(j, i, p), { closed: true, ref: [0, 1.5, -0.012], uvFn: (j, i, p) => [(i / NPHI) * 8, j / NROWS] });
+  };
+  // 겉깃(황갈색): 목 뒤·옆으로 높게 선 교령
+  mkCollarBand(collar, {
+    yBot: 1.505, yTopF: 1.552, yTopB: 1.599, cz: -0.012, rTopX: 0.0765, rTopZ: 0.0725,
+    offBot: 0.005, riseA: 0.52, riseB: 1.30,
+    colorAt: (j, i, p) => {
+      if (j <= 6) {
+        const top = j === 6 ? 1.10 : 0.90 + 0.12 * ss(0, 1, j / 6);
+        return mulC(lerpC(OCHRE_D, OCHRE, 0.30), top);
+      }
+      // 안쪽으로 말린 립 그늘
+      return mulC(OCHRE_D, 0.66 - 0.11 * (j - 6));
+    },
+  });
+  // 속깃(아이보리): 목둘레에 바짝 선 안깃
+  mkCollarBand(inner, {
+    yBot: 1.520, yTopF: 1.556, yTopB: 1.603, cz: -0.014, rTopX: 0.0655, rTopZ: 0.0615,
+    offBot: 0.004, riseA: 0.52, riseB: 1.30,
+    colorAt: (j, i, p) => {
+      if (j <= 6) {
+        const top = j === 6 ? 1.05 : 0.88 + 0.14 * ss(0, 1, j / 6);
+        return mulC(lerpC(IVORY, OCHRE_L, 0.10), top);
+      }
+      return mulC(IVORY, 0.68 - 0.12 * (j - 6));
+    },
+  });
+
   // 3) 띠(허리띠) + 매듭 + 자락
   const sash = new PartUV("sash");
   const sy = [0.996, 1.004, 1.020, 1.040, 1.058, 1.072, 1.080];
   const sr = [0.008, 0.013, 0.016, 0.016, 0.015, 0.012, 0.007];
   const sRows = sy.map((y, j) => Array.from({ length: 44 }, (_, i) => torsoPt((i / 44) * TAU, y, sr[j])));
-  sash.grid(sRows, (j, i, p) => mulC(SASH_C, 0.80 + 0.22 * (i % 2 ? 1 : 0.72) * (0.7 + 0.3 * j / 6) + 0.06 * ss(0, 0.12, p[2])), { ref: [0, 1.04, 0], uvFn: (j, i, p) => [(i / 44) * 14, p[1] / 0.05] });
+  sash.grid(sRows, (j, i, p) => mulC(SASH_C, 0.80 + 0.22 * (i % 2 ? 1 : 0.72) * (0.7 + 0.3 * j / 6) + 0.06 * ss(0, 0.12, p[2])), { closed: true, ref: [0, 1.04, 0], uvFn: (j, i, p) => [(i / 44) * 14, p[1] / 0.05] });
   // 매듭(앞 왼쪽 옆구리 — 가사 앞자락 밖)
   const knotXY = [-0.134, 1.036];
   const kp = torsoXY(knotXY[0], knotXY[1], 0.030);
@@ -782,9 +874,24 @@ function buildSkirtPart() {
     if (ts[j] > 0.935) cc = mulC(lerpC(OCHRE_D, GOLD_BROCADE, 0.22), 0.92); // 자락 단
     return cc;
   }, {
+    closed: true,
     ref: [0, 0.5, 0],
     uvFn: (j, i, p) => [(i / NS) * 26, p[1] / 0.05],
   });
+  // 안감(어두운 속도포): 아래·옆에서 치마 안이 비어 보이지 않게 안쪽에 막아 둔다
+  const liner = new PartUV("skirt_liner");
+  {
+    const NL = 24, ML = 5;
+    const rowsL = [];
+    for (let j = 0; j <= ML; j++) {
+      const t = 0.05 + 0.90 * (j / ML);
+      rowsL.push(Array.from({ length: NL }, (_, i) => {
+        const p = skirtPt((i / NL) * TAU, t, -0.012);
+        return p;
+      }));
+    }
+    liner.grid(rowsL, (j, i, p) => mulC(SLATE, 0.52 + 0.10 * (j / ML)), { closed: true, ref: [0, 0.5, 0], uvFn: (j, i, p) => [i * 0.4, p[1] / 0.05] });
+  }
   // 앞섶 겹침 선(살짝 도드라진 세로 띠)
   const seam = new PartUV("skirt_seam");
   const pts = [], nrm = [];
@@ -796,49 +903,77 @@ function buildSkirtPart() {
     nrm.push(norm([p2[0], 0, p2[2]]));
   }
   flatRibbon(seam, pts, nrm, 0.05, 0.006, (j, i) => mulC(OCHRE_D, i === 1 ? 1.05 : 0.85), { ref: [0, 0.5, 0] });
-  return { skirt, seam };
+  return { skirt, seam, liner };
 }
 
-// 바지 자락 + 승혜(스님 신발)
+// 바지 자락 + 승혜(스님 신발) — 바지가 치마 안에서 신발 **까지** 이어지고, 신발은 바닥에 단단히 붙은 닫힌 솔리드
 function buildLegsAndShoes() {
   const legs = new PartUV("trousers");
-  for (const s of [-1, 1]) {
-    legs.tube([[s * 0.090, 0.95, 0.004], [s * 0.094, 0.55, 0.006], [s * 0.097, 0.20, 0.008], [s * 0.098, 0.072, 0.012]],
-      [0.088, 0.082, 0.072, 0.066], (j, i, p) => mulC(SLATE, 0.86 + 0.14 * ss(0.1, 0.5, p[1])), { seg: 12, ref: [1, 0, 0], caps: false, vMeter: 0.05, uRep: 2 });
-  }
   const shoes = new PartUV("shoes");
   for (const s of [-1, 1]) {
     const yaw = s * 0.17;
     const cs = Math.cos(yaw), sn = Math.sin(yaw);
     const fx = s * 0.100, fz = 0.018;
     const T = (p) => [fx + p[0] * cs + p[2] * sn, p[1], fz - p[0] * sn + p[2] * cs];
+    // --- 바지 자락: 허리 아래(치마 안) → 발목 → 신발 속까지 연속 ---
+    legs.tube([
+      [s * 0.090, 0.95, 0.004], [s * 0.094, 0.60, 0.006], [s * 0.097, 0.30, 0.006],
+      T([0, 0.20, -0.030]), T([0, 0.12, -0.028]), T([0, 0.070, -0.026]), T([0, 0.035, -0.024]),
+    ], [[0.088, 0.086], [0.080, 0.078], [0.068, 0.066], [0.058, 0.058], [0.052, 0.054], [0.050, 0.053], [0.048, 0.050]],
+    (j, i, p) => mulC(SLATE, 0.84 + 0.16 * ss(0.08, 0.5, p[1]) + 0.05 * ss(0.16, 0.12, p[1])), { seg: 12, ref: [1, 0, 0], caps: true, vMeter: 0.05, uRep: 2 });
+    // --- 승혜: 둥근 옷 코(닫힌 단면 로프트) + 바닥까지 이어지는 도톰한 짙은 회갈색 창 ---
     const tmp = new PartUV("shoe");
-    // 밑창
-    tmp.rbox(0.094, 0.022, 0.255, 0.012, (j, i, p) => mulC(C(0x5e4f3e), 0.92), 0, 0.014, 0.045);
-    // 갑피: 발등 아치를 따라 로프트
+    // [z(발끝 +), 반폭 hw, 높이 h]
     const secs = [
-      [-0.082, 0.038, 0.062], [-0.066, 0.044, 0.086], [-0.030, 0.047, 0.090], [0.015, 0.049, 0.078],
-      [0.060, 0.049, 0.066], [0.105, 0.044, 0.056], [0.145, 0.033, 0.052], [0.172, 0.020, 0.058], [0.186, 0.009, 0.070],
+      [-0.098, 0.026, 0.056], [-0.090, 0.034, 0.072], [-0.070, 0.041, 0.080], [-0.045, 0.045, 0.081],
+      [-0.018, 0.047, 0.078], [0.010, 0.049, 0.073], [0.040, 0.051, 0.065], [0.072, 0.053, 0.057],
+      [0.100, 0.053, 0.051], [0.126, 0.051, 0.047], [0.148, 0.045, 0.044], [0.164, 0.035, 0.040],
+      [0.175, 0.022, 0.034], [0.181, 0.010, 0.024],
     ];
-    const N = 14;
-    const rows = secs.map(([z, hw, h]) => Array.from({ length: N }, (_, k) => {
-      const a = (k / N) * TAU;
-      const cx = Math.cos(a), sy = Math.sin(a);
-      const x = hw * Math.sign(cx) * Math.abs(cx) ** 0.8;
-      let y = 0.026 + h * 0.5 + (h * 0.5) * Math.sign(sy) * Math.abs(sy) ** 0.8;
-      y = Math.max(0.024, y);
-      return [x, y, z];
-    }));
-    tmp.grid(rows, (j, i, p) => {
-      let f = 0.9 + 0.1 * ss(0.02, 0.07, p[1]) - 0.14 * ss(0.10, 0.17, p[2]);
-      if (p[2] > 0.15) f *= 0.9;
-      return mulC(lerpC(C(0x8b7552), C(0xa8926a), 0.35 + 0.35 * f), clamp(f, 0.55, 1.05));
-    }, { ref: [0, 0.05, 0.05], uvFn: (j, i, p) => [p[2] / 0.035, p[0] / 0.035] });
-    // 발목 밴드(자락 밑에 숨는 부분)
-    tmp.tube([[0, 0.07, -0.045], [0, 0.13, -0.050]], [[0.042, 0.046], [0.044, 0.048]], mulC(C(0x4a4038), 0.9), { seg: 12, ref: [1, 0, 0], caps: false, vMeter: 0.04 });
-    // 발등 끈
-    tmp.tube([[-0.046, 0.060, 0.030], [0, 0.074, 0.038], [0.046, 0.060, 0.030]], [[0.008, 0.004]], mulC(C(0x5e4f3e), 0.9), { seg: 6, ref: [0, 1, 0], vMeter: 0.04 });
-    // 변환(발 회전 + 위치) — 정점 직접 변환
+    const N = 16, Y0 = 0.002;
+    const soleHOf = (h) => Math.min(0.026, 0.36 * h + 0.004);
+    const ringAt = ([z, hw, h]) => {
+      const sh = soleHOf(h);
+      return Array.from({ length: N }, (_, k) => {
+        const a = (k / N) * TAU;
+        const cx = Math.cos(a), sy = Math.sin(a);
+        let x = hw * Math.sign(cx) * Math.abs(cx) ** 0.72;
+        const y = Y0 + (h / 2) * (1 + Math.sign(sy) * Math.abs(sy) ** 0.62);
+        if (y < sh + 0.0015) x *= 1.05;   // 도톰한 창이 갑피보다 살짝 나와 누벼진 테처럼 보인다
+        return [x, y, z];
+      });
+    };
+    const rings = secs.map(ringAt);
+    const shoeCol = (j, i, p) => {
+      const h = secs[j] ? secs[j][2] : 0.06;
+      // 창(밑창): 바닥에서 ~18mm까지 짙은 회갈색, 그 위로는 천 갑피(크림/베이지)
+      const soleH = Math.min(0.026, 0.36 * h + 0.004);
+      const toeCap = p[2] > 0.166 && p[1] > 0.006;
+      if (p[1] < soleH && !toeCap) {
+        const edge = p[1] > soleH - 0.004 ? 1.12 : 1.0;   // 창 가장자리 밝은 박음선
+        return mulC(C(0x4b453d), 0.92 * edge);
+      }
+      if (p[1] < soleH + 0.0045 && !toeCap) return mulC(C(0x8f7c5d), 0.9); // 창과 갑피 사이 박음 띠
+      const topness = ss(0.02, 0.075, p[1]);
+      const toeDark = ss(0.10, 0.18, p[2]);
+      const f = 0.86 + 0.14 * topness - 0.10 * toeDark - 0.06 * ss(-0.07, -0.098, p[2]);
+      return mulC(lerpC(C(0xcbb790), C(0xdfd0ae), 0.45 + 0.4 * topness), clamp(f, 0.72, 1.04));
+    };
+    tmp.loft(rings, shoeCol, { caps: true, uvFn: (j, i) => [j * 0.35, i * 0.35] });
+    // 발등 이음선(가운데 솔기) — 갑피 윗면을 따라가는 가는 띠
+    const seamPts = [];
+    for (let k = 1; k <= 11; k++) {
+      const [z, hw, h] = secs[k];
+      seamPts.push([0, Y0 + h + 0.0002, z]);
+    }
+    tmp.tube(seamPts, 0.0036, mulC(C(0xb7a27c), 0.95), { seg: 5, ref: [1, 0, 0], vMeter: 0.04 });
+    // 발목 깃(신발 입구): 바지 자락을 감싸는 도톰한 크림색 테
+    const collarRing = Array.from({ length: 14 }, (_, k) => {
+      const a = (k / 14) * TAU;
+      return [0.055 * Math.cos(a), 0, -0.032 + 0.056 * Math.sin(a)];
+    });
+    tmp.tube(collarRing.map(([x, , z]) => [x, 0.078, z]), 0.0072, mulC(C(0xbba77f), 0.96), { seg: 6, ref: [0, 1, 0], vMeter: 0.03 });
+    // 변환(발 회전 + 위치)
     for (let i = 0; i < tmp.pos.length; i += 3) {
       const q = T([tmp.pos[i], tmp.pos[i + 1], tmp.pos[i + 2]]);
       tmp.pos[i] = q[0]; tmp.pos[i + 1] = q[1]; tmp.pos[i + 2] = q[2];
@@ -957,7 +1092,9 @@ function buildKasaya() {
       const th = mix(th0, th1, u);
       const yb = yBotFn(u);
       const y = mix(yTop, yb, t);
-      const fold = 0.020 + 0.009 * Math.sin(3.3 * th + 2.5 * t + foldPhase) * t + 0.004 * Math.sin(7 * th + foldPhase) * t;
+      // 치마 주름을 그대로 따라 흐르는 얇은 옷겹 — 가장자리(u=0/1)는 치마 속으로 스며들고 가운데만 8~12mm 들뜬다
+      const edge = Math.pow(Math.sin(Math.PI * u), 0.55);
+      const fold = (0.0006 + 0.0112 * edge) + (0.0030 * Math.sin(3.3 * th + 2.5 * t + foldPhase) * t + 0.0012 * Math.sin(7 * th + foldPhase) * t) * edge;
       return bodyPt(th, y, off + fold);
     };
     const rows = [];
@@ -978,18 +1115,18 @@ function buildKasaya() {
     });
     // 뒷면(안쪽)
     const rowsIn = [];
-    for (let j = 0; j <= NT; j++) rowsIn.push(Array.from({ length: NTH + 1 }, (_, i) => P(i / NTH, j / NT, -0.006)));
+    for (let j = 0; j <= NT; j++) rowsIn.push(Array.from({ length: NTH + 1 }, (_, i) => P(i / NTH, j / NT, -0.0045)));
     part.grid(rowsIn, mulC(CRIMSON, 0.45), { ref: [0, 0.8, 0] });
     // 테두리(금박)
-    const edge = (ptFn, n) => { const pts = [], nrm = []; for (let k = 0; k <= n; k++) { const p = ptFn(k / n); pts.push(add(p, mul(norm([p[0], 0, p[2]]), 0.0035))); nrm.push(norm([p[0], 0, p[2]])); } return { pts, nrm }; };
+    const edge = (ptFn, n) => { const pts = [], nrm = []; for (let k = 0; k <= n; k++) { const p = ptFn(k / n); pts.push(add(p, mul(norm([p[0], 0, p[2]]), 0.0012))); nrm.push(norm([p[0], 0, p[2]])); } return { pts, nrm }; };
     const trimP = new PartUV(name + "_trim");
     // 위/아래(
-    for (const [t, w] of [[0.015, 0.024], [0.985, 0.024]]) {
+    for (const [t, w] of [[0.015, 0.018], [0.985, 0.018]]) {
       const { pts, nrm } = edge((u) => P(u, t, 0.001), NTH);
       flatRibbon(trimP, pts, nrm, w, 0.006, (j, i) => mulC(GOLD_BROCADE, i === 1 ? 1.08 : 0.84), { ref: [0, 0.8, 0] });
     }
     // 좌/우 세로
-    for (const [u, w] of [[0.012, 0.024], [0.988, 0.024]]) {
+    for (const [u, w] of [[0.018, 0.017], [0.982, 0.017]]) {
       const { pts, nrm } = edge((t) => P(u, t, 0.001), NT);
       flatRibbon(trimP, pts, nrm, w, 0.006, (j, i) => mulC(GOLD_BROCADE, i === 1 ? 1.08 : 0.84), { ref: [0, 0.8, 0] });
     }
@@ -1015,22 +1152,39 @@ function buildKasaya() {
 //  소매 + 팔
 // ============================================================
 function sleeveRows(st) {
-  const { path, rx, rz, droop } = st;
-  const n = path.length, N = 18;
+  const { path: rawPath, rx: rawRx, rz: rawRz, droop: rawDroop } = st;
+  // 완만한 스플라인으로 다시 샘플링(팔꿈치 굽힘을 매끄럽게) + 평행이송 프레임(뒤틀림/리본 현상 제거)
+  const path = spline(rawPath, 2);
+  const n = path.length;
+  const samp = (arr, i) => {
+    const t = (i / Math.max(1, n - 1)) * (arr.length - 1);
+    const k = Math.min(arr.length - 2, Math.floor(t)), f = t - k;
+    return Array.isArray(arr[k]) ? [mix(arr[k][0], arr[k + 1][0], f), mix(arr[k][1], arr[k + 1][1], f)] : mix(arr[k], arr[k + 1], f);
+  };
+  const N = 16;
   const rings = [], centers = [], tangents = [];
+  let uPrev = null;
   for (let i = 0; i < n; i++) {
     const p = path[i];
     const t = norm(sub(path[Math.min(n - 1, i + 1)], path[Math.max(0, i - 1)]));
-    let u = cross(t, [0, 0, 1]);
-    if (Math.hypot(...u) < 0.06) u = cross(t, [1, 0, 0]);
-    u = norm(u);
+    let u;
+    if (!uPrev) {
+      u = cross(t, [0, 0, 1]);
+      if (Math.hypot(...u) < 0.05) u = cross(t, [1, 0, 0]);
+      u = norm(u);
+    } else {
+      u = norm(sub(uPrev, mul(t, dot(uPrev, t))));
+    }
+    uPrev = u;
     const v = cross(t, u);
+    const rxa = samp(rawRx, i), rza = samp(rawRz, i), dr = samp(rawDroop, i);
+    const [rxi, rzi] = Array.isArray(rxa) ? [rxa[0], rza[0]] : [rxa, rza];
     const ring = [];
     for (let k = 0; k < N; k++) {
       const a = (k / N) * TAU;
-      const q = add(p, add(mul(u, Math.cos(a) * rx[i]), mul(v, Math.sin(a) * rz[i])));
+      const q = add(p, add(mul(u, Math.cos(a) * rxi), mul(v, Math.sin(a) * rzi)));
       const dy = p[1] - q[1];
-      if (dy > 0) q[1] -= droop[i] * Math.pow(dy / Math.max(rx[i], rz[i]), 1.5); // 아래로 처지는 소매주머니
+      if (dy > 0) q[1] -= dr * Math.pow(dy / Math.max(rxi, rzi), 1.5); // 아래로 처지는 소매주머니
       ring.push(q);
     }
     rings.push(ring); centers.push(p); tangents.push(t);
@@ -1054,9 +1208,15 @@ function buildSleeve(st, colorBase) {
   outer.loft([
     scaled(last, cEnd, 1.0, -0.014), scaled(last, cEnd, 1.03, -0.004), scaled(last, cEnd, 1.035, 0.008), scaled(last, cEnd, 1.0, 0.015),
   ], (j, i) => mulC(lerpC(colorBase, OCHRE_D, 0.55), j === 2 ? 0.98 : 0.82), { ref: cEnd, uvFn: (j, i) => [i * 0.5, j * 0.5] });
-  inner.loft([
-    scaled(last, cEnd, 0.99, 0.011), scaled(last, cEnd, 0.92, -0.006), scaled(last, cEnd, 0.88, -0.045),
-  ], (j, i) => mulC(OCHRE_D, 0.55 - j * 0.10), { ref: add(cEnd, mul(tEnd, -0.3)), uvFn: (j, i) => [i * 0.5, j * 0.5] });
+  // 소매 안쪽: 소매가 끝나는 고리에서 소매 관을 따라 안으로 깊숙이 접어 넣은 어두운 안감(뚫려 보이지 않게 닫힘)
+  const KIDX = [16, 14, 12, 10, 8, 6, 4];
+  const KSCL = [0.985, 0.955, 0.88, 0.76, 0.58, 0.34, 0.10];
+  const innerRings = KIDX.map((ri, k) => {
+    const r = Math.min(ri, n - 1);
+    const sh = k === 0 ? 0.010 : 0;
+    return rings[r].map((p) => add(add(centers[r], mul(sub(p, centers[r]), KSCL[k])), mul(tEnd, sh)));
+  });
+  inner.loft(innerRings, (j) => mulC(OCHRE_D, clamp(0.78 - j * 0.050, 0.36, 0.9)), { ref: add(cEnd, mul(tEnd, -0.4)), flip: true, uvFn: (j, i) => [i * 0.5, j * 0.5], caps: "end" });
   return { outer, inner };
 }
 
@@ -1184,7 +1344,7 @@ function buildMala() {
     beads.blob(p, br, br, br, (j, i, q) => {
       const f = 0.78 + 0.30 * ss(-br, br, q[1] - gy) + 0.06 * Math.cos(q[0] * 900 + q[2] * 700);
       return mulC(C(0x6e4526), clamp(f, 0.5, 1.15));
-    }, { seg: 6, rings: 3 });
+    }, { seg: 6, rings: 2 });
   }
   // 염주줄
   const cord = new PartUV("mala_cord");
@@ -1284,43 +1444,40 @@ function buildStaff() {
   return { shaft, parts2, rings };
 }
 
-// ---------- 수염(흰 장염) — 머리 아래 턱에서 가슴 앞으로 흐르는 겹겹 잠금 ----------
+// ---------- 수염(흰 장염) — 턱 밑에서 시작해 가슴·가사 위를 따라 부드럽게 흐르는 겹겹 잠금 ----------
 function buildBeard() {
   const beard = new PartUV("beard");
-  const lockCol = (j, i, p) => {
-    const t = ss(0, 1, j / 24);
-    const f = mix(0.80, 0.98, t);
-    const side = 0.80 + 0.22 * (1 - Math.min(1, Math.abs(p[0]) / 0.085));
-    const strand = 0.90 + 0.10 * Math.cos(i * 1.7 + j * 0.9);
-    return mulC(lerpC(C(0xc9c1af), C(0xe6e0d2), t), clamp(f * side * strand, 0.52, 1.04));
-  };
   const locks = [
-    // 중심 긴 잠금 (S자 곡선)
-    { pts: [[0.000, 1.616, 0.070], [0.006, 1.582, 0.101], [0.010, 1.538, 0.133], [0.006, 1.478, 0.163], [0.002, 1.412, 0.181], [0.006, 1.348, 0.192], [0.010, 1.292, 0.198], [0.014, 1.240, 0.200]],
-      r: [[0.019, 0.011], [0.024, 0.014], [0.026, 0.015], [0.023, 0.013], [0.018, 0.010], [0.011, 0.007], [0.0055, 0.004], [0.0012, 0.0012]], seg: 9 },
-    // 중심 보조 잠금 (좌우 한 가닥씩)
-    { pts: [[0.013, 1.614, 0.067], [0.020, 1.578, 0.099], [0.023, 1.532, 0.133], [0.019, 1.474, 0.163], [0.016, 1.414, 0.179], [0.019, 1.356, 0.190], [0.022, 1.306, 0.195]],
-      r: [[0.012, 0.008], [0.016, 0.010], [0.017, 0.011], [0.015, 0.009], [0.011, 0.007], [0.006, 0.004], [0.0015, 0.0015]], seg: 8, mirror: true },
+    // 중심 긴 잠금: 턱 밑 뿌리에서 가슴 앞으로 완만한 S자
+    { pts: [[0.000, 1.604, 0.042], [0.004, 1.580, 0.072], [0.006, 1.548, 0.104], [0.004, 1.500, 0.134], [0.000, 1.445, 0.156], [0.004, 1.388, 0.170], [0.008, 1.330, 0.178], [0.010, 1.272, 0.182], [0.010, 1.225, 0.180]],
+      r: [[0.014, 0.007], [0.022, 0.011], [0.026, 0.013], [0.026, 0.013], [0.023, 0.012], [0.019, 0.010], [0.014, 0.008], [0.008, 0.005], [0.002, 0.0015]], seg: 9 },
+    // 중심 옆 잠금(좌우)
+    { pts: [[0.016, 1.603, 0.040], [0.022, 1.576, 0.072], [0.026, 1.542, 0.104], [0.028, 1.492, 0.134], [0.026, 1.436, 0.154], [0.024, 1.380, 0.164], [0.024, 1.330, 0.168], [0.024, 1.292, 0.166]],
+      r: [[0.010, 0.006], [0.016, 0.009], [0.018, 0.010], [0.017, 0.009], [0.014, 0.008], [0.011, 0.006], [0.007, 0.004], [0.002, 0.002]], seg: 8, mirror: true },
     // 옆 잠금 1
-    { pts: [[0.028, 1.620, 0.064], [0.037, 1.578, 0.096], [0.040, 1.520, 0.134], [0.037, 1.450, 0.164], [0.032, 1.386, 0.180], [0.029, 1.334, 0.187]],
-      r: [[0.014, 0.010], [0.018, 0.012], [0.018, 0.012], [0.015, 0.010], [0.009, 0.006], [0.0018, 0.0018]], seg: 8, mirror: true },
-    // 옆 잠금 2
-    { pts: [[0.044, 1.630, 0.048], [0.052, 1.585, 0.084], [0.055, 1.525, 0.122], [0.051, 1.465, 0.152], [0.046, 1.415, 0.168]],
-      r: [[0.011, 0.008], [0.014, 0.010], [0.014, 0.009], [0.010, 0.007], [0.0022, 0.002]], seg: 8, mirror: true },
-    // 관자 옆 가는 잠금
-    { pts: [[0.062, 1.690, 0.024], [0.068, 1.626, 0.060], [0.065, 1.566, 0.098], [0.059, 1.510, 0.130], [0.054, 1.464, 0.152]],
-      r: [[0.0055, 0.005], [0.009, 0.007], [0.010, 0.008], [0.008, 0.006], [0.002, 0.002]], seg: 7, mirror: true },
-    // 짧은 앞 잠금(턱 아래)
-    { pts: [[0.010, 1.606, 0.079], [0.016, 1.576, 0.107], [0.019, 1.534, 0.139], [0.021, 1.494, 0.160]],
-      r: [[0.008, 0.007], [0.011, 0.008], [0.010, 0.007], [0.002, 0.002]], seg: 7, mirror: true },
+    { pts: [[0.032, 1.607, 0.034], [0.042, 1.578, 0.066], [0.048, 1.540, 0.098], [0.049, 1.486, 0.128], [0.045, 1.430, 0.148], [0.040, 1.378, 0.156], [0.036, 1.335, 0.156]],
+      r: [[0.010, 0.007], [0.016, 0.010], [0.018, 0.011], [0.017, 0.010], [0.013, 0.008], [0.008, 0.005], [0.002, 0.002]], seg: 8, mirror: true },
+    // 턱각 옆 잠금 2 (귀 아래 턱선에서)
+    { pts: [[0.050, 1.612, 0.022], [0.058, 1.582, 0.050], [0.062, 1.545, 0.082], [0.059, 1.495, 0.114], [0.052, 1.446, 0.136], [0.046, 1.405, 0.142]],
+      r: [[0.009, 0.006], [0.013, 0.009], [0.014, 0.009], [0.013, 0.008], [0.009, 0.006], [0.002, 0.002]], seg: 8, mirror: true },
+    // 턱 밑 짧은 앞 잠금
+    { pts: [[0.006, 1.602, 0.046], [0.012, 1.578, 0.076], [0.016, 1.544, 0.106], [0.018, 1.506, 0.128]],
+      r: [[0.007, 0.005], [0.010, 0.007], [0.009, 0.006], [0.002, 0.002]], seg: 7, mirror: true },
     // 가슴 위 가는 끝 잠금
-    { pts: [[0.030, 1.600, 0.082], [0.036, 1.545, 0.122], [0.034, 1.475, 0.158], [0.030, 1.410, 0.176]],
-      r: [[0.006, 0.005], [0.009, 0.006], [0.008, 0.005], [0.0015, 0.0015]], seg: 7, mirror: true },
+    { pts: [[0.030, 1.600, 0.046], [0.036, 1.564, 0.082], [0.038, 1.508, 0.118], [0.034, 1.446, 0.144], [0.030, 1.396, 0.154]],
+      r: [[0.006, 0.005], [0.009, 0.006], [0.009, 0.006], [0.007, 0.004], [0.0015, 0.0015]], seg: 7, mirror: true },
   ];
   for (const L of locks) {
     const sides = L.mirror ? [1, -1] : [1];
     for (const s of sides) {
       const path = spline(L.pts.map(([x, y, z]) => [s * x, y, z]), 3);
+      const lockCol = (j, i, p) => {
+        const t = ss(0, 1, j / (path.length - 1));
+        const f = mix(0.78, 0.99, t);
+        const side = 0.80 + 0.22 * (1 - Math.min(1, Math.abs(p[0]) / 0.085));
+        const strand = 0.90 + 0.10 * Math.cos(i * 1.7 + j * 0.9);
+        return mulC(lerpC(C(0xcdc5b3), C(0xe8e2d4), t), clamp(f * side * strand, 0.52, 1.04));
+      };
       beard.tube(path, L.r, lockCol, { seg: Math.max(6, L.seg - 1), ref: [1, 0, 0], vMeter: 0.04, uRep: 2 });
     }
   }
@@ -1358,16 +1515,16 @@ function buildAll() {
 
   // --- 소매/팔 ---
   const armR = {
-    path: [[0.146, 1.450, 0.000], [0.196, 1.420, 0.004], [0.238, 1.335, 0.012], [0.257, 1.230, 0.026], [0.262, 1.140, 0.046], [0.284, 1.168, 0.110], [0.318, 1.200, 0.172], [0.344, 1.222, 0.200]],
-    rx: [0.056, 0.065, 0.067, 0.065, 0.067, 0.075, 0.083, 0.087],
-    rz: [0.068, 0.075, 0.077, 0.077, 0.081, 0.089, 0.095, 0.099],
-    droop: [0.0, 0.004, 0.008, 0.012, 0.022, 0.040, 0.058, 0.070],
+    path: [[0.146, 1.450, 0.000], [0.205, 1.428, 0.004], [0.248, 1.368, 0.012], [0.267, 1.292, 0.024], [0.271, 1.212, 0.045], [0.282, 1.162, 0.084], [0.304, 1.176, 0.134], [0.329, 1.206, 0.182], [0.344, 1.225, 0.214]],
+    rx: [0.056, 0.064, 0.067, 0.066, 0.064, 0.066, 0.072, 0.078, 0.082],
+    rz: [0.068, 0.075, 0.077, 0.077, 0.078, 0.082, 0.088, 0.094, 0.097],
+    droop: [0.0, 0.004, 0.008, 0.012, 0.018, 0.030, 0.044, 0.056, 0.062],
   };
   const armL = {
-    path: [[-0.146, 1.450, 0.000], [-0.196, 1.420, 0.004], [-0.238, 1.335, 0.012], [-0.257, 1.230, 0.026], [-0.250, 1.140, 0.040], [-0.232, 1.130, 0.066], [-0.206, 1.126, 0.092], [-0.162, 1.122, 0.128], [-0.118, 1.120, 0.150]],
-    rx: [0.056, 0.065, 0.067, 0.065, 0.066, 0.070, 0.077, 0.083, 0.085],
-    rz: [0.068, 0.075, 0.077, 0.077, 0.080, 0.086, 0.093, 0.099, 0.103],
-    droop: [0.0, 0.004, 0.008, 0.014, 0.028, 0.040, 0.058, 0.080, 0.094],
+    path: [[-0.146, 1.450, 0.000], [-0.205, 1.428, 0.004], [-0.248, 1.368, 0.012], [-0.267, 1.292, 0.024], [-0.264, 1.212, 0.040], [-0.243, 1.156, 0.070], [-0.208, 1.141, 0.105], [-0.165, 1.140, 0.140], [-0.132, 1.148, 0.165]],
+    rx: [0.056, 0.064, 0.067, 0.066, 0.064, 0.066, 0.072, 0.078, 0.080],
+    rz: [0.068, 0.075, 0.077, 0.077, 0.078, 0.082, 0.088, 0.094, 0.097],
+    droop: [0.0, 0.004, 0.008, 0.014, 0.024, 0.034, 0.046, 0.060, 0.068],
   };
   const sleeveR = buildSleeve(armR, OCHRE);
   const sleeveL = buildSleeve(armL, OCHRE);
@@ -1429,7 +1586,7 @@ function buildAll() {
         { part: W.brows, material: "hair_white" },
         { part: W.stache, material: "hair_white" },
       ], [
-        nodeDef("beard", [0, 1.615, 0.068], [{ part: beard, material: "hair_white" }], []),
+        nodeDef("beard", [0, 1.600, 0.036], [{ part: beard, material: "hair_white" }], []),
       ]),
       nodeDef("arm_l", [-0.195, 1.44, 0.0], [
         { part: sleeveL.outer, material: "linen" },
@@ -1453,6 +1610,7 @@ function buildAll() {
     nodeDef("skirt", WAIST, [
       { part: sk.skirt, material: "linen" },
       { part: sk.seam, material: "linen" },
+      { part: sk.liner, material: "linen" },
       { part: legsShoes.legs, material: "linen" },
       { part: legsShoes.shoes, material: "linen" },
     ], []),

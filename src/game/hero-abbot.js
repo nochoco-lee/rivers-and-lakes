@@ -9,11 +9,12 @@ const mix = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------- 얼굴 UV 좌표계 (tools/models/hero-abbot.mjs HEAD_PROF 와 동일) ----------
-const FACE_Y0 = -0.148, FACE_Y1 = 0.1275;
+const FACE_Y0 = -0.148, FACE_Y1 = 0.1205;
+const FACE_WX = 1.21;   // 모델의 두개골 가로 확장 계수(HEAD_WX)와 반드시 같게 유지
 const FACE_PROF = [
-  [-0.148, 0.027], [-0.132, 0.046], [-0.112, 0.060], [-0.090, 0.069], [-0.066, 0.0755],
-  [-0.040, 0.0785], [-0.012, 0.0798], [0.014, 0.0802], [0.042, 0.0788], [0.068, 0.0762],
-  [0.090, 0.0698], [0.108, 0.0578], [0.121, 0.0372], [0.1275, 0.0120],
+  [-0.148, 0.026], [-0.132, 0.042], [-0.112, 0.055], [-0.090, 0.064], [-0.066, 0.0715],
+  [-0.040, 0.0762], [-0.012, 0.0788], [0.014, 0.0800], [0.042, 0.0788], [0.068, 0.0762],
+  [0.088, 0.0698], [0.102, 0.0578], [0.113, 0.0372], [0.1205, 0.0120],
 ];
 function rxAt(yl) {
   if (yl <= FACE_PROF[0][0]) return FACE_PROF[0][1];
@@ -26,8 +27,8 @@ function rxAt(yl) {
   return FACE_PROF[FACE_PROF.length - 1][1];
 }
 function faceUV(x, yl) {
-  const rx = rxAt(yl);
-  const st = Math.pow(Math.min(1, Math.abs(x) / rx), 1 / 0.9);
+  const rx = rxAt(yl) * FACE_WX;
+  const st = Math.pow(Math.min(1, Math.abs(x) / rx), 1 / 0.98);
   const th = Math.sign(x) * Math.asin(st);
   return [0.5 + th / TAU, (yl - FACE_Y0) / (FACE_Y1 - FACE_Y0)];
 }
@@ -181,8 +182,8 @@ function makeFaceCanvas() {
   stroke(mouth, 2.4, "68,34,30", 0.82);                     // 입술 사이 선
   stroke(lipU.map(([x, y]) => [x, y + 0.0008]), 1.4, "104,56,48", 0.42);
 
-  // 계패 6점 (정수리 앞쪽)
-  for (const yl of [0.1005, 0.1120]) {
+  // 계패 6점 (정수리 앞쪽) — 지오메트리 상흔 위치(0.0965 / 0.1075)와 일치
+  for (const yl of [0.0965, 0.1075]) {
     for (const th of [-0.46, 0, 0.46]) {
       const px = (0.5 + th / TAU) * S, py = (1 - (yl - FACE_Y0) / (FACE_Y1 - FACE_Y0)) * S;
       let gr = ctx.createRadialGradient(px, py, 0, px, py, 11);
@@ -439,18 +440,18 @@ function makeIrisCanvas() {
   ctx.fillStyle = "#0a0605"; ctx.fillRect(0, 0, S, S);
   const C = S / 2;
   let g = ctx.createRadialGradient(C, C, 0, C, C, S * 0.5);
-  g.addColorStop(0.00, "#040302");
-  g.addColorStop(0.25, "#050302");
-  g.addColorStop(0.29, "#543522");
-  g.addColorStop(0.58, "#442b18");
-  g.addColorStop(0.84, "#29190d");
-  g.addColorStop(0.95, "#0d0705");
-  g.addColorStop(1.00, "#070403");
+  g.addColorStop(0.00, "#050302");
+  g.addColorStop(0.24, "#070403");
+  g.addColorStop(0.30, "#6b4a30");
+  g.addColorStop(0.58, "#5a3a22");
+  g.addColorStop(0.84, "#3a2616");
+  g.addColorStop(0.95, "#140b07");
+  g.addColorStop(1.00, "#0a0605");
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C, C, S * 0.5, 0, TAU); ctx.fill();
   const rnd = mulberry(3);
   for (let i = 0; i < 70; i++) {
     const a = rnd() * TAU, r0 = S * 0.15, r1 = S * (0.32 + rnd() * 0.15);
-    ctx.strokeStyle = rnd() > 0.5 ? `rgba(136,94,52,${0.16 + rnd() * 0.20})` : `rgba(14,8,4,${0.20 + rnd() * 0.26})`;
+    ctx.strokeStyle = rnd() > 0.5 ? `rgba(168,120,72,${0.16 + rnd() * 0.22})` : `rgba(18,10,6,${0.20 + rnd() * 0.26})`;
     ctx.lineWidth = 1 + rnd() * 1.6;
     ctx.beginPath(); ctx.moveTo(C + Math.cos(a) * r0, C + Math.sin(a) * r0); ctx.lineTo(C + Math.cos(a) * r1, C + Math.sin(a) * r1); ctx.stroke();
   }
@@ -489,9 +490,9 @@ function resources() {
   const mats = {
     face: std({ map: faceMap, roughnessMap: faceRough, roughness: 1.0, metalness: 0.0, vertexColors: true }),
     skin: std({ map: skinMap, roughness: 0.64, metalness: 0.0, vertexColors: true }),
-    eye_white: std({ color: 0xd9cbb8, roughness: 0.16, metalness: 0.0 }),
+    eye_white: std({ color: 0xffffff, roughness: 0.14, metalness: 0.0, vertexColors: true }),
     iris: std({ map: irisMap, roughness: 0.06, metalness: 0.0, emissive: 0x0a0503, emissiveIntensity: 0.3 }),
-    glint: new THREE.MeshBasicMaterial({ color: 0xfffaf2, toneMapped: false }),
+    glint: new THREE.MeshBasicMaterial({ color: 0xfff2dc, toneMapped: false }),
     lash: std({ color: 0x241610, roughness: 0.7, metalness: 0 }),
     hair_white: std({ map: hairMap, roughness: 0.80, metalness: 0.0, vertexColors: true }),
     linen: std({ map: linenMap, bumpMap: linenBump, bumpScale: 0.008, roughness: 0.89, metalness: 0.0, vertexColors: true }),
