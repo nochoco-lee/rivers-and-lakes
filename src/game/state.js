@@ -10,6 +10,7 @@ export const M = {
   chunkGroup: null, // 현재 거점 청크 (한 번에 하나만 렌더링, 이동 시 dispose)
   innkeeper: undefined, merchant: undefined, hero: undefined,
   bandit: undefined, brother: undefined, innRoof: [], denRoof: [],
+  buildingSigns: [], // 실내 진입 시 숨기는 외부 간판·등롱 그룹 {minX..maxZ, topY, group}
   compassLastAt: -1e9, mapDragMoved: false, lastTitle: null, // S 정의 후 초기화
 };
 export const S = {
@@ -35,6 +36,8 @@ export const S = {
   questCooldowns: {}, // "templateId@hubId" -> 다시 제안 가능한 gameMin
   questSeed: 20261227, // 퀘스트 가용성 결정적 시드 (시점 구간마다 목록이 바뀐다)
   openBuildings: [],  // 현재 거점의 열린 건물 {sign,facility,minX..maxZ,roofMeshes,group}
+  doorZones: [],      // NPC 문틈 통과 구역 (열린 건물 문 구멍 월드 AABB, wall-clearance.js)
+  closedHalls: [],    // 닫힌 건물 통짜 충돌체 AABB {minX..maxZ} (NPC 벽 여유 판정)
   collectibles: [],   // 퀘스트 수집물 소품 {tag,label,x,z,group,taken}
   lodGroups: [],      // 거리 LOD 대상 그룹 {group,x,z} (큰 도시 성능, hub-chunk)
   currentZone: null,  // 플레이어가 속한 구역 (HUD 표시)

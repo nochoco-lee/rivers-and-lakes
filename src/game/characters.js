@@ -7,6 +7,7 @@ import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612300900";
 import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612300900";
 import { addCollider } from "./physics.js?v=202612300900";
 import { Part } from "./geom.js?v=202612300900";
+import { createHeroAbbot } from "./hero-abbot.js?v=202612300900";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -285,7 +286,21 @@ export const horseMesh = (() => {
 })();
 
 export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
-  const m = makePerson(color, color, M.chunkGroup, styleForNpc(name, role), id + name);
+  let m;
+  if (id === "shaolin_abbot") {
+    // 방장 스님은 전용 히어로 모델(고해상도 조각 + PBR 재질 + 호흡 애니메이션)을 쓴다.
+    // 에셋 로드에 실패하면 같은 자리에 기존 소림 승려 모델로 안전 폴백한다.
+    m = createHeroAbbot(M.chunkGroup, {
+      onFail: (person, g) => {
+        const fb = makePerson(color, color, g, "monk", id + name);
+        delete person.heroAnimate; person.heroState = null;
+        const heroGroup = person.group;
+        Object.assign(person, fb, { group: heroGroup, isHero: false, hero: false });
+      },
+    });
+  } else {
+    m = makePerson(color, color, M.chunkGroup, styleForNpc(name, role), id + name);
+  }
   m.group.position.set(x, y, z);
   const lb = label(name); lb.position.y = 2.45; m.group.add(lb); m.label = lb; // 거리 LOD용
   const maxHp = role === "martial" ? 80 : role === "sapa" ? 70 : role === "beggar" ? 50 : 55;
@@ -518,6 +533,7 @@ function applyFlinch(person, t) {
 
 /** opts.hit = 피격 진행도(0~1). opts.idle = 가만히 있을 때 대기 동작(NPC용). opts.attack = 공격 진행도(0~1). 연속 공격은 두 가지 베기를 번갈아 쓴다 */
 export function animatePerson(person, dt, opts = {}) {
+  if (person.heroAnimate) { person.heroAnimate(dt, opts); return; } // 방장 스님: 전용 미세 호흡 애니메이션
   const result = poseBody(person, dt, opts);
   const a = person.anim;
   if (opts.idle) applyIdle(person, dt, !!a && a.blend < 0.05 && a.speed < 0.25 &&

@@ -51,8 +51,12 @@
   "table": {
    "path": "models/table.gltf",
    "version": 3
+  },
+  "hero_abbot": {
+   "path": "models/hero_abbot.gltf",
+   "version": 5
   }
  },
  "schemaVersion": 1,
- "version": 8
+ "version": 10
 }

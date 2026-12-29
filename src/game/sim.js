@@ -11,6 +11,7 @@ import { spreadRumors, updateTraces } from "./systems.js?v=202612300900";
 import { camYaw, input, joy, keys } from "./input.js?v=202612300900";
 import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612300900";
 import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612300900";
+import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612300900";
 import { updateQuestReach } from "./quests.js?v=202612300900";
 import { updateSectAlert } from "./hostility.js?v=202612300900";
 import { alightRide, updateRoadEvents } from "./road-events.js?v=202612300900";
@@ -362,6 +363,14 @@ export function step(dt) {
             }
           }
           dest = wr === 0 ? null : n.target;
+          // 실내 배회(중앙 = 앵커/집)면 배회 목표를 벽 안쪽 1m 상자로 제한한다 (벽 뚫림 방지 [#732])
+          if (n.target) {
+            const hb = openBuildingAt(S.openBuildings, center.x, center.z, n.pos.y);
+            if (hb) {
+              const cl = clampToBuildingInterior(hb, n.target.x, n.target.z);
+              n.target.x = cl.x; n.target.z = cl.z;
+            }
+          }
           speed = Math.min(n.speed || 0.8, 1.0); // 배회는 천천히
         }
       }
@@ -374,7 +383,7 @@ export function step(dt) {
           d.normalize();
           const adj = adjustMoveForSlope(n.pos, d.x * speed * npcDt, d.z * speed * npcDt);
           n.pos.x += adj.dx; n.pos.z += adj.dz;
-          resolveColliders(n.pos, 0.42, n.pos.y);
+          resolveColliders(n.pos, npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), n.pos.y);
           n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
         }
         n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
@@ -388,6 +397,10 @@ export function step(dt) {
           n.pos.x += d.x / len * stepLen;
           n.pos.z += d.z / len * stepLen;
           n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
+          // 멀리서 직선으로 오는 동안 열린 건물 벽을 지나칠 수 있다 → 보일 수 있는 거리(105m)
+          // 부터는 매번 충돌을 풀어 카메라 앞에 벽 속에서 나타나지 않게 한다 ([#732])
+          if (distP <= 105) resolveColliders(n.pos,
+            npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), n.pos.y);
           n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
         }
         n.path = null;
@@ -489,7 +502,7 @@ export function step(dt) {
       const adj = adjustMoveForSlope(n.pos, d.x * fleeSpeed * dt,
         d.z * fleeSpeed * dt);
       n.pos.x += adj.dx; n.pos.z += adj.dz;
-      resolveColliders(n.pos, 0.42, 0);
+      resolveColliders(n.pos, npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), 0);
       n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
     }
     n.mesh.group.position.copy(n.pos);
@@ -580,6 +593,7 @@ export function step(dt) {
             const stepM = Math.min(d - 1.8, (a.speed || 2.8) * 1.65 * dt);
             a.pos.x += (dx / d) * stepM;
             a.pos.z += (dz / d) * stepM;
+            resolveColliders(a.pos, npcCollideRadius(S.doorZones, a.pos.x, a.pos.z), a.pos.y); // 벽 뚫고 들어가지 않게
             if (a.mesh) { a.mesh.position.x = a.pos.x; a.mesh.position.z = a.pos.z; }
           } else {
             a._helpAtkCd = (a._helpAtkCd || 0) - dt;

@@ -2,6 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { S } from "./state.js?v=202612300900";
 import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, resolveColliders, slopeSpeedFactor, terrainAt } from "./physics.js?v=202612300900";
+import { npcCollideRadius } from "./wall-clearance.js?v=202612300900";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
 
@@ -298,7 +299,8 @@ export function moveNpcToward(n, tx, tz, speed, dt, opts = {}) {
     const adj = adjustMoveForSlope(n.pos, mx / len * spd * dt, mz / len * spd * dt,
       n.jumpT > 0);
     n.pos.x += adj.dx; n.pos.z += adj.dz;
-    resolveColliders(n.pos, NAV_AGENT_RADIUS, n.pos.y + (n.jumpT > 0 ? 1.2 : 0));
+    // NPC 벽 여유 반경 0.68m (문틈에서는 0.42m) — 치맛자락·검·갓이 벽면을 넘지 않는다
+    resolveColliders(n.pos, npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), n.pos.y + (n.jumpT > 0 ? 1.2 : 0));
     n.mesh.group.rotation.y = Math.atan2(mx, mz);
   }
   const gy = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);

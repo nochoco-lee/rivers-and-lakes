@@ -11,6 +11,11 @@
 // 사용: node tools/gen-sects.mjs && node tools/embed-hub-layouts.mjs
 // 주의(2026-12-29 Phase 3): 소림사는 최종 미터 좌표의 전면 재설계판을 tools/gen-shaolin.py 가
 // 따로 만든다. 이 스크립트를 다시 돌린 뒤에는 python3 tools/gen-shaolin.py 를 이어서 실행할 것.
+// 주의(2026-12-29 Phase 3-2): 나머지 정파 7곳(huashan·wudang·emei·kunlun·kongtong·qingcheng·diancang)
+// 도 최종 미터 좌표의 전면 재설계판을 tools/gen-orthodox-sects.py 가 따로 만든다.
+// 이 스크립트를 다시 돌리면 그 7곳이 옛 좌표가 되므로, 뒤이어
+// python3 tools/gen-shaolin.py && python3 tools/gen-orthodox-sects.py && node tools/embed-hub-layouts.mjs
+// 를 실행할 것.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const fileUrl = new URL("../data/hub-layouts.json", import.meta.url);

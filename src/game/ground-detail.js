@@ -1,0 +1,49 @@
+// ground-detail.js — 바닥 디테일 산포 지점 계산 (순수 함수 · THREE 없음 → 노드 테스트 가능)
+// hub-layout.js 의 scatterGroundDetail 이 이 목록을 받아 InstancedMesh로 그린다.
+//   · tufts   : 길 가장자리 풀 포기 [x, z, y]
+//   · leaves  : 길 위 낙엽 [x, z, y]
+//   · puddles : 길 위 물웅덩이 [x, z, y]
+// 2026-12-29 [#836]: 고가 도로(y>0.1)의 가장자리 풀 포기는 길 높이 그대로 놓이므로,
+// 길이 테라스 밖으로 삐져나오면 절벽 허공에 뜬다. 고가 길의 풀은 그 높이를 받쳐 주는
+// 테라스(윗면 h+0.14) 위에 드는 것만 남긴다. 낙엽·물웅덩이는 길 위에만 놓으므로 그대로 둔다.
+const TERRACE_TOP_TOL = 0.35;
+
+export function elevatedCloseTuft(tuft, terraces) {
+  const [x, z, y] = tuft;
+  if ((y || 0) <= 0.1) return true; // 평지 길의 풀은 지면(0) 위에 서므로 그대로 둔다
+  return terraces.some((t) => Math.abs((t.h || 0) + 0.14 - y) <= TERRACE_TOP_TOL &&
+    Math.abs(x - t.x) <= (t.w || 0) / 2 && Math.abs(z - t.z) <= (t.d || 0) / 2);
+}
+
+export function roadDetailPoints(layout) {
+  let seed = 1234567;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const tufts = [], leaves = [], puddles = [];
+  for (const road of layout.roads || []) {
+    const alongX = road.w >= road.d;
+    const len = alongX ? road.w : road.d, wid = alongX ? road.d : road.w;
+    const n = Math.min(90, Math.floor(len / 2.2));
+    for (let i = 0; i < n; i++) {
+      const t = (rnd() - 0.5) * len, side = rnd() < 0.5 ? -1 : 1;
+      const edge = side * (wid / 2 + 0.25 + rnd() * 0.9);
+      tufts.push(alongX ? [road.x + t, road.z + edge, road.y || 0]
+        : [road.x + edge, road.z + t, road.y || 0]);
+      if (rnd() < 0.55) { // 길 위 낙엽
+        const lt = (rnd() - 0.5) * len, lo = (rnd() - 0.5) * wid * 0.85;
+        leaves.push(alongX ? [road.x + lt, road.z + lo, road.y || 0]
+          : [road.x + lo, road.z + lt, road.y || 0]);
+      }
+      if (rnd() < 0.05) { // 물웅덩이 (드물게)
+        const pt = (rnd() - 0.5) * len, po = (rnd() - 0.5) * wid * 0.6;
+        puddles.push(alongX ? [road.x + pt, road.z + po, road.y || 0]
+          : [road.x + po, road.z + pt, road.y || 0]);
+      }
+    }
+  }
+  // 교차로에서는 다른 길 위로 올라온 포기를 걷어낸다
+  const onRoad = ([x, z]) => (layout.roads || []).some((r) =>
+    Math.abs(x - r.x) < r.w / 2 + 0.1 && Math.abs(z - r.z) < r.d / 2 + 0.1);
+  const terraces = (layout.elements || []).filter((e) => e.kind === "terrace");
+  const verge = tufts.filter((p) => !onRoad(p) && elevatedCloseTuft(p, terraces));
+  return { tufts: verge, leaves, puddles };
+}

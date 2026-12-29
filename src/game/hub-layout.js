@@ -5,8 +5,9 @@ import { M, S } from "./state.js?v=202612300900";
 import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612300900";
 import { waterMat, scaleWaterUV } from "./water.js?v=202612300900";
 import { mountainPeak } from "./landforms.js?v=202612300900";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612300900";
 import { AssetManager } from "./assets.js?v=202612300900";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612300900";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612300900";
 import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612300900";
 import { buildInnVillage } from "./hub.js?v=202612300900";
 import { assignSchedules } from "./schedule.js?v=202612300900";
@@ -17,6 +18,7 @@ import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } 
 import { batchStaticGroups } from "./static-batch.js?v=202612300900";
 import { windMat } from "./wind.js?v=202612300900";
 import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612300900";
+import { roadDetailPoints } from "./ground-detail.js?v=202612300900";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -48,7 +50,7 @@ export function roadSurfaceLayers(roads = []) {
   });
   return layers;
 }
-export function buildLayoutElement(el, loc) {
+export function buildLayoutElement(el, loc, layout = null) {
   const baseY = el.baseY || 0;
   switch (el.kind) {
     case "hall": {
@@ -98,11 +100,16 @@ export function buildLayoutElement(el, loc) {
       M.chunkGroup = saved;
       addRoofPlatforms(el.x, el.z, w, d, baseY, h, false,
         { minX: el.x - w / 2, maxX: el.x + w / 2, minZ: el.z - d / 2, maxZ: el.z + d / 2, wallTopY: baseY + h }); // 지붕 윗면 (실내 천장 착지 방지)
+      (S.doorZones ||= []).push({ minX: el.x - 1.2, maxX: el.x + 1.2,
+        minZ: el.z + d / 2 - 0.52, maxZ: el.z + d / 2 + 0.22 }); // NPC 문틈 통과 구역 (앞벽 문 구멍 2.4m)
       if (el.sign) {
         const sign = label(el.sign, "#ffd75e");
         sign.position.set(el.x, baseY + h - 0.1, el.z + d / 2 + 0.6);
         sign.scale.set(3.2, 0.8, 1); tagOccluder(sign, "never");
-        M.chunkGroup.add(sign);
+        const signG = new THREE.Group(); signG.userData.buildingSign = true;
+        signG.add(sign); M.chunkGroup.add(signG);
+        (M.buildingSigns ||= []).push({ minX: el.x - w / 2, maxX: el.x + w / 2,
+          minZ: el.z - d / 2, maxZ: el.z + d / 2, topY: baseY + 2.6, group: signG });
       }
       const holder = new THREE.Group(); holder.position.set(el.x, baseY, el.z);
       holder.userData.occluderGroup = true; M.chunkGroup.add(holder);
@@ -138,11 +145,16 @@ export function buildLayoutElement(el, loc) {
       for (const m of shellMeshes) tagOccluderMesh(m, "shell");
       addRoofPlatforms(el.x, el.z, w, d, baseY, h, false,
         { minX: el.x - w / 2, maxX: el.x + w / 2, minZ: el.z - d / 2, maxZ: el.z + d / 2, wallTopY: baseY + h });
+      (S.doorZones ||= []).push({ minX: el.x - w / 2 - 0.3, maxX: el.x - w / 2 + 0.25,
+        minZ: el.z - 0.8, maxZ: el.z + 0.8 }); // NPC 문틈 통과 구역 (서쪽 문 구멍 1.6m)
       if (el.sign) {
         const dsign = label(el.sign, "#ff9a8a");
         dsign.position.set(el.x - w / 2 - 0.4, baseY + h - 0.3, el.z);
         dsign.scale.set(3.0, 0.75, 1); tagOccluder(dsign, "never");
-        M.chunkGroup.add(dsign);
+        const signG = new THREE.Group(); signG.userData.buildingSign = true;
+        signG.add(dsign); M.chunkGroup.add(signG);
+        (M.buildingSigns ||= []).push({ minX: el.x - w / 2, maxX: el.x + w / 2,
+          minZ: el.z - d / 2, maxZ: el.z + d / 2, topY: baseY + 2.6, group: signG });
       }
       tagOccluderMesh(box(2.2, 0.9, 1.1, 0x4a6a4a, el.x, baseY + 0.45, el.z),
         "interior"); // 노름판은 실내 가구
@@ -350,6 +362,9 @@ export function buildLayoutElement(el, loc) {
         snow: !!el.snow, seed: el.x * 31 + el.z * 17, ridges: 2,
         skirtColor: el.skirtColor ?? null,
       }));
+      // 산 발자국을 덮는 원형 충돌체 [#867]. 건물·길·담장을 막지 않게 그 자리까지만 반경을 줄인다.
+      const radius = hubPeakColliderRadius(el, layout ? layout.elements : [el], layout ? (layout.roads || []) : []);
+      if (radius > 0.5) addCircleCollider(el.x, el.z, radius, baseY + s * 1.76);
       break;
     }
     case "signpost":
@@ -525,35 +540,12 @@ export function buildLayoutProp(prop) {
 }
 // 바닥 디테일 산포: 길 가장자리 풀 포기, 낙엽, 물웅덩이 반사.
 // 전부 InstancedMesh라 거점이 커도 드로우콜은 몇 개뿐이다.
+// 지점 계산은 ground-detail.js(순수 함수)가 맡는다 — 고가 길 가장자리 풀은
+// 받쳐 주는 테라스 안에 드는 것만 남겨 허공에 뜨지 않게 한다 ([#836]).
 export function scatterGroundDetail(layout) {
   let seed = 1234567;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const tufts = [], leaves = [], puddles = [];
-  for (const road of layout.roads || []) {
-    const alongX = road.w >= road.d;
-    const len = alongX ? road.w : road.d, wid = alongX ? road.d : road.w;
-    const n = Math.min(90, Math.floor(len / 2.2));
-    for (let i = 0; i < n; i++) {
-      const t = (rnd() - 0.5) * len, side = rnd() < 0.5 ? -1 : 1;
-      const edge = side * (wid / 2 + 0.25 + rnd() * 0.9);
-      tufts.push(alongX ? [road.x + t, road.z + edge, road.y || 0]
-        : [road.x + edge, road.z + t, road.y || 0]);
-      if (rnd() < 0.55) { // 길 위 낙엽
-        const lt = (rnd() - 0.5) * len, lo = (rnd() - 0.5) * wid * 0.85;
-        leaves.push(alongX ? [road.x + lt, road.z + lo, road.y || 0]
-          : [road.x + lo, road.z + lt, road.y || 0]);
-      }
-      if (rnd() < 0.05) { // 물웅덩이 (드물게)
-        const pt = (rnd() - 0.5) * len, po = (rnd() - 0.5) * wid * 0.6;
-        puddles.push(alongX ? [road.x + pt, road.z + po, road.y || 0]
-          : [road.x + po, road.z + pt, road.y || 0]);
-      }
-    }
-  }
-  // 교차로에서는 다른 길 위로 올라온 포기를 걷어낸다
-  const onRoad = ([x, z]) => (layout.roads || []).some((r) =>
-    Math.abs(x - r.x) < r.w / 2 + 0.1 && Math.abs(z - r.z) < r.d / 2 + 0.1);
-  const verge = tufts.filter((p) => !onRoad(p));
+  const { tufts: verge, leaves, puddles } = roadDetailPoints(layout);
   const dummy = new THREE.Object3D();
   const addInstanced = (geo, material, pts, place) => {
     if (!pts.length) return;
@@ -582,11 +574,11 @@ export function scatterGroundDetail(layout) {
     dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
     dummy.scale.set(1 + rnd() * 0.9, 0.62 + rnd() * 0.5, 1);
   });
-  return { tufts: tufts.length, leaves: leaves.length, puddles: puddles.length };
+  return { tufts: verge.length, leaves: leaves.length, puddles: puddles.length };
 }
 export function buildHubFromLayout(loc, layout) {
-  S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = [];
-  S.openBuildings = []; S.collectibles = []; S.closedHalls = [];
+  S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; M.buildingSigns = [];
+  S.openBuildings = []; S.collectibles = []; S.closedHalls = []; S.doorZones = [];
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
   const roadLayers = roadSurfaceLayers(layout.roads || []);
@@ -610,7 +602,7 @@ export function buildHubFromLayout(loc, layout) {
     }
   });
   scatterGroundDetail(layout);
-  for (const el of layout.elements) buildLayoutElement(el, loc);
+  for (const el of layout.elements) buildLayoutElement(el, loc, layout);
   for (const prop of layout.props || []) buildLayoutProp(prop);
   if (isCityDressLayout(layout)) buildCityDressing(layout, loc); // 도시 대로·빈 터 생활 장식 (2026-12-29 Phase 2)
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
@@ -768,7 +760,8 @@ function finalizeHubScene() {
   updateBuildingAO();
 }
 export function buildLocationScene(loc) {
-  S.openBuildings = []; S.collectibles = [];
+  S.openBuildings = []; S.collectibles = []; M.buildingSigns = [];
+  S.closedHalls = []; S.doorZones = [];
   clearStaticContactShadows();
   clearBuildingAO();
   const layout = hubLayoutOf(loc.id); // 데이터 기반 거점 (data/hub-layouts.json)
