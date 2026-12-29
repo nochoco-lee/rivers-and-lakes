@@ -9,7 +9,7 @@ import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=20
 import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612291300";
 import { $ } from "./dom.js?v=202612291300";
 import { toast, updateHud } from "./ui.js?v=202612291300";
-import { camPitch, camYaw, setCamPitch } from "./input.js?v=202612291300";
+import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612291300";
 import { step } from "./sim.js?v=202612291300";
 import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612291300";
 import { restoreWilderness } from "./wilderness.js?v=202612291300";
@@ -665,6 +665,7 @@ export function parseTestParams(search) {
   const y = num("y"); if (y !== null) out.y = y;
   const camDist = num("camdist"); if (camDist !== null) out.camDist = camDist;
   const camPitchDeg = num("campitch"); if (camPitchDeg !== null) out.camPitchDeg = camPitchDeg;
+  const camYawDeg = num("camyaw"); if (camYawDeg !== null) out.camYawDeg = camYawDeg;
   return out;
 }
 export function startTestEntry(params) {
@@ -687,6 +688,7 @@ export function startTestEntry(params) {
   }
   if (params.yawDeg !== null) S.player.yaw = params.yawDeg * Math.PI / 180;
   if (params.camPitchDeg != null) setCamPitch(params.camPitchDeg * Math.PI / 180);
+  if (params.camYawDeg != null) setCamYaw(params.camYawDeg * Math.PI / 180);
   if (params.camDist != null) S.testCamDist = params.camDist;
   if (params.gameMin !== null) S.gameMin = params.gameMin;
   if (params.weather) forceWeather(params.weather, 0.85, 100000);

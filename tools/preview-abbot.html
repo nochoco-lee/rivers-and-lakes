@@ -16,8 +16,6 @@
 </style>
 </head>
 <body>
-<div class="cell"><canvas id="c0"></canvas><div class="cap" id="cap0"></div></div>
-<div class="cell" id="cell1" style="display:none"><canvas id="c1"></canvas><div class="cap" id="cap1"></div></div>
 <script src="src/game/vendor/three.min.js"></script>
 <script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
 <script type="module">
@@ -56,6 +54,16 @@ try {
   const mod = await import(`${new URL("src/game/hero-abbot.js", document.baseURI).href}?t=${Date.now()}`);
   let template = null;
   let totalTris = 0;
+
+  // 각 뷰마다 자기 캔버스 셀을 만든다 (한 화면 그리드)
+  if (names.length === 1) document.body.classList.add("single");
+  else if (names.length === 2) document.body.classList.add("grid2x1");
+  for (let i = 0; i < names.length; i++) {
+    const cell = document.createElement("div"); cell.className = "cell";
+    const cv = document.createElement("canvas"); cv.id = "c" + i;
+    const cap = document.createElement("div"); cap.className = "cap"; cap.id = "cap" + i;
+    cell.appendChild(cv); cell.appendChild(cap); document.body.appendChild(cell);
+  }
 
   for (let i = 0; i < names.length; i++) {
     const cv = document.getElementById("c" + i);
@@ -142,10 +150,6 @@ try {
     render(dt = 0) { renderAll(dt); return true; },
   };
 
-  if (names.length === 1) document.body.classList.add("single");
-  else if (names.length === 2) document.body.classList.add("grid2x1");
-  else document.getElementById("cell1").style.display = "block";
-
   for (let i = 0; i < names.length; i++)
     document.getElementById("cap" + i).textContent = names[i] + " · " + Math.round(totalTris) + " tris · " + lightMode;
 
@@ -159,7 +163,8 @@ try {
   requestAnimationFrame(frame);
   document.body.dataset.ready = "1";
 } catch (err) {
-  document.getElementById("cap0").textContent = "ERR " + (err && (err.stack || err.message || err));
+  const el = document.getElementById("cap0") || document.body;
+  if (el.id === "cap0") el.textContent = "ERR " + (err && (err.stack || err.message || err));
   console.error(err);
 }
 </script>
