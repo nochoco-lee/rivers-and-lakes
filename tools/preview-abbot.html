@@ -15,8 +15,12 @@
 <canvas id="c"></canvas>
 <div id="hint"></div>
 <script src="src/game/vendor/three.min.js"></script>
-<script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
+<script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+addEventListener("error", (e) => { const h = document.getElementById("hint"); if (h) h.textContent = "ERR " + (e.message || e.error); });
+addEventListener("unhandledrejection", (e) => { const h = document.getElementById("hint"); if (h) h.textContent = "REJ " + (e.reason && (e.reason.stack || e.reason.message || e.reason)); });
+</script>
 <script type="module">
+try {
 // 절차 히어로 모델 프리뷰: ?view=full|quarter|side|back|face|face34|chest|staff|handl|top &light=studio|game &bg=dark|grey|day &spin=deg
 const q = new URLSearchParams(location.search);
 const viewName = q.get("view") || "full";
@@ -87,7 +91,8 @@ ringG.rotation.x = -Math.PI / 2; ringG.position.y = 0.002; scene.add(ringG);
 
 // ---------- 히어로 모델 ----------
 const hint = document.getElementById("hint");
-const mod = await import(`src/game/hero-abbot.js?t=${Date.now()}`);
+const heroModuleUrl = new URL("src/game/hero-abbot.js", document.baseURI).href;
+const mod = await import(`${heroModuleUrl}?t=${Date.now()}`);
 const hero = mod.createHeroAbbot(scene);
 const ok = await hero.heroReady;
 if (!ok) { hint.textContent = "load failed"; throw new Error("hero load failed"); }
@@ -128,6 +133,10 @@ function frame() {
 requestAnimationFrame(frame);
 hint.textContent = `hero_abbot · ${Math.round(tris)} tris · view=${viewName} · light=${lightMode}`;
 document.body.dataset.ready = "1";
+} catch (err) {
+  document.getElementById("hint").textContent = "ERR " + (err && (err.stack || err.message || err));
+  console.error(err);
+}
 </script>
 </body>
 </html>
