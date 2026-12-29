@@ -1,0 +1,137 @@
+// hero-materials.js — 주인공 재질: 직물·가죽·머리결·얼굴 텍스처, 작은 환경맵, 가장자리 빛.
+import { clamp } from "./geom.js?v=202612291430";
+import { canvasTexture, normalTexture, random } from "./hero-mesh.js?v=202612291430";
+import { faceTextures } from "./hero-face.js?v=202612291430";
+
+/** 재질별 기본색(sRGB)·거칠기·금속성. glTF 빌더와 런타임이 함께 쓴다 */
+export const PALETTE = {
+  skin: [0xc58c69, 0.6, 0], hand: [0xbd8460, 0.62, 0], eye: [0xf0ebe6, 0.16, 0], lash: [0x170e09, 0.7, 0], hair: [0x3a2b23, 0.42, 0],
+  robe: [0x2f5f93, 0.84, 0], robeDark: [0x1c2f52, 0.84, 0], inner: [0xeae5d9, 0.9, 0], sash: [0xa3302c, 0.66, 0], trousers: [0x2b2e3a, 0.84, 0],
+  trim: [0x3c4a6a, 0.5, 0.28], leather: [0x5a3b28, 0.55, 0], leatherDark: [0x2a1e18, 0.5, 0], gold: [0xd5ab4e, 0.28, 0.92],
+  steel: [0xd2dae4, 0.2, 0.95], lacquer: [0x17161c, 0.22, 0.25], jade: [0x4fbf90, 0.18, 0], wood: [0x7a4f2c, 0.6, 0], bamboo: [0xc9a86a, 0.75, 0],
+};
+/** 정점색은 1.0을 넘는 밝은 주름을 담으려고 이 값으로 나눠 저장한다 */
+export const SHADE_RANGE = 1.15;
+
+// ---------- 재질 ----------
+export function makeMaterials(renderer) {
+  const rnd = random(11);
+  const N = 128, noise = Float32Array.from({ length: N * N }, () => rnd());
+  const at = (x, y) => noise[(((y % N) + N) % N) * N + (((x % N) + N) % N)];
+  const weave = (x, y) => (((x >> 1) + (y >> 1)) % 2 ? 0.65 : 0.35) + (at(x, y) - 0.5) * 0.5;
+  const cloth = canvasTexture(N, N, (ctx) => {
+    const img = ctx.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const v = clamp(232 + (weave(x, y) - 0.5) * 34 + (at(x >> 3, y) - 0.5) * 18 + (at(x, y >> 3) - 0.5) * 18, 0, 255);
+      img.data.set([v, v, v, 255], (y * N + x) * 4);
+    }
+    ctx.putImageData(img, 0, 0);
+  }, { repeat: true });
+  const clothN = normalTexture(N, weave, 0.9);
+  const grain = (x, y) => at(x >> 1, y >> 1) * 0.6 + at(x >> 3, y >> 3) * 0.4;
+  const leather = canvasTexture(N, N, (ctx) => {
+    const img = ctx.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const v = clamp(200 + (grain(x, y) - 0.5) * 110, 0, 255);
+      img.data.set([v, v, v, 255], (y * N + x) * 4);
+    }
+    ctx.putImageData(img, 0, 0);
+  }, { repeat: true });
+  const leatherN = normalTexture(N, grain, 1.4);
+  // 구름무늬 금사 비단 (깃·단·띠)
+  const brocade = canvasTexture(256, 128, (ctx, W, H) => {
+    ctx.fillStyle = "#14233f"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#d9b45c"; ctx.lineCap = "round";
+    ctx.lineWidth = 7; for (const y of [8, H - 8]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.lineWidth = 2; for (const y of [19, H - 19]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.lineWidth = 4.5;
+    for (let k = 0; k < 4; k++) {
+      const x = k * 64 + 32, y = H / 2 + (k % 2 ? 9 : -9);
+      for (const [dx, dy, r, a0, a1] of [[-9, 0, 12, 0.6, 5.4], [9, -3, 10, 3.6, 8.6], [1, 9, 7, 0, 4.4]]) {
+        ctx.beginPath(); ctx.arc(x + dx, y + dy, r, a0, a1); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(x + 18, y + 6); ctx.quadraticCurveTo(x + 30, y + 18, x + 40, y + 2); ctx.stroke();
+    }
+  }, { repeat: true });
+  const strands = canvasTexture(256, 256, (ctx, W, H) => {
+    ctx.fillStyle = "#8a8a8a"; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 900; i++) {
+      const x = rnd() * W, v = 60 + rnd() * 195;
+      ctx.strokeStyle = `rgba(${v},${v},${v},0.55)`; ctx.lineWidth = 0.6 + rnd() * 1.6;
+      ctx.beginPath(); ctx.moveTo(x, -4);
+      ctx.bezierCurveTo(x + (rnd() - 0.5) * 8, H * 0.33, x + (rnd() - 0.5) * 8, H * 0.66, x + (rnd() - 0.5) * 4, H + 4);
+      ctx.stroke();
+    }
+    const gl = ctx.createLinearGradient(0, 0, 0, H); // 결을 가로지르는 윤기 띠
+    for (const [p, a] of [[0, 0], [0.26, 0], [0.34, 0.32], [0.42, 0], [0.7, 0], [0.76, 0.18], [0.82, 0], [1, 0]])
+      gl.addColorStop(p, `rgba(255,255,255,${a})`);
+    ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H);
+  }, { repeat: true });
+  const strandN = normalTexture(N, (x) => at(x, 0) * 0.7 + at(x >> 2, 3) * 0.3, 1.2);
+  const { face, eye } = faceTextures();
+
+  // 하늘·지면빛을 담은 작은 환경맵: 금속·가죽·머리카락이 입체로 읽힌다
+  let env = null;
+  try {
+    const sky = new THREE.Scene();
+    const geo = new THREE.SphereGeometry(10, 24, 16), col = [];
+    const top = new THREE.Color(0.55, 0.7, 1.0), mid = new THREE.Color(1.0, 0.86, 0.66), low = new THREE.Color(0.12, 0.09, 0.07);
+    for (let i = 0; i < geo.attributes.position.count; i++) {
+      const y = geo.attributes.position.getY(i) / 10;
+      const c = y > 0 ? mid.clone().lerp(top, Math.min(1, y * 2)) : mid.clone().lerp(low, Math.min(1, -y * 3));
+      col.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    sky.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.6, 4) }));
+    lamp.position.set(5, 6, 4); sky.add(lamp);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    env = pmrem.fromScene(sky, 0.04).texture;
+    pmrem.dispose();
+  } catch (e) { /* 환경맵 없이도 그린다 */ }
+
+  const rim = { value: 0.55 };
+  const all = [];
+  const std = (color, o = {}) => {
+    const { envAmount = 0.35, rimAmount = 1, gain = SHADE_RANGE, ...rest } = o;
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide, ...rest });
+    m.color.setHex(color).convertSRGBToLinear();
+    if (gain) m.color.multiplyScalar(gain);
+    if (env) { m.envMap = env; m.envMapIntensity = envAmount; }
+    m.onBeforeCompile = (shader) => { // 윤곽을 살리는 가장자리 빛
+      shader.uniforms.heroRim = rim;
+      shader.fragmentShader = "uniform float heroRim;\n" + shader.fragmentShader.replace("#include <output_fragment>",
+        `outgoingLight += vec3(0.55, 0.68, 0.95) * (diffuseColor.rgb + 0.06) * heroRim * ${rimAmount.toFixed(2)}
+          * pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);\n#include <output_fragment>`);
+    };
+    m.customProgramCacheKey = () => "hero" + rimAmount;
+    m.userData.sharedMat = true;
+    m.userData.envAmount = envAmount;
+    m.userData.glow = m.emissive.clone(); m.userData.glowAmount = m.emissiveIntensity;
+    all.push(m);
+    return m;
+  };
+  const fabric = (color, o) => std(color, { map: cloth, normalMap: clothN, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.84, ...o });
+  const skin = std(0xffffff, { map: face, roughness: 0.6, envAmount: 0.16, rimAmount: 0.5 });
+  skin.emissive.setRGB(1, 1, 1); skin.emissiveMap = face; skin.emissiveIntensity = 0.09; // 얼굴 그늘을 부드럽게
+  const hand = std(PALETTE.hand[0], { roughness: 0.62, envAmount: 0.16, rimAmount: 0.6 });
+  const materials = {
+    skin, hand,
+    eye: std(0xffffff, { map: eye, roughness: 0.16, envAmount: 0.3, rimAmount: 0 }),
+    lash: std(0x170e09, { roughness: 0.7, envAmount: 0, rimAmount: 0 }),
+    hair: std(0x3a2b23, { map: strands, normalMap: strandN, roughness: 0.42, envAmount: 0.5, rimAmount: 1.3 }),
+    robe: fabric(0x2f5f93), robeDark: fabric(0x1c2f52), inner: fabric(0xeae5d9, { roughness: 0.9 }),
+    sash: fabric(0xa3302c, { roughness: 0.66 }), trousers: fabric(0x2b2e3a),
+    trim: std(0xffffff, { map: brocade, roughness: 0.5, metalness: 0.28, envAmount: 0.6 }),
+    leather: std(0x5a3b28, { map: leather, normalMap: leatherN, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.55, envAmount: 0.45 }),
+    leatherDark: std(0x2a1e18, { map: leather, normalMap: leatherN, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.5, envAmount: 0.45 }),
+    gold: std(0xd5ab4e, { roughness: 0.28, metalness: 0.92, envAmount: 1.1 }),
+    steel: std(0xd2dae4, { roughness: 0.2, metalness: 0.95, envAmount: 1.2 }),
+    lacquer: std(0x17161c, { roughness: 0.22, metalness: 0.25, envAmount: 0.8 }),
+    jade: std(0x4fbf90, { roughness: 0.18, envAmount: 0.9 }),
+    wood: std(0x7a4f2c, { map: leather, roughness: 0.6 }),
+    bamboo: std(0xc9a86a, { map: strands, roughness: 0.75 }),
+  };
+  for (const m of all) { m.userData.glow = m.emissive.clone(); m.userData.glowAmount = m.emissiveIntensity; }
+  return { materials, all, rim };
+}

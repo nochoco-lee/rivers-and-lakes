@@ -5,8 +5,8 @@ import { canvasTexture, random } from "./hero-mesh.js?v=202612291430";
 const CHIN = 1.598, CROWN = 1.869, EYE_Y = 1.728, EYE_X = 0.031;
 // [y, 반폭, 앞 깊이, 뒤 깊이]
 const PROF = [
-  [1.598, 0.014, 0.05, -0.018], [1.607, 0.032, 0.071, 0.006], [1.621, 0.048, 0.08, 0.03],
-  [1.639, 0.061, 0.083, 0.052], [1.661, 0.069, 0.085, 0.072], [1.686, 0.0745, 0.087, 0.086],
+  [1.598, 0.018, 0.052, -0.018], [1.607, 0.039, 0.072, 0.006], [1.621, 0.056, 0.081, 0.03],
+  [1.639, 0.0675, 0.083, 0.052], [1.661, 0.0735, 0.085, 0.072], [1.686, 0.0765, 0.087, 0.086],
   [1.711, 0.078, 0.086, 0.096], [1.736, 0.0805, 0.087, 0.102], [1.766, 0.0815, 0.089, 0.105],
   [1.796, 0.0795, 0.086, 0.103], [1.826, 0.072, 0.076, 0.093], [1.849, 0.056, 0.058, 0.075],
   [1.862, 0.035, 0.035, 0.05], [1.869, 0.004, 0.004, 0.008],
@@ -52,7 +52,7 @@ const headUV = (a, y) => [0.5 + 0.5 * Math.sign(a) * (Math.abs(a) / Math.PI) ** 
 const planarUV = (p) => headUV(angleAt(p[0], p[1]), p[1]);
 
 // ---------- 텍스처 ----------
-const SKIN = "#d29b78";
+const SKIN = "#c58c69";
 function paintFace(ctx, W, H) {
   const P = (x, y) => { const [u, v] = headUV(angleAt(x, y), y); return [u * W, (1 - v) * H]; };
   ctx.fillStyle = SKIN; ctx.fillRect(0, 0, W, H);
@@ -80,6 +80,9 @@ function paintFace(ctx, W, H) {
     spot(s * 0.0072, 1.6735, 0.0036, 0.0024, "70,32,26", 0.8);     // 콧구멍
     spot(s * 0.0235, 1.6505, 0.004, 0.003, "130,62,54", 0.55);     // 입꼬리
     spot(s * 0.05, 1.645, 0.022, 0.022, "150,95,74", 0.16);        // 턱선
+    spot(s * 0.068, 1.675, 0.018, 0.036, "112,68,50", 0.24);       // 얼굴 옆면
+    spot(s * 0.049, 1.67, 0.019, 0.009, "136,86,66", 0.2);         // 광대 아래
+    spot(s * 0.062, 1.77, 0.018, 0.03, "120,76,58", 0.2);          // 관자놀이
   }
   spot(0, 1.6355, 0.014, 0.004, "130,74,56", 0.34);
   spot(0, 1.62, 0.016, 0.008, "255,222,200", 0.16);
@@ -88,9 +91,9 @@ function paintFace(ctx, W, H) {
   for (const s of [-1, 1]) {
     const line = spline([[0.0115, 1.7425], [0.024, 1.747], [0.038, 1.7522], [0.0535, 1.7545]], 24);
     line.forEach(([x, y], i) => {
-      const k = i / (line.length - 1), th = mix(0.0031, 0.0009, k);
+      const k = i / (line.length - 1), th = mix(0.0042, 0.0013, k);
       spot(s * x, y, 0.0042, th * 1.25, "44,24,16", 0.3);
-      for (let h = 0; h < 3; h++) {
+      for (let h = 0; h < 4; h++) {
         const ox = x + (rnd() - 0.5) * 0.002, oy = y + (rnd() - 0.5) * th * 1.7;
         const [ax, ay] = P(s * ox, oy), [bx, by] = P(s * (ox + 0.0055), oy + mix(0.0028, 0.0004, k));
         ctx.strokeStyle = `rgba(30,16,10,${0.5 + rnd() * 0.4})`; ctx.lineWidth = 1.4;
@@ -147,11 +150,11 @@ export function faceTextures() {
 }
 
 // ---------- 지오메트리 ----------
-const head = () => [["head", 1]];
-const EYE_HW = 0.0146;
+const head = () => [["Head", 1]];
+const EYE_HW = 0.0158;
 const eyeEdge = (t) => { // t: 눈 안쪽(0)→바깥(1)
   const arch = Math.sin(Math.PI * t), tilt = (t - 0.42) * 0.0032;
-  return [EYE_Y + 0.0056 * arch ** 0.72 + tilt, EYE_Y - 0.0042 * arch ** 0.9 + tilt];
+  return [EYE_Y + 0.0062 * arch ** 0.72 + tilt, EYE_Y - 0.0046 * arch ** 0.9 + tilt];
 };
 
 export function buildHead(b, lid) {
@@ -172,10 +175,13 @@ export function buildHead(b, lid) {
     Array.from({ length: 33 }, () => [0, 1.612, 0.0])], { w: head, ref: [0, 1.66, 0], uv: () => [0.03, 0.2], color: () => 0.78 });
   // 목: 두개골 안에서 몸통 깊이까지
   const neck = [[0, 1.48, -0.006], [0, 1.53, -0.004], [0, 1.575, 0], [0, 1.62, 0.004], [0, 1.66, 0.004]];
-  b.tube("skin", neck, (t) => mix(0.056, 0.047, Math.min(1, t * 1.6)), {
+  b.tube("skin", neck, (t) => mix(0.066, 0.055, Math.min(1, t * 1.6)), {
     seg: 24, caps: false, uv: (p) => [0.04, 0.3 + (p[1] - 1.55)],
     color: (p) => 0.86 + 0.14 * clamp((1.6 - p[1]) / 0.05, 0, 1),
-    w: (p) => { const k = clamp((p[1] - 1.53) / 0.08, 0, 1); return [["head", k], ["chest", 1 - k]]; },
+    w: (p) => { // 목: 가슴 → 목 → 머리 본으로 부드럽게
+      const n = clamp((p[1] - 1.5) / 0.05, 0, 1), h = clamp((p[1] - 1.575) / 0.05, 0, 1);
+      return [["Spine2", 1 - n], ["Neck", n * (1 - h)], ["Head", n * h]];
+    },
   });
   for (const s of [-1, 1]) {
     // 눈
