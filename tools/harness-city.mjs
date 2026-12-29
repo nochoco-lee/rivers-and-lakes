@@ -80,9 +80,9 @@ class El {
     if (this.onclick) this.onclick(e); }
   getContext() {
     return { font: "", textAlign: "", fillStyle: "", fillRect() {}, fillText() {},
-      clearRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
-      moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {}, scale() {},
-      quadraticCurveTo() {}, bezierCurveTo() {}, ellipse() {}, roundRect() {},
+      clearRect() {}, beginPath() {}, closePath() {}, arc() {}, fill() {}, stroke() {},
+      moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {}, scale() {}, rotate() {},
+      rect() {}, quadraticCurveTo() {}, bezierCurveTo() {}, ellipse() {}, roundRect() {},
       strokeRect() {}, measureText(t) { return { width: String(t).length * 40 }; },
       quadraticCurveTo() {}, bezierCurveTo() {}, ellipse() {}, roundRect() {},
       strokeRect() {}, measureText(t) { return { width: String(t).length * 40 }; },

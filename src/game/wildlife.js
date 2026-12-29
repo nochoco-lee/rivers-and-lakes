@@ -3,8 +3,8 @@
 // src/core/wildlife.ts 미러다. 설계는 docs/wildlife-hunting.md.
 // 거점 밖 야외에서만 지형별 짐승이 돌아다니고, 공격으로 사냥해
 // 사체에서 고기·가죽을 얻어 식사·상점 경제와 연결된다.
-// 그래픽 파일(scene/textures/characters)은 건드리지 않고 scene의
-// box/cyl/label 헬퍼로 단순 도형 짐승을 세운다.
+// 종별 절차 glTF(animal_*.gltf)를 불러오고, 로드 전·실패 시에는
+// scene의 box/cyl/label 헬퍼로 만든 단순 도형 폴백을 쓴다.
 import { M, S } from "./state.js?v=202612293100";
 import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612293100";
 import { box, cyl, label } from "./scene.js?v=202612293100";
@@ -15,6 +15,7 @@ import { playSfx } from "./audio.js?v=202612293100";
 import { trainByAction } from "./martial.js?v=202612293100";
 import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612293100";
 import { tagOccluder } from "./occluder.js?v=202612293100";
+import { AssetManager } from "./assets.js?v=202612293100";
 
 // ---------- 코어 미러 ----------
 export const SPECIES = [
@@ -235,10 +236,18 @@ function buildAnimalMesh(def) {
     def.behavior === "flee" ? "#cfe8c0" : "#ffb0a0");
   lb.position.set(0, 1.55 * s + 0.35, 0);
   lb.scale.set(1.7, 0.42, 1);
+  lb.userData.keepWithAsset = true;
   g.add(lb);
   g.userData.person = true; // 짐승도 카메라 가림 대상이 아니다
   tagOccluder(g, "never");
   if (M.chunkGroup) M.chunkGroup.add(g);
+  AssetManager.place("animal_" + def.id, g, {
+    scale: [s, s, s],
+    onLoad(root) {
+      const legs = ["fl", "fr", "bl", "br"].map((n) => root.getObjectByName("leg_" + n));
+      if (legs.every(Boolean)) g.userData.animalRig = { legs };
+    },
+  });
   return g;
 }
 
@@ -328,6 +337,8 @@ const packAlive = (a) =>
 
 function killAnimal(a) {
   a.dead = true; a.carcassT = 180; // 사체는 3분 남는다
+  const rig = a.group.userData.animalRig;
+  if (rig) for (const leg of rig.legs) leg.rotation.x = 0;
   const h = hunting();
   h.kills[a.speciesId] = (h.kills[a.speciesId] || 0) + 1;
   const w = worldOf(a.pos.x, a.pos.z);
@@ -483,5 +494,14 @@ export function updateWildlife(dt, hurtPlayer) {
       a.pos.y + (speed > 0 ? Math.abs(Math.sin(a.bobPhase)) * 0.07 * a.def.size : 0),
       a.pos.z);
     a.group.rotation.y = a.yaw;
+    const rig = a.group.userData.animalRig;
+    if (rig) {
+      const amp = speed > 0 ? Math.min(0.62, speed * 0.13) : 0;
+      const sw = Math.sin(a.bobPhase * 2.15) * amp;
+      rig.legs[0].rotation.x = sw;
+      rig.legs[1].rotation.x = -sw;
+      rig.legs[2].rotation.x = -sw;
+      rig.legs[3].rotation.x = sw;
+    }
   }
 }
