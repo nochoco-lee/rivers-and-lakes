@@ -1,22 +1,23 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612291055";
-import { M, S } from "./state.js?v=202612291055";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612291055";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612291055";
-import { mountainPeak } from "./landforms.js?v=202612291055";
-import { AssetManager } from "./assets.js?v=202612291055";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612291055";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612291055";
-import { buildInnVillage } from "./hub.js?v=202612291055";
-import { assignSchedules } from "./schedule.js?v=202612291055";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612291055";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612291055";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612291055";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291055";
-import { batchStaticGroups } from "./static-batch.js?v=202612291055";
-import { windMat } from "./wind.js?v=202612291055";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612291055";
+import { hubLayoutOf } from "./data.js?v=202612291130";
+import { M, S } from "./state.js?v=202612291130";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612291130";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612291130";
+import { mountainPeak } from "./landforms.js?v=202612291130";
+import { AssetManager } from "./assets.js?v=202612291130";
+import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612291130";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612291130";
+import { buildInnVillage } from "./hub.js?v=202612291130";
+import { assignSchedules } from "./schedule.js?v=202612291130";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612291130";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612291130";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612291130";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291130";
+import { batchStaticGroups } from "./static-batch.js?v=202612291130";
+import { windMat } from "./wind.js?v=202612291130";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612291130";
+import { roadDetailPoints } from "./ground-detail.js?v=202612291130";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -535,35 +536,12 @@ export function buildLayoutProp(prop) {
 }
 // 바닥 디테일 산포: 길 가장자리 풀 포기, 낙엽, 물웅덩이 반사.
 // 전부 InstancedMesh라 거점이 커도 드로우콜은 몇 개뿐이다.
+// 지점 계산은 ground-detail.js(순수 함수)가 맡는다 — 고가 길 가장자리 풀은
+// 받쳐 주는 테라스 안에 드는 것만 남겨 허공에 뜨지 않게 한다 ([#836]).
 export function scatterGroundDetail(layout) {
   let seed = 1234567;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const tufts = [], leaves = [], puddles = [];
-  for (const road of layout.roads || []) {
-    const alongX = road.w >= road.d;
-    const len = alongX ? road.w : road.d, wid = alongX ? road.d : road.w;
-    const n = Math.min(90, Math.floor(len / 2.2));
-    for (let i = 0; i < n; i++) {
-      const t = (rnd() - 0.5) * len, side = rnd() < 0.5 ? -1 : 1;
-      const edge = side * (wid / 2 + 0.25 + rnd() * 0.9);
-      tufts.push(alongX ? [road.x + t, road.z + edge, road.y || 0]
-        : [road.x + edge, road.z + t, road.y || 0]);
-      if (rnd() < 0.55) { // 길 위 낙엽
-        const lt = (rnd() - 0.5) * len, lo = (rnd() - 0.5) * wid * 0.85;
-        leaves.push(alongX ? [road.x + lt, road.z + lo, road.y || 0]
-          : [road.x + lo, road.z + lt, road.y || 0]);
-      }
-      if (rnd() < 0.05) { // 물웅덩이 (드물게)
-        const pt = (rnd() - 0.5) * len, po = (rnd() - 0.5) * wid * 0.6;
-        puddles.push(alongX ? [road.x + pt, road.z + po, road.y || 0]
-          : [road.x + po, road.z + pt, road.y || 0]);
-      }
-    }
-  }
-  // 교차로에서는 다른 길 위로 올라온 포기를 걷어낸다
-  const onRoad = ([x, z]) => (layout.roads || []).some((r) =>
-    Math.abs(x - r.x) < r.w / 2 + 0.1 && Math.abs(z - r.z) < r.d / 2 + 0.1);
-  const verge = tufts.filter((p) => !onRoad(p));
+  const { tufts: verge, leaves, puddles } = roadDetailPoints(layout);
   const dummy = new THREE.Object3D();
   const addInstanced = (geo, material, pts, place) => {
     if (!pts.length) return;
@@ -592,7 +570,7 @@ export function scatterGroundDetail(layout) {
     dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
     dummy.scale.set(1 + rnd() * 0.9, 0.62 + rnd() * 0.5, 1);
   });
-  return { tufts: tufts.length, leaves: leaves.length, puddles: puddles.length };
+  return { tufts: verge.length, leaves: leaves.length, puddles: puddles.length };
 }
 export function buildHubFromLayout(loc, layout) {
   S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; M.buildingSigns = [];

@@ -98,7 +98,8 @@ function buildMagyoHq() {
     { kind: "gate", x: 0, z: 20.5, baseY: 0, sign: "천마신교", color: 0x8a2a2a, zone: "path" },
     { kind: "gate", x: 10, z: -18, baseY: CORE_Y, color: 0x6a1f24, zone: "path" },
     // 서열전 연무장(정상) + 하위·중위 수련 마당
-    { kind: "arena", x: 0, z: -19.6, w: 30, d: 5, baseY: CORE_Y, ring: true, zone: "core" },
+    // 서열전 연무장: 정상 테라스 남쪽 가장자리(z=-18)를 넘지 않게 깊이를 3.1로 줄임 (스케일 2.8 → d=8.68, 중심 z=-54.88 유지)
+    { kind: "arena", x: 0, z: -19.6, w: 30, d: 3.1, baseY: CORE_Y, ring: true, zone: "core" },
     { kind: "arena", x: 0, z: -6.5, w: 20, d: 4.6, baseY: MID_Y, zone: "outer" },
     { kind: "arena", x: 0, z: 7.5, w: 20, d: 4.6, baseY: LOW_Y, zone: "outer" },
     { kind: "signpost", x: 3, z: 80, zone: "village" },
