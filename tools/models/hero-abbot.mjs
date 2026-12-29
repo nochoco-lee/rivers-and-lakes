@@ -338,10 +338,10 @@ function faceRelief(ax, y) {
     d += (0.0032 + 0.0095 * t) * G(ax, rw) * cap;
   }
   // 콧방울·콧등 끝
-  d += 0.0205 * G(ax, 0.0112) * G(y + 0.0195, 0.0105);
-  d += 0.0112 * G(ax - 0.0148, 0.0072) * G(y + 0.0248, 0.0072);
+  d += 0.0168 * G(ax, 0.0108) * G(y + 0.0188, 0.0100);
+  d += 0.0098 * G(ax - 0.0142, 0.0068) * G(y + 0.0246, 0.0068);
   // 콧구멍
-  d -= 0.0044 * G(ax - 0.0090, 0.0042) * G(y + 0.0315, 0.0034);
+  d -= 0.0038 * G(ax - 0.0088, 0.0040) * G(y + 0.0315, 0.0032);
   // 인중
   d -= 0.0022 * G(ax, 0.0033) * G(y + 0.041, 0.0055);
   d += 0.0012 * G(ax - 0.0055, 0.0028) * G(y + 0.043, 0.006);
@@ -378,7 +378,7 @@ function faceVertex(θ, yl) {
 function buildHeadParts() {
   // --- 머리 격자 ---
   const thetas = [];
-  const N_SIDE = 16, N_FRONT = 46;
+  const N_SIDE = 14, N_FRONT = 42;
   for (let i = N_SIDE; i >= 1; i--) thetas.push(-PI + (PI - 1.30) * (i / N_SIDE));
   for (let i = 0; i <= N_FRONT; i++) thetas.push(-1.30 + (2.60 * i) / N_FRONT);
   for (let i = 1; i <= N_SIDE; i++) thetas.push(1.30 + (PI - 1.30) * (i / N_SIDE));
@@ -421,20 +421,20 @@ function buildHeadParts() {
     const cEar = mulC(SKIN, 0.96), cEarD = mulC(SKIN, 0.80), cEarL = mulC(SKIN, 1.02);
     // 귓바퀴 테두리(헬릭스)
     const helix = spline([
-      [s * 0.0755, 0.064, 0.010], [s * 0.0845, 0.0685, 0.003], [s * 0.0895, 0.055, -0.009],
+      [s * 0.0755, 0.062, 0.010], [s * 0.0845, 0.0670, 0.003], [s * 0.0895, 0.054, -0.009],
       [s * 0.0900, 0.032, -0.015], [s * 0.0870, 0.010, -0.009], [s * 0.0840, -0.006, 0.000],
-    ], 4);
-    ears.tube(helix, [[0.0048, 0.0058], [0.0050, 0.0060], [0.0048, 0.0058], [0.0046, 0.0056], [0.0052, 0.0062]], cEar, { seg: 6, ref: [0, 0, 1], vMeter: 0.03, uRep: 1 });
+    ], 3);
+    ears.tube(helix, [[0.0052, 0.0062], [0.0054, 0.0064], [0.0050, 0.0060], [0.0048, 0.0058], [0.0052, 0.0062]], cEar, { seg: 5, ref: [0, 0, 1], vMeter: 0.03, uRep: 1 });
     // 대이륜(안쪽 능선)
-    const anti = spline([[s * 0.082, 0.056, 0.001], [s * 0.086, 0.038, -0.004], [s * 0.085, 0.019, 0.000]], 3);
-    ears.tube(anti, 0.0028, cEarD, { seg: 6, ref: [0, 0, 1], vMeter: 0.03 });
+    const anti = spline([[s * 0.082, 0.054, 0.001], [s * 0.086, 0.038, -0.004], [s * 0.085, 0.019, 0.000]], 2);
+    ears.tube(anti, 0.0026, cEarD, { seg: 5, ref: [0, 0, 1], vMeter: 0.03 });
     // 귓속 오목판(콘카) — 헬릭스 안쪽을 채우는 살판
-    ears.blob([s * 0.0815, 0.030, -0.002], 0.0048, 0.031, 0.016, cEarD, { seg: 10, rings: 6 });
+    ears.blob([s * 0.0815, 0.030, -0.002], 0.0042, 0.026, 0.012, mulC(SKIN, 0.88), { seg: 8, rings: 5 });
     // 이주(트라구스)
-    ears.blob([s * 0.0790, 0.021, 0.011], 0.0042, 0.0075, 0.0055, cEar, { seg: 6, rings: 4 });
+    ears.blob([s * 0.0790, 0.021, 0.010], 0.0040, 0.0070, 0.0050, cEar, { seg: 5, rings: 3 });
     // 처진 긴 귓불 (복덕의 상징)
-    const lobe = spline([[s * 0.0795, -0.004, 0.002], [s * 0.0815, -0.022, 0.002], [s * 0.0810, -0.040, 0.004], [s * 0.0785, -0.054, 0.006]], 3);
-    ears.tube(lobe, [[0.0078, 0.0098], [0.0090, 0.0105], [0.0086, 0.0096], [0.0072, 0.0080], [0.0052, 0.0056], [0.0018, 0.0018]], cEarL, { seg: 8, ref: [1, 0, 0], vMeter: 0.03 });
+    const lobe = spline([[s * 0.0795, -0.004, 0.002], [s * 0.0815, -0.022, 0.002], [s * 0.0810, -0.040, 0.004], [s * 0.0785, -0.054, 0.006]], 2);
+    ears.tube(lobe, [[0.0078, 0.0098], [0.0090, 0.0105], [0.0086, 0.0096], [0.0072, 0.0080], [0.0052, 0.0056], [0.0018, 0.0018]], cEarL, { seg: 7, ref: [1, 0, 0], vMeter: 0.03 });
   }
 
   // --- 눈 ---
@@ -446,13 +446,13 @@ function buildHeadParts() {
   for (const s of [-1, 1]) {
     const ex = s * 0.0315, ey = 0.0145;
     const baseZ = headBaseZ(0.0315, ey);
-    const eyeZ = baseZ - 0.0098;           // 안와 안쪽에 자리잡은 안구
-    const R = 0.0118;
+    const eyeZ = baseZ - 0.0108;           // 안와 안쪽에 자리잡은 안구
+    const R = 0.0110;
     const O = [ex, ey, eyeZ];
     // 흰자
-    eyes.blob(O, R, R, R, 0xe9ddcc, { seg: 12, rings: 8, uvFn: (j, i) => [(i % 12) / 12, j / 8] });
+    eyes.blob(O, R, R, R, 0xe4d7c4, { seg: 10, rings: 7, uvFn: (j, i) => [(i % 10) / 10, j / 7] });
     // 홍채: 앞으로 살짝 내민 둥근 판 (재질 iris + 방사형 텍스처)
-    const ir = 0.0058;
+    const ir = 0.0054;
     const ic = [ex, ey + 0.0010, eyeZ + R - 0.0012];
     const rowsI = [];
     const nR = 3, nA = 14;
@@ -469,15 +469,15 @@ function buildHeadParts() {
       uvFn: (j, i, p) => [0.5 + (p[0] - ic[0]) / (2 * ir), 0.5 + (p[1] - ic[1]) / (2 * ir)],
     });
     // 각막 하이라이트 (작은 흰 점 2개)
-    glintP.blob([ic[0] - s * 0.0017, ic[1] + 0.0024, ic[2] + 0.0019], 0.00105, 0.00105, 0.0005, 0xffffff, { seg: 6, rings: 3 });
-    glintP.blob([ic[0] + s * 0.0020, ic[1] - 0.0016, ic[2] + 0.0017], 0.0005, 0.0005, 0.0003, 0xffffff, { seg: 5, rings: 3 });
+    glintP.blob([ic[0] - s * 0.0016, ic[1] + 0.0020, ic[2] + 0.0018], 0.00095, 0.00095, 0.00045, 0xffffff, { seg: 5, rings: 3 });
+    glintP.blob([ic[0] + s * 0.0019, ic[1] - 0.0014, ic[2] + 0.0016], 0.00045, 0.00045, 0.00025, 0xffffff, { seg: 4, rings: 2 });
 
     // 눈꺼풀: 반쯤 감은 부드러운 곡면 껍질
     const Rl = R + 0.0014;
     const lidPt = (a, phi) => [O[0] + Math.sin(a) * Math.cos(phi) * Rl, O[1] + Math.sin(phi) * Rl, O[2] + Math.cos(a) * Math.cos(phi) * Rl];
-    const aMax = 0.76, NA = 12, NP = 5;
-    const edgeU = (a) => 0.170 + 0.54 * Math.pow(Math.abs(a) / aMax, 1.7);
-    const edgeL = (a) => -0.205 + 0.50 * Math.pow(Math.abs(a) / 0.70, 1.8);
+    const aMax = 0.76, NA = 10, NP = 4;
+    const edgeU = (a) => 0.070 + 0.60 * Math.pow(Math.abs(a) / aMax, 1.7);
+    const edgeL = (a) => -0.170 + 0.50 * Math.pow(Math.abs(a) / 0.70, 1.8);
     const rowsU = [], rowsL = [];
     for (let j = 0; j <= NP; j++) {
       rowsU.push(Array.from({ length: NA + 1 }, (_, i) => {
@@ -532,14 +532,13 @@ function buildHeadParts() {
   };
   for (const s of [-1, 1]) {
     const strands = [
-      { pts: [[0.008, 0.0565], [0.024, 0.0655], [0.044, 0.0685], [0.061, 0.0640], [0.072, 0.0545], [0.080, 0.0420]], r: [0.0018, 0.0028, 0.0032, 0.0030, 0.0023, 0.0007], lift: 0.0026 },
-      { pts: [[0.016, 0.0520], [0.038, 0.0610], [0.058, 0.0625], [0.073, 0.0530], [0.083, 0.0395]], r: [0.0014, 0.0024, 0.0025, 0.0019, 0.0006], lift: 0.0040 },
-      { pts: [[0.006, 0.0610], [0.020, 0.0668], [0.034, 0.0688]], r: [0.0015, 0.0020, 0.0007], lift: 0.0034 },
-      { pts: [[0.028, 0.0700], [0.048, 0.0710], [0.066, 0.0625]], r: [0.0014, 0.0019, 0.0006], lift: 0.0030 },
+      { pts: [[0.009, 0.0545], [0.025, 0.0635], [0.044, 0.0665], [0.061, 0.0620], [0.072, 0.0525], [0.080, 0.0400]], r: [0.0022, 0.0033, 0.0038, 0.0035, 0.0027, 0.0008], lift: 0.0022 },
+      { pts: [[0.017, 0.0500], [0.038, 0.0590], [0.058, 0.0605], [0.073, 0.0515], [0.083, 0.0380]], r: [0.0017, 0.0028, 0.0029, 0.0022, 0.0007], lift: 0.0036 },
+      { pts: [[0.007, 0.0590], [0.021, 0.0648], [0.035, 0.0668]], r: [0.0018, 0.0023, 0.0008], lift: 0.0030 },
     ];
     for (const st of strands) {
       const path = spline(st.pts.map(([x, yl]) => faceP(s * x, yl, st.lift)), 3);
-      brows.tube(path, st.r, (j) => lerpC(C(0xdcd5c6), C(0xb9b1a0), (j / path.length) * 0.6), { seg: 6, ref: [1, 0, 0], vMeter: 0.022 });
+      brows.tube(path, st.r, (j) => lerpC(C(0xe0d9ca), C(0xb4ab99), (j / path.length) * 0.6), { seg: 5, ref: [1, 0, 0], vMeter: 0.022 });
     }
   }
 
@@ -553,7 +552,7 @@ function buildHeadParts() {
     ];
     for (const st of strands) {
       const path = spline(st.pts.map(([x, yl]) => faceP(s * x, yl, st.lift)), 3);
-      stache.tube(path, st.r, (j) => lerpC(C(0xd9d2c2), C(0xb5ad9c), (j / path.length) * 0.55), { seg: 6, ref: [1, 0, 0], vMeter: 0.022 });
+      stache.tube(path, st.r, (j) => lerpC(C(0xd9d2c2), C(0xb5ad9c), (j / path.length) * 0.55), { seg: 5, ref: [1, 0, 0], vMeter: 0.022 });
     }
   }
   return { head, neck, ears, eyes, irisP, glintP, lids, lashes, scars, brows, stache, faceP };
@@ -671,12 +670,12 @@ function flatRibbon(part, pts, normals, width, thick, colorFn, { uvScale = 0.05,
 }
 
 // 색 팔레트
-const OCHRE = C(0xa86b31);         // 승복 황갈색
-const OCHRE_D = C(0x84501f);
-const OCHRE_L = C(0xbf8040);
-const IVORY = C(0xe6dcc4);         // 속옷/깃
-const CRIMSON = C(0x9a1f1a);       // 가사 진홍
-const CRIMSON_L = C(0xb43028);
+const OCHRE = C(0x98602c);         // 승복 황갈색
+const OCHRE_D = C(0x77481b);
+const OCHRE_L = C(0xac7440);
+const IVORY = C(0xd9cfb8);         // 속옷/깃
+const CRIMSON = C(0x8c1b17);       // 가사 진홍
+const CRIMSON_L = C(0xa4261f);
 const GOLD_BROCADE = C(0xc9963e);
 const SLATE = C(0x3c3b44);         // 바지
 const SASH_C = C(0x7e4c1e);
@@ -1243,8 +1242,8 @@ function buildStaff() {
     lat([[0.0185, y - 0.014], [0.0225, y - 0.010], [0.0240, y], [0.0225, y + 0.010], [0.0185, y + 0.014]], 14);
   }
   // 위 연꽃 받침대 (입체 연꽃잎)
-  lat([[0.0190, 1.692], [0.0225, 1.702], [0.0240, 1.716], [0.028, 1.730], [0.035, 1.746], [0.040, 1.762], [0.037, 1.775], [0.030, 1.785], [0.024, 1.792]], 16, { n: 8, amp: 0.10, phase: 0.3 });
-  lat([[0.0270, 1.795], [0.030, 1.808], [0.024, 1.820]]);
+  lat([[0.0190, 1.694], [0.0215, 1.704], [0.0225, 1.718], [0.025, 1.732], [0.030, 1.746], [0.034, 1.760], [0.033, 1.774], [0.028, 1.784], [0.023, 1.792]], 14, { n: 8, amp: 0.12, phase: 0.3 });
+  lat([[0.0260, 1.795], [0.028, 1.808], [0.022, 1.820]]);
   // 중심 첨탑: 스투파 돔 + 고리 3겹 + 여의주
   lat([[0.022, 1.820], [0.026, 1.834], [0.025, 1.848], [0.018, 1.860], [0.012, 1.868]], 12);
   for (const [r, y] of [[0.016, 1.884], [0.013, 1.902], [0.010, 1.920]]) lat([[r - 0.004, y - 0.006], [r, y], [r - 0.004, y + 0.006]], 12);
@@ -1253,9 +1252,9 @@ function buildStaff() {
   const loopPath = (s) => spline([
     [SX + s * 0.012, 1.815], [SX + s * 0.040, 1.836], [SX + s * 0.070, 1.864], [SX + s * 0.083, 1.898],
     [SX + s * 0.072, 1.934], [SX + s * 0.044, 1.962], [SX + s * 0.014, 1.984], [SX + s * 0.004, 1.998],
-  ], 4);
+  ], 3);
   for (const s of [-1, 1]) {
-    parts2.tube(loopPath(s).map(([x, y]) => [x, y, SZ]), [[0.0075, 0.0070], [0.0072, 0.0068], [0.0066, 0.0062], [0.0058, 0.0055], [0.0050, 0.0048]], bronze, { seg: 8, ref: [0, 0, 1], vMeter: 0.03, uRep: 1 });
+    parts2.tube(loopPath(s).map(([x, y]) => [x, y, SZ]), [[0.0075, 0.0070], [0.0072, 0.0068], [0.0066, 0.0062], [0.0058, 0.0055], [0.0050, 0.0048]], bronze, { seg: 6, ref: [0, 0, 1], vMeter: 0.03, uRep: 1 });
     // 작은 곡선 장식(용머리 결): 고리 밖으로 살짝 튀어나온 혹
     parts2.blob([SX + s * 0.086, 1.900, SZ], 0.008, 0.013, 0.008, mulC(C(0xb08a42), 0.95), { seg: 8, rings: 4 });
     parts2.blob([SX + s * 0.070, 1.862, SZ], 0.007, 0.010, 0.007, mulC(C(0xa9823c), 0.92), { seg: 8, rings: 4 });
@@ -1272,11 +1271,11 @@ function buildStaff() {
     const rp = new PartUV("ring" + k);
     const R = 0.0205;
     const ringPath = [];
-    for (let j = 0; j <= 22; j++) {
-      const a = (j / 22) * TAU;
+    for (let j = 0; j <= 16; j++) {
+      const a = (j / 16) * TAU;
       ringPath.push([Math.cos(a) * R, -R - 0.004 + Math.sin(a) * R, 0.004 * Math.sin(a * 2 + k)]);
     }
-    rp.tube(ringPath, 0.0038, bronze, { seg: 7, ref: [0, 0, 1], vMeter: 0.03, uRep: 1 });
+    rp.tube(ringPath, 0.0038, bronze, { seg: 5, ref: [0, 0, 1], vMeter: 0.03, uRep: 1 });
     rings.push({ pivot, part: rp });
   }
   return { shaft, parts2, rings };
@@ -1318,8 +1317,8 @@ function buildBeard() {
   for (const L of locks) {
     const sides = L.mirror ? [1, -1] : [1];
     for (const s of sides) {
-      const path = spline(L.pts.map(([x, y, z]) => [s * x, y, z]), 4);
-      beard.tube(path, L.r, lockCol, { seg: L.seg, ref: [1, 0, 0], vMeter: 0.04, uRep: 2 });
+      const path = spline(L.pts.map(([x, y, z]) => [s * x, y, z]), 3);
+      beard.tube(path, L.r, lockCol, { seg: Math.max(6, L.seg - 1), ref: [1, 0, 0], vMeter: 0.04, uRep: 2 });
     }
   }
   return beard;
