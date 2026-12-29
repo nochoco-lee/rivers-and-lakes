@@ -1001,3 +1001,10 @@ try:
     apply_arena_pilot.apply(PATH)
 except Exception as _e:  # 패치 실패가 생성을 막지 않게
     print("arena pilot 패치 실패:", _e)
+
+# 2026-12-29 거점 생활키트 1차(약초원·찻집·저잣거리): 생성 뒤 멱등 패치를 다시 얹는다
+try:
+    import apply_courtyard_kits_batch1
+    apply_courtyard_kits_batch1.apply(PATH)
+except Exception as _e:
+    print("courtyard batch1 패치 실패:", _e)

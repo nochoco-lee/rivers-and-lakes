@@ -116,6 +116,18 @@
    ]
   },
   {
+   "category": "misc",
+   "desc": "약초밭에서 캔 싱싱한 약초. 연단로에서 금창약·회기단으로 달인다. 약방·잡화점이 사 준다.",
+   "icon": "🌿",
+   "id": "herb",
+   "name": "약초",
+   "price": 12,
+   "shops": [
+    "pharmacy",
+    "general"
+   ]
+  },
+  {
    "category": "weapon",
    "desc": "던지는 암기. 앞쪽 가장 가까운 상대에게 피해 30",
    "effect": {

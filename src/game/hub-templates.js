@@ -1,23 +1,24 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612291925";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612291925";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612291925";
-import { mountainPeak } from "./landforms.js?v=202612291925";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612291925";
-import { windMat } from "./wind.js?v=202612291925";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612291925";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612291925";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612291925";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612291925";
-import { inferNpcJob } from "./rules.js?v=202612291925";
-import { assignSchedules } from "./schedule.js?v=202612291925";
-import { Part } from "./geom.js?v=202612291925";
-import { curvedRoof } from "./roof.js?v=202612291925";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291925";
-import { addBuildingAO } from "./building-ao.js?v=202612291925";
-import { buildInterior } from "./hub-interiors.js?v=202612291925";
-import { doorZoneOf } from "./wall-clearance.js?v=202612291925";
+import { M, S } from "./state.js?v=202612292100";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612292100";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612292100";
+import { mountainPeak } from "./landforms.js?v=202612292100";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612292100";
+import { windMat } from "./wind.js?v=202612292100";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612292100";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612292100";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612292100";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612292100";
+import { inferNpcJob } from "./rules.js?v=202612292100";
+import { assignSchedules } from "./schedule.js?v=202612292100";
+import { Part } from "./geom.js?v=202612292100";
+import { curvedRoof } from "./roof.js?v=202612292100";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292100";
+import { addBuildingAO } from "./building-ao.js?v=202612292100";
+import { buildInterior } from "./hub-interiors.js?v=202612292100";
+import { doorZoneOf } from "./wall-clearance.js?v=202612292100";
+import { buildLandmarkTiers } from "./courtyard-kits.js?v=202612292100";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -215,10 +216,14 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   const facility = opts.facility || facilityOfSign(signText);
   const rotY = opts.rotationY || 0;
   const cos = Math.round(Math.cos(rotY)), sin = Math.round(Math.sin(rotY));
+  // 랜드마크 탑(뇌봉탑·황학루 등): 지상 1층만 열린 전각으로 두고, 위로 누각 층·처마·상륜을 올린다.
+  // (예전에는 26m짜리 통짜 상자 벽이라 거대한 노란 빈 상자처럼 보였다)
+  const pagoda = !!opts.pagoda && h >= 12;
+  const hWall = pagoda ? Math.max(4.6, Math.min(6.2, h * 0.22)) : h;
   const g = new THREE.Group();
   g.position.set(x, baseY, z); g.rotation.y = rotY;
   g.userData.occluderGroup = true; g.userData.staticBatch = true; M.chunkGroup.add(g);
-  if (opts.ao !== false) addBuildingAO(x, z, w, d, h, baseY, rotY);
+  if (opts.ao !== false) addBuildingAO(x, z, w, d, hWall, baseY, rotY);
   const saved = M.chunkGroup; M.chunkGroup = g;
   const accent = FACILITY_ACCENT[facility] ?? 0x7a4a32;
   const WOODC = 0x8a6a48, DARK = 0x4a3826;
@@ -237,15 +242,15 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     "never"); // 실내 마루
   const shellBefore = occluderSnapshot(g);
   // 벽: 뒷벽·옆벽 통짜, 앞벽은 문 구멍 + 인방
-  const t = 0.35, doorW = w >= 9 ? 2.2 : 1.8, doorH = Math.min(2.3, h - 0.5);
-  const wallSeg = (lw, ld, lx, lz) => { box(lw, h, ld, wallColor, lx, h / 2, lz, M.chunkGroup, "wall"); colLocal(lx, lz, lw, ld, h); };
+  const t = 0.35, doorW = w >= 9 ? 2.2 : 1.8, doorH = Math.min(2.3, hWall - 0.5);
+  const wallSeg = (lw, ld, lx, lz) => { box(lw, hWall, ld, wallColor, lx, hWall / 2, lz, M.chunkGroup, "wall"); colLocal(lx, lz, lw, ld, hWall); };
   wallSeg(w, t, 0, -d / 2 + t / 2);
   wallSeg(t, d, -w / 2 + t / 2, 0);
   wallSeg(t, d, w / 2 - t / 2, 0);
   const segW = (w - doorW) / 2;
   wallSeg(segW, t, -(doorW / 2 + segW / 2), d / 2 - t / 2);
   wallSeg(segW, t, doorW / 2 + segW / 2, d / 2 - t / 2);
-  box(doorW, h - doorH, t, wallColor, 0, doorH + (h - doorH) / 2, d / 2 - t / 2, M.chunkGroup, "wall"); // 인방
+  box(doorW, hWall - doorH, t, wallColor, 0, doorH + (hWall - doorH) / 2, d / 2 - t / 2, M.chunkGroup, "wall"); // 인방
   // 열린 문짝: 경첩을 축으로 바깥쪽으로 활짝 젖혀져 있다
   for (const side of [-1, 1]) {
     const hinge = new THREE.Group();
@@ -257,15 +262,15 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     box(doorW / 2 - 0.15, 0.5, 0.11, 0x54381f, -side * doorW / 4, doorH - 0.45, 0); // 문살
     M.chunkGroup = hs;
     // 문기둥: 처마 밑 공포 높이 아래에서 끝나게 낮춰 어떤 거점에서도 처마선 위로 솟지 않는다
-    const doorPillarH = Math.max(1.6, h - 0.5);
+    const doorPillarH = Math.max(1.6, hWall - 0.5);
     cyl(0.13, 0.13, doorPillarH, accent, side * (doorW / 2 + 0.18), doorPillarH / 2, d / 2 + 0.14); // 문기둥
-    colLocal(side * (doorW / 2 + 0.18), d / 2 + 0.14, 0.3, 0.3, h);
+    colLocal(side * (doorW / 2 + 0.18), d / 2 + 0.14, 0.3, 0.3, hWall);
   }
   // 모서리 기둥 + 창 (불빛이 새는 창호)
   for (const sx of [-1, 1]) {
-    cyl(0.15, 0.15, h, accent, sx * (w / 2 - 0.1), h / 2, d / 2 + 0.1);
+    cyl(0.15, 0.15, hWall, accent, sx * (w / 2 - 0.1), hWall / 2, d / 2 + 0.1);
     cyl(0.26, 0.32, 0.3, 0x9a8a76, sx * (w / 2 - 0.1), 0.15, d / 2 + 0.1); // 주춧돌
-    box(0.55, 0.2, 0.55, DARK, sx * (w / 2 - 0.1), h - 0.12, d / 2 + 0.1); // 공포 받침
+    box(0.55, 0.2, 0.55, DARK, sx * (w / 2 - 0.1), hWall - 0.12, d / 2 + 0.1); // 공포 받침
     if (segW > 1.7) {
       const wx = sx * (doorW / 2 + segW / 2);
       box(1.0, 1.05, 0.07, 0xffd9a0, wx, 1.75, d / 2 + 0.03).material = glowMat(0xffd9a0, 0.75);
@@ -276,6 +281,44 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
       box(1.0, 0.045, 0.09, DARK, wx, 1.75, d / 2 + 0.05);
     }
     box(0.07, 1.0, 0.95, 0xffd9a0, sx * (w / 2 + 0.02), 1.75, 0).material = glowMat(0xffd9a0, 0.75); // 옆창
+  }
+  if (pagoda) { // 1층 외벽: 넓은 면마다 창호와 붉은 기둥을 리듬감 있게 채운다
+    const doorHalf = doorW / 2 + 1.4;
+    const existWin = doorW / 2 + segW / 2; // 기존 정면 창 위치
+    for (const sz of [-1, 1]) {
+      const n = Math.max(2, Math.floor((w - 4.8) / 2.7));
+      for (let i = 0; i <= n; i++) {
+        const px = -(w / 2 - 2.4) + ((w - 4.8) * i) / n;
+        if (sz === 1 && (Math.abs(px) < doorHalf || Math.abs(Math.abs(px) - existWin) < 1.3)) continue;
+        if (i % 2 === 0) {
+          box(1.0, 1.0, 0.07, 0xffd9a0, px, 1.75, sz * (d / 2 + 0.03)).material = glowMat(0xffd9a0, 0.7);
+          box(1.1, 0.1, 0.1, DARK, px, 2.33, sz * (d / 2 + 0.05));
+          box(1.1, 0.1, 0.1, DARK, px, 1.17, sz * (d / 2 + 0.05));
+          box(0.06, 1.14, 0.1, DARK, px - 0.56, 1.75, sz * (d / 2 + 0.05));
+          box(0.06, 1.14, 0.1, DARK, px + 0.56, 1.75, sz * (d / 2 + 0.05));
+          box(0.05, 1.0, 0.09, DARK, px, 1.75, sz * (d / 2 + 0.06));
+        } else {
+          cyl(0.12, 0.14, hWall, accent, px, hWall / 2, sz * (d / 2 + 0.06), 8);
+        }
+      }
+    }
+    for (const sx of [-1, 1]) {
+      const n = Math.max(2, Math.floor((d - 4.8) / 2.7));
+      for (let i = 0; i <= n; i++) {
+        const pz = -(d / 2 - 2.4) + ((d - 4.8) * i) / n;
+        if (i % 2 === 0) {
+          box(0.07, 1.0, 1.0, 0xffd9a0, sx * (w / 2 + 0.03), 1.75, pz).material = glowMat(0xffd9a0, 0.7);
+          box(0.1, 0.1, 1.1, DARK, sx * (w / 2 + 0.05), 2.33, pz);
+          box(0.1, 0.1, 1.1, DARK, sx * (w / 2 + 0.05), 1.17, pz);
+          box(0.1, 1.14, 0.06, DARK, sx * (w / 2 + 0.05), 1.75, pz - 0.56);
+          box(0.1, 1.14, 0.06, DARK, sx * (w / 2 + 0.05), 1.75, pz + 0.56);
+        } else {
+          cyl(0.12, 0.14, hWall, accent, sx * (w / 2 + 0.06), hWall / 2, pz, 8);
+        }
+      }
+    }
+    box(w + 0.16, 0.5, d + 0.16, 0x5f3f24, 0, 0.9, 0, M.chunkGroup, "wood"); // 1층 목재 띠
+    box(w + 0.14, 0.22, d + 0.14, 0x4a3826, 0, hWall - 0.32, 0, M.chunkGroup, "wood");
   }
   tagNewOccluderMeshes(g, shellBefore, "shell"); // 벽·문·창문·기둥만
   const propsBefore = occluderSnapshot(g);
@@ -291,10 +334,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   // 외부 간판·등롱 묶음: 실내에 들어가면 통째로 숨긴다 (카메라를 가리지 않게).
   // 별도 그룹에 모아 정적 병합에서 빠지고(자식이 있는 그룹은 병합 제외) 한 번에 토글한다.
   const signGroup = new THREE.Group(); signGroup.userData.buildingSign = true; g.add(signGroup);
-  box(0.46, 1.78, 0.09, DARK, w / 2 - 0.45, h - 0.97, d / 2 + 0.4, signGroup);
+  box(0.46, 1.78, 0.09, DARK, w / 2 - 0.45, hWall - 0.97, d / 2 + 0.4, signGroup);
   if (signText) {
     const vboard = signBoard(signText, 0.4, 1.66, true);
-    vboard.position.set(w / 2 - 0.45, h - 0.97, d / 2 + 0.46);
+    vboard.position.set(w / 2 - 0.45, hWall - 0.97, d / 2 + 0.46);
     signGroup.add(vboard);
   }
   for (const side of [-1, 1]) {
@@ -316,21 +359,22 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     registerLantern(inner, 0xffb060, 1.25, 13);
   }
   // 간판 널(글씨 텍스처) + 이름표
-  box(Math.min(w * 0.72, 4.6) + 0.16, 0.92, 0.12, DARK, 0, h - 0.52, d / 2 + 0.14, signGroup);
+  box(Math.min(w * 0.72, 4.6) + 0.16, 0.92, 0.12, DARK, 0, hWall - 0.52, d / 2 + 0.14, signGroup);
   if (signText) {
     const board = signBoard(signText, Math.min(w * 0.72, 4.6), 0.8);
-    board.position.set(0, h - 0.52, d / 2 + 0.22);
+    board.position.set(0, hWall - 0.52, d / 2 + 0.22);
     signGroup.add(board);
     const lb = label(signText, "#ffd75e");
-    lb.position.set(0, h + 0.36, d / 2 + 1.1); lb.scale.set(2.7, 0.68, 1);
+    lb.position.set(0, hWall + (pagoda ? 0.62 : 0.36), d / 2 + (pagoda ? 2.6 : 1.1)); lb.scale.set(2.7, 0.68, 1);
     signGroup.add(lb);
   }
   tagNewOccluderMeshes(g, propsBefore, "never"); // 계단·난간·간판·등롱·이름표
-  const roofMeshes = addRoof(w, d, h, roofColor);
+  const roofMeshes = addRoof(w, d, hWall, roofColor);
+  if (pagoda) buildLandmarkTiers(w, d, h, hWall, wallColor, roofColor, accent, DARK);
   const swap = Math.abs(sin) === 1;
   const roofRect = { minX: x - (swap ? d : w) / 2, maxX: x + (swap ? d : w) / 2,
-    minZ: z - (swap ? w : d) / 2, maxZ: z + (swap ? w : d) / 2, wallTopY: baseY + h };
-  addRoofPlatforms(x, z, w, d, baseY, h, swap, roofRect);
+    minZ: z - (swap ? w : d) / 2, maxZ: z + (swap ? w : d) / 2, wallTopY: baseY + hWall };
+  addRoofPlatforms(x, z, w, d, baseY, hWall, swap, roofRect);
   addPlatform(x, z, swap ? d - 0.1 : w - 0.1, swap ? w - 0.1 : d - 0.1, baseY + 0.24, { step: true }); // 실내 마루 (걷기 단차: 경사 판정 제외)
   // 문 앞 2단 계단을 걷기 경사로로 잇는다 [#867]: 0 → 0.16m(바깥 계단 0.345m) → 0.24m(마루 0.73m).
   // 계단 시각 메시 윗면(0.16 / 0.24m)과 높이가 같고, 90도 단위로 회전한 전각도 문 방향을 따라간다.
@@ -356,7 +400,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   }
   // ----- 내부 가구 (건물 크기 비례, 시설별; hub-interiors.js) -----
   const furnitureBefore = occluderSnapshot(g);
-  buildInterior({ w, d, h, facility, signText, WOODC, DARK, accent, colLocal, open: true });
+  buildInterior({ w, d, h: hWall, facility, signText, WOODC, DARK, accent, colLocal, open: true });
   tagNewOccluderMeshes(g, furnitureBefore, "interior"); // 실내 가구·소품 불투명
   M.chunkGroup = saved;
   // 실내 판정 등록 (거점 씬 안에서만; 야외 길가 건물은 광선 반투명으로 충분)

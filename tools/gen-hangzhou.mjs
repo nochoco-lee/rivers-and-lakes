@@ -560,3 +560,10 @@ try {
 } catch (e) {
   console.warn("arena pilot 패치 실패:", e.message);
 }
+
+// 2026-12-29 거점 생활키트 1차(약초원·찻집·저잣거리): 생성 뒤 멱등 패치를 다시 얹는다
+try {
+  execFileSync("python3", [new URL("./apply-courtyard-kits-batch1.py", import.meta.url).pathname], { stdio: "inherit" });
+} catch (e) {
+  console.warn("courtyard batch1 패치 실패:", e.message);
+}
