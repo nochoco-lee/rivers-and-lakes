@@ -144,7 +144,7 @@ for (const hubId of ["shaolin", "hangzhou"]) {
       assert.ok(COURTYARD_STYLES[el.style], "스타일 정의");
     }
     // 다른 거점에도 같은 kit 이 섞여 들어오지 않는다 (소림·항주 + 2026-12-29 배치 4 낙양·개봉·소주까지)
-    const BATCH4_HUBS = new Set(["luoyang", "kaifeng", "suzhou"]);
+    const BATCH4_HUBS = new Set(["luoyang", "kaifeng", "suzhou", "yangzhou", "nanjing", "wuhan", "chongqing", "jinan"]);
     for (const l of data.layouts) {
       if (l.id === "shaolin" || l.id === "hangzhou" || BATCH4_HUBS.has(l.id)) continue;
       assert.equal(l.elements.filter((e: any) => e.kind === "courtyard").length, 0, `${l.id}에는 아직 없음`);

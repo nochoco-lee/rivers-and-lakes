@@ -33,7 +33,16 @@ const courtyardsOf = (id: string) => layoutOf(id).elements.filter((e: any) => e.
 const specOf = (id: string, kit: string) => courtyardSpec(courtyardsOf(id).find((e: any) => e.kit === kit));
 
 const BATCH4 = ["luoyang", "kaifeng", "suzhou"] as const;
-const STYLE_OF: Record<string, string> = { luoyang: "luoyang", kaifeng: "kaifeng", suzhou: "suzhou" };
+const BATCH5 = ["yangzhou", "nanjing", "wuhan", "chongqing", "jinan"] as const;
+const ALL_CITIES = [...BATCH4, ...BATCH5] as const;
+const STYLE_OF: Record<string, string> = {
+  luoyang: "luoyang", kaifeng: "kaifeng", suzhou: "suzhou",
+  yangzhou: "yangzhou", nanjing: "nanjing", wuhan: "wuhan", chongqing: "chongqing", jinan: "jinan",
+};
+const PREFIX_OF: Record<string, string> = {
+  luoyang: "ly", kaifeng: "kf", suzhou: "sz",
+  yangzhou: "yz", nanjing: "nj", wuhan: "wh", chongqing: "cq", jinan: "jn",
+};
 const CLAN_WORDS = ["하북팽가", "남궁세가", "제갈세가", "황보세가", "하오문"];
 const ROLES = new Set([
   "herb_keeper", "tea_master", "go_master", "food_vendor", "curio_vendor", "gossip", "rumor",
@@ -105,7 +114,7 @@ const unit = (dx: number, dz: number): [number, number] => {
 };
 
 // ── 1. 배치·설정 ──
-for (const hubId of BATCH4) {
+for (const hubId of ALL_CITIES) {
   test(`생활키트 도시 배치(${hubId}): 5키트가 빈 터에 0겹침·도시 팔레트로 놓이고 돌길이 도로에 0m 간격으로 닿는다`, () => {
     const lay = layoutOf(hubId);
     const els = courtyardsOf(hubId);
@@ -116,9 +125,9 @@ for (const hubId of BATCH4) {
       assert.ok(el.name && el.name.length >= 3, `${el.kit} 이름표`);
       assert.ok(COURTYARD_STYLES[el.style], "스타일 정의");
     }
-    // 다른 거점(소림·항주·배치 4 제외)에는 아직 생활키트가 없다
+    // 다른 거점(소림·항주·도시 8곳 제외)에는 아직 생활키트가 없다
     for (const l of data.layouts) {
-      if (l.id === "shaolin" || l.id === "hangzhou" || (BATCH4 as readonly string[]).includes(l.id)) continue;
+      if (l.id === "shaolin" || l.id === "hangzhou" || (ALL_CITIES as readonly string[]).includes(l.id)) continue;
       assert.equal(l.elements.filter((e: any) => e.kind === "courtyard").length, 0, `${l.id}에는 아직 없음`);
     }
 
@@ -357,8 +366,8 @@ const outerDist = (b: any, x: number, z: number) => {
   return ex === 0 && ez === 0 ? -Math.min(b.w / 2 - Math.abs(lx), b.d / 2 - Math.abs(lz)) : Math.hypot(ex, ez);
 };
 
-test("생활키트 도시 NPC: 3도시 × 12명 — courtyardRole·자기 마당 안·부품 0.85m·벽 0.95m 여유·지점 곁", () => {
-  for (const hubId of BATCH4) {
+test("생활키트 도시 NPC: 8도시 × 12명 — courtyardRole·자기 마당 안·부품 0.85m·벽 0.95m 여유·지점 곁", () => {
+  for (const hubId of ALL_CITIES) {
     const lay = layoutOf(hubId);
     const mine = lay.npcs.filter((n: any) => n.courtyardRole);
     assert.equal(mine.length, 12, `${hubId} 생활 NPC 12명`);
@@ -367,7 +376,7 @@ test("생활키트 도시 NPC: 3도시 × 12명 — courtyardRole·자기 마당
     const seenIds = new Set<string>();
     for (const n of mine) {
       assert.ok(!seenIds.has(n.id), `${n.id} 중복 id`); seenIds.add(n.id);
-      assert.ok(n.id.startsWith(hubId === "luoyang" ? "ly_" : hubId === "kaifeng" ? "kf_" : "sz_"), `${n.id}: 도시 접두사`);
+      assert.ok(n.id.startsWith(`${PREFIX_OF[hubId]}_`), `${n.id}: 도시 접두사`);
       assert.ok(ROLES.has(n.courtyardRole), `${n.id}: 역할 ${n.courtyardRole}`);
       assert.ok(n.name && n.name.length >= 2 && n.line && n.line.length >= 8, `${n.id}: 이름·대사`);
       assert.ok(n.wanderRadius >= 0.4 && n.wanderRadius <= 1.0, `${n.id}: 배회 반경 ${n.wanderRadius}`);
@@ -414,13 +423,18 @@ test("생활키트 도시 NPC: 3도시 × 12명 — courtyardRole·자기 마당
 });
 
 // ── 3. 도시별 글씨·석비·소문·요금 설정 ──
-test("도시별 표지판·석비 글씨: 3도시 팔레트에 주석비 글씨·곁 석비 비문 6기·수목·등롱빛이 있다", () => {
+test("도시별 표지판·석비 글씨: 8도시 팔레트에 주석비 글씨·곁 석비 비문 6기·수목·등롱빛이 있다", () => {
   const expectWords: Record<string, string[]> = {
     luoyang: ["모란", "용문", "낙수"],
     kaifeng: ["변량", "철탑", "청명", "포청천"],
     suzhou: ["고소", "한산", "태호", "오월"],
+    yangzhou: ["양주", "수서호", "이십사교", "대명"],
+    nanjing: ["금릉", "진회", "자금", "보은"],
+    wuhan: ["무한", "황학", "장강", "무창", "귀원"],
+    chongqing: ["중경", "파촉", "조천", "가릉", "홍애"],
+    jinan: ["제남", "표돌", "대명", "천불", "산동"],
   };
-  for (const hubId of BATCH4) {
+  for (const hubId of ALL_CITIES) {
     const styleDef: any = (COURTYARD_STYLES as any)[STYLE_OF[hubId]];
     assert.ok(styleDef, `${hubId} 스타일`);
     assert.equal(styleDef.key, STYLE_OF[hubId]);
@@ -446,13 +460,18 @@ test("도시별 표지판·석비 글씨: 3도시 팔레트에 주석비 글씨�
   assert.ok(!/\bc\.h\b/.test(src), "충돌체 c 에는 h 가 없다 — c.top 을 써야 한다");
 });
 
-test("도시별 석비 참오 비문: 낙양·개봉·소주가 각각 도시 땅이름을 담은 9편을 쓰고 도시별로 순환한다", () => {
+test("도시별 석비 참오 비문: 8도시가 각각 도시 땅이름을 담은 9편을 쓰고 도시별로 순환한다", () => {
   const expectWords: Record<string, string[]> = {
     luoyang: ["낙양", "모란", "용문", "낙수", "백마사"],
     kaifeng: ["개봉", "변량", "철탑", "청명", "포청천"],
     suzhou: ["소주", "고소", "한산", "태호", "오월"],
+    yangzhou: ["양주", "수서호", "이십사교", "대명"],
+    nanjing: ["남경", "금릉", "진회", "보은", "육조", "자금"],
+    wuhan: ["무한", "황학", "장강", "귀원", "무창"],
+    chongqing: ["중경", "파촉", "조천", "가릉", "홍애"],
+    jinan: ["제남", "표돌", "대명", "천불", "산동"],
   };
-  for (const hubId of BATCH4) {
+  for (const hubId of ALL_CITIES) {
     const list = STELE_PASSAGES_BY_HUB[hubId];
     assert.ok(Array.isArray(list) && list.length === 9, `${hubId} 비문 9편`);
     assert.equal(stelePassagesFor(hubId), list);
@@ -477,8 +496,8 @@ test("도시별 석비 참오 비문: 낙양·개봉·소주가 각각 도시 �
   assert.equal(stelePassagesFor("hangzhou"), stelePassagesFor("shaolin"));
 });
 
-test("도시별 소문 3단계: 3도시 생활 NPC 12명 전원이 하북팽가·남궁세가·제갈세가·황보세가·하오문을 언급하며 진화한다", () => {
-  for (const hubId of BATCH4) {
+test("도시별 소문 3단계: 8도시 생활 NPC 12명 전원이 하북팽가·남궁세가·제갈세가·황보세가·하오문을 언급하며 진화한다", () => {
+  for (const hubId of ALL_CITIES) {
     const lay = layoutOf(hubId);
     const rumorNpcs = lay.npcs.filter((n: any) => COURTYARD_RUMOR_ROLES.has(n.courtyardRole));
     assert.equal(rumorNpcs.length, 12, `${hubId} 소문 NPC 12명`);
@@ -498,14 +517,13 @@ test("도시별 소문 3단계: 3도시 생활 NPC 12명 전원이 하북팽가�
   }
   // 도시마다 소문이 다르다 (같은 문자열 복사가 아님)
   for (const npcRole of ["herbgarden_keeper", "stele_keeper"]) {
-    const prefix = { luoyang: "ly", kaifeng: "kf", suzhou: "sz" } as Record<string, string>;
-    const lines = BATCH4.map((h) => courtyardRumorLine(h, `${prefix[h]}_${npcRole}`, 0));
-    assert.equal(new Set(lines).size, 3, `${npcRole} 도시별 소문 구분`);
+    const lines = ALL_CITIES.map((h) => courtyardRumorLine(h, `${PREFIX_OF[h]}_${npcRole}`, 0));
+    assert.equal(new Set(lines).size, ALL_CITIES.length, `${npcRole} 도시별 소문 구분`);
   }
 });
 
-test("도시별 생활요금: 낙양·개봉·소주 팔레트의 차값(4냥)·기원값(평안 5냥/무운 5냥)이 정의돼 있다", () => {
-  for (const hubId of BATCH4) {
+test("도시별 생활요금: 8도시 팔레트의 차값(4냥)·기원값(평안 5냥/무운 5냥)이 정의돼 있다", () => {
+  for (const hubId of ALL_CITIES) {
     const style = STYLE_OF[hubId];
     assert.deepEqual(TEA_REST_COST[style], { gold: 4, gameMin: 15 }, `${hubId} 차값`);
     assert.deepEqual(PRAY_COST[style], { peace: 5, fortune: 5 }, `${hubId} 기원값`);
@@ -521,7 +539,7 @@ test("hub-layouts.json ↔ src/game/data.js 내장 사본이 동기화돼 있다
   assert.ok(m, "data.js 내장 레이아웃 블록");
   const embedded = JSON.parse(m![1]);
   assert.deepEqual(embedded, data, "내장 사본 = data/hub-layouts.json (node tools/embed-hub-layouts.mjs)");
-  for (const hubId of BATCH4) {
+  for (const hubId of ALL_CITIES) {
     const emb = embedded.layouts.find((l: any) => l.id === hubId);
     assert.equal(emb.elements.filter((e: any) => e.kind === "courtyard").length, 5, `${hubId} 내장 사본 키트 5개`);
     assert.equal(emb.npcs.filter((n: any) => n.courtyardRole).length, 12, `${hubId} 내장 사본 NPC 12명`);

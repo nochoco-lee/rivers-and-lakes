@@ -1,12 +1,12 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { S, effMaxHp } from "./state.js?v=202612293000";
-import { toast } from "./ui.js?v=202612293000";
-import { playSfx } from "./audio.js?v=202612293000";
-import { spawnHit } from "./combat-fx.js?v=202612293000";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612293000";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612293000";
+import { S, effMaxHp } from "./state.js?v=202612293100";
+import { toast } from "./ui.js?v=202612293100";
+import { playSfx } from "./audio.js?v=202612293100";
+import { spawnHit } from "./combat-fx.js?v=202612293100";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612293100";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612293100";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
@@ -17,7 +17,7 @@ import {
   activeBlessing, archeryShotOutcome, archeryShotPlan, plumRunOutcome, plumRunPlan,
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
-} from "./courtyard-rules.js?v=202612293000";
+} from "./courtyard-rules.js?v=202612293100";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -39,6 +39,11 @@ const HERB_FLAVOR = {
   luoyang: "낙양 본초원에서 모란 뿌리와 백출을 캤다. 낙수 물기운이 배어 있다.",
   kaifeng: "개봉 약재원에서 변하 자락의 약초를 캤다. 흙내음이 구수하다.",
   suzhou: "소주 본초원에서 태호 물기를 먹은 약초를 캤다. 수향 안개 냄새가 난다.",
+  yangzhou: "양주 본초원에서 수서호 버들 그늘의 약초를 캤다. 물빛 향이 스친다.",
+  nanjing: "금릉 약재원에서 자금산 자락의 약초를 캤다. 오동나무 향이 은은하다.",
+  wuhan: "한양 약재 마당에서 장강 물기운 먹은 약초를 캤다. 강바람이 시원하다.",
+  chongqing: "파촉 본초원에서 안개 낀 산성 자락의 약초를 캤다. 흙내음이 진하다.",
+  jinan: "제남 약재원에서 표돌천 물기운 먹은 약초를 캤다. 샘바람이 맑다.",
   default: "약초밭에서 약초를 캤다.",
 };
 const BREW_FLAVOR = {
@@ -47,6 +52,11 @@ const BREW_FLAVOR = {
   luoyang: "본초원 연단로의 불씨에 놋솥이 보글댄다. 모란 향이 은은하다.",
   kaifeng: "약재원 연단로에서 약탕기가 뿌연 김을 내뿜는다.",
   suzhou: "소주 본초원 연단로 옆으로 수향 물안개가 스친다.",
+  yangzhou: "양주 본초원 연단로에 버들 향이 채입니다. 놋솥이 보글댄다.",
+  nanjing: "금릉 약재원 연단로의 불씨에 놋솥이 보글댄다. 주홍 기와 그림자가 진하다.",
+  wuhan: "한양 약재 마당 연단로에서 약탕기가 강바람을 머금은 김을 낸다.",
+  chongqing: "파촉 본초원 연단로의 불씨에 안개가 스쳐 놋솥이 보글댄다.",
+  jinan: "제남 약재원 연단로의 불씨에 놋솥이 보글댄다. 샘물 향이 돌았다.",
   default: "약을 달였다.",
 };
 const TEA_FLAVOR = {
@@ -55,6 +65,11 @@ const TEA_FLAVOR = {
   luoyang: "모란 다관 지붕 아래, 낙수 물로 우린 차 향이 사방에 퍼진다.",
   kaifeng: "청명 다루에 변하 물빛 같은 차가 따라진다.",
   suzhou: "고소 노천 다관에 한산 안개를 담은 차가 따라진다.",
+  yangzhou: "수서호 다관 정자에 물빛 같은 차가 따라진다.",
+  nanjing: "진회 다루에 진회하 달빛을 담은 차가 따라진다.",
+  wuhan: "황학 다정 지붕 아래, 장강 물결 같은 차 향이 퍼진다.",
+  chongqing: "협곡 다관에 가릉강 안개를 담은 차가 따라진다.",
+  jinan: "표돌 다관에 천하제일천 물로 우린 차가 따라진다.",
   default: "차 한 잔에 마음이 가라앉는다.",
 };
 const GO_FLAVOR = {
@@ -77,6 +92,26 @@ const GO_FLAVOR = {
   suzhou: {
     win: ["수향의 물길처럼 부드럽게 판을 이끌어 이겼다.", "고소 다관의 기풍대로 한 수 앞서 갔다.", "상변을 지켜 내고 반집 승을 챙겼다.", "수상전에서 한 수 앞서 이겼다."],
     loss: ["수향 안개에 속아 대마를 잃었다.", "고소 다관 기객의 수읽기에 밀렸다.", "수읽기가 한 수 짧았다.", "끝내기에서 반집 차로 졌다."],
+  },
+  yangzhou: {
+    win: ["수서호 버들처럼 유연하게 판을 이끌어 이겼다.", "이십사교 달 아래 두는 기풍대로 한 수 앞서 갔다.", "염상의 셈을 읽어 내고 반집 승을 챙겼다.", "상변을 지켜 내고 끝까지 판을 쥐었다."],
+    loss: ["수서호 물안개에 속아 한 수가 어긋났다.", "이십사교 기객의 수읽기에 밀렸다.", "염상의 셈을 놓쳐 집이 모자랐다.", "끝내기에서 반집에 눈물을 삼켰다."],
+  },
+  nanjing: {
+    win: ["금릉 황성 아래 바둑판에서 대마를 잡았다.", "육조의 달을 등에 지고 한 수 앞서 갔다.", "자금산 구름처럼 넓게 깔아 판을 쥐었다.", "귀머리 묘수로 반집 승을 챙겼다."],
+    loss: ["진회하 물안개에 속아 대마가 끊겼다.", "육조 기객의 수읽기에 밀렸다.", "상변을 지키다 집이 모자랐다.", "끝내기에서 한 집 차로 졌다."],
+  },
+  wuhan: {
+    win: ["장강 물결처럼 넓게 깔아 판을 쥐었다.", "황학루 아래 기풍대로 한 수 앞서 갔다.", "삼진회두 물길을 읽어 내고 반집 승을 챙겼다.", "중앙 수상전에서 한 수 앞서 이겼다."],
+    loss: ["장강 물살을 놓쳐 대마가 끊겼다.", "황학 다정 기객의 수읽기에 밀렸다.", "끝내기에서 반집에 눈물을 삼켰다.", "패를 감수했지만 판이 뒤집히지 않았다."],
+  },
+  chongqing: {
+    win: ["안개 낀 산성에서 대마를 잡아 내고 판을 쥐었다.", "협곡 다관의 기풍대로 한 수 앞서 갔다.", "조천문 망루처럼 높게 깔아 판을 이끌었다.", "귀머리 묘수로 반집 승을 챙겼다."],
+    loss: ["안개에 속아 한 수가 어긋났다.", "협곡 다관 기객의 수읽기에 밀렸다.", "계단처럼 오르던 판이 한 수 모자랐다.", "끝내기에서 한 집 차로 졌다."],
+  },
+  jinan: {
+    win: ["표돌천 물줄기처럼 곧게 밀어 판을 쥐었다.", "대명호 버들 아래 기풍대로 한 수 앞서 갔다.", "산동 기객의 기풍을 읽고 반집 승을 챙겼다.", "중앙 수상전에서 한 수 앞서 이겼다."],
+    loss: ["표돌천 물살에 속아 대마가 끊겼다.", "대명 시전 기객의 수읽기에 밀렸다.", "수읽기가 한 수 짧았다.", "끝내기에서 반집 차로 졌다."],
   },
 };
 const CURIO_CLUES = [
@@ -257,6 +292,36 @@ const PLUM_FLAVOR = {
     "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
     "허리를 접어 뛰자 기둥 사이 강남 바람이 손에 잡혔다.",
   ],
+  yangzhou: [
+    "양주 매화장 여덟 기둥을 버들가지처럼 가볍게 밟고 건넜다.",
+    "수서호 물안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 운하 바람이 손에 잡혔다.",
+  ],
+  nanjing: [
+    "자금 매화장 여덟 기둥을 주홍 기와 그림자처럼 밟고 건넜다.",
+    "금릉 안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 진회하 바람이 손에 잡혔다.",
+  ],
+  wuhan: [
+    "무창 매화장 여덟 기둥을 장강 물결처럼 밟고 건넜다.",
+    "황학루 아래 안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 한수 바람이 손에 잡혔다.",
+  ],
+  chongqing: [
+    "파촉 매화장 여덟 기둥을 산성 계단처럼 밟고 건넜다.",
+    "가릉강 안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 협곡 바람이 손에 잡혔다.",
+  ],
+  jinan: [
+    "제남 매화장 여덟 기둥을 표돌천 물줄기처럼 밟고 건넜다.",
+    "대명호 버들 그늘에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 산동 바람이 손에 잡혔다.",
+  ],
 };
 function fmtSec(ms) { return `${(Math.max(0, ms) / 1000).toFixed(1)}초`; }
 /** 지금 유효한 무운의 기원이면 통찰 보너스 (+2). */
@@ -359,6 +424,7 @@ export function doSteleComprehend() {
 // 도시별 생활키트 팔레트 기본값 (지점의 style 이 있으면 그걸 먼저 쓴다)
 const HUB_STYLE = {
   shaolin: "shaolin", hangzhou: "jiangnan", luoyang: "luoyang", kaifeng: "kaifeng", suzhou: "suzhou",
+  yangzhou: "yangzhou", nanjing: "nanjing", wuhan: "wuhan", chongqing: "chongqing", jinan: "jinan",
 };
 export function courtyardStyleOfHub(hubId = S.locationId) {
   return (S.courtyardStations || []).find((s) => s.hubId === hubId && s.style)?.style

@@ -79,6 +79,67 @@ export const COURTYARD_STYLES = {
     steleInk: ["고소의 종", "한산의 달", "태호 물결", "오월 옛길", "수향의 배", "평안의 글"],
     treeKinds: ["plum", "willow"],
   },
+  // ── 배치 5: 신도시 5곳 (양주·남경·무한·중경·제남) — 2026-12-29 ──
+  // 양주: 강남 염상·수향 — 옥빛 청록·따뜻한 금빛·버들·매화
+  yangzhou: {
+    key: "yangzhou", paving: 0xc7ccbc, pavingEdge: 0x96a08e, stone: 0xd5d9c8, stoneDark: 0x919b8a,
+    wood: 0x6d4a2e, woodDark: 0x49301d, roof: 0x3f6f6a, accent: 0xb2452e, gold: 0xe0b64a,
+    wall: 0xf0ebdc, soil: 0x554132, water: 0x3d8a8c, leaf: 0x4d9162, leaf2: 0x77b07a,
+    flowerA: 0xe88fae, flowerB: 0xf4dc86, amber: 0xc9922e,
+    cloth: [0x3f7a78, 0xd0a83c, 0xa9482e, 0xf0ebdc],
+    iconBg: "#285a52", steleBg: "#d2cebc", lampColor: 0xffc15a, plaqueShift: 0,
+    grandSteleText: "대명기원사",
+    steleInk: ["수서호 버들", "이십사교 달", "대명사의 종", "염상 옛길", "양주 옥빛", "운하의 바람"],
+    treeKinds: ["willow", "plum"],
+  },
+  // 남경: 육조고도 금릉 — 깊은 주홍·쇠빛 금·소나무·매화
+  nanjing: {
+    key: "nanjing", paving: 0xc9bfae, pavingEdge: 0x94897a, stone: 0xd6ccb8, stoneDark: 0x8e8374,
+    wood: 0x6c402c, woodDark: 0x46291a, roof: 0x7a3226, accent: 0xbf3b2c, gold: 0xcfa84a,
+    wall: 0xefe3cc, soil: 0x543c2e, water: 0x40788c, leaf: 0x3f7a52, leaf2: 0x6aa066,
+    flowerA: 0xe08a9a, flowerB: 0xf2d27a, amber: 0xc48a2c,
+    cloth: [0x8f2f24, 0xcfa84a, 0x3e6a50, 0xefe3cc],
+    iconBg: "#5a2620", steleBg: "#cfc6b2", lampColor: 0xff9e4a, plaqueShift: 1,
+    grandSteleText: "금릉석비림",
+    steleInk: ["금릉 황성", "진회하 달", "자금산 구름", "보은사 유리탑", "육조 옛길", "오동나무 향"],
+    treeKinds: ["pine", "plum"],
+  },
+  // 무한: 구주통구 장강 — 강빛 쪽빛·따뜻한 황토·버들·소나무
+  wuhan: {
+    key: "wuhan", paving: 0xc6c2b3, pavingEdge: 0x929184, stone: 0xd4d0c0, stoneDark: 0x8d8c80,
+    wood: 0x6a4830, woodDark: 0x46301e, roof: 0x3c5a74, accent: 0xb0502e, gold: 0xd9a848,
+    wall: 0xeee7d6, soil: 0x534030, water: 0x3a7896, leaf: 0x4a8a5c, leaf2: 0x72a870,
+    flowerA: 0xe58ea8, flowerB: 0xf0d478, amber: 0xc68e2c,
+    cloth: [0x355e7a, 0xd9a848, 0xa6482e, 0xeee7d6],
+    iconBg: "#284862", steleBg: "#cecab8", lampColor: 0xffb24c, plaqueShift: 0,
+    grandSteleText: "귀원기원사",
+    steleInk: ["황학루 달", "장강 물결", "한수 합류", "무창 옛길", "귀원의 종", "무한 나루"],
+    treeKinds: ["willow", "pine"],
+  },
+  // 중경: 파촉 산성 — 주사홍·검은 쇠빛·대나무·소나무
+  chongqing: {
+    key: "chongqing", paving: 0xc5bcac, pavingEdge: 0x8f857a, stone: 0xd2c8b4, stoneDark: 0x877c70,
+    wood: 0x5e3a28, woodDark: 0x3e2418, roof: 0x7a2e24, accent: 0xc03e2c, gold: 0xcf9a3e,
+    wall: 0xeadfc8, soil: 0x4e3a2c, water: 0x467a80, leaf: 0x3f7a4a, leaf2: 0x68a060,
+    flowerA: 0xe07a90, flowerB: 0xecc262, amber: 0xbd8228,
+    cloth: [0x8a2e22, 0x3f3a38, 0xcf9a3e, 0xeadfc8],
+    iconBg: "#56241c", steleBg: "#cac0aa", lampColor: 0xff9a42, plaqueShift: 1,
+    grandSteleText: "조천기원사",
+    steleInk: ["파촉 산성", "조천문 안개", "가릉강 협곡", "홍애동 불빛", "산성의 계단", "중경의 안개"],
+    treeKinds: ["bamboo", "pine"],
+  },
+  // 제남: 천하제일천·대명호 — 샘빛 하늘·따뜻한 호박·버들·소나무
+  jinan: {
+    key: "jinan", paving: 0xc9caba, pavingEdge: 0x96998a, stone: 0xd8d8c6, stoneDark: 0x919486,
+    wood: 0x6e4a2e, woodDark: 0x48301d, roof: 0x3d6470, accent: 0xb24a2c, gold: 0xdfb44a,
+    wall: 0xf0ead8, soil: 0x564232, water: 0x3f8496, leaf: 0x4a8c5a, leaf2: 0x76ae6e,
+    flowerA: 0xe68ca4, flowerB: 0xf3d878, amber: 0xc8922c,
+    cloth: [0x3a6e78, 0xdfb44a, 0xa8462c, 0xf0ead8],
+    iconBg: "#2a505a", steleBg: "#d2ceba", lampColor: 0xffb654, plaqueShift: 0,
+    grandSteleText: "천불기원사",
+    steleInk: ["표돌천 물결", "대명호 달", "천불산 종", "제남 호걸", "산동 옛길", "천하제일천"],
+    treeKinds: ["willow", "pine"],
+  },
 };
 
 const num = (v, d) => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -251,6 +312,46 @@ export const MARKET_STALLS = {
     { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "오월 비단" },
     { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
     { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "소주 약초" },
+  ],
+  yangzhou: [
+    { lx: 4.9, lz: -4.4, side: "east", kind: "bun", name: "염상 만두" },
+    { lx: 4.9, lz: -1.0, side: "east", kind: "fruit", name: "수서호 복숭아" },
+    { lx: 4.9, lz: 2.4, side: "east", kind: "tea", name: "녹양 차 좌판" },
+    { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "양주 비단" },
+    { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
+    { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "양주 약초" },
+  ],
+  nanjing: [
+    { lx: 4.9, lz: -4.4, side: "east", kind: "bun", name: "금릉 만두" },
+    { lx: 4.9, lz: -1.0, side: "east", kind: "fruit", name: "진회하 과일" },
+    { lx: 4.9, lz: 2.4, side: "east", kind: "tea", name: "육조 차 좌판" },
+    { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "금릉 운금" },
+    { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
+    { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "자금산 약초" },
+  ],
+  wuhan: [
+    { lx: 4.9, lz: -4.4, side: "east", kind: "bun", name: "무창 만두" },
+    { lx: 4.9, lz: -1.0, side: "east", kind: "fruit", name: "장강 과일" },
+    { lx: 4.9, lz: 2.4, side: "east", kind: "tea", name: "한수 차 좌판" },
+    { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "삼진 비단" },
+    { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
+    { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "황학루 약초" },
+  ],
+  chongqing: [
+    { lx: 4.9, lz: -4.4, side: "east", kind: "bun", name: "산성 만두" },
+    { lx: 4.9, lz: -1.0, side: "east", kind: "fruit", name: "파촉 과일" },
+    { lx: 4.9, lz: 2.4, side: "east", kind: "tea", name: "협곡 차 좌판" },
+    { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "홍애 비단" },
+    { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
+    { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "파촉 약초" },
+  ],
+  jinan: [
+    { lx: 4.9, lz: -4.4, side: "east", kind: "bun", name: "제남 만두" },
+    { lx: 4.9, lz: -1.0, side: "east", kind: "fruit", name: "대명호 과일" },
+    { lx: 4.9, lz: 2.4, side: "east", kind: "tea", name: "표돌천 차 좌판" },
+    { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "산동 비단" },
+    { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
+    { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "대명호 약초" },
   ],
 };
 export const MARKET_STALL_SIZE = { w: 1.8, d: 3.0, top: 2.55 };

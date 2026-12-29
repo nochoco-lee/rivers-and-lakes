@@ -159,6 +159,131 @@ CITY_CONFIGS = {
             "stele_pilgrim": ("한산사 참배객", "한산사의 종소리를 듣고 기원사에 들렀소. 함께 향 피우시겠습니까?"),
         },
     },
+    # 양주 — 강남 염상·수향·수서호·이십사교·대명사
+    "yangzhou": {
+        "style": "yangzhou", "prefix": "yz", "color": 0xa99a72,
+        "kits": [
+            dict(kit="herb_garden", name="양주 본초원", zone_prefs=["border", "orthodox", "alley"]),
+            dict(kit="tea_pavilion", name="수서호 다관", zone_prefs=["border", "alley", "orthodox"]),
+            dict(kit="market_plaza", name="염상 저잣거리", zone_prefs=["border", "alley"]),
+            dict(kit="plum_archery", name="양주 궁도·매화장", zone_prefs=["orthodox", "alley", "border"]),
+            dict(kit="stele_shrine", name="대명 기원사", zone_prefs=["orthodox", "alley", "border"]),
+        ],
+        "npcs": {
+            "herbgarden_keeper": ("양주 본초원지기", "양주 본초원이오. 수서호 버들 그늘에서 자란 약초로 금창약을 달이지요."),
+            "teapav_master": ("수서호 다관 차장인", "수서호 다관에 오신 걸 환영하오. 물빛 같은 차 한 잔 드시겠소?"),
+            "teapav_gomaster": ("수서호 다관 바둑 노인", "한 수 두고 가시겠소? 이십사교 달 아래 두는 바둑은 유난히 맑지요."),
+            "market_bun": ("염상 만두 장수", "갓 쪄 낸 양주 만두요! 한 접시 6냥이오."),
+            "market_curio": ("염상 골동품 노인", "수서호 옛 기와 조각에 잔편… 상자를 열어 보시겠소?"),
+            "market_gossip": ("염상 비단 상인", "양주 비단 한 필이오. 염상 배들이 실어 온 천이라 값이 셈이오."),
+            "market_fruit": ("수서호 과일 장수", "오늘 딴 복숭아요. 수서호 냇가에서 자란 것이라 달지요."),
+            "market_walker": ("염상 구경꾼", "염상 저잣거리는 늘 이런저런 소문이 오가지요."),
+            "plum_master": ("양주 궁도 사범", "양주 궁도 사대는 누구나 도전하는 곳이오. 과녁 셋, 화살 셋 — 오늘의 점수를 적어 두지요."),
+            "plum_disciple": ("매화장 수련생", "매화장 기둥은 도약으로만 밟는 법이오. 저도 여덟 번째에야 겨우 건넜지요."),
+            "stele_keeper": ("대명 기원사 지기", "대명 기원사에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."),
+            "stele_pilgrim": ("대명사 참배객", "수서호 구경 온 김에 대명사 비림 앞에 향을 피우고 가려고요."),
+        },
+    },
+    # 남경 — 육조고도·진회하·금릉·자금산·보은사
+    "nanjing": {
+        "style": "nanjing", "prefix": "nj", "color": 0xb08a70,
+        "kits": [
+            dict(kit="herb_garden", name="금릉 약재원", zone_prefs=["border", "alley", "orthodox"]),
+            dict(kit="tea_pavilion", name="진회 다루", zone_prefs=["border", "alley", "orthodox"]),
+            dict(kit="market_plaza", name="금릉 저잣거리", zone_prefs=["border", "alley"]),
+            dict(kit="plum_archery", name="자금 궁도·매화장", zone_prefs=["alley", "border", "orthodox"]),
+            dict(kit="stele_shrine", name="금릉 석비림", zone_prefs=["orthodox", "alley", "border"]),
+        ],
+        "npcs": {
+            "herbgarden_keeper": ("금릉 약재원지기", "금릉 약재원이오. 자금산 자락에서 캔 약초로 금창약을 달이지요."),
+            "teapav_master": ("진회 다루 차장인", "진회 다루오. 진회하 물빛을 담은 차 한 잔 어떻소?"),
+            "teapav_gomaster": ("진회 다루 바둑 노인", "한 수 두고 가시겠소? 육조의 달이 바둑판에 비치었지요."),
+            "market_bun": ("금릉 만두 장수", "갓 쪄 낸 금릉 만두요! 한 접시 6냥이오."),
+            "market_curio": ("금릉 골동품 노인", "육조 옛 기와 조각에 잔편… 상자를 열어 보시겠소?"),
+            "market_gossip": ("금릉 운금 상인", "금릉 운금 한 필이오. 손끝에 구름이 살아 있지요."),
+            "market_fruit": ("진회하 과일 장수", "진회하에서 실어 온 과일이오. 물기가 많고 달지요."),
+            "market_walker": ("부자묘 구경꾼", "부자묘 시전은 금릉서 제일 붐비는 곳이오."),
+            "plum_master": ("자금 궁도 사범", "자금 궁도 사대는 누구나 도전하는 곳이오. 과녁 셋, 화살 셋 — 오늘의 점수를 적어 두지요."),
+            "plum_disciple": ("매화장 수련생", "매화장 기둥은 도약으로만 밟는 법이오. 저도 여덟 번째에야 겨우 건넜지요."),
+            "stele_keeper": ("금릉 석비림 지기", "금릉 석비림에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."),
+            "stele_pilgrim": ("육조 참배객", "육조고도에 올라온 김에 석비림 앞에 향을 피우고 가려고요."),
+        },
+    },
+    # 무한 — 구주통구·장강·황학루·한양·귀원사
+    "wuhan": {
+        "style": "wuhan", "prefix": "wh", "color": 0x8f9a7a,
+        "kits": [
+            dict(kit="herb_garden", name="한양 약재 마당", zone_prefs=["border", "alley", "orthodox"]),
+            dict(kit="tea_pavilion", name="황학 다정", zone_prefs=["orthodox", "border", "alley"]),
+            dict(kit="market_plaza", name="장강 시전", zone_prefs=["border", "alley"]),
+            dict(kit="plum_archery", name="무창 궁도·매화장", zone_prefs=["alley", "border", "orthodox"]),
+            dict(kit="stele_shrine", name="귀원 기원사", zone_prefs=["orthodox", "alley", "border"]),
+        ],
+        "npcs": {
+            "herbgarden_keeper": ("한양 약재 마당지기", "한양 약재 마당이오. 장강 물기운 먹은 약초로 금창약을 달이지요."),
+            "teapav_master": ("황학 다정 차장인", "황학 다정이오. 황학루 아래 한수 물로 우린 차 한 잔 어떻소?"),
+            "teapav_gomaster": ("황학 다정 바둑 노인", "한 수 두고 가시겠소? 삼진회두 물결 소리가 바둑판 곁을 적시지요."),
+            "market_bun": ("장강 만두 장수", "뜨끈한 무창 만두요! 한 접시 6냥이오."),
+            "market_curio": ("장강 골동품 노인", "황학루 옛 기와 조각에 잔편… 상자를 열어 보시겠소?"),
+            "market_gossip": ("삼진 비단 상인", "장강 비단 한 필이오. 사방의 배가 실어 온 천이라 값이 오르내리지요."),
+            "market_fruit": ("장강 과일 장수", "장강에서 실어 온 과일이오. 물기가 많고 달지요."),
+            "market_walker": ("장강 시전 구경꾼", "장강 시전은 무한서 제일 붐비는 곳이오."),
+            "plum_master": ("무창 궁도 사범", "무창 궁도 사대는 누구나 도전하는 곳이오. 과녁 셋, 화살 셋 — 오늘의 점수를 적어 두지요."),
+            "plum_disciple": ("매화장 수련생", "매화장 기둥은 도약으로만 밟는 법이오. 저도 여덟 번째에야 겨우 건넜지요."),
+            "stele_keeper": ("귀원 기원사 지기", "귀원 기원사에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."),
+            "stele_pilgrim": ("귀원사 참배객", "귀원선사 옛길을 따라 올라온 김에 기원사 앞에 향을 피우고 가려고요."),
+        },
+    },
+    # 중경 — 파촉 산성·안개·가릉강 협곡·홍애동·조천문
+    "chongqing": {
+        "style": "chongqing", "prefix": "cq", "color": 0x9a6a5a,
+        "kits": [
+            dict(kit="herb_garden", name="파촉 본초원", zone_prefs=["border", "orthodox", "alley"]),
+            dict(kit="tea_pavilion", name="협곡 다관", zone_prefs=["border", "alley", "orthodox"]),
+            dict(kit="market_plaza", name="산성 저잣거리", zone_prefs=["border", "alley"]),
+            dict(kit="plum_archery", name="파촉 궁도·매화장", zone_prefs=["alley", "border", "orthodox"]),
+            dict(kit="stele_shrine", name="조천 기원사", zone_prefs=["orthodox", "alley", "border"]),
+        ],
+        "npcs": {
+            "herbgarden_keeper": ("파촉 본초원지기", "파촉 본초원이오. 안개 낀 산성 자락의 약초로 금창약을 달이지요."),
+            "teapav_master": ("협곡 다관 차장인", "협곡 다관이오. 가릉강 물빛을 담은 차 한 잔 어떻소?"),
+            "teapav_gomaster": ("협곡 다관 바둑 노인", "한 수 두고 가시겠소? 안개 속 바둑판은 수읽기가 더 깊어지지요."),
+            "market_bun": ("산성 만두 장수", "뜨끈한 산성 만두요! 한 접시 6냥이오."),
+            "market_curio": ("산성 골동품 노인", "조천문 옛 기와 조각에 잔편… 상자를 열어 보시겠소?"),
+            "market_gossip": ("홍애 비단 상인", "홍애동 비단 한 필이오. 절벽에 걸린 등불빛처럼 고운 천이지요."),
+            "market_fruit": ("파촉 과일 장수", "안개 낀 협곡에서 실어 온 과일이오. 물기가 많고 달지요."),
+            "market_walker": ("산성 구경꾼", "산성 저잣거리는 계단마다 소문이 오가지요."),
+            "plum_master": ("파촉 궁도 사범", "파촉 궁도 사대는 누구나 도전하는 곳이오. 과녁 셋, 화살 셋 — 오늘의 점수를 적어 두지요."),
+            "plum_disciple": ("매화장 수련생", "매화장 기둥은 도약으로만 밟는 법이오. 저도 여덟 번째에야 겨우 건넜지요."),
+            "stele_keeper": ("조천 기원사 지기", "조천 기원사에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."),
+            "stele_pilgrim": ("조천문 참배객", "조천문 안개를 뚫고 올라온 김에 기원사 앞에 향을 피우고 가려고요."),
+        },
+    },
+    # 제남 — 천하제일천·대명호·표돌천·산동 호걸·천불산
+    "jinan": {
+        "style": "jinan", "prefix": "jn", "color": 0xa8a67c,
+        "kits": [
+            dict(kit="herb_garden", name="제남 약재원", zone_prefs=["border", "alley", "orthodox"]),
+            dict(kit="tea_pavilion", name="표돌 다관", zone_prefs=["border", "orthodox", "alley"]),
+            dict(kit="market_plaza", name="대명 시전", zone_prefs=["border", "alley"]),
+            dict(kit="plum_archery", name="제남 궁도·매화장", zone_prefs=["alley", "border", "orthodox"]),
+            dict(kit="stele_shrine", name="천불 기원사", zone_prefs=["orthodox", "alley", "border"]),
+        ],
+        "npcs": {
+            "herbgarden_keeper": ("제남 약재원지기", "제남 약재원이오. 표돌천 물기운 먹은 약초로 금창약을 달이지요."),
+            "teapav_master": ("표돌 다관 차장인", "표돌 다관이오. 천하제일천 물로 우린 차 한 잔 어떻소?"),
+            "teapav_gomaster": ("표돌 다관 바둑 노인", "한 수 두고 가시겠소? 대명호 버들 그늘 아래 바둑은 유난히 시원하지요."),
+            "market_bun": ("대명 시전 만두 장수", "뜨끈한 제남 만두요! 한 접시 6냥이오."),
+            "market_curio": ("대명 시전 골동품 노인", "산동 옛 기와 조각에 잔편… 상자를 열어 보시겠소?"),
+            "market_gossip": ("산동 비단 상인", "산동 비단 한 필이오. 북방 호걸들이 즐겨 찾는 천이지요."),
+            "market_fruit": ("대명호 과일 장수", "대명호 냇가에서 실어 온 과일이오. 물기가 많고 달지요."),
+            "market_walker": ("대명 시전 구경꾼", "대명 시전은 제남서 제일 붐비는 곳이오."),
+            "plum_master": ("제남 궁도 사범", "제남 궁도 사대는 누구나 도전하는 곳이오. 과녁 세 개, 화살 세 대 — 오늘의 점수를 적어 두지요."),
+            "plum_disciple": ("매화장 수련생", "매화장 기둥은 도약으로만 밟는 법이오. 저도 여덟 번째에야 겨우 건넜지요."),
+            "stele_keeper": ("천불 기원사 지기", "천불 기원사에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."),
+            "stele_pilgrim": ("천불산 참배객", "천불산 종소리를 듣고 기원사에 들렀소. 함께 향 피우시겠습니까?"),
+        },
+    },
 }
 
 
@@ -422,8 +547,11 @@ class Placer:
         for kit in PLACE_ORDER:
             kc = kit_cfg[kit]
             prefs = kc.get("zone_prefs") or []
+            # zone_prefs 순서로 먼저 찾고, 없으면 나머지 구역도 순서대로 내려간다 (신도시는 도로가 적어
+            # 선호 구역에 빈 터가 모자랄 수 있다). 그래도 없으면 마지막에 구역 무관 폴백.
+            rest = [z["id"] for z in self.zones if z["id"] not in prefs]
             done = False
-            for pref_i, zn in enumerate(prefs):
+            for pref_i, zn in enumerate(list(prefs) + rest):
                 if done:
                     break
                 cx, cz = zone_center.get(zn, (0, 0))
@@ -440,12 +568,33 @@ class Placer:
                     score = min(cl, 3.0) * 2.0 - math.hypot(x - cx, z - cz) * 0.02 - pref_i * 0.5
                     pool.append((score, x, z, cl))
                 pool.sort(reverse=True)
-                for sc, x, z, cl in pool[:120]:
+                for sc, x, z, cl in pool:
                     pad = (x - PAD_W / 2, x + PAD_W / 2, z - PAD_D / 2, z + PAD_D / 2)
                     p = self.find_path(pad)
                     if p:
                         gap, side, pr = p
                         chosen.append(dict(kit=kit, x=x, z=z, zone=zn, cl=round(cl, 2),
+                                           gap=round(gap, 2), side=side, path=pr))
+                        done = True
+                        break
+            if not done:
+                # 구역 판정이 어긋난 후보까지 포함해 한 번 더 (도시 장식·건설 예외 없음)
+                pool = []
+                for x, z in exact:
+                    if any(math.hypot(x - o["x"], z - o["z"]) < MIN_SEP for o in chosen):
+                        continue
+                    pad = (x - PAD_W / 2, x + PAD_W / 2, z - PAD_D / 2, z + PAD_D / 2)
+                    cl = self.clearance(pad)
+                    if cl < MIN_CLEAR:
+                        continue
+                    pool.append((min(cl, 3.0) * 2.0, x, z, cl))
+                pool.sort(reverse=True)
+                for sc, x, z, cl in pool:
+                    pad = (x - PAD_W / 2, x + PAD_W / 2, z - PAD_D / 2, z + PAD_D / 2)
+                    p = self.find_path(pad)
+                    if p:
+                        gap, side, pr = p
+                        chosen.append(dict(kit=kit, x=x, z=z, zone=zone_of(self.lay, x, z), cl=round(cl, 2),
                                            gap=round(gap, 2), side=side, path=pr))
                         done = True
                         break
