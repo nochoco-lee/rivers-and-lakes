@@ -212,6 +212,9 @@ const landformMod = await import(`../src/game/landforms.js${q}`);
 const windMod = await import(`../src/game/wind.js${q}`);
 const texturesMod = await import(`../src/game/textures.js${q}`);
 const charMod = await import(`../src/game/characters.js${q}`);
+const assetsMod = await import(`../src/game/assets.js${q}`);
+if (!noFetch) await Promise.all(["tree", "tree_far", "rock", "rock_far", "shrub", "shrub_far"]
+  .map((id) => assetsMod.AssetManager.load(id)));
 const directionsMod = await import(`../src/game/directions.js${q}`);
 const uiMod = await import(`../src/game/ui.js${q}`);
 const hostilityMod = await import(`../src/game/hostility.js${q}`);
@@ -916,6 +919,33 @@ check("말 걸음: 서 있으면 다리가 멈추고 달리면 움직인다", ()
     max = Math.max(max, Math.abs(horse.legs[0].rotation.x));
   }
   assert.ok(max > 0.3, `달리기 다리 ${max.toFixed(2)}`);
+});
+
+check("야외 소품: 활엽수·바위·관목 에셋과 잎 바람", () => {
+  if (noFetch) return;
+  for (const id of ["tree", "tree_far", "rock", "rock_far", "shrub", "shrub_far"]) {
+    assert.ok(assetsMod.AssetManager.manifest.assets[id], `${id} 매니페스트`);
+    const holder = new THREE.Group();
+    sceneMod.scene.add(holder);
+    const tint = id.startsWith("tree") || id.startsWith("shrub")
+      ? { leaf: 0x4e8a44 } : { rock: 0x8a8a90, moss: 0x5a8a4a };
+    assetsMod.AssetManager.place(id, holder, { tint, shareTint: true });
+    const root = holder.userData.assetRoot;
+    assert.ok(root, `${id} 템플릿 부착`);
+    let meshes = 0, wind = false, leaves = false;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      meshes++;
+      if (o.material.name === "leaf") {
+        leaves = true;
+        wind = !!(o.material.userData.wind && o.material.onBeforeCompile);
+      }
+    });
+    assert.ok(meshes >= 2, `${id} 메시 구성 ${meshes}`);
+    if (id.startsWith("tree") || id.startsWith("shrub"))
+      assert.ok(leaves && wind, `${id} 잎 바람 재질`);
+    sceneMod.scene.remove(holder);
+  }
 });
 
 check("바람·젖은 표면·그림자 스냅·절차 노멀맵", () => {

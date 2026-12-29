@@ -2,6 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { collectOccluders } from "./hub-chunk.js?v=202612293100";
 import { tagOccluderMesh } from "./occluder.js?v=202612293100";
+import { applyWind } from "./wind.js?v=202612293100";
 
 // ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
 // assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
@@ -137,9 +138,28 @@ export function scheduleCollectOccluders() {
 // 소나무는 수백 그루라 멀리서는 가벼운 모델을 쓴다
 export const PINE_LOD = { id: "pine_far", distance: 30 };
 export const BAMBOO_LOD = { id: "bamboo_far", distance: 30 };
+export const TREE_LOD = { id: "tree_far", distance: 30 };
+export const ROCK_LOD = { id: "rock_far", distance: 24 };
+export const SHRUB_LOD = { id: "shrub_far", distance: 22 };
 const SHELL_ASSETS = new Set(["hall", "inn", "city_gate"]);
 const NEVER_ASSETS = new Set(["table", "chest", "lantern", "horse", "character"]);
-const TREE_ASSETS = new Set(["pine", "pine_far", "bamboo", "bamboo_far"]);
+const TREE_ASSETS = new Set(["pine", "pine_far", "bamboo", "bamboo_far",
+  "tree", "tree_far", "shrub", "shrub_far"]);
+const LEAF_WIND = {
+  pine: { amplitude: 0.095, frequency: 1.05, minY: 1.1, maxY: 5.2, cross: 0.55 },
+  bamboo: { amplitude: 0.13, frequency: 1.45, minY: 0.8, maxY: 5.4, cross: 0.7 },
+  tree: { amplitude: 0.11, frequency: 1.0, minY: 1.1, maxY: 4.9, cross: 0.55 },
+  shrub: { amplitude: 0.07, frequency: 1.35, minY: 0.15, maxY: 1.3, cross: 0.5 },
+};
+function applyLeafWind(root, assetId) {
+  const spec = LEAF_WIND[assetId.replace(/_far$/, "")];
+  if (!spec) return;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) if (m && m.name === "leaf") applyWind(m, spec);
+  });
+}
 /** 에셋 노드 이름으로 카메라 가림 범위를 정한다 (등롱·소품은 불투명). */
 export function tagAssetOccluders(root, assetId) {
   root.traverse((o) => {
@@ -222,6 +242,7 @@ export const AssetManager = {
         o.material = cache.get(key);
         if (!opts.shareTint) { o.userData.sharedAsset = false; o.userData.ownedMaterial = true; }
       });
+      applyLeafWind(root, assetId);
       return root;
     };
     const attach = (template, farTemplate) => {

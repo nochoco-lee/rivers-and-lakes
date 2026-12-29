@@ -4,7 +4,8 @@ import { node } from "./gltf.mjs";
 
 const TAU = Math.PI * 2;
 export const NATURE_MATERIALS = {
-  vertex: {}, leaf: { color: 0x3f7c48, doubleSided: false }, // 법선은 데이터 그대로 (평면 음영 금지)
+  vertex: {}, leaf: { color: 0x3f7c48, doubleSided: false },
+  rock: { color: 0x8a8a90, doubleSided: false }, moss: { color: 0x67864a, doubleSided: false },
 };
 function rng(seed) {
   let s = seed >>> 0;
@@ -135,4 +136,185 @@ export function buildBamboo(far = false) {
   for (const [x, z, h] of [[0.75, -0.7, 0.55], [-0.7, 0.75, 0.38]]) // 죽순
     cane.lathe([[0.09, 0], [0.075, h * 0.45], [0.035, h * 0.8], [0.002, h]], 0x9a7a4a, { x, z, seg: far ? 5 : 8 });
   return node("bamboo", cane, { children: [node("leaves", leaf, { material: "leaf" })] });
+}
+
+const grayHex = (v) => {
+  const n = Math.max(0, Math.min(255, Math.round(v)));
+  return (n << 16) | (n << 8) | n;
+};
+
+function leafShade(p, c, ry) {
+  const t = Math.max(0, Math.min(1, (p[1] - (c[1] - ry)) / (2 * ry || 1)));
+  const n = Math.sin(p[0] * 9.7 + p[2] * 7.3 + p[1] * 11.1);
+  return grayHex(124 + 118 * t + n * 11);
+}
+
+function leafClump(part, c, rx, ry, rz, seg, rows, seed) {
+  const rnd = rng(seed);
+  const jag = Array.from({ length: seg }, () => 0.8 + rnd() * 0.42);
+  const rings = [];
+  for (let j = 0; j <= rows; j++) {
+    const t = j / rows, th = t * Math.PI, s = Math.sin(th), cy = -Math.cos(th);
+    if (j === 0 || j === rows) {
+      const pole = [c[0], c[1] + cy * ry, c[2]];
+      rings.push(Array.from({ length: seg }, () => pole.slice()));
+      continue;
+    }
+    rings.push(Array.from({ length: seg }, (_, i) => {
+      const a = (i / seg) * TAU + (j & 1 ? 0.17 : 0);
+      const k = s * jag[i] * (0.94 + rnd() * 0.12);
+      return [c[0] + Math.cos(a) * rx * k, c[1] + cy * ry * (0.92 + rnd() * 0.16),
+        c[2] + Math.sin(a) * rz * k];
+    }));
+  }
+  part.grid(rings, (j, i, p) => leafShade(p, c, ry), { closed: true, smooth: false });
+}
+
+function leafCard(part, base, dir, len, width, shade) {
+  const dl = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+  const dx = dir[0] / dl, dy = dir[1] / dl, dz = dir[2] / dl;
+  const sl = Math.hypot(dz, dx) || 1, ux = dz / sl, uz = -dx / sl;
+  const tip = [base[0] + dx * len, base[1] + dy * len, base[2] + dz * len];
+  const mid = [base[0] + dx * len * 0.45, base[1] + dy * len * 0.45, base[2] + dz * len * 0.45];
+  const l = [mid[0] - ux * width, mid[1], mid[2] - uz * width];
+  const r = [mid[0] + ux * width, mid[1], mid[2] + uz * width];
+  const n = [dx * 0.35, 0.9, dz * 0.35];
+  part.leafTri(base, l, tip, shade, n);
+  part.leafTri(base, tip, r, shade, n);
+}
+
+export function buildTree(far = false) {
+  const bark = new Part(), leaf = new Part(), rnd = rng(113);
+  const BARK = 0x5a3f2c;
+  const barkColor = (j, i, p) => {
+    const k = (i * 1.7 + p[1] * 2.3) % 3;
+    return k < 1 ? 0x483222 : k < 2 ? BARK : 0x704f36;
+  };
+  const trunk = spline([[0, 0, 0], [0.05, 0.75, 0.03], [0.22, 1.5, 0.06],
+    [0.16, 2.3, 0.01], [0.28, 3.05, 0.02], [0.2, 3.6, -0.02]], 2);
+  const radii = [[0, 0.4], [0.1, 0.29], [0.42, 0.21], [0.72, 0.15], [1, 0.07]];
+  bark.tube(trunk, trunk.map((_, i) => sample(radii, i / (trunk.length - 1))[0]),
+    barkColor, { seg: far ? 4 : 8, smooth: false });
+  if (!far) for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + rnd() * 0.5, len = 0.5 + rnd() * 0.32;
+    const p0 = [Math.cos(a) * 0.1, 0.32, Math.sin(a) * 0.1];
+    const p1 = [Math.cos(a) * len * 0.55, 0.1, Math.sin(a) * len * 0.55];
+    const p2 = [Math.cos(a) * len, 0.02, Math.sin(a) * len];
+    bark.tube([p0, p1, p2], [[0.13, 0.11], [0.09, 0.07], [0.025, 0.02]], BARK,
+      { seg: 5, smooth: false });
+  }
+  const clusters = [
+    [0.2, 4.35, 0, 1.18, 3.15], [-1.45, 3.65, 0.35, 1.05, 1.9],
+    [1.5, 3.75, -0.3, 1.0, 2.1], [-0.65, 4.15, -0.85, 0.95, 2.7],
+    [0.95, 4.05, 0.85, 0.92, 2.75], [0.75, 3.25, 1.05, 0.78, 2.0],
+    [-0.8, 3.2, -1.0, 0.78, 2.05],
+  ];
+  clusters.forEach(([cx, cy, cz, r, h], ci) => {
+    let from = trunk[0];
+    for (const p of trunk) if (Math.abs(p[1] - h) < Math.abs(from[1] - h)) from = p;
+    const to = [cx, cy - r * 0.14, cz];
+    const mid = [mix(from[0], to[0], 0.52), mix(from[1], to[1], 0.32), mix(from[2], to[2], 0.56)];
+    const limb = spline([from, mid, to], far ? 1 : 2);
+    const lr = far ? [0.1, 0.035] : [0.13, 0.11, 0.085, 0.06, 0.035];
+    bark.tube(limb, lr, barkColor, { seg: far ? 4 : 6, smooth: false, caps: false });
+    if (!far) for (let k = 0; k < 2; k++) {
+      const t = 0.42 + k * 0.24, bp = limb[Math.min(limb.length - 1, Math.floor(t * limb.length))];
+      const a = ci * 1.7 + k * 2.5, len = r * (0.75 + rnd() * 0.35);
+      bark.tube([bp, [bp[0] + Math.cos(a) * len, bp[1] + 0.2 + rnd() * 0.28,
+        bp[2] + Math.sin(a) * len]], [0.045, 0.014], BARK, { seg: 4, caps: false });
+    }
+    const seed = 701 + ci * 31;
+    leafClump(leaf, [cx, cy, cz], r * 0.9, r * 0.7, r * 0.84, far ? 6 : 9, far ? 3 : 5, seed);
+    const sx = (ci & 1 ? 1 : -1) * r * 0.34, sz = ((ci % 3) - 1) * r * 0.22;
+    leafClump(leaf, [cx + sx, cy - r * 0.12, cz + sz], r * 0.58, r * 0.46, r * 0.55,
+      far ? 5 : 7, far ? 3 : 4, seed + 7);
+    if (!far) {
+      const crnd = rng(seed + 41);
+      for (let k = 0; k < 6; k++) {
+        const a = crnd() * TAU, up = 0.15 + crnd() * 0.85;
+        const base = [cx + Math.cos(a) * r * 0.7, cy + (crnd() - 0.5) * r * 0.7,
+          cz + Math.sin(a) * r * 0.6];
+        const len = r * (0.45 + crnd() * 0.35);
+        leafCard(leaf, base, [Math.cos(a), up, Math.sin(a)], len, len * 0.3,
+          grayHex(150 + crnd() * 96));
+      }
+    }
+  });
+  return node("tree", bark, { children: [node("leaves", leaf, { material: "leaf" })] });
+}
+
+function rockChunk(part, cx, cz, rx, ry, rz, rnd, seg, rows) {
+  const jag = Array.from({ length: seg }, () => 0.82 + rnd() * 0.36);
+  const levels = rows <= 3
+    ? [[0.88, 0], [1.0, 0.38], [0.72, 0.76], [0.2, 1]]
+    : [[0.84, 0], [1.0, 0.18], [0.96, 0.42], [0.8, 0.66], [0.5, 0.88], [0.16, 1]];
+  const rings = levels.map(([s, t], j) => {
+    const off = j & 1 ? 0.13 : -0.07;
+    return Array.from({ length: seg }, (_, i) => {
+      const a = (i / seg) * TAU + off;
+      const k = s * jag[i] * (0.94 + rnd() * 0.12);
+      return [cx + Math.cos(a) * rx * k, t * ry, cz + Math.sin(a) * rz * k];
+    });
+  });
+  part.loft(rings, (j, i, p) => {
+    const t = Math.max(0, Math.min(1, p[1] / (ry || 1)));
+    const n = Math.sin(p[0] * 21.7 + p[2] * 15.3 + j * 2.1) * 0.5 + 0.5;
+    return grayHex(114 + 120 * t + 26 * (n - 0.5));
+  }, { smooth: false });
+}
+
+export function buildRock(far = false) {
+  const rock = new Part(), moss = new Part(), rnd = rng(211);
+  const chunks = far
+    ? [[0, 0, 0.86, 1.28, 0.78], [0.58, 0.28, 0.5, 0.74, 0.5],
+      [-0.56, -0.24, 0.46, 0.62, 0.5], [0.12, -0.06, 0.4, 0.46, 0.38]]
+    : [[0, 0, 0.88, 1.28, 0.8], [0.64, 0.26, 0.54, 0.76, 0.5],
+      [-0.58, -0.26, 0.5, 0.66, 0.5], [0.16, -0.1, 0.46, 0.5, 0.4],
+      [-0.15, 0.62, 0.34, 0.36, 0.3], [0.52, -0.62, 0.3, 0.3, 0.3],
+      [-0.92, 0.46, 0.18, 0.16, 0.2], [0.9, 0.5, 0.14, 0.12, 0.16],
+      [0.24, -0.8, 0.16, 0.13, 0.18]];
+  for (const [cx, cz, rx, ry, rz] of chunks)
+    rockChunk(rock, cx, cz, rx, ry, rz, rnd, far ? 5 : 7, far ? 3 : 4);
+  const patch = (c, rx, ry, rz, seg) => moss.blob(c, rx, ry, rz,
+    (j, i, p) => grayHex(164 + 74 * (0.5 + 0.5 * Math.sin(p[0] * 17 + p[2] * 13))),
+    seg, 3, false);
+  patch([0.02, 1.18, -0.03], 0.48, 0.11, 0.4, far ? 6 : 8);
+  patch([0.63, 0.7, 0.23], 0.3, 0.09, 0.26, far ? 5 : 7);
+  if (!far) {
+    patch([-0.58, 0.61, -0.26], 0.27, 0.08, 0.24, 7);
+    patch([0.16, 1.31, -0.11], 0.25, 0.07, 0.2, 6);
+  }
+  return node("rock", rock, { material: "rock", children: [node("moss", moss, { material: "moss" })] });
+}
+
+export function buildShrub(far = false) {
+  const bark = new Part(), leaf = new Part(), rnd = rng(307);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TAU + rnd() * 0.55, h = 0.55 + rnd() * 0.45;
+    const reach = 0.34 + rnd() * 0.28;
+    const base = [Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07];
+    const tip = [Math.cos(a) * reach, h, Math.sin(a) * reach];
+    const mid = [Math.cos(a) * reach * 0.48, h * 0.6, Math.sin(a) * reach * 0.48];
+    bark.tube(far ? [base, tip] : spline([base, mid, tip], 2), [0.05, 0.028, 0.012],
+      i & 1 ? 0x5a4030 : 0x493326, { seg: far ? 4 : 6, caps: false });
+  }
+  const clusters = [
+    [0, 0.88, 0, 0.55], [0.55, 0.72, 0.22, 0.43], [-0.52, 0.7, 0.28, 0.4],
+    [0.12, 0.66, -0.56, 0.4], [-0.28, 0.78, -0.32, 0.36], [0.3, 0.52, 0.58, 0.34],
+  ];
+  clusters.forEach(([cx, cy, cz, r], ci) => {
+    const seed = 911 + ci * 23;
+    leafClump(leaf, [cx, cy, cz], r, r * 0.72, r * 0.9, far ? 5 : 7, far ? 3 : 4, seed);
+    if (!far) {
+      const crnd = rng(seed + 13);
+      for (let k = 0; k < 4; k++) {
+        const a = crnd() * TAU, base = [cx + Math.cos(a) * r * 0.68,
+          cy + (crnd() - 0.5) * r * 0.55, cz + Math.sin(a) * r * 0.6];
+        const len = r * (0.45 + crnd() * 0.3);
+        leafCard(leaf, base, [Math.cos(a), 0.3 + crnd() * 0.7, Math.sin(a)],
+          len, len * 0.32, grayHex(145 + crnd() * 100));
+      }
+    }
+  });
+  return node("shrub", bark, { children: [node("leaves", leaf, { material: "leaf" })] });
 }

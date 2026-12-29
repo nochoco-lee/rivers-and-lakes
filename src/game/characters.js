@@ -3,7 +3,7 @@
 import { M, S } from "./state.js?v=202612293100";
 import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612293100";
 import { windMat } from "./wind.js?v=202612293100";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612293100";
+import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612293100";
 import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612293100";
 import { addCollider } from "./physics.js?v=202612293100";
 import { Part } from "./geom.js?v=202612293100";
@@ -404,10 +404,32 @@ export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
     g.add(grass);
   }
   M.chunkGroup = saved;
-  const size = 0.9 + rnd() * 0.3; // 거점·지형 잎색을 입히고 크기와 방향을 흩는다
-  AssetManager.place("pine", g, { lod: PINE_LOD, scale: [1.15 * size, 1.05 * size, 1.15 * size], rotationY: rnd() * 6.28,
+  const size = 0.88 + rnd() * 0.3;
+  AssetManager.place("tree", g, { lod: TREE_LOD,
+    scale: [size, 0.92 + size * 0.12, size], rotationY: rnd() * 6.28,
     tint: { leaf: leafColor }, shareTint: true });
   addCollider(x, z, 0.8, 0.8, baseY + 5);
+}
+
+export function shrub(x, z, baseY = 0, leafColor = 0x5a8a4a) {
+  const g = new THREE.Group(); g.position.set(x, baseY, z); M.chunkGroup.add(g);
+  const saved = M.chunkGroup; M.chunkGroup = g;
+  const rnd = seededAt(x, z, 7);
+  const base = new THREE.Color(leafColor);
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.57 + rnd() * 0.7, r = 0.22 + rnd() * 0.28;
+    const c = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 5),
+      windMat(base.clone().offsetHSL(0, 0, (rnd() - 0.5) * 0.08).getHex(), {
+        amplitude: 0.07, frequency: 1.35, minY: 0, maxY: 0.9, cross: 0.5,
+      }));
+    c.scale.y = 0.72;
+    c.position.set(Math.cos(a) * r * 0.7, 0.32 + rnd() * 0.3, Math.sin(a) * r * 0.7);
+    c.castShadow = true; g.add(c);
+  }
+  M.chunkGroup = saved;
+  const size = 0.82 + rnd() * 0.42;
+  AssetManager.place("shrub", g, { lod: SHRUB_LOD, scale: [size, size, size],
+    rotationY: rnd() * 6.28, tint: { leaf: leafColor }, shareTint: true });
 }
 
 // 말 걸음: 실제 이동 속도로 대각선 트롯을 굴린다. 서 있으면 다리를 모으고 선다.

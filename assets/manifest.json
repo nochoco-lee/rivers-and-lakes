@@ -8,6 +8,30 @@
    "path": "models/bamboo.gltf",
    "version": 3
   },
+  "tree_far": {
+   "path": "models/tree_far.gltf",
+   "version": 1
+  },
+  "tree": {
+   "path": "models/tree.gltf",
+   "version": 1
+  },
+  "rock_far": {
+   "path": "models/rock_far.gltf",
+   "version": 1
+  },
+  "rock": {
+   "path": "models/rock.gltf",
+   "version": 1
+  },
+  "shrub_far": {
+   "path": "models/shrub_far.gltf",
+   "version": 1
+  },
+  "shrub": {
+   "path": "models/shrub.gltf",
+   "version": 1
+  },
   "character_far": {
    "path": "models/character_far.gltf",
    "version": 2
@@ -106,5 +130,5 @@
   }
  },
  "schemaVersion": 1,
- "version": 13
+ "version": 14
 }
