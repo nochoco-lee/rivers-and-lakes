@@ -122,6 +122,8 @@ export interface GameSaveData {
   arena?: unknown;
   /** 거점 생활키트: 약초·조제·차·바둑·골동품·만두 기록 (game/courtyard-rules.js 규칙). 구버전에는 없을 수 있다. */
   courtyard?: unknown;
+  /** 반복 쓰러짐 기록 (core/down-recovery.ts). 구버전에는 없을 수 있다. */
+  downRecovery?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -470,6 +472,15 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
         errors.push("hunting.depleted가 객체가 아니다");
     }
   }
+  // 반복 쓰러짐 기록은 구버전 세이브에 없을 수 있다 (sanitizeDownRecovery).
+  const downRecovery = (data as Record<string, unknown>).downRecovery;
+  if (downRecovery !== undefined && downRecovery !== null) {
+    if (!isObj(downRecovery)) errors.push("downRecovery가 객체가 아니다");
+    else if (downRecovery.downs !== undefined &&
+        (!Array.isArray(downRecovery.downs) ||
+         downRecovery.downs.some((t) => !isNum(t) || t < 0)))
+      errors.push("downRecovery.downs가 올바르지 않다");
+  }
   // 개방 정보망 쿨다운은 구버전 세이브에 없을 수 있다 (sanitizeInfoNetwork).
   const infoNetwork = (data as Record<string, unknown>).infoNetwork;
   if (infoNetwork !== undefined && infoNetwork !== null) {
@@ -718,6 +729,9 @@ export function repairGameSave(data: unknown):
     (v.kills !== undefined && !isObj(v.kills)) ||
     (v.harvested !== undefined && !isNum(v.harvested)) ||
     (v.depleted !== undefined && !isObj(v.depleted))));
+  dropIf("downRecovery", (v: any) => v !== null && (!isObj(v) ||
+    (v.downs !== undefined && (!Array.isArray(v.downs) ||
+      v.downs.some((t: unknown) => !isNum(t) || t < 0)))));
   dropIf("infoNetwork", (v) => v !== null && (!isObj(v) ||
     (v.lastByTopic !== undefined && (!isObj(v.lastByTopic) ||
       Object.values(v.lastByTopic).some((x) => !isNum(x) || x < 0))) ||

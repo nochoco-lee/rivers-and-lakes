@@ -3,18 +3,20 @@
 // src/core/wildlife.ts 미러다. 설계는 docs/wildlife-hunting.md.
 // 거점 밖 야외에서만 지형별 짐승이 돌아다니고, 공격으로 사냥해
 // 사체에서 고기·가죽을 얻어 식사·상점 경제와 연결된다.
-// 그래픽 파일(scene/textures/characters)은 건드리지 않고 scene의
-// box/cyl/label 헬퍼로 단순 도형 짐승을 세운다.
-import { M, S } from "./state.js?v=202612293200";
-import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612293200";
-import { box, cyl, label } from "./scene.js?v=202612293200";
-import { spawnSurfaceHeight } from "./physics.js?v=202612293200";
-import { grantItem, itemDefById } from "./economy.js?v=202612293200";
-import { toast } from "./ui.js?v=202612293200";
-import { playSfx } from "./audio.js?v=202612293200";
-import { trainByAction } from "./martial.js?v=202612293200";
-import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612293200";
-import { tagOccluder } from "./occluder.js?v=202612293200";
+// 종별 절차 glTF(animal_*.gltf)를 불러오고, 로드 전·실패 시에는
+// scene의 box/cyl/label 헬퍼로 만든 단순 도형 폴백을 쓴다.
+import { M, S } from "./state.js?v=202612300100";
+import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612300100";
+import { box, cyl, label } from "./scene.js?v=202612300100";
+import { spawnSurfaceHeight } from "./physics.js?v=202612300100";
+import { grantItem, itemDefById } from "./economy.js?v=202612300100";
+import { toast } from "./ui.js?v=202612300100";
+import { playSfx } from "./audio.js?v=202612300100";
+import { trainByAction } from "./martial.js?v=202612300100";
+import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612300100";
+import { tagOccluder } from "./occluder.js?v=202612300100";
+import { AssetManager } from "./assets.js?v=202612300100";
+import { DISPERSE_FLEE_SEC, recoverGraceActive } from "./down-recovery.js?v=202612300100";
 
 // ---------- 코어 미러 ----------
 export const SPECIES = [
@@ -235,10 +237,18 @@ function buildAnimalMesh(def) {
     def.behavior === "flee" ? "#cfe8c0" : "#ffb0a0");
   lb.position.set(0, 1.55 * s + 0.35, 0);
   lb.scale.set(1.7, 0.42, 1);
+  lb.userData.keepWithAsset = true;
   g.add(lb);
   g.userData.person = true; // 짐승도 카메라 가림 대상이 아니다
   tagOccluder(g, "never");
   if (M.chunkGroup) M.chunkGroup.add(g);
+  AssetManager.place("animal_" + def.id, g, {
+    scale: [s, s, s],
+    onLoad(root) {
+      const legs = ["fl", "fr", "bl", "br"].map((n) => root.getObjectByName("leg_" + n));
+      if (legs.every(Boolean)) g.userData.animalRig = { legs };
+    },
+  });
   return g;
 }
 
@@ -248,7 +258,7 @@ function spawnAnimal(def, plan, packId, x, z) {
     id: `animal_${++animalSeq}`, speciesId: def.id, def, packId,
     pos: new THREE.Vector3(x, y, z), yaw: Math.random() * Math.PI * 2,
     hp: plan.hp, maxHp: plan.hp, dmg: plan.dmg, tier: plan.tier,
-    mode: "wander", provoked: false, dead: false, harvested: false,
+    mode: "wander", provoked: false, dead: false, harvested: false, disperseT: 0,
     wanderT: Math.random() * 3, targetX: x, targetZ: z,
     attackCd: 0, carcassT: 0, bobPhase: Math.random() * 6,
     group: buildAnimalMesh(def),
@@ -298,6 +308,28 @@ export function clearAnimals() {
   spawnTimer = 0; dangerToastTier = -1;
 }
 
+/**
+ * 플레이어가 쓰러진 순간: 늑대 무리든 맹수든 표적을 풀고 흩어진다
+ * (down-recovery.js). 시체를 향해 달려들지 않으며, 회복 유예가 끝나도
+ * provoked가 풀려 있어 다시 자극받기 전에는 덤비지 않는다.
+ */
+export function disperseAnimals() {
+  const p = S.player;
+  let dispersed = 0;
+  for (const a of animals) {
+    if (a.dead) continue;
+    if (a.provoked || a.mode === "chase") dispersed++;
+    a.provoked = false;
+    a.disperseT = Math.max(a.disperseT || 0, DISPERSE_FLEE_SEC + 2);
+    a.mode = "flee";
+    const dx = a.pos.x - p.pos.x, dz = a.pos.z - p.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    a.targetX = a.pos.x + dx / d * 26;
+    a.targetZ = a.pos.z + dz / d * 26;
+  }
+  return dispersed;
+}
+
 function trySpawnAround() {
   const p = S.player;
   const here = dangerHere(p.pos.x, p.pos.z);
@@ -328,6 +360,8 @@ const packAlive = (a) =>
 
 function killAnimal(a) {
   a.dead = true; a.carcassT = 180; // 사체는 3분 남는다
+  const rig = a.group.userData.animalRig;
+  if (rig) for (const leg of rig.legs) leg.rotation.x = 0;
   const h = hunting();
   h.kills[a.speciesId] = (h.kills[a.speciesId] || 0) + 1;
   const w = worldOf(a.pos.x, a.pos.z);
@@ -352,9 +386,11 @@ function killAnimal(a) {
 function damageAnimal(best, dmg, fx, fz) {
   best.hp -= dmg;
   best.provoked = true;
+  // 회복 유예 중 먼저 짐승을 치면 유예는 끝난다 (명백한 재도발)
+  S.player.recoverGraceT = 0;
   best.pos.x += fx * 0.6; best.pos.z += fz * 0.6;
   for (const b of animals)
-    if (b.packId === best.packId && !b.dead) b.provoked = true;
+    if (b.packId === best.packId && !b.dead) { b.provoked = true; b.disperseT = 0; }
   playSfx("hit", Math.min(1.2, 0.6 + dmg / 50));
   trainByAction("combat");
   if (best.hp <= 0) killAnimal(best);
@@ -427,8 +463,9 @@ export function updateWildlife(dt, hurtPlayer) {
   }
   if (S.boatVoyage && S.boatVoyage.state !== "anchored") return; // 항해 중 제외
   const p = S.player;
+  const grace = recoverGraceActive(p); // 쓰러짐·회복 유예 중에는 덤비지 않는다
   spawnTimer -= dt;
-  if (spawnTimer <= 0) { spawnTimer = 1.2; trySpawnAround(); }
+  if (spawnTimer <= 0) { spawnTimer = 1.2; if (!grace) trySpawnAround(); }
   for (const a of [...animals]) {
     const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z;
     const dist = Math.hypot(dx, dz);
@@ -438,7 +475,14 @@ export function updateWildlife(dt, hurtPlayer) {
       continue;
     }
     if (dist > 125) { removeAnimal(a); continue; } // 시야 밖 개체는 정리
-    const mode = animalDecision({
+    if ((a.disperseT || 0) > 0) a.disperseT -= dt;
+    // 쓰러진 플레이어·회복 유예·흩어지는 중에는 추격 판정을 덮어쓴다:
+    // 가까우면 반대쪽으로 물러나고, 멀어지면 어슬렁거림으로 돌아간다.
+    if (grace || (a.disperseT || 0) > 0) {
+      a.provoked = false;
+      a.mode = dist < a.def.detect * 1.8 ? "flee" : "wander";
+    }
+    const mode = (grace || (a.disperseT || 0) > 0) ? a.mode : animalDecision({
       behavior: a.def.behavior, speciesId: a.speciesId,
       hpFrac: a.hp / a.maxHp, dist,
       detect: a.def.detect * (S.horse.mounted ? 1.25 : 1), // 말은 더 멀리서 알아챈다
@@ -483,5 +527,14 @@ export function updateWildlife(dt, hurtPlayer) {
       a.pos.y + (speed > 0 ? Math.abs(Math.sin(a.bobPhase)) * 0.07 * a.def.size : 0),
       a.pos.z);
     a.group.rotation.y = a.yaw;
+    const rig = a.group.userData.animalRig;
+    if (rig) {
+      const amp = speed > 0 ? Math.min(0.62, speed * 0.13) : 0;
+      const sw = Math.sin(a.bobPhase * 2.15) * amp;
+      rig.legs[0].rotation.x = sw;
+      rig.legs[1].rotation.x = -sw;
+      rig.legs[2].rotation.x = -sw;
+      rig.legs[3].rotation.x = sw;
+    }
   }
 }

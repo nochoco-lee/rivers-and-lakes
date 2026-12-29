@@ -4,11 +4,12 @@
 // 무장해제를 경고하다가, 유예가 지나면 공격한다. 야외·사파 영역
 // (홍등가·뒷골목)·사파/마교 거점에서는 단속이 없거나 약하다.
 // 자기 문파 본거지 소속원·높은 지위·높은 평판은 허용 범위가 넓다.
-import { S } from "./state.js?v=202612293200";
-import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612293200";
-import { isVillain, zoneKindAt } from "./rules.js?v=202612293200";
-import { toast, updateHud } from "./ui.js?v=202612293200";
-import { playSfx } from "./audio.js?v=202612293200";
+import { S } from "./state.js?v=202612300100";
+import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612300100";
+import { isVillain, zoneKindAt } from "./rules.js?v=202612300100";
+import { toast, updateHud } from "./ui.js?v=202612300100";
+import { playSfx } from "./audio.js?v=202612300100";
+import { recoverGraceActive } from "./down-recovery.js?v=202612300100";
 
 // ---------- 코어 미러 ----------
 export function armedAllowance(ctx) {
@@ -138,7 +139,7 @@ export const armedWarnState = () => warnState;
 /** 매 틱 무장 단속 (sim.step). 경고 → 유예 → 치안 담당 공격. */
 export function updateArmed(dt) {
   const p = S.player;
-  if (p.downed) return;
+  if (recoverGraceActive(p)) return; // 쓰러짐·회복 유예 중 무장 단속 없음
   if (S.duel) { // 공식 대결(비무·서열전) 중 무장은 단속 대상이 아니다
     if (warnState.warned || warnState.hostile) {
       warnState.warned = false; warnState.warnT = 0; warnState.hostile = false;

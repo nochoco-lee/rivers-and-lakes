@@ -1,18 +1,19 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612293200";
-import { locationById } from "./map.js?v=202612293200";
-import { makeNpc } from "./characters.js?v=202612293200";
-import { groundHeight } from "./physics.js?v=202612293200";
-import { moveNpcToward } from "./pathfinding.js?v=202612293200";
-import { toast } from "./ui.js?v=202612293200";
-import { addLedger } from "./systems.js?v=202612293200";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612293200";
-import { isVillain, zoneKindAt } from "./rules.js?v=202612293200";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612293200";
-import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612293200";
-import { effectiveFactionOf, frontline } from "./frontline.js?v=202612293200";
+import { S } from "./state.js?v=202612300100";
+import { locationById } from "./map.js?v=202612300100";
+import { makeNpc } from "./characters.js?v=202612300100";
+import { groundHeight } from "./physics.js?v=202612300100";
+import { moveNpcToward } from "./pathfinding.js?v=202612300100";
+import { toast } from "./ui.js?v=202612300100";
+import { addLedger } from "./systems.js?v=202612300100";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612300100";
+import { isVillain, zoneKindAt } from "./rules.js?v=202612300100";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612300100";
+import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612300100";
+import { effectiveFactionOf, frontline } from "./frontline.js?v=202612300100";
+import { recoverGraceActive } from "./down-recovery.js?v=202612300100";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -361,7 +362,7 @@ let borderEncounterReadyAt = 0; // 게임 분 기준 접경 조우 쿨다운
  */
 function updateBorderEncounter() {
   const p = S.player;
-  if (p.disguised || p.downed || S.gameMin < borderEncounterReadyAt) return;
+  if (p.disguised || recoverGraceActive(p) || S.gameMin < borderEncounterReadyAt) return;
   if (S.faction !== "magyo" && S.faction !== "jeongpa") return;
   const w = S.wilderness;
   for (const loc of WORLD_LOCATIONS) {
@@ -472,6 +473,9 @@ export function updateSectAlert(dt) {
     });
     if (next === 3) setStage(loc, 3);
     else if (next === 1 && base < 2) { setStage(loc, 1); toast("물러나자 경계가 조금 풀렸다…", 2600); }
+  } else if (a.stage === 3 && recoverGraceActive(p)) {
+    // 쓰러짐·회복 유예 중에는 적대 단계여도 새로 달려들지 않는다.
+    // 단계 자체는 남아 있어, 유예가 끝날 때까지 머물면 다시 적대한다.
   } else if (a.stage === 3) {
     // 적대 유지. 원수 본거지·도시 마교인 사냥은 위장 없이 거점에 있는 한
     // 가라앉지 않는다 — 따돌려도 다시 발견하면 바로 공격한다.

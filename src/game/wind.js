@@ -23,8 +23,12 @@ export function updateWind(dt, strength = 1) {
 const f4 = (v) => Number(v).toFixed(4);
 
 // 재질에 바람 버텍스 변형을 주입한다. 같은 옵션 키는 셰이더 프로그램을 공유한다.
+const windApplied = new WeakSet();
 export function applyWind(material, opts = {}) {
-  if (!material || material.userData.wind) return material;
+  if (!material || windApplied.has(material)) return material;
+  windApplied.add(material);
+  if (material.userData?.wind && Object.prototype.hasOwnProperty.call(material, "onBeforeCompile"))
+    return material;
   const amplitude = opts.amplitude ?? 0.12;
   const frequency = opts.frequency ?? 1.15;
   const minY = opts.minY ?? 0;

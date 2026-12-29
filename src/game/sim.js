@@ -1,39 +1,40 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, isVillain } from "./rules.js?v=202612293200";
-import { HORSE_SPEED } from "./data.js?v=202612293200";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612293200";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612293200";
-import { spawnBrother } from "./hub-chunk.js?v=202612293200";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612293200";
-import { toast } from "./ui.js?v=202612293200";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612293200";
-import { camYaw, input, joy, keys } from "./input.js?v=202612293200";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612293200";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612293200";
-import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612293200";
-import { updateQuestReach } from "./quests.js?v=202612293200";
-import { updateSectAlert } from "./hostility.js?v=202612293200";
-import { alightRide, updateRoadEvents } from "./road-events.js?v=202612293200";
-import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612293200";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612293200";
-import { saveGame } from "./save.js?v=202612293200";
-import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612293200";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612293200";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612293200";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612293200";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612293200";
-import { updateMagyo } from "./magyo.js?v=202612293200";
-import { updateCrime } from "./crime.js?v=202612293200";
-import { currentMountSpeed, updateHorse } from "./horse.js?v=202612293200";
-import { updateStory } from "./story.js?v=202612293200";
-import { updateArmed } from "./armed.js?v=202612293200";
-import { updatePlayerSect } from "./player-sect.js?v=202612293200";
-import { updateFrontline } from "./frontline.js?v=202612293200";
-import { updateWildlife } from "./wildlife.js?v=202612293200";
-import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612293200";
-import { updateSectDiscipline } from "./sects.js?v=202612293200";
-import { updateArenaChallenge } from "./arena-pilot.js?v=202612293200";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, isVillain } from "./rules.js?v=202612300100";
+import { HORSE_SPEED } from "./data.js?v=202612300100";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612300100";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612300100";
+import { spawnBrother } from "./hub-chunk.js?v=202612300100";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612300100";
+import { toast } from "./ui.js?v=202612300100";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612300100";
+import { camYaw, input, joy, keys } from "./input.js?v=202612300100";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612300100";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612300100";
+import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612300100";
+import { updateQuestReach } from "./quests.js?v=202612300100";
+import { updateSectAlert } from "./hostility.js?v=202612300100";
+import { alightRide, updateRoadEvents } from "./road-events.js?v=202612300100";
+import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612300100";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612300100";
+import { saveGame } from "./save.js?v=202612300100";
+import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612300100";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612300100";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612300100";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612300100";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612300100";
+import { updateMagyo } from "./magyo.js?v=202612300100";
+import { updateCrime } from "./crime.js?v=202612300100";
+import { currentMountSpeed, updateHorse } from "./horse.js?v=202612300100";
+import { updateStory } from "./story.js?v=202612300100";
+import { updateArmed } from "./armed.js?v=202612300100";
+import { updatePlayerSect } from "./player-sect.js?v=202612300100";
+import { updateFrontline } from "./frontline.js?v=202612300100";
+import { updateWildlife } from "./wildlife.js?v=202612300100";
+import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612300100";
+import { updateSectDiscipline } from "./sects.js?v=202612300100";
+import { updateArenaChallenge } from "./arena-pilot.js?v=202612300100";
+import { disperseHostiles, recoverGraceActive } from "./down-recovery.js?v=202612300100";
 
 export function step(dt) {
   const p = S.player;
@@ -45,6 +46,11 @@ export function step(dt) {
   }
   S.tick++;
   if (S.tick % 900 === 0) saveGame(); // 자동 저장: 30초마다 (지속성, docs/spec-review.md)
+  // 쓰러짐·회복 유예 중에는 어떤 경로로도 적대가 다시 붙지 않는다
+  // (문파 경계·추격·토벌·무장 단속이 hostileT를 다시 켜도 여기서 푼다).
+  if (recoverGraceActive(p))
+    disperseHostiles(S.npcs, p.pos,
+      { duelOpponent: S.duel ? S.duel.opponent : null });
   updateQuestReach(); // 야외 조사 지점 도달 판정
   updateSectAlert(dt); // 문파/세력 경계·경고·적대 단계
   const rideMove = updateRoadEvents(dt); // 표행·녹림·기연 + 동승 이동
@@ -70,6 +76,7 @@ export function step(dt) {
   // 행동불능/내상 타이머
   if (p.downed) { p.downT -= dt; if (p.downT <= 0) recoverPlayer(); }
   if (p.injuryT > 0) p.injuryT -= dt;
+  if (p.recoverGraceT > 0) p.recoverGraceT = Math.max(0, p.recoverGraceT - dt);
   // 이동 입력: 키보드(WASD) + 조이스틱, 카메라 기준 (행동불능 중 불가, 내상 중 저하)
   let ix = p.downed ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
   let iz = p.downed ? 0 : (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + joy.y;
@@ -453,6 +460,8 @@ export function step(dt) {
         hurtPlayer(stats.damage); // 비무 패배는 downPlayer에서 선언 처리
         gainNpcCombatGrowth(n, 0.25);
       }
+    } else if (h.state === "fight" && recoverGraceActive(p)) {
+      h.state = "patrol"; h.loseT = 0; // 쓰러진 상대는 제압을 마치고 순찰로 돌아간다
     } else if (h.state === "fight") {
       const lost = distP > 20 || p.pos.y > 2.4; // 도주/지붕으로 목격 끊기
       h.loseT = lost ? h.loseT + dt : 0;
@@ -513,6 +522,20 @@ export function step(dt) {
   // 비무 상대(사파) AI / 복수자 AI
   {
     const combatMove = (n, speed, dmg) => {
+      // 쓰러짐·회복 유예 중에는 공식 대결 상대를 빼고 아무도 쫓아오지 않는다
+      if (recoverGraceActive(p) && !(S.duel && S.duel.opponent === n)) {
+        if (n.fleeT > 0) { // 흩어지는 중이면 반대쪽으로 물러난다 (복수자 등)
+          n.fleeT -= dt;
+          const fd = n.pos.clone().sub(p.pos); fd.y = 0;
+          if (fd.length() > 0.01) {
+            fd.normalize();
+            n.pos.x += fd.x * 3.6 * dt; n.pos.z += fd.z * 3.6 * dt;
+            n.mesh.group.rotation.y = Math.atan2(fd.x, fd.z);
+          }
+        }
+        n.mesh.group.position.copy(n.pos);
+        return;
+      }
       const stats = npcCombatStats(n, speed, dmg); // NPC 무공 성장 반영
       const d = p.pos.clone().sub(n.pos); d.y = 0;
       // 벽 뒤 플레이어는 A*로 돌아서 쫓아온다. 가까워도 벽이 막으면 공격하지 않는다.

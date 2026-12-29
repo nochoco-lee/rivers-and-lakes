@@ -2,15 +2,16 @@
 // 설계 docs/taboo-aftermath.md. 정화는 몸 흔적만 씻고 목격·소문·원한은
 // 남긴다. 토벌대는 목격 소문이 굳은 뒤 예고와 지연을 거쳐 찾아오며,
 // 현상금 사냥꾼과 달리 뇌물로 물러나지 않는다.
-import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612293200";
-import { toast } from "./ui.js?v=202612293200";
-import { WORLD_LOCATIONS, martialArtDefs, sectDefs } from "./data.js?v=202612293200";
-import { clampStanding, zoneAtPos } from "./rules.js?v=202612293200";
-import { advanceGameTime, locationById } from "./map.js?v=202612293200";
-import { makeNpc, playerMesh } from "./characters.js?v=202612293200";
-import { groundHeight } from "./physics.js?v=202612293200";
-import { currentPlayerPower, decideBehavior, npcPower, personalityFor } from "./behavior.js?v=202612293200";
-import { playSfx } from "./audio.js?v=202612293200";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612300100";
+import { toast } from "./ui.js?v=202612300100";
+import { WORLD_LOCATIONS, martialArtDefs, sectDefs } from "./data.js?v=202612300100";
+import { clampStanding, zoneAtPos } from "./rules.js?v=202612300100";
+import { advanceGameTime, locationById } from "./map.js?v=202612300100";
+import { makeNpc, playerMesh } from "./characters.js?v=202612300100";
+import { groundHeight } from "./physics.js?v=202612300100";
+import { currentPlayerPower, decideBehavior, npcPower, personalityFor } from "./behavior.js?v=202612300100";
+import { playSfx } from "./audio.js?v=202612300100";
+import { RECOVER_GRACE_SEC, recoverGraceActive } from "./down-recovery.js?v=202612300100";
 
 // ---------- 코어 미러 규칙 ----------
 export const GAME_MIN_PER_DAY = 1440;
@@ -515,6 +516,7 @@ export function updateTabooAftermath(dt) {
       p.gold -= cost;
       advanceGameTime(720);
       p.hp = 35; p.downed = false; p.downT = 0; p.injuryT = 30;
+      p.recoverGraceT = RECOVER_GRACE_SEC; p.downRelocate = false;
       playerMesh.group.rotation.z = 0;
       resolveActivePursuit("surrendered", true);
       toast(`⛓ 정파 토벌대에 붙잡혔다. 보상금 ${cost}냥과 반나절의 문초 끝에 풀려났다`, 5600);
@@ -528,6 +530,7 @@ export function updateTabooAftermath(dt) {
       toast("🏃 정파 토벌대를 따돌렸다. 소집은 잠시 늦춰지지만 원한은 남는다", 5000);
       return;
     }
+    if (recoverGraceActive(p)) return; // 유예 중 토벌대가 다시 붙지 않는다
     for (const n of unresolved) {
       if (n.pursuitMode === "attack")
         n.hostileT = Math.max(n.hostileT || 0, 12);
@@ -545,7 +548,7 @@ export function updateTabooAftermath(dt) {
   if (tabooPursuitWarning(state, tier, S.gameMin))
     toast(`🗞 소문: 정파 토벌대가 ${tier >= 3 ? "반나절 안에" : "내일쯤"} ` +
       "닿는다고 한다… (무림맹·관아에서 속죄 가능, 약방 정화로 압력 완화 가능)", 6200);
-  if (!tabooPursuitDue(state, tier, S.gameMin) || p.downed) return;
+  if (!tabooPursuitDue(state, tier, S.gameMin) || recoverGraceActive(p)) return;
   const delay = (minutes, message) => {
     state.dueGameMin = S.gameMin + minutes;
     if (S.gameMin - delayToastedAt > GAME_MIN_PER_DAY) {

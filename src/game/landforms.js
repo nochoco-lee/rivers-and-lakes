@@ -4,11 +4,11 @@
 // - 꼭대기 능선은 불규칙한 방사형 링 + 꼭짓점 지터, 면마다 명암을 구워
 //   로우폴리 바위 질감을 낸다. snow 옵션이면 상단 면을 눈 덮인 캡으로 분리한다.
 // - 다른 지형 생성기로 교체할 때는 mountainPeak() 시그니처만 유지하면 된다.
-import { mat } from "./scene.js?v=202612293200";
+import { mat } from "./scene.js?v=202612300100";
 import {
   PEAK_VARIANTS as VARIANTS, PEAK_SEGMENTS as SEGMENTS, PEAK_RINGS as RINGS,
   PEAK_PROFILE_R as PROFILE_R, PEAK_PROFILE_Y as PROFILE_Y,
-} from "./landform-shape.js?v=202612293200";
+} from "./landform-shape.js?v=202612300100";
 
 const variantCache = new Map();
 
@@ -54,12 +54,18 @@ function buildVariant(index) {
   const apex = [(rnd() - 0.5) * 0.18, 1, (rnd() - 0.5) * 0.18];
   const rockPos = [], rockCol = [], snowPos = [], snowCol = [];
   const snowLine = 0.5 + rnd() * 0.12;
+  const snowWave = 0.018 + rnd() * 0.022, snowPhase = rnd() * TAU;
   const addTri = (a, b, c) => {
     const key = rnd();
     const shadeRock = (ny, y) => (0.78 + 0.22 * clamp01(ny)) *
-      (0.82 + 0.18 * clamp01(y)) * (0.9 + key * 0.17);
+      (0.82 + 0.18 * clamp01(y)) * (0.9 + key * 0.17) *
+      (0.94 + 0.06 * Math.sin(y * 34 + key * 7));
     addFace(rockPos, rockCol, a, b, c, shadeRock);
-    if ((a[1] + b[1] + c[1]) / 3 > snowLine) {
+    const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, cz = (a[2] + b[2] + c[2]) / 3;
+    const ang = Math.atan2(cz, cx);
+    const limit = snowLine + snowWave * Math.sin(ang * 5 + snowPhase) +
+      snowWave * 0.45 * Math.sin(ang * 11 + key * 5);
+    if (cy > limit) {
       const lift = (p) => [p[0] * 1.025, p[1] * 1.008 + 0.004, p[2] * 1.025];
       const shadeSnow = (ny, y) => (0.86 + 0.14 * clamp01(ny)) * (0.9 + 0.1 * clamp01(y));
       addFace(snowPos, snowCol, lift(a), lift(b), lift(c), shadeSnow);
@@ -141,6 +147,18 @@ export function mountainPeak(opts = {}) {
     skirt.castShadow = false;
     skirt.receiveShadow = true;
     g.add(skirt);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + rnd() * 1.5 + 0.4;
+    const dist = size * (0.62 + rnd() * 0.18);
+    const sc = size * (0.14 + rnd() * 0.1);
+    const crag = new THREE.Mesh(variantFor(variantSeed + i + 5).rock, rockMat);
+    crag.scale.set(sc, sc * (0.85 + rnd() * 0.3), sc);
+    crag.position.set(Math.cos(a) * dist, size * 0.14, Math.sin(a) * dist);
+    crag.rotation.y = rnd() * TAU;
+    crag.castShadow = sc > size * 0.17;
+    crag.receiveShadow = true;
+    g.add(crag);
   }
   return g;
 }

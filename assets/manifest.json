@@ -8,6 +8,30 @@
    "path": "models/bamboo.gltf",
    "version": 3
   },
+  "tree_far": {
+   "path": "models/tree_far.gltf",
+   "version": 1
+  },
+  "tree": {
+   "path": "models/tree.gltf",
+   "version": 1
+  },
+  "rock_far": {
+   "path": "models/rock_far.gltf",
+   "version": 1
+  },
+  "rock": {
+   "path": "models/rock.gltf",
+   "version": 1
+  },
+  "shrub_far": {
+   "path": "models/shrub_far.gltf",
+   "version": 1
+  },
+  "shrub": {
+   "path": "models/shrub.gltf",
+   "version": 1
+  },
   "character_far": {
    "path": "models/character_far.gltf",
    "version": 2
@@ -31,6 +55,54 @@
   "horse": {
    "path": "models/horse.gltf",
    "version": 4
+  },
+  "animal_rabbit": {
+   "path": "models/animal_rabbit.gltf",
+   "version": 1
+  },
+  "animal_deer": {
+   "path": "models/animal_deer.gltf",
+   "version": 1
+  },
+  "animal_goat": {
+   "path": "models/animal_goat.gltf",
+   "version": 1
+  },
+  "animal_monkey": {
+   "path": "models/animal_monkey.gltf",
+   "version": 1
+  },
+  "animal_fox": {
+   "path": "models/animal_fox.gltf",
+   "version": 1
+  },
+  "animal_reindeer": {
+   "path": "models/animal_reindeer.gltf",
+   "version": 1
+  },
+  "animal_boar": {
+   "path": "models/animal_boar.gltf",
+   "version": 1
+  },
+  "animal_wolf": {
+   "path": "models/animal_wolf.gltf",
+   "version": 1
+  },
+  "animal_jackal": {
+   "path": "models/animal_jackal.gltf",
+   "version": 1
+  },
+  "animal_bear": {
+   "path": "models/animal_bear.gltf",
+   "version": 1
+  },
+  "animal_tiger": {
+   "path": "models/animal_tiger.gltf",
+   "version": 1
+  },
+  "animal_snow_bear": {
+   "path": "models/animal_snow_bear.gltf",
+   "version": 1
   },
   "inn": {
    "path": "models/inn.gltf",
@@ -58,5 +130,5 @@
   }
  },
  "schemaVersion": 1,
- "version": 12
+ "version": 14
 }

@@ -3,18 +3,19 @@
 // 무단침입이 목격/흔적/조사/평판과 연동되고, 악명이 쌓이면 현상금이
 // 게시돼 추격자가 예고 소문과 함께 찾아온다. 관아/개방에서 현상금을
 // 확인하고 변제하거나 자수할 수 있다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612293200";
-import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612293200";
-import { toast } from "./ui.js?v=202612293200";
-import { commitCrime } from "./systems.js?v=202612293200";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612293200";
-import { makeNpc } from "./characters.js?v=202612293200";
-import { groundHeight } from "./physics.js?v=202612293200";
-import { advanceGameTime, locationById } from "./map.js?v=202612293200";
-import { currentSectAccess } from "./sect-access.js?v=202612293200";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612293200";
-import { playSfx } from "./audio.js?v=202612293200";
-import { affiliation, gaebangRank } from "./sects.js?v=202612293200";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612300100";
+import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612300100";
+import { toast } from "./ui.js?v=202612300100";
+import { commitCrime } from "./systems.js?v=202612300100";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612300100";
+import { makeNpc } from "./characters.js?v=202612300100";
+import { groundHeight } from "./physics.js?v=202612300100";
+import { advanceGameTime, locationById } from "./map.js?v=202612300100";
+import { currentSectAccess } from "./sect-access.js?v=202612300100";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612300100";
+import { playSfx } from "./audio.js?v=202612300100";
+import { affiliation, gaebangRank } from "./sects.js?v=202612300100";
+import { recoverGraceActive } from "./down-recovery.js?v=202612300100";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [
@@ -768,7 +769,7 @@ export function updateCrime(dt) {
     if (h.hunterResolved && h.pos.distanceTo(p.pos) > 45) {
       h.active = false; h.mesh.group.visible = false;
     }
-  if (!bountyHunterDue(b, S.gameMin) || p.downed) return;
+  if (!bountyHunterDue(b, S.gameMin) || recoverGraceActive(p)) return; // 유예 중 새 추격자 없음
   if (activeHunters.length) { // 이미 와 있으면 일정만 미룬다
     b.hunterDueGameMin = S.gameMin + 120;
     return;

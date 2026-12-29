@@ -9,18 +9,19 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612293200";
-import { M, S, checkTitleChange } from "./state.js?v=202612293200";
-import { box, cyl, label } from "./scene.js?v=202612293200";
-import { makeNpc } from "./characters.js?v=202612293200";
-import { toast } from "./ui.js?v=202612293200";
-import { addLedger } from "./systems.js?v=202612293200";
-import { clampStanding } from "./rules.js?v=202612293200";
-import { locationById } from "./map.js?v=202612293200";
-import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612293200";
-import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612293200";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612293200";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612293200";
+import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612300100";
+import { M, S, checkTitleChange } from "./state.js?v=202612300100";
+import { box, cyl, label } from "./scene.js?v=202612300100";
+import { makeNpc } from "./characters.js?v=202612300100";
+import { toast } from "./ui.js?v=202612300100";
+import { addLedger } from "./systems.js?v=202612300100";
+import { clampStanding } from "./rules.js?v=202612300100";
+import { locationById } from "./map.js?v=202612300100";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612300100";
+import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612300100";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612300100";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612300100";
+import { recoverGraceActive } from "./down-recovery.js?v=202612300100";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -715,6 +716,20 @@ function advanceEvent(ev, dt) {
       }
     }
   } else if (ev.kind === "bandits") {
+    // 플레이어가 쓰러졌거나 회복 유예 중이면 산적은 표적을 풀고 흩어진다
+    // (down-recovery.js). 시체를 향해 달려들지 않는다.
+    if (recoverGraceActive(S.player) && distP < 130 &&
+        ["demand", "fighting", "hideout"].includes(ev.state)) {
+      if (ev.state === "hideout") {
+        ev.state = "abandoned";
+        if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 8; }
+        toast("🏃 산적들이 쓰러진 상대를 두고 산채를 버리고 흩어진다!", 4200);
+      } else {
+        banditsFlee(ev, distP,
+          "🏃 산적들이 쓰러진 상대를 두고 산채 쪽으로 흩어져 달아난다!");
+      }
+      return;
+    }
     // 무리 재판단: 요구/전투/산채에서 주기적으로 상황+성격으로 행동을 정한다.
     // 한 명 쓰러졌다고 무조건 도망가지 않는다 — 남은 전력과 상대가 약하면
     // 계속 싸우고, 밀리면 도망/항복/협상/도움 요청으로 갈린다.

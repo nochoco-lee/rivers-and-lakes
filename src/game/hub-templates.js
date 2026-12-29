@@ -1,24 +1,24 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612293200";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612293200";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612293200";
-import { mountainPeak } from "./landforms.js?v=202612293200";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612293200";
-import { windMat } from "./wind.js?v=202612293200";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612293200";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612293200";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612293200";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612293200";
-import { inferNpcJob } from "./rules.js?v=202612293200";
-import { assignSchedules } from "./schedule.js?v=202612293200";
-import { Part } from "./geom.js?v=202612293200";
-import { curvedRoof } from "./roof.js?v=202612293200";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612293200";
-import { addBuildingAO } from "./building-ao.js?v=202612293200";
-import { buildInterior } from "./hub-interiors.js?v=202612293200";
-import { doorZoneOf } from "./wall-clearance.js?v=202612293200";
-import { buildLandmarkTiers } from "./courtyard-kits.js?v=202612293200";
+import { M, S } from "./state.js?v=202612300100";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612300100";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612300100";
+import { mountainPeak } from "./landforms.js?v=202612300100";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612300100";
+import { windMat } from "./wind.js?v=202612300100";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612300100";
+import { AssetManager, PINE_LOD, ROCK_LOD } from "./assets.js?v=202612300100";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612300100";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612300100";
+import { inferNpcJob } from "./rules.js?v=202612300100";
+import { assignSchedules } from "./schedule.js?v=202612300100";
+import { Part } from "./geom.js?v=202612300100";
+import { curvedRoof } from "./roof.js?v=202612300100";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612300100";
+import { addBuildingAO } from "./building-ao.js?v=202612300100";
+import { buildInterior } from "./hub-interiors.js?v=202612300100";
+import { doorZoneOf } from "./wall-clearance.js?v=202612300100";
+import { buildLandmarkTiers } from "./courtyard-kits.js?v=202612300100";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -455,7 +455,7 @@ export function pineAt(x, z, baseY = 0, snow = false) {
     tint: snow ? { leaf: 0xbcd0cc } : null, shareTint: true });
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }
-export function rockAt(x, z, baseY = 0, s = 1, color = 0x8a8a90) {
+export function rockAt(x, z, baseY = 0, s = 1, color = 0x8a8a90, mossColor = 0x5a8a4a) {
   const g = new THREE.Group(); g.position.set(x, baseY, z); M.chunkGroup.add(g);
   const parts = [[0, 0.5, 0, 0.92], [0.62, 0.3, 0.3, 0.55], [-0.58, 0.26, -0.28, 0.48],
     [0.18, 0.95, -0.12, 0.52]];
@@ -467,8 +467,11 @@ export function rockAt(x, z, baseY = 0, s = 1, color = 0x8a8a90) {
     rock.scale.y = 0.82;
     rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
   });
-  const moss = new THREE.Mesh(new THREE.SphereGeometry(0.5 * s, 9, 6), mat(0x5a8a4a));
+  const moss = new THREE.Mesh(new THREE.SphereGeometry(0.5 * s, 9, 6), mat(mossColor));
   moss.scale.y = 0.3; moss.position.set(0.1 * s, 1.12 * s, -0.05 * s); g.add(moss);
+  AssetManager.place("rock", g, { lod: ROCK_LOD, scale: [s, s, s],
+    rotationY: Math.abs(x * 4.7 + z * 6.1) % 6.28,
+    tint: { rock: color, moss: mossColor }, shareTint: true });
   addCollider(x, z, 1.2 * s, 1.2 * s, baseY + 1.4 * s);
 }
 export function lanternAt(x, z, baseY = 0, color = 0xc23a2a) {
