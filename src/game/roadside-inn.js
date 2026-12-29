@@ -4,18 +4,18 @@
 // NPC를 실제로 세우고(일과 연동), 멀어지면 시야 밖에서 치운다. 객잔은 앉아
 // 식사하는 자리, 숙박/운기조식 방(습격 없는 밤), 정보 거래·길 소문·간단
 // 의뢰가 모이는 거점으로 동작한다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612292300";
-import { makeNpc } from "./characters.js?v=202612292300";
-import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612292300";
-import { itemCount, removeItem } from "./economy.js?v=202612292300";
-import { applyMartialGain, martialState, npcPersistRecord } from "./martial.js?v=202612292300";
-import { addLedger } from "./systems.js?v=202612292300";
-import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612292300";
-import { nearestHubs } from "./data.js?v=202612292300";
-import { advanceGameTime } from "./map.js?v=202612292300";
-import { toast } from "./ui.js?v=202612292300";
-import { playSfx } from "./audio.js?v=202612292300";
-import { frontInfoLine } from "./frontline.js?v=202612292300";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612292400";
+import { makeNpc } from "./characters.js?v=202612292400";
+import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612292400";
+import { itemCount, removeItem } from "./economy.js?v=202612292400";
+import { applyMartialGain, martialState, npcPersistRecord } from "./martial.js?v=202612292400";
+import { addLedger } from "./systems.js?v=202612292400";
+import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612292400";
+import { nearestHubs } from "./data.js?v=202612292400";
+import { advanceGameTime } from "./map.js?v=202612292400";
+import { toast } from "./ui.js?v=202612292400";
+import { playSfx } from "./audio.js?v=202612292400";
+import { frontInfoLine } from "./frontline.js?v=202612292400";
 
 // ---------- 코어 미러 (src/core/roadside-inn.ts와 같은 규칙) ----------
 export const ROADSIDE_INN_SIZE = { w: 11, d: 8, h: 3.8 };
