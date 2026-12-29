@@ -159,23 +159,38 @@ async function main() {
   char.group.position.copy(rightAxis).multiplyScalar(0.80);
   scene.add(abbot.group); scene.add(char.group);
 
-  // ---------- 뼈대 오버레이 (bones=1) ----------
-  const helpers = [];
+  // ---------- 뼈대 오버레이 (bones=1): 24본을 굵은 뼈대 막대 + 관절 점으로 겹쳐 그린다 ----------
+  const boneBars = [];
   if (BONES) {
+    const barGeo = new THREE.CylinderGeometry(0.0075, 0.0075, 1, 6, 1, true);
+    const dotGeoMid = new THREE.SphereGeometry(0.017, 10, 8), dotGeoEnd = new THREE.SphereGeometry(0.010, 8, 6);
     for (const rig of [abbot, char]) {
-      const helper = new THREE.SkeletonHelper(rig.group);
-      helper.material.depthTest = false; helper.material.depthWrite = false; helper.material.transparent = true; helper.material.opacity = 1.0;
-      helper.material.toneMapped = false; helper.renderOrder = 20;
-      scene.add(helper); helpers.push(helper);
       for (const bone of rig.skeleton.bones) {
         const nm = bone.userData.gltfName.replace("mixamorig:", "");
         const isL = nm.startsWith("Left"), isR = nm.startsWith("Right");
         const col = isL ? 0x3fd2ff : isR ? 0xff8a55 : 0xffd75e;
-        const geo = nm.endsWith("_End") ? new THREE.SphereGeometry(0.008, 8, 6) : new THREE.SphereGeometry(0.016, 10, 8);
-        const mat = new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.98 });
-        const dot = new THREE.Mesh(geo, mat); dot.renderOrder = 21; dot.userData.bone = bone; dot.userData.marker = true;
-        bone.add(dot); // bone 의 자식으로 붙여 자동 추적
+        const mat = new THREE.MeshBasicMaterial({ color: col, depthTest: false, depthWrite: false, transparent: true, opacity: 0.97, toneMapped: false });
+        const dot = new THREE.Mesh(nm.endsWith("_End") ? dotGeoEnd : dotGeoMid, mat);
+        dot.renderOrder = 31; bone.add(dot);
+        if (bone.parent && bone.parent.isBone) {
+          const bar = new THREE.Mesh(barGeo, mat); bar.renderOrder = 30; bar.matrixAutoUpdate = false;
+          scene.add(bar); boneBars.push({ bar, bone });
+        }
       }
+    }
+  }
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
+  const _up = new THREE.Vector3(0, 1, 0), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
+  function updateBoneBars() {
+    for (const { bar, bone } of boneBars) {
+      bone.getWorldPosition(_a); bone.parent.getWorldPosition(_b);
+      _d.subVectors(_a, _b); const len = _d.length();
+      if (len < 1e-5) { bar.visible = false; continue; }
+      bar.visible = true;
+      _q.setFromUnitVectors(_up, _d.divideScalar(len));
+      _s.set(1, len, 1);
+      _m.compose(_b.add(_a).multiplyScalar(0.5), _q, _s);
+      bar.matrix.copy(_m); bar.matrixWorldNeedsUpdate = true;
     }
   }
 
@@ -220,6 +235,8 @@ async function main() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (playing) { abbot.update(dt); char.update(dt); }
+    scene.updateMatrixWorld(true);
+    if (BONES) updateBoneBars();
     renderer.render(scene, camera);
     placeTag(tagA, abbot, 2.10); placeTag(tagB, char, 2.04);
     if (++frames === 2) { window.__rigReady = true; document.body.dataset.rigReady = "1"; }
