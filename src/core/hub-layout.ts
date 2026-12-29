@@ -22,7 +22,7 @@ export type HubElementKind =
   | "terrace"       // 산악 테라스 (플랫폼+절벽 측면 충돌)
   | "ramp"          // 산길 경사로 (돌계단)
   | "arena"         // 연무장 바닥 (+선택적 서열전 링)
-  | "courtyard"     // 거점 생활키트(약초원·찻집·저잣거리) — courtyard-kits-spec.js
+  | "courtyard"     // 거점 생활키트(약초원·찻집·저잣거리·매화장·석비림) — courtyard-kits-spec.js
   | "peak"          // 봉우리 (장식+충돌)
   | "signpost";     // 역참·길목 표지
 
@@ -53,7 +53,7 @@ export interface HubElement {
   topColor?: number;       // 윗면 색 (기본 녹색. 마교 본산처럼 어두운 산은 따로 지정)
   // arena 전용
   ring?: boolean;
-  // courtyard 전용 (거점 생활키트: herb_garden | tea_pavilion | market_plaza)
+  // courtyard 전용 (거점 생활키트: herb_garden | tea_pavilion | market_plaza | plum_archery | stele_shrine)
   kit?: string;
   style?: string;          // shaolin | jiangnan 팔레트
   name?: string;           // 마당 이름표
@@ -131,7 +131,7 @@ const ELEMENT_KINDS = new Set<string>([
   "hall", "inn_building", "den_building", "gate", "wall", "fence", "table",
   "chest", "stall", "canal", "terrace", "ramp", "arena", "courtyard", "peak", "signpost",
 ]);
-const COURTYARD_KITS = new Set<string>(["herb_garden", "tea_pavilion", "market_plaza"]);
+const COURTYARD_KITS = new Set<string>(["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"]);
 const PROP_KINDS = new Set<string>(["tree", "pine", "bamboo", "rock", "lantern",
   "crate", "jar", "cart", "well", "herb", "boat", "banner",
   "pagoda", "dummy", "incense"]);

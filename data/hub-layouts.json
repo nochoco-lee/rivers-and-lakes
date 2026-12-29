@@ -7881,6 +7881,50 @@
        "d": 3.0
       }
      ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "plum_archery",
+     "style": "jiangnan",
+     "name": "항주 궁도·매화장",
+     "x": -131,
+     "z": -18,
+     "w": 16,
+     "d": 14,
+     "zone": "border",
+     "paths": [
+      {
+       "x": -131,
+       "z": -29.0,
+       "w": 3.4,
+       "d": 3.6
+      },
+      {
+       "x": -144.7,
+       "z": -18,
+       "w": 7.4,
+       "d": 3.0
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "stele_shrine",
+     "style": "jiangnan",
+     "name": "서호 기원사",
+     "x": -217,
+     "z": -227,
+     "w": 16,
+     "d": 14,
+     "zone": "orthodox",
+     "paths": [
+      {
+       "x": -217,
+       "z": -216.8,
+       "w": 3.4,
+       "d": 2.4
+      }
+     ]
     }
    ],
    "props": [
@@ -11526,6 +11570,76 @@
      "color": 11111012,
      "wanderRadius": 0.8,
      "line": "오늘 장터는 사람이 많네요."
+    },
+    {
+     "id": "hz_plum_master",
+     "name": "궁도 사범",
+     "x": -135.9,
+     "z": -12.1,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "archery_master",
+     "color": 13160664,
+     "wanderRadius": 0.5,
+     "line": "항주 궁도 사대는 누구나 도전하는 곳이오. 과녁 셋, 화살 셋 — 오늘의 점수를 적어 두지요."
+    },
+    {
+     "id": "hz_plum_disciple",
+     "name": "사대 제자",
+     "x": -128.0,
+     "z": -13.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "archery_disciple",
+     "color": 11111012,
+     "wanderRadius": 0.6,
+     "line": "매화장 기둥 여덟 개, 다섯 번째에야 건넜소. 사부님 기록이 도무지 넘어지지 않더군요."
+    },
+    {
+     "id": "hz_plum_idler",
+     "name": "구경꾼",
+     "x": -131.6,
+     "z": -12.8,
+     "y": 0,
+     "role": "commoner",
+     "job": "traveler",
+     "zone": "border",
+     "courtyardRole": "gossip",
+     "color": 11111012,
+     "wanderRadius": 0.7,
+     "line": "사대에서 화살 날아가는 걸 보면 속이 시원하지요. 오늘은 누가 제일 잘 쏘려나?"
+    },
+    {
+     "id": "hz_stele_keeper",
+     "name": "기원사 지기",
+     "x": -219.8,
+     "z": -229.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "orthodox",
+     "courtyardRole": "stele_keeper",
+     "color": 13160664,
+     "wanderRadius": 0.5,
+     "line": "서호 기원사에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."
+    },
+    {
+     "id": "hz_stele_pilgrim",
+     "name": "기원객",
+     "x": -213.6,
+     "z": -225.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "orthodox",
+     "courtyardRole": "pilgrim",
+     "color": 11111012,
+     "wanderRadius": 0.5,
+     "line": "해 질 녘 주석비 앞에서 기원하는 게 제 하루의 마무리요. 함께 향 피우시겠소?"
     }
    ],
    "travelPoint": {
@@ -21975,6 +22089,44 @@
        "d": 2.4
       }
      ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "plum_archery",
+     "style": "shaolin",
+     "name": "소림 매화장",
+     "x": 134,
+     "z": -23,
+     "w": 16,
+     "d": 14,
+     "zone": "outer",
+     "paths": [
+      {
+       "x": 134,
+       "z": -12.7,
+       "w": 14.0,
+       "d": 3.0
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "stele_shrine",
+     "style": "shaolin",
+     "name": "소림 석비림",
+     "x": -55,
+     "z": -23,
+     "w": 16,
+     "d": 14,
+     "zone": "outer",
+     "paths": [
+      {
+       "x": -55,
+       "z": -12.7,
+       "w": 4.0,
+       "d": 3.0
+      }
+     ]
     }
    ],
    "props": [
@@ -26701,6 +26853,76 @@
      "color": 11111012,
      "wanderRadius": 0.8,
      "line": "공양 만두 냄새에 발이 절로 멈추오."
+    },
+    {
+     "id": "shaolin_plum_master",
+     "name": "매화장 사범",
+     "x": 129.1,
+     "z": -17.1,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "outer",
+     "courtyardRole": "plum_master",
+     "color": 13219990,
+     "wanderRadius": 0.5,
+     "line": "매화장 기둥은 도약으로만 밟는 법이오. 시발점에서 한 번 완주해 보겠소?"
+    },
+    {
+     "id": "shaolin_plum_disciple",
+     "name": "매화장 수련승",
+     "x": 137.0,
+     "z": -18.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "outer",
+     "courtyardRole": "archery_disciple",
+     "color": 13219990,
+     "wanderRadius": 0.6,
+     "line": "기둥 사이를 뛰어 건널 때 허리를 한 번 접어야 한소. 같이 해 보시겠소?"
+    },
+    {
+     "id": "shaolin_plum_archer",
+     "name": "사대 연습승",
+     "x": 138.6,
+     "z": -19.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "outer",
+     "courtyardRole": "archery_disciple",
+     "color": 13219990,
+     "wanderRadius": 0.5,
+     "line": "사대 난간 너머 과녁 셋이오. 화살 세 대로 오늘 점수를 겨뤄 보겠소?"
+    },
+    {
+     "id": "shaolin_stele_keeper",
+     "name": "석비 지킴이",
+     "x": -57.8,
+     "z": -25.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "outer",
+     "courtyardRole": "stele_keeper",
+     "color": 13219990,
+     "wanderRadius": 0.5,
+     "line": "이 비림의 돌들은 오래된 강호의 길을 품고 있소. 주석비 앞에서 잠시 마음을 가라앉히시오."
+    },
+    {
+     "id": "shaolin_stele_pilgrim",
+     "name": "참배 승려",
+     "x": -51.6,
+     "z": -21.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "outer",
+     "courtyardRole": "pilgrim",
+     "color": 13219990,
+     "wanderRadius": 0.5,
+     "line": "향 한 줄 올리면 마음이 가벼워지오. 소박한 향은 거저니 한 번 피워 보시오."
     }
    ],
    "travelPoint": {

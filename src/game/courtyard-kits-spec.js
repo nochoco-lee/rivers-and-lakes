@@ -1,5 +1,5 @@
-// courtyard-kits-spec.js — 거점 생활키트(약초원·찻집·저잣거리) 순수 기하 (THREE·DOM 없음 → 노드 테스트)
-// 2026-12-29 거점 생활키트 1차(소림·항주): `courtyard` 레이아웃 요소의 `kit` 값에 따라
+// courtyard-kits-spec.js — 거점 생활키트(약초원·찻집·저잣거리·매화장·석비림) 순수 기하 (THREE·DOM 없음 → 노드 테스트)
+// 2026-12-29 거점 생활키트 1차+2차(소림·항주): `courtyard` 레이아웃 요소의 `kit` 값에 따라
 // 마당 포장·충돌체·플랫폼·물 구역·상호작용 지점·소품 좌표를 계산한다. 메시 생성은
 // courtyard-kits.js, 규칙은 courtyard-rules.js, 상호작용은 courtyard-pilot.js.
 //
@@ -13,7 +13,7 @@
 // 여기서 월드 좌표로 옮긴다. 입구는 남쪽(+z).
 
 export const COURTYARD_STEP_UP = 0.42; // collision-core.STEP_UP 미러
-export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza"];
+export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"];
 export const COURTYARD_DEFAULT = { w: 16, d: 14, pavingPad: 4 };
 
 // 문파·지역 팔레트: 소림 = 따뜻한 황토·주홍·회색 돌 / 강남 = 백벽·청기와·붉은 기둥
@@ -57,7 +57,7 @@ export function courtyardSpec(el) {
     paths: (Array.isArray(el.paths) ? el.paths : [])
       .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z))
       .map((p) => ({ x: p.x, z: p.z, w: Math.max(1, num(p.w, 3)), d: Math.max(1, num(p.d, 3)), top: by + 0.06 })),
-    platforms: [], colliders: [], water: [], stations: [], lamps: [],
+    platforms: [], polePlatforms: [], colliders: [], water: [], stations: [], lamps: [],
     label: { x: cx, y: by + 3.4, z: cz, scale: [3.0, 0.75] },
   };
 
@@ -78,7 +78,9 @@ export function courtyardSpec(el) {
 
   if (el.kit === "herb_garden") buildHerbGardenSpec(spec, addC, addP, addStation);
   else if (el.kit === "tea_pavilion") buildTeaPavilionSpec(spec, addC, addP, addStation);
-  else buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey);
+  else if (el.kit === "market_plaza") buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey);
+  else if (el.kit === "plum_archery") buildPlumArcherySpec(spec, addC, addP, addStation);
+  else buildSteleShrineSpec(spec, addC, addP, addStation, styleKey);
   return spec;
 }
 
@@ -202,6 +204,7 @@ function buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey) {
   addC(-1.6, 5.4, 1.8, 1.2, 1.05, "cart");          // 손수레
   addC(1.6, 6.3, 1.6, 0.5, 0.46, "bench");          // 평상
   addC(1.8, 4.6, 1.6, 0.5, 0.46, "bench");
+  addC(-1.0, 6.5, 0.4, 0.35, 2.3, "sign");          // 마당 표지판
   // 궤짝·단지 (노점 뒤 가장자리)
   const crates = styleKey === "shaolin"
     ? [[6.9, -4.4, "crate"], [6.9, 0.8, "jar"], [-6.9, -4.4, "jar"], [-6.9, 0.9, "crate"]]
@@ -232,6 +235,135 @@ function buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey) {
   }
 }
 
+// ── Kit 4: 경공 매화장(梅花樁) · 궁도 사대 (16×14) ─────────────────────
+// 서쪽: 매화장 기둥 8개 — 걸어서는 못 올라가고(step 없는 충돌체) 도약해 밟는 발판(step 플랫폼).
+//   기둥 반경 0.6m(상자 1.2×1.2) · 이웃 기둥 중심 간격 1.6~1.9m · 높이 0.30→0.65→0.35m.
+//   도약(vy 9.5m/s · 포물선 약 2.5m) 한 번이면 다음 기둥에 발이 닿는다. 시발·도착 표석.
+// 동쪽: 궁도 사대 — 과녁 3기(A자 목틀 + 동심원 짚과녁) · 짚 받침벽(뒤로 화살이 날아가지 않게) ·
+//   사선 낮은 목난간 · 화살통 거치 · 활·화살 탁자 · 기원 깃발 2 · 석등 4 · 표지.
+export const PLUM_POLE_R = 0.6;
+export const PLUM_POLES = [
+  { lx: -5.4, lz: 3.8, h: 0.30 },
+  { lx: -3.9, lz: 2.7, h: 0.45 },
+  { lx: -2.5, lz: 3.7, h: 0.55 },
+  { lx: -1.0, lz: 2.6, h: 0.65 },
+  { lx: 0.4, lz: 1.5, h: 0.58 },
+  { lx: -0.7, lz: 0.1, h: 0.50 },
+  { lx: -2.2, lz: -0.9, h: 0.42 },
+  { lx: -3.8, lz: -1.2, h: 0.35 },
+];
+export const PLUM_START = { lx: -6.8, lz: 5.4 };
+export const PLUM_FINISH = { lx: -5.6, lz: -2.6 };
+export const ARCHERY_TARGETS = [
+  { lx: 2.8, lz: -4.3, h: 2.3 },
+  { lx: 5.4, lz: -4.3, h: 2.3 },
+  { lx: 8.0, lz: -4.3, h: 2.3 },
+];
+export const ARCHERY_BACKSTOP = { lx: 5.4, lz: -5.7, w: 8.4, d: 0.7, h: 2.6 };
+export const ARCHERY_RAIL = { lx: 5.4, lz: 1.6, w: 7.6, d: 0.34, h: 0.5 };
+export const ARCHERY_QUIVER = { lx: 1.9, lz: -0.2, w: 0.6, d: 1.7, h: 1.45 };
+export const ARCHERY_BOW_TABLE = { lx: 8.0, lz: 2.9, w: 1.5, d: 0.8, h: 0.78 };
+export const PLUM_BANNERS = [[-7.9, -6.2], [9.1, 6.3]];
+export const PLUM_LANTERNS = [[-7.4, 6.6], [6.8, 6.5], [-6.2, -6.8], [7.4, -6.8]];
+export const PLUM_SIGN = { lx: 1.4, lz: 6.3 };
+
+function buildPlumArcherySpec(spec, addC, addP, addStation) {
+  spec.plumPoles = [];
+  for (const p of PLUM_POLES) {
+    const w = PLUM_POLE_R * 2;
+    addC(p.lx, p.lz, w, w, p.h, "plum_pole", { poleH: p.h }); // step 없음 → 걸어서는 못 올라간다
+    // 도약해서 내려앉는 발판 (top > STEP_UP 인 2차 전용 발판 → spec.polePlatforms)
+    spec.polePlatforms.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, w, d: w, top: spec.by + p.h, step: true, kind: "plum_pole" });
+    spec.plumPoles.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, h: spec.by + p.h, r: PLUM_POLE_R });
+  }
+  addC(PLUM_START.lx, PLUM_START.lz, 0.7, 0.42, 0.95, "plum_marker", { which: "start" });
+  addC(PLUM_FINISH.lx, PLUM_FINISH.lz, 0.7, 0.42, 0.95, "plum_marker", { which: "finish" });
+  spec.startMarker = { x: spec.cx + PLUM_START.lx, z: spec.cz + PLUM_START.lz };
+  spec.finishMarker = { x: spec.cx + PLUM_FINISH.lx, z: spec.cz + PLUM_FINISH.lz };
+  // 궁도 사대: 받침벽 → 과녁 3기 → 사선 난간 → 화살통 → 활·화살 탁자
+  addC(ARCHERY_BACKSTOP.lx, ARCHERY_BACKSTOP.lz, ARCHERY_BACKSTOP.w, ARCHERY_BACKSTOP.d, ARCHERY_BACKSTOP.h, "backstop");
+  spec.backstop = { x: spec.cx + ARCHERY_BACKSTOP.lx, z: spec.cz + ARCHERY_BACKSTOP.lz, w: ARCHERY_BACKSTOP.w, d: ARCHERY_BACKSTOP.d, h: ARCHERY_BACKSTOP.h };
+  spec.targets = [];
+  for (const t of ARCHERY_TARGETS) {
+    addC(t.lx, t.lz, 1.4, 0.5, t.h, "target");
+    spec.targets.push({ x: spec.cx + t.lx, z: spec.cz + t.lz, h: spec.by + t.h });
+  }
+  addC(ARCHERY_RAIL.lx, ARCHERY_RAIL.lz, ARCHERY_RAIL.w, ARCHERY_RAIL.d, ARCHERY_RAIL.h, "shoot_rail");
+  addC(ARCHERY_QUIVER.lx, ARCHERY_QUIVER.lz, ARCHERY_QUIVER.w, ARCHERY_QUIVER.d, ARCHERY_QUIVER.h, "quiver");
+  addC(ARCHERY_BOW_TABLE.lx, ARCHERY_BOW_TABLE.lz, ARCHERY_BOW_TABLE.w, ARCHERY_BOW_TABLE.d, ARCHERY_BOW_TABLE.h, "bow_table");
+  spec.shootRail = { x: spec.cx + ARCHERY_RAIL.lx, z: spec.cz + ARCHERY_RAIL.lz, w: ARCHERY_RAIL.w, d: ARCHERY_RAIL.d, top: spec.by + ARCHERY_RAIL.h };
+  spec.banners = PLUM_BANNERS.map(([lx, lz]) => ({ x: spec.cx + lx, z: spec.cz + lz, top: spec.by + 3.8 }));
+  for (const [lx, lz] of PLUM_BANNERS) addC(lx, lz, 0.26, 0.26, 3.8, "banner_pole");
+  for (const [lx, lz] of PLUM_LANTERNS) {
+    addC(lx, lz, 0.42, 0.42, 1.75, "lantern");
+    spec.lamps.push({ x: spec.cx + lx, z: spec.cz + lz, y: spec.by + 1.45 });
+  }
+  addC(PLUM_SIGN.lx, PLUM_SIGN.lz, 0.4, 0.35, 2.3, "sign");
+  // 상호작용: 매화장 시발점 · 궁도 사대(사선)
+  addStation("plum_start", -5.8, 4.7, 2.4, "매화장 시발점");
+  addStation("archery_line", 5.4, 3.2, 2.6, "궁도 사대");
+  spec.label = { x: spec.cx, y: spec.by + 4.6, z: spec.cz + 1.0, scale: [3.2, 0.8] };
+}
+
+// ── Kit 5: 석비림(石碑林) · 기원 사당 (16×14) ───────────────────────
+// 북중앙: 주석비(높이 4.6m · 연꽃·구름 머리) / 동·서: 석비 6기(받침·머리 모양 제각각, 높이 1.9~2.7m)
+// 중앙: 기와 지붕 기원 정자(4.6×3.4m · 기둥 4) 아래 놋 향로(불씨·연기)
+// 입구 좌우: 기원 패말 걸이 2 · 석등 4 · 소나무/대나무(강남은 매화나무·버들) 2 · 표지.
+export const STELE_GRAND = { lx: 0, lz: -4.4, w: 2.4, d: 1.6, h: 4.6 };
+export const STELE_SIDES = [
+  { lx: -6.2, lz: -3.4, h: 2.3, shape: 0 },
+  { lx: -6.2, lz: -0.7, h: 1.9, shape: 1 },
+  { lx: -6.2, lz: 2.0, h: 2.5, shape: 2 },
+  { lx: 6.2, lz: -3.4, h: 2.1, shape: 1 },
+  { lx: 6.2, lz: -0.7, h: 2.7, shape: 2 },
+  { lx: 6.2, lz: 2.0, h: 2.0, shape: 0 },
+];
+export const SHRINE_PAVILION = { lx: 0, lz: 2.2, w: 4.6, d: 3.4, pillarH: 2.7, ridgeH: 3.8 };
+export const SHRINE_BURNER = { lx: 0, lz: 2.2, w: 1.15, d: 1.15, h: 1.55 };
+export const SHRINE_WISH_RACKS = [
+  { lx: -6.2, lz: 5.3, w: 3.0, d: 0.5, h: 2.5 },
+  { lx: 6.2, lz: 5.3, w: 3.0, d: 0.5, h: 2.5 },
+];
+export const SHRINE_LANTERNS = [[-7.4, -6.4], [7.4, -6.4], [-7.4, 6.6], [7.4, 6.6]];
+export const SHRINE_TREES = [[8.4, -5.2], [-8.4, -5.2]];
+export const SHRINE_SIGN = { lx: 2.2, lz: 6.4 };
+
+function buildSteleShrineSpec(spec, addC, addP, addStation, styleKey) {
+  addC(STELE_GRAND.lx, STELE_GRAND.lz, STELE_GRAND.w, STELE_GRAND.d, STELE_GRAND.h, "grand_stele");
+  spec.grandStele = { x: spec.cx + STELE_GRAND.lx, z: spec.cz + STELE_GRAND.lz, w: STELE_GRAND.w, d: STELE_GRAND.d, h: STELE_GRAND.h };
+  spec.steles = [];
+  STELE_SIDES.forEach((s, i) => {
+    addC(s.lx, s.lz, 1.3, 0.8, 0.5 + s.h, "stele", { shape: s.shape, index: i });
+    spec.steles.push({ x: spec.cx + s.lx, z: spec.cz + s.lz, h: 0.5 + s.h, shape: s.shape, index: i });
+  });
+  const pv = SHRINE_PAVILION;
+  const px = pv.w / 2 - 0.25, pz = pv.d / 2 - 0.15;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    addC(pv.lx + sx * px, pv.lz + sz * pz, 0.3, 0.3, pv.pillarH, "pillar");
+  spec.pavilion = { x: spec.cx + pv.lx, z: spec.cz + pv.lz, w: pv.w, d: pv.d, floorTop: 0, pillarH: pv.pillarH, ridgeH: pv.ridgeH };
+  addC(SHRINE_BURNER.lx, SHRINE_BURNER.lz, SHRINE_BURNER.w, SHRINE_BURNER.d, SHRINE_BURNER.h, "incense_burner");
+  spec.burner = { x: spec.cx + SHRINE_BURNER.lx, z: spec.cz + SHRINE_BURNER.lz, w: SHRINE_BURNER.w, d: SHRINE_BURNER.d, h: SHRINE_BURNER.h };
+  spec.wishRacks = [];
+  for (const r of SHRINE_WISH_RACKS) {
+    addC(r.lx, r.lz, r.w, r.d, r.h, "wish_rack");
+    spec.wishRacks.push({ x: spec.cx + r.lx, z: spec.cz + r.lz, w: r.w, d: r.d, h: r.h });
+  }
+  for (const [lx, lz] of SHRINE_LANTERNS) {
+    addC(lx, lz, 0.42, 0.42, 1.75, "lantern");
+    spec.lamps.push({ x: spec.cx + lx, z: spec.cz + lz, y: spec.by + 1.45 });
+  }
+  const treeKinds = styleKey === "shaolin" ? ["pine", "bamboo"] : ["plum", "willow"];
+  spec.trees = [];
+  SHRINE_TREES.forEach(([lx, lz], i) => {
+    addC(lx, lz, 0.5, 0.5, i === 0 ? 4.6 : 4.8, treeKinds[i]);
+    spec.trees.push({ x: spec.cx + lx, z: spec.cz + lz, kind: treeKinds[i] });
+  });
+  addC(SHRINE_SIGN.lx, SHRINE_SIGN.lz, 0.4, 0.35, 2.3, "sign");
+  addStation("stele_grand", 0, -1.8, 2.6, "주석비");
+  addStation("shrine_pray", 0, 2.2, 2.6, "향로·기원 패말");
+  spec.label = { x: spec.cx, y: spec.by + 5.4, z: spec.cz - 2.2, scale: [3.2, 0.8] };
+}
+
 /**
  * collision-core.js 가 읽는 모양(minX/maxX/minZ/maxZ)으로 변환한다.
  * 런타임은 physics.addPlatform/addCollider/addWaterZone 으로 같은 값을 등록하고,
@@ -242,7 +374,7 @@ export function courtyardCollision(spec) {
   const box = (b) => ({ minX: b.x - b.w / 2, maxX: b.x + b.w / 2,
     minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2, top: b.top });
   return {
-    platforms: spec.platforms.map((p) => ({ ...box(p), step: true, roofRect: null })),
+    platforms: [...spec.platforms, ...(spec.polePlatforms || [])].map((p) => ({ ...box(p), step: true, roofRect: null })),
     colliders: spec.colliders.map((c) => ({ ...box(c), step: !!c.step, water: !!c.water })),
     ramps: [],
     water: spec.water.map((w) => ({ ...box(w), surfaceY: w.surfaceY })),

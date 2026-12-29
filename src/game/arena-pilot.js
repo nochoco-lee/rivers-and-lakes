@@ -3,20 +3,27 @@
 // 규칙 수치는 arena-rules.js(순수 함수)에 두고, 여기서는 S/토스트/스킬 효과와 연결한다.
 // 진입점: actions.tryInteract() → tryArenaStationInteract / arenaNpcMenuOptions,
 //         actions.endDuel() → resolveArenaSpar, systems.npcLine() → sparMasterGreeting.
-import { S, checkTitleChange } from "./state.js?v=202612292500";
-import { toast } from "./ui.js?v=202612292500";
-import { playSfx } from "./audio.js?v=202612292500";
-import { spawnHit } from "./combat-fx.js?v=202612292500";
-import { clampStanding } from "./rules.js?v=202612292500";
-import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612292500";
-import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612292500";
-import { itemDefById } from "./economy.js?v=202612292500";
-import { setArmed } from "./armed.js?v=202612292500";
+import { S, checkTitleChange } from "./state.js?v=202612292600";
+import { toast } from "./ui.js?v=202612292600";
+import { playSfx } from "./audio.js?v=202612292600";
+import { spawnHit } from "./combat-fx.js?v=202612292600";
+import { clampStanding } from "./rules.js?v=202612292600";
+import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612292600";
+import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612292600";
+import { itemDefById } from "./economy.js?v=202612292600";
+import { setArmed } from "./armed.js?v=202612292600";
 import {
   ARENA_DUMMY_CAP, ARENA_SPAR_REWARD, arenaDay, dummyDayInfo, dummyTrainingPlan, emptyArenaState,
   recordDummyRound, recordSpar, rumorLine, rumorTier, sanitizeArenaState, sparMasterGreeting,
   sparRecord, sparReward, sparScoreText,
-} from "./arena-rules.js?v=202612292500";
+} from "./arena-rules.js?v=202612292600";
+import { activeBlessing } from "./courtyard-rules.js?v=202612292600";
+
+/** 당일 「무운의 기원」 버프의 통찰 보너스 (없으면 0) — courtyard-rules.js. */
+export function arenaFortuneBonus() {
+  const b = activeBlessing(S.courtyard, S.gameMin);
+  return b && b.kind === "fortune" ? b.insight : 0;
+}
 
 /** S.arena (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function arenaState() {
@@ -55,7 +62,8 @@ function nearestDummyPoint(st) {
 export function doDummyTraining(st) {
   const p = S.player, hubId = S.locationId;
   const state = arenaState();
-  const plan = dummyTrainingPlan(state, hubId, S.gameMin, p.energy);
+  const bonusXp = arenaFortuneBonus();
+  const plan = dummyTrainingPlan(state, hubId, S.gameMin, p.energy, bonusXp);
   if (!plan.ok) { toast(`🥋 ${plan.reason}`, 3200); return false; }
   const artId = focusArtId();
   const art = artId ? martialArtById(artId) : null;
@@ -77,7 +85,7 @@ export function doDummyTraining(st) {
   const tail = res
     ? (gained > 0 ? `${art.name} 숙련 +${gained} (${stageName(learnedEntry(artId).xp)})` : `${art.name}은 이미 극의다`)
     : `${art.name} 숙련은 오르지 않았다`;
-  toast(`🥋 ${flavor} ${tail} · 오늘 ${plan.count + 1}/${ARENA_DUMMY_CAP}회`, 4200);
+  toast(`🥋 ${flavor} ${tail}${bonusXp ? ` (무운의 기원 +${bonusXp})` : ""} · 오늘 ${plan.count + 1}/${ARENA_DUMMY_CAP}회`, 4200);
   return true;
 }
 
@@ -150,11 +158,11 @@ export function tryArenaStationInteract(showMenu) {
   if (!best) return false;
   const st = best.st;
   if (st.kind === "dummies") {
-    const plan = dummyTrainingPlan(arenaState(), S.locationId, S.gameMin, p.energy);
+    const plan = dummyTrainingPlan(arenaState(), S.locationId, S.gameMin, p.energy, arenaFortuneBonus());
     const count = st.points?.length || 1;
     const opts = [
       { label: plan.ok
-          ? `🥋 목인 항수 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 숙련 +${plan.xp} (오늘 ${plan.count}/${plan.cap}회)`
+          ? `🥋 목인 항수 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 숙련 +${plan.xp}${plan.bonusXp ? ` (무운의 기원 +${plan.bonusXp})` : ""} (오늘 ${plan.count}/${plan.cap}회)`
           : `🥋 목인 항수 — ${plan.reason}`,
         fn: () => doDummyTraining(st) },
       { label: "💬 목인에 대해", fn: () => toast(
@@ -192,7 +200,8 @@ export function resolveArenaSpar(won) {
   n.hp = n.maxHp; n.hostileT = 0; n.fleeT = 0; n.provokedByPlayer = false;
   const state = arenaState();
   const recBefore = sparRecord(state, hubId);
-  const res = sparReward(won, recBefore, S.gameMin);
+  const bonusXp = arenaFortuneBonus();
+  const res = sparReward(won, recBefore, S.gameMin, bonusXp);
   S.arena = recordSpar(state, hubId, won, S.gameMin);
   p.gold += res.gold;
   if (res.standing) p.standing = clampStanding(p.standing + res.standing);
@@ -209,7 +218,7 @@ export function resolveArenaSpar(won) {
   const insightText = insight > 0 ? ` · ${artName} 통찰 +${insight}` : "";
   if (won) {
     toast(res.full
-      ? `⚔ 친선 비무 승리! ${n.name}: “훌륭한 솜씨요. 이거 받으시오.” 은화 +${res.gold}냥 · 평판 +${res.standing}${res.credit ? ` · 신용 +${res.credit}` : ""}${insightText} (${score})`
+      ? `⚔ 친선 비무 승리! ${n.name}: “훌륭한 솜씨요. 이거 받으시오.” 은화 +${res.gold}냥 · 평판 +${res.standing}${res.credit ? ` · 신용 +${res.credit}` : ""}${insightText}${bonusXp ? ` (무운의 기원 +${bonusXp})` : ""} (${score})`
       : `⚔ 친선 비무 승리! ${n.name}: “또 이겼군요.” 은화 +${res.gold}냥 · 평판 +${res.standing}${insightText} (${score}) — 같은 날 첫 승이 더 후하다`, 4600);
   } else {
     toast(`⚔ 친선 비무 패배… ${n.name}: “아직 멀었소. 한 수 배웠겠지.” ${insightText ? insightText.slice(3) : "통찰 +0"} (${score})`, 4600);

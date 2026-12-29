@@ -59,12 +59,14 @@ export function dummyDayInfo(arena, hubId, gameMin) {
   return { day, count, left: Math.max(0, ARENA_DUMMY_CAP - count), cap: ARENA_DUMMY_CAP };
 }
 
-/** 다음 수련 1회의 판정. ok=false면 reason에 이유가 있다. */
-export function dummyTrainingPlan(arena, hubId, gameMin, energy) {
+/** 다음 수련 1회의 판정. ok=false면 reason에 이유가 있다.
+ *  bonusXp: 거점 생활키트 「무운의 기원」 당일 버프(통찰 +N) — 없으면 0. */
+export function dummyTrainingPlan(arena, hubId, gameMin, energy, bonusXp = 0) {
   const info = dummyDayInfo(arena, hubId, gameMin);
   const cost = { ...ARENA_DUMMY_COST };
-  const xp = info.count < ARENA_DUMMY_XP.fullRounds ? ARENA_DUMMY_XP.full : ARENA_DUMMY_XP.late;
-  const base = { ...info, cost, xp, ok: true, reason: "" };
+  const bonus = Math.max(0, Math.floor(Number.isFinite(bonusXp) ? bonusXp : 0));
+  const xp = (info.count < ARENA_DUMMY_XP.fullRounds ? ARENA_DUMMY_XP.full : ARENA_DUMMY_XP.late) + bonus;
+  const base = { ...info, cost, xp, bonusXp: bonus, ok: true, reason: "" };
   if (info.count >= ARENA_DUMMY_CAP)
     return { ...base, ok: false, reason: `오늘 목인항 수련은 여기까지다 (${ARENA_DUMMY_CAP}/${ARENA_DUMMY_CAP}회) — 내일 다시` };
   if (!(energy >= cost.energy))
@@ -92,16 +94,18 @@ export function sparRecord(arena, hubId) {
   };
 }
 
-/** 친선 비무 보상. 같은 날 첫 승은 후하게, 추가 승은 소액(파밍 방지), 패배는 통찰만. */
-export function sparReward(won, record, gameMin) {
+/** 친선 비무 보상. 같은 날 첫 승은 후하게, 추가 승은 소액(파밍 방지), 패배는 통찰만.
+ *  bonusXp: 거점 생활키트 「무운의 기원」 당일 버프(통찰 +N) — 없으면 0. */
+export function sparReward(won, record, gameMin, bonusXp = 0) {
   const day = arenaDay(gameMin);
+  const bonus = Math.max(0, Math.floor(Number.isFinite(bonusXp) ? bonusXp : 0));
   if (!won) {
     const r = ARENA_SPAR_REWARD.loss;
-    return { ...r, full: false, wins: record.wins, losses: record.losses + 1 };
+    return { ...r, xp: r.xp + bonus, bonusXp: bonus, full: false, wins: record.wins, losses: record.losses + 1 };
   }
   const firstToday = record.lastDay !== day;
   const r = firstToday ? ARENA_SPAR_REWARD.firstWin : ARENA_SPAR_REWARD.moreWin;
-  return { ...r, full: firstToday, wins: record.wins + 1, losses: record.losses };
+  return { ...r, xp: r.xp + bonus, bonusXp: bonus, full: firstToday, wins: record.wins + 1, losses: record.losses };
 }
 
 /** 비무 결과를 기록한 새 상태 (원본 불변). */

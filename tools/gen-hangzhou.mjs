@@ -567,3 +567,10 @@ try {
 } catch (e) {
   console.warn("courtyard batch1 패치 실패:", e.message);
 }
+
+// 2026-12-29 거점 생활키트 2차(매화장·궁도 사대 + 석비림·기원 사당): 1차 패치 뒤에 멱등 패치를 다시 얹는다
+try {
+  execFileSync("python3", [new URL("./apply-courtyard-kits-batch2.py", import.meta.url).pathname], { stdio: "inherit" });
+} catch (e) {
+  console.warn("courtyard batch2 패치 실패:", e.message);
+}

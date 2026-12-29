@@ -1,18 +1,23 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { S, effMaxHp } from "./state.js?v=202612292500";
-import { toast } from "./ui.js?v=202612292500";
-import { playSfx } from "./audio.js?v=202612292500";
-import { spawnHit } from "./combat-fx.js?v=202612292500";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612292500";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612292500";
+import { S, effMaxHp } from "./state.js?v=202612292600";
+import { toast } from "./ui.js?v=202612292600";
+import { playSfx } from "./audio.js?v=202612292600";
+import { spawnHit } from "./combat-fx.js?v=202612292600";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612292600";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612292600";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
+  ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
+  COURTYARD_RUMOR_ROLES, FORTUNE_INSIGHT_BONUS,
   courtyardRumorLine, courtyardRumorTier, curioDrawOutcome, curioDrawPlan,
   emptyCourtyardState, goMatchOutcome, goMatchPlan, herbBrewPlan, herbGatherPlan, marketFoodPlan,
   recordCourtyardUse, sanitizeCourtyardState, teaRestPlan,
-} from "./courtyard-rules.js?v=202612292500";
+  activeBlessing, archeryShotOutcome, archeryShotPlan, plumRunOutcome, plumRunPlan,
+  prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
+  steleComprehendOutcome, steleComprehendPlan,
+} from "./courtyard-rules.js?v=202612292600";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -199,6 +204,139 @@ export function doCurioDraw() {
   return out;
 }
 
+// ---------- Kit 4-A: 매화장 완주 도전 (경공 수련) ----------
+const PLUM_FLAVOR = {
+  shaolin: [
+    "매화장 여덟 기둥을 차례로 밟고 건넜다 — 발끝이 바람을 밟는다.",
+    "도약마다 기둥이 울린다. 마지막 한 기둥, 몸이 절로 솟았다.",
+    "허리를 접어 뛰니 기둥이 길이 되어 이어졌다.",
+    "숨을 고르고 내딛자 여덟 기둥이 한 걸음처럼 지나갔다.",
+  ],
+  hangzhou: [
+    "매화장 기둥 여덟 개를 물 위 매화잎처럼 밟고 지나왔다.",
+    "구경꾼이 숨을 죽였다 — 마지막 도약이 유난히 가벼웠다.",
+    "사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 바람이 손에 잡혔다.",
+  ],
+};
+function fmtSec(ms) { return `${(Math.max(0, ms) / 1000).toFixed(1)}초`; }
+/** 지금 유효한 무운의 기원이면 통찰 보너스 (+2). */
+export function fortuneBonus(state = courtyardState(), gameMin = S.gameMin) {
+  const b = activeBlessing(state, gameMin);
+  return b && b.kind === "fortune" ? FORTUNE_INSIGHT_BONUS : 0;
+}
+
+export function doPlumRun(st) {
+  const p = S.player, hubId = S.locationId;
+  const state = courtyardState();
+  const plan = plumRunPlan(state, hubId, S.gameMin, p.energy);
+  if (!plan.ok) { toast(`🪵 ${plan.reason}`, 3200); return null; }
+  const out = plumRunOutcome(state, hubId, S.gameMin);
+  const bonus = fortuneBonus(state, S.gameMin);
+  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  S.gameMin += plan.cost.gameMin;
+  p.meditating = false; p.swingT = 0.25;
+  S.courtyard = recordPlumRun(state, hubId, S.gameMin, out);
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, out.xp + bonus, "teacher", "courtyard_plum");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  playSfx("leap", 0.8);
+  if (st) spawnHit({ x: st.x, y: 0.8, z: st.z }, 0xf3a6c0);
+  const fl = PLUM_FLAVOR[hubId] || PLUM_FLAVOR.shaolin;
+  const flavor = fl[out.lineIndex % fl.length];
+  const timeLabel = out.newBest ? `신기록! ${fmtSec(out.ms)}` : `완주 ${fmtSec(out.ms)} · 최고 ${fmtSec(out.best)}`;
+  const tail = insight > 0
+    ? `${artName} 통찰 +${insight}${bonus ? ` (무운의 기원 +${bonus})` : ""}`
+    : (artId ? "통찰 +0" : "익힌 무공이 없어 통찰은 쌓이지 않았다");
+  toast(`🪵 매화장 완주 — ${timeLabel} · ${flavor} ${tail} (오늘 ${plan.count + 1}/${plan.cap}회)`, 5200);
+  return out;
+}
+
+// ---------- Kit 4-B: 궁도 사격 ----------
+function arrowText(ring) {
+  if (ring >= 10) return "과녁 정중앙!";
+  if (ring >= 9) return "한가운데!";
+  if (ring >= 7) return "명중!";
+  if (ring >= 4) return "바깥 링!";
+  return "빗나감!";
+}
+
+export function doArcheryShot() {
+  const p = S.player, hubId = S.locationId;
+  const state = courtyardState();
+  const plan = archeryShotPlan(state, hubId, S.gameMin, p.energy);
+  if (!plan.ok) { toast(`🏹 ${plan.reason}`, 3200); return null; }
+  const out = archeryShotOutcome(state, hubId, S.gameMin);
+  const bonus = fortuneBonus(state, S.gameMin);
+  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  S.gameMin += plan.cost.gameMin;
+  p.meditating = false;
+  S.courtyard = recordArcheryShot(state, hubId, S.gameMin, out);
+  if (out.gold > 0) p.gold += out.gold;
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, out.xp + bonus, "teacher", "courtyard_archery");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  playSfx(out.hits > 0 ? "hit" : "swing", 0.8);
+  const arrowsTxt = out.arrows.map((v) => `${arrowText(v)}(${v})`).join(" · ");
+  const bestTxt = `오늘 최고 ${out.dayBest}점${out.newBest ? " · 역대 최고 기록!" : ""}`;
+  const tail = insight > 0
+    ? `${artName} 통찰 +${insight}${bonus ? ` (무운의 기원 +${bonus})` : ""}`
+    : (artId ? "통찰 +0" : "익힌 무공이 없어 통찰은 쌓이지 않았다");
+  toast(`🏹 궁도 사격 — ${arrowsTxt} → 합 ${out.score}점 · ${out.gold ? `은화 +${out.gold}냥 · ` : ""}${tail} (${bestTxt} · 오늘 ${plan.count + 1}/${plan.cap}회)`, 5600);
+  return out;
+}
+
+// ---------- Kit 5-A: 석비 참오(碑文 參悟) ----------
+export function doSteleComprehend() {
+  const p = S.player, hubId = S.locationId;
+  const state = courtyardState();
+  const plan = steleComprehendPlan(state, hubId, S.gameMin, p.energy);
+  if (!plan.ok) { toast(`📜 ${plan.reason}`, 3200); return null; }
+  const out = steleComprehendOutcome(state, hubId, S.gameMin);
+  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  S.gameMin += plan.cost.gameMin;
+  p.meditating = false;
+  S.courtyard = recordSteleComprehend(state, hubId, S.gameMin, out);
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, out.xp, "manual", "courtyard_stele");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  playSfx("sectBell", 0.5);
+  const tail = insight > 0 ? `${artName} 통찰 +${insight}` : (artId ? "통찰 +0" : "익힌 무공이 없어 통찰은 그림자처럼 남았다");
+  const clueTxt = out.clue ? ` · 🗝 ${STELE_CLUES[out.clueIndex % STELE_CLUES.length]}` : "";
+  toast(`📜 [${out.passage.source}] ${out.passage.text} — ${tail}${clueTxt} (참오 ${out.total}회 · 오늘 1/${STELE_COMPREHEND_CAP}회)`, 7600);
+  return out;
+}
+
+// ---------- Kit 5-B: 향 피우고 기원(祈願) + 당일 기원 버프 ----------
+export function courtyardStyleOfHub(hubId = S.locationId) {
+  return (S.courtyardStations || []).find((s) => s.hubId === hubId && s.style)?.style
+    || (hubId === "shaolin" ? "shaolin" : "jiangnan");
+}
+
+export function doShrinePray(kind = "peace") {
+  const p = S.player, hubId = S.locationId;
+  const state = courtyardState();
+  const style = courtyardStyleOfHub(hubId);
+  const plan = prayPlan(state, hubId, style, S.gameMin, p.gold, kind);
+  if (!plan.ok) { toast(`🕯 ${plan.reason}`, 3200); return null; }
+  if (plan.cost.gold > 0) { p.gold = Math.max(0, p.gold - plan.cost.gold); playSfx("coin"); }
+  p.meditating = false;
+  S.courtyard = recordPray(state, hubId, style, S.gameMin, plan.kind);
+  playSfx("sectBell", 0.6);
+  const b = plan.blessing;
+  toast(`🕯 향 연기가 곧게 올라간다 — ${b.name}: ${b.desc} (오늘 유효 · ${plan.cost.gold ? `${plan.cost.gold}냥` : "무료"} · 오늘 1/${PRAY_CAP}회)`, 5400);
+  return { kind: plan.kind, blessing: b };
+}
+
 // ---------- 소문 ----------
 export function hearCourtyardRumor(n) {
   const tier = courtyardRumorTier(courtyardState(), S.locationId);
@@ -293,6 +431,71 @@ function stationMenu(showMenu, st) {
     showMenu(`🏮 ${stName} — ${st.courtyardName || "골동품 좌판"}`, opts);
     return true;
   }
+  if (st.kind === "plum_start") {
+    const state = courtyardState();
+    const plan = plumRunPlan(state, hubId, S.gameMin, p.energy);
+    const bestTxt = plan.best > 0 ? ` · 최고 ${fmtSec(plan.best)}` : "";
+    const opts = [
+      { label: plan.ok
+          ? `🪵 매화장 경공 완주 도전 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 통찰 +${plan.xp}${bestTxt} (오늘 ${plan.count}/${plan.cap}회)`
+          : `🪵 매화장 완주 도전 — ${plan.reason}`,
+        fn: () => doPlumRun(st) },
+      { label: "💬 매화장에 대해", fn: () => toast(
+          "매화장 기둥 여덟 개(0.30→0.65→0.35m)를 도약(Shift·도약 버튼)으로 밟고 건너는 경공 코스다. 시발점에서 도전하면 내공 10·10분이 들고 완주 시간을 재며, 첫 2회는 통찰 +4 이후 +2. 하루 4회까지.", 5000) },
+    ];
+    showMenu(`🪵 ${stName} — ${st.courtyardName || "매화장"}`, opts);
+    return true;
+  }
+  if (st.kind === "archery_line") {
+    const state = courtyardState();
+    const plan = archeryShotPlan(state, hubId, S.gameMin, p.energy);
+    const opts = [
+      { label: plan.ok
+          ? `🏹 궁도 사격 — 화살 3대 · 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 명중 시 은화 5~15냥·통찰 +3~5 (오늘 ${plan.count}/${plan.cap}회${plan.best > 0 ? ` · 최고 ${plan.best}점` : ""})`
+          : `🏹 궁도 사격 — ${plan.reason}`,
+        fn: () => doArcheryShot() },
+      { label: "💬 궁도 사대에 대해", fn: () => toast(
+          "사선 난간 너머 세 개의 동심원 과녁(10링 정중앙)에 화살 3대를 쏜다. 명중(7링 이상) 수에 따라 은화 5·10·15냥과 무공 통찰 +3~5. 내공 8·10분, 하루 4회까지 — 같은 날 같은 회차는 늘 같은 결과다.", 5000) },
+    ];
+    showMenu(`🏹 ${stName} — ${st.courtyardName || "궁도 사대"}`, opts);
+    return true;
+  }
+  if (st.kind === "stele_grand") {
+    const state = courtyardState();
+    const plan = steleComprehendPlan(state, hubId, S.gameMin, p.energy);
+    const opts = [
+      { label: plan.ok
+          ? `📜 석비 참오(碑文 參悟) — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 무공 통찰 +${plan.xp} (하루 1회 · ${plan.total + 1}번째 비문)`
+          : `📜 석비 참오 — ${plan.reason}`,
+        fn: () => doSteleComprehend() },
+      { label: "💬 주석비에 대해", fn: () => toast(
+          "소림·화산·무당·남궁세가·하북팽가·제갈세가·강호 기연의 옛 글이 비문마다 스며 있다. 하루 한 번 참오하면 다음 비문 편이 열리고 무공 통찰 +10, 두 번에 한 번꼴로 기연 단서가 떨어진다.", 5000) },
+    ];
+    showMenu(`📜 ${stName} — ${st.courtyardName || "석비림"}`, opts);
+    return true;
+  }
+  if (st.kind === "shrine_pray") {
+    const state = courtyardState();
+    const style = st.style || courtyardStyleOfHub(hubId);
+    const active = activeBlessing(state, S.gameMin);
+    const peace = prayPlan(state, hubId, style, S.gameMin, p.gold, "peace");
+    const fortune = prayPlan(state, hubId, style, S.gameMin, p.gold, "fortune");
+    const priceOf = (pl) => pl.cost.gold ? `${pl.cost.gold}냥` : (style === "shaolin" ? "소박한 향 · 무료" : "무료");
+    const opts = [
+      { label: peace.ok
+          ? `🕯 평안의 기원 — ${BLESSINGS.peace.desc} (${priceOf(peace)} · 하루 1회)`
+          : `🕯 평안의 기원 — ${peace.reason}`,
+        fn: () => doShrinePray("peace") },
+      { label: fortune.ok
+          ? `🕯 무운의 기원 — ${BLESSINGS.fortune.desc} (${priceOf(fortune)} · 하루 1회)`
+          : `🕯 무운의 기원 — ${fortune.reason}`,
+        fn: () => doShrinePray("fortune") },
+      { label: active ? `🌿 오늘의 기원: ${active.name} — ${active.desc}` : "💬 기원 패말에 대해", fn: () => toast(
+          "향을 한 줄 올리고 기원 패를 거는 곳이다. 하루 한 번 기원하면 그날 하루 기운이 함께한다 — 평안의 기원(차 휴식 회복 +10/+10) 또는 무운의 기원(수련·비무·사격 통찰 +2). 소림은 소박한 향(평안)이 무료요, 고운 향(무운)은 5냥이다.", 5200) },
+    ];
+    showMenu(`🕯 ${stName} — ${st.courtyardName || "기원 사당"}`, opts);
+    return true;
+  }
   return false;
 }
 
@@ -336,7 +539,7 @@ export function courtyardNpcMenuOptions(n, showMenu) {
   const opts = [];
   const hubId = S.locationId;
   const state = courtyardState();
-  if (["tea_master", "go_master", "gossip", "rumor", "herb_keeper", "food_vendor", "curio_vendor"].includes(role)) {
+  if (COURTYARD_RUMOR_ROLES.has(role)) {
     const tier = courtyardRumorTier(state, hubId);
     opts.push({
       label: `🗞 강호 소문 듣기 (${tier >= 2 ? "다섯 성가·하오문" : tier >= 1 ? "명가 소식" : "거점 소문"})`,
@@ -364,6 +567,59 @@ export function courtyardNpcMenuOptions(n, showMenu) {
   if (role === "curio_vendor") {
     const plan = curioDrawPlan(state, hubId, S.gameMin, S.player.gold);
     opts.push({ label: plan.ok ? `🏮 골동품·잔편 상자 열기 — ${plan.cost}냥 (하루 1회 · 무엇이 나올지 모른다)` : `🏮 골동품·잔편 상자 — ${plan.reason}`, fn: () => doCurioDraw() });
+  }
+  // ── 2차: 매화장 사범·궁도 사범·수련생 ──
+  if (role === "plum_master" || role === "archery_master") {
+    const runPlan = plumRunPlan(state, hubId, S.gameMin, S.player.energy);
+    const shotPlan = archeryShotPlan(state, hubId, S.gameMin, S.player.energy);
+    opts.push({
+      label: runPlan.ok
+        ? `🪵 매화장 완주 도전 — 내공 ${runPlan.cost.energy} · ${runPlan.cost.gameMin}분 · 통찰 +${runPlan.xp}${runPlan.best > 0 ? ` · 최고 ${fmtSec(runPlan.best)}` : ""} (오늘 ${runPlan.count}/${runPlan.cap}회)`
+        : `🪵 매화장 완주 도전 — ${runPlan.reason}`,
+      fn: () => doPlumRun(),
+    });
+    opts.push({
+      label: shotPlan.ok
+        ? `🏹 궁도 사격 — 화살 3대 · 은화 5~15냥·통찰 +3~5 (오늘 ${shotPlan.count}/${shotPlan.cap}회)`
+        : `🏹 궁도 사격 — ${shotPlan.reason}`,
+      fn: () => doArcheryShot(),
+    });
+  }
+  if (role === "archery_disciple") {
+    const shotPlan = archeryShotPlan(state, hubId, S.gameMin, S.player.energy);
+    opts.push({
+      label: shotPlan.ok
+        ? `🏹 궁도 사격 — 화살 3대 · 은화 5~15냥·통찰 +3~5 (오늘 ${shotPlan.count}/${shotPlan.cap}회)`
+        : `🏹 궁도 사격 — ${shotPlan.reason}`,
+      fn: () => doArcheryShot(),
+    });
+  }
+  // ── 2차: 석비 지킴이·참배객 ──
+  if (role === "stele_keeper") {
+    const plan = steleComprehendPlan(state, hubId, S.gameMin, S.player.energy);
+    opts.push({
+      label: plan.ok
+        ? `📜 석비 참오 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 무공 통찰 +${plan.xp} (하루 1회)`
+        : `📜 석비 참오 — ${plan.reason}`,
+      fn: () => doSteleComprehend(),
+    });
+  }
+  if (role === "stele_keeper" || role === "pilgrim") {
+    const style = courtyardStyleOfHub(hubId);
+    const peace = prayPlan(state, hubId, style, S.gameMin, S.player.gold, "peace");
+    const fortune = prayPlan(state, hubId, style, S.gameMin, S.player.gold, "fortune");
+    opts.push({
+      label: peace.ok
+        ? `🕯 평안의 기원 (${peace.cost.gold ? `${peace.cost.gold}냥` : "무료"} · 오늘 차 휴식 회복 +10/+10)`
+        : `🕯 평안의 기원 — ${peace.reason}`,
+      fn: () => doShrinePray("peace"),
+    });
+    opts.push({
+      label: fortune.ok
+        ? `🕯 무운의 기원 (${fortune.cost.gold ? `${fortune.cost.gold}냥` : "무료"} · 오늘 수련·비무·사격 통찰 +2)`
+        : `🕯 무운의 기원 — ${fortune.reason}`,
+      fn: () => doShrinePray("fortune"),
+    });
   }
   return opts;
 }

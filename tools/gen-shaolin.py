@@ -1008,3 +1008,10 @@ try:
     apply_courtyard_kits_batch1.apply(PATH)
 except Exception as _e:
     print("courtyard batch1 패치 실패:", _e)
+
+# 2026-12-29 거점 생활키트 2차(매화장·궁도 사대 + 석비림·기원 사당): 1차 패치 뒤에 멱등 패치를 다시 얹는다
+try:
+    import apply_courtyard_kits_batch2
+    apply_courtyard_kits_batch2.apply(PATH)
+except Exception as _e:
+    print("courtyard batch2 패치 실패:", _e)
