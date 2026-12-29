@@ -1,25 +1,25 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612291400";
-import { $ } from "./dom.js?v=202612291400";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612291400";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612291400";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612291400";
-import { camYaw } from "./input.js?v=202612291400";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612291400";
-import { inventoryEntries } from "./economy.js?v=202612291400";
-import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612291400";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612291400";
-import { cityQuestHudLine } from "./quests.js?v=202612291400";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612291400";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612291400";
-import { weatherHudLine } from "./weather.js?v=202612291400";
-import { magyoLine } from "./magyo.js?v=202612291400";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612291400";
-import { horseHudLine } from "./horse.js?v=202612291400";
-import { storyHudLine } from "./story.js?v=202612291400";
-import { toggleArmed } from "./armed.js?v=202612291400";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612291400";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612291500";
+import { $ } from "./dom.js?v=202612291500";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612291500";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612291500";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612291500";
+import { camYaw } from "./input.js?v=202612291500";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612291500";
+import { inventoryEntries } from "./economy.js?v=202612291500";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612291500";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612291500";
+import { cityQuestHudLine } from "./quests.js?v=202612291500";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612291500";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612291500";
+import { weatherHudLine } from "./weather.js?v=202612291500";
+import { magyoLine } from "./magyo.js?v=202612291500";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612291500";
+import { horseHudLine } from "./horse.js?v=202612291500";
+import { storyHudLine } from "./story.js?v=202612291500";
+import { toggleArmed } from "./armed.js?v=202612291500";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612291500";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;

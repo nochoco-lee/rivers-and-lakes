@@ -48,13 +48,13 @@ function makeFaceCanvas() {
   const cv = canvasOf(S, S), ctx = cv.getContext("2d");
   const P = (x, yl) => { const [u, v] = faceUV(x, yl); return [u * S, (1 - v) * S]; };
   // 1) 살색 바탕 + 세로 명암
-  ctx.fillStyle = "#d79f77"; ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = "#cf966d"; ctx.fillRect(0, 0, S, S);
   let g = ctx.createLinearGradient(0, 0, 0, S);
-  g.addColorStop(0.00, "#dfa980");
-  g.addColorStop(0.34, "#e3b189");
-  g.addColorStop(0.60, "#d69e76");
-  g.addColorStop(0.84, "#c28863");
-  g.addColorStop(1.00, "#ad7757");
+  g.addColorStop(0.00, "#d79e75");
+  g.addColorStop(0.34, "#dca87f");
+  g.addColorStop(0.60, "#cd9269");
+  g.addColorStop(0.84, "#b98058");
+  g.addColorStop(1.00, "#a5714c");
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   // 옆·뒤통수는 살짝 가라앉은 살색 (얼굴이 주인공)
   g = ctx.createLinearGradient(0, 0, S, 0);
@@ -108,9 +108,9 @@ function makeFaceCanvas() {
   };
 
   // 이마·광대·콧등 하이라이트
-  soft(0, 0.074, 0.034, 0.020, "255,224,198", 0.20);
-  soft(0, 0.014, 0.0055, 0.024, "255,226,200", 0.22);
-  soft(0, -0.019, 0.010, 0.009, "255,214,188", 0.24);
+  soft(0, 0.074, 0.034, 0.020, "255,224,198", 0.15);
+  soft(0, 0.014, 0.0055, 0.024, "255,226,200", 0.17);
+  soft(0, -0.019, 0.010, 0.009, "255,214,188", 0.19);
   soft(0, -0.019, 0.013, 0.011, "206,112,92", 0.16);
 
   for (const s of [-1, 1]) {
@@ -225,7 +225,7 @@ function makeFaceRoughCanvas() {
 function makeSkinMottleCanvas() {
   const S = 256;
   const cv = canvasOf(S, S), ctx = cv.getContext("2d");
-  ctx.fillStyle = "#f3ebe2"; ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = "#eadfd2"; ctx.fillRect(0, 0, S, S);
   const rnd = mulberry(99);
   for (let i = 0; i < 90; i++) {
     const px = rnd() * S, py = rnd() * S, r = 6 + rnd() * 22;
@@ -440,17 +440,17 @@ function makeIrisCanvas() {
   const C = S / 2;
   let g = ctx.createRadialGradient(C, C, 0, C, C, S * 0.5);
   g.addColorStop(0.00, "#040302");
-  g.addColorStop(0.32, "#050302");
-  g.addColorStop(0.36, "#442c18");
-  g.addColorStop(0.58, "#362210");
-  g.addColorStop(0.84, "#21130a");
+  g.addColorStop(0.25, "#050302");
+  g.addColorStop(0.29, "#543522");
+  g.addColorStop(0.58, "#442b18");
+  g.addColorStop(0.84, "#29190d");
   g.addColorStop(0.95, "#0d0705");
   g.addColorStop(1.00, "#070403");
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C, C, S * 0.5, 0, TAU); ctx.fill();
   const rnd = mulberry(3);
   for (let i = 0; i < 70; i++) {
-    const a = rnd() * TAU, r0 = S * 0.18, r1 = S * (0.32 + rnd() * 0.15);
-    ctx.strokeStyle = rnd() > 0.5 ? `rgba(120,82,44,${0.16 + rnd() * 0.20})` : `rgba(14,8,4,${0.22 + rnd() * 0.3})`;
+    const a = rnd() * TAU, r0 = S * 0.15, r1 = S * (0.32 + rnd() * 0.15);
+    ctx.strokeStyle = rnd() > 0.5 ? `rgba(136,94,52,${0.16 + rnd() * 0.20})` : `rgba(14,8,4,${0.20 + rnd() * 0.26})`;
     ctx.lineWidth = 1 + rnd() * 1.6;
     ctx.beginPath(); ctx.moveTo(C + Math.cos(a) * r0, C + Math.sin(a) * r0); ctx.lineTo(C + Math.cos(a) * r1, C + Math.sin(a) * r1); ctx.stroke();
   }

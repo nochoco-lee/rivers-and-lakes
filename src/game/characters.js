@@ -1,13 +1,13 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612291400";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612291400";
-import { windMat } from "./wind.js?v=202612291400";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612291400";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612291400";
-import { addCollider } from "./physics.js?v=202612291400";
-import { Part } from "./geom.js?v=202612291400";
-import { createHeroAbbot } from "./hero-abbot.js?v=202612291400";
+import { M, S } from "./state.js?v=202612291500";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612291500";
+import { windMat } from "./wind.js?v=202612291500";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612291500";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612291500";
+import { addCollider } from "./physics.js?v=202612291500";
+import { Part } from "./geom.js?v=202612291500";
+import { createHeroAbbot } from "./hero-abbot.js?v=202612291500";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).

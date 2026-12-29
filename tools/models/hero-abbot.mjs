@@ -452,8 +452,8 @@ function buildHeadParts() {
     // 흰자
     eyes.blob(O, R, R, R, 0xe4d7c4, { seg: 10, rings: 7, uvFn: (j, i) => [(i % 10) / 10, j / 7] });
     // 홍채: 앞으로 살짝 내민 둥근 판 (재질 iris + 방사형 텍스처)
-    const ir = 0.0058;
-    const ic = [ex, ey + 0.0010, eyeZ + R - 0.0012];
+    const ir = 0.0061;
+    const ic = [ex, ey + 0.0008, eyeZ + R - 0.0012];
     const rowsI = [];
     const nR = 3, nA = 14;
     for (let r = 0; r <= nR; r++) {
@@ -476,8 +476,8 @@ function buildHeadParts() {
     const Rl = R + 0.0014;
     const lidPt = (a, phi) => [O[0] + Math.sin(a) * Math.cos(phi) * Rl, O[1] + Math.sin(phi) * Rl, O[2] + Math.cos(a) * Math.cos(phi) * Rl];
     const aMax = 0.76, NA = 10, NP = 4;
-    const edgeU = (a) => 0.070 + 0.60 * Math.pow(Math.abs(a) / aMax, 1.7);
-    const edgeL = (a) => -0.170 + 0.50 * Math.pow(Math.abs(a) / 0.70, 1.8);
+    const edgeU = (a) => 0.100 + 0.58 * Math.pow(Math.abs(a) / aMax, 1.7);
+    const edgeL = (a) => -0.185 + 0.50 * Math.pow(Math.abs(a) / 0.70, 1.8);
     const rowsU = [], rowsL = [];
     for (let j = 0; j <= NP; j++) {
       rowsU.push(Array.from({ length: NA + 1 }, (_, i) => {
@@ -532,15 +532,15 @@ function buildHeadParts() {
   };
   for (const s of [-1, 1]) {
     const strands = [
-      { pts: [[0.009, 0.0545], [0.025, 0.0635], [0.044, 0.0665], [0.061, 0.0620], [0.072, 0.0525], [0.079, 0.0405]], r: [0.0020, 0.0030, 0.0034, 0.0031, 0.0024, 0.0007], lift: 0.0022 },
-      { pts: [[0.017, 0.0500], [0.038, 0.0590], [0.058, 0.0605], [0.072, 0.0515], [0.081, 0.0385]], r: [0.0015, 0.0025, 0.0026, 0.0020, 0.0006], lift: 0.0034 },
-      { pts: [[0.007, 0.0590], [0.021, 0.0648], [0.035, 0.0668]], r: [0.0016, 0.0021, 0.0007], lift: 0.0028 },
-      { pts: [[0.026, 0.0660], [0.044, 0.0684], [0.060, 0.0640]], r: [0.0014, 0.0019, 0.0006], lift: 0.0030 },
-      { pts: [[0.048, 0.0656], [0.064, 0.0612], [0.075, 0.0508]], r: [0.0014, 0.0017, 0.0005], lift: 0.0026 },
+      { pts: [[0.010, 0.0535], [0.026, 0.0615], [0.045, 0.0648], [0.062, 0.0608], [0.073, 0.0518], [0.080, 0.0400]], r: [0.0024, 0.0036, 0.0040, 0.0036, 0.0028, 0.0008], lift: 0.0020 },
+      { pts: [[0.018, 0.0495], [0.039, 0.0575], [0.058, 0.0590], [0.072, 0.0508], [0.081, 0.0380]], r: [0.0018, 0.0028, 0.0029, 0.0022, 0.0007], lift: 0.0032 },
+      { pts: [[0.008, 0.0578], [0.022, 0.0632], [0.036, 0.0650]], r: [0.0018, 0.0023, 0.0008], lift: 0.0026 },
+      { pts: [[0.028, 0.0645], [0.046, 0.0668], [0.061, 0.0625]], r: [0.0015, 0.0020, 0.0006], lift: 0.0028 },
+      { pts: [[0.050, 0.0640], [0.065, 0.0598], [0.076, 0.0498]], r: [0.0015, 0.0018, 0.0005], lift: 0.0024 },
     ];
     for (const st of strands) {
       const path = spline(st.pts.map(([x, yl]) => faceP(s * x, yl, st.lift)), 3);
-      brows.tube(path, st.r, (j) => lerpC(C(0xd2cabb), C(0xa69d8a), (j / path.length) * 0.6), { seg: 5, ref: [1, 0, 0], vMeter: 0.022 });
+      brows.tube(path, st.r, (j) => lerpC(C(0xc9c0ae), C(0x9c9280), (j / path.length) * 0.6), { seg: 5, ref: [1, 0, 0], vMeter: 0.022 });
     }
   }
 
