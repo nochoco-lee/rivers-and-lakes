@@ -232,6 +232,24 @@ export function createRig(model, clipsBundle, opts = {}) {
   for (const b of model.skeleton.bones) bones[b.userData.gltfName.replace(PREFIX, "")] = b;
   const restPose = model.skeleton.bones.map((b) => (b.userData.rest ? b.userData.rest.slice() : [b.position.x, b.position.y, b.position.z]));
 
+  // 리그별 포즈 오프셋(선택): 공용 클립은 모든 체형에 공통인 해부학적 회전만 담고,
+  // 이 리그의 rest 체형(굽힌 팔·석장 등) 때문에만 필요한 미세 보정을 본 로컬 회전에 덧곱한다.
+  //   poseOffsets = { [clipName]: { [boneShort]: { axis:[x,y,z], angle } | [x,y,z,w] } }
+  const poseOffsets = opts.poseOffsets || null;
+  function applyPoseOffsets(name) {
+    const off = poseOffsets && name && poseOffsets[name];
+    if (!off) return;
+    if (!rig._q) rig._q = new THREE.Quaternion();
+    if (!rig._v) rig._v = new THREE.Vector3();
+    for (const [short, def] of Object.entries(off)) {
+      const b = bones[short];
+      if (!b) continue;
+      if (Array.isArray(def)) rig._q.set(def[0], def[1], def[2], def[3]);
+      else rig._q.setFromAxisAngle(rig._v.set(def.axis[0], def.axis[1], def.axis[2]).normalize(), def.angle);
+      b.quaternion.multiply(rig._q);   // rest 로컬 회전이 identity 라 로컬 축 = rest 월드 축
+    }
+  }
+
   let currentName = null;
 
   const resetRest = () => {
@@ -284,6 +302,7 @@ export function createRig(model, clipsBundle, opts = {}) {
       else t = Math.max(0, Math.min(clip.duration, t));
       mixer.setTime(t);
       currentName = name;
+      applyPoseOffsets(name);
       model.group.updateMatrixWorld(true);
       return t;
     },
@@ -296,10 +315,29 @@ export function createRig(model, clipsBundle, opts = {}) {
       model.group.updateMatrixWorld(true);
     },
 
-    update(dt) { mixer.update(dt); },
+    update(dt) {
+      mixer.update(dt);
+      applyPoseOffsets(currentName);
+    },
   };
   return rig;
 }
+
+/**
+ * 방장 스님 전용 포즈 보정 (리그별 poseOffsets — 공용 클립 shared_anims.gltf 는 손목까지 곧은
+ * 모든 체형 공통 자세 그대로 두고, 이 리그의 rest 체형 때문에만 필요한 보정을 여기에 둔다).
+ *   · raise_arms:
+ *       - rest 에서 굽어 있는 양팔(팔꿈치 ~90°)을 경첩축(rest 위팔×아래팔) 둘레로 펴서
+ *         양팔을 자연스러운 V 자로 높이 올린다.
+ *       - 석장을 쥔 왼손(+X)은 손목을 돌려 석장이 머리/얼굴을 가로지르지 않고 몸 옆에서 수직으로 솟게 한다.
+ */
+export const ABBOT_POSE_OFFSETS = {
+  raise_arms: {
+    LeftForeArm: { axis: [-0.850, -0.154, 0.504], angle: -1.5 },
+    RightForeArm: { axis: [-0.565, 0.299, 0.769], angle: -1.5 },
+    LeftHand: { axis: [0, 0, 1], angle: -1.0 },
+  },
+};
 
 /** 편의: 모델 URL + 클립 URL → 리그 생성 (클립은 URL 별로 캐시) */
 export async function loadRig(modelUrl, clipsUrl, opts = {}) {

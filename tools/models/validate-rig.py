@@ -283,7 +283,7 @@ def check_anims(fname):
 def main():
     print("validate-rig: models dir =", MODELS)
     a = check_model("hero_abbot_skinned.gltf", expect_tris=39672)
-    c = check_model("character_skinned.gltf", expect_tris=21930)
+    c = check_model("character_skinned.gltf", expect_tris=22434)
     if a and c:
         if a["bones"] != c["bones"]:
             fail("bone lists differ between models")

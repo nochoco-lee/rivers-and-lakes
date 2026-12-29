@@ -262,7 +262,10 @@ export function makeSolver(skel, kind) {
     const t = clamp((o.top - y) / (o.top - o.hem), 0, 1);
     const fLeg = Math.pow(t, o.pow ?? 1.25);
     const Wleg = o.legMax * fLeg;
-    const sL = ss(-o.sideX, o.sideX, x);                 // +X → Left
+    // 좌우 가중치 전환 폭: 허리에서는 좁게, 자락(밑단)으로 갈수록 넓게 퍼뜨려
+    //  반대 위상으로 흔들리는 좌우 다리 사이의 전단(꼬임)이 한 두 칼럼에 몰려 삼각형이 뒤집히지(검게 튀지) 않게 한다.
+    const sideX = o.sideXHem != null ? mix(o.sideX, o.sideXHem, t) : o.sideX;
+    const sL = ss(-sideX, sideX, x);                 // +X → Left
     const fShin = o.shin * ss(o.shinY0, o.shinY1, y);     // 자락 아래쪽이 무릎(정강이)을 살짝 따라간다
     add("Hips", 1 - Wleg);
     const wl = Wleg * sL, wr = Wleg * (1 - sL);
@@ -304,20 +307,31 @@ export function makeSolver(skel, kind) {
       return [A[2][0] + (d[0] / l) * 0.12, A[2][1] + (d[1] / l) * 0.12, A[2][2] + (d[2] / l) * 0.12];
     })();
     const pts = [A[0], A[1], A[2], dirEnd];
-    let best = 1e9, sBest = 0, acc = 0;
+    const segDir = [], segLen = [];
     for (let k = 0; k < 3; k++) {
-      const a = pts[k], b = pts[k + 1];
-      const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-      const len = Math.hypot(ab[0], ab[1], ab[2]) || 1e-6;
-      const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
-      let t = (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / (len * len);
-      if (k === 0) t = Math.max(-0.6, Math.min(1, t)); else t = Math.max(0, Math.min(1, t));
-      const cp = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t];
-      const d2 = (p[0] - cp[0]) ** 2 + (p[1] - cp[1]) ** 2 + (p[2] - cp[2]) ** 2;
-      if (d2 < best) { best = d2; sBest = acc + t * len; }
-      acc += len;
+      const ab = [pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1], pts[k + 1][2] - pts[k][2]];
+      const l = Math.hypot(ab[0], ab[1], ab[2]) || 1e-6;
+      segDir.push([ab[0] / l, ab[1] / l, ab[2] / l]); segLen.push(l);
     }
-    const upperLen = dist3(A[0], A[1]), foreLen = dist3(A[1], A[2]);
+    // 팔을 따라가는 매개변수 s: 세 구간(위팔·아래팔·손)까지의 거리 반비례 가중으로 구간별 s_k 를
+    // 블렌드한다. 최근접 점 하나를 고르면 굽은 팔(방장 스님)의 넓은 소매 고리 안쪽 정점이
+    // 위·아래팔 어느 쪽과도 비슷하게 가까워 s 가 0↔1 로 튀고(고리가 찢기며 안감이 뚫는 원인),
+    // 고리 한가운데에 가중치 단절이 생겼다. 거리 기반 블렌드는 고리 전체가 같은 s 를 받아
+    // 매끄럽고, 팔이 곧은 캐릭터에서는 기존 최근접 투영과 같은 결과가 된다.
+    let acc = 0, sumW = 0, sumS = 0;
+    for (let k = 0; k < 3; k++) {
+      const a = pts[k];
+      const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+      let t = (ap[0] * segDir[k][0] + ap[1] * segDir[k][1] + ap[2] * segDir[k][2]) / segLen[k];
+      if (k === 0) t = Math.max(-0.6, Math.min(1, t)); else t = Math.max(0, Math.min(1, t));
+      const cp = [a[0] + segDir[k][0] * segLen[k] * t, a[1] + segDir[k][1] * segLen[k] * t, a[2] + segDir[k][2] * segLen[k] * t];
+      const d = Math.hypot(p[0] - cp[0], p[1] - cp[1], p[2] - cp[2]);
+      const w = 1 / Math.pow(d + 0.10, 4);
+      sumW += w; sumS += w * (acc + t * segLen[k]);
+      acc += segLen[k];
+    }
+    const sBest = sumS / sumW;
+    const upperLen = segLen[0], foreLen = segLen[1];
     const s = sBest;
     // 어깨 안쪽(몸통에 박혀 있는 소매 시작 고리)은 Shoulder(쇄골) → Arm 으로
     const wSh = clamp((0.055 - s) / 0.155, 0, 1) * 0.55;
@@ -351,7 +365,9 @@ export function makeSolver(skel, kind) {
     }
     return finish();
   }
-  const abbotSkirtOpts = { top: 1.03, hem: 0.145, pow: 1.25, legMax: 0.72, sideX: 0.11, shin: 0.42, shinY0: 0.60, shinY1: 0.22 };
+  // 걸음걸이에서 뒤로 흔들리는 다리(허벅지→종아리→발)를 치맛자락이 놓치지 않도록 추종을 강화하되,
+  // 좌우 가중치 전환 폭(sideX→sideXHem)을 밑단으로 갈수록 넓혀 반대 위상 전단이 삼각형을 뒤집지 않게 한다.
+  const abbotSkirtOpts = { top: 1.03, hem: 0.145, pow: 0.9, legMax: 0.9, sideX: 0.06, sideXHem: 0.3, shin: 0.8, shinY0: 0.85, shinY1: 0.18 };
   // 가사(진홍 겉옷) 아래자락은 치마보다 얇고 단단한 천 → 다리 추종을 조금 줄여 각진 들뜸을 막는다
   const abbotKasayaOpts = { top: 1.03, hem: 0.505, pow: 1.4, legMax: 0.55, sideX: 0.12, shin: 0.22, shinY0: 0.60, shinY1: 0.45 };
   const abbotLegOpts = { kneeY: J("LeftLeg")[1], kneeR: 0.065, footY: J("LeftFoot")[1], footR: 0.05, hipY0: 0.90, hipY1: 1.015, hipMax: 0.35, toeZ0: 0.050, toeZ1: 0.130, toePivotZ: 0.018, toeY0: 0.115, toeY1: 0.045 };
@@ -375,7 +391,7 @@ export function makeSolver(skel, kind) {
   }
 
   // ---- 일반 캐릭터 ----
-  const charSkirtOpts = { top: 1.05, hem: 0.34, pow: 1.25, legMax: 0.74, sideX: 0.11, shin: 0.42, shinY0: 0.60, shinY1: 0.36 };
+  const charSkirtOpts = { top: 1.05, hem: 0.34, pow: 1.0, legMax: 0.92, sideX: 0.07, sideXHem: 0.28, shin: 0.65, shinY0: 0.74, shinY1: 0.33 };
   const charLegOpts = { kneeY: J("LeftLeg")[1], kneeR: 0.06, footY: J("LeftFoot")[1], footR: 0.045, hipY0: 0.855, hipY1: 0.945, hipMax: 0.35, toeZ0: 0.048, toeZ1: 0.125, toePivotZ: 0.0, toeY0: 0.10, toeY1: 0.04 };
   const charArmOpts = { elbowR: 0.058, wristR: 0.03, allowHand: false };
   const charHandArmOpts = { elbowR: 0.05, wristR: 0.026, allowHand: true };

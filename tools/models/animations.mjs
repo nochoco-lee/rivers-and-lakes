@@ -150,14 +150,12 @@ export function raisePose(t) {
     Spine: qX(-0.04 * k), Spine1: qX(-0.02 * k), Spine2: qX(-0.03 * k),
     Neck: qX(-0.04 * k), Head: qX(-0.09 * k),
     LeftShoulder: qZ(0.20 * k), RightShoulder: qZ(-0.20 * k),
-    // 외전 ~135° + 살짝 뒤로 젖힌 활짝 든 자세, 팔꿈치 미세 굽힘.
-    // 손목은 안쪽으로 살짝 접어(왼손의 석장이 얼굴 앞을 가로지르지 않고 머리 위로 비스듬히 솟게)
+    // 외전 ~135° + 살짝 뒤로 젖힌 활짝 든 자세, 팔꿈치 미세 굽힘, 손목은 곧게 편 자연스러운 열린 손바닥.
+    // (석장 든 방장 스님의 손목/석장 정리는 공용 클립을 더럽히지 않고 rig.js 의 리그별 poseOffsets 로만 한다)
     LeftArm: qMul(qZ(1.95 * k), qX(0.40 * k)),
     RightArm: qMul(qZ(-1.95 * k), qX(0.40 * k)),
     LeftForeArm: qX(-0.06 * k),
     RightForeArm: qX(-0.06 * k),
-    LeftHand: qZ(-1.05 * k),
-    RightHand: qZ(1.05 * k),
   });
 }
 export function raiseHips(t) {

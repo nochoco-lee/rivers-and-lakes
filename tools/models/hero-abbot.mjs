@@ -886,7 +886,7 @@ function buildSkirtPart() {
     for (let j = 0; j <= ML; j++) {
       const t = 0.05 + 0.90 * (j / ML);
       rowsL.push(Array.from({ length: NL }, (_, i) => {
-        const p = skirtPt((i / NL) * TAU, t, -0.012);
+        const p = skirtPt((i / NL) * TAU, t, -0.030); // 겉치마와 3cm 안쪽: 휘두를 때 가중치 보간 차이로 안감이 겉감을 뚫지 않게
         return p;
       }));
     }
