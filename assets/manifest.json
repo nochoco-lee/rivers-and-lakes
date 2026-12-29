@@ -10,11 +10,11 @@
   },
   "character_far": {
    "path": "models/character_far.gltf",
-   "version": 1
+   "version": 2
   },
   "character": {
    "path": "models/character.gltf",
-   "version": 7
+   "version": 8
   },
   "chest": {
    "path": "models/chest.gltf",

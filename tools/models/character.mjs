@@ -6,7 +6,7 @@ import { Part, add, mix, mul, norm, sample, spline, sub } from "../../src/game/g
 import { node } from "./gltf.mjs";
 
 const W = 0xffffff, DARK = 0x1c1410, GOLD = 0xd9b13d, RED = 0xb8322a;
-const PIVOT = { skirt: 1.04, arm: [0.218, 1.43], leg: [0.095, 0.92] };
+const PIVOT = { skirt: 1.04, arm: [0.243, 1.43], leg: [0.095, 0.92] };
 // 관절 위치 (각각 어깨·고관절 기준)
 const ELBOW = [0.042, -0.31, -0.004], KNEE = [0, -0.43, 0.008];
 const TAU = Math.PI * 2;
@@ -14,9 +14,11 @@ const TAU = Math.PI * 2;
 // ---------- 몸통 ----------
 // [y, 반폭 x, 반깊이 z]
 const TORSO = [
-  [0.99, 0.15, 0.112], [1.06, 0.143, 0.106], [1.16, 0.16, 0.116], [1.28, 0.188, 0.128],
-  [1.37, 0.206, 0.126], [1.44, 0.21, 0.108], [1.485, 0.165, 0.092], [1.525, 0.07, 0.066],
+  [0.99, 0.148, 0.11], [1.06, 0.134, 0.1], [1.16, 0.158, 0.117], [1.28, 0.198, 0.136],
+  [1.37, 0.224, 0.134], [1.44, 0.232, 0.113], [1.485, 0.188, 0.095], [1.515, 0.124, 0.08], [1.535, 0.064, 0.064],
 ];
+// 머리는 목(NECK)을 기준으로 줄여 약 6.5등신을 만든다. NECK은 고개를 돌리는 관절이기도 하다
+const NECK = [0, 1.54, 0], HEAD_SCALE = 0.83, NECK_LIFT = 0.03;
 const superRing = (y, rx, rz, seg = 18, n = 2.5) => Array.from({ length: seg }, (_, i) => {
   const a = (i / seg) * TAU, c = Math.cos(a), s = Math.sin(a);
   return [rx * Math.sign(s) * Math.abs(s) ** (2 / n), y, rz * Math.sign(c) * Math.abs(c) ** (2 / n)];
@@ -46,7 +48,7 @@ function buildTorso() {
   // 겉깃: 왼 깃이 오른쪽 옆구리로 여며지는 y자
   ribbon(collar, [[0.062, 1.515], [0.035, 1.43], [-0.02, 1.33], [-0.085, 1.2], [-0.128, 1.08]], 0.042, W, 0.016);
   ribbon(collar, [[-0.062, 1.515], [-0.04, 1.44], [-0.005, 1.36]], 0.042, W, 0.012);
-  collar.loft([superRing(1.505, 0.083, 0.076, 14, 2), superRing(1.532, 0.068, 0.064, 14, 2)], W,
+  collar.loft([superRing(1.52, 0.082, 0.076, 14, 2), superRing(1.555, 0.063, 0.06, 14, 2)], W,
     { capStart: false, capEnd: false });
   const inner = new Part(); // 속옷 흰 깃
   ribbon(inner, [[0.031, 1.515], [0.01, 1.44], [-0.02, 1.385]], 0.022, 0xf2efe6, 0.009);
@@ -74,9 +76,9 @@ function buildBelt() {
 
 // ---------- 자락: 앞판·뒤판이 다리를 따라 따로 흔들린다 ----------
 function skirtPoint(a, t, scale = 1) {
-  const flare = Math.pow(t, 0.85);
-  const pleat = 1 + 0.07 * t * Math.cos(a * 11);
-  return [Math.sin(a) * mix(0.156, 0.285, flare) * pleat * scale,
+  const flare = Math.pow(t, 1.15);
+  const pleat = 1 + 0.1 * t * Math.cos(a * 11);
+  return [Math.sin(a) * mix(0.152, 0.272, flare) * pleat * scale,
     mix(1.05, 0.34, t) - PIVOT.skirt,
     Math.cos(a) * mix(0.12, 0.245, flare) * pleat * scale];
 }
@@ -140,12 +142,12 @@ function buildArm(sx) {
 // ---------- 다리 (원점 = 고관절) ----------
 function buildLeg() {
   const thigh = new Part(), leg = new Part(); // leg = 무릎 아래
-  thigh.tube([[0, 0.02, 0], [0, -0.18, 0.004], KNEE], [0.082, 0.082, 0.064], W, { seg: 10 });
-  leg.blob(KNEE, 0.064, 0.064, 0.064, W, 10, 6);
-  leg.tube([KNEE, [0, -0.53, 0], [0, -0.6, 0]], [0.064, 0.072, 0.052], W, { seg: 10 });
+  thigh.tube([[0, 0.02, 0], [0, -0.18, 0.004], KNEE], [0.066, 0.072, 0.056], W, { seg: 10 });
+  leg.blob(KNEE, 0.057, 0.057, 0.057, W, 10, 6);
+  leg.tube([KNEE, [0, -0.61, 0], [0, -0.705, 0]], [0.058, 0.082, 0.05], W, { seg: 10 });
   const boot = 0x5a5250;
-  leg.tube([[0, -0.575, 0], [0, -0.72, -0.004], [0, -0.855, -0.01]], [0.063, 0.052, 0.05], boot, { seg: 10 });
-  leg.lathe([[0.068, -0.598], [0.07, -0.566], [0.058, -0.558]], 0xc8c0b0, { seg: 10 }); // 목단
+  leg.tube([[0, -0.69, 0], [0, -0.775, -0.004], [0, -0.855, -0.01]], [0.06, 0.05, 0.05], boot, { seg: 10 });
+  leg.lathe([[0.064, -0.712], [0.067, -0.682], [0.054, -0.674]], 0xc8c0b0, { seg: 10 }); // 목단
   leg.tube([[0, -0.868, -0.065], [0, -0.868, -0.03], [0, -0.877, 0.045], [0, -0.884, 0.11], [0, -0.858, 0.158]],
     [[0.036, 0.038], [0.056, 0.048], [0.058, 0.042], [0.048, 0.03], [0.016, 0.014]], boot, { seg: 10 });
   leg.rbox(0.096, 0.018, 0.17, 0.007, 0xc4bcb0, 0, -0.907, 0.022); // 흰 신바닥
@@ -394,7 +396,7 @@ function buildOutfits() {
   armor.blob([0, 1.33, 0.164], 0.055, 0.055, 0.022, 0xc8a85a, 12, 6);
   for (const s of [-1, 1])
     for (let i = 0; i < 3; i++) // 어깨 갑옷
-      armor.blob([s * (0.235 + i * 0.022), 1.455 - i * 0.045, 0], 0.082 - i * 0.008, 0.042, 0.108 - i * 0.008,
+      armor.blob([s * (0.262 + i * 0.022), 1.455 - i * 0.045, 0], 0.082 - i * 0.008, 0.042, 0.108 - i * 0.008,
         i % 2 ? 0x8a765a : 0x67573f, 10, 5);
   const patches = new Part();
   for (const [x, y, s, c] of [[-0.09, 1.25, 0.075, 0x9a8660], [0.11, 1.17, 0.06, 0x6a7a66], [0.02, 1.4, 0.045, 0x857058]]) {
@@ -502,7 +504,7 @@ export function buildCharacter() {
   const under = (name) => node(name, underHair, { material: "hair", ...flat }); // 모자를 벗기면 함께 사라진다
   // 관절 노드: 피벗(name) 아래에 원래 좌표를 되돌리는 노드(off)를 두어 모델 좌표를 그대로 쓴다
   const joint = (name, at, off, opts, children) => node(name, null, { t: at, children: [
-    node(off, opts.part, { material: opts.material, t: at.map((v) => -v), children }),
+    node(off, opts.part, { material: opts.material, t: (opts.at || at).map((v) => -v), children }),
   ] });
   const arm = (sx, name, children = []) => {
     const a = buildArm(sx), side = name.slice(-1);
@@ -524,7 +526,7 @@ export function buildCharacter() {
   const panel = (name, p) => node(name, p.panel, { material: "robe", t: [0, PIVOT.skirt, 0], children: [
     node(name + "_hem", p.hem, { material: "trim", ...flat }),
   ] });
-  return node("character", null, { children: [
+  const character = node("character", null, { children: [
     node("upper", null, { children: [
       node("torso", torso, { material: "robe" }),
       node("collar", collar, { material: "trim", ...flat }),
@@ -540,7 +542,7 @@ export function buildCharacter() {
       node("gourd", out.gourd),
       node("basket", out.basket),
       node("book_box", out.book),
-      node("head", null, { children: [
+      joint("head", [NECK[0], NECK[1] + NECK_LIFT, NECK[2]], "head_base", { at: NECK }, [
         node("skin", skin, { material: "skin" }),
         ...Object.entries(FACES).map(([name, o]) => node(name, buildFace(o), flat)),
         node("hair_sangtu", hair.sangtu, { material: "hair", children: [node("sangtu_pin", hair.sangtuPin, flat)] }),
@@ -554,7 +556,7 @@ export function buildCharacter() {
         node("hat_hood", hats.hood, { material: "trim" }),
         node("hat_cap", hats.cap, { material: "cap", children: [under("hair_under_cap")] }),
         node("helmet", hats.helmet, { children: [under("hair_under_helmet")] }),
-      ] }),
+      ]),
       arm(-1, "arm_l"),
       arm(1, "arm_r", [
         node("prop_staff", props.staff),
@@ -566,4 +568,20 @@ export function buildCharacter() {
     legNode(-1, "leg_l"),
     legNode(1, "leg_r"),
   ] });
+  shrinkHead(character);
+  return character;
+}
+
+// head_base 아래의 모든 파트를 NECK 기준으로 줄인다 (여러 노드가 함께 쓰는 파트는 한 번만)
+function shrinkHead(root) {
+  const done = new Set();
+  const walk = (n, inHead) => {
+    if (inHead && n.part && !done.has(n.part)) {
+      done.add(n.part);
+      const p = n.part.pos;
+      for (let i = 0; i < p.length; i++) p[i] = NECK[i % 3] + (p[i] - NECK[i % 3]) * HEAD_SCALE;
+    }
+    n.children.forEach((c) => walk(c, inHead || n.name === "head_base"));
+  };
+  walk(root, false);
 }
