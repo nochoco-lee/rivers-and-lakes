@@ -3,20 +3,20 @@
 // 규칙 수치는 arena-rules.js(순수 함수)에 두고, 여기서는 S/토스트/스킬 효과와 연결한다.
 // 진입점: actions.tryInteract() → tryArenaStationInteract / arenaNpcMenuOptions,
 //         actions.endDuel() → resolveArenaSpar, systems.npcLine() → sparMasterGreeting.
-import { S, checkTitleChange } from "./state.js?v=202612292400";
-import { toast } from "./ui.js?v=202612292400";
-import { playSfx } from "./audio.js?v=202612292400";
-import { spawnHit } from "./combat-fx.js?v=202612292400";
-import { clampStanding } from "./rules.js?v=202612292400";
-import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612292400";
-import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612292400";
-import { itemDefById } from "./economy.js?v=202612292400";
-import { setArmed } from "./armed.js?v=202612292400";
+import { S, checkTitleChange } from "./state.js?v=202612292500";
+import { toast } from "./ui.js?v=202612292500";
+import { playSfx } from "./audio.js?v=202612292500";
+import { spawnHit } from "./combat-fx.js?v=202612292500";
+import { clampStanding } from "./rules.js?v=202612292500";
+import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612292500";
+import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612292500";
+import { itemDefById } from "./economy.js?v=202612292500";
+import { setArmed } from "./armed.js?v=202612292500";
 import {
   ARENA_DUMMY_CAP, ARENA_SPAR_REWARD, arenaDay, dummyDayInfo, dummyTrainingPlan, emptyArenaState,
   recordDummyRound, recordSpar, rumorLine, rumorTier, sanitizeArenaState, sparMasterGreeting,
   sparRecord, sparReward, sparScoreText,
-} from "./arena-rules.js?v=202612292400";
+} from "./arena-rules.js?v=202612292500";
 
 /** S.arena (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function arenaState() {

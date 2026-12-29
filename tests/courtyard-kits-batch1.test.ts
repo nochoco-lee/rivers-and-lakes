@@ -29,6 +29,7 @@ import {
 } from "../src/game/courtyard-rules.js";
 import { validateGameSave, SAVE_SCHEMA_VERSION } from "../src/core/save.ts";
 import { validateItems } from "../src/core/economy.ts";
+import { cityDressPlan } from "../src/game/city-dress.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
 const itemsFile = JSON.parse(readFileSync(new URL("../data/items.json", import.meta.url), "utf8"));
@@ -128,6 +129,19 @@ for (const hubId of ["shaolin", "hangzhou"]) {
     const pads = specs.map((s: any) => ({ x0: s.cx - s.chw, x1: s.cx + s.chw, z0: s.cz - s.chd, z1: s.cz + s.chd }));
     for (let i = 0; i < pads.length; i++) for (let j = i + 1; j < pads.length; j++)
       assert.ok(!overlaps(pads[i], pads[j]), `키트 포장 ${specs[i].kit}·${specs[j].kit} 겹침`);
+    // 도시 장식(city-dress)이 생활키트 마당·돌길에 소품을 얹지 않는다 (항주 등 도시)
+    const dress = cityDressPlan(lay, hubId);
+    if (dress) {
+      const dressItems = [dress.trees, dress.bamboo, dress.lanterns, dress.pennants,
+        dress.planters, dress.shrubs, dress.barrels, dress.blossoms].flat();
+      for (const o of dressItems) for (const s of specs) {
+        assert.ok(!(o.x > s.cx - s.chw - 0.8 && o.x < s.cx + s.chw + 0.8 &&
+          o.z > s.cz - s.chd - 0.8 && o.z < s.cz + s.chd + 0.8), `도시 장식 ${o.kind}가 ${s.kit} 마당 안에`);
+        for (const pa of s.paths)
+          assert.ok(!(o.x > pa.x - pa.w / 2 - 0.5 && o.x < pa.x + pa.w / 2 + 0.5 &&
+            o.z > pa.z - pa.d / 2 - 0.5 && o.z < pa.z + pa.d / 2 + 0.5), `도시 장식 ${o.kind}가 ${s.kit} 돌길 위에`);
+      }
+    }
 
     const other = lay.elements.filter((e: any) => e.kind !== "courtyard" && SOLID_KINDS.has(e.kind));
     const ownNpcs = new Set(lay.npcs.filter((n: any) => n.courtyardRole).map((n: any) => n.id));
