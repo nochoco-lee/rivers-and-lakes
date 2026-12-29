@@ -32,6 +32,54 @@
    "path": "models/horse.gltf",
    "version": 4
   },
+  "animal_rabbit": {
+   "path": "models/animal_rabbit.gltf",
+   "version": 1
+  },
+  "animal_deer": {
+   "path": "models/animal_deer.gltf",
+   "version": 1
+  },
+  "animal_goat": {
+   "path": "models/animal_goat.gltf",
+   "version": 1
+  },
+  "animal_monkey": {
+   "path": "models/animal_monkey.gltf",
+   "version": 1
+  },
+  "animal_fox": {
+   "path": "models/animal_fox.gltf",
+   "version": 1
+  },
+  "animal_reindeer": {
+   "path": "models/animal_reindeer.gltf",
+   "version": 1
+  },
+  "animal_boar": {
+   "path": "models/animal_boar.gltf",
+   "version": 1
+  },
+  "animal_wolf": {
+   "path": "models/animal_wolf.gltf",
+   "version": 1
+  },
+  "animal_jackal": {
+   "path": "models/animal_jackal.gltf",
+   "version": 1
+  },
+  "animal_bear": {
+   "path": "models/animal_bear.gltf",
+   "version": 1
+  },
+  "animal_tiger": {
+   "path": "models/animal_tiger.gltf",
+   "version": 1
+  },
+  "animal_snow_bear": {
+   "path": "models/animal_snow_bear.gltf",
+   "version": 1
+  },
   "inn": {
    "path": "models/inn.gltf",
    "version": 3
@@ -58,5 +106,5 @@
   }
  },
  "schemaVersion": 1,
- "version": 12
+ "version": 13
 }

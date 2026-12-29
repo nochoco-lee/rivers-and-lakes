@@ -144,7 +144,7 @@ const TREE_ASSETS = new Set(["pine", "pine_far", "bamboo", "bamboo_far"]);
 export function tagAssetOccluders(root, assetId) {
   root.traverse((o) => {
     if (!o.isMesh) return;
-    if (NEVER_ASSETS.has(assetId)) { tagOccluderMesh(o, "never"); return; }
+    if (NEVER_ASSETS.has(assetId) || assetId.startsWith("animal_")) { tagOccluderMesh(o, "never"); return; }
     if (TREE_ASSETS.has(assetId)) { tagOccluderMesh(o, "shell"); return; }
     if (!SHELL_ASSETS.has(assetId)) return;
     const names = [];

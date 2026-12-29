@@ -13,6 +13,7 @@ import { buildHorse } from "./models/horse.mjs";
 import { BUILDING_MATERIALS, buildGate, buildHall, buildInn } from "./models/buildings.mjs";
 import { NATURE_MATERIALS, buildBamboo, buildPine } from "./models/nature.mjs";
 import { buildChest, buildLantern, buildTable } from "./models/props.mjs";
+import { ANIMAL_IDS, ANIMAL_MATERIALS, buildAnimalModel } from "./models/animals.mjs";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "models");
 mkdirSync(OUT, { recursive: true });
@@ -35,6 +36,7 @@ const ASSETS = [
   ["horse.gltf", buildHorse, { vertex: {} }, { shade: 1.6 }],
   ["table.gltf", buildTable, { vertex: {} }, { shade: 0.8 }],
   ["chest.gltf", buildChest, { vertex: {} }, { shade: 0.8 }],
+  ...ANIMAL_IDS.map((id) => [`animal_${id}.gltf`, () => buildAnimalModel(id), ANIMAL_MATERIALS, { shade: 1.8 }]),
 ];
 let total = 0;
 for (const [file, build, materials, opts] of ASSETS) total += writeGltf(OUT, file, build(), materials, opts);
