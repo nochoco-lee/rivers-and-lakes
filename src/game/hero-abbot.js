@@ -510,6 +510,11 @@ function resources() {
   return _res;
 }
 
+/** 절차 PBR 재질표(방장 스님 스키닝 리그 등 외부 변형에서도 재사용) */
+export function heroAbbotMaterials() {
+  return resources().mats;
+}
+
 // ============================================================
 //  glTF 로더 (텍스트 .gltf + base64 버퍼, UV·정점색 지원)
 // ============================================================
