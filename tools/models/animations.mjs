@@ -190,7 +190,7 @@ export const BAE_KEYS = {
   chL: [[0, 0], [0.45, 1], [1.22, 1], [1.42, 0.3], [1.57, 0], [2.2, 0]],
   dL: [[0, 0], [1.18, 0], [1.32, 0.45], [1.57, 1], [1.72, 1], [1.98, 0.35], [2.15, 0], [2.2, 0]],
   // 왼손 손끝의 월드 X 기울기 목표(rad, + = 손끝이 뒤로 → 석장은 앞으로 기울며 바닥이 뜬다)
-  handW: [[0, 0], [0.45, 0.46], [0.80, 0.46], [1.05, 0.48], [1.20, 0.42], [1.57, 0.02], [1.72, 0.02], [2.05, 0], [2.2, 0]],
+  handW: [[0, 0], [0.45, 0.16], [0.80, 0.16], [1.05, 0.18], [1.20, 0.16], [1.57, -0.20], [1.72, -0.20], [2.05, 0], [2.2, 0]],
 };
 export function baeboshinChannels(t) {
   const o = {};
@@ -234,11 +234,11 @@ export function baeboshinPose(t) {
   const RA = baeArm(rArmY, rArmX, rArmZ, rBend);
   // ---- 왼팔: 옆구리로 당겼다가 쌍권으로 앞(+Z) — 팔꿈치 굽힘은 살짝, 손목이 석장/손끝 방향을 지킨다 ----
   const lShY = -0.06 * chL - 0.22 * dL;
-  const lArmX = 0.42 * chL - 1.50 * dL;
+  const lArmX = 0.42 * chL - 1.42 * dL;
   // 비틀림 동안 옆구리 자세를 붙잡아 주고, 쌍권에서는 바깥으로 벌려 방장 스님 석장이 얼굴 앞을 가로지르지 않게
   const lArmY = -0.45 * twist + 0.34 * dL;
-  const lArmZ = 0.14 * chL + 0.08 * dL;
-  const lBend = -1.00 * chL - 0.08 * dL;
+  const lArmZ = 0.04 * chL + 0.10 * dL;
+  const lBend = -1.32 * chL - 0.10 * dL;
   const LA = baeArm(lArmY, lArmX, lArmZ, lBend);
   // 손끝의 월드 X 기울기가 handW 목표가 되도록 손목을 풀어 준다(rest 손끝 = −Y → 석장 = +Y 반대)
   const lHandX = handW - (lean + lArmX + lBend);
