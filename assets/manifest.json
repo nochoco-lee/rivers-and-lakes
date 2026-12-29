@@ -54,7 +54,7 @@
   },
   "hero_abbot": {
    "path": "models/hero_abbot.gltf",
-   "version": 4
+   "version": 5
   }
  },
  "schemaVersion": 1,

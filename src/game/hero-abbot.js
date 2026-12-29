@@ -11,9 +11,9 @@ const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t
 // ---------- 얼굴 UV 좌표계 (tools/models/hero-abbot.mjs HEAD_PROF 와 동일) ----------
 const FACE_Y0 = -0.148, FACE_Y1 = 0.1275;
 const FACE_PROF = [
-  [-0.148, 0.026], [-0.132, 0.044], [-0.112, 0.057], [-0.090, 0.066], [-0.066, 0.073],
-  [-0.040, 0.077], [-0.012, 0.0792], [0.014, 0.0798], [0.042, 0.0785], [0.068, 0.0760],
-  [0.090, 0.0695], [0.108, 0.0575], [0.121, 0.0370], [0.1275, 0.0120],
+  [-0.148, 0.027], [-0.132, 0.046], [-0.112, 0.060], [-0.090, 0.069], [-0.066, 0.0755],
+  [-0.040, 0.0785], [-0.012, 0.0798], [0.014, 0.0802], [0.042, 0.0788], [0.068, 0.0762],
+  [0.090, 0.0698], [0.108, 0.0578], [0.121, 0.0372], [0.1275, 0.0120],
 ];
 function rxAt(yl) {
   if (yl <= FACE_PROF[0][0]) return FACE_PROF[0][1];
@@ -441,9 +441,9 @@ function makeIrisCanvas() {
   let g = ctx.createRadialGradient(C, C, 0, C, C, S * 0.5);
   g.addColorStop(0.00, "#040302");
   g.addColorStop(0.32, "#050302");
-  g.addColorStop(0.36, "#3a2412");
-  g.addColorStop(0.58, "#2e1c0e");
-  g.addColorStop(0.84, "#1b0f08");
+  g.addColorStop(0.36, "#442c18");
+  g.addColorStop(0.58, "#362210");
+  g.addColorStop(0.84, "#21130a");
   g.addColorStop(0.95, "#0d0705");
   g.addColorStop(1.00, "#070403");
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C, C, S * 0.5, 0, TAU); ctx.fill();
@@ -493,7 +493,7 @@ function resources() {
     iris: std({ map: irisMap, roughness: 0.06, metalness: 0.0, emissive: 0x0a0503, emissiveIntensity: 0.3 }),
     glint: new THREE.MeshBasicMaterial({ color: 0xfffaf2, toneMapped: false }),
     lash: std({ color: 0x241610, roughness: 0.7, metalness: 0 }),
-    hair_white: std({ map: hairMap, roughness: 0.58, metalness: 0.0, vertexColors: true }),
+    hair_white: std({ map: hairMap, roughness: 0.80, metalness: 0.0, vertexColors: true }),
     linen: std({ map: linenMap, bumpMap: linenBump, bumpScale: 0.008, roughness: 0.89, metalness: 0.0, vertexColors: true }),
     silk: std({ map: silkMap, bumpMap: silkBump, bumpScale: 0.016, roughness: 0.44, metalness: 0.10, vertexColors: true }),
     trim: std({ map: trimMap, bumpMap: trimBump, bumpScale: 0.018, roughness: 0.40, metalness: 0.55, vertexColors: true }),
