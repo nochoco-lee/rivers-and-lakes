@@ -126,11 +126,11 @@ export function shopKindForNpc(npc: ShopNpcInfo): ShopKind | null {
   }
   if (/암시장/.test(name)) return "blackmarket";
   if (/전당포/.test(name)) return "pawn";
-  if (/서점|서원|서당/.test(name)) return "book";
+  if (/서점|서원|학당|사숙/.test(name)) return "book";
   if (/포목|비단/.test(name)) return "cloth";
   if (/약방|약재/.test(name)) return "pharmacy";
   if (/대장간/.test(name)) return "smithy";
-  return "general"; // 잡화상·상회·행상인·떡집·미곡상 등
+  return "general"; // 잡화상·상회·행상인·점심포·미곡상 등
 }
 
 // ---------- 가격 ----------

@@ -1,0 +1,734 @@
+// courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
+// 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
+// 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
+import { S, effMaxHp } from "./state.js?v=202612293100";
+import { toast } from "./ui.js?v=202612293100";
+import { playSfx } from "./audio.js?v=202612293100";
+import { spawnHit } from "./combat-fx.js?v=202612293100";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612293100";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612293100";
+import {
+  MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
+  ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
+  COURTYARD_RUMOR_ROLES, FORTUNE_INSIGHT_BONUS,
+  courtyardRumorLine, courtyardRumorTier, curioDrawOutcome, curioDrawPlan,
+  emptyCourtyardState, goMatchOutcome, goMatchPlan, herbBrewPlan, herbGatherPlan, marketFoodPlan,
+  recordCourtyardUse, sanitizeCourtyardState, teaRestPlan,
+  activeBlessing, archeryShotOutcome, archeryShotPlan, plumRunOutcome, plumRunPlan,
+  prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
+  steleComprehendOutcome, steleComprehendPlan,
+} from "./courtyard-rules.js?v=202612293100";
+
+/** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
+export function courtyardState() {
+  if (!S.courtyard || typeof S.courtyard !== "object") S.courtyard = emptyCourtyardState();
+  return S.courtyard;
+}
+
+function focusArtId() {
+  const st = martialState();
+  const learned = st.learned || {};
+  if (st.focus && learned[st.focus]) return st.focus;
+  for (const id of st.active || []) if (learned[id]) return id;
+  return Object.keys(learned)[0] || null;
+}
+
+const HERB_FLAVOR = {
+  shaolin: "소림 본초원에서 백출·황기를 캤다. 이슬이 잎에 맺혀 있다.",
+  hangzhou: "항주 약재 마당에서 약초를 캤다. 서호 안개 냄새가 난다.",
+  luoyang: "낙양 본초원에서 모란 뿌리와 백출을 캤다. 낙수 물기운이 배어 있다.",
+  kaifeng: "개봉 약재원에서 변하 자락의 약초를 캤다. 흙내음이 구수하다.",
+  suzhou: "소주 본초원에서 태호 물기를 먹은 약초를 캤다. 수향 안개 냄새가 난다.",
+  yangzhou: "양주 본초원에서 수서호 버들 그늘의 약초를 캤다. 물빛 향이 스친다.",
+  nanjing: "금릉 약재원에서 자금산 자락의 약초를 캤다. 오동나무 향이 은은하다.",
+  wuhan: "한양 약재 마당에서 장강 물기운 먹은 약초를 캤다. 강바람이 시원하다.",
+  chongqing: "파촉 본초원에서 안개 낀 산성 자락의 약초를 캤다. 흙내음이 진하다.",
+  jinan: "제남 약재원에서 표돌천 물기운 먹은 약초를 캤다. 샘바람이 맑다.",
+  default: "약초밭에서 약초를 캤다.",
+};
+const BREW_FLAVOR = {
+  shaolin: "연단로의 불씨에 놋솥이 보글댄다.",
+  hangzhou: "약탕기가 뽀얀 김을 내뿜는다.",
+  luoyang: "본초원 연단로의 불씨에 놋솥이 보글댄다. 모란 향이 은은하다.",
+  kaifeng: "약재원 연단로에서 약탕기가 뿌연 김을 내뿜는다.",
+  suzhou: "소주 본초원 연단로 옆으로 수향 물안개가 스친다.",
+  yangzhou: "양주 본초원 연단로에 버들 향이 채입니다. 놋솥이 보글댄다.",
+  nanjing: "금릉 약재원 연단로의 불씨에 놋솥이 보글댄다. 주홍 기와 그림자가 진하다.",
+  wuhan: "한양 약재 마당 연단로에서 약탕기가 강바람을 머금은 김을 낸다.",
+  chongqing: "파촉 본초원 연단로의 불씨에 안개가 스쳐 놋솥이 보글댄다.",
+  jinan: "제남 약재원 연단로의 불씨에 놋솥이 보글댄다. 샘물 향이 돌았다.",
+  default: "약을 달였다.",
+};
+const TEA_FLAVOR = {
+  shaolin: "다선정 지붕 아래, 계곡물로 우린 차 향이 사방에 퍼진다.",
+  hangzhou: "서호 다관에 물빛 같은 차가 따라진다.",
+  luoyang: "모란 다관 지붕 아래, 낙수 물로 우린 차 향이 사방에 퍼진다.",
+  kaifeng: "청명 다루에 변하 물빛 같은 차가 따라진다.",
+  suzhou: "고소 노천 다관에 한산 안개를 담은 차가 따라진다.",
+  yangzhou: "수서호 다관 정자에 물빛 같은 차가 따라진다.",
+  nanjing: "진회 다루에 진회하 달빛을 담은 차가 따라진다.",
+  wuhan: "황학 다정 지붕 아래, 장강 물결 같은 차 향이 퍼진다.",
+  chongqing: "협곡 다관에 가릉강 안개를 담은 차가 따라진다.",
+  jinan: "표돌 다관에 천하제일천 물로 우린 차가 따라진다.",
+  default: "차 한 잔에 마음이 가라앉는다.",
+};
+const GO_FLAVOR = {
+  shaolin: {
+    win: ["흑을 몰아 대마를 잡았다.", "한 수 물러서서 두 칸을 얻었다.", "귀머리에서 한 집을 살려 이겼다.", "패착을 짚어 내고 반집 승을 거뒀다."],
+    loss: ["대마가 끊겨 한 집이 모자랐다.", "끝내기에서 한 수가 어긋났다.", "패착 하나로 판이 기울었다.", "집이 모자라 석 점 차로 졌다."],
+  },
+  hangzhou: {
+    win: ["포석을 넓게 깔아 판을 쥐었다.", "수상전에서 한 수 앞서 이겼다.", "상변을 지켜 내고 반집 승을 챙겼다.", "묘수 한 수로 판을 뒤집었다."],
+    loss: ["중앙 대마를 잃고 말았다.", "끝내기에서 반집에 눈물을 삼켰다.", "수읽기가 한 수 짧았다.", "패를 감수했지만 판이 뒤집히지 않았다."],
+  },
+  luoyang: {
+    win: ["모란 아래 바둑판에서 대마를 잡았다.", "동도 기객의 책을 읽은 듯 한 수 앞서 갔다.", "중앙을 넓게 깔아 판을 쥐었다.", "귀머리 묘수로 반집 승을 챙겼다."],
+    loss: ["모란 향에 속아 한 수가 어긋났다.", "동도 기객의 실수를 놓쳤다.", "상변을 지키다 집이 모자랐다.", "끝내기에서 한 집 차로 졌다."],
+  },
+  kaifeng: {
+    win: ["변하 물결처럼 넓게 깔아 이겼다.", "청명 다루의 기풍대로 한 수 앞서 갔다.", "포석에서 판을 쥐고 끝까지 지켰다.", "묘수 한 수로 판을 뒤집었다."],
+    loss: ["변수 물길을 놓쳐 대마가 끊겼다.", "청명 다루 기객의 수읽기에 밀렸다.", "끝내기에서 반집에 눈물을 삼켰다.", "패를 감수했지만 판이 뒤집히지 않았다."],
+  },
+  suzhou: {
+    win: ["수향의 물길처럼 부드럽게 판을 이끌어 이겼다.", "고소 다관의 기풍대로 한 수 앞서 갔다.", "상변을 지켜 내고 반집 승을 챙겼다.", "수상전에서 한 수 앞서 이겼다."],
+    loss: ["수향 안개에 속아 대마를 잃었다.", "고소 다관 기객의 수읽기에 밀렸다.", "수읽기가 한 수 짧았다.", "끝내기에서 반집 차로 졌다."],
+  },
+  yangzhou: {
+    win: ["수서호 버들처럼 유연하게 판을 이끌어 이겼다.", "이십사교 달 아래 두는 기풍대로 한 수 앞서 갔다.", "염상의 셈을 읽어 내고 반집 승을 챙겼다.", "상변을 지켜 내고 끝까지 판을 쥐었다."],
+    loss: ["수서호 물안개에 속아 한 수가 어긋났다.", "이십사교 기객의 수읽기에 밀렸다.", "염상의 셈을 놓쳐 집이 모자랐다.", "끝내기에서 반집에 눈물을 삼켰다."],
+  },
+  nanjing: {
+    win: ["금릉 황성 아래 바둑판에서 대마를 잡았다.", "육조의 달을 등에 지고 한 수 앞서 갔다.", "자금산 구름처럼 넓게 깔아 판을 쥐었다.", "귀머리 묘수로 반집 승을 챙겼다."],
+    loss: ["진회하 물안개에 속아 대마가 끊겼다.", "육조 기객의 수읽기에 밀렸다.", "상변을 지키다 집이 모자랐다.", "끝내기에서 한 집 차로 졌다."],
+  },
+  wuhan: {
+    win: ["장강 물결처럼 넓게 깔아 판을 쥐었다.", "황학루 아래 기풍대로 한 수 앞서 갔다.", "삼진회두 물길을 읽어 내고 반집 승을 챙겼다.", "중앙 수상전에서 한 수 앞서 이겼다."],
+    loss: ["장강 물살을 놓쳐 대마가 끊겼다.", "황학 다정 기객의 수읽기에 밀렸다.", "끝내기에서 반집에 눈물을 삼켰다.", "패를 감수했지만 판이 뒤집히지 않았다."],
+  },
+  chongqing: {
+    win: ["안개 낀 산성에서 대마를 잡아 내고 판을 쥐었다.", "협곡 다관의 기풍대로 한 수 앞서 갔다.", "조천문 망루처럼 높게 깔아 판을 이끌었다.", "귀머리 묘수로 반집 승을 챙겼다."],
+    loss: ["안개에 속아 한 수가 어긋났다.", "협곡 다관 기객의 수읽기에 밀렸다.", "계단처럼 오르던 판이 한 수 모자랐다.", "끝내기에서 한 집 차로 졌다."],
+  },
+  jinan: {
+    win: ["표돌천 물줄기처럼 곧게 밀어 판을 쥐었다.", "대명호 버들 아래 기풍대로 한 수 앞서 갔다.", "산동 기객의 기풍을 읽고 반집 승을 챙겼다.", "중앙 수상전에서 한 수 앞서 이겼다."],
+    loss: ["표돌천 물살에 속아 대마가 끊겼다.", "대명 시전 기객의 수읽기에 밀렸다.", "수읽기가 한 수 짧았다.", "끝내기에서 반집 차로 졌다."],
+  },
+};
+const CURIO_CLUES = [
+  "오래된 기보 조각에는 '제갈세가 팔진'이라 적혀 있다 — 무공의 결이 문득 잡힌다.",
+  "찢긴 쪽지에는 '하북팽가 창결(槍訣)의 첫 구절'이 보인다 — 손끝이 저절로 움직인다.",
+  "낡은 은패 뒤편에 '남궁세가 청운검'의 자세가 새겨져 있다 — 눈앞이 환해진다.",
+  "신비한 잔편에서 맑은 울림이 난다 — 하오문 소식통이 감춰 둔 무공 단서 같다.",
+];
+
+// ---------- 약초 채집 ----------
+export function doHerbGather(st) {
+  const p = S.player, hubId = S.locationId;
+  const plan = herbGatherPlan(courtyardState(), hubId, S.gameMin, p.energy);
+  if (!plan.ok) { toast(`🌿 ${plan.reason}`, 3200); return false; }
+  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  S.gameMin += plan.cost.gameMin;
+  p.meditating = false;
+  S.courtyard = recordCourtyardUse(courtyardState(), "herb", hubId, S.gameMin);
+  grantItem("herb", plan.yield);
+  playSfx("swing", 0.7);
+  if (st) spawnHit({ x: st.x, y: 0.9, z: st.z }, 0x8ad06a);
+  const def = itemDefById("herb");
+  const flavor = HERB_FLAVOR[hubId] || HERB_FLAVOR.default;
+  toast(`🌿 ${flavor} ${def ? `${def.icon}${def.name} +${plan.yield}` : "약초 +1"} (소지 ${itemCount(S.inventory || {}, "herb")}개) · 오늘 ${plan.count + 1}/${plan.cap}회`, 4200);
+  return true;
+}
+
+// ---------- 탕약·환약 조제 ----------
+export function doHerbBrew(recipeId) {
+  const p = S.player, hubId = S.locationId;
+  const plan = herbBrewPlan(courtyardState(), hubId, S.gameMin, itemCount(S.inventory || {}, "herb"), p.gold, recipeId);
+  if (!plan.ok) { toast(`⚗ ${plan.reason}`, 3200); return false; }
+  const r = plan.recipe;
+  const next = removeItem(S.inventory || {}, "herb", r.herbCost);
+  if (!next) { toast("⚗ 약초가 부족하다", 3000); return false; }
+  S.inventory = next;
+  if (r.gold > 0) { p.gold = Math.max(0, p.gold - r.gold); playSfx("coin"); }
+  S.gameMin += r.gameMin;
+  p.meditating = false;
+  S.courtyard = recordCourtyardUse(courtyardState(), "brew", hubId, S.gameMin);
+  grantItem(r.id, 1);
+  playSfx("uiClick");
+  const def = itemDefById(r.id);
+  const flavor = BREW_FLAVOR[hubId] || BREW_FLAVOR.default;
+  toast(`⚗ ${flavor} ${def ? `${def.icon}${def.name}` : r.name}을(를) 지었다${r.gold ? ` (은화 ${r.gold}냥 들었다)` : ""} (소지 ${itemCount(S.inventory || {}, r.id)}개) · 오늘 ${plan.count + 1}/${plan.cap}회`, 4200);
+  return true;
+}
+
+// ---------- 차 마시며 휴식 ----------
+export function doTeaRest(style) {
+  const p = S.player, hubId = S.locationId;
+  const sty = style || (S.courtyardStations || []).find((s) => s.kind === "tea_table" && s.hubId === hubId)?.style || "jiangnan";
+  const plan = teaRestPlan(courtyardState(), hubId, sty, S.gameMin, p.gold, p.hp, p.energy, effMaxHp(), p.maxEnergy || 100);
+  if (!plan.ok) { toast(`🍵 ${plan.reason}`, 3200); return false; }
+  if (plan.cost.gold > 0) { p.gold = Math.max(0, p.gold - plan.cost.gold); playSfx("coin"); }
+  S.gameMin += plan.cost.gameMin;
+  p.hp = plan.hpAfter; p.energy = plan.energyAfter; p.meditating = false;
+  S.courtyard = recordCourtyardUse(courtyardState(), "tea", hubId, S.gameMin);
+  playSfx("sectBell", 0.5);
+  const flavor = TEA_FLAVOR[hubId] || TEA_FLAVOR.default;
+  toast(`🍵 ${flavor} 체력 +${plan.hpGain} · 내공 +${plan.energyGain}${plan.cost.gold ? ` (${plan.cost.gold}냥)` : " (무료)"} · 오늘 ${plan.count + 1}/${plan.cap}회`, 4200);
+  return true;
+}
+
+// ---------- 바둑 한 수 ----------
+export function doGoMatch() {
+  const p = S.player, hubId = S.locationId;
+  const plan = goMatchPlan(courtyardState(), hubId, S.gameMin);
+  if (!plan.ok) { toast(`♟ ${plan.reason}`, 3200); return null; }
+  const out = goMatchOutcome(courtyardState(), hubId, S.gameMin);
+  S.gameMin += plan.cost.gameMin;
+  S.courtyard = recordCourtyardUse(courtyardState(), "go", hubId, S.gameMin);
+  if (out.gold > 0) p.gold += out.gold;
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, out.xp, "teacher", "courtyard_go");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  playSfx(out.win ? "hit" : "uiClick", 0.8);
+  const fl = GO_FLAVOR[hubId] || GO_FLAVOR.shaolin;
+  const lines = out.win ? fl.win : fl.loss;
+  const line = lines[out.lineIndex % lines.length];
+  const tail = insight > 0 ? `${artName} 통찰 +${insight}` : (artId ? "통찰 +0" : "익힌 무공이 없어 통찰은 쌓이지 않았다");
+  toast(`♟ ${out.win ? "바둑 승리! " : "바둑 패배… "}${line} ${out.gold ? `은화 +${out.gold}냥 · ` : ""}${tail} (오늘 ${plan.count + 1}/${plan.cap}판)`, 4800);
+  return out;
+}
+
+// ---------- 저잣거리 만두·든든한 끼 ----------
+export function doBuyBun() {
+  const p = S.player, hubId = S.locationId;
+  const plan = marketFoodPlan(courtyardState(), hubId, S.gameMin, p.gold, "bun");
+  if (!plan.ok) { toast(`🥟 ${plan.reason}`, 3000); return false; }
+  p.gold -= plan.cost; p.meditating = false;
+  p.satietyUntil = S.gameMin + plan.satietyMin;
+  p.hp = Math.min(effMaxHp(), p.hp + plan.hpGain);
+  S.courtyard = recordCourtyardUse(courtyardState(), "food", hubId, S.gameMin);
+  playSfx("coin");
+  toast(`🥟 뜨끈한 만두 한 접시 (${plan.cost}냥). 체력 +${plan.hpGain}, 포만감(최대 체력 +20) 3시간 · 오늘 ${plan.count + 1}/${plan.cap}접시`, 3600);
+  return true;
+}
+export function doHeartyMeal() {
+  const p = S.player;
+  const cost = 15;
+  if (p.gold < cost) { toast(`금화가 부족하다 (${cost}냥 필요)`); return false; }
+  p.gold -= cost; p.meditating = false;
+  playSfx("coin");
+  p.satietyUntil = S.gameMin + 6 * 60;
+  p.hp = Math.min(effMaxHp(), p.hp + 40);
+  toast("🍚 뜨끈한 우육면 한 그릇. 체력 +40, 포만감(최대 체력 +20) 6시간", 3400);
+  return true;
+}
+
+// ---------- 골동품·잔편 뽑기 ----------
+export function doCurioDraw() {
+  const p = S.player, hubId = S.locationId;
+  const plan = curioDrawPlan(courtyardState(), hubId, S.gameMin, p.gold);
+  if (!plan.ok) { toast(`🏮 ${plan.reason}`, 3200); return null; }
+  const out = curioDrawOutcome(hubId, S.gameMin);
+  p.gold -= plan.cost;
+  S.gameMin += 5;
+  p.meditating = false;
+  S.courtyard = recordCourtyardUse(courtyardState(), "curio", hubId, S.gameMin);
+  playSfx("coin");
+  if (out.kind === "silver") {
+    p.gold += out.gold;
+    toast(`🏮 상자를 여니 낡은 은괴가 나왔다! 은화 +${out.gold}냥 (상자값 ${plan.cost}냥) — 금화 ${p.gold}냥`, 4400);
+  } else if (out.kind === "herb") {
+    grantItem("herb", out.count);
+    toast(`🏮 상자 속엔 말라붙은 약초 다발… 약초 +${out.count}개 (소지 ${itemCount(S.inventory || {}, "herb")}개)`, 4200);
+  } else if (out.kind === "medicine") {
+    grantItem(out.item, out.count);
+    const d = itemDefById(out.item);
+    toast(`🏮 상자 속엔 ${d ? `${d.icon}${d.name}` : out.item}! (소지 ${itemCount(S.inventory || {}, out.item)}개)`, 4200);
+  } else {
+    let insight = 0, artName = "";
+    const artId = focusArtId();
+    if (artId && martialArtById(artId)) {
+      const r = applyMartialGain(artId, out.xp, "manual", "courtyard_curio");
+      if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+    }
+    playSfx("rankUp", 0.6);
+    const clue = CURIO_CLUES[out.clueIndex % CURIO_CLUES.length];
+    toast(`🏮 ${clue} ${insight > 0 ? `${artName} 통찰 +${insight}` : "…무공을 익히면 이 단서가 통찰로 이어진다"}`, 5600);
+  }
+  return out;
+}
+
+// ---------- Kit 4-A: 매화장 완주 도전 (경공 수련) ----------
+const PLUM_FLAVOR = {
+  shaolin: [
+    "매화장 여덟 기둥을 차례로 밟고 건넜다 — 발끝이 바람을 밟는다.",
+    "도약마다 기둥이 울린다. 마지막 한 기둥, 몸이 절로 솟았다.",
+    "허리를 접어 뛰니 기둥이 길이 되어 이어졌다.",
+    "숨을 고르고 내딛자 여덟 기둥이 한 걸음처럼 지나갔다.",
+  ],
+  hangzhou: [
+    "매화장 기둥 여덟 개를 물 위 매화잎처럼 밟고 지나왔다.",
+    "구경꾼이 숨을 죽였다 — 마지막 도약이 유난히 가벼웠다.",
+    "사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 바람이 손에 잡혔다.",
+  ],
+  luoyang: [
+    "낙수 매화장 여덟 기둥을 모란잎처럼 밟고 건넜다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 낙수 바람이 등 뒤를 밀었다.",
+    "허리를 접어 뛰니 기둥이 길이 되어 이어졌다.",
+    "마지막 도약이 어찌나 가벼웠던지 발끝이 바람을 밟았다.",
+  ],
+  kaifeng: [
+    "대송 매화장 여덟 기둥을 철탑 그림자처럼 밟고 건넜다.",
+    "도약마다 기둥이 울린다 — 변하 바람이 등 뒤를 밀었다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "숨을 고르고 내딛자 여덟 기둥이 한 걸음처럼 지나갔다.",
+  ],
+  suzhou: [
+    "소주 매화장 기둥 여덟 개를 물 위 매화잎처럼 밟고 지나왔다.",
+    "수향 안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 강남 바람이 손에 잡혔다.",
+  ],
+  yangzhou: [
+    "양주 매화장 여덟 기둥을 버들가지처럼 가볍게 밟고 건넜다.",
+    "수서호 물안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 운하 바람이 손에 잡혔다.",
+  ],
+  nanjing: [
+    "자금 매화장 여덟 기둥을 주홍 기와 그림자처럼 밟고 건넜다.",
+    "금릉 안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 진회하 바람이 손에 잡혔다.",
+  ],
+  wuhan: [
+    "무창 매화장 여덟 기둥을 장강 물결처럼 밟고 건넜다.",
+    "황학루 아래 안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 한수 바람이 손에 잡혔다.",
+  ],
+  chongqing: [
+    "파촉 매화장 여덟 기둥을 산성 계단처럼 밟고 건넜다.",
+    "가릉강 안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 협곡 바람이 손에 잡혔다.",
+  ],
+  jinan: [
+    "제남 매화장 여덟 기둥을 표돌천 물줄기처럼 밟고 건넜다.",
+    "대명호 버들 그늘에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 산동 바람이 손에 잡혔다.",
+  ],
+};
+function fmtSec(ms) { return `${(Math.max(0, ms) / 1000).toFixed(1)}초`; }
+/** 지금 유효한 무운의 기원이면 통찰 보너스 (+2). */
+export function fortuneBonus(state = courtyardState(), gameMin = S.gameMin) {
+  const b = activeBlessing(state, gameMin);
+  return b && b.kind === "fortune" ? FORTUNE_INSIGHT_BONUS : 0;
+}
+
+export function doPlumRun(st) {
+  const p = S.player, hubId = S.locationId;
+  const state = courtyardState();
+  const plan = plumRunPlan(state, hubId, S.gameMin, p.energy);
+  if (!plan.ok) { toast(`🪵 ${plan.reason}`, 3200); return null; }
+  const out = plumRunOutcome(state, hubId, S.gameMin);
+  const bonus = fortuneBonus(state, S.gameMin);
+  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  S.gameMin += plan.cost.gameMin;
+  p.meditating = false; p.swingT = 0.25;
+  S.courtyard = recordPlumRun(state, hubId, S.gameMin, out);
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, out.xp + bonus, "teacher", "courtyard_plum");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  playSfx("leap", 0.8);
+  if (st) spawnHit({ x: st.x, y: 0.8, z: st.z }, 0xf3a6c0);
+  const fl = PLUM_FLAVOR[hubId] || PLUM_FLAVOR.shaolin;
+  const flavor = fl[out.lineIndex % fl.length];
+  const timeLabel = out.newBest ? `신기록! ${fmtSec(out.ms)}` : `완주 ${fmtSec(out.ms)} · 최고 ${fmtSec(out.best)}`;
+  const tail = insight > 0
+    ? `${artName} 통찰 +${insight}${bonus ? ` (무운의 기원 +${bonus})` : ""}`
+    : (artId ? "통찰 +0" : "익힌 무공이 없어 통찰은 쌓이지 않았다");
+  toast(`🪵 매화장 완주 — ${timeLabel} · ${flavor} ${tail} (오늘 ${plan.count + 1}/${plan.cap}회)`, 5200);
+  return out;
+}
+
+// ---------- Kit 4-B: 궁도 사격 ----------
+function arrowText(ring) {
+  if (ring >= 10) return "과녁 정중앙!";
+  if (ring >= 9) return "한가운데!";
+  if (ring >= 7) return "명중!";
+  if (ring >= 4) return "바깥 링!";
+  return "빗나감!";
+}
+
+export function doArcheryShot() {
+  const p = S.player, hubId = S.locationId;
+  const state = courtyardState();
+  const plan = archeryShotPlan(state, hubId, S.gameMin, p.energy);
+  if (!plan.ok) { toast(`🏹 ${plan.reason}`, 3200); return null; }
+  const out = archeryShotOutcome(state, hubId, S.gameMin);
+  const bonus = fortuneBonus(state, S.gameMin);
+  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  S.gameMin += plan.cost.gameMin;
+  p.meditating = false;
+  S.courtyard = recordArcheryShot(state, hubId, S.gameMin, out);
+  if (out.gold > 0) p.gold += out.gold;
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, out.xp + bonus, "teacher", "courtyard_archery");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  playSfx(out.hits > 0 ? "hit" : "swing", 0.8);
+  const arrowsTxt = out.arrows.map((v) => `${arrowText(v)}(${v})`).join(" · ");
+  const bestTxt = `오늘 최고 ${out.dayBest}점${out.newBest ? " · 역대 최고 기록!" : ""}`;
+  const tail = insight > 0
+    ? `${artName} 통찰 +${insight}${bonus ? ` (무운의 기원 +${bonus})` : ""}`
+    : (artId ? "통찰 +0" : "익힌 무공이 없어 통찰은 쌓이지 않았다");
+  toast(`🏹 궁도 사격 — ${arrowsTxt} → 합 ${out.score}점 · ${out.gold ? `은화 +${out.gold}냥 · ` : ""}${tail} (${bestTxt} · 오늘 ${plan.count + 1}/${plan.cap}회)`, 5600);
+  return out;
+}
+
+// ---------- Kit 5-A: 석비 참오(碑文 參悟) ----------
+export function doSteleComprehend() {
+  const p = S.player, hubId = S.locationId;
+  const state = courtyardState();
+  const plan = steleComprehendPlan(state, hubId, S.gameMin, p.energy);
+  if (!plan.ok) { toast(`📜 ${plan.reason}`, 3200); return null; }
+  const out = steleComprehendOutcome(state, hubId, S.gameMin);
+  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  S.gameMin += plan.cost.gameMin;
+  p.meditating = false;
+  S.courtyard = recordSteleComprehend(state, hubId, S.gameMin, out);
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, out.xp, "manual", "courtyard_stele");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  playSfx("sectBell", 0.5);
+  const tail = insight > 0 ? `${artName} 통찰 +${insight}` : (artId ? "통찰 +0" : "익힌 무공이 없어 통찰은 그림자처럼 남았다");
+  const clueTxt = out.clue ? ` · 🗝 ${STELE_CLUES[out.clueIndex % STELE_CLUES.length]}` : "";
+  toast(`📜 [${out.passage.source}] ${out.passage.text} — ${tail}${clueTxt} (참오 ${out.total}회 · 오늘 1/${STELE_COMPREHEND_CAP}회)`, 7600);
+  return out;
+}
+
+// ---------- Kit 5-B: 향 피우고 기원(祈願) + 당일 기원 버프 ----------
+// 도시별 생활키트 팔레트 기본값 (지점의 style 이 있으면 그걸 먼저 쓴다)
+const HUB_STYLE = {
+  shaolin: "shaolin", hangzhou: "jiangnan", luoyang: "luoyang", kaifeng: "kaifeng", suzhou: "suzhou",
+  yangzhou: "yangzhou", nanjing: "nanjing", wuhan: "wuhan", chongqing: "chongqing", jinan: "jinan",
+};
+export function courtyardStyleOfHub(hubId = S.locationId) {
+  return (S.courtyardStations || []).find((s) => s.hubId === hubId && s.style)?.style
+    || HUB_STYLE[hubId] || "jiangnan";
+}
+
+export function doShrinePray(kind = "peace") {
+  const p = S.player, hubId = S.locationId;
+  const state = courtyardState();
+  const style = courtyardStyleOfHub(hubId);
+  const plan = prayPlan(state, hubId, style, S.gameMin, p.gold, kind);
+  if (!plan.ok) { toast(`🕯 ${plan.reason}`, 3200); return null; }
+  if (plan.cost.gold > 0) { p.gold = Math.max(0, p.gold - plan.cost.gold); playSfx("coin"); }
+  p.meditating = false;
+  S.courtyard = recordPray(state, hubId, style, S.gameMin, plan.kind);
+  playSfx("sectBell", 0.6);
+  const b = plan.blessing;
+  toast(`🕯 향 연기가 곧게 올라간다 — ${b.name}: ${b.desc} (오늘 유효 · ${plan.cost.gold ? `${plan.cost.gold}냥` : "무료"} · 오늘 1/${PRAY_CAP}회)`, 5400);
+  return { kind: plan.kind, blessing: b };
+}
+
+// ---------- 소문 ----------
+export function hearCourtyardRumor(n) {
+  const tier = courtyardRumorTier(courtyardState(), S.locationId);
+  const line = courtyardRumorLine(S.locationId, n.id, tier);
+  toast(`🗞 ${n.name}: “${line}”`, 6800);
+  return line;
+}
+
+// ---------- 상호작용 지점 메뉴 (E) ----------
+function stationMenu(showMenu, st) {
+  const p = S.player, hubId = S.locationId, stName = st.title || "";
+  if (st.kind === "herb_bed") {
+    const plan = herbGatherPlan(courtyardState(), hubId, S.gameMin, p.energy);
+    const have = itemCount(S.inventory || {}, "herb");
+    const opts = [
+      { label: plan.ok
+          ? `🌿 약초 캐기 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 약초 +${plan.yield} (오늘 ${plan.count}/${plan.cap}회 · 소지 ${have}개)`
+          : `🌿 약초 캐기 — ${plan.reason}`,
+        fn: () => doHerbGather(st) },
+      { label: "💬 약초밭에 대해", fn: () => toast(
+          `${HERB_FLAVOR[hubId] || HERB_FLAVOR.default} 약초를 캐 연단로에서 달이면 금창약·회기단이 된다. (한 번에 내공 ${plan.cost.energy}·${plan.cost.gameMin}분, 하루 ${HERB_GATHER_CAP}회)`, 4600) },
+    ];
+    showMenu(`🌿 ${stName} — ${st.courtyardName || "약초밭"}`, opts);
+    return true;
+  }
+  if (st.kind === "furnace") {
+    const state = courtyardState();
+    const info = herbBrewPlan(state, hubId, S.gameMin, itemCount(S.inventory || {}, "herb"), p.gold, "wound_powder");
+    const have = info.herbCount, gold = p.gold;
+    const opts = HERB_BREW_RECIPES.map((r) => {
+      const pl = herbBrewPlan(state, hubId, S.gameMin, have, gold, r.id);
+      const label = `⚗ ${r.name} 조제 — 약초 ${r.herbCost}${r.gold ? ` + ${r.gold}냥` : " (무료)"} · ${r.gameMin}분`;
+      return { label: pl.ok ? `${label} (오늘 ${pl.count}/${pl.cap}회 · 소지 약초 ${have}개 · 금화 ${gold}냥)` : `⚗ ${r.name} 조제 — ${pl.reason}`, fn: () => doHerbBrew(r.id) };
+    });
+    opts.push({ label: "💬 연단로에 대해", fn: () => toast(
+        `${BREW_FLAVOR[hubId] || BREW_FLAVOR.default} 약초 2개로 금창약(무료·15분) 또는 회기단(약초 2 + 8냥·20분)을 달인다. 하루 ${HERB_BREW_CAP}회까지 — 연단로 앞에서 약탕기를 올려 쓰는 셈이다.`, 4600) });
+    showMenu(`⚗ ${stName} — ${st.courtyardName || "연단로"}`, opts);
+    return true;
+  }
+  if (st.kind === "tea_table") {
+    const style = st.style || "jiangnan";
+    const plan = teaRestPlan(courtyardState(), hubId, style, S.gameMin, p.gold, p.hp, p.energy, effMaxHp(), p.maxEnergy || 100);
+    const price = plan.cost.gold ? `${plan.cost.gold}냥` : "무료";
+    const opts = [
+      { label: plan.ok
+          ? `🍵 차 한 잔 (${price} · ${plan.cost.gameMin}분) — 체력 +${plan.hpGain} · 내공 +${plan.energyGain} (오늘 ${plan.count}/${plan.cap}회)`
+          : `🍵 차 한 잔 — ${plan.reason}`,
+        fn: () => doTeaRest(style) },
+      { label: "💬 다탁에 대해", fn: () => toast(
+          `${TEA_FLAVOR[hubId] || TEA_FLAVOR.default} (${price}·${plan.cost.gameMin}분, 체력 +${plan.hpGain}·내공 +${plan.energyGain}, 하루 ${TEA_REST_CAP}회)`, 4400) },
+    ];
+    showMenu(`🍵 ${stName} — ${st.courtyardName || "다탁"}`, opts);
+    return true;
+  }
+  if (st.kind === "go_board") {
+    const plan = goMatchPlan(courtyardState(), hubId, S.gameMin);
+    const opts = [
+      { label: plan.ok
+          ? `♟ 바둑 한 수 두기 — ${plan.cost.gameMin}분 (오늘 ${plan.count}/${plan.cap}판 · 이기면 은화 5~12냥·무공 통찰)`
+          : `♟ 바둑 한 수 — ${plan.reason}`,
+        fn: () => doGoMatch() },
+      { label: "💬 바둑판에 대해", fn: () => toast(
+          "흑·백 돌이 놓인 귀한 바둑판이다. 한 판 두면 15분이 흐르고, 이기면 은화 5~12냥과 무공 통찰이 오른다. 하루 2판까지.", 4400) },
+    ];
+    showMenu(`♟ ${stName} — ${st.courtyardName || "바둑판"}`, opts);
+    return true;
+  }
+  if (st.kind === "market_food") {
+    const bun = marketFoodPlan(courtyardState(), hubId, S.gameMin, p.gold, "bun");
+    const opts = [
+      { label: bun.ok
+          ? `🥟 만두 한 접시 (${bun.cost}냥 · 체력 +${bun.hpGain} · 포만감 3시간 · 오늘 ${bun.count}/${bun.cap})`
+          : `🥟 만두 — ${bun.reason}`,
+        fn: () => doBuyBun() },
+      { label: "🍚 든든한 한 끼 (15냥 · 체력 +40 · 포만감 6시간)", fn: () => doHeartyMeal() },
+      { label: "💬 좌판에 대해", fn: () => toast(
+          `김이 모락모락 나는 만두 좌판이다. 한 접시 ${MARKET_BUN.cost}냥(체력 +${MARKET_BUN.hp}·포만감 3시간, 하루 ${MARKET_BUN.cap}접시) 또는 든든한 한 끼 15냥.`, 4400) },
+    ];
+    showMenu(`🥟 ${stName} — ${st.courtyardName || "만두 좌판"}`, opts);
+    return true;
+  }
+  if (st.kind === "market_curio") {
+    const plan = curioDrawPlan(courtyardState(), hubId, S.gameMin, p.gold);
+    const opts = [
+      { label: plan.ok
+          ? `🏮 수상한 골동품·잔편 상자 열기 — ${plan.cost}냥 (하루 1회 · 무엇이 나올지 모른다 · 소지 금화 ${p.gold}냥)`
+          : `🏮 골동품·잔편 상자 — ${plan.reason}`,
+        fn: () => doCurioDraw() },
+      { label: "💬 골동품 좌판에 대해", fn: () => toast(
+          `수상한 노인이 골동품과 깨진 잔편을 상자에 담아 판다. ${CURIO_COST}냥을 내고 상자를 열면 은화·약초·약·무공 단서 중 하나가 나온다. 하루 1회까지.`, 4600) },
+    ];
+    showMenu(`🏮 ${stName} — ${st.courtyardName || "골동품 좌판"}`, opts);
+    return true;
+  }
+  if (st.kind === "plum_start") {
+    const state = courtyardState();
+    const plan = plumRunPlan(state, hubId, S.gameMin, p.energy);
+    const bestTxt = plan.best > 0 ? ` · 최고 ${fmtSec(plan.best)}` : "";
+    const opts = [
+      { label: plan.ok
+          ? `🪵 매화장 경공 완주 도전 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 통찰 +${plan.xp}${bestTxt} (오늘 ${plan.count}/${plan.cap}회)`
+          : `🪵 매화장 완주 도전 — ${plan.reason}`,
+        fn: () => doPlumRun(st) },
+      { label: "💬 매화장에 대해", fn: () => toast(
+          "매화장 기둥 여덟 개(0.30→0.65→0.35m)를 도약(Shift·도약 버튼)으로 밟고 건너는 경공 코스다. 시발점에서 도전하면 내공 10·10분이 들고 완주 시간을 재며, 첫 2회는 통찰 +4 이후 +2. 하루 4회까지.", 5000) },
+    ];
+    showMenu(`🪵 ${stName} — ${st.courtyardName || "매화장"}`, opts);
+    return true;
+  }
+  if (st.kind === "archery_line") {
+    const state = courtyardState();
+    const plan = archeryShotPlan(state, hubId, S.gameMin, p.energy);
+    const opts = [
+      { label: plan.ok
+          ? `🏹 궁도 사격 — 화살 3대 · 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 명중 시 은화 5~15냥·통찰 +3~5 (오늘 ${plan.count}/${plan.cap}회${plan.best > 0 ? ` · 최고 ${plan.best}점` : ""})`
+          : `🏹 궁도 사격 — ${plan.reason}`,
+        fn: () => doArcheryShot() },
+      { label: "💬 궁도 사대에 대해", fn: () => toast(
+          "사선 난간 너머 세 개의 동심원 과녁(10링 정중앙)에 화살 3대를 쏜다. 명중(7링 이상) 수에 따라 은화 5·10·15냥과 무공 통찰 +3~5. 내공 8·10분, 하루 4회까지 — 같은 날 같은 회차는 늘 같은 결과다.", 5000) },
+    ];
+    showMenu(`🏹 ${stName} — ${st.courtyardName || "궁도 사대"}`, opts);
+    return true;
+  }
+  if (st.kind === "stele_grand") {
+    const state = courtyardState();
+    const plan = steleComprehendPlan(state, hubId, S.gameMin, p.energy);
+    const opts = [
+      { label: plan.ok
+          ? `📜 석비 참오(碑文 參悟) — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 무공 통찰 +${plan.xp} (하루 1회 · ${plan.total + 1}번째 비문)`
+          : `📜 석비 참오 — ${plan.reason}`,
+        fn: () => doSteleComprehend() },
+      { label: "💬 주석비에 대해", fn: () => toast(
+          "소림·화산·무당·남궁세가·하북팽가·제갈세가·강호 기연의 옛 글이 비문마다 스며 있다. 하루 한 번 참오하면 다음 비문 편이 열리고 무공 통찰 +10, 두 번에 한 번꼴로 기연 단서가 떨어진다.", 5000) },
+    ];
+    showMenu(`📜 ${stName} — ${st.courtyardName || "석비림"}`, opts);
+    return true;
+  }
+  if (st.kind === "shrine_pray") {
+    const state = courtyardState();
+    const style = st.style || courtyardStyleOfHub(hubId);
+    const active = activeBlessing(state, S.gameMin);
+    const peace = prayPlan(state, hubId, style, S.gameMin, p.gold, "peace");
+    const fortune = prayPlan(state, hubId, style, S.gameMin, p.gold, "fortune");
+    const priceOf = (pl) => pl.cost.gold ? `${pl.cost.gold}냥` : (style === "shaolin" ? "소박한 향 · 무료" : "무료");
+    const opts = [
+      { label: peace.ok
+          ? `🕯 평안의 기원 — ${BLESSINGS.peace.desc} (${priceOf(peace)} · 하루 1회)`
+          : `🕯 평안의 기원 — ${peace.reason}`,
+        fn: () => doShrinePray("peace") },
+      { label: fortune.ok
+          ? `🕯 무운의 기원 — ${BLESSINGS.fortune.desc} (${priceOf(fortune)} · 하루 1회)`
+          : `🕯 무운의 기원 — ${fortune.reason}`,
+        fn: () => doShrinePray("fortune") },
+      { label: active ? `🌿 오늘의 기원: ${active.name} — ${active.desc}` : "💬 기원 패말에 대해", fn: () => toast(
+          "향을 한 줄 올리고 기원 패를 거는 곳이다. 하루 한 번 기원하면 그날 하루 기운이 함께한다 — 평안의 기원(차 휴식 회복 +10/+10) 또는 무운의 기원(수련·비무·사격 통찰 +2). 소림은 소박한 향(평안)이 무료요, 고운 향(무운)은 5냥이다.", 5200) },
+    ];
+    showMenu(`🕯 ${stName} — ${st.courtyardName || "기원 사당"}`, opts);
+    return true;
+  }
+  return false;
+}
+
+function nearestCourtyardStation() {
+  const p = S.player;
+  const stations = S.courtyardStations || [];
+  if (!stations.length) return null;
+  let best = null;
+  for (const st of stations) {
+    if (st.hubId && st.hubId !== S.locationId) continue;
+    const d = Math.hypot(st.x - p.pos.x, st.z - p.pos.z);
+    if (d > (st.radius || 2.4)) continue;
+    if (Math.abs(p.pos.y - (st.y || 0)) > 2.0) continue;
+    if (!best || d < best.d) best = { st, d };
+  }
+  if (!best) return null;
+  // NPC가 바로 앞(1.9m 안)이고 지점보다 확실히 가까우면 NPC 대화가 우선이다
+  let dN = Infinity;
+  for (const n of S.npcs) {
+    if (!n.active || n.dead || n.downed) continue;
+    const dn = n.pos.distanceTo(p.pos);
+    if (dn < dN) dN = dn;
+  }
+  if (dN < 1.9 && dN + 0.2 < best.d) return null;
+  return best.st;
+}
+
+/** tryInteract()에서 NPC 대화보다 먼저 호출. 생활키트 지점에 가까우면 메뉴를 연다. */
+export function tryCourtyardStationInteract(showMenu) {
+  if (S.wilderness) return false;
+  const st = nearestCourtyardStation();
+  if (!st) return false;
+  return stationMenu(showMenu, st);
+}
+
+// ---------- NPC 메뉴 (courtyardRole) ----------
+export function courtyardNpcMenuOptions(n, showMenu) {
+  if (S.wilderness || !n || n.dead || n.downed) return [];
+  const role = n.courtyardRole;
+  if (!role) return [];
+  const opts = [];
+  const hubId = S.locationId;
+  const state = courtyardState();
+  if (COURTYARD_RUMOR_ROLES.has(role)) {
+    const tier = courtyardRumorTier(state, hubId);
+    opts.push({
+      label: `🗞 강호 소문 듣기 (${tier >= 2 ? "다섯 성가·하오문" : tier >= 1 ? "명가 소식" : "거점 소문"})`,
+      fn: () => hearCourtyardRumor(n),
+    });
+  }
+  if (role === "tea_master") {
+    const style = (S.courtyardStations || []).find((s) => s.kind === "tea_table" && s.hubId === hubId)?.style || "jiangnan";
+    const plan = teaRestPlan(state, hubId, style, S.gameMin, S.player.gold, S.player.hp, S.player.energy, effMaxHp(), S.player.maxEnergy || 100);
+    opts.push({ label: plan.ok ? `🍵 차 한 잔 (${plan.cost.gold ? `${plan.cost.gold}냥` : "무료"} · 체력 +${plan.hpGain} · 내공 +${plan.energyGain})` : `🍵 차 한 잔 — ${plan.reason}`, fn: () => doTeaRest(style) });
+  }
+  if (role === "go_master") {
+    const plan = goMatchPlan(state, hubId, S.gameMin);
+    opts.push({ label: plan.ok ? `♟ 바둑 한 수 두기 — ${plan.cost.gameMin}분 (오늘 ${plan.count}/${plan.cap}판 · 은화·통찰)` : `♟ 바둑 한 수 — ${plan.reason}`, fn: () => doGoMatch() });
+  }
+  if (role === "herb_keeper") {
+    const plan = herbGatherPlan(state, hubId, S.gameMin, S.player.energy);
+    opts.push({ label: plan.ok ? `🌿 약초 캐기 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 약초 +${plan.yield} (오늘 ${plan.count}/${plan.cap}회)` : `🌿 약초 캐기 — ${plan.reason}`, fn: () => doHerbGather() });
+  }
+  if (role === "food_vendor") {
+    const bun = marketFoodPlan(state, hubId, S.gameMin, S.player.gold, "bun");
+    opts.push({ label: bun.ok ? `🥟 만두 한 접시 (${bun.cost}냥 · 체력 +${bun.hpGain} · 포만감 3시간 · 오늘 ${bun.count}/${bun.cap})` : `🥟 만두 — ${bun.reason}`, fn: () => doBuyBun() });
+    opts.push({ label: "🍚 든든한 한 끼 (15냥 · 체력 +40 · 포만감 6시간)", fn: () => doHeartyMeal() });
+  }
+  if (role === "curio_vendor") {
+    const plan = curioDrawPlan(state, hubId, S.gameMin, S.player.gold);
+    opts.push({ label: plan.ok ? `🏮 골동품·잔편 상자 열기 — ${plan.cost}냥 (하루 1회 · 무엇이 나올지 모른다)` : `🏮 골동품·잔편 상자 — ${plan.reason}`, fn: () => doCurioDraw() });
+  }
+  // ── 2차: 매화장 사범·궁도 사범·수련생 ──
+  if (role === "plum_master" || role === "archery_master") {
+    const runPlan = plumRunPlan(state, hubId, S.gameMin, S.player.energy);
+    const shotPlan = archeryShotPlan(state, hubId, S.gameMin, S.player.energy);
+    opts.push({
+      label: runPlan.ok
+        ? `🪵 매화장 완주 도전 — 내공 ${runPlan.cost.energy} · ${runPlan.cost.gameMin}분 · 통찰 +${runPlan.xp}${runPlan.best > 0 ? ` · 최고 ${fmtSec(runPlan.best)}` : ""} (오늘 ${runPlan.count}/${runPlan.cap}회)`
+        : `🪵 매화장 완주 도전 — ${runPlan.reason}`,
+      fn: () => doPlumRun(),
+    });
+    opts.push({
+      label: shotPlan.ok
+        ? `🏹 궁도 사격 — 화살 3대 · 은화 5~15냥·통찰 +3~5 (오늘 ${shotPlan.count}/${shotPlan.cap}회)`
+        : `🏹 궁도 사격 — ${shotPlan.reason}`,
+      fn: () => doArcheryShot(),
+    });
+  }
+  if (role === "archery_disciple") {
+    const shotPlan = archeryShotPlan(state, hubId, S.gameMin, S.player.energy);
+    opts.push({
+      label: shotPlan.ok
+        ? `🏹 궁도 사격 — 화살 3대 · 은화 5~15냥·통찰 +3~5 (오늘 ${shotPlan.count}/${shotPlan.cap}회)`
+        : `🏹 궁도 사격 — ${shotPlan.reason}`,
+      fn: () => doArcheryShot(),
+    });
+  }
+  // ── 2차: 석비 지킴이·참배객 ──
+  if (role === "stele_keeper") {
+    const plan = steleComprehendPlan(state, hubId, S.gameMin, S.player.energy);
+    opts.push({
+      label: plan.ok
+        ? `📜 석비 참오 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 무공 통찰 +${plan.xp} (하루 1회)`
+        : `📜 석비 참오 — ${plan.reason}`,
+      fn: () => doSteleComprehend(),
+    });
+  }
+  if (role === "stele_keeper" || role === "pilgrim") {
+    const style = courtyardStyleOfHub(hubId);
+    const peace = prayPlan(state, hubId, style, S.gameMin, S.player.gold, "peace");
+    const fortune = prayPlan(state, hubId, style, S.gameMin, S.player.gold, "fortune");
+    opts.push({
+      label: peace.ok
+        ? `🕯 평안의 기원 (${peace.cost.gold ? `${peace.cost.gold}냥` : "무료"} · 오늘 차 휴식 회복 +10/+10)`
+        : `🕯 평안의 기원 — ${peace.reason}`,
+      fn: () => doShrinePray("peace"),
+    });
+    opts.push({
+      label: fortune.ok
+        ? `🕯 무운의 기원 (${fortune.cost.gold ? `${fortune.cost.gold}냥` : "무료"} · 오늘 수련·비무·사격 통찰 +2)`
+        : `🕯 무운의 기원 — ${fortune.reason}`,
+      fn: () => doShrinePray("fortune"),
+    });
+  }
+  return opts;
+}

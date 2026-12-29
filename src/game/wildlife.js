@@ -5,16 +5,16 @@
 // 사체에서 고기·가죽을 얻어 식사·상점 경제와 연결된다.
 // 그래픽 파일(scene/textures/characters)은 건드리지 않고 scene의
 // box/cyl/label 헬퍼로 단순 도형 짐승을 세운다.
-import { M, S } from "./state.js?v=202612291430";
-import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612291430";
-import { box, cyl, label } from "./scene.js?v=202612291430";
-import { spawnSurfaceHeight } from "./physics.js?v=202612291430";
-import { grantItem, itemDefById } from "./economy.js?v=202612291430";
-import { toast } from "./ui.js?v=202612291430";
-import { playSfx } from "./audio.js?v=202612291430";
-import { trainByAction } from "./martial.js?v=202612291430";
-import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612291430";
-import { tagOccluder } from "./occluder.js?v=202612291430";
+import { M, S } from "./state.js?v=202612293100";
+import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612293100";
+import { box, cyl, label } from "./scene.js?v=202612293100";
+import { spawnSurfaceHeight } from "./physics.js?v=202612293100";
+import { grantItem, itemDefById } from "./economy.js?v=202612293100";
+import { toast } from "./ui.js?v=202612293100";
+import { playSfx } from "./audio.js?v=202612293100";
+import { trainByAction } from "./martial.js?v=202612293100";
+import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612293100";
+import { tagOccluder } from "./occluder.js?v=202612293100";
 
 // ---------- 코어 미러 ----------
 export const SPECIES = [

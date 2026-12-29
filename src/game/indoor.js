@@ -2,14 +2,14 @@
 // 주루 손님 자리 (규칙은 코어 src/core/indoor.ts 미러, docs/indoor.md).
 // 자리는 열린 건물(openBuildings)의 가구 배치에서 파생하므로 그래픽
 // 파일(scene/textures/characters)을 건드리지 않는다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612291430";
-import { toast } from "./ui.js?v=202612291430";
-import { advanceGameTime, locationById } from "./map.js?v=202612291430";
-import { fmtClock } from "./rules.js?v=202612291430";
-import { innRoomActive } from "./meditation.js?v=202612291430";
-import { currentSectLife } from "./sect-access.js?v=202612291430";
-import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js?v=202612291430";
-import { playSfx } from "./audio.js?v=202612291430";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612293100";
+import { toast } from "./ui.js?v=202612293100";
+import { advanceGameTime, locationById } from "./map.js?v=202612293100";
+import { fmtClock } from "./rules.js?v=202612293100";
+import { innRoomActive } from "./meditation.js?v=202612293100";
+import { currentSectLife } from "./sect-access.js?v=202612293100";
+import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js?v=202612293100";
+import { playSfx } from "./audio.js?v=202612293100";
 
 // ---------- 코어 미러 (src/core/indoor.ts와 같은 규칙) ----------
 export const INDOOR_SEATED_MIN = 30;
@@ -191,7 +191,7 @@ export function seatedIndoor(hit, kind = "meal") {
   if (kind === "meal") {
     p.satietyUntil = S.gameMin + 6 * 60;
     p.hp = Math.min(effMaxHp(), p.hp + 40);
-    toast(`🍚 ${where} 자리에 앉아 뜨끈한 국밥을 먹었다. 체력 +40, 포만감 6시간 (${INDOOR_SEATED_MIN}분)`, 3600);
+    toast(`🍚 ${where} 자리에 앉아 뜨끈한 우육면을 먹었다. 체력 +40, 포만감 6시간 (${INDOOR_SEATED_MIN}분)`, 3600);
   } else if (kind === "wine") {
     p.drunkUntil = S.gameMin + 3 * 60;
     p.energy = Math.min(p.maxEnergy || 100, p.energy + 30);

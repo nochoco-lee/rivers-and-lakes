@@ -1,24 +1,27 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612291430";
-import { M, S } from "./state.js?v=202612291430";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612291430";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612291430";
-import { mountainPeak } from "./landforms.js?v=202612291430";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612291430";
-import { AssetManager } from "./assets.js?v=202612291430";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612291430";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612291430";
-import { buildInnVillage } from "./hub.js?v=202612291430";
-import { assignSchedules } from "./schedule.js?v=202612291430";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612291430";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612291430";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612291430";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291430";
-import { batchStaticGroups } from "./static-batch.js?v=202612291430";
-import { windMat } from "./wind.js?v=202612291430";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612291430";
-import { roadDetailPoints } from "./ground-detail.js?v=202612291430";
+import { hubLayoutOf } from "./data.js?v=202612293100";
+import { M, S } from "./state.js?v=202612293100";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612293100";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612293100";
+import { mountainPeak } from "./landforms.js?v=202612293100";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612293100";
+import { AssetManager } from "./assets.js?v=202612293100";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612293100";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612293100";
+import { buildInnVillage } from "./hub.js?v=202612293100";
+import { assignSchedules } from "./schedule.js?v=202612293100";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612293100";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612293100";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612293100";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612293100";
+import { batchStaticGroups } from "./static-batch.js?v=202612293100";
+import { windMat } from "./wind.js?v=202612293100";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612293100";
+import { roadDetailPoints } from "./ground-detail.js?v=202612293100";
+import { buildArenaStage } from "./arena-kit.js?v=202612293100";
+import { arenaZonesFromLayout } from "./duel-rules.js?v=202612293100";
+import { buildCourtyard } from "./courtyard-kits.js?v=202612293100";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -62,7 +65,7 @@ export function buildLayoutElement(el, loc, layout = null) {
           minZ: el.z - cd0 / 2, maxZ: el.z + cd0 / 2 }); }
       const g = building(el.x, el.z, el.w || 8, el.d || 6, el.h || 3.4, baseY,
         el.wallColor ?? 0xe8dcc0, el.roofColor ?? 0x4a4a55, el.sign || null,
-        { open, facility: el.facility, rotationY: el.rotationY || 0 });
+        { open, facility: el.facility, rotationY: el.rotationY || 0, pagoda: !!el.landmark });
       if (!open && el.rotationY && g) {
         g.rotation.y = el.rotationY;
         const [cw, cd] = rotatedColliderDims(el.w || 8, el.d || 6, el.rotationY);
@@ -341,7 +344,12 @@ export function buildLayoutElement(el, loc, layout = null) {
         }
       break;
     }
-    case "arena": { // 연무장 바닥
+    case "courtyard": { // 거점 생활키트(약초원·다관·저잣거리) — courtyard-kits.js
+      buildCourtyard(el);
+      break;
+    }
+    case "arena": { // 연무장 바닥 — stage 설정이 있으면 높인 돌 연무대 키트(arena-kit.js)로
+      if (el.stage) { buildArenaStage(el); break; }
       tagOccluderMesh(box(el.w || 13, 0.1, el.d || 5, 0xcbb98a,
         el.x, baseY + 0.12, el.z, M.chunkGroup, "dirt"), "never").castShadow = false; // 길 윗면과 분리
       if (el.ring) {
@@ -508,6 +516,9 @@ export function buildLayoutProp(prop) {
       band.position.set(0, 1.5 * s, 0); g.add(band);
       addCollider(x, z, 0.7 * s, 0.7 * s, y + 2.2 * s);
       addStaticContactShadow(x, z, y, 0.5 * s, 0.5 * s, prop.rotationY || 0);
+      // 목인은 어느 거점에서든 목인항 수련 상호작용 지점이 된다 (arena-pilot.js)
+      (S.arenaStations ||= []).push({ kind: "dummies", hubId: S.locationId, x, z, y,
+        title: "목인항", radius: 2.4, points: [{ x, z }], source: "prop" });
       tagOccluder(g, "shell"); M.chunkGroup = saved; return;
     }
     case "incense": { // 향로 (사찰 마당·전각 앞)
@@ -579,6 +590,8 @@ export function scatterGroundDetail(layout) {
 export function buildHubFromLayout(loc, layout) {
   S.tables = []; S.chest = null; M.innRoof = []; M.denRoof = []; M.buildingSigns = [];
   S.openBuildings = []; S.collectibles = []; S.closedHalls = []; S.doorZones = [];
+  S.arenaStations = []; // 연무대 상호작용 지점 (arena-kit.js·dummy prop이 등록)
+  S.courtyardStations = []; // 거점 생활키트 상호작용 지점 (courtyard-kits.js가 등록)
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
   const roadLayers = roadSurfaceLayers(layout.roads || []);
@@ -616,6 +629,8 @@ export function buildHubFromLayout(loc, layout) {
     npc.route = def.route || null;      // 일과 동선 (sim.js, A* 경유)
     npc.routeIdx = 0; npc.routePauseT = 0;
     npc.wanderRadius = def.wanderRadius ?? null;
+    npc.arenaRole = def.arenaRole || null; // 연무대 역할: spar_master(친선 비무)·rumor(소문꾼) — arena-pilot.js
+    npc.courtyardRole = def.courtyardRole || null; // 생활키트 역할: herb_keeper·tea_master·go_master·food_vendor·curio_vendor·gossip — courtyard-pilot.js
     if (def.speed) npc.speed = def.speed;
     if (def.job === "wanted") npc.aggressor = true; // 현상수배범: 토벌 대상(악당 판정)
     if (def.id === "innkeeper") M.innkeeper = npc;
@@ -765,6 +780,9 @@ export function buildLocationScene(loc) {
   clearStaticContactShadows();
   clearBuildingAO();
   const layout = hubLayoutOf(loc.id); // 데이터 기반 거점 (data/hub-layouts.json)
+  // 비무대 영역(모든 거점의 arena 요소) — 비무대 전용 비무 규칙이 쓴다 (duel-rules.js).
+  // 레이아웃 없는 템플릿 거점은 비무대가 없다.
+  S.arenaZones = layout ? arenaZonesFromLayout(layout, loc.name || "") : [];
   if (layout) { buildHubFromLayout(loc, layout); finalizeHubScene(); return; }
   switch (loc.template) {
     case "inn": buildInnVillage(); signpostAt(3.5, 25.2, 0); // 레이아웃 없을 때만 쓰는 폴백 (내장 레이아웃이 우선)

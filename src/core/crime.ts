@@ -2,7 +2,7 @@
 // 설계: docs/spec-review.md 우선순위 8번. 범죄는 공격/살인만이 아니다.
 // 소매치기·상점 절도·협박/강탈·기물파손·무단침입이 각자 목격/흔적/조사/
 // 평판/현상금으로 이어지고, 악명이 쌓이면 현상금이 게시돼 추격자가 예고
-// 소문과 함께 찾아온다. 포졸 즉시 출동은 여전히 없다 — 관아는 느리고,
+// 소문과 함께 찾아온다. 관졸 즉시 출동은 여전히 없다 — 관아는 느리고,
 // 현상금은 소문이 닿은 뒤에야 붙는다 (docs/systems-reputation.md 원칙).
 import type { CrimeType, Faction } from "./types.ts";
 import { decideBehavior, personalityFor } from "./behavior.ts";

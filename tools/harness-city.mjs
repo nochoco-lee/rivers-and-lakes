@@ -1038,10 +1038,10 @@ check("길 묻기: NPC 대화에서 장소·퀘스트 대상 위치를 묻고, �
   const dirs = directionsMod;
   const ui = uiMod;
   assert.equal(S.locationId, "hangzhou"); // 앞 체크에서 항주로 재입장한 상태
-  // 장소 목록: 역참·객잔·떡집 등 이름 있는 장소가 물어볼 수 있게 나온다
+  // 장소 목록: 역참·객잔·점심포 등 이름 있는 장소가 물어볼 수 있게 나온다
   const places = dirs.askablePlacesHere();
   assert.ok(places.some((p) => p.name === "역참·길목"), "역참 물어보기 가능");
-  assert.ok(places.some((p) => p.name === "떡집"), "떡집 물어보기 가능");
+  assert.ok(places.some((p) => p.name === "점심포"), "점심포 물어보기 가능");
   assert.ok(places.length > 50, `장소 ${places.length}곳`);
   // 거점 안 상시 방향 표시 없음 (역참 마커 제거)
   S.player.pos.set(0, 0, 25.2);
@@ -1074,7 +1074,7 @@ check("길 묻기: NPC 대화에서 장소·퀘스트 대상 위치를 묻고, �
   if (informant) {
     const gold0 = S.player.gold = 50;
     const ans = dirs.askDirections(informant,
-      places.find((p) => p.name === "떡집"), places);
+      places.find((p) => p.name === "점심포"), places);
     if (ans.knows) assert.ok(S.player.gold < gold0, "정보상 길값 지불");
   }
   // 퀘스트 대상 위치 묻기: 진행 중 의뢰 단계 대상이 목록 맨 앞에
@@ -3712,10 +3712,10 @@ check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프�
     .some((a) => a.id === "magyo_blood_step"), "교도가 혈영보 지정 스승");
   assert.ok(martialMod.teacherArtsHere(npc("magyo_rank_bloodhall"))
     .some((a) => a.id === "hyeolma_art"), "혈마당주가 혈마공 지정 스승");
-  // 교내 생활: 숙소 운기·식당·약방·장서각·연무장 수련이 본산 안에서 닿는다
+  // 교내 생활: 숙소 운기·반당·약방·장서각·연무장 수련이 본산 안에서 닿는다
   labels = talk("magyo_hq_host");
   assert.ok(labels.some((l) => l.includes("사문 숙소에서 운기조식")), labels.join("|"));
-  assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_cook")), "교도 식당 상점·식사");
+  assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_cook")), "교도 반당 상점·식사");
   assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_sect_pharmacist")),
     "교내 약방 치료·상점");
   assert.ok(economyMod.shopContextForNpc(npc("magyo_hq_innkeeper")), "흑석객잔 상점");
@@ -4502,7 +4502,7 @@ check("무장/비무장: 비무장 공격 불가·정파 구역 경고→공격�
     armedMod.isGuardNpc(n, false) &&
     n.home.x >= alley.minX && n.home.x <= alley.maxX &&
     n.home.z >= alley.minZ && n.home.z <= alley.maxZ);
-  assert.equal(guardsInAlley.length, 0, "사파 영역에 포졸·협객 없음");
+  assert.equal(guardsInAlley.length, 0, "사파 영역에 관졸·협객 없음");
   // 비무장이면 공격이 나가지 않는다
   armedMod.setArmed(false, true);
   assert.equal(armedMod.isArmed(), false);
@@ -5014,7 +5014,7 @@ check("문파 창설+거처/재산: 개파 신고→제자 모집→보관함/�
   S.playerSect.treasury = 500;
   tryInteract();
   clickMenuOption("시설 확장");
-  clickMenuOption("식당 1단계");
+  clickMenuOption("반당 1단계");
   assert.equal(S.playerSect.facilities.kitchen, 2, "시설 확장");
   assert.equal(S.playerSect.treasury, 500 - 160, "시설 비용은 문파 자금에서");
 

@@ -1,11 +1,11 @@
 // sect-access.js — 문파 거점 출입 허락 (코어 sect-access.ts 미러 + 게임 연동)
 // 산 아래 마을·산길은 공개, 산문 안 외곽·객전은 허락받은 손님까지,
 // 핵심 구역(본전·장서각·숙소)은 소속 문파원만. 설계 docs/sect-hub-access.md.
-import { S } from "./state.js?v=202612291430";
-import { hubLayoutOf } from "./data.js?v=202612291430";
-import { zoneAtPos } from "./rules.js?v=202612291430";
-import { toast } from "./ui.js?v=202612291430";
-import { affiliation, sectHere } from "./sects.js?v=202612291430";
+import { S } from "./state.js?v=202612293100";
+import { hubLayoutOf } from "./data.js?v=202612293100";
+import { zoneAtPos } from "./rules.js?v=202612293100";
+import { toast } from "./ui.js?v=202612293100";
+import { affiliation, sectHere } from "./sects.js?v=202612293100";
 
 // ---------- 코어 미러 규칙 ----------
 export function zoneKindAccessTier(kind) {
@@ -235,5 +235,5 @@ export function currentSectLife(loc) {
 /** NPC가 사문 안쪽 사람인가 (외곽·핵심 구역 근무자/무인). 마을 사람은 아니다. */
 export function isSectInnerNpc(npc) {
   return !!npc && (npc.zone === "outer" || npc.zone === "core" ||
-    /지객|연무장|수제자|장서각|계율|장로|내문지기|식당지기|약방 제자|대장간 제자/.test(npc.name || ""));
+    /지객|연무장|수제자|장서각|계율|장로|내문지기|반당지기|약방 제자|대장간 제자/.test(npc.name || ""));
 }

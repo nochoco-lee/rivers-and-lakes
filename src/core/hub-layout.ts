@@ -22,6 +22,7 @@ export type HubElementKind =
   | "terrace"       // 산악 테라스 (플랫폼+절벽 측면 충돌)
   | "ramp"          // 산길 경사로 (돌계단)
   | "arena"         // 연무장 바닥 (+선택적 서열전 링)
+  | "courtyard"     // 거점 생활키트(약초원·다관·저잣거리·매화장·석비림) — courtyard-kits-spec.js
   | "peak"          // 봉우리 (장식+충돌)
   | "signpost";     // 역참·길목 표지
 
@@ -52,6 +53,11 @@ export interface HubElement {
   topColor?: number;       // 윗면 색 (기본 녹색. 마교 본산처럼 어두운 산은 따로 지정)
   // arena 전용
   ring?: boolean;
+  // courtyard 전용 (거점 생활키트: herb_garden | tea_pavilion | market_plaza | plum_archery | stele_shrine)
+  kit?: string;
+  style?: string;          // shaolin | jiangnan | luoyang | kaifeng | suzhou 팔레트
+  name?: string;           // 마당 이름표
+  paths?: { x: number; z: number; w?: number; d?: number }[]; // 돌길 연결 포장
   // peak 전용
   scale?: number;
 }
@@ -86,6 +92,8 @@ export interface HubNpcPlacement {
   route?: [number, number][]; // 일과 동선 웨이포인트 (순환). A*로 벽·문을 돌아간다
   wanderRadius?: number;      // route 없을 때 배회 반경 (0=제자리, 실내 NPC는 작게)
   speed?: number;             // 이동 속도 m/s (기본 역할별)
+  arenaRole?: string;         // 연무대 역할: spar_master | rumor (arena-pilot.js)
+  courtyardRole?: string;     // 생활키트 역할: herb_keeper/tea_master/go_master/food_vendor/curio_vendor/gossip (courtyard-pilot.js)
 }
 
 /** 거점 구역. 시전/홍등가/주거/운하처럼 성격이 다른 영역 (docs/world-geography.md). */
@@ -121,8 +129,9 @@ export interface HubLayoutsFile {
 
 const ELEMENT_KINDS = new Set<string>([
   "hall", "inn_building", "den_building", "gate", "wall", "fence", "table",
-  "chest", "stall", "canal", "terrace", "ramp", "arena", "peak", "signpost",
+  "chest", "stall", "canal", "terrace", "ramp", "arena", "courtyard", "peak", "signpost",
 ]);
+const COURTYARD_KITS = new Set<string>(["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"]);
 const PROP_KINDS = new Set<string>(["tree", "pine", "bamboo", "rock", "lantern",
   "crate", "jar", "cart", "well", "herb", "boat", "banner",
   "pagoda", "dummy", "incense"]);
@@ -195,6 +204,8 @@ export function validateHubLayouts(data: unknown, knownHubIds?: string[]): strin
         errors.push(`${at}: element ${el.kind} 좌표 이상`);
       if (el.kind === "ramp" && (el.h0 === undefined || el.h1 === undefined))
         errors.push(`${at}: ramp에 h0/h1 없음`);
+      if (el.kind === "courtyard" && !COURTYARD_KITS.has(el.kit ?? ""))
+        errors.push(`${at}: 모르는 courtyard kit "${el.kit}"`);
       if (el.kind === "ramp" && el.surface &&
           !["path", "rough", "slope"].includes(el.surface))
         errors.push(`${at}: ramp surface 이상 "${el.surface}"`);

@@ -11,7 +11,7 @@ export interface Reputation {
 }
 
 export interface Wanted {
-  // Phase 1.5: 포졸 즉시 출동/수배 별 폐기. heat는 "관아·무림맹 주목도"로 재해석되며
+  // Phase 1.5: 관졸 즉시 출동/수배 별 폐기. heat는 "관아·무림맹 주목도"로 재해석되며
   // UI에 별로 표시하지 않는다. 즉각적 결과는 평판(명성/악명/신용)과 소문이다.
   level: number;        // 주목도 단계 0~3 (내부 판정용)
   heat: number;         // 누적 주목도. 임계값으로 level 산출

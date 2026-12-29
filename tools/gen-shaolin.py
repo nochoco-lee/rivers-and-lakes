@@ -175,7 +175,7 @@ road(0, -162.4, 246.4, 19.6, ROAD_A, CORE_Y)  # 핵심 테라스 큰길
 
 v_inn = hall("v_inn", -46, 151, 16, 11, 4.8, 0, "숭산객잔", "inn", "village")
 v_book = hall("v_book", -96, 152.5, 11, 8, 4.0, 0, "천축서점", "book", "village")
-v_school = hall("v_school", -140, 152, 11, 8, 3.8, 0, "등봉서당", "book", "village")
+v_school = hall("v_school", -140, 152, 11, 8, 3.8, 0, "등봉학당", "book", "village")
 v_pharm = hall("v_pharm", 46, 152.5, 11, 8, 4.0, 0, "보리약방", "pharmacy", "village")
 v_cloth = hall("v_cloth", 96, 152.5, 11, 8, 4.0, 0, "가사포목", "cloth", "village")
 v_station = hall("v_station", 140, 151.5, 12, 8.5, 4.2, 0, "등봉역참", "station", "village")
@@ -183,7 +183,7 @@ v_shrine = hall("v_shrine", 172, 152, 9, 7, 3.8, 0, "등봉사당", "shrine", "v
 v_rest = hall("v_rest", -100, 195.5, 13, 9, 4.4, 0, "산채주루", "restaurant", "village", math.pi)
 v_shop = hall("v_shop", -46, 196, 11, 8, 4.0, 0, "등봉잡화", "shop", "village", math.pi)
 v_smith = hall("v_smith", 46, 196, 12, 8.5, 4.2, 0, "금강대장간", "smithy", "village", math.pi)
-v_tea = hall("v_tea", 96, 196, 11, 8, 4.0, 0, "청죽찻집", "tea", "village", math.pi)
+v_tea = hall("v_tea", 96, 196, 11, 8, 4.0, 0, "청죽다관", "tea", "village", math.pi)
 # 닫힌 민가·오두막 (들어갈 수 없는 집)
 hall(None, -174, 152, 9, 6.5, 3.6, 0, None, None, "village")
 hall(None, -119, 152, 9, 6.5, 3.6, 0, None, None, "village")
@@ -192,7 +192,7 @@ hall(None, -174, 196, 9, 6.5, 3.6, 0, None, None, "village", math.pi)
 hall(None, -143, 196, 9, 6.5, 3.6, 0, None, None, "village", math.pi)
 hall(None, 72, 196, 9, 6.5, 3.6, 0, None, None, "village", math.pi)
 
-for sx, sz, sign in [(-20, 166, "떡 노점"), (22, 166, "과일 노점"), (-68, 166, "약초 노점"),
+for sx, sz, sign in [(-20, 166, "증병 노점"), (22, 166, "과일 노점"), (-68, 166, "약초 노점"),
                      (68, 166, "차 노점"), (-28, 181, "만두 노점"), (28, 181, "도검 노점")]:
     elements.append({"kind": "stall", "x": sx, "z": sz, "w": 3.4, "d": 1.9, "h": 0.9,
                      "sign": sign, "zone": "village"})
@@ -506,7 +506,7 @@ in_hall("v_smith", "shaolin_smith", "대장장이", "commoner", "smith", "villag
         "소림 병기도 내가 벼리오.", slot="back", wander=1.12)
 in_hall("v_rest", "shaolin_restaurant", "산채주루 주인", "commoner", "restaurant_host", "village",
         "하산한 제자들이 즐겨 찾소.", slot="back", wander=1.12)
-in_hall("v_tea", "shaolin_tea", "청죽찻집 주인", "commoner", "tea_host", "village",
+in_hall("v_tea", "shaolin_tea", "청죽다관 주인", "commoner", "tea_host", "village",
         "따뜻한 차 한 잔 하시오.", slot="back", wander=1.12)
 in_hall("v_station", "shaolin_station", "등봉역참지기", "commoner", "station_keeper", "village",
         "말은 역참 표지에서 빌리시오.", slot="back", wander=1.12)
@@ -520,17 +520,17 @@ npc("shaolin_traveler1", "강호 여행객", 12, 0, 190, "commoner", "traveler",
 npc("shaolin_porter1", "짐꾼", 8, 0, 178, "commoner", "porter", "village",
     "짐을 나르는 길이오.", wander=8.4)
 # --- 마을 (새 생활 NPC) ---
-in_hall("v_school", "shaolin_school_teacher", "등봉서당 훈장", "commoner", "clerk", "village",
+in_hall("v_school", "shaolin_school_teacher", "등봉학당 선생", "commoner", "clerk", "village",
         "글을 읽고 덕을 닦는 곳이오.", slot="back", wander=1.12)
-in_hall("v_school", "shaolin_school_student", "등봉서당 학동", "commoner", "resident", "village",
+in_hall("v_school", "shaolin_school_student", "등봉학당 학동", "commoner", "resident", "village",
         "오늘은 천자문을 외우오.", slot="front2", wander=1.0)
 in_hall("v_shrine", "shaolin_shrine_village", "등봉사당 지기", "commoner", "shrine_keeper", "village",
         "동네 산신께 빌고 가시오.", slot="front", wander=1.12)
 in_hall("v_rest", "shaolin_rest_guest", "주루 손님", "commoner", "traveler", "village",
         "산채주루의 산채비빔밥이 일품이오.", slot="front2", wander=1.0)
-in_hall("v_tea", "shaolin_tea_guest", "찻집 차객", "commoner", "traveler", "village",
+in_hall("v_tea", "shaolin_tea_guest", "다관 차객", "commoner", "traveler", "village",
         "청죽차 향이 좋소.", slot="front2", wander=1.0)
-npc("shaolin_stall_tteok", "떡 노점 상인", -20, 0, 163.7, "commoner", "merchant", "village",
+npc("shaolin_stall_tteok", "증병 노점 상인", -20, 0, 163.7, "commoner", "merchant", "village",
     "갓 찐 떡이오.", wander=1.2)
 npc("shaolin_stall_herb", "약초 노점 상인", -68, 0, 163.7, "commoner", "merchant", "village",
     "산에서 캔 약초요.", wander=1.2)
@@ -994,3 +994,24 @@ data["layouts"][idx] = shaolin
 with open(PATH, "w", encoding="utf-8") as f:
     f.write(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 print("wrote", PATH)
+
+# 2026-12-29 연무대 파일럿(소림 연무대·주변 승려·동선 패치): 생성 뒤 멱등 패치를 다시 얹는다
+try:
+    import apply_arena_pilot
+    apply_arena_pilot.apply(PATH)
+except Exception as _e:  # 패치 실패가 생성을 막지 않게
+    print("arena pilot 패치 실패:", _e)
+
+# 2026-12-29 거점 생활키트 1차(약초원·다관·저잣거리): 생성 뒤 멱등 패치를 다시 얹는다
+try:
+    import apply_courtyard_kits_batch1
+    apply_courtyard_kits_batch1.apply(PATH)
+except Exception as _e:
+    print("courtyard batch1 패치 실패:", _e)
+
+# 2026-12-29 거점 생활키트 2차(매화장·궁도 사대 + 석비림·기원 사당): 1차 패치 뒤에 멱등 패치를 다시 얹는다
+try:
+    import apply_courtyard_kits_batch2
+    apply_courtyard_kits_batch2.apply(PATH)
+except Exception as _e:
+    print("courtyard batch2 패치 실패:", _e)

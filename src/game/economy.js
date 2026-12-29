@@ -4,14 +4,14 @@
 // 상점 NPC 매칭은 직업(job, 없으면 이름 추정)+이름 키워드로 한다:
 // 약방 주인→약방, 전당포 주인→전당포, 행상인→잡화점 등. 기존 시설
 // 서비스(치료/벼리기/식사)는 actions.js에 그대로 있고, 여기는 물건 거래다.
-import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612291430";
-import { S } from "./state.js?v=202612291430";
-import { inAlley, inferNpcJob } from "./rules.js?v=202612291430";
-import { toast } from "./ui.js?v=202612291430";
-import { playSfx } from "./audio.js?v=202612291430";
-import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612291430";
-import { frontPriceFactor, frontSellFactor, frontline } from "./frontline.js?v=202612291430";
-import { fenceTradeQuote, recordFenceTrade } from "./org-vault.js?v=202612291430";
+import { WORLD_LOCATIONS, hubLayoutOf, itemDefById, itemDefs, sectDefs } from "./data.js?v=202612293100";
+import { S } from "./state.js?v=202612293100";
+import { inAlley, inferNpcJob } from "./rules.js?v=202612293100";
+import { toast } from "./ui.js?v=202612293100";
+import { playSfx } from "./audio.js?v=202612293100";
+import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js?v=202612293100";
+import { frontPriceFactor, frontSellFactor, frontline } from "./frontline.js?v=202612293100";
+import { fenceTradeQuote, recordFenceTrade } from "./org-vault.js?v=202612293100";
 
 export const ITEM_CATEGORIES = ["food", "medicine", "weapon", "misc", "manual"];
 export const SHOP_KINDS = ["general", "pharmacy", "smithy", "inn",
@@ -62,7 +62,7 @@ export function shopKindForNpc(npc) {
   }
   if (/암시장/.test(name)) return "blackmarket";
   if (/전당포/.test(name)) return "pawn";
-  if (/서점|서원|서당/.test(name)) return "book";
+  if (/서점|서원|학당|사숙/.test(name)) return "book";
   if (/포목|비단/.test(name)) return "cloth";
   if (/약방|약재/.test(name)) return "pharmacy";
   if (/대장간/.test(name)) return "smithy";

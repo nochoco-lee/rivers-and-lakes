@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612291430";
-import { toast } from "./ui.js?v=202612291430";
+import { titleFor } from "./rules.js?v=202612293100";
+import { toast } from "./ui.js?v=202612293100";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -83,6 +83,8 @@ export const S = {
   frontline: null,   // 접경 전선 세력도·장악 (frontline.js, 세이브 포함. null이면 기본 전선)
   hunting: null,     // 산짐승 사냥 기록·고갈 일대 (wildlife.js, 세이브 포함. null이면 빈 기록)
   infoNetwork: null, // 개방 정보망 주제별 쿨다운·들은 횟수 (info-network.js, 세이브 포함)
+  arena: null,       // 연무대 파일럿: 목인항 수련·친선 비무 기록 (arena-rules.js, 세이브 포함)
+  courtyard: null,   // 거점 생활키트: 약초 채집·조제·차·바둑·골동품·만두 기록 (courtyard-rules.js, 세이브 포함)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;

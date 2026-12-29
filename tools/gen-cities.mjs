@@ -29,6 +29,7 @@
 // node tools/scale-hub-layouts.mjs 1.4 1.15 를 해당 거점에만 적용하거나
 // 좌표를 1.4배로 고쳐야 한다 (전체 재적용하면 다른 거점이 또 커진다).
 import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const E = Math.PI / 2;   // 문이 동쪽(+x)
 const W = -Math.PI / 2;  // 문이 서쪽(-x)
@@ -44,7 +45,7 @@ const Z_BLOCKS = [[-93, -76], [-68, -48], [-40, -20], [-12, 8], [16, 36], [44, 6
 const FAMILY = ["왕", "진", "장", "유", "조", "주", "황", "송", "양", "임", "당", "마", "고", "하", "정", "서", "방", "백", "섭", "노"];
 const SHOP_KIND = [
   ["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["약방", "pharmacy"],
-  ["포목점", "cloth"], ["잡화상", "shop"], ["미곡상", "shop"], ["떡집", "shop"],
+  ["포목점", "cloth"], ["잡화상", "shop"], ["미곡상", "shop"], ["점심포", "shop"], ["계화고집", "shop"],
   ["서점", "book"], ["전당포", "pawn"], ["대장간", "smithy"], ["비단상", "silk"],
   ["주막", "inn"], ["객잔", "inn"], ["상회", "shop"],
 ];
@@ -584,7 +585,7 @@ const kaifeng = {
   themeTreeColors: [0x6ab86a, 0x5a9a5e, 0x7ac47a], // 변하 버드나무빛
   stallColors: [0xb05a3a, 0xd9a44e, 0x6a9a5a, 0x7a8ab8],
   stallSigns: ["변하잉어", "개봉만두", "청명차", "황하부채", "사탕호리병", "대량약재",
-    "호떡수레", "종이등", "번루서책", "은장신구", "국화꽃", "국수좌판"],
+    "호병수레", "종이등", "번루서책", "은장신구", "국화꽃", "국수좌판"],
   prefixes: ["변하", "철탑", "대량", "변량", "청명", "번루", "상국", "황하", "동경", "용정",
     "포공", "주교", "오루", "금명", "개봉", "관량", "복창", "덕승", "광화", "인화",
     "만승", "흥국", "만복", "통제"],
@@ -690,11 +691,11 @@ const kaifeng = {
     ["곡물창고", "warehouse", -63, -2, 10, 7, W, "residential_west", [
       ["warehouse_porter", "창고 짐꾼", "commoner", "porter", "창고 짐 두 개만 시전까지 실어다 주면 값을 치르리다."]]],
     ["서쪽주막", "inn", -88, 26, 10, 7, E, "residential_west", [
-      ["west_innkeeper", "서쪽주막 주인", "commoner", "innkeeper", "뱃사람들 술집이오. 한 잔 하시겠소?"]]],
+      ["west_innkeeper", "서쪽주막 주인", "commoner", "innkeeper", "뱃사람들 주점이오. 한 잔 하시겠소?"]]],
     ["진가댁", "house", -63, 26, 8, 6, W, "residential_west", [
       ["resident_kim", "김씨", "commoner", "resident", "이웃집이랑 담장 때문에 다투는 중이오…"]]],
-    ["우물가 서당", "book", -88, 54, 10, 7, E, "residential_west", [
-      ["west_bookseller", "서당 훈장", "commoner", "merchant", "아이들 글 가르치는 서당이오."]]],
+    ["우물가 학당", "book", -88, 54, 10, 7, E, "residential_west", [
+      ["west_bookseller", "학당 선생", "commoner", "merchant", "아이들 글 가르치는 학당이오."]]],
     ["낙양역참", "station", 17, 82, 10, 7, W, "gate", [
       ["station", "역참지기", "commoner", "station_keeper", "역참이오. 말 빌리려면 성문 밖 표지로 가시오."]]],
     ["적토마방", "station", -17, 82, 10, 7, E, "gate", [
@@ -777,7 +778,7 @@ const xian = {
   themeTreeColors: [0xc24a3a, 0xd96a4a, 0x7ab86a], // 동시 석류빛
   stallColors: [0xc26a3a, 0xd9a44e, 0x8a5a7a, 0xb05a3a],
   stallSigns: ["향신료노점", "건포도노점", "양탄자노점", "만두노점", "차노점",
-    "부채노점", "약재노점", "떡노점", "서책노점", "장신구노점", "석류노점", "우산노점"],
+    "부채노점", "약재노점", "증병노점", "서책노점", "장신구노점", "석류노점", "우산노점"],
   prefixes: ["장안", "관중", "주작", "대안", "위수", "청운", "월하", "청풍", "백련",
     "금호", "옥수", "남산", "북문", "동문", "태평", "영풍", "한림", "송림",
     "죽림", "매화", "청수", "금강", "옥련", "풍월"],
@@ -859,7 +860,7 @@ const xian = {
     ["낙타 마방", "station", -63, 26, 10, 7, W, "alley", [
       ["camel_keeper", "낙타 마방 주인", "commoner", "station_keeper", "낙타는 서역 길에 강하오. 말 빌리려면 남문 밖 표지로 가시오."]]],
     ["낙수주막", "inn", -63, 54, 10, 7, W, "alley", [
-      ["alley_innkeeper", "야광주막 주인", "commoner", "innkeeper", "밤손님 전용이오. 상단 사람들 술집이오."]]],
+      ["alley_innkeeper", "야광주막 주인", "commoner", "innkeeper", "밤손님 전용이오. 상단 사람들 주점이오."]]],
     ["서시전당포", "pawn", -88, 54, 9, 7, E, "alley", [
       ["alley_pawn", "서시전당포 주인", "sapa", "merchant", "서역 보석도 맡소. 출처는 묻지 않소."]]],
     ["장안객잔", "inn", -15, -30, 12, 8, E, "border", [
@@ -1208,7 +1209,7 @@ const chengdu = {
   themeTreeColors: [0x5a9a4a, 0x6ab86a, 0x4e8a44], // 금강 대나무·차밭빛
   stallColors: [0xc23a2a, 0x2a8a7a, 0xd9a44e, 0x7a9a4a],
   stallSigns: ["몽정차", "촉금좌판", "자수손수건", "마파두부", "단단면", "천부약재",
-    "대나무부채", "엿과자", "매화가지", "쌀떡수레", "유지우산", "감귤좌판"],
+    "대나무부채", "엿과자", "매화가지", "쌀고수레", "유지우산", "감귤좌판"],
   prefixes: ["촉한", "금강", "부강", "무후", "두보", "춘희", "몽정", "관착",
     "금리", "천부", "익주", "파촉", "완화", "청양", "망강", "설도",
     "초당", "촉금", "감로", "비홍", "취죽", "홍매", "만리", "청류"],
@@ -1445,3 +1446,11 @@ for (const cfg of [luoyang, kaifeng, xian, suzhou, chengdu]) {
 }
 writeFileSync(path, JSON.stringify(data, null, 1) + "\n");
 console.log(`hub-layouts: ${data.layouts.map((l) => l.id).join(", ")}`);
+
+// 2026-12-29 거점 생활키트 5종 도시 확장(배치 4: 낙양·개봉·소주): 생성 뒤 멱등 패치를 다시 얹는다.
+// (이 생성기는 다섯 도시를 통째로 다시 쓰므로 생활키트를 다시 적용하지 않으면 사라진다.)
+try {
+  execFileSync("python3", [new URL("./apply-courtyard-kits-cities.py", import.meta.url).pathname], { stdio: "inherit" });
+} catch (e) {
+  console.warn("courtyard cities 패치 실패:", e.message);
+}

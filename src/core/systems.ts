@@ -6,7 +6,7 @@ import { CRIME_DEFS, addCrimeToBounty, bountyTier, crimeCreditLoss,
 import { WORLD_LOCATIONS } from "./worldmap.ts";
 
 // --- 주목도 (구 수배, Phase 1.5 재해석) ---
-// 포졸 즉시 출동은 폐기. heat는 관아·무림맹이 사건을 얼마나 주목하는가의 내부 수치이며,
+// 관졸 즉시 출동은 폐기. heat는 관아·무림맹이 사건을 얼마나 주목하는가의 내부 수치이며,
 // 임계값을 넘어도 즉시 출동하지 않는다 (지연·예고 후 반응은 Phase 2).
 const HEAT_THRESHOLDS = [10, 40, 100];
 // 범죄 수치의 단일 출처는 core/crime.ts CRIME_DEFS다. 아래 표는 기존

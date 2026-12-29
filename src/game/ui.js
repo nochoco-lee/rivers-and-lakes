@@ -1,25 +1,26 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612291430";
-import { $ } from "./dom.js?v=202612291430";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612291430";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612291430";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612291430";
-import { camYaw } from "./input.js?v=202612291430";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612291430";
-import { inventoryEntries } from "./economy.js?v=202612291430";
-import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612291430";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612291430";
-import { cityQuestHudLine } from "./quests.js?v=202612291430";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612291430";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612291430";
-import { weatherHudLine } from "./weather.js?v=202612291430";
-import { magyoLine } from "./magyo.js?v=202612291430";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612291430";
-import { horseHudLine } from "./horse.js?v=202612291430";
-import { storyHudLine } from "./story.js?v=202612291430";
-import { toggleArmed } from "./armed.js?v=202612291430";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612291430";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612293100";
+import { $ } from "./dom.js?v=202612293100";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612293100";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612293100";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612293100";
+import { camYaw } from "./input.js?v=202612293100";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612293100";
+import { inventoryEntries } from "./economy.js?v=202612293100";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612293100";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612293100";
+import { cityQuestHudLine } from "./quests.js?v=202612293100";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612293100";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612293100";
+import { weatherHudLine } from "./weather.js?v=202612293100";
+import { magyoLine } from "./magyo.js?v=202612293100";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612293100";
+import { horseHudLine } from "./horse.js?v=202612293100";
+import { storyHudLine } from "./story.js?v=202612293100";
+import { toggleArmed } from "./armed.js?v=202612293100";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612293100";
+import { activeBlessing } from "./courtyard-rules.js?v=202612293100";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -441,6 +442,8 @@ export function updateHud() {
   if (horseLine) status.push(horseLine);
   if (S.gameMin < (p.weaponBuffUntil || 0))
     status.push(`⚒ 검 벼림 (공격력 +10, ${Math.ceil((p.weaponBuffUntil - S.gameMin) / 60)}시간 남음)`);
+  const _bless = activeBlessing(S.courtyard, S.gameMin); // 거점 기원 사당의 당일 기원 버프
+  if (_bless) status.push(`🕯 ${_bless.name} (${_bless.desc.replace("오늘 ", "")})`);
   $("statusLine").textContent = status.join(" · ");
   // 퀘스트 표시는 이 트래커 한 곳뿐: 주이야기 1줄 + 의뢰 최대 2줄, 나머지는 건수만.
   const q = [storyHudLine()];

@@ -69,6 +69,10 @@ export function cityDressOccupancy(layout) {
       R(e.x, e.z, c * (e.w || 4) + s * (e.d || 1), s * (e.w || 4) + c * (e.d || 1), 1.6);
     else if (e.kind === "terrace" || e.kind === "ramp" || e.kind === "arena")
       R(e.x, e.z, e.w || 8, e.d || 6, 1.2);
+    else if (e.kind === "courtyard") { // 거점 생활키트 마당·연결 돌길: 포장 전체와 여유를 비운다
+      R(e.x, e.z, e.w || 16, e.d || 14, 2.0);
+      for (const p of e.paths || []) R(p.x, p.z, p.w || 3, p.d || 3, 0.8);
+    }
     else if (e.kind === "canal") R(e.x, e.z, e.w || 7, e.d || 60, 2.6);
     else if (e.kind === "peak") C(e.x, e.z, (e.scale || 8) * 2.0);
     else if (e.kind === "signpost") C(e.x, e.z, 3.6);

@@ -3,31 +3,33 @@
 // 세계가 행동을 기억한다는 철학은 세션을 넘어야 성립한다. 새로고침하면
 // 평판·은원·조사·의뢰가 전부 초기화되던 것을 localStorage 자동 저장으로 막는다.
 // 검증 규칙은 코어 src/core/save.ts 미러 (하네스 패리티 검사).
-import { S } from "./state.js?v=202612291430";
-import { itemDefs, sanitizeInventory, sanitizeShopState } from "./economy.js?v=202612291430";
-import { martialArtDefs, npcPersistRecord, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612291430";
-import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612291430";
-import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612291430";
-import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612291430";
-import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612291430";
-import { sanitizeSectVisits } from "./sect-access.js?v=202612291430";
-import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612291430";
-import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612291430";
-import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612291430";
-import { bountyState, sanitizeBounty } from "./crime.js?v=202612291430";
-import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612291430";
-import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612291430";
-import { sanitizeStoryState, storyState } from "./story.js?v=202612291430";
-import { sanitizeLootDrops } from "./loot.js?v=202612291430";
-import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612291430";
-import { sanitizePlayerSect } from "./player-sect.js?v=202612291430";
-import { frontline, sanitizeFrontline } from "./frontline.js?v=202612291430";
-import { sanitizeInnRoom } from "./meditation.js?v=202612291430";
-import { hunting, sanitizeHunting } from "./wildlife.js?v=202612291430";
-import { infoNetworkState, sanitizeInfoNetwork } from "./info-network.js?v=202612291430";
-import { sanitizeLevies } from "./levy.js?v=202612291430";
-import { sanitizeOrgVaults } from "./org-vault.js?v=202612291430";
-import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js?v=202612291430";
+import { S } from "./state.js?v=202612293100";
+import { itemDefs, sanitizeInventory, sanitizeShopState } from "./economy.js?v=202612293100";
+import { martialArtDefs, npcPersistRecord, refreshMartialStats, sanitizeMartial } from "./martial.js?v=202612293100";
+import { emptyAffiliation, originDefs, sanitizeAffiliation, sectDefs } from "./sects.js?v=202612293100";
+import { sanitizeRoadsideErrand, sanitizeRoadsideInns } from "./roadside-inn.js?v=202612293100";
+import { getAudioSettings, setAudioSettings } from "./audio.js?v=202612293100";
+import { getDisplaySettings, setDisplaySettings } from "./display.js?v=202612293100";
+import { sanitizeSectVisits } from "./sect-access.js?v=202612293100";
+import { ensureWeather, sanitizeWeather } from "./weather.js?v=202612293100";
+import { WORLD_LOCATIONS, WORLD_SCALE, HUB_SCALE } from "./data.js?v=202612293100";
+import { emptyMagyoState, sanitizeMagyoState } from "./magyo.js?v=202612293100";
+import { bountyState, sanitizeBounty } from "./crime.js?v=202612293100";
+import { sanitizeRiverHideouts, sanitizeVoyage } from "./river.js?v=202612293100";
+import { ensureHorse, sanitizeOwnedHorse } from "./horse.js?v=202612293100";
+import { sanitizeStoryState, storyState } from "./story.js?v=202612293100";
+import { sanitizeLootDrops } from "./loot.js?v=202612293100";
+import { emptyFactionTrends, sanitizeFactionTrends, sanitizeWorldNews } from "./road-events.js?v=202612293100";
+import { sanitizePlayerSect } from "./player-sect.js?v=202612293100";
+import { frontline, sanitizeFrontline } from "./frontline.js?v=202612293100";
+import { sanitizeInnRoom } from "./meditation.js?v=202612293100";
+import { hunting, sanitizeHunting } from "./wildlife.js?v=202612293100";
+import { infoNetworkState, sanitizeInfoNetwork } from "./info-network.js?v=202612293100";
+import { sanitizeArenaState } from "./arena-rules.js?v=202612293100";
+import { sanitizeCourtyardState } from "./courtyard-rules.js?v=202612293100";
+import { sanitizeLevies } from "./levy.js?v=202612293100";
+import { sanitizeOrgVaults } from "./org-vault.js?v=202612293100";
+import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js?v=202612293100";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브
@@ -695,6 +697,8 @@ export function collectSaveData() {
     innRoom: clone(S.innRoom || null), // 빌린 객잔 방 (구버전 세이브에는 없음)
     hunting: clone(hunting()), // 산짐승 사냥 기록·고갈 일대 (구버전 세이브에는 없음)
     infoNetwork: clone(infoNetworkState()), // 개방 정보망 쿨다운 (구버전에는 없음)
+    arena: clone(S.arena || null), // 연무대 파일럿: 목인항 수련·친선 비무 기록 (구버전에는 없음)
+    courtyard: clone(S.courtyard || null), // 거점 생활키트: 약초·조제·차·바둑·골동품·만두 기록 (구버전에는 없음)
   };
 }
 
@@ -836,6 +840,8 @@ export function applySaveData(data) {
   S.innRoom = sanitizeInnRoom(data.innRoom);
   S.hunting = sanitizeHunting(data.hunting, S.gameMin); // 구버전은 빈 기록
   S.infoNetwork = sanitizeInfoNetwork(data.infoNetwork); // 구버전은 빈 쿨다운
+  S.arena = sanitizeArenaState(data.arena); // 구버전은 빈 연무대 기록
+  S.courtyard = sanitizeCourtyardState(data.courtyard); // 구버전은 빈 생활키트 기록
   S.duel = null;
   S.locationId = data.locationId;
   return {

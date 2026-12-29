@@ -4,18 +4,18 @@
 // NPC를 실제로 세우고(일과 연동), 멀어지면 시야 밖에서 치운다. 객잔은 앉아
 // 식사하는 자리, 숙박/운기조식 방(습격 없는 밤), 정보 거래·길 소문·간단
 // 의뢰가 모이는 거점으로 동작한다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612291430";
-import { makeNpc } from "./characters.js?v=202612291430";
-import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612291430";
-import { itemCount, removeItem } from "./economy.js?v=202612291430";
-import { applyMartialGain, martialState, npcPersistRecord } from "./martial.js?v=202612291430";
-import { addLedger } from "./systems.js?v=202612291430";
-import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612291430";
-import { nearestHubs } from "./data.js?v=202612291430";
-import { advanceGameTime } from "./map.js?v=202612291430";
-import { toast } from "./ui.js?v=202612291430";
-import { playSfx } from "./audio.js?v=202612291430";
-import { frontInfoLine } from "./frontline.js?v=202612291430";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612293100";
+import { makeNpc } from "./characters.js?v=202612293100";
+import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612293100";
+import { itemCount, removeItem } from "./economy.js?v=202612293100";
+import { applyMartialGain, martialState, npcPersistRecord } from "./martial.js?v=202612293100";
+import { addLedger } from "./systems.js?v=202612293100";
+import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612293100";
+import { nearestHubs } from "./data.js?v=202612293100";
+import { advanceGameTime } from "./map.js?v=202612293100";
+import { toast } from "./ui.js?v=202612293100";
+import { playSfx } from "./audio.js?v=202612293100";
+import { frontInfoLine } from "./frontline.js?v=202612293100";
 
 // ---------- 코어 미러 (src/core/roadside-inn.ts와 같은 규칙) ----------
 export const ROADSIDE_INN_SIZE = { w: 11, d: 8, h: 3.8 };
@@ -363,7 +363,7 @@ export function seatedMeal(site, kind = "meal", seat = null) {
   if (kind === "meal") {
     p.satietyUntil = S.gameMin + 6 * 60;
     p.hp = Math.min(effMaxHp(), p.hp + 40);
-    toast(`🍚 ${site.name} 자리에 앉아 뜨끈한 국밥을 먹었다. 체력 +40, 포만감 6시간 (${SEATED_MEAL_MIN}분)`, 3600);
+    toast(`🍚 ${site.name} 자리에 앉아 뜨끈한 우육면을 먹었다. 체력 +40, 포만감 6시간 (${SEATED_MEAL_MIN}분)`, 3600);
   } else {
     p.drunkUntil = S.gameMin + 3 * 60;
     p.energy = Math.min(p.maxEnergy || 100, p.energy + 30);
