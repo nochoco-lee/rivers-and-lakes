@@ -48,28 +48,28 @@ function makeFaceCanvas() {
   const S = 1024;
   const cv = canvasOf(S, S), ctx = cv.getContext("2d");
   const P = (x, yl) => { const [u, v] = faceUV(x, yl); return [u * S, (1 - v) * S]; };
-  // 1) 살색 바탕 + 세로 명암
-  ctx.fillStyle = "#cf966d"; ctx.fillRect(0, 0, S, S);
+  // 1) 살색 바탕 + 세로 명암 (대웅보전 햇빛 아래에서도 창백하지 않게 한 단계 깊고 따뜻한 살색)
+  ctx.fillStyle = "#c7895f"; ctx.fillRect(0, 0, S, S);
   let g = ctx.createLinearGradient(0, 0, 0, S);
-  g.addColorStop(0.00, "#d79e75");
-  g.addColorStop(0.34, "#dca87f");
-  g.addColorStop(0.60, "#cd9269");
-  g.addColorStop(0.84, "#b98058");
-  g.addColorStop(1.00, "#a5714c");
+  g.addColorStop(0.00, "#cd9065");
+  g.addColorStop(0.34, "#d2976b");
+  g.addColorStop(0.60, "#bf8158");
+  g.addColorStop(0.84, "#ab734c");
+  g.addColorStop(1.00, "#96633f");
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   // 옆·뒤통수는 살짝 가라앉은 살색 (얼굴이 주인공)
   g = ctx.createLinearGradient(0, 0, S, 0);
-  g.addColorStop(0.00, "rgba(112,76,56,0.46)");
-  g.addColorStop(0.24, "rgba(112,76,56,0.20)");
-  g.addColorStop(0.32, "rgba(112,76,56,0)");
-  g.addColorStop(0.68, "rgba(112,76,56,0)");
-  g.addColorStop(0.76, "rgba(112,76,56,0.20)");
-  g.addColorStop(1.00, "rgba(112,76,56,0.46)");
+  g.addColorStop(0.00, "rgba(104,68,48,0.50)");
+  g.addColorStop(0.24, "rgba(104,68,48,0.22)");
+  g.addColorStop(0.32, "rgba(104,68,48,0)");
+  g.addColorStop(0.68, "rgba(104,68,48,0)");
+  g.addColorStop(0.76, "rgba(104,68,48,0.22)");
+  g.addColorStop(1.00, "rgba(104,68,48,0.50)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   // 정수리 쪽 미세한 밝음
   g = ctx.createLinearGradient(0, 0, 0, S * 0.3);
-  g.addColorStop(0, "rgba(255,224,196,0.15)");
-  g.addColorStop(1, "rgba(255,224,196,0)");
+  g.addColorStop(0, "rgba(255,220,190,0.12)");
+  g.addColorStop(1, "rgba(255,220,190,0)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S * 0.3);
 
   const rnd = mulberry(20261229);
@@ -109,9 +109,9 @@ function makeFaceCanvas() {
   };
 
   // 이마·광대·콧등 하이라이트
-  soft(0, 0.074, 0.034, 0.020, "255,224,198", 0.15);
-  soft(0, 0.014, 0.0055, 0.024, "255,226,200", 0.17);
-  soft(0, -0.019, 0.010, 0.009, "255,214,188", 0.19);
+  soft(0, 0.074, 0.034, 0.020, "255,224,198", 0.11);
+  soft(0, 0.014, 0.0055, 0.024, "255,226,200", 0.13);
+  soft(0, -0.019, 0.010, 0.009, "255,214,188", 0.15);
   soft(0, -0.019, 0.013, 0.011, "206,112,92", 0.16);
 
   for (const s of [-1, 1]) {
@@ -200,7 +200,7 @@ function makeFaceCanvas() {
 function makeFaceRoughCanvas() {
   const S = 512;
   const cv = canvasOf(S, S), ctx = cv.getContext("2d");
-  ctx.fillStyle = "rgb(178,178,178)"; ctx.fillRect(0, 0, S, S); // 0.70 기본
+  ctx.fillStyle = "rgb(186,186,186)"; ctx.fillRect(0, 0, S, S); // 0.73 기본 (햇빛 아래 번들거림 방지)
   const P = (x, yl) => { const [u, v] = faceUV(x, yl); return [u * S, (1 - v) * S]; };
   const soft = (x, yl, rx, ry, gray, alpha) => {
     const [px, py] = P(x, yl);

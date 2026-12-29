@@ -3,12 +3,12 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612291420";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612291420";
-import { applyWind, windMat } from "./wind.js?v=202612291420";
-import { configurePost, isPostEnabled } from "./post.js?v=202612291420";
-import { Part } from "./geom.js?v=202612291420";
-import { groundHeight, waterAt } from "./physics.js?v=202612291420";
+import { M } from "./state.js?v=202612291430";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612291430";
+import { applyWind, windMat } from "./wind.js?v=202612291430";
+import { configurePost, isPostEnabled } from "./post.js?v=202612291430";
+import { Part } from "./geom.js?v=202612291430";
+import { groundHeight, waterAt } from "./physics.js?v=202612291430";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
