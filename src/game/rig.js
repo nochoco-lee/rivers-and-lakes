@@ -1,6 +1,6 @@
 // rig.js — 공용 Mixamo 24본 스켈레톤 파일럿 런타임 (GLTFLoader + THREE.AnimationMixer 래퍼)
 //
-//   · shared_anims.gltf 의 공용 클립(idle · walk · bow · raise_arms)을 한 번만 읽고 캐시한다.
+//   · shared_anims.gltf 의 공용 클립(idle · walk · bow · raise_arms · baeboshin)을 한 번만 읽고 캐시한다.
 //   · 스키닝 모델(hero_abbot_skinned.gltf / character_skinned.gltf)을 읽어 SkinnedMesh+Skeleton 으로 조립하고
 //     같은 클립을 THREE.AnimationMixer 로 구동한다.
 //   · 두 리그는 rest 회전이 모두 identity 인 공용 뼈대라, 클립의 쿼터니언 트랙이 체형과 무관하게 그대로 통한다.
@@ -336,6 +336,12 @@ export const ABBOT_POSE_OFFSETS = {
     LeftForeArm: { axis: [-0.850, -0.154, 0.504], angle: -1.5 },
     RightForeArm: { axis: [-0.565, 0.299, 0.769], angle: -1.5 },
     LeftHand: { axis: [0, 0, 1], angle: -1.0 },
+  },
+  // baeboshin(백보신권): rest 에서 ~90° 굽어 있는 오른팔 팔꿈치를 경첩축 둘레로 펴서
+  // 주인공(곧은 팔)과 같은 직권 궤도로 주먹이 나가게 한다. 왼팔·석장 방향은 공용 클립이
+  // LeftHand 손목 트랙으로 직접 맞추므로 여기서 따로 건드리지 않는다.
+  baeboshin: {
+    RightForeArm: { axis: [-0.565, 0.299, 0.769], angle: -1.5 },
   },
 };
 

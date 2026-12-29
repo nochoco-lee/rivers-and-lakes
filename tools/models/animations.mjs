@@ -1,4 +1,4 @@
-// tools/models/animations.mjs — 공용 Mixamo 클립 4종 (idle · walk · bow · raise_arms)
+// tools/models/animations.mjs — 공용 Mixamo 클립 5종 (idle · walk · bow · raise_arms · baeboshin)
 //
 // 모든 클립은 24본 공용 스켈레톤(rest 로컬 회전 = identity)의 "해부학적 회전 델타"로 저작된다.
 // → 같은 쿼터니언 트랙이 방장 스님(굽힌 팔·석장)과 일반 캐릭터(곧은 팔)를 똑같이 구동한다.
@@ -14,7 +14,7 @@
 // 실제 모델은 rig.js 가 (모델 rest Hips − canonicalHips) 만큼 리베이스해 재생한다.
 
 import {
-  BONE_NAMES, MIXAMO_PREFIX as P, qMul, qX, qY, qZ, qEuler, QID, clamp, ss, fk,
+  BONE_NAMES, MIXAMO_PREFIX as P, qMul, qInv, qX, qY, qZ, qEuler, QID, clamp, ss, fk,
   ABBOT_JOINTS, CHARACTER_JOINTS, CANONICAL_HIPS, makeSkeleton,
 } from "./skeleton.mjs";
 
@@ -164,6 +164,112 @@ export function raiseHips(t) {
 }
 
 // ============================================================
+//  5) baeboshin — 2.2s 원샷: 백보신권(百步神拳)
+//     0.00–0.45 기마세(馬步)로 기 모으기 · 0.45–0.80 오른 직권(直拳) · 0.80–1.15 회수·역전
+//     1.15–1.55 깊은 활보(弓步) 쌍권(雙拳) 폭발 · 1.55–2.20 잔심 홀드 후 중립 복귀
+//     · 정면 +Z, 왼쪽 +X, Y+ = 좌회전(오른어깨가 앞으로).
+//     · 주인공(곧은 팔)과 방장 스님(굽은 팔·석장)이 같은 클립 하나로 같은 궤적을 그린다.
+//       방장 스님의 굽은 오른팔은 rig.js ABBOT_POSE_OFFSETS.baeboshin 이 경첩축으로 편다.
+//     · 왼손 손끝 방향은 석장(+Y)과 정확히 반대(rest 에서 손끝 −Y · 석장 +Y)라,
+//       손목(LeftHand X)을 handW 목표로 풀어 손끝이 늘 아래(석장은 늘 위)를 향하게 한다.
+//       → 주인공은 손끝이 아래로 꺾인 '누르는 장(按掌)' 꼴, 방장 스님 석장은 늘 위로 선다.
+//     · 다리는 무릎·발목을 월드 기준으로 풀어 발바닥이 바닥에 붙게 하고, Hips 높이는
+//       baeboshinHipsAt 이 두 리그의 최저 발바닥에 맞춰 계산한다(walk 과 같은 방식).
+// ============================================================
+export const BAE_KEYS = {
+  horse: [[0, 0], [0.45, 1], [0.95, 1], [1.20, 0.95], [1.40, 0.45], [1.55, 0.08], [1.72, 0.08], [2.05, 0.05], [2.2, 0]],
+  lunge: [[0, 0], [1.18, 0], [1.36, 0.55], [1.55, 1], [1.72, 1], [1.95, 0.32], [2.14, 0], [2.2, 0]],
+  lean: [[0, 0], [0.45, 0.20], [0.80, 0.30], [1.05, 0.16], [1.20, 0.18], [1.55, 0.38], [1.72, 0.36], [2.05, 0.05], [2.2, 0]],
+  // 몸통 비틀림(rad, Y+ = 오른어깨 앞): 기세 반대로 감았다가(음) 오른 직권에 크게 실리고(양) 역전(음) 후 쌍권에서 정면
+  twist: [[0, 0], [0.42, -0.16], [0.55, -0.18], [0.80, 0.58], [0.90, 0.50], [1.06, -0.30], [1.20, -0.22], [1.40, 0.06], [1.57, 0.04], [1.72, 0.04], [2.05, 0], [2.2, 0]],
+  // 오른팔: 옆구리 장검(chamber) ↔ 직권(pR) ↔ 쌍권(dR)
+  chR: [[0, 0], [0.42, 1], [0.50, 1], [0.62, 0.15], [0.80, 0], [0.86, 0], [1.02, 0.75], [1.15, 1], [1.25, 0.55], [1.45, 0], [2.2, 0]],
+  pR: [[0, 0], [0.50, 0], [0.62, 0.35], [0.80, 1], [0.86, 0.95], [0.98, 0.15], [1.05, 0], [2.2, 0]],
+  dR: [[0, 0], [1.15, 0], [1.30, 0.45], [1.55, 1], [1.72, 1], [1.95, 0.35], [2.12, 0], [2.2, 0]],
+  // 왼팔: 옆구리(chL) ↔ 쌍권(dL)
+  chL: [[0, 0], [0.45, 1], [1.22, 1], [1.42, 0.3], [1.57, 0], [2.2, 0]],
+  dL: [[0, 0], [1.18, 0], [1.32, 0.45], [1.57, 1], [1.72, 1], [1.98, 0.35], [2.15, 0], [2.2, 0]],
+  // 왼손 손끝의 월드 X 기울기 목표(rad, + = 손끝이 뒤로 → 석장은 앞으로 기울며 바닥이 뜬다)
+  handW: [[0, 0], [0.45, 0.46], [0.80, 0.46], [1.05, 0.48], [1.20, 0.42], [1.57, 0.02], [1.72, 0.02], [2.05, 0], [2.2, 0]],
+};
+export function baeboshinChannels(t) {
+  const o = {};
+  for (const [k, keys] of Object.entries(BAE_KEYS)) o[k] = easeKeys(keys, t);
+  return o;
+}
+/** 몸통 비틀림(yaw)이 걸린 상완에서도 팔꿈치가 시상면(앞뒤)으로만 굽도록 분해:
+ *  qArm = qY(yaw)·qX(x)·qZ(z), qFore = qArm⁻¹·qY(yaw)·qX(x+bend)·qZ(z) */
+function baeArm(yaw, x, z, bend) {
+  const arm = qMul(qY(yaw), qMul(qX(x), qZ(z)));
+  const pre = qMul(qY(yaw), qMul(qX(x + bend), qZ(z)));
+  return { arm, fore: qMul(qInv(arm), pre) };
+}
+export function baeboshinPose(t) {
+  const c = baeboshinChannels(t);
+  const { horse, lunge, lean, twist, chR, pR, dR, dL, chL, handW } = c;
+  // ---- 몸통: 앞으로 기울임 + 비틀림(고개는 90% 되돌려 정면 고정) ----
+  const hipsQ = qEuler(0.10 * lean, 0.18 * twist, 0);
+  const spineQ = qEuler(0.30 * lean, 0.24 * twist, 0);
+  const spine1Q = qEuler(0.28 * lean, 0.28 * twist, 0);
+  const spine2Q = qEuler(0.22 * lean, 0.30 * twist, 0.02 * twist);
+  const neckQ = qEuler(-0.22 * lean, -0.40 * twist, 0);
+  const headQ = qEuler(-0.20 * lean, -0.42 * twist, 0);
+  // ---- 다리: 기마세(horse: 넓게 벌려 앉음) + 활보(lunge: 왼발 앞·오른발 뒤) ----
+  const hipL = qEuler(-0.50 * horse - 0.72 * lunge, 0, 0.30 * horse + 0.08 * lunge);
+  const hipR = qEuler(-0.50 * horse + 0.48 * lunge, 0, -0.30 * horse - 0.14 * lunge);
+  const kneeL = qX(0.78 * horse + 0.80 * lunge);
+  const kneeR = qX(0.78 * horse + 0.22 * lunge);
+  // 발은 월드 기준 목표 자세(기마세는 발끝 살짝 밖, 활보 뒷발은 뒤꿈치를 들어 발 앞꿈치로 딛음)에서 역산
+  const legChain = (up, leg) => qMul(qMul(hipsQ, up), leg);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.28 * horse + 0.06 * lunge));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qMul(qY(-(0.28 * horse + 0.08 * lunge)), qX(0.72 * lunge)));
+  const toeL = qX(-0.15 * lunge), toeR = qX(-0.35 * lunge);
+  // ---- 오른팔: 옆구리로 당겼다가 정면(+Z) 직권 ----
+  const rShY = 0.26 * pR + 0.22 * dR - 0.04 * chR;
+  const rArmX = 0.46 * chR - 1.72 * pR - 1.78 * dR;
+  // 몸통 비틀림 + 어깨 내밈(yaw)을 상완에서 되돌려 주먹이 월드 정면(+Z)으로 날아가게(index)
+  const rArmY = -(twist + rShY) - 0.16 * dR;
+  const rArmZ = -0.14 * chR - 0.02 * pR - 0.06 * dR;
+  const rBend = -1.55 * chR - 0.10 * pR - 0.10 * dR;
+  const RA = baeArm(rArmY, rArmX, rArmZ, rBend);
+  // ---- 왼팔: 옆구리로 당겼다가 쌍권으로 앞(+Z) — 팔꿈치 굽힘은 살짝, 손목이 석장/손끝 방향을 지킨다 ----
+  const lShY = -0.06 * chL - 0.22 * dL;
+  const lArmX = 0.42 * chL - 1.50 * dL;
+  // 비틀림 동안 옆구리 자세를 붙잡아 주고, 쌍권에서는 바깥으로 벌려 방장 스님 석장이 얼굴 앞을 가로지르지 않게
+  const lArmY = -0.45 * twist + 0.34 * dL;
+  const lArmZ = 0.14 * chL + 0.08 * dL;
+  const lBend = -1.00 * chL - 0.08 * dL;
+  const LA = baeArm(lArmY, lArmX, lArmZ, lBend);
+  // 손끝의 월드 X 기울기가 handW 목표가 되도록 손목을 풀어 준다(rest 손끝 = −Y → 석장 = +Y 반대)
+  const lHandX = handW - (lean + lArmX + lBend);
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(lShY), RightShoulder: qY(rShY),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qX(lHandX),
+    RightArm: RA.arm, RightForeArm: RA.fore,
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: toeL,
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: toeR,
+  });
+}
+/** Hips 의 좌우·앞뒤 이동(기마세에서 살짝 뒤·낮게, 활보에서 앞(+Z)으로 크게 실림) */
+export function baeboshinHipsXZ(t) {
+  const c = baeboshinChannels(t);
+  return [-0.01 * c.horse + 0.03 * c.lunge, -0.02 * c.horse + 0.14 * c.lunge];
+}
+function baeboshinHipsAt(t, skels) {
+  const pose = baeboshinPose(t);
+  const [x, z] = baeboshinHipsXZ(t);
+  let sum = 0;
+  for (const { skel, kind } of skels) {
+    const { worldPos, worldQuat } = fk(skel, pose, [x, 0, z]);
+    const low = Math.min(lowestSole(skel, kind, worldPos, worldQuat, "Left"), lowestSole(skel, kind, worldPos, worldQuat, "Right"));
+    sum += low - 0.004; // 발바닥이 지면(0)에 닿도록
+  }
+  return [x, -sum / skels.length, z];
+}
+
+// ============================================================
 //  발 고정 패스: walk 의 Hips 높이를 두 리그의 발바닥 최저점에 맞춰 계산
 //    → 체형 차이(다리 길이 7%)를 두 리그 평균으로 나눠, 디딤발이 땅에 닿는다.
 // ============================================================
@@ -245,13 +351,14 @@ function bakeClip({ name, duration, keys, poseFn, hipsFn, loop }) {
   return { name, duration, loop, times, tracks, hips, keys };
 }
 
-/** 4개 공용 클립 정의 → writeAnimsGltf 입력 형식 */
+/** 5개 공용 클립 정의 → writeAnimsGltf 입력 형식 */
 export function buildClips() {
   const idle = bakeClip({ name: "idle", duration: 2.4, keys: 25, poseFn: idlePose, hipsFn: idleHips, loop: true });
   const walk = bakeClip({ name: "walk", duration: 1.0, keys: 33, poseFn: walkPose, hipsFn: (t) => walkHipsAt(t, SKELS), loop: true });
   const bow = bakeClip({ name: "bow", duration: 2.0, keys: 25, poseFn: bowPose, hipsFn: bowHips, loop: false });
   const raise_arms = bakeClip({ name: "raise_arms", duration: 2.0, keys: 25, poseFn: raisePose, hipsFn: raiseHips, loop: false });
-  return [idle, walk, bow, raise_arms];
+  const baeboshin = bakeClip({ name: "baeboshin", duration: 2.2, keys: 45, poseFn: baeboshinPose, hipsFn: (t) => baeboshinHipsAt(t, SKELS), loop: false });
+  return [idle, walk, bow, raise_arms, baeboshin];
 }
 
 export const CLIP_META = [
@@ -259,4 +366,5 @@ export const CLIP_META = [
   { name: "walk", duration: 1.0, loop: true },
   { name: "bow", duration: 2.0, loop: false },
   { name: "raise_arms", duration: 2.0, loop: false },
+  { name: "baeboshin", duration: 2.2, loop: false },
 ];
