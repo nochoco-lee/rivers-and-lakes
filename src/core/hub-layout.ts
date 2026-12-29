@@ -26,8 +26,7 @@ export type HubElementKind =
   | "signpost";     // 역참·길목 표지
 
 export type HubPropKind = "tree" | "pine" | "bamboo" | "rock" | "lantern"
-  | "crate" | "jar" | "cart" | "well" | "herb" | "boat" | "banner"
-  | "pagoda" | "dummy" | "incense"; // 2026-12-29 탑림·목인항·향로
+  | "crate" | "jar" | "cart" | "well" | "herb" | "boat" | "banner";
 
 export interface HubElement {
   kind: HubElementKind;
@@ -124,8 +123,7 @@ const ELEMENT_KINDS = new Set<string>([
   "chest", "stall", "canal", "terrace", "ramp", "arena", "peak", "signpost",
 ]);
 const PROP_KINDS = new Set<string>(["tree", "pine", "bamboo", "rock", "lantern",
-  "crate", "jar", "cart", "well", "herb", "boat", "banner",
-  "pagoda", "dummy", "incense"]);
+  "crate", "jar", "cart", "well", "herb", "boat", "banner"]);
 
 /** 이름이 붙은 건물은 문이 열려 있다 (사용자 지시). open 명시가 우선한다. */
 export function isOpenBuilding(el: HubElement): boolean {

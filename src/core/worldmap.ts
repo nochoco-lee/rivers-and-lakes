@@ -14,7 +14,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 61,
     "mapY": 49,
     "desc": "강호인이 오가는 작은 객잔 마을. 소문과 의뢰가 모인다.",
-    "travelPoint": {"x": 0, "z": 50.4},
+    "travelPoint": {
+      "x": 0, "z": 25.2
+    },
     "npcs": [
       {
         "name": "객잔 주인",
@@ -43,7 +45,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 63,
     "mapY": 47,
     "desc": "천하무공의 근원이라 불리는 소림의 본산.",
-    "travelPoint": {"x": 0, "z": 212.8},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "소림 무승",
@@ -72,7 +76,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 60,
     "mapY": 53,
     "desc": "태극의 이치를 검에 담은 도가 문파.",
-    "travelPoint": {"x": 0, "z": 196},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "무당 도사",
@@ -101,7 +107,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 58,
     "mapY": 47,
     "desc": "험준한 화산 정상의 검파. 산을 내려와야 강호에 닿는다.",
-    "travelPoint": {"x": 0, "z": 224},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "화산파 제자",
@@ -120,8 +128,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": 0,
-      "z": -28
+      "x": 0, "z": -28
     }
   },
   {
@@ -134,7 +141,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 51,
     "mapY": 59,
     "desc": "구름 위에 솟은 아미산의 문파.",
-    "travelPoint": {"x": 0, "z": 207.2},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "아미파 제자",
@@ -163,7 +172,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 41,
     "mapY": 43,
     "desc": "서쪽 끝 설산 아래, 마교 접경과 가까운 문파.",
-    "travelPoint": {"x": 0, "z": 207.2},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "곤륜파 제자",
@@ -192,7 +203,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 55,
     "mapY": 45,
     "desc": "서북 산세에 자리한 오래된 도가 문파.",
-    "travelPoint": {"x": -240.8, "z": 0},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "공동파 도사",
@@ -221,7 +234,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 52,
     "mapY": 56,
     "desc": "푸른 산세와 검술로 이름난 문파.",
-    "travelPoint": {"x": 0, "z": 196},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "청성파 제자",
@@ -250,7 +265,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 47,
     "mapY": 66,
     "desc": "남쪽 먼 산, 점창의 검과 어검술 전설이 깃든 곳.",
-    "travelPoint": {"x": 0, "z": 201.6},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "점창파 제자",
@@ -279,7 +296,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 62,
     "mapY": 45,
     "desc": "천하 정보가 모이는 개방의 거점. 거지들의 눈은 어디에나 있다.",
-    "travelPoint": {"x": 0, "z": 173.6},
+    "travelPoint": {
+      "x": 0, "z": 86.8
+    },
     "npcs": [
       {
         "name": "개방 분타주",
@@ -308,7 +327,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 29,
     "mapY": 35,
     "desc": "산 아래 흑석촌과 세 단 테라스 요새. 강자만이 오르고, 약자는 떨어진다.",
-    "travelPoint": {"x": 0, "z": 224},
+    "travelPoint": {
+      "x": 0, "z": 112
+    },
     "npcs": [
       {
         "name": "마교 호법",
@@ -327,8 +348,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": 0,
-      "z": -28
+      "x": 0, "z": -28
     }
   },
   {
@@ -341,7 +361,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 34,
     "mapY": 37,
     "desc": "천마신교가 중원으로 나가는 길목에 세운 접경 전초. 교도·사파 상인·정보상이 섞이고, 정파인은 경고부터 받는다.",
-    "travelPoint": {"x": 0, "z": 95.2},
+    "travelPoint": {
+      "x": 0, "z": 47.6
+    },
     "npcs": [
       {
         "name": "혈운관 대장",
@@ -360,8 +382,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": 0,
-      "z": 42
+      "x": 0, "z": 42
     }
   },
   {
@@ -374,7 +395,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 38,
     "mapY": 41,
     "desc": "곤륜 순찰과 마교 연락책, 사파 상인이 같은 장터에서 마주치는 접경 시장. 거래는 되지만 서로를 놓치지 않는다.",
-    "travelPoint": {"x": 0, "z": 95.2},
+    "travelPoint": {
+      "x": 0, "z": 47.6
+    },
     "npcs": [
       {
         "name": "곤륜 순찰 제자",
@@ -393,8 +416,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": 0,
-      "z": 42
+      "x": 0, "z": 42
     }
   },
   {
@@ -407,7 +429,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 64,
     "mapY": 40,
     "desc": "산길을 지키는 녹림의 산채. 통행료가 곧 질서다.",
-    "travelPoint": {"x": 0, "z": 173.6},
+    "travelPoint": {
+      "x": 0, "z": 86.8
+    },
     "npcs": [
       {
         "name": "녹림 채주",
@@ -436,7 +460,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 66,
     "mapY": 48,
     "desc": "기루와 도박장, 암시장이 얽힌 사파의 거리.",
-    "travelPoint": {"x": 0, "z": 173.6},
+    "travelPoint": {
+      "x": 0, "z": 86.8
+    },
     "npcs": [
       {
         "name": "흑도 왈패",
@@ -455,8 +481,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
       }
     ],
     "startSpawn": {
-      "x": -50.4,
-      "z": 0
+      "x": -25.2, "z": 0
     }
   },
   {
@@ -469,7 +494,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 69,
     "mapY": 53,
     "desc": "강을 지배하는 수로채의 나루터. 배와 짐이 오간다.",
-    "travelPoint": {"x": -22.4, "z": 173.6},
+    "travelPoint": {
+      "x": -11.2, "z": 86.8
+    },
     "npcs": [
       {
         "name": "수로채 두목",
@@ -498,7 +525,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 72,
     "mapY": 57,
     "desc": "서호의 물빛과 상단이 모이는 강남의 대도시.",
-    "travelPoint": {"x": 0, "z": 369.6},
+    "travelPoint": {
+      "x": 0, "z": 184.8
+    },
     "npcs": [
       {
         "name": "항주 상인",
@@ -527,7 +556,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 57,
     "mapY": 48,
     "desc": "옛 장안. 서역으로 가는 길과 강호의 길이 갈라진다.",
-    "travelPoint": {"x": 0, "z": 280},
+    "travelPoint": {
+      "x": 0, "z": 140
+    },
     "npcs": [
       {
         "name": "서안 상인",
@@ -556,7 +587,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 62,
     "mapY": 46,
     "desc": "모란과 고도가 함께 있는 중원의 중심 도시.",
-    "travelPoint": {"x": 0, "z": 280},
+    "travelPoint": {
+      "x": 0, "z": 140
+    },
     "npcs": [
       {
         "name": "낙양 상인",
@@ -585,7 +618,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 65,
     "mapY": 46,
     "desc": "번화한 시전과 뒷골목이 맞붙은 도시.",
-    "travelPoint": {"x": 0, "z": 280},
+    "travelPoint": {
+      "x": 0, "z": 140
+    },
     "npcs": [
       {
         "name": "개봉 상인",
@@ -614,7 +649,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 52,
     "mapY": 55,
     "desc": "풍요로운 분지의 도시. 청성과 아미로 가는 길목.",
-    "travelPoint": {"x": 0, "z": 280},
+    "travelPoint": {
+      "x": 0, "z": 140
+    },
     "npcs": [
       {
         "name": "성도 상인",
@@ -643,7 +680,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 73,
     "mapY": 55,
     "desc": "운하와 정원이 얽힌 수향 도시.",
-    "travelPoint": {"x": 0, "z": 280},
+    "travelPoint": {
+      "x": 0, "z": 140
+    },
     "npcs": [
       {
         "name": "소주 상인",
@@ -672,7 +711,9 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 48,
     "mapY": 71,
     "desc": "독과 고독, 밀림의 세외세력. 중원의 법이 닿지 않는다.",
-    "travelPoint": {"x": 0, "z": 173.6},
+    "travelPoint": {
+      "x": 0, "z": 86.8
+    },
     "npcs": [
       {
         "name": "남만 전사",
@@ -701,7 +742,7 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
     "mapX": 72,
     "mapY": 17,
     "desc": "얼음 궁전과 빙공의 세외세력. 차갑고 폐쇄적이다.",
-    "travelPoint": {"x": 0, "z": 173.6},
+    "travelPoint": {"x": 0, "z": 86.8},
     "npcs": [
       {
         "name": "빙궁 제자",
@@ -717,151 +758,6 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
         "name": "설원 사냥꾼",
         "role": "commoner",
         "line": "북해 바람은 뼈까지 시리오."
-      }
-    ]
-  },
-  {
-    "id": "yangzhou",
-    "name": "양주",
-    "region": "강남",
-    "faction": "neutral",
-    "kind": "city",
-    "template": "city",
-    "mapX": 71,
-    "mapY": 51,
-    "desc": "대운하와 장강이 만나는 강남 최대 염업·풍류 도시. 이십사교와 수서호가 유명하다.",
-    "travelPoint": {"x": 0, "z": 271.6},
-    "npcs": [
-      {
-        "name": "염상 회주",
-        "role": "commoner",
-        "line": "강남 소금은 다 우리 손을 거치오."
-      },
-      {
-        "name": "뱃사공",
-        "role": "commoner",
-        "line": "대운하 배는 내가 맡소."
-      },
-      {
-        "name": "개방 거지",
-        "role": "beggar",
-        "line": "양주 소문은 내가 빠르오."
-      }
-    ]
-  },
-  {
-    "id": "nanjing",
-    "name": "남경",
-    "region": "강남",
-    "faction": "neutral",
-    "kind": "city",
-    "template": "city",
-    "mapX": 70,
-    "mapY": 52,
-    "desc": "육조고도 금릉. 진회하 밤뱃놀이와 무림맹 강남본부, 내성벽 황성이 자리한 대도시.",
-    "travelPoint": {"x": 0, "z": 294},
-    "npcs": [
-      {
-        "name": "금릉 총포두",
-        "role": "martial",
-        "line": "금릉 황성 내에선 한 치의 소란도 용납 못 한다."
-      },
-      {
-        "name": "뱃사공",
-        "role": "commoner",
-        "line": "진회하 야간 뱃놀이요."
-      },
-      {
-        "name": "유리탑 승려",
-        "role": "commoner",
-        "line": "밤마다 등불을 밝혀 천리를 비추던 금릉의 유리탑이오."
-      }
-    ]
-  },
-  {
-    "id": "wuhan",
-    "name": "무한",
-    "region": "호북",
-    "faction": "neutral",
-    "kind": "city",
-    "template": "city",
-    "mapX": 65,
-    "mapY": 55,
-    "desc": "장강과 한수가 합류하는 삼진회두. 황학루와 한구 나루터로 사방의 강호인이 모인다.",
-    "travelPoint": {"x": 0, "z": 271.6},
-    "npcs": [
-      {
-        "name": "황학루지기",
-        "role": "commoner",
-        "line": "천하 명루 황학루에 오신 걸 환영하오."
-      },
-      {
-        "name": "무창 포두",
-        "role": "martial",
-        "line": "수로가 넓으니 수적 조심하시오."
-      },
-      {
-        "name": "뱃사공",
-        "role": "commoner",
-        "line": "장강 나루터요."
-      }
-    ]
-  },
-  {
-    "id": "chongqing",
-    "name": "중경",
-    "region": "사천",
-    "faction": "neutral",
-    "kind": "city",
-    "template": "city",
-    "mapX": 56,
-    "mapY": 58,
-    "desc": "안개 낀 절벽 산성. 가릉강 협곡과 홍애동, 계단식 시가지가 특징이다.",
-    "travelPoint": {"x": 0, "z": 271.6},
-    "npcs": [
-      {
-        "name": "산성 포두",
-        "role": "martial",
-        "line": "험한 산성에서 범죄는 용납 못 한다."
-      },
-      {
-        "name": "홍애동객잔 주인",
-        "role": "commoner",
-        "line": "밤에 불 켜지면 장관이오."
-      },
-      {
-        "name": "조천문 망루지기",
-        "role": "commoner",
-        "line": "안개 낀 가릉강 합류점을 지키는 거대 망루요."
-      }
-    ]
-  },
-  {
-    "id": "jinan",
-    "name": "제남",
-    "region": "산동",
-    "faction": "neutral",
-    "kind": "city",
-    "template": "city",
-    "mapX": 68,
-    "mapY": 42,
-    "desc": "산동 무림의 중심지. 표돌천과 대형 비무대로 북방 호걸들이 몰려든다.",
-    "travelPoint": {"x": 0, "z": 282.8},
-    "npcs": [
-      {
-        "name": "제남 포두",
-        "role": "martial",
-        "line": "산동 호걸이라도 법은 지켜야 하오."
-      },
-      {
-        "name": "호걸객잔 주인",
-        "role": "commoner",
-        "line": "큰 사발에 술 한 잔 받으시오!"
-      },
-      {
-        "name": "초연루지기",
-        "role": "commoner",
-        "line": "대명호와 표돌천을 내려다보는 제남의 명루요."
       }
     ]
   }
@@ -1057,76 +953,6 @@ export const WORLD_ROUTES: WorldRoute[] = [
     "from": "kunlun",
     "to": "kongtong",
     "hours": 84
-  },
-  {
-    "from": "yangzhou",
-    "to": "suzhou",
-    "hours": 18
-  },
-  {
-    "from": "yangzhou",
-    "to": "nanjing",
-    "hours": 18
-  },
-  {
-    "from": "yangzhou",
-    "to": "kaifeng",
-    "hours": 18
-  },
-  {
-    "from": "nanjing",
-    "to": "suzhou",
-    "hours": 18
-  },
-  {
-    "from": "nanjing",
-    "to": "hangzhou",
-    "hours": 18
-  },
-  {
-    "from": "nanjing",
-    "to": "wuhan",
-    "hours": 18
-  },
-  {
-    "from": "wuhan",
-    "to": "surochae",
-    "hours": 18
-  },
-  {
-    "from": "wuhan",
-    "to": "wudang",
-    "hours": 18
-  },
-  {
-    "from": "wuhan",
-    "to": "chongqing",
-    "hours": 18
-  },
-  {
-    "from": "chongqing",
-    "to": "chengdu",
-    "hours": 18
-  },
-  {
-    "from": "chongqing",
-    "to": "emei",
-    "hours": 18
-  },
-  {
-    "from": "jinan",
-    "to": "kaifeng",
-    "hours": 18
-  },
-  {
-    "from": "jinan",
-    "to": "nokrim",
-    "hours": 18
-  },
-  {
-    "from": "jinan",
-    "to": "yangzhou",
-    "hours": 18
   }
 ];
 

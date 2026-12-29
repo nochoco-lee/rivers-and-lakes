@@ -1,11 +1,12 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612290950";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612290950";
-import { windMat } from "./wind.js?v=202612290950";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612290950";
-import { addCollider } from "./physics.js?v=202612290950";
-import { Part } from "./geom.js?v=202612290950";
+import { M, S } from "./state.js?v=202612290952";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612290952";
+import { windMat } from "./wind.js?v=202612290952";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612290952";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612290952";
+import { addCollider } from "./physics.js?v=202612290952";
+import { Part } from "./geom.js?v=202612290952";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -47,17 +48,13 @@ export function styleForNpc(name = "", role = "") {
 const SKIN_TONES = [0xe4b28a, 0xd8a27a, 0xecc09a, 0xc99268];
 const HAIR_TONES = [0x2a2118, 0x1c1610, 0x3a2c1e, 0x4a4038];
 // 원거리 LOD: 뼈대·재질·동작은 그대로 두고 메시의 지오메트리만 가벼운 것으로 바꿔 끼운다
-const meshKey = (o) => o.name || (o.parent ? o.parent.name + "#" + o.parent.children.indexOf(o) : "");
 function setupPersonLod(person, root) {
+  const merged = mergePerson(root);
   AssetManager.load("character_far").then((template) => {
     if (!template) return;
     const far = new Map();
     template.traverse((o) => { if (o.isMesh) far.set(meshKey(o), o.geometry); });
-    const pairs = [];
-    root.traverse((o) => {
-      if (o.isMesh && far.has(meshKey(o))) pairs.push({ mesh: o, near: o.geometry, far: far.get(meshKey(o)), shadow: o.castShadow });
-    });
-    person.lodPairs = pairs;
+    person.lodPairs = farPairs(merged, far);
     person.lodFar = false;
   });
 }
@@ -178,7 +175,6 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
         if (n && !def.show.includes(name) && n.parent) n.parent.remove(n); // 안 쓰는 변형 제거
       }
       const faceName = faceFor(style, hash);
-      if (seedKey !== "player") setupPersonLod(person, root);
       for (const name of FACE_NODES) {
         const n = root.getObjectByName(name);
         if (n && name !== faceName && n.parent) n.parent.remove(n);
@@ -207,6 +203,7 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
       if (assetLegR) person.legR = assetLegR;
       for (const [key, name] of [["foreL", "fore_l"], ["foreR", "fore_r"], ["shinL", "shin_l"], ["shinR", "shin_r"]])
         person[key] = root.getObjectByName(name) || null; // 팔꿈치·무릎
+      if (seedKey !== "player") setupPersonLod(person, root);
       const staff = root.getObjectByName("prop_staff");
       person.staffHeld = !!(staff && staff.visible);
       const torso = root.getObjectByName("torso");

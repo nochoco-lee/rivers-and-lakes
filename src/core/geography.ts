@@ -19,7 +19,7 @@ export const GEOGRAPHY: {
 } = {
   "schemaVersion": 1,
   "note": "공개 지리 지식 기반 수작업 단순화 데이터. 구글지도 등 상용 지도 데이터 직접 사용 아님. 좌표는 실제 위경도 대략값, 거리는 게임적으로 축소한다. 강 폭(widthMeters)·항행 가능 여부·나루터(ports)는 2026-12-27 강 확장+배 운항(spec-review 18번)에서 추가. 2026-12-27 거점 간격 개편: 도시가 커져 거점 경계가 겹치던 문제를 세계 스케일 90→360m/도(4배)로 풀고, 객잔 마을·흑도·청성·소림 좌표를 게임적으로 조금 벌렸다. 여정 게임 시간은 m당 소모를 1/4로 줄여 유지한다. 2026-12-27 마교 접경 거점: 본산(84.0,38.5)과 곤륜(92.0,36.5) 사이에 혈운관 접경 전초(87.2,37.9, 마교 분타)와 황사진 접경 시장(90.0,37.0, 중립 교역·정보 거점)을 추가해 여정을 세 구간으로 나눴다. 중심 간격 742~1,172m로 도착 반경(62m)이 겹치지 않는다.",
-  "worldScaleMetersPerDegree": 1008,
+  "worldScaleMetersPerDegree": 504,
   "origin": {
     "lon": 105,
     "lat": 33
@@ -168,37 +168,7 @@ export const GEOGRAPHY: {
       "name": "북해빙궁",
       "lon": 120.0,
       "lat": 47.0
-    },
-    {
-      "id": "yangzhou",
-      "name": "양주",
-      "lon": 119.41,
-      "lat": 32.75
-    },
-    {
-      "id": "nanjing",
-      "name": "남경",
-      "lon": 118.79,
-      "lat": 32.06
-    },
-    {
-      "id": "wuhan",
-      "name": "무한",
-      "lon": 114.3,
-      "lat": 30.59
-    },
-    {
-      "id": "chongqing",
-      "name": "중경",
-      "lon": 106.55,
-      "lat": 29.56
-    },
-    {
-      "id": "jinan",
-      "name": "제남",
-      "lon": 117.12,
-      "lat": 36.65
-    },
+    }
   ],
   "mountainRanges": [
     {
@@ -587,8 +557,8 @@ export const GEOGRAPHY: {
       "danger": 0.25,
       "points": [
         [
-          119.45,
-          31.985
+          118,
+          32
         ],
         [
           119.5,
@@ -674,12 +644,8 @@ export const GEOGRAPHY: {
           33.0
         ],
         [
-          119.41,
-          32.75
-        ],
-        [
-          119.45,
-          31.985
+          118.8,
+          32.1
         ]
       ]
     }
@@ -934,43 +900,11 @@ export const GEOGRAPHY: {
       "riverId": "canal",
       "lon": 120.15,
       "lat": 30.27
-    },
-    {
-      "id": "yangzhou",
-      "hubId": "yangzhou",
-      "name": "양주 대운하 나루터",
-      "riverId": "grand_canal",
-      "lon": 119.41,
-      "lat": 32.75
-    },
-    {
-      "id": "nanjing",
-      "hubId": "nanjing",
-      "name": "남경 진회하 나루터",
-      "riverId": "janggang",
-      "lon": 118.79,
-      "lat": 32.06
-    },
-    {
-      "id": "wuhan",
-      "hubId": "wuhan",
-      "name": "무한 한구 나루터",
-      "riverId": "janggang",
-      "lon": 114.3,
-      "lat": 30.59
-    },
-    {
-      "id": "chongqing",
-      "hubId": "chongqing",
-      "name": "중경 조천문 나루터",
-      "riverId": "janggang",
-      "lon": 106.55,
-      "lat": 29.56
     }
   ]
 };
 
-export const WORLD_SCALE = GEOGRAPHY.worldScaleMetersPerDegree; // 축약 월드: 1도 = 1008m (2026-12-29 거점 2.8배 확대에 비례, 기존 360→504m)
+export const WORLD_SCALE = GEOGRAPHY.worldScaleMetersPerDegree; // 축약 월드: 1도 = 504m (2026-12-28 건물·거점 1.4배 확대에 비례, 기존 360m)
 export const GEO_ORIGIN = GEOGRAPHY.origin;
 
 /** 위경도 → 축약 월드 좌표(m). 동쪽 +x, 북쪽 -z (전방 -Z 규약과 지도 방위 일치). */
@@ -1114,27 +1048,54 @@ export function nearestHubs(x: number, z: number, count = 3):
 export const WALK_SPEED = 5.5;        // 도보 m/s (프로토타입 MOVE_SPEED와 동일)
 export const HORSE_SPEED = 14.3;      // 기마 m/s (도보 2.6배)
 export const HORSE_RENT_COST = 20;    // 역참 말 대여료(냥)
-/** 거점·건물 스케일 (2026-12-28 1.4배 → 2026-12-29 2.8배 확대: 세계 스케일 1008m/도와 비례).
- *  레이아웃 좌표(data/hub-layouts.json hubScale)·세계 스케일(1008m/도)과 함께
+/** 거점·건물 스케일 (2026-12-28: 실내 활동 공간 확보를 위해 1.4배 확대).
+ *  레이아웃 좌표(data/hub-layouts.json hubScale)·세계 스케일(504m/도)과 함께
  *  움직인다. 구 세이브 거점 로컬 좌표 환산 기준(save.ts hubScale). */
-export const HUB_SCALE = 2.8;
-export const HUB_ARRIVAL_RADIUS = 84; // 이 거리 안에 닿으면 거점 씬 로드 (30 x HUB_SCALE)
-export const HUB_PREVIEW_RADIUS = 532; // 이 거리부터 거점 실루엣을 야외 월드에 렌더링 (190 x HUB_SCALE)
-export const HUB_PREVIEW_DROP_RADIUS = 595; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스: 532+63)
+export const HUB_SCALE = 1.4;
+export const HUB_ARRIVAL_RADIUS = 42; // 이 거리 안에 닿으면 거점 씬 로드 (30 x HUB_SCALE)
+export const HUB_PREVIEW_RADIUS = 266; // 이 거리부터 거점 실루엣을 야외 월드에 렌더링 (190 x HUB_SCALE)
+export const HUB_PREVIEW_DROP_RADIUS = 329; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스)
 /**
  * 큰 거점의 도착 반경 (2026-12-27 항주 10배 확장, 낙양·개봉 220m급 추가).
  * bounds가 220m급 이상인 도시는 중심 30m 도착으로는 성벽 밖에서 걸어 들어올 수 없어
  * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
  */
-export const HUB_RADIUS_OVERRIDES: Record<string, number> = { hangzhou: 414, luoyang: 330, kaifeng: 330, xian: 330, suzhou: 330, chengdu: 330, shaolin: 246, wudang: 246, huashan: 246, emei: 246, kunlun: 246, kongtong: 246, qingcheng: 246, diancang: 246, magyo_hq: 246, magyo_outpost: 174, border_market: 174, gaebang: 212, nokrim: 212, heukdo: 212, surochae: 212, nanman: 212, bukhae: 212, yangzhou: 353, nanjing: 380, wuhan: 353, chongqing: 353, jinan: 367 };
+export const HUB_RADIUS_OVERRIDES: Record<string, number> = {
+  hangzhou: 207, luoyang: 165, kaifeng: 165, xian: 165, suzhou: 165, chengdu: 165,
+  // 문파 거점 확장 (2026-12-27, spec-review 19번): 산 아래 마을+산길+산문+
+  // 외곽+핵심 구역 128x166m. 마을 외곽에서 전환해 산문으로 걸어 오른다.
+  shaolin: 123, wudang: 123, huashan: 123, emei: 123, kunlun: 123,
+  kongtong: 123, qingcheng: 123, diancang: 123,
+  // 마교 본산 확장 (2026-12-27, A8): 문파 거점과 같은 128x166m.
+  // 이웃 혈운관까지 약 1,172m라 도착 반경이 겹치지 않는다.
+  magyo_hq: 123,
+  // 마교 접경 거점 (2026-12-27): 레이아웃 104x84m, 외곽에서 전환한다.
+  // 이웃 거점 중심 간격 742m 이상이라 도착 반경이 겹치지 않는다.
+  magyo_outpost: 87, border_market: 87, gaebang: 106,
+  // 녹림 산채 확장 (트랙 A): 개방과 같은 112x132m. 가장 가까운 개봉까지
+  // 약 1,014m라 도착 반경(개봉 118+녹림 76)이 겹치지 않는다.
+  nokrim: 106,
+  // 흑도 뒷골목 확장 (트랙 A): 녹림과 같은 112x132m. 가장 가까운 개봉까지
+  // 약 307m라 도착 반경(개봉 118+흑도 76)이 겹치지 않는다.
+  heukdo: 106,
+  // 수로채 나루터 확장 (트랙 A): 녹림과 같은 112x132m. 가장 가까운
+  // 흑도까지 약 1,447m라 도착 반경(흑도 76+수로채 76)이 겹치지 않는다.
+  surochae: 106,
+  // 남만 레이아웃 확장 (트랙 A): 흑도·수로채와 같은 156.8x184.8m.
+  // 가장 가까운 점창까지 약 1,600m라 도착 반경이 겹치지 않는다.
+  nanman: 106,
+  // 북해빙궁 레이아웃 확장 (트랙 A): 남만과 같은 156.8x184.8m.
+  // 가장 가까운 녹림까지 약 2,900m라 도착 반경이 겹치지 않는다.
+  bukhae: 106,
+};
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
 }
 export function hubPreviewRadius(id: string): number {
-  return Math.max(HUB_PREVIEW_RADIUS, hubArrivalRadius(id) + 266);
+  return Math.max(HUB_PREVIEW_RADIUS, hubArrivalRadius(id) + 133);
 }
 export function hubPreviewDropRadius(id: string): number {
-  return hubPreviewRadius(id) + 126;
+  return hubPreviewRadius(id) + 63;
 }
 /** 거점 프리뷰 실루엣을 보여줄 거리인가. 도착 시 갑자기 나타나지 않게 미리 렌더링한다. */
 export function hubPreviewVisible(dist: number, id = ""): boolean {
@@ -1145,7 +1106,7 @@ export function compassHubMarkersVisible(inWilderness: boolean): boolean {
   return inWilderness;
 }
 /** 축약 월드 1m 이동 시 소모 게임 분. 거리/속도에 연동 (항주→서안 도보 약 7일, 기마 약 3일).
- *  세계 스케일이 커질 때마다(90→360→504→1008m/도) m당 소모를 같은 비율로 줄여
+ *  세계 스케일이 커질 때마다(90→360→504m/도) m당 소모를 같은 비율로 줄여
  *  여정 게임 시간은 그대로 두고 실제 이동 거리만 늘렸다. */
 export const GAME_MIN_PER_METER = { walk: 2.5 / HUB_SCALE, horse: 1 / HUB_SCALE } as const;
 export function travelGameMinutes(distanceMeters: number, mounted: boolean): number {
