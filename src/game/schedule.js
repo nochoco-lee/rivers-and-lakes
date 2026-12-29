@@ -3,12 +3,12 @@
 // 여기서는 레이아웃 데이터(구역·길)로 활동별 앵커 좌표를 산출하고,
 // 거점 로드 시 현재 시간대 위치에 NPC를 배치한다. 이후 이동은 sim.js가
 // 앵커를 향해 실제로 걸어가는 방식으로 처리한다 (사라지지 않는다).
-import { S } from "./state.js?v=202612292200";
-import { clockOf, inferNpcJob } from "./rules.js?v=202612292200";
-import { groundHeight } from "./physics.js?v=202612292200";
-import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612292200";
-import { guestSeatFor } from "./indoor.js?v=202612292200";
-import { safeNpcSpot } from "./wall-clearance.js?v=202612292200";
+import { S } from "./state.js?v=202612292300";
+import { clockOf, inferNpcJob } from "./rules.js?v=202612292300";
+import { groundHeight } from "./physics.js?v=202612292300";
+import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612292300";
+import { guestSeatFor } from "./indoor.js?v=202612292300";
+import { safeNpcSpot } from "./wall-clearance.js?v=202612292300";
 
 // ---------- 코어 미러 (src/core/schedule.ts와 같은 규칙) ----------
 export const SCHEDULE_SEGMENTS = {
@@ -344,6 +344,9 @@ export function assignSchedules(npcs, layout) {
   const zoneKindOf = {};
   for (const z of layout?.zones || []) zoneKindOf[z.id] = z.kind;
   for (const npc of npcs) {
+    // 거점 생활키트 NPC(약초승·차 장인·바둑 노인·좌판 주인·행상·순례객)는 하루 종일 마당을 지킨다.
+    // 일정 앵커를 붙이면 낮에 다른 구역으로 끌려가므로, 일정 없이 제자리에서 wanderRadius 만큼만 배회한다.
+    if (npc.courtyardRole) { npc.schedule = null; continue; }
     const info = {
       id: npc.id, name: npc.name,
       job: npc.job || inferNpcJob(npc.name, npc.role), role: npc.role,
