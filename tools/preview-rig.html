@@ -132,12 +132,16 @@ async function main() {
   const base = new URL("../assets/models/", import.meta.url);
   const clipsUrl = new URL("shared_anims.gltf", base).href;
   const abbotUrl = new URL("hero_abbot_skinned.gltf", base).href;
-  const charUrl = new URL("character_skinned.gltf", base).href;
+  // ?model=hero: 오른쪽에 일반 캐릭터 대신 주인공 히어로 모델을 세운다
+  const HERO = new URLSearchParams(location.search).get("model") === "hero";
+  const charUrl = new URL(HERO ? "hero_player_skinned.gltf" : "character_skinned.gltf", base).href;
+  const heroMats = HERO ? (await import("../src/game/hero-materials.js")).makeMaterials(renderer).materials : null;
+  if (HERO) document.getElementById("tagB").innerHTML = "주인공 (Skinned)<small>hero_player_skinned.gltf</small>";
 
   const clipsBundle = await RIG.loadSharedClips(clipsUrl);
   const [abbotModel, charModel] = await Promise.all([
     RIG.loadSkinnedModel(abbotUrl, { materialFor: (name) => RIG.heroAbbotMaterials()[name] || null }),
-    RIG.loadSkinnedModel(charUrl),
+    RIG.loadSkinnedModel(charUrl, HERO ? { materialFor: (name) => heroMats[name] || null } : {}),
   ]);
   const abbot = RIG.createRig(abbotModel, clipsBundle, { poseOffsets: RIG.ABBOT_POSE_OFFSETS });
   const char = RIG.createRig(charModel, clipsBundle);
@@ -152,7 +156,8 @@ async function main() {
     if (o && n !== styleDef.face) o.visible = false;
   }
   const sat = charModel.group.getObjectByName("hat_satgat"); if (sat) sat.visible = false;
-  RIG.tintCharacter(char, CHAR_TINT);
+  if (HERO) for (const m of charModel.meshes) m.visible = !["blink", "satgat"].includes(m.userData.slot);
+  else RIG.tintCharacter(char, CHAR_TINT);
 
   // 화면 왼쪽 = 방장 스님, 오른쪽 = 일반 캐릭터 (카메라가 어느 방위로 돌아도 나란히 서게: 카메라의 화면-오른쪽 축에 배치)
   const rightAxis = new THREE.Vector3(Math.cos(azim), 0, -Math.sin(azim));

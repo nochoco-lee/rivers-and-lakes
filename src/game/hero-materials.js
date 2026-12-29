@@ -1,12 +1,12 @@
 // hero-materials.js — 주인공 재질: 직물·가죽·머리결·얼굴 텍스처, 작은 환경맵, 가장자리 빛.
-import { clamp } from "./geom.js?v=202612291430";
-import { canvasTexture, normalTexture, random } from "./hero-mesh.js?v=202612291430";
-import { faceTextures } from "./hero-face.js?v=202612291430";
+import { clamp } from "./geom.js?v=202612293200";
+import { canvasTexture, normalTexture, random } from "./hero-mesh.js?v=202612293200";
+import { faceTextures } from "./hero-face.js?v=202612293200";
 
 /** 재질별 기본색(sRGB)·거칠기·금속성. glTF 빌더와 런타임이 함께 쓴다 */
 export const PALETTE = {
-  skin: [0xc58c69, 0.6, 0], hand: [0xbd8460, 0.62, 0], eye: [0xf0ebe6, 0.16, 0], lash: [0x170e09, 0.7, 0], hair: [0x3a2b23, 0.42, 0],
-  robe: [0x2f5f93, 0.84, 0], robeDark: [0x1c2f52, 0.84, 0], inner: [0xeae5d9, 0.9, 0], sash: [0xa3302c, 0.66, 0], trousers: [0x2b2e3a, 0.84, 0],
+  skin: [0xc58c69, 0.6, 0], hand: [0xc39272, 0.62, 0], eye: [0xf0ebe6, 0.16, 0], lash: [0x170e09, 0.7, 0], hair: [0x3a2b23, 0.42, 0],
+  robe: [0x31629a, 0.84, 0], robeDark: [0x1c2f52, 0.84, 0], inner: [0xeae5d9, 0.9, 0], sash: [0xa3302c, 0.66, 0], trousers: [0x2b2e3a, 0.84, 0],
   trim: [0x3c4a6a, 0.5, 0.28], leather: [0x5a3b28, 0.55, 0], leatherDark: [0x2a1e18, 0.5, 0], gold: [0xd5ab4e, 0.28, 0.92],
   steel: [0xd2dae4, 0.2, 0.95], lacquer: [0x17161c, 0.22, 0.25], jade: [0x4fbf90, 0.18, 0], wood: [0x7a4f2c, 0.6, 0], bamboo: [0xc9a86a, 0.75, 0],
 };
@@ -95,7 +95,8 @@ export function makeMaterials(renderer) {
   const std = (color, o = {}) => {
     const { envAmount = 0.35, rimAmount = 1, gain = SHADE_RANGE, ...rest } = o;
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide, ...rest });
-    m.color.setHex(color).convertSRGBToLinear();
+    m.color.setHex(color);
+    if (THREE.ColorManagement?.legacyMode !== false) m.color.convertSRGBToLinear(); // 색 관리가 켜져 있으면 setHex가 이미 선형으로 바꾼다
     if (gain) m.color.multiplyScalar(gain);
     if (env) { m.envMap = env; m.envMapIntensity = envAmount; }
     m.onBeforeCompile = (shader) => { // 윤곽을 살리는 가장자리 빛
@@ -132,6 +133,9 @@ export function makeMaterials(renderer) {
     wood: std(0x7a4f2c, { map: leather, roughness: 0.6 }),
     bamboo: std(0xc9a86a, { map: strands, roughness: 0.75 }),
   };
+  // 게임 조명에서는 그늘이 짙어 주인공이 묻히므로, 금속이 아닌 재질은 제 색으로 살짝 밝힌다
+  for (const m of all) if (m.metalness < 0.5 && m !== skin) { m.emissive.copy(m.color); m.emissiveMap = m.map; m.emissiveIntensity = 0.08; }
+  skin.emissiveIntensity = 0.1;
   for (const m of all) { m.userData.glow = m.emissive.clone(); m.userData.glowAmount = m.emissiveIntensity; }
   return { materials, all, rim };
 }

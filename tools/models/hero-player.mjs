@@ -145,7 +145,7 @@ function skirtPoint(a, t, pad = 0) {
 }
 const skirtWeights = (front) => (p) => {
   const t = clamp((SKIRT_TOP - p[1]) / (SKIRT_TOP - HEM), 0, 1);
-  const leg = smooth(0.04, 0.72, t) * (front ? 0.82 : 0.6) + smooth(0, 0.5, t) * (front ? 0.06 : 0.14);
+  const leg = smooth(0.02, 0.45, t) * (front ? 0.93 : 0.8); // 허벅지를 바짝 따라가야 앉거나 탈 때 뚫고 나오지 않는다
   const left = smooth(-0.07, 0.07, p[0]), knee = smooth(0.56, 0.42, p[1]) * 0.3;
   return [["Hips", 1 - leg], ["LeftUpLeg", leg * left * (1 - knee)], ["LeftLeg", leg * left * knee],
     ["RightUpLeg", leg * (1 - left) * (1 - knee)], ["RightLeg", leg * (1 - left) * knee]];
@@ -250,8 +250,8 @@ function buildLeg(b, s) {
   const w = (p) => { const u = smooth(0.565, 0.455, p[1]), h = smooth(0.9, 0.98, p[1]); return [["Hips", h], [leg, (1 - h) * (1 - u)], [shin, u]]; };
   const path = spline([[s * 0.085, 0.985, 0], [s * 0.092, 0.82, 0.004], [s * 0.094, 0.66, 0.004], [s * 0.094, 0.51, 0.006],
     [s * 0.094, 0.43, 0], [s * 0.094, 0.36, 0]], 6);
-  b.tube("trousers", path, (t, i) => sample([[0.36, 0.052], [0.41, 0.076], [0.47, 0.067], [0.52, 0.06], [0.66, 0.068], [0.85, 0.078],
-    [0.985, 0.07]], path[i][1])[0], {
+  b.tube("trousers", path, (t, i) => sample([[0.36, 0.052], [0.41, 0.076], [0.47, 0.067], [0.52, 0.058], [0.66, 0.06], [0.85, 0.067],
+    [0.985, 0.064]], path[i][1])[0], {
     seg: 22, w, up: [1, 0, 0], wave: (a, t) => 1 + 0.05 * Math.sin(a * 4 + t * 30) * smooth(0.55, 0.85, t),
   });
   const sw = (p) => {

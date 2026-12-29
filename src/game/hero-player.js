@@ -1,12 +1,12 @@
 // hero-player.js — 주인공 히어로 모델 런타임.
 // 몸은 tools/models/hero-player.mjs 가 만든 Mixamo 24본 스킨 모델(hero_player_skinned.gltf),
 // 무기는 손·칼집에 붙였다 떼는 강체 소품. characters.js 의 걷기·공격·탑승·가부좌 동작을 24본에 옮겨 입힌다.
-import { clamp } from "./geom.js?v=202612291430";
-import { loadSkinnedModel } from "./rig.js?v=202612291430";
-import { makeMaterials } from "./hero-materials.js?v=202612291430";
-import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612291430";
+import { clamp } from "./geom.js?v=202612293200";
+import { loadSkinnedModel } from "./rig.js?v=202612293200";
+import { makeMaterials } from "./hero-materials.js?v=202612293200";
+import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612293200";
 
-export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612291430", import.meta.url).href;
+export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612293200", import.meta.url).href;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------- 흔들리는 장식: 보조 본 [이름, 부모(24본 이름 또는 보조 본), 바인드 위치] ----------
@@ -94,7 +94,7 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   const gripAt = new THREE.Vector3(-0.28, 0.842, 0.012).sub(restAt("RightHand"));
   const hip = new THREE.Group(), back = new THREE.Group(); // 칼집은 왼쪽 허리, 봉은 등
   hip.position.set(0.176, 1.055, 0.03).sub(restAt("Hips"));
-  hip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.14, -0.62, -0.72).normalize());
+  hip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.12, -0.74, -0.66).normalize());
   back.position.set(0, 1.25, -0.215).sub(restAt("Spine2"));
   back.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-0.5, 0.75, 0).normalize());
   B.Hips.add(hip); B.Spine2.add(back);
@@ -147,14 +147,15 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   const proxies = Object.fromEntries(PROXIES.map((n) => [n, new THREE.Object3D()]));
   for (const child of person.group.children) if (!child.isSprite) child.visible = false; // 예비 몸 숨김
   model.group.name = "hero_player";
+  model.group.userData.keepWithAsset = true; // 늦게 온 일반 인물 에셋이 숨기지 않게
   person.group.add(model.group);
   person.group.scale.set(1, 1, 1);
   Object.assign(person, proxies, { head: B.Head, body: B.Spine2, skirtF: null, skirtB: null, skirt: null, hat, sword: null, staffHeld: false, idle: null });
 
   // [보조 본, 달릴 때 뒤로 날리는 정도, 최대각, 바람, 옆 흔들림, 밀어내는 다리]
   const springs = [
-    ["tail0", 0.075, 0.55, 0.02, 0.03], ["tail1", 0.07, 0.5, 0.035, 0.05], ["tail2", 0.05, 0.4, 0.05, 0.07],
-    ["tail3", 0.045, 0.35, 0.07, 0.09], ["rib0", 0.16, 1.1, 0.09, 0.12], ["rib1", 0.08, 0.6, 0.16, 0.18],
+    ["tail0", 0.05, 0.38, 0.02, 0.03], ["tail1", 0.05, 0.36, 0.035, 0.05], ["tail2", 0.05, 0.4, 0.05, 0.07],
+    ["tail3", 0.035, 0.28, 0.07, 0.09], ["rib0", 0.07, 0.5, 0.08, 0.12], ["rib1", 0.035, 0.25, 0.12, 0.16],
     ["sashL0", -0.05, 0.3, 0.025, 0.04, "legL"], ["sashL1", -0.02, 0.2, 0.04, 0.05],
     ["sashR0", -0.045, 0.3, 0.03, 0.04, "legR"], ["sashR1", -0.025, 0.2, 0.045, 0.05],
     ["jade", -0.05, 0.4, 0.03, 0.08, "legL"],
@@ -192,7 +193,7 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
         if (changed) {
           if (hurt) { m.emissive.setRGB(0.32, 0.03, 0.02); m.emissiveIntensity = 1; }
           else { m.emissive.copy(m.userData.glow); m.emissiveIntensity = m.userData.glowAmount; }
-        } else if (!hurt && m.emissiveMap) m.emissiveIntensity = m.userData.glowAmount * light;
+        } else if (!hurt) m.emissiveIntensity = m.userData.glowAmount * light;
       }
     },
   };

@@ -1,7 +1,7 @@
 // roof.js — 곡선 기와 우진각 지붕 (순수 지오메트리).
 // 오목한 지붕면 + 들린 처마 귀 + 수키와 골 + 내림마루·용마루·치미.
 // 에셋(객잔·전각·패방)과 런타임(열린 건물 지붕)이 함께 쓴다.
-import { add, mix, mul, norm, sub, cross } from "./geom.js?v=202612293100";
+import { add, mix, mul, norm, sub, cross } from "./geom.js?v=202612293200";
 
 // tile: 지붕 색을 입힐 파트(정점색은 명암만), wood: 처마 밑·서까래 파트(실색)
 export function curvedRoof(tile, wood, o) {

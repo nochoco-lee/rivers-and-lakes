@@ -1,13 +1,14 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612293100";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612293100";
-import { windMat } from "./wind.js?v=202612293100";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612293100";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612293100";
-import { addCollider } from "./physics.js?v=202612293100";
-import { Part } from "./geom.js?v=202612293100";
-import { createHeroAbbot } from "./hero-abbot.js?v=202612293100";
+import { M, S } from "./state.js?v=202612293200";
+import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612293200";
+import { loadHeroPlayer } from "./hero-player.js?v=202612293200";
+import { windMat } from "./wind.js?v=202612293200";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612293200";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612293200";
+import { addCollider } from "./physics.js?v=202612293200";
+import { Part } from "./geom.js?v=202612293200";
+import { createHeroAbbot } from "./hero-abbot.js?v=202612293200";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -168,10 +169,11 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
   const person = { group: g, armL, armR, legL, legR, body, skirt, head, style,
     anim: { phase: Math.random() * 6.28, speed: 0, prevX: null, prevZ: null, blend: 0 } };
   // 캐릭터 에셋이 로드되면 폴백 몸을 숨기고 교체. 스타일 노드만 켠다.
-  AssetManager.place("character", g, {
+  const placeAsset = () => AssetManager.place("character", g, {
     tint: { robe: bodyColor, trim: trimColor, belt: 0x3a2a1c, legs: 0x716b74,
       hair: hairTone, skin: skinTone },
     onLoad(root) {
+      if (person.playerHero) { root.removeFromParent(); return; } // 히어로 모델이 먼저 붙었다
       for (const name of STYLE_NODES) {
         const n = root.getObjectByName(name);
         if (n && !def.show.includes(name) && n.parent) n.parent.remove(n); // 안 쓰는 변형 제거
@@ -224,6 +226,10 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
       if (typeof playerMesh !== "undefined" && person === playerMesh) updateSatgat();
     },
   });
+  placeAsset();
+  // 주인공은 전용 히어로 모델로 바꾼다. 받는 동안이나 실패했을 때는 위의 일반 인물로 그린다
+  if (seedKey === "player" && renderer) loadHeroPlayer(person, { renderer }).then(() => updateSatgat())
+    .catch((e) => console.warn("주인공 히어로 모델을 불러오지 못해 기본 모델을 씁니다:", e.message));
   return person;
 }
 // 플레이어 (검 + 삿갓)
