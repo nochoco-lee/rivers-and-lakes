@@ -5,7 +5,7 @@
 // 사용법: node tools/models/hero-abbot.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { rgb, add, sub, mul, dot, cross, norm, mix, clamp, sample, spline, rotate } from "../../src/game/geom.js";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "models", "hero_abbot.gltf");
@@ -1752,8 +1752,12 @@ function exportGltf(rootNode) {
   return { text, stats, nodes };
 }
 
-const rootNode = buildAll();
-const { text, stats, nodes } = exportGltf(rootNode);
-console.log(`hero_abbot.gltf: ${(text.length / 1024).toFixed(1)} KB, nodes=${nodes.length}, meshes=${stats.meshes}, tris=${stats.totalTris}, verts=${stats.totalVerts}`);
-console.log("tris by material:", Object.fromEntries(Object.entries(stats.tris).map(([k, v]) => [k, Math.round(v)])));
-console.log("node names:", nodes.map((n) => n.name).join(", "));
+// 라이브 에셋 생성기로 직접 실행할 때만 파일을 쓴다 (build-rig-pilot.mjs 는 buildAll() 만 가져다 쓴다)
+export { buildAll, MAT_DEFS };
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const rootNode = buildAll();
+  const { text, stats, nodes } = exportGltf(rootNode);
+  console.log(`hero_abbot.gltf: ${(text.length / 1024).toFixed(1)} KB, nodes=${nodes.length}, meshes=${stats.meshes}, tris=${stats.totalTris}, verts=${stats.totalVerts}`);
+  console.log("tris by material:", Object.fromEntries(Object.entries(stats.tris).map(([k, v]) => [k, Math.round(v)])));
+  console.log("node names:", nodes.map((n) => n.name).join(", "));
+}
