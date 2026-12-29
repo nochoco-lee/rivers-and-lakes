@@ -581,7 +581,7 @@ export function loadHeroAbbotTemplate() {
   _templatePromise = (async () => {
     try {
       const manifestUrl = new URL("assets/manifest.json", document.baseURI);
-      const res = await fetch(manifestUrl);
+      const res = await fetch(manifestUrl, { cache: "no-cache" }); // 에셋 버전 변경을 즉시 반영
       if (!res.ok) throw new Error("manifest " + res.status);
       const manifest = await res.json();
       const entry = manifest.assets && manifest.assets.hero_abbot;
