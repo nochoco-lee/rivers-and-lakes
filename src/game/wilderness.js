@@ -1,31 +1,32 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612291130";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612291130";
-import { M, S, checkTitleChange } from "./state.js?v=202612291130";
-import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612291130";
-import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js?v=202612291130";
-import { mountainPeak } from "./landforms.js?v=202612291130";
-import { windMat } from "./wind.js?v=202612291130";
-import { texturedMat } from "./textures.js?v=202612291130";
-import { addCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain } from "./physics.js?v=202612291130";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612291130";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612291130";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612291130";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612291130";
-import { toast, updateHud } from "./ui.js?v=202612291130";
-import { addLedger } from "./systems.js?v=202612291130";
-import { showMenu } from "./actions.js?v=202612291130";
-import { spawnLootDrops } from "./loot.js?v=202612291130";
-import { spawnQuestEntities } from "./quests.js?v=202612291130";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612291130";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612291130";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612291130";
-import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612291130";
-import { clearAnimals } from "./wildlife.js?v=202612291130";
-import { clearStaticContactShadows } from "./contact-shadow.js?v=202612291130";
-import { clearBuildingAO } from "./building-ao.js?v=202612291130";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291130";
+import { clampStanding } from "./rules.js?v=202612291155";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612291155";
+import { M, S, checkTitleChange } from "./state.js?v=202612291155";
+import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612291155";
+import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js?v=202612291155";
+import { mountainPeak } from "./landforms.js?v=202612291155";
+import { mountainPeakFootprint, peakClearOfRoutes } from "./landform-shape.js?v=202612291155";
+import { windMat } from "./wind.js?v=202612291155";
+import { texturedMat } from "./textures.js?v=202612291155";
+import { addCollider, addCircleCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js?v=202612291155";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612291155";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612291155";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612291155";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612291155";
+import { toast, updateHud } from "./ui.js?v=202612291155";
+import { addLedger } from "./systems.js?v=202612291155";
+import { showMenu } from "./actions.js?v=202612291155";
+import { spawnLootDrops } from "./loot.js?v=202612291155";
+import { spawnQuestEntities } from "./quests.js?v=202612291155";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612291155";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612291155";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612291155";
+import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612291155";
+import { clearAnimals } from "./wildlife.js?v=202612291155";
+import { clearStaticContactShadows } from "./contact-shadow.js?v=202612291155";
+import { clearBuildingAO } from "./building-ao.js?v=202612291155";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291155";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -44,6 +45,17 @@ export const TERRAIN_NAME = { plain: "평야", mountain: "산길", water: "수�
 export const CHUNK = 36, CHUNK_RADIUS = 2; // 36m 타일, 플레이어 주변 5x5만 렌더링
 export let wildChunks = new Map(); // "cx,cz" -> {group, colliders:[...]}
 export let hubPreviews = new Map(); // 거점 id -> {group} 야외에서 미리 보이는 거점 실루엣
+// 야외 관도(월드 길) 중심선 구간 — 산봉우리 충돌체가 길·다리를 막지 않는지 검사용 (지연 계산)
+let _wildRoadSegs = null;
+function wildRoadSegs() {
+  if (_wildRoadSegs) return _wildRoadSegs;
+  _wildRoadSegs = [];
+  for (const rt of WORLD_ROUTES) {
+    const a = hubWorldPos(rt.from), b = hubWorldPos(rt.to);
+    if (a && b) _wildRoadSegs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z });
+  }
+  return _wildRoadSegs;
+}
 export function hashRand(cx, cz, salt) { // 결정적 절차 생성 (같은 청크는 같은 풍경)
   let seed = (cx * 374761393 + cz * 668265263 + salt * 2246822519) >>> 0;
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -345,11 +357,20 @@ export function buildWildChunk(cx, cz, ctx = null) {
         Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
     if (info.terrain === "mountain" && r < 0.3) {
       const s2 = 4 + rand() * 6;
-      group.add(mountainPeak({
-        x, z, baseY: gy, size: s2, color: 0x84848e, snow: true,
-        seed: x * 31 + z * 17, ridges: 2, skirtColor: 0x6f9a52,
-      }));
-      addCollider(x, z, s2 * 0.9, s2 * 0.9, s2 * 1.6);
+      // 산 발자국(본봉+곁봉+산록) 전체를 덮는 원형 충돌체. 반경이 모자라면 산 속을
+      // 반쯤 걸어 들어갈 수 있었다 [#867]. 관도·다리 중심선을 막는 봉우리는 세우지 않는다.
+      const footprint = mountainPeakFootprint(s2, { ridges: 2, skirt: true });
+      const wxP = x + originX, wzP = z + originZ;
+      let blocksRoad = false;
+      const segs = wildRoadSegs();
+      if (segs.length && !peakClearOfRoutes(wxP, wzP, footprint, segs)) blocksRoad = true;
+      if (!blocksRoad) {
+        group.add(mountainPeak({
+          x, z, baseY: gy, size: s2, color: 0x84848e, snow: true,
+          seed: x * 31 + z * 17, ridges: 2, skirtColor: 0x6f9a52,
+        }));
+        addCircleCollider(x, z, footprint, gy + s2 * 1.76);
+      }
     } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, gy, true);
     else if (info.terrain === "jungle" && r < 0.8) tree(x, z, gy, pal.leaf);
     else if (info.terrain === "desert" && r < 0.5) rockAt(x, z, gy, 0.8 + rand(), 0xc8a878);
@@ -465,13 +486,8 @@ export function updateWildChunks() { // 플레이어 주변 청크만 로드, �
     unregisterRoadsideInnChunk(ccx, ccz); // 객잔 부지·상주 NPC도 시야 밖에서 정리
   }
   updateRoadsideInns(); // 가까워진 객잔에 주인·점소이를 세운다
-  // 충돌/플랫폼은 살아 있는 청크 것만
-  colliders.length = 0; platforms.length = 0; waterZones.length = 0;
-  for (const ch of wildChunks.values()) {
-    colliders.push(...ch.colliders);
-    if (ch.platforms) platforms.push(...ch.platforms);
-    if (ch.waterZones) waterZones.push(...ch.waterZones);
-  }
+  // 충돌/플랫폼은 살아 있는 청크 것만 (교체 시 공간 인덱스·근처 캐시도 버린다)
+  replaceTerrainFromChunks(wildChunks.values());
   collectOccluders();
 }
 

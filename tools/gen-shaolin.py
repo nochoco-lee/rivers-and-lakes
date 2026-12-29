@@ -14,6 +14,8 @@ import json
 import math
 import sys
 
+from doorway_clear import clear_doorway_props, blocking_props
+
 PATH = "data/hub-layouts.json"
 
 WALL = 0xc8b292
@@ -708,6 +710,12 @@ shaolin = {
 }
 
 # =====================================================================
+# 6.9 문 앞 통행로 장애물 정리 (2026-12-29 [#867]) — 향로·장독·깃발·약초 등을 옆/앞으로
+# =====================================================================
+clear_doorway_props(props, elements, roads, shaolin["bounds"], npcs,
+                    spawn=shaolin.get("spawnPoints"), travel=shaolin.get("travelPoint"),
+                    exits=shaolin.get("exits"), label="shaolin")
+
 # 7. 검증 — 겹침·문 막힘·NPC 안전·열린 건물별 NPC 커버리지·기존 id 보존
 # =====================================================================
 B = shaolin["bounds"]
@@ -804,6 +812,10 @@ for pb in prop_boxes:
             rr = (r["x"] - r["w"] / 2, r["x"] + r["w"] / 2, r["z"] - r["d"] / 2, r["z"] + r["d"] / 2)
             if overlap(pb[:4], rr, 0.05):
                 problems.append(f"소품이 길 위: {pb[4]} {cxz[0]:.1f},{cxz[1]:.1f}")
+
+# 7.3b 문 앞 통행로 (로컬 |dx| < 1.9, 문턱 0 ~ 3.0m) — 향로·장독·깃발·약초 등 소품 금지
+for _p, _h in blocking_props(props, elements, corridor=True, half=1.9, fwd0=0.0, fwd1=3.0):
+    problems.append(f"소품이 문 앞 통행로를 막음: {_p['kind']} {_p['x']},{_p['z']} / {_h.get('sign', '?')}")
 
 # 7.4 담장·구조물이 건물·길·문을 막지 않는지
 for sb in struct:

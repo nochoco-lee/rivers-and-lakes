@@ -16,6 +16,8 @@ import math
 import random
 import sys
 
+from doorway_clear import clear_doorway_props, blocking_props
+
 PATH = "data/hub-layouts.json"
 
 # ---------- 색 ----------
@@ -503,6 +505,9 @@ class Sect:
                 if el["kind"] == "canal":
                     if overlap(pb, (el["x"] - el["w"] / 2, el["x"] + el["w"] / 2, el["z"] - el["d"] / 2, el["z"] + el["d"] / 2), 0.0) and p["kind"] != "boat":
                         P.append(f"소품이 운하 위: {p['kind']} {p['x']},{p['z']}")
+        # 문 앞 통행로 소품 금지 (2026-12-29 [#867]): |dx| < 1.9, 문턱 0 ~ 3.0m
+        for _p, _h in blocking_props(self.props, self.elements, corridor=True, half=1.9, fwd0=0.0, fwd1=3.0):
+            P.append(f"소품이 문 앞 통행로를 막음: {_p['kind']} {_p['x']},{_p['z']} / {_h.get('sign', '?')}")
         # 구조물 vs 건물/길/문 앞
         for sb in struct:
             if sb[4] in ("문", "상자", "노점", "탁자"):
@@ -2326,6 +2331,9 @@ def main():
         if only and sid not in only:
             continue
         s = fn(data["layouts"][idx[sid]])
+        # 문 앞 통행로 장애물 정리 — 향로·장독·깃발·약초 등을 옆/앞으로 (2026-12-29 [#867])
+        clear_doorway_props(s.props, s.elements, s.roads, s.bounds, s.npcs,
+                            spawn=s.spawn, travel=s.travel, exits=s.exits, label=sid)
         probs = s.validate()
         st = s.stats()
         print(f"[{sid}] halls={st['halls']} named={st['named']} closed={st['closed']} "

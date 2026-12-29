@@ -1,12 +1,12 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612291130";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612291130";
-import { windMat } from "./wind.js?v=202612291130";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612291130";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612291130";
-import { addCollider } from "./physics.js?v=202612291130";
-import { Part } from "./geom.js?v=202612291130";
+import { M, S } from "./state.js?v=202612291155";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612291155";
+import { windMat } from "./wind.js?v=202612291155";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612291155";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612291155";
+import { addCollider } from "./physics.js?v=202612291155";
+import { Part } from "./geom.js?v=202612291155";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).

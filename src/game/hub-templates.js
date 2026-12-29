@@ -1,22 +1,23 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612291130";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612291130";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612291130";
-import { mountainPeak } from "./landforms.js?v=202612291130";
-import { windMat } from "./wind.js?v=202612291130";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612291130";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612291130";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612291130";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612291130";
-import { inferNpcJob } from "./rules.js?v=202612291130";
-import { assignSchedules } from "./schedule.js?v=202612291130";
-import { Part } from "./geom.js?v=202612291130";
-import { curvedRoof } from "./roof.js?v=202612291130";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291130";
-import { addBuildingAO } from "./building-ao.js?v=202612291130";
-import { buildInterior } from "./hub-interiors.js?v=202612291130";
-import { doorZoneOf } from "./wall-clearance.js?v=202612291130";
+import { M, S } from "./state.js?v=202612291155";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612291155";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612291155";
+import { mountainPeak } from "./landforms.js?v=202612291155";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612291155";
+import { windMat } from "./wind.js?v=202612291155";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612291155";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612291155";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612291155";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612291155";
+import { inferNpcJob } from "./rules.js?v=202612291155";
+import { assignSchedules } from "./schedule.js?v=202612291155";
+import { Part } from "./geom.js?v=202612291155";
+import { curvedRoof } from "./roof.js?v=202612291155";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291155";
+import { addBuildingAO } from "./building-ao.js?v=202612291155";
+import { buildInterior } from "./hub-interiors.js?v=202612291155";
+import { doorZoneOf } from "./wall-clearance.js?v=202612291155";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -279,8 +280,9 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   tagNewOccluderMeshes(g, shellBefore, "shell"); // 벽·문·창문·기둥만
   const propsBefore = occluderSnapshot(g);
   // 문 앞 계단 + 등롱 (열려 있음을 멀리서도 알 수 있게)
+  // 안쪽 계단 윗면은 실내 마루(0.24m)와 맞춘다 (예전 0.30m는 마루보다 6cm 높았다)
   box(doorW + 1.1, 0.16, 0.95, 0x9a8a76, 0, 0.08, d / 2 + 0.55, M.chunkGroup, "stone");
-  box(doorW + 0.7, 0.16, 0.6, 0xb8a888, 0, 0.22, d / 2 + 0.38, M.chunkGroup, "stone");
+  box(doorW + 0.7, 0.16, 0.6, 0xb8a888, 0, 0.16, d / 2 + 0.38, M.chunkGroup, "stone");
   for (const side of [-1, 1]) { // 문 앞 난간
     box(0.09, 0.09, 1.0, DARK, side * (doorW / 2 + 0.62), 0.72, d / 2 + 0.55);
     cyl(0.05, 0.05, 0.72, accent, side * (doorW / 2 + 0.62), 0.36, d / 2 + 0.95);
@@ -329,7 +331,29 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   const roofRect = { minX: x - (swap ? d : w) / 2, maxX: x + (swap ? d : w) / 2,
     minZ: z - (swap ? w : d) / 2, maxZ: z + (swap ? w : d) / 2, wallTopY: baseY + h };
   addRoofPlatforms(x, z, w, d, baseY, h, swap, roofRect);
-  addPlatform(x, z, swap ? d - 0.1 : w - 0.1, swap ? w - 0.1 : d - 0.1, baseY + 0.24); // 실내 마루
+  addPlatform(x, z, swap ? d - 0.1 : w - 0.1, swap ? w - 0.1 : d - 0.1, baseY + 0.24, { step: true }); // 실내 마루 (걷기 단차: 경사 판정 제외)
+  // 문 앞 2단 계단을 걷기 경사로로 잇는다 [#867]: 0 → 0.16m(바깥 계단 0.345m) → 0.24m(마루 0.73m).
+  // 계단 시각 메시 윗면(0.16 / 0.24m)과 높이가 같고, 90도 단위로 회전한 전각도 문 방향을 따라간다.
+  // 이게 없으면 큰 전각의 넓은 실내 마루(면적>=300)가 경사 판정에서 0.24m 절벽으로 막혀
+  // 점프해야만 문에 들어갈 수 있었다.
+  {
+    const rampW = doorW + 1.1;
+    const addDoorRamp = (distA, distB, hA, hB) => {
+      const ax = x + sin * distA, az = z + cos * distA;
+      const bx = x + sin * distB, bz = z + cos * distB;
+      if (Math.abs(sin) === 1) { // 문이 ±x 방향
+        addRamp(Math.min(ax, bx), Math.max(ax, bx), z - rampW / 2, z + rampW / 2, "x",
+          ax < bx ? hA : hB, ax < bx ? hB : hA, "path");
+      } else { // 문이 ±z 방향
+        addRamp(x - rampW / 2, x + rampW / 2, Math.min(az, bz), Math.max(az, bz), "z",
+          az < bz ? hA : hB, az < bz ? hB : hA, "path");
+      }
+    };
+    // 바깥 계단 경사로는 테라스 윗면(전각 baseY와 최대 0.07m 차이) 아래에서 시작해
+    // 문턱 앞 지형과의 이음매에서 경사가 0.7(걷기 한도)을 넘지 않게 한다.
+    addDoorRamp(d / 2 + 1.4, d / 2 + 0.68, baseY - 0.12, baseY + 0.16);
+    addDoorRamp(d / 2 + 0.68, d / 2 - 0.05, baseY + 0.16, baseY + 0.24);
+  }
   // ----- 내부 가구 (건물 크기 비례, 시설별; hub-interiors.js) -----
   const furnitureBefore = occluderSnapshot(g);
   buildInterior({ w, d, h, facility, signText, WOODC, DARK, accent, colLocal, open: true });
@@ -590,12 +614,20 @@ export function buildMountainSect(loc, opts = {}) {
   gateAt(0, 20.5, 0, loc.name.split(" ").pop(), opts.gateColor);
   signpostAt(loc.travelPoint.x + 2.5, loc.travelPoint.z, 0);
   // 산세: 양옆 봉우리·바위·소나무 (공용 landforms 산 생성기)
+  const peakObstacles = [
+    { kind: "hall", x: 0, z: -25, w: 12, d: 6.5 },
+    { kind: "hall", x: -11, z: -20.5, w: 7, d: 5.5 },
+    { kind: "hall", x: 11, z: -20.5, w: 7, d: 5.5 },
+  ];
+  const peakTerraces = MOUNTAIN_LEVELS.map(([cz, d]) => [-17, 17, cz - d / 2, cz + d / 2]);
   for (const [x, z, s] of [[-26, -22, 9], [26, -18, 11], [-27, -2, 7], [27, 6, 8], [-25, 16, 6], [26, 21, 5]]) {
     M.chunkGroup.add(mountainPeak({
       x, z, baseY: 0, size: s, color: rockC,
       snow: !!opts.snow, seed: x * 31 + z * 17, ridges: 2,
       skirtColor: opts.groundColor || 0x6f9a52,
     }));
+    const radius = hubPeakColliderRadius({ x, z, scale: s }, peakObstacles, [], peakTerraces);
+    if (radius > 0.5) addCircleCollider(x, z, radius, s * 1.76);
   }
   const treeFn = opts.snow ? (x, z, y) => pineAt(x, z, y, true) : (x, z, y) => tree(x, z, y, leafC);
   treeFn(-14.5, -19, 9.14); treeFn(14.5, -19, 9.14); treeFn(-13, -6.5, 6.14);

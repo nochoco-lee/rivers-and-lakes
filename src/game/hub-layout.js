@@ -1,23 +1,24 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612291130";
-import { M, S } from "./state.js?v=202612291130";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612291130";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612291130";
-import { mountainPeak } from "./landforms.js?v=202612291130";
-import { AssetManager } from "./assets.js?v=202612291130";
-import { addCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612291130";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612291130";
-import { buildInnVillage } from "./hub.js?v=202612291130";
-import { assignSchedules } from "./schedule.js?v=202612291130";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612291130";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612291130";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612291130";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291130";
-import { batchStaticGroups } from "./static-batch.js?v=202612291130";
-import { windMat } from "./wind.js?v=202612291130";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612291130";
-import { roadDetailPoints } from "./ground-detail.js?v=202612291130";
+import { hubLayoutOf } from "./data.js?v=202612291155";
+import { M, S } from "./state.js?v=202612291155";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612291155";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612291155";
+import { mountainPeak } from "./landforms.js?v=202612291155";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612291155";
+import { AssetManager } from "./assets.js?v=202612291155";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612291155";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612291155";
+import { buildInnVillage } from "./hub.js?v=202612291155";
+import { assignSchedules } from "./schedule.js?v=202612291155";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612291155";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612291155";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612291155";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291155";
+import { batchStaticGroups } from "./static-batch.js?v=202612291155";
+import { windMat } from "./wind.js?v=202612291155";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612291155";
+import { roadDetailPoints } from "./ground-detail.js?v=202612291155";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -49,7 +50,7 @@ export function roadSurfaceLayers(roads = []) {
   });
   return layers;
 }
-export function buildLayoutElement(el, loc) {
+export function buildLayoutElement(el, loc, layout = null) {
   const baseY = el.baseY || 0;
   switch (el.kind) {
     case "hall": {
@@ -361,6 +362,9 @@ export function buildLayoutElement(el, loc) {
         snow: !!el.snow, seed: el.x * 31 + el.z * 17, ridges: 2,
         skirtColor: el.skirtColor ?? null,
       }));
+      // 산 발자국을 덮는 원형 충돌체 [#867]. 건물·길·담장을 막지 않게 그 자리까지만 반경을 줄인다.
+      const radius = hubPeakColliderRadius(el, layout ? layout.elements : [el], layout ? (layout.roads || []) : []);
+      if (radius > 0.5) addCircleCollider(el.x, el.z, radius, baseY + s * 1.76);
       break;
     }
     case "signpost":
@@ -598,7 +602,7 @@ export function buildHubFromLayout(loc, layout) {
     }
   });
   scatterGroundDetail(layout);
-  for (const el of layout.elements) buildLayoutElement(el, loc);
+  for (const el of layout.elements) buildLayoutElement(el, loc, layout);
   for (const prop of layout.props || []) buildLayoutProp(prop);
   if (isCityDressLayout(layout)) buildCityDressing(layout, loc); // 도시 대로·빈 터 생활 장식 (2026-12-29 Phase 2)
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
