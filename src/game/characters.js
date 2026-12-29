@@ -1,29 +1,29 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612300830";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612300830";
-import { windMat } from "./wind.js?v=202612300830";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612300830";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612300830";
-import { addCollider } from "./physics.js?v=202612300830";
-import { Part } from "./geom.js?v=202612300830";
+import { M, S } from "./state.js?v=202612300900";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612300900";
+import { windMat } from "./wind.js?v=202612300900";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612300900";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612300900";
+import { addCollider } from "./physics.js?v=202612300900";
+import { Part } from "./geom.js?v=202612300900";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
 // NPC 직업·이름으로 스타일이 정해져 전원이 같은 사람으로 보이지 않는다.
 export const PERSON_STYLES = {
   martial:  { show: ["hair_sangtu", "sword_back"], trim: 0xd9b13d },
-  female:   { show: ["hair_bun", "jade"], trim: 0xd98ab8 },
-  elder:    { show: ["hair_sangtu", "beard", "prop_staff"], trim: 0x9a8a72 },
-  monk:     { show: ["hair_bald", "beads", "prop_staff"], trim: 0xc8a86a },
+  female:   { build: 0.91, show: ["hair_bun", "jade"], trim: 0xd98ab8 },
+  elder:    { build: 0.95, show: ["hair_sangtu", "beard", "prop_staff"], trim: 0x9a8a72 },
+  monk:     { build: 1.05, show: ["hair_bald", "beads", "prop_staff"], trim: 0xc8a86a },
   beggar:   { show: ["hair_long", "patches", "prop_bowl", "gourd"], trim: 0x8a7a5a },
   sapa:     { show: ["hat_hood", "prop_blade"], trim: 0x8a2a3a },
-  guard:    { show: ["helmet", "armor", "prop_blade"], trim: 0xc23a2a },
-  scholar:  { show: ["hat_gat", "book_box", "prop_fan", "jade"], trim: 0x4a6a8a },
+  guard:    { build: 1.08, show: ["helmet", "armor", "prop_blade"], trim: 0xc23a2a },
+  scholar:  { build: 0.95, show: ["hat_gat", "book_box", "prop_fan", "jade"], trim: 0x4a6a8a },
   merchant: { show: ["hat_cap", "basket", "jade"], trim: 0xc8a86a },
   commoner: { show: ["hair_sangtu"], trim: 0x8a6a48 },
-  worker:   { show: ["hat_cap", "mustache"], trim: 0x7a8a6a },
-  child:    { show: ["hair_sangtu"], trim: 0xe86a4a, scale: 0.72 },
+  worker:   { build: 1.06, show: ["hat_cap", "mustache"], trim: 0x7a8a6a },
+  child:    { head: 1.2, show: ["hair_sangtu"], trim: 0xe86a4a, scale: 0.72 },
   wanderer: { show: ["hair_long", "sword_back", "gourd"], trim: 0x5a8a7a },
 };
 const STYLE_NODES = ["hair_sangtu", "hair_bun", "hair_long", "hair_bald", "beard",
@@ -95,7 +95,8 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
   const g = new THREE.Group();
   g.userData.person = true; // 카메라 가림 제거 대상에서 제외
   const scale = (def.scale || 1) * (0.95 + (hash % 11) / 100); // 키 변주
-  g.scale.setScalar(scale);
+  const build = def.build || 1; // 어깨·몸통의 굵기
+  g.scale.set(scale * build, scale, scale * build);
   // ----- 폴백 몸 (에셋 로드 전/실패 시에도 스타일이 읽히게) -----
   const body = cyl(0.25, 0.42, 0.95, bodyColor, 0, 0.98, 0, g, 12);
   const skirt = cyl(0.42, 0.6, 0.56, bodyColor, 0, 0.36, 0, g, 12);
@@ -167,7 +168,7 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
     anim: { phase: Math.random() * 6.28, speed: 0, prevX: null, prevZ: null, blend: 0 } };
   // 캐릭터 에셋이 로드되면 폴백 몸을 숨기고 교체. 스타일 노드만 켠다.
   AssetManager.place("character", g, {
-    tint: { robe: bodyColor, trim: trimColor, belt: 0x3a2a1c, legs: 0x4a4a55,
+    tint: { robe: bodyColor, trim: trimColor, belt: 0x3a2a1c, legs: 0x716b74,
       hair: hairTone, skin: skinTone },
     onLoad(root) {
       for (const name of STYLE_NODES) {
@@ -180,7 +181,10 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
         if (n && name !== faceName && n.parent) n.parent.remove(n);
       }
       const headNode = root.getObjectByName("head"); // 머리 폭을 조금씩 달리한다
-      if (headNode && seedKey !== "player") headNode.scale.set(0.95 + ((hash >> 5) % 5) * 0.025, 1, 1);
+      if (headNode && seedKey !== "player") {
+        const size = def.head || 1;
+        headNode.scale.set((0.95 + ((hash >> 5) % 5) * 0.025) * size, size, size);
+      }
       if (seedKey === "player") { // 검을 뽑아 들었으니 등에는 빈 검집만
         const hilt = root.getObjectByName("sword_hilt");
         if (hilt) hilt.visible = false;
