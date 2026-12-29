@@ -22,6 +22,7 @@ import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=20261229310
 import { showMenu } from "./actions.js?v=202612293100";
 import { dropLootFromNpc } from "./loot.js?v=202612293100";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612293100";
+import { recoverGraceActive } from "./down-recovery.js?v=202612293100";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -1066,6 +1067,16 @@ export function boatMenuOptions(npc) {
 let crewFightT = 0;
 function updatePirateFight(dt) {
   const v = S.boatVoyage, pirate = v.pirate;
+  // 플레이어가 쓰러지면 수적은 갑판에서 물러나고 항해가 재개된다
+  // (down-recovery.js). 일어나자마자 다시 덤비는 반복을 끊는다.
+  if (recoverGraceActive(S.player)) {
+    pirate.state = "fleeing";
+    pirate.outcome = "player_downed";
+    pirate.hideoutRevealed = true;
+    revealHideout();
+    resumeSailing("🏃 수적들이 쓰러진 상대를 두고 강으로 뛰어들어 물러난다. 뱃사공이 항해를 재개한다.");
+    return;
+  }
   // 선원도 갑판에서 함께 싸운다 (가까운 수적을 노로 친다)
   crewFightT -= dt;
   if (crewFightT <= 0) {
@@ -1155,6 +1166,7 @@ export function updateBoatVoyage(dt) {
     // 수채 경비: 가까이 가면 덤빈다
     for (const n of S.npcs)
       if (n.hideoutGuard && n.active && !n.dead && !n.downed &&
+          !recoverGraceActive(S.player) &&
           n.pos.distanceTo(S.player.pos) < 14 && !(n.hostileT > 0))
         n.hostileT = 30;
     return null;

@@ -15,6 +15,7 @@ import { currentSectAccess } from "./sect-access.js?v=202612293100";
 import { insideRoadsideInn } from "./roadside-inn.js?v=202612293100";
 import { playSfx } from "./audio.js?v=202612293100";
 import { affiliation, gaebangRank } from "./sects.js?v=202612293100";
+import { recoverGraceActive } from "./down-recovery.js?v=202612293100";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [
@@ -768,7 +769,7 @@ export function updateCrime(dt) {
     if (h.hunterResolved && h.pos.distanceTo(p.pos) > 45) {
       h.active = false; h.mesh.group.visible = false;
     }
-  if (!bountyHunterDue(b, S.gameMin) || p.downed) return;
+  if (!bountyHunterDue(b, S.gameMin) || recoverGraceActive(p)) return; // 유예 중 새 추격자 없음
   if (activeHunters.length) { // 이미 와 있으면 일정만 미룬다
     b.hunterDueGameMin = S.gameMin + 120;
     return;
