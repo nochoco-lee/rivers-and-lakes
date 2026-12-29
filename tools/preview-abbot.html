@@ -117,21 +117,52 @@ const VIEWS = {
   handr:   { cam: [0.85, 1.34, 0.86],  tgt: [0.33, 1.23, 0.24], fov: 26 },
   feet:    { cam: [0.55, 0.50, 1.35],  tgt: [0, 0.20, 0.05], fov: 28 },
 };
-const V = VIEWS[viewName] || VIEWS.full;
-camera.fov = V.fov; camera.updateProjectionMatrix();
-camera.position.set(...V.cam);
-camera.lookAt(new THREE.Vector3(...V.tgt));
+// 한 화면에 여러 시점을 그리드로 렌더: ?views=full,face,quarter,back (없으면 view= 하나)
+const viewList = (q.get("views") || "").split(",").map((s) => s.trim()).filter(Boolean);
+const names = viewList.length ? viewList : [viewName];
+const cols = names.length <= 2 ? names.length : 2;
+const rowsN = Math.ceil(names.length / cols);
+const cams = names.map((nm) => {
+  const V = VIEWS[nm] || VIEWS.full;
+  const c = new THREE.PerspectiveCamera(V.fov, 1, 0.05, 60);
+  c.position.set(...V.cam);
+  c.lookAt(new THREE.Vector3(...V.tgt));
+  return c;
+});
+
+function renderAll() {
+  const W = canvas.clientWidth || innerWidth, H = canvas.clientHeight || innerHeight;
+  if (names.length === 1) {
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, W, H);
+    cams[0].aspect = W / H; cams[0].updateProjectionMatrix();
+    renderer.render(scene, cams[0]);
+    return;
+  }
+  renderer.setScissorTest(true);
+  const tw = Math.floor(W / cols), th = Math.floor(H / rowsN);
+  cams.forEach((c, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    const x = col * tw, y = H - (row + 1) * th;
+    renderer.setViewport(x, y, tw, th);
+    renderer.setScissor(x, y, tw, th);
+    c.aspect = tw / th; c.updateProjectionMatrix();
+    renderer.render(scene, c);
+  });
+  renderer.setScissorTest(false);
+}
 
 // 애니메이션 미세 동작을 조금 진행시켜 자연스러운 프레임으로
-const t0 = performance.now();
+let last = performance.now();
 function frame() {
-  const dt = Math.min(0.05, (performance.now() - t0) / 1000);
-  hero.heroAnimate(0.016, {});
-  renderer.render(scene, camera);
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  hero.heroAnimate(dt, {});
+  renderAll();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-hint.textContent = `hero_abbot · ${Math.round(tris)} tris · view=${viewName} · light=${lightMode}`;
+hint.textContent = `hero_abbot · ${Math.round(tris)} tris · ${names.join("+")} · light=${lightMode}`;
 document.body.dataset.ready = "1";
 } catch (err) {
   document.getElementById("hint").textContent = "ERR " + (err && (err.stack || err.message || err));

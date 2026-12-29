@@ -48,27 +48,27 @@ function makeFaceCanvas() {
   const cv = canvasOf(S, S), ctx = cv.getContext("2d");
   const P = (x, yl) => { const [u, v] = faceUV(x, yl); return [u * S, (1 - v) * S]; };
   // 1) 살색 바탕 + 세로 명암
-  ctx.fillStyle = "#e3ac84"; ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = "#d79f77"; ctx.fillRect(0, 0, S, S);
   let g = ctx.createLinearGradient(0, 0, 0, S);
-  g.addColorStop(0.00, "#e9b68f");
-  g.addColorStop(0.34, "#edc09b");
-  g.addColorStop(0.60, "#e2ab84");
-  g.addColorStop(0.84, "#cf9872");
-  g.addColorStop(1.00, "#bd8763");
+  g.addColorStop(0.00, "#dfa980");
+  g.addColorStop(0.34, "#e3b189");
+  g.addColorStop(0.60, "#d69e76");
+  g.addColorStop(0.84, "#c28863");
+  g.addColorStop(1.00, "#ad7757");
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   // 옆·뒤통수는 살짝 가라앉은 살색 (얼굴이 주인공)
   g = ctx.createLinearGradient(0, 0, S, 0);
-  g.addColorStop(0.00, "rgba(140,98,74,0.40)");
-  g.addColorStop(0.24, "rgba(140,98,74,0.16)");
-  g.addColorStop(0.32, "rgba(140,98,74,0)");
-  g.addColorStop(0.68, "rgba(140,98,74,0)");
-  g.addColorStop(0.76, "rgba(140,98,74,0.16)");
-  g.addColorStop(1.00, "rgba(140,98,74,0.40)");
+  g.addColorStop(0.00, "rgba(112,76,56,0.46)");
+  g.addColorStop(0.24, "rgba(112,76,56,0.20)");
+  g.addColorStop(0.32, "rgba(112,76,56,0)");
+  g.addColorStop(0.68, "rgba(112,76,56,0)");
+  g.addColorStop(0.76, "rgba(112,76,56,0.20)");
+  g.addColorStop(1.00, "rgba(112,76,56,0.46)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   // 정수리 쪽 미세한 밝음
   g = ctx.createLinearGradient(0, 0, 0, S * 0.3);
-  g.addColorStop(0, "rgba(255,232,208,0.16)");
-  g.addColorStop(1, "rgba(255,232,208,0)");
+  g.addColorStop(0, "rgba(255,224,196,0.15)");
+  g.addColorStop(1, "rgba(255,224,196,0)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S * 0.3);
 
   const rnd = mulberry(20261229);
@@ -108,50 +108,50 @@ function makeFaceCanvas() {
   };
 
   // 이마·광대·콧등 하이라이트
-  soft(0, 0.074, 0.034, 0.020, "255,232,210", 0.26);
-  soft(0, 0.014, 0.0055, 0.024, "255,234,212", 0.28);
-  soft(0, -0.019, 0.010, 0.009, "255,222,198", 0.30);
-  soft(0, -0.019, 0.013, 0.011, "214,124,104", 0.16);
+  soft(0, 0.074, 0.034, 0.020, "255,224,198", 0.20);
+  soft(0, 0.014, 0.0055, 0.024, "255,226,200", 0.22);
+  soft(0, -0.019, 0.010, 0.009, "255,214,188", 0.24);
+  soft(0, -0.019, 0.013, 0.011, "206,112,92", 0.16);
 
   for (const s of [-1, 1]) {
-    soft(s * 0.050, -0.022, 0.024, 0.017, "224,126,106", 0.32);   // 볼 홍조
-    soft(s * 0.045, -0.010, 0.015, 0.010, "255,228,206", 0.20);   // 광대 하이라이트
-    soft(s * 0.0315, 0.016, 0.026, 0.0145, "132,86,66", 0.36);    // 안와 그늘
-    soft(s * 0.0315, 0.0315, 0.021, 0.0055, "116,72,54", 0.28);   // 윗눈꺼풀 주름
-    soft(s * 0.033, -0.003, 0.020, 0.005, "156,106,82", 0.24);    // 눈 밑
-    soft(s * 0.068, 0.042, 0.013, 0.022, "146,100,78", 0.22);     // 관자
-    soft(s * 0.0205, -0.0265, 0.0068, 0.008, "142,94,72", 0.32);  // 콧방울 옆
-    soft(s * 0.0090, -0.0315, 0.0046, 0.0030, "62,36,28", 0.58);  // 콧구멍
-    soft(s * 0.062, -0.006, 0.0055, 0.0045, "148,100,74", 0.30);  // 노인성 기미
-    soft(s * 0.042, 0.056, 0.0045, 0.0040, "148,100,74", 0.24);
+    soft(s * 0.050, -0.022, 0.024, 0.017, "214,116,96", 0.36);   // 볼 홍조
+    soft(s * 0.045, -0.010, 0.015, 0.010, "255,220,196", 0.16);   // 광대 하이라이트
+    soft(s * 0.0315, 0.016, 0.026, 0.0145, "116,72,54", 0.42);    // 안와 그늘
+    soft(s * 0.0315, 0.0315, 0.021, 0.0055, "104,62,46", 0.32);   // 윗눈꺼풀 주름
+    soft(s * 0.033, -0.003, 0.020, 0.005, "142,92,70", 0.28);    // 눈 밑
+    soft(s * 0.068, 0.042, 0.013, 0.022, "132,88,66", 0.24);     // 관자
+    soft(s * 0.0205, -0.0265, 0.0068, 0.008, "128,82,62", 0.36);  // 콧방울 옆
+    soft(s * 0.0090, -0.0315, 0.0046, 0.0030, "52,28,22", 0.62);  // 콧구멍
+    soft(s * 0.062, -0.006, 0.0055, 0.0045, "134,88,64", 0.34);  // 노인성 기미
+    soft(s * 0.042, 0.056, 0.0045, 0.0040, "134,88,64", 0.28);
     // 팔자 주름
     const nl = [];
     for (let i = 0; i <= 8; i++) { const t = i / 8; nl.push([s * (0.0195 + 0.0225 * t), -0.0305 - 0.043 * t]); }
-    stroke(nl, 2.2, "146,92,70", 0.42);
-    stroke(nl.map(([x, y]) => [x + s * 0.0035, y]), 3.0, "255,226,200", 0.20);
+    stroke(nl, 2.4, "124,74,54", 0.50);
+    stroke(nl.map(([x, y]) => [x + s * 0.0035, y]), 3.0, "255,220,194", 0.16);
     // 눈가 잔주름
-    stroke([[s * 0.054, 0.015], [s * 0.066, 0.023]], 1.5, "140,90,66", 0.36);
-    stroke([[s * 0.055, 0.012], [s * 0.070, 0.013]], 1.5, "140,90,66", 0.36);
-    stroke([[s * 0.054, 0.009], [s * 0.066, 0.002]], 1.5, "140,90,66", 0.32);
+    stroke([[s * 0.054, 0.015], [s * 0.066, 0.023]], 1.6, "118,72,50", 0.42);
+    stroke([[s * 0.055, 0.012], [s * 0.070, 0.013]], 1.6, "118,72,50", 0.42);
+    stroke([[s * 0.054, 0.009], [s * 0.066, 0.002]], 1.6, "118,72,50", 0.38);
     // 입꼬리 선
-    stroke([[s * 0.0278, -0.0565], [s * 0.0315, -0.064], [s * 0.0305, -0.073]], 1.8, "140,88,68", 0.34);
+    stroke([[s * 0.0278, -0.0565], [s * 0.0315, -0.064], [s * 0.0305, -0.073]], 1.8, "118,70,52", 0.40);
     // 미간 주름
-    stroke([[s * 0.0055, 0.036], [s * 0.0068, 0.046]], 1.8, "146,94,72", 0.30);
+    stroke([[s * 0.0055, 0.036], [s * 0.0068, 0.046]], 1.8, "122,76,56", 0.34);
   }
   // 이마 주름 2줄
   for (const yl0 of [0.080, 0.094]) {
     const pts = [];
     for (let i = 0; i <= 16; i++) { const x = mix(-0.046, 0.046, i / 16); pts.push([x, yl0 + 0.0016 * Math.sin(x * 95 + yl0 * 300)]); }
-    stroke(pts, 2.4, "160,108,84", 0.30);
-    stroke(pts.map(([x, y]) => [x, y - 0.0035]), 3.2, "255,228,204", 0.16);
+    stroke(pts, 2.6, "136,86,64", 0.38);
+    stroke(pts.map(([x, y]) => [x, y - 0.0035]), 3.2, "255,222,196", 0.12);
   }
   // 인중·아래입술·턱 그늘
-  soft(0, -0.041, 0.0034, 0.006, "146,96,74", 0.30);
-  soft(0, -0.0855, 0.016, 0.0045, "140,92,70", 0.30);
-  soft(0, -0.103, 0.004, 0.006, "140,92,70", 0.22);
-  soft(0, -0.127, 0.030, 0.016, "120,80,60", 0.30);
+  soft(0, -0.041, 0.0034, 0.006, "124,78,58", 0.34);
+  soft(0, -0.0855, 0.016, 0.0045, "118,74,54", 0.36);
+  soft(0, -0.103, 0.004, 0.006, "122,78,58", 0.26);
+  soft(0, -0.127, 0.030, 0.016, "96,62,46", 0.36);
   // 턱수염 자랄 자리 옅은 그림자
-  soft(0, -0.118, 0.040, 0.022, "150,108,88", 0.16);
+  soft(0, -0.118, 0.040, 0.022, "128,88,70", 0.22);
 
   // 입술 (미소 짓는 입선 + 위/아래 입술)
   const mouth = [], lipU = [], lipL = [];
@@ -173,23 +173,23 @@ function makeFaceCanvas() {
     ctx.restore();
   };
   // 위 입술
-  fillPoly([...lipU, ...mouth.slice().reverse()], "#a45c56", 1.4);
+  fillPoly([...lipU, ...mouth.slice().reverse()], "#96564f", 1.4);
   // 아래 입술
-  fillPoly([...mouth, ...lipL.slice().reverse()], "#b86c62", 1.4);
-  soft(0, -0.0725, 0.011, 0.0038, "236,172,152", 0.42);     // 아랫입술 윤기
-  soft(0, -0.0565, 0.008, 0.0022, "226,160,140", 0.30);     // 윗입술 립글로스
-  stroke(mouth, 2.2, "86,44,40", 0.78);                     // 입술 사이 선
-  stroke(lipU.map(([x, y]) => [x, y + 0.0008]), 1.4, "118,66,58", 0.45);
+  fillPoly([...mouth, ...lipL.slice().reverse()], "#a86059", 1.4);
+  soft(0, -0.0725, 0.011, 0.0038, "222,158,138", 0.30);     // 아랫입술 윤기
+  soft(0, -0.0565, 0.008, 0.0022, "206,142,124", 0.22);     // 윗입술 립글로스
+  stroke(mouth, 2.4, "74,38,34", 0.82);                     // 입술 사이 선
+  stroke(lipU.map(([x, y]) => [x, y + 0.0008]), 1.4, "110,60,52", 0.42);
 
   // 계패 6점 (정수리 앞쪽)
   for (const yl of [0.1005, 0.1120]) {
     for (const th of [-0.46, 0, 0.46]) {
       const px = (0.5 + th / TAU) * S, py = (1 - (yl - FACE_Y0) / (FACE_Y1 - FACE_Y0)) * S;
       let gr = ctx.createRadialGradient(px, py, 0, px, py, 11);
-      gr.addColorStop(0, "rgba(240,198,172,0.95)");
-      gr.addColorStop(0.55, "rgba(228,176,146,0.75)");
-      gr.addColorStop(0.8, "rgba(170,112,88,0.5)");
-      gr.addColorStop(1, "rgba(170,112,88,0)");
+      gr.addColorStop(0, "rgba(236,190,162,0.95)");
+      gr.addColorStop(0.55, "rgba(220,164,134,0.75)");
+      gr.addColorStop(0.8, "rgba(150,94,74,0.5)");
+      gr.addColorStop(1, "rgba(150,94,74,0)");
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(px, py, 11, 0, TAU); ctx.fill();
     }
   }
@@ -241,46 +241,42 @@ function makeSkinMottleCanvas() {
 }
 
 function makeWeaveCanvases() {
-  const S = 256, N = 16, T = S / N;
+  // 고운 리넨 평직: 실 28올, 저대비(원단 결이 부드럽게 잔물결처럼만)
+  const S = 256, N = 28, T = S / N;
   const col = canvasOf(S, S), cc = col.getContext("2d");
   const bump = canvasOf(S, S), bc = bump.getContext("2d");
-  cc.fillStyle = "#b9b3a8"; cc.fillRect(0, 0, S, S);
-  bc.fillStyle = "#404040"; bc.fillRect(0, 0, S, S);
+  cc.fillStyle = "#c9c4ba"; cc.fillRect(0, 0, S, S);
+  bc.fillStyle = "#6a6a6a"; bc.fillRect(0, 0, S, S);
   const rnd = mulberry(7);
-  const tone = Array.from({ length: N * 2 }, () => 0.86 + rnd() * 0.2);
+  const tone = Array.from({ length: N * 2 }, () => 0.94 + rnd() * 0.10);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = i * T, y = j * T;
     const horiz = (i + j) % 2 === 0;
     const k = tone[(horiz ? j : i) % tone.length];
-    // 실 한 가닥: 가운데가 밝고 가장자리가 어둡다
-    if (horiz) { // 씨실(가로)
+    const v = (a) => Math.round(clamp(a * k, 0, 255));
+    if (horiz) {
       let g = cc.createLinearGradient(x, y, x, y + T);
-      g.addColorStop(0.0, `rgb(${Math.round(150 * k)},${Math.round(144 * k)},${Math.round(132 * k)})`);
-      g.addColorStop(0.25, `rgb(${Math.round(238 * k)},${Math.round(232 * k)},${Math.round(220 * k)})`);
-      g.addColorStop(0.5, `rgb(${Math.round(252 * k)},${Math.round(247 * k)},${Math.round(236 * k)})`);
-      g.addColorStop(0.75, `rgb(${Math.round(232 * k)},${Math.round(226 * k)},${Math.round(214 * k)})`);
-      g.addColorStop(1.0, `rgb(${Math.round(140 * k)},${Math.round(134 * k)},${Math.round(122 * k)})`);
+      g.addColorStop(0.0, `rgb(${v(196)},${v(191)},${v(181)})`);
+      g.addColorStop(0.5, `rgb(${v(238)},${v(233)},${v(222)})`);
+      g.addColorStop(1.0, `rgb(${v(196)},${v(191)},${v(181)})`);
       cc.fillStyle = g; cc.fillRect(x, y, T, T);
       g = bc.createLinearGradient(x, y, x, y + T);
-      g.addColorStop(0, "#3a3a3a"); g.addColorStop(0.5, "#f2f2f2"); g.addColorStop(1, "#3a3a3a");
+      g.addColorStop(0, "#6e6e6e"); g.addColorStop(0.5, "#9a9a9a"); g.addColorStop(1, "#6e6e6e");
       bc.fillStyle = g; bc.fillRect(x, y, T, T);
-    } else { // 경사(세로)
+    } else {
       let g = cc.createLinearGradient(x, y, x + T, y);
-      g.addColorStop(0.0, `rgb(${Math.round(138 * k)},${Math.round(132 * k)},${Math.round(120 * k)})`);
-      g.addColorStop(0.25, `rgb(${Math.round(226 * k)},${Math.round(220 * k)},${Math.round(208 * k)})`);
-      g.addColorStop(0.5, `rgb(${Math.round(246 * k)},${Math.round(240 * k)},${Math.round(228 * k)})`);
-      g.addColorStop(0.75, `rgb(${Math.round(220 * k)},${Math.round(214 * k)},${Math.round(202 * k)})`);
-      g.addColorStop(1.0, `rgb(${Math.round(128 * k)},${Math.round(122 * k)},${Math.round(110 * k)})`);
+      g.addColorStop(0.0, `rgb(${v(188)},${v(183)},${v(173)})`);
+      g.addColorStop(0.5, `rgb(${v(232)},${v(227)},${v(216)})`);
+      g.addColorStop(1.0, `rgb(${v(188)},${v(183)},${v(173)})`);
       cc.fillStyle = g; cc.fillRect(x, y, T, T);
       g = bc.createLinearGradient(x, y, x + T, y);
-      g.addColorStop(0, "#3a3a3a"); g.addColorStop(0.5, "#e6e6e6"); g.addColorStop(1, "#3a3a3a");
+      g.addColorStop(0, "#6e6e6e"); g.addColorStop(0.5, "#929292"); g.addColorStop(1, "#6e6e6e");
       bc.fillStyle = g; bc.fillRect(x, y, T, T);
     }
   }
-  // 미세 잡결
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < 600; i++) {
     cc.fillStyle = rnd() > 0.5 ? "rgba(255,255,255,0.05)" : "rgba(40,35,28,0.05)";
-    cc.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1);
+    cc.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 2, 1);
   }
   return { col, bump };
 }
@@ -389,11 +385,11 @@ function makeTrimCanvas() {
 function makeHairCanvas() {
   const S = 128;
   const cv = canvasOf(S, S), ctx = cv.getContext("2d");
-  ctx.fillStyle = "#f1eee6"; ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = "#dcd5c6"; ctx.fillRect(0, 0, S, S);
   const rnd = mulberry(5);
-  for (let i = 0; i < 90; i++) {
-    const x = rnd() * S, w = 0.8 + rnd() * 1.8;
-    ctx.strokeStyle = rnd() > 0.5 ? `rgba(168,158,142,${0.16 + rnd() * 0.22})` : `rgba(255,255,255,${0.25 + rnd() * 0.3})`;
+  for (let i = 0; i < 110; i++) {
+    const x = rnd() * S, w = 0.8 + rnd() * 2.0;
+    ctx.strokeStyle = rnd() > 0.45 ? `rgba(120,110,94,${0.22 + rnd() * 0.30})` : `rgba(255,252,244,${0.25 + rnd() * 0.35})`;
     ctx.lineWidth = w;
     ctx.beginPath();
     const amp = 1 + rnd() * 2, ph = rnd() * 6;
@@ -440,21 +436,21 @@ function makeThreadCanvas() {
 function makeIrisCanvas() {
   const S = 128;
   const cv = canvasOf(S, S), ctx = cv.getContext("2d");
-  ctx.fillStyle = "#0c0705"; ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = "#0a0605"; ctx.fillRect(0, 0, S, S);
   const C = S / 2;
   let g = ctx.createRadialGradient(C, C, 0, C, C, S * 0.5);
-  g.addColorStop(0.00, "#050302");
-  g.addColorStop(0.30, "#070403");
-  g.addColorStop(0.34, "#7a4d28");
-  g.addColorStop(0.55, "#6b4222");
-  g.addColorStop(0.82, "#3e2614");
-  g.addColorStop(0.95, "#1a0e08");
-  g.addColorStop(1.00, "#0c0705");
+  g.addColorStop(0.00, "#040302");
+  g.addColorStop(0.32, "#050302");
+  g.addColorStop(0.36, "#3a2412");
+  g.addColorStop(0.58, "#2e1c0e");
+  g.addColorStop(0.84, "#1b0f08");
+  g.addColorStop(0.95, "#0d0705");
+  g.addColorStop(1.00, "#070403");
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C, C, S * 0.5, 0, TAU); ctx.fill();
   const rnd = mulberry(3);
   for (let i = 0; i < 70; i++) {
-    const a = rnd() * TAU, r0 = S * 0.17, r1 = S * (0.30 + rnd() * 0.17);
-    ctx.strokeStyle = rnd() > 0.5 ? `rgba(196,144,84,${0.18 + rnd() * 0.25})` : `rgba(30,16,8,${0.2 + rnd() * 0.3})`;
+    const a = rnd() * TAU, r0 = S * 0.18, r1 = S * (0.32 + rnd() * 0.15);
+    ctx.strokeStyle = rnd() > 0.5 ? `rgba(120,82,44,${0.16 + rnd() * 0.20})` : `rgba(14,8,4,${0.22 + rnd() * 0.3})`;
     ctx.lineWidth = 1 + rnd() * 1.6;
     ctx.beginPath(); ctx.moveTo(C + Math.cos(a) * r0, C + Math.sin(a) * r0); ctx.lineTo(C + Math.cos(a) * r1, C + Math.sin(a) * r1); ctx.stroke();
   }
@@ -493,14 +489,14 @@ function resources() {
   const mats = {
     face: std({ map: faceMap, roughnessMap: faceRough, roughness: 1.0, metalness: 0.0, vertexColors: true }),
     skin: std({ map: skinMap, roughness: 0.64, metalness: 0.0, vertexColors: true }),
-    eye_white: std({ color: 0xf0e6d8, roughness: 0.14, metalness: 0.0 }),
-    iris: std({ map: irisMap, roughness: 0.05, metalness: 0.0, emissive: 0x140a05, emissiveIntensity: 0.35 }),
+    eye_white: std({ color: 0xd9cbb8, roughness: 0.16, metalness: 0.0 }),
+    iris: std({ map: irisMap, roughness: 0.06, metalness: 0.0, emissive: 0x0a0503, emissiveIntensity: 0.3 }),
     glint: new THREE.MeshBasicMaterial({ color: 0xfffaf2, toneMapped: false }),
     lash: std({ color: 0x241610, roughness: 0.7, metalness: 0 }),
     hair_white: std({ map: hairMap, roughness: 0.58, metalness: 0.0, vertexColors: true }),
-    linen: std({ map: linenMap, bumpMap: linenBump, bumpScale: 0.018, roughness: 0.89, metalness: 0.0, vertexColors: true }),
-    silk: std({ map: silkMap, bumpMap: silkBump, bumpScale: 0.022, roughness: 0.44, metalness: 0.10, vertexColors: true }),
-    trim: std({ map: trimMap, bumpMap: trimBump, bumpScale: 0.022, roughness: 0.40, metalness: 0.55, vertexColors: true }),
+    linen: std({ map: linenMap, bumpMap: linenBump, bumpScale: 0.008, roughness: 0.89, metalness: 0.0, vertexColors: true }),
+    silk: std({ map: silkMap, bumpMap: silkBump, bumpScale: 0.016, roughness: 0.44, metalness: 0.10, vertexColors: true }),
+    trim: std({ map: trimMap, bumpMap: trimBump, bumpScale: 0.018, roughness: 0.40, metalness: 0.55, vertexColors: true }),
     gold: std({ color: 0xffffff, roughness: 0.30, metalness: 0.85, vertexColors: true }),
     bronze: std({ color: 0xffffff, roughness: 0.40, metalness: 0.82, vertexColors: true }),
     wood: std({ map: woodMap, roughness: 0.55, metalness: 0.0, vertexColors: true }),
