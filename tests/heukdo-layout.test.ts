@@ -24,24 +24,24 @@ test("흑도 뒷골목 레이아웃: 규모·기존 좌표 보존·도착 반경
   assert.ok(data.layouts.length >= 21, "레이아웃 거점 21곳 이상");
   const hub = hubLayoutById(data, "heukdo")!;
   assert.ok(hub, "흑도 뒷골목 레이아웃이 있어야 한다");
-  assert.deepEqual(hub.bounds, { minX: -156.8, maxX: 156.8, minZ: -184.8, maxZ: 184.8 });
-  // 역참은 홍등 골목으로 옮기고 월드맵과 동기화, 시작 자리는 새 스케일 2.8배 좌표로 유지
-  assert.deepEqual(hub.travelPoint, { x: 0, z: 173.6 });
+  assert.deepEqual(hub.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  // 역참은 홍등 골목으로 옮기고 월드맵과 동기화, 시작 자리는 기존 유지
+  assert.deepEqual(hub.travelPoint, { x: 0, z: 86.8 });
   const loc = worldmap.locations.find((l: any) => l.id === "heukdo");
   assert.deepEqual(loc.travelPoint, hub.travelPoint, "월드맵 역참 동기화");
-  assert.deepEqual(loc.startSpawn, { x: -50.4, z: 0 }, "사파 시작 자리 유지");
-  assert.deepEqual(hub.spawnPoints?.start, { x: -50.4, z: 0 },
+  assert.deepEqual(loc.startSpawn, { x: -25.2, z: 0 }, "사파 시작 자리 유지");
+  assert.deepEqual(hub.spawnPoints?.start, { x: -25.2, z: 0 },
     "legacy 출신 시작 자리 유지");
   const origin = sects.origins.find((o: any) => o.id === "origin_heukdo");
-  assert.deepEqual(origin.spawn, [-50.4, 0], "출신 데이터 시작 자리와 일치");
+  assert.deepEqual(origin.spawn, [-25.2, 0], "출신 데이터 시작 자리와 일치");
   // 마삼도 자리도 조직 마당(허락 손님) 안에 그대로 있다
   const master = SAPA_MASTER_TEACHERS.find((m) => m.hubId === "heukdo")!;
-  assert.deepEqual(master.spot, [-44.8, 0], "마삼도 자리 유지");
+  assert.deepEqual(master.spot, [-22.4, 0], "마삼도 자리 유지");
   assert.equal(zoneKindAccessTier(zoneAt(hub, master.spot[0],
     master.spot[1])?.kind), "guest", "마삼도는 조직 마당");
-  // 도착 반경: 313.6x369.6m 확대 거점이라 212, 이웃 어느 거점과도 겹치지 않는다
-  // (가장 가까운 개봉 858m > 개봉 330 + 흑도 212, 간격 316m)
-  assert.equal(hubArrivalRadius("heukdo"), 212);
+  // 도착 반경: 녹림과 같은 112x132m라 76, 이웃 어느 거점과도 겹치지 않는다
+  // (가장 가까운 개봉 약 307m > 개봉 118 + 흑도 76, 간격 80m 이상)
+  assert.equal(hubArrivalRadius("heukdo"), 106);
   const a = hubWorldPos("heukdo")!;
   for (const other of worldmap.locations) {
     if (other.id === "heukdo") continue;
@@ -109,11 +109,11 @@ test("흑도 뒷골목 출입: 공개 골목·어귀 허락·신용 분기·안�
   const hub = hubLayoutById(read("hub-layouts.json"), "heukdo")!;
   const tierAt = (x: number, z: number) =>
     zoneKindAccessTier(zoneAt(hub, x, z)?.kind);
-  assert.equal(tierAt(0, 148.4), "public", "홍등 골목 공개");
-  assert.equal(tierAt(0, 72.8), "public", "뒷골목 어귀 공개 (허락 창구)");
-  assert.equal(tierAt(0, 50.4), "public", "어귀 문턱은 공개 쪽");
-  assert.equal(tierAt(-50.4, 0), "guest", "조직 마당(시작 자리)은 허락 손님까지");
-  assert.equal(tierAt(0, -95.2), "core", "안쪽 골목은 소속원만");
+  assert.equal(tierAt(0, 74.2), "public", "홍등 골목 공개");
+  assert.equal(tierAt(0, 36.4), "public", "뒷골목 어귀 공개 (허락 창구)");
+  assert.equal(tierAt(0, 25.2), "public", "어귀 문턱은 공개 쪽");
+  assert.equal(tierAt(-25.2, 0), "guest", "조직 마당(시작 자리)은 허락 손님까지");
+  assert.equal(tierAt(0, -47.6), "core", "안쪽 골목은 소속원만");
 
   const base = { hubFaction: "sapa" as const, isMember: false,
     hasPermit: false, disguised: false, sectGrudge: 0 };
