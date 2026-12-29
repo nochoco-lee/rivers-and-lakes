@@ -17,6 +17,9 @@ export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "
 export const COURTYARD_DEFAULT = { w: 16, d: 14, pavingPad: 4 };
 
 // 문파·지역 팔레트: 소림 = 따뜻한 황토·주홍·회색 돌 / 강남 = 백벽·청기와·붉은 기둥
+// 2026-12-29 배치 4(낙양·개봉·소주): 도시별 팔레트 + 표지판 서예 아이콘 배경(iconBg)·석비 바탕(steleBg)·
+//   주석비 글씨(grandSteleText)·곁 석비 비문 6기(steleInk)·석비림 수목(treeKinds)·등롱빛(lampColor)을
+//   같은 스타일 정의에 담는다 (courtyard-kits.js 가 그대로 읽는다).
 export const COURTYARD_STYLES = {
   shaolin: {
     key: "shaolin", paving: 0xcbb994, pavingEdge: 0x9a8a76, stone: 0xcfc2a6, stoneDark: 0x9a8a70,
@@ -24,6 +27,10 @@ export const COURTYARD_STYLES = {
     wall: 0xe8dcc0, soil: 0x5a4030, water: 0x3f7f8c, leaf: 0x4f8a44, leaf2: 0x6fa84e,
     flowerA: 0xe07aa8, flowerB: 0xf2d05a, amber: 0xc98a2a,
     cloth: [0xb5372a, 0xd9b13d, 0x3e7a52, 0xe8dcc0],
+    iconBg: "#7d2f22", steleBg: "#cfc4a8", lampColor: 0xffb04a, plaqueShift: 1,
+    grandSteleText: "소림석비림",
+    steleInk: ["소림 천년의 길", "달마의 벽", "나한의 권", "선무일여", "마음의 등불", "숭산의 바람"],
+    treeKinds: ["pine", "bamboo"],
   },
   jiangnan: {
     key: "jiangnan", paving: 0xc9c2b4, pavingEdge: 0x9a9690, stone: 0xd8d2c2, stoneDark: 0x9a9690,
@@ -31,6 +38,46 @@ export const COURTYARD_STYLES = {
     wall: 0xece6d8, soil: 0x4f3a2c, water: 0x3f7f9c, leaf: 0x4a8a5a, leaf2: 0x6aa86a,
     flowerA: 0xe88ab0, flowerB: 0xf4e0a0, amber: 0xc98a2a,
     cloth: [0x2f6a78, 0xa03a2a, 0xd9b13d, 0xece6d8],
+    iconBg: "#22434c", steleBg: "#cfcac0", lampColor: 0xd94f3d, plaqueShift: 0,
+    grandSteleText: "서호기원사",
+    steleInk: ["서호의 기원", "맑은 물결", "한 송이 향", "평안한 날", "봄 매화", "기원의 글"],
+    treeKinds: ["plum", "willow"],
+  },
+  // 낙양: 중원 제왕지 — 황금빛 기와·따뜻한 주홍·모란 분홍
+  luoyang: {
+    key: "luoyang", paving: 0xd6c6a0, pavingEdge: 0xa58f66, stone: 0xded0ae, stoneDark: 0xa08c66,
+    wood: 0x7c4726, woodDark: 0x522e18, roof: 0xa64a2a, accent: 0xc23a2a, gold: 0xe3b94a,
+    wall: 0xf0e2c4, soil: 0x5a4030, water: 0x3f7f8c, leaf: 0x4f8a44, leaf2: 0x77aa4e,
+    flowerA: 0xe679a4, flowerB: 0xf6d86a, amber: 0xc98a2a,
+    cloth: [0xc23a2a, 0xe3b94a, 0x3e7a52, 0xf0e2c4],
+    iconBg: "#7c2f22", steleBg: "#d5c9a8", lampColor: 0xffb04a, plaqueShift: 1,
+    grandSteleText: "백마기원사",
+    steleInk: ["낙양 모란", "용문 석굴", "낙수 물결", "동도 옛길", "백마의 종", "모란의 향"],
+    treeKinds: ["peony", "pine"],
+  },
+  // 개봉: 북송 수도 변량 — 호박빛·쇠회색 기와·황토
+  kaifeng: {
+    key: "kaifeng", paving: 0xc9b693, pavingEdge: 0x93826a, stone: 0xd4c5a4, stoneDark: 0x8c7f65,
+    wood: 0x6f4a2b, woodDark: 0x472f1a, roof: 0x5c5a52, accent: 0xb5482a, gold: 0xd9a63a,
+    wall: 0xe8d8b8, soil: 0x56402e, water: 0x4a7d86, leaf: 0x4c8844, leaf2: 0x71a54c,
+    flowerA: 0xe58a9e, flowerB: 0xf2cc62, amber: 0xc48a2c,
+    cloth: [0xc98a2a, 0x8a3a2a, 0x5c5a52, 0xe8d8b8],
+    iconBg: "#5a4a2e", steleBg: "#c8bfa8", lampColor: 0xd9723a, plaqueShift: 1,
+    grandSteleText: "변량석비림",
+    steleInk: ["변량 옛도", "철탑 구름", "청명 물결", "대상국사", "포청천의 길", "황하의 바람"],
+    treeKinds: ["pine", "plum"],
+  },
+  // 소주: 강남 수향 — 백벽·쪽빛 기와·버들·매화
+  suzhou: {
+    key: "suzhou", paving: 0xcbc7bc, pavingEdge: 0x9a978f, stone: 0xdad6cb, stoneDark: 0x9a978f,
+    wood: 0x6c4630, woodDark: 0x4a2f1e, roof: 0x3f5a62, accent: 0x9a3a2e, gold: 0xd9b13d,
+    wall: 0xf3eee3, soil: 0x4f3a2c, water: 0x467f96, leaf: 0x4d8f60, leaf2: 0x74ad74,
+    flowerA: 0xe98cb4, flowerB: 0xf4e0a0, amber: 0xc98a2a,
+    cloth: [0x2f6a78, 0x9a3a2e, 0xd9b13d, 0xf3eee3],
+    iconBg: "#264a52", steleBg: "#d0ccc2", lampColor: 0xd94f3d, plaqueShift: 0,
+    grandSteleText: "한산기원사",
+    steleInk: ["고소의 종", "한산의 달", "태호 물결", "오월 옛길", "수향의 배", "평안의 글"],
+    treeKinds: ["plum", "willow"],
   },
 };
 
@@ -181,6 +228,30 @@ export const MARKET_STALLS = {
     { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
     { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "약초 좌판" },
   ],
+  luoyang: [
+    { lx: 4.9, lz: -4.4, side: "east", kind: "bun", name: "동도 만두" },
+    { lx: 4.9, lz: -1.0, side: "east", kind: "fruit", name: "모란 복숭아" },
+    { lx: 4.9, lz: 2.4, side: "east", kind: "tea", name: "낙수 차 좌판" },
+    { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "동도 비단" },
+    { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
+    { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "본초 약초" },
+  ],
+  kaifeng: [
+    { lx: 4.9, lz: -4.4, side: "east", kind: "bun", name: "변량 만두" },
+    { lx: 4.9, lz: -1.0, side: "east", kind: "fruit", name: "청명 과일" },
+    { lx: 4.9, lz: 2.4, side: "east", kind: "tea", name: "대송 차 좌판" },
+    { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "변수 비단" },
+    { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
+    { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "변하 약초" },
+  ],
+  suzhou: [
+    { lx: 4.9, lz: -4.4, side: "east", kind: "bun", name: "산당 만두" },
+    { lx: 4.9, lz: -1.0, side: "east", kind: "fruit", name: "태호 과일" },
+    { lx: 4.9, lz: 2.4, side: "east", kind: "tea", name: "수향 차 좌판" },
+    { lx: -4.9, lz: -4.4, side: "west", kind: "silk", name: "오월 비단" },
+    { lx: -4.9, lz: -1.0, side: "west", kind: "curio", name: "골동품·잔편" },
+    { lx: -4.9, lz: 2.4, side: "west", kind: "herb", name: "소주 약초" },
+  ],
 };
 export const MARKET_STALL_SIZE = { w: 1.8, d: 3.0, top: 2.55 };
 
@@ -205,8 +276,8 @@ function buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey) {
   addC(1.6, 6.3, 1.6, 0.5, 0.46, "bench");          // 평상
   addC(1.8, 4.6, 1.6, 0.5, 0.46, "bench");
   addC(-1.0, 6.5, 0.4, 0.35, 2.3, "sign");          // 마당 표지판
-  // 궤짝·단지 (노점 뒤 가장자리)
-  const crates = styleKey === "shaolin"
+  // 궤짝·단지 (노점 뒤 가장자리) — 노점이 4개(소림)면 4개, 6개면 8개
+  const crates = stalls.length <= 4
     ? [[6.9, -4.4, "crate"], [6.9, 0.8, "jar"], [-6.9, -4.4, "jar"], [-6.9, 0.9, "crate"]]
     : [[6.9, -5.6, "crate"], [6.9, -3.3, "jar"], [6.9, 0.2, "crate"], [6.9, 3.4, "jar"],
        [-6.9, -5.5, "jar"], [-6.9, -2.1, "crate"], [-6.9, 1.1, "jar"], [-6.9, 3.7, "crate"]];
@@ -352,11 +423,13 @@ function buildSteleShrineSpec(spec, addC, addP, addStation, styleKey) {
     addC(lx, lz, 0.42, 0.42, 1.75, "lantern");
     spec.lamps.push({ x: spec.cx + lx, z: spec.cz + lz, y: spec.by + 1.45 });
   }
-  const treeKinds = styleKey === "shaolin" ? ["pine", "bamboo"] : ["plum", "willow"];
+  const styleDef = COURTYARD_STYLES[styleKey] || COURTYARD_STYLES.jiangnan;
+  const treeKinds = styleDef.treeKinds || (styleKey === "shaolin" ? ["pine", "bamboo"] : ["plum", "willow"]);
   spec.trees = [];
   SHRINE_TREES.forEach(([lx, lz], i) => {
-    addC(lx, lz, 0.5, 0.5, i === 0 ? 4.6 : 4.8, treeKinds[i]);
-    spec.trees.push({ x: spec.cx + lx, z: spec.cz + lz, kind: treeKinds[i] });
+    const kind = treeKinds[i % treeKinds.length];
+    addC(lx, lz, 0.5, 0.5, kind === "peony" ? 1.6 : (i === 0 ? 4.6 : 4.8), kind);
+    spec.trees.push({ x: spec.cx + lx, z: spec.cz + lz, kind });
   });
   addC(SHRINE_SIGN.lx, SHRINE_SIGN.lz, 0.4, 0.35, 2.3, "sign");
   addStation("stele_grand", 0, -1.8, 2.6, "주석비");

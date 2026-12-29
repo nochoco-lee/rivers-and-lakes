@@ -1,12 +1,12 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { S, effMaxHp } from "./state.js?v=202612292900";
-import { toast } from "./ui.js?v=202612292900";
-import { playSfx } from "./audio.js?v=202612292900";
-import { spawnHit } from "./combat-fx.js?v=202612292900";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612292900";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612292900";
+import { S, effMaxHp } from "./state.js?v=202612293000";
+import { toast } from "./ui.js?v=202612293000";
+import { playSfx } from "./audio.js?v=202612293000";
+import { spawnHit } from "./combat-fx.js?v=202612293000";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612293000";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612293000";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
@@ -17,7 +17,7 @@ import {
   activeBlessing, archeryShotOutcome, archeryShotPlan, plumRunOutcome, plumRunPlan,
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
-} from "./courtyard-rules.js?v=202612292900";
+} from "./courtyard-rules.js?v=202612293000";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -36,16 +36,25 @@ function focusArtId() {
 const HERB_FLAVOR = {
   shaolin: "소림 본초원에서 백출·황기를 캤다. 이슬이 잎에 맺혀 있다.",
   hangzhou: "항주 약재 마당에서 약초를 캤다. 서호 안개 냄새가 난다.",
+  luoyang: "낙양 본초원에서 모란 뿌리와 백출을 캤다. 낙수 물기운이 배어 있다.",
+  kaifeng: "개봉 약재원에서 변하 자락의 약초를 캤다. 흙내음이 구수하다.",
+  suzhou: "소주 본초원에서 태호 물기를 먹은 약초를 캤다. 수향 안개 냄새가 난다.",
   default: "약초밭에서 약초를 캤다.",
 };
 const BREW_FLAVOR = {
   shaolin: "연단로의 불씨에 놋솥이 보글댄다.",
   hangzhou: "약탕기가 뽀얀 김을 내뿜는다.",
+  luoyang: "본초원 연단로의 불씨에 놋솥이 보글댄다. 모란 향이 은은하다.",
+  kaifeng: "약재원 연단로에서 약탕기가 뿌연 김을 내뿜는다.",
+  suzhou: "소주 본초원 연단로 옆으로 수향 물안개가 스친다.",
   default: "약을 달였다.",
 };
 const TEA_FLAVOR = {
   shaolin: "다선정 지붕 아래, 계곡물로 우린 차 향이 사방에 퍼진다.",
   hangzhou: "서호 다관에 물빛 같은 차가 따라진다.",
+  luoyang: "모란 다관 지붕 아래, 낙수 물로 우린 차 향이 사방에 퍼진다.",
+  kaifeng: "청명 다루에 변하 물빛 같은 차가 따라진다.",
+  suzhou: "고소 노천 다관에 한산 안개를 담은 차가 따라진다.",
   default: "차 한 잔에 마음이 가라앉는다.",
 };
 const GO_FLAVOR = {
@@ -56,6 +65,18 @@ const GO_FLAVOR = {
   hangzhou: {
     win: ["포석을 넓게 깔아 판을 쥐었다.", "수상전에서 한 수 앞서 이겼다.", "상변을 지켜 내고 반집 승을 챙겼다.", "묘수 한 수로 판을 뒤집었다."],
     loss: ["중앙 대마를 잃고 말았다.", "끝내기에서 반집에 눈물을 삼켰다.", "수읽기가 한 수 짧았다.", "패를 감수했지만 판이 뒤집히지 않았다."],
+  },
+  luoyang: {
+    win: ["모란 아래 바둑판에서 대마를 잡았다.", "동도 기객의 책을 읽은 듯 한 수 앞서 갔다.", "중앙을 넓게 깔아 판을 쥐었다.", "귀머리 묘수로 반집 승을 챙겼다."],
+    loss: ["모란 향에 속아 한 수가 어긋났다.", "동도 기객의 실수를 놓쳤다.", "상변을 지키다 집이 모자랐다.", "끝내기에서 한 집 차로 졌다."],
+  },
+  kaifeng: {
+    win: ["변하 물결처럼 넓게 깔아 이겼다.", "청명 다루의 기풍대로 한 수 앞서 갔다.", "포석에서 판을 쥐고 끝까지 지켰다.", "묘수 한 수로 판을 뒤집었다."],
+    loss: ["변수 물길을 놓쳐 대마가 끊겼다.", "청명 다루 기객의 수읽기에 밀렸다.", "끝내기에서 반집에 눈물을 삼켰다.", "패를 감수했지만 판이 뒤집히지 않았다."],
+  },
+  suzhou: {
+    win: ["수향의 물길처럼 부드럽게 판을 이끌어 이겼다.", "고소 다관의 기풍대로 한 수 앞서 갔다.", "상변을 지켜 내고 반집 승을 챙겼다.", "수상전에서 한 수 앞서 이겼다."],
+    loss: ["수향 안개에 속아 대마를 잃었다.", "고소 다관 기객의 수읽기에 밀렸다.", "수읽기가 한 수 짧았다.", "끝내기에서 반집 차로 졌다."],
   },
 };
 const CURIO_CLUES = [
@@ -218,6 +239,24 @@ const PLUM_FLAVOR = {
     "사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
     "허리를 접어 뛰자 기둥 사이 바람이 손에 잡혔다.",
   ],
+  luoyang: [
+    "낙수 매화장 여덟 기둥을 모란잎처럼 밟고 건넜다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 낙수 바람이 등 뒤를 밀었다.",
+    "허리를 접어 뛰니 기둥이 길이 되어 이어졌다.",
+    "마지막 도약이 어찌나 가벼웠던지 발끝이 바람을 밟았다.",
+  ],
+  kaifeng: [
+    "대송 매화장 여덟 기둥을 철탑 그림자처럼 밟고 건넜다.",
+    "도약마다 기둥이 울린다 — 변하 바람이 등 뒤를 밀었다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "숨을 고르고 내딛자 여덟 기둥이 한 걸음처럼 지나갔다.",
+  ],
+  suzhou: [
+    "소주 매화장 기둥 여덟 개를 물 위 매화잎처럼 밟고 지나왔다.",
+    "수향 안개 속에서 마지막 도약이 유난히 가벼웠다.",
+    "궁도 사대 쪽에서 박수가 터졌다. 여덟 기둥을 한 번도 멈추지 않았다.",
+    "허리를 접어 뛰자 기둥 사이 강남 바람이 손에 잡혔다.",
+  ],
 };
 function fmtSec(ms) { return `${(Math.max(0, ms) / 1000).toFixed(1)}초`; }
 /** 지금 유효한 무운의 기원이면 통찰 보너스 (+2). */
@@ -317,9 +356,13 @@ export function doSteleComprehend() {
 }
 
 // ---------- Kit 5-B: 향 피우고 기원(祈願) + 당일 기원 버프 ----------
+// 도시별 생활키트 팔레트 기본값 (지점의 style 이 있으면 그걸 먼저 쓴다)
+const HUB_STYLE = {
+  shaolin: "shaolin", hangzhou: "jiangnan", luoyang: "luoyang", kaifeng: "kaifeng", suzhou: "suzhou",
+};
 export function courtyardStyleOfHub(hubId = S.locationId) {
   return (S.courtyardStations || []).find((s) => s.hubId === hubId && s.style)?.style
-    || (hubId === "shaolin" ? "shaolin" : "jiangnan");
+    || HUB_STYLE[hubId] || "jiangnan";
 }
 
 export function doShrinePray(kind = "peace") {

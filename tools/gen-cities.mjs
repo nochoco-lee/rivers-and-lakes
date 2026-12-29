@@ -29,6 +29,7 @@
 // node tools/scale-hub-layouts.mjs 1.4 1.15 를 해당 거점에만 적용하거나
 // 좌표를 1.4배로 고쳐야 한다 (전체 재적용하면 다른 거점이 또 커진다).
 import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const E = Math.PI / 2;   // 문이 동쪽(+x)
 const W = -Math.PI / 2;  // 문이 서쪽(-x)
@@ -1445,3 +1446,11 @@ for (const cfg of [luoyang, kaifeng, xian, suzhou, chengdu]) {
 }
 writeFileSync(path, JSON.stringify(data, null, 1) + "\n");
 console.log(`hub-layouts: ${data.layouts.map((l) => l.id).join(", ")}`);
+
+// 2026-12-29 거점 생활키트 5종 도시 확장(배치 4: 낙양·개봉·소주): 생성 뒤 멱등 패치를 다시 얹는다.
+// (이 생성기는 다섯 도시를 통째로 다시 쓰므로 생활키트를 다시 적용하지 않으면 사라진다.)
+try {
+  execFileSync("python3", [new URL("./apply-courtyard-kits-cities.py", import.meta.url).pathname], { stdio: "inherit" });
+} catch (e) {
+  console.warn("courtyard cities 패치 실패:", e.message);
+}

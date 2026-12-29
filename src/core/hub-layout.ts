@@ -55,7 +55,7 @@ export interface HubElement {
   ring?: boolean;
   // courtyard 전용 (거점 생활키트: herb_garden | tea_pavilion | market_plaza | plum_archery | stele_shrine)
   kit?: string;
-  style?: string;          // shaolin | jiangnan 팔레트
+  style?: string;          // shaolin | jiangnan | luoyang | kaifeng | suzhou 팔레트
   name?: string;           // 마당 이름표
   paths?: { x: number; z: number; w?: number; d?: number }[]; // 돌길 연결 포장
   // peak 전용

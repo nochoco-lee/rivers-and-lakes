@@ -3,14 +3,14 @@
 // 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612292900";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612292900";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612292900";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612292900";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292900";
-import { Part } from "./geom.js?v=202612292900";
-import { curvedRoof } from "./roof.js?v=202612292900";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612292900";
+import { M, S } from "./state.js?v=202612293000";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612293000";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612293000";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612293000";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612293000";
+import { Part } from "./geom.js?v=202612293000";
+import { curvedRoof } from "./roof.js?v=202612293000";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612293000";
 
 const DARK = 0x4a3826;
 
@@ -56,7 +56,8 @@ function canvasPlate(tex, w, h) {
 function drawKitIcon(c, kit, cx, cy, r, styleKey) {
   c.save();
   c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2);
-  c.fillStyle = styleKey === "shaolin" ? "#7d2f22" : "#22434c"; c.fill();
+  const styleDef = COURTYARD_STYLES[styleKey] || COURTYARD_STYLES.jiangnan;
+  c.fillStyle = styleDef.iconBg || (styleKey === "shaolin" ? "#7d2f22" : "#22434c"); c.fill();
   c.lineWidth = 6; c.strokeStyle = "#d9b13d"; c.stroke();
   c.translate(cx, cy); c.scale(r / 60, r / 60);
   if (kit === "herb_garden") {
@@ -162,7 +163,8 @@ function courtyardSignTex(spec) {
 }
 function steleTex(text, styleKey, seed = 0) {
   return courtyardCanvasTex(`stele|${text}|${styleKey}|${seed}`, 256, 512, (c, W, H) => {
-    c.fillStyle = styleKey === "shaolin" ? "#cfc4a8" : "#cfcac0"; c.fillRect(0, 0, W, H);
+    const styleDef = COURTYARD_STYLES[styleKey] || COURTYARD_STYLES.jiangnan;
+    c.fillStyle = styleDef.steleBg || (styleKey === "shaolin" ? "#cfc4a8" : "#cfcac0"); c.fillRect(0, 0, W, H);
     for (let i = 0; i < 60; i++) {
       const a = 0.05 + ((i * 7) % 5) * 0.02;
       c.fillStyle = i % 3 ? `rgba(60,52,40,${a})` : `rgba(255,255,255,${a})`;
@@ -644,7 +646,7 @@ function drawMarketPlaza(spec, style, g) {
       seg.rotation.z = Math.atan2(by2 - ay, bx - ax);
     }
   }
-  const lampColor = spec.style === "shaolin" ? 0xffb04a : 0xd94f3d;
+  const lampColor = style.lampColor ?? (spec.style === "shaolin" ? 0xffb04a : 0xd94f3d);
   spec.garlandLanterns.forEach((p, i) => {
     const lx = p.x - spec.cx, lz = p.z - spec.cz, ly = p.y - spec.by;
     C(0.02, 0.02, 0.12, DARK, lx, ly + 0.16, lz, 5);
@@ -781,11 +783,21 @@ function willowTree(lx, lz, style) {
     strand.rotation.z = Math.cos(a) * 0.08; strand.rotation.x = Math.sin(a) * 0.08;
   }
 }
+function peonyTree(lx, lz, style) { // 낙양 모란 — 낮은 모란 덤불과 큰 꽃
+  C(0.09, 0.14, 0.7, 0x5a4030, lx, 0.35, lz, 7);
+  const mound = sph(0.85, 10, 6, style.leaf); mound.scale.y = 0.55; mound.position.set(lx, 0.72, lz); M.chunkGroup.add(mound);
+  const cols = [style.flowerA, 0xf7a8c6, 0xfbe2ec, style.flowerB];
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.1, rad = 0.25 + (i % 4) * 0.2, y = 0.78 + (i % 4) * 0.16;
+    const bl = sph(0.2 + (i % 3) * 0.04, 7, 5, cols[i % cols.length]);
+    bl.position.set(lx + Math.cos(a) * rad, y, lz + Math.sin(a) * rad); M.chunkGroup.add(bl);
+  }
+}
 function drawSteleShrine(spec, style, g) {
   const Lx = (c) => c.x - spec.cx, Lz = (c) => c.z - spec.cz;
-  const inkTexts = spec.style === "shaolin"
+  const inkTexts = style.steleInk || (spec.style === "shaolin"
     ? ["소림 천년의 길", "달마의 벽", "나한의 권", "선무일여", "마음의 등불", "숭산의 바람"]
-    : ["서호의 기원", "맑은 물결", "한 송이 향", "평안한 날", "봄 매화", "기원의 글"];
+    : ["서호의 기원", "맑은 물결", "한 송이 향", "평안한 날", "봄 매화", "기원의 글"]);
   // 디딤돌 (걸어 다니는 길 안내)
   for (let i = 0; i < 5; i++) {
     const st = C(0.5, 0.56, 0.05, style.stoneDark, (i % 2 ? 0.28 : -0.28), 0.085, 6.4 - i * 1.7, 12, "stone");
@@ -798,7 +810,7 @@ function drawSteleShrine(spec, style, g) {
       B(c.w - 0.42, 0.3, c.d - 0.34, style.stone, lx, 0.49, lz, "stone");
       B(c.w - 0.3, 0.1, c.d - 0.24, 0xd9cfa8, lx, 0.69, lz);
       B(1.52, 3.0, 0.46, style.stone, lx, 2.2, lz, "stone");
-      const plate = canvasPlate(steleTex(spec.style === "shaolin" ? "소림석비림" : "서호기원사", spec.style, 99), 1.22, 2.72);
+      const plate = canvasPlate(steleTex(style.grandSteleText || (spec.style === "shaolin" ? "소림석비림" : "서호기원사"), spec.style, 99), 1.22, 2.72);
       plate.position.set(lx, 2.2, lz + 0.238); g.add(plate);
       B(1.94, 0.56, 0.54, style.stoneDark, lx, 3.95, lz, "stone");
       for (const sx of [-1, 1]) {
@@ -862,7 +874,7 @@ function drawSteleShrine(spec, style, g) {
           const px = lx - c.w / 2 + 0.26 + i * ((c.w - 0.52) / (n - 1));
           const len = 0.2 + ((i * 7 + row * 3) % 4) * 0.03;
           C(0.008, 0.008, 0.07, DARK, px, yTop - 0.035, lz, 4);
-          const col = cols[(i + row * 2 + (spec.style === "jiangnan" ? 0 : 1)) % cols.length];
+          const col = cols[(i + row * 2 + (style.plaqueShift || 0)) % cols.length];
           const pl = B(0.17, len, 0.035, col, px, yTop - 0.07 - len / 2, lz);
           pl.rotation.z = ((i % 3) - 1) * 0.07;
           B(0.09, 0.014, 0.046, 0x2a1a0c, px, yTop - 0.07 - len * 0.55, lz);
@@ -880,6 +892,8 @@ function drawSteleShrine(spec, style, g) {
       plumTree(lx, lz, style);
     } else if (c.kind === "willow") {
       willowTree(lx, lz, style);
+    } else if (c.kind === "peony") {
+      peonyTree(lx, lz, style);
     }
   }
   // 기원 정자 지붕 + 처마 등롱

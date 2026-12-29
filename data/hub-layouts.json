@@ -13679,6 +13679,101 @@
      "wallColor": 13124658,
      "roofColor": 13935672,
      "zone": "orthodox"
+    },
+    {
+     "kind": "courtyard",
+     "kit": "herb_garden",
+     "style": "luoyang",
+     "name": "낙양 본초원",
+     "x": 270,
+     "z": -65,
+     "w": 16,
+     "d": 14,
+     "zone": "garden",
+     "paths": [
+      {
+       "x": 262.0,
+       "z": -54.25,
+       "w": 3.0,
+       "d": 3.5
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "tea_pavilion",
+     "style": "luoyang",
+     "name": "모란 다관",
+     "x": 264,
+     "z": 133,
+     "w": 16,
+     "d": 14,
+     "zone": "garden",
+     "paths": [
+      {
+       "x": 256.0,
+       "z": 121.85,
+       "w": 3.0,
+       "d": 4.3
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "market_plaza",
+     "style": "luoyang",
+     "name": "동도 저잣거리",
+     "x": -94,
+     "z": 57,
+     "w": 16,
+     "d": 14,
+     "zone": "border",
+     "paths": [
+      {
+       "x": -82.25,
+       "z": 50.0,
+       "w": 3.5,
+       "d": 3.0
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "plum_archery",
+     "style": "luoyang",
+     "name": "낙수 궁도·매화장",
+     "x": 94,
+     "z": 251,
+     "w": 16,
+     "d": 14,
+     "zone": "residential",
+     "paths": [
+      {
+       "x": 82.25,
+       "z": 244.0,
+       "w": 3.5,
+       "d": 3.0
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "stele_shrine",
+     "style": "luoyang",
+     "name": "백마 기원사",
+     "x": -30,
+     "z": -169,
+     "w": 16,
+     "d": 14,
+     "zone": "orthodox",
+     "paths": [
+      {
+       "x": -38.0,
+       "z": -180.0,
+       "w": 3.0,
+       "d": 4.0
+      }
+     ]
     }
    ],
    "props": [
@@ -15977,6 +16072,174 @@
      "zone": "orthodox",
      "line": "낙양 신도의 하늘을 찌르는 명당·천당 누각이오.",
      "wanderRadius": 3.0
+    },
+    {
+     "id": "ly_herbgarden_keeper",
+     "name": "낙양 본초원지기",
+     "x": 272.4,
+     "z": -67.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "garden",
+     "courtyardRole": "herb_keeper",
+     "color": 12625534,
+     "wanderRadius": 0.6,
+     "line": "낙양 본초원이오. 모란 뿌리와 백출로 약을 달이지요. 약초밭에서 직접 캐 보시오."
+    },
+    {
+     "id": "ly_teapav_master",
+     "name": "모란 다관 차장인",
+     "x": 263.4,
+     "z": 133.8,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "garden",
+     "courtyardRole": "tea_master",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "모란 다관이오. 낙수 물로 우린 차 한 잔에 마음을 가라앉히시오."
+    },
+    {
+     "id": "ly_teapav_gomaster",
+     "name": "모란 다관 바둑 노인",
+     "x": 266.8,
+     "z": 133.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "garden",
+     "courtyardRole": "go_master",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "한 수 두고 가시겠소? 모란 아래서 두는 바둑은 유난히 맛이 좋지요."
+    },
+    {
+     "id": "ly_market_bun",
+     "name": "동도 만두 장수",
+     "x": -91.5,
+     "z": 52.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "food_vendor",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "갓 쪄 낸 동도 만두요! 한 접시 6냥이오."
+    },
+    {
+     "id": "ly_market_curio",
+     "name": "동도 골동품 노인",
+     "x": -96.5,
+     "z": 57.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "curio_vendor",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "골동품에 깨진 잔편… 상자를 열어 보시겠소? 하루 한 번, 무엇이 나올지는 운이오."
+    },
+    {
+     "id": "ly_market_gossip",
+     "name": "모란꽃 노점 주인",
+     "x": -96.5,
+     "z": 52.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "gossip",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "올해 모란은 유난히 붉습니다. 동도에 오셨으면 한 가지 들고 가시지요."
+    },
+    {
+     "id": "ly_market_fruit",
+     "name": "동도 과일 장수",
+     "x": -91.5,
+     "z": 56.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "gossip",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "오늘 딴 복숭아요. 낙양 모란원 냇가에서 자란 것이라 달지요."
+    },
+    {
+     "id": "ly_market_walker",
+     "name": "동도 구경꾼",
+     "x": -92.8,
+     "z": 52.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "traveler",
+     "zone": "border",
+     "courtyardRole": "rumor",
+     "color": 12625534,
+     "wanderRadius": 0.8,
+     "line": "동도 저잣거리는 늘 이런저런 소문이 오가지요."
+    },
+    {
+     "id": "ly_plum_master",
+     "name": "낙수 궁도 사범",
+     "x": 89.1,
+     "z": 256.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "courtyardRole": "archery_master",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "낙수 궁도 사대는 누구나 도전하는 곳이오. 과녁 셋, 화살 셋 — 오늘의 점수를 적어 두지요."
+    },
+    {
+     "id": "ly_plum_disciple",
+     "name": "매화장 수련생",
+     "x": 97.0,
+     "z": 255.8,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "courtyardRole": "archery_disciple",
+     "color": 12625534,
+     "wanderRadius": 0.6,
+     "line": "매화장 기둥은 도약으로만 밟는 법이오. 저도 여덟 번째에야 겨우 건넜지요."
+    },
+    {
+     "id": "ly_stele_keeper",
+     "name": "백마 기원사 지기",
+     "x": -32.8,
+     "z": -171.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "orthodox",
+     "courtyardRole": "stele_keeper",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "백마 기원사에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."
+    },
+    {
+     "id": "ly_stele_pilgrim",
+     "name": "백마사 참배객",
+     "x": -26.6,
+     "z": -167.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "orthodox",
+     "courtyardRole": "pilgrim",
+     "color": 12625534,
+     "wanderRadius": 0.5,
+     "line": "낙양에 올라온 김에 백마사 비림 앞에 향을 피우고 가려고요."
     }
    ],
    "travelPoint": {
@@ -18028,6 +18291,101 @@
      "d": 22.34,
      "h": 1.6,
      "color": 6968648
+    },
+    {
+     "kind": "courtyard",
+     "kit": "herb_garden",
+     "style": "kaifeng",
+     "name": "개봉 약재원",
+     "x": -270,
+     "z": 57,
+     "w": 16,
+     "d": 14,
+     "zone": "residential_west",
+     "paths": [
+      {
+       "x": -278.0,
+       "z": 46.4,
+       "w": 3.0,
+       "d": 3.2
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "tea_pavilion",
+     "style": "kaifeng",
+     "name": "청명 다루",
+     "x": -94,
+     "z": 251,
+     "w": 16,
+     "d": 14,
+     "zone": "residential",
+     "paths": [
+      {
+       "x": -81.9,
+       "z": 244.0,
+       "w": 4.2,
+       "d": 3.0
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "market_plaza",
+     "style": "kaifeng",
+     "name": "번루 저잣거리",
+     "x": 94,
+     "z": -13,
+     "w": 16,
+     "d": 14,
+     "zone": "border",
+     "paths": [
+      {
+       "x": 81.9,
+       "z": -20.0,
+       "w": 4.2,
+       "d": 3.0
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "plum_archery",
+     "style": "kaifeng",
+     "name": "대송 궁도·매화장",
+     "x": -114,
+     "z": 209,
+     "w": 16,
+     "d": 14,
+     "zone": "residential",
+     "paths": [
+      {
+       "x": -122.0,
+       "z": 198.7,
+       "w": 3.0,
+       "d": 2.6
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "stele_shrine",
+     "style": "kaifeng",
+     "name": "변량 석비림",
+     "x": 26,
+     "z": -155,
+     "w": 16,
+     "d": 14,
+     "zone": "orthodox",
+     "paths": [
+      {
+       "x": 14.3,
+       "z": -160.0,
+       "w": 3.4,
+       "d": 3.0
+      }
+     ]
     }
    ],
    "props": [
@@ -20330,6 +20688,174 @@
      "zone": "orthodox",
      "line": "비바람에도 녹슬지 않는 개봉의 명물 철탑이오.",
      "wanderRadius": 3.0
+    },
+    {
+     "id": "kf_herbgarden_keeper",
+     "name": "약재원 지기",
+     "x": -267.6,
+     "z": 55.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential_west",
+     "courtyardRole": "herb_keeper",
+     "color": 11703402,
+     "wanderRadius": 0.6,
+     "line": "개봉 약재원이오. 변하 자락의 약초로 금창약을 달이지요."
+    },
+    {
+     "id": "kf_teapav_master",
+     "name": "청명 다루 차장인",
+     "x": -94.6,
+     "z": 251.8,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "courtyardRole": "tea_master",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "청명 다루오. 변하 물빛을 담은 차 한 잔 어떻소?"
+    },
+    {
+     "id": "kf_teapav_gomaster",
+     "name": "청명 다루 바둑 노인",
+     "x": -91.2,
+     "z": 251.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "courtyardRole": "go_master",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "한 수 두고 가시겠소? 바둑판 언저리에 세월이 잔뜩 묻었지요."
+    },
+    {
+     "id": "kf_market_bun",
+     "name": "번루 만두 장수",
+     "x": 96.5,
+     "z": -18.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "food_vendor",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "뜨끈한 변량 만두요! 한 접시 6냥이오."
+    },
+    {
+     "id": "kf_market_curio",
+     "name": "번루 골동품 노인",
+     "x": 91.5,
+     "z": -12.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "curio_vendor",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "철탑 기와 조각에 잔편… 상자를 열어 보시겠소?"
+    },
+    {
+     "id": "kf_market_gossip",
+     "name": "변수 비단 상인",
+     "x": 91.5,
+     "z": -18.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "gossip",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "변수 비단 한 필이오. 값은 시세를 따라 오르내리지요."
+    },
+    {
+     "id": "kf_market_fruit",
+     "name": "번루 과일 장수",
+     "x": 96.5,
+     "z": -13.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "gossip",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "청명절에 먹는 과일이오. 변하 냇가에서 실어 왔지요."
+    },
+    {
+     "id": "kf_market_walker",
+     "name": "번루 구경꾼",
+     "x": 95.2,
+     "z": -17.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "traveler",
+     "zone": "border",
+     "courtyardRole": "rumor",
+     "color": 11703402,
+     "wanderRadius": 0.8,
+     "line": "번루 저잣거리는 북송 제일의 장터라지요."
+    },
+    {
+     "id": "kf_plum_master",
+     "name": "대송 궁도 사범",
+     "x": -118.9,
+     "z": 214.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "courtyardRole": "archery_master",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "대송 궁도 사대는 누구나 도전하는 곳이오. 과녁 셋, 화살 셋 — 오늘의 점수를 적어 두지요."
+    },
+    {
+     "id": "kf_plum_disciple",
+     "name": "대송 궁도 제자",
+     "x": -111.0,
+     "z": 213.8,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "courtyardRole": "archery_disciple",
+     "color": 11703402,
+     "wanderRadius": 0.6,
+     "line": "매화장 기둥은 도약으로만 밟는 법이오. 저도 여덟 번째에야 겨우 건넜지요."
+    },
+    {
+     "id": "kf_stele_keeper",
+     "name": "변량 석비림 지기",
+     "x": 23.2,
+     "z": -157.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "orthodox",
+     "courtyardRole": "stele_keeper",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "변량 석비림에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."
+    },
+    {
+     "id": "kf_stele_pilgrim",
+     "name": "변량 참배객",
+     "x": 29.4,
+     "z": -153.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "orthodox",
+     "courtyardRole": "pilgrim",
+     "color": 11703402,
+     "wanderRadius": 0.5,
+     "line": "변량에 올라온 김에 석비림 앞에 향을 피우고 가려고요."
     }
    ],
    "travelPoint": {
@@ -57912,6 +58438,101 @@
      "d": 1.4,
      "h": 1.6,
      "color": 11055258
+    },
+    {
+     "kind": "courtyard",
+     "kit": "herb_garden",
+     "style": "suzhou",
+     "name": "소주 본초원",
+     "x": 270,
+     "z": 55,
+     "w": 16,
+     "d": 14,
+     "zone": "garden",
+     "paths": [
+      {
+       "x": 262.0,
+       "z": 44.35,
+       "w": 3.0,
+       "d": 3.3
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "tea_pavilion",
+     "style": "suzhou",
+     "name": "고소 노천 다관",
+     "x": 270,
+     "z": -25,
+     "w": 16,
+     "d": 14,
+     "zone": "garden",
+     "paths": [
+      {
+       "x": 262.0,
+       "z": -35.9,
+       "w": 3.0,
+       "d": 3.8
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "market_plaza",
+     "style": "suzhou",
+     "name": "산당 시전",
+     "x": -94,
+     "z": 83,
+     "w": 16,
+     "d": 14,
+     "zone": "border",
+     "paths": [
+      {
+       "x": -81.9,
+       "z": 76.0,
+       "w": 4.2,
+       "d": 3.0
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "plum_archery",
+     "style": "suzhou",
+     "name": "소주 궁도·매화장",
+     "x": 94,
+     "z": 251,
+     "w": 16,
+     "d": 14,
+     "zone": "residential",
+     "paths": [
+      {
+       "x": 81.9,
+       "z": 244.0,
+       "w": 4.2,
+       "d": 3.0
+      }
+     ]
+    },
+    {
+     "kind": "courtyard",
+     "kit": "stele_shrine",
+     "style": "suzhou",
+     "name": "한산 기원사",
+     "x": -52,
+     "z": -171,
+     "w": 16,
+     "d": 14,
+     "zone": "orthodox",
+     "paths": [
+      {
+       "x": -63.9,
+       "z": -178.0,
+       "w": 3.8,
+       "d": 3.0
+      }
+     ]
     }
    ],
    "props": [
@@ -60142,6 +60763,174 @@
      "zone": "orthodox",
      "line": "운하 너머 멀리서도 보이는 소주의 상징 호구탑이오.",
      "wanderRadius": 3.0
+    },
+    {
+     "id": "sz_herbgarden_keeper",
+     "name": "소주 본초원지기",
+     "x": 272.4,
+     "z": 53.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "garden",
+     "courtyardRole": "herb_keeper",
+     "color": 11055288,
+     "wanderRadius": 0.6,
+     "line": "소주 본초원이오. 태호 물기를 먹은 약초로 금창약을 달이지요."
+    },
+    {
+     "id": "sz_teapav_master",
+     "name": "고소 다관 차장인",
+     "x": 269.4,
+     "z": -24.2,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "garden",
+     "courtyardRole": "tea_master",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "고소 노천 다관이오. 한산 안개를 담은 차 한 잔 어떻소?"
+    },
+    {
+     "id": "sz_teapav_gomaster",
+     "name": "고소 다관 바둑 노인",
+     "x": 272.8,
+     "z": -24.1,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "garden",
+     "courtyardRole": "go_master",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "한 수 두고 가시겠소? 다관 언저리 바둑은 수향 풍경만큼 맛이 있지요."
+    },
+    {
+     "id": "sz_market_bun",
+     "name": "시전 만두 장수",
+     "x": -91.5,
+     "z": 78.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "food_vendor",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "갓 쪄 낸 산당 만두요! 한 접시 6냥이오."
+    },
+    {
+     "id": "sz_market_curio",
+     "name": "시전 골동품 노인",
+     "x": -96.5,
+     "z": 83.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "curio_vendor",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "오월 기와 조각에 잔편… 상자를 열어 보시겠소?"
+    },
+    {
+     "id": "sz_market_gossip",
+     "name": "수향 비단 상인",
+     "x": -96.5,
+     "z": 78.0,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "gossip",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "수향 비단 한 필이오. 손끝에 물결이 살아 있지요."
+    },
+    {
+     "id": "sz_market_fruit",
+     "name": "태호 과일 장수",
+     "x": -91.5,
+     "z": 82.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "border",
+     "courtyardRole": "gossip",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "태호에서 실어 온 과일이오. 물기가 많고 달지요."
+    },
+    {
+     "id": "sz_market_walker",
+     "name": "시전 구경꾼",
+     "x": -92.8,
+     "z": 78.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "traveler",
+     "zone": "border",
+     "courtyardRole": "rumor",
+     "color": 11055288,
+     "wanderRadius": 0.8,
+     "line": "산당 시전은 소주서 제일 붐비는 곳이오."
+    },
+    {
+     "id": "sz_plum_master",
+     "name": "소주 궁도 사범",
+     "x": 89.1,
+     "z": 256.9,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "courtyardRole": "archery_master",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "소주 궁도 사대는 누구나 도전하는 곳이오. 과녁 셋, 화살 셋 — 오늘의 점수를 적어 두지요."
+    },
+    {
+     "id": "sz_plum_disciple",
+     "name": "매화장 수련생",
+     "x": 97.0,
+     "z": 255.8,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "residential",
+     "courtyardRole": "archery_disciple",
+     "color": 11055288,
+     "wanderRadius": 0.6,
+     "line": "매화장 기둥은 도약으로만 밟는 법이오. 저도 여덟 번째에야 겨우 건넜지요."
+    },
+    {
+     "id": "sz_stele_keeper",
+     "name": "한산 기원사 지기",
+     "x": -54.8,
+     "z": -173.6,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "orthodox",
+     "courtyardRole": "stele_keeper",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "한산 기원사에 오신 걸 환영하오. 향 한 줄로 하루의 평안을 빌어 보시오."
+    },
+    {
+     "id": "sz_stele_pilgrim",
+     "name": "한산사 참배객",
+     "x": -48.6,
+     "z": -169.4,
+     "y": 0,
+     "role": "commoner",
+     "job": "resident",
+     "zone": "orthodox",
+     "courtyardRole": "pilgrim",
+     "color": 11055288,
+     "wanderRadius": 0.5,
+     "line": "한산사의 종소리를 듣고 기원사에 들렀소. 함께 향 피우시겠습니까?"
     }
    ],
    "travelPoint": {

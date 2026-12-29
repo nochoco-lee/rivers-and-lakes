@@ -2,15 +2,15 @@
 // 설계 docs/taboo-aftermath.md. 정화는 몸 흔적만 씻고 목격·소문·원한은
 // 남긴다. 토벌대는 목격 소문이 굳은 뒤 예고와 지연을 거쳐 찾아오며,
 // 현상금 사냥꾼과 달리 뇌물로 물러나지 않는다.
-import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612292900";
-import { toast } from "./ui.js?v=202612292900";
-import { WORLD_LOCATIONS, martialArtDefs, sectDefs } from "./data.js?v=202612292900";
-import { clampStanding, zoneAtPos } from "./rules.js?v=202612292900";
-import { advanceGameTime, locationById } from "./map.js?v=202612292900";
-import { makeNpc, playerMesh } from "./characters.js?v=202612292900";
-import { groundHeight } from "./physics.js?v=202612292900";
-import { currentPlayerPower, decideBehavior, npcPower, personalityFor } from "./behavior.js?v=202612292900";
-import { playSfx } from "./audio.js?v=202612292900";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612293000";
+import { toast } from "./ui.js?v=202612293000";
+import { WORLD_LOCATIONS, martialArtDefs, sectDefs } from "./data.js?v=202612293000";
+import { clampStanding, zoneAtPos } from "./rules.js?v=202612293000";
+import { advanceGameTime, locationById } from "./map.js?v=202612293000";
+import { makeNpc, playerMesh } from "./characters.js?v=202612293000";
+import { groundHeight } from "./physics.js?v=202612293000";
+import { currentPlayerPower, decideBehavior, npcPower, personalityFor } from "./behavior.js?v=202612293000";
+import { playSfx } from "./audio.js?v=202612293000";
 
 // ---------- 코어 미러 규칙 ----------
 export const GAME_MIN_PER_DAY = 1440;
