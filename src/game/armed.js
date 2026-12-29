@@ -9,6 +9,7 @@ import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612293100";
 import { isVillain, zoneKindAt } from "./rules.js?v=202612293100";
 import { toast, updateHud } from "./ui.js?v=202612293100";
 import { playSfx } from "./audio.js?v=202612293100";
+import { recoverGraceActive } from "./down-recovery.js?v=202612293100";
 
 // ---------- 코어 미러 ----------
 export function armedAllowance(ctx) {
@@ -138,7 +139,7 @@ export const armedWarnState = () => warnState;
 /** 매 틱 무장 단속 (sim.step). 경고 → 유예 → 치안 담당 공격. */
 export function updateArmed(dt) {
   const p = S.player;
-  if (p.downed) return;
+  if (recoverGraceActive(p)) return; // 쓰러짐·회복 유예 중 무장 단속 없음
   if (S.duel) { // 공식 대결(비무·서열전) 중 무장은 단속 대상이 아니다
     if (warnState.warned || warnState.hostile) {
       warnState.warned = false; warnState.warnT = 0; warnState.hostile = false;

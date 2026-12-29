@@ -843,6 +843,19 @@ export function arriveWilderness(id) { // 거점에 닿음 → 거점 씬 로드
     }
   }
 }
+/**
+ * 반복 쓰러짐 뒤 안전 거점 역참에서 일어나기 (down-recovery.js).
+ * 야외든 거점이든 현재 씬을 정리하고 해당 거점을 역참 위치로 로드한다.
+ * 복수자가 싸우는 중이었으면 여기서 다시 세우지 않는다 (흩어진 뒤다).
+ */
+export function relocateToSafeHub(id) {
+  detachAllRoadEventMeshes(); // 표행 등은 상태만 남아 추상으로 계속 간다
+  clearAnimals();
+  S.wilderness = null;
+  wildChunks = new Map();
+  hubPreviews = new Map();
+  return loadLocation(id, "travel");
+}
 export function updateWilderness(dx, dz) { // 매 틱 이동 반영: 월드 좌표·게임 시간·사건·도착 (코어 advanceWilderness 미러)
   const w = S.wilderness;
   if (!w || w.eventWaiting) return;

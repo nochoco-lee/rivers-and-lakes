@@ -21,6 +21,7 @@ import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePerson
 import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612293100";
 import { insideRoadsideInn } from "./roadside-inn.js?v=202612293100";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612293100";
+import { recoverGraceActive } from "./down-recovery.js?v=202612293100";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -715,6 +716,20 @@ function advanceEvent(ev, dt) {
       }
     }
   } else if (ev.kind === "bandits") {
+    // 플레이어가 쓰러졌거나 회복 유예 중이면 산적은 표적을 풀고 흩어진다
+    // (down-recovery.js). 시체를 향해 달려들지 않는다.
+    if (recoverGraceActive(S.player) && distP < 130 &&
+        ["demand", "fighting", "hideout"].includes(ev.state)) {
+      if (ev.state === "hideout") {
+        ev.state = "abandoned";
+        if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 8; }
+        toast("🏃 산적들이 쓰러진 상대를 두고 산채를 버리고 흩어진다!", 4200);
+      } else {
+        banditsFlee(ev, distP,
+          "🏃 산적들이 쓰러진 상대를 두고 산채 쪽으로 흩어져 달아난다!");
+      }
+      return;
+    }
     // 무리 재판단: 요구/전투/산채에서 주기적으로 상황+성격으로 행동을 정한다.
     // 한 명 쓰러졌다고 무조건 도망가지 않는다 — 남은 전력과 상대가 약하면
     // 계속 싸우고, 밀리면 도망/항복/협상/도움 요청으로 갈린다.

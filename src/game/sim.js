@@ -34,6 +34,7 @@ import { updateWildlife } from "./wildlife.js?v=202612293100";
 import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612293100";
 import { updateSectDiscipline } from "./sects.js?v=202612293100";
 import { updateArenaChallenge } from "./arena-pilot.js?v=202612293100";
+import { disperseHostiles, recoverGraceActive } from "./down-recovery.js?v=202612293100";
 
 export function step(dt) {
   const p = S.player;
@@ -45,6 +46,11 @@ export function step(dt) {
   }
   S.tick++;
   if (S.tick % 900 === 0) saveGame(); // 자동 저장: 30초마다 (지속성, docs/spec-review.md)
+  // 쓰러짐·회복 유예 중에는 어떤 경로로도 적대가 다시 붙지 않는다
+  // (문파 경계·추격·토벌·무장 단속이 hostileT를 다시 켜도 여기서 푼다).
+  if (recoverGraceActive(p))
+    disperseHostiles(S.npcs, p.pos,
+      { duelOpponent: S.duel ? S.duel.opponent : null });
   updateQuestReach(); // 야외 조사 지점 도달 판정
   updateSectAlert(dt); // 문파/세력 경계·경고·적대 단계
   const rideMove = updateRoadEvents(dt); // 표행·녹림·기연 + 동승 이동
@@ -70,6 +76,7 @@ export function step(dt) {
   // 행동불능/내상 타이머
   if (p.downed) { p.downT -= dt; if (p.downT <= 0) recoverPlayer(); }
   if (p.injuryT > 0) p.injuryT -= dt;
+  if (p.recoverGraceT > 0) p.recoverGraceT = Math.max(0, p.recoverGraceT - dt);
   // 이동 입력: 키보드(WASD) + 조이스틱, 카메라 기준 (행동불능 중 불가, 내상 중 저하)
   let ix = p.downed ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
   let iz = p.downed ? 0 : (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + joy.y;
@@ -453,6 +460,8 @@ export function step(dt) {
         hurtPlayer(stats.damage); // 비무 패배는 downPlayer에서 선언 처리
         gainNpcCombatGrowth(n, 0.25);
       }
+    } else if (h.state === "fight" && recoverGraceActive(p)) {
+      h.state = "patrol"; h.loseT = 0; // 쓰러진 상대는 제압을 마치고 순찰로 돌아간다
     } else if (h.state === "fight") {
       const lost = distP > 20 || p.pos.y > 2.4; // 도주/지붕으로 목격 끊기
       h.loseT = lost ? h.loseT + dt : 0;
@@ -513,6 +522,20 @@ export function step(dt) {
   // 비무 상대(사파) AI / 복수자 AI
   {
     const combatMove = (n, speed, dmg) => {
+      // 쓰러짐·회복 유예 중에는 공식 대결 상대를 빼고 아무도 쫓아오지 않는다
+      if (recoverGraceActive(p) && !(S.duel && S.duel.opponent === n)) {
+        if (n.fleeT > 0) { // 흩어지는 중이면 반대쪽으로 물러난다 (복수자 등)
+          n.fleeT -= dt;
+          const fd = n.pos.clone().sub(p.pos); fd.y = 0;
+          if (fd.length() > 0.01) {
+            fd.normalize();
+            n.pos.x += fd.x * 3.6 * dt; n.pos.z += fd.z * 3.6 * dt;
+            n.mesh.group.rotation.y = Math.atan2(fd.x, fd.z);
+          }
+        }
+        n.mesh.group.position.copy(n.pos);
+        return;
+      }
       const stats = npcCombatStats(n, speed, dmg); // NPC 무공 성장 반영
       const d = p.pos.clone().sub(n.pos); d.y = 0;
       // 벽 뒤 플레이어는 A*로 돌아서 쫓아온다. 가까워도 벽이 막으면 공격하지 않는다.
