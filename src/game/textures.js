@@ -362,39 +362,31 @@ export function textureFor(kind, repeatX = 1, repeatY = 1) {
 // 텍스처만 공유한다. vertex=true면 정점 그라데이션(AO 흉내)을 함께 쓴다.
 const matCache = new Map();
 const wetSpec = new THREE.Color(0x7e8b98);
-const snowColor = new THREE.Color(0xe6eef4), snowSpec = new THREE.Color(0x707a84);
-let surfaceWet = 0, appliedWet = -1, surfaceSnow = 0, appliedSnow = -1;
+let surfaceWet = 0, appliedWet = -1;
 const WET_FACTOR = {
   roof: 0.9, wall: 0.85, ground: 1, dirt: 0.85, stone: 0.95,
   wood: 0.8, paving: 1, cloth: 0.45, thatch: 0.9,
-};
-const SNOW_FACTOR = {
-  roof: 1, wall: 0.45, ground: 1, dirt: 1, stone: 0.8,
-  wood: 0.35, paving: 1, cloth: 0.3, thatch: 1,
 };
 
 function applySurface(m) {
   const data = m.userData.surface;
   if (!data) return;
   const w = surfaceWet * (WET_FACTOR[data.kind] ?? 0.8);
-  const sn = surfaceSnow * (SNOW_FACTOR[data.kind] ?? 0.5);
-  m.color.setHex(data.baseColor).multiplyScalar(1 - w * 0.22).lerp(snowColor, sn * 0.72);
+  m.color.setHex(data.baseColor).multiplyScalar(1 - w * 0.22);
   const shine = data.kind === "cloth" ? 14 : data.kind === "wood" ? 26 : 55;
-  m.shininess = Math.max(1, data.shininess + w * shine - sn * 18);
-  m.specular.setHex(data.specular).lerp(wetSpec, w * 0.72).lerp(snowSpec, sn * 0.7);
+  m.shininess = data.shininess + w * shine;
+  m.specular.setHex(data.specular).lerp(wetSpec, w * 0.72);
 }
 
 export function updateSurfaceMaterials(env = {}) {
   const wet = Math.max(0, Math.min(1, Number(env.wet) || 0));
-  const snow = Math.max(0, Math.min(1, Number(env.snow) || 0));
-  if (Math.abs(wet - appliedWet) < 0.004 && Math.abs(snow - appliedSnow) < 0.004) return;
+  if (Math.abs(wet - appliedWet) < 0.004) return;
   surfaceWet = wet; appliedWet = wet;
-  surfaceSnow = snow; appliedSnow = snow;
   for (const m of matCache.values()) applySurface(m);
 }
 
 export function surfaceState() {
-  return { wet: surfaceWet, snow: surfaceSnow, materials: matCache.size };
+  return { wet: surfaceWet, materials: matCache.size };
 }
 
 export function texturedMat(kind, color, repeatX = 1, repeatY = 1, vertex = false) {

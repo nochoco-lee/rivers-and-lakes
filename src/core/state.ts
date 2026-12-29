@@ -116,14 +116,15 @@ export function deserialize(json: string): WorldState {
   w.player.dashT ??= 0; w.player.dashDirX ??= 0; w.player.dashDirZ ??= 1; w.player.dashCooldownT ??= 0;
   w.inWilderness ??= false;
   w.worldPosition ??= hubWorldPos(w.currentLocationId) ?? { x: 0, z: 0 };
-  // 월드 스케일 개편(90→360→504m/도): 구 세이브 월드 좌표를 새 스케일로 환산한다.
+  // 월드 스케일 개편(90→360→504→1008m/도): 구 세이브 월드 좌표를 새 스케일로 환산한다.
   if (w.worldScale !== WORLD_SCALE) {
     const ratio = WORLD_SCALE / (w.worldScale || 90);
     w.worldPosition = { x: w.worldPosition.x * ratio, z: w.worldPosition.z * ratio };
     w.worldScale = WORLD_SCALE;
   }
-  // 거점·건물 1.4배 확대(2026-12-28): 구 세이브( hubScale 없음=1)의 거점
-  // 로컬 좌표(플레이어·NPC·흔적)를 같은 비율로 옮겨 같은 자리에 이어진다.
+  // 거점·건물 2.8배 확대(2026-12-28 1.4 → 2026-12-29 2.8): 구 세이브(hubScale 없음=1,
+  // 1.4배 시절 세이브 포함)의 거점 로컬 좌표(플레이어·NPC·흔적)를 같은 비율로
+  // 옮겨 같은 자리에 이어진다.
   if (w.hubScale !== HUB_SCALE) {
     const ratio = HUB_SCALE / (w.hubScale || 1);
     if (!w.inWilderness && w.player.position) {

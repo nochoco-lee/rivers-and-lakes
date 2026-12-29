@@ -4,8 +4,7 @@
 // 따로 움직이는 마디. torso는 숨쉬며 오르내리므로 상체의 나머지도 여기에 합친다
 const PIVOTS = new Set(["torso", "skirt_f", "skirt_b", "head", "arm_l", "arm_r", "fore_l", "fore_r",
   "leg_l", "leg_r", "shin_l", "shin_r"]);
-const geometries = new Map(); // 차림새 서명 → 합친 지오메트리 (LRU 상한: 거점을 옮겨 다녀도 무한히 쌓이지 않게)
-const CACHE_MAX = 512;
+const geometries = new Map(); // 차림새 서명 → 합친 지오메트리
 let material = null;
 
 export const meshKey = (o) => o.name || (o.parent ? o.parent.name + "#" + o.parent.children.indexOf(o) : "");
@@ -39,16 +38,8 @@ function bake(parts, lookup) {
 function cached(tag, parts, lookup) {
   const id = tag + "|" + parts.map((p) =>
     `${p.key}:${p.material.color.getHex()}:${p.matrix.elements[12].toFixed(3)},${p.matrix.elements[13].toFixed(3)}`).join(";");
-  const hit = geometries.get(id);
-  if (hit) { geometries.delete(id); geometries.set(id, hit); return hit; }
-  const geo = bake(parts, lookup);
-  geometries.set(id, geo);
-  while (geometries.size > CACHE_MAX) {
-    const [oldId, oldGeo] = geometries.entries().next().value;
-    geometries.delete(oldId);
-    oldGeo.dispose(); // 사용 중이어도 다음 렌더에서 다시 올라간다
-  }
-  return geo;
+  if (!geometries.has(id)) geometries.set(id, bake(parts, lookup));
+  return geometries.get(id);
 }
 
 /** root의 에셋 메시를 마디별로 합친다. 마디 노드 이름은 그대로 남는다. */
@@ -101,12 +92,5 @@ export function mergePerson(root) {
 
 /** 멀리 쓸 지오메트리를 같은 구성으로 합친다. far: meshKey → 가벼운 지오메트리 */
 export function farPairs(merged, far) {
-  // 원거리 지오메트리는 처음 멀어질 때만 만든다 (가까운 NPC까지 미리 만들면 메모리만 는다)
-  return merged.map((m) => {
-    const pair = { mesh: m.mesh, near: m.mesh.geometry, shadow: m.shadow, _far: null };
-    Object.defineProperty(pair, "far", {
-      get() { return pair._far || (pair._far = cached("far", m.parts, far)); },
-    });
-    return pair;
-  });
+  return merged.map((m) => ({ mesh: m.mesh, near: m.mesh.geometry, far: cached("far", m.parts, far), shadow: m.shadow }));
 }

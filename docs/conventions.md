@@ -107,9 +107,13 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - `geom.js`·`roof.js` 순수 지오메트리(THREE 없음). 에셋 빌더 `tools/models/`와 런타임이 공용
   - `scene.js` 렌더러·씬·카메라·조명·도형 헬퍼 / `assets.js` 매니페스트·glTF 로더·폴백
   - `water.js` 물 재질·파동 노멀맵·수면 UV·거품·수면 갱신 / `landforms.js` 절차 산·설선·산록 지형
-  - `wind.js` 공용 바람 유니폼·정점 스웨이 재질 / `textures.js` 절차 텍스처·젖은 표면·눈 덮임·절차 노멀맵
+  - `wind.js` 공용 바람 유니폼·정점 스웨이 재질 / `textures.js` 절차 텍스처·젖은 표면·절차 노멀맵
   - `scene.js` 등롱 글로우는 단일 `Points` 배치(`lanternGlow`)와 렌더 통계(`updateRenderStats`)를 쓴다.
     작은 원거리 소품 그림자 LOD는 `hub-chunk.js`의 `LOD_SHADOW_DIST`가 담당한다.
+  - `scene.js` 하늘 셰이더는 `skyUniforms`의 `moonDir`·`moonPhase`로 달 궤도·위상을
+    그리고, `main.js`의 `updateSky`가 게임 시간으로 갱신한다.
+  - `scene.js`의 `fireflies`는 품질별 야간 반딧불 `Points`다. `updateEffects`가
+    지면 높이·물 회피·날씨/지형 활동 억제를 반영하고 저품질에서는 0개로 끈다.
   - `post.js`는 high 품질 전용 저해상도 블룸·비네트/컬러 그레이드 포스트프로세스
     (`tryPostRender`)를 담당하고, medium/low는 직접 렌더 경로를 유지한다.
   - `contact-shadow.js`는 캐릭터·소품 아래 저비용 접지 블롭 섀도 인스턴싱을
@@ -221,14 +225,3 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
 
 ## 캐시 무효화
 - Pages 배포 후 브라우저 캐시로 옛 모듈이 남는 문제가 있었다(2026-12-27). 배포할 때마다 index.html의 스크립트와 src/game/*.js의 import 경로에 붙은 `?v=YYYYMMDDHHMM` 버전을 일괄 갱신한다.
-- 얼굴 변형 노드(`face`·`face_f`·`face_stern`·`face_old`)는 캐릭터
-  모델에 모두 들어 있으며, `characters.js`가 스타일에 맞는 하나만
-  남긴다. 새 얼굴을 추가하면 모델 빌더와 `FACE_NODES`/`faceFor`를 함께
-  갱신한다.
-- NPC 원거리 LOD는 `character_far`의 지오메트리만 바꿔 끼우고 뼈대·
-  재질·애니메이션 참조는 유지한다. 캐릭터 모델 노드 구성을 바꾸면
-  `character.gltf`와 `character_far.gltf`를 함께 다시 빌드해 메시 키가
-  맞는지 확인한다.
-- NPC 메시 병합(`person-merge.js`)은 관절마다 하나로 합치고 색을
-  버텍스 컬러에 굽는다. 지오메트리 캐시는 LRU 상한을 유지하고
-  원거리 지오메트리는 지연 생성해 거점 이동 시 메모리 누적을 막는다.

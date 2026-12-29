@@ -1,20 +1,21 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612290952";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612290952";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612290952";
-import { mountainPeak } from "./landforms.js?v=202612290952";
-import { windMat } from "./wind.js?v=202612290952";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612290952";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612290952";
-import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612290952";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612290952";
-import { inferNpcJob } from "./rules.js?v=202612290952";
-import { assignSchedules } from "./schedule.js?v=202612290952";
-import { Part } from "./geom.js?v=202612290952";
-import { curvedRoof } from "./roof.js?v=202612290952";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612290952";
-import { addBuildingAO } from "./building-ao.js?v=202612290952";
+import { M, S } from "./state.js?v=202612291010";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612291010";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612291010";
+import { mountainPeak } from "./landforms.js?v=202612291010";
+import { windMat } from "./wind.js?v=202612291010";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612291010";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612291010";
+import { addCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612291010";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612291010";
+import { inferNpcJob } from "./rules.js?v=202612291010";
+import { assignSchedules } from "./schedule.js?v=202612291010";
+import { Part } from "./geom.js?v=202612291010";
+import { curvedRoof } from "./roof.js?v=202612291010";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291010";
+import { addBuildingAO } from "./building-ao.js?v=202612291010";
+import { buildInterior } from "./hub-interiors.js?v=202612291010";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -225,9 +226,6 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     const swap = Math.abs(sin) === 1;
     addCollider(wx, wz, swap ? ld : lw, swap ? lw : ld, baseY + top);
   };
-  const furn = (lx, lz, lw, ld, lh, color) => {
-    box(lw, lh, ld, color, lx, lh / 2, lz); colLocal(lx, lz, lw, ld, lh);
-  };
   // 기단(돌 받침) + 바닥은 외피가 아니다 (실내 마루까지 투명해지지 않게)
   tagOccluderMesh(
     box(w + 0.7, 0.3, d + 0.7, 0x9a8a76, 0, 0.02, 0, M.chunkGroup, "stone"),
@@ -256,8 +254,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     box(doorW / 2, doorH, 0.09, 0x6a4a2e, -side * doorW / 4, doorH / 2, 0, M.chunkGroup, "wood");
     box(doorW / 2 - 0.15, 0.5, 0.11, 0x54381f, -side * doorW / 4, doorH - 0.45, 0); // 문살
     M.chunkGroup = hs;
-    cyl(0.13, 0.13, h, accent, side * (doorW / 2 + 0.18), h / 2, d / 2 + 0.22); // 문기둥
-    colLocal(side * (doorW / 2 + 0.18), d / 2 + 0.22, 0.3, 0.3, h);
+    // 문기둥: 처마 밑 공포 높이 아래에서 끝나게 낮춰 어떤 거점에서도 처마선 위로 솟지 않는다
+    const doorPillarH = Math.max(1.6, h - 0.5);
+    cyl(0.13, 0.13, doorPillarH, accent, side * (doorW / 2 + 0.18), doorPillarH / 2, d / 2 + 0.14); // 문기둥
+    colLocal(side * (doorW / 2 + 0.18), d / 2 + 0.14, 0.3, 0.3, h);
   }
   // 모서리 기둥 + 창 (불빛이 새는 창호)
   for (const sx of [-1, 1]) {
@@ -285,18 +285,21 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     cyl(0.05, 0.05, 0.72, accent, side * (doorW / 2 + 0.62), 0.36, d / 2 + 0.95);
   }
   // 세로 간판 (거리에서 읽히는 무협식 표식, 글씨 텍스처)
-  box(0.46, 1.78, 0.09, DARK, w / 2 - 0.45, h - 0.97, d / 2 + 0.4);
+  // 외부 간판·등롱 묶음: 실내에 들어가면 통째로 숨긴다 (카메라를 가리지 않게).
+  // 별도 그룹에 모아 정적 병합에서 빠지고(자식이 있는 그룹은 병합 제외) 한 번에 토글한다.
+  const signGroup = new THREE.Group(); signGroup.userData.buildingSign = true; g.add(signGroup);
+  box(0.46, 1.78, 0.09, DARK, w / 2 - 0.45, h - 0.97, d / 2 + 0.4, signGroup);
   if (signText) {
     const vboard = signBoard(signText, 0.4, 1.66, true);
     vboard.position.set(w / 2 - 0.45, h - 0.97, d / 2 + 0.46);
-    g.add(vboard);
+    signGroup.add(vboard);
   }
   for (const side of [-1, 1]) {
     const lampColor = facility === "gisaeng" || facility === "gambling" ? 0xd94f3d : 0xf2c14e;
     const lampMesh = cyl(0.17, 0.17, 0.44, lampColor,
-      side * (doorW / 2 + 0.55), 2.45, d / 2 + 0.4);
+      side * (doorW / 2 + 0.55), 2.45, d / 2 + 0.4, signGroup);
     lampMesh.material = glowMat(lampColor, 0.95);
-    box(0.05, 0.5, 0.05, DARK, side * (doorW / 2 + 0.55), 2.85, d / 2 + 0.4);
+    box(0.05, 0.5, 0.05, DARK, side * (doorW / 2 + 0.55), 2.85, d / 2 + 0.4, signGroup);
     // 문 앞 등롱: 밤에 실제 점광원 (가까운 것만 풀에서 켜진다)
     registerLantern(lampMesh,
       facility === "gisaeng" || facility === "gambling" ? 0xff4a3a
@@ -310,14 +313,14 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     registerLantern(inner, 0xffb060, 1.25, 13);
   }
   // 간판 널(글씨 텍스처) + 이름표
-  box(Math.min(w * 0.72, 4.6) + 0.16, 0.92, 0.12, DARK, 0, h - 0.52, d / 2 + 0.14);
+  box(Math.min(w * 0.72, 4.6) + 0.16, 0.92, 0.12, DARK, 0, h - 0.52, d / 2 + 0.14, signGroup);
   if (signText) {
     const board = signBoard(signText, Math.min(w * 0.72, 4.6), 0.8);
     board.position.set(0, h - 0.52, d / 2 + 0.22);
-    g.add(board);
+    signGroup.add(board);
     const lb = label(signText, "#ffd75e");
     lb.position.set(0, h + 0.36, d / 2 + 1.1); lb.scale.set(2.7, 0.68, 1);
-    g.add(lb);
+    signGroup.add(lb);
   }
   tagNewOccluderMeshes(g, propsBefore, "never"); // 계단·난간·간판·등롱·이름표
   const roofMeshes = addRoof(w, d, h, roofColor);
@@ -326,87 +329,19 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     minZ: z - (swap ? w : d) / 2, maxZ: z + (swap ? w : d) / 2, wallTopY: baseY + h };
   addRoofPlatforms(x, z, w, d, baseY, h, swap, roofRect);
   addPlatform(x, z, swap ? d - 0.1 : w - 0.1, swap ? w - 0.1 : d - 0.1, baseY + 0.24); // 실내 마루
-  // ----- 내부 가구 (facility별) -----
-  const counter = () => furn(0, -d / 2 + 1.15, Math.min(w * 0.58, 4.6), 0.7, 1.05, WOODC);
-  const shelf = (lx) => {
-    furn(lx, -d / 2 + 0.62, 1.5, 0.45, 1.9, DARK);
-    for (let i = 0; i < 3; i++)
-      cyl(0.14, 0.16, 0.34, [0xc2a878, 0x9ab8c8, 0xd98a6a][i], lx - 0.45 + i * 0.45, 1.35, -d / 2 + 0.62);
-  };
-  const roundTable = (lx, lz) => {
-    cyl(0.62, 0.62, 0.09, WOODC, lx, 0.78, lz);
-    cyl(0.09, 0.12, 0.75, DARK, lx, 0.38, lz);
-    colLocal(lx, lz, 1.15, 1.15, 0.85);
-    cyl(0.2, 0.2, 0.45, WOODC, lx + 0.95, 0.22, lz);
-    cyl(0.2, 0.2, 0.45, WOODC, lx - 0.95, 0.22, lz);
-  };
-  const bed = (lx, lz, color) => {
-    furn(lx, lz, 1.05, 2.1, 0.5, color);
-    box(0.7, 0.18, 0.45, 0xf2ead8, lx, 0.58, lz - 0.72);
-  };
-  const crates = (lx, lz, n) => {
-    for (let i = 0; i < n; i++)
-      furn(lx + (i % 2) * 0.95, lz + Math.floor(i / 2) * 0.95, 0.9, 0.9,
-        0.85 + (i === 2 ? 0.8 : 0), 0xa8885e);
-  };
+  // ----- 내부 가구 (건물 크기 비례, 시설별; hub-interiors.js) -----
   const furnitureBefore = occluderSnapshot(g);
-  switch (facility) {
-    case "inn": case "restaurant": case "tea": case "gisaeng":
-      counter(); shelf(-w / 2 + 1.15);
-      roundTable(-w / 4 - 0.4, 0.4); roundTable(w / 4 + 0.4, 0.4);
-      if (w >= 9) roundTable(0, d / 2 - 1.7);
-      if (facility === "inn" || facility === "gisaeng") bed(w / 2 - 1.0, -d / 2 + 1.6, 0x7a8ab8);
-      break;
-    case "gambling": case "blackmarket":
-      furn(0, 0.2, 2.3, 1.45, 0.85, 0x4a6a4a); // 노름판
-      for (let i = 0; i < 3; i++) box(0.16, 0.16, 0.16, 0xf2ead8, -0.5 + i * 0.5, 0.95, 0.2);
-      crates(-w / 2 + 1.0, -d / 2 + 1.0, 3); shelf(w / 2 - 1.15);
-      break;
-    case "office":
-      furn(0, -d / 2 + 1.5, 2.6, 0.95, 0.95, DARK); // 대청 책상
-      box(3.4, 2.0, 0.12, 0x5a6a8a, 0, 1.15, -d / 2 + 0.55); // 병풍
-      furn(-w / 2 + 0.75, 0, 0.5, 2.2, 1.7, DARK); // 무기 거치대
-      furn(w / 2 - 0.75, 0, 0.5, 2.2, 1.7, DARK);
-      break;
-    case "bureau": case "station": case "warehouse":
-      counter(); crates(-w / 2 + 1.0, -d / 2 + 1.0, 4); crates(w / 2 - 1.9, 0.6, 3);
-      furn(w / 2 - 0.8, -d / 2 + 1.3, 0.55, 1.8, 1.6, DARK); // 창·깃발 거치
-      break;
-    case "smithy":
-      furn(-w / 2 + 1.15, -d / 2 + 1.15, 1.6, 1.4, 1.0, 0x5a4a42); // 화덕
-      box(1.1, 0.22, 0.9, 0xff7a2a, -w / 2 + 1.15, 1.1, -d / 2 + 1.15); // 숯불
-      furn(-0.6, 0.3, 0.85, 0.55, 0.75, 0x3a3a44); // 모루
-      furn(w / 2 - 0.8, -0.4, 0.5, 2.4, 1.5, DARK); // 검 거치대
-      counter();
-      break;
-    case "pharmacy":
-      counter(); shelf(-w / 2 + 1.15); shelf(w / 2 - 1.15);
-      for (let i = 0; i < 3; i++)
-        cyl(0.13, 0.2, 0.55, 0x5a8a4a, -1.2 + i * 1.2, 2.15, -d / 2 + 1.5); // 약초 다발
-      break;
-    case "shrine":
-      furn(0, -d / 2 + 1.0, 2.2, 0.75, 1.0, DARK); // 제단
-      cyl(0.09, 0.12, 0.5, 0xc2a878, -0.7, 1.25, -d / 2 + 1.0);
-      cyl(0.09, 0.12, 0.5, 0xc2a878, 0.7, 1.25, -d / 2 + 1.0);
-      box(0.3, 0.3, 0.3, 0xffb84e, 0, 1.2, -d / 2 + 1.0);
-      break;
-    case "house":
-      bed(-w / 2 + 1.0, -d / 2 + 1.6, 0x8a9a7a);
-      roundTable(w / 4, 0.2); crates(w / 2 - 1.6, -d / 2 + 0.9, 2);
-      break;
-    default: // shop/cloth/silk/book/pawn 등 상점류
-      counter(); shelf(-w / 2 + 1.15); shelf(w / 2 - 1.15);
-      crates(-w / 2 + 1.0, d / 2 - 1.6, 2);
-      break;
-  }
+  buildInterior({ w, d, h, facility, signText, WOODC, DARK, accent, colLocal, open: true });
   tagNewOccluderMeshes(g, furnitureBefore, "interior"); // 실내 가구·소품 불투명
   M.chunkGroup = saved;
   // 실내 판정 등록 (거점 씬 안에서만; 야외 길가 건물은 광선 반투명으로 충분)
   if (!S.wilderness) {
     const hw = (swap ? d : w) / 2, hd = (swap ? w : d) / 2;
     S.openBuildings.push({ sign: signText, facility, x, z, w, d, rotationY: rotY,
-      baseY, group: g, roofMeshes,
+      baseY, group: g, roofMeshes, signGroup,
       minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
+    (M.buildingSigns ||= []).push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd,
+      topY: baseY + 2.6, group: signGroup });
   }
   return g;
 }

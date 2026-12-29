@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612290952";
-import { toast } from "./ui.js?v=202612290952";
+import { titleFor } from "./rules.js?v=202612291010";
+import { toast } from "./ui.js?v=202612291010";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -10,6 +10,7 @@ export const M = {
   chunkGroup: null, // 현재 거점 청크 (한 번에 하나만 렌더링, 이동 시 dispose)
   innkeeper: undefined, merchant: undefined, hero: undefined,
   bandit: undefined, brother: undefined, innRoof: [], denRoof: [],
+  buildingSigns: [], // 실내 진입 시 숨기는 외부 간판·등롱 그룹 {minX..maxZ, topY, group}
   compassLastAt: -1e9, mapDragMoved: false, lastTitle: null, // S 정의 후 초기화
 };
 export const S = {
