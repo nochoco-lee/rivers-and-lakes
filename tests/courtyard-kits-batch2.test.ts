@@ -778,3 +778,11 @@ test("2차 신규 NPC 10명: 벽 여유(야외 ≥0.95m)·부품에서 0.85m+배
     assert.ok(Math.hypot(keeper.x - grand.x, keeper.z - grand.z) <= 5, "지기는 주석비 곁에");
   }
 });
+
+// ── 3D 키트: 충돌체 높이는 top (없는 c.h 를 쓰면 지오메트리가 NaN 이 되어 안 보인다) ──
+test("2차 3D 키트: 충돌체 필드(c.top/c.poleH)만 쓰고 없는 c.h 로 NaN 지오메트리를 만들지 않는다", () => {
+  const src = readFileSync(new URL("../src/game/courtyard-kits.js", import.meta.url), "utf8");
+  assert.ok(!/\bc\.h\b/.test(src), "충돌체 c 에는 h 가 없다 — c.top 을 써야 한다");
+  assert.ok(src.includes("drawPlumArchery") && src.includes("drawSteleShrine"), "2차 키트 그리기 함수");
+  assert.ok(src.includes("courtyardSignTex") && src.includes("steleTex"), "표지판·석비 캔버스 글씨 텍스처");
+});

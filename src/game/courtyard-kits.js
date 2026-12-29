@@ -3,14 +3,14 @@
 // 약초원·연단 마당 / 노천 찻집·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612292600";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612292600";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612292600";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612292600";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292600";
-import { Part } from "./geom.js?v=202612292600";
-import { curvedRoof } from "./roof.js?v=202612292600";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612292600";
+import { M, S } from "./state.js?v=202612292700";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612292700";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612292700";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612292700";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292700";
+import { Part } from "./geom.js?v=202612292700";
+import { curvedRoof } from "./roof.js?v=202612292700";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612292700";
 
 const DARK = 0x4a3826;
 
@@ -686,14 +686,15 @@ function drawPlumArchery(spec, style, g) {
         cc.fillText(txt, W / 2, H / 2 + 3);
       }), 0.42, 0.21);
       plate.position.set(lx, 0.52, lz + 0.29); g.add(plate);
-    } else if (c.kind === "backstop") { // 짚·목 받침벽
-      B(c.w, c.h - 0.34, 0.42, 0xc9a85a, lx, 0.17 + (c.h - 0.34) / 2, lz);
+    } else if (c.kind === "backstop") { // 짚·목 받침벽 (충돌체 높이는 c.top)
+      const top = c.top;
+      B(c.w, top - 0.34, 0.42, 0xc9a85a, lx, 0.17 + (top - 0.34) / 2, lz);
       for (const sx of [-1, 0, 1])
-        B(0.22, c.h - 0.1, 0.5, style.woodDark, lx + sx * (c.w / 2 - 0.2), (c.h - 0.1) / 2, lz);
+        B(0.22, top - 0.1, 0.5, style.woodDark, lx + sx * (c.w / 2 - 0.2), (top - 0.1) / 2, lz);
       for (let i = -3; i <= 3; i++)
-        B(0.06, c.h - 0.5, 0.06, 0x8a6a3a, lx + i * 1.12, 0.18 + (c.h - 0.5) / 2, lz + 0.23);
-      B(c.w, 0.16, 0.56, style.woodDark, lx, c.h - 0.2, lz);
-      const cap = B(c.w + 0.24, 0.12, 1.0, style.roof, lx, c.h - 0.04, lz); cap.rotation.x = 0.1;
+        B(0.06, top - 0.5, 0.06, 0x8a6a3a, lx + i * 1.12, 0.18 + (top - 0.5) / 2, lz + 0.23);
+      B(c.w, 0.16, 0.56, style.woodDark, lx, top - 0.2, lz);
+      const cap = B(c.w + 0.24, 0.12, 1.0, style.roof, lx, top - 0.04, lz); cap.rotation.x = 0.1;
     } else if (c.kind === "target") { // A자 목틀 + 동심원 과녁
       for (const sx of [-1, 1]) {
         const leg = B(0.12, 2.0, 0.12, style.wood, lx + sx * 0.5, 0.95, lz - 0.02); leg.rotation.z = sx * 0.22;
