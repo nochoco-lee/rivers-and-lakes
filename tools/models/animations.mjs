@@ -104,9 +104,10 @@ export function walkPose(t) {
     LeftShoulder: qY(0.040 * cos),
     RightShoulder: qY(0.040 * cos),
     // 팔: 다리와 반대 위상 스윙 + 살짝 외전(소매가 몸통을 뚫지 않게)
-    LeftArm: qEuler(0.22 * cos - 0.03, 0, 0.085),
-    RightArm: qEuler(-0.22 * cos - 0.03, 0, -0.085),
-    LeftForeArm: qX(-0.22 - 0.18 * Math.max(0, -cos)),
+    // 왼팔(석장 든 쪽)은 스윙을 살짝 줄이고 팔꿈치를 조금 더 굽혀 석장 끝이 바닥을 긁지 않게 한다
+    LeftArm: qEuler(0.14 * cos - 0.03, 0, 0.10),
+    RightArm: qEuler(-0.20 * cos - 0.03, 0, -0.085),
+    LeftForeArm: qX(-0.36 - 0.14 * Math.max(0, -cos)),
     RightForeArm: qX(-0.22 - 0.18 * Math.max(0, cos)),
   });
 }
@@ -149,13 +150,14 @@ export function raisePose(t) {
     Spine: qX(-0.04 * k), Spine1: qX(-0.02 * k), Spine2: qX(-0.03 * k),
     Neck: qX(-0.04 * k), Head: qX(-0.09 * k),
     LeftShoulder: qZ(0.20 * k), RightShoulder: qZ(-0.20 * k),
-    // 외전 ~140° + 살짝 앞으로, 팔꿈치 미세 굽힘. 손목은 안쪽으로 접어(석장이 머리를 관통하지 않게) 균형 잡는다
-    LeftArm: qMul(qZ(2.05 * k), qX(-0.08 * k)),
-    RightArm: qMul(qZ(-2.05 * k), qX(-0.08 * k)),
-    LeftForeArm: qX(-0.12 * k),
-    RightForeArm: qX(-0.12 * k),
-    LeftHand: qZ(-1.10 * k),
-    RightHand: qZ(1.10 * k),
+    // 외전 ~135° + 살짝 뒤로 젖힌 활짝 든 자세, 팔꿈치 미세 굽힘.
+    // 손목은 안쪽으로 살짝 접어(왼손의 석장이 얼굴 앞을 가로지르지 않고 머리 위로 비스듬히 솟게)
+    LeftArm: qMul(qZ(1.95 * k), qX(0.40 * k)),
+    RightArm: qMul(qZ(-1.95 * k), qX(0.40 * k)),
+    LeftForeArm: qX(-0.06 * k),
+    RightForeArm: qX(-0.06 * k),
+    LeftHand: qZ(-1.05 * k),
+    RightHand: qZ(1.05 * k),
   });
 }
 export function raiseHips(t) {

@@ -110,14 +110,14 @@ floor.rotation.x = -Math.PI / 2; floor.position.y = -0.061; floor.receiveShadow 
 
 // ---------- 카메라 뷰 (view param) ----------
 function setView(v) {
-  const D = 4.55;
-  const look = new THREE.Vector3(0, 1.00, 0);
-  let az = 32 * Math.PI / 180, el = 9 * Math.PI / 180;
+  let D = 5.35, az = 30 * Math.PI / 180, el = 9 * Math.PI / 180;
   if (v === "front") { az = 0; el = 5 * Math.PI / 180; }
   else if (v === "quarter") { az = 30 * Math.PI / 180; el = 9 * Math.PI / 180; }
-  else if (v === "side") { az = 90 * Math.PI / 180; el = 4 * Math.PI / 180; }
+  else if (v === "sidequarter") { az = 62 * Math.PI / 180; el = 6 * Math.PI / 180; D = 5.25; }
+  else if (v === "side") { az = 90 * Math.PI / 180; el = 4 * Math.PI / 180; D = 5.15; }
   else if (v === "back") { az = 180 * Math.PI / 180; el = 7 * Math.PI / 180; }
   else if (v === "backquarter") { az = 148 * Math.PI / 180; el = 9 * Math.PI / 180; }
+  const look = new THREE.Vector3(0, 1.00, 0);
   const pos = new THREE.Vector3(Math.sin(az) * Math.cos(el) * D, look.y + Math.sin(el) * D + 0.12, Math.cos(az) * Math.cos(el) * D);
   camera.position.copy(pos); camera.lookAt(look);
   return az;
@@ -152,13 +152,11 @@ async function main() {
   const sat = charModel.group.getObjectByName("hat_satgat"); if (sat) sat.visible = false;
   RIG.tintCharacter(char, CHAR_TINT);
 
-  abbot.group.position.set(ABBOT_X, 0, 0);
-  char.group.position.set(CHAR_X, 0, 0);
+  // 화면 왼쪽 = 방장 스님, 오른쪽 = 일반 캐릭터 (카메라가 어느 방위로 돌아도 나란히 서게: 카메라의 화면-오른쪽 축에 배치)
+  const rightAxis = new THREE.Vector3(Math.cos(azim), 0, -Math.sin(azim));
+  abbot.group.position.copy(rightAxis).multiplyScalar(-0.80);
+  char.group.position.copy(rightAxis).multiplyScalar(0.80);
   scene.add(abbot.group); scene.add(char.group);
-  if (VIEW === "side") { // 순수 측면: 카메라는 +X 에서 -X 를 본다 → 모델을 Z 축으로 나열
-    abbot.group.position.set(0, 0, 0.62);
-    char.group.position.set(0, 0, -0.62);
-  }
 
   // ---------- 뼈대 오버레이 (bones=1) ----------
   const helpers = [];

@@ -352,6 +352,8 @@ export function makeSolver(skel, kind) {
     return finish();
   }
   const abbotSkirtOpts = { top: 1.03, hem: 0.145, pow: 1.25, legMax: 0.72, sideX: 0.11, shin: 0.42, shinY0: 0.60, shinY1: 0.22 };
+  // 가사(진홍 겉옷) 아래자락은 치마보다 얇고 단단한 천 → 다리 추종을 조금 줄여 각진 들뜸을 막는다
+  const abbotKasayaOpts = { top: 1.03, hem: 0.505, pow: 1.4, legMax: 0.55, sideX: 0.12, shin: 0.22, shinY0: 0.60, shinY1: 0.45 };
   const abbotLegOpts = { kneeY: J("LeftLeg")[1], kneeR: 0.065, footY: J("LeftFoot")[1], footR: 0.05, hipY0: 0.90, hipY1: 1.015, hipMax: 0.35, toeZ0: 0.050, toeZ1: 0.130, toePivotZ: 0.018, toeY0: 0.115, toeY1: 0.045 };
   const abbotArmOpts = { elbowR: 0.062, wristR: 0.03, allowHand: false };
   const abbotHandArmOpts = { elbowR: 0.05, wristR: 0.028, allowHand: true };
@@ -410,7 +412,7 @@ export function makeSolver(skel, kind) {
       if (tag === "sash_tail") return skirtRule(p, abbotSkirtOpts);
       if (tag === "skirt" || tag === "skirt_seam" || tag === "skirt_liner") return skirtRule(p, abbotSkirtOpts);
       if (tag === "kasaya_front" || tag === "kasaya_back" || tag === "kasaya_front_trim" || tag === "kasaya_back_trim")
-        return p[1] >= 1.03 ? torsoRule(p) : skirtRule(p, abbotSkirtOpts);
+        return p[1] >= 1.03 ? torsoRule(p) : skirtRule(p, abbotKasayaOpts);
       if (tag === "torso" || tag === "collar" || tag === "collar_inner" || tag === "sash" || tag === "kasaya_band" || tag === "kasaya_trim" || tag === "clasp")
         return torsoRule(p, { collarNeck: tag === "collar" || tag === "collar_inner" });
       if (tag === "trousers" || tag === "shoes") return legRule(p, p[0] >= 0 ? "Left" : "Right", abbotLegOpts);
