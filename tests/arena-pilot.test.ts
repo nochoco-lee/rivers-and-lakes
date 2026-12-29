@@ -20,7 +20,7 @@ import {
   ARENA_STYLES, arenaStageSpec, arenaCollision,
 } from "../src/game/arena-kit-spec.js";
 import {
-  ARENA_DUMMY_CAP, ARENA_DUMMY_COST, ARENA_DUMMY_XP, arenaDay, dummyDayInfo, dummyTrainingPlan,
+  ARENA_DUMMY_CAP, ARENA_DUMMY_COST, ARENA_DUMMY_XP, ARENA_SPAR_REWARD, arenaDay, dummyDayInfo, dummyTrainingPlan,
   emptyArenaState, recordDummyRound, recordSpar, rumorLine, rumorTier, sanitizeArenaState,
   sparMasterGreeting, sparRecord, sparReward, sparScoreText,
 } from "../src/game/arena-rules.js";
@@ -251,7 +251,10 @@ test("친선 비무 규칙: 첫 승 후함·추가 승 소액·패배는 통찰�
   const DAY = 3 * 1440 + 540;
   let st = emptyArenaState();
   const r0 = sparRecord(st, "hangzhou");
-  assert.deepEqual(r0, { wins: 0, losses: 0, lastDay: 0 });
+  assert.deepEqual(r0, { wins: 0, losses: 0, lastDay: -1 });
+  // 0일차 첫 승도 "오늘 첫 승"으로 후하게 (lastDay -1 센티널)
+  assert.equal(sparReward(true, r0, 600).full, true);
+  assert.equal(sparReward(true, r0, 600).gold, ARENA_SPAR_REWARD.firstWin.gold);
   assert.equal(sparScoreText(r0), "전적 없음");
   assert.equal(rumorTier(st, "hangzhou"), 0);
 

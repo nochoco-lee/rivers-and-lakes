@@ -87,7 +87,8 @@ export function sparRecord(arena, hubId) {
   return {
     wins: Math.floor(finite0(rec?.wins)),
     losses: Math.floor(finite0(rec?.losses)),
-    lastDay: Math.floor(finite0(rec?.lastDay)),
+    // 기록이 없으면 -1 (0일차와 겹치지 않게): 첫 날 첫 승도 '오늘 첫 승'으로 후하게 치른다
+    lastDay: rec ? Math.floor(finite0(rec.lastDay)) : -1,
   };
 }
 

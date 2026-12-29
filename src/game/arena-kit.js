@@ -3,12 +3,12 @@
 // 깃발·관람 차양·북·징·병기 거치대·목인항·의뢰 게시판을 만든다. 배치 수치는
 // arena-kit-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·상호작용
 // 지점 등록만 한다. 다른 27개 거점에도 같은 요소(stage 설정)만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612291905";
-import { box, cyl, glowMat, label, mat, registerLantern, signBoard, windBox } from "./scene.js?v=202612291905";
-import { addCollider, addPlatform } from "./physics.js?v=202612291905";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291905";
-import { windMat } from "./wind.js?v=202612291905";
-import { ARENA_STYLES, arenaStageSpec } from "./arena-kit-spec.js?v=202612291905";
+import { M, S } from "./state.js?v=202612291925";
+import { box, cyl, glowMat, label, mat, registerLantern, windBox } from "./scene.js?v=202612291925";
+import { addCollider, addPlatform } from "./physics.js?v=202612291925";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612291925";
+import { windMat } from "./wind.js?v=202612291925";
+import { ARENA_STYLES, arenaStageSpec } from "./arena-kit-spec.js?v=202612291925";
 
 const BRASS = 0xd9b13d, DARK = 0x4a3826, PALE = 0xe8dcc0;
 
@@ -208,10 +208,8 @@ export function buildArenaStage(el) {
     roof.rotation.x = 0.17;
     box(aw + 0.8, 0.12, 0.16, style.wood, ax, ph - 0.26, az + ad / 2 + 0.05);
     box(aw + 0.7, 0.1, 0.1, DARK, ax, ph + 0.2, az - ad / 2);
-    // 이름 현판 (차양 앞 처마)
-    const plaque = signBoard(style.name, 2.9, 0.72);
-    plaque.position.set(ax, ph - 0.66, az + ad / 2 + 0.06);
-    plaque.userData.keepWithAsset = true; g.add(plaque);
+    // (현판은 차양 앞 처마에 달면 모서리 석주 화로 뒤에 가려 남쪽에서 보이지 않는다
+    //  → 연무대 이름은 무대 위 이름표(label)가 맡고, 차양은 처마 띠만 둔다)
     // 의자 3
     for (const b of spec.benches) {
       const [bx, bz] = L(b.x, b.z);
