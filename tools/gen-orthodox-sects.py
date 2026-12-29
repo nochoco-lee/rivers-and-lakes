@@ -68,9 +68,14 @@ class Sect:
         self.hall_by_key = {}
         self.problems = []
         self.rng = random.Random(sum(ord(c) for c in self.id) * 7919)
-        # 기존 구조물 보존
+        # 기존 구조물 보존 (재실행 대비 같은 (kind,x,z,w,d,scale) 중복은 한 번만)
+        seen = set()
         for e in old["elements"]:
             if e["kind"] in STRUCT_KINDS:
+                key = (e["kind"], e.get("x"), e.get("z"), e.get("w"), e.get("d"), e.get("scale"))
+                if key in seen:
+                    continue
+                seen.add(key)
                 self.elements.append(json.loads(json.dumps(e)))
         self.req_ids = [n["id"] for n in old["npcs"]]
 
@@ -652,7 +657,8 @@ def build_huashan(old):
     s.hall("t1_dorm", "제자숙소", "house", 11, 8, 4.4, 26, 58, T1Y, "outer")
     s.hall("t1_copy", "필사각", "book", 11, 8, 4.2, -30, -3, T1Y, "outer")
     s.hall("t1_bigeom", "비검정", "shrine", 11, 8, 4.2, 30, -3, T1Y, "outer")
-    s.arena(0, 26, 28, 16, base=T1Y, zone="outer")  # 비검 연무장
+    if not any(e["kind"] == "arena" and e.get("x") == 0 and e.get("z") == 26 for e in s.elements):
+        s.arena(0, 26, 28, 16, base=T1Y, zone="outer")  # 비검 연무장 (기존 T2 연무장과 별개의 작은 연무장)
     s.road(0, 28, 14, 78.4, ROAD_B, T1Y)
     s.road(-35, 45, 62, 8, ROAD_B, T1Y)
     s.road(-35, 30, 62, 7, ROAD_B, T1Y)
@@ -1322,7 +1328,923 @@ def build_emei(old):
     return s
 
 
-BUILDERS = {"huashan": build_huashan, "wudang": build_wudang, "emei": build_emei}
+# =====================================================================
+# 4. 곤륜파 — 설산 고산 요새(빙성)와 옥허전 내성
+# =====================================================================
+def build_kunlun(old):
+    s = Sect(old)
+    V, CY = 0, 5.71
+    # ---------- 마을: 곤륜촌 ----------
+    s.road(0, 168, 302.4, 22.4, ROAD_A)
+    s.road(0, 143, 16.8, 44, ROAD_B)
+    s.road(0, 203, 16.8, 58, ROAD_B)
+
+    def vh(key, sign, fac, w, d, h, x, front, facing, base=V, zone="village"):
+        cz = front - d / 2 if facing == 0 else front + d / 2
+        return s.hall(key, sign, fac, w, d, h, x, cz, base, zone, rot=facing)
+
+    vh("v_bureau", "곤륜표국", "bureau", 13, 9, 4.3, -140, 156.4, 0.0)
+    vh("v_book", "서역서점", "book", 11, 8, 3.9, -108, 156.4, 0.0)
+    vh("v_inn", "설산객잔", "inn", 16, 11, 4.7, -74, 156.4, 0.0)
+    vh("v_pharm", "천산약방", "pharmacy", 11, 8, 3.9, -42, 156.4, 0.0)
+    vh("v_cloth", "모피포목", "cloth", 11, 8, 3.9, 42, 156.4, 0.0)
+    vh("v_station", "곤륜역참", "station", 12, 8.5, 4.2, 74, 156.4, 0.0)
+    vh("v_house", "설원객사", "house", 12, 9, 4.0, 108, 156.4, 0.0)
+    vh("v_shrine", "곤륜사당", "shrine", 9, 7, 3.8, 140, 156.4, 0.0)
+    vh("v_rest2", "설원주점", "restaurant", 13, 9, 4.2, -108, 179.6, math.pi)
+    vh("v_rest", "설화주루", "restaurant", 15, 10, 4.4, -74, 179.6, math.pi)
+    vh("v_shop", "설원잡화", "shop", 12, 9, 4.0, -42, 179.6, math.pi)
+    vh("v_smith", "빙철대장간", "smithy", 11, 8.5, 4.1, 42, 179.6, math.pi)
+    vh("v_tea", "곤륜다루", "tea", 11, 8, 3.9, 74, 179.6, math.pi)
+    vh("v_house2", "설산당", "house", 12, 9, 4.0, 108, 179.6, math.pi)
+    for x in (-110, -30, 30, 110):
+        s.closed(10, 7, 3.4, x, 200, V, "village", rot=math.pi)
+    for sx, sz, sign in [(-25, 160.4, "떡 노점"), (25, 160.4, "과일 노점"),
+                         (-25, 176.2, "약초 노점"), (25, 176.2, "차 노점")]:
+        s.stall(sx, sz, sign, zone="village", color=0x5a7a9a)
+    s.table(-52, 164.4); s.table(52, 172.4)
+    s.chest(-80.0, 146.8)
+
+    # ---------- 산길 (path, base 0) ----------
+    s.road(0, 109, 14, 40, ROAD_B)
+    s.hall("p_tea", "빙성정", "tea", 9, 7, 4.0, -30, 112, V, "path", rot=math.pi / 2)
+    s.hall("p_jeong", "설로정", "shrine", 8, 6.5, 4.0, 30, 112, V, "path", rot=-math.pi / 2)
+
+    # ---------- 외곽: 빙성 마당 (base 0) ----------
+    s.hall("o_guest", "설객당", "house", 13, 10, 4.8, -128, 66, V, "outer", rot=math.pi / 2)
+    s.hall("o_pharm", "설삼약방", "pharmacy", 13, 10, 4.8, -128, 44, V, "outer", rot=math.pi / 2)
+    s.hall("o_store", "군량창고", "warehouse", 13, 10, 4.8, -128, -40, V, "outer", rot=math.pi / 2)
+    s.hall("o_rest", "화로식당", "restaurant", 13, 10, 4.7, 128, 66, V, "outer", rot=-math.pi / 2)
+    s.hall("o_smith", "한철대장간", "smithy", 13, 10, 4.8, 128, 44, V, "outer", rot=-math.pi / 2)
+    s.hall("o_book", "빙심서재", "book", 13, 10, 4.8, 128, -40, V, "outer", rot=-math.pi / 2)
+    s.hall("o_ok", "빙옥각", "house", 13, 9, 4.6, -46, -74.5, V, "outer")
+    s.hall("o_drill", "풍설연무당", "office", 13, 9, 4.6, 46, -74.5, V, "outer")
+    s.hall("o_hearth", "화덕당", "house", 13, 9, 4.6, -56, 54.5, V, "outer", rot=math.pi)
+    s.hall("o_tavern", "빙설주루", "restaurant", 13, 9, 4.7, 56, 54.5, V, "outer", rot=math.pi)
+    s.hall("o_inngate", "설문객관", "house", 12, 8, 4.6, -30, 76, V, "outer")
+    s.hall("o_shrine", "빙성향당", "shrine", 12, 8, 4.6, 30, 76, V, "outer")
+    s.road(0, 60, 14, 56, ROAD_B)
+    s.road(0, 40, 200, 8, ROAD_B)
+    s.road(0, 0, 12, 66, ROAD_B, None) if False else None
+    s.road(0, -30, 14, 56, ROAD_B)
+    s.road(0, -74, 60, 6, ROAD_B)
+    s.road(-108, 30, 8, 80, ROAD_B)
+    s.road(108, 30, 8, 80, ROAD_B)
+
+    # ---------- 핵심 테라스: 옥허전 내성 (core, base 5.71) ----------
+    s.hall("k_main", "곤륜 옥허전", "office", 24, 14, 6.6, 0, -160, CY, "core")
+    s.hall("k_sutra", "빙심서각", "book", 14, 9, 5.4, -84, -175.5, CY, "core")
+    s.hall("k_store", "천지당", "warehouse", 13, 9, 5.2, -44, -175.5, CY, "core")
+    s.hall("k_law", "설원계율당", "office", 13, 9, 5.4, 44, -175.5, CY, "core")
+    s.hall("k_elder", "장로원", "house", 14, 9, 5.2, 84, -175.5, CY, "core")
+    s.hall("k_hanok", "한옥거처", "house", 13, 9, 5.2, -100, -107.5, CY, "core", rot=math.pi)
+    s.hall("k_okgyeong", "옥경당", "house", 13, 9, 5.2, -64, -107.5, CY, "core", rot=math.pi)
+    s.hall("k_dorm", "곤륜숙소", "house", 13, 9, 5.2, 64, -107.5, CY, "core", rot=math.pi)
+    s.hall("k_pharm", "빙설약방", "pharmacy", 13, 9, 5.2, 100, -107.5, CY, "core", rot=math.pi)
+    s.hall("k_guest", "빙성객사", "house", 12, 8, 5.0, -28, -97, CY, "core")
+    s.hall("k_jeong", "북풍정", "shrine", 12, 8, 5.0, 28, -97, CY, "core")
+    s.road(0, -122, 12, 60, ROAD_B, CY)
+    s.road(0, -131, 212, 6, ROAD_B, CY)
+    s.road(-84, -133, 8, 40, ROAD_B, CY)
+    s.road(-44, -133, 8, 40, ROAD_B, CY)
+    s.road(44, -133, 8, 40, ROAD_B, CY)
+    s.road(84, -133, 8, 40, ROAD_B, CY)
+
+    # ---------- NPC: 곤륜파 (기존 29명 유지) ----------
+    M, C, Bg = "martial", "commoner", "beggar"
+    s.in_hall("v_inn", "kunlun_innkeeper", "설산객잔 주인", C, "innkeeper", "village", "어서 오시오. 곤륜촌에서 곤륜으로 가는 길이오.", slot="back", wander=1.12)
+    s.in_hall("v_inn", "kunlun_waiter", "점소이", C, "waiter", "village", "무엇을 드시겠습니까?", slot="front2", wander=1.4)
+    s.in_hall("v_pharm", "kunlun_pharmacist", "천산약방 주인", C, "pharmacist", "village", "약재가 늘 부족하오.", slot="back", wander=1.12)
+    s.in_hall("v_book", "kunlun_bookseller", "서역서점 주인", C, "merchant", "village", "무학 서적과 서역 풍물지가 있소.", slot="back", wander=1.12)
+    s.in_hall("v_cloth", "kunlun_clothier", "모피포목 주인", C, "merchant", "village", "두꺼운 모피 도포가 있소.", slot="back", wander=1.12)
+    s.in_hall("v_shop", "kunlun_grocer", "설원잡화 주인", C, "merchant", "village", "건량이며 금창약이며 다 있소.", slot="back", wander=1.12)
+    s.in_hall("v_smith", "kunlun_smith", "대장장이", C, "smith", "village", "곤륜 병기도 내가 벼리오.", slot="back", wander=1.12)
+    s.in_hall("v_rest", "kunlun_restaurant", "설화주루 주인", C, "restaurant_host", "village", "하산한 제자들이 즐겨 찾소.", slot="back", wander=1.12)
+    s.in_hall("v_tea", "kunlun_tea", "곤륜다루 주인", C, "tea_host", "village", "따뜻한 차 한 잔 하시오.", slot="back", wander=1.12)
+    s.in_hall("v_station", "kunlun_station", "곤륜역참지기", C, "station_keeper", "village", "말은 역참 표지에서 빌리시오.", slot="back", wander=1.12)
+    s.npc("kunlun_beggar", "개방 거지", -14, V, 170.8, "beggar", "beggar", "village", "곤륜 소문은 개방이 다 압니다.", wander=7, color=Bg)
+    for i, (x, z) in enumerate([(-67, 162.4), (67, 176.4), (-112, 162.4), (112, 176.4), (28, 162.4)]):
+        s.npc(f"kunlun_resident{i + 1}", "곤륜촌 주민", x, V, z, C, "resident", "village", "곤륜 덕에 이 마을이 번창하오.", wander=8.4)
+    s.npc("kunlun_traveler1", "강호 여행객", 11.2, V, 182, C, "traveler", "village", "곤륜 구경을 왔소.", wander=8.4)
+    s.npc("kunlun_porter1", "짐꾼", 5.6, V, 162.4, C, "porter", "village", "짐을 나르는 길이오.", wander=8.4)
+    # 마을 새 NPC
+    s.in_hall("v_bureau", "kunlun_escort_master", "곤륜표국 표두", M, "escort", "village", "서역 길의 표물은 우리가 지키오.", slot="front", wander=1.12)
+    s.in_hall("v_shrine", "kunlun_shrine_keeper", "곤륜사당 지기", C, "shrine_keeper", "village", "산신께 설산 무사를 빌고 가시오.", slot="front", wander=1.0)
+    s.in_hall("v_house", "kunlun_guest_keeper", "설원객사 지기", C, "resident", "village", "객사에 불을 피워 두었소.", slot="front", wander=1.0)
+    s.in_hall("v_rest2", "kunlun_rest2_host", "설원주점 주인", C, "restaurant_host", "village", "뜨끈한 술 한 잔 어떻소.", slot="back", wander=1.12)
+    s.in_hall("v_inn", "kunlun_inn_guest", "객잔 나그네", C, "traveler", "village", "서역으로 가는 길에 들렀소.", slot="front3", wander=1.0)
+    s.in_hall("v_tea", "kunlun_tea_guest", "다루 차객", C, "traveler", "village", "설산 차가 몸을 녹여 주오.", slot="front2", wander=1.0)
+    s.in_hall("v_smith", "kunlun_smith_helper", "대장장이 조수", C, "smith", "village", "화덕을 지피고 있소.", slot="front2", wander=1.0)
+    for nid, nm, x, z in [("kunlun_stall_tteok", "떡 노점 상인", -25, 162.4), ("kunlun_stall_fruit", "과일 노점 상인", 25, 162.4),
+                          ("kunlun_stall_herb", "약초 노점 상인", -25, 174.2), ("kunlun_stall_tea", "차 노점 상인", 25, 174.2)]:
+        s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
+    s.npc("kunlun_resident6", "곤륜촌 주민", -60, V, 170.0, C, "resident", "village", "곤륜 덕에 이 마을이 번창하오.", wander=8.4)
+    s.npc("kunlun_village_patrol", "곤륜촌 순찰", 60, V, 170.5, M, "patrol", "village", "촌 입구를 살피는 중이오.", route=[[-120, 170.5], [120, 170.5], [120, 165.5], [-120, 165.5]], speed=1.6)
+    # 산길·성문
+    s.in_hall("p_tea", "kunlun_path_tea_owner", "빙성정 주인", C, "tea_host", "path", "성문을 오르기 전에 차 한 잔 하시오.", slot="back", wander=1.12)
+    s.in_hall("p_jeong", "kunlun_path_jeong_keeper", "설로정 노인", C, "shrine_keeper", "path", "빙성 가는 길의 무사를 비는 곳이오.", slot="front", wander=1.0)
+    s.npc("kunlun_guard1", "성문지기", -9.52, V, 98, M, "guard", "path", "곤륜 빙성문이오.", wander=2.24)
+    s.npc("kunlun_guard2", "성문지기", 9.52, V, 98, M, "guard", "path", "무기를 거두고 성문을 지나시오.", wander=2.24)
+    # 외곽 (기존 4 + 새)
+    s.in_hall("o_guest", "kunlun_host", "지객 제자", M, "martial", "outer", "눈바람을 피하시오.", slot="back", wander=1.12)
+    s.in_hall("o_rest", "kunlun_cook", "식당지기", C, "waiter", "outer", "뜨거운 국이 있소.", slot="back", wander=1.12)
+    s.in_hall("o_pharm", "kunlun_sect_pharmacist", "약방 제자", C, "pharmacist", "outer", "동상약이 있소.", slot="back", wander=1.12)
+    s.in_hall("o_smith", "kunlun_sect_smith", "대장간 제자", C, "smith", "outer", "한철검을 다루오.", slot="back", wander=1.12)
+    s.in_hall("o_store", "kunlun_gungryang_keeper", "군량창고 지기", C, "clerk", "outer", "빙성의 군량을 지키오.", slot="back", wander=1.12)
+    s.in_hall("o_book", "kunlun_bingsim_keeper", "빙심서재 지기", C, "clerk", "outer", "서역의 지리와 검보가 있소.", slot="front", wander=1.0)
+    s.in_hall("o_ok", "kunlun_okgak_res", "빙옥각 제자", C, "resident", "outer", "성벽 너머 바람이 매섭소.", slot="front", wander=1.0)
+    s.in_hall("o_drill", "kunlun_drill_master", "풍설연무당 사범", M, "martial", "outer", "눈바람 속에서 검을 세워라.", slot="front", wander=1.2)
+    s.in_hall("o_hearth", "kunlun_hearth_res", "화덕당 지기", C, "resident", "outer", "화덕 곁이 가장 따뜻하오.", slot="front", wander=1.0)
+    s.in_hall("o_tavern", "kunlun_tavern2_owner", "빙설주루 주인", C, "restaurant_host", "outer", "얼큰한 설주가 몸을 풀어 주오.", slot="back", wander=1.12)
+    s.in_hall("o_inngate", "kunlun_gate_guest", "설문객관 지기", C, "resident", "outer", "성문 안의 객관이오.", slot="front", wander=1.0)
+    s.in_hall("o_shrine", "kunlun_bingsung_keeper", "빙성향당 향도", C, "shrine_keeper", "outer", "빙성의 안녕을 기원하오.", slot="front", wander=1.0)
+    s.in_hall("o_rest", "kunlun_rest_guest", "화로식당 손님", M, "martial", "outer", "국 한 그릇에 힘이 나오.", slot="front2", wander=1.0)
+    s.in_hall("o_pharm", "kunlun_pharm_boy", "설삼약방 약동", C, "resident", "outer", "설삼을 달이고 있소.", slot="front2", wander=1.0)
+    s.in_hall("o_guest", "kunlun_guest_traveler", "객당 나그네", C, "traveler", "outer", "마교 접경이라 늘 긴장되오.", slot="front2", wander=1.0)
+    s.npc("kunlun_npc1", "연무장 사형", -67.2, V, 11.2, M, "martial", "outer", "서쪽 바람은 차고, 마교의 그림자는 가깝소.", wander=7)
+    s.npc("kunlun_arena_spar1", "풍설 연무 제자", -50, V, 4, M, "martial", "outer", "설풍검을 맞대고 있소.", wander=5)
+    s.npc("kunlun_arena_spar2", "풍설 연무 제자", 50, V, 4, M, "martial", "outer", "빙정심법을 익히는 중이오.", wander=5)
+    s.npc("kunlun_outer_patrol", "빙성 순찰 제자", 0, V, 40, M, "patrol", "outer", "성벽 안팎을 순찰하오.", route=[[-30, 40], [30, 40], [30, -30], [-30, -30]], speed=1.6)
+    s.npc("kunlun_herb_gatherer", "설원 약초꾼", 110, V, -20, C, "porter", "outer", "눈 속에서 설삼을 캤소.", wander=6)
+    # core (기존 4 + 새)
+    s.in_hall("k_main", "kunlun_chief_disciple", "수제자", M, "martial", "core", "서쪽 바람을 경계하시오.", slot="front", wander=1.12)
+    s.in_hall("k_sutra", "kunlun_librarian", "장서각지기", C, "clerk", "core", "빙심 비급이 있소.", slot="front", wander=1.12)
+    s.in_hall("k_law", "kunlun_discipline", "계율원 제자", M, "martial", "core", "군령을 어기지 마시오.", slot="front", wander=1.12)
+    s.in_hall("k_elder", "kunlun_elder", "곤륜 장로", M, "martial", "core", "차가움을 견뎌라.", slot="front", wander=1.12)
+    s.in_hall("k_main", "kunlun_sect_master", "곤륜파 장문인", M, "martial", "core", "옥허전의 검은 빙산처럼 단단하다.", slot="front2", wander=0.8)
+    s.in_hall("k_sutra", "kunlun_sutra_copy", "빙심서각 필사생", C, "clerk", "core", "빙심검보를 옮겨 적고 있소.", slot="front2", wander=1.0)
+    s.in_hall("k_store", "kunlun_cheonji_keeper", "천지당 지기", C, "clerk", "core", "천지당 창고를 지키오.", slot="back", wander=1.12)
+    s.in_hall("k_hanok", "kunlun_hanok_res", "한옥거처 제자", C, "resident", "core", "한기가 스며들지 않게 불을 지폈소.", slot="front", wander=1.0)
+    s.in_hall("k_okgyeong", "kunlun_okgyeong_dosa", "옥경당 도사", M, "martial", "core", "옥경의 도를 닦고 있소.", slot="front", wander=1.0)
+    s.in_hall("k_dorm", "kunlun_dorm_res", "곤륜숙소 제자", C, "resident", "core", "동상 걸린 손을 녹이고 있소.", slot="front", wander=1.0)
+    s.in_hall("k_pharm", "kunlun_core_pharm", "빙설약방 주인", C, "pharmacist", "core", "빙설 영약을 달이오.", slot="back", wander=1.12)
+    s.in_hall("k_guest", "kunlun_core_guest", "빙성객사 지기", C, "resident", "core", "내성의 객사는 조용하오.", slot="front", wander=1.0)
+    s.in_hall("k_jeong", "kunlun_jeong_keeper", "북풍정 향도", C, "shrine_keeper", "core", "북풍에 향을 사르오.", slot="front", wander=1.0)
+    s.in_hall("v_house2", "kunlun_seolsan_keeper", "설산당 지기", C, "resident", "village", "설산당은 산 아래 나그네의 쉼터요.", slot="front", wander=1.0)
+    s.npc("kunlun_inner_guard", "내성문지기", 4.5, CY, -90.5, M, "guard", "outer", "본문 제자만 드시오.", wander=2.24)
+    s.npc("kunlun_inner_guard2", "내성문지기", -4.5, CY, -90.5, M, "guard", "outer", "옥허전은 장로님의 허락이 필요하오.", wander=2.24)
+    s.npc("kunlun_k_patrol", "내성 순찰 제자", -20, CY, -130, M, "patrol", "core", "옥허전 앞을 도는 중이오.", route=[[-20, -128], [20, -128], [20, -146], [-20, -146]], speed=1.3)
+    s.npc("kunlun_k_spar", "내성 검수련생", 0, CY, -120, M, "martial", "core", "눈처럼 차가운 검기를 다듬고 있소.", wander=5)
+
+    # ---------- 소품 ----------
+    for key, h in s.hall_by_key.items():
+        rot = h.get("rotationY", 0.0)
+        c, sn = round(math.cos(rot)), round(math.sin(rot))
+        for side in (-1, 1):
+            lx, lz = side * (h["w"] / 2 + 0.9), h["d"] / 2 + 1.15
+            s.prop("lantern", h["x"] + lx * c + lz * sn, h["z"] - lx * sn + lz * c, h["baseY"], color=0xc23a2a)
+    # 마을
+    for x, z in [(-126, 157.4), (-92, 157.4), (-58, 157.4), (58, 157.4), (92, 157.4), (125, 157.4)]:
+        s.prop("lantern", x, z, V, color=0xc23a2a)
+    for x, z in [(-126, 178.6), (-92, 178.6), (-58, 178.6), (58, 178.6), (92, 178.6), (126, 178.6)]:
+        s.prop("lantern", x, z, V, color=0xc23a2a)
+    for x, z in [(-12, 155.0), (12, 155.0), (-12, 181.0), (12, 181.0), (-153.5, 168), (153.5, 168)]:
+        s.prop("banner", x, z, V, color=0x3f6a9a)
+    s.prop("well", -48, 212, V); s.prop("well", 42, 214, V)
+    s.prop("cart", -92, 155.0, V); s.prop("cart", 58, 180.8, V); s.prop("cart", -130, 181.2, V)
+    for x, z in [(-83.5, 155.2), (-86, 155.8), (83.5, 155.2), (-83.5, 180.2), (83.5, 180.2), (-120, 181.2), (120, 155.0)]:
+        s.prop("jar", x, z, V)
+    for x, z in [(-120, 155.4), (120, 181.2), (-50.5, 181.4), (50.5, 155.4), (66, 155.2)]:
+        s.prop("crate", x, z, V)
+    for x, z in [(30, 207), (34, 210), (38, 206), (42, 211), (46, 208), (50, 213), (54, 207), (58, 210),
+                 (36, 216), (44, 205), (-30, 208), (-26, 210), (-34, 212), (-40, 206)]:
+        s.prop("herb", x, z, V, color=0x6a9a7a)
+    # 산길
+    for x, z in [(-9.5, 98), (9.5, 98), (-9.5, 112), (9.5, 112), (-9.5, 124), (9.5, 124)]:
+        s.prop("lantern", x, z, V, color=0xc23a2a)
+    s.prop("incense", 30, 118.2, V, scale=0.9)
+    # 외곽: 풍설 연무장 (동서 두 곳) + 화덕 항아리
+    for sx in (-1, 1):
+        for x, z in [(-20, -4), (0, -4), (20, -4), (-20, 26), (0, 26), (20, 26), (-10, 11), (10, 11)]:
+            s.prop("dummy", sx * 67.2 + x, z, V, scale=1.0)
+        for x, z in [(-30, -11), (30, -11), (-30, 33.5), (30, 33.5)]:
+            s.prop("banner", sx * 67.2 + x, z, V, color=0x3f6a9a)
+    for x, z in [(-44, 62), (-46, 65), (-48, 62.5), (-52, 64), (44, 62), (46, 65), (48, 62.5), (52, 64)]:
+        s.prop("jar", x, z, V)
+    for x, z in [(-118, 74), (-120, 76), (-138, 46), (118, 74), (120, 76), (138, 46)]:
+        s.prop("jar", x, z, V)
+    for x, z in [(-40, -60), (40, -60), (-140, 10), (140, 10), (-140, -60), (140, -60), (-20, 30), (20, -20)]:
+        s.prop("rock", x, z, V, scale=1.1)
+    s.prop("well", -22, 34.8, V); s.prop("well", 30, -46, V)
+    for x, z in [(-50, -66), (50, -66), (-36, 68), (36, 68)]:
+        s.prop("incense", x, z, V, scale=0.9)
+    # 내성 core
+    s.prop("incense", 0, -151.5, CY, scale=1.2); s.prop("incense", 28, -89.5, CY, scale=0.9)
+    for x, z in [(-12, -150), (12, -150), (-12, -87), (12, -87), (-45, -169), (45, -169)]:
+        s.prop("banner", x, z, CY, color=0x3f6a9a)
+    for x, z in [(-36, -150), (36, -150), (-110, -140), (110, -140)]:
+        s.prop("pagoda", x, z, CY, scale=1.0, color=0x9a9488)
+    for x, z in [(-36, -170), (36, -170), (-90, -170), (90, -170)]:
+        s.prop("lantern", x, z, CY, color=0xc23a2a)
+    for x, z in [(-90, -110), (-88, -107), (90, -110), (88, -107), (-56, -104), (56, -104)]:
+        s.prop("jar", x, z, CY)
+    s.prop("well", -30, -140, CY)
+    for i in range(10):
+        s.prop("herb", -30 + i * 1.7, -146 - (i % 3) * 1.4, CY, color=0x6a9a7a)
+    # 산포 (눈 덮인 소나무·바위·약초)
+    s.scatter(V, (-204, 204, 115, 226), [("pine", 46, {"snow": True}), ("rock", 24, {"scale": 1.1}),
+                                           ("tree", 8, {"color": s.leaf}), ("herb", 12, {"color": 0x6a9a7a})], 26)
+    s.scatter(V, (-54, 54, 92, 128), [("pine", 50, {"snow": True}), ("rock", 20, {"scale": 0.9}),
+                                       ("herb", 12, {"color": 0x6a9a7a})], 14)
+    s.scatter(V, (-164, 164, -86, 88), [("pine", 40, {"snow": True}), ("rock", 30, {"scale": 1.2}),
+                                         ("tree", 8, {"color": s.leaf}), ("herb", 10, {"color": 0x6a9a7a})], 32)
+    s.scatter(CY, (-120, 120, -181, -88), [("pine", 44, {"snow": True}), ("rock", 26, {"scale": 1.1}),
+                                            ("herb", 12, {"color": 0x6a9a7a})], 24)
+    return s
+
+
+# =====================================================================
+# 5. 공동파 — 서→동 계단식 권법 산채(산채문 → 쌍연무장 → 복마전 능선)
+# =====================================================================
+def build_kongtong(old):
+    s = Sect(old)
+    V, OY, CY = 0, 5.71, 11.51
+    # ---------- 마을: 공동촌 (동서 큰길) ----------
+    s.road(-162.4, 0, 184.8, 22.4, ROAD_A)
+    s.road(-258.4, 0, 9.6, 14, ROAD_B)
+    s.road(-67, 0, 7, 14, ROAD_B)
+
+    def vh(key, sign, fac, w, d, h, x, front, facing):
+        cz = front - d / 2 if facing == 0 else front + d / 2
+        return s.hall(key, sign, fac, w, d, h, x, cz, V, "village", rot=facing)
+
+    vh("v_bureau", "농산표국", "bureau", 13, 9, 4.3, -238, -11.8, 0.0)
+    vh("v_book", "도학서점", "book", 11, 8, 3.9, -206, -11.8, 0.0)
+    vh("v_inn", "농산객잔", "inn", 16, 11, 4.7, -172, -11.8, 0.0)
+    vh("v_pharm", "칠상약방", "pharmacy", 11, 8, 3.9, -140, -11.8, 0.0)
+    vh("v_cloth", "삼베포목", "cloth", 11, 8, 3.9, -108, -11.8, 0.0)
+    vh("v_station", "공동역참", "station", 12, 8.5, 4.2, -76, -11.8, 0.0)
+    vh("v_rest2", "호걸주점", "restaurant", 13, 9, 4.2, -238, 11.8, math.pi)
+    vh("v_house", "농산서당", "house", 12, 9, 4.0, -206, 11.8, math.pi)
+    vh("v_shop", "농산잡화", "shop", 12, 9, 4.0, -172, 11.8, math.pi)
+    vh("v_smith", "황토대장간", "smithy", 11, 8.5, 4.1, -140, 11.8, math.pi)
+    vh("v_tea", "송하찻집", "tea", 11, 8, 3.9, -108, 11.8, math.pi)
+    vh("v_shrine", "공동사당", "shrine", 9, 7, 3.8, -76, 11.8, math.pi)
+    for x in (-230, -180, -130):
+        s.closed(10, 7, 3.4, x, -30.5, V, "village")
+        s.closed(10, 7, 3.4, x, 30.5, V, "village", rot=math.pi)
+    for sx, sz, sign in [(-222, -7, "떡 노점"), (-190, -7, "과일 노점"),
+                         (-222, 7, "약초 노점"), (-190, 7, "차 노점")]:
+        s.stall(sx, sz, sign, zone="village", color=0x8a6a4a)
+    s.table(-176.5, 7.0); s.table(-156, -7.0)
+    s.chest(-178.0, -21.4)
+
+    # ---------- 산채 돌길 (path, base 0) ----------
+    s.hall("p_jeong", "공동산정", "shrine", 10, 7, 4.2, -46, -23, V, "path")
+    s.hall("p_tea", "협객정", "tea", 10, 7, 4.2, -46, 23, V, "path", rot=math.pi)
+
+    # ---------- 외곽: 쌍연무장 (base 5.71) ----------
+    s.hall("o_guest", "공동객관", "house", 13, 10, 4.8, -10, -71, OY, "outer")
+    s.hall("o_rest", "공동식당", "restaurant", 13, 10, 4.8, 24, -71, OY, "outer")
+    s.hall("o_herbstore", "공동약초창", "warehouse", 13, 10, 4.8, 56, -71, OY, "outer")
+    s.hall("o_dorm", "공동제자숙소", "house", 13, 10, 4.8, 88, -71, OY, "outer")
+    s.hall("o_pharm", "단약방", "pharmacy", 13, 10, 4.8, -10, 73, OY, "outer", rot=math.pi)
+    s.hall("o_smith", "철권대장간", "smithy", 13, 10, 4.8, 24, 73, OY, "outer", rot=math.pi)
+    s.hall("o_drill", "칠상연무당", "office", 13, 10, 4.8, 56, 73, OY, "outer", rot=math.pi)
+    s.hall("o_inn", "공동객사", "house", 13, 10, 4.8, 88, 73, OY, "outer", rot=math.pi)
+    s.hall("o_hall", "집회정", "office", 10, 7, 4.4, -13, 3, OY, "outer", rot=math.pi / 2)
+    s.hall("o_store", "공동창고", "warehouse", 10, 7, 4.4, 93, -30, OY, "outer", rot=-math.pi / 2)
+    s.road(39.2, -61, 128, 5, ROAD_B, OY)
+    s.road(49, 3, 112, 10, ROAD_B, OY)
+    s.road(39.2, 66, 128, 5, ROAD_B, OY)
+    s.road(-21, 0, 7, 100, ROAD_B, OY)
+    s.road(-13, -12, 8, 22, ROAD_B, OY)
+    s.road(93, -12, 8, 30, ROAD_B, OY)
+
+    # ---------- 핵심: 복마전 능선 (core, base 11.51) ----------
+    s.hall("k_main", "공동 복마전", "office", 24, 15, 6.6, 202, 0, CY, "core", rot=-math.pi / 2)
+    s.hall("k_book", "칠상서각", "book", 13, 10, 5.4, 140, -35, CY, "core")
+    s.hall("k_law", "집법당", "office", 13, 10, 5.4, 168, -35, CY, "core")
+    s.hall("k_elder", "장로원", "house", 14, 10, 5.2, 196, -35, CY, "core")
+    s.hall("k_drill", "수련방", "house", 13, 10, 5.2, 224, -35, CY, "core")
+    s.hall("k_arena", "칠상연무당", "office", 13, 10, 5.4, 140, 35, CY, "core", rot=math.pi)
+    s.hall("k_dorm", "공동승방", "house", 13, 10, 5.2, 168, 35, CY, "core", rot=math.pi)
+    s.hall("k_dorm2", "수련숙소", "house", 14, 10, 5.2, 196, 35, CY, "core", rot=math.pi)
+    s.hall("k_pharm", "공동약방", "pharmacy", 13, 10, 5.2, 224, 35, CY, "core", rot=math.pi)
+    s.hall("k_store", "복마창고", "warehouse", 13, 10, 5.2, 226, -48, CY, "core", rot=-math.pi / 2)
+    s.hall("k_rest", "공동침루", "house", 13, 10, 5.2, 226, 48, CY, "core", rot=-math.pi / 2)
+    s.road(160, 0, 80, 12, ROAD_B, CY)
+    s.road(179, -25, 116, 5, ROAD_B, CY)
+    s.road(179, 25, 116, 5, ROAD_B, CY)
+    s.road(132, 0, 10, 52, ROAD_B, CY)
+    s.road(216, -20, 8, 30, ROAD_B, CY)
+    s.road(216, 20, 8, 30, ROAD_B, CY)
+
+    # ---------- NPC: 공동파 (기존 29명 유지) ----------
+    M, C, Bg = "martial", "commoner", "beggar"
+    s.in_hall("v_inn", "kongtong_innkeeper", "농산객잔 주인", C, "innkeeper", "village", "어서 오시오. 공동촌에서 공동으로 가는 길이오.", slot="back", wander=1.12)
+    s.in_hall("v_inn", "kongtong_waiter", "점소이", C, "waiter", "village", "무엇을 드시겠습니까?", slot="front2", wander=1.4)
+    s.in_hall("v_pharm", "kongtong_pharmacist", "칠상약방 주인", C, "pharmacist", "village", "약재가 늘 부족하오.", slot="back", wander=1.12)
+    s.in_hall("v_book", "kongtong_bookseller", "도학서점 주인", C, "merchant", "village", "무학 서적과 도서가 있소.", slot="back", wander=1.12)
+    s.in_hall("v_cloth", "kongtong_clothier", "삼베포목 주인", C, "merchant", "village", "삼베옷도 맞춰 가오.", slot="back", wander=1.12)
+    s.in_hall("v_shop", "kongtong_grocer", "농산잡화 주인", C, "merchant", "village", "건량이며 금창약이며 다 있소.", slot="back", wander=1.12)
+    s.in_hall("v_smith", "kongtong_smith", "대장장이", C, "smith", "village", "공동 병기도 내가 벼리오.", slot="back", wander=1.12)
+    s.in_hall("v_rest2", "kongtong_restaurant", "호걸주루 주인", C, "restaurant_host", "village", "하산한 제자들이 즐겨 찾소.", slot="back", wander=1.12)
+    s.in_hall("v_tea", "kongtong_tea", "송하찻집 주인", C, "tea_host", "village", "따뜻한 차 한 잔 하시오.", slot="back", wander=1.12)
+    s.in_hall("v_station", "kongtong_station", "공동역참지기", C, "station_keeper", "village", "말은 역참 표지에서 빌리시오.", slot="back", wander=1.12)
+    s.npc("kongtong_beggar", "개방 거지", -176.4, V, 2.8, "beggar", "beggar", "village", "공동 소문은 개방이 다 압니다.", wander=7, color=Bg)
+    for i, (x, z) in enumerate([(-229.6, -5.6), (-95.2, 8.4), (-252, -5.6), (-50.4, 8.4), (-134.4, -5.6)]):
+        s.npc(f"kongtong_resident{i + 1}", "공동촌 주민", x, V, z, C, "resident", "village", "공동 덕에 이 마을이 번창하오.", wander=8.4)
+    s.npc("kongtong_traveler1", "강호 여행객", -151.2, V, 14, C, "traveler", "village", "공동 구경을 왔소.", wander=8.4)
+    s.npc("kongtong_porter1", "짐꾼", -156.8, V, -5.6, C, "porter", "village", "짐을 나르는 길이오.", wander=8.4)
+    # 마을 새 NPC
+    s.in_hall("v_bureau", "kongtong_escort_master", "농산표국 표두", M, "escort", "village", "서북 길의 표물은 우리가 지키오.", slot="front", wander=1.12)
+    s.in_hall("v_shrine", "kongtong_shrine_keeper", "공동사당 지기", C, "shrine_keeper", "village", "산신께 권법의 정진을 빌고 가시오.", slot="front", wander=1.0)
+    s.in_hall("v_house", "kongtong_school_teacher", "농산서당 훈장", C, "clerk", "village", "글을 읽고 도를 닦는 곳이오.", slot="front", wander=1.0)
+    s.in_hall("v_inn", "kongtong_inn_guest", "객잔 나그네", C, "traveler", "village", "공동의 권법을 보러 왔소.", slot="front3", wander=1.0)
+    s.in_hall("v_tea", "kongtong_tea_guest", "찻집 손님", C, "traveler", "village", "송하찻집 차가 구수하오.", slot="front2", wander=1.0)
+    s.in_hall("v_smith", "kongtong_smith_helper", "대장장이 조수", C, "smith", "village", "무거운 쇠를 두드리고 있소.", slot="front2", wander=1.0)
+    for nid, nm, x, z in [("kongtong_stall_tteok", "떡 노점 상인", -222, -5.0), ("kongtong_stall_fruit", "과일 노점 상인", -190, -5.0),
+                          ("kongtong_stall_herb", "약초 노점 상인", -222, 5.0), ("kongtong_stall_tea", "차 노점 상인", -190, 5.0)]:
+        s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
+    s.npc("kongtong_resident6", "공동촌 주민", -165, V, 4.0, C, "resident", "village", "공동 덕에 이 마을이 번창하오.", wander=8.4)
+    s.npc("kongtong_village_patrol", "공동촌 순찰", -150, V, 0, M, "patrol", "village", "촌 큰길을 살피는 중이오.", route=[[-240, 0], [-80, 0]], speed=1.6)
+    # 산길
+    s.in_hall("p_jeong", "kongtong_path_jeong_keeper", "공동산정 노도사", C, "shrine_keeper", "path", "산채에 오르기 전에 무사를 비시오.", slot="front", wander=1.0)
+    s.in_hall("p_tea", "kongtong_path_tea_owner", "협객정 주인", C, "tea_host", "path", "협객들의 쉼터요. 차 한 잔 하시오.", slot="back", wander=1.12)
+    # 외곽 (기존 4 + 새)
+    s.in_hall("o_guest", "kongtong_host", "지객 도사", M, "martial", "outer", "공동객관에서 쉬시오.", slot="back", wander=1.12)
+    s.in_hall("o_rest", "kongtong_cook", "식당지기", C, "waiter", "outer", "밥 많이 드시오.", slot="back", wander=1.12)
+    s.in_hall("o_pharm", "kongtong_sect_pharmacist", "약방 도사", C, "pharmacist", "outer", "타박상엔 최고요.", slot="back", wander=1.12)
+    s.in_hall("o_smith", "kongtong_sect_smith", "대장간 도사", C, "smith", "outer", "무거운 병기가 제맛이오.", slot="back", wander=1.12)
+    s.in_hall("o_herbstore", "kongtong_herb_keeper", "약초창 지기", C, "clerk", "outer", "공동산의 약초를 말리고 있소.", slot="back", wander=1.12)
+    s.in_hall("o_dorm", "kongtong_dorm_res", "제자숙소 제자", C, "resident", "outer", "동문과 합권을 준비하고 있소.", slot="front", wander=1.0)
+    s.in_hall("o_drill", "kongtong_drill_master", "칠상연무당 사범", M, "martial", "outer", "칠상권은 산의 기운으로 친다.", slot="front", wander=1.2)
+    s.in_hall("o_inn", "kongtong_inn_keeper", "공동객사 지기", C, "resident", "outer", "산채의 객사는 검소하오.", slot="front", wander=1.0)
+    s.in_hall("o_hall", "kongtong_assembly_clerk", "집회정 집사", C, "clerk", "outer", "산채의 대소사를 여기서 의논하오.", slot="front", wander=1.0)
+    s.in_hall("o_store", "kongtong_store_keeper", "공동창고 지기", C, "clerk", "outer", "산채의 양식과 무기가 모여 있소.", slot="back", wander=1.12)
+    s.in_hall("o_rest", "kongtong_rest_guest", "식당 손님", M, "martial", "outer", "한 그릇 더 주시오.", slot="front2", wander=1.0)
+    s.in_hall("o_pharm", "kongtong_pharm_boy", "단약방 약동", C, "resident", "outer", "단약을 달이고 있소.", slot="front2", wander=1.0)
+    s.npc("kongtong_npc1", "연무장 사형", 39.2, OY, -33.6, M, "martial", "outer", "공동의 권법은 산의 기운을 빌리오.", wander=7)
+    s.npc("kongtong_arena_spar1", "칠상권 수련생", 22, OY, -40, M, "martial", "outer", "칠상권의 초식을 맞대고 있소.", wander=5)
+    s.npc("kongtong_arena_spar2", "칠상권 수련생", 56, OY, 39, M, "martial", "outer", "산의 기운을 주먹에 모으고 있소.", wander=5)
+    s.npc("kongtong_outer_patrol", "산채 순찰 도사", 39.2, OY, 3, M, "patrol", "outer", "두 연무장을 도는 중이오.", route=[[-6, 3], [84, 3]], speed=1.5)
+    s.npc("kongtong_guard1", "산채문지기", -20, OY, 4.5, M, "guard", "outer", "공동파 산채문이오.", wander=2.24)
+    s.npc("kongtong_guard2", "산채문지기", -20, OY, -4.5, M, "guard", "outer", "주먹을 거두고 문을 지나시오.", wander=2.24)
+    # core (기존 4 + 새)
+    s.in_hall("k_main", "kongtong_chief_disciple", "수제자", M, "martial", "core", "복마전에서 큰일을 논하오.", slot="front", wander=1.12)
+    s.in_hall("k_book", "kongtong_librarian", "장서각지기", C, "clerk", "core", "칠상권 비급이오.", slot="front", wander=1.12)
+    s.in_hall("k_law", "kongtong_discipline", "계율원 제자", M, "martial", "core", "규율을 어기지 마시오.", slot="front", wander=1.12)
+    s.in_hall("k_elder", "kongtong_elder", "공동 장로", M, "martial", "core", "주먹에 기운을 실어라.", slot="front", wander=1.12)
+    s.in_hall("k_main", "kongtong_sect_master", "공동파 장문인", M, "martial", "core", "산이 곧 주먹이오. 그 뜻을 새겨라.", slot="front2", wander=0.8)
+    s.in_hall("k_book", "kongtong_sutra_copy", "칠상서각 필사생", C, "clerk", "core", "권보를 옮겨 적고 있소.", slot="front2", wander=1.0)
+    s.in_hall("k_law", "kongtong_law_master", "집법당 사범", M, "martial", "core", "문규를 살피는 중이오.", slot="front2", wander=1.0)
+    s.in_hall("k_drill", "kongtong_core_drill", "수련방 사범", M, "martial", "core", "권법은 매일 쌓아야 하오.", slot="front", wander=1.0)
+    s.in_hall("k_arena", "kongtong_core_arena", "칠상연무당 도사", M, "martial", "core", "칠상권 합을 겨루는 곳이오.", slot="front", wander=1.0)
+    s.in_hall("k_dorm", "kongtong_core_dorm", "공동승방 도사", C, "resident", "core", "복마전의 아침이오.", slot="front", wander=1.0)
+    s.in_hall("k_dorm2", "kongtong_core_dorm2", "수련숙소 도사", C, "resident", "core", "새벽 권수련을 준비하고 있소.", slot="front", wander=1.0)
+    s.in_hall("k_pharm", "kongtong_core_pharm", "공동약방 도사", C, "pharmacist", "core", "타박상 약을 짓고 있소.", slot="back", wander=1.12)
+    s.in_hall("k_store", "kongtong_fuma_store", "복마창고 지기", C, "clerk", "core", "능선의 양식을 지키오.", slot="back", wander=1.12)
+    s.in_hall("k_rest", "kongtong_chimru_res", "공동침루 제자", C, "resident", "core", "내일의 합권을 위해 쉬고 있소.", slot="front", wander=1.0)
+    s.npc("kongtong_inner_guard", "내문지기", 124.5, CY, 4.5, M, "guard", "core", "본문 도사만 드시오.", wander=2.24)
+    s.npc("kongtong_inner_guard2", "내문지기", 124.5, CY, -4.5, M, "guard", "core", "복마전은 장로님의 허락이 필요하오.", wander=2.24)
+    s.npc("kongtong_k_patrol", "복마전 순찰 도사", 132, CY, 0, M, "patrol", "core", "능선 위를 도는 중이오.", route=[[132, 0], [132, 22], [180, 0], [132, -22]], speed=1.4)
+    s.npc("kongtong_k_spar", "복마전 수련생", 175, CY, 0, M, "martial", "core", "산의 기운을 주먹에 싣고 있소.", wander=5)
+
+    # ---------- 소품 ----------
+    for key, h in s.hall_by_key.items():
+        rot = h.get("rotationY", 0.0)
+        c, sn = round(math.cos(rot)), round(math.sin(rot))
+        for side in (-1, 1):
+            lx, lz = side * (h["w"] / 2 + 0.9), h["d"] / 2 + 1.15
+            s.prop("lantern", h["x"] + lx * c + lz * sn, h["z"] - lx * sn + lz * c, h["baseY"], color=0xc23a2a)
+    # 마을 (동서 큰길 — 건물 사이 골목에 등롱·깃발)
+    for x, z in [(-250, -12.4), (-222, -12.4), (-189.5, -12.4), (-155.5, -12.4), (-124, -12.4), (-92, -12.4)]:
+        s.prop("lantern", x, z, V, color=0xc23a2a)
+    for x, z in [(-250, 12.4), (-222, 12.4), (-189.5, 12.4), (-155.5, 12.4), (-124, 12.4), (-92, 12.4)]:
+        s.prop("lantern", x, z, V, color=0xc23a2a)
+    for x, z in [(-222, -13.6), (-189.5, -13.6), (-155.5, 13.6), (-124, 13.6), (-57, 0)]:
+        s.prop("banner", x, z, V, color=0x8a6a4a)
+    s.prop("well", -259, 16, V); s.prop("well", -150, -44, V)
+    s.prop("cart", -189.5, -15.5, V); s.prop("cart", -189.5, 15.5, V); s.prop("cart", -124, -15.5, V)
+    for x, z in [(-155.5, 14.5), (-155, 16.5), (-124, -14.5), (-92, 14.5), (-222, 15.0), (-222, 17.0)]:
+        s.prop("jar", x, z, V)
+    for x, z in [(-222, -15.5), (-92, -15.0), (-155.5, -16.5), (-124, 15.0)]:
+        s.prop("crate", x, z, V)
+    for x, z in [(-240, -46), (-236, -48), (-232, -46), (-228, -50), (-224, -47), (-220, -49),
+                 (-130, -46), (-126, -48), (-122, -46), (-118, -50), (-114, -47), (-110, -49),
+                 (-240, 46), (-236, 48), (-232, 46), (-228, 50), (-130, 46), (-126, 48), (-122, 46)]:
+        s.prop("herb", x, z, V, color=0x5a9a4a)
+    # 산길
+    for x, z in [(-46, -14.5), (-46, 14.5), (-36, -14.5), (-36, 14.5)]:
+        s.prop("lantern", x, z, V, color=0xc23a2a)
+    s.prop("incense", -46, -18.2, V, scale=0.9)
+    # 외곽: 쌍연무장 목인·깃발·장독대
+    for cx, cz in [(39.2, -33.6), (39.2, 39.2)]:
+        for x, z in [(-24, -14), (0, -14), (24, -14), (-24, 14), (0, 14), (24, 14), (-12, 0), (12, 0)]:
+            s.prop("dummy", cx + x, cz + z, OY, scale=1.0)
+        for x, z in [(-36, -23), (36, -23), (-36, 23), (36, 23)]:
+            s.prop("banner", cx + x, cz + z, OY, color=0x3f6a9a)
+    for x, z in [(40, 60), (42, 63), (44, 60.5), (48, 62), (36, 60), (38, 62.5)]:
+        s.prop("jar", x, z, OY)
+    for x, z in [(24, -80), (26, -77), (20, -77), (-10, 60), (-8, 62)]:
+        s.prop("jar", x, z, OY)
+    for x, z in [(56, -82), (70, -80), (-8, -40), (8, 40), (100, -40), (100, 40)]:
+        s.prop("rock", x, z, OY, scale=1.0)
+    s.prop("well", 4, -20, OY); s.prop("incense", -13, -4.5, OY, scale=0.9)
+    for x, z in [(99, -52), (99, -49), (99, 52), (99, 49)]:
+        s.prop("crate", x, z, OY)
+    # core
+    s.prop("incense", 192, 0, CY, scale=1.2); s.prop("incense", 168, -28.4, CY, scale=0.9)
+    for x, z in [(150, 8), (150, -8), (182, 8), (182, -8)]:
+        s.prop("banner", x, z, CY, color=0xc23a2a)
+    for x, z in [(140, -47), (168, -47), (140, 47), (168, 47), (210, -62), (210, 62)]:
+        s.prop("lantern", x, z, CY, color=0xc23a2a)
+    for x, z in [(154, -38), (156, -38), (182, -38), (184, -38), (210, -38), (154, 38), (156, 38), (182, 38), (184, 38), (208, 38)]:
+        s.prop("jar", x, z, CY)
+    s.prop("well", 156, 20, CY)
+    for i in range(10):
+        s.prop("herb", 140 + i * 1.7, 44 + (i % 3) * 1.3, CY, color=0x5a9a4a)
+    # 산포 (소나무·바위·약초)
+    s.scatter(V, (-258, -68, -152, 152), [("pine", 40, {}), ("rock", 24, {"scale": 1.0}), ("tree", 12, {"color": s.leaf}),
+                                            ("herb", 14, {"color": 0x5a9a4a})], 30)
+    s.scatter(V, (-66, 15, -100, 100), [("pine", 44, {}), ("rock", 26, {"scale": 1.0}), ("herb", 12, {"color": 0x5a9a4a})], 24)
+    s.scatter(OY, (-24, 102, -100, 100), [("pine", 40, {}), ("rock", 26, {"scale": 1.0}), ("herb", 10, {"color": 0x5a9a4a})], 24)
+    s.scatter(CY, (122, 236, -94, 94), [("pine", 42, {}), ("rock", 28, {"scale": 1.1}), ("herb", 10, {"color": 0x5a9a4a})], 24)
+    return s
+
+
+# =====================================================================
+# 6. 청성파 — 안개 낀 대나무·잣나무 숲속의 도가 성지(상청궁)
+# =====================================================================
+def build_qingcheng(old):
+    s = Sect(old)
+    V = 0
+    # 산봉우리 3개 (청성산 배경)
+    for px, pz, sc in [(-150, -180, 14.0), (150, -175, 14.0), (0, -192, 13.0)]:
+        if not any(e["kind"] == "peak" and e.get("x") == px and e.get("z") == pz for e in s.elements):
+            s.elements.append({"kind": "peak", "x": px, "z": pz, "scale": sc, "color": s.rock})
+    # ---------- 마을: 청성촌 ----------
+    s.road(0, 156.8, 291.2, 19.6, ROAD_A)
+    s.road(0, 131, 16.8, 33, ROAD_B)
+    s.road(0, 192, 16.8, 50, ROAD_B)
+
+    def vh(key, sign, fac, w, d, h, x, front, facing):
+        cz = front - d / 2 if facing == 0 else front + d / 2
+        return s.hall(key, sign, fac, w, d, h, x, cz, V, "village", rot=facing)
+
+    vh("v_bureau", "청성표국", "bureau", 13, 9, 4.3, -132, 146.4, 0.0)
+    vh("v_book", "유현서점", "book", 11, 8, 3.9, -100, 146.4, 0.0)
+    vh("v_inn", "청성객잔", "inn", 16, 11, 4.7, -68, 146.4, 0.0)
+    vh("v_pharm", "청풍약방", "pharmacy", 11, 8, 3.9, -38, 146.4, 0.0)
+    vh("v_cloth", "청포점", "cloth", 11, 8, 3.9, 38, 146.4, 0.0)
+    vh("v_station", "청성역참", "station", 12, 8.5, 4.2, 68, 146.4, 0.0)
+    vh("v_house", "청성객사", "house", 12, 9, 4.0, 100, 146.4, 0.0)
+    vh("v_shrine", "상청사당", "shrine", 9, 7, 3.8, 132, 146.4, 0.0)
+    vh("v_rest2", "청성주점", "restaurant", 13, 9, 4.2, -100, 167.2, math.pi)
+    vh("v_rest", "죽림주루", "restaurant", 15, 10, 4.4, -68, 167.2, math.pi)
+    vh("v_shop", "청성잡화", "shop", 12, 9, 4.0, -38, 167.2, math.pi)
+    vh("v_smith", "송백대장간", "smithy", 11, 8.5, 4.1, 38, 167.2, math.pi)
+    vh("v_tea", "청성다루", "tea", 11, 8, 3.9, 68, 167.2, math.pi)
+    vh("v_house2", "송운거처", "house", 12, 9, 4.0, 100, 167.2, math.pi)
+    for x in (-100, -30, 30, 100):
+        s.closed(10, 7, 3.4, x, 186, V, "village", rot=math.pi)
+    for sx, sz, sign in [(-25, 150.4, "떡 노점"), (25, 150.4, "과일 노점"),
+                         (-25, 163.2, "약초 노점"), (25, 163.2, "차 노점")]:
+        s.stall(sx, sz, sign, zone="village", color=0x5a7a4a)
+    s.table(-50, 152.4); s.table(50, 161.2)
+    s.chest(-74.0, 136.8)
+
+    # ---------- 송림길 (path, base 0) ----------
+    s.road(0, 92, 14, 60, ROAD_B)
+    s.hall("p_tea", "죽림정", "tea", 9, 7, 4.0, -28, 86, V, "path", rot=math.pi / 2)
+    s.hall("p_jeong", "청성도정", "shrine", 8, 6.5, 4.0, 28, 96, V, "path", rot=-math.pi / 2)
+
+    # ---------- 외곽: 송풍당 도관 (base 0) ----------
+    s.hall("o_guest", "청성객당", "house", 13, 10, 4.8, -104, 40, V, "outer", rot=math.pi / 2)
+    s.hall("o_pharm", "청초약방", "pharmacy", 13, 10, 4.8, -104, 12, V, "outer", rot=math.pi / 2)
+    s.hall("o_office", "송풍당", "office", 13, 10, 4.8, -104, -16, V, "outer", rot=math.pi / 2)
+    s.hall("o_dorm", "청성승방", "house", 13, 10, 4.8, -104, -44, V, "outer", rot=math.pi / 2)
+    s.hall("o_rest", "송림식당", "restaurant", 13, 10, 4.7, 104, 40, V, "outer", rot=-math.pi / 2)
+    s.hall("o_smith", "청강대장간", "smithy", 13, 10, 4.8, 104, 12, V, "outer", rot=-math.pi / 2)
+    s.hall("o_mugwan", "청성무관", "office", 13, 10, 4.8, 104, -16, V, "outer", rot=-math.pi / 2)
+    s.hall("o_inn", "송림객사", "house", 13, 10, 4.8, 104, -44, V, "outer", rot=-math.pi / 2)
+    s.hall("o_jeong", "청풍정", "shrine", 10, 7, 4.2, -50, 44, V, "outer")
+    s.hall("o_dajeong", "송림다정", "tea", 10, 7, 4.2, 50, 44, V, "outer")
+    s.road(0, 40, 12, 42, ROAD_B)
+    s.road(0, -40, 12, 42, ROAD_B)
+    s.road(0, 0, 180, 8, ROAD_B)
+    s.road(-92, 0, 10, 100, ROAD_B)
+    s.road(92, 0, 10, 100, ROAD_B)
+
+    # ---------- 핵심: 상청궁 유림 (core, base 0) ----------
+    s.hall("k_main", "청성 상청궁", "office", 24, 14, 6.6, 0, -148, V, "core")
+    s.hall("k_sutra", "도장서각", "book", 14, 9, 5.4, -84, -163.5, V, "core")
+    s.hall("k_law", "청규당", "office", 13, 9, 5.4, -44, -163.5, V, "core")
+    s.hall("k_pure", "청정당", "office", 13, 9, 5.4, 44, -163.5, V, "core")
+    s.hall("k_elder", "장로원", "house", 14, 9, 5.2, 84, -163.5, V, "core")
+    s.hall("k_bamboo", "청죽방", "house", 13, 10, 5.2, -92, -124, V, "core", rot=math.pi / 2)
+    s.hall("k_pharm", "청성단방", "pharmacy", 13, 10, 5.2, -92, -96, V, "core", rot=math.pi / 2)
+    s.hall("k_elder2", "송운거처", "house", 13, 10, 5.2, 92, -124, V, "core", rot=-math.pi / 2)
+    s.hall("k_zen", "청성선당", "house", 13, 10, 5.2, 92, -96, V, "core", rot=-math.pi / 2)
+    s.hall("k_dorm", "청성승방", "house", 13, 9, 5.2, -56, -73.5, V, "core", rot=math.pi)
+    s.hall("k_jeong", "청성향당", "shrine", 11, 9, 5.0, -22, -73.5, V, "core", rot=math.pi)
+    s.hall("k_tea", "청성차정", "tea", 11, 9, 5.0, 22, -73.5, V, "core", rot=math.pi)
+    s.hall("k_disc", "제자숙소", "house", 13, 9, 5.2, 56, -73.5, V, "core", rot=math.pi)
+    s.road(0, -100, 12, 76, ROAD_B)
+    s.road(0, -130, 168, 6, ROAD_B)
+    s.road(0, -84, 124, 6, ROAD_B)
+    s.road(-84, -144, 8, 26, ROAD_B)
+    s.road(-44, -144, 8, 26, ROAD_B)
+    s.road(44, -144, 8, 26, ROAD_B)
+    s.road(84, -144, 8, 26, ROAD_B)
+
+    # ---------- NPC: 청성파 (기존 29명 유지) ----------
+    M, C, Bg = "martial", "commoner", "beggar"
+    s.in_hall("v_inn", "qingcheng_innkeeper", "청성객잔 주인", C, "innkeeper", "village", "어서 오시오. 청성촌에서 청성산으로 가는 길이오.", slot="back", wander=1.12)
+    s.in_hall("v_inn", "qingcheng_waiter", "점소이", C, "waiter", "village", "무엇을 드시겠습니까?", slot="front2", wander=1.4)
+    s.in_hall("v_pharm", "qingcheng_pharmacist", "청풍약방 주인", C, "pharmacist", "village", "약재가 늘 부족하오.", slot="back", wander=1.12)
+    s.in_hall("v_book", "qingcheng_bookseller", "유현서점 주인", C, "merchant", "village", "무학 서적과 도서가 있소.", slot="back", wander=1.12)
+    s.in_hall("v_cloth", "qingcheng_clothier", "청포점 주인", C, "merchant", "village", "도포도 맞춰 가오.", slot="back", wander=1.12)
+    s.in_hall("v_shop", "qingcheng_grocer", "청성잡화 주인", C, "merchant", "village", "건량이며 금창약이며 다 있소.", slot="back", wander=1.12)
+    s.in_hall("v_smith", "qingcheng_smith", "대장장이", C, "smith", "village", "청성 병기도 내가 벼리오.", slot="back", wander=1.12)
+    s.in_hall("v_rest", "qingcheng_restaurant", "죽림주루 주인", C, "restaurant_host", "village", "하산한 제자들이 즐겨 찾소.", slot="back", wander=1.12)
+    s.in_hall("v_tea", "qingcheng_tea", "청성다루 주인", C, "tea_host", "village", "따뜻한 차 한 잔 하시오.", slot="back", wander=1.12)
+    s.in_hall("v_station", "qingcheng_station", "청성역참지기", C, "station_keeper", "village", "말은 역참 표지에서 빌리시오.", slot="back", wander=1.12)
+    s.npc("qingcheng_beggar", "개방 거지", -14, V, 159.6, "beggar", "beggar", "village", "청성 소문은 개방이 다 압니다.", wander=7, color=Bg)
+    for i, (x, z) in enumerate([(-67, 151.2), (67, 165.2), (-112, 151.2), (112, 165.2), (28, 151.2)]):
+        s.npc(f"qingcheng_resident{i + 1}", "청성촌 주민", x, V, z, C, "resident", "village", "청성 덕에 이 마을이 번창하오.", wander=8.4)
+    s.npc("qingcheng_traveler1", "강호 여행객", 11.2, V, 170.8, C, "traveler", "village", "청성 구경을 왔소.", wander=8.4)
+    s.npc("qingcheng_porter1", "짐꾼", 5.6, V, 151.2, C, "porter", "village", "짐을 나르는 길이오.", wander=8.4)
+    # 마을 새 NPC
+    s.in_hall("v_bureau", "qingcheng_escort_master", "청성표국 표두", M, "escort", "village", "표물을 지키는 것이 우리 일이오.", slot="front", wander=1.12)
+    s.in_hall("v_shrine", "qingcheng_shrine_keeper", "상청사당 지기", C, "shrine_keeper", "village", "상청도존께 안산을 빌고 가시오.", slot="front", wander=1.0)
+    s.in_hall("v_house", "qingcheng_guest_keeper", "청성객사 지기", C, "resident", "village", "객사에서 하룻밤 쉬어 가시오.", slot="front", wander=1.0)
+    s.in_hall("v_rest2", "qingcheng_rest2_host", "청성주점 주인", C, "restaurant_host", "village", "대나무 숲주가 별미요.", slot="back", wander=1.12)
+    s.in_hall("v_inn", "qingcheng_inn_guest", "객잔 나그네", C, "traveler", "village", "청성산의 안개를 보러 왔소.", slot="front3", wander=1.0)
+    s.in_hall("v_tea", "qingcheng_tea_guest", "다루 차객", C, "traveler", "village", "청성다루 차 향이 맑소.", slot="front2", wander=1.0)
+    s.in_hall("v_smith", "qingcheng_smith_helper", "대장장이 조수", C, "smith", "village", "청강검을 벼리는 중이오.", slot="front2", wander=1.0)
+    for nid, nm, x, z in [("qingcheng_stall_tteok", "떡 노점 상인", -25, 152.4), ("qingcheng_stall_fruit", "과일 노점 상인", 25, 152.4),
+                          ("qingcheng_stall_herb", "약초 노점 상인", -25, 161.2), ("qingcheng_stall_tea", "차 노점 상인", 25, 161.2)]:
+        s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
+    s.npc("qingcheng_resident6", "청성촌 주민", -60, V, 160.0, C, "resident", "village", "청성 덕에 이 마을이 번창하오.", wander=8.4)
+    s.npc("qingcheng_village_patrol", "청성촌 순찰", 60, V, 160.5, M, "patrol", "village", "촌 입구를 살피는 중이오.", route=[[-120, 160.5], [120, 160.5], [120, 155.5], [-120, 155.5]], speed=1.6)
+    # 산길
+    s.in_hall("p_tea", "qingcheng_path_tea_owner", "죽림정 주인", C, "tea_host", "path", "대나무 숲에서 차 한 잔 드시오.", slot="back", wander=1.12)
+    s.in_hall("p_jeong", "qingcheng_path_jeong_keeper", "청성도정 노도사", C, "shrine_keeper", "path", "송림문 앞에서 마음을 가라앉히시오.", slot="front", wander=1.0)
+    s.npc("qingcheng_guard1", "산문지기", -9.52, V, 66.5, M, "guard", "path", "청성파 송림문이오.", wander=2.24)
+    s.npc("qingcheng_guard2", "산문지기", 9.52, V, 66.5, M, "guard", "path", "숲속 도관은 허락이 필요하오.", wander=2.24)
+    # 외곽 (기존 4 + 새)
+    s.in_hall("o_guest", "qingcheng_host", "지객 제자", M, "martial", "outer", "소나무 그늘에서 쉬시오.", slot="back", wander=1.12)
+    s.in_hall("o_rest", "qingcheng_cook", "식당지기", C, "waiter", "outer", "산나물이 신선하오.", slot="back", wander=1.12)
+    s.in_hall("o_pharm", "qingcheng_sect_pharmacist", "약방 제자", C, "pharmacist", "outer", "약초가 풍부하오.", slot="back", wander=1.12)
+    s.in_hall("o_smith", "qingcheng_sect_smith", "대장간 제자", C, "smith", "outer", "청성검을 다루오.", slot="back", wander=1.12)
+    s.in_hall("o_office", "qingcheng_songpung_master", "송풍당 도사", M, "martial", "outer", "송풍의 검은 바람처럼 가볍소.", slot="front", wander=1.2)
+    s.in_hall("o_dorm", "qingcheng_outer_dorm", "청성승방 도사", C, "resident", "outer", "대나무 숲에서 아침을 맞았소.", slot="front", wander=1.0)
+    s.in_hall("o_mugwan", "qingcheng_mugwan_master", "청성무관 사범", M, "martial", "outer", "검은 소나무처럼 곧아야 하오.", slot="front", wander=1.0)
+    s.in_hall("o_inn", "qingcheng_inn_keeper", "송림객사 지기", C, "resident", "outer", "숲속 객사는 고요하오.", slot="front", wander=1.0)
+    s.in_hall("o_jeong", "qingcheng_cheongpung_keeper", "청풍정 향도", C, "shrine_keeper", "outer", "청풍정에서 도를 닦으시오.", slot="front", wander=1.0)
+    s.in_hall("o_dajeong", "qingcheng_dajeong_owner", "송림다정 주인", C, "tea_host", "outer", "송림차 향이 좋소.", slot="back", wander=1.12)
+    s.in_hall("o_rest", "qingcheng_rest_guest", "식당 손님", M, "martial", "outer", "산나물 밥이 일품이오.", slot="front2", wander=1.0)
+    s.in_hall("o_pharm", "qingcheng_pharm_boy", "청초약방 약동", C, "resident", "outer", "청성 약초를 다듬고 있소.", slot="front2", wander=1.0)
+    s.npc("qingcheng_npc1", "연무장 사형", -11.2, V, 0, M, "martial", "outer", "청성의 검은 소나무처럼 푸르오.", wander=7)
+    s.npc("qingcheng_arena_spar1", "송풍검 수련생", 10, V, 8, M, "martial", "outer", "송풍검법을 맞대고 있소.", wander=5)
+    s.npc("qingcheng_arena_spar2", "송풍검 수련생", -14, V, -10, M, "martial", "outer", "바람처럼 가벼운 검을 익히오.", wander=5)
+    s.npc("qingcheng_outer_patrol", "송림 순찰 도사", 0, V, 30, M, "patrol", "outer", "도관 주변을 도는 중이오.", route=[[-22, 30], [22, 30], [22, -30], [-22, -30]], speed=1.5)
+    s.npc("qingcheng_herb_gatherer", "대나무 숲 약초꾼", -70, V, -52, C, "porter", "outer", "청성산의 약초를 캤소.", wander=6)
+    # core (기존 4 + 새)
+    s.in_hall("k_main", "qingcheng_chief_disciple", "수제자", M, "martial", "core", "상청궁은 고요해야 하오.", slot="front", wander=1.12)
+    s.in_hall("k_sutra", "qingcheng_librarian", "장서각지기", C, "clerk", "core", "도교 경전과 비급이 있소.", slot="front", wander=1.12)
+    s.in_hall("k_law", "qingcheng_discipline", "계율원 제자", M, "martial", "core", "규율을 지키시오.", slot="front", wander=1.12)
+    s.in_hall("k_elder2", "qingcheng_elder", "청성 장로", M, "martial", "core", "소나무처럼 흔들리지 마라.", slot="front", wander=1.12)
+    s.in_hall("k_main", "qingcheng_sect_master", "청성파 장문인", M, "martial", "core", "청성의 검은 안개를 가르는 푸른 빛이오.", slot="front2", wander=0.8)
+    s.in_hall("k_sutra", "qingcheng_sutra_copy", "도장서각 필사생", C, "clerk", "core", "도장을 옮겨 적고 있소.", slot="front2", wander=1.0)
+    s.in_hall("k_pure", "qingcheng_pure_master", "청정당 도사", M, "martial", "core", "청정한 마음이 검을 맑게 하오.", slot="front", wander=1.0)
+    s.in_hall("k_elder", "qingcheng_core_elder", "장로원 노도사", M, "martial", "core", "송백의 절개를 지키시오.", slot="front", wander=1.0)
+    s.in_hall("k_bamboo", "qingcheng_bamboo_res", "청죽방 도사", C, "resident", "core", "대나무 숲의 절을 익히고 있소.", slot="front", wander=1.0)
+    s.in_hall("k_pharm", "qingcheng_core_pharm", "청성단방 도사", C, "pharmacist", "core", "청성의 영단을 빚고 있소.", slot="back", wander=1.12)
+    s.in_hall("k_zen", "qingcheng_zen_res", "청성선당 도사", C, "resident", "core", "좌선으로 마음을 비우고 있소.", slot="front", wander=1.0)
+    s.in_hall("k_dorm", "qingcheng_core_dorm", "청성승방 도사", C, "resident", "core", "상청궁의 아침이 밝았소.", slot="front", wander=1.0)
+    s.in_hall("k_jeong", "qingcheng_core_jeong", "청성향당 향도", C, "shrine_keeper", "core", "상청도존께 향을 올리오.", slot="front", wander=1.0)
+    s.in_hall("v_house2", "qingcheng_songun_keeper", "송운거처 지기", C, "resident", "village", "송운거처는 산 아래 나그네의 객사요.", slot="front", wander=1.0)
+    s.in_hall("k_tea", "qingcheng_core_tea", "청성차정 주인", C, "tea_host", "core", "청성차 한 잔 드시오.", slot="back", wander=1.12)
+    s.in_hall("k_disc", "qingcheng_core_disc", "제자숙소 제자", C, "resident", "core", "새벽 수련을 준비하고 있소.", slot="front", wander=1.0)
+    s.npc("qingcheng_inner_guard", "내문지기", 9.52, V, -57.5, M, "guard", "outer", "상청궁은 본문 제자만 드시오.", wander=2.24)
+    s.npc("qingcheng_inner_guard2", "내문지기", -9.52, V, -57.5, M, "guard", "outer", "유림문 안은 정숙하오.", wander=2.24)
+    s.npc("qingcheng_k_patrol", "상청궁 순찰 도사", -20, V, -110, M, "patrol", "core", "상청궁 앞을 도는 중이오.", route=[[-20, -112], [20, -112], [20, -134], [-20, -134]], speed=1.3)
+    s.npc("qingcheng_k_spar", "상청궁 수련생", 0, V, -120, M, "martial", "core", "청성검의 푸른 기운을 다듬고 있소.", wander=5)
+
+    # ---------- 소품 ----------
+    for key, h in s.hall_by_key.items():
+        rot = h.get("rotationY", 0.0)
+        c, sn = round(math.cos(rot)), round(math.sin(rot))
+        for side in (-1, 1):
+            lx, lz = side * (h["w"] / 2 + 0.9), h["d"] / 2 + 1.15
+            s.prop("lantern", h["x"] + lx * c + lz * sn, h["z"] - lx * sn + lz * c, h["baseY"], color=0xe8c86a)
+    # 마을
+    for x, z in [(-116, 147.4), (-84, 147.4), (-52, 147.4), (52, 147.4), (84, 147.4), (116, 147.4)]:
+        s.prop("lantern", x, z, V, color=0xe8c86a)
+    for x, z in [(-116, 166.0), (-84, 166.0), (-52, 166.0), (52, 166.0), (84, 166.0), (116, 166.0)]:
+        s.prop("lantern", x, z, V, color=0xe8c86a)
+    for x, z in [(-12, 145.0), (12, 145.0), (-12, 168.4), (12, 168.4), (-147, 156.8), (147, 156.8)]:
+        s.prop("banner", x, z, V, color=0x3e7a44)
+    s.prop("well", -48, 200, V); s.prop("well", 42, 202, V)
+    s.prop("cart", -84, 145.0, V); s.prop("cart", 52, 168.2, V); s.prop("cart", -120, 169.0, V)
+    for x, z in [(-77.5, 145.2), (-80, 145.8), (77.5, 145.2), (-77.5, 168.0), (77.5, 168.0), (-110, 169.0), (110, 145.0)]:
+        s.prop("jar", x, z, V)
+    for x, z in [(-110, 145.2), (110, 169.0), (-46.5, 169.0), (46.5, 145.2), (60, 145.0)]:
+        s.prop("crate", x, z, V)
+    for x, z in [(30, 197), (34, 200), (38, 196), (42, 201), (46, 198), (50, 203), (54, 197), (58, 200),
+                 (36, 206), (44, 195), (-30, 198), (-26, 200), (-34, 202), (-40, 196)]:
+        s.prop("herb", x, z, V, color=0x5a9a4a)
+    # 산길
+    for x, z in [(-9.5, 72), (9.5, 72), (-9.5, 92), (9.5, 92), (-9.5, 110), (9.5, 110)]:
+        s.prop("lantern", x, z, V, color=0xe8c86a)
+    s.prop("incense", 28, 101.5, V, scale=0.9)
+    # 외곽
+    for x, z in [(-18, -10), (2, -10), (18, -10), (-18, 10), (2, 10), (18, 10), (-8, 0), (8, 0)]:
+        s.prop("dummy", x, z, V, scale=1.0)
+    for x, z in [(-24, -17), (24, -17), (-24, 17), (24, 17)]:
+        s.prop("banner", x, z, V, color=0x3e7a44)
+    s.prop("incense", -50, 49.4, V, scale=0.9); s.prop("incense", 0, -57.6, V, scale=1.0)
+    for x, z in [(-36, 50), (-34, 52.5), (-38, 53), (36, 50), (38, 52.5), (34, 53), (-84, -24), (84, -24)]:
+        s.prop("jar", x, z, V)
+    for x, z in [(-70, 54), (70, 54), (-100, 54), (100, 54), (-100, -54), (100, -54)]:
+        s.prop("pagoda", x, z, V, scale=0.9, color=0x9a9488)
+    s.prop("well", -40, -30, V); s.prop("well", 40, 30, V)
+    # core
+    s.prop("incense", 0, -139.5, V, scale=1.2); s.prop("incense", -22, -67.4, V, scale=0.9)
+    for x, z in [(-12, -138), (12, -138), (-12, -66.5), (12, -66.5), (-56, -157), (56, -157)]:
+        s.prop("banner", x, z, V, color=0xe8c86a)
+    for x, z, sc in [(-100, -155, 1.2), (100, -155, 1.2), (-50, -120, 0.9), (50, -120, 0.9), (0, -165, 1.0)]:
+        s.prop("pagoda", x, z, V, scale=sc, color=0x9a9488)
+    for x, z in [(-30, -150), (30, -150), (-70, -78), (70, -78)]:
+        s.prop("lantern", x, z, V, color=0xe8c86a)
+    s.prop("well", -40, -108, V)
+    for x, z in [(-86, -108), (-84, -105), (86, -108), (84, -105), (-68, -84), (68, -84)]:
+        s.prop("jar", x, z, V)
+    for i in range(10):
+        s.prop("herb", -30 + i * 1.7, -155 - (i % 3) * 1.3, V, color=0x5a9a4a)
+    # 산포 (대나무 숲·소나무·바위·약초)
+    s.scatter(V, (-180, 180, 115, 215), [("bamboo", 44, {}), ("pine", 26, {}), ("tree", 14, {"color": 0x4e8a44}),
+                                          ("rock", 8, {"scale": 0.8}), ("herb", 8, {"color": 0x5a9a4a})], 30)
+    s.scatter(V, (-44, 44, 63, 110), [("bamboo", 60, {}), ("pine", 24, {}), ("herb", 10, {"color": 0x5a9a4a})], 16)
+    s.scatter(V, (-120, 120, -60, 60), [("bamboo", 50, {}), ("pine", 30, {}), ("rock", 12, {"scale": 0.9}),
+                                         ("herb", 10, {"color": 0x5a9a4a})], 38)
+    s.scatter(V, (-110, 110, -166, -63), [("bamboo", 46, {}), ("pine", 34, {}), ("rock", 12, {"scale": 0.9}),
+                                          ("herb", 10, {"color": 0x5a9a4a})], 36)
+    return s
+
+
+# =====================================================================
+# 7. 점창파 — 이해(洱海) 계곡과 쌍봉 검각(창해전·운해), 남방 고원 검파
+# =====================================================================
+def build_diancang(old):
+    s = Sect(old)
+    V, TWY, TEY = 0, 8.75, 9.58
+    # ---------- 마을: 점창촌 ----------
+    s.road(0, 156.8, 302.4, 22.4, ROAD_A)
+    s.road(0, 133, 16.8, 38, ROAD_B)
+    s.road(0, 195, 16.8, 56, ROAD_B)
+    s.road(0, 226, 16.8, 7.2, ROAD_B)
+
+    def vh(key, sign, fac, w, d, h, x, front, facing):
+        cz = front - d / 2 if facing == 0 else front + d / 2
+        return s.hall(key, sign, fac, w, d, h, x, cz, V, "village", rot=facing)
+
+    vh("v_bureau", "이해표국", "bureau", 13, 9, 4.3, -140, 145.2, 0.0)
+    vh("v_book", "남조서점", "book", 11, 8, 3.9, -108, 145.2, 0.0)
+    vh("v_inn", "이해객잔", "inn", 16, 11, 4.7, -74, 145.2, 0.0)
+    vh("v_pharm", "옥국약방", "pharmacy", 11, 8, 3.9, -42, 145.2, 0.0)
+    vh("v_cloth", "운남포목", "cloth", 11, 8, 3.9, 42, 145.2, 0.0)
+    vh("v_station", "점창역참", "station", 12, 8.5, 4.2, 74, 145.2, 0.0)
+    vh("v_house", "이해객사", "house", 12, 9, 4.0, 108, 145.2, 0.0)
+    vh("v_shrine", "이해사당", "shrine", 9, 7, 3.8, 140, 145.2, 0.0)
+    vh("v_rest2", "이해주점", "restaurant", 13, 9, 4.2, -108, 168.4, math.pi)
+    vh("v_rest", "운해주루", "restaurant", 15, 10, 4.4, -74, 168.4, math.pi)
+    vh("v_shop", "점창잡화", "shop", 12, 9, 4.0, -42, 168.4, math.pi)
+    vh("v_smith", "창해대장간", "smithy", 11, 8.5, 4.1, 42, 168.4, math.pi)
+    vh("v_tea", "보이다루", "tea", 11, 8, 3.9, 74, 168.4, math.pi)
+    vh("v_house2", "창산거처", "house", 12, 9, 4.0, 108, 168.4, math.pi)
+    for x in (-110, -30, 30, 110):
+        s.closed(10, 7, 3.4, x, 188, V, "village", rot=math.pi)
+    for sx, sz, sign in [(-25, 149.4, "떡 노점"), (25, 149.4, "과일 노점"),
+                         (-25, 164.4, "약초 노점"), (25, 164.4, "차 노점")]:
+        s.stall(sx, sz, sign, zone="village", color=0x8a5a3a)
+    s.table(-50, 151.6); s.table(50, 162.5)
+    s.chest(-80.0, 135.6)
+
+    # ---------- 이해 다리길 (path, base 0) ----------
+    s.hall("p_tea", "운해정", "tea", 9, 7, 4.0, -30, 84, V, "path", rot=math.pi / 2)
+    s.hall("p_jeong", "창산정", "shrine", 8, 6.5, 4.0, 30, 96, V, "path", rot=-math.pi / 2)
+    s.road(0, 91.5, 14, 47.2, ROAD_B)
+
+    # ---------- 계곡 서안 (outer, base 0) ----------
+    s.hall("o_boatyard", "이해선창", "warehouse", 13, 10, 4.8, -128, 22, V, "outer", rot=math.pi / 2)
+    s.hall("o_herbstore", "창산약초창", "warehouse", 12, 9, 4.6, -125, 50, V, "outer")
+    s.hall("o_pavilion", "창산표각", "house", 11, 8, 4.4, -128, 1, V, "outer")
+    s.road(-95.2, 52, 120, 8, ROAD_B)
+    s.road(-118, 30, 8, 36, ROAD_B)
+    s.road(-22, 44.8, 14, 6, ROAD_B)
+    # ---------- 계곡 동안 (core zone 밖 평지, base 0) ----------
+    s.hall("o_eastinn", "청운객사", "house", 13, 10, 4.8, 122, 20, V, "core", rot=-math.pi / 2)
+    s.hall("o_easttea", "점창다정", "tea", 13, 10, 4.8, 122, 44, V, "core")
+    s.hall("o_easttower", "이해수루", "house", 12, 9, 4.6, 60, 50, V, "core")
+    s.road(110, 24, 8, 44, ROAD_B)
+    s.road(69, 50, 108, 7, ROAD_B)
+    s.road(22, 44.8, 14, 6, ROAD_B)
+
+    # ---------- 서봉 테라스: 운해 (base 8.75) ----------
+    s.hall("t_w_guest", "점창객관", "house", 13, 10, 5.2, -128, -30, TWY, "outer")
+    s.hall("t_w_pharm", "운남약방", "pharmacy", 13, 10, 5.2, -62, -30, TWY, "outer")
+    s.hall("t_w_book", "운무서각", "book", 14, 10, 5.2, -128, -56, TWY, "outer")
+    s.hall("t_w_dorm", "창산승방", "house", 13, 10, 5.2, -62, -56, TWY, "outer")
+    s.hall("t_w_elder", "장로원", "house", 13, 10, 5.2, -128, -86, TWY, "outer")
+    s.hall("t_w_drill", "창산무관", "office", 13, 10, 5.2, -62, -86, TWY, "outer")
+    s.hall("t_w_store", "운해약초창", "warehouse", 13, 10, 5.2, -128, -114, TWY, "outer")
+    s.hall("t_w_disc", "제자숙소", "house", 13, 10, 5.2, -62, -114, TWY, "outer")
+    s.road(-95.2, -60, 12, 104, ROAD_B, TWY)
+    s.road(-95.2, -20, 120, 6, ROAD_B, TWY)
+    s.road(-95.2, -48.5, 120, 5, ROAD_B, TWY)
+    s.road(-95.2, -78.5, 120, 5, ROAD_B, TWY)
+    s.road(-95.2, -106.5, 120, 5, ROAD_B, TWY)
+
+    # ---------- 동봉 핵심: 창해전 (core, base 9.58) ----------
+    s.hall("k_main", "점창 창해전", "office", 24, 14, 6.6, 112, -110, TEY, "core")
+    s.hall("k_house", "창산거처", "house", 13, 9, 5.4, 46, -125.5, TEY, "core")
+    s.hall("k_smith", "한광대장간", "smithy", 13, 9, 5.4, 80, -125.5, TEY, "core")
+    s.hall("k_elder", "장로원", "house", 13, 9, 5.2, 136, -125.5, TEY, "core")
+    s.hall("k_law", "검율당", "office", 13, 10, 5.4, 44, -104, TEY, "core", rot=math.pi / 2)
+    s.hall("k_book", "창해서각", "book", 13, 10, 5.2, 44, -40, TEY, "core", rot=math.pi / 2)
+    s.hall("k_law2", "점창집법당", "office", 13, 9, 5.2, 60, -19.5, TEY, "core", rot=math.pi)
+    s.hall("k_guest", "창산객사", "house", 13, 9, 5.2, 90, -19.5, TEY, "core", rot=math.pi)
+    s.hall("k_jeong", "이해정", "shrine", 13, 9, 5.2, 120, -19.5, TEY, "core", rot=math.pi)
+    s.hall("k_dorm", "점창승방", "house", 11, 9, 5.0, 146, -19.5, TEY, "core", rot=math.pi)
+    s.hall("k_tea", "창해다정", "tea", 13, 10, 5.2, 140, -72, TEY, "core", rot=-math.pi / 2)
+    s.road(66, -74, 72, 10, ROAD_B, TEY)
+    s.road(112, -88, 12, 26, ROAD_B, TEY)
+    s.road(95, -91, 110, 5, ROAD_B, TEY)
+    s.road(95, -56, 110, 5, ROAD_B, TEY)
+    s.road(95, -28, 100, 5, ROAD_B, TEY)
+    s.road(68, -69, 8, 78, ROAD_B, TEY)
+
+    # ---------- NPC: 점창파 (기존 27명 유지) ----------
+    M, C, Bg = "martial", "commoner", "beggar"
+    s.in_hall("v_inn", "diancang_innkeeper", "이해객잔 주인", C, "innkeeper", "village", "어서 오시오. 점창촌에서 점창으로 가는 길이오.", slot="back", wander=1.12)
+    s.in_hall("v_inn", "diancang_waiter", "점소이", C, "waiter", "village", "무엇을 드시겠습니까?", slot="front2", wander=1.4)
+    s.in_hall("v_pharm", "diancang_pharmacist", "옥국약방 주인", C, "pharmacist", "village", "약재가 늘 부족하오.", slot="back", wander=1.12)
+    s.in_hall("v_book", "diancang_bookseller", "남조서점 주인", C, "merchant", "village", "남조의 서적과 지도가 있소.", slot="back", wander=1.12)
+    s.in_hall("v_cloth", "diancang_clothier", "운남포목 주인", C, "merchant", "village", "남방 염색 도포가 좋소.", slot="back", wander=1.12)
+    s.in_hall("v_shop", "diancang_grocer", "점창잡화 주인", C, "merchant", "village", "건량이며 금창약이며 다 있소.", slot="back", wander=1.12)
+    s.in_hall("v_smith", "diancang_smith", "대장장이", C, "smith", "village", "점창 병기도 내가 벼리오.", slot="back", wander=1.12)
+    s.in_hall("v_rest", "diancang_restaurant", "운해주루 주인", C, "restaurant_host", "village", "하산한 제자들이 즐겨 찾소.", slot="back", wander=1.12)
+    s.in_hall("v_tea", "diancang_tea", "보이다루 주인", C, "tea_host", "village", "보이차 한 잔 드시오.", slot="back", wander=1.12)
+    s.in_hall("v_station", "diancang_station", "점창역참지기", C, "station_keeper", "village", "말은 역참 표지에서 빌리시오.", slot="back", wander=1.12)
+    s.npc("diancang_beggar", "개방 거지", -14, V, 159.6, "beggar", "beggar", "village", "점창 소문은 개방이 다 압니다.", wander=7, color=Bg)
+    for i, (x, z) in enumerate([(-67, 151.2), (67, 165.2), (-112, 151.2), (112, 165.2), (28, 151.2)]):
+        s.npc(f"diancang_resident{i + 1}", "점창촌 주민", x, V, z, C, "resident", "village", "점창 덕에 이 마을이 번창하오.", wander=8.4)
+    s.npc("diancang_traveler1", "강호 여행객", 11.2, V, 170.8, C, "traveler", "village", "점창 구경을 왔소.", wander=8.4)
+    s.npc("diancang_porter1", "짐꾼", 5.6, V, 151.2, C, "porter", "village", "짐을 나르는 길이오.", wander=8.4)
+    # 마을 새 NPC
+    s.in_hall("v_bureau", "diancang_escort_master", "이해표국 표두", M, "escort", "village", "남방 표물은 우리가 지키오.", slot="front", wander=1.12)
+    s.in_hall("v_shrine", "diancang_shrine_keeper", "이해사당 지기", C, "shrine_keeper", "village", "이해산신께 안산을 빌고 가시오.", slot="front", wander=1.0)
+    s.in_hall("v_house", "diancang_guest_keeper", "이해객사 지기", C, "resident", "village", "객사에서 하룻밤 쉬어 가시오.", slot="front", wander=1.0)
+    s.in_hall("v_rest2", "diancang_rest2_host", "이해주점 주인", C, "restaurant_host", "village", "남방 낙엽주가 별미요.", slot="back", wander=1.12)
+    s.in_hall("v_inn", "diancang_inn_guest", "객잔 나그네", C, "traveler", "village", "점창의 운해를 보러 왔소.", slot="front3", wander=1.0)
+    s.in_hall("v_tea", "diancang_tea_guest", "다루 차객", C, "traveler", "village", "보이차 향이 깊소.", slot="front2", wander=1.0)
+    s.in_hall("v_smith", "diancang_smith_helper", "대장장이 조수", C, "smith", "village", "창해검을 벼리는 중이오.", slot="front2", wander=1.0)
+    for nid, nm, x, z in [("diancang_stall_tteok", "떡 노점 상인", -25, 151.4), ("diancang_stall_fruit", "과일 노점 상인", 25, 151.4),
+                          ("diancang_stall_herb", "약초 노점 상인", -25, 162.4), ("diancang_stall_tea", "차 노점 상인", 25, 162.4)]:
+        s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
+    s.npc("diancang_resident6", "점창촌 주민", -60, V, 160.0, C, "resident", "village", "점창 덕에 이 마을이 번창하오.", wander=8.4)
+    s.npc("diancang_village_patrol", "점창촌 순찰", 60, V, 160.5, M, "patrol", "village", "촌 입구를 살피는 중이오.", route=[[-120, 160.5], [120, 160.5], [120, 155.5], [-120, 155.5]], speed=1.6)
+    # 다리길
+    s.in_hall("p_tea", "diancang_path_tea_owner", "운해정 주인", C, "tea_host", "path", "이해를 보며 차 한 잔 드시오.", slot="back", wander=1.12)
+    s.in_hall("p_jeong", "diancang_path_jeong_keeper", "창산정 향도", C, "shrine_keeper", "path", "점창산신께 검의 정진을 비시오.", slot="front", wander=1.0)
+    s.npc("diancang_guard1", "산문지기", -9.52, V, 66.5, M, "guard", "path", "점창파 운해문이오.", wander=2.24)
+    s.npc("diancang_guard2", "산문지기", 9.52, V, 66.5, M, "guard", "path", "다리 위는 허락이 필요하오.", wander=2.24)
+    # 계곡 서안·동안 (base 0)
+    s.in_hall("o_boatyard", "diancang_boatyard_keeper", "이해선창 지기", C, "clerk", "outer", "이해의 배를 매어 두는 곳이오.", slot="back", wander=1.12)
+    s.in_hall("o_herbstore", "diancang_herbstore_keeper", "창산약초창 지기", C, "clerk", "outer", "운남의 약초를 말리고 있소.", slot="back", wander=1.12)
+    s.in_hall("o_pavilion", "diancang_pyogak_keeper", "창산표각 지기", C, "resident", "outer", "표사들의 쉼터요.", slot="front", wander=1.0)
+    s.in_hall("o_eastinn", "diancang_east_innkeeper", "청운객사 지기", C, "resident", "core", "다리 동쪽의 객사는 조용하오.", slot="front", wander=1.0)
+    s.in_hall("o_easttea", "diancang_east_tea", "점창다정 주인", C, "tea_host", "core", "계곡 바람과 함께 차를 즐기시오.", slot="back", wander=1.12)
+    s.in_hall("o_easttower", "diancang_suru_keeper", "이해수루 지기", C, "resident", "core", "이해의 물결을 바라보오.", slot="front", wander=1.0)
+    s.npc("diancang_npc1", "연무장 사형", -50.4, V, 28, M, "martial", "outer", "점창의 검은 구름을 찌릅니다.", wander=7)
+    s.npc("diancang_arena_spar", "운해검 수련생", -64, V, 20, M, "martial", "outer", "운해검을 맞대고 있소.", wander=5)
+    s.npc("diancang_herb_gatherer", "창산 약초꾼", -110, V, 56, C, "porter", "outer", "점창산의 약초를 캤소.", wander=6)
+    s.npc("diancang_east_patrol", "계곡 순찰 제자", 80, V, 36, M, "patrol", "core", "이해 계곡을 도는 중이오.", route=[[40, 36], [120, 36], [120, 4], [40, 4]], speed=1.5)
+    # 서봉 T_west (base 8.75)
+    s.in_hall("t_w_guest", "diancang_host", "지객 제자", M, "martial", "outer", "창산 바람이 시원하오.", slot="back", wander=1.12)
+    s.in_hall("t_w_book", "diancang_librarian", "장서각지기", C, "clerk", "outer", "검보가 많소.", slot="front", wander=1.12)
+    s.in_hall("t_w_pharm", "diancang_sect_pharmacist", "약방 제자", C, "pharmacist", "outer", "운남 약재요.", slot="back", wander=1.12)
+    s.in_hall("t_w_dorm", "diancang_tw_dorm", "창산승방 제자", C, "resident", "outer", "서봉의 아침 안개가 짙소.", slot="front", wander=1.0)
+    s.in_hall("t_w_elder", "diancang_tw_elder", "운해 장로", M, "martial", "outer", "구름을 보며 검을 닦으시오.", slot="front", wander=1.0)
+    s.in_hall("t_w_drill", "diancang_tw_drill", "창산무관 사범", M, "martial", "outer", "남방 검은 구름처럼 유연해야 하오.", slot="front", wander=1.0)
+    s.in_hall("t_w_store", "diancang_tw_store", "운해약초창 지기", C, "clerk", "outer", "서봉의 약초가 모여 있소.", slot="back", wander=1.12)
+    s.in_hall("t_w_disc", "diancang_tw_disc", "제자숙소 제자", C, "resident", "outer", "동봉과 합을 준비하고 있소.", slot="front", wander=1.0)
+    s.in_hall("t_w_pharm", "diancang_tw_pharm_boy", "운남약방 약동", C, "resident", "outer", "삼칠을 빻고 있소.", slot="front2", wander=1.0)
+    s.in_hall("t_w_guest", "diancang_tw_guest", "객관 나그네", C, "traveler", "outer", "점창 쌍봉의 경치가 장관이오.", slot="front2", wander=1.0)
+    s.npc("diancang_tw_walk", "서봉 산책 도사", -95.2, TWY, -40, C, "patrol", "outer", "서봉 테라스를 거니는 중이오.", route=[[-95.2, -30], [-95.2, -100]], speed=1.1)
+    s.npc("diancang_tw_herb", "서봉 약초 도사", -84, TWY, -100, C, "porter", "outer", "서봉 바위틈의 약초를 살피오.", wander=6)
+    # 동봉 T_east core (base 9.58)
+    s.in_hall("k_main", "diancang_chief_disciple", "수제자", M, "martial", "core", "창해전에서 구름을 굽어보오.", slot="front", wander=1.12)
+    s.in_hall("k_law", "diancang_discipline", "계율원 제자", M, "martial", "core", "검율을 지키시오.", slot="front", wander=1.12)
+    s.in_hall("k_house", "diancang_elder", "점창 장로", M, "martial", "core", "점창검은 구름을 찌른다.", slot="front", wander=1.12)
+    s.in_hall("k_smith", "diancang_sect_smith", "대장간 제자", C, "smith", "core", "검을 벼리오.", slot="back", wander=1.12)
+    s.in_hall("k_main", "diancang_sect_master", "점창파 장문인", M, "martial", "core", "검으로 구름을 뚫는 것이 점창의 도요.", slot="front2", wander=0.8)
+    s.in_hall("k_smith", "diancang_forge_helper", "대장간 조수", C, "smith", "core", "한광검을 벼리는 중이오.", slot="front2", wander=1.0)
+    s.in_hall("k_elder", "diancang_core_elder", "장로원 노수", M, "martial", "core", "창산의 바람을 이겨 내야 하오.", slot="front", wander=1.0)
+    s.in_hall("k_law", "diancang_law_master", "검율당 사범", M, "martial", "core", "검율을 가르치는 중이오.", slot="front2", wander=1.0)
+    s.in_hall("k_book", "diancang_seogak_keeper", "창해서각 지기", C, "clerk", "core", "점창의 검보가 보관돼 있소.", slot="front", wander=1.0)
+    s.in_hall("k_law2", "diancang_jipbeop_master", "점창집법당 사범", M, "martial", "core", "문규를 살피는 중이오.", slot="front", wander=1.0)
+    s.in_hall("k_guest", "diancang_core_guest", "창산객사 지기", C, "resident", "core", "동봉의 객사는 조용하오.", slot="front", wander=1.0)
+    s.in_hall("k_jeong", "diancang_ihaejeong_keeper", "이해정 향도", C, "shrine_keeper", "core", "이해를 굽어보며 향을 올리오.", slot="front", wander=1.0)
+    s.in_hall("k_dorm", "diancang_core_dorm", "점창승방 제자", C, "resident", "core", "동봉의 아침이 밝았소.", slot="front", wander=1.0)
+    s.in_hall("k_tea", "diancang_changhae_tea", "창해다정 주인", C, "tea_host", "core", "구름 위에서 차 한 잔 드시오.", slot="back", wander=1.12)
+    s.in_hall("v_house2", "diancang_changsan_keeper", "창산거처 지기", C, "resident", "village", "창산거처는 남방 나그네의 쉼터요.", slot="front", wander=1.0)
+    s.npc("diancang_k_guard", "창해전 수문 제자", 60, TEY, -74, M, "guard", "core", "창해전 경내요. 용무를 밝히시오.", wander=2.24)
+    s.npc("diancang_k_patrol", "동봉 순찰 제자", 95, TEY, -60, M, "patrol", "core", "동봉을 도는 중이오.", route=[[95, -60], [95, -85], [130, -85]], speed=1.3)
+    s.npc("diancang_k_spar", "창해 검수련생", 76, TEY, -74, M, "martial", "core", "운해검의 검기를 다듬고 있소.", wander=5)
+
+    # ---------- 소품 ----------
+    for key, h in s.hall_by_key.items():
+        rot = h.get("rotationY", 0.0)
+        c, sn = round(math.cos(rot)), round(math.sin(rot))
+        for side in (-1, 1):
+            lx, lz = side * (h["w"] / 2 + 0.9), h["d"] / 2 + 1.15
+            s.prop("lantern", h["x"] + lx * c + lz * sn, h["z"] - lx * sn + lz * c, h["baseY"], color=0xe8c86a)
+    # 이해·운하 배와 수등
+    for z in (-120, -96, -52, -20, 20, 56):
+        s.prop("boat", 0, z, V)
+    for z in (-110, -84, -60, -34, -8, 30, 58):
+        for x in (-9, 9):
+            s.prop("lantern", x, z, V, color=0xe8c86a)
+    # 마을
+    for x, z in [(-124, 146.2), (-91, 146.2), (-58, 146.2), (58, 146.2), (91, 146.2), (124, 146.2)]:
+        s.prop("lantern", x, z, V, color=0xe8c86a)
+    for x, z in [(-124, 167.4), (-91, 167.4), (-58, 167.4), (58, 167.4), (91, 167.4), (124, 167.4)]:
+        s.prop("lantern", x, z, V, color=0xe8c86a)
+    for x, z in [(-12, 143.8), (12, 143.8), (-12, 169.8), (12, 169.8), (-153.5, 156.8), (153.5, 156.8)]:
+        s.prop("banner", x, z, V, color=0xc23a2a)
+    s.prop("well", -48, 203, V); s.prop("well", 42, 205, V)
+    s.prop("cart", -91, 143.8, V); s.prop("cart", 58, 169.6, V); s.prop("cart", -124, 169.8, V)
+    for x, z in [(-84, 144.0), (-86.5, 144.6), (84, 144.0), (-84, 169.4), (84, 169.4), (-120, 170.0), (120, 143.8)]:
+        s.prop("jar", x, z, V)
+    for x, z in [(-120, 144.0), (120, 169.4), (-50.5, 170.0), (50.5, 144.0), (66, 143.8)]:
+        s.prop("crate", x, z, V)
+    for x, z in [(30, 200), (34, 203), (38, 199), (42, 204), (46, 201), (50, 206), (54, 200), (58, 203),
+                 (36, 209), (44, 198), (-30, 201), (-26, 203), (-34, 205), (-40, 199)]:
+        s.prop("herb", x, z, V, color=0x5a9a4a)
+    # 다리길
+    for x, z in [(-9.5, 74), (9.5, 74), (-9.5, 96), (9.5, 96), (-9.5, 110), (9.5, 110)]:
+        s.prop("lantern", x, z, V, color=0xe8c86a)
+    s.prop("incense", 30, 101.5, V, scale=0.9)
+    # 서안·동안 (base 0)
+    for x, z in [(-56, 16), (-44, 16), (-56, 32), (-44, 32), (-56, 40), (-44, 40), (-50, 24), (-50, 36)]:
+        s.prop("dummy", x, z, V, scale=1.0)
+    for x, z in [(-60, 10), (-40, 10), (-60, 46), (-40, 46)]:
+        s.prop("banner", x, z, V, color=0xc23a2a)
+    s.prop("incense", -50, 10.4, V, scale=0.9)
+    for x, z in [(-113, 34), (-111, 36.5), (-136, 18), (-136, 21), (115.5, 36), (117.5, 38.5)]:
+        s.prop("jar", x, z, V)
+    for x, z in [(-113, 10), (54, 58), (66, 58), (105.5, 8), (136, 30)]:
+        s.prop("crate", x, z, V)
+    for x, z in [(-140, 44), (-138, 46), (-142, 46), (136, 52), (140, 54), (132, 54)]:
+        s.prop("herb", x, z, V, color=0x5a9a4a)
+    # 서봉 T_west (base 8.75)
+    s.prop("incense", -128, -23.5, TWY, scale=1.0); s.prop("incense", -62, -23.5, TWY, scale=0.9)
+    for x, z in [(-138, -13), (-118, -13), (-138, -40), (-118, -40)]:
+        s.prop("banner", x, z, TWY, color=0x3f6a9a)
+    for x, z in [(-138, -30), (-118, -30), (-138, -86), (-118, -86), (-118, -114)]:
+        s.prop("lantern", x, z, TWY, color=0xe8c86a)
+    for x, z, sc in [(-150, -60, 1.0), (-150, -100, 1.1), (-110, -132, 0.9)]:
+        s.prop("pagoda", x, z, TWY, scale=sc, color=0x9a9488)
+    s.prop("well", -84, -66, TWY)
+    for x, z in [(-70, -24), (-72, -13), (-60, -24), (-58, -13), (-120, -73)]:
+        s.prop("jar", x, z, TWY)
+    for i in range(10):
+        s.prop("herb", -74 + i * 1.7, -102 - (i % 3) * 1.4, TWY, color=0x5a9a4a)
+    # 동봉 core (base 9.58)
+    s.prop("incense", 112, -101.5, TEY, scale=1.2); s.prop("incense", 120, -27.4, TEY, scale=0.9)
+    for x, z in [(100, -97), (124, -97), (100, -99.5), (124, -99.5)]:
+        s.prop("banner", x, z, TEY, color=0xc23a2a)
+    for x, z, sc in [(38, -80, 1.0), (154, -90, 1.1), (154, -30, 1.0), (36, -30, 0.9)]:
+        s.prop("pagoda", x, z, TEY, scale=sc, color=0x9a9488)
+    for x, z in [(54, -120), (132, -120), (54, -30), (152, -30)]:
+        s.prop("lantern", x, z, TEY, color=0xe8c86a)
+    for x, z in [(110, -34), (112, -36), (70, -114), (72, -116)]:
+        s.prop("jar", x, z, TEY)
+    s.prop("well", 84, -60, TEY)
+    for i in range(10):
+        s.prop("herb", 96 + i * 1.7, -128 - (i % 3) * 1.2, TEY, color=0x5a9a4a)
+    # 산포
+    s.scatter(V, (-208, 208, 115, 226), [("tree", 30, {"color": 0xd98a6a}), ("bamboo", 24, {}), ("pine", 20, {}),
+                                           ("rock", 8, {"scale": 0.9}), ("herb", 12, {"color": 0x5a9a4a})], 18)
+    s.scatter(V, (-50, 50, 68, 112), [("bamboo", 40, {}), ("tree", 24, {"color": 0xd98a6a}), ("pine", 18, {}),
+                                       ("herb", 10, {"color": 0x5a9a4a})], 8)
+    s.scatter(V, (-158, -16, -8, 62), [("tree", 28, {"color": 0xd98a6a}), ("bamboo", 26, {}), ("pine", 20, {}),
+                                        ("rock", 12, {"scale": 1.0}), ("herb", 10, {"color": 0x5a9a4a})], 10)
+    s.scatter(V, (16, 158, -8, 62), [("tree", 28, {"color": 0xd98a6a}), ("bamboo", 26, {}), ("pine", 20, {}),
+                                      ("rock", 12, {"scale": 1.0}), ("herb", 10, {"color": 0x5a9a4a})], 10)
+    s.scatter(TWY, (-158, -32, -136, -10), [("tree", 24, {"color": 0xd98a6a}), ("bamboo", 24, {}), ("pine", 26, {}),
+                                             ("rock", 14, {"scale": 1.1}), ("herb", 10, {"color": 0x5a9a4a})], 12)
+    s.scatter(TEY, (32, 158, -136, -10), [("tree", 22, {"color": 0xd98a6a}), ("bamboo", 22, {}), ("pine", 28, {}),
+                                           ("rock", 14, {"scale": 1.1}), ("herb", 10, {"color": 0x5a9a4a})], 12)
+    return s
+
+
+BUILDERS = {"huashan": build_huashan, "wudang": build_wudang, "emei": build_emei, "kunlun": build_kunlun, "kongtong": build_kongtong, "qingcheng": build_qingcheng, "diancang": build_diancang}
 
 
 def main():

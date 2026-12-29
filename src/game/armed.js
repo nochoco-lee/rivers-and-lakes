@@ -4,11 +4,11 @@
 // 무장해제를 경고하다가, 유예가 지나면 공격한다. 야외·사파 영역
 // (홍등가·뒷골목)·사파/마교 거점에서는 단속이 없거나 약하다.
 // 자기 문파 본거지 소속원·높은 지위·높은 평판은 허용 범위가 넓다.
-import { S } from "./state.js?v=202612291010";
-import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612291010";
-import { isVillain, zoneKindAt } from "./rules.js?v=202612291010";
-import { toast, updateHud } from "./ui.js?v=202612291010";
-import { playSfx } from "./audio.js?v=202612291010";
+import { S } from "./state.js?v=202612291100";
+import { WORLD_LOCATIONS, sectDefs } from "./data.js?v=202612291100";
+import { isVillain, zoneKindAt } from "./rules.js?v=202612291100";
+import { toast, updateHud } from "./ui.js?v=202612291100";
+import { playSfx } from "./audio.js?v=202612291100";
 
 // ---------- 코어 미러 ----------
 export function armedAllowance(ctx) {
