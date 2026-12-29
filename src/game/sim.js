@@ -1,37 +1,37 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, isVillain } from "./rules.js?v=202612290950";
-import { HORSE_SPEED } from "./data.js?v=202612290950";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612290950";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612290950";
-import { spawnBrother } from "./hub-chunk.js?v=202612290950";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612290950";
-import { toast } from "./ui.js?v=202612290950";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612290950";
-import { camYaw, input, joy, keys } from "./input.js?v=202612290950";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612290950";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612290950";
-import { updateQuestReach } from "./quests.js?v=202612290950";
-import { updateSectAlert } from "./hostility.js?v=202612290950";
-import { alightRide, updateRoadEvents } from "./road-events.js?v=202612290950";
-import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612290950";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612290950";
-import { saveGame } from "./save.js?v=202612290950";
-import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612290950";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612290950";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612290950";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612290950";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612290950";
-import { updateMagyo } from "./magyo.js?v=202612290950";
-import { updateCrime } from "./crime.js?v=202612290950";
-import { currentMountSpeed, updateHorse } from "./horse.js?v=202612290950";
-import { updateStory } from "./story.js?v=202612290950";
-import { updateArmed } from "./armed.js?v=202612290950";
-import { updatePlayerSect } from "./player-sect.js?v=202612290950";
-import { updateFrontline } from "./frontline.js?v=202612290950";
-import { updateWildlife } from "./wildlife.js?v=202612290950";
-import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612290950";
-import { updateSectDiscipline } from "./sects.js?v=202612290950";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, isVillain } from "./rules.js?v=202612290952";
+import { HORSE_SPEED } from "./data.js?v=202612290952";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612290952";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612290952";
+import { spawnBrother } from "./hub-chunk.js?v=202612290952";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612290952";
+import { toast } from "./ui.js?v=202612290952";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612290952";
+import { camYaw, input, joy, keys } from "./input.js?v=202612290952";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612290952";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612290952";
+import { updateQuestReach } from "./quests.js?v=202612290952";
+import { updateSectAlert } from "./hostility.js?v=202612290952";
+import { alightRide, updateRoadEvents } from "./road-events.js?v=202612290952";
+import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612290952";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612290952";
+import { saveGame } from "./save.js?v=202612290952";
+import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612290952";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612290952";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612290952";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612290952";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612290952";
+import { updateMagyo } from "./magyo.js?v=202612290952";
+import { updateCrime } from "./crime.js?v=202612290952";
+import { currentMountSpeed, updateHorse } from "./horse.js?v=202612290952";
+import { updateStory } from "./story.js?v=202612290952";
+import { updateArmed } from "./armed.js?v=202612290952";
+import { updatePlayerSect } from "./player-sect.js?v=202612290952";
+import { updateFrontline } from "./frontline.js?v=202612290952";
+import { updateWildlife } from "./wildlife.js?v=202612290952";
+import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612290952";
+import { updateSectDiscipline } from "./sects.js?v=202612290952";
 
 export function step(dt) {
   const p = S.player;
@@ -558,45 +558,6 @@ export function step(dt) {
         }
         if (n.hostileT > 0) { combatMove(n, n.combatSpeed || 4.4, n.dmg || 6); keepNpcOnDeck(n); }
       }
-    // 동문(같은 문파) 지원 AI: 플레이어가 적에게 공격당하면 근처 같은 문파원이 달려와 도와준다
-    const playerSectId = S.sect && S.sect.id ? S.sect.id : null;
-    if (playerSectId) {
-      const threat = S.npcs.find((n) => n.hostileT > 0 && n.active && !n.downed && !n.dead &&
-        n !== M.brother && n.pos.distanceTo(p.pos) < 42);
-      if (threat) {
-        for (const a of S.npcs) {
-          if (!a.active || a.dead || a.downed || a.surrendered || a === threat || a.hostileT > 0) continue;
-          const isSameSect = a.sectId === playerSectId ||
-            (typeof a.id === "string" && a.id.startsWith(playerSectId + "_"));
-          if (!isSameSect) continue;
-          if (a.pos.distanceTo(p.pos) > 58) continue;
-          if (!a._helpingSectT || a._helpingSectT <= 0) {
-            toast(`${a.name}: "동문! 물러나 있으시오, 내가 돕겠소!"`, 3200);
-          }
-          a._helpingSectT = 3.5;
-          const dx = threat.pos.x - a.pos.x, dz = threat.pos.z - a.pos.z;
-          const d = Math.hypot(dx, dz) || 1;
-          if (d > 2.2) {
-            const stepM = Math.min(d - 1.8, (a.speed || 2.8) * 1.65 * dt);
-            a.pos.x += (dx / d) * stepM;
-            a.pos.z += (dz / d) * stepM;
-            if (a.mesh) { a.mesh.position.x = a.pos.x; a.mesh.position.z = a.pos.z; }
-          } else {
-            a._helpAtkCd = (a._helpAtkCd || 0) - dt;
-            if (a._helpAtkCd <= 0) {
-              a._helpAtkCd = 1.1;
-              const dmg = a.role === "martial" ? 11 : 6;
-              threat.hp = Math.max(0, (threat.hp ?? 40) - dmg);
-              if (threat.hp <= 0) {
-                threat.downed = true; threat.hostileT = 0;
-                toast(`${a.name}이(가) ${threat.name}을(를) 제압했다!`, 3200);
-              }
-            }
-          }
-        }
-      }
-      for (const a of S.npcs) if (a._helpingSectT > 0) a._helpingSectT -= dt;
-    }
     if (S.revenge && S.revenge.state === "coming") {
       if (!S.revenge.warned && S.gameMin >= S.revenge.warnGameMin) {
         S.revenge.warned = true;

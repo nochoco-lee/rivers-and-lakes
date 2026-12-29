@@ -22,14 +22,14 @@ test("북해빙궁 레이아웃: 규모·역참 동기화·도착 반경 무겹�
   assert.ok(data.layouts.length >= 24, "레이아웃 거점 24곳 이상 (전 거점)");
   const hub = hubLayoutById(data, "bukhae")!;
   assert.ok(hub, "북해빙궁 레이아웃이 있어야 한다");
-  assert.deepEqual(hub.bounds, { minX: -156.8, maxX: 156.8, minZ: -184.8, maxZ: 184.8 });
-  // 역참은 설원 장터로 옮기고 월드맵과 동기화 (2.8배 확대)
-  assert.deepEqual(hub.travelPoint, { x: 0, z: 173.6 });
+  assert.deepEqual(hub.bounds, { minX: -78.4, maxX: 78.4, minZ: -92.4, maxZ: 92.4 });
+  // 역참은 설원 장터로 옮기고 월드맵과 동기화
+  assert.deepEqual(hub.travelPoint, { x: 0, z: 86.8 });
   const loc = worldmap.locations.find((l: any) => l.id === "bukhae");
   assert.deepEqual(loc.travelPoint, hub.travelPoint, "월드맵 역참 동기화");
-  assert.deepEqual(hub.spawnPoints?.start, { x: 0, z: 173.6 });
-  // 도착 반경: 남만과 같은 313.6x369.6m라 212, 이웃과 무겹침
-  assert.equal(hubArrivalRadius("bukhae"), 212);
+  assert.deepEqual(hub.spawnPoints?.start, { x: 0, z: 86.8 });
+  // 도착 반경: 남만과 같은 156.8x184.8m라 106, 이웃과 무겹침
+  assert.equal(hubArrivalRadius("bukhae"), 106);
   const a = hubWorldPos("bukhae")!;
   for (const other of worldmap.locations) {
     if (other.id === "bukhae") continue;
@@ -104,11 +104,11 @@ test("북해빙궁 출입: 공개 장터·길목 허락·신용 분기·빙궁 �
   const hub = hubLayoutById(read("hub-layouts.json"), "bukhae")!;
   const tierAt = (x: number, z: number) =>
     zoneKindAccessTier(zoneAt(hub, x, z)?.kind);
-  assert.equal(tierAt(0, 148.4), "public", "설원 장터 공개");
-  assert.equal(tierAt(0, 72.8), "public", "빙문 길목 공개 (허락 창구)");
-  assert.equal(tierAt(0, 50.4), "public", "길목 문턱은 공개 쪽");
+  assert.equal(tierAt(0, 74.2), "public", "설원 장터 공개");
+  assert.equal(tierAt(0, 36.4), "public", "빙문 길목 공개 (허락 창구)");
+  assert.equal(tierAt(0, 25.2), "public", "길목 문턱은 공개 쪽");
   assert.equal(tierAt(0, 0), "guest", "빙궁 마당은 허락 손님까지");
-  assert.equal(tierAt(0, -95.2), "core", "빙궁 안쪽은 소속원만");
+  assert.equal(tierAt(0, -47.6), "core", "빙궁 안쪽은 소속원만");
 
   const base = { hubFaction: "seoe" as const, isMember: false,
     hasPermit: false, disguised: false, sectGrudge: 0 };

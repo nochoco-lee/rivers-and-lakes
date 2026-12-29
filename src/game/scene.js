@@ -3,12 +3,12 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612290950";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612290950";
-import { applyWind, windMat } from "./wind.js?v=202612290950";
-import { configurePost, isPostEnabled } from "./post.js?v=202612290950";
-import { Part } from "./geom.js?v=202612290950";
-import { groundHeight, waterAt } from "./physics.js?v=202612290950";
+import { M } from "./state.js?v=202612290952";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612290952";
+import { applyWind, windMat } from "./wind.js?v=202612290952";
+import { configurePost, isPostEnabled } from "./post.js?v=202612290952";
+import { Part } from "./geom.js?v=202612290952";
+import { groundHeight, waterAt } from "./physics.js?v=202612290952";
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -16,12 +16,12 @@ import { groundHeight, waterAt } from "./physics.js?v=202612290950";
 export const QUALITY = {
   level: "high", // high | medium | low
   pixelRatio: 2, shadowMap: 2048, shadowExtent: 34,
-  pointLights: 10, petals: 650, embers: 220, mist: 22, fireflies: 90,
+  pointLights: 10, petals: 650, embers: 220, mist: 22,
 };
 const QUALITY_PRESETS = {
-  high:   { pixelRatio: 2,   shadowMap: 2048, shadowExtent: 34, pointLights: 10, petals: 650, embers: 220, mist: 22, fireflies: 90 },
-  medium: { pixelRatio: 1.5, shadowMap: 1024, shadowExtent: 28, pointLights: 7,  petals: 380, embers: 140, mist: 14, fireflies: 48 },
-  low:    { pixelRatio: 1,   shadowMap: 512,  shadowExtent: 22, pointLights: 4,  petals: 160, embers: 70,  mist: 8,  fireflies: 0 },
+  high:   { pixelRatio: 2,   shadowMap: 2048, shadowExtent: 34, pointLights: 10, petals: 650, embers: 220, mist: 22 },
+  medium: { pixelRatio: 1.5, shadowMap: 1024, shadowExtent: 28, pointLights: 7,  petals: 380, embers: 140, mist: 14 },
+  low:    { pixelRatio: 1,   shadowMap: 512,  shadowExtent: 22, pointLights: 4,  petals: 160, embers: 70,  mist: 8 },
 };
 function initialQuality() {
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent || "") ||
@@ -52,8 +52,6 @@ export const skyUniforms = {
   horizonColor: { value: new THREE.Color(0xcfe4f2) },
   bottomColor: { value: new THREE.Color(0x8a9a7a) },
   sunDir: { value: new THREE.Vector3(0.5, 0.6, 0.3) },
-  moonDir: { value: new THREE.Vector3(-0.45, 0.75, -0.3) },
-  moonPhase: { value: 1 },
   sunColor: { value: new THREE.Color(0xffe9c0) },
   sunGlow: { value: 0.55 },
   night: { value: 0 },
@@ -70,8 +68,8 @@ const skyDome = new THREE.Mesh(
       void main(){ vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `varying vec3 vDir;
-      uniform vec3 topColor, horizonColor, bottomColor, sunColor, sunDir, moonDir, cloudColor;
-      uniform float sunGlow, night, time, cloudCover, linearOut, moonPhase;
+      uniform vec3 topColor, horizonColor, bottomColor, sunColor, sunDir, cloudColor;
+      uniform float sunGlow, night, time, cloudCover, linearOut;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
       float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float noise2(vec2 p){
@@ -90,41 +88,12 @@ const skyDome = new THREE.Mesh(
         vec3 col = h > 0.0
           ? mix(horizonColor, topColor, pow(h, 0.55))
           : mix(horizonColor, bottomColor, pow(-h, 0.6));
-        // 2026-12-29: 지평선 연무 띠 — 흐린 날에도 하늘과 땅 경계가 부드러운 봄 안개로 번지게
-        float hb = exp(-abs(h) * 9.0) * (1.0 - night);
-        vec3 hazeCol = mix(horizonColor, sunColor, 0.18 * sunGlow) * 1.08;
-        col = mix(col, hazeCol, hb * 0.32);
         float s = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
         col += sunColor * (pow(s, 350.0) * 1.6 + pow(s, 24.0) * 0.45 + pow(s, 4.0) * 0.16) * sunGlow;
-        vec3 d = normalize(vDir);
         if (night > 0.03 && h > 0.02) {
-          vec3 c1 = floor(d * 84.0), c2 = floor(d * 156.0);
-          float s1 = step(0.9965, hash(c1)), s2 = step(0.9992, hash(c2));
-          float tw1 = 0.72 + 0.28 * sin(time * 1.7 + hash(c1 + 11.0) * 6.2831);
-          float tw2 = 0.75 + 0.25 * sin(time * 2.3 + hash(c2 + 5.0) * 6.2831);
-          float starVis = night * smoothstep(0.02, 0.35, h) * (1.0 - cloudCover * 0.55);
-          col += vec3(0.86, 0.92, 1.0) * (s1 * tw1 * 0.75 + s2 * tw2 * 0.95) * starVis;
-        }
-        float mvis = smoothstep(0.02, 0.35, night);
-        if (mvis > 0.001) {
-          vec3 md = normalize(moonDir);
-          float mdot = dot(d, md);
-          if (mdot > 0.0) {
-            vec3 mr = cross(md, vec3(0.0, 1.0, 0.0));
-            if (dot(mr, mr) < 0.0001) mr = vec3(1.0, 0.0, 0.0);
-            mr = normalize(mr);
-            vec3 mu = normalize(cross(mr, md));
-            vec2 mp = vec2(dot(d, mr), dot(d, mu)) / max(mdot, 0.001);
-            float rr = length(mp), R = 0.02;
-            float disc = 1.0 - smoothstep(R * 0.82, R, rr);
-            float halfChord = sqrt(max(0.0, R * R - rr * rr));
-            float term = mp.x - (1.0 - 2.0 * moonPhase) * halfChord;
-            float lit = smoothstep(-0.0025, 0.0025, term);
-            float halo = pow(max(mdot, 0.0), 420.0) * 0.42 + pow(max(mdot, 0.0), 36.0) * 0.06;
-            col += vec3(0.52, 0.64, 0.86) * halo * mvis * (0.35 + 0.65 * moonPhase);
-            col = mix(col, vec3(0.07, 0.10, 0.15), disc * mvis * 0.45);
-            col = mix(col, vec3(0.93, 0.95, 1.0), disc * lit * mvis);
-          }
+          vec3 cell = floor(normalize(vDir) * 90.0);
+          float star = step(0.997, hash(cell)) * night * smoothstep(0.02, 0.35, h);
+          col += vec3(0.9, 0.95, 1.0) * star * 0.8;
         }
         if (h > 0.0 && cloudCover > 0.01) {
           vec2 p = vDir.xz / max(vDir.y, 0.08);
@@ -398,12 +367,9 @@ export const petals = makePoints(QUALITY_PRESETS.high.petals, 0.15,
   softTexture("rgba(255,255,255,1)", "rgba(255,255,255,0)"), THREE.NormalBlending, 0.55);
 export const embers = makePoints(QUALITY_PRESETS.high.embers, 0.14,
   softTexture("rgba(255,220,160,1)", "rgba(255,120,40,0)"), THREE.AdditiveBlending, 0.9);
-export const fireflies = makePoints(QUALITY_PRESETS.high.fireflies, 0.22,
-  softTexture("rgba(220,255,170,1)", "rgba(120,220,80,0)"), THREE.AdditiveBlending, 0.85);
-const petalSeed = [], emberSeed = [], fireflySeed = [];
+const petalSeed = [], emberSeed = [];
 {
   const pc = petals.geometry.attributes.color, ec = embers.geometry.attributes.color;
-  const fc = fireflies.geometry.attributes.color;
   const c = new THREE.Color();
   for (let i = 0; i < QUALITY_PRESETS.high.petals; i++) {
     petalSeed.push({ x: Math.random(), y: Math.random(), z: Math.random(),
@@ -416,13 +382,6 @@ const petalSeed = [], emberSeed = [], fireflySeed = [];
       rise: 0.3 + Math.random() * 0.7, sway: 1 + Math.random() * 2, ph: Math.random() * 6.28 });
     c.setHex(i % 3 ? 0xffa040 : 0xffd080);
     ec.setXYZ(i, c.r, c.g, c.b);
-  }
-  for (let i = 0; i < QUALITY_PRESETS.high.fireflies; i++) {
-    fireflySeed.push({ x: Math.random(), z: Math.random(), h: Math.random() * 1.3,
-      dx: 0.15 + Math.random() * 0.35, dz: 0.15 + Math.random() * 0.35,
-      sway: 0.5 + Math.random() * 1.1, ph: Math.random() * 6.28, ph2: Math.random() * 6.28 });
-    c.setHex(i % 4 === 0 ? 0xf0ffb0 : (i % 2 ? 0xd8ff8a : 0xb6f06a));
-    fc.setXYZ(i, c.r, c.g, c.b);
   }
 }
 // 안개 스프라이트: 땅 가까이 큰 옅은 덩어리가 천천히 흐른다
@@ -438,186 +397,26 @@ for (let i = 0; i < QUALITY_PRESETS.high.mist; i++) {
   sp.userData = { x: Math.random(), z: Math.random(), drift: 0.1 + Math.random() * 0.25, ph: Math.random() * 6.28 };
   scene.add(sp); mists.push(sp);
 }
-// ---------- 수묵 원경 산맥 (지평선 실루엣 링) ----------
-// 도시 안에서도 사방 지평선에 겹겹의 산 능선이 수묵 담채처럼 흐리게 걸리게
-// 한다. 카메라 x/z를 따라 움직이고 밑동은 그날 하늘 지평선색에 녹아든다.
-// (2026-12-29 실제 브라우저: 항주 지평선이 평평한 회색 벽처럼 보이던 문제)
-// 기본 카메라(내려다보는 각 camPitch 0.42rad)에서 화면에 보이는 하늘 띠는
-// 지평선 위 0~5°뿐이다. 능선 높이는 그 띠 안에 들어오도록 낮게 잡는다:
-// 먼 겹 2.4~5.1°, 중간 겹 1.7~4.1°, 가까운 겹 0.8~2.9°.
-const HORIZON_LAYERS = [
-  { r: 345, h: 18, amp: 16, ink: 0x6f8a9f, mix: 0.5, opacity: 0.62, seed: 1.3 },
-  { r: 298, h: 13, amp: 12, ink: 0x4a6b73, mix: 0.32, opacity: 0.74, seed: 4.1 },
-  { r: 252, h: 8, amp: 9, ink: 0x35534f, mix: 0.15, opacity: 0.86, seed: 7.7 },
-];
-const horizonGroup = new THREE.Group();
-horizonGroup.name = "inkHorizon";
-horizonGroup.userData.shared = true;
-scene.add(horizonGroup);
-const horizonRanges = [];
-{
-  const SEG = 120, TAU = Math.PI * 2;
-  for (let li = 0; li < HORIZON_LAYERS.length; li++) {
-    const L = HORIZON_LAYERS[li];
-    const pos = new Float32Array((SEG + 1) * 2 * 3);
-    const hAttr = new Float32Array((SEG + 1) * 2);
-    const idx = [];
-    for (let i = 0; i <= SEG; i++) {
-      const a = (i / SEG) * TAU;
-      const n = 0.5 + 0.28 * Math.sin(a * 3 + L.seed) + 0.16 * Math.sin(a * 7 + L.seed * 1.9) +
-        0.09 * Math.sin(a * 13 + L.seed * 2.7) + 0.06 * Math.sin(a * 23 + L.seed * 3.3);
-      const k = Math.max(0.12, Math.min(1.15, n));
-      const top = L.h + L.amp * k;
-      const x = Math.cos(a) * L.r, z = Math.sin(a) * L.r;
-      const o = i * 6, h = i * 2;
-      pos[o] = x; pos[o + 1] = -30; pos[o + 2] = z;
-      pos[o + 3] = x; pos[o + 4] = top; pos[o + 5] = z;
-      hAttr[h] = 0; hAttr[h + 1] = 1;
-      if (i < SEG) {
-        const b = i * 2, t0 = b + 1, b2 = b + 2, t2 = b + 3;
-        idx.push(b, b2, t0, t0, b2, t2);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute("aH", new THREE.BufferAttribute(hAttr, 1));
-    geo.setIndex(idx);
-    const mat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTop: { value: new THREE.Color(L.ink) },
-        uBottom: { value: new THREE.Color(0xcfe4f2) },
-        uOpacity: { value: L.opacity },
-        uLinearOut: skyUniforms.linearOut,
-      },
-      vertexShader: `attribute float aH; varying float vH;
-        void main(){ vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform vec3 uTop, uBottom; uniform float uOpacity, uLinearOut; varying float vH;
-        void main(){
-          float k = smoothstep(0.0, 0.9, vH);
-          vec3 col = mix(uBottom, uTop, k);
-          if (uLinearOut > 0.5) col = pow(max(col, 0.0), vec3(2.2));
-          gl_FragColor = vec4(col, (0.2 + 0.8 * k) * uOpacity);
-        }`,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = -8 + li;
-    horizonGroup.add(mesh);
-    horizonRanges.push({ mesh, mat, def: L });
-  }
-}
-const _hrColor = new THREE.Color(), _hrHaze = new THREE.Color();
-
-// ---------- 길잡이 바람 결 (고스트 오브 쓰시마식 디제틱 유도) ----------
-// 진행 중인 주이야기/의뢰 목적지 방향으로 바람 줄무늬와 꽃잎이 살짝 흐른다.
-// 목적지가 없으면 산들바람만 남는다. main.js가 guide={x,z}를 넘겨준다.
-const STREAK_COUNT = 28;
-const streakTexture = (() => {
-  const cv = document.createElement("canvas"); cv.width = 16; cv.height = 128;
-  const g = cv.getContext("2d");
-  const grad = g.createLinearGradient(0, 0, 0, 128);
-  grad.addColorStop(0, "rgba(255,255,255,0)");
-  grad.addColorStop(0.35, "rgba(255,255,255,.5)");
-  grad.addColorStop(0.7, "rgba(255,255,255,.85)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = grad; g.fillRect(0, 0, 16, 128);
-  return new THREE.CanvasTexture(cv);
-})();
-const streakGeo = new THREE.PlaneGeometry(0.16, 3.4);
-streakGeo.rotateX(-Math.PI / 2);
-const streakMat = new THREE.MeshBasicMaterial({
-  map: streakTexture, color: 0xfff6e2, transparent: true, opacity: 0,
-  depthWrite: false, side: THREE.DoubleSide, fog: false,
-});
-const windStreaks = new THREE.InstancedMesh(streakGeo, streakMat, STREAK_COUNT);
-windStreaks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-windStreaks.frustumCulled = false;
-windStreaks.visible = false;
-windStreaks.renderOrder = 1;
-scene.add(windStreaks);
-const streakSeed = [];
-for (let i = 0; i < STREAK_COUNT; i++)
-  streakSeed.push({ x: (Math.random() - 0.5) * 40, z: (Math.random() - 0.5) * 40,
-    y: 0.35 + Math.random() * 1.9, spd: 6 + Math.random() * 5,
-    len: 0.7 + Math.random() * 0.8, w: 0.7 + Math.random() * 0.8 });
-const streakDummy = new THREE.Object3D();
-let guideK = 0, guideX = 1, guideZ = 0.15;
-
 let effectsTime = 0;
-export function updateEffects(dt, playerPos, night, dawnDusk, fireflyActivity = 1, guide = null) {
+export function updateEffects(dt, playerPos, night, dawnDusk) {
   effectsTime += dt;
   const t = effectsTime;
   skyDome.position.copy(camera.position);
   skyUniforms.time.value = effectsTime;
-  // 길잡이 바람 방향 부드럽게 전환 (목적지 방향 → 없으면 산들바람)
-  if (guide && (guide.x || guide.z)) {
-    guideX += (guide.x - guideX) * Math.min(1, dt * 2.2);
-    guideZ += (guide.z - guideZ) * Math.min(1, dt * 2.2);
-    guideK += (1 - guideK) * Math.min(1, dt * 1.6);
-  } else {
-    guideK += (0 - guideK) * Math.min(1, dt * 0.8);
-  }
-  const gLen = Math.hypot(guideX, guideZ) || 1;
-  const gjx = guideX / gLen, gjz = guideZ / gLen;
-  const wrap44 = (v) => ((v % 44) + 44) % 44;
   // 꽃잎: 플레이어 주변 44m 상자 안에서 떨어지며 흔들린다 (상자는 플레이어를 따라간다)
-  // 길잡이 바람이 있으면 바람결을 따라 목적지 쪽으로 조금 더 실려 간다.
   {
     const pos = petals.geometry.attributes.position, n = QUALITY.petals;
     petals.geometry.setDrawRange(0, n);
-    const pwx = 0.7 + gjx * 3.2 * guideK, pwz = 0.15 + gjz * 3.2 * guideK;
     for (let i = 0; i < n; i++) {
       const s = petalSeed[i];
       const y = 9 - ((s.y * 9 + t * s.fall) % 9);
       pos.setXYZ(i,
-        playerPos.x + wrap44(s.x * 44 + t * pwx) - 22 + Math.sin(t * s.sway + s.ph) * 1.2,
+        playerPos.x + ((s.x * 44 + t * 0.7) % 44) - 22 + Math.sin(t * s.sway + s.ph) * 1.2,
         playerPos.y + y,
-        playerPos.z + wrap44(s.z * 44 + t * pwz) - 22 + Math.cos(t * s.sway * 0.8 + s.ph) * 1.2);
+        playerPos.z + s.z * 44 - 22 + Math.cos(t * s.sway * 0.8 + s.ph) * 1.2);
     }
     pos.needsUpdate = true;
     petals.material.opacity = 0.55 * (1 - night * 0.75);
-  }
-  // 바람 줄무늬: 길잡이 방향으로 흐르는 옅은 바람 결 (목적지가 있을 때만)
-  {
-    const show = guideK > 0.02 && night < 0.85;
-    windStreaks.visible = show;
-    streakMat.opacity = 0.34 * guideK * (1 - night * 0.55);
-    if (show) {
-      const rotY = Math.atan2(gjx, gjz);
-      for (let i = 0; i < STREAK_COUNT; i++) {
-        const s = streakSeed[i];
-        s.x += gjx * s.spd * dt * (0.35 + 0.65 * guideK);
-        s.z += gjz * s.spd * dt * (0.35 + 0.65 * guideK);
-        if (s.x > 20) s.x -= 40; else if (s.x < -20) s.x += 40;
-        if (s.z > 20) s.z -= 40; else if (s.z < -20) s.z += 40;
-        streakDummy.position.set(playerPos.x + s.x, playerPos.y + s.y + Math.sin(t * 1.7 + i) * 0.12,
-          playerPos.z + s.z);
-        streakDummy.rotation.set(0, rotY, 0);
-        streakDummy.scale.set(s.w, 1, s.len);
-        streakDummy.updateMatrix();
-        windStreaks.setMatrixAt(i, streakDummy.matrix);
-      }
-      windStreaks.instanceMatrix.needsUpdate = true;
-    }
-  }
-  // 수묵 원경 산맥: 카메라를 따라다니며 하늘 지평선 연무색에 밑동을 맞춘다
-  horizonGroup.position.set(camera.position.x, 0, camera.position.z);
-  {
-    const nightF = skyUniforms.night.value;
-    const horizon = skyUniforms.horizonColor.value, sunC = skyUniforms.sunColor.value;
-    _hrHaze.copy(horizon).lerp(
-      _hrColor.copy(horizon).lerp(sunC, 0.18 * skyUniforms.sunGlow.value).multiplyScalar(1.08),
-      0.32 * (1 - nightF));
-    for (const r of horizonRanges) {
-      const u = r.mat.uniforms;
-      u.uBottom.value.copy(_hrHaze);
-      _hrColor.setHex(r.def.ink).lerp(horizon, r.def.mix);
-      if (nightF > 0.01) _hrColor.multiplyScalar(1 - nightF * 0.68);
-      if (dawnDusk > 0.01) _hrColor.lerp(sunC, Math.min(0.35, dawnDusk * 0.22));
-      u.uTop.value.copy(_hrColor);
-      u.uOpacity.value = r.def.opacity * (1 - nightF * 0.12);
-    }
   }
   // 불티: 밤에 등불 주변처럼 떠오른다
   {
@@ -634,22 +433,6 @@ export function updateEffects(dt, playerPos, night, dawnDusk, fireflyActivity = 
     }
     pos.needsUpdate = true;
     embers.material.opacity = 0.9 * night;
-  }
-  // 반딧불: 밤에 풀숲·물가 근처에서 천천히 떠오른다
-  {
-    const pos = fireflies.geometry.attributes.position, n = QUALITY.fireflies;
-    fireflies.geometry.setDrawRange(0, n);
-    fireflies.visible = night > 0.08 && fireflyActivity > 0 && n > 0;
-    fireflies.material.opacity = 0.85 * night * fireflyActivity;
-    if (fireflies.visible) for (let i = 0; i < n; i++) {
-      const s = fireflySeed[i];
-      const x = playerPos.x + ((s.x * 34 + t * s.dx) % 34) - 17 + Math.sin(t * s.sway + s.ph) * 1.1;
-      const z = playerPos.z + ((s.z * 34 + t * s.dz) % 34) - 17 + Math.cos(t * s.sway * 0.8 + s.ph) * 1.1;
-      if (waterAt(x, z)) { pos.setXYZ(i, x, -999, z); continue; }
-      const gy = Math.max(groundHeight(x, z, playerPos.y + 2), playerPos.y - 0.8);
-      pos.setXYZ(i, x, gy + 0.45 + s.h + Math.sin(t * 1.3 + s.ph2) * 0.35, z);
-    }
-    pos.needsUpdate = true;
   }
   // 안개: 새벽·황혼·밤에 짙어진다
   mistMaterial.opacity = 0.065 * Math.max(dawnDusk, night * 0.7); // 땅안개는 옅게 (화면이 뿌예지지 않게)
