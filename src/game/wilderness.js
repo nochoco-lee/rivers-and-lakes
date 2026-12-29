@@ -10,7 +10,7 @@ import { mountainPeakFootprint, peakClearOfRoutes } from "./landform-shape.js?v=
 import { windMat } from "./wind.js?v=202612293100";
 import { texturedMat } from "./textures.js?v=202612293100";
 import { addCollider, addCircleCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js?v=202612293100";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612293100";
+import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js?v=202612293100";
 import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612293100";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612293100";
 import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612293100";
@@ -373,12 +373,27 @@ export function buildWildChunk(cx, cz, ctx = null) {
       }
     } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, gy, true);
     else if (info.terrain === "jungle" && r < 0.8) tree(x, z, gy, pal.leaf);
-    else if (info.terrain === "desert" && r < 0.5) rockAt(x, z, gy, 0.8 + rand(), 0xc8a878);
+    else if (info.terrain === "desert" && r < 0.5) rockAt(x, z, gy, 0.8 + rand(), 0xc8a878, 0xa89a6a);
     else if (info.terrain === "water" && r < 0.3) bamboo(x, z, gy);
     else if (r < 0.5) tree(x, z, gy, pal.leaf);
-    else if (r < 0.68) pineAt(x, z, gy);
-    else if (r < 0.85) rockAt(x, z, gy, 0.8 + rand() * 0.9);
+    else if (r < 0.68) pineAt(x, z, gy, info.terrain === "snow");
+    else if (r < 0.85) rockAt(x, z, gy, 0.8 + rand() * 0.9,
+      info.terrain === "snow" ? 0xaab8bc : 0x8a8a90,
+      info.terrain === "snow" ? 0xe8f0f2 : 0x5a8a4a);
     else lanternAt(x, z, gy);
+  }
+  const shrubCount = nearHub ? 0
+    : info.terrain === "desert" ? 2 : info.terrain === "snow" ? 3 : 5;
+  const srand = hashRand(cx, cz, 37);
+  for (let i = 0; i < shrubCount; i++) {
+    const x = lx + (srand() - 0.5) * (CHUNK - 4), z = lz + (srand() - 0.5) * (CHUNK - 4);
+    if (insideHubArea(x, z)) continue;
+    if (riverAtWorld(x + originX, z + originZ).inWater) continue;
+    if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1 &&
+        Math.abs(z - siteZ) < siteSize.d / 2 + 1) continue;
+    const leaf = info.terrain === "desert" ? 0x8a8a5a
+      : info.terrain === "snow" ? 0x94a6a4 : pal.leaf;
+    shrub(x, z, gy, leaf);
   }
   // 길가 객잔/폐사찰 (탐색 포인트, 드물게). 객잔은 주인·점소이가 상주하는
   // 정보·의뢰 거점이다 (roadside-inn.js). 서라운드(visualOnly)에서는 건물만
