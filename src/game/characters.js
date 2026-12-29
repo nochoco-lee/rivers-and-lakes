@@ -1,13 +1,13 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612291300";
-import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612291300";
-import { windMat } from "./wind.js?v=202612291300";
-import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612291300";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612291300";
-import { addCollider } from "./physics.js?v=202612291300";
-import { Part } from "./geom.js?v=202612291300";
-import { createHeroAbbot } from "./hero-abbot.js?v=202612291300";
+import { M, S } from "./state.js?v=202612291400";
+import { box, cyl, label, mat, scene, partToGeometry } from "./scene.js?v=202612291400";
+import { windMat } from "./wind.js?v=202612291400";
+import { AssetManager, BAMBOO_LOD, PINE_LOD } from "./assets.js?v=202612291400";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612291400";
+import { addCollider } from "./physics.js?v=202612291400";
+import { Part } from "./geom.js?v=202612291400";
+import { createHeroAbbot } from "./hero-abbot.js?v=202612291400";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -282,8 +282,10 @@ export const horseMesh = (() => {
 })();
 
 export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
+  // ?legacyabbot=1 (테스트 전용): 방장 스님도 예전 일반 승려 모델로 그려 전/후 비교 캡처를 찍는다
+  const legacyAbbot = typeof location !== "undefined" && /[?&]legacyabbot=1(&|$)/.test(location.search);
   let m;
-  if (id === "shaolin_abbot") {
+  if (id === "shaolin_abbot" && !legacyAbbot) {
     // 방장 스님은 전용 히어로 모델(고해상도 조각 + PBR 재질 + 호흡 애니메이션)을 쓴다.
     // 에셋 로드에 실패하면 같은 자리에 기존 소림 승려 모델로 안전 폴백한다.
     m = createHeroAbbot(M.chunkGroup, {

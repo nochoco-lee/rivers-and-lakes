@@ -1,8 +1,8 @@
 // pathfinding.js — 격자 A* 길찾기
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612291300";
-import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, resolveColliders, slopeSpeedFactor, terrainAt } from "./physics.js?v=202612291300";
-import { npcCollideRadius } from "./wall-clearance.js?v=202612291300";
+import { S } from "./state.js?v=202612291400";
+import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, resolveColliders, slopeSpeedFactor, terrainAt } from "./physics.js?v=202612291400";
+import { npcCollideRadius } from "./wall-clearance.js?v=202612291400";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
 
