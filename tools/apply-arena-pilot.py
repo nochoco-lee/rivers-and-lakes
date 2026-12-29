@@ -114,7 +114,7 @@ HANGZHOU_NPCS = [
     dict(id="hz_arena_beggar", name="개방 소식꾼", x=-35.4, z=-193.6, y=0, role="beggar", job="beggar",
          zone="orthodox", arenaRole="rumor", color=0x7a6a54, wanderRadius=0.8,
          line="헤헤, 한 푼만 주시오. 소문도 팔지요."),
-    # 빈 열린 건물 채우기 ① 서호다루(찻집)
+    # 빈 열린 건물 채우기 ① 서호다루(다관)
     dict(id="hz_daru_host", name="서호다루 주인", x=-52.38, z=-181.16, y=0, role="commoner", job="tea_host",
          zone="orthodox", color=0xa98a64, wanderRadius=1.0,
          line="서호의 물빛을 담은 차요. 한 잔 어떻소?"),

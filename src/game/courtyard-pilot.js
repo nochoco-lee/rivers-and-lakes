@@ -1,12 +1,12 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { S, effMaxHp } from "./state.js?v=202612292800";
-import { toast } from "./ui.js?v=202612292800";
-import { playSfx } from "./audio.js?v=202612292800";
-import { spawnHit } from "./combat-fx.js?v=202612292800";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612292800";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612292800";
+import { S, effMaxHp } from "./state.js?v=202612292900";
+import { toast } from "./ui.js?v=202612292900";
+import { playSfx } from "./audio.js?v=202612292900";
+import { spawnHit } from "./combat-fx.js?v=202612292900";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612292900";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612292900";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
@@ -17,7 +17,7 @@ import {
   activeBlessing, archeryShotOutcome, archeryShotPlan, plumRunOutcome, plumRunPlan,
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
-} from "./courtyard-rules.js?v=202612292800";
+} from "./courtyard-rules.js?v=202612292900";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -165,7 +165,7 @@ export function doHeartyMeal() {
   playSfx("coin");
   p.satietyUntil = S.gameMin + 6 * 60;
   p.hp = Math.min(effMaxHp(), p.hp + 40);
-  toast("🍚 뜨끈한 국밥 한 그릇. 체력 +40, 포만감(최대 체력 +20) 6시간", 3400);
+  toast("🍚 뜨끈한 우육면 한 그릇. 체력 +40, 포만감(최대 체력 +20) 6시간", 3400);
   return true;
 }
 

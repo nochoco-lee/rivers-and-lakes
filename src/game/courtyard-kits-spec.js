@@ -1,4 +1,4 @@
-// courtyard-kits-spec.js — 거점 생활키트(약초원·찻집·저잣거리·매화장·석비림) 순수 기하 (THREE·DOM 없음 → 노드 테스트)
+// courtyard-kits-spec.js — 거점 생활키트(약초원·다관·저잣거리·매화장·석비림) 순수 기하 (THREE·DOM 없음 → 노드 테스트)
 // 2026-12-29 거점 생활키트 1차+2차(소림·항주): `courtyard` 레이아웃 요소의 `kit` 값에 따라
 // 마당 포장·충돌체·플랫폼·물 구역·상호작용 지점·소품 좌표를 계산한다. 메시 생성은
 // courtyard-kits.js, 규칙은 courtyard-rules.js, 상호작용은 courtyard-pilot.js.
@@ -117,7 +117,7 @@ function buildHerbGardenSpec(spec, addC, addP, addStation) {
   spec.beds = spec.colliders.filter((c) => c.kind === "bed").map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d }));
 }
 
-// ── Kit 2: 노천 찻집 · 바둑 정자 (16×14) ───────────────────────────
+// ── Kit 2: 노천 다관 · 바둑 정자 (16×14) ───────────────────────────
 // 정자(5.6×5.6, 마루 0.26m) · 다탁/바둑판 탁자 2 + 평상 4 · 연꽃 연못(테두리 0.28m) ·
 // 석등 2 · 대나무 2 · 야외 평상 · 표지
 function buildTeaPavilionSpec(spec, addC, addP, addStation) {

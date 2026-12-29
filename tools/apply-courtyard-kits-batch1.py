@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""거점 생활키트 1차(소림·항주: 약초원·찻집·저잣거리) 레이아웃 패치 — 멱등(idempotent).
+"""거점 생활키트 1차(소림·항주: 약초원·다관·저잣거리) 레이아웃 패치 — 멱등(idempotent).
 
 2026-12-29 사용자 승인 [#1482]:
 "좋아, 1~5번 키트를 소림·항주에 두 차례로 나눠 다 넣어 줘!
  먼저 1·2·3번부터 만들고 배포·스크린샷 검증한 뒤 4·5번까지 이어서 진행해 줘!"
 
 data/hub-layouts.json 에 아래를 얹는다 (여러 번 실행해도 같은 결과):
-  · shaolin  — 소림 본초원(약초원) (42,-57) / 소림 다선정(찻집·바둑 정자) (-44,-65)
+  · shaolin  — 소림 본초원(약초원) (42,-57) / 소림 다선정(다관·바둑 정자) (-44,-65)
               / 산문 앞 공양·장터(저잣거리) (52,110) + 생활 NPC 9명 + 돌길 연결 3
-  · hangzhou — 항주 약재 마당(약초원) (44,-19) / 서호 노천 다관(찻집·바둑 정자) (43,-181)
+  · hangzhou — 항주 약재 마당(약초원) (44,-19) / 서호 노천 다관(다관·바둑 정자) (43,-181)
               / 항주 저잣거리(저잣거리) (118,-18.5) + 생활 NPC 12명 + 돌길 연결 6
 
 실행:  python3 tools/apply-courtyard-kits-batch1.py  →  node tools/embed-hub-layouts.mjs
@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "data" / "hub-layouts.json"
 
-# ── 소림: 초석(약초원) · 다선정(찻집) · 산문 앞 장터 ───────────────────
+# ── 소림: 초석(약초원) · 다선정(다관) · 산문 앞 장터 ───────────────────
 SHAOLIN_COURTYARDS = [
     {
         "kind": "courtyard", "kit": "herb_garden", "style": "shaolin", "name": "소림 본초원",
@@ -45,7 +45,7 @@ SHAOLIN_NPCS = [
     dict(id="shaolin_herbgarden_monk", name="본초원 약초승", x=44.4, z=-59.0, y=0, role="commoner", job="resident",
          zone="outer", courtyardRole="herb_keeper", color=0xc9b896, wanderRadius=0.6,
          line="약사전 곁 본초원이오. 약초를 캐 연단로에 달이면 금창약·회기단이 되지요."),
-    # 다선정(찻집·바둑 정자)
+    # 다선정(다관·바둑 정자)
     dict(id="shaolin_teapav_master", name="다선정 차승", x=-44.6, z=-64.2, y=0, role="commoner", job="resident",
          zone="outer", courtyardRole="tea_master", color=0xc9b896, wanderRadius=0.5,
          line="차 향으로 마음을 가라앉히시오. 계곡물로 우린 차 한 잔 어때요?"),
@@ -73,7 +73,7 @@ SHAOLIN_NPCS = [
          line="공양 만두 냄새에 발이 절로 멈추오."),
 ]
 
-# ── 항주: 약재 마당(약초원) · 서호 노천 다관(찻집) · 항주 저잣거리 ──────
+# ── 항주: 약재 마당(약초원) · 서호 노천 다관(다관) · 항주 저잣거리 ──────
 HANGZHOU_COURTYARDS = [
     {
         "kind": "courtyard", "kit": "herb_garden", "style": "jiangnan", "name": "항주 약재 마당",
@@ -97,7 +97,7 @@ HANGZHOU_NPCS = [
     dict(id="hz_herbgarden_keeper", name="약재 마당지기", x=46.4, z=-21.0, y=0, role="commoner", job="resident",
          zone="border", courtyardRole="herb_keeper", color=0xa98a64, wanderRadius=0.6,
          line="인화약방 곁 약재 마당이오. 서호 안개를 먹은 약초들이지요."),
-    # 서호 노천 다관(찻집·바둑 정자)
+    # 서호 노천 다관(다관·바둑 정자)
     dict(id="hz_teapav_master", name="다관 차 장인", x=42.4, z=-180.2, y=0, role="commoner", job="resident",
          zone="orthodox", courtyardRole="tea_master", color=0xc8d0d8, wanderRadius=0.5,
          line="서호 물빛을 담은 차 한 잔 어떻소?"),

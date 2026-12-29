@@ -1,24 +1,24 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612292800";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612292800";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612292800";
-import { mountainPeak } from "./landforms.js?v=202612292800";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612292800";
-import { windMat } from "./wind.js?v=202612292800";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612292800";
-import { AssetManager, PINE_LOD } from "./assets.js?v=202612292800";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612292800";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612292800";
-import { inferNpcJob } from "./rules.js?v=202612292800";
-import { assignSchedules } from "./schedule.js?v=202612292800";
-import { Part } from "./geom.js?v=202612292800";
-import { curvedRoof } from "./roof.js?v=202612292800";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292800";
-import { addBuildingAO } from "./building-ao.js?v=202612292800";
-import { buildInterior } from "./hub-interiors.js?v=202612292800";
-import { doorZoneOf } from "./wall-clearance.js?v=202612292800";
-import { buildLandmarkTiers } from "./courtyard-kits.js?v=202612292800";
+import { M, S } from "./state.js?v=202612292900";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612292900";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612292900";
+import { mountainPeak } from "./landforms.js?v=202612292900";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612292900";
+import { windMat } from "./wind.js?v=202612292900";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612292900";
+import { AssetManager, PINE_LOD } from "./assets.js?v=202612292900";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612292900";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612292900";
+import { inferNpcJob } from "./rules.js?v=202612292900";
+import { assignSchedules } from "./schedule.js?v=202612292900";
+import { Part } from "./geom.js?v=202612292900";
+import { curvedRoof } from "./roof.js?v=202612292900";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292900";
+import { addBuildingAO } from "./building-ao.js?v=202612292900";
+import { buildInterior } from "./hub-interiors.js?v=202612292900";
+import { doorZoneOf } from "./wall-clearance.js?v=202612292900";
+import { buildLandmarkTiers } from "./courtyard-kits.js?v=202612292900";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -197,13 +197,13 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, o
 export function facilityOfSign(signText) {
   const s = signText || "";
   const table = [
-    [/객잔|주막|여각/, "inn"], [/주루|주점|술집/, "restaurant"], [/찻집|다방|다루/, "tea"],
+    [/객잔|주막|여각/, "inn"], [/주루|주점|반당|재당|공양당/, "restaurant"], [/다관|다루|차루|차정|다정/, "tea"],
     [/표국/, "bureau"], [/관아|현아|관청/, "office"], [/약방|의원/, "pharmacy"],
     [/대장간|철방/, "smithy"], [/기루|기방/, "gisaeng"], [/도박|노름/, "gambling"],
     [/암시장|뒷거래/, "blackmarket"], [/포목/, "cloth"], [/비단|견직/, "silk"],
-    [/서점|서고|장서/, "book"], [/전당|전포/, "pawn"], [/창고|곳간/, "warehouse"],
+    [/서점|서고|장서|학당|사숙/, "book"], [/전당|전포/, "pawn"], [/창고|곳간/, "warehouse"],
     [/역참|마방/, "station"], [/사당|사찰|폐사/, "shrine"], [/객당|막사|분타|민가/, "house"],
-    [/상점|잡화|미곡|어물|과일|떡/, "shop"],
+    [/상점|잡화|미곡|어항|어포|과일|점심포|계화고|증병|화과|쌀고|호병/, "shop"],
   ];
   for (const [re, f] of table) if (re.test(s)) return f;
   return "shop";

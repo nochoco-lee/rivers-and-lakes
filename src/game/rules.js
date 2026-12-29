@@ -1,7 +1,7 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612292800";
-import { hubLayoutOf } from "./data.js?v=202612292800";
+import { S } from "./state.js?v=202612292900";
+import { hubLayoutOf } from "./data.js?v=202612292900";
 
 export const FIXED_DT = 1 / 30;
 export const MOVE_SPEED = 5.5, HERO_SPEED = 4.9;
@@ -65,7 +65,7 @@ export function inferNpcJob(name, role) {
   if (/점소이/.test(n)) return "waiter";
   if (/객잔 주인/.test(n)) return "innkeeper";
   if (/표사/.test(n)) return "escort";
-  if (/포졸|병사/.test(n)) return "officer";
+  if (/관졸|포쾌|병사/.test(n)) return "officer";
   if (/거지|정보원/.test(n)) return "beggar";
   if (/약/.test(n)) return "pharmacist";
   if (/대장장이/.test(n)) return "smith";

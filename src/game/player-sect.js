@@ -5,13 +5,13 @@
 // 거점 데이터(geography/hub-layouts)는 건드리지 않는다. 거처는 기존 거점
 // 건물(간판·시설·좌표 참조) 매입/임대 또는 야외 거처(월드 좌표)로 기록하고,
 // 상호작용은 그 건물/좌표 근처에서 메뉴로 연다.
-import { S, effMaxHp } from "./state.js?v=202612292800";
-import { toast } from "./ui.js?v=202612292800";
-import { WORLD_LOCATIONS, hubArrivalRadius, hubWorldPos, sectDefs } from "./data.js?v=202612292800";
-import { affiliation } from "./sects.js?v=202612292800";
-import { addItem, inventoryEntries, itemDefById, removeItem } from "./economy.js?v=202612292800";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612292800";
-import { playSfx } from "./audio.js?v=202612292800";
+import { S, effMaxHp } from "./state.js?v=202612292900";
+import { toast } from "./ui.js?v=202612292900";
+import { WORLD_LOCATIONS, hubArrivalRadius, hubWorldPos, sectDefs } from "./data.js?v=202612292900";
+import { affiliation } from "./sects.js?v=202612292900";
+import { addItem, inventoryEntries, itemDefById, removeItem } from "./economy.js?v=202612292900";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612292900";
+import { playSfx } from "./audio.js?v=202612292900";
 
 // ---------- 코어 미러 (src/core/player-sect.ts와 같은 규칙) ----------
 export const FOUNDING_FEE = 50;
@@ -24,7 +24,7 @@ export const RESIDENCE_DEFS = {
     discipleCap: 3, storageCap: 40, facilityMax: 1 },
 };
 export const FACILITY_DEFS = {
-  kitchen:  { name: "식당", upgradeCosts: [80, 160, 320] },
+  kitchen:  { name: "반당", upgradeCosts: [80, 160, 320] },
   clinic:   { name: "약방", upgradeCosts: [100, 200, 400] },
   training: { name: "연무장", upgradeCosts: [80, 160, 320] },
 };
@@ -204,7 +204,7 @@ export function facilityBenefit(s, kind, gameMin) {
   if (kind === "meal") {
     const lv = s.facilities.kitchen;
     if (lv < 1 && s.residence.kind !== "wild")
-      return { available: false, reason: "식당이 없어 사문 밥을 차릴 수 없다 (시설 확장 필요)", hp: 0, satietyMin: 0 };
+      return { available: false, reason: "반당이 없어 사문 밥을 차릴 수 없다 (시설 확장 필요)", hp: 0, satietyMin: 0 };
     return { available: true, reason: "", hp: 25 + lv * 15, satietyMin: 360 + lv * 120 };
   }
   if (kind === "treatment") {
@@ -698,7 +698,7 @@ export function tryPlayerSectInteract(showMenu) {
     { label: "📦 보관함 꺼내기", fn: () => storageMenu("withdraw", showMenu) },
     { label: `💰 문파 자금 (유지비 ${dailyUpkeep(s)}냥/일 · 수입 ${dailyIncome(s)}냥/일)`,
       fn: () => treasuryMenu(showMenu) },
-    { label: "🔨 시설 확장 (식당·약방·연무장)", fn: () => facilityMenu(showMenu) },
+    { label: "🔨 시설 확장 (반당·약방·연무장)", fn: () => facilityMenu(showMenu) },
     { label: `👥 제자 명부 (${s.disciples.length}명)`, fn: () => discipleMenu(showMenu) },
     { label: "🏯 문파 해산 (보관품·자금 회수)",
       fn: () => showMenu(`${s.name}을(를) 해산하면 제자는 흩어지고 낭인이 된다. 정말 해산하겠는가?`,

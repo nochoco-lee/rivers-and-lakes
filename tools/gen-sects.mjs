@@ -67,7 +67,7 @@ function mk(id, bounds, ground, palette, zoneNames) {
     owner("station", `${N.station}지기`, cx + 48, cz - 7 * s, 6, 0, "commoner", "station_keeper", V, "말은 역참 표지에서 빌리시오.");
     for (const [dx, dz] of [[-48, -7], [-48, 9], [48, 9]])
       hall(cx + dx, cz + dz * s, 8, 6, 3.2, 0, null, null, V);
-    for (const [dx, dz, sign] of [[-7, 0, "떡 노점"], [7, 0, "과일 노점"], [-7, 4, "약초 노점"]])
+    for (const [dx, dz, sign] of [[-7, 0, "증병 노점"], [7, 0, "과일 노점"], [-7, 4, "약초 노점"]])
       elements.push({ kind: "stall", x: cx + dx, z: cz + dz, w: 2.6, d: 1.5, h: 0.9, sign, zone: V });
     elements.push({ kind: "table", x: cx - 12, z: cz - 2 * s }, { kind: "chest", x: cx - 21, z: cz - 9 * s });
     npc("beggar", "개방 거지", cx - 5, cz + 1, 0, "beggar", "beggar", V, `${shortName} 소문은 개방이 다 압니다.`, { wanderRadius: 2.5 });
@@ -110,7 +110,7 @@ function buildShaolin() {
     [0xc8b292, 0x8f4e2a, 0x5c7f42, 0x8a8274]);
   const N = {
     inn: "숭산객잔", pharm: "보리약방", book: "천축서점", cloth: "가사포목",
-    shop: "등봉잡화", smith: "금강대장간", rest: "산채주루", tea: "청죽찻집", station: "등봉역참",
+    shop: "등봉잡화", smith: "금강대장간", rest: "산채주루", tea: "청죽다관", station: "등봉역참",
   };
   s.villageAt(0, 62, N, "등봉촌", "소림");
   // 사찰 외곽 담장(평지!)
@@ -212,7 +212,7 @@ function buildWudang() {
   const OY = 4.64;
   s.hall(0, -14, 14, 8, 4.4, OY, "태극전", "house", "outer");
   s.hall(-14, 12, 10, 7, 3.8, OY, "복진관", "restaurant", "outer");
-  s.owner("cook", "도장식당지기", -14, 12, 7, OY, "commoner", "waiter", "outer", "맑은 채식을 드시오.");
+  s.owner("cook", "복진관지기", -14, 12, 7, OY, "commoner", "waiter", "outer", "맑은 채식을 드시오.");
   s.hall(14, 12, 10, 7, 3.8, OY, "칠성단조방", "smithy", "outer");
   s.owner("sect_smith", "대장간 도사", 14, 12, 7, OY, "commoner", "smith", "outer", "태극검을 벼리오.");
   // 서쪽 오룡봉 (outer-west)
@@ -282,8 +282,8 @@ function buildHuashan() {
   // 1단 옥녀봉 (outer)
   s.hall(-20, 12, 11, 7, 4.0, 4.64, "화산객당", "house", "outer");
   s.owner("host", "지객 제자", -20, 12, 7, 4.64, "martial", "martial", "outer", "화산객당에서 쉬시오.");
-  s.hall(20, 12, 10, 7, 3.8, 4.64, "수련식당", "restaurant", "outer");
-  s.owner("cook", "식당지기", 20, 12, 7, 4.64, "commoner", "waiter", "outer", "식사하시오.");
+  s.hall(20, 12, 10, 7, 3.8, 4.64, "수련반당", "restaurant", "outer");
+  s.owner("cook", "반당지기", 20, 12, 7, 4.64, "commoner", "waiter", "outer", "식사하시오.");
   // 2단 매화당 (outer)
   s.hall(-19, -30, 10, 7, 3.9, 9.14, "매화당", "house", "outer");
   s.hall(19, -30, 10, 7, 3.9, 9.14, "명검방", "smithy", "outer");
@@ -406,8 +406,8 @@ function buildKunlun() {
   );
   s.hall(-42, 18, 12, 8, 4.2, 0, "설객당", "house", "outer");
   s.owner("host", "지객 제자", -42, 18, 8, 0, "martial", "martial", "outer", "눈바람을 피하시오.");
-  s.hall(42, 18, 12, 8, 4.2, 0, "화로식당", "restaurant", "outer");
-  s.owner("cook", "식당지기", 42, 18, 8, 0, "commoner", "waiter", "outer", "뜨거운 국이 있소.");
+  s.hall(42, 18, 12, 8, 4.2, 0, "화로반당", "restaurant", "outer");
+  s.owner("cook", "반당지기", 42, 18, 8, 0, "commoner", "waiter", "outer", "뜨거운 국이 있소.");
   s.hall(-42, -14, 11, 7, 3.9, 0, "설삼약방", "pharmacy", "outer");
   s.owner("sect_pharmacist", "약방 제자", -42, -14, 7, 0, "commoner", "pharmacist", "outer", "동상약이 있소.");
   s.hall(42, -14, 11, 7, 3.9, 0, "한철대장간", "smithy", "outer");
@@ -448,7 +448,7 @@ function buildKongtong() {
   // 서쪽 공동촌 → 중앙 연무 산채 → 동쪽 복마전 언덕!
   const N = {
     inn: "농산객잔", pharm: "칠상약방", book: "도학서점", cloth: "삼베포목",
-    shop: "농산잡화", smith: "황토대장간", rest: "호걸주루", tea: "송하찻집", station: "공동역참",
+    shop: "농산잡화", smith: "황토대장간", rest: "호걸주루", tea: "송하차정", station: "공동역참",
   };
   s.villageAt(-58, 0, N, "공동촌", "공동");
   // 기존 x축 간섭 방지: 외곽·핵심은 x > 0 에 횡방향 전개
@@ -466,8 +466,8 @@ function buildKongtong() {
   const OY = 4.14;
   s.hall(4, -26, 12, 8, 4.0, OY, "공동객관", "house", "outer");
   s.owner("host", "지객 도사", 4, -26, 8, OY, "martial", "martial", "outer", "공동객관에서 쉬시오.");
-  s.hall(22, -26, 12, 8, 4.0, OY, "공동식당", "restaurant", "outer");
-  s.owner("cook", "식당지기", 22, -26, 8, OY, "commoner", "waiter", "outer", "밥 많이 드시오.");
+  s.hall(22, -26, 12, 8, 4.0, OY, "공동반당", "restaurant", "outer");
+  s.owner("cook", "반당지기", 22, -26, 8, OY, "commoner", "waiter", "outer", "밥 많이 드시오.");
   s.hall(4, 28, 11, 7, 3.8, OY, "단약방", "pharmacy", "outer");
   s.owner("sect_pharmacist", "약방 도사", 4, 28, 7, OY, "commoner", "pharmacist", "outer", "타박상엔 최고요.");
   s.hall(22, 28, 11, 7, 3.8, OY, "철권대장간", "smithy", "outer");
@@ -517,8 +517,8 @@ function buildQingcheng() {
   );
   s.hall(-26, 8, 11, 7, 3.8, 0, "청성객당", "house", "outer");
   s.owner("host", "지객 제자", -26, 8, 7, 0, "martial", "martial", "outer", "소나무 그늘에서 쉬시오.");
-  s.hall(26, 8, 10, 7, 3.7, 0, "송림식당", "restaurant", "outer");
-  s.owner("cook", "식당지기", 26, 8, 7, 0, "commoner", "waiter", "outer", "산나물이 신선하오.");
+  s.hall(26, 8, 10, 7, 3.7, 0, "송림반당", "restaurant", "outer");
+  s.owner("cook", "반당지기", 26, 8, 7, 0, "commoner", "waiter", "outer", "산나물이 신선하오.");
   s.hall(-26, -10, 10, 7, 3.6, 0, "청초약방", "pharmacy", "outer");
   s.owner("sect_pharmacist", "약방 제자", -26, -10, 7, 0, "commoner", "pharmacist", "outer", "약초가 풍부하오.");
   s.hall(26, -10, 10, 7, 3.6, 0, "청강대장간", "smithy", "outer");

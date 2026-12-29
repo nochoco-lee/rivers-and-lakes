@@ -65,7 +65,7 @@ export const RESIDENCE_DEFS: Record<ResidenceKind, {
 export const FACILITY_DEFS: Record<FacilityKind, {
   name: string; upgradeCosts: number[]; // 단계 0->1, 1->2, 2->3
 }> = {
-  kitchen:  { name: "식당", upgradeCosts: [80, 160, 320] },
+  kitchen:  { name: "반당", upgradeCosts: [80, 160, 320] },
   clinic:   { name: "약방", upgradeCosts: [100, 200, 400] },
   training: { name: "연무장", upgradeCosts: [80, 160, 320] },
 };
@@ -295,7 +295,7 @@ export function facilityBenefit(s: PlayerSectState,
   if (kind === "meal") {
     const lv = s.facilities.kitchen;
     if (lv < 1 && s.residence.kind !== "wild")
-      return { available: false, reason: "식당이 없어 사문 밥을 차릴 수 없다 (시설 확장 필요)", hp: 0, satietyMin: 0 };
+      return { available: false, reason: "반당이 없어 사문 밥을 차릴 수 없다 (시설 확장 필요)", hp: 0, satietyMin: 0 };
     return { available: true, reason: "", hp: 25 + lv * 15, satietyMin: 360 + lv * 120 };
   }
   if (kind === "treatment") {

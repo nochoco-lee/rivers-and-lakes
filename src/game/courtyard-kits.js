@@ -1,16 +1,16 @@
 // courtyard-kits.js — 거점 생활키트 3D 키트 (2026-12-29 거점 생활키트 1차+2차: 소림·항주)
 // `courtyard` 레이아웃 요소의 kit 값(herb_garden · tea_pavilion · market_plaza · plum_archery · stele_shrine)에 따라
-// 약초원·연단 마당 / 노천 찻집·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
+// 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612292800";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612292800";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612292800";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612292800";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292800";
-import { Part } from "./geom.js?v=202612292800";
-import { curvedRoof } from "./roof.js?v=202612292800";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612292800";
+import { M, S } from "./state.js?v=202612292900";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612292900";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612292900";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612292900";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292900";
+import { Part } from "./geom.js?v=202612292900";
+import { curvedRoof } from "./roof.js?v=202612292900";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612292900";
 
 const DARK = 0x4a3826;
 
@@ -387,7 +387,7 @@ function drawHerbGarden(spec, style, g) {
   }
 }
 
-// ── Kit 2: 노천 찻집 · 바둑 정자 ─────────────────────────────────
+// ── Kit 2: 노천 다관 · 바둑 정자 ─────────────────────────────────
 function drawTeaPavilion(spec, style, g) {
   const Lx = (c) => c.x - spec.cx, Lz = (c) => c.z - spec.cz;
   const pav = spec.pavilion;

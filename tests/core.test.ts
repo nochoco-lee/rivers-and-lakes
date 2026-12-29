@@ -1360,7 +1360,7 @@ test("퀘스트 풀: 파일 분리·30종 이상·시점별 가용성·쿨다운
 
   const inferJob = (name: string, role: string) =>
     /점소이/.test(name) ? "waiter" : /객잔 주인/.test(name) ? "innkeeper" :
-    /표사/.test(name) ? "escort" : /포졸|병사/.test(name) ? "officer" :
+    /표사/.test(name) ? "escort" : /관졸|포쾌|병사/.test(name) ? "officer" :
     /거지|정보원/.test(name) ? "beggar" : /약/.test(name) ? "pharmacist" :
     /뱃사공/.test(name) ? "boatman" : /짐꾼/.test(name) ? "porter" :
     /상인|주인/.test(name) ? "merchant" : role === "martial" ? "martial" :
@@ -1452,9 +1452,9 @@ test("길 묻기: 방위는 실제 좌표 기준 (북=-z, 동=+x)", () => {
 });
 
 test("길 묻기: NPC마다 다른 답변 방식 (정보상 정확·점소이 랜드마크·사파 분위기·여행객 모름)", () => {
-  const place = { id: "p1", name: "떡집", x: 42, z: 34, facility: "shop",
+  const place = { id: "p1", name: "점심포", x: 42, z: 34, facility: "shop",
     zoneName: "시전 거리", zoneKind: "border" };
-  const landmarks = [{ id: "p2", name: "어물전", x: 42, z: 2 }];
+  const landmarks = [{ id: "p2", name: "어항", x: 42, z: 2 }];
   const from = { x: 0, z: 34 };
   const informant = answerDirections(
     { id: "inf1", name: "하오문 정보원", job: "informant", role: "commoner", x: 0, z: 34 },
@@ -1466,7 +1466,7 @@ test("길 묻기: NPC마다 다른 답변 방식 (정보상 정확·점소이 �
     { id: "w1", name: "점소이", job: "waiter", role: "commoner", zoneKind: "border", x: 0, z: 34 },
     place, from, landmarks);
   assert.equal(waiter.style, "landmark");
-  assert.ok(waiter.text.includes("어물전"));
+  assert.ok(waiter.text.includes("어항"));
   assert.equal(waiter.cost, 0);
   const sapaPlace = { id: "p3", name: "흑호도박장", x: -97, z: 34, facility: "gambling",
     zoneName: "홍등가", zoneKind: "alley" };
@@ -1485,7 +1485,7 @@ test("길 묻기: NPC마다 다른 답변 방식 (정보상 정확·점소이 �
 });
 
 test("길 묻기: 지식 수준은 구역·거리·직업으로 갈리고 결정적이다", () => {
-  const place = { id: "p1", name: "떡집", x: 42, z: 34, zoneKind: "border" };
+  const place = { id: "p1", name: "점심포", x: 42, z: 34, zoneKind: "border" };
   const local = { id: "r1", name: "주민", job: "resident", role: "commoner",
     zoneKind: "border", x: 40, z: 30 };
   const far = { id: "r2", name: "주민", job: "resident", role: "commoner",
@@ -1496,13 +1496,13 @@ test("길 묻기: 지식 수준은 구역·거리·직업으로 갈리고 결정
 
 test("길 묻기: 장소 목록은 주요 시설 먼저, 같은 이름은 하나만", () => {
   const places = [
-    { id: "a", name: "떡집", x: 5, z: 0, facility: "shop" },
+    { id: "a", name: "점심포", x: 5, z: 0, facility: "shop" },
     { id: "b", name: "역참·길목", x: 100, z: 0, facility: "station" },
-    { id: "c", name: "떡집", x: 50, z: 0, facility: "shop" },
+    { id: "c", name: "점심포", x: 50, z: 0, facility: "shop" },
     { id: "d", name: "서호객잔", x: 30, z: 0, facility: "inn" },
   ];
   const sorted = sortAskablePlaces(places, { x: 0, z: 0 });
-  assert.deepEqual(sorted.map((p) => p.name), ["역참·길목", "서호객잔", "떡집"]);
+  assert.deepEqual(sorted.map((p) => p.name), ["역참·길목", "서호객잔", "점심포"]);
 });
 
 import { baseAlertStage, warningEscalation, witnessedCrimeReaction, decaySectGrudge, isBloodEnemy, encounterReaction } from "../src/core/hostility.ts";
@@ -3469,7 +3469,7 @@ test("문파 거점 확장: 8개 산악 문파 마을+산문+외곽+핵심 구�
     assert.ok(layout.npcs.length >= 25, `${id} NPC ${layout.npcs.length}명`);
     assert.ok(layout.npcs.filter((n) => n.job === "guard").length >= 1,
       `${id} 산문지기`);
-    // 초보 성장 구성: 마을 객잔·약방·상점 + 외곽 식당·약방 + 연무장
+    // 초보 성장 구성: 마을 객잔·약방·상점 + 외곽 반당·약방 + 연무장
     const jobs = new Set(layout.npcs.map((n) => n.job));
     for (const job of ["innkeeper", "waiter", "pharmacist", "smith", "merchant",
       "resident", "martial", "guard", "station_keeper"])
@@ -5734,7 +5734,7 @@ test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전
   for (const f of ["inn", "restaurant", "pharmacy", "smithy", "book", "cloth",
     "shop", "warehouse", "station", "house", "office"])
     assert.ok(facilities.has(f), `시설 ${f}`);
-  for (const sign of ["흑석객잔", "객전", "교도 식당", "교도 숙소", "천마전",
+  for (const sign of ["흑석객잔", "객전", "교도 반당", "교도 숙소", "천마전",
     "호법당", "천마장서각", "혈마당", "교율당"])
     assert.ok(open.some((e) => e.sign === sign), `간판 ${sign}`);
 
@@ -5746,7 +5746,7 @@ test("마교 본산 레이아웃: 흑석촌·천마로·교내 마당·천마전
     "guard", "patrol", "martial", "clerk"])
     assert.ok(jobs.has(j), `직업 ${j}`);
   assert.ok(hq.npcs.some((n) => /지객/.test(n.name)), "지객(숙소·수련 창구)");
-  assert.ok(hq.npcs.some((n) => /식당지기/.test(n.name)), "식당지기(식사·숙소)");
+  assert.ok(hq.npcs.some((n) => /반당지기/.test(n.name)), "반당지기(식사·숙소)");
   assert.ok(hq.npcs.some((n) => /장서각/.test(n.name)), "장서각지기(열람)");
 
   // 서열 사다리·감독·연무장·순찰 지점이 코어 상수와 정확히 일치 (세이브 호환)
@@ -5835,7 +5835,7 @@ test("개방 분타 레이아웃: 낙양 길목·분타 마당·사당 안쪽과
   const halls = hub.elements.filter((e) => e.kind === "hall");
   assert.ok(halls.length >= 30 && halls.filter((e) => isOpenBuilding(e)).length >= 20,
     `건물 ${halls.length}채`);
-  for (const sign of ["길목객잔", "객전", "제자 식당", "정보 교환소",
+  for (const sign of ["길목객잔", "객전", "제자 반당", "정보 교환소",
                       "분타 사당", "정보각", "장서각"])
     assert.ok(halls.some((e) => e.sign === sign), `간판 ${sign}`);
   // 지정 스승 3인이 무공 데이터와 id·이름·구역 등급이 맞는다

@@ -117,8 +117,8 @@ hall("항주포목점", "cloth", -15, 56, 9, 7, 3.5, E, "border", 0xe8dcc8, 0x6a
 hall("항주비단상", "silk", 15, 56, 10, 7, 3.8, W, "border", 0xe4d4e0, 0x7a4a6a);
 hall("금호상회", "shop", -42, -30, 11, 8, 3.8, E, "border", 0xe0d0b0, 0x6a5a44);
 hall("미곡상", "shop", 42, -30, 10, 7, 3.6, W, "border", 0xe4d8b8, 0x7a6a3a);
-hall("어물전", "shop", 42, 2, 9, 7, 3.5, W, "border", 0xd4e0e4, 0x4a6a7a);
-hall("떡집", "shop", 42, 34, 8, 7, 3.4, W, "border", 0xf0e4cc, 0xb07a4a);
+hall("어항", "shop", 42, 2, 9, 7, 3.5, W, "border", 0xd4e0e4, 0x4a6a7a);
+hall("점심포", "shop", 42, 34, 8, 7, 3.4, W, "border", 0xf0e4cc, 0xb07a4a);
 hall("잡화상", "shop", -42, 2, 9, 7, 3.5, E, "border", 0xe8dcc0, 0x5a6a5a);
 hall("월하주루", "restaurant", -42, 34, 10, 8, 4.0, E, "border", 0xe4d4c0, 0x7a3a4a);
 reserve(0, 18, 26, 16);     // 시전 광장 (노점·사건 무대)
@@ -143,7 +143,7 @@ hall("마방", "station", -17, 112, 10, 7, 3.6, E, "gate", 0xd0bc98, 0x5a4632);
 hall("남문주막", "inn", 42, 112, 10, 7, 3.6, N, "residential", 0xe4d4b8, 0x7a4a3a);
 hall("김씨네", "house", 42, 84, 8, 6, 3.3, N, "residential", 0xe8dcc0, 0x6a5a44);
 hall("박씨네", "house", -42, 84, 8, 6, 3.3, N, "residential", 0xe4dcc4, 0x5a6a4a);
-hall("우물가 서당", "book", 0, 84, 10, 7, 3.5, 0, "residential", 0xe8e0cc, 0x5a6a5a);
+hall("우물가 학당", "book", 0, 84, 10, 7, 3.5, 0, "residential", 0xe8e0cc, 0x5a6a5a);
 reserve(0, 110, 26, 22);    // 남문 안 광장
 
 // ----- 블록 채우기: 대로 사이 구획을 건물로 채운다 -----
@@ -163,8 +163,8 @@ const SHOP_PREFIX = ["청운", "서호", "금릉", "월하", "청풍", "백련",
   "청수", "금강", "옥련", "풍월", "해동", "강남", "소주", "낙양", "개봉", "성도"];
 const SHOP_KIND = [
   ["객잔", "inn"], ["주루", "restaurant"], ["다루", "tea"], ["약방", "pharmacy"],
-  ["포목점", "cloth"], ["잡화상", "shop"], ["미곡상", "shop"], ["어물전", "shop"],
-  ["떡집", "shop"], ["서점", "book"], ["전당포", "pawn"], ["대장간", "smithy"],
+  ["포목점", "cloth"], ["잡화상", "shop"], ["미곡상", "shop"], ["어항", "shop"],
+  ["점심포", "shop"], ["계화고집", "shop"], ["서점", "book"], ["전당포", "pawn"], ["대장간", "smithy"],
   ["비단상", "silk"], ["주막", "inn"], ["객잔", "inn"], ["상회", "shop"],
 ];
 const ALLEY_KIND = [
@@ -230,7 +230,7 @@ for (const [x0, x1] of X_BLOCKS)
 const stall = (sign, x, z, color) =>
   elements.push({ kind: "stall", sign, x, z, w: 2.4, d: 1.4, h: 0.9, color });
 const STALL_SIGNS = ["과일노점", "꽃노점", "만두노점", "차노점", "부채노점", "당과노점",
-  "약재노점", "생선노점", "떡노점", "우산노점", "서책노점", "장신구노점"];
+  "약재노점", "생선노점", "증병노점", "우산노점", "서책노점", "장신구노점"];
 let stallIdx = 0;
 for (const z of [-50, -38, -22, -6, 26, 42, 62, 90])
   for (const x of [-5.4, 5.4])
@@ -360,10 +360,10 @@ npc("hz_grocer", "잡화상 주인", -45.4, 2, "commoner", "merchant", "border",
   "잡화는 다 있소. 구경하시오.", IN);
 npc("hz_rice", "미곡상 주인", 45.4, -30, "commoner", "merchant", "border",
   "올해 쌀값이 올랐소. 미리 사 두시오.", IN);
-npc("hz_fish", "어물전 주인", 45.4, 2, "commoner", "merchant", "border",
+npc("hz_fish", "어항 주인", 45.4, 2, "commoner", "merchant", "border",
   "서호에서 갓 잡은 생선이오!", IN);
-npc("hz_cake", "떡집 주인", 45.4, 34, "commoner", "merchant", "border",
-  "따끈한 떡 사 가시오.", IN);
+npc("hz_cake", "점심포 주인", 45.4, 34, "commoner", "merchant", "border",
+  "따끈한 계화고 사 가시오.", IN);
 npc("hz_debtor", "빚쟁이 상인", -42, 30, "commoner", "merchant", "border",
   "도박장 빚이… 흑호도박장 주인한테 조금만 기다려 달라 전해 주시오.", { wanderRadius: 1.5 });
 npc("hz_gisaeng", "기녀 홍련", -117.4, -30, "commoner", "gisaeng", "alley",
@@ -381,7 +381,7 @@ npc("hz_stable", "마방 주인", -20.4, 112, "commoner", "merchant", "gate",
 npc("hz_warehouse", "운하창고지기", 121.4, -64, "commoner", "merchant", "canal",
   "철광석이며 비단이며, 운하로 들어온 짐이 다 여기 있소.", IN);
 npc("hz_tavern", "나루터주막 주인", 121.4, 8, "commoner", "innkeeper", "canal",
-  "뱃사람들 술집이오. 한 잔 하시겠소?", IN);
+  "뱃사람들 주점이오. 한 잔 하시겠소?", IN);
 npc("hz_resident_kim", "김씨", 42, 80.5, "commoner", "resident", "residential",
   "이웃집이랑 담장 때문에 다투는 중이오…", { wanderRadius: 0.8 });
 npc("hz_elder", "동네 노인", 0, 80, "commoner", "resident", "residential",
@@ -521,7 +521,7 @@ const hangzhou = {
     { id: "residential_east", name: "운하 동쪽 골목", kind: "residential", minX: 104, maxX: 132, minZ: -126, maxZ: 124,
       desc: "운하 건너 민가와 창고. 조용한 동쪽 골목." },
     { id: "residential", name: "남쪽 골목", kind: "residential", minX: -62, maxX: 84, minZ: 66, maxZ: 124,
-      desc: "민가와 우물·서당. 이름 없는 집은 문이 닫혀 있다." },
+      desc: "민가와 우물·학당. 이름 없는 집은 문이 닫혀 있다." },
   ],
   roads, elements, props, npcs,
   travelPoint: { x: 0, z: 132 },
@@ -561,7 +561,7 @@ try {
   console.warn("arena pilot 패치 실패:", e.message);
 }
 
-// 2026-12-29 거점 생활키트 1차(약초원·찻집·저잣거리): 생성 뒤 멱등 패치를 다시 얹는다
+// 2026-12-29 거점 생활키트 1차(약초원·다관·저잣거리): 생성 뒤 멱등 패치를 다시 얹는다
 try {
   execFileSync("python3", [new URL("./apply-courtyard-kits-batch1.py", import.meta.url).pathname], { stdio: "inherit" });
 } catch (e) {

@@ -97,7 +97,7 @@ export function guardDensity(zoneKind: string | null | undefined,
   hubFaction?: string | null): number {
   if (hubFaction === "sapa" || hubFaction === "magyo") return 0.1;
   switch (zoneKind) {
-    case "alley": return 0; // 사파 영역: 포졸·정파 무인이 잘 없다
+    case "alley": return 0; // 사파 영역: 관졸·정파 무인이 잘 없다
     case "orthodox": return 1;
     case "gate": return 0.8;
     case "border": return 0.6;

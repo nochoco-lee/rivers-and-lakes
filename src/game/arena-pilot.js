@@ -3,21 +3,25 @@
 // 규칙 수치는 arena-rules.js(순수 함수)에 두고, 여기서는 S/토스트/스킬 효과와 연결한다.
 // 진입점: actions.tryInteract() → tryArenaStationInteract / arenaNpcMenuOptions,
 //         actions.endDuel() → resolveArenaSpar, systems.npcLine() → sparMasterGreeting.
-import { S, checkTitleChange } from "./state.js?v=202612292800";
-import { toast } from "./ui.js?v=202612292800";
-import { playSfx } from "./audio.js?v=202612292800";
-import { spawnHit } from "./combat-fx.js?v=202612292800";
-import { clampStanding } from "./rules.js?v=202612292800";
-import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612292800";
-import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612292800";
-import { itemDefById } from "./economy.js?v=202612292800";
-import { setArmed } from "./armed.js?v=202612292800";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612292900";
+import { toast } from "./ui.js?v=202612292900";
+import { playSfx } from "./audio.js?v=202612292900";
+import { spawnHit } from "./combat-fx.js?v=202612292900";
+import { clampStanding } from "./rules.js?v=202612292900";
+import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612292900";
+import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612292900";
+import { itemDefById } from "./economy.js?v=202612292900";
+import { setArmed } from "./armed.js?v=202612292900";
 import {
   ARENA_DUMMY_CAP, ARENA_SPAR_REWARD, arenaDay, dummyDayInfo, dummyTrainingPlan, emptyArenaState,
   recordDummyRound, recordSpar, rumorLine, rumorTier, sanitizeArenaState, sparMasterGreeting,
   sparRecord, sparReward, sparScoreText,
-} from "./arena-rules.js?v=202612292800";
-import { activeBlessing } from "./courtyard-rules.js?v=202612292800";
+} from "./arena-rules.js?v=202612292900";
+import { activeBlessing } from "./courtyard-rules.js?v=202612292900";
+import {
+  ARENA_CHALLENGE, arenaChallengeEligible, arenaChallengeIntro, arenaChallengeReward, arenaChallengeRoll,
+  arenaDuelGate, recordArenaChallenge,
+} from "./duel-rules.js?v=202612292900";
 
 /** 당일 「무운의 기원」 버프의 통찰 보너스 (없으면 0) — courtyard-rules.js. */
 export function arenaFortuneBonus() {
@@ -225,6 +229,92 @@ export function resolveArenaSpar(won) {
   }
   checkTitleChange();
   return true;
+}
+
+// ---------- NPC 선제 친선 비무 도전 (둘 다 같은 비무대 안일 때만) ----------
+// 사용자 확정 [#1605]·[#1629]: "비무대 안에 있는 NPC 가 가끔 비무를 걸게 — 둘 다 비무대 안에 있을 때."
+// 절대 몰래 먼저 때리지 않는다: 승낙/사양 메뉴를 띄우고, 승낙해야 비살상 대련이 시작된다.
+/** 현재 거점의 비무대 목록 (hub-layout.js가 레이아웃에서 채운 S.arenaZones). */
+function arenaZonesHere() {
+  return Array.isArray(S.arenaZones) ? S.arenaZones : [];
+}
+
+/** NPC가 먼저 건네는 친선 비무 — 승낙하면 비살상 대련(arena_challenge)이 시작된다. */
+export function startArenaChallenge(n, zone = null) {
+  if (S.duel) { toast("이미 비무 중이다"); return false; }
+  if (!n || n.dead || n.downed) return false;
+  // 메뉴를 여는 사이 자리를 벗어났으면 거절 — 비무대 규칙은 그대로다.
+  const gate = arenaDuelGate(S.player.pos, n.pos, arenaZonesHere());
+  if (!gate.ok) { toast(gate.message, 4600); return false; }
+  n.hostileT = 0; n.fleeT = 0; n.provokedByPlayer = false; n.surrendered = false;
+  n.hp = n.maxHp;
+  // 친선 점검 대련답게 상대의 실전 수치를 잠시 낮춰 두고, 끝나면 원래대로 돌려놓는다.
+  n._challengeStats = { combatSpeed: n.combatSpeed, dmg: n.dmg };
+  n.combatSpeed = 4.0; n.dmg = 5;
+  S.duel = { opponent: n, kind: "arena_challenge", hubId: S.locationId };
+  S.player.meditating = false;
+  setArmed(true, true);
+  toast(`⚔ ${n.name}: “좋소! 점을 찍지 않는 비무다 — 검을 높이 들고 시작하시오!” (${zone?.name || gate.zone.name})`, 4400);
+  return true;
+}
+
+/** actions.endDuel(won)에서 S.duel.kind === "arena_challenge"일 때 불린다. */
+export function resolveArenaChallenge(won) {
+  const duel = S.duel;
+  if (!duel || duel.kind !== "arena_challenge") return false;
+  const n = duel.opponent, p = S.player;
+  S.duel = null;
+  n.hp = n.maxHp; n.hostileT = 0; n.fleeT = 0; n.provokedByPlayer = false;
+  if (n._challengeStats) {
+    n.combatSpeed = n._challengeStats.combatSpeed; n.dmg = n._challengeStats.dmg;
+    delete n._challengeStats;
+  }
+  const reward = arenaChallengeReward(won);
+  p.gold += reward.gold;
+  if (reward.standing) p.standing = clampStanding(p.standing + reward.standing);
+  let insight = 0, artName = "";
+  const artId = focusArtId();
+  if (artId && martialArtById(artId)) {
+    const r = applyMartialGain(artId, reward.xp + arenaFortuneBonus(), "combat", "arena_challenge");
+    if (r) { insight = Math.round(r.gained); artName = martialArtById(artId).name; }
+  }
+  const insightText = insight > 0 ? ` · ${artName} 통찰 +${insight}` : "";
+  toast(won
+    ? `⚔ 친선 비무 승리! ${n.name}: “좋은 한 수였소. 이건 작은 정이오.” 은화 +${reward.gold}냥 · 평판 +${reward.standing}${insightText}`
+    : `⚔ 친선 비무 패배… ${n.name}: “한 수 배웠겠지. 다음엔 더 나아질 것이오.”${insightText || " · 통찰 +0"}`, 4600);
+  checkTitleChange();
+  return true;
+}
+
+/**
+ * sim.step()에서 매 틱 불린다 (S.tick % 120 — 약 2초마다 검사).
+ * 플레이어와 NPC 둘 다 같은 비무대 안이고 여건이 맞으면, 결정적 확률로 NPC가 친선 비무를 청한다.
+ * 반드시 승낙/사양 메뉴로 묻고, 메뉴 밖에서는 아무 일도 일어나지 않는다.
+ */
+export function updateArenaChallenge(showMenu) {
+  if (S.wilderness || S.duel || !S.started) return null;
+  if (!Array.isArray(S.arenaZones) || !S.arenaZones.length) return null;
+  if (S.tick % 120 !== 0) return null;
+  const p = S.player;
+  const elig = arenaChallengeEligible({
+    arena: arenaState(), hubId: S.locationId, gameMin: S.gameMin,
+    player: { x: p.pos.x, y: p.pos.y, z: p.pos.z, hp: p.hp, maxHp: effMaxHp(), downed: p.downed },
+    npcs: S.npcs || [], zones: S.arenaZones, duelActive: !!S.duel,
+    extraCalm: !(S.banditEvent && S.banditEvent.state === "active") &&
+      !(S.sectAlert && S.sectAlert.stage > 0),
+  });
+  if (!elig.ok) return null;
+  const n = elig.npc, zone = elig.zone;
+  if (arenaChallengeRoll(S.locationId, n.id, S.gameMin, S.tick) >= ARENA_CHALLENGE.chance) return null;
+  // 오늘 몫은 여기서 미리 기록 — 승낙하든 사양하든 같은 날 같은 거점에서 또 묻지 않는다.
+  S.arena = recordArenaChallenge(arenaState(), S.locationId, S.gameMin);
+  showMenu(`⚔ ${arenaChallengeIntro(n.name, zone.name)}`, [
+    { label: `⚔ 승낙한다 — ${n.name}의 친선 비무 (죽이지 않는 점검 대련)`,
+      fn: () => startArenaChallenge(n, zone) },
+    { label: "🙏 사양한다 — 오늘은 이만", fn: () => toast(
+        `${n.name}: “그러시오. 마음이 바뀌면 ${zone.name}에서 다시 만나지요.”`, 3600) },
+  ]);
+  return n;
 }
 
 /** NPC 메뉴에 붙는 연무대 항목 (심판: 친선 비무 / 소문꾼: 소문 듣기). */

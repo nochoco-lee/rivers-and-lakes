@@ -8,8 +8,8 @@
 // 객잔 깔개·상차림·보자기 카운터·등롱, 시설별 바닥 깔개·벽걸이·소품 보강.
 // 깔개·융단은 바닥 위 2겹 박스(테두리 아래, 바탕 위, 윗면 간격 18~22mm)로 얹어
 // z-fighting 없이 병합된다. 충돌은 두지 않는다(걸어 다니는 바닥 장식).
-import { box, cyl, glowMat, mat } from "./scene.js?v=202612292800";
-import { M } from "./state.js?v=202612292800";
+import { box, cyl, glowMat, mat } from "./scene.js?v=202612292900";
+import { M } from "./state.js?v=202612292900";
 
 // 사찰/도가 전각 느낌(제단·금상·방석·향로)을 쓸지 판정한다.
 export function isTempleHall(signText, facility) {
@@ -25,7 +25,7 @@ export function isTempleHall(signText, facility) {
   return false;
 }
 
-// 식당·찻집·객잔·기루·숙소의 둥근 탁자 자리 (로컬 좌표). src/core/indoor.ts 미러.
+// 반당·다관·객잔·기루·숙소의 둥근 탁자 자리 (로컬 좌표). src/core/indoor.ts 미러.
 // 중앙 통로(|x| < 1.35)는 비우고 양옆 베이에만 놓는다. 객잔·기루는 오른쪽 맨 뒷줄
 // 한 자리를 침상(bedSpots 첫 자리)에 내주고, 좁은 건물(w < 14)에서는 오른쪽 열을 뺀다.
 export function diningTableSpots(w, d, facility) {
@@ -590,7 +590,7 @@ export function buildInterior(ctx) {
     hangLamp(Math.min(w / 4, 3), d / 5, 0.14, 0xf2c14e);
   };
 
-  // ===================== 객잔·주루·찻집·기루 =====================
+  // ===================== 객잔·주루·다관·기루 =====================
   const dining = () => {
     innerPillars();
     const bedSide = facility === "inn" || facility === "gisaeng";
@@ -642,7 +642,7 @@ export function buildInterior(ctx) {
     // 앞쪽 구석 병풍/장식
     if (w >= 12 && !isTea) screen(-(w / 2 - 1.34), d / 2 - 2.2, 1.7, 1.7, 0x5a6a8a, true);
     if (w >= 16) screen(w / 2 - 1.34, d / 2 - 2.2, 1.7, 1.7, 0x5a6a8a, true);
-    // 찻집: 큰 찻주전자·화로 선반
+    // 다관: 큰 찻주전자·화로 선반
     if (isTea && w >= 11) {
       solid(-(w / 2 - 1.5), d / 2 - 2.6, 1.3, 0.8, 0.8, 0x5a4a42);
       drum(-(w / 2 - 1.5), d / 2 - 2.6, 0.3, 0.4, 0x3a3a40, CY + 0.8, false);

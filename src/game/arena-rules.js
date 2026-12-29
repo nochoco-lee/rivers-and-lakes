@@ -4,7 +4,8 @@
 // · 친선 비무: 비살상 점검 대련. 첫 승은 후하게(은화·평판·통찰), 같은 날 추가 승은 소액
 // · 소문꾼: 연무대 전적(승수)에 따라 3단계로 진화하는 소문 (거점 안 비밀 + 강호 소식)
 // 상태 모양 (S.arena, 세이브 포함):
-//   { dummy: { [hubId]: { day, count } }, spar: { [hubId]: { wins, losses, lastDay } } }
+//   { dummy: { [hubId]: { day, count } }, spar: { [hubId]: { wins, losses, lastDay } },
+//     challenge: { [hubId]: { day, count, lastMin } } }  // challenge: NPC 선제 친선 비무 도전 (duel-rules.js)
 
 export const ARENA_DAY_MIN = 1440;
 export const ARENA_DUMMY_CAP = 6; // 게임 하루 목인항 수련 최대 횟수 (거점별)
@@ -21,7 +22,7 @@ export const ARENA_SPAR_REWARD = {
 export const arenaDay = (gameMin) => Math.floor(Math.max(0, gameMin) / ARENA_DAY_MIN);
 
 export function emptyArenaState() {
-  return { dummy: {}, spar: {} };
+  return { dummy: {}, spar: {}, challenge: {} };
 }
 
 const finite0 = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : 0);
@@ -45,6 +46,17 @@ export function sanitizeArenaState(raw) {
         wins: Math.floor(finite0(rec.wins)),
         losses: Math.floor(finite0(rec.losses)),
         lastDay: Math.floor(finite0(rec.lastDay)),
+      };
+    }
+  }
+  // NPC 선제 친선 비무 도전 기록 (duel-rules.js): 같은 거점 게임 하루 1번·쿨다운
+  if (raw.challenge && typeof raw.challenge === "object" && !Array.isArray(raw.challenge)) {
+    for (const [hubId, rec] of Object.entries(raw.challenge)) {
+      if (!hubId || !rec || typeof rec !== "object") continue;
+      out.challenge[hubId] = {
+        day: Math.floor(finite0(rec.day)),
+        count: Math.floor(finite0(rec.count)),
+        lastMin: finite0(rec.lastMin),
       };
     }
   }
@@ -175,7 +187,7 @@ export const ARENA_RUMORS = {
       "강호 소식 한 보따리: 남경 황성엔 한 치 소란도 못 냅다오. 무한 황학루는 장강 합류점의 명루요. 녹림은 태행산 통행료를 걷고, 수로채는 장강 나루를 쥐고 있지요.",
     ],
     hz_daru_rumor: [
-      "서호다루 찻집이 다시 문을 열었소. 옛날에 무관들이 자리를 잡던 곳이라 연무대 소문도 흘러들어오지요. 듣기로 무당 도사가 서호 물빛을 보러 왔다더군.",
+      "서호다루가 다시 문을 열었소. 옛날에 무관들이 자리를 잡던 곳이라 연무대 소문도 흘러들어오지요. 듣기로 무당 도사가 서호 물빛을 보러 왔다더군.",
       "연무대에서 승수를 올렸다지요? 이 다루의 손님들은 강호 숨은 얘길 잘 해요. 화산파가 새 검을 벼렸다 하고, 개방이 항주 소문을 사 모은다 하오.",
       "항주에서 배를 타면 수로채 나루에 닿소. 소주·남경은 물길로 이어지고, 서북으로 가면 서안—거기서 화산파와 곤륜으로 길이 갈리지요.",
     ],

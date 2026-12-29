@@ -709,7 +709,7 @@ def build_huashan(old):
     for x in (-112, -30, 30, 112):
         s.closed(10, 7, 3.4, x, 201.5, V, "village", rot=math.pi)
     # 노점 · 탁자 · 상자
-    for sx, sz, sign in [(-25, 166.6, "떡 노점"), (25, 166.6, "과일 노점"),
+    for sx, sz, sign in [(-25, 166.6, "증병 노점"), (25, 166.6, "과일 노점"),
                          (-25, 180.4, "약초 노점"), (25, 180.4, "차 노점")]:
         s.stall(sx, sz, sign, zone="village", color=0xb05a3a)
     s.table(-52, 170.2)
@@ -719,7 +719,7 @@ def build_huashan(old):
     # ---------- T1: 옥녀봉 매화 협곡 (base 6.41) ----------
     s.hall("t1_guest", "화산객당", "house", 14, 10, 4.8, -62, 52, T1Y, "outer", rot=math.pi / 2)
     s.hall("t1_madam", "청매당", "house", 14, 10, 4.8, -62, 30, T1Y, "outer", rot=math.pi / 2)
-    s.hall("t1_dining", "수련식당", "restaurant", 14, 10, 4.7, 62, 52, T1Y, "outer", rot=-math.pi / 2)
+    s.hall("t1_dining", "수련반당", "restaurant", 14, 10, 4.7, 62, 52, T1Y, "outer", rot=-math.pi / 2)
     s.hall("t1_train", "연무당", "office", 14, 10, 4.8, 62, 30, T1Y, "outer", rot=-math.pi / 2)
     s.hall("t1_jeong", "청매정", "shrine", 11, 8, 4.2, -26, 58, T1Y, "outer")
     s.hall("t1_dorm", "제자숙소", "house", 11, 8, 4.4, 26, 58, T1Y, "outer")
@@ -795,7 +795,7 @@ def build_huashan(old):
     s.in_hall("v_bureau", "huashan_escort_master", "화음표국 표두", M, "escort", "village", "표물을 지키는 것이 우리 일이오.", slot="front", wander=1.12)
     s.in_hall("v_smith", "huashan_smith_helper", "대장간 조수", C, "smith", "village", "풀무를 부치는 중이오.", slot="front2", wander=1.0)
     s.in_hall("v_shrine", "huashan_shrine_keeper", "화음사당 지기", C, "shrine_keeper", "village", "화산신께 산행의 무사를 빌고 가시오.", slot="front", wander=1.0)
-    for nid, nm, x, z in [("huashan_stall_tteok", "떡 노점 상인", -25, 168.7), ("huashan_stall_fruit", "과일 노점 상인", 25, 168.7),
+    for nid, nm, x, z in [("huashan_stall_tteok", "증병 노점 상인", -25, 168.7), ("huashan_stall_fruit", "과일 노점 상인", 25, 168.7),
                           ("huashan_stall_herb", "약초 노점 상인", -25, 178.3), ("huashan_stall_tea", "차 노점 상인", 25, 178.3)]:
         s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
     s.npc("huashan_resident6", "화음촌 주민", 30, V, 187.0, C, "resident", "village", "화산 덕에 이 마을이 번창하오.", wander=8.4)
@@ -803,7 +803,7 @@ def build_huashan(old):
     s.npc("huashan_village_patrol", "화음촌 순찰", -60, V, 176.5, M, "patrol", "village", "촌 입구를 살피는 중이오.", route=[[-120, 176.5], [120, 176.5], [120, 171.5], [-120, 171.5]], speed=1.6)
     # T1 (기존 2 + 새 10)
     s.in_hall("t1_guest", "huashan_host", "지객 제자", M, "martial", "outer", "화산객당에서 쉬시오.", slot="back", wander=1.12)
-    s.in_hall("t1_dining", "huashan_cook", "식당지기", C, "waiter", "outer", "식사하시오.", slot="back", wander=1.12)
+    s.in_hall("t1_dining", "huashan_cook", "반당지기", C, "waiter", "outer", "식사하시오.", slot="back", wander=1.12)
     s.in_hall("t1_madam", "huashan_madam_keeper", "청매당 지기", C, "resident", "outer", "청매나무 그늘이 시원하오.", slot="front", wander=1.0)
     s.in_hall("t1_train", "huashan_train_master", "연무당 사범", M, "martial", "outer", "검을 쥐기 전에 발부터 다져라.", slot="front", wander=1.2)
     s.in_hall("t1_train", "huashan_train_disciple", "연무 제자", M, "martial", "outer", "기초 검식을 되풀이하고 있소.", slot="front3", wander=1.0)
@@ -949,7 +949,7 @@ def build_wudang(old):
     vh("v_book2", "도가서재", "book", 12, 9, 4.0, 108, 170.8, math.pi)
     for x in (-110, -30, 30, 110):
         s.closed(10, 7, 3.4, x, 196, V, "village", rot=math.pi)
-    for sx, sz, sign in [(-25, 153.2, "떡 노점"), (25, 153.2, "과일 노점"),
+    for sx, sz, sign in [(-25, 153.2, "증병 노점"), (25, 153.2, "과일 노점"),
                          (-25, 166.8, "약초 노점"), (25, 166.8, "차 노점")]:
         s.stall(sx, sz, sign, zone="village", color=0x5a7a6a)
     s.table(-52, 157.2); s.table(52, 163.0)
@@ -1030,13 +1030,13 @@ def build_wudang(old):
     s.in_hall("v_tavern2", "wudang_tavern2_host", "청허주점 주인", C, "restaurant_host", "village", "산채 안주가 넉넉하오.", slot="back", wander=1.12)
     s.in_hall("v_book2", "wudang_book2_keeper", "도가서재 지기", C, "clerk", "village", "도경과 양생서가 있소.", slot="front", wander=1.0)
     s.in_hall("v_inn", "wudang_inn_guest", "객잔 나그네", C, "traveler", "village", "무당산 도경을 읽으러 왔소.", slot="front3", wander=1.0)
-    for nid, nm, x, z in [("wudang_stall_tteok", "떡 노점 상인", -25, 155.2), ("wudang_stall_fruit", "과일 노점 상인", 25, 155.2),
+    for nid, nm, x, z in [("wudang_stall_tteok", "증병 노점 상인", -25, 155.2), ("wudang_stall_fruit", "과일 노점 상인", 25, 155.2),
                           ("wudang_stall_herb", "약초 노점 상인", -25, 164.8), ("wudang_stall_tea", "차 노점 상인", 25, 164.8)]:
         s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
     s.npc("wudang_resident6", "균현촌 주민", -60, V, 162.0, C, "resident", "village", "무당 덕에 이 마을이 번창하오.", wander=8.4)
     s.npc("wudang_village_patrol", "균현촌 순찰", 60, V, 162.5, M, "patrol", "village", "촌 입구를 살피는 중이오.", route=[[-120, 162.5], [120, 162.5], [120, 157.5], [-120, 157.5]], speed=1.6)
     # T_center (기존 2 + 새)
-    s.in_hall("t_c_restaurant", "wudang_cook", "도장식당지기", C, "waiter", "outer", "맑은 채식을 드시오.", slot="back", wander=1.12)
+    s.in_hall("t_c_restaurant", "wudang_cook", "복진관지기", C, "waiter", "outer", "맑은 채식을 드시오.", slot="back", wander=1.12)
     s.in_hall("t_c_smith", "wudang_sect_smith", "대장간 도사", C, "smith", "outer", "태극검을 벼리오.", slot="back", wander=1.12)
     s.in_hall("t_c_restaurant", "wudang_cook_guest", "복진관 손님", M, "martial", "outer", "채식 한 상이 참 깔끔하오.", slot="front2", wander=1.0)
     s.in_hall("t_c_pharm", "wudang_yeondan_master", "연단방 도사", C, "pharmacist", "outer", "영단을 정제하고 있소.", slot="back", wander=1.12)
@@ -1188,7 +1188,7 @@ def build_emei(old):
     vh("v_house2", "자비당", "house", 12, 9, 4.0, 108, 179.8, math.pi)
     for x in (-110, -30, 30, 110):
         s.closed(10, 7, 3.4, x, 200, V, "village", rot=math.pi)
-    for sx, sz, sign in [(-25, 160.4, "떡 노점"), (25, 160.4, "과일 노점"),
+    for sx, sz, sign in [(-25, 160.4, "증병 노점"), (25, 160.4, "과일 노점"),
                          (-25, 176.2, "약초 노점"), (25, 176.2, "차 노점")]:
         s.stall(sx, sz, sign, zone="village", color=0x7a8a5a)
     s.table(-52, 164.4); s.table(52, 172.4)
@@ -1235,7 +1235,7 @@ def build_emei(old):
     s.hall("k_nun", "여승방", "house", 14, 9, 5.0, -70, -116.5, CY, "core", rot=math.pi)
     s.hall("k_hwaum", "화엄원", "house", 14, 9, 5.0, 70, -116.5, CY, "core", rot=math.pi)
     s.hall("k_pharm", "아미약방", "pharmacy", 13, 9, 5.2, 108, -116.5, CY, "core", rot=math.pi)
-    s.hall("k_teahouse", "금정찻집", "tea", 13, 10, 5.0, -112, -140, CY, "core", rot=math.pi / 2)
+    s.hall("k_teahouse", "금정다관", "tea", 13, 10, 5.0, -112, -140, CY, "core", rot=math.pi / 2)
     s.hall("k_law", "아미집법당", "office", 13, 10, 5.0, 112, -140, CY, "core", rot=-math.pi / 2)
     s.hall("k_guest", "아미객암", "house", 12, 8, 4.8, -28, -108, CY, "core")
     s.hall("k_jeong", "금정향당", "shrine", 12, 8, 4.8, 28, -108, CY, "core")
@@ -1270,7 +1270,7 @@ def build_emei(old):
     s.in_hall("v_inn", "emei_inn_guest", "객잔 나그네", C, "traveler", "village", "아미의 운해를 보러 왔소.", slot="front3", wander=1.0)
     s.in_hall("v_tea", "emei_tea_guest", "다루 차객", C, "traveler", "village", "죽엽차 향이 참 맑소.", slot="front2", wander=1.0)
     s.in_hall("v_smith", "emei_smith_helper", "대장장이 조수", C, "smith", "village", "은침을 벼리는 중이오.", slot="front2", wander=1.0)
-    for nid, nm, x, z in [("emei_stall_tteok", "떡 노점 상인", -25, 162.4), ("emei_stall_fruit", "과일 노점 상인", 25, 162.4),
+    for nid, nm, x, z in [("emei_stall_tteok", "증병 노점 상인", -25, 162.4), ("emei_stall_fruit", "과일 노점 상인", 25, 162.4),
                           ("emei_stall_herb", "약초 노점 상인", -25, 174.2), ("emei_stall_tea", "차 노점 상인", 25, 174.2)]:
         s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
     s.npc("emei_resident6", "아미촌 주민", -60, V, 170.0, C, "resident", "village", "아미 덕에 이 마을이 번창하오.", wander=8.4)
@@ -1314,7 +1314,7 @@ def build_emei(old):
     s.in_hall("k_disc1", "emei_disciple_amja", "제자암자 제자", C, "resident", "core", "새벽 예불을 마쳤소.", slot="front", wander=1.0)
     s.in_hall("k_nun", "emei_nun_elder", "여승방 사태", C, "resident", "core", "바늘과 실로 마음을 꿰매오.", slot="front", wander=1.0)
     s.in_hall("k_pharm", "emei_core_pharm", "아미약방 주인", C, "pharmacist", "core", "금정의 영약을 짓소.", slot="back", wander=1.12)
-    s.in_hall("k_teahouse", "emei_teahouse_owner", "금정찻집 주인", C, "tea_host", "core", "구름 위에서 차 한 잔 하시오.", slot="back", wander=1.12)
+    s.in_hall("k_teahouse", "emei_teahouse_owner", "금정다관 주인", C, "tea_host", "core", "구름 위에서 차 한 잔 하시오.", slot="back", wander=1.12)
     s.in_hall("k_law", "emei_law_master", "아미집법당 사범", M, "martial", "core", "규율은 자비의 울타리요.", slot="front", wander=1.0)
     s.in_hall("k_guest", "emei_guest_amja", "아미객암 지기", C, "resident", "core", "객암은 조용히 쉬기 좋소.", slot="front", wander=1.0)
     s.in_hall("k_jeong", "emei_jeong_keeper", "금정향당 향도", C, "shrine_keeper", "core", "금정의 정기로 향을 올리오.", slot="front", wander=1.0)
@@ -1427,7 +1427,7 @@ def build_kunlun(old):
     vh("v_house2", "설산당", "house", 12, 9, 4.0, 108, 179.6, math.pi)
     for x in (-110, -30, 30, 110):
         s.closed(10, 7, 3.4, x, 200, V, "village", rot=math.pi)
-    for sx, sz, sign in [(-25, 160.4, "떡 노점"), (25, 160.4, "과일 노점"),
+    for sx, sz, sign in [(-25, 160.4, "증병 노점"), (25, 160.4, "과일 노점"),
                          (-25, 176.2, "약초 노점"), (25, 176.2, "차 노점")]:
         s.stall(sx, sz, sign, zone="village", color=0x5a7a9a)
     s.table(-52, 164.4); s.table(52, 172.4)
@@ -1442,7 +1442,7 @@ def build_kunlun(old):
     s.hall("o_guest", "설객당", "house", 13, 10, 4.8, -128, 66, V, "outer", rot=math.pi / 2)
     s.hall("o_pharm", "설삼약방", "pharmacy", 13, 10, 4.8, -128, 44, V, "outer", rot=math.pi / 2)
     s.hall("o_store", "군량창고", "warehouse", 13, 10, 4.8, -128, -40, V, "outer", rot=math.pi / 2)
-    s.hall("o_rest", "화로식당", "restaurant", 13, 10, 4.7, 128, 66, V, "outer", rot=-math.pi / 2)
+    s.hall("o_rest", "화로반당", "restaurant", 13, 10, 4.7, 128, 66, V, "outer", rot=-math.pi / 2)
     s.hall("o_smith", "한철대장간", "smithy", 13, 10, 4.8, 128, 44, V, "outer", rot=-math.pi / 2)
     s.hall("o_book", "빙심서재", "book", 13, 10, 4.8, 128, -40, V, "outer", rot=-math.pi / 2)
     s.hall("o_ok", "빙옥각", "house", 13, 9, 4.6, -46, -74.5, V, "outer")
@@ -1503,7 +1503,7 @@ def build_kunlun(old):
     s.in_hall("v_inn", "kunlun_inn_guest", "객잔 나그네", C, "traveler", "village", "서역으로 가는 길에 들렀소.", slot="front3", wander=1.0)
     s.in_hall("v_tea", "kunlun_tea_guest", "다루 차객", C, "traveler", "village", "설산 차가 몸을 녹여 주오.", slot="front2", wander=1.0)
     s.in_hall("v_smith", "kunlun_smith_helper", "대장장이 조수", C, "smith", "village", "화덕을 지피고 있소.", slot="front2", wander=1.0)
-    for nid, nm, x, z in [("kunlun_stall_tteok", "떡 노점 상인", -25, 162.4), ("kunlun_stall_fruit", "과일 노점 상인", 25, 162.4),
+    for nid, nm, x, z in [("kunlun_stall_tteok", "증병 노점 상인", -25, 162.4), ("kunlun_stall_fruit", "과일 노점 상인", 25, 162.4),
                           ("kunlun_stall_herb", "약초 노점 상인", -25, 174.2), ("kunlun_stall_tea", "차 노점 상인", 25, 174.2)]:
         s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
     s.npc("kunlun_resident6", "곤륜촌 주민", -60, V, 170.0, C, "resident", "village", "곤륜 덕에 이 마을이 번창하오.", wander=8.4)
@@ -1515,7 +1515,7 @@ def build_kunlun(old):
     s.npc("kunlun_guard2", "성문지기", 9.52, V, 98, M, "guard", "path", "무기를 거두고 성문을 지나시오.", wander=2.24)
     # 외곽 (기존 4 + 새)
     s.in_hall("o_guest", "kunlun_host", "지객 제자", M, "martial", "outer", "눈바람을 피하시오.", slot="back", wander=1.12)
-    s.in_hall("o_rest", "kunlun_cook", "식당지기", C, "waiter", "outer", "뜨거운 국이 있소.", slot="back", wander=1.12)
+    s.in_hall("o_rest", "kunlun_cook", "반당지기", C, "waiter", "outer", "뜨거운 국이 있소.", slot="back", wander=1.12)
     s.in_hall("o_pharm", "kunlun_sect_pharmacist", "약방 제자", C, "pharmacist", "outer", "동상약이 있소.", slot="back", wander=1.12)
     s.in_hall("o_smith", "kunlun_sect_smith", "대장간 제자", C, "smith", "outer", "한철검을 다루오.", slot="back", wander=1.12)
     s.in_hall("o_store", "kunlun_gungryang_keeper", "군량창고 지기", C, "clerk", "outer", "빙성의 군량을 지키오.", slot="back", wander=1.12)
@@ -1526,7 +1526,7 @@ def build_kunlun(old):
     s.in_hall("o_tavern", "kunlun_tavern2_owner", "빙설주루 주인", C, "restaurant_host", "outer", "얼큰한 설주가 몸을 풀어 주오.", slot="back", wander=1.12)
     s.in_hall("o_inngate", "kunlun_gate_guest", "설문객관 지기", C, "resident", "outer", "성문 안의 객관이오.", slot="front", wander=1.0)
     s.in_hall("o_shrine", "kunlun_bingsung_keeper", "빙성향당 향도", C, "shrine_keeper", "outer", "빙성의 안녕을 기원하오.", slot="front", wander=1.0)
-    s.in_hall("o_rest", "kunlun_rest_guest", "화로식당 손님", M, "martial", "outer", "국 한 그릇에 힘이 나오.", slot="front2", wander=1.0)
+    s.in_hall("o_rest", "kunlun_rest_guest", "화로반당 손님", M, "martial", "outer", "국 한 그릇에 힘이 나오.", slot="front2", wander=1.0)
     s.in_hall("o_pharm", "kunlun_pharm_boy", "설삼약방 약동", C, "resident", "outer", "설삼을 달이고 있소.", slot="front2", wander=1.0)
     s.in_hall("o_guest", "kunlun_guest_traveler", "객당 나그네", C, "traveler", "outer", "마교 접경이라 늘 긴장되오.", slot="front2", wander=1.0)
     s.npc("kunlun_npc1", "연무장 사형", -67.2, V, 11.2, M, "martial", "outer", "서쪽 바람은 차고, 마교의 그림자는 가깝소.", wander=7)
@@ -1643,15 +1643,15 @@ def build_kongtong(old):
     vh("v_cloth", "삼베포목", "cloth", 11, 8, 3.9, -108, -11.8, 0.0)
     vh("v_station", "공동역참", "station", 12, 8.5, 4.2, -76, -11.8, 0.0)
     vh("v_rest2", "호걸주점", "restaurant", 13, 9, 4.2, -238, 11.8, math.pi)
-    vh("v_house", "농산서당", "house", 12, 9, 4.0, -206, 11.8, math.pi)
+    vh("v_house", "농산학당", "house", 12, 9, 4.0, -206, 11.8, math.pi)
     vh("v_shop", "농산잡화", "shop", 12, 9, 4.0, -172, 11.8, math.pi)
     vh("v_smith", "황토대장간", "smithy", 11, 8.5, 4.1, -140, 11.8, math.pi)
-    vh("v_tea", "송하찻집", "tea", 11, 8, 3.9, -108, 11.8, math.pi)
+    vh("v_tea", "송하차정", "tea", 11, 8, 3.9, -108, 11.8, math.pi)
     vh("v_shrine", "공동사당", "shrine", 9, 7, 3.8, -76, 11.8, math.pi)
     for x in (-230, -180, -130):
         s.closed(10, 7, 3.4, x, -30.5, V, "village")
         s.closed(10, 7, 3.4, x, 30.5, V, "village", rot=math.pi)
-    for sx, sz, sign in [(-222, -7, "떡 노점"), (-190, -7, "과일 노점"),
+    for sx, sz, sign in [(-222, -7, "증병 노점"), (-190, -7, "과일 노점"),
                          (-222, 7, "약초 노점"), (-190, 7, "차 노점")]:
         s.stall(sx, sz, sign, zone="village", color=0x8a6a4a)
     s.table(-176.5, 7.0); s.table(-156, -7.0)
@@ -1663,7 +1663,7 @@ def build_kongtong(old):
 
     # ---------- 외곽: 쌍연무장 (base 5.71) ----------
     s.hall("o_guest", "공동객관", "house", 13, 10, 4.8, -10, -71, OY, "outer")
-    s.hall("o_rest", "공동식당", "restaurant", 13, 10, 4.8, 24, -71, OY, "outer")
+    s.hall("o_rest", "공동반당", "restaurant", 13, 10, 4.8, 24, -71, OY, "outer")
     s.hall("o_herbstore", "공동약초창", "warehouse", 13, 10, 4.8, 56, -71, OY, "outer")
     s.hall("o_dorm", "공동제자숙소", "house", 13, 10, 4.8, 88, -71, OY, "outer")
     s.hall("o_pharm", "단약방", "pharmacy", 13, 10, 4.8, -10, 73, OY, "outer", rot=math.pi)
@@ -1708,7 +1708,7 @@ def build_kongtong(old):
     s.in_hall("v_shop", "kongtong_grocer", "농산잡화 주인", C, "merchant", "village", "건량이며 금창약이며 다 있소.", slot="back", wander=1.12)
     s.in_hall("v_smith", "kongtong_smith", "대장장이", C, "smith", "village", "공동 병기도 내가 벼리오.", slot="back", wander=1.12)
     s.in_hall("v_rest2", "kongtong_restaurant", "호걸주루 주인", C, "restaurant_host", "village", "하산한 제자들이 즐겨 찾소.", slot="back", wander=1.12)
-    s.in_hall("v_tea", "kongtong_tea", "송하찻집 주인", C, "tea_host", "village", "따뜻한 차 한 잔 하시오.", slot="back", wander=1.12)
+    s.in_hall("v_tea", "kongtong_tea", "송하차정 주인", C, "tea_host", "village", "따뜻한 차 한 잔 하시오.", slot="back", wander=1.12)
     s.in_hall("v_station", "kongtong_station", "공동역참지기", C, "station_keeper", "village", "말은 역참 표지에서 빌리시오.", slot="back", wander=1.12)
     s.npc("kongtong_beggar", "개방 거지", -176.4, V, 2.8, "beggar", "beggar", "village", "공동 소문은 개방이 다 압니다.", wander=7, color=Bg)
     for i, (x, z) in enumerate([(-229.6, -5.6), (-95.2, 8.4), (-252, -5.6), (-50.4, 8.4), (-134.4, -5.6)]):
@@ -1718,11 +1718,11 @@ def build_kongtong(old):
     # 마을 새 NPC
     s.in_hall("v_bureau", "kongtong_escort_master", "농산표국 표두", M, "escort", "village", "서북 길의 표물은 우리가 지키오.", slot="front", wander=1.12)
     s.in_hall("v_shrine", "kongtong_shrine_keeper", "공동사당 지기", C, "shrine_keeper", "village", "산신께 권법의 정진을 빌고 가시오.", slot="front", wander=1.0)
-    s.in_hall("v_house", "kongtong_school_teacher", "농산서당 훈장", C, "clerk", "village", "글을 읽고 도를 닦는 곳이오.", slot="front", wander=1.0)
+    s.in_hall("v_house", "kongtong_school_teacher", "농산학당 선생", C, "clerk", "village", "글을 읽고 도를 닦는 곳이오.", slot="front", wander=1.0)
     s.in_hall("v_inn", "kongtong_inn_guest", "객잔 나그네", C, "traveler", "village", "공동의 권법을 보러 왔소.", slot="front3", wander=1.0)
-    s.in_hall("v_tea", "kongtong_tea_guest", "찻집 손님", C, "traveler", "village", "송하찻집 차가 구수하오.", slot="front2", wander=1.0)
+    s.in_hall("v_tea", "kongtong_tea_guest", "차정 손님", C, "traveler", "village", "송하차정 차가 구수하오.", slot="front2", wander=1.0)
     s.in_hall("v_smith", "kongtong_smith_helper", "대장장이 조수", C, "smith", "village", "무거운 쇠를 두드리고 있소.", slot="front2", wander=1.0)
-    for nid, nm, x, z in [("kongtong_stall_tteok", "떡 노점 상인", -222, -5.0), ("kongtong_stall_fruit", "과일 노점 상인", -190, -5.0),
+    for nid, nm, x, z in [("kongtong_stall_tteok", "증병 노점 상인", -222, -5.0), ("kongtong_stall_fruit", "과일 노점 상인", -190, -5.0),
                           ("kongtong_stall_herb", "약초 노점 상인", -222, 5.0), ("kongtong_stall_tea", "차 노점 상인", -190, 5.0)]:
         s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
     s.npc("kongtong_resident6", "공동촌 주민", -165, V, 4.0, C, "resident", "village", "공동 덕에 이 마을이 번창하오.", wander=8.4)
@@ -1732,7 +1732,7 @@ def build_kongtong(old):
     s.in_hall("p_tea", "kongtong_path_tea_owner", "협객정 주인", C, "tea_host", "path", "협객들의 쉼터요. 차 한 잔 하시오.", slot="back", wander=1.12)
     # 외곽 (기존 4 + 새)
     s.in_hall("o_guest", "kongtong_host", "지객 도사", M, "martial", "outer", "공동객관에서 쉬시오.", slot="back", wander=1.12)
-    s.in_hall("o_rest", "kongtong_cook", "식당지기", C, "waiter", "outer", "밥 많이 드시오.", slot="back", wander=1.12)
+    s.in_hall("o_rest", "kongtong_cook", "반당지기", C, "waiter", "outer", "밥 많이 드시오.", slot="back", wander=1.12)
     s.in_hall("o_pharm", "kongtong_sect_pharmacist", "약방 도사", C, "pharmacist", "outer", "타박상엔 최고요.", slot="back", wander=1.12)
     s.in_hall("o_smith", "kongtong_sect_smith", "대장간 도사", C, "smith", "outer", "무거운 병기가 제맛이오.", slot="back", wander=1.12)
     s.in_hall("o_herbstore", "kongtong_herb_keeper", "약초창 지기", C, "clerk", "outer", "공동산의 약초를 말리고 있소.", slot="back", wander=1.12)
@@ -1741,7 +1741,7 @@ def build_kongtong(old):
     s.in_hall("o_inn", "kongtong_inn_keeper", "공동객사 지기", C, "resident", "outer", "산채의 객사는 검소하오.", slot="front", wander=1.0)
     s.in_hall("o_hall", "kongtong_assembly_clerk", "집회정 집사", C, "clerk", "outer", "산채의 대소사를 여기서 의논하오.", slot="front", wander=1.0)
     s.in_hall("o_store", "kongtong_store_keeper", "공동창고 지기", C, "clerk", "outer", "산채의 양식과 무기가 모여 있소.", slot="back", wander=1.12)
-    s.in_hall("o_rest", "kongtong_rest_guest", "식당 손님", M, "martial", "outer", "한 그릇 더 주시오.", slot="front2", wander=1.0)
+    s.in_hall("o_rest", "kongtong_rest_guest", "반당 손님", M, "martial", "outer", "한 그릇 더 주시오.", slot="front2", wander=1.0)
     s.in_hall("o_pharm", "kongtong_pharm_boy", "단약방 약동", C, "resident", "outer", "단약을 달이고 있소.", slot="front2", wander=1.0)
     s.npc("kongtong_npc1", "연무장 사형", 39.2, OY, -33.6, M, "martial", "outer", "공동의 권법은 산의 기운을 빌리오.", wander=7)
     s.npc("kongtong_arena_spar1", "칠상권 수련생", 22, OY, -40, M, "martial", "outer", "칠상권의 초식을 맞대고 있소.", wander=5)
@@ -1867,7 +1867,7 @@ def build_qingcheng(old):
     vh("v_house2", "송운거처", "house", 12, 9, 4.0, 100, 167.2, math.pi)
     for x in (-100, -30, 30, 100):
         s.closed(10, 7, 3.4, x, 186, V, "village", rot=math.pi)
-    for sx, sz, sign in [(-25, 150.4, "떡 노점"), (25, 150.4, "과일 노점"),
+    for sx, sz, sign in [(-25, 150.4, "증병 노점"), (25, 150.4, "과일 노점"),
                          (-25, 163.2, "약초 노점"), (25, 163.2, "차 노점")]:
         s.stall(sx, sz, sign, zone="village", color=0x5a7a4a)
     s.table(-50, 152.4); s.table(50, 161.2)
@@ -1883,7 +1883,7 @@ def build_qingcheng(old):
     s.hall("o_pharm", "청초약방", "pharmacy", 13, 10, 4.8, -104, 12, V, "outer", rot=math.pi / 2)
     s.hall("o_office", "송풍당", "office", 13, 10, 4.8, -104, -16, V, "outer", rot=math.pi / 2)
     s.hall("o_dorm", "청성승방", "house", 13, 10, 4.8, -104, -44, V, "outer", rot=math.pi / 2)
-    s.hall("o_rest", "송림식당", "restaurant", 13, 10, 4.7, 104, 40, V, "outer", rot=-math.pi / 2)
+    s.hall("o_rest", "송림반당", "restaurant", 13, 10, 4.7, 104, 40, V, "outer", rot=-math.pi / 2)
     s.hall("o_smith", "청강대장간", "smithy", 13, 10, 4.8, 104, 12, V, "outer", rot=-math.pi / 2)
     s.hall("o_mugwan", "청성무관", "office", 13, 10, 4.8, 104, -16, V, "outer", rot=-math.pi / 2)
     s.hall("o_inn", "송림객사", "house", 13, 10, 4.8, 104, -44, V, "outer", rot=-math.pi / 2)
@@ -1942,7 +1942,7 @@ def build_qingcheng(old):
     s.in_hall("v_inn", "qingcheng_inn_guest", "객잔 나그네", C, "traveler", "village", "청성산의 안개를 보러 왔소.", slot="front3", wander=1.0)
     s.in_hall("v_tea", "qingcheng_tea_guest", "다루 차객", C, "traveler", "village", "청성다루 차 향이 맑소.", slot="front2", wander=1.0)
     s.in_hall("v_smith", "qingcheng_smith_helper", "대장장이 조수", C, "smith", "village", "청강검을 벼리는 중이오.", slot="front2", wander=1.0)
-    for nid, nm, x, z in [("qingcheng_stall_tteok", "떡 노점 상인", -25, 152.4), ("qingcheng_stall_fruit", "과일 노점 상인", 25, 152.4),
+    for nid, nm, x, z in [("qingcheng_stall_tteok", "증병 노점 상인", -25, 152.4), ("qingcheng_stall_fruit", "과일 노점 상인", 25, 152.4),
                           ("qingcheng_stall_herb", "약초 노점 상인", -25, 161.2), ("qingcheng_stall_tea", "차 노점 상인", 25, 161.2)]:
         s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
     s.npc("qingcheng_resident6", "청성촌 주민", -60, V, 160.0, C, "resident", "village", "청성 덕에 이 마을이 번창하오.", wander=8.4)
@@ -1954,7 +1954,7 @@ def build_qingcheng(old):
     s.npc("qingcheng_guard2", "산문지기", 9.52, V, 66.5, M, "guard", "path", "숲속 도관은 허락이 필요하오.", wander=2.24)
     # 외곽 (기존 4 + 새)
     s.in_hall("o_guest", "qingcheng_host", "지객 제자", M, "martial", "outer", "소나무 그늘에서 쉬시오.", slot="back", wander=1.12)
-    s.in_hall("o_rest", "qingcheng_cook", "식당지기", C, "waiter", "outer", "산나물이 신선하오.", slot="back", wander=1.12)
+    s.in_hall("o_rest", "qingcheng_cook", "반당지기", C, "waiter", "outer", "산나물이 신선하오.", slot="back", wander=1.12)
     s.in_hall("o_pharm", "qingcheng_sect_pharmacist", "약방 제자", C, "pharmacist", "outer", "약초가 풍부하오.", slot="back", wander=1.12)
     s.in_hall("o_smith", "qingcheng_sect_smith", "대장간 제자", C, "smith", "outer", "청성검을 다루오.", slot="back", wander=1.12)
     s.in_hall("o_office", "qingcheng_songpung_master", "송풍당 도사", M, "martial", "outer", "송풍의 검은 바람처럼 가볍소.", slot="front", wander=1.2)
@@ -1963,7 +1963,7 @@ def build_qingcheng(old):
     s.in_hall("o_inn", "qingcheng_inn_keeper", "송림객사 지기", C, "resident", "outer", "숲속 객사는 고요하오.", slot="front", wander=1.0)
     s.in_hall("o_jeong", "qingcheng_cheongpung_keeper", "청풍정 향도", C, "shrine_keeper", "outer", "청풍정에서 도를 닦으시오.", slot="front", wander=1.0)
     s.in_hall("o_dajeong", "qingcheng_dajeong_owner", "송림다정 주인", C, "tea_host", "outer", "송림차 향이 좋소.", slot="back", wander=1.12)
-    s.in_hall("o_rest", "qingcheng_rest_guest", "식당 손님", M, "martial", "outer", "산나물 밥이 일품이오.", slot="front2", wander=1.0)
+    s.in_hall("o_rest", "qingcheng_rest_guest", "반당 손님", M, "martial", "outer", "산나물 밥이 일품이오.", slot="front2", wander=1.0)
     s.in_hall("o_pharm", "qingcheng_pharm_boy", "청초약방 약동", C, "resident", "outer", "청성 약초를 다듬고 있소.", slot="front2", wander=1.0)
     s.npc("qingcheng_npc1", "연무장 사형", -11.2, V, 0, M, "martial", "outer", "청성의 검은 소나무처럼 푸르오.", wander=7)
     s.npc("qingcheng_arena_spar1", "송풍검 수련생", 10, V, 8, M, "martial", "outer", "송풍검법을 맞대고 있소.", wander=5)
@@ -2086,7 +2086,7 @@ def build_diancang(old):
     vh("v_house2", "창산거처", "house", 12, 9, 4.0, 108, 168.4, math.pi)
     for x in (-110, -30, 30, 110):
         s.closed(10, 7, 3.4, x, 188, V, "village", rot=math.pi)
-    for sx, sz, sign in [(-25, 149.4, "떡 노점"), (25, 149.4, "과일 노점"),
+    for sx, sz, sign in [(-25, 149.4, "증병 노점"), (25, 149.4, "과일 노점"),
                          (-25, 164.4, "약초 노점"), (25, 164.4, "차 노점")]:
         s.stall(sx, sz, sign, zone="village", color=0x8a5a3a)
     s.table(-50, 151.6); s.table(50, 162.5)
@@ -2171,7 +2171,7 @@ def build_diancang(old):
     s.in_hall("v_inn", "diancang_inn_guest", "객잔 나그네", C, "traveler", "village", "점창의 운해를 보러 왔소.", slot="front3", wander=1.0)
     s.in_hall("v_tea", "diancang_tea_guest", "다루 차객", C, "traveler", "village", "보이차 향이 깊소.", slot="front2", wander=1.0)
     s.in_hall("v_smith", "diancang_smith_helper", "대장장이 조수", C, "smith", "village", "창해검을 벼리는 중이오.", slot="front2", wander=1.0)
-    for nid, nm, x, z in [("diancang_stall_tteok", "떡 노점 상인", -25, 151.4), ("diancang_stall_fruit", "과일 노점 상인", 25, 151.4),
+    for nid, nm, x, z in [("diancang_stall_tteok", "증병 노점 상인", -25, 151.4), ("diancang_stall_fruit", "과일 노점 상인", 25, 151.4),
                           ("diancang_stall_herb", "약초 노점 상인", -25, 162.4), ("diancang_stall_tea", "차 노점 상인", 25, 162.4)]:
         s.npc(nid, nm, x, V, z, C, "merchant", "village", "좋은 물건이오. 한번 보시오.", wander=1.2)
     s.npc("diancang_resident6", "점창촌 주민", -60, V, 160.0, C, "resident", "village", "점창 덕에 이 마을이 번창하오.", wander=8.4)
