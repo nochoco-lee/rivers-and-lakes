@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612291100";
-import { toast } from "./ui.js?v=202612291100";
+import { titleFor } from "./rules.js?v=202612291055";
+import { toast } from "./ui.js?v=202612291055";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -36,6 +36,8 @@ export const S = {
   questCooldowns: {}, // "templateId@hubId" -> 다시 제안 가능한 gameMin
   questSeed: 20261227, // 퀘스트 가용성 결정적 시드 (시점 구간마다 목록이 바뀐다)
   openBuildings: [],  // 현재 거점의 열린 건물 {sign,facility,minX..maxZ,roofMeshes,group}
+  doorZones: [],      // NPC 문틈 통과 구역 (열린 건물 문 구멍 월드 AABB, wall-clearance.js)
+  closedHalls: [],    // 닫힌 건물 통짜 충돌체 AABB {minX..maxZ} (NPC 벽 여유 판정)
   collectibles: [],   // 퀘스트 수집물 소품 {tag,label,x,z,group,taken}
   lodGroups: [],      // 거리 LOD 대상 그룹 {group,x,z} (큰 도시 성능, hub-chunk)
   currentZone: null,  // 플레이어가 속한 구역 (HUD 표시)

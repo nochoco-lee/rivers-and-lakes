@@ -3593,7 +3593,7 @@
      "zone": "village",
      "line": "어서 오시오. 화음촌에서 화산으로 가는 길이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_waiter",
@@ -3619,7 +3619,7 @@
      "zone": "village",
      "line": "약재가 늘 부족하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_bookseller",
@@ -3632,7 +3632,7 @@
      "zone": "village",
      "line": "무학 서적과 소설이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_clothier",
@@ -3645,7 +3645,7 @@
      "zone": "village",
      "line": "도포도 맞춰 가오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_grocer",
@@ -3658,7 +3658,7 @@
      "zone": "village",
      "line": "건량이며 금창약이며 다 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_smith",
@@ -3671,7 +3671,7 @@
      "zone": "village",
      "line": "화산 병기도 내가 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_restaurant",
@@ -3684,7 +3684,7 @@
      "zone": "village",
      "line": "하산한 제자들이 즐겨 찾소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_tea",
@@ -3697,7 +3697,7 @@
      "zone": "village",
      "line": "따뜻한 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_station",
@@ -3710,7 +3710,7 @@
      "zone": "village",
      "line": "말은 역참 표지에서 빌리시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_beggar",
@@ -3853,7 +3853,7 @@
      "zone": "village",
      "line": "산채 안주가 넉넉하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_escort_master",
@@ -3866,7 +3866,7 @@
      "zone": "village",
      "line": "표물을 지키는 것이 우리 일이오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_smith_helper",
@@ -3892,7 +3892,7 @@
      "zone": "village",
      "line": "화산신께 산행의 무사를 빌고 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_stall_tteok",
@@ -4014,7 +4014,7 @@
      "zone": "outer",
      "line": "화산객당에서 쉬시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_cook",
@@ -4027,7 +4027,7 @@
      "zone": "outer",
      "line": "식사하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_madam_keeper",
@@ -4040,7 +4040,7 @@
      "zone": "outer",
      "line": "청매나무 그늘이 시원하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_train_master",
@@ -4053,7 +4053,7 @@
      "zone": "outer",
      "line": "검을 쥐기 전에 발부터 다져라.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_train_disciple",
@@ -4079,7 +4079,7 @@
      "zone": "outer",
      "line": "차 한 잔 마시고 쉬어 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_dorm_disciple",
@@ -4092,7 +4092,7 @@
      "zone": "outer",
      "line": "새벽 검수련을 준비하고 있소.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_copy_scribe",
@@ -4118,7 +4118,7 @@
      "zone": "outer",
      "line": "비검의 전승을 지키고 있소.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_guard1",
@@ -4201,7 +4201,7 @@
      "zone": "outer",
      "line": "화산 명검을 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_sect_pharmacist",
@@ -4214,7 +4214,7 @@
      "zone": "outer",
      "line": "상처를 치료해 드리리다.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_npc1",
@@ -4266,7 +4266,7 @@
      "zone": "outer",
      "line": "매화당은 제자들의 검담소요.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_bigeom_master",
@@ -4279,7 +4279,7 @@
      "zone": "outer",
      "line": "비검은 매화의 잔향을 닮아야 하오.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_won_keeper",
@@ -4292,7 +4292,7 @@
      "zone": "outer",
      "line": "매화를 한 가지씩 다듬고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_chong_keeper",
@@ -4305,7 +4305,7 @@
      "zone": "outer",
      "line": "역대 검객의 검을 모신 곳이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_smith_helper2",
@@ -4344,7 +4344,7 @@
      "zone": "outer",
      "line": "화산 검법을 정리해 보관하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_dorm1",
@@ -4357,7 +4357,7 @@
      "zone": "outer",
      "line": "내일 검시 대비를 하고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_daseon_owner",
@@ -4370,7 +4370,7 @@
      "zone": "outer",
      "line": "매화차가 입에 맞을 것이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_inner_guard2",
@@ -4389,7 +4389,7 @@
      "id": "huashan_t2_patrol",
      "name": "매화당 순찰 제자",
      "x": -45,
-     "z": -60,
+     "z": -66,
      "y": 12.61,
      "role": "martial",
      "job": "patrol",
@@ -4399,7 +4399,7 @@
      "route": [
       [
        -45,
-       -60
+       -66
       ],
       [
        -45,
@@ -4411,7 +4411,7 @@
       ],
       [
        45,
-       -60
+       -66
       ]
      ],
      "speed": 1.5
@@ -4427,7 +4427,7 @@
      "zone": "core",
      "line": "자하의 검기를 잊지 마라.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_librarian",
@@ -4440,7 +4440,7 @@
      "zone": "core",
      "line": "화산 비급은 함부로 못 보오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_discipline",
@@ -4466,7 +4466,7 @@
      "zone": "core",
      "line": "검은 곧고 날카로워야 한다.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_sect_master",
@@ -4505,7 +4505,7 @@
      "zone": "core",
      "line": "평생 화산의 검을 닦아 왔소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_jaha_keeper",
@@ -4518,7 +4518,7 @@
      "zone": "core",
      "line": "연화봉의 군량과 비단이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_yeonhwa_pharm",
@@ -4531,7 +4531,7 @@
      "zone": "core",
      "line": "절벽 바람에 상한 몸을 돌보오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_yeonhwa_smith",
@@ -4544,7 +4544,7 @@
      "zone": "core",
      "line": "연화봉의 명검은 여기서 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "huashan_law_disciple",
@@ -4557,7 +4557,7 @@
      "zone": "core",
      "line": "문규를 살피는 중이오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_core_inn",
@@ -4570,7 +4570,7 @@
      "zone": "core",
      "line": "산 위의 객사는 조용하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_yeonhwa_keeper",
@@ -4583,7 +4583,7 @@
      "zone": "core",
      "line": "연화봉의 정기로 향을 피우오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "huashan_k_walker",
@@ -8868,7 +8868,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "무림맹 항주 지부요. 관아 거리에서는 질서를 지키시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.15
     },
     {
      "id": "hz_ally_clerk",
@@ -8879,7 +8879,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "시전 광장에서 왈패가 소란을 피운다오. 정파의 이름으로 제압해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.15
     },
     {
      "id": "hz_bookseller",
@@ -8890,7 +8890,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "무공 비급은 없소. 시집과 지리지는 많지요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.15
     },
     {
      "id": "hz_shrine_keeper",
@@ -8901,7 +8901,7 @@
      "job": "shrine_keeper",
      "zone": "orthodox",
      "line": "성황님께 소원을 빌어 보시게.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.15
     },
     {
      "id": "hz_bureau_chief",
@@ -8923,7 +8923,7 @@
      "job": "escort",
      "zone": "orthodox",
      "line": "표행 길은 험하오. 검을 갈고 있어야지.",
-     "wanderRadius": 3.36
+     "wanderRadius": 2.83
     },
     {
      "id": "hz_innkeeper",
@@ -8934,7 +8934,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "어서 오시오. 시전 거리라 온갖 강호인이 드나들지요. 한데 내 옥패를 기루에 맡긴 뒤로…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.31
     },
     {
      "id": "hz_waiter",
@@ -8945,7 +8945,7 @@
      "job": "waiter",
      "zone": "border",
      "line": "주문하시겠어요? 항주 소문이라면 제가 다 압니다!",
-     "wanderRadius": 3.92
+     "wanderRadius": 2.83
     },
     {
      "id": "hz_restaurant",
@@ -8956,12 +8956,12 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "취선루의 동파육은 항주 제일이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.31
     },
     {
      "id": "hz_pharmacist",
      "name": "인화약방 주인",
-     "x": 51.52,
+     "x": 48.74,
      "z": 5.6,
      "role": "commoner",
      "job": "pharmacist",
@@ -8972,7 +8972,7 @@
     {
      "id": "hz_smith",
      "name": "대장장이",
-     "x": -51.52,
+     "x": -48.74,
      "z": 95.2,
      "role": "commoner",
      "job": "smith",
@@ -8983,7 +8983,7 @@
     {
      "id": "hz_tea",
      "name": "청풍다루 주인",
-     "x": -51.52,
+     "x": -48.74,
      "z": 5.6,
      "role": "commoner",
      "job": "tea_host",
@@ -8994,7 +8994,7 @@
     {
      "id": "hz_cloth",
      "name": "포목점 주인",
-     "x": -51.52,
+     "x": -48.74,
      "z": 156.8,
      "role": "commoner",
      "job": "merchant",
@@ -9005,7 +9005,7 @@
     {
      "id": "hz_silk",
      "name": "비단상 주인",
-     "x": 51.52,
+     "x": 48.74,
      "z": 156.8,
      "role": "commoner",
      "job": "merchant",
@@ -9016,7 +9016,7 @@
     {
      "id": "hz_pawn",
      "name": "전당포 주인",
-     "x": 51.52,
+     "x": 48.74,
      "z": 95.2,
      "role": "commoner",
      "job": "merchant",
@@ -9033,12 +9033,12 @@
      "job": "merchant",
      "zone": "border",
      "line": "남문 역참까지 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.31
     },
     {
      "id": "hz_grocer",
      "name": "잡화상 주인",
-     "x": -127.12,
+     "x": -124.34,
      "z": 5.6,
      "role": "commoner",
      "job": "merchant",
@@ -9049,8 +9049,8 @@
     {
      "id": "hz_rice",
      "name": "미곡상 주인",
-     "x": 127.12,
-     "z": -84,
+     "x": 124.34,
+     "z": -84.0,
      "role": "commoner",
      "job": "merchant",
      "zone": "border",
@@ -9060,7 +9060,7 @@
     {
      "id": "hz_fish",
      "name": "어물전 주인",
-     "x": 127.12,
+     "x": 124.34,
      "z": 5.6,
      "role": "commoner",
      "job": "merchant",
@@ -9071,7 +9071,7 @@
     {
      "id": "hz_cake",
      "name": "떡집 주인",
-     "x": 127.12,
+     "x": 124.34,
      "z": 95.2,
      "role": "commoner",
      "job": "merchant",
@@ -9088,7 +9088,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "도박장 빚이… 흑호도박장 주인한테 조금만 기다려 달라 전해 주시오.",
-     "wanderRadius": 4.2
+     "wanderRadius": 1.43
     },
     {
      "id": "hz_gisaeng",
@@ -9099,7 +9099,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.31
     },
     {
      "id": "hz_gambling_host",
@@ -9110,7 +9110,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.31
     },
     {
      "id": "hz_blackmarket",
@@ -9121,12 +9121,12 @@
      "job": "informant",
      "zone": "alley",
      "line": "없는 물건은 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.31
     },
     {
      "id": "hz_haomen",
      "name": "하오문 정보상",
-     "x": -214.48,
+     "x": -217.26,
      "z": 95.2,
      "role": "sapa",
      "job": "informant",
@@ -9137,7 +9137,7 @@
     {
      "id": "hz_station",
      "name": "역참지기",
-     "x": 57.12,
+     "x": 54.34,
      "z": 313.6,
      "role": "commoner",
      "job": "station_keeper",
@@ -9148,7 +9148,7 @@
     {
      "id": "hz_stable",
      "name": "마방 주인",
-     "x": -57.12,
+     "x": -54.34,
      "z": 313.6,
      "role": "commoner",
      "job": "merchant",
@@ -9176,7 +9176,7 @@
      "job": "innkeeper",
      "zone": "canal",
      "line": "뱃사람들 술집이오. 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.31
     },
     {
      "id": "hz_resident_kim",
@@ -9479,12 +9479,36 @@
        -280
       ],
       [
+       18.6,
+       -278.0
+      ],
+      [
+       19.6,
+       -275.0
+      ],
+      [
+       18.6,
+       -202.0
+      ],
+      [
        5.6,
        -173.6
       ],
       [
        -5.6,
        -173.6
+      ],
+      [
+       -19.6,
+       -242.0
+      ],
+      [
+       -19.6,
+       -277.0
+      ],
+      [
+       -16.6,
+       -278.0
       ],
       [
        -5.6,
@@ -9638,6 +9662,22 @@
       [
        280,
        22.4
+      ],
+      [
+       199.8,
+       -54.0
+      ],
+      [
+       192.8,
+       -118.0
+      ],
+      [
+       172.8,
+       -139.0
+      ],
+      [
+       165.8,
+       -163.0
       ]
      ],
      "speed": 1.6
@@ -9661,12 +9701,36 @@
        -123.2
       ],
       [
+       -16.0,
+       236.8
+      ],
+      [
+       -16.0,
+       246.8
+      ],
+      [
+       -13.0,
+       250.8
+      ],
+      [
        0,
        291.2
       ],
       [
        22.4,
        291.2
+      ],
+      [
+       13.6,
+       209.8
+      ],
+      [
+       -29.4,
+       -16.2
+      ],
+      [
+       -54.4,
+       -66.2
       ]
      ],
      "speed": 1.3
@@ -9690,6 +9754,14 @@
        -179.2
       ],
       [
+       219.8,
+       -170.2
+      ],
+      [
+       173.8,
+       -171.2
+      ],
+      [
        156.8,
        -179.2
       ],
@@ -9700,6 +9772,14 @@
       [
        78.4,
        -123.2
+      ],
+      [
+       166.4,
+       -164.2
+      ],
+      [
+       276.4,
+       -177.2
       ]
      ],
      "speed": 1.3
@@ -9748,6 +9828,22 @@
        330.4
       ],
       [
+       -13.0,
+       248.8
+      ],
+      [
+       -16.0,
+       244.8
+      ],
+      [
+       -16.0,
+       222.8
+      ],
+      [
+       -5.0,
+       13.8
+      ],
+      [
        0,
        -123.2
       ],
@@ -9762,6 +9858,18 @@
       [
        0,
        50.4
+      ],
+      [
+       -16.0,
+       230.4
+      ],
+      [
+       -16.0,
+       247.4
+      ],
+      [
+       -13.0,
+       251.4
       ]
      ],
      "speed": 1.2
@@ -9914,8 +10022,64 @@
        336
       ],
       [
-       0,
-       -268.8
+       -13.0,
+       248.71
+      ],
+      [
+       -16.0,
+       244.71
+      ],
+      [
+       -16.0,
+       221.71
+      ],
+      [
+       -10.0,
+       110.71
+      ],
+      [
+       -9.0,
+       -228.29
+      ],
+      [
+       -20.0,
+       -240.29
+      ],
+      [
+       -20.0,
+       -277.29
+      ],
+      [
+       0.43,
+       -277.29
+      ],
+      [
+       -20.0,
+       -277.29
+      ],
+      [
+       -19.0,
+       -184.29
+      ],
+      [
+       -9.0,
+       -163.29
+      ],
+      [
+       -14.0,
+       222.71
+      ],
+      [
+       -16.0,
+       225.71
+      ],
+      [
+       -16.0,
+       246.71
+      ],
+      [
+       -13.0,
+       250.71
       ]
      ],
      "speed": 1.4
@@ -9939,12 +10103,52 @@
        95.2
       ],
       [
+       128.0,
+       82.2
+      ],
+      [
+       30.0,
+       81.2
+      ],
+      [
        0,
        95.2
       ],
       [
+       -16.0,
+       228.2
+      ],
+      [
+       -16.0,
+       247.2
+      ],
+      [
+       -13.0,
+       251.2
+      ],
+      [
        0,
        291.2
+      ],
+      [
+       43.0,
+       256.2
+      ],
+      [
+       66.0,
+       250.2
+      ],
+      [
+       120.0,
+       193.2
+      ],
+      [
+       120.0,
+       180.2
+      ],
+      [
+       196.0,
+       133.2
       ]
      ],
      "speed": 1.3
@@ -9993,6 +10197,18 @@
        -291.2
       ],
       [
+       19.2,
+       -276.2
+      ],
+      [
+       18.2,
+       -179.2
+      ],
+      [
+       9.2,
+       -163.2
+      ],
+      [
        11.2,
        -123.2
       ],
@@ -10003,6 +10219,18 @@
       [
        11.2,
        218.4
+      ],
+      [
+       9.2,
+       -228.2
+      ],
+      [
+       19.2,
+       -239.2
+      ],
+      [
+       19.2,
+       -277.2
       ]
      ],
      "speed": 1.1
@@ -10032,6 +10260,18 @@
       [
        0,
        -123.2
+      ],
+      [
+       -8.8,
+       -164.2
+      ],
+      [
+       -89.8,
+       -249.2
+      ],
+      [
+       -89.8,
+       -252.2
       ]
      ],
      "speed": 1.1
@@ -10039,8 +10279,8 @@
     {
      "id": "hz_wander0",
      "name": "주민",
-     "x": -123.2,
-     "z": -182.84,
+     "x": -121.22,
+     "z": -183.11,
      "role": "commoner",
      "job": "resident",
      "zone": "orthodox",
@@ -10061,8 +10301,8 @@
     {
      "id": "hz_wander2",
      "name": "주민",
-     "x": -126.56,
-     "z": -189.84,
+     "x": -126.86,
+     "z": -191.31,
      "role": "commoner",
      "job": "resident",
      "zone": "orthodox",
@@ -10116,8 +10356,8 @@
     {
      "id": "hz_wander7",
      "name": "주민",
-     "x": -129.08,
-     "z": 155.96,
+     "x": -128.87,
+     "z": 152.47,
      "role": "commoner",
      "job": "resident",
      "zone": "border",
@@ -10149,8 +10389,8 @@
     {
      "id": "hz_wander10",
      "name": "주민",
-     "x": -132.16,
-     "z": 160.72,
+     "x": -133.94,
+     "z": 152.41,
      "role": "commoner",
      "job": "resident",
      "zone": "border",
@@ -10281,8 +10521,8 @@
     {
      "id": "hz_wander22",
      "name": "주민",
-     "x": -238.84,
-     "z": 240.8,
+     "x": -229.94,
+     "z": 239.49,
      "role": "commoner",
      "job": "resident",
      "zone": "alley",
@@ -10292,8 +10532,8 @@
     {
      "id": "hz_wander23",
      "name": "주민",
-     "x": -299.32,
-     "z": 260.68,
+     "x": -299.49,
+     "z": 258.19,
      "role": "commoner",
      "job": "resident",
      "zone": "alley",
@@ -10369,8 +10609,8 @@
     {
      "id": "hz_wander30",
      "name": "짐꾼",
-     "x": 335.16,
-     "z": 239.96,
+     "x": 332.92,
+     "z": 240.19,
      "role": "commoner",
      "job": "porter",
      "zone": "canal",
@@ -10402,8 +10642,8 @@
     {
      "id": "hz_wander33",
      "name": "주민",
-     "x": -51.52,
-     "z": 241.36,
+     "x": -42.05,
+     "z": 240.59,
      "role": "commoner",
      "job": "resident",
      "zone": "residential",
@@ -10457,8 +10697,8 @@
     {
      "id": "hz_wander38",
      "name": "주민",
-     "x": 174.16,
-     "z": 271.04,
+     "x": 170.91,
+     "z": 270.95,
      "role": "commoner",
      "job": "resident",
      "zone": "residential",
@@ -10534,8 +10774,8 @@
     {
      "id": "hz_wander45",
      "name": "주민",
-     "x": 306.88,
-     "z": -73.64,
+     "x": 306.47,
+     "z": -79.12,
      "role": "commoner",
      "job": "resident",
      "zone": "residential_east",
@@ -10632,6 +10872,14 @@
       [
        -10,
        10
+      ],
+      [
+       -32.0,
+       21.0
+      ],
+      [
+       -53.0,
+       21.0
       ],
       [
        -60,
@@ -13321,7 +13569,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "낙양 관아다. 개방 골목에 수배범이 숨어 있다더군. 잡아 오면 현상금을 주지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_clerk",
@@ -13332,7 +13580,7 @@
      "job": "clerk",
      "zone": "orthodox",
      "line": "고도라 호적이 천 년치요… 서류가 산더미요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_monk_keeper",
@@ -13343,7 +13591,7 @@
      "job": "shrine_keeper",
      "zone": "orthodox",
      "line": "아미타불. 백마사에 오신 것을 환영하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_ally_master",
@@ -13354,7 +13602,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "무림맹 낙양 지부요. 소림이 지척이라 강호인이 많이 드나드오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_bookseller",
@@ -13365,7 +13613,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "낙양은 천 년 고도요. 지리지를 보면 역사가 보이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_bureau_chief",
@@ -13376,7 +13624,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "표물 맡길 일 있으면 모란표국이오. 남문 역참으로 보낼 짐이 있는데…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_escort1",
@@ -13398,7 +13646,7 @@
      "job": "beggar",
      "zone": "orthodox",
      "line": "헤헤, 개방 낙양 분타요. 천하 소문은 거지 귀가 제일 빠르지요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_martial_master",
@@ -13409,7 +13657,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "소림 제자들도 가끔 들르오. 한 수 배우겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_pharmacist_n",
@@ -13420,7 +13668,7 @@
      "job": "pharmacist",
      "zone": "orthodox",
      "line": "모란 뿌리는 약재로도 쓰이오. 좋은 것만 골랐소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_bookseller2",
@@ -13431,7 +13679,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "무공 비급은 없소. 시집과 지리지는 많지요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_innkeeper",
@@ -13442,7 +13690,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "어서 오시오. 모란 필 때면 방이 동나오. 한데 내 옥패를 기루에 맡긴 뒤로…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_waiter",
@@ -13464,7 +13712,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "낙양 수석(水席)은 천하제일이오. 앉으시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_tea",
@@ -13475,7 +13723,7 @@
      "job": "tea_host",
      "zone": "border",
      "line": "모란차 한 잔 하시겠소? 향이 그윽하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_pharmacist",
@@ -13486,7 +13734,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "약초가 떨어졌소. 캐다 주면 값을 치르리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_smith",
@@ -13497,7 +13745,7 @@
      "job": "smith",
      "zone": "border",
      "line": "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_pawn",
@@ -13508,7 +13756,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_cloth",
@@ -13519,7 +13767,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "모란 무늬 비단이며 무명이며, 없는 천이 없소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_merchant_chief",
@@ -13530,7 +13778,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "남문 역참까지 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_grocer",
@@ -13541,7 +13789,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "잡화는 다 있소. 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_rice",
@@ -13552,7 +13800,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "올해 쌀값이 올랐소. 미리 사 두시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_beggar_host",
@@ -13563,7 +13811,7 @@
      "job": "beggar",
      "zone": "alley",
      "line": "거지들 객당이오. 소문 하나 사 가시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_informant",
@@ -13574,7 +13822,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "개방 거지가 우리 구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_gisaeng",
@@ -13585,7 +13833,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_gambling_host",
@@ -13596,7 +13844,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_blackmarket",
@@ -13607,7 +13855,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "없는 물건은 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_alley_innkeeper",
@@ -13618,7 +13866,7 @@
      "job": "innkeeper",
      "zone": "alley",
      "line": "밤손님 전용이오. 조용히 쉬다 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_alley_pharmacist",
@@ -13629,7 +13877,7 @@
      "job": "pharmacist",
      "zone": "alley",
      "line": "독도 약도 종이 한 장 차이요. 뭘 찾으시오?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_garden_keeper",
@@ -13640,7 +13888,7 @@
      "job": "resident",
      "zone": "garden",
      "line": "모란은 꽃 중의 왕이오. 함부로 꺾지 마시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_flower_merchant",
@@ -13651,7 +13899,7 @@
      "job": "merchant",
      "zone": "garden",
      "line": "모란 묘목이며 씨앗이며, 다 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_garden_tea",
@@ -13662,7 +13910,7 @@
      "job": "tea_host",
      "zone": "garden",
      "line": "모란원 보며 차 한 잔, 낙양의 풍류요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_garden_bookseller",
@@ -13673,7 +13921,7 @@
      "job": "merchant",
      "zone": "garden",
      "line": "모란 시집이 잘 팔리오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_garden_innkeeper",
@@ -13684,7 +13932,7 @@
      "job": "innkeeper",
      "zone": "garden",
      "line": "모란 구경 오셨소? 방이 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_station",
@@ -13695,7 +13943,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "역참이오. 말 빌리려면 성문 밖 표지로 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_stable",
@@ -13706,7 +13954,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "좋은 말이 많소. 여물도 팝니다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_south_innkeeper",
@@ -13717,7 +13965,7 @@
      "job": "innkeeper",
      "zone": "residential",
      "line": "길손들 주막이오. 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_resident_kim",
@@ -13728,7 +13976,7 @@
      "job": "resident",
      "zone": "residential",
      "line": "이웃집이랑 담장 때문에 다투는 중이오…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "ly_owner0",
@@ -13783,7 +14031,7 @@
      "job": "smith",
      "zone": "border",
      "line": "검 벼리는 건 맡기시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.57
     },
     {
      "id": "ly_owner5",
@@ -13794,7 +14042,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "천 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.57
     },
     {
      "id": "ly_owner6",
@@ -13920,12 +14168,60 @@
        -190.4
       ],
       [
+       129.0,
+       -136.0
+      ],
+      [
+       137.0,
+       -136.0
+      ],
+      [
+       132.0,
+       -110.0
+      ],
+      [
+       117.0,
+       -68.0
+      ],
+      [
+       85.0,
+       -29.0
+      ],
+      [
+       53.0,
+       87.0
+      ],
+      [
        0,
        179.2
       ],
       [
        8.4,
        179.2
+      ],
+      [
+       80.4,
+       29.0
+      ],
+      [
+       86.4,
+       -37.0
+      ],
+      [
+       117.4,
+       -69.0
+      ],
+      [
+       136.4,
+       -135.0
+      ],
+      [
+       135.4,
+       -136.0
+      ],
+      [
+       91.4,
+       -152.0
       ],
       [
        8.4,
@@ -13963,6 +14259,22 @@
       [
        72.8,
        229.6
+      ],
+      [
+       107.8,
+       175.4
+      ],
+      [
+       111.8,
+       126.4
+      ],
+      [
+       132.8,
+       96.4
+      ],
+      [
+       158.8,
+       -185.6
       ]
      ],
      "speed": 1.6
@@ -13986,8 +14298,20 @@
        -123.2
       ],
       [
+       -22.0,
+       -18.2
+      ],
+      [
+       -20.0,
+       158.8
+      ],
+      [
        0,
        201.6
+      ],
+      [
+       -60.8,
+       68.8
       ]
      ],
      "speed": 1.3
@@ -14030,6 +14354,14 @@
       [
        0,
        246.4
+      ],
+      [
+       -22.0,
+       14.8
+      ],
+      [
+       -21.0,
+       -77.2
       ],
       [
        0,
@@ -14165,8 +14497,60 @@
        246.4
       ],
       [
+       77.0,
+       146.0
+      ],
+      [
+       85.0,
+       -36.0
+      ],
+      [
+       118.0,
+       -70.0
+      ],
+      [
+       137.0,
+       -135.0
+      ],
+      [
+       137.0,
+       -136.0
+      ],
+      [
+       54.0,
+       -165.0
+      ],
+      [
        0,
        -190.4
+      ],
+      [
+       129.0,
+       -136.0
+      ],
+      [
+       137.0,
+       -136.0
+      ],
+      [
+       116.0,
+       -35.0
+      ],
+      [
+       111.0,
+       -29.0
+      ],
+      [
+       108.0,
+       20.0
+      ],
+      [
+       84.0,
+       51.0
+      ],
+      [
+       31.0,
+       137.0
       ]
      ],
      "speed": 1.4
@@ -14697,8 +15081,32 @@
        -30
       ],
       [
-       -10,
-       10
+       -22.0,
+       -21.0
+      ],
+      [
+       -22.0,
+       21.0
+      ],
+      [
+       -19.0,
+       22.0
+      ],
+      [
+       -10.0,
+       22.0
+      ],
+      [
+       -9.02,
+       21.46
+      ],
+      [
+       -10.0,
+       22.0
+      ],
+      [
+       -36.0,
+       21.0
       ],
       [
        -60,
@@ -14728,12 +15136,48 @@
        -30
       ],
       [
+       53.0,
+       -19.0
+      ],
+      [
+       53.0,
+       10.0
+      ],
+      [
        50,
        10
       ],
       [
-       0,
-       10
+       25.98,
+       17.0
+      ],
+      [
+       19.98,
+       22.0
+      ],
+      [
+       1.98,
+       22.0
+      ],
+      [
+       0.98,
+       21.46
+      ],
+      [
+       2.0,
+       22.0
+      ],
+      [
+       21.0,
+       22.0
+      ],
+      [
+       22.0,
+       19.0
+      ],
+      [
+       22.0,
+       -21.0
       ]
      ],
      "speed": 2.4
@@ -14761,6 +15205,18 @@
       [
        110,
        10
+      ],
+      [
+       108.0,
+       20.0
+      ],
+      [
+       106.0,
+       21.0
+      ],
+      [
+       84.0,
+       21.0
       ],
       [
        60,
@@ -17563,7 +18019,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "개봉 관아다. 홍등가에 수배범이 숨어 있다더군. 잡아 오면 현상금을 주지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_clerk",
@@ -17574,7 +18030,7 @@
      "job": "clerk",
      "zone": "orthodox",
      "line": "호적이며 세금이며, 서류가 산더미요…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_ally_master",
@@ -17585,7 +18041,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "무림맹 개봉 지부요. 관아 거리에서는 질서를 지키시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_bureau_chief",
@@ -17596,7 +18052,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "표물 맡길 일 있으면 철탑표국이오. 항주까지 표행이 잦소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_escort1",
@@ -17618,7 +18074,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "개봉은 옛 도읍이오. 지리지를 보면 역사가 보이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_ally_elder",
@@ -17629,7 +18085,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "시전 광장에서 왈패가 소란을 피운다오. 정파의 이름으로 제압해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_gisaeng",
@@ -17640,7 +18096,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_heukdo_boss",
@@ -17651,7 +18107,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "홍등가 일은 내가 다 아오. 소문 값은 비싸오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_pharmacist_n",
@@ -17662,7 +18118,7 @@
      "job": "pharmacist",
      "zone": "orthodox",
      "line": "약재는 신선한 것만 쓰오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_martial_master",
@@ -17673,7 +18129,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "수련생을 받고 있소. 한 수 배우겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_gambling_host",
@@ -17684,7 +18140,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_blackmarket",
@@ -17695,7 +18151,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "없는 물건은 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_innkeeper",
@@ -17706,7 +18162,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "어서 오시오. 시전은 번화하고 뒷골목은 조심하시오. 한데 내 옥패를 기루에 맡긴 뒤로…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_waiter",
@@ -17728,7 +18184,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "변하 물고기 요리는 개봉 제일이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_tea",
@@ -17739,7 +18195,7 @@
      "job": "tea_host",
      "zone": "border",
      "line": "차 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_pharmacist",
@@ -17750,7 +18206,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "약초가 떨어졌소. 캐다 주면 값을 치르리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_smith",
@@ -17761,7 +18217,7 @@
      "job": "smith",
      "zone": "border",
      "line": "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_pawn",
@@ -17772,7 +18228,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_cloth",
@@ -17783,7 +18239,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "비단이며 무명이며, 없는 천이 없소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_merchant_chief",
@@ -17794,7 +18250,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "남문 역참까지 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_grocer",
@@ -17805,7 +18261,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "잡화는 다 있소. 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_rice",
@@ -17816,7 +18272,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "올해 쌀값이 올랐소. 미리 사 두시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_gisaeng2",
@@ -17827,7 +18283,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "호호, 처음 오셨나요? 홍등가 밤은 길어요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_informant",
@@ -17838,7 +18294,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "개방 거지가 우리 구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_alley_innkeeper",
@@ -17849,7 +18305,7 @@
      "job": "innkeeper",
      "zone": "alley",
      "line": "밤손님 전용이오. 조용히 쉬다 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_alley_pharmacist",
@@ -17860,7 +18316,7 @@
      "job": "pharmacist",
      "zone": "alley",
      "line": "독도 약도 종이 한 장 차이요. 뭘 찾으시오?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_alley_pawn",
@@ -17871,7 +18327,7 @@
      "job": "merchant",
      "zone": "alley",
      "line": "출처는 묻지 않소. 맡기시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_gambling_host2",
@@ -17882,7 +18338,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "한 판만 더 하면 딸 수 있소. 앉으시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_warehouse",
@@ -17893,7 +18349,7 @@
      "job": "merchant",
      "zone": "residential_west",
      "line": "곡물이며 비단이며, 변하로 들어온 짐이 다 여기 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_warehouse_porter",
@@ -17904,7 +18360,7 @@
      "job": "porter",
      "zone": "residential_west",
      "line": "창고 짐 두 개만 시전까지 실어다 주면 값을 치르리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_west_innkeeper",
@@ -17915,7 +18371,7 @@
      "job": "innkeeper",
      "zone": "residential_west",
      "line": "뱃사람들 술집이오. 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_resident_kim",
@@ -17926,7 +18382,7 @@
      "job": "resident",
      "zone": "residential_west",
      "line": "이웃집이랑 담장 때문에 다투는 중이오…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_west_bookseller",
@@ -17937,7 +18393,7 @@
      "job": "merchant",
      "zone": "residential_west",
      "line": "아이들 글 가르치는 서당이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_station",
@@ -17948,7 +18404,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "역참이오. 말 빌리려면 성문 밖 표지로 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_stable",
@@ -17959,7 +18415,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "좋은 말이 많소. 여물도 팝니다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_south_innkeeper",
@@ -17970,7 +18426,7 @@
      "job": "innkeeper",
      "zone": "residential",
      "line": "길손들 주막이오. 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_resident_park",
@@ -17981,7 +18437,7 @@
      "job": "resident",
      "zone": "residential",
      "line": "서쪽 골목은 조용해서 살기 좋소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "kf_owner0",
@@ -18195,12 +18651,32 @@
        -190.4
       ],
       [
+       -20.0,
+       -13.4
+      ],
+      [
+       -18.0,
+       140.6
+      ],
+      [
        0,
        179.2
       ],
       [
        8.4,
        179.2
+      ],
+      [
+       19.4,
+       46.6
+      ],
+      [
+       18.4,
+       -123.4
+      ],
+      [
+       9.4,
+       -133.4
       ],
       [
        8.4,
@@ -18234,6 +18710,14 @@
       [
        72.8,
        229.6
+      ],
+      [
+       81.8,
+       -147.6
+      ],
+      [
+       92.8,
+       -173.6
       ]
      ],
      "speed": 1.6
@@ -18282,8 +18766,20 @@
        -123.2
       ],
       [
+       -20.0,
+       -16.2
+      ],
+      [
+       -18.0,
+       162.8
+      ],
+      [
        0,
        201.6
+      ],
+      [
+       -60.8,
+       68.8
       ]
      ],
      "speed": 1.3
@@ -18301,6 +18797,18 @@
       [
        0,
        246.4
+      ],
+      [
+       -19.0,
+       45.8
+      ],
+      [
+       -20.0,
+       -9.2
+      ],
+      [
+       -16.0,
+       -88.2
       ],
       [
        0,
@@ -18415,8 +18923,32 @@
        246.4
       ],
       [
+       -19.0,
+       46.6
+      ],
+      [
+       -20.0,
+       -10.4
+      ],
+      [
+       -12.0,
+       -129.4
+      ],
+      [
+       -9.0,
+       -133.4
+      ],
+      [
        0,
        -190.4
+      ],
+      [
+       -20.0,
+       -13.4
+      ],
+      [
+       -17.0,
+       209.6
       ]
      ],
      "speed": 1.4
@@ -18936,8 +19468,32 @@
        -30
       ],
       [
-       -10,
-       10
+       -20.0,
+       -18.0
+      ],
+      [
+       -20.0,
+       19.0
+      ],
+      [
+       -17.0,
+       20.0
+      ],
+      [
+       -10.0,
+       20.0
+      ],
+      [
+       -9.23,
+       19.47
+      ],
+      [
+       -10.0,
+       20.0
+      ],
+      [
+       -41.0,
+       19.0
       ],
       [
        -60,
@@ -18967,12 +19523,48 @@
        -30
       ],
       [
+       53.0,
+       -19.0
+      ],
+      [
+       53.0,
+       10.0
+      ],
+      [
        50,
        10
       ],
       [
-       0,
-       10
+       19.77,
+       19.0
+      ],
+      [
+       16.77,
+       20.0
+      ],
+      [
+       1.77,
+       20.0
+      ],
+      [
+       0.77,
+       19.47
+      ],
+      [
+       2.0,
+       20.0
+      ],
+      [
+       19.0,
+       20.0
+      ],
+      [
+       20.0,
+       17.0
+      ],
+      [
+       20.0,
+       -19.0
       ]
      ],
      "speed": 2.4
@@ -23850,7 +24442,7 @@
      "zone": "village",
      "line": "어서 오시오. 등봉촌에서 소림으로 가는 길이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_waiter",
@@ -23863,7 +24455,7 @@
      "zone": "village",
      "line": "무엇을 드시겠습니까?",
      "color": 10123850,
-     "wanderRadius": 1.5
+     "wanderRadius": 1.43
     },
     {
      "id": "shaolin_pharmacist",
@@ -23876,7 +24468,7 @@
      "zone": "village",
      "line": "약재가 늘 부족하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_bookseller",
@@ -23889,7 +24481,7 @@
      "zone": "village",
      "line": "무학 서적과 소설이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_clothier",
@@ -23902,7 +24494,7 @@
      "zone": "village",
      "line": "도포도 맞춰 가오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_grocer",
@@ -23915,7 +24507,7 @@
      "zone": "village",
      "line": "건량이며 금창약이며 다 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_smith",
@@ -23928,7 +24520,7 @@
      "zone": "village",
      "line": "소림 병기도 내가 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_restaurant",
@@ -23941,7 +24533,7 @@
      "zone": "village",
      "line": "하산한 제자들이 즐겨 찾소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_tea",
@@ -23954,7 +24546,7 @@
      "zone": "village",
      "line": "따뜻한 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_station",
@@ -23967,7 +24559,7 @@
      "zone": "village",
      "line": "말은 역참 표지에서 빌리시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_beggar",
@@ -24084,7 +24676,7 @@
      "zone": "village",
      "line": "글을 읽고 덕을 닦는 곳이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_school_student",
@@ -24110,7 +24702,7 @@
      "zone": "village",
      "line": "동네 산신께 빌고 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_rest_guest",
@@ -24284,7 +24876,7 @@
      "zone": "path",
      "line": "숭산정에서 쉬어 가시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_sweeper",
@@ -24372,7 +24964,7 @@
      "zone": "outer",
      "line": "손님은 운수객당에서 쉬시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_cook",
@@ -24385,7 +24977,7 @@
      "zone": "outer",
      "line": "소찬을 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_sect_pharmacist",
@@ -24398,7 +24990,7 @@
      "zone": "outer",
      "line": "다친 무승을 돌보오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_sect_smith",
@@ -24411,7 +25003,7 @@
      "zone": "outer",
      "line": "곤봉과 선장을 다루오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_npc1",
@@ -24443,7 +25035,7 @@
      "id": "shaolin_patrol1",
      "name": "순찰 무승",
      "x": -40,
-     "z": 44,
+     "z": 38,
      "y": 0,
      "role": "martial",
      "job": "patrol",
@@ -24453,11 +25045,11 @@
      "route": [
       [
        -40,
-       44
+       38
       ],
       [
        40,
-       44
+       38
       ],
       [
        40,
@@ -24481,7 +25073,7 @@
      "zone": "outer",
      "line": "때가 되면 범종을 치오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_drum_monk",
@@ -24494,7 +25086,7 @@
      "zone": "outer",
      "line": "법고 소리가 산을 울리오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_kitchen_diner",
@@ -24533,7 +25125,7 @@
      "zone": "outer",
      "line": "오관을 챙겨 먹으시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_dining_six",
@@ -24559,7 +25151,7 @@
      "zone": "outer",
      "line": "차 향으로 마음을 가라앉히오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_tea_drinker",
@@ -24585,7 +25177,7 @@
      "zone": "outer",
      "line": "의뢰는 게시판에 붙였소. 살펴보시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_train_master",
@@ -24598,7 +25190,7 @@
      "zone": "outer",
      "line": "몸을 낮추고 발을 맞춰라.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_train_disciple",
@@ -24624,7 +25216,7 @@
      "zone": "outer",
      "line": "나한권은 기초에서 나오오.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_nahan_disciple",
@@ -24650,7 +25242,7 @@
      "zone": "outer",
      "line": "염불 한 구절이 천 번 염불만 못하오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_chant_monk",
@@ -24676,7 +25268,7 @@
      "zone": "outer",
      "line": "면벽하거든 숨소리도 내지 마라.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_zen_monk",
@@ -24702,7 +25294,7 @@
      "zone": "outer",
      "line": "법문은 마음이 고요할 때 들으시오.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_sermon_monk",
@@ -24728,7 +25320,7 @@
      "zone": "outer",
      "line": "새벽 예불을 마쳤소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_east_dorm_monk",
@@ -24741,7 +25333,7 @@
      "zone": "outer",
      "line": "아직 자리 정리 중이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_novice",
@@ -24754,7 +25346,7 @@
      "zone": "outer",
      "line": "물을 길어 왔습니다.",
      "color": 10123850,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_herb_monk",
@@ -24767,7 +25359,7 @@
      "zone": "outer",
      "line": "약초를 볕에 말리고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.2
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_pagoda_keeper",
@@ -24780,7 +25372,7 @@
      "zone": "outer",
      "line": "역대 주지 스님들의 탑이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_pagoda_storekeeper",
@@ -24793,7 +25385,7 @@
      "zone": "outer",
      "line": "탑림 보수 자재가 모여 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "shaolin_pagoda_porter",
@@ -24845,7 +25437,7 @@
      "zone": "outer",
      "line": "천왕전을 지키는 수문승이오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_king_monk",
@@ -24910,7 +25502,7 @@
      "zone": "core",
      "line": "대웅보전에서 불법을 논하오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_librarian",
@@ -24923,7 +25515,7 @@
      "zone": "core",
      "line": "비급은 지위가 서야 보오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_discipline",
@@ -24949,7 +25541,7 @@
      "zone": "core",
      "line": "기초를 다지거라.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_abbot",
@@ -25014,7 +25606,7 @@
      "zone": "core",
      "line": "역대 조사님께 향을 올리오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_sermon_core",
@@ -25027,7 +25619,7 @@
      "zone": "core",
      "line": "선법은 앉아서 얻는 것이오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_dharma_meditator",
@@ -25053,7 +25645,7 @@
      "zone": "core",
      "line": "장로들은 오후에 좌선하오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_zen_dorm_monk",
@@ -25066,7 +25658,7 @@
      "zone": "core",
      "line": "선정에 들기 전 몸을 풀고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_monk_dorm1",
@@ -25079,7 +25671,7 @@
      "zone": "core",
      "line": "오전 예불을 마치고 돌아왔소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_monk_dorm2",
@@ -25118,7 +25710,7 @@
      "zone": "core",
      "line": "방장 후원의 대나무를 돌보오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "shaolin_core_walker",
@@ -28370,7 +28962,7 @@
      "zone": "village",
      "line": "어서 오시오. 균현촌에서 무당으로 가는 길이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_waiter",
@@ -28396,7 +28988,7 @@
      "zone": "village",
      "line": "약재가 늘 부족하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_bookseller",
@@ -28409,7 +29001,7 @@
      "zone": "village",
      "line": "무학 서적과 소설이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_clothier",
@@ -28422,7 +29014,7 @@
      "zone": "village",
      "line": "도포도 맞춰 가오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_grocer",
@@ -28435,7 +29027,7 @@
      "zone": "village",
      "line": "건량이며 금창약이며 다 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_smith",
@@ -28448,7 +29040,7 @@
      "zone": "village",
      "line": "무당 병기도 내가 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_restaurant",
@@ -28461,7 +29053,7 @@
      "zone": "village",
      "line": "하산한 제자들이 즐겨 찾소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_tea",
@@ -28474,7 +29066,7 @@
      "zone": "village",
      "line": "따뜻한 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_station",
@@ -28487,7 +29079,7 @@
      "zone": "village",
      "line": "말은 역참 표지에서 빌리시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_beggar",
@@ -28604,7 +29196,7 @@
      "zone": "village",
      "line": "표물을 지키는 것이 우리 일이오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_shrine_keeper",
@@ -28617,7 +29209,7 @@
      "zone": "village",
      "line": "현천도존께 평안을 빌고 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_guest_keeper",
@@ -28630,7 +29222,7 @@
      "zone": "village",
      "line": "객사에서 하룻밤 쉬어 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_tavern2_host",
@@ -28643,7 +29235,7 @@
      "zone": "village",
      "line": "산채 안주가 넉넉하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_book2_keeper",
@@ -28656,7 +29248,7 @@
      "zone": "village",
      "line": "도경과 양생서가 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_inn_guest",
@@ -28778,7 +29370,7 @@
      "zone": "outer",
      "line": "맑은 채식을 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_sect_smith",
@@ -28791,7 +29383,7 @@
      "zone": "outer",
      "line": "태극검을 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_cook_guest",
@@ -28817,7 +29409,7 @@
      "zone": "outer",
      "line": "영단을 정제하고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_taegeuk_master",
@@ -28830,7 +29422,7 @@
      "zone": "outer",
      "line": "태극의 이치로 검을 다스려라.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_taegeuk_student",
@@ -28856,7 +29448,7 @@
      "zone": "outer",
      "line": "도덕경과 태극심법이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_forge_helper",
@@ -28882,7 +29474,7 @@
      "zone": "outer",
      "line": "대나무 숲에서 차를 즐기시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_junglim_guest",
@@ -28908,7 +29500,7 @@
      "zone": "outer",
      "line": "도란 다투지 않음에 있소.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_dorm_dosa",
@@ -28921,7 +29513,7 @@
      "zone": "outer",
      "line": "새벽 정좌를 준비하고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_jeong_keeper",
@@ -28934,7 +29526,7 @@
      "zone": "outer",
      "line": "현천정에서 도를 생각하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_npc1",
@@ -29017,7 +29609,7 @@
      "zone": "outer",
      "line": "오룡객당에서 쉬시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_sect_pharmacist",
@@ -29030,7 +29622,7 @@
      "zone": "outer",
      "line": "선단을 짓소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_taecheong_dosa",
@@ -29043,7 +29635,7 @@
      "zone": "outer",
      "line": "태청의 도를 닦는 자리에 오셨소.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_oryong_keeper",
@@ -29056,7 +29648,7 @@
      "zone": "outer",
      "line": "오룡붕의 도서를 보관하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_yeongbu_keeper",
@@ -29069,7 +29661,7 @@
      "zone": "outer",
      "line": "부적과 양식이 모여 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_dosa_dorm",
@@ -29082,7 +29674,7 @@
      "zone": "outer",
      "line": "동료 도사들이 좌정 중이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_herb_dosa",
@@ -29108,7 +29700,7 @@
      "zone": "outer",
      "line": "오룡봉에서 수련하는 중이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_oryong_master",
@@ -29121,7 +29713,7 @@
      "zone": "outer",
      "line": "서봉의 도를 가르치오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_tw_walker",
@@ -29170,7 +29762,7 @@
      "zone": "core",
      "line": "자소궁에서는 무당의 큰일을 논하오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_librarian",
@@ -29183,7 +29775,7 @@
      "zone": "core",
      "line": "태극 심법 비급이 보관돼 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_elder",
@@ -29196,7 +29788,7 @@
      "zone": "core",
      "line": "유능제강의 이치를 잊지 마라.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_sect_master",
@@ -29222,7 +29814,7 @@
      "zone": "core",
      "line": "진무대제께 향을 올리오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_hyuncheon_elder",
@@ -29235,7 +29827,7 @@
      "zone": "core",
      "line": "현천당에서 도학을 논하오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_taehwa_copy",
@@ -29274,7 +29866,7 @@
      "zone": "core",
      "line": "태청환을 빚고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_jinmu_store",
@@ -29287,7 +29879,7 @@
      "zone": "core",
      "line": "자소궁의 창고를 지키오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_jaso_dorm",
@@ -29300,7 +29892,7 @@
      "zone": "core",
      "line": "자소궁의 아침이 밝았소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "wudang_core_tea",
@@ -29313,7 +29905,7 @@
      "zone": "core",
      "line": "도정다 한 잔 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "wudang_inner_guard",
@@ -32592,7 +33184,7 @@
      "zone": "village",
      "line": "어서 오시오. 아미촌에서 아미산으로 가는 길이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_waiter",
@@ -32618,7 +33210,7 @@
      "zone": "village",
      "line": "약재가 늘 부족하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_bookseller",
@@ -32631,7 +33223,7 @@
      "zone": "village",
      "line": "무학 서적과 불경이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_clothier",
@@ -32644,7 +33236,7 @@
      "zone": "village",
      "line": "도포도 맞춰 가오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_grocer",
@@ -32657,7 +33249,7 @@
      "zone": "village",
      "line": "건량이며 금창약이며 다 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_smith",
@@ -32670,7 +33262,7 @@
      "zone": "village",
      "line": "아미 병기도 내가 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_restaurant",
@@ -32683,7 +33275,7 @@
      "zone": "village",
      "line": "하산한 제자들이 즐겨 찾소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_tea",
@@ -32696,7 +33288,7 @@
      "zone": "village",
      "line": "따뜻한 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_station",
@@ -32709,7 +33301,7 @@
      "zone": "village",
      "line": "말은 역참 표지에서 빌리시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_beggar",
@@ -32826,7 +33418,7 @@
      "zone": "village",
      "line": "표물을 지키는 것이 우리 일이오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_shrine_keeper",
@@ -32839,7 +33431,7 @@
      "zone": "village",
      "line": "아미산신께 안산을 빌고 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_guest_keeper",
@@ -32852,7 +33444,7 @@
      "zone": "village",
      "line": "객사에서 하룻밤 쉬어 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_tavern2_host",
@@ -32865,7 +33457,7 @@
      "zone": "village",
      "line": "연뿌리 요리가 별미요.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_inn_guest",
@@ -33013,7 +33605,7 @@
      "zone": "path",
      "line": "산길에 지친 몸을 차로 달래시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_path_jeong_keeper",
@@ -33026,7 +33618,7 @@
      "zone": "path",
      "line": "운무정에서 쉬어 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_guard1",
@@ -33065,7 +33657,7 @@
      "zone": "outer",
      "line": "연못가에서 쉬시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_cook",
@@ -33078,7 +33670,7 @@
      "zone": "outer",
      "line": "맑은 차와 소찬이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_sect_pharmacist",
@@ -33091,7 +33683,7 @@
      "zone": "outer",
      "line": "아미의 선단이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_sect_smith",
@@ -33104,7 +33696,7 @@
      "zone": "outer",
      "line": "아미의 세검을 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_ajeong_keeper",
@@ -33117,7 +33709,7 @@
      "zone": "outer",
      "line": "연못가 정자에서 향을 사르오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_bokho_res",
@@ -33130,7 +33722,7 @@
      "zone": "outer",
      "line": "연못의 물을 돌보고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_dryhouse_keeper",
@@ -33143,7 +33735,7 @@
      "zone": "outer",
      "line": "약초를 볕에 말리는 중이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_outer_dorm",
@@ -33156,7 +33748,7 @@
      "zone": "outer",
      "line": "오전 예불을 마치고 돌아왔소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_zen_master",
@@ -33169,7 +33761,7 @@
      "zone": "outer",
      "line": "좌선으로 마음을 맑히시오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_sutra_keeper",
@@ -33182,7 +33774,7 @@
      "zone": "outer",
      "line": "불경과 검보가 함께 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_yeonhwa_owner",
@@ -33195,7 +33787,7 @@
      "zone": "outer",
      "line": "연꽃 보며 차 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_cheongryeon_keeper",
@@ -33208,7 +33800,7 @@
      "zone": "outer",
      "line": "청련 향이 연못에 퍼지오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_sosan_guest",
@@ -33343,7 +33935,7 @@
      "zone": "core",
      "line": "보현전에서 예를 갖추시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_librarian",
@@ -33356,7 +33948,7 @@
      "zone": "core",
      "line": "귀한 비급이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_discipline",
@@ -33369,7 +33961,7 @@
      "zone": "core",
      "line": "규율을 지키시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_elder",
@@ -33382,7 +33974,7 @@
      "zone": "core",
      "line": "마음이 맑아야 검도 맑다.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_sect_master",
@@ -33421,7 +34013,7 @@
      "zone": "core",
      "line": "금정의 향과 공양물이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_dharma_master",
@@ -33447,7 +34039,7 @@
      "zone": "core",
      "line": "선정에 들기 전 호흡을 세라.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_disciple_amja",
@@ -33460,7 +34052,7 @@
      "zone": "core",
      "line": "새벽 예불을 마쳤소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_nun_elder",
@@ -33473,7 +34065,7 @@
      "zone": "core",
      "line": "바늘과 실로 마음을 꿰매오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_core_pharm",
@@ -33486,7 +34078,7 @@
      "zone": "core",
      "line": "금정의 영약을 짓소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_teahouse_owner",
@@ -33499,7 +34091,7 @@
      "zone": "core",
      "line": "구름 위에서 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "emei_law_master",
@@ -33512,7 +34104,7 @@
      "zone": "core",
      "line": "규율은 자비의 울타리요.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_guest_amja",
@@ -33525,7 +34117,7 @@
      "zone": "core",
      "line": "객암은 조용히 쉬기 좋소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_jeong_keeper",
@@ -33538,7 +34130,7 @@
      "zone": "core",
      "line": "금정의 정기로 향을 올리오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_jabi_keeper",
@@ -33551,7 +34143,7 @@
      "zone": "village",
      "line": "자비당은 산 아래 나그네를 돕는 곳이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "emei_inner_guard",
@@ -36815,7 +37407,7 @@
      "zone": "village",
      "line": "어서 오시오. 곤륜촌에서 곤륜으로 가는 길이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_waiter",
@@ -36841,7 +37433,7 @@
      "zone": "village",
      "line": "약재가 늘 부족하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_bookseller",
@@ -36854,7 +37446,7 @@
      "zone": "village",
      "line": "무학 서적과 서역 풍물지가 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_clothier",
@@ -36867,7 +37459,7 @@
      "zone": "village",
      "line": "두꺼운 모피 도포가 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_grocer",
@@ -36880,7 +37472,7 @@
      "zone": "village",
      "line": "건량이며 금창약이며 다 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_smith",
@@ -36893,7 +37485,7 @@
      "zone": "village",
      "line": "곤륜 병기도 내가 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_restaurant",
@@ -36906,7 +37498,7 @@
      "zone": "village",
      "line": "하산한 제자들이 즐겨 찾소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_tea",
@@ -36919,7 +37511,7 @@
      "zone": "village",
      "line": "따뜻한 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_station",
@@ -36932,7 +37524,7 @@
      "zone": "village",
      "line": "말은 역참 표지에서 빌리시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_beggar",
@@ -37049,7 +37641,7 @@
      "zone": "village",
      "line": "서역 길의 표물은 우리가 지키오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_shrine_keeper",
@@ -37062,7 +37654,7 @@
      "zone": "village",
      "line": "산신께 설산 무사를 빌고 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_guest_keeper",
@@ -37075,7 +37667,7 @@
      "zone": "village",
      "line": "객사에 불을 피워 두었소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_rest2_host",
@@ -37088,7 +37680,7 @@
      "zone": "village",
      "line": "뜨끈한 술 한 잔 어떻소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_inn_guest",
@@ -37236,7 +37828,7 @@
      "zone": "path",
      "line": "성문을 오르기 전에 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_path_jeong_keeper",
@@ -37249,7 +37841,7 @@
      "zone": "path",
      "line": "빙성 가는 길의 무사를 비는 곳이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_guard1",
@@ -37288,7 +37880,7 @@
      "zone": "outer",
      "line": "눈바람을 피하시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_cook",
@@ -37301,7 +37893,7 @@
      "zone": "outer",
      "line": "뜨거운 국이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_sect_pharmacist",
@@ -37314,7 +37906,7 @@
      "zone": "outer",
      "line": "동상약이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_sect_smith",
@@ -37327,7 +37919,7 @@
      "zone": "outer",
      "line": "한철검을 다루오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_gungryang_keeper",
@@ -37340,7 +37932,7 @@
      "zone": "outer",
      "line": "빙성의 군량을 지키오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_bingsim_keeper",
@@ -37353,7 +37945,7 @@
      "zone": "outer",
      "line": "서역의 지리와 검보가 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_okgak_res",
@@ -37366,7 +37958,7 @@
      "zone": "outer",
      "line": "성벽 너머 바람이 매섭소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_drill_master",
@@ -37379,7 +37971,7 @@
      "zone": "outer",
      "line": "눈바람 속에서 검을 세워라.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_hearth_res",
@@ -37392,7 +37984,7 @@
      "zone": "outer",
      "line": "화덕 곁이 가장 따뜻하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_tavern2_owner",
@@ -37405,7 +37997,7 @@
      "zone": "outer",
      "line": "얼큰한 설주가 몸을 풀어 주오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_gate_guest",
@@ -37418,7 +38010,7 @@
      "zone": "outer",
      "line": "성문 안의 객관이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_bingsung_keeper",
@@ -37431,7 +38023,7 @@
      "zone": "outer",
      "line": "빙성의 안녕을 기원하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_rest_guest",
@@ -37566,7 +38158,7 @@
      "zone": "core",
      "line": "서쪽 바람을 경계하시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_librarian",
@@ -37579,7 +38171,7 @@
      "zone": "core",
      "line": "빙심 비급이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_discipline",
@@ -37592,7 +38184,7 @@
      "zone": "core",
      "line": "군령을 어기지 마시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_elder",
@@ -37605,7 +38197,7 @@
      "zone": "core",
      "line": "차가움을 견뎌라.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_sect_master",
@@ -37644,7 +38236,7 @@
      "zone": "core",
      "line": "천지당 창고를 지키오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_hanok_res",
@@ -37657,7 +38249,7 @@
      "zone": "core",
      "line": "한기가 스며들지 않게 불을 지폈소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_okgyeong_dosa",
@@ -37670,7 +38262,7 @@
      "zone": "core",
      "line": "옥경의 도를 닦고 있소.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_dorm_res",
@@ -37683,7 +38275,7 @@
      "zone": "core",
      "line": "동상 걸린 손을 녹이고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_core_pharm",
@@ -37696,7 +38288,7 @@
      "zone": "core",
      "line": "빙설 영약을 달이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kunlun_core_guest",
@@ -37709,7 +38301,7 @@
      "zone": "core",
      "line": "내성의 객사는 조용하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_jeong_keeper",
@@ -37722,7 +38314,7 @@
      "zone": "core",
      "line": "북풍에 향을 사르오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_seolsan_keeper",
@@ -37735,7 +38327,7 @@
      "zone": "village",
      "line": "설산당은 산 아래 나그네의 쉼터요.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kunlun_inner_guard",
@@ -40832,7 +41424,7 @@
      "zone": "village",
      "line": "어서 오시오. 공동촌에서 공동으로 가는 길이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_waiter",
@@ -40858,7 +41450,7 @@
      "zone": "village",
      "line": "약재가 늘 부족하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_bookseller",
@@ -40871,7 +41463,7 @@
      "zone": "village",
      "line": "무학 서적과 도서가 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_clothier",
@@ -40884,7 +41476,7 @@
      "zone": "village",
      "line": "삼베옷도 맞춰 가오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_grocer",
@@ -40897,7 +41489,7 @@
      "zone": "village",
      "line": "건량이며 금창약이며 다 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_smith",
@@ -40910,7 +41502,7 @@
      "zone": "village",
      "line": "공동 병기도 내가 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_restaurant",
@@ -40923,7 +41515,7 @@
      "zone": "village",
      "line": "하산한 제자들이 즐겨 찾소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_tea",
@@ -40936,7 +41528,7 @@
      "zone": "village",
      "line": "따뜻한 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_station",
@@ -40949,7 +41541,7 @@
      "zone": "village",
      "line": "말은 역참 표지에서 빌리시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_beggar",
@@ -41066,7 +41658,7 @@
      "zone": "village",
      "line": "서북 길의 표물은 우리가 지키오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_shrine_keeper",
@@ -41079,7 +41671,7 @@
      "zone": "village",
      "line": "산신께 권법의 정진을 빌고 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_school_teacher",
@@ -41092,7 +41684,7 @@
      "zone": "village",
      "line": "글을 읽고 도를 닦는 곳이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_inn_guest",
@@ -41232,7 +41824,7 @@
      "zone": "path",
      "line": "산채에 오르기 전에 무사를 비시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_path_tea_owner",
@@ -41245,7 +41837,7 @@
      "zone": "path",
      "line": "협객들의 쉼터요. 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_host",
@@ -41258,7 +41850,7 @@
      "zone": "outer",
      "line": "공동객관에서 쉬시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_cook",
@@ -41271,7 +41863,7 @@
      "zone": "outer",
      "line": "밥 많이 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_sect_pharmacist",
@@ -41284,7 +41876,7 @@
      "zone": "outer",
      "line": "타박상엔 최고요.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_sect_smith",
@@ -41297,7 +41889,7 @@
      "zone": "outer",
      "line": "무거운 병기가 제맛이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_herb_keeper",
@@ -41310,7 +41902,7 @@
      "zone": "outer",
      "line": "공동산의 약초를 말리고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_dorm_res",
@@ -41323,7 +41915,7 @@
      "zone": "outer",
      "line": "동문과 합권을 준비하고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_drill_master",
@@ -41336,7 +41928,7 @@
      "zone": "outer",
      "line": "칠상권은 산의 기운으로 친다.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_inn_keeper",
@@ -41349,7 +41941,7 @@
      "zone": "outer",
      "line": "산채의 객사는 검소하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_assembly_clerk",
@@ -41362,7 +41954,7 @@
      "zone": "outer",
      "line": "산채의 대소사를 여기서 의논하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_store_keeper",
@@ -41375,7 +41967,7 @@
      "zone": "outer",
      "line": "산채의 양식과 무기가 모여 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_rest_guest",
@@ -41502,7 +42094,7 @@
      "zone": "core",
      "line": "복마전에서 큰일을 논하오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_librarian",
@@ -41515,7 +42107,7 @@
      "zone": "core",
      "line": "칠상권 비급이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_discipline",
@@ -41528,7 +42120,7 @@
      "zone": "core",
      "line": "규율을 어기지 마시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_elder",
@@ -41541,7 +42133,7 @@
      "zone": "core",
      "line": "주먹에 기운을 실어라.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_sect_master",
@@ -41593,7 +42185,7 @@
      "zone": "core",
      "line": "권법은 매일 쌓아야 하오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_core_arena",
@@ -41606,7 +42198,7 @@
      "zone": "core",
      "line": "칠상권 합을 겨루는 곳이오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_core_dorm",
@@ -41619,7 +42211,7 @@
      "zone": "core",
      "line": "복마전의 아침이오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_core_dorm2",
@@ -41632,7 +42224,7 @@
      "zone": "core",
      "line": "새벽 권수련을 준비하고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_core_pharm",
@@ -41645,7 +42237,7 @@
      "zone": "core",
      "line": "타박상 약을 짓고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_fuma_store",
@@ -41658,7 +42250,7 @@
      "zone": "core",
      "line": "능선의 양식을 지키오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "kongtong_chimru_res",
@@ -41671,7 +42263,7 @@
      "zone": "core",
      "line": "내일의 합권을 위해 쉬고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "kongtong_inner_guard",
@@ -44791,7 +45383,7 @@
      "zone": "village",
      "line": "어서 오시오. 청성촌에서 청성산으로 가는 길이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_waiter",
@@ -44817,7 +45409,7 @@
      "zone": "village",
      "line": "약재가 늘 부족하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_bookseller",
@@ -44830,7 +45422,7 @@
      "zone": "village",
      "line": "무학 서적과 도서가 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_clothier",
@@ -44843,7 +45435,7 @@
      "zone": "village",
      "line": "도포도 맞춰 가오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_grocer",
@@ -44856,7 +45448,7 @@
      "zone": "village",
      "line": "건량이며 금창약이며 다 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_smith",
@@ -44869,7 +45461,7 @@
      "zone": "village",
      "line": "청성 병기도 내가 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_restaurant",
@@ -44882,7 +45474,7 @@
      "zone": "village",
      "line": "하산한 제자들이 즐겨 찾소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_tea",
@@ -44895,7 +45487,7 @@
      "zone": "village",
      "line": "따뜻한 차 한 잔 하시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_station",
@@ -44908,7 +45500,7 @@
      "zone": "village",
      "line": "말은 역참 표지에서 빌리시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_beggar",
@@ -45025,7 +45617,7 @@
      "zone": "village",
      "line": "표물을 지키는 것이 우리 일이오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_shrine_keeper",
@@ -45038,7 +45630,7 @@
      "zone": "village",
      "line": "상청도존께 안산을 빌고 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_guest_keeper",
@@ -45051,7 +45643,7 @@
      "zone": "village",
      "line": "객사에서 하룻밤 쉬어 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_rest2_host",
@@ -45064,7 +45656,7 @@
      "zone": "village",
      "line": "대나무 숲주가 별미요.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_inn_guest",
@@ -45212,7 +45804,7 @@
      "zone": "path",
      "line": "대나무 숲에서 차 한 잔 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_path_jeong_keeper",
@@ -45225,7 +45817,7 @@
      "zone": "path",
      "line": "송림문 앞에서 마음을 가라앉히시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_guard1",
@@ -45264,7 +45856,7 @@
      "zone": "outer",
      "line": "소나무 그늘에서 쉬시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_cook",
@@ -45277,7 +45869,7 @@
      "zone": "outer",
      "line": "산나물이 신선하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_sect_pharmacist",
@@ -45290,7 +45882,7 @@
      "zone": "outer",
      "line": "약초가 풍부하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_sect_smith",
@@ -45303,7 +45895,7 @@
      "zone": "outer",
      "line": "청성검을 다루오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_songpung_master",
@@ -45316,7 +45908,7 @@
      "zone": "outer",
      "line": "송풍의 검은 바람처럼 가볍소.",
      "color": 14209732,
-     "wanderRadius": 1.2
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_outer_dorm",
@@ -45329,7 +45921,7 @@
      "zone": "outer",
      "line": "대나무 숲에서 아침을 맞았소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_mugwan_master",
@@ -45342,7 +45934,7 @@
      "zone": "outer",
      "line": "검은 소나무처럼 곧아야 하오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_inn_keeper",
@@ -45355,7 +45947,7 @@
      "zone": "outer",
      "line": "숲속 객사는 고요하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_cheongpung_keeper",
@@ -45368,7 +45960,7 @@
      "zone": "outer",
      "line": "청풍정에서 도를 닦으시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_dajeong_owner",
@@ -45381,7 +45973,7 @@
      "zone": "outer",
      "line": "송림차 향이 좋소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_rest_guest",
@@ -45503,7 +46095,7 @@
      "zone": "core",
      "line": "상청궁은 고요해야 하오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_librarian",
@@ -45516,7 +46108,7 @@
      "zone": "core",
      "line": "도교 경전과 비급이 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_discipline",
@@ -45529,7 +46121,7 @@
      "zone": "core",
      "line": "규율을 지키시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_elder",
@@ -45542,7 +46134,7 @@
      "zone": "core",
      "line": "소나무처럼 흔들리지 마라.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_sect_master",
@@ -45581,7 +46173,7 @@
      "zone": "core",
      "line": "청정한 마음이 검을 맑게 하오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_core_elder",
@@ -45594,7 +46186,7 @@
      "zone": "core",
      "line": "송백의 절개를 지키시오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_bamboo_res",
@@ -45607,7 +46199,7 @@
      "zone": "core",
      "line": "대나무 숲의 절을 익히고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_core_pharm",
@@ -45620,7 +46212,7 @@
      "zone": "core",
      "line": "청성의 영단을 빚고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_zen_res",
@@ -45633,7 +46225,7 @@
      "zone": "core",
      "line": "좌선으로 마음을 비우고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_core_dorm",
@@ -45646,7 +46238,7 @@
      "zone": "core",
      "line": "상청궁의 아침이 밝았소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_core_jeong",
@@ -45659,7 +46251,7 @@
      "zone": "core",
      "line": "상청도존께 향을 올리오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_songun_keeper",
@@ -45672,7 +46264,7 @@
      "zone": "village",
      "line": "송운거처는 산 아래 나그네의 객사요.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_core_tea",
@@ -45685,7 +46277,7 @@
      "zone": "core",
      "line": "청성차 한 잔 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "qingcheng_core_disc",
@@ -45698,7 +46290,7 @@
      "zone": "core",
      "line": "새벽 수련을 준비하고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "qingcheng_inner_guard",
@@ -48987,7 +49579,7 @@
      "zone": "village",
      "line": "어서 오시오. 점창촌에서 점창으로 가는 길이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_waiter",
@@ -49013,7 +49605,7 @@
      "zone": "village",
      "line": "약재가 늘 부족하오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_bookseller",
@@ -49026,7 +49618,7 @@
      "zone": "village",
      "line": "남조의 서적과 지도가 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_clothier",
@@ -49039,7 +49631,7 @@
      "zone": "village",
      "line": "남방 염색 도포가 좋소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_grocer",
@@ -49052,7 +49644,7 @@
      "zone": "village",
      "line": "건량이며 금창약이며 다 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_smith",
@@ -49065,7 +49657,7 @@
      "zone": "village",
      "line": "점창 병기도 내가 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_restaurant",
@@ -49078,7 +49670,7 @@
      "zone": "village",
      "line": "하산한 제자들이 즐겨 찾소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_tea",
@@ -49091,7 +49683,7 @@
      "zone": "village",
      "line": "보이차 한 잔 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_station",
@@ -49104,7 +49696,7 @@
      "zone": "village",
      "line": "말은 역참 표지에서 빌리시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_beggar",
@@ -49221,7 +49813,7 @@
      "zone": "village",
      "line": "남방 표물은 우리가 지키오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_shrine_keeper",
@@ -49234,7 +49826,7 @@
      "zone": "village",
      "line": "이해산신께 안산을 빌고 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_guest_keeper",
@@ -49247,7 +49839,7 @@
      "zone": "village",
      "line": "객사에서 하룻밤 쉬어 가시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_rest2_host",
@@ -49260,7 +49852,7 @@
      "zone": "village",
      "line": "남방 낙엽주가 별미요.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_inn_guest",
@@ -49408,7 +50000,7 @@
      "zone": "path",
      "line": "이해를 보며 차 한 잔 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_path_jeong_keeper",
@@ -49421,7 +50013,7 @@
      "zone": "path",
      "line": "점창산신께 검의 정진을 비시오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_guard1",
@@ -49460,7 +50052,7 @@
      "zone": "outer",
      "line": "이해의 배를 매어 두는 곳이오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_herbstore_keeper",
@@ -49473,7 +50065,7 @@
      "zone": "outer",
      "line": "운남의 약초를 말리고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_pyogak_keeper",
@@ -49486,7 +50078,7 @@
      "zone": "outer",
      "line": "표사들의 쉼터요.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_east_innkeeper",
@@ -49499,7 +50091,7 @@
      "zone": "core",
      "line": "다리 동쪽의 객사는 조용하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_east_tea",
@@ -49512,7 +50104,7 @@
      "zone": "core",
      "line": "계곡 바람과 함께 차를 즐기시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_suru_keeper",
@@ -49525,7 +50117,7 @@
      "zone": "core",
      "line": "이해의 물결을 바라보오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_npc1",
@@ -49583,11 +50175,11 @@
        36
       ],
       [
-       120,
+       131,
        36
       ],
       [
-       120,
+       131,
        4
       ],
       [
@@ -49608,7 +50200,7 @@
      "zone": "outer",
      "line": "창산 바람이 시원하오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_librarian",
@@ -49621,7 +50213,7 @@
      "zone": "outer",
      "line": "검보가 많소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_sect_pharmacist",
@@ -49634,7 +50226,7 @@
      "zone": "outer",
      "line": "운남 약재요.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_tw_dorm",
@@ -49647,7 +50239,7 @@
      "zone": "outer",
      "line": "서봉의 아침 안개가 짙소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_tw_elder",
@@ -49660,7 +50252,7 @@
      "zone": "outer",
      "line": "구름을 보며 검을 닦으시오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_tw_drill",
@@ -49673,7 +50265,7 @@
      "zone": "outer",
      "line": "남방 검은 구름처럼 유연해야 하오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_tw_store",
@@ -49686,7 +50278,7 @@
      "zone": "outer",
      "line": "서봉의 약초가 모여 있소.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_tw_disc",
@@ -49699,7 +50291,7 @@
      "zone": "outer",
      "line": "동봉과 합을 준비하고 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_tw_pharm_boy",
@@ -49774,7 +50366,7 @@
      "zone": "core",
      "line": "창해전에서 구름을 굽어보오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_discipline",
@@ -49787,7 +50379,7 @@
      "zone": "core",
      "line": "검율을 지키시오.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_elder",
@@ -49800,7 +50392,7 @@
      "zone": "core",
      "line": "점창검은 구름을 찌른다.",
      "color": 14209732,
-     "wanderRadius": 1.12
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_sect_smith",
@@ -49813,7 +50405,7 @@
      "zone": "core",
      "line": "검을 벼리오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_sect_master",
@@ -49852,7 +50444,7 @@
      "zone": "core",
      "line": "창산의 바람을 이겨 내야 하오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_law_master",
@@ -49878,7 +50470,7 @@
      "zone": "core",
      "line": "점창의 검보가 보관돼 있소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_jipbeop_master",
@@ -49891,7 +50483,7 @@
      "zone": "core",
      "line": "문규를 살피는 중이오.",
      "color": 14209732,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_core_guest",
@@ -49904,7 +50496,7 @@
      "zone": "core",
      "line": "동봉의 객사는 조용하오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_ihaejeong_keeper",
@@ -49917,7 +50509,7 @@
      "zone": "core",
      "line": "이해를 굽어보며 향을 올리오.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_core_dorm",
@@ -49930,7 +50522,7 @@
      "zone": "core",
      "line": "동봉의 아침이 밝았소.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_changhae_tea",
@@ -49943,7 +50535,7 @@
      "zone": "core",
      "line": "구름 위에서 차 한 잔 드시오.",
      "color": 10123850,
-     "wanderRadius": 1.12
+     "wanderRadius": 1.03
     },
     {
      "id": "diancang_changsan_keeper",
@@ -49956,7 +50548,7 @@
      "zone": "village",
      "line": "창산거처는 남방 나그네의 쉼터요.",
      "color": 10123850,
-     "wanderRadius": 1.0
+     "wanderRadius": 0.53
     },
     {
      "id": "diancang_k_guard",
@@ -52685,7 +53277,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "서안 관아다. 서시 뒷골목에 수배범이 숨어 있다더군. 잡아 오면 현상금을 주지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_clerk",
@@ -52696,7 +53288,7 @@
      "job": "clerk",
      "zone": "orthodox",
      "line": "옛 장안이라 호적이 산더미요… 서역 상인 명부까지 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_bookseller",
@@ -52707,7 +53299,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "장안은 천 년 도읍이오. 지리지를 보면 서역 가는 길이 보이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_bureau_chief",
@@ -52718,7 +53310,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "표물 맡길 일 있으면 관중표국이오. 곤륜 쪽 표행은 험하니 호위가 필요하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_escort1",
@@ -52740,7 +53332,7 @@
      "job": "shrine_keeper",
      "zone": "orthodox",
      "line": "아미타불. 서역에서 온 경전이 이 탑에 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_martial_master",
@@ -52751,7 +53343,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "화산 제자들도 하산하면 들르오. 한 수 배우겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_huashan_contact",
@@ -52762,7 +53354,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "화산에서 내려온 제자들이 머무는 곳이오. 시전 소란을 제압해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_pharmacist_n",
@@ -52773,7 +53365,7 @@
      "job": "pharmacist",
      "zone": "orthodox",
      "line": "서역 약재도 들어오오. 좋은 것만 골랐소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_gisaeng",
@@ -52784,7 +53376,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_informant_n",
@@ -52795,7 +53387,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "개방 거지가 우리 구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_blackmarket",
@@ -52806,7 +53398,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "서역 물건도, 출처 모를 물건도 있소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_west_merchant",
@@ -52817,7 +53409,7 @@
      "job": "merchant",
      "zone": "alley",
      "line": "서역 물건도, 중원 물건도 다 있소. 향신료 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_alley_host",
@@ -52828,7 +53420,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "서시 일은 내가 다 아오. 소문 값은 비싸오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_gambling_host",
@@ -52839,7 +53431,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_caravan_chief",
@@ -52850,7 +53442,7 @@
      "job": "bureau_chief",
      "zone": "alley",
      "line": "서역으로 가는 짐이면 맡기시오. 곤륜 너머 길은 우리가 제일 잘 아오. 호위도 구하고 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_interpreter",
@@ -52861,7 +53453,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "서역 말도, 강호 소문도 통역해 드리리다. 값은 소문으로 받소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_alley_pharmacist",
@@ -52872,7 +53464,7 @@
      "job": "pharmacist",
      "zone": "alley",
      "line": "독도 약도 종이 한 장 차이요. 서역 독초도 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_camel_keeper",
@@ -52883,7 +53475,7 @@
      "job": "station_keeper",
      "zone": "alley",
      "line": "낙타는 서역 길에 강하오. 말 빌리려면 남문 밖 표지로 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_alley_innkeeper",
@@ -52894,7 +53486,7 @@
      "job": "innkeeper",
      "zone": "alley",
      "line": "밤손님 전용이오. 상단 사람들 술집이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_alley_pawn",
@@ -52905,7 +53497,7 @@
      "job": "merchant",
      "zone": "alley",
      "line": "서역 보석도 맡소. 출처는 묻지 않소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_innkeeper",
@@ -52916,7 +53508,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "어서 오시오. 서역 가는 길손이 많이 묵소. 한데 내 옥패를 기루에 맡긴 뒤로…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_waiter",
@@ -52938,7 +53530,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "관중 음식은 면이 제일이오. 앉으시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_tea",
@@ -52949,7 +53541,7 @@
      "job": "tea_host",
      "zone": "border",
      "line": "차 한 잔 하시겠소? 서역 차도 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_pharmacist",
@@ -52960,7 +53552,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "약초가 떨어졌소. 캐다 주면 값을 치르리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_smith",
@@ -52971,7 +53563,7 @@
      "job": "smith",
      "zone": "border",
      "line": "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_pawn",
@@ -52982,7 +53574,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_cloth",
@@ -52993,7 +53585,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "비단이며 무명이며, 없는 천이 없소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_merchant_chief",
@@ -53004,7 +53596,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "남문 역참까지 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_grocer",
@@ -53015,7 +53607,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "잡화는 다 있소. 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_rice",
@@ -53026,7 +53618,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "관중 쌀은 풍년이오. 미리 사 두시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_silk_merchant",
@@ -53037,7 +53629,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "서역으로 가는 비단은 동시에서 나소. 만져 보시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_east_tea",
@@ -53048,7 +53640,7 @@
      "job": "tea_host",
      "zone": "east_market",
      "line": "석류나무 그늘에서 차 한 잔, 서안의 풍류요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_east_bookseller",
@@ -53059,7 +53651,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "서역 여행기가 잘 팔리오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_east_cloth",
@@ -53070,7 +53662,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "천 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_east_innkeeper",
@@ -53081,7 +53673,7 @@
      "job": "innkeeper",
      "zone": "east_market",
      "line": "동시 구경 오셨소? 방이 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_pomegranate",
@@ -53092,7 +53684,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "석류며 건과일이며, 다 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_east_restaurant",
@@ -53103,7 +53695,7 @@
      "job": "restaurant_host",
      "zone": "east_market",
      "line": "맛은 보장하오. 앉으시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_station",
@@ -53114,7 +53706,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "역참이오. 말 빌리려면 성문 밖 표지로 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_stable",
@@ -53125,7 +53717,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "좋은 말이 많소. 여물도 팝니다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_south_innkeeper",
@@ -53136,7 +53728,7 @@
      "job": "innkeeper",
      "zone": "residential",
      "line": "길손들 주막이오. 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_resident_kim",
@@ -53147,7 +53739,7 @@
      "job": "resident",
      "zone": "residential",
      "line": "이웃집이랑 담장 때문에 다투는 중이오…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "xa_owner0",
@@ -53180,7 +53772,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "맛은 보장하오. 앉으시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.57
     },
     {
      "id": "xa_owner3",
@@ -53191,7 +53783,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "책 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.57
     },
     {
      "id": "xa_owner4",
@@ -53345,6 +53937,14 @@
       [
        72.8,
        229.6
+      ],
+      [
+       81.8,
+       -147.6
+      ],
+      [
+       92.8,
+       -173.6
       ]
      ],
      "speed": 1.6
@@ -53378,6 +53978,18 @@
       [
        0,
        229.6
+      ],
+      [
+       -136.4,
+       102.6
+      ],
+      [
+       -158.4,
+       102.6
+      ],
+      [
+       -188.4,
+       87.6
       ]
      ],
      "speed": 1.5
@@ -53428,6 +54040,10 @@
       [
        0,
        201.6
+      ],
+      [
+       -60.8,
+       68.8
       ]
      ],
      "speed": 1.3
@@ -54130,6 +54746,14 @@
        -30
       ],
       [
+       53.0,
+       -19.0
+      ],
+      [
+       53.0,
+       10.0
+      ],
+      [
        50,
        10
       ],
@@ -54165,6 +54789,14 @@
        10
       ],
       [
+       107.0,
+       20.0
+      ],
+      [
+       81.0,
+       20.0
+      ],
+      [
        60,
        10
       ]
@@ -54194,6 +54826,14 @@
       [
        -10,
        70
+      ],
+      [
+       -32.0,
+       59.0
+      ],
+      [
+       -53.0,
+       59.0
       ],
       [
        -60,
@@ -56765,7 +57405,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "소주 관아다. 산당가 뒷골목에 수배범이 숨어 있다더군. 잡아 오면 현상금을 주지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_clerk",
@@ -56776,7 +57416,7 @@
      "job": "clerk",
      "zone": "orthodox",
      "line": "비단 세금이며 운하 통행세며, 서류가 산더미요…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_monk_keeper",
@@ -56787,7 +57427,7 @@
      "job": "shrine_keeper",
      "zone": "orthodox",
      "line": "아미타불. 한산 종소리를 듣고 오셨소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_ally_master",
@@ -56798,7 +57438,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "무림맹 소주 지부요. 운하를 오가는 강호인이 많으니 질서를 지키시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_bookseller",
@@ -56809,7 +57449,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "소주는 문풍이 깊은 곳이오. 지리지를 보면 운하 물길이 보이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_bureau_chief",
@@ -56820,7 +57460,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "비단 표물은 강남표국이오. 항주까지 배로도, 길로도 보내오. 호위가 필요하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_escort1",
@@ -56842,7 +57482,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "수련생을 받고 있소. 한 수 배우겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_bookseller2",
@@ -56853,7 +57493,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "무공 비급은 없소. 시집과 정원 도록은 많지요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_pharmacist_n",
@@ -56864,7 +57504,7 @@
      "job": "pharmacist",
      "zone": "orthodox",
      "line": "약재는 신선한 것만 쓰오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_garden_keeper_n",
@@ -56875,7 +57515,7 @@
      "job": "resident",
      "zone": "garden",
      "line": "창랑정은 물가에 지은 정원이오. 함부로 꺾지 마시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_garden_keeper",
@@ -56886,7 +57526,7 @@
      "job": "resident",
      "zone": "garden",
      "line": "졸정원은 소주 정원 중 제일이오. 연못이며 가산이며, 천천히 보시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_innkeeper",
@@ -56897,7 +57537,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "어서 오시오. 운하 물소리가 자장가인 객잔이오. 한데 내 옥패를 기루에 맡긴 뒤로…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_waiter",
@@ -56919,7 +57559,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "소주 음식은 달고 곱소. 앉으시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_tea",
@@ -56930,7 +57570,7 @@
      "job": "tea_host",
      "zone": "border",
      "line": "동정 벽라춘 한 잔 하시겠소? 소주 차는 이게 제일이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_pharmacist",
@@ -56941,7 +57581,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "약초가 떨어졌소. 캐다 주면 값을 치르리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_smith",
@@ -56952,7 +57592,7 @@
      "job": "smith",
      "zone": "border",
      "line": "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_pawn",
@@ -56963,7 +57603,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_silk_merchant",
@@ -56974,7 +57614,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "소주 비단은 천하제일이오. 만져 보시오, 결이 다르오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_merchant_chief",
@@ -56985,7 +57625,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "나루터까지 비단 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_grocer",
@@ -56996,7 +57636,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "잡화는 다 있소. 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_rice",
@@ -57007,7 +57647,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "강남 쌀은 풍년이오. 미리 사 두시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_silk_chief",
@@ -57018,7 +57658,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "강남 비단은 여기서 짜오. 운하로 항주까지 실어 보낼 짐이 있는데, 호위를 구하고 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_silk_artisan",
@@ -57029,7 +57669,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "비단 한 필에 장인 손이 백 번 가오. 결을 보시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_warehouse",
@@ -57040,7 +57680,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "비단이며 차며, 운하로 오가는 짐이 다 여기 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_alley_host",
@@ -57051,7 +57691,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "산당가 일은 내가 다 아오. 소문 값은 비싸오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_informant",
@@ -57062,7 +57702,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "개방 거지가 우리 구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_gisaeng",
@@ -57073,7 +57713,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_gambling_host",
@@ -57084,7 +57724,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_blackmarket",
@@ -57095,7 +57735,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "없는 물건은 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_alley_innkeeper",
@@ -57106,7 +57746,7 @@
      "job": "innkeeper",
      "zone": "alley",
      "line": "밤손님 전용이오. 조용히 쉬다 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_alley_pharmacist",
@@ -57117,7 +57757,7 @@
      "job": "pharmacist",
      "zone": "alley",
      "line": "독도 약도 종이 한 장 차이요. 뭘 찾으시오?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_garden_keeper_s",
@@ -57128,7 +57768,7 @@
      "job": "resident",
      "zone": "garden",
      "line": "사자림 가산은 미로 같소. 길 잃지 마시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_garden_tea",
@@ -57139,7 +57779,7 @@
      "job": "tea_host",
      "zone": "garden",
      "line": "정원 보며 벽라춘 한 잔, 소주의 풍류요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_garden_silk",
@@ -57150,7 +57790,7 @@
      "job": "merchant",
      "zone": "garden",
      "line": "정원 거리 비단은 곱기로 이름났소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_garden_bookseller",
@@ -57161,7 +57801,7 @@
      "job": "merchant",
      "zone": "garden",
      "line": "정원 도록과 시집이 잘 팔리오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_station",
@@ -57172,7 +57812,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "역참이오. 말 빌리려면 성문 밖 표지로 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_stable",
@@ -57183,7 +57823,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "좋은 말이 많소. 여물도 팝니다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_south_innkeeper",
@@ -57194,7 +57834,7 @@
      "job": "innkeeper",
      "zone": "residential",
      "line": "길손들 주막이오. 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_resident_kim",
@@ -57205,7 +57845,7 @@
      "job": "resident",
      "zone": "residential",
      "line": "이웃집이랑 담장 때문에 다투는 중이오…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "sz_owner0",
@@ -57364,12 +58004,32 @@
        -190.4
       ],
       [
+       -19.0,
+       -12.4
+      ],
+      [
+       -18.0,
+       140.6
+      ],
+      [
        0,
        179.2
       ],
       [
        8.4,
        179.2
+      ],
+      [
+       19.4,
+       46.6
+      ],
+      [
+       17.4,
+       -124.4
+      ],
+      [
+       9.4,
+       -133.4
       ],
       [
        8.4,
@@ -57403,6 +58063,14 @@
       [
        72.8,
        229.6
+      ],
+      [
+       81.8,
+       -147.6
+      ],
+      [
+       92.8,
+       -173.6
       ]
      ],
      "speed": 1.6
@@ -57432,6 +58100,10 @@
       [
        72.8,
        190.4
+      ],
+      [
+       95.8,
+       134.6
       ]
      ],
      "speed": 1.3
@@ -57478,6 +58150,14 @@
       [
        0,
        246.4
+      ],
+      [
+       -19.0,
+       45.8
+      ],
+      [
+       -18.0,
+       -84.2
       ],
       [
        0,
@@ -57634,8 +58314,28 @@
        246.4
       ],
       [
+       -19.0,
+       46.6
+      ],
+      [
+       -18.0,
+       -123.4
+      ],
+      [
+       -9.0,
+       -133.4
+      ],
+      [
        0,
        -190.4
+      ],
+      [
+       -19.0,
+       -12.4
+      ],
+      [
+       -18.0,
+       207.6
       ]
      ],
      "speed": 1.4
@@ -58210,8 +58910,12 @@
        -30
       ],
       [
-       -10,
-       10
+       -18.31,
+       -18.0
+      ],
+      [
+       -18.31,
+       11.78
       ],
       [
        -60,
@@ -61092,7 +61796,7 @@
      "job": "resident",
      "zone": "orthodox",
      "line": "두보 선생이 머물던 초당이오. 대나무 그늘이 시원하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_bookseller",
@@ -61103,7 +61807,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "성도는 촉한의 옛 도읍이오. 지리지를 보면 사천 길이 보이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_monk_keeper",
@@ -61114,7 +61818,7 @@
      "job": "shrine_keeper",
      "zone": "orthodox",
      "line": "제갈무후를 모신 사당이오. 소원을 빌어 보시게.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_officer",
@@ -61125,7 +61829,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "성도 관아다. 초당 뒷골목에 수배범이 숨어 있다더군. 잡아 오면 현상금을 주지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_clerk",
@@ -61136,7 +61840,7 @@
      "job": "clerk",
      "zone": "orthodox",
      "line": "차 세금이며 비단 세금이며, 서류가 산더미요…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_bureau_chief",
@@ -61147,7 +61851,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "표물 맡길 일 있으면 촉한표국이오. 산길 표행은 호위가 필요하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_escort1",
@@ -61169,7 +61873,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "무림맹 성도 지부요. 당가와 청성·아미가 지척이라 강호인이 많이 드나드오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_martial_master",
@@ -61180,7 +61884,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "청성 제자들도 하산하면 들르오. 한 수 배우겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_qingcheng_contact",
@@ -61191,7 +61895,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "청성에서 내려온 제자들이 머무는 곳이오. 시전 소란을 제압해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_pharmacist_n",
@@ -61202,7 +61906,7 @@
      "job": "pharmacist",
      "zone": "orthodox",
      "line": "사천 약재는 산이 깊어 약효가 좋소. 좋은 것만 골랐소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_silk_merchant_n",
@@ -61213,7 +61917,7 @@
      "job": "merchant",
      "zone": "orthodox",
      "line": "촉금은 천하에 이름났소. 만져 보시오, 결이 다르오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_tea_n",
@@ -61224,7 +61928,7 @@
      "job": "tea_host",
      "zone": "orthodox",
      "line": "몽정감로 한 잔 하시겠소? 사천 차는 이게 제일이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_alley_host",
@@ -61235,7 +61939,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "초당 뒷골목 일은 내가 다 아오. 소문 값은 비싸오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_informant",
@@ -61246,7 +61950,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "개방 거지가 우리 구역 소문을 캐고 다닌다오. 역으로 개방 쪽 소문을 사 오면 값을 치르지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_gisaeng",
@@ -61257,7 +61961,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "객잔 주인 옥패요? 맡아 둔 게 있지요. 주인이 직접 오라 하세요, 호호.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_hidden_weapons",
@@ -61268,7 +61972,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "독침이며 비수며, 없는 암기가 없소. 묻지 않는 게 규칙이지. 심부름 하나 해 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_gambling_host",
@@ -61279,7 +61983,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "판돈만 있으면 누구든 환영이오. 빚쟁이 상인이 돈 갚을 생각이 있는지 알아봐 주겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_alley_pharmacist",
@@ -61290,7 +61994,7 @@
      "job": "pharmacist",
      "zone": "alley",
      "line": "독도 약도 종이 한 장 차이요. 사천 독초는 특히 세오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_alley_innkeeper",
@@ -61301,7 +62005,7 @@
      "job": "innkeeper",
      "zone": "alley",
      "line": "밤손님 전용이오. 조용히 쉬다 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_innkeeper",
@@ -61312,7 +62016,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "어서 오시오. 사천 음식은 맵지만 객잔 방은 편하오. 한데 내 옥패를 기루에 맡긴 뒤로…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_waiter",
@@ -61334,7 +62038,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "마파두부는 성도 제일이오. 맵다고 울지 마시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_tea",
@@ -61345,7 +62049,7 @@
      "job": "tea_host",
      "zone": "border",
      "line": "차 한 잔 하시겠소? 성도 사람들은 차관에서 하루를 보내오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_dangga_pharmacist",
@@ -61356,7 +62060,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "당가 약방이오. 해독단이며 상처약이며, 독을 아는 집안이라 약도 확실하오. 약초가 떨어졌으니 캐다 주면 값을 치르리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_dangga_contact",
@@ -61367,7 +62071,7 @@
      "job": "informant",
      "zone": "border",
      "line": "당가에 볼일이 있으면 나를 찾으시오. 입문이든 공헌이든, 소문 값은 따로 받소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_smith",
@@ -61378,7 +62082,7 @@
      "job": "smith",
      "zone": "border",
      "line": "검 벼리는 건 맡기시오. 철광석만 있으면 새 검도 만들지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_pawn",
@@ -61389,7 +62093,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "무엇을 맡기시겠소? 이자는 후하게 쳐 드리리다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_cloth",
@@ -61400,7 +62104,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "촉금이며 무명이며, 없는 천이 없소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_merchant_chief",
@@ -61411,7 +62115,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "남문 역참까지 차 짐을 옮길 호위가 필요하오. 시전은 소란이 잦아서…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_grocer",
@@ -61422,7 +62126,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "잡화는 다 있소. 구경하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_rice",
@@ -61433,7 +62137,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "사천 쌀은 풍년이오. 미리 사 두시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_silk_merchant",
@@ -61444,7 +62148,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "촉금은 금강 거리에서 나소. 만져 보시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_east_tea",
@@ -61455,7 +62159,7 @@
      "job": "tea_host",
      "zone": "east_market",
      "line": "대나무 그늘에서 차 한 잔, 성도의 풍류요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_embroidery_artisan",
@@ -61466,7 +62170,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "촉 자수는 손이 백 번 가오. 무늬를 보시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_east_bookseller",
@@ -61477,7 +62181,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "두보 시집이 잘 팔리오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_east_innkeeper",
@@ -61488,7 +62192,7 @@
      "job": "innkeeper",
      "zone": "east_market",
      "line": "금강 구경 오셨소? 방이 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_tea_merchant",
@@ -61499,7 +62203,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "몽정차며 아미차며, 사천 차는 다 여기 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_east_restaurant",
@@ -61510,7 +62214,7 @@
      "job": "restaurant_host",
      "zone": "east_market",
      "line": "맛은 보장하오. 앉으시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_warehouse",
@@ -61521,7 +62225,7 @@
      "job": "merchant",
      "zone": "east_market",
      "line": "촉금이며 차며, 강으로 오가는 짐이 다 여기 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_station",
@@ -61532,7 +62236,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "역참이오. 말 빌리려면 성문 밖 표지로 가시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_stable",
@@ -61543,7 +62247,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "좋은 말이 많소. 여물도 팝니다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_south_innkeeper",
@@ -61554,7 +62258,7 @@
      "job": "innkeeper",
      "zone": "residential",
      "line": "길손들 주막이오. 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_resident_kim",
@@ -61565,7 +62269,7 @@
      "job": "resident",
      "zone": "residential",
      "line": "이웃집이랑 담장 때문에 다투는 중이오…",
-     "wanderRadius": 1.68
+     "wanderRadius": 0.59
     },
     {
      "id": "cd_owner0",
@@ -61609,7 +62313,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "판돈만 있으면 환영이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.57
     },
     {
      "id": "cd_owner4",
@@ -61620,7 +62324,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "구경하시오. 없는 게 없소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.57
     },
     {
      "id": "cd_owner5",
@@ -61631,7 +62335,7 @@
      "job": "merchant",
      "zone": "border",
      "line": "구경하시오. 없는 게 없소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.57
     },
     {
      "id": "cd_owner6",
@@ -61653,7 +62357,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "어서 오시오. 방도 있고 술도 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.57
     },
     {
      "id": "cd_patrol1",
@@ -61757,12 +62461,36 @@
        -190.4
       ],
       [
+       -21.0,
+       -15.4
+      ],
+      [
+       -19.0,
+       138.6
+      ],
+      [
        0,
        179.2
       ],
       [
        8.4,
        179.2
+      ],
+      [
+       19.4,
+       46.6
+      ],
+      [
+       20.4,
+       -6.4
+      ],
+      [
+       16.4,
+       -125.4
+      ],
+      [
+       9.4,
+       -133.4
       ],
       [
        8.4,
@@ -61796,6 +62524,14 @@
       [
        72.8,
        229.6
+      ],
+      [
+       81.8,
+       -147.6
+      ],
+      [
+       92.8,
+       -173.6
       ]
      ],
      "speed": 1.6
@@ -61811,8 +62547,12 @@
      "line": "당가 약방 심부름이오. 약재는 조심히 다뤄야 하오.",
      "route": [
       [
-       16.8,
-       -5.6
+       20.29,
+       -5.39
+      ],
+      [
+       20.2,
+       -20.8
       ],
       [
        -72.8,
@@ -61825,9 +62565,14 @@
       [
        -218.4,
        33.6
+      ],
+      [
+       20.6,
+       20.61
       ]
      ],
-     "speed": 1.4
+     "speed": 1.4,
+     "wanderRadius": 0.83
     },
     {
      "id": "cd_porter1",
@@ -61892,6 +62637,18 @@
       [
        0,
        246.4
+      ],
+      [
+       -19.0,
+       45.8
+      ],
+      [
+       -21.0,
+       10.8
+      ],
+      [
+       -20.0,
+       -80.2
       ],
       [
        0,
@@ -62048,8 +62805,32 @@
        246.4
       ],
       [
+       -19.0,
+       46.6
+      ],
+      [
+       -21.0,
+       9.6
+      ],
+      [
+       -19.0,
+       -122.4
+      ],
+      [
+       -9.0,
+       -133.4
+      ],
+      [
        0,
        -190.4
+      ],
+      [
+       -21.0,
+       -15.4
+      ],
+      [
+       -18.0,
+       207.6
       ]
      ],
      "speed": 1.4
@@ -62570,8 +63351,32 @@
        -30
       ],
       [
-       -10,
-       10
+       -21.0,
+       -19.0
+      ],
+      [
+       -21.0,
+       20.0
+      ],
+      [
+       -18.0,
+       21.0
+      ],
+      [
+       -9.0,
+       21.0
+      ],
+      [
+       -7.77,
+       20.26
+      ],
+      [
+       -9.0,
+       21.0
+      ],
+      [
+       -39.0,
+       20.0
       ],
       [
        -60,
@@ -62601,12 +63406,52 @@
        -30
       ],
       [
-       50,
-       10
+       55.0,
+       -23.0
       ],
       [
-       0,
-       10
+       55.0,
+       12.0
+      ],
+      [
+       52.0,
+       13.0
+      ],
+      [
+       51.0,
+       13.0
+      ],
+      [
+       50.17,
+       12.49
+      ],
+      [
+       35.23,
+       18.49
+      ],
+      [
+       14.23,
+       20.49
+      ],
+      [
+       2.23,
+       20.26
+      ],
+      [
+       3.0,
+       21.0
+      ],
+      [
+       20.0,
+       21.0
+      ],
+      [
+       21.0,
+       18.0
+      ],
+      [
+       21.0,
+       -20.0
       ]
      ],
      "speed": 2.4
@@ -62634,6 +63479,14 @@
       [
        110,
        10
+      ],
+      [
+       107.0,
+       20.0
+      ],
+      [
+       81.0,
+       20.0
       ],
       [
        60,
@@ -62667,6 +63520,14 @@
        70
       ],
       [
+       -32.0,
+       59.0
+      ],
+      [
+       -53.0,
+       59.0
+      ],
+      [
        -60,
        70
       ]
@@ -62694,8 +63555,16 @@
        30
       ],
       [
-       50,
-       70
+       53.25,
+       70.09
+      ],
+      [
+       53.0,
+       59.0
+      ],
+      [
+       24.0,
+       59.0
       ],
       [
        0,
@@ -63334,6 +64203,10 @@
       [
        -84,
        -64.4
+      ],
+      [
+       -29.0,
+       -72.6
       ]
      ]
     },
@@ -63360,6 +64233,14 @@
       [
        16.8,
        -56
+      ],
+      [
+       32.8,
+       -59.0
+      ],
+      [
+       69.8,
+       -59.0
       ],
       [
        75.6,
@@ -63550,6 +64431,14 @@
       [
        67.2,
        -33.6
+      ],
+      [
+       66.4,
+       -31.0
+      ],
+      [
+       29.4,
+       -31.0
       ]
      ]
     },
@@ -64555,6 +65444,14 @@
       [
        67.2,
        -33.6
+      ],
+      [
+       66.4,
+       -31.0
+      ],
+      [
+       29.4,
+       -31.0
       ]
      ]
     },
@@ -68245,6 +69142,14 @@
       [
        -67.2,
        162.4
+      ],
+      [
+       -60.2,
+       156.4
+      ],
+      [
+       -2.2,
+       156.4
       ]
      ],
      "speed": 1.5
@@ -68278,8 +69183,20 @@
        22.4
       ],
       [
-       89.6,
-       22.4
+       72.2,
+       33.4
+      ],
+      [
+       90.58,
+       33.86
+      ],
+      [
+       55.4,
+       43.86
+      ],
+      [
+       4.4,
+       48.86
       ]
      ],
      "speed": 1.6
@@ -68370,8 +69287,12 @@
        22.4
       ],
       [
-       -89.6,
-       22.4
+       -71.62,
+       33.4
+      ],
+      [
+       -88.62,
+       33.86
       ]
      ],
      "speed": 2
@@ -70024,6 +70945,14 @@
       [
        -67.2,
        162.4
+      ],
+      [
+       -60.2,
+       156.4
+      ],
+      [
+       -2.2,
+       156.4
       ]
      ],
      "speed": 1.5
@@ -70057,8 +70986,20 @@
        22.4
       ],
       [
-       89.6,
-       22.4
+       72.2,
+       33.4
+      ],
+      [
+       90.58,
+       33.86
+      ],
+      [
+       55.4,
+       43.86
+      ],
+      [
+       4.4,
+       48.86
       ]
      ],
      "speed": 1.6
@@ -70162,8 +71103,12 @@
        22.4
       ],
       [
-       -89.6,
-       22.4
+       -71.62,
+       33.4
+      ],
+      [
+       -88.62,
+       33.86
       ]
      ],
      "speed": 2
@@ -71792,6 +72737,14 @@
       [
        -67.2,
        162.4
+      ],
+      [
+       -62.2,
+       156.4
+      ],
+      [
+       -2.2,
+       156.4
       ]
      ],
      "speed": 1.5
@@ -71825,8 +72778,20 @@
        22.4
       ],
       [
-       78.4,
-       22.4
+       72.92,
+       22.81
+      ],
+      [
+       71.4,
+       23.81
+      ],
+      [
+       32.4,
+       23.81
+      ],
+      [
+       4.4,
+       49.81
       ]
      ],
      "speed": 1.6
@@ -71930,8 +72895,16 @@
        22.4
       ],
       [
-       -78.4,
-       22.4
+       -71.47,
+       21.4
+      ],
+      [
+       -32.47,
+       23.4
+      ],
+      [
+       -4.47,
+       50.4
       ]
      ],
      "speed": 2
@@ -73627,8 +74600,12 @@
        145.6
       ],
       [
-       67.2,
-       162.4
+       66.79,
+       156.92
+      ],
+      [
+       -1.2,
+       156.92
       ]
      ],
      "speed": 1.5
@@ -73730,6 +74707,14 @@
       [
        -56,
        72.8
+      ],
+      [
+       17.0,
+       62.8
+      ],
+      [
+       32.0,
+       62.8
       ]
      ],
      "speed": 1.7
@@ -73788,6 +74773,14 @@
       [
        -89.6,
        22.4
+      ],
+      [
+       -74.6,
+       43.4
+      ],
+      [
+       -31.6,
+       49.4
       ]
      ],
      "speed": 2
@@ -73917,8 +74910,16 @@
        -39.2
       ],
       [
-       -72.8,
-       -39.2
+       -54.27,
+       -49.2
+      ],
+      [
+       -74.27,
+       -49.2
+      ],
+      [
+       -74.27,
+       -38.9
       ],
       [
        -72.8,
@@ -75484,6 +76485,14 @@
       [
        -67.2,
        162.4
+      ],
+      [
+       -62.2,
+       156.4
+      ],
+      [
+       -2.2,
+       156.4
       ]
      ],
      "speed": 1.5
@@ -75517,8 +76526,20 @@
        22.4
       ],
       [
-       78.4,
-       22.4
+       72.92,
+       22.81
+      ],
+      [
+       71.4,
+       23.81
+      ],
+      [
+       32.4,
+       23.81
+      ],
+      [
+       4.4,
+       49.81
       ]
      ],
      "speed": 1.6
@@ -75622,8 +76643,16 @@
        22.4
       ],
       [
-       -78.4,
-       22.4
+       -71.47,
+       21.4
+      ],
+      [
+       -32.47,
+       23.4
+      ],
+      [
+       -4.47,
+       50.4
       ]
      ],
      "speed": 2
@@ -77311,6 +78340,14 @@
       [
        -67.2,
        162.4
+      ],
+      [
+       -62.2,
+       156.4
+      ],
+      [
+       -2.2,
+       156.4
       ]
      ],
      "speed": 1.5
@@ -77344,8 +78381,20 @@
        22.4
       ],
       [
-       78.4,
-       22.4
+       72.92,
+       22.81
+      ],
+      [
+       71.4,
+       23.81
+      ],
+      [
+       32.4,
+       23.81
+      ],
+      [
+       4.4,
+       49.81
       ]
      ],
      "speed": 1.6
@@ -77449,8 +78498,16 @@
        22.4
       ],
       [
-       -78.4,
-       22.4
+       -71.47,
+       21.4
+      ],
+      [
+       -32.47,
+       23.4
+      ],
+      [
+       -4.47,
+       50.4
       ]
      ],
      "speed": 2
@@ -79151,7 +80208,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "양주부 관아다. 운하 통행세를 어기지 마라.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_salt_chief",
@@ -79162,7 +80219,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "강남 소금은 다 우리 손을 거치오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_innkeeper",
@@ -79173,7 +80230,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "양주 풍류에 젖어 보시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_rest",
@@ -79184,7 +80241,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "양주 요리는 강남 최고요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_gisaeng",
@@ -79195,7 +80252,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "달밤 이십사교를 걸어 보셨나요?",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_gamble",
@@ -79206,7 +80263,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "소금 장사꾼들이 판돈을 크게 걸지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_pharm",
@@ -79217,7 +80274,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "좋은 약재가 많소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_smith",
@@ -79228,7 +80285,7 @@
      "job": "smith",
      "zone": "border",
      "line": "강남 명검을 벼리오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_tea",
@@ -79239,7 +80296,7 @@
      "job": "tea_host",
      "zone": "border",
      "line": "녹차 한 잔 하시겠소?",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_bm",
@@ -79250,7 +80307,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "밀수 소금도, 희귀품도 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_station",
@@ -79261,7 +80318,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "양주역참이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_stable",
@@ -79272,7 +80329,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "명마가 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "yz_boatman",
@@ -79363,8 +80420,8 @@
     {
      "id": "yangzhou_res_3",
      "name": "행상인",
-     "x": 27.0,
-     "z": 116.6,
+     "x": 22.59,
+     "z": 117.51,
      "role": "commoner",
      "job": "traveler",
      "zone": "border",
@@ -79407,8 +80464,8 @@
     {
      "id": "yangzhou_res_7",
      "name": "주민",
-     "x": -54.9,
-     "z": 96.3,
+     "x": -45.43,
+     "z": 95.53,
      "role": "commoner",
      "job": "merchant",
      "zone": "border",
@@ -79430,6 +80487,14 @@
       [
        -60,
        -30
+      ],
+      [
+       -55.0,
+       -19.0
+      ],
+      [
+       -27.0,
+       -19.0
       ],
       [
        -10,
@@ -79463,8 +80528,16 @@
        -30
       ],
       [
-       50,
-       -30
+       26.0,
+       -36.1
+      ],
+      [
+       53.0,
+       -36.1
+      ],
+      [
+       52.75,
+       -30.1
       ],
       [
        50,
@@ -80890,7 +81963,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "금릉 황성 내에선 한 치의 소란도 용납 못 한다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_ally",
@@ -80901,7 +81974,7 @@
      "job": "ally_master",
      "zone": "orthodox",
      "line": "강남 정파가 모이는 곳이다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_chief",
@@ -80912,7 +81985,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "장강 하류 표행은 우리 몫이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_keeper",
@@ -80923,7 +81996,7 @@
      "job": "shrine_keeper",
      "zone": "border",
      "line": "공자 사당이오. 문풍이 깊은 곳이지.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_innkeeper",
@@ -80934,7 +82007,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "금릉에 오신 걸 환영하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_rest",
@@ -80945,7 +82018,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "오리 요리가 명물이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_gisaeng",
@@ -80956,7 +82029,7 @@
      "job": "gisaeng",
      "zone": "alley",
      "line": "진회하 등불이 곱지 않나요?",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_gamble",
@@ -80967,7 +82040,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "크게 한 판 붙어 보시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_pharm",
@@ -80978,7 +82051,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "약재는 강남 최고요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_smith",
@@ -80989,7 +82062,7 @@
      "job": "smith",
      "zone": "border",
      "line": "명검을 벼리오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_station",
@@ -81000,7 +82073,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "남경역참이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_stable",
@@ -81011,7 +82084,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "좋은 말이 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "nj_boatman",
@@ -81049,8 +82122,40 @@
        -112
       ],
       [
+       -83.0,
+       -104.0
+      ],
+      [
+       -80.0,
+       -103.0
+      ],
+      [
+       -54.0,
+       -96.0
+      ],
+      [
+       13.0,
+       -97.0
+      ],
+      [
        84,
        -112
+      ],
+      [
+       -38.0,
+       -96.0
+      ],
+      [
+       -56.0,
+       -96.0
+      ],
+      [
+       -82.0,
+       -103.0
+      ],
+      [
+       -83.0,
+       -106.0
       ]
      ],
      "speed": 1.5
@@ -81113,8 +82218,8 @@
     {
      "id": "nanjing_res_5",
      "name": "여행객",
-     "x": -43.4,
-     "z": 86.3,
+     "x": -44.62,
+     "z": 86.59,
      "role": "commoner",
      "job": "resident",
      "zone": "border",
@@ -81124,8 +82229,8 @@
     {
      "id": "nanjing_res_6",
      "name": "주민",
-     "x": 74.0,
-     "z": 67.3,
+     "x": 73.7,
+     "z": 65.83,
      "role": "commoner",
      "job": "merchant",
      "zone": "border",
@@ -82522,7 +83627,7 @@
      "job": "shrine_keeper",
      "zone": "orthodox",
      "line": "천하 명루 황학루에 오신 걸 환영하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_officer",
@@ -82533,7 +83638,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "수로가 넓으니 수적 조심하시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_chief",
@@ -82544,7 +83649,7 @@
      "job": "bureau_chief",
      "zone": "border",
      "line": "장강 물길 표행은 우리가 최고요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_innkeeper",
@@ -82555,7 +83660,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "팔방에서 강호인이 모이는 곳이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_rest",
@@ -82566,7 +83671,7 @@
      "job": "restaurant_host",
      "zone": "alley",
      "line": "장강 생선 찜이 일품이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_bm",
@@ -82577,7 +83682,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "배로 실어 온 귀한 물건이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_pharm",
@@ -82588,7 +83693,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "좋은 약재가 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_smith",
@@ -82599,7 +83704,7 @@
      "job": "smith",
      "zone": "border",
      "line": "강철 병기를 벼리오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_station",
@@ -82610,7 +83715,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "무한역참이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_stable",
@@ -82621,7 +83726,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "좋은 말이 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "wh_boatman",
@@ -82659,8 +83764,24 @@
        -112
       ],
       [
+       -31.2,
+       -44.0
+      ],
+      [
+       -31.2,
+       -20.0
+      ],
+      [
        -11.2,
        112
+      ],
+      [
+       -31.2,
+       -25.0
+      ],
+      [
+       -30.2,
+       -71.0
       ]
      ],
      "speed": 1.5
@@ -82770,8 +83891,12 @@
        -30
       ],
       [
-       -10,
-       -30
+       -29.0,
+       -21.0
+      ],
+      [
+       -8.69,
+       -21.1
       ],
       [
        -10,
@@ -82797,12 +83922,20 @@
      "color": 6128258,
      "route": [
       [
-       0,
-       -30
+       8.31,
+       -31.78
       ],
       [
        50,
        -30
+      ],
+      [
+       43.0,
+       -15.0
+      ],
+      [
+       43.0,
+       9.0
       ],
       [
        50,
@@ -82811,6 +83944,14 @@
       [
        0,
        10
+      ],
+      [
+       9.0,
+       -23.78
+      ],
+      [
+       9.0,
+       -30.78
       ]
      ],
      "speed": 2.4
@@ -84097,7 +85238,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "험한 산성에서 범죄는 용납 못 한다.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_chief",
@@ -84108,7 +85249,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "촉도보다 험한 길이 없소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_innkeeper",
@@ -84119,7 +85260,7 @@
      "job": "innkeeper",
      "zone": "alley",
      "line": "밤에 불 켜지면 장관이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_rest",
@@ -84130,7 +85271,7 @@
      "job": "restaurant_host",
      "zone": "alley",
      "line": "화자오 가득한 훠궈 드시오!",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_bm",
@@ -84141,7 +85282,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "강 따라 숨겨 온 물건이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_pharm",
@@ -84152,7 +85293,7 @@
      "job": "pharmacist",
      "zone": "border",
      "line": "습기 차면 이 약이 최고요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_smith",
@@ -84163,7 +85304,7 @@
      "job": "smith",
      "zone": "border",
      "line": "무쇠 도검을 다루오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_station",
@@ -84174,7 +85315,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "중경역참이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_stable",
@@ -84185,7 +85326,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "산길 잘 타는 노새와 말이 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "cq_boatman",
@@ -84223,8 +85364,24 @@
        -168
       ],
       [
+       -109.0,
+       -124.0
+      ],
+      [
+       -111.0,
+       -30.0
+      ],
+      [
        -112,
        -28
+      ],
+      [
+       -109.0,
+       -116.0
+      ],
+      [
+       -110.0,
+       -152.0
       ]
      ],
      "speed": 1.4
@@ -85727,7 +86884,7 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "산동 호걸이라도 법은 지켜야 하오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_chief",
@@ -85738,7 +86895,7 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "북방 표행은 천하표국이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_innkeeper",
@@ -85749,7 +86906,7 @@
      "job": "innkeeper",
      "zone": "border",
      "line": "큰 사발에 술 한 잔 받으시오!",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_rest",
@@ -85760,7 +86917,7 @@
      "job": "restaurant_host",
      "zone": "border",
      "line": "고기와 술을 배불리 드시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_gamble",
@@ -85771,7 +86928,7 @@
      "job": "gambling_host",
      "zone": "alley",
      "line": "싸움꾼에 판돈을 거시오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_bm",
@@ -85782,7 +86939,7 @@
      "job": "informant",
      "zone": "alley",
      "line": "무기며 갑옷이며 다 있소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_pharm",
@@ -85793,7 +86950,7 @@
      "job": "pharmacist",
      "zone": "orthodox",
      "line": "타박상·칼상엔 최고요.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_smith",
@@ -85804,7 +86961,7 @@
      "job": "smith",
      "zone": "border",
      "line": "두꺼운 도검을 벼리오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_station",
@@ -85815,7 +86972,7 @@
      "job": "station_keeper",
      "zone": "gate",
      "line": "제남역참이오.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_stable",
@@ -85826,7 +86983,7 @@
      "job": "merchant",
      "zone": "gate",
      "line": "북방 준마가 많소.",
-     "wanderRadius": 1.68
+     "wanderRadius": 1.43
     },
     {
      "id": "jn_patrol1",
@@ -85843,8 +87000,24 @@
        -89.6
       ],
       [
-       -56,
-       -89.6
+       -57.0,
+       -86.89
+      ],
+      [
+       -55.0,
+       -86.89
+      ],
+      [
+       -54.78,
+       -89.89
+      ],
+      [
+       -55.0,
+       -86.89
+      ],
+      [
+       -166.0,
+       -88.89
       ]
      ],
      "speed": 1.5
@@ -85896,8 +87069,8 @@
     {
      "id": "jinan_res_3",
      "name": "여행객",
-     "x": -59.7,
-     "z": 112.9,
+     "x": -68.01,
+     "z": 114.68,
      "role": "commoner",
      "job": "merchant",
      "zone": "border",
@@ -85918,8 +87091,8 @@
     {
      "id": "jinan_res_5",
      "name": "주민",
-     "x": 34.9,
-     "z": -68.5,
+     "x": 27.42,
+     "z": -67.91,
      "role": "commoner",
      "job": "merchant",
      "zone": "border",
@@ -85963,6 +87136,14 @@
       [
        -60,
        -30
+      ],
+      [
+       -31.0,
+       -18.0
+      ],
+      [
+       -11.0,
+       -18.0
       ],
       [
        -10,

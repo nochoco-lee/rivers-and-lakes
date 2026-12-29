@@ -3,11 +3,12 @@
 // 여기서는 레이아웃 데이터(구역·길)로 활동별 앵커 좌표를 산출하고,
 // 거점 로드 시 현재 시간대 위치에 NPC를 배치한다. 이후 이동은 sim.js가
 // 앵커를 향해 실제로 걸어가는 방식으로 처리한다 (사라지지 않는다).
-import { S } from "./state.js?v=202612291100";
-import { clockOf, inferNpcJob } from "./rules.js?v=202612291100";
-import { groundHeight } from "./physics.js?v=202612291100";
-import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612291100";
-import { guestSeatFor } from "./indoor.js?v=202612291100";
+import { S } from "./state.js?v=202612291055";
+import { clockOf, inferNpcJob } from "./rules.js?v=202612291055";
+import { groundHeight } from "./physics.js?v=202612291055";
+import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612291055";
+import { guestSeatFor } from "./indoor.js?v=202612291055";
+import { safeNpcSpot } from "./wall-clearance.js?v=202612291055";
 
 // ---------- 코어 미러 (src/core/schedule.ts와 같은 규칙) ----------
 export const SCHEDULE_SEGMENTS = {
@@ -293,13 +294,22 @@ function anchorsFor(npc, layout, profile, zoneKind) {
   const nightlife = guestAnchor("nightlife")
     || anchorForZoneKinds(layout, ["alley"], npc, "nightlife")
     || (sectHub ? leisure : roadAnchor(layout, npc, "nightlife")) || leisure;
-  return {
+  const anchors = {
     work, home, leisure, nightlife,
     // 여행객은 객잔 탁자 자리에서, 객잔 직원·무인·역참지기는 일터에서 쉰다
     rest: profile === "traveler" ? (guestAnchor("rest") || leisure) : work,
     // 관졸 두목의 초저녁 순찰은 시전 거리, 순찰 관졸은 route 동선이 따로 있다
     patrol: profile === "officer" ? leisure : work,
   };
+  // 앵커가 건물 벽 띠 안이면 정리: 실내(탁자 자리 등)는 벽 안쪽 1m 상자로, 야외는 외벽 1m 밖으로
+  // (2026-12-29 [#732] NPC 벽 뚫림 방지 — 게스트 자리 석석이 벽 안쪽 1m 미만인 곳이 있다)
+  for (const key of Object.keys(anchors)) {
+    const a = anchors[key];
+    if (!a) continue;
+    const spot = safeNpcSpot(S.openBuildings || [], S.closedHalls || [], a.x, a.z, a.y ?? 0);
+    a.x = spot.x; a.z = spot.z;
+  }
+  return anchors;
 }
 
 /** 현재 시간대 활동 위치에 NPC를 놓는다 (거점 로드 시 초기 배치). */
@@ -318,6 +328,9 @@ export function placeNpcAtSchedule(npc, gameMin = S.gameMin) {
   const a = (hashOf(`${npc.id}|place`) % 628) / 100;
   const r = wr * ((hashOf(`${npc.id}|placeR`) % 100) / 100);
   npc.pos.set(anchor.x + Math.cos(a) * r, anchor.y ?? 0, anchor.z + Math.sin(a) * r);
+  // 배치 좌표가 벽 띠에 들어가지 않게: 실내면 벽 안쪽 1m 상자로, 실외면 외벽 1m 밖으로 ([#732])
+  const spot = safeNpcSpot(S.openBuildings || [], S.closedHalls || [], npc.pos.x, npc.pos.z, anchor.y ?? 0);
+  npc.pos.x = spot.x; npc.pos.z = spot.z;
   npc.pos.y = groundHeight(npc.pos.x, npc.pos.z, (anchor.y ?? 0) + 0.55);
   npc.mesh.group.position.copy(npc.pos);
   npc.path = null; npc.target = null; npc.wanderT = 0;

@@ -107,11 +107,44 @@ def local_to_world(h, lx, lz):
     return h["x"] + lx * c + lz * s, h["z"] - lx * s + lz * c
 
 
+WALL_T = 0.35      # openBuilding 벽 두께 (hub-templates.js)
+INNER_SPAWN = 1.25 # 실내 스폰: 벽 안쪽면에서 최소 여유 (m) — tools/fix-npc-wall-clearance.py 와 같은 규칙
+INNER_KEEP = 1.0   # 실내: (벽 여유 - wanderRadius) 최소 (m)
+AISLE = 1.25       # 중앙 통로 반폭 (|local x| < 1.25 는 가구가 없다)
+EPS = 0.03
+
+
+def fit_indoor(h, lx, lz, wander):
+    """실내 NPC 자리를 벽 여유 규칙에 맞춘다 (tools/fix-npc-wall-clearance.py 와 같은 식).
+    중앙 통로(|lx|<1.25) 안에서만 안쪽으로 밀고, 그래도 모자라면 wanderRadius 를 줄인다."""
+    w, d = h["w"], h["d"]
+    wr = 2.0 if wander is None else wander
+
+    def clearance(x, z):
+        return min(w / 2 - WALL_T - abs(x), d / 2 - WALL_T - abs(z))
+
+    c = clearance(lx, lz)
+    if c < INNER_SPAWN and abs(lx) < AISLE:
+        need = max(INNER_SPAWN + EPS, wr + INNER_KEEP + EPS)
+        need = min(need, max(INNER_SPAWN + EPS, min(w / 2 - WALL_T, d / 2 - WALL_T)))
+        if w / 2 - WALL_T - abs(lx) < need:
+            hx = max(0.0, w / 2 - WALL_T - need)
+            lx = math.copysign(min(abs(lx), hx), lx) if lx != 0 else 0.0
+        if d / 2 - WALL_T - abs(lz) < need:
+            hz = max(0.0, d / 2 - WALL_T - need)
+            lz = math.copysign(min(abs(lz), hz), lz) if lz != 0 else 0.0
+        c = clearance(lx, lz)
+    if c - wr < INNER_KEEP:
+        wr = max(0.0, math.floor((c - INNER_KEEP - 0.02) * 100 + 1e-6) / 100)
+    return lx, lz, wr
+
+
 def in_hall(key, nid, name, role, job, zone, line, slot="front", lx=None, lz=None,
             wander=1.0, **kw):
     """열린 건물 실내 안전 자리(중앙 통로 앞쪽)에 NPC를 놓는다.
     front: 문 안쪽 중앙 통로 (0, d/2-1.9) — 모든 시설에서 안전한 자리.
-    front2/front3: ±0.65 약간 깊이. back: 카운터/약장 앞 (0, -d/2+2.4) — 사찰·관아 제외."""
+    front2/front3: ±0.65 약간 깊이. back: 카운터/약장 앞 (0, -d/2+2.4) — 사찰·관아 제외.
+    fit_indoor 가 벽 여유(스폰 1.25m·배회 여유 1.0m)를 보장하도록 자리/반경을 맞춘다."""
     h = hall_by_key[key]
     w, d = h["w"], h["d"]
     slots = {
@@ -124,6 +157,7 @@ def in_hall(key, nid, name, role, job, zone, line, slot="front", lx=None, lz=Non
         px, pz = lx, lz
     else:
         px, pz = slots[slot]
+    px, pz, wander = fit_indoor(h, px, pz, wander)
     wx, wz = local_to_world(h, px, pz)
     return npc(nid, name, wx, h["baseY"], wz, role, job, zone, line, wander=wander, **kw)
 
@@ -537,8 +571,8 @@ npc("shaolin_npc1", "연무장 사형", -6, 0, 24, "martial", "martial", "outer"
     "아미타불. 산문에서는 예를 갖추시오.", wander=5)
 npc("shaolin_disciple2", "소림 무승", 7, 0, 25, "martial", "martial", "outer",
     "비무를 받아주겠소.", wander=5)
-npc("shaolin_patrol1", "순찰 무승", -40, 0, 44, "martial", "patrol", "outer",
-    "외곽을 순찰 중이오.", route=[[-40, 44], [40, 44], [40, -44], [-40, -44]], speed=1.6)
+npc("shaolin_patrol1", "순찰 무승", -40, 0, 38, "martial", "patrol", "outer",
+    "외곽을 순찰 중이오.", route=[[-40, 38], [40, 38], [40, -44], [-40, -44]], speed=1.6)
 # --- 외곽 (새 생활 NPC) ---
 in_hall("o_bell", "shaolin_bell_monk", "종지기 승려", "commoner", "shrine_keeper", "outer",
         "때가 되면 범종을 치오.", slot="front", wander=1.0)
@@ -840,6 +874,14 @@ for n in npcs:
         lz = dx * s + dz * c
         if abs(lx) > 0.95 or lz < -inside_own["d"] / 2 + 1.5 or lz > inside_own["d"] / 2 - 0.8:
             problems.append(f"실내 NPC 위치주의: {n['id']} local=({lx:.2f},{lz:.2f}) in {inside_own.get('sign')}")
+        # 벽 여유: 스폰 1.25m · (여유 - wanderRadius) 1.0m — 재실행해도 테스트가 통과하도록
+        ww, dd = inside_own["w"], inside_own["d"]
+        clr = min(ww / 2 - WALL_T - abs(lx), dd / 2 - WALL_T - abs(lz))
+        wr = n.get("wanderRadius", 2.0)
+        if clr < INNER_SPAWN - 1e-6:
+            problems.append(f"실내 NPC 벽 여유 부족: {n['id']} {clr:.2f}m in {inside_own.get('sign')}")
+        if clr - wr < INNER_KEEP - 1e-6:
+            problems.append(f"실내 NPC 배회가 벽에 닿음: {n['id']} 여유 {clr:.2f} - wr {wr:.2f} in {inside_own.get('sign')}")
     else:
         for hb, h in zip(hall_boxes, halls):
             if (abs(h.get("baseY") or 0) < 1.0) and npc_in_box(n, hb, 0.2):
@@ -878,6 +920,28 @@ for n in npcs:
         for sb in struct:
             if sb[4] != "문" and (sb[0] - 0.2 <= px <= sb[1] + 0.2 and sb[2] - 0.2 <= pz <= sb[3] + 0.2):
                 problems.append(f"NPC 동선이 구조물과 겹침: {n['id']} ({px},{pz}) / {sb[4]}")
+
+# route 선분이 건물 발자국을 지나지 않는지 — 먼 NPC는 A* 없이 직선으로 걷는다 (tools/fix-npc-wall-clearance.py 와 같은 규칙)
+for n in npcs:
+    rt = n.get("route") or []
+    if len(rt) < 2:
+        continue
+    for i in range(len(rt)):
+        a, b = rt[i], rt[(i + 1) % len(rt)]
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        st = max(1, int(math.ceil(L / 0.2)))
+        hit = None
+        for k in range(st + 1):
+            t = k / st
+            px, pz = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            for h, hb in zip(halls, hall_boxes):
+                if abs((h.get("baseY") or 0) - (n.get("y") or 0)) < 1.0 and npc_in_box({"x": px, "z": pz}, hb, 0.0):
+                    hit = h
+                    break
+            if hit:
+                break
+        if hit:
+            problems.append(f"NPC 동선 선분이 건물을 지남: {n['id']} ({a[0]},{a[1]})→({b[0]},{b[1]}) / {hit.get('sign','?')}")
 
 # 7.7 출발점·역참·출구 여유
 for name, (px, pz) in [("spawn", (0, 33.6)), ("travel", (0, 212.8)), ("exit", (0, 235.2))]:

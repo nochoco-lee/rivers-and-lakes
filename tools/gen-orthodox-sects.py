@@ -41,6 +41,39 @@ def rot_swap(rot):
     return abs(abs(math.sin(rot)) - 1) < 0.1
 
 
+# NPC 벽 여유 (tools/fix-npc-wall-clearance.py · gen-shaolin.py 와 같은 규칙)
+WALL_T = 0.35      # openBuilding 벽 두께
+INNER_SPAWN = 1.25 # 실내 스폰: 벽 안쪽면에서 최소 여유 (m)
+INNER_KEEP = 1.0   # 실내: (벽 여유 - wanderRadius) 최소 (m)
+AISLE = 1.25       # 중앙 통로 반폭 (|local x| < 1.25 는 가구가 없다)
+EPS = 0.03
+
+
+def fit_indoor(h, lx, lz, wander):
+    """실내 NPC 자리를 벽 여유 규칙에 맞춘다. 중앙 통로(|lx|<1.25) 안에서만 안쪽으로 밀고,
+    그래도 모자라면 wanderRadius 를 줄인다."""
+    w, d = h["w"], h["d"]
+    wr = 2.0 if wander is None else wander
+
+    def clearance(x, z):
+        return min(w / 2 - WALL_T - abs(x), d / 2 - WALL_T - abs(z))
+
+    c = clearance(lx, lz)
+    if c < INNER_SPAWN and abs(lx) < AISLE:
+        need = max(INNER_SPAWN + EPS, wr + INNER_KEEP + EPS)
+        need = min(need, max(INNER_SPAWN + EPS, min(w / 2 - WALL_T, d / 2 - WALL_T)))
+        if w / 2 - WALL_T - abs(lx) < need:
+            hx = max(0.0, w / 2 - WALL_T - need)
+            lx = math.copysign(min(abs(lx), hx), lx) if lx != 0 else 0.0
+        if d / 2 - WALL_T - abs(lz) < need:
+            hz = max(0.0, d / 2 - WALL_T - need)
+            lz = math.copysign(min(abs(lz), hz), lz) if lz != 0 else 0.0
+        c = clearance(lx, lz)
+    if c - wr < INNER_KEEP:
+        wr = max(0.0, math.floor((c - INNER_KEEP - 0.02) * 100 + 1e-6) / 100)
+    return lx, lz, wr
+
+
 def box_of(x, z, w, d, rot=0.0):
     if rot_swap(rot):
         w, d = d, w
@@ -233,6 +266,7 @@ class Sect:
             px, pz = lx, lz
         else:
             px, pz = slots[slot]
+        px, pz, wander = fit_indoor(h, px, pz, wander)  # 벽 여유 규칙 (gen-shaolin.py 와 동일)
         wx, wz = self._l2w(h, px, pz)
         return self.npc(nid, name, wx, h["baseY"], wz, role, job, zone, line, wander=wander, **kw)
 
@@ -534,6 +568,14 @@ class Sect:
                 lz = dx * s + dz * c
                 if abs(lx) > 0.95 or lz < -inside_own["d"] / 2 + 1.5 or lz > inside_own["d"] / 2 - 0.8:
                     P.append(f"실내 NPC 위치주의: {n['id']} local=({lx:.2f},{lz:.2f}) in {inside_own.get('sign')}")
+                # 벽 여유: 스폰 1.25m · (여유 - wanderRadius) 1.0m (재실행해도 테스트 통과)
+                ww, dd = inside_own["w"], inside_own["d"]
+                clr = min(ww / 2 - WALL_T - abs(lx), dd / 2 - WALL_T - abs(lz))
+                wr = n.get("wanderRadius", 2.0)
+                if clr < INNER_SPAWN - 1e-6:
+                    P.append(f"실내 NPC 벽 여유 부족: {n['id']} {clr:.2f}m in {inside_own.get('sign')}")
+                if clr - wr < INNER_KEEP - 1e-6:
+                    P.append(f"실내 NPC 배회가 벽에 닿음: {n['id']} 여유 {clr:.2f} - wr {wr:.2f} in {inside_own.get('sign')}")
             else:
                 for hb, h in zip(hall_boxes, halls):
                     if abs((h.get("baseY") or 0) - bottom) < 1.0 and npc_in_box(n, hb, 0.2):
@@ -571,6 +613,27 @@ class Sect:
                 for sb in struct:
                     if sb[4] != "문" and (sb[0] - 0.2 <= px <= sb[1] + 0.2 and sb[2] - 0.2 <= pz <= sb[3] + 0.2):
                         P.append(f"NPC 동선이 구조물과 겹침: {n['id']} ({px},{pz}) / {sb[4]}")
+        # route 선분이 건물 발자국을 지나지 않는지 — 먼 NPC는 A* 없이 직선으로 걷는다
+        for n in self.npcs:
+            rt = n.get("route") or []
+            if len(rt) < 2:
+                continue
+            for i in range(len(rt)):
+                a, b = rt[i], rt[(i + 1) % len(rt)]
+                L = math.hypot(b[0] - a[0], b[1] - a[1])
+                st = max(1, int(math.ceil(L / 0.2)))
+                hit = None
+                for k in range(st + 1):
+                    t = k / st
+                    px, pz = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                    for h, hb in zip(halls, hall_boxes):
+                        if abs((h.get("baseY") or 0) - (n.get("y") or 0)) < 1.0 and npc_in_box({"x": px, "z": pz}, hb, 0.0):
+                            hit = h
+                            break
+                    if hit:
+                        break
+                if hit:
+                    P.append(f"NPC 동선 선분이 건물을 지남: {n['id']} ({a[0]},{a[1]})→({b[0]},{b[1]}) / {hit.get('sign','?')}")
         # 출발점·역참·출구
         for nm, px, pz in [("spawn", self.spawn["start"]["x"], self.spawn["start"]["z"]),
                            ("travel", self.travel["x"], self.travel["z"])]:
@@ -763,7 +826,7 @@ def build_huashan(old):
     s.in_hall("t2_dorm", "huashan_dorm1", "화산승방 제자", C, "resident", "outer", "내일 검시 대비를 하고 있소.", slot="front", wander=1.0)
     s.in_hall("t2_daseon", "huashan_daseon_owner", "다선정 주인", C, "tea_host", "outer", "매화차가 입에 맞을 것이오.", slot="back", wander=1.12)
     s.npc("huashan_inner_guard2", "내문지기", -4.5, T2Y, -116.5, M, "guard", "outer", "검을 거둔 자만 들이오.", wander=2.24)
-    s.npc("huashan_t2_patrol", "매화당 순찰 제자", -45, T2Y, -60, M, "patrol", "outer", "연무장 주변을 도는 중이오.", route=[[-45, -60], [-45, -105], [45, -105], [45, -60]], speed=1.5)
+    s.npc("huashan_t2_patrol", "매화당 순찰 제자", -45, T2Y, -66, M, "patrol", "outer", "연무장 주변을 도는 중이오.", route=[[-45, -66], [-45, -105], [45, -105], [45, -66]], speed=1.5)
     # T3 core (기존 4 + 새 10)
     s.in_hall("k_main", "huashan_chief_disciple", "수제자", M, "martial", "core", "자하의 검기를 잊지 마라.", slot="front", wander=1.12)
     s.in_hall("k_sutra", "huashan_librarian", "장서각지기", C, "clerk", "core", "화산 비급은 함부로 못 보오.", slot="front", wander=1.12)
@@ -2123,7 +2186,7 @@ def build_diancang(old):
     s.npc("diancang_npc1", "연무장 사형", -50.4, V, 28, M, "martial", "outer", "점창의 검은 구름을 찌릅니다.", wander=7)
     s.npc("diancang_arena_spar", "운해검 수련생", -64, V, 20, M, "martial", "outer", "운해검을 맞대고 있소.", wander=5)
     s.npc("diancang_herb_gatherer", "창산 약초꾼", -110, V, 56, C, "porter", "outer", "점창산의 약초를 캤소.", wander=6)
-    s.npc("diancang_east_patrol", "계곡 순찰 제자", 80, V, 36, M, "patrol", "core", "이해 계곡을 도는 중이오.", route=[[40, 36], [120, 36], [120, 4], [40, 4]], speed=1.5)
+    s.npc("diancang_east_patrol", "계곡 순찰 제자", 80, V, 36, M, "patrol", "core", "이해 계곡을 도는 중이오.", route=[[40, 36], [131, 36], [131, 4], [40, 4]], speed=1.5)
     # 서봉 T_west (base 8.75)
     s.in_hall("t_w_guest", "diancang_host", "지객 제자", M, "martial", "outer", "창산 바람이 시원하오.", slot="back", wander=1.12)
     s.in_hall("t_w_book", "diancang_librarian", "장서각지기", C, "clerk", "outer", "검보가 많소.", slot="front", wander=1.12)
