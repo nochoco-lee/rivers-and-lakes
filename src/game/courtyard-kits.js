@@ -3,14 +3,14 @@
 // 약초원·연단 마당 / 노천 찻집·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612292700";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612292700";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612292700";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612292700";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292700";
-import { Part } from "./geom.js?v=202612292700";
-import { curvedRoof } from "./roof.js?v=202612292700";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612292700";
+import { M, S } from "./state.js?v=202612292800";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612292800";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612292800";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612292800";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612292800";
+import { Part } from "./geom.js?v=202612292800";
+import { curvedRoof } from "./roof.js?v=202612292800";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612292800";
 
 const DARK = 0x4a3826;
 
@@ -409,9 +409,10 @@ function drawTeaPavilion(spec, style, g) {
     B(pav.w - 0.2, 0.18, 0.18, style.wood, plx, pav.pillarH - 0.22, plz + s * 2.45);
     B(0.18, 0.18, pav.d - 0.2, style.wood, plx + s * 2.45, pav.pillarH - 0.22, plz);
   }
-  // 곡선 기와 지붕 (우진각)
+  // 곡선 기와 지붕 (우진각) — 정자 중심(plx, plz)에 올려야 용마루가 기둥 위에 선다
   const eaveY = pav.pillarH - 0.12, ridgeY = eaveY + 1.5;
-  tiledRoof(pav.w + 0.5, pav.d + 0.5, eaveY, ridgeY, 0.72, style.roof, g, { lift: 0.4, cols: 10, rows: 6 });
+  const roofG = new THREE.Group(); roofG.position.set(plx, 0, plz); g.add(roofG);
+  tiledRoof(pav.w + 0.5, pav.d + 0.5, eaveY, ridgeY, 0.72, style.roof, roofG, { lift: 0.4, cols: 10, rows: 6 });
   C(0.1, 0.16, 0.34, style.gold, plx, ridgeY + 0.1, plz, 8);
   const fin = sph(0.17, 9, 6, style.gold); fin.position.set(plx, ridgeY + 0.36, plz); g.add(fin);
 
@@ -889,7 +890,8 @@ function drawSteleShrine(spec, style, g) {
       B(0.16, 0.16, pv.d - 0.3, style.wood, lx + s * (pv.w / 2 - 0.25), pv.pillarH - 0.2, lz);
     }
     const eaveY = pv.pillarH - 0.1;
-    tiledRoof(pv.w + 0.5, pv.d + 0.5, eaveY, pv.ridgeH, 0.6, style.roof, g, { lift: 0.34, cols: 9, rows: 5 });
+    const roofG = new THREE.Group(); roofG.position.set(lx, 0, lz); g.add(roofG);
+    tiledRoof(pv.w + 0.5, pv.d + 0.5, eaveY, pv.ridgeH, 0.6, style.roof, roofG, { lift: 0.34, cols: 9, rows: 5 });
     C(0.09, 0.14, 0.3, style.gold, lx, pv.ridgeH + 0.08, lz, 8);
     const fin = sph(0.16, 9, 6, style.gold); fin.position.set(lx, pv.ridgeH + 0.32, lz); g.add(fin);
     for (const sx of [-1, 1]) {
