@@ -169,10 +169,10 @@ export function raiseHips(t) {
 //     1.15–1.55 깊은 활보(弓步) 쌍권(雙拳) 폭발 · 1.55–2.20 잔심 홀드 후 중립 복귀
 //     · 정면 +Z, 왼쪽 +X, Y+ = 좌회전(오른어깨가 앞으로).
 //     · 주인공(곧은 팔)과 방장 스님(굽은 팔·석장)이 같은 클립 하나로 같은 궤적을 그린다.
-//       방장 스님의 굽은 오른팔은 rig.js ABBOT_POSE_OFFSETS.baeboshin 이 경첩축으로 편다.
-//     · 왼손 손끝 방향은 석장(+Y)과 정확히 반대(rest 에서 손끝 −Y · 석장 +Y)라,
-//       손목(LeftHand X)을 handW 목표로 풀어 손끝이 늘 아래(석장은 늘 위)를 향하게 한다.
-//       → 주인공은 손끝이 아래로 꺾인 '누르는 장(按掌)' 꼴, 방장 스님 석장은 늘 위로 선다.
+//     · 왼손·오른손 손목은 곧게 편 중립(rest) 그대로 둔다 — 주인공·일반 NPC 의 쌍권이
+//       손끝이 아래로 꺾이지 않고 팔뚝과 일직선으로 곧게 뻗는다.
+//       방장 스님의 굽은 오른팔 펴기와 석장 세우기(왼손목 보정)는 전부 리그별 보정
+//       rig.js ABBOT_POSE_OFFSETS.baeboshin 이 맡는다(공용 클립에는 석장용 꺾임 없음).
 //     · 다리는 무릎·발목을 월드 기준으로 풀어 발바닥이 바닥에 붙게 하고, Hips 높이는
 //       baeboshinHipsAt 이 두 리그의 최저 발바닥에 맞춰 계산한다(walk 과 같은 방식).
 // ============================================================
@@ -189,8 +189,6 @@ export const BAE_KEYS = {
   // 왼팔: 옆구리(chL) ↔ 쌍권(dL)
   chL: [[0, 0], [0.45, 1], [1.22, 1], [1.42, 0.3], [1.57, 0], [2.2, 0]],
   dL: [[0, 0], [1.18, 0], [1.32, 0.45], [1.57, 1], [1.72, 1], [1.98, 0.35], [2.15, 0], [2.2, 0]],
-  // 왼손 손끝의 월드 X 기울기 목표(rad, + = 손끝이 뒤로 → 석장은 앞으로 기울며 바닥이 뜬다)
-  handW: [[0, 0], [0.45, 0.16], [0.80, 0.16], [1.05, 0.18], [1.20, 0.16], [1.57, -0.20], [1.72, -0.20], [2.05, 0], [2.2, 0]],
 };
 export function baeboshinChannels(t) {
   const o = {};
@@ -206,7 +204,7 @@ function baeArm(yaw, x, z, bend) {
 }
 export function baeboshinPose(t) {
   const c = baeboshinChannels(t);
-  const { horse, lunge, lean, twist, chR, pR, dR, dL, chL, handW } = c;
+  const { horse, lunge, lean, twist, chR, pR, dR, dL, chL } = c;
   // ---- 몸통: 앞으로 기울임 + 비틀림(고개는 90% 되돌려 정면 고정) ----
   const hipsQ = qEuler(0.10 * lean, 0.18 * twist, 0);
   const spineQ = qEuler(0.30 * lean, 0.24 * twist, 0);
@@ -232,21 +230,21 @@ export function baeboshinPose(t) {
   const rArmZ = -0.14 * chR - 0.02 * pR - 0.06 * dR;
   const rBend = -1.55 * chR - 0.10 * pR - 0.10 * dR;
   const RA = baeArm(rArmY, rArmX, rArmZ, rBend);
-  // ---- 왼팔: 옆구리로 당겼다가 쌍권으로 앞(+Z) — 팔꿈치 굽힘은 살짝, 손목이 석장/손끝 방향을 지킨다 ----
+  // ---- 왼팔: 옆구리로 당겼다가 쌍권으로 앞(+Z) — 오른 직권과 대칭으로 수평하게 뻗는다 ----
+  //      (주인공 양 손이 나란히 수평으로 나가고, 왼손목은 중립이라 손끝이 팔뚝과 일직선)
   const lShY = -0.06 * chL - 0.22 * dL;
-  const lArmX = 0.42 * chL - 1.42 * dL;
-  // 비틀림 동안 옆구리 자세를 붙잡아 주고, 쌍권에서는 바깥으로 벌려 방장 스님 석장이 얼굴 앞을 가로지르지 않게
-  const lArmY = -0.45 * twist + 0.34 * dL;
-  const lArmZ = 0.04 * chL + 0.10 * dL;
+  const lArmX = 0.42 * chL - 1.78 * dL;
+  // 비틀림 동안 옆구리 자세를 붙잡아 주고, 쌍권에서는 오른팔과 같은 높이로 뻗는다
+  const lArmY = -0.45 * twist + 0.30 * dL;
+  const lArmZ = 0.04 * chL + 0.04 * dL;
   const lBend = -1.32 * chL - 0.10 * dL;
   const LA = baeArm(lArmY, lArmX, lArmZ, lBend);
-  // 손끝의 월드 X 기울기가 handW 목표가 되도록 손목을 풀어 준다(rest 손끝 = −Y → 석장 = +Y 반대)
-  const lHandX = handW - (lean + lArmX + lBend);
+  // 양손 손목은 클립에서 건드리지 않는다(중립 rest = 팔뚝과 일직선).
   return poseOf({
     Hips: hipsQ,
     Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
     LeftShoulder: qY(lShY), RightShoulder: qY(rShY),
-    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qX(lHandX),
+    LeftArm: LA.arm, LeftForeArm: LA.fore,
     RightArm: RA.arm, RightForeArm: RA.fore,
     LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: toeL,
     RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: toeR,
