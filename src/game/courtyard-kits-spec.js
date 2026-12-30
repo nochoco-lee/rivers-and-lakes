@@ -13,8 +13,8 @@
 // 여기서 월드 좌표로 옮긴다. 입구는 남쪽(+z).
 import {
   PLUM_CLIMB_POLES, PLUM_CLIMB_BELL, PLUM_CLIMB_FINISH_MARKER, PLUM_CLIMB_SUMMIT_INDEX,
-} from "./plum-climb.js?v=202612301800";
-import { herbSproutSlots } from "./herb-gathering.js?v=202612301800";
+} from "./plum-climb.js?v=202612301900";
+import { herbSproutSlots } from "./herb-gathering.js?v=202612301900";
 
 export const COURTYARD_STEP_UP = 0.42; // collision-core.STEP_UP 미러
 export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"];
