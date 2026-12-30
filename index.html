@@ -24,6 +24,33 @@
   #hpFill { background:#d94f3d; } #enFill { background:#4fa3d9; }
   #hpNum { font-size:11px; min-width:44px; text-align:right; }
   #titleLine { color:#ffd75e; font-size:12px; font-weight:700; margin-top:3px; white-space:nowrap; overflow:hidden; }
+  /* 36단계 무협 경지 — HUD 한 줄(작게) + ☰ 상세 패널의 경지 카드 (realm.js) */
+  #realmLine { margin-top:2px; font-size:11.5px; font-weight:800; color:#ffe9b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #realmLine .realmStep { color:#cbbd9c; font-weight:600; font-size:10px; margin-left:3px; }
+  #realmPanel { margin:0 0 8px; padding:9px 10px 8px; border-radius:10px;
+    background:linear-gradient(160deg, rgba(42,34,20,.94), rgba(18,14,9,.94));
+    border:1px solid rgba(255,215,94,.45); box-shadow:inset 0 0 22px rgba(255,215,94,.06); }
+  #realmTop { display:flex; align-items:baseline; gap:6px; }
+  #realmTitle { font-size:19px; font-weight:800; letter-spacing:1px; color:#ffd75e;
+    text-shadow:0 1px 6px rgba(0,0,0,.55); }
+  #realmStep { margin-left:auto; font-size:11px; font-weight:700; color:#cbbd9c;
+    border:1px solid rgba(255,233,184,.35); border-radius:999px; padding:1px 7px; white-space:nowrap; }
+  #realmNextRow { display:flex; justify-content:space-between; align-items:baseline; font-size:11.5px;
+    color:#e8dcc0; margin-top:4px; }
+  #realmPct { color:#ffe9b8; font-size:12.5px; }
+  .realmBar { height:9px; border-radius:6px; background:rgba(255,255,255,.14); overflow:hidden; margin-top:3px; }
+  .realmBar > div { height:100%; width:0; border-radius:6px; transition:width .25s;
+    background:linear-gradient(90deg, #8a6a2a, #ffd75e); box-shadow:0 0 8px rgba(255,215,94,.45); }
+  #realmHintLine { font-size:11.5px; color:#ffe9b8; margin-top:5px; line-height:1.45; }
+  #realmAxes { margin-top:6px; border-top:1px solid rgba(245,234,210,.16); padding-top:5px;
+    display:flex; flex-direction:column; gap:4px; }
+  .realmAxisRow { display:flex; align-items:center; gap:5px; font-size:11px; }
+  .realmAxisLabel { width:24px; color:#ffd75e; font-weight:700; flex:none; }
+  .realmAxisTitle { width:72px; color:#f5ead2; font-weight:700; white-space:nowrap; flex:none; }
+  .realmAxisBar { flex:1; height:6px; border-radius:4px; background:rgba(255,255,255,.14); overflow:hidden; }
+  .realmAxisBar > div { height:100%; border-radius:4px; transition:width .25s; }
+  .realmAxisPct { width:30px; text-align:right; color:#cbbd9c; font-size:10px; flex:none; }
+  #realmJumpLine { margin-top:5px; font-size:10.5px; color:#cbbd9c; line-height:1.4; }
   /* 칩 줄은 HUD(왼쪽 148px) 침범 없이 오른쪽 영역 안에서만 줄바꿈한다.
      예전에는 한 줄 nowrap이라 모바일에서 나침반·HUD 위로 겹쳐 무장 칩이
      나침반(z20) 아래 깔려 보이지도 눌리지도 않았다 (2026-12-27 피드백). */
@@ -326,7 +353,7 @@
     font-weight:700; color:#fff2d8; background:rgba(52,116,58,.9); border:1px solid rgba(200,255,180,.55);
     border-radius:999px; padding:4px 9px; min-height:26px; }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612302200"></script>
+<script src="src/game/vendor/three.min.js?v=202612302300"></script>
 <script>window.__errs=[];addEventListener("error",function(e){try{window.__errs.push(String((e&&e.message)||"")+" @"+((e&&e.filename)||"").split("/").pop()+":"+((e&&e.lineno)||0));}catch(_){}});addEventListener("unhandledrejection",function(e){try{window.__errs.push("rej: "+String(e&&e.reason));}catch(_){}});</script>
 <!-- hex 색을 sRGB로 해석해 출력 단계의 sRGB 인코딩과 짝을 맞춘다 (모듈보다 먼저 실행) -->
 <script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
@@ -340,6 +367,7 @@
   <div class="barRow"><span class="ico">❤</span><div class="bar"><div id="hpFill" style="width:100%"></div></div><span id="hpNum">100/100</span></div>
   <div class="barRow"><span class="ico">⚡</span><div class="bar"><div id="enFill" style="width:100%"></div></div></div>
   <div id="titleLine">무명소졸</div>
+  <div id="realmLine" aria-label="무협 경지">🏔 <span id="realmHudTitle">범인 초입</span><span class="realmStep" id="realmHudStep">1/36</span></div>
 </div>
 <div id="chips">
   <span class="chip" id="alertChip">⚠ 경계</span>
@@ -362,6 +390,14 @@
 </div>
 <div id="detailPanel">
   <button id="detailCloseBtn" type="button">✕ 닫기</button>
+  <div id="realmPanel" aria-label="무협 경지">
+    <div id="realmTop"><span id="realmTitle">범인 초입</span><span id="realmStep">1 / 36</span></div>
+    <div id="realmNextRow"><span id="realmNextText">범인 중기까지</span><b id="realmPct">0%</b></div>
+    <div class="realmBar"><div id="realmBarFill"></div></div>
+    <div id="realmHintLine">다음: 경공 도약 높이·거리 ↑</div>
+    <div id="realmAxes"></div>
+    <div id="realmJumpLine"></div>
+  </div>
   <div id="zoneLine">📍 <span id="zone">객잔 마당</span></div>
   <div id="sectLine">🏯 무소속 낭인</div>
   <div id="ledgerLine">은원 장부: 은혜 0 · 원한 0</div>
@@ -464,6 +500,6 @@
 눌러 무장</button>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612302200"></script>
+<script type="module" src="src/game/main.js?v=202612302300"></script>
 </body>
 </html>

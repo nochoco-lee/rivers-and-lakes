@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612302200";
-import { toast } from "./ui.js?v=202612302200";
+import { titleFor } from "./rules.js?v=202612302300";
+import { toast } from "./ui.js?v=202612302300";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -16,6 +16,7 @@ export const M = {
   plumClimbCourse: null, // 소림 매화장 등반 코스 월드 좌표 { hubId, cx, cz, baseY, poles, bell, safeRadius }
   herbGarden: null,  // 약초밭 미니게임 마당 { hubId, cx, cz, by, beds, slots, herbGame } — 거점 청크 런타임
   herbGameFx: null,  // 약초밭 솟음·채집 동적 메시(약초·링·버스트) — 거점 청크 런타임
+  realmPreview: null, // ?test=1 경지 미리보기 { axesOverride } — 테스트 전용, 세이브에 남지 않는다
 };
 export const S = {
   tick: 0, started: false, faction: "nangin", debt: 0, // debt: 객잔에 진 배상 빚

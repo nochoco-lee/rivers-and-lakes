@@ -144,24 +144,32 @@ test("소림 인물 프로필: 무협 금지어 0건 (데이터·모듈)", () =>
   }
 });
 
-test("인물 프로필 순수 로직: 정성 등급 — 숫자 능력치를 노출하지 않는다", () => {
-  assert.equal(qualitativeTier(95).name, "절정(絶頂)");
-  assert.equal(qualitativeTier(78).name, "일류(一流)");
-  assert.equal(qualitativeTier(60).name, "이류(二流)");
-  assert.equal(qualitativeTier(45).name, "삼류(三流)");
-  assert.equal(qualitativeTier(25).name, "초입(初入)");
+test("인물 프로필 순수 로직: 36단계 경지 등급 — 숫자 능력치를 노출하지 않는다", () => {
+  // 2026-12-30: 옛 6단계(범인/초입/삼류/이류/일류/절정)에서 정전 36단계(9대 경지 × 4소경지, realm.js)로 통일
+  assert.equal(qualitativeTier(95).name, "화경(化境)");
+  assert.equal(qualitativeTier(95).title, "화경 완숙");
+  assert.equal(qualitativeTier(78).name, "절정(絶頂)");
+  assert.equal(qualitativeTier(78).title, "절정 완숙");
+  assert.equal(qualitativeTier(60).name, "일류(一流)");
+  assert.equal(qualitativeTier(45).name, "이류(二流)");
+  assert.equal(qualitativeTier(25).name, "삼류(三流)");
   assert.equal(qualitativeTier(8).name, "범인(凡人)");
-  assert.equal(qualitativeTier(90), qualitativeTier(100), "상한 경계");
-  assert.equal(qualitativeTier(-5), qualitativeTier(0), "하한 경계");
-  assert.equal(overallTier(byId.get("shaolin_abbot").stats).key, "peak");
-  assert.equal(overallTier(byId.get("shaolin_waiter").stats).key, "mortal");
+  assert.equal(qualitativeTier(90).title, "초절정 완숙");
+  assert.equal(qualitativeTier(100).title, "현경 완숙");
+  assert.deepEqual(qualitativeTier(-5), qualitativeTier(0), "하한 경계");
+  assert.equal(overallTier(byId.get("shaolin_abbot").stats).key, "hyeongyeong");
+  assert.equal(overallTier(byId.get("shaolin_abbot").stats).title, "현경 초입");
+  assert.equal(overallTier(byId.get("shaolin_waiter").stats).key, "beomin");
 
   const abbot = byId.get("shaolin_abbot");
   const summary = strengthSummary(abbot.stats);
-  assert.ok(summary.includes("절정"));
+  assert.ok(summary.includes("무공 현경 초입"));
+  assert.ok(summary.includes("내공 현경 초입"));
   assert.ok(!/\d/.test(summary), "등급 요약에 숫자 없음");
   const waiter = strengthSummary(byId.get("shaolin_waiter").stats);
-  assert.ok(waiter.includes("범인"));
+  assert.ok(waiter.includes("무공 범인 후기"));
+  // 경지 이름에 '원만'·'극기'·'대성' 금지
+  for (const w of ["원만", "극기", "대성"]) assert.ok(!summary.includes(w));
 
   assert.equal(profileName(abbot), "혜공");
   assert.equal(nameplateText(abbot), "혜공", "머리 위 이름표는 개인 이름");
@@ -177,13 +185,13 @@ test("인물 프로필 순수 로직: 인물 카드(성격·출신·배경·정�
   const info = profileInfoText(abbot, byId);
   assert.ok(info.includes("혜공 (방장 스님) · 숭산 노수(嵩山老叟)"));
   assert.ok(info.includes("자애로움") && info.includes("78세") && info.includes("숭산 출신"));
-  assert.ok(info.includes("절정"));
+  assert.ok(info.includes("현경 초입"));
   assert.ok(info.includes("인연") && info.includes("혜오(수제자)"));
   assert.ok(!/Lv\.?\s*\d/.test(info), "Lv.99 같은 수치 HUD 없음");
   // 원시 능력치 숫자가 카드에 새어 나오지 않는다
   const lines = profileInfoLines(abbot, byId);
   assert.ok(lines.length >= 5);
-  assert.ok(lines.some((l) => l.includes("무공 절정(絶頂)")));
+  assert.ok(lines.some((l) => l.includes("무공 현경 초입")));
 
   // 대사: 원래 line + 성격 + 배경 + 시간대 (+ 날씨) 섞임
   const def = npcById.get("shaolin_abbot");

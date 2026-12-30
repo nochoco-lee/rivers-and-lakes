@@ -1,26 +1,27 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612302200";
-import { $ } from "./dom.js?v=202612302200";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612302200";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612302200";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612302200";
-import { camYaw } from "./input.js?v=202612302200";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612302200";
-import { inventoryEntries } from "./economy.js?v=202612302200";
-import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612302200";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612302200";
-import { cityQuestHudLine } from "./quests.js?v=202612302200";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612302200";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612302200";
-import { weatherHudLine } from "./weather.js?v=202612302200";
-import { magyoLine } from "./magyo.js?v=202612302200";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612302200";
-import { horseHudLine } from "./horse.js?v=202612302200";
-import { storyHudLine } from "./story.js?v=202612302200";
-import { toggleArmed } from "./armed.js?v=202612302200";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612302200";
-import { activeBlessing } from "./courtyard-rules.js?v=202612302200";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612302300";
+import { $ } from "./dom.js?v=202612302300";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612302300";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612302300";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612302300";
+import { camYaw } from "./input.js?v=202612302300";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612302300";
+import { inventoryEntries } from "./economy.js?v=202612302300";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612302300";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612302300";
+import { cityQuestHudLine } from "./quests.js?v=202612302300";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612302300";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612302300";
+import { weatherHudLine } from "./weather.js?v=202612302300";
+import { magyoLine } from "./magyo.js?v=202612302300";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612302300";
+import { horseHudLine } from "./horse.js?v=202612302300";
+import { storyHudLine } from "./story.js?v=202612302300";
+import { toggleArmed } from "./armed.js?v=202612302300";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612302300";
+import { activeBlessing } from "./courtyard-rules.js?v=202612302300";
+import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js?v=202612302300";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
@@ -291,8 +292,92 @@ export function updateMartialPanel() {
     ` · 최대 체력 ${100 + b.maxHp}`;
   list.appendChild(sum);
 }
+// ---------- 36단계 무협 경지 (realm.js) — 플레이어 상태창·HUD 경지 줄 ----------
+// 수동 스탯 분배 없음: 배운 무공·비무 전적·약초/조제·평판/주이야기에서 5축을 자동 유도한다.
+// M.realmPreview 는 ?test=1 미리보기 전용(세이브에 남지 않는다).
+let realmPanelKey = "";
+let realmUpdatedAt = -1e9;
+/** 현재 플레이어 경지 요약: 5축 + 종합 + 경공 도약 프로필. 테스트 훅도 이 함수를 본다. */
+export function currentRealmSummary() {
+  const pv = M.realmPreview || null;
+  const opts = pv && pv.axesOverride ? { axesOverride: pv.axesOverride } : {};
+  const axes = computePlayerFiveAxes(S, martialArtDefs(), opts);
+  const overallScore = overallScoreFromAxes(axes);
+  const overall = realmFromScore(overallScore);
+  const axisRealms = {};
+  for (const k of AXIS_KEYS) axisRealms[k] = realmFromScore(axes[k]);
+  const lightnessProfile = lightnessJumpProfile(axes.lightness);
+  return { axes, axisRealms, overallScore, overall, lightnessProfile };
+}
+/** HUD 경지 줄 + ☰ 상세 패널 경지 카드(진행 바·5축·다음 보상·도약 미리보기). */
+export function updateRealmPanel(view) {
+  const v = view || currentRealmSummary();
+  const ov = v.overall, jump = v.lightnessProfile;
+  const key = [ov.rank, ov.progressPct, ov.title, ov.nextTitle || "", ov.nextHint,
+    jump.jumpVelScale, jump.moveSpeedScale, jump.colorTier,
+    ...AXIS_KEYS.map((k) => `${k}:${v.axes[k]}:${v.axisRealms[k].title}:${v.axisRealms[k].progressPct}`)].join("|");
+  if (key === realmPanelKey) return;
+  realmPanelKey = key;
+  const hudTitle = $("realmHudTitle"), hudStep = $("realmHudStep");
+  if (hudTitle) { hudTitle.textContent = ov.title; hudTitle.style.color = ov.hex; }
+  if (hudStep) hudStep.textContent = `${ov.rank}/36`;
+  const titleEl = $("realmTitle");
+  if (!titleEl) return;
+  titleEl.textContent = ov.title;
+  titleEl.style.color = ov.hex;
+  titleEl.style.textShadow = `0 1px 6px rgba(0,0,0,.55), 0 0 14px ${ov.hex}88`;
+  const stepEl = $("realmStep");
+  if (stepEl) stepEl.textContent = `${ov.rank} / 36 · ${ov.colorName}`;
+  const nextText = $("realmNextText");
+  if (nextText) nextText.textContent = ov.nextTitle ? `다음 ${ov.nextTitle}까지` : "현경 완숙 — 무리의 극";
+  const pctEl = $("realmPct");
+  if (pctEl) pctEl.textContent = `${ov.progressPct}%`;
+  const fill = $("realmBarFill");
+  if (fill) {
+    fill.style.width = `${ov.progressPct}%`;
+    fill.style.background = `linear-gradient(90deg, ${ov.hex}77, ${ov.hex})`;
+    fill.style.boxShadow = `0 0 8px ${ov.hex}88`;
+  }
+  const hintEl = $("realmHintLine");
+  if (hintEl) hintEl.textContent = ov.nextTitle ? `다음 보상: ${ov.nextHint}` : ov.nextHint;
+  const jumpEl = $("realmJumpLine");
+  if (jumpEl)
+    jumpEl.textContent = `경공 도약: 정점 ${jump.maxReachableHeight.toFixed(2)}m · 수평 ${jump.maxReachableGap.toFixed(2)}m` +
+      ` · 이동 ×${jump.moveSpeedScale.toFixed(2)} · ${jump.colorName} 기둥 ${jump.colorTier + 1}/9`;
+  const box = $("realmAxes");
+  if (!box) return;
+  box.innerHTML = "";
+  for (const k of AXIS_KEYS) {
+    const r = v.axisRealms[k];
+    const row = document.createElement("div");
+    row.className = "realmAxisRow";
+    const label = document.createElement("span");
+    label.className = "realmAxisLabel";
+    label.textContent = AXIS_LABELS[k];
+    const t = document.createElement("span");
+    t.className = "realmAxisTitle";
+    t.textContent = r.title;
+    t.style.color = r.hex;
+    const bar = document.createElement("div");
+    bar.className = "realmAxisBar";
+    const inner = document.createElement("div");
+    inner.style.width = `${r.progressPct}%`;
+    inner.style.background = r.hex;
+    bar.appendChild(inner);
+    const pct = document.createElement("span");
+    pct.className = "realmAxisPct";
+    pct.textContent = `${r.progressPct}%`;
+    row.append(label, t, bar, pct);
+    box.appendChild(row);
+  }
+}
 export function updateHud() {
   const p = S.player;
+  const nowMs = typeof performance !== "undefined" ? performance.now() : 0;
+  if (nowMs - realmUpdatedAt > 150) { // 경지 계산은 0.15초마다 (HUD는 매 프레임)
+    realmUpdatedAt = nowMs;
+    updateRealmPanel();
+  }
   if (!detailBound) { // ☰ 상세 패널 토글 (은원/구역/배속/조작법은 접어둔다)
     detailBound = true;
     const panel = $("detailPanel");

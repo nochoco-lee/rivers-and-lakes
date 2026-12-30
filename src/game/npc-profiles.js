@@ -4,35 +4,32 @@
 //
 // THREE·S·DOM 없음 → 노드 테스트(tests/npc-profiles.test.ts)에서 그대로 검증한다.
 // 숫자 능력치는 머리 위에 띄우지 않는다(사용자 "보여 주지 말고 겪게 하라").
-// 인물 살펴보기에서는 무협 용어의 정성적 등급으로만 표현한다.
+// 인물 살펴보기에서는 통일된 36단계 무협 경지(9대 경지 × 4소경지)로만 표현한다 — realm.js.
+//   예: 혜공 무공 96 → 현경 초입 · 청운 경공 86 → 초절정 중기 · 진소이 무공 11 → 범인 후기
+import { realmFromScore } from "./realm.js?v=202612302300";
 
-const TIERS = [
-  { key: "peak", min: 90, name: "절정(絶頂)", note: "천하에 이름이 오를 만한 경지" },
-  { key: "first", min: 75, name: "일류(一流)", note: "강호에서 한 수 꼽히는 경지" },
-  { key: "second", min: 55, name: "이류(二流)", note: "제법 묵직한 실력을 갖춘 경지" },
-  { key: "third", min: 38, name: "삼류(三流)", note: "기본기를 다져 가는 경지" },
-  { key: "entry", min: 22, name: "초입(初入)", note: "이제 첫걸음을 뗀 경지" },
-  { key: "mortal", min: 0, name: "범인(凡人)", note: "무공과 거리가 먼 평범한 사람" },
-];
-
+/** 0..100 능력치 → 36단계 경지 등급 { key, name, title, note, realm }. */
 export function qualitativeTier(score) {
-  const v = Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : 0;
-  return TIERS.find((t) => v >= t.min) || TIERS[TIERS.length - 1];
+  const r = realmFromScore(score);
+  return {
+    key: r.majorId, name: `${r.major}(${r.majorHanja})`, title: r.title,
+    note: r.note, realm: r,
+  };
 }
 
-/** 인물의 핵심 무공 등급(무공·내공 중 높은 쪽). */
+/** 인물의 핵심 무공 등급(무공·내공 중 높은 쪽) — 36단계 경지. */
 export function overallTier(stats) {
   const s = stats || {};
   return qualitativeTier(Math.max(Number(s.martial) || 0, Number(s.innerQi) || 0));
 }
 
-/** 정성적 능력 요약 한 줄 — 숫자 없이 무협식 등급만 보여 준다. */
+/** 36단계 경지 이름 한 줄 — 숫자 없이 "무공 현경 초입 · 내공 현경 초입 · 경공 초절정 중기 · 의술 절정 중기". */
 export function strengthSummary(stats) {
   const s = stats || {};
   const t = overallTier(s);
-  return `무공 ${qualitativeTier(s.martial).name} · 내공 ${qualitativeTier(s.innerQi).name} · ` +
-    `경공 ${qualitativeTier(s.lightness).name} · 의술 ${qualitativeTier(s.medicine).name}\n` +
-    `— ${t.note}`;
+  return `무공 ${realmFromScore(s.martial).title} · 내공 ${realmFromScore(s.innerQi).title} · ` +
+    `경공 ${realmFromScore(s.lightness).title} · 의술 ${realmFromScore(s.medicine).title}\n` +
+    `— 경지 ${t.realm.title}(${t.realm.titleHanja}) · ${t.note}`;
 }
 
 /** 프로필 배열 → id→profile Map (런타임·테스트 공용). */
