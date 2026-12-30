@@ -295,10 +295,13 @@ def main():
     w = check_model("hero_wudang_master_skinned.gltf")
     if w and c and w["bones"] != c["bones"]:
         fail("hero_wudang_master bone list differs from character")
+    hs = check_model("hero_huashan_master_skinned.gltf")
+    if hs and c and hs["bones"] != c["bones"]:
+        fail("hero_huashan_master bone list differs from character")
     an = check_anims("shared_anims.gltf")
     print("\n== SUMMARY")
     print(json.dumps({"hero_abbot_skinned": a, "character_skinned": c, "hero_player_skinned": h,
-                      "hero_wudang_master_skinned": w, "shared_anims": an,
+                      "hero_wudang_master_skinned": w, "hero_huashan_master_skinned": hs, "shared_anims": an,
                       "bones": len(BONES), "deform": DEFORM, "failures": len(fails)}, ensure_ascii=False, indent=1))
     if fails:
         print(f"\nVALIDATION FAILED ({len(fails)} issues)")

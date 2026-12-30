@@ -1,7 +1,7 @@
 // hero-materials.js — 주인공 재질: 직물·가죽·머리결·얼굴 텍스처, 작은 환경맵, 가장자리 빛.
-import { clamp } from "./geom.js?v=202612310800";
-import { canvasTexture, normalTexture, random } from "./hero-mesh.js?v=202612310800";
-import { faceTextures } from "./hero-face.js?v=202612310800";
+import { clamp } from "./geom.js?v=202612310830";
+import { canvasTexture, normalTexture, random } from "./hero-mesh.js?v=202612310830";
+import { faceTextures } from "./hero-face.js?v=202612310830";
 
 /** 재질별 기본색(sRGB)·거칠기·금속성. glTF 빌더와 런타임이 함께 쓴다 */
 export const PALETTE = {
@@ -14,7 +14,7 @@ export const PALETTE = {
 export const SHADE_RANGE = 1.15;
 
 // ---------- 재질 ----------
-/** look = { colors: {재질: 0xRRGGBB}, face: faceTextures 옵션, lightHair, emblem } — 없으면 주인공 */
+/** look = { colors: {재질: 0xRRGGBB}, face: faceTextures 옵션, lightHair, emblem, brocade: {ground, line} } — 없으면 주인공 */
 export function makeMaterials(renderer, look = {}) {
   const C = (name, fallback) => look.colors?.[name] ?? fallback;
   const rnd = random(11);
@@ -42,8 +42,8 @@ export function makeMaterials(renderer, look = {}) {
   const leatherN = normalTexture(N, grain, 1.4);
   // 구름무늬 금사 비단 (깃·단·띠)
   const brocade = canvasTexture(256, 128, (ctx, W, H) => {
-    ctx.fillStyle = "#14233f"; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "#d9b45c"; ctx.lineCap = "round";
+    ctx.fillStyle = look.brocade?.ground ?? "#14233f"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = look.brocade?.line ?? "#d9b45c"; ctx.lineCap = "round";
     ctx.lineWidth = 7; for (const y of [8, H - 8]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     ctx.lineWidth = 2; for (const y of [19, H - 19]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     ctx.lineWidth = 4.5;
@@ -137,6 +137,11 @@ export function makeMaterials(renderer, look = {}) {
   };
   if (look.emblem === "taiji") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintTaiji), alphaTest: 0.5,
     roughness: 0.6, envAmount: 0.2, rimAmount: 0.4 });
+  if (look.emblem === "plum") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintPlum), alphaTest: 0.5,
+    roughness: 0.66, envAmount: 0.18, rimAmount: 0.3 });
+  // 인물에 따라 더 쓰는 재질: 새치, 매화
+  if (look.colors?.hairGrey) materials.hairGrey = std(look.colors.hairGrey, { map: strands, normalMap: strandN, roughness: 0.42, envAmount: 0.45, rimAmount: 1.1 });
+  if (look.colors?.blossom) materials.blossom = std(look.colors.blossom, { roughness: 0.55, envAmount: 0.3 });
   // 게임 조명에서는 그늘이 짙어 주인공이 묻히므로, 금속이 아닌 재질은 제 색으로 살짝 밝힌다
   for (const m of all) if (m.metalness < 0.5 && m !== skin) { m.emissive.copy(m.color); m.emissiveMap = m.map; m.emissiveIntensity = 0.08; }
   skin.emissiveIntensity = 0.1;
@@ -165,4 +170,41 @@ function paintTaiji(ctx, W) {
     });
     ctx.restore();
   });
+}
+
+// 매화 가지 (등판·뒷자락 문장). 바탕은 투명
+function paintPlum(ctx, W) {
+  const rnd = random(23), k = W / 256;
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round";
+  const bough = (w, pts) => {
+    ctx.strokeStyle = "#1d1216"; ctx.lineWidth = w * k;
+    ctx.beginPath(); ctx.moveTo(pts[0] * k, pts[1] * k);
+    ctx.bezierCurveTo(...pts.slice(2).map((v) => v * k)); ctx.stroke();
+  };
+  bough(15, [46, 250, 84, 196, 76, 164, 118, 134]);
+  bough(11, [118, 134, 160, 106, 150, 72, 188, 30]);
+  bough(7, [88, 180, 62, 140, 66, 118, 40, 92]);
+  bough(6, [130, 126, 168, 132, 186, 110, 224, 108]);
+  bough(5, [156, 92, 128, 72, 126, 50, 104, 34]);
+  const flower = (x, y, r) => {
+    const turn = rnd() * 7;
+    for (let i = 0; i < 5; i++) {
+      const a = turn + (i / 5) * Math.PI * 2;
+      ctx.fillStyle = "#e98aa6"; ctx.beginPath();
+      ctx.arc((x + Math.cos(a) * r * 0.62) * k, (y + Math.sin(a) * r * 0.62) * k, r * 0.56 * k, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = "#f8d5de"; ctx.beginPath(); ctx.arc(x * k, y * k, r * 0.55 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = "#e6b84e";
+    for (let i = 0; i < 6; i++) {
+      const a = turn + (i / 6) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc((x + Math.cos(a) * r * 0.36) * k, (y + Math.sin(a) * r * 0.36) * k, r * 0.11 * k, 0, 7); ctx.fill();
+    }
+  };
+  for (const [x, y, r] of [[188, 32, 19], [40, 92, 18], [222, 108, 17], [104, 36, 16], [118, 134, 20], [160, 70, 13], [66, 122, 14],
+    [176, 118, 13], [80, 190, 15], [146, 106, 11]]) flower(x, y, r);
+  ctx.fillStyle = "#b83c60";
+  for (const [x, y] of [[206, 20], [26, 76], [240, 96], [90, 24], [56, 108], [132, 56], [198, 44], [98, 160]]) {
+    ctx.beginPath(); ctx.arc(x * k, y * k, 6 * k, 0, 7); ctx.fill();
+  }
 }

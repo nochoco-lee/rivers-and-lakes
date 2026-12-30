@@ -1,6 +1,6 @@
 // hero-face.js — 주인공의 머리: 이목구비를 조각한 두상, 눈, 눈꺼풀, 귀, 목과 얼굴 텍스처.
-import { sample, spline, mix, clamp } from "./geom.js?v=202612310800";
-import { canvasTexture, random } from "./hero-mesh.js?v=202612310800";
+import { sample, spline, mix, clamp } from "./geom.js?v=202612310830";
+import { canvasTexture, random } from "./hero-mesh.js?v=202612310830";
 
 const CHIN = 1.598, CROWN = 1.869, EYE_Y = 1.728, EYE_X = 0.031;
 // [y, 반폭, 앞 깊이, 뒤 깊이]
@@ -121,6 +121,27 @@ function paintFace(ctx, W, H, o = {}) {
   ctx.stroke();
   spot(0, 1.6455, 0.008, 0.002, "255,214,204", 0.45);
   if (age) paintWrinkles(ctx, P, spot, age);
+  if (o.stubble) paintStubble(ctx, W, H, spot, o.stubble, browStroke, rnd);
+}
+
+// 짧게 깎은 수염 자국: 인중·턱·턱선에 옅은 그늘과 점
+function paintStubble(ctx, W, H, spot, amount, rgb, rnd) {
+  for (const s of [-1, 1]) {
+    spot(s * 0.014, 1.664, 0.018, 0.007, rgb, 0.22 * amount);
+    spot(s * 0.04, 1.63, 0.026, 0.02, rgb, 0.24 * amount);
+    spot(s * 0.062, 1.658, 0.014, 0.028, rgb, 0.24 * amount);
+  }
+  spot(0, 1.622, 0.03, 0.022, rgb, 0.3 * amount);
+  const dot = (a, y) => {
+    const [u, v] = headUV(a, y);
+    ctx.fillStyle = `rgba(${rgb},${(0.16 + rnd() * 0.34) * amount})`;
+    ctx.beginPath(); ctx.arc(u * W, (1 - v) * H, 0.7 + rnd() * 0.9, 0, 7); ctx.fill();
+  };
+  for (let i = 0; i < 2400; i++) { // 턱선과 턱
+    const u = rnd() * 2 - 1;
+    dot(u * 1.4, 1.604 + Math.abs(u) ** 1.8 * 0.062 + rnd() * rnd() * 0.036);
+  }
+  for (let i = 0; i < 320; i++) dot((rnd() * 2 - 1) * 0.34, 1.6595 + rnd() * 0.0085); // 인중
 }
 
 // 주름: 그늘 선 아래에 밝은 선을 붙여 골이 패인 것처럼 보이게 한다
