@@ -1,13 +1,13 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { M, S, effMaxHp } from "./state.js?v=202612310830";
-import { toast } from "./ui.js?v=202612310830";
-import { $ } from "./dom.js?v=202612310830";
-import { playSfx } from "./audio.js?v=202612310830";
-import { spawnHit } from "./combat-fx.js?v=202612310830";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612310830";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612310830";
+import { M, S, effMaxHp } from "./state.js?v=202612310900";
+import { showInfoCard, toast } from "./ui.js?v=202612310900";
+import { $ } from "./dom.js?v=202612310900";
+import { playSfx } from "./audio.js?v=202612310900";
+import { spawnHit } from "./combat-fx.js?v=202612310900";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612310900";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612310900";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_GATHER_COST, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
@@ -19,14 +19,14 @@ import {
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
   plumClimbFinishPlan, recordPlumClimbFinish,
-} from "./courtyard-rules.js?v=202612310830";
-import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun, climbNextHint, climbShortfallMessage, PLUM_CLIMB_POLES, PLUM_CLIMB_HEIGHT } from "./plum-climb.js?v=202612310830";
-import { currentLightnessProfile } from "./rules.js?v=202612310830";
+} from "./courtyard-rules.js?v=202612310900";
+import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun, climbNextHint, climbShortfallMessage, PLUM_CLIMB_POLES, PLUM_CLIMB_HEIGHT } from "./plum-climb.js?v=202612310900";
+import { currentLightnessProfile } from "./rules.js?v=202612310900";
 import {
   HERB_ROUND, createHerbState, startHerbRound, cancelHerbRound, stepHerbGame, pickHerb,
   herbStageOf, herbRoundSummary, herbRoundReward, herbFreePickReward, herbHudModel, herbRemainingSec,
   herbCondition, recordHerbBest, isHerbGameHub, herbRoundConfig,
-} from "./herb-gathering.js?v=202612310830";
+} from "./herb-gathering.js?v=202612310900";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -949,8 +949,8 @@ function stationMenu(showMenu, st) {
             ? `🌿 약초밭 채집 진행 중 — ${S.herbGame.picked}/${cfg.target}포기 · ${herbRemainingSec(S.herbGame).toFixed(1)}초 남음`
             : `🌿 약초밭 채집 시작 — ${cfg.sec}초 동안 솟는 약초를 뽑아라 (목표 ${cfg.target}포기 · 오늘 보상 ${info.count}/${info.cap}회 · 소지 약초 ${have}개)`,
           fn: () => startHerbGameRound() },
-        { label: "💬 약초밭에 대해", fn: () => toast(
-            `${HERB_FLAVOR[hubId] || HERB_FLAVOR.default} ${plotTxt}에 약초가 돋았다가 시들기 전에 상호작용(E)으로 뽑는다${cond.banner ? ` — 지금 ${cond.banner}` : ""}. ${cfg.sec}초 채집(목표 ${cfg.target}포기)은 한 번에 여러 포기를 캐고, 지나가다 솟은 약초를 뽑으면 1포기(영초는 2포기). 하루 ${info.cap}회 보상, 그 뒤에도 기록 도전은 계속! 약초는 연단로에서 금창약·회기단이 된다.`, 6400) },
+        { label: "💬 약초밭에 대해", fn: () => showInfoCard(showMenu, "💬 약초밭에 대해", 
+            `${HERB_FLAVOR[hubId] || HERB_FLAVOR.default} ${plotTxt}에 약초가 돋았다가 시들기 전에 상호작용(E)으로 뽑는다${cond.banner ? ` — 지금 ${cond.banner}` : ""}. ${cfg.sec}초 채집(목표 ${cfg.target}포기)은 한 번에 여러 포기를 캐고, 지나가다 솟은 약초를 뽑으면 1포기(영초는 2포기). 하루 ${info.cap}회 보상, 그 뒤에도 기록 도전은 계속! 약초는 연단로에서 금창약·회기단이 된다.`) },
       ];
       showMenu(`🌿 ${stName} — ${st.courtyardName || "약초밭"}`, opts);
       return true;
@@ -961,8 +961,8 @@ function stationMenu(showMenu, st) {
           ? `🌿 약초 캐기 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 약초 +${plan.yield} (오늘 ${plan.count}/${plan.cap}회 · 소지 ${have}개)`
           : `🌿 약초 캐기 — ${plan.reason}`,
         fn: () => doHerbGather(st) },
-      { label: "💬 약초밭에 대해", fn: () => toast(
-          `${HERB_FLAVOR[hubId] || HERB_FLAVOR.default} 약초를 캐 연단로에서 달이면 금창약·회기단이 된다. (한 번에 내공 ${plan.cost.energy}·${plan.cost.gameMin}분, 하루 ${HERB_GATHER_CAP}회)`, 4600) },
+      { label: "💬 약초밭에 대해", fn: () => showInfoCard(showMenu, "💬 약초밭에 대해", 
+          `${HERB_FLAVOR[hubId] || HERB_FLAVOR.default} 약초를 캐 연단로에서 달이면 금창약·회기단이 된다. (한 번에 내공 ${plan.cost.energy}·${plan.cost.gameMin}분, 하루 ${HERB_GATHER_CAP}회)`) },
     ];
     showMenu(`🌿 ${stName} — ${st.courtyardName || "약초밭"}`, opts);
     return true;
@@ -976,8 +976,8 @@ function stationMenu(showMenu, st) {
       const label = `⚗ ${r.name} 조제 — 약초 ${r.herbCost}${r.gold ? ` + ${r.gold}냥` : " (무료)"} · ${r.gameMin}분`;
       return { label: pl.ok ? `${label} (오늘 ${pl.count}/${pl.cap}회 · 소지 약초 ${have}개 · 금화 ${gold}냥)` : `⚗ ${r.name} 조제 — ${pl.reason}`, fn: () => doHerbBrew(r.id) };
     });
-    opts.push({ label: "💬 연단로에 대해", fn: () => toast(
-        `${BREW_FLAVOR[hubId] || BREW_FLAVOR.default} 약초 2개로 금창약(무료·15분) 또는 회기단(약초 2 + 8냥·20분)을 달인다. 하루 ${HERB_BREW_CAP}회까지 — 연단로 앞에서 약탕기를 올려 쓰는 셈이다.`, 4600) });
+    opts.push({ label: "💬 연단로에 대해", fn: () => showInfoCard(showMenu, "💬 연단로에 대해", 
+        `${BREW_FLAVOR[hubId] || BREW_FLAVOR.default} 약초 2개로 금창약(무료·15분) 또는 회기단(약초 2 + 8냥·20분)을 달인다. 하루 ${HERB_BREW_CAP}회까지 — 연단로 앞에서 약탕기를 올려 쓰는 셈이다.`) });
     showMenu(`⚗ ${stName} — ${st.courtyardName || "연단로"}`, opts);
     return true;
   }
@@ -990,8 +990,8 @@ function stationMenu(showMenu, st) {
           ? `🍵 차 한 잔 (${price} · ${plan.cost.gameMin}분) — 체력 +${plan.hpGain} · 내공 +${plan.energyGain} (오늘 ${plan.count}/${plan.cap}회)`
           : `🍵 차 한 잔 — ${plan.reason}`,
         fn: () => doTeaRest(style) },
-      { label: "💬 다탁에 대해", fn: () => toast(
-          `${TEA_FLAVOR[hubId] || TEA_FLAVOR.default} (${price}·${plan.cost.gameMin}분, 체력 +${plan.hpGain}·내공 +${plan.energyGain}, 하루 ${TEA_REST_CAP}회)`, 4400) },
+      { label: "💬 다탁에 대해", fn: () => showInfoCard(showMenu, "💬 다탁에 대해", 
+          `${TEA_FLAVOR[hubId] || TEA_FLAVOR.default} (${price}·${plan.cost.gameMin}분, 체력 +${plan.hpGain}·내공 +${plan.energyGain}, 하루 ${TEA_REST_CAP}회)`) },
     ];
     showMenu(`🍵 ${stName} — ${st.courtyardName || "다탁"}`, opts);
     return true;
@@ -1003,8 +1003,8 @@ function stationMenu(showMenu, st) {
           ? `♟ 바둑 한 수 두기 — ${plan.cost.gameMin}분 (오늘 ${plan.count}/${plan.cap}판 · 이기면 은화 5~12냥·무공 통찰)`
           : `♟ 바둑 한 수 — ${plan.reason}`,
         fn: () => doGoMatch() },
-      { label: "💬 바둑판에 대해", fn: () => toast(
-          "흑·백 돌이 놓인 귀한 바둑판이다. 한 판 두면 15분이 흐르고, 이기면 은화 5~12냥과 무공 통찰이 오른다. 하루 2판까지.", 4400) },
+      { label: "💬 바둑판에 대해", fn: () => showInfoCard(showMenu, "💬 바둑판에 대해", 
+          "흑·백 돌이 놓인 귀한 바둑판이다. 한 판 두면 15분이 흐르고, 이기면 은화 5~12냥과 무공 통찰이 오른다. 하루 2판까지.") },
     ];
     showMenu(`♟ ${stName} — ${st.courtyardName || "바둑판"}`, opts);
     return true;
@@ -1017,8 +1017,8 @@ function stationMenu(showMenu, st) {
           : `🥟 만두 — ${bun.reason}`,
         fn: () => doBuyBun() },
       { label: "🍚 든든한 한 끼 (15냥 · 체력 +40 · 포만감 6시간)", fn: () => doHeartyMeal() },
-      { label: "💬 좌판에 대해", fn: () => toast(
-          `김이 모락모락 나는 만두 좌판이다. 한 접시 ${MARKET_BUN.cost}냥(체력 +${MARKET_BUN.hp}·포만감 3시간, 하루 ${MARKET_BUN.cap}접시) 또는 든든한 한 끼 15냥.`, 4400) },
+      { label: "💬 좌판에 대해", fn: () => showInfoCard(showMenu, "💬 좌판에 대해", 
+          `김이 모락모락 나는 만두 좌판이다. 한 접시 ${MARKET_BUN.cost}냥(체력 +${MARKET_BUN.hp}·포만감 3시간, 하루 ${MARKET_BUN.cap}접시) 또는 든든한 한 끼 15냥.`) },
     ];
     showMenu(`🥟 ${stName} — ${st.courtyardName || "만두 좌판"}`, opts);
     return true;
@@ -1030,8 +1030,8 @@ function stationMenu(showMenu, st) {
           ? `🏮 수상한 골동품·잔편 상자 열기 — ${plan.cost}냥 (하루 1회 · 무엇이 나올지 모른다 · 소지 금화 ${p.gold}냥)`
           : `🏮 골동품·잔편 상자 — ${plan.reason}`,
         fn: () => doCurioDraw() },
-      { label: "💬 골동품 좌판에 대해", fn: () => toast(
-          `수상한 노인이 골동품과 깨진 잔편을 상자에 담아 판다. ${CURIO_COST}냥을 내고 상자를 열면 은화·약초·약·무공 단서 중 하나가 나온다. 하루 1회까지.`, 4600) },
+      { label: "💬 골동품 좌판에 대해", fn: () => showInfoCard(showMenu, "💬 골동품 좌판에 대해", 
+          `수상한 노인이 골동품과 깨진 잔편을 상자에 담아 판다. ${CURIO_COST}냥을 내고 상자를 열면 은화·약초·약·무공 단서 중 하나가 나온다. 하루 1회까지.`) },
     ];
     showMenu(`🏮 ${stName} — ${st.courtyardName || "골동품 좌판"}`, opts);
     return true;
@@ -1048,8 +1048,8 @@ function stationMenu(showMenu, st) {
             ? `🪵 매화장 등반 진행 중 — ${Math.min(N, Math.max(0, S.plumClimb.reached + 1))}/${N} 기둥 · ${fmtClimbClock(S.plumClimb.elapsedMs)} (1번 기둥부터 차례로)`
             : `🪵 매화장 등반 도전 — 8번 범인 승종(4.45m) · 24번 천상 현경 승종(${Math.round(PLUM_CLIMB_HEIGHT)}m)을 울려라 (범인 최고 ${best > 0 ? fmtSec(best) : "--.--s"} · 언제든 재도전)`,
           fn: () => startPlumClimbAtStation() },
-        { label: "💬 매화장에 대해", fn: () => toast(
-            `매화장 24기둥이 하늘로 감아 오르는 실제 경공 등반 코스다. 1~8번(나무 기둥, 0.50→4.45m)은 누구나 도약(Shift·도약 버튼)으로 오르고 8번 동종을 울리면 범인 승종 완주. 9~24번은 경지 색의 하늘 기둥(쪽빛 입문 → 성광 현경, ${Math.round(PLUM_CLIMB_HEIGHT)}m) — 잠금 장치 없이 오직 높이와 거리로만 오른다(한 계단 앞은 대시 도약으로 손이 닿을 수도 있다). 바닥에 떨어지면 체력 피해 없이 즉시 다시 도전, 승종을 터치하면 완주 기록. 완주 4회까지 통찰 보상!`, 5800) },
+        { label: "💬 매화장에 대해", fn: () => showInfoCard(showMenu, "💬 매화장에 대해", 
+            `매화장 24기둥이 하늘로 감아 오르는 실제 경공 등반 코스다. 1~8번(나무 기둥, 0.50→4.45m)은 누구나 도약(Shift·도약 버튼)으로 오르고 8번 동종을 울리면 범인 승종 완주. 9~24번은 경지 색의 하늘 기둥(쪽빛 입문 → 성광 현경, ${Math.round(PLUM_CLIMB_HEIGHT)}m) — 잠금 장치 없이 오직 높이와 거리로만 오른다(한 계단 앞은 대시 도약으로 손이 닿을 수도 있다). 바닥에 떨어지면 체력 피해 없이 즉시 다시 도전, 승종을 터치하면 완주 기록. 완주 4회까지 통찰 보상!`) },
       ];
       showMenu(`🪵 ${stName} — ${st.courtyardName || "매화장"}`, opts);
       return true;
@@ -1061,8 +1061,8 @@ function stationMenu(showMenu, st) {
           ? `🪵 매화장 경공 완주 도전 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 통찰 +${plan.xp}${bestTxt} (오늘 ${plan.count}/${plan.cap}회)`
           : `🪵 매화장 완주 도전 — ${plan.reason}`,
         fn: () => doPlumRun(st) },
-      { label: "💬 매화장에 대해", fn: () => toast(
-          "매화장 기둥 여덟 개(0.30→0.65→0.35m)를 도약(Shift·도약 버튼)으로 밟고 건너는 경공 코스다. 시발점에서 도전하면 내공 10·10분이 들고 완주 시간을 재며, 첫 2회는 통찰 +4 이후 +2. 하루 4회까지.", 5000) },
+      { label: "💬 매화장에 대해", fn: () => showInfoCard(showMenu, "💬 매화장에 대해", 
+          "매화장 기둥 여덟 개(0.30→0.65→0.35m)를 도약(Shift·도약 버튼)으로 밟고 건너는 경공 코스다. 시발점에서 도전하면 내공 10·10분이 들고 완주 시간을 재며, 첫 2회는 통찰 +4 이후 +2. 하루 4회까지.") },
     ];
     showMenu(`🪵 ${stName} — ${st.courtyardName || "매화장"}`, opts);
     return true;
@@ -1075,8 +1075,8 @@ function stationMenu(showMenu, st) {
           ? `🏹 궁도 사격 — 화살 3대 · 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 명중 시 은화 5~15냥·통찰 +3~5 (오늘 ${plan.count}/${plan.cap}회${plan.best > 0 ? ` · 최고 ${plan.best}점` : ""})`
           : `🏹 궁도 사격 — ${plan.reason}`,
         fn: () => doArcheryShot() },
-      { label: "💬 궁도 사대에 대해", fn: () => toast(
-          "사선 난간 너머 세 개의 동심원 과녁(10링 정중앙)에 화살 3대를 쏜다. 명중(7링 이상) 수에 따라 은화 5·10·15냥과 무공 통찰 +3~5. 내공 8·10분, 하루 4회까지 — 같은 날 같은 회차는 늘 같은 결과다.", 5000) },
+      { label: "💬 궁도 사대에 대해", fn: () => showInfoCard(showMenu, "💬 궁도 사대에 대해", 
+          "사선 난간 너머 세 개의 동심원 과녁(10링 정중앙)에 화살 3대를 쏜다. 명중(7링 이상) 수에 따라 은화 5·10·15냥과 무공 통찰 +3~5. 내공 8·10분, 하루 4회까지 — 같은 날 같은 회차는 늘 같은 결과다.") },
     ];
     showMenu(`🏹 ${stName} — ${st.courtyardName || "궁도 사대"}`, opts);
     return true;
@@ -1089,8 +1089,8 @@ function stationMenu(showMenu, st) {
           ? `📜 석비 참오(碑文 參悟) — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 무공 통찰 +${plan.xp} (하루 1회 · ${plan.total + 1}번째 비문)`
           : `📜 석비 참오 — ${plan.reason}`,
         fn: () => doSteleComprehend() },
-      { label: "💬 주석비에 대해", fn: () => toast(
-          "소림·화산·무당·남궁세가·하북팽가·제갈세가·강호 기연의 옛 글이 비문마다 스며 있다. 하루 한 번 참오하면 다음 비문 편이 열리고 무공 통찰 +10, 두 번에 한 번꼴로 기연 단서가 떨어진다.", 5000) },
+      { label: "💬 주석비에 대해", fn: () => showInfoCard(showMenu, "💬 주석비에 대해", 
+          "소림·화산·무당·남궁세가·하북팽가·제갈세가·강호 기연의 옛 글이 비문마다 스며 있다. 하루 한 번 참오하면 다음 비문 편이 열리고 무공 통찰 +10, 두 번에 한 번꼴로 기연 단서가 떨어진다.") },
     ];
     showMenu(`📜 ${stName} — ${st.courtyardName || "석비림"}`, opts);
     return true;
@@ -1111,8 +1111,8 @@ function stationMenu(showMenu, st) {
           ? `🕯 무운의 기원 — ${BLESSINGS.fortune.desc} (${priceOf(fortune)} · 하루 1회)`
           : `🕯 무운의 기원 — ${fortune.reason}`,
         fn: () => doShrinePray("fortune") },
-      { label: active ? `🌿 오늘의 기원: ${active.name} — ${active.desc}` : "💬 기원 패말에 대해", fn: () => toast(
-          "향을 한 줄 올리고 기원 패를 거는 곳이다. 하루 한 번 기원하면 그날 하루 기운이 함께한다 — 평안의 기원(차 휴식 회복 +10/+10) 또는 무운의 기원(수련·비무·사격 통찰 +2). 소림은 소박한 향(평안)이 무료요, 고운 향(무운)은 5냥이다.", 5200) },
+      { label: active ? `🌿 오늘의 기원: ${active.name} — ${active.desc}` : "💬 기원 패말에 대해", fn: () => showInfoCard(showMenu, "💬 기원 패말에 대해",
+          "향을 한 줄 올리고 기원 패를 거는 곳이다. 하루 한 번 기원하면 그날 하루 기운이 함께한다 — 평안의 기원(차 휴식 회복 +10/+10) 또는 무운의 기원(수련·비무·사격 통찰 +2). 소림은 소박한 향(평안)이 무료요, 고운 향(무운)은 5냥이다.") },
     ];
     showMenu(`🕯 ${stName} — ${st.courtyardName || "기원 사당"}`, opts);
     return true;

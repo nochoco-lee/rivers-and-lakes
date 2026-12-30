@@ -1,14 +1,14 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612310830";
-import { canvas } from "./scene.js?v=202612310830";
-import { closeMap, openMap } from "./map.js?v=202612310830";
-import { $ } from "./dom.js?v=202612310830";
-import { toast } from "./ui.js?v=202612310830";
-import { toggleMute, unlockAudio } from "./audio.js?v=202612310830";
-import { cancelMenu } from "./actions.js?v=202612310830";
-import { toggleArmed } from "./armed.js?v=202612310830";
-import { CAM_DEFAULT_PITCH, clampCamPitch } from "./camera-orbit.js?v=202612310830";
+import { S } from "./state.js?v=202612310900";
+import { canvas } from "./scene.js?v=202612310900";
+import { closeMap, openMap } from "./map.js?v=202612310900";
+import { $ } from "./dom.js?v=202612310900";
+import { toast } from "./ui.js?v=202612310900";
+import { toggleMute, unlockAudio } from "./audio.js?v=202612310900";
+import { cancelMenu } from "./actions.js?v=202612310900";
+import { toggleArmed } from "./armed.js?v=202612310900";
+import { CAM_DEFAULT_PITCH, clampCamPitch } from "./camera-orbit.js?v=202612310900";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, technique: false, interact: false, disguise: false, meditate: false };

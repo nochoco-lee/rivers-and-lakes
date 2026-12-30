@@ -1,5 +1,5 @@
-import { scene } from "./scene.js?v=202612310830";
-import { S } from "./state.js?v=202612310830";
+import { scene } from "./scene.js?v=202612310900";
+import { S } from "./state.js?v=202612310900";
 
 const MAX_STRIPS = 1024;
 const GROUND_WIDTH = 0.9;
@@ -14,8 +14,7 @@ const dummy = new THREE.Object3D();
 let baseMesh = null, eaveMesh = null, groundMesh = null;
 let dirty = true;
 
-function gradientTexture(darkTop) {
-  const cv = document.createElement("canvas");
+function paintGradient(darkTop, cv) {
   cv.width = 16; cv.height = 64;
   const g = cv.getContext("2d");
   const grad = g.createLinearGradient(0, 0, 0, 64);
@@ -25,7 +24,16 @@ function gradientTexture(darkTop) {
   grad.addColorStop(1, darkTop ? clear : dark);
   g.fillStyle = grad;
   g.fillRect(0, 0, 16, 64);
-  return new THREE.CanvasTexture(cv);
+  return cv;
+}
+function gradientTexture(darkTop) {
+  const tex = new THREE.CanvasTexture(paintGradient(darkTop, document.createElement("canvas")));
+  // 2026-12-31 텍스처 복구: evicted 캔버스를 덮어쓰지 않게 새 캔버스에 재그리기 훅.
+  tex.userData.repaintCanvas = () => {
+    tex.image = paintGradient(darkTop, document.createElement("canvas"));
+    tex.needsUpdate = true;
+  };
+  return tex;
 }
 
 function bandMaterial(tex) {

@@ -1,8 +1,8 @@
 // hero-core.js — 문파 주요 인물(hero-npc.js)의 24본 스킨 모델 장착, 장식 흔들림, 깜빡임, 조명.
 //   절차 동작 옮기기와 보조 본 묶기는 주인공(hero-player.js)의 것을 그대로 쓴다.
-import { clamp } from "./geom.js?v=202612310830";
-import { loadSkinnedModel } from "./rig.js?v=202612310830";
-import { PROXIES, addSway, retarget } from "./hero-player.js?v=202612310830";
+import { clamp } from "./geom.js?v=202612310900";
+import { loadSkinnedModel } from "./rig.js?v=202612310900";
+import { PROXIES, addSway, retarget } from "./hero-player.js?v=202612310900";
 
 /**
  * person(makePerson의 결과)의 몸을 스킨 모델로 바꾼다. 실패하면 예외를 던지고 기존 모델을 그대로 둔다.

@@ -1,5 +1,5 @@
 // hero-mesh.js — 주인공 모델용 도구: 뼈대 가중치를 가진 메시 빌더와 캔버스 텍스처.
-import { add, sub, mul, norm, cross, dot } from "./geom.js?v=202612310830";
+import { add, sub, mul, norm, cross, dot } from "./geom.js?v=202612310900";
 
 /** 재질별로 점을 모아 SkinnedMesh(또는 rigid Mesh)를 만든다. 좌표는 바인드 자세의 모델 좌표(m). */
 export class SkinBuilder {
@@ -140,6 +140,12 @@ export function canvasTexture(w, h, paint, { repeat = false, color = true } = {}
   const ctx = cv.getContext("2d");
   paint(ctx, w, h);
   const t = new THREE.CanvasTexture(cv);
+  // 2026-12-31 텍스처 복구: 모바일 백그라운드에서 2D 캔버스가 비워져도 새 캔버스에 다시 그릴 수 있게 한다.
+  t.userData.repaintCanvas = () => {
+    const cv2 = document.createElement("canvas"); cv2.width = w; cv2.height = h;
+    paint(cv2.getContext("2d"), w, h);
+    t.image = cv2; t.needsUpdate = true;
+  };
   if (color) t.encoding = THREE.sRGBEncoding;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;

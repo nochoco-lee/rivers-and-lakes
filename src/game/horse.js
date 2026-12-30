@@ -4,13 +4,13 @@
 // 따라오기/기다리기/마구간 맡기기로 운용한다. 대여 말(고정 속도·반납)과
 // 구분되며, 소유 말이 곁에 있으면 대여 대신 내 말을 탄다.
 // 말 메시 자체는 characters.js 기존 모델을 main.js 렌더 동기화가 재사용한다.
-import { S } from "./state.js?v=202612310830";
-import { toast } from "./ui.js?v=202612310830";
-import { inAlley } from "./rules.js?v=202612310830";
-import { locationById } from "./map.js?v=202612310830";
-import { itemCount, removeItem } from "./economy.js?v=202612310830";
-import { addLedger } from "./systems.js?v=202612310830";
-import { groundHeight } from "./physics.js?v=202612310830";
+import { S } from "./state.js?v=202612310900";
+import { showInfoCard, toast } from "./ui.js?v=202612310900";
+import { inAlley } from "./rules.js?v=202612310900";
+import { locationById } from "./map.js?v=202612310900";
+import { itemCount, removeItem } from "./economy.js?v=202612310900";
+import { addLedger } from "./systems.js?v=202612310900";
+import { groundHeight } from "./physics.js?v=202612310900";
 
 // ---------- 코어 미러 (src/core/horse.ts와 같은 규칙) ----------
 export const RENTED_HORSE_SPEED = 14.3;
@@ -421,9 +421,10 @@ export function stationHorseOptions(showMenu) {
     return opts;
   }
   // 소유 말이 있는 경우
-  opts.push({ label: `🐎 내 말 상태: ${horseStatusLine(h)}`,
-    fn: () => toast(horseStatusLine(h) +
-      ` · 누적 기승 ${Math.round(h.distanceMeters)}m · 속도 ${horseSpeed(h).toFixed(1)}m/s`, 4600) });
+  // 2026-12-31: 라벨에 이미 상태 줄이 보이므로 닫힌 뒤 같은 문구를 토스트로 또 띄우지 않고 카드로 보여 준다.
+  opts.push({ label: `🐎 ${h.name} 상태 보기`,
+    fn: () => showInfoCard(showMenu, `🐎 ${h.name} 상태`, horseStatusLine(h) +
+      ` · 누적 기승 ${Math.round(h.distanceMeters)}m · 속도 ${horseSpeed(h).toFixed(1)}m/s`) });
   if (h.lost) {
     if (!h.lost.known)
       opts.push({ label: `🗞 도난당한 ${h.name} 수소문하기 (정보값 ${HORSE_SEARCH_COST}냥)`,
@@ -563,10 +564,8 @@ export function tryHorseInteract(showMenu) {
         feedHorse(h, S.gameMin);
         toast(`🍙 ${h.name}이(가) 건량을 받아먹었다. 지구력 ${Math.round(h.stamina)}/${horseMaxStamina(h)}`, 3200);
       } });
-    opts.push({ label: `🐎 ${h.name} 상태 보기`, fn: () =>
-      toast(horseStatusLine(h) +
-        ` · 누적 기승 ${Math.round(h.distanceMeters)}m · 속도 ${horseSpeed(h).toFixed(1)}m/s`, 4600) });
-    showMenu(horseStatusLine(h), opts);
+    // 2026-12-31: 메뉴 머리말에 상태 줄이 이미 보이므로 "상태 보기" 토스트 중복 제거 — 누적 기승·속도까지 머리말에 담는다.
+    showMenu(`${horseStatusLine(h)} · 누적 기승 ${Math.round(h.distanceMeters)}m · 속도 ${horseSpeed(h).toFixed(1)}m/s`, opts);
     return true;
   }
   if (S.horse.rented) { mountHorse(); return true; }

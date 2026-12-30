@@ -1,5 +1,5 @@
-import { scene } from "./scene.js?v=202612310830";
-import { groundHeight, waterAt } from "./physics.js?v=202612310830";
+import { scene } from "./scene.js?v=202612310900";
+import { groundHeight, waterAt } from "./physics.js?v=202612310900";
 
 const MAX_INSTANCES = 192;
 const STATIC_CAP = 110;
@@ -9,9 +9,7 @@ let staticDirty = true, staticCount = 0;
 let mesh = null, texture = null;
 const dummy = new THREE.Object3D();
 
-function ensureMesh() {
-  if (mesh) return;
-  const cv = document.createElement("canvas");
+function paintContactShadow(cv) {
   cv.width = cv.height = 64;
   const g = cv.getContext("2d");
   const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -21,7 +19,18 @@ function ensureMesh() {
   grad.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
+  return cv;
+}
+
+function ensureMesh() {
+  if (mesh) return;
+  const cv = paintContactShadow(document.createElement("canvas"));
   texture = new THREE.CanvasTexture(cv);
+  // 2026-12-31 텍스처 복구: 백그라운드에서 비워진 캔버스를 다시 GPU에 덮어쓰지 않게 재그리기 훅.
+  texture.userData.repaintCanvas = () => {
+    texture.image = paintContactShadow(document.createElement("canvas"));
+    texture.needsUpdate = true;
+  };
   const geo = new THREE.PlaneGeometry(1, 1);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.MeshBasicMaterial({

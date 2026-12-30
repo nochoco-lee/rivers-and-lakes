@@ -3,12 +3,26 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612310830";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612310830";
-import { applyWind, windMat } from "./wind.js?v=202612310830";
-import { configurePost, isPostEnabled } from "./post.js?v=202612310830";
-import { Part } from "./geom.js?v=202612310830";
-import { groundHeight, waterAt } from "./physics.js?v=202612310830";
+import { M } from "./state.js?v=202612310900";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612310900";
+import { applyWind, windMat } from "./wind.js?v=202612310900";
+import { configurePost, isPostEnabled } from "./post.js?v=202612310900";
+import { Part } from "./geom.js?v=202612310900";
+import { groundHeight, waterAt } from "./physics.js?v=202612310900";
+
+// ---------- 절차 CanvasTexture 공통 헬퍼 (2026-12-31 텍스처 복구) ----------
+// 모바일 백그라운드 전환 때 2D <canvas> 픽셀이 비어도, 비어 있는 캔버스를 다시 GPU에
+// 덮어쓰지 않도록 새 <canvas>에 다시 그리는 훅(userData.repaintCanvas)을 함께 단다.
+function canvasTextureWithRepaint(w, h, paint) {
+  const make = () => {
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    paint(cv.getContext("2d"), w, h);
+    return cv;
+  };
+  const tex = new THREE.CanvasTexture(make());
+  tex.userData.repaintCanvas = () => { tex.image = make(); tex.needsUpdate = true; };
+  return tex;
+}
 
 // ---------- 품질 프리셋 (자동 조절) ----------
 // 모바일 프레임 유지가 우선이다. 시작은 기기 힌트로 정하고, 프레임이
@@ -166,17 +180,14 @@ scene.add(sun); scene.add(sun.target); // target은 플레이어를 따라간다
 // ---------- 등롱 점광원 풀 + 글로우 ----------
 // 등롱은 수백 개가 될 수 있어 실제 PointLight는 플레이어 가까운 것만 풀에서 켠다.
 // 멀리 있는 등롱은 배치 글로우만으로 빛나는 것처럼 보인다.
-const glowTexture = (() => {
-  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
-  const g = cv.getContext("2d");
+const glowTexture = canvasTextureWithRepaint(128, 128, (g) => {
   const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
   grad.addColorStop(0, "rgba(255,255,255,1)");
   grad.addColorStop(0.25, "rgba(255,255,255,.55)");
   grad.addColorStop(0.6, "rgba(255,255,255,.14)");
   grad.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(cv);
-})();
+});
 // 등롱 글로우는 등롱당 Sprite 1개(수백 드로우콜) 대신 Points 1개로 배치한다.
 // 각 항목의 월드 위치·색·조상 가시성은 updateLanterns에서 매 프레임 반영한다.
 const GLOW_MAX = 1600;
@@ -219,17 +230,14 @@ for (let i = 0; i < QUALITY_PRESETS.high.pointLights; i++) {
   scene.add(l); lightPool.push(l);
 }
 const LIGHT_POOL_MAX = 56;
-const lightPoolTexture = (() => {
-  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
-  const g = cv.getContext("2d");
+const lightPoolTexture = canvasTextureWithRepaint(128, 128, (g) => {
   const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
   grad.addColorStop(0, "rgba(255,255,255,0.9)");
   grad.addColorStop(0.3, "rgba(255,255,255,0.52)");
   grad.addColorStop(0.62, "rgba(255,255,255,0.16)");
   grad.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(cv);
-})();
+});
 const lightPoolMat = new THREE.MeshBasicMaterial({
   map: lightPoolTexture, color: 0xffffff, transparent: true, opacity: 0,
   blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
@@ -373,12 +381,11 @@ export function lanternLightPoolState() {
 
 // ---------- 파티클: 꽃잎/잎, 불티, 안개 ----------
 function softTexture(inner, outer) {
-  const cv = document.createElement("canvas"); cv.width = cv.height = 64;
-  const g = cv.getContext("2d");
-  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-  grad.addColorStop(0, inner); grad.addColorStop(1, outer);
-  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(cv);
+  return canvasTextureWithRepaint(64, 64, (g) => {
+    const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    grad.addColorStop(0, inner); grad.addColorStop(1, outer);
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  });
 }
 function makePoints(count, size, map, blending, opacity) {
   const geo = new THREE.BufferGeometry();
@@ -513,17 +520,14 @@ const _hrColor = new THREE.Color(), _hrHaze = new THREE.Color();
 // 진행 중인 주이야기/의뢰 목적지 방향으로 바람 줄무늬와 꽃잎이 살짝 흐른다.
 // 목적지가 없으면 산들바람만 남는다. main.js가 guide={x,z}를 넘겨준다.
 const STREAK_COUNT = 28;
-const streakTexture = (() => {
-  const cv = document.createElement("canvas"); cv.width = 16; cv.height = 128;
-  const g = cv.getContext("2d");
+const streakTexture = canvasTextureWithRepaint(16, 128, (g) => {
   const grad = g.createLinearGradient(0, 0, 0, 128);
   grad.addColorStop(0, "rgba(255,255,255,0)");
   grad.addColorStop(0.35, "rgba(255,255,255,.5)");
   grad.addColorStop(0.7, "rgba(255,255,255,.85)");
   grad.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = grad; g.fillRect(0, 0, 16, 128);
-  return new THREE.CanvasTexture(cv);
-})();
+});
 const streakGeo = new THREE.PlaneGeometry(0.16, 3.4);
 streakGeo.rotateX(-Math.PI / 2);
 const streakMat = new THREE.MeshBasicMaterial({
@@ -950,18 +954,18 @@ export function label(text, color = "#fff") {
     const sp = new THREE.Sprite(_labelCache.get(cacheKey));
     sp.scale.set(1.7, 0.42, 1); sp.userData.sharedAsset = true; return sp;
   }
-  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
-  const g = cv.getContext("2d");
-  g.font = "bold 62px 'Malgun Gothic', sans-serif"; g.textAlign = "center";
-  g.fillStyle = "rgba(24,16,10,.62)";
-  const tw = Math.min(480, g.measureText(text).width + 56);
-  g.beginPath();
-  if (g.roundRect) g.roundRect((512 - tw) / 2, 18, tw, 92, 16);
-  else g.rect((512 - tw) / 2, 18, tw, 92);
-  g.fill();
-  g.strokeStyle = "rgba(217,177,61,.75)"; g.lineWidth = 3; g.stroke();
-  g.fillStyle = color; g.fillText(text, 256, 84);
-  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; tex.encoding = THREE.sRGBEncoding;
+  const tex = canvasTextureWithRepaint(512, 128, (g) => {
+    g.font = "bold 62px 'Malgun Gothic', sans-serif"; g.textAlign = "center";
+    g.fillStyle = "rgba(24,16,10,.62)";
+    const tw = Math.min(480, g.measureText(text).width + 56);
+    g.beginPath();
+    if (g.roundRect) g.roundRect((512 - tw) / 2, 18, tw, 92, 16);
+    else g.rect((512 - tw) / 2, 18, tw, 92);
+    g.fill();
+    g.strokeStyle = "rgba(217,177,61,.75)"; g.lineWidth = 3; g.stroke();
+    g.fillStyle = color; g.fillText(text, 256, 84);
+  });
+  tex.anisotropy = 4; tex.encoding = THREE.sRGBEncoding;
   const material = new THREE.SpriteMaterial({ map: tex, depthTest: false });
   material.userData.sharedMat = true;
   _labelCache.set(cacheKey, material);
@@ -984,35 +988,35 @@ export function addInnPlaque(holder, text) {
   holder.add(board);
 }
 function makeSignMaterial(text, vertical) {
-  const cv = document.createElement("canvas");
-  cv.width = vertical ? 160 : 640; cv.height = vertical ? 640 : 176;
-  const g = cv.getContext("2d");
-  g.fillStyle = "#3a2818"; g.fillRect(0, 0, cv.width, cv.height);
-  for (let i = 0; i < 260; i++) { // 나무결
-    g.fillStyle = `rgba(${90 + Math.random() * 60},${60 + Math.random() * 40},30,${0.12 + Math.random() * 0.2})`;
-    if (vertical) g.fillRect(Math.random() * cv.width, 0, 2, cv.height);
-    else g.fillRect(0, Math.random() * cv.height, cv.width, 2);
-  }
-  g.strokeStyle = "#d9b13d"; g.lineWidth = 7;
-  g.strokeRect(10, 10, cv.width - 20, cv.height - 20);
-  g.strokeStyle = "rgba(217,177,61,.45)"; g.lineWidth = 2;
-  g.strokeRect(22, 22, cv.width - 44, cv.height - 44);
-  g.fillStyle = "#f2d98a"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 3; g.shadowOffsetY = 3;
-  if (vertical) {
-    const chars = [...text].slice(0, 5);
-    g.font = "bold 104px 'Malgun Gothic', serif";
-    chars.forEach((ch, i) =>
-      g.fillText(ch, cv.width / 2, (cv.height / (chars.length + 0.4)) * (i + 0.72)));
-  } else {
-    let size = 104;
-    g.font = `bold ${size}px 'Malgun Gothic', serif`;
-    while (g.measureText(text).width > cv.width - 90 && size > 40) {
-      size -= 8; g.font = `bold ${size}px 'Malgun Gothic', serif`;
+  const W = vertical ? 160 : 640, H = vertical ? 640 : 176;
+  const tex = canvasTextureWithRepaint(W, H, (g) => {
+    g.fillStyle = "#3a2818"; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 260; i++) { // 나무결
+      g.fillStyle = `rgba(${90 + Math.random() * 60},${60 + Math.random() * 40},30,${0.12 + Math.random() * 0.2})`;
+      if (vertical) g.fillRect(Math.random() * W, 0, 2, H);
+      else g.fillRect(0, Math.random() * H, W, 2);
     }
-    g.fillText(text, cv.width / 2, cv.height / 2 + 4);
-  }
-  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.encoding = THREE.sRGBEncoding;
+    g.strokeStyle = "#d9b13d"; g.lineWidth = 7;
+    g.strokeRect(10, 10, W - 20, H - 20);
+    g.strokeStyle = "rgba(217,177,61,.45)"; g.lineWidth = 2;
+    g.strokeRect(22, 22, W - 44, H - 44);
+    g.fillStyle = "#f2d98a"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 3; g.shadowOffsetY = 3;
+    if (vertical) {
+      const chars = [...text].slice(0, 5);
+      g.font = "bold 104px 'Malgun Gothic', serif";
+      chars.forEach((ch, i) =>
+        g.fillText(ch, W / 2, (H / (chars.length + 0.4)) * (i + 0.72)));
+    } else {
+      let size = 104;
+      g.font = `bold ${size}px 'Malgun Gothic', serif`;
+      while (g.measureText(text).width > W - 90 && size > 40) {
+        size -= 8; g.font = `bold ${size}px 'Malgun Gothic', serif`;
+      }
+      g.fillText(text, W / 2, H / 2 + 4);
+    }
+  });
+  tex.anisotropy = 8; tex.encoding = THREE.sRGBEncoding;
   const material = new THREE.MeshPhongMaterial({ map: tex, shininess: 10 });
   material.userData.sharedMat = true;
   return material;

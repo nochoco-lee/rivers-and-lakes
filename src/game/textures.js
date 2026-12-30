@@ -256,15 +256,115 @@ const PAINTERS = {
 const canvasCache = new Map();
 const textureCache = new Map();
 
+function paintProceduralCanvas(kind) {
+  if (!PAINTERS[kind]) return null;
+  if (typeof document === "undefined" || !document.createElement) return null;
+  const cv = document.createElement("canvas");
+  cv.width = SIZE; cv.height = SIZE;
+  const ctx = cv.getContext("2d");
+  if (!ctx) return null;
+  const seed = [...kind].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
+  PAINTERS[kind](ctx, seededRandom(seed));
+  return cv;
+}
+
 function canvasFor(kind) {
   if (!canvasCache.has(kind)) {
-    const cv = document.createElement("canvas");
-    cv.width = SIZE; cv.height = SIZE;
-    const seed = [...kind].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
-    PAINTERS[kind](cv.getContext("2d"), seededRandom(seed));
+    const cv = paintProceduralCanvas(kind);
+    if (!cv) return null;
     canvasCache.set(kind, cv);
   }
   return canvasCache.get(kind);
+}
+
+// ---------- 캔버스 텍스처 복구 (2026-12-31: 모바일 브라우저 홈 복귀 시 땅·돌길 까매짐 수정) ----------
+// 안드로이드(삼성 인터넷 등)는 백그라운드로 내려가면 offscreen 2D <canvas> 의 픽셀 버퍼를 비운다.
+// 그 상태로 CanvasTexture.needsUpdate = true 를 하면 비워진 검은 캔버스를 GPU에 덮어써
+// 새로고침 전까지 바닥이 까맣게 남았다. 빈 캔버스는 반드시 "새 <canvas>"에 다시 그려서 복구한다.
+/**
+ * RGBA 샘플이 완전히 비었는지(evicted) 판정하는 순수 헬퍼 (THREE·DOM 불필요).
+ * 픽셀 하나라도 alpha>0 이고 rgb 중 하나라도 0이 아니면 "살아 있는" 텍스처다.
+ * - 전영역 0 / 투명 alpha 0 → true (빈 캔버스)
+ * - 어두운 불투명 rgb(8,8,8,255) → false (정상)
+ */
+export function isCanvasSampleBlank(data) {
+  if (!data || data.length < 4) return true;
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+    if (a !== 0 && (r !== 0 || g !== 0 || b !== 0)) return false;
+  }
+  return true;
+}
+/** 2D 캔버스를 격자(기본 3×3) 패치로 샘플링해 RGBA 를 모은다. 512px 전체(1MB)를 매번 읽지 않는다. */
+export function readCanvasSample(canvas, grid = 3) {
+  const w = canvas && canvas.width, h = canvas && canvas.height;
+  const ctx = canvas && canvas.getContext && canvas.getContext("2d");
+  if (!ctx || typeof ctx.getImageData !== "function" || !w || !h) return null;
+  const P = 4, n = Math.max(1, grid | 0);
+  const out = new Uint8ClampedArray(n * n * P * P * 4);
+  let off = 0;
+  for (let gy = 0; gy < n; gy++) for (let gx = 0; gx < n; gx++) {
+    const cx = Math.max(0, Math.min(w - P, Math.round(((gx + 0.5) * w) / n - P / 2)));
+    const cy = Math.max(0, Math.min(h - P, Math.round(((gy + 0.5) * h) / n - P / 2)));
+    const d = ctx.getImageData(cx, cy, P, P).data;
+    out.set(d, off); off += d.length;
+  }
+  return out;
+}
+/** 2D 캔버스가 evicted(모든 샘플이 0/투명)인지. 판정할 수 없으면 정상(false)으로 본다. */
+export function isCanvasBlank(canvas) {
+  const sample = readCanvasSample(canvas);
+  if (!sample) return false;
+  return isCanvasSampleBlank(sample);
+}
+/**
+ * 절차 캔버스 텍스처 점검·복구.
+ * - force=true (webglcontextrestored·pageshow persisted): 건강해도 새 <canvas> 에 다시 그려 재업로드 + 노멀맵 재업로드.
+ * - force=false (visibilitychange 복귀·안전 재점검): 샘플이 비어 evicted 로 확인된 종류만 새 <canvas> 로 갈아 끼운다.
+ *   건강한 캔버스는 재그리기·재업로드 0 (불필요한 모바일 GPU 스파이크·깜빡임 방지).
+ */
+export function checkAndRestoreProceduralTextures({ force = false } = {}) {
+  const result = { forced: !!force, checked: 0, evicted: [], repainted: [], texturesUpdated: 0, normalUpdated: 0 };
+  for (const kind of [...canvasCache.keys()]) {
+    const old = canvasCache.get(kind);
+    result.checked++;
+    const blank = isCanvasBlank(old);
+    if (!force && !blank) continue;
+    if (blank) result.evicted.push(kind);
+    // evicted backing store 를 재사용하지 않고 항상 새 <canvas> 에 다시 그린다.
+    const fresh = paintProceduralCanvas(kind);
+    if (!fresh) continue;
+    canvasCache.set(kind, fresh);
+    result.repainted.push(kind);
+    for (const [key, tex] of textureCache) {
+      if (key === kind || key.startsWith(kind + "|")) {
+        tex.image = fresh;
+        tex.needsUpdate = true;
+        result.texturesUpdated++;
+      }
+    }
+  }
+  // 노멀맵은 CPU Uint8Array(normalDataCache)라 evict 되지 않는다 → force 일 때만 재업로드.
+  if (force) {
+    for (const tex of normalTexCache.values()) { tex.needsUpdate = true; result.normalUpdated++; }
+  }
+  return result;
+}
+/** 검수 훅 전용: 캔버스 2D 백킹 스토어를 비워 백그라운드 eviction 을 재현한다. */
+export function debugEvictProceduralCanvases(kinds = null) {
+  const evicted = [];
+  for (const [kind, cv] of canvasCache) {
+    if (kinds && !kinds.includes(kind)) continue;
+    const ctx = cv.getContext && cv.getContext("2d");
+    if (ctx && ctx.clearRect) { ctx.clearRect(0, 0, cv.width, cv.height); evicted.push(kind); }
+  }
+  return evicted;
+}
+/** 종류별 캔버스 생존 상태 (검수 훅·테스트용). */
+export function proceduralCanvasHealth() {
+  const out = {};
+  for (const [kind, cv] of canvasCache) out[kind] = { blank: isCanvasBlank(cv), width: cv.width, height: cv.height };
+  return out;
 }
 
 const bucket = (v) => Math.max(0.5, Math.round(v * 2) / 2);

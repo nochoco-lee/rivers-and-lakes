@@ -1,42 +1,42 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612310830";
-import { M, S } from "./state.js?v=202612310830";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612310830";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612310830";
-import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612310830";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612310830";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612310830";
-import { $ } from "./dom.js?v=202612310830";
-import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612310830";
-import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612310830";
-import { computeOrbitCamera } from "./camera-orbit.js?v=202612310830";
-import { step } from "./sim.js?v=202612310830";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612310830";
-import { restoreWilderness } from "./wilderness.js?v=202612310830";
-import { restoreBoatVoyage } from "./river.js?v=202612310830";
-import { locationById } from "./map.js?v=202612310830";
-import { refreshMartialStats } from "./martial.js?v=202612310830";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612310830";
-import { groundHeight, waterAt } from "./physics.js?v=202612310830";
-import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612310830";
-import { storyObjectiveHubId } from "./story.js?v=202612310830";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612310830";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612310830";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612310830";
-import { ensureHorse } from "./horse.js?v=202612310830";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612310830";
-import { updateWeatherFx } from "./weather-fx.js?v=202612310830";
-import { updateWater } from "./water.js?v=202612310830";
-import { updateWind } from "./wind.js?v=202612310830";
-import { updateSurfaceMaterials } from "./textures.js?v=202612310830";
-import { updateContactShadows } from "./contact-shadow.js?v=202612310830";
-import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612310830";
-import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612310830";
-import { updateFishingVisuals } from "./fishing.js?v=202612310830";
-import { updateFishingHud, debugFishing, fishingDebugState } from "./fishing.js?v=202612310830";
-import { HZ_FISHING } from "./fishing-rules.js?v=202612310830";
-import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612310830";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612310900";
+import { M, S } from "./state.js?v=202612310900";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612310900";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612310900";
+import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612310900";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612310900";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612310900";
+import { $ } from "./dom.js?v=202612310900";
+import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612310900";
+import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612310900";
+import { computeOrbitCamera } from "./camera-orbit.js?v=202612310900";
+import { step } from "./sim.js?v=202612310900";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612310900";
+import { restoreWilderness } from "./wilderness.js?v=202612310900";
+import { restoreBoatVoyage } from "./river.js?v=202612310900";
+import { locationById } from "./map.js?v=202612310900";
+import { refreshMartialStats } from "./martial.js?v=202612310900";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612310900";
+import { groundHeight, waterAt } from "./physics.js?v=202612310900";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612310900";
+import { storyObjectiveHubId } from "./story.js?v=202612310900";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612310900";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612310900";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612310900";
+import { ensureHorse } from "./horse.js?v=202612310900";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612310900";
+import { updateWeatherFx } from "./weather-fx.js?v=202612310900";
+import { updateWater } from "./water.js?v=202612310900";
+import { updateWind } from "./wind.js?v=202612310900";
+import { checkAndRestoreProceduralTextures, debugEvictProceduralCanvases, isCanvasBlank, proceduralCanvasHealth, textureStats, updateSurfaceMaterials } from "./textures.js?v=202612310900";
+import { updateContactShadows } from "./contact-shadow.js?v=202612310900";
+import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612310900";
+import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612310900";
+import { updateFishingVisuals } from "./fishing.js?v=202612310900";
+import { updateFishingHud, debugFishing, fishingDebugState } from "./fishing.js?v=202612310900";
+import { HZ_FISHING } from "./fishing-rules.js?v=202612310900";
+import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612310900";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -331,32 +331,64 @@ function updateAudioPlace() {
 
 // ---------- 메인 루프: 고정 틱 accumulator ----------
 export let last = performance.now(), acc = 0;
-// 브라우저를 나갔다 돌아오면 모바일 GPU가 WebGL 컨텍스트를 버리는 일이
-// 있다. 복원 뒤에도 그림자맵·캔버스 텍스처가 검게 남아 지면만 까매지는
-// 증상(2026-12-28 피드백)을 막으려고, 복원/복귀 시 렌더 상태를 강제
-// 갱신한다: 전 재질·텍스처 재업로드, 그림자맵 폐기, 크기·조명 재적용.
+// 브라우저를 나갔다 돌아오면 모바일 GPU가 WebGL 컨텍스트를 버리거나, 안드로이드 브라우저가
+// offscreen 2D <canvas> 픽셀 버퍼를 비운다 (2026-12-31 제보: 홈 복귀 후 땅·돌길만 까매짐).
+// - visibilitychange 복귀(force=false): 건강한 텍스처는 건드리지 않고, 픽셀이 비어 확인된
+//   절차 캔버스만 "새 <canvas>"에 다시 그려 갈아 끼운다 (불필요한 재업로드·GPU 스파이크 0).
+// - webglcontextrestored / pageshow persisted(force=true): 전 재질·텍스처 재업로드,
+//   빈 캔버스 텍스처는 재그리기 훅이 있으면 새 캔버스로, 없으면 검은 캔버스 업로드를 건너뛴다.
 let glContextLost = false;
-export function refreshRenderState() {
+let resumeRecheckTimer = 0;
+function isCanvasImage(img) {
+  return !!(img && typeof img === "object" && typeof img.getContext === "function");
+}
+export function refreshRenderState({ reason = "resume", force = false } = {}) {
   last = performance.now(); acc = 0; // 복귀 직후 dt 폭주·품질 강등 방지
   resetPostTargets(); // 후처리 타깃·셰이더도 다음 프레임에 새로 만든다
   resize();
-  const textures = new Set();
-  scene.traverse((obj) => {
-    const mats = Array.isArray(obj.material) ? obj.material
-      : obj.material ? [obj.material] : [];
-    for (const mat of mats) {
-      mat.needsUpdate = true;
-      for (const v of Object.values(mat))
-        if (v && v.isTexture) textures.add(v);
-      if (mat.uniforms)
-        for (const u of Object.values(mat.uniforms))
-          if (u && u.value && u.value.isTexture) textures.add(u.value);
+  const recovery = checkAndRestoreProceduralTextures({ force });
+  if (force) {
+    const textures = new Set();
+    scene.traverse((obj) => {
+      const mats = Array.isArray(obj.material) ? obj.material
+        : obj.material ? [obj.material] : [];
+      for (const mat of mats) {
+        mat.needsUpdate = true;
+        for (const v of Object.values(mat))
+          if (v && v.isTexture) textures.add(v);
+        if (mat.uniforms)
+          for (const u of Object.values(mat.uniforms))
+            if (u && u.value && u.value.isTexture) textures.add(u.value);
+      }
+    });
+    for (const tex of textures) {
+      if (isCanvasImage(tex.image)) {
+        if (isCanvasBlank(tex.image)) {
+          // 비어 있는 캔버스를 GPU에 덮어쓰면 새로고침 전까지 까맣게 남는다 → 재그리기 훅이 있을 때만 복구.
+          if (tex.userData && typeof tex.userData.repaintCanvas === "function") {
+            try { tex.userData.repaintCanvas(); }
+            catch (e) { console.warn("[render] 캔버스 텍스처 재그리기 실패", e); }
+          } else console.warn("[render] 빈 캔버스 텍스처는 재업로드를 건너뛴다");
+        } else tex.needsUpdate = true;
+      } else tex.needsUpdate = true;
     }
-  });
-  for (const tex of textures) tex.needsUpdate = true;
-  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  renderer.shadowMap.needsUpdate = true;
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    renderer.shadowMap.needsUpdate = true;
+  }
   updateSky(); // 조명·안개·노출을 현재 시각 기준으로 다시 쓴다
+  return { reason, force, ...recovery };
+}
+/** 복귀 후 모바일 EGL 웨이크업 지연을 고려한 안전 재점검: rAF 2프레임 뒤 + ~300ms 뒤 1회 (타이머 중복 방지). */
+export function scheduleResumeRecheck() {
+  if (typeof requestAnimationFrame === "function")
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!glContextLost) checkAndRestoreProceduralTextures({ force: false });
+    }));
+  if (resumeRecheckTimer) clearTimeout(resumeRecheckTimer);
+  resumeRecheckTimer = setTimeout(() => {
+    resumeRecheckTimer = 0;
+    if (!glContextLost) checkAndRestoreProceduralTextures({ force: false });
+  }, 300);
 }
 canvas.addEventListener("webglcontextlost", (e) => {
   e.preventDefault(); // 복원 이벤트를 받을 수 있게 한다
@@ -364,9 +396,11 @@ canvas.addEventListener("webglcontextlost", (e) => {
 });
 canvas.addEventListener("webglcontextrestored", () => {
   glContextLost = false;
-  refreshRenderState();
+  refreshRenderState({ reason: "webglcontextrestored", force: true });
 });
-addEventListener("pageshow", (e) => { if (e.persisted) refreshRenderState(); });
+addEventListener("pageshow", (e) => {
+  if (e.persisted) refreshRenderState({ reason: "pageshow", force: true });
+});
 export function frame(now) {
   requestAnimationFrame(frame);
   if (glContextLost) { last = now; return; } // 복원 전에는 그리지 않는다
@@ -478,7 +512,12 @@ export function frame(now) {
     if (document.visibilityState === "hidden") { saveGame(); setAudioSuspended(true); }
     else {
       setAudioSuspended(false);
-      if (!glContextLost) refreshRenderState(); // 복귀 시 렌더 상태 강제 갱신
+      if (!glContextLost) {
+        // 복귀: 픽셀이 비어 확인된 절차 캔버스만 새 캔버스로 복구(force=false).
+        // 건강한 텍스처는 재업로드하지 않아 모바일 GPU 스파이크·깜빡임을 피한다.
+        refreshRenderState({ reason: "visible", force: false });
+        scheduleResumeRecheck(); // EGL 웨이크업 지연 대비 rAF×2 + ~300ms 안전 재점검
+      }
     }
   });
   addEventListener("pagehide", () => saveGame());
@@ -838,6 +877,31 @@ export function startTestEntry(params) {
       };
     };
     window.__testDummyStrike = (dummyIdx, power, opts) => debugDummyStrike(dummyIdx, power, opts || {});
+    // 텍스처 복구 검수 훅 (2026-12-31): 백그라운드 eviction 재현 → 새로고침 없이 자동 복원 증명.
+    window.__testTextureRecovery = {
+      evict: (kinds) => debugEvictProceduralCanvases(kinds || null),
+      // 옛 동작(무조건 tex.needsUpdate=true) 재현: 비워진 캔버스를 GPU에 덮어써 까맣게 만든다.
+      simulateOldReupload: () => {
+        const textures = new Set();
+        scene.traverse((obj) => {
+          const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+          for (const mat of mats) {
+            for (const v of Object.values(mat)) if (v && v.isTexture) textures.add(v);
+            if (mat.uniforms)
+              for (const u of Object.values(mat.uniforms)) if (u && u.value && u.value.isTexture) textures.add(u.value);
+          }
+        });
+        let n = 0;
+        for (const tex of textures) { tex.needsUpdate = true; n++; }
+        return n;
+      },
+      check: (opts) => checkAndRestoreProceduralTextures(opts || {}),
+      refresh: (opts) => refreshRenderState(Object.assign({ reason: "test" }, opts || {})),
+      health: () => proceduralCanvasHealth(),
+      stats: () => textureStats(),
+    };
+    // 스크린샷 검수용 토스트 훅 (?test=1 전용): 실제 게임 문구를 고정 시간(기본 15분) 띄워 캡처한다.
+    window.__testToast = (msg, ms = 900000) => { toast(msg, ms); return msg; };
     window.__testPlayerStrikeDummy = (dummyIdx) => debugPlayerTapDummy(dummyIdx);
     window.__testMasteryState = () => ({
       hub: S.locationId,

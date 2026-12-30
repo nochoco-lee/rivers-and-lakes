@@ -1,55 +1,69 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612310830";
-import { $ } from "./dom.js?v=202612310830";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612310830";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612310830";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612310830";
-import { camYaw } from "./input.js?v=202612310830";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612310830";
-import { inventoryEntries } from "./economy.js?v=202612310830";
-import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612310830";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612310830";
-import { cityQuestHudLine } from "./quests.js?v=202612310830";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612310830";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612310830";
-import { weatherHudLine } from "./weather.js?v=202612310830";
-import { magyoLine } from "./magyo.js?v=202612310830";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612310830";
-import { horseHudLine } from "./horse.js?v=202612310830";
-import { storyHudLine } from "./story.js?v=202612310830";
-import { toggleArmed } from "./armed.js?v=202612310830";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612310830";
-import { activeBlessing } from "./courtyard-rules.js?v=202612310830";
-import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js?v=202612310830";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612310900";
+import { $ } from "./dom.js?v=202612310900";
+import { GAME_MIN_PER_METER, hubLayoutOf, hubWorldPos, nearestHubs, terrainAtWorld } from "./data.js?v=202612310900";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612310900";
+import { HUB_COLOR, closeMap, fmtHours, locationById, openMap, playerWorldPos } from "./map.js?v=202612310900";
+import { camYaw } from "./input.js?v=202612310900";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612310900";
+import { inventoryEntries } from "./economy.js?v=202612310900";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612310900";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612310900";
+import { cityQuestHudLine } from "./quests.js?v=202612310900";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612310900";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612310900";
+import { weatherHudLine } from "./weather.js?v=202612310900";
+import { magyoLine } from "./magyo.js?v=202612310900";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612310900";
+import { horseHudLine } from "./horse.js?v=202612310900";
+import { storyHudLine, storyObjectiveHubId } from "./story.js?v=202612310900";
+import { toggleArmed } from "./armed.js?v=202612310900";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612310900";
+import { activeBlessing } from "./courtyard-rules.js?v=202612310900";
+import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js?v=202612310900";
+import { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName } from "./ui-compass.js?v=202612310900";
+// 원형 나침반·버튼 라벨 순수 헬퍼는 ui-compass.js (노드 테스트 대상)에 두고 여기서 재수출한다.
+export { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName };
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;
-// 트래커를 누르면 포기/보따리 버튼 열이 열린다 (상시 패널 제거)
-$("questLine").addEventListener("click", () => toggleQuestPanel());
+// 퀘스트 칩을 누르면 전체 문구가 펼쳐지고(2026-12-31) 포기/보따리 버튼 열도 함께 토글된다.
+$("questLine").addEventListener("click", () => {
+  toggleQuestPanel();
+  const tr = $("questTracker");
+  if (tr) tr.classList.toggle("expanded");
+});
 export function toast(msg, ms = 2600) {
   const el = $("toast"); el.textContent = msg; el.style.opacity = 1;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.opacity = 0, ms);
 }
-// 코어 geography.ts compassRelativeAngle/compassBarRatio/edgeMarkerRatio 미러
-export const normalizeAngle = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a <= -Math.PI) a += Math.PI * 2; return a; };
-export const compassRelativeAngle = (bearing, yaw) => normalizeAngle((Math.PI - bearing) - (-yaw)); // 0=전방, +=오른쪽
-// 나침반 반시야각 ±108°: 정북을 봐도 동·서가 바 양쪽에 보인다 (코어 COMPASS_HALF_FOV 미러)
-export const COMPASS_HALF_FOV = Math.PI * 0.6;
-export const COMPASS_TICKS = [
-  ["북", 0, true], ["북동", Math.PI / 4, false], ["동", Math.PI / 2, true],
-  ["동남", Math.PI * 3 / 4, false], ["남", Math.PI, true],
-  ["남서", -Math.PI * 3 / 4, false], ["서", -Math.PI / 2, true],
-  ["서북", -Math.PI / 4, false],
-];
-export const compassHeading = (yaw) => { const h = (-yaw) % (Math.PI * 2); return h < 0 ? h + Math.PI * 2 : h; };
-export const compassPointName = (heading) =>
-  COMPASS_TICKS[Math.round(compassHeading(-heading) / (Math.PI / 4)) % 8][0];
-export const compassBarRatio = (rel, halfFov = COMPASS_HALF_FOV) => Math.abs(rel) > halfFov ? null : rel / halfFov;
-export const edgeMarkerRatio = (rel) => {
-  const sx = Math.sin(rel), sy = -Math.cos(rel), m = Math.max(Math.abs(sx), Math.abs(sy)) || 1;
-  return { x: sx / m, y: sy / m };
-};
+/**
+ * 메뉴 안 정보 카드 (2026-12-31 UI 개편): 토스트 대신 메뉴 오버레이(#menuTitle.info)에
+ * 대화·설명 문구를 보여 준다. 상호작용 메뉴를 고른 뒤 같은 내용이 메인 UI 토스트로
+ * 중복 노출되던 경로를 없애기 위한 공용 헬퍼.
+ */
+export function showInfoCard(showMenu, title, text) {
+  showMenu(`${title}\n${text}`, [{ label: "✓ 확인", fn: () => {} }]);
+}
+/** 현재 목표(주이야기 → 도시 의뢰) 방향의 거점 좌표. 같은 거점이거나 목표가 없으면 null. */
+export function compassObjectiveTarget(pw) {
+  let hubId = null;
+  try { if (S.story) hubId = storyObjectiveHubId(S.story); } catch { hubId = null; }
+  if (!hubId || hubId === S.locationId) {
+    hubId = null;
+    for (const prog of Object.values(S.cityQuests || {})) {
+      if (!prog || prog.state !== "active" || !prog.def) continue;
+      const st = prog.def.stages && prog.def.stages[prog.stage];
+      const th = (st && st.hubId) || prog.def.destHubId || null;
+      if (th && th !== S.locationId) { hubId = th; break; }
+    }
+  }
+  if (!hubId) return null;
+  const hw = hubWorldPos(hubId);
+  if (!hw) return null;
+  return { hubId, x: hw.x, z: hw.z };
+}
 export const fmtDist = (m) => m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
 export function updateCompass(force = false) { // 방향 안내: 가까운 거점 5곳은 야외에서만
   const now = performance.now();
@@ -66,28 +80,25 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
     ? nearestHubs(pw.x, pw.z, 5)
         .map((h) => ({ ...h, loc: locationById(h.id), rel: compassRelativeAngle(h.bearing, camYaw) }))
     : [];
-  // 나침반 바: 8방위 눈금(동서남북 굵게, 북은 붉게) + 거점 마커.
-  // 거점 안팎 모두 항상 보인다. ±108°라 어느 방향을 봐도 방위를 읽을 수 있다.
-  const bar = $("compassMarkers");
-  let barHtml = "";
+  // 원형 나침반(2026-12-31 개편): 붉은 북쪽 바늘(#compassDial)이 카메라 yaw에 따라 회전하고,
+  // 현재 목표(주이야기·도시 의뢰) 방향이 가장자리 금색 점(#compassQuestDot)으로 표시된다.
   const heading = compassHeading(camYaw); // 카메라 전방 방위 (북=0, 시계방향)
-  for (const [label, ang, cardinal] of COMPASS_TICKS) {
-    const ratio = compassBarRatio(normalizeAngle(ang - heading));
-    if (ratio !== null)
-      barHtml += `<span class="compassTick${cardinal ? " cardinal" : ""}${label === "북" ? " north" : ""}" ` +
-        `style="left:${50 + ratio * 48}%">${label}</span>`;
+  const dial = $("compassDial");
+  if (dial) dial.setAttribute("transform", `rotate(${compassDialRotationDeg(camYaw).toFixed(1)} 50 50)`);
+  const questDot = $("compassQuestDot");
+  if (questDot) {
+    const target = compassObjectiveTarget(pw);
+    if (target) {
+      const bearing = Math.atan2(target.x - pw.x, target.z - pw.z);
+      const m = compassObjectiveMarker(bearing, camYaw);
+      questDot.setAttribute("cx", m.x.toFixed(2));
+      questDot.setAttribute("cy", m.y.toFixed(2));
+      questDot.style.display = "";
+    } else questDot.style.display = "none";
   }
-  const headingEl = $("compassHeading");
-  if (headingEl)
-    headingEl.textContent = `🧭 ${compassPointName(heading)} ${Math.round(heading * 180 / Math.PI)}°`;
-  near.forEach((h, i) => {
-    const ratio = compassBarRatio(h.rel);
-    if (ratio === null) return;
-    const color = HUB_COLOR[h.loc ? h.loc.faction : "neutral"];
-    barHtml += `<span class="compassMarker" style="left:${50 + ratio * 48}%;color:${color}">` +
-      `${i === 0 ? "◆" : "●"}${i === 0 ? " " + h.name : ""}</span>`;
-  });
-  bar.innerHTML = barHtml;
+  const compassEl = $("compass");
+  if (compassEl && compassEl.setAttribute)
+    compassEl.setAttribute("aria-label", `나침반 ${compassPointName(heading)} ${Math.round(heading * 180 / Math.PI)}° — 눌러서 강호지도 열기`);
   // 화면 가장자리 방향 지시자: 야외에서는 가까운 거점 5곳, 거점 안에서는 길 묻기 힌트만 잠시
   const edge = $("edgeMarkers");
   const W = innerWidth, H = innerHeight, mx = 82, my = 104;
@@ -410,6 +421,15 @@ export function updateHud() {
         if (e && e.preventDefault) e.preventDefault();
         unlockAudio(); toggleArmed();
       });
+    // 원형 나침반을 탭/클릭하면 지도가 열린다 (왼쪽 지도 버튼과 동일 동작, 2026-12-31 개편)
+    const compassBtn = $("compass");
+    if (compassBtn && compassBtn.addEventListener) {
+      const toggleMap = () => { if (S.mapOpen) closeMap(); else openMap(); };
+      compassBtn.addEventListener("click", (e) => { if (e && e.preventDefault) e.preventDefault(); toggleMap(); });
+      compassBtn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleMap(); }
+      });
+    }
     const muteBtn = $("btnMute");
     if (muteBtn && muteBtn.addEventListener)
       muteBtn.addEventListener("click", () => {
@@ -445,26 +465,20 @@ export function updateHud() {
     guideBtn.classList.toggle("on", on);
     if (guideBtn.setAttribute) guideBtn.setAttribute("aria-pressed", String(on));
   }
-  const armedBtn = $("btnArmed"); // 무장 버튼: 현재 상태 + 누르면 할 일
+  const armedBtn = $("btnArmed"); // 무장 버튼: 2026-12-31 컴팩트 한 줄 라벨 (🕊 비무장 / ⚔ 무장)
   if (armedBtn) {
-    const label = p.armed ? "⚔ 무장중\n눌러 해제" : "🕊 비무장\n눌러 무장";
+    const label = p.armed ? "⚔ 무장" : "🕊 비무장";
     if (armedBtn.textContent !== label) armedBtn.textContent = label;
+    const tip = p.armed ? "무장 중 — 눌러서 해제 (T)" : "비무장 — 눌러서 무장 (T)";
+    if (armedBtn.title !== tip) armedBtn.title = tip;
     armedBtn.style.background = p.armed ? "rgba(160,50,35,.9)" : "";
     armedBtn.style.borderColor = p.armed ? "rgba(255,180,150,.95)" : "";
   }
-  const techBtn = $("btnTech"); // 초식 버튼: 무공·쿨다운·내공·무장 상태
+  const techBtn = $("btnTech"); // 초식 버튼: 2026-12-31 한 줄 컴팩트 라벨 (초식 · 면장 / 쿨다운·무장·내공 상태)
   if (techBtn) {
     const plan = currentTechniquePlan(p.armed);
-    let label, ready = false;
-    if (!plan) label = "초식\n운용 없음";
-    else if ((p.techniqueCd || 0) > 0)
-      label = `초식\n${p.techniqueCd.toFixed(1)}초`;
-    else if (plan.requiresWeapon && !p.armed) label = "초식\n무장 필요";
-    else if (p.energy < plan.cost) label = "초식\n내공 부족";
-    else {
-      label = `초식\n${plan.artName.slice(0, 5)}`;
-      ready = true;
-    }
+    const ready = !!plan && !((p.techniqueCd || 0) > 0) && !(plan.requiresWeapon && !p.armed) && p.energy >= plan.cost;
+    const label = compactTechniqueLabel({ plan, cd: p.techniqueCd || 0, armed: p.armed, energy: p.energy });
     if (techBtn.textContent !== label) techBtn.textContent = label;
     techBtn.title = plan
       ? `초식 (G): ${plan.artName} · ${DIRECTION_NAMES[plan.direction]} · 내공 ${plan.cost} · 쿨다운 ${plan.cooldown.toFixed(1)}초`
@@ -531,14 +545,18 @@ export function updateHud() {
   if (_bless) status.push(`🕯 ${_bless.name} (${_bless.desc.replace("오늘 ", "")})`);
   $("statusLine").textContent = status.join(" · ");
   // 퀘스트 표시는 이 트래커 한 곳뿐: 주이야기 1줄 + 의뢰 최대 2줄, 나머지는 건수만.
-  const q = [storyHudLine()];
+  // 2026-12-31 개편: 접힘 상태는 1줄 칩(#questText ellipsis), 누르면 전체 문구가 펼쳐진다.
+  const q = [storyHudLine()].filter(Boolean);
   if (S.quests.bandit_hunt) q.push("📜 도적 토벌: 행패 도적 처치");
   if (S.quests.delivery) q.push(`📦 보따리 배달 → 도박장 사파 왈패${S.quests.delivery.opened ? " (열어봄!)" : ""}`);
   const cityLine = cityQuestHudLine();
   if (cityLine) q.push(cityLine);
   const shown = q.slice(0, 3);
   if (q.length > 3) shown.push(`…외 ${q.length - 3}건`);
-  $("questLine").textContent = shown.join("\n") + " ▾";
+  const questText = $("questText"), questLine = $("questLine");
+  if (questText) questText.textContent = shown.join("\n");
+  else if (questLine) questLine.textContent = shown.join("\n");
+  if (questLine) questLine.style.display = shown.length ? "" : "none";
   updateQuestPanel();
 }
 
