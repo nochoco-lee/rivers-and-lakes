@@ -4,12 +4,12 @@
 // 동작의 기본 몸짓은 rig.js 의 AnimationMixer(공용 클립 shared_anims.gltf: idle · walk · baeboshin …)가 구동하고,
 // 아직 공용 클립이 없는 동작(공격 스윙·경공 도약·가부좌·승마·피격)은 characters.js 의 절차 포즈(proxies)를
 // mixer 포즈 위에 가중치로 블렌드한다. 클립을 하나도 못 받았으면 예전처럼 절차 포즈만으로 돈다.
-import { clamp } from "./geom.js?v=202612301130";
-import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js?v=202612301130";
-import { makeMaterials } from "./hero-materials.js?v=202612301130";
-import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612301130";
+import { clamp } from "./geom.js?v=202612301145";
+import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js?v=202612301145";
+import { makeMaterials } from "./hero-materials.js?v=202612301145";
+import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612301145";
 
-export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612301130", import.meta.url).href;
+export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612301145", import.meta.url).href;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // 걷기 클립 한 주기(1.0s = 두 걸음)가 맞는 지면 속도(m/s). 실제 이동 속도에 비례해 재생 속도를 맞춘다.
@@ -210,13 +210,14 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   let actionClip = null, actionInterruptible = true;
   const startIdle = () => { if (rig.playClip("idle", { fade: 0, loop: true })) baseReady = true; };
 
-  /** 원샷 동작 클립(예: baeboshin) 재생 — 끝나면 보행(idle/walk)으로 돌아온다. 이동이 빨라지면 중간에 접는다. */
+  /** 원샷·루프 클립(예: baeboshin, walk)을 재생. 우선순위가 높은 보행은 idle 로 돌아간다.
+   *  무공류 원샷은 끝나면(onFinished) 자동으로 보행으로 돌아온다. 이동이 빨라지면 중간에 접는다. */
   function startAction(name, opts = {}) {
     if (!baseReady) return null;
-    if (name === "idle" || name === "walk") { actionClip = null; return rig.playClip(name, opts); }
+    if (name === "idle") { actionClip = null; return rig.playClip(name, opts); }
     const action = rig.playClip(name, {
-      fade: opts.fade ?? 0.18, loop: opts.loop ?? false, timeScale: opts.timeScale ?? 1,
-      clampWhenFinished: opts.clampWhenFinished ?? true,
+      fade: opts.fade ?? 0.18, loop: opts.loop, timeScale: opts.timeScale ?? 1,
+      clampWhenFinished: opts.clampWhenFinished,
       onFinished: (e) => { if (actionClip === name) actionClip = null; if (opts.onFinished) opts.onFinished(e); },
     });
     if (action) { actionClip = name; actionInterruptible = opts.interruptible !== false; }

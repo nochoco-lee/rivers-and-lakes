@@ -248,6 +248,12 @@ test("playClip·crossFadeTo: 없는 클립은 null(예외 없음), 크로스페�
   rig.update(1.5);
   assert.equal(finished, 1, "LoopOnce 가 끝나면 onFinished 가 1회");
   assert.equal(rig.current, "baeboshin");
+  // loop 를 생략하면 클립 메타(extras.clips[].loop)를 따른다: walk·idle 은 LoopRepeat, baeboshin 은 LoopOnce
+  const walkMeta = rig.playClip("walk", { fade: 0 });
+  assert.equal(walkMeta.loop, THREE.LoopRepeat);
+  const baeMeta = rig.playClip("baeboshin", { fade: 0 });
+  assert.equal(baeMeta.loop, THREE.LoopOnce);
+  assert.equal(baeMeta.clampWhenFinished, true);
   // 다시 idle 로 — 크로스페이드가 끊고 pending 콜백은 정리된다
   rig.playClip("idle", { fade: 0.2 });
   rig.update(0.5);
