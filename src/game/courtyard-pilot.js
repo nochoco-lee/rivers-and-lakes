@@ -1,13 +1,13 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { M, S, effMaxHp } from "./state.js?v=202612301420";
-import { toast } from "./ui.js?v=202612301420";
-import { $ } from "./dom.js?v=202612301420";
-import { playSfx } from "./audio.js?v=202612301420";
-import { spawnHit } from "./combat-fx.js?v=202612301420";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612301420";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612301420";
+import { M, S, effMaxHp } from "./state.js?v=202612301435";
+import { toast } from "./ui.js?v=202612301435";
+import { $ } from "./dom.js?v=202612301435";
+import { playSfx } from "./audio.js?v=202612301435";
+import { spawnHit } from "./combat-fx.js?v=202612301435";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612301435";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612301435";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
@@ -19,8 +19,8 @@ import {
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
   plumClimbFinishPlan, recordPlumClimbFinish,
-} from "./courtyard-rules.js?v=202612301420";
-import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun } from "./plum-climb.js?v=202612301420";
+} from "./courtyard-rules.js?v=202612301435";
+import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun } from "./plum-climb.js?v=202612301435";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -443,7 +443,8 @@ function finishPlumClimb(ms, course) {
   } else {
     tail = "내공이 모자라 통찰 보상은 없다 — 기록은 저장!";
   }
-  toast(`🪵 매화장 등반 완주 — ${timeLabel} · ${tail}`, 5600);
+  // 검수 모드(?test=1)에서는 캡처 사이에 토스트가 사라지지 않게 길게 유지한다.
+  toast(`🪵 매화장 등반 완주 — ${timeLabel} · ${tail}`, S.testMode ? 900000 : 5600);
   return out;
 }
 
