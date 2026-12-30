@@ -162,3 +162,16 @@ export function normalTexture(n, height, strength = 1) {
   t.needsUpdate = true;
   return t;
 }
+
+export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** 높이 y에 따라 위→아래로 본을 차례로 넘겨 주는 가중치 (흔들리는 장식용) */
+export const chain = (anchor, enter, names, steps = []) => (y) => {
+  let rest = enter(y);
+  const w = [[anchor, 1 - rest]];
+  names.forEach((name, i) => {
+    const next = i < steps.length ? steps[i](y) : 0;
+    w.push([name, rest * (1 - next)]);
+    rest *= next;
+  });
+  return w;
+};

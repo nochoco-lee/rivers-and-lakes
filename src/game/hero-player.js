@@ -43,11 +43,11 @@ const SWAY_WEIGHTS = {
 };
 
 /** 본 하나에 고정돼 있던 장식 메시를 보조 본 사슬에 다시 묶는다 */
-function addSway(model, B) {
+export function addSway(model, B, swayBones = SWAY_BONES, swayWeights = SWAY_WEIGHTS) {
   model.group.updateMatrixWorld(true);
   const bones = [...model.bones], inverses = model.skeleton.boneInverses.map((m) => m.clone());
   const bindAt = {};
-  for (const [name, parent, at] of SWAY_BONES) {
+  for (const [name, parent, at] of swayBones) {
     const bone = new THREE.Bone(); bone.name = "sway_" + name;
     const from = bindAt[parent] || B[parent].getWorldPosition(new THREE.Vector3()).toArray();
     bone.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
@@ -57,7 +57,7 @@ function addSway(model, B) {
   }
   const skeleton = new THREE.Skeleton(bones, inverses), index = (name) => bones.indexOf(B[name]);
   for (const mesh of model.meshes) {
-    const weigh = SWAY_WEIGHTS[mesh.userData.slot];
+    const weigh = swayWeights[mesh.userData.slot];
     if (!weigh) continue;
     const pos = mesh.geometry.attributes.position, si = new Uint16Array(pos.count * 4), sw = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) {
@@ -74,8 +74,8 @@ function addSway(model, B) {
 
 // ---------- 절차 포즈(proxies) 옮기기 ----------
 // characters.js 는 +X 팔에 칼을 든다. 히어로는 규격대로 오른손(−X)이라 좌우를 거울처럼 옮긴다.
-const PROXIES = ["armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR", "upper", "headPivot", "root"];
-function retarget(B, p) {
+export const PROXIES = ["armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR", "upper", "headPivot", "root"];
+export function retarget(B, p) {
   const set = (bone, src, k = 1) => bone.rotation.set(src.rotation.x * k, -src.rotation.y * k, -src.rotation.z * k);
   set(B.RightArm, p.armR); set(B.LeftArm, p.armL);
   set(B.RightForeArm, p.foreR); set(B.LeftForeArm, p.foreL);

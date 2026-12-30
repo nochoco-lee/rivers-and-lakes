@@ -53,9 +53,10 @@ const planarUV = (p) => headUV(angleAt(p[0], p[1]), p[1]);
 
 // ---------- 텍스처 ----------
 const SKIN = "#c58c69";
-function paintFace(ctx, W, H) {
+function paintFace(ctx, W, H, o = {}) {
+  const age = o.age || 0, brow = o.brow || "44,24,16", browStroke = o.brow || "30,16,10";
   const P = (x, y) => { const [u, v] = headUV(angleAt(x, y), y); return [u * W, (1 - v) * H]; };
-  ctx.fillStyle = SKIN; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = o.skin || SKIN; ctx.fillRect(0, 0, W, H);
   const rnd = random(77);
   const spot = (x, y, rx, ry, rgb, a) => {
     const [px, py] = P(x, y), w = Math.abs(P(x + rx, y)[0] - px) || 1, h = Math.abs(P(x, y + ry)[1] - py) || 1;
@@ -92,11 +93,11 @@ function paintFace(ctx, W, H) {
     const line = spline([[0.0115, 1.7425], [0.024, 1.747], [0.038, 1.7522], [0.0535, 1.7545]], 24);
     line.forEach(([x, y], i) => {
       const k = i / (line.length - 1), th = mix(0.0042, 0.0013, k);
-      spot(s * x, y, 0.0042, th * 1.25, "44,24,16", 0.3);
+      spot(s * x, y, 0.0042, th * 1.25, brow, 0.3);
       for (let h = 0; h < 4; h++) {
         const ox = x + (rnd() - 0.5) * 0.002, oy = y + (rnd() - 0.5) * th * 1.7;
         const [ax, ay] = P(s * ox, oy), [bx, by] = P(s * (ox + 0.0055), oy + mix(0.0028, 0.0004, k));
-        ctx.strokeStyle = `rgba(30,16,10,${0.5 + rnd() * 0.4})`; ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `rgba(${browStroke},${0.5 + rnd() * 0.4})`; ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
       }
     });
@@ -119,6 +120,34 @@ function paintFace(ctx, W, H) {
     .forEach(([x, y], i) => { const [px, py] = P(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
   ctx.stroke();
   spot(0, 1.6455, 0.008, 0.002, "255,214,204", 0.45);
+  if (age) paintWrinkles(ctx, P, spot, age);
+}
+
+// 주름: 그늘 선 아래에 밝은 선을 붙여 골이 패인 것처럼 보이게 한다
+function paintWrinkles(ctx, P, spot, age) {
+  const line = (pts, width, alpha) => {
+    for (const [dy, rgb, a, w] of [[0, "104,52,36", alpha, width], [-0.0016, "255,222,200", alpha * 0.45, width * 0.8]]) {
+      ctx.strokeStyle = `rgba(${rgb},${a * age})`; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath();
+      spline(pts, 10).forEach(([x, y], i) => { const [px, py] = P(x, y + dy); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+      ctx.stroke();
+    }
+  };
+  ctx.filter = "blur(1px)";
+  line([[-0.04, 1.775], [-0.02, 1.779], [0, 1.776], [0.02, 1.7795], [0.04, 1.775]], 3, 0.5);
+  line([[-0.034, 1.787], [-0.012, 1.79], [0.01, 1.788], [0.034, 1.787]], 2.6, 0.42);
+  line([[-0.026, 1.7655], [0, 1.7665], [0.026, 1.7645]], 2.2, 0.3);
+  for (const s of [-1, 1]) {
+    line([[s * 0.0055, 1.744], [s * 0.0065, 1.752], [s * 0.0055, 1.76]], 2.4, 0.45);          // 미간
+    for (const [dy, len] of [[0.006, 0.014], [-0.001, 0.016], [-0.008, 0.013]])            // 눈가
+      line([[s * 0.05, 1.7275 + dy * 0.4], [s * (0.05 + len * 0.5), 1.7275 + dy * 0.8], [s * (0.05 + len), 1.7275 + dy * 1.5]], 2.2, 0.5);
+    line([[s * 0.017, 1.7205], [s * 0.031, 1.7155], [s * 0.046, 1.7195]], 3, 0.42);           // 눈 밑
+    line([[s * 0.0165, 1.682], [s * 0.027, 1.667], [s * 0.031, 1.651], [s * 0.032, 1.64]], 4, 0.55); // 팔자
+    line([[s * 0.026, 1.643], [s * 0.03, 1.632], [s * 0.028, 1.621]], 2.6, 0.38);
+  }
+  ctx.filter = "none";
+  const rnd = random(91);
+  for (let i = 0; i < 26; i++)
+    spot((rnd() - 0.5) * 0.12, 1.66 + rnd() * 0.17, 0.002 + rnd() * 0.002, 0.002 + rnd() * 0.0015, "122,76,48", 0.22 * age);
 }
 
 function paintEye(ctx, W, H) {
@@ -145,19 +174,20 @@ function paintEye(ctx, W, H) {
   ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.beginPath(); ctx.arc(cx - R * 0.4, cy + R * 0.38, R * 0.09, 0, 7); ctx.fill();
 }
 
-export function faceTextures() {
-  return { face: canvasTexture(1024, 1024, paintFace), eye: canvasTexture(256, 128, paintEye) };
+export function faceTextures(options) {
+  return { face: canvasTexture(1024, 1024, (ctx, W, H) => paintFace(ctx, W, H, options)), eye: canvasTexture(256, 128, paintEye) };
 }
 
 // ---------- 지오메트리 ----------
 const head = () => [["Head", 1]];
 const EYE_HW = 0.0158;
-const eyeEdge = (t) => { // t: 눈 안쪽(0)→바깥(1)
+const eyeEdgeOf = (open) => (t) => { // t: 눈 안쪽(0)→바깥(1), open: 윗눈꺼풀이 열린 정도
   const arch = Math.sin(Math.PI * t), tilt = (t - 0.42) * 0.0032;
-  return [EYE_Y + 0.0062 * arch ** 0.72 + tilt, EYE_Y - 0.0046 * arch ** 0.9 + tilt];
+  return [EYE_Y + 0.0062 * open * arch ** 0.72 + tilt, EYE_Y - 0.0046 * arch ** 0.9 + tilt];
 };
 
-export function buildHead(b, lid) {
+export function buildHead(b, lid, { eyeOpen = 1 } = {}) {
+  const eyeEdge = eyeEdgeOf(eyeOpen);
   // 두상: 정면일수록 열을, 이목구비 높이일수록 행을 촘촘히
   const cols = 128, ys = [];
   for (let y = CHIN; y < CROWN - 0.0005;) {

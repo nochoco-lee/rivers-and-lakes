@@ -14,7 +14,9 @@ export const PALETTE = {
 export const SHADE_RANGE = 1.15;
 
 // ---------- 재질 ----------
-export function makeMaterials(renderer) {
+/** look = { colors: {재질: 0xRRGGBB}, face: faceTextures 옵션, lightHair, emblem } — 없으면 주인공 */
+export function makeMaterials(renderer, look = {}) {
+  const C = (name, fallback) => look.colors?.[name] ?? fallback;
   const rnd = random(11);
   const N = 128, noise = Float32Array.from({ length: N * N }, () => rnd());
   const at = (x, y) => noise[(((y % N) + N) % N) * N + (((x % N) + N) % N)];
@@ -54,9 +56,9 @@ export function makeMaterials(renderer) {
     }
   }, { repeat: true });
   const strands = canvasTexture(256, 256, (ctx, W, H) => {
-    ctx.fillStyle = "#8a8a8a"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = look.lightHair ? "#d6d6d6" : "#8a8a8a"; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 900; i++) {
-      const x = rnd() * W, v = 60 + rnd() * 195;
+      const x = rnd() * W, v = (look.lightHair ? 150 : 60) + rnd() * (look.lightHair ? 105 : 195);
       ctx.strokeStyle = `rgba(${v},${v},${v},0.55)`; ctx.lineWidth = 0.6 + rnd() * 1.6;
       ctx.beginPath(); ctx.moveTo(x, -4);
       ctx.bezierCurveTo(x + (rnd() - 0.5) * 8, H * 0.33, x + (rnd() - 0.5) * 8, H * 0.66, x + (rnd() - 0.5) * 4, H + 4);
@@ -68,7 +70,7 @@ export function makeMaterials(renderer) {
     ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H);
   }, { repeat: true });
   const strandN = normalTexture(N, (x) => at(x, 0) * 0.7 + at(x >> 2, 3) * 0.3, 1.2);
-  const { face, eye } = faceTextures();
+  const { face, eye } = faceTextures(look.face);
 
   // 하늘·지면빛을 담은 작은 환경맵: 금속·가죽·머리카락이 입체로 읽힌다
   let env = null;
@@ -115,17 +117,17 @@ export function makeMaterials(renderer) {
   const fabric = (color, o) => std(color, { map: cloth, normalMap: clothN, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.84, ...o });
   const skin = std(0xffffff, { map: face, roughness: 0.6, envAmount: 0.16, rimAmount: 0.5 });
   skin.emissive.setRGB(1, 1, 1); skin.emissiveMap = face; skin.emissiveIntensity = 0.09; // 얼굴 그늘을 부드럽게
-  const hand = std(PALETTE.hand[0], { roughness: 0.62, envAmount: 0.16, rimAmount: 0.6 });
+  const hand = std(C("hand", PALETTE.hand[0]), { roughness: 0.62, envAmount: 0.16, rimAmount: 0.6 });
   const materials = {
     skin, hand,
     eye: std(0xffffff, { map: eye, roughness: 0.16, envAmount: 0.3, rimAmount: 0 }),
-    lash: std(0x170e09, { roughness: 0.7, envAmount: 0, rimAmount: 0 }),
-    hair: std(0x3a2b23, { map: strands, normalMap: strandN, roughness: 0.42, envAmount: 0.5, rimAmount: 1.3 }),
-    robe: fabric(0x2f5f93), robeDark: fabric(0x1c2f52), inner: fabric(0xeae5d9, { roughness: 0.9 }),
-    sash: fabric(0xa3302c, { roughness: 0.66 }), trousers: fabric(0x2b2e3a),
+    lash: std(C("lash", 0x170e09), { roughness: 0.7, envAmount: 0, rimAmount: 0 }),
+    hair: std(C("hair", 0x3a2b23), { map: strands, normalMap: strandN, roughness: 0.42, envAmount: 0.5, rimAmount: 1.3 }),
+    robe: fabric(C("robe", 0x2f5f93)), robeDark: fabric(C("robeDark", 0x1c2f52)), inner: fabric(C("inner", 0xeae5d9), { roughness: 0.9 }),
+    sash: fabric(C("sash", 0xa3302c), { roughness: 0.66 }), trousers: fabric(C("trousers", 0x2b2e3a)),
     trim: std(0xffffff, { map: brocade, roughness: 0.5, metalness: 0.28, envAmount: 0.6 }),
     leather: std(0x5a3b28, { map: leather, normalMap: leatherN, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.55, envAmount: 0.45 }),
-    leatherDark: std(0x2a1e18, { map: leather, normalMap: leatherN, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.5, envAmount: 0.45 }),
+    leatherDark: std(C("leatherDark", 0x2a1e18), { map: leather, normalMap: leatherN, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.5, envAmount: 0.45 }),
     gold: std(0xd5ab4e, { roughness: 0.28, metalness: 0.92, envAmount: 1.1 }),
     steel: std(0xd2dae4, { roughness: 0.2, metalness: 0.95, envAmount: 1.2 }),
     lacquer: std(0x17161c, { roughness: 0.22, metalness: 0.25, envAmount: 0.8 }),
@@ -133,9 +135,34 @@ export function makeMaterials(renderer) {
     wood: std(0x7a4f2c, { map: leather, roughness: 0.6 }),
     bamboo: std(0xc9a86a, { map: strands, roughness: 0.75 }),
   };
+  if (look.emblem === "taiji") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintTaiji), alphaTest: 0.5,
+    roughness: 0.6, envAmount: 0.2, rimAmount: 0.4 });
   // 게임 조명에서는 그늘이 짙어 주인공이 묻히므로, 금속이 아닌 재질은 제 색으로 살짝 밝힌다
   for (const m of all) if (m.metalness < 0.5 && m !== skin) { m.emissive.copy(m.color); m.emissiveMap = m.map; m.emissiveIntensity = 0.08; }
   skin.emissiveIntensity = 0.1;
   for (const m of all) { m.userData.glow = m.emissive.clone(); m.userData.glowAmount = m.emissiveIntensity; }
   return { materials, all, rim };
+}
+
+// 태극과 팔괘 (등판 문장). 바탕은 투명
+function paintTaiji(ctx, W) {
+  const c = W / 2, R = W * 0.25, gold = "#d9b45c", light = "#eee9da", dark = "#10131c";
+  ctx.clearRect(0, 0, W, W);
+  const disc = (x, y, r, fill, a0 = 0, a1 = 7) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.fill(); };
+  disc(c, c, R + 6, gold);
+  disc(c, c, R, light, -Math.PI / 2, Math.PI / 2); disc(c, c, R, dark, Math.PI / 2, Math.PI * 1.5);
+  disc(c, c - R / 2, R / 2, light); disc(c, c + R / 2, R / 2, dark);
+  disc(c, c - R / 2, R / 8, dark); disc(c, c + R / 2, R / 8, light);
+  // 팔괘: 여덟 방향의 효(爻) 세 줄. 1 = 이어진 줄, 0 = 끊어진 줄
+  const gua = [[1, 1, 1], [0, 1, 1], [1, 0, 1], [0, 0, 1], [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]];
+  ctx.fillStyle = gold;
+  gua.forEach((lines, k) => {
+    ctx.save(); ctx.translate(c, c); ctx.rotate((k * Math.PI) / 4);
+    lines.forEach((full, i) => {
+      const y = -(R + 20 + i * 13), half = 22 - (2 - i) * 2;
+      if (full) ctx.fillRect(-half, y, half * 2, 8);
+      else { ctx.fillRect(-half, y, half - 4, 8); ctx.fillRect(4, y, half - 4, 8); }
+    });
+    ctx.restore();
+  });
 }

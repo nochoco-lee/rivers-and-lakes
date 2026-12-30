@@ -227,10 +227,11 @@ export function syncMeshes(dt = 1 / 60) {
     if (!n.active || n.dead || !n.mesh.group.visible) continue;
     updatePersonLod(n.mesh, n.mesh.group.position.distanceToSquared(camera.position));
     if (n.mesh.group.position.distanceToSquared(p.pos) > 60 * 60) continue;
-    animatePerson(n.mesh, dt, { downed: n.downed, swinging: n.swingT > 0, idle: true,
+    animatePerson(n.mesh, dt, { downed: n.downed, swinging: n.swingT > 0, idle: !n.mesh.npcHero,
       carrierDx: n.onBoat ? carrierDx : 0, carrierDz: n.onBoat ? carrierDz : 0,
       attack: n.swingT > 0 ? Math.max(0, 1 - n.swingT / 0.3) : null,
       hit: n.hitT > 0 ? 1 - n.hitT / 0.3 : null });
+    n.mesh.npcHero?.update(dt, { downed: n.downed, swinging: n.swingT > 0, light: sun.intensity / 1.5 });
   }
   updateHitFx(dt);
   updateContactShadows(p, S.npcs, horseMesh.group);
