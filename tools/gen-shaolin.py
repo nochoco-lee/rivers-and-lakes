@@ -28,7 +28,11 @@ ROAD_B = 0xd4c39a
 MARTIAL_C = 0xd8d2c4
 COMMON_C = 0x9a7a4a
 BEGGAR_C = 0x6a6a6a
-CORE_Y = 5.44
+CORE_Y = 5.44         # 테라스 위 전각·소품 baseY (테라스 윗면 5.38 + 0.06)
+# 핵심 테라스 길 포장 y. 길 윗면은 road.y + 0.10(층 0)~0.118(층 1)이라 5.44면
+# 5.54~5.558 (= 테라스 윗면 5.38보다 16~18cm 위)이 되어 발이 돌판에 파묻혔다.
+# 5.30이면 윗면 5.40~5.418 로 발끝(5.38)보다 2~4cm만 높고 테라스 윗면과는 z-fighting 없음.
+CORE_ROAD_Y = 5.30
 
 elements = []
 props = []
@@ -171,7 +175,7 @@ road(0, 173.6, 370, 22.4, ROAD_A)          # 마을 큰길
 road(0, 215, 22.4, 42, ROAD_B)             # 남쪽 출구 길
 road(0, 11.2, 22.4, 369.6, ROAD_B)         # 중앙 대로 (산문→천왕전)
 road(0, 0, 268.8, 22.4, ROAD_A)            # 외곽 동서 길
-road(0, -162.4, 246.4, 19.6, ROAD_A, CORE_Y)  # 핵심 테라스 큰길
+road(0, -162.4, 246.4, 19.6, ROAD_A, CORE_ROAD_Y)  # 핵심 테라스 큰길
 
 v_inn = hall("v_inn", -46, 151, 16, 11, 4.8, 0, "숭산객잔", "inn", "village")
 v_book = hall("v_book", -96, 152.5, 11, 8, 4.0, 0, "천축서점", "book", "village")
@@ -426,12 +430,12 @@ elements.append({"kind": "ramp", "surface": "path", "x": 0, "z": -109.2, "w": 22
 elements.append({"kind": "ramp", "surface": "rough", "x": 0, "z": -109.2, "w": 190.4, "d": 39.2,
                  "axis": "z", "h0": 5.44, "h1": 0, "color": 0x8a8274})
 # 테라스 길 (남쪽 산책로 두 갈래 · 중앙 광장 · 북쪽 큰길 연결)
-road(-70, -126.5, 116, 6, ROAD_B, CORE_Y)
-road(70, -126.5, 116, 6, ROAD_B, CORE_Y)
-road(0, -140, 14, 25, ROAD_B, CORE_Y)
-road(0, -181.5, 10, 18, ROAD_B, CORE_Y)
+road(-70, -126.5, 116, 6, ROAD_B, CORE_ROAD_Y)
+road(70, -126.5, 116, 6, ROAD_B, CORE_ROAD_Y)
+road(0, -140, 14, 25, ROAD_B, CORE_ROAD_Y)
+road(0, -181.5, 10, 18, ROAD_B, CORE_ROAD_Y)
 for x0, key_w in [(-48, 7), (48, 7), (-84, 6), (86, 7), (-112, 6), (120, 6)]:
-    road(x0, -180.5, key_w, 20, ROAD_B, CORE_Y)
+    road(x0, -180.5, key_w, 20, ROAD_B, CORE_ROAD_Y)
 # 테라스 남쪽 난간 담장 (비탈로 굴러떨어지지 않게, 중앙 계단은 비움)
 fence(-74, -121.5, 120, 0.5, 1.1, zone="core")
 fence(74, -121.5, 120, 0.5, 1.1, zone="core")
@@ -484,7 +488,9 @@ for el in elements:
         continue
     rot = el.get("rotationY", 0.0)
     wz = el["z"] + (el["d"] / 2 + 2.25) * (-1 if abs(rot - math.pi) < 0.01 else 1)
-    road(el["x"], wz, min(el["w"] * 0.62, 8), 4.5, ROAD_B, el["baseY"] or None)
+    # 테라스 위 전각의 문 앞 포장도 길과 같은 y(CORE_ROAD_Y)로 — baseY(5.44)로 두면 또 파묻힌다
+    road(el["x"], wz, min(el["w"] * 0.62, 8), 4.5, ROAD_B,
+         CORE_ROAD_Y if el.get("baseY") == CORE_Y else (el["baseY"] or None))
 
 # =====================================================================
 # 5. NPC — 기존 32명 id·이름·역할·직업 유지 + 새 생활 NPC

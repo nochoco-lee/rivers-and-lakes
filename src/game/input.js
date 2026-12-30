@@ -1,13 +1,13 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612301145";
-import { canvas } from "./scene.js?v=202612301145";
-import { closeMap, openMap } from "./map.js?v=202612301145";
-import { $ } from "./dom.js?v=202612301145";
-import { toast } from "./ui.js?v=202612301145";
-import { toggleMute, unlockAudio } from "./audio.js?v=202612301145";
-import { cancelMenu } from "./actions.js?v=202612301145";
-import { toggleArmed } from "./armed.js?v=202612301145";
+import { S } from "./state.js?v=202612301230";
+import { canvas } from "./scene.js?v=202612301230";
+import { closeMap, openMap } from "./map.js?v=202612301230";
+import { $ } from "./dom.js?v=202612301230";
+import { toast } from "./ui.js?v=202612301230";
+import { toggleMute, unlockAudio } from "./audio.js?v=202612301230";
+import { cancelMenu } from "./actions.js?v=202612301230";
+import { toggleArmed } from "./armed.js?v=202612301230";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, technique: false, interact: false, disguise: false, meditate: false };
