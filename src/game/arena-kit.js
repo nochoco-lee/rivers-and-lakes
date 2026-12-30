@@ -3,12 +3,12 @@
 // 깃발·관람 차양·북·징·병기 거치대·목인항·의뢰 게시판을 만든다. 배치 수치는
 // arena-kit-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·상호작용
 // 지점 등록만 한다. 다른 27개 거점에도 같은 요소(stage 설정)만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612302350";
-import { box, cyl, glowMat, label, mat, registerLantern, windBox } from "./scene.js?v=202612302350";
-import { addCollider, addPlatform } from "./physics.js?v=202612302350";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302350";
-import { windMat } from "./wind.js?v=202612302350";
-import { ARENA_STYLES, arenaStageSpec } from "./arena-kit-spec.js?v=202612302350";
+import { M, S } from "./state.js?v=202612302360";
+import { box, cyl, glowMat, label, mat, registerLantern, windBox } from "./scene.js?v=202612302360";
+import { addCollider, addPlatform } from "./physics.js?v=202612302360";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302360";
+import { windMat } from "./wind.js?v=202612302360";
+import { ARENA_STYLES, arenaStageSpec } from "./arena-kit-spec.js?v=202612302360";
 
 const BRASS = 0xd9b13d, DARK = 0x4a3826, PALE = 0xe8dcc0;
 

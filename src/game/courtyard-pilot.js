@@ -1,13 +1,13 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { M, S, effMaxHp } from "./state.js?v=202612302350";
-import { toast } from "./ui.js?v=202612302350";
-import { $ } from "./dom.js?v=202612302350";
-import { playSfx } from "./audio.js?v=202612302350";
-import { spawnHit } from "./combat-fx.js?v=202612302350";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612302350";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612302350";
+import { M, S, effMaxHp } from "./state.js?v=202612302360";
+import { toast } from "./ui.js?v=202612302360";
+import { $ } from "./dom.js?v=202612302360";
+import { playSfx } from "./audio.js?v=202612302360";
+import { spawnHit } from "./combat-fx.js?v=202612302360";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612302360";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612302360";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_GATHER_COST, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
@@ -19,14 +19,14 @@ import {
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
   plumClimbFinishPlan, recordPlumClimbFinish,
-} from "./courtyard-rules.js?v=202612302350";
-import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun, climbPoleLocked, climbNextLockHint, climbLockedMessage, PLUM_CLIMB_POLES } from "./plum-climb.js?v=202612302350";
-import { currentLightnessProfile } from "./rules.js?v=202612302350";
+} from "./courtyard-rules.js?v=202612302360";
+import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun, climbPoleLocked, climbNextLockHint, climbLockedMessage, PLUM_CLIMB_POLES } from "./plum-climb.js?v=202612302360";
+import { currentLightnessProfile } from "./rules.js?v=202612302360";
 import {
   HERB_ROUND, createHerbState, startHerbRound, cancelHerbRound, stepHerbGame, pickHerb,
   herbStageOf, herbRoundSummary, herbRoundReward, herbFreePickReward, herbHudModel, herbRemainingSec,
   herbCondition, recordHerbBest, isHerbGameHub, herbRoundConfig,
-} from "./herb-gathering.js?v=202612302350";
+} from "./herb-gathering.js?v=202612302360";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -536,7 +536,7 @@ export function debugStartPlumClimb(index, ms = 0) {
   const i = Math.max(0, Math.min(N - 1, Math.floor(Number(index) || 0)));
   const pole = course.poles[i];
   S.plumClimb = { active: true, elapsedMs: Math.max(0, Math.round(Number(ms) || 0)), current: i, reached: i, via: "debug",
-    tierBellRung: i >= course.tierBellIndex };
+    tierBellRung: false };
   // 정상(24번)도 승종 바로 정면이 아니라 발판 한가운데에 세운다 — 승종은 한 걸음 다가가야 울린다.
   const target = { x: pole.x, y: pole.h, z: pole.z };
   S.player.pos.set(target.x, target.y, target.z);
