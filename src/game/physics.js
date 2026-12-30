@@ -2,7 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 순수 수식은 collision-core.js 에 있고
 // (노드 테스트 tests/navigation-clearance.test.ts 가 직접 검증), 여기서는 배열·공간
 // 인덱스를 붙여 내보낸다. 규칙 수치는 src/core/ 미러를 유지한다.
-import { S, M } from "./state.js?v=202612310110";
+import { S } from "./state.js?v=202612310150";
 import {
   STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX,
   PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE, ROUGH_SPEED_FACTOR, SLIDE_SPEED,
@@ -12,7 +12,7 @@ import {
   slopeSpeedFactor, adjustMoveForSlopeWith, slideVelocityAtWith, fallOutcome,
   isUnderRamp as coreIsUnderRamp, spawnSurfaceHeightFrom,
   resolveCollidersFrom, replaceWorldFromChunks,
-} from "./collision-core.js?v=202612310110";
+} from "./collision-core.js?v=202612310150";
 
 export { STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX, PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE,
   ROUGH_SPEED_FACTOR, SLIDE_SPEED, slopeSpeedFactor, fallOutcome };
@@ -92,7 +92,7 @@ export function addCircleCollider(x, z, r, top, opts = {}) {
 export function addPlatform(x, z, w, d, top, opts = {}) {
   platforms.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top,
     roofRect: opts.roofRect || null, step: !!opts.step,
-    minMajor: opts.minMajor || 0, tier: opts.tier || 0, kind: opts.kind || null });
+    sky: !!opts.sky, tier: opts.tier || 0, kind: opts.kind || null });
   bumpTerrain();
 }
 // 회전 플랫폼 (다리 상판처럼 길 방향으로 놓인 판). heading은 yaw(atan2(dx,dz)).
@@ -130,15 +130,9 @@ export function addRotatedWaterZone(cx, cz, halfW, halfL, heading, surfaceY = 0.
 export function waterAt(x, z) { return waterAtFrom(waterZones, x, z); }
 export function rampHeightAt(r, x, z) { return coreRampHeightAt(r, x, z); }
 export function rampGradient(r) { return coreRampGradient(r); }
-export function groundHeight(x, z, feetY, opts = {}) {
-  // 경지 잠금 발판(소림 매화장 하늘 기둥): 경공 대경지(M.platformLockTier)가 문턱에 못 미치면
-  // 그 발판을 지면으로 치지 않는다 → 범인은 9번 기둥 위에 착지할 수 없다(그대로 낙하).
-  let skip = opts.skip || null;
-  if (!skip && Number.isFinite(M.platformLockTier)) {
-    const tier = M.platformLockTier;
-    skip = (p) => (p.minMajor || 0) > tier;
-  }
-  return groundHeightFrom(nearPlatforms(x, z), ramps, x, z, feetY, skip);
+export function groundHeight(x, z, feetY) {
+  // 순수 물리: 경지 잠금으로 발판을 건너뛰는 일이 없다 — 24개 하늘 기둥 전부가 진짜 지면/발판이다.
+  return groundHeightFrom(nearPlatforms(x, z), ramps, x, z, feetY);
 }
 // 지형 표면 높이: 지붕 같은 좁은 플랫폼은 제외하고 테라스·비탈·산길만 본다.
 // 경사 판정(오를 수 있는가)은 이 표면 기준으로 한다.
@@ -187,8 +181,8 @@ export function accessibleFlatSpotNear(x, z, opts = {}) {
     if (ramps.some((r) => cx >= r.minX - 0.4 && cx <= r.maxX + 0.4 &&
         cz >= r.minZ - 0.4 && cz <= r.maxZ + 0.4)) return null;
     const y = spawnSurfaceHeight(cx, cz);
-    // 머리 위 플랫폼(지붕·테라스 아래·건물 안)이 있으면 제외 — 단, 경지 잠금 하늘 기둥 발판은 지면 위 허공이라 제외하지 않는다
-    if (nearPlatforms(cx, cz).some((p) => (p.minMajor || 0) === 0 && platformContains(p, cx, cz) &&
+    // 머리 위 플랫폼(지붕·테라스 아래·건물 안)이 있으면 제외 — 단, 하늘에 떠 있는 매화장 하늘 기둥 발판은 제외하지 않는다
+    if (nearPlatforms(cx, cz).some((p) => !p.sky && platformContains(p, cx, cz) &&
         p.top > y + 0.55)) return null;
     if (waterAt(cx, cz)) return null;
     if (nearColliders(cx, cz).some((c) => colliderWithin(c, cx, cz, 0.75) && c.top > y + 0.55))

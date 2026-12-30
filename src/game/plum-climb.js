@@ -1,6 +1,13 @@
 // plum-climb.js — 소림 매화장(梅花樁) 실제 경공 등반 코스: 순수 기하·도약 사거리·상태 기계
 // 2026-12-30 Stage 1: 소림사 매화장 기둥을 실제로 점점 높아지는 8기둥 경공 등반 코스로 교체.
 // 2026-12-30 Stage 2: 8기둥 → 24기둥 '하늘 나선'(범인 1~8 → 현경 23~24, ~34m).
+// 2026-12-30 Stage 3: **잠금 장치 0% — 순수 물리 하늘 나선**(~61.6m).
+//   · 9~24번 하늘 기둥에는 어떤 경지 잠금(minMajor·platformLockTier)도 없다. 24개 기둥 전부가
+//     진짜 발판이고, 물리적으로 닿으면(대시 도약으로 한 칸 앞을 잡는 짜릿함 포함) 그대로 선다.
+//     모자라면 발판을 뚫지 않고 그 앞에서 그대로 떨어진다.
+//   · 높이 단차(Δh)와 수평 거리가 쌍 k(1..8)마다 **엄격히 증가**한다 — 예전 8→9(+4.50m) ↔ 10→11(+2.50m) 같은
+//     역행 절벽이 없다: 3.25 → 4.15 → 4.80 → 5.65 → 6.65 → 7.75 → 8.95 → 10.25m.
+//   · 수평 거리(중심 간)도 3.04 → 3.86 → 4.46 → 5.06 → 5.66 → 6.26 → 6.85 → 7.45m 로 나선이 하늘로 퍼진다.
 //
 // THREE·S·DOM 없음 → 노드 테스트(tests/plum-climb.test.ts)에서 그대로 검증한다.
 // 이 파일은 소림(shaolin) 매화장 전용 옵트인(`courtyard` 요소의 `climb: true`)에만 쓰인다.
@@ -9,23 +16,23 @@
 // ── 구조 ──────────────────────────────────────────────────────────────
 //  · 1~8번 기둥(범인, 나무·금테): Stage 1 그대로 — 0.50→4.45m, 반경 0.7(8번만 0.95), 지면 나무 기둥.
 //    8번 기둥 동쪽 림에 1차 '범인 승종(동종)'.
-//  · 9~24번 기둥(하늘 기둥, 8대 경지 × 2기둥): 구름 위에 떠 있는 발판(지면 충돌체 없음 → 마당 바닥·궁도 사대를 막지 않는다).
+//  · 9~24번 기둥(하늘 기둥, 8대 경지 × 2기둥): 구름 위에 떠 있는 연꽃 발판(지면 충돌체 없음 → 마당 바닥·궁도 사대를 막지 않는다).
 //    각 쌍의 색 = Stage 1 realm.js MAJOR_REALMS[colorTier].hex (쪽빛·비취·호박·홍옥·자수정·월광·황금·성광).
-//    24번 기둥(현경, 34.00m, 반경 1.30)에 2차 '천상 현경 승종' + 구름 고리.
-//  · 쌍 k(1..8)의 첫 기둥(9,11,13,…,23번)은 `minMajor = k` 로 잠긴다 — 경공 경지가 그 대경지에 못 미치면
-//    발판의 기운이 밀쳐 낸다(물리: physics.groundHeight skip + 상태 기계 착지 거부).
-//  · 8→9번 문턱(Δh 4.50m)은 범인이 대시 도약으로도 물리적으로 닿지 못한다:
-//    범인 최대(배율 1.015) 대시 도약 정점 3.784m + 착지 허용 0.55m = 4.334m < 4.50m.
-//    입문 초입(배율 1.345, 정점 4.535m)은 여유 있게 넘는다.
+//    24번 기둥(현경, 61.58m, 반경 1.30)에 2차 '천상 현경 승종' + 구름 고리.
+//  · 쌍 k(1..8)의 첫 기둥(9,11,13,…,23번)은 문턱 기둥 — 높이·거리가 쌍 k 대경지의 도약력에 맞춰져 있다.
+//    아래 대경지 k-1 의 최대(그 경지 끝) 일반 도약 정점 + 착지 여유 0.55m 로도 Δh[k] 에 닿지 않고,
+//    대경지 k 초입의 일반 도약이면 여유 있게 내려앉는다 (realm.js lightnessJumpProfile 의 매끄러운 곡선).
+//  · 대시 도약(11.5m/s)은 같은 배율에서 정점이 1.465배라, 낮은 경지가 한 쌍 앞(1 계단)까지는 짜릿하게 손을 뻗을 수 있다.
+//    하지만 그보다 두 쌍 앞(문턱 k+1)을 한 번의 도약으로 건너뛰지는 못한다 — 8개 쌍 전부 실제 시뮬레이션으로 검증.
 //
 // 좌표: 매화장 마당 중심 기준 로컬(x 동, z 남). h 는 마당 baseY 기준 상대 높이(m).
 // 실제 게임 물리(collision-core.js·rules.js·sim.js)와 같은 수치:
 //   · 중력 18 m/s² · 도약 초속 9.5 m/s (경공 대시 중 도약 11.5) × 경지 배율 (realm.js lightnessJumpProfile)
-//   · 공중에서도 수평 이동 5.5 m/s × 경지 배율 · 한 틱 1/30초
+//   · 공중에서도 수평 이동 5.5 m/s × 경지 배율 · 한 틱 1/30초 (오일러: vy -= g·dt, y += vy·dt)
 //   · 착지 판정: 발판 윗면이 발끝 높이 + 0.55m 안이면 그 위에 내려선다 (GROUND_STEP_MAX)
 //   · STEP_UP 0.42m 아래 단차는 걸어서 올라간다 → 기둥 높이 차는 반드시 이보다 커야 한다(모든 단차 ≥ 0.50m).
 
-import { MAJOR_REALMS } from "./realm.js?v=202612310110";
+import { MAJOR_REALMS } from "./realm.js?v=202612310150";
 
 export const PLUM_CLIMB_HUBS = ["shaolin"];
 
@@ -60,41 +67,44 @@ const BEOMIN_POLES = [
   { lx: -1.17, lz: 2.16, h: 4.45, r: PLUM_CLIMB_BELL_DECK_R, tierBell: true },
 ];
 
-// 9~24번: 하늘 나선 16기둥. 8번 기둥에서 이어 시계 반대 방향으로 감아 오르며, 반지름 2.46→6.0m 로
-// 완만히 퍼진다(이웃 중심 간격 ~3.1m · 바닥 포장 16×14m 안 · 지면 소품과 겹침 없음).
-// 쌍 k(1..8): 9·10=입문(쪽빛) … 23·24=현경(성광). 첫 기둥(홀수 번호)이 그 경지의 문턱(minMajor = k).
+// 9~24번: 하늘 나선 16기둥 (Stage 3 순수 물리, 61.58m).
+// 등각 나선(한 걸음 60°, 반지름 3.40m 에서 0.30m 씩 퍼짐) — 8번 기둥에서 이어 반시계로 감아 오르며,
+// 중심 간 거리가 3.04 → 7.45m 로 매끄럽게 벌어지고 바닥 포장(20×18m · 반폭 10×9m) 안에 든다.
+// 쌍 k(1..8): 9·10=입문(쪽빛) … 23·24=현경(성광). 첫 기둥(홀수 번호)이 그 대경지의 문턱(gate)이다.
+// 문턱 Δh: 3.25 → 4.15 → 4.80 → 5.65 → 6.65 → 7.75 → 8.95 → 10.25m (엄격히 증가).
+// 쌍 안쪽 Δh: 0.60 → 0.62 → 0.65 → 0.68 → 0.72 → 0.76 → 0.80 → 0.85m (걸어서 못 오른다 > 0.55).
 const SKY_POLES_RAW = [
-  { lx: -2.62, lz: -0.55, h: 8.95 },  // 9  입문 1
-  { lx: -0.56, lz: -2.84, h: 9.55 },  // 10 입문 2
-  { lx: 2.41, lz: -1.99, h: 12.05 },  // 11 삼류 1
-  { lx: 3.18, lz: 1.02, h: 12.65 },   // 12 삼류 2
-  { lx: 1.16, lz: 3.37, h: 15.25 },   // 13 이류 1
-  { lx: -1.95, lz: 3.24, h: 15.85 },  // 14 이류 2
-  { lx: -3.92, lz: 0.82, h: 18.55 },  // 15 일류 1
-  { lx: -3.56, lz: -2.28, h: 19.15 }, // 16 일류 2
-  { lx: -1.17, lz: -4.29, h: 21.95 }, // 17 절정 1
-  { lx: 1.96, lz: -4.24, h: 22.55 },  // 18 절정 2
-  { lx: 4.36, lz: -2.22, h: 25.50 },  // 19 초절정 1
-  { lx: 5.04, lz: 0.84, h: 26.10 },   // 20 초절정 2
-  { lx: 3.82, lz: 3.73, h: 29.25 },   // 21 화경 1
-  { lx: 1.17, lz: 5.43, h: 29.85 },   // 22 화경 2
-  { lx: -1.97, lz: 5.43, h: 33.40 },  // 23 현경 1
-  { lx: -4.66, lz: 3.78, h: 34.00, r: PLUM_CLIMB_SUMMIT_R, summit: true }, // 24 현경 2 (천상 승종)
+  { lx: -3.399, lz: 0.092, h: 7.70 },   // 9  입문 1 (문턱 Δh 3.25)
+  { lx: -1.936, lz: -3.153, h: 8.30 },  // 10 입문 2
+  { lx: 1.905, lz: -3.517, h: 12.45 },  // 11 삼류 1 (문턱 Δh 4.15)
+  { lx: 4.298, lz: -0.117, h: 13.07 },  // 12 삼류 2
+  { lx: 2.407, lz: 3.920, h: 17.87 },   // 13 이류 1 (문턱 Δh 4.80)
+  { lx: -2.334, lz: 4.309, h: 18.52 },  // 14 이류 2
+  { lx: -5.198, lz: 0.141, h: 24.17 },  // 15 일류 1 (문턱 Δh 5.65)
+  { lx: -2.878, lz: -4.687, h: 24.85 }, // 16 일류 2
+  { lx: 2.762, lz: -5.100, h: 31.50 },  // 17 절정 1 (문턱 Δh 6.65)
+  { lx: 6.098, lz: -0.166, h: 32.22 },  // 18 절정 2
+  { lx: 3.349, lz: 5.454, h: 39.97 },   // 19 초절정 1 (문턱 Δh 7.75)
+  { lx: -3.191, lz: 5.891, h: 40.73 },  // 20 초절정 2
+  { lx: -6.997, lz: 0.190, h: 49.68 },  // 21 화경 1 (문턱 Δh 8.95)
+  { lx: -3.820, lz: -6.220, h: 50.48 }, // 22 화경 2
+  { lx: 3.620, lz: -6.683, h: 60.73 },  // 23 현경 1 (문턱 Δh 10.25)
+  { lx: 7.897, lz: -0.215, h: 61.58, r: PLUM_CLIMB_SUMMIT_R, summit: true }, // 24 현경 2 (천상 승종)
 ];
 
 export const PLUM_CLIMB_POLES = [
   ...BEOMIN_POLES.map((p) => ({
-    ...p, tier: 0, minMajor: 0, sky: false,
+    ...p, tier: 0, sky: false,
     summit: false, hex: MAJOR_REALMS[0].hex, colorName: MAJOR_REALMS[0].colorName,
     majorName: MAJOR_REALMS[0].name,
   })),
   ...SKY_POLES_RAW.map((p, j) => {
     const tier = 1 + Math.floor(j / 2); // 1..8
-    const first = j % 2 === 0;          // 쌍의 첫 기둥 = 대경지 문턱
+    const first = j % 2 === 0;          // 쌍의 첫 기둥 = 문턱
     const m = MAJOR_REALMS[tier];
     return {
       r: PLUM_CLIMB_POLE_R, summit: false, ...p,
-      tier, minMajor: tier, gate: first, sky: true,
+      tier, gate: first, sky: true,
       hex: m.hex, colorName: m.colorName, majorName: m.name,
     };
   }),
@@ -103,7 +113,7 @@ export const PLUM_CLIMB_BEOMIN_COUNT = 8;
 export const PLUM_CLIMB_SKY_START_INDEX = 8;
 export const PLUM_CLIMB_TIER_BELL_INDEX = 7;           // 8번 기둥: 1차 범인 승종(동종)
 export const PLUM_CLIMB_SUMMIT_INDEX = PLUM_CLIMB_POLES.length - 1; // 23 = 24번 기둥: 천상 현경 승종
-export const PLUM_CLIMB_HEIGHT = PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX].h; // 34.00m
+export const PLUM_CLIMB_HEIGHT = PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX].h; // 61.58m
 
 // 1차 범인 승종(동종): 8번 기둥 동쪽 림 위 (충돌체 없음 → 착지를 막지 않는다).
 // dlx 0.86 < 발판 반경 0.95 라 승종 바로 아래 발판을 밟고 설 수 있고, hitRadius 0.80 안에서
@@ -123,6 +133,7 @@ export const PLUM_CLIMB_SKY_BELL = {
 // 지면 "도착" 표석(8번 기둥 아래 남쪽) — 기존 도착 표석을 범인 승종 아래로 옮긴 자리
 export const PLUM_CLIMB_FINISH_MARKER = { lx: -1.17, lz: 3.75 };
 // 이 반경(마당 중심 기준) 안 바닥 착지는 낙하 체력 피해 없음 — 경공 등반장 전체
+// (61.58m 정상 발판 모서리까지 가장 먼 모서리가 ~9.32m < 9.5m)
 export const PLUM_CLIMB_SAFE_RADIUS = 9.5;
 
 /** 스펙의 로컬 기둥 → 월드 좌표. h 는 발판 윗면의 월드 높이. */
@@ -130,7 +141,7 @@ export function climbPoleWorld(pole, cx, cz, by = 0) {
   return {
     x: cx + pole.lx, z: cz + pole.lz, h: by + pole.h, r: pole.r,
     summit: !!pole.summit, tierBell: !!pole.tierBell, sky: !!pole.sky,
-    tier: pole.tier ?? 0, minMajor: pole.minMajor ?? 0,
+    tier: pole.tier ?? 0, gate: !!pole.gate,
     hex: pole.hex, colorName: pole.colorName, majorName: pole.majorName,
   };
 }
@@ -156,39 +167,31 @@ export function climbCourseWorld({ cx, cz, by = 0 }) {
   };
 }
 
-/** 이 기둥이 경공 경지 tier(대경지 0..8)에게 잠겨 있는가. */
-export function climbPoleLocked(pole, tier) {
-  const need = pole?.minMajor ?? 0;
-  const have = Number.isFinite(tier) ? tier : 0;
-  return need > have;
-}
-
-/** 기둥의 필요 대경지(0 이면 잠금 없음). */
-export function climbPoleRequirement(pole) {
-  return Math.max(0, pole?.minMajor ?? 0);
-}
-
-/** 다음 목표 기둥이 잠겨 있을 때의 안내 (HUD 필 꼬리) — 예: "쪽빛(입문) 기둥". */
-export function climbNextLockHint(tier, poles, reached) {
+// ---------- 안내 문구 (잠금 없음 · 비차단 도움말) ----------
+/** HUD 필 꼬리 — 다음 기둥이 지금 경지보다 높은 대경지의 문턱이면 그 색·이름을 알려 준다.
+ *  예: 범인(0)이 8번을 밟으면 "쪽빛(입문) 기둥". 잠금이 아니라 다음 목표 안내일 뿐이다. */
+export function climbNextHint(tier, poles, reached) {
   if (!Array.isArray(poles) || !poles.length) return "";
   const last = poles.length - 1;
   const idx = Math.min(last, Math.max(0, (reached ?? -1) + 1));
   const p = poles[idx];
-  if (!p || !climbPoleLocked(p, tier)) return "";
-  const m = MAJOR_REALMS[p.tier] || MAJOR_REALMS[0];
+  if (!p) return "";
+  const need = Number(p.tier ?? 0);
+  const have = Number.isFinite(tier) ? tier : 0;
+  if (need <= have) return "";
+  const m = MAJOR_REALMS[need] || MAJOR_REALMS[0];
   return `${m.colorName}(${m.name}) 기둥`;
 }
 
-/** 잠긴 기둥에 막혔을 때 안내 문구. */
-export function climbLockedMessage(tier, poles, reached) {
-  if (!Array.isArray(poles) || !poles.length) return "";
-  const last = poles.length - 1;
-  const idx = Math.min(last, Math.max(0, (reached ?? -1) + 1));
-  const p = poles[idx];
-  if (!p || !climbPoleLocked(p, tier)) return "";
-  const need = MAJOR_REALMS[p.tier] || MAJOR_REALMS[0];
-  const cur = MAJOR_REALMS[Math.max(0, Math.min(MAJOR_REALMS.length - 1, Number.isFinite(tier) ? tier : 0))];
-  return `☁️ 아직 이 구간은 경공 ${need.name} 경지가 필요합니다 — 현재 ${cur.name}`;
+/** 다음 기둥에 닿지 못하고 떨어질 때의 순수 물리 안내 — 잠금이 아니라 "높이·거리가 모자란다"는 사실만 말한다. */
+export function climbShortfallMessage(pole, tier) {
+  if (!pole) return "";
+  const need = Number(pole.tier ?? 0);
+  const have = Number.isFinite(tier) ? tier : 0;
+  const m = MAJOR_REALMS[need] || MAJOR_REALMS[0];
+  return need > have
+    ? `☁️ 아직 거리가 닿지 않는다 — 다음은 ${m.colorName}(${m.name}) 기둥`
+    : `☁️ 아직 거리가 닿지 않는다 — ${m.colorName}(${m.name}) 기둥`;
 }
 
 // ---------- 도약 물리: 한 번의 도약으로 다음 발판에 닿는가 ----------
@@ -209,6 +212,8 @@ export function airTimeToHeight(dh, vy = PLUM_JUMP.leapVel, gravity = PLUM_JUMP.
  * · 반환의 margin = 같은 체공 시간에 공중 이동으로 더 갈 수 있는 수평 거리(m).
  * · 실제 착지 판정은 발끝 +0.55m(GROUND_STEP_MAX) 안의 발판 윗면을 받아 준다 →
  *   물리적으로 닿는 최대 높이는 apex + landTolerance. (opts.landTolerance 기본 0.55)
+ * · 참고: 실제 게임 틱(1/30초 오일러)의 정점은 연속 공식 apex 보다 약 vy·dt/2 (0.16~0.19m) 낮다.
+ *   테스트는 실제 틱 시뮬레이션(leapTo)으로 그 차이까지 검증한다.
  */
 export function jumpReach(dh, dist, opts = {}) {
   const vy = opts.vy ?? PLUM_JUMP.leapVel;
@@ -285,9 +290,9 @@ export function climbPoleVisualState(run, index, count = PLUM_CLIMB_POLES.length
 /**
  * 한 틱 진행. 원본을 바꾸지 않고 { run, events } 를 돌려준다.
  * frame: {
- *   dtMs, grounded, downed, x, y, z, tier (플레이어 경공 대경지 0..8, 기본 0),
+ *   dtMs, grounded, downed, x, y, z, tier (플레이어 경공 대경지 0..8, 기본 0 — 승종 완주 구분에만 쓴다),
  *   onFloor (발이 바닥에 닿음), inZone (코스 마당 안),
- *   poles: [{ x, z, h, r, tier, minMajor, summit, tierBell }],
+ *   poles: [{ x, z, h, r, tier, summit, tierBell }],
  *   bell: 천상 현경 승종 { x, z, hitRadius } · tierBell: 범인 승종 { x, z, hitRadius },
  * }
  * events:
@@ -296,6 +301,7 @@ export function climbPoleVisualState(run, index, count = PLUM_CLIMB_POLES.length
  *   { type:"tierBell", index:7, tier:0 }  ← 범인 이상 플레이어가 8번 동종을 스쳐 울림 (런 계속)
  *   { type:"finished", ms, tier, index }  ← tier 0: 범인 승종(8번) / tier 8: 천상 현경 승종(24번)
  *   { type:"fell", reached } · { type:"cancelled" }
+ * 잠금 없음: 24개 기둥 모두 실제 착지 판정 대상이다 (물리적으로 서면 그대로 기록된다).
  */
 export function stepClimbRun(run, frame) {
   let st = run && run.active ? { ...run } : idleClimbState();
@@ -315,12 +321,11 @@ export function stepClimbRun(run, frame) {
   if (st.active) st.elapsedMs += dtMs;
 
   // 착지 판정: 발이 기둥 플랫폼(정사각 박스) 위에 있고, 발 높이가 발판 윗면과 맞을 때.
-  // 경지가 모자라 잠긴 기둥은 밟을 수 없다 (물리 쪽도 physics.groundHeight 가 같은 잠금을 건너뛴다).
+  // 순수 물리 — 경지 잠금은 없다. 물리 쪽(physics.groundHeight)이 실어 준 발 높이를 그대로 믿는다.
   let land = -1;
   if (frame.grounded) {
     for (let i = 0; i < N; i++) {
       const p = poles[i];
-      if (climbPoleLocked(p, tier)) continue;
       if (Math.abs(frame.y - p.h) <= 0.08 &&
           Math.abs(frame.x - p.x) <= p.r && Math.abs(frame.z - p.z) <= p.r) {
         land = i; break;
@@ -340,7 +345,7 @@ export function stepClimbRun(run, frame) {
   }
 
   // 활성: 착지한 기둥 기록. 뒤로 내려가거나 아래 기둥을 밟아도 벌점 없음.
-  // 위 기둥을 건너뛰어 바로 밟아도 된다(실력껏 — 단, 잠긴 기둥은 위에서 걸러졌다).
+  // 위 기둥을 건너뛰어 바로 밟아도 된다 — 물리적으로 닿았다면 그게 실력이다.
   st.current = land;
   if (land >= 0) {
     if (land > st.reached) {

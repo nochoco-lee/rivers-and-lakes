@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612310110";
-import { toast } from "./ui.js?v=202612310110";
+import { titleFor } from "./rules.js?v=202612310150";
+import { toast } from "./ui.js?v=202612310150";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -17,7 +17,6 @@ export const M = {
   herbGarden: null,  // 약초밭 미니게임 마당 { hubId, cx, cz, by, beds, slots, herbGame } — 거점 청크 런타임
   herbGameFx: null,  // 약초밭 솟음·채집 동적 메시(약초·링·버스트) — 거점 청크 런타임
   realmPreview: null, // ?test=1 경지 미리보기 { axesOverride } — 테스트 전용, 세이브에 남지 않는다
-  platformLockTier: null, // 현재 플레이어 경공 대경지(0..8) — 매화장 하늘 기둥 경지 잠금 판정 (rules.currentLightnessProfile 가 갱신)
 };
 export const S = {
   tick: 0, started: false, faction: "nangin", debt: 0, // debt: 객잔에 진 배상 빚
@@ -93,6 +92,7 @@ export const S = {
   arena: null,       // 연무대 파일럿: 목인항 수련·친선 비무 기록 (arena-rules.js, 세이브 포함)
   courtyard: null,   // 거점 생활키트: 약초 채집·조제·차·바둑·골동품·만두 기록 (courtyard-rules.js, 세이브 포함)
   plumClimb: null,   // 소림 매화장 실제 등반 진행 런타임 { active, elapsedMs, current, reached, via } (세이브 제외)
+  plumClimbGateT: 0, // 매화장 "아직 거리가 닿지 않는다" 순수 물리 안내 토스트 쿨다운(초)
   herbGame: null,    // 소림 약초밭 솟음·채집 진행 런타임 (herb-gathering.js) — 세이브 제외
   downRecovery: null, // 반복 쓰러짐 기록 {downs:[gameMin]} (down-recovery.js, 세이브 포함. null이면 빈 기록)
 };

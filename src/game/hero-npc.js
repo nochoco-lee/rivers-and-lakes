@@ -1,8 +1,8 @@
 // hero-npc.js — 문파 주요 인물의 전용 모델 런타임. 목록과 생김새는 hero-roster.js.
 // 몸은 일반 인물(makePerson)로 먼저 서 있다가, 모델을 받으면 바꿔 끼운다. 실패하면 일반 인물로 남는다.
-import { attachHero } from "./hero-core.js?v=202612310110";
-import { makeMaterials } from "./hero-materials.js?v=202612310110";
-import { HERO_NPCS } from "./hero-roster.js?v=202612310110";
+import { attachHero } from "./hero-core.js?v=202612310150";
+import { makeMaterials } from "./hero-materials.js?v=202612310150";
+import { HERO_NPCS } from "./hero-roster.js?v=202612310150";
 
 export { HERO_NPCS };
 const materialCache = new Map(); // 거점을 드나들어도 텍스처는 한 번만 만든다
@@ -13,7 +13,7 @@ export async function loadHeroNpc(person, id, { renderer }) {
   const def = HERO_NPCS[id];
   let mats = materialCache.get(id);
   if (!mats) materialCache.set(id, (mats = makeMaterials(renderer, def)));
-  const url = new URL(`../../assets/models/${def.model}.gltf?v=202612310110`, import.meta.url).href;
+  const url = new URL(`../../assets/models/${def.model}.gltf?v=202612310150`, import.meta.url).href;
   const hero = await attachHero(person, { name: "hero_" + id, url, ...mats, sway: def.sway });
   let time = Math.random() * 20, calm = 1;
   person.npcHero = {

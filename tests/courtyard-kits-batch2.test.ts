@@ -23,7 +23,7 @@ import {
   COURTYARD_KINDS, COURTYARD_STYLES, PLUM_POLES, PLUM_POLE_R, ARCHERY_TARGETS, STELE_SIDES,
   courtyardSpec, courtyardCollision,
 } from "../src/game/courtyard-kits-spec.js";
-import { PLUM_CLIMB_POLES } from "../src/game/plum-climb.js";
+import { PLUM_CLIMB_POLES, PLUM_CLIMB_HEIGHT } from "../src/game/plum-climb.js";
 import {
   ARCHERY_ARROWS, ARCHERY_GOLD, ARCHERY_RING, ARCHERY_SHOT_CAP, ARCHERY_SHOT_COST,
   BLESSINGS, COURTYARD_RUMOR_ROLES, FORTUNE_INSIGHT_BONUS, PLUM_RUN_CAP, PLUM_RUN_COST, PLUM_RUN_TIME,
@@ -176,11 +176,12 @@ for (const hubId of ["shaolin", "hangzhou"]) {
             assert.ok(poles[i].poleH - prevH > STEP_UP, `${i + 1}번 높이 단차 ${(poles[i].poleH - prevH).toFixed(2)} > STEP_UP`);
           }
           assert.equal(s.plumPoles.length, 24, "24기둥 하늘 나선");
-          assert.equal(s.plumPoles[23].h, 34.0, "24번 천상 정상 34.00m");
+          assert.equal(s.plumPoles[23].h, PLUM_CLIMB_HEIGHT, "24번 천상 정상 = PLUM_CLIMB_HEIGHT");
+          assert.ok(PLUM_CLIMB_HEIGHT >= 54 && PLUM_CLIMB_HEIGHT <= 62, `정상 높이 ${PLUM_CLIMB_HEIGHT}m (54~62m)`);
           assert.equal(poles.filter((c: any) => c.sky).length, 0, "하늘 기둥은 지면 충돌체가 없다");
           assert.ok(s.summitBell && Number.isFinite(s.summitBell.x) && Number.isFinite(s.summitBell.y), "천상 승종 좌표");
           const topDeck = s.polePlatforms.find((p: any) => p.summit && p.kind === "sky_pole");
-          assert.ok(topDeck && topDeck.top === 34 && (topDeck.minMajor || 0) === 8, "24번 하늘 발판 (34m · 현경 잠금)");
+          assert.ok(topDeck && topDeck.top === PLUM_CLIMB_HEIGHT && !("minMajor" in topDeck), "24번 하늘 발판 (61.58m · 잠금 없음)");
           assert.ok(Math.abs(s.summitBell.x - topDeck.x) <= topDeck.w / 2 && Math.abs(s.summitBell.z - topDeck.z) <= topDeck.d / 2,
             "승종 바로 아래 발판을 밟고 설 수 있다 (착지 방해 없음)");
           assert.ok(s.tierBell && Number.isFinite(s.tierBell.y), "8번 범인 승종 좌표");
@@ -203,8 +204,9 @@ for (const hubId of ["shaolin", "hangzhou"]) {
         for (const pl of s.polePlatforms) {
           assert.equal(pl.step, true, "발판 step");
           if (pl.kind === "sky_pole") {
-            assert.ok((pl.minMajor || 0) >= 1, "하늘 발판은 경지 잠금(minMajor ≥ 1)");
-            assert.ok(pl.top >= 8.95 && pl.top <= 34.0, "하늘 발판 높이 8.95~34.0m");
+            assert.equal(pl.sky, true, "하늘 발판은 sky 플래그(스폰 높이 제외용)");
+            assert.ok(!("minMajor" in pl), "하늘 발판에 경지 잠금(minMajor) 없음 — 순수 물리");
+            assert.ok(pl.top >= 7.70 && pl.top <= PLUM_CLIMB_HEIGHT, "하늘 발판 높이 7.70~61.58m");
             continue;
           }
           const pole = poles.find((c: any) => c.x === pl.x && c.z === pl.z);

@@ -3,19 +3,19 @@
 // 무단침입이 목격/흔적/조사/평판과 연동되고, 악명이 쌓이면 현상금이
 // 게시돼 추격자가 예고 소문과 함께 찾아온다. 관아/개방에서 현상금을
 // 확인하고 변제하거나 자수할 수 있다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612310110";
-import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612310110";
-import { toast } from "./ui.js?v=202612310110";
-import { commitCrime } from "./systems.js?v=202612310110";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612310110";
-import { makeNpc } from "./characters.js?v=202612310110";
-import { groundHeight } from "./physics.js?v=202612310110";
-import { advanceGameTime, locationById } from "./map.js?v=202612310110";
-import { currentSectAccess } from "./sect-access.js?v=202612310110";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612310110";
-import { playSfx } from "./audio.js?v=202612310110";
-import { affiliation, gaebangRank } from "./sects.js?v=202612310110";
-import { recoverGraceActive } from "./down-recovery.js?v=202612310110";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612310150";
+import { GAME_MIN_PER_DAY, clampStanding, clockOf, isVillain } from "./rules.js?v=202612310150";
+import { toast } from "./ui.js?v=202612310150";
+import { commitCrime } from "./systems.js?v=202612310150";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js?v=202612310150";
+import { makeNpc } from "./characters.js?v=202612310150";
+import { groundHeight } from "./physics.js?v=202612310150";
+import { advanceGameTime, locationById } from "./map.js?v=202612310150";
+import { currentSectAccess } from "./sect-access.js?v=202612310150";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612310150";
+import { playSfx } from "./audio.js?v=202612310150";
+import { affiliation, gaebangRank } from "./sects.js?v=202612310150";
+import { recoverGraceActive } from "./down-recovery.js?v=202612310150";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [

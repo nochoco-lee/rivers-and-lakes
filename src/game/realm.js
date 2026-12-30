@@ -58,14 +58,14 @@ export function scoreAtRank(rank) {
 
 export const MAJOR_UNLOCK_HINTS = [
   "기초를 다져 입문의 문턱에 선다",
-  "경공 도약 높이·거리 ↑ · 매화장 쪽빛 기둥 해금",
-  "매화장 비취 기둥 해금 · 목각인형이 더 크게 흔들린다",
-  "매화장 호박 기둥 해금 · 내공 운용이 한층 깊어진다",
-  "매화장 홍옥 기둥 해금 · 초식 위력이 한 단계 오른다",
-  "매화장 자수정 기둥 해금 · 강호의 고수가 이름을 알아본다",
-  "매화장 월광 기둥 해금 · 경공이 바람을 가른다",
-  "매화장 황금 기둥 해금 · 화경의 문이 열린다",
-  "매화장 성광 기둥(34m) 해금 · 현경의 문이 열린다",
+  "경공 도약 높이·거리 ↑ · 매화장 쪽빛 기둥에 닿는다",
+  "매화장 비취 기둥에 닿는다 · 목각인형이 더 크게 흔들린다",
+  "매화장 호박 기둥에 닿는다 · 내공 운용이 한층 깊어진다",
+  "매화장 홍옥 기둥에 닿는다 · 초식 위력이 한 단계 오른다",
+  "매화장 자수정 기둥에 닿는다 · 강호의 고수가 이름을 알아본다",
+  "매화장 월광 기둥에 닿는다 · 경공이 바람을 가른다",
+  "매화장 황금 기둥에 닿는다 · 화경의 문이 열린다",
+  "매화장 성광 기둥(62m)에 닿는다 · 현경의 문이 열린다",
 ];
 
 export const SUB_STEP_HINTS = [
@@ -248,9 +248,10 @@ export const JUMP_VEL_SCALE_MAX = 2.55;
 export const MOVE_SPEED_SCALE_MAX = 1.75;
 export const JUMP_RISE_START_T = 0.8;
 export const MAX_AXIS_T = (TOTAL_RANKS - 1) / SUB_REALM_COUNT;
-// 대경지 문턱마다 도약 배율이 한 칸씩 오른다 (코어 src/core/realm.ts 미러 — 테스트가 전 구간 대조).
-export const JUMP_REALM_ENTRY_SCALE = [1.0, 1.345, 1.47, 1.60, 1.74, 1.88, 2.03, 2.18, 2.34];
-export const JUMP_REALM_PEAK_SCALE = [1.015, 1.40, 1.52, 1.66, 1.80, 1.95, 2.10, 2.25, 2.55];
+// 대경지 문턱 배율 — 순수 물리 24기둥 하늘 나선(Stage 3)의 매끄러운 곡선 (코어 src/core/realm.ts 미러 — 테스트가 전 구간 대조).
+// 문턱 1.115→2.044 로 매끄럽게 오르고, 현경 구간에서 2.044→2.55 로 크게 솟는다.
+export const JUMP_REALM_ENTRY_SCALE = [1.0, 1.115, 1.275, 1.379, 1.503, 1.637, 1.772, 1.907, 2.044];
+export const JUMP_REALM_PEAK_SCALE = [1.005, 1.208, 1.312, 1.436, 1.570, 1.705, 1.840, 1.977, 2.55];
 export function jumpVelScaleAt(t) {
   const t0 = Math.max(0, Math.min(MAX_AXIS_T, Number(t) || 0));
   if (t0 <= JUMP_RISE_START_T) return 1;

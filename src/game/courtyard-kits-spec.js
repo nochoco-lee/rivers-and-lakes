@@ -14,8 +14,8 @@
 import {
   PLUM_CLIMB_POLES, PLUM_CLIMB_BELL, PLUM_CLIMB_SKY_BELL, PLUM_CLIMB_FINISH_MARKER, PLUM_CLIMB_SUMMIT_INDEX,
   PLUM_CLIMB_TIER_BELL_INDEX,
-} from "./plum-climb.js?v=202612310110";
-import { herbSproutSlots, HERB_GRAND_SLOT_OFFSETS } from "./herb-gathering.js?v=202612310110";
+} from "./plum-climb.js?v=202612310150";
+import { herbSproutSlots, HERB_GRAND_SLOT_OFFSETS } from "./herb-gathering.js?v=202612310150";
 
 export const COURTYARD_STEP_UP = 0.42; // collision-core.STEP_UP 미러
 export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"];
@@ -523,10 +523,10 @@ function buildPlumArcherySpec(spec, addC, addP, addStation, el) {
   spec.climb = climb;
   spec.plumPoles = [];
   if (climb) {
-    // 소림: 24기둥 하늘 나선 등반 코스 (plum-climb.js 단일 원천).
+    // 소림: 24기둥 순수 물리 하늘 나선 등반 코스 (plum-climb.js 단일 원천, 61.58m).
     //  · 1~8번(범인): 지면 나무 기둥 — 충돌체(막힘) + 발판 그대로.
     //  · 9~24번(하늘 기둥): 구름 위에 떠 있는 발판 — **충돌체 없음**(마당 바닥·궁도 사대를 막지 않는다),
-    //    발판에 minMajor(대경지 문턱)를 실어 경지가 모자라면 physics.groundHeight 가 건너뛴다.
+    //    경지 잠금(minMajor) 없이 24개 전부가 진짜 발판이다(sky 플래그는 스폰·회복 높이에서만 제외한다).
     for (let i = 0; i < PLUM_CLIMB_POLES.length; i++) {
       const p = PLUM_CLIMB_POLES[i];
       const w = p.r * 2;
@@ -539,7 +539,7 @@ function buildPlumArcherySpec(spec, addC, addP, addStation, el) {
       // 도약해서 내려앉는 발판 (top > STEP_UP 인 전용 발판 → spec.polePlatforms)
       spec.polePlatforms.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, w, d: w, top: spec.by + p.h, step: true,
         kind: p.sky ? "sky_pole" : "plum_pole", poleH: p.h, poleR: p.r,
-        minMajor: p.minMajor || 0, ...extra });
+        sky: !!p.sky, ...extra });
       spec.plumPoles.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, h: spec.by + p.h, r: p.r,
         ...extra });
     }
@@ -559,7 +559,7 @@ function buildPlumArcherySpec(spec, addC, addP, addStation, el) {
       deckY: spec.by + bm.h, hitRadius: PLUM_CLIMB_BELL.hitRadius,
       banner: { lx: bm.lx + 1.12, lz: bm.lz },
     };
-    // 2차 천상 현경 승종(성광 종): 24번 기둥(34.00m) 위 — 구름 고리 한가운데.
+    // 2차 천상 현경 승종(성광 종): 24번 기둥(61.58m) 위 — 구름 고리 한가운데.
     const sm = PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX];
     spec.summitBell = {
       lx: sm.lx + PLUM_CLIMB_SKY_BELL.dlx, lz: sm.lz + PLUM_CLIMB_SKY_BELL.dlz,
@@ -607,7 +607,7 @@ function buildPlumArcherySpec(spec, addC, addP, addStation, el) {
   spec.label = { x: spec.cx, y: spec.by + 4.6, z: spec.cz + 1.0, scale: [3.2, 0.8] };
   if (climb) {
     // 소림 매화장(24기둥 하늘 나선): 이름표를 궁도 사대 남쪽(+x·+z) 입구 위로 비켜 둔다.
-    //  · 1~8번 기둥(서쪽)·8번 승종(4.45m)·하늘 나선(반지름 2.4~6m)과 겹치지 않고 마당 바닥에서 바로 읽힌다.
+    //  · 1~8번 기둥(서쪽)·8번 승종(4.45m)·하늘 나선(반지름 3.4~8m)과 겹치지 않고 마당 바닥에서 바로 읽힌다.
     spec.label = { x: spec.cx + 5.8, y: spec.by + 6.4, z: spec.cz + 5.8, scale: [3.2, 0.8] };
   }
 }
@@ -684,7 +684,7 @@ export function courtyardCollision(spec) {
     minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2, top: b.top });
   return {
     platforms: [...spec.platforms, ...(spec.polePlatforms || [])].map((p) => ({ ...box(p), step: true, roofRect: null,
-      minMajor: p.minMajor || 0, tier: p.tier || 0, kind: p.kind || null })),
+      sky: !!p.sky, tier: p.tier || 0, kind: p.kind || null })),
     colliders: spec.colliders.map((c) => ({ ...box(c), step: !!c.step, water: !!c.water })),
     ramps: [],
     water: spec.water.map((w) => ({ ...box(w), surfaceY: w.surfaceY })),

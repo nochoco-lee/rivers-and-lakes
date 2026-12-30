@@ -3,19 +3,19 @@
 // 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612310110";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612310110";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612310110";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612310110";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612310110";
-import { Part } from "./geom.js?v=202612310110";
-import { curvedRoof } from "./roof.js?v=202612310110";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612310110";
+import { M, S } from "./state.js?v=202612310150";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612310150";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612310150";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612310150";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612310150";
+import { Part } from "./geom.js?v=202612310150";
+import { curvedRoof } from "./roof.js?v=202612310150";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612310150";
 import {
   climbTargetIndex, climbPoleVisualState, climbCourseWorld, PLUM_CLIMB_POLES, PLUM_CLIMB_SUMMIT_INDEX, PLUM_CLIMB_BELL,
   PLUM_CLIMB_SKY_BELL, PLUM_CLIMB_TIER_BELL_INDEX,
-} from "./plum-climb.js?v=202612310110";
-import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612310110";
+} from "./plum-climb.js?v=202612310150";
+import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612310150";
 
 const DARK = 0x4a3826;
 
@@ -953,7 +953,7 @@ function drawPlumArchery(spec, style, g) {
       climbFx.tierBellPos = { x: tb.lx, y: deckH + PLUM_CLIMB_BELL.heightAboveDeck, z: pz };
     }
 
-    // (3) 2차 천상 현경 승종(24번 기둥 34m · 백금 성광 종) — 구름 고리 · 떠도는 성광 · 하늘 빛기둥
+    // (3) 2차 천상 현경 승종(24번 기둥 61.58m · 백금 성광 종) — 구름 고리 · 떠도는 성광 · 하늘 빛기둥
     if (spec.summitBell) {
       const sb = spec.summitBell;
       const sTop = PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX];
@@ -1025,7 +1025,7 @@ function drawPlumArchery(spec, style, g) {
         depthWrite: false, side: THREE.DoubleSide });
       const skyBeamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.14, 20, 12, 1, true), skyBeamCoreMat);
       skyBeamCore.position.set(bLocal.x, 12.5, bLocal.z); skyG.add(skyBeamCore);
-      // 사방으로 떠오르는 빛알(모트) — 나선 전체를 34m 위로 감아 오른다
+      // 사방으로 떠오르는 빛알(모트) — 나선 전체를 61.58m 위로 감아 오른다
       const moteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, depthWrite: false });
       const skyMotes = [];
       for (let k = 0; k < 16; k++) {
@@ -1665,8 +1665,8 @@ export function buildCourtyard(el) {
 
   // ── 충돌·플랫폼·물 구역 등록 (spec 그대로) ─────────────────────
   for (const p of spec.platforms) addPlatform(p.x, p.z, p.w, p.d, p.top, { step: true });
-  for (const p of spec.polePlatforms || []) // 매화장 기둥 발판(하늘 기둥은 minMajor 경지 잠금)
-    addPlatform(p.x, p.z, p.w, p.d, p.top, { step: true, minMajor: p.minMajor || 0, tier: p.tier || 0, kind: p.kind || null });
+  for (const p of spec.polePlatforms || []) // 매화장 기둥 발판(하늘 기둥은 sky 플래그 — 잠금 없음, 24개 전부 진짜 발판)
+    addPlatform(p.x, p.z, p.w, p.d, p.top, { step: true, sky: !!p.sky, tier: p.tier || 0, kind: p.kind || null });
   for (const c of spec.colliders) addCollider(c.x, c.z, c.w, c.d, c.top, { step: !!c.step, water: !!c.water });
   for (const w of spec.water) addWaterZone(w.x - w.w / 2, w.x + w.w / 2, w.z - w.d / 2, w.z + w.d / 2, w.surfaceY);
 

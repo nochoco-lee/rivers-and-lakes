@@ -115,7 +115,7 @@ test("camPitch 0 → -0.82: 실제 시선 앙각이 단조 증가하고 최대 ~
   const maxEl = viewElevation(maxC);
   assert.ok(Math.abs(maxEl - maxC.gaze) < 1e-9, "실제 시선 앙각 = gaze(θ)");
   assert.ok(maxEl * DEG > 40 && maxEl * DEG < 47, `최대 앙각 ${maxEl * DEG}° (~42°)`);
-  // 화면 위끝 = 앙각 + 수직 FOV/2(29°) > 65° → 34m 종루·현경 승종을 발밑에서 올려다본다
+  // 화면 위끝 = 앙각 + 수직 FOV/2(29°) > 65° → 61.58m 하늘 나선 매화장·현경 승종을 발밑에서 올려다본다
   assert.ok(maxEl * DEG + 29 > 65);
   // 단조 미분: gaze'(θ) = 1 - 2·k·θ > 0
   for (let i = 0; i <= 20; i++) {
@@ -135,7 +135,7 @@ test("카메라 y >= 지면 + 0.70: 평지 0m · 5.38m 테라스 · 공중 점�
     { name: "평지", y: 0, ground: 0 },
     { name: "5.38m 테라스", y: 5.38, ground: 5.38 },
     { name: "공중 점프", y: 2.2, ground: 0 },
-    { name: "하늘 기둥 위", y: 34.0, ground: 34.0 },
+    { name: "하늘 기둥 위", y: 61.58, ground: 61.58 },
   ];
   for (const cs of cases) {
     for (let i = 0; i <= 40; i++) {

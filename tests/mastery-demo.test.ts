@@ -178,7 +178,7 @@ function runPlumDemo(opts: { playerClimbing?: boolean | (() => boolean); seconds
   return { st, events, maxMasterY, maxSummitY, bellEvents };
 }
 
-test("매화장 실연: 사범이 시발점→1번→…→8번(범인 승종 4.45m)까지 착지하고, 다음 바퀴엔 하늘 나선 20번 월광 기둥(26.10m)까지 오른다", () => {
+test("매화장 실연: 사범이 시발점→1번→…→8번(범인 승종 4.45m)까지 착지하고, 다음 바퀴엔 하늘 나선 20번 월광 기둥(40.73m)까지 오른다", () => {
   const start = plumDemoStart(course);
   assert.ok(Math.abs(start.x - (134 + PLUM_START.lx)) < 1e-9 && Math.abs(start.z - (-23 + PLUM_START.lz)) < 1e-9,
     "시발점 = courtyard-kits-spec.PLUM_START");
@@ -190,7 +190,9 @@ test("매화장 실연: 사범이 시발점→1번→…→8번(범인 승종 4.
   assert.equal(r.bellEvents, 1, "한 바퀴에 범인 승종 1회");
   assert.ok(Math.abs(r.maxSummitY - 4.45) < 1e-6, `8번 높이 4.45m (실제 ${r.maxSummitY})`);
   assert.equal(PLUM_CLIMB_POLES[7].h, 4.45, "8번 범인 승종 기둥 4.45m");
-  assert.equal(PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX].h, 34.0, "24번 천상 현경 승종 34.00m");
+  const summitH = PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX].h;
+  assert.ok(summitH >= 54 && summitH <= 62, `24번 천상 현경 승종 ${summitH}m (54~62m 순수 물리 나선)`);
+  assert.ok(Math.abs(summitH - 61.58) < 1e-9, "24번 현경 승종 61.58m");
   // 포물선: 도약 구간에서 직선 보간 높이보다 항상 위 (꼭대기 arc 0.85m)
   let st = createPlumDemoState(course);
   let maxArcBoost = 0, sawHop = false;
@@ -212,7 +214,8 @@ test("매화장 실연: 사범이 시발점→1번→…→8번(범인 승종 4.
   const multi = runPlumDemo({ seconds: 46 });
   assert.ok(multi.bellEvents >= 2, `반복 범인 승종 ${multi.bellEvents}회`);
   assert.ok(multi.events.some((e) => e.actor === "master" && e.type === "perch" && e.pole === PLUM_DEMO_SKY_TOP_INDEX), "하늘 나선 20번 기둥 perch");
-  assert.ok(multi.maxMasterY >= 26.10 - 1e-6, `청운이 하늘 기둥 26.10m 위까지 오른다 (${multi.maxMasterY.toFixed(2)}m)`);
+  const skyTopH = PLUM_CLIMB_POLES[PLUM_DEMO_SKY_TOP_INDEX].h; // 초절정 2 · 월광 기둥 40.73m
+  assert.ok(multi.maxMasterY >= skyTopH - 1e-6, `청운이 하늘 기둥 ${skyTopH}m 위까지 오른다 (${multi.maxMasterY.toFixed(2)}m)`);
   assert.ok(multi.events.filter((e) => e.actor === "master" && e.type === "bell").every((e) => e.pole === 7), "승종은 8번 범인 승종뿐 (천상 승종은 주인공 몫)");
   // 복귀 후 시발점 바닥에 다시 서 있다
   const final = runPlumDemo({ seconds: 16 }).st.master;
@@ -321,13 +324,18 @@ test("소림 매화장 이름표: 정상 기둥(4.45m)·승종과 겹치지 않�
   const el = shaolin.elements.find((e: any) => e.kind === "courtyard" && e.kit === "plum_archery");
   const spec = courtyardSpec(el);
   assert.ok(spec.climb, "소림 매화장은 실제 등반 코스");
-  const oldY = spec.by + 4.6, oldZ = spec.cz + 1.0, oldX = spec.cx;
+  const oldY = spec.by + 4.6;
   assert.ok(spec.label.y >= oldY + 1.5, `이름표 높이 ${spec.label.y} ≥ ${oldY + 1.5}`);
   const summit = course.poles[PLUM_CLIMB_SUMMIT_INDEX];
   const dSummit = Math.hypot(spec.label.x - summit.x, spec.label.z - summit.z);
   assert.ok(dSummit >= 2.8, `정상 기둥과 수평 거리 ${dSummit.toFixed(2)}m ≥ 2.8m`);
-  const dOld = Math.hypot(oldX - summit.x, oldZ - summit.z);
-  assert.ok(dSummit > dOld, "예전보다 정상 기둥에서 멀어졌다");
+  // 61.58m 나선이 넓어져도 이름표는 24개 기둥 어느 것과도 수평으로 겹치지 않는다
+  for (const p of course.poles) {
+    const d = Math.hypot(spec.label.x - p.x, spec.label.z - p.z);
+    assert.ok(d >= 2.2, `이름표와 ${p.index + 1}번 기둥 수평 거리 ${d.toFixed(2)}m ≥ 2.2m`);
+  }
+  // 이름표는 여전히 궁도 쪽(+x·+z) 입구 위로 비켜 있다
+  assert.ok(spec.label.x > spec.cx && spec.label.z > spec.cz, "이름표는 궁도 남동쪽");
   // 다른 거점 매화장(비-climb) 이름표는 그대로 (범위 밖 수정 금지)
   const jinanEl = layouts.layouts.find((l: any) => l.id === "jinan")
     .elements.find((e: any) => e.kind === "courtyard" && e.kit === "plum_archery");
