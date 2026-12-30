@@ -1,31 +1,33 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf, npcProfileDefs } from "./data.js?v=202612310730";
-import { profileMap, nameplateText } from "./npc-profiles.js?v=202612310730";
-import { createDummyState } from "./mastery-demo.js?v=202612310730";
-import { M, S } from "./state.js?v=202612310730";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612310730";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612310730";
-import { mountainPeak } from "./landforms.js?v=202612310730";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612310730";
-import { AssetManager } from "./assets.js?v=202612310730";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612310730";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612310730";
-import { buildInnVillage } from "./hub.js?v=202612310730";
-import { assignSchedules } from "./schedule.js?v=202612310730";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612310730";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612310730";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612310730";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612310730";
-import { batchStaticGroups } from "./static-batch.js?v=202612310730";
-import { windMat } from "./wind.js?v=202612310730";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612310730";
-import { roadDetailPoints } from "./ground-detail.js?v=202612310730";
-import { buildArenaStage } from "./arena-kit.js?v=202612310730";
-import { arenaZonesFromLayout } from "./duel-rules.js?v=202612310730";
-import { buildCourtyard } from "./courtyard-kits.js?v=202612310730";
-import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612310730";
-export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612310730";
+import { hubLayoutOf, npcProfileDefs } from "./data.js?v=202612310800";
+import { profileMap, nameplateText } from "./npc-profiles.js?v=202612310800";
+import { createDummyState } from "./mastery-demo.js?v=202612310800";
+import { M, S } from "./state.js?v=202612310800";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry, addVertexGradient } from "./scene.js?v=202612310800";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612310800";
+import { rampWallPlan, wallPieceGeometry } from "./ramp-walls.js?v=202612310800";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612310800";
+import { mountainPeak } from "./landforms.js?v=202612310800";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612310800";
+import { AssetManager } from "./assets.js?v=202612310800";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612310800";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612310800";
+import { buildInnVillage } from "./hub.js?v=202612310800";
+import { assignSchedules } from "./schedule.js?v=202612310800";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612310800";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612310800";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612310800";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612310800";
+import { batchStaticGroups } from "./static-batch.js?v=202612310800";
+import { windMat } from "./wind.js?v=202612310800";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612310800";
+import { roadDetailPoints } from "./ground-detail.js?v=202612310800";
+import { buildArenaStage } from "./arena-kit.js?v=202612310800";
+import { arenaZonesFromLayout } from "./duel-rules.js?v=202612310800";
+import { buildCourtyard } from "./courtyard-kits.js?v=202612310800";
+import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612310800";
+export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612310800";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -38,6 +40,31 @@ export function rotatedColliderDims(w, d, rotationY) {
 }
 // 길 층 분리(겹침 그래프 색칠 + 1.8cm 층간 띄움)와 지면 앉힘 규칙은
 // road-grounding.js(순수 함수)가 맡는다 — tests/road-grounding.test.ts 가 같은 식을 검증한다.
+// 경사로 옹벽 색: 거점 테라스와 같은 석재 색(없으면 경사로 색).
+function rampWallColor(el, layout) {
+  if (el.wallColor !== undefined) return el.wallColor;
+  const terr = layout && layout.elements
+    ? layout.elements.find((e) => e && e.kind === "terrace" && e.color !== undefined) : null;
+  if (terr) return terr.color;
+  return (el.surface || "path") === "path" ? 0xb9a77e : (el.color ?? 0x8a8a90);
+}
+// 경사로 옹벽 조각 1장(사각/사다리꼴 단면 × 두께) → 석재 메시. UV는 미터 기준으로 타일링한다.
+function addRampWallMesh(piece, color) {
+  const g = wallPieceGeometry(piece, TEXTURE_TILE_METERS.stone || 2.8);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(g.positions, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(g.normals, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(g.uvs, 2));
+  geo.setIndex(g.indices);
+  addVertexGradient(geo, 0.74, 1.04); // 아래 어둡게(접지 그림자) · 위 밝게 — 다른 석재 상자와 같은 결
+  const m = new THREE.Mesh(geo, texturedMat("stone", color, 1, 1, true));
+  m.userData.rampWall = true;
+  m.castShadow = false; m.receiveShadow = true;
+  tagOccluderMesh(m, "never");
+  M.chunkGroup.add(m);
+  return m;
+}
+
 export function buildLayoutElement(el, loc, layout = null) {
   const baseY = el.baseY || 0;
   switch (el.kind) {
@@ -327,6 +354,13 @@ export function buildLayoutElement(el, loc, layout = null) {
           tagOccluderMesh(box(w - 0.4, 0.14, 0.85, 0xb8a888, el.x,
             el.h0 + (el.h1 - el.h0) * t + 0.13, el.z - d / 2 + d * t), "never"); // 산길 윗면보다 확실히 위
         }
+      // 옆면·밑면 석축 옹벽 + 측면 진입 차단 (2026-12-31 사용자 제보): 슬래브 밑 삼각형이 뻥 뚫려
+      // 밑으로 들어갈 수 있던 문제. 노출 옆면·뜬 끝단만 옹벽을 세우고(넓은 rough 위 path 옆면은 묻힘 → 생략),
+      // 콜라이더 top은 띠 최저 높이 - 0.05 → 경사로 위 보행은 그대로, 지면에서 밑으로 파고드는 발만 막는다.
+      const wallPlan = rampWallPlan(el, layout && layout.elements ? layout.elements : [el]);
+      const wallColor = rampWallColor(el, layout);
+      for (const piece of wallPlan.pieces) addRampWallMesh(piece, wallColor);
+      for (const c of wallPlan.colliders) addCollider(c.x, c.z, c.w, c.d, c.top);
       break;
     }
     case "courtyard": { // 거점 생활키트(약초원·다관·저잣거리) — courtyard-kits.js
