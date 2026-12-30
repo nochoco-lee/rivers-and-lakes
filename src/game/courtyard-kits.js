@@ -3,18 +3,18 @@
 // 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612301900";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612301900";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612301900";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612301900";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301900";
-import { Part } from "./geom.js?v=202612301900";
-import { curvedRoof } from "./roof.js?v=202612301900";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612301900";
+import { M, S } from "./state.js?v=202612302000";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612302000";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612302000";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612302000";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302000";
+import { Part } from "./geom.js?v=202612302000";
+import { curvedRoof } from "./roof.js?v=202612302000";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612302000";
 import {
   climbTargetIndex, climbPoleVisualState, climbCourseWorld, PLUM_CLIMB_POLES, PLUM_CLIMB_SUMMIT_INDEX, PLUM_CLIMB_BELL,
-} from "./plum-climb.js?v=202612301900";
-import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612301900";
+} from "./plum-climb.js?v=202612302000";
+import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612302000";
 
 const DARK = 0x4a3826;
 
@@ -967,7 +967,8 @@ function herbFxGeos() {
   geo("ring", () => new THREE.TorusGeometry(0.44, 0.036, 6, 30));
   geo("ringBig", () => new THREE.TorusGeometry(0.56, 0.042, 6, 32));
   geo("disc", () => new THREE.CircleGeometry(0.44, 24));
-  geo("burstPetal", () => new THREE.ConeGeometry(0.06, 0.13, 5));
+  geo("burstPetal", () => new THREE.ConeGeometry(0.085, 0.2, 5));
+  geo("burstFlash", () => new THREE.SphereGeometry(0.22, 8, 6));
   return g;
 }
 
@@ -1095,25 +1096,31 @@ function spawnHerbBurst(fx, pick, t) {
   const lx = pick.x - fx.cx, lz = pick.z - fx.cz;
   const spirit = pick.kind === "spirit";
   const life = S.testMode ? 4.5 : 0.8; // 검수 모드(?test=1)에서는 캡처용으로 오래 남는다
-  const n = spirit ? 12 : 9;
+  const n = spirit ? 16 : 12;
   const parts = [];
   for (let i = 0; i < n; i++) {
     const h = herbHash01(`${pick.seq}|${i}`), h2 = herbHash01(`${pick.seq}|b|${i}`);
     const col = spirit ? (i % 2 ? 0xffe58a : 0x8ff0c0) : (i % 3 === 0 ? 0xfff0f4 : 0x8fe07a);
     const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1, depthWrite: false });
     const m = new THREE.Mesh(fx.geo.burstPetal, mat);
-    m.position.set(lx + Math.cos(h * 6.283) * 0.12, HERB_SOIL_Y + 0.42, lz + Math.sin(h * 6.283) * 0.12);
-    const a = h * Math.PI * 2, sp2 = 0.7 + h2 * 1.5;
-    m.userData.v = { x: Math.cos(a) * sp2, y: 1.35 + h2 * 1.5, z: Math.sin(a) * sp2, rx: (h - 0.5) * 9, rz: (h2 - 0.5) * 9 };
+    m.position.set(lx + Math.cos(h * 6.283) * 0.14, HERB_SOIL_Y + 0.5, lz + Math.sin(h * 6.283) * 0.14);
+    const a = h * Math.PI * 2, sp2 = 1.5 + h2 * 1.9;
+    m.userData.v = { x: Math.cos(a) * sp2, y: 2.1 + h2 * 1.8, z: Math.sin(a) * sp2, rx: (h - 0.5) * 10, rz: (h2 - 0.5) * 10 };
     m.rotation.set(h * 3, h2 * 3, 0);
+    m.scale.setScalar(0.85 + h * 0.5);
     fx.root.add(m);
     parts.push({ mesh: m, mat });
   }
-  const ringMat = new THREE.MeshBasicMaterial({ color: spirit ? 0xffe07a : 0x9ff08a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+  const ringMat = new THREE.MeshBasicMaterial({ color: spirit ? 0xffe07a : 0x9ff08a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
   const ring = new THREE.Mesh(fx.geo.ringBig, ringMat);
   ring.rotation.x = -Math.PI / 2; ring.position.set(lx, HERB_SOIL_Y + 0.08, lz);
   fx.root.add(ring);
-  fx.bursts.push({ parts, ring, ringMat, age: 0, life, x: lx, z: lz });
+  // 뽑히는 순간의 한 번 번쩍이는 빛방울
+  const flashMat = new THREE.MeshBasicMaterial({ color: spirit ? 0xfff2b0 : 0xd8ffc8, transparent: true, opacity: 0.85, depthWrite: false });
+  const flash = new THREE.Mesh(fx.geo.burstFlash, flashMat);
+  flash.position.set(lx, HERB_SOIL_Y + 0.55, lz);
+  fx.root.add(flash);
+  fx.bursts.push({ parts, ring, ringMat, flash, flashMat, age: 0, life, x: lx, z: lz });
 }
 
 /**
@@ -1155,6 +1162,7 @@ export function updateHerbGameVisuals(dt = 1 / 60, nowMs = 0) {
     if (k >= 1) {
       for (const p of b.parts) { fx.root.remove(p.mesh); p.mat.dispose(); }
       fx.root.remove(b.ring); b.ringMat.dispose();
+      if (b.flash) { fx.root.remove(b.flash); b.flashMat.dispose(); }
       fx.bursts.splice(i, 1);
       continue;
     }
@@ -1166,8 +1174,12 @@ export function updateHerbGameVisuals(dt = 1 / 60, nowMs = 0) {
       p.mesh.rotation.x += v.rx * sdt; p.mesh.rotation.z += v.rz * sdt;
       p.mat.opacity = Math.max(0, 1 - k) ** 0.8;
     }
-    b.ring.scale.setScalar(0.35 + k * 1.9);
-    b.ringMat.opacity = Math.max(0, 0.85 * (1 - k));
+    b.ring.scale.setScalar(0.3 + k * 2.6);
+    b.ringMat.opacity = Math.max(0, 0.95 * (1 - k * 0.9));
+    if (b.flash) {
+      b.flash.scale.setScalar(0.6 + k * 2.2);
+      b.flashMat.opacity = Math.max(0, 0.85 * (1 - k * 3.2));
+    }
   }
 }
 
