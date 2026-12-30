@@ -85153,7 +85153,8 @@
      "sign": "황학루",
      "facility": "shrine",
      "rotationY": -1.5707963267948966,
-     "landmark": true
+     "landmark": true,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85167,7 +85168,8 @@
      "zone": "orthodox",
      "sign": "무창부 관아",
      "facility": "office",
-     "rotationY": -1.5707963267948966
+     "rotationY": -1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85372,7 +85374,8 @@
      "wallColor": 14865592,
      "roofColor": 5135958,
      "zone": "orthodox",
-     "rotationY": -1.5707963267948966
+     "rotationY": -1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85402,15 +85405,16 @@
     },
     {
      "kind": "hall",
-     "x": 251.2,
-     "z": -202.2,
+     "x": 244.0,
+     "z": -185.0,
      "w": 25.7,
      "d": 20.9,
      "h": 5.4,
      "wallColor": 15260866,
      "roofColor": 6047292,
      "zone": "orthodox",
-     "rotationY": 3.141592653589793
+     "rotationY": 3.141592653589793,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85508,7 +85512,8 @@
      "wallColor": 14865592,
      "roofColor": 4151376,
      "zone": "orthodox",
-     "rotationY": 1.5707963267948966
+     "rotationY": 1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85524,15 +85529,16 @@
     },
     {
      "kind": "hall",
-     "x": 229.8,
-     "z": 15.6,
+     "x": 232.0,
+     "z": 0.0,
      "w": 29.5,
      "d": 20.8,
      "h": 5.7,
      "wallColor": 14865592,
      "roofColor": 6047292,
      "zone": "orthodox",
-     "rotationY": 3.141592653589793
+     "rotationY": 3.141592653589793,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85587,7 +85593,8 @@
      "zone": "orthodox",
      "rotationY": 3.141592653589793,
      "sign": "나루약방",
-     "facility": "pharmacy"
+     "facility": "pharmacy",
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85623,7 +85630,8 @@
      "wallColor": 15260866,
      "roofColor": 4151376,
      "zone": "orthodox",
-     "rotationY": 1.5707963267948966
+     "rotationY": 1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85675,14 +85683,15 @@
     {
      "kind": "hall",
      "x": 198.9,
-     "z": 0.9,
+     "z": -1.0,
      "w": 24.5,
      "d": 21.1,
      "h": 5.17,
      "wallColor": 14865592,
      "roofColor": 4151376,
      "zone": "orthodox",
-     "rotationY": -1.5707963267948966
+     "rotationY": -1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85720,7 +85729,8 @@
      "wallColor": 15655624,
      "roofColor": 6047292,
      "zone": "orthodox",
-     "rotationY": -1.5707963267948966
+     "rotationY": -1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85805,7 +85815,8 @@
      "zone": "orthodox",
      "rotationY": -1.5707963267948966,
      "sign": "백가댁",
-     "facility": "house"
+     "facility": "house",
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -85867,7 +85878,8 @@
      "wallColor": 15260866,
      "roofColor": 5135958,
      "zone": "orthodox",
-     "rotationY": 3.141592653589793
+     "rotationY": 3.141592653589793,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -86021,13 +86033,15 @@
      "kind": "lantern",
      "x": 145.6,
      "z": -156.8,
-     "color": 15909198
+     "color": 15909198,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": 212.8,
      "z": -156.8,
-     "color": 15909198
+     "color": 15909198,
+     "baseY": 6.41
     },
     {
      "kind": "tree",
@@ -86038,7 +86052,8 @@
     {
      "kind": "lantern",
      "x": 234.3,
-     "z": -198.2
+     "z": -198.2,
+     "baseY": 6.41
     },
     {
      "kind": "tree",
@@ -86095,7 +86110,8 @@
      "kind": "tree",
      "x": 186.6,
      "z": -107.4,
-     "color": 5147204
+     "color": 5147204,
+     "baseY": 6.41
     },
     {
      "kind": "tree",
@@ -86128,7 +86144,8 @@
      "kind": "tree",
      "x": 130.6,
      "z": -127.1,
-     "color": 5147204
+     "color": 5147204,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
@@ -86162,23 +86179,27 @@
      "kind": "tree",
      "x": 214.5,
      "z": 0.9,
-     "color": 5147204
+     "color": 5147204,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": 184.3,
-     "z": 4.9
+     "z": 4.9,
+     "baseY": 6.41
     },
     {
      "kind": "tree",
      "x": 256.0,
      "z": -136.5,
-     "color": 5147204
+     "color": 5147204,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": 226.8,
-     "z": -132.5
+     "z": -132.5,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
@@ -86206,12 +86227,14 @@
      "kind": "tree",
      "x": 160.1,
      "z": -165.5,
-     "color": 5147204
+     "color": 5147204,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": 129.9,
-     "z": -161.5
+     "z": -161.5,
+     "baseY": 6.41
     },
     {
      "kind": "tree",
@@ -86245,7 +86268,8 @@
      "kind": "tree",
      "x": 221.9,
      "z": -79.4,
-     "color": 5147204
+     "color": 5147204,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
@@ -86263,7 +86287,8 @@
      "job": "shrine_keeper",
      "zone": "orthodox",
      "line": "천하 명루 황학루에 오신 걸 환영하오.",
-     "wanderRadius": 1.43
+     "wanderRadius": 1.43,
+     "y": 6.41
     },
     {
      "id": "wh_officer",
@@ -86274,7 +86299,8 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "수로가 넓으니 수적 조심하시오.",
-     "wanderRadius": 1.43
+     "wanderRadius": 1.43,
+     "y": 6.41
     },
     {
      "id": "wh_chief",
@@ -87042,7 +87068,8 @@
      "zone": "orthodox",
      "sign": "중경부 관아",
      "facility": "office",
-     "rotationY": 1.5707963267948966
+     "rotationY": 1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87056,7 +87083,8 @@
      "zone": "orthodox",
      "sign": "파촉표국",
      "facility": "bureau",
-     "rotationY": 1.5707963267948966
+     "rotationY": 1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87260,7 +87288,8 @@
      "wallColor": 14996156,
      "roofColor": 5392958,
      "zone": "orthodox",
-     "rotationY": 1.5707963267948966
+     "rotationY": 1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87285,7 +87314,8 @@
      "roofColor": 5392958,
      "zone": "orthodox",
      "sign": "산성전당포",
-     "facility": "pawn"
+     "facility": "pawn",
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87297,7 +87327,8 @@
      "wallColor": 13942440,
      "roofColor": 6434346,
      "zone": "orthodox",
-     "rotationY": 1.5707963267948966
+     "rotationY": 1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87496,11 +87527,12 @@
      "wallColor": 14996156,
      "roofColor": 6434346,
      "zone": "orthodox",
-     "rotationY": -1.5707963267948966
+     "rotationY": -1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
-     "x": -67.9,
+     "x": -64.5,
      "z": -189.9,
      "w": 22.9,
      "d": 17.3,
@@ -87522,7 +87554,8 @@
      "zone": "orthodox",
      "rotationY": 1.5707963267948966,
      "sign": "절벽약방",
-     "facility": "pharmacy"
+     "facility": "pharmacy",
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87550,7 +87583,7 @@
     },
     {
      "kind": "hall",
-     "x": -84.5,
+     "x": -88.0,
      "z": -39.7,
      "w": 23.6,
      "d": 19.8,
@@ -87558,7 +87591,8 @@
      "wallColor": 13942440,
      "roofColor": 6434346,
      "zone": "orthodox",
-     "rotationY": -1.5707963267948966
+     "rotationY": -1.5707963267948966,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87599,14 +87633,15 @@
     },
     {
      "kind": "hall",
-     "x": -243.0,
+     "x": -232.0,
      "z": -155.7,
      "w": 29.8,
      "d": 16.5,
      "h": 4.47,
      "wallColor": 14996156,
      "roofColor": 5392958,
-     "zone": "orthodox"
+     "zone": "orthodox",
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87685,15 +87720,16 @@
     },
     {
      "kind": "hall",
-     "x": -238.9,
-     "z": -203.8,
+     "x": -235.0,
+     "z": -191.5,
      "w": 23.8,
      "d": 16.1,
      "h": 5.58,
      "wallColor": 14469298,
      "roofColor": 5392958,
      "zone": "orthodox",
-     "rotationY": 3.141592653589793
+     "rotationY": 3.141592653589793,
+     "baseY": 6.41
     },
     {
      "kind": "hall",
@@ -87766,7 +87802,8 @@
      "h": 24.0,
      "wallColor": 9058862,
      "roofColor": 4074538,
-     "zone": "orthodox"
+     "zone": "orthodox",
+     "baseY": 6.41
     },
     {
      "kind": "courtyard",
@@ -87878,7 +87915,8 @@
     {
      "kind": "bamboo",
      "x": -95.2,
-     "z": -156.8
+     "z": -156.8,
+     "baseY": 6.41
     },
     {
      "kind": "bamboo",
@@ -87923,12 +87961,14 @@
     {
      "kind": "lantern",
      "x": -215.5,
-     "z": -61.9
+     "z": -61.9,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": -210.7,
-     "z": -144.3
+     "z": -144.3,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
@@ -88005,23 +88045,26 @@
      "kind": "tree",
      "x": -105.2,
      "z": -116.6,
-     "color": 4880962
+     "color": 4880962,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": -133.0,
-     "z": -112.6
+     "z": -112.6,
+     "baseY": 6.41
     },
     {
      "kind": "tree",
-     "x": -54.3,
-     "z": -189.9,
+     "x": -49.5,
+     "z": -185.5,
      "color": 4880962
     },
     {
      "kind": "lantern",
      "x": -144.6,
-     "z": -70.0
+     "z": -70.0,
+     "baseY": 6.41
     },
     {
      "kind": "tree",
@@ -88106,25 +88149,29 @@
      "kind": "lantern",
      "x": -244.0,
      "z": -127.6,
-     "color": 16107602
+     "color": 16107602,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": -196.0,
      "z": -127.6,
-     "color": 16107602
+     "color": 16107602,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": -244.0,
      "z": -83.6,
-     "color": 16107602
+     "color": 16107602,
+     "baseY": 6.41
     },
     {
      "kind": "lantern",
      "x": -196.0,
      "z": -83.6,
-     "color": 16107602
+     "color": 16107602,
+     "baseY": 6.41
     }
    ],
    "npcs": [
@@ -88137,7 +88184,8 @@
      "job": "officer",
      "zone": "orthodox",
      "line": "험한 산성에서 범죄는 용납 못 한다.",
-     "wanderRadius": 1.43
+     "wanderRadius": 1.43,
+     "y": 6.41
     },
     {
      "id": "cq_chief",
@@ -88148,7 +88196,8 @@
      "job": "bureau_chief",
      "zone": "orthodox",
      "line": "촉도보다 험한 길이 없소.",
-     "wanderRadius": 1.43
+     "wanderRadius": 1.43,
+     "y": 6.41
     },
     {
      "id": "cq_innkeeper",
@@ -88283,7 +88332,8 @@
        -152.0
       ]
      ],
-     "speed": 1.4
+     "speed": 1.4,
+     "y": 6.41
     },
     {
      "id": "chongqing_res_0",
@@ -88343,8 +88393,8 @@
     {
      "id": "chongqing_res_5",
      "name": "짐꾼",
-     "x": -81.6,
-     "z": 13.1,
+     "x": -40.0,
+     "z": 16.0,
      "role": "commoner",
      "job": "traveler",
      "zone": "border",
@@ -88475,7 +88525,8 @@
      "job": "shrine_keeper",
      "zone": "orthodox",
      "line": "안개 낀 가릉강 합류점을 지키는 거대 망루요.",
-     "wanderRadius": 3.0
+     "wanderRadius": 3.0,
+     "y": 6.41
     },
     {
      "id": "cq_herbgarden_keeper",

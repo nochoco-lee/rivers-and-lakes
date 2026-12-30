@@ -3,12 +3,12 @@
 // 여기서는 레이아웃 데이터(구역·길)로 활동별 앵커 좌표를 산출하고,
 // 거점 로드 시 현재 시간대 위치에 NPC를 배치한다. 이후 이동은 sim.js가
 // 앵커를 향해 실제로 걸어가는 방식으로 처리한다 (사라지지 않는다).
-import { S } from "./state.js?v=202612301015";
-import { clockOf, inferNpcJob } from "./rules.js?v=202612301015";
-import { groundHeight } from "./physics.js?v=202612301015";
-import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612301015";
-import { guestSeatFor } from "./indoor.js?v=202612301015";
-import { safeNpcSpot } from "./wall-clearance.js?v=202612301015";
+import { S } from "./state.js?v=202612301045";
+import { clockOf, inferNpcJob } from "./rules.js?v=202612301045";
+import { groundHeight } from "./physics.js?v=202612301045";
+import { currentWeatherEffects, shelterActivity } from "./weather.js?v=202612301045";
+import { guestSeatFor } from "./indoor.js?v=202612301045";
+import { safeNpcSpot } from "./wall-clearance.js?v=202612301045";
 
 // ---------- 코어 미러 (src/core/schedule.ts와 같은 규칙) ----------
 export const SCHEDULE_SEGMENTS = {
@@ -278,11 +278,13 @@ function anchorsFor(npc, layout, profile, zoneKind) {
   const buildings = (layout?.elements || [])
     .filter((e) => e.kind === "hall" && e.sign)
     .map((e) => ({ sign: e.sign, facility: e.facility, x: e.x, z: e.z,
-      w: e.w, d: e.d, rotationY: e.rotationY || 0 }));
+      w: e.w, d: e.d, rotationY: e.rotationY || 0, baseY: e.baseY || 0 }));
   const guestAnchor = (activity) => {
     if (sectResident) return null;
     const seat = guestSeatFor(buildings, npc.id, activity, npc.home.x, npc.home.z);
-    return seat ? { x: seat.x, z: seat.z, y: 0, zoneKind: null, seat } : null;
+    // 테라스 위 전각(baseY > 0)의 손님 자리는 그 층 높이(seat.y)를 그대로 쓴다 — y: 0 으로 두면
+    // 건물 바닥 아래(지면)에 NPC가 서게 된다.
+    return seat ? { x: seat.x, z: seat.z, y: seat.y ?? 0, zoneKind: null, seat } : null;
   };
   const leisure = sectResident ? work
     : guestAnchor("leisure")

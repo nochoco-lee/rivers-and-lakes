@@ -2,20 +2,24 @@
 // 주루 손님 자리 (규칙은 코어 src/core/indoor.ts 미러, docs/indoor.md).
 // 자리는 열린 건물(openBuildings)의 가구 배치에서 파생하므로 그래픽
 // 파일(scene/textures/characters)을 건드리지 않는다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612301015";
-import { toast } from "./ui.js?v=202612301015";
-import { advanceGameTime, locationById } from "./map.js?v=202612301015";
-import { fmtClock } from "./rules.js?v=202612301015";
-import { innRoomActive } from "./meditation.js?v=202612301015";
-import { currentSectLife } from "./sect-access.js?v=202612301015";
-import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js?v=202612301015";
-import { playSfx } from "./audio.js?v=202612301015";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612301045";
+import { toast } from "./ui.js?v=202612301045";
+import { advanceGameTime, locationById } from "./map.js?v=202612301045";
+import { fmtClock } from "./rules.js?v=202612301045";
+import { innRoomActive } from "./meditation.js?v=202612301045";
+import { currentSectLife } from "./sect-access.js?v=202612301045";
+import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js?v=202612301045";
+import { playSfx } from "./audio.js?v=202612301045";
 
 // ---------- 코어 미러 (src/core/indoor.ts와 같은 규칙) ----------
 export const INDOOR_SEATED_MIN = 30;
 export const INDOOR_PRICES = { meal: 15, wine: 12, tea: 8 };
 export const SEATED_FACILITIES = ["inn", "restaurant", "tea", "gisaeng", "house"];
 export const BED_FACILITIES = ["inn", "gisaeng", "house"];
+/** 실내 마루 높이 = 건물 baseY + 0.24 (openBuilding 실내 마루) */
+export const INDOOR_FLOOR_LIFT = 0.24;
+/** 실내 자리와 서 있는 발끝 높이가 같은 층인지 허용 오차 (m) */
+export const FLOOR_MATCH_TOL = 0.9;
 
 function toWorld(b, lx, lz) {
   const rot = b.rotationY || 0;
@@ -81,7 +85,7 @@ export function indoorSeats(b) {
     const table = toWorld(b, tx, tz);
     for (const side of [-0.95, 0.95]) {
       const seat = toWorld(b, tx + side, tz);
-      seats.push({ ...seat, yaw: yawToward(seat, table),
+      seats.push({ ...seat, y: b.baseY ?? 0, yaw: yawToward(seat, table),
         tableX: table.x, tableZ: table.z,
         buildingSign: b.sign ?? null, facility });
     }
@@ -95,23 +99,32 @@ export function indoorBed(b) {
   const lz = -b.d / 2 + 1.6;
   const bed = toWorld(b, lx, lz);
   const beside = toWorld(b, lx + (lx < 0 ? 1.1 : -1.1), lz);
-  return { ...beside, yaw: yawToward(beside, bed),
+  return { ...beside, y: b.baseY ?? 0, yaw: yawToward(beside, bed),
     bedX: bed.x, bedZ: bed.z, buildingSign: b.sign ?? null, facility };
 }
-export function nearestIndoorSeat(buildings, x, z, radius = 1.8) {
+/** 실내 자리와 발끝 높이(feetY)가 같은 층인지. feetY가 null이면 층을 가리지 않는다. */
+function sameFloor(spotY, feetY) {
+  if (feetY === null || feetY === undefined) return true;
+  return Math.abs(spotY + INDOOR_FLOOR_LIFT - feetY) <= FLOOR_MATCH_TOL;
+}
+/** 위치에서 가장 가까운 실내 자리 (반경 안·같은 층일 때만).
+ *  feetY를 주면 지면 아래(테라스 위 건물 아래)의 자리는 잡히지 않는다. */
+export function nearestIndoorSeat(buildings, x, z, radius = 1.8, feetY = null) {
   let best = null;
   for (const b of buildings) for (const spot of indoorSeats(b)) {
+    if (!sameFloor(spot.y, feetY)) continue;
     const dist = Math.hypot(spot.x - x, spot.z - z);
     if (dist <= radius && (!best || dist < best.dist))
       best = { spot, dist, building: b };
   }
   return best;
 }
-export function nearestIndoorBed(buildings, x, z, radius = 1.8) {
+export function nearestIndoorBed(buildings, x, z, radius = 1.8, feetY = null) {
   let best = null;
   for (const b of buildings) {
     const spot = indoorBed(b);
     if (!spot) continue;
+    if (!sameFloor(spot.y, feetY)) continue;
     const dist = Math.hypot(spot.x - x, spot.z - z);
     if (dist <= radius && (!best || dist < best.dist))
       best = { spot, dist, building: b };
@@ -162,9 +175,11 @@ export function sleepDecision(gameMin, opts) {
 // ---------- 플레이어 실내 상호작용 ----------
 function staffOnDuty(building) {
   // 건물 안/근처 근무 중인 주인·점소이가 있어야 주문을 받는다.
+  // 테라스 위 전각은 같은 층(발끝 높이 차 ≤ 2.5m)의 직원만 인정한다.
   return S.npcs.some((n) => n.active && !n.dead && !n.downed &&
     ["innkeeper", "waiter", "restaurant_host", "tea_host", "gisaeng"]
       .includes(n.job) &&
+    Math.abs(n.pos.y - (building.baseY || 0)) < 2.5 &&
     Math.hypot(n.pos.x - building.x, n.pos.z - building.z) <
       Math.max(building.w, building.d));
 }
@@ -270,10 +285,11 @@ export function sleepIndoor(hit) {
 export function tryIndoorInteract(showMenu) {
   if (S.wilderness || S.player.downed || S.horse.mounted) return false;
   const p = S.player;
-  if (p.pos.y > 1.6) return false;
   const buildings = S.openBuildings || [];
-  const bed = nearestIndoorBed(buildings, p.pos.x, p.pos.z);
-  const seat = nearestIndoorSeat(buildings, p.pos.x, p.pos.z);
+  // 발끝 높이(p.pos.y)로 같은 층의 자리만 찾는다 — 테라스 위 전각(baseY > 0)도 들어가 앉을 수 있고,
+  // 지면에서 테라스 위 전각의 자리가 잡히지 않는다.
+  const bed = nearestIndoorBed(buildings, p.pos.x, p.pos.z, 1.8, p.pos.y);
+  const seat = nearestIndoorSeat(buildings, p.pos.x, p.pos.z, 1.8, p.pos.y);
   if (bed && (!seat || bed.dist <= seat.dist)) {
     showMenu(`${bed.building.sign || "침실"} 침상 — 자고 일어나겠소?`, [
       { label: "🛏 침상에서 잔다 (아침 7시 기상·체력 가득)",

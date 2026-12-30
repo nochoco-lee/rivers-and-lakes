@@ -10,19 +10,26 @@ export interface IndoorBuilding {
   facility?: string | null;
   x: number; z: number; w: number; d: number;
   rotationY?: number;
+  baseY?: number;                           // 건물 지면 높이 (테라스 위 건물 등)
 }
 export interface IndoorSeat {
   x: number; z: number; yaw: number;       // 의자 자리 + 탁자를 보는 방향
+  y: number;                               // 건물 baseY — 자리 바닥(실내 마루) 높이의 기준
   tableX: number; tableZ: number;
   buildingSign: string | null;
   facility: string;
 }
 export interface IndoorBed {
   x: number; z: number; yaw: number;       // 침상 옆 서는 자리
+  y: number;                               // 건물 baseY
   bedX: number; bedZ: number;
   buildingSign: string | null;
   facility: string;
 }
+/** 실내 마루 높이 = 건물 baseY + 0.24 (openBuilding 실내 마루) */
+export const INDOOR_FLOOR_LIFT = 0.24;
+/** 실내 자리와 서 있는 발끝 높이가 같은 층인지 허용 오차 (m) */
+export const FLOOR_MATCH_TOL = 0.9;
 
 /** 자리에 앉아 식사/술/차 한 잔에 흐르는 게임 분 (길가 객잔과 동일). */
 export const INDOOR_SEATED_MIN = 30;
@@ -106,7 +113,7 @@ export function indoorSeats(b: IndoorBuilding): IndoorSeat[] {
     const table = toWorld(b, tx, tz);
     for (const side of [-0.95, 0.95]) {
       const seat = toWorld(b, tx + side, tz);
-      seats.push({ ...seat, yaw: yawToward(seat, table),
+      seats.push({ ...seat, y: b.baseY ?? 0, yaw: yawToward(seat, table),
         tableX: table.x, tableZ: table.z,
         buildingSign: b.sign ?? null, facility });
     }
@@ -122,17 +129,24 @@ export function indoorBed(b: IndoorBuilding): IndoorBed | null {
   const lz = -b.d / 2 + 1.6;
   const bed = toWorld(b, lx, lz);
   const beside = toWorld(b, lx + (lx < 0 ? 1.1 : -1.1), lz);
-  return { ...beside, yaw: yawToward(beside, bed),
+  return { ...beside, y: b.baseY ?? 0, yaw: yawToward(beside, bed),
     bedX: bed.x, bedZ: bed.z, buildingSign: b.sign ?? null, facility };
 }
 
 export interface IndoorSpotHit<T> { spot: T; dist: number; building: IndoorBuilding }
 
-/** 플레이어 위치에서 가장 가까운 실내 자리 (반경 안일 때만). */
+/** 실내 자리와 발끝 높이(feetY)가 같은 층인지. feetY가 null이면 층을 가리지 않는다. */
+function sameFloor(spotY: number, feetY: number | null | undefined): boolean {
+  if (feetY === null || feetY === undefined) return true;
+  return Math.abs(spotY + INDOOR_FLOOR_LIFT - feetY) <= FLOOR_MATCH_TOL;
+}
+/** 플레이어·NPC 위치에서 가장 가까운 실내 자리 (반경 안·같은 층일 때만).
+ *  feetY를 주면 지면 아래(테라스 위 건물 아래)의 자리는 잡히지 않는다. */
 export function nearestIndoorSeat(buildings: IndoorBuilding[],
-    x: number, z: number, radius = 1.8): IndoorSpotHit<IndoorSeat> | null {
+    x: number, z: number, radius = 1.8, feetY: number | null = null): IndoorSpotHit<IndoorSeat> | null {
   let best: IndoorSpotHit<IndoorSeat> | null = null;
   for (const b of buildings) for (const spot of indoorSeats(b)) {
+    if (!sameFloor(spot.y, feetY)) continue;
     const dist = Math.hypot(spot.x - x, spot.z - z);
     if (dist <= radius && (!best || dist < best.dist))
       best = { spot, dist, building: b };
@@ -140,11 +154,12 @@ export function nearestIndoorSeat(buildings: IndoorBuilding[],
   return best;
 }
 export function nearestIndoorBed(buildings: IndoorBuilding[],
-    x: number, z: number, radius = 1.8): IndoorSpotHit<IndoorBed> | null {
+    x: number, z: number, radius = 1.8, feetY: number | null = null): IndoorSpotHit<IndoorBed> | null {
   let best: IndoorSpotHit<IndoorBed> | null = null;
   for (const b of buildings) {
     const spot = indoorBed(b);
     if (!spot) continue;
+    if (!sameFloor(spot.y, feetY)) continue;
     const dist = Math.hypot(spot.x - x, spot.z - z);
     if (dist <= radius && (!best || dist < best.dist))
       best = { spot, dist, building: b };
