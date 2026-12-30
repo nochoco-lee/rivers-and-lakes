@@ -3,19 +3,19 @@
 // 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612302380";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612302380";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612302380";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612302380";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302380";
-import { Part } from "./geom.js?v=202612302380";
-import { curvedRoof } from "./roof.js?v=202612302380";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612302380";
+import { M, S } from "./state.js?v=202612302390";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612302390";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612302390";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612302390";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302390";
+import { Part } from "./geom.js?v=202612302390";
+import { curvedRoof } from "./roof.js?v=202612302390";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612302390";
 import {
   climbTargetIndex, climbPoleVisualState, climbCourseWorld, PLUM_CLIMB_POLES, PLUM_CLIMB_SUMMIT_INDEX, PLUM_CLIMB_BELL,
   PLUM_CLIMB_SKY_BELL, PLUM_CLIMB_TIER_BELL_INDEX,
-} from "./plum-climb.js?v=202612302380";
-import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612302380";
+} from "./plum-climb.js?v=202612302390";
+import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612302390";
 
 const DARK = 0x4a3826;
 
@@ -984,16 +984,15 @@ function drawPlumArchery(spec, style, g) {
       const bellHaloMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.2, depthWrite: false });
       const bellHalo = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 10), bellHaloMat);
       bellHalo.position.set(bLocal.x, PLUM_CLIMB_SKY_BELL.heightAboveDeck, bLocal.z); skyG.add(bellHalo);
-      // 금빛 기원 깃발: 발판 서쪽 가장자리에서 떠오르는 성광 기둥
-      const px = sx + 1.18, pz = sz - 0.15;
+      // 금빛 기원 깃발: 발판 서쪽 가장자리에서 떠오르는 성광 기둥 (동쪽은 성광 종이 차지한다)
       const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 2.9, 10),
         new THREE.MeshPhongMaterial({ color: 0xfff3c4, emissive: 0xc9a94a, emissiveIntensity: 0.4, shininess: 80, flatShading: true }));
-      spire.position.set(1.18, 1.45, -0.15); skyG.add(spire);
+      spire.position.set(-1.18, 1.45, -0.15); skyG.add(spire);
       const fin = new THREE.Mesh(new THREE.SphereGeometry(0.12, 9, 6), hangerMat);
-      fin.position.set(1.18, 2.98, -0.15); skyG.add(fin);
-      const bannerPivot = new THREE.Group(); bannerPivot.position.set(1.18, 2.72, -0.15); skyG.add(bannerPivot);
+      fin.position.set(-1.18, 2.98, -0.15); skyG.add(fin);
+      const bannerPivot = new THREE.Group(); bannerPivot.position.set(-1.18, 2.72, -0.15); skyG.add(bannerPivot);
       box(0.70, 0.05, 0.05, 0xd9b13d, 0.34, 0.02, 0, bannerPivot);
-      box(0.56, 1.25, 0.035, 0xfff3c4, 0.32, -0.66, 0, bannerPivot);
+      box(0.56, 1.25, 0.035, 0xffe08a, 0.32, -0.66, 0, bannerPivot);
       box(0.56, 0.11, 0.045, 0xffd75e, 0.32, -0.09, 0, bannerPivot);
       box(0.56, 0.07, 0.045, 0xffd75e, 0.32, -1.27, 0, bannerPivot);
       // 구름 고리: 발판 둘레를 감싸 떠도는 반투명 구름 방울 10개 + 옅은 빛 고리

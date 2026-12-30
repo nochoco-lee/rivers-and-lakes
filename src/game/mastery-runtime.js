@@ -4,16 +4,16 @@
 //
 // 불변: 플레이어의 매화장 등반 런(S.plumClimb)·기록(PB)은 절대 건드리지 않는다.
 // 플레이어가 등반 중이면 매화장 실연은 바닥에서 기다린다.
-import { scene } from "./scene.js?v=202612302380";
-import { M, S } from "./state.js?v=202612302380";
-import { spawnHit } from "./combat-fx.js?v=202612302380";
-import { playSfx } from "./audio.js?v=202612302380";
-import { toast } from "./ui.js?v=202612302380";
+import { scene } from "./scene.js?v=202612302390";
+import { M, S } from "./state.js?v=202612302390";
+import { spawnHit } from "./combat-fx.js?v=202612302390";
+import { playSfx } from "./audio.js?v=202612302390";
+import { toast } from "./ui.js?v=202612302390";
 import {
   createDummyState, strikeDummy, stepDummySpring, createPlumDemoState, stepPlumDemo,
   debugPlacePlumMaster, NOVICE_SLIP_LINE, npcStrikePower,
   playerStrikePower,
-} from "./mastery-demo.js?v=202612302380";
+} from "./mastery-demo.js?v=202612302390";
 
 // ── 소림 연무장 목인 실연 배치: 서로 가까운 두 목인(4.6m 간격) ─────────
 // 마스터(연무장 사형 법오) → (-16, 36) 목인 / 하수(소림 무승 각명) → (-19, 39.5) 목인

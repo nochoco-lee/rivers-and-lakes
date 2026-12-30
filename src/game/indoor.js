@@ -2,14 +2,14 @@
 // 주루 손님 자리 (규칙은 코어 src/core/indoor.ts 미러, docs/indoor.md).
 // 자리는 열린 건물(openBuildings)의 가구 배치에서 파생하므로 그래픽
 // 파일(scene/textures/characters)을 건드리지 않는다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612302380";
-import { toast } from "./ui.js?v=202612302380";
-import { advanceGameTime, locationById } from "./map.js?v=202612302380";
-import { fmtClock } from "./rules.js?v=202612302380";
-import { innRoomActive } from "./meditation.js?v=202612302380";
-import { currentSectLife } from "./sect-access.js?v=202612302380";
-import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js?v=202612302380";
-import { playSfx } from "./audio.js?v=202612302380";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612302390";
+import { toast } from "./ui.js?v=202612302390";
+import { advanceGameTime, locationById } from "./map.js?v=202612302390";
+import { fmtClock } from "./rules.js?v=202612302390";
+import { innRoomActive } from "./meditation.js?v=202612302390";
+import { currentSectLife } from "./sect-access.js?v=202612302390";
+import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js?v=202612302390";
+import { playSfx } from "./audio.js?v=202612302390";
 
 // ---------- 코어 미러 (src/core/indoor.ts와 같은 규칙) ----------
 export const INDOOR_SEATED_MIN = 30;
