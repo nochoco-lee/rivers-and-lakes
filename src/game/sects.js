@@ -4,13 +4,13 @@
 // 낭인은 문파 본거지의 접선 창구 NPC에게 입문하고, 문파 의뢰로 공헌을
 // 쌓아 지위가 오르며, 지위 따라 대표 무공 전수·시설 할인·NPC 대우가
 // 갈린다. 이탈/파문은 원한을 남기고 낭인으로 돌아간다.
-import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612301545";
-import { S } from "./state.js?v=202612301545";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612301545";
-import { toast } from "./ui.js?v=202612301545";
-import { STARTING_INVENTORY } from "./economy.js?v=202612301545";
-import { playSfx } from "./audio.js?v=202612301545";
-import { frontline } from "./frontline.js?v=202612301545";
+import { originDefById, originDefs, sectDefById, sectDefs } from "./data.js?v=202612301700";
+import { S } from "./state.js?v=202612301700";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612301700";
+import { toast } from "./ui.js?v=202612301700";
+import { STARTING_INVENTORY } from "./economy.js?v=202612301700";
+import { playSfx } from "./audio.js?v=202612301700";
+import { frontline } from "./frontline.js?v=202612301700";
 
 // ---------- 코어 미러 (src/core/sects.ts와 같은 규칙) ----------
 export const emptyDiscipline = () => ({
@@ -78,11 +78,12 @@ export const sectAtHub = (sects, hubId, preferredSectId) => {
   return sects.find((s) => isSectHub(s, hubId)) || null;
 };
 export function isSectContact(sect, npc) {
-  if (npc.role && sect.contactRoles.includes(npc.role)) return true;
+  if (npc.id && (sect.contactIds || []).includes(npc.id)) return true;
   if (npc.job && (sect.contactJobs || []).includes(npc.job)) return true;
-  const nameText = `${npc.name || ""} ${npc.roleTitle || npc.title || ""}`;
-  if (nameText.trim() && (sect.contactNameIncludes || [])
+  const nameText = `${npc.name || ""} ${npc.roleTitle || npc.title || ""}`.trim();
+  if (nameText && (sect.contactNameIncludes || [])
       .some((w) => nameText.includes(w))) return true;
+  if (npc.role && (sect.contactRoles || []).includes(npc.role)) return true;
   return false;
 }
 export function joinEligibility(state, sect, ctx) {
@@ -362,13 +363,27 @@ export const isMemberHere = () => {
   const sect = sectHere();
   return !!sect && affiliation().sectId === sect.id;
 };
-/** NPC가 현재 거점 문파의 접선 창구인가 (입문·이탈 메뉴 표시). */
+/** 현재 거점을 본거지/분타로 삼는 모든 문파 (겹치는 거점: 성도 당가+독왕 문하 등). */
+export function sectsHere() {
+  if (S.wilderness) return [];
+  if (S.locationId === "magyo_outpost" &&
+      frontline().control.magyo_outpost !== "magyo") return [];
+  return sectDefs().filter((s) => isSectHub(s, S.locationId));
+}
+/** 접선 판정에 넘기는 NPC 정보 (id·역할·직함까지). */
+export function sectContactInfo(npc) {
+  return { id: npc.id, role: npc.role,
+    job: npc.job || inferNpcJob(npc.name, npc.role), name: npc.name,
+    roleTitle: npc.roleTitle || null, title: npc.title || null };
+}
+/** NPC가 현재 거점 문파의 접선 창구인가 (입문·이탈 메뉴 표시).
+ *  한 거점에 문파가 겹치면 이 NPC가 창구인 문파를 고르고, 내 소속을 우선한다. */
 export function sectContactHere(npc) {
-  const sect = sectHere();
-  if (!sect || !npc) return null;
-  const info = { role: npc.role,
-    job: npc.job || inferNpcJob(npc.name, npc.role), name: npc.name };
-  return isSectContact(sect, info) ? sect : null;
+  if (!npc) return null;
+  const info = sectContactInfo(npc);
+  const hits = sectsHere().filter((s) => isSectContact(s, info));
+  const mine = affiliation().sectId;
+  return hits.find((s) => s.id === mine) || hits[0] || null;
 }
 /** 현재 거점이 내 문파 본거지일 때의 혜택 (아니면 null). */
 export function perksHere() {

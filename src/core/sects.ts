@@ -19,9 +19,11 @@ export interface SectDef {
   branchHubIds?: string[]; // 분타 거점 (천마신교 혈운관 접경 전초 등)
   desc: string;
   representativeArtId: string | null; // 문파 대표 무공 (martial-arts.json)
-  contactRoles: string[]; // 입문/공헌을 받는 NPC role
-  contactJobs?: string[]; // 추가로 허용하는 NPC job (당가 약방 등)
-  contactNameIncludes?: string[]; // 이름에 이 말이 들어가면 접선 창구
+  /** 입문/공헌을 받는 NPC 창구 조건. 넷 중 하나라도 선언되고 맞아야 접선 창구다. */
+  contactRoles?: string[]; // NPC role (광범위하므로 되도록 쓰지 않는다)
+  contactJobs?: string[]; // NPC job
+  contactNameIncludes?: string[]; // 이름 또는 직함(roleTitle/title)에 이 말이 들어가면 접선 창구
+  contactIds?: string[]; // NPC id 지정 (실명·별칭 NPC는 id로 정확히 짚는다)
 }
 
 export interface OriginDef {
@@ -171,8 +173,15 @@ export function validateSectsData(data: unknown, opts: {
       errors.push(`${at}: 모르는 본거지 "${s.homeHubId}"`);
     if (hubs) for (const b of s.branchHubIds || [])
       if (!hubs.has(b)) errors.push(`${at}: 모르는 분타 "${b}"`);
-    if (!Array.isArray(s.contactRoles) || !s.contactRoles.length)
-      errors.push(`${at}: contactRoles가 비어 있다 (입문 창구 없음)`);
+    const hasContact = (["contactRoles", "contactJobs", "contactNameIncludes", "contactIds"] as const)
+      .some((k) => Array.isArray(s[k]) && (s[k] as string[]).length > 0);
+    if (!hasContact)
+      errors.push(`${at}: 입문 창구 조건(contactIds/contactNameIncludes/contactJobs/contactRoles)이 없다`);
+    for (const k of ["contactRoles", "contactJobs", "contactNameIncludes", "contactIds"] as const) {
+      const v = s[k];
+      if (v !== undefined && (!Array.isArray(v) || v.some((x) => typeof x !== "string" || !x)))
+        errors.push(`${at}: ${k}가 문자열 배열이 아니다`);
+    }
     if (s.representativeArtId && arts && !arts.has(s.representativeArtId))
       errors.push(`${at}: 대표 무공 "${s.representativeArtId}"가 무공 데이터에 없다`);
   }
@@ -242,11 +251,15 @@ export const sectAtHub = (sects: SectDef[], hubId: string,
 };
 /** 이 NPC가 문파 접선 창구인가 (입문·이탈·공헌 안내). */
 export function isSectContact(sect: SectDef,
-    npc: { role?: string; job?: string | null; name?: string }): boolean {
-  if (npc.role && sect.contactRoles.includes(npc.role)) return true;
+    npc: { id?: string; role?: string; job?: string | null; name?: string;
+      roleTitle?: string | null; title?: string | null }): boolean {
+  if (npc.id && (sect.contactIds || []).includes(npc.id)) return true;
   if (npc.job && (sect.contactJobs || []).includes(npc.job)) return true;
-  if (npc.name && (sect.contactNameIncludes || [])
-      .some((w) => npc.name!.includes(w))) return true;
+  // 소림 인물 레이어는 name을 실명(법명)으로 바꾸므로 원래 직함(roleTitle)까지 본다.
+  const nameText = `${npc.name || ""} ${npc.roleTitle || npc.title || ""}`.trim();
+  if (nameText && (sect.contactNameIncludes || [])
+      .some((w) => nameText.includes(w))) return true;
+  if (npc.role && (sect.contactRoles || []).includes(npc.role)) return true;
   return false;
 }
 

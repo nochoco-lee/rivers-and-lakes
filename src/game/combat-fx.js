@@ -1,5 +1,5 @@
 // combat-fx.js — 타격 효과: 검 궤적과 맞는 순간의 섬광·불똥. 그리기 전용(게임 판정은 건드리지 않는다).
-import { scene } from "./scene.js?v=202612301545";
+import { scene } from "./scene.js?v=202612301700";
 
 // ---------- 검 궤적 ----------
 const SAMPLES = 7, SUB = 4, COUNT = (SAMPLES - 1) * SUB + 1; // 낮은 프레임에서도 호가 둥글게 보간

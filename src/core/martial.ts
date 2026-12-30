@@ -867,7 +867,8 @@ export const opposingFactions = (a: string, b: string) =>
 
 // ---------- 스승 전수 ----------
 export interface TeacherNpcInfo {
-  id?: string; name?: string; job?: string | null; role?: string;
+  id?: string; name?: string; roleTitle?: string | null; title?: string | null;
+  job?: string | null; role?: string;
 }
 export interface TeacherContext {
   hubId?: string;      // 현재 거점 id (문파 무공 전수 판정)
@@ -889,6 +890,15 @@ export interface TeacherContext {
 export function isDesignatedTeacher(npc: TeacherNpcInfo, art: MartialArtDef): boolean {
   if (!art.teacherNpcId) return true;
   return !!npc.id && npc.id === art.teacherNpcId;
+}
+/**
+ * 사범·장로·문주·두목처럼 무공을 가르칠 자격 있는 직함인가.
+ * 평범한 제자·무승·공양 승려·차객·순찰·문지기·왈패·졸개는 여기 걸리지 않는다.
+ * (지정 스승은 이 판정과 별개로 isDesignatedTeacher가 먼저 가린다.)
+ */
+export function isMartialInstructor(npc: TeacherNpcInfo): boolean {
+  const text = `${npc?.roleTitle || npc?.title || ""} ${npc?.name || ""}`;
+  return /사범|교관|강사|장문인|문주|방장 스님|장로|좌주|법사|당주|채주|두목|거두|혈운관 대장|마교 호법|수제자|연무장 사형|고수/.test(text);
 }
 /**
  * 사파 고수 문하의 스승 본인. 조직(녹림/흑도/수로채)과 달리 문하는
@@ -956,14 +966,17 @@ export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
   if (job === "bureau_chief" || job === "escort")
     return dedup([...basic, ...arts.filter((a) => a.tier !== "sect" &&
       (a.kind === "sword" || a.kind === "lightness"))]);
-  if (ctx.hubKind === "sect" && npc.role === "martial")
+  // 아래 진영 공통 무공 전수는 실제 사범·장로·문주·두목 같은 교관급만 받는다
+  // (평범한 문파원·졸개에게 "무공 전수 청하기"가 붙지 않게).
+  const instructor = isMartialInstructor(npc);
+  if (ctx.hubKind === "sect" && npc.role === "martial" && instructor)
     return dedup([...basic, ...common("jeongpa"), ...neutralCommon]);
-  if (ctx.hubKind === "magyo" && npc.role === "martial")
+  if (ctx.hubKind === "magyo" && npc.role === "martial" && instructor)
     // 마교 문파 무공도 지정 스승만 전수한다 (감독·다른 서열은 안내만)
     return dedup([...basic, ...common("magyo"), ...common("sapa"),
       ...arts.filter((a) => a.tier === "sect" && a.sect === "magyo" &&
         isDesignatedTeacher(npc, a))]);
-  if (ctx.hubKind === "border" && npc.role === "martial") {
+  if (ctx.hubKind === "border" && npc.role === "martial" && instructor) {
     // 접경 거점: 분타 교도·시장 연락책은 마교 공통 무공까지, 곤륜 순찰은
     // 정파 공통 무공까지 전수한다. 문파 대표 무공은 본거지·분타 접선만.
     const f = ctx.npcFaction || ctx.hubFaction;
@@ -972,10 +985,10 @@ export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
     if (f === "jeongpa")
       return dedup([...basic, ...common("jeongpa"), ...neutralCommon]);
   }
-  if (ctx.hubKind === "sapa" && (npc.role === "sapa" || npc.role === "martial"))
+  if (ctx.hubKind === "sapa" && (npc.role === "sapa" || npc.role === "martial") && instructor)
     return dedup([...basic, ...common("sapa"), ...neutralCommon]);
   if ((job === "sapa" || job === "gambling_host" || job === "informant") &&
-      npc.role === "sapa")
+      npc.role === "sapa" && instructor)
     return dedup([...basic, ...common("sapa"), ...neutralCommon]);
   if (npc.role === "hero")
     return dedup([...basic, ...arts.filter((a) => a.tier !== "sect" &&

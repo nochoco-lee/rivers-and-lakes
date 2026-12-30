@@ -2396,19 +2396,24 @@ test("무공: 스승 매칭과 전수 비용 (원수 진영 거부)", async () =
   const chief = ids(teacherArtsForNpc(
     { job: "bureau_chief", role: "martial" }, arts, { hubKind: "city" }));
   assert.ok(chief.includes("cheongpung_sword") && !chief.includes("jaha_qigong"));
-  // 문파 본거지 무인 / 마교 본산 무인 / 사파 본거지
-  assert.ok(ids(teacherArtsForNpc({ role: "martial" }, arts,
+  // 문파 본거지 무인 / 마교 본산 무인 / 사파 본거지 (교관급 직함만)
+  assert.ok(ids(teacherArtsForNpc({ role: "martial", name: "연무당 사범" }, arts,
     { hubKind: "sect", hubFaction: "jeongpa" })).includes("jaha_qigong"));
+  assert.deepEqual(teacherArtsForNpc({ role: "martial", name: "소림 무승" }, arts,
+    { hubKind: "sect", hubFaction: "jeongpa" }), [], "평범한 문파원은 스승이 아니다");
   // 마교 문파 무공은 지정 스승만 (혈마공=혈마당주, 감독·일반 교도는 불가)
-  assert.ok(ids(teacherArtsForNpc({ id: "magyo_rank_bloodhall", role: "martial" }, arts,
+  assert.ok(ids(teacherArtsForNpc(
+    { id: "magyo_rank_bloodhall", name: "혈마당주", role: "martial" }, arts,
     { hubKind: "magyo", hubFaction: "magyo" })).includes("hyeolma_art"));
   assert.ok(!ids(teacherArtsForNpc({ id: "magyo_hq_npc2", role: "martial" }, arts,
     { hubKind: "magyo", hubFaction: "magyo" })).includes("hyeolma_art"));
-  assert.ok(ids(teacherArtsForNpc({ role: "sapa" }, arts,
+  assert.ok(ids(teacherArtsForNpc({ role: "sapa", name: "사파 두목" }, arts,
     { hubKind: "sapa", hubFaction: "sapa" })).includes("nakyeong_palm"));
   // 도시 사파 고수, 일반 주민은 스승이 아니다
-  assert.ok(ids(teacherArtsForNpc({ job: "sapa", role: "sapa" }, arts,
+  assert.ok(ids(teacherArtsForNpc({ job: "sapa", role: "sapa", name: "사파 고수" }, arts,
     { hubKind: "city" })).includes("gwiyeong_step"));
+  assert.deepEqual(teacherArtsForNpc({ job: "sapa", role: "sapa", name: "사파 왈패" }, arts,
+    { hubKind: "city" }), [], "평범한 사파 왈패는 스승이 아니다");
   assert.deepEqual(teacherArtsForNpc({ job: "resident", role: "commoner" }, arts,
     { hubKind: "city" }), []);
   // 비용: 같은 진영이 싸고, 원수 진영(정파↔마교)은 거부, 지도는 경지 비례
@@ -2531,7 +2536,7 @@ test("무공: 기본 무학·문파 대표 무공과 밸런스 트레이드오�
   const ally = teacherArtsForNpc({ job: "ally_master", role: "martial" }, arts,
     { hubId: "hangzhou", hubKind: "city" }).map((a: { id: string }) => a.id);
   assert.ok(!ally.includes("huashan_plum_sword") && ally.includes("samjae_sword"));
-  const sapaTeacher = teacherArtsForNpc({ job: "sapa", role: "sapa" }, arts,
+  const sapaTeacher = teacherArtsForNpc({ job: "sapa", role: "sapa", name: "사파 고수" }, arts,
     { hubId: "hangzhou", hubKind: "city" }).map((a: { id: string }) => a.id);
   assert.ok(sapaTeacher.includes("basic_fist"), "사파 스승도 기본 무학 전수");
   // 습득 난이도가 전수비에 반영된다
@@ -3029,7 +3034,10 @@ test("문파·출신: 데이터 검증과 시작 선택 세분화 (data/sects.js
   // 당가 접선 창구는 성도 약방, 당가 무공은 독/암기 방향(hidden)
   const dangga = data.sects.find((s: { id: string }) => s.id === "dangga");
   assert.equal(isSectContact(dangga,
-    { role: "commoner", job: "pharmacist", name: "약재상" }), true);
+    { role: "commoner", job: "pharmacist", name: "당가 약재상" }), true);
+  assert.equal(isSectContact(dangga,
+    { role: "commoner", job: "pharmacist", name: "백초당 주인" }), false,
+    "다른 약방 주인은 당가 접선 창구가 아니다");
   assert.equal(isSectContact(dangga,
     { role: "commoner", job: "merchant", name: "성도 상인" }), false);
   const dangArt = arts.find((a: { id: string }) => a.id === "dangga_hidden_art");
@@ -5216,19 +5224,24 @@ test("마교 접경 거점: 혈운관 전초·황사진 시장 — 길·진영 �
   assert.ok(sellPrice(item, { shop: "general", hubKind: "border" }) <
     buyPrice(item, { shop: "general", hubKind: "border" }), "판매가<매입가");
   const arts = read("martial-arts.json").arts;
+  // 접경 전수: 분타 대장(교관급)이 마교 공통 무공을 가르친다. 문파 대표 무공은 본거지·분타 접선만.
   const liaison = teacherArtsForNpc(
-    { name: "서역 상회 행수", job: "merchant", role: "martial" }, arts,
-    { hubId: "border_market", hubKind: "border", hubFaction: "neutral",
-      npcFaction: "magyo" });
+    { name: "혈운관 대장", job: "chief", role: "martial" }, arts,
+    { hubId: "magyo_outpost", hubKind: "border", hubFaction: "magyo" });
   assert.ok(liaison.some((a: any) => a.faction === "magyo" && a.tier === "common"),
-    "연락책 마교 공통 무공 전수");
-  assert.ok(!liaison.some((a: any) => a.tier === "sect"), "대표 무공은 본거지·분타만");
+    "분타 대장 마교 공통 무공 전수");
+  assert.ok(!liaison.some((a: any) => a.tier === "sect"), "대표 무공은 본거지·분타 접선만");
+  // 평범한 순찰 제자·상회 행수는 스승이 아니다 (2026-12-30 메뉴 게이트 개편)
   const patrol = teacherArtsForNpc(
     { name: "곤륜 순찰 제자", job: "patrol", role: "martial" }, arts,
     { hubId: "border_market", hubKind: "border", hubFaction: "neutral",
       npcFaction: "jeongpa" });
-  assert.ok(patrol.some((a: any) => a.faction === "jeongpa" && a.tier === "common"));
-  assert.ok(!patrol.some((a: any) => a.faction === "magyo"));
+  assert.deepEqual(patrol, [], "순찰 제자는 스승이 아니다");
+  const merchant = teacherArtsForNpc(
+    { name: "서역 상회 행수", job: "merchant", role: "martial" }, arts,
+    { hubId: "border_market", hubKind: "border", hubFaction: "neutral",
+      npcFaction: "magyo" });
+  assert.deepEqual(merchant, [], "상회 행수는 스승이 아니다");
   assert.ok(horseStockForHubKind("border").some((b) => b.id === "dayuan"),
     "접경 역참 대완마 재고");
 });

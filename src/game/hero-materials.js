@@ -1,7 +1,7 @@
 // hero-materials.js — 주인공 재질: 직물·가죽·머리결·얼굴 텍스처, 작은 환경맵, 가장자리 빛.
-import { clamp } from "./geom.js?v=202612301545";
-import { canvasTexture, normalTexture, random } from "./hero-mesh.js?v=202612301545";
-import { faceTextures } from "./hero-face.js?v=202612301545";
+import { clamp } from "./geom.js?v=202612301700";
+import { canvasTexture, normalTexture, random } from "./hero-mesh.js?v=202612301700";
+import { faceTextures } from "./hero-face.js?v=202612301700";
 
 /** 재질별 기본색(sRGB)·거칠기·금속성. glTF 빌더와 런타임이 함께 쓴다 */
 export const PALETTE = {

@@ -6,17 +6,17 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612301545";
-import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612301545";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612301545";
-import { toast } from "./ui.js?v=202612301545";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612301545";
-import { npcFaction } from "./behavior.js?v=202612301545";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612301545";
-import { makeNpc } from "./characters.js?v=202612301545";
-import { addLedger, commitCrime } from "./systems.js?v=202612301545";
-import { safeSpawnNear } from "./physics.js?v=202612301545";
-import { noteTabooWitness } from "./taboo-aftermath.js?v=202612301545";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612301700";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612301700";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612301700";
+import { toast } from "./ui.js?v=202612301700";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612301700";
+import { npcFaction } from "./behavior.js?v=202612301700";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectContactInfo, sectHere, sectPerks, sectsHere } from "./sects.js?v=202612301700";
+import { makeNpc } from "./characters.js?v=202612301700";
+import { addLedger, commitCrime } from "./systems.js?v=202612301700";
+import { safeSpawnNear } from "./physics.js?v=202612301700";
+import { noteTabooWitness } from "./taboo-aftermath.js?v=202612301700";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -467,6 +467,11 @@ export function isDesignatedTeacher(npc, art) {
   if (!art.teacherNpcId) return true;
   return !!npc.id && npc.id === art.teacherNpcId;
 }
+/** 사범·장로·문주·두목 같은 교관급 직함인가 (코어 미러). */
+export function isMartialInstructor(npc) {
+  const text = `${npc?.roleTitle || npc?.title || ""} ${npc?.name || ""}`;
+  return /사범|교관|강사|장문인|문주|방장 스님|장로|좌주|법사|당주|채주|두목|거두|혈운관 대장|마교 호법|수제자|연무장 사형|고수/.test(text);
+}
 // 사파 고수 문하 스승 본인 (코어 SAPA_MASTER_TEACHERS 미러).
 // 문하는 스승 한 사람이 전 단계를 전수하므로 거점 로드 시 세운다.
 export const SAPA_MASTER_TEACHERS = [
@@ -517,14 +522,16 @@ export function teacherArtsForNpc(npc, arts, ctx = {}) {
   if (job === "bureau_chief" || job === "escort")
     return dedup([...basic, ...arts.filter((a) => a.tier !== "sect" &&
       (a.kind === "sword" || a.kind === "lightness"))]);
-  if (ctx.hubKind === "sect" && npc.role === "martial")
+  // 진영 공통 무공 전수는 교관급(사범·장로·문주·두목…)만 받는다 (코어 미러)
+  const instructor = isMartialInstructor(npc);
+  if (ctx.hubKind === "sect" && npc.role === "martial" && instructor)
     return dedup([...basic, ...common("jeongpa"), ...neutralCommon]);
-  if (ctx.hubKind === "magyo" && npc.role === "martial")
+  if (ctx.hubKind === "magyo" && npc.role === "martial" && instructor)
     // 마교 문파 무공도 지정 스승만 전수한다 (코어 미러)
     return dedup([...basic, ...common("magyo"), ...common("sapa"),
       ...arts.filter((a) => a.tier === "sect" && a.sect === "magyo" &&
         isDesignatedTeacher(npc, a))]);
-  if (ctx.hubKind === "border" && npc.role === "martial") {
+  if (ctx.hubKind === "border" && npc.role === "martial" && instructor) {
     // 접경 거점: 분타 교도·시장 연락책은 마교 공통 무공까지, 곤륜 순찰은
     // 정파 공통 무공까지 전수한다. 문파 대표 무공은 본거지·분타 접선만.
     const f = ctx.npcFaction || ctx.hubFaction;
@@ -533,10 +540,10 @@ export function teacherArtsForNpc(npc, arts, ctx = {}) {
     if (f === "jeongpa")
       return dedup([...basic, ...common("jeongpa"), ...neutralCommon]);
   }
-  if (ctx.hubKind === "sapa" && (npc.role === "sapa" || npc.role === "martial"))
+  if (ctx.hubKind === "sapa" && (npc.role === "sapa" || npc.role === "martial") && instructor)
     return dedup([...basic, ...common("sapa"), ...neutralCommon]);
   if ((job === "sapa" || job === "gambling_host" || job === "informant") &&
-      npc.role === "sapa")
+      npc.role === "sapa" && instructor)
     return dedup([...basic, ...common("sapa"), ...neutralCommon]);
   if (npc.role === "hero")
     return dedup([...basic, ...arts.filter((a) => a.tier !== "sect" &&
@@ -1439,18 +1446,18 @@ export function teacherContextHere(npc) {
   const loc = WORLD_LOCATIONS.find((l) => l.id === S.locationId);
   if (S.wilderness) return { hubKind: "village", hubFaction: "neutral" };
   const sect = sectHere();
-  const info = npc ? { role: npc.role,
-    job: npc.job || inferNpcJob(npc.name, npc.role), name: npc.name } : null;
+  const info = npc ? sectContactInfo(npc) : null;
   return { hubId: S.locationId, hubKind: loc?.kind, hubFaction: loc?.faction,
     npcFaction: npc ? npcFaction(npc) : undefined,
     sectId: sect?.id, sectFaction: sect?.faction,
-    isSectContact: !!(sect && info && isSectContact(sect, info)) };
+    isSectContact: !!(info && sectsHere().some((s) => isSectContact(s, info))) };
 }
 export function teacherArtsHere(npc) {
   if (!npc) return [];
+  const info = sectContactInfo(npc);
   return teacherArtsForNpc(
-    { id: npc.id, name: npc.name, job: npc.job || inferNpcJob(npc.name, npc.role),
-      role: npc.role },
+    { id: npc.id, name: npc.name, roleTitle: npc.roleTitle || null,
+      title: npc.title || null, job: info.job, role: npc.role },
     martialArtDefs(), teacherContextHere(npc));
 }
 /** 스승 메뉴 옵션 목록 [{label, fn}]. 전수/지도 실행까지 포함한다. */
