@@ -564,6 +564,20 @@ test("약초밭 배선: sim/main/courtyard-pilot 이 쓰는 함수를 실제로 
   const actions = read("actions.js");
   assert.match(actions, /import \{[^}]*\btryHerbGameInteract\b[^}]*\} from "\.\/courtyard-pilot\.js\?v=\d+"/);
   assert.match(actions, /if \(tryHerbGameInteract\(\)\) return;/);
+  // 약초 섹션이 쓰는 도우미·상수가 상단 import에 실제로 있는지 (dayCount ReferenceError 재발 방지)
+  const herbSection = pilot.slice(pilot.indexOf("// ---------- 소림 약초밭 솟음·채집 미니게임"), pilot.indexOf("// ---------- Kit 4-B: 궁도 사격"));
+  assert.ok(herbSection.length > 2000, "courtyard-pilot 약초 섹션");
+  const pilotHead = pilot.slice(0, pilot.indexOf("/** S.courtyard"));
+  for (const sym of ["dayCount", "recordCourtyardUse", "grantItem", "itemCount", "itemDefById", "playSfx",
+    "toast", "courtyardState", "HERB_GATHER_COST"]) {
+    const used = new RegExp(`\\b${sym}[.(]`).test(herbSection);
+    assert.ok(!used || pilotHead.includes(sym) || new RegExp(`function\\s+${sym}\\b`).test(pilot),
+      `courtyard-pilot import 에 ${sym} (약초 섹션에서 사용)`);
+  }
+  const kitsHerb = kits.slice(kits.indexOf("// ── 약초밭 솟음·채집 동적 시각"), kits.indexOf("// ── Kit 5: 석비림"));
+  assert.ok(kitsHerb.length > 1000, "courtyard-kits 약초 시각 섹션");
+  const kitsHead = kits.slice(0, kits.indexOf("const DARK ="));
+  for (const sym of ["HERB_ROUND", "herbHash01", "M", "S"]) assert.ok(kitsHead.includes(sym), `courtyard-kits import 에 ${sym}`);
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   for (const id of ["herbPill", "herbPillText", "herbPillSpirit", "herbCancelBtn"]) assert.ok(html.includes(`id="${id}"`), `index.html #${id}`);
   assert.match(html, /body\.herb-active #compass \{ display:none; \}/, "라운드 중 나침반 대신 필");

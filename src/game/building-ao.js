@@ -1,5 +1,5 @@
-import { scene } from "./scene.js?v=202612302000";
-import { S } from "./state.js?v=202612302000";
+import { scene } from "./scene.js?v=202612302100";
+import { S } from "./state.js?v=202612302100";
 
 const MAX_STRIPS = 1024;
 const GROUND_WIDTH = 0.9;
