@@ -118,6 +118,71 @@ export function buildFoot(b, s, w, { sole = "leatherDark", welt = "leather" } = 
   })), { w });
 }
 
+// ---------- 인물 공용: 고정 가중치 · 터럭 ----------
+export const headW = () => [["Head", 1]];
+export const hipsW = () => [["Hips", 1]];
+export const center = (m) => [0, m[1], 0];
+export const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+export const flat = (width, thick, tip = 0.1) => (t) => {
+  const k = Math.max(tip, Math.sin(PI * (0.12 + t * 0.86)) ** 0.7);
+  return [width * k, thick * k];
+};
+/** 뿌리(t=0)와 끝(t=1)이 가늘어지는 터럭: 털이 살갗에서 돋아난 것처럼 보인다 */
+export const tuft = (width, thick, root = 0.3) => (t) => {
+  const k = Math.max(0.07, smooth(-0.02, root, t) * (1 - 0.88 * smooth(0.55, 1, t)));
+  return [width * k, thick * k];
+};
+/** 터럭 한 올: pts 를 지나는 관. into 로 흔들림 묶음을 고른다 */
+export const makeLock = (b) => (mat, pts, radius, { w = headW, steps = 4, seg = 5, up = [1, 0, 0], into = b, color } = {}) => {
+  const path = spline(pts, steps);
+  into.tube(mat, path, radius, { seg, w, up, color, uv: (p, j, i) => [i / 8 + pts[1][0] * 7, j / path.length] });
+};
+
+// ---------- 팔 가중치 · 소매 ----------
+export const armWeights = (s) => {
+  const side = s > 0 ? "Left" : "Right", fore = side + "ForeArm", arm = side + "Arm", shoulder = side + "Shoulder";
+  return (p) => {
+  const sh = clamp(smooth(1.475, 1.385, p[1]) + smooth(0.19, 0.25, p[0] * s) * 0.5, 0, 1);
+  const el = smooth(1.21, 1.08, p[1]);
+  return [["Spine2", (1 - sh) * 0.45], [shoulder, (1 - sh) * 0.55], [arm, sh * (1 - el)], [fore, sh * el]];
+  };
+};
+/** 소매 단면. profile = [y, 중심 x, 옆 반폭, 앞 깊이, 뒤 깊이] (위→아래) */
+export function sleeveShape(s, profile) {
+  const rows = [...profile].reverse(), at = (y) => sample(rows, y);
+  const ringAt = (y, grow = 0) => {
+    const [x, rx, rf, rb] = at(y);
+    return range(36, (t) => {
+      const a = t * TAU, c = Math.cos(a), sn = Math.sin(a);
+      const back = Math.max(0, -c);
+      const fold = 1 + 0.05 * Math.sin(a * 6 + y * 26) + 0.05 * Math.sin(y * 120 + a) * Math.exp(-(((y - 1.14) / 0.09) ** 2));
+      return [s * x + sn * (rx + grow) * fold * (1 - 0.62 * back ** 1.6),
+        y - back ** 3 * smooth(1.2, 1.0, y) * 0.012,
+        c * ((c > 0 ? rf : rb) + grow) * fold - 0.004];
+    });
+  };
+  return { ringAt, ref: (m) => [s * at(m[1])[0], m[1], 0] };
+}
+
+// ---------- 긴 도포 자락(발목) + 겉자락 ----------
+export const TOP = 1.05, HEM = 0.11, COAT_HEM = 0.17;
+export const robeWeights = (p) => {
+  const t = clamp((TOP - p[1]) / (TOP - HEM), 0, 1);
+  const front = smooth(-0.08, 0.05, p[2]);
+  const leg = smooth(0.02, 0.4, t) * mix(0.6, 0.72, front);
+  const left = smooth(-0.1, 0.1, p[0]), knee = smooth(0.6, 0.38, p[1]) * 0.55;
+  return [["Hips", 1 - leg], ["LeftUpLeg", leg * left * (1 - knee)], ["LeftLeg", leg * left * knee],
+    ["RightUpLeg", leg * (1 - left) * (1 - knee)], ["RightLeg", leg * (1 - left) * knee]];
+};
+export function skirtPoint(a, t, coat, lift = 0) {
+  const flare = t ** 0.85, c = Math.cos(a), s = Math.sin(a);
+  const pleat = 1 + t * (0.06 * Math.sin(a * 10 + 0.6) + 0.025 * Math.sin(a * 21));
+  const pad = (coat ? 0.014 + t * 0.012 : 0) + lift;
+  const rx = mix(0.142, coat ? 0.248 : 0.228, flare) * pleat + pad;
+  const rz = mix(c > 0 ? 0.107 : 0.11, c > 0 ? 0.17 : coat ? 0.235 : 0.2, flare) * pleat + pad;
+  return [Math.sign(s) * Math.abs(s) ** 0.86 * rx, mix(TOP, coat ? COAT_HEM - (c < 0 ? 0.03 : 0) : HEM, t), Math.sign(c) * Math.abs(c) ** 0.86 * rz];
+}
+
 // ---------- 내보내기 ----------
 const boneIndex = Object.fromEntries(BONE_NAMES.map((n, i) => [n.replace("mixamorig:", ""), i]));
 export const make = () => new SkinBuilder(boneIndex);

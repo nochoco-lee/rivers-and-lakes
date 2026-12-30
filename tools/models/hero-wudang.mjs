@@ -8,13 +8,10 @@ import { random } from "../../src/game/hero-mesh.js";
 import { buildHead, headPoint, faceZ } from "../../src/game/hero-face.js";
 import { PALETTE } from "../../src/game/hero-materials.js";
 import { HERO_NPCS, WHISK_TIP, POMMEL } from "../../src/game/hero-roster.js";
-import { PI, TAU, smooth, range, torsoPoint, bodyWeights, foldTorso, makeBand, buildHand, buildFoot, footWeights, make, writeHero } from "./hero-kit.mjs";
+import { PI, TAU, smooth, range, torsoPoint, bodyWeights, foldTorso, makeBand, buildHand, buildFoot, footWeights, make, writeHero,
+  headW, hipsW, center, unit, flat, tuft, makeLock, armWeights, sleeveShape, TOP, HEM, COAT_HEM, robeWeights, skirtPoint } from "./hero-kit.mjs";
 
 const DEF = HERO_NPCS.wudang_sect_master;
-const headW = () => [["Head", 1]];
-const hipsW = () => [["Hips", 1]];
-const center = (m) => [0, m[1], 0];
-const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
 
 // ---------- 몸통: 흰 도포 + 앞이 트인 남색 학창의 ----------
 const openAt = (y) => mix(0.4, 0.5, smooth(1.02, 1.25, y)) + smooth(1.43, 1.56, y) * 0.3; // 학창의 앞트임 각도
@@ -91,23 +88,6 @@ function buildSash(b, sway) {
 }
 
 // ---------- 자락: 발목까지 내려오는 흰 도포 + 앞이 트인 남색 학창의 ----------
-const TOP = 1.05, HEM = 0.11, COAT_HEM = 0.17;
-const robeWeights = (p) => {
-  const t = clamp((TOP - p[1]) / (TOP - HEM), 0, 1);
-  const front = smooth(-0.08, 0.05, p[2]);
-  const leg = smooth(0.02, 0.4, t) * mix(0.6, 0.72, front);
-  const left = smooth(-0.1, 0.1, p[0]), knee = smooth(0.6, 0.38, p[1]) * 0.55;
-  return [["Hips", 1 - leg], ["LeftUpLeg", leg * left * (1 - knee)], ["LeftLeg", leg * left * knee],
-    ["RightUpLeg", leg * (1 - left) * (1 - knee)], ["RightLeg", leg * (1 - left) * knee]];
-};
-function skirtPoint(a, t, coat, lift = 0) {
-  const flare = t ** 0.85, c = Math.cos(a), s = Math.sin(a);
-  const pleat = 1 + t * (0.06 * Math.sin(a * 10 + 0.6) + 0.025 * Math.sin(a * 21));
-  const pad = (coat ? 0.014 + t * 0.012 : 0) + lift;
-  const rx = mix(0.142, coat ? 0.248 : 0.228, flare) * pleat + pad;
-  const rz = mix(c > 0 ? 0.107 : 0.11, c > 0 ? 0.17 : coat ? 0.235 : 0.2, flare) * pleat + pad;
-  return [Math.sign(s) * Math.abs(s) ** 0.86 * rx, mix(TOP, coat ? COAT_HEM - (c < 0 ? 0.03 : 0) : HEM, t), Math.sign(c) * Math.abs(c) ** 0.86 * rz];
-}
 function buildSkirt(b) {
   const opt = { w: robeWeights, ref: center };
   const pleatShade = (p) => {
@@ -137,28 +117,10 @@ const SLEEVE = [ // [y, 중심 x, 옆 반폭, 앞 깊이, 뒤 깊이]
   [1.07, 0.269, 0.07, 0.063, 0.15], [1.01, 0.274, 0.072, 0.064, 0.182], [0.965, 0.277, 0.07, 0.062, 0.175], [0.945, 0.278, 0.064, 0.056, 0.14],
 ];
 function buildArm(b, s) {
-  const side = s > 0 ? "Left" : "Right";
-  const fore = side + "ForeArm", arm = side + "Arm", shoulder = side + "Shoulder";
-  const armW = (p) => {
-    const sh = clamp(smooth(1.475, 1.385, p[1]) + smooth(0.19, 0.25, p[0] * s) * 0.5, 0, 1);
-    const el = smooth(1.21, 1.08, p[1]);
-    return [["Spine2", (1 - sh) * 0.45], [shoulder, (1 - sh) * 0.55], [arm, sh * (1 - el)], [fore, sh * el]];
-  };
-  const at = (y) => sample([...SLEEVE].reverse().map((r) => r), y);
-  const ringAt = (y, grow = 0) => {
-    const [x, rx, rf, rb] = at(y);
-    return range(36, (t) => {
-      const a = t * TAU, c = Math.cos(a), sn = Math.sin(a);
-      const back = Math.max(0, -c);
-      const fold = 1 + 0.05 * Math.sin(a * 6 + y * 26) + 0.05 * Math.sin(y * 120 + a) * Math.exp(-(((y - 1.14) / 0.09) ** 2));
-      return [s * x + sn * (rx + grow) * fold * (1 - 0.62 * back ** 1.6),
-        y - back ** 3 * smooth(1.2, 1.0, y) * 0.012,
-        c * ((c > 0 ? rf : rb) + grow) * fold - 0.004];
-    });
-  };
+  const armW = armWeights(s);
+  const { ringAt, ref } = sleeveShape(s, SLEEVE);
   const ys = [1.482, 1.46, 1.43, 1.4, 1.36, 1.32, 1.27, 1.22, 1.18, 1.14, 1.105, 1.07, 1.04, 1.01, 0.985, 0.965, 0.945];
   const shade = (p) => clamp(1 + Math.sin(p[1] * 120 + p[2] * 40) * 0.13 * Math.exp(-(((p[1] - 1.14) / 0.1) ** 2)), 0.72, 1.1);
-  const ref = (m) => [s * at(m[1])[0], m[1], 0];
   b.grid("robeDark", ys.map((y) => ringAt(y)), { w: armW, ref, color: shade });
   b.grid("trim", [1.005, 0.985, 0.965, 0.945].map((y) => ringAt(y, 0.0035)), { w: armW, ref, uv: (p, j, i) => [i / 6, j / 3] });
   // 흰 속소매
@@ -196,17 +158,8 @@ function buildLeg(b, s) {
 const HAIRLINE = [[0, 1.826], [20, 1.824], [40, 1.81], [56, 1.79], [66, 1.752], [74, 1.7], [82, 1.73], [96, 1.752],
   [112, 1.72], [128, 1.655], [150, 1.627], [180, 1.62]];
 const KNOT = [0, 1.874, -0.05];
-const flat = (width, thick, tip = 0.1) => (t) => {
-  const k = Math.max(tip, Math.sin(PI * (0.12 + t * 0.86)) ** 0.7);
-  return [width * k, thick * k];
-};
-/** 뿌리(t=0)와 끝(t=1)이 가늘어지는 터럭: 털이 살갗에서 돋아난 것처럼 보인다 */
-const tuft = (width, thick, root = 0.3) => (t) => {
-  const k = Math.max(0.07, smooth(-0.02, root, t) * (1 - 0.88 * smooth(0.55, 1, t)));
-  return [width * k, thick * k];
-};
 function buildHair(b, sway) {
-  const rnd = random(53);
+  const rnd = random(53), lock = makeLock(b);
   const lineAt = (a) => sample(HAIRLINE, Math.abs(a) * 180 / PI)[0];
   const scalp = [0, 0.04, 0.12, 0.25, 0.4, 0.55, 0.7, 0.84, 0.93, 1].map((t, j) => range(96, (u) => {
     const a = u * TAU - PI, y = mix(lineAt(a), 1.869, t);
@@ -214,10 +167,6 @@ function buildHair(b, sway) {
     return headPoint(a, y, lift, false);
   }));
   b.grid("hair", scalp, { w: headW, ref: [0, 1.75, 0], uv: (p, j, i) => [i / 12, j / 9], color: (p, j) => (j === 0 ? 0.78 : j === 1 ? 0.9 : 1) });
-  const lock = (mat, pts, radius, { w = headW, steps = 4, seg = 5, up = [1, 0, 0], into = b, color } = {}) => {
-    const path = spline(pts, steps);
-    into.tube(mat, path, radius, { seg, w, up, color, uv: (p, j, i) => [i / 8 + pts[1][0] * 7, j / path.length] });
-  };
   for (let i = 0; i < 48; i++) { // 헤어라인에서 상투로 쓸어 올린 결
     const a = ((i + 0.5) / 48) * TAU - PI + (rnd() - 0.5) * 0.08, y0 = lineAt(a) + 0.004;
     lock("hair", [headPoint(a, y0, 0.004, false), headPoint(a * 0.93, mix(y0, 1.869, 0.45), 0.012, false),

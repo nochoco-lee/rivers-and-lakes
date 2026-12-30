@@ -159,7 +159,7 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   - 문파 주요 인물 전용 모델: `hero-roster.js` 목록·색·자세·흔들림(키 = NPC id) /
     `hero-npc.js` 로더 / `hero-core.js` 주인공과 공용인 장착·동작·흔들림.
     인물 추가 = `tools/models/hero-<이름>.mjs`(공용 부품 `hero-kit.mjs`) + 명단 한 항목
-    (현재: 무당파 장문인 `hero-wudang.mjs`)
+    (현재: 무당파 `hero-wudang.mjs`, 화산파 `hero-huashan.mjs`)
   - `magyo.js` 마교 서열전·하극상·교내 의뢰·파벌 정치·교주전 (규칙은 코어
     `src/core/magyo.ts` 미러, 설계 `docs/magyo.md`)
   - `crime.js` 범죄(실제 행동만: 기물파손·무단침입·전리품 절도)+
