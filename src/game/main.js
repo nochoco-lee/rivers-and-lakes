@@ -729,14 +729,14 @@ export function startTestEntry(params) {
   if (params.gameMin !== null) S.gameMin = params.gameMin;
   if (params.weather) forceWeather(params.weather, 0.85, 100000);
   if (params.freeze) S.timeScale = 0;
-  if (params.realmScore !== null || params.testLightness !== null) {
+  if (params.realmScore != null || params.testLightness != null) {
     const clamp0 = (v) => Math.max(0, Math.min(100, v));
     const axesOverride = {};
-    if (params.realmScore !== null) {
+    if (params.realmScore != null) {
       const r = clamp0(params.realmScore);
       for (const k of ["martial", "innerQi", "lightness", "medicine", "grit"]) axesOverride[k] = r;
     }
-    if (params.testLightness !== null) axesOverride.lightness = clamp0(params.testLightness);
+    if (params.testLightness != null) axesOverride.lightness = clamp0(params.testLightness);
     M.realmPreview = { axesOverride };
   }
   if (typeof document !== "undefined" && document.body)

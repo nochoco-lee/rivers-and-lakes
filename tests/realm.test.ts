@@ -414,7 +414,7 @@ test("36단계 경지 배선: ui.js·main.js·npc-profiles.js 가 realm.js 를 �
   assert.match(ui, /export function updateRealmPanel\(/);
   assert.match(ui, /updateRealmPanel\(\);/, "updateHud 가 경지 패널을 갱신한다");
   assert.match(main, /window\.__testRealmState = \(\) =>/);
-  assert.match(main, /params\.realmScore !== null \|\| params\.testLightness !== null/);
+  assert.match(main, /params\.realmScore != null \|\| params\.testLightness != null/);
   assert.match(main, /M\.realmPreview = \{ axesOverride \}/);
   // ui.js 가 쓰는 심볼이 실제 import 에 있는지 (ReferenceError 방지)
   const realmImport = ui.match(/import \{([\s\S]*?)\} from "\.\/realm\.js\?v=\d+"/);

@@ -31,7 +31,7 @@
     background:linear-gradient(160deg, rgba(42,34,20,.94), rgba(18,14,9,.94));
     border:1px solid rgba(255,215,94,.45); box-shadow:inset 0 0 22px rgba(255,215,94,.06); }
   #realmTop { display:flex; align-items:baseline; gap:6px; }
-  #realmTitle { font-size:19px; font-weight:800; letter-spacing:1px; color:#ffd75e;
+  #realmTitle { font-size:18px; font-weight:800; letter-spacing:1px; white-space:nowrap; color:#ffd75e;
     text-shadow:0 1px 6px rgba(0,0,0,.55); }
   #realmStep { margin-left:auto; font-size:11px; font-weight:700; color:#cbbd9c;
     border:1px solid rgba(255,233,184,.35); border-radius:999px; padding:1px 7px; white-space:nowrap; }
@@ -71,7 +71,7 @@
   #detailPanel.open { display:block; }
   /* 퀘스트 표시는 이 트래커 한 곳뿐이다. 포기/보따리 버튼은 트래커를
      눌렀을 때만 아래에 열린다 (상시 패널과 토스트 중복 제거, 2026-12-28) */
-  #questTracker { position:fixed; left:8px; top:calc(102px + env(safe-area-inset-top)); z-index:10;
+  #questTracker { position:fixed; left:8px; top:calc(132px + env(safe-area-inset-top)); z-index:10;
     max-width:min(62vw,340px); }
   #questLine { background:rgba(20,16,10,.55); color:#ffd75e; border-radius:8px; padding:4px 9px;
     font-size:11.5px; font-weight:700; line-height:1.4; white-space:pre-line; cursor:pointer;
@@ -195,10 +195,10 @@
   .martialRow.activeArt .invName { color:#ffe9b8; }
   .martialGuide { color:#ffd75e; font-weight:700; line-height:1.5; }
   /* 상세 패널 닫기는 스크롤해도 위에 붙어 항상 보인다 */
-  #detailCloseBtn { position:sticky; top:0; z-index:2; float:right;
+  #detailCloseBtn { position:sticky; top:0; z-index:2; display:block;
     background:rgba(120,40,30,.92); color:#fff; border:1.5px solid rgba(255,180,150,.85);
     border-radius:9px; padding:7px 12px; min-height:38px; font-size:13px; font-weight:800;
-    cursor:pointer; touch-action:manipulation; margin:0 0 6px 8px; }
+    cursor:pointer; touch-action:manipulation; margin:0 0 6px auto; }
   #menuTitle { color:#ffd75e; font-size:19px; font-weight:700; text-align:center; max-width:88vw; line-height:1.5; white-space:pre-line; }
   /* 인물 살펴보기 카드: 여러 줄 정렬 텍스트 (성격·출신·배경·정성 등급·인연). 숫자 능력치 없음 */
   #menuTitle.info { font-size:14.5px; font-weight:600; color:#f5ead2; text-align:left; line-height:1.68;
@@ -301,11 +301,11 @@
      1행 HUD(왼쪽)+칩(오른쪽, 줄바꿈), 2행 나침반, 3행 의뢰줄/의뢰 버튼.
      나침반 정보는 한 줄로 잘라 높이를 고정한다 (겹침 계산 가능하게). */
   @media (max-width:1100px) {
-    #compass { top:calc(94px + env(safe-area-inset-top)); width:min(340px,92vw); }
-    body.climb-active #climbPill { top:calc(94px + env(safe-area-inset-top)); }
-    body.herb-active #herbPill { top:calc(94px + env(safe-area-inset-top)); }
-    #questTracker { top:calc(158px + env(safe-area-inset-top)); max-width:78vw; }
-    #detailPanel { top:calc(98px + env(safe-area-inset-top)); }
+    #compass { top:calc(132px + env(safe-area-inset-top)); width:min(340px,92vw); }
+    body.climb-active #climbPill { top:calc(132px + env(safe-area-inset-top)); }
+    body.herb-active #herbPill { top:calc(132px + env(safe-area-inset-top)); }
+    #questTracker { top:calc(198px + env(safe-area-inset-top)); max-width:78vw; }
+    #detailPanel { top:calc(130px + env(safe-area-inset-top)); max-height:calc(100dvh - 140px - env(safe-area-inset-top)); }
   }
   /* 가로 화면(높이 짧음): 왼쪽 세로 버튼 열이 HUD까지 올라오지 않게
      운기·지도를 조이스틱 오른쪽 아래로 내린다. */
