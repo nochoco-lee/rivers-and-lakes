@@ -198,9 +198,12 @@ test("index.html DOM 계약: 원형 나침반 · 상단 슬림 토스트 · 3줄
   assert.ok(!html.includes("compassHeading") && !html.includes("compassBar") && !html.includes("compassCenter\""),
     "옛 가로 띠 나침반 DOM 폐기");
   assert.match(html, /#compass \{[^}]*width:52px; height:52px; border-radius:50%/, "#compass 원형 ~52px");
+  assert.match(html, /#compass \{ position:fixed; right:8px; top:calc\(84px \+ env\(safe-area-inset-top\)\);/, "#compass 상단 여백(칩 테두리와 12px 간격)");
+  // 가로(높이≤500·폭≥700)에서는 ☰ 아래에 원형 나침반을 상시 표시 (미니게임 중에도 숨기지 않는다)
+  assert.match(html, /@media \(max-height:500px\) and \(min-width:700px\) \{\s*#compass \{ top:calc\(48px \+ env\(safe-area-inset-top\)\); \}\s*body\.climb-active #compass, body\.herb-active #compass, body\.fish-active #compass \{ display:block; \}/, "가로 모드 원형 나침반 상시 표시");
   // 토스트: bottom:32% 중앙 박스 폐기 → 상단 슬림 칩 (2줄 말줄임)
   assert.ok(!html.includes("bottom:32%"), "가운데 토스트 폐기");
-  assert.match(html, /#toast \{ position:fixed; left:50%; top:calc\(134px \+ env\(safe-area-inset-top\)\)/, "#toast 상단 위치");
+  assert.match(html, /#toast \{ position:fixed; left:50%; top:calc\(142px \+ env\(safe-area-inset-top\)\)/, "#toast 상단 위치");
   assert.match(html, /#toast \{[^}]*-webkit-line-clamp:2;/s, "#toast 최대 2줄 말줄임");
   assert.match(html, /#toast \{[^}]*pointer-events:none;/s, "#toast pointer-events none");
   // HUD 3줄: hp·en 바 2줄 + 경지 1줄. clockLine/titleLine 은 ☰ 상세 패널 안으로 이동.
