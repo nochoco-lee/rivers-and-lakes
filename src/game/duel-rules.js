@@ -11,7 +11,7 @@
 //  · 비무 중 타격 대상 필터(duelStrikeTargets)와 방어 초식 밀치기 대상(defensePushTargets)
 //  · NPC 선제 친선 비무 도전: 조건(arenaChallengeEligible)·쿨다운·결정적 확률·보상
 
-import { ARENA_DAY_MIN, arenaDay, sanitizeArenaState } from "./arena-rules.js?v=202612302100";
+import { ARENA_DAY_MIN, arenaDay, sanitizeArenaState } from "./arena-rules.js?v=202612302200";
 
 export const ARENA_PAD = 1.0; // 비무대 가장자리·계단 여유 (m). 이 안이면 같은 무대로 본다.
 

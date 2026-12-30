@@ -13,8 +13,8 @@
 // 여기서 월드 좌표로 옮긴다. 입구는 남쪽(+z).
 import {
   PLUM_CLIMB_POLES, PLUM_CLIMB_BELL, PLUM_CLIMB_FINISH_MARKER, PLUM_CLIMB_SUMMIT_INDEX,
-} from "./plum-climb.js?v=202612302100";
-import { herbSproutSlots } from "./herb-gathering.js?v=202612302100";
+} from "./plum-climb.js?v=202612302200";
+import { herbSproutSlots, HERB_GRAND_SLOT_OFFSETS } from "./herb-gathering.js?v=202612302200";
 
 export const COURTYARD_STEP_UP = 0.42; // collision-core.STEP_UP 미러
 export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"];
@@ -205,6 +205,11 @@ export function courtyardSpec(el) {
 //   화단 전체 외곽은 예전 범위 안에 그대로 들어가므로 다른 소품·NPC와 새로 부딪히지 않는다.
 function buildHerbGardenSpec(spec, addC, addP, addStation, el) {
   spec.herbGame = !!(el && el.herbGame === true); // 소림 파일럿: 약초 솟음·채집 미니게임 옵트인
+  // 2026-12-30 소림 본초원 대형 약초농장(32×24m · 동·서 12밭 · 중앙 석정) 옵트인.
+  // kitVariant:"grand_herb_farm" 인 마당만 이 배치를 쓰고, 다른 9개 거점의 16×14 4밭 약초원은 그대로다.
+  const grand = !!(el && (el.kitVariant === "grand_herb_farm" || el.herbFarm === true));
+  spec.isGrandFarm = grand;
+  if (grand) { buildGrandHerbFarmSpec(spec, addC, addStation); return; }
   // 화단 4밭: 3.2×2.2, 두 줄 두 칸 — 십자 통로 1.4m · 서/북 둘레 1.1m · 남쪽 마당 열림
   for (const [bx, bz] of [[-5.3, -4.8], [-0.7, -4.8], [-5.3, -1.2], [-0.7, -1.2]])
     addC(bx, bz, 3.2, 2.2, 0.36, "bed");
@@ -235,6 +240,63 @@ function buildHerbGardenSpec(spec, addC, addP, addStation, el) {
   spec.beds = spec.colliders.filter((c) => c.kind === "bed").map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d }));
   // 약초가 돋는 자리(밭마다 5칸 = 20칸) — herb-gathering.js 가 단일 원천
   spec.sproutSlots = herbSproutSlots(spec.beds);
+}
+
+// ── Kit 1-G: 대형 약초농장 (32×24m · 동·서 12밭 · 중앙 석정) ────────
+// 서날개 6밭(2열×3행) + 동날개 6밭(2열×3행) — 중앙 석정(石井)과 7.2m 십자 대로,
+// 행 사이 4.8m · 열 사이 1.9m · 둘레 1.2~3.0m 통로. 모든 밭 3.6×2.8m · 솟음 자리 밭당 4칸 = 48칸.
+// 북쪽 가장자리 건조대 4 · 남쪽 가장자리 궤짝 4·절구 2·물동이 2·연단로 · 표지 · 석등 8(네 모서리+석정 네 모퉁이).
+export const GRAND_HERB_FARM = {
+  bed: { w: 3.6, d: 2.8, top: 0.36 },
+  cols: [-11.9, -6.4, 6.4, 11.9],   // 서 2열(−11.9·−6.4) 동 2열(6.4·11.9)
+  rows: [-7.6, 0, 7.6],             // 북·중앙·남 3행
+  well: { w: 2.4, d: 2.4, top: 0.86 },
+  centerAvenueHalf: 3.6,            // 중앙 남북 대로 반폭 (동·서 날개 경계)
+  lanterns: [[-15.5, -11.5], [15.5, -11.5], [-15.5, 11.5], [15.5, 11.5],
+    [2.9, 2.9], [-2.9, 2.9], [2.9, -2.9], [-2.9, -2.9]],
+};
+
+function buildGrandHerbFarmSpec(spec, addC, addStation) {
+  const G = GRAND_HERB_FARM;
+  // 화단 12밭: 서날개 6밭(밭 0~5) → 동날개 6밭(밭 6~11)
+  for (const bx of G.cols) for (const bz of G.rows) addC(bx, bz, G.bed.w, G.bed.d, G.bed.top, "bed");
+  // 중앙 석정(石井 · 우물)
+  addC(0, 0, G.well.w, G.well.d, G.well.top, "well");
+  spec.well = { x: spec.cx, z: spec.cz, r: 1.2, top: spec.by + G.well.top };
+  // 연단로 (남동 가장자리)
+  addC(11.5, 10.4, 1.9, 1.9, 1.65, "furnace");
+  // 약초 건조대 4 (북쪽 가장자리)
+  for (const lx of [-13.0, -10.8, 10.8, 13.0]) addC(lx, -10.35, 0.5, 2.4, 1.75, "rack");
+  // 약초 궤짝 4 (남쪽 가장자리)
+  for (const lx of [-14.5, -13.4, -12.3, 13.5]) addC(lx, 10.55, 0.9, 0.9, 0.85, "crate");
+  // 돌 절구 2
+  for (const lx of [-11.1, -10.0]) addC(lx, 10.6, 0.8, 0.8, 0.72, "mortar");
+  // 물동이 2 (연단로 곁·서쪽 가장자리)
+  for (const lx of [-8.6, 8.6]) addC(lx, 10.6, 1.1, 1.1, 0.62, "basin");
+  // 소림 본초원 현판/표지 (서쪽 입구 곁)
+  addC(-15.35, 5.2, 0.4, 0.35, 2.3, "sign");
+  // 석등 8: 네 모서리 + 석정 네 모퉁이
+  for (const [lx, lz] of G.lanterns) {
+    addC(lx, lz, 0.42, 0.42, 1.75, "lantern");
+    spec.lamps.push({ x: spec.cx + lx, z: spec.cz + lz, y: spec.by + 1.45 });
+  }
+  // 상호작용: 약초밭(석정 남쪽 대로) · 연단로
+  addStation("herb_bed", 0, 3.2, 2.4, "약초밭");
+  addStation("furnace", 11.5, 10.4, 2.4, "연단로");
+  // 이름표는 석정 지붕 위
+  spec.label = { x: spec.cx, y: spec.by + 4.9, z: spec.cz, scale: [3.4, 0.85] };
+  // 화단별 장식 약초 군락 5개씩 (12 × 5 = 60)
+  spec.bedHerbs = [];
+  const decor = [[-1.25, -0.78, "leaf"], [-0.2, -0.9, "flower"], [1.05, -0.75, "leaf"], [-0.95, 0.72, "amber"], [0.85, 0.78, "flower"]];
+  for (let bi = 0; bi < 12; bi++) {
+    decor.forEach(([ox, oz, k], i) => {
+      const kind = i % 3 === 1 ? (bi % 2 ? "flower" : "amber") : k;
+      spec.bedHerbs.push([bi, ox, oz, kind]);
+    });
+  }
+  spec.beds = spec.colliders.filter((c) => c.kind === "bed").map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d }));
+  // 약초가 돋는 자리: 밭마다 4칸 = 48칸, 자리마다 동·서 날개(side) 표기
+  spec.sproutSlots = herbSproutSlots(spec.beds, HERB_GRAND_SLOT_OFFSETS, spec.cx);
 }
 
 // ── Kit 2: 노천 다관 · 바둑 정자 (16×14) ───────────────────────────

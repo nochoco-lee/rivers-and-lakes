@@ -3,18 +3,18 @@
 // 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612302100";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612302100";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612302100";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612302100";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302100";
-import { Part } from "./geom.js?v=202612302100";
-import { curvedRoof } from "./roof.js?v=202612302100";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612302100";
+import { M, S } from "./state.js?v=202612302200";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612302200";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612302200";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612302200";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302200";
+import { Part } from "./geom.js?v=202612302200";
+import { curvedRoof } from "./roof.js?v=202612302200";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612302200";
 import {
   climbTargetIndex, climbPoleVisualState, climbCourseWorld, PLUM_CLIMB_POLES, PLUM_CLIMB_SUMMIT_INDEX, PLUM_CLIMB_BELL,
-} from "./plum-climb.js?v=202612302100";
-import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612302100";
+} from "./plum-climb.js?v=202612302200";
+import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612302200";
 
 const DARK = 0x4a3826;
 
@@ -315,8 +315,47 @@ function addNameLabel(spec) {
 }
 
 // ── Kit 1: 약초원 · 연단 마당 ────────────────────────────────────
+/** 대형 약초농장 중앙 석정(石井): 팔각 돌테두리·수면·나무 우물틀·기와 지붕·도르래·두레박·물안개 */
+function drawGrandWell(spec, style, g) {
+  const c = spec.colliders.find((k) => k.kind === "well");
+  if (!c) return;
+  const lx = c.x - spec.cx, lz = c.z - spec.cz;
+  // 팔각 석정 테두리 + 물속
+  C(1.12, 1.2, 0.58, style.stoneDark, lx, 0.29, lz, 8, "stone");
+  C(1.02, 1.1, 0.14, style.stone, lx, 0.68, lz, 8, "stone");
+  C(0.92, 0.96, 0.06, 0x2e4a54, lx, 0.7, lz, 16);
+  // 물수면 (물결 텍스처)
+  const wm = new THREE.Mesh(new THREE.CircleGeometry(0.86, 24), waterMat(style.water, { opacity: 0.92 }));
+  wm.rotation.x = -Math.PI / 2; wm.position.set(lx, 0.74, lz); wm.receiveShadow = true;
+  tagOccluderMesh(wm, "never"); g.add(wm);
+  // 잔잔한 물빛 (연꽃잎 같은 광점)
+  for (const [ox, oz, rr, col] of [[-0.32, 0.18, 0.13, 0xfff0c0], [0.28, -0.22, 0.1, 0xd9f7ff], [0.05, 0.36, 0.09, 0xfff0c0]]) {
+    const gl = sph(rr, 8, 5, col); gl.material = glowMat(col, 0.55); gl.scale.y = 0.2;
+    gl.position.set(lx + ox, 0.78, lz + oz); g.add(gl);
+  }
+  // 나무 우물틀: 기둥 4 · 두리목 · 작은 기와 지붕 · 도르래·두레박
+  for (const [sx, sz] of [[-0.86, -0.86], [0.86, -0.86], [-0.86, 0.86], [0.86, 0.86]]) {
+    B(0.14, 2.3, 0.14, style.wood, lx + sx, 1.15, lz + sz);
+    B(0.24, 0.16, 0.24, style.stoneDark, lx + sx, 0.08, lz + sz);
+  }
+  for (const sz of [-0.86, 0.86]) B(1.86, 0.12, 0.12, style.woodDark, lx, 2.26, lz + sz);
+  for (const sx of [-0.86, 0.86]) B(0.12, 0.12, 1.86, style.woodDark, lx + sx, 2.26, lz);
+  const roofG = new THREE.Group(); roofG.position.set(lx, 0, lz); g.add(roofG);
+  tiledRoof(2.7, 2.3, 2.34, 3.02, 0.28, style.roof, roofG, { cols: 6, rows: 4, rafters: true, ribGap: 0.44, lift: 0.22 });
+  C(0.09, 0.09, 0.16, style.woodDark, lx, 1.95, lz, 8).rotation.z = Math.PI / 2;
+  C(0.015, 0.015, 0.9, 0x8a7a52, lx + 0.05, 1.5, lz, 5);
+  C(0.16, 0.13, 0.28, style.wood, lx + 0.05, 1.05, lz, 10);
+  // 물안개 (새벽·밤에 은은하게 빛남)
+  for (const [oy, rr, op] of [[1.05, 0.28, 0.1], [1.35, 0.36, 0.06]]) {
+    const mist = sph(rr, 8, 5, 0xdfeff2); mist.material = glowMat(0xdfeff2, op);
+    mist.position.set(lx + 0.05, oy, lz); mist.scale.y = 0.5; g.add(mist);
+  }
+  spec.well = { ...(spec.well || {}), lx, lz };
+}
+
 function drawHerbGarden(spec, style, g) {
   const Lx = (c) => c.x - spec.cx, Lz = (c) => c.z - spec.cz;
+  if (spec.isGrandFarm) drawGrandWell(spec, style, g);
   const beds = spec.colliders.filter((c) => c.kind === "bed");
   for (const c of beds) {
     const lx = Lx(c), lz = Lz(c);
@@ -969,6 +1008,11 @@ function herbFxGeos() {
   geo("disc", () => new THREE.CircleGeometry(0.44, 24));
   geo("burstPetal", () => new THREE.ConeGeometry(0.085, 0.2, 5));
   geo("burstFlash", () => new THREE.SphereGeometry(0.22, 8, 6));
+  // 영초 빛기둥 표식 — 12m 높이로 하늘로 뻗는 광주(겉옥빛·속금빛)·바닥 후광·떠오르는 불티
+  geo("pillarOuter", () => new THREE.CylinderGeometry(0.16, 0.82, 12, 12, 1, true));
+  geo("pillarInner", () => new THREE.CylinderGeometry(0.06, 0.28, 12, 10, 1, true));
+  geo("halo", () => new THREE.RingGeometry(0.55, 1.6, 28));
+  geo("mote", () => new THREE.SphereGeometry(0.085, 6, 4));
   return g;
 }
 
@@ -989,7 +1033,8 @@ function buildHerbSproutSprite(kind, geo) {
     const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); parent.add(o); return o;
   };
   const sp = { group, body, mats, kind, tints: [], ring: null, ringMat: null, discMat: null, ring2: null, ring2Mat: null,
-    aura: null, core: null, coreMat: null, sparks: [] };
+    aura: null, core: null, coreMat: null, sparks: [],
+    pillar: null, pillarOuterMat: null, pillarInnerMat: null, halo: null, haloMat: null, motes: [] };
   const tint = (mat, baseHex) => { sp.tints.push({ mat, base: baseHex, dry: kind === "spirit" ? 0xd9b25a : 0xb08a3a }); return mat; };
   if (kind === "spirit") {
     mesh(geo.stemTall, phong(0x4fbf8a, 0x14503a, 0.6), 0, 0.30, 0, body);
@@ -1019,6 +1064,27 @@ function buildHerbSproutSprite(kind, geo) {
       const sm = basic(0xfff2b8, 0.9);
       const s = mesh(geo.spark, sm, 0, 0.7, 0, body);
       sp.sparks.push({ mesh: s, mat: sm, phase: i / 5, ang: i * 2.4 });
+    }
+    // 하늘로 뻗는 영초 빛기둥 표식 — 반대쪽 끝에서도 한눈에 보인다
+    sp.pillar = new THREE.Group();
+    group.add(sp.pillar);
+    sp.pillarOuterMat = basic(0x86e9ba, 0.32);
+    sp.pillarOuterMat.blending = THREE.AdditiveBlending; sp.pillarOuterMat.side = THREE.DoubleSide;
+    const beamOuter = mesh(geo.pillarOuter, sp.pillarOuterMat, 0, 6.0, 0, sp.pillar);
+    beamOuter.castShadow = false; beamOuter.receiveShadow = false;
+    sp.pillarInnerMat = basic(0xfff1b0, 0.46);
+    sp.pillarInnerMat.blending = THREE.AdditiveBlending; sp.pillarInnerMat.side = THREE.DoubleSide;
+    const beamInner = mesh(geo.pillarInner, sp.pillarInnerMat, 0, 6.0, 0, sp.pillar);
+    beamInner.castShadow = false; beamInner.receiveShadow = false;
+    sp.haloMat = basic(0xffe07a, 0.5);
+    sp.haloMat.blending = THREE.AdditiveBlending; sp.haloMat.side = THREE.DoubleSide;
+    sp.halo = mesh(geo.halo, sp.haloMat, 0, 0.06, 0, group);
+    sp.halo.rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 8; i++) {
+      const mm = basic(0xfff2b0, 0.9);
+      mm.blending = THREE.AdditiveBlending;
+      const mote = mesh(geo.mote, mm, 0, 0.6, 0, sp.pillar);
+      sp.motes.push({ mesh: mote, mat: mm, phase: i / 8, ang: i * 1.7, rad: 0.24 + (i % 3) * 0.16 });
     }
   } else {
     mesh(geo.stem, phong(0x3d8a3a), 0, 0.21, 0, body);
@@ -1056,6 +1122,12 @@ function animateHerbSprout(sp, s, t) {
   sp.group.rotation.x = Math.sin(t * 1.9 + ph) * 0.03 * (1 - wilt);
   sp.group.scale.setScalar(Math.max(0.04, pop * (1 - wilt * 0.22)));
   sp.body.position.y = wilt > 0 ? 0 : Math.sin(t * 2.8 + ph) * 0.03;
+  // 빛기둥은 땅에 꽂은 채 수직·풀높이를 유지한다 (약초 기울기·팝에 흔들리지 않게 상쇄)
+  if (sp.pillar) {
+    const gs = sp.group.scale.x || 1;
+    sp.pillar.rotation.z = -sp.group.rotation.z; sp.pillar.rotation.x = -sp.group.rotation.x;
+    sp.pillar.scale.setScalar(1 / Math.max(0.05, gs));
+  }
   // 색: 시들면 옥빛이 누렇게 마른 빛으로
   const dryK = Math.min(1, wilt * 2.4);
   for (const tnt of sp.tints) {
@@ -1088,6 +1160,26 @@ function animateHerbSprout(sp, s, t) {
       const rad = 0.3 * (0.55 + 0.45 * (1 - k));
       sk.mesh.position.set(Math.cos(sk.ang + t * 0.9) * rad, 0.5 + k * 1.15, Math.sin(sk.ang + t * 0.9) * rad);
       sk.mat.opacity = Math.sin(Math.PI * k) * 0.95 * (1 - dryK * 0.85);
+    }
+  }
+  // 영초 빛기둥: 위엄있게 옥금빛으로 숨쉬고, 시들기 시작하면 호박빛으로 빠르게 맥동한다
+  if (sp.pillarOuterMat) {
+    const amber = wilt > 0;
+    const pulse = 0.5 + 0.5 * Math.sin(t * (amber ? 9 : 2.4) + ph);
+    const grow = Math.max(0.05, Math.min(1, s.age / Math.max(0.01, SP.sproutSec)));
+    sp.pillarOuterMat.color.setHex(amber ? 0xffa63a : 0x7fe4b0);
+    sp.pillarOuterMat.opacity = (0.24 + 0.16 * pulse) * (1 - dryK * 0.25) * grow;
+    sp.pillarInnerMat.color.setHex(amber ? 0xffe0a0 : 0xfff2b8);
+    sp.pillarInnerMat.opacity = (0.38 + 0.22 * pulse) * (1 - dryK * 0.25) * grow;
+    sp.haloMat.color.setHex(amber ? 0xffb040 : 0xffe07a);
+    sp.haloMat.opacity = (0.4 + 0.3 * pulse) * grow;
+    sp.halo.scale.setScalar(1 + 0.16 * pulse);
+    for (const m of sp.motes) {
+      const k = (t * (amber ? 0.4 : 0.24) + m.phase) % 1;
+      const a = m.ang + t * 0.5;
+      m.mesh.position.set(Math.cos(a) * m.rad * (1 - k * 0.5), 0.5 + k * 11.2, Math.sin(a) * m.rad * (1 - k * 0.5));
+      m.mat.color.setHex(amber ? 0xffd08a : 0xfff4c4);
+      m.mat.opacity = Math.sin(Math.PI * k) * 0.95 * grow;
     }
   }
 }
@@ -1395,6 +1487,7 @@ export function buildCourtyard(el) {
       beds: (spec.beds || []).map((b) => ({ ...b })),
       slots: (spec.sproutSlots || []).map((sl) => ({ ...sl })),
       herbGame: !!spec.herbGame,
+      grand: !!spec.isGrandFarm,
     };
     if (spec.herbGame) {
       const root = new THREE.Group();

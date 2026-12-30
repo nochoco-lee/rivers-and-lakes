@@ -22565,19 +22565,20 @@
      "style": "shaolin",
      "herbGame": true,
      "name": "소림 본초원",
-     "x": 42,
-     "z": -57,
-     "w": 16,
-     "d": 14,
+     "x": 46,
+     "z": -59,
+     "w": 32,
+     "d": 24,
      "zone": "outer",
      "paths": [
       {
-       "x": 22.9,
+       "x": 20.9,
        "z": -57.5,
-       "w": 18.2,
+       "w": 14.2,
        "d": 3.0
       }
-     ]
+     ],
+     "kitVariant": "grand_herb_farm"
     },
     {
      "kind": "courtyard",
@@ -27259,8 +27260,8 @@
     {
      "id": "shaolin_herbgarden_monk",
      "name": "본초원 약초승",
-     "x": 44.4,
-     "z": -59.0,
+     "x": 44.8,
+     "z": -55.4,
      "y": 0,
      "role": "commoner",
      "job": "resident",

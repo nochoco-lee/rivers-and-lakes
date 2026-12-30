@@ -257,10 +257,19 @@ for (const hubId of ["shaolin", "hangzhou"]) {
         assert.equal(s.colliders.filter((c: any) => c.kind === "rim").length, 4, "연못 테두리 네 변");
       }
       if (s.kit === "herb_garden") {
-        assert.equal(s.colliders.filter((c: any) => c.kind === "bed").length, 4, "화단 네 밭");
-        assert.equal(s.bedHerbs.length, 20, "약초 군락");
-        assert.ok(s.colliders.some((c: any) => c.kind === "furnace"), "연단로");
-        assert.ok(s.colliders.filter((c: any) => c.kind === "rack").length === 2, "건조대 둘");
+        if (s.isGrandFarm) {
+          // 2026-12-30 소림 본초원 대형 확장(32×24m · 동·서 12밭 · 중앙 석정)
+          assert.equal(s.colliders.filter((c: any) => c.kind === "bed").length, 12, "화단 열두 밭");
+          assert.equal(s.bedHerbs.length, 60, "약초 군락 12×5");
+          assert.ok(s.colliders.some((c: any) => c.kind === "furnace"), "연단로");
+          assert.ok(s.colliders.some((c: any) => c.kind === "well"), "중앙 석정");
+          assert.ok(s.colliders.filter((c: any) => c.kind === "rack").length === 4, "건조대 넷");
+        } else {
+          assert.equal(s.colliders.filter((c: any) => c.kind === "bed").length, 4, "화단 네 밭");
+          assert.equal(s.bedHerbs.length, 20, "약초 군락");
+          assert.ok(s.colliders.some((c: any) => c.kind === "furnace"), "연단로");
+          assert.ok(s.colliders.filter((c: any) => c.kind === "rack").length === 2, "건조대 둘");
+        }
       }
     }
   });

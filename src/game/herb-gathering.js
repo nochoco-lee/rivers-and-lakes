@@ -15,8 +15,13 @@
 //  · 보상은 기존 'herb' 아이템 · 하루 HERB_GATHER_CAP(4) 회차를 자유 뽑기/라운드가 나눠 쓴다 —
 //    상한을 채워도 라운드와 기록(최고 포기 수) 도전은 계속된다.
 //
+// 2026-12-30 소림 본초원 대형 확장 (`kitVariant: "grand_herb_farm"`, 32×24m · 동·서 12밭 · 중앙 석정):
+//  · HERB_GRAND_ROUND: 40초 · 동시 7포기 · 목표 10포기 · 자유 6포기 · 흔한 10~13초 / 영초 9~12초 · 이탈 24m
+//  · 솟음은 동·서 두 날개를 번갈아 골라 32m 농장을 우물 곁으로 가로질러 달리게 만든다
+//  · 영초가 멀리 있으면 HUD 칩에 방향(✨ 동쪽 새벽 영초 / ✨ 서쪽 우후 영지)을 붙인다
+//
 // 상태 모양 (S.herbGame, 런타임 — 세이브 제외):
-//   { seed, rngSeq, seq, active, mode:"free"|"round", elapsed, picked, combo, bestCombo,
+//   { seed, rngSeq, seq, active, mode:"free"|"round", grand, lastWing, elapsed, picked, combo, bestCombo,
 //     spiritPicks, commonPicks, escaped, sprouts:[{id,slot,bed,x,z,kind,age,stage,ripeDur}],
 //     nextSpawnIn, burstLeft, lastBed, condition, lastRainGameMin, bestPicks, rounds,
 //     forceRare, lastPick:{seq,id,kind,combo,x,z,bed,picked}, lastRound }
@@ -45,6 +50,32 @@ export const HERB_ROUND = {
   gardenRadius: 11.2,     // 마당 안(자유 약초가 살아 있는 범위)
 };
 
+// 소림 본초원 대형 약초농장(32×24m · 12밭 · 중앙 석정) 전용 라운드 설정.
+// 4밭 파일럿(HERB_ROUND)은 그대로 두고, isGrandFarm 인 마당만 이 설정을 쓴다.
+export const HERB_GRAND_ROUND = {
+  sec: 40,                // 라운드 길이 40초 (동·서 두 날개를 오가는 마라톤)
+  target: 10,             // 목표 10포기
+  pickRadius: 2.6,        // 상호작용(E) 채집 반지름
+  roundCap: 7,            // 라운드 중 동시에 핀 약초 7포기
+  freeCap: 6,             // 자유 채집 동시 약초 6포기
+  sproutSec: 0.4,
+  wiltSec: 3.5,           // 시드는 마지막 경고 3.5초
+  commonRipe: [6.1, 9.1], // 흔한 약초 전체 10.0~13.0초
+  spiritRipe: [5.1, 8.1], // 영초 전체 9.0~12.0초
+  roundGap: [0.35, 0.95],
+  freeGap: [0.5, 1.2],
+  startBurst: 4,
+  leaveRadius: 24,        // 32×24m 마당의 모서리(중심에서 20m)에서도 절대 라운드가 끊기지 않는다
+  gardenRadius: 20.5,     // 마당 전체(모서리 20.0m 포함)가 자유 채집 범위
+  spreadWings: true,      // 동·서 두 날개를 번갈아 솟게 한다
+  freeBurst: 6,           // 마당에 들어서는 순간 6포기가 한꺼번에 돋는다
+};
+
+/** 마당 종류에 맞는 라운드 설정 (4밭 파일럿 / 12밭 대형 농장). */
+export function herbRoundConfig(grand) {
+  return grand ? HERB_GRAND_ROUND : HERB_ROUND;
+}
+
 export const HERB_CONDITION = {
   dawnStart: 4 * 60,        // 04:00
   dawnEnd: 7 * 60 + 30,     // 07:30
@@ -59,13 +90,23 @@ export const HERB_CONDITION = {
 export const HERB_SLOT_OFFSETS = [
   [-1.1, -0.5], [0.0, -0.6], [1.1, -0.4], [-0.75, 0.55], [0.75, 0.55],
 ];
+// 대형 농장 화단(3.6×2.8) 솟음 자리 4칸 — 사방 가장자리에서 0.6m 이상 안쪽(최근접 바닥 1.32m 이내)
+export const HERB_GRAND_SLOT_OFFSETS = [
+  [-0.9, -0.6], [0.9, -0.6], [-0.9, 0.6], [0.9, 0.6],
+];
 
-/** 화단 목록(spec.beds: 월드 좌표 {x,z,w,d}) → 약초가 돋을 자리(월드 좌표) 5×밭 수. */
-export function herbSproutSlots(beds) {
+/**
+ * 화단 목록(spec.beds: 월드 좌표 {x,z,w,d}) → 약초가 돋을 자리(월드 좌표).
+ * centerX 를 주면 각 자리에 동·서 날개(side: "west"|"east")를 붙인다(대형 농장 분산 솟음용).
+ */
+export function herbSproutSlots(beds, offsets = HERB_SLOT_OFFSETS, centerX = null) {
   const out = [];
   (beds || []).forEach((b, bi) => {
-    HERB_SLOT_OFFSETS.forEach(([ox, oz]) => {
-      out.push({ slot: out.length, bed: bi, x: b.x + ox, z: b.z + oz });
+    offsets.forEach(([ox, oz]) => {
+      const x = b.x + ox, z = b.z + oz;
+      const sl = { slot: out.length, bed: bi, x, z };
+      if (centerX != null) sl.side = x < centerX ? "west" : "east";
+      out.push(sl);
     });
   });
   return out;
@@ -122,7 +163,7 @@ export function createHerbState(opts = {}) {
   return {
     seed: (Number.isFinite(opts.seed) ? Math.floor(opts.seed) : 20261230) >>> 0,
     rngSeq: 0, seq: 0,
-    active: false, mode: "free",
+    active: false, mode: "free", grand: opts.grand === true, lastWing: null,
     elapsed: 0, picked: 0, combo: 0, bestCombo: 0,
     spiritPicks: 0, commonPicks: 0, escaped: 0,
     sprouts: [], nextSpawnIn: 0, burstLeft: 0, lastBed: -1,
@@ -159,18 +200,20 @@ export function herbPickable(stage) {
 /** 남은 라운드 시간(초). */
 export function herbRemainingSec(state) {
   if (!state || !state.active) return 0;
-  return Math.max(0, HERB_ROUND.sec - finiteNum(state.elapsed));
+  return Math.max(0, herbRoundConfig(state.grand).sec - finiteNum(state.elapsed));
 }
 
-/** 라운드 시작 (원본 불변). 첫 틱에 3포기가 한꺼번에 돋고 이어서 4번째가 채워진다. */
+/** 라운드 시작 (원본 불변). 첫 틱에 startBurst 포기가 한꺼번에 돋고 이어서 cap 까지 채워진다. */
 export function startHerbRound(state, ctx = {}) {
   const base = state ? cloneState(state) : createHerbState();
+  const grand = ctx.grand != null ? !!ctx.grand : !!base.grand;
+  const cfg = herbRoundConfig(grand);
   const st = {
     ...base,
-    active: true, mode: "round",
+    active: true, mode: "round", grand, lastWing: null,
     elapsed: 0, picked: 0, combo: 0, bestCombo: 0,
     spiritPicks: 0, commonPicks: 0, escaped: 0,
-    sprouts: [], burstLeft: HERB_ROUND.startBurst, nextSpawnIn: 0, lastBed: -1,
+    sprouts: [], burstLeft: cfg.startBurst, nextSpawnIn: 0, lastBed: -1,
     lastRound: null,
     condition: herbCondition(ctx.gameMin ?? 0, ctx.weatherKind || "clear",
       ctx.lastRainGameMin ?? base.lastRainGameMin ?? null),
@@ -194,9 +237,11 @@ export function cancelHerbRound(state) {
 /** 라운드 결과 요약. */
 export function herbRoundSummary(state, reason = "time") {
   const picks = Math.max(0, Math.floor(finiteNum(state?.picked)));
+  const grand = !!state?.grand;
+  const cfg = herbRoundConfig(grand);
   return {
-    reason,
-    picks, target: HERB_ROUND.target, completed: picks >= HERB_ROUND.target,
+    reason, grand,
+    picks, target: cfg.target, completed: picks >= cfg.target,
     bestCombo: Math.max(0, Math.floor(finiteNum(state?.bestCombo))),
     spiritPicks: Math.max(0, Math.floor(finiteNum(state?.spiritPicks))),
     commonPicks: Math.max(0, Math.floor(finiteNum(state?.commonPicks))),
@@ -216,9 +261,8 @@ export function recordHerbBest(state, picks) {
 // ---------- 보상 ----------
 /**
  * 라운드 보상 계획 (순수).
- * · 기본: 목표(6포기) 달성 2포기 / 1포기 이상 1포기
- * · 영초 보너스: 영초 1~2마리 +1 / 3마리 이상 +2 (최대 4포기)
- * · 은화: 영초 ×2 (최대 4냥)
+ * · 4밭: 목표(6포기) 달성 2포기 / 1포기 이상 1포기 · 영초 1~2 +1 / 3+ +2 (최대 4포기) · 은화 최대 4냥
+ * · 12밭 대형(grand): 목표(10포기) 달성 3포기 · 영초 1~2 +2 / 3+ +3 (최대 6포기) · 은화 최대 6냥
  * · 하루 회차(dailyLeft)와 내공(energyCost)이 있어야 실제로 지급된다.
  */
 export function herbRoundReward(summary, opts = {}) {
@@ -227,10 +271,12 @@ export function herbRoundReward(summary, opts = {}) {
   const dailyLeft = Math.max(0, Math.floor(finiteNum(opts.dailyLeft)));
   const energy = finiteNum(opts.energy);
   const energyCost = finiteNum(opts.energyCost, 6);
-  const base = picks <= 0 ? 0 : picks >= HERB_ROUND.target ? 2 : 1;
-  const spiritBonus = spirit >= 3 ? 2 : spirit >= 1 ? 1 : 0;
+  const grand = summary?.grand === true;
+  const target = finiteNum(summary?.target, HERB_ROUND.target);
+  const base = picks <= 0 ? 0 : picks >= target ? (grand ? 3 : 2) : 1;
+  const spiritBonus = grand ? (spirit >= 3 ? 3 : spirit >= 1 ? 2 : 0) : (spirit >= 3 ? 2 : spirit >= 1 ? 1 : 0);
   const herbs = base + spiritBonus;
-  const gold = Math.min(4, spirit * 2);
+  const gold = Math.min(grand ? 6 : 4, spirit * 2);
   if (picks <= 0) return { rewardable: false, herbs: 0, gold: 0, reason: "empty", base, spiritBonus };
   if (dailyLeft <= 0) return { rewardable: false, herbs, gold, reason: "daily_cap", base, spiritBonus };
   if (energy < energyCost) return { rewardable: false, herbs, gold, reason: "energy", base, spiritBonus };
@@ -246,26 +292,46 @@ export function herbFreePickReward(opts = {}, kind = "common") {
 }
 
 // ---------- 솟음 ----------
-function spawnSprout(st, cond, slots) {
+function pickSproutSlot(st, free, cfg) {
+  if (!cfg.spreadWings) {
+    // 되도록 앞 약초와 다른 밭에서 돋는다 (네 밭을 고루 돌아다니게)
+    const otherBed = free.filter((sl) => sl.bed !== st.lastBed);
+    const pool = otherBed.length ? otherBed : free;
+    return pool[Math.min(pool.length - 1, Math.floor(draw(st) * pool.length))];
+  }
+  // 대형 농장: 동·서 두 날개를 번갈아 고른다 → 우물 곁을 가로질러 달리게 된다
+  const wantWing = st.lastWing === "west" ? "east" : st.lastWing === "east" ? "west" : null;
+  const tiers = [];
+  if (wantWing) {
+    tiers.push(free.filter((sl) => sl.side === wantWing && sl.bed !== st.lastBed));
+    tiers.push(free.filter((sl) => sl.side === wantWing));
+  }
+  tiers.push(free.filter((sl) => sl.bed !== st.lastBed));
+  tiers.push(free);
+  for (const pool of tiers) {
+    if (pool && pool.length) return pool[Math.min(pool.length - 1, Math.floor(draw(st) * pool.length))];
+  }
+  return free[0];
+}
+
+function spawnSprout(st, cond, slots, cfg) {
   if (!slots || !slots.length) return null;
   const used = new Set(st.sprouts.map((s) => s.slot));
   const free = slots.filter((sl) => !used.has(sl.slot));
   if (!free.length) return null;
-  // 되도록 앞 약초와 다른 밭에서 돋는다 (네 밭을 고루 돌아다니게)
-  const otherBed = free.filter((sl) => sl.bed !== st.lastBed);
-  const pool = otherBed.length ? otherBed : free;
-  const at = pool[Math.min(pool.length - 1, Math.floor(draw(st) * pool.length))];
+  const at = pickSproutSlot(st, free, cfg);
   const rare = st.forceRare === true || draw(st) < cond.rareChance;
   const kind = rare ? "spirit" : "common";
-  const ripeRange = kind === "spirit" ? HERB_ROUND.spiritRipe : HERB_ROUND.commonRipe;
+  const ripeRange = kind === "spirit" ? cfg.spiritRipe : cfg.commonRipe;
   const ripeDur = round3(between(st, ripeRange));
   const sprout = {
     id: ++st.seq, slot: at.slot, bed: at.bed, x: at.x, z: at.z, kind,
     age: 0, stage: "sprouting", ripeDur,
-    life: round3(HERB_ROUND.sproutSec + ripeDur + HERB_ROUND.wiltSec),
+    life: round3(cfg.sproutSec + ripeDur + cfg.wiltSec),
   };
   st.sprouts.push(sprout);
   st.lastBed = at.bed;
+  if (at.side) st.lastWing = at.side;
   return sprout;
 }
 
@@ -280,6 +346,9 @@ export function stepHerbGame(state, dt, ctx = {}) {
   const src = state || createHerbState();
   if (d <= 0) return { state: src, events }; // 멈춤(메뉴·탭 전환): 아무것도 변하지 않는다
   const st = cloneState(src);
+  const grand = ctx.grand != null ? !!ctx.grand : !!st.grand;
+  st.grand = grand;
+  const cfg = herbRoundConfig(grand);
   const lastRain = ctx.lastRainGameMin != null ? ctx.lastRainGameMin : st.lastRainGameMin;
   if (ctx.lastRainGameMin != null) st.lastRainGameMin = ctx.lastRainGameMin;
   const cond = herbCondition(ctx.gameMin ?? 0, ctx.weatherKind || "clear", lastRain);
@@ -287,16 +356,17 @@ export function stepHerbGame(state, dt, ctx = {}) {
   const slots = ctx.slots || [];
 
   if (!ctx.inGarden && !st.active) {
-    // 마당을 벗어나면 자유 약초는 잠든다 (다시 들어오면 새로 돋는다)
-    if (st.sprouts.length || st.burstLeft || st.nextSpawnIn || st.combo) {
-      st.sprouts = []; st.burstLeft = 0; st.nextSpawnIn = 0; st.combo = 0;
+    // 마당을 벗어나면 자유 약초는 잠든다 (다시 들어오면 새로 돋는다 — 대형 농장은 들어서는 순간 6포기)
+    const burst = cfg.freeBurst || 0;
+    if (st.sprouts.length || st.burstLeft !== burst || st.nextSpawnIn || st.combo) {
+      st.sprouts = []; st.burstLeft = burst; st.nextSpawnIn = 0; st.combo = 0;
     }
     return { state: st, events };
   }
 
   if (st.active) {
     st.elapsed = finiteNum(st.elapsed) + d;
-    if (st.elapsed >= HERB_ROUND.sec) {
+    if (st.elapsed >= cfg.sec) {
       const summary = herbRoundSummary(st, "time");
       st.lastRound = summary;
       st.active = false; st.mode = "free";
@@ -310,7 +380,7 @@ export function stepHerbGame(state, dt, ctx = {}) {
   const alive = [];
   for (const s of st.sprouts) {
     const age = finiteNum(s.age) + d;
-    const stage = herbStageOf(age, s.ripeDur, HERB_ROUND.sproutSec, HERB_ROUND.wiltSec);
+    const stage = herbStageOf(age, s.ripeDur, cfg.sproutSec, cfg.wiltSec);
     if (stage === "withered") {
       events.push({ type: "wither", id: s.id, slot: s.slot, bed: s.bed, kind: s.kind, x: s.x, z: s.z });
       if (st.combo) events.push({ type: "comboBreak", combo: st.combo });
@@ -324,23 +394,24 @@ export function stepHerbGame(state, dt, ctx = {}) {
   st.sprouts = alive;
 
   // 2) 새 약초 돋기
-  const cap = st.active ? HERB_ROUND.roundCap : HERB_ROUND.freeCap;
+  const cap = st.active ? cfg.roundCap : cfg.freeCap;
+  const gapRange = st.active ? cfg.roundGap : cfg.freeGap;
   if (st.sprouts.length < cap) {
     if (st.burstLeft > 0) {
       while (st.burstLeft > 0 && st.sprouts.length < cap) {
-        const sp = spawnSprout(st, cond, slots);
+        const sp = spawnSprout(st, cond, slots, cfg);
         if (!sp) { st.burstLeft = 0; break; }
         st.burstLeft -= 1;
         events.push({ type: "spawn", id: sp.id, kind: sp.kind, bed: sp.bed, slot: sp.slot, x: sp.x, z: sp.z });
       }
-      st.nextSpawnIn = between(st, st.active ? HERB_ROUND.roundGap : HERB_ROUND.freeGap);
+      st.nextSpawnIn = between(st, gapRange);
     } else {
       st.nextSpawnIn = Math.max(0, finiteNum(st.nextSpawnIn) - d);
       if (st.nextSpawnIn <= 0) {
-        const sp = spawnSprout(st, cond, slots);
+        const sp = spawnSprout(st, cond, slots, cfg);
         if (sp) {
           events.push({ type: "spawn", id: sp.id, kind: sp.kind, bed: sp.bed, slot: sp.slot, x: sp.x, z: sp.z });
-          st.nextSpawnIn = between(st, st.active ? HERB_ROUND.roundGap : HERB_ROUND.freeGap);
+          st.nextSpawnIn = between(st, gapRange);
         } else st.nextSpawnIn = 0.5;
       }
     }
@@ -392,16 +463,43 @@ export function pickHerb(state, px, pz, maxDist = HERB_ROUND.pickRadius) {
 }
 
 // ---------- HUD 모델 ----------
+/**
+ * 살아 있는 영초까지의 칩 문구 (순수). 가까우면 "✨ 새벽 영초", 멀면 "✨ 동쪽 새벽 영초" / "✨ 서쪽 우후 영지".
+ * 영초 자리가 마당 중심(cx)보다 동쪽이면 동쪽, 서쪽이면 서쪽.
+ */
+export function herbSpiritHint(state, px, pz, cx, cz, nearDist = 6) {
+  const live = (state?.sprouts || []).filter((s) => s.kind === "spirit");
+  if (!live.length) return "";
+  let best = null, bd = Infinity;
+  for (const s of live) {
+    const d = Math.hypot(s.x - finiteNum(px), s.z - finiteNum(pz));
+    if (d < bd) { bd = d; best = s; }
+  }
+  const cond = state.condition || herbCondition(0, "clear", null);
+  const nm = cond.spiritName || "영초";
+  if (bd <= nearDist) return `✨ ${nm}`;
+  const dir = best.x >= finiteNum(cx) ? "동쪽" : "서쪽";
+  return `✨ ${dir} ${nm}`;
+}
+
 /** 라운드 중 미니 HUD 필 문구 (순수): { text, chip, remaining, picked, target, combo }. */
-export function herbHudModel(state) {
+export function herbHudModel(state, opts = {}) {
   if (!state || !state.active) return null;
+  const cfg = herbRoundConfig(state.grand);
   const remaining = herbRemainingSec(state);
   const picked = Math.max(0, Math.floor(finiteNum(state.picked)));
   const combo = Math.max(0, Math.floor(finiteNum(state.combo)));
-  const text = `🌿 채집 ${Math.min(picked, 999)}/${HERB_ROUND.target} · ${remaining.toFixed(1)}s · 연속 ×${combo}`;
+  const text = `🌿 채집 ${Math.min(picked, 999)}/${cfg.target} · ${remaining.toFixed(1)}s · 연속 ×${combo}`;
   const cond = state.condition || herbCondition(0, "clear", null);
   const spiritLive = (state.sprouts || []).some((s) => s.kind === "spirit");
-  const chip = cond.spiritKind !== "common" || spiritLive ? `✨ ${cond.spiritName}` : "";
-  return { text, chip, remaining, picked, target: HERB_ROUND.target, combo };
+  const hasPos = opts && [opts.px, opts.pz, opts.cx, opts.cz].every((v) => typeof v === "number" && Number.isFinite(v));
+  let chip;
+  if (hasPos) {
+    const hint = herbSpiritHint(state, opts.px, opts.pz, opts.cx, opts.cz);
+    chip = hint || (cond.spiritKind !== "common" ? `✨ ${cond.spiritName}` : "");
+  } else {
+    chip = cond.spiritKind !== "common" || spiritLive ? `✨ ${cond.spiritName}` : "";
+  }
+  return { text, chip, remaining, picked, target: cfg.target, combo };
 }
 
