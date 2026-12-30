@@ -6,6 +6,10 @@
 // 2026-12-29 [#836]: 고가 도로(y>0.1)의 가장자리 풀 포기는 길 높이 그대로 놓이므로,
 // 길이 테라스 밖으로 삐져나오면 절벽 허공에 뜬다. 고가 길의 풀은 그 높이를 받쳐 주는
 // 테라스(윗면 h+0.14) 위에 드는 것만 남긴다. 낙엽·물웅덩이는 길 위에만 놓으므로 그대로 둔다.
+// 2026-12-30: 돌길이 실제 충돌 지면(평지 0, 테라스 윗면)에 -0.08 로 앉으면서,
+// 돌려주는 y 도 road.y 가 아니라 길이 딛고 선 지면 높이(roadGroundHeight)다.
+// hub-layout scatterGroundDetail 이 여기에 풀 +0.02 / 낙엽 +0.09 / 물웅덩이 +0.08 을 더해 놓는다.
+import { roadGroundHeight } from "./road-grounding.js?v=202612301320";
 const TERRACE_TOP_TOL = 0.35;
 
 export function elevatedCloseTuft(tuft, terraces) {
@@ -20,23 +24,24 @@ export function roadDetailPoints(layout) {
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const tufts = [], leaves = [], puddles = [];
   for (const road of layout.roads || []) {
+    const gy = roadGroundHeight(layout, road); // 길이 딛고 선 지면 높이
     const alongX = road.w >= road.d;
     const len = alongX ? road.w : road.d, wid = alongX ? road.d : road.w;
     const n = Math.min(90, Math.floor(len / 2.2));
     for (let i = 0; i < n; i++) {
       const t = (rnd() - 0.5) * len, side = rnd() < 0.5 ? -1 : 1;
       const edge = side * (wid / 2 + 0.25 + rnd() * 0.9);
-      tufts.push(alongX ? [road.x + t, road.z + edge, road.y || 0]
-        : [road.x + edge, road.z + t, road.y || 0]);
+      tufts.push(alongX ? [road.x + t, road.z + edge, gy]
+        : [road.x + edge, road.z + t, gy]);
       if (rnd() < 0.55) { // 길 위 낙엽
         const lt = (rnd() - 0.5) * len, lo = (rnd() - 0.5) * wid * 0.85;
-        leaves.push(alongX ? [road.x + lt, road.z + lo, road.y || 0]
-          : [road.x + lo, road.z + lt, road.y || 0]);
+        leaves.push(alongX ? [road.x + lt, road.z + lo, gy]
+          : [road.x + lo, road.z + lt, gy]);
       }
       if (rnd() < 0.05) { // 물웅덩이 (드물게)
         const pt = (rnd() - 0.5) * len, po = (rnd() - 0.5) * wid * 0.6;
-        puddles.push(alongX ? [road.x + pt, road.z + po, road.y || 0]
-          : [road.x + po, road.z + pt, road.y || 0]);
+        puddles.push(alongX ? [road.x + pt, road.z + po, gy]
+          : [road.x + po, road.z + pt, gy]);
       }
     }
   }

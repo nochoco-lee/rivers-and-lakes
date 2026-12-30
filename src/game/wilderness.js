@@ -1,32 +1,33 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { clampStanding } from "./rules.js?v=202612301230";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612301230";
-import { M, S, checkTitleChange } from "./state.js?v=202612301230";
-import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612301230";
-import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js?v=202612301230";
-import { mountainPeak } from "./landforms.js?v=202612301230";
-import { mountainPeakFootprint, peakClearOfRoutes } from "./landform-shape.js?v=202612301230";
-import { windMat } from "./wind.js?v=202612301230";
-import { texturedMat } from "./textures.js?v=202612301230";
-import { addCollider, addCircleCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js?v=202612301230";
-import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js?v=202612301230";
-import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612301230";
-import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612301230";
-import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612301230";
-import { toast, updateHud } from "./ui.js?v=202612301230";
-import { addLedger } from "./systems.js?v=202612301230";
-import { showMenu } from "./actions.js?v=202612301230";
-import { spawnLootDrops } from "./loot.js?v=202612301230";
-import { spawnQuestEntities } from "./quests.js?v=202612301230";
-import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612301230";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612301230";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612301230";
-import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612301230";
-import { clearAnimals } from "./wildlife.js?v=202612301230";
-import { clearStaticContactShadows } from "./contact-shadow.js?v=202612301230";
-import { clearBuildingAO } from "./building-ao.js?v=202612301230";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301230";
+import { clampStanding } from "./rules.js?v=202612301320";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612301320";
+import { M, S, checkTitleChange } from "./state.js?v=202612301320";
+import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js?v=202612301320";
+import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js?v=202612301320";
+import { mountainPeak } from "./landforms.js?v=202612301320";
+import { mountainPeakFootprint, peakClearOfRoutes } from "./landform-shape.js?v=202612301320";
+import { windMat } from "./wind.js?v=202612301320";
+import { texturedMat } from "./textures.js?v=202612301320";
+import { addCollider, addCircleCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js?v=202612301320";
+import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js?v=202612301320";
+import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612301320";
+import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612301320";
+import { advanceGameTime, locationById, rollTravelEvent } from "./map.js?v=202612301320";
+import { toast, updateHud } from "./ui.js?v=202612301320";
+import { addLedger } from "./systems.js?v=202612301320";
+import { showMenu } from "./actions.js?v=202612301320";
+import { spawnLootDrops } from "./loot.js?v=202612301320";
+import { spawnQuestEntities } from "./quests.js?v=202612301320";
+import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js?v=202612301320";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612301320";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js?v=202612301320";
+import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js?v=202612301320";
+import { clearAnimals } from "./wildlife.js?v=202612301320";
+import { clearStaticContactShadows } from "./contact-shadow.js?v=202612301320";
+import { clearBuildingAO } from "./building-ao.js?v=202612301320";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301320";
+import { terraceTopAt } from "./road-grounding.js?v=202612301320";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -544,8 +545,9 @@ export function buildHubPreview(loc) {
       texturedMat("ground", layout.ground.color, radius / 3, radius / 3));
     disc.rotation.x = -Math.PI / 2; disc.position.y = -0.04; g.add(disc);
     (layout.roads || []).forEach((road, roadIdx) => {
+      // 미리보기 길도 실제 게임과 같은 지면(테라스 윗면·평지 0) 위에 앉힌다
       const m = previewBox(g, road.w, 0.06, road.d, road.color ?? 0xcbb98a,
-        road.x, (road.y ?? 0) + 0.02 + (roadIdx % 3) * 0.018, road.z, "dirt"); // 교차 윗면 분리
+        road.x, terraceTopAt(layout, road.x, road.z) + 0.02 + (roadIdx % 3) * 0.018, road.z, "dirt"); // 교차 윗면 분리
       if (road.rotationY) m.rotation.y = road.rotationY;
     });
     for (const el of layout.elements) {

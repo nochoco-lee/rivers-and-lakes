@@ -1,19 +1,19 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612301230";
-import { locationById } from "./map.js?v=202612301230";
-import { makeNpc } from "./characters.js?v=202612301230";
-import { groundHeight } from "./physics.js?v=202612301230";
-import { moveNpcToward } from "./pathfinding.js?v=202612301230";
-import { toast } from "./ui.js?v=202612301230";
-import { addLedger } from "./systems.js?v=202612301230";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612301230";
-import { isVillain, zoneKindAt } from "./rules.js?v=202612301230";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612301230";
-import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612301230";
-import { effectiveFactionOf, frontline } from "./frontline.js?v=202612301230";
-import { recoverGraceActive } from "./down-recovery.js?v=202612301230";
+import { S } from "./state.js?v=202612301320";
+import { locationById } from "./map.js?v=202612301320";
+import { makeNpc } from "./characters.js?v=202612301320";
+import { groundHeight } from "./physics.js?v=202612301320";
+import { moveNpcToward } from "./pathfinding.js?v=202612301320";
+import { toast } from "./ui.js?v=202612301320";
+import { addLedger } from "./systems.js?v=202612301320";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612301320";
+import { isVillain, zoneKindAt } from "./rules.js?v=202612301320";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612301320";
+import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612301320";
+import { effectiveFactionOf, frontline } from "./frontline.js?v=202612301320";
+import { recoverGraceActive } from "./down-recovery.js?v=202612301320";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };

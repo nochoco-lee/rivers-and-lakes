@@ -1,27 +1,29 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612301230";
-import { M, S } from "./state.js?v=202612301230";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612301230";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612301230";
-import { mountainPeak } from "./landforms.js?v=202612301230";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612301230";
-import { AssetManager } from "./assets.js?v=202612301230";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612301230";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612301230";
-import { buildInnVillage } from "./hub.js?v=202612301230";
-import { assignSchedules } from "./schedule.js?v=202612301230";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612301230";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612301230";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612301230";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301230";
-import { batchStaticGroups } from "./static-batch.js?v=202612301230";
-import { windMat } from "./wind.js?v=202612301230";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612301230";
-import { roadDetailPoints } from "./ground-detail.js?v=202612301230";
-import { buildArenaStage } from "./arena-kit.js?v=202612301230";
-import { arenaZonesFromLayout } from "./duel-rules.js?v=202612301230";
-import { buildCourtyard } from "./courtyard-kits.js?v=202612301230";
+import { hubLayoutOf } from "./data.js?v=202612301320";
+import { M, S } from "./state.js?v=202612301320";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612301320";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612301320";
+import { mountainPeak } from "./landforms.js?v=202612301320";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612301320";
+import { AssetManager } from "./assets.js?v=202612301320";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612301320";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612301320";
+import { buildInnVillage } from "./hub.js?v=202612301320";
+import { assignSchedules } from "./schedule.js?v=202612301320";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612301320";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612301320";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612301320";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301320";
+import { batchStaticGroups } from "./static-batch.js?v=202612301320";
+import { windMat } from "./wind.js?v=202612301320";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612301320";
+import { roadDetailPoints } from "./ground-detail.js?v=202612301320";
+import { buildArenaStage } from "./arena-kit.js?v=202612301320";
+import { arenaZonesFromLayout } from "./duel-rules.js?v=202612301320";
+import { buildCourtyard } from "./courtyard-kits.js?v=202612301320";
+import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612301320";
+export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612301320";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -32,27 +34,8 @@ export function rotatedColliderDims(w, d, rotationY) {
   const c = Math.abs(Math.cos(rotationY)), s = Math.abs(Math.sin(rotationY));
   return [w * c + d * s, w * s + d * c]; // 회전 AABB 근사
 }
-// 겹치는 길끼리 윗면이 같은 높이면 교차로에서 텍스처가 번갈아 이기며
-// 깜빡인다(z-fighting). 겹침 그래프를 색칠해 길마다 층을 주고, 층마다
-// 1.8cm씩 띄워 윗면을 분리한다 (현재 데이터 최대 3층).
-export const ROAD_LAYER_LIFT = 0.018;
-export function roadSurfaceLayers(roads = []) {
-  const layers = [];
-  roads.forEach((road, i) => {
-    const used = new Set();
-    for (let j = 0; j < i; j++) {
-      const other = roads[j];
-      const overlap = Math.abs(road.x - other.x) < (road.w + other.w) / 2 &&
-        Math.abs(road.z - other.z) < (road.d + other.d) / 2 &&
-        Math.abs((road.y ?? 0) - (other.y ?? 0)) < 0.05;
-      if (overlap) used.add(layers[j]);
-    }
-    let layer = 0;
-    while (used.has(layer)) layer++;
-    layers.push(layer);
-  });
-  return layers;
-}
+// 길 층 분리(겹침 그래프 색칠 + 1.8cm 층간 띄움)와 지면 앉힘 규칙은
+// road-grounding.js(순수 함수)가 맡는다 — tests/road-grounding.test.ts 가 같은 식을 검증한다.
 export function buildLayoutElement(el, loc, layout = null) {
   const baseY = el.baseY || 0;
   switch (el.kind) {
@@ -351,14 +334,14 @@ export function buildLayoutElement(el, loc, layout = null) {
     case "arena": { // 연무장 바닥 — stage 설정이 있으면 높인 돌 연무대 키트(arena-kit.js)로
       if (el.stage) { buildArenaStage(el); break; }
       tagOccluderMesh(box(el.w || 13, 0.1, el.d || 5, 0xcbb98a,
-        el.x, baseY + 0.12, el.z, M.chunkGroup, "dirt"), "never").castShadow = false; // 길 윗면과 분리
+        el.x, arenaFloorCenterY(layout, el), el.z, M.chunkGroup, "dirt"), "never").castShadow = false; // 지면 + 0.062 (겹친 길 최상층 +0.056 위)
       if (el.ring) {
         const ring = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24),
           new THREE.MeshBasicMaterial({ color: 0xd94f3d, transparent: true, opacity: 0.35,
             depthWrite: false, polygonOffset: true,
             polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
         tagOccluderMesh(ring, "never");
-        ring.rotation.x = -Math.PI / 2; ring.position.set(el.x, baseY + 0.2, el.z);
+        ring.rotation.x = -Math.PI / 2; ring.position.set(el.x, arenaRingY(layout, el), el.z);
         M.chunkGroup.add(ring);
       }
       break;
@@ -567,6 +550,7 @@ export function scatterGroundDetail(layout) {
     tagOccluderMesh(inst, "never"); // 풀·낙엽·물웅덩이는 가림 후보가 아니다
     M.chunkGroup.add(inst);
   };
+  // roadDetailPoints 의 y 는 길이 딛고 선 지면 높이다(평지 0, 테라스 윗면).
   addInstanced(tuftGeometry(), tuftMaterial(0x6fa84e), verge, (x, z, i, y) => {
     dummy.position.set(x, y + 0.02, z);
     dummy.rotation.set(0, rnd() * 6.28, 0);
@@ -575,13 +559,13 @@ export function scatterGroundDetail(layout) {
   addInstanced(new THREE.CircleGeometry(0.22, 6),
     new THREE.MeshPhongMaterial({ color: 0xc88a4a, polygonOffset: true,
       polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), leaves, (x, z, i, y) => {
-      dummy.position.set(x, y + 0.17, z); // 길 윗면(최대 +0.14)보다 위
+      dummy.position.set(x, y + 0.09, z); // 길 윗면(지면 최대 +0.056)보다 3.4cm 위
       dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
       const sc = 0.7 + rnd() * 1.1; dummy.scale.set(sc, sc * 0.7, 1);
     });
   addInstanced(scaleWaterUV(new THREE.CircleGeometry(0.85, 14), 1.7, 1.7),
     waterMat(0x9ac4dc), puddles, (x, z, i, y) => {
-    dummy.position.set(x, y + 0.16, z); // 길 윗면보다 위(z-fighting 방지)
+    dummy.position.set(x, y + 0.08, z); // 길 윗면(지면 최대 +0.056)보다 2.4cm 위(z-fighting 방지)
     dummy.rotation.set(-Math.PI / 2, 0, rnd() * 6.28);
     dummy.scale.set(1 + rnd() * 0.9, 0.62 + rnd() * 0.5, 1);
   });
@@ -597,8 +581,11 @@ export function buildHubFromLayout(loc, layout) {
   const roadLayers = roadSurfaceLayers(layout.roads || []);
   (layout.roads || []).forEach((road, roadIdx) => {
     const lift = 0.03 + roadLayers[roadIdx] * ROAD_LAYER_LIFT;
+    // 돌길 높이는 데이터의 road.y 가 아니라 실제 충돌 지면(테라스 윗면·평지 0)에서
+    // -0.08 로 앉힌다 (소림사 파일럿 5.30 = 5.38 - 0.08). 그래야 발끝이 돌판에 파묻히지 않는다.
+    const baseY = roadBaseY(layout, road);
     const m = box(road.w, 0.07, road.d, road.color ?? 0xcbb98a,
-      road.x, (road.y ?? 0) + 0.035 + lift, road.z, M.chunkGroup, "paving");
+      road.x, baseY + 0.035 + lift, road.z, M.chunkGroup, "paving");
     m.userData.roadLayer = roadLayers[roadIdx];
     tagOccluderMesh(m, "never");
     m.castShadow = false;
@@ -609,7 +596,7 @@ export function buildHubFromLayout(loc, layout) {
       const ew = alongX ? road.w : 0.42, ed = alongX ? 0.42 : road.d;
       const ex = alongX ? road.x : road.x + side * (road.w / 2 + 0.18);
       const ez = alongX ? road.z + side * (road.d / 2 + 0.18) : road.z;
-      const edge = box(ew, 0.1, ed, 0x9a8a76, ex, (road.y ?? 0) + 0.08 + lift, ez, M.chunkGroup, "stone");
+      const edge = box(ew, 0.1, ed, 0x9a8a76, ex, baseY + ROAD_CURB_CENTER_ABOVE_BASE + lift, ez, M.chunkGroup, "stone");
       tagOccluderMesh(edge, "never");
       edge.castShadow = false;
     }

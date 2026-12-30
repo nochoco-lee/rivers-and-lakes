@@ -1,6 +1,6 @@
 // hero-face.js — 주인공의 머리: 이목구비를 조각한 두상, 눈, 눈꺼풀, 귀, 목과 얼굴 텍스처.
-import { sample, spline, mix, clamp } from "./geom.js?v=202612301230";
-import { canvasTexture, random } from "./hero-mesh.js?v=202612301230";
+import { sample, spline, mix, clamp } from "./geom.js?v=202612301320";
+import { canvasTexture, random } from "./hero-mesh.js?v=202612301320";
 
 const CHIN = 1.598, CROWN = 1.869, EYE_Y = 1.728, EYE_X = 0.031;
 // [y, 반폭, 앞 깊이, 뒤 깊이]
