@@ -156,7 +156,7 @@ export function loadClipPack(packName = CORE_CLIP_PACK) {
 
 // 기본 팩: 지금은 shared_anims.gltf 한 파일이 곧 'core' 팩이다.
 // (나중에 팩을 나눌 때는 이 한 줄만 바꾸면 된다 — 클립 이름과 API 는 그대로)
-registerClipPack(CORE_CLIP_PACK, new URL("../../assets/models/shared_anims.gltf?v=202612301405", import.meta.url).href);
+registerClipPack(CORE_CLIP_PACK, new URL("../../assets/models/shared_anims.gltf?v=202612301420", import.meta.url).href);
 
 // ============================================================
 //  스키닝 모델 로더
@@ -584,7 +584,7 @@ export async function loadRig(modelUrl, clipsUrl, opts = {}) {
 //    · 성공: 공용 24본 리그(ABBOT_POSE_OFFSETS: raise_arms·baeboshin 보정) + idle/walk/원샷 클립
 //    · 실패: 예전 피벗 모델(hero_abbot.gltf) → 그것도 실패하면 opts.onFail(일반 승려 폴백)
 // ============================================================
-export const ABBOT_SKINNED_URL = new URL("../../assets/models/hero_abbot_skinned.gltf?v=202612301405", import.meta.url).href;
+export const ABBOT_SKINNED_URL = new URL("../../assets/models/hero_abbot_skinned.gltf?v=202612301420", import.meta.url).href;
 const _clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createAbbotAvatar(parent, opts = {}) {

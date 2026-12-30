@@ -516,6 +516,8 @@ test("소림 ONLY 옵트인: 매화장이 있는 10개 거점 중 소림만 등�
   for (const id of ["climbPill", "climbPillText", "climbPillBest", "climbCancelBtn"]) {
     assert.ok(html.includes(`id="${id}"`), `HUD 필 요소 #${id}`);
   }
+  assert.match(html, /body\.climb-active #compass \{ display:none; \}/, "등반 중에는 나침반을 숨겨 HUD 필이 가리지 않는다");
+  assert.match(pilot, /classList\.toggle\("climb-active", on\)/, "등반 활성 시 body.climb-active");
   const kits = readFileSync(new URL("../src/game/courtyard-kits.js", import.meta.url), "utf8");
   assert.match(kits, /export function updatePlumClimbVisuals/, "3D 진행 하이라이트 갱신");
   assert.match(kits, /chimeT/, "완주 금빛 충격 링");

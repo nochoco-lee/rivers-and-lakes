@@ -3,25 +3,25 @@
 // 규칙 수치는 arena-rules.js(순수 함수)에 두고, 여기서는 S/토스트/스킬 효과와 연결한다.
 // 진입점: actions.tryInteract() → tryArenaStationInteract / arenaNpcMenuOptions,
 //         actions.endDuel() → resolveArenaSpar, systems.npcLine() → sparMasterGreeting.
-import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612301405";
-import { toast } from "./ui.js?v=202612301405";
-import { playSfx } from "./audio.js?v=202612301405";
-import { spawnHit } from "./combat-fx.js?v=202612301405";
-import { clampStanding } from "./rules.js?v=202612301405";
-import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612301405";
-import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612301405";
-import { itemDefById } from "./economy.js?v=202612301405";
-import { setArmed } from "./armed.js?v=202612301405";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612301420";
+import { toast } from "./ui.js?v=202612301420";
+import { playSfx } from "./audio.js?v=202612301420";
+import { spawnHit } from "./combat-fx.js?v=202612301420";
+import { clampStanding } from "./rules.js?v=202612301420";
+import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612301420";
+import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612301420";
+import { itemDefById } from "./economy.js?v=202612301420";
+import { setArmed } from "./armed.js?v=202612301420";
 import {
   ARENA_DUMMY_CAP, ARENA_SPAR_REWARD, arenaDay, dummyDayInfo, dummyTrainingPlan, emptyArenaState,
   recordDummyRound, recordSpar, rumorLine, rumorTier, sanitizeArenaState, sparMasterGreeting,
   sparRecord, sparReward, sparScoreText,
-} from "./arena-rules.js?v=202612301405";
-import { activeBlessing } from "./courtyard-rules.js?v=202612301405";
+} from "./arena-rules.js?v=202612301420";
+import { activeBlessing } from "./courtyard-rules.js?v=202612301420";
 import {
   ARENA_CHALLENGE, arenaChallengeEligible, arenaChallengeIntro, arenaChallengeReward, arenaChallengeRoll,
   arenaDuelGate, recordArenaChallenge,
-} from "./duel-rules.js?v=202612301405";
+} from "./duel-rules.js?v=202612301420";
 
 /** 당일 「무운의 기원」 버프의 통찰 보너스 (없으면 0) — courtyard-rules.js. */
 export function arenaFortuneBonus() {

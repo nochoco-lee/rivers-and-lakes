@@ -1,6 +1,6 @@
 // hero-weapons.js — 주인공의 교체 무기(검·도·봉). 손/칼집 자리에 붙였다 떼는 강체 소품.
-import { spline, sample, mix } from "./geom.js?v=202612301405";
-import { SkinBuilder } from "./hero-mesh.js?v=202612301405";
+import { spline, sample, mix } from "./geom.js?v=202612301420";
+import { SkinBuilder } from "./hero-mesh.js?v=202612301420";
 
 const PI = Math.PI, TAU = PI * 2;
 const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
