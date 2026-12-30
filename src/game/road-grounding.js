@@ -6,7 +6,8 @@
 //   돌판 : box(w, 0.07, d, y = roadY + 0.035 + lift), lift = 0.03 + layer * ROAD_LAYER_LIFT
 //          → 윗면 = roadY + 0.10 + layer * ROAD_LAYER_LIFT
 //   돌 띠: box(..., 0.10, ..., y = roadY + 0.08 + lift)
-//          → 윗면 = 지면 + 0.05 + layer*0.018, 밑면 = 지면 - 0.05 (지면에 박혀 뜨지 않음)
+//          → roadY = 지면 - 0.08 이면 중심 = 지면 + 0.03 + layer*0.018,
+//            윗면 = 지면 + 0.08 + layer*0.018, 밑면 = 지면 - 0.02 + layer*0.018 (지면에 2cm 박혀 뜨지 않음)
 //   roadY = 지면 - ROAD_GROUND_SINK(0.08) 이면 layer 0 윗면 = 지면 + 0.020, layer 2 = 지면 + 0.056.
 //
 // 지면은 길 중심이 드는 테라스의 윗면 중 가장 높은 것, 없으면 평지 0 이다.
