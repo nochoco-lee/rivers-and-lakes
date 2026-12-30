@@ -6,7 +6,7 @@
 // 숫자 능력치는 머리 위에 띄우지 않는다(사용자 "보여 주지 말고 겪게 하라").
 // 인물 살펴보기에서는 통일된 36단계 무협 경지(9대 경지 × 4소경지)로만 표현한다 — realm.js.
 //   예: 혜공 무공 96 → 현경 초입 · 청운 경공 86 → 초절정 중기 · 진소이 무공 11 → 범인 후기
-import { realmFromScore } from "./realm.js?v=202612302370";
+import { realmFromScore } from "./realm.js?v=202612302380";
 
 /** 0..100 능력치 → 36단계 경지 등급 { key, name, title, note, realm }. */
 export function qualitativeTier(score) {

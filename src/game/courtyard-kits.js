@@ -3,19 +3,19 @@
 // 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612302370";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612302370";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612302370";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612302370";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302370";
-import { Part } from "./geom.js?v=202612302370";
-import { curvedRoof } from "./roof.js?v=202612302370";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612302370";
+import { M, S } from "./state.js?v=202612302380";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612302380";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612302380";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612302380";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302380";
+import { Part } from "./geom.js?v=202612302380";
+import { curvedRoof } from "./roof.js?v=202612302380";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612302380";
 import {
   climbTargetIndex, climbPoleVisualState, climbCourseWorld, PLUM_CLIMB_POLES, PLUM_CLIMB_SUMMIT_INDEX, PLUM_CLIMB_BELL,
   PLUM_CLIMB_SKY_BELL, PLUM_CLIMB_TIER_BELL_INDEX,
-} from "./plum-climb.js?v=202612302370";
-import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612302370";
+} from "./plum-climb.js?v=202612302380";
+import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612302380";
 
 const DARK = 0x4a3826;
 
@@ -981,7 +981,7 @@ function drawPlumArchery(spec, style, g) {
       bellTop.position.set(0, -bellDrop + 0.26, 0); bellPivot.add(bellTop);
       const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), skyBellMat);
       clapper.position.set(0, -bellDrop - 0.27, 0); bellPivot.add(clapper);
-      const bellHaloMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.30, depthWrite: false });
+      const bellHaloMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.2, depthWrite: false });
       const bellHalo = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 10), bellHaloMat);
       bellHalo.position.set(bLocal.x, PLUM_CLIMB_SKY_BELL.heightAboveDeck, bLocal.z); skyG.add(bellHalo);
       // 금빛 기원 깃발: 발판 서쪽 가장자리에서 떠오르는 성광 기둥
@@ -1020,12 +1020,12 @@ function drawPlumArchery(spec, style, g) {
       // 하늘로 뻗는 성광 빛기둥 (멀리서도 소림 매화장이 보인다) — 속과 겉 두 겹
       const skyBeamMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.26,
         depthWrite: false, side: THREE.DoubleSide });
-      const skyBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 0.24, 22, 16, 1, true), skyBeamMat);
-      skyBeam.position.set(bLocal.x, 11.4, bLocal.z); skyG.add(skyBeam);
+      const skyBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 0.30, 20, 16, 1, true), skyBeamMat);
+      skyBeam.position.set(bLocal.x, 12.5, bLocal.z); skyG.add(skyBeam); // 발판 +2.5m 위에서 시작 (종·주인공을 가리지 않는다)
       const skyBeamCoreMat = new THREE.MeshBasicMaterial({ color: 0xfffbe8, transparent: true, opacity: 0.22,
         depthWrite: false, side: THREE.DoubleSide });
-      const skyBeamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.1, 22, 12, 1, true), skyBeamCoreMat);
-      skyBeamCore.position.set(bLocal.x, 11.4, bLocal.z); skyG.add(skyBeamCore);
+      const skyBeamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.14, 20, 12, 1, true), skyBeamCoreMat);
+      skyBeamCore.position.set(bLocal.x, 12.5, bLocal.z); skyG.add(skyBeamCore);
       // 사방으로 떠오르는 빛알(모트) — 나선 전체를 34m 위로 감아 오른다
       const moteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, depthWrite: false });
       const skyMotes = [];
