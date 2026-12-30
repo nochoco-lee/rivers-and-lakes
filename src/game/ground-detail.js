@@ -9,7 +9,7 @@
 // 2026-12-30: 돌길이 실제 충돌 지면(평지 0, 테라스 윗면)에 -0.08 로 앉으면서,
 // 돌려주는 y 도 road.y 가 아니라 길이 딛고 선 지면 높이(roadGroundHeight)다.
 // hub-layout scatterGroundDetail 이 여기에 풀 +0.02 / 낙엽 +0.09 / 물웅덩이 +0.08 을 더해 놓는다.
-import { roadGroundHeight } from "./road-grounding.js?v=202612302310";
+import { roadGroundHeight } from "./road-grounding.js?v=202612302350";
 const TERRACE_TOP_TOL = 0.35;
 
 export function elevatedCloseTuft(tuft, terraces) {

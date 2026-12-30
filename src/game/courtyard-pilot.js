@@ -1,13 +1,13 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { M, S, effMaxHp } from "./state.js?v=202612302310";
-import { toast } from "./ui.js?v=202612302310";
-import { $ } from "./dom.js?v=202612302310";
-import { playSfx } from "./audio.js?v=202612302310";
-import { spawnHit } from "./combat-fx.js?v=202612302310";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612302310";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612302310";
+import { M, S, effMaxHp } from "./state.js?v=202612302350";
+import { toast } from "./ui.js?v=202612302350";
+import { $ } from "./dom.js?v=202612302350";
+import { playSfx } from "./audio.js?v=202612302350";
+import { spawnHit } from "./combat-fx.js?v=202612302350";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612302350";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612302350";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_GATHER_COST, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
@@ -15,17 +15,18 @@ import {
   courtyardRumorLine, courtyardRumorTier, curioDrawOutcome, curioDrawPlan,
   emptyCourtyardState, goMatchOutcome, goMatchPlan, herbBrewPlan, herbGatherPlan, marketFoodPlan,
   dayCount, recordCourtyardUse, sanitizeCourtyardState, teaRestPlan,
-  activeBlessing, archeryShotOutcome, archeryShotPlan, plumRunOutcome, plumRunPlan, plumRunBest,
+  activeBlessing, archeryShotOutcome, archeryShotPlan, plumRunOutcome, plumRunPlan, plumRunBest, plumSkyBest,
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
   plumClimbFinishPlan, recordPlumClimbFinish,
-} from "./courtyard-rules.js?v=202612302310";
-import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun } from "./plum-climb.js?v=202612302310";
+} from "./courtyard-rules.js?v=202612302350";
+import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun, climbPoleLocked, climbNextLockHint, climbLockedMessage, PLUM_CLIMB_POLES } from "./plum-climb.js?v=202612302350";
+import { currentLightnessProfile } from "./rules.js?v=202612302350";
 import {
   HERB_ROUND, createHerbState, startHerbRound, cancelHerbRound, stepHerbGame, pickHerb,
   herbStageOf, herbRoundSummary, herbRoundReward, herbFreePickReward, herbHudModel, herbRemainingSec,
   herbCondition, recordHerbBest, isHerbGameHub, herbRoundConfig,
-} from "./herb-gathering.js?v=202612302310";
+} from "./herb-gathering.js?v=202612302350";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -375,6 +376,7 @@ export function doPlumRun(st) {
 function fmtClimbClock(ms) {
   return `${(Math.max(0, ms) / 1000).toFixed(2).padStart(5, "0")}s`;
 }
+const PLUM_CLIMB_TOTAL = PLUM_CLIMB_POLES.length; // 24
 
 /** 매화장 등반 코스(소림) 안 바닥 낙하인가 — 이 안에서는 낙하 체력 피해가 없다. */
 export function plumClimbLandingSafe(x, z) {
@@ -400,7 +402,9 @@ export function startPlumClimbAtStation() {
   S.player.meditating = false;
   playSfx("uiClick", 0.7);
   const best = plumRunBest(courtyardState(), course.hubId);
-  toast(`🪵 매화장 등반 시작! 도약(Shift·도약 버튼)으로 1번 기둥부터 차례로 밟고 꼭대기 승종을 울려라${best > 0 ? ` · 최고 ${fmtSec(best)}` : ""}`, 4200);
+  const skyBest = plumSkyBest(courtyardState(), course.hubId);
+  const bestTxt = `${best > 0 ? ` · 범인 최고 ${fmtSec(best)}` : ""}${skyBest > 0 ? ` · 천상 최고 ${fmtSec(skyBest)}` : ""}`;
+  toast(`🪵 매화장 등반 시작! 도약(Shift·도약 버튼)으로 1번 기둥부터 차례로 밟아라 — 8번 범인 승종(4.45m) · 24번 천상 현경 승종(34m)${bestTxt}`, 4600);
   return true;
 }
 
@@ -412,11 +416,12 @@ export function cancelPlumClimb() {
   return true;
 }
 
-/** 실제 등반 완주: 측정된 시간(ms) 그대로 최고 기록 · 하루 상한 안에서는 기존 통찰 보상. */
-function finishPlumClimb(ms, course) {
+/** 실제 등반 완주: 측정된 시간(ms) 그대로 최고 기록 · 하루 상한 안에서는 기존 통찰 보상.
+ * tier 0 = 8번 기둥 범인 승종(동종 · 범인 기록) / tier 8 = 24번 기둥 천상 현경 승종(성광 종 · 천상 기록). */
+function finishPlumClimb(ms, course, tier = 0) {
   const p = S.player, hubId = course.hubId;
   const state = courtyardState();
-  const out = plumClimbFinishPlan(state, hubId, S.gameMin, p.energy, ms);
+  const out = plumClimbFinishPlan(state, hubId, S.gameMin, p.energy, ms, { tier });
   const bonus = fortuneBonus(state, S.gameMin);
   let insight = 0, artName = "";
   if (out.reward) {
@@ -434,9 +439,13 @@ function finishPlumClimb(ms, course) {
   }
   playSfx("sectBell", 0.9);
   playSfx("rankUp", 0.5);
-  if (M.plumClimbFx) M.plumClimbFx.chimeT = 1; // 금빛 충격 링
-  spawnHit({ x: course.bell.x, y: course.bell.y, z: course.bell.z }, 0xffd75e);
-  spawnHit({ x: course.bell.x, y: course.bell.y + 0.25, z: course.bell.z }, 0xfff3b0);
+  const sky = tier >= 8;
+  const bell = sky ? course.bell : course.tierBell;
+  if (M.plumClimbFx) {
+    if (sky) M.plumClimbFx.chimeT = 1; else M.plumClimbFx.tierChimeT = 1; // 승종별 금빛 충격 링
+  }
+  spawnHit({ x: bell.x, y: bell.y, z: bell.z }, sky ? 0xfff3c4 : 0xffd75e);
+  spawnHit({ x: bell.x, y: bell.y + 0.25, z: bell.z }, 0xfff3b0);
   const timeLabel = `${out.newBest ? "🏆 신기록! " : ""}${fmtSec(out.ms)} (최고 ${fmtSec(out.best)})`;
   let tail;
   if (out.reward) {
@@ -449,27 +458,37 @@ function finishPlumClimb(ms, course) {
     tail = "내공이 모자라 통찰 보상은 없다 — 기록은 저장!";
   }
   // 검수 모드(?test=1)에서는 캡처 사이에 토스트가 사라지지 않게 길게 유지한다.
-  toast(`🪵 매화장 등반 완주 — ${timeLabel} · ${tail}`, S.testMode ? 900000 : 5600);
+  const head = sky
+    ? `🪵 매화장 천상 현경 승종 — ${timeLabel} · 24기둥 하늘 나선 정복!`
+    : `🪵 매화장 범인 승종 — ${timeLabel} · 8기둥 완주!`;
+  toast(`${head} · ${tail}`, S.testMode ? 900000 : 5600);
   return out;
 }
 
 function handleClimbEvent(ev, course) {
+  const N = course.poles.length;
   if (ev.type === "started") {
     playSfx("leap", 0.5);
-    toast("🪵 매화장 등반 시작! 기둥을 차례로 밟아 정상 승종을 울려라", 2200);
+    toast("🪵 매화장 등반 시작! 기둥을 차례로 밟아 8번 범인 승종을 울려라", 2200);
   } else if (ev.type === "progress") {
     const pole = course.poles[ev.index];
     if (pole) spawnHit({ x: pole.x, y: pole.h + 0.35, z: pole.z },
-      ev.index === course.poles.length - 1 ? 0xffd75e : 0xf3a6c0);
-    if (ev.index === course.poles.length - 1) toast("🔔 정상 발판! 승종(銅鐘)을 터치하라", 2200);
+      ev.index === N - 1 ? 0xfff3c4 : (pole.sky ? 0xa8d8ff : 0xf3a6c0));
+    if (ev.index === course.tierBellIndex) toast("🔔 8번 발판! 범인 승종(동종)을 터치하라 — 더 오르려면 하늘 기둥으로", 2400);
+    if (ev.index === N - 1) toast("🔔 천상 24번 발판! 성광 승종을 터치하라", 2400);
+  } else if (ev.type === "tierBell") {
+    if (M.plumClimbFx) M.plumClimbFx.tierChimeT = 1;
+    spawnHit({ x: course.tierBell.x, y: course.tierBell.y, z: course.tierBell.z }, 0xffd75e);
+    playSfx("sectBell", 0.7);
+    toast("🔔 범인 승종(동종)을 울렸다 — 하늘 나선이 열린다! 계속 오르자", 2600);
   } else if (ev.type === "fell") {
     toast("앗! 바닥에 내려왔어요 — 시발점이나 1번 기둥부터 다시!", 2400);
   } else if (ev.type === "finished") {
-    finishPlumClimb(ev.ms, course);
+    finishPlumClimb(ev.ms, course, ev.tier || 0);
   }
 }
 
-/** sim.step(dt)가 매 틱 호출: 착지 판정·타이머·낙하 초기화·승종 완주를 진행한다. */
+/** sim.step(dt)가 매 틱 호출: 착지 판정·타이머·낙하 초기화·두 승종 완주를 진행한다. */
 export function updatePlumClimb(dt) {
   const p = S.player;
   const course = M.plumClimbCourse;
@@ -477,18 +496,36 @@ export function updatePlumClimb(dt) {
     if (S.plumClimb && S.plumClimb.active) S.plumClimb = idleClimbState();
     return;
   }
+  const tier = currentLightnessProfile().majorIndex;
   const run = S.plumClimb || idleClimbState();
   const inZone = Math.hypot(p.pos.x - course.cx, p.pos.z - course.cz) <= course.safeRadius;
   const res = stepClimbRun(run, {
     dtMs: dt * 1000,
     grounded: p.vy === 0 && !p.downed,
     downed: !!p.downed,
-    x: p.pos.x, y: p.pos.y, z: p.pos.z,
+    x: p.pos.x, y: p.pos.y, z: p.pos.z, tier,
     onFloor: p.vy === 0 && p.pos.y <= course.baseY + 0.15,
-    inZone, poles: course.poles, bell: course.bell,
+    inZone, poles: course.poles, bell: course.bell, tierBell: course.tierBell,
   });
   S.plumClimb = res.run;
   for (const ev of res.events) handleClimbEvent(ev, course);
+  // 잠긴 하늘 기둥에 닿을 만큼 뛰어올랐다가 떨어지는 중 → 부드럽게 경지를 안내한다 (2.5초 쿨다운)
+  if (!p.downed && p.vy < 0 && inZone) {
+    if (S.plumClimbGateT > 0) S.plumClimbGateT -= dt;
+    if (!(S.plumClimbGateT > 0)) {
+      for (let i = 0; i < course.poles.length; i++) {
+        const pole = course.poles[i];
+        if (!climbPoleLocked(pole, tier)) continue;
+        if (Math.abs(p.pos.x - pole.x) <= pole.r + 0.55 && Math.abs(p.pos.z - pole.z) <= pole.r + 0.55 &&
+            p.pos.y <= pole.h && p.pos.y >= pole.h - 1.9) {
+          S.plumClimbGateT = 2.5;
+          toast(climbLockedMessage(tier, course.poles, i - 1), S.testMode ? 900000 : 2800);
+          spawnHit({ x: pole.x, y: pole.h - 0.2, z: pole.z }, 0x9fd8ff);
+          break;
+        }
+      }
+    }
+  }
 }
 
 /** 검수·캡처 보조 (test 진입 전용, ?test=1&climb=N&climbMs=...): N번 기둥 위에서 진행 중 런으로 시작. */
@@ -498,8 +535,10 @@ export function debugStartPlumClimb(index, ms = 0) {
   const N = course.poles.length;
   const i = Math.max(0, Math.min(N - 1, Math.floor(Number(index) || 0)));
   const pole = course.poles[i];
-  S.plumClimb = { active: true, elapsedMs: Math.max(0, Math.round(Number(ms) || 0)), current: i, reached: i, via: "debug" };
-  const target = i === N - 1 ? { x: course.bell.x, y: pole.h, z: course.bell.z } : { x: pole.x, y: pole.h, z: pole.z };
+  S.plumClimb = { active: true, elapsedMs: Math.max(0, Math.round(Number(ms) || 0)), current: i, reached: i, via: "debug",
+    tierBellRung: i >= course.tierBellIndex };
+  // 정상(24번)도 승종 바로 정면이 아니라 발판 한가운데에 세운다 — 승종은 한 걸음 다가가야 울린다.
+  const target = { x: pole.x, y: pole.h, z: pole.z };
   S.player.pos.set(target.x, target.y, target.z);
   S.player.vy = 0;
   return { index: i, x: target.x, y: target.y, z: target.z };
@@ -530,10 +569,14 @@ export function updatePlumClimbHud() {
   const N = course.poles.length;
   const k = Math.max(0, Math.min(N, run.reached + 1));
   const best = plumRunBest(courtyardState(), course.hubId);
-  const txt = `🪵 매화장 ${k}/${N} · ${fmtClimbClock(run.elapsedMs)}`;
+  const tier = currentLightnessProfile().majorIndex;
+  let txt = `🪵 매화장 등반 ${k}/${N} · ${fmtClimbClock(run.elapsedMs)}`;
+  if (run.tierBellRung) txt += " · 범인 완주!";
+  const lockHint = climbNextLockHint(tier, course.poles, run.reached);
+  if (lockHint) txt += ` · 다음: ${lockHint}`;
   const elTxt = $("climbPillText");
   if (elTxt && elTxt.textContent !== txt) elTxt.textContent = txt;
-  const bestTxt = `최고 ${best > 0 ? fmtClimbClock(best) : "--.--s"}`;
+  const bestTxt = `범인 ${best > 0 ? fmtClimbClock(best) : "--.--s"}`;
   const elBest = $("climbPillBest");
   if (elBest && elBest.textContent !== bestTxt) elBest.textContent = bestTxt;
   if (pill.style.display !== "flex") pill.style.display = "flex";
@@ -994,14 +1037,14 @@ function stationMenu(showMenu, st) {
     if (st.climb === true || isPlumClimbHub(hubId)) {
       // 소림: 실제 경공 등반 코스 — 타이머·착지·낙하 초기화·정상 승종
       const running = !!(S.plumClimb && S.plumClimb.active);
-      const N = 8;
+      const N = PLUM_CLIMB_TOTAL;
       const opts = [
         { label: running
             ? `🪵 매화장 등반 진행 중 — ${Math.min(N, Math.max(0, S.plumClimb.reached + 1))}/${N} 기둥 · ${fmtClimbClock(S.plumClimb.elapsedMs)} (1번 기둥부터 차례로)`
-            : `🪵 매화장 등반 도전 — 8개 기둥을 도약해 정상 승종을 울려라 (최고 ${best > 0 ? fmtSec(best) : "--.--s"} · 언제든 재도전)`,
+            : `🪵 매화장 등반 도전 — 8번 범인 승종(4.45m) · 24번 천상 현경 승종(34m)을 울려라 (범인 최고 ${best > 0 ? fmtSec(best) : "--.--s"} · 언제든 재도전)`,
           fn: () => startPlumClimbAtStation() },
         { label: "💬 매화장에 대해", fn: () => toast(
-            "매화장 기둥 여덟 개가 0.50→1.00→1.55→2.15→2.75→3.35→3.90→4.45m로 감아 오르는 실제 경공 등반 코스다. 기둥은 도약(Shift·도약 버튼)으로만 오르고, 1번 기둥에 바로 내려앉아도 자유 등반이 시작된다. 바닥에 떨어지면 체력 피해 없이 즉시 다시 도전(타이머 초기화), 정상 승종을 터치하면 완주 기록이 남는다. 완주 4회까지 통찰 보상, 그 뒤에도 최고 기록은 계속 갱신!", 5600) },
+            "매화장 24기둥이 하늘로 감아 오르는 실제 경공 등반 코스다. 1~8번(나무 기둥, 0.50→4.45m)은 누구나 도약(Shift·도약 버튼)으로 오르고 8번 동종을 울리면 범인 승종 완주. 9~24번은 경지 색의 하늘 기둥(쪽빛 입문 → 성광 현경, 34m) — 각 쌍은 그 대경지 경공이 있어야 밟을 수 있다. 바닥에 떨어지면 체력 피해 없이 즉시 다시 도전, 승종을 터치하면 완주 기록. 완주 4회까지 통찰 보상!", 5800) },
       ];
       showMenu(`🪵 ${stName} — ${st.courtyardName || "매화장"}`, opts);
       return true;
@@ -1162,8 +1205,8 @@ export function courtyardNpcMenuOptions(n, showMenu) {
       const running = !!(S.plumClimb && S.plumClimb.active);
       opts.push({
         label: running
-          ? `🪵 매화장 등반 진행 중 — ${Math.min(8, Math.max(0, S.plumClimb.reached + 1))}/8 기둥 · ${fmtClimbClock(S.plumClimb.elapsedMs)}`
-          : `🪵 매화장 등반 도전 — 도약으로 8개 기둥을 밟고 정상 승종을 울려라 (최고 ${best > 0 ? fmtSec(best) : "--.--s"})`,
+          ? `🪵 매화장 등반 진행 중 — ${Math.min(PLUM_CLIMB_TOTAL, Math.max(0, S.plumClimb.reached + 1))}/${PLUM_CLIMB_TOTAL} 기둥 · ${fmtClimbClock(S.plumClimb.elapsedMs)}`
+          : `🪵 매화장 등반 도전 — 도약으로 24기둥 하늘 나선을 올라 두 승종을 울려라 (범인 최고 ${best > 0 ? fmtSec(best) : "--.--s"})`,
         fn: () => startPlumClimbAtStation(),
       });
     } else {

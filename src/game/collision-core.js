@@ -58,9 +58,10 @@ export function waterAtFrom(waterZones, x, z) {
   }
   return null;
 }
-export function groundHeightFrom(platforms, ramps, x, z, feetY) {
+export function groundHeightFrom(platforms, ramps, x, z, feetY, skip) {
   let g = 0;
   for (const p of platforms) {
+    if (skip && skip(p)) continue; // 경지 잠금 발판(소림 매화장 하늘 기둥) 등 — 이번 판정에서 건너뛴다
     if (!platformContains(p, x, z) || p.top > feetY + GROUND_STEP_MAX) continue;
     // 열린 건물 지붕 플랫폼은 실내(벽 윗면보다 아래)에서 천장으로 밟히면 안 된다.
     const rr = p.roofRect;
@@ -174,6 +175,7 @@ export function isUnderRamp(ramps, x, z, feetY) {
 export function spawnSurfaceHeightFrom(platforms, colliders, ramps, x, z) {
   let g = 0;
   for (const p of platforms) {
+    if (p.minMajor > 0) continue; // 매화장 하늘 기둥 발판(경지 잠금)은 지면(스폰·회복 높이)이 아니다
     if (!platformContains(p, x, z)) continue;
     const area = p.rot ? p.rot.halfW * p.rot.halfL * 4
       : (p.maxX - p.minX) * (p.maxZ - p.minZ);

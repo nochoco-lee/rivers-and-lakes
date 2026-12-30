@@ -109,7 +109,7 @@ export function sanitizeCourtyardState(raw) {
       const count = Math.min(CAPS[key], Math.floor(finite0(rec.count)));
       const item = { day, count };
       if (key === "go") item.total = Math.floor(finite0(rec.total));
-      if (key === "plum") item.best = Math.floor(finite0(rec.best));
+      if (key === "plum") { item.best = Math.floor(finite0(rec.best)); const sb = Math.floor(finite0(rec.skyBest)); if (sb > 0) item.skyBest = sb; }
       if (key === "archery") { item.best = Math.floor(finite0(rec.best)); item.dayBest = Math.floor(finite0(rec.dayBest)); }
       if (key === "stele") { item.total = Math.floor(finite0(rec.total)); item.clues = Math.floor(finite0(rec.clues)); }
       out[key][hubId] = item;
@@ -145,7 +145,7 @@ export function recordCourtyardUse(state, key, hubId, gameMin) {
   const count = prev && prev.day === day ? Math.min(CAPS[key] - 1, prev.count) + 1 : 1;
   const rec = { day, count };
   if (key === "go") rec.total = (prev ? Math.floor(finite0(prev.total)) : 0) + 1;
-  if (key === "plum") rec.best = prev ? Math.floor(finite0(prev.best)) : 0;
+  if (key === "plum") { rec.best = prev ? Math.floor(finite0(prev.best)) : 0; const sb = prev ? Math.floor(finite0(prev.skyBest)) : 0; if (sb > 0) rec.skyBest = sb; }
   if (key === "archery") {
     rec.best = prev ? Math.floor(finite0(prev.best)) : 0;
     rec.dayBest = prev && prev.day === day ? Math.floor(finite0(prev.dayBest)) : 0;
@@ -275,6 +275,10 @@ export function marketFoodPlan(state, hubId, gameMin, gold, kind = "bun") {
 export function plumRunBest(state, hubId) {
   return Math.floor(finite0(state?.plum?.[hubId]?.best));
 }
+/** 소림 하늘 나선(24기둥 · 천상 현경 승종) 최고 기록(ms). 0 이면 아직 없다. */
+export function plumSkyBest(state, hubId) {
+  return Math.floor(finite0(state?.plum?.[hubId]?.skyBest));
+}
 
 export function plumRunPlan(state, hubId, gameMin, energy) {
   const info = dayCount(state, "plum", hubId, gameMin);
@@ -304,14 +308,15 @@ export function plumRunOutcome(state, hubId, gameMin) {
   return { ms, sec: ms / 1000, newBest, best: newBest ? ms : prevBest, xp, round: info.count + 1, lineIndex };
 }
 
-/** 완주 1회 기록 + 최고 기록 갱신 (원본 불변). */
+/** 완주 1회 기록 + 최고 기록 갱신 (원본 불변). out.sky = true 면 천상(24기둥) 기록(skyBest)을 갱신한다. */
 export function recordPlumRun(state, hubId, gameMin, out) {
   const base = recordCourtyardUse(state, "plum", hubId, gameMin);
   const rec = base.plum[hubId];
   if (rec) {
-    const prev = Math.floor(finite0(rec.best));
+    const field = out?.sky ? "skyBest" : "best";
+    const prev = Math.floor(finite0(rec[field]));
     const ms = Math.floor(finite0(out?.ms));
-    rec.best = prev <= 0 || (ms > 0 && ms < prev) ? ms : prev;
+    rec[field] = prev <= 0 || (ms > 0 && ms < prev) ? ms : prev;
   }
   return base;
 }
@@ -326,10 +331,11 @@ export function recordPlumRun(state, hubId, gameMin, out) {
  * · reward: 오늘 완주 횟수(<4)이고 내공이 충분할 때만 통찰 보상(내공 10·10분 지불).
  *   상한을 채웠거나 내공이 모자라면 보상 없이 기록만 남긴다(계속 도전 가능).
  */
-export function plumClimbFinishPlan(state, hubId, gameMin, energy, ms) {
+export function plumClimbFinishPlan(state, hubId, gameMin, energy, ms, opts = {}) {
+  const sky = Number(opts?.tier) >= 8; // 24번 기둥 천상 현경 승종이면 천상 기록(skyBest)
   const safeMs = Math.max(1, Math.round(finite0(ms)));
   const info = dayCount(state, "plum", hubId, gameMin);
-  const prevBest = plumRunBest(state, hubId);
+  const prevBest = sky ? plumSkyBest(state, hubId) : plumRunBest(state, hubId);
   const newBest = prevBest <= 0 || safeMs < prevBest;
   const best = newBest ? safeMs : prevBest;
   const xpBase = info.count < PLUM_RUN_XP.fullRounds ? PLUM_RUN_XP.full : PLUM_RUN_XP.late;
@@ -337,30 +343,36 @@ export function plumClimbFinishPlan(state, hubId, gameMin, energy, ms) {
   const hasEnergy = finite0(energy) >= PLUM_RUN_COST.energy;
   const reward = dailyLeft && hasEnergy;
   return {
-    ms: safeMs, sec: safeMs / 1000, newBest, best, prevBest,
+    ms: safeMs, sec: safeMs / 1000, newBest, best, prevBest, sky,
     count: info.count, cap: info.cap, xp: reward ? xpBase : 0,
     cost: reward ? { ...PLUM_RUN_COST } : null, reward,
     reason: reward ? "" : (dailyLeft ? "energy" : "daily_cap"),
   };
 }
 
-/** 최고 기록만 갱신(횟수·날짜는 오늘 기준으로 정리). 원본 불변. */
-export function recordPlumBest(state, hubId, ms, gameMin) {
+/** 최고 기록만 갱신(횟수·날짜는 오늘 기준으로 정리). 원본 불변. sky=true 면 skyBest. */
+export function recordPlumBest(state, hubId, ms, gameMin, sky = false) {
   const base = sanitizeCourtyardState(state);
   const day = courtyardDay(gameMin);
   const prev = base.plum[hubId];
-  const prevBest = prev ? Math.floor(finite0(prev.best)) : 0;
+  const field = sky ? "skyBest" : "best";
+  const prevBest = prev ? Math.floor(finite0(prev[field])) : 0;
   const msv = Math.floor(finite0(ms));
   if (!(msv > 0)) return base;
   const count = prev && prev.day === day ? prev.count : 0;
-  base.plum[hubId] = { day, count, best: prevBest <= 0 || msv < prevBest ? msv : prevBest };
+  const rec = { day, count, best: prev ? Math.floor(finite0(prev.best)) : 0 };
+  const prevSky = prev ? Math.floor(finite0(prev.skyBest)) : 0;
+  if (prevSky > 0) rec.skyBest = prevSky;
+  rec[field] = prevBest <= 0 || msv < prevBest ? msv : prevBest;
+  base.plum[hubId] = rec;
   return base;
 }
 
 /** 실제 등반 완주 기록 반영 (원본 불변): 보상 있으면 완주 1회+최고, 없으면 최고만. */
 export function recordPlumClimbFinish(state, hubId, gameMin, out) {
-  if (out?.reward) return recordPlumRun(state, hubId, gameMin, { ms: out?.ms });
-  return recordPlumBest(state, hubId, out?.ms, gameMin);
+  const sky = !!out?.sky || Number(out?.tier) >= 8;
+  if (out?.reward) return recordPlumRun(state, hubId, gameMin, { ms: out?.ms, sky });
+  return recordPlumBest(state, hubId, out?.ms, gameMin, sky);
 }
 
 // ---------- Kit 4-B: 궁도 사격 ----------

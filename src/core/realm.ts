@@ -337,6 +337,30 @@ export const MOVE_SPEED_SCALE_MAX = 1.75; // 현경 완숙(점수 100)에서 수
 export const JUMP_RISE_START_T = 0.8;
 export const MAX_AXIS_T = (TOTAL_RANKS - 1) / SUB_REALM_COUNT; // 8.75
 
+// 2026-12-30 Stage 2(소림 24기둥 하늘 나선 매화장): 대경지 문턱마다 도약 배율이 한 칸씩 '탁' 오른다.
+//   · t = 대경지 좌표(범인 0~1, 입문 1~2, …, 현경 8~8.75). 대경지 안에서는 완만히, 문턱(정수 t)에서 크게 상승.
+//   · 범인(t≤0.8 = 점수 ≤12)은 정확히 1.000 — 1일차 이동·기존 1~8번 기둥 체감은 그대로.
+//   · 입문 문턱(점수 15)에서 배율 1.345(정점 4.54m): 범인 최대(대시 도약 정점 3.78m + 착지 여유 0.55m = 4.33m)로는
+//     소림 매화장 8→9번 기둥(Δh 4.50m)에 물리적으로 닿지 못하고, 입문 초입이면 여유 있게 닿는다.
+//   · 현경 완숙(점수 100)은 정확히 2.55(정점 16.30m) 그대로.
+export const JUMP_REALM_ENTRY_SCALE: ReadonlyArray<number> = [1.0, 1.345, 1.47, 1.60, 1.74, 1.88, 2.03, 2.18, 2.34];
+export const JUMP_REALM_PEAK_SCALE: ReadonlyArray<number> = [1.015, 1.40, 1.52, 1.66, 1.80, 1.95, 2.10, 2.25, 2.55];
+/** 대경지 좌표 t(0..8.75) → 도약 초속 배율(반올림 전). */
+export function jumpVelScaleAt(t: number): number {
+  const t0 = Math.max(0, Math.min(MAX_AXIS_T, Number(t) || 0));
+  if (t0 <= JUMP_RISE_START_T) return 1;
+  if (t0 >= MAX_AXIS_T) return JUMP_VEL_SCALE_MAX;
+  const m = Math.min(MAJOR_REALM_COUNT - 1, Math.floor(t0 + 1e-9));
+  if (m === 0) {
+    const u = (t0 - JUMP_RISE_START_T) / (1 - JUMP_RISE_START_T);
+    return 1 + (JUMP_REALM_PEAK_SCALE[0] - 1) * u;
+  }
+  const span = m === MAJOR_REALM_COUNT - 1 ? (MAX_AXIS_T - m) : 1;
+  const u = Math.min(1, Math.max(0, (t0 - m) / span));
+  const e = JUMP_REALM_ENTRY_SCALE[m], p = JUMP_REALM_PEAK_SCALE[m];
+  return e + (p - e) * u;
+}
+
 export interface LightnessJumpProfile {
   lightness: number;
   realm: RealmStep;
@@ -365,8 +389,8 @@ export function lightnessJumpProfile(lightnessScore: number): LightnessJumpProfi
   const realm = realmFromScore(score);
   const cont = continuousRank(score);
   const t = (cont - 1) / SUB_REALM_COUNT;
-  const frac = Math.max(0, Math.min(1, (t - JUMP_RISE_START_T) / (MAX_AXIS_T - JUMP_RISE_START_T)));
-  const jumpVelScale = round4(1 + (JUMP_VEL_SCALE_MAX - 1) * frac);
+  const jumpVelScale = round4(jumpVelScaleAt(t));
+  const frac = (jumpVelScale - 1) / (JUMP_VEL_SCALE_MAX - 1);
   const moveSpeedScale = round4(1 + (MOVE_SPEED_SCALE_MAX - 1) * frac);
   const g = JUMP_PHYSICS.gravity;
   const leapVel = round4(JUMP_PHYSICS.leapVel * jumpVelScale);

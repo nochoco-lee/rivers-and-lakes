@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import {
   DUMMY_TIERS, DUMMY_TIER_THRESHOLDS, dummyTierForPower, dummyHitBurst, createDummyState,
   strikeDummy, stepDummySpring, dummySettleSeconds, npcStrikePower, playerStrikePower,
-  PLUM_DEMO_TIMING, NOVICE_SLIP_LINE, createPlumDemoState, stepPlumDemo, plumDemoStart,
+  PLUM_DEMO_TIMING, PLUM_DEMO_SKY_TOP_INDEX, NOVICE_SLIP_LINE, createPlumDemoState, stepPlumDemo, plumDemoStart,
   debugPlacePlumMaster, stageOfXp,
 } from "../src/game/mastery-demo.js";
 import { climbCourseWorld, PLUM_CLIMB_POLES, PLUM_CLIMB_SUMMIT_INDEX } from "../src/game/plum-climb.js";
@@ -178,7 +178,7 @@ function runPlumDemo(opts: { playerClimbing?: boolean | (() => boolean); seconds
   return { st, events, maxMasterY, maxSummitY, bellEvents };
 }
 
-test("매화장 실연: 사범이 시발점→1번→…→8번(정상 4.45m)까지 8번 착지하고 포물선으로 오른다", () => {
+test("매화장 실연: 사범이 시발점→1번→…→8번(범인 승종 4.45m)까지 착지하고, 다음 바퀴엔 하늘 나선 20번 월광 기둥(26.10m)까지 오른다", () => {
   const start = plumDemoStart(course);
   assert.ok(Math.abs(start.x - (134 + PLUM_START.lx)) < 1e-9 && Math.abs(start.z - (-23 + PLUM_START.lz)) < 1e-9,
     "시발점 = courtyard-kits-spec.PLUM_START");
@@ -186,10 +186,11 @@ test("매화장 실연: 사범이 시발점→1번→…→8번(정상 4.45m)까
   const lands = r.events.filter((e) => e.actor === "master" && e.type === "landed").map((e) => e.pole);
   // 첫 한 바퀴: 0..7 순서로 모두 밟는다
   assert.deepEqual(lands.slice(0, 8), [0, 1, 2, 3, 4, 5, 6, 7]);
-  assert.ok(r.events.some((e) => e.actor === "master" && e.type === "summit" && e.pole === PLUM_CLIMB_SUMMIT_INDEX));
-  assert.equal(r.bellEvents, 1, "한 바퀴에 승종 1회");
-  assert.ok(Math.abs(r.maxSummitY - 4.45) < 1e-6, `정상 높이 4.45m (실제 ${r.maxSummitY})`);
-  assert.equal(PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX].h, 4.45);
+  assert.ok(r.events.some((e) => e.actor === "master" && e.type === "summit" && e.pole === 7), "8번 범인 승종 발판");
+  assert.equal(r.bellEvents, 1, "한 바퀴에 범인 승종 1회");
+  assert.ok(Math.abs(r.maxSummitY - 4.45) < 1e-6, `8번 높이 4.45m (실제 ${r.maxSummitY})`);
+  assert.equal(PLUM_CLIMB_POLES[7].h, 4.45, "8번 범인 승종 기둥 4.45m");
+  assert.equal(PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX].h, 34.0, "24번 천상 현경 승종 34.00m");
   // 포물선: 도약 구간에서 직선 보간 높이보다 항상 위 (꼭대기 arc 0.85m)
   let st = createPlumDemoState(course);
   let maxArcBoost = 0, sawHop = false;
@@ -207,9 +208,12 @@ test("매화장 실연: 사범이 시발점→1번→…→8번(정상 4.45m)까
   }
   assert.ok(sawHop, "기둥 사이 도약 구간 있음");
   assert.ok(maxArcBoost > 0.7, `포물선 최고 보정 ${maxArcBoost.toFixed(2)}m ≈ 0.85m`);
-  // 여러 바퀴 반복한다 (30초에 2번 이상 승종)
-  const multi = runPlumDemo({ seconds: 30 });
-  assert.ok(multi.bellEvents >= 2, `반복 승종 ${multi.bellEvents}회`);
+  // 반복: 46초에 범인 승종 2번 + 하늘 나선 정거장 1번
+  const multi = runPlumDemo({ seconds: 46 });
+  assert.ok(multi.bellEvents >= 2, `반복 범인 승종 ${multi.bellEvents}회`);
+  assert.ok(multi.events.some((e) => e.actor === "master" && e.type === "perch" && e.pole === PLUM_DEMO_SKY_TOP_INDEX), "하늘 나선 20번 기둥 perch");
+  assert.ok(multi.maxMasterY >= 26.10 - 1e-6, `청운이 하늘 기둥 26.10m 위까지 오른다 (${multi.maxMasterY.toFixed(2)}m)`);
+  assert.ok(multi.events.filter((e) => e.actor === "master" && e.type === "bell").every((e) => e.pole === 7), "승종은 8번 범인 승종뿐 (천상 승종은 주인공 몫)");
   // 복귀 후 시발점 바닥에 다시 서 있다
   const final = runPlumDemo({ seconds: 16 }).st.master;
   assert.ok(final.phase === "wait" || final.phase === "hop", "한 바퀴 뒤 다시 대기/재시작");

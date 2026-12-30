@@ -163,11 +163,11 @@ for (const hubId of ["shaolin", "hangzhou"]) {
         const poles = s.colliders.filter((c: any) => c.kind === "plum_pole");
         assert.equal(poles.length, 8, "매화장 기둥 8개");
         if (hubId === "shaolin") {
-          // 소림: 실제 경공 등반 코스(plum-climb.js) — 감아 오르는 8개 기둥 + 정상 승종(2026-12-30)
+          // 소림: 실제 경공 등반 코스(plum-climb.js) — 지면 나무 기둥 8개(범인) + 구름 하늘 기둥 16개(경지 색·잠금) = 24기둥 나선 (2026-12-30 Stage 2)
           assert.equal(s.climb, true, "소림 매화장은 등반 코스 옵트인");
-          assert.deepEqual(poles.map((c: any) => +c.poleH.toFixed(2)), PLUM_CLIMB_POLES.map((p) => p.h), "기둥 높이 순서");
+          assert.deepEqual(poles.map((c: any) => +c.poleH.toFixed(2)), PLUM_CLIMB_POLES.slice(0, 8).map((p) => p.h), "지면 나무 기둥 높이 순서 (Stage 1 그대로)");
           assert.equal(poles[0].poleH, 0.50, "첫 기둥 0.50m");
-          assert.equal(Math.max(...poles.map((c: any) => c.poleH)), 4.45, "정상 4.45m");
+          assert.equal(Math.max(...poles.map((c: any) => c.poleH)), 4.45, "지면 기둥 최고 8번 4.45m");
           assert.ok(poles.every((c: any) => !c.step), "기둥은 step 없는 충돌체 (걸어서 못 올라감)");
           for (let i = 0; i < poles.length; i++) {
             const r = PLUM_CLIMB_POLES[i].r;
@@ -175,10 +175,15 @@ for (const hubId of ["shaolin", "hangzhou"]) {
             const prevH = i ? poles[i - 1].poleH : 0;
             assert.ok(poles[i].poleH - prevH > STEP_UP, `${i + 1}번 높이 단차 ${(poles[i].poleH - prevH).toFixed(2)} > STEP_UP`);
           }
-          assert.ok(s.summitBell && Number.isFinite(s.summitBell.x) && Number.isFinite(s.summitBell.y), "정상 승종 좌표");
-          const deck = poles[poles.length - 1];
-          assert.ok(Math.abs(s.summitBell.x - deck.x) <= deck.w / 2 && Math.abs(s.summitBell.z - deck.z) <= deck.d / 2,
+          assert.equal(s.plumPoles.length, 24, "24기둥 하늘 나선");
+          assert.equal(s.plumPoles[23].h, 34.0, "24번 천상 정상 34.00m");
+          assert.equal(poles.filter((c: any) => c.sky).length, 0, "하늘 기둥은 지면 충돌체가 없다");
+          assert.ok(s.summitBell && Number.isFinite(s.summitBell.x) && Number.isFinite(s.summitBell.y), "천상 승종 좌표");
+          const topDeck = s.polePlatforms.find((p: any) => p.summit && p.kind === "sky_pole");
+          assert.ok(topDeck && topDeck.top === 34 && (topDeck.minMajor || 0) === 8, "24번 하늘 발판 (34m · 현경 잠금)");
+          assert.ok(Math.abs(s.summitBell.x - topDeck.x) <= topDeck.w / 2 && Math.abs(s.summitBell.z - topDeck.z) <= topDeck.d / 2,
             "승종 바로 아래 발판을 밟고 설 수 있다 (착지 방해 없음)");
+          assert.ok(s.tierBell && Number.isFinite(s.tierBell.y), "8번 범인 승종 좌표");
         } else {
           // 다른 거점은 기존 낮은 발판 그대로 (소림 파일럿 범위 밖 — 변경 없음)
           assert.equal(s.climb, false, "다른 거점은 기존 키트 유지");
@@ -193,10 +198,15 @@ for (const hubId of ["shaolin", "hangzhou"]) {
             assert.ok(Math.abs(poles[i].poleH - poles[i - 1].poleH) <= 0.16, "높이 단차 완만");
           }
         }
-        // 도약 발판(polePlatforms)이 기둥마다 같은 높이로 있다
-        assert.equal(s.polePlatforms.length, 8, "기둥 발판 8개");
+        // 도약 발판(polePlatforms)이 기둥마다 같은 높이로 있다 (소림은 하늘 기둥 16개 포함 24개)
+        assert.equal(s.polePlatforms.length, hubId === "shaolin" ? 24 : 8, "기둥 발판");
         for (const pl of s.polePlatforms) {
           assert.equal(pl.step, true, "발판 step");
+          if (pl.kind === "sky_pole") {
+            assert.ok((pl.minMajor || 0) >= 1, "하늘 발판은 경지 잠금(minMajor ≥ 1)");
+            assert.ok(pl.top >= 8.95 && pl.top <= 34.0, "하늘 발판 높이 8.95~34.0m");
+            continue;
+          }
           const pole = poles.find((c: any) => c.x === pl.x && c.z === pl.z);
           assert.ok(pole && Math.abs(pole.top - pl.top) < 1e-6, "발판 높이 = 기둥 높이");
         }
@@ -349,7 +359,8 @@ for (const hubId of ["shaolin", "hangzhou"]) {
       const firstR = hubId === "shaolin" ? first.r : PLUM_POLE_R;
       assert.ok(Math.hypot(blocked.x - first.x, blocked.z - first.z) > firstR + 0.2, "기둥 충돌체에 막힌다");
       let cur = { x: startX, y: 0, z: startZ };
-      for (let i = 0; i < s.plumPoles.length; i++) {
+      const leapCount = hubId === "shaolin" ? 8 : s.plumPoles.length; // 소림 하늘 기둥 16개는 plum-climb.test.ts 에서 경지별로 검증
+      for (let i = 0; i < leapCount; i++) {
         const p = s.plumPoles[i];
         const r = leapTo(col, cur, p);
         assert.ok(r.landed, `${i + 1}번째 기둥(${p.h.toFixed(2)}m)에 내려앉음`);

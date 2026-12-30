@@ -158,8 +158,9 @@ export const PLUM_DEMO_TIMING = {
   noviceWait: 5.5,
   hopTime: 0.56,       // 기둥→기둥 한 번의 포물선 도약
   startHopTime: 0.6,   // 시발점 → 1번 기둥
-  summitPause: 1.9,    // 정상에서 승종을 울리고 머무는 시간
-  vaultTime: 0.95,     // 정상 → 바닥 복귀
+  summitPause: 1.9,    // 1차 범인 승종에서 울리고 머무는 시간
+  skyPause: 3.2,       // 하늘 정거장(20번 월광 기둥)에서 바람을 가르며 머무는 시간
+  vaultTime: 0.95,     // 정상 → 바닥 복귀 (기본 · 높이에 따라 길어진다)
   vaultArc: 1.15,
   hopArc: 0.85,
   slipAt: 0.58,        // 수련승이 3번 기둥으로 가다가 미끄러지는 진행 비율
@@ -170,6 +171,9 @@ export const PLUM_DEMO_TIMING = {
 
 export const NOVICE_SLIP_LINE = "앗, 3번 기둥이 아직 높군!";
 export const MASTER_SUMMIT_LINE = "정상 승종까지 여덟 걸음, 바람이 좋군.";
+export const MASTER_SKY_LINE = "하늘 나선도 바람이 좋군 — 스무 번째 달빛 기둥까지.";
+// 청운(경공 초절정 중기)이 번갈아 오르는 정거장: 범인 승종(8번 기둥) ↔ 월광 초절정 쌍(20번 기둥 · 인덱스 19).
+export const PLUM_DEMO_SKY_TOP_INDEX = 19;
 
 /** 매화장 마당 로컬 좌표 → 월드. (plum-climb.js PLUM_CLIMB_POLES 기준) */
 function poleAt(course, i) {
@@ -201,9 +205,10 @@ export function createPlumDemoState(course) {
   const mStart = { ...start };
   const nStart = { x: start.x + 0.75, y: start.y, z: start.z - 0.35 };
   return {
-    master: newActor(mStart, yawToward(mStart, poleAt(course, 0))),
+    master: { ...newActor(mStart, yawToward(mStart, poleAt(course, 0))), target: 7 },
     novice: newActor(nStart, yawToward(nStart, poleAt(course, 0))),
     elapsed: 0,
+    cycle: 0, // 한 바퀴(복귀)마다 +1 — 짝수 바퀴: 범인 승종(8번), 홀수 바퀴: 하늘 나선(20번 월광)
   };
 }
 
@@ -221,6 +226,7 @@ export function stepPlumDemo(state, dt, { course, playerClimbing = false } = {})
     master: { ...state.master, pos: { ...state.master.pos }, from: { ...state.master.from }, to: { ...state.master.to } },
     novice: { ...state.novice, pos: { ...state.novice.pos }, from: { ...state.novice.from }, to: { ...state.novice.to } },
     elapsed: state.elapsed || 0,
+    cycle: state.cycle || 0,
   } : createPlumDemoState(course);
   const d = Math.max(0, Number(dt) || 0);
   st.elapsed += d;
@@ -228,15 +234,19 @@ export function stepPlumDemo(state, dt, { course, playerClimbing = false } = {})
   const start = plumDemoStart(course);
   const N = course.poles.length;
   const T = PLUM_DEMO_TIMING;
+  const skyTop = Math.min(N - 2, PLUM_DEMO_SKY_TOP_INDEX);
+  const tierBellIdx = Math.max(0, course.tierBellIndex ?? 7);
 
-  // ── 사범: 바닥 대기 → 8기둥 포물선 → 정상 승종 → 복귀 ──
+  // ── 사범: 바닥 대기 → 8기둥(범인 승종) 또는 하늘 나선(20번 월광 기둥) → 복귀 ──
   const m = st.master;
+  if (m.target == null) m.target = tierBellIdx;
   // 플레이어가 등반을 시작하면(이미 오르던 중이어도) 사범은 하던 도약을 접고
   // 바로 바닥으로 내려와 지켜본다 — 플레이어 등반을 방해하지 않는다.
   if (playerClimbing && (m.phase === "hop" || m.phase === "summit")) {
     m.phase = "return"; m.t = 0;
     m.from = { ...m.pos }; m.to = { ...start };
     m.yaw = yawToward(m.from, m.to);
+    m.retDur = T.vaultTime + Math.max(0, (m.from.y - 4.45)) * 0.07;
     events.push({ actor: "master", type: "yield" });
   }
   if (m.phase === "wait") {
@@ -245,10 +255,11 @@ export function stepPlumDemo(state, dt, { course, playerClimbing = false } = {})
     if (!playerClimbing) {
       m.t += d;
       if (m.t >= T.masterWait) {
+        m.target = (st.cycle % 2 === 1) ? skyTop : tierBellIdx;
         m.phase = "hop"; m.t = 0; m.hop = 0;
         m.from = { ...start }; m.to = poleAt(course, 0);
         m.yaw = yawToward(m.from, m.to);
-        events.push({ actor: "master", type: "hopStart", hop: 0 });
+        events.push({ actor: "master", type: "hopStart", hop: 0, target: m.target });
       }
     } else {
       m.t = Math.min(m.t, T.masterWait - 0.25);
@@ -269,9 +280,9 @@ export function stepPlumDemo(state, dt, { course, playerClimbing = false } = {})
       const landedIdx = m.hop;
       m.pos = { ...m.to };
       events.push({ actor: "master", type: "landed", pole: landedIdx });
-      if (landedIdx === N - 1) {
+      if (landedIdx === m.target) {
         m.phase = "summit"; m.t = 0; m.bellRung = false;
-        events.push({ actor: "master", type: "summit", pole: landedIdx, x: m.pos.x, y: m.pos.y, z: m.pos.z });
+        events.push({ actor: "master", type: "summit", pole: landedIdx, x: m.pos.x, y: m.pos.y, z: m.pos.z, sky: !!course.poles[landedIdx]?.sky });
       } else {
         m.hop += 1; m.t = 0;
         m.from = { ...m.to }; m.to = poleAt(course, m.hop);
@@ -279,19 +290,26 @@ export function stepPlumDemo(state, dt, { course, playerClimbing = false } = {})
     }
   } else if (m.phase === "summit") {
     m.pos = { ...m.to };
+    const isSky = !!course.poles[m.target]?.sky;
     if (!m.bellRung) {
       m.bellRung = true;
-      events.push({ actor: "master", type: "bell", pole: N - 1, x: course.bell?.x ?? m.pos.x, y: course.bell?.y ?? m.pos.y + 1.28, z: course.bell?.z ?? m.pos.z });
+      if (isSky) {
+        events.push({ actor: "master", type: "perch", pole: m.target, x: m.pos.x, y: m.pos.y, z: m.pos.z, line: MASTER_SKY_LINE });
+      } else {
+        events.push({ actor: "master", type: "bell", pole: m.target, x: course.tierBell?.x ?? m.pos.x, y: course.tierBell?.y ?? m.pos.y + 1.28, z: course.tierBell?.z ?? m.pos.z });
+      }
     }
     m.t += d;
-    if (m.t >= T.summitPause) {
+    if (m.t >= (isSky ? T.skyPause : T.summitPause)) {
       m.phase = "return"; m.t = 0;
       m.from = { ...m.to }; m.to = { ...start };
       m.yaw = yawToward(m.from, m.to);
+      m.retDur = T.vaultTime + Math.max(0, (m.from.y - 4.45)) * 0.07;
     }
   } else if (m.phase === "return") {
     m.t += d;
-    const u = Math.min(1, m.t / T.vaultTime);
+    const dur = m.retDur || T.vaultTime;
+    const u = Math.min(1, m.t / dur);
     const arc = T.vaultArc * 4 * u * (1 - u);
     m.pos = {
       x: lerp(m.from.x, m.to.x, u),
@@ -301,6 +319,8 @@ export function stepPlumDemo(state, dt, { course, playerClimbing = false } = {})
     if (u >= 1) {
       m.phase = "wait"; m.t = 0; m.hop = -1; m.pos = { ...start }; m.from = { ...start }; m.to = { ...start };
       m.yaw = yawToward(start, poleAt(course, 0));
+      m.retDur = 0;
+      st.cycle += 1;
       events.push({ actor: "master", type: "returned" });
     }
   }
@@ -409,11 +429,13 @@ export function debugPlacePlumMaster(course, poleIdx) {
   const i = Math.max(0, Math.min(N - 1, Math.floor(Number(poleIdx) || 0)));
   const p = poleAt(course, i);
   const m = st.master;
-  if (i === N - 1) {
+  if (i === N - 1 || course.poles[i]?.sky || i === 7) {
     m.phase = "summit"; m.t = 0; m.hop = i; m.to = { ...p }; m.from = { ...p }; m.pos = { ...p };
+    m.target = i;
     m.bellRung = true;
   } else {
     m.phase = "hop"; m.t = 0.01; m.hop = i; m.from = { ...p }; m.to = { ...p }; m.pos = { ...p };
+    m.target = i;
   }
   return st;
 }

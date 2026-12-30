@@ -4,16 +4,16 @@
 //
 // 불변: 플레이어의 매화장 등반 런(S.plumClimb)·기록(PB)은 절대 건드리지 않는다.
 // 플레이어가 등반 중이면 매화장 실연은 바닥에서 기다린다.
-import { scene } from "./scene.js?v=202612302310";
-import { M, S } from "./state.js?v=202612302310";
-import { spawnHit } from "./combat-fx.js?v=202612302310";
-import { playSfx } from "./audio.js?v=202612302310";
-import { toast } from "./ui.js?v=202612302310";
+import { scene } from "./scene.js?v=202612302350";
+import { M, S } from "./state.js?v=202612302350";
+import { spawnHit } from "./combat-fx.js?v=202612302350";
+import { playSfx } from "./audio.js?v=202612302350";
+import { toast } from "./ui.js?v=202612302350";
 import {
   createDummyState, strikeDummy, stepDummySpring, createPlumDemoState, stepPlumDemo,
   debugPlacePlumMaster, NOVICE_SLIP_LINE, npcStrikePower,
   playerStrikePower,
-} from "./mastery-demo.js?v=202612302310";
+} from "./mastery-demo.js?v=202612302350";
 
 // ── 소림 연무장 목인 실연 배치: 서로 가까운 두 목인(4.6m 간격) ─────────
 // 마스터(연무장 사형 법오) → (-16, 36) 목인 / 하수(소림 무승 각명) → (-19, 39.5) 목인
@@ -181,14 +181,20 @@ function movePlumEventFx(ev, course, rt) {
   if (ev.actor === "master") {
     if (ev.type === "landed") {
       const pole = course.poles[ev.pole];
-      if (pole) spawnHit({ x: pole.x, y: pole.h + 0.1, z: pole.z }, ev.pole === course.poles.length - 1 ? 0xffd75e : 0xf3a6c0);
+      if (pole) spawnHit({ x: pole.x, y: pole.h + 0.1, z: pole.z }, pole.summit ? 0xfff3c4 : (pole.sky ? 0xa8d8ff : 0xf3a6c0));
     } else if (ev.type === "bell") {
-      if (M.plumClimbFx) M.plumClimbFx.chimeT = 1; // 실제 정상 승종 금빛 충격 링
+      if (M.plumClimbFx) M.plumClimbFx.tierChimeT = 1; // 8번 기둥 범인 승종(동종) 금빛 충격 링
       spawnHit({ x: ev.x, y: ev.y - 1.25, z: ev.z }, 0xffd75e);
       spawnHit({ x: ev.x, y: ev.y - 1.0, z: ev.z }, 0xfff3b0);
       const d = Math.hypot(p.x - ev.x, p.z - ev.z);
       if (d < 30) playSfx("sectBell", 0.6);
-      if (d < 24) toast("🔔 매화장 사범 청운 — 여덟 기둥을 한 호흡에 넘어 정상 승종을 울렸다", S.testMode ? 900000 : 3000);
+      if (d < 24) toast("🔔 매화장 사범 청운 — 여덟 기둥을 한 호흡에 넘어 범인 승종을 울렸다", S.testMode ? 900000 : 3000);
+    } else if (ev.type === "perch") {
+      const pole = course.poles[ev.pole];
+      if (pole) spawnHit({ x: pole.x, y: pole.h + 0.15, z: pole.z }, 0xcfe6ff);
+      const d = Math.hypot(p.x - ev.x, p.z - ev.z);
+      if (d < 40) playSfx("leap", 0.45);
+      if (d < 34) toast(`🔔 매화장 사범 청운 — ${ev.line || "하늘 나선도 바람이 좋군."}`, S.testMode ? 900000 : 3400);
     }
   } else if (ev.actor === "novice") {
     if (ev.type === "landed") {
@@ -331,12 +337,17 @@ export function debugPlumMaster(poleIdx, opts = {}) {
     master.mesh.group.position.copy(master.pos);
     master.mesh.group.rotation.y = st.master.yaw;
   }
+  const heroPole = course.poles[i];
   if (i === N - 1) {
     if (M.plumClimbFx) M.plumClimbFx.chimeT = 1;
     spawnHit({ x: course.bell.x, y: course.bell.y - 1.25, z: course.bell.z }, 0xffd75e);
     spawnHit({ x: course.bell.x, y: course.bell.y - 1.0, z: course.bell.z }, 0xfff3b0);
     playSfx("sectBell", 0.6);
-    toast("🔔 매화장 사범 청운 — 정상 승종을 울렸다", S.testMode ? 900000 : 2800);
+    toast("🔔 매화장 사범 청운 — 천상 현경 승종을 울렸다", S.testMode ? 900000 : 2800);
+  } else if (heroPole && heroPole.sky) {
+    // 하늘 기둥 위의 청운 — 발밑에 월광/경지 빛 고리를 띄운다
+    spawnHit({ x: heroPole.x, y: heroPole.h + 0.15, z: heroPole.z }, 0xcfe6ff);
+    toast(`🔔 매화장 사범 청운 — ${heroPole.majorName || "하늘"} ${i + 1}번 ${heroPole.colorName} 기둥 위에 올랐다`, S.testMode ? 900000 : 2800);
   }
   const pole = course.poles[i];
   return { pole: i, x: master ? master.pos.x : pole.x, y: master ? master.pos.y : pole.h, z: master ? master.pos.z : pole.z };

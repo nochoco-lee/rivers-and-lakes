@@ -248,6 +248,23 @@ export const JUMP_VEL_SCALE_MAX = 2.55;
 export const MOVE_SPEED_SCALE_MAX = 1.75;
 export const JUMP_RISE_START_T = 0.8;
 export const MAX_AXIS_T = (TOTAL_RANKS - 1) / SUB_REALM_COUNT;
+// 대경지 문턱마다 도약 배율이 한 칸씩 오른다 (코어 src/core/realm.ts 미러 — 테스트가 전 구간 대조).
+export const JUMP_REALM_ENTRY_SCALE = [1.0, 1.345, 1.47, 1.60, 1.74, 1.88, 2.03, 2.18, 2.34];
+export const JUMP_REALM_PEAK_SCALE = [1.015, 1.40, 1.52, 1.66, 1.80, 1.95, 2.10, 2.25, 2.55];
+export function jumpVelScaleAt(t) {
+  const t0 = Math.max(0, Math.min(MAX_AXIS_T, Number(t) || 0));
+  if (t0 <= JUMP_RISE_START_T) return 1;
+  if (t0 >= MAX_AXIS_T) return JUMP_VEL_SCALE_MAX;
+  const m = Math.min(MAJOR_REALM_COUNT - 1, Math.floor(t0 + 1e-9));
+  if (m === 0) {
+    const u = (t0 - JUMP_RISE_START_T) / (1 - JUMP_RISE_START_T);
+    return 1 + (JUMP_REALM_PEAK_SCALE[0] - 1) * u;
+  }
+  const span = m === MAJOR_REALM_COUNT - 1 ? (MAX_AXIS_T - m) : 1;
+  const u = Math.min(1, Math.max(0, (t0 - m) / span));
+  const e = JUMP_REALM_ENTRY_SCALE[m], p = JUMP_REALM_PEAK_SCALE[m];
+  return e + (p - e) * u;
+}
 
 const round4 = (v) => Math.round(v * 10000) / 10000;
 
@@ -256,8 +273,8 @@ export function lightnessJumpProfile(lightnessScore) {
   const realm = realmFromScore(score);
   const cont = continuousRank(score);
   const t = (cont - 1) / SUB_REALM_COUNT;
-  const frac = Math.max(0, Math.min(1, (t - JUMP_RISE_START_T) / (MAX_AXIS_T - JUMP_RISE_START_T)));
-  const jumpVelScale = round4(1 + (JUMP_VEL_SCALE_MAX - 1) * frac);
+  const jumpVelScale = round4(jumpVelScaleAt(t));
+  const frac = (jumpVelScale - 1) / (JUMP_VEL_SCALE_MAX - 1);
   const moveSpeedScale = round4(1 + (MOVE_SPEED_SCALE_MAX - 1) * frac);
   const g = JUMP_PHYSICS.gravity;
   const leapVel = round4(JUMP_PHYSICS.leapVel * jumpVelScale);
