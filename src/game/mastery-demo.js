@@ -231,6 +231,14 @@ export function stepPlumDemo(state, dt, { course, playerClimbing = false } = {})
 
   // ── 사범: 바닥 대기 → 8기둥 포물선 → 정상 승종 → 복귀 ──
   const m = st.master;
+  // 플레이어가 등반을 시작하면(이미 오르던 중이어도) 사범은 하던 도약을 접고
+  // 바로 바닥으로 내려와 지켜본다 — 플레이어 등반을 방해하지 않는다.
+  if (playerClimbing && (m.phase === "hop" || m.phase === "summit")) {
+    m.phase = "return"; m.t = 0;
+    m.from = { ...m.pos }; m.to = { ...start };
+    m.yaw = yawToward(m.from, m.to);
+    events.push({ actor: "master", type: "yield" });
+  }
   if (m.phase === "wait") {
     m.pos = { ...m.from };
     // 플레이어가 등반 중이면 바닥에서 지켜만 본다 (타이머를 흘려보내지 않고 붙잡아 둔다)

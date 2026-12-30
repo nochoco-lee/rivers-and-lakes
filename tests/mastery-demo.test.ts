@@ -251,6 +251,31 @@ test("매화장 실연: 플레이어가 등반 중이면 사범은 바닥에서 
   assert.ok(/S\.plumClimb\s*&&\s*S\.plumClimb\.active/.test(rtSrc), "등반 중 판정은 읽기만 한다");
 });
 
+test("매화장 실연: 오르던 사범도 플레이어가 등반을 시작하면 바닥으로 내려와 기다린다", () => {
+  // 8초 진행: 사범이 기둥을 오르는 중
+  let st = createPlumDemoState(course);
+  for (let i = 0; i < 30 * 8; i++) st = stepPlumDemo(st, 1 / 30, { course, playerClimbing: false }).state;
+  assert.ok(st.master.phase === "hop" || st.master.phase === "summit", `오르는 중 phase=${st.master.phase}`);
+  // 플레이어 등반 시작 → yield 후 바닥 대기
+  let sawYield = false;
+  for (let i = 0; i < 30 * 4; i++) {
+    const res = stepPlumDemo(st, 1 / 30, { course, playerClimbing: true });
+    st = res.state;
+    if (res.events.some((e) => e.actor === "master" && e.type === "yield")) sawYield = true;
+  }
+  assert.ok(sawYield, "yield 이벤트");
+  assert.equal(st.master.phase, "wait");
+  assert.ok(Math.abs(st.master.pos.y) < 1e-9 && Math.abs(st.master.pos.x - plumDemoStart(course).x) < 1e-9);
+  // 플레이어 등반이 끝나면 다시 오른다
+  let started = false;
+  for (let i = 0; i < 30 * 12; i++) {
+    const res = stepPlumDemo(st, 1 / 30, { course, playerClimbing: false });
+    st = res.state;
+    if (res.events.some((e) => e.actor === "master" && e.type === "hopStart")) started = true;
+  }
+  assert.ok(started);
+});
+
 test("매화장 실연: 수련승은 1·2번 기둥을 밟고 3번 기둥에서 미끄러져 바닥으로 떨어진다", () => {
   const r = runPlumDemo({ seconds: 20 });
   const lands = r.events.filter((e) => e.actor === "novice" && e.type === "landed").map((e) => e.pole);
