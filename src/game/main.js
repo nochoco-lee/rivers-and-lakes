@@ -754,6 +754,11 @@ export function startTestEntry(params) {
       snap.herbCount = S.inventory ? (S.inventory.herb || 0) : 0;
       snap.herbDay = (S.courtyard && S.courtyard.herb && S.courtyard.herb[S.locationId]) || null;
       snap.gold = S.player.gold; snap.energy = S.player.energy; snap.gameMin = S.gameMin;
+      snap.diag = { errs: (typeof window !== "undefined" && window.__errs) || [],
+        garden: !!M.herbGarden, fx: !!M.herbGameFx, stations: (S.courtyardStations || []).length,
+        chunkKids: M.chunkGroup ? M.chunkGroup.children.length : -1,
+        cam: camera.position.toArray().map((v) => Math.round(v * 10) / 10),
+        pos: S.player.pos.toArray().map((v) => Math.round(v * 10) / 10), camDist: S.testCamDist || 9.5 };
       return snap;
     };
     window.__testDemoPlumMaster = (poleIdx, opts) => debugPlumMaster(poleIdx, opts || {});
