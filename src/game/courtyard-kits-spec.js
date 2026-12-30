@@ -11,6 +11,9 @@
 //
 // 좌표: 각 키트는 요소 중심 (cx, cz) 기준 로컬 좌표(x 동, z 남)로 배치를 정의하고
 // 여기서 월드 좌표로 옮긴다. 입구는 남쪽(+z).
+import {
+  PLUM_CLIMB_POLES, PLUM_CLIMB_BELL, PLUM_CLIMB_FINISH_MARKER, PLUM_CLIMB_SUMMIT_INDEX,
+} from "./plum-climb.js?v=202612301405";
 
 export const COURTYARD_STEP_UP = 0.42; // collision-core.STEP_UP 미러
 export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"];
@@ -166,6 +169,7 @@ export function courtyardSpec(el) {
       .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z))
       .map((p) => ({ x: p.x, z: p.z, w: Math.max(1, num(p.w, 3)), d: Math.max(1, num(p.d, 3)), top: by + 0.06 })),
     platforms: [], polePlatforms: [], colliders: [], water: [], stations: [], lamps: [],
+    climb: false, climbPoles: [], summitBell: null,
     label: { x: cx, y: by + 3.4, z: cz, scale: [3.0, 0.75] },
   };
 
@@ -187,7 +191,7 @@ export function courtyardSpec(el) {
   if (el.kit === "herb_garden") buildHerbGardenSpec(spec, addC, addP, addStation);
   else if (el.kit === "tea_pavilion") buildTeaPavilionSpec(spec, addC, addP, addStation);
   else if (el.kit === "market_plaza") buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey);
-  else if (el.kit === "plum_archery") buildPlumArcherySpec(spec, addC, addP, addStation);
+  else if (el.kit === "plum_archery") buildPlumArcherySpec(spec, addC, addP, addStation, el);
   else buildSteleShrineSpec(spec, addC, addP, addStation, styleKey);
   return spec;
 }
@@ -408,6 +412,10 @@ function buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey) {
 }
 
 // ── Kit 4: 경공 매화장(梅花樁) · 궁도 사대 (16×14) ─────────────────────
+// 기본(다른 9개 거점): 서쪽 매화장 기둥 8개 — 낮고 평평한 발판(0.30~0.65m).
+// 소림 옵트인(climb: true): 서쪽을 **실제 경공 등반 코스**로 교체 — 나선으로 감아 오르는 8개 기둥
+//   (0.50→1.00→1.55→2.15→2.75→3.35→3.90→4.45m, 발판 반경 0.7m · 정상 0.95m)와 정상 승종(銅鐘).
+//   좌표·높이·사거리는 plum-climb.js(courtyardSpec이 그대로 읽는다)가 단일 원천이다.
 // 서쪽: 매화장 기둥 8개 — 걸어서는 못 올라가고(step 없는 충돌체) 도약해 밟는 발판(step 플랫폼).
 //   기둥 반경 0.6m(상자 1.2×1.2) · 이웃 기둥 중심 간격 1.6~1.9m · 높이 0.30→0.65→0.35m.
 //   도약(vy 9.5m/s · 포물선 약 2.5m) 한 번이면 다음 기둥에 발이 닿는다. 시발·도착 표석.
@@ -439,19 +447,52 @@ export const PLUM_BANNERS = [[-7.9, -6.2], [9.1, 6.3]];
 export const PLUM_LANTERNS = [[-7.4, 6.6], [6.8, 6.5], [-6.2, -6.8], [7.4, -6.8]];
 export const PLUM_SIGN = { lx: 1.4, lz: 6.3 };
 
-function buildPlumArcherySpec(spec, addC, addP, addStation) {
+function buildPlumArcherySpec(spec, addC, addP, addStation, el) {
+  const climb = !!(el && el.climb === true);
+  spec.climb = climb;
   spec.plumPoles = [];
-  for (const p of PLUM_POLES) {
-    const w = PLUM_POLE_R * 2;
-    addC(p.lx, p.lz, w, w, p.h, "plum_pole", { poleH: p.h }); // step 없음 → 걸어서는 못 올라간다
-    // 도약해서 내려앉는 발판 (top > STEP_UP 인 2차 전용 발판 → spec.polePlatforms)
-    spec.polePlatforms.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, w, d: w, top: spec.by + p.h, step: true, kind: "plum_pole" });
-    spec.plumPoles.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, h: spec.by + p.h, r: PLUM_POLE_R });
+  if (climb) {
+    // 소림: 실제 경공 등반 코스 (plum-climb.js 단일 원천)
+    for (let i = 0; i < PLUM_CLIMB_POLES.length; i++) {
+      const p = PLUM_CLIMB_POLES[i];
+      const w = p.r * 2;
+      addC(p.lx, p.lz, w, w, p.h, "plum_pole",
+        { poleH: p.h, poleR: p.r, climb: true, index: i, summit: !!p.summit }); // step 없음 → 걸어서는 못 올라간다
+      // 도약해서 내려앉는 발판 (top > STEP_UP 인 전용 발판 → spec.polePlatforms)
+      spec.polePlatforms.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, w, d: w, top: spec.by + p.h, step: true,
+        kind: "plum_pole", climb: true, index: i, summit: !!p.summit });
+      spec.plumPoles.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, h: spec.by + p.h, r: p.r,
+        index: i, summit: !!p.summit });
+    }
+    spec.climbPoles = spec.plumPoles.slice();
+    // 시발 표석은 그대로, 도착 표석은 정상 기둥 아래(승종 앞)로
+    addC(PLUM_START.lx, PLUM_START.lz, 0.7, 0.42, 0.95, "plum_marker", { which: "start" });
+    addC(PLUM_CLIMB_FINISH_MARKER.lx, PLUM_CLIMB_FINISH_MARKER.lz, 0.7, 0.42, 0.95,
+      "plum_marker", { which: "finish" });
+    spec.startMarker = { x: spec.cx + PLUM_START.lx, z: spec.cz + PLUM_START.lz };
+    spec.finishMarker = { x: spec.cx + PLUM_CLIMB_FINISH_MARKER.lx, z: spec.cz + PLUM_CLIMB_FINISH_MARKER.lz };
+    // 정상 승종(동종): 충돌체 아님 — 착지를 막지 않는다. 시각은 courtyard-kits.js, 판정은 plum-climb.js.
+    const sm = PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX];
+    spec.summitBell = {
+      lx: sm.lx + PLUM_CLIMB_BELL.dlx, lz: sm.lz + PLUM_CLIMB_BELL.dlz,
+      x: spec.cx + sm.lx + PLUM_CLIMB_BELL.dlx, z: spec.cz + sm.lz + PLUM_CLIMB_BELL.dlz,
+      y: spec.by + sm.h + PLUM_CLIMB_BELL.heightAboveDeck,
+      deckY: spec.by + sm.h, hitRadius: PLUM_CLIMB_BELL.hitRadius,
+      banner: { lx: sm.lx + 1.12, lz: sm.lz },
+    };
+  } else {
+    for (const p of PLUM_POLES) {
+      const w = PLUM_POLE_R * 2;
+      addC(p.lx, p.lz, w, w, p.h, "plum_pole", { poleH: p.h }); // step 없음 → 걸어서는 못 올라간다
+      // 도약해서 내려앉는 발판 (top > STEP_UP 인 2차 전용 발판 → spec.polePlatforms)
+      spec.polePlatforms.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, w, d: w, top: spec.by + p.h, step: true, kind: "plum_pole" });
+      spec.plumPoles.push({ x: spec.cx + p.lx, z: spec.cz + p.lz, h: spec.by + p.h, r: PLUM_POLE_R });
+    }
+    addC(PLUM_START.lx, PLUM_START.lz, 0.7, 0.42, 0.95, "plum_marker", { which: "start" });
+    addC(PLUM_FINISH.lx, PLUM_FINISH.lz, 0.7, 0.42, 0.95, "plum_marker", { which: "finish" });
+    spec.startMarker = { x: spec.cx + PLUM_START.lx, z: spec.cz + PLUM_START.lz };
+    spec.finishMarker = { x: spec.cx + PLUM_FINISH.lx, z: spec.cz + PLUM_FINISH.lz };
   }
-  addC(PLUM_START.lx, PLUM_START.lz, 0.7, 0.42, 0.95, "plum_marker", { which: "start" });
-  addC(PLUM_FINISH.lx, PLUM_FINISH.lz, 0.7, 0.42, 0.95, "plum_marker", { which: "finish" });
-  spec.startMarker = { x: spec.cx + PLUM_START.lx, z: spec.cz + PLUM_START.lz };
-  spec.finishMarker = { x: spec.cx + PLUM_FINISH.lx, z: spec.cz + PLUM_FINISH.lz };
   // 궁도 사대: 받침벽 → 과녁 3기 → 사선 난간 → 화살통 → 활·화살 탁자
   addC(ARCHERY_BACKSTOP.lx, ARCHERY_BACKSTOP.lz, ARCHERY_BACKSTOP.w, ARCHERY_BACKSTOP.d, ARCHERY_BACKSTOP.h, "backstop");
   spec.backstop = { x: spec.cx + ARCHERY_BACKSTOP.lx, z: spec.cz + ARCHERY_BACKSTOP.lz, w: ARCHERY_BACKSTOP.w, d: ARCHERY_BACKSTOP.d, h: ARCHERY_BACKSTOP.h };

@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612301320";
-import { toast } from "./ui.js?v=202612301320";
+import { titleFor } from "./rules.js?v=202612301405";
+import { toast } from "./ui.js?v=202612301405";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -12,6 +12,8 @@ export const M = {
   bandit: undefined, brother: undefined, innRoof: [], denRoof: [],
   buildingSigns: [], // 실내 진입 시 숨기는 외부 간판·등롱 그룹 {minX..maxZ, topY, group}
   compassLastAt: -1e9, mapDragMoved: false, lastTitle: null, // S 정의 후 초기화
+  plumClimbFx: null,   // 소림 매화장 등반 코스 동적 메시(진행 링·승종·깃발·비컨) — 거점 청크 런타임
+  plumClimbCourse: null, // 소림 매화장 등반 코스 월드 좌표 { hubId, cx, cz, baseY, poles, bell, safeRadius }
 };
 export const S = {
   tick: 0, started: false, faction: "nangin", debt: 0, // debt: 객잔에 진 배상 빚
@@ -86,6 +88,7 @@ export const S = {
   infoNetwork: null, // 개방 정보망 주제별 쿨다운·들은 횟수 (info-network.js, 세이브 포함)
   arena: null,       // 연무대 파일럿: 목인항 수련·친선 비무 기록 (arena-rules.js, 세이브 포함)
   courtyard: null,   // 거점 생활키트: 약초 채집·조제·차·바둑·골동품·만두 기록 (courtyard-rules.js, 세이브 포함)
+  plumClimb: null,   // 소림 매화장 실제 등반 진행 런타임 { active, elapsedMs, current, reached, via } (세이브 제외)
   downRecovery: null, // 반복 쓰러짐 기록 {downs:[gameMin]} (down-recovery.js, 세이브 포함. null이면 빈 기록)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;

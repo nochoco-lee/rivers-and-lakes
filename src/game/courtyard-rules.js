@@ -316,6 +316,53 @@ export function recordPlumRun(state, hubId, gameMin, out) {
   return base;
 }
 
+// ---------- Kit 4-A(소림 파일럿): 실제 경공 등반 완주 기록 ----------
+// 소림 매화장은 가짜 해시 완주 시간(PLUM_RUN_TIME)을 쓰지 않는다.
+// 실제 게임 루프에서 잰 완주 시간(ms)이 그대로 최고 기록(S.courtyard.plum.shaolin.best)이 된다.
+// 하루 4회 통찰 보상 상한은 그대로 두되, 상한 뒤에도 기록·최고 경신은 언제나 된다.
+/**
+ * 실제 등반 완주(ms) 처리 계획 (원본 불변).
+ * · best/newBest: 실제 기록 그대로 — PLUM_RUN_TIME 해시 범위와 무관하다.
+ * · reward: 오늘 완주 횟수(<4)이고 내공이 충분할 때만 통찰 보상(내공 10·10분 지불).
+ *   상한을 채웠거나 내공이 모자라면 보상 없이 기록만 남긴다(계속 도전 가능).
+ */
+export function plumClimbFinishPlan(state, hubId, gameMin, energy, ms) {
+  const safeMs = Math.max(1, Math.round(finite0(ms)));
+  const info = dayCount(state, "plum", hubId, gameMin);
+  const prevBest = plumRunBest(state, hubId);
+  const newBest = prevBest <= 0 || safeMs < prevBest;
+  const best = newBest ? safeMs : prevBest;
+  const xpBase = info.count < PLUM_RUN_XP.fullRounds ? PLUM_RUN_XP.full : PLUM_RUN_XP.late;
+  const dailyLeft = info.count < PLUM_RUN_CAP;
+  const hasEnergy = finite0(energy) >= PLUM_RUN_COST.energy;
+  const reward = dailyLeft && hasEnergy;
+  return {
+    ms: safeMs, sec: safeMs / 1000, newBest, best, prevBest,
+    count: info.count, cap: info.cap, xp: reward ? xpBase : 0,
+    cost: reward ? { ...PLUM_RUN_COST } : null, reward,
+    reason: reward ? "" : (dailyLeft ? "energy" : "daily_cap"),
+  };
+}
+
+/** 최고 기록만 갱신(횟수·날짜는 오늘 기준으로 정리). 원본 불변. */
+export function recordPlumBest(state, hubId, ms, gameMin) {
+  const base = sanitizeCourtyardState(state);
+  const day = courtyardDay(gameMin);
+  const prev = base.plum[hubId];
+  const prevBest = prev ? Math.floor(finite0(prev.best)) : 0;
+  const msv = Math.floor(finite0(ms));
+  if (!(msv > 0)) return base;
+  const count = prev && prev.day === day ? prev.count : 0;
+  base.plum[hubId] = { day, count, best: prevBest <= 0 || msv < prevBest ? msv : prevBest };
+  return base;
+}
+
+/** 실제 등반 완주 기록 반영 (원본 불변): 보상 있으면 완주 1회+최고, 없으면 최고만. */
+export function recordPlumClimbFinish(state, hubId, gameMin, out) {
+  if (out?.reward) return recordPlumRun(state, hubId, gameMin, { ms: out?.ms });
+  return recordPlumBest(state, hubId, out?.ms, gameMin);
+}
+
 // ---------- Kit 4-B: 궁도 사격 ----------
 export function archeryShotPlan(state, hubId, gameMin, energy) {
   const info = dayCount(state, "archery", hubId, gameMin);

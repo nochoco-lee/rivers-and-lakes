@@ -3,14 +3,17 @@
 // 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612301320";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612301320";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612301320";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612301320";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301320";
-import { Part } from "./geom.js?v=202612301320";
-import { curvedRoof } from "./roof.js?v=202612301320";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612301320";
+import { M, S } from "./state.js?v=202612301405";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612301405";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612301405";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612301405";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301405";
+import { Part } from "./geom.js?v=202612301405";
+import { curvedRoof } from "./roof.js?v=202612301405";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612301405";
+import {
+  climbTargetIndex, climbPoleVisualState, climbCourseWorld, PLUM_CLIMB_POLES, PLUM_CLIMB_SUMMIT_INDEX, PLUM_CLIMB_BELL,
+} from "./plum-climb.js?v=202612301405";
 
 const DARK = 0x4a3826;
 
@@ -662,9 +665,57 @@ function drawMarketPlaza(spec, style, g) {
 // ── Kit 4: 경공 매화장(梅花樁) · 궁도 사대 ─────────────────────────
 function drawPlumArchery(spec, style, g) {
   const Lx = (c) => c.x - spec.cx, Lz = (c) => c.z - spec.cz;
+  // 실제 경공 등반 코스(소림): 기둥 진행 표시·승종·깃발·비컨의 동적 메시 참조
+  let climbFx = null;
+  if (spec.climb) {
+    climbFx = {
+      hubId: S.locationId, poles: [], halo: null, beacon: null, beaconRing: null,
+      bell: null, bellHalo: null, bellPivot: null, bannerPivot: null, chimeRing: null, chimeT: 0,
+      summit: null, bellPos: null,
+    };
+    M.plumClimbFx = climbFx;
+  }
   for (const c of spec.colliders) {
     const lx = Lx(c), lz = Lz(c);
-    if (c.kind === "plum_pole") { // 매화장 기둥: 돌 밑동 + 나무 기둥 + 붉은 띠 + 금빛 윗면의 매화 무늬
+    if (c.kind === "plum_pole" && c.climb) {
+      // 매화장 등반 기둥: 2단 돌 밑동 + 나무 기둥 + 붉은 띠 + 금빛 꼭지 고리·발판 + 매화 꽃잎.
+      // 기둥 높이에 맞춰 밑동·띠·발판이 촘촘히 올라가고, 발판 윗면은 충돌 높이(poleH)와 정확히 같다.
+      const h = c.poleH;
+      const R = c.poleR || 0.7;
+      const isDeck = !!c.summit;
+      C(R * 1.10, R * 1.24, 0.16, style.stoneDark, lx, 0.08, lz, 18, "stone");
+      C(R * 0.96, R * 1.06, 0.16, style.stone, lx, 0.24, lz, 18, "stone");
+      const shaftR = R * (isDeck ? 0.70 : 0.74);
+      const shaftTop = h - 0.16;
+      const sh = Math.max(0.1, shaftTop - 0.32);
+      C(shaftR * 0.92, shaftR, sh, style.wood, lx, 0.32 + sh / 2, lz, 16);
+      for (let by = 0.72; by < h - 0.74; by += 1.02)
+        C(shaftR + 0.018, shaftR + 0.026, 0.14, style.accent, lx, by, lz, 16);
+      C(R * 0.94, R * 0.86, 0.16, style.gold, lx, h - 0.30, lz, 18);
+      C(R, R * 0.97, 0.16, style.gold, lx, h - 0.08, lz, 18);
+      C(R * 0.985, R * 0.985, 0.025, 0xe9c65a, lx, h - 0.0125, lz, 18);
+      const pr = R * (isDeck ? 0.5 : 0.46);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+        const pet = sph(R * 0.17, 6, 4, 0xf3a6c0);
+        pet.scale.y = 0.2;
+        pet.position.set(lx + Math.cos(a) * pr, h + 0.014, lz + Math.sin(a) * pr); g.add(pet);
+      }
+      const heart = sph(R * 0.11, 6, 4, style.gold);
+      heart.scale.y = 0.2; heart.position.set(lx, h + 0.018, lz); g.add(heart);
+      // 진행 링·윗면 글로우 (그룹 안에 두어 staticBatch 병합에서 빠진다 — 동적으로 색이 바뀐다)
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xd9b13d, transparent: true, opacity: 0.34, depthWrite: false });
+      const discMat = new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0, depthWrite: false });
+      const fg = new THREE.Group(); fg.position.set(lx, h, lz); g.add(fg);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 0.93, 0.045, 6, 40), ringMat);
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; fg.add(ring);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(R * 0.9, 32), discMat);
+      disc.rotation.x = -Math.PI / 2; disc.position.y = 0.04; fg.add(disc);
+      if (climbFx) climbFx.poles.push({
+        index: c.index ?? climbFx.poles.length, x: lx, y: h, z: lz, r: R,
+        ringMat, discMat, ring, disc,
+      });
+    } else if (c.kind === "plum_pole") { // (다른 거점) 매화장 기둥: 돌 밑동 + 나무 기둥 + 붉은 띠 + 금빛 윗면의 매화 무늬
       const h = c.poleH;
       C(0.68, 0.76, 0.14, style.stoneDark, lx, 0.07, lz, 14, "stone");
       C(0.55, 0.6, h - 0.14, style.wood, lx, 0.14 + (h - 0.14) / 2, lz, 14);
@@ -753,6 +804,144 @@ function drawPlumArchery(spec, style, g) {
     } else if (c.kind === "sign") {
       drawCourtyardSign(lx, lz, style, spec, g);
     }
+  }
+
+  // ── 소림 경공 등반 코스: 정상 승종(銅鐘)·깃발·비컨·다음 기둥 표식 ──
+  if (climbFx && spec.summitBell) {
+    const sb = spec.summitBell;
+    const sTop = PLUM_CLIMB_POLES[PLUM_CLIMB_SUMMIT_INDEX];
+    const sx = sTop.lx, sz = sTop.lz;
+    const deckH = sTop.h;
+    // 깃발 기둥(정상 동쪽 림 바깥): 지면부터 정상 위로 솟은 붉은 칠 기둥 — 충돌체 없음
+    const px = sx + 1.12, pz = sz;
+    C(0.16, 0.20, 0.16, style.stoneDark, px, 0.08, pz, 10, "stone");
+    C(0.075, 0.095, deckH + 3.15, 0x8a2f22, px, (deckH + 3.15) / 2, pz, 10);
+    C(0.11, 0.10, 0.10, style.gold, px, deckH + 3.18, pz, 10);
+    const fin = sph(0.13, 8, 6, style.gold); fin.position.set(px, deckH + 3.36, pz); g.add(fin);
+    // 가로 팔: 기둥에서 발판 림 위로 뻗어 승종을 건다
+    const armY = deckH + 1.86;
+    const armLen = 0.30;
+    box(armLen, 0.06, 0.06, style.woodDark, px - armLen / 2, armY, pz, g);
+    box(0.05, 0.34, 0.05, style.woodDark, px - 0.06, armY - 0.17, pz, g);
+    // 승종: 팔 끝(sb.lx = 정상 중심 +0.86)에 매달린 청동 종 — 발판 위 1.28m
+    const bellPivot = new THREE.Group(); bellPivot.position.set(sb.lx, armY, pz); g.add(bellPivot);
+    const bellDrop = armY - (deckH + PLUM_CLIMB_BELL.heightAboveDeck);
+    cyl(0.012, 0.012, Math.max(0.05, bellDrop - 0.14), 0x5a3c22, 0, -(bellDrop - 0.14) / 2, 0, bellPivot, 6);
+    const bellMat = new THREE.MeshPhongMaterial({ color: 0xb98a3a, emissive: 0x4a3210, emissiveIntensity: 0.35,
+      shininess: 46, specular: 0x6a5a30, flatShading: true });
+    const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.185, 0.34, 12), bellMat);
+    bellBody.position.set(0, -bellDrop, 0); bellBody.castShadow = true; bellPivot.add(bellBody);
+    const bellRim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.026, 6, 18), bellMat);
+    bellRim.rotation.x = Math.PI / 2; bellRim.position.set(0, -bellDrop - 0.17, 0); bellPivot.add(bellRim);
+    const bellTop = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.02, 6, 14), bellMat);
+    bellTop.position.set(0, -bellDrop + 0.19, 0); bellPivot.add(bellTop);
+    const clapper = sph(0.045, 6, 5, 0x6a4a2e); clapper.position.set(0, -bellDrop - 0.20, 0); bellPivot.add(clapper);
+    const bellHaloMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.22, depthWrite: false });
+    const bellHalo = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), bellHaloMat);
+    bellHalo.position.set(sb.lx, deckH + PLUM_CLIMB_BELL.heightAboveDeck, pz); g.add(bellHalo);
+    // 깃발: 기둥 꼭대기에서 바람에 살랑이는 붉은·금빛 비단 (기둥 바깥쪽 +x로 펄럭)
+    const bannerPivot = new THREE.Group(); bannerPivot.position.set(px, deckH + 2.72, pz); g.add(bannerPivot);
+    box(0.70, 0.05, 0.05, style.woodDark, 0.34, 0.02, 0, bannerPivot);
+    box(0.56, 1.20, 0.035, style.cloth[0], 0.32, -0.64, 0, bannerPivot);
+    box(0.56, 0.11, 0.045, style.gold, 0.32, -0.09, 0, bannerPivot);
+    box(0.56, 0.07, 0.045, style.gold, 0.32, -1.22, 0, bannerPivot);
+    box(0.05, 1.02, 0.04, style.gold, 0.32, -0.65, 0.02, bannerPivot);
+    const emblem = sph(0.11, 8, 6, style.gold); emblem.scale.z = 0.2;
+    emblem.position.set(0.32, -0.52, 0.035); bannerPivot.add(emblem);
+    // 수직 금빛 빛줄기 + 정상 둘레 링 (멀리서도 목표가 보이게 — 은은하게)
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.11,
+      depthWrite: false, side: THREE.DoubleSide });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.24, 7.2, 12, 1, true), beamMat);
+    beam.position.set(sx, deckH + 3.8, sz); g.add(beam);
+    const beaconRingMat = new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.36, depthWrite: false });
+    const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.045, 6, 44), beaconRingMat);
+    beaconRing.rotation.x = Math.PI / 2; beaconRing.position.set(sx, deckH + 0.55, sz); g.add(beaconRing);
+    // 완주 순간 퍼지는 금빛 충격 링 (숨겨 두고 chimeT로 펼친다)
+    const chimeMat = new THREE.MeshBasicMaterial({ color: 0xfff0a8, transparent: true, opacity: 0, depthWrite: false });
+    const chimeRing = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.075, 8, 44), chimeMat);
+    chimeRing.rotation.x = Math.PI / 2;
+    chimeRing.position.set(sx, deckH + PLUM_CLIMB_BELL.heightAboveDeck, sz);
+    chimeRing.visible = false; g.add(chimeRing);
+    // 다음 목표 기둥 위에 떠서 까딱거리는 금빛 고리 + 화살표
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.95, depthWrite: false });
+    const halo = new THREE.Group();
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.055, 8, 32), haloMat);
+    haloRing.rotation.x = -Math.PI / 2; halo.add(haloRing);
+    const haloArrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 4), haloMat);
+    haloArrow.rotation.x = Math.PI; haloArrow.position.y = 0.64; halo.add(haloArrow);
+    g.add(halo);
+    climbFx.bell = bellBody; climbFx.bellHalo = bellHalo; climbFx.bellPivot = bellPivot;
+    climbFx.bannerPivot = bannerPivot; climbFx.beacon = beam; climbFx.beaconRing = beaconRing;
+    climbFx.chimeRing = chimeRing; climbFx.halo = halo;
+    climbFx.summit = { x: sx, y: deckH, z: sz };
+    climbFx.bellPos = { x: sb.lx, y: deckH + PLUM_CLIMB_BELL.heightAboveDeck, z: pz };
+  }
+}
+
+/**
+ * 매화장 등반 코스의 동적 시각 갱신 (main.js syncMeshes에서 매 프레임 호출).
+ *  · 다음 목표 기둥: 금빛 링+윗면 글로우+머리 위 고리/화살표가 둥실둥실
+ *  · 밟은 기둥: 옥빛 링·글로우 (어디까지 왔는지 한눈에)
+ *  · 승종·깃발 살랑임 · 정상 비컨 · 완주 금빛 충격 링
+ */
+export function updatePlumClimbVisuals(dt = 1 / 60, nowMs = 0) {
+  const fx = M.plumClimbFx;
+  if (!fx) return;
+  const t = nowMs / 1000;
+  const run = S.plumClimb;
+  const N = fx.poles.length;
+  for (const fp of fx.poles) {
+    const vis = climbPoleVisualState(run, fp.index, N);
+    if (vis === "next") {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4.2);
+      fp.ringMat.color.setHex(0xffd75e); fp.ringMat.opacity = 0.78 + 0.22 * pulse;
+      fp.discMat.color.setHex(0xffd75e); fp.discMat.opacity = 0.13 + 0.10 * pulse;
+    } else if (vis === "done") {
+      fp.ringMat.color.setHex(0x5fd69a); fp.ringMat.opacity = 0.78;
+      fp.discMat.color.setHex(0x5fd69a); fp.discMat.opacity = 0.16;
+    } else {
+      fp.ringMat.color.setHex(0xd9b13d); fp.ringMat.opacity = 0.32;
+      fp.discMat.color.setHex(0xd9b13d); fp.discMat.opacity = 0;
+    }
+  }
+  if (fx.halo) {
+    const target = climbTargetIndex(run, N);
+    const p = fx.poles[target];
+    if (p) {
+      fx.halo.visible = true;
+      fx.halo.position.set(p.x, p.y + 0.86 + Math.sin(t * 2.6) * 0.10, p.z);
+      const k = (p.r / 0.7) * (1 + 0.06 * Math.sin(t * 4.2));
+      fx.halo.scale.set(k, 1, k);
+      fx.halo.rotation.y = t * 1.1;
+    }
+  }
+  if (fx.bannerPivot) {
+    fx.bannerPivot.rotation.y = Math.sin(t * 1.15) * 0.16;
+    fx.bannerPivot.rotation.z = Math.sin(t * 1.55 + 0.6) * 0.065;
+  }
+  if (fx.bellPivot) {
+    fx.bellPivot.rotation.z = Math.sin(t * 1.4) * 0.055;
+    fx.bellPivot.rotation.x = Math.sin(t * 1.05 + 1) * 0.035;
+  }
+  if (fx.beaconRing) {
+    fx.beaconRing.rotation.z = t * 0.32;
+    fx.beaconRing.position.y = fx.summit.y + 0.55 + Math.sin(t * 1.2) * 0.07;
+  }
+  if (fx.beacon) fx.beacon.material.opacity = 0.09 + 0.045 * Math.sin(t * 1.7);
+  if (fx.bellHalo) {
+    const onSummit = !!(run && run.active && run.reached >= N - 1);
+    fx.bellHalo.material.opacity = onSummit ? 0.5 + 0.34 * Math.sin(t * 5) : 0.18 + 0.08 * Math.sin(t * 2.1);
+    const s = onSummit ? 1 + 0.12 * Math.sin(t * 5) : 1;
+    fx.bellHalo.scale.setScalar(s);
+  }
+  if (fx.chimeRing) {
+    if (fx.chimeT > 0) {
+      fx.chimeT = Math.max(0, fx.chimeT - Math.max(0, dt));
+      const k = 1 - fx.chimeT;
+      fx.chimeRing.visible = true;
+      fx.chimeRing.scale.setScalar(0.5 + k * 3.4);
+      fx.chimeRing.material.opacity = Math.max(0, 0.85 * (1 - k));
+    } else fx.chimeRing.visible = false;
   }
 }
 
@@ -954,7 +1143,13 @@ export function buildCourtyard(el) {
   // ── 상호작용 지점 등록 (courtyard-pilot.js) ────────────────────
   S.courtyardStations ||= [];
   for (const st of spec.stations)
-    S.courtyardStations.push({ ...st, hubId: S.locationId, style: spec.style, kit: spec.kit, courtyardName: spec.name });
+    S.courtyardStations.push({ ...st, hubId: S.locationId, style: spec.style, kit: spec.kit,
+      courtyardName: spec.name, climb: !!spec.climb });
+  // 소림 매화장 실제 등반 코스: 월드 기둥·승종 좌표 (plum-climb.js 판정용)
+  if (spec.climb) {
+    M.plumClimbCourse = { hubId: S.locationId,
+      ...climbCourseWorld({ cx: spec.cx, cz: spec.cz, by: spec.by }) };
+  }
   return spec;
 }
 

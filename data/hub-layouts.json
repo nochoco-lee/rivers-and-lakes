@@ -22620,6 +22620,7 @@
      "kind": "courtyard",
      "kit": "plum_archery",
      "style": "shaolin",
+     "climb": true,
      "name": "소림 매화장",
      "x": 134,
      "z": -23,

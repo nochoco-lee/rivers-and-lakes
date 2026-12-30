@@ -23,6 +23,7 @@ import {
   COURTYARD_KINDS, COURTYARD_STYLES, PLUM_POLES, PLUM_POLE_R, ARCHERY_TARGETS, STELE_SIDES,
   courtyardSpec, courtyardCollision,
 } from "../src/game/courtyard-kits-spec.js";
+import { PLUM_CLIMB_POLES } from "../src/game/plum-climb.js";
 import {
   ARCHERY_ARROWS, ARCHERY_GOLD, ARCHERY_RING, ARCHERY_SHOT_CAP, ARCHERY_SHOT_COST,
   BLESSINGS, COURTYARD_RUMOR_ROLES, FORTUNE_INSIGHT_BONUS, PLUM_RUN_CAP, PLUM_RUN_COST, PLUM_RUN_TIME,
@@ -161,15 +162,36 @@ for (const hubId of ["shaolin", "hangzhou"]) {
       if (kit === "plum_archery") {
         const poles = s.colliders.filter((c: any) => c.kind === "plum_pole");
         assert.equal(poles.length, 8, "매화장 기둥 8개");
-        assert.deepEqual(poles.map((c: any) => +c.poleH.toFixed(2)), PLUM_POLES.map((p) => p.h), "기둥 높이 순서");
-        assert.equal(poles[0].poleH, 0.30, "첫 기둥 0.30m");
-        assert.equal(Math.max(...poles.map((c: any) => c.poleH)), 0.65, "가장 높은 기둥 0.65m");
-        assert.ok(poles.every((c: any) => !c.step), "기둥은 step 없는 충돌체 (걸어서 못 올라감)");
-        assert.ok(poles.every((c: any) => Math.abs(c.w - PLUM_POLE_R * 2) < 1e-6 && Math.abs(c.d - PLUM_POLE_R * 2) < 1e-6), "기둥 굵기 반경 0.6m");
-        for (let i = 1; i < poles.length; i++) {
-          const gap = Math.hypot(poles[i].x - poles[i - 1].x, poles[i].z - poles[i - 1].z);
-          assert.ok(gap >= 1.5 && gap <= 2.0, `기둥 간격 ${gap.toFixed(2)}m (1.5~2.0)`);
-          assert.ok(Math.abs(poles[i].poleH - poles[i - 1].poleH) <= 0.16, "높이 단차 완만");
+        if (hubId === "shaolin") {
+          // 소림: 실제 경공 등반 코스(plum-climb.js) — 감아 오르는 8개 기둥 + 정상 승종(2026-12-30)
+          assert.equal(s.climb, true, "소림 매화장은 등반 코스 옵트인");
+          assert.deepEqual(poles.map((c: any) => +c.poleH.toFixed(2)), PLUM_CLIMB_POLES.map((p) => p.h), "기둥 높이 순서");
+          assert.equal(poles[0].poleH, 0.50, "첫 기둥 0.50m");
+          assert.equal(Math.max(...poles.map((c: any) => c.poleH)), 4.45, "정상 4.45m");
+          assert.ok(poles.every((c: any) => !c.step), "기둥은 step 없는 충돌체 (걸어서 못 올라감)");
+          for (let i = 0; i < poles.length; i++) {
+            const r = PLUM_CLIMB_POLES[i].r;
+            assert.ok(Math.abs(poles[i].w - r * 2) < 1e-6 && Math.abs(poles[i].d - r * 2) < 1e-6, `${i + 1}번 발판 반경 ${r}m`);
+            const prevH = i ? poles[i - 1].poleH : 0;
+            assert.ok(poles[i].poleH - prevH > STEP_UP, `${i + 1}번 높이 단차 ${(poles[i].poleH - prevH).toFixed(2)} > STEP_UP`);
+          }
+          assert.ok(s.summitBell && Number.isFinite(s.summitBell.x) && Number.isFinite(s.summitBell.y), "정상 승종 좌표");
+          const deck = poles[poles.length - 1];
+          assert.ok(Math.abs(s.summitBell.x - deck.x) <= deck.w / 2 && Math.abs(s.summitBell.z - deck.z) <= deck.d / 2,
+            "승종 바로 아래 발판을 밟고 설 수 있다 (착지 방해 없음)");
+        } else {
+          // 다른 거점은 기존 낮은 발판 그대로 (소림 파일럿 범위 밖 — 변경 없음)
+          assert.equal(s.climb, false, "다른 거점은 기존 키트 유지");
+          assert.deepEqual(poles.map((c: any) => +c.poleH.toFixed(2)), PLUM_POLES.map((p) => p.h), "기둥 높이 순서");
+          assert.equal(poles[0].poleH, 0.30, "첫 기둥 0.30m");
+          assert.equal(Math.max(...poles.map((c: any) => c.poleH)), 0.65, "가장 높은 기둥 0.65m");
+          assert.ok(poles.every((c: any) => !c.step), "기둥은 step 없는 충돌체 (걸어서 못 올라감)");
+          assert.ok(poles.every((c: any) => Math.abs(c.w - PLUM_POLE_R * 2) < 1e-6 && Math.abs(c.d - PLUM_POLE_R * 2) < 1e-6), "기둥 굵기 반경 0.6m");
+          for (let i = 1; i < poles.length; i++) {
+            const gap = Math.hypot(poles[i].x - poles[i - 1].x, poles[i].z - poles[i - 1].z);
+            assert.ok(gap >= 1.5 && gap <= 2.0, `기둥 간격 ${gap.toFixed(2)}m (1.5~2.0)`);
+            assert.ok(Math.abs(poles[i].poleH - poles[i - 1].poleH) <= 0.16, "높이 단차 완만");
+          }
         }
         // 도약 발판(polePlatforms)이 기둥마다 같은 높이로 있다
         assert.equal(s.polePlatforms.length, 8, "기둥 발판 8개");
@@ -319,11 +341,14 @@ for (const hubId of ["shaolin", "hangzhou"]) {
       const s = specOf(hubId, "plum_archery");
       const col = courtyardCollision(s);
       const first = s.plumPoles[0];
-      const [dx1, dz1] = unit(first.x - (s.cx - 6.5), first.z - (s.cz + 4.6));
-      const blocked = walk(col, s.cx - 6.5, s.cz + 4.6, dx1, dz1, 100);
+      const startX = s.cx + (hubId === "shaolin" ? -5.8 : -6.5);
+      const startZ = s.cz + (hubId === "shaolin" ? 4.7 : 4.6);
+      const [dx1, dz1] = unit(first.x - startX, first.z - startZ);
+      const blocked = walk(col, startX, startZ, dx1, dz1, 100);
       assert.ok(blocked.maxY < 0.12, "걸어서는 기둥에 못 올라간다");
-      assert.ok(Math.hypot(blocked.x - first.x, blocked.z - first.z) > PLUM_POLE_R + 0.2, "기둥 충돌체에 막힌다");
-      let cur = { x: s.cx - 6.5, y: 0, z: s.cz + 4.6 };
+      const firstR = hubId === "shaolin" ? first.r : PLUM_POLE_R;
+      assert.ok(Math.hypot(blocked.x - first.x, blocked.z - first.z) > firstR + 0.2, "기둥 충돌체에 막힌다");
+      let cur = { x: startX, y: 0, z: startZ };
       for (let i = 0; i < s.plumPoles.length; i++) {
         const p = s.plumPoles[i];
         const r = leapTo(col, cur, p);

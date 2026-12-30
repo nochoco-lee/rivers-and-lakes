@@ -1,35 +1,37 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612301320";
-import { M, S } from "./state.js?v=202612301320";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612301320";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612301320";
-import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612301320";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612301320";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612301320";
-import { $ } from "./dom.js?v=202612301320";
-import { toast, updateHud } from "./ui.js?v=202612301320";
-import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612301320";
-import { step } from "./sim.js?v=202612301320";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612301320";
-import { restoreWilderness } from "./wilderness.js?v=202612301320";
-import { restoreBoatVoyage } from "./river.js?v=202612301320";
-import { locationById } from "./map.js?v=202612301320";
-import { refreshMartialStats } from "./martial.js?v=202612301320";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612301320";
-import { groundHeight, waterAt } from "./physics.js?v=202612301320";
-import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612301320";
-import { storyObjectiveHubId } from "./story.js?v=202612301320";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612301320";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612301320";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612301320";
-import { ensureHorse } from "./horse.js?v=202612301320";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612301320";
-import { updateWeatherFx } from "./weather-fx.js?v=202612301320";
-import { updateWater } from "./water.js?v=202612301320";
-import { updateWind } from "./wind.js?v=202612301320";
-import { updateSurfaceMaterials } from "./textures.js?v=202612301320";
-import { updateContactShadows } from "./contact-shadow.js?v=202612301320";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612301405";
+import { M, S } from "./state.js?v=202612301405";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612301405";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612301405";
+import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612301405";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612301405";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612301405";
+import { $ } from "./dom.js?v=202612301405";
+import { toast, updateHud } from "./ui.js?v=202612301405";
+import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612301405";
+import { step } from "./sim.js?v=202612301405";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612301405";
+import { restoreWilderness } from "./wilderness.js?v=202612301405";
+import { restoreBoatVoyage } from "./river.js?v=202612301405";
+import { locationById } from "./map.js?v=202612301405";
+import { refreshMartialStats } from "./martial.js?v=202612301405";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612301405";
+import { groundHeight, waterAt } from "./physics.js?v=202612301405";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612301405";
+import { storyObjectiveHubId } from "./story.js?v=202612301405";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612301405";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612301405";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612301405";
+import { ensureHorse } from "./horse.js?v=202612301405";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612301405";
+import { updateWeatherFx } from "./weather-fx.js?v=202612301405";
+import { updateWater } from "./water.js?v=202612301405";
+import { updateWind } from "./wind.js?v=202612301405";
+import { updateSurfaceMaterials } from "./textures.js?v=202612301405";
+import { updateContactShadows } from "./contact-shadow.js?v=202612301405";
+import { updatePlumClimbVisuals } from "./courtyard-kits.js?v=202612301405";
+import { updatePlumClimbHud, debugStartPlumClimb } from "./courtyard-pilot.js?v=202612301405";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -264,6 +266,8 @@ export function syncMeshes(dt = 1 / 60) {
   updateOccluders(target);
   updateHubLod();
   updateHud();
+  updatePlumClimbVisuals(dt, performance.now()); // 소림 매화장: 다음 기둥 하이라이트·승종·깃발 살랑임
+  updatePlumClimbHud(); // 등반 중 미니 HUD 필
 }
 
 // ---------- 소리 장면 (docs/audio.md) ----------
@@ -670,6 +674,9 @@ export function parseTestParams(search) {
   const camDist = num("camdist"); if (camDist !== null) out.camDist = camDist;
   const camPitchDeg = num("campitch"); if (camPitchDeg !== null) out.camPitchDeg = camPitchDeg;
   const camYawDeg = num("camyaw"); if (camYawDeg !== null) out.camYawDeg = camYawDeg;
+  // 매화장 등반 검수 보조: climb=N(0번 기둥부터) · climbMs=누적 ms — 실제 등반 상태기계로 그 자리에 선다
+  const climb = num("climb"); if (climb !== null) out.climb = climb;
+  const climbMs = num("climbMs"); if (climbMs !== null) out.climbMs = climbMs;
   return out;
 }
 export function startTestEntry(params) {
@@ -694,6 +701,10 @@ export function startTestEntry(params) {
   if (params.camPitchDeg != null) setCamPitch(params.camPitchDeg * Math.PI / 180);
   if (params.camYawDeg != null) setCamYaw(params.camYawDeg * Math.PI / 180);
   if (params.camDist != null) S.testCamDist = params.camDist;
+  if (params.climb != null) {
+    const c = debugStartPlumClimb(params.climb, params.climbMs ?? 0);
+    if (c) S.player.pos.set(c.x, c.y, c.z);
+  }
   if (params.gameMin !== null) S.gameMin = params.gameMin;
   if (params.weather) forceWeather(params.weather, 0.85, 100000);
   if (params.freeze) S.timeScale = 0;
@@ -701,7 +712,8 @@ export function startTestEntry(params) {
     document.body.dataset.testMode = "ready";
   if (typeof window !== "undefined")
     window.__ganghohaengTest = { started: true, origin, hub: S.locationId,
-      x: S.player.pos.x, z: S.player.pos.z, gameMin: S.gameMin };
+      x: S.player.pos.x, z: S.player.pos.z, gameMin: S.gameMin,
+      climb: params.climb ?? null };
   console.log(`[test] entered origin=${origin} hub=${S.locationId} ` +
     `pos=(${S.player.pos.x.toFixed(1)},${S.player.pos.z.toFixed(1)}) ` +
     `gameMin=${Math.round(S.gameMin)} weather=${params.weather || "auto"}`);
