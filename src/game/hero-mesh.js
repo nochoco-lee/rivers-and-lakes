@@ -1,5 +1,5 @@
 // hero-mesh.js — 주인공 모델용 도구: 뼈대 가중치를 가진 메시 빌더와 캔버스 텍스처.
-import { add, sub, mul, norm, cross, dot } from "./geom.js?v=202612302390";
+import { add, sub, mul, norm, cross, dot } from "./geom.js?v=202612310100";
 
 /** 재질별로 점을 모아 SkinnedMesh(또는 rigid Mesh)를 만든다. 좌표는 바인드 자세의 모델 좌표(m). */
 export class SkinBuilder {
