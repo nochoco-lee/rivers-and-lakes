@@ -1,29 +1,31 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612301445";
-import { M, S } from "./state.js?v=202612301445";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612301445";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612301445";
-import { mountainPeak } from "./landforms.js?v=202612301445";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612301445";
-import { AssetManager } from "./assets.js?v=202612301445";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612301445";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612301445";
-import { buildInnVillage } from "./hub.js?v=202612301445";
-import { assignSchedules } from "./schedule.js?v=202612301445";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612301445";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612301445";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612301445";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301445";
-import { batchStaticGroups } from "./static-batch.js?v=202612301445";
-import { windMat } from "./wind.js?v=202612301445";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612301445";
-import { roadDetailPoints } from "./ground-detail.js?v=202612301445";
-import { buildArenaStage } from "./arena-kit.js?v=202612301445";
-import { arenaZonesFromLayout } from "./duel-rules.js?v=202612301445";
-import { buildCourtyard } from "./courtyard-kits.js?v=202612301445";
-import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612301445";
-export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612301445";
+import { hubLayoutOf, npcProfileDefs } from "./data.js?v=202612301530";
+import { profileMap, nameplateText } from "./npc-profiles.js?v=202612301530";
+import { createDummyState } from "./mastery-demo.js?v=202612301530";
+import { M, S } from "./state.js?v=202612301530";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612301530";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612301530";
+import { mountainPeak } from "./landforms.js?v=202612301530";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612301530";
+import { AssetManager } from "./assets.js?v=202612301530";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612301530";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612301530";
+import { buildInnVillage } from "./hub.js?v=202612301530";
+import { assignSchedules } from "./schedule.js?v=202612301530";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612301530";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612301530";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612301530";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301530";
+import { batchStaticGroups } from "./static-batch.js?v=202612301530";
+import { windMat } from "./wind.js?v=202612301530";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612301530";
+import { roadDetailPoints } from "./ground-detail.js?v=202612301530";
+import { buildArenaStage } from "./arena-kit.js?v=202612301530";
+import { arenaZonesFromLayout } from "./duel-rules.js?v=202612301530";
+import { buildCourtyard } from "./courtyard-kits.js?v=202612301530";
+import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612301530";
+export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612301530";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -486,22 +488,30 @@ export function buildLayoutProp(prop) {
       tagOccluder(g, "shell"); M.chunkGroup = saved; return;
     }
     case "dummy": { // 목인항 목인 (나무 기둥 + 짚 몸통 훈련용 목인)
+      // 밑동을 축으로 실시간으로 기울 수 있게 부품을 pivot 그룹에 담는다
+      // (pivot 은 Group 이라 static-batch 병합에서 자동으로 빠진다).
       const s = prop.scale || 1;
-      cyl(0.13 * s, 0.17 * s, 0.5 * s, 0x5f4630, 0, 0.25 * s, 0, M.chunkGroup, 8);
-      cyl(0.07 * s, 0.07 * s, 1.5 * s, 0x6a4f30, 0, 1.25 * s, 0, M.chunkGroup, 8);
-      box(1.3 * s, 0.14 * s, 0.14 * s, 0x6a4f30, 0, 1.78 * s, 0);
-      box(0.26 * s, 0.2 * s, 0.2 * s, 0xb89a6a, 0, 1.9 * s, 0);
+      const pivot = new THREE.Group(); g.add(pivot);
+      g.userData.staticBatch = false;
+      const P = pivot;
+      cyl(0.13 * s, 0.17 * s, 0.5 * s, 0x5f4630, 0, 0.25 * s, 0, P, 8);
+      cyl(0.07 * s, 0.07 * s, 1.5 * s, 0x6a4f30, 0, 1.25 * s, 0, P, 8);
+      box(1.3 * s, 0.14 * s, 0.14 * s, 0x6a4f30, 0, 1.78 * s, 0, P);
+      box(0.26 * s, 0.2 * s, 0.2 * s, 0xb89a6a, 0, 1.9 * s, 0, P);
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.27 * s, 0.2 * s, 0.78 * s, 9), mat(0xc2a878));
-      body.position.set(0, 1.4 * s, 0); body.castShadow = true; g.add(body);
+      body.position.set(0, 1.4 * s, 0); body.castShadow = true; P.add(body);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.2 * s, 9, 7), mat(0xd8c8a0));
-      head.position.set(0, 2.05 * s, 0); head.castShadow = true; g.add(head);
+      head.position.set(0, 2.05 * s, 0); head.castShadow = true; P.add(head);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(0.29 * s, 0.29 * s, 0.1 * s, 9), mat(0x9a3a2a));
-      band.position.set(0, 1.5 * s, 0); g.add(band);
+      band.position.set(0, 1.5 * s, 0); P.add(band);
       addCollider(x, z, 0.7 * s, 0.7 * s, y + 2.2 * s);
       addStaticContactShadow(x, z, y, 0.5 * s, 0.5 * s, prop.rotationY || 0);
       // 목인은 어느 거점에서든 목인항 수련 상호작용 지점이 된다 (arena-pilot.js)
       (S.arenaStations ||= []).push({ kind: "dummies", hubId: S.locationId, x, z, y,
         title: "목인항", radius: 2.4, points: [{ x, z }], source: "prop" });
+      // 소림 실연(강도 차등 타격) 대상으로 등록 — pivot 을 밑동 축으로 기울인다
+      if (S.locationId === "shaolin") (M.dummies ||= []).push({
+        x, y, z, scale: s, group: g, pivot, state: createDummyState() });
       tagOccluder(g, "shell"); M.chunkGroup = saved; return;
     }
     case "incense": { // 향로 (사찰 마당·전각 앞)
@@ -577,6 +587,7 @@ export function buildHubFromLayout(loc, layout) {
   S.arenaStations = []; // 연무대 상호작용 지점 (arena-kit.js·dummy prop이 등록)
   S.courtyardStations = []; // 거점 생활키트 상호작용 지점 (courtyard-kits.js가 등록)
   M.plumClimbFx = null; M.plumClimbCourse = null; S.plumClimb = null; // 소림 매화장 등반 코스 런타임(거점 로드 때 초기화)
+  M.dummies = []; M.masteryDemo = null; // 소림 실연(목인 스프링·매화장 사범) 런타임 — 거점 로드 때 초기화
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
   const roadLayers = roadSurfaceLayers(layout.roads || []);
@@ -607,9 +618,24 @@ export function buildHubFromLayout(loc, layout) {
   for (const prop of layout.props || []) buildLayoutProp(prop);
   if (isCityDressLayout(layout)) buildCityDressing(layout, loc); // 도시 대로·빈 터 생활 장식 (2026-12-29 Phase 2)
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
+  // 인물 프로필 레이어는 소림(shaolin)에만 적용한다 — 다른 28개 거점 데이터는 그대로 둔다.
+  const profMap = S.locationId === "shaolin" ? profileMap(npcProfileDefs()) : null;
   for (const def of layout.npcs) {
     const npc = makeNpc(def.id, def.name, def.x, def.z,
       def.color ?? NPC_COLORS[def.role] ?? 0x9a7a4a, def.line, def.role, def.y || 0);
+    if (profMap) {
+      const prof = profMap.get(def.id);
+      if (prof) {
+        npc.profile = prof;
+        npc.roleTitle = prof.title || def.name; // 원래 직함 보존 (기존 name 매칭 호환)
+        npc.title = npc.roleTitle;
+        npc.name = prof.name; // 개인 이름·법명
+        // 머리 위 이름표를 실명으로 교체 (라벨 스프라이트는 공유 캐시 → 교체만 한다)
+        if (npc.mesh.label) npc.mesh.group.remove(npc.mesh.label);
+        const lb = label(nameplateText(prof), prof.epithet ? "#ffe9a8" : "#fff");
+        lb.position.y = 2.45; npc.mesh.group.add(lb); npc.mesh.label = lb;
+      }
+    }
     npc.job = def.job || null;          // 서비스/의뢰 수주 메뉴 결정 (actions.js)
     npc.faction = def.faction || null;  // 접경 시장 연락책·순찰처럼 거점 진영과 다를 때
     npc.zone = def.zone || null;

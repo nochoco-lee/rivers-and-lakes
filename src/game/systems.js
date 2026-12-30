@@ -1,17 +1,17 @@
 // systems.js — 평판·소문·은원·증거 조사
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612301445";
-import { M, S, checkTitleChange } from "./state.js?v=202612301445";
-import { label } from "./scene.js?v=202612301445";
-import { toast } from "./ui.js?v=202612301445";
-import { onCrimeWitnessed } from "./hostility.js?v=202612301445";
-import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612301445";
-import { npcScheduleDialogue } from "./schedule.js?v=202612301445";
-import { sectDefs } from "./data.js?v=202612301445";
-import { currentWeatherEffects } from "./weather.js?v=202612301445";
-import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612301445";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301445";
-import { sparMasterGreeting } from "./arena-rules.js?v=202612301445";
+import { CRIME_GRUDGE, CRIME_HEAT, CRIME_HONOR, CRIME_NAME, CRIME_SEVERITY, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, IDENTIFY_BASE, RUMOR_RANGE, RUMOR_RANGE_BEGGAR, WITNESS_RANGE, clampStanding, evidenceDays, inAlley, investigationDays, isVillain, titleFor, zoneKindAt, zoneRule } from "./rules.js?v=202612301530";
+import { M, S, checkTitleChange } from "./state.js?v=202612301530";
+import { label } from "./scene.js?v=202612301530";
+import { toast } from "./ui.js?v=202612301530";
+import { onCrimeWitnessed } from "./hostility.js?v=202612301530";
+import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, personalityFor } from "./behavior.js?v=202612301530";
+import { npcScheduleDialogue } from "./schedule.js?v=202612301530";
+import { sectDefs } from "./data.js?v=202612301530";
+import { currentWeatherEffects } from "./weather.js?v=202612301530";
+import { crimeCreditLoss, crimeStandingLoss, recordIdentifiedCrime, recordWitnessedCrime } from "./crime.js?v=202612301530";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301530";
+import { sparMasterGreeting } from "./arena-rules.js?v=202612301530";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
@@ -42,7 +42,7 @@ export function npcLine(n) {
     ? sectDefs().find((x) => x.homeHubId === S.locationId ||
         (x.branchHubIds || []).includes(S.locationId)) : null;
   const innerNpc = n.zone === "outer" || n.zone === "core" ||
-    /지객|연무장|수제자|장서각|계율|장로|내문지기|산문지기|반당지기|약방 제자|대장간 제자/.test(n.name || "");
+    /지객|연무장|수제자|장서각|계율|장로|내문지기|산문지기|반당지기|약방 제자|대장간 제자/.test(`${n.name || ""} ${n.roleTitle || ""}`);
   if (hubSect && innerNpc && !(aff && aff.sectId === hubSect.id) &&
       !(S.sectAlert && S.sectAlert.stage >= 2) && !n.memories.length) {
     const blood = (S.faction === "jeongpa" && hubSect.faction === "magyo") ||

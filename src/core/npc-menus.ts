@@ -57,6 +57,8 @@ export const menuGateById = (id: string, gates: MenuGate[]) =>
 
 export interface MenuNpcInfo {
   id?: string; name?: string; job?: string | null; role?: string;
+  /** 원래 직함(인물 레이어 적용 뒤에도 이름 키워드 게이트 호환). */
+  roleTitle?: string | null; title?: string | null;
 }
 /**
  * 이 NPC에게 이 메뉴가 붙어도 되는가. jobs/roles/nameIncludes/ids 중
@@ -71,7 +73,8 @@ export function menuAllowed(id: string, npc: MenuNpcInfo,
   if (gate.jobs) checks.push(!!npc.job && gate.jobs.includes(npc.job));
   if (gate.roles) checks.push(!!npc.role && gate.roles.includes(npc.role));
   if (gate.nameIncludes)
-    checks.push(gate.nameIncludes.some((w) => (npc.name || "").includes(w)));
+    checks.push(gate.nameIncludes.some((w) =>
+      (`${npc.name || ""} ${npc.roleTitle || npc.title || ""}`).includes(w)));
   if (gate.ids) checks.push(!!npc.id && gate.ids.includes(npc.id));
   return !checks.length || checks.some(Boolean);
 }

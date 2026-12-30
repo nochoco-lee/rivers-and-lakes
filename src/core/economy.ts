@@ -109,10 +109,12 @@ export function sanitizeInventory(raw: unknown, validIds?: Iterable<string>): In
 export interface ShopNpcInfo {
   id?: string; name?: string; job?: string | null; role?: string;
   zoneKind?: string | null; // alley면 정보상도 암시장 취급
+  /** 원래 직함(인물 레이어 적용 뒤에도 상점 종류 판정 호환). */
+  roleTitle?: string | null; title?: string | null;
 }
 /** 이 NPC가 상점 주인인가. 아니면 null. job은 추론된 직업까지 넣어 준다. */
 export function shopKindForNpc(npc: ShopNpcInfo): ShopKind | null {
-  const name = npc.name || "";
+  const name = `${npc.name || ""} ${npc.roleTitle || npc.title || ""}`;
   if (npc.job === "wanted" || /빚쟁이|창고지기|마방/.test(name)) return null;
   switch (npc.job) {
     case "pharmacist": return "pharmacy";

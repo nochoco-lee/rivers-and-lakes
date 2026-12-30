@@ -13,7 +13,7 @@
 // 여기서 월드 좌표로 옮긴다. 입구는 남쪽(+z).
 import {
   PLUM_CLIMB_POLES, PLUM_CLIMB_BELL, PLUM_CLIMB_FINISH_MARKER, PLUM_CLIMB_SUMMIT_INDEX,
-} from "./plum-climb.js?v=202612301445";
+} from "./plum-climb.js?v=202612301530";
 
 export const COURTYARD_STEP_UP = 0.42; // collision-core.STEP_UP 미러
 export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"];
@@ -516,6 +516,11 @@ function buildPlumArcherySpec(spec, addC, addP, addStation, el) {
   addStation("plum_start", -5.8, 4.7, 2.4, "매화장 시발점");
   addStation("archery_line", 5.4, 3.2, 2.6, "궁도 사대");
   spec.label = { x: spec.cx, y: spec.by + 4.6, z: spec.cz + 1.0, scale: [3.2, 0.8] };
+  if (climb) {
+    // 소림 매화장: 8번 정상 기둥(4.45m)·승종·정상에 선 플레이어 이름표와 겹치지 않게
+    // 이름표를 궁도 사대 쪽(+x)으로 비키고 1.7m 높인다 (2026-12-30 손질).
+    spec.label = { x: spec.cx + 1.8, y: spec.by + 6.3, z: spec.cz + 3.2, scale: [3.2, 0.8] };
+  }
 }
 
 // ── Kit 5: 석비림(石碑林) · 기원 사당 (16×14) ───────────────────────

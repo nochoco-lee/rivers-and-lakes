@@ -1,0 +1,2807 @@
+{
+ "schemaVersion": 1,
+ "hubId": "shaolin",
+ "note": "소림사 115명 NPC 인물 레이어(이름·직함·별호·능력·성격·배경·인연). hub-layouts.json의 id/name/role/job/line은 그대로 두고 뒤에 얹는다. tools/gen-shaolin-profiles.py로 생성.",
+ "profiles": [
+  {
+   "id": "shaolin_innkeeper",
+   "name": "진만석",
+   "title": "숭산객잔 주인",
+   "age": 54,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 18,
+    "innerQi": 12,
+    "lightness": 9,
+    "medicine": 14,
+    "grit": 58
+   },
+   "personality": "수다스러움",
+   "background": "등봉촌 길목에서 서른 해째 숭산객잔을 지키고 있다. 하산하는 소림 무승과 숭산을 오르는 순례객 모두에게 마른 양식을 댄다.",
+   "relations": [
+    {
+     "targetId": "shaolin_host",
+     "type": "오랜 거래",
+     "note": "손님을 객잔으로 보내는 사이"
+    },
+    {
+     "targetId": "shaolin_waiter",
+     "type": "주인",
+     "note": "점소이 진소이를 손님 앞에 세운다"
+    },
+    {
+     "targetId": "shaolin_inn_rumor",
+     "type": "손님",
+     "note": "숭산객잔 단골 소문객"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_waiter",
+   "name": "진소이",
+   "title": "점소이",
+   "age": 19,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 11,
+    "innerQi": 7,
+    "lightness": 14,
+    "medicine": 8,
+    "grit": 36
+   },
+   "personality": "쾌활함",
+   "background": "숭산객잔 점소이로 일한 지 석 달 된 소년이다. 그릇을 나르다 소림 승려들의 입담을 옮겨 듣고, 객잔 소문을 누구보다 먼저 안다.",
+   "relations": [
+    {
+     "targetId": "shaolin_innkeeper",
+     "type": "도련님",
+     "note": "점소이 진소이를 손님 앞에 세운다"
+    },
+    {
+     "targetId": "shaolin_inn_rumor",
+     "type": "단골",
+     "note": "소문객의 술상을 담당한다"
+    },
+    {
+     "targetId": "shaolin_rest_guest",
+     "type": "손님",
+     "note": "산채주루 손님에게 음식을 나른다"
+    },
+    {
+     "targetId": "shaolin_beggar",
+     "type": "소문 거래",
+     "note": "객잔 점소이에게서 마을 소식을 듣는다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_pharmacist",
+   "name": "한재원",
+   "title": "보리약방 주인",
+   "age": 49,
+   "origin": "낙양",
+   "stats": {
+    "martial": 14,
+    "innerQi": 22,
+    "lightness": 8,
+    "medicine": 72,
+    "grit": 52
+   },
+   "personality": "신중함",
+   "background": "낙양 약방에서 조제 솜씨를 익힌 뒤 보리약방을 열었다. 소림 약사전에서 내려오는 금창약 처방을 섞어 산행객의 타박상을 돌본다.",
+   "relations": [
+    {
+     "targetId": "shaolin_sect_pharmacist",
+     "type": "약재 거래",
+     "note": "본초원 약초와 처방을 주고받는다"
+    },
+    {
+     "targetId": "shaolin_med_helper",
+     "type": "약사전 동자",
+     "note": "동자의 환약 빚기를 살펴 준다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_bookseller",
+   "name": "유문선",
+   "title": "천축서점 주인",
+   "age": 57,
+   "origin": "개봉",
+   "stats": {
+    "martial": 8,
+    "innerQi": 14,
+    "lightness": 6,
+    "medicine": 28,
+    "grit": 46
+   },
+   "personality": "묵묵함",
+   "background": "개봉 시전의 서점을 접고 숭산 아래 천축서점을 차렸다. 무학 서적과 강호 소설을 손수 베껴 팔며, 손님에게 한 줄도 먼저 말을 걸지 않는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_librarian",
+     "type": "거래",
+     "note": "천축서점에서 무학 서적을 들인다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_clothier",
+   "name": "심초연",
+   "title": "가사포목 주인",
+   "age": 43,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 9,
+    "innerQi": 8,
+    "lightness": 10,
+    "medicine": 16,
+    "grit": 44
+   },
+   "personality": "다정함",
+   "background": "등봉촌에서 승려들의 가사와 무인의 도포를 짓는다. 소림 승려들이 입는 누런 가사의 매듭을 유난히 정갈하게 꿰맨다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_grocer",
+   "name": "조만복",
+   "title": "등봉잡화 주인",
+   "age": 45,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 12,
+    "innerQi": 9,
+    "lightness": 8,
+    "medicine": 22,
+    "grit": 48
+   },
+   "personality": "익살스러움",
+   "background": "등봉잡화는 산행 필수품이 한 자리에 모인 곳이다. 건량과 금창약, 밧줄을 챙기며 산 오르는 이에게 너덜너덜한 농담을 던진다.",
+   "relations": [
+    {
+     "targetId": "shaolin_porter1",
+     "type": "짐 나르기",
+     "note": "산행 물품을 짐꾼에게 맡긴다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_smith",
+   "name": "장철",
+   "title": "대장장이",
+   "age": 50,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 30,
+    "innerQi": 24,
+    "lightness": 10,
+    "medicine": 8,
+    "grit": 66
+   },
+   "personality": "무뚝뚝함",
+   "background": "소림 병기방 조수를 지내다 등봉촌 대장간을 열었다. 소림 승려가 쓰는 곤봉과 선장의 무게를 눈금 없이도 맞힌다.",
+   "relations": [
+    {
+     "targetId": "shaolin_sect_smith",
+     "type": "병기 거래",
+     "note": "소림 병기방의 곤봉·선장을 단조한다"
+    },
+    {
+     "targetId": "shaolin_smith_helper",
+     "type": "옛 동료",
+     "note": "대장간 시절 함께 풀무를 부치던 사이"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_restaurant",
+   "name": "백복순",
+   "title": "산채주루 주인",
+   "age": 47,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 10,
+    "innerQi": 8,
+    "lightness": 8,
+    "medicine": 18,
+    "grit": 50
+   },
+   "personality": "수다스러움",
+   "background": "산채주루는 하산한 소림 제자들이 즐겨 찾는 곳이다. 제철 산채로 짓는 산채비빔밥 냄새가 골목 끝까지 퍼진다.",
+   "relations": [
+    {
+     "targetId": "shaolin_rest_guest",
+     "type": "단골",
+     "note": "산채비빔밥을 즐기는 손님"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_tea",
+   "name": "노은하",
+   "title": "청죽다관 주인",
+   "age": 39,
+   "origin": "항주",
+   "stats": {
+    "martial": 7,
+    "innerQi": 14,
+    "lightness": 8,
+    "medicine": 22,
+    "grit": 42
+   },
+   "personality": "온화함",
+   "background": "항주 다관에서 차를 배워 청죽다관을 냈다. 숭산 계곡물을 길어다 차를 우리며, 손님의 마음이 어지러우면 말보다 먼저 찻잔을 채운다.",
+   "relations": [
+    {
+     "targetId": "shaolin_tea_guest",
+     "type": "단골",
+     "note": "청죽다관 구석 자리 손님"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_station",
+   "name": "구사평",
+   "title": "등봉역참지기",
+   "age": 53,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 16,
+    "innerQi": 10,
+    "lightness": 12,
+    "medicine": 10,
+    "grit": 54
+   },
+   "personality": "신중함",
+   "background": "등봉역참지기로 말과 마차를 맡는다. 역참 표지에 적은 장부가 틀리면 밤이 새더라도 다시 맞춰 보는 고집이 있다.",
+   "relations": [
+    {
+     "targetId": "shaolin_porter1",
+     "type": "역참지기",
+     "note": "역참 말과 짐을 함께 챙긴다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_beggar",
+   "name": "홍칠",
+   "title": "개방 거지",
+   "age": 58,
+   "origin": "하남",
+   "stats": {
+    "martial": 24,
+    "innerQi": 20,
+    "lightness": 40,
+    "medicine": 20,
+    "grit": 62
+   },
+   "personality": "익살스러움",
+   "background": "개방 등봉촌 분타의 소문꾼으로 떠돌다 숭산 아래에 자리를 잡았다. 소림 산문 밖에서 오가는 이야기를 푼돈에 넘기고, 큰 소식은 술로 받는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_inn_rumor",
+     "type": "소문 거래",
+     "note": "객잔 소문을 푼돈에 사고판다"
+    },
+    {
+     "targetId": "shaolin_waiter",
+     "type": "소문 거래",
+     "note": "객잔 점소이에게서 마을 소식을 듣는다"
+    }
+   ],
+   "epithet": "숭산 거지왕(嵩山丐王)"
+  },
+  {
+   "id": "shaolin_resident1",
+   "name": "고만석",
+   "title": "등봉촌 주민",
+   "age": 44,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 12,
+    "innerQi": 8,
+    "lightness": 10,
+    "medicine": 10,
+    "grit": 50
+   },
+   "personality": "쾌활함",
+   "background": "등봉촌에서 대대로 밭을 갈아 온 집안이다. 새벽마다 소림 산문 아래 장터에 채소를 내며 마을이 커지는 걸 지켜봤다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_resident2",
+   "name": "이화령",
+   "title": "등봉촌 주민",
+   "age": 37,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 8,
+    "innerQi": 6,
+    "lightness": 9,
+    "medicine": 26,
+    "grit": 44
+   },
+   "personality": "다정함",
+   "background": "등봉촌 우물가에서 아이들을 돌보며 약초를 말린다. 소림 산길에서 발을 삐는 행인에게 집 부엌의 찻물을 내주곤 한다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_resident3",
+   "name": "박두산",
+   "title": "등봉촌 주민",
+   "age": 55,
+   "origin": "숭산",
+   "stats": {
+    "martial": 20,
+    "innerQi": 12,
+    "lightness": 14,
+    "medicine": 12,
+    "grit": 60
+   },
+   "personality": "무뚝뚝함",
+   "background": "숭산 자락에서 산나물과 땔나무를 캐는 산꾼이다. 말수는 적어도 산길의 갈림길은 소림 승려보다 정확히 꿰고 있다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_resident4",
+   "name": "최도경",
+   "title": "등봉촌 주민",
+   "age": 41,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 10,
+    "innerQi": 12,
+    "lightness": 8,
+    "medicine": 18,
+    "grit": 48
+   },
+   "personality": "신중함",
+   "background": "등봉촌 장터의 좌판 셈을 맡아 온 사람이다. 소림에서 내려오는 순례객 값과 마을 장꾼 값이 어긋나지 않게 살핀다.",
+   "relations": [
+    {
+     "targetId": "shaolin_shrine_village",
+     "type": "동네 사람",
+     "note": "등봉사당 향을 함께 챙긴다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_resident5",
+   "name": "윤소분",
+   "title": "등봉촌 주민",
+   "age": 33,
+   "origin": "낙양",
+   "stats": {
+    "martial": 7,
+    "innerQi": 7,
+    "lightness": 8,
+    "medicine": 14,
+    "grit": 40
+   },
+   "personality": "수다스러움",
+   "background": "낙양에서 시집와 등봉촌에 살며 바느질로 생계를 잇는다. 마을의 크고 작은 일은 그녀의 입에서 한 번 다듬어져 퍼진다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_traveler1",
+   "name": "남궁연",
+   "title": "강호 여행객",
+   "age": 27,
+   "origin": "강남",
+   "stats": {
+    "martial": 46,
+    "innerQi": 34,
+    "lightness": 48,
+    "medicine": 14,
+    "grit": 52
+   },
+   "personality": "호기심",
+   "background": "강남 남궁세가의 문객으로 소림 대웅보전을 참배하러 올라왔다. 무공보다 소림 승려들의 일과와 수행처를 밤낮없이 묻는다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_porter1",
+   "name": "우덕구",
+   "title": "짐꾼",
+   "age": 29,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 16,
+    "innerQi": 10,
+    "lightness": 14,
+    "medicine": 8,
+    "grit": 64
+   },
+   "personality": "인내심",
+   "background": "소림 산길의 돌계단을 오르내리며 짐을 나른다. 승려들이 드나드는 물품은 대개 그의 등에 실려 산문을 넘는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_grocer",
+     "type": "잡화 주인",
+     "note": "산행 물품을 짐꾼에게 맡긴다"
+    },
+    {
+     "targetId": "shaolin_station",
+     "type": "짐꾼",
+     "note": "역참 말과 짐을 함께 챙긴다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_school_teacher",
+   "name": "백문수",
+   "title": "등봉학당 선생",
+   "age": 61,
+   "origin": "개봉",
+   "stats": {
+    "martial": 10,
+    "innerQi": 14,
+    "lightness": 6,
+    "medicine": 22,
+    "grit": 58
+   },
+   "personality": "엄격함",
+   "background": "등봉학당을 세워 마을 아이들에게 천자문과 경서를 가르친다. 글은 사람의 됨됨이를 세운다는 말을 입에 달고 산다.",
+   "relations": [
+    {
+     "targetId": "shaolin_school_student",
+     "type": "스승",
+     "note": "등봉학당에서 천자문을 가르친다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_school_student",
+   "name": "송효린",
+   "title": "등봉학당 학동",
+   "age": 11,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 4,
+    "innerQi": 3,
+    "lightness": 6,
+    "medicine": 4,
+    "grit": 22
+   },
+   "personality": "쾌활함",
+   "background": "등봉학당에서 천자문을 외우는 학동이다. 수업이 끝나면 소림 산문 쪽으로 달려가 승려들의 권법 연습을 구경한다.",
+   "relations": [
+    {
+     "targetId": "shaolin_school_teacher",
+     "type": "학동",
+     "note": "등봉학당에서 천자문을 가르친다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_shrine_village",
+   "name": "맹노인",
+   "title": "등봉사당 지기",
+   "age": 70,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 8,
+    "innerQi": 12,
+    "lightness": 5,
+    "medicine": 20,
+    "grit": 60
+   },
+   "personality": "온화함",
+   "background": "등봉사당을 쓸고 향을 받드는 지기다. 마을 사람들이 산신께 빌고 가면, 그는 그 이름을 조용히 손수 적어 둔다.",
+   "relations": [
+    {
+     "targetId": "shaolin_resident4",
+     "type": "사당 지기",
+     "note": "등봉사당 향을 함께 챙긴다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_rest_guest",
+   "name": "하유선",
+   "title": "주루 손님",
+   "age": 34,
+   "origin": "개봉",
+   "stats": {
+    "martial": 14,
+    "innerQi": 10,
+    "lightness": 12,
+    "medicine": 10,
+    "grit": 44
+   },
+   "personality": "수다스러움",
+   "background": "개봉에서 장사를 다니다 산채주루의 산채비빔밥 맛에 반해 자주 들른다. 주루에 앉아 하루 종일 장사 이야기를 풀어 놓는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_waiter",
+     "type": "점소이",
+     "note": "산채주루 손님에게 음식을 나른다"
+    },
+    {
+     "targetId": "shaolin_restaurant",
+     "type": "주루 주인",
+     "note": "산채비빔밥을 즐기는 손님"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_tea_guest",
+   "name": "성문하",
+   "title": "다관 차객",
+   "age": 46,
+   "origin": "서안",
+   "stats": {
+    "martial": 20,
+    "innerQi": 16,
+    "lightness": 10,
+    "medicine": 24,
+    "grit": 52
+   },
+   "personality": "묵묵함",
+   "background": "서안에서 서책을 사러 온 행상인이다. 청죽다관 구석 자리에 앉아 차 향만 맡고, 한 잔이 식을 때까지 말을 아낀다.",
+   "relations": [
+    {
+     "targetId": "shaolin_tea",
+     "type": "다관 주인",
+     "note": "청죽다관 구석 자리 손님"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_stall_tteok",
+   "name": "옥단심",
+   "title": "증병 노점 상인",
+   "age": 51,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 9,
+    "innerQi": 8,
+    "lightness": 8,
+    "medicine": 16,
+    "grit": 50
+   },
+   "personality": "다정함",
+   "background": "등봉촌 시장 입구에서 증병을 찐다. 하얗게 김이 오르는 시루 앞에서 지나가는 아이에게는 반드시 하나를 쥐여 준다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_stall_herb",
+   "name": "석산옥",
+   "title": "약초 노점 상인",
+   "age": 47,
+   "origin": "숭산",
+   "stats": {
+    "martial": 12,
+    "innerQi": 10,
+    "lightness": 12,
+    "medicine": 54,
+    "grit": 52
+   },
+   "personality": "신중함",
+   "background": "숭산에서 캔 약초를 좌판에 올린다. 뿌리의 절반을 다시 심어 두는 습관 덕에 해마다 같은 자리에서 같은 약초가 자란다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_stall_tea",
+   "name": "초선아",
+   "title": "차 노점 상인",
+   "age": 38,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 6,
+    "innerQi": 8,
+    "lightness": 8,
+    "medicine": 18,
+    "grit": 42
+   },
+   "personality": "쾌활함",
+   "background": "장터 입구에서 따뜻한 차를 파는 노점 주인이다. 산 오르는 이에게 국산 잎차 한 잔을 부어 주며 숭산 길 안내를 덤으로 얹는다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_resident6",
+   "name": "한수일",
+   "title": "등봉촌 주민",
+   "age": 49,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 14,
+    "innerQi": 10,
+    "lightness": 10,
+    "medicine": 12,
+    "grit": 52
+   },
+   "personality": "신중함",
+   "background": "등봉촌 장터의 기와집 수리를 도맡는다. 소림 경내의 낡은 처마도 그의 손을 거쳐 다시 올라간다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_resident7",
+   "name": "도맹선",
+   "title": "등봉촌 주민",
+   "age": 58,
+   "origin": "숭산",
+   "stats": {
+    "martial": 18,
+    "innerQi": 14,
+    "lightness": 12,
+    "medicine": 14,
+    "grit": 56
+   },
+   "personality": "무뚝뚝함",
+   "background": "숭산 아래에서 옹기와 장독을 굽는 장인이다. 소림 공양간에 들이는 간장 독은 대부분 그의 가마에서 나온다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_pilgrim1",
+   "name": "임초롱",
+   "title": "순례객",
+   "age": 36,
+   "origin": "낙양",
+   "stats": {
+    "martial": 8,
+    "innerQi": 10,
+    "lightness": 10,
+    "medicine": 14,
+    "grit": 40
+   },
+   "personality": "온화함",
+   "background": "낙양에서 온 순례객으로 소림 대웅보전에 참배하러 왔다. 가난한 이웃의 안녕을 빌기 위해 며칠 전부터 계단을 오르며 마음을 가다듬었다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_guard1",
+   "name": "각오",
+   "title": "산문지기",
+   "age": 44,
+   "origin": "숭산",
+   "stats": {
+    "martial": 64,
+    "innerQi": 58,
+    "lightness": 48,
+    "medicine": 26,
+    "grit": 74
+   },
+   "personality": "엄격함",
+   "background": "소림 산문에서 스무 해째 초소를 지킨다. 용무가 분명하지 않은 이는 산문을 넘기지 못한다는 규율을 한 번도 흔들지 않았다.",
+   "relations": [
+    {
+     "targetId": "shaolin_guard2",
+     "type": "동료",
+     "note": "산문 초소를 번갈아 지키는 짝"
+    },
+    {
+     "targetId": "shaolin_inner_guard",
+     "type": "동료",
+     "note": "산문과 내문을 함께 지킨다"
+    },
+    {
+     "targetId": "shaolin_host",
+     "type": "동료",
+     "note": "손님 안내와 초소를 맞물려 돌린다"
+    }
+   ],
+   "epithet": "철문(鐵門)"
+  },
+  {
+   "id": "shaolin_guard2",
+   "name": "정안",
+   "title": "산문지기",
+   "age": 38,
+   "origin": "개봉",
+   "stats": {
+    "martial": 58,
+    "innerQi": 52,
+    "lightness": 42,
+    "medicine": 24,
+    "grit": 68
+   },
+   "personality": "무뚝뚝함",
+   "background": "각오와 교대하며 산문 저녁 초소를 선다. 한때 개봉에서 표국 일을 했던 몸이라 문 앞을 오가는 표행의 눈치를 빠르게 읽는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_guard1",
+     "type": "동료",
+     "note": "산문 초소를 번갈아 지키는 짝"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_inner_guard",
+   "name": "혜진",
+   "title": "내문지기",
+   "age": 49,
+   "origin": "낙양",
+   "stats": {
+    "martial": 68,
+    "innerQi": 64,
+    "lightness": 52,
+    "medicine": 32,
+    "grit": 76
+   },
+   "personality": "냉철함",
+   "background": "내문지기로 본문 승려가 아닌 이의 출입을 막는다. 말보다 손의 위치를 먼저 보는 버릇이 있어 방문객들이 유독 긴장한다.",
+   "relations": [
+    {
+     "targetId": "shaolin_chief_disciple",
+     "type": "사제",
+     "note": "본문 출입을 함께 책임지는 사형제"
+    },
+    {
+     "targetId": "shaolin_guard1",
+     "type": "동료",
+     "note": "산문과 내문을 함께 지킨다"
+    },
+    {
+     "targetId": "shaolin_chief_disciple",
+     "type": "사제",
+     "note": "본문 출입을 함께 책임진다"
+    }
+   ],
+   "epithet": "적문(寂門)"
+  },
+  {
+   "id": "shaolin_pavilion_monk",
+   "name": "원홍",
+   "title": "숭산정 노승",
+   "age": 74,
+   "origin": "숭산",
+   "stats": {
+    "martial": 64,
+    "innerQi": 76,
+    "lightness": 46,
+    "medicine": 50,
+    "grit": 76
+   },
+   "personality": "온화함",
+   "background": "숭산정에서 반세기 가까이 쉬어 가는 이들에게 물을 내주고 있다. 산 아래 강호 이야기는 그에게 한 바퀴 돌아 다시 전해진다.",
+   "relations": [
+    {
+     "targetId": "shaolin_pilgrim2",
+     "type": "쉼터",
+     "note": "숭산정에서 물 한 잿 더 내준다"
+    }
+   ],
+   "epithet": "숭산 노승(老僧)"
+  },
+  {
+   "id": "shaolin_sweeper",
+   "name": "무념",
+   "title": "쓸개 승려",
+   "age": 31,
+   "origin": "서안",
+   "stats": {
+    "martial": 34,
+    "innerQi": 40,
+    "lightness": 34,
+    "medicine": 18,
+    "grit": 58
+   },
+   "personality": "묵묵함",
+   "background": "매일 새벽 산문 길을 쓸며 마음을 닦는다. 낙엽이 흩어진 자리마다 스승이 던진 화두를 하나씩 되새긴다.",
+   "relations": [
+    {
+     "targetId": "shaolin_path_monk2",
+     "type": "사형",
+     "note": "산문 길 쓸기 수행을 함께한다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_path_monk2",
+   "name": "각운",
+   "title": "청소 승려",
+   "age": 26,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 28,
+    "innerQi": 30,
+    "lightness": 32,
+    "medicine": 14,
+    "grit": 48
+   },
+   "personality": "겸손함",
+   "background": "산문 오르는 길가의 낙엽을 쓸며 지나가는 이에게 반드시 합장한다. 무념을 사형으로 따르며 쓸기 수행을 배운다.",
+   "relations": [
+    {
+     "targetId": "shaolin_sweeper",
+     "type": "사제",
+     "note": "산문 길 쓸기 수행을 함께한다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_pilgrim2",
+   "name": "노사연",
+   "title": "산문 순례객",
+   "age": 40,
+   "origin": "개봉",
+   "stats": {
+    "martial": 7,
+    "innerQi": 8,
+    "lightness": 9,
+    "medicine": 12,
+    "grit": 42
+   },
+   "personality": "다정함",
+   "background": "긴 산길을 두 다리로 올라 산문을 코앞에 둔 순례객이다. 혼자 온 길에 발이 부었지만 기어이 대웅보전을 보겠다며 숨을 고른다.",
+   "relations": [
+    {
+     "targetId": "shaolin_pavilion_monk",
+     "type": "순례객",
+     "note": "숭산정에서 물 한 잿 더 내준다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_host",
+   "name": "도성",
+   "title": "지객 승려",
+   "age": 56,
+   "origin": "낙양",
+   "stats": {
+    "martial": 62,
+    "innerQi": 66,
+    "lightness": 46,
+    "medicine": 44,
+    "grit": 68
+   },
+   "personality": "온화함",
+   "background": "운수객당에서 산 아래서 온 손님들을 맞는다. 산문 밖의 일은 연무장까지, 안쪽은 허락을 받아야 한다는 것을 부드럽게 일러 준다.",
+   "relations": [
+    {
+     "targetId": "shaolin_abbot",
+     "type": "방장 스님",
+     "note": "손님 접대를 맡긴 지갑 승려"
+    },
+    {
+     "targetId": "shaolin_guard1",
+     "type": "동료",
+     "note": "손님 안내와 초소를 맞물려 돌린다"
+    },
+    {
+     "targetId": "shaolin_innkeeper",
+     "type": "오랜 거래",
+     "note": "손님을 객잔으로 보내는 사이"
+    }
+   ],
+   "epithet": "접빈(接賓)"
+  },
+  {
+   "id": "shaolin_cook",
+   "name": "연수",
+   "title": "공양간지기",
+   "age": 47,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 24,
+    "innerQi": 26,
+    "lightness": 20,
+    "medicine": 30,
+    "grit": 56
+   },
+   "personality": "다정함",
+   "background": "공양간에서 소림 승려들의 죽과 소찬을 짓는다. 새벽 공양 시간을 맞추느라 옛날부터 밤샘 솥 앞에서 잠을 줄여 왔다.",
+   "relations": [
+    {
+     "targetId": "shaolin_kitchen_helper",
+     "type": "주방장",
+     "note": "공양간 죽 솥을 함께 지킨다"
+    },
+    {
+     "targetId": "shaolin_kitchen_diner",
+     "type": "공양승",
+     "note": "매일 소찬을 받는 승려"
+    },
+    {
+     "targetId": "shaolin_novice",
+     "type": "공양간지기",
+     "note": "공양간 물을 길어다 댄다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_sect_pharmacist",
+   "name": "혜명",
+   "title": "약방 승려",
+   "age": 52,
+   "origin": "숭산",
+   "stats": {
+    "martial": 46,
+    "innerQi": 62,
+    "lightness": 36,
+    "medicine": 84,
+    "grit": 66
+   },
+   "personality": "신중함",
+   "background": "약사전에서 다친 무승과 내상 입은 이들을 돌본다. 본초원 약초와 연단로의 환약을 배합해 금창약과 회기단을 빚는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_pharmacist",
+     "type": "약재 거래",
+     "note": "본초원 약초와 처방을 주고받는다"
+    },
+    {
+     "targetId": "shaolin_med_helper",
+     "type": "사부",
+     "note": "약사전 동자에게 조제를 가르친다"
+    },
+    {
+     "targetId": "shaolin_herb_monk",
+     "type": "약초 공급",
+     "note": "말린 약초를 약사전에 댄다"
+    }
+   ],
+   "epithet": "회춘(回春)"
+  },
+  {
+   "id": "shaolin_sect_smith",
+   "name": "철안",
+   "title": "병기방 승려",
+   "age": 55,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 70,
+    "innerQi": 58,
+    "lightness": 40,
+    "medicine": 14,
+    "grit": 74
+   },
+   "personality": "무뚝뚝함",
+   "background": "병기방에서 곤봉과 선장을 단조한다. 승려가 쥔 손의 굳은살을 살펴 자루 굵기를 정하는 것이 그의 자랑이다.",
+   "relations": [
+    {
+     "targetId": "shaolin_smith",
+     "type": "병기 거래",
+     "note": "소림 병기방의 곤봉·선장을 단조한다"
+    },
+    {
+     "targetId": "shaolin_smith_helper",
+     "type": "조수",
+     "note": "풀무질을 가르치는 병기방 조수"
+    }
+   ],
+   "epithet": "철추(鐵錘)"
+  },
+  {
+   "id": "shaolin_npc1",
+   "name": "법오",
+   "title": "연무장 사형",
+   "age": 34,
+   "origin": "숭산",
+   "stats": {
+    "martial": 78,
+    "innerQi": 74,
+    "lightness": 60,
+    "medicine": 24,
+    "grit": 76
+   },
+   "personality": "의협심",
+   "background": "연무장 사형으로 후배 승려들의 나한권을 지도한다. 아침마다 서쪽 목인 하나를 진짜 내공으로 쳐서 후배들에게 보여 준다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_disciple2",
+   "name": "각명",
+   "title": "소림 무승",
+   "age": 24,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 28,
+    "innerQi": 22,
+    "lightness": 30,
+    "medicine": 12,
+    "grit": 46
+   },
+   "personality": "호승심",
+   "background": "소림 무승으로 연무장에서 형들에게 비무를 청하곤 한다. 아직 목인을 제대로 흔들지 못해 매일 동쪽 목인 앞에서 발뻗기를 익힌다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_patrol1",
+   "name": "도광",
+   "title": "순찰 무승",
+   "age": 30,
+   "origin": "개봉",
+   "stats": {
+    "martial": 42,
+    "innerQi": 44,
+    "lightness": 46,
+    "medicine": 16,
+    "grit": 58
+   },
+   "personality": "신중함",
+   "background": "소림 외곽 순찰을 맡아 경내 곳곳을 돈다. 순찰길에서 마주치는 낯선 이의 행색을 은근히 살피고, 수상하면 지갑 승려에게 알린다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_bell_monk",
+   "name": "원종",
+   "title": "종지기 승려",
+   "age": 63,
+   "origin": "숭산",
+   "stats": {
+    "martial": 36,
+    "innerQi": 56,
+    "lightness": 30,
+    "medicine": 22,
+    "grit": 66
+   },
+   "personality": "인내심",
+   "background": "때가 되면 종루의 범종을 친다. 종을 울리는 장대의 힘을 바꾸지 않고 스무 해를 똑같은 박자로 산을 울려 왔다.",
+   "relations": [
+    {
+     "targetId": "shaolin_drum_monk",
+     "type": "종·고 짝",
+     "note": "새벽과 저녁 예불 시각을 함께 알린다"
+    }
+   ],
+   "epithet": "종성(鐘聲)"
+  },
+  {
+   "id": "shaolin_drum_monk",
+   "name": "성고",
+   "title": "고지기 승려",
+   "age": 60,
+   "origin": "숭산",
+   "stats": {
+    "martial": 32,
+    "innerQi": 50,
+    "lightness": 26,
+    "medicine": 18,
+    "grit": 62
+   },
+   "personality": "묵묵함",
+   "background": "고루에서 법고를 치며 승려들의 예불 시각을 알린다. 원종의 범종 소리에 맞춰 북채를 내려놓는 순간이 하루의 중심이다.",
+   "relations": [
+    {
+     "targetId": "shaolin_bell_monk",
+     "type": "종·고 짝",
+     "note": "새벽과 저녁 예불 시각을 함께 알린다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_kitchen_diner",
+   "name": "혜정",
+   "title": "공양 승려",
+   "age": 28,
+   "origin": "낙양",
+   "stats": {
+    "martial": 38,
+    "innerQi": 36,
+    "lightness": 34,
+    "medicine": 20,
+    "grit": 50
+   },
+   "personality": "쾌활함",
+   "background": "공양간에서 소찬을 받아 먹는 승려다. 밥 한 그릇이 몸에 좋다는 원수 사부의 말을 믿고 공양을 게을리하지 않는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_cook",
+     "type": "공양간지기",
+     "note": "매일 소찬을 받는 승려"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_kitchen_helper",
+   "name": "정초",
+   "title": "공양간 행자",
+   "age": 15,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 14,
+    "innerQi": 12,
+    "lightness": 20,
+    "medicine": 10,
+    "grit": 32
+   },
+   "personality": "쾌활함",
+   "background": "공양간에서 죽을 쑤는 행자승이다. 아직 계를 받지 못한 어린 나이지만 솥 앞의 부지런함만은 연수에게 한 수 배웠다.",
+   "relations": [
+    {
+     "targetId": "shaolin_cook",
+     "type": "행자",
+     "note": "공양간 죽 솥을 함께 지킨다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_dining_cook",
+   "name": "복선",
+   "title": "오관당 주사",
+   "age": 50,
+   "origin": "개봉",
+   "stats": {
+    "martial": 32,
+    "innerQi": 36,
+    "lightness": 24,
+    "medicine": 34,
+    "grit": 60
+   },
+   "personality": "엄격함",
+   "background": "오관당에서 승려들의 오관을 챙긴다. 먹는 양과 순서까지 지킨다는 원칙을 밥상 앞에서 조금도 양보하지 않는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_dining_six",
+     "type": "주사",
+     "note": "오관당 밥 한 그릇을 더 준다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_dining_six",
+   "name": "각인",
+   "title": "오관당 식사승",
+   "age": 27,
+   "origin": "서안",
+   "stats": {
+    "martial": 34,
+    "innerQi": 32,
+    "lightness": 30,
+    "medicine": 14,
+    "grit": 48
+   },
+   "personality": "호기심",
+   "background": "오관당에서 밥을 먹으며 문득 산 아래 강호의 음식은 어떨지 궁금해한다. 수저를 놓을 때마다 일지를 한 줄 적는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_dining_cook",
+     "type": "식사승",
+     "note": "오관당 밥 한 그릇을 더 준다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_tea_monk",
+   "name": "차담",
+   "title": "다선정 지기",
+   "age": 58,
+   "origin": "항주",
+   "stats": {
+    "martial": 26,
+    "innerQi": 52,
+    "lightness": 24,
+    "medicine": 40,
+    "grit": 60
+   },
+   "personality": "온화함",
+   "background": "다선정에서 숭산 계곡물로 우린 차를 권한다. 차 향으로 마음을 가라앉히는 다선 수행을 이끌며, 찻물 불은 손끝 촉감으로 가늠한다.",
+   "relations": [
+    {
+     "targetId": "shaolin_teapav_master",
+     "type": "차 벗",
+     "note": "숭산 계곡물로 차를 우려 나눈다"
+    },
+    {
+     "targetId": "shaolin_tea_drinker",
+     "type": "단골",
+     "note": "다선정의 매일 차객"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_tea_drinker",
+   "name": "무진",
+   "title": "다선정 차객",
+   "age": 40,
+   "origin": "숭산",
+   "stats": {
+    "martial": 36,
+    "innerQi": 44,
+    "lightness": 32,
+    "medicine": 18,
+    "grit": 54
+   },
+   "personality": "묵묵함",
+   "background": "다선정에 매일 들러 차 한 잔을 받는 무승이다. 계곡물로 우린 차의 맑기를 맛보며 좌선 전 마음을 고요히 데운다.",
+   "relations": [
+    {
+     "targetId": "shaolin_tea_monk",
+     "type": "차승",
+     "note": "다선정의 매일 차객"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_assembly_clerk",
+   "name": "법연",
+   "title": "집회정 사무승",
+   "age": 45,
+   "origin": "낙양",
+   "stats": {
+    "martial": 30,
+    "innerQi": 44,
+    "lightness": 26,
+    "medicine": 30,
+    "grit": 56
+   },
+   "personality": "신중함",
+   "background": "집회정 사무승으로 의뢰 게시판을 관리한다. 산 아래에서 들어온 부탁과 의뢰를 한 자씩 접수해 승려들의 품 안으로 나눈다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_train_master",
+   "name": "각원",
+   "title": "연무당 사범",
+   "age": 51,
+   "origin": "숭산",
+   "stats": {
+    "martial": 80,
+    "innerQi": 74,
+    "lightness": 66,
+    "medicine": 32,
+    "grit": 78
+   },
+   "personality": "엄격함",
+   "background": "연무당 사범으로 발과 몸의 자세를 가르친다. 몸을 낮추고 발을 맞추라는 한마디만으로 후배들이 허리를 굽히게 만든다.",
+   "relations": [
+    {
+     "targetId": "shaolin_train_disciple",
+     "type": "사부",
+     "note": "연무당 자세를 가르치는 제자"
+    },
+    {
+     "targetId": "shaolin_arena_master",
+     "type": "우정",
+     "note": "연무당과 연무대를 오가며 겨루는 벗"
+    }
+   ],
+   "epithet": "철권(鐵拳)"
+  },
+  {
+   "id": "shaolin_train_disciple",
+   "name": "소무",
+   "title": "연무 제자",
+   "age": 22,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 38,
+    "innerQi": 34,
+    "lightness": 36,
+    "medicine": 12,
+    "grit": 48
+   },
+   "personality": "인내심",
+   "background": "연무당 제자로 각원 사부의 자세를 한 수 더 배우려 급하다. 발 마디가 부르튼 날에도 기본 자세 열 번을 더 해내고 만다.",
+   "relations": [
+    {
+     "targetId": "shaolin_train_master",
+     "type": "스승",
+     "note": "연무당 자세를 가르치는 제자"
+    },
+    {
+     "targetId": "shaolin_nahan_disciple",
+     "type": "동기",
+     "note": "연무장에서 같은 시각에 기본기를 닦는다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_nahan_master",
+   "name": "혜각",
+   "title": "나한당 사범",
+   "age": 59,
+   "origin": "숭산",
+   "stats": {
+    "martial": 82,
+    "innerQi": 78,
+    "lightness": 62,
+    "medicine": 45,
+    "grit": 80
+   },
+   "personality": "무뚝뚝함",
+   "background": "나한당에서 나한권 백 팔 식을 가르친다. 기본에서 나오는 권이라고 늘 말하지만, 그 기본은 백 팔 번을 돌고 돌아 완성된다.",
+   "relations": [
+    {
+     "targetId": "shaolin_elder",
+     "type": "사부",
+     "note": "나한권 기초를 다지게 한 스승"
+    },
+    {
+     "targetId": "shaolin_nahan_disciple",
+     "type": "사부",
+     "note": "나한권 백 팔 식을 세는 제자"
+    }
+   ],
+   "epithet": "나한(羅漢)"
+  },
+  {
+   "id": "shaolin_nahan_disciple",
+   "name": "각훈",
+   "title": "나한당 제자",
+   "age": 20,
+   "origin": "낙양",
+   "stats": {
+    "martial": 32,
+    "innerQi": 30,
+    "lightness": 30,
+    "medicine": 10,
+    "grit": 46
+   },
+   "personality": "인내심",
+   "background": "나한당 제자로 백 팔 식을 하나씩 세며 익힌다. 아직 쉰 번째에서 막히지만 매일 같은 자리에서 첫 식부터 다시 시작한다.",
+   "relations": [
+    {
+     "targetId": "shaolin_nahan_master",
+     "type": "스승",
+     "note": "나한권 백 팔 식을 세는 제자"
+    },
+    {
+     "targetId": "shaolin_train_disciple",
+     "type": "동기",
+     "note": "연무장에서 같은 시각에 기본기를 닦는다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_chant_elder",
+   "name": "정허",
+   "title": "염불당 노승",
+   "age": 79,
+   "origin": "숭산",
+   "stats": {
+    "martial": 66,
+    "innerQi": 80,
+    "lightness": 40,
+    "medicine": 36,
+    "grit": 78
+   },
+   "personality": "자애로움",
+   "background": "염불당 노승으로 염불 한 구절을 천 번 되새긴다. 소림에서 가장 오래 산 몇 안 되는 승려 중 하나로, 후배들의 이름을 모두 부드럽게 부른다.",
+   "relations": [
+    {
+     "targetId": "shaolin_chant_monk",
+     "type": "사부",
+     "note": "염불당 염불 수행을 이끈다"
+    }
+   ],
+   "epithet": "염광(念光)"
+  },
+  {
+   "id": "shaolin_chant_monk",
+   "name": "연화",
+   "title": "염불하는 승려",
+   "age": 35,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 26,
+    "innerQi": 44,
+    "lightness": 22,
+    "medicine": 20,
+    "grit": 52
+   },
+   "personality": "온화함",
+   "background": "염불당에서 나무아미타불을 되뇌며 지내는 승려다. 마음이 급할수록 염불 소리를 낮춘다는 정허 스님의 말을 마음에 새겼다.",
+   "relations": [
+    {
+     "targetId": "shaolin_chant_elder",
+     "type": "스승",
+     "note": "염불당 염불 수행을 이끈다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_zen_master",
+   "name": "정심",
+   "title": "선정당 좌주",
+   "age": 83,
+   "origin": "여주",
+   "stats": {
+    "martial": 88,
+    "innerQi": 94,
+    "lightness": 82,
+    "medicine": 66,
+    "grit": 90
+   },
+   "personality": "냉철함",
+   "background": "선정당 좌주로 오 년째 면벽에 든다. 숨소리조차 내지 말라는 가르침은 허리를 펴는 순간에도 흔들리지 않는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_zen_monk",
+     "type": "사부",
+     "note": "참선 호흡을 세는 제자"
+    },
+    {
+     "targetId": "shaolin_dharma_meditator",
+     "type": "도우",
+     "note": "면벽과 벽관을 나눈 오랜 도우"
+    }
+   ],
+   "epithet": "벽관(壁觀)"
+  },
+  {
+   "id": "shaolin_zen_monk",
+   "name": "정수",
+   "title": "참선 승려",
+   "age": 32,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 30,
+    "innerQi": 48,
+    "lightness": 28,
+    "medicine": 16,
+    "grit": 54
+   },
+   "personality": "묵묵함",
+   "background": "선정당에서 호흡을 세며 참선하는 승려다. 숨을 하나씩 세다 보면 어느새 하루가 지나가 있어 스스로도 놀란다.",
+   "relations": [
+    {
+     "targetId": "shaolin_zen_master",
+     "type": "스승",
+     "note": "참선 호흡을 세는 제자"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_sermon_master",
+   "name": "원강",
+   "title": "설법당 법사",
+   "age": 66,
+   "origin": "낙양",
+   "stats": {
+    "martial": 70,
+    "innerQi": 78,
+    "lightness": 48,
+    "medicine": 52,
+    "grit": 72
+   },
+   "personality": "온화함",
+   "background": "설법당에서 사성제와 연기법문을 편다. 마음이 고요할 때 법문이 들린다고 하며, 듣는 이의 눈빛을 오래 살핀다.",
+   "relations": [
+    {
+     "targetId": "shaolin_sermon_monk",
+     "type": "사부",
+     "note": "설법당 사성제 설법을 듣는 제자"
+    }
+   ],
+   "epithet": "설파(說法)"
+  },
+  {
+   "id": "shaolin_sermon_monk",
+   "name": "혜운",
+   "title": "청법 승려",
+   "age": 29,
+   "origin": "개봉",
+   "stats": {
+    "martial": 32,
+    "innerQi": 40,
+    "lightness": 30,
+    "medicine": 18,
+    "grit": 50
+   },
+   "personality": "호기심",
+   "background": "설법당에 앉아 오늘의 사성제 설법을 듣는 승려다. 스무 살 때 접한 경전 한 구절을 아직도 되묻고 또 되묻는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_sermon_master",
+     "type": "스승",
+     "note": "설법당 사성제 설법을 듣는 제자"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_west_dorm_monk",
+   "name": "도선",
+   "title": "서승방 승려",
+   "age": 43,
+   "origin": "서안",
+   "stats": {
+    "martial": 28,
+    "innerQi": 34,
+    "lightness": 24,
+    "medicine": 20,
+    "grit": 52
+   },
+   "personality": "다정함",
+   "background": "서승방에서 새벽 예불을 마치고 돌아온다. 같은 방 후배들의 이부자리를 정리해 두는 것이 은근한 습관이 됐다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_east_dorm_monk",
+   "name": "각우",
+   "title": "동승방 승려",
+   "age": 27,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 30,
+    "innerQi": 28,
+    "lightness": 34,
+    "medicine": 14,
+    "grit": 46
+   },
+   "personality": "쾌활함",
+   "background": "동승방에서 아침 자리 정리를 하며 하루를 시작한다. 아직 잠기운이 덜 깬 형제들을 이불째 흔들어 깨우는 게 하루의 낙이다.",
+   "relations": [
+    {
+     "targetId": "shaolin_monk_dorm1",
+     "type": "동승방 짝",
+     "note": "아침 예불 뒤 자리를 함께 정리한다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_novice",
+   "name": "원초",
+   "title": "행자승",
+   "age": 17,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 16,
+    "innerQi": 14,
+    "lightness": 26,
+    "medicine": 10,
+    "grit": 34
+   },
+   "personality": "쾌활함",
+   "background": "산길을 오르내리며 절의 물을 길어 오는 행자승이다. 두통물을 힘겹게 지고 오다 문 안에서 쏟고는 혼자 빙긋 웃는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_cook",
+     "type": "행자",
+     "note": "공양간 물을 길어다 댄다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_herb_monk",
+   "name": "혜초",
+   "title": "약초 말리는 승려",
+   "age": 44,
+   "origin": "숭산",
+   "stats": {
+    "martial": 30,
+    "innerQi": 44,
+    "lightness": 30,
+    "medicine": 70,
+    "grit": 58
+   },
+   "personality": "신중함",
+   "background": "약초를 볕에 말리며 약사전에 공급한다. 잎이 마르는 빛깔을 보고 약효가 오르는 날을 맞혀 채반을 거둔다.",
+   "relations": [
+    {
+     "targetId": "shaolin_sect_pharmacist",
+     "type": "약방",
+     "note": "말린 약초를 약사전에 댄다"
+    },
+    {
+     "targetId": "shaolin_herbgarden_monk",
+     "type": "약초 교류",
+     "note": "본초원 약초를 나눠 달인다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_pagoda_keeper",
+   "name": "고원",
+   "title": "탑림전 노승",
+   "age": 76,
+   "origin": "숭산",
+   "stats": {
+    "martial": 64,
+    "innerQi": 76,
+    "lightness": 44,
+    "medicine": 48,
+    "grit": 74
+   },
+   "personality": "온화함",
+   "background": "탑림전에서 역대 주지 스님들의 탑을 돌보며 산다. 탑비의 이름을 하나씩 짚어 주며 소림의 긴 세월을 후배들에게 들려준다.",
+   "relations": [
+    {
+     "targetId": "shaolin_stele_keeper",
+     "type": "이웃",
+     "note": "탑림과 석비림을 오가는 노승끼리"
+    },
+    {
+     "targetId": "shaolin_outer_walker",
+     "type": "순례승",
+     "note": "탑림 순례를 이끄는 노승"
+    }
+   ],
+   "epithet": "탑림 노승(塔林老僧)"
+  },
+  {
+   "id": "shaolin_pagoda_storekeeper",
+   "name": "법숙",
+   "title": "탑림창고 지기",
+   "age": 48,
+   "origin": "개봉",
+   "stats": {
+    "martial": 36,
+    "innerQi": 42,
+    "lightness": 28,
+    "medicine": 24,
+    "grit": 56
+   },
+   "personality": "무뚝뚝함",
+   "background": "탑림 창고에서 보수 자재를 관리한다. 기와 한 장, 돌 한 덩이의 수량을 반드시 장부에 먼저 적고 내주는 사람이다.",
+   "relations": [
+    {
+     "targetId": "shaolin_pagoda_porter",
+     "type": "동료",
+     "note": "탑림 보수 자재를 나르는 짐꾼"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_pagoda_porter",
+   "name": "돌석",
+   "title": "탑림 짐꾼",
+   "age": 31,
+   "origin": "숭산",
+   "stats": {
+    "martial": 32,
+    "innerQi": 22,
+    "lightness": 20,
+    "medicine": 6,
+    "grit": 66
+   },
+   "personality": "인내심",
+   "background": "탑림 보수를 돕는 짐꾼이다. 산 아래에서 실어 온 돌덩이를 이고 탑 사이 비탈길을 하루에 몇 번씩 오른다.",
+   "relations": [
+    {
+     "targetId": "shaolin_pagoda_storekeeper",
+     "type": "동료",
+     "note": "탑림 보수 자재를 나르는 짐꾼"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_smith_helper",
+   "name": "강두철",
+   "title": "병기방 조수",
+   "age": 26,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 26,
+    "innerQi": 18,
+    "lightness": 22,
+    "medicine": 6,
+    "grit": 52
+   },
+   "personality": "쾌활함",
+   "background": "병기방에서 풀무를 부치는 조수다. 불길을 살려 내는 손놀림이 좋아 철안 스님이 곁에 두고 하나씩 단조를 가르친다.",
+   "relations": [
+    {
+     "targetId": "shaolin_sect_smith",
+     "type": "사부",
+     "note": "풀무질을 가르치는 병기방 조수"
+    },
+    {
+     "targetId": "shaolin_smith",
+     "type": "옛 스승",
+     "note": "대장간 시절 함께 풀무를 부치던 사이"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_med_helper",
+   "name": "명동",
+   "title": "약사전 동자",
+   "age": 16,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 10,
+    "innerQi": 16,
+    "lightness": 20,
+    "medicine": 30,
+    "grit": 30
+   },
+   "personality": "호기심",
+   "background": "약사전 동자로 환약을 빚는다. 탕전 냄새를 맡고 어떤 약초가 들어갔는지 맞히는 놀이를 한다.",
+   "relations": [
+    {
+     "targetId": "shaolin_pharmacist",
+     "type": "약방 주인",
+     "note": "동자의 환약 빚기를 살펴 준다"
+    },
+    {
+     "targetId": "shaolin_sect_pharmacist",
+     "type": "스승",
+     "note": "약사전 동자에게 조제를 가르친다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_king_guard",
+   "name": "법금",
+   "title": "천왕전 수문승",
+   "age": 46,
+   "origin": "숭산",
+   "stats": {
+    "martial": 66,
+    "innerQi": 66,
+    "lightness": 52,
+    "medicine": 22,
+    "grit": 74
+   },
+   "personality": "엄격함",
+   "background": "천왕전 수문승으로 사대천왕을 지키며 전각 출입을 살핀다. 전 안에서 말소리가 높아지면 조용히 한 걸음 다가선다.",
+   "relations": [],
+   "epithet": "호법(護法)"
+  },
+  {
+   "id": "shaolin_king_monk",
+   "name": "각제",
+   "title": "천왕전 승려",
+   "age": 30,
+   "origin": "낙양",
+   "stats": {
+    "martial": 36,
+    "innerQi": 38,
+    "lightness": 34,
+    "medicine": 16,
+    "grit": 50
+   },
+   "personality": "온화함",
+   "background": "천왕전에서 사대천왕께 예를 올리고 향을 피우는 승려다. 지나가는 참배객에게 합장하는 법을 조용히 알려 준다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_outer_walker",
+   "name": "도행",
+   "title": "탑림 순례승",
+   "age": 39,
+   "origin": "숭산",
+   "stats": {
+    "martial": 44,
+    "innerQi": 46,
+    "lightness": 40,
+    "medicine": 20,
+    "grit": 58
+   },
+   "personality": "묵묵함",
+   "background": "탑림을 한 바퀴 도는 순례승이다. 탑 사이를 걸으며 발끝에 바위가 닿는 순간까지 호흡을 고르게 맞춘다.",
+   "relations": [
+    {
+     "targetId": "shaolin_pagoda_keeper",
+     "type": "탑림 노승",
+     "note": "탑림 순례를 이끄는 노승"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_chief_disciple",
+   "name": "혜오",
+   "title": "수제자",
+   "age": 38,
+   "origin": "낙양",
+   "stats": {
+    "martial": 84,
+    "innerQi": 82,
+    "lightness": 76,
+    "medicine": 58,
+    "grit": 80
+   },
+   "personality": "의협심",
+   "background": "방장 혜공 스님의 수제자로 대웅보전에서 불법을 논한다. 동생 제자들이 어려운 일을 겪으면 먼저 석장을 짚고 나선다.",
+   "relations": [
+    {
+     "targetId": "shaolin_abbot",
+     "type": "사부",
+     "note": "방장의 수제자 — 대웅보전 불법 논의를 맡는다"
+    },
+    {
+     "targetId": "shaolin_inner_guard",
+     "type": "사형",
+     "note": "본문 출입을 함께 책임지는 사형제"
+    },
+    {
+     "targetId": "shaolin_abbot_attendant",
+     "type": "사제",
+     "note": "방장 곁을 지키는 사제"
+    },
+    {
+     "targetId": "shaolin_plum_master",
+     "type": "친우",
+     "note": "어린 시절 매화장 경공을 겨뤄 본 오랜 벗"
+    },
+    {
+     "targetId": "shaolin_inner_guard",
+     "type": "사형",
+     "note": "본문 출입을 함께 책임진다"
+    }
+   ],
+   "epithet": "무애(無碍)"
+  },
+  {
+   "id": "shaolin_librarian",
+   "name": "문각",
+   "title": "장서각지기",
+   "age": 57,
+   "origin": "개봉",
+   "stats": {
+    "martial": 58,
+    "innerQi": 74,
+    "lightness": 40,
+    "medicine": 68,
+    "grit": 70
+   },
+   "personality": "냉철함",
+   "background": "장서각에서 비급과 경전을 지킨다. 지위가 서지 않은 이에게는 비급 한 권도 꺼내 보이지 않는다는 원칙을 지켜 왔다.",
+   "relations": [
+    {
+     "targetId": "shaolin_sutra_copy",
+     "type": "선배",
+     "note": "장서각 경전 필사를 맡긴다"
+    },
+    {
+     "targetId": "shaolin_bookseller",
+     "type": "거래",
+     "note": "천축서점에서 무학 서적을 들인다"
+    }
+   ],
+   "epithet": "지해(智海)"
+  },
+  {
+   "id": "shaolin_discipline",
+   "name": "수계",
+   "title": "계율원 승려",
+   "age": 60,
+   "origin": "숭산",
+   "stats": {
+    "martial": 74,
+    "innerQi": 76,
+    "lightness": 58,
+    "medicine": 40,
+    "grit": 82
+   },
+   "personality": "엄격함",
+   "background": "계율원 승려로 소림 계율을 어기는 이가 없는지 살핀다. 계율을 어기지 말라는 말을 하루에 몇 번씩 같은 표정으로 반복한다.",
+   "relations": [
+    {
+     "targetId": "shaolin_vinaya_disciple",
+     "type": "사부",
+     "note": "계율원 계율을 가르친다"
+    }
+   ],
+   "epithet": "계률(戒律)"
+  },
+  {
+   "id": "shaolin_elder",
+   "name": "혜원",
+   "title": "소림 장로",
+   "age": 72,
+   "origin": "낙양",
+   "stats": {
+    "martial": 92,
+    "innerQi": 94,
+    "lightness": 80,
+    "medicine": 55,
+    "grit": 88
+   },
+   "personality": "엄격함",
+   "background": "소림 장로로 장로원과 연무장을 오가며 기초를 다지게 한다. 무공의 높낮이보다 서 있는 자세의 기초를 먼저 본다.",
+   "relations": [
+    {
+     "targetId": "shaolin_abbot",
+     "type": "사제",
+     "note": "칠십 년 넘게 같은 산문에서 수행한 장로"
+    },
+    {
+     "targetId": "shaolin_elder_core",
+     "type": "사형",
+     "note": "장로원과 연무장을 오가는 사형제"
+    },
+    {
+     "targetId": "shaolin_nahan_master",
+     "type": "사제",
+     "note": "나한권 기초를 다지게 한 스승"
+    }
+   ],
+   "epithet": "무상(無相)"
+  },
+  {
+   "id": "shaolin_abbot",
+   "name": "혜공",
+   "title": "방장 스님",
+   "age": 78,
+   "origin": "숭산",
+   "stats": {
+    "martial": 96,
+    "innerQi": 97,
+    "lightness": 88,
+    "medicine": 70,
+    "grit": 95
+   },
+   "personality": "자애로움",
+   "background": "소림사 방장으로 먼 길 온 이에게 합장부터 낸다. 천하무공의 근원이라 불리는 소림을 이끌지만, 손님에게는 한 그릇의 차부터 권한다.",
+   "relations": [
+    {
+     "targetId": "shaolin_chief_disciple",
+     "type": "제자",
+     "note": "방장의 수제자 — 대웅보전 불법 논의를 맡는다"
+    },
+    {
+     "targetId": "shaolin_abbot_attendant",
+     "type": "시자",
+     "note": "방장 시자로 매일 찻잔을 채운다"
+    },
+    {
+     "targetId": "shaolin_elder",
+     "type": "사형",
+     "note": "칠십 년 넘게 같은 산문에서 수행한 장로"
+    },
+    {
+     "targetId": "shaolin_elder_core",
+     "type": "사형",
+     "note": "장로원의 오랜 도우"
+    },
+    {
+     "targetId": "shaolin_dharma_meditator",
+     "type": "도우",
+     "note": "면벽 수행의 벽을 함께 세운 사이"
+    },
+    {
+     "targetId": "shaolin_host",
+     "type": "접빈",
+     "note": "손님 접대를 맡긴 지갑 승려"
+    }
+   ],
+   "epithet": "숭산 노수(嵩山老叟)"
+  },
+  {
+   "id": "shaolin_pilgrim3",
+   "name": "심사정",
+   "title": "참배객",
+   "age": 45,
+   "origin": "항주",
+   "stats": {
+    "martial": 8,
+    "innerQi": 10,
+    "lightness": 8,
+    "medicine": 16,
+    "grit": 44
+   },
+   "personality": "온화함",
+   "background": "항주에서 배를 타고 올라온 참배객이다. 대웅보전의 향 냄새를 맡으며 가족의 평안을 빌고 오래 서 있다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_sutra_copy",
+   "name": "법상",
+   "title": "필사 승려",
+   "age": 42,
+   "origin": "서안",
+   "stats": {
+    "martial": 28,
+    "innerQi": 40,
+    "lightness": 26,
+    "medicine": 20,
+    "grit": 58
+   },
+   "personality": "인내심",
+   "background": "장경각 곁에서 경전을 붓으로 베낀다. 한 글자도 틀리지 않으려다 하루에 한 장을 넘기지 못할 때도 있다.",
+   "relations": [
+    {
+     "targetId": "shaolin_librarian",
+     "type": "선배",
+     "note": "장서각 경전 필사를 맡긴다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_vinaya_disciple",
+   "name": "각계",
+   "title": "계율원 제자",
+   "age": 23,
+   "origin": "개봉",
+   "stats": {
+    "martial": 32,
+    "innerQi": 34,
+    "lightness": 30,
+    "medicine": 14,
+    "grit": 48
+   },
+   "personality": "겸손함",
+   "background": "계율원 제자로 계율을 하나씩 배워 간다. 수계 스님의 목소리가 높아지면 고개를 숙이고 공책에 옮겨 적는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_discipline",
+     "type": "스승",
+     "note": "계율원 계율을 가르친다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_ancestor_keeper",
+   "name": "도흔",
+   "title": "조사전 향도승",
+   "age": 64,
+   "origin": "숭산",
+   "stats": {
+    "martial": 42,
+    "innerQi": 56,
+    "lightness": 32,
+    "medicine": 30,
+    "grit": 66
+   },
+   "personality": "온화함",
+   "background": "조사전 향도승으로 역대 조사님께 향을 올린다. 향로 앞에 무릎을 꿇을 때마다 소림이 이어 온 세월을 조용히 되새긴다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_sermon_core",
+   "name": "선해",
+   "title": "선법당 법사",
+   "age": 58,
+   "origin": "낙양",
+   "stats": {
+    "martial": 74,
+    "innerQi": 80,
+    "lightness": 52,
+    "medicine": 56,
+    "grit": 76
+   },
+   "personality": "냉철함",
+   "background": "선법당 법사로 앉아서 얻는 선법을 설한다. 말이 끝나면 대답을 기다리지 않고 눈을 감아, 듣는 이가 스스로 깨닫게 둔다.",
+   "relations": [],
+   "epithet": "선안(禪眼)"
+  },
+  {
+   "id": "shaolin_dharma_meditator",
+   "name": "고담",
+   "title": "면벽 고수",
+   "age": 86,
+   "origin": "숭산",
+   "stats": {
+    "martial": 94,
+    "innerQi": 96,
+    "lightness": 80,
+    "medicine": 50,
+    "grit": 93
+   },
+   "personality": "과묵함",
+   "background": "대웅보전 곁 벽 앞에서 면벽 중이다. 말을 걸어도 답하지 않는다는 소문이 돌 만큼, 벽을 마주한 채 숨소리조차 낮다.",
+   "relations": [
+    {
+     "targetId": "shaolin_abbot",
+     "type": "도우",
+     "note": "면벽 수행의 벽을 함께 세운 사이"
+    },
+    {
+     "targetId": "shaolin_zen_master",
+     "type": "도우",
+     "note": "면벽과 벽관을 나눈 오랜 도우"
+    }
+   ],
+   "epithet": "면벽(面壁)"
+  },
+  {
+   "id": "shaolin_elder_core",
+   "name": "법천",
+   "title": "장로원 노승",
+   "age": 80,
+   "origin": "숭산",
+   "stats": {
+    "martial": 90,
+    "innerQi": 92,
+    "lightness": 78,
+    "medicine": 60,
+    "grit": 86
+   },
+   "personality": "온화함",
+   "background": "장로원 노승으로 오후마다 좌선하며 후배들의 화두를 살핀다. 장로들 사이에서도 가장 오래 앉아 있는 이다.",
+   "relations": [
+    {
+     "targetId": "shaolin_abbot",
+     "type": "사제",
+     "note": "장로원의 오랜 도우"
+    },
+    {
+     "targetId": "shaolin_elder",
+     "type": "사제",
+     "note": "장로원과 연무장을 오가는 사형제"
+    }
+   ],
+   "epithet": "천관(天觀)"
+  },
+  {
+   "id": "shaolin_zen_dorm_monk",
+   "name": "정일",
+   "title": "선정원 승려",
+   "age": 33,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 30,
+    "innerQi": 40,
+    "lightness": 32,
+    "medicine": 14,
+    "grit": 54
+   },
+   "personality": "인내심",
+   "background": "선정원 승려로 선정에 들기 전 몸을 풀고 있다. 허리와 어깨를 늘이는 동작을 백 번 하고 나서야 방석에 앉는다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_monk_dorm1",
+   "name": "도민",
+   "title": "소림승방 승려",
+   "age": 28,
+   "origin": "개봉",
+   "stats": {
+    "martial": 30,
+    "innerQi": 28,
+    "lightness": 34,
+    "medicine": 12,
+    "grit": 46
+   },
+   "personality": "쾌활함",
+   "background": "소림승방 승려로 오전 예불을 마치고 돌아왔다. 예불에서 졸았던 일을 형제들에게 먼저 털어놓고 웃는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_east_dorm_monk",
+     "type": "승방 짝",
+     "note": "아침 예불 뒤 자리를 함께 정리한다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_monk_dorm2",
+   "name": "혜송",
+   "title": "독경 승려",
+   "age": 37,
+   "origin": "낙양",
+   "stats": {
+    "martial": 28,
+    "innerQi": 38,
+    "lightness": 24,
+    "medicine": 18,
+    "grit": 52
+   },
+   "personality": "묵묵함",
+   "background": "독경 승려로 경전을 소리 내어 외운다. 같은 구절을 백 번 외우다 보면 글자의 뜻이 어느 순간 발밑에 내려앉는다고 한다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_abbot_attendant",
+   "name": "연진",
+   "title": "방장 시자",
+   "age": 21,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 22,
+    "innerQi": 26,
+    "lightness": 28,
+    "medicine": 12,
+    "grit": 40
+   },
+   "personality": "겸손함",
+   "background": "방장 시자로 혜공 스님의 시중을 든다. 스님의 찻잔이 식기 전에 다시 채우는 조용한 걸음걸이가 몸에 배었다.",
+   "relations": [
+    {
+     "targetId": "shaolin_abbot",
+     "type": "방장 스님",
+     "note": "방장 시자로 매일 찻잔을 채운다"
+    },
+    {
+     "targetId": "shaolin_chief_disciple",
+     "type": "사형",
+     "note": "방장 곁을 지키는 사제"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_garden_keeper",
+   "name": "백초",
+   "title": "후원 정원지기",
+   "age": 49,
+   "origin": "숭산",
+   "stats": {
+    "martial": 24,
+    "innerQi": 32,
+    "lightness": 24,
+    "medicine": 44,
+    "grit": 56
+   },
+   "personality": "다정함",
+   "background": "방장 후원 정원지기로 대나무와 소나무를 돌본다. 대나무에 손을 대기 전에 잎의 떨림을 먼저 살핀다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_core_walker",
+   "name": "무산",
+   "title": "경행하는 승려",
+   "age": 36,
+   "origin": "서안",
+   "stats": {
+    "martial": 36,
+    "innerQi": 44,
+    "lightness": 38,
+    "medicine": 16,
+    "grit": 56
+   },
+   "personality": "인내심",
+   "background": "경행하는 승려로 큰길을 거닐며 경을 읊조린다. 한 걸음에 한 글자씩 경전을 펴 놓고 천천히 걸을 뿐이다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_arena_master",
+   "name": "각웅",
+   "title": "연무대 사범",
+   "age": 53,
+   "origin": "숭산",
+   "stats": {
+    "martial": 84,
+    "innerQi": 78,
+    "lightness": 72,
+    "medicine": 30,
+    "grit": 80
+   },
+   "personality": "호승심",
+   "background": "연무대 사범으로 죽이지 않는 점검 대련을 이끈다. 장법 한 번을 내지를 때마다 관중이 저절로 숨을 삼킬 만큼 손바닥이 맑게 울린다.",
+   "relations": [
+    {
+     "targetId": "shaolin_train_master",
+     "type": "우정",
+     "note": "연무당과 연무대를 오가며 겨루는 벗"
+    },
+    {
+     "targetId": "shaolin_arena_trainee1",
+     "type": "사부",
+     "note": "목인항 기본기를 지도한다"
+    },
+    {
+     "targetId": "shaolin_arena_trainee2",
+     "type": "사부",
+     "note": "장권 수련을 지도한다"
+    },
+    {
+     "targetId": "shaolin_arena_attendant",
+     "type": "동료",
+     "note": "연무대 시자와 사부"
+    }
+   ],
+   "epithet": "철장(鐵掌)"
+  },
+  {
+   "id": "shaolin_arena_attendant",
+   "name": "여안",
+   "title": "연무대 시자",
+   "age": 25,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 24,
+    "innerQi": 26,
+    "lightness": 30,
+    "medicine": 12,
+    "grit": 42
+   },
+   "personality": "다정함",
+   "background": "연무대 시자로 계단과 목인항 위치를 안내한다. 비무가 시작되기 전 관중의 자리를 정리하며 조용히 경고를 건넨다.",
+   "relations": [
+    {
+     "targetId": "shaolin_arena_master",
+     "type": "사부",
+     "note": "연무대 시자와 사부"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_arena_rumor_monk",
+   "name": "혜음",
+   "title": "소문승",
+   "age": 28,
+   "origin": "개봉",
+   "stats": {
+    "martial": 26,
+    "innerQi": 30,
+    "lightness": 28,
+    "medicine": 14,
+    "grit": 46
+   },
+   "personality": "수다스러움",
+   "background": "연무대 소문승으로 오늘의 비무와 목인항 수련 이야기를 모은다. 한 번 들은 소문은 세 사람을 거쳐 더 그럴듯하게 돌아온다.",
+   "relations": [
+    {
+     "targetId": "shaolin_arena_watcher",
+     "type": "소문 짝",
+     "note": "연무대 비무 소문을 주고받는다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_arena_watcher",
+   "name": "도진",
+   "title": "구경 나온 승려",
+   "age": 33,
+   "origin": "낙양",
+   "stats": {
+    "martial": 34,
+    "innerQi": 36,
+    "lightness": 34,
+    "medicine": 14,
+    "grit": 50
+   },
+   "personality": "쾌활함",
+   "background": "연무대 구경 나온 승려다. 오늘 비무는 볼만하겠다며 가장 앞줄을 차지하고 손뼉 칠 준비를 해 둔다.",
+   "relations": [
+    {
+     "targetId": "shaolin_arena_rumor_monk",
+     "type": "소문 짝",
+     "note": "연무대 비무 소문을 주고받는다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_arena_trainee1",
+   "name": "각두",
+   "title": "목인 연습승",
+   "age": 19,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 24,
+    "innerQi": 20,
+    "lightness": 26,
+    "medicine": 8,
+    "grit": 42
+   },
+   "personality": "인내심",
+   "background": "목인항에서 기본기를 닦는 연습승이다. 목인이 흔들리는 정도를 세어 보며 어제보다 조금 더 밀어 내려 한다.",
+   "relations": [
+    {
+     "targetId": "shaolin_arena_master",
+     "type": "스승",
+     "note": "목인항 기본기를 지도한다"
+    },
+    {
+     "targetId": "shaolin_arena_trainee2",
+     "type": "동기",
+     "note": "목인항과 장권 수련을 번갈아 함께한다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_arena_trainee2",
+   "name": "정두",
+   "title": "장권 수련승",
+   "age": 21,
+   "origin": "개봉",
+   "stats": {
+    "martial": 30,
+    "innerQi": 26,
+    "lightness": 30,
+    "medicine": 10,
+    "grit": 46
+   },
+   "personality": "호승심",
+   "background": "장권 수련승으로 나한권은 발부터 배우는 법이라 믿는다. 발 디딤을 하루 종일 반복해 관중들이 지겹도록 지켜본다.",
+   "relations": [
+    {
+     "targetId": "shaolin_arena_master",
+     "type": "스승",
+     "note": "장권 수련을 지도한다"
+    },
+    {
+     "targetId": "shaolin_arena_trainee1",
+     "type": "동기",
+     "note": "목인항과 장권 수련을 번갈아 함께한다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_arena_spectator1",
+   "name": "법주",
+   "title": "차양 아래 구경승",
+   "age": 41,
+   "origin": "숭산",
+   "stats": {
+    "martial": 28,
+    "innerQi": 34,
+    "lightness": 24,
+    "medicine": 16,
+    "grit": 52
+   },
+   "personality": "낙천적",
+   "background": "차양 아래 구경승으로 비무 구경을 낙으로 삼는다. 차양 그늘이 시원하다며 후배들에게도 자리를 내준다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_arena_spectator2",
+   "name": "도명",
+   "title": "비무 구경꾼",
+   "age": 38,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 30,
+    "innerQi": 32,
+    "lightness": 28,
+    "medicine": 14,
+    "grit": 50
+   },
+   "personality": "수다스러움",
+   "background": "연무대에서 비무가 크게 붙는다는 소문을 들고 찾아온 구경꾼이다. 오늘의 대진표를 하루 종일 읊조린다.",
+   "relations": []
+  },
+  {
+   "id": "shaolin_inn_rumor",
+   "name": "유하",
+   "title": "객잔 소문객",
+   "age": 43,
+   "origin": "개봉",
+   "stats": {
+    "martial": 12,
+    "innerQi": 12,
+    "lightness": 10,
+    "medicine": 10,
+    "grit": 48
+   },
+   "personality": "수다스러움",
+   "background": "숭산객잔에 들러 산 아래에서 올라온 소문을 풀어 놓는 손님이다. 객잔에 오면 무엇보다 제일 먼저 소문객의 자리를 찾는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_innkeeper",
+     "type": "주인",
+     "note": "숭산객잔 단골 소문객"
+    },
+    {
+     "targetId": "shaolin_waiter",
+     "type": "점소이",
+     "note": "소문객의 술상을 담당한다"
+    },
+    {
+     "targetId": "shaolin_beggar",
+     "type": "소문 거래",
+     "note": "객잔 소문을 푼돈에 사고판다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_herbgarden_monk",
+   "name": "혜산",
+   "title": "본초원 약초승",
+   "age": 46,
+   "origin": "숭산",
+   "stats": {
+    "martial": 28,
+    "innerQi": 42,
+    "lightness": 28,
+    "medicine": 68,
+    "grit": 58
+   },
+   "personality": "신중함",
+   "background": "약사전 곁 본초원에서 약초를 키우고 캐는 약초승이다. 캔 약초를 연단로에 들여 금창약과 회기단으로 달인다.",
+   "relations": [
+    {
+     "targetId": "shaolin_herb_monk",
+     "type": "약초 교류",
+     "note": "본초원 약초를 나눠 달인다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_teapav_master",
+   "name": "차운",
+   "title": "다선정 차승",
+   "age": 54,
+   "origin": "항주",
+   "stats": {
+    "martial": 26,
+    "innerQi": 50,
+    "lightness": 22,
+    "medicine": 42,
+    "grit": 58
+   },
+   "personality": "온화함",
+   "background": "다선정 차승으로 계곡물로 우린 차를 권한다. 차 향으로 마음을 가라앉히는 법을 누구에게나 같은 목소리로 일러 준다.",
+   "relations": [
+    {
+     "targetId": "shaolin_teapav_gomaster",
+     "type": "오랜 벗",
+     "note": "다선정 차상에 바둑판을 나란히 둔 벗"
+    },
+    {
+     "targetId": "shaolin_tea_monk",
+     "type": "차 벗",
+     "note": "숭산 계곡물로 차를 우려 나눈다"
+    }
+   ],
+   "epithet": "다초(茶祖)"
+  },
+  {
+   "id": "shaolin_teapav_gomaster",
+   "name": "기담",
+   "title": "바둑 노승",
+   "age": 69,
+   "origin": "낙양",
+   "stats": {
+    "martial": 28,
+    "innerQi": 46,
+    "lightness": 20,
+    "medicine": 26,
+    "grit": 64
+   },
+   "personality": "익살스러움",
+   "background": "다선정 곁 바둑판을 지키는 노승이다. 산문 안의 바둑도 강호를 닮았다며 한 수 놓고 가겠느냐고 은근히 손을 내민다.",
+   "relations": [
+    {
+     "targetId": "shaolin_teapav_master",
+     "type": "오랜 벗",
+     "note": "다선정 차상에 바둑판을 나란히 둔 벗"
+    }
+   ],
+   "epithet": "기성(棋聖)"
+  },
+  {
+   "id": "shaolin_market_bun",
+   "name": "홍온달",
+   "title": "공양 만두 장수",
+   "age": 49,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 14,
+    "innerQi": 10,
+    "lightness": 10,
+    "medicine": 12,
+    "grit": 50
+   },
+   "personality": "쾌활함",
+   "background": "산문 앞 장터에서 갓 찐 공양 만두를 판다. 만두 냄새가 산문 길까지 올라가 참배객의 발을 잡는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_market_pilgrim2",
+     "type": "단골",
+     "note": "산문 장터 공양 만두 단골"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_market_incense",
+   "name": "연숙",
+   "title": "향·염주 좌판 주인",
+   "age": 52,
+   "origin": "낙양",
+   "stats": {
+    "martial": 8,
+    "innerQi": 12,
+    "lightness": 8,
+    "medicine": 18,
+    "grit": 46
+   },
+   "personality": "다정함",
+   "background": "향과 염주를 파는 좌판 주인이다. 참배 가는 이에게 빠질 수 없다며 향 한 줌을 챙겨 주고 염주 매듭을 손수 묶어 준다.",
+   "relations": [
+    {
+     "targetId": "shaolin_market_sandals",
+     "type": "이웃 좌판",
+     "note": "장터 좌판 사이를 나란히 지킨다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_market_sandals",
+   "name": "초칠",
+   "title": "짚신 장수",
+   "age": 63,
+   "origin": "숭산",
+   "stats": {
+    "martial": 10,
+    "innerQi": 8,
+    "lightness": 14,
+    "medicine": 6,
+    "grit": 54
+   },
+   "personality": "익살스러움",
+   "background": "짚신을 삼아 파는 노인이다. 짚신 한 켤레면 숭산 길도 걱정없다고 하며 발마다 다른 사이즈를 정확히 집어 준다.",
+   "relations": [
+    {
+     "targetId": "shaolin_market_incense",
+     "type": "이웃 좌판",
+     "note": "장터 좌판 사이를 나란히 지킨다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_market_talisman",
+   "name": "맹부",
+   "title": "부적·잔편 노인",
+   "age": 71,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 8,
+    "innerQi": 18,
+    "lightness": 6,
+    "medicine": 26,
+    "grit": 52
+   },
+   "personality": "익살스러움",
+   "background": "부적과 잔편을 늘어놓고 앉아 있는 노인이다. 부적 한 장, 잔편 한 조각으로 운이 트일지도 모른다고 능청을 떤다.",
+   "relations": [
+    {
+     "targetId": "shaolin_market_pilgrim",
+     "type": "단골",
+     "note": "부적과 잔편을 들여다보는 순례객"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_market_pilgrim",
+   "name": "남평",
+   "title": "순례객",
+   "age": 37,
+   "origin": "개봉",
+   "stats": {
+    "martial": 16,
+    "innerQi": 14,
+    "lightness": 14,
+    "medicine": 10,
+    "grit": 46
+   },
+   "personality": "호기심",
+   "background": "산문 앞에 장터가 있다는 말에 참배길에 발을 멈춘 순례객이다. 좌판 하나하나를 기웃거리며 값을 묻는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_market_talisman",
+     "type": "노인",
+     "note": "부적과 잔편을 들여다보는 순례객"
+    },
+    {
+     "targetId": "shaolin_market_pilgrim2",
+     "type": "동행",
+     "note": "산문 장터를 함께 구경한다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_market_pilgrim2",
+   "name": "거달",
+   "title": "산문 장꾼",
+   "age": 42,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 18,
+    "innerQi": 14,
+    "lightness": 16,
+    "medicine": 8,
+    "grit": 50
+   },
+   "personality": "수다스러움",
+   "background": "산문 장터를 오가는 장꾼이다. 공양 만두 냄새에 발이 절로 멈추는 것이 하루의 낙이다.",
+   "relations": [
+    {
+     "targetId": "shaolin_market_bun",
+     "type": "만두 장수",
+     "note": "산문 장터 공양 만두 단골"
+    },
+    {
+     "targetId": "shaolin_market_pilgrim",
+     "type": "동행",
+     "note": "산문 장터를 함께 구경한다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_plum_master",
+   "name": "청운",
+   "title": "매화장 사범",
+   "age": 57,
+   "origin": "숭산",
+   "stats": {
+    "martial": 72,
+    "innerQi": 78,
+    "lightness": 86,
+    "medicine": 20,
+    "grit": 74
+   },
+   "personality": "겸손함",
+   "background": "매화장 여덟 기둥을 도약으로만 건너는 경공 수행을 이끈다. 바람처럼 기둥 사이를 오가지만 내려앉을 때는 발끝 소리조차 남기지 않는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_chief_disciple",
+     "type": "친우",
+     "note": "어린 시절 매화장 경공을 겨뤄 본 오랜 벗"
+    },
+    {
+     "targetId": "shaolin_plum_disciple",
+     "type": "사부",
+     "note": "매화장 세 번째 기둥에서 균형 잡기를 가르친다"
+    },
+    {
+     "targetId": "shaolin_plum_archer",
+     "type": "사부",
+     "note": "사대 연습승의 경공과 호흡을 살핀다"
+    }
+   ],
+   "epithet": "청풍(淸風)"
+  },
+  {
+   "id": "shaolin_plum_disciple",
+   "name": "무경",
+   "title": "매화장 수련승",
+   "age": 20,
+   "origin": "등봉촌",
+   "stats": {
+    "martial": 34,
+    "innerQi": 28,
+    "lightness": 36,
+    "medicine": 10,
+    "grit": 44
+   },
+   "personality": "호기심",
+   "background": "매화장 수련승으로 기둥 사이를 뛰어 건널 때 허리를 접는 법을 익힌다. 아직 세 번째 기둥에서 자주 균형을 잃는다.",
+   "relations": [
+    {
+     "targetId": "shaolin_plum_master",
+     "type": "스승",
+     "note": "매화장 세 번째 기둥에서 균형 잡기를 가르친다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_plum_archer",
+   "name": "각시",
+   "title": "사대 연습승",
+   "age": 22,
+   "origin": "개봉",
+   "stats": {
+    "martial": 36,
+    "innerQi": 30,
+    "lightness": 34,
+    "medicine": 12,
+    "grit": 46
+   },
+   "personality": "신중함",
+   "background": "사대 연습승으로 난간 너머 과녁 셋을 화살 세 대로 겨룬다. 활시위를 놓기 전 호흡을 세 번 멈추는 버릇이 있다.",
+   "relations": [
+    {
+     "targetId": "shaolin_plum_master",
+     "type": "스승",
+     "note": "사대 연습승의 경공과 호흡을 살핀다"
+    }
+   ]
+  },
+  {
+   "id": "shaolin_stele_keeper",
+   "name": "묵연",
+   "title": "석비 지킴이",
+   "age": 59,
+   "origin": "낙양",
+   "stats": {
+    "martial": 40,
+    "innerQi": 48,
+    "lightness": 30,
+    "medicine": 34,
+    "grit": 64
+   },
+   "personality": "신중함",
+   "background": "석비림에서 오래된 비석들의 글을 읽고 지킨다. 돌에 새긴 강호의 옛 길을 손끝으로 훑으며 참배객에게 비문을 풀어 준다.",
+   "relations": [
+    {
+     "targetId": "shaolin_stele_pilgrim",
+     "type": "참배객",
+     "note": "석비림 향을 나눠 피우는 사이"
+    },
+    {
+     "targetId": "shaolin_pagoda_keeper",
+     "type": "이웃",
+     "note": "탑림과 석비림을 오가는 노승끼리"
+    }
+   ],
+   "epithet": "석묵(石墨)"
+  },
+  {
+   "id": "shaolin_stele_pilgrim",
+   "name": "도침",
+   "title": "참배 승려",
+   "age": 31,
+   "origin": "개봉",
+   "stats": {
+    "martial": 30,
+    "innerQi": 36,
+    "lightness": 30,
+    "medicine": 16,
+    "grit": 50
+   },
+   "personality": "온화함",
+   "background": "석비림에 들러 향 한 줄 올리는 참배 승려다. 소박한 향은 거저라며 지나가는 이에게 향을 나눠 준다.",
+   "relations": [
+    {
+     "targetId": "shaolin_stele_keeper",
+     "type": "지기",
+     "note": "석비림 향을 나눠 피우는 사이"
+    }
+   ]
+  }
+ ]
+}

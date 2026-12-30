@@ -3,25 +3,26 @@
 // 규칙 수치는 arena-rules.js(순수 함수)에 두고, 여기서는 S/토스트/스킬 효과와 연결한다.
 // 진입점: actions.tryInteract() → tryArenaStationInteract / arenaNpcMenuOptions,
 //         actions.endDuel() → resolveArenaSpar, systems.npcLine() → sparMasterGreeting.
-import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612301445";
-import { toast } from "./ui.js?v=202612301445";
-import { playSfx } from "./audio.js?v=202612301445";
-import { spawnHit } from "./combat-fx.js?v=202612301445";
-import { clampStanding } from "./rules.js?v=202612301445";
-import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612301445";
-import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612301445";
-import { itemDefById } from "./economy.js?v=202612301445";
-import { setArmed } from "./armed.js?v=202612301445";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612301530";
+import { toast } from "./ui.js?v=202612301530";
+import { playSfx } from "./audio.js?v=202612301530";
+import { spawnHit } from "./combat-fx.js?v=202612301530";
+import { clampStanding } from "./rules.js?v=202612301530";
+import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612301530";
+import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612301530";
+import { itemDefById } from "./economy.js?v=202612301530";
+import { setArmed } from "./armed.js?v=202612301530";
 import {
   ARENA_DUMMY_CAP, ARENA_SPAR_REWARD, arenaDay, dummyDayInfo, dummyTrainingPlan, emptyArenaState,
   recordDummyRound, recordSpar, rumorLine, rumorTier, sanitizeArenaState, sparMasterGreeting,
   sparRecord, sparReward, sparScoreText,
-} from "./arena-rules.js?v=202612301445";
-import { activeBlessing } from "./courtyard-rules.js?v=202612301445";
+} from "./arena-rules.js?v=202612301530";
+import { activeBlessing } from "./courtyard-rules.js?v=202612301530";
+import { strikeDummyNear } from "./mastery-runtime.js?v=202612301530";
 import {
   ARENA_CHALLENGE, arenaChallengeEligible, arenaChallengeIntro, arenaChallengeReward, arenaChallengeRoll,
   arenaDuelGate, recordArenaChallenge,
-} from "./duel-rules.js?v=202612301445";
+} from "./duel-rules.js?v=202612301530";
 
 /** 당일 「무운의 기원」 버프의 통찰 보너스 (없으면 0) — courtyard-rules.js. */
 export function arenaFortuneBonus() {
@@ -79,10 +80,10 @@ export function doDummyTraining(st) {
   S.gameMin += plan.cost.gameMin;
   p.meditating = false; p.swingT = 0.3;
   S.arena = recordDummyRound(state, hubId, S.gameMin);
-  // 타격 피드백: 소리 + 목인 자리 섬광
+  // 타격 피드백: 소리 + 목인 자리 섬광 — 실제 내공 등급대로 목인이 기운다
   playSfx("hit", 0.85);
   const pt = nearestDummyPoint(st);
-  spawnHit({ x: pt.x, y: 1.0, z: pt.z }, 0xffc84a);
+  if (!strikeDummyNear(pt.x, pt.z)) spawnHit({ x: pt.x, y: 1.0, z: pt.z }, 0xffc84a);
   const res = applyMartialGain(artId, plan.xp, "combat", "dummy_training");
   const gained = res ? Math.round(res.gained) : 0;
   const flavor = DUMMY_FLAVOR[hubId] || DUMMY_FLAVOR.default;
@@ -169,6 +170,13 @@ export function tryArenaStationInteract(showMenu) {
           ? `🥋 목인 항수 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 숙련 +${plan.xp}${plan.bonusXp ? ` (무운의 기원 +${plan.bonusXp})` : ""} (오늘 ${plan.count}/${plan.cap}회)`
           : `🥋 목인 항수 — ${plan.reason}`,
         fn: () => doDummyTraining(st) },
+      { label: "👊 목인을 직접 한 대 쳐 본다", fn: () => {
+          const pt = nearestDummyPoint(st);
+          const burst = strikeDummyNear(pt.x, pt.z);
+          toast(burst
+            ? `👊 목인 — ${burst.feedback}${burst.tier === "novice" ? " (내공이 깊어지면 크게 휘몰아친다)" : ""}`
+            : "여기에는 칠 목인이 없다", 2600);
+        } },
       { label: "💬 목인에 대해", fn: () => toast(
           `${st.title || "목인항"}의 나무 목인 ${count}기다. ${S.locationId === "shaolin"
             ? "소림 승려들이 나한권·장법의 기본을 여기서 다진다." : "항주 무인들이 장법과 검 초식을 여기서 풀어 본다."}` +

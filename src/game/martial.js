@@ -6,17 +6,17 @@
 // 영구 수치는 S.player.maxHp/maxEnergy/energyRegenBonus에 반영해 둔다
 // (기본값 100/100/0 + 무공 보너스). 임시 버프(검 벼리기·숫돌 +10)는
 // 그 위에 겹치는 별도 축으로 남는다.
-import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612301445";
-import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612301445";
-import { clampStanding, inferNpcJob } from "./rules.js?v=202612301445";
-import { toast } from "./ui.js?v=202612301445";
-import { grantItem, itemCount, removeItem } from "./economy.js?v=202612301445";
-import { npcFaction } from "./behavior.js?v=202612301445";
-import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612301445";
-import { makeNpc } from "./characters.js?v=202612301445";
-import { addLedger, commitCrime } from "./systems.js?v=202612301445";
-import { safeSpawnNear } from "./physics.js?v=202612301445";
-import { noteTabooWitness } from "./taboo-aftermath.js?v=202612301445";
+import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js?v=202612301530";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612301530";
+import { clampStanding, inferNpcJob } from "./rules.js?v=202612301530";
+import { toast } from "./ui.js?v=202612301530";
+import { grantItem, itemCount, removeItem } from "./economy.js?v=202612301530";
+import { npcFaction } from "./behavior.js?v=202612301530";
+import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectHere, sectPerks } from "./sects.js?v=202612301530";
+import { makeNpc } from "./characters.js?v=202612301530";
+import { addLedger, commitCrime } from "./systems.js?v=202612301530";
+import { safeSpawnNear } from "./physics.js?v=202612301530";
+import { noteTabooWitness } from "./taboo-aftermath.js?v=202612301530";
 
 // ---------- 코어 미러 (src/core/martial.ts와 같은 규칙) ----------
 export const STAGE_NAMES = ["입문", "소성", "대성", "극의"];
@@ -1326,7 +1326,7 @@ function stealLibraryManual(info, art) {
     .filter((n) => n.active && !n.dead && !n.downed && n.role !== "bandit" &&
       n.pos.distanceTo(p.pos) < 40)
     .sort((a, b) => {
-      const rank = (n) => /장서각|장경각|비급각|서고/.test(n.name || "") ? 0
+      const rank = (n) => /장서각|장경각|비급각|서고/.test(`${n.name || ""} ${n.roleTitle || ""}`) ? 0
         : n.job === "guard" || ["martial", "sapa", "beggar"].includes(n.role)
           ? 1 : 2;
       return rank(a) - rank(b) ||
@@ -1359,7 +1359,7 @@ export function tryLibraryInteract(showMenu) {
   if (!info) return false;
   const p = S.player;
   const keeperNear = (S.npcs || []).some((n) => n.active && !n.dead &&
-    !n.downed && /장서각|장경각|비급각|서고/.test(n.name || "") &&
+    !n.downed && /장서각|장경각|비급각|서고/.test(`${n.name || ""} ${n.roleTitle || ""}`) &&
     n.pos.distanceTo(p.pos) < 2.4);
   if (keeperNear) return false;
   const arts = libraryArts(martialArtDefs(), info.sectId, info.kind);
