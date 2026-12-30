@@ -1,14 +1,15 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612302390";
-import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612302390";
-import { loadHeroPlayer } from "./hero-player.js?v=202612302390";
-import { windMat } from "./wind.js?v=202612302390";
-import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612302390";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612302390";
-import { addCollider } from "./physics.js?v=202612302390";
-import { Part } from "./geom.js?v=202612302390";
-import { createAbbotAvatar } from "./rig.js?v=202612302390";
+import { M, S } from "./state.js?v=202612310100";
+import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612310100";
+import { loadHeroPlayer } from "./hero-player.js?v=202612310100";
+import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js?v=202612310100";
+import { windMat } from "./wind.js?v=202612310100";
+import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612310100";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612310100";
+import { addCollider } from "./physics.js?v=202612310100";
+import { Part } from "./geom.js?v=202612310100";
+import { createAbbotAvatar } from "./rig.js?v=202612310100";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -173,7 +174,7 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
     tint: { robe: bodyColor, trim: trimColor, belt: 0x3a2a1c, legs: 0x716b74,
       hair: hairTone, skin: skinTone },
     onLoad(root) {
-      if (person.playerHero) { root.removeFromParent(); return; } // 히어로 모델이 먼저 붙었다
+      if (person.playerHero || person.npcHero) { root.removeFromParent(); return; } // 히어로 모델이 먼저 붙었다
       for (const name of STYLE_NODES) {
         const n = root.getObjectByName(name);
         if (n && !def.show.includes(name) && n.parent) n.parent.remove(n); // 안 쓰는 변형 제거
@@ -317,6 +318,9 @@ export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
   }
   m.group.position.set(x, y, z);
   const lb = label(name); lb.position.y = 2.45; m.group.add(lb); m.label = lb; // 거리 LOD용
+  // 문파 주요 인물은 전용 모델로 바꾼다(hero-roster.js). 받는 동안이나 실패했을 때는 위의 일반 인물
+  if (HERO_NPCS[id] && renderer) loadHeroNpc(m, id, { renderer })
+    .catch((e) => console.warn(`${name} 전용 모델을 불러오지 못해 기본 모델을 씁니다:`, e.message));
   const maxHp = role === "martial" ? 80 : role === "sapa" ? 70 : role === "beggar" ? 50 : 55;
   const npc = { id, name, role, pos: new THREE.Vector3(x, y, z), home: new THREE.Vector3(x, y, z),
     mesh: m, disposition: 20, memories: [], line, wanderT: Math.random() * 4, target: null,

@@ -4,12 +4,12 @@
 // 동작의 기본 몸짓은 rig.js 의 AnimationMixer(공용 클립 shared_anims.gltf: idle · walk · baeboshin …)가 구동하고,
 // 아직 공용 클립이 없는 동작(공격 스윙·경공 도약·가부좌·승마·피격)은 characters.js 의 절차 포즈(proxies)를
 // mixer 포즈 위에 가중치로 블렌드한다. 클립을 하나도 못 받았으면 예전처럼 절차 포즈만으로 돈다.
-import { clamp } from "./geom.js?v=202612302390";
-import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js?v=202612302390";
-import { makeMaterials } from "./hero-materials.js?v=202612302390";
-import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612302390";
+import { clamp } from "./geom.js?v=202612310100";
+import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js?v=202612310100";
+import { makeMaterials } from "./hero-materials.js?v=202612310100";
+import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612310100";
 
-export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612302390", import.meta.url).href;
+export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612310100", import.meta.url).href;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // 걷기 클립 한 주기(1.0s = 두 걸음)가 맞는 지면 속도(m/s). 실제 이동 속도에 비례해 재생 속도를 맞춘다.
@@ -43,11 +43,11 @@ const SWAY_WEIGHTS = {
 };
 
 /** 본 하나에 고정돼 있던 장식 메시를 보조 본 사슬에 다시 묶는다 */
-function addSway(model, B) {
+export function addSway(model, B, swayBones = SWAY_BONES, swayWeights = SWAY_WEIGHTS) {
   model.group.updateMatrixWorld(true);
   const bones = [...model.bones], inverses = model.skeleton.boneInverses.map((m) => m.clone());
   const bindAt = {};
-  for (const [name, parent, at] of SWAY_BONES) {
+  for (const [name, parent, at] of swayBones) {
     const bone = new THREE.Bone(); bone.name = "sway_" + name;
     const from = bindAt[parent] || B[parent].getWorldPosition(new THREE.Vector3()).toArray();
     bone.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
@@ -57,7 +57,7 @@ function addSway(model, B) {
   }
   const skeleton = new THREE.Skeleton(bones, inverses), index = (name) => bones.indexOf(B[name]);
   for (const mesh of model.meshes) {
-    const weigh = SWAY_WEIGHTS[mesh.userData.slot];
+    const weigh = swayWeights[mesh.userData.slot];
     if (!weigh) continue;
     const pos = mesh.geometry.attributes.position, si = new Uint16Array(pos.count * 4), sw = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) {
@@ -74,8 +74,8 @@ function addSway(model, B) {
 
 // ---------- 절차 포즈(proxies) 옮기기 ----------
 // characters.js 는 +X 팔에 칼을 든다. 히어로는 규격대로 오른손(−X)이라 좌우를 거울처럼 옮긴다.
-const PROXIES = ["armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR", "upper", "headPivot", "root"];
-function retarget(B, p) {
+export const PROXIES = ["armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR", "upper", "headPivot", "root"];
+export function retarget(B, p) {
   const set = (bone, src, k = 1) => bone.rotation.set(src.rotation.x * k, -src.rotation.y * k, -src.rotation.z * k);
   set(B.RightArm, p.armR); set(B.LeftArm, p.armL);
   set(B.RightForeArm, p.foreR); set(B.LeftForeArm, p.foreL);

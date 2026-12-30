@@ -3,59 +3,10 @@
 //   사용법: node tools/models/hero-player.mjs
 // 무기는 런타임에 손/칼집에 붙이는 강체 소품이라 여기 넣지 않는다(src/game/hero-weapons.js).
 // 흔들리는 장식(sway_*)은 규격에 맞춰 본 하나에 고정해 두고, 런타임이 보조 본으로 다시 묶는다.
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { add, sub, mul, norm, spline, sample, mix, clamp } from "../../src/game/geom.js";
 import { SkinBuilder, random } from "../../src/game/hero-mesh.js";
 import { buildHead, headPoint } from "../../src/game/hero-face.js";
-import { PALETTE, SHADE_RANGE } from "../../src/game/hero-materials.js";
-import { BONE_NAMES, DEFORM_BONE_NAMES, makeSkeleton, skinPart, writeSkinnedGltf } from "./skeleton.mjs";
-
-const PI = Math.PI, TAU = PI * 2;
-const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
-
-// 관절 위치 (정면 +Z, Left = +X)
-const SIDE = {
-  Shoulder: [0.06, 1.462, 0], Arm: [0.21, 1.43, 0], ForeArm: [0.262, 1.14, -0.006], Hand: [0.278, 0.9, 0.01],
-  UpLeg: [0.092, 0.95, 0], Leg: [0.094, 0.51, 0.006], Foot: [0.094, 0.1, -0.008], ToeBase: [0.094, 0.024, 0.088], Toe_End: [0.094, 0.018, 0.164],
-};
-export const HERO_JOINTS = {
-  "mixamorig:Hips": [0, 0.98, 0], "mixamorig:Spine": [0, 1.095, 0], "mixamorig:Spine1": [0, 1.235, 0], "mixamorig:Spine2": [0, 1.375, 0],
-  "mixamorig:Neck": [0, 1.54, 0], "mixamorig:Head": [0, 1.6, 0.004],
-  ...Object.fromEntries(Object.entries(SIDE).flatMap(([n, [x, y, z]]) => [["mixamorig:Left" + n, [x, y, z]], ["mixamorig:Right" + n, [-x, y, z]]])),
-};
-
-// ---------- 몸통 단면 [y, 반폭, 앞, 뒤] ----------
-const TORSO = [
-  [0.97, 0.146, 0.104, 0.106], [1.05, 0.13, 0.096, 0.096], [1.12, 0.133, 0.102, 0.097], [1.22, 0.155, 0.118, 0.106],
-  [1.32, 0.18, 0.127, 0.112], [1.4, 0.197, 0.122, 0.112], [1.455, 0.2, 0.103, 0.102], [1.505, 0.172, 0.086, 0.092],
-  [1.545, 0.114, 0.076, 0.08], [1.572, 0.068, 0.066, 0.066],
-];
-const torsoPoint = (a, y, pad = 0) => {
-  const [rx, rf, rb] = sample(TORSO, y), c = Math.cos(a), s = Math.sin(a);
-  return [(rx + pad) * Math.sign(s) * Math.abs(s) ** 0.82, y, Math.sign(c) * Math.abs(c) ** 0.82 * ((c > 0 ? rf : rb) + pad)];
-};
-const frontZ = (x, y, pad = 0) => {
-  const [rx, rf] = sample(TORSO, y);
-  const s = Math.min(1, Math.abs(x) / (rx + pad)) ** (1 / 0.82);
-  return (rf + pad) * Math.max(0, 1 - s * s) ** 0.41;
-};
-// 척추 사슬: 관절 높이 앞뒤로 부드럽게 넘긴다
-const SPINE = [["Hips", 1.095, 0.045], ["Spine", 1.235, 0.05], ["Spine1", 1.375, 0.05], ["Spine2", 1.54, 0.025], ["Neck", 1.6, 0.025], ["Head", 9, 0.01]];
-const bodyWeights = (p) => {
-  let below = 1;
-  return SPINE.map(([bone, top, half]) => {
-    const up = smooth(top - half, top + half, p[1]), w = below * (1 - up);
-    below *= up;
-    return [bone, w];
-  });
-};
-// 가슴·배의 천 주름: 각도·높이에 따른 반지름 변화와 그늘
-const foldTorso = (a, y) => {
-  const waist = Math.exp(-(((y - 1.13) / 0.075) ** 2)), pit = Math.exp(-(((y - 1.31) / 0.09) ** 2)) * Math.abs(Math.sin(a));
-  return Math.sin(a * 13 + Math.sin(y * 31)) * 0.0042 * waist + Math.sin(y * 95 + a * 5) * 0.0035 * pit;
-};
+import { PI, TAU, smooth, range, torsoPoint, frontZ, bodyWeights, foldTorso, makeBand, buildHand, buildFoot, footWeights, make, writeHero } from "./hero-kit.mjs";
 
 function buildTorso(b) {
   const ys = range(36, (t) => mix(0.97, 1.572, t));
@@ -66,20 +17,7 @@ function buildTorso(b) {
       return clamp(1 + f * 38 - 0.3 * Math.exp(-(((p[1] - 1.115) / 0.02) ** 2)), 0.55, 1.12);
     },
   });
-  // 겉옷 위를 따라 붙는 띠 (깃·가슴끈). points = [[x, y], ...]
-  const band = (mat, points, width, pad, thick = 0.004) => {
-    const pts = spline(points.map(([x, y]) => [x, y, 0]), 8);
-    let len = 0;
-    const lens = pts.map((p, i) => (len += i ? Math.hypot(...sub(p, pts[i - 1])) : 0));
-    const rows = pts.map((p, i) => {
-      const t = norm(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)])), side = [-t[1], t[0], 0];
-      return [-0.5, -0.36, 0, 0.36, 0.5].map((k) => {
-        const q = add(p, mul(side, k * width));
-        return [q[0], q[1], frontZ(q[0], q[1], pad) + (Math.abs(k) < 0.45 ? thick : 0)];
-      });
-    });
-    b.grid(mat, rows, { w: bodyWeights, ref: (m) => [m[0], m[1], 0], uv: (p, j, i) => [lens[j] / 0.09, i / 4] });
-  };
+  const band = makeBand(b);
   // 속깃(흰색) → 겉깃(비단). 왼쪽 깃이 오른쪽 옆구리로 여며지는 교령
   band("inner", [[-0.05, 1.572], [-0.033, 1.49], [-0.008, 1.425], [0.02, 1.37]], 0.028, 0.009);
   band("inner", [[0.05, 1.572], [0.034, 1.495], [0.008, 1.42], [-0.028, 1.355]], 0.028, 0.012);
@@ -211,22 +149,7 @@ function buildArm(b, s) {
       b.tube("leatherDark", [[s * (0.277 + br(y) + 0.002), y, -0.014 * d], [s * (0.275 + br(y) + 0.004), y + 0.024, 0.02 * d]],
         () => 0.0028, { seg: 5, w: bw, up: [0, 1, 0] });
   }
-  // 손: 손바닥 + 마디가 있는 손가락. 오른손은 칼자루를 감아쥔다
-  const curl = s < 0 ? 1 : 0.45, hx = s * 0.28; // 오른손(−X)은 칼자루를 감아쥔다
-  const hw = (p) => { const h = smooth(0.915, 0.875, p[1]); return [[fore, 1 - h], [wrist, h]]; };
-  b.tube("hand", [[hx, 0.91, 0.008], [hx, 0.882, 0.01], [hx + s * 0.003, 0.853, 0.012], [hx + s * 0.002, 0.828, 0.012]],
-    (t) => [mix(0.022, 0.017, t), mix(0.027, 0.039, Math.sin(t * PI * 0.65))], { seg: 16, up: [1, 0, 0], w: hw });
-  for (let f = 0; f < 4; f++) {
-    const z = 0.04 - f * 0.0188, len = [0.95, 1.05, 1, 0.82][f];
-    const p0 = [hx + s * 0.004, 0.838, z], p1 = [hx + s * (0.008 - curl * 0.006), 0.8 + (1 - len) * 0.02, z * 1.02];
-    const p2 = [hx - s * (0.004 + curl * 0.02), mix(0.772, 0.797, curl), z * 1.02];
-    const p3 = [hx - s * (0.008 + curl * 0.022), mix(0.752, 0.826, curl), z];
-    b.tube("hand", spline([p0, p1, p2, p3], 5), (t) => mix(0.0096, 0.007, t) * (1 + 0.1 * Math.max(0, Math.sin(t * PI * 3))),
-      { seg: 10, up: [0, 0, 1], w: hw });
-  }
-  b.tube("hand", spline([[hx - s * 0.008, 0.885, 0.03], [hx - s * 0.016, 0.852, 0.052], [hx - s * (0.02 + curl * 0.01), 0.824, 0.05],
-    [hx - s * (0.018 + curl * 0.02), 0.808, 0.042 - curl * 0.008]], 5), (t) => mix(0.0145, 0.008, t),
-    { seg: 10, up: [0, 0, 1], w: hw });
+  buildHand(b, s);
   // 어깨 견갑 (왼쪽 어깨 = +x): 겹쳐 내려오는 가죽판 + 금테
   if (s > 0) {
     const pw = () => [[shoulder, 0.35], [arm, 0.65]];
@@ -254,10 +177,7 @@ function buildLeg(b, s) {
     [0.985, 0.064]], path[i][1])[0], {
     seg: 22, w, up: [1, 0, 0], wave: (a, t) => 1 + 0.05 * Math.sin(a * 4 + t * 30) * smooth(0.55, 0.85, t),
   });
-  const sw = (p) => {
-    const foot = smooth(0.15, 0.08, p[1]), toe = foot * smooth(0.065, 0.11, p[2]);
-    return [[shin, 1 - foot], [side + "Foot", foot - toe], [side + "ToeBase", toe]];
-  };
+  const sw = footWeights(s);
   const x = s * 0.094;
   const boot = spline([[x, 0.42, 0], [x, 0.33, -0.004], [x, 0.22, -0.004], [x, 0.13, -0.006], [x, 0.075, -0.004]], 5);
   const br = (y) => sample([[0.07, 0.049], [0.13, 0.046], [0.24, 0.057], [0.34, 0.063], [0.42, 0.062]], y)[0];
@@ -267,20 +187,7 @@ function buildLeg(b, s) {
   loop("leather", 0.415, 0.004, 0.011); loop("gold", 0.403, 0.008, 0.003);
   loop("leather", 0.29, 0.002, 0.007); loop("leather", 0.17, 0.002, 0.007);
   for (const y of [0.29, 0.17]) b.ellipsoid("gold", [x + s * (br(y) + 0.008), y, 0.004], [0.006, 0.012, 0.012], { seg: 8, rings: 6, w: sw });
-  // 발: 뒤꿈치→코 단면. 코끝이 살짝 들린 화(靴)
-  const sec = [[-0.064, 0.026, 0.05, 0.012], [-0.045, 0.046, 0.094, 0.008], [-0.005, 0.052, 0.108, 0.008], [0.04, 0.052, 0.08, 0.008],
-    [0.09, 0.05, 0.056, 0.008], [0.125, 0.04, 0.046, 0.012], [0.15, 0.022, 0.036, 0.024], [0.162, 0.004, 0.03, 0.034]];
-  const ring = ([z, rx, top, bot]) => range(20, (t) => {
-    const a = t * TAU, c = Math.cos(a), sn = Math.sin(a);
-    const mid = (top + bot) / 2, h = (top - bot) / 2;
-    return [x + Math.sign(c) * Math.abs(c) ** 0.7 * rx, mid + Math.sign(sn) * Math.abs(sn) ** 0.7 * h, z];
-  });
-  const foot = [ring([-0.066, 0.002, 0.04, 0.03]), ...sec.map(ring)];
-  b.grid("leatherDark", foot, { w: sw });
-  b.grid("leather", sec.map(([z, rx, top, bot]) => range(20, (t) => {
-    const a = t * TAU;
-    return [x + Math.cos(a) * (rx + 0.004), bot + 0.004 + Math.sin(a) * 0.012, z];
-  })), { w: sw });
+  buildFoot(b, s, sw);
 }
 
 // ---------- 머리카락: 두피 + 쓸어올린 결 + 앞머리 + 길게 묶은 뒷머리 ----------
@@ -380,21 +287,6 @@ function buildSatgat(b) {
 }
 
 // ---------- 조립 · 내보내기 ----------
-const boneIndex = Object.fromEntries(BONE_NAMES.map((n, i) => [n.replace("mixamorig:", ""), i]));
-const make = () => new SkinBuilder(boneIndex);
-
-/** SkinBuilder 묶음 → glTF 프리미티브 목록(재질 단위) */
-function primitives(builder) {
-  const list = [];
-  for (const [material, p] of builder.parts) {
-    const part = { pos: p.pos, nor: p.nor, uv: p.uv, idx: p.idx, col: p.col.map((v) => v / SHADE_RANGE) };
-    let v = 0;
-    const solve = () => { const at = v++ * 4; return [0, 1, 2, 3].map((k) => [p.si[at + k], p.sw[at + k]]).filter((e) => e[1] > 0); };
-    list.push({ material, ...skinPart(part, null, solve, { tag: material, slot: "hero" }) });
-  }
-  return list;
-}
-
 export function buildAll() {
   const body = make(), blink = make(), satgat = make();
   const sway = { tail: make(), ribbon: make(), sash_l: make(), sash_r: make(), jade: make() };
@@ -404,23 +296,4 @@ export function buildAll() {
   return { body, blink, satgat, ...Object.fromEntries(Object.entries(sway).map(([k, b]) => ["sway_" + k, b])) };
 }
 
-function materialDefs() {
-  const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  return Object.fromEntries(Object.entries(PALETTE).map(([name, [hex, rough, metal]]) => [name, {
-    name, doubleSided: true, extras: { smooth: true, hero: true },
-    pbrMetallicRoughness: {
-      baseColorFactor: [...[16, 8, 0].map((s) => +Math.min(1, linear(((hex >> s) & 255) / 255) * SHADE_RANGE).toFixed(4)), 1],
-      metallicFactor: metal, roughnessFactor: rough,
-    },
-  }]));
-}
-
-const groups = buildAll();
-const meshNodes = Object.entries(groups).map(([name, b]) => ({ name, primitives: primitives(b), noShadow: name === "blink" }));
-const out = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "models", "hero_player_skinned.gltf");
-const stats = writeSkinnedGltf(out, {
-  generator: "ganghohaeng hero-player.mjs", sceneName: "hero_player_skinned", rootName: "hero_player_skinned",
-  skel: makeSkeleton(HERO_JOINTS), meshNodes, materials: materialDefs(),
-  extras: { rig: "mixamo-24-shared", bones: BONE_NAMES, deformBones: DEFORM_BONE_NAMES, front: "+Z", leftAxis: "+X" },
-});
-console.log(`hero_player_skinned.gltf: ${stats.tris} tris, ${stats.verts} verts, ${(stats.bytes / 1024 / 1024).toFixed(2)} MB`);
+writeHero("hero_player_skinned", buildAll(), { generator: "ganghohaeng hero-player.mjs" });

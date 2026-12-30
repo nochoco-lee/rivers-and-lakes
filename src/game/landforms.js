@@ -4,11 +4,11 @@
 // - 꼭대기 능선은 불규칙한 방사형 링 + 꼭짓점 지터, 면마다 명암을 구워
 //   로우폴리 바위 질감을 낸다. snow 옵션이면 상단 면을 눈 덮인 캡으로 분리한다.
 // - 다른 지형 생성기로 교체할 때는 mountainPeak() 시그니처만 유지하면 된다.
-import { mat } from "./scene.js?v=202612302390";
+import { mat } from "./scene.js?v=202612310100";
 import {
   PEAK_VARIANTS as VARIANTS, PEAK_SEGMENTS as SEGMENTS, PEAK_RINGS as RINGS,
   PEAK_PROFILE_R as PROFILE_R, PEAK_PROFILE_Y as PROFILE_Y,
-} from "./landform-shape.js?v=202612302390";
+} from "./landform-shape.js?v=202612310100";
 
 const variantCache = new Map();
 
