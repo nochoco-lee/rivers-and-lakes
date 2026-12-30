@@ -756,10 +756,14 @@ export function debugHerbStart(opts = {}) {
   st.commonPicks = st.picked;
   st.spiritPicks = Math.max(0, Math.floor(Number(opts.spirits) || 0));
   st.sprouts = []; st.burstLeft = 0; st.nextSpawnIn = 9999; // 자동 솟음을 잠시 멈춰 배치를 고정
-  const specs = Array.isArray(opts.sprouts) ? opts.sprouts : [
-    { slot: 11, kind: "common", age: 2.4 }, { slot: 14, kind: "spirit", age: 1.8 },
-    { slot: 17, kind: "common", age: "wilt" }, { slot: 5, kind: "common", age: 3.1 },
-  ];
+  const specs = Array.isArray(opts.sprouts) ? opts.sprouts
+    : opts.layout === "spirit" ? [
+      { slot: 11, kind: "spirit", age: 1.6 }, { slot: 14, kind: "spirit", age: 2.4 },
+      { slot: 17, kind: "spirit", age: "wilt" }, { slot: 8, kind: "spirit", age: 1.1 },
+    ] : [
+      { slot: 11, kind: "common", age: 2.4 }, { slot: 14, kind: "spirit", age: 1.8 },
+      { slot: 17, kind: "common", age: "wilt" }, { slot: 5, kind: "common", age: 3.1 },
+    ];
   for (const spec of specs) {
     const at = g.slots[((Number(spec.slot) || 0) % g.slots.length + g.slots.length) % g.slots.length];
     if (!at) continue;
