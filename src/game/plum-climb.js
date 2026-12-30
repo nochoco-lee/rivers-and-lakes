@@ -32,7 +32,7 @@
 //   · 착지 판정: 발판 윗면이 발끝 높이 + 0.55m 안이면 그 위에 내려선다 (GROUND_STEP_MAX)
 //   · STEP_UP 0.42m 아래 단차는 걸어서 올라간다 → 기둥 높이 차는 반드시 이보다 커야 한다(모든 단차 ≥ 0.50m).
 
-import { MAJOR_REALMS } from "./realm.js?v=202612310150";
+import { MAJOR_REALMS } from "./realm.js?v=202612310730";
 
 export const PLUM_CLIMB_HUBS = ["shaolin"];
 

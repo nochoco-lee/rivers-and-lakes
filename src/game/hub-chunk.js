@@ -1,24 +1,25 @@
 // hub-chunk.js — 거점 청크 로드/언로드 + 카메라 가림
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf } from "./data.js?v=202612310150";
-import { M, S } from "./state.js?v=202612310150";
-import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612310150";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612310150";
-import { makeNpc } from "./characters.js?v=202612310150";
-import { buildLocationScene } from "./hub-layout.js?v=202612310150";
-import { locationById } from "./map.js?v=202612310150";
-import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612310150";
-import { updateHud } from "./ui.js?v=202612310150";
-import { makeTraceMarker } from "./systems.js?v=202612310150";
-import { spawnQuestEntities } from "./quests.js?v=202612310150";
-import { resetSectAlert } from "./hostility.js?v=202612310150";
-import { spawnMagyoNpcs } from "./magyo.js?v=202612310150";
-import { ensureAllNpcMartialGrowth, npcPersistRecord, spawnDesignatedTeacherNpcs } from "./martial.js?v=202612310150";
-import { spawnPortBoatman } from "./river.js?v=202612310150";
-import { spawnStoryNpcs } from "./story.js?v=202612310150";
-import { spawnLootDrops } from "./loot.js?v=202612310150";
-import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612310150";
-import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, occluderKind } from "./occluder.js?v=202612310150";
+import { hubLayoutOf } from "./data.js?v=202612310730";
+import { M, S } from "./state.js?v=202612310730";
+import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js?v=202612310730";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js?v=202612310730";
+import { makeNpc } from "./characters.js?v=202612310730";
+import { buildLocationScene } from "./hub-layout.js?v=202612310730";
+import { locationById } from "./map.js?v=202612310730";
+import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js?v=202612310730";
+import { updateHud } from "./ui.js?v=202612310730";
+import { makeTraceMarker } from "./systems.js?v=202612310730";
+import { spawnQuestEntities } from "./quests.js?v=202612310730";
+import { resetSectAlert } from "./hostility.js?v=202612310730";
+import { spawnMagyoNpcs } from "./magyo.js?v=202612310730";
+import { ensureAllNpcMartialGrowth, npcPersistRecord, spawnDesignatedTeacherNpcs } from "./martial.js?v=202612310730";
+import { spawnPortBoatman } from "./river.js?v=202612310730";
+import { spawnStoryNpcs } from "./story.js?v=202612310730";
+import { spawnLootDrops } from "./loot.js?v=202612310730";
+import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js?v=202612310730";
+import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, occluderKind } from "./occluder.js?v=202612310730";
+import { buildFishingScene } from "./fishing.js?v=202612310730";
 
 // ---------- 청크 로드/언로드 ----------
 export function disposeChunk(group) {
@@ -260,6 +261,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   S.locationId = id;
   if (!S.visited.includes(id)) S.visited.push(id);
   buildLocationScene(loc);
+  buildFishingScene(id); // 항주 파일럿: 운하 서쪽 어부 나루터 잔교·금빛 영물 소용돌이 (다른 거점은 no-op, fishing.js)
   spawnMagyoNpcs(); // 천마신교 본산이면 서열 사다리 NPC를 세운다 (magyo.js)
   spawnDesignatedTeacherNpcs(); // 사파 고수 문하 스승 본인을 세운다 (martial.js)
   spawnFrontPatrols(id); // 접경 거점이면 전선 장악·긴장대로 순찰을 세운다 (frontline.js)

@@ -1,39 +1,42 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612310150";
-import { M, S } from "./state.js?v=202612310150";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612310150";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612310150";
-import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612310150";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612310150";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612310150";
-import { $ } from "./dom.js?v=202612310150";
-import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612310150";
-import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612310150";
-import { computeOrbitCamera } from "./camera-orbit.js?v=202612310150";
-import { step } from "./sim.js?v=202612310150";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612310150";
-import { restoreWilderness } from "./wilderness.js?v=202612310150";
-import { restoreBoatVoyage } from "./river.js?v=202612310150";
-import { locationById } from "./map.js?v=202612310150";
-import { refreshMartialStats } from "./martial.js?v=202612310150";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612310150";
-import { groundHeight, waterAt } from "./physics.js?v=202612310150";
-import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612310150";
-import { storyObjectiveHubId } from "./story.js?v=202612310150";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612310150";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612310150";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612310150";
-import { ensureHorse } from "./horse.js?v=202612310150";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612310150";
-import { updateWeatherFx } from "./weather-fx.js?v=202612310150";
-import { updateWater } from "./water.js?v=202612310150";
-import { updateWind } from "./wind.js?v=202612310150";
-import { updateSurfaceMaterials } from "./textures.js?v=202612310150";
-import { updateContactShadows } from "./contact-shadow.js?v=202612310150";
-import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612310150";
-import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612310150";
-import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612310150";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612310730";
+import { M, S } from "./state.js?v=202612310730";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612310730";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612310730";
+import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612310730";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612310730";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612310730";
+import { $ } from "./dom.js?v=202612310730";
+import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612310730";
+import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612310730";
+import { computeOrbitCamera } from "./camera-orbit.js?v=202612310730";
+import { step } from "./sim.js?v=202612310730";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612310730";
+import { restoreWilderness } from "./wilderness.js?v=202612310730";
+import { restoreBoatVoyage } from "./river.js?v=202612310730";
+import { locationById } from "./map.js?v=202612310730";
+import { refreshMartialStats } from "./martial.js?v=202612310730";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612310730";
+import { groundHeight, waterAt } from "./physics.js?v=202612310730";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612310730";
+import { storyObjectiveHubId } from "./story.js?v=202612310730";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612310730";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612310730";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612310730";
+import { ensureHorse } from "./horse.js?v=202612310730";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612310730";
+import { updateWeatherFx } from "./weather-fx.js?v=202612310730";
+import { updateWater } from "./water.js?v=202612310730";
+import { updateWind } from "./wind.js?v=202612310730";
+import { updateSurfaceMaterials } from "./textures.js?v=202612310730";
+import { updateContactShadows } from "./contact-shadow.js?v=202612310730";
+import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612310730";
+import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612310730";
+import { updateFishingVisuals } from "./fishing.js?v=202612310730";
+import { updateFishingHud, debugFishing, fishingDebugState } from "./fishing.js?v=202612310730";
+import { HZ_FISHING } from "./fishing-rules.js?v=202612310730";
+import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612310730";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -274,6 +277,8 @@ export function syncMeshes(dt = 1 / 60) {
   updatePlumClimbHud(); // 등반 중 미니 HUD 필
   updateHerbGameVisuals(dt, performance.now()); // 소림 약초밭: 솟음·시듦 경고 링·채집 버스트
   updateHerbGameHud(); // 약초밭 채집 라운드 미니 HUD 필
+  updateFishingVisuals(dt, performance.now()); // 항주 운하: 금빛 소용돌이·만년화리 도약·낚싯대/줄/찌·연꽃 파문 링
+  updateFishingHud(); // 항주 낚시 미니 HUD 필 (#fishPill)
 }
 
 // ---------- 소리 장면 (docs/audio.md) ----------
@@ -701,6 +706,12 @@ export function parseTestParams(search) {
   // 36단계 경지 미리보기(테스트 전용, 세이브 제외): realmScore=70 → 5축을 그 점수로, testLightness=80 → 경공 축만
   const realmScore = num("realmScore"); if (realmScore !== null) out.realmScore = realmScore;
   const testLightness = num("testLightness"); if (testLightness !== null) out.testLightness = testLightness;
+  // 항주 낚시 파일럿 검수 보조: fishSpot=1(잔교 끝 즉시 스폰) · fishWaterWalk=1(수면 위 스폰, 기본 testLightness=72=절정 후기)
+  //   · fishDemo=cast|bite|reel|caught (고정 포즈/HUD) · fishSpecies=만년화리 등 어종 고정
+  if (q.get("fishSpot") === "1") out.fishSpot = true;
+  if (q.get("fishWaterWalk") === "1") out.fishWaterWalk = true;
+  const fishDemo = q.get("fishDemo"); if (fishDemo) out.fishDemo = fishDemo;
+  const fishSpecies = q.get("fishSpecies"); if (fishSpecies) out.fishSpecies = fishSpecies;
   return out;
 }
 export function startTestEntry(params) {
@@ -732,6 +743,8 @@ export function startTestEntry(params) {
   if (params.gameMin !== null) S.gameMin = params.gameMin;
   if (params.weather) forceWeather(params.weather, 0.85, 100000);
   if (params.freeze) S.timeScale = 0;
+  // 항주 낚시 검수 스폰: 답수무흔 기본 경지(절정 후기 = 72)는 다른 경지 파라미터가 없을 때만
+  if (params.fishWaterWalk && params.testLightness == null && params.realmScore == null) params.testLightness = 72;
   if (params.realmScore != null || params.testLightness != null) {
     const clamp0 = (v) => Math.max(0, Math.min(100, v));
     const axesOverride = {};
@@ -741,6 +754,22 @@ export function startTestEntry(params) {
     }
     if (params.testLightness != null) axesOverride.lightness = clamp0(params.testLightness);
     M.realmPreview = { axesOverride };
+  }
+  if (params.fishSpot) {
+    // 잔교 끝 상호작용 지점 — 운하(동쪽)·소용돌이를 바라본다
+    S.player.pos.set(HZ_FISHING.station.x - 0.3, HZ_FISHING.pier.deckTop, HZ_FISHING.pier.z);
+    S.player.vy = 0; S.player.yaw = Math.PI / 2;
+    setCamYaw(-Math.PI / 2);
+    if (params.camDist == null) S.testCamDist = 8.5;
+    if (params.camPitchDeg == null) setCamPitch(0.34);
+  }
+  if (params.fishWaterWalk) {
+    // 답수무흔으로 선 운하 수면 위 (소용돌이 근처) — 수면 높이 y = surfaceY
+    S.player.pos.set(252.4, HZ_FISHING.surfaceY, HZ_FISHING.pier.z);
+    S.player.vy = 0; S.player.yaw = Math.PI / 2;
+    setCamYaw(-Math.PI / 2);
+    if (params.camDist == null) S.testCamDist = 9.5;
+    if (params.camPitchDeg == null) setCamPitch(0.3);
   }
   if (typeof document !== "undefined" && document.body)
     document.body.dataset.testMode = "ready";
@@ -777,6 +806,13 @@ export function startTestEntry(params) {
         pos: S.player.pos.toArray().map((v) => Math.round(v * 10) / 10), camDist: S.testCamDist || 9.5 };
       return snap;
     };
+    // 항주 낚시 검수 훅 (?test=1 전용): fishDemo 고정 포즈 · 상태 스냅숏
+    window.__testFishing = (mode, opts) => debugFishing(mode, opts || {});
+    window.__testFishingState = () => fishingDebugState();
+    if (params.fishDemo) {
+      const r = debugFishing(params.fishDemo, { species: params.fishSpecies });
+      console.log("[test] fishing demo", JSON.stringify(r));
+    }
     window.__testDemoPlumMaster = (poleIdx, opts) => debugPlumMaster(poleIdx, opts || {});
     // 36단계 경지 검수 훅: 현재 경지 요약(5축·진행도·다음 보상·경공 도약) + 화면 문구
     window.__testRealmState = () => {

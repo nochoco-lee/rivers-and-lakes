@@ -5,18 +5,18 @@
 // 사체에서 고기·가죽을 얻어 식사·상점 경제와 연결된다.
 // 종별 절차 glTF(animal_*.gltf)를 불러오고, 로드 전·실패 시에는
 // scene의 box/cyl/label 헬퍼로 만든 단순 도형 폴백을 쓴다.
-import { M, S } from "./state.js?v=202612310150";
-import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612310150";
-import { box, cyl, label } from "./scene.js?v=202612310150";
-import { spawnSurfaceHeight } from "./physics.js?v=202612310150";
-import { grantItem, itemDefById } from "./economy.js?v=202612310150";
-import { toast } from "./ui.js?v=202612310150";
-import { playSfx } from "./audio.js?v=202612310150";
-import { trainByAction } from "./martial.js?v=202612310150";
-import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612310150";
-import { tagOccluder } from "./occluder.js?v=202612310150";
-import { AssetManager } from "./assets.js?v=202612310150";
-import { DISPERSE_FLEE_SEC, recoverGraceActive } from "./down-recovery.js?v=202612310150";
+import { M, S } from "./state.js?v=202612310730";
+import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612310730";
+import { box, cyl, label } from "./scene.js?v=202612310730";
+import { spawnSurfaceHeight } from "./physics.js?v=202612310730";
+import { grantItem, itemDefById } from "./economy.js?v=202612310730";
+import { toast } from "./ui.js?v=202612310730";
+import { playSfx } from "./audio.js?v=202612310730";
+import { trainByAction } from "./martial.js?v=202612310730";
+import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612310730";
+import { tagOccluder } from "./occluder.js?v=202612310730";
+import { AssetManager } from "./assets.js?v=202612310730";
+import { DISPERSE_FLEE_SEC, recoverGraceActive } from "./down-recovery.js?v=202612310730";
 
 // ---------- 코어 미러 ----------
 export const SPECIES = [

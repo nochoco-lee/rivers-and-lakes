@@ -1,7 +1,7 @@
 // state.js — 전역 시뮬레이션 상태 S와 재할당 참조 M
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { titleFor } from "./rules.js?v=202612310150";
-import { toast } from "./ui.js?v=202612310150";
+import { titleFor } from "./rules.js?v=202612310730";
+import { toast } from "./ui.js?v=202612310730";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -17,6 +17,7 @@ export const M = {
   herbGarden: null,  // 약초밭 미니게임 마당 { hubId, cx, cz, by, beds, slots, herbGame } — 거점 청크 런타임
   herbGameFx: null,  // 약초밭 솟음·채집 동적 메시(약초·링·버스트) — 거점 청크 런타임
   realmPreview: null, // ?test=1 경지 미리보기 { axesOverride } — 테스트 전용, 세이브에 남지 않는다
+  fishingFx: null,   // 항주 낚시 파일럿 동적 메시(소용돌이·만년화리 도약·낚싯대/줄/찌·연꽃 파문 링) — 거점 청크 런타임
 };
 export const S = {
   tick: 0, started: false, faction: "nangin", debt: 0, // debt: 객잔에 진 배상 빚
@@ -31,6 +32,7 @@ export const S = {
     techniqueCd: 0, guardT: 0, guardFactor: 1, dashSpeedFactor: 1, // 초식 일시 상태 (세이브 제외)
     dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0, slideToastT: 0,
     downed: false, downT: 0, injuryT: 0, accusationCount: 0,
+    sinkT: 0, waterGateToastT: 0, // 항주 운하: 답수무흔 없이 물에 들어갔을 때 가라앉는 시간·안내 토스트 쿨다운 (세이브 제외)
     recoverGraceT: 0, downRelocate: false, // 회복 유예·반복 쓰러짐 안전 이동 (down-recovery.js)
     meditating: false, satietyUntil: 0, drunkUntil: 0,
   },
@@ -94,6 +96,8 @@ export const S = {
   plumClimb: null,   // 소림 매화장 실제 등반 진행 런타임 { active, elapsedMs, current, reached, via } (세이브 제외)
   plumClimbGateT: 0, // 매화장 "아직 거리가 닿지 않는다" 순수 물리 안내 토스트 쿨다운(초)
   herbGame: null,    // 소림 약초밭 솟음·채집 진행 런타임 (herb-gathering.js) — 세이브 제외
+  fishing: null,     // 항주 답수무흔·만년화리 낚시 진행 런타임 (fishing-rules.js) — 세이브 제외
+  waterWalk: null,   // 답수무흔으로 수면을 밟는 중인가 { on, x, z, energy } — 시각 연출(연꽃 파문)용 (세이브 제외)
   downRecovery: null, // 반복 쓰러짐 기록 {downs:[gameMin]} (down-recovery.js, 세이브 포함. null이면 빈 기록)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;

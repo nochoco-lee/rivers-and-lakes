@@ -1,42 +1,44 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, currentLightnessProfile, isVillain } from "./rules.js?v=202612310150";
-import { HORSE_SPEED } from "./data.js?v=202612310150";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612310150";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612310150";
-import { spawnBrother } from "./hub-chunk.js?v=202612310150";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612310150";
-import { toast } from "./ui.js?v=202612310150";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612310150";
-import { camYaw, input, joy, keys } from "./input.js?v=202612310150";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612310150";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612310150";
-import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612310150";
-import { updateQuestReach } from "./quests.js?v=202612310150";
-import { updateSectAlert } from "./hostility.js?v=202612310150";
-import { alightRide, updateRoadEvents } from "./road-events.js?v=202612310150";
-import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612310150";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612310150";
-import { saveGame } from "./save.js?v=202612310150";
-import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612310150";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612310150";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612310150";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612310150";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612310150";
-import { updateMagyo } from "./magyo.js?v=202612310150";
-import { updateCrime } from "./crime.js?v=202612310150";
-import { currentMountSpeed, updateHorse } from "./horse.js?v=202612310150";
-import { updateStory } from "./story.js?v=202612310150";
-import { updateArmed } from "./armed.js?v=202612310150";
-import { updatePlayerSect } from "./player-sect.js?v=202612310150";
-import { updateFrontline } from "./frontline.js?v=202612310150";
-import { updateWildlife } from "./wildlife.js?v=202612310150";
-import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612310150";
-import { updateSectDiscipline } from "./sects.js?v=202612310150";
-import { updateArenaChallenge } from "./arena-pilot.js?v=202612310150";
-import { updatePlumClimb, plumClimbLandingSafe, updateHerbGame } from "./courtyard-pilot.js?v=202612310150";
-import { updateMasteryRuntime } from "./mastery-runtime.js?v=202612310150";
-import { disperseHostiles, recoverGraceActive } from "./down-recovery.js?v=202612310150";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, currentLightnessProfile, isVillain } from "./rules.js?v=202612310730";
+import { HORSE_SPEED } from "./data.js?v=202612310730";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612310730";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612310730";
+import { spawnBrother } from "./hub-chunk.js?v=202612310730";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612310730";
+import { toast } from "./ui.js?v=202612310730";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612310730";
+import { camYaw, input, joy, keys } from "./input.js?v=202612310730";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612310730";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612310730";
+import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612310730";
+import { updateQuestReach } from "./quests.js?v=202612310730";
+import { updateSectAlert } from "./hostility.js?v=202612310730";
+import { alightRide, updateRoadEvents } from "./road-events.js?v=202612310730";
+import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612310730";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612310730";
+import { saveGame } from "./save.js?v=202612310730";
+import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612310730";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612310730";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612310730";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612310730";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612310730";
+import { updateMagyo } from "./magyo.js?v=202612310730";
+import { updateCrime } from "./crime.js?v=202612310730";
+import { currentMountSpeed, updateHorse } from "./horse.js?v=202612310730";
+import { updateStory } from "./story.js?v=202612310730";
+import { updateArmed } from "./armed.js?v=202612310730";
+import { updatePlayerSect } from "./player-sect.js?v=202612310730";
+import { updateFrontline } from "./frontline.js?v=202612310730";
+import { updateWildlife } from "./wildlife.js?v=202612310730";
+import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612310730";
+import { updateSectDiscipline } from "./sects.js?v=202612310730";
+import { updateArenaChallenge } from "./arena-pilot.js?v=202612310730";
+import { updatePlumClimb, plumClimbLandingSafe, updateHerbGame } from "./courtyard-pilot.js?v=202612310730";
+import { updateMasteryRuntime } from "./mastery-runtime.js?v=202612310730";
+import { disperseHostiles, recoverGraceActive } from "./down-recovery.js?v=202612310730";
+import { updateFishing } from "./fishing.js?v=202612310730";
+import { canWaterWalk, waterWalkDrainPerSec, waterWalkBlockMessage, isFishingHub, WATER_WALK, HZ_FISHING } from "./fishing-rules.js?v=202612310730";
 
 export function step(dt) {
   const p = S.player;
@@ -112,6 +114,11 @@ export function step(dt) {
   // 경공 경지 배율: 지상 이동 속도(범인 0..12 는 정확히 1.0 → 기존 이동 그대로)
   const lightnessProfile = currentLightnessProfile();
   const moveSpeedScale = lightnessProfile.moveSpeedScale;
+  // 답수무흔(踏水無痕): 항주 운하 파일럿 — 경공 절정 초입(점수 64) 이상 + 기력이 있으면 수면(y=surfaceY)을 밟고 선다.
+  // 낮은 경지(범인~일류)는 물 충돌에 막히고, 대시로 스쳐 들어가도 멈추면 가라앉아 기슭으로 밀려난다 (투명 잠금 없음).
+  const fishHub = !S.wilderness && isFishingHub(S.locationId);
+  const canWalkWater = fishHub && canWaterWalk(lightnessProfile.lightness);
+  const onWaterWalk = canWalkWater && p.energy > WATER_WALK.minEnergy && !p.downed && !S.horse.mounted;
   const moveFromX = p.pos.x, moveFromZ = p.pos.z;
   let totalDx = 0, totalDz = 0;
   const applyMove = (dx, dz, lightness) => {
@@ -138,7 +145,7 @@ export function step(dt) {
     const t = terrainAt(p.pos.x, p.pos.z, p.pos.y);
     const mlen = Math.hypot(moveWx, moveWz) || 1;
     const uphill = (t.gx * moveWx + t.gz * moveWz) / mlen;
-    const wading = !S.horse.mounted && waterAt(p.pos.x, p.pos.z) ? 0.45 : 1; // 물속에서는 느리다
+    const wading = !S.horse.mounted && !onWaterWalk && waterAt(p.pos.x, p.pos.z) ? 0.45 : 1; // 물속에서는 느리다 (답수무흔은 수면 위를 걷는다)
     const spd = (S.horse.mounted ? (currentMountSpeed() ?? HORSE_SPEED) : MOVE_SPEED * moveSpeedScale) * wx.moveFactor *
       (p.injuryT > 0 ? 0.6 : 1) * slopeSpeedFactor(uphill, t.rough && !S.horse.mounted) * wading;
     applyMove(moveWx * spd * dt, moveWz * spd * dt, !groundedBefore);
@@ -176,14 +183,14 @@ export function step(dt) {
     }
   }
   resolveCollidersSwept(p.pos, 0.42, p.pos.y, moveFromX, moveFromZ,
-    { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) });
+    { skipWater: dashing || onWaterWalk || !!waterAt(p.pos.x, p.pos.z) });
 
   // 중력/지면 (지붕·담장·탁자 윗면 포함) + 낙하 피해.
   // 절벽 아래 평지에 떨어지면 큰 피해, 비탈에 착지하면 미끄러지며 충격이 줄어든다.
   // 물 위 달리기: 경공 대시 속도를 유지하는 동안 수면을 밟고 달린다.
   const prevY = p.pos.y;
   const water = waterAt(p.pos.x, p.pos.z);
-  const onWater = water && dashing && DASH_SPEED >= WATER_RUN_MIN_SPEED &&
+  const onWater = water && ((dashing && DASH_SPEED >= WATER_RUN_MIN_SPEED) || onWaterWalk) &&
     p.pos.y <= water.surfaceY + 0.6;
   let ground = groundHeight(p.pos.x, p.pos.z, prevY);
   if (onWater) ground = Math.max(ground, water.surfaceY);
@@ -220,11 +227,64 @@ export function step(dt) {
       }
     } else if (p.pos.y < 0) { p.pos.y = 0; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망
   } else { p.pos.y = ground; p.airPeakY = null; }
-  resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
+  resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || onWaterWalk || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
   if (p.pos.y < 0) p.pos.y = 0;
+  // ── 답수무흔(踏水無痕) 수면 밟기 · 기력 소모 · 못 밟는 자는 가라앉아 기슭으로 ──
+  let waterWalking = false;
+  if (fishHub) {
+    const wz = waterAt(p.pos.x, p.pos.z);
+    const standingOnSurface = !!(wz && onWaterWalk && p.pos.y <= wz.surfaceY + WATER_WALK.surfaceEps &&
+      p.pos.y >= wz.surfaceY - WATER_WALK.surfaceEps);
+    if (standingOnSurface) {
+      waterWalking = true;
+      p.sinkT = 0;
+      p.energy = Math.max(0, p.energy - waterWalkDrainPerSec(lightnessProfile.lightness) * dt);
+      if (!S.waterWalk) S.waterWalk = { on: true, x: p.pos.x, z: p.pos.z, energy: p.energy };
+      else { S.waterWalk.on = true; S.waterWalk.x = p.pos.x; S.waterWalk.z = p.pos.z; S.waterWalk.energy = p.energy; }
+      if (p.energy <= 0) toast("⚡ 기력이 바닥나 답수무흔이 풀렸다 — 가라앉는다!", S.testMode ? 900000 : 2600);
+    } else if (S.waterWalk && S.waterWalk.on) S.waterWalk.on = false;
+
+    // 물 위를 밟지 못하는 경지(또는 기력 소진)가 물에 들어가면: 잠시 가라앉은 뒤 가까운 기슭으로 흘러 밀려난다
+    const inWater = !!(wz && !dashing && !standingOnSurface && p.pos.y <= wz.surfaceY + WATER_WALK.surfaceEps);
+    if (inWater) {
+      p.sinkT = (p.sinkT || 0) + dt;
+      if (p.sinkT >= 0.45) {
+        const west = p.pos.x < HZ_FISHING.canal.centerX;
+        const target = west ? HZ_FISHING.bankStand.westX : HZ_FISHING.bankStand.eastX;
+        const d = target - p.pos.x;
+        const stepLen = Math.sign(d) * Math.min(Math.abs(d), Math.max(4.5, Math.abs(d) * 3.2) * dt);
+        p.pos.x += stepLen;
+        p.vy = 0;
+        if (Math.abs(target - p.pos.x) < 0.06) { p.pos.x = target; p.sinkT = 0; }
+        if ((p.waterGateToastT || 0) <= 0) {
+          p.waterGateToastT = 3.6;
+          toast(waterWalkBlockMessage(lightnessProfile.lightness, p.energy), S.testMode ? 900000 : 3600);
+        }
+      }
+    } else if (!wz) p.sinkT = 0;
+
+    // 기슭에서 물로 걸어 들어가려다 물 충돌체에 막힌 경우에도 같은 안내 (투명 잠금 대신 순수 물리의 자연스러운 피드백)
+    if (!wz && !dashing && !onWaterWalk && len > 0.12 && (p.waterGateToastT || 0) <= 0) {
+      const mlen = Math.hypot(moveWx, moveWz) || 1;
+      const ux = moveWx / mlen, uz = moveWz / mlen;
+      const ax = p.pos.x + ux * 0.62, az = p.pos.z + uz * 0.62;
+      // 물 쪽으로 밀려던 방향의 실제 전진이 거의 0이면 물 충돌에 막힌 것 (접선 미끄러짐 z 이동은 무시)
+      const prog = (p.pos.x - moveFromX) * ux + (p.pos.z - moveFromZ) * uz;
+      if (waterAt(ax, az) && prog < 0.05) {
+        p.waterGateToastT = 3.6;
+        toast(waterWalkBlockMessage(lightnessProfile.lightness, p.energy), S.testMode ? 900000 : 3600);
+      }
+    }
+    if (p.waterGateToastT > 0) p.waterGateToastT = Math.max(0, p.waterGateToastT - dt);
+  } else {
+    if (S.waterWalk) S.waterWalk.on = false;
+    p.sinkT = 0;
+    if (p.waterGateToastT > 0) p.waterGateToastT = 0;
+  }
   clampPlayerToDeck(); // 승선 중에는 갑판 난간 밖으로 나가지 않는다 (river.js)
   updatePlumClimb(dt); // 소림 매화장 실제 경공 등반 코스: 착지 판정·타이머·낙하 초기화·승종 완주
   updateHerbGame(dt); // 소림 약초밭 솟음·채집 미니게임: 약초 성장·라운드 타이머·종료
+  updateFishing(dt, !!keys.KeyF); // 항주 답수무흔·만년화리 낚시: 던지기·입질·힘겨루기 (holding F = 감기)
   updateMasteryRuntime(dt); // 실연: 매화장 사범 등반·목각인형 강도 차등 타격 (플레이어 등반 런 불변)
   // 발걸음/말발굽: 실제 이동 거리 누적 (경공 대시·공중에서는 없음)
   {
@@ -242,8 +302,9 @@ export function step(dt) {
   }
   else if (isSatiated() && !p.downed)
     p.hp = Math.min(effMaxHp(), p.hp + 0.8 * dt);
-  p.energy = Math.min(p.maxEnergy || 100,
-    p.energy + (LIGHTNESS_REGEN + (p.energyRegenBonus || 0)) * dt);
+  if (!waterWalking) // 답수무흔으로 수면을 밟는 동안은 기력이 회복되지 않고 줄기만 한다
+    p.energy = Math.min(p.maxEnergy || 100,
+      p.energy + (LIGHTNESS_REGEN + (p.energyRegenBonus || 0)) * dt);
   p.attackCd = Math.max(0, p.attackCd - dt);
   p.techniqueCd = Math.max(0, (p.techniqueCd || 0) - dt);
   if (p.guardT > 0) {

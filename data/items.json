@@ -128,6 +128,92 @@
    ]
   },
   {
+   "category": "food",
+   "desc": "항주 운하 잔교에서 낚은 붕어. 구워 먹으면 체력 +20, 포만감 4시간.",
+   "effect": {
+    "hp": 20,
+    "satietyMin": 240
+   },
+   "icon": "🐟",
+   "id": "fish_crucian",
+   "name": "붕어",
+   "price": 10,
+   "shops": [
+    "inn",
+    "general"
+   ]
+  },
+  {
+   "category": "food",
+   "desc": "비단결 같은 비늘의 잉어. 체력 +35, 경공 기력 +20, 포만감 5시간. 객잔·어항에서 산다.",
+   "effect": {
+    "energy": 20,
+    "hp": 35,
+    "satietyMin": 300
+   },
+   "icon": "🎏",
+   "id": "fish_carp",
+   "name": "비단잉어",
+   "price": 28,
+   "shops": [
+    "inn",
+    "general"
+   ]
+  },
+  {
+   "category": "food",
+   "desc": "은빛 비늘이 달빛처럼 번지는 잉어. 아주 드물게 기슭 물결에 오른다. 체력 +30, 경공 기력 +30, 포만감 5시간.",
+   "effect": {
+    "energy": 30,
+    "hp": 30,
+    "satietyMin": 300
+   },
+   "icon": "✨",
+   "id": "fish_silver_carp",
+   "name": "은잉어",
+   "price": 45,
+   "shops": [
+    "inn",
+    "general"
+   ]
+  },
+  {
+   "category": "medicine",
+   "desc": "만 년을 살았다는 꽃잎 무늬의 금빛·붉은 잉어(萬年花鯉). 귀한 영물 — 체력 +80, 경공 기력 +60, 내상 해소. 값은 은화 240냥.",
+   "effect": {
+    "clearInjury": true,
+    "energy": 60,
+    "hp": 80
+   },
+   "icon": "🌺",
+   "id": "fish_spirit_carp",
+   "name": "만년화리",
+   "price": 240,
+   "shops": [
+    "inn",
+    "general",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "medicine",
+   "desc": "천 년 묵은 영물 자라(千年鱉). 등껍질에 금빛 무늬가 흐른다. 체력 +100, 경공 기력 +40, 내상 해소. 값은 은화 300냥.",
+   "effect": {
+    "clearInjury": true,
+    "energy": 40,
+    "hp": 100
+   },
+   "icon": "🐢",
+   "id": "fish_spirit_turtle",
+   "name": "천년자라",
+   "price": 300,
+   "shops": [
+    "inn",
+    "general",
+    "blackmarket"
+   ]
+  },
+  {
    "category": "weapon",
    "desc": "던지는 암기. 앞쪽 가장 가까운 상대에게 피해 30",
    "effect": {
