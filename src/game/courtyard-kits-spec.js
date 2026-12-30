@@ -13,7 +13,8 @@
 // 여기서 월드 좌표로 옮긴다. 입구는 남쪽(+z).
 import {
   PLUM_CLIMB_POLES, PLUM_CLIMB_BELL, PLUM_CLIMB_FINISH_MARKER, PLUM_CLIMB_SUMMIT_INDEX,
-} from "./plum-climb.js?v=202612301700";
+} from "./plum-climb.js?v=202612301800";
+import { herbSproutSlots } from "./herb-gathering.js?v=202612301800";
 
 export const COURTYARD_STEP_UP = 0.42; // collision-core.STEP_UP 미러
 export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"];
@@ -188,7 +189,7 @@ export function courtyardSpec(el) {
     spec.stations.push({ kind, x: cx + lx, z: cz + lz, y: by + yOff, title, radius });
   };
 
-  if (el.kit === "herb_garden") buildHerbGardenSpec(spec, addC, addP, addStation);
+  if (el.kit === "herb_garden") buildHerbGardenSpec(spec, addC, addP, addStation, el);
   else if (el.kit === "tea_pavilion") buildTeaPavilionSpec(spec, addC, addP, addStation);
   else if (el.kit === "market_plaza") buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey);
   else if (el.kit === "plum_archery") buildPlumArcherySpec(spec, addC, addP, addStation, el);
@@ -198,10 +199,15 @@ export function courtyardSpec(el) {
 
 // ── Kit 1: 약초원 · 연단 마당 (16×14) ─────────────────────────────
 // 화단 4밭(서쪽) · 연단로(동북) · 약초 건조대 2 · 약초 궤짝 2 · 절구 · 물동이 · 표지 · 석등 4
-function buildHerbGardenSpec(spec, addC, addP, addStation) {
-  // 화단 4밭: 3.8×2.6, 두 줄 두 칸 (사이 통로 0.4~0.5m — 사람은 못 지나가게 좁게)
-  for (const [bx, bz] of [[-5.2, -4.6], [-1.0, -4.6], [-5.2, -1.5], [-1.0, -1.5]])
-    addC(bx, bz, 3.8, 2.6, 0.36, "bed");
+// 2026-12-30 소림 약초밭 솟음·채집 파일럿: 화단을 3.2×2.2로 조금 줄이고 십자 통로를 1.4m로 넓혔다
+//   (예전 3.8×2.6 · 통로 0.4~0.5m는 사람이 못 지나가 뒤쪽 약초가 손이 닿지 않았다).
+//   이제 네 밭 사이 십자 통로(1.4m)와 둘레 통로(1.0m 이상)를 걸어 다니며 사방에서 약초를 뽑는다.
+//   화단 전체 외곽은 예전 범위 안에 그대로 들어가므로 다른 소품·NPC와 새로 부딪히지 않는다.
+function buildHerbGardenSpec(spec, addC, addP, addStation, el) {
+  spec.herbGame = !!(el && el.herbGame === true); // 소림 파일럿: 약초 솟음·채집 미니게임 옵트인
+  // 화단 4밭: 3.2×2.2, 두 줄 두 칸 — 십자 통로 1.4m · 서/북 둘레 1.1m · 남쪽 마당 열림
+  for (const [bx, bz] of [[-5.3, -4.8], [-0.7, -4.8], [-5.3, -1.2], [-0.7, -1.2]])
+    addC(bx, bz, 3.2, 2.2, 0.36, "bed");
   addC(4.6, -4.2, 1.9, 1.9, 1.65, "furnace");        // 연단로
   addC(4.3, -0.4, 0.5, 2.4, 1.75, "rack");           // 약초 건조대
   addC(6.3, -0.4, 0.5, 2.4, 1.75, "rack");
@@ -227,6 +233,8 @@ function buildHerbGardenSpec(spec, addC, addP, addStation) {
     [3, -1.2, -0.4, "flower"], [3, 0.0, 0.5, "leaf"], [3, 1.1, 0.3, "amber"], [3, -0.5, 0.8, "leaf"], [3, 0.9, -0.6, "flower"],
   ];
   spec.beds = spec.colliders.filter((c) => c.kind === "bed").map((c) => ({ x: c.x, z: c.z, w: c.w, d: c.d }));
+  // 약초가 돋는 자리(밭마다 5칸 = 20칸) — herb-gathering.js 가 단일 원천
+  spec.sproutSlots = herbSproutSlots(spec.beds);
 }
 
 // ── Kit 2: 노천 다관 · 바둑 정자 (16×14) ───────────────────────────

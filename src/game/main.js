@@ -1,38 +1,38 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612301700";
-import { M, S } from "./state.js?v=202612301700";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612301700";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612301700";
-import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612301700";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612301700";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612301700";
-import { $ } from "./dom.js?v=202612301700";
-import { toast, updateHud } from "./ui.js?v=202612301700";
-import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612301700";
-import { step } from "./sim.js?v=202612301700";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612301700";
-import { restoreWilderness } from "./wilderness.js?v=202612301700";
-import { restoreBoatVoyage } from "./river.js?v=202612301700";
-import { locationById } from "./map.js?v=202612301700";
-import { refreshMartialStats } from "./martial.js?v=202612301700";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612301700";
-import { groundHeight, waterAt } from "./physics.js?v=202612301700";
-import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612301700";
-import { storyObjectiveHubId } from "./story.js?v=202612301700";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612301700";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612301700";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612301700";
-import { ensureHorse } from "./horse.js?v=202612301700";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612301700";
-import { updateWeatherFx } from "./weather-fx.js?v=202612301700";
-import { updateWater } from "./water.js?v=202612301700";
-import { updateWind } from "./wind.js?v=202612301700";
-import { updateSurfaceMaterials } from "./textures.js?v=202612301700";
-import { updateContactShadows } from "./contact-shadow.js?v=202612301700";
-import { updatePlumClimbVisuals } from "./courtyard-kits.js?v=202612301700";
-import { updatePlumClimbHud, debugStartPlumClimb } from "./courtyard-pilot.js?v=202612301700";
-import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612301700";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612301800";
+import { M, S } from "./state.js?v=202612301800";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612301800";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612301800";
+import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612301800";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612301800";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612301800";
+import { $ } from "./dom.js?v=202612301800";
+import { toast, updateHud } from "./ui.js?v=202612301800";
+import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612301800";
+import { step } from "./sim.js?v=202612301800";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612301800";
+import { restoreWilderness } from "./wilderness.js?v=202612301800";
+import { restoreBoatVoyage } from "./river.js?v=202612301800";
+import { locationById } from "./map.js?v=202612301800";
+import { refreshMartialStats } from "./martial.js?v=202612301800";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612301800";
+import { groundHeight, waterAt } from "./physics.js?v=202612301800";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612301800";
+import { storyObjectiveHubId } from "./story.js?v=202612301800";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612301800";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612301800";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612301800";
+import { ensureHorse } from "./horse.js?v=202612301800";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612301800";
+import { updateWeatherFx } from "./weather-fx.js?v=202612301800";
+import { updateWater } from "./water.js?v=202612301800";
+import { updateWind } from "./wind.js?v=202612301800";
+import { updateSurfaceMaterials } from "./textures.js?v=202612301800";
+import { updateContactShadows } from "./contact-shadow.js?v=202612301800";
+import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612301800";
+import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612301800";
+import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612301800";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -269,6 +269,8 @@ export function syncMeshes(dt = 1 / 60) {
   updateHud();
   updatePlumClimbVisuals(dt, performance.now()); // 소림 매화장: 다음 기둥 하이라이트·승종·깃발 살랑임
   updatePlumClimbHud(); // 등반 중 미니 HUD 필
+  updateHerbGameVisuals(dt, performance.now()); // 소림 약초밭: 솟음·시듦 경고 링·채집 버스트
+  updateHerbGameHud(); // 약초밭 채집 라운드 미니 HUD 필
 }
 
 // ---------- 소리 장면 (docs/audio.md) ----------
@@ -685,6 +687,12 @@ export function parseTestParams(search) {
   const demoPower = num("demoPower"); if (demoPower !== null) out.demoPower = demoPower;
   const demoHold = num("demoHold"); if (demoHold !== null) out.demoHold = demoHold;
   const demoFreeze = q.get("demoFreeze") === "1"; if (demoFreeze) out.demoFreeze = true;
+  // 약초밭 솟음·채집 검수 보조: herbDemo=1(라운드 배치) · herbRare=1 · herbPicked/herbCombo/herbElapsed/herbSpirits
+  if (q.get("herbDemo") === "1") out.herbDemo = true;
+  if (q.get("herbRare") === "1") out.herbRare = true;
+  for (const k of ["herbPicked", "herbCombo", "herbElapsed", "herbSpirits"]) {
+    const v = num(k); if (v !== null) out[k] = v;
+  }
   return out;
 }
 export function startTestEntry(params) {
@@ -723,6 +731,28 @@ export function startTestEntry(params) {
       x: S.player.pos.x, z: S.player.pos.z, gameMin: S.gameMin,
       climb: params.climb ?? null };
     // 실연 검수 훅 (?test=1 전용)
+    window.__testHerbStart = (opts) => debugHerbStart(Object.assign({
+      forceRare: !!params.herbRare, picked: params.herbPicked ?? 0, combo: params.herbCombo ?? 0,
+      elapsed: params.herbElapsed ?? 0, spirits: params.herbSpirits ?? 0,
+    }, opts || {}));
+    const herbSnap = () => {
+      const st = S.herbGame || {};
+      return { active: !!st.active, elapsed: st.elapsed || 0, picked: st.picked || 0, combo: st.combo || 0,
+        bestCombo: st.bestCombo || 0, bestPicks: st.bestPicks || 0,
+        condition: st.condition || null,
+        sprouts: (st.sprouts || []).map((sp) => ({ id: sp.id, kind: sp.kind, stage: sp.stage, age: sp.age, bed: sp.bed, slot: sp.slot, x: sp.x, z: sp.z })) };
+    };
+    window.__testHerbState = () => {
+      const snap = herbSnap();
+      const pill = $("herbPill"), txt = $("herbPillText"), chip = $("herbPillSpirit");
+      snap.hudText = txt ? txt.textContent : null;
+      snap.hudChip = chip && chip.style.display !== "none" ? chip.textContent : null;
+      snap.hudVisible = !!(pill && pill.style.display !== "none");
+      snap.herbCount = S.inventory ? (S.inventory.herb || 0) : 0;
+      snap.herbDay = (S.courtyard && S.courtyard.herb && S.courtyard.herb[S.locationId]) || null;
+      snap.gold = S.player.gold; snap.energy = S.player.energy; snap.gameMin = S.gameMin;
+      return snap;
+    };
     window.__testDemoPlumMaster = (poleIdx, opts) => debugPlumMaster(poleIdx, opts || {});
     window.__testDummyStrike = (dummyIdx, power, opts) => debugDummyStrike(dummyIdx, power, opts || {});
     window.__testPlayerStrikeDummy = (dummyIdx) => debugPlayerTapDummy(dummyIdx);
@@ -736,6 +766,13 @@ export function startTestEntry(params) {
       masterPos: M.masteryDemo?.plum?.state?.master?.pos || null,
       novice: M.masteryDemo?.plum?.state?.novice?.phase || null,
     });
+    if (params.herbDemo) {
+      const r = debugHerbStart({
+        forceRare: !!params.herbRare, picked: params.herbPicked ?? 0, combo: params.herbCombo ?? 0,
+        elapsed: params.herbElapsed ?? 0, spirits: params.herbSpirits ?? 0,
+      });
+      console.log("[test] herb demo", JSON.stringify(r));
+    }
     if (params.demo === "plum") {
       const r = debugPlumMaster(params.demoPole ?? 7, { freeze: params.demoFreeze ?? true });
       console.log("[test] demo plum", JSON.stringify(r));

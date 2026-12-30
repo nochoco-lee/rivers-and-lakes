@@ -22563,6 +22563,7 @@
      "kind": "courtyard",
      "kit": "herb_garden",
      "style": "shaolin",
+     "herbGame": true,
      "name": "소림 본초원",
      "x": 42,
      "z": -57,

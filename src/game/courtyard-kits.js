@@ -3,17 +3,18 @@
 // 약초원·연단 마당 / 노천 다관·바둑 정자 / 저잣거리 노점 광장 / 경공 매화장·궁도 사대 / 석비림·기원 사당을 세운다.
 // 배치 수치는 courtyard-kits-spec.js(순수 기하)가 계산하고, 여기서는 메시 생성·충돌 등록·
 // 상호작용 지점 등록만 한다. 다른 거점도 레이아웃에 courtyard 요소만 넣으면 그대로 쓴다.
-import { M, S } from "./state.js?v=202612301700";
-import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612301700";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612301700";
-import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612301700";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301700";
-import { Part } from "./geom.js?v=202612301700";
-import { curvedRoof } from "./roof.js?v=202612301700";
-import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612301700";
+import { M, S } from "./state.js?v=202612301800";
+import { box, cyl, glowMat, label, mat, registerLantern, addVertexGradient, partToGeometry } from "./scene.js?v=202612301800";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612301800";
+import { addCollider, addPlatform, addWaterZone } from "./physics.js?v=202612301800";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301800";
+import { Part } from "./geom.js?v=202612301800";
+import { curvedRoof } from "./roof.js?v=202612301800";
+import { COURTYARD_STYLES, courtyardSpec } from "./courtyard-kits-spec.js?v=202612301800";
 import {
   climbTargetIndex, climbPoleVisualState, climbCourseWorld, PLUM_CLIMB_POLES, PLUM_CLIMB_SUMMIT_INDEX, PLUM_CLIMB_BELL,
-} from "./plum-climb.js?v=202612301700";
+} from "./plum-climb.js?v=202612301800";
+import { HERB_ROUND, herbHash01 } from "./herb-gathering.js?v=202612301800";
 
 const DARK = 0x4a3826;
 
@@ -945,6 +946,231 @@ export function updatePlumClimbVisuals(dt = 1 / 60, nowMs = 0) {
   }
 }
 
+// ── 약초밭 솟음·채집 동적 시각 (소림 파일럿, herbGame) ────────────────
+// 상태는 S.herbGame(herb-gathering.js 순수 로직)을 그대로 읽어, 솟은 약초 메시를 만들고
+// 단계(솟음→무성→시듦)에 맞춰 흔들·색·경고 링을 바꾼다. 뽑히면 꽃잎·불똥 버스트.
+const HERB_SOIL_Y = 0.402; // 화단 흙 윗면(0.40) 바로 위
+const _herbColA = new THREE.Color(), _herbColB = new THREE.Color();
+
+function herbFxGeos() {
+  const g = {};
+  const geo = (key, make) => { const x = make(); x.userData.shared = true; g[key] = x; return x; };
+  geo("leaf", () => new THREE.ConeGeometry(0.15, 0.5, 6));
+  geo("petal", () => new THREE.ConeGeometry(0.11, 0.4, 6));
+  geo("stem", () => new THREE.CylinderGeometry(0.022, 0.032, 0.42, 6));
+  geo("stemTall", () => new THREE.CylinderGeometry(0.03, 0.045, 0.6, 6));
+  geo("bud", () => new THREE.SphereGeometry(0.125, 8, 6));
+  geo("budCore", () => new THREE.SphereGeometry(0.055, 6, 5));
+  geo("core", () => new THREE.SphereGeometry(0.115, 8, 6));
+  geo("aura", () => new THREE.SphereGeometry(0.36, 10, 8));
+  geo("spark", () => new THREE.SphereGeometry(0.042, 6, 4));
+  geo("ring", () => new THREE.TorusGeometry(0.44, 0.036, 6, 30));
+  geo("ringBig", () => new THREE.TorusGeometry(0.56, 0.042, 6, 32));
+  geo("disc", () => new THREE.CircleGeometry(0.44, 24));
+  geo("burstPetal", () => new THREE.ConeGeometry(0.06, 0.13, 5));
+  return g;
+}
+
+/** 약초 한 포기 메시: 흔한 약초(옥빛 잎 3장 + 꽃봉오리 + 초록 고리) / 영초(금옥 연꽃 + 빛기둥 + 떠오르는 불티). */
+function buildHerbSproutSprite(kind, geo) {
+  const group = new THREE.Group();
+  const body = new THREE.Group(); group.add(body);
+  const mats = [];
+  const phong = (color, emissive = 0x000000, emissiveIntensity = 0) => {
+    const m = new THREE.MeshPhongMaterial({ color, shininess: 16, flatShading: true, emissive, emissiveIntensity });
+    mats.push(m); return m;
+  };
+  const basic = (color, opacity) => {
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+    mats.push(m); return m;
+  };
+  const mesh = (g, mat, x, y, z, parent) => {
+    const o = new THREE.Mesh(g, mat); o.position.set(x, y, z); parent.add(o); return o;
+  };
+  const sp = { group, body, mats, kind, tints: [], ring: null, ringMat: null, discMat: null, ring2: null, ring2Mat: null,
+    aura: null, core: null, coreMat: null, sparks: [] };
+  const tint = (mat, baseHex) => { sp.tints.push({ mat, base: baseHex, dry: kind === "spirit" ? 0xd9b25a : 0xb08a3a }); return mat; };
+  if (kind === "spirit") {
+    mesh(geo.stemTall, phong(0x4fbf8a, 0x14503a, 0.6), 0, 0.30, 0, body);
+    const leafMat = tint(phong(0x63e0a0, 0x1f8a58, 0.55), 0x63e0a0);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const l = mesh(geo.petal, leafMat, Math.cos(a) * 0.19, 0.47, Math.sin(a) * 0.19, body);
+      l.rotation.set(Math.sin(a) * 0.72, 0, -Math.cos(a) * 0.72);
+      l.scale.set(1.08, 1.28, 1.08); l.castShadow = true;
+    }
+    const goldMat = tint(phong(0xf5d15a, 0x9a701a, 0.75), 0xf5d15a);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.5;
+      const l = mesh(geo.petal, goldMat, Math.cos(a) * 0.08, 0.63, Math.sin(a) * 0.08, body);
+      l.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3);
+      l.scale.set(0.72, 1.02, 0.72); l.castShadow = true;
+    }
+    sp.coreMat = basic(0xffe58a, 0.95);
+    sp.core = mesh(geo.core, sp.coreMat, 0, 0.74, 0, body);
+    const auraMat = basic(0xffe07a, 0.2);
+    sp.aura = mesh(geo.aura, auraMat, 0, 0.66, 0, body);
+    sp.ringMat = basic(0xffd75e, 0.85);
+    sp.ring = mesh(geo.ringBig, sp.ringMat, 0, 0.045, 0, group); sp.ring.rotation.x = -Math.PI / 2;
+    sp.ring2Mat = basic(0xfff0a8, 0.5);
+    sp.ring2 = mesh(geo.ring, sp.ring2Mat, 0, 0.62, 0, body); sp.ring2.rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 5; i++) {
+      const sm = basic(0xfff2b8, 0.9);
+      const s = mesh(geo.spark, sm, 0, 0.7, 0, body);
+      sp.sparks.push({ mesh: s, mat: sm, phase: i / 5, ang: i * 2.4 });
+    }
+  } else {
+    mesh(geo.stem, phong(0x3d8a3a), 0, 0.21, 0, body);
+    const leafMat = tint(phong(0x58b856), 0x58b856);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.3;
+      const l = mesh(geo.leaf, leafMat, Math.cos(a) * 0.1, 0.27, Math.sin(a) * 0.1, body);
+      l.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); l.castShadow = true;
+    }
+    const budMat = tint(phong(0xffd9e8, 0x5a2a3a, 0.25), 0xffd9e8);
+    const bud = mesh(geo.bud, budMat, 0, 0.55, 0, body); bud.castShadow = true;
+    sp.coreMat = basic(0xffe58a, 0.9);
+    sp.core = mesh(geo.budCore, sp.coreMat, 0, 0.64, 0, body);
+    sp.ringMat = basic(0x7be07a, 0.7);
+    sp.ring = mesh(geo.ring, sp.ringMat, 0, 0.04, 0, group); sp.ring.rotation.x = -Math.PI / 2;
+    sp.discMat = basic(0x8ef08a, 0.12);
+    const disc = mesh(geo.disc, sp.discMat, 0, 0.028, 0, group); disc.rotation.x = -Math.PI / 2;
+  }
+  return sp;
+}
+
+function animateHerbSprout(sp, s, t) {
+  const SP = HERB_ROUND;
+  // 솟기 팝: 0.4초 동안 0.2→1 (살짝 넘쳤다가 내려온다)
+  let pop = 1;
+  if (s.age < SP.sproutSec) {
+    const k = Math.max(0, Math.min(1, s.age / SP.sproutSec));
+    pop = k < 0.72 ? (k / 0.72) * 1.14 : 1.14 - 0.14 * ((k - 0.72) / 0.28);
+  }
+  const wiltStart = SP.sproutSec + s.ripeDur;
+  const wilt = s.age <= wiltStart ? 0 : Math.max(0, Math.min(1, (s.age - wiltStart) / SP.wiltSec));
+  const ph = (s.id * 1.7) % 6.283;
+  // 기울기: 시들수록 축 늘어지고, 무성할 때는 약초가 바람에 살랑인다
+  sp.group.rotation.z = wilt * 0.42 + Math.sin(t * 2.2 + ph) * 0.035 * (1 - wilt);
+  sp.group.rotation.x = Math.sin(t * 1.9 + ph) * 0.03 * (1 - wilt);
+  sp.group.scale.setScalar(Math.max(0.04, pop * (1 - wilt * 0.22)));
+  sp.body.position.y = wilt > 0 ? 0 : Math.sin(t * 2.8 + ph) * 0.03;
+  // 색: 시들면 옥빛이 누렇게 마른 빛으로
+  const dryK = Math.min(1, wilt * 2.4);
+  for (const tnt of sp.tints) {
+    _herbColA.setHex(tnt.base); _herbColB.setHex(tnt.dry);
+    tnt.mat.color.copy(_herbColA.lerp(_herbColB, dryK));
+    tnt.mat.emissiveIntensity = (sp.kind === "spirit" ? 0.6 : 0.25) * (1 - dryK);
+  }
+  // 고리: 무성하면 은은히 숨쉬고, 시들면 호박색 경고등처럼 빠르게 깜박이며 커진다
+  if (sp.ringMat) {
+    if (wilt > 0) {
+      const pulse = Math.abs(Math.sin(t * 10 + ph));
+      sp.ringMat.color.setHex(0xffb347);
+      sp.ringMat.opacity = 0.45 + 0.5 * pulse;
+      if (sp.kind === "common") sp.ring.scale.setScalar(1 + 0.16 * pulse);
+      else sp.ring.scale.setScalar(1.0 + 0.16 * pulse);
+    } else {
+      sp.ringMat.color.setHex(sp.kind === "spirit" ? 0xffd75e : 0x7be07a);
+      sp.ringMat.opacity = (sp.kind === "spirit" ? 0.72 : 0.6) + 0.22 * Math.sin(t * 3.1 + ph);
+      sp.ring.scale.setScalar(1);
+      sp.ring.rotation.z = t * 0.7 + ph;
+    }
+  }
+  if (sp.discMat) { sp.discMat.color.setHex(wilt > 0 ? 0xffb347 : 0x8ef08a); sp.discMat.opacity = (wilt > 0 ? 0.16 : 0.1) + 0.05 * Math.sin(t * 3 + ph); }
+  if (sp.coreMat) sp.coreMat.opacity = (sp.kind === "spirit" ? 0.85 : 0.75) + 0.15 * Math.sin(t * 4 + ph);
+  if (sp.aura) sp.aura.material.opacity = (0.16 + 0.08 * Math.sin(t * 3 + ph)) * (1 - dryK * 0.7);
+  if (sp.ring2) { sp.ring2.rotation.z = -t * 0.9; sp.ring2Mat.opacity = (0.42 + 0.18 * Math.sin(t * 4)) * (1 - dryK * 0.8); }
+  if (sp.sparks.length) {
+    for (const sk of sp.sparks) {
+      const k = (t * 0.55 + sk.phase) % 1;
+      const rad = 0.3 * (0.55 + 0.45 * (1 - k));
+      sk.mesh.position.set(Math.cos(sk.ang + t * 0.9) * rad, 0.5 + k * 1.15, Math.sin(sk.ang + t * 0.9) * rad);
+      sk.mat.opacity = Math.sin(Math.PI * k) * 0.95 * (1 - dryK * 0.85);
+    }
+  }
+}
+
+function spawnHerbBurst(fx, pick, t) {
+  const lx = pick.x - fx.cx, lz = pick.z - fx.cz;
+  const spirit = pick.kind === "spirit";
+  const life = S.testMode ? 4.5 : 0.8; // 검수 모드(?test=1)에서는 캡처용으로 오래 남는다
+  const n = spirit ? 12 : 9;
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const h = herbHash01(`${pick.seq}|${i}`), h2 = herbHash01(`${pick.seq}|b|${i}`);
+    const col = spirit ? (i % 2 ? 0xffe58a : 0x8ff0c0) : (i % 3 === 0 ? 0xfff0f4 : 0x8fe07a);
+    const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1, depthWrite: false });
+    const m = new THREE.Mesh(fx.geo.burstPetal, mat);
+    m.position.set(lx + Math.cos(h * 6.283) * 0.12, HERB_SOIL_Y + 0.42, lz + Math.sin(h * 6.283) * 0.12);
+    const a = h * Math.PI * 2, sp2 = 0.7 + h2 * 1.5;
+    m.userData.v = { x: Math.cos(a) * sp2, y: 1.35 + h2 * 1.5, z: Math.sin(a) * sp2, rx: (h - 0.5) * 9, rz: (h2 - 0.5) * 9 };
+    m.rotation.set(h * 3, h2 * 3, 0);
+    fx.root.add(m);
+    parts.push({ mesh: m, mat });
+  }
+  const ringMat = new THREE.MeshBasicMaterial({ color: spirit ? 0xffe07a : 0x9ff08a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(fx.geo.ringBig, ringMat);
+  ring.rotation.x = -Math.PI / 2; ring.position.set(lx, HERB_SOIL_Y + 0.08, lz);
+  fx.root.add(ring);
+  fx.bursts.push({ parts, ring, ringMat, age: 0, life, x: lx, z: lz });
+}
+
+/**
+ * 약초밭 솟음·채집 시각 갱신 (main.js syncMeshes에서 매 프레임 호출).
+ *  · S.herbGame.sprouts 를 그대로 그린다: 솟음 팝 → 무성(둥실+고리) → 시듦(기울기+누른 빛+호박 경고 링)
+ *  · 뽑히면(lastPick.seq 변화) 꽃잎·불똥 버스트 + 퍼지는 링
+ */
+export function updateHerbGameVisuals(dt = 1 / 60, nowMs = 0) {
+  const fx = M.herbGameFx;
+  if (!fx) return;
+  const t = nowMs / 1000;
+  const st = S.herbGame;
+  const live = new Map();
+  if (st && st.sprouts) for (const s of st.sprouts) live.set(s.id, s);
+  for (const [id, sp] of [...fx.sprouts]) {
+    if (live.has(id)) continue;
+    fx.root.remove(sp.group);
+    for (const m of sp.mats) m.dispose();
+    fx.sprouts.delete(id);
+  }
+  for (const s of live.values()) {
+    let sp = fx.sprouts.get(s.id);
+    if (!sp) {
+      sp = buildHerbSproutSprite(s.kind, fx.geo);
+      sp.group.position.set(s.x - fx.cx, HERB_SOIL_Y, s.z - fx.cz);
+      fx.root.add(sp.group);
+      fx.sprouts.set(s.id, sp);
+    }
+    animateHerbSprout(sp, s, t);
+  }
+  if (st && st.lastPick && st.lastPick.seq !== fx.lastPickSeq) {
+    fx.lastPickSeq = st.lastPick.seq;
+    spawnHerbBurst(fx, st.lastPick, t);
+  }
+  for (let i = fx.bursts.length - 1; i >= 0; i--) {
+    const b = fx.bursts[i];
+    b.age += Math.max(0, dt);
+    const k = b.age / b.life;
+    if (k >= 1) {
+      for (const p of b.parts) { fx.root.remove(p.mesh); p.mat.dispose(); }
+      fx.root.remove(b.ring); b.ringMat.dispose();
+      fx.bursts.splice(i, 1);
+      continue;
+    }
+    const sdt = Math.max(0, dt) * (0.8 / b.life); // 검수 모드의 느린 버스트도 같은 궤적
+    for (const p of b.parts) {
+      const v = p.mesh.userData.v;
+      v.y -= 5.2 * sdt;
+      p.mesh.position.x += v.x * sdt; p.mesh.position.y += v.y * sdt; p.mesh.position.z += v.z * sdt;
+      p.mesh.rotation.x += v.rx * sdt; p.mesh.rotation.z += v.rz * sdt;
+      p.mat.opacity = Math.max(0, 1 - k) ** 0.8;
+    }
+    b.ring.scale.setScalar(0.35 + k * 1.9);
+    b.ringMat.opacity = Math.max(0, 0.85 * (1 - k));
+  }
+}
+
 // ── Kit 5: 석비림 · 기원 사당 ───────────────────────────────────────
 function pineTree(lx, lz, style) {
   C(0.14, 0.22, 1.8, 0x5a4030, lx, 0.9, lz, 8);
@@ -1144,11 +1370,30 @@ export function buildCourtyard(el) {
   S.courtyardStations ||= [];
   for (const st of spec.stations)
     S.courtyardStations.push({ ...st, hubId: S.locationId, style: spec.style, kit: spec.kit,
-      courtyardName: spec.name, climb: !!spec.climb });
+      courtyardName: spec.name, climb: !!spec.climb, herbGame: !!spec.herbGame });
   // 소림 매화장 실제 등반 코스: 월드 기둥·승종 좌표 (plum-climb.js 판정용)
   if (spec.climb) {
     M.plumClimbCourse = { hubId: S.locationId,
       ...climbCourseWorld({ cx: spec.cx, cz: spec.cz, by: spec.by }) };
+  }
+  // 약초밭 솟음·채집 미니게임(소림 파일럿, herbGame): 화단·솟음 자리 등록 + 동적 메시 루트
+  if (spec.kit === "herb_garden") {
+    M.herbGarden = {
+      hubId: S.locationId, cx: spec.cx, cz: spec.cz, by: spec.by,
+      beds: (spec.beds || []).map((b) => ({ ...b })),
+      slots: (spec.sproutSlots || []).map((sl) => ({ ...sl })),
+      herbGame: !!spec.herbGame,
+    };
+    if (spec.herbGame) {
+      const root = new THREE.Group();
+      root.position.set(spec.cx, spec.by, spec.cz);
+      root.userData.occluderNever = true; // 약초·꽃잎은 카메라 가림 반투명 대상이 아니다
+      M.chunkGroup.add(root);
+      M.herbGameFx = {
+        hubId: S.locationId, root, cx: spec.cx, cz: spec.cz, by: spec.by,
+        sprouts: new Map(), bursts: [], lastPickSeq: 0, geo: herbFxGeos(),
+      };
+    }
   }
   return spec;
 }

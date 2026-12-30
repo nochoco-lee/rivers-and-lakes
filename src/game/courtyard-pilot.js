@@ -1,15 +1,15 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { M, S, effMaxHp } from "./state.js?v=202612301700";
-import { toast } from "./ui.js?v=202612301700";
-import { $ } from "./dom.js?v=202612301700";
-import { playSfx } from "./audio.js?v=202612301700";
-import { spawnHit } from "./combat-fx.js?v=202612301700";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612301700";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612301700";
+import { M, S, effMaxHp } from "./state.js?v=202612301800";
+import { toast } from "./ui.js?v=202612301800";
+import { $ } from "./dom.js?v=202612301800";
+import { playSfx } from "./audio.js?v=202612301800";
+import { spawnHit } from "./combat-fx.js?v=202612301800";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612301800";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612301800";
 import {
-  MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
+  MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_GATHER_COST, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
   COURTYARD_RUMOR_ROLES, FORTUNE_INSIGHT_BONUS,
   courtyardRumorLine, courtyardRumorTier, curioDrawOutcome, curioDrawPlan,
@@ -19,8 +19,13 @@ import {
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
   plumClimbFinishPlan, recordPlumClimbFinish,
-} from "./courtyard-rules.js?v=202612301700";
-import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun } from "./plum-climb.js?v=202612301700";
+} from "./courtyard-rules.js?v=202612301800";
+import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun } from "./plum-climb.js?v=202612301800";
+import {
+  HERB_ROUND, createHerbState, startHerbRound, cancelHerbRound, stepHerbGame, pickHerb,
+  herbStageOf, herbRoundSummary, herbRoundReward, herbFreePickReward, herbHudModel, herbRemainingSec,
+  herbCondition, recordHerbBest, isHerbGameHub,
+} from "./herb-gathering.js?v=202612301800";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -534,6 +539,239 @@ export function updatePlumClimbHud() {
   if (pill.style.display !== "flex") pill.style.display = "flex";
 }
 
+// ---------- 소림 약초밭 솟음·채집 미니게임 (herbGame 파일럿) ----------
+// 상태 S.herbGame (런타임, herb-gathering.js 순수 로직) · 마당 정보 M.herbGarden (courtyard-kits.js).
+// 진입점: actions.tryInteract() → tryHerbGameInteract()(2.6m 안 ripe·wilting 뽑기) → 없으면 약초밭 메뉴.
+const HERB_DEFAULT_SEED = 20261230;
+
+function ensureHerbState() {
+  if (!S.herbGame || typeof S.herbGame !== "object") S.herbGame = createHerbState({ seed: HERB_DEFAULT_SEED });
+  return S.herbGame;
+}
+
+/** 이번 틱 약초밭 기운(시간·날씨). 비 오는 중이면 마지막 비 시각을 계속 갱신해 비 온 뒤 젖은 땅을 기억한다. */
+function herbGardenCtx(inGarden) {
+  const st = S.herbGame;
+  const wxKind = (S.weather && S.weather.kind) || "clear";
+  let lastRain = st ? st.lastRainGameMin : null;
+  if (wxKind === "rain" || wxKind === "storm") {
+    lastRain = S.gameMin;
+    if (st) st.lastRainGameMin = lastRain;
+  }
+  return { inGarden, gameMin: S.gameMin, weatherKind: wxKind, lastRainGameMin: lastRain,
+    slots: (M.herbGarden && M.herbGarden.slots) || [] };
+}
+
+function herbNearbyKeeper() {
+  for (const n of S.npcs || []) {
+    if (!n.active || n.dead || n.downed) continue;
+    if (n.courtyardRole !== "herb_keeper") continue;
+    if (n.pos.distanceTo(S.player.pos) <= 18) return n;
+  }
+  return null;
+}
+
+/** 라운드 시작(약초밭 지점·약초지기 NPC). 25초·목표 6포기·체력 피해 없음·상한 뒤에도 계속 도전. */
+export function startHerbGameRound() {
+  const g = M.herbGarden;
+  if (!g || !g.herbGame || g.hubId !== S.locationId || S.wilderness) {
+    toast("🌿 여기에는 약초밭 솟음 채집이 없다", 2400);
+    return false;
+  }
+  ensureHerbState();
+  if (S.herbGame.active) {
+    toast(`🌿 약초밭 채집이 진행 중이다 — ${S.herbGame.picked}/${HERB_ROUND.target}포기 · ${herbRemainingSec(S.herbGame).toFixed(1)}초 남음`, 2200);
+    return true;
+  }
+  S.herbGame = startHerbRound(S.herbGame, herbGardenCtx(true));
+  S.player.meditating = false;
+  playSfx("uiClick", 0.7);
+  const cond = S.herbGame.condition;
+  const state = courtyardState();
+  const info = dayCount(state, "herb", g.hubId, S.gameMin);
+  const tail = info.left > 0 ? `오늘 보상 ${info.count}/${info.cap}회` : "오늘 보상은 모두 받았다 — 기록 도전!";
+  toast(`🌿 약초밭 채집 시작! 25초 안에 솟는 약초 ${HERB_ROUND.target}포기를 뽑아라${cond && cond.banner ? ` · ${cond.banner}` : ""} (${tail})`,
+    S.testMode ? 900000 : 4400);
+  return true;
+}
+
+/** 진행 중인 라운드 중단(HUD 필의 중단 버튼) — 보상 없음. */
+export function cancelHerbGameRound() {
+  if (!S.herbGame || !S.herbGame.active) return false;
+  S.herbGame = cancelHerbRound(S.herbGame);
+  toast("🌿 약초밭 채집을 중단했다", 1800);
+  return true;
+}
+
+/** 라운드 종료 처리: 보상·기록·토스트·약초지기 한마디. */
+function completeHerbRound(summary) {
+  const hubId = S.locationId, p = S.player;
+  const prevBest = Math.floor((S.herbGame && S.herbGame.bestPicks) || 0);
+  const newBest = summary.picks > prevBest;
+  S.herbGame = recordHerbBest(S.herbGame, summary.picks);
+  const state = courtyardState();
+  const info = dayCount(state, "herb", hubId, S.gameMin);
+  const out = herbRoundReward(summary, { dailyLeft: info.cap - info.count, energy: p.energy, energyCost: HERB_GATHER_COST.energy });
+  let rewardLine;
+  if (out.rewardable) {
+    p.energy = Math.max(0, p.energy - HERB_GATHER_COST.energy);
+    S.gameMin += HERB_GATHER_COST.gameMin;
+    p.meditating = false;
+    S.courtyard = recordCourtyardUse(state, "herb", hubId, S.gameMin);
+    grantItem("herb", out.herbs);
+    if (out.gold > 0) p.gold += out.gold;
+    const def = itemDefById("herb");
+    rewardLine = `${def ? `${def.icon}${def.name}` : "약초"} +${out.herbs}${out.gold > 0 ? ` · 은화 +${out.gold}냥` : ""} (소지 ${itemCount(S.inventory || {}, "herb")}개 · 오늘 ${info.count + 1}/${info.cap}회)`;
+  } else if (out.reason === "daily_cap") rewardLine = "오늘 보상은 다 받았다 — 최고 기록 도전은 계속!";
+  else if (out.reason === "energy") rewardLine = "내공이 모자라 보상은 없다 — 기록은 남았다!";
+  else rewardLine = "아무것도 캐지 못했구려 — 다음엔 더 담아 보게";
+  playSfx(summary.picks > 0 ? "questComplete" : "uiClick", summary.picks > 0 ? 0.7 : 0.4);
+  const grade = summary.completed ? "목표 달성" : summary.picks > 0 ? "채집 완료" : "채집 종료";
+  const bestTxt = newBest && summary.picks > 0 ? " 🏆 신기록!" : "";
+  const keeper = herbNearbyKeeper();
+  let keeperLine = "";
+  if (keeper) {
+    const sp = (S.herbGame && S.herbGame.condition && S.herbGame.condition.spiritName) || "영초";
+    const line = summary.spiritPicks > 0 ? `“${sp}를 캤구려! 이슬 머금은 향이 벌써 퍼지는군.”`
+      : summary.completed ? "“실력이 제법 늘었소! 여섯 포기를 한숨에 캐다니.”"
+        : summary.picks > 0 ? "“영초는 서둘러 뽑아야 약효가 산다오 — 다음엔 더 담아 보게.”"
+          : "“서두르지 말고, 다음엔 꼭 한 포기 담아 보게나.”";
+    keeperLine = ` · ${keeper.name}: ${line}`;
+  }
+  toast(`🌿 약초밭 ${grade} — ${summary.picks}/${summary.target}포기 · 최고 연속 ×${summary.bestCombo}${bestTxt} · ${rewardLine}${keeperLine}`,
+    S.testMode ? 900000 : 5600);
+  return out;
+}
+
+/** sim.step(dt)가 매 틱 호출: 약초 숨쉬기·전이·라운드 종료·마당 이탈 종료. */
+export function updateHerbGame(dt) {
+  const g = M.herbGarden;
+  if (!g || !g.herbGame || g.hubId !== S.locationId || S.wilderness) {
+    if (S.herbGame && S.herbGame.active) S.herbGame = cancelHerbRound(S.herbGame);
+    return;
+  }
+  ensureHerbState();
+  const p = S.player;
+  const dist = Math.hypot(p.pos.x - g.cx, p.pos.z - g.cz);
+  if (S.herbGame.active && dist > HERB_ROUND.leaveRadius) {
+    // 마당을 한참 벗어나면 라운드 종료(그때까지 캔 것은 보상)
+    const summary = herbRoundSummary(S.herbGame, "left");
+    S.herbGame = cancelHerbRound(S.herbGame);
+    completeHerbRound(summary);
+    return;
+  }
+  const inGarden = dist <= HERB_ROUND.gardenRadius;
+  const res = stepHerbGame(S.herbGame, dt, herbGardenCtx(inGarden));
+  S.herbGame = res.state;
+  for (const ev of res.events) if (ev.type === "roundEnd") completeHerbRound(ev.summary);
+}
+
+/**
+ * actions.tryInteract()에서 지점 메뉴보다 먼저 호출. 2.6m 안의 가장 가까운 ripe·wilting 약초를 뽑는다.
+ * 라운드 중에는 picked·연속 콤보만 쌓고(보상은 라운드 종료 때), 라운드 밖에서 뽑으면 바로 약초 1포기(영초 2포기).
+ */
+export function tryHerbGameInteract() {
+  const g = M.herbGarden;
+  if (!g || !g.herbGame || g.hubId !== S.locationId || S.wilderness) return false;
+  ensureHerbState();
+  const st = S.herbGame;
+  if (!st.sprouts || !st.sprouts.length) return false;
+  const p = S.player;
+  const res = pickHerb(st, p.pos.x, p.pos.z, HERB_ROUND.pickRadius);
+  if (!res.ok) return false;
+  const wasRound = !!st.active;
+  S.herbGame = res.state;
+  const ev = res.event, spirit = ev.kind === "spirit";
+  const nm = (S.herbGame.condition && S.herbGame.condition.spiritName) || "영초";
+  playSfx("swing", spirit ? 0.95 : 0.72);
+  if (spirit) playSfx("coin", 0.42);
+  if (wasRound) {
+    toast(spirit ? `✨ ${nm} 채집! 연속 ×${ev.combo} (${ev.picked}/${HERB_ROUND.target})`
+      : `🌿 약초 채집! 연속 ×${ev.combo} (${ev.picked}/${HERB_ROUND.target})`, S.testMode ? 900000 : 1700);
+    return true;
+  }
+  // 자유 채집: 하루 회차 안이면 바로 약초 지급
+  const state = courtyardState();
+  const info = dayCount(state, "herb", g.hubId, S.gameMin);
+  const out = herbFreePickReward({ dailyLeft: info.cap - info.count }, ev.kind);
+  if (out.rewardable) {
+    S.courtyard = recordCourtyardUse(state, "herb", g.hubId, S.gameMin);
+    grantItem("herb", out.herbs);
+    toast(spirit ? `✨ ${nm}를 뽑았다! 약초 +${out.herbs} (소지 ${itemCount(S.inventory || {}, "herb")}개 · 오늘 ${info.count + 1}/${info.cap}회)`
+      : `🌿 약초를 뽑았다! 약초 +${out.herbs} (소지 ${itemCount(S.inventory || {}, "herb")}개 · 오늘 ${info.count + 1}/${info.cap}회)`,
+      S.testMode ? 900000 : 2600);
+  } else {
+    toast(spirit ? `✨ ${nm}를 뽑았다! 향긋하다 — 오늘 약초 보상은 다 받았다 (${info.count}/${info.cap}) — 약초밭 채집 라운드는 계속!`
+      : `🌿 약초를 뽑았다! 오늘 약초 보상은 다 받았다 (${info.count}/${info.cap}) — 약초밭 채집 라운드는 계속!`, 2400);
+  }
+  return true;
+}
+
+/** 라운드 중 미니 HUD 필 (`#herbPill`) 갱신 — main이 매 프레임 호출. */
+let herbHudBound = false;
+export function updateHerbGameHud() {
+  const pill = $("herbPill");
+  if (!pill) return;
+  const g = M.herbGarden;
+  const st = S.herbGame;
+  const on = !!(g && g.herbGame && g.hubId === S.locationId && st && st.active && !S.wilderness);
+  if (typeof document !== "undefined" && document.body)
+    document.body.classList.toggle("herb-active", on); // 라운드 중에는 상단 나침반 대신 필
+  if (!on) {
+    if (pill.style.display !== "none") pill.style.display = "none";
+    return;
+  }
+  if (!herbHudBound) {
+    herbHudBound = true;
+    const btn = $("herbCancelBtn");
+    if (btn) btn.addEventListener("pointerdown", (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      cancelHerbGameRound();
+    });
+  }
+  const m = herbHudModel(st);
+  const elTxt = $("herbPillText");
+  if (elTxt && m && elTxt.textContent !== m.text) elTxt.textContent = m.text;
+  const chip = $("herbPillSpirit");
+  if (chip) {
+    if (m && m.chip) { if (chip.textContent !== m.chip) chip.textContent = m.chip; chip.style.display = "inline"; }
+    else chip.style.display = "none";
+  }
+  if (pill.style.display !== "flex") pill.style.display = "flex";
+}
+
+/** 검수·캡처 보조 (?test=1&herbDemo=1 · window.__testHerbStart): 자리를 지정해 라운드 상태를 만든다. */
+export function debugHerbStart(opts = {}) {
+  const g = M.herbGarden;
+  if (!g || !g.herbGame || g.hubId !== S.locationId) return null;
+  let st = createHerbState({ seed: Number.isFinite(opts.seed) ? opts.seed : HERB_DEFAULT_SEED });
+  st = startHerbRound(st, herbGardenCtx(true));
+  if (opts.forceRare) st.forceRare = true;
+  st.elapsed = Math.max(0, Number(opts.elapsed) || 0);
+  st.picked = Math.max(0, Math.floor(Number(opts.picked) || 0));
+  st.combo = Math.max(0, Math.floor(Number(opts.combo) || 0));
+  st.bestCombo = Math.max(st.bestCombo, st.combo);
+  st.commonPicks = st.picked;
+  st.spiritPicks = Math.max(0, Math.floor(Number(opts.spirits) || 0));
+  st.sprouts = []; st.burstLeft = 0; st.nextSpawnIn = 9999; // 자동 솟음을 잠시 멈춰 배치를 고정
+  const specs = Array.isArray(opts.sprouts) ? opts.sprouts : [
+    { slot: 11, kind: "common", age: 2.4 }, { slot: 14, kind: "spirit", age: 1.8 },
+    { slot: 17, kind: "common", age: "wilt" }, { slot: 5, kind: "common", age: 3.1 },
+  ];
+  for (const spec of specs) {
+    const at = g.slots[((Number(spec.slot) || 0) % g.slots.length + g.slots.length) % g.slots.length];
+    if (!at) continue;
+    const kind = spec.kind === "spirit" ? "spirit" : "common";
+    const range = kind === "spirit" ? HERB_ROUND.spiritRipe : HERB_ROUND.commonRipe;
+    const ripeDur = range[0] + (range[1] - range[0]) * 0.4;
+    const age = spec.age === "wilt" ? HERB_ROUND.sproutSec + ripeDur + 1.3 : Math.max(0, Number(spec.age) || 0);
+    st.sprouts.push({ id: ++st.seq, slot: at.slot, bed: at.bed, x: at.x, z: at.z, kind, age,
+      stage: herbStageOf(age, ripeDur), ripeDur, life: HERB_ROUND.sproutSec + ripeDur + HERB_ROUND.wiltSec });
+  }
+  S.herbGame = st;
+  return { sprouts: st.sprouts.length, condition: st.condition };
+}
+
 // ---------- Kit 4-B: 궁도 사격 ----------
 function arrowText(ring) {
   if (ring >= 10) return "과녁 정중앙!";
@@ -633,8 +871,25 @@ export function hearCourtyardRumor(n) {
 function stationMenu(showMenu, st) {
   const p = S.player, hubId = S.locationId, stName = st.title || "";
   if (st.kind === "herb_bed") {
-    const plan = herbGatherPlan(courtyardState(), hubId, S.gameMin, p.energy);
     const have = itemCount(S.inventory || {}, "herb");
+    if (st.herbGame && isHerbGameHub(hubId)) {
+      // 소림 파일럿: 약초밭 솟음·채집 미니게임 (25초 라운드)
+      const state = courtyardState();
+      const info = dayCount(state, "herb", hubId, S.gameMin);
+      const running = !!(S.herbGame && S.herbGame.active);
+      const cond = herbCondition(S.gameMin, (S.weather && S.weather.kind) || "clear", (S.herbGame && S.herbGame.lastRainGameMin) ?? null);
+      const opts = [
+        { label: running
+            ? `🌿 약초밭 채집 진행 중 — ${S.herbGame.picked}/${HERB_ROUND.target}포기 · ${herbRemainingSec(S.herbGame).toFixed(1)}초 남음`
+            : `🌿 약초밭 채집 시작 — 25초 동안 솟는 약초를 뽑아라 (목표 ${HERB_ROUND.target}포기 · 오늘 보상 ${info.count}/${info.cap}회 · 소지 약초 ${have}개)`,
+          fn: () => startHerbGameRound() },
+        { label: "💬 약초밭에 대해", fn: () => toast(
+            `${HERB_FLAVOR[hubId] || HERB_FLAVOR.default} 화단 네 밭에 약초가 돋았다가 시들기 전에 상호작용(E)으로 뽑는다${cond.banner ? ` — 지금 ${cond.banner}` : ""}. 25초 채집(목표 ${HERB_ROUND.target}포기)은 한 번에 여러 포기를 캐고, 지나가다 솟은 약초를 뽑으면 1포기(영초는 2포기). 하루 ${info.cap}회 보상, 그 뒤에도 기록 도전은 계속! 약초는 연단로에서 금창약·회기단이 된다.`, 6400) },
+      ];
+      showMenu(`🌿 ${stName} — ${st.courtyardName || "약초밭"}`, opts);
+      return true;
+    }
+    const plan = herbGatherPlan(courtyardState(), hubId, S.gameMin, p.energy);
     const opts = [
       { label: plan.ok
           ? `🌿 약초 캐기 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 약초 +${plan.yield} (오늘 ${plan.count}/${plan.cap}회 · 소지 ${have}개)`
@@ -856,8 +1111,18 @@ export function courtyardNpcMenuOptions(n, showMenu) {
     opts.push({ label: plan.ok ? `♟ 바둑 한 수 두기 — ${plan.cost.gameMin}분 (오늘 ${plan.count}/${plan.cap}판 · 은화·통찰)` : `♟ 바둑 한 수 — ${plan.reason}`, fn: () => doGoMatch() });
   }
   if (role === "herb_keeper") {
-    const plan = herbGatherPlan(state, hubId, S.gameMin, S.player.energy);
-    opts.push({ label: plan.ok ? `🌿 약초 캐기 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 약초 +${plan.yield} (오늘 ${plan.count}/${plan.cap}회)` : `🌿 약초 캐기 — ${plan.reason}`, fn: () => doHerbGather() });
+    if (isHerbGameHub(hubId) && M.herbGarden && M.herbGarden.herbGame) {
+      // 소림 파일럿: 약초지기(본초원 약초승)도 약초밭 채집 라운드를 연다
+      const info = dayCount(state, "herb", hubId, S.gameMin);
+      const running = !!(S.herbGame && S.herbGame.active);
+      opts.push({ label: running
+          ? `🌿 약초밭 채집 진행 중 — ${S.herbGame.picked}/${HERB_ROUND.target}포기 · ${herbRemainingSec(S.herbGame).toFixed(1)}초 남음`
+          : `🌿 약초밭 채집 시작 — 25초 동안 솟는 약초 뽑기 (목표 ${HERB_ROUND.target}포기 · 오늘 보상 ${info.count}/${info.cap}회)`,
+        fn: () => startHerbGameRound() });
+    } else {
+      const plan = herbGatherPlan(state, hubId, S.gameMin, S.player.energy);
+      opts.push({ label: plan.ok ? `🌿 약초 캐기 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 약초 +${plan.yield} (오늘 ${plan.count}/${plan.cap}회)` : `🌿 약초 캐기 — ${plan.reason}`, fn: () => doHerbGather() });
+    }
   }
   if (role === "food_vendor") {
     const bun = marketFoodPlan(state, hubId, S.gameMin, S.player.gold, "bun");

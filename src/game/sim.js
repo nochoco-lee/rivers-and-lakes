@@ -1,42 +1,42 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, isVillain } from "./rules.js?v=202612301700";
-import { HORSE_SPEED } from "./data.js?v=202612301700";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612301700";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612301700";
-import { spawnBrother } from "./hub-chunk.js?v=202612301700";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612301700";
-import { toast } from "./ui.js?v=202612301700";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612301700";
-import { camYaw, input, joy, keys } from "./input.js?v=202612301700";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612301700";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612301700";
-import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612301700";
-import { updateQuestReach } from "./quests.js?v=202612301700";
-import { updateSectAlert } from "./hostility.js?v=202612301700";
-import { alightRide, updateRoadEvents } from "./road-events.js?v=202612301700";
-import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612301700";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612301700";
-import { saveGame } from "./save.js?v=202612301700";
-import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612301700";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612301700";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612301700";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612301700";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612301700";
-import { updateMagyo } from "./magyo.js?v=202612301700";
-import { updateCrime } from "./crime.js?v=202612301700";
-import { currentMountSpeed, updateHorse } from "./horse.js?v=202612301700";
-import { updateStory } from "./story.js?v=202612301700";
-import { updateArmed } from "./armed.js?v=202612301700";
-import { updatePlayerSect } from "./player-sect.js?v=202612301700";
-import { updateFrontline } from "./frontline.js?v=202612301700";
-import { updateWildlife } from "./wildlife.js?v=202612301700";
-import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612301700";
-import { updateSectDiscipline } from "./sects.js?v=202612301700";
-import { updateArenaChallenge } from "./arena-pilot.js?v=202612301700";
-import { updatePlumClimb, plumClimbLandingSafe } from "./courtyard-pilot.js?v=202612301700";
-import { updateMasteryRuntime } from "./mastery-runtime.js?v=202612301700";
-import { disperseHostiles, recoverGraceActive } from "./down-recovery.js?v=202612301700";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, isVillain } from "./rules.js?v=202612301800";
+import { HORSE_SPEED } from "./data.js?v=202612301800";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612301800";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612301800";
+import { spawnBrother } from "./hub-chunk.js?v=202612301800";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612301800";
+import { toast } from "./ui.js?v=202612301800";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612301800";
+import { camYaw, input, joy, keys } from "./input.js?v=202612301800";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612301800";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612301800";
+import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612301800";
+import { updateQuestReach } from "./quests.js?v=202612301800";
+import { updateSectAlert } from "./hostility.js?v=202612301800";
+import { alightRide, updateRoadEvents } from "./road-events.js?v=202612301800";
+import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612301800";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612301800";
+import { saveGame } from "./save.js?v=202612301800";
+import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612301800";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612301800";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612301800";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612301800";
+import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612301800";
+import { updateMagyo } from "./magyo.js?v=202612301800";
+import { updateCrime } from "./crime.js?v=202612301800";
+import { currentMountSpeed, updateHorse } from "./horse.js?v=202612301800";
+import { updateStory } from "./story.js?v=202612301800";
+import { updateArmed } from "./armed.js?v=202612301800";
+import { updatePlayerSect } from "./player-sect.js?v=202612301800";
+import { updateFrontline } from "./frontline.js?v=202612301800";
+import { updateWildlife } from "./wildlife.js?v=202612301800";
+import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612301800";
+import { updateSectDiscipline } from "./sects.js?v=202612301800";
+import { updateArenaChallenge } from "./arena-pilot.js?v=202612301800";
+import { updatePlumClimb, plumClimbLandingSafe } from "./courtyard-pilot.js?v=202612301800";
+import { updateMasteryRuntime } from "./mastery-runtime.js?v=202612301800";
+import { disperseHostiles, recoverGraceActive } from "./down-recovery.js?v=202612301800";
 
 export function step(dt) {
   const p = S.player;
@@ -221,6 +221,7 @@ export function step(dt) {
   if (p.pos.y < 0) p.pos.y = 0;
   clampPlayerToDeck(); // 승선 중에는 갑판 난간 밖으로 나가지 않는다 (river.js)
   updatePlumClimb(dt); // 소림 매화장 실제 경공 등반 코스: 착지 판정·타이머·낙하 초기화·승종 완주
+  updateHerbGame(dt); // 소림 약초밭 솟음·채집 미니게임: 약초 성장·라운드 타이머·종료
   updateMasteryRuntime(dt); // 실연: 매화장 사범 등반·목각인형 강도 차등 타격 (플레이어 등반 런 불변)
   // 발걸음/말발굽: 실제 이동 거리 누적 (경공 대시·공중에서는 없음)
   {

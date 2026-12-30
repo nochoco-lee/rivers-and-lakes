@@ -4,19 +4,19 @@
 // 소식을 듣는다. 소식은 실제 게임 상태(현상금 장부·은원·길 소식·전선·
 // 의뢰 제안·길 위 사건)에서만 파생한다. 비소속자는 정보상/거지에게
 // 정가로 기본 소식을 사고, 점소이 정보 거래(actions.buyInfo)는 그대로다.
-import { S } from "./state.js?v=202612301700";
-import { toast } from "./ui.js?v=202612301700";
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos } from "./data.js?v=202612301700";
-import { CRIME_NAME } from "./rules.js?v=202612301700";
-import { affiliation, gaebangRank, rankForContribution } from "./sects.js?v=202612301700";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612301700";
-import { frontIsNoteworthy, frontStatusLine, frontline } from "./frontline.js?v=202612301700";
-import { factionTrendLine, factionTrends } from "./road-events.js?v=202612301700";
-import { activeCityQuests, currentStageOf, generateQuestOffers, questContext } from "./quests.js?v=202612301700";
-import { storyObjectiveHubId, storyObjectiveText, storyState } from "./story.js?v=202612301700";
-import { investigationStage } from "./systems.js?v=202612301700";
-import { pursuitState } from "./taboo-aftermath.js?v=202612301700";
-import { bearingName } from "./directions.js?v=202612301700";
+import { S } from "./state.js?v=202612301800";
+import { toast } from "./ui.js?v=202612301800";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos } from "./data.js?v=202612301800";
+import { CRIME_NAME } from "./rules.js?v=202612301800";
+import { affiliation, gaebangRank, rankForContribution } from "./sects.js?v=202612301800";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612301800";
+import { frontIsNoteworthy, frontStatusLine, frontline } from "./frontline.js?v=202612301800";
+import { factionTrendLine, factionTrends } from "./road-events.js?v=202612301800";
+import { activeCityQuests, currentStageOf, generateQuestOffers, questContext } from "./quests.js?v=202612301800";
+import { storyObjectiveHubId, storyObjectiveText, storyState } from "./story.js?v=202612301800";
+import { investigationStage } from "./systems.js?v=202612301800";
+import { pursuitState } from "./taboo-aftermath.js?v=202612301800";
+import { bearingName } from "./directions.js?v=202612301800";
 
 // ---------- 코어 미러 (src/core/info-network.ts와 같은 규칙) ----------
 export const GAEBANG_SECT_ID = "gaebang";

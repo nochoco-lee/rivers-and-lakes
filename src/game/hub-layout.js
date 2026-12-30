@@ -1,31 +1,31 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf, npcProfileDefs } from "./data.js?v=202612301700";
-import { profileMap, nameplateText } from "./npc-profiles.js?v=202612301700";
-import { createDummyState } from "./mastery-demo.js?v=202612301700";
-import { M, S } from "./state.js?v=202612301700";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612301700";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612301700";
-import { mountainPeak } from "./landforms.js?v=202612301700";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612301700";
-import { AssetManager } from "./assets.js?v=202612301700";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612301700";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612301700";
-import { buildInnVillage } from "./hub.js?v=202612301700";
-import { assignSchedules } from "./schedule.js?v=202612301700";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612301700";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612301700";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612301700";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301700";
-import { batchStaticGroups } from "./static-batch.js?v=202612301700";
-import { windMat } from "./wind.js?v=202612301700";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612301700";
-import { roadDetailPoints } from "./ground-detail.js?v=202612301700";
-import { buildArenaStage } from "./arena-kit.js?v=202612301700";
-import { arenaZonesFromLayout } from "./duel-rules.js?v=202612301700";
-import { buildCourtyard } from "./courtyard-kits.js?v=202612301700";
-import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612301700";
-export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612301700";
+import { hubLayoutOf, npcProfileDefs } from "./data.js?v=202612301800";
+import { profileMap, nameplateText } from "./npc-profiles.js?v=202612301800";
+import { createDummyState } from "./mastery-demo.js?v=202612301800";
+import { M, S } from "./state.js?v=202612301800";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry } from "./scene.js?v=202612301800";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612301800";
+import { mountainPeak } from "./landforms.js?v=202612301800";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612301800";
+import { AssetManager } from "./assets.js?v=202612301800";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612301800";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612301800";
+import { buildInnVillage } from "./hub.js?v=202612301800";
+import { assignSchedules } from "./schedule.js?v=202612301800";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612301800";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612301800";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612301800";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301800";
+import { batchStaticGroups } from "./static-batch.js?v=202612301800";
+import { windMat } from "./wind.js?v=202612301800";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612301800";
+import { roadDetailPoints } from "./ground-detail.js?v=202612301800";
+import { buildArenaStage } from "./arena-kit.js?v=202612301800";
+import { arenaZonesFromLayout } from "./duel-rules.js?v=202612301800";
+import { buildCourtyard } from "./courtyard-kits.js?v=202612301800";
+import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612301800";
+export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612301800";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -587,6 +587,7 @@ export function buildHubFromLayout(loc, layout) {
   S.arenaStations = []; // 연무대 상호작용 지점 (arena-kit.js·dummy prop이 등록)
   S.courtyardStations = []; // 거점 생활키트 상호작용 지점 (courtyard-kits.js가 등록)
   M.plumClimbFx = null; M.plumClimbCourse = null; S.plumClimb = null; // 소림 매화장 등반 코스 런타임(거점 로드 때 초기화)
+  M.herbGarden = null; M.herbGameFx = null; S.herbGame = null; // 약초밭 솟음·채집 미니게임 런타임(거점 로드 때 초기화)
   M.dummies = []; M.masteryDemo = null; // 소림 실연(목인 스프링·매화장 사범) 런타임 — 거점 로드 때 초기화
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
