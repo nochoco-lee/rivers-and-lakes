@@ -1,13 +1,13 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { M, S, effMaxHp } from "./state.js?v=202612301435";
-import { toast } from "./ui.js?v=202612301435";
-import { $ } from "./dom.js?v=202612301435";
-import { playSfx } from "./audio.js?v=202612301435";
-import { spawnHit } from "./combat-fx.js?v=202612301435";
-import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612301435";
-import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612301435";
+import { M, S, effMaxHp } from "./state.js?v=202612301445";
+import { toast } from "./ui.js?v=202612301445";
+import { $ } from "./dom.js?v=202612301445";
+import { playSfx } from "./audio.js?v=202612301445";
+import { spawnHit } from "./combat-fx.js?v=202612301445";
+import { applyMartialGain, martialArtById, martialState } from "./martial.js?v=202612301445";
+import { itemCount, itemDefById, grantItem, removeItem } from "./economy.js?v=202612301445";
 import {
   MARKET_BUN, TEA_REST_CAP, HERB_GATHER_CAP, HERB_BREW_CAP, CURIO_COST, HERB_BREW_RECIPES,
   ARCHERY_SHOT_CAP, PLUM_RUN_CAP, STELE_COMPREHEND_CAP, PRAY_CAP, BLESSINGS, STELE_CLUES,
@@ -19,8 +19,8 @@ import {
   prayPlan, recordArcheryShot, recordPlumRun, recordPray, recordSteleComprehend,
   steleComprehendOutcome, steleComprehendPlan,
   plumClimbFinishPlan, recordPlumClimbFinish,
-} from "./courtyard-rules.js?v=202612301435";
-import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun } from "./plum-climb.js?v=202612301435";
+} from "./courtyard-rules.js?v=202612301445";
+import { isPlumClimbHub, idleClimbState, startClimbRun, stepClimbRun } from "./plum-climb.js?v=202612301445";
 
 /** S.courtyard (세이브 포함) — 없으면 빈 상태로 만든다. */
 export function courtyardState() {
@@ -531,7 +531,7 @@ export function updatePlumClimbHud() {
   const bestTxt = `최고 ${best > 0 ? fmtClimbClock(best) : "--.--s"}`;
   const elBest = $("climbPillBest");
   if (elBest && elBest.textContent !== bestTxt) elBest.textContent = bestTxt;
-  if (pill.style.display !== "") pill.style.display = "";
+  if (pill.style.display !== "flex") pill.style.display = "flex";
 }
 
 // ---------- Kit 4-B: 궁도 사격 ----------
