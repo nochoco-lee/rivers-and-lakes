@@ -2,7 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 순수 수식은 collision-core.js 에 있고
 // (노드 테스트 tests/navigation-clearance.test.ts 가 직접 검증), 여기서는 배열·공간
 // 인덱스를 붙여 내보낸다. 규칙 수치는 src/core/ 미러를 유지한다.
-import { S, M } from "./state.js?v=202612310100";
+import { S, M } from "./state.js?v=202612310110";
 import {
   STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX,
   PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE, ROUGH_SPEED_FACTOR, SLIDE_SPEED,
@@ -12,7 +12,7 @@ import {
   slopeSpeedFactor, adjustMoveForSlopeWith, slideVelocityAtWith, fallOutcome,
   isUnderRamp as coreIsUnderRamp, spawnSurfaceHeightFrom,
   resolveCollidersFrom, replaceWorldFromChunks,
-} from "./collision-core.js?v=202612310100";
+} from "./collision-core.js?v=202612310110";
 
 export { STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX, PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE,
   ROUGH_SPEED_FACTOR, SLIDE_SPEED, slopeSpeedFactor, fallOutcome };

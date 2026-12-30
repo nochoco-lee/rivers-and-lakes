@@ -1,27 +1,27 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612310100";
-import { $ } from "./dom.js?v=202612310100";
-import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612310100";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612310100";
-import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612310100";
-import { camYaw } from "./input.js?v=202612310100";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612310100";
-import { inventoryEntries } from "./economy.js?v=202612310100";
-import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612310100";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612310100";
-import { cityQuestHudLine } from "./quests.js?v=202612310100";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612310100";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612310100";
-import { weatherHudLine } from "./weather.js?v=202612310100";
-import { magyoLine } from "./magyo.js?v=202612310100";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612310100";
-import { horseHudLine } from "./horse.js?v=202612310100";
-import { storyHudLine } from "./story.js?v=202612310100";
-import { toggleArmed } from "./armed.js?v=202612310100";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612310100";
-import { activeBlessing } from "./courtyard-rules.js?v=202612310100";
-import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js?v=202612310100";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612310110";
+import { $ } from "./dom.js?v=202612310110";
+import { GAME_MIN_PER_METER, hubLayoutOf, nearestHubs, terrainAtWorld } from "./data.js?v=202612310110";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612310110";
+import { HUB_COLOR, fmtHours, locationById, playerWorldPos } from "./map.js?v=202612310110";
+import { camYaw } from "./input.js?v=202612310110";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612310110";
+import { inventoryEntries } from "./economy.js?v=202612310110";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612310110";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612310110";
+import { cityQuestHudLine } from "./quests.js?v=202612310110";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612310110";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612310110";
+import { weatherHudLine } from "./weather.js?v=202612310110";
+import { magyoLine } from "./magyo.js?v=202612310110";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612310110";
+import { horseHudLine } from "./horse.js?v=202612310110";
+import { storyHudLine } from "./story.js?v=202612310110";
+import { toggleArmed } from "./armed.js?v=202612310110";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612310110";
+import { activeBlessing } from "./courtyard-rules.js?v=202612310110";
+import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js?v=202612310110";
 
 // ---------- 토스트/HUD ----------
 export let toastTimer = 0;

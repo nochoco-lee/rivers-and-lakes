@@ -1,38 +1,39 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612310100";
-import { M, S } from "./state.js?v=202612310100";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612310100";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612310100";
-import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612310100";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612310100";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612310100";
-import { $ } from "./dom.js?v=202612310100";
-import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612310100";
-import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612310100";
-import { step } from "./sim.js?v=202612310100";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612310100";
-import { restoreWilderness } from "./wilderness.js?v=202612310100";
-import { restoreBoatVoyage } from "./river.js?v=202612310100";
-import { locationById } from "./map.js?v=202612310100";
-import { refreshMartialStats } from "./martial.js?v=202612310100";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612310100";
-import { groundHeight, waterAt } from "./physics.js?v=202612310100";
-import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612310100";
-import { storyObjectiveHubId } from "./story.js?v=202612310100";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612310100";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612310100";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612310100";
-import { ensureHorse } from "./horse.js?v=202612310100";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612310100";
-import { updateWeatherFx } from "./weather-fx.js?v=202612310100";
-import { updateWater } from "./water.js?v=202612310100";
-import { updateWind } from "./wind.js?v=202612310100";
-import { updateSurfaceMaterials } from "./textures.js?v=202612310100";
-import { updateContactShadows } from "./contact-shadow.js?v=202612310100";
-import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612310100";
-import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612310100";
-import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612310100";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612310110";
+import { M, S } from "./state.js?v=202612310110";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612310110";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612310110";
+import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612310110";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612310110";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612310110";
+import { $ } from "./dom.js?v=202612310110";
+import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612310110";
+import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612310110";
+import { computeOrbitCamera } from "./camera-orbit.js?v=202612310110";
+import { step } from "./sim.js?v=202612310110";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612310110";
+import { restoreWilderness } from "./wilderness.js?v=202612310110";
+import { restoreBoatVoyage } from "./river.js?v=202612310110";
+import { locationById } from "./map.js?v=202612310110";
+import { refreshMartialStats } from "./martial.js?v=202612310110";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612310110";
+import { groundHeight, waterAt } from "./physics.js?v=202612310110";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612310110";
+import { storyObjectiveHubId } from "./story.js?v=202612310110";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612310110";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612310110";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612310110";
+import { ensureHorse } from "./horse.js?v=202612310110";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612310110";
+import { updateWeatherFx } from "./weather-fx.js?v=202612310110";
+import { updateWater } from "./water.js?v=202612310110";
+import { updateWind } from "./wind.js?v=202612310110";
+import { updateSurfaceMaterials } from "./textures.js?v=202612310110";
+import { updateContactShadows } from "./contact-shadow.js?v=202612310110";
+import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612310110";
+import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612310110";
+import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612310110";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -257,13 +258,14 @@ export function syncMeshes(dt = 1 / 60) {
     guideWindDir(p.pos));
   updateWeatherFx(dt, p.pos, wx, nightFactor, lastSheltered);
   if (!playerMesh.playerHero) playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
-  // 3인칭 카메라 궤도
+  // 3인칭 카메라 궤도 (camPitch<0 = 하늘 올려다보기: 카메라는 지면 위 0.72m 이상, 시선은 위로 — camera-orbit.js)
   const dist = S.testCamDist || 9.5, target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
-  camera.position.set(
-    target.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
-    target.y + Math.sin(camPitch) * dist,
-    target.z + Math.cos(camYaw) * Math.cos(camPitch) * dist);
-  camera.lookAt(target);
+  const orbit = computeOrbitCamera({
+    x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: camYaw, pitch: camPitch, dist,
+    groundAt: (cx, cz) => Math.max(p.pos.y, groundHeight(cx, cz, p.pos.y + 2)),
+  });
+  camera.position.set(orbit.camX, orbit.camY, orbit.camZ);
+  camera.lookAt(orbit.lookX, orbit.lookY, orbit.lookZ);
   // 건물 안/뒤에서도 보이게: 지붕·앞벽 등 가리는 메시를 숨긴다
   updateOccluders(target);
   updateHubLod();

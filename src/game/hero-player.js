@@ -4,12 +4,12 @@
 // 동작의 기본 몸짓은 rig.js 의 AnimationMixer(공용 클립 shared_anims.gltf: idle · walk · baeboshin …)가 구동하고,
 // 아직 공용 클립이 없는 동작(공격 스윙·경공 도약·가부좌·승마·피격)은 characters.js 의 절차 포즈(proxies)를
 // mixer 포즈 위에 가중치로 블렌드한다. 클립을 하나도 못 받았으면 예전처럼 절차 포즈만으로 돈다.
-import { clamp } from "./geom.js?v=202612310100";
-import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js?v=202612310100";
-import { makeMaterials } from "./hero-materials.js?v=202612310100";
-import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612310100";
+import { clamp } from "./geom.js?v=202612310110";
+import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js?v=202612310110";
+import { makeMaterials } from "./hero-materials.js?v=202612310110";
+import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612310110";
 
-export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612310100", import.meta.url).href;
+export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612310110", import.meta.url).href;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // 걷기 클립 한 주기(1.0s = 두 걸음)가 맞는 지면 속도(m/s). 실제 이동 속도에 비례해 재생 속도를 맞춘다.

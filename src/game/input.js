@@ -1,20 +1,21 @@
 // input.js — 키보드/터치 입력
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612310100";
-import { canvas } from "./scene.js?v=202612310100";
-import { closeMap, openMap } from "./map.js?v=202612310100";
-import { $ } from "./dom.js?v=202612310100";
-import { toast } from "./ui.js?v=202612310100";
-import { toggleMute, unlockAudio } from "./audio.js?v=202612310100";
-import { cancelMenu } from "./actions.js?v=202612310100";
-import { toggleArmed } from "./armed.js?v=202612310100";
+import { S } from "./state.js?v=202612310110";
+import { canvas } from "./scene.js?v=202612310110";
+import { closeMap, openMap } from "./map.js?v=202612310110";
+import { $ } from "./dom.js?v=202612310110";
+import { toast } from "./ui.js?v=202612310110";
+import { toggleMute, unlockAudio } from "./audio.js?v=202612310110";
+import { cancelMenu } from "./actions.js?v=202612310110";
+import { toggleArmed } from "./armed.js?v=202612310110";
+import { CAM_DEFAULT_PITCH, clampCamPitch } from "./camera-orbit.js?v=202612310110";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, technique: false, interact: false, disguise: false, meditate: false };
 export const keys = {};
-export let camYaw = 0, camPitch = 0.42; // 카메라 궤도 각
+export let camYaw = 0, camPitch = CAM_DEFAULT_PITCH; // 카메라 궤도 각 (음수 = 하늘 올려다보기)
 export function setCamYaw(v) { camYaw = v; } // 하네스/디버그용 시점 방향 설정
-export function setCamPitch(v) { camPitch = Math.max(0.05, Math.min(1.25, v)); } // 하네스/디버그용 카메라 높낮이
+export function setCamPitch(v) { camPitch = clampCamPitch(v); } // 하네스/디버그용 카메라 높낮이 (CAM_PITCH_MIN..CAM_PITCH_MAX)
 
 addEventListener("keydown", (e) => {
   unlockAudio(); // 첫 입력에서 오디오 시작 (자동재생 정책)
@@ -48,7 +49,7 @@ canvas.addEventListener("pointermove", (e) => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.moved += Math.abs(dx) + Math.abs(dy);
   camYaw -= dx * 0.005;
-  camPitch = Math.max(0.05, Math.min(1.25, camPitch + dy * 0.004));
+  camPitch = clampCamPitch(camPitch + dy * 0.004); // 위로 끌면(dy<0) 하늘 올려다보기
   drag.x = e.clientX; drag.y = e.clientY;
 });
 canvas.addEventListener("pointerup", (e) => {

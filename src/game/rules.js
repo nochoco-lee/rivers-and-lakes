@@ -1,8 +1,8 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612310100";
-import { hubLayoutOf, martialArtDefs } from "./data.js?v=202612310100";
-import { computePlayerFiveAxes, lightnessJumpProfile } from "./realm.js?v=202612310100";
+import { M, S } from "./state.js?v=202612310110";
+import { hubLayoutOf, martialArtDefs } from "./data.js?v=202612310110";
+import { computePlayerFiveAxes, lightnessJumpProfile } from "./realm.js?v=202612310110";
 
 // ── 플레이어 경공 도약 프로필 (36단계 경지 → 실제 도약·이동 물리) ──────────
 // lightnessJumpProfile(경공 축 점수)의 jumpVelScale·moveSpeedScale 을 도약(actions.tryLeap)과
