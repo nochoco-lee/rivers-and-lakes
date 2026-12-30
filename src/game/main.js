@@ -690,6 +690,7 @@ export function parseTestParams(search) {
   // 약초밭 솟음·채집 검수 보조: herbDemo=1(라운드 배치) · herbRare=1 · herbPicked/herbCombo/herbElapsed/herbSpirits
   if (q.get("herbDemo") === "1") out.herbDemo = true;
   if (q.get("herbRare") === "1") out.herbRare = true;
+  if (q.get("herbHold") === "1") out.herbHold = true; // 검수용: 라운드 시간·약초 나이를 멈춰 배치 고정
   for (const k of ["herbPicked", "herbCombo", "herbElapsed", "herbSpirits"]) {
     const v = num(k); if (v !== null) out[k] = v;
   }
@@ -733,7 +734,7 @@ export function startTestEntry(params) {
     // 실연 검수 훅 (?test=1 전용)
     window.__testHerbStart = (opts) => debugHerbStart(Object.assign({
       forceRare: !!params.herbRare, picked: params.herbPicked ?? 0, combo: params.herbCombo ?? 0,
-      elapsed: params.herbElapsed ?? 0, spirits: params.herbSpirits ?? 0,
+      elapsed: params.herbElapsed ?? 0, spirits: params.herbSpirits ?? 0, hold: !!params.herbHold,
     }, opts || {}));
     const herbSnap = () => {
       const st = S.herbGame || {};
@@ -769,7 +770,7 @@ export function startTestEntry(params) {
     if (params.herbDemo) {
       const r = debugHerbStart({
         forceRare: !!params.herbRare, picked: params.herbPicked ?? 0, combo: params.herbCombo ?? 0,
-        elapsed: params.herbElapsed ?? 0, spirits: params.herbSpirits ?? 0,
+        elapsed: params.herbElapsed ?? 0, spirits: params.herbSpirits ?? 0, hold: !!params.herbHold,
       });
       console.log("[test] herb demo", JSON.stringify(r));
     }

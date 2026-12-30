@@ -651,6 +651,7 @@ export function updateHerbGame(dt) {
     return;
   }
   ensureHerbState();
+  if (S.herbGame.debugFrozen) return; // 검수용 고정(herbHold=1): 시간·약초 나이·솟음을 멈춘다
   const p = S.player;
   const dist = Math.hypot(p.pos.x - g.cx, p.pos.z - g.cz);
   if (S.herbGame.active && dist > HERB_ROUND.leaveRadius) {
@@ -746,6 +747,7 @@ export function debugHerbStart(opts = {}) {
   if (!g || !g.herbGame || g.hubId !== S.locationId) return null;
   let st = createHerbState({ seed: Number.isFinite(opts.seed) ? opts.seed : HERB_DEFAULT_SEED });
   st = startHerbRound(st, herbGardenCtx(true));
+  if (opts.hold) st.debugFrozen = true;
   if (opts.forceRare) st.forceRare = true;
   st.elapsed = Math.max(0, Number(opts.elapsed) || 0);
   st.picked = Math.max(0, Math.floor(Number(opts.picked) || 0));
