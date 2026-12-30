@@ -62,10 +62,11 @@ test("돌길 접지 상수: 지면 -0.08 → 돌판 윗면 +0.020/+0.038/+0.056 
   assert.equal(ROAD_GROUND_SINK, 0.08);
   assert.equal(ROAD_TOP_ABOVE_BASE, 0.10);
   assert.equal(TERRACE_TOP_LIFT, 0.14);
-  // 돌 띠 중심 = roadY + 0.08 + lift(0.03) → 지면 + 0.03 + layer*0.018;
+  // 돌 띠 중심 = roadY + 0.08 + lift(0.03 + layer*0.018) → 지면 + 0.03 + layer*0.018;
   // 윗면 = 지면 + 0.08 (돌판 layer0 +0.02 보다 6cm 위 경계석), 밑면 = 지면 - 0.02 (지면에 2cm 박힘)
-  assert.equal(round4(ROAD_CURB_CENTER_ABOVE_BASE - ROAD_GROUND_SINK + 0.05), 0.08);
-  assert.equal(round4(ROAD_CURB_CENTER_ABOVE_BASE - ROAD_GROUND_SINK - 0.05), -0.02);
+  const CURB_LIFT = 0.03;
+  assert.equal(round4(ROAD_CURB_CENTER_ABOVE_BASE - ROAD_GROUND_SINK + CURB_LIFT - 0.05), -0.02);
+  assert.equal(round4(ROAD_CURB_CENTER_ABOVE_BASE - ROAD_GROUND_SINK + CURB_LIFT + 0.05), 0.08);
   assert.equal(round4(ROAD_TOP_ABOVE_BASE - ROAD_GROUND_SINK), 0.02);
   assert.equal(round4(ROAD_TOP_ABOVE_BASE - ROAD_GROUND_SINK + ROAD_LAYER_LIFT), 0.038);
   assert.equal(round4(ROAD_TOP_ABOVE_BASE - ROAD_GROUND_SINK + 2 * ROAD_LAYER_LIFT), 0.056);
