@@ -9,6 +9,11 @@
 // 플랫폼(platform): 밟고 설 수 있는 윗면 {minX..maxX,top,roofRect?,step?}. step 플랫폼은
 //   경사 판정(surfaceHeightAt)에서 제외한다 — 0.24m 실내 마루를 급경사 절벽으로 오인해
 //   걸어 들어가지 못하던 버그(2026-12-29 [#867])의 수정.
+// 경사로(ramp): {minX..maxX,minZ..maxZ,axis,h0,h1,kind,step?}. step 경사로는 마루·문턱으로
+//   이어지는 낮은 걷기 경사로다 — 지면 높이(groundHeight)·스폰 높이에는 쓰이지만
+//   경사 판정(surfaceHeightAt)·지형(terrainAt)에서는 step 플랫폼처럼 제외한다
+//   (2026-12-30: 문 앞 경사로만 경사 판정에 남아 실내에서 밖으로 나갈 때 0.24m 문턱이
+//   급경사로 막히던 '건물 나가기 문턱 걸림' 버그 수정).
 
 export const STEP_UP = 0.42;          // 낮은 걷기 단차를 그냥 올라서는 최대 높이 (m)
 export const STEP_TOLERANCE = 0.12;   // 이미 올라선 상태(feetY >= top - 0.12)면 통과
@@ -87,6 +92,7 @@ export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z) {
     if ((p.top > 0.35 && p.top <= 1.2) || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
+    if (r.step) continue; // 걷기 단차 경사로(문 앞 문턱)는 경사 판정에서 뺀다 — step 플랫폼과 같은 이유
     if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
     g = Math.max(g, rampHeightAt(r, x, z));
   }
@@ -96,6 +102,7 @@ export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z) {
 export function terrainAtFrom(platforms, colliders, ramps, roughZones, x, z, feetY = 99) {
   let best = null;
   for (const r of ramps) {
+    if (r.step) continue; // 걷기 단차 경사로는 지형(경사·미끄러짐)이 아니다
     if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
     const h = rampHeightAt(r, x, z);
     if (h > feetY + GROUND_STEP_MAX) continue;

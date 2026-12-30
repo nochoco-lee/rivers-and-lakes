@@ -1,24 +1,24 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612300100";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612300100";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612300100";
-import { mountainPeak } from "./landforms.js?v=202612300100";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612300100";
-import { windMat } from "./wind.js?v=202612300100";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612300100";
-import { AssetManager, PINE_LOD, ROCK_LOD } from "./assets.js?v=202612300100";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612300100";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612300100";
-import { inferNpcJob } from "./rules.js?v=202612300100";
-import { assignSchedules } from "./schedule.js?v=202612300100";
-import { Part } from "./geom.js?v=202612300100";
-import { curvedRoof } from "./roof.js?v=202612300100";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612300100";
-import { addBuildingAO } from "./building-ao.js?v=202612300100";
-import { buildInterior } from "./hub-interiors.js?v=202612300100";
-import { doorZoneOf } from "./wall-clearance.js?v=202612300100";
-import { buildLandmarkTiers } from "./courtyard-kits.js?v=202612300100";
+import { M, S } from "./state.js?v=202612301015";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612301015";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612301015";
+import { mountainPeak } from "./landforms.js?v=202612301015";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612301015";
+import { windMat } from "./wind.js?v=202612301015";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612301015";
+import { AssetManager, PINE_LOD, ROCK_LOD } from "./assets.js?v=202612301015";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612301015";
+import { bamboo, makeNpc, tree } from "./characters.js?v=202612301015";
+import { inferNpcJob } from "./rules.js?v=202612301015";
+import { assignSchedules } from "./schedule.js?v=202612301015";
+import { Part } from "./geom.js?v=202612301015";
+import { curvedRoof } from "./roof.js?v=202612301015";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612301015";
+import { addBuildingAO } from "./building-ao.js?v=202612301015";
+import { buildInterior } from "./hub-interiors.js?v=202612301015";
+import { doorZoneOf } from "./wall-clearance.js?v=202612301015";
+import { buildLandmarkTiers } from "./courtyard-kits.js?v=202612301015";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -380,6 +380,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   // 계단 시각 메시 윗면(0.16 / 0.24m)과 높이가 같고, 90도 단위로 회전한 전각도 문 방향을 따라간다.
   // 이게 없으면 큰 전각의 넓은 실내 마루(면적>=300)가 경사 판정에서 0.24m 절벽으로 막혀
   // 점프해야만 문에 들어갈 수 있었다.
+  // 두 경사로 모두 step: true(걷기 단차 경사로)로 등록한다 — 실내 마루(step 플랫폼)는 경사
+  // 판정에서 빠지는데 경사로만 남으면, 문 안(표면 0m)에서 밖으로 나갈 때 경사로 윗면
+  // 0.16~0.24m가 한 틱에 솟아 급경사(1.17>0.70)로 막혀 점프해야 나갈 수 있었다 (2026-12-30).
+  // 발끝 높이(groundHeight)에는 그대로 반영되어 0 → 0.16 → 0.24m를 부드럽게 오르내린다.
   {
     const rampW = doorW + 1.1;
     const addDoorRamp = (distA, distB, hA, hB) => {
@@ -387,10 +391,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
       const bx = x + sin * distB, bz = z + cos * distB;
       if (Math.abs(sin) === 1) { // 문이 ±x 방향
         addRamp(Math.min(ax, bx), Math.max(ax, bx), z - rampW / 2, z + rampW / 2, "x",
-          ax < bx ? hA : hB, ax < bx ? hB : hA, "path");
+          ax < bx ? hA : hB, ax < bx ? hB : hA, "path", { step: true });
       } else { // 문이 ±z 방향
         addRamp(x - rampW / 2, x + rampW / 2, Math.min(az, bz), Math.max(az, bz), "z",
-          az < bz ? hA : hB, az < bz ? hB : hA, "path");
+          az < bz ? hA : hB, az < bz ? hB : hA, "path", { step: true });
       }
     };
     // 바깥 계단 경사로는 테라스 윗면(전각 baseY와 최대 0.07m 차이) 아래에서 시작해

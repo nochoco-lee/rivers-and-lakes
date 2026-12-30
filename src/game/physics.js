@@ -2,7 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 순수 수식은 collision-core.js 에 있고
 // (노드 테스트 tests/navigation-clearance.test.ts 가 직접 검증), 여기서는 배열·공간
 // 인덱스를 붙여 내보낸다. 규칙 수치는 src/core/ 미러를 유지한다.
-import { S } from "./state.js?v=202612300100";
+import { S } from "./state.js?v=202612301015";
 import {
   STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX,
   PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE, ROUGH_SPEED_FACTOR, SLIDE_SPEED,
@@ -12,7 +12,7 @@ import {
   slopeSpeedFactor, adjustMoveForSlopeWith, slideVelocityAtWith, fallOutcome,
   isUnderRamp as coreIsUnderRamp, spawnSurfaceHeightFrom,
   resolveCollidersFrom, replaceWorldFromChunks,
-} from "./collision-core.js?v=202612300100";
+} from "./collision-core.js?v=202612301015";
 
 export { STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX, PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE,
   ROUGH_SPEED_FACTOR, SLIDE_SPEED, slopeSpeedFactor, fallOutcome };
@@ -105,8 +105,10 @@ export function addRotatedPlatform(cx, cz, halfW, halfL, heading, top) {
 export function platformContains(p, x, z) { return corePlatformContains(p, x, z); }
 // kind: "path"(산길) | "rough"(거친 비탈) | "slope"(완충 비탈) | "bridge" 등.
 // 거친 비탈은 오를 수 있어도 바위·수풀로 느리고, 산길은 완만하고 빠르다.
-export function addRamp(minX, maxX, minZ, maxZ, axis, h0, h1, kind = "path") {
-  ramps.push({ minX, maxX, minZ, maxZ, axis, h0, h1, kind });
+// opts.step: 마루·문턱으로 이어지는 낮은 걷기 경사로(문 앞 2단 등). 지면 높이(groundHeight)와
+// 발끝 승강에는 쓰이고 경사 판정(surfaceHeightAt)·지형(terrainAt)에서는 제외한다.
+export function addRamp(minX, maxX, minZ, maxZ, axis, h0, h1, kind = "path", opts = {}) {
+  ramps.push({ minX, maxX, minZ, maxZ, axis, h0, h1, kind, step: !!opts.step });
   bumpTerrain();
 }
 export function addRoughZone(minX, maxX, minZ, maxZ) {

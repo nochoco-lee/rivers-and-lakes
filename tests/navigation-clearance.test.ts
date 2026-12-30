@@ -108,8 +108,8 @@ function buildWorld(layout: any) {
   const addP = (x: number, z: number, w: number, d: number, top: number, opts: any = {}) =>
     platforms.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top,
       roofRect: opts.roofRect || null, step: !!opts.step });
-  const addR = (minX: number, maxX: number, minZ: number, maxZ: number, axis: string, h0: number, h1: number, kind = "path") =>
-    ramps.push({ minX, maxX, minZ, maxZ, axis, h0, h1, kind });
+  const addR = (minX: number, maxX: number, minZ: number, maxZ: number, axis: string, h0: number, h1: number, kind = "path", opts: any = {}) =>
+    ramps.push({ minX, maxX, minZ, maxZ, axis, h0, h1, kind, step: !!opts.step });
   const addRoofPlatforms = (x: number, z: number, w: number, d: number, baseY: number, h: number,
     rot90: boolean, roofRect: any) => {
     const strips = [[-0.42, 0.34], [-0.21, 0.72], [0, 1.02], [0.21, 0.72], [0.42, 0.34]];
@@ -158,15 +158,18 @@ function buildWorld(layout: any) {
       // 실내 마루(걷기 단차) + 문 앞 2단 걷기 경사로
       addP(e.x, e.z, swap ? d - 0.1 : w - 0.1, swap ? w - 0.1 : d - 0.1, baseY + 0.24, { step: true });
       const rampW = doorW + 1.1;
+      // 두 문 앞 경사로 모두 걷기 단차 경사로(step) — 실내 마루(step 플랫폼)와 같은 경사 판정 제외.
+      // 바깥으로 나갈 때 경사로만 경사 판정에 남으면 0.24m 문턱이 급경사로 막혀 점프해야 나갔다.
+      const doorRampOpts = { step: true };
       const addDoorRamp = (distA: number, distB: number, hA: number, hB: number) => {
         const ax = e.x + s * distA, az = e.z + c * distA;
         const bx = e.x + s * distB, bz = e.z + c * distB;
         if (Math.abs(s) === 1) {
           addR(Math.min(ax, bx), Math.max(ax, bx), e.z - rampW / 2, e.z + rampW / 2, "x",
-            ax < bx ? hA : hB, ax < bx ? hB : hA, "path");
+            ax < bx ? hA : hB, ax < bx ? hB : hA, "path", doorRampOpts);
         } else {
           addR(e.x - rampW / 2, e.x + rampW / 2, Math.min(az, bz), Math.max(az, bz), "z",
-            az < bz ? hA : hB, az < bz ? hB : hA, "path");
+            az < bz ? hA : hB, az < bz ? hB : hA, "path", doorRampOpts);
         }
       };
       addDoorRamp(d / 2 + 1.4, d / 2 + 0.68, baseY - 0.12, baseY + 0.16);
@@ -249,36 +252,61 @@ function buildWorld(layout: any) {
   return { colliders, platforms, ramps, waterZones };
 }
 
-const DT = 1 / 30, SPEED = 5.5;
+const DT = 1 / 30, SPEED = 5.5, GRAVITY = 18;
 
-function simulateWalkIn(world: any, hall: any) {
+// sim.js 의 플레이어 한 틱 이동을 순서 그대로 재현한다:
+// adjustMoveForSlope(걷기, 경공 아님) → resolveCollidersSwept(skipWater) → 중력/지면(groundHeight, 낙하 착지).
+// depth > 0 이면 문 바깥(로컬 +z), < 0 이면 문 안쪽. 점프는 없다.
+function simulateDoorWalk(world: any, hall: any, opts: any = {}) {
   const { colliders, platforms, ramps, waterZones } = world;
+  const dir = opts.dir ?? -1;                       // -1: 밖 → 안, +1: 안 → 밖
+  const lateral = opts.lateral ?? 0;                // 문 중심선에서 옆으로 띄운 거리 (m)
+  const stepDist = opts.stepDist ?? SPEED * DT;     // 한 틱 이동 거리 (m)
+  const startDepth = opts.startDepth ?? (dir < 0 ? 4.0 : -2.0);
+  const goalDepth = opts.goalDepth ?? (dir < 0 ? -1.2 : 2.6);
+  const dt = stepDist / SPEED;                      // 같은 걷기 속도 기준 틱 시간
   const rot = hall.rotationY || 0;
   const c = Math.round(Math.cos(rot)), s = Math.round(Math.sin(rot));
   const doorX = hall.x + s * (hall.d / 2), doorZ = hall.z + c * (hall.d / 2);
-  const outX = s, outZ = c; // 문 바깥 방향 (로컬 +z)
-  const startX = doorX + outX * 4.0, startZ = doorZ + outZ * 4.0;
+  const outX = s, outZ = c, sideX = c, sideZ = -s;  // 문 바깥 방향(로컬 +z), 옆 방향(로컬 +x)
+  const startX = doorX + outX * startDepth + sideX * lateral;
+  const startZ = doorZ + outZ * startDepth + sideZ * lateral;
   const startY = spawnSurfaceHeightFrom(platforms, colliders, ramps, startX, startZ);
   const pos: any = { x: startX, y: startY, z: startZ };
   const surfaceAt = (x: number, z: number) => surfaceHeightAtFrom(platforms, colliders, ramps, x, z);
   const terrainFn = (x: number, z: number, feetY: number) => terrainAtFrom(platforms, colliders, ramps, [], x, z, feetY);
-  let ticks = 0;
-  for (; ticks < 240; ticks++) {
-    const dx = -outX * SPEED * DT, dz = -outZ * SPEED * DT;
+  let blockedTicks = 0, maxGrade = 0, maxYStep = 0, vy = 0, ticks = 0;
+  for (; ticks < 400; ticks++) {
+    const dx = dir * outX * stepDist, dz = dir * outZ * stepDist;
     const adj = adjustMoveForSlopeWith(surfaceAt, terrainFn, pos, dx, dz, false);
+    if (adj.blocked) blockedTicks++;
+    maxGrade = Math.max(maxGrade, adj.grade);
     const fromX = pos.x, fromZ = pos.z;
     pos.x += adj.dx; pos.z += adj.dz;
-    // sim.js 와 같은 규칙: 물 구역 안(또는 경공 대시 중)이면 물 충돌을 건너뛴다
-    // (카날이 깔린 도시 가장자리 전각의 문 앞 물길도 실제 게임처럼 걸어 들어갈 수 있게)
+    // sim.js 와 같은 규칙: 물 구역 안이면 물 충돌을 건너뛴다
+    // (카날이 깔린 도시 가장자리 전각의 문 앞 물길도 실제 게임처럼 걸어 다닐 수 있게)
     resolveCollidersSweptFrom(colliders, ramps, pos, 0.42, pos.y, fromX, fromZ,
       { skipWater: !!waterAtFrom(waterZones, pos.x, pos.z) });
-    const ground = groundHeightFrom(platforms, ramps, pos.x, pos.z, pos.y);
-    if (pos.y <= ground + 1e-9) pos.y = ground;
-    const depth = -((pos.x - doorX) * outX + (pos.z - doorZ) * outZ); // >0 이면 문 안쪽
-    if (depth >= 1.2) break;
+    const prevY = pos.y;
+    const ground = groundHeightFrom(platforms, ramps, pos.x, pos.z, prevY);
+    if (pos.y > ground || vy > 0) {
+      vy -= GRAVITY * dt; pos.y += vy * dt;
+      const g2 = groundHeightFrom(platforms, ramps, pos.x, pos.z, prevY);
+      if (vy <= 0 && prevY >= g2 - 0.55 && pos.y <= g2) { pos.y = g2; vy = 0; }
+      else if (pos.y < 0) { pos.y = 0; vy = 0; }
+    } else { pos.y = ground; vy = 0; }
+    maxYStep = Math.max(maxYStep, Math.abs(pos.y - prevY));
+    const depth = (pos.x - doorX) * outX + (pos.z - doorZ) * outZ;
+    if (dir < 0 ? depth <= goalDepth : depth >= goalDepth) break;
   }
-  const depth = -((pos.x - doorX) * outX + (pos.z - doorZ) * outZ);
-  return { ok: depth >= 1.2, depth, ticks, startY, baseY: hall.baseY || 0, adjBlocked: false };
+  const depth = (pos.x - doorX) * outX + (pos.z - doorZ) * outZ;
+  return { ok: dir < 0 ? depth <= goalDepth : depth >= goalDepth, depth, ticks, blockedTicks,
+    maxGrade, maxYStep, startY, y: pos.y, baseY: hall.baseY || 0 };
+}
+
+function simulateWalkIn(world: any, hall: any) {
+  const r = simulateDoorWalk(world, hall, { dir: -1 });
+  return { ok: r.ok, depth: -r.depth, ticks: r.ticks, startY: r.startY, baseY: r.baseY, adjBlocked: r.blockedTicks > 0 };
 }
 
 test("문 앞 걷기: 4m 밖에서 점프 없이 걸어 들어가면 모든 열린 건물 문 안(1.2m)에 닿는다", () => {
@@ -300,6 +328,74 @@ test("문 앞 걷기: 4m 밖에서 점프 없이 걸어 들어가면 모든 열�
     `회전 분포 0:${rot0} 90:${rot90} 180:${rot180} 270:${rot270}`);
   assert.deepEqual(fails.slice(0, 20), [], `문 앞 진입 실패 ${fails.length}건`);
   assert.equal(fails.length, 0, `문 앞 진입 실패 총 ${fails.length}건`);
+});
+
+// ---------- 2b. 문 앞 걷기 시뮬레이션 (점프 없이 나가기 + 옆/속도 변화) ----------
+test("문 앞 걷기(나가기): 문 안 2m에서 4m 밖까지 점프 없이 걸어 나가면 모든 열린 건물의 문턱을 넘는다", () => {
+  let tested = 0;
+  const fails: string[] = [];
+  let blockedHalls = 0;
+  for (const layout of layouts) {
+    const world = buildWorld(layout);
+    for (const h of layout.elements || []) {
+      if (!isOpenHall(h)) continue;
+      const r = simulateDoorWalk(world, h, { dir: 1 });
+      tested++;
+      if (r.blockedTicks > 0) blockedHalls++;
+      const deg = ((Math.round(((h.rotationY || 0) * 180) / Math.PI) % 360) + 360) % 360;
+      if (!r.ok || r.blockedTicks > 0 || r.maxYStep > STEP_UP + 1e-6)
+        fails.push(`${layout.id}/${h.sign} rot${deg}: depth=${r.depth.toFixed(2)} blocked=${r.blockedTicks} maxGrade=${r.maxGrade.toFixed(2)} maxYStep=${r.maxYStep.toFixed(2)} y=${r.y.toFixed(2)}`);
+    }
+  }
+  assert.ok(tested >= 900, `열린 건물 ${tested}채`);
+  assert.equal(blockedHalls, 0, `문턱(경사)에 막힌 채 ${blockedHalls}채`);
+  assert.deepEqual(fails.slice(0, 20), [], `문 앞 진출 실패 ${fails.length}건`);
+  assert.equal(fails.length, 0, `문 앞 진출 실패 총 ${fails.length}건`);
+});
+
+test("문 앞 걷기: 문 중심선에서 좌우로 0.3m 벗어나도 들어가고 나가기 모두 막히지 않는다", () => {
+  let tested = 0;
+  const fails: string[] = [];
+  for (const layout of layouts) {
+    const world = buildWorld(layout);
+    for (const h of layout.elements || []) {
+      if (!isOpenHall(h)) continue;
+      for (const lateral of [-0.3, 0.3]) for (const dir of [-1, 1]) {
+        const r = simulateDoorWalk(world, h, { dir, lateral });
+        tested++;
+        if (!r.ok || r.blockedTicks > 0 || r.maxYStep > STEP_UP + 1e-6)
+          fails.push(`${layout.id}/${h.sign} dir=${dir} lat=${lateral}: depth=${r.depth.toFixed(2)} blocked=${r.blockedTicks} maxGrade=${r.maxGrade.toFixed(2)}`);
+      }
+    }
+  }
+  assert.ok(tested >= 1800, `시뮬레이션 ${tested}회`);
+  assert.deepEqual(fails.slice(0, 20), [], `문 앞 진출입 실패 ${fails.length}건`);
+  assert.equal(fails.length, 0, `문 앞 진출입 실패 총 ${fails.length}건`);
+});
+
+test("문 앞 걷기: 한 틱 이동 거리(0.15·0.2·0.3·경공 대시 0.53m)가 달라도 문턱이 막히지 않는다", () => {
+  // 거점마다 회전이 다른 열린 건물을 최대 4채씩 골라 대표 표본으로 검사한다 (전수는 위 두 테스트).
+  let tested = 0;
+  const fails: string[] = [];
+  for (const layout of layouts) {
+    const world = buildWorld(layout);
+    const byRot = new Map<number, any>();
+    for (const h of layout.elements || []) {
+      if (!isOpenHall(h)) continue;
+      const deg = ((Math.round(((h.rotationY || 0) * 180) / Math.PI) % 360) + 360) % 360;
+      if (!byRot.has(deg)) byRot.set(deg, h);
+    }
+    const sample = [...byRot.values()];
+    for (const h of sample) for (const stepDist of [0.15, 0.2, 0.3, 16 * DT]) for (const dir of [-1, 1]) {
+      const r = simulateDoorWalk(world, h, { dir, stepDist });
+      tested++;
+      if (!r.ok || r.blockedTicks > 0 || r.maxYStep > STEP_UP * 1.5)
+        fails.push(`${layout.id}/${h.sign} dir=${dir} step=${stepDist.toFixed(2)}: depth=${r.depth.toFixed(2)} blocked=${r.blockedTicks} maxGrade=${r.maxGrade.toFixed(2)} maxYStep=${r.maxYStep.toFixed(2)}`);
+    }
+  }
+  assert.ok(tested >= 200, `시뮬레이션 ${tested}회`);
+  assert.deepEqual(fails.slice(0, 20), [], `문턱 통과 실패 ${fails.length}건`);
+  assert.equal(fails.length, 0, `문턱 통과 실패 총 ${fails.length}건`);
 });
 
 test("문 앞 단차: 실내 마루(0.24m)는 걷기 단차(step)이고 낮은 단차 충돌은 STEP_UP 안에서 통과한다", () => {
@@ -329,6 +425,123 @@ test("문 앞 단차: 실내 마루(0.24m)는 걷기 단차(step)이고 낮은 �
   const p3 = { x: 0, y: 0, z: 0 };
   resolveCollidersSweptFrom(water, [], p3, 0.42, 0, 0, 0);
   assert.ok(p3.x < -5.3, `물 충돌은 step이 아니고 그대로 막는다 (x=${p3.x.toFixed(2)})`);
+});
+
+// ---------- 2c. 합성 openBuilding 문 시뮬레이션 (4회전 × 지상/테라스 위 baseY × 크기) ----------
+// 2026-12-30 사용자 제보: "건물에서 밖으로 나갈때 문에 턱이 있는지 자꾸 걸려서 점프해서 나가야하네"
+// 원인: 안쪽은 실내 마루(step)라 표면 0m인데 문 앞 경사로 2단은 경사 판정에 남아 표면 0.16~0.24m —
+// 나갈 때 한 틱에 0.24m가 솟아 급경사(grade 1.17~1.33 > 0.70)로 막혔다.
+function syntheticHallWorld(rotY: number, baseY: number, d: number) {
+  const world: any = { colliders: [], platforms: [], ramps: [], waterZones: [] };
+  if (baseY > 0) { // 테라스(산악 문파·산채처럼 baseY 높이의 넓은 플랫폼) 위의 전각
+    world.platforms.push({ minX: -30, maxX: 30, minZ: -30, maxZ: 30, top: baseY, roofRect: null, step: false });
+    world.colliders.push({ minX: -30, maxX: 30, minZ: -30, maxZ: 30, top: baseY, water: false, step: false });
+  }
+  const hall: any = { kind: "hall", x: 0, z: 0, w: 10, d, h: 4, baseY, rotationY: rotY, sign: "시험 전각" };
+  const w2 = buildWorld({ elements: [hall] });
+  world.colliders.push(...w2.colliders); world.platforms.push(...w2.platforms);
+  world.ramps.push(...w2.ramps); world.waterZones.push(...w2.waterZones);
+  return { world, hall };
+}
+
+test("문 앞 걷기(합성): 4방향 회전 × 지상/6m 테라스 위 × d=8·12 전각을 점프 없이 들어가고 나간다", () => {
+  const fails: string[] = [];
+  let tested = 0;
+  for (const rotY of [0, Math.PI / 2, Math.PI, -Math.PI / 2])
+    for (const baseY of [0, 6])
+      for (const d of [8, 12]) {
+        const { world, hall } = syntheticHallWorld(rotY, baseY, d);
+        for (const dir of [-1, 1]) {
+          const r = simulateDoorWalk(world, hall, { dir });
+          tested++;
+          const deg = Math.round(rotY * 180 / Math.PI);
+          if (!r.ok || r.blockedTicks > 0 || r.maxGrade > 0.7 || r.maxYStep > STEP_UP + 1e-6)
+            fails.push(`rot${deg} baseY=${baseY} d=${d} dir=${dir}: ok=${r.ok} depth=${r.depth.toFixed(2)} blocked=${r.blockedTicks} maxGrade=${r.maxGrade.toFixed(2)} maxYStep=${r.maxYStep.toFixed(2)}`);
+          // 문 안(1.2m)에 들었을 때 발끝은 마루 높이(baseY+0.24), 밖(2.6m)에서는 지면·테라스 높이(baseY)
+          if (dir < 0 && Math.abs(r.y - (baseY + 0.24)) > 1e-6)
+            fails.push(`rot${deg} baseY=${baseY} d=${d} 문 안 발끝 높이 불일치 y=${r.y.toFixed(3)} (기대 ${(baseY + 0.24).toFixed(2)})`);
+          if (dir > 0 && Math.abs(r.y - baseY) > 1e-6)
+            fails.push(`rot${deg} baseY=${baseY} d=${d} 문 밖 발끝 높이 불일치 y=${r.y.toFixed(3)} (기대 ${baseY.toFixed(2)})`);
+        }
+      }
+  assert.equal(tested, 32);
+  assert.deepEqual(fails, [], `합성 전각 문턱 실패 ${fails.length}건`);
+  assert.equal(fails.length, 0, `합성 전각 문턱 실패 총 ${fails.length}건`);
+});
+
+test("문 앞 문턱 경사로(step): 경사 판정·지형에서는 빠지고 지면·스폰 높이에는 남는다", () => {
+  const { world } = syntheticHallWorld(0, 0, 8);
+  const { colliders, platforms, ramps } = world;
+  assert.equal(ramps.length, 2, "문 앞 경사로 2단");
+  assert.ok(ramps.every((r: any) => r.step === true), "두 경사로 모두 step");
+  // 경사 판정 표면 높이는 문 앞 어디서든 0 — 실내 마루 0.24m·경사로가 표면으로 솟지 않는다
+  for (const depth of [-2, -1, -0.5, 0, 0.3, 0.68, 1.0, 1.4, 2.0])
+    assert.equal(surfaceHeightAtFrom(platforms, colliders, ramps, 0, 4 + depth), 0, `표면 높이 depth=${depth}`);
+  // 지면(발끝) 높이는 0 → 0.16 → 0.24m 로 이어진다
+  const g = (depth: number, feetY: number) => groundHeightFrom(platforms, ramps, 0, 4 + depth, feetY);
+  assert.ok(Math.abs(g(-1, 0.24) - 0.24) < 1e-9, `실내 마루 0.24m (${g(-1, 0.24)})`);
+  assert.ok(Math.abs(g(0.68, 0.16) - 0.16) < 1e-9, `경사로 이음매 0.16m (${g(0.68, 0.16)})`);
+  assert.ok(Math.abs(g(1.4, 0) - 0) < 1e-9, `경사로 바깥 끝 0m (${g(1.4, 0)})`);
+  let prev = Infinity;
+  for (let depth = -2; depth <= 2.001; depth += 0.05) {
+    const h = g(depth, 0.24);
+    assert.ok(h <= prev + 1e-9, `발끝 지면 높이가 밖으로 갈수록 낮아진다 depth=${depth.toFixed(2)} ${h} > ${prev}`);
+    prev = h;
+  }
+  // 지형(경사도·미끄러짐)으로는 보지 않는다: 문 앞 경사·거친 노면 없음
+  const t = terrainAtFrom(platforms, colliders, ramps, [], 0, 4.3, 0.24);
+  assert.equal(t.grade, 0, "문 앞 지형 경사 0");
+  assert.equal(t.rough, false, "문 앞 거친 노면 아님");
+  // 스폰 높이는 경사로·마루를 그대로 반영한다
+  assert.ok(Math.abs(spawnSurfaceHeightFrom(platforms, colliders, ramps, 0, 4.0) - 0.24) < 0.03,
+    `문턱 스폰 높이 (${spawnSurfaceHeightFrom(platforms, colliders, ramps, 0, 4.0)})`);
+});
+
+test("급경사 보호: 폭 3m에 3m 솟는 진짜 비탈(경사도 1.0)은 여전히 막고 미끄러뜨린다", () => {
+  const platforms: any[] = [], colliders: any[] = [];
+  const ramps = [{ minX: -3, maxX: 3, minZ: -10, maxZ: -7, axis: "z", h0: 3, h1: 0, kind: "rough", step: false }];
+  const pos = { x: 0, y: 0, z: -6 };
+  const surf = (x: number, z: number) => surfaceHeightAtFrom(platforms, colliders, ramps, x, z);
+  const terr = (x: number, z: number, fy: number) => terrainAtFrom(platforms, colliders, ramps, [], x, z, fy);
+  let blocked = 0;
+  for (let i = 0; i < 20; i++) {
+    const adj = adjustMoveForSlopeWith(surf, terr, pos, 0, -SPEED * DT, false);
+    if (adj.blocked) blocked++;
+    pos.x += adj.dx; pos.z += adj.dz;
+  }
+  assert.ok(blocked > 0, "경사도 1.0 비탈은 막혀야 한다");
+  assert.ok(pos.z > -7.35 && surf(pos.x, pos.z) < 0.35,
+    `비탈 발치에서 멈춘다 (z=${pos.z.toFixed(2)}, 표면 ${surf(pos.x, pos.z).toFixed(2)}m)`);
+  // 절벽처럼 표면이 한 틱에 솟아도(테라스: 플랫폼+측면 충돌체, 경사로 없음) 막힌다
+  const plat = [{ minX: -3, maxX: 3, minZ: -20, maxZ: -7, top: 2.0, roofRect: null, step: false }];
+  const pcol = [{ minX: -3, maxX: 3, minZ: -20, maxZ: -7, top: 2.0, water: false, step: false }];
+  const p2 = { x: 0, y: 0, z: -6 };
+  for (let i = 0; i < 20; i++) {
+    const adj = adjustMoveForSlopeWith((x, z) => surfaceHeightAtFrom(plat, pcol, [], x, z),
+      (x, z, fy) => terrainAtFrom(plat, pcol, [], [], x, z, fy), p2, 0, -SPEED * DT, false);
+    p2.x += adj.dx; p2.z += adj.dz;
+  }
+  assert.ok(p2.z > -7.01 && surfaceHeightAtFrom(plat, pcol, [], p2.x, p2.z) === 0,
+    `2m 절벽 앞에서 멈춘다 (z=${p2.z.toFixed(2)})`);
+});
+
+test("문턱 경사로 배선: openBuilding 문 앞 두 경사로만 step으로 등록되고 산길·비탈 경사로는 그대로다", () => {
+  const hubTpl = readFileSync(new URL("../src/game/hub-templates.js", import.meta.url), "utf8");
+  const core = readFileSync(new URL("../src/game/collision-core.js", import.meta.url), "utf8");
+  const phys = readFileSync(new URL("../src/game/physics.js", import.meta.url), "utf8");
+  const doorBlock = hubTpl.slice(hubTpl.indexOf("const addDoorRamp"), hubTpl.indexOf("addDoorRamp(d / 2 + 1.4"));
+  assert.equal((doorBlock.match(/addRamp\(/g) || []).length, 2, "문 앞 경사로 2단 호출");
+  assert.equal((doorBlock.match(/\{ step: true \}/g) || []).length, 2, "문 앞 두 경사로 모두 { step: true }");
+  assert.ok(!/addRamp\([^;]*"rough"[^;]*step/.test(hubTpl), "거친 비탈 경사로는 step이 아니다");
+  assert.match(phys, /step: !!opts\.step/);
+  assert.equal((core.match(/if \(r\.step\) continue;/g) || []).length, 2,
+    "collision-core 의 surfaceHeightAtFrom·terrainAtFrom 둘 다 step 경사로를 건너뛴다");
+  // 레이아웃을 그대로 재현했을 때 step 경사로는 열린 건물당 문 앞 2단뿐 (산길·비탈·다리 경사로는 그대로)
+  for (const layout of layouts) {
+    const world = buildWorld(layout);
+    const nDoor = (layout.elements || []).filter(isOpenHall).length * 2;
+    assert.equal(world.ramps.filter((r: any) => r.step).length, nDoor, `${layout.id}: step 경사로는 문 앞 ${nDoor}개뿐`);
+  }
 });
 
 // ---------- 3. 야외 산봉우리 충돌 ----------

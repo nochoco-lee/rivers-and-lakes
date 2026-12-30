@@ -1,12 +1,12 @@
 // hero-player.js — 주인공 히어로 모델 런타임.
 // 몸은 tools/models/hero-player.mjs 가 만든 Mixamo 24본 스킨 모델(hero_player_skinned.gltf),
 // 무기는 손·칼집에 붙였다 떼는 강체 소품. characters.js 의 걷기·공격·탑승·가부좌 동작을 24본에 옮겨 입힌다.
-import { clamp } from "./geom.js?v=202612300100";
-import { loadSkinnedModel } from "./rig.js?v=202612300100";
-import { makeMaterials } from "./hero-materials.js?v=202612300100";
-import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612300100";
+import { clamp } from "./geom.js?v=202612301015";
+import { loadSkinnedModel } from "./rig.js?v=202612301015";
+import { makeMaterials } from "./hero-materials.js?v=202612301015";
+import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612301015";
 
-export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612300100", import.meta.url).href;
+export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612301015", import.meta.url).href;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------- 흔들리는 장식: 보조 본 [이름, 부모(24본 이름 또는 보조 본), 바인드 위치] ----------
