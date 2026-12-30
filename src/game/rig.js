@@ -1,14 +1,15 @@
-// rig.js — 공용 Mixamo 24본 스켈레톤 파일럿 런타임 (GLTFLoader + THREE.AnimationMixer 래퍼)
+// rig.js — 공용 Mixamo 24본 스켈레톤 런타임 (GLTFLoader + THREE.AnimationMixer 래퍼)
 //
 //   · shared_anims.gltf 의 공용 클립(idle · walk · bow · raise_arms · baeboshin)을 한 번만 읽고 캐시한다.
-//   · 스키닝 모델(hero_abbot_skinned.gltf / character_skinned.gltf)을 읽어 SkinnedMesh+Skeleton 으로 조립하고
-//     같은 클립을 THREE.AnimationMixer 로 구동한다.
+//   · 스키닝 모델(hero_player_skinned / hero_abbot_skinned / character_skinned)을 읽어 SkinnedMesh+Skeleton 으로
+//     조립하고 같은 클립을 THREE.AnimationMixer 로 구동한다.
 //   · 두 리그는 rest 회전이 모두 identity 인 공용 뼈대라, 클립의 쿼터니언 트랙이 체형과 무관하게 그대로 통한다.
 //     Hips 위치 트랙만 모델 rest 높이에 맞게 리베이스한다(클립은 표준 Hips 높이 기준으로 저장).
+//   · 클립 팩 레지스트리(registerClipPack / loadClipPack / getClip)로 무공 클립을 팩 단위로 지연 로드하고,
+//     리그는 클립이 실제로 필요할 때만 mixer.clipAction(clip) 을 만든다(ensureAction / ensureClip).
 //
-// 이 파일은 파일럿(rig/shared-skeleton) 전용이며 기존 게임 런타임(src/game/characters.js 등)은 건드리지 않는다.
 // Three.js 는 게임과 같이 전역 THREE(vendor/three.min.js, r149)를 사용한다.
-import { heroAbbotMaterials } from "./hero-abbot.js";
+import { heroAbbotMaterials, createHeroAbbot } from "./hero-abbot.js";
 export { heroAbbotMaterials };
 
 const PREFIX = "mixamorig:";
@@ -95,6 +96,67 @@ export function loadSharedClips(url) {
   promise.catch(() => _clipCache.delete(url));
   return promise;
 }
+
+// ============================================================
+//  클립 팩 레지스트리 — 팩 단위 지연 로드 + 전역 공유 클립
+// ============================================================
+// 무공이 수십~수백 개로 늘어나면 shared_anims.gltf 한 파일이 커진다. 그때는 문파·무기별 팩
+// (같은 형식의 .gltf, 8~20클립)을 나눠 두고,
+//   registerClipPack('anims_sword', url)  → 이름·경로만 선언 (아직 안 받음)
+//   await loadClipPack('anims_sword')     → 처음 필요할 때 1회만 받아 전역 레지스트리에 병합
+//   getClip('...')                        → 이미 받아 둔 공유 AnimationClip (전 리그 1벌) 또는 null
+// 리그(createRig)는 클립이 실제로 필요할 때만 ensureAction / ensureClip 으로 mixer.clipAction(clip) 을 만든다.
+// → 클립이 100개여도 노는 클립은 메모리 1벌뿐이고 CPU 도 쓰지 않는다.
+const _clipPacks = new Map();    // packName -> { name, url, promise, bundle }
+const _clipRegistry = new Map(); // clipName -> 공유 AnimationClip (정규 = 리그별 리베이스 전 원본)
+const _clipPackOf = new Map();   // clipName -> packName
+export const CORE_CLIP_PACK = "core";
+
+function registerClips(clips, packName) {
+  for (const [name, clip] of Object.entries(clips || {})) {
+    if (!_clipRegistry.has(name)) _clipRegistry.set(name, clip);
+    if (packName && !_clipPackOf.has(name)) _clipPackOf.set(name, packName);
+  }
+}
+
+/** 팩 이름과 URL 을 선언한다(아직 내려받지 않음). 같은 이름을 다시 등록하면 교체한다. */
+export function registerClipPack(packName, url) {
+  if (!packName || !url) throw new Error("rig.js: registerClipPack(name, url) 이 필요합니다");
+  const entry = { name: packName, url: String(url), promise: null, bundle: null };
+  _clipPacks.set(packName, entry);
+  return entry;
+}
+export function hasClipPack(packName) { return _clipPacks.has(packName); }
+export function getClipPackUrl(packName) { const e = _clipPacks.get(packName); return e ? e.url : null; }
+/** 클립이 어느 팩에서 왔는지 (아직 모르면 null) */
+export function getClipPackName(clipName) { return _clipPackOf.get(clipName) || null; }
+/** 이미 로드된 공유 AnimationClip. 아직 없으면 null (예외 없음) */
+export function getClip(clipName) { return _clipRegistry.get(clipName) || null; }
+
+/**
+ * 팩을 1회만 내려받아 파싱하고 전역 클립 레지스트리에 병합한다.
+ * 동시 호출은 같은 in-flight promise 를 공유한다. 모르는 팩 이름이면 null 로 resolve.
+ * 네트워크·파싱 실패는 거부(reject)하되 캐시를 비워 다음 호출에서 재시도할 수 있다.
+ */
+export function loadClipPack(packName = CORE_CLIP_PACK) {
+  const entry = _clipPacks.get(packName);
+  if (!entry) return Promise.resolve(null);
+  if (entry.bundle) return Promise.resolve(entry.bundle);
+  if (entry.promise) return entry.promise;
+  entry.promise = loadSharedClips(entry.url).then((bundle) => {
+    entry.bundle = bundle;
+    registerClips(bundle.clips, packName);
+    return bundle;
+  }).catch((err) => {
+    entry.promise = null;
+    throw err;
+  });
+  return entry.promise;
+}
+
+// 기본 팩: 지금은 shared_anims.gltf 한 파일이 곧 'core' 팩이다.
+// (나중에 팩을 나눌 때는 이 한 줄만 바꾸면 된다 — 클립 이름과 API 는 그대로)
+registerClipPack(CORE_CLIP_PACK, new URL("../../assets/models/shared_anims.gltf?v=202612301130", import.meta.url).href);
 
 // ============================================================
 //  스키닝 모델 로더
@@ -195,15 +257,34 @@ export async function loadSkinnedModel(url, opts = {}) {
 }
 
 // ============================================================
-//  리그 인스턴스: 공용 클립 부착 + AnimationMixer
+//  리그 인스턴스: 공용 클립 부착 + AnimationMixer (지연 clipAction)
 // ============================================================
-/** 모델별로 Hips 위치 트랙을 (모델 rest Hips − canonicalHips) 만큼 리베이스한 클립을 만든다 */
-function rebaseClips(clipsBundle, hipsRestPos) {
-  const canon = clipsBundle.canonicalHips;
-  const dx = hipsRestPos[0] - canon[0], dy = hipsRestPos[1] - canon[1], dz = hipsRestPos[2] - canon[2];
+/**
+ * @param {object} model loadSkinnedModel 결과 (addSway 보조 본이 붙어 있어도 된다)
+ * @param {object|null} clipsBundle loadSharedClips / loadClipPack 결과. null 이면 클립은 나중에 ensureClip 으로 붙인다.
+ * @param {{ bindTo?: THREE.Object3D, poseOffsets?: object, packName?: string }} opts
+ */
+export function createRig(model, clipsBundle, opts = {}) {
+  const hips = model.skeleton.bones.find((b) => b.name === sanitizedBone("Hips"));
+  const hipsRest = hips && hips.userData.rest ? hips.userData.rest : [hips ? hips.position.x : 0, hips ? hips.position.y : 0, hips ? hips.position.z : 0];
+  const clips = {};   // 이 리그용 클립 (Hips 높이만 리베이스한 사본, 델타 0이면 전역 공유 인스턴스 그대로)
+  const actions = {}; // mixer.clipAction(clip) — 실제로 필요할 때 만든다
+  const mixer = new THREE.AnimationMixer(model.group);
+  const bones = {};
+  for (const b of model.skeleton.bones) {
+    if (!b.userData || !b.userData.gltfName) continue; // addSway 보조 본 등은 짧은 본 맵에서 제외
+    bones[b.userData.gltfName.replace(PREFIX, "")] = b;
+  }
+  const restPose = model.skeleton.bones.map((b) => (b.userData.rest ? b.userData.rest.slice() : [b.position.x, b.position.y, b.position.z]));
+
+  // 초기 번들 클립은 전역 레지스트리에 올리고(전 리그 1벌 공유) 이 리그의 clips 에 준비한다.
+  if (clipsBundle && clipsBundle.clips) registerClips(clipsBundle.clips, opts.packName || CORE_CLIP_PACK);
   const hipsTrackName = sanitizedBone("Hips") + ".position";
-  const out = {};
-  for (const [name, clip] of Object.entries(clipsBundle.clips)) {
+  const canonHips = (clip) => (clip.userData && clip.userData.canonicalHips) || (clipsBundle && clipsBundle.canonicalHips) || [0, 0.98, 0];
+  function rebaseClip(clip) {
+    const canon = canonHips(clip);
+    const dx = hipsRest[0] - canon[0], dy = hipsRest[1] - canon[1], dz = hipsRest[2] - canon[2];
+    if (dx === 0 && dy === 0 && dz === 0) return clip; // 표준 높이 리그(주인공·일반 캐릭터)는 공유 인스턴스 그대로
     const tracks = clip.tracks.map((tr) => {
       if (tr.name !== hipsTrackName) return tr.clone();
       const v = new Float32Array(tr.values);
@@ -212,25 +293,27 @@ function rebaseClips(clipsBundle, hipsRestPos) {
     });
     const c = new THREE.AnimationClip(clip.name, clip.duration, tracks);
     c.userData = { ...clip.userData };
-    out[name] = c;
+    return c;
   }
-  return out;
-}
+  for (const [name, clip] of Object.entries((clipsBundle && clipsBundle.clips) || {})) clips[name] = rebaseClip(clip);
 
-/**
- * @param {object} model loadSkinnedModel 결과
- * @param {object} clipsBundle loadSharedClips 결과
- * @param {{ bindTo?: THREE.Object3D }} opts
- */
-export function createRig(model, clipsBundle, opts = {}) {
-  const hips = model.skeleton.bones.find((b) => b.name === sanitizedBone("Hips"));
-  const clips = rebaseClips(clipsBundle, hips.userData.rest);
-  const mixer = new THREE.AnimationMixer(model.group);
-  const actions = {};
-  for (const [name, clip] of Object.entries(clips)) actions[name] = mixer.clipAction(clip);
-  const bones = {};
-  for (const b of model.skeleton.bones) bones[b.userData.gltfName.replace(PREFIX, "")] = b;
-  const restPose = model.skeleton.bones.map((b) => (b.userData.rest ? b.userData.rest.slice() : [b.position.x, b.position.y, b.position.z]));
+  function clipFor(name) {
+    if (clips[name]) return clips[name];
+    const raw = getClip(name); // 전역 레지스트리(초기 번들 + 다른 팩에서 미리 받아 둔 클립)
+    if (!raw) return null;
+    clips[name] = rebaseClip(raw);
+    return clips[name];
+  }
+
+  /** 클립이 이미 로드돼 있으면 mixer.clipAction 을 1회만 만들어 캐시한다. 없으면 null (예외 없음) */
+  function ensureAction(name) {
+    if (actions[name]) return actions[name];
+    const clip = clipFor(name);
+    if (!clip) return null;
+    const action = mixer.clipAction(clip);
+    actions[name] = action;
+    return action;
+  }
 
   // 리그별 포즈 오프셋(선택): 공용 클립은 모든 체형에 공통인 해부학적 회전만 담고,
   // 이 리그의 rest 체형(굽힌 팔·석장 등) 때문에만 필요한 미세 보정을 본 로컬 회전에 덧곱한다.
@@ -239,10 +322,28 @@ export function createRig(model, clipsBundle, opts = {}) {
   //   · 콜백: 클립이 구동한 본 회전을 읽어 프레임마다 동적으로 보정한다(예: 방장 스님 baeboshin 석장 세우기).
   //           ctx = { rig, action, clip, time } — time 은 클립 안의 경과 초(action.time).
   const poseOffsets = opts.poseOffsets || null;
+  // Three.js PropertyMixer 는 "이번 프레임 계산값 == 지난 프레임에 쓴 값" 이면 setValue 를 건너뛴다.
+  // 포즈 오프셋은 mixer.update 뒤에 본 쿼터니언을 직접 고치므로, 그 전 값을 스냅샷해 두었다가
+  // 다음 mixer.update 전에 되돌려 이 불변식(본 값 == mixer 가 마지막에 쓴 값)을 지킨다.
+  // → 보정이 끝난 클립(idle)으로 돌아갈 때 보정이 남지 않는다.
+  let _offSnap = null, _offSnapOn = false;
+  function snapshotBones() {
+    const list = model.skeleton.bones;
+    if (!_offSnap) _offSnap = list.map(() => new THREE.Quaternion());
+    for (let i = 0; i < list.length; i++) _offSnap[i].copy(list[i].quaternion);
+    _offSnapOn = true;
+  }
+  function restoreBones() {
+    if (!_offSnapOn) return;
+    const list = model.skeleton.bones;
+    for (let i = 0; i < list.length; i++) list[i].quaternion.copy(_offSnap[i]);
+    _offSnapOn = false;
+  }
   function applyPoseOffsets(name) {
     const off = poseOffsets && name && poseOffsets[name];
     if (!off) return;
     const action = actions[name] || null;
+    snapshotBones();
     if (typeof off === "function") {
       off(bones, { rig, action, clip: clips[name] || null, time: action ? action.time : 0 });
       return;
@@ -258,6 +359,13 @@ export function createRig(model, clipsBundle, opts = {}) {
   }
 
   let currentName = null;
+  const finishedCb = new Map(); // action -> onFinished (LoopOnce 재생이 끝났을 때 1회)
+  mixer.addEventListener("finished", (e) => {
+    const cb = finishedCb.get(e.action);
+    if (!cb) return;
+    finishedCb.delete(e.action);
+    try { cb(e); } catch (err) { console.error("rig.js: onFinished", err); }
+  });
 
   const resetRest = () => {
     model.skeleton.bones.forEach((b, i) => {
@@ -270,33 +378,77 @@ export function createRig(model, clipsBundle, opts = {}) {
     model, group: model.group, skeleton: model.skeleton, bones, meshes: model.meshes, mixer, clips, actions,
     get current() { return currentName; },
 
-    /** 크로스페이드로 클립 재생 시작 */
-    playClip(name, { fade = 0.25, loop = true } = {}) {
+    ensureAction,
+
+    /**
+     * 클립을 아직 안 받았으면 등록된 팩(기본 core)에서 지연 로드한 뒤 이 리그의 mixer 에 붙인다.
+     * 모르는 클립·팩이거나 로드 실패면 예외 없이 null.
+     * @param {string} name @param {string} [packName] 클립이 들어 있는 팩 (생략 시 레지스트리·core 에서 찾는다)
+     */
+    async ensureClip(name, packName) {
+      let action = ensureAction(name);
+      if (action) return action;
+      const packs = [];
+      if (packName) packs.push(packName);
+      const known = getClipPackName(name);
+      if (known) packs.push(known);
+      if (!packs.includes(CORE_CLIP_PACK)) packs.push(CORE_CLIP_PACK);
+      for (const p of packs) {
+        if (!hasClipPack(p)) continue;
+        try { await loadClipPack(p); }
+        catch (err) { console.warn(`rig.js: 클립 팩 '${p}' 로드 실패 — ${err.message}`); }
+        action = ensureAction(name);
+        if (action) return action;
+      }
+      return null;
+    },
+
+    /**
+     * 크로스페이드로 클립 재생 시작. 클립이 아직 없으면 null (예외 없음).
+     * opts: { fade=0.25, loop(기본 클립 메타), timeScale=1, clampWhenFinished(기본 !loop), onFinished, restart=true }
+     */
+    playClip(name, { fade = 0.25, loop, timeScale = 1, clampWhenFinished, onFinished, restart = true } = {}) {
+      const action = ensureAction(name);
+      if (!action) return null;
       const clip = clips[name];
-      if (!clip) throw new Error("rig.js: unknown clip " + name);
+      const isLoop = loop == null ? (!clip.userData || clip.userData.loop !== false) : !!loop;
+      if (currentName === name && !restart) {
+        action.timeScale = timeScale;
+        if (onFinished) finishedCb.set(action, onFinished);
+        return action;
+      }
+      restoreBones();
       const prev = currentName && currentName !== name ? actions[currentName] : null;
-      const action = actions[name];
+      if (prev) finishedCb.delete(prev);
       action.reset();
-      action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
-      action.clampWhenFinished = !loop;
-      action.timeScale = 1;
+      action.setLoop(isLoop ? THREE.LoopRepeat : THREE.LoopOnce, isLoop ? Infinity : 1);
+      action.clampWhenFinished = clampWhenFinished == null ? !isLoop : !!clampWhenFinished;
+      action.timeScale = timeScale;
       action.enabled = true;
       action.setEffectiveWeight(1);
       action.play();
       if (prev && fade > 0) prev.crossFadeTo(action, fade, false);
       else if (prev) prev.stop();
       if (fade > 0 && !prev) action.fadeIn(fade);
+      if (onFinished) finishedCb.set(action, onFinished); else finishedCb.delete(action);
       currentName = name;
       return action;
     },
 
+    /** playClip 과 같되 기본으로 0.3s 크로스페이드 */
+    crossFadeTo(name, opts2 = {}) {
+      return rig.playClip(name, { fade: 0.3, ...opts2 });
+    },
+
     /** 결정적 정지 자세: 클립을 time(초) 위치에 고정해 스크럽한다 (검수 스크린샷용) */
     setPose(name, time) {
+      const action = ensureAction(name);
+      if (!action) throw new Error("rig.js: unknown clip " + name);
       const clip = clips[name];
-      if (!clip) throw new Error("rig.js: unknown clip " + name);
+      restoreBones();
       mixer.stopAllAction();
+      finishedCb.clear();
       resetRest();
-      const action = actions[name];
       action.reset();
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true;
@@ -316,13 +468,16 @@ export function createRig(model, clipsBundle, opts = {}) {
 
     /** 정지 자세(rest)로 되돌림 */
     rest() {
+      restoreBones();
       mixer.stopAllAction();
+      finishedCb.clear();
       resetRest();
       currentName = null;
       model.group.updateMatrixWorld(true);
     },
 
     update(dt) {
+      restoreBones();
       mixer.update(dt);
       applyPoseOffsets(currentName);
     },
@@ -421,6 +576,105 @@ export async function loadRig(modelUrl, clipsUrl, opts = {}) {
   rig.clipsBundle = clipsBundle;
   if (opts.parent) opts.parent.add(rig.group);
   return rig;
+}
+
+// ============================================================
+//  방장 스님 스키닝 아바타 — hero_abbot_skinned.gltf + AnimationMixer
+//  characters.js 의 makeNpc 가 쓰는 person 모양 그대로 만든다.
+//    · 성공: 공용 24본 리그(ABBOT_POSE_OFFSETS: raise_arms·baeboshin 보정) + idle/walk/원샷 클립
+//    · 실패: 예전 피벗 모델(hero_abbot.gltf) → 그것도 실패하면 opts.onFail(일반 승려 폴백)
+// ============================================================
+export const ABBOT_SKINNED_URL = new URL("../../assets/models/hero_abbot_skinned.gltf?v=202612301130", import.meta.url).href;
+const _clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function createAbbotAvatar(parent, opts = {}) {
+  const g = new THREE.Group();
+  g.name = "hero_abbot";
+  g.userData.person = true;
+  if (parent) parent.add(g);
+  const person = {
+    group: g, style: "monk", isHero: true, hero: true,
+    armL: new THREE.Object3D(), armR: new THREE.Object3D(), // sim.js 가 공격 시 rotation 만 건드림 — 무해
+    legL: null, legR: null, foreL: null, foreR: null, shinL: null, shinR: null,
+    upper: null, skirtF: null, skirtB: null, skirt: null, root: null, staffHeld: true,
+    anim: { phase: 0, speed: 0, prevX: null, prevZ: null, blend: 0 },
+    rig: null, mixerReady: false, heroState: null,
+  };
+  let rig = null, baseReady = false, actionClip = null;
+
+  /** 원샷 클립(예: bow·baeboshin·raise_arms)을 재생하고, 끝나면 idle/walk 로 돌아간다. */
+  person.playClip = (name, o = {}) => {
+    if (!baseReady || !rig) return null;
+    if (name === "idle" || name === "walk") return rig.playClip(name, o);
+    const action = rig.playClip(name, {
+      fade: o.fade ?? 0.25, loop: o.loop ?? false, timeScale: o.timeScale ?? 1,
+      clampWhenFinished: o.clampWhenFinished ?? true,
+      onFinished: (e) => { if (actionClip === name) actionClip = null; if (o.onFinished) o.onFinished(e); },
+    });
+    if (action) actionClip = name;
+    return action;
+  };
+
+  person.heroAnimate = (dt, o = {}) => {
+    dt = Math.min(Math.max(dt || 0, 0), 0.1);
+    const a = person.anim;
+    if (a.prevX != null && dt > 0) {
+      const d = Math.hypot(g.position.x - a.prevX, g.position.z - a.prevZ);
+      a.speed += ((d > 4 ? 0 : d / dt) - a.speed) * Math.min(1, dt * 6);
+    }
+    a.prevX = g.position.x; a.prevZ = g.position.z;
+    if (!baseReady || !rig) return;
+    if (actionClip && rig.current !== actionClip) actionClip = null;
+    if (!actionClip) {
+      const moving = a.speed > 0.18 && !o.downed && !o.dead;
+      if (moving) {
+        const rate = _clamp(a.speed / 1.2, 0.6, 1.9);
+        if (rig.current !== "walk") rig.playClip("walk", { fade: 0.25, loop: true, timeScale: rate });
+        if (rig.actions.walk) rig.actions.walk.timeScale = rate;
+      } else if (rig.current !== "idle") {
+        rig.playClip("idle", { fade: 0.3, loop: true });
+      }
+    }
+    rig.update(dt);
+  };
+
+  function fallbackToLegacy() {
+    const legacy = createHeroAbbot(parent, {
+      group: g,
+      onFail: (p2, g2) => { if (opts.onFail) opts.onFail(person, g2); },
+    });
+    Object.assign(person, legacy, { group: g, isHero: true, hero: true, rig: null, mixerReady: false });
+    return legacy.heroReady;
+  }
+
+  person.heroReady = (async () => {
+    let model, clipsBundle;
+    try {
+      [model, clipsBundle] = await Promise.all([
+        loadSkinnedModel(ABBOT_SKINNED_URL, { materialFor: (name) => heroAbbotMaterials()[name] || null }),
+        loadClipPack(CORE_CLIP_PACK),
+      ]);
+      if (!clipsBundle) throw new Error("core 클립 팩 없음");
+    } catch (err) {
+      console.warn("[abbot] 스키닝 리그 로드 실패 — 예전 모델로 내려갑니다:", err.message);
+      return fallbackToLegacy();
+    }
+    if (!g.parent) return false; // 이미 거점을 떠난 그룹
+    rig = createRig(model, clipsBundle, { poseOffsets: ABBOT_POSE_OFFSETS });
+    applyHeroAbbotMaterials(rig);
+    g.add(rig.group);
+    person.rig = rig;
+    baseReady = true;
+    person.mixerReady = true;
+    rig.playClip("idle", { fade: 0, loop: true });
+    if (typeof window !== "undefined") {
+      window.__abbotRig = rig; // 검수·테스트용 (콘솔에서 rig.current 확인)
+      window.__testAbbotClip = (name, o) => person.playClip(name, o);
+    }
+    if (opts.onReady) opts.onReady(person);
+    return true;
+  })();
+  return person;
 }
 
 /** 방장 스님 절차 PBR 재질(hero-abbot.js 와 동일)로 스키닝 메시를 칠한다 */

@@ -615,10 +615,11 @@ export function loadHeroAbbotTemplate() {
 const _tmp = { x: 0, z: 0 };
 
 export function createHeroAbbot(parent, opts = {}) {
-  const g = new THREE.Group();
+  // opts.group: 스키닝 리그 실패 폴백(rig.js createAbbotAvatar)이 이미 만든 그룹을 재사용한다
+  const g = opts.group || new THREE.Group();
+  if (!g.parent && parent) parent.add(g);
   g.name = "hero_abbot";
   g.userData.person = true;
-  parent.add(g);
   const person = {
     group: g, style: "monk", isHero: true, hero: true,
     armL: new THREE.Object3D(), armR: new THREE.Object3D(), // sim.js가 공격 시 rotation만 건드림 — 무해

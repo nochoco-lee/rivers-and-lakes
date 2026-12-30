@@ -1,14 +1,14 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612301045";
-import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612301045";
-import { loadHeroPlayer } from "./hero-player.js?v=202612301045";
-import { windMat } from "./wind.js?v=202612301045";
-import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612301045";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612301045";
-import { addCollider } from "./physics.js?v=202612301045";
-import { Part } from "./geom.js?v=202612301045";
-import { createHeroAbbot } from "./hero-abbot.js?v=202612301045";
+import { M, S } from "./state.js?v=202612301130";
+import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612301130";
+import { loadHeroPlayer } from "./hero-player.js?v=202612301130";
+import { windMat } from "./wind.js?v=202612301130";
+import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612301130";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612301130";
+import { addCollider } from "./physics.js?v=202612301130";
+import { Part } from "./geom.js?v=202612301130";
+import { createAbbotAvatar } from "./rig.js?v=202612301130";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -227,9 +227,15 @@ export function makePerson(bodyColor, hatColor, parent = M.chunkGroup, style = "
     },
   });
   placeAsset();
-  // 주인공은 전용 히어로 모델로 바꾼다. 받는 동안이나 실패했을 때는 위의 일반 인물로 그린다
-  if (seedKey === "player" && renderer) loadHeroPlayer(person, { renderer }).then(() => updateSatgat())
-    .catch((e) => console.warn("주인공 히어로 모델을 불러오지 못해 기본 모델을 씁니다:", e.message));
+  // 주인공은 전용 히어로 모델로 바꾼다. 받는 동안이나 실패했을 때는 위의 일반 인물로 그린다.
+  // 다 불러오면 검수용 훅(window.__testPlayClip)을 붙인다 — 무공 클립을 한 줄로 재생하는 공개 API.
+  if (seedKey === "player" && renderer) loadHeroPlayer(person, { renderer }).then(() => {
+    updateSatgat();
+    if (typeof window !== "undefined" && person.playerHero) {
+      window.__playerHero = person.playerHero;
+      window.__testPlayClip = (name, opts) => person.playerHero.playClip(name, opts);
+    }
+  }).catch((e) => console.warn("주인공 히어로 모델을 불러오지 못해 기본 모델을 씁니다:", e.message));
   return person;
 }
 // 플레이어 (검 + 삿갓)
@@ -296,9 +302,9 @@ export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
   const legacyAbbot = typeof location !== "undefined" && /[?&]legacyabbot=1(&|$)/.test(location.search);
   let m;
   if (id === "shaolin_abbot" && !legacyAbbot) {
-    // 방장 스님은 전용 히어로 모델(고해상도 조각 + PBR 재질 + 호흡 애니메이션)을 쓴다.
-    // 에셋 로드에 실패하면 같은 자리에 기존 소림 승려 모델로 안전 폴백한다.
-    m = createHeroAbbot(M.chunkGroup, {
+    // 방장 스님은 공용 24본 스킨 리그(hero_abbot_skinned.gltf)를 AnimationMixer(shared_anims.gltf)로 구동한다.
+    // 로드에 실패하면 예전 피벗 모델(hero_abbot.gltf) → 그것도 실패하면 같은 자리에 일반 소림 승려로 안전 폴백.
+    m = createAbbotAvatar(M.chunkGroup, {
       onFail: (person, g) => {
         const fb = makePerson(color, color, g, "monk", id + name);
         delete person.heroAnimate; person.heroState = null;

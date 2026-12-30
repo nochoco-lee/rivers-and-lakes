@@ -1,13 +1,19 @@
 // hero-player.js — 주인공 히어로 모델 런타임.
 // 몸은 tools/models/hero-player.mjs 가 만든 Mixamo 24본 스킨 모델(hero_player_skinned.gltf),
-// 무기는 손·칼집에 붙였다 떼는 강체 소품. characters.js 의 걷기·공격·탑승·가부좌 동작을 24본에 옮겨 입힌다.
-import { clamp } from "./geom.js?v=202612301045";
-import { loadSkinnedModel } from "./rig.js?v=202612301045";
-import { makeMaterials } from "./hero-materials.js?v=202612301045";
-import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612301045";
+// 무기는 손·칼집에 붙였다 떼는 강체 소품.
+// 동작의 기본 몸짓은 rig.js 의 AnimationMixer(공용 클립 shared_anims.gltf: idle · walk · baeboshin …)가 구동하고,
+// 아직 공용 클립이 없는 동작(공격 스윙·경공 도약·가부좌·승마·피격)은 characters.js 의 절차 포즈(proxies)를
+// mixer 포즈 위에 가중치로 블렌드한다. 클립을 하나도 못 받았으면 예전처럼 절차 포즈만으로 돈다.
+import { clamp } from "./geom.js?v=202612301130";
+import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js?v=202612301130";
+import { makeMaterials } from "./hero-materials.js?v=202612301130";
+import { WEAPONS, buildWeapon } from "./hero-weapons.js?v=202612301130";
 
-export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612301045", import.meta.url).href;
+export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf?v=202612301130", import.meta.url).href;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// 걷기 클립 한 주기(1.0s = 두 걸음)가 맞는 지면 속도(m/s). 실제 이동 속도에 비례해 재생 속도를 맞춘다.
+const WALK_STRIDE_SPEED = 1.35;
 
 // ---------- 흔들리는 장식: 보조 본 [이름, 부모(24본 이름 또는 보조 본), 바인드 위치] ----------
 const SWAY_BONES = [
@@ -63,9 +69,10 @@ function addSway(model, B) {
     mesh.geometry.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
     mesh.bind(skeleton, new THREE.Matrix4());
   }
+  model.skeleton = skeleton; // 보조 본까지 포함한 스켈레톤으로 교체(rig.js createRig 가 Hips·rest 를 여기서 읽는다)
 }
 
-// ---------- 동작 옮기기 ----------
+// ---------- 절차 포즈(proxies) 옮기기 ----------
 // characters.js 는 +X 팔에 칼을 든다. 히어로는 규격대로 오른손(−X)이라 좌우를 거울처럼 옮긴다.
 const PROXIES = ["armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR", "upper", "headPivot", "root"];
 function retarget(B, p) {
@@ -81,13 +88,48 @@ function retarget(B, p) {
   B.Hips.position.set(0, B.Hips.userData.rest[1] + p.root.position.y + p.upper.position.y, 0);
 }
 
+// mixer 가 구동한 본 포즈 위에 절차 포즈를 w(0..1) 만큼 slerp 로 블렌드한다.
+//  · retarget 이 값을 주지 않던 본(어깨·손·발가락·Hips 회전)은 예전처럼 identity 로 되돌린다.
+//  · Hips 위치는 mixer 의 x·z(클립 이동)를 살리면서 높이만 절차 목표로 맞춘다.
+const _pE = new THREE.Euler(), _pQ = new THREE.Quaternion(), _pI = new THREE.Quaternion();
+function blendProxyPose(B, p, w) {
+  if (w <= 0) return;
+  const sl = (bone, src, k = 1) => {
+    if (!bone || !src) return;
+    _pE.set(src.rotation.x * k, -src.rotation.y * k, -src.rotation.z * k);
+    _pQ.setFromEuler(_pE);
+    bone.quaternion.slerp(_pQ, w);
+  };
+  sl(B.RightArm, p.armR); sl(B.LeftArm, p.armL);
+  sl(B.RightForeArm, p.foreR); sl(B.LeftForeArm, p.foreL);
+  sl(B.RightUpLeg, p.legR); sl(B.LeftUpLeg, p.legL);
+  sl(B.RightLeg, p.shinR); sl(B.LeftLeg, p.shinL);
+  for (const [bone, leg, shin] of [[B.RightFoot, p.legR, p.shinR], [B.LeftFoot, p.legL, p.shinL]]) {
+    _pE.set(clamp(-(leg.rotation.x + shin.rotation.x) * 0.65, -0.55, 0.55), 0, 0);
+    _pQ.setFromEuler(_pE);
+    bone.quaternion.slerp(_pQ, w);
+  }
+  sl(B.Spine, p.upper, 0.4); sl(B.Spine1, p.upper, 0.35); sl(B.Spine2, p.upper, 0.25);
+  sl(B.Neck, p.headPivot, 0.4); sl(B.Head, p.headPivot, 0.6);
+  for (const b of [B.Hips, B.LeftShoulder, B.RightShoulder, B.LeftHand, B.RightHand,
+    B.LeftToeBase, B.RightToeBase, B.LeftToe_End, B.RightToe_End]) b.quaternion.slerp(_pI, w);
+  const restY = B.Hips.userData.rest[1];
+  B.Hips.position.x += (0 - B.Hips.position.x) * w;
+  B.Hips.position.y += (restY + p.root.position.y + p.upper.position.y - B.Hips.position.y) * w;
+  B.Hips.position.z += (0 - B.Hips.position.z) * w;
+}
+
 /**
  * person(makePerson의 결과)의 몸을 히어로 모델로 바꾼다. 실패하면 예외를 던지고 기존 모델을 그대로 둔다.
- * 이후 매 프레임 person.playerHero.update(dt, {armed, weapon, hurt, light, speed}) 를 animatePerson 뒤에 부른다.
+ * 이후 매 프레임 person.playerHero.update(dt, {armed, weapon, hurt, light, ...animatePerson opts}) 를 animatePerson 뒤에 부른다.
  */
 export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) {
   const { materials, all, rim } = makeMaterials(renderer);
   const model = await loadSkinnedModel(url, { materialFor: (name) => materials[name] || null });
+  // 공용 클립(core 팩)은 스키닝 모델과 함께 받는다. 실패해도 히어로 모델은 뜨고, 그때는 절차 포즈로 돈다.
+  let clipsBundle = null;
+  try { clipsBundle = await loadClipPack(CORE_CLIP_PACK); }
+  catch (e) { console.warn("공용 클립을 불러오지 못해 절차 동작으로 그립니다:", e.message); }
   const B = Object.fromEntries(model.bones.map((b) => [b.userData.gltfName.replace("mixamorig:", ""), b]));
   model.group.updateMatrixWorld(true);
   const restAt = (name) => B[name].getWorldPosition(new THREE.Vector3());
@@ -99,6 +141,9 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   back.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-0.5, 0.75, 0).normalize());
   B.Hips.add(hip); B.Spine2.add(back);
   addSway(model, B);
+
+  // AnimationMixer 구동 리그 (poseOffsets 는 주인공엔 필요 없다 — 방장 전용 보정은 ABBOT_POSE_OFFSETS)
+  const rig = createRig(model, clipsBundle, {});
 
   const slot = (name) => model.meshes.filter((m) => m.userData.slot === name);
   const blink = slot("blink"), satgat = slot("satgat");
@@ -159,24 +204,86 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
     ["sashL0", -0.05, 0.3, 0.025, 0.04, "legL"], ["sashL1", -0.02, 0.2, 0.04, 0.05],
     ["sashR0", -0.045, 0.3, 0.03, 0.04, "legR"], ["sashR1", -0.025, 0.2, 0.045, 0.05],
     ["jade", -0.05, 0.4, 0.03, 0.08, "legL"],
-  ].map(([name, drag, max, wind, sway, leg], i) => ({ bone: B[name], drag, max, wind, sway, leg, a: 0, v: 0, seed: i * 1.7 }));
+  ].map(([name, drag, max, wind, sway, leg], i) => ({ bone: B[name], drag, max, wind, sway, leg: leg && B[{ legL: "LeftUpLeg", legR: "RightUpLeg" }[leg]], a: 0, v: 0, seed: i * 1.7 }));
 
-  let time = 0, nextBlink = 2.5, hurt = false;
+  let time = 0, nextBlink = 2.5, hurt = false, overrideW = 0, baseReady = false;
+  let actionClip = null, actionInterruptible = true;
+  const startIdle = () => { if (rig.playClip("idle", { fade: 0, loop: true })) baseReady = true; };
+
+  /** 원샷 동작 클립(예: baeboshin) 재생 — 끝나면 보행(idle/walk)으로 돌아온다. 이동이 빨라지면 중간에 접는다. */
+  function startAction(name, opts = {}) {
+    if (!baseReady) return null;
+    if (name === "idle" || name === "walk") { actionClip = null; return rig.playClip(name, opts); }
+    const action = rig.playClip(name, {
+      fade: opts.fade ?? 0.18, loop: opts.loop ?? false, timeScale: opts.timeScale ?? 1,
+      clampWhenFinished: opts.clampWhenFinished ?? true,
+      onFinished: (e) => { if (actionClip === name) actionClip = null; if (opts.onFinished) opts.onFinished(e); },
+    });
+    if (action) { actionClip = name; actionInterruptible = opts.interruptible !== false; }
+    return action;
+  }
+  /** 1줄로 무공/원샷 클립을 재생하는 공개 API. 아직 로드 안 된 클립이면 팩에서 찾아 붙인다. */
+  function playClip(name, opts = {}) {
+    if (baseReady) return startAction(name, opts);
+    rig.ensureClip(name, opts.pack).then((action) => {
+      if (!action) return;
+      if (!baseReady) startIdle();
+      startAction(name, opts);
+    }).catch(() => {});
+    return null;
+  }
+
   person.playerHero = {
-    bones: B, proxies, meshes: model.meshes, setWeapon, setDrawn,
+    bones: B, proxies, meshes: model.meshes, rig, setWeapon, setDrawn, playClip,
+    get currentClip() { return rig.current; },
+    get mixerReady() { return baseReady; },
     update(dt, o = {}) {
       time += dt;
-      retarget(B, proxies);
       setWeapon(o.weapon === undefined ? kind || "sword" : o.weapon);
       setDrawn(o.armed);
       const speed = Math.min(14, o.speed ?? person.anim?.speed ?? 0), step = Math.min(dt, 1 / 30);
+
+      // 클립이 늦게라도 레지스트리에 올라오면 그때 idle 로 시동
+      if (!baseReady && rig.ensureAction("idle")) startIdle();
+
+      // ---- mixer: 보행(idle ↔ walk)과 원샷 무공 ----
+      const frozen = !!o.downed; // 쓰러지면 포즈를 멈춘다 (group.rotation.z 회전은 actions.js 가 맡는다)
+      if (baseReady && !frozen) {
+        if (actionClip && rig.current !== actionClip) actionClip = null;
+        if (actionClip && actionInterruptible && speed > 1.4 && !o.airborne && !o.meditating && !o.mounted)
+          actionClip = null; // 움직이기 시작하면 무공을 접고 보행으로
+        if (!actionClip) {
+          const moving = speed > 0.25 && !o.mounted && !o.meditating && !o.airborne;
+          if (moving) {
+            const rate = clamp(speed / WALK_STRIDE_SPEED, 0.55, 2.4); // 속도에 비례한 보폭 주기(발 미끄러짐 최소화)
+            if (rig.current !== "walk") rig.playClip("walk", { fade: 0.18, loop: true, timeScale: rate });
+            if (rig.actions.walk) rig.actions.walk.timeScale = rate;
+          } else if (rig.current !== "idle") {
+            rig.playClip("idle", { fade: 0.22, loop: true });
+          }
+        }
+        rig.update(dt);
+      }
+
+      // ---- 포즈: 클립이 있으면 mixer 위에 절차 오버레이(공격·경공·가부좌·승마·피격)를 블렌드 ----
+      const procedural = !!o.meditating || !!o.mounted || !!o.airborne || !!o.swinging || o.hit != null;
+      if (!baseReady) {
+        retarget(B, proxies); // 클립 전/실패: 예전처럼 매 프레임 절차 포즈 그대로
+      } else if (!frozen) {
+        const targetW = procedural ? 1 : 0;
+        overrideW += (targetW - overrideW) * Math.min(1, dt * 18);
+        if (targetW === 0 && overrideW < 0.01) overrideW = 0;
+        blendProxyPose(B, proxies, overrideW);
+      }
+
+      // ---- 흔들리는 장식(보조 본)은 mixer.update 뒤에 자체 스프링으로 굴린다 ----
       for (const s of springs) {
         const push = s.drag < 0 ? Math.max(-s.max, speed * s.drag) : Math.min(s.max, speed * s.drag);
         const goal = push + Math.sin(time * (1.7 + speed * 0.55) + s.seed) * s.wind * (0.45 + Math.min(1, speed * 0.3));
         s.v += ((goal - s.a) * 42 - s.v * 7) * step;
         s.a += s.v * step;
-        // 앞으로 나간 다리는 그 위의 띠를 밀어낸다
-        s.bone.rotation.x = s.leg ? Math.min(s.a, proxies[s.leg].rotation.x * 0.85) : s.a;
+        // 앞으로 나간 다리는 그 위의 띠를 밀어낸다 (실제로 구동 중인 허벅지 본의 회전을 읽는다)
+        s.bone.rotation.x = s.leg ? Math.min(s.a, s.leg.rotation.x * 0.85) : s.a;
         s.bone.rotation.z = Math.sin(time * 1.15 + s.seed * 2.3) * s.sway * (0.4 + Math.min(1, speed * 0.2));
       }
       if (speed < 0.2) B.Spine2.rotation.x += Math.sin(time * 1.7) * 0.012; // 숨
@@ -198,6 +305,6 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
     },
   };
   setWeapon("sword");
-  retarget(B, proxies);
+  if (rig.ensureAction("idle")) startIdle(); else retarget(B, proxies);
   return person;
 }
