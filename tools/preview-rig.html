@@ -43,7 +43,7 @@
 <script src="../src/game/vendor/three.min.js"></script>
 <script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
 <script type="module">
-import * as RIG from "../src/game/rig.js?v=202612302300";
+import * as RIG from "../src/game/rig.js?v=202612302310";
 
 const q = new URLSearchParams(location.search);
 const POSE = q.get("pose") || "idle";
@@ -130,7 +130,7 @@ const azim = setView(VIEW);
 const ABBOT_X = -0.80, CHAR_X = 0.80;
 async function main() {
   const base = new URL("../assets/models/", import.meta.url);
-  const clipsUrl = new URL("shared_anims.gltf?v=202612302300", base).href;
+  const clipsUrl = new URL("shared_anims.gltf?v=202612302310", base).href;
   const abbotUrl = new URL("hero_abbot_skinned.gltf", base).href;
   // ?model=hero: 오른쪽에 일반 캐릭터 대신 주인공 히어로 모델을 세운다
   const HERO = new URLSearchParams(location.search).get("model") === "hero";

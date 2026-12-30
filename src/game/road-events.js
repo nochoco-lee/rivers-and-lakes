@@ -9,19 +9,19 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612302300";
-import { M, S, checkTitleChange } from "./state.js?v=202612302300";
-import { box, cyl, label } from "./scene.js?v=202612302300";
-import { makeNpc } from "./characters.js?v=202612302300";
-import { toast } from "./ui.js?v=202612302300";
-import { addLedger } from "./systems.js?v=202612302300";
-import { clampStanding } from "./rules.js?v=202612302300";
-import { locationById } from "./map.js?v=202612302300";
-import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612302300";
-import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612302300";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612302300";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302300";
-import { recoverGraceActive } from "./down-recovery.js?v=202612302300";
+import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612302310";
+import { M, S, checkTitleChange } from "./state.js?v=202612302310";
+import { box, cyl, label } from "./scene.js?v=202612302310";
+import { makeNpc } from "./characters.js?v=202612302310";
+import { toast } from "./ui.js?v=202612302310";
+import { addLedger } from "./systems.js?v=202612302310";
+import { clampStanding } from "./rules.js?v=202612302310";
+import { locationById } from "./map.js?v=202612302310";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612302310";
+import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612302310";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612302310";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612302310";
+import { recoverGraceActive } from "./down-recovery.js?v=202612302310";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
