@@ -3,7 +3,7 @@
 // (노드 테스트 tests/navigation-clearance.test.ts 가 직접 검증), 여기서는 배열·공간
 // 인덱스를 붙여 내보낸다. 규칙 수치는 src/core/ 미러를 유지한다.
 import { S } from "./state.js?v=202612311430";
-import { wildTerrainSample } from "./wild-terrain.js?v=202612311430";
+import { wildTerrainSample } from "./wild-terrain.js?v=202612311440";
 import {
   STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX,
   PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE, ROUGH_SPEED_FACTOR, SLIDE_SPEED,
