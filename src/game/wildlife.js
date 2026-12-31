@@ -8,7 +8,7 @@
 import { M, S } from "./state.js?v=202612311000";
 import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612311000";
 import { box, cyl, label } from "./scene.js?v=202612311000";
-import { spawnSurfaceHeight } from "./physics.js?v=202612311000";
+import { spawnSurfaceHeight, waterAt } from "./physics.js?v=202612311000";
 import { grantItem, itemDefById } from "./economy.js?v=202612311000";
 import { toast } from "./ui.js?v=202612311000";
 import { playSfx } from "./audio.js?v=202612311000";
@@ -349,6 +349,7 @@ function trySpawnAround() {
     const spot = dangerHere(x, z);
     if (!spot) continue;
     if (riverAtWorld(spot.worldX, spot.worldZ).inWater) continue; // 강 한복판 제외
+    if (waterAt(x, z)) continue; // 호수·강물 제외
     if (isDepleted(hunting(), spot.worldX, spot.worldZ, S.gameMin)) continue;
     spawnPackAt(x, z);
     return;
@@ -517,10 +518,12 @@ export function updateWildlife(dt, hurtPlayer) {
       if (td > 0.6) { moveX = tx / td; moveZ = tz / td; speed = a.def.speed * 0.22; }
     }
     if (speed > 0) {
-      a.pos.x += moveX * speed * dt;
-      a.pos.z += moveZ * speed * dt;
-      a.yaw = Math.atan2(moveX, moveZ);
-      a.bobPhase += dt * speed * 1.6;
+      const nx = a.pos.x + moveX * speed * dt, nz = a.pos.z + moveZ * speed * dt;
+      if (!waterAt(nx, nz)) {
+        a.pos.x = nx; a.pos.z = nz;
+        a.yaw = Math.atan2(moveX, moveZ);
+        a.bobPhase += dt * speed * 1.6;
+      }
     }
     a.pos.y = spawnSurfaceHeight(a.pos.x, a.pos.z);
     a.group.position.set(a.pos.x,

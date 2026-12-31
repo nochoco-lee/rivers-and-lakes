@@ -9,7 +9,8 @@ import { mountainPeak } from "./landforms.js?v=202612311000";
 import { mountainPeakFootprint, peakClearOfRoutes } from "./landform-shape.js?v=202612311000";
 import { windMat } from "./wind.js?v=202612311000";
 import { texturedMat } from "./textures.js?v=202612311000";
-import { addCollider, addCircleCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js?v=202612311000";
+import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js?v=202612311000";
+import { lakeAtWorld, lakesInRect, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js?v=202612311000";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js?v=202612311000";
 import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js?v=202612311000";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js?v=202612311000";
@@ -79,12 +80,31 @@ export function buildWildChunk(cx, cz, ctx = null) {
   const platBefore = platforms.length;
   // 로컬 좌표: 월드 좌표에서 원점(worldX0/worldZ0)을 뺀 값. 플레이어 로컬 pos와 일치.
   const lx = centerWorldX - originX, lz = centerWorldZ - originZ;
-  const groundGeo = new THREE.PlaneGeometry(CHUNK + 0.4, CHUNK + 0.4, 10, 10);
+  const groundAt = (x, z) => gy + wildTerrainHeight(x + originX, z + originZ);
+  const onLake = (x, z, margin = 0) => {
+    const lake = lakeAtWorld(x + originX, z + originZ);
+    return !!lake && lake.dist < lake.influence + margin;
+  };
+  const inLakeWater = (x, z) => {
+    const lake = lakeAtWorld(x + originX, z + originZ);
+    return !!lake && lake.dist <= lake.r;
+  };
+  const groundGeo = new THREE.PlaneGeometry(CHUNK + 0.4, CHUNK + 0.4, 12, 12);
+  const gpos = groundGeo.attributes.position, gnor = groundGeo.attributes.normal;
+  for (let i = 0; i < gpos.count; i++) {
+    const vx = gpos.getX(i), vz = lz - gpos.getY(i);
+    const sample = wildTerrainSample(lx + vx + originX, vz + originZ);
+    gpos.setZ(i, sample.height);
+    const inv = 1 / Math.hypot(sample.gx, sample.gz, 1);
+    gnor.setXYZ(i, -sample.gx * inv, sample.gz * inv, inv);
+  }
+  gpos.needsUpdate = true; gnor.needsUpdate = true;
   addGroundPatch(groundGeo, cx * 31 + cz * 17, 0.2);
   const g = new THREE.Mesh(groundGeo,
     texturedMat("ground", pal.ground, (CHUNK + 0.4) / 4.5, (CHUNK + 0.4) / 4.5, true));
   tagOccluderMesh(g, "never");
-  g.rotation.x = -Math.PI / 2; g.position.set(lx, gy, lz); g.receiveShadow = true; group.add(g);
+  g.rotation.x = -Math.PI / 2; g.position.set(lx, gy, lz); g.receiveShadow = true;
+  g.userData.groundPlane = true; g.userData.wildGround = true; group.add(g);
   const rand = hashRand(cx, cz, 7);
   // 거점 프리뷰가 서는 자리(반경 40m)에는 소품을 심지 않는다 (건물 안에 나무/바위가 박히지 않게)
   const nearHub = GEOGRAPHY.hubs.some((h) => {
@@ -124,6 +144,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   // 배에 탄 동안은 항로 전체에 강이 이어져야 하므로 거점 영역에서도 그린다.
   const chunkRect = { minX: cx * CHUNK, maxX: cx * CHUNK + CHUNK,
     minZ: cz * CHUNK, maxZ: cz * CHUNK + CHUNK };
+  const waterBefore = waterZones.length;
   const inHubArea = (wx, wz) => GEOGRAPHY.hubs.some((h) => {
     const hw = worldFromLonLat(h.lon, h.lat);
     const layout = hubLayoutOf(h.id);
@@ -155,6 +176,34 @@ export function buildWildChunk(cx, cz, ctx = null) {
     }
     return out;
   };
+  for (const lake of lakesInRect(chunkRect.minX, chunkRect.maxX, chunkRect.minZ, chunkRect.maxZ)) {
+    const waterR = lake.r * 0.985;
+    const raw = [];
+    for (let i = 0; i < 40; i++) {
+      const a = i / 40 * Math.PI * 2;
+      raw.push({ x: lake.x + Math.cos(a) * waterR, z: lake.z + Math.sin(a) * waterR });
+    }
+    const poly = clipPoly(raw, chunkRect);
+    if (poly.length < 3) continue;
+    const pos = [], uv = [], idx = [];
+    for (const p of poly) {
+      pos.push(p.x - originX, gy + lake.waterY, p.z - originZ);
+      uv.push((p.x - originX) / WATER_TILE_METERS, (p.z - originZ) / WATER_TILE_METERS);
+    }
+    for (let i = 1; i < poly.length - 1; i++) idx.push(0, i, i + 1);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, waterMat(0x3e6a8a));
+    mesh.receiveShadow = true;
+    tagOccluderMesh(mesh, "never");
+    mesh.userData.lake = lake.id;
+    group.add(mesh);
+    if (!(ctx && ctx.visualOnly))
+      addCircleWaterZone(lake.x - originX, lake.z - originZ, waterR, gy + lake.waterY);
+  }
   const ribbonMesh = (seg, width, y, color, isWater) => {
     const px = seg.headingZ, pz = -seg.headingX, hw = width / 2;
     const quad = [
@@ -227,7 +276,6 @@ export function buildWildChunk(cx, cz, ctx = null) {
     group.add(mesh);
     return true;
   };
-  const waterBefore = waterZones.length;
   if (!skipRiverHere) {
     for (const seg of riverSegments()) {
       // 청크와 닿을 수 없는 구간은 건너뛴다 (확장 경계 상자 검사)
@@ -327,12 +375,13 @@ export function buildWildChunk(cx, cz, ctx = null) {
     const dummy = new THREE.Object3D();
     const trand = hashRand(cx, cz, 21);
     for (let i = 0; i < tuftCount; i++) {
-      dummy.position.set(lx + (trand() - 0.5) * (CHUNK - 2), gy + 0.02,
-        lz + (trand() - 0.5) * (CHUNK - 2));
+      const tx = lx + (trand() - 0.5) * (CHUNK - 2);
+      const tz = lz + (trand() - 0.5) * (CHUNK - 2);
+      dummy.position.set(tx, groundAt(tx, tz) + 0.02, tz);
       dummy.rotation.set(0, trand() * 6.28, 0);
-      const inRiver = riverAtWorld(dummy.position.x + originX,
-        dummy.position.z + originZ).inWater;
-      const sc = inRiver ? 0 : 0.8 + trand() * 1.1; // 강물 위에 풀을 심지 않는다
+      const inRiver = riverAtWorld(tx + originX, tz + originZ).inWater;
+      const wet = inRiver || inLakeWater(tx, tz);
+      const sc = wet ? 0 : 0.8 + trand() * 1.1;
       dummy.scale.set(sc, sc * (0.8 + trand() * 0.8), sc);
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
@@ -354,8 +403,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
     const x = lx + (rand() - 0.5) * (CHUNK - 4), z = lz + (rand() - 0.5) * (CHUNK - 4), r = rand();
     if (insideHubArea(x, z)) continue; // 거점 씬 건물과 겹치는 자리에는 심지 않는다
     if (riverAtWorld(x + originX, z + originZ).inWater) continue; // 강물 위 소품 금지
+    if (onLake(x, z)) continue;
     if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1.2 &&
         Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
+    const y0 = groundAt(x, z);
     if (info.terrain === "mountain" && r < 0.3) {
       const s2 = 4 + rand() * 6;
       // 산 발자국(본봉+곁봉+산록) 전체를 덮는 원형 충돌체. 반경이 모자라면 산 속을
@@ -367,21 +418,21 @@ export function buildWildChunk(cx, cz, ctx = null) {
       if (segs.length && !peakClearOfRoutes(wxP, wzP, footprint, segs)) blocksRoad = true;
       if (!blocksRoad) {
         group.add(mountainPeak({
-          x, z, baseY: gy, size: s2, color: 0x84848e, snow: true,
+          x, z, baseY: y0, size: s2, color: 0x84848e, snow: true,
           seed: x * 31 + z * 17, ridges: 2, skirtColor: 0x6f9a52,
         }));
-        addCircleCollider(x, z, footprint, gy + s2 * 1.76);
+        addCircleCollider(x, z, footprint, y0 + s2 * 1.76);
       }
-    } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, gy, true);
-    else if (info.terrain === "jungle" && r < 0.8) tree(x, z, gy, pal.leaf);
-    else if (info.terrain === "desert" && r < 0.5) rockAt(x, z, gy, 0.8 + rand(), 0xc8a878, 0xa89a6a);
-    else if (info.terrain === "water" && r < 0.3) bamboo(x, z, gy);
-    else if (r < 0.5) tree(x, z, gy, pal.leaf);
-    else if (r < 0.68) pineAt(x, z, gy, info.terrain === "snow");
-    else if (r < 0.85) rockAt(x, z, gy, 0.8 + rand() * 0.9,
+    } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, y0, true);
+    else if (info.terrain === "jungle" && r < 0.8) tree(x, z, y0, pal.leaf);
+    else if (info.terrain === "desert" && r < 0.5) rockAt(x, z, y0, 0.8 + rand(), 0xc8a878, 0xa89a6a);
+    else if (info.terrain === "water" && r < 0.3) bamboo(x, z, y0);
+    else if (r < 0.5) tree(x, z, y0, pal.leaf);
+    else if (r < 0.68) pineAt(x, z, y0, info.terrain === "snow");
+    else if (r < 0.85) rockAt(x, z, y0, 0.8 + rand() * 0.9,
       info.terrain === "snow" ? 0xaab8bc : 0x8a8a90,
       info.terrain === "snow" ? 0xe8f0f2 : 0x5a8a4a);
-    else lanternAt(x, z, gy);
+    else lanternAt(x, z, y0);
   }
   const shrubCount = nearHub ? 0
     : info.terrain === "desert" ? 2 : info.terrain === "snow" ? 3 : 5;
@@ -390,11 +441,12 @@ export function buildWildChunk(cx, cz, ctx = null) {
     const x = lx + (srand() - 0.5) * (CHUNK - 4), z = lz + (srand() - 0.5) * (CHUNK - 4);
     if (insideHubArea(x, z)) continue;
     if (riverAtWorld(x + originX, z + originZ).inWater) continue;
+    if (onLake(x, z)) continue;
     if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1 &&
         Math.abs(z - siteZ) < siteSize.d / 2 + 1) continue;
     const leaf = info.terrain === "desert" ? 0x8a8a5a
       : info.terrain === "snow" ? 0x94a6a4 : pal.leaf;
-    shrub(x, z, gy, leaf);
+    shrub(x, z, groundAt(x, z), leaf);
   }
   // 길가 객잔/폐사찰 (탐색 포인트, 드물게). 객잔은 주인·점소이가 상주하는
   // 정보·의뢰 거점이다 (roadside-inn.js). 서라운드(visualOnly)에서는 건물만
@@ -969,14 +1021,14 @@ export function showTravelEvent(kind) {
   } else { // injured
     const hurt = makeNpc("travel_injured", "부상당한 행인", p.pos.x + 2, p.pos.z - 5,
       0x9a7a4a, "도와주시오…", "commoner", 0);
-    hurt.mesh.group.rotation.z = Math.PI / 2; hurt.mesh.group.position.y = 0.3;
+    hurt.mesh.group.rotation.z = Math.PI / 2; hurt.mesh.group.position.y = hurt.pos.y + 0.3;
     collectOccluders();
     showMenu("길가에 부상당한 행인이 쓰러져 있다. 도와달라고 손을 뻗는다.", [
       { label: "치료해 주고 객잔까지 데려다준다 (6시간 지연)", fn: () => {
           p.standing = clampStanding(p.standing + 5);
           addLedger("traveler", "player", "gratitude", 15, "길에서 구해줌");
           advanceGameTime(6 * 60);
-          hurt.mesh.group.rotation.z = 0; hurt.mesh.group.position.y = 0;
+          hurt.mesh.group.rotation.z = 0; hurt.mesh.group.position.y = hurt.pos.y;
           resume("행인을 구했다. 평판 +5, 은혜가 기록됐다. 6시간 지연"); } },
       { label: "지나친다", fn: () => {
           if (S.faction === "jeongpa") {

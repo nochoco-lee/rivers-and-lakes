@@ -70,6 +70,7 @@ class El {
   set innerHTML(v) { if (!v) this.children = []; this._html = v; }
   get innerHTML() { return this._html || ""; }
   appendChild(c) { this.children.push(c); c.parent = this; return c; }
+  append(...nodes) { for (const n of nodes) this.appendChild(n); }
   addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); }
   dispatch(type) { const e = { preventDefault() {}, target: this, detail: 1 };
     for (const fn of this._listeners[type] || []) fn(e);
@@ -91,6 +92,9 @@ class El {
   }
   getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 600 }; }
   setPointerCapture() {}
+  setAttribute(k, v) { (this._attrs ||= {})[k] = String(v); }
+  getAttribute(k) { return this._attrs?.[k] ?? null; }
+  removeAttribute(k) { if (this._attrs) delete this._attrs[k]; }
   closest() { return null; }
   querySelectorAll() { return []; }
 }
@@ -250,6 +254,7 @@ const riverMod = await import(`../src/game/river.js${q}`);
 const coreRiver = await import("../src/core/river.ts");
 const { restoreWilderness } = await import(`../src/game/wilderness.js${q}`);
 const { bridgePoints, portAtHub, riverAtWorld, hubWorldPos, WORLD_SCALE } = await import(`../src/game/data.js${q}`);
+const wildTerrainMod = await import(`../src/game/wild-terrain.js${q}`);
 const { waterAt } = await import(`../src/game/physics.js${q}`);
 const coreCrime = await import("../src/core/crime.ts");
 const horseMod = await import(`../src/game/horse.js${q}`);
@@ -905,6 +910,67 @@ check("물·산 지형 연출: 공용 파동 물 재질·UV 미터 타일·절�
   assert.ok(sceneMod.skyUniforms.cloudCover.value > 0 && sceneMod.skyUniforms.cloudColor.value, "구름 유니폼");
   console.log(`    waterMats=${ws.materials} offsets=${ws.offset.map((v) => v.toFixed(2)).join(",")} ` +
     `peaks=${st.variants} rockTris=${st.rockTriangles} snowTris=${st.snowTriangles}`);
+});
+
+check("야외 지형 연출: 완만한 언덕·호수 수면·물 판정·지면 메시 높이", () => {
+  loadLocation("hangzhou", "travel");
+  S.player.pos.set(0, 0, 184.8);
+  enterWilderness(0, 1);
+  const w = S.wilderness;
+  S.roadEvents = []; S.npcs = []; S.revenge = null; S.duel = null;
+  S.boatVoyage = null; S.ride = null; S.horse.mounted = false;
+  S.wilderness.eventAtMeters = 1e9; S.menuOpen = false;
+  let hill = null;
+  for (let r = 80; r <= 900 && !hill; r += 90)
+    for (let a = 0; a < 16 && !hill; a += 2) {
+      const x = w.worldX + Math.cos(a * Math.PI / 8) * r;
+      const z = w.worldZ + Math.sin(a * Math.PI / 8) * r;
+      const s = wildTerrainMod.wildTerrainSample(x, z);
+      if (s.height > 0.28 && !wildTerrainMod.lakeAtWorld(x, z)) hill = { x, z, h: s.height };
+    }
+  assert.ok(hill, "언덕 지점");
+  w.worldX = hill.x; w.worldZ = hill.z;
+  S.player.pos.set(hill.x - w.worldX0, 0, hill.z - w.worldZ0);
+  updateWildChunks();
+  assert.ok(Math.abs(physicsMod.groundHeight(S.player.pos.x, S.player.pos.z, 0) - hill.h) < 0.05,
+    `언덕 충돌 높이 ${physicsMod.groundHeight(S.player.pos.x, S.player.pos.z, 0)} vs ${hill.h}`);
+  let maxGround = -Infinity, minGround = Infinity, wildGrounds = 0;
+  for (const c of M.chunkGroup.children) c.traverse((m) => {
+    if (!m.isMesh || !m.userData.wildGround) return;
+    wildGrounds++;
+    const pos = m.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const h = pos.getZ(i);
+      maxGround = Math.max(maxGround, h); minGround = Math.min(minGround, h);
+    }
+  });
+  assert.ok(wildGrounds >= 9, `야외 지면 메시 ${wildGrounds}`);
+  assert.ok(maxGround > 0.2, `지면 메시 언덕 ${maxGround.toFixed(2)}`);
+  assert.ok(minGround >= -0.01, `언덕 지면 음수 없음 ${minGround.toFixed(2)}`);
+  const lakes = wildTerrainMod.lakesInRect(w.worldX - 500, w.worldX + 500,
+    w.worldZ - 500, w.worldZ + 500);
+  assert.ok(lakes.length > 0, "주변 호수");
+  const lake = lakes[0];
+  w.worldX = lake.x; w.worldZ = lake.z;
+  S.player.pos.set(lake.x - w.worldX0, 0, lake.z - w.worldZ0);
+  updateWildChunks();
+  const waterZone = waterAt(S.player.pos.x, S.player.pos.z);
+  assert.ok(waterZone && Math.abs(waterZone.surfaceY - lake.waterY) < 1e-6,
+    `호수 물 판정 ${waterZone?.surfaceY}`);
+  assert.ok(physicsMod.groundHeight(S.player.pos.x, S.player.pos.z, 0) < lake.waterY,
+    "호수 바닥은 수면 아래");
+  let lakeMeshes = 0, lakeShared = 0;
+  M.chunkGroup.traverse((m) => {
+    if (m.isMesh && m.userData.lake === lake.id) {
+      lakeMeshes++;
+      if (m.material.userData?.sharedMat) lakeShared++;
+    }
+  });
+  assert.ok(lakeMeshes > 0, "호수 수면 메시");
+  assert.equal(lakeShared, lakeMeshes, "호수 공용 물 재질");
+  const outside = waterAt(S.player.pos.x + lake.r * 1.3, S.player.pos.z);
+  assert.equal(outside, null, "호수 밖은 마른 땅");
+  loadLocation("hangzhou", "travel");
 });
 
 check("말 걸음: 서 있으면 다리가 멈추고 달리면 움직인다", () => {

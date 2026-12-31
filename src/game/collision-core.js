@@ -48,7 +48,10 @@ export function colliderContains(c, x, z) {
 export function waterAtFrom(waterZones, x, z) {
   for (const w of waterZones) {
     if (x < w.minX || x > w.maxX || z < w.minZ || z > w.maxZ) continue;
-    if (w.rot) {
+    if (w.circle) {
+      const dx = x - w.circle.cx, dz = z - w.circle.cz;
+      if (dx * dx + dz * dz > w.circle.r * w.circle.r) continue;
+    } else if (w.rot) {
       const dx = x - w.rot.cx, dz = z - w.rot.cz;
       const side = dx * w.rot.cos - dz * w.rot.sin;
       const fwd = dx * w.rot.sin + dz * w.rot.cos;
@@ -58,9 +61,9 @@ export function waterAtFrom(waterZones, x, z) {
   }
   return null;
 }
-export function groundHeightFrom(platforms, ramps, x, z, feetY) {
+export function groundHeightFrom(platforms, ramps, x, z, feetY, base = 0) {
   // 잠금·제외 없음: 발판 윗면이 발끝 + GROUND_STEP_MAX 안이면 누구든 그 위에 선다 (순수 물리).
-  let g = 0;
+  let g = base;
   for (const p of platforms) {
     if (!platformContains(p, x, z) || p.top > feetY + GROUND_STEP_MAX) continue;
     // 열린 건물 지붕 플랫폼은 실내(벽 윗면보다 아래)에서 천장으로 밟히면 안 된다.
@@ -77,8 +80,8 @@ export function groundHeightFrom(platforms, ramps, x, z, feetY) {
 }
 // 지형 표면 높이: 지붕 같은 좁은 플랫폼은 제외하고 테라스·비탈·산길만 본다.
 // 경사 판정(오를 수 있는가)은 이 표면 기준으로 한다.
-export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z) {
-  let g = 0;
+export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z, base = 0) {
+  let g = base;
   for (const p of platforms) {
     if (p.step) continue; // 걷기용 낮은 단차(실내 마루·문턱)는 경사 판정에서 뺀다
     if (p.roofRect) continue; // 지붕 플랫폼은 지형이 아니다 — 큰 전각(40x40 첨탑)의 넓은 지붕 띠가
@@ -100,7 +103,8 @@ export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z) {
   return g;
 }
 // 현재 지점 지형: 높이·경사도·기울기·노면 종류. 산길이 거친 비탈과 겹치면 산길 우선.
-export function terrainAtFrom(platforms, colliders, ramps, roughZones, x, z, feetY = 99) {
+export function terrainAtFrom(platforms, colliders, ramps, roughZones, x, z, feetY = 99, baseInfo = null) {
+  const base = typeof baseInfo === "number" ? baseInfo : (baseInfo?.height ?? 0);
   let best = null;
   for (const r of ramps) {
     if (r.step) continue; // 걷기 단차 경사로는 지형(경사·미끄러짐)이 아니다
@@ -114,9 +118,13 @@ export function terrainAtFrom(platforms, colliders, ramps, roughZones, x, z, fee
         (Math.abs(cand.height - best.height) <= 0.02 && best.rough && !cand.rough))
       best = cand;
   }
-  const platH = groundHeightFrom(platforms, ramps, x, z, feetY);
-  if (!best || platH > best.height + 0.02)
-    best = { height: platH, grade: 0, gx: 0, gz: 0, kind: "flat", rough: false };
+  const platH = groundHeightFrom(platforms, ramps, x, z, feetY, base);
+  if (!best || platH > best.height + 0.02) {
+    const gx = baseInfo && typeof baseInfo === "object" ? (baseInfo.gx || 0) : 0;
+    const gz = baseInfo && typeof baseInfo === "object" ? (baseInfo.gz || 0) : 0;
+    const grade = baseInfo && typeof baseInfo === "object" ? (baseInfo.grade || Math.hypot(gx, gz)) : 0;
+    best = { height: platH, grade, gx, gz, kind: grade > 0.01 ? "slope" : "flat", rough: false };
+  }
   if (!best.rough && best.kind !== "path")
     for (const rz of roughZones)
       if (x >= rz.minX && x <= rz.maxX && z >= rz.minZ && z <= rz.maxZ) {
@@ -172,8 +180,8 @@ export function isUnderRamp(ramps, x, z, feetY) {
   return ramps.some((r) => x >= r.minX && x <= r.maxX &&
     z >= r.minZ && z <= r.maxZ && rampHeightAt(r, x, z) > feetY + GROUND_STEP_MAX);
 }
-export function spawnSurfaceHeightFrom(platforms, colliders, ramps, x, z) {
-  let g = 0;
+export function spawnSurfaceHeightFrom(platforms, colliders, ramps, x, z, base = 0) {
+  let g = base;
   for (const p of platforms) {
     if (p.sky) continue; // 하늘에 떠 있는 매화장 하늘 기둥 발판은 지면(스폰·회복 높이)이 아니다 — 잠금이 아니라 위치 문제
     if (!platformContains(p, x, z)) continue;
