@@ -6,7 +6,7 @@
 // 숫자 능력치는 머리 위에 띄우지 않는다(사용자 "보여 주지 말고 겪게 하라").
 // 인물 살펴보기에서는 통일된 36단계 무협 경지(9대 경지 × 4소경지)로만 표현한다 — realm.js.
 //   예: 혜공 무공 96 → 현경 초입 · 청운 경공 86 → 초절정 중기 · 진소이 무공 11 → 범인 후기
-import { realmFromScore } from "./realm.js?v=202612311000";
+import { realmFromScore } from "./realm.js?v=202612311100";
 
 /** 0..100 능력치 → 36단계 경지 등급 { key, name, title, note, realm }. */
 export function qualitativeTier(score) {
@@ -46,6 +46,14 @@ export function findProfile(id, profiles) {
 /** 머리 위 이름표용 짧은 이름(개인 이름·법명). */
 export function profileName(profile) {
   return profile?.name || "";
+}
+
+/** 머리 위 2줄 이름표의 아랫줄 — 직함(예: "지객승"·"점소이"). 이름과 같거나 비면 빈 문자열(1줄로만 그린다). */
+export function nameplateSub(profile) {
+  if (!profile) return "";
+  const sub = String(profile.title || "").trim();
+  if (!sub || sub === profile.name) return "";
+  return sub;
 }
 
 /** `혜공 (방장 스님) · 숭산 노수(嵩山老叟)` — 메뉴 머리말·인물 카드 제목. */
@@ -166,3 +174,66 @@ export function profileInfoLines(profile, byId) {
 export function profileInfoText(profile, byId) {
   return profileInfoLines(profile, byId).join("\n");
 }
+
+// ---------- 거점별 프로필 JSON 로더 (2026-12-31 Batch 1) ----------
+// 소림 115명은 기존 data/npc-profiles.json + data.js 내장 미러(NPC_PROFILES_EMBEDDED)를 그대로 쓰고,
+// 정파 7개 거점(513명)은 data/npc-profiles/{hubId}.json 을 거점 진입 전에 그 파일만 fetch 해 캐시한다.
+//   · 무협 번들 비대화 방지: data.js 에 인라인하지 않는다(거점당 ~45KB).
+//   · 로딩 타이밍: wilderness/issues 등 진입 경로가 거점 반경 안에 들면 preloadNpcProfiles(hubId)를 먼저 불러
+//     캐시에 넣는다. 혹시 늦게 도착해도 hub-layout 이 이름표·프로필을 나중에 덧입힌다(안전 폴백: pc 없이 직함 이름).
+//   · fetch 실패 시: 소림은 기존 내장 미러, 다른 거점은 프로필 없이 안전 폴백(재시도는 30초 뒤).
+export const NPC_PROFILE_SPLIT_HUBS = ["wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"];
+export const NPC_PROFILE_VERSION = "202612311100";
+const hubProfiles = new Map();   // hubId -> profiles[]
+const hubRequests = new Map();   // hubId -> Promise<profiles[]|null>
+const hubFailedAt = new Map();   // hubId -> 마지막 실패 시각(ms)
+const PROFILE_RETRY_MS = 30000;
+
+/** 테스트·폴백용: 거점 프로필을 직접 캐시에 넣는다. */
+export function setNpcProfiles(hubId, profiles) {
+  if (hubId && Array.isArray(profiles) && profiles.length) hubProfiles.set(hubId, profiles);
+}
+/** 캐시 초기화(테스트용). */
+export function resetNpcProfileCache() { hubProfiles.clear(); hubRequests.clear(); hubFailedAt.clear(); }
+/** 동기 조회 — 캐시에 있으면 프로필 배열, 없으면 null. */
+export function npcProfilesFor(hubId) {
+  return hubProfiles.get(hubId) || null;
+}
+/** 프로필 로드(비동기). 이미 캐시에 있으면 즉시 resolve. 실패 시 null. */
+export function loadNpcProfiles(hubId, opts = {}) {
+  if (!hubId) return Promise.resolve(null);
+  const cached = hubProfiles.get(hubId);
+  if (cached) return Promise.resolve(cached);
+  if (!NPC_PROFILE_SPLIT_HUBS.includes(hubId)) return Promise.resolve(null); // 소림 등은 기존 경로(data.js)
+  if (hubRequests.has(hubId)) return hubRequests.get(hubId);
+  const now = Date.now();
+  const failedAt = hubFailedAt.get(hubId);
+  if (failedAt && now - failedAt < PROFILE_RETRY_MS && !opts.retry) return Promise.resolve(null);
+  const fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch : null);
+  let url = null;
+  if (opts.url) url = opts.url;
+  else {
+    const base = opts.baseUri || (typeof document !== "undefined" && document.baseURI) || undefined;
+    try { url = new URL(`data/npc-profiles/${hubId}.json?v=${NPC_PROFILE_VERSION}`, base).href; } catch { url = null; }
+  }
+  if (!fetchImpl || !url) return Promise.resolve(null);
+  const p = Promise.resolve()
+    .then(() => fetchImpl(url))
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((data) => {
+      hubRequests.delete(hubId);
+      if (data && data.schemaVersion === 1 && data.hubId === hubId && Array.isArray(data.profiles) && data.profiles.length) {
+        hubProfiles.set(hubId, data.profiles);
+        hubFailedAt.delete(hubId);
+        if (typeof console !== "undefined") console.info("[npc-profiles] loaded", hubId, data.profiles.length, "profiles");
+        return data.profiles;
+      }
+      hubFailedAt.set(hubId, Date.now());
+      return null;
+    })
+    .catch(() => { hubRequests.delete(hubId); hubFailedAt.set(hubId, Date.now()); return null; });
+  hubRequests.set(hubId, p);
+  return p;
+}
+/** 거점 진입 전 미리 받아 두는 별칭(캐시 hit 이면 즉시 끝난다). */
+export function preloadNpcProfiles(hubId, opts = {}) { return loadNpcProfiles(hubId, opts); }

@@ -91,6 +91,109 @@ export const SHAOLIN_FEMALE_IDS = new Set([
   "shaolin_school_student", "shaolin_rest_guest", "shaolin_stall_tteok", "shaolin_stall_herb", "shaolin_stall_tea",
   "shaolin_pilgrim1", "shaolin_pilgrim2", "shaolin_pilgrim3", "shaolin_inn_rumor", "shaolin_market_incense",
 ]);
+// ---------- 정파 7개 거점 문파 고증 (2026-12-31 Batch 1: 무당·화산·아미·곤륜·청성·공동·점창) ----------
+//   · 무당파 도사 = 상투(topknot) + 청·백·현 태극 도포.
+//   · 화산파 검객 = topknot/loose + 청·백·매화연홍 검객복.
+//   · 아미파 비구니(사태·여승·스님·노수·법사·사범·장로·수제자·문지기…) = 민머리(bald) + 절제된 회청·황갈 승복,
+//     속가 여제자·여신도 = 쪽머리/묶은머리(bun/loose) + 소박한 아미 복색. 아미파 문중은 전원 여성.
+//   · 곤륜파 = 백·옥청·빙백 도포 / 청성파 = 송록·청회·심청 도포 / 공동파 = 황갈·먹회·암록 무복 / 점창파 = 남백·청옥·연회 검객복.
+//   · 속인(마을 상인·주민·노점 등)은 기존 속인 팔레트·머리 규칙 그대로.
+export const SECT_HUB_IDS = ["wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"];
+const SECT_HUB_SET = new Set(SECT_HUB_IDS);
+export const SECT_PALETTES = {
+  wudang: [
+    { key: "wd0", name: "태극 백도포", robe: 0xd9d5c8, robeDark: 0x2f4661, inner: 0xece8dc, sash: 0x30507a, trousers: 0x2f3846 },
+    { key: "wd1", name: "청백 도포", robe: 0x42607e, robeDark: 0x27394c, inner: 0xe2dfd2, sash: 0xd7d2c4, trousers: 0x2c3440 },
+    { key: "wd2", name: "현청 도포", robe: 0x2b3a4d, robeDark: 0x17202c, inner: 0xccd1d6, sash: 0xc7c0ae, trousers: 0x1f2630 },
+    { key: "wd3", name: "청회 도포", robe: 0x55697a, robeDark: 0x33414e, inner: 0xe4e0d4, sash: 0xb49a62, trousers: 0x343c46 },
+    { key: "wd4", name: "백현 도포", robe: 0xc6cacd, robeDark: 0x39424c, inner: 0xf0ece2, sash: 0x2c3f56, trousers: 0x3a4149 },
+    { key: "wd5", name: "태청 도포", robe: 0x36546f, robeDark: 0x1f3347, inner: 0xdcd8c8, sash: 0xd8d3c4, trousers: 0x28303a },
+  ],
+  huashan: [
+    { key: "hs0", name: "청백 검객복", robe: 0xd3d0c8, robeDark: 0x5e2147, inner: 0xeeeae0, sash: 0x9a3a52, trousers: 0x2c3440 },
+    { key: "hs1", name: "매화연홍 검객복", robe: 0x3d5c7a, robeDark: 0x26394f, inner: 0xe6e2d6, sash: 0xc85a7a, trousers: 0x2c3240 },
+    { key: "hs2", name: "청운 검객복", robe: 0x4a6a86, robeDark: 0x2c4058, inner: 0xdcd8ca, sash: 0xb04a62, trousers: 0x2a303c },
+    { key: "hs3", name: "백매 검객복", robe: 0xe0dcd2, robeDark: 0x4c6a84, inner: 0xf2eee4, sash: 0xc85a7a, trousers: 0x343c4a },
+    { key: "hs4", name: "월백 검객복", robe: 0xc8ccd0, robeDark: 0x5a3048, inner: 0xeeeadf, sash: 0x8a2e44, trousers: 0x30343e },
+    { key: "hs5", name: "심청 검객복", robe: 0x2f4a64, robeDark: 0x1c2e42, inner: 0xd6d6ca, sash: 0xd06a84, trousers: 0x262c38 },
+  ],
+  emei: [], // 아미파 문중은 비구니=승복(MONK_PALETTES) · 속가 여제자=EMEI_LAY_PALETTES
+  kunlun: [
+    { key: "kl0", name: "빙백 도포", robe: 0xe4e8ea, robeDark: 0x7f97ab, inner: 0xf4f6f6, sash: 0x5f7f9a, trousers: 0x8aa0b2 },
+    { key: "kl1", name: "옥청 도포", robe: 0x7fa3b8, robeDark: 0x4c6b82, inner: 0xeef2f2, sash: 0xd6e0e4, trousers: 0x566f82 },
+    { key: "kl2", name: "설산 도포", robe: 0xc4d2da, robeDark: 0x64819a, inner: 0xf2f4f4, sash: 0x45627a, trousers: 0x7890a2 },
+    { key: "kl3", name: "빙심 도포", robe: 0x3f5f7c, robeDark: 0x243a50, inner: 0xe2eaee, sash: 0xb8c8d2, trousers: 0x2c3c4c },
+    { key: "kl4", name: "옥빙 도포", robe: 0xa8c4d2, robeDark: 0x5a7a92, inner: 0xf0f4f4, sash: 0x2f4e68, trousers: 0x5c7386 },
+    { key: "kl5", name: "한설 도포", robe: 0xd6dfe4, robeDark: 0x48647e, inner: 0xf6f7f7, sash: 0x7f97ab, trousers: 0x6a8296 },
+  ],
+  qingcheng: [
+    { key: "qc0", name: "송록 도포", robe: 0x3f6a58, robeDark: 0x254238, inner: 0xdfe4d6, sash: 0x9a8a56, trousers: 0x2e3a34 },
+    { key: "qc1", name: "청회 도포", robe: 0x4f666e, robeDark: 0x2e4048, inner: 0xd8dcd4, sash: 0x6a7a52, trousers: 0x303a3e },
+    { key: "qc2", name: "심청 도포", robe: 0x2c4a56, robeDark: 0x182e38, inner: 0xd2d8d2, sash: 0x8a7a48, trousers: 0x222e34 },
+    { key: "qc3", name: "송청 도포", robe: 0x35605a, robeDark: 0x1f3c38, inner: 0xe0e4d8, sash: 0xa89258, trousers: 0x2a3632 },
+    { key: "qc4", name: "죽청 도포", robe: 0x46785c, robeDark: 0x2a4a3a, inner: 0xdee4d4, sash: 0x4a6a6a, trousers: 0x2e3c32 },
+    { key: "qc5", name: "청록 도포", robe: 0x3a5e6a, robeDark: 0x203a44, inner: 0xd6dcd4, sash: 0x7a8a4e, trousers: 0x28343a },
+  ],
+  kongtong: [
+    { key: "kt0", name: "황갈 무복", robe: 0x8a6a3c, robeDark: 0x5c4424, inner: 0xd8caac, sash: 0x4a3a26, trousers: 0x3e362c },
+    { key: "kt1", name: "먹회 무복", robe: 0x4a4741, robeDark: 0x2c2a26, inner: 0xcfc6b2, sash: 0x6a5234, trousers: 0x32302c },
+    { key: "kt2", name: "암록 무복", robe: 0x3a4a3a, robeDark: 0x222e22, inner: 0xccc6b0, sash: 0x7a5e38, trousers: 0x2a302a },
+    { key: "kt3", name: "황토 무복", robe: 0x7a5e36, robeDark: 0x4e3c20, inner: 0xd4c6a8, sash: 0x3a3024, trousers: 0x38322a },
+    { key: "kt4", name: "회갈 무복", robe: 0x625a4a, robeDark: 0x3e382c, inner: 0xcabfa8, sash: 0x5c4630, trousers: 0x322e28 },
+    { key: "kt5", name: "농회 무복", robe: 0x504c3c, robeDark: 0x302d24, inner: 0xcfc8b4, sash: 0x806440, trousers: 0x34302a },
+  ],
+  diancang: [
+    { key: "dc0", name: "남백 검객복", robe: 0xdcd8ce, robeDark: 0x4a7a72, inner: 0xf0ece2, sash: 0xb86a5a, trousers: 0x3a4a48 },
+    { key: "dc1", name: "청옥 검객복", robe: 0x4a8a7e, robeDark: 0x2c5a52, inner: 0xe2e6dc, sash: 0xc8b078, trousers: 0x2e3e3c },
+    { key: "dc2", name: "연회 검객복", robe: 0x8a7a82, robeDark: 0x5a4a54, inner: 0xe6e0d6, sash: 0xc46a72, trousers: 0x3a3238 },
+    { key: "dc3", name: "옥청 검객복", robe: 0x5a8a8a, robeDark: 0x356060, inner: 0xdee4dc, sash: 0xa8a070, trousers: 0x324444 },
+    { key: "dc4", name: "남백청 검객복", robe: 0xc8d0ca, robeDark: 0x3f6e68, inner: 0xeeeae0, sash: 0x9a5a52, trousers: 0x3c4c4a },
+    { key: "dc5", name: "창산 검객복", robe: 0x3e6a68, robeDark: 0x244444, inner: 0xd8ded6, sash: 0xc0906a, trousers: 0x2a3636 },
+  ],
+};
+// 아미파 속가 여제자·여신도 — 절제되고 소박한 아미 복색 (화려한 강남 색은 쓰지 않는다)
+export const EMEI_LAY_PALETTES = [
+  { key: "em0", name: "아미 회백 무명", robe: 0xcfd2cc, robeDark: 0x87948e, inner: 0xeeece4, sash: 0x6a7a72, trousers: 0x6a706c },
+  { key: "em1", name: "아미 담청 무명", robe: 0x6e8a8e, robeDark: 0x466066, inner: 0xe4e8e2, sash: 0xb0a888, trousers: 0x4c5a5c },
+  { key: "em2", name: "아미 연갈 무명", robe: 0xa89878, robeDark: 0x746848, inner: 0xeee8d8, sash: 0x7a6a4c, trousers: 0x605a48 },
+  { key: "em3", name: "아미 옥회 무명", robe: 0x7c9484, robeDark: 0x50685a, inner: 0xe6e8dc, sash: 0x948a68, trousers: 0x50594e },
+  { key: "em4", name: "아미 소청 무명", robe: 0x8ea2a6, robeDark: 0x5c7076, inner: 0xe8ece8, sash: 0xa09474, trousers: 0x586466 },
+];
+const SECT_NON_MEMBER_RE = /손님|나그네|여행객|노인$|주인$|객$/;
+const EMEI_NUN_RE = /사태|여승|스님|노수|노승|법사|사범|장로|장문인|계율원|수제자|사형|승방|문지기|암자/;
+
+/** NPC id 접두(무당_… 처럼 hub_ 접두)로 거점 id 를 얻는다. */
+export function hubOfNpcId(id) {
+  const s = String(id || "");
+  const i = s.indexOf("_");
+  return i > 0 ? s.slice(0, i) : "";
+}
+
+/**
+ * 정파 7개 거점 문파 고증 분류. 대상이 아니면 null.
+ * 반환: { hub, member, nun, gender: 'm'|'f'|null }
+ *  · member: 문파 사람(도사·제자·장로·사범·문지기·지기·향도 등). zone 이 village 거나 손님·노인·주인·차객 이면 속인.
+ *  · 아미파는 문중 전원 여성 — 사태·여승·스님·노수·노승·법사·사범·장로·장문인·계율원·수제자·사형·승방·문지기·암자 는 비구니(nun, bald).
+ */
+export function sectClassFor(input = {}) {
+  const p = input.profile || input;
+  const id = String(p.id || input.id || "");
+  const hub = String(input.hub || p.hub || hubOfNpcId(id));
+  if (!SECT_HUB_SET.has(hub)) return null;
+  const title = String(p.title || p.roleTitle || input.title || input.roleTitle || "");
+  const zone = String(input.zone || p.zone || "");
+  let member;
+  if (zone) member = zone !== "village" && !SECT_NON_MEMBER_RE.test(title);
+  else member = !SECT_NON_MEMBER_RE.test(title) && /도사|도동|법사|제자|사형|사범|장로|장문인|수제자|수련생|스님|노수|노승|사태|향도|필사|강사|집사|지기|약동|조수|문지기|순찰|수호|산책|약초꾼|대장장이|검수련생|수문|계율원/.test(title);
+  if (!member) return { hub, member: false, nun: false, gender: null };
+  const g = p.gender === "f" ? "f" : (p.gender === "m" ? "m" : null);
+  if (hub === "emei") {
+    const nun = EMEI_NUN_RE.test(title);
+    return { hub, member: true, nun, gender: "f" };
+  }
+  return { hub, member: true, nun: false, gender: g };
+}
+
 const MONK_TITLE_RE = /승려|스님|무승|노승|행자승|행자|대사|주지|방장|좌주|법사|장로|사형|사범|제자|시자|주사|면벽\s*고수|향도승|수문승|차승|약초승|순례승|소문승|연습승|수련승|구경승|참배\s*승리|승$/;
 const DHARMA_PREFIX = /^(혜|각|도|법|청|심|무|정|원|연|성|고|수|문|차|기|묵|선|여)/;
 
@@ -98,6 +201,7 @@ const DHARMA_PREFIX = /^(혜|각|도|법|청|심|무|정|원|연|성|고|수|문
 export function isMonkProfile(input = {}) {
   const id = String(input.id || "");
   if (SHAOLIN_MONK_IDS.has(id)) return true;
+  if (SECT_HUB_SET.has(hubOfNpcId(id))) return false; // 7개 정파 거점은 sectClassFor 가 판정(아미 비구니는 monk 로 따로 처리)
   const title = `${input.title || ""} ${input.roleTitle || ""}`.trim();
   if (title && MONK_TITLE_RE.test(title)) return true;
   const name = String(input.name || "");
@@ -106,8 +210,18 @@ export function isMonkProfile(input = {}) {
 }
 /** 속인 여성 여부 (소림 확정 목록 + 이름 끝 글자 휴리스틱). 승려는 항상 남성. */
 export function isFemaleProfile(input = {}) {
+  const p = input.profile || input;
+  const id = String(p.id || input.id || "");
+  if (SHAOLIN_MONK_IDS.has(id)) return false;
+  if (p.gender === "f") return true;
+  if (p.gender === "m") return false;
+  if (SECT_HUB_SET.has(hubOfNpcId(id))) {
+    const sc = sectClassFor(input);
+    if (sc && sc.member) return sc.gender === "f";
+    if (SHAOLIN_FEMALE_IDS.has(id)) return true;
+    return false;
+  }
   if (isMonkProfile(input)) return false;
-  const id = String(input.id || "");
   if (SHAOLIN_FEMALE_IDS.has(id)) return true;
   if (/^shaolin_|^sobor_/.test(id)) return false;
   return /[아연령분하선심옥롱정숙]$/.test(String(input.name || "")) && !/노인|영감|장인|선생/.test(`${input.title || ""}${input.job || ""}`);
@@ -149,12 +263,25 @@ export function npcDna(input = {}) {
   const seed = dnaHash([id, name, title, role, job, age, grit, martial, personality, origin].join("|"));
   const rnd = dnaRandom(seed);
   const R = () => rnd();
-  const monk = isMonkProfile({ id, name, title, role, job });
-  const gender = isFemaleProfile({ id, name, title, role, job }) ? "f" : "m";
+  const sect = sectClassFor(input);
+  const monk = sect && sect.member ? !!sect.nun : isMonkProfile({ id, name, title, role, job });
+  const gender = sect && sect.member
+    ? (sect.gender || (sect.nun ? "f" : "m"))
+    : (isFemaleProfile({ id, name, title, role, job, profile: p }) ? "f" : "m");
 
   // ── 머리 ──
+  // 7개 정파 거점 문파원: 무당 도사=상투 고정, 곤륜·청성·공동 도사/제자=상투 중심(젊은 제자는 묶은머리),
+  // 화산·점창 검객=상투/묶은머리, 아미 비구니=민머리(monk), 아미 속가 여제자=쪽머리/묶은머리.
+  const sectRnd = dnaRandom(seed ^ 0x2f6b3c1d)();
   let hair;
   if (monk) hair = "bald";
+  else if (sect && sect.member) {
+    if (gender === "f") hair = sectRnd < 0.62 ? "bun" : "loose";
+    else if (sect.hub === "wudang") hair = "topknot";
+    else if (/장로|장문인|법사|사범|강사|도사|도동|도정|수제자|사형|집사/.test(title)) hair = "topknot";
+    else if (sect.hub === "huashan" || sect.hub === "diancang") hair = sectRnd < 0.5 ? "topknot" : "loose";
+    else hair = sectRnd < 0.6 ? "topknot" : "loose";
+  }
   else if (gender === "f") hair = age < 17 ? "loose" : "bun";
   else if (age < 16) hair = R() < 0.5 ? "loose" : "topknot";
   else {
@@ -219,6 +346,13 @@ export function npcDna(input = {}) {
     const senior = /장로|방장|법사|좌주|사범|노승|주사|대사|수제자|사형|고수|승려|차승|약초승|시자/.test(title) || martial >= 60;
     const pool = senior ? [3, 2, 6, 7, 1, 0] : [0, 1, 4, 5, 7, 2, 6, 3];
     pal = MONK_PALETTES[pool[Math.floor(R() * pool.length) % pool.length]];
+  } else if (sect && sect.member) {
+    if (sect.hub === "emei") {
+      pal = EMEI_LAY_PALETTES[Math.floor(R() * EMEI_LAY_PALETTES.length) % EMEI_LAY_PALETTES.length];
+    } else {
+      const list = SECT_PALETTES[sect.hub];
+      pal = list[Math.floor(R() * list.length) % list.length];
+    }
   } else if (gender === "f") {
     pal = LAY_PALETTES[FEMALE_LAY_PALETTES[Math.floor(R() * FEMALE_LAY_PALETTES.length) % FEMALE_LAY_PALETTES.length]];
   } else {

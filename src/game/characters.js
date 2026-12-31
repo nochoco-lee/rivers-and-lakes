@@ -1,16 +1,16 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612311000";
-import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612311000";
-import { loadHeroPlayer } from "./hero-player.js?v=202612311000";
-import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js?v=202612311000";
-import { windMat } from "./wind.js?v=202612311000";
-import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612311000";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612311000";
-import { addCollider, groundHeight } from "./physics.js?v=202612311000";
-import { Part } from "./geom.js?v=202612311000";
-import { createAbbotAvatar } from "./rig.js?v=202612311000";
-import { createNpcV2Avatar } from "./npc-v2.js?v=202612311000";
+import { M, S } from "./state.js?v=202612311100";
+import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612311100";
+import { loadHeroPlayer } from "./hero-player.js?v=202612311100";
+import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js?v=202612311100";
+import { windMat } from "./wind.js?v=202612311100";
+import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612311100";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612311100";
+import { addCollider, groundHeight } from "./physics.js?v=202612311100";
+import { Part } from "./geom.js?v=202612311100";
+import { createAbbotAvatar } from "./rig.js?v=202612311100";
+import { createNpcV2Avatar } from "./npc-v2.js?v=202612311100";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -320,6 +320,7 @@ export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0, o
     // 로드에 실패하면 예전 일반 인물(makePerson)로 안전 폴백.
     m = createNpcV2Avatar(M.chunkGroup, {
       id, profile: opts.profile || null, role, job: opts.job, roleTitle: opts.roleTitle || name, name,
+      zone: opts.zone || null, hub: opts.hub || null,
       onFail: (person, g) => {
         g.scale.set(1, 1, 1);
         const fb = makePerson(color, color, g, styleForNpc(name, role), id + name);

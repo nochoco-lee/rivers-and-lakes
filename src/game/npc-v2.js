@@ -11,18 +11,18 @@
 //   · 애니메이션: 공용 shared_anims.gltf(idle·walk·baeboshin)를 AnimationMixer 로 구동(rig.js createRig).
 //     매화장 사범 청운의 도약·수련승 무경의 미끄러짐은 mastery-runtime 이 붙인 person.plumPhase 로 자세를 얹는다.
 //   · 텍스처 복구: 얼굴 슬롯 캔버스·눈 텍스처가 모바일 백그라운드 복귀로 비면 새 <canvas> 로 다시 그린다.
-import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311000";
-import { canvasTexture } from "./hero-mesh.js?v=202612311000";
-import { paintEye } from "./hero-face.js?v=202612311000";
-import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311000";
-import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311000";
-import { isCanvasBlank } from "./textures.js?v=202612311000";
-import { camera } from "./scene.js?v=202612311000";
-import { S } from "./state.js?v=202612311000";
+import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311100";
+import { canvasTexture } from "./hero-mesh.js?v=202612311100";
+import { paintEye } from "./hero-face.js?v=202612311100";
+import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311100";
+import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311100";
+import { isCanvasBlank } from "./textures.js?v=202612311100";
+import { camera } from "./scene.js?v=202612311100";
+import { S } from "./state.js?v=202612311100";
 
 /** 새 NPC v2 모델을 쓰는 거점 (옵트인 게이트 — 다른 28개 거점은 기존 character.gltf 그대로) */
-export const NPC_V2_HUBS = new Set(["shaolin"]);
-export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311000", import.meta.url).href;
+export const NPC_V2_HUBS = new Set(["shaolin", "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"]);
+export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311100", import.meta.url).href;
 
 // ---------- 템플릿 (한 번만 fetch·파싱) ----------
 let _tpl = null, _tplPromise = null;
@@ -278,7 +278,8 @@ export function createNpcV2Avatar(parent, opts = {}) {
   g.name = "npc_v2_" + (opts.id || "npc");
   g.userData.person = true;
   if (parent) parent.add(g);
-  const dna = npcDna({ profile: opts.profile || null, id: opts.id, name: opts.name, role: opts.role, job: opts.job, roleTitle: opts.roleTitle });
+  const dnaOpts = { profile: opts.profile || null, id: opts.id, name: opts.name, role: opts.role, job: opts.job, roleTitle: opts.roleTitle, zone: opts.zone || null, hub: opts.hub || null };
+  const dna = npcDna(dnaOpts);
   const person = {
     group: g, style: dna.monk ? "monk" : (dna.gender === "f" ? "female" : "commoner"), isHero: false, hero: false,
     armL: new THREE.Object3D(), armR: new THREE.Object3D(), // sim.js 가 공격 시 rotation.x 만 건드린다 — 무해한 프록시
@@ -286,7 +287,7 @@ export function createNpcV2Avatar(parent, opts = {}) {
     upper: null, skirtF: null, skirtB: null, skirt: null, root: null, staffHeld: false,
     anim: { phase: 0, speed: 0, prevX: null, prevZ: null, blend: 0 },
     rig: null, mixerReady: false, heroState: null, dna, plumPhase: null,
-    npcV2: { id: opts.id || dna.id, dna, ready: false, rig: null, meshes: [], skinMeshes: [],
+    npcV2: { id: opts.id || dna.id, dna, dnaOpts, ready: false, rig: null, meshes: [], skinMeshes: [], slotMats: [],
       faceKey: opts.faceKey || opts.id || dna.id, slotKey: null, defaultSkinMat: null, faceAssigned: false, dist: null },
   };
   // 키·체격 — 원점 y=0 이 발바닥이라 그룹 원점(지면) 기준 스케일로 떠 있거나 파묻히지 않는다
@@ -354,6 +355,7 @@ export function createNpcV2Avatar(parent, opts = {}) {
     const hairNode = dna.hair === "bald" ? null : "hair_" + dna.hair;
     for (const mesh of rig.meshes) {
       const slotName = (mesh.material && mesh.material.name) || "";
+      v2.slotMats.push({ mesh, matName: slotName }); // 나중에 프로필 DNA 가 바뀌면 같은 슬롯으로 다시 바른다
       if (slotName === "skin") { mesh.material = mats.skin; v2.skinMeshes.push(mesh); }
       else if (mats[slotName]) mesh.material = mats[slotName];
       mesh.userData.sharedAsset = true;          // 지오메트리·공유 재질은 disposeChunk 가 건드리지 않는다
@@ -373,5 +375,38 @@ export function createNpcV2Avatar(parent, opts = {}) {
     if (opts.onReady) opts.onReady(person);
     return true;
   })();
+
+  /**
+   * 늦게 도착한 인물 프로필로 외형 DNA 를 다시 계산해 같은 아바타에 덧입힌다(거점 진입 직후 프로필 JSON 이
+   * 미처 도착하지 못한 경우의 안전장치). 얼굴 슬롯은 반납하고 다음 프레임에 새 DNA 로 다시 굽는다.
+   */
+  person.refreshNpcV2Profile = (profile, def = {}) => {
+    const v2 = person.npcV2;
+    if (!v2 || !v2.ready) return false;
+    const next = {
+      profile, id: v2.id, name: def.name || v2.dnaOpts.name, role: def.role || v2.dnaOpts.role, job: def.job || v2.dnaOpts.job,
+      roleTitle: def.name || v2.dnaOpts.roleTitle, zone: def.zone || v2.dnaOpts.zone, hub: def.zone ? (v2.dnaOpts.hub || hubOfId(v2.id)) : v2.dnaOpts.hub,
+    };
+    const dna = npcDna(next);
+    if (v2.slotKey && _pool) _pool.release(v2.slotKey);
+    faceWaiters.delete(v2.faceKey);
+    v2.slotKey = null; v2.faceAssigned = false;
+    v2.dna = dna; v2.dnaOpts = next; person.dna = dna;
+    person.style = dna.monk ? "monk" : (dna.gender === "f" ? "female" : "commoner");
+    const mats = materialsForDna(dna);
+    v2.defaultSkinMat = mats.skin;
+    const hairNode = dna.hair === "bald" ? null : "hair_" + dna.hair;
+    for (const { mesh, matName } of v2.slotMats) {
+      if (matName === "skin") mesh.material = mats.skin;
+      else if (mats[matName]) mesh.material = mats[matName];
+      if (mesh.userData.slot && mesh.userData.slot.startsWith("hair_")) {
+        mesh.visible = mesh.userData.slot === hairNode;
+        if (!mesh.visible) mesh.castShadow = false;
+      }
+    }
+    g.scale.set(dna.height * dna.build, dna.height, dna.height * dna.build);
+    return true;
+  };
   return person;
 }
+function hubOfId(id) { const s = String(id || ""); const i = s.indexOf("_"); return i > 0 ? s.slice(0, i) : ""; }
