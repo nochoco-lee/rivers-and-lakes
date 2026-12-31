@@ -695,7 +695,8 @@ export function buildCity(loc) {
   groundPlane(90, 90, 0x86a85e);
   tagOccluderMesh(box(8, 0.06, 52, 0xcbb98a, 0, 0.03, 2, M.chunkGroup,
     "dirt"), "never").castShadow = false; // 큰길
-  tagOccluderMesh(box(40, 0.06, 7, 0xc4b088, 0, 0.03, -8, M.chunkGroup,
+  // 시전 거리는 운하(x 17.5~24.5, 항주·소주 폴백) 앞에서 끝난다 — 물 위를 가로지르지 않는다.
+  tagOccluderMesh(box(37.5, 0.06, 7, 0xc4b088, -1.25, 0.03, -8, M.chunkGroup,
     "dirt"), "never").castShadow = false; // 시전 거리
   // 성벽 + 남문
   const wallC = 0x9a8a76;

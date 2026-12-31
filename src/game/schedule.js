@@ -9,6 +9,7 @@ import { groundHeight } from "./physics.js";
 import { currentWeatherEffects, shelterActivity } from "./weather.js";
 import { guestSeatFor } from "./indoor.js";
 import { safeNpcSpot } from "./wall-clearance.js";
+import { layoutRoadSegments } from "./road-grounding.js";
 
 // ---------- 코어 미러 (src/core/schedule.ts와 같은 규칙) ----------
 export const SCHEDULE_SEGMENTS = {
@@ -201,7 +202,8 @@ export function scheduleWanderRadius(n, activity) {
 // 구역 안 길 위 지점 후보: 길 사각형과 구역의 교집합 중심선을 7m 간격으로 찍는다.
 function roadPointsInZone(layout, zone) {
   const pts = [];
-  for (const road of layout.roads || []) {
+  // 운하에서 끊긴 길 조각만 후보로 삼는다 — 물 위 앵커 방지.
+  for (const road of layoutRoadSegments(layout)) {
     const minX = Math.max(zone.minX, road.x - road.w / 2);
     const maxX = Math.min(zone.maxX, road.x + road.w / 2);
     const minZ = Math.max(zone.minZ, road.z - road.d / 2);
@@ -246,7 +248,7 @@ function roadAnchor(layout, npc, salt) {
   // 구역 없는 레이아웃(객잔 마을 등): 길 위 지점을 해시로 고른다.
   if (!layout?.roads?.length) return null;
   const pts = [];
-  for (const road of layout.roads) {
+  for (const road of layoutRoadSegments(layout)) {
     if (road.w >= road.d) {
       for (let x = road.x - road.w / 2 + 2; x <= road.x + road.w / 2 - 1; x += 5)
         pts.push({ x, z: road.z });

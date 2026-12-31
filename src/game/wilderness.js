@@ -29,7 +29,7 @@ import { clearAnimals } from "./wildlife.js";
 import { clearStaticContactShadows } from "./contact-shadow.js";
 import { clearBuildingAO } from "./building-ao.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
-import { terraceTopAt } from "./road-grounding.js";
+import { canalBridgeZs, layoutRoadSegments, terraceTopAt } from "./road-grounding.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
@@ -141,14 +141,42 @@ export function buildWildChunk(cx, cz, ctx = null) {
     }
     return Math.hypot(hw.x - wx, hw.z - wz) > 34 + clearance;
   });
-  // 길: 거점 간 길 그래프 직선에 가까운 청크에는 관도를 깐다 (방향을 따라가기 쉽게)
+  // 길: 거점 간 길 그래프 직선에 가까운 청크에는 관도를 깐다 (방향을 따라가기 쉽게).
+  // 강·호수를 건너는 구간은 관도를 끊는다 (2026-12-31 사용자 제보) — 물 위는
+  // 다리 상판(bridgePoints)만 잇고, 관도 돌판이 수면을 가로지르면 안 된다.
   for (const r of WORLD_ROUTES) {
     const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
     if (distToSeg(centerWorldX, centerWorldZ, a.x, a.z, b.x, b.z) < CHUNK * 0.72) {
       const ang = Math.atan2(b.x - a.x, b.z - a.z);
-      const road = box(5.5, 0.07, CHUNK + 2, pal.road, lx, gy + 0.065, lz, M.chunkGroup, "dirt"); // 지면과 분리
-      tagOccluderMesh(road, "never");
-      road.rotation.y = ang; road.castShadow = false;
+      const hx = Math.sin(ang), hz = Math.cos(ang);      // 길 진행 방향
+      const px = Math.cos(ang), pz = -Math.sin(ang);     // 길 폭 방향
+      const halfLen = (CHUNK + 2) / 2;
+      const inWaterAt = (t) => {
+        for (const off of [-2.75, 0, 2.75]) {
+          const wx = centerWorldX + hx * t + px * off;
+          const wz = centerWorldZ + hz * t + pz * off;
+          if (riverAtWorld(wx, wz).inWater) return true;
+          const lake = lakeAtWorld(wx, wz);
+          if (lake && lake.inside) return true;
+        }
+        return false;
+      };
+      // 1m 간격 샘플로 물 밖 구간만 남긴다. 다리 상판이 물 구간을 대신 잇는다.
+      let runStart = null;
+      const flushRun = (runEnd) => {
+        if (runStart === null || runEnd - runStart < 3) return;
+        const mid = (runStart + runEnd) / 2;
+        const road = box(5.5, 0.07, runEnd - runStart, pal.road,
+          lx + hx * mid, gy + 0.065, lz + hz * mid, M.chunkGroup, "dirt"); // 지면과 분리
+        tagOccluderMesh(road, "never");
+        road.rotation.y = ang; road.castShadow = false;
+        road.userData.wildRoad = true;
+      };
+      for (let t = -halfLen; t <= halfLen; t += 1) {
+        if (inWaterAt(t)) { flushRun(t - 0.5); runStart = null; }
+        else if (runStart === null) runStart = t - 0.5;
+      }
+      flushRun(halfLen);
       break;
     }
   }
@@ -348,7 +376,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
             addCollider(rx + Math.sin(heading) * d, rz + Math.cos(heading) * d,
               0.55, 0.55, gy + 1.5);
       }
-      for (const d of [-len / 3, 0, len / 3]) { // 교각
+      // 교각은 양안 쪽에만 세운다 — 강 중앙 교각은 배 항로를 막는다.
+      for (const d of [-(bp.widthMeters / 2 + 3), bp.widthMeters / 2 + 3]) { // 교각
         const pier = box(3.6, 0.9, 1.1, 0x8a7a66,
           bx + Math.sin(heading) * d, gy + 0.3, bz + Math.cos(heading) * d, group, "stone");
         tagOccluderMesh(pier, "never");
@@ -628,10 +657,11 @@ export function buildHubPreview(loc) {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 32),
       texturedMat("ground", layout.ground.color, radius / 3, radius / 3));
     disc.rotation.x = -Math.PI / 2; disc.position.y = -0.04; g.add(disc);
-    (layout.roads || []).forEach((road, roadIdx) => {
-      // 미리보기 길도 실제 게임과 같은 지면(테라스 윗면·평지 0) 위에 앉힌다
+    layoutRoadSegments(layout).forEach((road) => {
+      // 미리보기 길도 실제 게임과 같은 지면(테라스 윗면·평지 0) 위에 앉히고,
+      // 운하 구간은 실제 거점처럼 끊는다(다리 상판만 건넌다).
       const m = previewBox(g, road.w, 0.06, road.d, road.color ?? 0xcbb98a,
-        road.x, terraceTopAt(layout, road.x, road.z) + 0.02 + (roadIdx % 3) * 0.018, road.z, "dirt"); // 교차 윗면 분리
+        road.x, terraceTopAt(layout, road.x, road.z) + 0.02 + (road.roadIndex % 3) * 0.018, road.z, "dirt"); // 교차 윗면 분리
       if (road.rotationY) m.rotation.y = road.rotationY;
     });
     for (const el of layout.elements) {
@@ -658,7 +688,9 @@ export function buildHubPreview(loc) {
           scaleWaterUV(new THREE.PlaneGeometry(cw, cd), cw, cd), waterMat(0x4a7a9a));
         water.rotation.x = -Math.PI / 2; water.position.set(el.x, 0.05, el.z);
         g.add(water);
-        for (const bz of el.bridges || [el.z - 2])
+        for (const bz of canalBridgeZs(layout, { x: el.x, z: el.z, w: cw, d: cd,
+          minX: el.x - cw / 2, maxX: el.x + cw / 2, minZ: el.z - cd / 2, maxZ: el.z + cd / 2,
+          bridges: el.bridges && el.bridges.length ? el.bridges : [el.z - 2] }))
           previewBox(g, (el.w || 7) + 1.2, 0.3, 3, 0xb8a888, el.x, 0.62, bz);
       } else if (el.kind === "terrace") {
         previewBox(g, el.w || 34, el.h || 3, el.d || 6, el.color ?? 0x8a8a90,
