@@ -724,9 +724,18 @@ export function buildCity(loc) {
   }
   if (loc.id === "hangzhou" || loc.id === "suzhou") { // 운하
     groundPlane(7, 60, 0x4a7a9a, 21, 0, 0.04, null); // 운하 물
-    addWaterZone(17.5, 24.5, -30, 30, 0.06);
+    addWaterZone(17.5, 24.5, -30, 30, 0.06, { depth: 1.4 });
     tagOccluderMesh(box(7, 0.3, 2.4, 0xb8a888, 21, 0.55, -2), "never");
     addPlatform(21, -2, 7, 2.4, 0.7);
+    // 다리 양끝 경사로 — 없으면 상판 0.7m 턱에 걸려 점프해야 했다 (2026-12-31 제보)
+    for (const sx of [-1, 1]) {
+      const inner = 21 + sx * 3.5, outer = 21 + sx * 5.3;
+      const ramp = box(1.9, 0.22, 2.4, 0xcbb98a, 21 + sx * 4.4, 0.32, -2);
+      tagOccluderMesh(ramp, "never");
+      ramp.rotation.z = -sx * 0.37;
+      addRamp(Math.min(inner, outer), Math.max(inner, outer), -3.2, -0.8, "x",
+        sx < 0 ? 0 : 0.7, sx < 0 ? 0.7 : 0, "path");
+    }
     tagOccluderMesh(box(3.2, 0.7, 1.4, 0x7a5230, 21, 0.35, 8), "never"); // 배
     tagOccluderMesh(cyl(0.06, 0.06, 3.2, 0x5f4630, 21, 2.0, 8), "never");
   }
@@ -757,11 +766,18 @@ export function buildAlleyCity(loc) { // 흑도 뒷골목
 export function buildDock(loc) { // 수로채 나루터
   groundPlane(50, 70, 0x7a9a5e, -12, 0);
   groundPlane(44, 80, 0x3e6a8a, 24, 0, 0.05, null); // 강
-  addWaterZone(2, 46, -40, 40, 0.05);
+  addWaterZone(2, 46, -40, 40, 0.05, { depth: 1.4 });
   tagOccluderMesh(box(18, 0.35, 4.5, 0x9a7a52, 6, 0.35, 0), "never");
   addPlatform(6, 0, 18, 4.5, 0.53); // 부두
   tagOccluderMesh(box(14, 0.35, 3.5, 0x9a7a52, 4, 0.35, 10), "never");
   addPlatform(4, 10, 14, 3.5, 0.53);
+  // 부두 육지쪽 끝 경사로 — 상판 0.53m 턱 없이 걸어 오른다
+  for (const [x0, z, d] of [[-3, 0, 4.5], [-3, 10, 3.5]]) {
+    const ramp = box(1.7, 0.2, d, 0xb08a5e, x0 - 0.8, 0.24, z);
+    tagOccluderMesh(ramp, "never");
+    ramp.rotation.z = 0.32;
+    addRamp(x0 - 1.6, x0, z - d / 2, z + d / 2, "x", 0, 0.53, "path");
+  }
   for (const [x, z, ry] of [[16, -6, 0.4], [19, 7, -0.3], [14, 14, 0.9]]) { // 배
     const hull = box(5.5, 1.0, 2.0, 0x7a5230, x, 0.45, z);
     tagOccluderMesh(hull, "never"); hull.rotation.y = ry;

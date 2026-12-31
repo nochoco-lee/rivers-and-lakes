@@ -10,7 +10,7 @@ import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { windMat } from "./wind.js";
 import { texturedMat } from "./textures.js";
-import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
+import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
 import { lakeAtWorld, lakesInRect, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
@@ -80,6 +80,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   const savedChunk = M.chunkGroup; M.chunkGroup = group; // box/cyl/tree 등이 이 청크에 붙게
   const collBefore = colliders.length;
   const platBefore = platforms.length;
+  const rampBefore = ramps.length;
   // 로컬 좌표: 월드 좌표에서 원점(worldX0/worldZ0)을 뺀 값. 플레이어 로컬 pos와 일치.
   const lx = centerWorldX - originX, lz = centerWorldZ - originZ;
   const groundAt = (x, z) => gy + wildTerrainHeight(x + originX, z + originZ);
@@ -245,7 +246,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
     mesh.userData.lake = lake.id;
     group.add(mesh);
     if (!(ctx && ctx.visualOnly))
-      addCircleWaterZone(lake.x - originX, lake.z - originZ, waterR, gy + lake.waterY);
+      addCircleWaterZone(lake.x - originX, lake.z - originZ, waterR, gy + lake.waterY, { depth: lake.depth });
   }
   const ribbonMesh = (seg, width, y, color, isWater) => {
     const px = seg.headingZ, pz = -seg.headingX, hw = width / 2;
@@ -351,7 +352,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
         const mz = seg.az + dz * (t0 + t1) / 2 - originZ;
         addRotatedWaterZone(mx, mz, seg.widthMeters / 2,
           seg.length * (t1 - t0) / 2 + 1,
-          Math.atan2(seg.headingX, seg.headingZ), 0.06);
+          Math.atan2(seg.headingX, seg.headingZ), 0.06, { depth: 1.4 });
       }
     }
     // 다리: 길이 강을 건너는 지점에 상판+난간. 넓어진 강도 기존 길로 건넌다.
@@ -365,6 +366,19 @@ export function buildWildChunk(cx, cz, ctx = null) {
       deck.rotation.y = heading; deck.userData.bridge = bp.riverId;
       if (!(ctx && ctx.visualOnly))
         addRotatedPlatform(bx, bz, 2.3, len / 2, heading, gy + 0.9);
+      // 다리 양끝 경사로 — 없으면 상판 0.9m 턱에 걸려 점프해야 했다 (2026-12-31 제보)
+      for (const end of [-1, 1]) {
+        const ex = bx + Math.sin(heading) * end * (len / 2 + 1.2);
+        const ez = bz + Math.cos(heading) * end * (len / 2 + 1.2);
+        const rampMesh = box(4.6, 0.25, 2.6, 0xcbb98a, ex, gy + 0.42, ez, group, "stone");
+        tagOccluderMesh(rampMesh, "never");
+        rampMesh.rotation.set(end * Math.atan2(0.9, 2.4), heading, 0, "YXZ");
+        if (!(ctx && ctx.visualOnly)) {
+          const groundEnd = groundAt(ex + Math.sin(heading) * end * 1.2, ez + Math.cos(heading) * end * 1.2);
+          addRotatedRamp(ex, ez, 2.3, 1.2, heading,
+            end > 0 ? gy + 0.9 : groundEnd, end > 0 ? groundEnd : gy + 0.9, "path");
+        }
+      }
       for (const side of [-1, 1]) {
         const rx = bx + Math.cos(heading) * side * 2.15;
         const rz = bz - Math.sin(heading) * side * 2.15;
@@ -401,6 +415,19 @@ export function buildWildChunk(cx, cz, ctx = null) {
       pier.rotation.y = heading; pier.userData.portDock = port.id;
       if (!(ctx && ctx.visualOnly))
         addRotatedPlatform(px, pz, 1.7, 7.5, heading, gy + 0.73);
+      // 부두 양끝 경사로 — 상판 0.73m 턱 없이 걸어 오르내린다
+      for (const end of [-1, 1]) {
+        const ex = px + Math.sin(heading) * end * 8.5;
+        const ez = pz + Math.cos(heading) * end * 8.5;
+        const rampMesh = box(3.4, 0.22, 2.2, 0xb08a5e, ex, gy + 0.34, ez, group, "wood");
+        tagOccluderMesh(rampMesh, "never");
+        rampMesh.rotation.set(end * Math.atan2(0.73, 2.0), heading, 0, "YXZ");
+        if (!(ctx && ctx.visualOnly)) {
+          const groundEnd = groundAt(ex + Math.sin(heading) * end, ez + Math.cos(heading) * end);
+          addRotatedRamp(ex, ez, 1.7, 1.0, heading,
+            end > 0 ? gy + 0.73 : groundEnd, end > 0 ? groundEnd : gy + 0.73, "path");
+        }
+      }
       for (const [sx, sz] of [[-1.4, -6], [1.4, -6], [-1.4, 6], [1.4, 6]])
         tagOccluderMesh(cyl(0.14, 0.16, 1.1, 0x6a4f30,
           px + sx * Math.cos(heading) + sz * Math.sin(heading), gy + 0.4,
@@ -523,12 +550,14 @@ export function buildWildChunk(cx, cz, ctx = null) {
   }
   const myColliders = colliders.splice(collBefore); // 청크 언로드 시 함께 제거
   const myPlatforms = platforms.splice(platBefore);
+  const myRamps = ramps.splice(rampBefore);
   const myWaterZones = waterZones.splice(waterBefore);
   M.chunkGroup = savedChunk;
   // 서라운드(visualOnly)는 충돌을 등록하지 않는다. 경계를 나가면 야외 청크가
   // 같은 자리에서 충돌 포함해 다시 구성된다.
   return { group, colliders: ctx && ctx.visualOnly ? [] : myColliders,
     platforms: ctx && ctx.visualOnly ? [] : myPlatforms,
+    ramps: ctx && ctx.visualOnly ? [] : myRamps,
     waterZones: ctx && ctx.visualOnly ? [] : myWaterZones, terrain: info.terrain };
 }
 

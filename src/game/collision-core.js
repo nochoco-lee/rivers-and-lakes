@@ -22,12 +22,32 @@ export const GROUND_STEP_MAX = 0.55;  // groundHeight가 발끝 위로 받아 �
 export const PATH_MAX_GRADE = 0.38, MAX_WALK_GRADE = 0.7, CLIFF_MIN_GRADE = 1.4;
 export const ROUGH_SPEED_FACTOR = 0.45, SLIDE_SPEED = 4.2;
 
+// 회전 경사로(야외 다리 끝): rot 로컬 좌표 side(폭)·fwd(진행) 기준. h0=fwd -halfL 끝, h1=fwd +halfL 끝.
+export function rampLocal(r, x, z) {
+  const dx = x - r.rot.cx, dz = z - r.rot.cz;
+  return { side: dx * r.rot.cos - dz * r.rot.sin, fwd: dx * r.rot.sin + dz * r.rot.cos };
+}
+export function rampContains(r, x, z) {
+  if (r.rot) {
+    const { side, fwd } = rampLocal(r, x, z);
+    return Math.abs(side) <= r.rot.halfW && Math.abs(fwd) <= r.rot.halfL;
+  }
+  return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+}
 export function rampHeightAt(r, x, z) {
+  if (r.rot) {
+    const t = (rampLocal(r, x, z).fwd + r.rot.halfL) / Math.max(0.001, r.rot.halfL * 2);
+    return r.h0 + (r.h1 - r.h0) * Math.min(1, Math.max(0, t));
+  }
   const t = r.axis === "z" ? (z - r.minZ) / Math.max(0.001, r.maxZ - r.minZ)
                            : (x - r.minX) / Math.max(0.001, r.maxX - r.minX);
   return r.h0 + (r.h1 - r.h0) * Math.min(1, Math.max(0, t));
 }
 export function rampGradient(r) { // 높이 기울기 벡터 (높아지는 방향, 크기=grade)
+  if (r.rot) {
+    const g = (r.h1 - r.h0) / Math.max(0.001, r.rot.halfL * 2);
+    return { gx: g * r.rot.sin, gz: g * r.rot.cos };
+  }
   if (r.axis === "z") return { gx: 0, gz: (r.h1 - r.h0) / Math.max(0.001, r.maxZ - r.minZ) };
   return { gx: (r.h1 - r.h0) / Math.max(0.001, r.maxX - r.minX), gz: 0 };
 }
@@ -72,7 +92,7 @@ export function groundHeightFrom(platforms, ramps, x, z, feetY, base = 0) {
     g = Math.max(g, p.top);
   }
   for (const r of ramps) {
-    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    if (!rampContains(r, x, z)) continue;
     const h = rampHeightAt(r, x, z);
     if (h <= feetY + GROUND_STEP_MAX) g = Math.max(g, h);
   }
@@ -97,7 +117,7 @@ export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z, base = 0)
   }
   for (const r of ramps) {
     if (r.step) continue; // 걷기 단차 경사로(문 앞 문턱)는 경사 판정에서 뺀다 — step 플랫폼과 같은 이유
-    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    if (!rampContains(r, x, z)) continue;
     g = Math.max(g, rampHeightAt(r, x, z));
   }
   return g;
@@ -108,7 +128,7 @@ export function terrainAtFrom(platforms, colliders, ramps, roughZones, x, z, fee
   let best = null;
   for (const r of ramps) {
     if (r.step) continue; // 걷기 단차 경사로는 지형(경사·미끄러짐)이 아니다
-    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    if (!rampContains(r, x, z)) continue;
     const h = rampHeightAt(r, x, z);
     if (h > feetY + GROUND_STEP_MAX) continue;
     const { gx, gz } = rampGradient(r);
@@ -142,15 +162,31 @@ export function slopeSpeedFactor(uphillGrade, rough = false) { // 코어 terrain
 }
 // 이동 조정: 급경사(grade>0.70) 오르막 성분을 제거해 등고선으로 미끄러뜨린다.
 // 경공 대시/공중(lightness)이면 급경사도 오른다. 절벽(표면 높이 급점프)도 같은 규칙.
+export const SLOPE_LOOKAHEAD = 0.45; // 경사 판정 최소 샘플 거리 (m, 주인공 반경 안팎)
 export function adjustMoveForSlopeWith(surfaceAt, terrainAtFn, pos, dx, dz, lightness = false) {
   const len = Math.hypot(dx, dz);
   if (lightness || len <= 1e-9) return { dx, dz, blocked: false, grade: 0 };
   const cur = surfaceAt(pos.x, pos.z);
+  // 한 틱 이동량으로만 나누면 다리 경사로 발끝(0.05m)·상판 겹침(0.09m) 같은 작은 턱이
+  // 느린 이동(NPC·조이스틱 살살)에서 grade 1~2의 절벽으로 오인돼 점프해야 넘어간다
+  // (2026-12-31 사용자 제보). 도착 지점 상승량을 최소 0.45m로 나눠 턱은 걸음 단차로
+  // 보고, 진짜 절벽(0.32m 이상 솟음)은 그대로 막는다. 앞쪽 표면을 미리 샘플하면
+  // 벽·이웃 건물 플랫폼까지 절벽으로 오인해 문 앞 진입이 막히므로 도착 지점만 본다.
   const dest = surfaceAt(pos.x + dx, pos.z + dz);
-  const grade = (dest - cur) / len; // 이동 방향 오르막 경사도
-  if (grade <= MAX_WALK_GRADE) return { dx, dz, blocked: false, grade };
-  // 기울기 방향: 지형 기울기가 있으면 그쪽, 없으면(절벽) 이동 방향 자체가 오르막
+  const rise = dest - cur;
+  // 작은 턱(0.15m 이하)만 최소 거리로 나눈다. 그보다 큰 단차(경사로 옆면 0.25m 등)는
+  // 실제 이동량으로 나눠 절벽으로 막는다.
+  const grade = rise / (rise <= 0.15 ? Math.max(len, SLOPE_LOOKAHEAD) : len);
   const t = terrainAtFn(pos.x, pos.z, pos.y);
+  if (grade <= MAX_WALK_GRADE) {
+    // 연속 급경사(산비탈·급한 경사로)는 현재 지형 기울기로 막는다.
+    if (t.grade > MAX_WALK_GRADE && t.grade <= CLIFF_MIN_GRADE) {
+      const uphill = (dx * t.gx + dz * t.gz) / t.grade;
+      if (uphill > 0) return { dx: dx - uphill * t.gx / t.grade, dz: dz - uphill * t.gz / t.grade, blocked: true, grade: t.grade };
+    }
+    return { dx, dz, blocked: false, grade };
+  }
+  // 기울기 방향: 지형 기울기가 있으면 그쪽, 없으면(절벽) 이동 방향 자체가 오르막
   let ux, uz;
   if (t.grade > 0.05) { ux = t.gx / t.grade; uz = t.gz / t.grade; }
   else { ux = dx / len; uz = dz / len; }
@@ -177,8 +213,8 @@ export function fallOutcome(drop, landingGrade) {
 }
 /** 경사로 슬래브 아래(속이 찬 비탈 속)에 있는가. */
 export function isUnderRamp(ramps, x, z, feetY) {
-  return ramps.some((r) => x >= r.minX && x <= r.maxX &&
-    z >= r.minZ && z <= r.maxZ && rampHeightAt(r, x, z) > feetY + GROUND_STEP_MAX);
+  return ramps.some((r) => rampContains(r, x, z) &&
+    rampHeightAt(r, x, z) > feetY + GROUND_STEP_MAX);
 }
 export function spawnSurfaceHeightFrom(platforms, colliders, ramps, x, z, base = 0) {
   let g = base;
@@ -191,7 +227,7 @@ export function spawnSurfaceHeightFrom(platforms, colliders, ramps, x, z, base =
     if (p.step || p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
-    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
+    if (!rampContains(r, x, z)) continue;
     g = Math.max(g, rampHeightAt(r, x, z));
   }
   return g;
@@ -265,11 +301,12 @@ export function resolveCollidersSweptFrom(colliders, ramps, pos, radius, feetY, 
   }
 }
 // 청크 스트리밍: 활성 청크의 충돌/플랫폼/물 구역만 배열에 다시 채운다 (wilderness.js updateWildChunks).
-export function replaceWorldFromChunks(colliders, platforms, waterZones, chunks) {
-  colliders.length = 0; platforms.length = 0; waterZones.length = 0;
+export function replaceWorldFromChunks(colliders, platforms, waterZones, ramps, chunks) {
+  colliders.length = 0; platforms.length = 0; waterZones.length = 0; ramps.length = 0;
   for (const ch of chunks) {
     if (ch.colliders && ch.colliders.length) colliders.push(...ch.colliders);
     if (ch.platforms && ch.platforms.length) platforms.push(...ch.platforms);
     if (ch.waterZones && ch.waterZones.length) waterZones.push(...ch.waterZones);
+    if (ch.ramps && ch.ramps.length) ramps.push(...ch.ramps);
   }
 }

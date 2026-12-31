@@ -7,7 +7,7 @@ import { wildTerrainSample } from "./wild-terrain.js";
 import {
   STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX,
   PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE, ROUGH_SPEED_FACTOR, SLIDE_SPEED,
-  platformContains as corePlatformContains, colliderContains,
+  platformContains as corePlatformContains, colliderContains, rampContains as coreRampContains,
   rampHeightAt as coreRampHeightAt, rampGradient as coreRampGradient,
   waterAtFrom, groundHeightFrom, surfaceHeightAtFrom, terrainAtFrom,
   slopeSpeedFactor, adjustMoveForSlopeWith, slideVelocityAtWith, fallOutcome,
@@ -113,23 +113,32 @@ export function addRamp(minX, maxX, minZ, maxZ, axis, h0, h1, kind = "path", opt
   ramps.push({ minX, maxX, minZ, maxZ, axis, h0, h1, kind, step: !!opts.step });
   bumpTerrain();
 }
+// 회전 경사로 (야외 다리·부두 끝): heading 방향으로 h0(fwd -halfL 끝) → h1(fwd +halfL 끝).
+export function addRotatedRamp(cx, cz, halfW, halfL, heading, h0, h1, kind = "path") {
+  const r = Math.hypot(halfW, halfL);
+  ramps.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, h0, h1, kind, step: false,
+    rot: { cx, cz, halfW, halfL, sin: Math.sin(heading), cos: Math.cos(heading) } });
+  bumpTerrain();
+}
 export function addRoughZone(minX, maxX, minZ, maxZ) {
   roughZones.push({ minX, maxX, minZ, maxZ });
   bumpTerrain();
 }
-export function addWaterZone(minX, maxX, minZ, maxZ, surfaceY = 0.05) {
-  waterZones.push({ minX, maxX, minZ, maxZ, surfaceY });
+// opts.depth: 선언 수심(m). 운하·강·호수처럼 헤엄치는 물은 0.6 이상으로 선언한다
+// (지면이 수면 바로 아래여도 하반신이 잠기는 수영이 된다 — water-state.js).
+export function addWaterZone(minX, maxX, minZ, maxZ, surfaceY = 0.05, opts = {}) {
+  waterZones.push({ minX, maxX, minZ, maxZ, surfaceY, depth: opts.depth });
   bumpTerrain();
 }
 // 회전 물 구역 (강 구간처럼 비스듬한 수면). heading은 강 하류 방향 yaw.
-export function addRotatedWaterZone(cx, cz, halfW, halfL, heading, surfaceY = 0.05) {
+export function addRotatedWaterZone(cx, cz, halfW, halfL, heading, surfaceY = 0.05, opts = {}) {
   const r = Math.hypot(halfW, halfL);
-  waterZones.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, surfaceY,
+  waterZones.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, surfaceY, depth: opts.depth,
     rot: { cx, cz, halfW, halfL, sin: Math.sin(heading), cos: Math.cos(heading) } });
   bumpTerrain();
 }
-export function addCircleWaterZone(cx, cz, r, surfaceY = 0.05) {
-  waterZones.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, surfaceY,
+export function addCircleWaterZone(cx, cz, r, surfaceY = 0.05, opts = {}) {
+  waterZones.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, surfaceY, depth: opts.depth,
     circle: { cx, cz, r } });
   bumpTerrain();
 }
@@ -139,6 +148,7 @@ function wildBaseAt(x, z) {
   return wildTerrainSample(x + w.worldX0, z + w.worldZ0);
 }
 export function waterAt(x, z) { return waterAtFrom(waterZones, x, z); }
+export function rampContains(r, x, z) { return coreRampContains(r, x, z); }
 export function rampHeightAt(r, x, z) { return coreRampHeightAt(r, x, z); }
 export function rampGradient(r) { return coreRampGradient(r); }
 export function groundHeight(x, z, feetY) {
@@ -273,7 +283,7 @@ export function resolveCollidersSwept(pos, radius, feetY, fromX, fromZ, opts = {
 }
 // 야외 청크 스트리밍: 활성 청크의 충돌/플랫폼/물 구역만 배열에 다시 채우고 인덱스를 버린다.
 export function replaceTerrainFromChunks(chunks) {
-  replaceWorldFromChunks(colliders, platforms, waterZones, chunks);
+  replaceWorldFromChunks(colliders, platforms, waterZones, ramps, chunks);
   colIndex = null; colIndexRev = -1; colNearCache = new Map(); platIndex = null; platIndexRev = -1;
   bumpTerrain();
 }

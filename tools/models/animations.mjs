@@ -1,4 +1,4 @@
-// tools/models/animations.mjs — 공용 Mixamo 클립 5종 (idle · walk · bow · raise_arms · baeboshin)
+// tools/models/animations.mjs — 공용 Mixamo 클립 6종 (idle · walk · bow · raise_arms · baeboshin · swim)
 //
 // 모든 클립은 24본 공용 스켈레톤(rest 로컬 회전 = identity)의 "해부학적 회전 델타"로 저작된다.
 // → 같은 쿼터니언 트랙이 방장 스님(굽힌 팔·석장)과 일반 캐릭터(곧은 팔)를 똑같이 구동한다.
@@ -355,14 +355,48 @@ function bakeClip({ name, duration, keys, poseFn, hipsFn, loop }) {
   return { name, duration, loop, times, tracks, hips, keys };
 }
 
-/** 5개 공용 클립 정의 → writeAnimsGltf 입력 형식 */
+// ============================================================
+//  6) swim — 1.4s 루프 (자리표시): raise_arms의 팔 거상 + walk 다리 킥을 섞은 임시 수영.
+//     진짜 수영 클립이 생기면 이 poseFn만 교체하면 된다 (이름·루프 유지).
+//     양팔을 번갈아 크게 젓고(자유형), 몸은 앞으로 기울이며 다리는 가볍게 찬다.
+// ============================================================
+export function swimPose(t) {
+  const a = (TAU * t) / 1.4;
+  const sin = Math.sin(a), cos = Math.cos(a);
+  return poseOf({
+    Hips: qEuler(0.42, 0.05 * sin, 0.09 * sin), // 앞으로 기울인 수영 자세 + 몸통 롤
+    Spine: qEuler(0.10, 0.04 * sin, 0.03 * sin),
+    Spine1: qEuler(0.06, 0.03 * sin, 0.02 * sin),
+    Spine2: qEuler(0.02, 0.02 * sin, 0.01 * sin),
+    Neck: qX(-0.34), Head: qEuler(-0.22 + 0.03 * Math.sin(2 * a), 0.10 * sin, 0),
+    LeftShoulder: qZ(0.10), RightShoulder: qZ(-0.10),
+    // 팔 젓기: 어깨 X축 한 바퀴 회전을 반 주기 어긋나게 (왼팔 a, 오른팔 a+π)
+    LeftArm: qEuler(-a, 0, 0.28),
+    RightArm: qEuler(-a - Math.PI, 0, -0.28),
+    LeftForeArm: qX(-0.35 - 0.30 * Math.max(0, Math.sin(a + 0.6))),
+    RightForeArm: qX(-0.35 - 0.30 * Math.max(0, Math.sin(a + Math.PI + 0.6))),
+    // 다리 킥: walk 스윙을 줄여 번갈아 찬다
+    LeftUpLeg: qEuler(0.30 * cos, 0, 0.03),
+    RightUpLeg: qEuler(-0.30 * cos, 0, -0.03),
+    LeftLeg: qX(0.22 + 0.18 * Math.max(0, -sin)),
+    RightLeg: qX(0.22 + 0.18 * Math.max(0, sin)),
+    LeftFoot: qX(0.35), RightFoot: qX(0.35),
+  });
+}
+export function swimHips(t) {
+  const a = (TAU * t) / 1.4;
+  return [0.01 * Math.sin(a), 0.03 * Math.sin(2 * a), 0];
+}
+
+/** 6개 공용 클립 정의 → writeAnimsGltf 입력 형식 */
 export function buildClips() {
   const idle = bakeClip({ name: "idle", duration: 2.4, keys: 25, poseFn: idlePose, hipsFn: idleHips, loop: true });
   const walk = bakeClip({ name: "walk", duration: 1.0, keys: 33, poseFn: walkPose, hipsFn: (t) => walkHipsAt(t, SKELS), loop: true });
   const bow = bakeClip({ name: "bow", duration: 2.0, keys: 25, poseFn: bowPose, hipsFn: bowHips, loop: false });
   const raise_arms = bakeClip({ name: "raise_arms", duration: 2.0, keys: 25, poseFn: raisePose, hipsFn: raiseHips, loop: false });
   const baeboshin = bakeClip({ name: "baeboshin", duration: 2.2, keys: 45, poseFn: baeboshinPose, hipsFn: (t) => baeboshinHipsAt(t, SKELS), loop: false });
-  return [idle, walk, bow, raise_arms, baeboshin];
+  const swim = bakeClip({ name: "swim", duration: 1.4, keys: 33, poseFn: swimPose, hipsFn: swimHips, loop: true });
+  return [idle, walk, bow, raise_arms, baeboshin, swim];
 }
 
 export const CLIP_META = [
@@ -371,4 +405,5 @@ export const CLIP_META = [
   { name: "bow", duration: 2.0, loop: false },
   { name: "raise_arms", duration: 2.0, loop: false },
   { name: "baeboshin", duration: 2.2, loop: false },
+  { name: "swim", duration: 1.4, loop: true },
 ];

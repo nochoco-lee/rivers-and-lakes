@@ -207,23 +207,16 @@ function buildWorld(layout: any) {
       addR(e.x - w / 2, e.x + w / 2, e.z - d / 2, e.z + d / 2, axis, e.h0, e.h1, e.surface || "path");
     } else if (e.kind === "canal") {
       const cw = e.w || 7, cd = e.d || 60;
-      waterZones.push({ minX: e.x - cw / 2, maxX: e.x + cw / 2, minZ: e.z - cd / 2, maxZ: e.z + cd / 2, surfaceY: 0.06 });
+      waterZones.push({ minX: e.x - cw / 2, maxX: e.x + cw / 2, minZ: e.z - cd / 2, maxZ: e.z + cd / 2, surfaceY: 0.06, depth: 1.4 });
       const bridges = e.bridges && e.bridges.length ? e.bridges : [e.z - 2];
-      const sorted = [...bridges].sort((a: number, b: number) => a - b);
-      let segStart = e.z - cd / 2;
-      for (const bz of sorted) {
-        const segEnd = bz - 1.5;
-        if (segEnd > segStart) addC(e.x, (segStart + segEnd) / 2, cw, segEnd - segStart, 0.55, { water: true });
-        segStart = bz + 1.5;
-      }
-      if (e.z + cd / 2 > segStart) addC(e.x, (segStart + e.z + cd / 2) / 2, cw, e.z + cd / 2 - segStart, 0.55, { water: true });
+      // 물 충돌체 없음: 운하는 수영으로 건넌다 (2026-12-31)
       for (const bz of bridges) {
         addP(e.x, bz, cw + 1.2, 3.0, 0.77);
         for (const sz of [-1, 1]) addC(e.x, bz + sz * 1.4, cw + 1.2, 0.18, 1.3);
         for (const sx of [-1, 1]) {
-          const inner = e.x + sx * (cw / 2 + 0.4), outer = e.x + sx * (cw / 2 + 2.0);
+          const inner = e.x + sx * (cw / 2 + 0.6), outer = e.x + sx * (cw / 2 + 2.2);
           addR(Math.min(inner, outer), Math.max(inner, outer), bz - 1.5, bz + 1.5, "x",
-            sx < 0 ? 0.05 : 0.77, sx < 0 ? 0.77 : 0.05, "path");
+            sx < 0 ? 0 : 0.77, sx < 0 ? 0.77 : 0, "path");
         }
       }
     } else if (e.kind === "peak") {
@@ -758,14 +751,14 @@ test("야외 청크 스트리밍: 활성 청크 충돌만 남기고 인덱스·�
   const B = { colliders: [{ minX: 9, maxX: 11, minZ: -1, maxZ: 1, top: 5 }], platforms: [], waterZones: [{ minX: 0, maxX: 0, minZ: 0, maxZ: 0, surfaceY: 0.06 }] };
   const C = { colliders: [{ minX: -11, maxX: -9, minZ: -1, maxZ: 1, top: 5 }], platforms: [], waterZones: [] };
   const firstA = A.colliders[0];
-  replaceWorldFromChunks(colliders, platforms, waterZones, [A, B]);
+  replaceWorldFromChunks(colliders, platforms, waterZones, [], [A, B]);
   assert.equal(colliders.length, 2);
   // A 자리(0,0)는 막히고, B 자리(10,0)도 막힌다
   let p = { x: 0, y: 0, z: 0 };
   resolveCollidersSweptFrom(colliders, [], p, 0.42, 0, 0.9, 0);
   assert.ok(Math.abs(p.x) >= 1.42 - 1e-6, "A 충돌체가 밀어낸다");
   // 청크 교체: 첫 원소(A)와 길이가 같은 C(1개)만 남긴다 — 길이·첫 원소가 같아도 내용이 바뀐다
-  replaceWorldFromChunks(colliders, platforms, waterZones, [C]);
+  replaceWorldFromChunks(colliders, platforms, waterZones, [], [C]);
   assert.equal(colliders.length, 1);
   assert.equal(colliders[0], C.colliders[0]);
   assert.equal(platforms.length, 0, "이전 청크 플랫폼 제거");
