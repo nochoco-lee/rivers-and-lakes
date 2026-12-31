@@ -22,6 +22,7 @@ import { horsePresent, ownedHorse, setHorseMode } from "./horse.js";
 import { showMenu } from "./actions.js";
 import { dropLootFromNpc } from "./loot.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
+import { riverElevationAt } from "./wild-terrain.js";
 import { recoverGraceActive } from "./down-recovery.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
 import { formatGameMeters, gameMetersToLi, travelTimePhrase } from "./distance.js";
@@ -501,11 +502,19 @@ function localOfWorld(wx, wz) {
   const w = S.wilderness;
   return { x: wx - w.worldX0, z: wz - w.worldZ0 };
 }
+function boatSurfaceY(wx, wz) {
+  const s = riverElevationAt(wx, wz);
+  return s ? s.elev + 0.06 : 0;
+}
+function currentDeckY() {
+  const v = S.boatVoyage, w = S.wilderness;
+  return v && w ? boatSurfaceY(v.worldX, v.worldZ) + BOAT_DECK.deckY : BOAT_DECK.deckY;
+}
 function syncBoatMesh() {
   const v = S.boatVoyage;
   if (!v || !boatGroup || !S.wilderness) return;
   const at = localOfWorld(v.worldX, v.worldZ);
-  boatGroup.position.set(at.x, 0, at.z);
+  boatGroup.position.set(at.x, boatSurfaceY(v.worldX, v.worldZ), at.z);
   boatGroup.rotation.y = v.heading;
 }
 function spawnBoatNpcs() {
@@ -530,7 +539,7 @@ function spawnBoatNpcs() {
     const at = deckToWorld(v, d.side, d.forward);
     const local = localOfWorld(at.x, at.z);
     const npc = makeNpc(d.id, d.name, local.x, local.z, d.color, d.line, d.role,
-      BOAT_DECK.deckY);
+      currentDeckY());
     npc.job = d.job;
     npc.onBoat = true;
     npc.deckSide = d.side; npc.deckForward = d.forward;
@@ -581,7 +590,7 @@ export function startVoyage(fromPortId, toPortId) {
   w.chunkCx = null; w.chunkCz = null;
   const deck = deckToWorld(v, 0, 3.2);
   const local = localOfWorld(deck.x, deck.z);
-  p.pos.set(local.x, BOAT_DECK.deckY, local.z);
+  p.pos.set(local.x, currentDeckY(), local.z);
   p.vy = 0; p.meditating = false;
   updateWildChunks();
   updateHubPreviews();
@@ -622,22 +631,23 @@ export function clampPlayerToDeck() {
     const local = localOfWorld(at.x, at.z);
     p.pos.x = local.x; p.pos.z = local.z;
   }
-  if (p.vy <= 0 && p.pos.y < BOAT_DECK.deckY) {
-    p.pos.y = BOAT_DECK.deckY; p.vy = 0; p.airPeakY = null;
+  const deckY = currentDeckY();
+  if (p.vy <= 0 && p.pos.y < deckY) {
+    p.pos.y = deckY; p.vy = 0; p.airPeakY = null;
   }
 }
 
 /** 갑판 위 NPC가 전투 이동으로 갑판 아래로 꺼지지 않게 붙잡는다 (sim에서 호출). */
 export function keepNpcOnDeck(n) {
   if (!n.onBoat || n.downed || n.dead) return;
-  n.pos.y = BOAT_DECK.deckY;
+  n.pos.y = currentDeckY();
   n.mesh.group.position.copy(n.pos);
 }
 function carryDeckNpcs(dx, dz) {
   for (const n of S.npcs) {
     if (!n.onBoat || n.dead) continue;
     n.pos.x += dx; n.pos.z += dz;
-    if (!n.downed) n.pos.y = BOAT_DECK.deckY;
+    if (!n.downed) n.pos.y = currentDeckY();
     n.home.copy(n.pos);
     n.mesh.group.position.copy(n.pos);
   }
@@ -701,7 +711,7 @@ function syncPirateBoat(sideOffset, forwardOffset) {
   if (!v || !pirateBoatGroup || !S.wilderness) return;
   const at = deckToWorld(v, sideOffset, forwardOffset);
   const local = localOfWorld(at.x, at.z);
-  pirateBoatGroup.position.set(local.x, 0, local.z);
+  pirateBoatGroup.position.set(local.x, boatSurfaceY(v.worldX, v.worldZ), local.z);
   pirateBoatGroup.rotation.y = v.heading;
 }
 function pirateDecisionNow() {
@@ -809,7 +819,7 @@ function startPirateFight() {
       npc = makeNpc(id, m.chief ? "수적 두목" : "수적", local.x, local.z,
         m.chief ? 0x5a2a2a : 0x3d3833,
         m.chief ? "이 물길에서는 우리 법이 통한다!" : "짐을 내놔라!", "bandit",
-        BOAT_DECK.deckY);
+        currentDeckY());
       npc.job = m.chief ? "bandit_chief" : "bandit";
       npc.maxHp = m.maxHp; npc.hp = m.hp;
       npc.dmg = m.chief ? 8 : 6;
@@ -818,7 +828,7 @@ function startPirateFight() {
     }
     npc.onBoat = true;
     npc.pirateIdx = i;
-    npc.pos.set(local.x, BOAT_DECK.deckY, local.z);
+    npc.pos.set(local.x, currentDeckY(), local.z);
     npc.home.copy(npc.pos);
     npc.mesh.group.position.copy(npc.pos);
     npc.hostileT = 30;
@@ -939,7 +949,7 @@ function spawnHideoutCamp() {
     M.chunkGroup.add(hideoutGroup);
   }
   const local = localOfWorld(pirate.hideoutX, pirate.hideoutZ);
-  hideoutGroup.position.set(local.x, 0, local.z);
+  hideoutGroup.position.set(local.x, riverElevationAt(pirate.hideoutX, pirate.hideoutZ)?.elev ?? 0, local.z);
   if (record && record.looted) return;
   const guards = [
     { id: "hideout_chief", name: "수채 두목", job: "bandit_chief", dx: 0, dz: 2.5, hp: 80, dmg: 8 },
@@ -992,7 +1002,7 @@ function resumeFromAnchored() {
   // 갑판으로 다시 오른다
   const deck = deckToWorld(v, 0, 3.2);
   const local = localOfWorld(deck.x, deck.z);
-  S.player.pos.set(local.x, BOAT_DECK.deckY, local.z);
+  S.player.pos.set(local.x, currentDeckY(), local.z);
   S.player.vy = 0;
   if (S.wilderness) {
     S.wilderness.worldX = v.worldX; S.wilderness.worldZ = v.worldZ;
@@ -1265,7 +1275,7 @@ export function restoreBoatVoyage() {
                  z: S.player.pos.z + S.wilderness.worldZ0 };
     const d = worldToDeck(v, pw.x, pw.z);
     if (Math.abs(d.side) > BOAT_DECK.width / 2 || Math.abs(d.forward) > BOAT_DECK.length / 2)
-      S.player.pos.set(local.x, BOAT_DECK.deckY, local.z);
+      S.player.pos.set(local.x, currentDeckY(), local.z);
     haltedChoiceT = 0; surrenderT = 0; demandMenuT = 0;
     if (v.pirate && v.pirate.state === "fighting") startPirateFight();
     else if (v.pirate && v.pirate.state === "surrendered") {

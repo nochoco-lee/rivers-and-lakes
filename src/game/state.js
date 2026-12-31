@@ -56,6 +56,7 @@ export const S = {
   mapOpen: false, menuOpen: false, travel: null, fogTint: null, // menuOpen: 대화 메뉴 중 시뮬 정지
   // 방향 이동 개편: 지도 선택 이동 폐기. 거점 경계를 걸어 나가면 야외 청크 스트리밍.
   wilderness: null, // {originId, worldX, worldZ, travelMeters, eventAtMeters, eventWaiting}
+  hubBaseY: 0, // 현재 거점 지면 기준 고도 (실지리 축척)
   boatVoyage: null, // 배 항해 상태 (river.js, 직렬화 가능). anchored면 수채 앞 정박
   riverHideouts: {}, // 드러난 수채 {key: {x, z, revealed, looted}} (월드 좌표)
   // 역참 대여 / 탑승 / 소유 말 (horse.js, 세이브 포함). pos는 말 메시 런타임 위치.

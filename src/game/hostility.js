@@ -4,7 +4,7 @@
 import { S } from "./state.js";
 import { locationById } from "./map.js";
 import { makeNpc } from "./characters.js";
-import { groundHeight } from "./physics.js";
+import { groundHeight, spawnSurfaceHeight } from "./physics.js";
 import { moveNpcToward } from "./pathfinding.js";
 import { toast } from "./ui.js";
 import { addLedger } from "./systems.js";
@@ -170,7 +170,7 @@ export function spawnElder(loc) {
   let dx = c.x - p.x, dz = c.z - p.z;
   const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
   const x = p.x + dx * 13, z = p.z + dz * 13;
-  const y = groundHeight(x, z, 99) > 20 ? p.y : groundHeight(x, z, 99);
+  const y = spawnSurfaceHeight(x, z);
   const effFaction = effectiveFactionOf(loc); // 접경 장악 진영의 고수가 나온다
   const elder = makeNpc(id, `${loc.name.split(" ").pop()} ${ELDER_NAME[effFaction] || "장로"}`,
     x, z, effFaction === "magyo" ? 0x5a1a1a : 0xe8e0cc,

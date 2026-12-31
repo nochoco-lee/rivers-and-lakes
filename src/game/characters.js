@@ -300,7 +300,7 @@ export const horseMesh = (() => {
 })();
 
 export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0, opts = {}) {
-  if (S.wilderness && y === 0) y = groundHeight(x, z, 99);
+  if (y === 0) y = groundHeight(x, z, 99);
   // ?legacyabbot=1 (테스트 전용): 방장 스님도 예전 일반 승려 모델로 그려 전/후 비교 캡처를 찍는다
   const legacyAbbot = typeof location !== "undefined" && /[?&]legacyabbot=1(&|$)/.test(location.search);
   let m;

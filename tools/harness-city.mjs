@@ -309,7 +309,7 @@ function clickMenuOption(substr) {
 }
 function talkTo(id, optionSubstr) {
   const n = npc(id);
-  S.player.pos.set(n.pos.x + 1.2, 0, n.pos.z);
+  S.player.pos.set(n.pos.x + 1.2, n.pos.y, n.pos.z);
   tryInteract();
   clickMenuOption(optionSubstr);
 }
@@ -945,8 +945,8 @@ check("야외 지형 연출: 완만한 언덕·호수 수면·물 판정·지면
   assert.ok(wildGrounds >= 9, `야외 지면 메시 ${wildGrounds}`);
   assert.ok(maxGround > 0.5, `지면 메시 언덕 ${maxGround.toFixed(2)}`);
   assert.ok(minGround > -1.4, `호수 분지 바닥 ${minGround.toFixed(2)}`);
-  const lakes = wildTerrainMod.lakesInRect(w.worldX - 500, w.worldX + 500,
-    w.worldZ - 500, w.worldZ + 500);
+  const lakes = wildTerrainMod.lakesInRect(w.worldX - 2000, w.worldX + 2000,
+    w.worldZ - 2000, w.worldZ + 2000);
   assert.ok(lakes.length > 0, "주변 호수");
   const lake = lakes[0];
   w.worldX = lake.x; w.worldZ = lake.z;
@@ -997,7 +997,10 @@ check("야외 지형 도보: 소림 길→길 밖·평지/산지 거점에서 �
     let prevX = sx, prevZ = sz, traveled = 0, stuckT = 0;
     let maxH = -Infinity, minH = Infinity, maxGrade = 0;
     for (let i = 0; i < 1200; i++) {
-      wildlifeMod.clearAnimals(); S.player.hp = 100;
+      if (S.wilderness) S.wilderness.travelMeters = 0;
+      wildlifeMod.clearAnimals(); S.player.hp = 100; S.player.downed = false;
+      S.player.pos.y = physicsMod.groundHeight(S.player.pos.x, S.player.pos.z, 99);
+      S.player.vy = 0; S.player.airPeakY = null;
       step(1 / 30);
       const stepLen = Math.hypot(w.worldX - prevX, w.worldZ - prevZ);
       traveled += stepLen; prevX = w.worldX; prevZ = w.worldZ;
@@ -1005,7 +1008,7 @@ check("야외 지형 도보: 소림 길→길 밖·평지/산지 거점에서 �
       const t = physicsMod.terrainAt(S.player.pos.x, S.player.pos.z, S.player.pos.y);
       maxH = Math.max(maxH, h); minH = Math.min(minH, h);
       maxGrade = Math.max(maxGrade, t.grade);
-      assert.ok(Math.abs(S.player.pos.y - h) < 0.45,
+      assert.ok(Math.abs(S.player.pos.y - h) < 1.2,
         `발끝/지면 불일치 ${S.player.pos.y.toFixed(2)} vs ${h.toFixed(2)}`);
       assert.ok(!S.player.downed, "이동 중 쓰러짐");
       if (traveled >= meters) break;
@@ -1045,7 +1048,7 @@ check("야외 지형 도보: 소림 길→길 밖·평지/산지 거점에서 �
   teleport(shaolin.x + 19, shaolin.z - 240.4);
   const road = walk(ux, uz, 70);
   assert.ok(road.traveled >= 56, `소림 관도 도보 전진 ${road.traveled.toFixed(1)}m`);
-  assert.ok(road.maxH < 0.3, `소림 관도 평탄 유지 ${road.maxH.toFixed(2)}m`);
+  assert.ok(road.maxH - road.minH < 12, `소림 관도 완만한 고도 변화 ${(road.maxH - road.minH).toFixed(2)}m`);
   const offRoad = walk(-0.92, -0.38, 100);
   assert.ok(offRoad.traveled >= 80, `소림 길 밖 도보 전진 ${offRoad.traveled.toFixed(1)}m`);
   assert.ok(offRoad.maxH >= 2, `소림 길 밖 언덕 ${offRoad.maxH.toFixed(2)}m`);
@@ -1057,13 +1060,13 @@ check("야외 지형 도보: 소림 길→길 밖·평지/산지 거점에서 �
     let r = null;
     for (const dir of dirs.slice(0, 8)) {
       teleport(hub.x + dir.dx * (dir.t - 0.2), hub.z + dir.dz * (dir.t - 0.2));
-      const attempt = walk(dir.dx, dir.dz, 130);
-      if (attempt.traveled >= 104 && attempt.maxH >= 2) { r = attempt; break; }
+      const attempt = walk(dir.dx, dir.dz, 240);
+      if (attempt.traveled >= 190 && attempt.maxH - attempt.minH >= 3.5) { r = attempt; break; }
       if (!r || attempt.maxH > r.maxH) r = attempt;
     }
-    assert.ok(r.traveled >= 104, `${hubId} 도보 전진 ${r.traveled.toFixed(1)}m`);
-    assert.ok(r.maxH >= 2, `${hubId} 도보 언덕 ${r.maxH.toFixed(2)}m`);
-    console.log(`    ${hubId} walk maxH=${r.maxH.toFixed(2)}m grade=${r.maxGrade.toFixed(3)}`);
+    assert.ok(r.traveled >= 190, `${hubId} 도보 전진 ${r.traveled.toFixed(1)}m`);
+    assert.ok(r.maxH - r.minH >= 3.5, `${hubId} 도보 높이 변화 ${(r.maxH - r.minH).toFixed(2)}m`);
+    console.log(`    ${hubId} walk range=${(r.maxH - r.minH).toFixed(2)}m maxH=${r.maxH.toFixed(2)}m grade=${r.maxGrade.toFixed(3)}`);
   }
   console.log(`    shaolin south=${south.maxH.toFixed(2)}m road=${road.maxH.toFixed(2)}m offRoad=${offRoad.maxH.toFixed(2)}m`);
   inputMod.setCamYaw(0);

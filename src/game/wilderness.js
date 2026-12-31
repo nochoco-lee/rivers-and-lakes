@@ -11,7 +11,7 @@ import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsE
 import { windMat } from "./wind.js";
 import { texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { lakeAtWorld, lakesInRect, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { corridorBaseHeight, hubBaseElevation, lakeAtWorld, lakesInRect, riverElevationAt, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
@@ -168,7 +168,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
         if (runStart === null || runEnd - runStart < 3) return;
         const mid = (runStart + runEnd) / 2;
         const road = box(5.5, 0.07, runEnd - runStart, pal.road,
-          lx + hx * mid, gy + 0.065, lz + hz * mid, M.chunkGroup, "dirt"); // 지면과 분리
+          lx + hx * mid, gy + corridorBaseHeight(centerWorldX + hx * mid, centerWorldZ + hz * mid) + 0.065,
+          lz + hz * mid, M.chunkGroup, "dirt"); // 지면과 분리
         tagOccluderMesh(road, "never");
         road.rotation.y = ang; road.castShadow = false;
         road.userData.wildRoad = true;
@@ -260,7 +261,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
     if (poly.length < 3) return false;
     const pos = [], uv = [];
     for (const p of poly) {
-      pos.push(p.x - originX, y, p.z - originZ);
+      const surface = riverElevationAt(p.x, p.z);
+      pos.push(p.x - originX, gy + (surface ? surface.elev : 0) + y, p.z - originZ);
       // 강 방향(along/across) 기준 UV: 노멀맵 흐름이 하류를 따라간다
       const dx = p.x - seg.ax, dz = p.z - seg.az;
       const along = dx * seg.headingX + dz * seg.headingZ;
@@ -300,7 +302,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
       if (poly.length < 3) continue;
       const base = pos.length / 3;
       for (const p of poly) {
-        pos.push(p.x - originX, y, p.z - originZ);
+        const surface = riverElevationAt(p.x, p.z);
+        pos.push(p.x - originX, gy + (surface ? surface.elev : 0) + y, p.z - originZ);
         const dx = p.x - seg.ax, dz = p.z - seg.az;
         const along = dx * seg.headingX + dz * seg.headingZ;
         const across = dx * px + dz * pz;
@@ -330,9 +333,9 @@ export function buildWildChunk(cx, cz, ctx = null) {
           Math.min(seg.az, seg.bz) - hw > chunkRect.maxZ) continue;
       const waterColor = seg.riverId === "huanghe" ? 0x8a7a4a
         : seg.riverId === "canal" || seg.riverId === "grand_canal" ? 0x4a7a9a : 0x3e6a8a;
-      ribbonMesh(seg, seg.widthMeters + 7, gy + 0.03, 0xc2b088, false); // 둑 모래 띠
-      if (!ribbonMesh(seg, seg.widthMeters, gy + 0.055, waterColor, true)) continue;
-      foamRibbon(seg, seg.widthMeters, gy + 0.075);
+      ribbonMesh(seg, seg.widthMeters + 7, 0.03, 0xc2b088, false); // 둑 모래 띠
+      if (!ribbonMesh(seg, seg.widthMeters, 0.055, waterColor, true)) continue;
+      foamRibbon(seg, seg.widthMeters, 0.075);
       if (ctx && ctx.visualOnly) continue; // 서라운드는 시각 전용
       // 물 판정: 중심선을 청크 확장 영역으로 잘라 회전 물 구역으로 등록.
       // 로컬 좌표계(플레이어 pos와 동일)로 변환한다.
@@ -350,10 +353,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
       if (t1 > t0) {
         const mx = seg.ax + dx * (t0 + t1) / 2 - originX;
         const mz = seg.az + dz * (t0 + t1) / 2 - originZ;
+        const surf = riverElevationAt(mx + originX, mz + originZ);
         addRotatedWaterZone(mx, mz, seg.widthMeters / 2,
           seg.length * (t1 - t0) / 2 + 1,
-          Math.atan2(seg.headingX, seg.headingZ), 0.06, { depth: 1.4 });
-      }
+          Math.atan2(seg.headingX, seg.headingZ), gy + (surf ? surf.elev : 0) + 0.06, { depth: 1.4 });      }
     }
     // 다리: 길이 강을 건너는 지점에 상판+난간. 넓어진 강도 기존 길로 건넌다.
     for (const bp of bridgePoints()) {
@@ -616,13 +619,53 @@ export function buildHubSurroundings(loc) {
     const other = locationById(h.id);
     if (!other) continue;
     const group = buildHubPreview(other);
-    group.position.set(hw.x - hub.x, 0, hw.z - hub.z);
+    group.position.set(hw.x - hub.x, hubBaseElevation(other.id), hw.z - hub.z);
     surroundGroup.add(group);
     S.lodGroups.push({ group, x: hw.x - hub.x, z: hw.z - hub.z, labels: [] });
     previews++;
   }
   surroundInfo = { hubId: loc.id, chunks: surroundChunks.size, previews };
 }
+let distantRidge = null, distantAt = null;
+function updateDistantRidge(w, originX, originZ) {
+  if (distantAt && Math.hypot(w.worldX - distantAt.x, w.worldZ - distantAt.z) < 120) return;
+  distantAt = { x: w.worldX, z: w.worldZ };
+  if (distantRidge) {
+    distantRidge.geometry.dispose();
+    M.chunkGroup.remove(distantRidge);
+  }
+  const rings = [100, 220, 420, 700, 1100, 1500], segs = 64;
+  const pos = [], col = [], idx = [];
+  const c = new THREE.Color();
+  for (let ri = 0; ri < rings.length; ri++)
+    for (let a = 0; a < segs; a++) {
+      const ang = a / segs * Math.PI * 2;
+      const wx = w.worldX + Math.cos(ang) * rings[ri];
+      const wz = w.worldZ + Math.sin(ang) * rings[ri];
+      const info = terrainAtWorld(wx, wz);
+      c.setHex(TERRAIN_PALETTE[info.terrain].ground);
+      pos.push(wx - originX, terrainBaseHeight(wx, wz) - 1.2, wz - originZ);
+      col.push(c.r, c.g, c.b);
+    }
+  for (let ri = 0; ri < rings.length - 1; ri++)
+    for (let a = 0; a < segs; a++) {
+      const b = (a + 1) % segs;
+      const i0 = ri * segs + a, i1 = ri * segs + b;
+      const j0 = (ri + 1) * segs + a, j1 = (ri + 1) * segs + b;
+      idx.push(i0, j0, i1, i1, j0, j1);
+    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo,
+    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true }));
+  mesh.userData.distantRidge = true;
+  mesh.receiveShadow = false; mesh.castShadow = false;
+  M.chunkGroup.add(mesh);
+  distantRidge = mesh;
+}
+
 export function updateWildChunks() { // 플레이어 주변 청크만 로드, 먼 청크는 언로드 (스트리밍)
   const w = S.wilderness;
   if (!w) return;
@@ -646,6 +689,7 @@ export function updateWildChunks() { // 플레이어 주변 청크만 로드, �
   updateRoadsideInns(); // 가까워진 객잔에 주인·점소이를 세운다
   // 충돌/플랫폼은 살아 있는 청크 것만 (교체 시 공간 인덱스·근처 캐시도 버린다)
   replaceTerrainFromChunks(wildChunks.values());
+  updateDistantRidge(w, w.worldX0, w.worldZ0);
   collectOccluders();
 }
 
@@ -892,7 +936,7 @@ export function updateHubPreviews() { // 일정 거리 이내 거점 실루엣�
       const group = buildHubPreview(loc);
       // 야외 로컬 좌표 = 월드 좌표 - 원점(worldX0/worldZ0). 플레이어 로컬 pos와 같은 좌표계라
       // 거점 씬의 건물 배치(중심 0,0)와 그대로 이어진다.
-      group.position.set(hw.x - w.worldX0, 0, hw.z - w.worldZ0);
+      group.position.set(hw.x - w.worldX0, hubBaseElevation(h.id), hw.z - w.worldZ0);
       M.chunkGroup.add(group);
       hubPreviews.set(h.id, { group });
     } else if (dist > hubPreviewDropRadius(h.id) && has) {
@@ -902,8 +946,8 @@ export function updateHubPreviews() { // 일정 거리 이내 거점 실루엣�
   }
 }
 export function setWildernessFog(terrain) { // 프리뷰(190m)가 안개 속에서 드러나게 멀리까지 보이게
-  scene.fog.near = terrain === "jungle" ? 35 : 77;
-  scene.fog.far = terrain === "jungle" ? 238 : 364;
+  scene.fog.near = terrain === "jungle" ? 45 : 90;
+  scene.fog.far = terrain === "jungle" ? 520 : 1400;
 }
 export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 (코어 exitToWilderness 미러)
   S.menuOpen = false;
@@ -923,10 +967,12 @@ export function enterWilderness(dirX, dirZ) { // 거점 경계를 걸어 나감 
   clearStaticContactShadows();
   clearBuildingAO();
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
+  distantRidge = null; distantAt = null;
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId, worldX, worldZ, worldX0: hub.x, worldZ0: hub.z,
     travelMeters: 0, eventAtMeters: 560 + Math.random() * 420, eventWaiting: false };
-  p.vy = 0; p.meditating = false;
+  p.pos.y = wildTerrainHeight(worldX, worldZ);
+  p.vy = 0; p.airPeakY = null; p.meditating = false;
   S.bounds = { minX: -1e9, maxX: 1e9, minZ: -1e9, maxZ: 1e9 }; // 야외는 경계 없음
   M.compassLastAt = -1e9;
   updateWildChunks();
@@ -960,6 +1006,7 @@ export function restoreWilderness(saved) { // 세이브 이어하기: 야외 한
   clearStaticContactShadows();
   clearBuildingAO();
   S.duel = null; wildChunks = new Map(); hubPreviews = new Map();
+  distantRidge = null; distantAt = null;
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = { originId: saved.originId ?? S.locationId,
     worldX: saved.worldX, worldZ: saved.worldZ,

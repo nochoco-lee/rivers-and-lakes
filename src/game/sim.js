@@ -291,10 +291,10 @@ export function step(dt) {
       } else if (out.slid && drop > 3 && !p.downed) {
         toast("⛰ 비탈을 미끄러져 무사히 내려왔다", 1800);
       }
-    } else if (!S.wilderness && p.pos.y < 0 && !p.swimming) { p.pos.y = 0; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망 (수영 중 잠김은 예외)
+    } else if (!S.wilderness && p.pos.y < S.hubBaseY && !p.swimming) { p.pos.y = S.hubBaseY; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망 (수영 중 잠김은 예외)
   } else { p.pos.y = ground; p.airPeakY = null; }
   resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || onWaterWalk || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
-  if (!S.wilderness && p.pos.y < 0 && !p.swimming) p.pos.y = 0;
+  if (!S.wilderness && p.pos.y < S.hubBaseY && !p.swimming) p.pos.y = S.hubBaseY;
   // ── 답수무흔(踏水無痕) 수면 밟기 · 기력 소모 (못 밟는 자는 수영) ──
   let waterWalking = false;
   if (fishHub) {

@@ -58,7 +58,7 @@ export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5d6);
 scene.fog = new THREE.FogExp2(0x9fc3dd, 0.0028); // 지수 안개: 먼 거리 분위기용만 (가까운 화면은 선명하게)
 scene.fog.near = 55; scene.fog.far = 190; // 기존 코드가 far로 시야를 정하므로 밀도 환산에 쓴다
-export const camera = new THREE.PerspectiveCamera(58, 1, 0.3, 420); // near 0.3: 깊이 정밀도 확보(z-fighting 방지)
+export const camera = new THREE.PerspectiveCamera(58, 1, 0.3, 1800); // near 0.3: 깊이 정밀도 확보(z-fighting 방지)
 
 // ---------- 하늘 돔 (그라데이션 + 태양 글로우 + 별) ----------
 export const skyUniforms = {
