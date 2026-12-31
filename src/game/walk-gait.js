@@ -69,14 +69,15 @@ export function applyWalkGait(bones, phase, strideScale) {
   }
 
   // 골반·몸통: 비틀림(yaw)과 기울기(roll)를 속도에 맞춰 키우고 어깨는 역회전
-  bones.Hips.rotation.y += -0.045 * fast * cos;
-  bones.Hips.rotation.z += 0.035 * fast * sin;
+  bones.Hips.rotation.y += -0.020 * fast * cos;
+  bones.Hips.rotation.z += 0.015 * fast * sin;
   if (bones.Spine2) {
-    bones.Spine2.rotation.y += 0.04 * fast * cos;
-    bones.Spine2.rotation.z += -0.02 * fast * sin;
+    bones.Spine2.rotation.y += 0.02 * fast * cos;
+    bones.Spine2.rotation.z += -0.01 * fast * sin;
   }
-  // 골반 좌우 이동: 체중이 실린 발 쪽으로 몸이 옮겨 가는 것이 뒤에서 가장 잘 읽힌다
-  bones.Hips.position.x += 0.018 * swayK * sin;
+  // 골반 좌우 이동: 클립(±1.2cm)에 빠른 보행에서만 조금 더한다. 합쳐도 ±2.2cm 안팎이라
+  // 뒤에서 읽히되 뒤뚱거리지 않는다 (느린 보행은 클립 원본 그대로)
+  bones.Hips.position.x += 0.011 * fast * sin;
   // 다리가 앞뒤로 크게 벌어진 접지 구간에는 골반을 낮춰 발이 땅에 닿게 하고,
   // 다리가 모이는 구간에는 솟아오르는 상하 탄력을 준다 (보폭을 키우면 접지 발이 떠오르기 때문)
   bones.Hips.position.y += -0.17 * k * Math.abs(cos) + 0.012 * fast * Math.cos(2 * a);

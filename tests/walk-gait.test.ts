@@ -39,16 +39,26 @@ test("applyWalkGait: 빠른 보행에서 보폭·골반 좌우 이동·팔 외�
   assert.ok(at0.Hips.position.y < -0.1, "접지 구간 골반 낮춤 (발 띄움 방지)");
 
   const at25 = fakeBones(); applyWalkGait(at25, 0.25, strideScale); // 왼발 지지 중간
-  assert.ok(at25.Hips.position.x > 0.02, "골반이 지지 발 쪽으로 이동");
+  assert.ok(at25.Hips.position.x > 0.008, "골반이 지지 발 쪽으로 이동 (보정분)");
+  assert.ok(at25.Hips.position.x < 0.012, "보정만으로 과하게 움직이지 않음");
   const at75 = fakeBones(); applyWalkGait(at75, 0.75, strideScale); // 오른발 지지 중간
-  assert.ok(at75.Hips.position.x < -0.02, "골반이 반대쪽으로 이동");
+  assert.ok(at75.Hips.position.x < -0.008, "골반이 반대쪽으로 이동 (보정분)");
+  // 느린 보행은 골반 좌우 보정을 얹지 않는다 (클립 원본 유지)
+  const slow = fakeBones(); applyWalkGait(slow, 0.25, walkGaitForSpeed(1.35).strideScale);
+  assert.equal(slow.Hips.position.x, 0, "느린 보행 골반 보정 없음");
 });
 
-test("공용 walk 클립: 골반 좌우 이동이 뒤에서 읽히는 크기다", () => {
+test("공용 walk 클립: 골반 좌우 이동이 읽히되 뒤뚱거리지 않는 크기다", () => {
   const src = readFileSync(new URL("../tools/models/animations.mjs", import.meta.url), "utf8");
   const m = src.match(/const x = ([\d.]+) \* Math\.sin\(t \* TAU\)/);
   assert.ok(m, "walkHipsAt 좌우 이동 상수");
-  assert.ok(parseFloat(m[1]) >= 0.02, `hips sway=${m[1]}m (예전 0.008m는 안 보였다)`);
+  const clip = parseFloat(m[1]);
+  assert.ok(clip >= 0.01 && clip <= 0.015, `clip hips sway=${clip}m`);
+  // 주인공 속도에서 클립+보정 합계가 ±2~2.5cm 안팎
+  const bones = fakeBones();
+  applyWalkGait(bones, 0.25, walkGaitForSpeed(5.5).strideScale);
+  const total = clip + bones.Hips.position.x;
+  assert.ok(total >= 0.02 && total <= 0.025, `total hips sway=${total}m`);
 });
 
 test("주인공·NPC 가 같은 보행 보정을 쓴다", () => {
