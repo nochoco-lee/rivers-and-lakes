@@ -8,10 +8,40 @@
 //  · double-eave : 겹처마 팔작지붕 관아/고택 — 아래 겹처마 띠 + 두툼한 용마루·치미 + 앞 주랑 기둥 4
 //  · lean-to     : 약방·대장간·찻집형 — 앞쪽 긴 줄무늬 차양 + 측면 격자창 + 세로 깃발
 //  · palette 0~2 : 따뜻한 황갈·청회·먹회 벽조 × 주홍 기둥 × 먹회 기와(정점색)
-// 결정론: 같은 레이아웃 → 같은 변주·같은 지오메트리. 문 앞 통행로(|lx|<1.9, 0~3.2m, y<2.4)에
-// 닿는 부재는 하나도 없다(테스트 tests/luoyang-pilot.test.ts 가 생성 정점으로 검사).
+// 결정론: 같은 레이아웃 → 같은 변주·같은 지오메트리. 문 앞 통행로(|lx|<1.9, 0~3.2m, y<2.4)와
+// 문·간판 보호 구역(|lx| < 3.4m, 문 앞 0~3.2m, 전 높이 0~h)에 기둥·수직 부재가 닿지 않는다
+// (테스트 tests/luoyang-pilot.test.ts 가 생성 정점과 기둥 목록으로 검사).
 import { Part } from "./geom.js";
 import { addGableRoof, addSkirtRoof } from "./luoyang-street.js";
+
+// 문·간판 보호 구역: 정문 앞 |lx| < 3.4m 는 전 높이(0~h)에서 기둥·수직 부재 금지.
+export const DOOR_GUARD_HALF = 3.4;
+// 앞 주랑·차양 기둥의 실제 최소 |lx| (보호 구역 + 0.1m 여유)
+export const PILLAR_MIN_X = 3.5;
+/**
+ * double-eave 앞 주랑 기둥 x 목록 — 문·간판 보호 구역(|lx| < 3.4m)을 전 높이에서 지킨다.
+ * 바깥 기둥은 처마 끝 안쪽(±(w/2-1.15)), 안쪽 기둥은 |x| ≥ max(3.5, w*0.32) 로 벌리고
+ * 바깥 기둥과 간격(1.6m)이 남을 때만 둔다. 좁은 건물은 안쪽 기둥을 생략해 외곽 2기둥만 선다.
+ */
+export function doubleEavePillarXs(w) {
+  const outer = w / 2 - 1.15;
+  if (outer < PILLAR_MIN_X) return []; // 좁은 건물: 기둥 없이 문·현판 프레임이 그대로 보인다
+  const xs = [-outer, outer];
+  const inner = Math.max(PILLAR_MIN_X, w * 0.32);
+  if (inner <= outer - 1.6) xs.push(-inner, inner);
+  xs.sort((a, b) => a - b);
+  return xs;
+}
+/** lean-to 차양 기둥 x 목록 — 안쪽 기둥을 |x| ≥ 3.5m 로 벌린다(좁으면 생략). */
+export function leanToPillarXs(awW) {
+  const outer = awW / 2 - 0.3;
+  if (outer < PILLAR_MIN_X) return [];
+  const xs = [-outer, outer];
+  const inner = outer - 2.6; // 바깥 기둥에서 2.6m 안쪽으로 당기되 보호 구역 밖으로만
+  if (inner >= PILLAR_MIN_X + 0.1) xs.push(-inner, inner);
+  xs.sort((a, b) => a - b);
+  return xs;
+}
 
 export const LUOYANG_BUILDING_VERSION = "luoyang-buildings-v1";
 export const BUILDING_VARIANTS = ["gable-shop", "two-story", "double-eave", "lean-to"];
@@ -104,7 +134,7 @@ function decorate(g, lp, lg, bulbs) {
     // 1) 처마 위 맞배 박공 + 앞으로 내민 작은 맞배 지붕
     const gw = Math.min(w * 0.52, 11);
     const rise = Math.min(2.1, gw * 0.34);
-    const baseY = h + 0.3;
+    const baseY = h + 0.5;   // 기존 처마(h+0.2) 위로 살짝 올려 상가 이름표·현판이 박공에 가리지 않게
     const zc = zf + eave + 0.55;   // 지붕 띠 중심 (앞으로 1.25m 내밈)
     const depth = 2.5;
     addGableRoof(lp, 0, baseY, zc, gw, depth, rise, tile, P.trim);
@@ -125,11 +155,11 @@ function decorate(g, lp, lg, bulbs) {
       lp.box(0.06, 0.34, 0.06, P.beam, s * 2.25, h - 0.9, zf + 0.96);
       addBulb(s * 2.25, h - 1.22, zf + 0.96, false, 0.95);
     }
-    // 3) 닫힌 건물엔 현판(금테) — 열린 건물은 이미 간판이 있다
+    // 3) 닫힌 건물엔 현판(금테) — 열린 건물은 이미 간판이 있다. 처마에 가리지 않게 살짝 앞·아래로
     if (!open || !sign) {
-      lp.box(2.5, 0.72, 0.09, 0x2a1e14, 0, h - 0.42, zf + 0.26);
-      lp.box(2.62, 0.07, 0.11, 0xd9b13d, 0, h - 0.06, zf + 0.27);
-      lp.box(2.62, 0.07, 0.11, 0xd9b13d, 0, h - 0.78, zf + 0.27);
+      lp.box(2.5, 0.72, 0.09, 0x2a1e14, 0, h - 0.58, zf + 0.36);
+      lp.box(2.62, 0.07, 0.11, 0xd9b13d, 0, h - 0.22, zf + 0.37);
+      lp.box(2.62, 0.07, 0.11, 0xd9b13d, 0, h - 0.94, zf + 0.37);
     }
     // 4) 북방 색조의 벽 하단 목판 띠 (얇은 장식선)
     lp.box(w + 0.06, 0.34, 0.06, P.trim, 0, 0.72, zf + 0.02);
@@ -190,10 +220,9 @@ function decorate(g, lp, lg, bulbs) {
       lp.blob([s * (ridgeHalf - 0.18), ry + 1.36, 0], 0.08, 0.11, 0.08, 0xd9b13d, 6, 3);
       lp.box(0.5, 0.42, 0.56, tile, s * (ridgeHalf - 0.25), ry + 0.34, 0);
     }
-    // 3) 앞 주랑(기둥 4 + 주춧돌 + 공포)
+    // 3) 앞 주랑(기둥 4 + 주춧돌 + 공포) — 문·간판 보호 구역(|lx| < 3.4m) 밖에만 세운다
     const pz = zf + 1.12;
-    const pxs = [-(w / 2 - 1.15), -w * 0.32, w * 0.32, w / 2 - 1.15];
-    for (const px of pxs) {
+    for (const px of doubleEavePillarXs(w)) {
       const ph = h - 0.34;
       lp.rbox(0.5, 0.32, 0.5, 0.05, 0x9a958c, px, 0.16, pz);
       lp.cyl(0.15, 0.17, ph, P.pillar, px, 0.32 + ph / 2, pz, 8);
@@ -216,8 +245,9 @@ function decorate(g, lp, lg, bulbs) {
     }
     // 앞 처마 천(발란스)
     lp.box(awW, 0.24, 0.045, P.cloth[0], 0, yBot - 0.09, z1 + 0.02);
-    // 받침 기둥 4 (가는 대나무 기둥 — 충돌 없음)
-    for (const px of [-(awW / 2 - 0.3), -awW / 6, awW / 6, awW / 2 - 0.3]) {
+    // 받침 기둥 (가는 대나무 기둥 — 충돌 없음) — 문·간판 보호 구역(|lx| < 3.4m) 밖에만 세운다
+    const poleXs = leanToPillarXs(awW);
+    for (const px of poleXs) {
       lp.cyl(0.055, 0.07, yBot + 0.05, P.beam, px, (yBot + 0.05) / 2, z1 - 0.12, 6);
       lp.box(0.2, 0.08, 0.2, P.beam, px, yBot - 0.02, z1 - 0.12);
     }
@@ -263,7 +293,7 @@ export function luoyangBuildingPart(bplan) {
         top: Math.round((g.baseY + g.h + 0.95 + 2.4 + 1.0) * 100) / 100 });
     } else if (g.variant === "double-eave") {
       const pz = g.d / 2 + 1.12;
-      for (const lx of [-(g.w / 2 - 1.15), -g.w * 0.32, g.w * 0.32, g.w / 2 - 1.15]) {
+      for (const lx of doubleEavePillarXs(g.w)) {
         const p = rotY([lx, 0, pz], g.rot);
         colliders.push({ type: "circle", x: Math.round((g.x + p[0]) * 100) / 100, z: Math.round((g.z + p[2]) * 100) / 100,
           r: 0.24, top: Math.round((g.baseY + g.h - 0.2) * 100) / 100 });

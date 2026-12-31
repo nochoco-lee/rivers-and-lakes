@@ -13,6 +13,10 @@ import { cityDressPlan, cityDressOccupancy, DRESS_RADIUS } from "./city-dress.js
 import { Part } from "./geom.js";
 
 export const LUOYANG_STREET_VERSION = "luoyang-street-v1";
+// 등롱 줄 밧줄 현수선 분할 수 — 8토막 직선 인스턴스의 계단식 꺾임을 없앤 매끈한 곡선(Part.tube)
+export const ROPE_SEGMENTS = 24;
+// 정면 3인칭 시야 중앙 비움 반폭(m) — 이 안(|x| < 3.5m)의 머리 위 매단 등롱은 두지 않는다
+export const CENTER_CLEAR_HALF = 3.5;
 
 const R2 = (v) => Math.round(v * 100) / 100;
 const r2p = (v) => Math.round(v * 100) / 100;
@@ -51,12 +55,7 @@ export function streetPartGeometry() {
     p.blob([0, 7.02, 0], 0.12, 0.2, 0.12, LY.gold, 6, 3);
     parts.post = p;
   }
-  // 2) 등롱 줄 밧줄: x 0..1 단위 막대 (인스턴스가 길이·각도로 늘인다)
-  {
-    const p = new Part();
-    p.box(1, 0.032, 0.032, 0x3a2c20, 0.5, 0, 0);
-    parts.rope = p;
-  }
+  // 2) 등롱 줄 밧줄은 streetPartGeometry 인스턴스가 아니라 luoyangHeroPart 의 Part.tube 현수선으로 굽는다.
   // 3) 등롱 발광체 (호박/붉은 두 재질로 각각 인스턴싱)
   {
     const p = new Part();
@@ -302,23 +301,26 @@ export function luoyangStreetPlan(layout) {
           plan.posts.push({ x: R2(-postX), z: R2(zz2), rot: 0 }, { x: R2(postX), z: R2(zz2), rot: Math.PI });
           placed.push([-postX, zz2, 1.15], [postX, zz2, 1.15]);
           addColliderCircle(-postX, zz2, 0.2, 6.9); addColliderCircle(postX, zz2, 0.2, 6.9);
-          // 밧줄: 팔 끝 → 처짐 있는 8분할
-          const x0 = -(postX - 0.9), x1 = postX - 0.9, y0 = 6.44, sag = 0.95, N = 8;
+          // 밧줄: 팔 끝 → 처짐 있는 매끈한 현수선(24분할 곡선 점) — 8토막 직선 봉의 계단 현상 제거
+          const x0 = -(postX - 0.9), x1 = postX - 0.9, y0 = 6.44, sag = 0.95, N = ROPE_SEGMENTS;
           const ropeY = (t) => y0 - sag * (1 - (2 * t - 1) ** 2);
-          for (let k = 0; k < N; k++) {
-            const ta = k / N, tb = (k + 1) / N;
-            const ax = x0 + (x1 - x0) * ta, bx = x0 + (x1 - x0) * tb;
-            const ay = ropeY(ta), by = ropeY(tb);
-            plan.ropes.push({ x: R2((ax + bx) / 2), y: R2((ay + by) / 2), z: R2(zz2),
-              len: R2(Math.hypot(bx - ax, by - ay)), ang: Math.round(Math.atan2(by - ay, bx - ax) * 1000) / 1000 });
+          const pts = [];
+          for (let k = 0; k <= N; k++) {
+            const t = k / N;
+            pts.push([R2(x0 + (x1 - x0) * t), R2(ropeY(t)), R2(zz2)]);
           }
-          const nL = 7;
+          plan.ropes.push({ z: R2(zz2), x0: R2(x0), x1: R2(x1), y0, sag, seg: N, points: pts, red });
+          // 등롱은 양옆으로 벌린다: 정면 3인칭 시야 중앙(|x| < 3.5m)을 비워 주인공 머리·천당을 가리지 않게
+          const nL = 8;
+          let bulbCount = 0;
           for (let k = 0; k < nL; k++) {
             const t = (k + 0.5) / nL;
             const lx = x0 + (x1 - x0) * t, ly = ropeY(t) - 0.46;
+            if (Math.abs(lx) < CENTER_CLEAR_HALF) continue;
             plan.bulbs.push({ x: R2(lx), y: R2(ly), z: R2(zz2), red, s: 0.92, cap: true });
+            bulbCount++;
           }
-          plan.strings.push({ z: R2(zz2), x0: R2(x0), x1: R2(x1), y0, sag, red, bulbs: nL });
+          plan.strings.push({ z: R2(zz2), x0: R2(x0), x1: R2(x1), y0, sag, red, bulbs: bulbCount });
           if (idx % 2 === 0) // 점광원 풀 앵커(글로우 점): 줄마다 하나씩, 두 줄 걸러
             plan.lights.push({ x: 0, y: 5.55, z: R2(zz2), color: red ? 0xff5a36 : 0xffa64a, strength: 1.35, dist: 15 });
         }
@@ -340,10 +342,10 @@ export function luoyangStreetPlan(layout) {
     plan.arches.push({ x: 0, z: R2(zc), rot: 0, span: R2(archX * 2), pillarX: R2(archX) });
     placed.push([-archX, zc, 2.4], [archX, zc, 2.4]);
     addColliderCircle(-archX, zc, 0.45, 7.2); addColliderCircle(archX, zc, 0.45, 7.2);
-    // 패루 문루 아래 매다는 등롱 2개(들보 중앙 좌우)
-    for (const bx of [-3.0, 3.0]) {
+    // 패루 문루 아래 매다는 등롱 2개(들보 중앙 좌우) — 중앙 시야(|x|<3.5m)는 비운다
+    for (const bx of [-4.4, 4.4]) {
       plan.bulbs.push({ x: bx, y: 5.85, z: R2(zc), red: false, s: 1.25, cap: true });
-      plan.bulbs.push({ x: bx * 2.2, y: 5.85, z: R2(zc), red: true, s: 1.1, cap: true });
+      plan.bulbs.push({ x: R2(bx * 2.1), y: 5.85, z: R2(zc), red: true, s: 1.1, cap: true });
     }
     plan.lights.push({ x: 0, y: 5.6, z: R2(zc), color: 0xffa64a, strength: 1.6, dist: 17 });
   }
@@ -643,6 +645,11 @@ export function luoyangStreetPlan(layout) {
 export function luoyangHeroPart(plan) {
   const p = new Part();
   const tile = LY.tileDark;
+  // 등롱 줄 밧줄: 24분할 현수선을 따라가는 매끈한 관(Part.tube) — 8토막 직선 인스턴스의 계단 현상 제거
+  for (const rope of plan.ropes || []) {
+    if (!rope.points || rope.points.length < 2) continue;
+    p.tube(rope.points, 0.016, 0x3a2c20, { seg: 4, caps: false, side: [0, 0, 1] });
+  }
   // 패루(아치문)
   for (const a of plan.arches) {
     const span = a.span, px = a.pillarX;

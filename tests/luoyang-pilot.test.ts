@@ -3,14 +3,17 @@
 // - 대로·골목 가운데 통행 폭(≥9.0m)을 소품·충돌체가 침범하지 않는다.
 // - 소품·건물 변주는 100% 결정론적이고, 건물 변주 4종이 고르게 분포한다.
 // - 건물 장식 정점은 문 앞 통행로(|lx|<1.9, 0~3.2m, y<2.4)·다른 건물 발자국·도시 경계를 벗어나지 않는다.
+// - (2026-12-31 폴리시) 문·간판 보호 구역(|lx|<3.0m, 문 앞 0~3.2m, y 0~h)에 기둥/수직 부재 침범 0.
+// - 등롱 줄 밧줄은 24분할 매끈한 현수선, 머리 위 등롱은 중앙 시야(|x|<3.5m)를 비운다.
 // - 메시는 InstancedMesh 묶음 + 정점색 병합 Part 로만 굽고(새 텍스처 0), 소스에 ?v= 하드코딩이 없다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cityDressPlan, isCityDressLayout } from "../src/game/city-dress.js";
-import { luoyangStreetPlan, streetPartGeometry, luoyangHeroPart } from "../src/game/luoyang-street.js";
+import { luoyangStreetPlan, streetPartGeometry, luoyangHeroPart, ROPE_SEGMENTS, CENTER_CLEAR_HALF } from "../src/game/luoyang-street.js";
 import {
   luoyangBuildingPlan, luoyangBuildingPart, BUILDING_VARIANTS, BUILDING_PALETTES, isVariantHall,
+  DOOR_GUARD_HALF, PILLAR_MIN_X, doubleEavePillarXs, leanToPillarXs,
 } from "../src/game/luoyang-buildings.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
@@ -52,7 +55,7 @@ test("낙양 생활화: 100% 결정론적이고 핵심 구성(등롱 줄·패루
   // 등롱 줄은 모두 머리 위(밧줄 ≥ 5.4m, 등롱 ≥ 4.8m) — 지상 충돌 0
   for (const s of a.strings) assert.ok(s.y0 - s.sag >= 5.4, `밧줄 높이 ${s.z}`);
   for (const b2 of a.bulbs) assert.ok(b2.y >= 1.4, `발광체 높이 ${b2.y}`);
-  for (const r of a.ropes) assert.ok(r.y >= 5.4);
+  for (const r of a.ropes) for (const pt of r.points) assert.ok(pt[1] >= 5.4, `밧줄 점 높이 ${r.z}`);
   // 패루 들보는 차량·보행 높이 위 — 기둥은 대로 가장자리(±15.4m) 밖 잔디에 선다
   const aveHalfW = ly.roads.find((r: any) => r.x === 0 && r.w === 30.8 && r.d >= 400).w / 2;
   for (const ar of a.arches) assert.ok(Math.abs(ar.pillarX) >= aveHalfW + 0.5, "패루 기둥 도로 밖");
@@ -235,16 +238,144 @@ test("낙양 파일럿 메시: InstancedMesh 묶음 + 정점색 병합(새 텍�
     assert.equal(/\?v=/.test(s), false, `${name}: ?v= 하드코딩 금지`);
   }
   assert.equal(/\?v=/.test(src("hub-layout.js")), false);
-  // 지오메트리 삼각형 예산(모바일): 생활 소품 Instanced < 110k, 병합 히어로 < 12k
+  // 지오메트리 삼각형 예산(모바일): 생활 소품 Instanced < 110k, 병합 히어로(밧줄 관 포함) < 12k
   const p = luoyangStreetPlan(ly);
   const per = streetPartGeometry();
-  const map: any = { posts: ["post"], ropes: ["rope"], stalls: ["stallCloth", "stallWood"], barrels: ["barrel"],
+  const map: any = { posts: ["post"], stalls: ["stallCloth", "stallWood"], barrels: ["barrel"],
     sacks: ["sack"], crates: ["crate"], jars: ["jar"], peonies: ["peonyLeaf"], blooms: ["peonyBloom"],
     chairs: ["chair"], tables: ["table"], carts: ["cart"] };
   let tris = p.bulbs.length * per.bulb.triangles + p.bulbs.filter((b: any) => b.cap).length * per.cap.triangles;
   for (const k of Object.keys(map)) for (const g of map[k]) tris += p[k].length * per[g].triangles;
   assert.ok(tris < 110000, `생활 소품 삼각형 ${tris}`);
-  assert.ok(luoyangHeroPart(p).triangles < 12000, "병합 히어로 삼각형");
+  const hero = luoyangHeroPart(p);
+  assert.ok(hero.triangles > 8500 && hero.triangles < 12000, `병합 히어로 삼각형 ${hero.triangles} (밧줄 관 포함)`);
   // 불 켜지는 것은 발광체·창호뿐, 소품 본체는 정적(바람 재질 없음)
   assert.equal(/windMat|windBox/.test(pilot + street + bld), false);
+});
+
+test("낙양 폴리시 2-1: 문·간판 보호 구역(|lx|<3.0m, 문 앞 0~3.2m, y 0~h)에 기둥·수직 부재 침범 0", () => {
+  const bp = luoyangBuildingPlan(ly);
+  const g = luoyangBuildingPart(bp);
+  // (1) 기둥 목록 계약: double-eave 주랑 기둥 · lean-to 차양 기둥 모두 |lx| ≥ 3.5m (보호 구역 3.4m + 여유)
+  const de = bp.buildings.filter((b: any) => b.variant === "double-eave");
+  const lt = bp.buildings.filter((b: any) => b.variant === "lean-to");
+  assert.equal(de.length, 23); assert.equal(lt.length, 23);
+  for (const b of de) {
+    const xs = doubleEavePillarXs(b.w);
+    assert.ok(xs.length >= 2, `double-eave ${b.sign || b.key} 기둥 ${xs.length}`);
+    for (const x of xs) assert.ok(Math.abs(x) >= PILLAR_MIN_X && Math.abs(x) >= DOOR_GUARD_HALF, `double-eave ${b.w} 기둥 x=${x}`);
+  }
+  for (const b of lt) {
+    const awW = Math.min(b.w * 0.8, 20);
+    const xs = leanToPillarXs(awW);
+    assert.ok(xs.length >= 2, `lean-to ${b.sign || b.key} 기둥 ${xs.length}`);
+    for (const x of xs) assert.ok(Math.abs(x) >= PILLAR_MIN_X && Math.abs(x) >= DOOR_GUARD_HALF, `lean-to ${b.w} 기둥 x=${x}`);
+  }
+  // 좁은 건물(가상 w=8)은 안쪽/전체 기둥을 생략해 문·현판을 비운다
+  assert.deepEqual(doubleEavePillarXs(8), []);
+  assert.deepEqual(leanToPillarXs(6), []);
+  // (2) 생성 정점 전수 검사: 보호 구역(|lx|<3.0, lz d/2~d/2+3.2, 0≤y≤h)에서 수직으로 1m 이상
+  //     이어지는 부재(기둥·벽기둥)가 하나도 없다. 수평 깃발·처마 띠·현판·등롱 팔은 수직 스팬 < 1m 라 제외된다.
+  const pos = g.part.pos;
+  const violation: string[] = [];
+  for (const b of bp.buildings) {
+    const co = Math.round(Math.cos(b.rot)), si = Math.round(Math.sin(b.rot));
+    const cols = new Map<string, { xsum: number; zsum: number; n: number; minY: number; maxY: number }>();
+    for (let i = 0; i < pos.length; i += 3) {
+      const wx = pos[i], wy = pos[i + 1], wz = pos[i + 2];
+      const dx = wx - b.x, dz = wz - b.z;
+      const lx = dx * co - dz * si, lz = dx * si + dz * co, lyy = wy - b.baseY;
+      if (Math.abs(lx) >= 3.0) continue;
+      if (lz < b.d / 2 - 0.02 || lz > b.d / 2 + 3.2) continue;
+      if (lyy < -0.02 || lyy > b.h + 0.02) continue;
+      const k = `${Math.round(lx * 5)}|${Math.round(lz * 5)}`; // 0.2m 칸
+      let c = cols.get(k);
+      if (!c) { c = { xsum: 0, zsum: 0, n: 0, minY: Infinity, maxY: -Infinity }; cols.set(k, c); }
+      c.xsum += lx; c.zsum += lz; c.n++; c.minY = Math.min(c.minY, lyy); c.maxY = Math.max(c.maxY, lyy);
+    }
+    for (const c of cols.values()) {
+      const span = c.maxY - c.minY;
+      if (span >= 1.0) violation.push(`${b.sign || b.key}(${b.variant}) lx=${(c.xsum / c.n).toFixed(2)} lz=${(c.zsum / c.n).toFixed(2)} span=${span.toFixed(2)}`);
+    }
+  }
+  assert.deepEqual(violation, [], `보호 구역 수직 부재 침범: ${violation.slice(0, 5).join(" / ")}`);
+  // (3) 충돌체(겹처마 주랑 기둥)도 보호 구역 밖
+  for (const c of g.colliders) {
+    for (const b of bp.buildings) {
+      const co = Math.round(Math.cos(b.rot)), si = Math.round(Math.sin(b.rot));
+      const dx = c.x - b.x, dz = c.z - b.z;
+      const lx = dx * co - dz * si, lz = dx * si + dz * co;
+      if (Math.abs(lx) < 3.0 && lz > b.d / 2 && lz < b.d / 2 + 3.2) assert.fail(`건물 충돌체 보호 구역: ${b.sign || b.key}`);
+    }
+  }
+  // (4) gable-shop 현판: 처마에 가리지 않게 살짝 앞·아래 — 닫힌 상가 현판이 벽면(zf)보다 0.3m 이상 앞,
+  //     박공 밑면은 기존 처마(h+0.2)보다 위(h+0.45 이상)에서 시작한다.
+  const bld = src("luoyang-buildings.js");
+  assert.match(bld, /const baseY = h \+ 0\.5;/);
+  assert.match(bld, /lp\.box\(2\.5, 0\.72, 0\.09, 0x2a1e14, 0, h - 0\.58, zf \+ 0\.36\)/);
+  const closedGable = bp.buildings.filter((b: any) => b.variant === "gable-shop" && (!b.open || !b.sign));
+  assert.ok(closedGable.length >= 1);
+  for (const b of closedGable) {
+    const co = Math.round(Math.cos(b.rot)), si = Math.round(Math.sin(b.rot));
+    let maxFront = -Infinity;
+    for (let i = 0; i < pos.length; i += 3) {
+      const wx = pos[i], wy = pos[i + 1], wz = pos[i + 2];
+      const dx = wx - b.x, dz = wz - b.z;
+      const lx = dx * co - dz * si, lz = dx * si + dz * co, lyy = wy - b.baseY;
+      if (Math.abs(lx) <= 1.35 && lyy >= b.h - 1.0 && lyy <= b.h - 0.15 && lz > b.d / 2 - 0.1 && lz < b.d / 2 + 1.0)
+        maxFront = Math.max(maxFront, lz);
+    }
+    assert.ok(maxFront >= b.d / 2 + 0.3, `닫힌 gable-shop 현판 앞으로 ${maxFront}`);
+  }
+});
+
+test("낙양 폴리시 2-2/2-3: 24분할 매끈한 현수선 밧줄 + 정면 시야 중앙(|x|<3.5m) 등롱 회피", () => {
+  const p = luoyangStreetPlan(ly);
+  // (1) 밧줄: 줄마다 하나의 연속 현수선 — 24분할(25점) 이상, 연속 세그먼트 꺾임이 아주 작다(계단 현상 0)
+  assert.equal(p.ropes.length, p.strings.length, "밧줄은 줄마다 1개 곡선");
+  assert.equal(p.ropes.length, 14);
+  assert.ok(ROPE_SEGMENTS >= 24);
+  for (const r of p.ropes) {
+    assert.equal(r.seg, ROPE_SEGMENTS);
+    assert.equal(r.points.length, ROPE_SEGMENTS + 1);
+    assert.equal(r.points[0][2], r.z);
+    let maxTurn = 0;
+    let prevAng = null;
+    let minY = Infinity, minI = -1;
+    for (let k = 0; k < r.points.length; k++) {
+      const [x, y] = r.points[k];
+      // 현수선 식과 일치 (처짐 sag, 중앙 최저)
+      const t = k / ROPE_SEGMENTS;
+      assert.ok(Math.abs(x - (r.x0 + (r.x1 - r.x0) * t)) <= 0.011);
+      assert.ok(Math.abs(y - (r.y0 - r.sag * (1 - (2 * t - 1) ** 2))) <= 0.011);
+      if (y < minY) { minY = y; minI = k; }
+      if (k > 0) {
+        const a = Math.atan2(y - r.points[k - 1][1], x - r.points[k - 1][0]);
+        if (prevAng != null) maxTurn = Math.max(maxTurn, Math.abs(a - prevAng));
+        prevAng = a;
+      }
+    }
+    assert.equal(minI, ROPE_SEGMENTS / 2, `최저점 중앙 ${r.z}`);
+    assert.ok(minY >= 5.4, `밧줄 최저 높이 ${minY}`);
+    assert.ok(maxTurn < 0.05, `밧줄 꺾임 ${maxTurn.toFixed(4)}rad (${r.z})`);
+  }
+  // 8토막 직선 인스턴스 폐기: 인스턴스 지오메트리에 rope 없음 + 히어로 병합에 Part.tube 로 굽는다
+  const per: any = streetPartGeometry();
+  assert.equal(per.rope, undefined, "밧줄 인스턴스 지오메트리 폐기");
+  const street = src("luoyang-street.js");
+  const pilot = src("luoyang-pilot.js");
+  assert.match(street, /p\.tube\(rope\.points, 0\.016, 0x3a2c20, \{ seg: 4, caps: false, side: \[0, 0, 1\] \}\)/);
+  assert.equal(/makeInstanced\(plan\.ropes/.test(pilot), false, "밧줄 InstancedMesh 폐기");
+  assert.equal(/parts\.rope\b/.test(street), false);
+  // (2) 머리 위 매단 등롱·발광체는 모두 |x| ≥ 3.5m — 정면 3시점 중앙 시야를 비운다
+  assert.equal(CENTER_CLEAR_HALF, 3.5);
+  const overhead = p.bulbs.filter((b: any) => !b.stone);
+  assert.equal(overhead.length, p.strings.length * 6 + p.arches.length * 4, `머리 위 등롱 ${overhead.length}`);
+  for (const b of overhead) assert.ok(Math.abs(b.x) >= CENTER_CLEAR_HALF, `중앙 등롱 ${b.x} (${b.z})`);
+  for (const s of p.strings) assert.equal(s.bulbs, 6, `줄당 등롱 ${s.bulbs}`);
+  // 줄 중앙(0m)에는 등롱 없음: 가장 가까운 두 등롱이 좌우 대칭
+  const s0 = p.strings[0];
+  const bs0 = p.bulbs.filter((b: any) => b.z === s0.z && !b.stone).map((b: any) => b.x).sort((a: number, b: number) => a - b);
+  assert.deepEqual(bs0.map((x: number) => Math.abs(x) >= 3.5), [true, true, true, true, true, true]);
+  assert.ok(bs0[2] < -5 && bs0[3] > 5, `중앙 빈 폭 ${bs0[2]}~${bs0[3]}`);
 });

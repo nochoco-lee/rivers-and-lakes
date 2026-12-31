@@ -24,21 +24,118 @@ import { elevationText, formatLi, heightText, kmToLi, shortDistanceText, travelT
 import { activeBlessing } from "./courtyard-rules.js";
 import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js";
 import { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName } from "./ui-compass.js";
+import { createToastLog, isToastTruncated, pushToastLog, toastClockLabel, toastLogNewestFirst, toastLogSummary } from "./toast-log.js";
 // 원형 나침반·버튼 라벨 순수 헬퍼는 ui-compass.js (노드 테스트 대상)에 두고 여기서 재수출한다.
 export { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName };
 
 // ---------- 토스트/HUD ----------
+// 2026-12-31 2차 개편: #toast 는 패딩·배경 컨테이너, 2줄 클램프는 안쪽 #toastText 가 맡는다.
+// 잘린 토스트(.trunc)만 탭 가능 — 탭하면 .expanded 로 전체 문장을 펼치고 자동 닫힘을 멈춘다.
+// 지나간 토스트는 최근 25건 링버퍼(toast-log.js)에 남겨 ☰ 드로어 '최근 소문·알림' 에서 다시 읽는다.
 export let toastTimer = 0;
+export const toastLog = createToastLog();
+let toastHideAt = 0;        // 자동 닫힘 예정 시각(performance.now 기준)
+let toastPausedLeft = 0;    // 펼침 중 멈춰 둔 남은 표시 시간(ms)
+let toastExpanded = false;
+let toastLogKey = "";
 // 퀘스트 칩을 누르면 전체 문구가 펼쳐지고(2026-12-31) 포기/보따리 버튼 열도 함께 토글된다.
 $("questLine").addEventListener("click", () => {
   toggleQuestPanel();
   const tr = $("questTracker");
   if (tr) tr.classList.toggle("expanded");
 });
-export function toast(msg, ms = 2600) {
-  const el = $("toast"); el.textContent = msg; el.style.opacity = 1;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.opacity = 0, ms);
+/** 토스트 자동 닫힘 예약(ms 뒤 opacity 0). 펼침 중이면 부르지 않는다. */
+function scheduleToastHide(ms) {
+  clearTimeout(toastTimer);
+  toastHideAt = performance.now() + ms;
+  toastTimer = setTimeout(hideToast, ms);
 }
+/** 토스트를 접고 숨긴다. 숨길 때 trunc 를 빼서 투명한 토스트가 터치를 가로채지 않게 한다. */
+export function hideToast() {
+  const el = $("toast");
+  clearTimeout(toastTimer); toastTimer = 0;
+  toastExpanded = false; toastPausedLeft = 0; toastHideAt = 0;
+  if (!el) return;
+  el.classList.remove("expanded", "trunc");
+  el.style.opacity = 0;
+  const hint = $("toastHint"); if (hint) hint.textContent = "▾";
+}
+/** 현재 토스트의 실제 잘림 판정: 2줄 클램프 상자(#toastText) 내용 높이 > 보이는 높이 + 2px. */
+export function toastIsTruncated(textEl) {
+  return isToastTruncated(textEl);
+}
+export function toast(msg, ms = 2600) {
+  const el = $("toast"), textEl = $("toastText"), hint = $("toastHint");
+  if (!el || !textEl) return;
+  const text = String(msg ?? "");
+  // 지나간 소문·알림 기록 (직전 연속 중복은 1건으로 병합)
+  pushToastLog(toastLog, text, toastClockLabel(S.gameMin));
+  renderToastLog();
+  clearTimeout(toastTimer); toastTimer = 0;
+  toastExpanded = false; toastPausedLeft = 0;
+  el.classList.remove("expanded");
+  if (hint) hint.textContent = "▾";
+  textEl.textContent = text;
+  el.style.opacity = 1;
+  // 실제 잘림 여부를 측정해 잘린 경우만 탭 가능(.trunc + ▾ 힌트), 짧으면 pointer-events:none 유지
+  el.classList.toggle("trunc", toastIsTruncated(textEl));
+  scheduleToastHide(ms);
+}
+/** ☰ 드로어 '최근 소문·알림' 목록을 다시 그린다 (바뀐 게 없으면 건너뜀). */
+export function renderToastLog(force = false) {
+  const list = $("toastLogList");
+  if (!list) return;
+  const rows = toastLogNewestFirst(toastLog);
+  const key = rows.map((r) => `${r.time}|${r.count}|${r.text}`).join("\n");
+  if (!force && key === toastLogKey) return;
+  toastLogKey = key;
+  const sum = $("toastLogSummary");
+  if (sum) { const s = toastLogSummary(toastLog); sum.textContent = s.total ? `(${s.shown}건${s.total > s.shown ? ` · 총 ${s.total}회` : ""})` : ""; }
+  list.innerHTML = "";
+  if (!rows.length) {
+    const empty = document.createElement("div");
+    empty.className = "toastLogEmpty";
+    empty.textContent = "아직 지나간 소문·알림이 없다. 길 소문·사건·월척 소식이 여기에 남는다.";
+    list.appendChild(empty);
+    return;
+  }
+  for (const r of rows) {
+    const row = document.createElement("div");
+    row.className = "toastLogRow";
+    const t = document.createElement("span"); t.className = "toastLogTime"; t.textContent = r.time;
+    const m = document.createElement("span"); m.className = "toastLogMsg"; m.textContent = r.text;
+    row.append(t, m);
+    if (r.count > 1) {
+      const c = document.createElement("span"); c.className = "toastLogTimes"; c.textContent = `×${r.count}`;
+      row.appendChild(c);
+    }
+    list.appendChild(row);
+  }
+}
+// 잘린 토스트 탭 → 펼침/닫기. 다른 화면 터치 → 펼친 토스트 닫기.
+(function bindToastTap() {
+  const el = typeof document !== "undefined" && document.getElementById ? $("toast") : null;
+  if (!el || !el.addEventListener) return;
+  el.addEventListener("click", (e) => {
+    if (!el.classList.contains("trunc")) return; // 짧은 토스트는 터치를 받지 않는다
+    if (e && e.preventDefault) e.preventDefault();
+    if (toastExpanded) { hideToast(); return; }
+    toastExpanded = true;
+    el.classList.add("expanded");
+    const hint = $("toastHint"); if (hint) hint.textContent = "▴";
+    // 자동 닫힘 타이머 일시정지(남은 시간 기록)
+    if (toastTimer) {
+      clearTimeout(toastTimer); toastTimer = 0;
+      toastPausedLeft = Math.max(0, toastHideAt - performance.now());
+    }
+  });
+  if (document.addEventListener)
+    document.addEventListener("pointerdown", (e) => {
+      if (!toastExpanded) return;
+      if (e && e.target && el.contains && el.contains(e.target)) return;
+      hideToast();
+    }, true);
+})();
 /**
  * 메뉴 안 정보 카드 (2026-12-31 UI 개편): 토스트 대신 메뉴 오버레이(#menuTitle.info)에
  * 대화·설명 문구를 보여 준다. 상호작용 메뉴를 고른 뒤 같은 내용이 메인 UI 토스트로
@@ -420,7 +517,7 @@ export function updateHud() {
       if (btn && panel && btn.addEventListener)
         btn.addEventListener("click", () => {
           const open = panel.classList.toggle("open");
-          if (open) detailOpenedAt = performance.now();
+          if (open) { detailOpenedAt = performance.now(); renderToastLog(true); }
           else { pendingReplaceId = null; martialKey = ""; }
         });
     }

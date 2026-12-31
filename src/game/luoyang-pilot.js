@@ -105,11 +105,8 @@ export function buildLuoyangPilot(layout, loc) {
   const add = (m) => { if (m) meshes++; return m; };
 
   // ---------- ① 대로 생활화: InstancedMesh 묶음 ----------
-  // 가로등 기둥 · 밧줄
+  // 가로등 기둥 (밧줄은 매끈한 현수선 Part.tube 로 히어로 병합 메시에 함께 굽는다 — 인스턴스 8토막 봉 폐기)
   add(makeInstanced(plan.posts, G("post"), instPlain, (it, d) => { d.position.set(it.x, 0, it.z); d.rotation.y = it.rot; }));
-  add(makeInstanced(plan.ropes, G("rope"), instPlain, (it, d) => {
-    d.position.set(it.x, it.y, it.z); d.rotation.z = it.ang; d.scale.set(it.len, 1, 1);
-  }, { castShadow: false }));
   // 등롱 발광체(호박/붉은) + 상하 나무 캡 — 건물 변주 등롱까지 합쳐 한 묶음
   const bulbsAll = plan.bulbs.concat(bp.bulbs.map((b) => ({ ...b, fromBuilding: true })));
   const amber = bulbsAll.filter((b) => !b.red), red = bulbsAll.filter((b) => b.red);
