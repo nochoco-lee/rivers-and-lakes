@@ -282,27 +282,18 @@ export function buildLayoutElement(el, loc, layout = null) {
       addCollider(el.x, el.z, cw, cd, baseY + (el.h || 0.9) + 0.05);
       break;
     }
-    case "canal": { // 운하: 물 평면 + 다리(들) + 배. 다리에서만 건널 수 있게 물에 충돌
+    case "canal": { // 운하: 물 평면 + 다리(들) + 배. 물은 헤엄쳐 건널 수 있다 (2026-12-31 수영)
       const cw = el.w || 7, cd = el.d || 60;
       groundPlane(cw, cd, 0x4a7a9a, el.x, el.z, 0.04, null); // 운하 물
-      addWaterZone(el.x - cw / 2, el.x + cw / 2, el.z - cd / 2, el.z + cd / 2, 0.06);
+      addWaterZone(el.x - cw / 2, el.x + cw / 2, el.z - cd / 2, el.z + cd / 2, 0.06, { depth: 1.4 });
       groundPlane(cw - 1.2, cd, 0x5a8ab0, el.x, el.z, 0.09, null); // 아래 수면과 5cm 분리(z-fighting 방지)
       // 데이터 다리 + 길이 건너는데 다리가 없는 지점(남경·양주)은 길 중심에 다리를 세운다.
       const bridges = canalBridgeZs(layout, { x: el.x, z: el.z, w: cw, d: cd,
         minX: el.x - cw / 2, maxX: el.x + cw / 2, minZ: el.z - cd / 2, maxZ: el.z + cd / 2,
         bridges: el.bridges && el.bridges.length ? el.bridges : [el.z - 2] });
-      // 다리 구간을 빼고 물 충돌을 나눠 등록한다 (다리 위 플랫폼이 건너게 한다)
-      const sorted = [...bridges].sort((a, b) => a - b);
-      let segStart = el.z - cd / 2;
-      for (const bz of sorted) {
-        const segEnd = bz - 1.5;
-        if (segEnd > segStart)
-          addCollider(el.x, (segStart + segEnd) / 2, cw, segEnd - segStart, 0.55, { water: true });
-        segStart = bz + 1.5;
-      }
-      if (el.z + cd / 2 > segStart)
-        addCollider(el.x, (segStart + el.z + cd / 2) / 2, cw,
-          el.z + cd / 2 - segStart, 0.55, { water: true });
+      // 예전에는 다리 구간만 빼고 물 충돌체(top 0.55)를 깔아 기슭에서 걸어 들어갈 수
+      // 없었고 점프해야 했다 (2026-12-31 사용자 제보). 이제 운하는 수영으로 건넌다.
+      // NPC 길찾기는 물 구역을 blocked로 칠해 다리로 돌아간다 (pathfinding.js).
       for (const bz of bridges) {
         // 아치 다리: 상판 + 난간 + 계단 느낌의 양끝 경사
         tagOccluderMesh(box(cw + 1.2, 0.3, 3.0, 0xb8a888, el.x, 0.62, bz,
@@ -317,9 +308,11 @@ export function buildLayoutElement(el, loc, layout = null) {
           const ramp = box(1.6, 0.22, 3.0, 0xcbb98a, el.x + sx * (cw / 2 + 1.2), 0.38, bz);
           tagOccluderMesh(ramp, "never");
           ramp.rotation.z = -sx * 0.32;
-          const inner = el.x + sx * (cw / 2 + 0.4), outer = el.x + sx * (cw / 2 + 2.0);
+          // 경사로 안쪽 끝을 상판 가장자리(cw/2+0.6)·상판 높이(0.77)에 정확히 맞춘다.
+          // 예전엔 상판과 0.2m 겹치고 발끝이 0.05m 떠 있어 턱이 생겼다.
+          const inner = el.x + sx * (cw / 2 + 0.6), outer = el.x + sx * (cw / 2 + 2.2);
           addRamp(Math.min(inner, outer), Math.max(inner, outer),
-            bz - 1.5, bz + 1.5, "x", sx < 0 ? 0.05 : 0.77, sx < 0 ? 0.77 : 0.05, "path");
+            bz - 1.5, bz + 1.5, "x", sx < 0 ? 0 : 0.77, sx < 0 ? 0.77 : 0, "path");
         }
       }
       break;

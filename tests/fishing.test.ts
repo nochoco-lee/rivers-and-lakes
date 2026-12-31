@@ -193,9 +193,8 @@ const SURFACE_Y = HZ_FISHING.surfaceY;
 const CHANNEL_Z = -128.8, CHANNEL_D = 97.8; // 다리 사이 물 충돌체 중심·길이
 function hangzhouCanalWorld() {
   const colliders: any[] = [], platforms: any[] = [], ramps: any[] = [], waterZones: any[] = [];
-  // hub-layout.js 의 canal 빌더와 같은 순서: 물 구역 → 물 충돌체(다리 구간 제외)
-  waterZones.push({ minX: 246.4, maxX: 268.8, minZ: -350, maxZ: 344.4, surfaceY: SURFACE_Y });
-  colliders.push({ minX: 246.4, maxX: 268.8, minZ: CHANNEL_Z - CHANNEL_D / 2, maxZ: CHANNEL_Z + CHANNEL_D / 2, top: 0.55, water: true, step: false });
+  // hub-layout.js 의 canal 빌더와 같은 순서: 물 구역(수심 선언, 물 충돌체는 수영 도입으로 없음)
+  waterZones.push({ minX: 246.4, maxX: 268.8, minZ: -350, maxZ: 344.4, surfaceY: SURFACE_Y, depth: 1.4 });
   // 잔교: 경사판(1.2m, 0→0.5m) + 상판(5.3m, top 0.5m)
   const p = HZ_FISHING.pier;
   ramps.push({ minX: p.rampX0, maxX: p.rampX1, minZ: p.z - p.width / 2, maxZ: p.z + p.width / 2,
@@ -267,12 +266,12 @@ test("잔교 물리: 범인도 경사판으로 올라 0.5m 상판 끝까지 걸�
   }
 });
 
-test("답수무흔 순수 물리: 범인은 기슭 물 충돌에 막히고, 절정+(물 위 걷기)은 수면 0.06m 를 밟고 소용돌이까지 간다", () => {
+test("답수무흔 순수 물리: 범인은 헤엄쳐 들어가고, 절정+(물 위 걷기)은 수면 0.06m 를 밟고 소용돌이까지 간다", () => {
   const world = hangzhouCanalWorld();
-  // (a) 범인: 기슭에서 동쪽(+x)으로 물로 걸어 들어가려 하면 물 충돌체에 막힌다 (수면 아래로 못 들어감)
+  // (a) 범인: 기슭에서 점프 없이 걸어 들어가 수영한다 (2026-12-31 수영 도입)
   const rookie = walkSim(world, { x: 244.5, z: -96 }, 1, 0, 30, false);
-  assert.ok(rookie.pos.x < HZ_FISHING.canal.westX - 0.3, `범인은 물에 못 들어간다 (x ${rookie.pos.x.toFixed(2)})`);
-  assert.ok(rookie.blockedTicks > 5, "물 충돌에 막힌 틱이 있다");
+  assert.ok(rookie.pos.x > HZ_FISHING.canal.westX + 1, `범인은 물에 걸어 들어간다 (x ${rookie.pos.x.toFixed(2)})`);
+  assert.equal(rookie.blockedTicks, 0, "물 진입에 막히지 않는다");
   // (b) 절정+ 답수무흔: 기슭에서 물 위로 걸어 들어간다 — y 는 수면(0.06) 그대로 (잔교를 안 거치는 z=-97.5 길)
   const master = walkSim(world, { x: 244.5, z: -97.5 }, 1, 0, 70, true);
   assert.ok(master.pos.x > 250.5, `답수무흔은 물 위를 걸어 들어간다 (x ${master.pos.x.toFixed(2)})`);
@@ -515,11 +514,13 @@ test("낚시 배선: sim/main/actions/hub-chunk/fishing 이 쓰는 함수를 실
   const sim = read("sim.js");
   assert.match(sim, /import \{[^}]*\bupdateFishing\b[^}]*\} from "\.\/fishing\.js"/, "sim.js 는 updateFishing 을 import");
   assert.match(sim, /\bupdateFishing\(dt/, "sim.step 이 updateFishing 호출");
-  assert.match(sim, /import \{[^}]*\bcanWaterWalk\b[^}]*\bwaterWalkDrainPerSec\b[^}]*\bwaterWalkBlockMessage\b[^}]*\} from "\.\/fishing-rules\.js"/,
+  assert.match(sim, /import \{[^}]*\bcanWaterWalk\b[^}]*\bwaterWalkDrainPerSec\b[^}]*\} from "\.\/fishing-rules\.js"/,
     "sim.js 는 답수무흔 순수 규칙을 import");
   assert.match(sim, /\bcanWaterWalk\(/, "sim.js 가 canWaterWalk 로 답수무흔 판정");
   assert.match(sim, /\bwaterWalkDrainPerSec\(/, "sim.js 가 기력 소모");
-  assert.match(sim, /\bwaterWalkBlockMessage\(/, "sim.js 가 막힘 안내");
+  // 수영 도입(2026-12-31): 못 밟는 경지는 막히지 않고 헤엄친다
+  assert.match(sim, /waterStateAt\(/, "sim.js 가 수영 상태 판정");
+  assert.doesNotMatch(sim, /waterGateToast/, "물 진입 차단 안내는 없다");
   assert.match(sim, /\bsurfaceY\b/, "sim.js 가 수면 높이(surfaceY)를 쓴다");
   assert.match(sim, /\bwaterWalking\b/, "sim.js 답수무흔 상태");
   const fishing = read("fishing.js");

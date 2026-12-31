@@ -1,7 +1,7 @@
 // pathfinding.js — 격자 A* 길찾기
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { S } from "./state.js";
-import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, resolveColliders, slopeSpeedFactor, terrainAt } from "./physics.js";
+import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, rampContains, rampHeightAt, resolveColliders, slopeSpeedFactor, terrainAt, waterAt, waterZones } from "./physics.js";
 import { npcCollideRadius } from "./wall-clearance.js";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
@@ -24,10 +24,8 @@ export function navGroundYAt(x, z) {
     if (p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
-    if (x < r.minX || x > r.maxX || z < r.minZ || z > r.maxZ) continue;
-    const t = r.axis === "z" ? (z - r.minZ) / (r.maxZ - r.minZ)
-                             : (x - r.minX) / (r.maxX - r.minX);
-    g = Math.max(g, r.h0 + (r.h1 - r.h0) * Math.min(1, Math.max(0, t)));
+    if (!rampContains(r, x, z)) continue;
+    g = Math.max(g, rampHeightAt(r, x, z));
   }
   return g;
 }
@@ -64,10 +62,8 @@ export function buildNavGrid() {
     const r = cellRange(ramp.minX, ramp.maxX, ramp.minZ, ramp.maxZ);
     for (let cz = r.z0; cz <= r.z1; cz++) for (let cx = r.x0; cx <= r.x1; cx++) {
       const x = grid.originX + cx * NAV_CELL_SIZE, z = grid.originZ + cz * NAV_CELL_SIZE;
-      const t = ramp.axis === "z"
-        ? (z - ramp.minZ) / Math.max(0.001, ramp.maxZ - ramp.minZ)
-        : (x - ramp.minX) / Math.max(0.001, ramp.maxX - ramp.minX);
-      const h = ramp.h0 + (ramp.h1 - ramp.h0) * Math.min(1, Math.max(0, t));
+      if (!rampContains(ramp, x, z)) continue;
+      const h = rampHeightAt(ramp, x, z);
       const idx = cz * width + cx;
       if (h > grid.groundY[idx]) grid.groundY[idx] = h;
       if (ramp.kind === "rough") grid.rough[idx] = 1;
@@ -83,6 +79,20 @@ export function buildNavGrid() {
       if (rise <= NAV_STEP_HEIGHT) continue;
       if (rise <= NAV_JUMP_HEIGHT) { if (!grid.blocked[idx]) grid.jumpable[idx] = 1; }
       else { grid.blocked[idx] = 1; grid.jumpable[idx] = 0; }
+    }
+  }
+  // 물 구간은 NPC가 헤엄치지 않으므로 막는다. 다리 상판 위 셀(지면이 수면보다
+  // 확실히 높음)은 통과한다. 운하 물 충돌체를 걷어낸 뒤에도 NPC는 다리로 돌아간다.
+  for (const w of waterZones) {
+    if ((w.depth ?? 0) < 0.6) continue; // 얕은 연못은 기존 충돌체가 막는다
+    const r = cellRange(w.minX, w.maxX, w.minZ, w.maxZ);
+    for (let cz = r.z0; cz <= r.z1; cz++) for (let cx = r.x0; cx <= r.x1; cx++) {
+      const x = grid.originX + cx * NAV_CELL_SIZE, z = grid.originZ + cz * NAV_CELL_SIZE;
+      if (!waterAt(x, z)) continue;
+      const idx = cz * width + cx;
+      if (grid.groundY[idx] < (w.surfaceY ?? 0.05) + 0.3) {
+        grid.blocked[idx] = 1; grid.jumpable[idx] = 0;
+      }
     }
   }
   return grid;

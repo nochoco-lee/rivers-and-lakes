@@ -255,7 +255,13 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
         if (actionClip && rig.current !== actionClip) actionClip = null;
         if (actionClip && actionInterruptible && speed > 1.4 && !o.airborne && !o.meditating && !o.mounted)
           actionClip = null; // 움직이기 시작하면 무공을 접고 보행으로
-        if (!actionClip) {
+        if (o.swimming && !o.mounted && !o.airborne) {
+          // 수영 자리표시 클립(swim): 물속에서는 보행보다 우선한다.
+          actionClip = null;
+          const rate = speed > 0.25 ? 1.1 : 0.65; // 제자리에서는 천천히 젓는다
+          if (rig.current !== "swim") rig.playClip("swim", { fade: 0.22, loop: true, timeScale: rate });
+          if (rig.actions.swim) rig.actions.swim.timeScale = rate;
+        } else if (!actionClip) {
           const moving = speed > 0.25 && !o.mounted && !o.meditating && !o.airborne;
           if (moving) {
             // 주기와 보폭 진폭을 함께 키워 발 미끄러짐을 줄인다 (walk-gait.js)

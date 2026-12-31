@@ -39,8 +39,9 @@ import { updatePlumClimb, plumClimbLandingSafe, updateHerbGame } from "./courtya
 import { updateMasteryRuntime } from "./mastery-runtime.js";
 import { disperseHostiles, recoverGraceActive } from "./down-recovery.js";
 import { updateFishing } from "./fishing.js";
-import { canWaterWalk, waterWalkDrainPerSec, waterWalkBlockMessage, isFishingHub, WATER_WALK, HZ_FISHING } from "./fishing-rules.js";
+import { canWaterWalk, waterWalkDrainPerSec, isFishingHub, WATER_WALK } from "./fishing-rules.js";
 import { JUMP_CHARGE_MAX_SEC, dashEnergyTickCost, dashShouldContinue, uiInputFocused } from "./movement.js";
+import { waterStateAt } from "./water-state.js";
 
 // 날씨 노출 런타임 상태 (세이브 제외): 직전 틱 야외 노출 여부(전환 토스트 1회용), 한기 경고 쿨다운
 let weatherExposedPrev = false;
@@ -112,7 +113,7 @@ export function step(dt) {
   // 행동 명령: 경공 대시(Space)와 도약(Shift)은 별도 동작이다.
   // ── 모으기 도약 (#5068): 누르는 동안 웅크려 기를 모으고, 떼면 톡=낮게 / 만충=경지 최대 높이로 발사 ──
   const chargeWater = waterAt(p.pos.x, p.pos.z);
-  const swimmingNow = !!chargeWater && p.pos.y < chargeWater.surfaceY - 0.15;
+  const swimmingNow = waterStateAt(chargeWater, { feetY: p.pos.y }).mode === "swim";
   const aboardNow = !!(S.boatVoyage && S.boatVoyage.state !== "anchored");
   const uiFocusedNow = uiInputFocused();
   const groundedForCharge = p.pos.y <= groundHeight(p.pos.x, p.pos.z, p.pos.y) + 0.05;
@@ -177,7 +178,8 @@ export function step(dt) {
     const t = terrainAt(p.pos.x, p.pos.z, p.pos.y);
     const mlen = Math.hypot(moveWx, moveWz) || 1;
     const uphill = (t.gx * moveWx + t.gz * moveWz) / mlen;
-    const wading = !S.horse.mounted && !onWaterWalk && waterAt(p.pos.x, p.pos.z) ? 0.45 : 1; // 물속에서는 느리다 (답수무흔은 수면 위를 걷는다)
+    const wading = S.horse.mounted ? 1
+      : waterStateAt(waterAt(p.pos.x, p.pos.z), { feetY: p.pos.y, waterWalk: onWaterWalk }).speedFactor; // 물속에서는 느리다 (답수무흔은 수면 위를 걷는다)
     const spd = (S.horse.mounted ? (currentMountSpeed() ?? HORSE_SPEED) : MOVE_SPEED * moveSpeedScale) * wx.moveFactor *
       (p.injuryT > 0 ? 0.6 : 1) * slopeSpeedFactor(uphill, t.rough && !S.horse.mounted) * wading;
     applyMove(moveWx * spd * dt, moveWz * spd * dt, !groundedBefore);
@@ -242,7 +244,23 @@ export function step(dt) {
     p.pos.y <= water.surfaceY + 0.6;
   let ground = groundHeight(p.pos.x, p.pos.z, prevY);
   if (onWater) ground = Math.max(ground, water.surfaceY);
-  if (p.pos.y > ground || p.vy > 0) {
+  // 수영: 깊은 물에서는 수면 아래 SWIM_SUBMERGE까지 가라앉아 하반신이 잠긴다.
+  // 진입(가라앉음)·탈출(기슭으로 올라섬) 모두 튀지 않게 완만히 높이를 맞춘다.
+  const ws = waterStateAt(water, { feetY: prevY, groundY: ground,
+    waterWalk: onWaterWalk, dashing, mounted: S.horse.mounted,
+    aboard: !!(S.boatVoyage && S.boatVoyage.state !== "anchored"), downed: p.downed });
+  p.waterMode = ws.mode;
+  p.swimming = ws.mode === "swim";
+  if (p.swimming) p.swimExit = true; // 기슭에 완전히 올라설 때까지 유지
+  if (ws.mode === "swim" && p.vy <= 0) {
+    const dy = ws.feetY - p.pos.y;
+    p.pos.y += Math.max(-3 * dt, Math.min(3 * dt, dy));
+    p.vy = 0; p.airPeakY = null;
+  } else if (p.swimExit && p.vy <= 0 && p.pos.y < ground) {
+    p.pos.y = Math.min(ground, p.pos.y + 3 * dt); // 기슭으로 걸어 나오며 서서히 올라선다
+    if (p.pos.y >= ground) p.swimExit = false;
+    p.vy = 0; p.airPeakY = null;
+  } else if (p.pos.y > ground || p.vy > 0) {
     if (p.airPeakY == null) p.airPeakY = p.pos.y;
     p.airPeakY = Math.max(p.airPeakY, p.pos.y);
     p.vy -= GRAVITY * dt;
@@ -273,11 +291,11 @@ export function step(dt) {
       } else if (out.slid && drop > 3 && !p.downed) {
         toast("⛰ 비탈을 미끄러져 무사히 내려왔다", 1800);
       }
-    } else if (!S.wilderness && p.pos.y < 0) { p.pos.y = 0; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망
+    } else if (!S.wilderness && p.pos.y < 0 && !p.swimming) { p.pos.y = 0; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망 (수영 중 잠김은 예외)
   } else { p.pos.y = ground; p.airPeakY = null; }
   resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || onWaterWalk || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
-  if (!S.wilderness && p.pos.y < 0) p.pos.y = 0;
-  // ── 답수무흔(踏水無痕) 수면 밟기 · 기력 소모 · 못 밟는 자는 가라앉아 기슭으로 ──
+  if (!S.wilderness && p.pos.y < 0 && !p.swimming) p.pos.y = 0;
+  // ── 답수무흔(踏水無痕) 수면 밟기 · 기력 소모 (못 밟는 자는 수영) ──
   let waterWalking = false;
   if (fishHub) {
     const wz = waterAt(p.pos.x, p.pos.z);
@@ -292,42 +310,12 @@ export function step(dt) {
       if (p.energy <= 0) toast("⚡ 기력이 바닥나 답수무흔이 풀렸다 — 가라앉는다!", S.testMode ? 900000 : 2600);
     } else if (S.waterWalk && S.waterWalk.on) S.waterWalk.on = false;
 
-    // 물 위를 밟지 못하는 경지(또는 기력 소진)가 물에 들어가면: 잠시 가라앉은 뒤 가까운 기슭으로 흘러 밀려난다
-    const inWater = !!(wz && !dashing && !standingOnSurface && p.pos.y <= wz.surfaceY + WATER_WALK.surfaceEps);
-    if (inWater) {
-      p.sinkT = (p.sinkT || 0) + dt;
-      if (p.sinkT >= 0.45) {
-        const west = p.pos.x < HZ_FISHING.canal.centerX;
-        const target = west ? HZ_FISHING.bankStand.westX : HZ_FISHING.bankStand.eastX;
-        const d = target - p.pos.x;
-        const stepLen = Math.sign(d) * Math.min(Math.abs(d), Math.max(4.5, Math.abs(d) * 3.2) * dt);
-        p.pos.x += stepLen;
-        p.vy = 0;
-        if (Math.abs(target - p.pos.x) < 0.06) { p.pos.x = target; p.sinkT = 0; }
-        if ((p.waterGateToastT || 0) <= 0) {
-          p.waterGateToastT = 3.6;
-          toast(waterWalkBlockMessage(lightnessProfile.lightness, p.energy), S.testMode ? 900000 : 3600);
-        }
-      }
-    } else if (!wz) p.sinkT = 0;
-
-    // 기슭에서 물로 걸어 들어가려다 물 충돌체에 막힌 경우에도 같은 안내 (투명 잠금 대신 순수 물리의 자연스러운 피드백)
-    if (!wz && !dashing && !onWaterWalk && len > 0.12 && (p.waterGateToastT || 0) <= 0) {
-      const mlen = Math.hypot(moveWx, moveWz) || 1;
-      const ux = moveWx / mlen, uz = moveWz / mlen;
-      const ax = p.pos.x + ux * 0.62, az = p.pos.z + uz * 0.62;
-      // 물 쪽으로 밀려던 방향의 실제 전진이 거의 0이면 물 충돌에 막힌 것 (접선 미끄러짐 z 이동은 무시)
-      const prog = (p.pos.x - moveFromX) * ux + (p.pos.z - moveFromZ) * uz;
-      if (waterAt(ax, az) && prog < 0.05) {
-        p.waterGateToastT = 3.6;
-        toast(waterWalkBlockMessage(lightnessProfile.lightness, p.energy), S.testMode ? 900000 : 3600);
-      }
-    }
-    if (p.waterGateToastT > 0) p.waterGateToastT = Math.max(0, p.waterGateToastT - dt);
+    // 물 위를 밟지 못하는 경지는 헤엄쳐 건넌다 (2026-12-31 수영 도입으로
+    // 예전의 기슭 밀려나기·진입 차단은 없앴다). 답수무흔은 수면 위를 걷는 상위 이동이다.
+    p.sinkT = 0;
   } else {
     if (S.waterWalk) S.waterWalk.on = false;
     p.sinkT = 0;
-    if (p.waterGateToastT > 0) p.waterGateToastT = 0;
   }
   clampPlayerToDeck(); // 승선 중에는 갑판 난간 밖으로 나가지 않는다 (river.js)
   updatePlumClimb(dt); // 소림 매화장 실제 경공 등반 코스: 착지 판정·타이머·낙하 초기화·승종 완주

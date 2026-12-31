@@ -233,6 +233,7 @@ export function syncMeshes(dt = 1 / 60) {
     carrierDx: aboard ? carrierDx : 0, carrierDz: aboard ? carrierDz : 0,
     mounted, meditating: p.meditating, downed: p.downed,
     airborne: !mounted && (p.dashT > 0 || p.vy > 1.2 || (p.airPeakY != null && p.pos.y > 0.4 && p.vy < -1)), // 경공 대시 자세
+    swimming: p.waterMode === "swim",
     swinging: p.swingT > 0, attack: p.swingT > 0 ? 1 - p.swingT / 0.28 : null,
     hit: p.hurtT > 0 ? 1 - p.hurtT / 0.3 : null,
   };
