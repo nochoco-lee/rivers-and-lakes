@@ -6,6 +6,7 @@
 // 수준이 낮은 NPC는 방위를 뭉뚱그리거나 모른다고 답한다.
 // 렌더링 라이브러리 import 금지 (docs/conventions.md). 게임 미러:
 // src/game/directions.js (같은 알고리즘).
+import { shortDistanceText } from "./distance.ts";
 
 export interface DirectionPlace {
   id: string;
@@ -197,7 +198,7 @@ export function answerDirections(
     case "precise":
       text = dist < 8
         ? `${place.name}은 바로 저기요. 코앞이니 금방 찾소.`
-        : `${place.name}은 ${dir}으로 ${distPhrase(dist)}, 약 ${Math.round(dist)}보쯤이오.` +
+        : `${place.name}은 ${dir}으로 ${distPhrase(dist)}, 약 ${shortDistanceText(dist)}쯤이오.` +
           (near ? ` ${near.name} ${near.x <= place.x ? "동쪽" : "서쪽"} 옆이니 간판 보고 가시오.` : "") +
           (zoneBit ? ` ${zoneBit}이오.` : "");
       break;

@@ -2,7 +2,7 @@
 //   모델 빌더(tools/models/hero-*.mjs)와 런타임(hero-npc.js)이 함께 읽는다.
 //   colors: 주인공 팔레트에서 바꿀 재질색(sRGB), face: 얼굴 텍스처 옵션,
 //   stance: 서 있을 때의 자세 [x, y, z] (characters.js 관례: armL = 히어로 왼팔)
-import { chain, smooth } from "./hero-mesh.js?v=202612311430";
+import { chain, smooth } from "./hero-mesh.js?v=202612311700";
 
 const sashChain = (k) => chain("Hips", (y) => smooth(1.04, 0.95, y), [`sash${k}0`, `sash${k}1`], [(y) => smooth(0.88, 0.76, y)]);
 

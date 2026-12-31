@@ -6,24 +6,25 @@
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
-  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612311430";
-import { M, S, checkTitleChange } from "./state.js?v=202612311430";
-import { clampStanding } from "./rules.js?v=202612311430";
-import { box, cyl, label } from "./scene.js?v=202612311430";
-import { makeNpc } from "./characters.js?v=202612311430";
-import { toast, updateHud } from "./ui.js?v=202612311430";
-import { addLedger } from "./systems.js?v=202612311430";
-import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612311430";
-import { affiliation } from "./sects.js?v=202612311430";
-import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612311430";
-import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612311430";
-import { locationById, advanceGameTime } from "./map.js?v=202612311430";
-import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612311430";
-import { showMenu } from "./actions.js?v=202612311430";
-import { dropLootFromNpc } from "./loot.js?v=202612311430";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311430";
-import { recoverGraceActive } from "./down-recovery.js?v=202612311430";
-import { preloadNpcProfiles } from "./npc-profiles.js?v=202612311430";
+  riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612311700";
+import { M, S, checkTitleChange } from "./state.js?v=202612311700";
+import { clampStanding } from "./rules.js?v=202612311700";
+import { box, cyl, label } from "./scene.js?v=202612311700";
+import { makeNpc } from "./characters.js?v=202612311700";
+import { toast, updateHud } from "./ui.js?v=202612311700";
+import { addLedger } from "./systems.js?v=202612311700";
+import { currentPlayerPower, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612311700";
+import { affiliation } from "./sects.js?v=202612311700";
+import { enterWilderness, setWildernessFog, updateHubPreviews, updateWildChunks } from "./wilderness.js?v=202612311700";
+import { collectOccluders, loadLocation } from "./hub-chunk.js?v=202612311700";
+import { locationById, advanceGameTime } from "./map.js?v=202612311700";
+import { horsePresent, ownedHorse, setHorseMode } from "./horse.js?v=202612311700";
+import { showMenu } from "./actions.js?v=202612311700";
+import { dropLootFromNpc } from "./loot.js?v=202612311700";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311700";
+import { recoverGraceActive } from "./down-recovery.js?v=202612311700";
+import { preloadNpcProfiles } from "./npc-profiles.js?v=202612311700";
+import { formatGameMeters, gameMetersToLi, travelTimePhrase } from "./distance.js?v=202612311700";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 const W = (lon, lat) => worldFromLonLat(lon, lat);
@@ -1027,9 +1028,9 @@ export function boatMenuOptions(npc) {
     }
     opts.push({ label: "🧭 항해 정보 묻기", fn: () => {
       const at = riverAtWorld(v.worldX, v.worldZ);
-      toast(`뱃사공: “지금 ${at.riverName} 위요. ${portName(v.toPortId)}까지 약 ` +
-        `${Math.round(voyageRemainingMeters(v))}m, 게임 시간으로 약 ` +
-        `${Math.max(1, Math.round(boatGameMinutes({ distanceMeters: voyageRemainingMeters(v), downstreamRatio: v.downstreamRatio }) / 60))}시간 남았소.”`, 5200);
+      const remainM = voyageRemainingMeters(v);
+      toast(`뱃사공: “지금 ${at.riverName} 위요. ${portName(v.toPortId)}까지 ${formatGameMeters(remainM)}, ` +
+        `${travelTimePhrase(gameMetersToLi(remainM), "horse")} 남았소.”`, 5200);
     } });
     opts.push({ label: "🍚 선상에서 요기하기 (10냥, 체력+30)", fn: () => {
       if (p.gold < 10) { toast("뱃사공: “10냥도 없으면 곤란하오.”"); return; }

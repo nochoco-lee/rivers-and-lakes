@@ -8,6 +8,7 @@
 // 게임 미러: src/game/info-network.js (하네스 패리티 검사).
 
 import { rankForContribution } from "./sects.ts";
+import { formatGameMeters } from "./distance.ts";
 
 export const GAEBANG_SECT_ID = "gaebang";
 
@@ -213,9 +214,8 @@ export function duePhrase(gameMin: number, dueGameMin: number): string {
   return `약 ${Math.round(left / 1440)}일 뒤`;
 }
 
-const distText = (m: number) => m < 1000
-  ? `약 ${Math.max(10, Math.round(m / 10) * 10)}m`
-  : `약 ${(m / 1000).toFixed(1)}km`;
+// 소식 속 거리도 미터가 아니라 실제 중국 거리 리(里)로 — 월드 m를 위경도 환산 계수로 옮긴다.
+const distText = (m: number) => formatGameMeters(m);
 
 function dangerLines(snap: InfoSnapshot): string[] {
   const lines: string[] = [];

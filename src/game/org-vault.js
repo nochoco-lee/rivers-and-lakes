@@ -1,12 +1,13 @@
 // org-vault.js — 사파 조직 장물 장부·금고 (코어 org-vault.ts 미러 + 런타임)
 // 설계 docs/org-vault.md. 징수금·장물 처분이 조직 자금으로 쌓이고,
 // 소속·신용·지위로 열람·입금·출금이 갈린다.
-import { S, checkTitleChange } from "./state.js?v=202612311430";
-import { toast } from "./ui.js?v=202612311430";
-import { itemDefById, itemDefs } from "./data.js?v=202612311430";
-import { affiliation } from "./sects.js?v=202612311430";
-import { commitCrime } from "./systems.js?v=202612311430";
-import { playSfx } from "./audio.js?v=202612311430";
+import { S, checkTitleChange } from "./state.js?v=202612311700";
+import { toast } from "./ui.js?v=202612311700";
+import { itemDefById, itemDefs } from "./data.js?v=202612311700";
+import { affiliation } from "./sects.js?v=202612311700";
+import { commitCrime } from "./systems.js?v=202612311700";
+import { playSfx } from "./audio.js?v=202612311700";
+import { shortDistanceText } from "./distance.js?v=202612311700";
 
 // ---------- 코어 미러 규칙 (src/core/org-vault.ts와 동일 규칙) ----------
 // 사파 조직 장물 장부·금고 (녹림·흑도·수로채).
@@ -848,7 +849,7 @@ function ledgerText(def, rec, full) {
   const sources = Object.entries(prov.bySource).filter(([, n]) => n > 0)
     .map(([source, n]) => `${ORG_STOCK_SOURCE_LABEL[source]} ${n}`).join("·");
   const head = `📒 ${def.orgName} 장부 — 조직 전력 ${strength.label}` +
-    ` (자산 ${strength.assets}냥·경계 ${strength.guardRadius}m)` +
+    ` (자산 ${strength.assets}냥·경계 ${shortDistanceText(strength.guardRadius)})` +
     ` · 금고 ${rec.gold}냥 · 장물 ${orgStockCount(rec)}점` +
     ` (${stockText(rec)}) · 출처 ${sources || "없음"}` +
     `${prov.hot ? ` · 뜨거운 장물 ${prov.hot}점` : ""}` +

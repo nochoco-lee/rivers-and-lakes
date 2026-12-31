@@ -1460,7 +1460,8 @@ test("길 묻기: NPC마다 다른 답변 방식 (정보상 정확·점소이 �
     { id: "inf1", name: "하오문 정보원", job: "informant", role: "commoner", x: 0, z: 34 },
     place, from, landmarks);
   assert.equal(informant.style, "precise");
-  assert.ok(informant.text.includes("동쪽") && informant.text.includes("42보"));
+  assert.ok(informant.text.includes("동쪽") && informant.text.includes("28보"),
+    "42m → 1보≈1.5m 환산 28보 (무협 보 단위)");
   assert.ok(informant.cost > 0 && informant.hint);
   const waiter = answerDirections(
     { id: "w1", name: "점소이", job: "waiter", role: "commoner", zoneKind: "border", x: 0, z: 34 },

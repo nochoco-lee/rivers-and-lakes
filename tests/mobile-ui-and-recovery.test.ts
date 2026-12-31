@@ -329,7 +329,7 @@ test("중복 메시지 제거: NPC 인사말·목인/생활키트 설명·인물
   // 말 상태: 메뉴 머리말/라벨에 이미 보이므로 같은 줄 토스트 제거
   assert.ok(!/fn: \(\) => toast\(horseStatusLine\(h\)/.test(horse), "말 상태 중복 토스트 제거");
   assert.match(horse, /showInfoCard\(showMenu, `🐎 \$\{h\.name\} 상태`, horseStatusLine\(h\) \+/);
-  assert.match(horse, /showMenu\(`\$\{horseStatusLine\(h\)\} · 누적 기승 \$\{Math\.round\(h\.distanceMeters\)\}m/);
+  assert.match(horse, /showMenu\(`\$\{horseStatusLine\(h\)\} · 누적 기승 \$\{rideDistanceText\(h\.distanceMeters\)\} · 속도 \$\{speedRatioText\(horseSpeed\(h\)\)\}/);
   // 짧은 결과 피드백은 유지 (예: 목인 항수 결과·문파 입문 완료)
   assert.match(arena, /toast\(`🥋 \$\{flavor\} \$\{tail\}/, "목인 수련 결과 피드백 유지");
   assert.match(read("../src/game/sects.js"), /toast\(`🏯 \$\{sect\.name\}에 입문했다\./, "문파 입문 완료 피드백 유지");

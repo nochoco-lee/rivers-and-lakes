@@ -8,7 +8,7 @@
 //  4) DNA: 여성 528명 browArch 1·눈썹 완화(−0.12..0 · 두께 0.55~0.81) · 남성 1,418명 browArch 0·종전 값과 비트 단위 동일(골든)
 //     · buildX/buildZ/bulk 3축 보존 · 아미 비구니 17명 민머리 · 소림 노연 여성 쪽머리
 //  5) hero-face paintFace: browArch 미지정 = 0 이 기존과 호출 순서까지 동일(옵트인) · browArch 1 만 아치 변경
-//  6) data.js 무변경(1,290,492 B · NPC_PROFILES_EMBEDDED 없음) · 캐시 버스터 단일 토큰 202612311430
+//  6) data.js 무변경(1,290,492 B · NPC_PROFILES_EMBEDDED 없음) · 캐시 버스터 단일 토큰 202612311700
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
@@ -25,7 +25,7 @@ const { NPC_PROFILE_VERSION, NPC_PROFILE_SPLIT_HUBS } = await import(new URL("..
 const layouts = readJson("../data/hub-layouts.json").layouts as any[];
 const maleGltf = readJson("../assets/models/npc_base_skinned.gltf");
 const femaleGltf = readJson("../assets/models/npc_female_skinned.gltf");
-const VERSION = "202612311430";
+const VERSION = "202612311700";
 
 type Row = { hub: string; id: string; def: any; prof: any; dna: any };
 const ALL: Row[] = [];
@@ -128,8 +128,8 @@ test("29거점 1,946명 DNA ↔ 모델 노드 호환: 모든 NPC 의 hairSlotFor
 // ---------- 3. npc-v2.js 배선 ----------
 test("npc-v2.js: 남·여 템플릿 1회 로드 · attachBase 성별 라우팅 · 늦은 프로필 성별 변경 시 모델 재조립 · 3축/Head 역보정 유지", () => {
   const v2 = read("../src/game/npc-v2.js");
-  assert.match(v2, /export const NPC_BASE_URL = new URL\("\.\.\/\.\.\/assets\/models\/npc_base_skinned\.gltf\?v=202612311430"/);
-  assert.match(v2, /export const NPC_FEMALE_URL = new URL\("\.\.\/\.\.\/assets\/models\/npc_female_skinned\.gltf\?v=202612311430"/);
+  assert.match(v2, /export const NPC_BASE_URL = new URL\("\.\.\/\.\.\/assets\/models\/npc_base_skinned\.gltf\?v=202612311700"/);
+  assert.match(v2, /export const NPC_FEMALE_URL = new URL\("\.\.\/\.\.\/assets\/models\/npc_female_skinned\.gltf\?v=202612311700"/);
   assert.match(v2, /import \{ modelForGender, hairSlotFor \} from "\.\/npc-v2-router\.js\?v=\d+"/);
   // 한 번만 로드 — 남·여 둘 다 Promise.all, 여성 실패는 남성 폴백
   const loadBlock = v2.slice(v2.indexOf("function loadTemplate()"), v2.indexOf("function instantiateModel("));
@@ -290,7 +290,7 @@ test("hero-face paintFace: browArch 미지정 = 0 기존과 호출 단위로 동
 });
 
 // ---------- 6. data.js 무변경 · 캐시 버스터 ----------
-test("data.js 무변경(dfa858c 1,290,492 B · NPC_PROFILES_EMBEDDED 0) · 프로필 29파일 · 캐시 버스터 202612311430 단일", () => {
+test("data.js 무변경(dfa858c 1,290,492 B · NPC_PROFILES_EMBEDDED 0) · 프로필 29파일 · 캐시 버스터 202612311700 단일", () => {
   assert.equal(bytesOf("../src/game/data.js"), 1290492, "data.js 1,290,492 B — 프로필 내장 부활 0");
   assert.ok(!read("../src/game/data.js").includes("NPC_PROFILES_EMBEDDED"), "NPC_PROFILES_EMBEDDED 없음");
   assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29, "프로필 분리 29거점");

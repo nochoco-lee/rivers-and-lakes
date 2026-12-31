@@ -1,28 +1,29 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612311430";
-import { $ } from "./dom.js?v=202612311430";
-import { GAME_MIN_PER_METER, hubLayoutOf, hubWorldPos, nearestHubs, terrainAtWorld } from "./data.js?v=202612311430";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612311430";
-import { HUB_COLOR, closeMap, fmtHours, locationById, openMap, playerWorldPos } from "./map.js?v=202612311430";
-import { camYaw } from "./input.js?v=202612311430";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612311430";
-import { inventoryEntries } from "./economy.js?v=202612311430";
-import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612311430";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612311430";
-import { cityQuestHudLine } from "./quests.js?v=202612311430";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612311430";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612311430";
-import { weatherHudLine } from "./weather.js?v=202612311430";
-import { magyoLine } from "./magyo.js?v=202612311430";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612311430";
-import { horseHudLine } from "./horse.js?v=202612311430";
-import { storyHudLine, storyObjectiveHubId } from "./story.js?v=202612311430";
-import { toggleArmed } from "./armed.js?v=202612311430";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612311430";
-import { activeBlessing } from "./courtyard-rules.js?v=202612311430";
-import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js?v=202612311430";
-import { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName } from "./ui-compass.js?v=202612311430";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612311700";
+import { $ } from "./dom.js?v=202612311700";
+import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos, nearestHubs, terrainAtWorld } from "./data.js?v=202612311700";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612311700";
+import { HUB_COLOR, closeMap, locationById, openMap, playerWorldPos } from "./map.js?v=202612311700";
+import { camYaw } from "./input.js?v=202612311700";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612311700";
+import { inventoryEntries } from "./economy.js?v=202612311700";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612311700";
+import { TERRAIN_NAME } from "./wilderness.js?v=202612311700";
+import { cityQuestHudLine } from "./quests.js?v=202612311700";
+import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612311700";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612311700";
+import { weatherHudLine } from "./weather.js?v=202612311700";
+import { magyoLine } from "./magyo.js?v=202612311700";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612311700";
+import { horseHudLine } from "./horse.js?v=202612311700";
+import { storyHudLine, storyObjectiveHubId } from "./story.js?v=202612311700";
+import { toggleArmed } from "./armed.js?v=202612311700";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612311700";
+import { elevationText, formatLi, heightText, kmToLi, shortDistanceText, travelTimePhrase, worldHubKm } from "./distance.js?v=202612311700";
+import { activeBlessing } from "./courtyard-rules.js?v=202612311700";
+import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js?v=202612311700";
+import { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName } from "./ui-compass.js?v=202612311700";
 // 원형 나침반·버튼 라벨 순수 헬퍼는 ui-compass.js (노드 테스트 대상)에 두고 여기서 재수출한다.
 export { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName };
 
@@ -64,7 +65,12 @@ export function compassObjectiveTarget(pw) {
   if (!hw) return null;
   return { hubId, x: hw.x, z: hw.z };
 }
-export const fmtDist = (m) => m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
+/** 플레이어 월드 좌표에서 거점까지의 실제 중국 거리(위경도 하버사인 → 리). */
+function hubRealDist(pw, hubId, fallbackMeters = 0) {
+  const g = hubGeo(hubId);
+  const km = g ? worldHubKm(pw.x, pw.z, g, GEOGRAPHY) : fallbackMeters * 0.1012;
+  return { km, li: kmToLi(km) };
+}
 export function updateCompass(force = false) { // 방향 안내: 가까운 거점 5곳은 야외에서만
   const now = performance.now();
   if (!force && now - M.compassLastAt < 50) return; // HUD 매 프레임 갱신과 분리해 DOM 부담을 줄인다
@@ -78,7 +84,7 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
   // 거리 목록을 모두 숨긴다 (나침반 방위·지역명은 그대로, display.js).
   const near = nearbyHubGuideVisible(!!S.wilderness, getDisplaySettings())
     ? nearestHubs(pw.x, pw.z, 5)
-        .map((h) => ({ ...h, loc: locationById(h.id), rel: compassRelativeAngle(h.bearing, camYaw) }))
+        .map((h) => ({ ...h, ...hubRealDist(pw, h.id, h.dist), loc: locationById(h.id), rel: compassRelativeAngle(h.bearing, camYaw) }))
     : [];
   // 원형 나침반(2026-12-31 개편): 붉은 북쪽 바늘(#compassDial)이 카메라 yaw에 따라 회전하고,
   // 현재 목표(주이야기·도시 의뢰) 방향이 가장자리 금색 점(#compassQuestDot)으로 표시된다.
@@ -124,13 +130,12 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
       const dx = hint.x - S.player.pos.x, dz = hint.z - S.player.pos.z;
       if (Math.hypot(dx, dz) > 4)
         putEdge(compassRelativeAngle(Math.atan2(dx, dz), camYaw),
-          `👉 ${hint.name} ${Math.round(Math.hypot(dx, dz))}m`, "#ffd75e");
+          `👉 ${hint.name} ${shortDistanceText(Math.hypot(dx, dz))}`, "#ffd75e");
     } else if (hint) M.directionHint = null;
   } else {
     near.forEach((h, i) => {
-      const walkH = Math.round(h.dist * GAME_MIN_PER_METER.walk / 60);
-      const label = i === 0 ? `${h.name} ${fmtDist(h.dist)} · 도보 ${fmtHours(walkH)}`
-        : `${h.name} ${fmtDist(h.dist)}`;
+      const label = i === 0 ? `${h.name} ${formatLi(h.km)} · 걸어서 ${travelTimePhrase(h.li)}`
+        : `${h.name} ${formatLi(h.km)}`;
       putEdge(h.rel, label, HUB_COLOR[h.loc ? h.loc.faction : "neutral"]);
     });
   }
@@ -140,7 +145,7 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
   $("compassInfo").textContent = inHub
     ? `🧭 ${info.regionName}`
     : `🧭 ${info.regionName} ${TERRAIN_NAME[info.terrain]}${S.horse.mounted ? " · 🐎" : ""}` +
-      (near.length ? `\n${near.slice(0, 3).map((h) => `${h.name} ${fmtDist(h.dist)}`).join(" · ")}` : "");
+      (near.length ? `\n${near.slice(0, 3).map((h) => `${h.name} ${formatLi(h.km)}`).join(" · ")}` : "");
 }
 let detailBound = false;
 let inventoryKey = "";
@@ -353,7 +358,7 @@ export function updateRealmPanel(view) {
   if (hintEl) hintEl.textContent = ov.nextTitle ? `다음 보상: ${ov.nextHint}` : ov.nextHint;
   const jumpEl = $("realmJumpLine");
   if (jumpEl)
-    jumpEl.textContent = `경공 도약: 정점 ${jump.maxReachableHeight.toFixed(2)}m · 수평 ${jump.maxReachableGap.toFixed(2)}m` +
+    jumpEl.textContent = `경공 도약: 정점 ${heightText(jump.maxReachableHeight)} · 수평 ${heightText(jump.maxReachableGap)}` +
       ` · 이동 ×${jump.moveSpeedScale.toFixed(2)} · ${jump.colorName} 기둥 ${jump.colorTier + 1}/9`;
   const box = $("realmAxes");
   if (!box) return;
@@ -517,7 +522,7 @@ export function updateHud() {
   const _loc = locationById(S.locationId);
   if (S.wilderness) {
     const info = terrainAtWorld(S.wilderness.worldX, S.wilderness.worldZ);
-    $("zone").textContent = `🧭 야외 · ${info.regionName} ${TERRAIN_NAME[info.terrain]} (고도 ${info.elevation}m)` +
+    $("zone").textContent = `🧭 야외 · ${info.regionName} ${TERRAIN_NAME[info.terrain]} (고도 ${elevationText(info.elevation)})` +
       (S.horse.mounted ? " · 🐎 기마" : S.horse.rented ? " · 말 보유" : " · 도보");
   } else {
     // 구역 표시: 레이아웃 zones에서 현재 구역명을 찾는다 (시전/홍등가/운하 등)

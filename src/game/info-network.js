@@ -4,19 +4,20 @@
 // 소식을 듣는다. 소식은 실제 게임 상태(현상금 장부·은원·길 소식·전선·
 // 의뢰 제안·길 위 사건)에서만 파생한다. 비소속자는 정보상/거지에게
 // 정가로 기본 소식을 사고, 점소이 정보 거래(actions.buyInfo)는 그대로다.
-import { S } from "./state.js?v=202612311430";
-import { toast } from "./ui.js?v=202612311430";
-import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos } from "./data.js?v=202612311430";
-import { CRIME_NAME } from "./rules.js?v=202612311430";
-import { affiliation, gaebangRank, rankForContribution } from "./sects.js?v=202612311430";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612311430";
-import { frontIsNoteworthy, frontStatusLine, frontline } from "./frontline.js?v=202612311430";
-import { factionTrendLine, factionTrends } from "./road-events.js?v=202612311430";
-import { activeCityQuests, currentStageOf, generateQuestOffers, questContext } from "./quests.js?v=202612311430";
-import { storyObjectiveHubId, storyObjectiveText, storyState } from "./story.js?v=202612311430";
-import { investigationStage } from "./systems.js?v=202612311430";
-import { pursuitState } from "./taboo-aftermath.js?v=202612311430";
-import { bearingName } from "./directions.js?v=202612311430";
+import { S } from "./state.js?v=202612311700";
+import { toast } from "./ui.js?v=202612311700";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos } from "./data.js?v=202612311700";
+import { CRIME_NAME } from "./rules.js?v=202612311700";
+import { affiliation, gaebangRank, rankForContribution } from "./sects.js?v=202612311700";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612311700";
+import { frontIsNoteworthy, frontStatusLine, frontline } from "./frontline.js?v=202612311700";
+import { factionTrendLine, factionTrends } from "./road-events.js?v=202612311700";
+import { activeCityQuests, currentStageOf, generateQuestOffers, questContext } from "./quests.js?v=202612311700";
+import { storyObjectiveHubId, storyObjectiveText, storyState } from "./story.js?v=202612311700";
+import { investigationStage } from "./systems.js?v=202612311700";
+import { pursuitState } from "./taboo-aftermath.js?v=202612311700";
+import { bearingName } from "./directions.js?v=202612311700";
+import { formatGameMeters } from "./distance.js?v=202612311700";
 
 // ---------- 코어 미러 (src/core/info-network.ts와 같은 규칙) ----------
 export const GAEBANG_SECT_ID = "gaebang";
@@ -104,9 +105,8 @@ export function duePhrase(gameMin, dueGameMin) {
   if (left <= 2160) return "내일쯤";
   return `약 ${Math.round(left / 1440)}일 뒤`;
 }
-const distText = (m) => m < 1000
-  ? `약 ${Math.max(10, Math.round(m / 10) * 10)}m`
-  : `약 ${(m / 1000).toFixed(1)}km`;
+// 소식 속 거리도 미터가 아니라 실제 중국 거리 리(里)로 (코어 미러).
+const distText = (m) => formatGameMeters(m);
 
 function dangerLines(snap) {
   const lines = [], now = snap.gameMin;

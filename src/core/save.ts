@@ -296,10 +296,12 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
   if (data.display !== undefined) {
     if (!isObj(data.display)) errors.push("display가 객체가 아니다");
     else {
-      const d = data.display as { nearbyHubGuide?: unknown };
+      const d = data.display as { nearbyHubGuide?: unknown; rev?: unknown };
       if (d.nearbyHubGuide !== undefined &&
           typeof d.nearbyHubGuide !== "boolean")
         errors.push("display.nearbyHubGuide가 불리언이 아니다");
+      if (d.rev !== undefined && typeof d.rev !== "number")
+        errors.push("display.rev가 숫자가 아니다");
     }
   }
   // 산문 출입 허락은 구버전 세이브에 없을 수 있다. 있으면 모양만 검증하고,
@@ -644,7 +646,8 @@ export function repairGameSave(data: unknown):
     (v.muted !== undefined && typeof v.muted !== "boolean") ||
     (v.volume !== undefined && !isNum(v.volume)));
   dropIf("display", (v) => !isObj(v) ||
-    (v.nearbyHubGuide !== undefined && typeof v.nearbyHubGuide !== "boolean"));
+    (v.nearbyHubGuide !== undefined && typeof v.nearbyHubGuide !== "boolean") ||
+    (v.rev !== undefined && typeof v.rev !== "number"));
   if (d.sectVisits !== undefined) {
     if (!isObj(d.sectVisits)) fix("sectVisits", () => { delete d.sectVisits; });
     else for (const [hubId, v] of Object.entries(d.sectVisits))

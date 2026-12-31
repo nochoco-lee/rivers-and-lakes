@@ -9,20 +9,21 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { WORLD_ROUTES, hubWorldPos, terrainAtWorld } from "./data.js?v=202612311430";
-import { M, S, checkTitleChange } from "./state.js?v=202612311430";
-import { box, cyl, label } from "./scene.js?v=202612311430";
-import { makeNpc } from "./characters.js?v=202612311430";
-import { toast } from "./ui.js?v=202612311430";
-import { addLedger } from "./systems.js?v=202612311430";
-import { clampStanding } from "./rules.js?v=202612311430";
-import { locationById } from "./map.js?v=202612311430";
-import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612311430";
-import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612311430";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612311430";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311430";
-import { recoverGraceActive } from "./down-recovery.js?v=202612311430";
-import { groundHeight } from "./physics.js?v=202612311430";
+import { GEOGRAPHY, WORLD_ROUTES, hubGeo, hubWorldPos, terrainAtWorld } from "./data.js?v=202612311700";
+import { GAME_KM_PER_METER, formatLi, haversineKm, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js?v=202612311700";
+import { M, S, checkTitleChange } from "./state.js?v=202612311700";
+import { box, cyl, label } from "./scene.js?v=202612311700";
+import { makeNpc } from "./characters.js?v=202612311700";
+import { toast } from "./ui.js?v=202612311700";
+import { addLedger } from "./systems.js?v=202612311700";
+import { clampStanding } from "./rules.js?v=202612311700";
+import { locationById } from "./map.js?v=202612311700";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612311700";
+import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612311700";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612311700";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311700";
+import { recoverGraceActive } from "./down-recovery.js?v=202612311700";
+import { groundHeight } from "./physics.js?v=202612311700";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -564,8 +565,10 @@ export function stationCarriageOptions(showMenu, enterWildernessCb) {
       const dist = dest ? dist2(from.x, from.z, dest.x, dest.z) : 0;
       const fare = rideFare("carriage", dist,
         { jeongpaTrend: factionTrends().jeongpa, credit: S.player.credit });
-      const hours = Math.round(rideGameMinutes("carriage", dist) / 6) / 10;
-      return { label: `🛒 ${hubName(destId)}행 마차 (${Math.round(dist)}m · 운임 ${fare}냥 · 약 ${hours}시간)`,
+      // 실제 위경도 기반 리(里) — 마차는 말길과 같은 속도감.
+      const ga = hubGeo(S.locationId), gb = hubGeo(destId);
+      const km = ga && gb ? haversineKm(ga, gb) : dist * GAME_KM_PER_METER;
+      return { label: `🛒 ${hubName(destId)}행 마차 (${formatLi(km)} · 운임 ${fare}냥 · 말로 ${travelTimePhrase(kmToLi(km), "horse")})`,
         fn: () => {
           const own = S.horse.owned;
           if (own && !own.lost && own.mode !== "stabled") {
@@ -927,7 +930,9 @@ export function roadEventMenuOptions(npc) {
         const fare = rideFare(ev.kind, dist,
           { escorting: ev.escorting,
             jeongpaTrend: factionTrends().jeongpa, credit: p.credit });
-        opts.push({ label: `🛒 ${hubName(ev.destHubId)}까지 동승한다 (${Math.round(dist)}m · ${fare ? `운임 ${fare}냥` : "호위라 무료"} · 쉬며 이동)`,
+        const g = hubGeo(ev.destHubId);
+        const km = g ? worldHubKm(ev.worldX, ev.worldZ, g, GEOGRAPHY) : dist * GAME_KM_PER_METER;
+        opts.push({ label: `🛒 ${hubName(ev.destHubId)}까지 동승한다 (${formatLi(km)} · ${fare ? `운임 ${fare}냥` : "호위라 무료"} · 쉬며 이동)`,
           fn: () => boardRide(ev, fare) });
       }
     }

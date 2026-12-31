@@ -405,7 +405,7 @@
     body.climb-active #compass, body.herb-active #compass, body.fish-active #compass { display:block; }
   }
 </style>
-<script src="src/game/vendor/three.min.js?v=202612311430"></script>
+<script src="src/game/vendor/three.min.js?v=202612311700"></script>
 <script>window.__errs=[];addEventListener("error",function(e){try{window.__errs.push(String((e&&e.message)||"")+" @"+((e&&e.filename)||"").split("/").pop()+":"+((e&&e.lineno)||0));}catch(_){}});addEventListener("unhandledrejection",function(e){try{window.__errs.push("rej: "+String(e&&e.reason));}catch(_){}});</script>
 <!-- hex 색을 sRGB로 해석해 출력 단계의 sRGB 인코딩과 짝을 맞춘다 (모듈보다 먼저 실행) -->
 <script>if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;</script>
@@ -477,7 +477,7 @@
     <span style="color:#d8c9a8">🔊/N 음소거</span>
   </div>
   <div id="displayPanel" style="display:flex;gap:6px;align-items:center;margin-top:7px">표시
-    <button class="speedBtn on" id="btnHubGuide" aria-pressed="true" title="거점 밖에서 인근 거점 방향·거리 안내 켜기/끄기">🧭 인근 거점 안내 켜짐</button>
+    <button class="speedBtn" id="btnHubGuide" aria-pressed="false" title="거점 밖 인근 거점 방향·거리 안내 (기본 꺼짐 — 길은 사람에게 물어 가십시오)">🧭 인근 거점 안내 꺼짐</button>
   </div>
   <div id="speedPanel">배속
     <button class="speedBtn" data-scale="1">1x</button>
@@ -582,6 +582,6 @@
   <button class="tbtn" id="btnArmed" title="무장/해제 (T)">🕊 비무장</button>
 </div>
 
-<script type="module" src="src/game/main.js?v=202612311430"></script>
+<script type="module" src="src/game/main.js?v=202612311700"></script>
 </body>
 </html>

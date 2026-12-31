@@ -396,13 +396,13 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   // mastery-runtime: 매화장 실연 단계 → v2 자세 힌트
   assert.match(mastery, /npc\.mesh\.plumPhase = actor\.phase \|\| null;/);
 
-  // ?v= 단일 토큰: index.html = main.js = 모든 src/game/*.js = 202612311430
+  // ?v= 단일 토큰: index.html = main.js = 모든 src/game/*.js = 202612311700
   const vers = new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...vers], ["202612311430"], "main.js ?v= 단일 토큰");
-  assert.deepEqual([...(new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3))))], ["202612311430"], "index.html ?v=");
+  assert.deepEqual([...vers], ["202612311700"], "main.js ?v= 단일 토큰");
+  assert.deepEqual([...(new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3))))], ["202612311700"], "index.html ?v=");
   assert.ok(!/\?v=/.test(dnaMod && read("../src/game/npc-dna.js").split("\n")[0]), "npc-dna.js 는 순수 모듈(import 없음)");
   for (const f of ["npc-face-pool.js", "npc-v2.js", "hero-face.js", "characters.js", "hub-layout.js", "hub-chunk.js", "mastery-runtime.js"]) {
     const v = new Set((read(`../src/game/${f}`).match(/\?v=\d+/g) || []).map((x: string) => x.slice(3)));
-    assert.deepEqual([...v], ["202612311430"], `${f} ?v= 통일`);
+    assert.deepEqual([...v], ["202612311700"], `${f} ?v= 통일`);
   }
 });

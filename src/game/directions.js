@@ -2,13 +2,14 @@
 // 거점 안에서 역참 방향을 상시 표시하지 않는다. NPC에게 물어보면 각자
 // 성격·직업·구역에 따라 다른 방식으로 알려준다. 답변 후에는 NPC가 가리키는
 // 방향 힌트가 잠시만(10초) 화면 가장자리에 뜬다 — 상시 마커가 아니다.
-import { hubLayoutOf } from "./data.js?v=202612311430";
-import { M, S } from "./state.js?v=202612311430";
-import { inferNpcJob } from "./rules.js?v=202612311430";
-import { locationById } from "./map.js?v=202612311430";
-import { toast } from "./ui.js?v=202612311430";
-import { activeCityQuests, currentStageOf } from "./quests.js?v=202612311430";
-import { affiliation, gaebangRank } from "./sects.js?v=202612311430";
+import { hubLayoutOf } from "./data.js?v=202612311700";
+import { M, S } from "./state.js?v=202612311700";
+import { inferNpcJob } from "./rules.js?v=202612311700";
+import { locationById } from "./map.js?v=202612311700";
+import { toast } from "./ui.js?v=202612311700";
+import { activeCityQuests, currentStageOf } from "./quests.js?v=202612311700";
+import { affiliation, gaebangRank } from "./sects.js?v=202612311700";
+import { shortDistanceText } from "./distance.js?v=202612311700";
 
 // ---------- 코어 미러 (directions.ts와 같은 알고리즘) ----------
 export function bearingName(dx, dz) {
@@ -127,7 +128,7 @@ export function answerDirections(npc, place, from, landmarks = [], gaebangRank =
     case "precise":
       text = dist < 8
         ? `${place.name}은 바로 저기요. 코앞이니 금방 찾소.`
-        : `${place.name}은 ${dir}으로 ${distPhrase(dist)}, 약 ${Math.round(dist)}보쯤이오.` +
+        : `${place.name}은 ${dir}으로 ${distPhrase(dist)}, 약 ${shortDistanceText(dist)}쯤이오.` +
           (near ? ` ${near.name} ${near.x <= place.x ? "동쪽" : "서쪽"} 옆이니 간판 보고 가시오.` : "") +
           (zoneBit ? ` ${zoneBit}이오.` : "");
       break;

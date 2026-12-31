@@ -15,15 +15,15 @@
 //   · 애니메이션: 공용 shared_anims.gltf(idle·walk·baeboshin)를 AnimationMixer 로 구동(rig.js createRig).
 //     매화장 사범 청운의 도약·수련승 무경의 미끄러짐은 mastery-runtime 이 붙인 person.plumPhase 로 자세를 얹는다.
 //   · 텍스처 복구: 얼굴 슬롯 캔버스·눈 텍스처가 모바일 백그라운드 복귀로 비면 새 <canvas> 로 다시 그린다.
-import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311430";
-import { canvasTexture } from "./hero-mesh.js?v=202612311430";
-import { paintEye } from "./hero-face.js?v=202612311430";
-import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311430";
-import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311430";
-import { isCanvasBlank } from "./textures.js?v=202612311430";
-import { camera } from "./scene.js?v=202612311430";
-import { S } from "./state.js?v=202612311430";
-import { modelForGender, hairSlotFor } from "./npc-v2-router.js?v=202612311430";
+import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311700";
+import { canvasTexture } from "./hero-mesh.js?v=202612311700";
+import { paintEye } from "./hero-face.js?v=202612311700";
+import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311700";
+import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311700";
+import { isCanvasBlank } from "./textures.js?v=202612311700";
+import { camera } from "./scene.js?v=202612311700";
+import { S } from "./state.js?v=202612311700";
+import { modelForGender, hairSlotFor } from "./npc-v2-router.js?v=202612311700";
 
 /** 새 NPC v2 모델을 쓰는 거점 (전 29거점 100% — 구 character_skinned 일반 NPC 없음. HERO_NPCS·shaolin_abbot·story_* 는 그대로) */
 export const NPC_V2_HUBS = new Set([
@@ -31,8 +31,8 @@ export const NPC_V2_HUBS = new Set([
   "hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village",
   "magyo_hq", "magyo_outpost", "surochae", "nokrim", "heukdo", "nanman", "bukhae", "gaebang", "border_market",
 ]);
-export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311430", import.meta.url).href;
-export const NPC_FEMALE_URL = new URL("../../assets/models/npc_female_skinned.gltf?v=202612311430", import.meta.url).href;
+export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311700", import.meta.url).href;
+export const NPC_FEMALE_URL = new URL("../../assets/models/npc_female_skinned.gltf?v=202612311700", import.meta.url).href;
 
 /**
  * 3축 체격(sx·sy·sz) 적용 + Head 본 역보정.

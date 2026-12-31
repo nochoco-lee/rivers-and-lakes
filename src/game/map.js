@@ -1,12 +1,13 @@
 // map.js — 월드맵·지도 UI
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { GAME_MIN_PER_DAY } from "./rules.js?v=202612311430";
-import { GAME_MIN_PER_METER, GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612311430";
-import { M, S } from "./state.js?v=202612311430";
-import { $ } from "./dom.js?v=202612311430";
-import { toast } from "./ui.js?v=202612311430";
-import { updateTraces } from "./systems.js?v=202612311430";
-import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612311430";
+import { GAME_MIN_PER_DAY } from "./rules.js?v=202612311700";
+import { GEOGRAPHY, WORLD_LOCATIONS, WORLD_ROUTES, hubGeo, hubWorldPos, lonLatFromWorld, portAtHub, terrainAt } from "./data.js?v=202612311700";
+import { elevationText, formatLi, haversineKm, kmToLi, travelTimePhrase } from "./distance.js?v=202612311700";
+import { M, S } from "./state.js?v=202612311700";
+import { $ } from "./dom.js?v=202612311700";
+import { toast } from "./ui.js?v=202612311700";
+import { updateTraces } from "./systems.js?v=202612311700";
+import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js?v=202612311700";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -326,7 +327,6 @@ export function selectMapLocation(id) { // 정보만 보여준다. 이동 버튼
   document.querySelectorAll(".mapNode").forEach((n) =>
     n.classList.toggle("selected", n.dataset.id === id));
   const pw = playerWorldPos(), hw = hubWorldPos(id);
-  const dist = Math.hypot(hw.x - pw.x, hw.z - pw.z);
   const bearing = Math.atan2(hw.x - pw.x, hw.z - pw.z);
   const dirs = ["남", "남동", "동", "북동", "북", "북서", "서", "남서"]; // bearing atan2(dx,dz): 남=0, 동=90도
   const dirName = dirs[Math.round(((bearing * 180 / Math.PI) + 360) % 360 / 45) % 8];
@@ -334,17 +334,21 @@ export function selectMapLocation(id) { // 정보만 보여준다. 이동 버튼
   let html = `<b style="color:#ffd75e">${loc.name}</b> · ${loc.region} · ${FACTION_NAME[effectiveFactionOf(loc)]} ${KIND_NAME[loc.kind]}` +
     (isFrontHub(id) ? `<br>⚔ ${frontStatusLine(frontlineState())}` : "") +
     (S.visited.includes(id) ? " · 방문함" : "") + `<br>${loc.desc}` +
-    `<br>지형: ${ter.regionName} · 고도 약 ${ter.elevation}m · 실제 좌표 동경 ${geo.lon}° 북위 ${geo.lat}°`;
+    `<br>지형: ${ter.regionName} · 고도 ${elevationText(ter.elevation)} · 실제 좌표 동경 ${geo.lon}° 북위 ${geo.lat}°`;
   const qmHere = questHubMarks().get(id) || [];
   for (const m of qmHere)
     html += m.kind === "story"
       ? `<br>★ 주이야기 목적지: <b>${m.title}</b> (${m.giverName})`
       : `<br>📜 ${m.kind === "origin" ? "여기서 받은 의뢰" : "의뢰 목적지"}: <b>${m.title}</b> (의뢰인 ${m.giverName})`;
   if (!S.wilderness && id === S.locationId) html += `<br>지금 이곳에 있다. 경계를 걸어 나가면 야외 길이 이어진다.`;
-  else html += `<br>여기서 <b>${dirName}쪽</b>으로 약 ${Math.round(dist)}m (축약 거리). ` +
-    `도보 약 ${fmtHours(Math.round(dist * GAME_MIN_PER_METER.walk / 60))}, ` +
-    `기마 약 ${fmtHours(Math.round(dist * GAME_MIN_PER_METER.horse / 60))} (게임 시간). ` +
-    `그 방향으로 직접 걸어가면 닿는다. 역참에서 말을 빌리면 빠르다.`;
+  else {
+    // 실제 중국 위경도(하버사인) 기반 거리 — 리(里)와 여정 시간(걸어서/말로).
+    const km = haversineKm(lonLatFromWorld(pw.x, pw.z, GEOGRAPHY), geo);
+    const li = kmToLi(km);
+    html += `<br>여기서 <b>${dirName}쪽</b>으로 <b>${formatLi(km)}</b> — ` +
+      `걸어서 ${travelTimePhrase(li)}, 말로 ${travelTimePhrase(li, "horse")}. ` +
+      `그 방향으로 직접 걸어가면 닿는다. 역참에서 말을 빌리면 빠르다.`;
+  }
   const port = portAtHub(id);
   if (port) {
     const riverName = (GEOGRAPHY.rivers.find((r) => r.id === port.riverId) || {}).name || "물길";

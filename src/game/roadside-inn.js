@@ -4,18 +4,19 @@
 // NPC를 실제로 세우고(일과 연동), 멀어지면 시야 밖에서 치운다. 객잔은 앉아
 // 식사하는 자리, 숙박/운기조식 방(습격 없는 밤), 정보 거래·길 소문·간단
 // 의뢰가 모이는 거점으로 동작한다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612311430";
-import { makeNpc } from "./characters.js?v=202612311430";
-import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612311430";
-import { itemCount, removeItem } from "./economy.js?v=202612311430";
-import { applyMartialGain, martialState, npcPersistRecord } from "./martial.js?v=202612311430";
-import { addLedger } from "./systems.js?v=202612311430";
-import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612311430";
-import { nearestHubs } from "./data.js?v=202612311430";
-import { advanceGameTime } from "./map.js?v=202612311430";
-import { toast } from "./ui.js?v=202612311430";
-import { playSfx } from "./audio.js?v=202612311430";
-import { frontInfoLine } from "./frontline.js?v=202612311430";
+import { M, S, checkTitleChange, effMaxHp } from "./state.js?v=202612311700";
+import { makeNpc } from "./characters.js?v=202612311700";
+import { npcOnDuty, npcScheduleState } from "./schedule.js?v=202612311700";
+import { itemCount, removeItem } from "./economy.js?v=202612311700";
+import { applyMartialGain, martialState, npcPersistRecord } from "./martial.js?v=202612311700";
+import { addLedger } from "./systems.js?v=202612311700";
+import { clampStanding, clockOf, fmtClock } from "./rules.js?v=202612311700";
+import { GEOGRAPHY, hubGeo, nearestHubs } from "./data.js?v=202612311700";
+import { GAME_KM_PER_METER, formatLi, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js?v=202612311700";
+import { advanceGameTime } from "./map.js?v=202612311700";
+import { toast } from "./ui.js?v=202612311700";
+import { playSfx } from "./audio.js?v=202612311700";
+import { frontInfoLine } from "./frontline.js?v=202612311700";
 
 // ---------- 코어 미러 (src/core/roadside-inn.ts와 같은 규칙) ----------
 export const ROADSIDE_INN_SIZE = { w: 11, d: 8, h: 3.8 };
@@ -334,6 +335,19 @@ function roadContext(site) {
 const hubNameOf = (id) =>
   nearestHubs(0, 0, 99).find((h) => h.id === id)?.name || id;
 
+/** 길 소문·정보 거래의 "가까운 거점" 문구 — 실제 중국 위경도 기반 리(里)와 여정 시간. */
+function nearestHubPhrases(site, near) {
+  return near.map((h, i) => {
+    const g = hubGeo(h.id);
+    const km = g ? worldHubKm(site.worldX, site.worldZ, g, GEOGRAPHY)
+      : h.dist * GAME_KM_PER_METER;
+    const li = kmToLi(km);
+    return i === 0
+      ? `${h.name} ${formatLi(km)} (걸어서 ${travelTimePhrase(li)}, 말로 ${travelTimePhrase(li, "horse")})`
+      : `${h.name} ${formatLi(km)} (걸어서 ${travelTimePhrase(li)})`;
+  }).join(", ");
+}
+
 // ---------- 서비스: 앉아 식사 / 정보 / 소문 ----------
 
 function sitAt(site, seat) {
@@ -389,7 +403,7 @@ export function hearRoadRumor(site) {
   else if (frontInfoLine()) msg = frontInfoLine(); // 접경 전선 소식이 길까지 닿는다
   else if (S.revenge && S.revenge.state === "coming")
     msg = "원한 맺힌 집안에서 복수를 준비 중이라는 소문이 돌고 있소.";
-  else msg = `가까운 거점은 ${near.map((h) => `${h.name} 약 ${Math.round(h.dist)}m`).join(", ")}이오. 길은 그쪽으로 이어지오.`;
+  else msg = `가까운 거점은 ${nearestHubPhrases(site, near)}이오. 길은 그쪽으로 이어지오.`;
   toast(`🗞 ${site.name} 길 소문: ${msg}`, 5200);
   return true;
 }
@@ -419,7 +433,7 @@ export function buyRoadsideInfo(site) {
     bandits: "이 근처 길목에 녹림이 있어요. 통행료를 내거나, 돌아가거나, 주인에게 의뢰를 받아 물리치세요.",
     caravan: `${hubNameOf(caravan?.destHubId)}로 가는 표행이 이 길을 지나요. 호위를 돕면 사례가 있답니다.`,
     rumor: `소문은 이미 ${S.npcs.filter((n) => n.memories.length).length}명에게 퍼졌어요. 개방 거지가 알면 더 빨라져요.`,
-    roads: `가까운 거점은 ${near.map((h) => `${h.name} 약 ${Math.round(h.dist)}m`).join(", ")}이에요.`,
+    roads: `가까운 거점은 ${nearestHubPhrases(site, near)}이에요.`,
   }[kind];
   toast(`🗞 점소이의 정보 (${ROADSIDE_INN_PRICES.info}냥): ${info}`, 5200);
   return true;
