@@ -89,7 +89,7 @@ export function walkPose(t) {
     // 뒤에서 봐도 읽히도록 골반 비틀림(yaw)·기울기(roll)와 다리 좌우 벌어짐을 함께 준다.
     // (앞뒤 스윙만 있으면 뒤에서는 실루엣이 거의 안 바뀌어 움찔움찔하게 보인다)
     // 지지 다리는 바깥으로, 스윙 다리는 몸 중심 쪽으로 지나가며 발 간격이 걸음마다 변한다.
-    Hips: qEuler(0.02, -0.13 * cos, 0.065 * sin),
+    Hips: qEuler(0.02, -0.07 * cos, 0.035 * sin),
     LeftUpLeg: qEuler(-WALK_LEG * cos, 0, 0.02 + 0.038 * sin),
     RightUpLeg: qEuler(-WALK_LEG * cos2, 0, -0.02 + 0.038 * sin),
     LeftLeg: qX(keyLerp(KNEE_KEYS, ph)),
@@ -99,9 +99,9 @@ export function walkPose(t) {
     LeftToeBase: qX(keyLerp(TOE_KEYS, ph)),
     RightToeBase: qX(keyLerp(TOE_KEYS, half)),
     // 몸통: 골반 비틀림(yaw)에 맞서 어깨가 역회전, 살짝 앞으로 기울임
-    Spine: qEuler(0.035 + 0.008 * Math.cos(2 * a), 0.030 * cos, -0.025 * sin),
-    Spine1: qEuler(0.020, 0.040 * cos, -0.020 * sin),
-    Spine2: qEuler(0.015, 0.045 * cos, -0.016 * sin),
+    Spine: qEuler(0.035 + 0.008 * Math.cos(2 * a), 0.030 * cos, -0.018 * sin),
+    Spine1: qEuler(0.020, 0.040 * cos, -0.014 * sin),
+    Spine2: qEuler(0.015, 0.045 * cos, -0.011 * sin),
     Neck: qEuler(-0.025, -0.035 * cos, 0.008 * sin),
     Head: qEuler(-0.030 + 0.012 * Math.cos(2 * a), -0.045 * cos, 0.008 * sin),
     LeftShoulder: qY(0.040 * cos),
@@ -313,8 +313,9 @@ function lowestSole(skel, kind, worldPos, worldQuat, side) {
 }
 function walkHipsAt(t, skels) {
   const pose = walkPose(t);
-  // 골반 좌우 이동: 체중이 실린 발 쪽으로 옮겨 간다 (뒤에서 가장 잘 읽히는 요소, ±2.6cm)
-  const x = 0.026 * Math.sin(t * TAU);
+  // 골반 좌우 이동: 체중이 실린 발 쪽으로 옮겨 간다 (뒤에서 읽히되 뒤뚱거리지 않게 ±1.2cm,
+  // walk-gait 보정과 합쳐도 주인공 속도에서 ±2.2cm 안팎)
+  const x = 0.012 * Math.sin(t * TAU);
   let sum = 0;
   for (const { skel, kind } of skels) {
     const { worldPos, worldQuat } = fk(skel, pose, [x, 0, 0]);
