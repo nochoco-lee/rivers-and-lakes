@@ -49,6 +49,7 @@ import { tryFishingInteract, tryFishingAttack, fishingNpcMenuOptions } from "./f
 import { currentWeather } from "./weather.js";
 import { buildProfileGreeting, profileInfoText, profileTitleLine, preloadNpcProfiles } from "./npc-profiles.js";
 import { tryPlayerStrikeDummy } from "./mastery-runtime.js";
+import { dashMinCost, jumpChargeFactor } from "./movement.js";
 
 // ---------- 인물 프로필 레이어 (소림 등) 도우미 ----------
 // 메뉴 머리말·대사: 실명(직함) · 별호. npcLine 이 특수 반응(문파 경계·악명 등)을
@@ -101,21 +102,24 @@ export function hurtPlayer(amount) { // 피격 중앙 처리: 운기 중이면 �
 }
 // 경공 = 전방 대시/질주 (점프가 아니다). 방향은 이동 입력이 있으면 그쪽, 없으면 바라보는 쪽.
 // 급경사는 대시로 오르고, 물 위는 대시 속도를 유지하는 동안 수면을 밟는다 (sim.js).
+// 2026-12-31 (#5068): 누르는 순간 즉시 돌진. 누르고 있으면 기력이 닿는 만큼 최대 지속(DASH_DURATION)까지
+// 이어지고, 짧게 떼면 최소 스텝 뒤 끝나며 쓴 만큼만 기력이 든다 (sim.js가 매 틱 비례 소모).
 export function tryDash(dirX, dirZ) {
   const p = S.player;
   p.meditating = false;
   if (p.downed || S.horse.mounted) return false;
   if (p.dashT > 0 || p.dashCooldownT > 0) return false;
   const dashCost = Math.max(1, Math.round(DASH_COST * (p.dashCostFactor || 1))); // 경공 무공이 소모를 줄인다
-  if (p.energy < dashCost) { toast("경공 에너지가 부족하다"); return false; }
+  const minCost = Math.max(1, dashMinCost(dashCost)); // 톡 스텝 한 번의 최소 기력
+  if (p.energy < minCost) { toast("경공 에너지가 부족하다"); return false; }
   let dx = dirX, dz = dirZ;
   if (!dx && !dz) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); }
   const len = Math.hypot(dx, dz) || 1;
-  p.energy -= dashCost;
-  p.dashT = DASH_DURATION;
+  p.dashT = DASH_DURATION; // 최대 한계 = 기존 고정 대시 그대로 (더 길어지지 않는다)
+  p.dashHold = true;       // 누르는 동안 이어지는 홀드 대시 (기력은 sim에서 틱 비례 소모)
   p.dashSpeedFactor = 1;
   p.dashDirX = dx / len; p.dashDirZ = dz / len;
-  p.dashCooldownT = DASH_DURATION + DASH_COOLDOWN;
+  p.dashCooldownT = 0;     // 쿨다운은 대시가 끝날 때 DASH_COOLDOWN으로 건다
   p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
   trainByAction("dash"); // 경공 수련 (습득한 경공 숙련 상승)
   playSfx("dash");
@@ -123,15 +127,19 @@ export function tryDash(dirX, dirZ) {
 }
 // 도약은 경공과 별도 동작. 대시 중 도약하면 더 높이·멀리 뛰고,
 // 공중에서 벽 가까이 도약하면 벽을 차고 오른다 (벽차기, 에너지 소모).
-export function tryLeap() {
+// 2026-12-31 (#5068): chargeHoldSec(누른 시간)에 비례하는 모으기 도약 —
+// 톡(≤0.12s)은 가법게 낮은 도약(0.50), 0.55s 이상은 1.00 캡 (기존 최대 높이 그대로 → 매화장 61.58m 보존).
+export function tryLeap(chargeHoldSec = 0) {
   const p = S.player;
   p.meditating = false;
+  p.leapCharging = false; p.leapChargeT = 0;
   if (p.downed || S.horse.mounted) return false;
   const ground = groundHeight(p.pos.x, p.pos.z, p.pos.y);
   if (p.pos.y <= ground + 0.05) { // 지면 도약
     // 경공 경지 배율(realm.js lightnessJumpProfile) — 범인 0..12 는 정확히 1.000 이라 기존 도약 그대로
     const jumpScale = currentLightnessProfile().jumpVelScale;
-    p.vy = (p.dashT > 0 ? DASH_LEAP_VEL : LEAP_VEL) * jumpScale;
+    const chargeFactor = jumpChargeFactor(chargeHoldSec);
+    p.vy = (p.dashT > 0 ? DASH_LEAP_VEL : LEAP_VEL) * jumpScale * chargeFactor;
     if (p.airPeakY == null) p.airPeakY = p.pos.y;
     playSfx("leap");
     return true;
@@ -147,7 +155,7 @@ export function tryLeap() {
   p.vy = WALL_KICK_VEL;
   // 벽 반대쪽으로 살짝 튕기며 대시 방향을 유지해 벽을 타고 오른다
   if (p.dashT <= 0) {
-    p.dashT = 0.22; p.dashSpeedFactor = 1;
+    p.dashT = 0.22; p.dashSpeedFactor = 1; p.dashHold = false;
     p.dashDirX = fx; p.dashDirZ = fz;
   }
   toast("🧱 벽을 차고 올랐다!", 1200);
@@ -413,6 +421,7 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
     p.meditating = false;
     p.energy -= plan.cost;
     p.techniqueCd = plan.cooldown;
+    p.dashHold = false; // 경공 초식 대시는 홀드와 무관하게 제 지속을 끝까지 간다
     p.dashT = Math.max(p.dashT || 0, plan.dashDuration);
     p.dashDirX = dx / len; p.dashDirZ = dz / len;
     p.dashSpeedFactor = plan.dashSpeedFactor;
@@ -473,6 +482,7 @@ export function downPlayer() {
   onPlayerDownedMounted(); // 타고 있던 소유 말도 다친다 (horse.js)
   p.hp = 0; p.downed = true; p.downT = 6; p.recoverGraceT = 0;
   p.guardT = 0; p.guardFactor = 1; p.dashT = 0; p.dashSpeedFactor = 1;
+  p.dashHold = false; p.leapCharging = false; p.leapChargeT = 0;
   playerMesh.group.rotation.z = Math.PI / 2;
   if (S.hero && (S.hero.state === "fight" || S.hero.state === "warn"))
     S.hero.state = "patrol";

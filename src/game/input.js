@@ -11,7 +11,8 @@ import { toggleArmed } from "./armed.js";
 import { CAM_DEFAULT_PITCH, clampCamPitch } from "./camera-orbit.js";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
-export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, technique: false, interact: false, disguise: false, meditate: false };
+export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, technique: false, interact: false, disguise: false, meditate: false,
+  dashHeld: false, leapHeld: false }; // 누르고 있는 상태(홀드): 경공 지속·도약 모으기 (#5068)
 export const keys = {};
 export let camYaw = 0, camPitch = CAM_DEFAULT_PITCH; // 카메라 궤도 각 (음수 = 하늘 올려다보기)
 export function setCamYaw(v) { camYaw = v; } // 하네스/디버그용 시점 방향 설정
@@ -21,8 +22,8 @@ addEventListener("keydown", (e) => {
   unlockAudio(); // 첫 입력에서 오디오 시작 (자동재생 정책)
   if (e.repeat) return;
   keys[e.code] = true;
-  if (e.code === "Space") { input.dash = true; e.preventDefault(); } // 경공 대시
-  if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.leap = true; // 도약 (별도)
+  if (e.code === "Space") { input.dash = true; input.dashHeld = true; e.preventDefault(); } // 경공 대시 (누르는 즉시, 누르는 만큼)
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") { input.leap = true; input.leapHeld = true; } // 도약 (누르면 모으기, 떼면 발사)
   if (e.code === "KeyF") input.attack = true;
   if (e.code === "KeyG") input.technique = true; // 초식 (내공 소모)
   if (e.code === "KeyE") input.interact = true;
@@ -34,7 +35,11 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyI") $("detailPanel").classList.toggle("open"); // 소지품 패널
   if (e.code === "KeyN") toast(toggleMute() ? "🔇 소리를 껐다 (N)" : "🔊 소리를 켰다 (N)", 1600);
 });
-addEventListener("keyup", (e) => keys[e.code] = false);
+addEventListener("keyup", (e) => {
+  keys[e.code] = false;
+  if (e.code === "Space") input.dashHeld = false;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") input.leapHeld = false;
+});
 
 // 카메라 드래그 (마우스/터치 공용) + 클릭 공격
 export let drag = null;
@@ -78,7 +83,40 @@ export const joy = { active: false, id: null, x: 0, y: 0 };
     joy.x = dx / max; joy.y = dy / max; setKnob(dx, dy);
   }
   const bind = (id, key) => $(id).addEventListener("pointerdown", (e) => { e.preventDefault(); input[key] = true; });
-  bind("btnAtk", "attack"); bind("btnTech", "technique"); bind("btnDash", "dash"); bind("btnLeap", "leap"); bind("btnAct", "interact"); bind("btnDis", "disguise"); bind("btnMed", "meditate");
+  // 홀드 버튼(경공·도약): 누르는 동안 Held, 떼거나 취소·포커스 이탈하면 해제 (#5068)
+  const holdPtr = { leap: null, dash: null };
+  const bindHold = (id, key) => {
+    const el = $(id);
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      holdPtr[key] = e.pointerId;
+      input[key] = true; input[key + "Held"] = true;
+      try { el.setPointerCapture(e.pointerId); } catch { /* 캡처 미지원 환경 무시 */ }
+    });
+    const release = (e) => {
+      if (holdPtr[key] !== null && e && e.pointerId !== undefined && e.pointerId !== holdPtr[key]) return;
+      holdPtr[key] = null; input[key + "Held"] = false;
+    };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("lostpointercapture", release);
+  };
+  bind("btnAtk", "attack"); bind("btnTech", "technique"); bind("btnAct", "interact"); bind("btnDis", "disguise"); bind("btnMed", "meditate");
+  bindHold("btnDash", "dash"); bindHold("btnLeap", "leap");
+  // 손가락이 버튼 밖에서 떨어지거나 끊겨도 홀드가 끼이지 않는다
+  const releaseHoldPointer = (e) => {
+    for (const key of ["leap", "dash"])
+      if (holdPtr[key] !== null && holdPtr[key] === e.pointerId) { holdPtr[key] = null; input[key + "Held"] = false; }
+  };
+  addEventListener("pointerup", releaseHoldPointer);
+  addEventListener("pointercancel", releaseHoldPointer);
+  // 창 포커스 이탈·탭 숨김: 누르고 있던 상태를 모두 놓는다 (모으기·경공 끼임 방지)
+  const releaseAllHeld = () => {
+    input.leapHeld = false; input.dashHeld = false;
+    holdPtr.leap = holdPtr.dash = null;
+  };
+  addEventListener("blur", releaseAllHeld);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAllHeld(); });
   $("btnMap").addEventListener("pointerdown", (e) => { e.preventDefault(); if (S.mapOpen) closeMap(); else openMap(); });
 }
 // 전역 touchmove 차단은 게임 화면의 당겨 새로고침·고무줄 스크롤만 막는다.

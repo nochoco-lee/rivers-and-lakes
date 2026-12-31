@@ -75,6 +75,7 @@ export const skyUniforms = {
   cloudCover: { value: 0.22 },
   cloudColor: { value: new THREE.Color(0xffffff) },
   linearOut: { value: 0 },
+  fogVeil: { value: 0 }, // 날씨 안개가 짙을 때 inkHorizon 원경 링을 지우는 0..1 휘장 (#5230)
 };
 const skyDome = new THREE.Mesh(
   new THREE.SphereGeometry(360, 24, 14),
@@ -514,7 +515,7 @@ const horizonRanges = [];
     horizonRanges.push({ mesh, mat, def: L });
   }
 }
-const _hrColor = new THREE.Color(), _hrHaze = new THREE.Color();
+const _hrColor = new THREE.Color(), _hrHaze = new THREE.Color(), _hrFog = new THREE.Color();
 
 // ---------- 길잡이 바람 결 (고스트 오브 쓰시마식 디제틱 유도) ----------
 // 진행 중인 주이야기/의뢰 목적지 방향으로 바람 줄무늬와 꽃잎이 살짝 흐른다.
@@ -610,17 +611,22 @@ export function updateEffects(dt, playerPos, night, dawnDusk, fireflyActivity = 
   {
     const nightF = skyUniforms.night.value;
     const horizon = skyUniforms.horizonColor.value, sunC = skyUniforms.sunColor.value;
+    // 짙은 안개·폭우·눈·황사(#5230): fog:false 셰이더인 원경 링을 안개색으로 녹여
+    // 화면 상단에 진한 먼 산 띠가 남지 않게 한다. 맑은 날(veil 0)은 기존 수묵 풍경 그대로.
+    const veil = Math.max(0, Math.min(1, skyUniforms.fogVeil ? skyUniforms.fogVeil.value : 0));
+    if (veil > 0.001) _hrFog.copy(scene.fog.color).convertLinearToSRGB();
     _hrHaze.copy(horizon).lerp(
       _hrColor.copy(horizon).lerp(sunC, 0.18 * skyUniforms.sunGlow.value).multiplyScalar(1.08),
       0.32 * (1 - nightF));
     for (const r of horizonRanges) {
       const u = r.mat.uniforms;
-      u.uBottom.value.copy(_hrHaze);
+      u.uBottom.value.copy(_hrHaze).lerp(_hrFog, veil);
       _hrColor.setHex(r.def.ink).lerp(horizon, r.def.mix);
       if (nightF > 0.01) _hrColor.multiplyScalar(1 - nightF * 0.68);
       if (dawnDusk > 0.01) _hrColor.lerp(sunC, Math.min(0.35, dawnDusk * 0.22));
+      if (veil > 0.001) _hrColor.lerp(_hrFog, veil);
       u.uTop.value.copy(_hrColor);
-      u.uOpacity.value = r.def.opacity * (1 - nightF * 0.12);
+      u.uOpacity.value = r.def.opacity * (1 - nightF * 0.12) * (1 - veil);
     }
   }
   // 불티: 밤에 등불 주변처럼 떠오른다

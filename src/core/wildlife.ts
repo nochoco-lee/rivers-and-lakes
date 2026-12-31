@@ -275,6 +275,31 @@ export function wildlifeWeatherHides(visibility: number): boolean {
   return clampVis(visibility) < WILDLIFE_GROWL_VISIBILITY_MAX ||
     Number(visibility) < WILDLIFE_GROWL_VISIBILITY_MAX;
 }
+/**
+ * 짙은 안개 으르렁 토스트 조건 (2026-12-31 사용자 승인 #5201).
+ * 예전에는 20~26m 기척 반경 안에 들면 너무 일찍 떠서 "앞으로 가던 길 그냥 안 가면 되지" 싶었다.
+ * 이제는 멀리서 미리 알리지 않고, 실제로 위협이 닿은 순간에만 알린다:
+ *   - 시야가 나쁜 날씨(visibility < 0.8)이고, 맹수(behavior !== "flee")이며,
+ *   - 이미 쫓아오기 시작했거나(decision === "chase") OR 안개 속에서 이름표가 보이는 거리
+ *     (dist <= labelRange) 안에 들었을 때 — 둘 중 하나 이상이면 참.
+ * 맑은 날(visibility >= 0.8)에는 안개 기척 토스트를 띄우지 않는다.
+ */
+export interface WildlifeGrowlContext {
+  visibility: number;
+  behavior: string;
+  decision: string;
+  dist: number;
+  labelRange: number;
+}
+export function shouldEmitWildlifeGrowl(s: WildlifeGrowlContext): boolean {
+  if (!s) return false;
+  if (!wildlifeWeatherHides(s.visibility)) return false;
+  if (s.behavior === "flee") return false; // 도망 짐승(토끼·사슴 등)은 으르렁대지 않는다
+  const d = Number(s.dist), lr = Number(s.labelRange);
+  const chase = s.decision === "chase";
+  const labelVisible = Number.isFinite(d) && Number.isFinite(lr) && d <= lr;
+  return chase || labelVisible;
+}
 /** 짐승 기척 토스트 문구 (날씨 종류별). */
 export function wildlifeGrowlLine(kind: string): string {
   switch (kind) {

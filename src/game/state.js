@@ -31,6 +31,7 @@ export const S = {
     attackCd: 0, swingT: 0, hurtT: 0,
     techniqueCd: 0, guardT: 0, guardFactor: 1, dashSpeedFactor: 1, // 초식 일시 상태 (세이브 제외)
     dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0, slideToastT: 0,
+    dashHold: false, leapCharging: false, leapChargeT: 0, // 누르는 경공·모으기 도약 (#5068, 세이브 제외)
     downed: false, downT: 0, injuryT: 0, accusationCount: 0,
     sinkT: 0, waterGateToastT: 0, // 항주 운하: 답수무흔 없이 물에 들어갔을 때 가라앉는 시간·안내 토스트 쿨다운 (세이브 제외)
     recoverGraceT: 0, downRelocate: false, // 회복 유예·반복 쓰러짐 안전 이동 (down-recovery.js)

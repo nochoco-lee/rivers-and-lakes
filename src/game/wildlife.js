@@ -98,6 +98,16 @@ export function wildlifeWeatherHides(visibility) {
   return clampWildVis(visibility) < WILDLIFE_GROWL_VISIBILITY_MAX ||
     Number(visibility) < WILDLIFE_GROWL_VISIBILITY_MAX;
 }
+// 짙은 안개 으르렁 토스트 조건 (코어 shouldEmitWildlifeGrowl 미러): 쫓아오기 시작 OR 이름표 보임.
+export function shouldEmitWildlifeGrowl(s) {
+  if (!s) return false;
+  if (!wildlifeWeatherHides(s.visibility)) return false;
+  if (s.behavior === "flee") return false;
+  const d = Number(s.dist), lr = Number(s.labelRange);
+  const chase = s.decision === "chase";
+  const labelVisible = Number.isFinite(d) && Number.isFinite(lr) && d <= lr;
+  return chase || labelVisible;
+}
 export function wildlifeGrowlLine(kind) {
   switch (kind) {
     case "fog": return "🌫 안개 속에서 짐승의 으르렁거림이 들린다…";
@@ -499,8 +509,6 @@ export function updateWildlife(dt, hurtPlayer) {
   const wxNow = currentWeatherEffects();
   const visNow = wxNow.visibility;
   const labelRangeNow = wildlifeLabelRange(visNow);
-  const growlRangeNow = wildlifeGrowlRange(visNow);
-  const hidesNow = wildlifeWeatherHides(visNow);
   if (growlT > 0) growlT -= dt;
   spawnTimer -= dt;
   if (spawnTimer <= 0) { spawnTimer = 1.2; if (!grace) trySpawnAround(); }
@@ -529,9 +537,12 @@ export function updateWildlife(dt, hurtPlayer) {
       aggro: a.def.aggro, provoked: a.provoked, packAlive: packAlive(a),
     });
     a.mode = mode;
-    // 시야가 나쁠 때 덤비는 맹수(곰·호랑이·늑대·승냥이·멧돼지·백곰)가 기척 반경 안에 들면 으르렁거림 경고
-    if (hidesNow && a.def.behavior !== "flee" && mode === "chase" &&
-        dist <= growlRangeNow && !p.downed && growlT <= 0) {
+    // 짙은 안개 으르렁 경고(#5201): 멀리서 미리 울리지 않고, 쫓아오기 시작하거나
+    // 안개 속 이름표가 보이는 순간에만 1회(7초 쿨다운) 알린다.
+    if (!p.downed && growlT <= 0 && shouldEmitWildlifeGrowl({
+      visibility: visNow, behavior: a.def.behavior, decision: mode,
+      dist, labelRange: labelRangeNow,
+    })) {
       growlT = 7;
       toast(wildlifeGrowlLine(wxNow.kind), S.testMode ? 900000 : 3000);
     }

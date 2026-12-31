@@ -9,6 +9,7 @@ import {
   weatherEffects, fogDensityForWeather, fogOpacityAt, weatherExposureDrain,
   exposureResistance, EXPOSURE_RESIST_MAX, EXPOSURE_COLD_BONUS,
   FOG_WALL_GAIN, FOG_WALL_MAX, INDOOR_FOG_FACTOR,
+  HORIZON_FOG_FADE_FACTOR, horizonFogVeil,
 } from "../src/core/weather.ts";
 import * as Wl from "../src/core/wildlife.ts";
 
@@ -214,18 +215,34 @@ test("야생동물 이름표·기척 거리가 wx.visibility에 비례해 줄어
   assert.match(Wl.wildlifeGrowlLine("snow"), /눈보라/);
   assert.ok(Wl.wildlifeGrowlLine("dust").length > 0);
 
+  // 짙은 안개 으르렁 토스트는 "쫓아오기 시작 OR 이름표 보임"일 때만 (#5201) — 멀리서 조기 레이더 X
+  const fogVis = vis("fog", 0.85);
+  const fogLabel = Wl.wildlifeLabelRange(fogVis);
+  assert.equal(Wl.shouldEmitWildlifeGrowl({ visibility: fogVis, behavior: "counter", decision: "chase", dist: 26, labelRange: fogLabel }), true,
+    "쫓아오기 시작하면 이름표 거리 밖이어도 으르렁");
+  assert.equal(Wl.shouldEmitWildlifeGrowl({ visibility: fogVis, behavior: "pack", decision: "wander", dist: fogLabel - 0.1, labelRange: fogLabel }), true,
+    "이름표가 보이기 시작하면 #5201 토스트");
+  assert.equal(Wl.shouldEmitWildlifeGrowl({ visibility: fogVis, behavior: "counter", decision: "wander", dist: fogLabel + 0.1, labelRange: fogLabel }), false,
+    "둘 다 아니면(멀리서 어슬렁) 예전처럼 미리 울리지 않는다");
+  assert.equal(Wl.shouldEmitWildlifeGrowl({ visibility: vis("clear", 1), behavior: "counter", decision: "chase", dist: 1, labelRange: 36 }), false,
+    "맑은 날에는 안개 기첕 토스트 없음");
+  assert.equal(Wl.shouldEmitWildlifeGrowl({ visibility: fogVis, behavior: "flee", decision: "flee", dist: 1, labelRange: fogLabel }), false,
+    "도망 짐승은 맹수가 아니다");
+
   // 게임 미러: wildlife.js가 이름표 표시를 labelRangeNow로 제한하고 기척 토스트를 낸다
   const gw = read("src/game/wildlife.js");
   for (const name of ["WILDLIFE_LABEL_BASE = 36", "WILDLIFE_GROWL_BASE = 60", "WILDLIFE_GROWL_VISIBILITY_MAX = 0.8",
     "export function wildlifeLabelRange(visibility, base = WILDLIFE_LABEL_BASE)",
     "export function wildlifeGrowlRange(visibility, base = WILDLIFE_GROWL_BASE)",
+    "export function shouldEmitWildlifeGrowl(s)",
     "export function wildlifeGrowlLine(kind)"]) {
     assert.ok(gw.includes(name), `game/wildlife.js 미러: ${name}`);
   }
   assert.match(gw, /import \{ currentWeatherEffects \} from "\.\/weather\.js"/);
   assert.match(gw, /const labelRangeNow = wildlifeLabelRange\(visNow\)/);
   assert.match(gw, /nameLabel\.visible = dist <= labelRangeNow/);
-  assert.match(gw, /mode === "chase"[\s\S]{0,80}dist <= growlRangeNow/);
+  assert.match(gw, /shouldEmitWildlifeGrowl\(\{\s*visibility: visNow, behavior: a\.def\.behavior, decision: mode,\s*dist, labelRange: labelRangeNow/);
+  assert.match(gw, /growlT = 7;/);
   assert.match(gw, /toast\(wildlifeGrowlLine\(wxNow\.kind\)/);
 });
 
@@ -275,4 +292,38 @@ test("캐시 버스터: 소스에 하드코딩 ?v= 0 · NPC_PROFILE_VERSION 기�
   assert.match(read("src/game/weather.js"), /"\.\/state\.js"/);
   assert.match(read("src/game/sim.js"), /"\.\/wildlife\.js"/);
   assert.match(read("src/game/main.js"), /"\.\/weather\.js"/);
+});
+
+test("수묵 원경 산맥 안개 휘장(#5230): 짙은 안개·폭우·눈·황사에서 inkHorizon 링이 안개색으로 녹고 사라진다 · 맑은 날은 그대로", () => {
+  // 맑음·흐림은 휘장이 거의 없다 → 기존 수묵 산수 풍경 보존
+  assert.equal(horizonFogVeil(weatherEffects("clear", 1).fogDensityFactor), 0);
+  assert.ok(horizonFogVeil(weatherEffects("cloudy", 1).fogDensityFactor) <= 0.2);
+  // 짙은 안개 0.85 → 완전히 사라짐(불투명도 0)
+  const fog85 = weatherEffects("fog", 0.85);
+  assert.ok(horizonFogVeil(fog85.fogDensityFactor) >= 0.99, `fog 0.85 veil=${horizonFogVeil(fog85.fogDensityFactor)}`);
+  assert.equal(horizonFogVeil(weatherEffects("fog", 1).fogDensityFactor), 1);
+  // 폭우·황사·눈·비도 안개에 녹는다
+  for (const k of ["storm", "dust", "snow", "rain"]) {
+    const v = horizonFogVeil(weatherEffects(k as any, 0.9).fogDensityFactor);
+    assert.ok(v > 0.3 && v <= 1, `${k} veil=${v}`);
+  }
+  assert.equal(HORIZON_FOG_FADE_FACTOR, 1.5);
+  // 단조 증가·0..1 경계
+  let prev = -1;
+  for (const f of [0.5, 1, 1.2, 1.5, 2, 2.5, 3.21, 3.6, 99, NaN]) {
+    const v = horizonFogVeil(f);
+    assert.ok(v >= 0 && v <= 1, `veil(${f})=${v}`);
+    if (Number.isFinite(f) && f <= 10) { assert.ok(v >= prev); prev = v; }
+  }
+  // 게임 미러·배선: weather.js horizonFogVeil → main.updateSky → skyUniforms.fogVeil → scene.updateEffects inkHorizon
+  const gw = read("src/game/weather.js");
+  assert.match(gw, /export function horizonFogVeil\(fogDensityFactor\)/);
+  assert.match(gw, /HORIZON_FOG_FADE_FACTOR = 1\.5/);
+  const main = read("src/game/main.js");
+  assert.match(main, /skyUniforms\.fogVeil\.value = horizonFogVeil\(wx\.fogDensityFactor\)/);
+  const scene = read("src/game/scene.js");
+  assert.match(scene, /fogVeil: \{ value: 0 \}/);
+  assert.match(scene, /skyUniforms\.fogVeil\.value/);
+  assert.match(scene, /u\.uOpacity\.value = r\.def\.opacity \* \(1 - nightF \* 0\.12\) \* \(1 - veil\)/);
+  assert.match(scene, /_hrColor\.lerp\(_hrFog, veil\)/);
 });

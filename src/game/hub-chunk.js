@@ -302,6 +302,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   }
   hubPreviews.clear(); // 프리뷰는 야외 청크와 함께 dispose됐다
   p.vy = 0; p.airPeakY = null; p.meditating = false;
+  p.dashHold = false; p.leapCharging = false; p.leapChargeT = 0; // 누르는 경공·모으기 도약 초기화 (#5068)
   M.compassLastAt = -1e9; // 거점 전환 직후 나침반이 옛 거점 기준으로 남지 않게
   lanternLight.position.set(p.pos.x, p.pos.y + 3, p.pos.z - 2);
   alleyLight.position.set(id === "inn_village" ? 15 : p.pos.x, 3, id === "inn_village" ? 7 : p.pos.z);

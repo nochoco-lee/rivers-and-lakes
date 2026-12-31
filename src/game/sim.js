@@ -1,6 +1,6 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, currentLightnessProfile, currentPlayerAxes, isVillain } from "./rules.js";
+import { DASH_COOLDOWN, DASH_COST, DASH_DURATION, DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, currentLightnessProfile, currentPlayerAxes, isVillain } from "./rules.js";
 import { HORSE_SPEED } from "./data.js";
 import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
 import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js";
@@ -40,6 +40,7 @@ import { updateMasteryRuntime } from "./mastery-runtime.js";
 import { disperseHostiles, recoverGraceActive } from "./down-recovery.js";
 import { updateFishing } from "./fishing.js";
 import { canWaterWalk, waterWalkDrainPerSec, waterWalkBlockMessage, isFishingHub, WATER_WALK, HZ_FISHING } from "./fishing-rules.js";
+import { JUMP_CHARGE_MAX_SEC, dashEnergyTickCost, dashShouldContinue, uiInputFocused } from "./movement.js";
 
 // 날씨 노출 런타임 상태 (세이브 제외): 직전 틱 야외 노출 여부(전환 토스트 1회용), 한기 경고 쿨다운
 let weatherExposedPrev = false;
@@ -48,10 +49,12 @@ const EXPOSURE_HP_FLOOR = 1; // 코어 weather.ts EXPOSURE_HP_FLOOR 미러
 
 export function step(dt) {
   const p = S.player;
-  if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting)) return; // 소속 선택 전/지도/사건 선택 중 정지
+  const cancelCharge = () => { p.leapCharging = false; p.leapChargeT = 0; };
+  if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting)) { cancelCharge(); return; } // 소속 선택 전/지도/사건 선택 중 정지
   if (S.menuOpen) { // 대화 메뉴 중에는 세계가 멈추고, 쌓인 입력은 버린다 (메뉴 너머 공격/상호작용 방지)
     input.attack = input.technique = input.interact = input.dash = input.leap = false;
     input.disguise = input.meditate = false;
+    cancelCharge();
     return;
   }
   S.tick++;
@@ -107,8 +110,31 @@ export function step(dt) {
     moveWx = ix * cos + iz * sin; moveWz = -ix * sin + iz * cos;
   }
   // 행동 명령: 경공 대시(Space)와 도약(Shift)은 별도 동작이다.
+  // ── 모으기 도약 (#5068): 누르는 동안 웅크려 기를 모으고, 떼면 톡=낮게 / 만충=경지 최대 높이로 발사 ──
+  const chargeWater = waterAt(p.pos.x, p.pos.z);
+  const swimmingNow = !!chargeWater && p.pos.y < chargeWater.surfaceY - 0.15;
+  const aboardNow = !!(S.boatVoyage && S.boatVoyage.state !== "anchored");
+  const uiFocusedNow = uiInputFocused();
+  const groundedForCharge = p.pos.y <= groundHeight(p.pos.x, p.pos.z, p.pos.y) + 0.05;
+  const canChargeHere = !p.downed && !S.horse.mounted && !swimmingNow && !aboardNow &&
+    !uiFocusedNow && p.vy <= 0 && groundedForCharge;
+  if (input.leap) { // 누른 순간(엣지)
+    input.leap = false;
+    if (canChargeHere) { p.leapCharging = true; p.leapChargeT = 0; }
+    else if (!p.leapCharging && !groundedForCharge && !uiFocusedNow) tryLeap(0); // 공중 벽차기 등 기존 즉시 동작
+  }
+  if (p.leapCharging) {
+    if (!input.leapHeld) { // 떼면 발사
+      const holdSec = p.leapChargeT;
+      p.leapCharging = false; p.leapChargeT = 0;
+      if (canChargeHere) tryLeap(holdSec);
+    } else if (!canChargeHere && p.leapChargeT > 0) { // 조건 이탈(공중·말·쓰러짐·물·배·UI) → 취소
+      p.leapCharging = false; p.leapChargeT = 0;
+    } else {
+      p.leapChargeT = Math.min(JUMP_CHARGE_MAX_SEC, p.leapChargeT + dt);
+    }
+  }
   if (input.dash) { tryDash(moveWx, moveWz); input.dash = false; }
-  if (input.leap) { tryLeap(); input.leap = false; }
   if (input.attack) { tryAttack(); input.attack = false; }
   if (input.technique) { tryTechnique(moveWx, moveWz); input.technique = false; }
   if (input.interact) { tryInteract(); input.interact = false; }
@@ -158,6 +184,22 @@ export function step(dt) {
     p.yaw = Math.atan2(moveWx, moveWz);
   }
   if (p.dashCooldownT > 0) p.dashCooldownT = Math.max(0, p.dashCooldownT - dt);
+  // ── 누르는 동안 이어지는 경공 (#5068): 매 틱 쓴 만큼만 기력을 소모하고, 떼면 최소 스텝 뒤 종료 ──
+  // 최대 지속은 DASH_DURATION 그대로(더 길어지지 않는다) · 풀홀드 총 소모 = DASH_COST.
+  if (p.dashHold) {
+    const holdDashCost = DASH_COST * (p.dashCostFactor || 1);
+    if (dashing) p.energy = Math.max(0, p.energy - dashEnergyTickCost(holdDashCost, dt));
+    const usedSec = DASH_DURATION - p.dashT;
+    const keepGoing = dashing && dashShouldContinue({
+      held: !!input.dashHeld, usedSec, energy: p.energy,
+      downed: p.downed, mounted: S.horse.mounted,
+    });
+    if (!keepGoing) {
+      p.dashT = 0; p.dashSpeedFactor = 1;
+      p.dashHold = false;
+      p.dashCooldownT = Math.max(p.dashCooldownT, DASH_COOLDOWN); // 종료하면 기존 쿨다운
+    }
+  }
   // 급비탈 미끄러짐: 서 있을 수 없는 경사에서는 아래로 미끄러진다 (대시 중 제외).
   if (groundedBefore && !dashing && !S.horse.mounted && !p.downed) {
     const sv = slideVelocityAt(p.pos.x, p.pos.z, p.pos.y);

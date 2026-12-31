@@ -256,6 +256,12 @@ export function fogOpacityAt(distance, density) {
   const o = Math.max(0, distance) * Math.max(0, density);
   return 1 - Math.exp(-(o * o));
 }
+// 수목 원경 산맥(inkHorizon) 안개 휘장 — 코어 horizonFogVeil 미러 (#5230)
+export const HORIZON_FOG_FADE_FACTOR = 1.5;
+export function horizonFogVeil(fogDensityFactor) {
+  const f = Number.isFinite(Number(fogDensityFactor)) ? Number(fogDensityFactor) : 1;
+  return Math.max(0, Math.min(1, (Math.max(1, f) - 1) / HORIZON_FOG_FADE_FACTOR));
+}
 
 // ---------- 야외 노출 (비·폭우·눈) 체력/기력 손실 + 피난 + 내공 내성 — 코어 미러 ----------
 export const EXPOSURE_RESIST_MAX = 0.65;

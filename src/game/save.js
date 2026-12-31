@@ -783,6 +783,7 @@ export function applySaveData(data) {
   p.downRelocate = false;
   p.recoverGraceT = RECOVER_GRACE_SEC; // 이어하기 직후 적대가 바로 붙지 않게
   p.dashT = 0; p.dashCooldownT = 0; p.attackCd = 0; p.swingT = 0; p.hurtT = 0;
+  p.dashHold = false; p.leapCharging = false; p.leapChargeT = 0;
   p.techniqueCd = 0; p.guardT = 0; p.guardFactor = 1; p.dashSpeedFactor = 1;
   S.horse = { rented: data.horse.rented, mounted: data.horse.mounted,
     // 구버전 세이브는 소유 말 없음, 모르는 품종·깨진 값은 걸러 낸다

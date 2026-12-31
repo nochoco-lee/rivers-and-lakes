@@ -159,7 +159,14 @@
      (320px)에서도 왼쪽 조이스틱(18~142px)과 겹치지 않는다.
      도약은 공격 바로 아래에 둔다 (2026-12-27 피드백: 조이스틱과 겹침). */
   #btnAtk { right:18px;  bottom:calc(88px + env(safe-area-inset-bottom)); width:78px; height:78px; font-size:16px; }
-  #btnLeap{ right:26px;  bottom:calc(18px + env(safe-area-inset-bottom)); width:62px; height:62px; font-size:13px; }
+  #btnLeap{ right:26px;  bottom:calc(18px + env(safe-area-inset-bottom)); width:62px; height:62px; font-size:13px; --charge:0; }
+  /* 모으기 도약 게이지(#5068): 누르는 동안 도약 버튼 둘레에 차오르는 금빛 원형 게이지 */
+  #btnLeap.charging { border-color:rgba(255,215,94,.95); }
+  #btnLeap.charging::after { content:""; position:absolute; inset:-7px; border-radius:50%; pointer-events:none;
+    background:conic-gradient(#ffd75e calc(var(--charge) * 1%), rgba(255,233,184,.18) 0);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+    mask:radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+  #btnLeap.charging.full::after { filter:drop-shadow(0 0 6px rgba(255,215,94,.95)); }
   #btnDash{ right:104px; bottom:calc(24px + env(safe-area-inset-bottom)); }
   #btnAct { right:18px;  bottom:calc(178px + env(safe-area-inset-bottom)); }
   /* 초식: 상호작용 위. 2026-12-31 개편 — 두 줄 라벨을 "초식 · 면장" 같은 한 줄 컴팩트 라벨로.

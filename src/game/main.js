@@ -8,7 +8,7 @@ import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } f
 import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js";
 import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js";
 import { $ } from "./dom.js";
-import { currentRealmSummary, toast, updateHud } from "./ui.js";
+import { currentRealmSummary, toast, updateHud, updateJumpChargeHud } from "./ui.js";
 import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js";
 import { computeOrbitCamera } from "./camera-orbit.js";
 import { step } from "./sim.js";
@@ -23,7 +23,7 @@ import { hubWorldPos, terrainAtWorld } from "./data.js";
 import { storyObjectiveHubId } from "./story.js";
 import { insideRoadsideInn } from "./roadside-inn.js";
 import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, fogDensityForWeather, forceWeather, resetWeather } from "./weather.js";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, fogDensityForWeather, forceWeather, horizonFogVeil, resetWeather } from "./weather.js";
 import { ensureHorse } from "./horse.js";
 import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js";
 import { updateWeatherFx } from "./weather-fx.js";
@@ -39,6 +39,8 @@ import { HZ_FISHING } from "./fishing-rules.js";
 import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js";
 import { updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases } from "./npc-v2.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
+import { updateJumpChargeFx } from "./charge-fx.js";
+import { jumpChargeProgress } from "./movement.js";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -105,6 +107,9 @@ export function updateSky() {
         S.player.pos.z > b.minZ && S.player.pos.z < b.maxZ &&
         S.player.pos.y < b.baseY + 2.6);
   scene.fog.density = fogDensityForWeather(scene.fog.far || 190, wx, indoorNow);
+  // 수묵 원경 산맥(inkHorizon, fog:false) 안개 휘장: 짙은 안개·폭우·눈·황사에서 안개색으로 녹여
+  // 화면 상단의 진한 먼 산 띠를 없앤다 (#5230). 맑은 날은 0이라 그대로.
+  skyUniforms.fogVeil.value = horizonFogVeil(wx.fogDensityFactor);
   renderer.toneMappingExposure = (A[6] + (B[6] - A[6]) * t) * (1 - wx.skyGrey * 0.07);
   // 태양 궤도: 새벽 동쪽 낮게 → 정오 높게 → 황혼 서쪽 낮게. 밤에는 달빛으로 전환
   const dayT = Math.min(1, Math.max(0, (h - 5.8) / 13.2));
@@ -214,7 +219,10 @@ export function syncMeshes(dt = 1 / 60) {
     horseMesh.group.rotation.x = gait.pitch;
     if (mounted) playerMesh.group.position.y += 0.7 + gait.bob * 1.25; // 말 위 + 달리는 흔들림
   }
-  playerMesh.group.scale.y = p.meditating && !playerMesh.playerHero ? 0.82 : 1; // 가부좌 자세(히어로는 관절로 앉는다)
+  // 모으기 도약(#5068): 기를 모으는 동안 살짝 웅크린다 (보호 파일 hero-player.js 무수정 — 그룹 스케일만)
+  const chargeK = p.leapCharging ? jumpChargeProgress(p.leapChargeT) : 0;
+  const crouchY = (p.meditating && !playerMesh.playerHero ? 0.82 : 1) * (1 - 0.14 * chargeK);
+  playerMesh.group.scale.set(1 + 0.05 * chargeK, crouchY, 1 + 0.05 * chargeK);
   const personOpts = {
     carrierDx: aboard ? carrierDx : 0, carrierDz: aboard ? carrierDz : 0,
     mounted, meditating: p.meditating, downed: p.downed,
@@ -267,6 +275,8 @@ export function syncMeshes(dt = 1 / 60) {
   updateEffects(dt, p.pos, nightFactor, Math.max(dawnDuskFactor, mistBoost), fireflyActivity,
     guideWindDir(p.pos));
   updateWeatherFx(dt, p.pos, wx, nightFactor, lastSheltered);
+  updateJumpChargeFx(dt, p, chargeK, !!p.leapCharging); // 발밑 기운 링 + 만충 금빛 반짝임 (#5068)
+  updateJumpChargeHud(p.leapCharging ? chargeK : -1);  // 도약 버튼 원형 테두리 게이지
   if (!playerMesh.playerHero) playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
   // 3인칭 카메라 궤도 (camPitch<0 = 하늘 올려다보기: 카메라는 지면 위 0.72m 이상, 시선은 위로 — camera-orbit.js)
   const dist = S.testCamDist || 9.5, target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));

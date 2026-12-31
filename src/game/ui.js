@@ -47,6 +47,23 @@ export function toast(msg, ms = 2600) {
 export function showInfoCard(showMenu, title, text) {
   showMenu(`${title}\n${text}`, [{ label: "✓ 확인", fn: () => {} }]);
 }
+// 도약 버튼 원형 차지 게이지 (#5068): 누르는 동안 테두리가 0→100% 차오르고 만충이면 금빛으로 반짝인다.
+let leapChargeBtnEl = null;
+export function updateJumpChargeHud(progress) {
+  const btn = leapChargeBtnEl || (leapChargeBtnEl = $("btnLeap"));
+  if (!btn || !btn.classList) return;
+  if (progress < 0) {
+    if (btn.classList.contains("charging")) {
+      btn.classList.remove("charging", "full");
+      if (btn.style && btn.style.removeProperty) btn.style.removeProperty("--charge");
+    }
+    return;
+  }
+  const k = Math.max(0, Math.min(1, progress));
+  btn.classList.add("charging");
+  btn.classList.toggle("full", k >= 0.999);
+  if (btn.style && btn.style.setProperty) btn.style.setProperty("--charge", String(Math.round(k * 100)));
+}
 /** 현재 목표(주이야기 → 도시 의뢰) 방향의 거점 좌표. 같은 거점이거나 목표가 없으면 null. */
 export function compassObjectiveTarget(pw) {
   let hubId = null;

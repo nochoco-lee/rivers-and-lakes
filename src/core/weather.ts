@@ -361,6 +361,17 @@ export function fogOpacityAt(distance: number, density: number): number {
   const o = Math.max(0, distance) * Math.max(0, density);
   return 1 - Math.exp(-(o * o));
 }
+// ---------- 수묵 원경 산맥(inkHorizon) 안개 휘장 (#5230) ----------
+// 항주 등 거점 지평선의 inkHorizon 링은 커스텀 셰이더(fog:false)라 FogExp2를 받지 않는다.
+// 그래서 짙은 안개(0.85)일 때도 진한 먹빛 띠가 하늘 위에 그대로 떠 보였다.
+// 날씨 안개가 짙어질수록(fogDensityFactor 상승) 이 원경 링의 불투명도를 0으로 빼고
+// 색을 안개색으로 섞어, 하늘·지평선·먼 산이 한 색의 안개로 매끈하게 이어지게 한다.
+// clear(1.0)·cloudy(1.25)는 veil 0~0.17이라 맑은 날 수묵 산수 풍경은 그대로 남는다.
+export const HORIZON_FOG_FADE_FACTOR = 1.5; // fogDensityFactor - 1 이 이 값에 닿으면 완전히 사라진다
+export function horizonFogVeil(fogDensityFactor: number): number {
+  const f = Number.isFinite(Number(fogDensityFactor)) ? Number(fogDensityFactor) : 1;
+  return Math.max(0, Math.min(1, (Math.max(1, f) - 1) / HORIZON_FOG_FADE_FACTOR));
+}
 
 // ---------- 야외 노출 (비·폭우·눈) 체력/기력 손실 + 피난 + 내공 내성 ----------
 // 비·폭우·눈을 야외에서 맞으면 체력과 기력이 서서히 빠지고, 지붕(열린 건물 안·
