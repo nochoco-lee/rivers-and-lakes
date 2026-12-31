@@ -142,4 +142,36 @@ export const HERO_NPCS = {
     stance: { armL: [0.34, 0.6, 0.11], foreL: [-0.78, 0.92, -1.07], armR: [-0.21, -0.59, -0.18], foreR: [-2.05, -0.46, -0.28] },
     hands: { RightHand: [0.3273, -0.1156, 0.3324, -0.8769] },
   },
+  kunlun_sect_master: {
+    model: "hero_kunlun_master_skinned",
+    colors: {
+      hand: 0xa97557, hair: 0xb6bbc2, lash: 0x55555a, robe: 0x2c4866, robeDark: 0x1a2a41, inner: 0xbfd0dc,
+      sash: 0x6f8fab, trousers: 0x232830, leatherDark: 0x2e231c, fur: 0xe6e4df, ice: 0x8fd4f2,
+    },
+    face: { skin: "#b07757", lipTone: "142,88,74", lipTone2: "160,106,92", brow: "186,188,192", age: 0.95, stubble: 0.35 },
+    eyeOpen: 0.7,
+    scale: 1.04,
+    stride: 0.6,
+    lightHair: true,
+    emblem: "snow",
+    brocade: { ground: "#15263c", line: "#c9dbea" },
+    sway: {
+      bones: [
+        ["hair0", "Head", [0, 1.74, -0.115]], ["hair1", "hair0", [0, 1.55, -0.16]],
+        ["cape0", "Spine2", [0, 1.28, -0.17]], ["cape1", "cape0", [0, 0.95, -0.22]], ["cape2", "cape1", [0, 0.62, -0.27]],
+      ],
+      weights: {
+        sway_hair: chain("Head", (y) => smooth(1.76, 1.66, y), ["hair0", "hair1"], [(y) => smooth(1.6, 1.5, y)]),
+        sway_cape: chain("Spine2", (y) => smooth(1.36, 1.2, y), ["cape0", "cape1", "cape2"],
+          [(y) => smooth(1.02, 0.88, y), (y) => smooth(0.7, 0.54, y)]),
+      },
+      springs: [
+        ["hair0", 0.025, 0.18, 0.01, 0.014], ["hair1", 0.04, 0.3, 0.022, 0.03],
+        ["cape0", 0.02, 0.14, 0.008, 0.008], ["cape1", 0.045, 0.3, 0.02, 0.018], ["cape2", 0.06, 0.4, 0.04, 0.03],
+      ],
+    },
+    // 검을 앞에 짚고 두 손을 손잡이에 모은다
+    stance: { armL: [-0.07, 1.08, -0.32], foreL: [-1.51, 1.13, 0.05], armR: [-0.13, -1.32, 0.49], foreR: [-0.85, 0.47, -0.47] },
+    hands: { RightHand: [-0.0353, 0.0166, -0.0096, 0.9992], LeftHand: [0.0397, 0.0354, 0.0776, -0.9956] },
+  },
 };

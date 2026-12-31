@@ -141,6 +141,10 @@ export function makeMaterials(renderer, look = {}) {
     roughness: 0.66, envAmount: 0.18, rimAmount: 0.3 });
   if (look.emblem === "lotus") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintLotus), alphaTest: 0.5,
     roughness: 0.55, metalness: 0.25, envAmount: 0.45, rimAmount: 0.3 });
+  if (look.emblem === "snow") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintSnowPeak), alphaTest: 0.5,
+    roughness: 0.5, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
+  if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
+  if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
   // 인물에 따라 더 쓰는 재질: 새치, 매화
   if (look.colors?.hairGrey) materials.hairGrey = std(look.colors.hairGrey, { map: strands, normalMap: strandN, roughness: 0.42, envAmount: 0.45, rimAmount: 1.1 });
   if (look.colors?.blossom) materials.blossom = std(look.colors.blossom, { roughness: 0.55, envAmount: 0.3 });
@@ -231,4 +235,30 @@ function paintLotus(ctx, W) {
   for (const a of [-1.2, -0.62, 0, 0.62, 1.2]) petal(a, 56, 20, gold);
   ctx.strokeStyle = gold; ctx.lineWidth = 7 * k;
   ctx.beginPath(); ctx.moveTo(c - 82 * k, c + 54 * k); ctx.quadraticCurveTo(c, c + 84 * k, c + 82 * k, c + 54 * k); ctx.stroke();
+}
+
+// 설산과 눈꽃 (망토 문장). 바탕은 투명
+function paintSnowPeak(ctx, W) {
+  const k = W / 256, silver = "#dbe8f2", pale = "#a9c4da";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = silver; ctx.lineWidth = 5 * k;
+  ctx.beginPath(); ctx.arc(128 * k, 128 * k, 112 * k, 0, 7); ctx.stroke();
+  const peak = (pts, fill) => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k)));
+    ctx.closePath(); ctx.fill();
+  };
+  peak([[34, 196], [86, 112], [138, 196]], pale);
+  peak([[118, 196], [170, 104], [222, 196]], pale);
+  peak([[64, 196], [128, 82], [192, 196]], silver);
+  peak([[128, 82], [106, 122], [118, 116], [128, 132], [140, 114], [150, 122]], "#ffffff");
+  ctx.strokeStyle = silver; ctx.lineWidth = 6 * k;
+  ctx.beginPath(); ctx.moveTo(48 * k, 210 * k); ctx.quadraticCurveTo(128 * k, 226 * k, 208 * k, 210 * k); ctx.stroke();
+  ctx.lineWidth = 4.5 * k;
+  for (let i = 0; i < 6; i++) { // 눈꽃
+    ctx.save(); ctx.translate(128 * k, 50 * k); ctx.rotate((i * Math.PI) / 3); ctx.scale(k, k); ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -27);
+    ctx.moveTo(0, -14); ctx.lineTo(-8, -21); ctx.moveTo(0, -14); ctx.lineTo(8, -21); ctx.stroke(); ctx.restore();
+  }
 }
