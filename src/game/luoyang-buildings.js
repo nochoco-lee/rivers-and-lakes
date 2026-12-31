@@ -1,0 +1,274 @@
+// luoyang-buildings.js — 낙양 건물 실루엣 다양화 파일럿 (2026-12-31, 순수·THREE 비의존)
+//
+// 낙양(luoyang)의 일반 hall 건물(문 있는 열린 상가 + 닫힌 민가)에만 결정적 해시(id/좌표·간판)로
+// 4종 외관 변주 + 3종 북방 색조를 덧입힌다. 건물 본체(벽·문·충돌·열림 판정·내부·지붕 컷어웨이)는
+// 전혀 건드리지 않고, 기존 처마·용마루 위/앞에 덧대는 장식만 Part 1장으로 굽는다(정점색 공유 재질).
+//  · gable-shop  : 단층 맞배지붕 상가 — 처마 위 맞배 박공 + 앞 처마 문틀 + 문 옆 등롱 2 + 현판
+//  · two-story   : 2층 주루 발코니형 — 옥상 위 2층 누각 + 난간 회랑 + 창호 + 맞배 지붕
+//  · double-eave : 겹처마 팔작지붕 관아/고택 — 아래 겹처마 띠 + 두툼한 용마루·치미 + 앞 주랑 기둥 4
+//  · lean-to     : 약방·대장간·찻집형 — 앞쪽 긴 줄무늬 차양 + 측면 격자창 + 세로 깃발
+//  · palette 0~2 : 따뜻한 황갈·청회·먹회 벽조 × 주홍 기둥 × 먹회 기와(정점색)
+// 결정론: 같은 레이아웃 → 같은 변주·같은 지오메트리. 문 앞 통행로(|lx|<1.9, 0~3.2m, y<2.4)에
+// 닿는 부재는 하나도 없다(테스트 tests/luoyang-pilot.test.ts 가 생성 정점으로 검사).
+import { Part } from "./geom.js";
+import { addGableRoof, addSkirtRoof } from "./luoyang-street.js";
+
+export const LUOYANG_BUILDING_VERSION = "luoyang-buildings-v1";
+export const BUILDING_VARIANTS = ["gable-shop", "two-story", "double-eave", "lean-to"];
+export const BUILDING_VARIANT_KO = {
+  "gable-shop": "단층 맞배지붕 상가",
+  "two-story": "2층 주루 발코니형",
+  "double-eave": "겹처마 팔작지붕 관아/고택",
+  "lean-to": "약방·대장간·찻집형",
+};
+export const BUILDING_PALETTES = [
+  { id: "ochre-vermilion", wall: 0xd9b47a, trim: 0x6a4526, pillar: 0xa83a2a, cloth: [0xb8322a, 0xd9a13d], beam: 0x5a3f28 },
+  { id: "slate-vermilion", wall: 0x9aa4aa, trim: 0x3f4650, pillar: 0x9a2f26, cloth: [0x35588a, 0xd9a13d], beam: 0x465060 },
+  { id: "charcoal-ochre", wall: 0x8a7a66, trim: 0x2e2620, pillar: 0xb03a2a, cloth: [0xd9a13d, 0x3f7a5a], beam: 0x4a3a2c },
+];
+
+function hashOf(text) {
+  let h = 2166136261 >>> 0;
+  for (const ch of String(text || "ly")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15;
+  return h >>> 0;
+}
+// 기와 색은 어두운 팔레트가 많아 골이 읽히도록 조금 밝힌다 (hub-templates.tileColor 와 같은 식)
+export function tileOf(hex) {
+  const lift = (shift) => {
+    const v = (hex >> shift) & 255;
+    return Math.round(v + (255 - v) * 0.14) << shift;
+  };
+  return lift(16) | lift(8) | lift(0);
+}
+function rotY(p, a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+}
+
+export function isVariantHall(el) {
+  if (!el || el.kind !== "hall") return false;
+  if (el.landmark) return false;                 // 응천문 천당(탑)은 그대로
+  if (el.zone === "gate" && !el.sign) return false; // 성문 망루 12.6×12.6×9는 그대로
+  return true;
+}
+
+export function luoyangBuildingPlan(layout) {
+  if (!layout || layout.id !== "luoyang") return null;
+  const halls = (layout.elements || []).filter(isVariantHall);
+  // 해시 순위로 4종을 고르게 배분한다 — 결정적이면서 변주별 개수가 정확히 균형.
+  const keyed = halls.map((el, i) => ({
+    el, i,
+    key: el.sign ? `s:${el.sign}` : `p:${el.x.toFixed(1)}:${el.z.toFixed(1)}`,
+  }));
+  keyed.forEach((k) => { k.hash = hashOf(k.key); });
+  const order = keyed.slice().sort((a, b) => (a.hash - b.hash) || (a.i - b.i));
+  order.forEach((k, rank) => { k.rank = rank; });
+  const buildings = keyed.map((k) => {
+    const el = k.el;
+    const variant = BUILDING_VARIANTS[k.rank % BUILDING_VARIANTS.length];
+    const palette = (k.hash >>> 5) % BUILDING_PALETTES.length;
+    return {
+      x: el.x, z: el.z, w: el.w || 8, d: el.d || 6, h: el.h || 3.4,
+      rot: el.rotationY || 0, baseY: el.baseY || 0,
+      open: !el.sign ? false : (el.open !== false),
+      sign: el.sign || null, zone: el.zone || null,
+      wallColor: el.wallColor ?? 0xe8dcc0, roofColor: el.roofColor ?? 0x4a4a55,
+      variant, palette, key: k.key, hash: k.hash,
+    };
+  });
+  const counts = {}, palettes = {};
+  for (const b of buildings) {
+    counts[b.variant] = (counts[b.variant] || 0) + 1;
+    palettes[BUILDING_PALETTES[b.palette].id] = (palettes[BUILDING_PALETTES[b.palette].id] || 0) + 1;
+  }
+  return { version: LUOYANG_BUILDING_VERSION, buildings, counts, palettes };
+}
+
+// ---------- 변주별 장식 지오메트리 (건물 로컬 좌표: 원점 = 건물 중심 지면, +z = 정문) ----------
+// lp: 불투명 Part(정점색) / lg: 야광 Part(창호지) / bulbs: 매다는 등롱 발광체 / colliders: 실체 충돌
+function decorate(g, lp, lg, bulbs) {
+  const { w, d, h, variant, palette, open, sign } = g;
+  const P = BUILDING_PALETTES[palette];
+  const tile = tileOf(g.roofColor);
+  const zf = d / 2;             // 정면 벽면
+  const eave = 0.7;             // 기존 곡선 지붕 처마 내밀기
+  const ridgeHalf = Math.max(0.3, w / 2 - d * 0.34); // hub-templates roofGeometry 와 같은 용마루 반폭
+  const addBulb = (lx, ly, lz, red = false, s = 1.0) => {
+    const p = rotY([lx, ly, lz], g.rot);
+    bulbs.push({ x: Math.round((g.x + p[0]) * 100) / 100, y: Math.round((g.baseY + p[1]) * 100) / 100,
+      z: Math.round((g.z + p[2]) * 100) / 100, red, s, cap: true });
+  };
+
+  if (variant === "gable-shop") {
+    // 1) 처마 위 맞배 박공 + 앞으로 내민 작은 맞배 지붕
+    const gw = Math.min(w * 0.52, 11);
+    const rise = Math.min(2.1, gw * 0.34);
+    const baseY = h + 0.3;
+    const zc = zf + eave + 0.55;   // 지붕 띠 중심 (앞으로 1.25m 내밈)
+    const depth = 2.5;
+    addGableRoof(lp, 0, baseY, zc, gw, depth, rise, tile, P.trim);
+    // 박공 삼각 벽 (앞·뒤 양면)
+    const zfFace = zc - depth / 2 - 0.02;
+    const tri = (z, col) => {
+      const a = [-gw / 2, baseY, z], b = [gw / 2, baseY, z], c = [0, baseY + rise, z];
+      lp.poly(col === 0 ? [a, b, c] : [b, a, c], P.wall);
+      lp.poly(col === 0 ? [b, a, c] : [a, b, c], P.wall); // 뒷면(양면)
+    };
+    tri(zfFace, 0); tri(zfFace, 1);
+    // 박공 아래 수평 들보 + 꼭지 금장
+    lp.box(gw + 0.5, 0.2, 0.16, P.trim, 0, baseY - 0.02, zc - depth / 2 + 0.02);
+    lp.blob([0, baseY + rise + 0.16, zc + depth / 2 - 0.12], 0.14, 0.24, 0.14, 0xd9b13d, 6, 3);
+    // 2) 문 옆 매다는 등롱 2개 + 나무 팔
+    for (const s of [-1, 1]) {
+      lp.box(0.08, 0.08, 1.0, P.beam, s * 2.25, h - 0.7, zf + 0.5);
+      lp.box(0.06, 0.34, 0.06, P.beam, s * 2.25, h - 0.9, zf + 0.96);
+      addBulb(s * 2.25, h - 1.22, zf + 0.96, false, 0.95);
+    }
+    // 3) 닫힌 건물엔 현판(금테) — 열린 건물은 이미 간판이 있다
+    if (!open || !sign) {
+      lp.box(2.5, 0.72, 0.09, 0x2a1e14, 0, h - 0.42, zf + 0.26);
+      lp.box(2.62, 0.07, 0.11, 0xd9b13d, 0, h - 0.06, zf + 0.27);
+      lp.box(2.62, 0.07, 0.11, 0xd9b13d, 0, h - 0.78, zf + 0.27);
+    }
+    // 4) 북방 색조의 벽 하단 목판 띠 (얇은 장식선)
+    lp.box(w + 0.06, 0.34, 0.06, P.trim, 0, 0.72, zf + 0.02);
+    lp.box(0.06, 0.34, d + 0.06, P.trim, -(w / 2 + 0.02), 0.72, 0);
+    lp.box(0.06, 0.34, d + 0.06, P.trim, w / 2 + 0.02, 0.72, 0);
+  } else if (variant === "two-story") {
+    // 2층 누각: 옥상 위로 솟는 상층 몸체 + 발코니 회랑 + 창호 + 맞배 지붕
+    const ufW = Math.min(w * 0.56, 16), ufD = Math.min(d * 0.44, 9), ufH = 2.4;
+    const zc = -d * 0.03;
+    const y0 = h + 0.95;
+    lp.box(ufW, ufH, ufD, P.wall, 0, y0 + ufH / 2, zc);
+    lp.box(ufW + 0.18, 0.24, ufD + 0.18, P.trim, 0, y0 + 0.12, zc);
+    lp.box(ufW + 0.18, 0.2, ufD + 0.18, P.trim, 0, y0 + ufH - 0.1, zc);
+    // 앞면 창호 3개 (격자 + 야광 창호지)
+    const ww = Math.min(1.15, ufW / 6.5), wh = 1.0, wy = y0 + 1.32, wz = zc + ufD / 2;
+    const xs = ufW >= 9 ? [-ufW * 0.3, 0, ufW * 0.3] : [-ufW * 0.24, ufW * 0.24];
+    for (const wx of xs) {
+      lg.box(ww, wh, 0.06, 0xffd9a0, wx, wy, wz + 0.035);
+      lp.box(ww + 0.14, 0.09, 0.1, P.trim, wx, wy + wh / 2 + 0.03, wz + 0.05);
+      lp.box(ww + 0.14, 0.09, 0.1, P.trim, wx, wy - wh / 2 - 0.03, wz + 0.05);
+      for (const ox of [-ww / 2 - 0.03, 0, ww / 2 + 0.03])
+        lp.box(0.06, wh + 0.08, 0.1, P.trim, wx + ox, wy, wz + 0.05);
+      lp.box(ww, 0.05, 0.1, P.trim, wx, wy, wz + 0.05);
+    }
+    // 발코니 바닥 + 까치발 + 난간
+    const slabY = y0 + 0.44, slabZ = zc + ufD / 2 + 0.5;
+    lp.box(ufW + 0.7, 0.16, 1.05, P.beam, 0, slabY, slabZ);
+    lp.box(ufW + 0.7, 0.1, 0.1, P.trim, 0, slabY - 0.13, slabZ + 0.46);
+    for (const cx of [-ufW * 0.42, -ufW * 0.14, ufW * 0.14, ufW * 0.42])
+      lp.box(0.12, 0.5, 0.12, P.trim, cx, slabY - 0.34, slabZ - 0.25, [0.55, 0, 0]);
+    const zRail = slabZ + 0.48, railTop = slabY + 0.95;
+    lp.box(ufW + 0.7, 0.09, 0.1, P.pillar, 0, railTop, zRail);
+    lp.box(ufW + 0.7, 0.06, 0.07, P.trim, 0, slabY + 0.52, zRail);
+    const nPost = Math.max(6, Math.round((ufW + 0.5) / 0.62));
+    for (let i = 0; i <= nPost; i++) {
+      const px = -(ufW + 0.6) / 2 + ((ufW + 0.6) * i) / nPost;
+      lp.box(0.06, 0.9, 0.06, P.trim, px, slabY + 0.48, zRail);
+    }
+    for (const s of [-1, 1]) { // 옆 난간
+      lp.box(0.09, 0.09, 1.05, P.pillar, s * (ufW + 0.66) / 2, railTop, slabZ);
+      lp.box(0.07, 0.86, 0.07, P.pillar, s * (ufW + 0.66) / 2, slabY + 0.5, slabZ + 0.46);
+    }
+    // 상층 맞배 지붕
+    addGableRoof(lp, 0, y0 + ufH + 0.02, zc, ufW + 1.3, ufD + 1.3, 1.05, tile, P.trim);
+    // 상층 처마 밑 등롱 2
+    for (const s of [-1, 1]) addBulb(s * (ufW / 2 + 0.15), y0 + ufH - 0.3, zc + ufD / 2 + 0.55, false, 0.95);
+  } else if (variant === "double-eave") {
+    // 1) 아래 겹처마 띠 (기존 처마 바로 아래에서 1.35m 더 내민 두 번째 처마선)
+    addSkirtRoof(lp, 0, h + 0.12, 0, w, d, 1.35, 0.42, tile);
+    // 2) 두툼한 용마루 + 치미
+    const ry = h + 1.25;
+    lp.box(ridgeHalf * 2 + 0.36, 0.3, 0.44, tile, 0, ry + 0.34, 0);
+    lp.box(ridgeHalf * 2 + 0.16, 0.1, 0.5, 0xe8e0c8, 0, ry + 0.52, 0);
+    for (const s of [-1, 1]) {
+      const horn = [[s * ridgeHalf, ry + 0.32, 0], [s * (ridgeHalf + 0.22), ry + 0.72, 0],
+        [s * (ridgeHalf + 0.12), ry + 1.12, 0], [s * (ridgeHalf - 0.18), ry + 1.34, 0]];
+      lp.tube(horn, [0.16, 0.14, 0.09, 0.03], P.trim, { seg: 6, side: [0, 0, 1] });
+      lp.blob([s * (ridgeHalf - 0.18), ry + 1.36, 0], 0.08, 0.11, 0.08, 0xd9b13d, 6, 3);
+      lp.box(0.5, 0.42, 0.56, tile, s * (ridgeHalf - 0.25), ry + 0.34, 0);
+    }
+    // 3) 앞 주랑(기둥 4 + 주춧돌 + 공포)
+    const pz = zf + 1.12;
+    const pxs = [-(w / 2 - 1.15), -w * 0.32, w * 0.32, w / 2 - 1.15];
+    for (const px of pxs) {
+      const ph = h - 0.34;
+      lp.rbox(0.5, 0.32, 0.5, 0.05, 0x9a958c, px, 0.16, pz);
+      lp.cyl(0.15, 0.17, ph, P.pillar, px, 0.32 + ph / 2, pz, 8);
+      lp.box(0.46, 0.2, 0.46, P.trim, px, h - 0.26, pz);
+      lp.box(0.62, 0.12, 0.62, P.trim, px, h - 0.1, pz);
+      // 기둥 머리와 벽을 잇는 들보
+      lp.box(0.14, 0.16, 1.15, P.beam, px, h - 0.24, zf + 0.55);
+    }
+    lp.box(w - 2.0, 0.2, 0.16, P.beam, 0, h - 0.32, pz);
+  } else { // lean-to
+    // 1) 앞쪽 긴 줄무늬 차양 (기둥 4개)
+    const awW = Math.min(w * 0.8, 20);
+    const z0 = zf + 0.22, z1 = zf + 2.7;
+    const yTop = Math.min(3.2, h - 1.0), yBot = yTop - 0.46;
+    const len = Math.hypot(z1 - z0, yTop - yBot);
+    const ang = Math.atan2(yTop - yBot, z1 - z0);
+    const stripes = 5, sw = awW / stripes;
+    for (let i = 0; i < stripes; i++) {
+      lp.box(sw - 0.03, 0.055, len, P.cloth[i % 2], -awW / 2 + sw * (i + 0.5), (yTop + yBot) / 2, (z0 + z1) / 2, [ang, 0, 0]);
+    }
+    // 앞 처마 천(발란스)
+    lp.box(awW, 0.24, 0.045, P.cloth[0], 0, yBot - 0.09, z1 + 0.02);
+    // 받침 기둥 4 (가는 대나무 기둥 — 충돌 없음)
+    for (const px of [-(awW / 2 - 0.3), -awW / 6, awW / 6, awW / 2 - 0.3]) {
+      lp.cyl(0.055, 0.07, yBot + 0.05, P.beam, px, (yBot + 0.05) / 2, z1 - 0.12, 6);
+      lp.box(0.2, 0.08, 0.2, P.beam, px, yBot - 0.02, z1 - 0.12);
+    }
+    // 2) 좌·우 측면 격자 창호 2개씩 (야광 창호지 + 어두운 살)
+    for (const s of [-1, 1]) {
+      for (const wz of [-d * 0.2, d * 0.2]) {
+        const wy = 2.05, wx = s * (w / 2 + 0.03);
+        lg.box(0.06, 1.05, 1.05, 0xffd9a0, wx, wy, wz);
+        lp.box(0.1, 0.1, 1.2, P.trim, wx + s * 0.01, wy + 0.56, wz);
+        lp.box(0.1, 0.1, 1.2, P.trim, wx + s * 0.01, wy - 0.56, wz);
+        for (const oz of [-0.56, 0, 0.56]) lp.box(0.1, 1.16, 0.07, P.trim, wx + s * 0.01, wy, wz + oz);
+        lp.box(0.1, 0.06, 1.06, P.trim, wx + s * 0.01, wy, wz);
+      }
+    }
+    // 3) 문 옆 세로 천 깃발
+    const bx = w / 2 - 1.4;
+    lp.box(0.7, 0.07, 0.07, P.beam, bx, h - 0.42, zf + 0.95);
+    lp.box(0.5, 1.65, 0.045, P.cloth[1], bx, h - 1.28, zf + 0.95);
+    lp.box(0.5, 0.08, 0.05, P.trim, bx, h - 0.48, zf + 0.95);
+  }
+  return lp;
+}
+
+export function luoyangBuildingPart(bplan) {
+  const part = new Part();
+  const glow = new Part();
+  const bulbs = [];
+  const colliders = [];
+  for (const g of bplan.buildings) {
+    const lp = new Part(), lg = new Part();
+    decorate(g, lp, lg, bulbs);
+    part.merge(lp, { t: [g.x, g.baseY, g.z], r: [0, g.rot, 0] });
+    if (lg.pos.length) glow.merge(lg, { t: [g.x, g.baseY, g.z], r: [0, g.rot, 0] });
+    // 실체 콜라이더: 2층 누각 상층 몸체(옥상에서 막힘) · 겹처마 주랑 기둥
+    if (g.variant === "two-story") {
+      const ufW = Math.min(g.w * 0.56, 16), ufD = Math.min(g.d * 0.44, 9);
+      const c = Math.cos(g.rot), s = Math.sin(g.rot);
+      const zc = -g.d * 0.03;
+      const wx = g.x + zc * s, wz = g.z + zc * c;
+      const swap = Math.abs(Math.round(Math.sin(g.rot))) === 1;
+      colliders.push({ type: "box", x: Math.round(wx * 100) / 100, z: Math.round(wz * 100) / 100,
+        w: Math.round((swap ? ufD : ufW) * 100) / 100, d: Math.round((swap ? ufW : ufD) * 100) / 100,
+        top: Math.round((g.baseY + g.h + 0.95 + 2.4 + 1.0) * 100) / 100 });
+    } else if (g.variant === "double-eave") {
+      const pz = g.d / 2 + 1.12;
+      for (const lx of [-(g.w / 2 - 1.15), -g.w * 0.32, g.w * 0.32, g.w / 2 - 1.15]) {
+        const p = rotY([lx, 0, pz], g.rot);
+        colliders.push({ type: "circle", x: Math.round((g.x + p[0]) * 100) / 100, z: Math.round((g.z + p[2]) * 100) / 100,
+          r: 0.24, top: Math.round((g.baseY + g.h - 0.2) * 100) / 100 });
+      }
+    }
+  }
+  return { part, glow, bulbs, colliders };
+}

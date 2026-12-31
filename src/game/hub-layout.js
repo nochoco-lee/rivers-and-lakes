@@ -23,6 +23,7 @@ import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } 
 import { batchStaticGroups } from "./static-batch.js";
 import { windMat } from "./wind.js";
 import { cityDressPlan, isCityDressLayout } from "./city-dress.js";
+import { buildLuoyangPilot } from "./luoyang-pilot.js";
 import { roadDetailPoints } from "./ground-detail.js";
 import { buildArenaStage } from "./arena-kit.js";
 import { arenaZonesFromLayout } from "./duel-rules.js";
@@ -653,6 +654,8 @@ export function buildHubFromLayout(loc, layout) {
   for (const el of layout.elements) buildLayoutElement(el, loc, layout);
   for (const prop of layout.props || []) buildLayoutProp(prop);
   if (isCityDressLayout(layout)) buildCityDressing(layout, loc); // 도시 대로·빈 터 생활 장식 (2026-12-29 Phase 2)
+  // 낙양 파일럿(2026-12-31): 대로 생활화(InstancedMesh 묶음) + 건물 실루엣 변주 — 낙양 1곳에만 옵트인!
+  if (loc && loc.id === "luoyang") buildLuoyangPilot(layout, loc);
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
   // 인물 프로필 레이어: 전 29거점(소림 포함)이 거점별 JSON(data/npc-profiles/{hubId}.json)을 미리 받아 둔
   // 캐시(npcProfilesFor)에서 읽는다 — 소림 프로필 디렉터리 통합(2026-12-31).
