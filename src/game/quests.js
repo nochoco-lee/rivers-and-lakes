@@ -19,7 +19,7 @@ import { playSfx } from "./audio.js?v=202612311000";
 import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js?v=202612311000";
 import { orgQuestHubId, refundOrgQuestRewardFor, reserveOrgQuestRewardFor, settleOrgQuestRewardFor } from "./org-vault.js?v=202612311000";
 import { tagOccluder } from "./occluder.js?v=202612311000";
-import { accessibleFlatSpotNear } from "./physics.js?v=202612311000";
+import { accessibleFlatSpotNear, groundHeight } from "./physics.js?v=202612311000";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -665,7 +665,8 @@ export function cityQuestHudLine() {
 // 야외 대상은 인스턴스에 고정된 월드 지점 근처에 스폰한다. 청크가 바뀌면
 // spawnQuestEntities가 다시 불려 현재 씬 기준으로 재배치한다.
 function spawnCollectible(tag, name, x, z, y = 0) {
-  const g = new THREE.Group(); g.position.set(x, y, z);
+  const py = S.wilderness && y === 0 ? groundHeight(x, z, 99) : y;
+  const g = new THREE.Group(); g.position.set(x, py, z);
   M.chunkGroup.add(g);
   const saved = M.chunkGroup; M.chunkGroup = g;
   box(0.7, 0.5, 0.7, 0x8a6a44, 0, 0.25, 0);
@@ -674,7 +675,7 @@ function spawnCollectible(tag, name, x, z, y = 0) {
   const lb = label(name, "#b8ffb8");
   lb.position.set(0, 1.35, 0); lb.scale.set(1.7, 0.42, 1); g.add(lb);
   tagOccluder(g, "never");
-  S.collectibles.push({ tag, label: name, x, y, z, group: g, taken: false, quest: true });
+  S.collectibles.push({ tag, label: name, x, y: py, z, group: g, taken: false, quest: true });
 }
 function spawnFoe(id, name, x, z, line, y = 0) {
   if (S.npcs.some((n) => n.id === id)) return;
@@ -684,7 +685,8 @@ function spawnFoe(id, name, x, z, line, y = 0) {
   foe.questFoe = true;
 }
 function spawnReachMarker(st, x, z, y = 0) {
-  const g = new THREE.Group(); g.position.set(x, y, z);
+  const py = S.wilderness && y === 0 ? groundHeight(x, z, 99) : y;
+  const g = new THREE.Group(); g.position.set(x, py, z);
   M.chunkGroup.add(g);
   const ring = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24),
     new THREE.MeshBasicMaterial({ color: 0xffd75e, transparent: true, opacity: 0.3 }));

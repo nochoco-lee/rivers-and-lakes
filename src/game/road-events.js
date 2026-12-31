@@ -22,6 +22,7 @@ import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialSt
 import { insideRoadsideInn } from "./roadside-inn.js?v=202612311000";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311000";
 import { recoverGraceActive } from "./down-recovery.js?v=202612311000";
+import { groundHeight } from "./physics.js?v=202612311000";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -335,7 +336,7 @@ function buildFortuneSite(ev) {
   }
   M.chunkGroup = saved;
   const c = localOf(ev);
-  g.position.set(c.x, 0, c.z);
+  g.position.set(c.x, groundHeight(c.x, c.z, 99), c.z);
   M.chunkGroup.add(g);
   return g;
 }
@@ -363,7 +364,8 @@ function buildHideout(ev) {
   tagOccluderMesh(sack, "never");
   M.chunkGroup = saved;
   const w = S.wilderness;
-  g.position.set(ev.hideoutX - w.worldX0, 0, ev.hideoutZ - w.worldZ0);
+  const hx = ev.hideoutX - w.worldX0, hz = ev.hideoutZ - w.worldZ0;
+  g.position.set(hx, groundHeight(hx, hz, 99), hz);
   M.chunkGroup.add(g);
   return g;
 }
@@ -384,7 +386,7 @@ function spawnMeshes(ev) {
     if (m.hp != null) { npc.hp = m.hp; }
     if (m.role === "bandit") { npc.maxHp = 60; npc.hp = m.hp ?? 60; npc.aggressor = true; }
     if (m.job === "master") { npc.maxHp = 220; npc.hp = m.hp ?? 220; }
-    if (ev.kind === "injured") { npc.mesh.group.rotation.z = Math.PI / 2; npc.mesh.group.position.y = 0.3; }
+    if (ev.kind === "injured") { npc.mesh.group.rotation.z = Math.PI / 2; npc.mesh.group.position.y = npc.pos.y + 0.3; }
     ev._npcs.push(npc);
   });
   if (["caravan","merchant","carriage"].includes(ev.kind)) ev._group = buildCart(ev);
@@ -847,14 +849,14 @@ function syncMeshes(ev) {
     if (npc.downed || npc.dead) { m.down = true; continue; }
     if (npc.hostileT > 0) continue; // 전투 중에는 전투 AI가 움직인다
     const at = memberLocal(ev, m);
-    npc.pos.x = at.x; npc.pos.z = at.z; npc.pos.y = 0;
+    npc.pos.x = at.x; npc.pos.z = at.z; npc.pos.y = groundHeight(at.x, at.z, 99);
     npc.home.copy(npc.pos);
     npc.mesh.group.position.copy(npc.pos);
     npc.mesh.group.rotation.y = ev.heading;
   }
   if (ev._group && ["caravan","merchant","carriage"].includes(ev.kind)) {
     const c = localOf(ev);
-    ev._group.position.set(c.x, 0, c.z);
+    ev._group.position.set(c.x, groundHeight(c.x, c.z, 99), c.z);
     ev._group.rotation.y = ev.heading;
   }
 }

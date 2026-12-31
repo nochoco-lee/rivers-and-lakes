@@ -225,10 +225,10 @@ export function step(dt) {
       } else if (out.slid && drop > 3 && !p.downed) {
         toast("⛰ 비탈을 미끄러져 무사히 내려왔다", 1800);
       }
-    } else if (p.pos.y < 0) { p.pos.y = 0; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망
+    } else if (!S.wilderness && p.pos.y < 0) { p.pos.y = 0; p.vy = 0; p.airPeakY = null; } // 땅속 방지 안전망
   } else { p.pos.y = ground; p.airPeakY = null; }
   resolveColliders(p.pos, 0.42, p.pos.y, { skipWater: dashing || onWaterWalk || !!waterAt(p.pos.x, p.pos.z) }); // 낙하 후에도 벽 안에 남지 않게
-  if (p.pos.y < 0) p.pos.y = 0;
+  if (!S.wilderness && p.pos.y < 0) p.pos.y = 0;
   // ── 답수무흔(踏水無痕) 수면 밟기 · 기력 소모 · 못 밟는 자는 가라앉아 기슭으로 ──
   let waterWalking = false;
   if (fishHub) {
@@ -340,7 +340,7 @@ export function step(dt) {
     if (n.downed) { // 행동불능 후 정신 차리고 회복 (죽은 게 아니다)
       n.downT -= npcDt;
       if (n.downT <= 0) {
-        n.downed = false; n.hp = n.maxHp; n.mesh.group.rotation.z = 0; n.mesh.group.position.y = 0;
+        n.downed = false; n.hp = n.maxHp; n.mesh.group.rotation.z = 0; n.mesh.group.position.y = n.pos.y;
         if (n === M.hero) S.hero.state = "patrol";
         toast(`${n.name}이(가) 정신을 차렸다`);
       }

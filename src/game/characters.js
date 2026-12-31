@@ -7,7 +7,7 @@ import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js?v=202612311000";
 import { windMat } from "./wind.js?v=202612311000";
 import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612311000";
 import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612311000";
-import { addCollider } from "./physics.js?v=202612311000";
+import { addCollider, groundHeight } from "./physics.js?v=202612311000";
 import { Part } from "./geom.js?v=202612311000";
 import { createAbbotAvatar } from "./rig.js?v=202612311000";
 import { createNpcV2Avatar } from "./npc-v2.js?v=202612311000";
@@ -300,6 +300,7 @@ export const horseMesh = (() => {
 })();
 
 export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0, opts = {}) {
+  if (S.wilderness && y === 0) y = groundHeight(x, z, 99);
   // ?legacyabbot=1 (테스트 전용): 방장 스님도 예전 일반 승려 모델로 그려 전/후 비교 캡처를 찍는다
   const legacyAbbot = typeof location !== "undefined" && /[?&]legacyabbot=1(&|$)/.test(location.search);
   let m;

@@ -3,6 +3,7 @@
 // (노드 테스트 tests/navigation-clearance.test.ts 가 직접 검증), 여기서는 배열·공간
 // 인덱스를 붙여 내보낸다. 규칙 수치는 src/core/ 미러를 유지한다.
 import { S } from "./state.js?v=202612311000";
+import { wildTerrainSample } from "./wild-terrain.js?v=202612311000";
 import {
   STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX,
   PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE, ROUGH_SPEED_FACTOR, SLIDE_SPEED,
@@ -127,21 +128,34 @@ export function addRotatedWaterZone(cx, cz, halfW, halfL, heading, surfaceY = 0.
     rot: { cx, cz, halfW, halfL, sin: Math.sin(heading), cos: Math.cos(heading) } });
   bumpTerrain();
 }
+export function addCircleWaterZone(cx, cz, r, surfaceY = 0.05) {
+  waterZones.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, surfaceY,
+    circle: { cx, cz, r } });
+  bumpTerrain();
+}
+function wildBaseAt(x, z) {
+  const w = S.wilderness;
+  if (!w || !Number.isFinite(w.worldX0) || !Number.isFinite(w.worldZ0)) return null;
+  return wildTerrainSample(x + w.worldX0, z + w.worldZ0);
+}
 export function waterAt(x, z) { return waterAtFrom(waterZones, x, z); }
 export function rampHeightAt(r, x, z) { return coreRampHeightAt(r, x, z); }
 export function rampGradient(r) { return coreRampGradient(r); }
 export function groundHeight(x, z, feetY) {
   // 순수 물리: 경지 잠금으로 발판을 건너뛰는 일이 없다 — 24개 하늘 기둥 전부가 진짜 지면/발판이다.
-  return groundHeightFrom(nearPlatforms(x, z), ramps, x, z, feetY);
+  const base = wildBaseAt(x, z);
+  return groundHeightFrom(nearPlatforms(x, z), ramps, x, z, feetY, base ? base.height : 0);
 }
 // 지형 표면 높이: 지붕 같은 좁은 플랫폼은 제외하고 테라스·비탈·산길만 본다.
 // 경사 판정(오를 수 있는가)은 이 표면 기준으로 한다.
 export function surfaceHeightAt(x, z) {
-  return surfaceHeightAtFrom(nearPlatforms(x, z), nearColliders(x, z), ramps, x, z);
+  const base = wildBaseAt(x, z);
+  return surfaceHeightAtFrom(nearPlatforms(x, z), nearColliders(x, z), ramps, x, z, base ? base.height : 0);
 }
 // 현재 지점 지형: 높이·경사도·기울기·노면 종류. 산길이 거친 비탈과 겹치면 산길 우선.
 export function terrainAt(x, z, feetY = 99) {
-  return terrainAtFrom(nearPlatforms(x, z), nearColliders(x, z), ramps, roughZones, x, z, feetY);
+  const base = wildBaseAt(x, z);
+  return terrainAtFrom(nearPlatforms(x, z), nearColliders(x, z), ramps, roughZones, x, z, feetY, base);
 }
 // 이동 조정: 급경사(grade>0.70) 오르막 성분을 제거해 등고선으로 미끄러뜨린다.
 // 경공 대시/공중(lightness)이면 급경사도 오른다. 절벽(표면 높이 급점프)도 같은 규칙.
@@ -222,7 +236,8 @@ export function resolveColliders(pos, radius, feetY, opts = {}) {
 // 스폰/회복용 지면 높이: 지붕·성벽 윗면 같은 좁은 플랫폼은 지면으로 치지 않는다.
 // 테라스·산채처럼 넓은 플랫폼(area>=300)과 경사로, 낮은 발판만 지면이다.
 export function spawnSurfaceHeight(x, z) {
-  return spawnSurfaceHeightFrom(nearPlatforms(x, z), nearColliders(x, z), ramps, x, z);
+  const base = wildBaseAt(x, z);
+  return spawnSurfaceHeightFrom(nearPlatforms(x, z), nearColliders(x, z), ramps, x, z, base ? base.height : 0);
 }
 // (x,z) 근처에서 건물 충돌체 안이 아닌 안전한 지면 지점을 찾는다.
 // 도착 스폰이 건물 안/지붕 위/땅속이 되지 않게 하고, 회복 위치도 여기를 쓴다.

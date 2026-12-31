@@ -535,7 +535,7 @@ export function recoverPlayer() {
   // 땅속에서 시작하는 문제가 있었다. 누군가 길목까지 옮겨준 것으로 하고
   // 안전한 지면(거점 역참·길목, 야외면 그 자리 지면)에서 일어난다.
   if (S.wilderness) {
-    p.pos.y = 0;
+    p.pos.y = groundHeight(p.pos.x, p.pos.z, 99);
     resolveColliders(p.pos, 0.42, p.pos.y);
     toast(`길가에서 기어 일어났다. 적들은 흩어졌으니 ${RECOVER_GRACE_SEC}초 안에 물러나자. ` +
       `내상 30초, 금화 ${lost}냥 손실, 패배 소문으로 평판 -5`, 4600);
