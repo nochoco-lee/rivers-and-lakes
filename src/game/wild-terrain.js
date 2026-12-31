@@ -3,12 +3,12 @@ import { GEOGRAPHY, WORLD_ROUTES, bridgePoints, distToSeg, hubLayoutOf, hubWorld
 export const WILD_LAKE_WATER_Y = 0.08;
 const LAKE_CELL = 300;
 const CHUNK = 36;
-const HILL_AMP = 0.82;
+const HILL_AMP = 4.0, HILL_FLOOR = 0.55;
 const ROAD_FLAT = 4.6, ROAD_BLEND = 25;
 const RIVER_FLAT = 6, RIVER_BLEND = 27;
 const HUB_FLAT = 4, HUB_BLEND = 30;
-const SITE_FLAT = 1.5, SITE_BLEND = 19;
-const LAKE_SHORE = 1.35;
+const SITE_FLAT = 1.5, SITE_BLEND = 24;
+const LAKE_SHORE = 2.6;
 
 const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
 const smooth = (t) => { const u = clamp01(t); return u * u * (3 - 2 * u); };
@@ -164,12 +164,12 @@ function flatFactor(wx, wz) {
 }
 
 function rolling(wx, wz) {
-  const n = 0.5
-    + 0.25 * Math.sin(wx * 0.021 + wz * 0.013 + 0.7)
-    + 0.16 * Math.sin(wx * -0.014 + wz * 0.027 + 2.1)
-    + 0.10 * Math.sin((wx + wz) * 0.041 + 4.3)
-    + 0.06 * Math.sin((wx - wz) * 0.063 + 1.2);
-  return HILL_AMP * Math.max(0, n);
+  const n = 0.55
+    + 0.26 * Math.sin(wx * 0.062 + wz * 0.038 + 0.7)
+    + 0.16 * Math.sin(wx * -0.048 + wz * 0.088 + 2.1)
+    + 0.10 * Math.sin((wx + wz) * 0.115 + 4.3)
+    + 0.06 * Math.sin((wx - wz) * 0.165 + 1.2);
+  return HILL_FLOOR + HILL_AMP * Math.max(0, n);
 }
 
 const _lakeCache = new Map();

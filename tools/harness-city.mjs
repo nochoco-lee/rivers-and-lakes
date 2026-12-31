@@ -186,6 +186,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
 const mainSrc = readFileSync(new URL("src/game/main.js", root), "utf8");
 const version = (mainSrc.match(/\?v=([0-9]+)/) || [])[1] || "";
 const q = version ? `?v=${version}` : "";
+const cq = "?v=202612311440";
 await import(`../src/game/main.js${q}`);
 await tick(); await tick(); // 에셋/레이아웃 fetch 반영 대기
 
@@ -205,6 +206,7 @@ const { WORLD_LOCATIONS, hubArrivalRadius, hubLayoutOf, hubPreviewRadius, questT
 const { buildHubPreview, enterWilderness, surroundInfo, updateWildChunks, hashRand, CHUNK } =
   await import(`../src/game/wilderness.js${q}`);
 const { locationById, questHubMarks } = await import(`../src/game/map.js${q}`);
+const data = await import(`../src/game/data.js${q}`);
 const { inAlley, zoneKindAt, zoneRule } = await import(`../src/game/rules.js${q}`);
 const sceneMod = await import(`../src/game/scene.js${q}`);
 const postMod = await import(`../src/game/post.js${q}`);
@@ -254,7 +256,7 @@ const riverMod = await import(`../src/game/river.js${q}`);
 const coreRiver = await import("../src/core/river.ts");
 const { restoreWilderness } = await import(`../src/game/wilderness.js${q}`);
 const { bridgePoints, portAtHub, riverAtWorld, hubWorldPos, WORLD_SCALE } = await import(`../src/game/data.js${q}`);
-const wildTerrainMod = await import(`../src/game/wild-terrain.js${q}`);
+const wildTerrainMod = await import(`../src/game/wild-terrain.js${cq}`);
 const { waterAt } = await import(`../src/game/physics.js${q}`);
 const coreCrime = await import("../src/core/crime.ts");
 const horseMod = await import(`../src/game/horse.js${q}`);
@@ -926,13 +928,13 @@ check("야외 지형 연출: 완만한 언덕·호수 수면·물 판정·지면
       const x = w.worldX + Math.cos(a * Math.PI / 8) * r;
       const z = w.worldZ + Math.sin(a * Math.PI / 8) * r;
       const s = wildTerrainMod.wildTerrainSample(x, z);
-      if (s.height > 0.28 && !wildTerrainMod.lakeAtWorld(x, z)) hill = { x, z, h: s.height };
+      if (s.height > 2 && s.grade < 0.6 && !wildTerrainMod.lakeAtWorld(x, z)) hill = { x, z, h: s.height };
     }
   assert.ok(hill, "언덕 지점");
   w.worldX = hill.x; w.worldZ = hill.z;
   S.player.pos.set(hill.x - w.worldX0, 0, hill.z - w.worldZ0);
   updateWildChunks();
-  assert.ok(Math.abs(physicsMod.groundHeight(S.player.pos.x, S.player.pos.z, 0) - hill.h) < 0.05,
+  assert.ok(Math.abs(physicsMod.groundHeight(S.player.pos.x, S.player.pos.z, 0) - hill.h) < 0.08,
     `언덕 충돌 높이 ${physicsMod.groundHeight(S.player.pos.x, S.player.pos.z, 0)} vs ${hill.h}`);
   let maxGround = -Infinity, minGround = Infinity, wildGrounds = 0;
   for (const c of M.chunkGroup.children) c.traverse((m) => {
@@ -945,8 +947,8 @@ check("야외 지형 연출: 완만한 언덕·호수 수면·물 판정·지면
     }
   });
   assert.ok(wildGrounds >= 9, `야외 지면 메시 ${wildGrounds}`);
-  assert.ok(maxGround > 0.2, `지면 메시 언덕 ${maxGround.toFixed(2)}`);
-  assert.ok(minGround >= -0.01, `언덕 지면 음수 없음 ${minGround.toFixed(2)}`);
+  assert.ok(maxGround > 2, `지면 메시 언덕 ${maxGround.toFixed(2)}`);
+  assert.ok(minGround > -1.4, `호수 분지 바닥 ${minGround.toFixed(2)}`);
   const lakes = wildTerrainMod.lakesInRect(w.worldX - 500, w.worldX + 500,
     w.worldZ - 500, w.worldZ + 500);
   assert.ok(lakes.length > 0, "주변 호수");
@@ -970,6 +972,94 @@ check("야외 지형 연출: 완만한 언덕·호수 수면·물 판정·지면
   assert.equal(lakeShared, lakeMeshes, "호수 공용 물 재질");
   const outside = waterAt(S.player.pos.x + lake.r * 1.3, S.player.pos.z);
   assert.equal(outside, null, "호수 밖은 마른 땅");
+  loadLocation("hangzhou", "travel");
+});
+
+check("야외 지형 도보: 소림 길→길 밖·평지/산지 거점에서 언덕이 보이고 걸린다", () => {
+  const resetTravel = (hubId, lx, lz, dx, dz) => {
+    loadLocation(hubId, "travel");
+    S.player.pos.set(lx, 0, lz);
+    enterWilderness(dx, dz);
+    S.wilderness.originId = null;
+    S.roadEvents = []; S.npcs = []; S.revenge = null; S.duel = null;
+    S.boatVoyage = null; S.ride = null; S.horse.mounted = false;
+    S.wilderness.eventAtMeters = 1e9; S.menuOpen = false;
+    S.hunting = wildlifeMod.emptyHunting(); wildlifeMod.clearAnimals();
+    S.player.hp = 100; S.player.downed = false; S.player.injuryT = 0;
+    S.player.drunkUntil = 0; S.player.armed = true; S.player.attackCd = 0;
+  };
+  const teleport = (wx, wz) => {
+    const w = S.wilderness;
+    w.worldX = wx; w.worldZ = wz; w.travelMeters = 0;
+    S.player.pos.set(wx - w.worldX0, 0, wz - w.worldZ0);
+    updateWildChunks();
+  };
+  const walk = (dx, dz, meters) => {
+    inputMod.setCamYaw(Math.atan2(-dx, -dz));
+    keys.KeyW = true;
+    const w = S.wilderness, sx = w.worldX, sz = w.worldZ;
+    let prevX = sx, prevZ = sz, traveled = 0;
+    let maxH = -Infinity, minH = Infinity, maxGrade = 0;
+    for (let i = 0; i < 1200; i++) {
+      wildlifeMod.clearAnimals(); S.player.hp = 100;
+      step(1 / 30);
+      const stepLen = Math.hypot(w.worldX - prevX, w.worldZ - prevZ);
+      traveled += stepLen; prevX = w.worldX; prevZ = w.worldZ;
+      const h = physicsMod.groundHeight(S.player.pos.x, S.player.pos.z, 99);
+      const t = physicsMod.terrainAt(S.player.pos.x, S.player.pos.z, S.player.pos.y);
+      maxH = Math.max(maxH, h); minH = Math.min(minH, h);
+      maxGrade = Math.max(maxGrade, t.grade);
+      assert.ok(Math.abs(S.player.pos.y - h) < 0.45,
+        `발끝/지면 불일치 ${S.player.pos.y.toFixed(2)} vs ${h.toFixed(2)}`);
+      assert.ok(!S.player.downed, "이동 중 쓰러짐");
+      if (traveled >= meters) break;
+    }
+    keys.KeyW = false;
+    assert.ok(traveled >= meters * 0.8, `도보 전진 부족 ${traveled.toFixed(1)}/${meters}m`);
+    assert.ok(maxGrade < 0.7, `걸어 오를 수 없는 경사 ${maxGrade.toFixed(3)}`);
+    return { maxH, minH, maxGrade, traveled };
+  };
+  const bestDir = (hubId) => {
+    const hub = hubWorldPos(hubId), b = hubLayoutOf(hubId).bounds;
+    let best = null;
+    for (let a = 0; a < 16; a++) {
+      const dx = Math.cos(a * Math.PI / 8), dz = Math.sin(a * Math.PI / 8);
+      const tx = dx > 0 ? b.maxX / dx : dx < 0 ? b.minX / dx : Infinity;
+      const tz = dz > 0 ? b.maxZ / dz : dz < 0 ? b.minZ / dz : Infinity;
+      const t = Math.min(tx, tz);
+      const sx = hub.x + dx * (t + 4), sz = hub.z + dz * (t + 4);
+      let maxH = -Infinity, maxG = 0;
+      for (let d = 10; d <= 120; d += 10) {
+        const s = wildTerrainMod.wildTerrainSample(sx + dx * d, sz + dz * d);
+        maxH = Math.max(maxH, s.height); maxG = Math.max(maxG, s.grade);
+      }
+      if (maxG < 0.55 && (!best || maxH > best.maxH)) best = { dx, dz, t, maxH, maxG };
+    }
+    return best;
+  };
+  const shaolin = hubWorldPos("shaolin");
+  resetTravel("shaolin", 0, 235.0, 0, 1);
+  const south = walk(0, 1, 120);
+  assert.ok(south.maxH >= 2, `소림 남문 언덕 ${south.maxH.toFixed(2)}m`);
+  assert.ok(south.maxH - south.minH >= 2, `소림 남문 높이 변화 ${(south.maxH - south.minH).toFixed(2)}m`);
+  const route = data.WORLD_ROUTES.find((r) => r.from === "shaolin" && r.to === "nokrim");
+  const a = hubWorldPos(route.from), b = hubWorldPos(route.to);
+  const rlen = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / rlen, uz = (b.z - a.z) / rlen;
+  teleport(shaolin.x + 19, shaolin.z - 240.4);
+  const road = walk(ux, uz, 70);
+  assert.ok(road.maxH < 0.3, `소림 관도 평탄 유지 ${road.maxH.toFixed(2)}m`);
+  const offRoad = walk(-0.92, -0.38, 100);
+  assert.ok(offRoad.maxH >= 2, `소림 길 밖 언덕 ${offRoad.maxH.toFixed(2)}m`);
+  for (const hubId of ["inn_village", "huashan"]) {
+    const dir = bestDir(hubId);
+    assert.ok(dir && dir.maxH >= 2, `${hubId} 출구 언덕 존재`);
+    resetTravel(hubId, dir.dx * (dir.t - 0.2), dir.dz * (dir.t - 0.2), dir.dx, dir.dz);
+    const r = walk(dir.dx, dir.dz, 130);
+    assert.ok(r.maxH >= 2, `${hubId} 도보 언덕 ${r.maxH.toFixed(2)}m`);
+    console.log(`    ${hubId} walk maxH=${r.maxH.toFixed(2)}m grade=${r.maxGrade.toFixed(3)}`);
+  }
+  console.log(`    shaolin south=${south.maxH.toFixed(2)}m road=${road.maxH.toFixed(2)}m offRoad=${offRoad.maxH.toFixed(2)}m`);
+  inputMod.setCamYaw(0);
   loadLocation("hangzhou", "travel");
 });
 
