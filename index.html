@@ -283,6 +283,24 @@
   @media (min-width:1101px) {
     #compass { right:12px; top:calc(48px + env(safe-area-inset-top)); width:56px; height:56px; }
   }
+
+  /* 위치 표시(디버그 오버레이): 기본 꺼짐, ☰ 표시 설정에서 켠다. 나침반 아래 오른쪽에
+     서서 HUD·퀘스트 칩(왼쪽)·조이스틱·행동 버튼(아래)과 겹치지 않는다. */
+  #locOverlay { position:fixed; right:8px; top:calc(144px + env(safe-area-inset-top)); z-index:15;
+    display:none; width:min(232px,58vw); background:rgba(20,16,10,.82); color:#f5ead2;
+    border:1px solid rgba(245,234,210,.42); border-radius:10px; padding:7px 9px;
+    font-size:11px; line-height:1.55; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  #locOverlay.on { display:block; }
+  #locOverlayText { white-space:pre-line; word-break:break-all; user-select:text; -webkit-user-select:text; }
+  #locOverlayRow { display:flex; gap:6px; align-items:center; margin-top:5px; }
+  #btnLocCopy { background:rgba(180,60,40,.85); color:#fff; border:1px solid rgba(255,233,184,.6);
+    border-radius:7px; padding:4px 10px; font-size:11.5px; font-weight:700; cursor:pointer;
+    font-family:inherit; min-height:28px; }
+  #locCopyState { color:#a8d8a8; font-size:11px; }
+  #locCopyFallback { display:none; width:100%; margin-top:5px; font-size:11px; line-height:1.4;
+    background:rgba(245,234,210,.12); color:#f5ead2; border:1px solid rgba(245,234,210,.4);
+    border-radius:7px; padding:5px 7px; user-select:text; -webkit-user-select:text; }
+  #locCopyFallback.on { display:block; }
   #edgeMarkers { position:fixed; inset:0; z-index:20; pointer-events:none; overflow:hidden; }
   .edgeMarker { position:absolute; transform:translate(-50%,-50%); background:rgba(20,16,10,.88);
     border:2px solid rgba(255,233,184,.85); border-radius:999px; padding:5px 11px;
@@ -511,8 +529,9 @@
     <input type="range" id="audioVolume" min="0" max="100" value="80" style="flex:1">
     <span style="color:#d8c9a8">🔊/N 음소거</span>
   </div>
-  <div id="displayPanel" style="display:flex;gap:6px;align-items:center;margin-top:7px">표시
+  <div id="displayPanel" style="display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap">표시
     <button class="speedBtn" id="btnHubGuide" aria-pressed="false" title="거점 밖 인근 거점 방향·거리 안내 (기본 꺼짐 — 길은 사람에게 물어 가십시오)">🧭 인근 거점 안내 꺼짐</button>
+    <button class="speedBtn" id="btnLocOverlay" aria-pressed="false" title="현재 좌표·가장 가까운 거점·높이·경사를 화면 구석에 표시 (기본 꺼짐 — 이상한 현상 신고용)">📍 위치 표시 꺼짐</button>
   </div>
   <div id="speedPanel">배속
     <button class="speedBtn" data-scale="1">1x</button>
@@ -537,6 +556,15 @@
     하루는 실제 4시간(6배속). 지도는 위치 확인용, 이동은 직접 걸어서.<br>
     거점 경계를 나가면 야외 길이 이어진다. 역참에서 말을 빌리거나 사서 이름 붙여 키울 수 있다 (내리면 E로 말 명령).
   </div>
+</div>
+
+<div id="locOverlay" aria-label="위치 표시">
+  <div id="locOverlayText"></div>
+  <div id="locOverlayRow">
+    <button type="button" id="btnLocCopy">위치 복사</button>
+    <span id="locCopyState" aria-live="polite"></span>
+  </div>
+  <textarea id="locCopyFallback" readonly rows="3" aria-label="복사용 위치 텍스트"></textarea>
 </div>
 <div id="questTracker"><div id="questLine"><span id="questText"></span><span id="questChevron" aria-hidden="true">▾</span></div><div id="questPanel"></div></div>
 
