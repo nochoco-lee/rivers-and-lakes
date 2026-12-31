@@ -1,44 +1,44 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612311700";
-import { M, S } from "./state.js?v=202612311700";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612311700";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612311700";
-import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612311700";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612311700";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612311700";
-import { $ } from "./dom.js?v=202612311700";
-import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612311700";
-import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612311700";
-import { computeOrbitCamera } from "./camera-orbit.js?v=202612311700";
-import { step } from "./sim.js?v=202612311700";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612311700";
-import { restoreWilderness } from "./wilderness.js?v=202612311700";
-import { restoreBoatVoyage } from "./river.js?v=202612311700";
-import { locationById } from "./map.js?v=202612311700";
-import { refreshMartialStats } from "./martial.js?v=202612311700";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612311700";
-import { groundHeight, waterAt } from "./physics.js?v=202612311700";
-import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612311700";
-import { storyObjectiveHubId } from "./story.js?v=202612311700";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612311700";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612311700";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612311700";
-import { ensureHorse } from "./horse.js?v=202612311700";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612311700";
-import { updateWeatherFx } from "./weather-fx.js?v=202612311700";
-import { updateWater } from "./water.js?v=202612311700";
-import { updateWind } from "./wind.js?v=202612311700";
-import { checkAndRestoreProceduralTextures, debugEvictProceduralCanvases, isCanvasBlank, proceduralCanvasHealth, textureStats, updateSurfaceMaterials } from "./textures.js?v=202612311700";
-import { updateContactShadows } from "./contact-shadow.js?v=202612311700";
-import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612311700";
-import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612311700";
-import { updateFishingVisuals } from "./fishing.js?v=202612311700";
-import { updateFishingHud, debugFishing, fishingDebugState } from "./fishing.js?v=202612311700";
-import { HZ_FISHING } from "./fishing-rules.js?v=202612311700";
-import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612311700";
-import { updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases } from "./npc-v2.js?v=202612311700";
-import { preloadNpcProfiles } from "./npc-profiles.js?v=202612311700";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612311740";
+import { M, S } from "./state.js?v=202612311740";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612311740";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612311740";
+import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612311740";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612311740";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612311740";
+import { $ } from "./dom.js?v=202612311740";
+import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612311740";
+import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612311740";
+import { computeOrbitCamera } from "./camera-orbit.js?v=202612311740";
+import { step } from "./sim.js?v=202612311740";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612311740";
+import { restoreWilderness } from "./wilderness.js?v=202612311740";
+import { restoreBoatVoyage } from "./river.js?v=202612311740";
+import { locationById } from "./map.js?v=202612311740";
+import { refreshMartialStats } from "./martial.js?v=202612311740";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612311740";
+import { groundHeight, waterAt } from "./physics.js?v=202612311740";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612311740";
+import { storyObjectiveHubId } from "./story.js?v=202612311740";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612311740";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612311740";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, fogDensityForWeather, forceWeather, resetWeather } from "./weather.js?v=202612311740";
+import { ensureHorse } from "./horse.js?v=202612311740";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612311740";
+import { updateWeatherFx } from "./weather-fx.js?v=202612311740";
+import { updateWater } from "./water.js?v=202612311740";
+import { updateWind } from "./wind.js?v=202612311740";
+import { checkAndRestoreProceduralTextures, debugEvictProceduralCanvases, isCanvasBlank, proceduralCanvasHealth, textureStats, updateSurfaceMaterials } from "./textures.js?v=202612311740";
+import { updateContactShadows } from "./contact-shadow.js?v=202612311740";
+import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612311740";
+import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612311740";
+import { updateFishingVisuals } from "./fishing.js?v=202612311740";
+import { updateFishingHud, debugFishing, fishingDebugState } from "./fishing.js?v=202612311740";
+import { HZ_FISHING } from "./fishing-rules.js?v=202612311740";
+import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612311740";
+import { updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases } from "./npc-v2.js?v=202612311740";
+import { preloadNpcProfiles } from "./npc-profiles.js?v=202612311740";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -97,9 +97,14 @@ export function updateSky() {
     0.16 + wx.skyGrey * 0.95 + (currentWeather().kind === "clear" ? 0 : 0.06));
   scene.background.copy(horizon);
   scene.fog.color.copy(fog);
-  // 기존 코드가 scene.fog.far로 시야를 정한다 → 지수 밀도로 환산
-  // 날씨 시야: 안개·폭우일수록 밀도가 올라 먼 풍경이 먼저 사라진다
-  scene.fog.density = 0.52 / Math.max(40, scene.fog.far || 190) * wx.fogDensityFactor;
+  // 짙은 안개 벽: fog 0.85~1.0 → FogExp2 밀도 0.043~0.056 (18~25m부터 뚜렷, 30~35m 밖은 백색 장막)
+  // clear·cloudy는 기존 맑은 공기 그대로. 실내(열린 건물 안·길가 객잔 반경)는 0.22배 완화.
+  const indoorNow = S.wilderness ? insideRoadsideInn()
+    : (S.openBuildings || []).some((b) =>
+        S.player.pos.x > b.minX && S.player.pos.x < b.maxX &&
+        S.player.pos.z > b.minZ && S.player.pos.z < b.maxZ &&
+        S.player.pos.y < b.baseY + 2.6);
+  scene.fog.density = fogDensityForWeather(scene.fog.far || 190, wx, indoorNow);
   renderer.toneMappingExposure = (A[6] + (B[6] - A[6]) * t) * (1 - wx.skyGrey * 0.07);
   // 태양 궤도: 새벽 동쪽 낮게 → 정오 높게 → 황혼 서쪽 낮게. 밤에는 달빛으로 전환
   const dayT = Math.min(1, Math.max(0, (h - 5.8) / 13.2));

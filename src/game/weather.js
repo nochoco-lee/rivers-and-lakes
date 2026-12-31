@@ -4,9 +4,10 @@
 // 여기서는 현재 위치(거점/야외 월드 좌표)로 기후 입력을 만들고,
 // S.weather를 전진시키며, 다른 시스템이 읽을 영향값을 제공한다.
 // 연출은 weather-fx.js + main.js 하늘, 소리는 audio.js가 맡는다.
-import { S } from "./state.js?v=202612311700";
-import { hubGeo, hubWorldPos, lonLatFromWorld, terrainAtWorld } from "./data.js?v=202612311700";
-import { clockOf } from "./rules.js?v=202612311700";
+import { S } from "./state.js?v=202612311740";
+import { hubGeo, hubWorldPos, lonLatFromWorld, terrainAtWorld } from "./data.js?v=202612311740";
+import { clockOf } from "./rules.js?v=202612311740";
+import { continuousRank, TOTAL_RANKS } from "./realm.js?v=202612311740";
 
 // ---------- 코어 미러 (src/core/weather.ts와 같은 규칙) ----------
 export const WEATHER_KINDS = ["clear", "cloudy", "rain", "storm", "fog", "snow", "dust"];
@@ -190,6 +191,8 @@ export function weatherEffects(kind, intensity = 0.7) {
   const t = Math.max(0.25, Math.min(1, Number.isFinite(intensity) ? intensity : 0.7));
   const toward = (neutral, v) => neutral + (v - neutral) * t;
   return {
+    kind,
+    intensity: t,
     visibility: toward(1, base.visibility),
     moveFactor: toward(1, base.moveFactor),
     dashFactor: toward(1, base.dashFactor),
@@ -233,6 +236,80 @@ export function sanitizeWeather(raw) {
 }
 export function weatherLine(state, gameMin) {
   return `${WEATHER_ICON[state.kind]} ${WEATHER_LABEL[state.kind]} · ${seasonOf(gameMin).name}`;
+}
+
+// ---------- 짙은 안개 벽 (FogExp2 밀도) — src/core/weather.ts 미러 ----------
+// fog 0.85 → 0.0436 · fog 1.0 → 0.0558 (30m 불투명도 0.79~0.94, 18~25m부터 뚜렷)
+// clear·cloudy는 기존 맑은 공기(≈0.0027~0.0036) 그대로. 실내는 0.22배만 남긴다.
+export const FOG_WALL_GAIN = 0.0115;
+export const FOG_WALL_POWER = 1.6;
+export const INDOOR_FOG_FACTOR = 0.22;
+export const FOG_WALL_MAX = 0.056; // 가장 짙은 안개 상한(30m 불투명도 0.94)
+export function fogDensityForWeather(far, wx, indoor = false) {
+  const farSafe = Number.isFinite(far) ? Math.max(40, far) : 190;
+  const base = 0.52 / farSafe;
+  const f = Math.max(1, Number(wx && wx.fogDensityFactor) || 1);
+  const thick = FOG_WALL_GAIN * Math.pow(f - 1, FOG_WALL_POWER);
+  return indoor ? base + thick * INDOOR_FOG_FACTOR : Math.min(FOG_WALL_MAX, base + thick);
+}
+export function fogOpacityAt(distance, density) {
+  const o = Math.max(0, distance) * Math.max(0, density);
+  return 1 - Math.exp(-(o * o));
+}
+
+// ---------- 야외 노출 (비·폭우·눈) 체력/기력 손실 + 피난 + 내공 내성 — 코어 미러 ----------
+export const EXPOSURE_RESIST_MAX = 0.65;
+export const EXPOSURE_COLD_BONUS = 1.3;
+export const EXPOSURE_HP_FLOOR = 1;
+const EXPOSURE_RANGE = {
+  rain:  { hp: [0.12, 0.25], energy: [0.45, 0.9] },
+  storm: { hp: [0.45, 0.85], energy: [0.9, 1.6] },
+  snow:  { hp: [0.35, 0.75], energy: [0.7, 1.3] },
+  dust:  { hp: [0, 0], energy: [0, 0.15] },
+};
+const EXPOSURE_LABEL = {
+  rain:  "🌧 찬 비에 옷이 젖는다 — 처마 밑으로 피하자",
+  storm: "⛈ 폭우에 몸이 얼어붙는다 — 지붕 아래로 피하자!",
+  snow:  "🌨 눈보라에 한기가 스며든다 — 불을 피하자!",
+  dust:  "🌪 황사가 목을 조인다 — 물 한 모금의 여유를",
+};
+export function exposureResistance(neigongScore) {
+  const s = Math.max(0, Math.min(100, Number.isFinite(Number(neigongScore)) ? Number(neigongScore) : 0));
+  const rank = continuousRank(s);
+  const t = Math.max(0, Math.min(1, (rank - 1) / (TOTAL_RANKS - 1)));
+  return Math.round(EXPOSURE_RESIST_MAX * Math.pow(t, 0.85) * 10000) / 10000;
+}
+function exposureResistanceOf(v) {
+  if (v && typeof v === "object") {
+    if (Number.isFinite(Number(v.rank))) {
+      const r = Math.max(1, Math.min(TOTAL_RANKS, Number(v.rank)));
+      const t = (r - 1) / (TOTAL_RANKS - 1);
+      return Math.round(EXPOSURE_RESIST_MAX * Math.pow(t, 0.85) * 10000) / 10000;
+    }
+    return exposureResistance(Number(v.score) || 0);
+  }
+  return exposureResistance(Number(v) || 0);
+}
+export function weatherExposureDrain(wx, opts = {}) {
+  const none = { hpPerSec: 0, energyPerSec: 0, label: "" };
+  if (!wx) return none;
+  if (opts.sheltered || opts.downed || opts.frozen) return none;
+  const kind = String(wx.kind || "");
+  const range = EXPOSURE_RANGE[kind];
+  if (!range) return none;
+  const rawT = opts.intensity != null ? opts.intensity : wx.intensity;
+  const t = Math.max(0.25, Math.min(1, Number.isFinite(Number(rawT)) ? Number(rawT) : 0.7));
+  const k = (t - 0.25) / 0.75;
+  const keep = 1 - exposureResistanceOf(opts.neigongRankOrScore);
+  const lat = Number(opts.lat);
+  const terrain = opts.terrain || "";
+  const cold = kind === "snow" &&
+    ((Number.isFinite(lat) && lat >= 38) || terrain === "mountain" || terrain === "snow")
+    ? EXPOSURE_COLD_BONUS : 1;
+  const hp = (range.hp[0] + (range.hp[1] - range.hp[0]) * k) * cold * keep;
+  const energy = (range.energy[0] + (range.energy[1] - range.energy[0]) * k) * cold * keep;
+  const r4 = (x) => Math.round(x * 10000) / 10000;
+  return { hpPerSec: r4(hp), energyPerSec: r4(energy), label: EXPOSURE_LABEL[kind] || "" };
 }
 
 // ---------- 런타임 (게임 상태 연동) ----------

@@ -9,21 +9,21 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { GEOGRAPHY, WORLD_ROUTES, hubGeo, hubWorldPos, terrainAtWorld } from "./data.js?v=202612311700";
-import { GAME_KM_PER_METER, formatLi, haversineKm, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js?v=202612311700";
-import { M, S, checkTitleChange } from "./state.js?v=202612311700";
-import { box, cyl, label } from "./scene.js?v=202612311700";
-import { makeNpc } from "./characters.js?v=202612311700";
-import { toast } from "./ui.js?v=202612311700";
-import { addLedger } from "./systems.js?v=202612311700";
-import { clampStanding } from "./rules.js?v=202612311700";
-import { locationById } from "./map.js?v=202612311700";
-import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612311700";
-import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612311700";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612311700";
-import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311700";
-import { recoverGraceActive } from "./down-recovery.js?v=202612311700";
-import { groundHeight } from "./physics.js?v=202612311700";
+import { GEOGRAPHY, WORLD_ROUTES, hubGeo, hubWorldPos, terrainAtWorld } from "./data.js?v=202612311740";
+import { GAME_KM_PER_METER, formatLi, haversineKm, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js?v=202612311740";
+import { M, S, checkTitleChange } from "./state.js?v=202612311740";
+import { box, cyl, label } from "./scene.js?v=202612311740";
+import { makeNpc } from "./characters.js?v=202612311740";
+import { toast } from "./ui.js?v=202612311740";
+import { addLedger } from "./systems.js?v=202612311740";
+import { clampStanding } from "./rules.js?v=202612311740";
+import { locationById } from "./map.js?v=202612311740";
+import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js?v=202612311740";
+import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js?v=202612311740";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612311740";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311740";
+import { recoverGraceActive } from "./down-recovery.js?v=202612311740";
+import { groundHeight } from "./physics.js?v=202612311740";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)

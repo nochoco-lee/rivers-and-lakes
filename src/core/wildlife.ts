@@ -65,7 +65,7 @@ export const SPECIES: SpeciesDef[] = [
     hp: 65, dmg: 8, speed: 6.6, detect: 17, aggro: 0, size: 0.85,
     color: 0x6a6e78, meat: [2, 2], hideChance: 0.7,
     special: { itemId: "wolf_fang", chance: 0.4 }, herd: [2, 5] },
-  { id: "jackal", name: "자칼", icon: "🐺", behavior: "pack",
+  { id: "jackal", name: "승냥이", icon: "🐺", behavior: "pack",
     terrains: { desert: 3 },
     hp: 45, dmg: 6, speed: 6.4, detect: 16, aggro: 0, size: 0.7,
     color: 0xb08c52, meat: [1, 2], hideChance: 0.5,
@@ -252,3 +252,37 @@ export function sanitizeHunting(raw: unknown, gameMin: number): HuntingState {
 export const isDepleted = (h: HuntingState, worldX: number, worldZ: number,
     gameMin: number) =>
   (h.depleted[depletedKey(worldX, worldZ)] ?? 0) > gameMin;
+
+// ---------- 날씨 시야 연동 (안개·폭우·폭설·황사) ----------
+// 날씨 영향값 visibility(1 맑음 → 0.34 짙은 안개)에 비례해 이름표가 보이는 거리와
+// 맹수의 기척(으르렁거림)이 들리는 거리를 줄인다. 맑으면 36m/60m, 짙은 안개(0.34)면
+// 이름표 12.2m·기척 20.4m — 시야 축소와 소리 경고를 함께 써서 "안 보이는데 즉사"를 막는다.
+export const WILDLIFE_LABEL_BASE = 36;          // 맑은 날 이름표 표시 거리(m)
+export const WILDLIFE_GROWL_BASE = 60;          // 맑은 날 기준 기척 반경(m)
+export const WILDLIFE_GROWL_VISIBILITY_MAX = 0.8; // 이보다 시야가 나쁠 때만 기척 경고
+const clampVis = (visibility: unknown): number =>
+  Math.max(0.2, Math.min(1, Number.isFinite(Number(visibility)) ? Number(visibility) : 1));
+/** 야생동물 이름표(표식) 표시 거리(m) — visibility 비례, 최소 7m. */
+export function wildlifeLabelRange(visibility: number, base = WILDLIFE_LABEL_BASE): number {
+  return Math.round(Math.max(7, base * clampVis(visibility)) * 100) / 100;
+}
+/** 맹수 기척(으르렁거림) 경고 반경(m) — visibility 비례, 최소 14m. */
+export function wildlifeGrowlRange(visibility: number, base = WILDLIFE_GROWL_BASE): number {
+  return Math.round(Math.max(14, base * clampVis(visibility)) * 100) / 100;
+}
+/** 시야가 나빠 기척 경고가 필요한 날씨인가. */
+export function wildlifeWeatherHides(visibility: number): boolean {
+  return clampVis(visibility) < WILDLIFE_GROWL_VISIBILITY_MAX ||
+    Number(visibility) < WILDLIFE_GROWL_VISIBILITY_MAX;
+}
+/** 짐승 기척 토스트 문구 (날씨 종류별). */
+export function wildlifeGrowlLine(kind: string): string {
+  switch (kind) {
+    case "fog": return "🌫 안개 속에서 짐승의 으르렁거림이 들린다…";
+    case "rain": return "🌧 빗소리 사이로 짐승의 으르렁거림이 들린다…";
+    case "storm": return "⛈ 폭우 소리 사이로 짐승의 으르렁거림이 들린다…";
+    case "snow": return "🌨 눈보라 속에서 짐승의 으르렁거림이 들린다…";
+    case "dust": return "🌪 황사 속에서 짐승의 으르렁거림이 들린다…";
+    default: return "짐승의 으르렁거림이 들린다…";
+  }
+}

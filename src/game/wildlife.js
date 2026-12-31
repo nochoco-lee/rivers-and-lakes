@@ -5,18 +5,19 @@
 // 사체에서 고기·가죽을 얻어 식사·상점 경제와 연결된다.
 // 종별 절차 glTF(animal_*.gltf)를 불러오고, 로드 전·실패 시에는
 // scene의 box/cyl/label 헬퍼로 만든 단순 도형 폴백을 쓴다.
-import { M, S } from "./state.js?v=202612311700";
-import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612311700";
-import { box, cyl, label } from "./scene.js?v=202612311700";
-import { spawnSurfaceHeight, waterAt } from "./physics.js?v=202612311700";
-import { grantItem, itemDefById } from "./economy.js?v=202612311700";
-import { toast } from "./ui.js?v=202612311700";
-import { playSfx } from "./audio.js?v=202612311700";
-import { trainByAction } from "./martial.js?v=202612311700";
-import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612311700";
-import { tagOccluder } from "./occluder.js?v=202612311700";
-import { AssetManager } from "./assets.js?v=202612311700";
-import { DISPERSE_FLEE_SEC, recoverGraceActive } from "./down-recovery.js?v=202612311700";
+import { M, S } from "./state.js?v=202612311740";
+import { nearestHubs, riverAtWorld, terrainAtWorld } from "./data.js?v=202612311740";
+import { box, cyl, label } from "./scene.js?v=202612311740";
+import { spawnSurfaceHeight, waterAt } from "./physics.js?v=202612311740";
+import { grantItem, itemDefById } from "./economy.js?v=202612311740";
+import { toast } from "./ui.js?v=202612311740";
+import { playSfx } from "./audio.js?v=202612311740";
+import { trainByAction } from "./martial.js?v=202612311740";
+import { activeCityQuests, currentStageOf, questEvent } from "./quests.js?v=202612311740";
+import { tagOccluder } from "./occluder.js?v=202612311740";
+import { AssetManager } from "./assets.js?v=202612311740";
+import { DISPERSE_FLEE_SEC, recoverGraceActive } from "./down-recovery.js?v=202612311740";
+import { currentWeatherEffects } from "./weather.js?v=202612311740";
 
 // ---------- 코어 미러 ----------
 export const SPECIES = [
@@ -55,7 +56,7 @@ export const SPECIES = [
     hp: 65, dmg: 8, speed: 6.6, detect: 17, aggro: 0, size: 0.85,
     color: 0x6a6e78, meat: [2, 2], hideChance: 0.7,
     special: { itemId: "wolf_fang", chance: 0.4 }, herd: [2, 5] },
-  { id: "jackal", name: "자칼", icon: "🐺", behavior: "pack",
+  { id: "jackal", name: "승냥이", icon: "🐺", behavior: "pack",
     terrains: { desert: 3 },
     hp: 45, dmg: 6, speed: 6.4, detect: 16, aggro: 0, size: 0.7,
     color: 0xb08c52, meat: [1, 2], hideChance: 0.5,
@@ -80,6 +81,33 @@ export const speciesById = (id) =>
   SPECIES.find((s) => s.id === id) ?? null;
 export const HUNTING_ITEM_IDS = ["raw_meat", "animal_hide", "deer_antler",
   "wolf_fang", "bear_pelt", "tiger_pelt"];
+
+// ---------- 날씨 시야 연동 (코어 src/core/wildlife.ts 미러) ----------
+export const WILDLIFE_LABEL_BASE = 36;
+export const WILDLIFE_GROWL_BASE = 60;
+export const WILDLIFE_GROWL_VISIBILITY_MAX = 0.8;
+const clampWildVis = (visibility) =>
+  Math.max(0.2, Math.min(1, Number.isFinite(Number(visibility)) ? Number(visibility) : 1));
+export function wildlifeLabelRange(visibility, base = WILDLIFE_LABEL_BASE) {
+  return Math.round(Math.max(7, base * clampWildVis(visibility)) * 100) / 100;
+}
+export function wildlifeGrowlRange(visibility, base = WILDLIFE_GROWL_BASE) {
+  return Math.round(Math.max(14, base * clampWildVis(visibility)) * 100) / 100;
+}
+export function wildlifeWeatherHides(visibility) {
+  return clampWildVis(visibility) < WILDLIFE_GROWL_VISIBILITY_MAX ||
+    Number(visibility) < WILDLIFE_GROWL_VISIBILITY_MAX;
+}
+export function wildlifeGrowlLine(kind) {
+  switch (kind) {
+    case "fog": return "🌫 안개 속에서 짐승의 으르렁거림이 들린다…";
+    case "rain": return "🌧 빗소리 사이로 짐승의 으르렁거림이 들린다…";
+    case "storm": return "⛈ 폭우 소리 사이로 짐승의 으르렁거림이 들린다…";
+    case "snow": return "🌨 눈보라 속에서 짐승의 으르렁거림이 들린다…";
+    case "dust": return "🌪 황사 속에서 짐승의 으르렁거림이 들린다…";
+    default: return "짐승의 으르렁거림이 들린다…";
+  }
+}
 const TERRAIN_DANGER = {
   plain: 0, water: 0, desert: 1, mountain: 1, jungle: 2, snow: 2,
 };
@@ -191,7 +219,7 @@ export const hunting = () => (S.hunting ||= emptyHunting());
 // 체계)이고, 지형·위험도·고갈 판정만 월드 좌표로 환산한다. 거점에
 // 들어가거나 야외를 다시 시작하면 전부 치운다 (세이브에는 기록만 남음).
 export const animals = [];
-let animalSeq = 0, packSeq = 0, spawnTimer = 0, dangerToastTier = -1;
+let animalSeq = 0, packSeq = 0, spawnTimer = 0, dangerToastTier = -1, growlT = 0;
 
 const worldOf = (x, z) => S.wilderness
   ? { x: S.wilderness.worldX0 + x, z: S.wilderness.worldZ0 + z } : null;
@@ -238,6 +266,7 @@ function buildAnimalMesh(def) {
   lb.position.set(0, 1.55 * s + 0.35, 0);
   lb.scale.set(1.7, 0.42, 1);
   lb.userData.keepWithAsset = true;
+  g.userData.label = lb; // 날씨 시야에 따른 이름표 거리 제한(updateWildlife)
   g.add(lb);
   g.userData.person = true; // 짐승도 카메라 가림 대상이 아니다
   tagOccluder(g, "never");
@@ -465,11 +494,21 @@ export function updateWildlife(dt, hurtPlayer) {
   if (S.boatVoyage && S.boatVoyage.state !== "anchored") return; // 항해 중 제외
   const p = S.player;
   const grace = recoverGraceActive(p); // 쓰러짐·회복 유예 중에는 덤비지 않는다
+  // 날씨 시야: 안개·폭우·폭설·황사에서는 이름표가 가까이서야 보이고,
+  // 맹수는 이름표보다 먼저 기척(으르렁거림) 토스트로 다가옴을 알린다.
+  const wxNow = currentWeatherEffects();
+  const visNow = wxNow.visibility;
+  const labelRangeNow = wildlifeLabelRange(visNow);
+  const growlRangeNow = wildlifeGrowlRange(visNow);
+  const hidesNow = wildlifeWeatherHides(visNow);
+  if (growlT > 0) growlT -= dt;
   spawnTimer -= dt;
   if (spawnTimer <= 0) { spawnTimer = 1.2; if (!grace) trySpawnAround(); }
   for (const a of [...animals]) {
     const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z;
     const dist = Math.hypot(dx, dz);
+    const nameLabel = a.group.userData.label;
+    if (nameLabel) nameLabel.visible = dist <= labelRangeNow && !a.harvested;
     if (a.dead) {
       a.carcassT -= dt;
       if (a.carcassT <= 0 || dist > 130) removeAnimal(a);
@@ -490,6 +529,12 @@ export function updateWildlife(dt, hurtPlayer) {
       aggro: a.def.aggro, provoked: a.provoked, packAlive: packAlive(a),
     });
     a.mode = mode;
+    // 시야가 나쁠 때 덤비는 맹수(곰·호랑이·늑대·승냥이·멧돼지·백곰)가 기척 반경 안에 들면 으르렁거림 경고
+    if (hidesNow && a.def.behavior !== "flee" && mode === "chase" &&
+        dist <= growlRangeNow && !p.downed && growlT <= 0) {
+      growlT = 7;
+      toast(wildlifeGrowlLine(wxNow.kind), S.testMode ? 900000 : 3000);
+    }
     let moveX = 0, moveZ = 0, speed = 0;
     if (mode === "flee" && dist > 0.01) {
       moveX = -dx / dist; moveZ = -dz / dist; speed = a.def.speed;

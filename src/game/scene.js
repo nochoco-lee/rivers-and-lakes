@@ -3,12 +3,12 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612311700";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612311700";
-import { applyWind, windMat } from "./wind.js?v=202612311700";
-import { configurePost, isPostEnabled } from "./post.js?v=202612311700";
-import { Part } from "./geom.js?v=202612311700";
-import { groundHeight, waterAt } from "./physics.js?v=202612311700";
+import { M } from "./state.js?v=202612311740";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612311740";
+import { applyWind, windMat } from "./wind.js?v=202612311740";
+import { configurePost, isPostEnabled } from "./post.js?v=202612311740";
+import { Part } from "./geom.js?v=202612311740";
+import { groundHeight, waterAt } from "./physics.js?v=202612311740";
 
 // ---------- 절차 CanvasTexture 공통 헬퍼 (2026-12-31 텍스처 복구) ----------
 // 모바일 백그라운드 전환 때 2D <canvas> 픽셀이 비어도, 비어 있는 캔버스를 다시 GPU에

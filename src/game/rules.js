@@ -1,8 +1,8 @@
 // rules.js — 게임 규칙 상수·시간·호칭 (코어 미러)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612311700";
-import { hubLayoutOf, martialArtDefs } from "./data.js?v=202612311700";
-import { computePlayerFiveAxes, lightnessJumpProfile } from "./realm.js?v=202612311700";
+import { M, S } from "./state.js?v=202612311740";
+import { hubLayoutOf, martialArtDefs } from "./data.js?v=202612311740";
+import { computePlayerFiveAxes, lightnessJumpProfile } from "./realm.js?v=202612311740";
 
 // ── 플레이어 경공 도약 프로필 (36단계 경지 → 실제 도약·이동 물리) ──────────
 // lightnessJumpProfile(경공 축 점수)의 jumpVelScale·moveSpeedScale 을 도약(actions.tryLeap)과
@@ -10,13 +10,25 @@ import { computePlayerFiveAxes, lightnessJumpProfile } from "./realm.js?v=202612
 // · M.realmPreview.axesOverride (?test=1&testLightness=…) 가 있으면 그 값을 쓴다(세이브에 안 남는다).
 // · 매 틱 여러 번 불려도 가볍게: 같은 게임 틱(S.tick)·같은 미리보기 안에서는 캐시.
 let _lpCache = { tick: -1, key: "", profile: null };
+let _axesCache = { tick: -1, key: "", axes: null };
+/** 현재 플레이어 5축(무공·내공·경공·의술·담력) 0..100. 같은 틱·같은 미리보기 안에서는 캐시.
+ *  내공(innerQi)은 날씨 야외 노출 내성(weather.js weatherExposureDrain)이 읽는다. */
+export function currentPlayerAxes() {
+  const ov = M.realmPreview && M.realmPreview.axesOverride ? M.realmPreview.axesOverride : null;
+  const key = ov
+    ? `${ov.martial ?? ""}|${ov.innerQi ?? ""}|${ov.lightness ?? ""}|${ov.medicine ?? ""}|${ov.grit ?? ""}`
+    : "";
+  if (_axesCache.tick === S.tick && _axesCache.key === key && _axesCache.axes) return _axesCache.axes;
+  const axes = computePlayerFiveAxes(S, martialArtDefs(), ov ? { axesOverride: ov } : {});
+  _axesCache = { tick: S.tick, key, axes };
+  return axes;
+}
 /** 현재 플레이어의 경공 도약 프로필을 갱신해 돌려준다. (매화장 하늘 기둥에는 경지 잠금이 없다 — 순수 물리)
  *  이 profile 의 jumpVelScale·moveSpeedScale 이 실제 도약(actions.tryLeap)·이동(sim.step)에 꿔진다. */
 export function currentLightnessProfile() {
-  const ov = M.realmPreview && M.realmPreview.axesOverride ? M.realmPreview.axesOverride : null;
-  const key = ov ? `${ov.lightness ?? ""}|${ov.martial ?? ""}|${ov.innerQi ?? ""}` : "";
+  const axes = currentPlayerAxes();
+  const key = String(axes.lightness);
   if (_lpCache.tick === S.tick && _lpCache.key === key && _lpCache.profile) return _lpCache.profile;
-  const axes = computePlayerFiveAxes(S, martialArtDefs(), ov ? { axesOverride: ov } : {});
   const profile = lightnessJumpProfile(axes.lightness);
   _lpCache = { tick: S.tick, key, profile };
   return profile;

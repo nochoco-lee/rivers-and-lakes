@@ -4,6 +4,7 @@
 // 계절이 다음 날씨의 확률을 정한다. 전이는 시드 RNG로 결정적이라
 // 세이브/로드와 (장차) 멀티 동기화에서 같은 하늘이 재현된다.
 // 연출(파티클·안개·등롱)과 소리는 게임 레이어가 이 규칙을 읽어 그린다.
+import { continuousRank, TOTAL_RANKS } from "./realm.ts";
 
 export const WEATHER_KINDS = [
   "clear",  // 맑음
@@ -228,6 +229,10 @@ export function advanceWeather(
 // 최소 2개가 아니라 시야·이동·소문·NPC 동선 네 축에 모두 닿는다.
 // 수치는 "체감되지만 플레이를 막지 않는" 선: 폭우에도 길은 갈 수 있다.
 export interface WeatherEffects {
+  /** 이 영향값을 만든 날씨 종류 (노출·안개 벽 판정이 읽는다) */
+  kind: WeatherKind;
+  /** 세기 0.25~1로 클램프한 값 (노출·안개 벽 판정이 읽는다) */
+  intensity: number;
   /** 시야 배율 0.3~1 (안개 밀도·NPC 이름표/메시 표시·목격 범위) */
   visibility: number;
   /** 플레이어 도보/승마 속도 배율 */
@@ -294,6 +299,8 @@ export function weatherEffects(kind: WeatherKind, intensity = 0.7): WeatherEffec
   const t = Math.max(0.25, Math.min(1, Number.isFinite(intensity) ? intensity : 0.7));
   const toward = (neutral: number, v: number) => neutral + (v - neutral) * t;
   return {
+    kind,
+    intensity: t,
     visibility: toward(1, base.visibility),
     moveFactor: toward(1, base.moveFactor),
     dashFactor: toward(1, base.dashFactor),
@@ -322,6 +329,125 @@ export function shelterActivity(
       !["sapa", "wanted", "gisaeng", "informant", "gambling"].includes(profile || ""))
     return "home";
   return activity;
+}
+
+// ---------- 짙은 안개 벽 (FogExp2 밀도) ----------
+// 세기 0.85~1.0의 안개는 FogExp2 밀도 0.042~0.056 → 18~25m부터 뚜렷하게 흐려지고
+// 30~35m 밖은 백색 장막(30m 불투명도 0.79~0.94), 0~8m의 발밑·캐릭터는 선명하다.
+// clear(1.0)·cloudy(1.25)는 기존의 맑은 공기 그대로(밀도 ≈ 0.0027~0.0036).
+// 식: density = 0.52/far + GAIN·(fogDensityFactor-1)^POWER.
+//   fog 0.85 → 3.21 → 0.0436 · fog 1.0 → 3.6 → 0.0558
+//   storm 1.0 → 2.3 → 0.0205 · dust 0.9 → 2.44 → 0.0235 · snow 0.9 → 1.9 → 0.0127
+//   rain 0.9 → 1.63 → 0.0085  (폭우·황사·눈도 확실히 시야가 좁아진다)
+// 실내(열린 건물 안·길가 객잔/폐사찰 반경)에서는 방이 뿌옇게 덮이지 않게 0.22배만 남긴다.
+export const FOG_WALL_GAIN = 0.0115;
+export const FOG_WALL_POWER = 1.6;
+export const INDOOR_FOG_FACTOR = 0.22;
+export const FOG_WALL_MAX = 0.056; // 가장 짙은 안개 상한(30m 불투명도 0.94)
+/** 날씨 영향값으로부터 FogExp2 안개 밀도(1/m)를 구한다. far는 기존 scene.fog.far. */
+export function fogDensityForWeather(
+  far: number,
+  wx: Pick<WeatherEffects, "fogDensityFactor"> | { fogDensityFactor?: number } | null | undefined,
+  indoor = false,
+): number {
+  const farSafe = Number.isFinite(far) ? Math.max(40, far) : 190;
+  const base = 0.52 / farSafe;
+  const f = Math.max(1, Number(wx && wx.fogDensityFactor) || 1);
+  const thick = FOG_WALL_GAIN * Math.pow(f - 1, FOG_WALL_POWER);
+  return indoor ? base + thick * INDOOR_FOG_FACTOR : Math.min(FOG_WALL_MAX, base + thick);
+}
+/** 거리 d(m)에서 FogExp2 불투명도: 1 - exp(-(d·rho)^2). 1이면 완전히 가려진다. */
+export function fogOpacityAt(distance: number, density: number): number {
+  const o = Math.max(0, distance) * Math.max(0, density);
+  return 1 - Math.exp(-(o * o));
+}
+
+// ---------- 야외 노출 (비·폭우·눈) 체력/기력 손실 + 피난 + 내공 내성 ----------
+// 비·폭우·눈을 야외에서 맞으면 체력과 기력이 서서히 빠지고, 지붕(열린 건물 안·
+// 길가 객잔/폐사찰) 아래에 있으면 즉시 0이 된다. clear/cloudy/fog는 손실 없음,
+// 황사만 아주 미세한 기력 손실. 내공(5축 innerQi 점수 0..100)이 깊을수록
+// 범인 초입 0% → 현경 완숙 65%까지 경감한다. 체력은 자연 날씨로는 1 아래로
+// 내려가지 않는다(기상 피해로 쓰러지지 않음 — 저체력 경고만 낸다).
+export const EXPOSURE_RESIST_MAX = 0.65;   // 현경 완숙(내공 100) 경감률
+export const EXPOSURE_COLD_BONUS = 1.3;    // 북부(lat>=38)·산악·설원 한기 +30%
+export const EXPOSURE_HP_FLOOR = 1;        // 자연 날씨 피해의 체력 하한
+const EXPOSURE_RANGE: Record<string, { hp: [number, number]; energy: [number, number] }> = {
+  rain:  { hp: [0.12, 0.25], energy: [0.45, 0.9] },
+  storm: { hp: [0.45, 0.85], energy: [0.9, 1.6] },
+  snow:  { hp: [0.35, 0.75], energy: [0.7, 1.3] },
+  dust:  { hp: [0, 0], energy: [0, 0.15] },
+};
+const EXPOSURE_LABEL: Record<string, string> = {
+  rain:  "🌧 찬 비에 옷이 젖는다 — 처마 밑으로 피하자",
+  storm: "⛈ 폭우에 몸이 얼어붙는다 — 지붕 아래로 피하자!",
+  snow:  "🌨 눈보라에 한기가 스며든다 — 불을 피하자!",
+  dust:  "🌪 황사가 목을 조인다 — 물 한 모금의 여유를",
+};
+
+export interface ExposureOptions {
+  /** 지붕 아래(열린 건물 안·길가 객잔/폐사찰)인가 — 즉시 0 */
+  sheltered?: boolean;
+  /** 내공 점수(0..100) 또는 {score}·{rank}(1..36) 경지 */
+  neigongRankOrScore?: number | { score?: number; rank?: number } | null;
+  terrain?: string | null;
+  lat?: number | null;
+  elev?: number | null;
+  /** 세기 0.25~1 (없으면 wx.intensity) */
+  intensity?: number | null;
+  /** 쓰러진 상태면 0 */
+  downed?: boolean;
+  /** 시간 정지(?test=1&freeze=1 등)면 0 */
+  frozen?: boolean;
+}
+export interface ExposureDrain {
+  hpPerSec: number;
+  energyPerSec: number;
+  label: string;
+}
+
+/** 내공 내성: 5축 내공 점수 0 → 0%, 100(현경 완숙) → 65%. 경지 단계에 따라 단조 증가. */
+export function exposureResistance(neigongScore: number): number {
+  const s = Math.max(0, Math.min(100, Number.isFinite(Number(neigongScore)) ? Number(neigongScore) : 0));
+  const rank = continuousRank(s);
+  const t = Math.max(0, Math.min(1, (rank - 1) / (TOTAL_RANKS - 1)));
+  return Math.round(EXPOSURE_RESIST_MAX * Math.pow(t, 0.85) * 10000) / 10000;
+}
+function exposureResistanceOf(v: ExposureOptions["neigongRankOrScore"]): number {
+  if (v && typeof v === "object") {
+    if (Number.isFinite(Number(v.rank))) {
+      const r = Math.max(1, Math.min(TOTAL_RANKS, Number(v.rank)));
+      const t = (r - 1) / (TOTAL_RANKS - 1);
+      return Math.round(EXPOSURE_RESIST_MAX * Math.pow(t, 0.85) * 10000) / 10000;
+    }
+    return exposureResistance(Number(v.score) || 0);
+  }
+  return exposureResistance(Number(v) || 0);
+}
+
+/** 비·폭우·눈 야외 노출의 초당 체력·기력 손실과 안내 문구. 순수 함수. */
+export function weatherExposureDrain(
+  wx: Pick<WeatherEffects, "kind" | "intensity"> | { kind?: string; intensity?: number } | null | undefined,
+  opts: ExposureOptions = {},
+): ExposureDrain {
+  const none: ExposureDrain = { hpPerSec: 0, energyPerSec: 0, label: "" };
+  if (!wx) return none;
+  if (opts.sheltered || opts.downed || opts.frozen) return none;
+  const kind = String(wx.kind || "");
+  const range = EXPOSURE_RANGE[kind];
+  if (!range) return none; // clear / cloudy / fog
+  const rawT = opts.intensity != null ? opts.intensity : wx.intensity;
+  const t = Math.max(0.25, Math.min(1, Number.isFinite(Number(rawT)) ? Number(rawT) : 0.7));
+  const k = (t - 0.25) / 0.75; // 0.25 → 0, 1.0 → 1
+  const keep = 1 - exposureResistanceOf(opts.neigongRankOrScore);
+  const lat = Number(opts.lat);
+  const terrain = opts.terrain || "";
+  const cold = kind === "snow" &&
+    ((Number.isFinite(lat) && lat >= 38) || terrain === "mountain" || terrain === "snow")
+    ? EXPOSURE_COLD_BONUS : 1;
+  const hp = (range.hp[0] + (range.hp[1] - range.hp[0]) * k) * cold * keep;
+  const energy = (range.energy[0] + (range.energy[1] - range.energy[0]) * k) * cold * keep;
+  const r4 = (x: number) => Math.round(x * 10000) / 10000;
+  return { hpPerSec: r4(hp), energyPerSec: r4(energy), label: EXPOSURE_LABEL[kind] || "" };
 }
 
 // ---------- 세이브 ----------

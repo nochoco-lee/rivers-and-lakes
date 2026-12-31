@@ -186,7 +186,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
 const mainSrc = readFileSync(new URL("src/game/main.js", root), "utf8");
 const version = (mainSrc.match(/\?v=([0-9]+)/) || [])[1] || "";
 const q = version ? `?v=${version}` : "";
-const cq = "?v=202612311700";
+const cq = "?v=202612311740";
 await import(`../src/game/main.js${q}`);
 await tick(); await tick(); // 에셋/레이아웃 fetch 반영 대기
 

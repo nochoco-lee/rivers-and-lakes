@@ -5,9 +5,9 @@
 //   · 거리 히스테리시스: ≤14m 장착 / >18m 반환 (faceLodAction) — 프레임당 최대 2장만 굽는다(pump).
 //   · 2026-12-31 텍스처 복구 연동: 모바일 백그라운드 복귀로 2D 캔버스가 비워지면(evicted) 새 <canvas>에
 //     다시 그린다(recover / texture.userData.repaintCanvas). 비워진 검은 캔버스를 GPU에 덮어쓰지 않는다.
-import { paintFace } from "./hero-face.js?v=202612311700";
-import { isCanvasBlank } from "./textures.js?v=202612311700";
-import { facePaintOptions } from "./npc-dna.js?v=202612311700";
+import { paintFace } from "./hero-face.js?v=202612311740";
+import { isCanvasBlank } from "./textures.js?v=202612311740";
+import { facePaintOptions } from "./npc-dna.js?v=202612311740";
 
 export const NPC_FACE_SIZE = 256;
 export const NPC_FACE_POOL_MAX = 24;

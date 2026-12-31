@@ -1,45 +1,50 @@
 // sim.js — 시뮬레이션 스텝 (고정 틱)
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, currentLightnessProfile, isVillain } from "./rules.js?v=202612311700";
-import { HORSE_SPEED } from "./data.js?v=202612311700";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612311700";
-import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612311700";
-import { spawnBrother } from "./hub-chunk.js?v=202612311700";
-import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612311700";
-import { toast } from "./ui.js?v=202612311700";
-import { spreadRumors, updateTraces } from "./systems.js?v=202612311700";
-import { camYaw, input, joy, keys } from "./input.js?v=202612311700";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612311700";
-import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612311700";
-import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612311700";
-import { updateQuestReach } from "./quests.js?v=202612311700";
-import { updateSectAlert } from "./hostility.js?v=202612311700";
-import { alightRide, updateRoadEvents } from "./road-events.js?v=202612311700";
-import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612311700";
-import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612311700";
-import { saveGame } from "./save.js?v=202612311700";
-import { heightText } from "./distance.js?v=202612311700";
-import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612311700";
-import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612311700";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612311700";
-import { playSfx, updateFootsteps } from "./audio.js?v=202612311700";
-import { WEATHER_ANNOUNCE, currentWeatherEffects, shelterActivity, updateWeather } from "./weather.js?v=202612311700";
-import { updateMagyo } from "./magyo.js?v=202612311700";
-import { updateCrime } from "./crime.js?v=202612311700";
-import { currentMountSpeed, updateHorse } from "./horse.js?v=202612311700";
-import { updateStory } from "./story.js?v=202612311700";
-import { updateArmed } from "./armed.js?v=202612311700";
-import { updatePlayerSect } from "./player-sect.js?v=202612311700";
-import { updateFrontline } from "./frontline.js?v=202612311700";
-import { updateWildlife } from "./wildlife.js?v=202612311700";
-import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612311700";
-import { updateSectDiscipline } from "./sects.js?v=202612311700";
-import { updateArenaChallenge } from "./arena-pilot.js?v=202612311700";
-import { updatePlumClimb, plumClimbLandingSafe, updateHerbGame } from "./courtyard-pilot.js?v=202612311700";
-import { updateMasteryRuntime } from "./mastery-runtime.js?v=202612311700";
-import { disperseHostiles, recoverGraceActive } from "./down-recovery.js?v=202612311700";
-import { updateFishing } from "./fishing.js?v=202612311700";
-import { canWaterWalk, waterWalkDrainPerSec, waterWalkBlockMessage, isFishingHub, WATER_WALK, HZ_FISHING } from "./fishing-rules.js?v=202612311700";
+import { DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, currentLightnessProfile, currentPlayerAxes, isVillain } from "./rules.js?v=202612311740";
+import { HORSE_SPEED } from "./data.js?v=202612311740";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612311740";
+import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js?v=202612311740";
+import { spawnBrother } from "./hub-chunk.js?v=202612311740";
+import { enterWilderness, updateWilderness } from "./wilderness.js?v=202612311740";
+import { toast } from "./ui.js?v=202612311740";
+import { spreadRumors, updateTraces } from "./systems.js?v=202612311740";
+import { camYaw, input, joy, keys } from "./input.js?v=202612311740";
+import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js?v=202612311740";
+import { moveNpcToward, navLineClear } from "./pathfinding.js?v=202612311740";
+import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js?v=202612311740";
+import { updateQuestReach } from "./quests.js?v=202612311740";
+import { updateSectAlert } from "./hostility.js?v=202612311740";
+import { alightRide, updateRoadEvents } from "./road-events.js?v=202612311740";
+import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js?v=202612311740";
+import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js?v=202612311740";
+import { saveGame } from "./save.js?v=202612311740";
+import { heightText } from "./distance.js?v=202612311740";
+import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js?v=202612311740";
+import { npcScheduleState, scheduleWanderRadius } from "./schedule.js?v=202612311740";
+import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js?v=202612311740";
+import { playSfx, updateFootsteps } from "./audio.js?v=202612311740";
+import { WEATHER_ANNOUNCE, climateInputHere, currentWeatherEffects, shelterActivity, updateWeather, weatherExposureDrain } from "./weather.js?v=202612311740";
+import { updateMagyo } from "./magyo.js?v=202612311740";
+import { updateCrime } from "./crime.js?v=202612311740";
+import { currentMountSpeed, updateHorse } from "./horse.js?v=202612311740";
+import { updateStory } from "./story.js?v=202612311740";
+import { updateArmed } from "./armed.js?v=202612311740";
+import { updatePlayerSect } from "./player-sect.js?v=202612311740";
+import { updateFrontline } from "./frontline.js?v=202612311740";
+import { updateWildlife } from "./wildlife.js?v=202612311740";
+import { updateTabooAftermath } from "./taboo-aftermath.js?v=202612311740";
+import { updateSectDiscipline } from "./sects.js?v=202612311740";
+import { updateArenaChallenge } from "./arena-pilot.js?v=202612311740";
+import { updatePlumClimb, plumClimbLandingSafe, updateHerbGame } from "./courtyard-pilot.js?v=202612311740";
+import { updateMasteryRuntime } from "./mastery-runtime.js?v=202612311740";
+import { disperseHostiles, recoverGraceActive } from "./down-recovery.js?v=202612311740";
+import { updateFishing } from "./fishing.js?v=202612311740";
+import { canWaterWalk, waterWalkDrainPerSec, waterWalkBlockMessage, isFishingHub, WATER_WALK, HZ_FISHING } from "./fishing-rules.js?v=202612311740";
+
+// 날씨 노출 런타임 상태 (세이브 제외): 직전 틱 야외 노출 여부(전환 토스트 1회용), 한기 경고 쿨다운
+let weatherExposedPrev = false;
+let weatherColdWarnT = 0;
+const EXPOSURE_HP_FLOOR = 1; // 코어 weather.ts EXPOSURE_HP_FLOOR 미러
 
 export function step(dt) {
   const p = S.player;
@@ -297,13 +302,56 @@ export function step(dt) {
     updateHorse(dt, S.horse.mounted && groundedNow ? moved : 0); // 숙련·지구력·도난·말 위치 (horse.js)
   }
 
-  if (p.meditating && !p.downed) { // 운기조식: 체력 회복 + 지정 무공 수련
-    p.hp = Math.min(effMaxHp(), p.hp + 3.5 * dt);
+  // ── 날씨 야외 노출 (비·폭우·눈): 체력·기력 손실 + 지붕/객잔 피난 회복 ──
+  // 규칙은 코어 src/core/weather.ts weatherExposureDrain 미러(테스트 대조).
+  // 실내 = 열린 건물 발자국 안(openBuildingAt), 야외 = 길가 객잔/폐사찰 안전 반경(insideRoadsideInn).
+  // 노출 중에는 평시 체력 자연회복(+0.8/s, 운기조식 +3.5/s)·기력 회복을 멈춘다.
+  const shelteredNow = S.wilderness ? insideRoadsideInn()
+    : !!openBuildingAt(S.openBuildings, p.pos.x, p.pos.z, p.pos.y);
+  const climateNow = climateInputHere();
+  const exposure = weatherExposureDrain(wx, {
+    sheltered: shelteredNow,
+    neigongRankOrScore: currentPlayerAxes().innerQi,
+    terrain: climateNow.terrain, lat: climateNow.lat, elev: climateNow.elevation,
+    intensity: wx.intensity, downed: p.downed, frozen: S.timeScale === 0,
+  });
+  const wetStorm = wx.kind === "rain" || wx.kind === "storm" || wx.kind === "snow";
+  const exposedHp = exposure.hpPerSec > 0;
+  const sheltering = shelteredNow && wetStorm && !p.downed;
+  // 전환 토스트는 한 번씩만: 야외로 나가 젖기 시작할 때(노출 문구) → 지붕 아래로 들어올 때(피난 문구)
+  if (wetStorm && exposedHp) {
+    if (!weatherExposedPrev && exposure.label)
+      toast(exposure.label, S.testMode ? 900000 : 4200);
+    weatherExposedPrev = true;
+  } else if (sheltering && weatherExposedPrev) {
+    weatherExposedPrev = false;
+    toast("🏠 처마 아래로 들어왔다. 비바람이 그치고 몸이 녹는다", S.testMode ? 900000 : 4200);
+  } else if (!wetStorm && !p.downed && !(S.timeScale === 0)) {
+    weatherExposedPrev = false;
+  }
+  if (p.meditating && !p.downed) { // 운기조식: 체력 회복 + 지정 무공 수련 (빗속 야외라면 회복은 멈춘다)
+    if (!exposedHp) p.hp = Math.min(effMaxHp(), p.hp + 3.5 * dt);
     martialMeditationTick(dt);
   }
-  else if (isSatiated() && !p.downed)
+  else if (isSatiated() && !p.downed && !exposedHp)
     p.hp = Math.min(effMaxHp(), p.hp + 0.8 * dt);
-  if (!waterWalking) // 답수무흔으로 수면을 밟는 동안은 기력이 회복되지 않고 줄기만 한다
+  if (exposedHp) {
+    // 자연 날씨 피해는 체력 1 아래로 내리지 않는다(즉사 방지). 저체력이면 한기 경고.
+    p.hp = Math.max(EXPOSURE_HP_FLOOR, p.hp - exposure.hpPerSec * dt);
+    if (p.hp <= 15 && weatherColdWarnT <= 0) {
+      weatherColdWarnT = 12;
+      toast("🥶 한기와 피로로 몸이 떨린다 — 지붕 아래로 피하십시오", S.testMode ? 900000 : 4200);
+    }
+  }
+  if (weatherColdWarnT > 0) weatherColdWarnT = Math.max(0, weatherColdWarnT - dt);
+  // 피난처 온기: 비·폭우·눈을 피해 지붕 아래 있으면 기존 자연 회복에 더해 소량 체력·기력 회복
+  if (sheltering) {
+    p.hp = Math.min(effMaxHp(), p.hp + 0.35 * dt);
+    p.energy = Math.min(p.maxEnergy || 100, p.energy + 0.8 * dt);
+  }
+  if (exposure.energyPerSec > 0) // 노출 중에는 기력 회복을 멈추고 손실만 적용 (황사 포함)
+    p.energy = Math.max(0, p.energy - exposure.energyPerSec * dt);
+  else if (!waterWalking) // 답수무흔으로 수면을 밟는 동안은 기력이 회복되지 않고 줄기만 한다
     p.energy = Math.min(p.maxEnergy || 100,
       p.energy + (LIGHTNESS_REGEN + (p.energyRegenBonus || 0)) * dt);
   p.attackCd = Math.max(0, p.attackCd - dt);
