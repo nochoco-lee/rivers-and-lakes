@@ -28,7 +28,7 @@ import { roadDetailPoints } from "./ground-detail.js";
 import { buildArenaStage } from "./arena-kit.js";
 import { arenaZonesFromLayout } from "./duel-rules.js";
 import { buildCourtyard } from "./courtyard-kits.js";
-import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js";
+import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY, layoutRoadSegments, canalBridgeZs } from "./road-grounding.js";
 export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
@@ -287,7 +287,10 @@ export function buildLayoutElement(el, loc, layout = null) {
       groundPlane(cw, cd, 0x4a7a9a, el.x, el.z, 0.04, null); // 운하 물
       addWaterZone(el.x - cw / 2, el.x + cw / 2, el.z - cd / 2, el.z + cd / 2, 0.06);
       groundPlane(cw - 1.2, cd, 0x5a8ab0, el.x, el.z, 0.09, null); // 아래 수면과 5cm 분리(z-fighting 방지)
-      const bridges = el.bridges && el.bridges.length ? el.bridges : [el.z - 2];
+      // 데이터 다리 + 길이 건너는데 다리가 없는 지점(남경·양주)은 길 중심에 다리를 세운다.
+      const bridges = canalBridgeZs(layout, { x: el.x, z: el.z, w: cw, d: cd,
+        minX: el.x - cw / 2, maxX: el.x + cw / 2, minZ: el.z - cd / 2, maxZ: el.z + cd / 2,
+        bridges: el.bridges && el.bridges.length ? el.bridges : [el.z - 2] });
       // 다리 구간을 빼고 물 충돌을 나눠 등록한다 (다리 위 플랫폼이 건너게 한다)
       const sorted = [...bridges].sort((a, b) => a - b);
       let segStart = el.z - cd / 2;
@@ -628,19 +631,24 @@ export function buildHubFromLayout(loc, layout) {
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,
     layout.ground.x || 0, layout.ground.z || 0);
   const roadLayers = roadSurfaceLayers(layout.roads || []);
-  (layout.roads || []).forEach((road, roadIdx) => {
+  // 운하를 건너는 길은 양안에서 끊고 다리 상판이 잇는다 (2026-12-31 사용자 제보:
+  // 다리 아래로 더 넓은 도로가 물 위를 가로지르면 다리가 무의미해 보인다).
+  layoutRoadSegments(layout).forEach((road) => {
+    const roadIdx = road.roadIndex;
     const lift = 0.03 + roadLayers[roadIdx] * ROAD_LAYER_LIFT;
     // 돌길 높이는 데이터의 road.y 가 아니라 실제 충돌 지면(테라스 윗면·평지 0)에서
     // -0.08 로 앉힌다 (소림사 파일럿 5.30 = 5.38 - 0.08). 그래야 발끝이 돌판에 파묻히지 않는다.
-    const baseY = roadBaseY(layout, road);
+    const baseY = roadBaseY(layout, road.sourceRoad || road);
     const m = box(road.w, 0.07, road.d, road.color ?? 0xcbb98a,
       road.x, baseY + 0.035 + lift, road.z, M.chunkGroup, "paving");
     m.userData.roadLayer = roadLayers[roadIdx];
     tagOccluderMesh(m, "never");
     m.castShadow = false;
     if (road.rotationY) m.rotation.y = road.rotationY;
-    // 길 가장자리 돌 띠 (경계가 자연스럽게 읽히게)
-    const alongX = road.w >= road.d;
+    // 길 가장자리 돌 띠 (경계가 자연스럽게 읽히게). 방향은 끊기 전 원본 길 기준 —
+    // 운하에서 잘린 조각은 폭·깊이 대소가 뒤집힐 수 있다.
+    const src = road.sourceRoad || road;
+    const alongX = src.w >= src.d;
     for (const side of [-1, 1]) {
       const ew = alongX ? road.w : 0.42, ed = alongX ? 0.42 : road.d;
       const ex = alongX ? road.x : road.x + side * (road.w / 2 + 0.18);

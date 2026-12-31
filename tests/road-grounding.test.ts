@@ -220,7 +220,7 @@ test("렌더러 배선: hub-layout 이 데이터 road.y 대신 roadBaseY·arenaF
   const hubLayout = readFileSync(new URL("../src/game/hub-layout.js", import.meta.url), "utf8");
   const groundDetail = readFileSync(new URL("../src/game/ground-detail.js", import.meta.url), "utf8");
   const wilderness = readFileSync(new URL("../src/game/wilderness.js", import.meta.url), "utf8");
-  assert.match(hubLayout, /roadBaseY\(layout, road\)/, "길 돌판 베이스 = roadBaseY");
+  assert.match(hubLayout, /roadBaseY\(layout, road\.sourceRoad \|\| road\)/, "길 돌판 베이스 = roadBaseY");
   assert.match(hubLayout, /baseY \+ 0\.035 \+ lift/, "돌판 중심 = baseY + 0.035 + lift");
   assert.match(hubLayout, /baseY \+ ROAD_CURB_CENTER_ABOVE_BASE \+ lift/, "돌 띠 = baseY + 0.08 + lift");
   assert.doesNotMatch(hubLayout, /\(road\.y \?\? 0\) \+ 0\.035/, "데이터 road.y 로 돌판을 세우면 안 된다");

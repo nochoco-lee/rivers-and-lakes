@@ -9,7 +9,7 @@
 // 2026-12-30: 돌길이 실제 충돌 지면(평지 0, 테라스 윗면)에 -0.08 로 앉으면서,
 // 돌려주는 y 도 road.y 가 아니라 길이 딛고 선 지면 높이(roadGroundHeight)다.
 // hub-layout scatterGroundDetail 이 여기에 풀 +0.02 / 낙엽 +0.09 / 물웅덩이 +0.08 을 더해 놓는다.
-import { roadGroundHeight } from "./road-grounding.js";
+import { pointInCanal, roadGroundHeight } from "./road-grounding.js";
 const TERRACE_TOP_TOL = 0.35;
 
 export function elevatedCloseTuft(tuft, terraces) {
@@ -49,6 +49,8 @@ export function roadDetailPoints(layout) {
   const onRoad = ([x, z]) => (layout.roads || []).some((r) =>
     Math.abs(x - r.x) < r.w / 2 + 0.1 && Math.abs(z - r.z) < r.d / 2 + 0.1);
   const terraces = (layout.elements || []).filter((e) => e.kind === "terrace");
-  const verge = tufts.filter((p) => !onRoad(p) && elevatedCloseTuft(p, terraces));
-  return { tufts: verge, leaves, puddles };
+  // 운하 구간은 길이 끊긴 자리다 — 풀·낙엽·물웅덩이가 물 위에 뜨면 안 된다.
+  const notInCanal = ([x, z]) => !pointInCanal(layout, x, z);
+  const verge = tufts.filter((p) => !onRoad(p) && elevatedCloseTuft(p, terraces) && notInCanal(p));
+  return { tufts: verge, leaves: leaves.filter(notInCanal), puddles: puddles.filter(notInCanal) };
 }
