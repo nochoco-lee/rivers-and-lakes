@@ -7,7 +7,7 @@ import { M, S, checkTitleChange } from "./state.js";
 import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js";
 import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js";
 import { mountainPeak } from "./landforms.js";
-import { mountainPeakFootprint, peakClearOfRoutes } from "./landform-shape.js";
+import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { windMat } from "./wind.js";
 import { texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
@@ -127,6 +127,19 @@ export function buildWildChunk(cx, cz, ctx = null) {
         wz > hw.z + b.minZ - 2 && wz < hw.z + b.maxZ + 2;
     }
     return Math.hypot(hw.x - wx, hw.z - wz) < 34;
+  });
+  // 봉우리 중심이 모든 거점 bounds 에서 clearance 이상 떨어져 있는가.
+  // 거점 경계 바로 밖에 봉우리가 서면 출구 방향이 막히므로 완충을 둔다.
+  const peakClearOfHubs = (wx, wz, clearance) => GEOGRAPHY.hubs.every((h) => {
+    const hw = worldFromLonLat(h.lon, h.lat);
+    const layout = hubLayoutOf(h.id);
+    if (layout && layout.bounds) {
+      const b = layout.bounds;
+      const dx = Math.max(hw.x + b.minX - wx, 0, wx - (hw.x + b.maxX));
+      const dz = Math.max(hw.z + b.minZ - wz, 0, wz - (hw.z + b.maxZ));
+      return Math.hypot(dx, dz) > clearance;
+    }
+    return Math.hypot(hw.x - wx, hw.z - wz) > 34 + clearance;
   });
   // 길: 거점 간 길 그래프 직선에 가까운 청크에는 관도를 깐다 (방향을 따라가기 쉽게)
   for (const r of WORLD_ROUTES) {
@@ -401,6 +414,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   const siteX = lx - 10, siteZ = lz;
   // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
   const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
+  const placedPeaks = []; // 이 청크에 세운 봉우리 {x,z,extent,size} (최소 간격·개수 제한)
   for (let i = 0; i < props; i++) {
     const x = lx + (rand() - 0.5) * (CHUNK - 4), z = lz + (rand() - 0.5) * (CHUNK - 4), r = rand();
     if (insideHubArea(x, z)) continue; // 거점 씬 건물과 겹치는 자리에는 심지 않는다
@@ -409,21 +423,37 @@ export function buildWildChunk(cx, cz, ctx = null) {
     if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1.2 &&
         Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
     const y0 = groundAt(x, z);
-    if (info.terrain === "mountain" && r < 0.3) {
-      const s2 = 4 + rand() * 6;
-      // 산 발자국(본봉+곁봉+산록) 전체를 덮는 원형 충돌체. 반경이 모자라면 산 속을
-      // 반쯤 걸어 들어갈 수 있었다 [#867]. 관도·다리 중심선을 막는 봉우리는 세우지 않는다.
+    if (info.terrain === "mountain" && r < 0.24) {
+      // 크기 분포: 작은 봉우리 위주에 큰 산·거봉이 드물게 섞인다 (landform-shape).
+      const s2 = peakSizeForRolls(rand(), rand());
+      const height = peakHeightForSize(s2);
+      const seed = x * 31 + z * 17;
+      // 충돌체는 본봉·곁봉 각각의 작은 원으로 나눈다. 발자국 전체를 덮는 원 하나는
+      // 빈 비탈에서도 막히는 보이지 않는 벽이 됐다 (2026-12-31 곤륜·화산 피드백).
+      // 산록은 충돌에서 빼 걸어 오를 수 있는 비탈로 취급한다.
+      const parts = mountainPeakParts(s2, { seed, ridges: 2, height });
+      const extent = peakPartsExtent(parts);
       const footprint = mountainPeakFootprint(s2, { ridges: 2, skirt: true });
       const wxP = x + originX, wzP = z + originZ;
-      let blocksRoad = false;
+      // 배치 규칙: 청크당 최대 2개(거봉·큰 산은 단독), 봉우리끼리 최소 간격,
+      // 관도 중심선과 거점 경계에서 완충 거리 확보.
+      let blocked = placedPeaks.length >= 2 ||
+        (s2 >= 12 && placedPeaks.length > 0) ||
+        placedPeaks.some((p) => p.size >= 12) ||
+        placedPeaks.some((p) =>
+          Math.hypot(x - p.x, z - p.z) < (extent + p.extent) * 0.62 + 2);
       const segs = wildRoadSegs();
-      if (segs.length && !peakClearOfRoutes(wxP, wzP, footprint, segs)) blocksRoad = true;
-      if (!blocksRoad) {
+      if (!blocked && segs.length &&
+          !peakClearOfRoutes(wxP, wzP, footprint * 0.88, segs)) blocked = true;
+      if (!blocked && !peakClearOfHubs(wxP, wzP, extent + 14)) blocked = true;
+      if (!blocked) {
         group.add(mountainPeak({
           x, z, baseY: y0, size: s2, color: 0x84848e, snow: true,
-          seed: x * 31 + z * 17, ridges: 2, skirtColor: 0x6f9a52,
+          seed, ridges: 2, height, skirtColor: 0x6f9a52,
         }));
-        addCircleCollider(x, z, footprint, y0 + s2 * 1.76);
+        for (const p of parts)
+          addCircleCollider(x + p.dx, z + p.dz, p.r, y0 + p.top);
+        placedPeaks.push({ x, z, extent, size: s2 });
       }
     } else if (info.terrain === "snow" && r < 0.55) pineAt(x, z, y0, true);
     else if (info.terrain === "jungle" && r < 0.8) tree(x, z, y0, pal.leaf);

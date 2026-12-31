@@ -4,7 +4,7 @@ import { M, S } from "./state.js";
 import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js";
 import { waterMat, scaleWaterUV } from "./water.js";
 import { mountainPeak } from "./landforms.js";
-import { hubPeakColliderRadius } from "./landform-shape.js";
+import { hubPeakColliderParts } from "./landform-shape.js";
 import { windMat } from "./wind.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { AssetManager, PINE_LOD, ROCK_LOD } from "./assets.js";
@@ -680,8 +680,8 @@ export function buildMountainSect(loc, opts = {}) {
       snow: !!opts.snow, seed: x * 31 + z * 17, ridges: 2,
       skirtColor: opts.groundColor || 0x6f9a52,
     }));
-    const radius = hubPeakColliderRadius({ x, z, scale: s }, peakObstacles, [], peakTerraces);
-    if (radius > 0.5) addCircleCollider(x, z, radius, s * 1.76);
+    for (const part of hubPeakColliderParts({ x, z, scale: s }, peakObstacles, [], peakTerraces))
+      addCircleCollider(x + part.dx, z + part.dz, part.r, part.top);
   }
   const treeFn = opts.snow ? (x, z, y) => pineAt(x, z, y, true) : (x, z, y) => tree(x, z, y, leafC);
   treeFn(-14.5, -19, 9.14); treeFn(14.5, -19, 9.14); treeFn(-13, -6.5, 6.14);
