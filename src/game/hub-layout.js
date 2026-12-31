@@ -27,6 +27,7 @@ import { buildLuoyangPilot } from "./luoyang-pilot.js";
 import { roadDetailPoints } from "./ground-detail.js";
 import { buildArenaStage } from "./arena-kit.js";
 import { arenaZonesFromLayout } from "./duel-rules.js";
+import { lifeKeyFor, npcLifeState, wantedIdentityForSlot } from "./npc-life.js";
 import { buildCourtyard } from "./courtyard-kits.js";
 import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY, layoutRoadSegments, canalBridgeZs } from "./road-grounding.js";
 export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js";
@@ -678,8 +679,13 @@ export function buildHubFromLayout(loc, layout) {
     npc.mesh.group.add(lb); npc.mesh.label = lb;
   };
   for (const def of layout.npcs) {
+    // 현상수배범은 명부가 정한다: 은퇴한 슬롯은 비어 있고, 재배치된
+    // 새 수배범은 바뀐 이름으로 선다 (npc-life.js, 2026-12-31 피드백).
+    const wantedIdentity = def.job === "wanted"
+      ? wantedIdentityForSlot(npcLifeState(S), def.id, S.gameMin) : null;
+    if (def.job === "wanted" && !wantedIdentity) continue;
     const prof0 = profMap ? profMap.get(def.id) : null;
-    const npc = makeNpc(def.id, def.name, def.x, def.z,
+    const npc = makeNpc(def.id, wantedIdentity?.display || def.name, def.x, def.z,
       def.color ?? NPC_COLORS[def.role] ?? 0x9a7a4a, def.line, def.role, def.y || 0,
       npcV2 ? { npcV2: true, profile: prof0, roleTitle: def.name, job: def.job, zone: def.zone, hub: hubId } : undefined);
     if (profMap) {
@@ -696,7 +702,17 @@ export function buildHubFromLayout(loc, layout) {
     npc.arenaRole = def.arenaRole || null; // 연무대 역할: spar_master(친선 비무)·rumor(소문꾼) — arena-pilot.js
     npc.courtyardRole = def.courtyardRole || null; // 생활키트 역할: herb_keeper·tea_master·go_master·food_vendor·curio_vendor·gossip — courtyard-pilot.js
     if (def.speed) npc.speed = def.speed;
-    if (def.job === "wanted") npc.aggressor = true; // 현상수배범: 토벌 대상(악당 판정)
+    if (def.job === "wanted") {
+      npc.aggressor = true; // 현상수배범: 토벌 대상(악당 판정)
+      npc.wantedGeneration = wantedIdentity.generation;
+      npc.wantedName = wantedIdentity.name;
+      npc.lifeKey = lifeKeyFor(npc);
+      // 명부에 살아 있는 정체성은 이전 점유자의 사망 기록을 물려받지 않는다.
+      npc.dead = false; npc.downed = false; npc.downT = 0;
+      if (!(npc.hp > 0)) npc.hp = npc.maxHp;
+      npc.active = true;
+      if (npc.mesh?.group) npc.mesh.group.visible = true;
+    }
     if (def.id === "innkeeper") M.innkeeper = npc;
     if (def.id === "merchant") M.merchant = npc;
     if (def.role === "hero") {

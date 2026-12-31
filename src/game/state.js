@@ -100,6 +100,7 @@ export const S = {
   fishing: null,     // 항주 답수무흔·만년화리 낚시 진행 런타임 (fishing-rules.js) — 세이브 제외
   waterWalk: null,   // 답수무흔으로 수면을 밟는 중인가 { on, x, z, energy } — 시각 연출(연꽃 파문)용 (세이브 제외)
   downRecovery: null, // 반복 쓰러짐 기록 {downs:[gameMin]} (down-recovery.js, 세이브 포함. null이면 빈 기록)
+  npcLife: null, // NPC 생애 기록·수배범 명부 (npc-life.js, 세이브 포함. null이면 빈 기록)
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;
