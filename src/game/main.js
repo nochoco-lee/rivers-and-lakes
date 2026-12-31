@@ -1,42 +1,43 @@
 // main.js — 낮밤 조명·렌더 동기화·메인 루프·시작
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612310900";
-import { M, S } from "./state.js?v=202612310900";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612310900";
-import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612310900";
-import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612310900";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612310900";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612310900";
-import { $ } from "./dom.js?v=202612310900";
-import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612310900";
-import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612310900";
-import { computeOrbitCamera } from "./camera-orbit.js?v=202612310900";
-import { step } from "./sim.js?v=202612310900";
-import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612310900";
-import { restoreWilderness } from "./wilderness.js?v=202612310900";
-import { restoreBoatVoyage } from "./river.js?v=202612310900";
-import { locationById } from "./map.js?v=202612310900";
-import { refreshMartialStats } from "./martial.js?v=202612310900";
-import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612310900";
-import { groundHeight, waterAt } from "./physics.js?v=202612310900";
-import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612310900";
-import { storyObjectiveHubId } from "./story.js?v=202612310900";
-import { insideRoadsideInn } from "./roadside-inn.js?v=202612310900";
-import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612310900";
-import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612310900";
-import { ensureHorse } from "./horse.js?v=202612310900";
-import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612310900";
-import { updateWeatherFx } from "./weather-fx.js?v=202612310900";
-import { updateWater } from "./water.js?v=202612310900";
-import { updateWind } from "./wind.js?v=202612310900";
-import { checkAndRestoreProceduralTextures, debugEvictProceduralCanvases, isCanvasBlank, proceduralCanvasHealth, textureStats, updateSurfaceMaterials } from "./textures.js?v=202612310900";
-import { updateContactShadows } from "./contact-shadow.js?v=202612310900";
-import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612310900";
-import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612310900";
-import { updateFishingVisuals } from "./fishing.js?v=202612310900";
-import { updateFishingHud, debugFishing, fishingDebugState } from "./fishing.js?v=202612310900";
-import { HZ_FISHING } from "./fishing-rules.js?v=202612310900";
-import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612310900";
+import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js?v=202612311000";
+import { M, S } from "./state.js?v=202612311000";
+import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js?v=202612311000";
+import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js?v=202612311000";
+import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js?v=202612311000";
+import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js?v=202612311000";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js?v=202612311000";
+import { $ } from "./dom.js?v=202612311000";
+import { currentRealmSummary, toast, updateHud } from "./ui.js?v=202612311000";
+import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js?v=202612311000";
+import { computeOrbitCamera } from "./camera-orbit.js?v=202612311000";
+import { step } from "./sim.js?v=202612311000";
+import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js?v=202612311000";
+import { restoreWilderness } from "./wilderness.js?v=202612311000";
+import { restoreBoatVoyage } from "./river.js?v=202612311000";
+import { locationById } from "./map.js?v=202612311000";
+import { refreshMartialStats } from "./martial.js?v=202612311000";
+import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js?v=202612311000";
+import { groundHeight, waterAt } from "./physics.js?v=202612311000";
+import { hubWorldPos, terrainAtWorld } from "./data.js?v=202612311000";
+import { storyObjectiveHubId } from "./story.js?v=202612311000";
+import { insideRoadsideInn } from "./roadside-inn.js?v=202612311000";
+import { playSfx, registerAudioUnlock, setAudioSuspended, updateAudioScene } from "./audio.js?v=202612311000";
+import { WEATHER_KINDS, currentWeather, currentWeatherEffects, forceWeather, resetWeather } from "./weather.js?v=202612311000";
+import { ensureHorse } from "./horse.js?v=202612311000";
+import { spawnHit, updateHitFx, updateSwordTrail } from "./combat-fx.js?v=202612311000";
+import { updateWeatherFx } from "./weather-fx.js?v=202612311000";
+import { updateWater } from "./water.js?v=202612311000";
+import { updateWind } from "./wind.js?v=202612311000";
+import { checkAndRestoreProceduralTextures, debugEvictProceduralCanvases, isCanvasBlank, proceduralCanvasHealth, textureStats, updateSurfaceMaterials } from "./textures.js?v=202612311000";
+import { updateContactShadows } from "./contact-shadow.js?v=202612311000";
+import { updatePlumClimbVisuals, updateHerbGameVisuals } from "./courtyard-kits.js?v=202612311000";
+import { updatePlumClimbHud, debugStartPlumClimb, updateHerbGameHud, debugHerbStart } from "./courtyard-pilot.js?v=202612311000";
+import { updateFishingVisuals } from "./fishing.js?v=202612311000";
+import { updateFishingHud, debugFishing, fishingDebugState } from "./fishing.js?v=202612311000";
+import { HZ_FISHING } from "./fishing-rules.js?v=202612311000";
+import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js?v=202612311000";
+import { updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases } from "./npc-v2.js?v=202612311000";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -347,6 +348,7 @@ export function refreshRenderState({ reason = "resume", force = false } = {}) {
   resetPostTargets(); // 후처리 타깃·셰이더도 다음 프레임에 새로 만든다
   resize();
   const recovery = checkAndRestoreProceduralTextures({ force });
+  const npcFaces = recoverNpcV2Textures({ force }); // NPC v2 얼굴 256px 슬롯·눈 텍스처 eviction 복구 (빈 캔버스만 새 <canvas>)
   if (force) {
     const textures = new Set();
     scene.traverse((obj) => {
@@ -376,18 +378,18 @@ export function refreshRenderState({ reason = "resume", force = false } = {}) {
     renderer.shadowMap.needsUpdate = true;
   }
   updateSky(); // 조명·안개·노출을 현재 시각 기준으로 다시 쓴다
-  return { reason, force, ...recovery };
+  return { reason, force, ...recovery, npcFaces };
 }
 /** 복귀 후 모바일 EGL 웨이크업 지연을 고려한 안전 재점검: rAF 2프레임 뒤 + ~300ms 뒤 1회 (타이머 중복 방지). */
 export function scheduleResumeRecheck() {
   if (typeof requestAnimationFrame === "function")
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (!glContextLost) checkAndRestoreProceduralTextures({ force: false });
+      if (!glContextLost) { checkAndRestoreProceduralTextures({ force: false }); recoverNpcV2Textures({ force: false }); }
     }));
   if (resumeRecheckTimer) clearTimeout(resumeRecheckTimer);
   resumeRecheckTimer = setTimeout(() => {
     resumeRecheckTimer = 0;
-    if (!glContextLost) checkAndRestoreProceduralTextures({ force: false });
+    if (!glContextLost) { checkAndRestoreProceduralTextures({ force: false }); recoverNpcV2Textures({ force: false }); }
   }, 300);
 }
 canvas.addEventListener("webglcontextlost", (e) => {
@@ -411,6 +413,7 @@ export function frame(now) {
   updateQuality(realDt);
   updateAudioPlace();
   syncMeshes(Math.min(realDt, 0.05));
+  updateNpcV2Faces(); // NPC v2(소림): 카메라·플레이어 거리 히스테리시스로 얼굴 슬롯 장착/반환, 프레임당 최대 2장 굽기
   if (!tryPostRender(renderer, scene, camera)) {
     skyUniforms.linearOut.value = isPostEnabled() ? 1 : 0;
     renderer.render(scene, camera);
@@ -900,6 +903,13 @@ export function startTestEntry(params) {
       health: () => proceduralCanvasHealth(),
       stats: () => textureStats(),
     };
+    // NPC 원형 모델 v2 검수 훅 (?test=1 전용): 활성 슬롯 수·상한 24·hit/miss·NPC별 DNA 요약·eviction 재현/복구
+    const npcPoolHook = (opts) => npcV2TestSummary(opts || {});
+    npcPoolHook.evict = () => evictNpcFaceCanvases();
+    npcPoolHook.recover = () => recoverNpcV2Textures({ force: false });
+    npcPoolHook.refresh = () => recoverNpcV2Textures({ force: true });
+    npcPoolHook.check = () => npcV2TestSummary({ limit: 0 });
+    window.__testNpcPool = npcPoolHook;
     // 스크린샷 검수용 토스트 훅 (?test=1 전용): 실제 게임 문구를 고정 시간(기본 15분) 띄워 캡처한다.
     window.__testToast = (msg, ms = 900000) => { toast(msg, ms); return msg; };
     window.__testPlayerStrikeDummy = (dummyIdx) => debugPlayerTapDummy(dummyIdx);

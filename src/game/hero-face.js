@@ -1,6 +1,6 @@
 // hero-face.js — 주인공의 머리: 이목구비를 조각한 두상, 눈, 눈꺼풀, 귀, 목과 얼굴 텍스처.
-import { sample, spline, mix, clamp } from "./geom.js?v=202612310900";
-import { canvasTexture, random } from "./hero-mesh.js?v=202612310900";
+import { sample, spline, mix, clamp } from "./geom.js?v=202612311000";
+import { canvasTexture, random } from "./hero-mesh.js?v=202612311000";
 
 const CHIN = 1.598, CROWN = 1.869, EYE_Y = 1.728, EYE_X = 0.031;
 // [y, 반폭, 앞 깊이, 뒤 깊이]
@@ -53,11 +53,26 @@ const planarUV = (p) => headUV(angleAt(p[0], p[1]), p[1]);
 
 // ---------- 텍스처 ----------
 const SKIN = "#c58c69";
-function paintFace(ctx, W, H, o = {}) {
-  const age = o.age || 0, brow = o.brow || "44,24,16", browStroke = o.brow || "30,16,10";
+/**
+ * 얼굴 텍스처 페인터 (장문인 1024px · 일반 NPC 256px 공용).
+ * o = { skin, brow("r,g,b"), browStroke("r,g,b"), age(주름 0..1), stubble(수염자국 0..1) } — 기존 장문인·주인공 공용 옵션
+ *   + NPC DNA 옵션(모두 생략하면 기존과 같은 얼굴): eyeY·eyeScale·eyeAngle·lidLine, browAngle·browThick·browGap·browLen,
+ *     noseWidth·noseLen, mouthWidth·mouthThick·mouthCurve·lipTone·lipTone2·lipLine, flush, mole:[x,y], seed
+ * W 가 256 이면 선 굵기·점 반경을 W/1024 로 줄여 저해상도에서도 같은 비례를 유지한다(1024 = 1 → 기존 출력 무변경).
+ */
+export function paintFace(ctx, W, H, o = {}) {
+  const k = W / 1024;
+  const age = o.age || 0, brow = o.brow || "44,24,16", browStroke = o.browStroke || o.brow || "30,16,10";
+  const eyeY = o.eyeY ?? EYE_Y, eyeS = o.eyeScale ?? 1, eyeA = o.eyeAngle ?? 0;
+  const browA = o.browAngle ?? 0, browT = o.browThick ?? 1, browG = o.browGap ?? 0, browL = o.browLen ?? 1;
+  const noseW = o.noseWidth ?? 1, noseL = o.noseLen ?? 0;
+  const mouthW = o.mouthWidth ?? 1, mouthT = o.mouthThick ?? 1, mouthC = o.mouthCurve ?? 0;
+  const lipTone = o.lipTone || "158,82,72", lipTone2 = o.lipTone2 || "178,98,86", lipLine = o.lipLine || "86,36,30";
+  const flush = o.flush ?? 1;
+  const eyd = eyeY - EYE_Y;
   const P = (x, y) => { const [u, v] = headUV(angleAt(x, y), y); return [u * W, (1 - v) * H]; };
   ctx.fillStyle = o.skin || SKIN; ctx.fillRect(0, 0, W, H);
-  const rnd = random(77);
+  const rnd = random(o.seed != null ? o.seed : 77);
   const spot = (x, y, rx, ry, rgb, a) => {
     const [px, py] = P(x, y), w = Math.abs(P(x + rx, y)[0] - px) || 1, h = Math.abs(P(x, y + ry)[1] - py) || 1;
     ctx.save(); ctx.translate(px, py); ctx.scale(w / 100, h / 100);
@@ -67,19 +82,24 @@ function paintFace(ctx, W, H, o = {}) {
   };
   for (let i = 0; i < 2600; i++) { // 살결
     ctx.fillStyle = rnd() > 0.5 ? "rgba(255,228,205,0.07)" : "rgba(140,78,55,0.07)";
-    ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H, 1 + rnd() * 3.5, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H, (1 + rnd() * 3.5) * k, 0, 7); ctx.fill();
   }
   spot(0, 1.79, 0.045, 0.028, "255,225,200", 0.2);   // 이마 빛
-  spot(0, 1.705, 0.0045, 0.022, "255,230,208", 0.3); // 콧등
-  spot(0, 1.684, 0.008, 0.007, "214,118,100", 0.2);
+  spot(0, 1.705 + noseL, 0.0045, 0.022, "255,230,208", 0.3); // 콧등
+  spot(0, 1.684 + noseL, 0.008 * noseW, 0.007, "214,118,100", 0.2);
   for (const s of [-1, 1]) {
-    spot(s * 0.047, 1.694, 0.023, 0.017, "206,104,88", 0.26);      // 볼
-    spot(s * EYE_X, 1.729, 0.023, 0.013, "130,74,58", 0.3);        // 눈두덩
-    spot(s * EYE_X, 1.7375, 0.019, 0.0035, "120,66,52", 0.3);      // 쌍꺼풀 선
-    spot(s * 0.0125, 1.712, 0.006, 0.02, "140,82,62", 0.26);       // 콧대 옆
-    spot(s * 0.0165, 1.678, 0.0055, 0.006, "130,70,52", 0.35);
-    spot(s * 0.0072, 1.6735, 0.0036, 0.0024, "70,32,26", 0.8);     // 콧구멍
-    spot(s * 0.0235, 1.6505, 0.004, 0.003, "130,62,54", 0.55);     // 입꼬리
+    spot(s * 0.047, 1.694, 0.023, 0.017, "206,104,88", 0.26 * flush);      // 볼
+    spot(s * EYE_X, 1.729 + eyd, 0.023 * eyeS, 0.013 * eyeS, "130,74,58", 0.3); // 눈두덩
+    if (eyeA === 0) {
+      spot(s * EYE_X, 1.7375 + eyd, 0.019 * eyeS, 0.0035 * eyeS, "120,66,52", 0.3); // 쌍꺼풀 선
+    } else { // 눈 각도(eyeAngle, rad): 바깥쪽이 올라가면 날카롭고 내려가면 온순하다
+      spot(s * (EYE_X - 0.0075 * eyeS), 1.7375 + eyd - eyeA * 0.0075 * eyeS, 0.0115 * eyeS, 0.0035 * eyeS, "120,66,52", 0.3);
+      spot(s * (EYE_X + 0.0075 * eyeS), 1.7375 + eyd + eyeA * 0.0075 * eyeS, 0.0115 * eyeS, 0.0035 * eyeS, "120,66,52", 0.3);
+    }
+    spot(s * 0.0125 * noseW, 1.712 + noseL * 0.5, 0.006, 0.02, "140,82,62", 0.26); // 콧대 옆
+    spot(s * 0.0165 * noseW, 1.678 + noseL, 0.0055, 0.006, "130,70,52", 0.35);
+    spot(s * 0.0072 * noseW, 1.6735 + noseL, 0.0036 * noseW, 0.0024, "70,32,26", 0.8); // 콧구멍
+    spot(s * 0.0235 * mouthW, 1.6505 + mouthC, 0.004, 0.003, "130,62,54", 0.55); // 입꼬리
     spot(s * 0.05, 1.645, 0.022, 0.022, "150,95,74", 0.16);        // 턱선
     spot(s * 0.068, 1.675, 0.018, 0.036, "112,68,50", 0.24);       // 얼굴 옆면
     spot(s * 0.049, 1.67, 0.019, 0.009, "136,86,66", 0.2);         // 광대 아래
@@ -88,44 +108,65 @@ function paintFace(ctx, W, H, o = {}) {
   spot(0, 1.6355, 0.014, 0.004, "130,74,56", 0.34);
   spot(0, 1.62, 0.016, 0.008, "255,222,200", 0.16);
   spot(0, 1.6, 0.06, 0.012, "120,72,52", 0.4);
-  // 검미(劍眉): 안쪽에서 바깥 위로 뻗는 눈썹을 털 한 올씩
+  // 검미(劍眉): 안쪽에서 바깥 위로 뻗는 눈썹을 털 한 올씩. browAngle=기울기(rad), browThick=굵기, browGap=간격, browLen=길이
+  const bx0 = 0.0115 + browG, bx1 = 0.0535 + browG, bs = browL * ((bx1 - bx0) / 0.042);
+  const browPts = (browA === 0 && browG === 0 && browL === 1)
+    ? [[0.0115, 1.7425], [0.024, 1.747], [0.038, 1.7522], [0.0535, 1.7545]]
+    : [[bx0, 1.7425], [bx0 + 0.0125 * bs, 1.747 + browA * 0.0125 * browL],
+       [bx0 + 0.0265 * bs, 1.7522 + browA * 0.0265 * browL], [bx0 + 0.042 * bs, 1.7545 + browA * 0.042 * browL]];
   for (const s of [-1, 1]) {
-    const line = spline([[0.0115, 1.7425], [0.024, 1.747], [0.038, 1.7522], [0.0535, 1.7545]], 24);
+    const line = spline(browPts, 24);
     line.forEach(([x, y], i) => {
-      const k = i / (line.length - 1), th = mix(0.0042, 0.0013, k);
-      spot(s * x, y, 0.0042, th * 1.25, brow, 0.3);
+      const kk = i / (line.length - 1), th = mix(0.0042, 0.0013, kk) * browT;
+      spot(s * x, y, 0.0042 * browT, th * 1.25, brow, 0.3);
       for (let h = 0; h < 4; h++) {
         const ox = x + (rnd() - 0.5) * 0.002, oy = y + (rnd() - 0.5) * th * 1.7;
-        const [ax, ay] = P(s * ox, oy), [bx, by] = P(s * (ox + 0.0055), oy + mix(0.0028, 0.0004, k));
-        ctx.strokeStyle = `rgba(${browStroke},${0.5 + rnd() * 0.4})`; ctx.lineWidth = 1.4;
+        const [ax, ay] = P(s * ox, oy), [bx, by] = P(s * (ox + 0.0055 * browL), oy + mix(0.0028, 0.0004, kk) * browL);
+        ctx.strokeStyle = `rgba(${browStroke},${0.5 + rnd() * 0.4})`; ctx.lineWidth = 1.4 * k;
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
       }
     });
   }
-  // 입술
+  // 입술: mouthWidth=폭, mouthThick=두께, mouthCurve=입꼬리(+/−)
   const shape = (pts, fill) => {
     ctx.fillStyle = fill; ctx.beginPath();
     const s = spline(pts, 8);
     s.forEach(([x, y], i) => { const [px, py] = P(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
     ctx.closePath(); ctx.fill();
   };
-  ctx.filter = "blur(1.2px)";
-  shape([[-0.0228, 1.6507], [-0.012, 1.6566], [-0.0045, 1.6588], [0, 1.6572], [0.0045, 1.6588], [0.012, 1.6566],
-    [0.0228, 1.6507], [0.01, 1.6502], [0, 1.6507], [-0.01, 1.6502], [-0.0228, 1.6507]], "rgba(158,82,72,0.9)");
-  shape([[-0.0215, 1.6501], [0, 1.6499], [0.0215, 1.6501], [0.013, 1.6438], [0, 1.6416], [-0.013, 1.6438], [-0.0215, 1.6501]],
-    "rgba(178,98,86,0.85)");
+  const upperPts = [[-0.0228, 1.6507], [-0.012, 1.6566], [-0.0045, 1.6588], [0, 1.6572], [0.0045, 1.6588], [0.012, 1.6566],
+    [0.0228, 1.6507], [0.01, 1.6502], [0, 1.6507], [-0.01, 1.6502], [-0.0228, 1.6507]];
+  const lowerPts = [[-0.0215, 1.6501], [0, 1.6499], [0.0215, 1.6501], [0.013, 1.6438], [0, 1.6416], [-0.013, 1.6438], [-0.0215, 1.6501]];
+  const seamPts = [[-0.0235, 1.6512], [-0.009, 1.6501], [0, 1.6508], [0.009, 1.6501], [0.0235, 1.6512]];
+  const dnaMouth = !(mouthW === 1 && mouthT === 1 && mouthC === 0);
+  const mpt = ([x, y]) => { const u = Math.min(1, Math.abs(x) / 0.023); return [x * mouthW, 1.6505 + (y - 1.6505) * mouthT + mouthC * u * u]; };
+  const U = dnaMouth ? upperPts.map(mpt) : upperPts, L = dnaMouth ? lowerPts.map(mpt) : lowerPts, S = dnaMouth ? seamPts.map(mpt) : seamPts;
+  ctx.filter = `blur(${1.2 * k}px)`;
+  shape(U, `rgba(${lipTone},0.9)`);
+  shape(L, `rgba(${lipTone2},0.85)`);
   ctx.filter = "none";
-  ctx.strokeStyle = "rgba(86,36,30,0.85)"; ctx.lineWidth = 2.6; ctx.beginPath();
-  spline([[-0.0235, 1.6512], [-0.009, 1.6501], [0, 1.6508], [0.009, 1.6501], [0.0235, 1.6512]], 8)
-    .forEach(([x, y], i) => { const [px, py] = P(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+  ctx.strokeStyle = `rgba(${lipLine},0.85)`; ctx.lineWidth = 2.6 * k; ctx.beginPath();
+  spline(S, 8).forEach(([x, y], i) => { const [px, py] = P(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
   ctx.stroke();
   spot(0, 1.6455, 0.008, 0.002, "255,214,204", 0.45);
-  if (age) paintWrinkles(ctx, P, spot, age);
-  if (o.stubble) paintStubble(ctx, W, H, spot, o.stubble, browStroke, rnd);
+  if (o.lidLine) { // NPC DNA: 윗눈꺼풀 선 — 눈 크기·각도에 맞춰 눈매를 살린다
+    ctx.strokeStyle = `rgba(74,40,30,${o.lidLine})`; ctx.lineWidth = 2.0 * k; ctx.lineCap = "round";
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      spline([[s * (EYE_X - 0.014 * eyeS), EYE_Y + eyd + eyeA * -0.014 * eyeS],
+        [s * EYE_X, EYE_Y + 0.0064 * eyeS + eyd],
+        [s * (EYE_X + 0.015 * eyeS), EYE_Y + eyd + eyeA * 0.015 * eyeS]], 10)
+        .forEach(([x, y], i) => { const [px, py] = P(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+      ctx.stroke();
+    }
+  }
+  if (o.mole) spot(o.mole[0], o.mole[1], 0.0032, 0.0032, "92,54,44", 0.72); // 점(사마귀)
+  if (age) paintWrinkles(ctx, P, spot, age, k);
+  if (o.stubble) paintStubble(ctx, W, H, spot, o.stubble, browStroke, rnd, k);
 }
 
 // 짧게 깎은 수염 자국: 인중·턱·턱선에 옅은 그늘과 점
-function paintStubble(ctx, W, H, spot, amount, rgb, rnd) {
+function paintStubble(ctx, W, H, spot, amount, rgb, rnd, k = 1) {
   for (const s of [-1, 1]) {
     spot(s * 0.014, 1.664, 0.018, 0.007, rgb, 0.22 * amount);
     spot(s * 0.04, 1.63, 0.026, 0.02, rgb, 0.24 * amount);
@@ -135,7 +176,7 @@ function paintStubble(ctx, W, H, spot, amount, rgb, rnd) {
   const dot = (a, y) => {
     const [u, v] = headUV(a, y);
     ctx.fillStyle = `rgba(${rgb},${(0.16 + rnd() * 0.34) * amount})`;
-    ctx.beginPath(); ctx.arc(u * W, (1 - v) * H, 0.7 + rnd() * 0.9, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(u * W, (1 - v) * H, (0.7 + rnd() * 0.9) * k, 0, 7); ctx.fill();
   };
   for (let i = 0; i < 2400; i++) { // 턱선과 턱
     const u = rnd() * 2 - 1;
@@ -145,15 +186,15 @@ function paintStubble(ctx, W, H, spot, amount, rgb, rnd) {
 }
 
 // 주름: 그늘 선 아래에 밝은 선을 붙여 골이 패인 것처럼 보이게 한다
-function paintWrinkles(ctx, P, spot, age) {
+function paintWrinkles(ctx, P, spot, age, k = 1) {
   const line = (pts, width, alpha) => {
     for (const [dy, rgb, a, w] of [[0, "104,52,36", alpha, width], [-0.0016, "255,222,200", alpha * 0.45, width * 0.8]]) {
-      ctx.strokeStyle = `rgba(${rgb},${a * age})`; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath();
+      ctx.strokeStyle = `rgba(${rgb},${a * age})`; ctx.lineWidth = w * k; ctx.lineCap = "round"; ctx.beginPath();
       spline(pts, 10).forEach(([x, y], i) => { const [px, py] = P(x, y + dy); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
       ctx.stroke();
     }
   };
-  ctx.filter = "blur(1px)";
+  ctx.filter = `blur(${1 * k}px)`;
   line([[-0.04, 1.775], [-0.02, 1.779], [0, 1.776], [0.02, 1.7795], [0.04, 1.775]], 3, 0.5);
   line([[-0.034, 1.787], [-0.012, 1.79], [0.01, 1.788], [0.034, 1.787]], 2.6, 0.42);
   line([[-0.026, 1.7655], [0, 1.7665], [0.026, 1.7645]], 2.2, 0.3);
@@ -171,7 +212,7 @@ function paintWrinkles(ctx, P, spot, age) {
     spot((rnd() - 0.5) * 0.12, 1.66 + rnd() * 0.17, 0.002 + rnd() * 0.002, 0.002 + rnd() * 0.0015, "122,76,48", 0.22 * age);
 }
 
-function paintEye(ctx, W, H) {
+export function paintEye(ctx, W, H) {
   const rnd = random(5);
   const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, "#9a8a86"); bg.addColorStop(0.42, "#ece6df"); bg.addColorStop(1, "#d9cec8");

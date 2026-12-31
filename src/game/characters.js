@@ -1,15 +1,16 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612310900";
-import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612310900";
-import { loadHeroPlayer } from "./hero-player.js?v=202612310900";
-import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js?v=202612310900";
-import { windMat } from "./wind.js?v=202612310900";
-import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612310900";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612310900";
-import { addCollider } from "./physics.js?v=202612310900";
-import { Part } from "./geom.js?v=202612310900";
-import { createAbbotAvatar } from "./rig.js?v=202612310900";
+import { M, S } from "./state.js?v=202612311000";
+import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612311000";
+import { loadHeroPlayer } from "./hero-player.js?v=202612311000";
+import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js?v=202612311000";
+import { windMat } from "./wind.js?v=202612311000";
+import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612311000";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612311000";
+import { addCollider } from "./physics.js?v=202612311000";
+import { Part } from "./geom.js?v=202612311000";
+import { createAbbotAvatar } from "./rig.js?v=202612311000";
+import { createNpcV2Avatar } from "./npc-v2.js?v=202612311000";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).
@@ -298,7 +299,7 @@ export const horseMesh = (() => {
   return horse;
 })();
 
-export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
+export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0, opts = {}) {
   // ?legacyabbot=1 (테스트 전용): 방장 스님도 예전 일반 승려 모델로 그려 전/후 비교 캡처를 찍는다
   const legacyAbbot = typeof location !== "undefined" && /[?&]legacyabbot=1(&|$)/.test(location.search);
   let m;
@@ -311,6 +312,19 @@ export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0) {
         delete person.heroAnimate; person.heroState = null;
         const heroGroup = person.group;
         Object.assign(person, fb, { group: heroGroup, isHero: false, hero: false });
+      },
+    });
+  } else if (opts && opts.npcV2 && !HERO_NPCS[id] && id !== "shaolin_abbot") {
+    // 일반 NPC 원형 모델 v2(소림 파일럿): dna 는 프로필 실필드(id·name·title·age·grit·martial·personality·origin)에서 결정적으로.
+    // 로드에 실패하면 예전 일반 인물(makePerson)로 안전 폴백.
+    m = createNpcV2Avatar(M.chunkGroup, {
+      id, profile: opts.profile || null, role, job: opts.job, roleTitle: opts.roleTitle || name, name,
+      onFail: (person, g) => {
+        g.scale.set(1, 1, 1);
+        const fb = makePerson(color, color, g, styleForNpc(name, role), id + name);
+        delete person.heroAnimate; person.heroState = null;
+        const v2Group = person.group;
+        Object.assign(person, fb, { group: v2Group, isHero: false, hero: false, npcV2: null });
       },
     });
   } else {

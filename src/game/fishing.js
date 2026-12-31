@@ -10,24 +10,24 @@
 //  · HUD #fishPill: 상태 문구 + 장력/진행 바 + [챔질!] [감기] [놓기] 버튼(탭·홀드) — 기존 E(상호작용)·F(공격)도 함께.
 //  · 검수 훅(?test=1): ?fishSpot=1 · ?fishWaterWalk=1 · ?fishDemo=cast|bite|reel|caught · window.__testFishing().
 
-import { M, S } from "./state.js?v=202612310900";
-import { box, cyl, glowMat } from "./scene.js?v=202612310900";
-import { addCollider, addCircleCollider, addPlatform, addRamp, waterAt } from "./physics.js?v=202612310900";
-import { $ } from "./dom.js?v=202612310900";
-import { toast } from "./ui.js?v=202612310900";
-import { playSfx } from "./audio.js?v=202612310900";
-import { grantItem, itemCount, itemDefById } from "./economy.js?v=202612310900";
-import { spawnHit } from "./combat-fx.js?v=202612310900";
-import { tagOccluder } from "./occluder.js?v=202612310900";
-import { computePlayerFiveAxes } from "./realm.js?v=202612310900";
-import { martialArtDefs } from "./data.js?v=202612310900";
+import { M, S } from "./state.js?v=202612311000";
+import { box, cyl, glowMat } from "./scene.js?v=202612311000";
+import { addCollider, addCircleCollider, addPlatform, addRamp, waterAt } from "./physics.js?v=202612311000";
+import { $ } from "./dom.js?v=202612311000";
+import { toast } from "./ui.js?v=202612311000";
+import { playSfx } from "./audio.js?v=202612311000";
+import { grantItem, itemCount, itemDefById } from "./economy.js?v=202612311000";
+import { spawnHit } from "./combat-fx.js?v=202612311000";
+import { tagOccluder } from "./occluder.js?v=202612311000";
+import { computePlayerFiveAxes } from "./realm.js?v=202612311000";
+import { martialArtDefs } from "./data.js?v=202612311000";
 import {
   HZ_FISHING, FISH_SPECIES, FISHING_SPOTS, WATER_WALK, FISHING_TUNING,
   isFishingHub, fishById, fishDisplayName, fishingCondition, pickSpecies, spiritShare,
   canWaterWalk, waterWalkDrainPerSec, waterWalkBlockMessage, anglerRankFromAxes,
   createFishingState, startFishing, stepFishing, fishingHook, fishingReelTap, fishingCancel,
   fishingSurge, rankFactors, castBobber, castSpotFor, fishWeight, fishingHudModel, fishingOutcomeLine,
-} from "./fishing-rules.js?v=202612310900";
+} from "./fishing-rules.js?v=202612311000";
 
 const HZ = HZ_FISHING;
 const FISH_SEED = 20261231;

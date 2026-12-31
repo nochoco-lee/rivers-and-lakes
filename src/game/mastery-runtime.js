@@ -4,16 +4,16 @@
 //
 // 불변: 플레이어의 매화장 등반 런(S.plumClimb)·기록(PB)은 절대 건드리지 않는다.
 // 플레이어가 등반 중이면 매화장 실연은 바닥에서 기다린다.
-import { scene } from "./scene.js?v=202612310900";
-import { M, S } from "./state.js?v=202612310900";
-import { spawnHit } from "./combat-fx.js?v=202612310900";
-import { playSfx } from "./audio.js?v=202612310900";
-import { toast } from "./ui.js?v=202612310900";
+import { scene } from "./scene.js?v=202612311000";
+import { M, S } from "./state.js?v=202612311000";
+import { spawnHit } from "./combat-fx.js?v=202612311000";
+import { playSfx } from "./audio.js?v=202612311000";
+import { toast } from "./ui.js?v=202612311000";
 import {
   createDummyState, strikeDummy, stepDummySpring, createPlumDemoState, stepPlumDemo,
   debugPlacePlumMaster, NOVICE_SLIP_LINE, npcStrikePower,
   playerStrikePower,
-} from "./mastery-demo.js?v=202612310900";
+} from "./mastery-demo.js?v=202612311000";
 
 // ── 소림 연무장 목인 실연 배치: 서로 가까운 두 목인(4.6m 간격) ─────────
 // 마스터(연무장 사형 법오) → (-16, 36) 목인 / 하수(소림 무승 각명) → (-19, 39.5) 목인
@@ -174,6 +174,7 @@ function applyPlumPose(npc, actor) {
   npc.demoLock = true;
   npc.pos.set(actor.pos.x, actor.pos.y, actor.pos.z);
   npc.demoYaw = actor.yaw;
+  npc.mesh.plumPhase = actor.phase || null; // NPC v2: 경공 도약(hop)·미끄러짐(slip) 자세를 클립 위에 얹는다
 }
 
 function movePlumEventFx(ev, course, rt) {

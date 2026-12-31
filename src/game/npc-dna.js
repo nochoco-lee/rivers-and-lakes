@@ -1,0 +1,273 @@
+// npc-dna.js — 일반 NPC 외형 DNA (순수·결정적, DOM/THREE 없음)
+//   data/npc-profiles.json(소림 115명)의 실제 필드(id·name·title·age·stats.grit·stats.martial·personality·origin)와
+//   hub-layouts 의 role·job·roleTitle 로부터 같은 입력 → 같은 외형(얼굴 파라미터·키/체격·머리·옷 색)을 만든다.
+//
+//   · 소림 승려 고증(필수): 승려는 반드시 bald(민머리). 속인·향객·상인·노부·산문 손님·속가 인물은
+//     나이·성별·직함에 맞게 topknot(상투) / loose(묶은 긴머리) / bun(쪽머리) 중 하나.
+//   · 키는 0.94~1.05 (y=0 기준 스케일 — 발이 바닥에 뜨거나 파묻히지 않는다). 체격은 어깨·몸통 폭 배수.
+//   · 얼굴 파라미터는 hero-face.js paintFace 의 DNA 옵션(눈 위치/크기/각도, 눈썹 각도/두께/간격, 코 폭/길이,
+//     입 폭/두께/표정, 주름/수염 강도, 따뜻한 피부 톤 팔레트)으로 그대로 들어간다.
+
+// ---------- 작은 수학 유틸 ----------
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** FNV-1a 32bit 문자열 해시 — 어디서나 같은 값 */
+export function dnaHash(str) {
+  let h = 2166136261 >>> 0;
+  const s = String(str);
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+/** 시드 결정적 난수 (mulberry32) → () => [0,1) */
+export function dnaRandom(seed) {
+  let a = (seed >>> 0) || 1;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- 따뜻한 동양 피부 톤 팔레트 ----------
+export const NPC_SKIN_TONES = ["#c58c69", "#c99470", "#be8360", "#b77a58", "#d09a77", "#c68a62", "#b98062", "#cf9877"];
+
+// ---------- 의복 팔레트 (절제된 저채도) ----------
+// 승려 = 승복 톤(회색·먹색·황갈·누런 가사·청회·남회·황토·회갈). 속인 = 한복·포 톤.
+export const MONK_PALETTES = [
+  { key: "m0", name: "회색 승복", robe: 0x77726a, robeDark: 0x4a453d, inner: 0xcdc6b4, sash: 0x4a3a2c, trousers: 0x3a3a3c },
+  { key: "m1", name: "먹색 승복", robe: 0x34322f, robeDark: 0x1f1d1b, inner: 0xc4bca8, sash: 0x40342a, trousers: 0x2a2a2e },
+  { key: "m2", name: "황갈 승복", robe: 0x8a6a3c, robeDark: 0x5c4424, inner: 0xd6c8aa, sash: 0x5a3e22, trousers: 0x3e3a32 },
+  { key: "m3", name: "누런 가사", robe: 0xa4813f, robeDark: 0x6e5426, inner: 0xded2b8, sash: 0x7a3a22, trousers: 0x45403a },
+  { key: "m4", name: "청회 승복", robe: 0x5c6668, robeDark: 0x39444a, inner: 0xcac8ba, sash: 0x3c3a34, trousers: 0x30363a },
+  { key: "m5", name: "남회 승복", robe: 0x404a58, robeDark: 0x262e3a, inner: 0xc8c4b6, sash: 0x3a2e26, trousers: 0x2c2e36 },
+  { key: "m6", name: "황토 승복", robe: 0x7a6338, robeDark: 0x4e3f22, inner: 0xd2c6ac, sash: 0x4a3422, trousers: 0x38342c },
+  { key: "m7", name: "회갈 승복", robe: 0x6a6052, robeDark: 0x453c30, inner: 0xc8beaa, sash: 0x5a2e22, trousers: 0x34302a },
+];
+export const LAY_PALETTES = [
+  { key: "l0", name: "무명 베이지", robe: 0xb8a888, robeDark: 0x7d725a, inner: 0xe4dcc6, sash: 0x5a4a36, trousers: 0x55504a },
+  { key: "l1", name: "쪽빛 무명", robe: 0x3e5e7e, robeDark: 0x263c54, inner: 0xdcd8c8, sash: 0x8a6a3a, trousers: 0x3a3c44 },
+  { key: "l2", name: "다갈 포", robe: 0x7c5c3e, robeDark: 0x503a26, inner: 0xd8cfb8, sash: 0x3a2e22, trousers: 0x4a443a },
+  { key: "l3", name: "숯색 포", robe: 0x43423e, robeDark: 0x2a2926, inner: 0xcfc8b6, sash: 0x6a4e32, trousers: 0x3a3834 },
+  { key: "l4", name: "자주빛", robe: 0x7a4050, robeDark: 0x4e2834, inner: 0xe0d4c2, sash: 0x8a6a3a, trousers: 0x40343a },
+  { key: "l5", name: "옥색", robe: 0x4e7a6a, robeDark: 0x305044, inner: 0xdad8c4, sash: 0x7a5a34, trousers: 0x3c443e },
+  { key: "l6", name: "황토", robe: 0x9a7a4a, robeDark: 0x66502e, inner: 0xe0d6be, sash: 0x5a3a26, trousers: 0x4c453a },
+  { key: "l7", name: "연회", robe: 0x9a9a94, robeDark: 0x66665e, inner: 0xe6e0d2, sash: 0x4a4a52, trousers: 0x44464c },
+  { key: "l8", name: "쪽물", robe: 0x2e4a6a, robeDark: 0x1c3048, inner: 0xd4d4c6, sash: 0xa8843c, trousers: 0x2e323c },
+  { key: "l9", name: "아청", robe: 0x384858, robeDark: 0x222e3a, inner: 0xd0ccbc, sash: 0x6a4a2e, trousers: 0x30323a },
+  { key: "l10", name: "살구빛", robe: 0xb88a7a, robeDark: 0x805c50, inner: 0xeee2d0, sash: 0x6a4a3a, trousers: 0x5a4a44 },
+  { key: "l11", name: "초록빛", robe: 0x6a8a70, robeDark: 0x46604a, inner: 0xe8e2d0, sash: 0x8a5a44, trousers: 0x4a4e46 },
+  { key: "l12", name: "보라빛", robe: 0x6e5a7a, robeDark: 0x463a50, inner: 0xe4dccc, sash: 0x9a7a44, trousers: 0x40384a },
+  { key: "l13", name: "노란 베", robe: 0xc0a86a, robeDark: 0x86703e, inner: 0xf0e8d2, sash: 0x7a4a30, trousers: 0x5a5040 },
+];
+const FEMALE_LAY_PALETTES = [10, 11, 12, 13, 7, 1, 8];
+const MALE_LAY_PALETTES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 6, 0];
+
+// ---------- 소림사 115명 승려/속인 분류 (data/npc-profiles.json · hub-layouts.json 전수 확인) ----------
+// 법명 접두(혜·각·도·법·청·심·무·정·원·연·성·고·수·문·차·기·묵 등)와 승려 직함(승려·무승·노승·행자승·시자·사범·제자·
+// 좌주·법사·장로·주사·지갑·향도승…) 및 배경·인연 문구("방장 시자" "스님의 수제자" "노승끼리")로 확정한 목록이다.
+// 방장 스님(shaolin_abbot)은 전용 hero_abbot 모델이라 여기 포함되지만 v2 파일럿에서는 교체하지 않는다.
+export const SHAOLIN_MONK_IDS = new Set([
+  "shaolin_abbot",
+  "shaolin_guard1", "shaolin_guard2", "shaolin_inner_guard", "shaolin_pavilion_monk", "shaolin_sweeper", "shaolin_path_monk2",
+  "shaolin_host", "shaolin_cook", "shaolin_sect_pharmacist", "shaolin_sect_smith", "shaolin_npc1", "shaolin_disciple2",
+  "shaolin_patrol1", "shaolin_bell_monk", "shaolin_drum_monk", "shaolin_kitchen_diner", "shaolin_kitchen_helper",
+  "shaolin_dining_cook", "shaolin_dining_six", "shaolin_tea_monk", "shaolin_tea_drinker", "shaolin_assembly_clerk",
+  "shaolin_train_master", "shaolin_train_disciple", "shaolin_nahan_master", "shaolin_nahan_disciple", "shaolin_chant_elder",
+  "shaolin_chant_monk", "shaolin_zen_master", "shaolin_zen_monk", "shaolin_sermon_master", "shaolin_sermon_monk",
+  "shaolin_west_dorm_monk", "shaolin_east_dorm_monk", "shaolin_novice", "shaolin_herb_monk", "shaolin_pagoda_keeper",
+  "shaolin_pagoda_storekeeper", "shaolin_med_helper", "shaolin_king_guard", "shaolin_king_monk", "shaolin_outer_walker",
+  "shaolin_chief_disciple", "shaolin_librarian", "shaolin_discipline", "shaolin_elder", "shaolin_sutra_copy",
+  "shaolin_vinaya_disciple", "shaolin_ancestor_keeper", "shaolin_sermon_core", "shaolin_dharma_meditator",
+  "shaolin_elder_core", "shaolin_zen_dorm_monk", "shaolin_monk_dorm1", "shaolin_monk_dorm2", "shaolin_abbot_attendant",
+  "shaolin_garden_keeper", "shaolin_core_walker", "shaolin_arena_master", "shaolin_arena_attendant", "shaolin_arena_rumor_monk",
+  "shaolin_arena_watcher", "shaolin_arena_trainee1", "shaolin_arena_trainee2", "shaolin_arena_spectator1",
+  "shaolin_herbgarden_monk", "shaolin_teapav_master", "shaolin_teapav_gomaster", "shaolin_plum_master", "shaolin_plum_disciple",
+  "shaolin_plum_archer", "shaolin_stele_keeper", "shaolin_stele_pilgrim",
+]);
+// 속인 여성(이름·배경의 '그녀'·직함으로 확인) — 쪽머리/묶은머리 배정
+export const SHAOLIN_FEMALE_IDS = new Set([
+  "shaolin_clothier", "shaolin_restaurant", "shaolin_tea", "shaolin_resident2", "shaolin_resident5", "shaolin_traveler1",
+  "shaolin_school_student", "shaolin_rest_guest", "shaolin_stall_tteok", "shaolin_stall_herb", "shaolin_stall_tea",
+  "shaolin_pilgrim1", "shaolin_pilgrim2", "shaolin_pilgrim3", "shaolin_inn_rumor", "shaolin_market_incense",
+]);
+const MONK_TITLE_RE = /승려|스님|무승|노승|행자승|행자|대사|주지|방장|좌주|법사|장로|사형|사범|제자|시자|주사|면벽\s*고수|향도승|수문승|차승|약초승|순례승|소문승|연습승|수련승|구경승|참배\s*승리|승$/;
+const DHARMA_PREFIX = /^(혜|각|도|법|청|심|무|정|원|연|성|고|수|문|차|기|묵|선|여)/;
+
+/** 프로필/레이아웃 입력에서 승려 여부. 소림 115명은 확정 목록, 그 밖은 직함·법명 규칙으로 판정. */
+export function isMonkProfile(input = {}) {
+  const id = String(input.id || "");
+  if (SHAOLIN_MONK_IDS.has(id)) return true;
+  const title = `${input.title || ""} ${input.roleTitle || ""}`.trim();
+  if (title && MONK_TITLE_RE.test(title)) return true;
+  const name = String(input.name || "");
+  if (/^(shaolin_|sobor_)/.test(id)) return false; // 소림 확정 목록에 없는 id 는 속인
+  return name.length === 2 && DHARMA_PREFIX.test(name) && /승|사|자|주|법/.test(title);
+}
+/** 속인 여성 여부 (소림 확정 목록 + 이름 끝 글자 휴리스틱). 승려는 항상 남성. */
+export function isFemaleProfile(input = {}) {
+  if (isMonkProfile(input)) return false;
+  const id = String(input.id || "");
+  if (SHAOLIN_FEMALE_IDS.has(id)) return true;
+  if (/^shaolin_|^sobor_/.test(id)) return false;
+  return /[아연령분하선심옥롱정숙]$/.test(String(input.name || "")) && !/노인|영감|장인|선생/.test(`${input.title || ""}${input.job || ""}`);
+}
+
+// ---------- 성격 → 표정·눈썹 기울기 ----------
+const BROW_TILT = { 엄격함: 0.11, 냉철함: 0.09, 호승심: 0.1, 의협심: 0.06, 과묵함: 0.04, 신중함: 0.02, 무뚝뚝함: 0.02 };
+const MOUTH_CURVE = { 쾌활함: 0.0024, 익살스러움: 0.0022, 낙천적: 0.002, 다정함: 0.0014, 온화함: 0.0012, 자애로움: 0.0012, 겸손함: 0.0006, 호기심: 0.0008, 무뚝뚝함: -0.0012, 엄격함: -0.0014, 냉철함: -0.001, 과묵함: -0.0008, 인내심: 0 };
+
+const hex2 = (n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, "0");
+
+/** 나이·성별·직함으로 머리색. 청년 흑갈 → 중년 소금후추 → 노인 은백/백발 */
+export function hairColorFor(age, seed = 0) {
+  const r = dnaRandom(seed ^ 0x9e3779b9)();
+  if (age < 28) return [0x1a1410, 0x231a13, 0x2c2118][Math.floor(r * 3) % 3];
+  if (age < 44) return [0x1c1612, 0x241b15, 0x32261c][Math.floor(r * 3) % 3];
+  if (age < 58) return [0x4a443c, 0x5a534a, 0x6a6258][Math.floor(r * 3) % 3]; // 소금후추
+  if (age < 70) return [0x8a857c, 0x9a958c, 0xa8a49c][Math.floor(r * 3) % 3]; // 짙은 회색
+  return [0xd2cec6, 0xe0dcd4, 0xc6c2ba][Math.floor(r * 3) % 3];             // 은백/백발
+}
+
+/**
+ * NPC 외형 DNA. input = 프로필(data/npc-profiles.json 항목) 또는 { id, name, roleTitle, role, job, age, grit, martial, personality, origin }
+ * 또는 { profile, role, job, roleTitle, id } — 필드는 있는 쪽에서 읽는다. 결정적(같은 입력 → 같은 출력).
+ */
+export function npcDna(input = {}) {
+  const p = input.profile || input;
+  const id = String(p.id || input.id || "");
+  const name = String(p.name || input.name || "");
+  const title = String(p.title || p.roleTitle || input.title || input.roleTitle || "");
+  const role = String(input.role || p.role || "");
+  const job = String(input.job || p.job || "");
+  const age = clamp(Number(p.age ?? input.age ?? 36), 8, 96);
+  const stats = p.stats || {};
+  const grit = clamp(Number(p.grit ?? stats.grit ?? input.grit ?? 45), 0, 100);
+  const martial = clamp(Number(p.martial ?? stats.martial ?? input.martial ?? 10), 0, 100);
+  const personality = String(p.personality || input.personality || "");
+  const origin = String(p.origin || input.origin || "");
+  const seed = dnaHash([id, name, title, role, job, age, grit, martial, personality, origin].join("|"));
+  const rnd = dnaRandom(seed);
+  const R = () => rnd();
+  const monk = isMonkProfile({ id, name, title, role, job });
+  const gender = isFemaleProfile({ id, name, title, role, job }) ? "f" : "m";
+
+  // ── 머리 ──
+  let hair;
+  if (monk) hair = "bald";
+  else if (gender === "f") hair = age < 17 ? "loose" : "bun";
+  else if (age < 16) hair = R() < 0.5 ? "loose" : "topknot";
+  else {
+    const looseBias = role === "martial" ? 0.55
+      : /선생|학동|서생|여행|순례|거지|소문객|장꾼|손님|참배|학동|노인/.test(`${title} ${job}`) ? 0.5 : 0.14;
+    hair = R() < looseBias ? "loose" : "topknot";
+    if (age >= 62 && R() < 0.5) hair = "loose";
+  }
+  const hairR = dnaRandom(seed ^ 0x51ed270b)();
+  const hairColor = hair === "bald" ? 0x1c1612 : hairColorFor(age, Math.floor(hairR * 1e9));
+
+  // ── 키·체격 (키 0.94~1.05 고정 범위, y=0 기준 스케일) ──
+  let height = 0.99 + (R() - 0.5) * 0.075 + (martial - 30) / 100 * 0.018 + (grit - 50) / 100 * 0.014;
+  if (age > 66) height -= (age - 66) * 0.0009;              // 노쇠로 조금 작아진다
+  if (age < 18) height = 0.94 + R() * 0.02;                 // 아직 자라는 아이·소년
+  height = clamp(height, 0.94, 1.05);
+  let build = 0.985 + (R() - 0.5) * 0.07 + (grit - 50) / 100 * 0.05 + (martial > 55 ? 0.02 : 0);
+  if (gender === "f") build -= 0.035;
+  if (age < 18) build -= 0.03;
+  build = clamp(build, 0.92, 1.06);
+
+  // ── 얼굴 ──
+  const ageW = clamp((age - 26) / 56, 0, 1);                 // 26세 0 → 82세 1 (주름 강도)
+  const skin = NPC_SKIN_TONES[Math.floor(R() * NPC_SKIN_TONES.length) % NPC_SKIN_TONES.length];
+  // 눈썹색: 나이 들면 회백 → 백발. 장문인 기본값("44,24,16" / "30,16,10") 계열에서 출발
+  let browRgb, browStrokeRgb;
+  if (age < 50) {
+    const pal = [["44,24,16", "30,16,10"], ["52,30,18", "36,20,10"], ["38,22,14", "26,14,8"], ["48,32,22", "32,20,12"]];
+    [browRgb, browStrokeRgb] = pal[Math.floor(R() * pal.length) % pal.length];
+  } else if (age < 66) {
+    [browRgb, browStrokeRgb] = [["112,106,96", "84,78,70"], ["128,120,108", "96,90,80"]][Math.floor(R() * 2) % 2];
+  } else {
+    [browRgb, browStrokeRgb] = [["214,208,196", "170,164,150"], ["196,190,178", "150,144,132"], ["228,222,210", "186,180,166"]][Math.floor(R() * 3) % 3];
+  }
+  const browTilt = (BROW_TILT[personality] ?? 0.02) * (age > 60 ? 0.6 : 1);
+  const browAngle = clamp(browTilt + (R() - 0.5) * 0.16, -0.14, 0.3);
+  const browThick = clamp((gender === "f" ? 0.62 + R() * 0.3 : 0.8 + R() * 0.55) * (age > 55 ? 1.08 : 1), 0.55, 1.45);
+  const browGap = (R() - 0.5) * 0.004 + (personality === "엄격함" || personality === "냉철함" ? -0.001 : 0);
+  const browLen = 0.9 + R() * 0.2;
+  const eyeY = 1.728 + (R() - 0.5) * 0.004;
+  const eyeScale = 0.88 + R() * 0.26;
+  const eyeAngle = (R() - 0.5) * 0.24 + (personality === "엄격함" ? 0.04 : 0);
+  const lidLine = clamp(0.16 + R() * 0.26 - (age > 60 ? 0.05 : 0), 0.08, 0.48);
+  const noseWidth = 0.86 + R() * 0.32;
+  const noseLen = (R() - 0.5) * 0.004;
+  const mouthWidth = (gender === "f" ? 0.88 : 0.92) + R() * 0.2;
+  const mouthThick = (gender === "f" ? 1.0 : 0.86) + R() * 0.26;
+  const mouthCurve = clamp((MOUTH_CURVE[personality] ?? 0) + (R() - 0.5) * 0.0016, -0.0026, 0.003);
+  const flush = 0.78 + R() * 0.5;
+  const lipPals = gender === "f"
+    ? [["166,92,88", "186,108,100", "100,48,44"], ["154,86,80", "176,102,94", "92,44,40"], ["170,100,90", "190,114,104", "104,52,46"]]
+    : [["150,84,72", "172,98,88", "84,40,34"], ["140,78,68", "160,92,82", "78,36,30"], ["158,90,80", "178,104,94", "88,42,36"]];
+  const lp = lipPals[Math.floor(R() * lipPals.length) % lipPals.length];
+  const stubble = monk ? (age >= 68 ? 0.16 : 0)
+    : gender === "m" ? clamp((age < 20 ? 0.18 : 0.32 + R() * 0.55 + (age >= 30 ? 0.15 : 0)) * (age > 62 ? 0.55 : 1), 0, 1) : 0;
+  const mole = R() < 0.26 ? [Math.round((R() - 0.5) * 0.08 * 1000) / 1000, Math.round((1.63 + R() * 0.13) * 1000) / 1000] : null;
+
+  // ── 옷 팔레트 ──
+  let pal;
+  if (monk) {
+    // 사범·장로·노승은 누런 가사/황갈 계열, 잡역·수행승은 회색·먹색·청회 계열로 편향
+    const senior = /장로|방장|법사|좌주|사범|노승|주사|대사|수제자|사형|고수|승려|차승|약초승|시자/.test(title) || martial >= 60;
+    const pool = senior ? [3, 2, 6, 7, 1, 0] : [0, 1, 4, 5, 7, 2, 6, 3];
+    pal = MONK_PALETTES[pool[Math.floor(R() * pool.length) % pool.length]];
+  } else if (gender === "f") {
+    pal = LAY_PALETTES[FEMALE_LAY_PALETTES[Math.floor(R() * FEMALE_LAY_PALETTES.length) % FEMALE_LAY_PALETTES.length]];
+  } else {
+    pal = LAY_PALETTES[MALE_LAY_PALETTES[Math.floor(R() * MALE_LAY_PALETTES.length) % MALE_LAY_PALETTES.length]];
+  }
+
+  return {
+    id, name, monk, gender,
+    hair, hairColor,
+    height: Math.round(height * 1000) / 1000,
+    build: Math.round(build * 1000) / 1000,
+    skin, browRgb, browStrokeRgb, age,
+    ageW: Math.round(ageW * 1000) / 1000,
+    stubble: Math.round(stubble * 100) / 100,
+    faceSeed: 100 + (seed % 9000),
+    eyeY: Math.round(eyeY * 100000) / 100000, eyeScale: Math.round(eyeScale * 1000) / 1000, eyeAngle: Math.round(eyeAngle * 1000) / 1000, lidLine: Math.round(lidLine * 100) / 100,
+    browAngle: Math.round(browAngle * 1000) / 1000, browThick: Math.round(browThick * 1000) / 1000,
+    browGap: Math.round(browGap * 100000) / 100000, browLen: Math.round(browLen * 1000) / 1000,
+    noseWidth: Math.round(noseWidth * 1000) / 1000, noseLen: Math.round(noseLen * 100000) / 100000,
+    mouthWidth: Math.round(mouthWidth * 1000) / 1000, mouthThick: Math.round(mouthThick * 1000) / 1000,
+    mouthCurve: Math.round(mouthCurve * 100000) / 100000, flush: Math.round(flush * 1000) / 1000,
+    lipTone: lp[0], lipTone2: lp[1], lipLine: lp[2], mole,
+    paletteKey: pal.key, paletteName: pal.name,
+    palette: { robe: pal.robe, robeDark: pal.robeDark, inner: pal.inner, sash: pal.sash, trousers: pal.trousers },
+  };
+}
+
+/** DNA → hero-face.js paintFace 옵션 (256px 캔버스에 그대로 전달) */
+export function facePaintOptions(dna) {
+  if (!dna) return {};
+  return {
+    skin: dna.skin, brow: dna.browRgb, browStroke: dna.browStrokeRgb,
+    age: dna.ageW, stubble: dna.stubble, seed: dna.faceSeed,
+    eyeY: dna.eyeY, eyeScale: dna.eyeScale, eyeAngle: dna.eyeAngle, lidLine: dna.lidLine,
+    browAngle: dna.browAngle, browThick: dna.browThick, browGap: dna.browGap, browLen: dna.browLen,
+    noseWidth: dna.noseWidth, noseLen: dna.noseLen,
+    mouthWidth: dna.mouthWidth, mouthThick: dna.mouthThick, mouthCurve: dna.mouthCurve,
+    lipTone: dna.lipTone, lipTone2: dna.lipTone2, lipLine: dna.lipLine,
+    flush: dna.flush, mole: dna.mole,
+  };
+}
+
+/** 디버그·검수 훅용 요약 (~80바이트 수준의 짧은 레코드) */
+export function dnaSummary(dna) {
+  if (!dna) return null;
+  return {
+    id: dna.id, name: dna.name, monk: dna.monk, gender: dna.gender, hair: dna.hair,
+    hairColor: "#" + hex2((dna.hairColor >> 16) & 255) + hex2((dna.hairColor >> 8) & 255) + hex2(dna.hairColor & 255),
+    height: dna.height, build: dna.build, skin: dna.skin, palette: dna.paletteKey, age: dna.age,
+    browAngle: dna.browAngle, mouthCurve: dna.mouthCurve, eyeScale: dna.eyeScale,
+  };
+}

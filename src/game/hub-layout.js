@@ -1,33 +1,34 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf, npcProfileDefs } from "./data.js?v=202612310900";
-import { profileMap, nameplateText } from "./npc-profiles.js?v=202612310900";
-import { createDummyState } from "./mastery-demo.js?v=202612310900";
-import { M, S } from "./state.js?v=202612310900";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry, addVertexGradient } from "./scene.js?v=202612310900";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612310900";
-import { rampWallPlan, wallPieceGeometry } from "./ramp-walls.js?v=202612310900";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612310900";
-import { mountainPeak } from "./landforms.js?v=202612310900";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612310900";
-import { AssetManager } from "./assets.js?v=202612310900";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612310900";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612310900";
-import { buildInnVillage } from "./hub.js?v=202612310900";
-import { assignSchedules } from "./schedule.js?v=202612310900";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612310900";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612310900";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612310900";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612310900";
-import { batchStaticGroups } from "./static-batch.js?v=202612310900";
-import { windMat } from "./wind.js?v=202612310900";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612310900";
-import { roadDetailPoints } from "./ground-detail.js?v=202612310900";
-import { buildArenaStage } from "./arena-kit.js?v=202612310900";
-import { arenaZonesFromLayout } from "./duel-rules.js?v=202612310900";
-import { buildCourtyard } from "./courtyard-kits.js?v=202612310900";
-import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612310900";
-export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612310900";
+import { hubLayoutOf, npcProfileDefs } from "./data.js?v=202612311000";
+import { profileMap, nameplateText } from "./npc-profiles.js?v=202612311000";
+import { createDummyState } from "./mastery-demo.js?v=202612311000";
+import { M, S } from "./state.js?v=202612311000";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry, addVertexGradient } from "./scene.js?v=202612311000";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612311000";
+import { rampWallPlan, wallPieceGeometry } from "./ramp-walls.js?v=202612311000";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612311000";
+import { mountainPeak } from "./landforms.js?v=202612311000";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612311000";
+import { AssetManager } from "./assets.js?v=202612311000";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612311000";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612311000";
+import { NPC_V2_HUBS } from "./npc-v2.js?v=202612311000";
+import { buildInnVillage } from "./hub.js?v=202612311000";
+import { assignSchedules } from "./schedule.js?v=202612311000";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612311000";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612311000";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612311000";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311000";
+import { batchStaticGroups } from "./static-batch.js?v=202612311000";
+import { windMat } from "./wind.js?v=202612311000";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612311000";
+import { roadDetailPoints } from "./ground-detail.js?v=202612311000";
+import { buildArenaStage } from "./arena-kit.js?v=202612311000";
+import { arenaZonesFromLayout } from "./duel-rules.js?v=202612311000";
+import { buildCourtyard } from "./courtyard-kits.js?v=202612311000";
+import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612311000";
+export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612311000";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -655,9 +656,12 @@ export function buildHubFromLayout(loc, layout) {
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
   // 인물 프로필 레이어는 소림(shaolin)에만 적용한다 — 다른 28개 거점 데이터는 그대로 둔다.
   const profMap = S.locationId === "shaolin" ? profileMap(npcProfileDefs()) : null;
+  const npcV2 = NPC_V2_HUBS.has(S.locationId); // 옵트인 게이트: 소림만 새 원형 모델 v2 (나머지 28거점 그대로)
   for (const def of layout.npcs) {
+    const prof0 = profMap ? profMap.get(def.id) : null;
     const npc = makeNpc(def.id, def.name, def.x, def.z,
-      def.color ?? NPC_COLORS[def.role] ?? 0x9a7a4a, def.line, def.role, def.y || 0);
+      def.color ?? NPC_COLORS[def.role] ?? 0x9a7a4a, def.line, def.role, def.y || 0,
+      npcV2 ? { npcV2: true, profile: prof0, roleTitle: def.name, job: def.job } : undefined);
     if (profMap) {
       const prof = profMap.get(def.id);
       if (prof) {
