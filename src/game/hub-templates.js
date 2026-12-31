@@ -19,6 +19,7 @@ import { addBuildingAO } from "./building-ao.js";
 import { buildInterior } from "./hub-interiors.js";
 import { doorZoneOf } from "./wall-clearance.js";
 import { buildLandmarkTiers } from "./courtyard-kits.js";
+import { openHallWallHeight, openHallSignLayout, SIGN_BACKING_H, SIGN_BACKING_D, SIGN_PLANE_H, VBOARD_W, VBOARD_H, VBOARD_D } from "./sign-clearance.js";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.
@@ -219,7 +220,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   // 랜드마크 탑(뇌봉탑·황학루 등): 지상 1층만 열린 전각으로 두고, 위로 누각 층·처마·상륜을 올린다.
   // (예전에는 26m짜리 통짜 상자 벽이라 거대한 노란 빈 상자처럼 보였다)
   const pagoda = !!opts.pagoda && h >= 12;
-  const hWall = pagoda ? Math.max(4.6, Math.min(6.2, h * 0.22)) : h;
+  const hWall = openHallWallHeight(h, pagoda);
   const g = new THREE.Group();
   g.position.set(x, baseY, z); g.rotation.y = rotY;
   g.userData.occluderGroup = true; g.userData.staticBatch = true; M.chunkGroup.add(g);
@@ -241,8 +242,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     box(w - 0.1, 0.08, d - 0.1, 0xb09a78, 0, 0.2, 0, M.chunkGroup, "wood"),
     "never"); // 실내 마루
   const shellBefore = occluderSnapshot(g);
+  // 문·현판·문기둥·등롱·세로 간판 치수 한 벌 (sign-clearance.js — 현판을 가리지 않는 상호 여유)
+  const L = openHallSignLayout(w, d, hWall);
   // 벽: 뒷벽·옆벽 통짜, 앞벽은 문 구멍 + 인방
-  const t = 0.35, doorW = w >= 9 ? 2.2 : 1.8, doorH = Math.min(2.3, hWall - 0.5);
+  const t = 0.35, doorW = L.doorW, doorH = L.doorH;
   const wallSeg = (lw, ld, lx, lz) => { box(lw, hWall, ld, wallColor, lx, hWall / 2, lz, M.chunkGroup, "wall"); colLocal(lx, lz, lw, ld, hWall); };
   wallSeg(w, t, 0, -d / 2 + t / 2);
   wallSeg(t, d, -w / 2 + t / 2, 0);
@@ -261,10 +264,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     box(doorW / 2, doorH, 0.09, 0x6a4a2e, -side * doorW / 4, doorH / 2, 0, M.chunkGroup, "wood");
     box(doorW / 2 - 0.15, 0.5, 0.11, 0x54381f, -side * doorW / 4, doorH - 0.45, 0); // 문살
     M.chunkGroup = hs;
-    // 문기둥: 처마 밑 공포 높이 아래에서 끝나게 낮춰 어떤 거점에서도 처마선 위로 솟지 않는다
-    const doorPillarH = Math.max(1.6, hWall - 0.5);
-    cyl(0.13, 0.13, doorPillarH, accent, side * (doorW / 2 + 0.18), doorPillarH / 2, d / 2 + 0.14); // 문기둥
-    colLocal(side * (doorW / 2 + 0.18), d / 2 + 0.14, 0.3, 0.3, hWall);
+    // 문기둥: 문틀 위로 머리만 조금 올리고 가로 현판 아랫변 아래에서 끝난다 (현판 관통 0)
+    const doorPillarH = L.pillarH;
+    cyl(L.pillarR, L.pillarR, doorPillarH, accent, side * L.pillarX, doorPillarH / 2, L.pillarZ); // 문기둥
+    colLocal(side * L.pillarX, L.pillarZ, 0.3, 0.3, hWall);
   }
   // 모서리 기둥 + 창 (불빛이 새는 창호)
   for (const sx of [-1, 1]) {
@@ -334,18 +337,18 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   // 외부 간판·등롱 묶음: 실내에 들어가면 통째로 숨긴다 (카메라를 가리지 않게).
   // 별도 그룹에 모아 정적 병합에서 빠지고(자식이 있는 그룹은 병합 제외) 한 번에 토글한다.
   const signGroup = new THREE.Group(); signGroup.userData.buildingSign = true; g.add(signGroup);
-  box(0.46, 1.78, 0.09, DARK, w / 2 - 0.45, hWall - 0.97, d / 2 + 0.4, signGroup);
+  box(VBOARD_W, VBOARD_H, VBOARD_D, DARK, L.vboardX, L.vboardY, d / 2 + 0.4, signGroup);
   if (signText) {
     const vboard = signBoard(signText, 0.4, 1.66, true);
-    vboard.position.set(w / 2 - 0.45, hWall - 0.97, d / 2 + 0.46);
+    vboard.position.set(L.vboardX, L.vboardY, d / 2 + 0.46);
     signGroup.add(vboard);
   }
   for (const side of [-1, 1]) {
     const lampColor = facility === "gisaeng" || facility === "gambling" ? 0xd94f3d : 0xf2c14e;
-    const lampMesh = cyl(0.17, 0.17, 0.44, lampColor,
-      side * (doorW / 2 + 0.55), 2.45, d / 2 + 0.4, signGroup);
+    const lampMesh = cyl(L.lampR, L.lampR, L.lampH, lampColor,
+      side * L.lampX, L.lampY, L.lampZ, signGroup);
     lampMesh.material = glowMat(lampColor, 0.95);
-    box(0.05, 0.5, 0.05, DARK, side * (doorW / 2 + 0.55), 2.85, d / 2 + 0.4, signGroup);
+    box(0.05, L.lampPostH, 0.05, DARK, side * L.lampX, L.lampPostBottomY + L.lampPostH / 2, L.lampZ, signGroup);
     // 문 앞 등롱: 밤에 실제 점광원 (가까운 것만 풀에서 켜진다)
     registerLantern(lampMesh,
       facility === "gisaeng" || facility === "gambling" ? 0xff4a3a
@@ -358,11 +361,11 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     inner.position.set(0, 2.1, 0); g.add(inner);
     registerLantern(inner, 0xffb060, 1.25, 13);
   }
-  // 간판 널(글씨 텍스처) + 이름표
-  box(Math.min(w * 0.72, 4.6) + 0.16, 0.92, 0.12, DARK, 0, hWall - 0.52, d / 2 + 0.14, signGroup);
+  // 간판 널(글씨 텍스처) + 이름표 — 받침·글씨 면 모두 문기둥·벽·인방 앞면보다 앞에 선다
+  box(L.signW + 0.16, SIGN_BACKING_H, SIGN_BACKING_D, DARK, 0, L.signY, L.signBackZ, signGroup);
   if (signText) {
-    const board = signBoard(signText, Math.min(w * 0.72, 4.6), 0.8);
-    board.position.set(0, hWall - 0.52, d / 2 + 0.22);
+    const board = signBoard(signText, L.signW, SIGN_PLANE_H);
+    board.position.set(0, L.signY, L.signPlaneZ);
     signGroup.add(board);
     const lb = label(signText, "#ffd75e");
     lb.position.set(0, hWall + (pagoda ? 0.62 : 0.36), d / 2 + (pagoda ? 2.6 : 1.1)); lb.scale.set(2.7, 0.68, 1);

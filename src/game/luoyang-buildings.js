@@ -43,6 +43,11 @@ export function leanToPillarXs(awW) {
   return xs;
 }
 
+/** gable-shop 문 옆 매다는 등롱 x — 열린 건물 가로 현판(반폭 min(w*0.72,4.6)/2) 바깥으로 비킨다. */
+export function gableLanternX(w) {
+  return Math.min(w * 0.36, 2.3) + 0.5;
+}
+
 export const LUOYANG_BUILDING_VERSION = "luoyang-buildings-v1";
 export const BUILDING_VARIANTS = ["gable-shop", "two-story", "double-eave", "lean-to"];
 export const BUILDING_VARIANT_KO = {
@@ -149,11 +154,12 @@ function decorate(g, lp, lg, bulbs) {
     // 박공 아래 수평 들보 + 꼭지 금장
     lp.box(gw + 0.5, 0.2, 0.16, P.trim, 0, baseY - 0.02, zc - depth / 2 + 0.02);
     lp.blob([0, baseY + rise + 0.16, zc + depth / 2 - 0.12], 0.14, 0.24, 0.14, 0xd9b13d, 6, 3);
-    // 2) 문 옆 매다는 등롱 2개 + 나무 팔
+    // 2) 문 옆 매다는 등롱 2개 + 나무 팔 — 가로 현판 바깥(±(signHalf+0.5))에 달아 글씨를 가리지 않는다
+    const lampX = gableLanternX(w);
     for (const s of [-1, 1]) {
-      lp.box(0.08, 0.08, 1.0, P.beam, s * 2.25, h - 0.7, zf + 0.5);
-      lp.box(0.06, 0.34, 0.06, P.beam, s * 2.25, h - 0.9, zf + 0.96);
-      addBulb(s * 2.25, h - 1.22, zf + 0.96, false, 0.95);
+      lp.box(0.08, 0.08, 1.0, P.beam, s * lampX, h - 0.7, zf + 0.5);
+      lp.box(0.06, 0.34, 0.06, P.beam, s * lampX, h - 0.9, zf + 0.96);
+      addBulb(s * lampX, h - 1.22, zf + 0.96, false, 0.95);
     }
     // 3) 닫힌 건물엔 현판(금테) — 열린 건물은 이미 간판이 있다. 처마에 가리지 않게 살짝 앞·아래로
     if (!open || !sign) {
@@ -236,7 +242,7 @@ function decorate(g, lp, lg, bulbs) {
     // 1) 앞쪽 긴 줄무늬 차양 (기둥 4개)
     const awW = Math.min(w * 0.8, 20);
     const z0 = zf + 0.22, z1 = zf + 2.7;
-    const yTop = Math.min(3.2, h - 1.0), yBot = yTop - 0.46;
+    const yTop = Math.min(3.2, h - 1.04), yBot = yTop - 0.46; // 윗단(두께 0.055)이 열린 건물 현판 아랫변(h-0.98) 아래로 3cm 이상 내려앉는다
     const len = Math.hypot(z1 - z0, yTop - yBot);
     const ang = Math.atan2(yTop - yBot, z1 - z0);
     const stripes = 5, sw = awW / stripes;
