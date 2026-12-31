@@ -98,4 +98,48 @@ export const HERO_NPCS = {
     // 왼손은 검을 앞으로 비껴 들고, 오른손은 뒷짐
     stance: { armL: [-0.14, 0, -0.1], foreL: [-0.34, 0, 0], armR: [0.67, -0.34, -0.04], foreR: [-0.72, 0, -0.63] },
   },
+  emei_sect_master: {
+    model: "hero_emei_master_skinned",
+    colors: {
+      hand: 0xd5a68a, hair: 0x231b1f, lash: 0x120b0c, robe: 0xe4e0d6, robeDark: 0x2c6461, inner: 0xf1ede4,
+      sash: 0xc4872c, trousers: 0xdcd7ca, leatherDark: 0x3a2a24, blossom: 0xe48aa4,
+    },
+    face: { skin: "#d2a184", brow: "38,24,24", age: 0.12, browArch: 0.6, browThick: 0.85, mouthCurve: 0.0012, lipTone: "170,44,58", lipTone2: "196,66,78", makeup: true },
+    eyeOpen: 0.98,
+    scale: 0.955,
+    stride: 0.5,
+    emblem: "lotus",
+    brocade: { ground: "#17403f", line: "#e6c678" },
+    sway: {
+      bones: [
+        ["hair0", "Head", [0, 1.74, -0.125]], ["hair1", "hair0", [0, 1.5, -0.17]], ["hair2", "hair1", [0, 1.3, -0.19]],
+        ["side0", "Head", [0, 1.6, 0.06]], ["side1", "side0", [0, 1.47, 0.11]],
+        ["boyoL", "Head", [0.096, 1.862, -0.02]], ["boyoR", "Head", [-0.096, 1.862, -0.02]],
+        ["sashL0", "Hips", [0.032, 1.11, 0.135]], ["sashL1", "sashL0", [0.045, 0.84, 0.19]],
+        ["sashR0", "Hips", [-0.032, 1.11, 0.135]], ["sashR1", "sashR0", [-0.045, 0.84, 0.19]],
+        ["beads", "RightHand", [-0.262, 0.848, 0.012]],
+      ],
+      weights: {
+        sway_hair: chain("Head", (y) => smooth(1.76, 1.64, y), ["hair0", "hair1", "hair2"],
+          [(y) => smooth(1.55, 1.43, y), (y) => smooth(1.34, 1.24, y)]),
+        sway_side: chain("Head", (y) => smooth(1.63, 1.55, y), ["side0", "side1"], [(y) => smooth(1.5, 1.42, y)]),
+        sway_boyo_l: chain("Head", (y) => smooth(1.86, 1.84, y), ["boyoL"]),
+        sway_boyo_r: chain("Head", (y) => smooth(1.86, 1.84, y), ["boyoR"]),
+        sway_sash_l: chain("Hips", (y) => smooth(1.11, 1.02, y), ["sashL0", "sashL1"], [(y) => smooth(0.9, 0.78, y)]),
+        sway_sash_r: chain("Hips", (y) => smooth(1.11, 1.02, y), ["sashR0", "sashR1"], [(y) => smooth(0.9, 0.78, y)]),
+        sway_beads: chain("RightHand", (y) => smooth(0.852, 0.83, y), ["beads"]),
+      },
+      springs: [
+        ["hair0", 0.02, 0.14, 0.008, 0.012], ["hair1", 0.035, 0.26, 0.018, 0.026], ["hair2", 0.04, 0.3, 0.03, 0.04],
+        ["side0", -0.006, 0.07, 0.01, 0.016], ["side1", -0.012, 0.12, 0.024, 0.034],
+        ["boyoL", 0.05, 0.4, 0.07, 0.1, null, true], ["boyoR", 0.05, 0.4, 0.07, 0.1, null, true],
+        ["sashL0", -0.05, 0.3, 0.018, 0.025, "legL"], ["sashL1", -0.02, 0.2, 0.03, 0.035],
+        ["sashR0", -0.045, 0.3, 0.02, 0.025, "legR"], ["sashR1", -0.025, 0.2, 0.033, 0.035],
+        ["beads", 0.04, 0.4, 0.04, 0.06, null, true],
+      ],
+    },
+    // 오른손은 가슴 앞에 세워 한 손 합장, 왼손은 허리의 검자루 위에
+    stance: { armL: [0.34, 0.6, 0.11], foreL: [-0.78, 0.92, -1.07], armR: [-0.21, -0.59, -0.18], foreR: [-2.05, -0.46, -0.28] },
+    hands: { RightHand: [0.3273, -0.1156, 0.3324, -0.8769] },
+  },
 };

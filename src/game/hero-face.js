@@ -179,6 +179,18 @@ export function paintFace(ctx, W, H, o = {}) {
   if (o.mole) spot(o.mole[0], o.mole[1], 0.0032, 0.0032, "92,54,44", 0.72); // 점(사마귀)
   if (age) paintWrinkles(ctx, P, spot, age, k);
   if (o.stubble) paintStubble(ctx, W, H, spot, o.stubble, browStroke, rnd, k);
+  if (o.makeup) paintMakeup(spot);
+}
+
+// 옅은 화장: 눈가·볼의 홍조, 눈꼬리 선, 미간의 주사점(朱砂點)
+function paintMakeup(spot) {
+  for (const s of [-1, 1]) {
+    spot(s * (EYE_X + 0.004), 1.7345, 0.021, 0.007, "186,82,96", 0.34);
+    spot(s * (EYE_X + 0.018), 1.7305, 0.008, 0.0028, "60,22,24", 0.55);
+    spot(s * 0.047, 1.69, 0.024, 0.018, "222,92,104", 0.24);
+  }
+  spot(0, 1.7565, 0.0042, 0.0056, "176,24,34", 1);
+  spot(0, 1.7565, 0.0028, 0.0038, "176,24,34", 1);
 }
 
 // 짧게 깎은 수염 자국: 인중·턱·턱선에 옅은 그늘과 점
@@ -264,7 +276,7 @@ const eyeEdgeOf = (open) => (t) => { // t: 눈 안쪽(0)→바깥(1), open: 윗�
   return [EYE_Y + 0.0062 * open * arch ** 0.72 + tilt, EYE_Y - 0.0046 * arch ** 0.9 + tilt];
 };
 
-export function buildHead(b, lid, { eyeOpen = 1 } = {}) {
+export function buildHead(b, lid, { eyeOpen = 1, lash = 1 } = {}) {
   const eyeEdge = eyeEdgeOf(eyeOpen);
   // 두상: 정면일수록 열을, 이목구비 높이일수록 행을 촘촘히
   const cols = 128, ys = [];
@@ -308,7 +320,7 @@ export function buildHead(b, lid, { eyeOpen = 1 } = {}) {
       return [x, y, faceZ(x, y, pad)];
     });
     // 속눈썹 선, 눈꺼풀 두께
-    b.tube("lash", edge(0, 0.0004, 0.0032, 0, 1.09), (t) => 0.0004 + Math.sin(Math.PI * Math.min(1, t * 0.92)) * 0.0011,
+    b.tube("lash", edge(0, 0.0004, 0.0032, 0, 1.09 + (lash - 1) * 0.16), (t) => (0.0004 + Math.sin(Math.PI * Math.min(1, t * 0.92)) * 0.0011) * lash,
       { seg: 6, w: head, up: [0, 1, 0] });
     b.tube("skin", edge(0, 0.0024, 0.0018), (t) => 0.0004 + Math.sin(Math.PI * t) * 0.0012,
       { seg: 8, w: head, up: [0, 1, 0], uv: planarUV });

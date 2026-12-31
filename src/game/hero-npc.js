@@ -15,6 +15,10 @@ export async function loadHeroNpc(person, id, { renderer }) {
   if (!mats) materialCache.set(id, (mats = makeMaterials(renderer, def)));
   const url = new URL(`../../assets/models/${def.model}.gltf?v=202612311700`, import.meta.url).href;
   const hero = await attachHero(person, { name: "hero_" + id, url, ...mats, sway: def.sway });
+  if (def.scale) hero.model.group.scale.setScalar(def.scale); // 발바닥이 원점이라 땅에 붙은 채 키만 달라진다
+  // 손목 자세: 공용 동작은 손 본을 돌리지 않으므로 서 있을 때만 여기서 잡는다
+  const wrists = Object.entries(def.hands || {}).map(([bone, q]) => [hero.B[bone], new THREE.Quaternion().fromArray(q)]);
+  const rest = new THREE.Quaternion();
   let time = Math.random() * 20, calm = 1;
   person.npcHero = {
     bones: hero.B, proxies: hero.proxies, meshes: hero.model.meshes,
@@ -34,6 +38,7 @@ export async function loadHeroNpc(person, id, { renderer }) {
         head.y += Math.sin(time * 0.29) * Math.sin(time * 0.11) * 0.22 * calm;
         head.x += (0.02 + Math.sin(time * 0.47) * 0.025) * calm;
       }
+      for (const [bone, q] of wrists) bone.quaternion.copy(rest).slerp(q, o.downed ? 0 : calm);
       hero.tick(dt, o);
     },
   };
