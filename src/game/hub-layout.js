@@ -9,7 +9,7 @@ import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { rampWallPlan, wallPieceGeometry } from "./ramp-walls.js";
 import { waterMat, scaleWaterUV } from "./water.js";
 import { mountainPeak } from "./landforms.js";
-import { hubPeakColliderRadius } from "./landform-shape.js";
+import { hubPeakColliderParts } from "./landform-shape.js";
 import { AssetManager } from "./assets.js";
 import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js";
 import { WOOD, bamboo, makeNpc, tree } from "./characters.js";
@@ -391,9 +391,9 @@ export function buildLayoutElement(el, loc, layout = null) {
         snow: !!el.snow, seed: el.x * 31 + el.z * 17, ridges: 2,
         skirtColor: el.skirtColor ?? null,
       }));
-      // 산 발자국을 덮는 원형 충돌체 [#867]. 건물·길·담장을 막지 않게 그 자리까지만 반경을 줄인다.
-      const radius = hubPeakColliderRadius(el, layout ? layout.elements : [el], layout ? (layout.roads || []) : []);
-      if (radius > 0.5) addCircleCollider(el.x, el.z, radius, baseY + s * 1.76);
+      // 본봉·곁봉 분할 충돌체. 각 원을 건물·길·담장을 막지 않게 그 자리까지만 줄인다.
+      for (const part of hubPeakColliderParts(el, layout ? layout.elements : [el], layout ? (layout.roads || []) : []))
+        addCircleCollider(el.x + part.dx, el.z + part.dz, part.r, baseY + part.top);
       break;
     }
     case "signpost":

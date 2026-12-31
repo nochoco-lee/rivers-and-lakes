@@ -46,6 +46,79 @@ export function mountainPeakFootprint(size, { ridges = 2, skirt = false } = {}) 
   if (skirt) r = Math.max(r, size * PEAK_SKIRT_SCALE * base);
   return r;
 }
+// ---------- 봉우리 충돌체 분할 (2026-12-31 사용자 피드백) ----------
+// 예전에는 발자국 전체를 덮는 원 하나(반경 1.55×size)가 충돌체라, 모델에서 수 미터
+// 떨어진 빈 비탈에서도 막히고 봉우리 사이 틈을 통과할 수 없었다. 곤륜 주변은 거점 밖
+// 300m 띠의 약 52%가 이 원에 덮였다. 이제 본봉·곁봉 각각의 실제 위치에 작은 원을
+// 붙이고, 낮고 완만한 산록(skirt)은 충돌에서 뺀다. 산록은 걸어 오를 수 있는 비탈로
+// 취급한다 (지면 높이에는 산 메시가 반영되지 않으므로 발이 산록에 살짝 잠기는 것은
+// 보이지 않는 벽보다 낫다는 판단).
+export const PEAK_COLLIDER_FACTOR = 1.02; // 본봉/곁봉 충돌 반경 / 그 봉우리 size
+export const PEAK_GIANT_MIN = 17;         // 이 크기 이상이면 거봉
+function peakRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+// landforms.js mountainPeak() 의 곁봉 배치와 같은 RNG 순서로 본봉·곁봉 위치를 재현한다.
+// seed 는 mountainPeak 에 넘기는 값과 같아야 한다 (야외: x*31+z*17).
+// 반환: [{kind:"main"|"ridge", dx, dz, r, top}] — dx/dz 는 봉우리 중심 기준 오프셋,
+// r 은 충돌 반경, top 은 baseY 기준 충돌체 꼭대기 높이.
+export function mountainPeakParts(size, { seed = 0, ridges = 2, height = 1.9 } = {}) {
+  const parts = [{
+    kind: "main", dx: 0, dz: 0,
+    r: size * PEAK_COLLIDER_FACTOR,
+    top: size * (height - 0.14),
+  }];
+  const rnd = peakRng(Math.floor(seed * 1009 + 17));
+  for (let i = 0; i < ridges; i++) {
+    const a = (i / Math.max(1, ridges)) * Math.PI * 2 + rnd() * 1.8 + 0.6;
+    const dist = size * (0.42 + rnd() * 0.22);
+    const sub = size * (0.42 + rnd() * 0.2);
+    const hMul = height * (0.68 + rnd() * 0.14);
+    rnd(); // 곁봉 회전 (mount 인자) — RNG 순서 유지
+    parts.push({
+      kind: "ridge",
+      dx: Math.cos(a) * dist, dz: Math.sin(a) * dist,
+      r: sub * PEAK_COLLIDER_FACTOR,
+      top: -size * 0.14 + sub * hMul,
+    });
+  }
+  return parts;
+}
+// 분할 충돌체가 중심에서 닿는 최대 거리 (배치 간격·완충 계산용).
+export function peakPartsExtent(parts) {
+  return Math.max(...parts.map((p) => Math.hypot(p.dx, p.dz) + p.r));
+}
+// 분할 충돌체 합집합 면적 근사 (격자 샘플). 옛 단일 원과의 비교·테스트용.
+export function peakPartsArea(parts, step = 0.25) {
+  const ext = peakPartsExtent(parts);
+  let n = 0;
+  for (let x = -ext; x <= ext; x += step)
+    for (let z = -ext; z <= ext; z += step)
+      if (parts.some((p) => Math.hypot(x - p.dx, z - p.dz) <= p.r)) n++;
+  return n * step * step;
+}
+// 분할 충돌체 어느 원도 길 중심선 통행로(반폭+여유)를 침범하지 않는가.
+export function peakPartsClearOfRoutes(x, z, parts, segments,
+  halfWidth = WILD_ROAD_HALF, margin = PEAK_ROAD_MARGIN) {
+  return parts.every((p) => peakClearOfRoutes(x + p.dx, z + p.dz, p.r, segments, halfWidth, margin));
+}
+// 산 크기 분포: 대부분은 작은 봉우리, 일부는 2배급, 드물게 3~4배급 거봉.
+// roll = 구간 선택, sizeRoll = 구간 안 크기. 둘 다 [0,1).
+export function peakSizeForRolls(roll, sizeRoll) {
+  if (roll < 0.62) return 3.2 + sizeRoll * 4.3;   // 3.2~7.5m 작은 봉우리 (62%)
+  if (roll < 0.86) return 7.5 + sizeRoll * 4.5;   // 7.5~12m (24%)
+  if (roll < 0.96) return 12 + sizeRoll * 5;      // 12~17m 큰 산 (10%)
+  return PEAK_GIANT_MIN + sizeRoll * 7;           // 17~24m 거봉 (4%)
+}
+// 큰 산일수록 높이 비율을 키워 멀리서도 실루엣이 솟게 한다 (기본 1.9 → 거봉 2.45).
+export function peakHeightForSize(size) {
+  const t = Math.max(0, Math.min(1, (size - 8) / 16));
+  return 1.9 + t * 0.55;
+}
 export function distPointSeg(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1e-9;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2));
@@ -106,4 +179,27 @@ export function hubPeakColliderRadius(peakEl, elements = [], roads = [], extraRe
   for (const rr of extraRects) gap = Math.min(gap, rectGap(peakEl.x, peakEl.z, rr));
   if (gap < r + 0.5) r = Math.max(0, gap - 0.5);
   return r;
+}
+// hub-layout 'peak'용 분할 충돌체: 본봉·곁봉 원을 각각 건물·길·담장을 침범하지 않게
+// 줄인다. seed 는 mountainPeak 에 넘기는 값(el.x*31+el.z*17)과 같아야 한다.
+// 반환: [{dx, dz, r, top}] (중심 기준 오프셋, 반경 0.5m 이하 원은 제외).
+export function hubPeakColliderParts(peakEl, elements = [], roads = [], extraRects = []) {
+  const size = peakEl.scale || 8;
+  const seed = peakEl.x * 31 + peakEl.z * 17;
+  const rects = [];
+  for (const e of elements) {
+    if (e === peakEl || !PEAK_OBSTACLE_KINDS.has(e.kind)) continue;
+    rects.push(elementObstacleRect(e));
+  }
+  for (const rd of roads) rects.push(rectOf(rd, rd.w ?? 10, rd.d ?? 10));
+  for (const rr of extraRects) rects.push(rr);
+  const out = [];
+  for (const p of mountainPeakParts(size, { seed, ridges: 2 })) {
+    const cx = peakEl.x + p.dx, cz = peakEl.z + p.dz;
+    let gap = Infinity;
+    for (const rr of rects) gap = Math.min(gap, rectGap(cx, cz, rr));
+    const r = Math.min(p.r, Math.max(0, gap - 0.5));
+    if (r > 0.5) out.push({ dx: p.dx, dz: p.dz, r, top: p.top });
+  }
+  return out;
 }

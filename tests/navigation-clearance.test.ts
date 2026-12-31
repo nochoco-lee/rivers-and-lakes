@@ -19,7 +19,9 @@ import {
 } from "../src/game/collision-core.js";
 import {
   mountainPeakFootprint, peakBaseRadiusMax, peakVariantBaseRadius, peakClearOfRoutes,
-  hubPeakColliderRadius, elementObstacleRect, rectGap, rectOf, WILD_ROAD_HALF,
+  hubPeakColliderParts, elementObstacleRect, rectGap, rectOf, WILD_ROAD_HALF,
+  mountainPeakParts, peakPartsExtent, peakPartsArea, peakPartsClearOfRoutes,
+  peakSizeForRolls, peakHeightForSize, PEAK_GIANT_MIN,
 } from "../src/game/landform-shape.js";
 
 const rawJson = readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8");
@@ -225,8 +227,8 @@ function buildWorld(layout: any) {
         }
       }
     } else if (e.kind === "peak") {
-      const rad = hubPeakColliderRadius(e, layout.elements, layout.roads || []);
-      if (rad > 0.5) addCircle(e.x, e.z, rad, baseY + (e.scale || 8) * 1.76);
+      for (const part of hubPeakColliderParts(e, layout.elements, layout.roads || []))
+        addCircle(e.x + part.dx, e.z + part.dz, part.r, baseY + part.top);
     }
   }
   for (const p of layout.props || []) {
@@ -545,62 +547,209 @@ test("문턱 경사로 배선: openBuilding 문 앞 두 경사로만 step으로 
 });
 
 // ---------- 3. 야외 산봉우리 충돌 ----------
-test("야외 산: 충돌 반경이 산 지오메트리(본봉·곁봉·산록)의 실제 최대 밑면 반지름을 덮는다", () => {
+// 2026-12-31 사용자 피드백: 발자국 전체를 덮는 원 하나는 빈 비탈에서도 막히는
+// 보이지 않는 벽이었다 (곤륜 밖 300m 띠의 약 52% 피복, 벽차기 오발동).
+// 본봉·곁봉 분할 충돌체 + 산록 제외 + 크기 분포 다양화(거봉)로 교체했다.
+test("야외 산: 충돌체는 본봉·곁봉 분할 원이고 옛 단일 원보다 면적이 절반 이하", () => {
   const baseMax = peakBaseRadiusMax();
   assert.ok(baseMax > 1.0 && baseMax < 1.35, `변형 6종 밑면 최대 반지름 ${baseMax.toFixed(4)}`);
   for (let v = 0; v < 6; v++) assert.ok(peakVariantBaseRadius(v) <= baseMax + 1e-12);
-  for (const size of [4, 6, 8, 10, 15.84, 21.6]) {
+  for (const size of [4, 7, 10, 17, 24]) {
     const fp = mountainPeakFootprint(size, { ridges: 2, skirt: true });
-    assert.ok(fp >= size * baseMax, "본봉 밑면을 덮는다");
-    assert.ok(fp >= size * 0.64 + size * 0.62 * baseMax, "곁봉 최대 도달을 덮는다");
-    assert.ok(fp >= size * 1.22 * baseMax, "산록 최대 도달을 덮는다");
-    // 예전 wilderness 충돌체(s2*0.9 정사각형, 반폭 0.45*s2)와 비교 — 3.2배 이상 커져야 한다
-    assert.ok(fp > size * 0.45 * 3.0, `예전 반폭 ${size * 0.45} 대비 충분히 큼 (${fp.toFixed(2)})`);
-    const noSkirt = mountainPeakFootprint(size, { ridges: 2, skirt: false });
-    assert.ok(noSkirt >= size * 0.64 + size * 0.62 * baseMax && noSkirt > size * baseMax);
+    const parts = mountainPeakParts(size, { seed: 1234.5, ridges: 2, height: peakHeightForSize(size) });
+    assert.equal(parts.length, 3, "본봉 1 + 곁봉 2");
+    assert.equal(parts[0].kind, "main");
+    assert.ok(parts[0].r < fp * 0.7, `본봉 반경 ${parts[0].r.toFixed(1)} << 발자국 ${fp.toFixed(1)}`);
+    assert.ok(peakPartsExtent(parts) < fp * 0.78,
+      `분할 충돌 도달 ${peakPartsExtent(parts).toFixed(1)} < 발자국 ${fp.toFixed(1)} (산록 제외)`);
+    const oldArea = Math.PI * fp * fp;
+    assert.ok(peakPartsArea(parts) < oldArea * 0.55,
+      `size ${size}: 분할 면적 ${peakPartsArea(parts).toFixed(0)} < 옛 원 ${oldArea.toFixed(0)}의 55%`);
+    // 산록 위(발자국 안쪽이지만 분할 원 밖) 지점이 존재한다 = 걸어 오를 수 있는 비탈
+    let notch = false;
+    for (let a = 0; a < Math.PI * 2 && !notch; a += 0.05) {
+      const x = Math.cos(a) * fp * 0.88, z = Math.sin(a) * fp * 0.88;
+      if (parts.every((q) => Math.hypot(x - q.dx, z - q.dz) > q.r + 0.42)) notch = true;
+    }
+    assert.ok(notch, `size ${size}: 산록·틈으로 통과할 지점이 있다`);
   }
 });
 
-test("야외 산: 관도·다리 중심선 통행로(반폭 2.75m+여유)를 막는 봉우리 자리는 건너뛴다", () => {
+test("야외 산: 크기 분포는 작은 봉우리 위주에 거봉이 드물게 섞이고 높이 비율이 커진다", () => {
+  let giants = 0, big = 0, small = 0, max = 0, n = 0;
+  for (let i = 0; i < 200; i++) for (let j = 0; j < 50; j++) {
+    const size = peakSizeForRolls(i / 200, j / 50);
+    n++; max = Math.max(max, size);
+    if (size >= PEAK_GIANT_MIN) giants++;
+    if (size >= 12) big++;
+    if (size < 7.5) small++;
+  }
+  assert.ok(max <= 24 && max > 23, `최대 크기 ${max.toFixed(1)}m`);
+  assert.ok(giants / n > 0.03 && giants / n < 0.05, `거봉 비율 ${(giants / n * 100).toFixed(1)}%`);
+  assert.ok(big / n > 0.12 && big / n < 0.16, `큰 산(12m+) 비율 ${(big / n * 100).toFixed(1)}%`);
+  assert.ok(small / n > 0.58 && small / n < 0.66, `작은 봉우리 비율 ${(small / n * 100).toFixed(1)}%`);
+  assert.equal(peakHeightForSize(6), 1.9);
+  assert.ok(peakHeightForSize(24) >= 2.4, `거봉 높이 비율 ${peakHeightForSize(24).toFixed(2)}`);
+  assert.ok(24 * peakHeightForSize(24) > 55, "거봉 높이 55m 이상으로 멀리서도 솟는다");
+});
+
+test("야외 산: 관도 통행로를 막는 봉우리는 건너뛰고, 분할 충돌체 배선이 wilderness에 있다", () => {
   const seg = [{ ax: 0, az: 0, bx: 100, bz: 0 }];
-  const r = mountainPeakFootprint(8, { ridges: 2, skirt: true });
-  const limit = r + WILD_ROAD_HALF + 0.5;
-  assert.equal(peakClearOfRoutes(50, limit - 0.1, r, seg), false, "길 가장자리 안쪽은 막힘");
-  assert.equal(peakClearOfRoutes(50, limit + 0.1, r, seg), true, "길 가장자리 밖은 통행 가능");
-  assert.equal(peakClearOfRoutes(50, 0, r, seg), false, "길 한가운데는 막힘");
-  // 길이 없는 곳, 길 끝 너머
-  assert.equal(peakClearOfRoutes(50, 60, r, seg), true);
-  assert.equal(peakClearOfRoutes(200, 0, r, seg), true);
-  // wilderness.js 가 실제로 이 두 함수(반경·길 검사)로 충돌체를 세우는지 소스 배선 확인
+  const parts = mountainPeakParts(8, { seed: 77, ridges: 2 });
+  assert.equal(peakPartsClearOfRoutes(50, 0, parts, seg), false, "길 한가운데는 막힘");
+  assert.equal(peakPartsClearOfRoutes(50, 60, parts, seg), true);
   const src = readFileSync(new URL("../src/game/wilderness.js", import.meta.url), "utf8");
-  assert.match(src, /mountainPeakFootprint\(s2, \{ ridges: 2, skirt: true \}\)/);
-  assert.match(src, /peakClearOfRoutes\(wxP, wzP, footprint, segs\)/);
-  assert.match(src, /addCircleCollider\(x, z, footprint,/);
+  assert.match(src, /peakSizeForRolls\(rand\(\), rand\(\)\)/);
+  assert.match(src, /mountainPeakParts\(s2, \{ seed, ridges: 2, height \}\)/);
+  assert.match(src, /addCircleCollider\(x \+ p\.dx, z \+ p\.dz, p\.r, y0 \+ p\.top\)/);
+  assert.match(src, /peakClearOfHubs\(wxP, wzP, extent \+ 14\)/);
   assert.match(src, /replaceTerrainFromChunks\(wildChunks\.values\(\)\)/);
 });
 
-test("거점 산(peak): 모든 거점 봉우리에 건물·길을 막지 않는 원형 충돌체가 붙는다", () => {
+test("거점 산(peak): 본봉·곁봉 분할 충돌체가 건물·길을 침범하지 않는다", () => {
   let peaks = 0;
   for (const layout of layouts) {
     const roads = layout.roads || [];
     for (const p of (layout.elements || []).filter((e: any) => e.kind === "peak")) {
       peaks++;
-      const r = hubPeakColliderRadius(p, layout.elements, roads);
-      assert.ok(r > 0.5, `${layout.id} peak (${p.x},${p.z}) 반경 ${r}`);
-      assert.ok(r <= mountainPeakFootprint(p.scale || 8, { ridges: 2, skirt: !!p.skirtColor }) + 1e-9);
-      // 어떤 건물·담장·문·노점·탁자·상자·운하·연무장·길도 침범하지 않는다
-      for (const e of layout.elements || []) {
-        if (e === p || !OBSTACLE_KINDS.has(e.kind)) continue;
-        const gap = rectGap(p.x, p.z, elementObstacleRect(e));
-        assert.ok(gap >= r + 0.49, `${layout.id} peak(${p.x},${p.z}) r=${r.toFixed(1)} 가 ${e.kind}${e.sign ? " " + e.sign : ""} gap ${gap.toFixed(1)} 침범`);
-      }
-      for (const rd of roads) {
-        const gap = rectGap(p.x, p.z, rectOf(rd, rd.w, rd.d));
-        assert.ok(gap >= r + 0.49, `${layout.id} peak(${p.x},${p.z}) 가 길 (${rd.x},${rd.z}) 침범`);
+      const parts = hubPeakColliderParts(p, layout.elements, roads);
+      assert.ok(parts.length >= 1, `${layout.id} peak (${p.x},${p.z}) 분할 원 ${parts.length}개`);
+      for (const part of parts) {
+        assert.ok(part.r > 0.5);
+        const cx = p.x + part.dx, cz = p.z + part.dz;
+        for (const e of layout.elements || []) {
+          if (e === p || !OBSTACLE_KINDS.has(e.kind)) continue;
+          const gap = rectGap(cx, cz, elementObstacleRect(e));
+          assert.ok(gap >= part.r + 0.49,
+            `${layout.id} peak(${p.x},${p.z}) part r=${part.r.toFixed(1)} 가 ${e.kind} 침범`);
+        }
+        for (const rd of roads) {
+          const gap = rectGap(cx, cz, rectOf(rd, rd.w, rd.d));
+          assert.ok(gap >= part.r + 0.49, `${layout.id} peak(${p.x},${p.z}) part가 길 침범`);
+        }
       }
     }
   }
   assert.equal(peaks, 39, "거점 산 39개");
+});
+
+// 곤륜·화산 주변 배치 시뮬레이션: wilderness.js 배치 규칙(청크 해시·확률·간격·완충)을
+// 재현해 거점 밖 300m 띠 피복률과 출구 방향 직선 통행을 검증한다.
+// 강·호수·객잔 자리 제외는 생략한 근사라 실제 피복률은 이보다 낮을 수 있다.
+test("야외 산 배치: 곤륜·화산 밖 300m 띠 피복률이 상한 이하이고 출구 방향이 열린다", async () => {
+  const originalDocument = (globalThis as any).document;
+  const originalFetch = globalThis.fetch;
+  (globalThis as any).document = { baseURI: "http://localhost/" };
+  globalThis.fetch = (async () => ({ ok: false })) as any;
+  const data = await import("../src/game/data.js");
+  if (originalDocument === undefined) delete (globalThis as any).document;
+  else (globalThis as any).document = originalDocument;
+  globalThis.fetch = originalFetch;
+  const CHUNK = 36;
+  const hashRand = (cx: number, cz: number, salt: number) => {
+    let seed = (cx * 374761393 + cz * 668265263 + salt * 2246822519) >>> 0;
+    return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  };
+  const roadSegs: any[] = [];
+  for (const rt of data.WORLD_ROUTES) {
+    const a = data.hubWorldPos(rt.from), b = data.hubWorldPos(rt.to);
+    if (a && b) roadSegs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z });
+  }
+  const hubs = data.GEOGRAPHY.hubs.map((h: any) => {
+    const hw = data.worldFromLonLat(h.lon, h.lat);
+    const layout = data.hubLayoutOf(h.id);
+    const rect = layout && layout.bounds
+      ? [hw.x + layout.bounds.minX, hw.x + layout.bounds.maxX,
+         hw.z + layout.bounds.minZ, hw.z + layout.bounds.maxZ]
+      : [hw.x - 34, hw.x + 34, hw.z - 34, hw.z + 34];
+    return { id: h.id, hw, rect };
+  });
+  const rectDist = (x: number, z: number, r: number[]) =>
+    Math.hypot(Math.max(r[0] - x, 0, x - r[1]), Math.max(r[2] - z, 0, z - r[3]));
+  const insideHubArea = (x: number, z: number) => hubs.some(({ rect }: any) =>
+    x > rect[0] - 2 && x < rect[1] + 2 && z > rect[2] - 2 && z < rect[3] + 2);
+  const place = (center: any) => {
+    const circles: any[] = [];
+    const R = 580;
+    for (let cx = Math.floor((center.x - R) / CHUNK); cx <= Math.floor((center.x + R) / CHUNK); cx++)
+      for (let cz = Math.floor((center.z - R) / CHUNK); cz <= Math.floor((center.z + R) / CHUNK); cz++) {
+        const ccx = cx * CHUNK + CHUNK / 2, ccz = cz * CHUNK + CHUNK / 2;
+        const info = data.terrainAtWorld(ccx, ccz);
+        const nearHub = hubs.some(({ hw }: any) => Math.hypot(hw.x - ccx, hw.z - ccz) < 40);
+        const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
+        const rand = hashRand(cx, cz, 7);
+        const placed: any[] = [];
+        for (let i = 0; i < props; i++) {
+          const x = ccx + (rand() - 0.5) * (CHUNK - 4);
+          const z = ccz + (rand() - 0.5) * (CHUNK - 4);
+          const r = rand();
+          if (insideHubArea(x, z)) continue;
+          if (info.terrain === "mountain" && r < 0.24) {
+            const s2 = peakSizeForRolls(rand(), rand());
+            const parts = mountainPeakParts(s2,
+              { seed: x * 31 + z * 17, ridges: 2, height: peakHeightForSize(s2) });
+            const extent = peakPartsExtent(parts);
+            const fp = mountainPeakFootprint(s2, { ridges: 2, skirt: true });
+            let blocked = placed.length >= 2 || (s2 >= 12 && placed.length > 0) ||
+              placed.some((q) => q.size >= 12) ||
+              placed.some((q) => Math.hypot(x - q.x, z - q.z) < (extent + q.extent) * 0.62 + 2);
+            if (!blocked && !peakClearOfRoutes(x, z, fp * 0.88, roadSegs)) blocked = true;
+            if (!blocked && !hubs.every(({ rect }: any) => rectDist(x, z, rect) > extent + 14))
+              blocked = true;
+            if (!blocked) {
+              placed.push({ x, z, extent, size: s2 });
+              for (const q of parts) circles.push({ x: x + q.dx, z: z + q.dz, r: q.r });
+            }
+          } else if (info.terrain === "desert" && r < 0.5) rand();
+          else if (r >= 0.68 && r < 0.85 && !["snow", "jungle", "water"].includes(info.terrain)) rand();
+        }
+      }
+    return circles;
+  };
+  // 옛 방식(단일 원·확률 0.3) 피복률과 비교하기 위한 기준값은 조사 실측:
+  // 곤륜 약 47~52%, 화산 약 19~20%. 새 방식은 그 절반 이하를 상한으로 둔다.
+  const limits: Record<string, number> = { kunlun: 0.25, huashan: 0.12 };
+  for (const id of ["kunlun", "huashan"]) {
+    const hub = hubs.find((h: any) => h.id === id);
+    const circles = place(hub.hw);
+    // 피복 검사용 공간 격자 (36m 셀)
+    const grid = new Map<string, any[]>();
+    for (const c of circles) {
+      const key = Math.floor(c.x / 36) + "," + Math.floor(c.z / 36);
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key)!.push(c);
+    }
+    const nearCircles = (x: number, z: number) => {
+      const out: any[] = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++)
+        out.push(...(grid.get(Math.floor(x / 36) + dx + "," + (Math.floor(z / 36) + dz)) || []));
+      return out;
+    };
+    const [minX, maxX, minZ, maxZ] = hub.rect;
+    let n = 0, covered = 0;
+    for (let x = minX - 300; x <= maxX + 300; x += 3)
+      for (let z = minZ - 300; z <= maxZ + 300; z += 3) {
+        const d = rectDist(x, z, hub.rect);
+        if (d === 0 || d > 300) continue;
+        n++;
+        if (nearCircles(x, z).some((c) => Math.hypot(x - c.x, z - c.z) <= c.r)) covered++;
+      }
+    assert.ok(covered / n < limits[id],
+      `${id} 300m 띠 피복률 ${(covered / n * 100).toFixed(1)}% < ${(limits[id] * 100).toFixed(0)}%`);
+    // 출구 방향(경계 중점에서 동서남북 직선)은 최소 25m까지 막히지 않는다
+    const starts = [
+      [maxX, hub.hw.z, 1, 0], [minX, hub.hw.z, -1, 0],
+      [hub.hw.x, maxZ, 0, 1], [hub.hw.x, minZ, 0, -1],
+    ];
+    for (const [sx, sz, dx, dz] of starts) {
+      let first = Infinity;
+      for (let d = 1; d <= 300; d++) {
+        const x = sx + dx * d, z = sz + dz * d;
+        if (nearCircles(x, z).some((c) => Math.hypot(x - c.x, z - c.z) <= c.r + 0.42)) { first = d; break; }
+      }
+      assert.ok(first >= 25, `${id} 출구 방향 (${dx},${dz}) 첫 차단 ${first}m >= 25m`);
+    }
+  }
 });
 
 test("야외 청크 스트리밍: 활성 청크 충돌만 남기고 인덱스·캐시를 버린다 (낡은 충돌 금지)", () => {
