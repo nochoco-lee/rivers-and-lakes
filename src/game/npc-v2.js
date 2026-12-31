@@ -93,6 +93,7 @@ function instantiateModel(t) {
     const mesh = new THREE.SkinnedMesh(src.geometry, src.material); // 지오메트리 공유
     mesh.name = src.name;
     mesh.userData = { ...src.userData };
+    mesh.userData.baseCastShadow = !!src.castShadow; // LOD 가 castShadow 를 켜고 끌 때 되돌릴 템플릿 원본값
     mesh.castShadow = src.castShadow; mesh.receiveShadow = src.receiveShadow;
     mesh.frustumCulled = false;
     group.add(mesh);
@@ -334,7 +335,9 @@ export function createNpcV2Avatar(parent, opts = {}) {
   person.playClip = (name, o = {}) => (baseReady && rig ? rig.playClip(name, o) : null);
 
   person.heroAnimate = (dt, o = {}) => {
-    dt = Math.min(Math.max(dt || 0, 0), 0.1);
+    // LOD 애니메이션 스트라이드(main.js)가 건너뛴 프레임의 dt 를 모아서 넘기므로 상한을 0.25s 로 둔다
+    // (36~60m 6프레임 = 60fps 0.1s, 30fps 0.2s — 상한 0.1s 였다면 저프레임에서 슬로모션이 생긴다).
+    dt = Math.min(Math.max(dt || 0, 0), 0.25);
     const a = person.anim;
     if (a.prevX != null && dt > 0) {
       const d = Math.hypot(g.position.x - a.prevX, g.position.z - a.prevZ);
@@ -403,7 +406,7 @@ export function createNpcV2Avatar(parent, opts = {}) {
     const hairNode = hairSlotFor(dna, pick.kind);
     for (const mesh of rig.meshes) {
       const slotName = (mesh.material && mesh.material.name) || "";
-      v2.slotMats.push({ mesh, matName: slotName, castShadow: mesh.castShadow }); // 나중에 프로필 DNA 가 바뀌면 같은 슬롯으로 다시 바른다
+      v2.slotMats.push({ mesh, matName: slotName, castShadow: mesh.userData.baseCastShadow }); // 나중에 프로필 DNA 가 바뀌면 같은 슬롯으로 다시 바른다
       if (slotName === "skin") { mesh.material = mats.skin; v2.skinMeshes.push(mesh); }
       else if (mats[slotName]) mesh.material = mats[slotName];
       mesh.userData.sharedAsset = true;          // 지오메트리·공유 재질은 disposeChunk 가 건드리지 않는다
@@ -475,3 +478,23 @@ export function createNpcV2Avatar(parent, opts = {}) {
   return person;
 }
 function hubOfId(id) { const s = String(id || ""); const i = s.indexOf("_"); return i > 0 ? s.slice(0, i) : ""; }
+
+/**
+ * NPC v2 LOD 적용 (npc-lod.js 판정 결과를 실제 메시에 반영).
+ *   · 그룹 단위 표시는 rig.group.visible 로만 끈다 — 개별 mesh.visible(헤어·눈썹 토글)와
+ *     person.group.visible(게임 로직: active·dead·sim 거리 표시)은 건드리지 않는다.
+ *   · castShadow 는 템플릿 원본값(userData.baseCastShadow) × LOD 판정.
+ *   · SkinnedMesh.frustumCulled 는 끈 채로 두고, 프러스텀 판정은 main.js 가 group 위치 구(球)로 한다.
+ */
+export function applyNpcV2Lod(person, { hidden = false, castShadow = true } = {}) {
+  const v2 = person && person.npcV2;
+  if (!v2 || !v2.ready || !v2.rig) return false;
+  const rg = v2.rig.group;
+  if (rg.visible === hidden) rg.visible = !hidden; // hidden=true → 표시 끔
+  const want = castShadow !== false;
+  for (const mesh of v2.meshes) {
+    const on = want && mesh.userData.baseCastShadow !== false;
+    if (mesh.castShadow !== on) mesh.castShadow = on;
+  }
+  return true;
+}

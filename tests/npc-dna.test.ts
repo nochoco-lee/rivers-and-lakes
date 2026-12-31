@@ -384,7 +384,7 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   assert.match(chunk, /if \(group === M\.chunkGroup\) disposeNpcV2Hub\(\);/, "disposeChunk → disposeNpcV2Hub");
 
   // main.js: 프레임마다 얼굴 풀 갱신 · eviction 복구 · 검수 훅
-  assert.match(main, /import \{ updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases \} from "\.\/npc-v2\.js"/);
+  assert.match(main, /import \{ updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases(?:, applyNpcV2Lod)? \} from "\.\/npc-v2\.js"/);
   assert.match(main, /updateNpcV2Faces\(\);/, "frame → updateNpcV2Faces");
   assert.match(main, /const npcFaces = recoverNpcV2Textures\(\{ force \}\);/);
   assert.match(main, /return \{ reason, force, \.\.\.recovery, npcFaces \};/);

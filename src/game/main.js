@@ -2,7 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { FACTION_START, FIXED_DT, clockOf, titleFor, zoneAtPos } from "./rules.js";
 import { M, S } from "./state.js";
-import { alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js";
+import { QUALITY, alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js";
 import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js";
 import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js";
 import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js";
@@ -37,7 +37,8 @@ import { updateFishingVisuals } from "./fishing.js";
 import { updateFishingHud, debugFishing, fishingDebugState } from "./fishing.js";
 import { HZ_FISHING } from "./fishing-rules.js";
 import { debugPlumMaster, debugDummyStrike, debugPlayerTapDummy } from "./mastery-runtime.js";
-import { updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases } from "./npc-v2.js";
+import { updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases, applyNpcV2Lod } from "./npc-v2.js";
+import { NPC_LOD_SPHERE_RADIUS, NPC_LOD_SPHERE_Y, advanceNpcLodAnim, createNpcLodState, resetNpcLodAnim, updateNpcLod } from "./npc-lod.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
 import { updateJumpChargeFx } from "./charge-fx.js";
 import { jumpChargeProgress } from "./movement.js";
@@ -181,6 +182,11 @@ function guideWindDir(pp) {
 
 // ---------- 렌더 동기화 ----------
 let _boatLocalPrev = null;
+// NPC v2 LOD(거리·안개·프러스텀·애니메이션 주기) 판정용 부품 — 매 프레임 재사용
+const _npcLodScreen = new THREE.Matrix4();
+const _npcLodFrustum = new THREE.Frustum();
+const _npcLodSphere = new THREE.Sphere();
+let npcLodStats = null; // 마지막 프레임 LOD 요약 (?test=1 __testPerf 훅·보고용)
 export function syncMeshes(dt = 1 / 60) {
   const p = S.player;
   updateSky();
@@ -239,12 +245,59 @@ export function syncMeshes(dt = 1 / 60) {
   if (p.hurtT > (playerMesh.fxHurtT || 0)) spawnHit(p.pos, 0xff7a5a);
   playerMesh.fxHurtT = p.hurtT;
   // NPC 걷기 애니메이션 (보이는 것만, 먼 NPC는 생략해 성능 유지)
+  // NPC v2 LOD (src/game/npc-lod.js, 2026-12-31): 거리·안개·프러스텀으로 표시/그림자/애니메이션 주기를 정한다.
+  //  · 판정은 순수 모듈, 메시 반영은 applyNpcV2Lod(rig.group.visible · castShadow 만 건드림).
+  //  · 장문인·방장 스님·일반 makePerson NPC(npcV2 없음)는 기존 경로 그대로.
+  const wx = currentWeatherEffects(); // 시야(안개) — NPC LOD 가시 거리와 아래 물·바람 갱신이 함께 쓴다
+  camera.updateMatrixWorld();
+  _npcLodScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  _npcLodFrustum.setFromProjectionMatrix(_npcLodScreen);
+  const lodQ = QUALITY.level, lodVis = wx.visibility;
+  const lodStat = { npcs: 0, v2: 0, visible: 0, hidden: 0, frustumCulled: 0, rangeCulled: 0, shadow: 0, animated: 0, strideSkipped: 0, near: 0, mid: 0, far: 0, none: 0 };
+  let npcIdx = 0;
   for (const n of S.npcs) {
+    npcIdx++;
     // 마지막 일격도 보이도록 생사 검사 전에 확인한다
     if ((n.hitT || 0) > (n.fxHitT || 0) && n.mesh.group.visible) spawnHit(n.mesh.group.position);
     n.fxHitT = n.hitT || 0;
     if (!n.active || n.dead || !n.mesh.group.visible) continue;
     updatePersonLod(n.mesh, n.mesh.group.position.distanceToSquared(camera.position));
+    const v2 = n.mesh.npcV2;
+    if (v2 && v2.ready) {
+      lodStat.v2++;
+      const g = n.mesh.group;
+      _npcLodSphere.center.set(g.position.x, g.position.y + NPC_LOD_SPHERE_Y, g.position.z);
+      _npcLodSphere.radius = NPC_LOD_SPHERE_RADIUS;
+      const inFrustum = _npcLodFrustum.intersectsSphere(_npcLodSphere);
+      if (!v2.lod) v2.lod = createNpcLodState(npcIdx);
+      const flags = {
+        talk: !!S.menuOpen && g.position.distanceToSquared(p.pos) < 36, // 대화 중(메뉴 열림 + 바로 앞)
+        hostile: n.hostileT > 0,
+        chasing: n.fleeT > 0,
+        quest: n.job === "story",
+        hero: !!(n.mesh.isHero || n.mesh.hero || n.mesh.npcHero),
+        combat: n.hostileT > 0 || n.fleeT > 0 || n.swingT > 0 || n.hitT > 0 || !!n.demoLock || !!(S.duel && S.duel.opponent === n),
+      };
+      const d = updateNpcLod(v2.lod, { dist: Math.sqrt(n.mesh.group.position.distanceToSquared(camera.position)), inFrustum, quality: lodQ, visibility: lodVis, flags });
+      applyNpcV2Lod(n.mesh, { hidden: !d.visible, castShadow: d.castShadow });
+      if (!d.visible) {
+        if (d.inRange) lodStat.frustumCulled++; else lodStat.rangeCulled++;
+        resetNpcLodAnim(v2.lod);
+        lodStat.hidden++;
+        continue;
+      }
+      lodStat.visible++; if (d.castShadow) lodStat.shadow++; lodStat[d.band]++;
+      if (g.position.distanceToSquared(p.pos) > 60 * 60) continue; // 플레이어 기준 60m 밖은 기존과 같이 애니메이션 생략
+      const step = advanceNpcLodAnim(v2.lod, d.animPeriod, dt);
+      if (!step.run) { lodStat.strideSkipped++; continue; }
+      lodStat.animated++;
+      animatePerson(n.mesh, step.dt, { downed: n.downed, swinging: n.swingT > 0, idle: true,
+        carrierDx: n.onBoat ? carrierDx : 0, carrierDz: n.onBoat ? carrierDz : 0,
+        attack: n.swingT > 0 ? Math.max(0, 1 - n.swingT / 0.3) : null,
+        hit: n.hitT > 0 ? 1 - n.hitT / 0.3 : null });
+      continue;
+    }
+    lodStat.npcs++;
     if (n.mesh.group.position.distanceToSquared(p.pos) > 60 * 60) continue;
     animatePerson(n.mesh, dt, { downed: n.downed, swinging: n.swingT > 0, idle: !n.mesh.npcHero,
       carrierDx: n.onBoat ? carrierDx : 0, carrierDz: n.onBoat ? carrierDz : 0,
@@ -252,9 +305,9 @@ export function syncMeshes(dt = 1 / 60) {
       hit: n.hitT > 0 ? 1 - n.hitT / 0.3 : null });
     n.mesh.npcHero?.update(dt, { downed: n.downed, swinging: n.swingT > 0, light: sun.intensity / 1.5 });
   }
+  npcLodStats = lodStat;
   updateHitFx(dt);
   updateContactShadows(p, S.npcs, horseMesh.group);
-  const wx = currentWeatherEffects();
   updateWater(dt, {
     night: nightFactor, skyColor: hemi.color,
     rain: wx.precip && wx.precip !== "none" ? Math.min(1, wx.precipRate || 0) : 0,
@@ -927,6 +980,16 @@ export function startTestEntry(params) {
     npcPoolHook.refresh = () => recoverNpcV2Textures({ force: true });
     npcPoolHook.check = () => npcV2TestSummary({ limit: 0 });
     window.__testNpcPool = npcPoolHook;
+    // NPC LOD 성능 검수 훅 (?test=1 전용): 마지막 프레임 LOD 요약·품질·렌더 예산
+    window.__testPerf = () => {
+      const r = renderer.info && renderer.info.render ? renderer.info.render : {};
+      return {
+        quality: QUALITY.level, visibility: currentWeatherEffects().visibility,
+        lod: npcLodStats ? { ...npcLodStats } : null,
+        render: { calls: r.calls ?? null, triangles: r.triangles ?? null },
+        memory: renderer.info && renderer.info.memory ? { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures } : null,
+      };
+    };
     // 스크린샷 검수용 토스트 훅 (?test=1 전용): 실제 게임 문구를 고정 시간(기본 15분) 띄워 캡처한다.
     window.__testToast = (msg, ms = 900000) => { toast(msg, ms); return msg; };
     window.__testPlayerStrikeDummy = (dummyIdx) => debugPlayerTapDummy(dummyIdx);
