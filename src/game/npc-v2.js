@@ -1,6 +1,6 @@
-// npc-v2.js — 일반 NPC 원형 모델 v2(npc_base_skinned.gltf) 실게임 런타임 (소림사 115명 파일럿)
+// npc-v2.js — 일반 NPC 원형 모델 v2(npc_base_skinned.gltf) 실게임 런타임 (전 29거점 · 소림 115명 파일럿에서 확장)
 //
-//   · 대상: NPC_V2_HUBS 에 포함된 거점(지금은 shaolin)의 일반 NPC. 전용 모델(방장 스님 hero_abbot,
+//   · 대상: NPC_V2_HUBS 에 포함된 거점(전 29거점)의 일반 NPC. 전용 모델(방장 스님 hero_abbot,
 //     주인공 hero-player, 무당·화산 장문인 hero-wudang/hero-huashan)은 절대 건드리지 않는다.
 //   · 모델: 공용 24본 스켈레톤 · 5,208 tris · 9재질 슬롯(skin, eye, hair, robe, robeDark, inner, sash, trousers, boot).
 //     지오메트리·구조는 한 번만 읽고(loadTemplate), NPC마다 본·스켈레톤·SkinnedMesh 인스턴스만 복제한다.
@@ -11,21 +11,36 @@
 //   · 애니메이션: 공용 shared_anims.gltf(idle·walk·baeboshin)를 AnimationMixer 로 구동(rig.js createRig).
 //     매화장 사범 청운의 도약·수련승 무경의 미끄러짐은 mastery-runtime 이 붙인 person.plumPhase 로 자세를 얹는다.
 //   · 텍스처 복구: 얼굴 슬롯 캔버스·눈 텍스처가 모바일 백그라운드 복귀로 비면 새 <canvas> 로 다시 그린다.
-import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311200";
-import { canvasTexture } from "./hero-mesh.js?v=202612311200";
-import { paintEye } from "./hero-face.js?v=202612311200";
-import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311200";
-import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311200";
-import { isCanvasBlank } from "./textures.js?v=202612311200";
-import { camera } from "./scene.js?v=202612311200";
-import { S } from "./state.js?v=202612311200";
+import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311300";
+import { canvasTexture } from "./hero-mesh.js?v=202612311300";
+import { paintEye } from "./hero-face.js?v=202612311300";
+import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311300";
+import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311300";
+import { isCanvasBlank } from "./textures.js?v=202612311300";
+import { camera } from "./scene.js?v=202612311300";
+import { S } from "./state.js?v=202612311300";
 
-/** 새 NPC v2 모델을 쓰는 거점 (옵트인 게이트 — Batch 2 후 20개 거점, 나머지 9개 거점은 기존 character.gltf 그대로) */
+/** 새 NPC v2 모델을 쓰는 거점 (전 29거점 100% — 구 character_skinned 일반 NPC 없음. HERO_NPCS·shaolin_abbot·story_* 는 그대로) */
 export const NPC_V2_HUBS = new Set([
   "shaolin", "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang",
   "hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village",
+  "magyo_hq", "magyo_outpost", "surochae", "nokrim", "heukdo", "nanman", "bukhae", "gaebang", "border_market",
 ]);
-export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311200", import.meta.url).href;
+export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311300", import.meta.url).href;
+
+/**
+ * 3축 체격(sx·sy·sz) 적용 + Head 본 역보정.
+ *   루트 g.scale = (height*buildX, height, height*buildZ) — 발바닥 y=0 기준 유지, 키(height)는 그대로.
+ *   Head 본(자식 머리·눈 포함)만 (1/buildX, 1, 1/buildZ) 로 역보정해 덩치를 키워도 얼굴이 옆으로 퍼지거나
+ *   뚱뚱해지지 않는다. 공용 클립(shared_anims.gltf)은 rotation·translation 트랙만 있고 scale 트랙이 0개라
+ *   AnimationMixer 가 bone.scale 을 덮어쓰지 않는다(트랙 없음 → PropertyMixer 가 건드리지 않음).
+ */
+function applyBuild3Axis(g, rig, dna) {
+  g.scale.set(dna.height * dna.buildX, dna.height, dna.height * dna.buildZ);
+  const head = rig && rig.bones ? rig.bones.Head : null;
+  if (head) head.scale.set(Math.round((1 / dna.buildX) * 1000) / 1000, 1, Math.round((1 / dna.buildZ) * 1000) / 1000);
+  return head ? [head.scale.x, head.scale.y, head.scale.z] : null;
+}
 
 // ---------- 템플릿 (한 번만 fetch·파싱) ----------
 let _tpl = null, _tplPromise = null;
@@ -246,8 +261,10 @@ export function npcV2TestSummary(opts = {}) {
     if (d.monk) monks++; else lays++;
     hairCounts[d.hair] = (hairCounts[d.hair] || 0) + 1;
     if (v2.faceAssigned) faceEquipped++;
+    const head = v2.rig && v2.rig.bones ? v2.rig.bones.Head : null;
     npcs.push({ id: v2.id, name: d.name, monk: d.monk, hair: d.hair, hairColor: dnaSummary(d).hairColor, height: d.height,
-      build: d.build, skin: d.skin, palette: d.paletteKey, age: d.age,
+      build: d.build, buildX: d.buildX, buildZ: d.buildZ, bulk: d.bulk, skin: d.skin, palette: d.paletteKey, age: d.age,
+      headScale: head ? [Math.round(head.scale.x * 1000) / 1000, Math.round(head.scale.y * 1000) / 1000, Math.round(head.scale.z * 1000) / 1000] : null,
       x: Math.round(person.group.position.x * 10) / 10, y: Math.round(person.group.position.y * 10) / 10, z: Math.round(person.group.position.z * 10) / 10,
       dist: v2.dist != null ? Math.round(v2.dist * 10) / 10 : null,
       face: v2.faceAssigned ? "slot" : (v2.slotKey ? "pending" : "default") });
@@ -291,10 +308,10 @@ export function createNpcV2Avatar(parent, opts = {}) {
     anim: { phase: 0, speed: 0, prevX: null, prevZ: null, blend: 0 },
     rig: null, mixerReady: false, heroState: null, dna, plumPhase: null,
     npcV2: { id: opts.id || dna.id, dna, dnaOpts, ready: false, rig: null, meshes: [], skinMeshes: [], slotMats: [],
-      faceKey: opts.faceKey || opts.id || dna.id, slotKey: null, defaultSkinMat: null, faceAssigned: false, dist: null },
+      faceKey: opts.faceKey || opts.id || dna.id, slotKey: null, defaultSkinMat: null, faceAssigned: false, dist: null, headScale: null },
   };
-  // 키·체격 — 원점 y=0 이 발바닥이라 그룹 원점(지면) 기준 스케일로 떠 있거나 파묻히지 않는다
-  g.scale.set(dna.height * dna.build, dna.height, dna.height * dna.build);
+  // 3축 체격 — 원점 y=0 이 발바닥이라 그룹 원점(지면) 기준 스케일로 떠 있거나 파묻히지 않는다 (Head 역보정은 리그 생성 뒤)
+  g.scale.set(dna.height * dna.buildX, dna.height, dna.height * dna.buildZ);
 
   let rig = null, baseReady = false, swingOn = false;
 
@@ -372,6 +389,7 @@ export function createNpcV2Avatar(parent, opts = {}) {
     rig.group.name = "npc_base";
     rig.group.userData.keepWithAsset = true;
     g.add(rig.group);
+    v2.headScale = applyBuild3Axis(g, rig, dna); // 3축 체격 + Head 본 역보정
     person.rig = rig; v2.rig = rig; v2.meshes = rig.meshes; v2.ready = true; baseReady = true; person.mixerReady = true;
     rig.playClip("idle", { fade: 0, loop: true });
     v2Npcs.add(person);
@@ -407,7 +425,7 @@ export function createNpcV2Avatar(parent, opts = {}) {
         if (!mesh.visible) mesh.castShadow = false;
       }
     }
-    g.scale.set(dna.height * dna.build, dna.height, dna.height * dna.build);
+    v2.headScale = applyBuild3Axis(g, rig, dna);
     return true;
   };
   return person;

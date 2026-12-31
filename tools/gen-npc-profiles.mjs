@@ -2,7 +2,8 @@
 // tools/gen-npc-profiles.mjs — NPC 인물 프로필 결정적 생성기
 //   Batch 1 (2026-12-31): 정파 7개 거점(무당·화산·아미·곤륜·청성·공동·점창) 513명
 //   Batch 2 (2026-12-31): 대도시·강호 마을 12곳(항주·소주·낙양·개봉·성도·장안·양주·금릉·중경·제남·무창·객잔 마을) 938명
-//   소림 115명 포함 전 1,566명의 이름·배경이 전역에서 고유하다.
+//   Batch 3 (2026-12-31): 사파·마교·개방·새외·접경 9곳(마교 총단·혈운관 전초·수로채·녹림·흑도·남만·북해빙궁·개방·접경 시장) 380명
+//   소림 115명(data/npc-profiles/shaolin.json) 포함 전 1,946명의 이름·배경이 전역에서 고유하다.
 //
 // data/hub-layouts.json 의 7개 거점 NPC 513명의 id·원래 직함(원래 name)·role·job·zone 을 그대로 읽어,
 // 개인 이름·도호·법명·별호·나이·성별·출신·5축 능력치·성격·거점 맞춤 배경·거점 내 인연을 입힌
@@ -23,7 +24,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LAYOUT_PATH = path.join(ROOT, "data", "hub-layouts.json");
 const OUT_DIR = path.join(ROOT, "data", "npc-profiles");
-const SHAOLIN_PATH = path.join(ROOT, "data", "npc-profiles.json");
+const SHAOLIN_PATH = path.join(ROOT, "data", "npc-profiles", "shaolin.json");
 const HUB_IDS = ["wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"];
 
 // ---------- 결정적 난수 ----------
@@ -942,6 +943,550 @@ const CITY_REL_RULES = [
   ["martial", "traveler", "무인", "나그네", "비무 구경을 함께한다", 1],
 ];
 const CITY_NEIGHBOR_NOTES = ["우물가에서 마주 보며 산다.", "장터에서 얼굴을 익힌 사이다.", "골목을 사이에 두고 산다.", "객잔에서 마주 앉아 이야기를 나눈다.", "장날이면 서로 좌판을 봐 준다.", "성문 앞에서 마주쳐 인사를 나눈다."];
+
+
+// ============================================================
+//  Batch 3 (2026-12-31) — 사파·마교·개방·새외·접경 9곳 380명
+//    magyo_hq(54) · magyo_outpost(23) · surochae(49) · nokrim(47) · heukdo(47) ·
+//    nanman(46) · bukhae(46) · gaebang(44) · border_market(24)
+//  정파 7곳(513) + 도시 12곳(938) + 소림(115) = 1,566명과 같은 결정적 생성기(FNV-1a + mulberry32)를 쓰되,
+//  분류는 진영 구성원(f_chief·f_elite·f_guard·f_patrol·f_check·f_discipline·f_disciple·f_host·f_clerk·f_service·f_shaman·f_store)과
+//  마을·접경 상인·주민(town)으로 나눈다. 전 1,946명 이름·배경이 전역에서 고유하다.
+// ============================================================
+const B3_HUB_IDS = ["magyo_hq", "magyo_outpost", "surochae", "nokrim", "heukdo", "nanman", "bukhae", "gaebang", "border_market"];
+const B3 = {
+  magyo_hq: {
+    city: "천마신교", village: "흑석촌", sect: "천마신교", region: "서역 접경",
+    pharmacy: "흑석약방",
+    lands: ["천마전", "호법당", "혈마당", "사자당", "철사장", "음풍당", "장서각", "연무장", "서열전", "교율청", "산문 초소", "내문", "흑석촌 장터", "후산 바위", "서역 대상로"],
+    dishes: ["흑석촌 곡주", "마른 고기", "사역 탕면", "구운 양고기", "푸른 보리밥"],
+    teas: ["흑석차", "사역 발효차", "마른 풀차", "거친 우롱차"],
+    herbs: ["서역 설초", "마황", "천산 영지", "흑석 삼"],
+    cloths: ["자흑 무명", "흑마포", "사역 융단", "암적 베"],
+    origins: ["흑석촌", "천마신교", "서역", "곤륜 서쪽", "사주", "돈황", "옥문관", "누란"],
+    epithets: ["천마검객(天魔劍客)", "혈수권사(血手拳師)", "흑마도객(黑魔刀客)", "자흑살수(紫黑殺手)", "천마호법(天魔護法)", "음풍권객(陰風拳客)", "철사장주(鐵沙掌主)", "혈마도객(血魔刀客)", "사자검수(使者劍手)"],
+  },
+  magyo_outpost: {
+    city: "혈운관", village: "전초 마을", sect: "천마신교", region: "곤륜 서쪽 접경",
+    pharmacy: "접경약방",
+    lands: ["성루", "접경 객잔", "마공각", "암시장 골목", "전초 연무장", "전초 망루", "동문", "남문", "황사진 길", "서역 대상로", "전초 반당", "전초 약방", "전초 대장간", "전초 마방"],
+    dishes: ["접경 양고기탕", "마른 낙타 고기", "사역 국수", "황사 구운 빵", "거친 잡곡밥"],
+    teas: ["접경 거친 차", "사역 발효차", "황사차", "마른 풀차"],
+    herbs: ["사막 육종용", "황사 영지", "가시오가피", "사역 설초"],
+    cloths: ["사역 융단", "황사 무명", "자흑 무명", "낙타 털 베"],
+    origins: ["혈운관", "곤륜", "서역", "사주", "황사진", "옥문관", "돈황", "누란"],
+    epithets: ["혈운도객(血雲刀客)", "접경검객(邊境劍客)", "황사표객(黃沙鏢客)", "마공서생(魔功書生)", "사역상객(西域商客)", "혈운관수(血雲關守)"],
+  },
+  surochae: {
+    city: "수로채", village: "나루 마을", sect: "수로채", region: "장강",
+    pharmacy: "나루약방",
+    lands: ["관문", "나루 부두", "수채 망루", "안채", "손님막사", "수채 마당", "연무장", "장물 창고", "형당", "수채 사당", "비급지기 막사", "나루 객잔", "강변 순찰길", "목책", "강 위 뱃길", "부두 끝 선착장"],
+    dishes: ["장강 잉어탕", "강물 매운탕", "소금에 절인 생선", "배 위 국수", "마른 멸치 조림"],
+    teas: ["강변 거친 차", "뱃사공 차", "장강 청차"],
+    herbs: ["장강 연심", "수채 창포", "강가 황정", "습지 삼"],
+    cloths: ["청회 베", "갈색 무명", "뱃일 무명", "푸른 갈대 베"],
+    origins: ["나루 마을", "수로채", "장강", "형초", "강하", "강릉", "악주", "한구"],
+    epithets: ["격랑도객(激浪刀客)", "강세호객(江稅豪客)", "수채검객(水寨劍客)", "장강수적(長江水賊)", "부두권객(埠頭拳客)", "수로채호법(水寨護法)"],
+  },
+  nokrim: {
+    city: "녹림", village: "길목 마을", sect: "녹림", region: "태행산",
+    pharmacy: "산채약방",
+    lands: ["산채 관문", "산채 마당", "후채", "산채 망루", "채주 막사", "연무장", "형당", "산채 사당", "장물 창고", "비급지기 막사", "태행산 길목", "산채 객잔", "산채 대장간", "산채 반당", "험한 산길"],
+    dishes: ["태행 산채 탕", "표고버섯탕", "말린 산나물", "산닭전골", "거친 잡곡밥"],
+    teas: ["태행 거친 차", "산채 쑥차", "산나물 차"],
+    herbs: ["태행 황정", "산삼", "쑥영지", "산채 초"],
+    cloths: ["황갈 무명", "쑥녹 베", "거친 포", "산적 털옷"],
+    origins: ["길목 마을", "태행산", "녹림", "하북", "상당", "위주", "진양", "산서"],
+    epithets: ["개산도객(開山刀客)", "통행료호객(通行稅豪客)", "녹림검객(綠林劍客)", "태행산적(太行山賊)", "철신권객(鐵身拳客)", "녹림채주(綠林寨主)"],
+  },
+  heukdo: {
+    city: "흑도", village: "개봉 뒷골목", sect: "흑도", region: "개봉",
+    pharmacy: "골목약방",
+    lands: ["흑도 본당", "홍등 골목", "기루", "도박장", "암시장", "징벌방", "골목 사당", "골목 어귀", "뒷골목 대장간", "장물전당포", "손님사랑", "안쪽 골목", "골목 입구", "개봉 시전 뒷길"],
+    dishes: ["개봉 뒷골목 만두", "양념 족발", "기루 국수", "말린 고기 안주", "밤거리 포"],
+    teas: ["골목 거친 차", "밤거리 차", "개봉 청차"],
+    herbs: ["숙취 풀잎", "골목 황정", "개봉 영지"],
+    cloths: ["먹회 무명", "흑갈 베", "홍등 비단", "어두운 자색 포"],
+    origins: ["개봉 뒷골목", "개봉", "변량", "상구", "진류", "하남", "기현", "중모"],
+    epithets: ["야행도객(夜行刀客)", "혈수도객(血手刀客)", "흑도호객(黑道豪客)", "마삼도객(麻三道客)", "자릿세호객(座稅豪客)", "뒷골목권객(뒷골목拳客)"],
+  },
+  nanman: {
+    city: "남만", village: "밀림 장터", sect: "남만", region: "남쪽 밀림",
+    pharmacy: "밀림약방",
+    lands: ["고상가옥 마당", "제단", "고독방", "건조장", "밀림 장터", "밀림 길목", "독초밭", "대숲", "안개 늪", "밀림 외곽", "토템 광장", "고상가옥 아래"],
+    dishes: ["밀림 과실주", "죽통밥", "산나물 쌈", "매운 열대탕", "구운 밀림 생선"],
+    teas: ["밀림 잎차", "대나무 차", "반딧불 꽃차"],
+    herbs: ["독초", "해독초", "남만 삼칠", "밀림 영지", "독거미풀"],
+    cloths: ["쪽빛 남만포", "적염 베", "토황 무명", "대마 베"],
+    origins: ["남만 장터", "남만", "밀림", "남강", "남조", "애라", "진라", "깊은 밀림"],
+    epithets: ["고독술사(蠱毒術士)", "밀림전사(密林戰士)", "남만독왕(南蠻毒王)", "독침권객(毒針拳客)", "반딧불술사(螢火術士)", "남만족장(南蠻族長)"],
+  },
+  bukhae: {
+    city: "북해빙궁", village: "장터", sect: "북해빙궁", region: "북해",
+    pharmacy: "설원약방",
+    lands: ["대전", "빙옥", "비급각", "한빙고", "한빙약방", "연무장", "빙문 길목", "설원 사당", "설원 마당", "얼음벽", "장터 광장", "대전 계단", "눈보라 언덕"],
+    dishes: ["설원 고기탕", "말린 빙어구이", "뜨거운 설원주 안주", "곰고기 스튜", "마른 어포"],
+    teas: ["한빙차", "설련차", "북해 청차"],
+    herbs: ["설련", "설삼", "빙하 영지", "한빙초"],
+    cloths: ["설백 무명", "빙청 베", "북해 모피", "남청 무명"],
+    origins: ["빙궁 장터", "북해", "북해빙궁", "빙천", "설원", "북방 초원", "백령", "흑룡강"],
+    epithets: ["빙하검객(氷河劍客)", "한빙도객(寒氷刀客)", "설원검수(雪原劍手)", "빙궁제자(氷宮弟子)", "한백검객(寒白劍客)", "북해빙수(北海氷手)", "빙심술사(氷心術士)"],
+  },
+  gaebang: {
+    city: "개방", village: "길목 마을", sect: "개방", region: "하남 낙양",
+    pharmacy: "분타약방",
+    lands: ["분타 사당", "정보각", "정보 교환소", "객전", "장서각", "분타 마당", "연무장", "분타 앞길", "사당 앞뜰", "낙양 길목", "분타 문", "타구봉 마당"],
+    dishes: ["낙양 잡곡죽", "누룽지 탕", "마른 만두", "삶은 감자", "채소 국수"],
+    teas: ["낙양 거친 차", "낙양 청차", "단결원 차", "낙양 영차"],
+    herbs: ["낙양 황정", "하남 영지", "길가 삼", "낙양 초"],
+    cloths: ["낡은 회갈 누더기", "바랜 베", "거친 무명", "기운 천"],
+    origins: ["길목 마을", "낙양", "하남", "언사", "맹진", "신안", "공현", "등봉"],
+    epithets: ["항룡장객(降龍掌客)", "타구봉객(打狗棒客)", "낙양거지왕(洛陽乞丐王)", "개방장로(丐幫長老)", "소식꾼(消息客)", "분타주(分舵主)"],
+  },
+  border_market: {
+    city: "황사진", village: "장터", sect: "접경 시장", region: "곤륜 서쪽 길목",
+    pharmacy: "황사약방",
+    lands: ["장터 한복판", "접경 객잔", "암시장 골목", "정파 구역", "순찰 초소", "표국", "마방", "역참", "시장 어귀", "대상로", "서역 상회 창고", "곤륜 길목"],
+    dishes: ["접경 국수", "사역 구이", "황사 구운 빵", "말린 고기", "양고기 탕"],
+    teas: ["황사차", "사역 발효차", "접경 청차"],
+    herbs: ["사막 육종용", "황사 영지", "사역 설초"],
+    cloths: ["사역 융단", "황사 무명", "서역 비단"],
+    origins: ["황사진", "곤륜", "서역", "사주", "돈황", "옥문관", "누란", "혈운관"],
+    epithets: ["접경검객(邊境劍客)", "황사표객(黃沙鏢客)", "곤륜검수(崑崙劍手)", "황사진호객(黃沙鎭豪客)", "사역상객(西域商客)", "정파협객(正派俠客)", "접경포두(邊境捕頭)"],
+  },
+};
+
+// ---------- Batch 3 분류 ----------
+// 진영 구성원: 마교·수로채·녹림·흑도·남만·북해빙궁·개방의 마당 안(zone != village). 마교 접경 전초는 교도 4인만 진영.
+function b3Faction(hub, def) {
+  const t = String(def.name || ""), zone = String(def.zone || "");
+  if (hub === "border_market") return false;
+  if (hub === "magyo_outpost") return /혈운관 대장|순찰 교도|남문지기|연무장 교도/.test(t);
+  return !!zone && zone !== "village";
+}
+function b3Cat(hub, def) {
+  const t = String(def.name || ""), j = String(def.job || ""), zone = String(def.zone || "");
+  if (hub === "border_market") {
+    if (/곤륜 순찰/.test(t)) return "visitor_kunlun";
+    if (/협객/.test(t)) return "hero";
+    if (j === "officer") return "officer";
+    if (j === "bureau_chief") return "bureau_chief";
+    if (j === "escort") return "escort";
+    if (/서역 상회 행수/.test(t)) return "caravan_merchant";
+    if (/상회 짐꾼/.test(t)) return "porter";
+    if (j === "beggar") return "beggar";
+    if (j === "gambling_host") return "gambling_host";
+    if (j === "informant") return "informant";
+    if (j === "innkeeper") return "innkeeper";
+    if (j === "waiter") return "waiter";
+    if (j === "pharmacist") return "pharmacist";
+    if (j === "smith") return "smith";
+    if (j === "restaurant_host") return "restaurant_host";
+    if (j === "station_keeper") return "station_keeper";
+    if (j === "porter") return "porter";
+    if (j === "resident") return "resident";
+    if (/암시장/.test(t)) return "blackmarket";
+    if (/전당포/.test(t)) return "pawn";
+    if (/포목/.test(t)) return "clothier";
+    if (/잡화/.test(t)) return "shop";
+    if (/행상인/.test(t)) return "peddler";
+    return "resident";
+  }
+  if (!b3Faction(hub, def)) {
+    // 마을 상인·주민 — 도시 직업 분류를 재사용해 B3 분류로 옮긴다
+    if (/개방 거지/.test(t)) return "beggar";
+    if (/암시장/.test(t)) return "blackmarket";
+    const cc = cityCat(hub, def);
+    if (cc === "merchant") return "shop";
+    if (cc === "herb_merchant" || cc === "herb_keeper") return "shop";
+    if (cc === "traveler" && /행상/.test(t)) return "peddler";
+    if (cc === "traveler") return "traveler";
+    if (["traveler", "scholar", "kid", "elder", "porter", "peddler", "resident", "innkeeper", "waiter", "restaurant_host",
+      "pharmacist", "smith", "bookseller", "clothier", "pawn", "caravan_merchant", "station_keeper", "informant",
+      "boatman", "gisaeng", "gambling_host", "beggar", "escort"].includes(cc)) return cc;
+    return "resident";
+  }
+  // ── 진영 구성원 ──
+  if (hub === "magyo_outpost") {
+    if (/혈운관 대장/.test(t)) return "f_chief";
+    if (/순찰 교도/.test(t)) return "f_patrol";
+    if (/남문지기/.test(t)) return "f_guard";
+    return "f_disciple";
+  }
+  if (hub === "gaebang") {
+    if (/분타주/.test(t)) return "f_chief";
+    if (/장로$|정보원 거지/.test(t)) return "f_elite";
+    if (/정보각지기|정보 교환지기|장서각지기|사당지기/.test(t)) return "f_clerk";
+    if (/계율/.test(t)) return "f_discipline";
+    if (/반당/.test(t)) return "f_service";
+    if (/약방/.test(t)) return "pharmacist";
+    if (/대장장이/.test(t)) return "smith";
+    if (/문지기/.test(t)) return "f_guard";
+    if (/순찰|전령/.test(t)) return "f_patrol";
+    if (/지객/.test(t)) return "f_host";
+    if (/제자|거지/.test(t)) return "f_disciple";
+    return "f_disciple";
+  }
+  if (hub === "nanman") {
+    if (/족장$/.test(t)) return "f_chief";
+    if (/후계자|장로$/.test(t)) return "f_elite";
+    if (/장로 시종|사당지기/.test(t)) return "f_clerk";
+    if (/주술사/.test(t)) return "f_shaman";
+    if (/고독방지기/.test(t)) return "f_store";
+    if (/고독 술사/.test(t)) return "pharmacist";
+    if (/약초꾼/.test(t)) return "shop";
+    if (/대장장이/.test(t)) return "smith";
+    if (/검사꾼/.test(t)) return "f_check";
+    if (/문지기/.test(t)) return "f_guard";
+    if (/순찰|전령/.test(t)) return "f_patrol";
+    if (/지객/.test(t)) return "f_host";
+    if (/전사|술꾼/.test(t)) return "f_disciple";
+    return "f_disciple";
+  }
+  if (hub === "bukhae") {
+    if (/궁주$/.test(t)) return "f_chief";
+    if (/후계자|장로$/.test(t)) return "f_elite";
+    if (/장로 시종|대전지기|비급각지기|사당지기/.test(t)) return "f_clerk";
+    if (/한빙고지기/.test(t)) return "f_store";
+    if (/한빙약방/.test(t)) return "pharmacist";
+    if (/건어상/.test(t)) return "shop";
+    if (/대장장이/.test(t)) return "smith";
+    if (/검사꾼/.test(t)) return "f_check";
+    if (/문지기/.test(t)) return "f_guard";
+    if (/순찰|전령/.test(t)) return "f_patrol";
+    if (/지객/.test(t)) return "f_host";
+    if (/제자|술꾼/.test(t)) return "f_disciple";
+    return "f_disciple";
+  }
+  // 마교 총단 · 수로채 · 녹림 · 흑도 (공통 문법)
+  if (/교율|감독|형당|징벌방/.test(t)) return "f_discipline";
+  if (/반당/.test(t)) return "f_service";
+  if (/약방/.test(t)) return "pharmacist";
+  if (/대장간|대장장이/.test(t)) return "smith";
+  if (/지객/.test(t)) return "f_host";
+  if (/문지기|수위/.test(t)) return "f_guard";
+  if (/순찰|전령|망보기/.test(t)) return "f_patrol";
+  if (/징수꾼/.test(t)) return "f_check";
+  if (/집사|보급지기|장서각지기|첩보|막사지기|창고지기|비급지기|사당지기|서기/.test(t)) return "f_clerk";
+  if (/장물전당포/.test(t)) return "pawn";
+  if (/암시장/.test(t)) return "blackmarket";
+  if (/도박장 주인/.test(t)) return "gambling_host";
+  if (/뱃사공/.test(t)) return "boatman";
+  if (/짐꾼/.test(t)) return "porter";
+  if (/두목|채주|부채주|부두목|대장$/.test(t)) return "f_chief";
+  if (/원로/.test(t)) return "f_elite";
+  if (/졸개|왈패|교도|제자|술꾼/.test(t)) return "f_disciple";
+  if (/혈수객|철사장|음풍당주|혈마당주|좌사자|우호법|호법/.test(t)) return "f_elite";
+  return "f_disciple";
+}
+
+// ---------- Batch 3 스펙 (5축·나이) ----------
+const B3_SPEC = {
+  f_chief: C("f_chief", [70, 90], [62, 84], [48, 70], [8, 24], [64, 82], [40, 60]),
+  f_elite: C("f_elite", [58, 82], [52, 76], [42, 66], [10, 36], [58, 78], [40, 64]),
+  f_guard: C("f_guard", [40, 60], [30, 50], [26, 44], [4, 14], [44, 64], [22, 46]),
+  f_patrol: C("f_patrol", [32, 52], [24, 42], [34, 54], [4, 14], [36, 54], [18, 40]),
+  f_check: C("f_check", [26, 44], [20, 36], [24, 40], [8, 20], [40, 58], [26, 50]),
+  f_discipline: C("f_discipline", [46, 68], [38, 60], [30, 48], [8, 20], [54, 72], [34, 58]),
+  f_disciple: C("f_disciple", [26, 50], [20, 42], [22, 46], [4, 16], [32, 54], [17, 34]),
+  f_host: C("f_host", [26, 44], [20, 36], [24, 40], [8, 20], [36, 54], [22, 46]),
+  f_clerk: C("f_clerk", [14, 32], [18, 40], [12, 28], [18, 46], [38, 56], [26, 58]),
+  f_service: C("f_service", [12, 28], [10, 26], [14, 30], [14, 34], [36, 54], [20, 52]),
+  f_shaman: C("f_shaman", [20, 38], [50, 74], [24, 42], [54, 78], [48, 66], [38, 68]),
+  f_store: C("f_store", [24, 42], [22, 40], [20, 36], [34, 58], [44, 62], [30, 58]),
+  blackmarket: C("sapa", [8, 20], [4, 14], [6, 18], [4, 12], [36, 54], [26, 50]),
+  traveler: C("traveler", [6, 24], [4, 18], [6, 22], [4, 14], [34, 54], [18, 58]),
+};
+const B3_SPEC_KEY = { shop: "merchant", pawn: "merchant", bureau_chief: "escort_chief", hero: "martial", visitor_kunlun: "sect_visit" };
+const B3_CITY_KEY = {
+  innkeeper: "innkeeper", waiter: "waiter", restaurant_host: "restaurant_host", pharmacist: "pharmacist", smith: "smith",
+  bookseller: "shopkeeper", clothier: "shopkeeper", shop: "shopkeeper", station_keeper: "station_keeper", informant: "informant",
+  peddler: "peddler", resident: "resident", porter: "porter", boatman: "boatman", gisaeng: "gisaeng", gambling_host: "gambling_host",
+  pawn: "shopkeeper", caravan_merchant: "caravan_merchant", beggar: "beggar", traveler: "traveler",
+};
+const B3_FEMALE_CHANCE = {
+  innkeeper: 0.5, waiter: 0.35, restaurant_host: 0.5, pharmacist: 0.4, shop: 0.3, clothier: 0.45, peddler: 0.25, resident: 0.5,
+  boatman: 0.05, porter: 0.05, station_keeper: 0.1, bookseller: 0.25, informant: 0.25, pawn: 0.25, gambling_host: 0.15, beggar: 0.3,
+  blackmarket: 0.2, caravan_merchant: 0.2, smith: 0.05, gisaeng: 1, hero: 0.25, officer: 0, bureau_chief: 0, escort: 0.05, traveler: 0.5,
+  visitor_kunlun: 0.25, f_chief: 0.12, f_elite: 0.22, f_guard: 0.08, f_patrol: 0.12, f_check: 0.1, f_discipline: 0.2,
+  f_disciple: 0.18, f_host: 0.3, f_clerk: 0.35, f_service: 0.55, f_shaman: 0.5, f_store: 0.35,
+};
+function b3Gender(hub, def, cat, rng) {
+  const t = String(def.name || "");
+  if (cat === "gisaeng") return "f";
+  if (cat === "officer" || cat === "bureau_chief" || cat === "smith") return "m";
+  if (/두목|채주|대장$|족장|궁주|분타주|호법|사자|혈수객|철사장|당주|장로$|원로/.test(t)) return "m";
+  const p = B3_FEMALE_CHANCE[cat];
+  const chance = p == null ? 0.25 : p;
+  return rng() < chance ? "f" : "m";
+}
+function b3Age(cat, def, rng) {
+  const spec = B3_SPEC[cat] || CITY_SPEC[cat] || CITY_SPEC[B3_SPEC_KEY[cat]] || CITY_SPEC.resident;
+  let age = int(rng, spec.age[0], spec.age[1]);
+  const t = String(def.name || "");
+  if (/후계자/.test(t)) age = int(rng, 24, 34);
+  if (/장로$|원로/.test(t)) age = int(rng, 56, 72);
+  if (/호법|사자|당주|혈수객|철사장/.test(t)) age = int(rng, 38, 54);
+  if (/두목|채주|대장$|족장|궁주|분타주/.test(t)) age = int(rng, 40, 60);
+  if (/부채주|부두목/.test(t)) age = int(rng, 36, 54);
+  if (/술꾼|졸개|교도|제자|전사|왈패|동냥 거지/.test(t) && !/정보원/.test(t)) age = Math.min(age, int(rng, 19, 34));
+  return age;
+}
+function b3Stats(cat, def, rng) {
+  const spec = B3_SPEC[cat] || CITY_SPEC[cat] || CITY_SPEC[B3_SPEC_KEY[cat]] || CITY_SPEC.resident;
+  const r = (a) => int(rng, a[0], a[1]);
+  let m = r(spec.m), qi = r(spec.qi), li = r(spec.li), me = r(spec.me), gr = r(spec.gr);
+  const t = String(def.name || "");
+  if (/후계자/.test(t)) { m = Math.max(m, int(rng, 48, 64)); qi = Math.max(qi, int(rng, 42, 58)); }
+  if (/고독 술사|한빙약방/.test(t)) { me = Math.max(me, int(rng, 60, 84)); }
+  if (/주술사/.test(t)) { qi = Math.max(qi, int(rng, 50, 70)); me = Math.max(me, int(rng, 48, 68)); }
+  if (/장로$|원로/.test(t)) { m = Math.max(m, int(rng, 60, 78)); qi = Math.max(qi, int(rng, 54, 72)); }
+  if (/두목|채주|대장$|족장|궁주|분타주/.test(t)) { gr = Math.max(gr, int(rng, 62, 80)); }
+  if (/정보원 거지/.test(t)) { m = Math.max(m, int(rng, 52, 70)); li = Math.max(li, int(rng, 50, 68)); }
+  if (/대장장이/.test(t)) { gr = Math.max(gr, int(rng, 58, 76)); }
+  if (/약초꾼/.test(t)) { me = Math.max(me, int(rng, 34, 54)); }
+  return [m, qi, li, me, gr].map((v) => Math.max(0, Math.min(100, Math.trunc(v))));
+}
+function b3Personality(cat, def, gender, rng) {
+  if (["innkeeper", "restaurant_host", "shop", "clothier", "pawn", "peddler", "caravan_merchant", "pharmacist", "station_keeper", "informant", "blackmarket", "gambling_host"].includes(cat)) return pick(rng, CITY_PERSONALITY.merchant);
+  if (cat === "beggar") return pick(rng, CITY_PERSONALITY.beggar);
+  if (cat === "f_clerk") return pick(rng, CITY_PERSONALITY.scholar);
+  if (cat === "f_service") return pick(rng, gender === "f" ? ["다정함", "온화함", "수다스러움", "인내심"] : ["무뚝뚝함", "익살스러움", "신중함", "인내심"]);
+  if (cat === "f_host") return pick(rng, ["온화함", "신중함", "수다스러움", "익살스러움", "겸손함"]);
+  if (cat === "f_shaman") return pick(rng, ["과묵함", "냉철함", "신중함", "엄격함"]);
+  if (cat === "f_store") return pick(rng, ["신중함", "무뚝뚝함", "익살스러움", "냉철함"]);
+  if (["f_disciple", "smith", "f_guard", "f_patrol", "f_check", "f_discipline", "f_elite", "f_chief", "hero", "escort", "officer", "bureau_chief", "visitor_kunlun"].includes(cat)) return pick(rng, CITY_PERSONALITY.martial);
+  if (cat === "gisaeng") return pick(rng, CITY_PERSONALITY.gisaeng);
+  if (gender === "f") return pick(rng, ["다정함", "온화함", "수다스러움", "신중함", "쾌활함", "인내심"]);
+  return pick(rng, PERSONALITY.lay);
+}
+function b3EpithetFor(cat) {
+  return ["f_chief", "f_elite", "f_discipline", "f_shaman", "bureau_chief", "hero"].includes(cat);
+}
+
+// ---------- Batch 3 배경 템플릿 (진영 구성원·접경) ----------
+// 슬롯: {city}{village}{sect}{region}{lm}{lm2}{dish}{tea}{herb}{cloth}{origin}{store}{num}
+const B3_BG = {
+  f_chief: [
+    "{city} {lm}에서 {sect}의 우두머리를 맡아 {num}년째 호령한다. 말 한마디에 {village}의 셈이 바뀌지만 겉으로는 웃음을 거의 보이지 않는다.",
+    "{lm} 깊은 자리의 주인이다. {region} 강호가 {sect}의 이름을 입에 올릴 때면 대개 이 사람의 이름이 뒤따른다.",
+    "{village}를 등에 업고 {lm}을 이끄는 우두머리다. 규율은 차갑게, 상은 후하게 내리는 것으로 {sect}를 지탱한다.",
+    "{sect}의 최고 자리에 앉아 {lm}과 {lm2} 사이의 일을 모두 살핀다. 옛날 {region} 한복판에서 목숨을 걸고 이름을 냈다는 말이 돈다.",
+  ],
+  f_elite: [
+    "{sect}의 간부로 {lm}의 큰일을 의논하는 자리에 늘 참석한다. {num}년 전 {region}에서 이름을 떨친 뒤로 {city}에 자리를 잡았다.",
+    "{lm}의 높은 자리를 지키는 사람이다. {sect} 안에서 이 사람의 말이 뒤집히는 일은 거의 없다.",
+    "{sect}의 중진이다. {lm}과 {lm2}를 오가며 젊은 이들의 무공을 살피고 어려운 결정은 조용히 대신 내린다.",
+    "오랜 세월 {sect}에 몸담아 {lm}의 장부와 비급을 손금처럼 꿰고 있는 인물이다.",
+  ],
+  f_guard: [
+    "{lm}을 드나드는 이를 하나하나 살피는 문지기다. 허락 없는 자는 {sect}의 이름을 대도 들이지 않는다.",
+    "{city} {lm} 초소를 {num}년째 지킨다. 오가는 이의 눈빛만 보고 용무의 참과 거짓을 가린다.",
+    "{lm}과 {lm2} 사이의 문을 맡은 사람이다. 교대 시각을 어기는 일이 한 번도 없을 만큼 규율에 밝다.",
+  ],
+  f_patrol: [
+    "{lm}과 {lm2} 사이를 오가며 {sect}의 영역을 순찰한다. 낯선 그림자가 보이면 곧바로 발을 멈추고 살핀다.",
+    "{city} {village} 바깥 순찰을 맡았다. 밤마다 등불이 닿지 않는 길부터 돌아보는 버릇이 있다.",
+    "{sect}의 순찰로다. {region} 쪽에서 들어오는 길의 지형을 손바닥처럼 외고 있다.",
+    "{lm} 어귀를 지키는 순찰자다. 말다툼이 돌변하면 누구보다 먼저 그 사이에 선다.",
+  ],
+  f_check: [
+    "{lm}을 드나드는 짐과 물자를 하나하나 검사하는 사람이다. 몸에 숨긴 것을 들키면 {sect}의 문은 그 자리에서 닫힌다.",
+    "{city} {village} 어귀에서 통행세와 검사를 맡는다. 값은 정해져 있고 흥정은 짧게 끝낸다.",
+    "{lm} 초소에서 오가는 이에게서 정해진 몫을 받는다. {sect}의 이름을 팔아 한 푼도 더 받지 않는 것이 자랑이다.",
+  ],
+  f_discipline: [
+    "{sect}의 규율을 어긴 이를 살피고 응징하는 자리다. 의형제라도 예외가 없다는 말을 입에 달고 산다.",
+    "{lm}에서 규율을 어긴 이를 다스린다. 벌을 내리기 전에 반드시 본인이 지은 죄를 스스로 말하게 한다.",
+    "{city} {lm}의 집법을 맡아 젊은 이들의 몸가짐부터 살핀다. {sect}의 규율은 한 번도 흔들린 적이 없다.",
+  ],
+  f_disciple: [
+    "{sect}의 말단으로 {lm}에서 기본기부터 익히고 있다. 아직 이름은 알려지지 않았지만 눈빛만은 매섭다.",
+    "{city} {lm}의 젊은 구성원이다. {village} 의뢰와 {lm2} 일과를 오가며 공적을 쌓는 중이다.",
+    "{sect}에 든 지 {num}년째 되는 이다. {lm}에서 기본 동작을 천 번씩 되풀이하며 선배의 인정을 기다린다.",
+    "{village} 쪽 일과를 도맡아 하는 {sect}의 구성원이다. 겉은 거칠어도 들어 보면 나름의 사정이 서려 있다.",
+  ],
+  f_host: [
+    "{lm}에서 {sect}을 찾아온 손님을 맞는 일을 맡는다. 어디까지 보여 줄지, 어디부터 막을지 부드럽게 일러 준다.",
+    "{city} {lm}의 지객이다. 찾아온 이의 신분을 먼저 살피고 {sect}의 손님이 될 만한지 가늠한다.",
+    "{village}에서 올라온 손님을 {lm}에서 맞이한다. 말 한마디마다 완곡하지만 선은 분명하다.",
+  ],
+  f_clerk: [
+    "{sect}의 장부와 물자를 맡은 사람이다. {lm}의 기록은 {num}년 치가 한 자씩 정리되어 있다.",
+    "{city} {lm}에서 서류와 비급을 관리한다. 소속과 지위가 서야 한 장도 꺼내 보이지 않는다.",
+    "{sect}의 살림을 도맡아 {lm}과 {lm2}의 물건이 오가는 것을 하나하나 기록한다.",
+    "{village}에서 들어온 물건과 소식을 {lm}에 정리해 두는 사람이다. 손이 빠르고 입은 무겁다.",
+  ],
+  f_service: [
+    "{lm}의 반당을 맡아 {sect} 사람들의 끼니를 짓는다. {dish} 냄새가 마당 끝까지 퍼진다.",
+    "{city} {lm}에서 솥과 약방을 오간다. {sect} 사람들의 상처와 허기를 함께 살핀다.",
+    "{village}에서 올라온 물자를 받아 {lm}의 살림을 꾸린다. 남은 음식을 버리는 법이 없다.",
+  ],
+  f_shaman: [
+    "{city} {lm}의 제단 곁을 지키는 술사다. {region}의 옛 비방과 밀림의 주술을 함께 익혔다.",
+    "{lm}에서 제사를 올리고 독과 약을 다룬다. 중원 사람들이 범접하기 어려운 비전을 손에 쥐고 있다.",
+    "{village} 오지에서 올라와 {lm}에 자리 잡았다. 밤이면 제단 앞에서 낮게 주문을 읊는다.",
+  ],
+  f_store: [
+    "{lm}의 창고를 맡아 {sect} 사람들에게만 물건을 내어 준다. 값은 치르되 출처는 묻지 않는다.",
+    "{city} {lm}의 물건을 정리하는 사람이다. 웬만한 약과 병기, 귀한 물건까지 한 자리에서 구할 수 있다.",
+    "{village}에서 들어온 귀한 물자를 {lm}에 감춰 두고 아는 이에게만 꺼내 보인다.",
+  ],
+  hero: [
+    "황사진 장터를 오가며 정파의 체면을 지키는 협객이다. {sect}에서는 검이 아니라 사람의 됨됨이를 먼저 본다는 말을 입에 달고 산다.",
+    "{lm} 곁에서 억울한 일을 본 못 지나가는 성정으로 이름이 났다. {region}을 오가는 이들이 어려운 일이 있으면 먼저 이 사람을 찾는다.",
+    "낯선 곳에서 온 무인이다. {village}에서 정파의 이름을 걸고 {lm}의 질서를 지키는 데 한몫 보탠다.",
+  ],
+  officer: [
+    "{city} {lm} 초소를 지키는 순찰 관졸이다. {village}에서 말다툼이 일면 누구보다 먼저 달려가 판을 가른다.",
+    "{lm} 어귀에서 장터의 질서를 맡는다. 강호의 일에는 잘 끼지 않지만 {city}의 셈은 정확히 지킨다.",
+    "{village} 역참 곁 초소에서 밤마다 촛불을 밝힌다. 수상한 자를 보면 소매의 패를 먼저 들어 보인다.",
+  ],
+  bureau_chief: [
+    "{city} {lm} 곁의 표국을 이끄는 표국주다. {region}을 넘는 표행이라면 값을 더 받는 대신 목숨을 걸고 짐을 지킨다.",
+    "{lm}의 표국 문에 걸린 깃발은 {city}에서 이름이 높다. 접경 길을 아는 표사들을 거느리고 있다.",
+    "{village}에서 표국을 세워 {num}년째 이끈다. 표물을 맡기면 반드시 온전히 돌려놓는 것으로 신용을 쌓았다.",
+  ],
+  escort: [
+    "{city} {lm} 표국의 표사다. 접경 길은 험해 호위료가 높지만 맡은 짐은 반드시 목적지까지 들고 간다.",
+    "{lm}과 {village} 사이를 오가며 표행을 호위한다. 낯선 이를 만나면 손보다 길의 사정을 먼저 묻는다.",
+    "{region}을 오가는 표사로 {num}년째 표국에 몸담았다. 자루를 만져 보는 버릇으로 짐의 무게를 가늠한다.",
+  ],
+  visitor_kunlun: [
+    "{lm} 곁을 순찰하는 곤륜파의 제자다. {city} 장터에서 검을 거두고 마교 무리의 눈치를 살핀다.",
+    "곤륜 서쪽 접경으로 파견된 곤륜 순찰 제자다. 정파의 이름으로 {village}의 질서를 지킨다.",
+    "곤륜파에서 {city}로 내려와 {lm} 순찰을 맡았다. {region}을 오가는 이들의 행색을 조용히 살핀다.",
+  ],
+  blackmarket: [
+    "{city} {lm} 그늘에서 출처를 묻지 않는 물건을 사고파는 상인이다. 값만 맞으면 무엇이든 넘어간다.",
+    "{lm} 뒤편의 암시장에서 귀한 물건과 금단의 물건을 다룬다. 단골이 아니면 물건의 절반도 보여 주지 않는다.",
+    "{village}의 밤길을 통해 들여온 물건을 {lm}에서 조용히 정리한다. 거래는 늘 낮은 목소리로 끝난다.",
+  ],
+  resident: [
+    "{city} {village}에서 나고 자랐다. {lm} 앞을 오가는 사람들의 얼굴과 말투가 다 이 마을에 쌓인 세월만큼 익숙하다.",
+    "{city} {village}의 오래된 터줏대감이다. {region}에서 흘러든 일과 취향이 뒤섞여 겉만 보면 어느 편인지 알기 어렵다.",
+    "{village}에서 장사와 살림을 함께 꾸린다. {lm} 쪽 큰일은 마을 사람 모두가 한마디씩 보태 정한다.",
+    "{lm} 곁에 집을 두고 {city}의 소식을 제일 먼저 듣고 제일 늦게 잊는다.",
+  ],
+  informant: [
+    "{city} {lm} 곁에서 소식을 사고파는 정보상이다. {region}에서 오가는 이야기의 값은 제대로만 치르면 충분하다.",
+    "{village}의 어느 문 앞에서든 이 사람을 찾으면 오늘의 소식이 나온다. 다만 공짜로 들을 수 있는 것은 없다.",
+    "{lm}에서 들려오는 이야기를 정리해 {sect}과 상인 모두에게 판다. 말을 고르는 재주가 남달라 거의 틀리지 않는다.",
+  ],
+  beggar: [
+    "{village}와 {lm}을 오가며 한 푼씩 얻어 먹고사는 거지다. 겉은 초라해도 {city}의 큰 소식은 이 입을 거쳐 먼저 퍼진다.",
+    "{city} {lm} 어귀에 자리를 잡은 개방 사람이다. 한 푼만 손에 쥐여 주면 오늘의 소식을 하나 들려준다.",
+    "{village} 장터 끝자락을 자리로 삼아 {region}의 소식을 줄줄이 외고 있다. 걸음이 느려도 귀는 제일 빠르다.",
+  ],
+};
+const B3_BG_DETAIL = {
+  f_chief: ["자리에 앉아 있어도 손은 늘 칼자루나 지팡이 가까이에 둔다.", "남의 말을 끝까지 듣고 나서야 한마디 한다.", "눈빛만으로 좌중을 조용하게 만든다.", "젊은 시절의 상처를 소매로 가린다."],
+  f_elite: ["상대의 손 위치와 발디딤을 먼저 본다.", "옛 전투에서 남은 흉터를 자랑삼아 보이지 않는다.", "말이 짧아도 좌중이 곧바로 조용해진다.", "젊은 이의 허점을 한눈에 짚고는 시범을 보인다."],
+  f_guard: ["허리춤 한쪽에 손을 올려 둔 채로 서 있는다.", "낯선 이의 신발과 소매를 먼저 훑어본다.", "한 번 마음에 들지 않으면 문가를 떠나지 않는다.", "문지방에 선 자세가 흔들림이 없다."],
+  f_patrol: ["걸음이 빠르고 발소리가 거의 나지 않는다.", "눈이 마주치면 짧게 고개를 끄덕인다.", "순찰길의 개 짖는 소리까지 다 기억한다.", "허리띠에 작은 등롱을 달고 다닌다."],
+  f_check: ["손바닥을 펼쳐 보이는 시늉만으로 말을 끝낸다.", "짐의 무게를 팔로 한 번 들어 가늠한다.", "받은 몫은 손도 보지 않고 소매 속 주머니에 넣는다.", "웃는 얼굴로 값을 부르지만 눈은 웃지 않는다."],
+  f_discipline: ["말투에 온기가 없다.", "손가락으로 규율의 조항을 하나씩 꼽는다.", "어린 제자가 눈을 피하면 더 조용히 이름을 부른다.", "스스로에 대한 벌만큼은 남보다 무겁게 내린다."],
+  f_disciple: ["틈이 나면 선배의 초식을 몰래 따라 한다.", "손바닥의 굳은살을 보며 스스로를 다잡는다.", "어깨에 멘 보따리 끈을 세 번 감아 묶는다.", "눈이 마주치면 먼저 고개를 숙인다."],
+  f_host: ["손님의 품에 밴 냄새로 고향을 짐작한다.", "허리를 굽히지는 않아도 예는 갖춰 보인다.", "웃으면서도 손님의 무기부터 살핀다.", "손님을 안내할 때는 늘 반걸음 앞서 걷는다."],
+  f_clerk: ["붓을 쥐기 전에 벼루를 한 번 씻는다.", "장부의 행간을 손가락으로 짚어 내려간다.", "말보다 고개 끄덕임이 먼저 나온다.", "열쇠 꾸러미를 허리춤에 차고 다닌다."],
+  f_service: ["국자로 탕의 간을 보는 손이 빠르다.", "칼질 소리가 일정해 사람들이 쉬어 간다.", "장작을 쌓아 두는 모양이 반듯하다.", "손님 몫을 자기 몫보다 먼저 챙긴다."],
+  f_shaman: ["손톱 밑에 풀물이 푸르게 배어 있다.", "말할 때 눈보다 손짓이 먼저 나온다.", "허리에 찬 작은 주머니에서 독초 냄새가 난다.", "사람의 그림자를 이상하게 오래 본다."],
+  f_store: ["물건을 내밀 때 손바닥을 먼저 펼쳐 보인다.", "값을 부를 때 목소리를 낮춘다.", "창고 문을 열고 닫을 때마다 빗장을 두 번 확인한다.", "물건마다 작은 표식을 남겨 둔다."],
+  hero: ["검집의 끈을 세 번 감아 맨다.", "싸움이 붙으면 말보다 몸이 먼저 움직인다.", "비무가 끝나면 반드시 상대에게 예를 표한다.", "약속한 시각보다 늘 먼저 도착한다."],
+  officer: ["허리에 찬 허리띠를 바로잡는 버릇이 있다.", "관아 장부의 이름을 두 번 확인한다.", "순찰길의 개 짖는 소리를 다 기억한다.", "교대가 늦어도 불평 한마디 없다."],
+  bureau_chief: ["표행 깃발을 직접 챙겨 꽂는다.", "표물 자루를 한 번 만져 보고 출발한다.", "길에서 만난 낯선 무인에게 먼저 인사를 한다.", "표사들의 몫을 장부에 또박또박 적는다."],
+  escort: ["표물 자루를 한 번 만져 보고 출발한다.", "검 대신 눈으로 길을 먼저 읽는다.", "길에서 만난 낯선 무인에게 먼저 인사를 한다.", "말을 바꾸기 전에 안장 끈부터 살핀다."],
+  visitor_kunlun: ["시장에서는 검을 거두라는 말을 늘 입에 올린다.", "마교 무리를 보면 눈만으로 위치를 새긴다.", "곤륜의 휘를 새긴 패를 소매 안에 지녔다.", "하루의 견문을 종이에 날짜와 함께 적는다."],
+  blackmarket: ["손님을 살핀 뒤에야 소매에서 물건을 꺼낸다.", "값을 흥정할 때 손가락으로 바닥에 적는다.", "흔적이 남지 않게 포장을 두 번 감는다.", "주변의 눈치를 보며 말을 고른다."],
+  resident: ["집 앞 우물가의 소식을 제일 먼저 안다.", "길손에게 찻물을 내주기를 좋아한다.", "장날이면 좌판을 챙겨 나간다.", "아이들의 이름을 다 부를 수 있다."],
+  informant: ["대화는 늘 낮은 목소리로 시작한다.", "소식의 값을 손가락으로 적어 보인다.", "주변의 눈치를 보며 말을 고른다.", "품 안의 작은 수첩을 손끝으로 만진다."],
+  beggar: ["웃을 때 앞니가 하나 빠져 있다.", "소식값을 받을 때도 너스레를 떤다.", "너덜너덜한 소매 안쪽이 의외로 깨끗하다.", "강호 인명을 줄줄이 외운다."],
+};
+
+function b3StoreOf(hub, title) {
+  const t = String(title || "").trim();
+  if (/고독 술사/.test(t)) return "고독방";
+  if (/약초꾼/.test(t)) return "약초 좌판";
+  if (t === "약방 주인" || (/약방/.test(t) && !/주인$/.test(t))) return B3[hub].pharmacy;
+  if (/대장장이|대장간/.test(t)) return "대장간";
+  return cityStoreOf(t);
+}
+function fillB3Ctx(hub, rng, title, age = 30) {
+  const h = B3[hub];
+  const lms = h.lands.slice();
+  const take = () => { const i = Math.floor(rng() * lms.length) % lms.length; return lms.splice(i, 1)[0]; };
+  const lm = take();
+  const lm2 = lms.length ? take() : lm;
+  return {
+    city: h.city, village: h.village, sect: h.sect, region: h.region, lm, lm2,
+    dish: pick(rng, h.dishes), tea: pick(rng, h.teas), herb: pick(rng, h.herbs), cloth: pick(rng, h.cloths),
+    origin: pick(rng, h.origins), store: b3StoreOf(hub, title),
+    num: int(rng, 2, Math.max(3, Math.min(38, age - 14))),
+  };
+}
+
+// ---------- Batch 3 인연 규칙 (분류 쌍) ----------
+const B3_REL_RULES = [
+  ["innkeeper", "waiter", "주인", "점소이", "객잔 홀과 주방을 나눠 맡는다", 1],
+  ["restaurant_host", "waiter", "주루 주인", "단골", "{dish} 한 그릇을 들고 오는 손님", 1],
+  ["restaurant_host", "resident", "주루 주인", "단골", "{dish}를 즐겨 찾는 단골", 1],
+  ["innkeeper", "peddler", "주인", "손님", "며칠씩 묵어 가는 행상인", 1],
+  ["innkeeper", "resident", "주인", "단골", "{city} 소식을 나누는 단골", 1],
+  ["pharmacist", "shop", "약방 주인", "약초 공급", "{herb}을 캐다 약방에 댄다", 1],
+  ["pharmacist", "f_service", "약방 주인", "약방 조수", "약 달이는 불을 함께 본다", 1],
+  ["pharmacist", "f_store", "약방 주인", "물자 거래", "귀한 약재를 주고받는다", 1],
+  ["smith", "porter", "대장장이", "짐꾼", "쇠와 숯을 날라 주는 짐꾼", 1],
+  ["smith", "f_disciple", "대장장이", "단골", "무기를 손보러 오는 단골", 1],
+  ["smith", "f_guard", "대장장이", "문지기", "초소의 무기를 손질해 준다", 1],
+  ["station_keeper", "porter", "역참지기", "짐꾼", "역참 말과 짐을 함께 챙긴다", 1],
+  ["station_keeper", "caravan_merchant", "역참지기", "행수", "행상 마차와 말을 함께 챙긴다", 1],
+  ["boatman", "porter", "뱃사공", "짐꾼", "배에서 내린 짐을 짐꾼에게 넘긴다", 1],
+  ["boatman", "f_patrol", "뱃사공", "순찰", "{lm} 부두 길을 함께 살핀다", 1],
+  ["gisaeng", "gambling_host", "기녀", "도박장 주인", "도박장 손님들의 이야기를 귀띔해 준다", 1],
+  ["gisaeng", "blackmarket", "기녀", "암시장 상인", "골목의 소식을 주고받는다", 1],
+  ["gambling_host", "f_disciple", "도박장 주인", "단골", "판돈을 벌러 오는 단골", 1],
+  ["gambling_host", "peddler", "도박장 주인", "손님", "한 판 뒤에 행상 길에 오른다", 1],
+  ["informant", "f_elite", "정보상", "간부", "어둠의 거래를 함께 꾸린다", 1],
+  ["informant", "f_disciple", "정보상", "소식꾼", "거리의 소식을 사고판다", 1],
+  ["informant", "beggar", "정보상", "소식꾼", "거리의 소식을 사고판다", 1],
+  ["informant", "blackmarket", "정보상", "암시장 상인", "어둠의 거래를 함께 꾸린다", 1],
+  ["informant", "caravan_merchant", "정보상", "행수", "길의 사정을 먼저 일러 준다", 1],
+  ["blackmarket", "pawn", "암시장 상인", "장물 거래처", "출처를 묻지 않고 물건을 넘긴다", 1],
+  ["blackmarket", "f_disciple", "암시장 상인", "단골", "값을 깎아 물건을 사 간다", 1],
+  ["pawn", "f_disciple", "전당포 주인", "단골", "급한 값을 마련하러 드는 단골", 1],
+  ["peddler", "resident", "행상", "단골", "장날이면 먼저 들르는 단골", 1],
+  ["peddler", "shop", "행상", "거래처", "물건을 떼어 가는 행상", 1],
+  ["shop", "resident", "가게 주인", "단골", "{city} 살림을 함께 챙긴다", 1],
+  ["shop", "f_clerk", "가게 주인", "물자 담당", "물자가 오가는 장부를 맞춘다", 1],
+  ["beggar", "f_disciple", "소식꾼", "단골", "장터에서 한 끼를 나눈다", 1],
+  ["beggar", "resident", "소식꾼", "동네 사람", "{village}의 소문을 나눈다", 1],
+  ["f_chief", "f_elite", "우두머리", "간부", "{sect}의 큰일을 함께 의논한다", 2],
+  ["f_chief", "f_guard", "우두머리", "문지기", "{lm} 출입을 함께 살핀다", 1],
+  ["f_chief", "f_clerk", "우두머리", "장부 담당", "{sect}의 장부를 함께 살핀다", 1],
+  ["f_chief", "f_discipline", "우두머리", "집법", "규율을 함께 세운다", 1],
+  ["f_elite", "f_disciple", "간부", "제자", "초식을 짝지어 가르친다", 3],
+  ["f_elite", "f_host", "간부", "지객", "찾아온 손님을 넘겨받는다", 1],
+  ["f_elite", "f_store", "간부", "창고 담당", "귀한 물건을 함께 살핀다", 1],
+  ["f_elite", "f_shaman", "간부", "주술사", "제단의 일을 함께 살핀다", 1],
+  ["f_guard", "f_patrol", "문지기", "순찰", "초소와 순찰길을 번갈아 지킨다", 2],
+  ["f_guard", "f_check", "문지기", "검사꾼", "문 앞 검사를 함께 맡는다", 1],
+  ["f_guard", "f_host", "문지기", "지객", "손님 안내와 초소를 맞물려 돌린다", 1],
+  ["f_service", "f_disciple", "반당 담당", "단골", "매일 끼니를 받는 단골", 2],
+  ["f_clerk", "f_disciple", "장부 담당", "심부름꾼", "물자를 날라다 장부에 올린다", 1],
+  ["f_patrol", "f_disciple", "선배", "후배", "순찰길을 함께 돈다", 1],
+  ["f_discipline", "f_disciple", "집법", "제자", "규율을 함께 살핀다", 1],
+  ["f_disciple", "f_disciple", "동기", "동기", "연무장에서 같은 시각에 기본기를 닦는다", 2],
+  ["officer", "hero", "포두", "협객", "접경의 평온을 함께 지킨다", 1],
+  ["officer", "visitor_kunlun", "포두", "곤륜 순찰", "시장 순찰 일과를 나눈다", 1],
+  ["hero", "escort", "협객", "표사", "표행길을 함께 살핀다", 1],
+  ["bureau_chief", "escort", "표국주", "표사", "표행 깃발을 함께 챙긴다", 1],
+  ["bureau_chief", "caravan_merchant", "표국주", "행수", "상회 짐의 호위를 맡는다", 1],
+  ["escort", "smith", "표사", "대장장이", "무기를 손보고 길을 나선다", 1],
+  ["caravan_merchant", "porter", "행수", "짐꾼", "상회 짐을 함께 챙긴다", 1],
+  ["caravan_merchant", "blackmarket", "행수", "암시장 상인", "은밀한 거래를 주고받는다", 1],
+  ["visitor_kunlun", "hero", "곤륜 순찰", "협객", "시장의 경계를 함께 본다", 1],
+];
+const B3_NEIGHBOR_NOTES = ["우물가에서 마주 보며 산다.", "장터에서 얼굴을 익힌 사이다.", "골목을 사이에 두고 산다.", "객잔에서 마주 앉아 이야기를 나눈다.", "장날이면 서로 좌판을 봐 준다.", "마당 어귀에서 마주쳐 인사를 나눈다."];
 
 // ---------- 분류 (문파원·비구니·계층) ----------
 const SECT_NON_MEMBER_RE = /손님|나그네|여행객|노인$|주인$|객$/;
@@ -1897,14 +2442,143 @@ function main() {
     summary.push({ hub, city: hcfg.city, count: profiles.length, linked, rels, epithets: epi, bytes: Buffer.byteLength(json), cats });
   }
 
+
+  // ---------- Batch 3: 사파·마교·개방·새외·접경 9곳 (380명) ----------
+  for (const hub of B3_HUB_IDS) {
+    const lay = layout.layouts.find((l) => l.id === hub);
+    if (!lay) throw new Error(`레이아웃 없음: ${hub}`);
+    const defs = lay.npcs;
+    const hcfg = B3[hub];
+    const profiles = [];
+    const info = new Map(); // id -> { cat, gender, age, def }
+    const epithetPool = hcfg.epithets.slice();
+    let epithetIdx = 0;
+
+    // 1차: 분류·이름·나이·성격·능력치·배경
+    for (const def of defs) {
+      const rng = mulberry32(hashStr(`npc-profile-b3-v1|${hub}|${def.id}`));
+      const cat = b3Cat(hub, def);
+      const gender = b3Gender(hub, def, cat, rng);
+      const age = b3Age(cat, def, rng);
+      const t = String(def.name || "");
+      let name;
+      if (cat === "gisaeng") name = pools.courtesanName(rng);
+      else {
+        const sm = t.match(/^([가-힣])씨(?:네|$)/);
+        name = sm ? pools.fullNameWithSurname(rng, gender, sm[1]) : pools.fullName(rng, gender);
+      }
+      const personality = b3Personality(cat, def, gender, rng);
+      const [m, qi, li, me, gr] = b3Stats(cat, def, rng);
+      for (const v of [m, qi, li, me, gr]) if (!Number.isInteger(v) || v < 0 || v > 100) throw new Error(`${def.id} 능력치 ${v}`);
+
+      const templates = B3_BG[cat] || CITY_BG[B3_CITY_KEY[cat]] || CITY_BG.resident;
+      const details = B3_BG_DETAIL[cat] || CITY_BG_DETAIL[B3_CITY_KEY[cat]] || CITY_BG_DETAIL.resident;
+      let background = null;
+      for (let attempt = 0; attempt < 200 && !background; attempt++) {
+        const ctx = fillB3Ctx(hub, rng, def.name, age);
+        const text = fillKo(pick(rng, templates), ctx) + " " + fillKo(pick(rng, details), ctx);
+        if (text.length >= 24 && !usedBg.has(text)) { usedBg.add(text); background = text; }
+      }
+      if (!background) throw new Error(`${def.id} 배경 생성 실패`);
+
+      let epithet;
+      if (b3EpithetFor(cat)) epithet = epithetPool[(epithetIdx++) % epithetPool.length];
+
+      const prof = {
+        id: def.id, name, title: def.name, gender, age, origin: pick(rng, hcfg.origins),
+        stats: { martial: m, innerQi: qi, lightness: li, medicine: me, grit: gr },
+        personality, background,
+      };
+      if (epithet) prof.epithet = epithet;
+      prof.relations = [];
+      profiles.push(prof);
+      info.set(def.id, { cat, gender, age, def });
+    }
+
+    // 2차: 인연 (같은 거점 실재 · 양방향)
+    const byId = new Map(profiles.map((p) => [p.id, p]));
+    const defById = new Map(defs.map((d) => [d.id, d]));
+    const catOf = (id) => info.get(id).cat;
+    const poolOf = (key) => profiles.filter((p) => catOf(p.id) === key);
+    const addRel = (aId, bId, ta, tb, note) => {
+      if (!aId || !bId || aId === bId || !byId.has(aId) || !byId.has(bId)) return false;
+      const A = byId.get(aId), B = byId.get(bId);
+      if (A.relations.some((r) => r.targetId === bId)) return false;
+      const ctx = fillB3Ctx(hub, mulberry32(hashStr(`rel|${hub}|${aId}|${bId}`)), defById.get(aId).name, 40);
+      const text = fillKo(note, ctx);
+      A.relations.push({ targetId: bId, type: ta, note: text });
+      B.relations.push({ targetId: aId, type: tb, note: text });
+      return true;
+    };
+    for (const [ka, kb, ta, tb, note, maxPairs] of B3_REL_RULES) {
+      if (!maxPairs) continue;
+      let added = 0;
+      const As = poolOf(ka), Bs = poolOf(kb);
+      for (const a of As) {
+        for (const b of Bs) {
+          if (added >= maxPairs) break;
+          if (addRel(a.id, b.id, ta, tb, note)) added++;
+        }
+        if (added >= maxPairs) break;
+      }
+    }
+    // 남은 이웃 연결: 인연이 아직 없는 NPC 는 같은 거점의 다른 이와 이웃으로 잇는다 (최대 4명)
+    for (let i = 0; i < profiles.length; i++) {
+      const p = profiles[i];
+      if (p.relations.length) continue;
+      let picked = null;
+      for (const q of profiles) {
+        if (q.id === p.id || q.relations.some((r) => r.targetId === p.id)) continue;
+        if (q.relations.length >= 4) continue;
+        if (!picked || q.relations.length < picked.relations.length) picked = q;
+      }
+      if (picked) addRel(p.id, picked.id, "이웃", "이웃", B3_NEIGHBOR_NOTES[i % B3_NEIGHBOR_NOTES.length]);
+    }
+
+    // 3차: 검증
+    const names = profiles.map((p) => p.name);
+    if (new Set(names).size !== names.length) throw new Error(`${hub} 이름 중복`);
+    if (new Set(profiles.map((p) => p.background)).size !== profiles.length) throw new Error(`${hub} 배경 중복`);
+    for (const p of profiles) {
+      if (p.name.length < 2 || p.name.length > 4 || /\s/.test(p.name)) throw new Error(`${p.id} 이름 형식 "${p.name}"`);
+      if (p.name === p.title) throw new Error(`${p.id} 이름=직함`);
+      if (p.gender !== "m" && p.gender !== "f") throw new Error(`${p.id} 성별 ${p.gender}`);
+      if (!Number.isInteger(p.age) || p.age < 10 || p.age > 100) throw new Error(`${p.id} 나이 ${p.age}`);
+      if (!/^[가-힣]{2,}(?: [가-힣]{2,})?$/.test(p.origin)) throw new Error(`${p.id} 출신 ${p.origin}`);
+      for (const r of p.relations) {
+        if (!byId.has(r.targetId)) throw new Error(`${p.id} 인연 대상 ${r.targetId}`);
+        if (r.targetId === p.id) throw new Error(`${p.id} 자기 참조`);
+      }
+    }
+    const blob = JSON.stringify(profiles);
+    for (const re of BANNED) if (re.test(blob)) throw new Error(`${hub} 금지어 ${re}`);
+
+    const out = {
+      schemaVersion: 1,
+      hubId: hub,
+      note: `${hcfg.city} ${profiles.length}명 NPC 인물 레이어(이름·별호·나이·성별·출신·5축·성격·배경·인연). hub-layouts.json의 id/name/role/job/line은 그대로 두고 뒤에 얹는다. tools/gen-npc-profiles.mjs로 생성.`,
+      profiles,
+    };
+    const json = JSON.stringify(out, null, 0) + "\n";
+    writeFileSync(path.join(OUT_DIR, `${hub}.json`), json, "utf8");
+    const linked = profiles.filter((p) => p.relations.length).length;
+    const rels = profiles.reduce((n, p) => n + p.relations.length, 0) / 2;
+    const epi = profiles.filter((p) => p.epithet).length;
+    const cats = {};
+    for (const p of profiles) { const c = info.get(p.id).cat; cats[c] = (cats[c] || 0) + 1; }
+    summary.push({ hub, city: hcfg.city, count: profiles.length, linked, rels, epithets: epi, bytes: Buffer.byteLength(json), cats });
+  }
+
   const total = summary.reduce((n, s) => n + s.count, 0);
   const sectCount = summary.filter((s) => HUB_IDS.includes(s.hub)).reduce((n, s) => n + s.count, 0);
   const cityCount = summary.filter((s) => CITY_HUB_IDS.includes(s.hub)).reduce((n, s) => n + s.count, 0);
-  console.log(JSON.stringify({ total, sectCount, cityCount, globalNames: pools.used.size, hubs: summary.map((s) => ({ hub: s.hub, count: s.count, linked: s.linked, epithets: s.epithets, bytes: s.bytes })) }, null, 1));
+  const b3Count = summary.filter((s) => B3_HUB_IDS.includes(s.hub)).reduce((n, s) => n + s.count, 0);
+  console.log(JSON.stringify({ total, sectCount, cityCount, b3Count, globalNames: pools.used.size, hubs: summary.map((s) => ({ hub: s.hub, count: s.count, linked: s.linked, epithets: s.epithets, bytes: s.bytes, ...(s.cats ? { cats: s.cats } : {}) })) }, null, 1));
   if (sectCount !== 513) throw new Error(`정파 인원 ${sectCount} ≠ 513`);
   if (cityCount !== 938) throw new Error(`도시 인원 ${cityCount} ≠ 938`);
-  if (total !== 1451) throw new Error(`전체 인원 ${total} ≠ 1451`);
-  if (pools.used.size !== 1566) throw new Error(`전역 고유 이름 ${pools.used.size} ≠ 1566 (소림 115 + 1451)`);
+  if (b3Count !== 380) throw new Error(`Batch 3 인원 ${b3Count} ≠ 380`);
+  if (total !== 1831) throw new Error(`전체 인원 ${total} ≠ 1831`);
+  if (pools.used.size !== 1946) throw new Error(`전역 고유 이름 ${pools.used.size} ≠ 1946 (소림 115 + 1831)`);
 }
 
 main();

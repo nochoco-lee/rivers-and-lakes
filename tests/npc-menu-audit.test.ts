@@ -17,7 +17,7 @@ import { arenaZonesFromLayout, arenaDuelGate } from "../src/game/duel-rules.js";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const layoutData = JSON.parse(read("../data/hub-layouts.json"));
-const profileData = JSON.parse(read("../data/npc-profiles.json"));
+const profileData = JSON.parse(read("../data/npc-profiles/shaolin.json"));
 const sectData = JSON.parse(read("../data/sects.json"));
 const artsData = JSON.parse(read("../data/martial-arts.json"));
 const menusData = JSON.parse(read("../data/npc-menus.json"));

@@ -30,7 +30,7 @@ const CITY_COUNTS: Record<string, number> = {
 const CITY_IDS = Object.keys(CITY_COUNTS);
 const SECT_HUB_IDS = ["wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"];
 const layouts = readJson("../data/hub-layouts.json").layouts as any[];
-const shaolinProfiles = readJson("../data/npc-profiles.json").profiles as any[];
+const shaolinProfiles = readJson("../data/npc-profiles/shaolin.json").profiles as any[];
 const layOf = (hub: string) => layouts.find((l) => l.id === hub);
 const profilesOf = (hub: string) => readJson(`../data/npc-profiles/${hub}.json`);
 const ALL: Array<{ hub: string; def: any; prof: any; dna: any }> = [];
@@ -329,7 +329,7 @@ test("분리 JSON: 12개 거점별 파일 · data.js 1,352,323B 그대로 · 거
     total += b;
   }
   assert.ok(total < 620_000, `12개 파일 합계 ${(total / 1024).toFixed(1)}KB < 620KB`);
-  assert.equal(bytesOf("../src/game/data.js"), 1_352_323, "data.js 1,352,323B 그대로 (도시 프로필 인라인 0)");
+  assert.equal(bytesOf("../src/game/data.js"), 1_290_492, "data.js 1,290,492B (소림 내장 미러 제거 후 · 거점 프로필 인라인 0)");
   const dataJs = read("../src/game/data.js");
   assert.ok(!dataJs.includes("npc-profiles/hangzhou") && !dataJs.includes('"hz_officer":{"name"'), "data.js 에 도시 프로필 없음");
   assert.equal(profilesOf("hangzhou").profiles.length, 174, "hangzhou.json 174명");
@@ -340,10 +340,10 @@ test("분리 JSON: 12개 거점별 파일 · data.js 1,352,323B 그대로 · 거
 });
 
 test("프로필 로더: 대도시 12거점 분리 목록 합류 · 거점 파일만 fetch·캐시 · 실패 폴백", async () => {
-  assert.equal(NPC_PROFILE_VERSION, "202612311200");
+  assert.equal(NPC_PROFILE_VERSION, "202612311300");
   for (const hub of CITY_IDS) assert.ok(NPC_PROFILE_SPLIT_HUBS.includes(hub), `분리 목록 ∋ ${hub}`);
-  assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 19, "정파 7 + 도시 12 = 19");
-  assert.ok(!NPC_PROFILE_SPLIT_HUBS.includes("shaolin"));
+  assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29, "소림 1 + 정파 7 + 도시 12 + 접경 9 = 29 (Batch 3 통합)");
+  assert.ok(NPC_PROFILE_SPLIT_HUBS.includes("shaolin"), "소림도 분리 JSON 으로 통합");
   resetNpcProfileCache();
   const hz = profilesOf("hangzhou");
   let calls = 0;
@@ -361,18 +361,18 @@ test("프로필 로더: 대도시 12거점 분리 목록 합류 · 거점 파일
   resetNpcProfileCache();
 });
 
-test("배선: NPC_V2_HUBS 20거점 · 로딩 타이밍(시작 화면 inn_village 포함) · 캐시 버스터 202612311200 단일 토큰", () => {
+test("배선: NPC_V2_HUBS 29거점 · 로딩 타이밍(시작 화면 inn_village 포함) · 캐시 버스터 202612311300 단일 토큰", () => {
   const v2 = read("../src/game/npc-v2.js");
   const m = v2.match(/export const NPC_V2_HUBS = new Set\(\[([^\]]*)\]\)/);
   assert.ok(m);
   const hubs = m![1].split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean);
-  assert.equal(hubs.length, 20, "NPC_V2_HUBS 20거점");
+  assert.equal(hubs.length, 29, "NPC_V2_HUBS 29거점 (전 거점 100%)");
   for (const h of ["shaolin", ...SECT_HUB_IDS, ...CITY_IDS]) assert.ok(hubs.includes(h), `NPC_V2_HUBS ∋ ${h}`);
-  assert.ok(!hubs.includes("gaebang") && !hubs.includes("nokrim") && !hubs.includes("magyo_hq"), "사파·마교는 v2 아님");
+  for (const h of ["magyo_hq", "magyo_outpost", "surochae", "nokrim", "heukdo", "nanman", "bukhae", "gaebang", "border_market"]) assert.ok(hubs.includes(h), `NPC_V2_HUBS ∋ ${h}`);
   const chars = read("../src/game/characters.js");
   assert.match(chars, /opts && opts\.npcV2 && !HERO_NPCS\[id\] && id !== "shaolin_abbot"/, "HERO_NPCS·방장 스님 보존");
   const layout = read("../src/game/hub-layout.js");
-  assert.ok(layout.includes('const profList = hubId === "shaolin" ? npcProfileDefs() : npcProfilesFor(hubId);'));
+  assert.ok(layout.includes('const profList = npcProfilesFor(hubId);'));
   assert.ok(layout.includes("npc.mesh.refreshNpcV2Profile(prof, def)"), "늦은 도착 프로필 덧입힘");
   const main = read("../src/game/main.js");
   assert.ok(main.includes('await preloadNpcProfiles("inn_village"); // 시작 화면 배경(객잔 마을) NPC 도 2줄 이름표·v2 로 섭니다'), "시작 화면 배경 선로딩");
@@ -383,11 +383,11 @@ test("배선: NPC_V2_HUBS 20거점 · 로딩 타이밍(시작 화면 inn_village
   assert.ok(river.includes("preloadNpcProfiles(destHub)"), "배편 도착 거점 선로딩");
   // 캐시 버스터 단일 토큰
   const html = read("../index.html");
-  assert.deepEqual([...new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], ["202612311200"], "index.html ?v=");
-  assert.deepEqual([...new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], ["202612311200"], "main.js ?v=");
+  assert.deepEqual([...new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], ["202612311300"], "index.html ?v=");
+  assert.deepEqual([...new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], ["202612311300"], "main.js ?v=");
   for (const f of ["npc-profiles.js", "npc-v2.js", "hub-layout.js", "scene.js", "characters.js"]) {
     const v = new Set((read(`../src/game/${f}`).match(/\?v=\d+/g) || []).map((x: string) => x.slice(3)));
-    assert.deepEqual([...v], ["202612311200"], `${f} ?v= 통일`);
+    assert.deepEqual([...v], ["202612311300"], `${f} ?v= 통일`);
   }
   assert.ok(!/202612311100/.test(main), "옛 토큰 잔존 0");
 });

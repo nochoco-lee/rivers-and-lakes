@@ -1,34 +1,34 @@
 // hub-layout.js — 거점 레이아웃 데이터 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { hubLayoutOf, npcProfileDefs } from "./data.js?v=202612311200";
-import { profileMap, nameplateText, nameplateSub, npcProfilesFor, preloadNpcProfiles } from "./npc-profiles.js?v=202612311200";
-import { createDummyState } from "./mastery-demo.js?v=202612311200";
-import { M, S } from "./state.js?v=202612311200";
-import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry, addVertexGradient } from "./scene.js?v=202612311200";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612311200";
-import { rampWallPlan, wallPieceGeometry } from "./ramp-walls.js?v=202612311200";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612311200";
-import { mountainPeak } from "./landforms.js?v=202612311200";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612311200";
-import { AssetManager } from "./assets.js?v=202612311200";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612311200";
-import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612311200";
-import { NPC_V2_HUBS } from "./npc-v2.js?v=202612311200";
-import { buildInnVillage } from "./hub.js?v=202612311200";
-import { assignSchedules } from "./schedule.js?v=202612311200";
-import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612311200";
-import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612311200";
-import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612311200";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311200";
-import { batchStaticGroups } from "./static-batch.js?v=202612311200";
-import { windMat } from "./wind.js?v=202612311200";
-import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612311200";
-import { roadDetailPoints } from "./ground-detail.js?v=202612311200";
-import { buildArenaStage } from "./arena-kit.js?v=202612311200";
-import { arenaZonesFromLayout } from "./duel-rules.js?v=202612311200";
-import { buildCourtyard } from "./courtyard-kits.js?v=202612311200";
-import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612311200";
-export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612311200";
+import { hubLayoutOf } from "./data.js?v=202612311300";
+import { profileMap, nameplateText, nameplateSub, npcProfilesFor, preloadNpcProfiles } from "./npc-profiles.js?v=202612311300";
+import { createDummyState } from "./mastery-demo.js?v=202612311300";
+import { M, S } from "./state.js?v=202612311300";
+import { box, cyl, label, mat, glowMat, addInnPlaque, tuftGeometry, tuftMaterial, windBox, lanternRegistry, addVertexGradient } from "./scene.js?v=202612311300";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612311300";
+import { rampWallPlan, wallPieceGeometry } from "./ramp-walls.js?v=202612311300";
+import { waterMat, scaleWaterUV } from "./water.js?v=202612311300";
+import { mountainPeak } from "./landforms.js?v=202612311300";
+import { hubPeakColliderRadius } from "./landform-shape.js?v=202612311300";
+import { AssetManager } from "./assets.js?v=202612311300";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js?v=202612311300";
+import { WOOD, bamboo, makeNpc, tree } from "./characters.js?v=202612311300";
+import { NPC_V2_HUBS } from "./npc-v2.js?v=202612311300";
+import { buildInnVillage } from "./hub.js?v=202612311300";
+import { assignSchedules } from "./schedule.js?v=202612311300";
+import { addStaticContactShadow, clearStaticContactShadows } from "./contact-shadow.js?v=202612311300";
+import { addBuildingAO, clearBuildingAO, updateBuildingAO } from "./building-ao.js?v=202612311300";
+import { NPC_COLORS, buildAlleyCity, buildBeggarHq, buildCity, buildDock, buildIcePalace, buildJungle, buildMountainSect, buildStockade, addRoofPlatforms, building, gateAt, groundPlane, lanternAt, pineAt, rockAt, signpostAt } from "./hub-templates.js?v=202612311300";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311300";
+import { batchStaticGroups } from "./static-batch.js?v=202612311300";
+import { windMat } from "./wind.js?v=202612311300";
+import { cityDressPlan, isCityDressLayout } from "./city-dress.js?v=202612311300";
+import { roadDetailPoints } from "./ground-detail.js?v=202612311300";
+import { buildArenaStage } from "./arena-kit.js?v=202612311300";
+import { arenaZonesFromLayout } from "./duel-rules.js?v=202612311300";
+import { buildCourtyard } from "./courtyard-kits.js?v=202612311300";
+import { ROAD_LAYER_LIFT, ROAD_CURB_CENTER_ABOVE_BASE, roadSurfaceLayers, roadBaseY, arenaFloorCenterY, arenaRingY } from "./road-grounding.js?v=202612311300";
+export { ROAD_LAYER_LIFT, roadSurfaceLayers } from "./road-grounding.js?v=202612311300";
 
 // ---------- 거점 레이아웃 데이터 빌더 (2026-12-27) ----------
 // data/hub-layouts.json의 건물·길·소품·NPC 배치로 거점을 구성한다.
@@ -654,12 +654,12 @@ export function buildHubFromLayout(loc, layout) {
   for (const prop of layout.props || []) buildLayoutProp(prop);
   if (isCityDressLayout(layout)) buildCityDressing(layout, loc); // 도시 대로·빈 터 생활 장식 (2026-12-29 Phase 2)
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
-  // 인물 프로필 레이어: 소림은 기존 내장/전체 JSON(data.js npcProfileDefs), 정파 7개 거점(무당·화산·아미·곤륜·청성·공동·점창)은
-  // 거점별 JSON(data/npc-profiles/{hubId}.json)을 미리 받아 둔 캐시(npcProfilesFor)에서 읽는다.
+  // 인물 프로필 레이어: 전 29거점(소림 포함)이 거점별 JSON(data/npc-profiles/{hubId}.json)을 미리 받아 둔
+  // 캐시(npcProfilesFor)에서 읽는다 — 소림 프로필 디렉터리 통합(2026-12-31).
   const hubId = S.locationId;
-  const profList = hubId === "shaolin" ? npcProfileDefs() : npcProfilesFor(hubId);
+  const profList = npcProfilesFor(hubId);
   const profMap = profList && profList.length ? profileMap(profList) : null;
-  const npcV2 = NPC_V2_HUBS.has(hubId); // 옵트인 게이트: 소림 + 정파 7거점 + 대도시·마을 12곳 = 20거점 새 원형 모델 v2 (나머지 9거점 그대로)
+  const npcV2 = NPC_V2_HUBS.has(hubId); // 전 29거점 새 원형 모델 v2 (HERO_NPCS·shaolin_abbot 은 전용 모델 보존)
   // 머리 위 2줄 이름표(이름 + 직함). 프로필이 있으면 실명·직함·별호 색, 없으면 1줄 직함 그대로.
   const applyNpcProfile = (npc, prof, def) => {
     npc.profile = prof;
@@ -712,7 +712,7 @@ export function buildHubFromLayout(loc, layout) {
     }
   }
   // 늦게 도착한 거점 프로필 JSON(진입 전 미리 받지 못한 경우): 도착하면 같은 거점 NPC 에 이름·직함·DNA 를 덧입힌다.
-  if (npcV2 && hubId !== "shaolin" && !profMap) {
+  if (npcV2 && !profMap) {
     const npcsAtBuild = S.npcs;
     preloadNpcProfiles(hubId).then((list) => {
       if (!list || !list.length) return; // 실패 시 직함 이름 그대로 안전 폴백

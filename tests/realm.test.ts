@@ -20,7 +20,7 @@ import {
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const artsFile = JSON.parse(read("../data/martial-arts.json"));
 const ARTS: any[] = artsFile.arts;
-const profilesFile = JSON.parse(read("../data/npc-profiles.json"));
+const profilesFile = JSON.parse(read("../data/npc-profiles/shaolin.json"));
 const PROFILES: any[] = profilesFile.profiles;
 const byName: Record<string, any> = Object.fromEntries(PROFILES.map((p) => [p.name, p]));
 

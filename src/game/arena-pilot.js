@@ -3,26 +3,26 @@
 // 규칙 수치는 arena-rules.js(순수 함수)에 두고, 여기서는 S/토스트/스킬 효과와 연결한다.
 // 진입점: actions.tryInteract() → tryArenaStationInteract / arenaNpcMenuOptions,
 //         actions.endDuel() → resolveArenaSpar, systems.npcLine() → sparMasterGreeting.
-import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612311200";
-import { showInfoCard, toast } from "./ui.js?v=202612311200";
-import { playSfx } from "./audio.js?v=202612311200";
-import { spawnHit } from "./combat-fx.js?v=202612311200";
-import { clampStanding } from "./rules.js?v=202612311200";
-import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612311200";
-import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612311200";
-import { itemDefById } from "./economy.js?v=202612311200";
-import { setArmed } from "./armed.js?v=202612311200";
+import { S, checkTitleChange, effMaxHp } from "./state.js?v=202612311300";
+import { showInfoCard, toast } from "./ui.js?v=202612311300";
+import { playSfx } from "./audio.js?v=202612311300";
+import { spawnHit } from "./combat-fx.js?v=202612311300";
+import { clampStanding } from "./rules.js?v=202612311300";
+import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js?v=202612311300";
+import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js?v=202612311300";
+import { itemDefById } from "./economy.js?v=202612311300";
+import { setArmed } from "./armed.js?v=202612311300";
 import {
   ARENA_DUMMY_CAP, ARENA_SPAR_REWARD, arenaDay, dummyDayInfo, dummyTrainingPlan, emptyArenaState,
   recordDummyRound, recordSpar, rumorLine, rumorTier, sanitizeArenaState, sparMasterGreeting,
   sparRecord, sparReward, sparScoreText,
-} from "./arena-rules.js?v=202612311200";
-import { activeBlessing } from "./courtyard-rules.js?v=202612311200";
-import { strikeDummyNear } from "./mastery-runtime.js?v=202612311200";
+} from "./arena-rules.js?v=202612311300";
+import { activeBlessing } from "./courtyard-rules.js?v=202612311300";
+import { strikeDummyNear } from "./mastery-runtime.js?v=202612311300";
 import {
   ARENA_CHALLENGE, arenaChallengeEligible, arenaChallengeIntro, arenaChallengeReward, arenaChallengeRoll,
   arenaDuelGate, recordArenaChallenge,
-} from "./duel-rules.js?v=202612311200";
+} from "./duel-rules.js?v=202612311300";
 
 /** 당일 「무운의 기원」 버프의 통찰 보너스 (없으면 0) — courtyard-rules.js. */
 export function arenaFortuneBonus() {

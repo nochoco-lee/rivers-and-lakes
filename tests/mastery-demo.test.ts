@@ -20,7 +20,7 @@ import { PLUM_START, courtyardSpec } from "../src/game/courtyard-kits-spec.js";
 import { idleClimbState, startClimbRun, stepClimbRun } from "../src/game/plum-climb.js";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-const profiles = JSON.parse(read("../data/npc-profiles.json")).profiles as any[];
+const profiles = JSON.parse(read("../data/npc-profiles/shaolin.json")).profiles as any[];
 const profById = new Map(profiles.map((p) => [p.id, p]));
 
 // ── A. 목각인형 스프링 물리 ─────────────────────────────────────────

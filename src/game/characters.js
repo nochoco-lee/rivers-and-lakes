@@ -1,16 +1,16 @@
 // characters.js — 캐릭터·말 메시 생성
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612311200";
-import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612311200";
-import { loadHeroPlayer } from "./hero-player.js?v=202612311200";
-import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js?v=202612311200";
-import { windMat } from "./wind.js?v=202612311200";
-import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612311200";
-import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612311200";
-import { addCollider, groundHeight } from "./physics.js?v=202612311200";
-import { Part } from "./geom.js?v=202612311200";
-import { createAbbotAvatar } from "./rig.js?v=202612311200";
-import { createNpcV2Avatar } from "./npc-v2.js?v=202612311200";
+import { M, S } from "./state.js?v=202612311300";
+import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.js?v=202612311300";
+import { loadHeroPlayer } from "./hero-player.js?v=202612311300";
+import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js?v=202612311300";
+import { windMat } from "./wind.js?v=202612311300";
+import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js?v=202612311300";
+import { mergePerson, farPairs, meshKey } from "./person-merge.js?v=202612311300";
+import { addCollider, groundHeight } from "./physics.js?v=202612311300";
+import { Part } from "./geom.js?v=202612311300";
+import { createAbbotAvatar } from "./rig.js?v=202612311300";
+import { createNpcV2Avatar } from "./npc-v2.js?v=202612311300";
 
 // ---------- 캐릭터 만들기 ----------
 // 스타일별 변형 노드 (character.gltf 안에 전부 들어 있고 보이는 것만 켠다).

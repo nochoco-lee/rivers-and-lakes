@@ -1,5 +1,5 @@
 // npc-dna.js — 일반 NPC 외형 DNA (순수·결정적, DOM/THREE 없음)
-//   data/npc-profiles.json(소림 115명)의 실제 필드(id·name·title·age·stats.grit·stats.martial·personality·origin)와
+//   data/npc-profiles/{hubId}.json(전 29거점 1,946명 — 소림은 data/npc-profiles/shaolin.json)의 실제 필드와
 //   hub-layouts 의 role·job·roleTitle 로부터 같은 입력 → 같은 외형(얼굴 파라미터·키/체격·머리·옷 색)을 만든다.
 //
 //   · 소림 승려 고증(필수): 승려는 반드시 bald(민머리). 속인·향객·상인·노부·산문 손님·속가 인물은
@@ -63,7 +63,7 @@ export const LAY_PALETTES = [
 const FEMALE_LAY_PALETTES = [10, 11, 12, 13, 7, 1, 8];
 const MALE_LAY_PALETTES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 6, 0];
 
-// ---------- 소림사 115명 승려/속인 분류 (data/npc-profiles.json · hub-layouts.json 전수 확인) ----------
+// ---------- 소림사 115명 승려/속인 분류 (data/npc-profiles/shaolin.json · hub-layouts.json 전수 확인) ----------
 // 법명 접두(혜·각·도·법·청·심·무·정·원·연·성·고·수·문·차·기·묵 등)와 승려 직함(승려·무승·노승·행자승·시자·사범·제자·
 // 좌주·법사·장로·주사·지갑·향도승…) 및 배경·인연 문구("방장 시자" "스님의 수제자" "노승끼리")로 확정한 목록이다.
 // 방장 스님(shaolin_abbot)은 전용 hero_abbot 모델이라 여기 포함되지만 v2 파일럿에서는 교체하지 않는다.
@@ -249,6 +249,124 @@ export function cityLookFor(input = {}) {
   return { hub, group: "commoner", visitorSect: null };
 }
 
+
+// ---------- 사파·마교·개방·새외·접경 9곳 (2026-12-31 Batch 3) ----------
+//   · magyo_hq / magyo_outpost — 마교 교도: 흑·암적·자흑 무복(mg0~), 마을 상인·주민은 도시 서민·상인 복색.
+//   · surochae — 수로채 수적: 청회·갈색 무복(sc0~), 머리 loose/topknot(두건 메시는 모델에 없음).
+//   · nokrim — 녹림 산적: 황갈·쑥녹 거친 무복(nk0~), 머리 loose 중심.
+//   · heukdo — 흑도: 먹회·흑갈 무복(hd0~).
+//   · nanman — 남만: 짙은 청·적·토황(nm0~).
+//   · bukhae — 북해빙궁: 설백·빙청·남청(bk0~).
+//   · gaebang — 개방 거지: 낡은 회갈·누더기(gb0~), 머리 loose/topknot.
+//   · border_market — 접경 시장: 곤륜 순찰 제자(kunlun)·정파 협객·관졸(gv)·표국(escort)·사역 상회(caravan)·암시장(sp)·개방 거지(gb)·일반 상인·주민.
+export const B3_HUB_IDS = ["magyo_hq", "magyo_outpost", "surochae", "nokrim", "heukdo", "nanman", "bukhae", "gaebang", "border_market"];
+const B3_HUB_SET = new Set(B3_HUB_IDS);
+export const B3_PALETTES = {
+  magyo: [
+    { key: "mg0", name: "흑마 무복", robe: 0x1f1b22, robeDark: 0x0f0c12, inner: 0x9a8f86, sash: 0x8a1f24, trousers: 0x16141a },
+    { key: "mg1", name: "암적 무복", robe: 0x3a1b20, robeDark: 0x1f0d11, inner: 0xa89a8e, sash: 0xa82a2a, trousers: 0x1e1618 },
+    { key: "mg2", name: "자흑 무복", robe: 0x2a1d38, robeDark: 0x150e1e, inner: 0x9c90a0, sash: 0x7a2444, trousers: 0x18131f },
+    { key: "mg3", name: "흑철 무복", robe: 0x28262c, robeDark: 0x141318, inner: 0x9a9690, sash: 0x8e2a22, trousers: 0x191a1f },
+    { key: "mg4", name: "혈흑 무복", robe: 0x2e1318, robeDark: 0x180a0c, inner: 0xa08882, sash: 0x9c2c2c, trousers: 0x1b1113 },
+    { key: "mg5", name: "먹자 무복", robe: 0x342230, robeDark: 0x1c111a, inner: 0x9e9098, sash: 0x6a3a2a, trousers: 0x1d151c },
+  ],
+  surochae: [
+    { key: "sc0", name: "물빛 청회 무복", robe: 0x3a4c5c, robeDark: 0x20303c, inner: 0xc6c4b6, sash: 0x6a4a2c, trousers: 0x2a323c },
+    { key: "sc1", name: "강변 갈색 무복", robe: 0x6a4e34, robeDark: 0x3e2e1e, inner: 0xd2c8b0, sash: 0x3a2e24, trousers: 0x342e26 },
+    { key: "sc2", name: "짙은 청회 무복", robe: 0x2e424e, robeDark: 0x18262e, inner: 0xbcc0b6, sash: 0x7a3a28, trousers: 0x222a30 },
+    { key: "sc3", name: "흙갈 수적복", robe: 0x5c4632, robeDark: 0x34281c, inner: 0xc8bea8, sash: 0x4c5a6a, trousers: 0x2e2820 },
+    { key: "sc4", name: "회청 수적복", robe: 0x46525c, robeDark: 0x28323a, inner: 0xc4c2b4, sash: 0x6a4a2c, trousers: 0x262e34 },
+  ],
+  nokrim: [
+    { key: "nk0", name: "황갈 산적복", robe: 0x7a5c34, robeDark: 0x4a371e, inner: 0xd2c4a4, sash: 0x3e2e1c, trousers: 0x3a3124 },
+    { key: "nk1", name: "쑥녹 산적복", robe: 0x56603a, robeDark: 0x343c22, inner: 0xc8c6a8, sash: 0x5c4026, trousers: 0x2e3222 },
+    { key: "nk2", name: "거친 갈색 무복", robe: 0x684c30, robeDark: 0x3c2b1a, inner: 0xccc0a4, sash: 0x4a4428, trousers: 0x322a1e },
+    { key: "nk3", name: "모녹 무복", robe: 0x465238, robeDark: 0x283020, inner: 0xc2c0a2, sash: 0x6a4a2a, trousers: 0x2a2e20 },
+    { key: "nk4", name: "황토 무복", robe: 0x8a6c3c, robeDark: 0x564222, inner: 0xd8caaa, sash: 0x4e3420, trousers: 0x3e3426 },
+    { key: "nk5", name: "짙은 쑥색 무복", robe: 0x3e4832, robeDark: 0x242c1c, inner: 0xbebc9e, sash: 0x5a4026, trousers: 0x252a1e },
+  ],
+  heukdo: [
+    { key: "hd0", name: "먹회 왈패복", robe: 0x32323a, robeDark: 0x1a1a20, inner: 0xb4b0a6, sash: 0x7a2e2c, trousers: 0x202026 },
+    { key: "hd1", name: "흑갈 왈패복", robe: 0x3a3028, robeDark: 0x201a14, inner: 0xb0a898, sash: 0x8a3a2a, trousers: 0x26201a },
+    { key: "hd2", name: "어두운 회자 왈패복", robe: 0x382e34, robeDark: 0x1e181c, inner: 0xb2aaac, sash: 0x7a2440, trousers: 0x221c20 },
+    { key: "hd3", name: "숯갈 무복", robe: 0x2c2822, robeDark: 0x161410, inner: 0xaaa290, sash: 0x6e3a26, trousers: 0x1c1a16 },
+    { key: "hd4", name: "잿빛 왈패복", robe: 0x44444c, robeDark: 0x26262c, inner: 0xbcb8ae, sash: 0x82322e, trousers: 0x2a2a30 },
+  ],
+  nanman: [
+    { key: "nm0", name: "쪽빛 남만 무복", robe: 0x1e3a5a, robeDark: 0x102238, inner: 0xd0c8b0, sash: 0xb8442e, trousers: 0x16283e },
+    { key: "nm1", name: "짙은 적 남만복", robe: 0x7a2a26, robeDark: 0x471614, inner: 0xd8ccb2, sash: 0xc8903c, trousers: 0x3a1c1a },
+    { key: "nm2", name: "토황 남만복", robe: 0x9a7238, robeDark: 0x5e4520, inner: 0xe0d4b6, sash: 0x2e4e6e, trousers: 0x4a3a22 },
+    { key: "nm3", name: "남청 남만복", robe: 0x24465e, robeDark: 0x132838, inner: 0xccc6b0, sash: 0xc05a30, trousers: 0x182c3a },
+    { key: "nm4", name: "주홍 남만복", robe: 0x8a3228, robeDark: 0x501a14, inner: 0xdcd0b4, sash: 0xd0a040, trousers: 0x42201a },
+    { key: "nm5", name: "황토 남만복", robe: 0x7e6232, robeDark: 0x4a3a1c, inner: 0xd8ccae, sash: 0x2c4c66, trousers: 0x3c301e },
+  ],
+  bukhae: [
+    { key: "bk0", name: "설백 빙궁복", robe: 0xdce6ec, robeDark: 0x8aa4b8, inner: 0xf4f8fa, sash: 0x4a7aa0, trousers: 0x90a8ba },
+    { key: "bk1", name: "빙청 빙궁복", robe: 0x7fb2cc, robeDark: 0x467490, inner: 0xeef4f8, sash: 0x2e4e76, trousers: 0x4e7a96 },
+    { key: "bk2", name: "남청 빙궁복", robe: 0x2e4e7a, robeDark: 0x182b48, inner: 0xd6e2ea, sash: 0xa8c8dc, trousers: 0x1e3454 },
+    { key: "bk3", name: "은청 빙궁복", robe: 0xa8c4d6, robeDark: 0x64849a, inner: 0xf0f6f8, sash: 0x35587a, trousers: 0x6e8ea4 },
+    { key: "bk4", name: "빙람 빙궁복", robe: 0x4a7aa0, robeDark: 0x284c6c, inner: 0xe2eef4, sash: 0xc8dce8, trousers: 0x30567a },
+    { key: "bk5", name: "한백 빙궁복", robe: 0xc4d4e0, robeDark: 0x7692a8, inner: 0xf6fafc, sash: 0x2c4c74, trousers: 0x7e9ab0 },
+  ],
+  gaebang: [
+    { key: "gb0", name: "낡은 회갈 누더기", robe: 0x6a6050, robeDark: 0x3e372c, inner: 0xc4bca8, sash: 0x5a4a34, trousers: 0x3a352c },
+    { key: "gb1", name: "바랜 베옷", robe: 0x8a7c62, robeDark: 0x584e3a, inner: 0xd4ccb8, sash: 0x4e402e, trousers: 0x4a4438 },
+    { key: "gb2", name: "먹갈 누더기", robe: 0x4e4638, robeDark: 0x2c271e, inner: 0xb8b09c, sash: 0x6a4c32, trousers: 0x2e2a22 },
+    { key: "gb3", name: "흙빛 거지옷", robe: 0x745e42, robeDark: 0x443624, inner: 0xc8bea6, sash: 0x54402a, trousers: 0x3c3326 },
+    { key: "gb4", name: "잿빛 누더기", robe: 0x5a564e, robeDark: 0x33302a, inner: 0xbcb6a6, sash: 0x624a34, trousers: 0x35322c },
+  ],
+};
+// 접경 시장의 이질 복색 — 정파 협객 · 표국 · 사역 상회
+export const B3_MISC_PALETTES = {
+  hero: [
+    { key: "bh0", name: "청백 협객복", robe: 0x4a6a88, robeDark: 0x2a4258, inner: 0xe8e6da, sash: 0xc8b070, trousers: 0x2c3644 },
+    { key: "bh1", name: "소백 협객복", robe: 0xc8ced2, robeDark: 0x4a6480, inner: 0xf2f2ec, sash: 0x3a5a80, trousers: 0x3a4656 },
+  ],
+  escort: [
+    { key: "be0", name: "표국 감청 제복", robe: 0x2f4258, robeDark: 0x1a2836, inner: 0xd2ccb8, sash: 0xb8863a, trousers: 0x242c36 },
+    { key: "be1", name: "표국 흑청 제복", robe: 0x243244, robeDark: 0x141e2a, inner: 0xc8c2b0, sash: 0xa83a2e, trousers: 0x1e242c },
+  ],
+  caravan: [
+    { key: "cv0", name: "사역 토황 포", robe: 0x9a7a44, robeDark: 0x5e4a24, inner: 0xeee2c8, sash: 0x7a2e2a, trousers: 0x4a3e2c },
+    { key: "cv1", name: "사역 짙은 청포", robe: 0x2e4a68, robeDark: 0x1a2e44, inner: 0xe4dcc8, sash: 0xc89a44, trousers: 0x28303c },
+  ],
+};
+
+/** 사파·마교·개방·새외·접경 9곳 복색 분류. 대상이 아니면 null. */
+export function b3LookFor(input = {}) {
+  const p = input.profile || input;
+  const hub = String(input.hub || p.hub || "");
+  if (!B3_HUB_SET.has(hub)) return null;
+  const title = String(input.roleTitle || p.title || input.title || "");
+  const job = String(input.job || p.job || "");
+  const zone = String(input.zone || p.zone || "");
+  const role = String(input.role || p.role || "");
+  if (hub === "border_market") {
+    if (/곤륜/.test(title)) return { hub, group: "visitor", visitorSect: "kunlun", palHub: null };
+    if (/협객/.test(title)) return { hub, group: "hero", palHub: null };
+    if (job === "officer" || /관졸/.test(title)) return { hub, group: "official", palHub: null };
+    if (job === "bureau_chief" || job === "escort" || /표사|표국/.test(title)) return { hub, group: "escort", palHub: null };
+    if (job === "beggar" || /개방 거지/.test(title)) return { hub, group: "gaebang", palHub: null };
+    if (/서역 상회/.test(title)) return { hub, group: "caravan", palHub: null };
+    if (job === "gambling_host" || job === "informant" || role === "sapa" || /암시장|행상/.test(title)) return { hub, group: "sapa", palHub: null };
+    if (job === "innkeeper" || job === "restaurant_host" || /포목|전당포|잡화/.test(title)) return { hub, group: "merchant", palHub: null };
+    return { hub, group: "commoner", palHub: null };
+  }
+  let faction;
+  if (hub === "magyo_outpost") faction = /혈운관 대장|순찰 교도|남문지기|연무장 교도/.test(title);
+  else faction = !!zone && zone !== "village";
+  if (!faction) {
+    if (job === "gisaeng" || /기루/.test(title)) return { hub, group: "gisaeng", palHub: null };
+    if (job === "gambling_host" || job === "informant" || /암시장|전당포/.test(title) || role === "sapa") return { hub, group: "sapa", palHub: null };
+    if (job === "boatman" || /뱃사공/.test(title)) return { hub, group: "boat", palHub: null };
+    if (job === "beggar" || /개방 거지/.test(title)) return { hub, group: "gaebang", palHub: null };
+    if (job === "innkeeper" || job === "restaurant_host") return { hub, group: "merchant", palHub: null };
+    if (job === "merchant" && /서점|포목|전당포|잡화|약|행상|건량|선구|안장|죽세공|가죽|건어|서역/.test(title)) return { hub, group: "merchant", palHub: null };
+    return { hub, group: "commoner", palHub: null };
+  }
+  return { hub, group: "faction", palHub: (hub === "magyo_hq" || hub === "magyo_outpost") ? "magyo" : hub, visitorSect: null };
+}
+
 const SECT_NON_MEMBER_RE = /손님|나그네|여행객|노인$|주인$|객$/;
 const EMEI_NUN_RE = /사태|여승|스님|노수|노승|법사|사범|장로|장문인|계율원|수제자|사형|승방|문지기|암자/;
 
@@ -291,6 +409,7 @@ const DHARMA_PREFIX = /^(혜|각|도|법|청|심|무|정|원|연|성|고|수|문
 export function isMonkProfile(input = {}) {
   const id = String(input.id || "");
   if (SHAOLIN_MONK_IDS.has(id)) return true;
+  if (B3_HUB_SET.has(hubOfNpcId(id)) || B3_HUB_SET.has(String(input.hub || ""))) return false; // 사파·마교·새외·개방·접경은 승려 없음 (제자·거지 직함 오탐 방지)
   if (SECT_HUB_SET.has(hubOfNpcId(id))) return false; // 7개 정파 거점은 sectClassFor 가 판정(아미 비구니는 monk 로 따로 처리)
   const title = `${input.title || ""} ${input.roleTitle || ""}`.trim();
   if (CITY_HUB_SET.has(String(input.hub || ""))) return /승려|무승|순례승|행각승|비구|노승|도승/.test(title); // 도시·마을: 사찰 승려·소림 방문승만
@@ -306,6 +425,7 @@ export function isFemaleProfile(input = {}) {
   if (SHAOLIN_MONK_IDS.has(id)) return false;
   if (p.gender === "f") return true;
   if (p.gender === "m") return false;
+  if (B3_HUB_SET.has(hubOfNpcId(id)) || B3_HUB_SET.has(String(input.hub || ""))) return false; // 프로필 도착 전에는 남성 기본값
   if (SECT_HUB_SET.has(hubOfNpcId(id))) {
     const sc = sectClassFor(input);
     if (sc && sc.member) return sc.gender === "f";
@@ -339,7 +459,46 @@ export function hairColorFor(age, seed = 0) {
 export function hairLuminance(hex) { return ((hex >> 16) & 255) + ((hex >> 8) & 255) + (hex & 255); }
 
 /**
- * NPC 외형 DNA. input = 프로필(data/npc-profiles.json 항목) 또는 { id, name, roleTitle, role, job, age, grit, martial, personality, origin }
+ * 3축 체격 분류 — "heavy"(거한) · "slim"(호리호리) · "std"(표준).
+ * rnd 는 결정적 난수(배 나온 객잔 주인 60% 등 확률 판정용). 같은 입력·같은 시드 → 같은 결과.
+ */
+export function buildBulkFor(input = {}, rnd = () => 0.5) {
+  const p = input.profile || input;
+  const id = String(p.id || input.id || "");
+  const title = String(p.title || p.roleTitle || input.title || input.roleTitle || "");
+  const job = String(input.job || p.job || "");
+  const role = String(input.role || p.role || "");
+  const hub = String(input.hub || p.hub || hubOfNpcId(id));
+  const age = Number(p.age ?? input.age ?? 36);
+  const gender = input.gender || (p.gender === "f" ? "f" : "m");
+  const lightness = Number(p.stats?.lightness ?? input.lightness ?? 0);
+  const martial = Number(p.stats?.martial ?? input.martial ?? 0);
+  // 호리호리 — 아이·점소이·서생·학동
+  if (age < 16 || job === "kid") return "slim";
+  if (job === "waiter" && !/반당/.test(title)) return "slim";
+  if (/서생|선비|학동|약동|서기|선생|동자/.test(title) || job === "scholar") return "slim";
+  // 거한 — 대장장이·포쾌 두목·표국주·표사·관졸·산적·마교 간부·남만 전사·무인 장사·배 나온 객잔 주인
+  if (job === "smith" && !/조수/.test(title)) return "heavy";
+  if (/총포두|포두|장두|표국주|표두/.test(title) || job === "bureau_chief") return "heavy";
+  if ((role === "martial" || role === "hero") && (job === "escort" || /표사|협객|무인/.test(title))) return "heavy";
+  if (role === "officer" || job === "officer") return "heavy";
+  if (job === "innkeeper" && rnd() < 0.6) return "heavy";
+  if ((role === "martial" || role === "sapa" || role === "hero") && (job === "merchant" || /상회|행수|상인/.test(title))) return "heavy";
+  const muscle = role === "martial" || role === "sapa" || role === "chief" || role === "guard" || role === "patrol" || role === "hero";
+  if (muscle && /대장$|두목|채주|부채주|부두목|호법|좌사자|우호법|혈수객|철사장|당주|족장|궁주|분타주|전사|왈패|졸개|산적|장로$|원로|호객|교도/.test(title)) {
+    if (hub === "gaebang" && !/분타주|정보원 거지/.test(title)) return "std"; // 개방 거지·장로는 마른 몸
+    if (hub === "bukhae" && /제자/.test(title)) return "std";
+    if (hub === "nanman" && /술꾼/.test(title)) return "std";
+    return "heavy";
+  }
+  // 호리호리 — 소녀·경공 고수
+  if (gender === "f" && age < 23) return "slim";
+  if (lightness >= 68 && lightness >= martial + 2) return "slim";
+  return "std";
+}
+
+/**
+ * NPC 외형 DNA. input = 프로필(data/npc-profiles/{hubId}.json 항목) 또는 { id, name, roleTitle, role, job, age, grit, martial, personality, origin }
  * 또는 { profile, role, job, roleTitle, id } — 필드는 있는 쪽에서 읽는다. 결정적(같은 입력 → 같은 출력).
  */
 export function npcDna(input = {}) {
@@ -361,6 +520,9 @@ export function npcDna(input = {}) {
   const R = () => rnd();
   const sect = sectClassFor(input);
   const city = cityLookFor({ profile: p, id, name, title, role, job, hub });
+  const b3 = b3LookFor({ profile: p, id, name, title, role, job, hub, zone: input.zone || p.zone || null });
+  const b3RndF = dnaRandom(seed ^ 0x3c9a71e5);
+  const B3R = () => b3RndF();
   const monk = sect && sect.member ? !!sect.nun : isMonkProfile({ id, name, title, role, job, hub });
   const gender = sect && sect.member
     ? (sect.gender || (sect.nun ? "f" : "m"))
@@ -378,6 +540,23 @@ export function npcDna(input = {}) {
     else if (/장로|장문인|법사|사범|강사|도사|도동|도정|수제자|사형|집사/.test(title)) hair = "topknot";
     else if (sect.hub === "huashan" || sect.hub === "diancang") hair = sectRnd < 0.5 ? "topknot" : "loose";
     else hair = sectRnd < 0.6 ? "topknot" : "loose";
+  }
+  else if (b3) {
+    if (b3.visitorSect) {
+      if (gender === "f") hair = B3R() < 0.62 ? "bun" : "loose";
+      else if (/장로|검객|순찰/.test(title)) hair = "topknot";
+      else hair = B3R() < 0.5 ? "topknot" : "loose";
+    } else if (b3.group === "faction") {
+      if (gender === "f") hair = B3R() < 0.65 ? "bun" : "loose";
+      else if (/대장$|두목|채주|부채주|부두목|족장|궁주|분타주|장로$|원로|호법|사자|당주|교율|집법|서기/.test(title)) hair = "topknot";
+      else hair = B3R() < (b3.palHub === "gaebang" || b3.palHub === "surochae" || b3.palHub === "nokrim" ? 0.64 : 0.55) ? "loose" : "topknot";
+    } else if (gender === "f") hair = b3.group === "gisaeng" ? "bun" : (age < 17 ? "loose" : "bun");
+    else if (b3.group === "official") hair = "topknot";
+    else if (age >= 60) hair = B3R() < 0.5 ? "loose" : "topknot";
+    else {
+      const looseBias = /거지|행상|표사|왈패|뱃사|어부|사공|무인|협객|순찰|제자|여행|길손|사냥|짐꾼|전사/.test(title) ? 0.55 : 0.18;
+      hair = B3R() < looseBias ? "loose" : "topknot";
+    }
   }
   else if (city) {
     if (city.visitorSect) {
@@ -466,6 +645,13 @@ export function npcDna(input = {}) {
       const list = SECT_PALETTES[sect.hub];
       pal = list[Math.floor(R() * list.length) % list.length];
     }
+  } else if (b3) {
+    const pickFrom = (list) => list[Math.floor(B3R() * list.length) % list.length];
+    if (b3.visitorSect === "emei") pal = EMEI_LAY_PALETTES[Math.floor(B3R() * EMEI_LAY_PALETTES.length) % EMEI_LAY_PALETTES.length];
+    else if (b3.visitorSect) { const list = SECT_PALETTES[b3.visitorSect] || []; pal = list.length ? pickFrom(list) : CITY_PALETTES.commoner[0]; }
+    else if (b3.group === "faction" || b3.group === "gaebang") pal = pickFrom(B3_PALETTES[b3.group === "gaebang" ? "gaebang" : b3.palHub]);
+    else if (b3.group === "hero" || b3.group === "escort" || b3.group === "caravan") pal = pickFrom(B3_MISC_PALETTES[b3.group]);
+    else { const list = CITY_PALETTES[b3.group] || CITY_PALETTES.commoner; pal = pickFrom(list); }
   } else if (city) {
     if (city.visitorSect) {
       if (city.visitorSect === "emei") pal = EMEI_LAY_PALETTES[Math.floor(R() * EMEI_LAY_PALETTES.length) % EMEI_LAY_PALETTES.length];
@@ -480,11 +666,26 @@ export function npcDna(input = {}) {
     pal = LAY_PALETTES[MALE_LAY_PALETTES[Math.floor(R() * MALE_LAY_PALETTES.length) % MALE_LAY_PALETTES.length]];
   }
 
+  // ── 3축 체격 (sx·sy·sz) — 추가 용량 0B / 0 tris / 0 draw calls ──
+  //   height(키, sy)는 기존 0.94~1.05 그대로 두고, 가로폭 buildX(어깨)·앞뒤 두께 buildZ 만 따로 낸다.
+  //   거한: 대장장이·포쾌 두목·표국주·표사·산적·마교 간부·남만 전사·배 나온 객잔 주인 → buildX 1.08~1.18 · buildZ 1.08~1.20
+  //   호리호리: 점소이·서생·학동·경공 고수·소녀·아이 → buildX/buildZ 0.88~0.94 · 표준 0.95~1.05
+  const axisRnd = dnaRandom(seed ^ 0x6b1f2a3d);
+  const bulk = buildBulkFor({ profile: p, id, name, title, role, job, hub, zone: input.zone || p.zone || null, age, gender, lightness: Number(p.stats?.lightness ?? input.lightness ?? 0), martial: Number(p.stats?.martial ?? input.martial ?? 0) }, axisRnd);
+  let buildX, buildZ;
+  if (bulk === "heavy") { buildX = 1.08 + axisRnd() * 0.10; buildZ = 1.08 + axisRnd() * 0.12; }
+  else if (bulk === "slim") { buildX = 0.88 + axisRnd() * 0.06; buildZ = 0.88 + axisRnd() * 0.06; }
+  else { buildX = 0.95 + axisRnd() * 0.10; buildZ = 0.95 + axisRnd() * 0.10; }
+  buildX = Math.round(clamp(buildX, 0.88, 1.18) * 1000) / 1000;
+  buildZ = Math.round(clamp(buildZ, 0.88, 1.2) * 1000) / 1000;
+  const buildAvg = Math.round(((buildX + buildZ) / 2) * 1000) / 1000;
+  void build;
+
   return {
     id, name, monk, gender,
     hair, hairColor,
     height: Math.round(height * 1000) / 1000,
-    build: Math.round(build * 1000) / 1000,
+    build: buildAvg, buildX, buildZ, bulk,
     skin, browRgb, browStrokeRgb, age,
     ageW: Math.round(ageW * 1000) / 1000,
     stubble: Math.round(stubble * 100) / 100,
@@ -522,7 +723,7 @@ export function dnaSummary(dna) {
   return {
     id: dna.id, name: dna.name, monk: dna.monk, gender: dna.gender, hair: dna.hair,
     hairColor: "#" + hex2((dna.hairColor >> 16) & 255) + hex2((dna.hairColor >> 8) & 255) + hex2(dna.hairColor & 255),
-    height: dna.height, build: dna.build, skin: dna.skin, palette: dna.paletteKey, age: dna.age,
+    height: dna.height, build: dna.build, buildX: dna.buildX, buildZ: dna.buildZ, bulk: dna.bulk, skin: dna.skin, palette: dna.paletteKey, age: dna.age,
     browAngle: dna.browAngle, mouthCurve: dna.mouthCurve, eyeScale: dna.eyeScale,
   };
 }

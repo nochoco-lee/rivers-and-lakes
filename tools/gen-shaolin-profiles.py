@@ -3,9 +3,12 @@
 
 data/hub-layouts.json 의 shaolin NPC 115명의 id·원래 직함(원래 name)을 그대로
 가져와, 개인 이름·법명·별호·나이·출신·능력치·성격·배경·인연을 입힌
-data/npc-profiles.json 을 만든다. hub-layouts.json 은 손대지 않는다(뒤에 얹는 레이어).
+data/npc-profiles/shaolin.json 을 만든다. hub-layouts.json 은 손대지 않는다(뒤에 얹는 레이어).
 
-사용: python3 tools/gen-shaolin-profiles.py
+⚠ 2026-12-31 디렉터리 통합: 현행 data/npc-profiles/shaolin.json 은 이 스크립트 출력에 PR #11 이름 교정과
+  gender 필드가 반영돼 있다. 이 스크립트를 다시 돌리면 이름 교정·gender 가 되돌아가니 재실행하지 말 것.
+
+사용(역사 기록용): python3 tools/gen-shaolin-profiles.py
 검증: 0 중복 이름 · 115/115 매칭 · 능력치 0..100 · 모든 relations targetId 실재.
 """
 import json
@@ -14,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LAYOUT = ROOT / "data" / "hub-layouts.json"
-OUT = ROOT / "data" / "npc-profiles.json"
+OUT = ROOT / "data" / "npc-profiles" / "shaolin.json"
 
 # ── 인물 표 (id, 이름, 별호, 나이, 출신, (무공, 내공, 경공, 의술, 강인), 성격, 배경) ──
 # 배경은 소림·숭산·등봉촌의 구체적인 삶을 1~2문장으로 적는다 (복붙 금지).

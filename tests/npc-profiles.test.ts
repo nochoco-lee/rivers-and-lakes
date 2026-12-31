@@ -1,12 +1,12 @@
 // 소림사 115명 인물 프로필 레이어 회귀 테스트 — 2026-12-30
 // 검증 범위:
-//  1) data/hub-layouts.json shaolin NPC 115명 전원과 data/npc-profiles.json 이 1:1 매칭
+//  1) data/hub-layouts.json shaolin NPC 115명 전원과 data/npc-profiles/shaolin.json 이 1:1 매칭 (2026-12-31 디렉터리 통합)
 //  2) 개인 이름·법명 115개 중복 0 · 직함은 원래 name 보존 · 별호 20+ · 배경 115개 고유
 //  3) 능력치 0..100 정수 · 역할별 현실적 범위(방장·장로 85+, 매화장 사범 경공 75~90, 하수 5~30)
 //  4) relations targetId 실재 · 자기 자신 참조 없음 · 15~20곳 이상 의미 있는 인연
 //  5) 무협 금지어 0건 (프로필 데이터·모듈)
 //  6) 순수 로직: 정성 등급(숫자 노출 금지) · 인물 카드 · 성격·배경·시간·날씨 섞인 대사
-//  7) data.js 내장 폴백(NPC_PROFILES_EMBEDDED)이 data/npc-profiles.json 과 동일
+//  7) 구 data/npc-profiles.json 삭제 · data.js 내장 폴백(NPC_PROFILES_EMBEDDED) 제거 · shaolin.json 115명 전원 gender m|f
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,7 +21,7 @@ const layouts = JSON.parse(read("../data/hub-layouts.json"));
 const shaolin = layouts.layouts.find((l: any) => l.id === "shaolin");
 const NPC_IDS: string[] = shaolin.npcs.map((n: any) => n.id);
 const npcById = new Map<string, any>(shaolin.npcs.map((n: any) => [n.id, n]));
-const file = JSON.parse(read("../data/npc-profiles.json"));
+const file = JSON.parse(read("../data/npc-profiles/shaolin.json"));
 const profiles: any[] = file.profiles;
 const byId = profileMap(profiles) as Map<string, any>;
 
@@ -138,7 +138,7 @@ test("소림 인물 프로필: 인연 relations — 대상 실재·자기 참조
 });
 
 test("소림 인물 프로필: 무협 금지어 0건 (데이터·모듈)", () => {
-  const texts = [read("../data/npc-profiles.json"), read("../src/game/npc-profiles.js"), read("../src/game/mastery-demo.js")];
+  const texts = [read("../data/npc-profiles/shaolin.json"), read("../src/game/npc-profiles.js"), read("../src/game/mastery-demo.js")];
   for (const [word, re] of BANNED) {
     for (const t of texts) assert.ok(!re.test(t), `금지어 [${word}]`);
   }
@@ -214,11 +214,22 @@ test("인물 프로필 순수 로직: 인물 카드(성격·출신·배경·정�
   assert.ok(rel.some((x) => x.includes("진소이(점소이)")));
 });
 
-test("소림 인물 프로필: data.js 내장 폴백(NPC_PROFILES_EMBEDDED)이 JSON과 동일하다", () => {
+test("소림 프로필 디렉터리 통합: data/npc-profiles/shaolin.json · 115명 전원 gender m|f · 구 JSON·data.js 내장 폴백 제거", () => {
+  assert.equal(file.hubId, "shaolin");
+  assert.equal(profiles.length, 115);
+  let f = 0, m = 0;
+  for (const p of profiles) {
+    assert.ok(p.gender === "m" || p.gender === "f", `${p.id} gender`);
+    if (p.gender === "f") f++; else m++;
+  }
+  assert.equal(f, 16, "속인 여성 16명 (SHAOLIN_FEMALE_IDS)");
+  assert.equal(m, 99, "승려 74 + 속인 남성 25 = 99명");
+  // 구 data/npc-profiles.json 삭제 · data.js 내장 프로필 폴백 제거
+  assert.throws(() => read("../data/npc-profiles.json"), "구 data/npc-profiles.json 삭제됨");
   const src = read("../src/game/data.js");
-  const m = src.match(/\/\/ NPC_PROFILES_EMBEDDED_START[^\n]*\nexport const NPC_PROFILES_EMBEDDED = (\{.*?\});\n\/\/ NPC_PROFILES_EMBEDDED_END/);
-  assert.ok(m, "NPC_PROFILES_EMBEDDED 블록 존재");
-  const embedded = JSON.parse(m![1]);
-  assert.equal(embedded.profiles.length, 115);
-  assert.deepEqual(embedded, file, "data/npc-profiles.json 과 내장 복사본 일치");
+  assert.ok(!src.includes("NPC_PROFILES_EMBEDDED"), "data.js 내장 프로필 폴백 제거");
+  assert.ok(!src.includes("npcProfileDefs"), "data.js npcProfileDefs 제거");
+  assert.ok(!src.includes("data/npc-profiles.json"), "data.js 구 프로필 fetch 제거");
+  // shaolin.json 은 다른 28거점과 같은 압축 1줄 JSON 형식
+  assert.equal(read("../data/npc-profiles/shaolin.json").split("\n").length, 2, "1줄 JSON + 개행");
 });

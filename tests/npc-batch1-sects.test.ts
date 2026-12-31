@@ -25,7 +25,7 @@ const bytesOf = (p: string) => statSync(new URL(p, import.meta.url)).size;
 const HUB_COUNTS: Record<string, number> = { wudang: 75, huashan: 74, emei: 76, kunlun: 73, qingcheng: 72, kongtong: 68, diancang: 75 };
 const HUB_IDS = Object.keys(HUB_COUNTS);
 const layouts = readJson("../data/hub-layouts.json").layouts as any[];
-const shaolinProfiles = readJson("../data/npc-profiles.json").profiles as any[];
+const shaolinProfiles = readJson("../data/npc-profiles/shaolin.json").profiles as any[];
 const layOf = (hub: string) => layouts.find((l) => l.id === hub);
 const profilesOf = (hub: string) => readJson(`../data/npc-profiles/${hub}.json`);
 const ALL: Array<{ hub: string; def: any; prof: any }> = [];
@@ -282,7 +282,9 @@ test("문파 고증 DNA: 전용 모델 보존(무당·화산 장문인 hero, 방
   const v2h = v2m![1].split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean);
   for (const h of ["shaolin", ...HUB_IDS]) assert.ok(v2h.includes(h), `NPC_V2_HUBS ∋ ${h}`);
   for (const h of ["hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village"]) assert.ok(v2h.includes(h), `NPC_V2_HUBS ∋ ${h}`);
-  assert.ok(!v2h.includes("gaebang") && !v2h.includes("magyo_hq"), "사파 거점은 v2 아님");
+  // Batch 3(2026-12-31): 사파·마교·개방·새외·접경 9곳까지 전 29거점 100% v2
+  for (const h of ["magyo_hq", "magyo_outpost", "surochae", "nokrim", "heukdo", "nanman", "bukhae", "gaebang", "border_market"]) assert.ok(v2h.includes(h), `NPC_V2_HUBS ∋ ${h}`);
+  assert.equal(v2h.length, 29, "NPC_V2_HUBS 29거점");
   assert.match(roster, /wudang_sect_master: \{/, "무당파 장문인 전용 모델 등록");
   assert.match(roster, /huashan_sect_master: \{/, "화산파 장문인 전용 모델 등록");
   assert.match(chars, /opts && opts\.npcV2 && !HERO_NPCS\[id\] && id !== "shaolin_abbot"/, "HERO_NPCS 는 v2 교체 제외");
@@ -321,7 +323,7 @@ test("분리 JSON: 거점별 파일로 나뉘고 data.js 는 비대해지지 않
   assert.ok(total < 360_000, `7개 파일 합계 ${(total / 1024).toFixed(1)}KB < 360KB`);
   const dataJs = read("../src/game/data.js");
   const dataBytes = bytesOf("../src/game/data.js");
-  assert.ok(dataBytes < 1_362_000, `data.js ${(dataBytes / 1024).toFixed(1)}KB — 새 거점 프로필이 인라인되지 않음`);
+  assert.ok(dataBytes < 1_300_000, `data.js ${(dataBytes / 1024).toFixed(1)}KB — 소림 내장 미러 제거 후 더 줄었다(인라인 0)`);
   assert.ok(!dataJs.includes("npc-profiles/wudang"), "data.js 에 새 거점 프로필 경로 없음");
   assert.ok(!dataJs.includes("무당객잔 주인") || !dataJs.includes("wudang_innkeeper\":{\"name\""), "data.js 에 무당 프로필 인라인 없음");
   assert.equal(profilesOf("wudang").profiles.length, 75, "wudang.json 은 75명만");
@@ -329,11 +331,12 @@ test("분리 JSON: 거점별 파일로 나뉘고 data.js 는 비대해지지 않
   assert.equal(shaolinProfiles.length, 115);
 });
 
-test("프로필 로더: 거점 파일 1개만 fetch·캐시 · 실패 시 null(안전 폴백) · 소림은 분리 대상 아님", async () => {
-  assert.deepEqual(NPC_PROFILE_SPLIT_HUBS.slice(0, 7), HUB_IDS, "정파 7거점이 분리 JSON 목록의 앞 7개");
-  assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 19, "정파 7 + 대도시·마을 12 = 19개 거점");
-  assert.ok(!NPC_PROFILE_SPLIT_HUBS.includes("shaolin"));
-  assert.match(NPC_PROFILE_VERSION, /^202612311200$/);
+test("프로필 로더: 거점 파일 1개만 fetch·캐시 · 실패 시 null(안전 폴백) · 소림 포함 전 29거점 통합", async () => {
+  assert.equal(NPC_PROFILE_SPLIT_HUBS[0], "shaolin", "소림이 분리 JSON 목록의 맨 앞(디렉터리 통합)");
+  assert.deepEqual(NPC_PROFILE_SPLIT_HUBS.slice(1, 8), HUB_IDS, "정파 7거점이 그다음 7개");
+  assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29, "소림 1 + 정파 7 + 대도시·마을 12 + 접경 9 = 29개 거점");
+  assert.ok(NPC_PROFILE_SPLIT_HUBS.includes("shaolin"));
+  assert.match(NPC_PROFILE_VERSION, /^202612311300$/);
   resetNpcProfileCache();
   const wudang = profilesOf("wudang");
   let calls = 0;
@@ -359,8 +362,11 @@ test("프로필 로더: 거점 파일 1개만 fetch·캐시 · 실패 시 null(�
   // 예외도 안전 폴백
   const thrown = await loadNpcProfiles("kongtong", { url: "https://example.test/k.json", fetchImpl: async () => { throw new Error("network"); } });
   assert.equal(thrown, null);
-  // 소림(기존 내장 미러)은 분리 로더 대상이 아니다
+  // 주소·fetch 주입이 없으면(테스트 환경) 소림도 안전 폴백 null — 이제 다른 거점과 같은 분리 로더를 쓴다
   assert.equal(await loadNpcProfiles("shaolin"), null);
+  const shaolinInjected = await loadNpcProfiles("shaolin", { url: "https://example.test/shaolin.json", fetchImpl: async () => ({ ok: true, json: async () => shaolinProfiles }) });
+  assert.equal(shaolinInjected, null, "주입 data 에 profiles 배열이 없으면 null (profiles 파일이 아닌 배열)");
+  resetNpcProfileCache();
   assert.equal(await loadNpcProfiles("inn_village"), null);
   resetNpcProfileCache();
   // 직접 캐시 주입(테스트·폴백)
@@ -381,8 +387,9 @@ test("로딩 타이밍 배선: 거점 진입 전 preloadNpcProfiles · hub-layou
   // 로더: data/npc-profiles/${hubId}.json + ?v= 토큰
   assert.ok(np.includes("data/npc-profiles/${hubId}.json?v=${NPC_PROFILE_VERSION}"));
   assert.ok(np.includes("export function loadNpcProfiles(") && np.includes("export function preloadNpcProfiles(") && np.includes("export function npcProfilesFor("));
-  // hub-layout: 소림은 기존 npcProfileDefs(), 7개 거점은 npcProfilesFor(hubId)
-  assert.ok(layout.includes('const profList = hubId === "shaolin" ? npcProfileDefs() : npcProfilesFor(hubId);'));
+  // hub-layout: 소림 포함 전 29거점이 같은 캐시(npcProfilesFor(hubId))를 읽는다
+  assert.ok(layout.includes('const profList = npcProfilesFor(hubId);'));
+  assert.ok(!layout.includes("npcProfileDefs"), "hub-layout 에서 소림 특례(npcProfileDefs) 제거");
   assert.ok(layout.includes("if (S.locationId !== hubId || S.npcs !== npcsAtBuild) return;"), "늦은 도착 가드(다른 거점으로 떠났으면 무시)");
   assert.ok(layout.includes("npc.mesh.refreshNpcV2Profile(prof, def)"), "늦게 온 프로필로 v2 DNA 덧입힘");
   assert.ok(v2.includes("person.refreshNpcV2Profile = (profile, def = {}) =>"), "npc-v2 늦은 프로필 갱신");

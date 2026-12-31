@@ -55,7 +55,7 @@ const { npcDna, dnaSummary, facePaintOptions, NPC_SKIN_TONES, SHAOLIN_MONK_IDS, 
 const { createNpcFacePool, faceLodAction, NPC_FACE_SIZE, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME, NPC_FACE_POOL_BYTES } = poolMod;
 
 // ---------- 소림 115명 실제 데이터 ----------
-const profiles = readJson("../data/npc-profiles.json").profiles as any[];
+const profiles = readJson("../data/npc-profiles/shaolin.json").profiles as any[];
 const shaolin = readJson("../data/hub-layouts.json").layouts.find((l: any) => l.id === "shaolin");
 const profById = new Map<string, any>(profiles.map((p) => [p.id, p]));
 const NPCS = shaolin.npcs as any[];
@@ -135,7 +135,11 @@ test("npc-dna: 키 스케일 0.94~1.05 (발 접지) · 체격 범위 · 나이�
   const heights = DNAS.map(({ dna }) => dna.height);
   for (const { def, dna } of DNAS) {
     assert.ok(dna.height >= 0.94 && dna.height <= 1.05, `${def.id} 키 ${dna.height}`);
-    assert.ok(dna.build >= 0.92 && dna.build <= 1.06, `${def.id} 체격 ${dna.build}`);
+    // 3축 체격(2026-12-31): height=sy 그대로, buildX(어깨)·buildZ(두께)는 0.88~1.18(호리호리~거한)
+    assert.ok(dna.buildX >= 0.88 && dna.buildX <= 1.18, `${def.id} buildX ${dna.buildX}`);
+    assert.ok(dna.buildZ >= 0.88 && dna.buildZ <= 1.20, `${def.id} buildZ ${dna.buildZ}`);
+    assert.ok(["slim", "std", "heavy"].includes(dna.bulk), `${def.id} bulk ${dna.bulk}`);
+    assert.ok(Math.abs(dna.build - (dna.buildX + dna.buildZ) / 2) < 0.002, `${def.id} build = (buildX+buildZ)/2`);
   }
   assert.ok(new Set(heights).size >= 20, `키 값 다양성 ${new Set(heights).size}`);
   assert.ok(Math.max(...heights) - Math.min(...heights) >= 0.05, "키 편차 ≥ 5cm");
@@ -355,7 +359,8 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   assert.match(v2, /faceLodAction\(dist, !!v2\.slotKey\)/, "거리 히스테리시스 사용");
   assert.match(v2, /_pool\.pump\(NPC_FACE_BAKE_PER_FRAME\)/, "프레임당 2장 굽기");
   assert.match(v2, /mesh\.userData\.slot === hairNode/, "머리 스타일 노드 토글(민머리 = 전부 숨김)");
-  assert.match(v2, /g\.scale\.set\(dna\.height \* dna\.build, dna\.height, dna\.height \* dna\.build\)/, "y=0 기준 키·체격 스케일");
+  assert.match(v2, /g\.scale\.set\(dna\.height \* dna\.buildX, dna\.height, dna\.height \* dna\.buildZ\)/, "y=0 기준 3축 키·체격 스케일");
+  assert.match(v2, /head\.scale\.set\(Math\.round\(\(1 \/ dna\.buildX\) \* 1000\) \/ 1000, 1, Math\.round\(\(1 \/ dna\.buildZ\) \* 1000\) \/ 1000\)/, "Head 본 역보정 (1/buildX, 1, 1/buildZ)");
   assert.match(v2, /rig\.playClip\("walk"/, "걷기 클립");
   assert.match(v2, /rig\.playClip\("idle"/, "대기 클립");
   assert.match(v2, /rig\.playClip\("baeboshin"/, "공격 클립");
@@ -391,13 +396,13 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   // mastery-runtime: 매화장 실연 단계 → v2 자세 힌트
   assert.match(mastery, /npc\.mesh\.plumPhase = actor\.phase \|\| null;/);
 
-  // ?v= 단일 토큰: index.html = main.js = 모든 src/game/*.js = 202612311200
+  // ?v= 단일 토큰: index.html = main.js = 모든 src/game/*.js = 202612311300
   const vers = new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...vers], ["202612311200"], "main.js ?v= 단일 토큰");
-  assert.deepEqual([...(new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3))))], ["202612311200"], "index.html ?v=");
+  assert.deepEqual([...vers], ["202612311300"], "main.js ?v= 단일 토큰");
+  assert.deepEqual([...(new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3))))], ["202612311300"], "index.html ?v=");
   assert.ok(!/\?v=/.test(dnaMod && read("../src/game/npc-dna.js").split("\n")[0]), "npc-dna.js 는 순수 모듈(import 없음)");
   for (const f of ["npc-face-pool.js", "npc-v2.js", "hero-face.js", "characters.js", "hub-layout.js", "hub-chunk.js", "mastery-runtime.js"]) {
     const v = new Set((read(`../src/game/${f}`).match(/\?v=\d+/g) || []).map((x: string) => x.slice(3)));
-    assert.deepEqual([...v], ["202612311200"], `${f} ?v= 통일`);
+    assert.deepEqual([...v], ["202612311300"], `${f} ?v= 통일`);
   }
 });
