@@ -572,7 +572,7 @@ export function updateSectAlert(dt) {
       }
       const d = g.pos.distanceTo(p.pos);
       const keep = (a.stage === 2 || g.guardAction === "warn") ? 3.2 : 6.5;
-      if (d > keep + 0.6) moveNpcToward(g, p.pos.x, p.pos.z, a.stage === 2 ? 3.4 : 2.6, dt);
+      if (d > keep + 0.6) moveNpcToward(g, p.pos.x, p.pos.z, a.stage === 2 ? 3.4 : 2.6, dt, { combat: true });
       else g.mesh.group.rotation.y = Math.atan2(p.pos.x - g.pos.x, p.pos.z - g.pos.z);
       g.mesh.group.position.copy(g.pos);
       g.guardDuty = true;

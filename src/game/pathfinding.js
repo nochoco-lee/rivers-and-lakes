@@ -3,6 +3,9 @@
 import { S } from "./state.js";
 import { adjustMoveForSlope, colliders, groundHeight, platforms, ramps, rampContains, rampHeightAt, resolveColliders, slopeSpeedFactor, terrainAt, waterAt, waterZones } from "./physics.js";
 import { npcCollideRadius } from "./wall-clearance.js";
+import { npcArrivalRadius, npcApproachFactor, npcStepLength,
+  npcStuckSeconds, NPC_STUCK_LIMIT_SEC, NPC_BLOCKED_TARGET_GIVE_UP_M }
+  from "./npc-arrival.js";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
 
@@ -273,8 +276,16 @@ export function moveNpcToward(n, tx, tz, speed, dt, opts = {}) {
   const dx = tx - n.pos.x, dz = tz - n.pos.z;
   const dist = Math.hypot(dx, dz);
   if (n.jumpT > 0) n.jumpT = Math.max(0, n.jumpT - dt);
-  if (dist < 0.25) { n.path = null; return dist; }
-  let mx = dx, mz = dz;
+  // 도착은 점이 아니라 영역으로 본다. 반경은 한 틱 이동량에 맞춰 커져
+  // 원거리 몰아 움직이기(한 번에 최대 0.78m)에서도 지나쳐 되돌아오지 않는다.
+  const arriveRadius = npcArrivalRadius(speed, dt, opts);
+  if (dist <= arriveRadius) { n.path = null; n._stuckT = 0; return dist; }
+  // 닿을 수 없는 가까운 목표(충돌체 안 배회 지점 등)는 한동안 포기해
+  // 벽에 붙어 앞뒤로 비비는 진동을 막는다. 전투 이동은 포기하지 않는다.
+  if (!opts.combat && n._blockedTarget && S.tick < n._blockedTarget.untilTick &&
+      Math.hypot(tx - n._blockedTarget.x, tz - n._blockedTarget.z) < 0.5 &&
+      dist < NPC_BLOCKED_TARGET_GIVE_UP_M) return dist;
+  let mx = dx, mz = dz, onFinalLeg = true;
   // 플레이어에게서 먼 NPC(보이지도 않음)는 A* 없이 직선으로만 움직인다.
   // 벽에 걸려도 가까워지면 A*가 다시 풀어 준다. 추격/비무 중이면 제외.
   const farFromPlayer = Math.hypot(n.pos.x - S.player.pos.x, n.pos.z - S.player.pos.z) >
@@ -282,7 +293,9 @@ export function moveNpcToward(n, tx, tz, speed, dt, opts = {}) {
     !(n.hostileT > 0) && !(S.duel && S.duel.npc === n);
   if (farFromPlayer) {
     n.path = null;
-  } else if (!navLineClear(n.pos.x, n.pos.z, tx, tz, n.pos.y)) {
+  } else if ((n._forcePathT || 0) > 0 ||
+      !navLineClear(n.pos.x, n.pos.z, tx, tz, n.pos.y)) {
+    if ((n._forcePathT || 0) > 0) n._forcePathT = Math.max(0, n._forcePathT - dt);
     const targetMoved = !n.path || Math.hypot(tx - n.pathTx, tz - n.pathTz) > 2.5;
     n.repathT = (n.repathT || 0) - dt;
     if (targetMoved || n.repathT <= 0) {
@@ -294,6 +307,7 @@ export function moveNpcToward(n, tx, tz, speed, dt, opts = {}) {
              Math.hypot(n.path[n.pathI].x - n.pos.x, n.path[n.pathI].z - n.pos.z) < 0.55)
         n.pathI++;
       const wp = n.path[Math.min(n.pathI, n.path.length - 1)];
+      onFinalLeg = n.pathI >= n.path.length - 1;
       mx = wp.x - n.pos.x; mz = wp.z - n.pos.z;
       if (wp.jump && Math.hypot(mx, mz) < 1.4 && !(n.jumpT > 0)) n.jumpT = 0.45;
     }
@@ -306,12 +320,30 @@ export function moveNpcToward(n, tx, tz, speed, dt, opts = {}) {
     const t = terrainAt(n.pos.x, n.pos.z, n.pos.y);
     const uphill = (t.gx * mx + t.gz * mz) / len;
     const spd = speed * slopeSpeedFactor(uphill, t.rough);
-    const adj = adjustMoveForSlope(n.pos, mx / len * spd * dt, mz / len * spd * dt,
+    // 마지막 구간에서는 목표 근처에서 감속하고, 걸음은 남은 거리로 잘라
+    // 웨이포인트·목표를 지나쳐 방향이 뒤집히지 않게 한다.
+    const factor = onFinalLeg ? npcApproachFactor(dist, spd, dt, opts) : 1;
+    const stepLen = npcStepLength(len, spd, dt, { ...opts, factor });
+    const beforeX = n.pos.x, beforeZ = n.pos.z;
+    const adj = adjustMoveForSlope(n.pos, mx / len * stepLen, mz / len * stepLen,
       n.jumpT > 0);
     n.pos.x += adj.dx; n.pos.z += adj.dz;
     // NPC 벽 여유 반경 0.68m (문틈에서는 0.42m) — 치맛자락·검·갓이 벽면을 넘지 않는다
     resolveColliders(n.pos, npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), n.pos.y + (n.jumpT > 0 ? 1.2 : 0));
-    n.mesh.group.rotation.y = Math.atan2(mx, mz);
+    const moved = Math.hypot(n.pos.x - beforeX, n.pos.z - beforeZ);
+    // 실제로 움직였을 때만 몸을 돌린다. 벽에 막혀 제자리인 틱에 방향만
+    // 뒤집히면 앞뒤로 움찔하는 것처럼 보인다.
+    if (moved > 0.01) n.mesh.group.rotation.y = Math.atan2(mx, mz);
+    // 막힘 감지: 의도한 걸음만큼 못 움직이면 재탐색하고, 가까운 목표는
+    // 한동안 포기한다 (충돌체 안 배회 지점 등 닿을 수 없는 점).
+    n._stuckT = npcStuckSeconds(n._stuckT || 0, moved, stepLen, dt);
+    if (n._stuckT >= NPC_STUCK_LIMIT_SEC) {
+      n._stuckT = 0;
+      n.path = null; n.repathT = 0;
+      if (!opts.combat && dist < NPC_BLOCKED_TARGET_GIVE_UP_M)
+        n._blockedTarget = { x: tx, z: tz, untilTick: S.tick + 150 }; // 5초
+      else n._forcePathT = 2; // 직선이 뚫렸다고 봐도 A*로 돌아가 본다
+    }
   }
   const gy = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
   const jumpOffset = n.jumpT > 0 ? Math.sin((0.45 - n.jumpT) / 0.45 * Math.PI) * 1.25 : 0;
