@@ -37,11 +37,11 @@
 <div id="tags"></div>
 <div id="caption"></div>
 <div id="err"></div>
-<script src="../src/game/vendor/three.min.js?v=202612311200"></script>
+<script src="../src/game/vendor/three.min.js"></script>
 <script type="module">
-import * as RIG from "../src/game/rig.js?v=202612311200";
-import { npcDna, facePaintOptions, dnaSummary } from "../src/game/npc-dna.js?v=202612311200";
-import { paintFace, paintEye } from "../src/game/hero-face.js?v=202612311200";
+import * as RIG from "../src/game/rig.js";
+import { npcDna, facePaintOptions, dnaSummary } from "../src/game/npc-dna.js";
+import { paintFace, paintEye } from "../src/game/hero-face.js";
 
 const q = new URLSearchParams(location.search);
 const SHOT = q.get("shot") || "compare";

@@ -104,7 +104,7 @@ test("팩 레지스트리: 로드 전 getClip 은 null, core 팩이 미리 등�
   assert.equal(RIG.getClip("no_such_clip"), null);
   assert.equal(RIG.CORE_CLIP_PACK, "core");
   assert.equal(RIG.hasClipPack("core"), true);
-  assert.match(RIG.getClipPackUrl("core"), /shared_anims\.gltf\?v=/);
+  assert.match(RIG.getClipPackUrl("core"), /shared_anims\.gltf$/);
   assert.equal(RIG.hasClipPack("nope"), false);
   assert.equal(RIG.getClipPackUrl("nope"), null);
   assert.throws(() => RIG.registerClipPack("", "x"));
@@ -332,15 +332,12 @@ test("poseOffsets raise_arms 정적 맵도 그대로 동작한다", async () => 
 // ============================================================
 // 6) tools/preview-rig.html 회귀 (정적 확인)
 // ============================================================
-test("preview-rig.html 이 쓰는 rig.js API 와 캐시 버스터 토큰이 게임(index.html)과 같다", () => {
+test("preview-rig.html 이 쓰는 rig.js API — 소스에는 하드코딩 ?v= 0(배포 시 워크플로우가 주입)", () => {
   const preview = readFileSync(new URL("../tools/preview-rig.html", import.meta.url), "utf8");
   const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const previewTok = preview.match(/src\/game\/rig\.js\?v=(\d+)/);
-  const indexTok = index.match(/src\/game\/main\.js\?v=(\d+)/);
-  assert.ok(previewTok && indexTok, "?v= 토큰이 있어야 한다");
-  assert.equal(previewTok[1], indexTok[1], "rig.js 와 main.js 모듈 인스턴스가 갈라지지 않게 같은 토큰");
-  const clipsTok = preview.match(/shared_anims\.gltf\?v=(\d+)/);
-  assert.ok(clipsTok && clipsTok[1] === previewTok[1], "preview 클립 URL 토큰도 같다");
+  assert.match(preview, /src\/game\/rig\.js"/, "preview-rig.html 이 rig.js 를 쿼리 없이 import");
+  assert.match(index, /src\/game\/main\.js"/, "index.html 이 main.js 를 쿼리 없이 로드");
+  assert.ok(!/\?v=/.test(preview) && !/\?v=/.test(index), "소스에 하드코딩 ?v= 0");
   for (const api of ["loadSharedClips(", "createRig(", "ABBOT_POSE_OFFSETS", "heroAbbotMaterials(", "applyHeroAbbotMaterials(", "tintCharacter(", "loadSkinnedModel("]) {
     assert.ok(preview.includes(api), "preview-rig.html 이 " + api + " 를 쓴다");
   }

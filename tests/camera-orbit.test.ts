@@ -11,7 +11,7 @@
 //  4) pitch 0 → -0.82 로 갈 때 실제 시선 앙각이 단조 증가 · 최대 ~42° 하늘 · 화면 위끝 > 65°
 //  5) 카메라 y >= 지면 + 0.70 (평지·5.38m 테라스·공중 점프 모두) — 땅 속 클리핑 0
 //  6) 배선 계약 — input.js(setCamPitch·포인터 드래그) 가 clampCamPitch 를 쓰고 드래그 극성 유지,
-//     main.js 가 computeOrbitCamera 로 카메라를 배치, ?v= 캐시 버스터 단일
+//     main.js 가 computeOrbitCamera 로 카메라를 배치, ?v= 캐시 버스터 하드코딩 0
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -178,15 +178,15 @@ test("배선 계약: input.js 가 clampCamPitch 로 양쪽 진입을 막고 드�
   const main = read("../src/game/main.js");
   const html = read("../index.html");
   // input.js: camera-orbit.js import · 기본값 상수 · 옛 [0.05,1.25] 클램프 제거
-  assert.match(input, /import \{[^}]*\bclampCamPitch\b[^}]*\} from "\.\/camera-orbit\.js\?v=\d+"/);
-  assert.match(input, /import \{[^}]*\bCAM_DEFAULT_PITCH\b[^}]*\} from "\.\/camera-orbit\.js\?v=\d+"/);
+  assert.match(input, /import \{[^}]*\bclampCamPitch\b[^}]*\} from "\.\/camera-orbit\.js"/);
+  assert.match(input, /import \{[^}]*\bCAM_DEFAULT_PITCH\b[^}]*\} from "\.\/camera-orbit\.js"/);
   assert.match(input, /export let camYaw = 0, camPitch = CAM_DEFAULT_PITCH;/);
   assert.ok(!/Math\.max\(0\.05/.test(input), "옛 하한 0.05 클램프가 남아 있으면 안 된다");
   assert.match(input, /export function setCamPitch\(v\) \{ camPitch = clampCamPitch\(v\); \}/);
   // 포인터 드래그: 위로 끌면(dy<0) pitch 가 음수로 → 하늘 올려다보기 · 극성 유지 (camPitch + dy * 0.004)
   assert.match(input, /camPitch = clampCamPitch\(camPitch \+ dy \* 0\.004\);/);
   // main.js: 헬퍼로 카메라 배치 · 지면 높이 조회 groundHeight(cx, cz, p.pos.y + 2) · 옛 인라인 공식 제거
-  assert.match(main, /import \{[^}]*\bcomputeOrbitCamera\b[^}]*\} from "\.\/camera-orbit\.js\?v=\d+"/);
+  assert.match(main, /import \{[^}]*\bcomputeOrbitCamera\b[^}]*\} from "\.\/camera-orbit\.js"/);
   assert.match(main, /const orbit = computeOrbitCamera\(\{/);
   assert.match(main, /groundAt: \(cx, cz\) => Math\.max\(p\.pos\.y, groundHeight\(cx, cz, p\.pos\.y \+ 2\)\)/);
   assert.match(main, /camera\.position\.set\(orbit\.camX, orbit\.camY, orbit\.camZ\);/);
@@ -194,11 +194,8 @@ test("배선 계약: input.js 가 clampCamPitch 로 양쪽 진입을 막고 드�
   assert.ok(!/target\.y \+ Math\.sin\(camPitch\) \* dist/.test(main), "옛 인라인 궤도 공식 제거");
   // 하네스 campitch 파라미터가 그대로 setCamPitch 로 (음수 각 허용)
   assert.match(main, /if \(params\.camPitchDeg != null\) setCamPitch\(params\.camPitchDeg \* Math\.PI \/ 180\);/);
-  // ?v= 캐시 버스터 단일
-  const vers = new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.equal(vers.size, 1, `main.js ?v= 하나여야 한다: ${[...vers].join(",")}`);
-  const idxVers = new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...idxVers], [...vers], "index.html 과 모듈 ?v= 가 같다");
-  const orbitVers = new Set((read("../src/game/input.js").match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...orbitVers], [...vers], "input.js ?v= 도 같다");
+  // 소스에는 ?v= 토큰을 두지 않는다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 커밋 SHA 로 주입
+  assert.ok(!/\?v=/.test(main), "main.js 하드코딩 ?v= 0");
+  assert.ok(!/\?v=/.test(html), "index.html 하드코딩 ?v= 0");
+  assert.ok(!/\?v=/.test(read("../src/game/input.js")), "input.js 하드코딩 ?v= 0");
 });

@@ -76,7 +76,7 @@ test("맑은 날(clear·cloudy)은 기존 공기 그대로, 폭우·황사·눈�
   assert.match(gw, /export function fogOpacityAt\(distance, density\)/);
   const main = read("src/game/main.js");
   assert.match(main, /scene\.fog\.density = fogDensityForWeather\(scene\.fog\.far \|\| 190, wx, indoorNow\)/);
-  assert.match(main, /import \{[^}]*fogDensityForWeather[^}]*\} from "\.\/weather\.js\?v=202612311740"/);
+  assert.match(main, /import \{[^}]*fogDensityForWeather[^}]*\} from "\.\/weather\.js"/);
 });
 
 test("야외 노출: rain/storm/snow 수치 범위 · shelter/downed/frozen 0 · 황사는 미세 기력만", () => {
@@ -222,7 +222,7 @@ test("야생동물 이름표·기척 거리가 wx.visibility에 비례해 줄어
     "export function wildlifeGrowlLine(kind)"]) {
     assert.ok(gw.includes(name), `game/wildlife.js 미러: ${name}`);
   }
-  assert.match(gw, /import \{ currentWeatherEffects \} from "\.\/weather\.js\?v=202612311740"/);
+  assert.match(gw, /import \{ currentWeatherEffects \} from "\.\/weather\.js"/);
   assert.match(gw, /const labelRangeNow = wildlifeLabelRange\(visNow\)/);
   assert.match(gw, /nameLabel\.visible = dist <= labelRangeNow/);
   assert.match(gw, /mode === "chase"[\s\S]{0,80}dist <= growlRangeNow/);
@@ -264,14 +264,15 @@ test("승냥이 표시명: id는 jackal 유지, 구 표기 잔존 0건", () => {
   assert.deepEqual(hits, [], `구 표기 잔존: ${hits.join(", ")}`);
 });
 
-test("캐시 버스터 단일 토큰 202612311740 (index.html·NPC_PROFILE_VERSION·모듈)", () => {
-  const V = "202612311740";
+test("캐시 버스터: 소스에 하드코딩 ?v= 0 · NPC_PROFILE_VERSION 기본값 dev (배포 시 커밋 SHA 주입)", () => {
   const html = read("index.html");
-  assert.ok(html.includes(`src="src/game/main.js?v=${V}"`), "index.html main.js 토큰");
-  assert.ok(html.includes(`three.min.js?v=${V}`), "index.html three 토큰");
+  assert.ok(!/\?v=\d/.test(html), "index.html 하드코딩 ?v= 0");
+  assert.ok(html.includes('src="src/game/main.js"'), "index.html main.js (쿼리 없음)");
+  assert.ok(html.includes('src="src/game/vendor/three.min.js"'), "index.html three (쿼리 없음)");
   assert.ok(!html.includes("202612311700"), "이전 토큰 잔존 없음");
-  assert.match(read("src/game/npc-profiles.js"), new RegExp(`NPC_PROFILE_VERSION = "${V}"`));
-  assert.match(read("src/game/weather.js"), new RegExp(`\\./state\\.js\\?v=${V}`));
-  assert.match(read("src/game/sim.js"), new RegExp(`\\./wildlife\\.js\\?v=${V}`));
-  assert.match(read("src/game/main.js"), new RegExp(`\\./weather\\.js\\?v=${V}`));
+  assert.match(read("src/game/npc-profiles.js"), /NPC_PROFILE_VERSION = "dev"/);
+  assert.match(read("src/game/npc-profiles.js"), /data\/npc-profiles\/\$\{hubId\}\.json\?v=\$\{NPC_PROFILE_VERSION\}/);
+  assert.match(read("src/game/weather.js"), /"\.\/state\.js"/);
+  assert.match(read("src/game/sim.js"), /"\.\/wildlife\.js"/);
+  assert.match(read("src/game/main.js"), /"\.\/weather\.js"/);
 });

@@ -812,16 +812,16 @@ test("약초 보상: herb 아이템 · 영초 보너스 · 하루 4회 상한 �
 test("약초밭 배선: sim/main/courtyard-pilot 이 쓰는 함수를 실제로 import 한다 (미정의 ReferenceError 방지)", () => {
   const read = (f: string) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), "utf8");
   const sim = read("sim.js");
-  assert.match(sim, /import \{[^}]*\bupdateHerbGame\b[^}]*\} from "\.\/courtyard-pilot\.js\?v=\d+"/, "sim.js 는 updateHerbGame 을 import");
+  assert.match(sim, /import \{[^}]*\bupdateHerbGame\b[^}]*\} from "\.\/courtyard-pilot\.js"/, "sim.js 는 updateHerbGame 을 import");
   assert.match(sim, /\bupdateHerbGame\(dt\)/, "sim.step 이 updateHerbGame(dt) 호출");
   const main = read("main.js");
-  assert.match(main, /import \{[^}]*\bupdateHerbGameVisuals\b[^}]*\} from "\.\/courtyard-kits\.js\?v=\d+"/);
-  assert.match(main, /import \{[^}]*\bupdateHerbGameHud\b[^}]*\bdebugHerbStart\b[^}]*\} from "\.\/courtyard-pilot\.js\?v=\d+"/,
+  assert.match(main, /import \{[^}]*\bupdateHerbGameVisuals\b[^}]*\} from "\.\/courtyard-kits\.js"/);
+  assert.match(main, /import \{[^}]*\bupdateHerbGameHud\b[^}]*\bdebugHerbStart\b[^}]*\} from "\.\/courtyard-pilot\.js"/,
     "main.js 는 updateHerbGameHud·debugHerbStart 를 import");
   assert.match(main, /updateHerbGameVisuals\(dt, performance\.now\(\)\)/);
   assert.match(main, /updateHerbGameHud\(\)/);
   const pilot = read("courtyard-pilot.js");
-  const herbImport = pilot.match(/import \{([\s\S]*?)\} from "\.\/herb-gathering\.js\?v=\d+"/);
+  const herbImport = pilot.match(/import \{([\s\S]*?)\} from "\.\/herb-gathering\.js"/);
   assert.ok(herbImport, "courtyard-pilot.js 가 herb-gathering.js 를 import");
   for (const fn of ["HERB_ROUND", "createHerbState", "startHerbRound", "cancelHerbRound", "stepHerbGame", "pickHerb",
     "herbStageOf", "herbRoundSummary", "herbRoundReward", "herbFreePickReward", "herbHudModel", "herbRemainingSec",
@@ -829,9 +829,9 @@ test("약초밭 배선: sim/main/courtyard-pilot 이 쓰는 함수를 실제로 
     assert.ok(herbImport![1].includes(fn), `courtyard-pilot import 에 ${fn}`);
   }
   const kits = read("courtyard-kits.js");
-  assert.match(kits, /import \{[^}]*\bHERB_ROUND\b[^}]*\bherbHash01\b[^}]*\} from "\.\/herb-gathering\.js\?v=\d+"/);
+  assert.match(kits, /import \{[^}]*\bHERB_ROUND\b[^}]*\bherbHash01\b[^}]*\} from "\.\/herb-gathering\.js"/);
   const actions = read("actions.js");
-  assert.match(actions, /import \{[^}]*\btryHerbGameInteract\b[^}]*\} from "\.\/courtyard-pilot\.js\?v=\d+"/);
+  assert.match(actions, /import \{[^}]*\btryHerbGameInteract\b[^}]*\} from "\.\/courtyard-pilot\.js"/);
   assert.match(actions, /if \(tryHerbGameInteract\(\)\) return;/);
   // 약초 섹션이 쓰는 도우미·상수가 상단 import에 실제로 있는지 (dayCount ReferenceError 재발 방지)
   const herbSection = pilot.slice(pilot.indexOf("// ---------- 소림 약초밭 솟음·채집 미니게임"), pilot.indexOf("// ---------- Kit 4-B: 궁도 사격"));
@@ -850,10 +850,7 @@ test("약초밭 배선: sim/main/courtyard-pilot 이 쓰는 함수를 실제로 
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   for (const id of ["herbPill", "herbPillText", "herbPillSpirit", "herbCancelBtn"]) assert.ok(html.includes(`id="${id}"`), `index.html #${id}`);
   assert.match(html, /body\.herb-active #compass \{ display:none; \}/, "라운드 중 나침반 대신 필");
-  // 모든 ?v= 캐시 버스터가 같은 값인가 (한 파일만 구버전이면 모듈이 두 벌로 로드된다)
-  const mainSrc = read("main.js");
-  const vers = new Set((mainSrc.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.equal(vers.size, 1, `main.js ?v= 값이 하나여야 한다: ${[...vers].join(",")}`);
-  const idxVers = new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...idxVers], [...vers], "index.html 과 모듈 ?v= 가 같다");
+  // 소스에는 하드코딩 ?v= 토큰을 두지 않는다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 커밋 SHA 로 주입
+  assert.ok(!/\?v=/.test(read("main.js")), "main.js 하드코딩 ?v= 0");
+  assert.ok(!/\?v=/.test(html), "index.html 하드코딩 ?v= 0");
 });

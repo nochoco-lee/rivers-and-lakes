@@ -6,7 +6,7 @@
 // 4) 절차 텍스처 복구(checkAndRestoreProceduralTextures): evicted 캔버스만 새 <canvas> 로 재그리기,
 //    건강한 캔버스는 !force 때 재그리기·재업로드 0, force 때 전부 새 캔버스 + 노멀맵 재업로드.
 // 5) index.html DOM 계약(#compass 원형 SVG·#toast 상단 슬림·#hud 3줄·#questTracker 1줄 접힘·왼쪽 지도 버튼 유지·
-//    필 미니게임 3종)과 배선 import↔사용 심볼, ?v= 단일 토큰.
+//    필 미니게임 3종)과 배선 import↔사용 심볼, ?v= 하드코딩 0(배포 시 주입).
 // 6) 중복 메시지 제거 계약: NPC 인사말·목인/생활키트 설명·인물 살펴보기·말 상태 중복 토스트 제거 → 메뉴 안 카드.
 // 7) 텍스처 복구 배선: refreshRenderState({force})·visibilitychange force:false·rAF×2 + ~300ms 재점검·검수 훅.
 import { test } from "node:test";
@@ -247,7 +247,7 @@ test("배선 계약: ui.js↔ui-compass.js·textures.js·main.js·actions/arena/
   const html = read("../index.html");
 
   // ui.js: ui-compass 재수출 + 원형 나침반 갱신에 실제 사용
-  const ci = ui.match(/import \{([\s\S]*?)\} from "\.\/ui-compass\.js\?v=\d+"/);
+  const ci = ui.match(/import \{([\s\S]*?)\} from "\.\/ui-compass\.js"/);
   assert.ok(ci, "ui.js 가 ui-compass.js import");
   for (const sym of ["compassDialRotationDeg", "compassObjectiveMarker", "compassHeading", "compassRelativeAngle",
     "compassPointName", "compactTechniqueLabel", "edgeMarkerRatio"])
@@ -257,7 +257,7 @@ test("배선 계약: ui.js↔ui-compass.js·textures.js·main.js·actions/arena/
   for (const sym of ["compassDialRotationDeg", "compassObjectiveMarker", "compactTechniqueLabel", "shortArtName"])
     assert.match(uiCompass, new RegExp(`export (?:const|function) ${sym}\\b`), `ui-compass export ${sym}`);
   // 나침반 탭 → 지도 열기 (openMap/closeMap), 왼쪽 btnMap 과 같은 동작
-  const mapImport = ui.match(/import \{([^}]*)\} from "\.\/map\.js\?v=\d+"/);
+  const mapImport = ui.match(/import \{([^}]*)\} from "\.\/map\.js"/);
   assert.ok(mapImport && /\bopenMap\b/.test(mapImport[1]) && /\bcloseMap\b/.test(mapImport[1]), "ui.js 가 map.js 의 openMap·closeMap import");
   assert.match(ui, /compassBtn\.addEventListener\("click",[\s\S]*?toggleMap\(\)/);
   assert.match(ui, /if \(S\.mapOpen\) closeMap\(\); else openMap\(\);/);
@@ -268,14 +268,14 @@ test("배선 계약: ui.js↔ui-compass.js·textures.js·main.js·actions/arena/
   assert.match(ui, /p\.armed \? "⚔ 무장" : "🕊 비무장"/);
   assert.match(ui, /compactTechniqueLabel\(\{ plan, cd: p\.techniqueCd \|\| 0, armed: p\.armed, energy: p\.energy \}\)/);
   // 목표 방향 거점 계산: storyObjectiveHubId + hubWorldPos
-  assert.match(ui, /import \{[^}]*\bstoryObjectiveHubId\b[^}]*\} from "\.\/story\.js\?v=\d+"/);
-  assert.match(ui, /import \{[^}]*\bhubWorldPos\b[^}]*\} from "\.\/data\.js\?v=\d+"/);
+  assert.match(ui, /import \{[^}]*\bstoryObjectiveHubId\b[^}]*\} from "\.\/story\.js"/);
+  assert.match(ui, /import \{[^}]*\bhubWorldPos\b[^}]*\} from "\.\/data\.js"/);
   assert.match(ui, /export function compassObjectiveTarget\(pw\)/);
 
   // showInfoCard: ui.js export ↔ actions/arena/courtyard/horse import·사용
   assert.match(ui, /export function showInfoCard\(showMenu, title, text\)/);
   for (const [name, src] of [["actions.js", actions], ["arena-pilot.js", arena], ["courtyard-pilot.js", courtyard], ["horse.js", horse]] as const) {
-    assert.match(src, /import \{[^}]*\bshowInfoCard\b[^}]*\} from "\.\/ui\.js\?v=\d+"/, `${name} showInfoCard import`);
+    assert.match(src, /import \{[^}]*\bshowInfoCard\b[^}]*\} from "\.\/ui\.js"/, `${name} showInfoCard import`);
     assert.match(src, /\bshowInfoCard\(showMenu,/, `${name} showInfoCard 사용`);
   }
 
@@ -284,7 +284,7 @@ test("배선 계약: ui.js↔ui-compass.js·textures.js·main.js·actions/arena/
     "proceduralCanvasHealth", "textureStats"]) {
     assert.match(textures, new RegExp(`export (?:function|const) ${sym}\\b`), `textures.js export ${sym}`);
   }
-  const ti = main.match(/import \{([\s\S]*?)\} from "\.\/textures\.js\?v=\d+"/);
+  const ti = main.match(/import \{([\s\S]*?)\} from "\.\/textures\.js"/);
   assert.ok(ti, "main.js textures.js import");
   for (const sym of ["checkAndRestoreProceduralTextures", "debugEvictProceduralCanvases", "isCanvasBlank",
     "proceduralCanvasHealth", "textureStats"])
@@ -292,16 +292,10 @@ test("배선 계약: ui.js↔ui-compass.js·textures.js·main.js·actions/arena/
   for (const sym of ["checkAndRestoreProceduralTextures(", "debugEvictProceduralCanvases(", "isCanvasBlank(", "proceduralCanvasHealth(", "textureStats("])
     assert.ok(main.includes(sym), `main.js 사용 ${sym}`);
 
-  // ?v= 단일 토큰: index.html = main.js = 새 토큰(>202612310830)이고 ui-compass 도 같은 값
-  const idxVers = new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  const mainVers = new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.equal(idxVers.size, 1, "index.html ?v= 단일");
-  assert.equal(mainVers.size, 1, "main.js ?v= 단일");
-  assert.deepEqual([...idxVers], [...mainVers], "index.html 과 main.js ?v= 같다");
-  const v = [...mainVers][0];
-  assert.ok(Number(v) > 202612310830, `?v=${v} 는 202612310830 보다 커야 한다`);
-  const uiVers = new Set((ui.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...uiVers], [v], "ui.js ?v= 도 같다");
+  // 소스에는 하드코딩 ?v= 토큰을 두지 않는다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 커밋 SHA 로 주입
+  for (const [nm, src] of [["index.html", html], ["main.js", main], ["ui.js", ui], ["ui-compass.js", uiCompass]]) {
+    assert.ok(!/\?v=\d/.test(src), `${nm} 하드코딩 ?v= 0`);
+  }
 });
 
 // ---------- 6. 중복 메시지 제거 계약 ----------

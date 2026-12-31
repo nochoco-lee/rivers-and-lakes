@@ -1,24 +1,24 @@
 // hub-templates.js — 거점 타입 템플릿 빌더
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { M, S } from "./state.js?v=202612311740";
-import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js?v=202612311740";
-import { waterMat, scaleWaterUV } from "./water.js?v=202612311740";
-import { mountainPeak } from "./landforms.js?v=202612311740";
-import { hubPeakColliderRadius } from "./landform-shape.js?v=202612311740";
-import { windMat } from "./wind.js?v=202612311740";
-import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js?v=202612311740";
-import { AssetManager, PINE_LOD, ROCK_LOD } from "./assets.js?v=202612311740";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js?v=202612311740";
-import { bamboo, makeNpc, tree } from "./characters.js?v=202612311740";
-import { inferNpcJob } from "./rules.js?v=202612311740";
-import { assignSchedules } from "./schedule.js?v=202612311740";
-import { Part } from "./geom.js?v=202612311740";
-import { curvedRoof } from "./roof.js?v=202612311740";
-import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js?v=202612311740";
-import { addBuildingAO } from "./building-ao.js?v=202612311740";
-import { buildInterior } from "./hub-interiors.js?v=202612311740";
-import { doorZoneOf } from "./wall-clearance.js?v=202612311740";
-import { buildLandmarkTiers } from "./courtyard-kits.js?v=202612311740";
+import { M, S } from "./state.js";
+import { addGroundPatch, box, cyl, glowMat, label, mat, registerLantern, scene, signBoard, partToGeometry } from "./scene.js";
+import { waterMat, scaleWaterUV } from "./water.js";
+import { mountainPeak } from "./landforms.js";
+import { hubPeakColliderRadius } from "./landform-shape.js";
+import { windMat } from "./wind.js";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
+import { AssetManager, PINE_LOD, ROCK_LOD } from "./assets.js";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js";
+import { bamboo, makeNpc, tree } from "./characters.js";
+import { inferNpcJob } from "./rules.js";
+import { assignSchedules } from "./schedule.js";
+import { Part } from "./geom.js";
+import { curvedRoof } from "./roof.js";
+import { occluderSnapshot, tagNewOccluderMeshes, tagOccluder, tagOccluderMesh } from "./occluder.js";
+import { addBuildingAO } from "./building-ao.js";
+import { buildInterior } from "./hub-interiors.js";
+import { doorZoneOf } from "./wall-clearance.js";
+import { buildLandmarkTiers } from "./courtyard-kits.js";
 
 // ---------- 거점 템플릿 모델링 (Phase 3 1차) ----------
 // 전부 손으로 만들지 않고 타입별 템플릿 + 거점별 팔레트/간판/NPC로 구성한다.

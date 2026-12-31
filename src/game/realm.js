@@ -3,7 +3,7 @@
 // "1성~N성 · 대성"은 개별 무공 전용 — 인물 경지에는 쓰지 않는다 ("원만"·"극기"도 금지).
 // 점수 0..100 → 36단계 앵커: [0,1] [15,5] [40,15] [88,27] [100,36] (구간 선형 보간).
 // THREE·S·DOM 없음 → 노드 테스트(tests/realm.test.ts)가 코어와 전 구간 대조한다.
-// 브라우저 모듈은 ?v= 캐시 버스터를 붙여 import 한다.
+// 소스 import 는 쿼리 없이 쓴다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 버전 쿼리를 주입한다.
 
 export const MAJOR_REALMS = [
   { id: "beomin", name: "범인", hanja: "凡人", note: "무공과 거리가 먼 평범한 사람", colorKey: "wood", colorName: "나무", hex: "#c79a5e" },

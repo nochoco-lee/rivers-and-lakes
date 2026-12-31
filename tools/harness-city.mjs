@@ -180,13 +180,9 @@ globalThis.fetch = async (url) => {
 };
 
 const tick = () => new Promise((r) => setTimeout(r, 30));
-// 게임 모듈은 캐시 무효화 쿼리(?v=...)로 서로를 import한다. 하네스가 쿼리 없이
-// import하면 같은 모듈이 두 번 로드돼 상태(S)가 갈라지므로, main.js에서 버전을
-// 읽어 모든 import에 같은 쿼리를 붙인다.
-const mainSrc = readFileSync(new URL("src/game/main.js", root), "utf8");
-const version = (mainSrc.match(/\?v=([0-9]+)/) || [])[1] || "";
-const q = version ? `?v=${version}` : "";
-const cq = "?v=202612311740";
+// 게임 모듈은 소스에 캐시 쿼리(?v=)를 두지 않는다. 배포(_site)에서만 GitHub Pages 워크플로우가
+// tools/inject-cache-bust.mjs 로 ?v=<커밋 SHA> 를 주입하므로, 로컬 하네스는 쿼리 없이 import한다.
+const q = "";
 await import(`../src/game/main.js${q}`);
 await tick(); await tick(); // 에셋/레이아웃 fetch 반영 대기
 

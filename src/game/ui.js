@@ -1,29 +1,29 @@
 // ui.js — 토스트/HUD/나침반
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js?v=202612311740";
-import { $ } from "./dom.js?v=202612311740";
-import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos, nearestHubs, terrainAtWorld } from "./data.js?v=202612311740";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js?v=202612311740";
-import { HUB_COLOR, closeMap, locationById, openMap, playerWorldPos } from "./map.js?v=202612311740";
-import { camYaw } from "./input.js?v=202612311740";
-import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js?v=202612311740";
-import { inventoryEntries } from "./economy.js?v=202612311740";
-import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js?v=202612311740";
-import { TERRAIN_NAME } from "./wilderness.js?v=202612311740";
-import { cityQuestHudLine } from "./quests.js?v=202612311740";
-import { affiliationLine, currentSect, rankName } from "./sects.js?v=202612311740";
-import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js?v=202612311740";
-import { weatherHudLine } from "./weather.js?v=202612311740";
-import { magyoLine } from "./magyo.js?v=202612311740";
-import { bountyPosterLine, bountyState, bountyTier } from "./crime.js?v=202612311740";
-import { horseHudLine } from "./horse.js?v=202612311740";
-import { storyHudLine, storyObjectiveHubId } from "./story.js?v=202612311740";
-import { toggleArmed } from "./armed.js?v=202612311740";
-import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js?v=202612311740";
-import { elevationText, formatLi, heightText, kmToLi, shortDistanceText, travelTimePhrase, worldHubKm } from "./distance.js?v=202612311740";
-import { activeBlessing } from "./courtyard-rules.js?v=202612311740";
-import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js?v=202612311740";
-import { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName } from "./ui-compass.js?v=202612311740";
+import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js";
+import { $ } from "./dom.js";
+import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos, nearestHubs, terrainAtWorld } from "./data.js";
+import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
+import { HUB_COLOR, closeMap, locationById, openMap, playerWorldPos } from "./map.js";
+import { camYaw } from "./input.js";
+import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js";
+import { inventoryEntries } from "./economy.js";
+import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js";
+import { TERRAIN_NAME } from "./wilderness.js";
+import { cityQuestHudLine } from "./quests.js";
+import { affiliationLine, currentSect, rankName } from "./sects.js";
+import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js";
+import { weatherHudLine } from "./weather.js";
+import { magyoLine } from "./magyo.js";
+import { bountyPosterLine, bountyState, bountyTier } from "./crime.js";
+import { horseHudLine } from "./horse.js";
+import { storyHudLine, storyObjectiveHubId } from "./story.js";
+import { toggleArmed } from "./armed.js";
+import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js";
+import { elevationText, formatLi, heightText, kmToLi, shortDistanceText, travelTimePhrase, worldHubKm } from "./distance.js";
+import { activeBlessing } from "./courtyard-rules.js";
+import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js";
+import { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName } from "./ui-compass.js";
 // 원형 나침반·버튼 라벨 순수 헬퍼는 ui-compass.js (노드 테스트 대상)에 두고 여기서 재수출한다.
 export { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName };
 

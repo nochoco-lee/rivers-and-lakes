@@ -25,7 +25,7 @@ const { NPC_PROFILE_VERSION, NPC_PROFILE_SPLIT_HUBS } = await import(new URL("..
 const layouts = readJson("../data/hub-layouts.json").layouts as any[];
 const maleGltf = readJson("../assets/models/npc_base_skinned.gltf");
 const femaleGltf = readJson("../assets/models/npc_female_skinned.gltf");
-const VERSION = "202612311740";
+const VERSION = "dev"; // 소스의 NPC_PROFILE_VERSION 기본값 — 배포(_site)에서만 커밋 SHA 로 치환된다
 
 type Row = { hub: string; id: string; def: any; prof: any; dna: any };
 const ALL: Row[] = [];
@@ -128,9 +128,9 @@ test("29거점 1,946명 DNA ↔ 모델 노드 호환: 모든 NPC 의 hairSlotFor
 // ---------- 3. npc-v2.js 배선 ----------
 test("npc-v2.js: 남·여 템플릿 1회 로드 · attachBase 성별 라우팅 · 늦은 프로필 성별 변경 시 모델 재조립 · 3축/Head 역보정 유지", () => {
   const v2 = read("../src/game/npc-v2.js");
-  assert.match(v2, /export const NPC_BASE_URL = new URL\("\.\.\/\.\.\/assets\/models\/npc_base_skinned\.gltf\?v=202612311740"/);
-  assert.match(v2, /export const NPC_FEMALE_URL = new URL\("\.\.\/\.\.\/assets\/models\/npc_female_skinned\.gltf\?v=202612311740"/);
-  assert.match(v2, /import \{ modelForGender, hairSlotFor \} from "\.\/npc-v2-router\.js\?v=\d+"/);
+  assert.match(v2, /export const NPC_BASE_URL = new URL\("\.\.\/\.\.\/assets\/models\/npc_base_skinned\.gltf"/);
+  assert.match(v2, /export const NPC_FEMALE_URL = new URL\("\.\.\/\.\.\/assets\/models\/npc_female_skinned\.gltf"/);
+  assert.match(v2, /import \{ modelForGender, hairSlotFor \} from "\.\/npc-v2-router\.js"/);
   // 한 번만 로드 — 남·여 둘 다 Promise.all, 여성 실패는 남성 폴백
   const loadBlock = v2.slice(v2.indexOf("function loadTemplate()"), v2.indexOf("function instantiateModel("));
   assert.ok(loadBlock.includes("loadSkinnedModel(NPC_BASE_URL)"), "남성 템플릿 로드");
@@ -158,9 +158,8 @@ test("npc-v2.js: 남·여 템플릿 1회 로드 · attachBase 성별 라우팅 �
   // 검수 요약에 성별·모델 노출
   assert.ok(v2.includes("gender: d.gender, model: v2.modelKind || \"male\", browArch: d.browArch || 0"), "__testNpcPool 요약에 성별·모델·browArch");
   assert.ok(v2.includes("males, females"), "__testNpcPool 상단 집계에 남·여 수");
-  // 캐시 버스터 단일 토큰
-  const vers = new Set((v2.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...vers], [VERSION], "npc-v2.js ?v= 단일 토큰");
+  // 소스에는 하드코딩 ?v= 토큰을 두지 않는다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 커밋 SHA 로 주입
+  assert.ok(!/\?v=\d/.test(v2), "npc-v2.js 하드코딩 ?v= 0");
   // NPC_V2_HUBS 29 유지
   assert.equal((v2.match(/export const NPC_V2_HUBS = new Set\(\[([^\]]*)\]\)/)![1].split(",").filter((x) => x.trim()).length), 29);
 });
@@ -290,18 +289,17 @@ test("hero-face paintFace: browArch 미지정 = 0 기존과 호출 단위로 동
 });
 
 // ---------- 6. data.js 무변경 · 캐시 버스터 ----------
-test("data.js 무변경(dfa858c 1,290,495 B · NPC_PROFILES_EMBEDDED 0) · 프로필 29파일 · 캐시 버스터 202612311740 단일", () => {
+test("data.js 무변경(dfa858c 1,290,495 B · NPC_PROFILES_EMBEDDED 0) · 프로필 29파일 · 캐시 버스터 하드코딩 0(배포 시 주입)", () => {
   assert.equal(bytesOf("../src/game/data.js"), 1290495, "data.js 1,290,495 B — 프로필 내장 부활 0");
   assert.ok(!read("../src/game/data.js").includes("NPC_PROFILES_EMBEDDED"), "NPC_PROFILES_EMBEDDED 없음");
   assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29, "프로필 분리 29거점");
   for (const h of NPC_PROFILE_SPLIT_HUBS) assert.equal(readJson(`../data/npc-profiles/${h}.json`).hubId, h, `${h}.json`);
-  assert.equal(NPC_PROFILE_VERSION, VERSION, "프로필 버전 토큰");
+  assert.equal(NPC_PROFILE_VERSION, VERSION, "프로필 버전 기본값(배포 시 커밋 SHA 로 치환)");
   const html = read("../index.html");
-  assert.deepEqual([...new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], [VERSION], "index.html ?v= 단일 토큰");
+  assert.ok(!/\?v=\d/.test(html), "index.html 하드코딩 ?v= 0");
   const main = read("../src/game/main.js");
-  assert.deepEqual([...new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], [VERSION], "main.js ?v= 단일 토큰");
+  assert.ok(!/\?v=\d/.test(main), "main.js 하드코딩 ?v= 0");
   for (const f of ["npc-v2.js", "npc-v2-router.js", "npc-dna.js", "hero-face.js", "npc-face-pool.js", "npc-profiles.js"]) {
-    const v = [...new Set((read(`../src/game/${f}`).match(/\?v=\d+/g) || []).map((x: string) => x.slice(3)))];
-    assert.ok(v.every((x) => x === VERSION), `${f} ?v= 토큰 ${VERSION} 통일`);
+    assert.ok(!/\?v=\d/.test(read(`../src/game/${f}`)), `${f} 하드코딩 ?v= 0`);
   }
 });

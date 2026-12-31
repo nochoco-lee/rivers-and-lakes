@@ -328,7 +328,7 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   assert.match(face, /face: canvasTexture\(1024, 1024, \(ctx, W, H\) => paintFace\(ctx, W, H, options\)\)/, "장문인 얼굴은 그대로 1024px");
 
   // npc-face-pool: hero-face paintFace 를 256 캔버스로 호출, 24 LRU, repaintCanvas 훅
-  assert.match(pool, /import \{ paintFace \} from "\.\/hero-face\.js\?v=\d+"/);
+  assert.match(pool, /import \{ paintFace \} from "\.\/hero-face\.js"/);
   assert.match(pool, /paintFace\(ctx, size, size, facePaintOptions\(dna\)\)/, "256×256 캔버스에 paintFace 호출");
   assert.match(pool, /export const NPC_FACE_SIZE = 256;/);
   assert.match(pool, /export const NPC_FACE_POOL_MAX = 24;/);
@@ -342,7 +342,7 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   // npc-v2: 게이트·모델·무광 boot·클립·얼굴 풀·eviction·검수 훅
   assert.match(v2, /export const NPC_V2_HUBS = new Set\(\[/, "옵트인 게이트: NPC_V2_HUBS 배열");
   for (const h of ["shaolin", "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang", "hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village"]) assert.ok(v2.includes(`"${h}"`), `NPC_V2_HUBS ∋ ${h}`);
-  assert.match(v2, /npc_base_skinned\.gltf\?v=\d+/, "새 원형 모델");
+  assert.match(v2, /npc_base_skinned\.gltf"/, "새 원형 모델");
   const bootBlock = v2.slice(v2.indexOf("function getBootMat()"), v2.indexOf("function getEyeTex()"));
   assert.match(bootBlock, /roughness: 0\.92/, "boot 무광 0.92");
   assert.ok(!/envMap/.test(bootBlock) && !/emissive/.test(bootBlock) && !/rim/.test(bootBlock), "boot 는 흰색 × 정점색 그대로 무광 (환경맵·윤곽 빛·발광 없음)");
@@ -368,23 +368,23 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   assert.match(v2, /phase === "slip"/, "무경 미끄러짐 자세");
 
   // characters.js: npcV2 옵트인 + 전용 모델 제외 + 폴백
-  assert.match(chars, /import \{ createNpcV2Avatar \} from "\.\/npc-v2\.js\?v=\d+"/);
+  assert.match(chars, /import \{ createNpcV2Avatar \} from "\.\/npc-v2\.js"/);
   assert.match(chars, /opts && opts\.npcV2 && !HERO_NPCS\[id\] && id !== "shaolin_abbot"/, "장문인·방장 스님 제외");
   assert.match(chars, /m = createNpcV2Avatar\(M\.chunkGroup, \{/, "v2 아바타 생성 호출");
   assert.match(chars, /createAbbotAvatar\(M\.chunkGroup, \{/, "방장 스님 hero_abbot 보존");
   assert.match(chars, /loadHeroNpc\(m, id, \{ renderer \}\)/, "무당·화산 장문인 전용 모델 보존");
 
   // hub-layout.js: 게이트(8개 거점) + 프로필·zone·hub 을 DNA 입력으로 전달
-  assert.match(layout, /import \{ NPC_V2_HUBS \} from "\.\/npc-v2\.js\?v=\d+"/);
+  assert.match(layout, /import \{ NPC_V2_HUBS \} from "\.\/npc-v2\.js"/);
   assert.match(layout, /const npcV2 = NPC_V2_HUBS\.has\(hubId\);/);
   assert.match(layout, /npcV2 \? \{ npcV2: true, profile: prof0, roleTitle: def\.name, job: def\.job, zone: def\.zone, hub: hubId \} : undefined/);
 
   // hub-chunk.js: 거점 언로드 시 LRU 풀·텍스처 dispose
-  assert.match(chunk, /import \{ disposeNpcV2Hub \} from "\.\/npc-v2\.js\?v=\d+"/);
+  assert.match(chunk, /import \{ disposeNpcV2Hub \} from "\.\/npc-v2\.js"/);
   assert.match(chunk, /if \(group === M\.chunkGroup\) disposeNpcV2Hub\(\);/, "disposeChunk → disposeNpcV2Hub");
 
   // main.js: 프레임마다 얼굴 풀 갱신 · eviction 복구 · 검수 훅
-  assert.match(main, /import \{ updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases \} from "\.\/npc-v2\.js\?v=\d+"/);
+  assert.match(main, /import \{ updateNpcV2Faces, recoverNpcV2Textures, npcV2TestSummary, evictNpcFaceCanvases \} from "\.\/npc-v2\.js"/);
   assert.match(main, /updateNpcV2Faces\(\);/, "frame → updateNpcV2Faces");
   assert.match(main, /const npcFaces = recoverNpcV2Textures\(\{ force \}\);/);
   assert.match(main, /return \{ reason, force, \.\.\.recovery, npcFaces \};/);
@@ -396,13 +396,11 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   // mastery-runtime: 매화장 실연 단계 → v2 자세 힌트
   assert.match(mastery, /npc\.mesh\.plumPhase = actor\.phase \|\| null;/);
 
-  // ?v= 단일 토큰: index.html = main.js = 모든 src/game/*.js = 202612311740
-  const vers = new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...vers], ["202612311740"], "main.js ?v= 단일 토큰");
-  assert.deepEqual([...(new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3))))], ["202612311740"], "index.html ?v=");
+  // 소스에는 하드코딩 ?v= 날짜 토큰이 없다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 커밋 SHA 로 주입
+  assert.ok(!/\?v=\d/.test(main), "main.js 하드코딩 ?v= 0");
+  assert.ok(!/\?v=\d/.test(html), "index.html 하드코딩 ?v= 0");
   assert.ok(!/\?v=/.test(dnaMod && read("../src/game/npc-dna.js").split("\n")[0]), "npc-dna.js 는 순수 모듈(import 없음)");
   for (const f of ["npc-face-pool.js", "npc-v2.js", "hero-face.js", "characters.js", "hub-layout.js", "hub-chunk.js", "mastery-runtime.js"]) {
-    const v = new Set((read(`../src/game/${f}`).match(/\?v=\d+/g) || []).map((x: string) => x.slice(3)));
-    assert.deepEqual([...v], ["202612311740"], `${f} ?v= 통일`);
+    assert.ok(!/\?v=\d/.test(read(`../src/game/${f}`)), `${f} 하드코딩 ?v= 0`);
   }
 });

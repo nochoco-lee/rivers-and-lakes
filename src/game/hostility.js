@@ -1,19 +1,19 @@
 // hostility.js — 문파/세력 적대 반응 (코어 hostility.ts 미러)
 // 소속이 다르면 본거지에서 경계·경고·공격으로 단계가 오른다.
 // 목격된 살인은 문파 전체 적대 + 장로 등장. 못 본 범죄는 흔적·조사로만 이어진다.
-import { S } from "./state.js?v=202612311740";
-import { locationById } from "./map.js?v=202612311740";
-import { makeNpc } from "./characters.js?v=202612311740";
-import { groundHeight } from "./physics.js?v=202612311740";
-import { moveNpcToward } from "./pathfinding.js?v=202612311740";
-import { toast } from "./ui.js?v=202612311740";
-import { addLedger } from "./systems.js?v=202612311740";
-import { WORLD_LOCATIONS, hubWorldPos } from "./data.js?v=202612311740";
-import { isVillain, zoneKindAt } from "./rules.js?v=202612311740";
-import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js?v=202612311740";
-import { currentSectAccess, intrusionStage } from "./sect-access.js?v=202612311740";
-import { effectiveFactionOf, frontline } from "./frontline.js?v=202612311740";
-import { recoverGraceActive } from "./down-recovery.js?v=202612311740";
+import { S } from "./state.js";
+import { locationById } from "./map.js";
+import { makeNpc } from "./characters.js";
+import { groundHeight } from "./physics.js";
+import { moveNpcToward } from "./pathfinding.js";
+import { toast } from "./ui.js";
+import { addLedger } from "./systems.js";
+import { WORLD_LOCATIONS, hubWorldPos } from "./data.js";
+import { isVillain, zoneKindAt } from "./rules.js";
+import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior, ensurePersonality, npcFaction, npcPower } from "./behavior.js";
+import { currentSectAccess, intrusionStage } from "./sect-access.js";
+import { effectiveFactionOf, frontline } from "./frontline.js";
+import { recoverGraceActive } from "./down-recovery.js";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };

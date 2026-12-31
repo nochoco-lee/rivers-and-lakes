@@ -7,7 +7,7 @@
 //  4) 코어(src/core/realm.ts) ↔ 브라우저 미러(src/game/realm.js) 전 구간 일치
 //  5) 플레이어 5축 자동 유도 — 새 캐릭터 범인, 무공·내공·경공 학습·숙련으로 단조 상승
 //  6) 경공 도약 프로필 — 범인 1.0 고정 · 현경까지 단조 증가 · 9색 등급 0..8 · 실제 중력 물리
-//  7) 소림 인물 카드 36단계 표기 · 배선 계약 · 단일 ?v=
+//  7) 소림 인물 카드 36단계 표기 · 배선 계약 · ?v= 하드코딩 0
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -401,14 +401,14 @@ test("소림 인물 카드: 36단계 경지 표기 · 금지어 0건 · 숫자/L
   }
 });
 
-test("36단계 경지 배선: ui.js·main.js·npc-profiles.js 가 realm.js 를 실제로 import 하고 single ?v= 다", () => {
+test("36단계 경지 배선: ui.js·main.js·npc-profiles.js 가 realm.js 를 실제로 import (소스 하드코딩 ?v= 0)", () => {
   const ui = read("../src/game/ui.js");
   const main = read("../src/game/main.js");
   const npc = read("../src/game/npc-profiles.js");
   const html = read("../index.html");
-  assert.match(ui, /import \{[^}]*\} from "\.\/realm\.js\?v=\d+"/, "ui.js 가 realm.js 를 import");
-  assert.match(npc, /import \{ realmFromScore \} from "\.\/realm\.js\?v=\d+"/);
-  assert.match(main, /import \{[^}]*\bcurrentRealmSummary\b[^}]*\} from "\.\/ui\.js\?v=\d+"/);
+  assert.match(ui, /import \{[^}]*\} from "\.\/realm\.js"/, "ui.js 가 realm.js 를 import");
+  assert.match(npc, /import \{ realmFromScore \} from "\.\/realm\.js"/);
+  assert.match(main, /import \{[^}]*\bcurrentRealmSummary\b[^}]*\} from "\.\/ui\.js"/);
   // 훅·함수 정의
   assert.match(ui, /export function currentRealmSummary\(\)/);
   assert.match(ui, /export function updateRealmPanel\(/);
@@ -417,7 +417,7 @@ test("36단계 경지 배선: ui.js·main.js·npc-profiles.js 가 realm.js 를 �
   assert.match(main, /params\.realmScore != null \|\| params\.testLightness != null/);
   assert.match(main, /M\.realmPreview = \{ axesOverride \}/);
   // ui.js 가 쓰는 심볼이 실제 import 에 있는지 (ReferenceError 방지)
-  const realmImport = ui.match(/import \{([\s\S]*?)\} from "\.\/realm\.js\?v=\d+"/);
+  const realmImport = ui.match(/import \{([\s\S]*?)\} from "\.\/realm\.js"/);
   assert.ok(realmImport, "ui.js realm import");
   for (const sym of ["AXIS_KEYS", "AXIS_LABELS", "computePlayerFiveAxes", "lightnessJumpProfile", "overallScoreFromAxes", "realmFromScore"]) {
     assert.ok(realmImport![1].includes(sym), `ui.js realm import 에 ${sym}`);
@@ -427,11 +427,9 @@ test("36단계 경지 배선: ui.js·main.js·npc-profiles.js 가 realm.js 를 �
     "realmNextText", "realmPct", "realmBarFill", "realmHintLine", "realmAxes", "realmJumpLine"]) {
     assert.ok(html.includes(`id="${id}"`), `index.html #${id}`);
   }
-  // 모든 ?v= 캐시 버스터가 한 값
-  const vers = new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.equal(vers.size, 1, `main.js ?v= 하나: ${[...vers].join(",")}`);
-  const idxVers = new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...idxVers], [...vers], "index.html 과 모듈 ?v= 가 같다");
+  // 소스에는 하드코딩 ?v= 토큰을 두지 않는다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 커밋 SHA 로 주입
+  assert.ok(!/\?v=\d/.test(main), "main.js 하드코딩 ?v= 0");
+  assert.ok(!/\?v=\d/.test(html), "index.html 하드코딩 ?v= 0");
   // 미리보기는 테스트 모드에서만 — 일반 플레이에서는 M.realmPreview 가 비어 있다
   const stateSrc = read("../src/game/state.js");
   assert.match(stateSrc, /realmPreview: null/);

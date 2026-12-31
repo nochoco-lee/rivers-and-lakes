@@ -8,7 +8,7 @@
 //     남만(짙은 청·적·토황 nm) · 북해빙궁(설백·빙청·남청 bk) · 개방(회갈 누더기 gb) · 접경 시장(곤륜 kl·관졸 gv·표국 be·사역 cv·협객 bh·개방 gb·암시장 sp)
 //  4) 3축 체격: height=sy 그대로 · buildX 1.08~1.18·buildZ 1.08~1.20(거한) · 0.88~0.94(호리호리) · 0.95~1.05(표준) ·
 //     buildX !== buildZ 다양성 · 대장장이·산적 평균 체격 > 점소이·서생 · Head 본 역보정(1/buildX, 1, 1/buildZ) + AnimationMixer scale 트랙 0
-//  5) 배선: NPC_V2_HUBS 29 · NPC_PROFILE_SPLIT_HUBS 29(소림 포함) · hub-layout 단일 캐시 경로 · 캐시 버스터 202612311740 단일 토큰
+//  5) 배선: NPC_V2_HUBS 29 · NPC_PROFILE_SPLIT_HUBS 29(소림 포함) · hub-layout 단일 캐시 경로 · 캐시 버스터 하드코딩 0(배포 시 주입)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync, existsSync } from "node:fs";
@@ -360,8 +360,8 @@ test("Head 본 역보정: 1/buildX·1/buildZ 스케일 + 공용 클립에 scale 
 });
 
 // ---------- 5. 배선 ----------
-test("배선: NPC_V2_HUBS 29 · NPC_PROFILE_SPLIT_HUBS 29(소림 포함) · hub-layout 단일 캐시 · 캐시 버스터 202612311740", () => {
-  assert.equal(NPC_PROFILE_VERSION, "202612311740");
+test("배선: NPC_V2_HUBS 29 · NPC_PROFILE_SPLIT_HUBS 29(소림 포함) · hub-layout 단일 캐시 · 캐시 버스터 하드코딩 0(배포 시 주입)", () => {
+  assert.equal(NPC_PROFILE_VERSION, "dev", "소스 기본값 — 배포(_site)에서만 커밋 SHA 로 치환");
   assert.deepEqual([...NPC_PROFILE_SPLIT_HUBS].sort(), ALL_HUB_IDS, "분리 목록 29거점 = hub-layouts 전 거점");
   assert.equal(NPC_PROFILE_SPLIT_HUBS[0], "shaolin", "소림이 디렉터리 목록 맨 앞");
   assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29);
@@ -387,15 +387,13 @@ test("배선: NPC_V2_HUBS 29 · NPC_PROFILE_SPLIT_HUBS 29(소림 포함) · hub-
   assert.ok(read("../src/game/wilderness.js").includes("if (dist <= 1100) preloadNpcProfiles(h.id);"));
   assert.ok(read("../src/game/river.js").includes("preloadNpcProfiles(destHub)"));
   assert.ok(read("../src/game/actions.js").includes("if (safe) preloadNpcProfiles(safe.id);"));
-  // 캐시 버스터 단일 토큰 202612311740 — index.html · main.js · 전 src/game/*.js
+  // 소스에는 하드코딩 ?v= 날짜 토큰이 없다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 커밋 SHA 로 주입
   for (const [nm, text] of [["index.html", read("../index.html")], ["main.js", main]] as Array<[string, string]>) {
-    const vers = [...new Set((text.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))];
-    assert.deepEqual(vers, ["202612311740"], `${nm} ?v= 단일 토큰`);
+    assert.ok(!/\?v=\d/.test(text), `${nm} 하드코딩 ?v= 0`);
   }
   for (const f of ["npc-profiles.js", "npc-v2.js", "hub-layout.js", "scene.js", "characters.js", "rig.js"]) {
     const text = read(`../src/game/${f}`);
-    const v = [...new Set((text.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))];
-    assert.deepEqual(v, ["202612311740"], `${f} ?v= 통일`);
+    assert.ok(!/\?v=\d/.test(text), `${f} 하드코딩 ?v= 0`);
   }
   assert.ok(!/\?v=/.test(read("../src/game/npc-dna.js")), "npc-dna.js 는 버전 토큰 없는 순수 모듈");
   assert.ok(!/\?v=/.test(read("../src/game/data.js")), "data.js 는 버전 토큰 없는 데이터 모듈");

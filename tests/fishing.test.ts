@@ -10,7 +10,7 @@
 //  5) 상태 머신: casting→waiting→bite→(챔질)→reeling→caught/snapped/escaped · 챔질 창 1.35~1.6s · 조기 챔질 패널티
 //  6) 힘겨루기 이중 게이트: 만년화리·천년자라 vs 경지 rank 1/13/16/20(일류) 실패(줄 끊김), rank 21(절정 초입)/25/36 성공
 //     · 무지성 홀드는 절정도 줄이 터진다(손맛) · 붕어는 범인도 홀드로 낚는다(입문)
-//  7) HUD 모델 문구 · 배선 계약(브라우저 모듈은 소스로 확인) · ?v= 단일 · index.html #fishPill
+//  7) HUD 모델 문구 · 배선 계약(브라우저 모듈은 소스로 확인) · ?v= 하드코딩 0 · index.html #fishPill
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -513,9 +513,9 @@ test("HUD 모델: 단계별 문구·챔질/감기 버튼·장력/진행 바 · �
 test("낚시 배선: sim/main/actions/hub-chunk/fishing 이 쓰는 함수를 실제로 import 하고 호출한다", () => {
   const read = (f: string) => readText(`src/game/${f}`);
   const sim = read("sim.js");
-  assert.match(sim, /import \{[^}]*\bupdateFishing\b[^}]*\} from "\.\/fishing\.js\?v=\d+"/, "sim.js 는 updateFishing 을 import");
+  assert.match(sim, /import \{[^}]*\bupdateFishing\b[^}]*\} from "\.\/fishing\.js"/, "sim.js 는 updateFishing 을 import");
   assert.match(sim, /\bupdateFishing\(dt/, "sim.step 이 updateFishing 호출");
-  assert.match(sim, /import \{[^}]*\bcanWaterWalk\b[^}]*\bwaterWalkDrainPerSec\b[^}]*\bwaterWalkBlockMessage\b[^}]*\} from "\.\/fishing-rules\.js\?v=\d+"/,
+  assert.match(sim, /import \{[^}]*\bcanWaterWalk\b[^}]*\bwaterWalkDrainPerSec\b[^}]*\bwaterWalkBlockMessage\b[^}]*\} from "\.\/fishing-rules\.js"/,
     "sim.js 는 답수무흔 순수 규칙을 import");
   assert.match(sim, /\bcanWaterWalk\(/, "sim.js 가 canWaterWalk 로 답수무흔 판정");
   assert.match(sim, /\bwaterWalkDrainPerSec\(/, "sim.js 가 기력 소모");
@@ -523,7 +523,7 @@ test("낚시 배선: sim/main/actions/hub-chunk/fishing 이 쓰는 함수를 실
   assert.match(sim, /\bsurfaceY\b/, "sim.js 가 수면 높이(surfaceY)를 쓴다");
   assert.match(sim, /\bwaterWalking\b/, "sim.js 답수무흔 상태");
   const fishing = read("fishing.js");
-  assert.match(fishing, /import \{[\s\S]*?\} from "\.\/fishing-rules\.js\?v=\d+"/, "fishing.js 가 fishing-rules 를 import");
+  assert.match(fishing, /import \{[\s\S]*?\} from "\.\/fishing-rules\.js"/, "fishing.js 가 fishing-rules 를 import");
   for (const fn of ["HZ_FISHING", "FISHING_SPOTS", "FISH_SPECIES", "createFishingState", "startFishing", "stepFishing",
     "fishingHook", "fishingReelTap", "fishingCancel", "fishingHudModel", "fishingCondition", "castBobber", "castSpotFor",
     "anglerRankFromAxes", "canWaterWalk", "WATER_WALK", "fishDisplayName", "fishingOutcomeLine", "pickSpecies"]) {
@@ -542,12 +542,12 @@ test("낚시 배선: sim/main/actions/hub-chunk/fishing 이 쓰는 함수를 실
   for (const needle of ["addPlatform", "addRamp", "addCircleCollider", "RingGeometry", "lineMat", "bobber", "ripple", "vortex"])
     assert.ok(fishing.includes(needle), `fishing.js 에 ${needle}`);
   const hub = read("hub-chunk.js");
-  assert.match(hub, /import \{[^}]*\bbuildFishingScene\b[^}]*\} from "\.\/fishing\.js\?v=\d+"/, "hub-chunk 이 buildFishingScene import");
+  assert.match(hub, /import \{[^}]*\bbuildFishingScene\b[^}]*\} from "\.\/fishing\.js"/, "hub-chunk 이 buildFishingScene import");
   assert.match(hub, /buildFishingScene\(/, "loadLocation 이 buildFishingScene 호출");
   const main = read("main.js");
-  assert.match(main, /import \{[^}]*\bupdateFishingHud\b[^}]*\bdebugFishing\b[^}]*\} from "\.\/fishing\.js\?v=\d+"/,
+  assert.match(main, /import \{[^}]*\bupdateFishingHud\b[^}]*\bdebugFishing\b[^}]*\} from "\.\/fishing\.js"/,
     "main.js 는 updateFishingHud·debugFishing import");
-  assert.match(main, /import \{[^}]*\bupdateFishingVisuals\b[^}]*\} from "\.\/fishing\.js\?v=\d+"/, "main.js updateFishingVisuals import");
+  assert.match(main, /import \{[^}]*\bupdateFishingVisuals\b[^}]*\} from "\.\/fishing\.js"/, "main.js updateFishingVisuals import");
   assert.match(main, /updateFishingVisuals\(dt, performance\.now\(\)\)/);
   assert.match(main, /updateFishingHud\(\)/);
   assert.match(main, /fishSpot/, "?fishSpot=1 검수 훅");
@@ -555,7 +555,7 @@ test("낚시 배선: sim/main/actions/hub-chunk/fishing 이 쓰는 함수를 실
   assert.match(main, /fishDemo/, "?fishDemo= 검수 훅");
   assert.match(main, /__testFishing/, "window.__testFishing 검수 훅");
   const actions = read("actions.js");
-  assert.match(actions, /import \{[^}]*\btryFishingInteract\b[^}]*\btryFishingAttack\b[^}]*\bfishingNpcMenuOptions\b[^}]*\} from "\.\/fishing\.js\?v=\d+"/,
+  assert.match(actions, /import \{[^}]*\btryFishingInteract\b[^}]*\btryFishingAttack\b[^}]*\bfishingNpcMenuOptions\b[^}]*\} from "\.\/fishing\.js"/,
     "actions.js 가 낚시 진입점 import");
   assert.match(actions, /if \(tryFishingInteract\(\)\) return;/, "tryInteract 가 tryFishingInteract 호출");
   assert.match(actions, /if \(tryFishingAttack\(\)\) return false;/, "tryAttack 이 낚시 중 공격을 감기로 돌린다");
@@ -571,16 +571,10 @@ test("낚시 배선: sim/main/actions/hub-chunk/fishing 이 쓰는 함수를 실
     assert.ok(html.includes(`id="${id}"`), `index.html #${id}`);
   assert.match(html, /body\.fish-active #compass \{ display:none; \}/, "낚시 중 나침반 대신 필");
   assert.match(html, /#fishPill \{ position:fixed; top:calc\(8px \+ env\(safe-area-inset-top\)\); left:50%;/, "#fishPill 위치·스타일");
-  // 모든 ?v= 캐시 버스터가 같은 값 (한 파일만 구버전이면 모듈이 두 벌로 로드된다)
+  // 소스에는 하드코딩 ?v= 토큰을 두지 않는다 — 배포(_site)에서만 tools/inject-cache-bust.mjs 가 커밋 SHA 로 주입
   const mainSrc = read("main.js");
-  const vers = new Set((mainSrc.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.equal(vers.size, 1, `main.js ?v= 값이 하나여야 한다: ${[...vers].join(",")}`);
-  const idxVers = new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...idxVers], [...vers], "index.html 과 main.js ?v= 가 같다");
-  // 보호 파일: characters.js·hero-player.js·rig.js 로직 무변경 확인용 표식 (import 수만 점검)
-  for (const f of ["fishing.js", "fishing-rules.js", "sim.js", "actions.js", "main.js", "hub-chunk.js"]) {
-    const src = read(f);
-    const fileVers = new Set((src.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-    for (const v of fileVers) assert.ok(vers.has(v), `${f} 의 ?v=${v} 가 main.js 와 같다`);
+  for (const [nm, src] of [["main.js", mainSrc], ["index.html", html],
+    ...["fishing.js", "fishing-rules.js", "sim.js", "actions.js", "hub-chunk.js"].map((f) => [f, read(f)] as [string, string])]) {
+    assert.ok(!/\?v=/.test(src), `${nm} 하드코딩 ?v= 0`);
   }
 });

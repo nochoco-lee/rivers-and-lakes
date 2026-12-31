@@ -233,4 +233,9 @@ Three.js 프로토타입에서 Godot으로 전환할 때 데이터·자산·로�
   고친다.
 
 ## 캐시 무효화
-- Pages 배포 후 브라우저 캐시로 옛 모듈이 남는 문제가 있었다(2026-12-27). 배포할 때마다 index.html의 스크립트와 src/game/*.js의 import 경로에 붙은 `?v=YYYYMMDDHHMM` 버전을 일괄 갱신한다.
+- Pages 배포 후 브라우저 캐시로 옛 모듈이 남는 문제가 있었다(2026-12-27). 예전에는 배포마다 `?v=YYYYMMDDHHMM` 토큰을 79개 파일(700곳+)에서 손으로 치환했는데, 병렬 브랜치가 같은 파일을 고칠 때마다 이 토큰이 충돌했다.
+- **소스·테스트에 `?v=` 토큰을 하드코딩하지 마세요 — GitHub Pages 배포 시 자동으로 커밋 SHA가 주입됩니다.**
+  - `index.html` 의 `<script src>` · `<link href>`, `src/game/*.js` 의 상대 import, `.gltf` 자산 URL, `NPC_PROFILE_VERSION` 은 소스에 쿼리 없이 둔다(`NPC_PROFILE_VERSION` 기본값은 `"dev"`).
+  - 배포 워크플로우(`.github/workflows/pages.yml`)가 추적 파일을 `_site` 로 스테이징하고 `node tools/inject-cache-bust.mjs _site "${GITHUB_SHA::12}"` 로 배포 산출물에만 `?v=<커밋 SHA 앞 12자리>` 를 주입한다.
+  - 로컬 개발(`python3 -m http.server` 등)은 소스 그대로 동작한다. `tools/harness-city.mjs` 도 쿼리 없이 import한다.
+  - 주입기: `node tools/inject-cache-bust.mjs <siteDir> <version>` (멱등, 외부 URL은 건드리지 않음), `--check` 는 빠진 참조가 있으면 exit 1. 계약 테스트는 `tests/cache-bust-inject.test.ts`.
