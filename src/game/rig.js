@@ -326,17 +326,26 @@ export function createRig(model, clipsBundle, opts = {}) {
   // 포즈 오프셋은 mixer.update 뒤에 본 쿼터니언을 직접 고치므로, 그 전 값을 스냅샷해 두었다가
   // 다음 mixer.update 전에 되돌려 이 불변식(본 값 == mixer 가 마지막에 쓴 값)을 지킨다.
   // → 보정이 끝난 클립(idle)으로 돌아갈 때 보정이 남지 않는다.
-  let _offSnap = null, _offSnapOn = false;
+  let _offSnap = null, _offSnapPos = null, _offSnapOn = false;
   function snapshotBones() {
     const list = model.skeleton.bones;
-    if (!_offSnap) _offSnap = list.map(() => new THREE.Quaternion());
-    for (let i = 0; i < list.length; i++) _offSnap[i].copy(list[i].quaternion);
+    if (!_offSnap) {
+      _offSnap = list.map(() => new THREE.Quaternion());
+      _offSnapPos = list.map(() => new THREE.Vector3());
+    }
+    for (let i = 0; i < list.length; i++) {
+      _offSnap[i].copy(list[i].quaternion);
+      _offSnapPos[i].copy(list[i].position); // 콜백이 Hips 위치(좌우 이동 등)를 고쳐도 누적되지 않게
+    }
     _offSnapOn = true;
   }
   function restoreBones() {
     if (!_offSnapOn) return;
     const list = model.skeleton.bones;
-    for (let i = 0; i < list.length; i++) list[i].quaternion.copy(_offSnap[i]);
+    for (let i = 0; i < list.length; i++) {
+      list[i].quaternion.copy(_offSnap[i]);
+      list[i].position.copy(_offSnapPos[i]);
+    }
     _offSnapOn = false;
   }
   function applyPoseOffsets(name) {

@@ -8,12 +8,10 @@ import { clamp } from "./geom.js";
 import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js";
 import { makeMaterials } from "./hero-materials.js";
 import { WEAPONS, buildWeapon } from "./hero-weapons.js";
+import { walkGaitForSpeed, applyWalkGait } from "./walk-gait.js";
 
 export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf", import.meta.url).href;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-
-// 걷기 클립 한 주기(1.0s = 두 걸음)가 맞는 지면 속도(m/s). 실제 이동 속도에 비례해 재생 속도를 맞춘다.
-const WALK_STRIDE_SPEED = 1.35;
 
 // ---------- 흔들리는 장식: 보조 본 [이름, 부모(24본 이름 또는 보조 본), 바인드 위치] ----------
 const SWAY_BONES = [
@@ -142,8 +140,12 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   B.Hips.add(hip); B.Spine2.add(back);
   addSway(model, B);
 
-  // AnimationMixer 구동 리그 (poseOffsets 는 주인공엔 필요 없다 — 방장 전용 보정은 ABBOT_POSE_OFFSETS)
-  const rig = createRig(model, clipsBundle, {});
+  // AnimationMixer 구동 리그. walk 에는 속도 적응 보폭 보정을 얹는다 (walk-gait.js):
+  // 이동 속도 5.5m/s 에 클립 보폭(한 걸음 0.78m)만으로는 발이 미끄러지고 뒤에서 움찔하게 보인다.
+  let walkStrideScale = 1;
+  const rig = createRig(model, clipsBundle, {
+    poseOffsets: { walk: (bones, ctx) => applyWalkGait(bones, ctx.time ?? 0, walkStrideScale) },
+  });
 
   const slot = (name) => model.meshes.filter((m) => m.userData.slot === name);
   const blink = slot("blink"), satgat = slot("satgat");
@@ -256,9 +258,11 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
         if (!actionClip) {
           const moving = speed > 0.25 && !o.mounted && !o.meditating && !o.airborne;
           if (moving) {
-            const rate = clamp(speed / WALK_STRIDE_SPEED, 0.55, 2.4); // 속도에 비례한 보폭 주기(발 미끄러짐 최소화)
-            if (rig.current !== "walk") rig.playClip("walk", { fade: 0.18, loop: true, timeScale: rate });
-            if (rig.actions.walk) rig.actions.walk.timeScale = rate;
+            // 주기와 보폭 진폭을 함께 키워 발 미끄러짐을 줄인다 (walk-gait.js)
+            const gait = walkGaitForSpeed(speed);
+            walkStrideScale = gait.strideScale;
+            if (rig.current !== "walk") rig.playClip("walk", { fade: 0.18, loop: true, timeScale: gait.rate });
+            if (rig.actions.walk) rig.actions.walk.timeScale = gait.rate;
           } else if (rig.current !== "idle") {
             rig.playClip("idle", { fade: 0.22, loop: true });
           }

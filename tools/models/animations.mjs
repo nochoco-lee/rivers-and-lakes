@@ -86,9 +86,12 @@ export function walkPose(t) {
   const a2 = half * TAU, cos2 = Math.cos(a2);
   return poseOf({
     // 다리: 왼발은 ph=0 에 앞(contact), 오른발은 반 주기 뒤
-    Hips: qEuler(0.02, -0.09 * cos, 0.035 * sin),
-    LeftUpLeg: qX(-WALK_LEG * cos),
-    RightUpLeg: qX(-WALK_LEG * cos2),
+    // 뒤에서 봐도 읽히도록 골반 비틀림(yaw)·기울기(roll)와 다리 좌우 벌어짐을 함께 준다.
+    // (앞뒤 스윙만 있으면 뒤에서는 실루엣이 거의 안 바뀌어 움찔움찔하게 보인다)
+    // 지지 다리는 바깥으로, 스윙 다리는 몸 중심 쪽으로 지나가며 발 간격이 걸음마다 변한다.
+    Hips: qEuler(0.02, -0.13 * cos, 0.065 * sin),
+    LeftUpLeg: qEuler(-WALK_LEG * cos, 0, 0.02 + 0.038 * sin),
+    RightUpLeg: qEuler(-WALK_LEG * cos2, 0, -0.02 + 0.038 * sin),
     LeftLeg: qX(keyLerp(KNEE_KEYS, ph)),
     RightLeg: qX(keyLerp(KNEE_KEYS, half)),
     LeftFoot: qX(keyLerp(FOOT_KEYS, ph)),
@@ -96,17 +99,18 @@ export function walkPose(t) {
     LeftToeBase: qX(keyLerp(TOE_KEYS, ph)),
     RightToeBase: qX(keyLerp(TOE_KEYS, half)),
     // 몸통: 골반 비틀림(yaw)에 맞서 어깨가 역회전, 살짝 앞으로 기울임
-    Spine: qEuler(0.035 + 0.008 * Math.cos(2 * a), 0.030 * cos, -0.015 * sin),
-    Spine1: qEuler(0.020, 0.040 * cos, -0.012 * sin),
-    Spine2: qEuler(0.015, 0.045 * cos, -0.010 * sin),
+    Spine: qEuler(0.035 + 0.008 * Math.cos(2 * a), 0.030 * cos, -0.025 * sin),
+    Spine1: qEuler(0.020, 0.040 * cos, -0.020 * sin),
+    Spine2: qEuler(0.015, 0.045 * cos, -0.016 * sin),
     Neck: qEuler(-0.025, -0.035 * cos, 0.008 * sin),
     Head: qEuler(-0.030 + 0.012 * Math.cos(2 * a), -0.045 * cos, 0.008 * sin),
     LeftShoulder: qY(0.040 * cos),
     RightShoulder: qY(0.040 * cos),
     // 팔: 다리와 반대 위상 스윙 + 살짝 외전(소매가 몸통을 뚫지 않게)
+    // 뒤로 간 팔은 바깥으로 조금 더 벌려 뒤에서 팔 실루엣이 변하게 한다.
     // 왼팔(석장 든 쪽)은 스윙을 살짝 줄이고 팔꿈치를 조금 더 굽혀 석장 끝이 바닥을 긁지 않게 한다
-    LeftArm: qEuler(0.14 * cos - 0.03, 0, 0.10),
-    RightArm: qEuler(-0.20 * cos - 0.03, 0, -0.085),
+    LeftArm: qEuler(0.14 * cos - 0.03, 0, 0.10 + 0.035 * Math.max(0, cos)),
+    RightArm: qEuler(-0.20 * cos - 0.03, 0, -(0.085 + 0.035 * Math.max(0, -cos))),
     LeftForeArm: qX(-0.36 - 0.14 * Math.max(0, -cos)),
     RightForeArm: qX(-0.22 - 0.18 * Math.max(0, cos)),
   });
@@ -309,7 +313,8 @@ function lowestSole(skel, kind, worldPos, worldQuat, side) {
 }
 function walkHipsAt(t, skels) {
   const pose = walkPose(t);
-  const x = 0.008 * Math.sin(t * TAU);
+  // 골반 좌우 이동: 체중이 실린 발 쪽으로 옮겨 간다 (뒤에서 가장 잘 읽히는 요소, ±2.6cm)
+  const x = 0.026 * Math.sin(t * TAU);
   let sum = 0;
   for (const { skel, kind } of skels) {
     const { worldPos, worldQuat } = fk(skel, pose, [x, 0, 0]);

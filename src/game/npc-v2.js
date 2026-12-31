@@ -24,6 +24,7 @@ import { isCanvasBlank } from "./textures.js";
 import { camera } from "./scene.js";
 import { S } from "./state.js";
 import { modelForGender, hairSlotFor } from "./npc-v2-router.js";
+import { walkGaitForSpeed, applyWalkGait } from "./walk-gait.js";
 
 /** 새 NPC v2 모델을 쓰는 거점 (전 29거점 100% — 구 character_skinned 일반 NPC 없음. HERO_NPCS·shaolin_abbot·story_* 는 그대로) */
 export const NPC_V2_HUBS = new Set([
@@ -357,7 +358,10 @@ export function createNpcV2Avatar(parent, opts = {}) {
       const hop = phase === "hop" || phase === "slip";
       const moving = !down && (a.speed > 0.22 || hop);
       if (moving) {
-        const rate = phase === "hop" ? 1.7 : Math.max(0.55, Math.min(2.1, a.speed / 1.25));
+        // 주인공과 같은 속도 적응 보폭 (walk-gait.js) — 도망·추격처럼 빠를 때 발 미끄러짐 방지
+        const gait = walkGaitForSpeed(a.speed);
+        person._walkStrideScale = phase === "hop" ? 1 : gait.strideScale;
+        const rate = phase === "hop" ? 1.7 : gait.rate;
         if (rig.current !== "walk") rig.playClip("walk", { fade: 0.22, loop: true, timeScale: rate });
         if (rig.actions.walk) rig.actions.walk.timeScale = rate;
       } else if (rig.current !== "idle") rig.playClip("idle", { fade: 0.3, loop: true });
@@ -389,7 +393,9 @@ export function createNpcV2Avatar(parent, opts = {}) {
     }
     const pick = modelForGender(tpl, dna.gender);
     const model = instantiateModel(pick.model);
-    rig = createRig(model, tpl.clips, {});
+    rig = createRig(model, tpl.clips, {
+      poseOffsets: { walk: (bones, ctx) => applyWalkGait(bones, ctx.time ?? 0, person._walkStrideScale ?? 1) },
+    });
     const mats = materialsForDna(dna);
     v2.defaultSkinMat = mats.skin;
     v2.modelKind = pick.kind; // "male" | "female"
