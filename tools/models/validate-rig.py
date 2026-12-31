@@ -298,6 +298,9 @@ def main():
     hs = check_model("hero_huashan_master_skinned.gltf")
     if hs and c and hs["bones"] != c["bones"]:
         fail("hero_huashan_master bone list differs from character")
+    em = check_model("hero_emei_master_skinned.gltf")
+    if em and c and em["bones"] != c["bones"]:
+        fail("hero_emei_master bone list differs from character")
     nb = check_model("npc_base_skinned.gltf") if os.path.exists(os.path.join(MODELS, "npc_base_skinned.gltf")) else None
     if nb and c and nb["bones"] != c["bones"]:
         fail("npc_base bone list differs from character")
@@ -307,7 +310,7 @@ def main():
     an = check_anims("shared_anims.gltf")
     print("\n== SUMMARY")
     print(json.dumps({"hero_abbot_skinned": a, "character_skinned": c, "hero_player_skinned": h,
-                      "hero_wudang_master_skinned": w, "hero_huashan_master_skinned": hs, "npc_base_skinned": nb,
+                      "hero_wudang_master_skinned": w, "hero_huashan_master_skinned": hs, "hero_emei_master_skinned": em, "npc_base_skinned": nb,
                       "npc_female_skinned": nf, "shared_anims": an,
                       "bones": len(BONES), "deform": DEFORM, "failures": len(fails)}, ensure_ascii=False, indent=1))
     if fails:

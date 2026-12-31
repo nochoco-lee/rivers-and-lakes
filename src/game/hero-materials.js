@@ -139,6 +139,8 @@ export function makeMaterials(renderer, look = {}) {
     roughness: 0.6, envAmount: 0.2, rimAmount: 0.4 });
   if (look.emblem === "plum") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintPlum), alphaTest: 0.5,
     roughness: 0.66, envAmount: 0.18, rimAmount: 0.3 });
+  if (look.emblem === "lotus") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintLotus), alphaTest: 0.5,
+    roughness: 0.55, metalness: 0.25, envAmount: 0.45, rimAmount: 0.3 });
   // 인물에 따라 더 쓰는 재질: 새치, 매화
   if (look.colors?.hairGrey) materials.hairGrey = std(look.colors.hairGrey, { map: strands, normalMap: strandN, roughness: 0.42, envAmount: 0.45, rimAmount: 1.1 });
   if (look.colors?.blossom) materials.blossom = std(look.colors.blossom, { roughness: 0.55, envAmount: 0.3 });
@@ -207,4 +209,26 @@ function paintPlum(ctx, W) {
   for (const [x, y] of [[206, 20], [26, 76], [240, 96], [90, 24], [56, 108], [132, 56], [198, 44], [98, 160]]) {
     ctx.beginPath(); ctx.arc(x * k, y * k, 6 * k, 0, 7); ctx.fill();
   }
+}
+
+// 금빛 연꽃과 광배 (자락 문장). 바탕은 투명
+function paintLotus(ctx, W) {
+  const c = W / 2, k = W / 256, gold = "#e3bd66", pale = "#f6e3a8";
+  ctx.clearRect(0, 0, W, W);
+  ctx.strokeStyle = gold; ctx.lineCap = "round";
+  for (const [r, w] of [[104, 6], [90, 2.5]]) { ctx.lineWidth = w * k; ctx.beginPath(); ctx.arc(c, c - 10 * k, r * k, 0, 7); ctx.stroke(); }
+  const petal = (a, len, wid, fill) => {
+    ctx.save(); ctx.translate(c, c + 42 * k); ctx.rotate(a); ctx.scale(k, k);
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-wid, -len * 0.3, -wid * 0.75, -len * 0.75, 0, -len);
+    ctx.bezierCurveTo(wid * 0.75, -len * 0.75, wid, -len * 0.3, 0, 0);
+    ctx.fill(); ctx.strokeStyle = "#8a6420"; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+  };
+  for (const a of [-1.45, 1.45]) petal(a, 84, 24, gold);
+  for (const a of [-0.95, 0.95]) petal(a, 100, 27, gold);
+  for (const a of [-0.48, 0.48]) petal(a, 114, 28, pale);
+  petal(0, 130, 31, pale);
+  for (const a of [-1.2, -0.62, 0, 0.62, 1.2]) petal(a, 56, 20, gold);
+  ctx.strokeStyle = gold; ctx.lineWidth = 7 * k;
+  ctx.beginPath(); ctx.moveTo(c - 82 * k, c + 54 * k); ctx.quadraticCurveTo(c, c + 84 * k, c + 82 * k, c + 54 * k); ctx.stroke();
 }
