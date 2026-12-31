@@ -11,18 +11,21 @@
 //   · 애니메이션: 공용 shared_anims.gltf(idle·walk·baeboshin)를 AnimationMixer 로 구동(rig.js createRig).
 //     매화장 사범 청운의 도약·수련승 무경의 미끄러짐은 mastery-runtime 이 붙인 person.plumPhase 로 자세를 얹는다.
 //   · 텍스처 복구: 얼굴 슬롯 캔버스·눈 텍스처가 모바일 백그라운드 복귀로 비면 새 <canvas> 로 다시 그린다.
-import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311100";
-import { canvasTexture } from "./hero-mesh.js?v=202612311100";
-import { paintEye } from "./hero-face.js?v=202612311100";
-import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311100";
-import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311100";
-import { isCanvasBlank } from "./textures.js?v=202612311100";
-import { camera } from "./scene.js?v=202612311100";
-import { S } from "./state.js?v=202612311100";
+import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311200";
+import { canvasTexture } from "./hero-mesh.js?v=202612311200";
+import { paintEye } from "./hero-face.js?v=202612311200";
+import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311200";
+import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311200";
+import { isCanvasBlank } from "./textures.js?v=202612311200";
+import { camera } from "./scene.js?v=202612311200";
+import { S } from "./state.js?v=202612311200";
 
-/** 새 NPC v2 모델을 쓰는 거점 (옵트인 게이트 — 다른 28개 거점은 기존 character.gltf 그대로) */
-export const NPC_V2_HUBS = new Set(["shaolin", "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"]);
-export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311100", import.meta.url).href;
+/** 새 NPC v2 모델을 쓰는 거점 (옵트인 게이트 — Batch 2 후 20개 거점, 나머지 9개 거점은 기존 character.gltf 그대로) */
+export const NPC_V2_HUBS = new Set([
+  "shaolin", "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang",
+  "hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village",
+]);
+export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311200", import.meta.url).href;
 
 // ---------- 템플릿 (한 번만 fetch·파싱) ----------
 let _tpl = null, _tplPromise = null;

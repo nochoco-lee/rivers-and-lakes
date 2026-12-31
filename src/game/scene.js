@@ -3,12 +3,12 @@
 // 2026-12-27 그래픽 연출: ACES 톤매핑·sRGB·지수 안개·하늘 그라데이션 돔·
 // 반구광/반사광·등롱 점광원 풀·파티클(꽃잎/불티/안개)·품질 자동 조절.
 // 참고: 雾隐山门(톤매핑/안개/그림자), Vespers(점광원/환경광), Afterlight(조명 연출).
-import { M } from "./state.js?v=202612311100";
-import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612311100";
-import { applyWind, windMat } from "./wind.js?v=202612311100";
-import { configurePost, isPostEnabled } from "./post.js?v=202612311100";
-import { Part } from "./geom.js?v=202612311100";
-import { groundHeight, waterAt } from "./physics.js?v=202612311100";
+import { M } from "./state.js?v=202612311200";
+import { TEXTURE_TILE_METERS, setNormalMapping, texturedMat } from "./textures.js?v=202612311200";
+import { applyWind, windMat } from "./wind.js?v=202612311200";
+import { configurePost, isPostEnabled } from "./post.js?v=202612311200";
+import { Part } from "./geom.js?v=202612311200";
+import { groundHeight, waterAt } from "./physics.js?v=202612311200";
 
 // ---------- 절차 CanvasTexture 공통 헬퍼 (2026-12-31 텍스처 복구) ----------
 // 모바일 백그라운드 전환 때 2D <canvas> 픽셀이 비어도, 비어 있는 캔버스를 다시 GPU에
@@ -959,29 +959,33 @@ export function label(text, color = "#fff", opts = null) {
   if (sub && sub === line1) sub = "";
   const twoLine = !!sub;
   const cacheKey = twoLine ? `${line1}|${color}|sub:${sub}` : `${line1}|${color}`;
-  const scaleY = twoLine ? 0.5 : 0.42;
+  // 2줄 배지만 컴팩트: 가로 1.70→1.55, 세로 0.42→0.485 (캔버스 512×160 = 비율 3.2 그대로, 글자도 12% 작게).
+  // 배지 폭 tw 를 내용에 맞춰 타이트하게(+34, 상한 456) 잘라, 1.5m 안에 붙어 선 두 NPC 의 2줄 이름표가 덜 겹친다.
+  // 1줄 간판·표지판은 기존 1.70×0.42·512×128 그대로(무변경).
+  const scaleX = twoLine ? 1.55 : 1.7;
+  const scaleY = twoLine ? 0.485 : 0.42;
   if (_labelCache.has(cacheKey)) {
     const sp = new THREE.Sprite(_labelCache.get(cacheKey));
-    sp.scale.set(1.7, scaleY, 1); sp.userData.sharedAsset = true; return sp;
+    sp.scale.set(scaleX, scaleY, 1); sp.userData.sharedAsset = true; return sp;
   }
   const tex = twoLine
     ? canvasTextureWithRepaint(512, 160, (g) => {
       g.textAlign = "center";
-      g.font = "bold 54px 'Malgun Gothic', sans-serif";
+      g.font = "bold 52px 'Malgun Gothic', sans-serif";
       const w1 = g.measureText(line1).width;
-      g.font = "600 32px 'Malgun Gothic', sans-serif";
+      g.font = "600 30px 'Malgun Gothic', sans-serif";
       const w2 = g.measureText(sub).width;
-      const tw = Math.min(488, Math.max(w1, w2) + 52);
+      const tw = Math.min(456, Math.max(w1, w2) + 34);
       g.fillStyle = "rgba(24,16,10,.64)";
       g.beginPath();
-      if (g.roundRect) g.roundRect((512 - tw) / 2, 6, tw, 148, 18);
-      else g.rect((512 - tw) / 2, 6, tw, 148);
+      if (g.roundRect) g.roundRect((512 - tw) / 2, 8, tw, 144, 18);
+      else g.rect((512 - tw) / 2, 8, tw, 144);
       g.fill();
       g.strokeStyle = "rgba(217,177,61,.7)"; g.lineWidth = 3; g.stroke();
-      g.fillStyle = color; g.font = "bold 54px 'Malgun Gothic', sans-serif";
-      g.fillText(line1, 256, 66, 460);
-      g.fillStyle = "rgba(240,224,185,.92)"; g.font = "600 32px 'Malgun Gothic', sans-serif";
-      g.fillText(sub, 256, 118, 448);
+      g.fillStyle = color; g.font = "bold 52px 'Malgun Gothic', sans-serif";
+      g.fillText(line1, 256, 64, 448);
+      g.fillStyle = "rgba(240,224,185,.92)"; g.font = "600 30px 'Malgun Gothic', sans-serif";
+      g.fillText(sub, 256, 114, 432);
     })
     : canvasTextureWithRepaint(512, 128, (g) => {
       g.font = "bold 62px 'Malgun Gothic', sans-serif"; g.textAlign = "center";
@@ -999,7 +1003,7 @@ export function label(text, color = "#fff", opts = null) {
   material.userData.sharedMat = true;
   _labelCache.set(cacheKey, material);
   const sp = new THREE.Sprite(material);
-  sp.scale.set(1.7, scaleY, 1); sp.userData.sharedAsset = true; return sp;
+  sp.scale.set(scaleX, scaleY, 1); sp.userData.sharedAsset = true; return sp;
 }
 // 간판 널: 나무판에 글씨를 새긴 듯한 텍스처 (세로 간판 지원)
 const _signCache = new Map();

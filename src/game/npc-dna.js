@@ -159,6 +159,96 @@ export const EMEI_LAY_PALETTES = [
   { key: "em3", name: "아미 옥회 무명", robe: 0x7c9484, robeDark: 0x50685a, inner: 0xe6e8dc, sash: 0x948a68, trousers: 0x50594e },
   { key: "em4", name: "아미 소청 무명", robe: 0x8ea2a6, robeDark: 0x5c7076, inner: 0xe8ece8, sash: 0xa09474, trousers: 0x586466 },
 ];
+// ---------- 도시·강호 마을 12곳 (2026-12-31 Batch 2) ----------
+//   항주·소주·낙양·개봉·성도·장안·양주·금릉·중경·제남·무창·객잔 마을.
+//   문파 도포가 아니라 도시 직업·신분의 복색: 도시 서민(c0~), 관군·포쾌 제복(gv0~), 상인 비단(mr0~),
+//   기생(gsl0~), 뱃사공(bt0~), 사파·수배범(sp0~), 사천 당가(dg0~). 문파 방문객(무당·화산·아미·곤륜·청성·공동·점창)은
+//   그 문파의 팔레트를 그대로 입고, 사찰 승려(한산사·백마사·철탑·무후사·대안탑·유리탑·소림 무승…)는 민머리+승복이다.
+export const CITY_HUB_IDS = ["hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village"];
+const CITY_HUB_SET = new Set(CITY_HUB_IDS);
+export const CITY_PALETTES = {
+  // 도시 서민 — 소박한 무명·베·작업복
+  commoner: [
+    { key: "c0", name: "해묵은 무명 베", robe: 0xa89878, robeDark: 0x746848, inner: 0xe2dac4, sash: 0x5a4a36, trousers: 0x4e4a42 },
+    { key: "c1", name: "쪽빛 작업복", robe: 0x3b5878, robeDark: 0x243a52, inner: 0xd8d6c6, sash: 0x8a6a3a, trousers: 0x363a44 },
+    { key: "c2", name: "회갈 베옷", robe: 0x7a6a54, robeDark: 0x504434, inner: 0xd8cfb8, sash: 0x3a2e22, trousers: 0x464038 },
+    { key: "c3", name: "먹회 포", robe: 0x47443c, robeDark: 0x2b2a26, inner: 0xcfc8b6, sash: 0x6a4e32, trousers: 0x38362f },
+    { key: "c4", name: "황토 베", robe: 0x96784a, robeDark: 0x64502e, inner: 0xe0d6be, sash: 0x5a3a26, trousers: 0x4a433a },
+    { key: "c5", name: "옥색 포", robe: 0x4c7668, robeDark: 0x2e4c42, inner: 0xd8d6c2, sash: 0x7a5a34, trousers: 0x3a423c },
+    { key: "c6", name: "살구빛 포", robe: 0xb08676, robeDark: 0x7c5a4e, inner: 0xeee2d0, sash: 0x6a4a3a, trousers: 0x584842 },
+    { key: "c7", name: "초록 무명", robe: 0x66806a, robeDark: 0x445846, inner: 0xe6e0ce, sash: 0x84584a, trousers: 0x484c44 },
+    { key: "c8", name: "보랏빛 포", robe: 0x68567a, robeDark: 0x42364e, inner: 0xe2dad0, sash: 0x9a7a44, trousers: 0x3e3648 },
+    { key: "c9", name: "자주빛 포", robe: 0x7a404e, robeDark: 0x4e2832, inner: 0xe0d4c2, sash: 0x8a6a3a, trousers: 0x40343a },
+    { key: "c10", name: "노란 베", robe: 0xbca466, robeDark: 0x826e3c, inner: 0xf0e8d2, sash: 0x7a4a30, trousers: 0x584e3e },
+  ],
+  // 관군·포쾌 제복 — 감청·먹청·쪽청 + 붉은 띠
+  official: [
+    { key: "gv0", name: "감청 관군 제복", robe: 0x2e4460, robeDark: 0x1a2a3e, inner: 0xd2d4cc, sash: 0xa8382e, trousers: 0x262c34 },
+    { key: "gv1", name: "먹청 포쾌 제복", robe: 0x26303c, robeDark: 0x141a22, inner: 0xcac8bc, sash: 0xa8382e, trousers: 0x20242a },
+    { key: "gv2", name: "쪽청 관군 제복", robe: 0x38526e, robeDark: 0x20304a, inner: 0xd8d6ca, sash: 0xb88a3a, trousers: 0x2a323c },
+  ],
+  // 상인 비단 — 진홍·옥록·자주·청금·황금·연보라
+  merchant: [
+    { key: "mr0", name: "진홍 비단", robe: 0x8a3440, robeDark: 0x5a1e28, inner: 0xf0e4d0, sash: 0xc8a04a, trousers: 0x3e3038 },
+    { key: "mr1", name: "옥록 비단", robe: 0x3e6e5a, robeDark: 0x224438, inner: 0xeee8d4, sash: 0xd0a850, trousers: 0x2e3a34 },
+    { key: "mr2", name: "자주 비단", robe: 0x5e3e6a, robeDark: 0x3a2444, inner: 0xeee2d4, sash: 0xd2ae58, trousers: 0x3a3040 },
+    { key: "mr3", name: "청금 비단", robe: 0x2e4a6a, robeDark: 0x1a2e44, inner: 0xe8e2d0, sash: 0xd4b056, trousers: 0x2a303a },
+    { key: "mr4", name: "황금 비단", robe: 0xa88a44, robeDark: 0x6e5828, inner: 0xf2ead0, sash: 0x8a2e2a, trousers: 0x4c4030 },
+    { key: "mr5", name: "연보라 비단", robe: 0x7e6a8e, robeDark: 0x4e4058, inner: 0xf0e8dc, sash: 0xc0a058, trousers: 0x443a4c },
+  ],
+  // 기생 — 연분홍·자줏빛·쪽빛·노란 비단
+  gisaeng: [
+    { key: "gsl0", name: "연분홍 기생복", robe: 0xc88a94, robeDark: 0x8a5660, inner: 0xf6ece4, sash: 0x9a3a52, trousers: 0x6a4a52 },
+    { key: "gsl1", name: "자줏빛 기생복", robe: 0x7e4a7e, robeDark: 0x4c2a4c, inner: 0xf4e8e0, sash: 0xd0a850, trousers: 0x4a3450 },
+    { key: "gsl2", name: "쪽빛 기생복", robe: 0x3e5e8a, robeDark: 0x223a5a, inner: 0xf2eee4, sash: 0xd46a84, trousers: 0x2e3a52 },
+    { key: "gsl3", name: "노란 기생복", robe: 0xc8a85a, robeDark: 0x866c34, inner: 0xfaf0dc, sash: 0x9a3a44, trousers: 0x5e4c3a },
+  ],
+  // 뱃사공·어부 — 강물 쪽빛·짚색 베
+  boat: [
+    { key: "bt0", name: "뱃일 쪽빛", robe: 0x34506a, robeDark: 0x1e3246, inner: 0xd0cbb8, sash: 0x7a5c38, trousers: 0x2a323c },
+    { key: "bt1", name: "짚색 베", robe: 0xa2926c, robeDark: 0x6c6044, inner: 0xded6c0, sash: 0x5a4630, trousers: 0x4c4638 },
+  ],
+  // 사파·수배범 — 먹자색·암록·자갈
+  sapa: [
+    { key: "sp0", name: "먹자색 왈패복", robe: 0x3a2c34, robeDark: 0x201820, inner: 0xb8b0a0, sash: 0x7a2e2e, trousers: 0x26222a },
+    { key: "sp1", name: "암록 왈패복", robe: 0x2c3a30, robeDark: 0x18221c, inner: 0xb0aa9a, sash: 0x6a5a34, trousers: 0x222822 },
+    { key: "sp2", name: "자갈색 왈패복", robe: 0x4a4038, robeDark: 0x2a2420, inner: 0xc0b8a4, sash: 0x8a3a2e, trousers: 0x2e2a26 },
+  ],
+  // 사천 당가 — 자흑·먹보라
+  dangga: [
+    { key: "dg0", name: "자흑 당가 무복", robe: 0x3a2a48, robeDark: 0x1e1428, inner: 0xc8c0c8, sash: 0x8a4a7a, trousers: 0x241c2c },
+    { key: "dg1", name: "먹보라 당가 무복", robe: 0x4a3658, robeDark: 0x281c32, inner: 0xccc4cc, sash: 0xa85a8a, trousers: 0x2c2234 },
+  ],
+};
+// 문파 방문객(도시에 내려온 각 문파 문인) — 문파 팔레트 재사용
+const CITY_VISITOR_SECT = [
+  [/무당파/, "wudang"], [/화산파/, "huashan"], [/아미파/, "emei"], [/곤륜파/, "kunlun"],
+  [/청성파/, "qingcheng"], [/공동파/, "kongtong"], [/점창파/, "diancang"],
+];
+const CITY_OFFICIAL_RE = /관졸|포두|총포두|포쾌|무관$|경비|관군/;
+const CITY_MERCHANT_TITLE_RE = /서점|서원|부학|상인|상회|상단|비단|포목|전당포|잡화|미곡|어항|점심포|화훼|약재상|약방|객잔|주막|주루|다루|마방|창고|염상|서역|직조|자수|행수|회주|장인/;
+
+/** 도시·마을 12곳 의복·머리 계열. 대상이 아니면 null. input.hub 를 반드시 넘긴다(hub-layout 이 넘김). */
+export function cityLookFor(input = {}) {
+  const p = input.profile || input;
+  const hub = String(input.hub || p.hub || "");
+  if (!CITY_HUB_SET.has(hub)) return null;
+  const title = String(input.roleTitle || p.title || input.title || "");
+  const job = String(input.job || p.job || "");
+  if (/당가/.test(title)) return { hub, group: "dangga", visitorSect: null };
+  for (const [re, sect] of CITY_VISITOR_SECT) if (re.test(title)) return { hub, group: "visitor", visitorSect: sect };
+  if (/개방/.test(title) && /제자|순찰|거지|분타|소식/.test(title)) return { hub, group: "commoner", visitorSect: null }; // 개방은 문파 도포 대신 서민 복색
+  if ((job === "officer" || job === "patrol" || job === "guard") && CITY_OFFICIAL_RE.test(title)) return { hub, group: "official", visitorSect: null };
+  if (job === "gisaeng" || /기녀|기루/.test(title)) return { hub, group: "gisaeng", visitorSect: null };
+  if (job === "gambling_host" || job === "informant" || job === "sapa" || job === "wanted" || (!job && /왈패|도박꾼|도적|수배범|복수자/.test(title))) return { hub, group: "sapa", visitorSect: null };
+  if (job === "boatman" || /뱃사공|뱃사람|어부/.test(title)) return { hub, group: "boat", visitorSect: null };
+  // job 이 merchant 로 놓였어도 구경꾼·아낙·학동·주민·짐꾼 같은 직함은 서민 복색
+  if (/아낙|구경|여행객|주민|짐꾼|선생|학동|서생|행상|좌판/.test(title)) return { hub, group: "commoner", visitorSect: null };
+  if (job === "innkeeper" || job === "restaurant_host" || job === "tea_host") return { hub, group: "merchant", visitorSect: null }; // 객잔·주루·다루 주인
+  if ((job === "merchant" || !job) && CITY_MERCHANT_TITLE_RE.test(title)) return { hub, group: "merchant", visitorSect: null };
+  return { hub, group: "commoner", visitorSect: null };
+}
+
 const SECT_NON_MEMBER_RE = /손님|나그네|여행객|노인$|주인$|객$/;
 const EMEI_NUN_RE = /사태|여승|스님|노수|노승|법사|사범|장로|장문인|계율원|수제자|사형|승방|문지기|암자/;
 
@@ -203,6 +293,7 @@ export function isMonkProfile(input = {}) {
   if (SHAOLIN_MONK_IDS.has(id)) return true;
   if (SECT_HUB_SET.has(hubOfNpcId(id))) return false; // 7개 정파 거점은 sectClassFor 가 판정(아미 비구니는 monk 로 따로 처리)
   const title = `${input.title || ""} ${input.roleTitle || ""}`.trim();
+  if (CITY_HUB_SET.has(String(input.hub || ""))) return /승려|무승|순례승|행각승|비구|노승|도승/.test(title); // 도시·마을: 사찰 승려·소림 방문승만
   if (title && MONK_TITLE_RE.test(title)) return true;
   const name = String(input.name || "");
   if (/^(shaolin_|sobor_)/.test(id)) return false; // 소림 확정 목록에 없는 id 는 속인
@@ -233,15 +324,19 @@ const MOUTH_CURVE = { 쾌활함: 0.0024, 익살스러움: 0.0022, 낙천적: 0.0
 
 const hex2 = (n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, "0");
 
-/** 나이·성별·직함으로 머리색. 청년 흑갈 → 중년 소금후추 → 노인 은백/백발 */
+/**
+ * 나이별 머리색 — 45세 미만은 반드시 흑갈~암갈(백발 0), 45~59세는 소금후추·짙은 회흑,
+ * 60세 이상만 은회·은백/백발. (Batch 2: 청성 연매 27세 백발 점검에서 경계값을 45/60 으로 바로잡음)
+ */
 export function hairColorFor(age, seed = 0) {
   const r = dnaRandom(seed ^ 0x9e3779b9)();
-  if (age < 28) return [0x1a1410, 0x231a13, 0x2c2118][Math.floor(r * 3) % 3];
-  if (age < 44) return [0x1c1612, 0x241b15, 0x32261c][Math.floor(r * 3) % 3];
-  if (age < 58) return [0x4a443c, 0x5a534a, 0x6a6258][Math.floor(r * 3) % 3]; // 소금후추
-  if (age < 70) return [0x8a857c, 0x9a958c, 0xa8a49c][Math.floor(r * 3) % 3]; // 짙은 회색
-  return [0xd2cec6, 0xe0dcd4, 0xc6c2ba][Math.floor(r * 3) % 3];             // 은백/백발
+  if (age < 45) return [0x1a1410, 0x1c1612, 0x231a13, 0x241b15, 0x2c2118, 0x32261c][Math.floor(r * 6) % 6]; // 흑갈~암갈
+  if (age < 60) return [0x3b3630, 0x4a443c, 0x5a534a, 0x6a6258][Math.floor(r * 4) % 4];                    // 소금후추·짙은 회흑
+  if (age < 70) return [0x8a857c, 0x9a958c, 0xa8a49c][Math.floor(r * 3) % 3];                           // 은회
+  return [0xd2cec6, 0xe0dcd4, 0xc6c2ba][Math.floor(r * 3) % 3];                                          // 은백/백발
 }
+/** 머리색 밝기(0..765) — 백발 판정용 */
+export function hairLuminance(hex) { return ((hex >> 16) & 255) + ((hex >> 8) & 255) + (hex & 255); }
 
 /**
  * NPC 외형 DNA. input = 프로필(data/npc-profiles.json 항목) 또는 { id, name, roleTitle, role, job, age, grit, martial, personality, origin }
@@ -254,6 +349,7 @@ export function npcDna(input = {}) {
   const title = String(p.title || p.roleTitle || input.title || input.roleTitle || "");
   const role = String(input.role || p.role || "");
   const job = String(input.job || p.job || "");
+  const hub = String(input.hub || p.hub || hubOfNpcId(id));
   const age = clamp(Number(p.age ?? input.age ?? 36), 8, 96);
   const stats = p.stats || {};
   const grit = clamp(Number(p.grit ?? stats.grit ?? input.grit ?? 45), 0, 100);
@@ -264,7 +360,8 @@ export function npcDna(input = {}) {
   const rnd = dnaRandom(seed);
   const R = () => rnd();
   const sect = sectClassFor(input);
-  const monk = sect && sect.member ? !!sect.nun : isMonkProfile({ id, name, title, role, job });
+  const city = cityLookFor({ profile: p, id, name, title, role, job, hub });
+  const monk = sect && sect.member ? !!sect.nun : isMonkProfile({ id, name, title, role, job, hub });
   const gender = sect && sect.member
     ? (sect.gender || (sect.nun ? "f" : "m"))
     : (isFemaleProfile({ id, name, title, role, job, profile: p }) ? "f" : "m");
@@ -281,6 +378,20 @@ export function npcDna(input = {}) {
     else if (/장로|장문인|법사|사범|강사|도사|도동|도정|수제자|사형|집사/.test(title)) hair = "topknot";
     else if (sect.hub === "huashan" || sect.hub === "diancang") hair = sectRnd < 0.5 ? "topknot" : "loose";
     else hair = sectRnd < 0.6 ? "topknot" : "loose";
+  }
+  else if (city) {
+    if (city.visitorSect) {
+      // 도시에 내려온 문파 문인 — 그 문파의 머리 규칙
+      if (gender === "f") hair = sectRnd < 0.62 ? "bun" : "loose";
+      else if (city.visitorSect === "wudang" || /장로|도사|도인|호법|검객/.test(title)) hair = "topknot";
+      else hair = sectRnd < 0.5 ? "topknot" : "loose";
+    } else if (gender === "f") hair = city.group === "gisaeng" ? "bun" : (age < 17 ? "loose" : "bun");
+    else if (city.group === "official") hair = "topknot";
+    else if (age >= 60) hair = R() < 0.5 ? "loose" : "topknot";
+    else {
+      const looseBias = /검객|무인|수련생|제자|서생|선비|학동|여행|구경|거지|소식|비무|행상|짐꾼|뱃사|어부|사공|왈패|도적|수배|복수/.test(title) ? 0.55 : 0.16;
+      hair = R() < looseBias ? "loose" : "topknot";
+    }
   }
   else if (gender === "f") hair = age < 17 ? "loose" : "bun";
   else if (age < 16) hair = R() < 0.5 ? "loose" : "topknot";
@@ -308,11 +419,13 @@ export function npcDna(input = {}) {
   const skin = NPC_SKIN_TONES[Math.floor(R() * NPC_SKIN_TONES.length) % NPC_SKIN_TONES.length];
   // 눈썹색: 나이 들면 회백 → 백발. 장문인 기본값("44,24,16" / "30,16,10") 계열에서 출발
   let browRgb, browStrokeRgb;
-  if (age < 50) {
+  if (age < 45) {
     const pal = [["44,24,16", "30,16,10"], ["52,30,18", "36,20,10"], ["38,22,14", "26,14,8"], ["48,32,22", "32,20,12"]];
     [browRgb, browStrokeRgb] = pal[Math.floor(R() * pal.length) % pal.length];
-  } else if (age < 66) {
-    [browRgb, browStrokeRgb] = [["112,106,96", "84,78,70"], ["128,120,108", "96,90,80"]][Math.floor(R() * 2) % 2];
+  } else if (age < 60) {
+    [browRgb, browStrokeRgb] = [["96,90,80", "72,66,58"], ["112,106,96", "84,78,70"]][Math.floor(R() * 2) % 2];
+  } else if (age < 70) {
+    [browRgb, browStrokeRgb] = [["150,144,132", "118,112,102"], ["168,162,150", "130,124,112"]][Math.floor(R() * 2) % 2];
   } else {
     [browRgb, browStrokeRgb] = [["214,208,196", "170,164,150"], ["196,190,178", "150,144,132"], ["228,222,210", "186,180,166"]][Math.floor(R() * 3) % 3];
   }
@@ -351,6 +464,14 @@ export function npcDna(input = {}) {
       pal = EMEI_LAY_PALETTES[Math.floor(R() * EMEI_LAY_PALETTES.length) % EMEI_LAY_PALETTES.length];
     } else {
       const list = SECT_PALETTES[sect.hub];
+      pal = list[Math.floor(R() * list.length) % list.length];
+    }
+  } else if (city) {
+    if (city.visitorSect) {
+      if (city.visitorSect === "emei") pal = EMEI_LAY_PALETTES[Math.floor(R() * EMEI_LAY_PALETTES.length) % EMEI_LAY_PALETTES.length];
+      else { const list = SECT_PALETTES[city.visitorSect]; pal = list[Math.floor(R() * list.length) % list.length]; }
+    } else {
+      const list = CITY_PALETTES[city.group] || CITY_PALETTES.commoner;
       pal = list[Math.floor(R() * list.length) % list.length];
     }
   } else if (gender === "f") {

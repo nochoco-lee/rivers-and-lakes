@@ -3,8 +3,8 @@
 // 건드리지 않고, scene 익스포트에 이 모듈의 파티클만 얹는다.
 // 플레이어 주변 상자 안에서만 내리고 상자가 플레이어를 따라가므로
 // 거점·야외 어디서든 같은 비용이다. 실내에서는 main이 sheltered로 끈다.
-import { scene } from "./scene.js?v=202612311100";
-import { waterAt } from "./physics.js?v=202612311100";
+import { scene } from "./scene.js?v=202612311200";
+import { waterAt } from "./physics.js?v=202612311200";
 
 const RAIN_COUNT = 520;   // 비 줄기 (LineSegments)
 const FLAKE_COUNT = 700;  // 눈/황사 (Points 공용)

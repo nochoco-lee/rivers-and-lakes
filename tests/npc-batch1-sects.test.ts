@@ -276,7 +276,13 @@ test("문파 고증 DNA: 전용 모델 보존(무당·화산 장문인 hero, 방
   const v2 = read("../src/game/npc-v2.js");
   const roster = read("../src/game/hero-roster.js");
   const chars = read("../src/game/characters.js");
-  assert.match(v2, /export const NPC_V2_HUBS = new Set\(\["shaolin", "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"\]\)/);
+  // Batch 2 이후: 소림 + 정파 7거점 + 대도시·마을 12곳 = 20거점 (모두 포함되고 다른 거점은 빠져 있다)
+  const v2m = v2.match(/export const NPC_V2_HUBS = new Set\(\[([^\]]*)\]\)/);
+  assert.ok(v2m, "NPC_V2_HUBS 선언");
+  const v2h = v2m![1].split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean);
+  for (const h of ["shaolin", ...HUB_IDS]) assert.ok(v2h.includes(h), `NPC_V2_HUBS ∋ ${h}`);
+  for (const h of ["hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village"]) assert.ok(v2h.includes(h), `NPC_V2_HUBS ∋ ${h}`);
+  assert.ok(!v2h.includes("gaebang") && !v2h.includes("magyo_hq"), "사파 거점은 v2 아님");
   assert.match(roster, /wudang_sect_master: \{/, "무당파 장문인 전용 모델 등록");
   assert.match(roster, /huashan_sect_master: \{/, "화산파 장문인 전용 모델 등록");
   assert.match(chars, /opts && opts\.npcV2 && !HERO_NPCS\[id\] && id !== "shaolin_abbot"/, "HERO_NPCS 는 v2 교체 제외");
@@ -324,9 +330,10 @@ test("분리 JSON: 거점별 파일로 나뉘고 data.js 는 비대해지지 않
 });
 
 test("프로필 로더: 거점 파일 1개만 fetch·캐시 · 실패 시 null(안전 폴백) · 소림은 분리 대상 아님", async () => {
-  assert.deepEqual(NPC_PROFILE_SPLIT_HUBS, HUB_IDS);
+  assert.deepEqual(NPC_PROFILE_SPLIT_HUBS.slice(0, 7), HUB_IDS, "정파 7거점이 분리 JSON 목록의 앞 7개");
+  assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 19, "정파 7 + 대도시·마을 12 = 19개 거점");
   assert.ok(!NPC_PROFILE_SPLIT_HUBS.includes("shaolin"));
-  assert.match(NPC_PROFILE_VERSION, /^202612311100$/);
+  assert.match(NPC_PROFILE_VERSION, /^202612311200$/);
   resetNpcProfileCache();
   const wudang = profilesOf("wudang");
   let calls = 0;
@@ -419,16 +426,19 @@ test("2줄 이름표: scene.js label 은 opts.sub/줄바꿈일 때만 2줄 컴�
   assert.ok(scene.includes('if (sub && sub === line1) sub = "";'), "중복 이름/직함 방지");
   assert.ok(scene.includes("const twoLine = !!sub;"));
   assert.ok(scene.includes("const cacheKey = twoLine ? `${line1}|${color}|sub:${sub}` : `${line1}|${color}`;"), "캐시 키에 sub 포함");
-  assert.ok(scene.includes("const scaleY = twoLine ? 0.5 : 0.42;"), "2줄은 세로만 0.42→0.50 컴팩트");
+  // Batch 2 폴리시: 2줄 배지는 컴팩트(1.55×0.485, 이름 52px·직함 30px, 여백 +34) — 1줄은 1.70×0.42 그대로
+  assert.ok(scene.includes("const scaleX = twoLine ? 1.55 : 1.7;"), "2줄 가로 1.70→1.55 컴팩트");
+  assert.ok(scene.includes("const scaleY = twoLine ? 0.485 : 0.42;"), "2줄 세로 0.42→0.485 컴팩트");
   assert.ok(scene.includes("canvasTextureWithRepaint(512, 160,"), "2줄 배지 캔버스");
-  assert.ok(scene.includes('g.font = "bold 54px \'Malgun Gothic\', sans-serif";'), "윗줄 이름 굵게");
-  assert.ok(scene.includes('g.font = "600 32px \'Malgun Gothic\', sans-serif";'), "아랫줄 직함 작게");
+  assert.ok(scene.includes('g.font = "bold 52px \'Malgun Gothic\', sans-serif";'), "윗줄 이름 굵게(52px 컴팩트)");
+  assert.ok(scene.includes('g.font = "600 30px \'Malgun Gothic\', sans-serif";'), "아랫줄 직함 작게(30px 컴팩트)");
   assert.ok(scene.includes('g.fillStyle = "rgba(240,224,185,.92)"'), "직함은 은은한 연금색");
-  assert.ok(scene.includes("g.fillText(sub, 256, 118, 448);"), "직함 maxWidth 넘침 방지");
+  assert.ok(scene.includes("g.fillText(sub, 256, 114, 432);"), "직함 maxWidth 넘침 방지");
+  assert.ok(scene.includes("const tw = Math.min(456, Math.max(w1, w2) + 34);"), "배지 폭을 내용에 맞춰 타이트하게");
   // 기존 1줄 경로(간판·표지판) 100% 보존
   assert.ok(scene.includes("canvasTextureWithRepaint(512, 128,"), "1줄 캔버스 그대로");
   assert.ok(scene.includes('g.font = "bold 62px \'Malgun Gothic\', sans-serif"; g.textAlign = "center";'), "1줄 글꼴 그대로");
-  assert.ok(scene.includes("sp.scale.set(1.7, scaleY, 1); sp.userData.sharedAsset = true; return sp;"));
+  assert.ok(scene.includes("sp.scale.set(scaleX, scaleY, 1); sp.userData.sharedAsset = true; return sp;"));
   // hub-layout: 프로필 이름표는 이름 + 직함 2줄, 높이는 살짝 올려 정수리·관모와 겹치지 않게
   const layout = read("../src/game/hub-layout.js");
   assert.ok(layout.includes("const sub = nameplateSub(prof);"));

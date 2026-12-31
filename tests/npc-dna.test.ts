@@ -336,7 +336,8 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   assert.match(pool, /export function faceLodAction\(dist, equipped\)/);
 
   // npc-v2: 게이트·모델·무광 boot·클립·얼굴 풀·eviction·검수 훅
-  assert.match(v2, /export const NPC_V2_HUBS = new Set\(\["shaolin", "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"\]\)/, "옵트인 게이트: 소림 + 정파 7개 거점 8곳");
+  assert.match(v2, /export const NPC_V2_HUBS = new Set\(\[/, "옵트인 게이트: NPC_V2_HUBS 배열");
+  for (const h of ["shaolin", "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang", "hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village"]) assert.ok(v2.includes(`"${h}"`), `NPC_V2_HUBS ∋ ${h}`);
   assert.match(v2, /npc_base_skinned\.gltf\?v=\d+/, "새 원형 모델");
   const bootBlock = v2.slice(v2.indexOf("function getBootMat()"), v2.indexOf("function getEyeTex()"));
   assert.match(bootBlock, /roughness: 0\.92/, "boot 무광 0.92");
@@ -390,13 +391,13 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   // mastery-runtime: 매화장 실연 단계 → v2 자세 힌트
   assert.match(mastery, /npc\.mesh\.plumPhase = actor\.phase \|\| null;/);
 
-  // ?v= 단일 토큰: index.html = main.js = 모든 src/game/*.js = 202612311100
+  // ?v= 단일 토큰: index.html = main.js = 모든 src/game/*.js = 202612311200
   const vers = new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)));
-  assert.deepEqual([...vers], ["202612311100"], "main.js ?v= 단일 토큰");
-  assert.deepEqual([...(new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3))))], ["202612311100"], "index.html ?v=");
+  assert.deepEqual([...vers], ["202612311200"], "main.js ?v= 단일 토큰");
+  assert.deepEqual([...(new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3))))], ["202612311200"], "index.html ?v=");
   assert.ok(!/\?v=/.test(dnaMod && read("../src/game/npc-dna.js").split("\n")[0]), "npc-dna.js 는 순수 모듈(import 없음)");
   for (const f of ["npc-face-pool.js", "npc-v2.js", "hero-face.js", "characters.js", "hub-layout.js", "hub-chunk.js", "mastery-runtime.js"]) {
     const v = new Set((read(`../src/game/${f}`).match(/\?v=\d+/g) || []).map((x: string) => x.slice(3)));
-    assert.deepEqual([...v], ["202612311100"], `${f} ?v= 통일`);
+    assert.deepEqual([...v], ["202612311200"], `${f} ?v= 통일`);
   }
 });

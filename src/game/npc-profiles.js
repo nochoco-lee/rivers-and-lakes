@@ -6,7 +6,7 @@
 // 숫자 능력치는 머리 위에 띄우지 않는다(사용자 "보여 주지 말고 겪게 하라").
 // 인물 살펴보기에서는 통일된 36단계 무협 경지(9대 경지 × 4소경지)로만 표현한다 — realm.js.
 //   예: 혜공 무공 96 → 현경 초입 · 청운 경공 86 → 초절정 중기 · 진소이 무공 11 → 범인 후기
-import { realmFromScore } from "./realm.js?v=202612311100";
+import { realmFromScore } from "./realm.js?v=202612311200";
 
 /** 0..100 능력치 → 36단계 경지 등급 { key, name, title, note, realm }. */
 export function qualitativeTier(score) {
@@ -175,15 +175,18 @@ export function profileInfoText(profile, byId) {
   return profileInfoLines(profile, byId).join("\n");
 }
 
-// ---------- 거점별 프로필 JSON 로더 (2026-12-31 Batch 1) ----------
+// ---------- 거점별 프로필 JSON 로더 (2026-12-31 Batch 1·2) ----------
 // 소림 115명은 기존 data/npc-profiles.json + data.js 내장 미러(NPC_PROFILES_EMBEDDED)를 그대로 쓰고,
-// 정파 7개 거점(513명)은 data/npc-profiles/{hubId}.json 을 거점 진입 전에 그 파일만 fetch 해 캐시한다.
+// 정파 7개 거점(513명) + 대도시·마을 12곳(938명)은 data/npc-profiles/{hubId}.json 을 거점 진입 전에 그 파일만 fetch 해 캐시한다.
 //   · 무협 번들 비대화 방지: data.js 에 인라인하지 않는다(거점당 ~45KB).
 //   · 로딩 타이밍: wilderness/issues 등 진입 경로가 거점 반경 안에 들면 preloadNpcProfiles(hubId)를 먼저 불러
 //     캐시에 넣는다. 혹시 늦게 도착해도 hub-layout 이 이름표·프로필을 나중에 덧입힌다(안전 폴백: pc 없이 직함 이름).
 //   · fetch 실패 시: 소림은 기존 내장 미러, 다른 거점은 프로필 없이 안전 폴백(재시도는 30초 뒤).
-export const NPC_PROFILE_SPLIT_HUBS = ["wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang"];
-export const NPC_PROFILE_VERSION = "202612311100";
+export const NPC_PROFILE_SPLIT_HUBS = [
+  "wudang", "huashan", "emei", "kunlun", "qingcheng", "kongtong", "diancang",
+  "hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village",
+];
+export const NPC_PROFILE_VERSION = "202612311200";
 const hubProfiles = new Map();   // hubId -> profiles[]
 const hubRequests = new Map();   // hubId -> Promise<profiles[]|null>
 const hubFailedAt = new Map();   // hubId -> 마지막 실패 시각(ms)
