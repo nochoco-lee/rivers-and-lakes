@@ -336,7 +336,7 @@ test("프로필 로더: 거점 파일 1개만 fetch·캐시 · 실패 시 null(�
   assert.deepEqual(NPC_PROFILE_SPLIT_HUBS.slice(1, 8), HUB_IDS, "정파 7거점이 그다음 7개");
   assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29, "소림 1 + 정파 7 + 대도시·마을 12 + 접경 9 = 29개 거점");
   assert.ok(NPC_PROFILE_SPLIT_HUBS.includes("shaolin"));
-  assert.match(NPC_PROFILE_VERSION, /^202612311300$/);
+  assert.match(NPC_PROFILE_VERSION, /^202612311430$/);
   resetNpcProfileCache();
   const wudang = profilesOf("wudang");
   let calls = 0;

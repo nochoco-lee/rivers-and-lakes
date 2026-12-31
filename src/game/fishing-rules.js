@@ -22,7 +22,7 @@
 //     reelTapT, anglerRank, anglerTitle, condition, caught, snapCount, escapeCount,
 //     lastOutcome:{species,reason,tension,progress,sec}, lastCatch:{species,seq,weight,at}, debugHold }
 
-import { continuousRank, realmFromScore } from "./realm.js?v=202612311300";
+import { continuousRank, realmFromScore } from "./realm.js?v=202612311430";
 
 export const FISHING_HUBS = ["hangzhou"];
 

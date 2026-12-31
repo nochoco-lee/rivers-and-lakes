@@ -1,9 +1,13 @@
-// npc-v2.js — 일반 NPC 원형 모델 v2(npc_base_skinned.gltf) 실게임 런타임 (전 29거점 · 소림 115명 파일럿에서 확장)
+// npc-v2.js — 일반 NPC 원형 모델 v3(npc_base_skinned.gltf 남성 · npc_female_skinned.gltf 여성) 실게임 런타임 (전 29거점)
 //
 //   · 대상: NPC_V2_HUBS 에 포함된 거점(전 29거점)의 일반 NPC. 전용 모델(방장 스님 hero_abbot,
 //     주인공 hero-player, 무당·화산 장문인 hero-wudang/hero-huashan)은 절대 건드리지 않는다.
-//   · 모델: 공용 24본 스켈레톤 · 5,208 tris · 9재질 슬롯(skin, eye, hair, robe, robeDark, inner, sash, trousers, boot).
-//     지오메트리·구조는 한 번만 읽고(loadTemplate), NPC마다 본·스켈레톤·SkinnedMesh 인스턴스만 복제한다.
+//   · 모델: 공용 24본 스켈레톤 · 9재질 슬롯(skin, eye, hair, robe, robeDark, inner, sash, trousers, boot).
+//     남성 v3 5,464 tris · 294.7KB / 여성 v3 5,108 tris · 284.2KB — 둘 다 1회만 읽고(loadTemplate,
+//     29거점 공용 원형 2개), NPC마다 본·스켈레톤·SkinnedMesh 인스턴스만 복제한다.
+//     gender === "f"(아미 비구니 민머리 포함)는 여성 모델, 그 밖에는 남성 모델을 인스턴스화한다.
+//     머리 토글 노드: 남성 hair_topknot/hair_loose/hair_bun · 여성 hair_bun/hair_loose(+ 메시 없는 hair_nun = 민머리).
+//     프로필이 늦게 도착해 성별이 뒤집히면(refreshNpcV2Profile) 리그를 새 성별 모델로 다시 조립한다.
 //   · 재질: 옷 색은 NPC DNA 팔레트별 공유 재질(sharedMat). 'boot' 슬롯은 흰색 × 정점색 그대로 무광
 //     (roughness 0.92, metalness 0, envMap 없음, hero rim 없음, emissive 없음) — hero-materials.js 는 건드리지 않는다.
 //   · 얼굴: hero-face.js paintFace 를 256×256 캔버스에 그리는 LRU 24슬롯 풀(npc-face-pool.js)에서
@@ -11,14 +15,15 @@
 //   · 애니메이션: 공용 shared_anims.gltf(idle·walk·baeboshin)를 AnimationMixer 로 구동(rig.js createRig).
 //     매화장 사범 청운의 도약·수련승 무경의 미끄러짐은 mastery-runtime 이 붙인 person.plumPhase 로 자세를 얹는다.
 //   · 텍스처 복구: 얼굴 슬롯 캔버스·눈 텍스처가 모바일 백그라운드 복귀로 비면 새 <canvas> 로 다시 그린다.
-import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311300";
-import { canvasTexture } from "./hero-mesh.js?v=202612311300";
-import { paintEye } from "./hero-face.js?v=202612311300";
-import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311300";
-import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311300";
-import { isCanvasBlank } from "./textures.js?v=202612311300";
-import { camera } from "./scene.js?v=202612311300";
-import { S } from "./state.js?v=202612311300";
+import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js?v=202612311430";
+import { canvasTexture } from "./hero-mesh.js?v=202612311430";
+import { paintEye } from "./hero-face.js?v=202612311430";
+import { npcDna, dnaSummary } from "./npc-dna.js?v=202612311430";
+import { createNpcFacePool, faceLodAction, NPC_FACE_POOL_MAX, NPC_FACE_NEAR, NPC_FACE_FAR, NPC_FACE_BAKE_PER_FRAME } from "./npc-face-pool.js?v=202612311430";
+import { isCanvasBlank } from "./textures.js?v=202612311430";
+import { camera } from "./scene.js?v=202612311430";
+import { S } from "./state.js?v=202612311430";
+import { modelForGender, hairSlotFor } from "./npc-v2-router.js?v=202612311430";
 
 /** 새 NPC v2 모델을 쓰는 거점 (전 29거점 100% — 구 character_skinned 일반 NPC 없음. HERO_NPCS·shaolin_abbot·story_* 는 그대로) */
 export const NPC_V2_HUBS = new Set([
@@ -26,7 +31,8 @@ export const NPC_V2_HUBS = new Set([
   "hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village",
   "magyo_hq", "magyo_outpost", "surochae", "nokrim", "heukdo", "nanman", "bukhae", "gaebang", "border_market",
 ]);
-export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311300", import.meta.url).href;
+export const NPC_BASE_URL = new URL("../../assets/models/npc_base_skinned.gltf?v=202612311430", import.meta.url).href;
+export const NPC_FEMALE_URL = new URL("../../assets/models/npc_female_skinned.gltf?v=202612311430", import.meta.url).href;
 
 /**
  * 3축 체격(sx·sy·sz) 적용 + Head 본 역보정.
@@ -42,21 +48,25 @@ function applyBuild3Axis(g, rig, dna) {
   return head ? [head.scale.x, head.scale.y, head.scale.z] : null;
 }
 
-// ---------- 템플릿 (한 번만 fetch·파싱) ----------
+// ---------- 템플릿 (남·여 원형 2개를 한 번만 fetch·파싱 — 29거점 공용) ----------
 let _tpl = null, _tplPromise = null;
 function loadTemplate() {
   if (_tpl) return Promise.resolve(_tpl);
   if (!_tplPromise) {
-    _tplPromise = Promise.all([loadSkinnedModel(NPC_BASE_URL), loadClipPack(CORE_CLIP_PACK)])
-      .then(([model, clips]) => { _tpl = { model, clips }; return _tpl; })
+    _tplPromise = Promise.all([
+      loadSkinnedModel(NPC_BASE_URL),
+      // 여성 원형 모델을 못 받으면 남성 모델로 안전 폴백(전체 NPC 로딩은 계속된다)
+      loadSkinnedModel(NPC_FEMALE_URL).catch((err) => { console.warn("[npc-v2] 여성 원형 모델을 불러오지 못해 남성 모델로 대체합니다:", err.message); return null; }),
+      loadClipPack(CORE_CLIP_PACK),
+    ])
+      .then(([male, female, clips]) => { _tpl = { male, female: female || null, clips }; return _tpl; })
       .catch((err) => { _tplPromise = null; throw err; });
   }
   return _tplPromise;
 }
 
 /** 템플릿의 공유 지오메트리를 그대로 쓰고, 본·스켈레톤·SkinnedMesh 만 NPC별로 복제한다. */
-function instantiateModel(tpl) {
-  const t = tpl.model;
+function instantiateModel(t) {
   const boneMap = new Map();
   for (const b of t.bones) {
     const nb = new THREE.Bone();
@@ -254,15 +264,17 @@ export function disposeNpcV2Hub() {
 /** ?test=1 검수 훅(window.__testNpcPool): 풀 통계·NPC별 DNA 요약 */
 export function npcV2TestSummary(opts = {}) {
   const stats = _pool ? _pool.stats() : { active: 0, max: NPC_FACE_POOL_MAX, hits: 0, misses: 0, paints: 0, evictions: 0, pending: 0, slots: 0, bytes: 0, maxBytes: NPC_FACE_POOL_MAX * 351277, lru: [] };
-  const npcs = []; let monks = 0, lays = 0, faceEquipped = 0; const hairCounts = {};
+  const npcs = []; let monks = 0, lays = 0, males = 0, females = 0, faceEquipped = 0; const hairCounts = {};
   for (const person of v2Npcs) {
     const v2 = person.npcV2; if (!v2 || !v2.ready) continue;
     const d = v2.dna;
     if (d.monk) monks++; else lays++;
+    if (v2.modelKind === "female") females++; else males++;
     hairCounts[d.hair] = (hairCounts[d.hair] || 0) + 1;
     if (v2.faceAssigned) faceEquipped++;
     const head = v2.rig && v2.rig.bones ? v2.rig.bones.Head : null;
-    npcs.push({ id: v2.id, name: d.name, monk: d.monk, hair: d.hair, hairColor: dnaSummary(d).hairColor, height: d.height,
+    npcs.push({ id: v2.id, name: d.name, monk: d.monk, gender: d.gender, model: v2.modelKind || "male", browArch: d.browArch || 0,
+      hair: d.hair, hairColor: dnaSummary(d).hairColor, height: d.height,
       build: d.build, buildX: d.buildX, buildZ: d.buildZ, bulk: d.bulk, skin: d.skin, palette: d.paletteKey, age: d.age,
       headScale: head ? [Math.round(head.scale.x * 1000) / 1000, Math.round(head.scale.y * 1000) / 1000, Math.round(head.scale.z * 1000) / 1000] : null,
       x: Math.round(person.group.position.x * 10) / 10, y: Math.round(person.group.position.y * 10) / 10, z: Math.round(person.group.position.z * 10) / 10,
@@ -272,7 +284,8 @@ export function npcV2TestSummary(opts = {}) {
   npcs.sort((a, b) => (a.dist ?? 9999) - (b.dist ?? 9999));
   const limit = Number.isFinite(opts.limit) ? opts.limit : 14;
   return {
-    hub: S.locationId, v2Count: v2Npcs.size, monks, lays, hairCounts, faceEquipped,
+    hub: S.locationId, v2Count: v2Npcs.size, monks, lays, males, females,
+    femaleModelCount: females, femaleTemplate: !!(_tpl && _tpl.female), hairCounts, faceEquipped,
     active: stats.active, max: stats.max, near: NPC_FACE_NEAR, far: NPC_FACE_FAR, bakePerFrame: NPC_FACE_BAKE_PER_FRAME,
     hits: stats.hits, misses: stats.misses, paints: stats.paints, evictions: stats.evictions, pending: stats.pending,
     slots: stats.slots, bytes: stats.bytes, maxBytes: stats.maxBytes, lru: stats.lru.slice(0, 8),
@@ -299,7 +312,7 @@ export function createNpcV2Avatar(parent, opts = {}) {
   g.userData.person = true;
   if (parent) parent.add(g);
   const dnaOpts = { profile: opts.profile || null, id: opts.id, name: opts.name, role: opts.role, job: opts.job, roleTitle: opts.roleTitle, zone: opts.zone || null, hub: opts.hub || null };
-  const dna = npcDna(dnaOpts);
+  let dna = npcDna(dnaOpts); // 늦게 도착한 프로필(refreshNpcV2Profile)이 바꿀 수 있다 — 재조립·Head 역보정이 최신 DNA 를 읽는다
   const person = {
     group: g, style: dna.monk ? "monk" : (dna.gender === "f" ? "female" : "commoner"), isHero: false, hero: false,
     armL: new THREE.Object3D(), armR: new THREE.Object3D(), // sim.js 가 공격 시 rotation.x 만 건드린다 — 무해한 프록시
@@ -308,6 +321,7 @@ export function createNpcV2Avatar(parent, opts = {}) {
     anim: { phase: 0, speed: 0, prevX: null, prevZ: null, blend: 0 },
     rig: null, mixerReady: false, heroState: null, dna, plumPhase: null,
     npcV2: { id: opts.id || dna.id, dna, dnaOpts, ready: false, rig: null, meshes: [], skinMeshes: [], slotMats: [],
+      modelKind: null, // "male" | "female" — 실제로 인스턴스화된 원형 모델
       faceKey: opts.faceKey || opts.id || dna.id, slotKey: null, defaultSkinMat: null, faceAssigned: false, dist: null, headScale: null },
   };
   // 3축 체격 — 원점 y=0 이 발바닥이라 그룹 원점(지면) 기준 스케일로 떠 있거나 파묻히지 않는다 (Head 역보정은 리그 생성 뒤)
@@ -362,26 +376,34 @@ export function createNpcV2Avatar(parent, opts = {}) {
     }
   };
 
-  person.heroReady = (async () => {
-    let tpl;
-    try { tpl = await loadTemplate(); }
-    catch (err) { console.warn("[npc-v2] 원형 모델을 불러오지 못해 기본 모델로 내려갑니다:", err.message); if (opts.onFail) opts.onFail(person, g); return false; }
-    if (!g.parent) return false; // 이미 거점을 떠난 그룹
-    const model = instantiateModel(tpl);
+  /**
+   * 지금 dna 의 성별에 맞는 원형 모델(남성 npc_base_skinned / 여성 npc_female_skinned)로 리그를 조립해 g 에 붙인다.
+   * 처음 조립(heroReady)과, 늦은 프로필로 성별이 뒤집혀 모델을 바꿔야 할 때(refreshNpcV2Profile) 둘 다 이 함수를 쓴다.
+   * 지오메트리·공유 재질은 템플릿 것이고 본·스켈레톤·SkinnedMesh 만 NPC별로 새로 만든다.
+   */
+  function attachBase(tpl) {
+    const v2 = person.npcV2;
+    if (rig) { // 모델 교체: 옛 리그만 떼어 낸다(공유 지오메트리·재질은 다른 NPC 가 계속 쓴다)
+      if (rig.group.parent === g) g.remove(rig.group);
+      if (rig.mixer && typeof rig.mixer.stopAllAction === "function") rig.mixer.stopAllAction();
+    }
+    const pick = modelForGender(tpl, dna.gender);
+    const model = instantiateModel(pick.model);
     rig = createRig(model, tpl.clips, {});
     const mats = materialsForDna(dna);
-    const v2 = person.npcV2;
     v2.defaultSkinMat = mats.skin;
-    const hairNode = dna.hair === "bald" ? null : "hair_" + dna.hair;
+    v2.modelKind = pick.kind; // "male" | "female"
+    v2.slotMats = []; v2.skinMeshes = [];
+    const hairNode = hairSlotFor(dna, pick.kind);
     for (const mesh of rig.meshes) {
       const slotName = (mesh.material && mesh.material.name) || "";
-      v2.slotMats.push({ mesh, matName: slotName }); // 나중에 프로필 DNA 가 바뀌면 같은 슬롯으로 다시 바른다
+      v2.slotMats.push({ mesh, matName: slotName, castShadow: mesh.castShadow }); // 나중에 프로필 DNA 가 바뀌면 같은 슬롯으로 다시 바른다
       if (slotName === "skin") { mesh.material = mats.skin; v2.skinMeshes.push(mesh); }
       else if (mats[slotName]) mesh.material = mats[slotName];
       mesh.userData.sharedAsset = true;          // 지오메트리·공유 재질은 disposeChunk 가 건드리지 않는다
       mesh.geometry.userData.shared = true;
       if (mesh.userData.slot && mesh.userData.slot.startsWith("hair_")) {
-        mesh.visible = mesh.userData.slot === hairNode; // 민머리면 세 머리 모두 숨김
+        mesh.visible = mesh.userData.slot === hairNode; // 민머리면 머리 메시 모두 숨김 · 여성 topknot 는 bun 폴백
         if (!mesh.visible) mesh.castShadow = false;
       }
       if (slotName === "skin" || slotName === "eye" || slotName === "hair") mesh.receiveShadow = false;
@@ -391,6 +413,14 @@ export function createNpcV2Avatar(parent, opts = {}) {
     g.add(rig.group);
     v2.headScale = applyBuild3Axis(g, rig, dna); // 3축 체격 + Head 본 역보정
     person.rig = rig; v2.rig = rig; v2.meshes = rig.meshes; v2.ready = true; baseReady = true; person.mixerReady = true;
+  }
+
+  person.heroReady = (async () => {
+    let tpl;
+    try { tpl = await loadTemplate(); }
+    catch (err) { console.warn("[npc-v2] 원형 모델을 불러오지 못해 기본 모델로 내려갑니다:", err.message); if (opts.onFail) opts.onFail(person, g); return false; }
+    if (!g.parent) return false; // 이미 거점을 떠난 그룹
+    attachBase(tpl); // 성별 라우팅: gender === "f" → npc_female_skinned.gltf, 그 밖 → npc_base_skinned.gltf
     rig.playClip("idle", { fade: 0, loop: true });
     v2Npcs.add(person);
     if (opts.onReady) opts.onReady(person);
@@ -400,29 +430,37 @@ export function createNpcV2Avatar(parent, opts = {}) {
   /**
    * 늦게 도착한 인물 프로필로 외형 DNA 를 다시 계산해 같은 아바타에 덧입힌다(거점 진입 직후 프로필 JSON 이
    * 미처 도착하지 못한 경우의 안전장치). 얼굴 슬롯은 반납하고 다음 프레임에 새 DNA 로 다시 굽는다.
+   * 성별이 "m" → "f" 로 뒤늦게 확인돼 모델이 달라지면 같은 자리에서 리그를 새 원형 모델로 다시 조립한다.
    */
   person.refreshNpcV2Profile = (profile, def = {}) => {
     const v2 = person.npcV2;
-    if (!v2 || !v2.ready) return false;
+    if (!v2) return false;
     const next = {
       profile, id: v2.id, name: def.name || v2.dnaOpts.name, role: def.role || v2.dnaOpts.role, job: def.job || v2.dnaOpts.job,
       roleTitle: def.name || v2.dnaOpts.roleTitle, zone: def.zone || v2.dnaOpts.zone, hub: def.zone ? (v2.dnaOpts.hub || hubOfId(v2.id)) : v2.dnaOpts.hub,
     };
-    const dna = npcDna(next);
+    dna = npcDna(next); // closure dna 갱신 — 아직 heroReady 전이면 그 조립이 이 DNA 를 쓴다
+    person.dna = dna; v2.dna = dna; v2.dnaOpts = next;
+    person.style = dna.monk ? "monk" : (dna.gender === "f" ? "female" : "commoner");
+    if (!v2.ready) return true; // 원형 모델 로드 전 — attachBase 가 이 DNA 로 조립한다
     if (v2.slotKey && _pool) _pool.release(v2.slotKey);
     faceWaiters.delete(v2.faceKey);
     v2.slotKey = null; v2.faceAssigned = false;
-    v2.dna = dna; v2.dnaOpts = next; person.dna = dna;
-    person.style = dna.monk ? "monk" : (dna.gender === "f" ? "female" : "commoner");
+    const wantKind = (_tpl && _tpl.female && dna.gender === "f") ? "female" : "male";
+    if (wantKind !== v2.modelKind) { // 성별이 뒤늦게 확인돼 모델이 달라지면 같은 자리에서 리그를 새로 조립
+      attachBase(_tpl);
+      rig.playClip("idle", { fade: 0, loop: true });
+      return true;
+    }
     const mats = materialsForDna(dna);
     v2.defaultSkinMat = mats.skin;
-    const hairNode = dna.hair === "bald" ? null : "hair_" + dna.hair;
-    for (const { mesh, matName } of v2.slotMats) {
+    const hairNode = hairSlotFor(dna, v2.modelKind);
+    for (const { mesh, matName, castShadow } of v2.slotMats) {
       if (matName === "skin") mesh.material = mats.skin;
       else if (mats[matName]) mesh.material = mats[matName];
       if (mesh.userData.slot && mesh.userData.slot.startsWith("hair_")) {
         mesh.visible = mesh.userData.slot === hairNode;
-        if (!mesh.visible) mesh.castShadow = false;
+        mesh.castShadow = mesh.visible && castShadow !== false;
       }
     }
     v2.headScale = applyBuild3Axis(g, rig, dna);

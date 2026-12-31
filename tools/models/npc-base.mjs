@@ -19,7 +19,7 @@ import { add, sub, mul, norm, spline, sample, mix, clamp } from "../../src/game/
 import { headPoint as headPointBase, faceZ } from "../../src/game/hero-face.js";
 import { PALETTE } from "../../src/game/hero-materials.js";
 
-import { PI, TAU, smooth, range, torsoPoint, frontZ, bodyWeights, armWeights, footWeights, make, writeHero, hipsW } from "./hero-kit.mjs";
+import { PI, TAU, smooth, range, bodyWeights, footWeights, make, writeHero, hipsW } from "./hero-kit.mjs";
 
 // NPC 전용 재질 팔레트: 주인공·장문인 재질(hero-materials.js)은 그대로 두고, 장화용 무광 슬롯 'boot' 하나만 추가한다.
 //   · roughness 0.92 · metalness 0 · baseColor 흰색(색은 정점색) → 환경맵·윤곽 빛이 없는 로더 기본 재질로도, makeMaterials 확장 시에도 같은 무광.
@@ -43,13 +43,31 @@ const SKIN_TINT = [1.0, 0.93, 0.85];
 const skinCol = (v) => [v * SKIN_TINT[0], v * SKIN_TINT[1], v * SKIN_TINT[2]];
 
 // ============ 몸통 ============
+// v3 어깨선: hero-kit 의 TORSO(상단이 각진 마네킹 어깨)를 그대로 쓰지 않고, 목 밑(1.572)에서 승모근 경사로
+// 어깨 요크(1.448 0.199 · 1.470 0.196 · 1.484 0.186 · 1.495 0.172 · 1.508 0.152)까지 흘려 소매 어깨 캡
+// (중심 0.21,1.43 반지름 ≈0.064) 속으로 말려 들어가게 한다. hero-kit·주인공·장문인은 무변경(파일 안 전용 표).
+const MTORSO = [
+  [0.97, 0.146, 0.104, 0.106], [1.05, 0.13, 0.096, 0.096], [1.12, 0.133, 0.102, 0.097], [1.22, 0.155, 0.118, 0.106],
+  [1.32, 0.178, 0.126, 0.112], [1.40, 0.196, 0.122, 0.112], [1.448, 0.199, 0.104, 0.103], [1.470, 0.196, 0.096, 0.097],
+  [1.484, 0.186, 0.090, 0.092], [1.495, 0.172, 0.085, 0.088], [1.508, 0.152, 0.078, 0.083], [1.524, 0.128, 0.072, 0.077],
+  [1.546, 0.100, 0.066, 0.070], [1.572, 0.066, 0.064, 0.064],
+];
+const mTorsoPoint = (a, y, pad = 0) => {
+  const [rx, rf, rb] = sample(MTORSO, y), c = Math.cos(a), s = Math.sin(a);
+  return [(rx + pad) * Math.sign(s) * Math.abs(s) ** 0.82, y, Math.sign(c) * Math.abs(c) ** 0.82 * ((c > 0 ? rf : rb) + pad)];
+};
+const mFrontZ = (x, y, pad = 0) => {
+  const [rx, rf] = sample(MTORSO, y);
+  const s = Math.min(1, Math.abs(x) / (rx + pad)) ** (1 / 0.82);
+  return (rf + pad) * Math.max(0, 1 - s * s) ** 0.41;
+};
+const TORSO_YS = MTORSO.map(([y]) => y);
 function buildTorso(b) {
-  const ys = range(11, (t) => mix(0.97, 1.572, t));
   const shade = (p) => {
     const a = Math.atan2(p[0], p[2]);
     return SHADE(1 - 0.2 * Math.exp(-(((p[1] - 1.1) / 0.055) ** 2)) + 0.05 * Math.sin(a * 5 + p[1] * 26) + 0.04 * Math.sin(p[1] * 42));
   };
-  b.grid("robe", ys.map((y) => range(24, (t) => torsoPoint(t * TAU - PI, y, 0.001 * Math.sin(t * TAU * 5 + y * 20)))), {
+  b.grid("robe", TORSO_YS.map((y) => range(24, (t) => mTorsoPoint(t * TAU - PI, y, 0.001 * Math.sin(t * TAU * 5 + y * 20)))), {
     w: bodyWeights, color: shade,
   });
   // 교령 깃: 속깃(inner) → 겉깃(robeDark). 왼깃이 오른쪽 겨드랑이로 여며진다
@@ -74,7 +92,7 @@ function band(b, mat, points, width, pad, samples = 3) {
     const side = [-t[1], t[0], 0];
     return [-0.5, 0, 0.5].map((k) => {
       const q = add(p, mul(side, k * width));
-      return [q[0], q[1], frontZ(q[0], q[1], pad) + (k === 0 ? 0.004 : 0)];
+      return [q[0], q[1], mFrontZ(q[0], q[1], pad) + (k === 0 ? 0.004 : 0)];
     });
   });
   b.grid(mat, rows, { w: bodyWeights, ref: (m) => [0, m[1], 0], color: () => 1.0 });
@@ -82,12 +100,12 @@ function band(b, mat, points, width, pad, samples = 3) {
 
 // ============ 허리띠 ============
 function buildSash(b) {
-  const ring = (y, pad) => range(18, (t) => torsoPoint(t * TAU - PI, y, pad));
+  const ring = (y, pad) => range(18, (t) => mTorsoPoint(t * TAU - PI, y, pad));
   b.grid("sash", [ring(1.012, 0.01), ring(1.024, 0.021), ring(1.07, 0.025), ring(1.122, 0.021), ring(1.136, 0.01)], {
     w: bodyWeights, color: (p, j) => (j === 2 ? 1.05 : 0.82),
   });
   // 앞 매듭
-  const kz = frontZ(0, 1.07, 0.03);
+  const kz = mFrontZ(0, 1.07, 0.03);
   b.ellipsoid("sash", [0.012, 1.068, kz], [0.034, 0.026, 0.02], { w: bodyWeights, seg: 8, rings: 4, color: () => 1.05 });
   // 늘어지는 띠 두 가닥 (자락 가중치로 다리를 따라 흐른다)
   for (const [sx, end] of [[1, 0.66], [-1, 0.74]]) {
@@ -129,13 +147,22 @@ function buildSkirt(b) {
   b.grid("robeDark", ts.map((t) => [0.02, 0.07, 0.12].map((k) => skirtPoint(k, t, 0.008))), { ...opt, color: () => 0.92 });
 }
 
-// ============ 팔: 넉넉한 소매 ============
+// ============ 팔: 어깨 관절을 감싸는 둥근 소매 캡(강체 회전) + 팔 축 정렬 소매 ============
+// v3 어깨 관절 폴리시(2026-12-31): 여성 모델(npc-female.mjs)과 같은 해법.
+//   · v2 는 어깨 웨이트(Spine2/Shoulder→Arm 3단 블렌딩)가 113° 회전 차이를 고리 하나(y=1.465)에 떠안아
+//     LBS 로 수축했다(단면 폭 76.8→15.8mm = 20.6%, 붕괴 삼각형 7개). baeboshin 출권에서도 어깨 고리 두께가 7%까지 납작해졌다.
+//   · 이제 소매 상단(1.42~1.485)을 Arm 관절 (0.21,1.43)을 중심으로 한 둥근 캡(반지름 ≈0.064m)으로 만들고
+//     소매 전체를 Arm 100%(팔꿈치만 기존 ForeArm 블렌딩)로 강체 회전시킨다 → 거상·출권 모두 고리 단면 100% 보존.
+//   · 몸통 MTORSO 어깨 요크(1.448~1.508)는 캡 속에 말려 들어가게 다시 잡았다(1.484 0.186, 1.495 0.172).
 const SLEEVE = [ // [y, 중심 x, 옆 반폭, 앞 깊이, 뒤 깊이]
-  [0.94, 0.276, 0.05, 0.048, 0.088], [0.965, 0.275, 0.056, 0.052, 0.108], [1.01, 0.271, 0.058, 0.055, 0.116],
-  [1.07, 0.266, 0.058, 0.056, 0.1], [1.14, 0.258, 0.055, 0.054, 0.082], [1.22, 0.249, 0.052, 0.052, 0.068],
-  [1.31, 0.24, 0.053, 0.052, 0.062], [1.39, 0.226, 0.055, 0.053, 0.06], [1.45, 0.198, 0.048, 0.048, 0.054],
-  [1.482, 0.165, 0.04, 0.042, 0.046],
+  [0.94, 0.2754, 0.050, 0.048, 0.088], [0.965, 0.2735, 0.056, 0.052, 0.108], [1.01, 0.2707, 0.058, 0.055, 0.116],
+  [1.07, 0.2667, 0.058, 0.056, 0.100], [1.14, 0.2620, 0.055, 0.054, 0.082], [1.22, 0.2477, 0.052, 0.052, 0.068],
+  [1.31, 0.2315, 0.053, 0.052, 0.062], [1.39, 0.2172, 0.058, 0.054, 0.060],
+  [1.42, 0.2127, 0.063, 0.056, 0.060], [1.445, 0.2100, 0.064, 0.057, 0.058], [1.468, 0.2100, 0.058, 0.053, 0.054],
+  [1.485, 0.2100, 0.043, 0.040, 0.042], [1.494, 0.2100, 0.022, 0.020, 0.022],
 ];
+const SLEEVE_TOP_Y = 1.497, SLEEVE_TOP_X = 0.210;
+const SLEEVE_ROWS = [1.494, 1.485, 1.468, 1.445, 1.42, 1.39, 1.31, 1.22, 1.14, 1.07, 1.01];
 function sleeveAt(s, y, seg, grow = 0) {
   const [x, rx, rf, rb] = sample(SLEEVE, y);
   return range(seg, (t) => {
@@ -146,11 +173,22 @@ function sleeveAt(s, y, seg, grow = 0) {
       c * ((c > 0 ? rf : rb) + grow) - 0.004];
   });
 }
+/** 어깨 캡 꼭짓점(폐합 한 점) — 소매 캡의 천장 */
+const sleeveApex = (s, seg) => range(seg, () => [s * SLEEVE_TOP_X, SLEEVE_TOP_Y, -0.004]);
+/** 소매 웨이트 v3 — 소매 전체를 Arm 강체로: 113° 거상·baeboshin 출권에서도 고리 단면 폭 100% 보존.
+ *  · 어깨 캡은 Arm 관절(피벗) 중심의 둥근 캡이라 강체 회전해도 모양이 그대로다(팔꿈치만 기존 ForeArm 블렌딩). */
+const npcArmW = (s) => {
+  const side = s > 0 ? "Left" : "Right", fore = side + "ForeArm", arm = side + "Arm";
+  return (p) => {
+    const el = smooth(1.21, 1.08, p[1]);
+    return [[arm, 1 - el], [fore, el]];
+  };
+};
 function buildArm(b, s) {
-  const w = armWeights(s), ref = (m) => [s * sample(SLEEVE, m[1])[0], m[1], 0];
-  const ys = [1.482, 1.45, 1.39, 1.31, 1.22, 1.14, 1.07, 1.01];
+  const w = npcArmW(s), ref = (m) => [s * sample(SLEEVE, Math.min(m[1], 1.494))[0], m[1], 0];
   const shade = (p) => SHADE(1 + 0.1 * Math.sin(p[1] * 70 + p[2] * 30) * Math.exp(-(((p[1] - 1.12) / 0.1) ** 2)) + 0.04 * Math.sin(p[1] * 24));
-  b.grid("robe", ys.map((y) => sleeveAt(s, y, 10)), { w, ref, color: shade });
+  const rows = [sleeveApex(s, 10), ...SLEEVE_ROWS.map((y) => sleeveAt(s, y, 10))];
+  b.grid("robe", rows, { w, ref, color: shade });
   b.grid("robeDark", [1.022, 0.98, 0.94].map((y) => sleeveAt(s, y, 10, 0.004)), { w, ref, color: (p) => (p[1] > 1.0 ? 1.0 : 0.86) });
   buildHand(b, s);
 }

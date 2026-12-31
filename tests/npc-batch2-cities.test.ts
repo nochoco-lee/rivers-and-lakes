@@ -340,7 +340,7 @@ test("분리 JSON: 12개 거점별 파일 · data.js 1,352,323B 그대로 · 거
 });
 
 test("프로필 로더: 대도시 12거점 분리 목록 합류 · 거점 파일만 fetch·캐시 · 실패 폴백", async () => {
-  assert.equal(NPC_PROFILE_VERSION, "202612311300");
+  assert.equal(NPC_PROFILE_VERSION, "202612311430");
   for (const hub of CITY_IDS) assert.ok(NPC_PROFILE_SPLIT_HUBS.includes(hub), `분리 목록 ∋ ${hub}`);
   assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29, "소림 1 + 정파 7 + 도시 12 + 접경 9 = 29 (Batch 3 통합)");
   assert.ok(NPC_PROFILE_SPLIT_HUBS.includes("shaolin"), "소림도 분리 JSON 으로 통합");
@@ -361,7 +361,7 @@ test("프로필 로더: 대도시 12거점 분리 목록 합류 · 거점 파일
   resetNpcProfileCache();
 });
 
-test("배선: NPC_V2_HUBS 29거점 · 로딩 타이밍(시작 화면 inn_village 포함) · 캐시 버스터 202612311300 단일 토큰", () => {
+test("배선: NPC_V2_HUBS 29거점 · 로딩 타이밍(시작 화면 inn_village 포함) · 캐시 버스터 202612311430 단일 토큰", () => {
   const v2 = read("../src/game/npc-v2.js");
   const m = v2.match(/export const NPC_V2_HUBS = new Set\(\[([^\]]*)\]\)/);
   assert.ok(m);
@@ -383,11 +383,11 @@ test("배선: NPC_V2_HUBS 29거점 · 로딩 타이밍(시작 화면 inn_village
   assert.ok(river.includes("preloadNpcProfiles(destHub)"), "배편 도착 거점 선로딩");
   // 캐시 버스터 단일 토큰
   const html = read("../index.html");
-  assert.deepEqual([...new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], ["202612311300"], "index.html ?v=");
-  assert.deepEqual([...new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], ["202612311300"], "main.js ?v=");
+  assert.deepEqual([...new Set((html.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], ["202612311430"], "index.html ?v=");
+  assert.deepEqual([...new Set((main.match(/\?v=\d+/g) || []).map((x) => x.slice(3)))], ["202612311430"], "main.js ?v=");
   for (const f of ["npc-profiles.js", "npc-v2.js", "hub-layout.js", "scene.js", "characters.js"]) {
     const v = new Set((read(`../src/game/${f}`).match(/\?v=\d+/g) || []).map((x: string) => x.slice(3)));
-    assert.deepEqual([...v], ["202612311300"], `${f} ?v= 통일`);
+    assert.deepEqual([...v], ["202612311430"], `${f} ?v= 통일`);
   }
   assert.ok(!/202612311100/.test(main), "옛 토큰 잔존 0");
 });

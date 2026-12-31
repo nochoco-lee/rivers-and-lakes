@@ -609,18 +609,27 @@ export function npcDna(input = {}) {
     [browRgb, browStrokeRgb] = [["214,208,196", "170,164,150"], ["196,190,178", "150,144,132"], ["228,222,210", "186,180,166"]][Math.floor(R() * 3) % 3];
   }
   const browTilt = (BROW_TILT[personality] ?? 0.02) * (age > 60 ? 0.6 : 1);
-  const browAngle = clamp(browTilt + (R() - 0.5) * 0.16, -0.14, 0.3);
-  const browThick = clamp((gender === "f" ? 0.62 + R() * 0.3 : 0.8 + R() * 0.55) * (age > 55 ? 1.08 : 1), 0.55, 1.45);
-  const browGap = (R() - 0.5) * 0.004 + (personality === "엄격함" || personality === "냉철함" ? -0.001 : 0);
-  const browLen = 0.9 + R() * 0.2;
+  // v2 폴리시(여성 눈썹 완화): 여성은 화난 검미(안쪽 내림·바깥 치솟음) 대신 완만한 수평~옅은 아치의 온화한 눈썹.
+  //   · 성격 기울기(BROW_TILT)를 20%만 반영하고 −0.05 기준선으로 낮춰 바깥 꼬리가 살짝 내려앉는다(범위 −0.12..0).
+  //   · 두께는 0.55~0.75 로 섬세하게, 눈썹 사이는 +0.8mm 살짝 넓게, 길이는 조금 짧게.
+  //   · gender === "m" (남성·승려·장문인)과 hero-face.js 기본값은 종전 그대로 — 무변경.
+  const browAngle = gender === "f"
+    ? clamp(browTilt * 0.2 - 0.05 + (R() - 0.5) * 0.07, -0.12, 0)
+    : clamp(browTilt + (R() - 0.5) * 0.16, -0.14, 0.3);
+  const browThick = clamp((gender === "f" ? 0.55 + R() * 0.2 : 0.8 + R() * 0.55) * (age > 55 ? 1.08 : 1), 0.55, 1.45);
+  const browGap = (R() - 0.5) * 0.004 + (personality === "엄격함" || personality === "냉철함" ? -0.001 : 0) + (gender === "f" ? 0.0008 : 0);
+  const browLen = gender === "f" ? 0.86 + R() * 0.16 : 0.9 + R() * 0.2;
+  // v3 아치 눈썹: 여성만 hero-face.js 의 browArch(초승달/수양버들 곡선)를 켠다. 남성·승려·장문인·주인공은 0(기본값) → 무변경.
+  //   R() 를 추가로 쓰지 않으므로 기존 난수 순서(=다른 DNA 값들)는 그대로다.
+  const browArch = gender === "f" ? 1 : 0;
   const eyeY = 1.728 + (R() - 0.5) * 0.004;
-  const eyeScale = 0.88 + R() * 0.26;
-  const eyeAngle = (R() - 0.5) * 0.24 + (personality === "엄격함" ? 0.04 : 0);
+  const eyeScale = gender === "f" ? 0.92 + R() * 0.2 : 0.88 + R() * 0.26;
+  const eyeAngle = (R() - 0.5) * (gender === "f" ? 0.14 : 0.24) + (personality === "엄격함" ? (gender === "f" ? 0.02 : 0.04) : 0);
   const lidLine = clamp(0.16 + R() * 0.26 - (age > 60 ? 0.05 : 0), 0.08, 0.48);
   const noseWidth = 0.86 + R() * 0.32;
   const noseLen = (R() - 0.5) * 0.004;
-  const mouthWidth = (gender === "f" ? 0.88 : 0.92) + R() * 0.2;
-  const mouthThick = (gender === "f" ? 1.0 : 0.86) + R() * 0.26;
+  const mouthWidth = (gender === "f" ? 0.86 : 0.92) + R() * (gender === "f" ? 0.18 : 0.2);
+  const mouthThick = (gender === "f" ? 1.02 : 0.86) + R() * (gender === "f" ? 0.22 : 0.26);
   const mouthCurve = clamp((MOUTH_CURVE[personality] ?? 0) + (R() - 0.5) * 0.0016, -0.0026, 0.003);
   const flush = 0.78 + R() * 0.5;
   const lipPals = gender === "f"
@@ -692,7 +701,7 @@ export function npcDna(input = {}) {
     faceSeed: 100 + (seed % 9000),
     eyeY: Math.round(eyeY * 100000) / 100000, eyeScale: Math.round(eyeScale * 1000) / 1000, eyeAngle: Math.round(eyeAngle * 1000) / 1000, lidLine: Math.round(lidLine * 100) / 100,
     browAngle: Math.round(browAngle * 1000) / 1000, browThick: Math.round(browThick * 1000) / 1000,
-    browGap: Math.round(browGap * 100000) / 100000, browLen: Math.round(browLen * 1000) / 1000,
+    browGap: Math.round(browGap * 100000) / 100000, browLen: Math.round(browLen * 1000) / 1000, browArch,
     noseWidth: Math.round(noseWidth * 1000) / 1000, noseLen: Math.round(noseLen * 100000) / 100000,
     mouthWidth: Math.round(mouthWidth * 1000) / 1000, mouthThick: Math.round(mouthThick * 1000) / 1000,
     mouthCurve: Math.round(mouthCurve * 100000) / 100000, flush: Math.round(flush * 1000) / 1000,
@@ -709,7 +718,7 @@ export function facePaintOptions(dna) {
     skin: dna.skin, brow: dna.browRgb, browStroke: dna.browStrokeRgb,
     age: dna.ageW, stubble: dna.stubble, seed: dna.faceSeed,
     eyeY: dna.eyeY, eyeScale: dna.eyeScale, eyeAngle: dna.eyeAngle, lidLine: dna.lidLine,
-    browAngle: dna.browAngle, browThick: dna.browThick, browGap: dna.browGap, browLen: dna.browLen,
+    browAngle: dna.browAngle, browThick: dna.browThick, browGap: dna.browGap, browLen: dna.browLen, browArch: dna.browArch || 0,
     noseWidth: dna.noseWidth, noseLen: dna.noseLen,
     mouthWidth: dna.mouthWidth, mouthThick: dna.mouthThick, mouthCurve: dna.mouthCurve,
     lipTone: dna.lipTone, lipTone2: dna.lipTone2, lipLine: dna.lipLine,
@@ -724,6 +733,6 @@ export function dnaSummary(dna) {
     id: dna.id, name: dna.name, monk: dna.monk, gender: dna.gender, hair: dna.hair,
     hairColor: "#" + hex2((dna.hairColor >> 16) & 255) + hex2((dna.hairColor >> 8) & 255) + hex2(dna.hairColor & 255),
     height: dna.height, build: dna.build, buildX: dna.buildX, buildZ: dna.buildZ, bulk: dna.bulk, skin: dna.skin, palette: dna.paletteKey, age: dna.age,
-    browAngle: dna.browAngle, mouthCurve: dna.mouthCurve, eyeScale: dna.eyeScale,
+    browAngle: dna.browAngle, browArch: dna.browArch || 0, mouthCurve: dna.mouthCurve, eyeScale: dna.eyeScale,
   };
 }

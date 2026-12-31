@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강호행 · 남녀 NPC 어깨선 · 여성 눈썹 폴리시 스튜디오</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #141820; color: #f2ead8;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; user-select: none; }
+  #stage { position: fixed; inset: 0; display: block; }
+  #glow { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 38%, rgba(120,150,200,0.18), rgba(0,0,0,0) 62%),
+                linear-gradient(180deg, rgba(0,0,0,0.0) 55%, rgba(0,0,0,0.55) 100%); }
+  .nameTag { position: fixed; transform: translate(-50%, -100%); padding: 5px 13px; border-radius: 999px;
+    background: rgba(14,18,26,0.80); border: 1px solid rgba(255,220,150,0.45); color: #ffe8b8;
+    font-size: 14px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; pointer-events: none;
+    text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+  .nameTag small { display: block; font-size: 10.5px; font-weight: 400; color: #b9c4d6; letter-spacing: 0; margin-top: 1px; }
+  .nameTag.f { border-color: rgba(255,170,200,0.55); color: #ffd9e6; }
+  .nameTag.old { border-color: rgba(255,140,120,0.6); color: #ffc4b4; }
+  .nameTag.new { border-color: rgba(140,230,170,0.65); color: #c8f5d8; }
+  #hudTop { position: fixed; top: 10px; left: 16px; font-size: 11.5px; line-height: 1.4; color: #cfd8e6; pointer-events: none; white-space: nowrap; }
+  #hudTop b { color: #ffd75e; font-size: 13px; }
+  #hudRight { position: fixed; top: 10px; right: 16px; text-align: right; font-size: 11px; line-height: 1.4; color: #b9c4d6; pointer-events: none; white-space: nowrap; }
+  #hudRight b { color: #ffd75e; font-size: 12.5px; }
+  #caption { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); text-align: center;
+    font-size: 12px; color: #d5dbe6; background: rgba(12,15,22,0.70); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 6px 16px; line-height: 1.5; white-space: nowrap; pointer-events: none; max-width: 96vw; }
+  #caption b { color: #ffd75e; }
+  #err { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); max-width: 80vw; color: #ff9d8a;
+    font-size: 14px; background: rgba(30,10,10,0.8); padding: 12px 18px; border-radius: 10px; display: none; white-space: pre-wrap; z-index: 50; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="glow"></div>
+<div id="hudTop"></div>
+<div id="hudRight"></div>
+<div id="tags"></div>
+<div id="caption"></div>
+<div id="err"></div>
+<script src="../src/game/vendor/three.min.js?v=202612311200"></script>
+<script type="module">
+import * as RIG from "../src/game/rig.js?v=202612311200";
+import { npcDna, facePaintOptions, dnaSummary } from "../src/game/npc-dna.js?v=202612311200";
+import { paintFace, paintEye } from "../src/game/hero-face.js?v=202612311200";
+
+const q = new URLSearchParams(location.search);
+const SHOT = q.get("shot") || "front";
+const VIEW = q.get("view") || "back";
+const WHO = q.get("who") || "male";
+const PAIR = q.get("pair") || "after";      // before | after | both
+const BARE = q.get("bare") === "1";
+const NOTAG = q.get("notag") === "1";
+const POSE = q.get("pose") || "raise"; // close 샷: raise | bae08 | bae16 | idle | walk | bow
+// close 샷: 어깨 확대 단일 컷 (before/after 비교용 패널)
+const errBox = document.getElementById("err");
+const showError = (e) => { errBox.style.display = "block"; errBox.textContent = "렌더 실패: " + (e && e.stack || e); console.error(e); };
+window.addEventListener("error", (e) => showError(e.error || e.message));
+window.addEventListener("unhandledrejection", (e) => showError(e.reason));
+
+// ---------- 렌더러 · 스튜디오 3점 조명 (여성 원형 모델 스튜디오와 동일) ----------
+const canvas = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1f2a);
+const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.05, 80);
+scene.add(new THREE.HemisphereLight(0xcfdcff, 0x3b2f26, 0.50));
+const key = new THREE.DirectionalLight(0xfff0d8, 2.35);
+key.position.set(3.6, 5.6, 5.2); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = -3.4; key.shadow.camera.right = 3.4; key.shadow.camera.top = 3.4; key.shadow.camera.bottom = -0.6;
+key.shadow.camera.near = 1; key.shadow.camera.far = 18; key.shadow.bias = -0.0006; key.shadow.radius = 2.2;
+scene.add(key); scene.add(key.target);
+const fill = new THREE.DirectionalLight(0xa9c4ff, 0.80); fill.position.set(-5.0, 2.6, 3.4); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffdcb0, 1.35); rim.position.set(-2.6, 3.8, -5.2); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0x9fc4ff, 0.55); rim2.position.set(4.2, 2.4, -4.4); scene.add(rim2);
+const stage = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.3, 0.06, 96), new THREE.MeshStandardMaterial({ color: 0x39404e, roughness: 0.78, metalness: 0.05 }));
+stage.position.y = -0.03; stage.receiveShadow = true; scene.add(stage);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(18, 64), new THREE.MeshStandardMaterial({ color: 0x202531, roughness: 0.95 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.061; floor.receiveShadow = true; scene.add(floor);
+
+// ---------- npc-v2.js 와 같은 재질 규약 ----------
+const linearHex = (hex, target) => { target.setHex(hex); if (THREE.ColorManagement?.legacyMode !== false) target.convertSRGBToLinear(); return target; };
+function standardMat(name, hex, roughness, emissive = 0.08) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0, side: THREE.DoubleSide, color: 0xffffff });
+  linearHex(hex, m.color);
+  if (emissive > 0) { m.emissive.copy(m.color); m.emissiveIntensity = emissive; }
+  m.name = name; return m;
+}
+const bootMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide }); bootMat.name = "boot";
+const defaultSkinMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide });
+linearHex(0xc58c69, defaultSkinMat.color); defaultSkinMat.emissive.copy(defaultSkinMat.color); defaultSkinMat.emissiveIntensity = 0.08; defaultSkinMat.name = "skin";
+const eyeMat = (() => {
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; paintEye(cv.getContext("2d"), 256, 128);
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.08, color: 0xffffff, vertexColors: true, roughness: 0.16, metalness: 0, side: THREE.DoubleSide });
+  m.name = "eye"; return m;
+})();
+function faceMaterial(dna) {
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 256;
+  paintFace(cv.getContext("2d"), 256, 256, facePaintOptions(dna));
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, roughness: 0.6, metalness: 0, vertexColors: true, side: THREE.DoubleSide,
+    emissive: new THREE.Color(1, 1, 1), emissiveMap: tex, emissiveIntensity: 0.09 });
+  m.name = "skin"; return m;
+}
+const ROUGH = { robe: 0.84, robeDark: 0.84, inner: 0.9, sash: 0.66, trousers: 0.84 };
+function dnaMatFor(dna, { face = true } = {}) {
+  const cache = {};
+  const skin = face === false ? defaultSkinMat : faceMaterial(dna);
+  return (name) => {
+    if (name === "boot") return bootMat;
+    if (name === "eye") return eyeMat;
+    if (name === "skin") return skin;
+    if (name === "hair") return (cache.hair ||= standardMat("hair", dna.hairColor, 0.5, 0.05));
+    if (ROUGH[name]) return (cache[name] ||= standardMat(name, dna.palette[name], ROUGH[name]));
+    return null;
+  };
+}
+
+// ---------- 프로필 → DNA ----------
+const profCache = new Map();
+async function profileDna(hub, id) {
+  if (!profCache.has(hub)) profCache.set(hub, await (await fetch(`../data/npc-profiles/${hub}.json`)).json());
+  const j = profCache.get(hub); const p = j.profiles.find((x) => x.id === id);
+  if (!p) throw new Error(`profile not found ${hub}/${id}`);
+  return npcDna({ profile: p, hub, roleTitle: p.title, id: p.id });
+}
+
+// ---------- 모델 로드 (신 = assets/models, 구 = /__before/ 백업 클론) ----------
+const modelUrl = (who, side) => side === "before"
+  ? new URL(`../__before/npc_${who === "male" ? "base" : "female"}_skinned.gltf`, import.meta.url).href
+  : new URL(`../assets/models/npc_${who === "male" ? "base" : "female"}_skinned.gltf`, import.meta.url).href;
+const clipsUrl = new URL("../assets/models/shared_anims.gltf", import.meta.url).href;
+let clipsBundle = null;
+const figures = [];
+const tagsEl = document.getElementById("tags");
+
+/** hairMode: "bun" | "loose" | "nun" | "topknot" (숨김만 결정). who: "male" | "female" */
+async function spawn(who, side, dna, { hairMode, pos = [0, 0, 0], rotY = 0, face = true, scale = 1 } = {}) {
+  const model = await RIG.loadSkinnedModel(modelUrl(who, side), { materialFor: dnaMatFor(dna, { face }) });
+  const rig = RIG.createRig(model, clipsBundle);
+  for (const mesh of model.meshes) {
+    const slot = mesh.userData.slot || "";
+    if (slot.startsWith("hair_")) {
+      const key = "hair_" + hairMode;
+      const show = slot === key;
+      mesh.visible = show; if (!show) mesh.castShadow = false;
+    }
+    if (["skin", "eye", "hair"].includes(mesh.material.name)) mesh.receiveShadow = false;
+  }
+  const g = rig.group;
+  g.position.set(pos[0], pos[1], pos[2]); g.rotation.y = rotY; g.scale.setScalar(scale);
+  scene.add(g);
+  const fig = { rig, model, group: g, dna, hairMode, pos, rotY, who, side };
+  figures.push(fig);
+  return fig;
+}
+function tag(fig, title, sub, { cls = "", y = 2.02, fixed = null } = {}) {
+  if (NOTAG) return null;
+  const el = document.createElement("div"); el.className = "nameTag " + cls;
+  el.innerHTML = `${title}<small>${sub}</small>`;
+  if (fixed) { el.style.left = (fixed[0] * 100) + "%"; el.style.top = (fixed[1] * 100) + "%"; }
+  tagsEl.appendChild(el); fig.tag = { el, y, fixed };
+  return el;
+}
+function placeTags() {
+  const v = new THREE.Vector3();
+  for (const f of figures) {
+    if (!f.tag) continue;
+    if (f.tag.fixed) continue;
+    v.set(f.pos[0], f.tag.y, f.pos[2]).project(camera);
+    f.tag.el.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + "px";
+    f.tag.el.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight - 6) + "px";
+  }
+}
+function setCamera({ az = 0, el = 5, D = 4.2, look = [0, 1.0, 0], up = [0, 1, 0] } = {}) {
+  const a = az * Math.PI / 180, e = el * Math.PI / 180;
+  camera.up.set(...up);
+  camera.position.set(look[0] + Math.sin(a) * Math.cos(e) * D, look[1] + Math.sin(e) * D, look[2] + Math.cos(a) * Math.cos(e) * D);
+  camera.lookAt(new THREE.Vector3(...look));
+}
+const BARE_HIDE = () => { if (!BARE) return; for (const id of ["hudTop", "hudRight", "caption"]) document.getElementById(id).style.display = "none"; };
+const setHud = (title, lines, right) => {
+  BARE_HIDE();
+  document.getElementById("hudTop").innerHTML = `<b>${title}</b><br>${lines}`;
+  if (right) document.getElementById("hudRight").innerHTML = right;
+};
+const setCaption = (html) => { document.getElementById("caption").innerHTML = html; };
+
+const CMP_PAL = { robe: 0x3e5e7e, robeDark: 0x263c54, inner: 0xdcd8c8, sash: 0x8a6a3a, trousers: 0x3a3c44 };
+async function cmpDnas() {
+  const dnaM = { ...(await profileDna("hangzhou", "hz_clerk")), hairColor: 0x1a1410, palette: { ...CMP_PAL } };
+  const dnaF = { ...(await profileDna("hangzhou", "hz_gisaeng")), hairColor: 0x1c1612, palette: { ...CMP_PAL } };
+  return { dnaM, dnaF };
+}
+
+// ============================================================
+//  01 · 남녀 정면 구 vs 신 (4인 나란히)
+// ============================================================
+async function buildFront() {
+  const { dnaM, dnaF } = await cmpDnas();
+  const sideTag = (s) => (s === "before" ? { t: "구 v1 (8c89b75)", c: "old" } : { t: "신 v2 폴리시", c: "new" });
+  setCamera({ az: 0, el: 4, D: 5.5, look: [0, 0.98, 0] });
+  const xs = [-1.72, -0.58, 0.58, 1.72];
+  const plan = PAIR === "both"
+    ? [["male", "before", xs[0]], ["male", "after", xs[1]], ["female", "before", xs[2]], ["female", "after", xs[3]]]
+    : [[WHO, PAIR, 0]];
+  for (const [who, side, x] of plan) {
+    const dna = who === "male" ? dnaM : dnaF;
+    const f = await spawn(who, side, dna, { hairMode: who === "male" ? "topknot" : "bun", pos: [x, 0, 0] });
+    f.rig.setPose("idle", 0);
+    const st = sideTag(side);
+    const ttl = `${who === "male" ? "남성" : "여성"} · ${side === "before" ? "구" : "신"}`;
+    if (PAIR === "both") tag(f, ttl, side === "before" ? "어깨 파이프 캡 · 단차" : "매끈한 어깨선", { cls: side === "before" ? "old" : "new", y: 2.03 });
+    else tag(f, ttl, side === "before" ? "v1 (8c89b75)" : "v2 폴리시", { cls: side === "before" ? "old" : "new", y: 2.03 });
+  }
+  setHud("남녀 NPC 어깨선 — 구 v1 vs 신 v2 폴리시 (정면)",
+    `shot=front · pair=${PAIR} · ${innerWidth}×${innerHeight} · WebGL2 · 3점 스튜디오 조명`,
+    `<b>01 · 정면 구 vs 신</b><br>남성 · 여성 · 같은 idle · 같은 복색`);
+  setCaption(`<b>어깨선 폴리시</b> 소매 상단 오픈 림(파이프 캡) 제거 → 어깨 돔 캡 + 몸통 어깨 요크가 한 곡선으로 흘러내림 · 어깨 웨이트 Spine2/Shoulder/Arm 3단 블렌딩 · tris 남 ≤5,800 / 여 ≤5,600 유지`);
+  return { pair: PAIR, figures: figures.map((f) => ({ who: f.who, side: f.side, dna: dnaSummary(f.dna) })) };
+}
+
+// ============================================================
+//  02 · 어깨 확대 (뒷모습 · 뒤 3/4) 구 vs 신 — 한 패널에 구|신
+// ============================================================
+async function buildSh() {
+  const { dnaM, dnaF } = await cmpDnas();
+  const dna = WHO === "male" ? dnaM : dnaF;
+  const hairMode = WHO === "male" ? "topknot" : "bun";
+  const VIEWS = {
+    back: { az: 180, el: 8, D: 1.15, look: [0, 1.445, 0] },
+    back34: { az: 142, el: 16, D: 1.15, look: [0, 1.445, 0] },
+    front34: { az: 38, el: 12, D: 1.15, look: [0, 1.445, 0] },
+    front: { az: 0, el: 6, D: 1.15, look: [0, 1.445, 0] },
+    top: { az: 180, el: 42, D: 1.15, look: [0, 1.445, 0] },
+  };
+  const cam = { ...(VIEWS[VIEW] || VIEWS.back) };
+  if (PAIR === "both") cam.D = 1.3;
+  setCamera(cam);
+  const xs = PAIR === "both" ? [-0.27, 0.27] : [0];
+  const sides = PAIR === "both" ? ["before", "after"] : [PAIR];
+  for (let i = 0; i < sides.length; i++) {
+    const side = sides[i];
+    const f = await spawn(WHO, side, dna, { hairMode, pos: [xs[i], 0, 0] });
+    f.rig.setPose("idle", 0);
+    // 뒷모습·뒤 3/4 은 화면 좌우가 뒤집힌다(뒤에서 보므로 −x 가 화면 오른쪽)
+    const flip = VIEW === "back" || VIEW === "back34" || VIEW === "top";
+    const fixed = PAIR === "both" ? [(i === 0) === flip ? 0.75 : 0.25, 0.085] : [0.5, 0.085];
+    tag(f, side === "before" ? "구 v1 · 8c89b75" : "신 v2 폴리시", side === "before" ? "소매 상단 파이프 림" : "어깨 돔 + 요크", { cls: side === "before" ? "old" : "new", fixed });
+  }
+  const lbl = { back: "뒷모습 (az 180°)", back34: "뒤 3/4 (az 142°, el 16°)", front34: "앞 3/4 (az 38°)", front: "정면 (az 0°)", top: "뒤 위 (el 42°)" }[VIEW];
+  setHud(`어깨 확대 — ${WHO === "male" ? "남성" : "여성"} · ${lbl}`,
+    `shot=sh · view=${VIEW} · ${innerWidth}×${innerHeight}`, `<b>02 · 어깨 확대</b><br>구 | 신`);
+  setCaption(`<b>${WHO === "male" ? "남성 도포" : "여성 한복"} 어깨</b> ${lbl} · 소매 캡 오픈 림·단차 → 돔 캡 + 어깨 패드 브리지로 그림자 경계선 제거`);
+  return { who: WHO, view: VIEW, pair: PAIR, camera: camera.position.toArray().map((v) => +v.toFixed(3)) };
+}
+
+// ============================================================
+//  03 · 여성 3종 얼굴 클로즈업 (구 vs 신 눈썹)
+// ============================================================
+async function buildFaces() {
+  const loose = await profileDna("chongqing", "chongqing_visit_diancang_2"); // 공손예연 21세 · 반묶음
+  const bun = await profileDna("chengdu", "cd_restaurant");                  // 진선채 39세 · 쪽머리(주모)
+  const nun = await profileDna("emei", "emei_zen_master");                   // 학각 47세 · 아미 비구니 민머리
+  const X = [-0.37, 0, 0.37];
+  const fl = await spawn("female", "after", loose, { hairMode: "loose", pos: [X[0], 0, 0] });
+  const fb = await spawn("female", "after", bun, { hairMode: "bun", pos: [X[1], 0, 0] });
+  const fn = await spawn("female", "after", nun, { hairMode: "nun", pos: [X[2], 0, 0] });
+  for (const f of figures) f.rig.setPose("idle", 0);
+  setCamera({ az: 0, el: 3, D: 1.12, look: [0, 1.705, 0] });
+  const fixed = [[0.18, 0.155], [0.5, 0.155], [0.82, 0.155]];
+  const pre = PAIR === "before" ? "구 v2 · " : "신 v3 · ";
+  tag(fl, `${pre}청년 · 반묶음`, `공손예연 21세 · browAngle ${loose.browAngle} · browThick ${loose.browThick}`, { cls: "f", fixed: fixed[0] });
+  tag(fb, `${pre}중년 · 쪽머리`, `진선채 39세 · browAngle ${bun.browAngle} · browThick ${bun.browThick}`, { cls: "f", fixed: fixed[1] });
+  tag(fn, `${pre}아미 비구니 · 민머리`, `학각 47세 · browAngle ${nun.browAngle} · browThick ${nun.browThick}`, { cls: "f", fixed: fixed[2] });
+  setHud(`여성 NPC 얼굴 클로즈업 3종 — ${PAIR === "before" ? "구 v2 (직선 눈썹)" : "신 v3 (아치 눈썹)"}`,
+    `shot=faces · pair=${PAIR} · ${innerWidth}×${innerHeight}`, `<b>03 · 얼굴 DNA 3종</b><br>${PAIR === "before" ? "구 눈썹" : "신 눈썹"}`);
+  setCaption(`<b>여성 아치 눈썹</b> hero-face browArch(기본 0) · 여성만 초승달/수양버들 아치 · 두께 섬세화 · 남성·장문인·hero-face 기본 출력 픽셀 무변경`);
+  return { pair: PAIR, figures: [dnaSummary(loose), dnaSummary(bun), dnaSummary(nun)] };
+}
+
+// ============================================================
+//  04 · walk + baeboshin + raise_arms (한 성별 5컷)
+// ============================================================
+async function buildAnims() {
+  const { dnaM, dnaF } = await cmpDnas();
+  const dna = WHO === "male" ? dnaM : dnaF;
+  const hairMode = WHO === "male" ? "topknot" : "bun";
+  const X = [-1.62, -0.81, 0, 0.81, 1.62];
+  const a = await spawn(WHO, "after", dna, { hairMode, pos: [X[0], 0, 0] });
+  const b = await spawn(WHO, "after", dna, { hairMode, pos: [X[1], 0, 0] });
+  const c = await spawn(WHO, "after", dna, { hairMode, pos: [X[2], 0, 0] });
+  const d = await spawn(WHO, "after", dna, { hairMode, pos: [X[3], 0, 0] });
+  const e = await spawn(WHO, "after", dna, { hairMode, pos: [X[4], 0, 0], rotY: Math.PI });
+  a.rig.setPose("walk", 0.5);
+  b.rig.setPose("baeboshin", 0.80);
+  c.rig.setPose("baeboshin", 1.60);
+  d.rig.setPose("raise_arms", 0.75);
+  e.rig.setPose("raise_arms", 0.75);
+  setCamera({ az: 0, el: 5, D: 5.4, look: [0, 0.98, 0] });
+  const pre = WHO === "male" ? "남성" : "여성";
+  tag(a, `walk t=0.50`, "정면 · 팔 스윙", { y: 2.0 });
+  tag(b, `baeboshin t=0.80`, "우측 출권", { y: 2.0 });
+  tag(c, `baeboshin t=1.60`, "좌우 출권 103~105°", { y: 2.0 });
+  tag(d, `raise_arms t=0.75`, "양팔 수평 113°", { y: 2.0 });
+  tag(e, `raise_arms t=0.75 · 뒤`, "어깨 뒤쪽 찢김 검사", { y: 2.0 });
+  setHud(`${pre} NPC 공용 애니메이션 — walk · baeboshin · raise_arms`,
+    `shot=anims · who=${WHO} · ${innerWidth}×${innerHeight}`, `<b>04 · ${pre} 애니메이션</b><br>어깨 찢김 · 찌그러짐 · 무릎 관통 0`);
+  setCaption(`<b>공용 shared_anims.gltf</b> walk + baeboshin 0.80/1.60(출권 103~105°) + raise_arms 0.75(113° 정면/뒤) · 어깨 웨이트 Spine2→Shoulder→Arm 점진 블렌딩`);
+  return { who: WHO, poses: ["walk@0.50", "baeboshin@0.80", "baeboshin@1.60", "raise_arms@0.75", "raise_arms@0.75(back)"] };
+}
+
+// ============================================================
+//  04-B · 팔 들기 어깨 확대 (baeboshin · raise_arms) — 어깨 찢김/찌그러짐 검사
+// ============================================================
+async function buildArms() {
+  const { dnaM, dnaF } = await cmpDnas();
+  const dna = WHO === "male" ? dnaM : dnaF;
+  const hairMode = WHO === "male" ? "topknot" : "bun";
+  const X = [-1.35, -0.48, 0.48, 1.35];
+  const SIDE = PAIR === "before" ? "before" : "after";
+  const a = await spawn(WHO, SIDE, dna, { hairMode, pos: [X[0], 0, 0] });
+  const b = await spawn(WHO, SIDE, dna, { hairMode, pos: [X[1], 0, 0] });
+  const c = await spawn(WHO, SIDE, dna, { hairMode, pos: [X[2], 0, 0] });
+  const d = await spawn(WHO, SIDE, dna, { hairMode, pos: [X[3], 0, 0], rotY: Math.PI });
+  a.rig.setPose("baeboshin", 0.80); b.rig.setPose("baeboshin", 1.60);
+  c.rig.setPose("raise_arms", 0.75); d.rig.setPose("raise_arms", 0.75);
+  setCamera({ az: 0, el: 6, D: 3.1, look: [0, 1.30, 0] });
+  const pre = WHO === "male" ? "남성" : "여성";
+  tag(a, `baeboshin t=0.80`, "우측 출권 107°", { y: 1.98 });
+  tag(b, `baeboshin t=1.60`, "좌우 출권 103~105°", { y: 1.98 });
+  tag(c, `raise_arms t=0.75 · 앞`, "양팔 113°", { y: 1.98 });
+  tag(d, `raise_arms t=0.75 · 뒤`, "어깨 뒤쪽 찢김", { y: 1.98 });
+  setHud(`${pre} NPC 팔 들기 어깨 확대 — baeboshin · raise_arms (${SIDE === "before" ? "구 v1" : "신 v2"})`,
+    `shot=arms · who=${WHO} · pair=${PAIR} · ${innerWidth}×${innerHeight}`, `<b>04-B · ${pre} 어깨 확대</b><br>어깨 찢김 · 찌그러짐 0`);
+  setCaption(`<b>어깨 웨이트</b> Spine2→Shoulder→Arm 점진 블렌딩 · 출권 103~107° · 양팔 113° 어깨·소매 이음새 찢김/틈 없음`);
+  return { who: WHO, poses: ["baeboshin@0.80", "baeboshin@1.60", "raise_arms@0.75", "raise_arms@0.75(back)"] };
+}
+
+// ============================================================
+//  05 · close — 어깨 확대 단일 컷 (who · pair · view · pose) — v3 비교 패널용
+// ============================================================
+const CLOSE_VIEWS = {
+  front: { az: 0, el: 6, D: 1.5, look: [0, 1.37, 0] },
+  back: { az: 180, el: 6, D: 1.5, look: [0, 1.37, 0] },
+  under: { az: 36, el: -22, D: 1.45, look: [0.03, 1.41, 0] },
+  underL: { az: -36, el: -22, D: 1.45, look: [-0.03, 1.41, 0] },
+  side: { az: 88, el: 4, D: 1.5, look: [0, 1.37, 0] },
+  top34: { az: 28, el: 34, D: 1.45, look: [0.02, 1.43, 0] },
+  back34: { az: 145, el: 14, D: 1.5, look: [0, 1.40, 0] },
+  front34: { az: 36, el: 10, D: 1.5, look: [0, 1.37, 0] },
+  full: { az: 0, el: 3, D: 3.4, look: [0, 0.95, 0] },
+  fullb34: { az: 145, el: 12, D: 3.4, look: [0, 0.95, 0] },
+  fullside: { az: 90, el: 4, D: 3.4, look: [0, 0.95, 0] },
+};
+const CLOSE_POSES = { raise: ["raise_arms", 0.75], bae08: ["baeboshin", 0.80], bae16: ["baeboshin", 1.60], idle: ["idle", 0], walk: ["walk", 0.5], bow: ["bow", 0.8] };
+async function buildClose() {
+  const { dnaM, dnaF } = await cmpDnas();
+  const dna = WHO === "male" ? dnaM : dnaF;
+  const hairMode = WHO === "male" ? "topknot" : "bun";
+  const SIDE = PAIR === "before" ? "before" : "after";
+  const cam = { ...(CLOSE_VIEWS[VIEW] || CLOSE_VIEWS.front) };
+  const zoomK = parseFloat(q.get("z") || "1"); if (zoomK > 0) cam.D = cam.D * zoomK;
+  setCamera(cam);
+  const f = await spawn(WHO, SIDE, dna, { hairMode, pos: [0, 0, 0] });
+  const [clipName, t] = CLOSE_POSES[POSE] || CLOSE_POSES.raise;
+  f.rig.setPose(clipName, t);
+  BARE_HIDE();
+  document.getElementById("hudTop").style.display = "none";
+  document.getElementById("hudRight").style.display = "none";
+  document.getElementById("caption").style.display = "none";
+  return { who: WHO, side: SIDE, view: VIEW, pose: POSE, camera: camera.position.toArray().map((v) => +v.toFixed(3)) };
+}
+
+// ============================================================
+async function main() {
+  clipsBundle = await RIG.loadSharedClips(clipsUrl);
+  let report = {};
+  if (SHOT === "front") report = await buildFront();
+  else if (SHOT === "sh") report = await buildSh();
+  else if (SHOT === "faces") report = await buildFaces();
+  else if (SHOT === "anims") report = await buildAnims();
+  else if (SHOT === "arms") report = await buildArms();
+  else if (SHOT === "close") report = await buildClose();
+  else throw new Error("unknown shot " + SHOT);
+  scene.updateMatrixWorld(true);
+  renderer.render(scene, camera);
+  placeTags();
+  window.__report = report;
+  document.body.dataset.ready = "1";
+}
+main().catch(showError);
+</script>
+</body>
+</html>

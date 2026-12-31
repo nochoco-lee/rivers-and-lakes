@@ -6,7 +6,7 @@
 // 숫자 능력치는 머리 위에 띄우지 않는다(사용자 "보여 주지 말고 겪게 하라").
 // 인물 살펴보기에서는 통일된 36단계 무협 경지(9대 경지 × 4소경지)로만 표현한다 — realm.js.
 //   예: 혜공 무공 96 → 현경 초입 · 청운 경공 86 → 초절정 중기 · 진소이 무공 11 → 범인 후기
-import { realmFromScore } from "./realm.js?v=202612311300";
+import { realmFromScore } from "./realm.js?v=202612311430";
 
 /** 0..100 능력치 → 36단계 경지 등급 { key, name, title, note, realm }. */
 export function qualitativeTier(score) {
@@ -187,7 +187,7 @@ export const NPC_PROFILE_SPLIT_HUBS = [
   "hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village",
   "magyo_hq", "magyo_outpost", "surochae", "nokrim", "heukdo", "nanman", "bukhae", "gaebang", "border_market",
 ];
-export const NPC_PROFILE_VERSION = "202612311300";
+export const NPC_PROFILE_VERSION = "202612311430";
 const hubProfiles = new Map();   // hubId -> profiles[]
 const hubRequests = new Map();   // hubId -> Promise<profiles[]|null>
 const hubFailedAt = new Map();   // hubId -> 마지막 실패 시각(ms)

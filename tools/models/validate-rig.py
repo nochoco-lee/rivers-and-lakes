@@ -301,10 +301,14 @@ def main():
     nb = check_model("npc_base_skinned.gltf") if os.path.exists(os.path.join(MODELS, "npc_base_skinned.gltf")) else None
     if nb and c and nb["bones"] != c["bones"]:
         fail("npc_base bone list differs from character")
+    nf = check_model("npc_female_skinned.gltf") if os.path.exists(os.path.join(MODELS, "npc_female_skinned.gltf")) else None
+    if nf and c and nf["bones"] != c["bones"]:
+        fail("npc_female_base bone list differs from character")
     an = check_anims("shared_anims.gltf")
     print("\n== SUMMARY")
     print(json.dumps({"hero_abbot_skinned": a, "character_skinned": c, "hero_player_skinned": h,
-                      "hero_wudang_master_skinned": w, "hero_huashan_master_skinned": hs, "npc_base_skinned": nb, "shared_anims": an,
+                      "hero_wudang_master_skinned": w, "hero_huashan_master_skinned": hs, "npc_base_skinned": nb,
+                      "npc_female_skinned": nf, "shared_anims": an,
                       "bones": len(BONES), "deform": DEFORM, "failures": len(fails)}, ensure_ascii=False, indent=1))
     if fails:
         print(f"\nVALIDATION FAILED ({len(fails)} issues)")

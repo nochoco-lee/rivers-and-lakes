@@ -1,6 +1,6 @@
 // hero-face.js — 주인공의 머리: 이목구비를 조각한 두상, 눈, 눈꺼풀, 귀, 목과 얼굴 텍스처.
-import { sample, spline, mix, clamp } from "./geom.js?v=202612311300";
-import { canvasTexture, random } from "./hero-mesh.js?v=202612311300";
+import { sample, spline, mix, clamp } from "./geom.js?v=202612311430";
+import { canvasTexture, random } from "./hero-mesh.js?v=202612311430";
 
 const CHIN = 1.598, CROWN = 1.869, EYE_Y = 1.728, EYE_X = 0.031;
 // [y, 반폭, 앞 깊이, 뒤 깊이]
@@ -56,7 +56,7 @@ const SKIN = "#c58c69";
 /**
  * 얼굴 텍스처 페인터 (장문인 1024px · 일반 NPC 256px 공용).
  * o = { skin, brow("r,g,b"), browStroke("r,g,b"), age(주름 0..1), stubble(수염자국 0..1) } — 기존 장문인·주인공 공용 옵션
- *   + NPC DNA 옵션(모두 생략하면 기존과 같은 얼굴): eyeY·eyeScale·eyeAngle·lidLine, browAngle·browThick·browGap·browLen,
+ *   + NPC DNA 옵션(모두 생략하면 기존과 같은 얼굴): eyeY·eyeScale·eyeAngle·lidLine, browAngle·browThick·browGap·browLen·browArch(기본 0=직선/검미, >0=초승달 아치),
  *     noseWidth·noseLen, mouthWidth·mouthThick·mouthCurve·lipTone·lipTone2·lipLine, flush, mole:[x,y], seed
  * W 가 256 이면 선 굵기·점 반경을 W/1024 로 줄여 저해상도에서도 같은 비례를 유지한다(1024 = 1 → 기존 출력 무변경).
  */
@@ -65,6 +65,7 @@ export function paintFace(ctx, W, H, o = {}) {
   const age = o.age || 0, brow = o.brow || "44,24,16", browStroke = o.browStroke || o.brow || "30,16,10";
   const eyeY = o.eyeY ?? EYE_Y, eyeS = o.eyeScale ?? 1, eyeA = o.eyeAngle ?? 0;
   const browA = o.browAngle ?? 0, browT = o.browThick ?? 1, browG = o.browGap ?? 0, browL = o.browLen ?? 1;
+  const browArch = o.browArch ?? 0; // 0(기본) = 기존 직선·검미 그대로 · >0 = 초승달/수양버들 아치 (여성 NPC 옵트인)
   const noseW = o.noseWidth ?? 1, noseL = o.noseLen ?? 0;
   const mouthW = o.mouthWidth ?? 1, mouthT = o.mouthThick ?? 1, mouthC = o.mouthCurve ?? 0;
   const lipTone = o.lipTone || "158,82,72", lipTone2 = o.lipTone2 || "178,98,86", lipLine = o.lipLine || "86,36,30";
@@ -114,14 +115,29 @@ export function paintFace(ctx, W, H, o = {}) {
     ? [[0.0115, 1.7425], [0.024, 1.747], [0.038, 1.7522], [0.0535, 1.7545]]
     : [[bx0, 1.7425], [bx0 + 0.0125 * bs, 1.747 + browA * 0.0125 * browL],
        [bx0 + 0.0265 * bs, 1.7522 + browA * 0.0265 * browL], [bx0 + 0.042 * bs, 1.7545 + browA * 0.042 * browL]];
+  // browArch 아치: kk(0=안쪽 → 1=바깥 꼬리)에 따른 윗방향 오프셋. 정점은 kk≈0.6(눈꼬리 위), 꼬리는 살짝 내려앉는다.
+  //   browArch=0(기본)이면 archAt·archSlope 모두 정확히 0 이라 아래 계산이 기존 코드와 비트 단위로 같다.
+  const browArchOn = browArch > 0;
+  const archTail = (kk) => { const t = clamp((kk - 0.60) / 0.40, 0, 1); return t * t * (3 - 2 * t); };
+  // 기본 직선 눈썹은 안쪽 1.7425 → 바깥 1.7545 로 12mm 치솟아 있다(검미). 아치는 그 상승분을 −12mm·kk 로 상쇄하고
+  //   그 위에 +4.4mm·sin(π·kk^1.3) (정점 kk≈0.6, 눈꼬리 위) 를 얹어, 안쪽→정점 +4mm 솟고 꼬리는 정점보다 5mm 내려앉는
+  //   완만한 초승달/수양버들 곡선을 만든다(꼬리 끝은 안쪽 끝보다 1mm 낮다).
+  const archAt = (kk) => browArch * (-0.0120 * kk + 0.0044 * Math.sin(Math.PI * Math.pow(kk, 1.3)) - 0.0008 * archTail(kk));
+  const archSlope = (kk) => { if (!browArchOn) return 0; const a = Math.max(0, kk - 0.02), b = Math.min(1, kk + 0.02); return (archAt(b) - archAt(a)) / ((b - a) * 0.042 * browL); };
   for (const s of [-1, 1]) {
     const line = spline(browPts, 24);
     line.forEach(([x, y], i) => {
-      const kk = i / (line.length - 1), th = mix(0.0042, 0.0013, kk) * browT;
-      spot(s * x, y, 0.0042 * browT, th * 1.25, brow, 0.3);
+      const kk = i / (line.length - 1);
+      const yb = browArchOn ? y + archAt(kk) : y;
+      // browArch>0: 안쪽이 가늘고 가운데가 두툼한 버들잎 곡선 · 0 이면 기존 두께 그대로
+      const sinA = browArchOn ? Math.pow(Math.sin(Math.PI * Math.pow(kk, 1.05)), 0.85) : 0;
+      const th = browArchOn ? browT * (0.0009 + 0.0005 * (1 - kk) + 0.0020 * sinA) : mix(0.0042, 0.0013, kk) * browT;
+      const wS = browArchOn ? th * 0.86 : 0.0042 * browT;
+      spot(s * x, yb, wS, th * 1.25, brow, 0.3);
       for (let h = 0; h < 4; h++) {
-        const ox = x + (rnd() - 0.5) * 0.002, oy = y + (rnd() - 0.5) * th * 1.7;
-        const [ax, ay] = P(s * ox, oy), [bx, by] = P(s * (ox + 0.0055 * browL), oy + mix(0.0028, 0.0004, kk) * browL);
+        const ox = x + (rnd() - 0.5) * 0.002, oy = yb + (rnd() - 0.5) * th * 1.7;
+        const rise = browArchOn ? archSlope(kk) * 0.0055 * browL : mix(0.0028, 0.0004, kk) * browL;
+        const [ax, ay] = P(s * ox, oy), [bx, by] = P(s * (ox + 0.0055 * browL), oy + rise);
         ctx.strokeStyle = `rgba(${browStroke},${0.5 + rnd() * 0.4})`; ctx.lineWidth = 1.4 * k;
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
       }

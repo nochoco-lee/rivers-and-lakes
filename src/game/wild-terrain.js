@@ -1,4 +1,4 @@
-import { GEOGRAPHY, WORLD_ROUTES, bridgePoints, distToSeg, hubLayoutOf, hubWorldPos, portWorldPos, riverAtWorld, riverSegments, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612311300";
+import { GEOGRAPHY, WORLD_ROUTES, bridgePoints, distToSeg, hubLayoutOf, hubWorldPos, portWorldPos, riverAtWorld, riverSegments, terrainAtWorld, worldFromLonLat } from "./data.js?v=202612311430";
 
 export const WILD_LAKE_WATER_Y = 0.08;
 const LAKE_CELL = 300;
