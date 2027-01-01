@@ -243,7 +243,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     "never"); // 실내 마루
   const shellBefore = occluderSnapshot(g);
   // 문·현판·문기둥·등롱·세로 간판 치수 한 벌 (sign-clearance.js — 현판을 가리지 않는 상호 여유)
-  const L = openHallSignLayout(w, d, hWall);
+  const L = openHallSignLayout(w, d, hWall, { signDrop: opts.signDrop || 0 });
   // 벽: 뒷벽·옆벽 통짜, 앞벽은 문 구멍 + 인방
   const t = 0.35, doorW = L.doorW, doorH = L.doorH;
   const wallSeg = (lw, ld, lx, lz) => { box(lw, hWall, ld, wallColor, lx, hWall / 2, lz, M.chunkGroup, "wall"); colLocal(lx, lz, lw, ld, hWall); };

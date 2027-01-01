@@ -48,14 +48,20 @@ export function openHallWallHeight(h, pagoda = false) {
   return pagoda ? Math.max(4.6, Math.min(6.2, h * 0.22)) : h;
 }
 
-/** openBuilding() 문·현판·문기둥·등롱·세로 간판의 로컬 치수 한 벌 (로컬 +z = 정문 앞). */
-export function openHallSignLayout(w, d, hWall) {
+/**
+ * openBuilding() 문·현판·문기둥·등롱·세로 간판의 로컬 치수 한 벌 (로컬 +z = 정문 앞).
+ * opts.signDrop: 현판을 그만큼 내려 단다(기본 0). 낙양 겹처마 변주처럼 처마·들보 장식이
+ * 현판 윗부분 앞을 지나가는 건물에서만 쓴다(luoyang-buildings.js DOUBLE_EAVE_SIGN_DROP).
+ * 문기둥·등롱·매단 기둥은 모두 signBottom 에서 파생되므로 함께 내려온다.
+ */
+export function openHallSignLayout(w, d, hWall, opts = {}) {
   const doorW = w >= DOOR_WIDE_MIN ? DOOR_W_WIDE : DOOR_W_NARROW;
   const doorH = Math.min(DOOR_MAX_H, hWall - 0.5);
 
   const signW = Math.min(w * SIGN_W_FRAC, SIGN_W_MAX);
-  const signY = hWall - SIGN_CENTER_UP;
-  const signBottom = signY - SIGN_BACKING_H / 2; // = hWall - 0.98
+  const signDrop = Math.max(0, Number(opts.signDrop) || 0);
+  const signY = hWall - SIGN_CENTER_UP - signDrop;
+  const signBottom = signY - SIGN_BACKING_H / 2; // = hWall - 0.98 - signDrop
   const signTop = signY + SIGN_BACKING_H / 2;
   const signBackZ = d / 2 + SIGN_BACKING_OFF;
   const signBackFrontZ = signBackZ + SIGN_BACKING_D / 2;
@@ -87,7 +93,7 @@ export function openHallSignLayout(w, d, hWall) {
   const vboardY = hWall - VBOARD_CENTER_UP;
 
   return {
-    doorW, doorH, signW, signY, signBottom, signTop,
+    doorW, doorH, signW, signY, signDrop, signBottom, signTop,
     signBackZ, signBackFrontZ, signPlaneZ, wallFrontZ, lintelFrontZ,
     pillarX, pillarZ, pillarR: PILLAR_R, pillarFrontZ, pillarH, pillarTopY,
     lampX, lampZ, lampR: LAMP_R, lampH: LAMP_H, lampY, lampTopY,

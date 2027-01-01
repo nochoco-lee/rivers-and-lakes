@@ -6,6 +6,7 @@
 //  · gable-shop  : 단층 맞배지붕 상가 — 처마 위 맞배 박공 + 앞 처마 문틀 + 문 옆 등롱 2 + 현판
 //  · two-story   : 2층 주루 발코니형 — 옥상 위 2층 누각 + 난간 회랑 + 창호 + 맞배 지붕
 //  · double-eave : 겹처마 팔작지붕 관아/고택 — 아래 겹처마 띠 + 두툼한 용마루·치미 + 앞 주랑 기둥 4
+//    (현판 앞을 가로지르지 않도록 들보는 현판 좌우 바깥만 잇고, 현판은 DOUBLE_EAVE_SIGN_DROP 만큼 내려 단다)
 //  · lean-to     : 약방·대장간·찻집형 — 앞쪽 긴 줄무늬 차양 + 측면 격자창 + 세로 깃발
 //  · palette 0~2 : 따뜻한 황갈·청회·먹회 벽조 × 주홍 기둥 × 먹회 기와(정점색)
 // 결정론: 같은 레이아웃 → 같은 변주·같은 지오메트리. 문 앞 통행로(|lx|<1.9, 0~3.2m, y<2.4)와
@@ -13,6 +14,13 @@
 // (테스트 tests/luoyang-pilot.test.ts 가 생성 정점과 기둥 목록으로 검사).
 import { Part } from "./geom.js";
 import { addGableRoof, addSkirtRoof } from "./luoyang-street.js";
+import { SIGN_W_FRAC, SIGN_W_MAX } from "./sign-clearance.js";
+
+// 겹처마(관아·고택) 열린 건물의 가로 현판 내림값(m).
+// 아래 겹처마 띠 끝단(아랫면 h-0.182)과 주랑 들보(h-0.42~h-0.22)가 현판 글씨 윗획(h-0.28)보다
+// 낮은 높이에서 앞을 지나가 낮은 카메라에서 글씨 윗획을 덮었다(2027-01-01 명당주루 제보).
+// 현판을 이만큼 내려 글씨 윗획을 h-0.68 으로 내리면 기본·측면·근접·위 45° 카메라 어디서도 가리지 않는다.
+export const DOUBLE_EAVE_SIGN_DROP = 0.4;
 
 // 문·간판 보호 구역: 정문 앞 |lx| < 3.4m 는 전 높이(0~h)에서 기둥·수직 부재 금지.
 export const DOOR_GUARD_HALF = 3.4;
@@ -213,8 +221,10 @@ function decorate(g, lp, lg, bulbs) {
     // 상층 처마 밑 등롱 2
     for (const s of [-1, 1]) addBulb(s * (ufW / 2 + 0.15), y0 + ufH - 0.3, zc + ufD / 2 + 0.55, false, 0.95);
   } else if (variant === "double-eave") {
-    // 1) 아래 겹처마 띠 (기존 처마 바로 아래에서 1.35m 더 내민 두 번째 처마선)
-    addSkirtRoof(lp, 0, h + 0.12, 0, w, d, 1.35, 0.42, tile);
+    // 1) 아래 겹처마 띠 (기존 처마 바로 아래에서 1.05m 더 내민 두 번째 처마선)
+    //    처마 안쪽 끝은 기존 처마면(h+0.207)에 맞춰 숨고, 바깥 끝 아랫면은 h-0.182 로 올린다
+    //    (예전 h+0.12·drop 0.42·ext 1.35 는 끝 아랫면이 h-0.36 이라 현판 글씨 윗획 h-0.28 을 덮었다).
+    addSkirtRoof(lp, 0, h + 0.16, 0, w, d, 1.05, 0.28, tile);
     // 2) 두툼한 용마루 + 치미
     const ry = h + 1.25;
     lp.box(ridgeHalf * 2 + 0.36, 0.3, 0.44, tile, 0, ry + 0.34, 0);
@@ -237,7 +247,11 @@ function decorate(g, lp, lg, bulbs) {
       // 기둥 머리와 벽을 잇는 들보
       lp.box(0.14, 0.16, 1.15, P.beam, px, h - 0.24, zf + 0.55);
     }
-    lp.box(w - 2.0, 0.2, 0.16, P.beam, 0, h - 0.32, pz);
+    // 주랑 들보: 현판 앞을 가로지르지 않도록 현판 좌우 바깥(|lx| ≥ max(현판 반폭+0.5, PILLAR_MIN_X))만 잇는다
+    const beamInner = Math.max(Math.min(w * SIGN_W_FRAC, SIGN_W_MAX) / 2 + 0.5, PILLAR_MIN_X);
+    const beamOuter = w / 2 - 1.0;
+    if (beamOuter - beamInner > 0.3) for (const s of [-1, 1])
+      lp.box(beamOuter - beamInner, 0.2, 0.16, P.beam, s * (beamInner + beamOuter) / 2, h - 0.32, pz);
   } else { // lean-to
     // 1) 앞쪽 긴 줄무늬 차양 (기둥 4개)
     const awW = Math.min(w * 0.8, 20);
@@ -275,6 +289,23 @@ function decorate(g, lp, lg, bulbs) {
     lp.box(0.5, 0.08, 0.05, P.trim, bx, h - 0.48, zf + 0.95);
   }
   return lp;
+}
+
+// ---------- 변주 조회 (건설 시점: 겹처마 열린 건물의 현판 내림값) ----------
+const _planCache = new WeakMap();
+/** hall 원소 하나의 낙양 변주 이름("double-eave" 등). 낙양이 아니거나 변주 대상이 아니면 null. */
+export function luoyangVariantOf(layout, el) {
+  if (!layout || layout.id !== "luoyang" || !isVariantHall(el)) return null;
+  let plan = _planCache.get(layout);
+  if (!plan) { plan = luoyangBuildingPlan(layout); _planCache.set(layout, plan); }
+  const i = (layout.elements || []).filter(isVariantHall).indexOf(el);
+  return i >= 0 ? plan.buildings[i].variant : null;
+}
+/** 열린 건물에 넘기는 현판 내림값(m). 겹처마 열린 건물만 DOUBLE_EAVE_SIGN_DROP, 나머지 0. */
+export function luoyangSignDrop(layout, el) {
+  if (luoyangVariantOf(layout, el) !== "double-eave") return 0;
+  const open = el.open ?? !!el.sign;
+  return open && el.sign ? DOUBLE_EAVE_SIGN_DROP : 0;
 }
 
 export function luoyangBuildingPart(bplan) {

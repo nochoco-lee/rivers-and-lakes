@@ -24,6 +24,7 @@ import { batchStaticGroups } from "./static-batch.js";
 import { windMat } from "./wind.js";
 import { cityDressPlan, isCityDressLayout } from "./city-dress.js";
 import { buildLuoyangPilot } from "./luoyang-pilot.js";
+import { luoyangSignDrop } from "./luoyang-buildings.js";
 import { roadDetailPoints } from "./ground-detail.js";
 import { buildArenaStage } from "./arena-kit.js";
 import { arenaZonesFromLayout } from "./duel-rules.js";
@@ -80,7 +81,10 @@ export function buildLayoutElement(el, loc, layout = null) {
           minZ: el.z - cd0 / 2, maxZ: el.z + cd0 / 2 }); }
       const g = building(el.x, el.z, el.w || 8, el.d || 6, el.h || 3.4, baseY,
         el.wallColor ?? 0xe8dcc0, el.roofColor ?? 0x4a4a55, el.sign || null,
-        { open, facility: el.facility, rotationY: el.rotationY || 0, pagoda: !!el.landmark });
+        // 낙양 겹처마(double-eave) 열린 건물은 아래 겹처마 띠·주랑 들보가 현판 윗획 앞을 지나므로
+        // openBuilding 이 현판을 그만큼 내려 단다 (다른 거점·변주는 0 그대로).
+        { open, facility: el.facility, rotationY: el.rotationY || 0, pagoda: !!el.landmark,
+          signDrop: loc && loc.id === "luoyang" ? luoyangSignDrop(layout, el) : 0 });
       if (!open && el.rotationY && g) {
         g.rotation.y = el.rotationY;
         const [cw, cd] = rotatedColliderDims(el.w || 8, el.d || 6, el.rotationY);
