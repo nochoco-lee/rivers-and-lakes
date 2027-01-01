@@ -249,7 +249,9 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
       // 깊은 야생일수록 색이 들쭉날쭉(흙·풀 섞임)하고 폭 가장자리가 불규칙하다.
       const mottle = (roadSmoothRoll(s.x + 11, s.z - 7) - 0.5) * (q > 0.6 ? 0.04 : 0.09);
       tone.copy(cRoad).lerp(cDirt, (1 - q) * 0.9);
-      center.copy(tone).lerp(cGround, (1 - q) * 0.50 + mottle);
+      // 중심은 흙빛을 유지한다. 지면 초록을 절반 섞으면 연두 띠로 읽힌다
+      // (2027-01-02 무한 북동쪽 관도 보고). 풀 섞임은 가장자리에서만 강하게.
+      center.copy(tone).lerp(cGround, (1 - q) * 0.22 + mottle);
       edge.copy(tone).lerp(cGround, 0.30 + (1 - q) * 0.54 + mottle);
       const hw = s.halfWidth *
         (q < 0.3 ? 1 + (roadSmoothRoll(s.x + 3, s.z + 5) - 0.5) * 0.24 : 1 - (1 - q) * 0.08);

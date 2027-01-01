@@ -10,6 +10,7 @@ import { cancelMenu } from "./actions.js";
 import { toggleArmed } from "./armed.js";
 import { CAM_DEFAULT_PITCH, clampCamPitch } from "./camera-orbit.js";
 import { clampFirstPersonPitch } from "./first-person-core.js";
+import { parseTimeScale } from "./time-scale.js";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, technique: false, interact: false, disguise: false, meditate: false,
@@ -148,10 +149,13 @@ document.addEventListener("touchmove", (e) => {
   if (!isScrollableTouchTarget(e.target)) e.preventDefault();
 }, { passive: false });
 // 배속 조절 (검증용, 기본 6배속=하루 실제 4시간)
-document.querySelectorAll(".speedBtn").forEach((btn) => {
+// .speedBtn은 표시 설정·저장 버튼도 쓰는 공용 스킨 클래스라, data-scale 있는
+// 버튼에만 배속 핸들러를 단다. 없으면 Number(undefined)=NaN이 timeScale에
+// 들어가 gameMin·평판까지 오염된다 (2027-01-02 위치 표시 검은 화면).
+document.querySelectorAll(".speedBtn[data-scale]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    S.timeScale = Number(btn.dataset.scale);
-    document.querySelectorAll(".speedBtn").forEach((b) => b.classList.toggle("on", b === btn));
+    S.timeScale = parseTimeScale(btn.dataset.scale, S.timeScale);
+    document.querySelectorAll(".speedBtn[data-scale]").forEach((b) => b.classList.toggle("on", b === btn));
     toast(`⏱ 배속 ${S.timeScale}x — ${fmtClock(S.gameMin)}`, 1800);
   });
 });

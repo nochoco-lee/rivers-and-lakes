@@ -45,6 +45,7 @@ import { canWaterWalk, waterWalkDrainPerSec, isFishingHub, WATER_WALK } from "./
 import { JUMP_CHARGE_MAX_SEC, dashEnergyTickCost, dashShouldContinue, uiInputFocused } from "./movement.js";
 import { waterStateAt } from "./water-state.js";
 import { isOnImperialRoad, nearestImperialRoad, roadSpeedFactor } from "./imperial-road.js";
+import { safeElapsedGameMin } from "./time-scale.js";
 
 // 날씨 노출 런타임 상태 (세이브 제외): 직전 틱 야외 노출 여부(전환 토스트 1회용), 한기 경고 쿨다운
 let weatherExposedPrev = false;
@@ -81,7 +82,7 @@ export function step(dt) {
   updateArmed(dt); // 무장 단속: 경고→유예→치안 담당 공격 (armed.js)
   updateWildlife(dt, hurtPlayer); // 야외 산짐승 스폰·행동·반격 (wildlife.js)
   // 게임 시간 전진: 실제 dt초 × 배속 / 60 = 게임 분 (코어 time.ts 미러)
-  const elapsedGameMin = dt * S.timeScale / 60;
+  const elapsedGameMin = safeElapsedGameMin(dt, S.timeScale);
   S.gameMin += elapsedGameMin;
   updateFrontline(); // 접경 전선 일일 진행: 사건·함락/탈환·예고 소문 (frontline.js)
   updatePlayerSect(); // 자기 문파 일일 정산: 유지비·제자 수입/이탈 (player-sect.js)

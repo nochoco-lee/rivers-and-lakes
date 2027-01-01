@@ -9,6 +9,7 @@ import { toast } from "./ui.js";
 import { updateTraces } from "./systems.js";
 import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js";
 import { MAP_LABEL_HEIGHT, MAP_LABEL_TOP, mapLabelCandidateOffsets, mapNearestNodeHit } from "./map-label-core.js";
+import { safeAdvanceAmount } from "./time-scale.js";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -360,7 +361,8 @@ export function selectMapLocation(id) { // 정보만 보여준다. 이동 버튼
   $("mapInfo").innerHTML = html;
   renderMap();
 }
-export function advanceGameTime(gameMin) { // 이동 중에도 세계는 흐른다
+export function advanceGameTime(rawGameMin) { // 이동 중에도 세계는 흐른다
+  const gameMin = safeAdvanceAmount(rawGameMin); // NaN 전진은 평판까지 오염시킨다
   S.gameMin += gameMin;
   updateFrontline(); // 시간 점프만큼 접경 전선도 진행한다 (frontline.js)
   updateTraces();
