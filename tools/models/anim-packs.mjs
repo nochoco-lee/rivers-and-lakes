@@ -455,6 +455,122 @@ export function palmClawHipsAt(t, skels = SKELS) {
 }
 
 // ============================================================
+//  anims_palm #4: kick_snap — 2.3s 일반 초식(5연타, 무영각 계열 · 쾌속 연각 + 회전 강킥 피니시)
+//    · Hit 1 (0.30s, 14%): [기] 오른다리 빠른 전방 직차기
+//    · Hit 2 (0.68s, 16%): [승] 왼다리 날카로운 측면 돌려차기
+//    · Hit 3 (1.08s, 15%): [승] 오른다리 높은 앞차기 (무영 연타 1)
+//    · Hit 4 (1.44s, 15%): [전] 왼다리 빠른 채찍 차기 (무영 연타 2)
+//    · Hit 5 (1.90s, 40%): [결] 축기 후 몸을 크게 틀어 뻗는 오른다리 강킥 피니시
+//    · 1.96s 이후 이동/다음 입력 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const KICK_SNAP_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.3,
+  loop: false,
+  cancelAfter: 1.96,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.30, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.20 },
+    { t: 0.68, dmgRatio: 0.16, sfx: "whoosh", stagger: 0.22 },
+    { t: 1.08, dmgRatio: 0.15, sfx: "hit",    stagger: 0.24 },
+    { t: 1.44, dmgRatio: 0.15, sfx: "hit",    stagger: 0.26 },
+    { t: 1.90, dmgRatio: 0.40, sfx: "heavy",  fx: "shadow_kick_wave", stagger: 0.58 },
+  ],
+};
+
+const KICK_SNAP_KEYS = {
+  guard: [[0, 0], [0.16, 0.90], [2.04, 0.85], [2.26, 0], [2.3, 0]],
+  // 오른발 킥: 1타(0.30), 3타(1.08 고각), 5타(1.90 피니시)
+  rKick: [
+    [0, 0], [0.16, 0], [0.30, 1.0], [0.40, 0.65], [0.54, 0],
+    [0.92, 0], [1.08, 1.08], [1.18, 0.72], [1.30, 0],
+    [1.72, 0], [1.90, 1.18], [2.02, 0.88], [2.22, 0], [2.3, 0],
+  ],
+  // 왼발 킥: 2타(0.68 돌려차기), 4타(1.44 채찍차기)
+  lKick: [
+    [0, 0], [0.52, 0], [0.68, 1.02], [0.78, 0.68], [0.92, 0],
+    [1.28, 0], [1.44, 1.04], [1.54, 0.68], [1.68, 0], [2.3, 0],
+  ],
+  // 무릎 접기(차기 직전 챔버 + 회수)
+  rCham: [
+    [0, 0], [0.14, 0], [0.22, 0.92], [0.30, 0.08], [0.44, 0.42], [0.54, 0],
+    [0.90, 0], [0.99, 0.95], [1.08, 0.06], [1.22, 0.45], [1.30, 0],
+    [1.64, 0], [1.78, 1.05], [1.90, 0.06], [2.08, 0.42], [2.22, 0], [2.3, 0],
+  ],
+  lCham: [
+    [0, 0], [0.50, 0], [0.59, 0.92], [0.68, 0.08], [0.82, 0.42], [0.92, 0],
+    [1.26, 0], [1.35, 0.92], [1.44, 0.08], [1.58, 0.42], [1.68, 0], [2.3, 0],
+  ],
+  // 돌려차기·피니시 회전(Y+ = 왼회전, Y- = 오른회전)
+  twist: [
+    [0, 0], [0.30, 0.24], [0.54, 0], [0.68, -0.58], [0.92, 0],
+    [1.08, 0.34], [1.30, 0], [1.44, -0.48], [1.62, -0.34],
+    [1.76, -0.56], [1.90, 0.72], [2.06, 0.42], [2.26, 0], [2.3, 0],
+  ],
+  // 고각 발차기 시 상체 후방 균형 기울기
+  leanBack: [
+    [0, 0], [0.30, 0.26], [0.54, 0.08], [0.68, 0.30], [0.92, 0.08],
+    [1.08, 0.34], [1.30, 0.08], [1.44, 0.28], [1.68, 0.14],
+    [1.90, 0.44], [2.04, 0.30], [2.24, 0], [2.3, 0],
+  ],
+};
+
+export function kickSnapPose(t) {
+  const g = easeKeys(KICK_SNAP_KEYS.guard, t);
+  const rk = easeKeys(KICK_SNAP_KEYS.rKick, t);
+  const lk = easeKeys(KICK_SNAP_KEYS.lKick, t);
+  const rc = easeKeys(KICK_SNAP_KEYS.rCham, t);
+  const lc = easeKeys(KICK_SNAP_KEYS.lCham, t);
+  const tw = easeKeys(KICK_SNAP_KEYS.twist, t);
+  const lb = easeKeys(KICK_SNAP_KEYS.leanBack, t);
+  const rkC = Math.min(1.08, rk), lkC = Math.min(1.04, lk);
+  const rActive = Math.min(1, rk + rc), lActive = Math.min(1, lk + lc);
+
+  // 상체는 균형을 잡기 위해 뒤로 약간 젖히고, 시선은 정면 고정
+  const hipsQ = qEuler(-0.22 * lb, 0.30 * tw, 0.10 * (lkC - rkC));
+  const spineQ = qEuler(-0.14 * lb + 0.08 * g, 0.22 * tw, 0);
+  const spine1Q = qEuler(-0.10 * lb + 0.08 * g, 0.18 * tw, 0);
+  const spine2Q = qEuler(-0.04 * lb + 0.06 * g, 0.16 * tw, 0);
+  const neckQ = qEuler(0.24 * lb, -0.44 * tw, 0);
+  const headQ = qEuler(0.22 * lb, -0.42 * tw, 0);
+
+  // 팔: 타이트한 쌍장 가드 + 발차기 반동 균형 스윙
+  const LA = armYaw(-0.34 * tw, -0.68 * g + 0.42 * lkC, 0.22 * g + 0.24 * lkC, -1.62 * g + 0.36 * lkC);
+  const RA = armYaw(-0.34 * tw, -0.68 * g + 0.42 * rkC, -0.22 * g - 0.24 * rkC, -1.62 * g + 0.36 * rkC);
+
+  // 다리: 챔버(무릎 접기) → 쭉 뻗는 스냅 킥(knee ≈ 0.06) → 지지발 미세 굴곡
+  const lHipX = -1.28 * lkC - 1.12 * lc * (1 - lkC * 0.85) - 0.08 * g * (1 - lActive);
+  const rHipX = -1.32 * rkC - 1.16 * rc * (1 - rkC * 0.85) - 0.08 * g * (1 - rActive);
+  const hipL = qEuler(lHipX, 0.16 * lkC, 0.08 * g + 0.26 * lkC);
+  const hipR = qEuler(rHipX, -0.16 * rkC, -0.08 * g - 0.24 * rkC);
+  const kneeL = qX(Math.max(0.05, 1.48 * lc * (1 - lkC * 0.90) + 0.14 * g * (1 - lActive)));
+  const kneeR = qX(Math.max(0.05, 1.48 * rc * (1 - rkC * 0.90) + 0.14 * g * (1 - rActive)));
+
+  const legChain = (up, leg) => qMul(qMul(hipsQ, up), leg);
+  const footL = lkC > 0.12 ? qX(0.32 * lkC) : qMul(qInv(legChain(hipL, kneeL)), qY(0.10 * g));
+  const footR = rkC > 0.12 ? qX(0.32 * rkC) : qMul(qInv(legChain(hipR, kneeR)), qY(-0.10 * g));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.14 * g), RightShoulder: qY(0.14 * g),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qX(-0.34 * g),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qX(-0.34 * g),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(0.24 * lkC),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(0.24 * rkC),
+  });
+}
+export function kickSnapHipsAt(t, skels = SKELS) {
+  const rk = easeKeys(KICK_SNAP_KEYS.rKick, t);
+  const lk = easeKeys(KICK_SNAP_KEYS.lKick, t);
+  const g = easeKeys(KICK_SNAP_KEYS.guard, t);
+  const z = 0.04 * g + 0.08 * Math.min(1, rk + lk);
+  return groundedHips(kickSnapPose(t), [0.015 * (lk - rk), z], skels);
+}
+
+// ============================================================
 //  팩 레지스트리 (하나씩 순차 추가)
 // ============================================================
 export const PACK_DEFS = {
@@ -485,6 +601,15 @@ export const PACK_DEFS = {
       meta: PALM_CLAW_META,
       poseFn: palmClawPose,
       hipsFn: (t) => palmClawHipsAt(t, SKELS),
+    },
+    {
+      name: "kick_snap",
+      duration: KICK_SNAP_META.duration,
+      keys: 47,
+      loop: KICK_SNAP_META.loop,
+      meta: KICK_SNAP_META,
+      poseFn: kickSnapPose,
+      hipsFn: (t) => kickSnapHipsAt(t, SKELS),
     },
   ],
 };

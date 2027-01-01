@@ -378,6 +378,20 @@ def check_anim_pack(fname):
                 mdur = float(meta.get("duration", 0))
                 if abs(mdur - dur) > 1e-3:
                     fail(f"{fname}/{a['name']}: meta duration {mdur} != clip duration {dur:.3f}")
+                if role == "transition":
+                    if not (0.2 <= dur <= 0.3):
+                        fail(f"{fname}/{a['name']}: transition duration {dur:.3f}s outside [0.2, 0.3]")
+                    if meta.get("loop") is not False:
+                        fail(f"{fname}/{a['name']}: transition clip must have loop=false")
+                    if meta.get("hits"):
+                        fail(f"{fname}/{a['name']}: transition clip must not have hits")
+                    sw = float(meta.get("swapAt", -1))
+                    if not (0.0 < sw < dur):
+                        fail(f"{fname}/{a['name']}: swapAt={sw} outside (0, {dur:.3f})")
+                    ok(f"meta {a['name']}: role=transition dur={dur:.2f}s swapAt={sw:.2f}s weapon={meta.get('weapon')}")
+                    continue
+                if meta.get("weapon") not in ("unarmed", "sword", "dao", "staff"):
+                    fail(f"{fname}/{a['name']}: invalid weapon={meta.get('weapon')!r}")
                 if role == "basic" and not (0.45 <= dur <= 0.55):
                     fail(f"{fname}/{a['name']}: basic duration {dur:.3f}s outside [0.45, 0.55]")
                 elif role == "family" and not (1.8 <= dur <= 3.0):
@@ -410,7 +424,7 @@ def check_anim_pack(fname):
                 ca = float(meta.get("cancelAfter", -1))
                 if not (0.0 < ca <= dur):
                     fail(f"{fname}/{a['name']}: cancelAfter={ca} outside (0, {dur:.3f}]")
-                ok(f"meta {a['name']}: role={role} hits={len(hits or [])} sumDmg={sum(float(x.get('dmgRatio',0)) for x in (hits or [])):.2f} cancelAfter={ca}")
+                ok(f"meta {a['name']}: role={role} weapon={meta.get('weapon')} hits={len(hits or [])} sumDmg={sum(float(x.get('dmgRatio',0)) for x in (hits or [])):.2f} cancelAfter={ca}")
     return {"name": fname, "bytes": size, "clips": got, "bones": len(bone_nodes)}
 
 
