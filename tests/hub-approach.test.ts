@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hubPreviewPlan, HUB_PREVIEW_MAX_TRIANGLES } from "../src/game/hub-preview-plan.js";
+import { hubPreviewPlan, hubPreviewOpacity, HUB_PREVIEW_MAX_TRIANGLES } from "../src/game/hub-preview-plan.js";
 
 const originalDocument = (globalThis as any).document;
 const originalFetch = globalThis.fetch;
@@ -77,4 +77,46 @@ test("안전 지점: 탐색 반경 확대와 전체 격자 폴백, 막힌 자리
   assert.ok(fn.includes("42, 60"), "탐색 반경 60m까지 확대");
   assert.ok(fn.includes("grid.sort"), "실패 시 거점 전체 격자 탐색");
   assert.ok(fn.includes("c.bottom != null"), "위층 충돌체 아래는 막힌 것으로 치지 않음");
+});
+
+// 2027-01-01 정정 보고: 문제를 발견한 곳은 무한·수로채(수적 나루채)였다.
+// 두 곳 다 장강 나루터 거점이라 배로 접근하는데, 항해 중에는 실루엣을
+// 통째로 지우고 있어 도착 순간에야 건물이 나타났다. 도착 지점도 무한은
+// 남문 travelPoint, 수로채는 거점 중심이라 갑자기 건물 속이었다.
+test("무한·수로채: 걸어 접근하면 실루엣이 서고, 배에서도 경계 밖은 보인다", () => {
+  for (const id of ["wuhan", "surochae"]) {
+    const layout = data.hubLayoutOf(id);
+    assert.equal(terrain.hubPreviewWouldFloat(id), false, `${id} 실루엣 생략 거점 아님`);
+    const plan = hubPreviewPlan(layout, { skirtDepth: terrain.hubPreviewSkirtDepth(id) });
+    assert.ok(plan.boxes.length > 100, `${id} 실루엣 건물 덩어리 ${plan.boxes.length}`);
+    assert.ok(plan.lanterns.length > 0, `${id} 밤 등롱 단서`);
+  }
+  // 배 위: 경계 380m 밖에서는 완전히, 90m 밖에서는 그대로, 경계에서는 사라진다
+  assert.equal(hubPreviewOpacity(380, true), 1, "배에서 380m 실루엣 완전 표시");
+  assert.equal(hubPreviewOpacity(90, true), 1, "배에서 경계 90m 실루엣 표시");
+  assert.ok(hubPreviewOpacity(45, true) > 0 && hubPreviewOpacity(45, true) < 1,
+    "경계 45m에서는 옅어지는 중");
+  assert.equal(hubPreviewOpacity(0, true), 0, "경계 안에서는 배가 건물을 뚫지 않게 숨김");
+  assert.equal(hubPreviewOpacity(0, false), 1, "걸어 접근하면 경계에서도 표시");
+});
+
+test("배선: 항해 중 실루엣 유지·갱신, 무한·수로채 도착은 물가", () => {
+  const wild = read("../src/game/wilderness.js");
+  assert.ok(!wild.includes("배 위에서는 거점 실루엣을 세우지 않는다"),
+    "항해 중 실루엣 통째 삭제 금지");
+  assert.ok(wild.includes("hubPreviewOpacity(rectDist, aboard)"),
+    "배에서는 경계 안쪽 페이드 적용");
+  const river = read("../src/game/river.js");
+  assert.ok(river.includes("updateHubPreviews(); // 배에서도 목적지 실루엣"),
+    "항해 중 실루엣 갱신");
+  assert.ok(river.includes("wuhan: { x: -98, z: 89.6 }"), "무한 도착은 운하 물가");
+  assert.ok(river.includes("surochae: { x: 82, z: 0 }"), "수로채 도착은 운하 물가");
+  // 도착 지점이 건물 덩어리 안이 아닌지 레이아웃으로 확인
+  for (const [id, x, z] of [["wuhan", -98, 89.6], ["surochae", 82, 0]] as const) {
+    const layout = data.hubLayoutOf(id);
+    const hit = (layout.elements || []).filter((e: any) =>
+      ["hall", "inn_building", "den_building"].includes(e.kind) &&
+      Math.abs(x - e.x) <= (e.w || 8) / 2 && Math.abs(z - e.z) <= (e.d || 6) / 2);
+    assert.deepEqual(hit, [], `${id} 도착 지점이 건물 안이 아님`);
+  }
 });
