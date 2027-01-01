@@ -66,9 +66,17 @@ test("배선: main 카메라 분기·모델 숨김·occluder 생략, input 드�
   assert.match(main, /computeFirstPersonCamera/);
   assert.match(main, /playerMesh\.group\.visible = !firstPerson/);
   assert.match(main, /updateFirstPersonAutoExit\(\)/);
-  // occluder는 3인칭 분기 안에만 있다
+  // occluder 갱신은 3인칭 분기 안에만 있다. 1인칭 분기는 복원만 불러
+  // 3인칭에서 걸린 건물 반투명이 1인칭까지 남지 않게 한다.
   const fpBranch = main.slice(main.indexOf("if (firstPerson)"), main.indexOf("} else {", main.indexOf("if (firstPerson)")));
   assert.ok(!fpBranch.includes("updateOccluders"));
+  assert.ok(fpBranch.includes("restoreOccluders()"), "1인칭에서 반투명 복원 호출 없음");
+  const hubChunk = read("src/game/hub-chunk.js");
+  const restore = hubChunk.slice(hubChunk.indexOf("export function restoreOccluders"),
+    hubChunk.indexOf("export function collectOccluders"));
+  assert.match(restore, /hiddenOccluders\.clear\(\)/);
+  assert.match(restore, /buildingSigns.*group\.visible = true/s,
+    "복원 시 실내 진입으로 숨긴 간판도 되돌려야 한다");
   const input = read("src/game/input.js");
   assert.match(input, /clampFirstPersonPitch/);
   assert.match(input, /first-person/);

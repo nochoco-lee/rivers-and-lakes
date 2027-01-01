@@ -5,7 +5,7 @@ import { M, S } from "./state.js";
 import { QUALITY, alleyLight, bounce, camera, canvas, hemi, lanternLight, renderer, resize, scene, skyUniforms, snapShadowFocus, sun, updateEffects, updateGlowMaterials, updateLanterns, updateQuality, updateRenderStats } from "./scene.js";
 import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js";
 import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js";
-import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js";
+import { loadLocation, restoreOccluders, updateHubLod, updateOccluders } from "./hub-chunk.js";
 import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap, selectMapNodeAt } from "./map.js";
 import { $ } from "./dom.js";
 import { currentRealmSummary, toast, updateHud, updateJumpChargeHud } from "./ui.js";
@@ -348,6 +348,8 @@ export function syncMeshes(dt = 1 / 60) {
   const target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
   if (firstPerson) {
     // 눈은 플레이어 위치 그대로 — 벽·처마에 카메라가 박히지 않고, 반투명 외피도 필요 없다.
+    // 3인칭에서 걸린 건물 반투명·간판 숨김을 매 프레임 복원해 1인칭에 남기지 않는다.
+    restoreOccluders();
     const eye = computeFirstPersonCamera({
       x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: camYaw, pitch: camPitch, mounted,
     });
