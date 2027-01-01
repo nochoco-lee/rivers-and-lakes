@@ -126,7 +126,10 @@ export function buildLayoutElement(el, loc, layout = null, gatePlan = null, elIn
       M.innRoof = [roofL, roofR, ridge];
       tagOccluder(innGroup, "shell"); // 벽·기둥·지붕만
       M.chunkGroup = saved;
-      addRoofPlatforms(el.x, el.z, w, d, baseY, h, false,
+      // 폴백 객잔 지붕 실측: 폭 w+1.6(짧은쪽 처마 0.8m), 깊이 방향은
+      // 경사 슬래브 끝이 ±(0.5708d+0.03). 플랫폼 입력 치수를 그 범위에
+      // 맞춰 짧은쪽·긴쪽 처마 끝까지 덮는다.
+      addRoofPlatforms(el.x, el.z, w + 0.2, d * 1.1416 - 1.34, baseY, h, false,
         { minX: el.x - w / 2, maxX: el.x + w / 2, minZ: el.z - d / 2, maxZ: el.z + d / 2, wallTopY: baseY + h }); // 지붕 윗면 (실내 천장 착지 방지)
       (S.doorZones ||= []).push({ minX: el.x - 1.2, maxX: el.x + 1.2,
         minZ: el.z + d / 2 - 0.52, maxZ: el.z + d / 2 + 0.22 }); // NPC 문틈 통과 구역 (앞벽 문 구멍 2.4m)

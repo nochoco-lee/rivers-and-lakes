@@ -85,3 +85,32 @@ test("객잔 마을·도박장·패방 지붕 플랫폼이 시각 지붕 범위�
   assert.match(templates, /addRotatedPlatform\(x, z, 4\.75, 1\.27, rotationY, baseY \+ 5\.35\)/); // 패방 지붕
   assert.match(templates, /over: ROOF_EAVE_OVER/); // 시각 처마와 플랫폼 상수 공유
 });
+
+test("90도 회전한 직사각형 건물 짧은쪽 처마 끝까지 걸어도 빠지지 않는다", () => {
+  // 닫힌 건물 w=8,d=6을 90도 돌리면 시각 지붕은 월드 x ±3.7, z ±4.7.
+  // 플랫폼을 안 돌리면 z ±3.7까지만 덮여 짧은쪽 벽(z=±3) 바깥
+  // 처마 띠 1.0m가 비었다 (2027-01-02 재제보).
+  const baseY = 1.3, h = 3.4;
+  const plats = toPlatforms(roofPlatformStrips(0, 0, 8, 6, baseY, h, true));
+  for (const [dx, dz, dist] of [[0, 1, 4.69], [0, -1, 4.69], [1, 0, 3.69], [-1, 0, 3.69]] as const) {
+    let feetY = groundHeightFrom(plats, [], 0, 0, 99, baseY);
+    for (let s = 0.1; s <= dist; s += 0.1) {
+      const g = groundHeightFrom(plats, [], dx * s, dz * s, feetY, baseY);
+      assert.ok(g > baseY + h, `회전 방향 ${dx},${dz} 거리 ${s.toFixed(1)}에서 빠짐 (g=${g})`);
+      feetY = g;
+    }
+  }
+  // 처마 귀 flare 끝점(×1.035)에서도 빠지지 않는다
+  const { halfW, halfD } = roofEaveHalf(14, 10);
+  const corner = toPlatforms(roofPlatformStrips(0, 0, 14, 10, baseY, h));
+  assert.ok(groundHeightFrom(corner, [], halfW * 1.03, halfD * 1.03, 99, baseY) > baseY + h,
+    "처마 귀 flare 끝점에서 빠짐");
+});
+
+test("닫힌 건물 회전·객잔 지붕 플랫폼 배선 (소스 감사)", () => {
+  const templates = readFileSync(new URL("../src/game/hub-templates.js", import.meta.url), "utf8");
+  assert.match(templates, /addRoofPlatforms\(x, z, w, d, baseY, h, rot90\)/);
+  assert.match(templates, /addCollider\(x, z, rot90 \? d : w, rot90 \? w : d, baseY \+ h\)/);
+  const layout = readFileSync(new URL("../src/game/hub-layout.js", import.meta.url), "utf8");
+  assert.match(layout, /addRoofPlatforms\(el\.x, el\.z, w \+ 0\.2, d \* 1\.1416 - 1\.34/);
+});
