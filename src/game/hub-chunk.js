@@ -285,6 +285,9 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   S.duel = null; S.fogTint = null; scene.fog.near = 77; scene.fog.far = 266; // 외곽 서라운드가 안개 속에서 드러나게
   M.chunkGroup = new THREE.Group(); scene.add(M.chunkGroup);
   S.wilderness = null; // 거점 씬 로드 = 야외 종료 (도착 경유 외 직접 로드도 안전하게)
+  // 빌드는 로컬 높이(지면=0)로 한다. 이전 거점 기준고도가 남아 있으면
+  // groundHeight의 기본 지면이 그 값이 돼 NPC가 그 높이에서 스폰된다.
+  S.hubBaseY = 0;
   S.locationId = id;
   if (!S.visited.includes(id)) S.visited.push(id);
   buildLocationScene(loc);

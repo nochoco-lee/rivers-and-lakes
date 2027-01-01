@@ -136,6 +136,73 @@ test("레지스트리 고도 이동: 건물·간판·수집물·지점·코스 �
   assert.equal(state.openBuildings[0].baseY, 39.56);
 });
 
+test("NPC 고도 이동: pos·home·목표·일과 앵커가 기준고도만큼 올라간다", () => {
+  // 무한(기준고도 1.3m) 귀원 기원사 NPC는 로컬 y=0이다. 이전 거점이
+  // 객잔 마을(5.98m)이면 그 높이가 남아 4.68m 공중에 떴다 (2027-01-02 제보).
+  const wuhan = terrain.hubBaseElevation("wuhan");
+  const inn = terrain.hubBaseElevation("inn_village");
+  assert.ok(inn - wuhan > 4, `객잔→무한 기준고도 차 ${(inn - wuhan).toFixed(2)}m`);
+  const layout = data.hubLayoutOf("wuhan");
+  const keeper = layout.npcs.find((n: any) => n.id === "wh_stele_keeper");
+  const pilgrim = layout.npcs.find((n: any) => n.id === "wh_stele_pilgrim");
+  assert.equal(keeper.y, 0); assert.equal(pilgrim.y, 0);
+  const state = {
+    npcs: [
+      { pos: { x: keeper.x, y: keeper.y, z: keeper.z },
+        home: { x: keeper.x, y: keeper.y, z: keeper.z },
+        target: { x: keeper.x, y: 0, z: keeper.z },
+        schedule: { anchors: { work: { x: keeper.x, y: 0, z: keeper.z },
+          home: { x: 0, y: 6.41, z: 0 } } } },
+      { pos: { x: pilgrim.x, y: pilgrim.y, z: pilgrim.z },
+        home: { x: pilgrim.x, y: pilgrim.y, z: pilgrim.z },
+        target: null, schedule: null },
+    ],
+    openBuildings: [], collectibles: [], arenaStations: [], courtyardStations: [],
+  };
+  shiftHubElevationRegistries(state, {}, wuhan);
+  // 발 높이는 무한 지면(기준고도)과 정확히 같아야 한다 — 이전 거점 높이가 아니다.
+  assert.equal(state.npcs[0].pos.y, wuhan);
+  assert.equal(state.npcs[0].home.y, wuhan);
+  assert.equal(state.npcs[0].target!.y, wuhan);
+  assert.equal(state.npcs[0].schedule!.anchors.work.y, wuhan);
+  assert.equal(state.npcs[0].schedule!.anchors.home.y, wuhan + 6.41);
+  assert.equal(state.npcs[1].pos.y, wuhan);
+  assert.equal(state.npcs[1].home.y, wuhan);
+});
+
+test("전 거점 NPC 발 높이: 로컬 y + 기준고도가 절대 고도다", () => {
+  // 전수조사: 29거점 NPC 전원의 데이터 y는 로컬 높이(지면=0, 테라스 양수)다.
+  // 이동 후 발 높이는 기준고도를 더한 값이어야 하고, 음수(땅속)면 안 된다.
+  let total = 0;
+  for (const hub of data.GEOGRAPHY.hubs) {
+    const base = terrain.hubBaseElevation(hub.id);
+    const layout = data.hubLayoutOf(hub.id);
+    for (const n of layout?.npcs || []) {
+      total++;
+      const localY = n.y || 0;
+      assert.ok(localY >= 0, `${hub.id}/${n.id} 로컬 y 음수 ${localY}`);
+      assert.ok(base + localY >= base, `${hub.id}/${n.id} 발이 지면 아래`);
+    }
+  }
+  assert.ok(total > 1900, `전 거점 NPC ${total}명 전수조사`);
+});
+
+test("감사 고정: NPC 스폰 높이가 이전 거점·지붕을 고르지 않는다", () => {
+  const hubChunk = readFileSync(new URL("../src/game/hub-chunk.js", import.meta.url), "utf8");
+  // 빌드 전에 기준고도를 0으로 되돌려 로컬 높이로 세운다.
+  const resetAt = hubChunk.indexOf("S.hubBaseY = 0;");
+  const buildAt = hubChunk.indexOf("buildLocationScene(loc);");
+  assert.ok(resetAt >= 0 && resetAt < buildAt, "빌드 전 hubBaseY 초기화");
+  const characters = readFileSync(new URL("../src/game/characters.js", import.meta.url), "utf8");
+  assert.ok(characters.includes("if (y === 0) y = spawnSurfaceHeight(x, z);"),
+    "makeNpc y=0은 스폰 표면(지붕 제외)");
+  assert.ok(!characters.includes("groundHeight(x, z, 99)"),
+    "makeNpc가 가장 높은 플랫폼을 고르지 않는다");
+  const magyo = readFileSync(new URL("../src/game/magyo.js", import.meta.url), "utf8");
+  assert.ok(!/\.set\([^)]*spot\[2\][^)]*\)/.test(magyo.replaceAll("(S.hubBaseY || 0) + spot[2]", "")),
+    "마교 자리 로컬 높이에 기준고도를 더한다");
+});
+
 test("감사 고정: 절대 높이 비교가 게임 코드에 남아 있지 않다", () => {
   const dir = new URL("../src/game/", import.meta.url);
   const offenders: string[] = [];

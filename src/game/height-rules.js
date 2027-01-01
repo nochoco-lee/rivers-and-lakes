@@ -66,6 +66,17 @@ export function isLowTerraceTop(top, baseY = 0) {
  */
 export function shiftHubElevationRegistries(state, meshState, dy) {
   if (!dy) return;
+  // 거점 빌드 중 세운 NPC의 pos/home/목표/일과 앵커는 로컬 높이(지면=0)다.
+  // 메시 자식은 loadLocation이 따로 들어 올리므로 여기서는 논리 좌표만 맞춘다.
+  // 빼먹으면 이전 거점 기준고도가 남아 낮은 거점에서는 공중에 뜨고
+  // 높은 거점에서는 땅에 묻힌다 (2027-01-02 무한 귀원 기원사 제보).
+  for (const n of state.npcs || []) {
+    if (n.pos) n.pos.y += dy;
+    if (n.home) n.home.y += dy;
+    if (n.target) n.target.y += dy;
+    for (const a of Object.values(n.schedule?.anchors || {}))
+      if (a) a.y = (a.y || 0) + dy;
+  }
   for (const b of state.openBuildings || []) b.baseY = (b.baseY || 0) + dy;
   for (const s of meshState.buildingSigns || []) s.topY = (s.topY || 0) + dy;
   for (const c of state.collectibles || []) c.y = (c.y || 0) + dy;

@@ -548,7 +548,7 @@ export function spawnMagyoNpcs() {
     let npc = magyoNpc(rung.npcId);
     if (!npc) {
       npc = makeNpc(rung.npcId, rung.name, rung.spot[0], rung.spot[1],
-        rung.color, rung.line, "martial", rung.spot[2]);
+        rung.color, rung.line, "martial", (S.hubBaseY || 0) + rung.spot[2]); // spot y는 로컬 높이
     }
     npc.name = rung.name;
     npc.line = rung.line;
@@ -563,8 +563,8 @@ export function spawnMagyoNpcs() {
     npc.combatSpeed = rung.speed;
     npc.dead = false; npc.downed = false; npc.active = true;
     npc.hostileT = 0; npc.fleeT = 0; npc.surrendered = false;
-    npc.home.set(rung.spot[0], rung.spot[2], rung.spot[1]);
-    npc.pos.set(rung.spot[0], rung.spot[2], rung.spot[1]);
+    npc.home.set(rung.spot[0], (S.hubBaseY || 0) + rung.spot[2], rung.spot[1]);
+    npc.pos.set(rung.spot[0], (S.hubBaseY || 0) + rung.spot[2], rung.spot[1]);
     npc.mesh.group.visible = true;
     npc.mesh.group.rotation.z = 0;
     npc.mesh.group.position.copy(npc.pos);
@@ -576,7 +576,7 @@ export function spawnMagyoNpcs() {
   if (!leader)
     leader = makeNpc(MAGYO_LEADER_ID, MAGYO_LEADER.name, MAGYO_LEADER.spot[0],
       MAGYO_LEADER.spot[1], MAGYO_LEADER.color, MAGYO_LEADER.line, "martial",
-      MAGYO_LEADER.spot[2]);
+      (S.hubBaseY || 0) + MAGYO_LEADER.spot[2]);
   leader.name = st.isLeader ? MAGYO_LEADER.formerName : MAGYO_LEADER.name;
   leader.line = st.isLeader ? MAGYO_LEADER.formerLine : MAGYO_LEADER.line;
   leader.job = "martial";
@@ -589,8 +589,8 @@ export function spawnMagyoNpcs() {
   leader.combatSpeed = MAGYO_LEADER.speed;
   leader.dead = false; leader.downed = false; leader.active = true;
   leader.hostileT = 0; leader.fleeT = 0; leader.surrendered = false;
-  leader.home.set(MAGYO_LEADER.spot[0], MAGYO_LEADER.spot[2], MAGYO_LEADER.spot[1]);
-  leader.pos.set(MAGYO_LEADER.spot[0], MAGYO_LEADER.spot[2], MAGYO_LEADER.spot[1]);
+  leader.home.set(MAGYO_LEADER.spot[0], (S.hubBaseY || 0) + MAGYO_LEADER.spot[2], MAGYO_LEADER.spot[1]);
+  leader.pos.set(MAGYO_LEADER.spot[0], (S.hubBaseY || 0) + MAGYO_LEADER.spot[2], MAGYO_LEADER.spot[1]);
   leader.mesh.group.visible = true;
   leader.mesh.group.rotation.z = 0;
   leader.mesh.group.position.copy(leader.pos);
@@ -734,7 +734,7 @@ function applyDuelResult(res, npc, reason) {
     const spot = rung ? rung.spot
       : npc.id === MAGYO_LEADER_ID ? MAGYO_LEADER.spot : null;
     if (spot) { // 대결 뒤에는 자기 자리(테라스/천마전 앞)로 돌아간다
-      npc.pos.set(spot[0], spot[2], spot[1]);
+      npc.pos.set(spot[0], (S.hubBaseY || 0) + spot[2], spot[1]); // spot y는 로컬 높이
       npc.mesh.group.position.copy(npc.pos);
       npc.path = null; npc.target = null;
     }
@@ -824,9 +824,9 @@ export function startRankDuel(npc, kind = "challenge") {
     return false;
   }
   p.meditating = false;
-  p.pos.set(MAGYO_ARENA.x - 1.8, MAGYO_ARENA.y, MAGYO_ARENA.z);
+  p.pos.set(MAGYO_ARENA.x - 1.8, (S.hubBaseY || 0) + MAGYO_ARENA.y, MAGYO_ARENA.z); // ARENA.y는 로컬 높이
   p.yaw = Math.PI / 2; p.vy = 0;
-  npc.pos.set(MAGYO_ARENA.x + 1.8, MAGYO_ARENA.y, MAGYO_ARENA.z);
+  npc.pos.set(MAGYO_ARENA.x + 1.8, (S.hubBaseY || 0) + MAGYO_ARENA.y, MAGYO_ARENA.z);
   npc.hp = npc.maxHp;
   npc.hostileT = 0; npc.fleeT = 0; npc.surrendered = false;
   npc.mesh.group.position.copy(npc.pos);
@@ -1207,7 +1207,8 @@ export function updateMagyo(dt) {
   // 서열전 링아웃: 연무장을 벗어나면 패배 선언
   if (S.duel?.kind === "magyo_rank") {
     const dx = p.pos.x - MAGYO_ARENA.x, dz = p.pos.z - MAGYO_ARENA.z;
-    if (Math.hypot(dx, dz) > MAGYO_ARENA.radius || p.pos.y < MAGYO_ARENA.y - 2) {
+    if (Math.hypot(dx, dz) > MAGYO_ARENA.radius ||
+        p.pos.y < (S.hubBaseY || 0) + MAGYO_ARENA.y - 2) { // ARENA.y는 로컬 높이
       p.hp = Math.max(1, p.hp);
       resolveRankDuel(false, "ringout");
       return;
