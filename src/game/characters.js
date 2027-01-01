@@ -7,7 +7,7 @@ import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js";
 import { windMat } from "./wind.js";
 import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js";
 import { mergePerson, farPairs, meshKey } from "./person-merge.js";
-import { addCollider, groundHeight } from "./physics.js";
+import { addCollider, spawnSurfaceHeight } from "./physics.js";
 import { Part } from "./geom.js";
 import { createAbbotAvatar } from "./rig.js";
 import { createNpcV2Avatar } from "./npc-v2.js";
@@ -300,7 +300,9 @@ export const horseMesh = (() => {
 })();
 
 export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0, opts = {}) {
-  if (y === 0) y = groundHeight(x, z, 99);
+  // y=0은 "지면"이라는 뜻이다. groundHeight(...,99)는 발끝 제한이 없어
+  // 지붕·담장 윗면을 골라 NPC가 공중에 뜬다 — 스폰 표면(테라스·마루·다리)만 본다.
+  if (y === 0) y = spawnSurfaceHeight(x, z);
   // ?legacyabbot=1 (테스트 전용): 방장 스님도 예전 일반 승려 모델로 그려 전/후 비교 캡처를 찍는다
   const legacyAbbot = typeof location !== "undefined" && /[?&]legacyabbot=1(&|$)/.test(location.search);
   let m;
