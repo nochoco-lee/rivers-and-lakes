@@ -41,7 +41,7 @@ test("resolveArtAnim 우선순위: dedicated → family → fist_horse_twin 폴�
   }
 });
 
-test("anims_palm.gltf: palm_strike(2.4s) · palm_twin(2.5s) · palm_claw(2.2s) 5연타 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
+test("anims_palm.gltf: 4종(palm_strike · palm_twin · palm_claw · kick_snap) 5연타 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
   const g = readJson("../assets/models/anims_palm.gltf");
   const boneNames = g.nodes.filter((n: any) => n.name.startsWith("mixamorig:")).map((n: any) => n.name);
   assert.equal(boneNames.length, 24, "공용 24본");
@@ -57,6 +57,7 @@ test("anims_palm.gltf: palm_strike(2.4s) · palm_twin(2.5s) · palm_claw(2.2s) 5
     ["palm_strike", 2.4, 5],
     ["palm_twin", 2.5, 5],
     ["palm_claw", 2.2, 5],
+    ["kick_snap", 2.3, 5],
   ];
   for (const [clipName, duration, hitCount] of expected) {
     assert.ok(names.includes(clipName), `클립 누락: ${clipName} (목록: ${names.join(",")})`);
