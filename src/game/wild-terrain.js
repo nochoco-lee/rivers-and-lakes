@@ -221,14 +221,23 @@ function siteForChunk(cx, cz) {
   const roll = hashAt(cx, cz, 99)();
   if (roll >= 0.06) { _siteCache.set(key, null); return null; }
   const centerX = cx * CHUNK + CHUNK / 2, centerZ = cz * CHUNK + CHUNK / 2;
+  const wx = centerX - 10, wz = centerZ;
+  // 거점 건물 영역(레이아웃 bounds + 평탄 패드 여유) 안에는 길가 건물을 두지 않는다.
+  // 예전 반경 40m 검사는 큰 거점(공동 ±252m·개봉 ±308m)의 경계 모서리까지 못 막아,
+  // 부지 패드가 거점 평탄면을 덮어 거점 기준고도를 흔들었다 (wild-terrain.test 거점 경계).
   const nearHub = GEOGRAPHY.hubs.some((h) => {
     const w = worldFromLonLat(h.lon, h.lat);
+    const layout = hubLayoutOf(h.id);
+    if (layout && layout.bounds) {
+      const b = layout.bounds, m = 18;
+      return wx > w.x + b.minX - m && wx < w.x + b.maxX + m &&
+        wz > w.z + b.minZ - m && wz < w.z + b.maxZ + m;
+    }
     return Math.hypot(w.x - centerX, w.z - centerZ) < 40;
   });
   const terrain = terrainAtWorld(centerX, centerZ).terrain;
   let kind = nearHub || terrain === "desert" || terrain === "snow" ? null
     : roll < 0.03 ? "inn" : "shrine";
-  const wx = centerX - 10, wz = centerZ;
   if (kind && riverAtWorld(wx, wz).nearBank) kind = null;
   const size = kind === "inn" ? { w: 11, d: 8 } : kind === "shrine" ? { w: 8.5, d: 6 } : null;
   const localBase = corridorBaseHeight(wx, wz);
@@ -238,8 +247,13 @@ function siteForChunk(cx, cz) {
     tilt = Math.max(tilt, Math.abs(corridorBaseHeight(wx + Math.cos(ang) * 30,
       wz + Math.sin(ang) * 30) - localBase));
   }
+  // 패드 높이는 사이트를 뺀 실제 지형 높이(허브·관도·강 블렌드 포함)다. corridorBaseHeight 를
+  // 그대로 쓰면 허브 블렌드가 닿는 산자락에서 실제 지형과 수십 m 어긋나 건물이 묻히거나 뜬다
+  // (2027-01-01: 청성·성도 사이 산자락 객잔이 base 72m·실지형 35m).
+  const padBase = kind && tilt < 0.8
+    ? flattenFeatures(wx, wz, terrainBaseHeight(wx, wz), false, false) : 0;
   const site = kind && tilt < 0.8
-    ? { kind, x: wx, z: wz, hw: size.w / 2, hd: size.d / 2, base: localBase } : null;
+    ? { kind, x: wx, z: wz, hw: size.w / 2, hd: size.d / 2, base: padBase } : null;
   _siteCache.set(key, site);
   return site;
 }
@@ -262,18 +276,21 @@ function sitesInCell(ix, iz) {
 }
 function siteInfluence(wx, wz, base) {
   const ix = Math.floor(wx / FLAT_CELL), iz = Math.floor(wz / FLAT_CELL);
-  let wsum = 0, tsum = 0;
+  let wmax = 0, wsum = 0, tsum = 0;
+  const seen = new Set(); // 이웃 셀 목록은 같은 사이트를 여러 번 담는다 — 한 번만 센다
   for (let dx = -1; dx <= 1; dx++)
     for (let dz = -1; dz <= 1; dz++)
       for (const s of sitesInCell(ix + dx, iz + dz)) {
+        if (seen.has(s)) continue;
+        seen.add(s);
         const d = Math.hypot(Math.max(s.x - s.hw - wx, 0, wx - (s.x + s.hw)),
           Math.max(s.z - s.hd - wz, 0, wz - (s.z + s.hd)));
         const span = 8;
         const w = d <= SITE_FLAT ? 1 : d < SITE_FLAT + span
           ? 1 - smooth((d - SITE_FLAT) / span) : 0;
-        if (w > 0) { wsum += w; tsum += w * s.base; }
+        if (w > 0) { wsum += w; tsum += w * s.base; if (w > wmax) wmax = w; }
       }
-  return wsum > 0 ? { w: wsum, target: tsum / wsum } : null;
+  return wsum > 0 ? { w: wmax, target: tsum / wsum } : null;
 }
 
 let _flatIndex = null;
@@ -348,14 +365,20 @@ function flattenFeatures(wx, wz, base, weightOnly = false, includeSites = true) 
   }
   add(riverW, corr - 0.35, 2);
   add(roadW, corr, 4);
-  if (includeSites) {
-    const site = siteInfluence(wx, wz, base);
-    if (site) add(site.w, site.target, 1);
-  }
   if (weightOnly) return clamp01(Math.max(hubW, rawSum));
   const outside = wsum === 0 ? base
     : base + clamp01(rawSum) * (tsum / wsum - base);
-  return hubBase * hubW + outside * (1 - hubW);
+  let h = hubBase * hubW + outside * (1 - hubW);
+  if (includeSites) {
+    const site = siteInfluence(wx, wz, base);
+    if (site) {
+      // 객잔·폐사찰 평탄 패드(발자국+1.5m 는 가중치 1)는 허브·관도·강 블렌드보다 우선한다.
+      // 예전에는 허브 블렌드가 마지막에 덮어써 산자락 부지가 기울고 건물이 묻혔다.
+      const w = clamp01(site.w);
+      h = h * (1 - w) + site.target * w;
+    }
+  }
+  return h;
 }
 function flattenedHeight(wx, wz, base) { return flattenFeatures(wx, wz, base); }
 

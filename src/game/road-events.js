@@ -27,6 +27,7 @@ import { ROAD_AMBUSH_INN_CLEARANCE, ambushLateralFromRoll, bushAmbushAllowed, hu
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
 import { recoverGraceActive } from "./down-recovery.js";
 import { groundHeight } from "./physics.js";
+import { wildTerrainHeight } from "./wild-terrain.js";
 
 export const ROAD_EVENT_SIGHT = 115;   // 이 거리 안에 들어오면 NPC 메시를 세운다
 export const ROAD_EVENT_DROP = 145;    // 이 거리 밖으로 나가야 메시를 치운다 (시야 밖)
@@ -404,6 +405,16 @@ export function trySpawnBushAmbush() {
   return ev;
 }
 
+// 길 위 사건 메시·NPC 의 지면 높이. 예전 groundHeight(x, z, 99) 는 발끝 높이 제한이 없어
+// 가장 높은 플랫폼을 골랐다 — 객잔 지붕 플랫폼 위로 사건 NPC 가 올라가는 사고 (2027-01-01).
+// 지형 높이 + 걸음 단차(0.55m) 안의 플랫폼(문턱·다리·마루)만 밟게 한다.
+function roadSurfaceY(x, z) {
+  const w = S.wilderness;
+  const base = w && Number.isFinite(w.worldX0) && Number.isFinite(w.worldZ0)
+    ? wildTerrainHeight(x + w.worldX0, z + w.worldZ0) : 0;
+  return groundHeight(x, z, base + 0.55);
+}
+
 // ---------- 메시 동기화 ----------
 function localOf(ev) {
   const w = S.wilderness;
@@ -459,7 +470,7 @@ function buildFortuneSite(ev) {
   }
   M.chunkGroup = saved;
   const c = localOf(ev);
-  g.position.set(c.x, groundHeight(c.x, c.z, 99), c.z);
+  g.position.set(c.x, roadSurfaceY(c.x, c.z), c.z);
   M.chunkGroup.add(g);
   return g;
 }
@@ -488,7 +499,7 @@ function buildHideout(ev) {
   M.chunkGroup = saved;
   const w = S.wilderness;
   const hx = ev.hideoutX - w.worldX0, hz = ev.hideoutZ - w.worldZ0;
-  g.position.set(hx, groundHeight(hx, hz, 99), hz);
+  g.position.set(hx, roadSurfaceY(hx, hz), hz);
   M.chunkGroup.add(g);
   return g;
 }
@@ -500,7 +511,10 @@ function spawnMeshes(ev) {
     if (m.down) return;
     const at = memberLocal(ev, m);
     const npc = makeNpc(`${ev.id}_${i}`, m.name, at.x, at.z, m.color,
-      lineFor(ev, m), m.role === "escort" ? "martial" : m.role, 0);
+      lineFor(ev, m), m.role === "escort" ? "martial" : m.role, 1);
+    // makeNpc 의 y===0 자동 지면(99)이 지붕을 고를 수 있어 지형 높이로 바로 맞춘다
+    npc.pos.y = npc.home.y = roadSurfaceY(at.x, at.z);
+    npc.mesh.group.position.y = npc.pos.y;
     npc.job = m.job;
     npc.roadEventId = ev.id;
     npc.roadMemberIdx = i;
@@ -1014,14 +1028,14 @@ function syncMeshes(ev) {
     if (npc.downed || npc.dead) { m.down = true; continue; }
     if (npc.hostileT > 0) continue; // 전투 중에는 전투 AI가 움직인다
     const at = memberLocal(ev, m);
-    npc.pos.x = at.x; npc.pos.z = at.z; npc.pos.y = groundHeight(at.x, at.z, 99);
+    npc.pos.x = at.x; npc.pos.z = at.z; npc.pos.y = roadSurfaceY(at.x, at.z);
     npc.home.copy(npc.pos);
     npc.mesh.group.position.copy(npc.pos);
     npc.mesh.group.rotation.y = ev.heading;
   }
   if (ev._group && ["caravan","merchant","carriage"].includes(ev.kind)) {
     const c = localOf(ev);
-    ev._group.position.set(c.x, groundHeight(c.x, c.z, 99), c.z);
+    ev._group.position.set(c.x, roadSurfaceY(c.x, c.z), c.z);
     ev._group.rotation.y = ev.heading;
   }
 }

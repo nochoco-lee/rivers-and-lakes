@@ -202,11 +202,11 @@ const today = () => clockOf(S.gameMin).day;
 const recordOf = (siteId) =>
   (S.roadsideInns[siteId] ||= { rumorDay: 0, errandDoneDay: 0 });
 
-/** 야외 청크가 객잔 건물을 세울 때 부지를 등록한다 (로컬+월드 좌표). */
-export function registerRoadsideInn(cx, cz, x, z, worldX, worldZ) {
+/** 야외 청크가 객잔 건물을 세울 때 부지를 등록한다 (로컬+월드 좌표, 지면 높이 y). */
+export function registerRoadsideInn(cx, cz, x, z, worldX, worldZ, y = 0) {
   const id = roadsideInnId(cx, cz);
   if (S.roadsideSites.some((s) => s.id === id)) return;
-  S.roadsideSites.push({ id, cx, cz, x, z, worldX, worldZ,
+  S.roadsideSites.push({ id, cx, cz, x, z, worldX, worldZ, y,
     name: roadsideInnNames(id).inn, staffSpawned: false });
 }
 
@@ -234,14 +234,18 @@ export function clearRoadsideInns() {
   S.roadsideSites = [];
 }
 
-function spawnStaff(site) {
-  if (site.staffSpawned) return;
-  site.staffSpawned = true;
+// ---------- 상주 NPC 자리·일과 (부지 지면 높이) — src/core/roadside-inn.ts 미러 ----------
+
+/** 주인·점소이·길손의 자리·일과 앵커를 부지 지면 높이 site.y 로 계산한다. */
+export function roadsideStaffPlan(site) {
+  const siteY = site.y ?? 0;
   const names = roadsideInnNames(site.id);
+  const anchor = (spot) => ({ x: site.x + spot.x, z: site.z + spot.z, y: siteY,
+    zoneKind: null });
   const defs = [
     { suffix: "owner", name: names.owner, job: "innkeeper", color: 0x8a6a2e,
       spot: ROADSIDE_INN_SPOTS.owner, rest: ROADSIDE_INN_SPOTS.ownerRest,
-      wander: 0.35, line: `어서 오시오. ${site.name}이오. 방도 있고, 길 소식도 있소.` },
+      wander: 0.35, line: `어서 오시오. ${site.name ?? "객잔"}이오. 방도 있고, 길 소식도 있소.` },
     { suffix: "waiter", name: names.waiter, job: "waiter", color: 0x5a7a4a,
       spot: ROADSIDE_INN_SPOTS.waiter, rest: ROADSIDE_INN_SPOTS.waiterRest,
       wander: 1.5, line: "객관님, 무엇을 드시겠습니까? 앉으실 자리도 있습죠." },
@@ -249,10 +253,24 @@ function spawnStaff(site) {
       spot: ROADSIDE_INN_SPOTS.guest, rest: ROADSIDE_INN_SPOTS.guestRest,
       wander: 0.3, line: "길이 험해 여기서 쉬는 중이오. 소문이나 나눕시다." },
   ];
-  for (const def of defs) {
-    const at = { x: site.x + def.spot.x, z: site.z + def.spot.z };
-    const npc = makeNpc(`${site.id}_${def.suffix}`, def.name, at.x, at.z,
-      def.color, def.line, "commoner", 0);
+  return defs.map((d) => {
+    const work = anchor(d.spot), rest = anchor(d.rest);
+    return { suffix: d.suffix, job: d.job, name: d.name, color: d.color,
+      wander: d.wander, line: d.line, pos: { ...work },
+      anchors: { work, rest, home: rest, leisure: work, nightlife: work, patrol: work } };
+  });
+}
+
+function spawnStaff(site) {
+  if (site.staffSpawned) return;
+  site.staffSpawned = true;
+  const siteY = site.y ?? 0; // 부지 지면 높이 (야외 지형 2~15m — 0 이면 지붕·땅속)
+  for (const def of roadsideStaffPlan(site)) {
+    // makeNpc 는 y===0 이면 groundHeight(...,99)로 가장 높은 플랫폼(객잔 지붕!)을 고른다.
+    // 부지 지면을 직접 넘겨 상주 NPC 가 마루(≈siteY+0.24)에 서게 한다.
+    const npc = makeNpc(`${site.id}_${def.suffix}`, def.name, def.pos.x, def.pos.z,
+      def.color, def.line, "commoner", siteY > 0 ? siteY : 0.001);
+    npc.pos.y = siteY; npc.home.y = siteY; npc.mesh.group.position.y = siteY;
     npc.job = def.job;
     npc.roadsideInnId = site.id;
     npc.roadsideRole = def.suffix;
@@ -260,17 +278,13 @@ function spawnStaff(site) {
     // 일과 연동: 근무(06~23시)에는 제자리, 밤에는 객잔 안 휴식 자리로 옮긴다.
     // 앵커를 객잔 좌표로 직접 잡는다 (템플릿 거점 간이 앵커는 야외 좌표에서
     // 중심 쪽으로 끌려가므로 쓰지 않는다).
-    const anchor = (spot) => ({ x: site.x + spot.x, z: site.z + spot.z, y: 0,
-      zoneKind: null });
-    const work = anchor(def.spot), rest = anchor(def.rest);
     npc.schedule = { profile: def.job === "traveler" ? "traveler" : def.job,
-      zoneKind: null,
-      anchors: { work, rest, home: rest, leisure: work, nightlife: work,
-        patrol: work } };
+      zoneKind: null, anchors: def.anchors };
     const state = npcScheduleState(npc);
     npc.scheduleActivity = state ? state.activity : "work";
     if (state && (state.activity === "rest" || state.activity === "home")) {
-      npc.pos.set(rest.x, 0, rest.z);
+      const rest = def.anchors.rest;
+      npc.pos.set(rest.x, siteY, rest.z);
       npc.mesh.group.position.copy(npc.pos);
     }
   }
@@ -356,7 +370,7 @@ function sitAt(site, seat) {
   const s = seat || { x: site.x + ROADSIDE_INN_SPOTS.seats[0].x,
     z: site.z + ROADSIDE_INN_SPOTS.seats[0].z,
     yaw: ROADSIDE_INN_SPOTS.seats[0].yaw };
-  p.pos.set(s.x, 0, s.z);
+  p.pos.set(s.x, site.y ?? 0, s.z);
   p.yaw = s.yaw;
   p.meditating = false;
 }
@@ -556,7 +570,7 @@ export function restAtRoadsideInn(site, kind) {
   p.gold -= cost;
   const spot = kind === "lodging" ? ROADSIDE_INN_SPOTS.bedside
     : ROADSIDE_INN_SPOTS.meditation;
-  p.pos.set(site.x + spot.x, 0, site.z + spot.z);
+  p.pos.set(site.x + spot.x, site.y ?? 0, site.z + spot.z);
   p.meditating = false;
   S.horse.mounted = false;
   advanceGameTime(plan.durationMin);
@@ -745,7 +759,7 @@ export function roadsideSeatOptions(found) {
 export function roadsideInnSummary() {
   return S.roadsideSites.map((s) => ({
     id: s.id, name: s.name, worldX: Math.round(s.worldX),
-    worldZ: Math.round(s.worldZ), staff: s.staffSpawned,
+    worldZ: Math.round(s.worldZ), y: +(s.y ?? 0).toFixed(2), staff: s.staffSpawned,
     staffCount: S.npcs.filter((n) => n.roadsideInnId === s.id).length,
   }));
 }

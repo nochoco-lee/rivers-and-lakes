@@ -251,8 +251,12 @@ test("야생 무작위 등롱 제거·부두 등롱 유지·굽은 관도 리본
   // 위를 향하는 감김(노멀 +Y) — 뒤집히면 FrontSide 컬링으로 길이 사라진다
   assert.match(wild, /indices\.push\(iL, iLn, iR, iLn, iRn, iR\);\n\s*}/);
   assert.match(wild, /beaconPlan\.some\(\(b\) => Math\.hypot\(x - b\.x, z - b\.z\) < 2\.6\)/);
-  // 산 경사로 건물이 땅에 묻힌 자리에는 유도 등롱을 공중에 띄우지 않는다
-  assert.match(wild, /Math\.abs\(siteGround - gy\) < 5\) for \(const b of roadsideInnBeaconPlan\(siteX, siteZ\)\)/);
+  // 평탄 패드(siteAtWorldChunk)가 보장된 부지에만 건물·등롱을 세운다 — 경사 밴드에이드 제거
+  assert.match(wild, /for \(const b of roadsideInnBeaconPlan\(siteX, siteZ\)\) \{/);
+  assert.ok(!/Math\.abs\(siteGround - gy\) < 5/.test(wild), "산 경사 밴드에이드 가드 제거");
+  assert.match(wild, /siteAtWorldChunk\(cx, cz\)/);
+  assert.match(wild, /ROADSIDE_INN_SIZE\.h, siteGround, 0xe8dcc0/);
+  assert.match(wild, /ROADSIDE_SHRINE_SIZE\.h, siteGround, 0xd8c8b0/);
   assert.match(wild, /imperialRoadTerrainSegments\(24\)/);
   // 지형 평탄화도 굽은 중심선을 쓴다
   const wt = read("../src/game/wild-terrain.js");

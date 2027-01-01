@@ -105,6 +105,60 @@ export const ROADSIDE_INN_SPOTS = {
   ],
 } as const;
 
+// ---------- 상주 NPC 자리·일과 (부지 지면 높이) ----------
+
+export interface RoadsideAnchor {
+  x: number; y: number; z: number; zoneKind: null;
+}
+export interface RoadsideStaffDef {
+  suffix: "owner" | "waiter" | "guest";
+  job: string;
+  name: string;
+  color: number;
+  wander: number;
+  line: string;
+  /** 스폰 자리 (부지 지면 높이 siteY) */
+  pos: RoadsideAnchor;
+  /** 일과 앵커 — 모두 siteY 높이 */
+  anchors: {
+    work: RoadsideAnchor; rest: RoadsideAnchor; home: RoadsideAnchor;
+    leisure: RoadsideAnchor; nightlife: RoadsideAnchor; patrol: RoadsideAnchor;
+  };
+}
+
+/**
+ * 길가 객잔 상주 NPC(주인·점소이·길손)의 자리와 일과 앵커를 부지 지면 높이
+ * siteY 로 계산한다. 야외 지형은 0m 가 아니라 2~15m (산간은 그 이상)라 y=0 으로
+ * 두면 NPC 가 묻힌 객잔의 지붕 위나 땅속에 선다 (2027-01-01 제보).
+ */
+export function roadsideStaffPlan(
+  site: { id: string; name?: string; x: number; z: number; y?: number },
+): RoadsideStaffDef[] {
+  const siteY = site.y ?? 0;
+  const names = roadsideInnNames(site.id);
+  const anchor = (spot: { x: number; z: number }): RoadsideAnchor =>
+    ({ x: site.x + spot.x, z: site.z + spot.z, y: siteY, zoneKind: null });
+  const defs = [
+    { suffix: "owner" as const, name: names.owner, job: "innkeeper", color: 0x8a6a2e,
+      spot: ROADSIDE_INN_SPOTS.owner, rest: ROADSIDE_INN_SPOTS.ownerRest,
+      wander: 0.35, line: `어서 오시오. ${site.name ?? "객잔"}이오. 방도 있고, 길 소식도 있소.` },
+    { suffix: "waiter" as const, name: names.waiter, job: "waiter", color: 0x5a7a4a,
+      spot: ROADSIDE_INN_SPOTS.waiter, rest: ROADSIDE_INN_SPOTS.waiterRest,
+      wander: 1.5, line: "객관님, 무엇을 드시겠습니까? 앉으실 자리도 있습죠." },
+    { suffix: "guest" as const, name: names.guest, job: "traveler", color: 0x7a6a8a,
+      spot: ROADSIDE_INN_SPOTS.guest, rest: ROADSIDE_INN_SPOTS.guestRest,
+      wander: 0.3, line: "길이 험해 여기서 쉬는 중이오. 소문이나 나눕시다." },
+  ];
+  return defs.map((d) => {
+    const work = anchor(d.spot), rest = anchor(d.rest);
+    return {
+      suffix: d.suffix, job: d.job, name: d.name, color: d.color,
+      wander: d.wander, line: d.line, pos: { ...work },
+      anchors: { work, rest, home: rest, leisure: work, nightlife: work, patrol: work },
+    };
+  });
+}
+
 // ---------- 숙박 / 운기조식 방 ----------
 
 const DAY_MIN = 1440;

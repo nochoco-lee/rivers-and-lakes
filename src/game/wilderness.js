@@ -11,7 +11,7 @@ import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsE
 import { windMat } from "./wind.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { hubBaseElevation, lakeAtWorld, lakesInRect, riverElevationAt, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { hubBaseElevation, lakeAtWorld, lakesInRect, riverElevationAt, siteAtWorldChunk, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
@@ -23,7 +23,7 @@ import { spawnLootDrops } from "./loot.js";
 import { spawnQuestEntities } from "./quests.js";
 import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js";
 import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, roadsideSiteKind, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js";
+import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js";
 import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js";
 import { clearAnimals } from "./wildlife.js";
 import { clearStaticContactShadows } from "./contact-shadow.js";
@@ -510,13 +510,20 @@ export function buildWildChunk(cx, cz, ctx = null) {
     tagOccluderMesh(inst, "never");
     group.add(inst);
   }
-  // 길가 객잔/폐사찰 자리 결정 (독립 해시 스트림이라 소품 배치와 무관하게
-  // 같은 청크는 같은 건물이다. docs/roadside-inn.md)
-  let siteKind = roadsideSiteKind(hashRand(cx, cz, 99)(), info.terrain, nearHub);
-  if (siteKind && riverAtWorld(lx - 10 + originX, lz + originZ).nearBank)
+  // 길가 객잔/폐사찰 자리 결정 — wild-terrain.js 의 siteForChunk 와 같은 판정을 쓴다.
+  // 기울기 < 0.8 로 평탄 패드(SITE_FLAT)가 실제로 깔린 자리(siteAtWorldChunk)에만 센다.
+  // 예전에는 roadsideSiteKind 를 따로 불러 급경사 자리에도 건물이 묻혔고,
+  // 건물 높이도 gy(야외 0m)로 세워 지형(2~15m) 아래로 반쯤 파묻혔다 (2027-01-01 제보).
+  const chunkSite = siteAtWorldChunk(cx, cz);
+  let siteKind = chunkSite ? chunkSite.kind : null;
+  const siteX = chunkSite ? chunkSite.x - originX : lx - 10;
+  const siteZ = chunkSite ? chunkSite.z - originZ : lz;
+  if (siteKind && (riverAtWorld(siteX + originX, siteZ + originZ).inWater ||
+      riverAtWorld(siteX + originX, siteZ + originZ).nearBank))
     siteKind = null; // 객잔/폐사찰이 강물·물가에 서지 않게
   const siteSize = siteKind === "inn" ? ROADSIDE_INN_SIZE : ROADSIDE_SHRINE_SIZE;
-  const siteX = lx - 10, siteZ = lz;
+  // 건물·등롱·상주 NPC 의 기준 높이: 패드 지면(서라운드는 gy 포함 groundAt).
+  const siteGround = siteKind ? groundAt(siteX, siteZ) : 0;
   // 객잔 4방향 등롱 자리: 소품(나무·바위)이 등롱을 가리거나 등롱이 나무에 박히지 않게 비워 둔다.
   const beaconPlan = siteKind === "inn" ? roadsideInnBeaconPlan(siteX, siteZ) : [];
   // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
@@ -604,12 +611,11 @@ export function buildWildChunk(cx, cz, ctx = null) {
   if (siteKind === "inn") {
     // 길가 객잔은 문 앞 등롱·실내 불빛이 켜진 따뜻한 곳 (기본 lamps=true)
     building(siteX, siteZ, ROADSIDE_INN_SIZE.w, ROADSIDE_INN_SIZE.d,
-      ROADSIDE_INN_SIZE.h, gy, 0xe8dcc0, 0x4a4a55, "길가 객잔", { ao: false });
+      ROADSIDE_INN_SIZE.h, siteGround, 0xe8dcc0, 0x4a4a55, "길가 객잔", { ao: false });
     // 4방향 inner(13m)·outer(26m) 등롱 8개 — 안개 속에서도 outer→inner→객잔 유도선
     // (2027-01-01 사용자 규칙: 등롱 하나를 발견하면 다음 등롱을 따라 객잔을 찾는다).
-    // 산 경사가 심해 건물이 지면에 묻힌 외딴 자리에는 등롱도 공중에 띄우지 않는다.
-    const siteGround = groundAt(siteX, siteZ);
-    if (Math.abs(siteGround - gy) < 5) for (const b of roadsideInnBeaconPlan(siteX, siteZ)) {
+    // 평탄 패드가 보장된 부지(siteForChunk)에만 서므로 모든 객잔에 8개 등롱을 지면에 세운다.
+    for (const b of roadsideInnBeaconPlan(siteX, siteZ)) {
       const baseAngle = Math.atan2(b.z - siteZ, b.x - siteX);
       const tries = [[0, 0], [0.35, 0], [-0.35, 0], [0.7, 0], [-0.7, 0],
         [0, 1.6], [0, -1.6], [0.5, 1.4], [-0.5, 1.4]];
@@ -628,11 +634,11 @@ export function buildWildChunk(cx, cz, ctx = null) {
       }
     }
     if (!ctx) registerRoadsideInn(cx, cz, siteX, siteZ,
-      siteX + originX, siteZ + originZ);
+      siteX + originX, siteZ + originZ, siteGround);
   } else if (siteKind === "shrine") {
     // 폐사찰은 버려진 곳 — 문 앞 등롱·실내 불빛을 끄고 어둡게 (2027-01-01 사용자 지시)
     building(siteX, siteZ, ROADSIDE_SHRINE_SIZE.w, ROADSIDE_SHRINE_SIZE.d,
-      ROADSIDE_SHRINE_SIZE.h, gy, 0xd8c8b0, 0x7a4a3a, "폐사찰", { ao: false, lamps: false });
+      ROADSIDE_SHRINE_SIZE.h, siteGround, 0xd8c8b0, 0x7a4a3a, "폐사찰", { ao: false, lamps: false });
   }
   const myColliders = colliders.splice(collBefore); // 청크 언로드 시 함께 제거
   const myPlatforms = platforms.splice(platBefore);
