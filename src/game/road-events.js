@@ -304,11 +304,12 @@ export function ensureAmbientCaravans() {
   const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
   if (!a || !b) return;
   const t = 0.15 + Math.random() * 0.7;
-  createRoadEvent("caravan", {
+  const ev = createRoadEvent("caravan", {
     worldX: a.x + (b.x - a.x) * t, worldZ: a.z + (b.z - a.z) * t,
     originHubId: r.from, destHubId: r.to,
     heading: Math.atan2(b.x - a.x, b.z - a.z),
   });
+  ev.ambient = true; // 세계 배경 교통 — 플레이어 길 위 사건 상한(MAX_ACTIVE)과 따로 센다
 }
 
 /**
@@ -346,13 +347,14 @@ export function ensureAmbientPatrols() {
     if (proj > -0.2 && proj < 1.2)
       t = Math.max(0.08, Math.min(0.92, proj + (Math.random() - 0.5) * 0.35));
   }
-  createRoadEvent("patrol", {
+  const ev = createRoadEvent("patrol", {
     worldX: a.x + (b.x - a.x) * t, worldZ: a.z + (b.z - a.z) * t,
     originHubId: c.fromHubId, destHubId: c.toHubId,
     heading: Math.atan2(b.x - a.x, b.z - a.z),
     sectId: c.sect.id, sectName: c.sect.name, faction: c.sect.faction,
     patrolLabel: c.sect.patrolLabel,
   });
+  ev.ambient = true; // 세계 배경 순찰 — 플레이어 길 위 사건 상한과 따로 센다
 }
 
 // ---------- 관도 옆 수풀 산적 매복 (2027-01-01 사용자 지시) ----------
@@ -367,7 +369,8 @@ export function trySpawnBushAmbush() {
   const road = nearestImperialRoad(pw.x, pw.z, 14);
   const onRoad = isOnImperialRoad(road, 6);
   const inn = nearestRoadsideInn(ROAD_AMBUSH_INN_CLEARANCE);
-  const active = S.roadEvents.filter((e) => !e.resolved).length;
+  // MAX_ACTIVE 는 플레이어 길 위 사건 기준(배경 표행·순찰은 제외 — 그래야 매복이 영영 안 막힌다)
+  const active = S.roadEvents.filter((e) => !e.resolved && !e.ambient).length;
   const allowed = bushAmbushAllowed({
     blocked: !!S.duel || !!S.ride ||
       !!(S.boatVoyage && S.boatVoyage.state !== "anchored") ||

@@ -9,7 +9,7 @@ import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js";
 import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { windMat } from "./wind.js";
-import { texturedMat } from "./textures.js";
+import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
 import { hubBaseElevation, lakeAtWorld, lakesInRect, riverElevationAt, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
@@ -74,11 +74,13 @@ function roadPatchRoll(x, z) { // 4m 격자 결정적 난수 (깊은 야생의 �
 function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
   const runs = imperialRoadRunsForChunk(cx, cz, CHUNK);
   if (!runs.length) return null;
-  const positions = [], colors = [], indices = [];
-  const cRoad = new THREE.Color(pal.road);
-  const cDirt = new THREE.Color(0x9a8660);
+  const positions = [], colors = [], uvs = [], indices = [];
+  // 흙·자갈 텍스처(회색 명암 맵)에 베어컬러를 곱해 과장되지 않는 자연스러운 흙길·돌길로 만든다.
+  const cRoad = new THREE.Color(pal.road).multiplyScalar(0.78);
+  const cDirt = new THREE.Color(0x6f5c40);
   const cGround = new THREE.Color(pal.ground);
   const tone = new THREE.Color(), center = new THREE.Color(), edge = new THREE.Color();
+  const tile = TEXTURE_TILE_METERS.dirt || 4;
   // 1m 표본마다 중심·양 가장자리의 물을 검사 — 강·호수 위로 관도판이 지나지 않는다.
   const wetAt = (s) => {
     const hw = s.halfWidth, px = s.tz, pz = -s.tx;
@@ -90,21 +92,23 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
     }
     return false;
   };
-  const isGap = (s) => s.quality < 0.22 && roadPatchRoll(s.x, s.z) < 0.16;
   const addRun = (pts) => {
     const base = positions.length / 3;
     for (const s of pts) {
       const q = s.quality;
-      const mottle = (roadPatchRoll(s.x + 11, s.z - 7) - 0.5) * 0.07;
-      tone.copy(cRoad).lerp(cDirt, (1 - q) * 0.85);
-      center.copy(tone).lerp(cGround, (1 - q) * 0.42 + mottle);
-      edge.copy(tone).lerp(cGround, 0.20 + (1 - q) * 0.55 + mottle);
-      const hw = s.halfWidth * (1 - (1 - q) * 0.10);
+      // 깊은 야생일수록 색이 들쭉날쭉(흙·풀 섞임)하고 폭 가장자리가 불규칙하다.
+      const mottle = (roadPatchRoll(s.x + 11, s.z - 7) - 0.5) * (q > 0.6 ? 0.04 : 0.09);
+      tone.copy(cRoad).lerp(cDirt, (1 - q) * 0.9);
+      center.copy(tone).lerp(cGround, (1 - q) * 0.55 + mottle);
+      edge.copy(tone).lerp(cGround, 0.30 + (1 - q) * 0.56 + mottle);
+      const hw = s.halfWidth *
+        (q < 0.3 ? 1 + (roadPatchRoll(s.x + 3, s.z + 5) - 0.5) * 0.24 : 1 - (1 - q) * 0.08);
       const px = s.tz, pz = -s.tx;
       for (const [frac, col] of [[-1, edge], [-0.66, center], [0.66, center], [1, edge]]) {
         const wx = s.x + px * hw * frac, wz = s.z + pz * hw * frac;
         positions.push(wx - originX, wildTerrainHeight(wx, wz) + WILD_ROAD_LIFT, wz - originZ);
         colors.push(col.r, col.g, col.b);
+        uvs.push(wx / tile, wz / tile);
       }
     }
     for (let i = 0; i < pts.length - 1; i++) {
@@ -119,7 +123,7 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
     let cur = [];
     const flush = () => { if (cur.length >= 3) addRun(cur); cur = []; };
     for (const s of run.points) {
-      if (wetAt(s) || isGap(s)) flush();
+      if (wetAt(s)) flush();
       else cur.push(s);
     }
     flush();
@@ -128,12 +132,12 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
-    vertexColors: true, side: THREE.DoubleSide,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-  }));
+  // 청크 안 모든 노선 조각을 한 메시로 합쳐 draw call 1개. 회색 흙 텍스처(반복 1, UV 로 타일링)에
+  // 베어컬러를 곱하는 공유 재질(texturedMat)이라 다른 흙길·건물과 같은 결을 낸다.
+  const mesh = new THREE.Mesh(geo, texturedMat("dirt", 0xffffff, 1, 1, true));
   mesh.position.set(0, gy, 0);
   mesh.castShadow = false; mesh.receiveShadow = true;
   mesh.userData.wildRoad = true;
@@ -511,6 +515,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
     siteKind = null; // 객잔/폐사찰이 강물·물가에 서지 않게
   const siteSize = siteKind === "inn" ? ROADSIDE_INN_SIZE : ROADSIDE_SHRINE_SIZE;
   const siteX = lx - 10, siteZ = lz;
+  // 객잔 4방향 등롱 자리: 소품(나무·바위)이 등롱을 가리거나 등롱이 나무에 박히지 않게 비워 둔다.
+  const beaconPlan = siteKind === "inn" ? roadsideInnBeaconPlan(siteX, siteZ) : [];
   // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
   const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
   const placedPeaks = []; // 이 청크에 세운 봉우리 {x,z,extent,size} (최소 간격·개수 제한)
@@ -524,6 +530,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
     // 굽은 관도 위·길 가장자리에는 나무·바위가 길 한가운데 자라지 않게 비운다
     const propRoad = nearestImperialRoad(x + originX, z + originZ, 14);
     if (propRoad && propRoad.distance < propRoad.halfWidth + 2.2) continue;
+    if (beaconPlan.length && beaconPlan.some((b) => Math.hypot(x - b.x, z - b.z) < 2.6)) continue; // 등롱 자리
     const y0 = groundAt(x, z);
     if (info.terrain === "mountain" && r < 0.24) {
       // 크기 분포: 작은 봉우리 위주에 큰 산·거봉이 드물게 섞인다 (landform-shape).
@@ -584,6 +591,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
         Math.abs(z - siteZ) < siteSize.d / 2 + 1) continue;
     const shrubRoad = nearestImperialRoad(x + originX, z + originZ, 10);
     if (shrubRoad && shrubRoad.distance < shrubRoad.halfWidth + 0.4) continue;
+    if (beaconPlan.length && beaconPlan.some((b) => Math.hypot(x - b.x, z - b.z) < 1.6)) continue;
     const leaf = info.terrain === "desert" ? 0x8a8a5a
       : info.terrain === "snow" ? 0x94a6a4 : pal.leaf;
     shrub(x, z, groundAt(x, z), leaf);

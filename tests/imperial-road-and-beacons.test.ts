@@ -180,6 +180,9 @@ test("수풀 산적 매복: 옆 오프셋 12~22m·쿨다운·안전 구역 가�
   assert.match(roadSrc, /BUSH_AMBUSH_TRIGGER_DIST/);
   assert.match(roadSrc, /formatGameMeters\(distP\)/);
   assert.match(roadSrc, /S\.roadAmbush/);
+  // 배경 표행·순찰(ambient)은 MAX_ACTIVE 를 채우지 않는다 — 매복이 영영 막히지 않게
+  assert.match(roadSrc, /!e\.resolved && !e\.ambient/);
+  assert.match(roadSrc, /ev\.ambient = true/);
 });
 
 test("객잔 4방향 8등롱 유도선: inner 13m·outer 26m, 한 칸 13m(<=14m)로 안개 속 사슬", () => {
@@ -244,6 +247,8 @@ test("야생 무작위 등롱 제거·부두 등롱 유지·굽은 관도 리본
   assert.match(wild, /mesh\.userData\.wildRoad = true/);
   assert.match(wild, /mesh\.castShadow = false/);
   assert.match(wild, /tagOccluderMesh\(mesh, "never"\)/);
+  assert.match(wild, /texturedMat\("dirt", 0xffffff, 1, 1, true\)/);
+  assert.match(wild, /beaconPlan\.some\(\(b\) => Math\.hypot\(x - b\.x, z - b\.z\) < 2\.6\)/);
   assert.match(wild, /imperialRoadTerrainSegments\(24\)/);
   // 지형 평탄화도 굽은 중심선을 쓴다
   const wt = read("../src/game/wild-terrain.js");
