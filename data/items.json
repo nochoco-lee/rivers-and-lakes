@@ -1797,6 +1797,2045 @@
    "effect": {
     "manual": "nanman_mango_art"
    }
+  },
+  {
+   "id": "suzhou_embroidery",
+   "name": "소주 자수 한 폭",
+   "category": "misc",
+   "icon": "🪡",
+   "price": 85,
+   "shops": [
+    "cloth",
+    "pawn",
+    "general"
+   ],
+   "desc": "소주 장인의 손끝에서 핀 모란 자수. 강남 부잣집 여인네가 탐내는 교역품이다."
+  },
+  {
+   "id": "hangzhou_yunjin",
+   "name": "항주 운금 한 필",
+   "category": "misc",
+   "icon": "🧵",
+   "price": 130,
+   "shops": [
+    "cloth",
+    "pawn",
+    "general"
+   ],
+   "desc": "구름무늬가 금실에 얽힌 항주 운금. 빛에 따라 무늬가 떠오른다."
+  },
+  {
+   "id": "sichuan_brocade",
+   "name": "촉금 한 필",
+   "category": "misc",
+   "icon": "🎐",
+   "price": 145,
+   "shops": [
+    "cloth",
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "촉 땅에서 온 비단. 무늬가 촘촘해 한 필 값이 만만치 않다."
+  },
+  {
+   "id": "miao_silver_cloth",
+   "name": "묘강 은실 수놓은 천",
+   "category": "misc",
+   "icon": "✨",
+   "price": 95,
+   "shops": [
+    "cloth",
+    "pawn",
+    "general"
+   ],
+   "desc": "남쪽 묘강 여인들이 은실로 수놓은 천. 이국적인 무늬가 눈길을 끈다."
+  },
+  {
+   "id": "ramie_cloth_bolt",
+   "name": "모시 한 필",
+   "category": "misc",
+   "icon": "🌾",
+   "price": 42,
+   "shops": [
+    "cloth",
+    "general",
+    "pawn"
+   ],
+   "desc": "여름옷감으로 좋은 성긴 모시. 땀이 차도 몸에 붙지 않는다."
+  },
+  {
+   "id": "hemp_cloth_bolt",
+   "name": "삼베 한 필",
+   "category": "misc",
+   "icon": "🧶",
+   "price": 24,
+   "shops": [
+    "cloth",
+    "general"
+   ],
+   "desc": "질긴 삼베 한 필. 행상과 농가에서 두루 찾는다."
+  },
+  {
+   "id": "cotton_cloth_bolt",
+   "name": "면포 한 필",
+   "category": "misc",
+   "icon": "☁️",
+   "price": 36,
+   "shops": [
+    "cloth",
+    "general",
+    "pawn"
+   ],
+   "desc": "부드럽게 짠 면포. 속옷과 이불감으로 쓰인다."
+  },
+  {
+   "id": "wool_felt_roll",
+   "name": "북방 양모 펠트",
+   "category": "misc",
+   "icon": "🐑",
+   "price": 58,
+   "shops": [
+    "cloth",
+    "general",
+    "pawn"
+   ],
+   "desc": "북방 초원에서 온 양모 펠트. 겨울 천막과 말안장 깔개로 좋다."
+  },
+  {
+   "id": "fox_fur_collar",
+   "name": "여우털 목도리",
+   "category": "misc",
+   "icon": "🦊",
+   "price": 110,
+   "shops": [
+    "cloth",
+    "pawn",
+    "general"
+   ],
+   "desc": "붉은 여우털을 이어 만든 목도리. 북쪽 바람도 막아 낸다."
+  },
+  {
+   "id": "jingdezhen_porcelain",
+   "name": "경덕진 청화백자",
+   "category": "misc",
+   "icon": "🏺",
+   "price": 160,
+   "shops": [
+    "pawn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "경덕진 가마에서 구운 청화백자. 푸른 무늬가 물결처럼 번진다."
+  },
+  {
+   "id": "longquan_celadon",
+   "name": "용천 청자 완",
+   "category": "misc",
+   "icon": "🍵",
+   "price": 120,
+   "shops": [
+    "pawn",
+    "general"
+   ],
+   "desc": "용천 가마의 비취빛 청자 완. 차를 따르면 빛깔이 한층 깊어진다."
+  },
+  {
+   "id": "jian_black_glaze_bowl",
+   "name": "건요 흑유 찻잔",
+   "category": "misc",
+   "icon": "🫖",
+   "price": 88,
+   "shops": [
+    "pawn",
+    "general",
+    "inn"
+   ],
+   "desc": "건요에서 구운 검은 찻잔. 차 거품이 흰 구름처럼 도드라진다."
+  },
+  {
+   "id": "yixing_clay_teapot",
+   "name": "의흥 자사호",
+   "category": "misc",
+   "icon": "🫖",
+   "price": 98,
+   "shops": [
+    "general",
+    "pawn",
+    "inn"
+   ],
+   "desc": "의흥 붉은 흙으로 빚은 찻주전자. 오래 쓸수록 차 맛이 깊어진다."
+  },
+  {
+   "id": "xuan_paper_bundle",
+   "name": "선지 한 묶음",
+   "category": "misc",
+   "icon": "📜",
+   "price": 34,
+   "shops": [
+    "book",
+    "general",
+    "pawn"
+   ],
+   "desc": "먹이 고르게 번지는 선지. 서화가들이 아껴 쓰는 종이다."
+  },
+  {
+   "id": "huizhou_ink_stick",
+   "name": "휘묵 한 자루",
+   "category": "misc",
+   "icon": "🖤",
+   "price": 46,
+   "shops": [
+    "book",
+    "general",
+    "pawn"
+   ],
+   "desc": "휘주 장인이 그을음으로 빚은 먹. 갈면 윤기가 도는 검은 빛이 난다."
+  },
+  {
+   "id": "huzhou_brush",
+   "name": "호필 한 자루",
+   "category": "misc",
+   "icon": "🖌️",
+   "price": 38,
+   "shops": [
+    "book",
+    "general"
+   ],
+   "desc": "호주에서 만든 붓. 끝이 가지런해 작은 글씨도 또렷하다."
+  },
+  {
+   "id": "duan_inkstone",
+   "name": "단계연 벼루",
+   "category": "misc",
+   "icon": "🪨",
+   "price": 92,
+   "shops": [
+    "book",
+    "pawn",
+    "general"
+   ],
+   "desc": "단계 돌로 깎은 벼루. 먹이 곱게 갈리고 물이 마르지 않는다."
+  },
+  {
+   "id": "longjing_tea",
+   "name": "용정차 한 봉지",
+   "category": "misc",
+   "icon": "🍃",
+   "price": 72,
+   "shops": [
+    "inn",
+    "general",
+    "pawn"
+   ],
+   "desc": "서호 가에서 딴 용정차. 찻잎이 납작하고 향이 맑다."
+  },
+  {
+   "id": "biluochun_tea",
+   "name": "벽라춘 한 봉지",
+   "category": "misc",
+   "icon": "🍃",
+   "price": 68,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "동정산에서 딴 벽라춘. 소라처럼 말린 잎에서 과일 향이 난다."
+  },
+  {
+   "id": "tieguanyin_tea",
+   "name": "철관음 한 봉지",
+   "category": "misc",
+   "icon": "🍵",
+   "price": 64,
+   "shops": [
+    "inn",
+    "general",
+    "pawn"
+   ],
+   "desc": "복건에서 온 철관음. 우려낼수록 난초 향이 짙어진다."
+  },
+  {
+   "id": "puer_tea_cake",
+   "name": "보이차 한 덩이",
+   "category": "misc",
+   "icon": "🟤",
+   "price": 82,
+   "shops": [
+    "inn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "운남에서 눌러 굳힌 보이차. 오래 묵을수록 값이 오른다."
+  },
+  {
+   "id": "qimen_black_tea",
+   "name": "기문홍차 한 봉지",
+   "category": "misc",
+   "icon": "☕",
+   "price": 56,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "기문에서 온 홍차. 붉은 찻물에 꿀 같은 향이 감돈다."
+  },
+  {
+   "id": "dahongpao_tea",
+   "name": "대홍포 한 봉지",
+   "category": "misc",
+   "icon": "🍂",
+   "price": 150,
+   "shops": [
+    "inn",
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "무이산 바위틈 차나무에서 딴 대홍포. 한 줌이 금값이다."
+  },
+  {
+   "id": "white_hair_silver_needle",
+   "name": "백호은침 한 봉지",
+   "category": "misc",
+   "icon": "🤍",
+   "price": 118,
+   "shops": [
+    "inn",
+    "pawn",
+    "general"
+   ],
+   "desc": "흰 솜털 덮인 어린 싹만 골라 만든 백차. 맛이 담백하고 맑다."
+  },
+  {
+   "id": "agarwood_piece",
+   "name": "침향 한 조각",
+   "category": "misc",
+   "icon": "🪵",
+   "price": 210,
+   "shops": [
+    "pawn",
+    "blackmarket",
+    "general"
+   ],
+   "desc": "물에 가라앉을 만큼 진한 침향. 태우면 방 안에 그윽한 향이 찬다."
+  },
+  {
+   "id": "sandalwood_piece",
+   "name": "단향목 한 조각",
+   "category": "misc",
+   "icon": "🪵",
+   "price": 96,
+   "shops": [
+    "general",
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "단향나무 조각. 부채와 염주를 깎는 재료로 귀하다."
+  },
+  {
+   "id": "borneol_camphor",
+   "name": "용뇌향 한 봉지",
+   "category": "misc",
+   "icon": "❄️",
+   "price": 88,
+   "shops": [
+    "pharmacy",
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "서역에서 온 용뇌향. 코끝이 서늘해지는 맑은 향이 난다."
+  },
+  {
+   "id": "musk_pod",
+   "name": "사향 한 주머니",
+   "category": "misc",
+   "icon": "🫘",
+   "price": 240,
+   "shops": [
+    "pharmacy",
+    "blackmarket",
+    "pawn"
+   ],
+   "desc": "사향노루의 향주머니. 약재와 향료로 쓰여 값이 비싸다."
+  },
+  {
+   "id": "amber_beads",
+   "name": "호박 구슬 한 꿰미",
+   "category": "misc",
+   "icon": "🟠",
+   "price": 132,
+   "shops": [
+    "pawn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "송진이 굳어 된 호박 구슬. 햇빛에 비치면 벌레 그림자가 비친다."
+  },
+  {
+   "id": "agate_beads",
+   "name": "마노 구슬 한 꿰미",
+   "category": "misc",
+   "icon": "🔴",
+   "price": 76,
+   "shops": [
+    "pawn",
+    "general"
+   ],
+   "desc": "붉은 결이 겹겹이 도는 마노 구슬. 장신구 재료로 찾는다."
+  },
+  {
+   "id": "crystal_lens_stone",
+   "name": "수정 원석",
+   "category": "misc",
+   "icon": "💎",
+   "price": 104,
+   "shops": [
+    "pawn",
+    "blackmarket",
+    "general"
+   ],
+   "desc": "맑게 비치는 수정 원석. 갈아 장신구와 부적을 만든다."
+  },
+  {
+   "id": "jade_raw_stone",
+   "name": "옥 원석",
+   "category": "misc",
+   "icon": "🟢",
+   "price": 180,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "겉은 투박하나 속이 푸른 옥 원석. 깎는 솜씨에 따라 값이 갈린다."
+  },
+  {
+   "id": "pearl_pouch",
+   "name": "진주 한 주머니",
+   "category": "misc",
+   "icon": "🦪",
+   "price": 170,
+   "shops": [
+    "pawn",
+    "blackmarket",
+    "general"
+   ],
+   "desc": "남해에서 캐 온 진주. 둥글고 윤이 나는 것만 골랐다."
+  },
+  {
+   "id": "coral_branch",
+   "name": "산호 가지",
+   "category": "misc",
+   "icon": "🪸",
+   "price": 155,
+   "shops": [
+    "pawn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "붉은 산호 가지. 부잣집 장식과 장신구로 쓰인다."
+  },
+  {
+   "id": "ginseng_bundle",
+   "name": "인삼 한 다발",
+   "category": "misc",
+   "icon": "🫚",
+   "price": 190,
+   "shops": [
+    "pharmacy",
+    "pawn",
+    "general"
+   ],
+   "desc": "북쪽 산에서 캔 인삼 다발. 약방에서 제값을 쳐준다."
+  },
+  {
+   "id": "red_ginseng_box",
+   "name": "홍삼 한 상자",
+   "category": "misc",
+   "icon": "📦",
+   "price": 230,
+   "shops": [
+    "pharmacy",
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "쪄서 말린 홍삼. 오래 보관해도 약효가 줄지 않는다."
+  },
+  {
+   "id": "danggui_bundle",
+   "name": "당귀 한 다발",
+   "category": "misc",
+   "icon": "🌿",
+   "price": 44,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "피를 보하는 당귀 다발. 약방이 꾸준히 사들인다."
+  },
+  {
+   "id": "astragalus_bundle",
+   "name": "황기 한 다발",
+   "category": "misc",
+   "icon": "🌱",
+   "price": 38,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "기를 북돋는 황기. 국물과 약탕에 두루 넣는다."
+  },
+  {
+   "id": "licorice_bundle",
+   "name": "감초 한 다발",
+   "category": "misc",
+   "icon": "🍯",
+   "price": 26,
+   "shops": [
+    "pharmacy",
+    "general",
+    "inn"
+   ],
+   "desc": "단맛 나는 감초 뿌리. 약맛을 고르게 하고 목을 편하게 한다."
+  },
+  {
+   "id": "cinnamon_bark_bundle",
+   "name": "계피 한 다발",
+   "category": "misc",
+   "icon": "🪵",
+   "price": 40,
+   "shops": [
+    "pharmacy",
+    "general",
+    "inn"
+   ],
+   "desc": "향이 진한 계피 껍질. 술과 약에 넣어 향을 돋운다."
+  },
+  {
+   "id": "black_pepper_pouch",
+   "name": "후추 한 주머니",
+   "category": "misc",
+   "icon": "⚫",
+   "price": 84,
+   "shops": [
+    "general",
+    "inn",
+    "blackmarket"
+   ],
+   "desc": "서역에서 온 후추. 한 알만 넣어도 국물 맛이 달라진다."
+  },
+  {
+   "id": "star_anise_pouch",
+   "name": "팔각 한 주머니",
+   "category": "misc",
+   "icon": "⭐",
+   "price": 36,
+   "shops": [
+    "general",
+    "inn",
+    "pharmacy"
+   ],
+   "desc": "별 모양 팔각 향신료. 고기 누린내를 잡는 데 쓴다."
+  },
+  {
+   "id": "dried_sea_cucumber",
+   "name": "건해삼 한 봉지",
+   "category": "misc",
+   "icon": "🥒",
+   "price": 126,
+   "shops": [
+    "inn",
+    "general",
+    "pawn"
+   ],
+   "desc": "말린 해삼. 불려서 요리하면 연회 상에 오른다."
+  },
+  {
+   "id": "dried_abalone",
+   "name": "건전복 한 봉지",
+   "category": "misc",
+   "icon": "🐚",
+   "price": 148,
+   "shops": [
+    "inn",
+    "general",
+    "pawn"
+   ],
+   "desc": "말린 전복. 객잔 연회 요리의 귀한 재료다."
+  },
+  {
+   "id": "lotus_seed_pouch",
+   "name": "연자 한 주머니",
+   "category": "misc",
+   "icon": "🪷",
+   "price": 48,
+   "shops": [
+    "inn",
+    "pharmacy",
+    "general"
+   ],
+   "desc": "연꽃 씨앗 연자. 죽과 약선 요리에 넣는다."
+  },
+  {
+   "id": "dried_jujube_sack",
+   "name": "건대추 한 자루",
+   "category": "misc",
+   "icon": "🔴",
+   "price": 30,
+   "shops": [
+    "general",
+    "inn",
+    "pharmacy"
+   ],
+   "desc": "햇볕에 말린 대추. 차와 약탕에 넣으면 단맛이 돈다."
+  },
+  {
+   "id": "walnut_sack",
+   "name": "호두 한 자루",
+   "category": "misc",
+   "icon": "🌰",
+   "price": 34,
+   "shops": [
+    "general",
+    "inn"
+   ],
+   "desc": "껍질째 말린 호두. 까먹는 재미와 고소한 맛이 있다."
+  },
+  {
+   "id": "raisin_pouch",
+   "name": "서역 건포도 한 주머니",
+   "category": "misc",
+   "icon": "🍇",
+   "price": 52,
+   "shops": [
+    "general",
+    "inn",
+    "pawn"
+   ],
+   "desc": "서역 상인이 가져온 건포도. 달고 쫀득해 아이들이 좋아한다."
+  },
+  {
+   "id": "wild_honey_jar",
+   "name": "산꿀 한 항아리",
+   "category": "misc",
+   "icon": "🍯",
+   "price": 62,
+   "shops": [
+    "general",
+    "inn",
+    "pharmacy"
+   ],
+   "desc": "산속 벌집에서 딴 꿀. 차와 약에 타 먹는다."
+  },
+  {
+   "id": "zhenjiang_vinegar_jar",
+   "name": "진강 향초 한 항아리",
+   "category": "misc",
+   "icon": "🏺",
+   "price": 28,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "진강에서 빚은 향초. 만두와 냉채에 곁들이면 맛이 산다."
+  },
+  {
+   "id": "shaoxing_wine",
+   "name": "소흥주 한 병",
+   "category": "food",
+   "icon": "🍶",
+   "price": 34,
+   "shops": [
+    "inn",
+    "general",
+    "pawn"
+   ],
+   "desc": "소흥에서 빚은 황주. 부드럽게 넘어가나 취기가 오래 간다. 체력 +12, 경공 에너지 +35, 취기 3시간, 포만감 1시간",
+   "effect": {
+    "hp": 12,
+    "satietyMin": 60,
+    "energy": 35,
+    "drunkMin": 180
+   }
+  },
+  {
+   "id": "zhuyeqing_wine",
+   "name": "죽엽청 한 병",
+   "category": "food",
+   "icon": "🎋",
+   "price": 42,
+   "shops": [
+    "inn",
+    "pawn",
+    "general"
+   ],
+   "desc": "대잎 향이 감도는 죽엽청. 목 넘김이 시원하다. 체력 +14, 경공 에너지 +45, 취기 3시간, 포만감 1시간",
+   "effect": {
+    "hp": 14,
+    "satietyMin": 60,
+    "energy": 45,
+    "drunkMin": 180
+   }
+  },
+  {
+   "id": "fenjiu_wine",
+   "name": "분주 한 병",
+   "category": "food",
+   "icon": "🍶",
+   "price": 38,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "분양에서 빚은 맑은 분주. 향이 깨끗하고 뒤끝이 적다. 체력 +12, 경공 에너지 +40, 취기 3시간, 포만감 1시간",
+   "effect": {
+    "hp": 12,
+    "satietyMin": 60,
+    "energy": 40,
+    "drunkMin": 180
+   }
+  },
+  {
+   "id": "wuyangchun_wine",
+   "name": "오양춘 한 병",
+   "category": "food",
+   "icon": "🌾",
+   "price": 56,
+   "shops": [
+    "inn",
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "다섯 곡식으로 빚었다는 오양춘. 진한 향이 코를 찌른다. 체력 +16, 경공 에너지 +55, 취기 4시간, 포만감 1시간",
+   "effect": {
+    "hp": 16,
+    "satietyMin": 60,
+    "energy": 55,
+    "drunkMin": 240
+   }
+  },
+  {
+   "id": "nuerhong_wine",
+   "name": "여아홍 한 항아리",
+   "category": "food",
+   "icon": "🏺",
+   "price": 88,
+   "shops": [
+    "inn",
+    "pawn"
+   ],
+   "desc": "딸이 태어날 때 묻어 두었다는 여아홍. 세월만큼 향이 깊다. 체력 +20, 경공 에너지 +60, 취기 5시간, 포만감 2시간",
+   "effect": {
+    "hp": 20,
+    "satietyMin": 120,
+    "energy": 60,
+    "drunkMin": 300
+   }
+  },
+  {
+   "id": "zhuangyuanhong_wine",
+   "name": "장원홍 한 항아리",
+   "category": "food",
+   "icon": "🏮",
+   "price": 92,
+   "shops": [
+    "inn",
+    "pawn",
+    "general"
+   ],
+   "desc": "과거 급제 잔치에 올리는 장원홍. 붉은 천으로 봉한 항아리다. 체력 +20, 경공 에너지 +60, 취기 5시간, 포만감 2시간",
+   "effect": {
+    "hp": 20,
+    "satietyMin": 120,
+    "energy": 60,
+    "drunkMin": 300
+   }
+  },
+  {
+   "id": "jiananchun_wine",
+   "name": "검남춘 한 병",
+   "category": "food",
+   "icon": "🍶",
+   "price": 48,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "검남에서 온 검남춘. 향이 그윽해 시인묵객이 찾는다. 체력 +14, 경공 에너지 +48, 취기 3시간, 포만감 1시간",
+   "effect": {
+    "hp": 14,
+    "satietyMin": 60,
+    "energy": 48,
+    "drunkMin": 180
+   }
+  },
+  {
+   "id": "osmanthus_wine",
+   "name": "계화주 한 병",
+   "category": "food",
+   "icon": "🌼",
+   "price": 36,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "계화 꽃잎을 띄운 술. 달콤한 향이 입안에 남는다. 체력 +12, 경공 에너지 +32, 취기 2시간, 포만감 1시간",
+   "effect": {
+    "hp": 12,
+    "satietyMin": 60,
+    "energy": 32,
+    "drunkMin": 120
+   }
+  },
+  {
+   "id": "plum_wine",
+   "name": "매화주 한 병",
+   "category": "food",
+   "icon": "🌸",
+   "price": 40,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "매실과 매화 향이 어우러진 술. 새콤해 입맛을 돋운다. 체력 +14, 경공 에너지 +30, 취기 2시간, 포만감 1시간",
+   "effect": {
+    "hp": 14,
+    "satietyMin": 60,
+    "energy": 30,
+    "drunkMin": 120
+   }
+  },
+  {
+   "id": "chrysanthemum_wine",
+   "name": "국화주 한 병",
+   "category": "food",
+   "icon": "🌻",
+   "price": 38,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "국화꽃을 우려 빚은 술. 중양절에 마시면 액을 막는다고 한다. 체력 +14, 경공 에너지 +34, 취기 2시간, 포만감 1시간",
+   "effect": {
+    "hp": 14,
+    "satietyMin": 60,
+    "energy": 34,
+    "drunkMin": 120
+   }
+  },
+  {
+   "id": "eight_treasure_duck",
+   "name": "팔보오리 한 마리",
+   "category": "food",
+   "icon": "🦆",
+   "price": 86,
+   "shops": [
+    "inn",
+    "pawn"
+   ],
+   "desc": "오리 뱃속에 여덟 가지 진미를 채워 찐 요리. 체력 +70, 포만감 8시간",
+   "effect": {
+    "hp": 70,
+    "satietyMin": 480
+   }
+  },
+  {
+   "id": "dongpo_pork",
+   "name": "동파육 한 접시",
+   "category": "food",
+   "icon": "🍖",
+   "price": 64,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "간장과 술로 오래 조린 돼지고기. 입에서 녹듯 부드럽다. 체력 +58, 포만감 7시간",
+   "effect": {
+    "hp": 58,
+    "satietyMin": 420
+   }
+  },
+  {
+   "id": "buddha_jumps_wall",
+   "name": "불도장 한 항아리",
+   "category": "food",
+   "icon": "🍲",
+   "price": 120,
+   "shops": [
+    "inn",
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "해삼·전복·상어지느러미를 고아 낸 진미. 향에 스님도 담을 넘는다는 요리다. 체력 +85, 경공 에너지 +40, 포만감 8시간",
+   "effect": {
+    "hp": 85,
+    "satietyMin": 480,
+    "energy": 40
+   }
+  },
+  {
+   "id": "beggars_chicken",
+   "name": "규화계 한 마리",
+   "category": "food",
+   "icon": "🐔",
+   "price": 58,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "연잎과 진흙으로 감싸 구운 닭. 껍질을 깨면 향이 확 퍼진다. 체력 +55, 포만감 7시간",
+   "effect": {
+    "hp": 55,
+    "satietyMin": 420
+   }
+  },
+  {
+   "id": "west_lake_vinegar_fish",
+   "name": "서호초어 한 접시",
+   "category": "food",
+   "icon": "🐟",
+   "price": 52,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "서호에서 잡은 물고기에 새콤한 소스를 얹은 요리. 체력 +45, 포만감 6시간",
+   "effect": {
+    "hp": 45,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "squirrel_mandarin_fish",
+   "name": "송수계어 한 접시",
+   "category": "food",
+   "icon": "🐠",
+   "price": 68,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "다람쥐 모양으로 튀긴 쏘가리에 달콤한 소스를 부은 요리. 체력 +52, 포만감 6시간",
+   "effect": {
+    "hp": 52,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "mapo_tofu",
+   "name": "마파두부 한 그릇",
+   "category": "food",
+   "icon": "🌶️",
+   "price": 32,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "얼얼한 산초와 고추기름에 볶은 두부. 밥도둑이 따로 없다. 체력 +38, 포만감 5시간",
+   "effect": {
+    "hp": 38,
+    "satietyMin": 300
+   }
+  },
+  {
+   "id": "twice_cooked_pork",
+   "name": "회과육 한 접시",
+   "category": "food",
+   "icon": "🥓",
+   "price": 44,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "삶은 돼지고기를 다시 볶아 낸 사천 요리. 체력 +48, 포만감 6시간",
+   "effect": {
+    "hp": 48,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "kung_pao_chicken",
+   "name": "궁보계정 한 접시",
+   "category": "food",
+   "icon": "🍗",
+   "price": 42,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "땅콩과 마른 고추를 넣고 볶은 닭고기. 체력 +46, 포만감 6시간",
+   "effect": {
+    "hp": 46,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "sweet_sour_pork",
+   "name": "탕수리척 한 접시",
+   "category": "food",
+   "icon": "🍍",
+   "price": 46,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "바삭하게 튀긴 돼지고기에 새콤달콤한 소스를 얹었다. 체력 +48, 포만감 6시간",
+   "effect": {
+    "hp": 48,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "lions_head_meatball",
+   "name": "사자두 한 그릇",
+   "category": "food",
+   "icon": "🧆",
+   "price": 50,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "주먹만 한 고기완자를 배추와 함께 고아 낸 요리. 체력 +52, 포만감 7시간",
+   "effect": {
+    "hp": 52,
+    "satietyMin": 420
+   }
+  },
+  {
+   "id": "yangzhou_fried_rice",
+   "name": "양주볶음밥 한 그릇",
+   "category": "food",
+   "icon": "🍚",
+   "price": 30,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "새우와 햄, 달걀을 넣고 볶은 양주식 볶음밥. 체력 +40, 포만감 6시간",
+   "effect": {
+    "hp": 40,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "xiaolongbao_basket",
+   "name": "소롱포 한 판",
+   "category": "food",
+   "icon": "🥟",
+   "price": 36,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "얇은 피 안에 육즙이 가득한 소롱포. 식히지 않고 먹으면 입천장이 덴다. 체력 +42, 포만감 5시간",
+   "effect": {
+    "hp": 42,
+    "satietyMin": 300
+   }
+  },
+  {
+   "id": "shengjian_bun",
+   "name": "생전포 한 판",
+   "category": "food",
+   "icon": "🥟",
+   "price": 28,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "바닥은 바삭하고 위는 부드러운 생전포. 체력 +38, 포만감 5시간",
+   "effect": {
+    "hp": 38,
+    "satietyMin": 300
+   }
+  },
+  {
+   "id": "steamed_dumplings",
+   "name": "찐만두 한 판",
+   "category": "food",
+   "icon": "🥟",
+   "price": 24,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "김 오른 찜통에서 갓 꺼낸 찐만두. 체력 +36, 포만감 5시간",
+   "effect": {
+    "hp": 36,
+    "satietyMin": 300
+   }
+  },
+  {
+   "id": "boiled_dumplings",
+   "name": "물만두 한 그릇",
+   "category": "food",
+   "icon": "🥟",
+   "price": 22,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "향초에 찍어 먹는 물만두. 체력 +34, 포만감 5시간",
+   "effect": {
+    "hp": 34,
+    "satietyMin": 300
+   }
+  },
+  {
+   "id": "wonton_soup",
+   "name": "훈둔 한 그릇",
+   "category": "food",
+   "icon": "🍜",
+   "price": 20,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "얇은 피에 고기를 싸 맑은 국물에 띄운 훈둔. 체력 +30, 포만감 4시간",
+   "effect": {
+    "hp": 30,
+    "satietyMin": 240
+   }
+  },
+  {
+   "id": "knife_cut_noodles",
+   "name": "도삭면 한 그릇",
+   "category": "food",
+   "icon": "🍜",
+   "price": 26,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "칼로 깎아 낸 굵은 면발이 쫄깃하다. 체력 +38, 포만감 6시간",
+   "effect": {
+    "hp": 38,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "beef_noodle_soup",
+   "name": "우육면 한 그릇",
+   "category": "food",
+   "icon": "🍜",
+   "price": 34,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "소고기를 오래 고은 국물에 면을 말았다. 체력 +44, 포만감 6시간",
+   "effect": {
+    "hp": 44,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "lotus_leaf_rice",
+   "name": "연잎밥 한 개",
+   "category": "food",
+   "icon": "🪷",
+   "price": 18,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "연잎에 싸서 찐 밥. 은은한 연잎 향이 배어 있다. 체력 +30, 포만감 5시간",
+   "effect": {
+    "hp": 30,
+    "satietyMin": 300
+   }
+  },
+  {
+   "id": "eight_treasure_rice",
+   "name": "팔보밥 한 그릇",
+   "category": "food",
+   "icon": "🍚",
+   "price": 32,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "대추·연자·건포도를 얹어 찐 달콤한 팔보밥. 체력 +40, 포만감 6시간",
+   "effect": {
+    "hp": 40,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "bamboo_tube_rice",
+   "name": "죽통밥 한 개",
+   "category": "food",
+   "icon": "🎋",
+   "price": 16,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "대나무 통에 쌀을 넣어 구운 밥. 길 떠나는 이의 양식으로 좋다. 체력 +28, 포만감 5시간",
+   "effect": {
+    "hp": 28,
+    "satietyMin": 300
+   }
+  },
+  {
+   "id": "peking_duck",
+   "name": "북경오리 한 마리",
+   "category": "food",
+   "icon": "🦆",
+   "price": 96,
+   "shops": [
+    "inn",
+    "pawn"
+   ],
+   "desc": "껍질은 바삭하고 속은 촉촉한 북경오리. 얇은 전병에 싸 먹는다. 체력 +72, 포만감 8시간",
+   "effect": {
+    "hp": 72,
+    "satietyMin": 480
+   }
+  },
+  {
+   "id": "roast_lamb_ribs",
+   "name": "양갈비 구이 한 접시",
+   "category": "food",
+   "icon": "🍖",
+   "price": 62,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "숯불에 구운 양갈비. 자양과 산초 가루를 뿌려 먹는다. 체력 +56, 포만감 7시간",
+   "effect": {
+    "hp": 56,
+    "satietyMin": 420
+   }
+  },
+  {
+   "id": "braised_pork_trotter",
+   "name": "장족 한 접시",
+   "category": "food",
+   "icon": "🍖",
+   "price": 40,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "간장에 오래 조린 돼지족발. 쫀득한 껍질이 일품이다. 체력 +46, 포만감 6시간",
+   "effect": {
+    "hp": 46,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "sliced_braised_beef",
+   "name": "장육 한 접시",
+   "category": "food",
+   "icon": "🥩",
+   "price": 48,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "향신료에 삶아 얇게 썬 소고기 장육. 술안주로도 좋다. 체력 +48, 포만감 6시간",
+   "effect": {
+    "hp": 48,
+    "satietyMin": 360
+   }
+  },
+  {
+   "id": "smoked_duck",
+   "name": "훈제오리 한 마리",
+   "category": "food",
+   "icon": "🦆",
+   "price": 54,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "연기로 훈연한 오리. 오래 두고 먹을 수 있어 길양식으로도 좋다. 체력 +50, 포만감 7시간",
+   "effect": {
+    "hp": 50,
+    "satietyMin": 420
+   }
+  },
+  {
+   "id": "osmanthus_cake",
+   "name": "계화고 한 상자",
+   "category": "food",
+   "icon": "🌼",
+   "price": 22,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "계화 향이 나는 달콤한 계화고. 차와 곁들이기 좋다. 체력 +22, 포만감 3시간",
+   "effect": {
+    "hp": 22,
+    "satietyMin": 180
+   }
+  },
+  {
+   "id": "mung_bean_cake",
+   "name": "녹두고 한 상자",
+   "category": "food",
+   "icon": "🟩",
+   "price": 18,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "녹두 가루로 빚은 고소한 녹두고. 체력 +20, 포만감 3시간",
+   "effect": {
+    "hp": 20,
+    "satietyMin": 180
+   }
+  },
+  {
+   "id": "mooncake_box",
+   "name": "월병 한 상자",
+   "category": "food",
+   "icon": "🥮",
+   "price": 26,
+   "shops": [
+    "inn",
+    "general"
+   ],
+   "desc": "연자 소를 넣은 월병. 달이 둥근 밤에 나눠 먹는다. 체력 +26, 포만감 4시간",
+   "effect": {
+    "hp": 26,
+    "satietyMin": 240
+   }
+  },
+  {
+   "id": "gongcheong_stone_milk",
+   "name": "공청석유 한 병",
+   "category": "medicine",
+   "icon": "💧",
+   "price": 820,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "desc": "깊은 동굴 바위틈에서 한 방울씩 모은 공청석유. 내공을 북돋는 천하의 영약으로 꼽힌다. 체력 +120, 경공 에너지 +120, 내상 해소",
+   "effect": {
+    "hp": 120,
+    "energy": 120,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "century_ginseng",
+   "name": "백년산삼 한 뿌리",
+   "category": "medicine",
+   "icon": "🫚",
+   "price": 680,
+   "shops": [
+    "pharmacy",
+    "blackmarket",
+    "pawn"
+   ],
+   "desc": "백 년 묵었다는 산삼. 사람 형상을 닮아 영험하다고 전한다. 체력 +110, 경공 에너지 +90, 내상 해소",
+   "effect": {
+    "hp": 110,
+    "energy": 90,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "tianshan_snow_lotus",
+   "name": "천산설련 한 송이",
+   "category": "medicine",
+   "icon": "🪷",
+   "price": 760,
+   "shops": [
+    "blackmarket",
+    "pharmacy"
+   ],
+   "desc": "천산 만년설 속에서 피는 설련. 독과 내상을 함께 다스린다고 한다. 체력 +115, 경공 에너지 +80, 내상·취기 해소",
+   "effect": {
+    "hp": 115,
+    "energy": 80,
+    "clearInjury": true,
+    "clearDrunk": true
+   }
+  },
+  {
+   "id": "millennium_fleeceflower",
+   "name": "천년하수오 한 뿌리",
+   "category": "medicine",
+   "icon": "🍠",
+   "price": 540,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "천 년 묵은 하수오. 머리카락이 검어지고 기운이 돈다고 전한다. 체력 +100, 경공 에너지 +70, 내상 해소",
+   "effect": {
+    "hp": 100,
+    "energy": 70,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "nine_turn_great_pill",
+   "name": "구전대환단 한 알",
+   "category": "medicine",
+   "icon": "🔮",
+   "price": 900,
+   "shops": [
+    "blackmarket",
+    "pawn"
+   ],
+   "desc": "아홉 번 달여 빚었다는 구전대환단. 강호에서 이름만으로 값이 매겨진다. 체력 +130, 경공 에너지 +130, 내상·취기 해소",
+   "effect": {
+    "hp": 130,
+    "energy": 130,
+    "clearInjury": true,
+    "clearDrunk": true
+   }
+  },
+  {
+   "id": "jade_dew_pill",
+   "name": "옥로환 한 알",
+   "category": "medicine",
+   "icon": "🤍",
+   "price": 320,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "이슬처럼 맑은 약재로 빚은 옥로환. 체력 +90, 경공 에너지 +60, 내상 해소",
+   "effect": {
+    "hp": 90,
+    "energy": 60,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "blood_tonic_pill",
+   "name": "보혈단 한 병",
+   "category": "medicine",
+   "icon": "🔴",
+   "price": 42,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "피를 보하고 기운을 돋우는 보혈단. 체력 +55, 내상 해소",
+   "effect": {
+    "hp": 55,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "antidote_pill_bottle",
+   "name": "해독환 한 병",
+   "category": "medicine",
+   "icon": "💊",
+   "price": 46,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "독 기운을 눌러 주는 해독환. 체력 +30, 내상·취기 해소",
+   "effect": {
+    "hp": 30,
+    "clearInjury": true,
+    "clearDrunk": true
+   }
+  },
+  {
+   "id": "wind_dispelling_powder",
+   "name": "거풍산 한 봉지",
+   "category": "medicine",
+   "icon": "🌬️",
+   "price": 34,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "풍습으로 쑤시는 관절을 다스리는 거풍산. 체력 +35",
+   "effect": {
+    "hp": 35
+   }
+  },
+  {
+   "id": "hemostasis_powder",
+   "name": "지혈산 한 봉지",
+   "category": "medicine",
+   "icon": "🩸",
+   "price": 28,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "상처에 뿌리면 피가 멎는 지혈산. 체력 +40, 내상 해소",
+   "effect": {
+    "hp": 40,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "vitality_powder",
+   "name": "생기산 한 봉지",
+   "category": "medicine",
+   "icon": "🌱",
+   "price": 36,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "지친 몸에 생기를 돌게 하는 생기산. 체력 +45, 경공 에너지 +30",
+   "effect": {
+    "hp": 45,
+    "energy": 30
+   }
+  },
+  {
+   "id": "blood_activation_pill",
+   "name": "활혈단 한 병",
+   "category": "medicine",
+   "icon": "🫀",
+   "price": 44,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "굳은 피를 풀어 주는 활혈단. 체력 +50, 경공 에너지 +25",
+   "effect": {
+    "hp": 50,
+    "energy": 25
+   }
+  },
+  {
+   "id": "heart_clearing_pill",
+   "name": "청심환 한 알",
+   "category": "medicine",
+   "icon": "🧘",
+   "price": 52,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "마음을 가라앉히고 열을 내리는 청심환. 체력 +40, 취기 해소",
+   "effect": {
+    "hp": 40,
+    "clearDrunk": true
+   }
+  },
+  {
+   "id": "spirit_calming_pill",
+   "name": "안신환 한 병",
+   "category": "medicine",
+   "icon": "🌙",
+   "price": 38,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "놀란 가슴과 불면을 다스리는 안신환. 체력 +35, 취기 해소",
+   "effect": {
+    "hp": 35,
+    "clearDrunk": true
+   }
+  },
+  {
+   "id": "stomach_strengthening_powder",
+   "name": "건위산 한 봉지",
+   "category": "medicine",
+   "icon": "🍵",
+   "price": 26,
+   "shops": [
+    "pharmacy",
+    "general",
+    "inn"
+   ],
+   "desc": "속을 편하게 하는 건위산. 체력 +30",
+   "effect": {
+    "hp": 30
+   }
+  },
+  {
+   "id": "digestion_pill",
+   "name": "소적환 한 병",
+   "category": "medicine",
+   "icon": "🟤",
+   "price": 24,
+   "shops": [
+    "pharmacy",
+    "general",
+    "inn"
+   ],
+   "desc": "체한 속을 풀어 주는 소적환. 체력 +25, 취기 해소",
+   "effect": {
+    "hp": 25,
+    "clearDrunk": true
+   }
+  },
+  {
+   "id": "lung_moistening_paste",
+   "name": "윤폐고 한 항아리",
+   "category": "medicine",
+   "icon": "🍯",
+   "price": 48,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "기침과 마른 목을 다스리는 윤폐고. 체력 +48",
+   "effect": {
+    "hp": 48
+   }
+  },
+  {
+   "id": "toxin_expelling_powder",
+   "name": "패독산 한 봉지",
+   "category": "medicine",
+   "icon": "🧪",
+   "price": 54,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "몸속 독 기운을 땀과 함께 내보내는 패독산. 체력 +35, 내상·취기 해소",
+   "effect": {
+    "hp": 35,
+    "clearInjury": true,
+    "clearDrunk": true
+   }
+  },
+  {
+   "id": "golden_wound_ointment",
+   "name": "금창고 한 항아리",
+   "category": "medicine",
+   "icon": "🫙",
+   "price": 40,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "상처에 바르는 금창고. 가루약보다 오래 붙어 있다. 체력 +60, 내상 해소",
+   "effect": {
+    "hp": 60,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "bone_setting_pill",
+   "name": "접골단 한 병",
+   "category": "medicine",
+   "icon": "🦴",
+   "price": 66,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "부러진 뼈가 붙는 것을 돕는 접골단. 체력 +65, 내상 해소",
+   "effect": {
+    "hp": 65,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "tendon_mending_pill",
+   "name": "속근환 한 병",
+   "category": "medicine",
+   "icon": "💪",
+   "price": 62,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "끊어진 힘줄과 근육을 잇는 속근환. 체력 +60, 경공 에너지 +20, 내상 해소",
+   "effect": {
+    "hp": 60,
+    "energy": 20,
+    "clearInjury": true
+   }
+  },
+  {
+   "id": "meridian_opening_pill",
+   "name": "통맥단 한 알",
+   "category": "medicine",
+   "icon": "🌀",
+   "price": 78,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "막힌 경맥을 뚫어 기의 흐름을 돕는 통맥단. 경공 에너지 +90, 체력 +30",
+   "effect": {
+    "energy": 90,
+    "hp": 30
+   }
+  },
+  {
+   "id": "yang_tonic_pill",
+   "name": "양기단 한 병",
+   "category": "medicine",
+   "icon": "☀️",
+   "price": 58,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "몸을 따뜻하게 하고 기운을 돋우는 양기단. 체력 +55, 경공 에너지 +35",
+   "effect": {
+    "hp": 55,
+    "energy": 35
+   }
+  },
+  {
+   "id": "yin_nourishing_pill",
+   "name": "자음환 한 병",
+   "category": "medicine",
+   "icon": "🌙",
+   "price": 56,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "진액을 보하고 열을 가라앉히는 자음환. 체력 +58",
+   "effect": {
+    "hp": 58
+   }
+  },
+  {
+   "id": "eye_brightening_pill",
+   "name": "명목환 한 병",
+   "category": "medicine",
+   "icon": "👁️",
+   "price": 44,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "눈을 맑게 하는 명목환. 체력 +32, 경공 에너지 +20",
+   "effect": {
+    "hp": 32,
+    "energy": 20
+   }
+  },
+  {
+   "id": "fever_reducing_powder",
+   "name": "해열산 한 봉지",
+   "category": "medicine",
+   "icon": "🌡️",
+   "price": 30,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "열을 내리고 땀을 나게 하는 해열산. 체력 +34",
+   "effect": {
+    "hp": 34
+   }
+  },
+  {
+   "id": "cough_relief_powder",
+   "name": "진해산 한 봉지",
+   "category": "medicine",
+   "icon": "🍐",
+   "price": 32,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "기침을 가라앉히는 진해산. 체력 +36",
+   "effect": {
+    "hp": 36
+   }
+  },
+  {
+   "id": "sobering_soup_pack",
+   "name": "해장탕 약재 한 봉지",
+   "category": "medicine",
+   "icon": "🍲",
+   "price": 22,
+   "shops": [
+    "pharmacy",
+    "inn",
+    "general"
+   ],
+   "desc": "술 깬 뒤 속을 풀어 주는 약재 묶음. 체력 +28, 취기 해소",
+   "effect": {
+    "hp": 28,
+    "clearDrunk": true
+   }
+  },
+  {
+   "id": "duanzhang_grass",
+   "name": "단장초 한 다발",
+   "category": "medicine",
+   "icon": "☠️",
+   "price": 120,
+   "shops": [
+    "blackmarket",
+    "pharmacy"
+   ],
+   "desc": "한 잎만 먹어도 창자가 끊어진다는 독초. 그대로 먹지 않고 약방과 암시장에서 거래되는 기재다."
+  },
+  {
+   "id": "crane_red_poison",
+   "name": "학정홍 한 병",
+   "category": "medicine",
+   "icon": "🧪",
+   "price": 160,
+   "shops": [
+    "blackmarket"
+   ],
+   "desc": "두루미 정수리의 붉은 빛을 닮은 맹독. 약재로 다스리면 독을 푸는 데도 쓰인다고 한다."
+  },
+  {
+   "id": "arsenic_powder",
+   "name": "비상 한 봉지",
+   "category": "medicine",
+   "icon": "⚪",
+   "price": 95,
+   "shops": [
+    "blackmarket",
+    "pharmacy"
+   ],
+   "desc": "흰 가루의 맹독 비상. 약방에서도 함부로 내주지 않는 기재다."
+  },
+  {
+   "id": "realgar_chunk",
+   "name": "웅황 한 덩이",
+   "category": "medicine",
+   "icon": "🟠",
+   "price": 54,
+   "shops": [
+    "pharmacy",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "뱀과 벌레를 쫓는 웅황. 술에 타기도 하고 약재로도 쓴다."
+  },
+  {
+   "id": "cinnabar_powder",
+   "name": "주사 한 봉지",
+   "category": "medicine",
+   "icon": "🔴",
+   "price": 72,
+   "shops": [
+    "pharmacy",
+    "book",
+    "blackmarket"
+   ],
+   "desc": "붉은 주사 가루. 부적과 약재, 안료로 쓰인다."
+  },
+  {
+   "id": "aconite_root",
+   "name": "부자 한 다발",
+   "category": "medicine",
+   "icon": "🫚",
+   "price": 68,
+   "shops": [
+    "pharmacy",
+    "blackmarket"
+   ],
+   "desc": "독이 강해 달이는 법을 모르면 위험한 부자. 약방 기재로 거래된다."
+  },
+  {
+   "id": "pinellia_tuber",
+   "name": "반하 한 봉지",
+   "category": "medicine",
+   "icon": "🌰",
+   "price": 40,
+   "shops": [
+    "pharmacy",
+    "general"
+   ],
+   "desc": "독을 빼고 써야 하는 반하. 가래와 구토를 다스리는 약재다."
+  },
+  {
+   "id": "ancient_book_fragment",
+   "name": "고서 잔본",
+   "category": "misc",
+   "icon": "📕",
+   "price": 140,
+   "shops": [
+    "book",
+    "pawn",
+    "blackmarket"
+   ],
+   "desc": "표지가 떨어져 나간 고서 잔본. 남은 글귀만으로도 서생들이 탐낸다."
+  },
+  {
+   "id": "bronze_mirror",
+   "name": "청동거울 한 개",
+   "category": "misc",
+   "icon": "🪞",
+   "price": 165,
+   "shops": [
+    "pawn",
+    "blackmarket",
+    "general"
+   ],
+   "desc": "뒷면에 봉황 무늬가 새겨진 청동거울. 오래된 집안에서 나온 물건이다."
+  },
+  {
+   "id": "gold_hairpin",
+   "name": "금비녀 한 개",
+   "category": "misc",
+   "icon": "📌",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "매화 가지 모양으로 세공한 금비녀. 기루의 이름난 기녀가 꽂던 것이다."
+  },
+  {
+   "id": "jade_hairpin",
+   "name": "옥비녀 한 개",
+   "category": "misc",
+   "icon": "🟢",
+   "price": 150,
+   "shops": [
+    "pawn",
+    "general"
+   ],
+   "desc": "푸른 옥을 깎아 만든 비녀. 은은한 빛이 머리칼 사이로 비친다."
+  },
+  {
+   "id": "ink_scroll_painting",
+   "name": "수묵족자 한 폭",
+   "category": "misc",
+   "icon": "🖼️",
+   "price": 260,
+   "shops": [
+    "pawn",
+    "book",
+    "blackmarket"
+   ],
+   "desc": "산과 강을 그린 수묵족자. 낙관이 있어 진품인지 말이 많다."
+  },
+  {
+   "id": "calligraphy_scroll",
+   "name": "서예 족자 한 폭",
+   "category": "misc",
+   "icon": "🖋️",
+   "price": 190,
+   "shops": [
+    "pawn",
+    "book",
+    "general"
+   ],
+   "desc": "힘찬 필획의 서예 족자. 서원 벽에 걸어 둘 만하다."
+  },
+  {
+   "id": "pipa_instrument",
+   "name": "비파 한 대",
+   "category": "misc",
+   "icon": "🪕",
+   "price": 175,
+   "shops": [
+    "pawn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "자단목으로 만든 비파. 줄을 튕기면 구슬 구르는 소리가 난다."
+  },
+  {
+   "id": "guqin_instrument",
+   "name": "고금 한 대",
+   "category": "misc",
+   "icon": "🎼",
+   "price": 340,
+   "shops": [
+    "pawn",
+    "book",
+    "blackmarket"
+   ],
+   "desc": "오동나무로 깎은 고금. 세월이 배어 소리가 깊고 맑다."
+  },
+  {
+   "id": "jade_flute",
+   "name": "옥소 한 개",
+   "category": "misc",
+   "icon": "🎋",
+   "price": 145,
+   "shops": [
+    "pawn",
+    "general"
+   ],
+   "desc": "옥으로 깎은 퉁소. 달밤에 불면 소리가 강 건너까지 닿는다."
+  },
+  {
+   "id": "celadon_vase",
+   "name": "청자 화병 한 개",
+   "category": "misc",
+   "icon": "🏺",
+   "price": 230,
+   "shops": [
+    "pawn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "학 무늬가 상감된 청자 화병. 부잣집 사랑방 장식으로 귀하다."
+  },
+  {
+   "id": "white_porcelain_jar",
+   "name": "백자 매병 한 개",
+   "category": "misc",
+   "icon": "⚱️",
+   "price": 205,
+   "shops": [
+    "pawn",
+    "general"
+   ],
+   "desc": "매화 가지를 꽂는 백자 매병. 곡선이 단정하고 빛깔이 곱다."
+  },
+  {
+   "id": "old_coin_string",
+   "name": "고전 한 꿰미",
+   "category": "misc",
+   "icon": "🪙",
+   "price": 88,
+   "shops": [
+    "pawn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "시대가 다른 동전을 꿰어 놓은 고전 꾸러미. 수집가들이 찾는다."
+  },
+  {
+   "id": "jade_seal",
+   "name": "옥인장 한 개",
+   "category": "misc",
+   "icon": "🔖",
+   "price": 195,
+   "shops": [
+    "pawn",
+    "book",
+    "blackmarket"
+   ],
+   "desc": "이름 석 자가 새겨진 옥인장. 어느 문인의 것이었는지 알 수 없다."
+  },
+  {
+   "id": "pearl_necklace",
+   "name": "진주 목걸이 한 줄",
+   "category": "misc",
+   "icon": "📿",
+   "price": 285,
+   "shops": [
+    "pawn",
+    "blackmarket",
+    "general"
+   ],
+   "desc": "크기가 고른 진주를 꿴 목걸이. 연회 자리에서 빛을 발한다."
+  },
+  {
+   "id": "bronze_incense_burner",
+   "name": "청동 향로 한 개",
+   "category": "misc",
+   "icon": "♨️",
+   "price": 215,
+   "shops": [
+    "pawn",
+    "general",
+    "blackmarket"
+   ],
+   "desc": "짐승 발 모양 받침이 달린 청동 향로. 향 연기가 구름처럼 피어오른다."
   }
  ],
  "note": "아이템 정의. 형식·검증은 src/core/economy.ts validateItems, 설계는 docs/economy.md. shops[0]이 전문 상점(매입가 할인)이다.",
