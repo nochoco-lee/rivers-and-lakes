@@ -278,8 +278,10 @@ export function buildFishingScene(hubId) {
   for (const off of [-0.66, 0, 0.66])
     box(p.deckX1 - p.deckX0 - 0.16, 0.012, 0.035, 0x5a4030, (p.deckX0 + p.deckX1) / 2, p.deckTop + 0.007, z + off, g);
   // 물속 기둥 4개
-  for (const sx of [p.deckX0 + 1.2, p.deckX1 - 0.4]) for (const sz of [-1, 1])
+  for (const sx of [p.deckX0 + 1.2, p.deckX1 - 0.4]) for (const sz of [-1, 1]) {
     cyl(0.11, 0.13, 0.62, 0x5f4630, sx, 0.24, z + sz * (hw - 0.22), g, 8);
+    addCircleCollider(sx, z + sz * (hw - 0.22), 0.13, 0.55);
+  }
   // 모서리 말뚝 4개
   for (const sx of [p.deckX0 + 0.16, p.deckX1 - 0.16]) for (const sz of [-1, 1])
     cyl(0.065, 0.08, 0.44, 0x6a4a30, sx, p.deckTop + 0.22, z + sz * (hw - 0.14), g, 6);
@@ -307,6 +309,10 @@ export function buildFishingScene(hubId) {
   // 물리: 경사판(걸어 오르는 path) + 상판 플랫폼 — 물 충돌체(top 0.55)보다 위(0.5m ≥ 0.55-0.12)
   addRamp(p.rampX0, p.rampX1, z - hw, z + hw, "x", 0, p.rampH, "path");
   addPlatform((p.deckX0 + p.deckX1) / 2, z, p.deckX1 - p.deckX0, p.width, p.deckTop);
+  // 잔교 상판 측면도 고체다. step이라 경사판으로 걸어 오르는 동선은 막지
+  // 않지만, 수영 중 상판을 뚫고 지나가지는 못한다.
+  addCollider((p.deckX0 + p.deckX1) / 2, z, p.deckX1 - p.deckX0, p.width,
+    p.deckTop, { step: true });
 
   // ── 동적 연출 루트 (staticBatch 아님 → 병합 제외, 청크와 함께 dispose) ──
   const root = new THREE.Group();

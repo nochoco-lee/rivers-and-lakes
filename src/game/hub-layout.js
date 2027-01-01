@@ -309,6 +309,9 @@ export function buildLayoutElement(el, loc, layout = null) {
         tagOccluderMesh(box(cw + 1.2, 0.3, 3.0, 0xb8a888, el.x, 0.62, bz,
           M.chunkGroup, "stone"), "never");
         addPlatform(el.x, bz, cw + 1.2, 3.0, 0.77);
+        // 낮은 다리 상판 측면도 고체다. step이라 경사로에서 걸어 오르는 동선은
+        // 막지 않지만, 수영 중 상판을 뚫고 지나가지는 못한다.
+        addCollider(el.x, bz, cw + 1.2, 3.0, 0.77, { step: true });
         for (const sz of [-1, 1]) {
           tagOccluderMesh(box(cw + 1.2, 0.5, 0.18, 0x9a8a76,
             el.x, 1.05, bz + sz * 1.4), "never");
@@ -485,6 +488,11 @@ export function buildLayoutProp(prop) {
       cabinRoof.rotation.x = Math.PI / 2; cabinRoof.scale.set(1, 1, 0.62); // 둥근 지붕 선실
       cyl(0.05, 0.05, 3.0, 0x5f4630, 0, 1.9, 1.2);
       windBox(0.06, 0.7, 0.5, 0xc23a2a, 0, 3.05, 1.45, M.chunkGroup, { amplitude: 0.12 }); // 깃발
+      // 선체는 고체다. 부두·기슭에서 낮은 단차로 올라타는 동선은 step으로
+      // 허용하되, 수영 중 선체를 뚫고 지나가지는 못하게 한다.
+      const [boatCw, boatCd] = rotatedColliderDims(1.76, 5.9, prop.rotationY || 0);
+      addCollider(x, z, boatCw, boatCd, y + 0.85, { step: true });
+      addPlatform(x, z, boatCw, boatCd, y + 0.85);
       addStaticContactShadow(x, z, y, 1.02, 2.2, prop.rotationY || 0);
       break;
     case "banner": // 깃발/현수막 기둥

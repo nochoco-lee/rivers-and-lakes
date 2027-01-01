@@ -298,6 +298,40 @@ export function resolveCollidersFrom(colliders, ramps, pos, radius, feetY, opts 
     }
   }
 }
+/**
+ * 회전한 상자 충돌체(움직이는 배 선체 등) 해소.
+ * box: {cx,cz,halfW,halfL,heading,top,bottom?}. heading은 yaw(atan2(dx,dz))이며
+ * 로컬 side=폭 방향, fwd=길이 방향이다. 정적 AABB와 같은 높이 규칙을 쓴다:
+ * 윗면에 올라섰거나 머리 높이가 bottom 이하이면 막지 않는다.
+ */
+export function resolveRotatedBoxCollider(pos, radius, feetY, box) {
+  if (feetY >= box.top - STEP_TOLERANCE) return false;
+  if (box.bottom != null && feetY + BODY_HEIGHT <= box.bottom) return false;
+  const sin = Math.sin(box.heading), cos = Math.cos(box.heading);
+  const dx = pos.x - box.cx, dz = pos.z - box.cz;
+  let side = dx * cos - dz * sin;
+  let fwd = dx * sin + dz * cos;
+  const nx = Math.max(-box.halfW, Math.min(side, box.halfW));
+  const nz = Math.max(-box.halfL, Math.min(fwd, box.halfL));
+  const ox = side - nx, oz = fwd - nz, d2 = ox * ox + oz * oz;
+  if (d2 >= radius * radius) return false;
+  if (d2 > 1e-6) {
+    const d = Math.sqrt(d2);
+    side = nx + ox / d * radius;
+    fwd = nz + oz / d * radius;
+  } else {
+    const exits = [
+      [side + box.halfW, () => { side = -box.halfW - radius; }],
+      [box.halfW - side, () => { side = box.halfW + radius; }],
+      [fwd + box.halfL, () => { fwd = -box.halfL - radius; }],
+      [box.halfL - fwd, () => { fwd = box.halfL + radius; }],
+    ].sort((a, b) => a[0] - b[0]);
+    exits[0][1]();
+  }
+  pos.x = box.cx + side * cos + fwd * sin;
+  pos.z = box.cz - side * sin + fwd * cos;
+  return true;
+}
 // 빠른 이동(경공 대시 16m/s·기마 16m/s)은 한 틱에 0.53m를 움직여 두께 0.35m
 // 벽을 건너뛰어 반대쪽으로 밀려나는 관통이 생긴다. 이동 구간을 잘게 나눠
 // 각 지점에서 충돌을 풀어 벽을 뚫지 못하게 한다.
