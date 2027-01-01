@@ -12,7 +12,7 @@ import {
   waterAtFrom, groundHeightFrom, surfaceHeightAtFrom, terrainAtFrom,
   slopeSpeedFactor, adjustMoveForSlopeWith, slideVelocityAtWith, fallOutcome,
   isUnderRamp as coreIsUnderRamp, spawnSurfaceHeightFrom,
-  resolveCollidersFrom, replaceWorldFromChunks,
+  resolveCollidersFrom, replaceWorldFromChunks, shiftElevationFrom,
 } from "./collision-core.js";
 
 export { STEP_UP, STEP_TOLERANCE, GROUND_STEP_MAX, PATH_MAX_GRADE, MAX_WALK_GRADE, CLIFF_MIN_GRADE,
@@ -146,13 +146,8 @@ export function addCircleWaterZone(cx, cz, r, surfaceY = 0.05, opts = {}) {
 }
 export function shiftElevation(dy) {
   if (!dy) return;
-  for (const c of colliders) { c.top += dy; if (c.bottom != null) c.bottom += dy; }
-  for (const p of platforms) {
-    p.top += dy;
-    if (p.roofRect) p.roofRect.wallTopY += dy;
-  }
-  for (const r of ramps) { r.h0 += dy; r.h1 += dy; }
-  for (const w of waterZones) w.surfaceY += dy;
+  // 공유 roofRect 중복 이동 방지는 순수 함수(collision-core)가 맡는다.
+  shiftElevationFrom(colliders, platforms, ramps, waterZones, dy);
   bumpTerrain(); invalidateTerrainIndex();
 }
 function wildBaseAt(x, z) {
