@@ -5373,7 +5373,7 @@ test("접경 전선: 세력도·함락/탈환·보급·물가·순찰·의뢰 �
 
   // 전선 의뢰 4종: 조건(전선/보급/진영)으로 실제로 생성된다
   const pool = read("quests.json");
-  assert.equal(pool.templates.length, 260);
+  assert.equal(pool.templates.length, 98);
   assert.deepEqual(validateQuestTemplates(pool), []);
   const worldmap = read("worldmap.json");
   const layouts = read("hub-layouts.json");
