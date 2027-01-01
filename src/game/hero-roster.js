@@ -174,4 +174,29 @@ export const HERO_NPCS = {
     stance: { armL: [-0.07, 1.08, -0.32], foreL: [-1.51, 1.13, 0.05], armR: [-0.13, -1.32, 0.49], foreR: [-0.85, 0.47, -0.47] },
     hands: { RightHand: [-0.0353, 0.0166, -0.0096, 0.9992], LeftHand: [0.0397, 0.0354, 0.0776, -0.9956] },
   },
+  kongtong_sect_master: {
+    model: "hero_kongtong_master_skinned",
+    colors: {
+      hand: 0xa66f4f, hair: 0x8f8b86, lash: 0x4a4744, robe: 0x8a6530, robeDark: 0x4e2218, inner: 0xd6c7a6,
+      sash: 0x2c2723, trousers: 0x33271f, leatherDark: 0x211915, gourd: 0xb9772f,
+    },
+    face: { skin: "#ad7350", lipTone: "138,82,68", lipTone2: "156,100,86", brow: "164,160,154", age: 0.9, stubble: 0.3, mouthCurve: 0.0028, browArch: 1.1 },
+    eyeOpen: 0.62,
+    scale: 0.99,
+    stride: 0.55,
+    lightHair: true,
+    emblem: "ridge",
+    brocade: { ground: "#33130d", line: "#d8a648" },
+    sway: {
+      bones: [["beard0", "Head", [0, 1.6, 0.115]], ["gourd0", "Hips", [-0.235, 1.0, 0.08]]],
+      weights: {
+        sway_beard: chain("Head", (y) => smooth(1.6, 1.54, y), ["beard0"], []),
+        sway_gourd: () => [["gourd0", 1]],
+      },
+      springs: [["beard0", 0.012, 0.07, 0.006, 0.008], ["gourd0", 0.035, 0.3, 0.006, 0.03]],
+    },
+    // 가슴 앞에서 오른 주먹을 왼손바닥으로 감싸는 포권
+    stance: { armL: [-0.55, 0.72, -0.24], foreL: [-1.15, -0.56, 0.78], armR: [0.35, -1.25, 0.79], foreR: [-1.87, 0.27, 0.15] },
+    hands: { RightHand: [0.0318, -0.0372, 0.0225, 0.9985], LeftHand: [-0.0374, -0.0189, 0.0285, -0.9987] },
+  },
 };
