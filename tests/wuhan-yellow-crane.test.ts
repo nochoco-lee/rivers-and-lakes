@@ -354,7 +354,8 @@ test("층간 실걸음: 마당→5층 발코니 상행 + 1층까지 하행, 점�
 test("계단 출구 틈과 앞마당 깊이: 몸이 편하게 지나는 폭 (2027-01-01 출구 막힘 제보)", () => {
   // 앞마당 깊이 2.6m, 출구 틈은 앞마당 깊이만큼만 비운다. 더 넓히면
   // 앞마당 북쪽 구간이 서쪽 바닥과 구멍 사이 무난간 틈이 돼 옆으로 떨어진다.
-  // 도는 부분이 좁다는 제보(2027-01-02)로 중간참 깊이와 flight 너비도 넓혔다.
+  // 도는 부분이 좁다는 제보(2027-01-02)로 중간참 깊이와 flight 너비도 넓혔고,
+  // 정정 제보로 북쪽 난간~첫 디딤판 평지 띠를 0.6m에서 1.8m로 넓혔다.
   assert.equal(STAIR_BAY.minZ, -9.4);
   const apronDepth = -6.8 - STAIR_BAY.minZ;
   assert.ok(apronDepth >= 2.59, `앞마당 깊이 ${apronDepth.toFixed(1)}m`);
@@ -390,10 +391,22 @@ test("계단 출구 틈과 앞마당 깊이: 몸이 편하게 지나는 폭 (202
     "앞마당 북쪽 난간 시각");
   assert.match(builder, /0\.13, 0\.12, 4\.4, VERMILION_DARK, 14\.0, y \+ 3\.22, -1\.0/,
     "중간참 동쪽 난간 시각");
-  // 중간참 갈아타기 틈(칸막이 난간 끝~북쪽 난간)도 1.9m 이상이다.
+  // 실제 병목은 참·flight 크기가 아니라 중간참 북쪽 빨간 난간과
+  // 위 flight 첫 디딤판 사이 평지 띠였다(0.6m → 1.8m, 2027-01-02 정정 제보).
+  // 전 층간 위 flight가 같은 간격을 유지해야 한다.
+  const uppers = YELLOW_CRANE_STAIRS.filter((f: any) => f.part === "upper");
+  assert.equal(uppers.length, 4, "층간마다 위 flight");
+  for (const f of uppers) {
+    const railToFirstStep = STAIR_BAY.maxZ - f.z0;
+    assert.ok(railToFirstStep >= 1.79,
+      `${f.floor}층 북쪽 난간~첫 디딤판 ${railToFirstStep.toFixed(1)}m`);
+    assert.ok(railToFirstStep - 0.42 * 2 >= 0.9,
+      `${f.floor}층 반경 0.42m 몸 중심 이동 범위 0.9m 이상`);
+  }
+  // 칸막이 난간은 첫 디딤판보다 1.3m 남쪽에서 끊겨 꺾어 들어가는 띠를 막지 않는다.
   const dividers = YELLOW_CRANE_COLLIDERS.filter((c: any) => c.kind === "stair-rail" &&
     Math.abs(c.minX - 10.63) < 1e-9 && c.maxZ > -2.5 && c.maxZ < 0);
   assert.ok(dividers.length >= 4, "칸막이 난간 토막");
-  assert.ok(Math.max(...dividers.map((c: any) => c.maxZ)) <= -0.7 + 1e-9,
-    "칸막이 난간이 z=-0.7에서 끊겨 갈아타기 틈 1.9m 확보");
+  assert.ok(Math.max(...dividers.map((c: any) => c.maxZ)) <= -1.9 + 1e-9,
+    "칸막이 난간이 z=-1.9에서 끊겨 첫 디딤판 앞 띠 확보");
 });
