@@ -131,7 +131,7 @@ export function makeMaterials(renderer, look = {}) {
     gold: std(0xd5ab4e, { roughness: 0.28, metalness: 0.92, envAmount: 1.1 }),
     steel: std(0xd2dae4, { roughness: 0.2, metalness: 0.95, envAmount: 1.2 }),
     lacquer: std(0x17161c, { roughness: 0.22, metalness: 0.25, envAmount: 0.8 }),
-    jade: std(0x4fbf90, { roughness: 0.18, envAmount: 0.9 }),
+    jade: std(C("jade", 0x4fbf90), { roughness: 0.18, envAmount: 0.9 }),
     wood: std(0x7a4f2c, { map: leather, roughness: 0.6 }),
     bamboo: std(0xc9a86a, { map: strands, roughness: 0.75 }),
   };
@@ -148,6 +148,7 @@ export function makeMaterials(renderer, look = {}) {
   if (look.emblem === "bamboo") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBambooCrest), alphaTest: 0.5,
     roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "flysword") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintFlySword), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
+  if (look.emblem === "bowl") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBeggarBowl), alphaTest: 0.5, roughness: 0.9, envAmount: 0.15, rimAmount: 0.6 });
   if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
   if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
@@ -315,6 +316,34 @@ function paintFlySword(ctx, W) {
     ctx.quadraticCurveTo((128 + w) * k, (y - 16) * k, (128 + w - 20) * k, (y - 6) * k);
     ctx.stroke();
   }
+}
+
+function paintBeggarBowl(ctx, W) {
+  const k = W / 256, ink = "#2c2218", cloth = "#b7a27a";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const poly = (pts, fill) => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k)));
+    ctx.closePath(); ctx.fill();
+  };
+  poly([[18, 26], [232, 16], [242, 228], [22, 240]], cloth); // 비뚜름하게 덧댄 헝겊
+  ctx.strokeStyle = ink; ctx.lineWidth = 7 * k; // 바늘땀
+  for (let i = 0; i < 9; i++) {
+    const t = (i + 0.5) / 9;
+    for (const [x, y, dx, dy] of [[25 + 207 * t, 25 - 10 * t, 0, 12], [24 + 218 * t, 239 - 12 * t, 0, 12], [19 + 3 * t, 26 + 214 * t, 12, 0], [233 + 9 * t, 17 + 211 * t, 12, 0]]) {
+      ctx.beginPath(); ctx.moveTo((x - dx) * k, (y - dy) * k); ctx.lineTo((x + dx) * k, (y + dy) * k); ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = "#2f7a48"; ctx.lineWidth = 14 * k; // 타구봉
+  ctx.beginPath(); ctx.moveTo(60 * k, 196 * k); ctx.lineTo(196 * k, 56 * k); ctx.stroke();
+  ctx.fillStyle = ink; ctx.beginPath(); // 밥그릇
+  ctx.moveTo(62 * k, 118 * k); ctx.lineTo(194 * k, 118 * k);
+  ctx.bezierCurveTo(190 * k, 166 * k, 166 * k, 186 * k, 150 * k, 190 * k);
+  ctx.lineTo(150 * k, 202 * k); ctx.lineTo(106 * k, 202 * k); ctx.lineTo(106 * k, 190 * k);
+  ctx.bezierCurveTo(90 * k, 186 * k, 66 * k, 166 * k, 62 * k, 118 * k);
+  ctx.closePath(); ctx.fill();
+  poly([[118, 119], [132, 140], [124, 148], [138, 168], [126, 146], [135, 138], [126, 119]], cloth); // 이 빠진 금
 }
 
 function paintSnowPeak(ctx, W) {

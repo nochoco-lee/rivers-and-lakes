@@ -259,4 +259,32 @@ export const HERO_NPCS = {
     stance: { armL: [0.44, 0.31, -0.05], foreL: [-0.8, 0.45, 1.04], armR: [-0.48, 0.06, -0.08], foreR: [-1.89, -0.17, -0.78] },
     hands: { RightHand: [0.2705, -0.1809, 0.3413, -0.8818], LeftHand: [0.1262, 0.4043, -0.166, -0.8905] },
   },
+  // 개방의 우두머리(직함은 분타주)
+  gaebang_npc1: {
+    model: "hero_gaebang_chief_skinned",
+    colors: {
+      hand: 0xa66f4c, hair: 0x2e251f, lash: 0x160f0b, robe: 0x75613f, robeDark: 0x453a2e, inner: 0xa9987a,
+      sash: 0xa42a20, trousers: 0x57513f, leather: 0x6a4428, jade: 0x1c6e3c, gourd: 0xa8662a,
+    },
+    face: { skin: "#a9724f", lipTone: "132,76,60", lipTone2: "150,94,74", brow: "38,30,24", age: 0.55, stubble: 0.85, mouthCurve: 0.0016, browArch: 0.4 },
+    eyeOpen: 0.72,
+    scale: 1.05,
+    stride: 0.8,
+    emblem: "bowl",
+    brocade: { ground: "#3a3024", line: "#b8a47c" },
+    sway: {
+      bones: [["hair0", "Head", [0, 1.72, -0.115]], ["hair1", "hair0", [0, 1.6, -0.16]],
+        ["rib0", "Head", [0, 1.74, -0.15]], ["rib1", "rib0", [0, 1.67, -0.185]], ["tas0", "RightHand", [-0.288, 0.822, 0.517]]],
+      weights: {
+        sway_hair: chain("Head", (y) => smooth(1.73, 1.66, y), ["hair0", "hair1"], [(y) => smooth(1.63, 1.55, y)]),
+        sway_ribbon: chain("Head", (y) => smooth(1.755, 1.72, y), ["rib0", "rib1"], [(y) => smooth(1.69, 1.63, y)]),
+        sway_tassel: () => [["tas0", 1]],
+      },
+      springs: [["hair0", 0.014, 0.1, 0.008, 0.012], ["hair1", 0.026, 0.18, 0.016, 0.022], ["rib0", 0.032, 0.24, 0.02, 0.022],
+        ["rib1", 0.046, 0.34, 0.03, 0.03], ["tas0", 0.04, 0.3, 0.035, 0.05, null, true]],
+    },
+    // 오른손은 타구봉을 세워 짚고, 왼손은 허리에 얹는다
+    stance: { armL: [0.29, 0.02, -0.53], foreL: [-1.46, -0.04, 1.07], armR: [0.41, -0.01, 0.18], foreR: [-1.53, 0.02, 0.14] },
+    hands: { RightHand: [-0.2268, -0.1122, 0.0542, 0.9659], LeftHand: [-0.0457, 0.1712, 0.1791, 0.9677] },
+  },
 };
