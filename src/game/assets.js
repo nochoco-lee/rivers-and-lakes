@@ -3,6 +3,9 @@
 import { collectOccluders } from "./hub-chunk.js";
 import { tagOccluderMesh } from "./occluder.js";
 import { applyWind } from "./wind.js";
+import { camera } from "./scene.js";
+import { NEAR_DISTANCE, NEAR_HYSTERESIS, FAR_DISTANCE, assetBaseId, foliageTierAt } from "./foliage-lod.js";
+export { NEAR_DISTANCE, NEAR_HYSTERESIS, FAR_DISTANCE, foliageTierAt };
 
 // ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
 // assets/manifest.json을 fetch해 논리 ID별 .gltf(텍스트+base64 버퍼)를 비동기로 읽는다. .glb도 파싱 가능.
@@ -136,15 +139,19 @@ export function scheduleCollectOccluders() {
   setTimeout(() => { collectScheduled = false; collectOccluders(); }, 0);
 }
 // 소나무는 수백 그루라 멀리서는 가벼운 모델을 쓴다
-export const PINE_LOD = { id: "pine_far", distance: 30 };
-export const BAMBOO_LOD = { id: "bamboo_far", distance: 30 };
-export const TREE_LOD = { id: "tree_far", distance: 30 };
+export const PINE_NEAR_LOD = { id: "pine_far", distance: FAR_DISTANCE, near: "pine_near" };
+export const BAMBOO_NEAR_LOD = { id: "bamboo_far", distance: FAR_DISTANCE, near: "bamboo_near" };
+export const TREE_NEAR_LOD = { id: "tree_far", distance: FAR_DISTANCE, near: "tree_near" };
+export const PINE_LOD = { id: "pine_far", distance: FAR_DISTANCE };
+export const BAMBOO_LOD = { id: "bamboo_far", distance: FAR_DISTANCE };
+export const TREE_LOD = { id: "tree_far", distance: FAR_DISTANCE };
 export const ROCK_LOD = { id: "rock_far", distance: 24 };
 export const SHRUB_LOD = { id: "shrub_far", distance: 22 };
+const _lodPos = new THREE.Vector3();
 const SHELL_ASSETS = new Set(["hall", "inn", "city_gate"]);
 const NEVER_ASSETS = new Set(["table", "chest", "lantern", "horse", "character"]);
-const TREE_ASSETS = new Set(["pine", "pine_far", "bamboo", "bamboo_far",
-  "tree", "tree_far", "shrub", "shrub_far"]);
+const TREE_ASSETS = new Set(["pine", "pine_near", "pine_far", "bamboo", "bamboo_near", "bamboo_far",
+  "tree", "tree_near", "tree_far", "shrub", "shrub_far"]);
 const LEAF_WIND = {
   pine: { amplitude: 0.095, frequency: 1.05, minY: 1.1, maxY: 5.2, cross: 0.55 },
   bamboo: { amplitude: 0.13, frequency: 1.45, minY: 0.8, maxY: 5.4, cross: 0.7 },
@@ -152,7 +159,7 @@ const LEAF_WIND = {
   shrub: { amplitude: 0.07, frequency: 1.35, minY: 0.15, maxY: 1.3, cross: 0.5 },
 };
 function applyLeafWind(root, assetId) {
-  const spec = LEAF_WIND[assetId.replace(/_far$/, "")];
+  const spec = LEAF_WIND[assetBaseId(assetId)];
   if (!spec) return;
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -245,14 +252,44 @@ export const AssetManager = {
       applyLeafWind(root, assetId);
       return root;
     };
-    const attach = (template, farTemplate) => {
+    const attach = (template, farTemplate, nearTemplate) => {
       if (!template || !placeholder.parent) return; // 청크가 이미 교체됨
       let root = make(template);
       if (farTemplate && THREE.LOD) { // 카메라에서 멀면 가벼운 모델로 바꿔 그린다
         const lod = new THREE.LOD();
-        lod.addLevel(root, 0);
+        lod.addLevel(root, opts.lod.near ? NEAR_DISTANCE : 0);
         lod.addLevel(make(farTemplate, opts.lod.id), opts.lod.distance);
+        lod.autoUpdate = false;
+        lod.userData.tier = opts.lod.near ? 0 : 1;
+        lod.userData.nearLoaded = false;
+        const updateTier = () => {
+          if (!lod.levels.length) return;
+          lod.getWorldPosition(_lodPos);
+          const d = camera.position.distanceTo(_lodPos);
+          const tier = foliageTierAt(d, [NEAR_DISTANCE, opts.lod.distance],
+            NEAR_HYSTERESIS, lod.userData.tier);
+          lod.userData.tier = tier;
+          for (let i = 0; i < lod.levels.length; i++)
+            lod.levels[i].object.visible = Math.min(i, lod.levels.length - 1) ===
+              Math.min(tier, lod.levels.length - 1);
+        };
+        lod.update = updateTier;
+        updateTier();
         root = lod;
+        if (opts.lod.near) {
+          const nearId = opts.lod.near;
+          const cachedNear = this.templates.get(nearId);
+          const addNear = (nearT) => {
+            if (!nearT || !placeholder.parent) return;
+            lod.addLevel(make(nearT, nearId), 0);
+            lod.userData.nearLoaded = true;
+            updateTier();
+          };
+          if (cachedNear && cachedNear.template !== undefined) addNear(cachedNear.template);
+          else setTimeout(() => {
+            if (placeholder.parent) this.load(nearId).then(addNear);
+          }, 0);
+        }
       }
       for (const child of [...placeholder.children])
         if (!child.userData.keepWithAsset) child.visible = false;

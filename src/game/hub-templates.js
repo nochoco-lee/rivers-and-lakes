@@ -7,7 +7,7 @@ import { mountainPeak } from "./landforms.js";
 import { hubPeakColliderParts } from "./landform-shape.js";
 import { windMat } from "./wind.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
-import { AssetManager, PINE_LOD, ROCK_LOD } from "./assets.js";
+import { AssetManager, PINE_NEAR_LOD, ROCK_LOD } from "./assets.js";
 import { addCollider, addCircleCollider, addPlatform, addRamp, addRotatedPlatform, addWaterZone } from "./physics.js";
 import { ROOF_EAVE_OVER, roofPlatformStrips } from "./roof-platforms.js";
 import { bamboo, makeNpc, tree } from "./characters.js";
@@ -465,7 +465,7 @@ export function pineAt(x, z, baseY = 0, snow = false) {
   }
   tagOccluder(g, "shell"); // 나무 가림은 기존처럼 유지
   M.chunkGroup = saved;
-  AssetManager.place("pine", g, { lod: PINE_LOD, rotationY: (Math.abs(x * 7.3 + z * 3.1) % 6.28),
+  AssetManager.place("pine", g, { lod: PINE_NEAR_LOD, rotationY: (Math.abs(x * 7.3 + z * 3.1) % 6.28),
     tint: snow ? { leaf: 0xbcd0cc } : null, shareTint: true });
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }
