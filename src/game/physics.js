@@ -98,9 +98,10 @@ export function addPlatform(x, z, w, d, top, opts = {}) {
 }
 // 회전 플랫폼 (다리 상판처럼 길 방향으로 놓인 판). heading은 yaw(atan2(dx,dz)).
 // AABB 필드는 공간 인덱스용 경계 상자이고, 실제 포함 판정은 로컬 좌표로 한다.
-export function addRotatedPlatform(cx, cz, halfW, halfL, heading, top) {
+export function addRotatedPlatform(cx, cz, halfW, halfL, heading, top, opts = {}) {
   const r = Math.hypot(halfW, halfL);
   platforms.push({ minX: cx - r, maxX: cx + r, minZ: cz - r, maxZ: cz + r, top,
+    ...(opts.bridge ? { bridge: true } : {}),
     rot: { cx, cz, halfW, halfL, sin: Math.sin(heading), cos: Math.cos(heading) } });
   bumpTerrain();
 }

@@ -239,8 +239,8 @@ test("야생 무작위 등롱 제거·부두 등롱 유지·굽은 관도 리본
   // 일반 소품 루프의 무작위 등롱(else lanternAt(x, z, y0))이 사라지고 바위/나무로 대체
   assert.ok(!/else lanternAt\(x, z, y0\)/.test(wild), "야생 무작위 등롱 제거");
   assert.match(wild, /else if \(r < 0\.94\) rockAt\(x, z, y0/);
-  // 사람 사는 부두의 등롱은 그대로
-  assert.match(wild, /lanternAt\(px \+ 2\.4, pz, gy \+ 0\.7\)/);
+  // 사람 사는 부두의 등롱은 그대로 (2027-01-01: 등롱을 부두 상판 위 dockTop 에 세운다)
+  assert.match(wild, /lanternAt\(P\.lantern\.x - originX, P\.lantern\.z - originZ, gy \+ P\.lantern\.y\)/);
   // 굽은 관도 리본: 청크당 1 draw call, 그림자 없음, 가림 태그
   assert.match(wild, /buildWildRoadMesh\(cx, cz, originX, originZ, gy, pal, group\)/);
   assert.match(wild, /imperialRoadRunsForChunk\(cx, cz, CHUNK\)/);

@@ -115,7 +115,9 @@ export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z, base = 0)
     const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 && colliderContains(c, x, z));
     // 마루·문턱 같은 낮은 단차(<=0.35)는 걸어 오르는 발판이라 경사 판정에서 뺀다.
     // 넣으면 한 틱 이동으로 0.24m를 오르는 셈이 돼 급경사로 막힌다.
-    if (isLowTerraceTop(p.top, base) || area >= 300 || solid) g = Math.max(g, p.top);
+    // 다리 상판(p.bridge)은 아래가 수면·하상이어도 걸어 다니는 지형이다 — 기본 지형보다 1.2m
+    // 넘게 높다는 이유로 경사 판정에서 빠지면 상판↔경사로 경계에서 절벽으로 막힌다.
+    if (p.bridge || isLowTerraceTop(p.top, base) || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
     if (r.step) continue; // 걷기 단차 경사로(문 앞 문턱)는 경사 판정에서 뺀다 — step 플랫폼과 같은 이유
@@ -226,7 +228,7 @@ export function spawnSurfaceHeightFrom(platforms, colliders, ramps, x, z, base =
     const area = p.rot ? p.rot.halfW * p.rot.halfL * 4
       : (p.maxX - p.minX) * (p.maxZ - p.minZ);
     const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 && colliderContains(c, x, z));
-    if (p.step || isLowPlatformTop(p.top, base) || area >= 300 || solid) g = Math.max(g, p.top);
+    if (p.bridge || p.step || isLowPlatformTop(p.top, base) || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
     if (!rampContains(r, x, z)) continue;

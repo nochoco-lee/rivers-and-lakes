@@ -9,6 +9,15 @@ const ELEV_SCALE = 1 / 40;
 const HILL_FLOOR = 0.6;
 const ROAD_FLAT = 4.6, ROAD_BLEND = 28;
 const RIVER_FLAT = 6, RIVER_BLEND = 28;
+// 하천 단면: 수면(riverElevationAt = corridor - 0.5) 아래로 바닥을 파 내려야 물이 지형에
+// 덮이지 않는다 (예전엔 둑 목표가 corridor - 0.35 라 지형이 수면보다 0.15m 위였다).
+// 물가(수폭 경계)에서는 corridor - 1.05(수면 아래 0.55m)이고, RIVER_BANK 폭으로 둑(corridor)
+// 까지 올라온다.
+const RIVER_BED = 1.05, RIVER_BANK = 5;
+// 거점 평탄 패드가 제 하천 둑보다 이만큼 높으면(아미 71.1m vs 장강 48m, 낙양 20m vs 황하 12.6m)
+// 패드 안이라도 하천이 제 수면 높이를 지킨다 — 패드를 하천 둑과 비슷한 높이(0.5m 차)인
+// 거점은 기존처럼 패드가 평평하게 유지된다.
+const HUB_RIVER_CUT = 5, HUB_RIVER_SPAN = 90;
 const HUB_FLAT = 4, HUB_BLEND = 28;
 const SITE_FLAT = 1.5, SITE_BLEND = 26;
 const MAX_BLEND = 900, PASS_GRADE = 0.10;
@@ -210,11 +219,64 @@ export function riverElevationAt(wx, wz) {
     const d = Math.hypot(wx - (s.ax + (s.bx - s.ax) * t), wz - (s.az + (s.bz - s.az) * t));
     if (d < bd) { bd = d; best = s; bt = t; }
   }
-  return best ? { elev: corridorBaseHeight(wx, wz) - 0.5, dist: bd,
-    widthMeters: best.widthMeters, riverId: best.riverId } : null;
+  if (!best) return null;
+  // 수면 높이는 가장 가까운 하천 중심선 지점의 회랑 고도로 정한다.
+  // 예전에는 조회 지점 자체의 corridorBaseHeight 를 썼는데, 그 값은 하천 폭 방향으로도
+  // 기울어 있어(아미산 장강 64m 폭에서 좌우 10m 차) 수면 리본이 비스듬히 기울고 다리·부두 높이가
+  // 하천 안에서 달라졌다. 중심선에 투영하면 수면은 폭 방향으로 수평이고 하류를 따라 내려간다.
+  const cx = best.ax + (best.bx - best.ax) * bt, cz = best.az + (best.bz - best.az) * bt;
+  return { elev: corridorBaseHeight(cx, cz) - 0.5, dist: bd,
+    widthMeters: best.widthMeters, riverId: best.riverId };
 }
 
-const _siteCache = new Map(), _siteCells = new Map();
+const _siteCache = new Map(), _siteCells = new Map(), _bridgePadCache = { pads: null };
+// 다리 양안 진입 평탄화: 상판 높이(구간 최고 수면 + 0.9m)에 맞춰 양안 경사로 바깥을
+// 다리 둑 높이(구간 최고 수면 + 0.5m)로 깎아 평평한 진입부를 만든다. 고지대·협곡 다리에서
+// 양안 지형이 서로 다르거나 수면보다 높아 경사로가 절벽이 되던 문제 해결 (2027-01-01).
+// 데이터는 bridgePoints() 와 riverElevationAt 만으로 결정된다.
+function bridgePads() {
+  if (_bridgePadCache.pads) return _bridgePadCache.pads;
+  const pads = [];
+  // bridgePlan 과 같은 교량 길이·둑 높이를 쓰되, 지형(wildTerrainHeight)은 부르지 않는다
+  // (지형 계산이 이 패드를 다시 부르므로 순환이 된다).
+  for (const bp of bridgePoints()) {
+    const heading = Math.atan2(bp.roadHeadingX, bp.roadHeadingZ);
+    const sin = Math.sin(heading), cos = Math.cos(heading);
+    const at = riverAtWorld(bp.x, bp.z);
+    const crossSin = Math.max(0.25, Math.abs(bp.roadHeadingX * at.headingZ - bp.roadHeadingZ * at.headingX));
+    const len = Math.min(bp.widthMeters / crossSin, bp.widthMeters * 2.5) + 18;
+    const half = len / 2;
+    const sN = riverElevationAt(bp.x - sin * half, bp.z - cos * half);
+    const sP = riverElevationAt(bp.x + sin * half, bp.z + cos * half);
+    const aNeg = (sN ? sN.elev : 0) + 0.5, aPos = (sP ? sP.elev : 0) + 0.5;
+    // 다리 전체 + 양안 진입부(경사로 최대 6m + 여유)를 도로 폭(6.8m)으로 고른 길로 만든다.
+    // 양끝 둑 높이는 그 끝의 수면 높이를 따르므로(비스듬한 교차에서 양끝 수면이 다르다)
+    // 패드 높이는 다리 축 방향으로 직선 보간한다.
+    const halfL = half + 14;
+    const slope = (aPos - aNeg) / len;
+    const mid = (aNeg + aPos) / 2;
+    pads.push({ cx: bp.x, cz: bp.z, sin, cos, halfW: 3.4, halfL,
+      y0: mid - slope * halfL, y1: mid + slope * halfL });
+  }
+  _bridgePadCache.pads = pads;
+  return pads;
+}
+function bridgePadInfluence(wx, wz) {
+  let best = null;
+  for (const p of bridgePads()) {
+    const dx = wx - p.cx, dz = wz - p.cz;
+    if (Math.abs(dx) > p.halfL + 80 || Math.abs(dz) > p.halfL + 80) continue;
+    const along = dx * p.sin + dz * p.cos, across = dx * p.cos - dz * p.sin;
+    const ox = Math.max(Math.abs(along) - p.halfL, 0), oz = Math.max(Math.abs(across) - p.halfW, 0);
+    const d = Math.hypot(ox, oz);
+    if (!best || d < best.d) {
+      const t = clamp01((along + p.halfL) / (2 * p.halfL));
+      best = { d, y: p.y0 + (p.y1 - p.y0) * t };
+    }
+  }
+  return best;
+}
+
 function siteForChunk(cx, cz) {
   const key = cx + "," + cz;
   if (_siteCache.has(key)) return _siteCache.get(key);
@@ -341,7 +403,7 @@ function flattenFeatures(wx, wz, base, weightOnly = false, includeSites = true) 
     }
   };
   let hubW = 0, hubBase = 0;
-  let roadW = 0, riverW = 0;
+  let roadW = 0, riverW = 0, riverTarget = 0, riverBank = corr, riverD = Infinity;
   if (list) for (const feat of list) {
     if (feat.type === 0) {
       const b = feat.b;
@@ -350,29 +412,61 @@ function flattenFeatures(wx, wz, base, weightOnly = false, includeSites = true) 
       const w = d <= HUB_FLAT ? 1 : d < HUB_FLAT + b.span
         ? 1 - smooth((d - HUB_FLAT) / b.span) : 0;
       if (w > hubW) { hubW = w; hubBase = b.base; }
+    } else if (feat.type === 2) {
+      // 하천 단면: 물 밑(수폭 안쪽)은 수면 아래로 파고, 물가에서 둑(수면 + 0.5m)까지 RIVER_BANK 로
+      // 올라온다. 수면·둑 높이는 중심선에 투영한 회랑 고도를 쓴다(riverElevationAt 과 같은 기준).
+      const s = feat.s;
+      const d = distToSeg(wx, wz, s.ax, s.az, s.bx, s.bz) - s.widthMeters / 2;
+      if (d >= riverD) continue;
+      const tProj = clamp01(((wx - s.ax) * (s.bx - s.ax) + (wz - s.az) * (s.bz - s.az)) /
+        ((s.bx - s.ax) ** 2 + (s.bz - s.az) ** 2 || 1e-9));
+      const bank = corridorBaseHeight(s.ax + (s.bx - s.ax) * tProj, s.az + (s.bz - s.az) * tProj);
+      const bed = bank - RIVER_BED;
+      riverD = d; riverW = 1; riverBank = bank;
+      riverTarget = d <= 0 ? bed
+        : d < RIVER_BANK ? bed + (bank - bed) * smooth(d / RIVER_BANK) : bank;
     } else {
       const s = feat.s;
-      const isRiver = feat.type === 2;
-      const d = distToSeg(wx, wz, s.ax, s.az, s.bx, s.bz) -
-        (isRiver ? s.widthMeters / 2 : 0);
-      const flat = isRiver ? RIVER_FLAT : ROAD_FLAT;
-      const target = corr - (isRiver ? 0.35 : 0);
-      const span = blendFor(target - base, isRiver ? RIVER_BLEND : ROAD_BLEND);
-      const w = d <= flat ? 1 : d < flat + span ? 1 - smooth((d - flat) / span) : 0;
-      if (isRiver) riverW = Math.max(riverW, w);
-      else roadW = Math.max(roadW, w);
+      const d = distToSeg(wx, wz, s.ax, s.az, s.bx, s.bz);
+      const span = blendFor(corr - base, ROAD_BLEND);
+      const w = d <= ROAD_FLAT ? 1 : d < ROAD_FLAT + span ? 1 - smooth((d - ROAD_FLAT) / span) : 0;
+      if (w > roadW) roadW = w;
     }
   }
-  add(riverW, corr - 0.35, 2);
   add(roadW, corr, 4);
-  if (weightOnly) return clamp01(Math.max(hubW, rawSum));
+  if (weightOnly) return clamp01(Math.max(hubW, rawSum + (riverD < Infinity ? 1 : 0)));
   const outside = wsum === 0 ? base
     : base + clamp01(rawSum) * (tsum / wsum - base);
   let h = hubBase * hubW + outside * (1 - hubW);
+  // 거점 평탄 패드가 하천 둑보다 훨씬 높은 곳(아미산 71m vs 장강 48m·낙양 20m vs 황하 12m)만
+  // 하천이 패드 안에서도 제 수면 높이를 지킨다. 그 밖의 거점은 패드 안이 평평하게 유지된다.
+  const prot = riverD < Infinity && hubBase - riverBank <= HUB_RIVER_CUT;
+  const protF = !prot ? 0 : hubW >= 1 ? 1
+    : hubBase - riverBank < -HUB_RIVER_CUT ? hubW : clamp01((hubW - 0.99) / 0.01);
+  if (includeSites) {
+    // 다리 진입 평탄화(다리 전체+양안 진입부를 둑 높이로). 하천이 패드를 뚫지 않는 거점
+    // 패드 안에서는 덮지 않는다 — 거점 안 다리는 거점이 평평하다.
+    const bpad = bridgePadInfluence(wx, wz);
+    if (bpad && protF < 1) {
+      const span = Math.max(8, Math.abs(bpad.y - h) / 0.25);
+      const w = bpad.d <= 0 ? 1 : bpad.d < span ? 1 - smooth(bpad.d / span) : 0;
+      if (w > 0) h = h * (1 - w) + bpad.y * w;
+    }
+  }
+  // 하천 단면: 채널(RIVER_BANK 안쪽)은 하천 높이로, 바깥은 주변 지형(h)으로 완만하게 섞는다
+  // (스커트가 깊은 거점 주변에서도 절벽이 생기지 않는다).
+  if (riverD < Infinity) {
+    let span = blendFor(riverBank - h, RIVER_BLEND);
+    if (hubW > 0) span = span * (1 - hubW) + Math.min(span, HUB_RIVER_SPAN) * hubW;
+    let w = riverD <= RIVER_BANK ? 1
+      : riverD < RIVER_BANK + span ? 1 - smooth((riverD - RIVER_BANK) / span) : 0;
+    w *= 1 - protF;
+    if (w > 0) h = h * (1 - w) + riverTarget * w;
+  }
   if (includeSites) {
     const site = siteInfluence(wx, wz, base);
     if (site) {
-      // 객잔·폐사찰 평탄 패드(발자국+1.5m 는 가중치 1)는 허브·관도·강 블렌드보다 우선한다.
+      // 객잔·폐사찰 평탄 패드(발자국+1.5m 는 가중치 1)는 허브·관도·하천 블렌드보다 우선한다.
       // 예전에는 허브 블렌드가 마지막에 덮어써 산자락 부지가 기울고 건물이 묻혔다.
       const w = clamp01(site.w);
       h = h * (1 - w) + site.target * w;
@@ -523,3 +617,122 @@ export function wildTerrainSample(wx, wz) {
 }
 
 export function siteAtWorldChunk(cx, cz) { return siteForChunk(cx, cz); }
+
+/** 이 지점이 하천 둑보다 5m 이상 높은 거점 평탄 패드 안인가 — 하천이 패드를 뚫고 지나간다
+ *  (아미산 71m vs 장강 48m·낙양 20m vs 황하 12m). wilderness.js 는 이런 청크에서도
+ *  하천·다리·나루터를 그려야 물길이 끊기지 않는다. */
+export function hubPadYieldsRiver(wx, wz) {
+  const list = flatIndex().get(Math.floor(wx / FLAT_CELL) + "," + Math.floor(wz / FLAT_CELL));
+  if (!list) return false;
+  let hubW = 0, hubBase = 0;
+  for (const feat of list) {
+    if (feat.type !== 0) continue;
+    const b = feat.b;
+    const d = Math.hypot(Math.max(b.minX - wx, 0, wx - b.maxX), Math.max(b.minZ - wz, 0, wz - b.maxZ));
+    const w = d <= HUB_FLAT ? 1 : d < HUB_FLAT + b.span ? 1 - smooth((d - HUB_FLAT) / b.span) : 0;
+    if (w > hubW) { hubW = w; hubBase = b.base; }
+  }
+  if (hubW < 1) return false; // 패드 밖(블렌드 스커트)은 원래 하천을 그린다
+  const surf = riverElevationAt(wx, wz);
+  return !!surf && hubBase - (surf.elev + 0.5) > HUB_RIVER_CUT;
+}
+/** 거점 평탄 패드가 제 하천에 뚫리는 거점(아미산·낙양)인가 — 이 거점은 야외 미리보기 실루엣
+ *  (평평한 원반·건물)이 파인 하천 골짜기 위에 떠 보이므로 미리보기를 세우지 않는다. */
+export function hubPadCarved(hubId) {
+  const port = GEOGRAPHY.ports.find((p) => p.hubId === hubId);
+  if (!port) return false;
+  const pw = portWorldPos(port);
+  return hubPadYieldsRiver(pw.x, pw.z);
+}
+
+// ---------- 야외 다리·나루터 계획 (wilderness.js 렌더·물리와 테스트가 같은 수식을 쓴다) ----------
+// 2027-01-01: 예전엔 wilderness.js 가 상판·부두를 절대 gy=0 에 세워 상승 하천(장강 47m·위수 44m·
+// 아메 52.6m)에서 70m 아래 묻혔다. 이제 실제 수면(riverElevationAt)과 양안 지형으로 높이를 정한다.
+/** 다리 하나의 치수: 상판 높이(수면 최고 + 0.9m 이상) · 양끝 경사로 · 물가 교각. 월드 좌표. */
+export function bridgePlan(bp) {
+  const heading = Math.atan2(bp.roadHeadingX, bp.roadHeadingZ);
+  const sinH = Math.sin(heading), cosH = Math.cos(heading);
+  // 비스듬한 교차는 같은 강 폭을 건너는 데 길 방향으로 더 긴 교량이 필요하다:
+  // 길 방향 반폭 = (강 폭/2)/sin(교차각). 2.5배를 넘는 거의 나란한 교차(교차각 24° 미만)는
+  // 지도상 길이 강을 따라 놓인 문제라 2.5배로 제한한다.
+  const at = riverAtWorld(bp.x, bp.z);
+  const crossSin = Math.max(0.25, Math.abs(bp.roadHeadingX * at.headingZ - bp.roadHeadingZ * at.headingX));
+  const len = Math.min(bp.widthMeters / crossSin, bp.widthMeters * 2.5) + 18;
+  const half = len / 2;
+  const waterAt = (d) => {
+    const s = riverElevationAt(bp.x + sinH * d, bp.z + cosH * d);
+    return s ? s.elev : 0;
+  };
+  const groundAtD = (d) => wildTerrainHeight(bp.x + sinH * d, bp.z + cosH * d);
+  // 양끝 둑 높이 = 그 끝의 수면 + 0.5m. 비스듬히 강을 따라 놓인 교량은 양끝 수면이
+  // 다르므로(아미 장강 98m 구간에서 4.7m) 상판을 양끝의 수면+0.9m 에서 직선으로 잇는다.
+  const approachNeg = waterAt(-half) + 0.5, approachPos = waterAt(half) + 0.5;
+  let deckNeg = waterAt(-half) + 0.9, deckPos = waterAt(half) + 0.9;
+  // 구간 안에서 수면이 상판 직선보다 솟는 곳이 있으면 그만큼 상판을 올려 어디서도 잠기지 않게.
+  let lift = 0;
+  for (let i = 1; i < 32; i++) {
+    const d = -half + len * i / 32;
+    const line = deckNeg + (deckPos - deckNeg) * (d + half) / len;
+    lift = Math.max(lift, waterAt(d) + 0.9 - line);
+  }
+  lift = Math.max(0, lift) + 0.02; // 부동소수 여유 포함
+  deckNeg += lift; deckPos += lift;
+  const deckAt = (d) => deckNeg + (deckPos - deckNeg) * (d + half) / len;
+  const waterMax = Math.max(waterAt(-half), waterAt(-half / 2), waterAt(0), waterAt(half / 2), waterAt(half));
+  // 양끝 경사로: 상판 끝 높이 → 양안 지면. 높이 차가 크면 길이를 2.4~6m 로 늘려 기울기를 낮춘다.
+  // 그 자리가 아직 강물이면(강을 따라 놓인 긴 비스듬한 교차) 하상까지 내려가 물가에서 올라온다.
+  const ramps = [];
+  for (const end of [-1, 1]) {
+    const deckEnd = end > 0 ? deckPos : deckNeg;
+    let L = 2.4, g = 0;
+    for (let i = 0; i < 4; i++) {
+      g = groundAtD(end * (half + L));
+      const next = Math.min(6, Math.max(2.4, Math.abs(deckEnd - g) / 0.3));
+      if (Math.abs(next - L) < 0.01) { L = next; break; }
+      L = next;
+    }
+    g = groundAtD(end * (half + L));
+    ramps.push({ end, L, groundY: g, deckY: deckEnd, slope: Math.atan2(deckEnd - g, L),
+      cx: bp.x + sinH * end * (half + L / 2), cz: bp.z + cosH * end * (half + L / 2) });
+  }
+  // 교각은 양안 쪽에만 — 길 방향으로 (강 폭/2 - 1.5m)/sin(교차각) 되는 물가 안쪽이라
+  // 교차각이 작아도 중앙 항로(중심선)를 비운다. 상판 아래에서 하상·물속까지 닿는다.
+  const pierD = Math.min((bp.widthMeters / 2 - 1.5) / crossSin, half - 1);
+  const piers = [-1, 1].map((sgn) => {
+    const d = sgn * pierD;
+    const px = bp.x + sinH * d, pz = bp.z + cosH * d;
+    return { d, px, pz, perp: pierD * crossSin,
+      foot: Math.min(wildTerrainHeight(px, pz), waterAt(d)) - 0.4, top: deckAt(d) - 0.1 };
+  });
+  return { bp, heading, sinH, cosH, crossSin, len, waterMax, deckNeg, deckPos,
+    deckCenter: (deckNeg + deckPos) / 2,
+    deckAngle: -Math.atan2(deckPos - deckNeg, len), // +s 끝이 높으면 음의 X 회전(외끝 +z 가 올라간다)
+    deckSlope: (deckPos - deckNeg) / len, deckAt,
+    approachNeg, approachPos, ramps, piers, waterAt };
+}
+
+/** 나루터 부두 하나의 치수: 기준 높이 = 실제 수면, 상판 = 수면 + 0.73m. 월드 좌표. */
+export function portPlan(port) {
+  const pw = portWorldPos(port);
+  const at = riverAtWorld(pw.x, pw.z);
+  const heading = Math.atan2(at.headingX, at.headingZ);
+  const sinH = Math.sin(heading), cosH = Math.cos(heading);
+  const surf = riverElevationAt(pw.x, pw.z);
+  const baseY = surf ? surf.elev : 0;
+  const dockTop = baseY + 0.73;
+  const ramps = [];
+  for (const end of [-1, 1]) {
+    const cx = pw.x + sinH * end * 8.5, cz = pw.z + cosH * end * 8.5;
+    const raw = wildTerrainHeight(cx + sinH * end, cz + cosH * end);
+    const groundY = Math.max(raw, baseY + 0.03); // 바닥이 수면보다 낮으면 수면 위까지만
+    ramps.push({ end, cx, cz, groundY, slope: Math.atan2(dockTop - groundY, 2.0) });
+  }
+  const pillars = [[-1.4, -6], [1.4, -6], [-1.4, 6], [1.4, 6]].map(([sx, sz]) => {
+    const x = pw.x + sx * cosH + sz * sinH, z = pw.z - sx * sinH + sz * cosH;
+    // 부두 상판 위 0.22m(난간 기둥)부터 하상·지면까지 닿게 길이를 늘린다.
+    return { x, z, bottom: Math.min(wildTerrainHeight(x, z), baseY + 0.55) - 0.25, top: baseY + 0.95 };
+  });
+  // 등롱은 부두 상판 위(안쪽 가장자리)에 세운다.
+  const lantern = { x: pw.x + cosH * 1.45 + sinH * 5.5, z: pw.z - sinH * 1.45 + cosH * 5.5, y: dockTop };
+  return { port, x: pw.x, z: pw.z, heading, sinH, cosH, baseY, dockTop, ramps, pillars, lantern };
+}

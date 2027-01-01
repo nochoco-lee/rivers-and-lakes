@@ -86,8 +86,18 @@ test("야외 지형: 거점은 자기 기준고도로 평탄, 관도·강·나�
     const w = data.hubWorldPos(hub.id), base = terrain.hubBaseElevation(hub.id);
     assert.ok(Math.abs(terrain.wildTerrainHeight(w.x, w.z) - base) < 1e-3, `거점 ${hub.id}`);
     const b = data.hubLayoutOf(hub.id)?.bounds;
-    if (b) assert.ok(Math.abs(terrain.wildTerrainHeight(w.x + b.maxX, w.z + b.maxZ) - base) < 1e-3,
-      `거점 경계 ${hub.id}`);
+    if (b) {
+      // 거점 평탄면보다 하천 둑이 5m 이상 낮은 곳(아미산 71m vs 장강 48m)은 하천이 패드를 뚫고
+      // 제 수면 높이를 지킨다(2027-01-01 다리·나루터 높이 수정). 경계 모서리가 실제로 그 하천
+      // 물길 위라면(아미산) 모서리도 하천이 이긴다. 그 밖의 거점은 경계까지 평탄면 그대로다.
+      const cx = w.x + b.maxX, cz = w.z + b.maxZ;
+      const cw = terrain.riverElevationAt(cx, cz);
+      const riverOverPad = !!cw && base - (cw.elev + 0.5) > 5 && cw.dist <= cw.widthMeters / 2 + 40;
+      const corner = terrain.wildTerrainHeight(cx, cz);
+      if (riverOverPad)
+        assert.ok(corner < base - 1, `${hub.id} 경계 모서리 하천이 패드를 뚫음 ${corner.toFixed(1)} < ${base.toFixed(1)}`);
+      else assert.ok(Math.abs(corner - base) < 1e-3, `거점 경계 ${hub.id}`);
+    }
     const edge = terrain.corridorBaseHeight(w.x + (b ? b.maxX + 60 : 60), w.z);
     assert.ok(Math.abs(edge - base) < 35, `${hub.id} 주변 지형과 기준고도 차이 ${Math.abs(edge - base).toFixed(1)}m`);
   }

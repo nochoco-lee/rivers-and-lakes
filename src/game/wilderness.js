@@ -13,7 +13,7 @@ import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { hubBaseElevation, lakeAtWorld, lakesInRect, riverElevationAt, siteAtWorldChunk, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { bridgePlan, hubBaseElevation, hubPadCarved, hubPadYieldsRiver, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
@@ -248,7 +248,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
     return Math.hypot(hw.x - wx, hw.z - wz) < 40;
   });
   const aboard = !!S.boatVoyage && S.boatVoyage.state !== "anchored";
-  const skipRiverHere = !aboard && inHubArea(centerWorldX, centerWorldZ);
+  // 거점 평탄면이 하천보다 훨씬 높아 하천이 패드를 뚫고 지나가는 곳(아미산·낙양)은
+  // 거점 청크에서도 하천·다리·나루터를 그린다 — 안 그러면 물길이 마른 골짜기로 남는다.
+  const skipRiverHere = !aboard && inHubArea(centerWorldX, centerWorldZ) &&
+    !hubPadYieldsRiver(centerWorldX, centerWorldZ);
   const clipPoly = (poly, rect) => { // Sutherland–Hodgman: 리본을 청크 경계로 자른다
     let out = poly;
     const edges = [
@@ -406,49 +409,56 @@ export function buildWildChunk(cx, cz, ctx = null) {
           Math.atan2(seg.headingX, seg.headingZ), gy + (surf ? surf.elev : 0) + 0.06, { depth: 1.4 });      }
     }
     // 다리: 길이 강을 건너는 지점에 상판+난간. 넓어진 강도 기존 길로 건넌다.
+    // 상판·경사로·교각·난간·라벨 높이는 절대 gy=0 이 아니라 실제 하천 수면(riverElevationAt)과
+    // 양안 지형으로 정한다(bridgePlan) — 예전엔 상승 하천(장강 47m·위수 44m·황하 22m)에서 70m 아래 묻혔다.
     for (const bp of bridgePoints()) {
       if (bp.x < chunkRect.minX || bp.x > chunkRect.maxX ||
           bp.z < chunkRect.minZ || bp.z > chunkRect.maxZ) continue;
-      const heading = Math.atan2(bp.roadHeadingX, bp.roadHeadingZ);
-      const len = bp.widthMeters + 18, bx = bp.x - originX, bz = bp.z - originZ;
-      const deck = box(4.6, 0.35, len, 0xb8a888, bx, gy + 0.72, bz, group, "stone");
+      const P = bridgePlan(bp);
+      const { heading, len, sinH, cosH, deckAngle } = P;
+      const bx = bp.x - originX, bz = bp.z - originZ;
+      const dNeg = gy + P.deckNeg, dPos = gy + P.deckPos, midY = gy + P.deckCenter;
+      const deck = box(4.6, 0.35, len, 0xb8a888, bx, midY - 0.175 * Math.cos(deckAngle), bz, group, "stone");
       tagOccluderMesh(deck, "never");
-      deck.rotation.y = heading; deck.userData.bridge = bp.riverId;
+      deck.rotation.set(deckAngle, heading, 0, "YXZ"); deck.userData.bridge = bp.riverId;
+      // 상판은 양끝 (수면 + 0.9m) 을 잇는 완만한 경사면(비스듬한 교차에서 양끝 수면이 다르다).
       if (!(ctx && ctx.visualOnly))
-        addRotatedPlatform(bx, bz, 2.3, len / 2, heading, gy + 0.9);
-      // 다리 양끝 경사로 — 없으면 상판 0.9m 턱에 걸려 점프해야 했다 (2026-12-31 제보)
-      for (const end of [-1, 1]) {
-        const ex = bx + Math.sin(heading) * end * (len / 2 + 1.2);
-        const ez = bz + Math.cos(heading) * end * (len / 2 + 1.2);
-        const rampMesh = box(4.6, 0.25, 2.6, 0xcbb98a, ex, gy + 0.42, ez, group, "stone");
+        addRotatedRamp(bx, bz, 2.3, len / 2, heading, dNeg, dPos, "path");
+      // 다리 양끝 경사로 — 실제 (상판 끝 deckY, 양안 지형 groundY) 두 끝을 잇는다. 높이 차가 크면
+      // 길이를 늘려(2.4~6m) 기울기를 낮추고, 그 자리가 물이면 하상까지 내려간다.
+      for (const r of P.ramps) {
+        const ex = r.cx - originX, ez = r.cz - originZ;
+        const groundY = gy + r.groundY, deckEnd = gy + r.deckY;
+        const slope = Math.atan2(deckEnd - groundY, r.L);
+        const midR = (deckEnd + groundY) / 2;
+        const rampMesh = box(4.6, 0.25, r.L + 0.2, 0xcbb98a, ex, midR - 0.125 * Math.cos(slope), ez, group, "stone");
         tagOccluderMesh(rampMesh, "never");
-        rampMesh.rotation.set(end * Math.atan2(0.9, 2.4), heading, 0, "YXZ");
-        if (!(ctx && ctx.visualOnly)) {
-          const groundEnd = groundAt(ex + Math.sin(heading) * end * 1.2, ez + Math.cos(heading) * end * 1.2);
-          addRotatedRamp(ex, ez, 2.3, 1.2, heading,
-            end > 0 ? gy + 0.9 : groundEnd, end > 0 ? groundEnd : gy + 0.9, "path");
-        }
+        rampMesh.rotation.set(r.end * slope, heading, 0, "YXZ");
+        if (!(ctx && ctx.visualOnly))
+          addRotatedRamp(ex, ez, 2.3, r.L / 2, heading,
+            r.end > 0 ? deckEnd : groundY, r.end > 0 ? groundY : deckEnd, "path");
       }
       for (const side of [-1, 1]) {
-        const rx = bx + Math.cos(heading) * side * 2.15;
-        const rz = bz - Math.sin(heading) * side * 2.15;
-        const rail = box(0.22, 0.55, len, 0x9a8a76, rx, gy + 1.2, rz, group, "stone");
+        const rx = bx + cosH * side * 2.15;
+        const rz = bz - sinH * side * 2.15;
+        const rail = box(0.22, 0.55, len, 0x9a8a76, rx, midY + 0.3 * Math.cos(deckAngle), rz, group, "stone");
         tagOccluderMesh(rail, "never");
-        rail.rotation.y = heading;
+        rail.rotation.set(deckAngle, heading, 0, "YXZ");
         if (!(ctx && ctx.visualOnly))
           for (let d = -len / 2 + 3; d < len / 2 - 2; d += 4)
-            addCollider(rx + Math.sin(heading) * d, rz + Math.cos(heading) * d,
-              0.55, 0.55, gy + 1.5);
+            addCollider(rx + sinH * d, rz + cosH * d, 0.55, 0.55, gy + P.deckAt(d) + 0.6);
       }
-      // 교각은 양안 쪽에만 세운다 — 강 중앙 교각은 배 항로를 막는다.
-      for (const d of [-(bp.widthMeters / 2 + 3), bp.widthMeters / 2 + 3]) { // 교각
-        const pier = box(3.6, 0.9, 1.1, 0x8a7a66,
-          bx + Math.sin(heading) * d, gy + 0.3, bz + Math.cos(heading) * d, group, "stone");
+      // 교각은 양안 쪽에만 세운다 — 강 중앙 교각은 배 항로를 막는다. 상판 아래에서 하상·물속까지 닿는다.
+      for (const pr of P.piers) {
+        const px = pr.px - originX, pz = pr.pz - originZ;
+        const foot = gy + pr.foot, top = gy + pr.top;
+        const ph = Math.max(0.5, top - foot);
+        const pier = box(3.6, ph, 1.1, 0x8a7a66, px, foot + ph / 2, pz, group, "stone");
         tagOccluderMesh(pier, "never");
         pier.rotation.y = heading;
       }
       const lb = label(`${bp.riverName} 다리`, "#ffe9b8");
-      lb.position.set(bx, gy + 3.4, bz); lb.scale.set(3.2, 0.8, 1);
+      lb.position.set(bx, midY + 2.5, bz); lb.scale.set(3.2, 0.8, 1);
       tagOccluder(lb, "never"); group.add(lb);
     }
     // 나루터 부두: 배편을 타는 자리. 거점 영역 안 나루터는 거점 씬이 담당한다.
@@ -457,35 +467,40 @@ export function buildWildChunk(cx, cz, ctx = null) {
       if (pw.x < chunkRect.minX || pw.x > chunkRect.maxX ||
           pw.z < chunkRect.minZ || pw.z > chunkRect.maxZ) continue;
       if (!aboard && inHubArea(pw.x, pw.z)) continue;
-      const px = pw.x - originX, pz = pw.z - originZ;
-      const at = riverAtWorld(pw.x, pw.z);
-      const heading = Math.atan2(at.headingX, at.headingZ);
-      const pier = box(3.4, 0.35, 15, 0x9a7a52, px, gy + 0.55, pz, group, "wood");
+      const P = portPlan(port); // 기준 높이 = 실제 수면(riverElevationAt). 예전엔 gy=0 고정이었다.
+      const px = P.x - originX, pz = P.z - originZ;
+      const heading = P.heading, sinH = P.sinH, cosH = P.cosH;
+      const baseY = gy + P.baseY, dockTop = gy + P.dockTop;
+      const pier = box(3.4, 0.35, 15, 0x9a7a52, px, baseY + 0.55, pz, group, "wood");
       tagOccluderMesh(pier, "never");
       pier.rotation.y = heading; pier.userData.portDock = port.id;
       if (!(ctx && ctx.visualOnly))
-        addRotatedPlatform(px, pz, 1.7, 7.5, heading, gy + 0.73);
-      // 부두 양끝 경사로 — 상판 0.73m 턱 없이 걸어 오르내린다
-      for (const end of [-1, 1]) {
-        const ex = px + Math.sin(heading) * end * 8.5;
-        const ez = pz + Math.cos(heading) * end * 8.5;
-        const rampMesh = box(3.4, 0.22, 2.2, 0xb08a5e, ex, gy + 0.34, ez, group, "wood");
+        addRotatedPlatform(px, pz, 1.7, 7.5, heading, dockTop);
+      // 부두 양끝 경사로 — 상판 0.73m 턱 없이 걸어 오르내린다. 바닥이 수면보다 낮으면 수면 위까지만.
+      for (const r of P.ramps) {
+        const ex = r.cx - originX, ez = r.cz - originZ;
+        const groundY = gy + r.groundY;
+        const slope = Math.atan2(dockTop - groundY, 2.0);
+        const midY = (dockTop + groundY) / 2;
+        const rampMesh = box(3.4, 0.22, 2.2, 0xb08a5e, ex, midY - 0.11 * Math.cos(slope), ez, group, "wood");
         tagOccluderMesh(rampMesh, "never");
-        rampMesh.rotation.set(end * Math.atan2(0.73, 2.0), heading, 0, "YXZ");
-        if (!(ctx && ctx.visualOnly)) {
-          const groundEnd = groundAt(ex + Math.sin(heading) * end, ez + Math.cos(heading) * end);
+        rampMesh.rotation.set(r.end * slope, heading, 0, "YXZ");
+        if (!(ctx && ctx.visualOnly))
           addRotatedRamp(ex, ez, 1.7, 1.0, heading,
-            end > 0 ? gy + 0.73 : groundEnd, end > 0 ? groundEnd : gy + 0.73, "path");
-        }
+            r.end > 0 ? dockTop : groundY, r.end > 0 ? groundY : dockTop, "path");
       }
-      for (const [sx, sz] of [[-1.4, -6], [1.4, -6], [-1.4, 6], [1.4, 6]])
-        tagOccluderMesh(cyl(0.14, 0.16, 1.1, 0x6a4f30,
-          px + sx * Math.cos(heading) + sz * Math.sin(heading), gy + 0.4,
-          pz - sx * Math.sin(heading) + sz * Math.cos(heading), group, 7, "wood"), "never");
+      // 기둥: 부두 상판 위 0.22m(난간 기둥)부터 하상·지면까지 닿게 길이를 늘린다.
+      for (const pil of P.pillars) {
+        const bottom = gy + pil.bottom, top = gy + pil.top;
+        const ph = Math.max(0.8, top - bottom);
+        tagOccluderMesh(cyl(0.14, 0.16, ph, 0x6a4f30, pil.x - originX, bottom + ph / 2,
+          pil.z - originZ, group, 7, "wood"), "never");
+      }
       const lb = label(port.name, "#ffe9b8");
-      lb.position.set(px, gy + 3.6, pz); lb.scale.set(3.6, 0.9, 1);
+      lb.position.set(px, baseY + 3.6, pz); lb.scale.set(3.6, 0.9, 1);
       tagOccluder(lb, "never"); group.add(lb);
-      lanternAt(px + 2.4, pz, gy + 0.7);
+      // 등롱은 부두 상판 위(안쪽 가장자리)에 세운다 — 예전엔 gy+0.7 로 물속/허공에 떴다.
+      lanternAt(P.lantern.x - originX, P.lantern.z - originZ, gy + P.lantern.y);
     }
   }
   // 길가 객잔/폐사찰 자리 결정 — wild-terrain.js 의 siteForChunk 와 같은 판정을 쓴다.
@@ -905,6 +920,7 @@ export function updateHubPreviews() { // 경계까지 620m부터 실루엣을 �
     if (dist <= 1100) preloadNpcProfiles(h.id);
     const has = hubPreviews.has(h.id);
     if (rectDist <= HUB_PREVIEW_LOAD_DIST && !has) {
+      if (hubPadCarved(h.id)) continue; // 하천이 패드를 뚫은 거점(아미산·낙양)은 평평한 미리보기가 골짜기 위에 뜬다
       const loc = locationById(h.id);
       if (!loc) continue;
       const group = buildHubPreview(loc);
