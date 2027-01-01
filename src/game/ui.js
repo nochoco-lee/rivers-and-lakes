@@ -59,6 +59,7 @@ export function hideToast() {
   toastExpanded = false; toastPausedLeft = 0; toastHideAt = 0;
   if (!el) return;
   el.classList.remove("expanded", "trunc");
+  el.classList.remove("on"); // .on 이 없으면 visibility:hidden — 빈 알약이 그려지지 않는다
   el.style.opacity = 0;
   const hint = $("toastHint"); if (hint) hint.textContent = "▾";
 }
@@ -69,7 +70,10 @@ export function toastIsTruncated(textEl) {
 export function toast(msg, ms = 2600) {
   const el = $("toast"), textEl = $("toastText"), hint = $("toastHint");
   if (!el || !textEl) return;
-  const text = String(msg ?? "");
+  const text = String(msg ?? "").trim();
+  // 2027-01-01: 빈 문구(공백만)·undefined 는 토스트를 띄우지 않고 지운다.
+  // 예전에는 " " 같은 공백 토스트가 22×10px 빈 어두운 알약으로 남았다 (검수 스크린샷에서 발견).
+  if (!text) { hideToast(); textEl.textContent = ""; return; }
   // 지나간 소문·알림 기록 (직전 연속 중복은 1건으로 병합)
   pushToastLog(toastLog, text, toastClockLabel(S.gameMin));
   renderToastLog();
@@ -78,6 +82,7 @@ export function toast(msg, ms = 2600) {
   el.classList.remove("expanded");
   if (hint) hint.textContent = "▾";
   textEl.textContent = text;
+  el.classList.add("on");
   el.style.opacity = 1;
   // 실제 잘림 여부를 측정해 잘린 경우만 탭 가능(.trunc + ▾ 힌트), 짧으면 pointer-events:none 유지
   el.classList.toggle("trunc", toastIsTruncated(textEl));
@@ -688,11 +693,8 @@ export function updateHud() {
   updateLocationOverlay();
   updateInventoryPanel();
   updateMartialPanel();
-  const muteBtn = $("btnMute"); // 음소거 상태 표시 동기화
-  if (muteBtn) {
-    const label = getAudioSettings().muted ? "🔇" : "🔊";
-    if (muteBtn.textContent !== label) muteBtn.textContent = label;
-  }
+  const muteBtn = $("btnMute"); // 음소거 상태 표시 동기화 (2027-01-01: 글자 대신 .muted 클래스로 SVG 아이콘 음파/엑스 교체)
+  if (muteBtn) muteBtn.classList.toggle("muted", !!getAudioSettings().muted);
   const vol = $("audioVolume");
   if (vol && document.activeElement !== vol)
     vol.value = String(Math.round(getAudioSettings().volume * 100));
@@ -710,8 +712,8 @@ export function updateHud() {
     if (armedBtn.textContent !== label) armedBtn.textContent = label;
     const tip = p.armed ? "무장 중 — 눌러서 해제 (T)" : "비무장 — 눌러서 무장 (T)";
     if (armedBtn.title !== tip) armedBtn.title = tip;
-    armedBtn.style.background = p.armed ? "rgba(160,50,35,.9)" : "";
-    armedBtn.style.borderColor = p.armed ? "rgba(255,180,150,.95)" : "";
+    // 2027-01-01 UI 키트: 인라인 색 대신 .armed 클래스(붉은 금테 강조) — CSS 가 스킨을 맡는다
+    if (armedBtn.classList) armedBtn.classList.toggle("armed", !!p.armed);
   }
   const techBtn = $("btnTech"); // 초식 버튼: 2026-12-31 한 줄 컴팩트 라벨 (초식 · 면장 / 쿨다운·무장·내공 상태)
   if (techBtn) {
@@ -722,8 +724,7 @@ export function updateHud() {
     techBtn.title = plan
       ? `초식 (G): ${plan.artName} · ${DIRECTION_NAMES[plan.direction]} · 내공 ${plan.cost} · 쿨다운 ${plan.cooldown.toFixed(1)}초`
       : "초식 (G): 운용 중인 무공이 필요하다";
-    techBtn.style.background = ready ? "rgba(120,85,20,.88)" : "";
-    techBtn.style.opacity = ready ? "1" : "0.78";
+    if (techBtn.classList) techBtn.classList.toggle("ready", ready);
   }
   const alertChip = $("alertChip"); // 문파 경계 단계는 상시 칩으로만 알린다
   if (alertChip) {

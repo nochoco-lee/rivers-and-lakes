@@ -220,8 +220,8 @@ test("index.html DOM 계약: 원형 나침반 · 상단 슬림 토스트 · 3줄
   assert.ok(qHtml.includes('id="questText"') && qHtml.includes('id="questChevron"'), "퀘스트 칩 내부 텍스트/셰브론");
   assert.match(html, /#questText \{[^}]*white-space:nowrap; overflow:hidden; text-overflow:ellipsis;/s, "접힘 1줄 유지");
   assert.match(html, /#questTracker\.expanded #questText \{ white-space:pre-line; overflow:visible;/, "펼침 토글");
-  // 왼쪽 지도 버튼 유지 + 미니게임 필 + 나침반 숨김 규칙(기존 테스트 계약 유지)
-  assert.ok(html.includes('id="btnMap">지도</div>'), "왼쪽 지도 버튼 유지");
+  // 왼쪽 지도 버튼 유지 (2027-01-01 UI 키트: 인라인 SVG 아이콘 + 흰 라벨 <span class="lbl">지도</span>) + 미니게임 필 + 나침반 숨김 규칙(기존 테스트 계약 유지)
+  assert.ok(html.includes('id="btnMap"') && html.includes('<span class="lbl">지도</span>'), "왼쪽 지도 버튼 유지");
   for (const id of ["herbPill", "climbPill", "fishPill", "toast", "chips"])
     assert.ok(html.includes(`id="${id}"`), `index.html #${id}`);
   assert.match(html, /body\.fish-active #compass \{ display:none; \}/);
