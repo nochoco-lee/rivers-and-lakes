@@ -10,14 +10,15 @@ import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.
 import { inventoryEntries } from "./economy.js";
 import { DIRECTION_EFFECT_TEXT, DIRECTION_NAMES, MAX_ACTIVE_ARTS, SECT_STAGE_NAMES, TABOO_NAMES, activeArtIds, bonusText, currentBonuses, currentTechniquePlan, isActiveArt, martialArtDefs, martialState, replaceActive, setFocus, stageName, stageOf, tabooTraceStage, toggleActive, xpToNextStage } from "./martial.js";
 import { TERRAIN_NAME } from "./wilderness.js";
-import { cityQuestHudLine } from "./quests.js";
+import { cityQuestHudLine, questDefsHere, questPeriodOf } from "./quests.js";
+import { firstStepLine, pickFirstStepOffer, shouldShowFirstSteps } from "./first-steps.js";
 import { affiliationLine, currentSect, rankName } from "./sects.js";
 import { getAudioSettings, setVolume, toggleMute, unlockAudio } from "./audio.js";
 import { weatherHudLine } from "./weather.js";
 import { magyoLine } from "./magyo.js";
 import { bountyPosterLine, bountyState, bountyTier } from "./crime.js";
 import { horseHudLine } from "./horse.js";
-import { storyHudLine, storyObjectiveHubId } from "./story.js";
+import { storyHudLine, storyObjectiveHubId, storyState } from "./story.js";
 import { toggleArmed } from "./armed.js";
 import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js";
 import { LOCATION_OVERLAY_KEY, describeBlocker, formatLocationOverlayLines, formatLocationReport, headingOf, locationOverlayStoredOn, nearestHubAt } from "./location-report.js";
@@ -682,6 +683,43 @@ async function copyLocationReport() {
     if (state) state.textContent = "아래 텍스트를 복사하세요";
   }
 }
+// 첫걸음 안내 (2027-01-02): 의뢰를 한 번도 받아 본 적 없는 플레이어에게만
+// 지금 거점에서 실제로 받을 수 있는 가장 가까운 의뢰인을 안내한다.
+// HUD는 매 프레임 갱신되므로 의뢰 목록 생성은 거점·시점 단위로 캐시한다.
+let firstStepCacheKey = "", firstStepOffers = [];
+function firstStepHudLine() {
+  const show = shouldShowFirstSteps({
+    wilderness: !!S.wilderness,
+    acceptedQuestCount: Object.keys(S.cityQuests || {}).length,
+    legacyQuestActive: !!(S.quests.bandit_hunt || S.quests.delivery),
+    storyStage: storyState().stage || 0,
+  });
+  if (!show) return "";
+  const key = `${S.locationId}|${questPeriodOf(S.gameMin)}`;
+  if (key !== firstStepCacheKey) {
+    firstStepCacheKey = key;
+    const layout = hubLayoutOf(S.locationId);
+    const layoutPos = new Map((layout?.npcs || []).map((n) => [n.id, n]));
+    firstStepOffers = questDefsHere().map((def) => {
+      const live = (S.npcs || []).find((n) => n.id === def.giver && !n.dead && !n.downed);
+      const base = layoutPos.get(def.giver);
+      return {
+        id: def.id, title: def.title, giver: def.giver,
+        giverName: def.giverName, scope: def.scope,
+        rewardGold: def.reward?.gold || 0,
+        giverX: live ? live.pos.x : base ? base.x : null,
+        giverZ: live ? live.pos.z : base ? base.z : null,
+      };
+    });
+  }
+  const p = S.player;
+  // 의뢰인이 걸어 다니므로 위치는 매 프레임 살아 있는 NPC 좌표로 다시 읽는다.
+  const offers = firstStepOffers.map((o) => {
+    const live = (S.npcs || []).find((n) => n.id === o.giver && !n.dead && !n.downed);
+    return live ? { ...o, giverX: live.pos.x, giverZ: live.pos.z } : o;
+  });
+  return firstStepLine(pickFirstStepOffer(offers, p.pos.x, p.pos.z), p.pos.x, p.pos.z);
+}
 export function updateHud() {
   const p = S.player;
   const nowMs = typeof performance !== "undefined" ? performance.now() : 0;
@@ -861,7 +899,7 @@ export function updateHud() {
   $("statusLine").textContent = status.join(" · ");
   // 퀘스트 표시는 이 트래커 한 곳뿐: 주이야기 1줄 + 의뢰 최대 2줄, 나머지는 건수만.
   // 2026-12-31 개편: 접힘 상태는 1줄 칩(#questText ellipsis), 누르면 전체 문구가 펼쳐진다.
-  const q = [storyHudLine()].filter(Boolean);
+  const q = [firstStepHudLine(), storyHudLine()].filter(Boolean);
   if (S.quests.bandit_hunt) q.push("📜 도적 토벌: 행패 도적 처치");
   if (S.quests.delivery) q.push(`📦 보따리 배달 → 도박장 사파 왈패${S.quests.delivery.opened ? " (열어봄!)" : ""}`);
   const cityLine = cityQuestHudLine();

@@ -2289,3 +2289,27 @@
 - `tools/gen-sects.mjs` 머리말에 `gen-orthodox-sects.py` 우선 실행 안내, `data/hub-layouts.json` + `HUB_LAYOUTS_EMBEDDED` 동기화, `?v=202612291100`. 푸시: `73ce3b2`(화산·무당·아미+문기둥) → (덮어쓰기 복구 `e51dc01`) → `fdcf1f7`(곤륜·공동·청성·점창). Pages run `52421113651`(batch1)·`52422535140`(복구)·`52422788358`(batch2) 모두 success. 테스트 **295/295**.
 4) **병렬 커밋 덮어쓰기 복구 (`e51dc01`, fast-forward)**: 10:00 KST 병렬 에이전트의 `NPC drawcalls part 0~7`(cdc2771..4513f89)이 `HUB_SCALE 1.4`·24개 1.4배 옛 레이아웃(소림 30채/42소품/38NPC)·옛 worldmap/quests/sects/geography·옛 테스트로 89파일을 덮어씀. 그중 실제 새 최적화인 `origin/graphics/npc-drawcalls` 의 `f62ad2a`(관절별 NPC 메시 병합: `src/game/person-merge.js` 신설 — mergePerson·farPairs·meshKey, 버텍스 컬러 베이크·차림새별 지오메트리 공유, `characters.js` setupPersonLod 연동, `docs/conventions.md` 한 줄)만 살려 2.8배 상태 위에 다시 얹고, 나머지 회귀분은 반영하지 않음.
 5) **실브라우저(실서버 Pages, `?test=1&origin=origin_<문파>&hub=…&freeze=1`)**: 화산(마을 거리·테라스·노점·깃발·등롱·NPC, T1 비검 연무장 목인·청매정·제자숙소), 무당(태극 연무광장 목인·연무장 사형·무당 도사·태극전·경전각·연단방·칠성단조방), 아미(연꽃 연못·등롱·벚/매화·청련정·금정 보현전 원경, 보현전 근경), 소림 대웅보전 밖 문기둥 확인(문기둥이 현판·처마 밑에서 끝나 처마선 위로 솟지 않음 — 전 `shaolin-sign-outside-check.png` 는 문기둥이 현판·처마 위로 뚫고 올라갔음). 캡처 사본 `/workspace/screenshots/rivers-and-lakes-2026-12-29/`: `huashan-after-rebuild.png`, `huashan-terrace-courtyard-after-rebuild.png`, `wudang-after-rebuild.png`, `emei-after-rebuild.png`, `emei-core-after-rebuild.png`, `shaolin-pillar-fix-check.png`. 페이지는 test 진입(`__ganghohaengTest` ready)·정상 HUD 렌더 확인.
+
+### 2027-01-02 — 첫걸음 안내 (첫 5분·안내 갭, 자율 개선)
+
+- 무엇을: 의뢰를 한 번도 받아 본 적 없는 플레이어에게만 퀘스트 트래커
+  첫 줄에 지금 거점에서 실제로 받을 수 있는 의뢰 중 거점 내 완결·가장
+  가까운 의뢰인을 `🧭 첫걸음: 북쪽 20m ○○에게 말을 걸어 「제목」 의뢰를
+  받아 보라 · 보수 N냥`으로 안내한다. 코어 `src/core/first-steps.ts` +
+  게임 미러 `src/game/first-steps.js`, 배선은 `src/game/ui.js`
+  `firstStepHudLine()`. 의뢰 목록 생성은 거점·시점 단위로 캐시해 매 프레임
+  HUD 갱신 비용을 늘리지 않고, 의뢰인 위치만 살아 있는 NPC 좌표로 다시
+  읽는다. 의뢰를 한 번이라도 수락하거나(완료·포기 포함) 옛 객잔 의뢰를
+  받거나 주이야기가 진행되면 안내가 사라진다. 받을 의뢰가 없으면
+  상호작용(E)으로 길·소문을 묻는 법을 안내한다.
+- 왜 (어느 갭): 첫인상·안내. 새 강호 첫 화면의 주이야기 목표는 먼 거점
+  (객잔 마을·개봉)을 가리켜 지금 있는 거점에서 뭘 하면 되는지 보이지
+  않았다. 상시 마커를 새로 다는 대신 첫 수락까지만 살아 있는 안내로
+  "할 게 보임"을 메운다.
+- 어떻게 검증: 신규 `tests/first-steps.test.ts` 4건(표시/종료 조건,
+  거점 내·거리·보수 우선순위, 8방위 부호가 길 묻기 `bearingName`과 일치,
+  HUD 배선·캐시), 변경 모듈 `node --check`. 전체 테스트와 하네스 결과는
+  PR 설명에 적는다. 실제 브라우저/폰 플레이 미검증.
+- 남은 한계: 안내는 의뢰 수락까지만 돕는다. 조작 자체(조이스틱·버튼
+  위치)의 첫인상, 의뢰인이 건물 안에 있을 때의 실내 길찾기는 후속.
+- 다음 후보: 지역별 평판(세계 반응 축), NPC 수면 연출, 오프라인 진행.
