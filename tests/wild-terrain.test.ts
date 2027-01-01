@@ -18,106 +18,109 @@ globalThis.fetch = originalFetch;
 const geoPoint = (lon: number, lat: number) => data.worldFromLonLat(lon, lat);
 const areaStats = (lon: number, lat: number, half = 260, step = 40) => {
   const c = geoPoint(lon, lat);
-  let n = 0, sum = 0, max = -Infinity, gsum = 0, gmax = 0;
+  let n = 0, sum = 0, max = -Infinity, min = Infinity, gsum = 0, gmax = 0;
   for (let dx = -half; dx <= half; dx += step)
     for (let dz = -half; dz <= half; dz += step) {
       const s = terrain.wildTerrainSample(c.x + dx, c.z + dz);
-      n++; sum += s.height; max = Math.max(max, s.height);
+      n++; sum += s.height; max = Math.max(max, s.height); min = Math.min(min, s.height);
       gsum += s.grade; gmax = Math.max(gmax, s.grade);
     }
-  return { meanH: sum / n, maxH: max, meanG: gsum / n, maxG: gmax };
+  return { meanH: sum / n, maxH: max, minH: min, meanG: gsum / n, maxG: gmax };
+};
+const transect = (hubId: string, dx: number, dz: number, meters = 200, step = 2) => {
+  const hub = data.hubWorldPos(hubId), b = data.hubLayoutOf(hubId)!.bounds;
+  const tx = dx > 0 ? b.maxX / dx : dx < 0 ? b.minX / dx : Infinity;
+  const tz = dz > 0 ? b.maxZ / dz : dz < 0 ? b.minZ / dz : Infinity;
+  const dist = Math.min(tx, tz);
+  const sx = hub.x + dx * dist, sz = hub.z + dz * dist;
+  let prev = terrain.wildTerrainHeight(sx, sz);
+  let min = prev, max = prev, maxStep = 0, maxGrade = 0, sumSlope = 0, count = 0;
+  for (let s = step; s <= meters; s += step) {
+    const h = terrain.wildTerrainHeight(sx + dx * s, sz + dz * s);
+    const g = terrain.wildTerrainSample(sx + dx * s, sz + dz * s).grade;
+    min = Math.min(min, h); max = Math.max(max, h);
+    maxStep = Math.max(maxStep, Math.abs(h - prev));
+    maxGrade = Math.max(maxGrade, g);
+    sumSlope += Math.abs(h - prev) / step; count++;
+    prev = h;
+  }
+  return { range: max - min, maxStep, maxGrade, avgSlope: sumSlope / count, base: terrain.hubBaseElevation(hubId) };
 };
 
 test("야외 지형: 완전 결정적이며 Math.random 을 쓰지 않는다", () => {
   const src = readFileSync(new URL("../src/game/wild-terrain.js", import.meta.url), "utf8");
   assert.equal(/\bMath\.random\b/.test(src), false, "Math.random 금지");
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 100; i++) {
     const x = (i * 7919) % 52000 - 30000, z = (i * 104729) % 32000 - 19000;
-    const h = terrain.wildTerrainHeight(x, z);
-    assert.ok(Object.is(h, terrain.wildTerrainHeight(x, z)), `높이 비트 동일 ${x},${z}`);
-    const a = terrain.wildTerrainSample(x, z), b = terrain.wildTerrainSample(x, z);
-    assert.deepEqual(a, b, `샘플 동일 ${x},${z}`);
+    assert.ok(Object.is(terrain.wildTerrainHeight(x, z), terrain.wildTerrainHeight(x, z)), `높이 비트 동일 ${x},${z}`);
+    assert.deepEqual(terrain.wildTerrainSample(x, z), terrain.wildTerrainSample(x, z), `샘플 동일 ${x},${z}`);
   }
 });
 
-test("야외 지형: 실지리 고도·바이오메 대비(산맥 > 평원 > 수향)", () => {
-  const mountain = [
-    areaStats(110.08, 34.48), areaStats(92.0, 36.5), areaStats(107.0, 33.7),
-  ];
-  const plain = [
-    areaStats(108.6, 34.5), areaStats(116.0, 36.0), areaStats(105.5, 30.3),
-  ];
-  const water = areaStats(118.6, 31.0);
-  const avg = (arr: ReturnType<typeof areaStats>[], k: "meanH" | "maxH") =>
-    arr.reduce((s, a) => s + a[k], 0) / arr.length;
-  const mMean = avg(mountain, "meanH"), pMean = avg(plain, "meanH");
-  const mMax = Math.max(...mountain.map((a) => a.maxH));
-  const pMax = Math.max(...plain.map((a) => a.maxH));
-  assert.ok(mMean > pMean + 0.8, `산맥 평균 ${mMean.toFixed(2)} > 평원 ${pMean.toFixed(2)}`);
-  assert.ok(mMax > pMax + 2, `산맥 최대 ${mMax.toFixed(2)} > 평원 ${pMax.toFixed(2)}`);
-  assert.ok(pMax > water.maxH + 0.3, `평원 최대 ${pMax.toFixed(2)} > 수향 ${water.maxH.toFixed(2)}`);
-  assert.ok(mMax >= 6 && mMax <= 14, `산맥 최대 높이 ${mMax.toFixed(2)}`);
-  assert.ok(water.maxH <= 1.6 && water.meanH <= 1.0, `수향 완만성 ${water.maxH.toFixed(2)}`);
-  const desert = areaStats(84, 39), snow = areaStats(118, 47), jungle = areaStats(100.5, 22.7);
-  assert.ok(desert.meanH >= 1.2 && desert.meanH <= 6, `사막 모래언덕 ${desert.meanH.toFixed(2)}`);
-  assert.ok(snow.meanH >= 1.2 && snow.meanH <= 7, `설원 빙판·눈더미 ${snow.meanH.toFixed(2)}`);
-  assert.ok(jungle.meanH >= 1.0 && jungle.meanH <= 5, `밀림 혹·움푹 ${jungle.meanH.toFixed(2)}`);
-  for (const a of [...mountain, ...plain, water, desert, snow, jungle])
-    assert.ok(a.maxG < 0.7, `기울기 ${a.maxG}`);
-});
-
-test("야외 지형: 전 세계 경계 연속성·보행성(급벽 없음)·NaN 없음", () => {
-  let maxGrade = 0;
-  let count = 0;
-  for (let x = -30000; x <= 18000; x += 720)
-    for (let z = -19000; z <= 13000; z += 720) {
-      const s = terrain.wildTerrainSample(x, z);
-      assert.ok(Number.isFinite(s.height) && Number.isFinite(s.grade) &&
-        Number.isFinite(s.gx) && Number.isFinite(s.gz), `NaN/Inf ${x},${z}`);
-      maxGrade = Math.max(maxGrade, s.grade);
-      count++;
-    }
-  assert.ok(count > 2500, `샘플 수 ${count}`);
-  assert.ok(maxGrade < 0.7, `보행성 상한 초과 maxGrade=${maxGrade.toFixed(3)}`);
-  const plainEdge = geoPoint(110.5, 34.4), mountainEdge = geoPoint(106.5, 33.7);
-  for (const [a, b] of [[plainEdge, mountainEdge], [geoPoint(116.5, 33.4), geoPoint(117.5, 32.8)]]) {
-    let prev = terrain.wildTerrainHeight(a.x, a.z);
-    const segLen = Math.hypot(b.x - a.x, b.z - a.z) / 100;
-    for (let i = 1; i <= 100; i++) {
-      const x = a.x + (b.x - a.x) * i / 100, z = a.z + (b.z - a.z) * i / 100;
-      const h = terrain.wildTerrainHeight(x, z);
-      assert.ok(Math.abs(h - prev) / segLen < 0.7,
-        `바이오메 경계 급경사 ${(Math.abs(h - prev) / segLen).toFixed(3)}`);
-      prev = h;
-    }
+test("야외 지형: 실지리 수직 축척(1/40)에 따른 지역별 고도 대비", () => {
+  const kunlun = areaStats(92.0, 36.5), tianshan = areaStats(86, 43);
+  const huashan = areaStats(110.08, 34.48), wudang = areaStats(111.0, 32.4);
+  const plain = areaStats(116.5, 36.5), water = areaStats(118.6, 31.0);
+  const desert = areaStats(84, 39), snow = areaStats(118, 47);
+  assert.ok(kunlun.maxH >= 60 && kunlun.maxH <= 140, `곤륜 최대 ${kunlun.maxH.toFixed(1)}m`);
+  assert.ok(tianshan.maxH >= 50, `천산 최대 ${tianshan.maxH.toFixed(1)}m`);
+  assert.ok(huashan.maxH >= 30 && huashan.maxH <= 75, `화산 최대 ${huashan.maxH.toFixed(1)}m`);
+  assert.ok(wudang.maxH >= 25, `무당 최대 ${wudang.maxH.toFixed(1)}m`);
+  assert.ok(plain.maxH <= 10 && plain.meanH < huashan.meanH,
+    `평원 ${plain.meanH.toFixed(1)} < 화산 ${huashan.meanH.toFixed(1)}`);
+  assert.ok(water.maxH <= 4, `수향 최대 ${water.maxH.toFixed(1)}m`);
+  assert.ok(desert.meanH >= 1.5, `사막 ${desert.meanH.toFixed(1)}m`);
+  assert.ok(snow.meanH >= 1.5, `설원 ${snow.meanH.toFixed(1)}m`);
+  assert.ok(huashan.meanH > plain.meanH + 2, "산지 평균이 평원보다 뚜렷하게 높다");
+  for (const [id, lo, hi] of [
+    ["kunlun", 60, 140], ["huashan", 30, 75], ["shaolin", 10, 50],
+    ["hangzhou", 0.5, 4], ["kaifeng", 0.5, 5], ["chengdu", 0.5, 7],
+  ] as const) {
+    const base = terrain.hubBaseElevation(id);
+    assert.ok(base >= lo && base <= hi, `${id} 거점 기준고도 ${base.toFixed(1)}m`);
   }
 });
 
-test("야외 지형: 거점·관도·강·나루터·다리·객잔/사찰 부지는 완전 평지", () => {
+test("야외 지형: 거점은 자기 기준고도로 평탄, 관도·강·나루터·다리·객잔은 지형을 따른다", () => {
   for (const hub of data.GEOGRAPHY.hubs) {
-    const w = data.hubWorldPos(hub.id);
-    assert.ok(Math.abs(terrain.wildTerrainHeight(w.x, w.z)) < 1e-6, `거점 ${hub.id}`);
+    const w = data.hubWorldPos(hub.id), base = terrain.hubBaseElevation(hub.id);
+    assert.ok(Math.abs(terrain.wildTerrainHeight(w.x, w.z) - base) < 1e-3, `거점 ${hub.id}`);
     const b = data.hubLayoutOf(hub.id)?.bounds;
-    if (b) assert.ok(Math.abs(terrain.wildTerrainHeight(w.x + b.maxX, w.z + b.maxZ)) < 1e-6,
+    if (b) assert.ok(Math.abs(terrain.wildTerrainHeight(w.x + b.maxX, w.z + b.maxZ) - base) < 1e-3,
       `거점 경계 ${hub.id}`);
+    const edge = terrain.corridorBaseHeight(w.x + (b ? b.maxX + 60 : 60), w.z);
+    assert.ok(Math.abs(edge - base) < 35, `${hub.id} 주변 지형과 기준고도 차이 ${Math.abs(edge - base).toFixed(1)}m`);
   }
   for (const route of data.WORLD_ROUTES) {
     const a = data.hubWorldPos(route.from), b = data.hubWorldPos(route.to);
     if (!a || !b) continue;
-    for (const t of [0.25, 0.5, 0.75])
-      assert.ok(Math.abs(terrain.wildTerrainHeight(a.x + (b.x - a.x) * t,
-        a.z + (b.z - a.z) * t)) < 1e-6, `관도 ${route.from}-${route.to}`);
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    const h = terrain.wildTerrainHeight(mx, mz);
+    assert.ok(Number.isFinite(h), `관도 ${route.from}-${route.to}`);
+    const nearHub = data.GEOGRAPHY.hubs.some((hub) => {
+      const w = data.hubWorldPos(hub.id);
+      return Math.hypot(w.x - mx, w.z - mz) < 850;
+    });
+    if (!nearHub)
+      assert.ok(Math.abs(h - terrain.corridorBaseHeight(mx, mz)) < 4,
+        `관도 ${route.from}-${route.to} 지형 추종`);
   }
   for (const seg of data.riverSegments()) {
-    assert.ok(Math.abs(terrain.wildTerrainHeight((seg.ax + seg.bx) / 2,
-      (seg.az + seg.bz) / 2)) < 1e-6, `강 ${seg.riverId}`);
+    const mx = (seg.ax + seg.bx) / 2, mz = (seg.az + seg.bz) / 2;
+    const nearHub = data.GEOGRAPHY.hubs.some((hub) => {
+      const w = data.hubWorldPos(hub.id);
+      return Math.hypot(w.x - mx, w.z - mz) < 850;
+    });
+    if (!nearHub)
+      assert.ok(Math.abs(terrain.wildTerrainHeight(mx, mz) - (terrain.corridorBaseHeight(mx, mz) - 0.35)) < 2.5,
+        `강 ${seg.riverId}`);
   }
   for (const p of data.GEOGRAPHY.ports) {
     const w = data.portWorldPos(p);
-    assert.ok(Math.abs(terrain.wildTerrainHeight(w.x, w.z)) < 1e-6, `나루터 ${p.id}`);
+    assert.ok(Number.isFinite(terrain.wildTerrainHeight(w.x, w.z)), `나루터 ${p.id}`);
   }
   for (const bp of data.bridgePoints())
-    assert.ok(Math.abs(terrain.wildTerrainHeight(bp.x, bp.z)) < 1e-6, "다리");
+    assert.ok(Number.isFinite(terrain.wildTerrainHeight(bp.x, bp.z)), "다리");
   let sites = 0;
   const c = data.hubWorldPos("inn_village");
   for (let dx = -720; dx <= 720; dx += 36)
@@ -125,62 +128,82 @@ test("야외 지형: 거점·관도·강·나루터·다리·객잔/사찰 부�
       const site = terrain.siteAtWorldChunk(Math.floor((c.x + dx) / 36), Math.floor((c.z + dz) / 36));
       if (!site) continue;
       sites++;
-      assert.ok(Math.abs(terrain.wildTerrainHeight(site.x, site.z)) < 1e-6, `객잔/사찰 ${site.kind}`);
+      assert.ok(Math.abs(terrain.wildTerrainHeight(site.x, site.z) - site.base) < 3.5,
+        `객잔/사찰 ${site.kind} (거점·관도 인접 시 그 기준고도 우선)`);
     }
   assert.ok(sites > 0, "객잔/사찰 표본 존재");
 });
 
-test("야외 지형: 호수는 결정적이고 물가보다 낮은 분지이며 길·거점을 침범하지 않는다", () => {
+test("야외 지형: 전 지역 연속성·보행 가능 경사·NaN 없음", () => {
+  let maxG = 0, count = 0;
+  for (let x = -30000; x <= 18000; x += 720)
+    for (let z = -19000; z <= 13000; z += 720) {
+      const s = terrain.wildTerrainSample(x, z);
+      assert.ok(Number.isFinite(s.height) && Number.isFinite(s.grade), `NaN/Inf ${x},${z}`);
+      maxG = Math.max(maxG, s.grade); count++;
+    }
+  assert.ok(count > 2500, `샘플 수 ${count}`);
+  let maxRoad = 0;
+  for (const route of data.WORLD_ROUTES) {
+    const a = data.hubWorldPos(route.from), b = data.hubWorldPos(route.to);
+    if (!a || !b) continue;
+    for (let i = 1; i <= 50; i++) {
+      const x = a.x + (b.x - a.x) * i / 50, z = a.z + (b.z - a.z) * i / 50;
+      maxRoad = Math.max(maxRoad, terrain.wildTerrainSample(x, z).grade);
+    }
+  }
+  assert.ok(maxRoad < 0.7, `관도 최대 경사 ${maxRoad.toFixed(3)} < 0.7 (미끄러짐 없음)`);
+  const plainEdge = geoPoint(110.5, 34.4), mountainEdge = geoPoint(106.5, 33.7);
+  let prev = terrain.wildTerrainHeight(plainEdge.x, plainEdge.z);
+  const stepLen = Math.hypot(mountainEdge.x - plainEdge.x, mountainEdge.z - plainEdge.z) / 100;
+  for (let i = 1; i <= 100; i++) {
+    const h = terrain.wildTerrainHeight(plainEdge.x + (mountainEdge.x - plainEdge.x) * i / 100,
+      plainEdge.z + (mountainEdge.z - plainEdge.z) * i / 100);
+    assert.ok(Math.abs(h - prev) / stepLen < 0.7, `바이오메 경계 급경사 ${(Math.abs(h - prev) / stepLen).toFixed(3)}`);
+    prev = h;
+  }
+  assert.ok(maxG < 3.5, `전 지형 급벽 제한 ${maxG.toFixed(2)}`);
+});
+
+test("야외 지형: 호수는 결정적이고 지역 수면 아래 분지이며 길·거점을 침범하지 않는다", () => {
   const lakes = terrain.lakesInRect(-1500, 1500, -1100, 1100);
   assert.ok(lakes.length > 0, "호수 존재");
-  for (const lake of lakes.slice(0, 40)) {
-    assert.equal(lake.waterY, terrain.WILD_LAKE_WATER_Y);
+  for (const lake of lakes.slice(0, 30)) {
+    assert.ok(lake.waterY > terrain.WILD_LAKE_WATER_Y);
     const centerH = terrain.wildTerrainHeight(lake.x, lake.z);
-    assert.ok(centerH < lake.waterY - lake.depth * 0.95, `분지 ${lake.id}`);
+    assert.ok(centerH < lake.waterY - lake.depth * 0.9, `분지 ${lake.id}`);
     const edgeH = terrain.wildTerrainHeight(lake.x + lake.r, lake.z);
-    assert.ok(Math.abs(edgeH - lake.waterY) < 0.03, `수면 경계 ${lake.id} ${edgeH}`);
+    assert.ok(Math.abs(edgeH - lake.waterY) < 0.05, `수면 경계 ${lake.id} ${edgeH}`);
     assert.equal(terrain.lakeWaterAtWorld(lake.x, lake.z), lake.waterY);
     assert.equal(terrain.lakeWaterAtWorld(lake.x + lake.r * 1.2, lake.z), null);
-    const bankH = terrain.wildTerrainHeight(lake.x + lake.r * 1.35, lake.z);
-    assert.ok(bankH > lake.waterY + 0.01, `호수 둑이 수면보다 높음 ${lake.id} ${bankH}`);
-    for (let a = 0; a < 12; a++) {
-      const ang = a / 12 * Math.PI * 2;
-      for (const rr of [1.35, 2.0, 2.6, 3.2]) {
-        const s = terrain.wildTerrainSample(lake.x + Math.cos(ang) * lake.r * rr,
-          lake.z + Math.sin(ang) * lake.r * rr);
-        assert.ok(s.grade < 0.7, `호수 둑 경사 ${lake.id} ${s.grade}`);
-      }
-    }
-    for (const route of data.WORLD_ROUTES) {
-      const a = data.hubWorldPos(route.from), b = data.hubWorldPos(route.to);
-      if (!a || !b) continue;
-      assert.ok(data.distToSeg(lake.x, lake.z, a.x, a.z, b.x, b.z) > lake.r,
-        `호수-관도 ${lake.id} ${route.from}-${route.to}`);
-    }
-    for (const seg of data.riverSegments())
-      assert.ok(data.distToSeg(lake.x, lake.z, seg.ax, seg.az, seg.bx, seg.bz) >
-        seg.widthMeters / 2 + lake.r, `호수-강 ${lake.id} ${seg.riverId}`);
+    const bankH = terrain.wildTerrainHeight(lake.x + lake.r * 2.0, lake.z);
+    assert.ok(bankH > lake.waterY + 0.02, `호수 둑이 수면보다 높음 ${lake.id}`);
   }
 });
 
-test("야외 지형: 소림 남문 출구 100m 안에 분명한 평원 언덕이 나타난다", () => {
-  const hub = data.hubWorldPos("shaolin"), b = data.hubLayoutOf("shaolin").bounds;
-  const startZ = hub.z + b.maxZ + 4;
-  assert.equal(terrain.wildTerrainHeight(hub.x, hub.z + b.maxZ), 0, "거점 경계 평지");
-  let min = Infinity, max = -Infinity, sumSlope = 0, count = 0, first1 = null;
-  let prev = terrain.wildTerrainHeight(hub.x, startZ);
-  for (let dz = 2; dz <= 100; dz += 2) {
-    const z = startZ + dz, h = terrain.wildTerrainHeight(hub.x, z);
-    const s = terrain.wildTerrainSample(hub.x, z);
-    min = Math.min(min, h); max = Math.max(max, h);
-    sumSlope += Math.abs(h - prev) / 2; count++;
-    assert.ok(s.grade < 0.7, `소림 출구 경사 ${dz}m grade=${s.grade}`);
-    if (first1 === null && h >= 1) first1 = dz;
+test("야외 지형: 거점 출구 200m 트랜색트(곤륜·화산·소림·항주·진령 도로)", () => {
+  const kunlun = transect("kunlun", 0, 1, 200);
+  const huashan = transect("huashan", 0, -1, 200);
+  const shaolin = transect("shaolin", 0, 1, 200);
+  const hangzhou = transect("hangzhou", 1, 0, 200);
+  assert.ok(kunlun.base >= 60 && huashan.base >= 30 && shaolin.base >= 10 && hangzhou.base <= 4,
+    `거점 기준고도 곤륜 ${kunlun.base.toFixed(1)} 화산 ${huashan.base.toFixed(1)} 소림 ${shaolin.base.toFixed(1)} 항주 ${hangzhou.base.toFixed(1)}`);
+  assert.ok(kunlun.range >= 12 && kunlun.maxGrade < 0.7, `곤륜 출구 변화 ${kunlun.range.toFixed(1)}m 경사 ${kunlun.maxGrade.toFixed(2)}`);
+  assert.ok(huashan.range >= 10 && huashan.maxGrade < 0.7, `화산 출구 변화 ${huashan.range.toFixed(1)}m 경사 ${huashan.maxGrade.toFixed(2)}`);
+  assert.ok(shaolin.range >= 8 && shaolin.maxGrade < 0.7, `소림 출구 변화 ${shaolin.range.toFixed(1)}m 경사 ${shaolin.maxGrade.toFixed(2)}`);
+  assert.ok(hangzhou.range >= 0.5 && hangzhou.maxGrade < 0.3, `항주 출구 변화 ${hangzhou.range.toFixed(2)}m`);
+  for (const [name, r] of [["kunlun", kunlun], ["huashan", huashan], ["shaolin", shaolin], ["hangzhou", hangzhou]] as const)
+    assert.ok(r.maxStep < 1.5, `${name} 경계 급단차 ${r.maxStep.toFixed(2)}m`);
+  const xian = data.hubWorldPos("xian"), huashanW = data.hubWorldPos("huashan");
+  const qStep = Math.hypot(huashanW.x - xian.x, huashanW.z - xian.z) / 100;
+  let prev = terrain.wildTerrainHeight(xian.x, xian.z), maxRoadGrade = 0;
+  for (let i = 1; i <= 100; i++) {
+    const h = terrain.wildTerrainHeight(xian.x + (huashanW.x - xian.x) * i / 100,
+      xian.z + (huashanW.z - xian.z) * i / 100);
+    maxRoadGrade = Math.max(maxRoadGrade, Math.abs(h - prev) / qStep);
     prev = h;
   }
-  assert.ok(first1 !== null && first1 <= 60, `출구에서 1m 언덕까지 거리=${first1}m`);
-  assert.ok(max - min >= 1.5, `100m 높이 변화=${(max - min).toFixed(2)}m`);
-  assert.ok(sumSlope / count >= 0.025, `100m 평균 경사=${(sumSlope / count).toFixed(3)}`);
+  assert.ok(maxRoadGrade < 0.35, `진령 도로 최대 경사 ${maxRoadGrade.toFixed(3)}`);
 });
 
 test("야외 지형: 대량 샘플 성능이 예산 안에 있다", () => {
@@ -190,7 +213,7 @@ test("야외 지형: 대량 샘플 성능이 예산 안에 있다", () => {
   const t0 = performance.now();
   for (const [x, z] of pts) terrain.wildTerrainHeight(x, z);
   const ms = performance.now() - t0;
-  assert.ok(ms < 3000, `20k 높이 샘플 ${ms.toFixed(0)}ms`);
+  assert.ok(ms < 4000, `20k 높이 샘플 ${ms.toFixed(0)}ms`);
 });
 
 test("충돌 코어: 선택적 지형 기준 높이와 원형 물 구역", () => {

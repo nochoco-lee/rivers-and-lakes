@@ -5,7 +5,7 @@ import { M, S } from "./state.js";
 import { hubLayoutOf } from "./data.js";
 import { makeNpc } from "./characters.js";
 import { moveNpcToward } from "./pathfinding.js";
-import { groundHeight } from "./physics.js";
+import { groundHeight, spawnSurfaceHeight } from "./physics.js";
 import { box, cyl, label } from "./scene.js";
 import { clampStanding } from "./rules.js";
 import { addLedger } from "./systems.js";
@@ -331,7 +331,7 @@ function spawnLevyScene(def, plan, collector) {
     const x = spawn.x + md.off[0], z = spawn.z + md.off[1];
     const npc = makeNpc(id, md.name, x, z, md.color,
       `${def.name} 관문을 지나 장사를 하러 왔소.`, md.role,
-      groundHeight(x, z, 99) > 20 ? 0 : groundHeight(x, z, 99));
+      spawnSurfaceHeight(x, z));
     npc.job = md.job; npc.wanderRadius = 0; npc.schedule = null;
     npc.speed = visitor.kind === "caravan" ? 1.55 : 1.8;
     npc.hp = npc.maxHp; npc.dead = false; npc.downed = false; npc.active = true;

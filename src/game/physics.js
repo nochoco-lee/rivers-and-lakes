@@ -142,9 +142,21 @@ export function addCircleWaterZone(cx, cz, r, surfaceY = 0.05, opts = {}) {
     circle: { cx, cz, r } });
   bumpTerrain();
 }
+export function shiftElevation(dy) {
+  if (!dy) return;
+  for (const c of colliders) c.top += dy;
+  for (const p of platforms) {
+    p.top += dy;
+    if (p.roofRect) p.roofRect.wallTopY += dy;
+  }
+  for (const r of ramps) { r.h0 += dy; r.h1 += dy; }
+  for (const w of waterZones) w.surfaceY += dy;
+  bumpTerrain(); invalidateTerrainIndex();
+}
 function wildBaseAt(x, z) {
   const w = S.wilderness;
-  if (!w || !Number.isFinite(w.worldX0) || !Number.isFinite(w.worldZ0)) return null;
+  if (!w || !Number.isFinite(w.worldX0) || !Number.isFinite(w.worldZ0))
+    return { height: S.hubBaseY || 0, gx: 0, gz: 0, grade: 0 };
   return wildTerrainSample(x + w.worldX0, z + w.worldZ0);
 }
 export function waterAt(x, z) { return waterAtFrom(waterZones, x, z); }

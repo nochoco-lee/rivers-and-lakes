@@ -505,6 +505,10 @@ export function frame(now) {
       // 저장한 자리 그대로 선다 (역참으로 순간이동하지 않는다)
       S.player.pos.set(at.playerPos.x, at.playerPos.y, at.playerPos.z);
     }
+    if (!S.boatVoyage) {
+      S.player.pos.y = groundHeight(S.player.pos.x, S.player.pos.z, S.player.pos.y + 0.6);
+      S.player.vy = 0; S.player.airPeakY = null;
+    }
     S.started = true;
     $("startOverlay").style.display = "none";
     toast(`📜 ${sum.day}일차, 강호로 돌아왔다. 세계는 너를 기억하고 있다`, 4200);

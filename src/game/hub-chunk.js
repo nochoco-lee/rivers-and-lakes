@@ -3,11 +3,12 @@
 import { hubLayoutOf } from "./data.js";
 import { M, S } from "./state.js";
 import { alleyLight, camera, lanternLight, pruneLanterns, scene } from "./scene.js";
-import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain } from "./physics.js";
+import { colliders, groundHeight, platforms, ramps, safeSpawnNear, clearTerrain, shiftElevation, spawnSurfaceHeight } from "./physics.js";
 import { makeNpc } from "./characters.js";
 import { buildLocationScene } from "./hub-layout.js";
 import { locationById } from "./map.js";
 import { buildHubSurroundings, disposeSurroundings, hubPreviews } from "./wilderness.js";
+import { hubBaseElevation } from "./wild-terrain.js";
 import { updateHud } from "./ui.js";
 import { makeTraceMarker } from "./systems.js";
 import { spawnQuestEntities } from "./quests.js";
@@ -264,6 +265,10 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   if (!S.visited.includes(id)) S.visited.push(id);
   buildLocationScene(loc);
   buildFishingScene(id); // 항주 파일럿: 운하 서쪽 어부 나루터 잔교·금빛 영물 소용돌이 (다른 거점은 no-op, fishing.js)
+  const baseY = hubBaseElevation(id);
+  S.hubBaseY = baseY;
+  shiftElevation(baseY);
+  for (const child of M.chunkGroup.children) child.position.y += baseY;
   spawnMagyoNpcs(); // 천마신교 본산이면 서열 사다리 NPC를 세운다 (magyo.js)
   spawnDesignatedTeacherNpcs(); // 사파 고수 문하 스승 본인을 세운다 (martial.js)
   spawnFrontPatrols(id); // 접경 거점이면 전선 장악·긴장대로 순찰을 세운다 (frontline.js)
@@ -298,7 +303,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
       : (layout && layout.travelPoint) ? layout.travelPoint : loc.travelPoint;
     p.pos.set(spawn.x, 0, spawn.z);
     p.pos.y = groundHeight(spawn.x, spawn.z, 99);
-    if (p.pos.y > 20) p.pos.y = 0; // 지붕 플랫폼 오인 방지 (스폰 지점은 지면/테라스)
+    if (p.pos.y > baseY + 20) p.pos.y = baseY; // 지붕 플랫폼 오인 방지 (스폰 지점은 지면/테라스)
   }
   hubPreviews.clear(); // 프리뷰는 야외 청크와 함께 dispose됐다
   p.vy = 0; p.airPeakY = null; p.meditating = false;
@@ -321,10 +326,10 @@ export function spawnBrother() { // 복수자는 현재 거점(여정 중이면 
     : loc ? loc.travelPoint : { x: 0, z: 22 };
   if (!M.brother || !S.npcs.includes(M.brother)) {
     M.brother = makeNpc("brother", "복수자", tp.x, tp.z, 0x6a2a2a,
-      "내 형제의 원한을 갚겠다!", "revenge", groundHeight(tp.x, tp.z, 99) > 20 ? 0 : groundHeight(tp.x, tp.z, 99));
+      "내 형제의 원한을 갚겠다!", "revenge", spawnSurfaceHeight(tp.x, tp.z));
     M.brother.maxHp = 80; if (!S.npcPersist.brother) M.brother.hp = 80;
   } else {
-    M.brother.pos.set(tp.x, groundHeight(tp.x, tp.z, 99) > 20 ? 0 : groundHeight(tp.x, tp.z, 99), tp.z);
+    M.brother.pos.set(tp.x, spawnSurfaceHeight(tp.x, tp.z), tp.z);
   }
   M.brother.active = true; M.brother.downed = false;
   M.brother.mesh.group.visible = true;
