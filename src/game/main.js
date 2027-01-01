@@ -45,6 +45,7 @@ import { NPC_LOD_SPHERE_RADIUS, NPC_LOD_SPHERE_Y, advanceNpcLodAnim, createNpcLo
 import { preloadNpcProfiles } from "./npc-profiles.js";
 import { updateJumpChargeFx } from "./charge-fx.js";
 import { jumpChargeProgress } from "./movement.js";
+import { updateVista, vistaCameraScale } from "./vista-scene.js";
 
 // ---------- 낮밤 조명 ----------
 // 시간대 키: [시각, 하늘 위, 지평선, 안개, 태양 강도, 태양색, 노출, 밤 정도]
@@ -197,6 +198,7 @@ export function syncMeshes(dt = 1 / 60) {
   // 주무기 2슬롯 자동 발도·납도 전환: 매 프레임 경과·swapAt 스왑·완료 시 초식 실행 (weapon-slots.js)
   stepWeaponTransition(dt);
   updateSky();
+  updateVista(dt); // 절경 조망: 안개 분리·운해·감상 (vista-scene.js)
   // 배가 실어 나른 만큼의 로컬 이동량. 갑판 위 사람의 걷기 애니메이션
   // 속도에서 빼야 서 있는 선원·승객이 제자리에서 뛰지 않는다.
   let carrierDx = 0, carrierDz = 0;
@@ -340,7 +342,7 @@ export function syncMeshes(dt = 1 / 60) {
   updateJumpChargeHud(p.leapCharging ? chargeK : -1);  // 도약 버튼 원형 테두리 게이지
   if (!playerMesh.playerHero) playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
   // 3인칭 카메라 궤도 (camPitch<0 = 하늘 올려다보기: 카메라는 지면 위 0.72m 이상, 시선은 위로 — camera-orbit.js)
-  const dist = S.testCamDist || 9.5, target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
+  const dist = (S.testCamDist || 9.5) * vistaCameraScale(), target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
   const orbit = computeOrbitCamera({
     x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: camYaw, pitch: camPitch, dist,
     groundAt: (cx, cz) => Math.max(p.pos.y, groundHeight(cx, cz, p.pos.y + 2)),
