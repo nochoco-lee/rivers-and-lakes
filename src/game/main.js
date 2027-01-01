@@ -9,10 +9,17 @@ import { loadLocation, restoreOccluders, updateHubLod, updateOccluders } from ".
 import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap, selectMapNodeAt } from "./map.js";
 import { $ } from "./dom.js";
 import { currentRealmSummary, toast, updateHud, updateJumpChargeHud } from "./ui.js";
-import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js";
+import { camPitch, camYaw, joy, keys, setCamPitch, setCamYaw } from "./input.js";
 import { computeOrbitCamera } from "./camera-orbit.js";
 import { computeFirstPersonCamera } from "./first-person-core.js";
 import { isFirstPerson, updateFirstPersonAutoExit } from "./first-person.js";
+import {
+  createVistaState, matchVistaPoint, stepVistaState, computeVistaRecovery,
+  recordVistaDiscovery, serializeVistaBook, computeVistaFogFactor, vistaPointById,
+} from "./vista-core.js";
+import {
+  updateVistaVisuals, applyVistaCamera, vistaSceneDebug, isVistaPhotoMode, clearVistaPhotoMode,
+} from "./vista-scene.js";
 import { step } from "./sim.js";
 import { getActiveHitSequence, getActiveWeaponTransition, stepHitDispatch, stepWeaponTransition } from "./actions.js";
 import { ensureTransitionPack } from "./martial-anim.js";
@@ -185,6 +192,67 @@ function guideWindDir(pp) {
   return { x: dx / d, z: dz / d };
 }
 
+// ---------- 16절 천하 주유 · 절경 조망 런타임 (vista-core · vista-scene) ----------
+// 순수 판정·상태 전이는 vista-core, 안개·운해·FOV·배너·스크린샷 모드는 vista-scene.
+// 다른 거점·야외에서는 매 프레임 blend=0으로 원복한다(날씨 안개 100% 복원).
+const vistaState = createVistaState();
+let vistaPoint = null;
+let vistaTestDisabled = false; // ?test=1&vista=0 검수용 A/B: 조망 연출 끔
+let vistaLastX = null, vistaLastZ = null;
+function vistaHostileNear(p) {
+  for (const n of S.npcs) {
+    if (!n || !n.active || n.dead || (n.hostileT || 0) <= 0) continue;
+    const dx = n.pos.x - p.pos.x, dz = n.pos.z - p.pos.z;
+    if (dx * dx + dz * dz < 26 * 26) return true;
+  }
+  return false;
+}
+export function stepVistaFrame(dt) {
+  const p = S.player;
+  const wx = currentWeather();
+  if (!p || !S.started || vistaTestDisabled || S.wilderness || S.locationId !== "wuhan") {
+    vistaPoint = null;
+    vistaState.id = null; vistaState.dwell = 0; vistaState.active = false;
+    vistaState.blend = 0; vistaState.justActivated = false; vistaState.justDeactivated = false;
+    updateVistaVisuals(dt, { blend: 0, active: false, point: null, gameMin: S.gameMin, weatherKind: wx.kind });
+    vistaLastX = p ? p.pos.x : null; vistaLastZ = p ? p.pos.z : null;
+    return vistaState;
+  }
+  // 절경 좌표의 y는 거점 로컬 고도다(실지리 축척의 절대 고도 S.player.pos.y에서
+  // 거점 기준고도 S.hubBaseY를 뺀다 — 무한은 +1.3m).
+  const match = matchVistaPoint({ hubId: S.locationId, x: p.pos.x, y: p.pos.y - (S.hubBaseY || 0), z: p.pos.z, yaw: camYaw });
+  const dx = vistaLastX === null ? 0 : p.pos.x - vistaLastX;
+  const dz = vistaLastZ === null ? 0 : p.pos.z - vistaLastZ;
+  vistaLastX = p.pos.x; vistaLastZ = p.pos.z;
+  const intendMove = !!(keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD ||
+    Math.hypot(joy.x || 0, joy.y || 0) > 0.12 || p.dashT > 0 || p.leapCharging || (p.vy || 0) > 0.4);
+  const moving = intendMove || Math.hypot(dx, dz) > 0.02 || !!S.horse.mounted;
+  const wantThreat = !!match || vistaState.active || vistaState.blend > 0.01;
+  const hostile = wantThreat && vistaHostileNear(p);
+  const combat = p.swingT > 0 || p.hurtT > 0 || !!S.duel || hostile;
+  const downed = !!p.downed;
+  const blocked = !!(S.menuOpen || S.mapOpen);
+  const next = stepVistaState(vistaState, { point: match, moving, combat, downed, blocked }, dt);
+  Object.assign(vistaState, next);
+  vistaPoint = next.id ? vistaPointById(next.id) : null;
+  if (next.justActivated && vistaPoint) {
+    const rec = recordVistaDiscovery(S, vistaPoint.id, S.gameMin);
+    S.vistaBook = rec.vistaBook;
+    if (rec.added) toast(`명승 기록 — ${vistaPoint.name}`, 3600);
+  }
+  // 조용히 감상 중 소량 기력 회복(상한·속도 제한은 computeVistaRecovery)
+  if (next.active && next.blend > 0.5 && !combat && !moving && !downed) {
+    const rec = computeVistaRecovery(dt, p.energy, p.maxEnergy || 100);
+    p.energy = rec.qi;
+  }
+  updateVistaVisuals(dt, {
+    blend: next.blend, active: next.active, point: vistaPoint, gameMin: S.gameMin,
+    weatherKind: wx.kind, night: nightFactor, dawnDusk: dawnDuskFactor,
+    combat, downed, moving,
+  });
+  return next;
+}
+
 // ---------- 렌더 동기화 ----------
 let _boatLocalPrev = null;
 // NPC v2 LOD(거리·안개·프러스텀·애니메이션 주기) 판정용 부품 — 매 프레임 재사용
@@ -199,6 +267,7 @@ export function syncMeshes(dt = 1 / 60) {
   // 주무기 2슬롯 자동 발도·납도 전환: 매 프레임 경과·swapAt 스왑·완료 시 초식 실행 (weapon-slots.js)
   stepWeaponTransition(dt);
   updateSky();
+  stepVistaFrame(dt); // 절경 조망: 정지 감상 판정 + 안개·운해·배너·스크린샷 모드
   // 배가 실어 나른 만큼의 로컬 이동량. 갑판 위 사람의 걷기 애니메이션
   // 속도에서 빼야 서 있는 선원·승객이 제자리에서 뛰지 않는다.
   let carrierDx = 0, carrierDz = 0;
@@ -367,6 +436,8 @@ export function syncMeshes(dt = 1 / 60) {
     // 건물 안/뒤에서도 보이게: 지붕·앞벽 등 가리는 메시를 숨긴다
     updateOccluders(target);
   }
+  // 절경 조망: 정지 감상 중 완만한 줌아웃(FOV) — 사용자 시점 드래그가 들어오면 즉시 양보
+  applyVistaCamera(dt, camera, { camYaw, camPitch, blend: vistaState.blend });
   updateHubLod();
   updateHud();
   updatePlumClimbVisuals(dt, performance.now()); // 소림 매화장: 다음 기둥 하이라이트·승종·깃발 살랑임
@@ -658,6 +729,9 @@ export function startNewGame(originId) {
   S.weaponSlots = { hip: "sword", back: null }; // 주무기 2슬롯 기본값 (허리 검)
   S.hunting = null; // 사냥 기록도 빈 상태부터 (wildlife.js 기본값)
   S.infoNetwork = null; // 개방 정보망 쿨다운도 빈 상태부터 (info-network.js)
+  S.vistaBook = {}; // 강호 명승 화첩도 새 강호와 함께 비운다 (vista-core.js)
+  vistaState.id = null; vistaState.dwell = 0; vistaState.active = false; vistaState.blend = 0;
+  vistaPoint = null; vistaLastX = null; vistaLastZ = null; clearVistaPhotoMode();
   const origin = applyOrigin(originId);
   if (!origin) return false;
   refreshMartialStats(); // 시작 무공 영구 수치 반영
@@ -863,6 +937,8 @@ export function parseTestParams(search) {
   if (q.get("fishWaterWalk") === "1") out.fishWaterWalk = true;
   const fishDemo = q.get("fishDemo"); if (fishDemo) out.fishDemo = fishDemo;
   const fishSpecies = q.get("fishSpecies"); if (fishSpecies) out.fishSpecies = fishSpecies;
+  // 절경 조망 A/B 검수 보조: vista=0이면 조망 연출을 끄고 일반 시야를 찍는다
+  if (q.get("vista") === "0") out.vistaOff = true;
   return out;
 }
 export function startTestEntry(params) {
@@ -894,6 +970,7 @@ export function startTestEntry(params) {
   if (params.gameMin !== null) S.gameMin = params.gameMin;
   if (params.weather) forceWeather(params.weather, 0.85, 100000);
   if (params.freeze) S.timeScale = 0;
+  vistaTestDisabled = params.vistaOff === true;
   // 항주 낚시 검수 스폰: 답수무흔 기본 경지(절정 후기 = 72)는 다른 경지 파라미터가 없을 때만
   if (params.fishWaterWalk && params.testLightness == null && params.realmScore == null) params.testLightness = 72;
   if (params.realmScore != null || params.testLightness != null) {
@@ -1045,6 +1122,39 @@ export function startTestEntry(params) {
       energy: S.player.energy, techniqueCd: S.player.techniqueCd,
     });
     window.__testPlayerStrikeDummy = (dummyIdx) => debugPlayerTapDummy(dummyIdx);
+    // 절경 조망 A/B 검수용: 조망 연출을 잠시 끄거나 켠다(같은 화면·같은 시각 비교)
+    window.__testVistaDisable = (on) => { vistaTestDisabled = !!on; return vistaTestDisabled; };
+    // 절경 조망 검수 훅 (?test=1 전용): 상태·안개·운해·FOV·배너·화첩 스냅숏
+    window.__testVistaState = () => {
+      const sd = vistaSceneDebug();
+      const p = S.player;
+      const match = (!S.wilderness && p)
+        ? matchVistaPoint({ hubId: S.locationId, x: p.pos.x, y: p.pos.y - (S.hubBaseY || 0), z: p.pos.z, yaw: camYaw })
+        : null;
+      const el = (id) => document.getElementById(id);
+      return {
+        disabled: vistaTestDisabled,
+        active: vistaState.active,
+        blend: Math.round(vistaState.blend * 1000) / 1000,
+        dwell: Math.round(vistaState.dwell * 100) / 100,
+        pointId: vistaState.id, pointName: vistaPoint ? vistaPoint.name : null,
+        matchId: match ? match.id : null,
+        bannerOn: !!(el("vistaBanner") && el("vistaBanner").classList.contains("on")),
+        bannerName: el("vistaBannerName") ? el("vistaBannerName").textContent : null,
+        bannerPhase: el("vistaBannerPhase") ? el("vistaBannerPhase").textContent : null,
+        bannerPoem: el("vistaBannerPoem") ? el("vistaBannerPoem").textContent : null,
+        photoBtnOn: !!(el("vistaPhotoBtn") && el("vistaPhotoBtn").classList.contains("on")),
+        photoMode: isVistaPhotoMode(),
+        bodyClass: document.body.classList.contains("vista-photo"),
+        weather: currentWeather().kind,
+        fogFactor: Math.round(computeVistaFogFactor(vistaTestDisabled ? 0 : vistaState.blend, currentWeather().kind) * 1000) / 1000,
+        energy: Math.round(p.energy * 100) / 100, maxEnergy: p.maxEnergy || 100,
+        pos: [Math.round(p.pos.x * 100) / 100, Math.round(p.pos.y * 100) / 100, Math.round(p.pos.z * 100) / 100],
+        camYaw: Math.round(camYaw * 1000) / 1000,
+        vistaBook: serializeVistaBook(S.vistaBook),
+        ...sd,
+      };
+    };
     window.__testMasteryState = () => ({
       hub: S.locationId,
       dummies: (M.dummies || []).map((d, i) => ({

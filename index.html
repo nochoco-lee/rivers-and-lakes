@@ -564,6 +564,64 @@
   body.first-person .tbtn { display:none !important; }
   body.first-person #joyBase { opacity:.45; }
   body.first-person #btnView { opacity:.6; }
+
+  /* =====================================================================
+     16절 천하 주유 · 절경 조망 (vista-core / vista-scene)
+     · #vistaBanner: 조망 활성 시 하단 중앙의 한지·금테 시구 배너(1회 부드럽게)
+       — 390×844에서 조이스틱·버튼·나침반·퀘스트와 겹침 0 자리(하단 버튼 클러스터 위).
+     · #vistaPhotoBtn: 조망 중에만 보이는 구석 카메라 토글 → HUD 숨김 스크린샷 모드.
+     · body.vista-photo: HUD 전부 숨김 + #vistaPhotoCatcher(전체 화면) 탭으로 즉시 복귀.
+     ===================================================================== */
+  #vistaBanner { position:fixed; left:50%; bottom:calc(356px + env(safe-area-inset-bottom));
+    transform:translateX(-50%) translateY(8px); z-index:19; pointer-events:none;
+    display:flex; flex-direction:column; align-items:center; gap:1px;
+    width:max-content; max-width:calc(100vw - 24px); padding:6px 16px 7px; text-align:center;
+    background:linear-gradient(180deg, rgba(246,237,214,.95) 0%, rgba(228,210,168,.93) 62%, rgba(206,182,131,.93) 100%);
+    border-top:2px solid #b58c42; border-bottom:2px solid #8a6a33;
+    border-radius:3px; color:#2b2012;
+    box-shadow:0 5px 16px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.72), inset 0 -1px 0 rgba(122,92,40,.35);
+    opacity:0; visibility:hidden; transition:opacity .55s ease, transform .55s ease;
+    font-family:var(--font-serif); }
+  #vistaBanner::before, #vistaBanner::after { content:""; position:absolute; top:-2px; bottom:-2px; width:4px;
+    background:linear-gradient(180deg, #d9b56a, #8a6a33); box-shadow:0 0 4px rgba(0,0,0,.25); }
+  #vistaBanner::before { left:-1px; }
+  #vistaBanner::after { right:-1px; }
+  #vistaBanner.on { opacity:1; visibility:visible; transform:translateX(-50%) translateY(0); }
+  #vistaBannerHead { display:flex; align-items:baseline; justify-content:center; gap:8px; max-width:100%;
+    font-size:10.5px; font-weight:800; letter-spacing:1px; color:#6b4a18; white-space:nowrap; }
+  #vistaBannerPhase { color:#9a3a24; letter-spacing:.5px; }
+  #vistaBannerPoem { font-size:12.5px; font-weight:700; line-height:1.4; color:#2a2012;
+    letter-spacing:.2px; white-space:normal; word-break:keep-all; text-wrap:balance; }
+  #vistaPhotoBtn { position:fixed; right:8px; top:calc(146px + env(safe-area-inset-top)); z-index:21;
+    display:none; align-items:center; justify-content:center; width:40px; height:40px; padding:0;
+    border-radius:50%; border:1.5px solid var(--gold-mid); color:var(--gold-hi);
+    background:radial-gradient(circle at 35% 30%, #4d402d, #261f16);
+    box-shadow:0 3px 8px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,235,190,.25); cursor:pointer; touch-action:manipulation; }
+  #vistaPhotoBtn.on { display:flex; }
+  #vistaPhotoBtn:active { background:radial-gradient(circle at 35% 30%, #6a5638, #352a1b); }
+  #vistaPhotoBtn svg { width:19px; height:19px; display:block; pointer-events:none; }
+  #vistaPhotoCatcher { display:none; position:fixed; inset:0; z-index:70; touch-action:none; cursor:pointer; }
+  body.vista-photo #vistaPhotoCatcher { display:block; }
+  #vistaPhotoHint { position:absolute; left:50%; bottom:calc(28px + env(safe-area-inset-bottom));
+    transform:translateX(-50%); padding:4px 12px; border-radius:999px;
+    background:rgba(18,14,9,.55); color:#f4e8cc; font-size:11.5px; font-weight:700; letter-spacing:.3px;
+    white-space:nowrap; pointer-events:none; opacity:0; animation:vistaHintFade 3.1s ease forwards; }
+  @keyframes vistaHintFade { 0% { opacity:0; } 12% { opacity:.9; } 68% { opacity:.9; } 100% { opacity:0; } }
+  /* 절경 스크린샷 모드: HUD·버튼·배너 전부 숨김 (탭 캐처만 남는다) */
+  body.vista-photo #hud, body.vista-photo #chips, body.vista-photo #questTracker,
+  body.vista-photo #compass, body.vista-photo #edgeMarkers, body.vista-photo #toast,
+  body.vista-photo #climbPill, body.vista-photo #herbPill, body.vista-photo #fishPill,
+  body.vista-photo #detailPanel, body.vista-photo #locOverlay, body.vista-photo #touch,
+  body.vista-photo #btnView, body.vista-photo #vistaBanner, body.vista-photo #vistaPhotoBtn {
+    display:none !important; }
+  @media (max-width:480px) {
+    #vistaBanner { padding:5px 12px 6px; }
+    #vistaBannerPoem { font-size:12px; }
+  }
+  /* 가로 화면(높이 짧음): 하단 버튼 클러스터 위로 올린다 */
+  @media (max-height:560px) {
+    #vistaBanner { bottom:calc(86px + env(safe-area-inset-bottom)); }
+  }
   #fishPill { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:50%;
     transform:translateX(-50%); z-index:23; display:none; align-items:center; gap:8px;
     background:rgba(10,22,30,.82); color:#e8f3ff; border:1.5px solid rgba(255,215,94,.8);
@@ -995,6 +1053,16 @@
   <div id="factionBtns" style="display:flex;flex-direction:column;gap:10px;align-items:center"></div>
   <div id="originBtns" style="display:none;flex-direction:column;gap:8px;align-items:center;padding:2px"></div>
 </div>
+
+<!-- 16절 천하 주유 · 절경 조망: 시구/지명 배너 + HUD 숨김 절경 스크린샷 모드 -->
+<div id="vistaBanner" aria-live="polite" aria-hidden="true">
+  <div id="vistaBannerHead"><span id="vistaBannerName">황학루 · 장강 조망</span><span id="vistaBannerPhase">노을 적강</span></div>
+  <div id="vistaBannerPoem">황학이 한 번 떠난 뒤 돌아오지 않으니, 천 년 흰 구름만 유유히 흐르네.</div>
+</div>
+<button type="button" id="vistaPhotoBtn" aria-pressed="false" title="HUD 숨김 절경 스크린샷 모드" aria-label="HUD 숨김 절경 스크린샷 모드">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg>
+</button>
+<div id="vistaPhotoCatcher" aria-hidden="true"><span id="vistaPhotoHint">화면을 탭하면 돌아간다</span></div>
 
 <div id="touch">
   <div id="joyBase" aria-label="이동 조이스틱">
