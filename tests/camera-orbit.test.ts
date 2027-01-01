@@ -184,7 +184,9 @@ test("배선 계약: input.js 가 clampCamPitch 로 양쪽 진입을 막고 드�
   assert.ok(!/Math\.max\(0\.05/.test(input), "옛 하한 0.05 클램프가 남아 있으면 안 된다");
   assert.match(input, /export function setCamPitch\(v\) \{ camPitch = clampCamPitch\(v\); \}/);
   // 포인터 드래그: 위로 끌면(dy<0) pitch 가 음수로 → 하늘 올려다보기 · 극성 유지 (camPitch + dy * 0.004)
-  assert.match(input, /camPitch = clampCamPitch\(camPitch \+ dy \* 0\.004\);/);
+  // 1인칭에서는 클램프만 clampFirstPersonPitch로 바뀐다 (드래그 감각 동일)
+  assert.match(input, /camPitch = clampPitch\(camPitch \+ dy \* 0\.004\);/);
+  assert.match(input, /clampFirstPersonPitch : clampCamPitch/);
   // main.js: 헬퍼로 카메라 배치 · 지면 높이 조회 groundHeight(cx, cz, p.pos.y + 2) · 옛 인라인 공식 제거
   assert.match(main, /import \{[^}]*\bcomputeOrbitCamera\b[^}]*\} from "\.\/camera-orbit\.js"/);
   assert.match(main, /const orbit = computeOrbitCamera\(\{/);

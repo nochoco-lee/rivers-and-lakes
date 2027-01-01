@@ -11,6 +11,8 @@ import { $ } from "./dom.js";
 import { currentRealmSummary, toast, updateHud, updateJumpChargeHud } from "./ui.js";
 import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js";
 import { computeOrbitCamera } from "./camera-orbit.js";
+import { computeFirstPersonCamera } from "./first-person-core.js";
+import { isFirstPerson, updateFirstPersonAutoExit } from "./first-person.js";
 import { step } from "./sim.js";
 import { getActiveHitSequence, getActiveWeaponTransition, stepHitDispatch, stepWeaponTransition } from "./actions.js";
 import { ensureTransitionPack } from "./martial-anim.js";
@@ -339,16 +341,30 @@ export function syncMeshes(dt = 1 / 60) {
   updateJumpChargeFx(dt, p, chargeK, !!p.leapCharging); // 발밑 기운 링 + 만충 금빛 반짝임 (#5068)
   updateJumpChargeHud(p.leapCharging ? chargeK : -1);  // 도약 버튼 원형 테두리 게이지
   if (!playerMesh.playerHero) playerMesh.body.material.color.setHex(p.hurtT > 0 ? 0xd94f3d : 0x2e5f8a);
-  // 3인칭 카메라 궤도 (camPitch<0 = 하늘 올려다보기: 카메라는 지면 위 0.72m 이상, 시선은 위로 — camera-orbit.js)
-  const dist = S.testCamDist || 9.5, target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
-  const orbit = computeOrbitCamera({
-    x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: camYaw, pitch: camPitch, dist,
-    groundAt: (cx, cz) => Math.max(p.pos.y, groundHeight(cx, cz, p.pos.y + 2)),
-  });
-  camera.position.set(orbit.camX, orbit.camY, orbit.camZ);
-  camera.lookAt(orbit.lookX, orbit.lookY, orbit.lookZ);
-  // 건물 안/뒤에서도 보이게: 지붕·앞벽 등 가리는 메시를 숨긴다
-  updateOccluders(target);
+  // 1인칭: 피격·메뉴 등 액션 상황이면 3인칭 자동 복귀. 주인공 모델은 숨기고 눈높이 카메라.
+  updateFirstPersonAutoExit();
+  const firstPerson = isFirstPerson();
+  playerMesh.group.visible = !firstPerson;
+  const target = p.pos.clone().add(new THREE.Vector3(0, 1.7, 0));
+  if (firstPerson) {
+    // 눈은 플레이어 위치 그대로 — 벽·처마에 카메라가 박히지 않고, 반투명 외피도 필요 없다.
+    const eye = computeFirstPersonCamera({
+      x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: camYaw, pitch: camPitch, mounted,
+    });
+    camera.position.set(eye.camX, eye.camY, eye.camZ);
+    camera.lookAt(eye.lookX, eye.lookY, eye.lookZ);
+  } else {
+    // 3인칭 카메라 궤도 (camPitch<0 = 하늘 올려다보기: 카메라는 지면 위 0.72m 이상, 시선은 위로 — camera-orbit.js)
+    const dist = S.testCamDist || 9.5;
+    const orbit = computeOrbitCamera({
+      x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: camYaw, pitch: camPitch, dist,
+      groundAt: (cx, cz) => Math.max(p.pos.y, groundHeight(cx, cz, p.pos.y + 2)),
+    });
+    camera.position.set(orbit.camX, orbit.camY, orbit.camZ);
+    camera.lookAt(orbit.lookX, orbit.lookY, orbit.lookZ);
+    // 건물 안/뒤에서도 보이게: 지붕·앞벽 등 가리는 메시를 숨긴다
+    updateOccluders(target);
+  }
   updateHubLod();
   updateHud();
   updatePlumClimbVisuals(dt, performance.now()); // 소림 매화장: 다음 기둥 하이라이트·승종·깃발 살랑임
