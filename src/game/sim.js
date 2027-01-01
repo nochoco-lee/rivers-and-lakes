@@ -15,7 +15,7 @@ import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wal
 import { updateQuestReach } from "./quests.js";
 import { updateSectAlert } from "./hostility.js";
 import { alightRide, updateRoadEvents } from "./road-events.js";
-import { clampPlayerToDeck, keepNpcOnDeck, updateBoatVoyage } from "./river.js";
+import { clampPlayerToDeck, keepNpcOnDeck, resolveBoatHullCollisions, updateBoatVoyage } from "./river.js";
 import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js";
 import { saveGame } from "./save.js";
 import { heightText } from "./distance.js";
@@ -328,6 +328,7 @@ export function step(dt) {
     if (S.waterWalk) S.waterWalk.on = false;
     p.sinkT = 0;
   }
+  resolveBoatHullCollisions(); // 정박 객선·수적 배 선체는 수영 중에도 고체다 (river.js)
   clampPlayerToDeck(); // 승선 중에는 갑판 난간 밖으로 나가지 않는다 (river.js)
   updatePlumClimb(dt); // 소림 매화장 실제 경공 등반 코스: 착지 판정·타이머·낙하 초기화·승종 완주
   updateHerbGame(dt); // 소림 약초밭 솟음·채집 미니게임: 약초 성장·라운드 타이머·종료

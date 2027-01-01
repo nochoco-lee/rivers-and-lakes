@@ -732,6 +732,7 @@ export function buildCity(loc) {
     addWaterZone(17.5, 24.5, -30, 30, 0.06, { depth: 1.4 });
     tagOccluderMesh(box(7, 0.3, 2.4, 0xb8a888, 21, 0.55, -2), "never");
     addPlatform(21, -2, 7, 2.4, 0.7);
+    addCollider(21, -2, 7, 2.4, 0.7, { step: true }); // 수영 중 낮은 상판 관통 방지
     // 다리 양끝 경사로 — 없으면 상판 0.7m 턱에 걸려 점프해야 했다 (2026-12-31 제보)
     for (const sx of [-1, 1]) {
       const inner = 21 + sx * 3.5, outer = 21 + sx * 5.3;
@@ -743,6 +744,8 @@ export function buildCity(loc) {
     }
     tagOccluderMesh(box(3.2, 0.7, 1.4, 0x7a5230, 21, 0.35, 8), "never"); // 배
     tagOccluderMesh(cyl(0.06, 0.06, 3.2, 0x5f4630, 21, 2.0, 8), "never");
+    addCollider(21, 8, 3.2, 1.4, 0.7, { step: true }); // 선체는 고체(수영 관통 방지)
+    addPlatform(21, 8, 3.2, 1.4, 0.7);
   }
   tree(-18, 14); tree(18, -16); tree(-18, -16);
   lanternAt(-4.5, 16); lanternAt(4.5, 16); lanternAt(-4.5, -4); lanternAt(4.5, -4);
@@ -774,8 +777,10 @@ export function buildDock(loc) { // 수로채 나루터
   addWaterZone(2, 46, -40, 40, 0.05, { depth: 1.4 });
   tagOccluderMesh(box(18, 0.35, 4.5, 0x9a7a52, 6, 0.35, 0), "never");
   addPlatform(6, 0, 18, 4.5, 0.53); // 부두
+  addCollider(6, 0, 18, 4.5, 0.53, { step: true }); // 수영 중 부두 상판 관통 방지
   tagOccluderMesh(box(14, 0.35, 3.5, 0x9a7a52, 4, 0.35, 10), "never");
   addPlatform(4, 10, 14, 3.5, 0.53);
+  addCollider(4, 10, 14, 3.5, 0.53, { step: true });
   // 부두 육지쪽 끝 경사로 — 상판 0.53m 턱 없이 걸어 오른다
   for (const [x0, z, d] of [[-3, 0, 4.5], [-3, 10, 3.5]]) {
     const ramp = box(1.7, 0.2, d, 0xb08a5e, x0 - 0.8, 0.24, z);
@@ -789,7 +794,10 @@ export function buildDock(loc) { // 수로채 나루터
     tagOccluderMesh(cyl(0.07, 0.07, 4.2, 0x5f4630, x, 2.6, z), "never");
     const sail = box(0.08, 2.6, 2.2, 0xe8dcc0, x, 2.9, z);
     tagOccluderMesh(sail, "never"); sail.rotation.y = ry;
-    addPlatform(x, z, 5.5, 2.0, 0.95);
+    const bc = Math.abs(Math.cos(ry)), bs = Math.abs(Math.sin(ry));
+    const boatCw = 5.5 * bc + 2.0 * bs, boatCd = 5.5 * bs + 2.0 * bc;
+    addCollider(x, z, boatCw, boatCd, 0.95, { step: true }); // 선체는 고체(수영 관통 방지)
+    addPlatform(x, z, boatCw, boatCd, 0.95);
   }
   building(-14, -8, 8.5, 6, 3.5, 0, 0x8a7358, 0x5a4632, "수로채");
   building(-15, 4, 7.5, 6, 3.3, 0, 0x9a8266, 0x5a4632, "창고");

@@ -28,6 +28,7 @@ import { allBridgePoints, riverElevationAt } from "./wild-terrain.js";
 import { recoverGraceActive } from "./down-recovery.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
 import { formatGameMeters, gameMetersToLi, travelTimePhrase } from "./distance.js";
+import { resolveRotatedBoxCollider } from "./collision-core.js";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 // 노선 그래프(subPolyline·routeEdges·edgePath)는 river-routes.js 로 분리했다 —
@@ -586,6 +587,36 @@ export function clampPlayerToDeck() {
   const deckY = currentDeckY();
   if (p.vy <= 0 && p.pos.y < deckY) {
     p.pos.y = deckY; p.vy = 0; p.airPeakY = null;
+  }
+}
+
+/**
+ * 배 선체 충돌 (sim에서 호출). 항해 중 승선자는 갑판 클램프가 담당하므로
+ * 객선은 정박 중에만 막는다(물가에서 헤엄쳐 선체를 뚫지 못하게). 수적 배는
+ * 옆에 붙어 있을 때도 고체다. 승선 자체는 뱃사공 메뉴 이동이라 막히지 않는다.
+ */
+export function resolveBoatHullCollisions() {
+  const v = S.boatVoyage, p = S.player;
+  if (!v || !S.wilderness) return;
+  if (v.state === "anchored" && boatGroup) {
+    const at = localOfWorld(v.worldX, v.worldZ);
+    const surfaceY = boatSurfaceY(v.worldX, v.worldZ);
+    const sin = Math.sin(v.heading), cos = Math.cos(v.heading);
+    resolveRotatedBoxCollider(p.pos, 0.42, p.pos.y, {
+      cx: at.x + sin * 0.8, cz: at.z + cos * 0.8,
+      halfW: (BOAT_DECK.width + 0.9) / 2, halfL: 16.5,
+      heading: v.heading, top: surfaceY + 1.47, bottom: surfaceY - 0.03,
+    });
+  }
+  if (pirateBoatGroup && pirateBoatGroup.visible && pirateBoatGroup.parent) {
+    const sin = Math.sin(v.heading), cos = Math.cos(v.heading);
+    resolveRotatedBoxCollider(p.pos, 0.42, p.pos.y, {
+      cx: pirateBoatGroup.position.x + sin * 0.75,
+      cz: pirateBoatGroup.position.z + cos * 0.75,
+      halfW: 2.9, halfL: 10.6,
+      heading: v.heading, top: pirateBoatGroup.position.y + 1.47,
+      bottom: pirateBoatGroup.position.y - 0.03,
+    });
   }
 }
 

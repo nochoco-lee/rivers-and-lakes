@@ -641,6 +641,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
         const pier = box(3.6, ph, 1.1, 0x8a7a66, px, foot + ph / 2, pz, group, "stone");
         tagOccluderMesh(pier, "never");
         pier.rotation.y = pr.heading;
+        if (!(ctx && ctx.visualOnly)) {
+          const pc = Math.abs(Math.cos(pr.heading)), ps = Math.abs(Math.sin(pr.heading));
+          addCollider(px, pz, 3.6 * pc + 1.1 * ps, 3.6 * ps + 1.1 * pc, top);
+        }
       }
       if (bp.x >= chunkRect.minX && bp.x <= chunkRect.maxX &&
           bp.z >= chunkRect.minZ && bp.z <= chunkRect.maxZ) {
@@ -663,8 +667,17 @@ export function buildWildChunk(cx, cz, ctx = null) {
       const pier = box(3.4, 0.35, 15, 0x9a7a52, px, baseY + 0.55, pz, group, "wood");
       tagOccluderMesh(pier, "never");
       pier.rotation.y = heading; pier.userData.portDock = port.id;
-      if (!(ctx && ctx.visualOnly))
+      if (!(ctx && ctx.visualOnly)) {
         addRotatedPlatform(px, pz, 1.7, 7.5, heading, dockTop);
+        // 부두 상판 측면도 고체다. step이라 양끝 경사로로 걸어 오르는 동선은
+        // 막지 않지만, 수영 중 상판을 뚫고 지나가지는 못한다.
+        const dc = Math.abs(Math.cos(heading)), ds = Math.abs(Math.sin(heading));
+        // 긴 상판을 한 AABB로 막으면 대각 방향에서 모서리에 보이지 않는 벽이
+        // 생기므로 길이 방향 3m 조각으로 나눠 실제 상판에 가깝게 막는다.
+        for (let off = -6; off <= 6; off += 3)
+          addCollider(px + sinH * off, pz + cosH * off,
+            3.4 * dc + 3 * ds, 3.4 * ds + 3 * dc, dockTop, { step: true });
+      }
       // 부두 양끝 경사로 — 상판 0.73m 턱 없이 걸어 오르내린다. 바닥이 수면보다 낮으면 수면 위까지만.
       for (const r of P.ramps) {
         const ex = r.cx - originX, ez = r.cz - originZ;
@@ -684,6 +697,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
         const ph = Math.max(0.8, top - bottom);
         tagOccluderMesh(cyl(0.14, 0.16, ph, 0x6a4f30, pil.x - originX, bottom + ph / 2,
           pil.z - originZ, group, 7, "wood"), "never");
+        if (!(ctx && ctx.visualOnly))
+          addCircleCollider(pil.x - originX, pil.z - originZ, 0.16, top);
       }
       const lb = label(port.name, "#ffe9b8");
       lb.position.set(px, baseY + 3.6, pz); lb.scale.set(3.6, 0.9, 1);
