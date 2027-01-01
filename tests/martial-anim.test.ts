@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ANIM_PACK_FILES, FALLBACK_ART_CLIP, resolveArtAnim, animPackUrl } from "../src/game/martial-anim.js";
+import { normalizeClipTiming } from "../src/game/hit-dispatch.js";
 
 const readJson = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
 
@@ -228,4 +229,115 @@ test("7팩 · 41클립 전 팩 합계 = shared_anims 13 + transition 4 + palm 6 
   });
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   assert.equal(total, 41, "총 41클립");
+});
+
+// ── 전용 절기 8종(+ 공유 1종) dedicated: true 활성화 검증 ─────────────────────
+// [artId, pack, 기대 dedicated 클립, 기대 연타 수]
+const DEDICATED_ACTIVE_EXPECTED: Array<[string, string, string, number]> = [
+  ["dangga_rain", "anims_hidden", "dangga_rain", 8],
+  ["emei_golden_sword", "anims_sword", "emei_golden_sword", 6],
+  ["gaebang_dog_staff", "anims_staff", "gaebang_dog_staff", 7],
+  ["gaebang_dragon_palm", "anims_palm", "gaebang_dragon_palm", 7],
+  ["huashan_plum_bloom", "anims_sword", "huashan_plum_bloom", 8],
+  ["cheonma_qigong", "anims_qigong", "cheonma_qigong", 7],
+  ["shaolin_vajra_palm", "anims_palm", "shaolin_vajra_palm", 6],
+  ["wudang_taiji_sword", "anims_sword", "wudang_taiji_sword", 7],
+  // 공유 1종: 전용 클립 미보유 — dedicated: true + shareDedicatedFrom: dangga_rain
+  ["dart_master_rain", "anims_hidden", "dangga_rain", 8],
+];
+// P2 미제작 6종 — dedicated: false 유지, family 클립으로 동작
+const DEDICATED_PENDING_P2_EXPECTED: Array<[string, string]> = [
+  ["diancang_flying_sword", "sword_quick"],
+  ["kunlun_dragon_sword", "sword_spin"],
+  ["nokrim_mountain_blade", "dao_cleave"],
+  ["qingcheng_net_sword", "sword_spin"],
+  ["bukhae_ice_palm", "palm_strike"],
+  ["nanman_mango_art", "demon_burst"],
+];
+
+/** 실제 gltf 팩에 로드된 클립 이름 전체(공용 shared_anims 포함) — 팩 로드 상태의 hasClip 대역. */
+function loadedClipSet(): Set<string> {
+  const names = new Set<string>();
+  for (const f of ["shared_anims.gltf", ...Object.values(ANIM_PACK_FILES)]) {
+    for (const a of readJson(`../assets/models/${f}`).animations) names.add(a.name);
+  }
+  return names;
+}
+
+test("data/martial-arts.json: 전용 8종 + 공유 1종 = dedicated: true 9종 · P2 6종은 false 유지", () => {
+  const data = readJson("../data/martial-arts.json");
+  const byId = new Map<string, any>(data.arts.map((a: any) => [a.id, a]));
+  for (const [id, pack] of DEDICATED_ACTIVE_EXPECTED) {
+    const art = byId.get(id);
+    assert.ok(art, `${id} 존재`);
+    assert.equal(art.anim.pack, pack, `${id}.anim.pack`);
+    assert.equal(art.anim.dedicated, true, `${id}.anim.dedicated === true`);
+  }
+  // 공유 1종은 dangga_rain 전용 클립을 가리킨다
+  assert.equal(byId.get("dart_master_rain").anim.shareDedicatedFrom, "dangga_rain");
+  for (const [id, family] of DEDICATED_PENDING_P2_EXPECTED) {
+    const art = byId.get(id);
+    assert.ok(art, `${id} 존재`);
+    assert.equal(art.anim.dedicated, false, `${id}.anim.dedicated === false (P2 미제작)`);
+    assert.equal(art.anim.family, family, `${id}.anim.family`);
+  }
+  // dedicated: true 는 정확히 9종뿐
+  const dedicatedIds = data.arts.filter((a: any) => a.anim.dedicated === true).map((a: any) => a.id).sort();
+  assert.deepEqual(dedicatedIds, DEDICATED_ACTIVE_EXPECTED.map(([id]) => id).sort());
+});
+
+test("resolveArtAnim: 팩 로드 상태에서 전용 8종 + 공유 dart_master_rain → source 'dedicated' · 정확한 클립명", () => {
+  const data = readJson("../data/martial-arts.json");
+  const byId = new Map<string, any>(data.arts.map((a: any) => [a.id, a]));
+  const clips = loadedClipSet();
+  const hasClip = (n: string) => clips.has(n);
+  for (const [id, pack, clipName] of DEDICATED_ACTIVE_EXPECTED) {
+    const art = byId.get(id);
+    const r = resolveArtAnim(art, { hasClip });
+    assert.equal(r.source, "dedicated", `${id}: source`);
+    assert.equal(r.clip, clipName, `${id}: clip`);
+    assert.equal(r.pack, pack, `${id}: pack`);
+    assert.equal(r.timeScale, art.anim.timeScale, `${id}: timeScale 유지`);
+  }
+  // 공유 1종: 자신의 id 가 아니라 dangga_rain 클립을 쓴다
+  const shared = resolveArtAnim(byId.get("dart_master_rain"), { hasClip });
+  assert.equal(shared.source, "dedicated");
+  assert.equal(shared.clip, "dangga_rain");
+  // 전용 클립이 아직 로드되지 않으면 family 로 안전하게 내려간다
+  const noDedicated = resolveArtAnim(byId.get("dart_master_rain"), { hasClip: (n: string) => n === "hidden_fan" });
+  assert.equal(noDedicated.source, "family");
+  assert.equal(noDedicated.clip, "hidden_fan");
+});
+
+test("resolveArtAnim: P2 미제작 6종은 팩 로드 상태에서도 source 'family' 유지", () => {
+  const data = readJson("../data/martial-arts.json");
+  const byId = new Map<string, any>(data.arts.map((a: any) => [a.id, a]));
+  const hasClip = (n: string) => loadedClipSet().has(n);
+  for (const [id, family] of DEDICATED_PENDING_P2_EXPECTED) {
+    const art = byId.get(id);
+    const r = resolveArtAnim(art, { hasClip });
+    assert.equal(r.source, "family", `${id}: source`);
+    assert.equal(r.clip, family, `${id}: family clip`);
+    // 자신의 id 와 같은 이름의 전용 클립은 팩에 없다
+    assert.equal(r.clip === id, false, `${id}: 전용 클립 없음`);
+  }
+});
+
+test("전용 9종 클립 메타: normalizeClipTiming hits 6~9연타 · dmgRatio 합 1.0 · dedicated 기간 2.8~4.5s", () => {
+  const data = readJson("../data/martial-arts.json");
+  const byId = new Map<string, any>(data.arts.map((a: any) => [a.id, a]));
+  for (const [id, pack, clipName, hitCount] of DEDICATED_ACTIVE_EXPECTED) {
+    const g = readJson(`../assets/models/${ANIM_PACK_FILES[pack as keyof typeof ANIM_PACK_FILES]}`);
+    const meta = g.extras?.clipDefs?.[clipName];
+    assert.ok(meta, `${clipName}.extras.clipDefs`);
+    const timing = normalizeClipTiming(meta);
+    assert.ok(timing, `${clipName}: normalizeClipTiming non-null`);
+    assert.equal(timing!.hits.length, hitCount, `${clipName}: hits 수`);
+    assert.ok(timing!.hits.length >= 6 && timing!.hits.length <= 9, `${clipName}: 6~9연타`);
+    const sum = timing!.hits.reduce((s: number, h: any) => s + h.dmgRatio, 0);
+    assert.ok(Math.abs(sum - 1.0) < 1e-6, `${clipName}: dmgRatio 합 ${sum}`);
+    assert.ok(meta.duration >= 2.8 && meta.duration <= 4.5, `${clipName}: duration ${meta.duration}`);
+    // data 의 timeScale 은 그대로 유지된다(활성화로 배속이 바뀌지 않음)
+    assert.ok(Number.isFinite(byId.get(id).anim.timeScale) && byId.get(id).anim.timeScale > 0);
+  }
 });

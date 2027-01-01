@@ -844,7 +844,7 @@
     "pack": "anims_hidden",
     "family": "hidden_fan",
     "timeScale": 1.1,
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P1"
    }
   },
@@ -1020,7 +1020,7 @@
     "family": "sword_heavy",
     "timeScale": 1.05,
     "weapon": "sword",
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P2"
    }
   },
@@ -1126,7 +1126,7 @@
     "family": "staff_thrust",
     "timeScale": 1.2,
     "weapon": "staff",
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P1"
    }
   },
@@ -1162,7 +1162,7 @@
     "pack": "anims_palm",
     "family": "palm_twin",
     "timeScale": 0.95,
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P1"
    }
   },
@@ -1373,7 +1373,7 @@
     "family": "sword_spin",
     "timeScale": 1.15,
     "weapon": "sword",
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P1"
    }
   },
@@ -1693,7 +1693,7 @@
     "pack": "anims_qigong",
     "family": "demon_burst",
     "timeScale": 0.85,
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P1"
    }
   },
@@ -2120,7 +2120,7 @@
     "pack": "anims_palm",
     "family": "palm_twin",
     "timeScale": 0.9,
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P1"
    }
   },
@@ -2299,7 +2299,7 @@
     "family": "sword_spin",
     "timeScale": 0.95,
     "weapon": "sword",
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P1"
    }
   },
@@ -2544,6 +2544,7 @@
     "pack": "anims_hidden",
     "family": "hidden_fan",
     "timeScale": 1.1,
+    "dedicated": true,
     "shareDedicatedFrom": "dangga_rain"
    }
   },
