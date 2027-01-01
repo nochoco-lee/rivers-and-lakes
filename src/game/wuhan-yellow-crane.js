@@ -369,31 +369,31 @@ function buildFloorInterior(f) {
     }
   }
   if (flights.length) { // 중간참 상판 + 구멍 가장자리 난간
-    p.box(5, 0.24, 3.2, WOOD, 10.7, y + 2.2 - 0.12, -1.6);
-    p.box(0.13, 0.12, 3.2, VERMILION_DARK, 8.2, y + 3.22, -1.6);
-    p.box(5, 0.12, 0.13, VERMILION_DARK, 10.7, y + 3.22, -0.02);
-    p.box(0.13, 0.12, 3.2, VERMILION_DARK, 13.2, y + 3.22, -1.6);
-    for (let z = -3.05; z <= -0.15; z += 0.72) {
-      p.cyl(0.04, 0.055, 0.95, VERMILION, 8.2, y + 2.68, z, 6);
-      p.cyl(0.04, 0.055, 0.95, VERMILION, 13.2, y + 2.68, z, 6);
+    p.box(6.6, 0.24, 4.4, WOOD, 10.7, y + 2.2 - 0.12, -1.0);
+    p.box(0.13, 0.12, 4.4, VERMILION_DARK, 7.4, y + 3.22, -1.0);
+    p.box(6.6, 0.12, 0.13, VERMILION_DARK, 10.7, y + 3.22, 1.18);
+    p.box(0.13, 0.12, 4.4, VERMILION_DARK, 14.0, y + 3.22, -1.0);
+    for (let z = -3.05; z <= 1.05; z += 0.72) {
+      p.cyl(0.04, 0.055, 0.95, VERMILION, 7.4, y + 2.68, z, 6);
+      p.cyl(0.04, 0.055, 0.95, VERMILION, 14.0, y + 2.68, z, 6);
     }
   }
   if (f.floor > 1) { // 계단 구멍 가장자리 난간(충돌체와 같은 자리, 도착참 출구는 비움)
     // 서쪽 난간은 앞마당 북쪽 끝(z=-6.8)까지 이어 옆 추락 틈을 없앤다.
-    p.box(0.13, 0.12, 6.8, VERMILION_DARK, 8, y + 1.02, -3.4);
-    p.box(0.1, 0.09, 6.8, WOOD_DARK, 8, y + 0.18, -3.4);
-    for (let z = -6.55; z <= -0.15; z += 0.8)
-      p.cyl(0.04, 0.055, 0.95, VERMILION, 8, y + 0.5, z, 6);
-    p.box(5.4, 0.12, 0.13, VERMILION_DARK, 10.7, y + 1.02, 0);
-    p.box(5.4, 0.09, 0.1, WOOD_DARK, 10.7, y + 0.18, 0);
-    for (let x = 8.35; x <= 13.25; x += 0.82)
-      p.cyl(0.04, 0.055, 0.95, VERMILION, x, y + 0.5, 0, 6);
+    p.box(0.13, 0.12, 8, VERMILION_DARK, 7.2, y + 1.02, -2.8);
+    p.box(0.1, 0.09, 8, WOOD_DARK, 7.2, y + 0.18, -2.8);
+    for (let z = -6.55; z <= 1.0; z += 0.8)
+      p.cyl(0.04, 0.055, 0.95, VERMILION, 7.2, y + 0.5, z, 6);
+    p.box(7, 0.12, 0.13, VERMILION_DARK, 10.7, y + 1.02, 1.2);
+    p.box(7, 0.09, 0.1, WOOD_DARK, 10.7, y + 0.18, 1.2);
+    for (let x = 7.55; x <= 14.0; x += 0.82)
+      p.cyl(0.04, 0.055, 0.95, VERMILION, x, y + 0.5, 1.2, 6);
     // 5층 앞마당 북쪽 가장자리 난간(이어지는 계단이 없어 구멍으로 떨어진다).
     // 2~4층 앞마당 북쪽은 다음 층 계단 입구라 비운다.
     if (f.floor === 5) {
-      p.box(2.6, 0.12, 0.13, VERMILION_DARK, 9.3, y + 1.02, -6.8);
-      p.box(2.6, 0.09, 0.1, WOOD_DARK, 9.3, y + 0.18, -6.8);
-      for (let x = 8.25; x <= 10.45; x += 0.73)
+      p.box(3.4, 0.12, 0.13, VERMILION_DARK, 8.9, y + 1.02, -6.8);
+      p.box(3.4, 0.09, 0.1, WOOD_DARK, 8.9, y + 0.18, -6.8);
+      for (let x = 7.45; x <= 10.45; x += 0.73)
         p.cyl(0.04, 0.055, 0.95, VERMILION, x, y + 0.5, -6.8, 6);
     }
   }
@@ -440,10 +440,10 @@ function buildFloorInterior(f) {
   }
   // 계단실 서쪽 칸막이(중간참 아래): 난간 충돌체가 보이지 않는 벽이 되지 않게 한다.
   if (flights.length) {
-    p.box(0.12, 2.2, 3.2, PAPER, 8.15, y + 1.1, -1.6);
-    p.box(0.16, 0.16, 3.2, WOOD_DARK, 8.15, y + 2.24, -1.6);
-    p.box(0.16, 2.2, 0.16, WOOD_DARK, 8.15, y + 1.1, -3.15);
-    p.box(0.16, 2.2, 0.16, WOOD_DARK, 8.15, y + 1.1, -0.05);
+    p.box(0.12, 2.2, 4.4, PAPER, 7.35, y + 1.1, -1.0);
+    p.box(0.16, 0.16, 4.4, WOOD_DARK, 7.35, y + 2.24, -1.0);
+    p.box(0.16, 2.2, 0.16, WOOD_DARK, 7.35, y + 1.1, -3.15);
+    p.box(0.16, 2.2, 0.16, WOOD_DARK, 7.35, y + 1.1, 1.15);
   }
 
   const group = new THREE.Group();
