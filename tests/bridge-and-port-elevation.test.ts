@@ -40,116 +40,161 @@ function inHubArea(wx: number, wz: number): boolean {
   });
 }
 
-// wilderness.js 다리 블록과 같은 물리 (상판 경사로·양끝 경사로·난간 콜라이더)
+// wilderness.js 다리 블록과 같은 물리 — 곡선 상판 2~4m 구간마다 회전 경사로 + 양끝 경사로 + 난간 콜라이더
 function physicsOf(P: any) {
-  const { bp, len, sinH, cosH } = P;
-  const ramps: any[] = [{ // 상판: 양끝 (수면+0.9m)을 잇는 완만한 경사로
-    minX: bp.x - len, maxX: bp.x + len, minZ: bp.z - len, maxZ: bp.z + len,
-    h0: P.deckNeg, h1: P.deckPos, kind: "path",
-    rot: { cx: bp.x, cz: bp.z, halfW: 2.3, halfL: len / 2, sin: sinH, cos: cosH } }];
+  const ramps: any[] = [];
+  const S = P.samples;
+  for (let i = 0; i < S.length - 1; i++) {
+    const a = S[i], b = S[i + 1];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const heading = Math.atan2(dx, dz);
+    ramps.push({ minX: Math.min(a.x, b.x) - 5, maxX: Math.max(a.x, b.x) + 5,
+      minZ: Math.min(a.z, b.z) - 5, maxZ: Math.max(a.z, b.z) + 5,
+      h0: a.top, h1: b.top, kind: "path",
+      rot: { cx: (a.x + b.x) / 2, cz: (a.z + b.z) / 2, halfW: 2.3,
+        halfL: Math.hypot(dx, dz) / 2, sin: Math.sin(heading), cos: Math.cos(heading) } });
+  }
   for (const r of P.ramps) {
     const rad = Math.hypot(2.3, r.L / 2);
     ramps.push({ minX: r.cx - rad, maxX: r.cx + rad, minZ: r.cz - rad, maxZ: r.cz + rad,
-      h0: r.end > 0 ? r.deckY : r.groundY, h1: r.end > 0 ? r.groundY : r.deckY, kind: "path",
-      rot: { cx: r.cx, cz: r.cz, halfW: 2.3, halfL: r.L / 2, sin: sinH, cos: cosH } });
+      h0: r.deckY, h1: r.groundY, kind: "path",
+      rot: { cx: r.cx, cz: r.cz, halfW: 2.3, halfL: r.L / 2,
+        sin: Math.sin(r.heading), cos: Math.cos(r.heading) } });
   }
   const colliders: any[] = [];
-  for (const side of [-1, 1]) {
-    const rx = bp.x + cosH * side * 2.15, rz = bp.z - sinH * side * 2.15;
-    for (let d = -len / 2 + 3; d < len / 2 - 2; d += 4)
-      colliders.push({ minX: rx + sinH * d - 0.275, maxX: rx + sinH * d + 0.275,
-        minZ: rz + cosH * d - 0.275, maxZ: rz + cosH * d + 0.275, top: P.deckAt(d) + 0.6 });
+  for (let i = 0; i < S.length; i += 2) {
+    const sm = S[i], px = sm.tz, pz = -sm.tx;
+    for (const side of [-1, 1]) {
+      const ox = side * (2.3 - 0.15);
+      const rx = sm.x + px * ox, rz = sm.z + pz * ox;
+      colliders.push({ minX: rx - 0.275, maxX: rx + 0.275,
+        minZ: rz - 0.275, maxZ: rz + 0.275, top: sm.top + 0.6 });
+    }
   }
   return { platforms: [], ramps, colliders };
 }
 
-// 양방향 보행: 한쪽 진입부에서 상판·경사로를 따라 반대편 진입부까지 점프 없이 건넌다.
-function walkAcross(P: any, dir: number) {
+// 곡선 상판·양끝 경사로를 따라 시작 지면에서 끝 지면까지 실제 걸음(1.6m/s, 30틱/초)으로 건넌다.
+function walkAcross(P: any) {
   const { platforms, ramps, colliders } = physicsOf(P);
-  const { bp, sinH, cosH, len } = P;
   const baseAt = (x: number, z: number) => terrain.wildTerrainSample(x, z);
   const surf = (x: number, z: number) => surfaceHeightAtFrom(platforms, colliders, ramps, x, z, baseAt(x, z).height);
   const terr = (x: number, z: number, feetY: number) =>
     terrainAtFrom(platforms, colliders, ramps, [], x, z, feetY, baseAt(x, z));
-  const startS = dir * -(len / 2 + 12);
-  const sx = bp.x + sinH * startS, sz = bp.z + cosH * startS;
-  const pos = { x: sx, y: terrain.wildTerrainHeight(sx, sz), z: sz };
+  // 경로: 시작 경사로 바닥 → 상판 표본 → 끝 경사로 바닥
+  const r0 = P.ramps[0], r1 = P.ramps[1];
+  const path: any[] = [{ x: r0.groundX, z: r0.groundZ, deck: false, water: null }];
+  for (const sm of P.samples) path.push({ x: sm.x, z: sm.z, deck: true, water: sm.w });
+  path.push({ x: r1.groundX, z: r1.groundZ, deck: false, water: null });
+  const start = path[0];
+  const pos = { x: start.x, y: terrain.wildTerrainHeight(start.x, start.z), z: start.z };
   const DT = 1 / 30, speed = 1.6;
-  let blocked = 0, minClear = Infinity, maxClear = -Infinity;
-  const steps = Math.ceil((len + 30) / (speed * DT));
-  for (let i = 0; i < steps; i++) {
-    const adj = adjustMoveForSlopeWith(surf, terr, pos, sinH * dir * speed * DT, cosH * dir * speed * DT, false);
+  let blocked = 0, minDeckClear = Infinity, idx = 1, steps = 0;
+  const totalLen = (() => { let d = 0; for (let i = 1; i < path.length; i++) d += Math.hypot(path[i].x - path[i-1].x, path[i].z - path[i-1].z); return d; })();
+  const maxSteps = Math.ceil(totalLen / (speed * DT)) + path.length * 8 + 400;
+  while (idx < path.length && steps++ < maxSteps) {
+    const tgt = path[idx];
+    let dx = tgt.x - pos.x, dz = tgt.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.12) { idx++; continue; }
+    dx /= dist; dz /= dist;
+    const adj = adjustMoveForSlopeWith(surf, terr, pos, dx * speed * DT, dz * speed * DT, false);
     if (adj.blocked) blocked++;
     pos.x += adj.dx; pos.z += adj.dz;
     pos.y = groundHeightFrom(platforms, ramps, pos.x, pos.z, pos.y + 0.55, baseAt(pos.x, pos.z).height);
-    const s = (pos.x - bp.x) * sinH + (pos.z - bp.z) * cosH;
-    if (Math.abs(s) <= len / 2 - 0.5) { // 상판 위 구간: 수면보다 0.55m 이상 위
-      const c = pos.y - P.waterAt(s);
-      minClear = Math.min(minClear, c); maxClear = Math.max(maxClear, c);
+    if (tgt.deck && tgt.water != null && idx >= 2) {
+      // 상판 위에서는 그 자리의 실제 수면 +0.9m 이상 (첫 표본에 오르는 경사로 구간은 제외)
+      const wl = terrain.riverElevationAt(pos.x, pos.z);
+      if (wl) minDeckClear = Math.min(minDeckClear, pos.y - wl.elev);
     }
-    if (s * dir > len / 2 + 8) break;
   }
-  const endS = (pos.x - bp.x) * sinH + (pos.z - bp.z) * cosH;
-  return { endS, blocked, minClear, maxClear };
+  return { reached: idx >= path.length, blocked, minDeckClear, steps };
 }
 
-test("야외 다리 20개: 상판이 구간 전체에서 실제 수면 +0.9m 위, 지형에 묻히지 않고 양끝 경사로가 이어진다", () => {
+test("야외 다리 20개: 곡선 상판이 수면 +0.9m 위·형하 아치(+4.0m)로 배 선실을 비우고 양끝 경사로가 마른 둑에 닿는다", () => {
   const bps = data.bridgePoints();
   assert.equal(bps.length, 20, "다리 20개");
   let elevated = 0;
   for (const bp of bps) {
     const P = terrain.bridgePlan(bp);
     const tag = `${bp.riverName} (${bp.x.toFixed(0)},${bp.z.toFixed(0)})`;
-    // 상판이 구간 어디서도 물에 잠기지 않는다 (양끝 수면+0.9m 를 잇는 직선, 솟는 곳은 올림)
-    for (let i = 0; i <= 20; i++) {
-      const d = -P.len / 2 + P.len * i / 20;
-      assert.ok(P.deckAt(d) >= P.waterAt(d) + 0.9 - 1e-6, `${tag} d=${d.toFixed(1)} 상판 ${P.deckAt(d).toFixed(2)} < 수면 ${P.waterAt(d).toFixed(2)} + 0.9`);
+    assert.ok(P, `${tag} 계획`);
+    // 상판이 구간 어디서도 물에 잠기지 않는다 (각 표본: 실제 수면 +0.9m 이상)
+    for (const sm of P.samples) {
+      assert.ok(sm.top >= sm.w + 0.9 - 1e-6,
+        `${tag} s=${sm.s.toFixed(1)} 상판 ${sm.top.toFixed(2)} < 수면 ${sm.w.toFixed(2)} + 0.9`);
     }
-    // 지형 아래 파묻힘 없음 (상판이 다리 중심 지형보다 위)
-    const centerTerrain = terrain.wildTerrainHeight(bp.x, bp.z);
-    assert.ok(P.deckCenter >= centerTerrain + 0.3, `${tag} 상판이 지형에 묻힘 ${P.deckCenter.toFixed(2)} vs ${centerTerrain.toFixed(2)}`);
-    // 양끝 경사로가 실제 두 끝(상판 끝·지면)을 잇는다 — 걸어 오를 수 있는 기울기(≤ 0.4rad ≈ 22°)
+    // 형하 아치: 지점 중심 상판 윗면 수면 +4.0m, 하면(3.65m)이 배 선실 지붕(3.39m)보다 0.2m 이상 위
+    assert.ok(P.clearanceTop >= 4.0 - 1e-6, `${tag} 아치 정점 ${P.clearanceTop.toFixed(2)}m`);
+    assert.ok(P.clearanceUnder >= terrain.BOAT_CABIN_TOP_ABOVE_WATER + 0.2,
+      `${tag} 하면 ${P.clearanceUnder.toFixed(2)}m vs 선실 ${terrain.BOAT_CABIN_TOP_ABOVE_WATER}m`);
+    assert.ok(P.deckCenter >= terrain.wildTerrainHeight(bp.x, bp.z) + 0.3, `${tag} 상판이 지형에 묻힘`);
+    // 경사로: 양끝 모두 마른 둑 위(물속 아님), 기울기 ≤ 20°, 길이 2.4~9m
     for (const r of P.ramps) {
-      assert.ok(Math.abs(r.slope) <= 0.4, `${tag} 경사로${r.end > 0 ? "+" : "-"} 기울기 ${r.slope.toFixed(3)}rad (상판끝 ${r.deckY.toFixed(2)} 지면 ${r.groundY.toFixed(2)} L ${r.L.toFixed(1)})`);
-      assert.ok(r.L >= 2.4 - 1e-6 && r.L <= 6 + 1e-6, `${tag} 경사로 길이 ${r.L.toFixed(2)}`);
+      assert.ok(Math.abs(r.slope) <= 0.35, `${tag} 경사로${r.end > 0 ? "+" : "-"} 기울기 ${r.slope.toFixed(3)}rad`);
+      assert.ok(r.L >= 2.4 - 1e-6 && r.L <= 9 + 1e-6, `${tag} 경사로 길이 ${r.L.toFixed(2)}`);
+      assert.equal(data.riverAtWorld(r.groundX, r.groundZ).inWater, false, `${tag} 경사로 끝이 물속`);
+      const wAt = terrain.riverElevationAt(r.groundX, r.groundZ);
+      if (wAt) assert.ok(r.groundY >= wAt.elev + 0.2,
+        `${tag} 경사로 바닥 ${r.groundY.toFixed(2)} 가 수면 ${wAt.elev.toFixed(2)} 위로 0.2m 미만`);
     }
-    // 양끝 지면은 제 끝의 둑(수면 + 0.5m) 높이다 — 강을 따라 놓인 비스듬한 교차는 양끝 수면이
-    // 달라 둑 높이도 다르고(아미 장강 5m), 양끝이 아직 물 위면 하상(수면 - 0.55m)까지 내려간다.
-    for (const r of P.ramps) {
-      const wEnd = P.waterAt(r.end * (P.len / 2 + 2.4));
-      assert.ok(r.groundY >= wEnd - 1.2 && r.groundY <= wEnd + 0.9,
-        `${tag} 경사로${r.end > 0 ? "+" : "-"} 바닥 ${r.groundY.toFixed(2)} 가 제 끝 수면 ${wEnd.toFixed(2)} 둑/하상 범위 밖`);
-    }
-    // 교각: 상판 아래에서 수면/하상까지 닿고, 배 항로(중심선) 밖이다
+    // 상판 걷기 기울기 ≤ 20°
+    assert.ok(P.maxDeckSlope <= 0.35, `${tag} 상판 최대 기울기 ${P.maxDeckSlope.toFixed(3)}rad`);
+    // 교각: 수면/하상까지 닿고 배 항로(중심선) 밖(perp ≥ 5.5m)
     for (const pier of P.piers) {
       assert.ok(pier.perp >= 5.5, `${tag} 교각이 배 항로 안 perp=${pier.perp.toFixed(1)}m`);
-      assert.ok(pier.top <= P.deckAt(pier.d) + 1e-6 && pier.top >= P.deckAt(pier.d) - 0.4, `${tag} 교각 윗면 ${pier.top}`);
-      assert.ok(pier.foot <= P.waterAt(pier.d) + 1e-6, `${tag} 교각이 수면에 뜸 foot ${pier.foot} water ${P.waterAt(pier.d)}`);
+      assert.ok(pier.top <= pier.deckY + 1e-6 && pier.top >= pier.deckY - 0.4, `${tag} 교각 윗면 ${pier.top}`);
+      assert.ok(pier.foot <= pier.waterY + 1e-6, `${tag} 교각이 수면에 뜸 foot ${pier.foot} water ${pier.waterY}`);
       assert.ok(pier.top - pier.foot >= 0.5, `${tag} 교각 높이 ${(pier.top - pier.foot).toFixed(2)}`);
     }
-    if (P.waterMax >= 2) elevated++;
+    if (P.wB >= 2) elevated++;
   }
   assert.ok(elevated >= 7, `고지대 다리 ${elevated}개`);
-  // 최악 사례: 장강 (-1685,3684) — 수면 48m, 상판 49m 이상 (예전 0.90m)
+  // 최악 사례: 장강 (-1685,3684) — 수면 47.4m, 상판 51.4m 이상 (예전 0.90m)
   const worst = bps.find((b: any) => Math.abs(b.x + 1685) < 2 && Math.abs(b.z - 3684) < 2);
   assert.ok(worst, "장강 (-1685,3684) 다리 존재");
   assert.ok(terrain.bridgePlan(worst).deckCenter > 47.5, "장강 최악 다리 상판");
   // 두 번째 고지대: 위수 4925 · 황하 8351
   const wei = terrain.bridgePlan(bps.find((b: any) => Math.abs(b.x - 4925) < 2));
-  assert.ok(wei.deckCenter > 45 && wei.deckCenter < 47.5, `위수 다리 상판 ${wei.deckCenter.toFixed(2)}m`);
+  assert.ok(wei.deckCenter > 46 && wei.deckCenter < 51, `위수 다리 상판 ${wei.deckCenter.toFixed(2)}m`);
 });
 
-test("야외 다리 20개: 상판·경사로 물리를 따라 양방향 점프 없이 건너고 상판 구간은 수면 위다", () => {
+test("비스듬한 교차 4곳(5°~11.6°): 상판이 관도 곡선을 따라 물 밖 둑까지 이어지고 경사로가 물에 잠기지 않는다", () => {
+  const oblique = data.bridgePoints().filter((bp: any) => {
+    const at = data.riverAtWorld(bp.x, bp.z);
+    const raw = Math.abs(bp.roadHeadingX * at.headingZ - bp.roadHeadingZ * at.headingX);
+    return raw < 0.25;
+  });
+  assert.equal(oblique.length, 4, "비스듬한 교차 4곳");
+  for (const bp of oblique) {
+    const P = terrain.bridgePlan(bp);
+    const tag = `${bp.riverName} (${bp.x.toFixed(0)},${bp.z.toFixed(0)})`;
+    // 상판 끝(표본 양끝)은 물 밖이고, 경사로 끝도 물 밖이다.
+    assert.equal(data.riverAtWorld(P.samples[0].x, P.samples[0].z).inWater, false, `${tag} 시작 상판 끝 물속`);
+    assert.equal(data.riverAtWorld(P.samples[P.samples.length - 1].x, P.samples[P.samples.length - 1].z).inWater, false,
+      `${tag} 끝 상판 끝 물속`);
+    for (const r of P.ramps) {
+      assert.equal(data.riverAtWorld(r.groundX, r.groundZ).inWater, false, `${tag} 경사로 끝 물속`);
+      assert.ok(r.groundY >= (terrain.riverElevationAt(r.groundX, r.groundZ)?.elev ?? -99) + 0.2,
+        `${tag} 경사로 바닥이 수면 아래`);
+    }
+    // 상판이 강을 가로지르는 물 구간 길이보다 길다(양끝 마른 땅 포함)
+    let wetMin = Infinity, wetMax = -Infinity;
+    for (const sm of P.samples) if (data.riverAtWorld(sm.x, sm.z).inWater) {
+      wetMin = Math.min(wetMin, sm.s); wetMax = Math.max(wetMax, sm.s);
+    }
+    assert.ok(Number.isFinite(wetMin) && wetMin > P.s0 && wetMax < P.s1, `${tag} 물 구간이 상판 안`);
+  }
+});
+
+test("야외 다리 20개: 곡선 상판·양끝 경사로를 따라 점프 없이 건너고 상판 구간은 수면 위다", () => {
   for (const bp of data.bridgePoints()) {
     const P = terrain.bridgePlan(bp);
     const tag = `${bp.riverName} (${bp.x.toFixed(0)},${bp.z.toFixed(0)})`;
-    for (const dir of [1, -1]) {
-      const r = walkAcross(P, dir);
-      assert.ok(r.endS * dir > P.len / 2 + 5, `${tag} dir ${dir} 건너지 못함 endS=${r.endS.toFixed(1)} (len/2 ${(P.len / 2).toFixed(1)})`);
-      assert.ok(r.minClear >= 0.88, `${tag} dir ${dir} 상판이 수면에 너무 낮음 ${r.minClear.toFixed(2)}`);
-      assert.ok(r.maxClear <= 2.2, `${tag} dir ${dir} 상판이 수면 위로 뜸 ${r.maxClear.toFixed(2)}`);
-      assert.equal(r.blocked, 0, `${tag} dir ${dir} 막힘 ${r.blocked}틱`);
-    }
+    const r = walkAcross(P);
+    assert.ok(r.reached, `${tag} 건너지 못함 (steps ${r.steps})`);
+    assert.equal(r.blocked, 0, `${tag} 막힘 ${r.blocked}틱`);
+    assert.ok(r.minDeckClear >= 0.88, `${tag} 상판이 수면에 너무 낮음 ${r.minDeckClear.toFixed(2)}`);
   }
 });
 
@@ -199,15 +244,16 @@ test("거점 담당 분류: 나루터 13곳 전부 거점 씬 담당(inHubArea),
 
 test("wilderness.js: 다리·나루터 높이가 절대 gy 고정 상수가 아니라 plan(수면 기준)에서 온다", () => {
   const wild = read("../src/game/wilderness.js");
-  const start = wild.indexOf("// 다리: 길이 강을 건너는 지점");
+  const start = wild.indexOf("// 다리: 관도 곡선을 따라");
   const end = wild.indexOf("// 길가 객잔/폐사찰 자리 결정");
   assert.ok(start > 0 && end > start, "다리·나루터 블록 존재");
   const block = wild.slice(start, end).split("\n").filter((l: string) => !/^\s*\/\//.test(l)).join("\n");
   // gy 는 plan 의 절대 높이를 청크 로컬 프레임(서라운드 groundY 포함)으로 옮기는 데만 더한다.
   assert.match(block, /const P = bridgePlan\(bp\);/);
   assert.match(block, /const P = portPlan\(port\);/);
-  assert.match(block, /const dNeg = gy \+ P\.deckNeg, dPos = gy \+ P\.deckPos, midY = gy \+ P\.deckCenter;/);
+  assert.match(block, /const groundY = gy \+ r\.groundY, deckEnd = gy \+ r\.deckY;/);
   assert.match(block, /const baseY = gy \+ P\.baseY, dockTop = gy \+ P\.dockTop;/);
+  assert.match(block, /bridgeDeckMeshForChunk\(P, originX, originZ, gy, chunkRect\)/);
   // 그 밖에 gy + 숫자 고정 상수 금지 (예전 gy+0.72·gy+0.9·gy+0.55·gy+0.73·gy+3.4·gy+3.6 …)
   const bare = block.match(/gy\s*\+\s*(?!P\.)[0-9.]/g) || [];
   assert.deepEqual(bare, [], `gy 고정 상수 ${bare.length}개 남음`);

@@ -20,7 +20,7 @@ import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontli
 import { npcLifeState, wantedIdentityForSlot } from "./npc-life.js";
 import { orgQuestHubId, refundOrgQuestRewardFor, reserveOrgQuestRewardFor, settleOrgQuestRewardFor } from "./org-vault.js";
 import { tagOccluder } from "./occluder.js";
-import { accessibleFlatSpotNear, groundHeight } from "./physics.js";
+import { accessibleFlatSpotNear, spawnSurfaceHeight } from "./physics.js";
 
 export const QUEST_REFRESH_GAME_MIN = 360;
 export const questPeriodOf = (gameMin) =>
@@ -674,7 +674,9 @@ export function cityQuestHudLine() {
 // 야외 대상은 인스턴스에 고정된 월드 지점 근처에 스폰한다. 청크가 바뀌면
 // spawnQuestEntities가 다시 불려 현재 씬 기준으로 재배치한다.
 function spawnCollectible(tag, name, x, z, y = 0) {
-  const py = S.wilderness && y === 0 ? groundHeight(x, z, 99) : y;
+  // 야외 지면은 지붕·성벽 플랫폼을 제외하는 spawnSurfaceHeight — 예전 groundHeight(...,99)는
+  // 발끝 제한이 없어 가장 높은 플랫폼(객잔 지붕) 위에 보물·표식을 띄웠다.
+  const py = S.wilderness && y === 0 ? spawnSurfaceHeight(x, z) : y;
   const g = new THREE.Group(); g.position.set(x, py, z);
   M.chunkGroup.add(g);
   const saved = M.chunkGroup; M.chunkGroup = g;
@@ -688,13 +690,15 @@ function spawnCollectible(tag, name, x, z, y = 0) {
 }
 function spawnFoe(id, name, x, z, line, y = 0) {
   if (S.npcs.some((n) => n.id === id)) return;
-  const foe = makeNpc(id, name, x, z, 0x5a3a3a, line || "뭘 봐! 돈 내놔!", "bandit", y);
+  // makeNpc(y=0)는 groundHeight(...,99)로 지붕 위를 고른다 — 야외 적은 실제 지면에 세운다.
+  const fy = S.wilderness && y === 0 ? spawnSurfaceHeight(x, z) : y;
+  const foe = makeNpc(id, name, x, z, 0x5a3a3a, line || "뭘 봐! 돈 내놔!", "bandit", fy);
   foe.aggressor = true;
   foe.maxHp = 55; foe.hp = 55;
   foe.questFoe = true;
 }
 function spawnReachMarker(st, x, z, y = 0) {
-  const py = S.wilderness && y === 0 ? groundHeight(x, z, 99) : y;
+  const py = S.wilderness && y === 0 ? spawnSurfaceHeight(x, z) : y;
   const g = new THREE.Group(); g.position.set(x, py, z);
   M.chunkGroup.add(g);
   const ring = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24),

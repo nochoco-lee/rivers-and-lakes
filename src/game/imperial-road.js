@@ -139,7 +139,42 @@ function buildRouteGeom(fromId, toId) {
     points: null,
   };
   g.points = buildPolyline(g, Math.max(8, Math.ceil(len / 8)));
+  // 월드 누적 호길이(arcLen): 청크 경계·노선 접합에서도 이어지는 도로 UV 와
+  // 다리 구간 실측에 쓴다. (t 는 곡선 옆 오프셋 때문에 실제 거리와 조금 다르다)
+  let arc = 0;
+  g.points.forEach((p, i) => {
+    if (i) arc += Math.hypot(p.x - g.points[i - 1].x, p.z - g.points[i - 1].z);
+    p.arcLen = arc;
+  });
+  g.totalArc = arc;
+  g.arcT = g.points.map((p) => p.t);
+  g.arcS = g.points.map((p) => p.arcLen);
   return g;
+}
+
+/** 노선 g 의 t 위치에서의 누적 호길이(m). 청크·노선이 달라도 같은 월드 기준이다. */
+export function imperialRoadArcLength(g, t) {
+  const u = clamp01(t);
+  const T = g.arcT, L = g.arcS;
+  if (!T || !T.length) return u * g.len;
+  if (u <= T[0]) return L[0];
+  if (u >= T[T.length - 1]) return L[L.length - 1];
+  let lo = 0, hi = T.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= u) lo = mid; else hi = mid; }
+  const f = (u - T[lo]) / Math.max(1e-9, T[hi] - T[lo]);
+  return L[lo] + (L[hi] - L[lo]) * f;
+}
+
+/** 누적 호길이 s(m)에 해당하는 t (0..1). 노선 길이 밖은 양끝으로 클램프한다. */
+export function imperialRoadTAtArc(g, s) {
+  const T = g.arcT, L = g.arcS;
+  if (!T || !T.length) return clamp01(s / Math.max(1e-9, g.len));
+  if (s <= L[0]) return T[0];
+  if (s >= L[L.length - 1]) return T[T.length - 1];
+  let lo = 0, hi = L.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (L[mid] <= s) lo = mid; else hi = mid; }
+  const f = (s - L[lo]) / Math.max(1e-9, L[hi] - L[lo]);
+  return T[lo] + (T[hi] - T[lo]) * f;
 }
 
 let _routeGeoms = null, _routeGeomMap = null;
@@ -179,12 +214,18 @@ export function imperialRoadOffset(g, t) {
   return g.amplitude * env * shape * bridgeWin;
 }
 
+/** t 위치의 곡선 중심선 좌표만 (접선 미분 없이 빠르게). 다리 구간 실측용. */
+export function imperialRoadPosition(g, t) {
+  const u = clamp01(t);
+  const off = imperialRoadOffset(g, u);
+  return { t: u, x: g.ax + g.ux * g.len * u + g.nx * off,
+    z: g.az + g.uz * g.len * u + g.nz * off, offset: off };
+}
 /** t 위치의 곡선 중심선 좌표·접선·품질·폭. */
 export function imperialRoadPointAt(g, t) {
   const u = clamp01(t);
-  const off = imperialRoadOffset(g, u);
-  const x = g.ax + g.ux * g.len * u + g.nx * off;
-  const z = g.az + g.uz * g.len * u + g.nz * off;
+  const pos = imperialRoadPosition(g, u);
+  const off = pos.offset, x = pos.x, z = pos.z;
   // 접선 = 직선 진행 + 옆 오프셋 미분 (수치 미분, 곡률이 완만해 1m 이하 오차)
   const eps = 0.0006;
   const t0 = Math.max(0, u - eps), t1 = Math.min(1, u + eps);
@@ -195,7 +236,7 @@ export function imperialRoadPointAt(g, t) {
   const quality = roadQualityAt(x, z);
   const halfWidth = roadHalfWidthForQuality(quality);
   return { routeKey: g.key, from: g.from, to: g.to, t: u, x, z, tx, tz,
-    offset: off, quality, halfWidth };
+    offset: off, quality, halfWidth, arcLen: imperialRoadArcLength(g, u) };
 }
 
 function buildPolyline(g, n) {
