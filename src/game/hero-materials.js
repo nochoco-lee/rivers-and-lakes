@@ -145,6 +145,8 @@ export function makeMaterials(renderer, look = {}) {
     roughness: 0.5, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "ridge") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintRidge), alphaTest: 0.5,
     roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
+  if (look.emblem === "bamboo") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBambooCrest), alphaTest: 0.5,
+    roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
   if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
@@ -254,6 +256,30 @@ function paintRidge(ctx, W) {
   ctx.fillStyle = clay; path([[46, 164], [80, 112], [100, 134], [140, 86], [178, 136], [192, 122], [212, 164]]); ctx.fill();
   ctx.fillStyle = gold; path([[44, 184], [90, 134], [116, 162], [152, 124], [212, 184]]); ctx.fill();
   ctx.fillStyle = pale; path([[54, 204], [104, 166], [130, 188], [164, 160], [202, 204]]); ctx.fill();
+}
+
+/** 청성산: 둥근 테 안에 대나무 두 줄기와 댓잎 */
+function paintBambooCrest(ctx, W) {
+  const k = W / 256, pale = "#d9eedc", leaf = "#8fc59d", stem = "#b9dcc0";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round";
+  const ring = (r, width) => { ctx.strokeStyle = pale; ctx.lineWidth = width * k; ctx.beginPath(); ctx.arc(128 * k, 128 * k, r * k, 0, 7); ctx.stroke(); };
+  ring(117, 7); ring(102, 3);
+  const line = (x0, y0, x1, y1, width, color) => { ctx.strokeStyle = color; ctx.lineWidth = width * k; ctx.beginPath(); ctx.moveTo(x0 * k, y0 * k); ctx.lineTo(x1 * k, y1 * k); ctx.stroke(); };
+  for (const [x0, y0, x1, y1, width] of [[100, 212, 112, 46, 13], [146, 206, 166, 82, 9]]) {
+    line(x0, y0, x1, y1, width, stem);
+    for (const t of [0.27, 0.52, 0.77]) { // 마디
+      const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      line(x - width * 0.9, y + 2, x + width * 0.9, y - 2, 4, pale);
+    }
+  }
+  const blade = (x, y, angle, len) => {
+    ctx.save(); ctx.translate(x * k, y * k); ctx.rotate(angle); ctx.fillStyle = leaf; ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.42 * k, -len * 0.2 * k, len * k, 0);
+    ctx.quadraticCurveTo(len * 0.42 * k, len * 0.2 * k, 0, 0); ctx.fill(); ctx.restore();
+  };
+  for (const [x, y, a, n] of [[110, 70, 3.5, 58], [110, 74, 2.75, 50], [112, 62, -0.75, 54], [108, 116, 2.9, 62], [108, 118, 3.75, 44],
+    [163, 96, -0.35, 52], [162, 100, 0.35, 56], [154, 140, 0.05, 50], [165, 88, -1.2, 40]]) blade(x, y, a, n);
 }
 
 function paintSnowPeak(ctx, W) {

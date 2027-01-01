@@ -199,4 +199,34 @@ export const HERO_NPCS = {
     stance: { armL: [-0.55, 0.72, -0.24], foreL: [-1.15, -0.56, 0.78], armR: [0.35, -1.25, 0.79], foreR: [-1.87, 0.27, 0.15] },
     hands: { RightHand: [0.0318, -0.0372, 0.0225, 0.9985], LeftHand: [-0.0374, -0.0189, 0.0285, -0.9987] },
   },
+  qingcheng_sect_master: {
+    model: "hero_qingcheng_master_skinned",
+    colors: {
+      hand: 0xaa7452, hair: 0x7f7c79, lash: 0x46423f, robe: 0x1d4c47, robeDark: 0x11302d, inner: 0xbcd3c6,
+      sash: 0x22323f, trousers: 0x2a302e, leatherDark: 0x1e1a17,
+    },
+    face: { skin: "#b07a58", lipTone: "138,84,70", lipTone2: "156,102,88", brow: "122,118,114", age: 0.9, stubble: 0.15, mouthCurve: 0.0026, browArch: 0.9 },
+    eyeOpen: 0.66,
+    scale: 1.01,
+    stride: 0.52,
+    lightHair: true,
+    emblem: "bamboo",
+    brocade: { ground: "#0c2925", line: "#a6d2b8" },
+    sway: {
+      bones: [["beard0", "Head", [0, 1.6, 0.115]], ["beard1", "beard0", [0, 1.48, 0.155]],
+        ["hair0", "Head", [0, 1.72, -0.115]], ["hair1", "hair0", [0, 1.6, -0.155]],
+        ["rib0", "Head", [0, 1.815, -0.11]], ["rib1", "rib0", [0, 1.7, -0.17]], ["jade0", "Hips", [0.105, 1.05, 0.14]]],
+      weights: {
+        sway_beard: chain("Head", (y) => smooth(1.6, 1.54, y), ["beard0", "beard1"], [(y) => smooth(1.51, 1.45, y)]),
+        sway_hair: chain("Head", (y) => smooth(1.73, 1.67, y), ["hair0", "hair1"], [(y) => smooth(1.63, 1.56, y)]),
+        sway_ribbon: chain("Head", (y) => smooth(1.81, 1.76, y), ["rib0", "rib1"], [(y) => smooth(1.72, 1.66, y)]),
+        sway_jade: () => [["jade0", 1]],
+      },
+      springs: [["beard0", 0.01, 0.06, 0.005, 0.008], ["beard1", 0.018, 0.1, 0.01, 0.012], ["hair0", 0.015, 0.1, 0.008, 0.012],
+        ["hair1", 0.026, 0.18, 0.015, 0.02], ["rib0", 0.03, 0.24, 0.018, 0.02], ["rib1", 0.045, 0.35, 0.03, 0.03], ["jade0", 0.03, 0.28, 0.006, 0.03]],
+    },
+    // 오른손은 수염을 쓸고, 왼손은 목검을 늘어뜨린다
+    stance: { armL: [-0.06, -0.6, -0.13], foreL: [-0.48, 0.69, 0.38], armR: [-0.97, -1.34, -0.48], foreR: [-2.25, -0.05, 0.22] },
+    hands: { RightHand: [-0.017, -0.1004, -0.0436, 0.9938] },
+  },
 };
