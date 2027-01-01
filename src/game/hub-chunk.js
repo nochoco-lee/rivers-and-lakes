@@ -84,6 +84,10 @@ export function restoreOccluders() {
       m.material.needsUpdate = true; m.visible = o.visible !== false; }
   }
   hiddenOccluders.clear();
+  // 실내 진입으로 숨긴 외부 간판·등롱도 함께 되돌린다. 1인칭에서는
+  // updateOccluders를 부르지 않으므로, 여기서 복원하지 않으면 3인칭에서
+  // 걸린 반투명·간판 숨김이 1인칭까지 그대로 남는다.
+  for (const s of M.buildingSigns || []) if (s.group) s.group.visible = true;
 }
 export function collectOccluders() {
   occluderCandidates = [];
