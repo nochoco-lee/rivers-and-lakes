@@ -2,14 +2,16 @@
 // 거점 안에서 역참 방향을 상시 표시하지 않는다. NPC에게 물어보면 각자
 // 성격·직업·구역에 따라 다른 방식으로 알려준다. 답변 후에는 NPC가 가리키는
 // 방향 힌트가 잠시만(10초) 화면 가장자리에 뜬다 — 상시 마커가 아니다.
-import { hubLayoutOf } from "./data.js";
+import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos } from "./data.js";
 import { M, S } from "./state.js";
 import { inferNpcJob } from "./rules.js";
 import { locationById } from "./map.js";
 import { toast } from "./ui.js";
 import { activeCityQuests, currentStageOf } from "./quests.js";
 import { affiliation, gaebangRank } from "./sects.js";
-import { shortDistanceText } from "./distance.js";
+import { GAME_KM_PER_METER, formatLi, kmToLi, shortDistanceText,
+  travelTimePhrase, worldHubKm } from "./distance.js";
+import { nearestHubDirections } from "./road-rumors.js";
 
 // ---------- 코어 미러 (directions.ts와 같은 알고리즘) ----------
 export function bearingName(dx, dz) {
@@ -171,6 +173,71 @@ export function sortAskablePlaces(places, from, limit = 10) {
     .map(({ p }) => p);
 }
 
+
+const LANDMARK_FACILITIES = new Set(["shrine", "martial"]);
+const LANDMARK_NAME = /(루|탑|각|궁|사|성|교|호|정|원|산|봉|암|관|대|문)$/;
+/**
+ * 길 묻기 스크롤 목록용 그룹 (코어 groupAskablePlaces 미러).
+ * 이름 있는 장소를 전부 명소·전각 → 주요 시설 → 그 밖 → 성문 순으로 묶는다.
+ */
+export function groupAskablePlaces(places, from) {
+  const nearestByName = new Map();
+  for (const p of places) {
+    const d = Math.hypot(p.x - from.x, p.z - from.z);
+    const prev = nearestByName.get(p.name);
+    if (!prev || d < prev.d) nearestByName.set(p.name, { p, d });
+  }
+  const groups = { landmark: [], facility: [], other: [], gate: [] };
+  for (const entry of nearestByName.values()) {
+    const f = entry.p.facility || "";
+    if (f === "gate") groups.gate.push(entry);
+    else if (LANDMARK_FACILITIES.has(f) ||
+        (!(f in FACILITY_PRIORITY) && LANDMARK_NAME.test(entry.p.name)))
+      groups.landmark.push(entry);
+    else if (f in FACILITY_PRIORITY) groups.facility.push(entry);
+    else groups.other.push(entry);
+  }
+  const byDist = (a, b) => a.d - b.d;
+  groups.landmark.sort(byDist);
+  groups.other.sort(byDist);
+  groups.gate.sort(byDist);
+  groups.facility.sort((a, b) =>
+    (FACILITY_PRIORITY[a.p.facility || ""] ?? 20) -
+      (FACILITY_PRIORITY[b.p.facility || ""] ?? 20) || a.d - b.d);
+  const defs = [
+    ["landmark", "🏯 명소·전각"],
+    ["facility", "🏮 주요 시설"],
+    ["other", "🧺 그 밖의 장소"],
+    ["gate", "🚪 성문·출구"],
+  ];
+  return defs
+    .map(([id, title]) => ({ id, title, places: groups[id].map(({ p }) => p) }))
+    .filter((g) => g.places.length > 0);
+}
+
+/** 가까운 다른 거점 길 묻기 답변 (코어 answerHubDirections 미러). */
+export function answerHubDirections(npc, hub, gaebangRank = -1) {
+  const dist = Math.hypot(hub.dx, hub.dz);
+  const place = { id: `hub:${hub.id}`, name: hub.name,
+    x: npc.x + hub.dx, z: npc.z + hub.dz, facility: null };
+  const knowledge = directionKnowledge(npc, place);
+  const style = directionStyle(npc, place, knowledge);
+  const cost = directionCost(npc, gaebangRank);
+  if (style === "unknown") {
+    const text = UNKNOWN_LINES[
+      Math.floor(hash01(`${npc.id}|${place.id}|u`) * UNKNOWN_LINES.length)];
+    return { style, knows: false, text, bearing: null, dist, hint: false, cost: 0 };
+  }
+  const dir = bearingName(hub.dx, hub.dz);
+  const text = style === "vague"
+    ? `${hub.name}이라… 아마 ${coarseBearingName(hub.dx, hub.dz)} 어딘가일 거요. 정확히는 모르겠소.`
+    : `${hub.name}은 여기서 ${dir}으로 ${hub.distText}` +
+      (hub.travelText ? `, 걸어서 ${hub.travelText} 길이오.` : "이오.") +
+      " 성문을 나가 관도를 따르면 되오.";
+  return { style, knows: true, text, bearing: Math.atan2(hub.dx, -hub.dz),
+    dist, hint: false, cost };
+}
+
 // ---------- 게임 연결 ----------
 /** 현재 거점에서 물어볼 수 있는 장소 목록 (이름 있는 건물·문·역참·출구). */
 export function askablePlacesHere() {
@@ -182,10 +249,17 @@ export function askablePlacesHere() {
     x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ);
   if (layout) {
     for (const el of layout.elements || []) {
-      if (!el.sign || (el.kind !== "hall" && el.kind !== "gate")) continue;
+      // 간판 있는 요소는 전부 길 묻기 목록에 오른다 (건물·성문·노점).
+      // 예전 hall/gate만 담아 노점과 객잔 마을 건물이 빠졌다.
+      if (!el.sign) continue;
       const zn = zoneOf(el.x, el.z);
+      const facility = el.facility ||
+        (el.kind === "gate" ? "gate"
+          : el.kind === "stall" ? "stall"
+          : el.kind === "inn_building" ? "inn"
+          : el.kind === "den_building" ? "gambling" : null);
       places.push({ id: `place:${el.sign}:${el.x},${el.z}`, name: el.sign,
-        x: el.x, z: el.z, facility: el.facility || (el.kind === "gate" ? "gate" : null),
+        x: el.x, z: el.z, facility,
         zoneName: zn?.name || null, zoneKind: zn?.kind || el.zone || null });
     }
   } else {
@@ -275,6 +349,49 @@ export function askDirections(n, place) {
     M.directionHint = { x: place.x, z: place.z, name: place.name,
       until: performance.now() + 10000 };
     M.compassLastAt = -1e9; // 나침반 즉시 갱신
+  }
+  return ans;
+}
+
+/**
+ * 가까운 다른 거점 목록 (현재 거점 제외, 가까운 순 6곳).
+ * 방향은 월드 좌표, 거리·여정은 실제 위경도 기준 리로 말한다.
+ */
+export function nearbyHubPlacesHere(count = 6) {
+  if (S.wilderness) return [];
+  const here = hubWorldPos(S.locationId);
+  if (!here) return [];
+  const from = { x: here.x + S.player.pos.x, z: here.z + S.player.pos.z };
+  const hubs = GEOGRAPHY.hubs
+    .filter((h) => h.id !== S.locationId)
+    .map((h) => {
+      const w = hubWorldPos(h.id);
+      return w ? { id: h.id, name: h.name, worldX: w.x, worldZ: w.z } : null;
+    })
+    .filter(Boolean);
+  return nearestHubDirections(from, hubs, count).map((h) => {
+    const g = hubGeo(h.id);
+    const km = g ? worldHubKm(from.x, from.z, g, GEOGRAPHY)
+      : h.distMeters * GAME_KM_PER_METER;
+    return { id: h.id, name: h.name, dx: h.dx, dz: h.dz,
+      distMeters: h.distMeters, bearing: h.bearing,
+      distText: formatLi(km), travelText: travelTimePhrase(kmToLi(km)) };
+  });
+}
+
+/** 가까운 거점 길 묻기 실행: 답변 토스트. 정보상 길값은 거점 안과 같다. */
+export function askHubDirections(n, hub) {
+  const info = npcDirectionInfo(n);
+  const ans = answerHubDirections(info, hub, gaebangRank(affiliation()));
+  if (ans.knows && ans.cost > 0) {
+    if (S.player.gold < ans.cost) {
+      toast(`${n.name}: “길값 ${ans.cost}냥은 주셔야 자세히 알려주지요. ${hub.name}은 대충 ${coarseBearingName(hub.dx, hub.dz)} 쪽이오.” (금화 부족)`, 4200);
+      return ans;
+    }
+    S.player.gold -= ans.cost;
+    toast(`${n.name}: “${ans.text}” (길값 ${ans.cost}냥)`, 5200);
+  } else {
+    toast(`${n.name}: “${ans.text}”`, 5200);
   }
   return ans;
 }

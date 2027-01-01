@@ -250,3 +250,103 @@ export function sortAskablePlaces(
     .slice(0, limit)
     .map(({ p }) => p);
 }
+
+export interface DirectionPlaceGroup {
+  id: "landmark" | "facility" | "other" | "gate";
+  title: string;
+  places: DirectionPlace[];
+}
+
+const LANDMARK_FACILITIES = new Set(["shrine", "martial"]);
+const LANDMARK_NAME = /(루|탑|각|궁|사|성|교|호|정|원|산|봉|암|관|대|문)$/;
+
+/**
+ * 길 묻기 스크롤 목록용 그룹 (2027-01-02 사용자 지시).
+ * 예전에는 주요 시설 9곳만 보여줘 황학루 같은 명소가 목록에서 잘렸다.
+ * 이제 이름 있는 장소를 전부, 명소·전각 → 주요 시설 → 그 밖의 장소 →
+ * 성문 순으로 묶어 스크롤로 고르게 한다. 같은 이름은 가장 가까운 하나만.
+ */
+export function groupAskablePlaces(
+  places: DirectionPlace[],
+  from: { x: number; z: number },
+): DirectionPlaceGroup[] {
+  const nearestByName = new Map<string, { p: DirectionPlace; d: number }>();
+  for (const p of places) {
+    const d = Math.hypot(p.x - from.x, p.z - from.z);
+    const prev = nearestByName.get(p.name);
+    if (!prev || d < prev.d) nearestByName.set(p.name, { p, d });
+  }
+  const groups: Record<DirectionPlaceGroup["id"], { p: DirectionPlace; d: number }[]> = {
+    landmark: [], facility: [], other: [], gate: [],
+  };
+  for (const entry of nearestByName.values()) {
+    const f = entry.p.facility || "";
+    if (f === "gate") groups.gate.push(entry);
+    else if (LANDMARK_FACILITIES.has(f) ||
+        (!(f in FACILITY_PRIORITY) && LANDMARK_NAME.test(entry.p.name)))
+      groups.landmark.push(entry);
+    else if (f in FACILITY_PRIORITY) groups.facility.push(entry);
+    else groups.other.push(entry);
+  }
+  const byDist = (a: { d: number }, b: { d: number }) => a.d - b.d;
+  groups.landmark.sort(byDist);
+  groups.other.sort(byDist);
+  groups.gate.sort(byDist);
+  groups.facility.sort((a, b) =>
+    (FACILITY_PRIORITY[a.p.facility || ""] ?? 20) -
+      (FACILITY_PRIORITY[b.p.facility || ""] ?? 20) || a.d - b.d);
+  const defs: [DirectionPlaceGroup["id"], string][] = [
+    ["landmark", "🏯 명소·전각"],
+    ["facility", "🏮 주요 시설"],
+    ["other", "🧺 그 밖의 장소"],
+    ["gate", "🚪 성문·출구"],
+  ];
+  return defs
+    .map(([id, title]) => ({ id, title, places: groups[id].map(({ p }) => p) }))
+    .filter((g) => g.places.length > 0);
+}
+
+export interface DirectionHub {
+  id: string;
+  name: string;
+  /** 현재 위치 기준 월드 좌표 차이 (동=+x, 남=+z) */
+  dx: number;
+  dz: number;
+  /** 실제 위경도 기준 거리 문구 (예: 약 220리) */
+  distText: string;
+  /** 도보 여정 시간 문구 */
+  travelText?: string | null;
+}
+
+/**
+ * 가까운 다른 거점 길 묻기 답변. 거점 안 NPC 지식 범위를 따른다:
+ * 여행객은 모르고, 대충 아는 이는 방위만 뭉뚱그리며, 아는 이는
+ * 방향·거리(리)·여정 시간을 말한다. 정보상 길값은 거점 안과 같다.
+ */
+export function answerHubDirections(
+  npc: DirectionNpc,
+  hub: DirectionHub,
+  gaebangRank = -1,
+): DirectionAnswer {
+  const dist = Math.hypot(hub.dx, hub.dz);
+  const place: DirectionPlace = {
+    id: `hub:${hub.id}`, name: hub.name,
+    x: npc.x + hub.dx, z: npc.z + hub.dz, facility: null,
+  };
+  const knowledge = directionKnowledge(npc, place);
+  const style = directionStyle(npc, place, knowledge);
+  const cost = directionCost(npc, gaebangRank);
+  if (style === "unknown") {
+    const text = UNKNOWN_LINES[
+      Math.floor(hash01(`${npc.id}|${place.id}|u`) * UNKNOWN_LINES.length)];
+    return { style, knows: false, text, bearing: null, dist, hint: false, cost: 0 };
+  }
+  const dir = bearingName(hub.dx, hub.dz);
+  const text = style === "vague"
+    ? `${hub.name}이라… 아마 ${coarseBearingName(hub.dx, hub.dz)} 어딘가일 거요. 정확히는 모르겠소.`
+    : `${hub.name}은 여기서 ${dir}으로 ${hub.distText}` +
+      (hub.travelText ? `, 걸어서 ${hub.travelText} 길이오.` : "이오.") +
+      " 성문을 나가 관도를 따르면 되오.";
+  return { style, knows: true, text, bearing: Math.atan2(hub.dx, -hub.dz),
+    dist, hint: false, cost };
+}
