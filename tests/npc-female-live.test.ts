@@ -8,7 +8,7 @@
 //  4) DNA: 여성 528명 browArch 1·눈썹 완화(−0.12..0 · 두께 0.55~0.81) · 남성 1,418명 browArch 0·종전 값과 비트 단위 동일(골든)
 //     · buildX/buildZ/bulk 3축 보존 · 아미 비구니 17명 민머리 · 소림 노연 여성 쪽머리
 //  5) hero-face paintFace: browArch 미지정 = 0 이 기존과 호출 순서까지 동일(옵트인) · browArch 1 만 아치 변경
-//  6) data.js 무변경(1,325,584 B · NPC_PROFILES_EMBEDDED 없음) · 캐시 버스터 단일 토큰 202612311740
+//  6) data.js 무변경(1,325,726 B · NPC_PROFILES_EMBEDDED 없음) · 캐시 버스터 단일 토큰 202612311740
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
@@ -289,8 +289,8 @@ test("hero-face paintFace: browArch 미지정 = 0 기존과 호출 단위로 동
 });
 
 // ---------- 6. data.js 무변경 · 캐시 버스터 ----------
-test("data.js 무변경(dfa858c 1,325,584 B · NPC_PROFILES_EMBEDDED 0) · 프로필 29파일 · 캐시 버스터 하드코딩 0(배포 시 주입)", () => {
-  assert.equal(bytesOf("../src/game/data.js"), 1325584, "data.js 1,325,584 B — 프로필 내장 부활 0");
+test("data.js 무변경(dfa858c 1,325,726 B · NPC_PROFILES_EMBEDDED 0) · 프로필 29파일 · 캐시 버스터 하드코딩 0(배포 시 주입)", () => {
+  assert.equal(bytesOf("../src/game/data.js"), 1325726, "data.js 1,325,726 B — 프로필 내장 부활 0 (2027-01-01 개방 방주 직함 정리 반영)");
   assert.ok(!read("../src/game/data.js").includes("NPC_PROFILES_EMBEDDED"), "NPC_PROFILES_EMBEDDED 없음");
   assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29, "프로필 분리 29거점");
   for (const h of NPC_PROFILE_SPLIT_HUBS) assert.equal(readJson(`../data/npc-profiles/${h}.json`).hubId, h, `${h}.json`);

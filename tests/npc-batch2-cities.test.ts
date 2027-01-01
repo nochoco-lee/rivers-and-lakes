@@ -329,7 +329,7 @@ test("분리 JSON: 12개 거점별 파일 · data.js 1,352,323B 그대로 · 거
     total += b;
   }
   assert.ok(total < 620_000, `12개 파일 합계 ${(total / 1024).toFixed(1)}KB < 620KB`);
-  assert.equal(bytesOf("../src/game/data.js"), 1_325_584, "data.js 1,325,584B (소림 내장 미러 제거 후 · 거점 프로필 인라인 0)");
+  assert.equal(bytesOf("../src/game/data.js"), 1_325_726, "data.js 1,325,726B (소림 내장 미러 제거 후 · 거점 프로필 인라인 0)");
   const dataJs = read("../src/game/data.js");
   assert.ok(!dataJs.includes("npc-profiles/hangzhou") && !dataJs.includes('"hz_officer":{"name"'), "data.js 에 도시 프로필 없음");
   assert.equal(profilesOf("hangzhou").profiles.length, 174, "hangzhou.json 174명");
