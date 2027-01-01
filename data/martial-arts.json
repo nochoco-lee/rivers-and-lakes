@@ -23,8 +23,8 @@
    "direction": "defense",
    "origin": "jianghu",
    "anim": {
-    "pack": "anims_palm",
-    "family": "palm_strike",
+    "pack": "core",
+    "family": "fist_horse_twin",
     "timeScale": 1
    }
   },

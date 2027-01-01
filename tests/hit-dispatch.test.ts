@@ -246,14 +246,18 @@ test("dt 큰 스파이크: step(5) 한 번에도 5타가 순서대로 빠짐없�
 });
 
 // ============================================================
-// 8) 메타 없는 클립(fist_horse_twin) → normalizeClipTiming null → 기존 즉시 1방 폴백
+// 8) 메타 없는 클립(idle·swim·bow 등) → normalizeClipTiming null → 기존 즉시 1방 폴백
+//    · fist_horse_twin 은 공용 라이브러리(clipDefs 배열)에서 2연타 메타를 얻었다 → 정규화 2타
 // ============================================================
-test("fist_horse_twin 등 메타 없는 클립: normalizeClipTiming null (즉시 1방 폴백 조건)", () => {
+test("메타 없는 공용 클립(idle·walk·bow·test_raise_arms·swim): normalizeClipTiming null (즉시 1방 폴백 조건)", () => {
   const defs = sharedGltf.extras.clipDefs;
-  const twin = Array.isArray(defs) ? defs.find((d: any) => d.name === "fist_horse_twin") : defs?.fist_horse_twin;
-  assert.ok(twin, "fist_horse_twin clipDef 존재");
-  assert.equal(twin.hits, undefined, "fist_horse_twin 에는 hits 없음");
-  assert.equal(normalizeClipTiming(twin), null);
+  const byName = (n: string) => (Array.isArray(defs) ? defs.find((d: any) => d.name === n) : defs?.[n]);
+  for (const name of ["idle", "walk", "bow", "test_raise_arms", "swim"]) {
+    const meta = byName(name);
+    assert.ok(meta, `${name} clipDef 존재`);
+    assert.equal(meta.hits, undefined, `${name} 에는 hits 없음`);
+    assert.equal(normalizeClipTiming(meta), null, `${name} → 즉시 1방 폴백`);
+  }
   assert.equal(normalizeClipTiming(sharedGltf.extras), null, "hits 없는 팩 메타");
   assert.equal(normalizeClipTiming({ hits: [] }), null, "빈 hits");
   assert.equal(normalizeClipTiming(null), null);
@@ -262,6 +266,54 @@ test("fist_horse_twin 등 메타 없는 클립: normalizeClipTiming null (즉시
   assert.equal(normalizeClipTiming({ hits: [{ t: 0.2, dmgRatio: 0 }] }), null, "dmgRatio 0 거부");
   assert.equal(normalizeClipTiming({ hits: [{ t: "0.2", dmgRatio: 0.5 }] }), null, "문자열 t 거부");
   assert.equal(normalizeClipTiming({ hits: [{ t: 0.2, dmgRatio: -0.1 }] }), null, "음수 비율 거부");
+});
+
+test("fist_horse_twin 2연타: 실제 키프레임 정점 0.80s·1.55s · 비율 0.35/0.65(합 1.00) · cancelAfter 1.85s", () => {
+  const defs = sharedGltf.extras.clipDefs;
+  const twin = Array.isArray(defs) ? defs.find((d: any) => d.name === "fist_horse_twin") : defs?.fist_horse_twin;
+  assert.ok(twin, "fist_horse_twin clipDef 존재");
+  assert.equal(twin.role, "family");
+  assert.equal(twin.weapon, "unarmed");
+  assert.equal(twin.duration, 2.2);
+  assert.equal(twin.loop, false);
+  assert.equal(twin.dodgeCancel, true);
+  assert.equal(twin.superArmor, true);
+  assert.equal(twin.cancelAfter, 1.85);
+  assert.equal(twin.hits.length, 2, "2연타");
+  const timing = normalizeClipTiming(twin);
+  assert.ok(timing, "2연타 메타 정규화");
+  assert.deepEqual(timing.hits.map((h: any) => h.t), [0.80, 1.55]);
+  assert.deepEqual(timing.hits.map((h: any) => h.dmgRatio), [0.35, 0.65]);
+  assert.equal(timing.hits.reduce((s: number, h: any) => s + h.dmgRatio, 0), 1, "sum(dmgRatio) === 1.00");
+  assert.equal(timing.hits[0].sfx, "hit");
+  assert.equal(timing.hits[1].sfx, "heavy");
+  assert.equal(timing.cancelAfter, 1.85);
+  assert.equal(timing.dodgeCancel, true);
+  assert.equal(timing.superArmor, true);
+  // 2연타 디스패터로 100 피해 → 0.80s 에 35, 1.55s 에 65 가 발동하고 1.85s 부터 행동 캔슬 가능
+  const d = createHitDispatcher();
+  d.start({ ...timing, clip: "fist_horse_twin", timeScale: 1, totalDmg: 100, duration: twin.duration });
+  assert.equal(d.hasSuperArmor(), true);
+  assert.equal(d.canDodgeCancel(), true);
+  d.step(0.79);
+  assert.equal(d.active.nextIdx, 0, "0.79s 아직 미발동");
+  d.step(0.02); // 0.81s ≥ 0.80
+  assert.equal(d.active.nextIdx, 1, "0.80s 1타 발동");
+  assert.equal(d.active.hits[0].dmg, 35);
+  d.step(0.71); // 1.52s
+  assert.equal(d.active.nextIdx, 1, "1.55s 2타 전");
+  d.step(0.04); // 1.56s ≥ 1.55
+  assert.equal(d.active.nextIdx, 2, "1.55s 2타 발동");
+  assert.equal(d.active.hits[1].dmg, 65);
+  assert.equal(d.canActionCancel(), false, "1.56s 잔심 중에는 행동 캔슬 불가");
+  d.step(0.27); // 1.83s
+  assert.equal(d.canActionCancel(), false, "1.83s < 1.85");
+  d.step(0.03); // 1.86s ≥ 1.85
+  assert.equal(d.canActionCancel(), true, "1.85s cancelAfter 도달 → 행동 캔슬 가능");
+  assert.notEqual(d.active, null, "2.2s 클립은 아직 진행 중");
+  // 런타임 폴백 규약: 팩 미로드 폴백(fist_horse_twin)은 여전히 즉시 1방이다
+  const acts = readText("../src/game/actions.js");
+  assert.match(acts, /const clip = resolved\.source === "fallback" \? null : getClip\(resolved\.clip\);/, "폴백은 clip=null → timing null 유지(즉시 1방)");
 });
 
 // ============================================================

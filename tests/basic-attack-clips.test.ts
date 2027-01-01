@@ -20,6 +20,10 @@ import {
 import * as ANIM from "../tools/models/animations.mjs";
 // @ts-ignore — 공용 24본 스켈레톤 수학
 import { CHARACTER_JOINTS, makeSkeleton, fk, MIXAMO_PREFIX as PREFIX } from "../tools/models/skeleton.mjs";
+// @ts-ignore — 무공 애니메이션 레솔버(순수 JS ESM)
+import { resolveArtAnim, ANIM_PACK_FILES } from "../src/game/martial-anim.js";
+// @ts-ignore — 다단타격 메타 정규화(순수 JS ESM)
+import { normalizeClipTiming } from "../src/game/hit-dispatch.js";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const gltfText = read("../assets/models/shared_anims.gltf");
@@ -338,4 +342,122 @@ test("actions.js: 초식/무공 발동은 기본 공격 클립을 즉시 캔슬�
   assert.match(acts, /playerMesh\?\.playerHero\?\.cancelActionClip\?\.\(\); \/\/ 경공 초식/);
   // 무기 든 기본 공격 때 남아 있는 맨손 클립도 접는다
   assert.match(acts, /else if \(isBareHandClip\(hero\.currentClip\)\) \{[\s\S]{0,120}hero\.cancelActionClip\?\.\(\);/);
+});
+
+// ============================================================
+// 5) fist_horse_twin 2연타 메타 (공용 클립 라이브러리의 첫 다단타격 메타)
+// ============================================================
+test("shared_anims.gltf: 바이너리 버퍼 133,200B 가 14db64a 와 바이트 동일 — 메타데이터만 추가했다", () => {
+  // 13클립 키프레임·채널·accessors·nodes 가 모두 같은 버퍼를 가리킨다(파일 상단의 클립별 데이터 해시 13개 고정과 이중 방어).
+  assert.equal(bin.length, 133200);
+  assert.equal(createHash("sha256").update(bin).digest("hex"),
+    "851130a158422a35265a0facb4a4620cd1e4889039fa8e0ec8e7f653353b9f0f", "버퍼 sha256 (14db64a = 851130a1…3b9f0f)");
+  assert.equal(gltf.buffers[0].byteLength, 133200);
+});
+
+test("fist_horse_twin 2연타 메타: role family · unarmed · hits 0.80s/1.55s(0.35+0.65=1.00) · cancelAfter 1.85s · dodgeCancel · superArmor", () => {
+  const defs = Object.fromEntries(gltf.extras.clipDefs.map((c: any) => [c.name, c]));
+  const twin = defs.fist_horse_twin;
+  assert.ok(twin, "extras.clipDefs.fist_horse_twin 존재");
+  assert.equal(twin.role, "family", "길이 2.2s ∈ [1.8, 3.0] family 범위");
+  assert.equal(twin.weapon, "unarmed");
+  assert.equal(twin.duration, 2.2);
+  assert.equal(twin.loop, false);
+  assert.equal(twin.cancelAfter, 1.85, "잔심 풀린 직후 1.85s (2.2s 의 0.35s 전)");
+  assert.equal(twin.dodgeCancel, true);
+  assert.equal(twin.superArmor, true);
+  assert.equal(twin.hits.length, 2, "2연타");
+  assert.deepEqual(twin.hits.map((h: any) => h.t), [0.80, 1.55]);
+  assert.deepEqual(twin.hits.map((h: any) => h.dmgRatio), [0.35, 0.65]);
+  assert.equal(twin.hits.reduce((s: number, h: any) => s + h.dmgRatio, 0), 1, "sum(dmgRatio) === 1.00");
+  assert.equal(twin.hits[0].sfx, "hit");
+  assert.equal(twin.hits[1].sfx, "heavy");
+  assert.equal(twin.hits[0].stagger, 0.25);
+  assert.equal(twin.hits[1].stagger, 0.55);
+  // 빌더 상수(FIST_HORSE_TWIN_META)와 gltf 가 같은 값
+  for (const [k, v] of Object.entries(ANIM.FIST_HORSE_TWIN_META as Record<string, unknown>))
+    assert.deepEqual(twin[k], v, `clipDefs.fist_horse_twin.${k} == FIST_HORSE_TWIN_META.${k}`);
+  // 다른 12클립 메타는 예전 그대로(hits·role 없음)
+  for (const name of [...CORE6, ...BASIC]) {
+    if (name === "fist_horse_twin") continue;
+    assert.equal(defs[name].hits, undefined, `${name} 에는 hits 없음`);
+    assert.equal(defs[name].role, undefined, `${name} 에는 role 없음`);
+  }
+});
+
+test("fist_horse_twin 타격 시점은 실제 키프레임 봉우리다: 1타 오른 직권 0.80s(pR 1.00) · 2타 활보 쌍권 1.55s(dR 1.00 · dL 0.99+, 1.72s 홀드)", () => {
+  // 45키 = 0.05s 간격 (2.2 / 44) — 메타의 t 가 샘플 키 시각과 정확히 겹친다
+  const keys = Array.from({ length: 45 }, (_, i) => (2.2 * i) / 44);
+  const at = (t: number) => ANIM.fistHorseTwinChannels(t);
+  // 1타: 오른 직권(pR) 최대 = 1.00 은 0.80s 한 곳
+  let bestP = -1, bestPT = -1;
+  for (const t of keys) { const v = at(t).pR; if (v > bestP) { bestP = v; bestPT = t; } }
+  assert.ok(Math.abs(bestPT - 0.80) < 1e-9, `pR 봉우리 t=${bestPT}`);
+  assert.equal(bestP, 1);
+  assert.ok(at(0.75).pR < 0.95 && at(0.85).pR < 0.97, "0.80s 앞뒤로 확실히 내려간다");
+  // 2타: 쌍권 dR 이 1.55s 에 1.00 에 처음 닿아 1.72s 까지 유지, 왼팔 dL 도 1.55s 에 0.99 이상
+  assert.ok(at(1.50).dR < 0.95, "1.50s 는 아직 상승 중");
+  assert.equal(at(1.55).dR, 1);
+  assert.ok(at(1.55).dL >= 0.99, `1.55s 왼팔 dL=${at(1.55).dL}`);
+  for (const t of [1.55, 1.60, 1.65, 1.70]) {
+    assert.equal(at(t).dR, 1, `${t}s dR 홀드`);
+    assert.ok(at(t).dL >= 0.99, `${t}s dL 홀드`);
+  }
+  assert.ok(at(1.75).dR < 1, "1.72s → 1.75s 부터 잔심이 풀린다");
+  assert.ok(at(1.85).dR < 0.70 && at(1.85).dR > 0.50, `cancelAfter 1.85s 는 잔심이 풀려 중립으로 돌아가는 구간 (dR=${at(1.85).dR})`);
+  assert.ok(at(2.15).dR === 0 && at(2.15).dL === 0, "2.15s 중립 복귀 완료");
+});
+
+// ============================================================
+// 6) 기초 권법(basic_fist) → 기마쌍권(fist_horse_twin) 교체 (data/martial-arts.json)
+// ============================================================
+test("data/martial-arts.json: basic_fist 만 anim = { pack: core, family: fist_horse_twin, timeScale: 1 } — palm_strike 참조 6종·나머지 필드는 그대로", () => {
+  const data = JSON.parse(read("../data/martial-arts.json"));
+  assert.equal(data.arts.length, 91, "무공 91종");
+  const basic = data.arts.find((a: any) => a.id === "basic_fist");
+  assert.ok(basic, "basic_fist 존재");
+  assert.equal(basic.name, "기초 권법");
+  assert.deepEqual(basic.anim, { pack: "core", family: "fist_horse_twin", timeScale: 1 }, "기초 권법 anim");
+  // 이름·수치·설명 등 anim 외 필드 무변경
+  assert.equal(basic.kind, "palm");
+  assert.equal(basic.tier, "basic");
+  assert.equal(basic.direction, "defense");
+  assert.deepEqual(basic.bonusPerStage, { attack: 2, maxHp: 4 });
+  assert.deepEqual(basic.balance, { speed: 1.0, energyCost: 1.0, learnDifficulty: 1 });
+  // palm_strike 를 쓰는 6종(형의권·공동 산악권·스승의 기초장·소림 홍권·소림 나한권·북해빙장)은 anim 통째로 그대로
+  const PALM6: Array<[string, number]> = [
+    ["jianghu_xingyi_fist", 1.2], ["kongtong_mountain_fist", 0.9], ["master_basic_palm", 1.05],
+    ["shaolin_hong_fist", 1.1], ["shaolin_arhat_fist", 1], ["bukhae_ice_palm", 1.05],
+  ];
+  for (const [id, ts] of PALM6) {
+    const a = data.arts.find((x: any) => x.id === id);
+    assert.deepEqual({ pack: a.anim.pack, family: a.anim.family, timeScale: a.anim.timeScale },
+      { pack: "anims_palm", family: "palm_strike", timeScale: ts }, `${id} anim 보존`);
+  }
+  // fist_horse_twin 패밀리를 쓰는 무공은 basic_fist 하나뿐이고, palm_strike 참조는 6종으로 줄었다
+  assert.deepEqual(data.arts.filter((a: any) => a.anim?.family === "fist_horse_twin").map((a: any) => a.id), ["basic_fist"]);
+  assert.equal(data.arts.filter((a: any) => a.anim?.family === "palm_strike").length, 6);
+});
+
+test("resolveArtAnim(basic_fist): core 팩의 fist_horse_twin 을 family 로 집고(2연타 메타 보유), 미로드여도 같은 클립 폴백 — anims_palm 을 요청하지 않는다", () => {
+  const data = JSON.parse(read("../data/martial-arts.json"));
+  const basic = data.arts.find((a: any) => a.id === "basic_fist");
+  // core 팩이 로드돼 있으면(hero-player 가 부팅 시 loadClipPack('core')) family 로 직행
+  assert.deepEqual(resolveArtAnim(basic, { hasClip: (n: string) => n === "fist_horse_twin" }),
+    { clip: "fist_horse_twin", source: "family", pack: "core", timeScale: 1, weapon: null });
+  // 아직 레지스트리에 없어도 폴백 클립이 곧 같은 fist_horse_twin 이다
+  assert.deepEqual(resolveArtAnim(basic, { hasClip: () => false }),
+    { clip: "fist_horse_twin", source: "fallback", pack: "core", timeScale: 1, weapon: null });
+  // 공용 클립 팩 core 는 anims_* 파일이 아니라 rig.js CORE_CLIP_PACK(shared_anims.gltf) 이다
+  assert.equal(ANIM_PACK_FILES["core"], undefined, "core 는 ANIM_PACK_FILES 의 anims_* 팩이 아니다");
+  assert.ok(gltf.animations.some((a: any) => a.name === "fist_horse_twin"), "core(shared_anims.gltf)에 fist_horse_twin 클립 존재");
+  // family 로 잡히면 clip.userData = clipDefs 메타 → 정규화 2연타(0.80s 35% · 1.55s 65%) · cancelAfter 1.85s
+  const twinMeta = gltf.extras.clipDefs.find((c: any) => c.name === "fist_horse_twin");
+  const timing = normalizeClipTiming(twinMeta);
+  assert.ok(timing, "fist_horse_twin 2연타 메타 정규화");
+  assert.deepEqual(timing.hits.map((h: any) => h.t), [0.80, 1.55]);
+  assert.deepEqual(timing.hits.map((h: any) => h.dmgRatio), [0.35, 0.65]);
+  assert.equal(timing.cancelAfter, 1.85);
+  assert.equal(timing.superArmor, true);
+  assert.equal(timing.dodgeCancel, true);
 });

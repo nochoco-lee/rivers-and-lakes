@@ -11,6 +11,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+// @ts-ignore — 다단타격 메타 정규화(순수 JS 모듈)
+import { normalizeClipTiming } from "../src/game/hit-dispatch.js";
 
 // ---------- three.min.js (UMD) → globalThis.THREE ----------
 function loadThree() {
@@ -140,6 +142,38 @@ test("registerClipPack + loadClipPack: 새 팩의 클립을 전역 레지스트�
   assert.equal(RIG.getClipPackName("idle"), "core");
   assert.equal(typeof testBow.duration, "number");
   assert.ok(testBow.duration > 0);
+});
+
+// ============================================================
+// 1-b) 공용 클립 메타: shared_anims.gltf 의 배열 clipDefs 도 clip.userData 로 병합
+// ============================================================
+test("loadSharedClips: 배열 extras.clipDefs 도 clip.userData·meta 로 병합 — fist_horse_twin 2연타 메타가 읽힌다", async () => {
+  const bundle = await RIG.loadClipPack("core");
+  const twin = RIG.getClip("fist_horse_twin");
+  const u = twin.userData;
+  assert.equal(u.role, "family");
+  assert.equal(u.weapon, "unarmed");
+  assert.equal(u.cancelAfter, 1.85);
+  assert.equal(u.dodgeCancel, true);
+  assert.equal(u.superArmor, true);
+  assert.equal(u.loop, false);
+  assert.ok(Math.abs(u.duration - 2.2) < 1e-5, `duration=${u.duration} (float32 키 시각 기준 2.2s)`);
+  assert.deepEqual(u.hits.map((h: any) => h.t), [0.80, 1.55]);
+  assert.deepEqual(u.hits.map((h: any) => h.dmgRatio), [0.35, 0.65]);
+  assert.equal(bundle.meta.fist_horse_twin, u, "bundle.meta 와 clip.userData 는 같은 메타 객체");
+  // hits 가 없는 클립은 그대로 (기존 동작 보존)
+  assert.equal(RIG.getClip("idle").userData.hits, undefined);
+  assert.equal(RIG.getClip("walk").userData.hits, undefined);
+  assert.equal(RIG.getClip("idle").userData.loop, true);
+  // 단타 7클립의 clipDefs 메타(peak·kind·hand·label)도 들어온다
+  assert.equal(RIG.getClip("punch_3").userData.label, "왼손 횡훅");
+  assert.equal(RIG.getClip("kick_3").userData.label, "왼발 돌려차기");
+  assert.equal(RIG.getClip("punch_1").userData.peak, 0.2);
+  // hit-dispatch 정규화와 바로 연결된다: fist_horse_twin → 2연타
+  const timing = normalizeClipTiming(u);
+  assert.ok(timing && timing.hits.length === 2);
+  assert.equal(timing.cancelAfter, 1.85);
+  assert.equal(timing.superArmor, true);
 });
 
 // ============================================================

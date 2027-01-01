@@ -9,7 +9,8 @@ const readJson = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.me
 test("data/martial-arts.json: 91/91 전수 anim 매핑 누락 0 · 유효한 팩/패밀리", () => {
   const data = readJson("../data/martial-arts.json");
   assert.equal(data.arts.length, 91, "무공 91종");
-  const validPacks = new Set(Object.keys(ANIM_PACK_FILES));
+  // 'core' 는 rig.js CORE_CLIP_PACK(shared_anims.gltf) — basic_fist 가 기마쌍권(fist_horse_twin) 패밀리를 쓰는 공용 클립 팩
+  const validPacks = new Set([...Object.keys(ANIM_PACK_FILES), "core"]);
   for (const art of data.arts) {
     assert.ok(art.anim, `${art.id}: anim 필드 누락`);
     assert.ok(validPacks.has(art.anim.pack), `${art.id}: 알 수 없는 pack ${art.anim.pack}`);
