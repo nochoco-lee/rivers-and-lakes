@@ -550,6 +550,19 @@
     border-radius:999px; padding:4px 9px; min-height:26px; }
   /* 항주 답수무흔·만년화리 낚시 미니 HUD 필: 낚시 중에만 보인다 — 낚시 중에는 나침반 대신 그 자리에 선다 */
   body.fish-active #compass { display:none; }
+  /* 1인칭 시점 전환 버튼: 하단 중앙(조이스틱·액션 클러스터 사이). 1인칭에서도 해제 수단으로 남는다 */
+  #btnView { position:fixed; left:50%; transform:translateX(-50%);
+    bottom:calc(18px + env(safe-area-inset-bottom)); z-index:21;
+    cursor:pointer; font-family:inherit; }
+  /* 1인칭 경치 감상: HUD 대부분 숨김, 반투명 이동 조이스틱과 전환 버튼만 남긴다
+     (숨김 목록은 src/game/first-person-core.js FP_HIDDEN_HUD_IDS와 일치) */
+  body.first-person #hud, body.first-person #chips, body.first-person #questTracker,
+  body.first-person #compass, body.first-person #edgeMarkers, body.first-person #toast,
+  body.first-person #climbPill, body.first-person #herbPill, body.first-person #fishPill,
+  body.first-person #detailPanel, body.first-person #locOverlay,
+  body.first-person .tbtn { display:none !important; }
+  body.first-person #joyBase { opacity:.45; }
+  body.first-person #btnView { opacity:.6; }
   #fishPill { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:50%;
     transform:translateX(-50%); z-index:23; display:none; align-items:center; gap:8px;
     background:rgba(10,22,30,.82); color:#e8f3ff; border:1.5px solid rgba(255,215,94,.8);
@@ -807,6 +820,7 @@
     <button class="chip" id="btnDetail" title="상세 정보" aria-label="상세 정보"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </span>
 </div>
+<button class="chip" id="btnView" aria-pressed="false" title="1인칭 시점 — 경치 감상 (V)">👁 1인칭</button>
 <div id="climbPill" aria-live="polite">
   <span id="climbPillText">🪵 매화장 0/24 · 00.00s</span>
   <span id="climbPillBest">범인 --.--s</span>

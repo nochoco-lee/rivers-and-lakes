@@ -9,6 +9,7 @@ import { toggleMute, unlockAudio } from "./audio.js";
 import { cancelMenu } from "./actions.js";
 import { toggleArmed } from "./armed.js";
 import { CAM_DEFAULT_PITCH, clampCamPitch } from "./camera-orbit.js";
+import { clampFirstPersonPitch } from "./first-person-core.js";
 
 // ---------- 입력 (PC + 모바일 → 추상 명령) ----------
 export const input = { moveX: 0, moveZ: 0, dash: false, leap: false, attack: false, technique: false, interact: false, disguise: false, meditate: false,
@@ -54,11 +55,15 @@ canvas.addEventListener("pointermove", (e) => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.moved += Math.abs(dx) + Math.abs(dy);
   camYaw -= dx * 0.005;
-  camPitch = clampCamPitch(camPitch + dy * 0.004); // 위로 끌면(dy<0) 하늘 올려다보기
+  // 시점 변경은 1인칭에서도 기존 드래그 그대로. 클램프만 1인칭 범위(위아래 대칭)로 바꾼다.
+  const clampPitch = document.body.classList.contains("first-person")
+    ? clampFirstPersonPitch : clampCamPitch;
+  camPitch = clampPitch(camPitch + dy * 0.004); // 위로 끌면(dy<0) 하늘 올려다보기
   drag.x = e.clientX; drag.y = e.clientY;
 });
 canvas.addEventListener("pointerup", (e) => {
   if (drag && e.pointerId === drag.id && e.pointerType === "mouse" &&
+      !document.body.classList.contains("first-person") && // 1인칭은 경치 감상 — 클릭 공격 없음
       drag.moved < 6 && performance.now() - drag.t < 350) input.attack = true; // 클릭 = 공격
   drag = null;
 });
