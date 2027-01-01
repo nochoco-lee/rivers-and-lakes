@@ -42,7 +42,7 @@ test("resolveArtAnim 우선순위: dedicated → family → fist_horse_twin 폴�
   }
 });
 
-test("anims_palm.gltf: 4종(palm_strike · palm_twin · palm_claw · kick_snap) 5연타 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
+test("anims_palm.gltf: 6종(palm_strike · palm_twin · palm_claw · kick_snap · gaebang_dragon_palm · shaolin_vajra_palm) 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
   const g = readJson("../assets/models/anims_palm.gltf");
   const boneNames = g.nodes.filter((n: any) => n.name.startsWith("mixamorig:")).map((n: any) => n.name);
   assert.equal(boneNames.length, 24, "공용 24본");
@@ -54,17 +54,19 @@ test("anims_palm.gltf: 4종(palm_strike · palm_twin · palm_claw · kick_snap) 
     const f = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
     for (let i = 0; i < f.length; i++) assert.ok(Number.isFinite(f[i]), `비유한 float @${i}`);
   }
-  const expected: Array<[string, number, number]> = [
-    ["palm_strike", 2.4, 5],
-    ["palm_twin", 2.5, 5],
-    ["palm_claw", 2.2, 5],
-    ["kick_snap", 2.3, 5],
+  const expected: Array<[string, string, number, number]> = [
+    ["palm_strike", "family", 2.4, 5],
+    ["palm_twin", "family", 2.5, 5],
+    ["palm_claw", "family", 2.2, 5],
+    ["kick_snap", "family", 2.3, 5],
+    ["gaebang_dragon_palm", "dedicated", 3.6, 7],
+    ["shaolin_vajra_palm", "dedicated", 3.7, 6],
   ];
-  for (const [clipName, duration, hitCount] of expected) {
+  for (const [clipName, role, duration, hitCount] of expected) {
     assert.ok(names.includes(clipName), `클립 누락: ${clipName} (목록: ${names.join(",")})`);
     const meta = g.extras?.clipDefs?.[clipName];
     assert.ok(meta, `extras.clipDefs.${clipName} 존재`);
-    assert.equal(meta.role, "family", `${clipName}.role`);
+    assert.equal(meta.role, role, `${clipName}.role`);
     assert.equal(meta.weapon, "unarmed", `${clipName}.weapon`);
     assert.equal(meta.duration, duration, `${clipName}.duration`);
     assert.equal(meta.loop, false, `${clipName}.loop`);
@@ -123,7 +125,7 @@ test("anims_transition.gltf: 발도/납도 전환 클립 4종(draw_hip · stow_h
   }
 });
 
-test("anims_sword.gltf: 4종(sword_quick · sword_heavy · sword_spin · dao_cleave) 다연타 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
+test("anims_sword.gltf: 7종(sword_quick · sword_heavy · sword_spin · dao_cleave · huashan_plum_bloom · wudang_taiji_sword · emei_golden_sword) 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
   const g = readJson("../assets/models/anims_sword.gltf");
   const boneNames = g.nodes.filter((n: any) => n.name.startsWith("mixamorig:")).map((n: any) => n.name);
   assert.equal(boneNames.length, 24, "공용 24본");
@@ -135,24 +137,28 @@ test("anims_sword.gltf: 4종(sword_quick · sword_heavy · sword_spin · dao_cle
     const f = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
     for (let i = 0; i < f.length; i++) assert.ok(Number.isFinite(f[i]), `비유한 float @${i}`);
   }
-  const expected: Array<[string, string]> = [
-    ["sword_quick", "sword"],
-    ["sword_heavy", "sword"],
-    ["sword_spin", "sword"],
-    ["dao_cleave", "dao"],
+  const expected: Array<[string, string, string, number, number]> = [
+    ["sword_quick", "family", "sword", 1.8, 3.0],
+    ["sword_heavy", "family", "sword", 1.8, 3.0],
+    ["sword_spin", "family", "sword", 1.8, 3.0],
+    ["dao_cleave", "family", "dao", 1.8, 3.0],
+    ["huashan_plum_bloom", "dedicated", "sword", 2.8, 4.5],
+    ["wudang_taiji_sword", "dedicated", "sword", 2.8, 4.5],
+    ["emei_golden_sword", "dedicated", "sword", 2.8, 4.5],
   ];
-  for (const [clipName, weapon] of expected) {
+  for (const [clipName, role, weapon, minDur, maxDur] of expected) {
     assert.ok(names.includes(clipName), `클립 누락: ${clipName}`);
     const meta = g.extras?.clipDefs?.[clipName];
     assert.ok(meta, `extras.clipDefs.${clipName} 존재`);
-    assert.equal(meta.role, "family", `${clipName}.role`);
+    assert.equal(meta.role, role, `${clipName}.role`);
     assert.equal(meta.weapon, weapon, `${clipName}.weapon`);
     assert.equal(meta.loop, false, `${clipName}.loop`);
-    assert.ok(meta.duration >= 1.8 && meta.duration <= 3.0, `${clipName}.duration=${meta.duration}`);
+    assert.ok(meta.duration >= minDur && meta.duration <= maxDur, `${clipName}.duration=${meta.duration}`);
     assert.ok(meta.cancelAfter > 0 && meta.cancelAfter <= meta.duration, `${clipName}.cancelAfter`);
     assert.equal(meta.dodgeCancel, true, `${clipName}.dodgeCancel`);
     assert.equal(meta.superArmor, true, `${clipName}.superArmor`);
-    assert.ok(meta.hits.length >= 4 && meta.hits.length <= 6, `${clipName}.hits=${meta.hits.length}`);
+    const [minH, maxH] = role === "dedicated" ? [6, 9] : [4, 6];
+    assert.ok(meta.hits.length >= minH && meta.hits.length <= maxH, `${clipName}.hits=${meta.hits.length}`);
     let prev = 0, sum = 0;
     for (const h of meta.hits) {
       assert.ok(h.t > prev && h.t < meta.duration, `${clipName}.hit.t=${h.t}`);
@@ -161,4 +167,65 @@ test("anims_sword.gltf: 4종(sword_quick · sword_heavy · sword_spin · dao_cle
     }
     assert.ok(Math.abs(sum - 1) < 1e-6, `${clipName} dmgRatio sum=${sum}`);
   }
+});
+
+const NEW_PACK_EXPECTED: Array<[string, string, string, string, string, number, number]> = [
+  // [pack, clip, role, weapon, 한글 설명, minDur, maxDur]
+  ["anims_staff", "staff_sweep", "family", "staff", "봉법 횡타·쓸기", 1.8, 3.0],
+  ["anims_staff", "staff_thrust", "family", "staff", "봉법 직선 찌르기", 1.8, 3.0],
+  ["anims_staff", "gaebang_dog_staff", "dedicated", "staff", "타구봉법", 2.8, 4.5],
+  ["anims_hidden", "hidden_throw", "family", "unarmed", "암기 투척", 1.8, 3.0],
+  ["anims_hidden", "hidden_fan", "family", "unarmed", "부채 은기", 1.8, 3.0],
+  ["anims_hidden", "dangga_rain", "dedicated", "unarmed", "당가 만천화우", 2.8, 4.5],
+  ["anims_qigong", "qigong_channel", "family", "unarmed", "기공 운기", 1.8, 3.0],
+  ["anims_qigong", "demon_burst", "family", "unarmed", "마공 폭발", 1.8, 3.0],
+  ["anims_qigong", "cheonma_qigong", "dedicated", "unarmed", "천마신공", 2.8, 4.5],
+  ["anims_lightness", "lightness_dash", "family", "unarmed", "경공 돌진", 1.8, 3.0],
+  ["anims_lightness", "lightness_float", "family", "unarmed", "경공 부양", 1.8, 3.0],
+];
+
+for (const [pack, clipName, role, weapon, label, minDur, maxDur] of NEW_PACK_EXPECTED) {
+  test(`${pack}.gltf: ${clipName}(${label}) role=${role} · weapon=${weapon} · 24본 · scale 트랙 0 · 유한 float`, () => {
+    const g = readJson(`../assets/models/${pack}.gltf`);
+    const boneNames = g.nodes.filter((n: any) => n.name.startsWith("mixamorig:")).map((n: any) => n.name);
+    assert.equal(boneNames.length, 24, "공용 24본");
+    const names = g.animations.map((a: any) => a.name);
+    assert.ok(names.includes(clipName), `클립 누락: ${clipName} (목록: ${names.join(",")})`);
+    const scaleTracks = g.animations.flatMap((a: any) => a.channels).filter((c: any) => c.target.path === "scale");
+    assert.equal(scaleTracks.length, 0, "scale 트랙 0개");
+    for (const b of g.buffers) {
+      const buf = Buffer.from(b.uri.split(",")[1], "base64");
+      const f = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+      for (let i = 0; i < f.length; i++) assert.ok(Number.isFinite(f[i]), `비유한 float @${i}`);
+    }
+    const meta = g.extras?.clipDefs?.[clipName];
+    assert.ok(meta, `extras.clipDefs.${clipName} 존재`);
+    assert.equal(meta.role, role, `${clipName}.role`);
+    assert.equal(meta.weapon, weapon, `${clipName}.weapon`);
+    assert.equal(meta.loop, false, `${clipName}.loop`);
+    assert.ok(meta.duration >= minDur && meta.duration <= maxDur, `${clipName}.duration=${meta.duration}`);
+    assert.ok(meta.cancelAfter > 0 && meta.cancelAfter <= meta.duration, `${clipName}.cancelAfter`);
+    assert.equal(meta.dodgeCancel, true, `${clipName}.dodgeCancel`);
+    assert.equal(meta.superArmor, true, `${clipName}.superArmor`);
+    const [minH, maxH] = role === "dedicated" ? [6, 9] : [4, 6];
+    assert.ok(meta.hits.length >= minH && meta.hits.length <= maxH, `${clipName}.hits=${meta.hits.length}`);
+    let prev = 0, sum = 0;
+    for (const h of meta.hits) {
+      assert.ok(h.t > prev && h.t < meta.duration, `${clipName}.hit.t=${h.t}`);
+      prev = h.t;
+      sum += h.dmgRatio;
+    }
+    assert.ok(Math.abs(sum - 1) < 1e-6, `${clipName} dmgRatio sum=${sum}`);
+  });
+}
+
+test("7팩 · 41클립 전 팩 합계 = shared_anims 13 + transition 4 + palm 6 + sword 7 + staff 3 + hidden 3 + qigong 3 + lightness 2", () => {
+  const counts: Record<string, number> = { shared_anims: readJson("../assets/models/shared_anims.gltf").animations.length };
+  for (const pack of Object.keys(ANIM_PACK_FILES)) counts[pack] = readJson(`../assets/models/${ANIM_PACK_FILES[pack as keyof typeof ANIM_PACK_FILES]}`).animations.length;
+  assert.deepEqual(counts, {
+    shared_anims: 13, anims_transition: 4, anims_palm: 6, anims_sword: 7,
+    anims_staff: 3, anims_hidden: 3, anims_qigong: 3, anims_lightness: 2,
+  });
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  assert.equal(total, 41, "총 41클립");
 });

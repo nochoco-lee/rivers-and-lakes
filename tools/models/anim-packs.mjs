@@ -1335,6 +1335,2119 @@ export function daoCleaveHipsAt(t, skels = SKELS) {
 }
 
 // ============================================================
+//  anims_staff #1: staff_sweep — 2.4s 양손 봉법 횡타·원형 쓸기 초식(5연타)
+//    · Hit 1 (0.32s, 14%): [기] 양손 좌→우 수평 횡타
+//    · Hit 2 (0.72s, 15%): [승] 양손 우→좌 역수 횡타
+//    · Hit 3 (1.14s, 16%): [승] 허리 낮춘 전방 하단 쓸기(저횡소)
+//    · Hit 4 (1.56s, 15%): [전] 머리 위로 감아 올리는 거양 회전 예비타
+//    · Hit 5 (1.98s, 40%): [결] 깊게 밟고 들어가 양손으로 후려치는 전력 대횡소 피니시
+//    · 2.04s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const STAFF_SWEEP_META = {
+  role: "family",
+  weapon: "staff",
+  duration: 2.4,
+  loop: false,
+  cancelAfter: 2.04,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.32, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.22 },
+    { t: 0.72, dmgRatio: 0.15, sfx: "hit",    stagger: 0.24 },
+    { t: 1.14, dmgRatio: 0.16, sfx: "hit",    stagger: 0.26 },
+    { t: 1.56, dmgRatio: 0.15, sfx: "whoosh", stagger: 0.24 },
+    { t: 1.98, dmgRatio: 0.40, sfx: "heavy",  fx: "staff_arc", stagger: 0.56 },
+  ],
+};
+
+const STAFF_SWEEP_KEYS = {
+  stance: [[0, 0], [0.16, 0.80], [1.74, 0.86], [1.98, 1.0], [2.14, 0.88], [2.36, 0], [2.4, 0]],
+  // 양손 수평 횡타: 1타(0.32, +→-), 2타(0.72, -→+), 5타 대횡소(1.98, +→-)
+  sweep: [
+    [0, 0], [0.16, 0.78], [0.32, -0.82], [0.46, -0.58],
+    [0.56, -0.78], [0.72, 0.82], [0.86, 0.52], [0.96, 0],
+    [1.64, 0], [1.78, 0.90], [1.98, -0.96], [2.16, -0.60], [2.34, 0], [2.4, 0],
+  ],
+  // 3타 하단 쓸기(1.14): 구간 격리 [0.92..1.36]
+  lowSweep: [[0, 0], [0.94, 0], [1.02, 0.65], [1.14, -0.82], [1.26, -0.45], [1.36, 0], [2.4, 0]],
+  // 4타 머리 위 거양 회전(1.56): 구간 격리 [1.36..1.74]
+  raise: [[0, 0], [1.36, 0], [1.56, 0.92], [1.66, 0.35], [1.74, 0], [2.4, 0]],
+  // 몸통 비틀림 (양손과 일체 회전)
+  twist: [
+    [0, 0], [0.16, 0.34], [0.32, -0.34], [0.48, -0.22],
+    [0.56, -0.30], [0.72, 0.34], [0.88, 0.20],
+    [1.02, 0.28], [1.14, -0.32], [1.28, -0.18],
+    [1.56, -0.26], [1.78, 0.42], [1.98, -0.46], [2.16, -0.28], [2.36, 0], [2.4, 0],
+  ],
+  lean: [
+    [0, 0], [0.16, 0.14], [0.32, 0.24], [0.72, 0.24],
+    [1.02, 0.34], [1.14, 0.44], [1.34, 0.20],
+    [1.56, -0.12], [1.78, 0.12], [1.98, 0.36], [2.16, 0.26], [2.36, 0], [2.4, 0],
+  ],
+  lunge: [[0, 0], [0.32, 0.30], [0.72, 0.34], [1.14, 0.48], [1.56, 0.22], [1.78, 0.24], [1.98, 0.92], [2.16, 0.58], [2.38, 0], [2.4, 0]],
+};
+
+export function staffSweepPose(t) {
+  const st = easeKeys(STAFF_SWEEP_KEYS.stance, t);
+  const sw = easeKeys(STAFF_SWEEP_KEYS.sweep, t);
+  const lw = easeKeys(STAFF_SWEEP_KEYS.lowSweep, t);
+  const rs = easeKeys(STAFF_SWEEP_KEYS.raise, t);
+  const tw = easeKeys(STAFF_SWEEP_KEYS.twist, t);
+  const ln = easeKeys(STAFF_SWEEP_KEYS.lean, t);
+  const lg = easeKeys(STAFF_SWEEP_KEYS.lunge, t);
+
+  const swMag = Math.abs(sw), lwMag = Math.abs(lw);
+
+  const hipsQ = qEuler(0.06 * ln, 0.28 * tw, 0);
+  const spineQ = qEuler(0.14 * ln, 0.30 * tw, -0.05 * sw - 0.06 * lw);
+  const spine1Q = qEuler(0.10 * ln, 0.26 * tw, -0.03 * sw - 0.04 * lw);
+  const spine2Q = qEuler(0.06 * ln, 0.20 * tw, 0);
+  const neckQ = qEuler(-0.10 * ln, -0.34 * tw, 0);
+  const headQ = qEuler(-0.08 * ln, -0.32 * tw, 0);
+
+  // 양손 공통 스윙(봉을 두 손으로 쥐고 전방에서 함께 회전·쓸기)
+  const armXCommon = -0.34 * st - 0.72 * swMag - 0.34 * lwMag - 1.56 * rs;
+  const armYawCommon = 0.52 * sw + 0.54 * lw;
+
+  // 오른팔(봉 뒤/중앙 파지)
+  const rArmX = armXCommon - 0.14 * swMag;
+  const rArmY = armYawCommon + 0.14 * st;
+  const rArmZ = -0.14 * st - 0.06 * swMag;
+  const rBend = -0.58 * st - 0.18 * swMag - 0.22 * rs;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.12, rBend));
+
+  // 왼팔(봉 앞/보조 파지 — 오른손과 같은 방향으로 따라 이동하며 봉 거리 유지)
+  const lArmX = armXCommon - 0.28 * st - 0.08 * swMag;
+  const lArmY = armYawCommon - 0.22 * st;
+  const lArmZ = -0.16 * st + 0.06 * swMag;
+  const lBend = -0.78 * st - 0.14 * swMag - 0.20 * rs;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.12, lBend));
+
+  // 낮고 안정된 봉법 기마·전방 보법 (뒷발 들림 억제)
+  const hipL = qEuler(-0.30 * st - 0.18 * lg - 0.08 * lwMag, 0, 0.12 * st);
+  const hipR = qEuler(0.18 * st + 0.16 * lg + 0.06 * lwMag, 0, -0.12 * st);
+  const kneeL = qX(0.42 * st + 0.20 * lg + 0.14 * lwMag);
+  const kneeR = qX(0.22 * st + 0.12 * lg + 0.10 * lwMag);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.12 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.05 * lg, -0.12 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.10 * st + 0.12 * swMag), RightShoulder: qY(0.10 * st - 0.12 * swMag),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(-0.20 * st, 0.10 * sw, 0),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.18 * st + 0.14 * sw - 0.22 * rs, -0.08 * sw, 0),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function staffSweepHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(STAFF_SWEEP_KEYS.lunge, t);
+  const tw = easeKeys(STAFF_SWEEP_KEYS.twist, t);
+  return groundedHips(staffSweepPose(t), [0.025 * tw, 0.20 * lg], skels);
+}
+
+// ============================================================
+//  anims_staff #2: staff_thrust — 2.2s 양손 봉법 직선 연환 찌르기 초식(5연타)
+//    · Hit 1 (0.26s, 14%): [기] 양손 중단 직선 찌르기
+//    · Hit 2 (0.64s, 15%): [승] 깊게 당겼다 내미는 연환 찌르기
+//    · Hit 3 (1.02s, 15%): [승] 상단 사선 올려 찌르기
+//    · Hit 4 (1.38s, 16%): [전] 하단 찌르기(하체 견제)
+//    · Hit 5 (1.80s, 40%): [결] 큰 축기 뒤 전신 체중 실어 꿰뚫는 파천 찌르기 피니시
+//    · 1.86s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const STAFF_THRUST_META = {
+  role: "family",
+  weapon: "staff",
+  duration: 2.2,
+  loop: false,
+  cancelAfter: 1.86,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.26, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.20 },
+    { t: 0.64, dmgRatio: 0.15, sfx: "hit",    stagger: 0.22 },
+    { t: 1.02, dmgRatio: 0.15, sfx: "hit",    stagger: 0.22 },
+    { t: 1.38, dmgRatio: 0.16, sfx: "whoosh", stagger: 0.24 },
+    { t: 1.80, dmgRatio: 0.40, sfx: "heavy",  fx: "staff_pierce", stagger: 0.56 },
+  ],
+};
+
+const STAFF_THRUST_KEYS = {
+  stance: [[0, 0], [0.14, 0.80], [1.56, 0.88], [1.80, 1.0], [1.94, 0.90], [2.16, 0], [2.2, 0]],
+  // 양손 직선 찌르기 펌프: 음수=후방 당김(축기), 양수=전방 뻗음(타격)
+  pump: [
+    [0, 0], [0.12, -0.58], [0.26, 0.92], [0.36, 0.68],
+    [0.50, -0.68], [0.64, 0.96], [0.74, 0.72],
+    [0.88, -0.60], [1.02, 0.92], [1.14, 0.66],
+    [1.26, -0.56], [1.38, 0.90], [1.48, 0.60],
+    [1.62, -0.92], [1.80, 1.18], [1.94, 0.96], [2.14, 0], [2.2, 0],
+  ],
+  // 찌르기 높이 보정: +1=상단(3타 1.02), -1=하단(4타 1.38)
+  aim: [
+    [0, 0], [0.80, 0], [1.02, 0.88], [1.18, 0.20],
+    [1.26, -0.15], [1.38, -0.82], [1.52, -0.25], [1.62, 0], [2.2, 0],
+  ],
+  twist: [
+    [0, 0], [0.12, -0.30], [0.26, 0.34],
+    [0.50, -0.34], [0.64, 0.38],
+    [0.88, -0.30], [1.02, 0.34],
+    [1.26, -0.28], [1.38, 0.32],
+    [1.62, -0.44], [1.80, 0.48], [1.94, 0.36], [2.14, 0], [2.2, 0],
+  ],
+  lean: [
+    [0, 0], [0.12, 0.08], [0.26, 0.28],
+    [0.50, 0.08], [0.64, 0.30],
+    [0.88, 0.06], [1.02, 0.16],
+    [1.26, 0.26], [1.38, 0.44],
+    [1.62, 0.08], [1.80, 0.42], [1.94, 0.32], [2.14, 0], [2.2, 0],
+  ],
+  lunge: [[0, 0], [0.26, 0.30], [0.64, 0.46], [1.02, 0.38], [1.38, 0.52], [1.62, 0.24], [1.80, 0.96], [1.96, 0.62], [2.16, 0], [2.2, 0]],
+};
+
+export function staffThrustPose(t) {
+  const st = easeKeys(STAFF_THRUST_KEYS.stance, t);
+  const pm = easeKeys(STAFF_THRUST_KEYS.pump, t);
+  const am = easeKeys(STAFF_THRUST_KEYS.aim, t);
+  const tw = easeKeys(STAFF_THRUST_KEYS.twist, t);
+  const ln = easeKeys(STAFF_THRUST_KEYS.lean, t);
+  const lg = easeKeys(STAFF_THRUST_KEYS.lunge, t);
+
+  const ext = Math.max(0, pm), back = Math.max(0, -pm);
+  const hi = Math.max(0, am), lo = Math.max(0, -am);
+
+  const hipsQ = qEuler(0.06 * ln, 0.28 * tw, 0);
+  const spineQ = qEuler(0.14 * ln, 0.30 * tw, 0);
+  const spine1Q = qEuler(0.10 * ln, 0.26 * tw, 0);
+  const spine2Q = qEuler(0.06 * ln, 0.20 * tw, 0);
+  const neckQ = qEuler(-0.10 * ln, -0.34 * tw, 0);
+  const headQ = qEuler(-0.08 * ln, -0.32 * tw, 0);
+
+  // 오른팔(봉 뒤 손잡이): 후방 축기(back) ↔ 정면 밀어내기(ext), 상/하단 각도(hi/lo)
+  const rArmX = -0.22 * st - 0.92 * ext + 0.34 * back - 0.42 * hi + 0.36 * lo;
+  const rArmY = -0.14 * ext - 0.10 * back;
+  const rArmZ = -0.08 * st + 0.08 * ext;
+  const rBend = -0.78 * st + 0.56 * ext - 0.48 * back;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.12, rBend));
+
+  // 왼팔(봉 앞 보조): 오른손과 나란히 전방으로 뻗어 직선 궤도 유지
+  const lArmX = -0.44 * st - 0.88 * ext + 0.18 * back - 0.44 * hi + 0.34 * lo;
+  const lArmY = -0.26 * st - 0.06 * ext;
+  const lArmZ = -0.12 * st;
+  const lBend = -0.82 * st + 0.56 * ext - 0.32 * back;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.12, lBend));
+
+  // 전방 직선 보법 (뒷발 들림 억제)
+  const hipL = qEuler(-0.30 * st - 0.18 * lg - 0.06 * lo, 0, 0.11 * st);
+  const hipR = qEuler(0.18 * st + 0.16 * lg + 0.06 * lo, 0, -0.11 * st);
+  const kneeL = qX(0.42 * st + 0.20 * lg + 0.12 * lo);
+  const kneeR = qX(0.20 * st + 0.12 * lg + 0.08 * lo);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.11 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.05 * lg, -0.11 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.10 * st + 0.14 * ext), RightShoulder: qY(0.10 * st + 0.18 * ext - 0.16 * back),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(-0.18 * st - 0.14 * ext, 0, 0),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.20 * st - 0.18 * ext, 0, 0),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function staffThrustHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(STAFF_THRUST_KEYS.lunge, t);
+  const tw = easeKeys(STAFF_THRUST_KEYS.twist, t);
+  return groundedHips(staffThrustPose(t), [0.02 * tw, 0.22 * lg], skels);
+}
+
+// ============================================================
+//  anims_hidden #1: hidden_throw — 2.0s 한 손 날렵 암기 투척 초식(5연타)
+//    · Hit 1 (0.22s, 15%): [기] 오른손 측면 재빠른 1연 비침 투척
+//    · Hit 2 (0.54s, 15%): [승] 왼손 역수 연속 투척
+//    · Hit 3 (0.88s, 16%): [승] 오른손 소매 털기 정면 투척
+//    · Hit 4 (1.24s, 16%): [전] 몸을 낮춘 측면 스텝 왼손 저자세 투척
+//    · Hit 5 (1.62s, 38%): [결] 허리 뒤까지 크게 감아 쏘아 보내는 연주비침 피니시
+//    · 1.70s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const HIDDEN_THROW_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.0,
+  loop: false,
+  cancelAfter: 1.70,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.22, dmgRatio: 0.15, sfx: "whoosh", stagger: 0.16 },
+    { t: 0.54, dmgRatio: 0.15, sfx: "whoosh", stagger: 0.16 },
+    { t: 0.88, dmgRatio: 0.16, sfx: "hit",    stagger: 0.18 },
+    { t: 1.24, dmgRatio: 0.16, sfx: "hit",    stagger: 0.18 },
+    { t: 1.62, dmgRatio: 0.38, sfx: "heavy",  fx: "hidden_dart", stagger: 0.42 },
+  ],
+};
+
+const HIDDEN_THROW_KEYS = {
+  stance: [[0, 0], [0.12, 0.72], [1.44, 0.82], [1.62, 1.0], [1.74, 0.86], [1.96, 0], [2.0, 0]],
+  // 오른손 투척: 음수=장전(뒤/가슴 앞), 양수=전방 날렵 스냅 투척 (1타 0.22, 3타 0.88, 5타 1.62)
+  rThrow: [
+    [0, 0], [0.10, -0.68], [0.22, 0.98], [0.32, 0.62], [0.42, 0],
+    [0.74, -0.72], [0.88, 1.02], [0.98, 0.64], [1.10, 0],
+    [1.46, -0.96], [1.62, 1.18], [1.76, 0.82], [1.96, 0], [2.0, 0],
+  ],
+  // 왼손 투척: 2타(0.54), 4타 저자세(1.24)
+  lThrow: [
+    [0, 0], [0.40, 0], [0.44, -0.68], [0.54, 0.98], [0.64, 0.58], [0.74, 0],
+    [1.08, 0], [1.12, -0.72], [1.24, 1.02], [1.34, 0.62], [1.46, 0], [2.0, 0],
+  ],
+  // 4타 저자세 회피 숙임
+  duck: [[0, 0], [1.06, 0], [1.24, 1.0], [1.38, 0.35], [1.48, 0], [2.0, 0]],
+  // 좌우 민첩 체중 이동
+  sidestep: [[0, 0], [0.22, -0.05], [0.54, 0.06], [0.88, -0.05], [1.24, 0.11], [1.62, -0.06], [1.96, 0], [2.0, 0]],
+  twist: [
+    [0, 0], [0.10, -0.34], [0.22, 0.42],
+    [0.42, 0.34], [0.54, -0.44],
+    [0.74, -0.38], [0.88, 0.46],
+    [1.10, 0.36], [1.24, -0.46],
+    [1.46, -0.52], [1.62, 0.58], [1.76, 0.40], [1.96, 0], [2.0, 0],
+  ],
+  lean: [
+    [0, 0], [0.22, 0.24], [0.54, 0.22], [0.88, 0.28], [1.24, 0.42], [1.46, 0.12], [1.62, 0.38], [1.96, 0], [2.0, 0],
+  ],
+  lunge: [[0, 0], [0.22, 0.24], [0.54, 0.18], [0.88, 0.34], [1.24, 0.26], [1.46, 0.14], [1.62, 0.72], [1.76, 0.46], [1.96, 0], [2.0, 0]],
+};
+
+export function hiddenThrowPose(t) {
+  const st = easeKeys(HIDDEN_THROW_KEYS.stance, t);
+  const rt = easeKeys(HIDDEN_THROW_KEYS.rThrow, t);
+  const lt = easeKeys(HIDDEN_THROW_KEYS.lThrow, t);
+  const dk = easeKeys(HIDDEN_THROW_KEYS.duck, t);
+  const tw = easeKeys(HIDDEN_THROW_KEYS.twist, t);
+  const ln = easeKeys(HIDDEN_THROW_KEYS.lean, t);
+  const lg = easeKeys(HIDDEN_THROW_KEYS.lunge, t);
+
+  const rOut = Math.max(0, rt), rBack = Math.max(0, -rt);
+  const lOut = Math.max(0, lt), lBack = Math.max(0, -lt);
+
+  const hipsQ = qEuler(0.06 * ln + 0.08 * dk, 0.28 * tw, 0);
+  const spineQ = qEuler(0.14 * ln + 0.10 * dk, 0.30 * tw, 0);
+  const spine1Q = qEuler(0.10 * ln + 0.06 * dk, 0.26 * tw, 0);
+  const spine2Q = qEuler(0.06 * ln, 0.20 * tw, 0);
+  const neckQ = qEuler(-0.10 * ln, -0.34 * tw, 0);
+  const headQ = qEuler(-0.08 * ln, -0.32 * tw, 0);
+
+  // 오른팔: 가슴/허리 뒤로 감아 당겼다(rBack) 전방 일직선 스냅 투척(rOut)
+  const rArmX = -0.22 * st - 1.18 * rOut + 0.42 * rBack;
+  const rArmY = -0.18 * rOut - 0.36 * rBack;
+  const rArmZ = -0.14 * st - 0.12 * rBack + 0.08 * rOut;
+  const rBend = -0.68 * st + 0.46 * rOut - 0.56 * rBack;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  // 왼팔: 반대쪽 연속 비침 투척(lOut/lBack)
+  const lArmX = -0.22 * st - 1.18 * lOut + 0.42 * lBack;
+  const lArmY = 0.18 * lOut + 0.36 * lBack;
+  const lArmZ = 0.14 * st + 0.12 * lBack - 0.08 * lOut;
+  const lBend = -0.68 * st + 0.46 * lOut - 0.56 * lBack;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.10, lBend));
+
+  // 민첩한 낮은 보법 (뒷발 들림 억제)
+  const hipL = qEuler(-0.28 * st - 0.16 * lg - 0.18 * dk, 0, 0.10 * st);
+  const hipR = qEuler(0.18 * st + 0.14 * lg - 0.16 * dk, 0, -0.10 * st);
+  const kneeL = qX(0.38 * st + 0.18 * lg + 0.28 * dk);
+  const kneeR = qX(0.22 * st + 0.12 * lg + 0.24 * dk);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.10 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.05 * lg, -0.10 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.12 * lOut + 0.12 * lBack), RightShoulder: qY(0.12 * rOut - 0.12 * rBack),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(-0.36 * lOut + 0.26 * lBack, 0, 0),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.36 * rOut + 0.26 * rBack, 0, 0),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function hiddenThrowHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(HIDDEN_THROW_KEYS.lunge, t);
+  const ss = easeKeys(HIDDEN_THROW_KEYS.sidestep, t);
+  return groundedHips(hiddenThrowPose(t), [ss, 0.16 * lg], skels);
+}
+
+// ============================================================
+//  anims_hidden #2: hidden_fan — 2.2s 양손 부채꼴·교차 산탄 투척 초식(5연타)
+//    · Hit 1 (0.28s, 14%): [기] 양손을 가슴 앞에서 좌우로 활짝 펼쳐 쏘는 부채꼴 산탄
+//    · Hit 2 (0.64s, 15%): [승] 오른손 상단 · 왼손 하단 교차 산탄 투척
+//    · Hit 3 (1.00s, 15%): [승] 왼손 상단 · 오른손 하단 역교차 산탄 투척
+//    · Hit 4 (1.38s, 16%): [전] 양손을 허리에서 끌어올려 전방 상단으로 펼치는 상승 산탄
+//    · Hit 5 (1.78s, 40%): [결] 깊게 웅크렸다가 양손을 전방 좌우로 폭발적으로 흩뿌리는 만천 부채꼴 피니시
+//    · 1.86s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const HIDDEN_FAN_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.2,
+  loop: false,
+  cancelAfter: 1.86,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.28, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.16 },
+    { t: 0.64, dmgRatio: 0.15, sfx: "whoosh", stagger: 0.18 },
+    { t: 1.00, dmgRatio: 0.15, sfx: "hit",    stagger: 0.18 },
+    { t: 1.38, dmgRatio: 0.16, sfx: "hit",    stagger: 0.20 },
+    { t: 1.78, dmgRatio: 0.40, sfx: "heavy",  fx: "hidden_fan", stagger: 0.46 },
+  ],
+};
+
+const HIDDEN_FAN_KEYS = {
+  stance: [[0, 0], [0.12, 0.76], [1.56, 0.86], [1.78, 1.0], [1.94, 0.82], [2.16, 0], [2.2, 0]],
+  // 양손 가슴 안쪽 장전(gather): 각 타격 직전 교차로 모으기
+  gather: [
+    [0, 0], [0.14, 0.92], [0.22, 0.24], [0.28, 0],
+    [0.44, 0], [0.50, 0.86], [0.58, 0.22], [0.64, 0],
+    [0.80, 0], [0.86, 0.86], [0.94, 0.22], [1.00, 0],
+    [1.16, 0], [1.24, 0.90], [1.32, 0.18], [1.38, 0],
+    [1.54, 0], [1.62, 1.08], [1.72, 0.20], [1.78, 0],
+    [2.2, 0],
+  ],
+  // 양손 전방 부채꼴 전개(fan): 양손이 동시에 전방 좌우로 활짝 펼쳐짐
+  fan: [
+    [0, 0], [0.16, 0], [0.28, 0.96], [0.38, 0.62], [0.46, 0],
+    [0.52, 0], [0.64, 0.94], [0.74, 0.56], [0.82, 0],
+    [0.88, 0], [1.00, 0.94], [1.10, 0.56], [1.18, 0],
+    [1.26, 0], [1.38, 0.98], [1.48, 0.58], [1.56, 0],
+    [1.64, 0], [1.78, 1.24], [1.94, 0.84], [2.16, 0], [2.2, 0],
+  ],
+  // 상·하 교차 산탄: +1 = 오른손 상단/왼손 하단(2타), -1 = 왼손 상단/오른손 하단(3타)
+  hl: [
+    [0, 0], [0.44, 0], [0.64, 1.0], [0.76, 0.40], [0.84, 0],
+    [1.00, -1.0], [1.12, -0.40], [1.20, 0], [2.2, 0],
+  ],
+  // 4타 상승 산탄
+  rise: [[0, 0], [1.16, 0], [1.38, 1.0], [1.50, 0.45], [1.58, 0], [2.2, 0]],
+  // 5타 전 웅크림(crouch)
+  crouch: [[0, 0], [1.48, 0], [1.62, 1.0], [1.74, 0.42], [1.82, 0.14], [2.04, 0], [2.2, 0]],
+  // 상체 회전(교차 타격 리듬)
+  twist: [
+    [0, 0], [0.14, 0], [0.28, 0.04],
+    [0.50, -0.26], [0.64, 0.24],
+    [0.86, 0.26], [1.00, -0.24],
+    [1.24, 0], [1.38, 0],
+    [1.62, -0.10], [1.78, 0.12], [1.98, 0], [2.2, 0],
+  ],
+  lean: [
+    [0, 0], [0.14, -0.06], [0.28, 0.22],
+    [0.50, 0.14], [0.64, 0.24],
+    [0.86, 0.14], [1.00, 0.24],
+    [1.24, 0.34], [1.38, -0.06],
+    [1.62, 0.44], [1.78, 0.36], [1.94, 0.20], [2.16, 0], [2.2, 0],
+  ],
+  lunge: [
+    [0, 0], [0.28, 0.22], [0.64, 0.26], [1.00, 0.26], [1.38, 0.32],
+    [1.62, 0.18], [1.78, 0.76], [1.94, 0.48], [2.16, 0], [2.2, 0],
+  ],
+};
+
+export function hiddenFanPose(t) {
+  const st = easeKeys(HIDDEN_FAN_KEYS.stance, t);
+  const g = easeKeys(HIDDEN_FAN_KEYS.gather, t);
+  const f = easeKeys(HIDDEN_FAN_KEYS.fan, t);
+  const hl = easeKeys(HIDDEN_FAN_KEYS.hl, t);
+  const rs = easeKeys(HIDDEN_FAN_KEYS.rise, t);
+  const cr = easeKeys(HIDDEN_FAN_KEYS.crouch, t);
+  const tw = easeKeys(HIDDEN_FAN_KEYS.twist, t);
+  const ln = easeKeys(HIDDEN_FAN_KEYS.lean, t);
+  const lg = easeKeys(HIDDEN_FAN_KEYS.lunge, t);
+
+  const rHigh = Math.max(0, hl), rLow = Math.max(0, -hl);
+  const lHigh = Math.max(0, -hl), lLow = Math.max(0, hl);
+
+  const hipsQ = qEuler(0.06 * ln + 0.12 * cr, 0.20 * tw, 0);
+  const spineQ = qEuler(0.14 * ln + 0.14 * cr - 0.10 * rs, 0.22 * tw, 0);
+  const spine1Q = qEuler(0.10 * ln + 0.08 * cr - 0.08 * rs, 0.18 * tw, 0);
+  const spine2Q = qEuler(0.06 * ln - 0.06 * rs, 0.14 * tw, 0);
+  const neckQ = qEuler(-0.12 * ln - 0.08 * cr + 0.06 * rs, -0.24 * tw, 0);
+  const headQ = qEuler(-0.10 * ln - 0.06 * cr + 0.04 * rs, -0.20 * tw, 0);
+
+  // 오른팔: 가슴 앞 모음(g, +Z 안쪽) → 전방 좌우 부채꼴 전개(f, -Y/-Z 바깥쪽) + 상하 교차 + 상승
+  const rArmX = -0.24 * st - 0.68 * g - 1.06 * f - 0.26 * rHigh + 0.20 * rLow - 0.34 * rs;
+  const rArmY = 0.26 * g - 0.56 * f;
+  const rArmZ = -0.14 * st + 0.42 * g - 0.28 * f;
+  const rBend = -0.72 * st - 0.66 * g + 0.54 * f;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.12, rBend));
+
+  // 왼팔: 거울 대칭 + 역교차(lHigh/lLow) + 상승
+  const lArmX = -0.24 * st - 0.68 * g - 1.06 * f - 0.26 * lHigh + 0.20 * lLow - 0.34 * rs;
+  const lArmY = -0.26 * g + 0.56 * f;
+  const lArmZ = 0.14 * st - 0.42 * g + 0.28 * f;
+  const lBend = -0.72 * st - 0.66 * g + 0.54 * f;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.12, lBend));
+
+  // 안정된 낮은 마보·전궁 보법 (웅크림 및 피니시 뒷발 접지 유지)
+  const hipL = qEuler(-0.28 * st - 0.16 * lg - 0.28 * cr, 0, 0.12 * st);
+  const hipR = qEuler(0.16 * st + 0.14 * lg - 0.24 * cr, 0, -0.12 * st);
+  const kneeL = qX(0.36 * st + 0.18 * lg + 0.42 * cr);
+  const kneeR = qX(0.22 * st + 0.12 * lg + 0.38 * cr);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.12 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.05 * lg, -0.12 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(0.14 * g - 0.18 * f), RightShoulder: qY(-0.14 * g + 0.18 * f),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(-0.34 * f + 0.24 * g, 0, -0.18 * f),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.34 * f + 0.24 * g, 0, 0.18 * f),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function hiddenFanHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(HIDDEN_FAN_KEYS.lunge, t);
+  const tw = easeKeys(HIDDEN_FAN_KEYS.twist, t);
+  return groundedHips(hiddenFanPose(t), [0.04 * tw, 0.18 * lg], skels);
+}
+
+// ============================================================
+//  anims_qigong #1: qigong_channel — 2.4s 단전 기운 응집 · 호신강기 전개(4연타)
+//    · Hit 1 (0.42s, 18%): [기] 마보 침신 후 양손을 넓게 감아 단전으로 끌어모으는 1차 파동
+//    · Hit 2 (0.90s, 20%): [승] 단전에서 가슴 앞까지 기운을 끌어올리는 내공 응집 파동
+//    · Hit 3 (1.40s, 22%): [전] 양손을 머리 위 하늘로 치켜세워 천지기를 받아들이는 수렴 파동
+//    · Hit 4 (1.92s, 40%): [결] 깊게 웅크려 압축한 뒤 양장을 사방으로 폭발 전개하는 호신강기 링 피니시
+//    · 2.04s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const QIGONG_CHANNEL_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.4,
+  loop: false,
+  cancelAfter: 2.04,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.42, dmgRatio: 0.18, sfx: "whoosh", stagger: 0.16 },
+    { t: 0.90, dmgRatio: 0.20, sfx: "hit",    stagger: 0.20 },
+    { t: 1.40, dmgRatio: 0.22, sfx: "hit",    stagger: 0.22 },
+    { t: 1.92, dmgRatio: 0.40, sfx: "heavy",  fx: "qigong_ring", stagger: 0.46 },
+  ],
+};
+
+const QIGONG_CHANNEL_KEYS = {
+  // 마보(馬步) 기마세 유지
+  stance: [[0, 0], [0.22, 0.85], [1.92, 1.0], [2.12, 0.72], [2.36, 0], [2.4, 0]],
+  // 1타 전 외곽 쓸기(sweepOut): 양팔을 넓게 벌려 외기를 끌어들임
+  sweepOut: [[0, 0], [0.18, 0.92], [0.34, 0.22], [0.42, 0], [2.4, 0]],
+  // 단전 응집(dantian): 양손을 아랫배 앞 작은 공 형태로 모음
+  dantian: [
+    [0, 0], [0.24, 0], [0.42, 1.0], [0.58, 0.72], [0.72, 0], [2.4, 0],
+  ],
+  // 2타 가슴 앞 상승 응집(chest)
+  chest: [
+    [0, 0], [0.58, 0], [0.90, 1.0], [1.08, 0.42], [1.20, 0], [2.4, 0],
+  ],
+  // 3타 천지기 흡수(sky): 양팔을 머리 위로 활짝 치켜올림
+  sky: [
+    [0, 0], [1.08, 0], [1.40, 1.0], [1.56, 0.35], [1.66, 0], [2.4, 0],
+  ],
+  // 4타 직전 압축·웅크림(compress)
+  compress: [
+    [0, 0], [1.52, 0], [1.72, 1.0], [1.84, 0.26], [1.92, 0], [2.4, 0],
+  ],
+  // 4타 호신강기 폭발 전개(burst)
+  burst: [
+    [0, 0], [1.76, 0], [1.92, 1.0], [2.10, 0.78], [2.34, 0], [2.4, 0],
+  ],
+  // 가슴 펴기·상체 호흡(breath): 음수=살짝 젖힘(기운 확장), 양수=살짝 숙임(응집)
+  breath: [
+    [0, 0], [0.18, -0.08], [0.42, 0.20], [0.90, 0.04],
+    [1.40, -0.18], [1.72, 0.34], [1.92, -0.12], [2.12, -0.06], [2.36, 0], [2.4, 0],
+  ],
+  // 약간의 하체 침강(squat): 압축과 마보 피니시에서 묵직한 중심 유지
+  squat: [
+    [0, 0], [0.42, 0.45], [0.90, 0.32], [1.40, 0.14],
+    [1.72, 0.96], [1.92, 0.56], [2.12, 0.34], [2.36, 0], [2.4, 0],
+  ],
+};
+
+export function qigongChannelPose(t) {
+  const st = easeKeys(QIGONG_CHANNEL_KEYS.stance, t);
+  const sw = easeKeys(QIGONG_CHANNEL_KEYS.sweepOut, t);
+  const dt = easeKeys(QIGONG_CHANNEL_KEYS.dantian, t);
+  const ch = easeKeys(QIGONG_CHANNEL_KEYS.chest, t);
+  const sk = easeKeys(QIGONG_CHANNEL_KEYS.sky, t);
+  const cp = easeKeys(QIGONG_CHANNEL_KEYS.compress, t);
+  const bu = easeKeys(QIGONG_CHANNEL_KEYS.burst, t);
+  const br = easeKeys(QIGONG_CHANNEL_KEYS.breath, t);
+  const sq = easeKeys(QIGONG_CHANNEL_KEYS.squat, t);
+
+  const hipsQ = qEuler(0.06 * br + 0.08 * sq, 0, 0);
+  const spineQ = qEuler(0.10 * br + 0.08 * sq, 0, 0);
+  const spine1Q = qEuler(0.08 * br, 0, 0);
+  const spine2Q = qEuler(0.06 * br, 0, 0);
+  const neckQ = qEuler(-0.12 * sk - 0.08 * br, 0, 0);
+  const headQ = qEuler(-0.12 * sk - 0.06 * br, 0, 0);
+
+  // 오른팔 대칭 운기 궤적:
+  //   sweepOut(외곽) → dantian(단전 앞) → chest(가슴 앞) → sky(머리 위) → compress(가슴 밀착) → burst(전방 좌우 폭발)
+  const rArmX = -0.18 * st - 0.55 * sw - 0.24 * dt - 1.04 * ch - 2.38 * sk - 0.44 * cp - 1.38 * bu;
+  const rArmY = -0.45 * sw + 0.30 * dt + 0.24 * ch + 0.42 * cp - 0.48 * bu;
+  const rArmZ = -0.16 * st - 0.62 * sw + 0.28 * dt + 0.28 * ch - 0.28 * sk + 0.30 * cp - 0.24 * bu;
+  const rBend = -0.44 * st - 0.24 * sw - 0.72 * dt - 0.92 * ch - 0.16 * sk - 0.96 * cp - 0.14 * bu;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  // 왼팔 정확 거울 대칭
+  const lArmX = rArmX;
+  const lArmY = -rArmY;
+  const lArmZ = -rArmZ;
+  const lBend = rBend;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.10, lBend));
+
+  // 묵직한 대칭 마보(馬步) — 양발 완전 접지 유지
+  const hipL = qEuler(-0.26 * st - 0.30 * sq, 0.10 * st, 0.18 * st);
+  const hipR = qEuler(-0.26 * st - 0.30 * sq, -0.10 * st, -0.18 * st);
+  const kneeL = qX(0.32 * st + 0.48 * sq);
+  const kneeR = qX(0.32 * st + 0.48 * sq);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.14 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qY(-0.14 * st));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.12 * sw + 0.14 * dt + 0.16 * cp - 0.18 * bu),
+    RightShoulder: qY(0.12 * sw - 0.14 * dt - 0.16 * cp + 0.18 * bu),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(-0.28 * bu + 0.18 * dt + 0.24 * ch, 0, -0.22 * bu),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.28 * bu + 0.18 * dt + 0.24 * ch, 0, 0.22 * bu),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.04 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.04 * st),
+  });
+}
+export function qigongChannelHipsAt(t, skels = SKELS) {
+  return groundedHips(qigongChannelPose(t), [0, 0], skels);
+}
+
+// ============================================================
+//  anims_qigong #2: demon_burst — 2.3s 웅크림 흡기 · 혈기 폭발(4연타)
+//    · Hit 1 (0.34s, 18%): [기] 상체를 낮게 내밀며 오른팔 흡정 갈퀴를 전방으로 뻗기
+//    · Hit 2 (0.78s, 20%): [승] 양팔을 거칠게 몸 안쪽으로 끌어당기는 흡기(吸氣) 폭흡 파동
+//    · Hit 3 (1.24s, 20%): [전] 비틀며 양손을 심장 앞에 깊게 움켜쥐는 웅크림 혈기 응축
+//    · Hit 4 (1.72s, 42%): [결] 상체를 뒤로 젖히며 고개를 치켜들고 양팔을 좌우로 찢어 펼치는 혈해 폭발 피니시
+//    · 1.96s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const DEMON_BURST_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.3,
+  loop: false,
+  cancelAfter: 1.96,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.34, dmgRatio: 0.18, sfx: "whoosh", stagger: 0.18 },
+    { t: 0.78, dmgRatio: 0.20, sfx: "hit",    stagger: 0.22 },
+    { t: 1.24, dmgRatio: 0.20, sfx: "hit",    stagger: 0.22 },
+    { t: 1.72, dmgRatio: 0.42, sfx: "heavy",  fx: "demon_burst", stagger: 0.50 },
+  ],
+};
+
+const DEMON_BURST_KEYS = {
+  stance: [[0, 0], [0.16, 0.80], [1.72, 1.0], [1.96, 0.82], [2.26, 0], [2.3, 0]],
+  // 1타 오른팔 전방 흡정 갈퀴 뻗기(reach)
+  reach: [[0, 0], [0.16, -0.32], [0.34, 1.0], [0.48, 0.62], [0.58, 0], [2.3, 0]],
+  // 2타 양팔 흡기 끌어당기기(absorb): 전방→가슴/복부 안쪽
+  absorb: [[0, 0], [0.48, 0], [0.60, 0.55], [0.78, 1.0], [0.94, 0.36], [1.04, 0], [2.3, 0]],
+  // 3타·4타 전 깊은 웅크림 혈기 응축(coil)
+  coil: [
+    [0, 0], [0.96, 0], [1.24, 0.88], [1.46, 1.12], [1.58, 0.34], [1.72, 0], [2.3, 0],
+  ],
+  // 4타 혈기 폭발 전개(erupt): 양팔을 넓게 뒤·바깥으로 찢어 펼침
+  erupt: [[0, 0], [1.54, 0], [1.72, 1.16], [1.94, 0.86], [2.24, 0], [2.3, 0]],
+  // 포식성 숙임(+)/포효 젖힘(-)
+  lean: [
+    [0, 0], [0.18, 0.14], [0.34, 0.36], [0.78, 0.24],
+    [1.24, 0.44], [1.46, 0.56], [1.72, -0.30], [1.96, -0.14], [2.26, 0], [2.3, 0],
+  ],
+  twist: [
+    [0, 0], [0.18, -0.26], [0.34, 0.38], [0.78, -0.12],
+    [1.24, -0.34], [1.46, 0.18], [1.72, 0], [2.3, 0],
+  ],
+  squat: [
+    [0, 0], [0.34, 0.32], [0.78, 0.48], [1.24, 0.82], [1.46, 1.05],
+    [1.72, 0.42], [1.96, 0.28], [2.26, 0], [2.3, 0],
+  ],
+  lunge: [
+    [0, 0], [0.34, 0.52], [0.78, 0.18], [1.24, 0.12], [1.46, 0.08],
+    [1.72, 0.62], [1.96, 0.38], [2.26, 0], [2.3, 0],
+  ],
+};
+
+export function demonBurstPose(t) {
+  const st = easeKeys(DEMON_BURST_KEYS.stance, t);
+  const rc = easeKeys(DEMON_BURST_KEYS.reach, t);
+  const ab = easeKeys(DEMON_BURST_KEYS.absorb, t);
+  const cl = easeKeys(DEMON_BURST_KEYS.coil, t);
+  const er = easeKeys(DEMON_BURST_KEYS.erupt, t);
+  const ln = easeKeys(DEMON_BURST_KEYS.lean, t);
+  const tw = easeKeys(DEMON_BURST_KEYS.twist, t);
+  const sq = easeKeys(DEMON_BURST_KEYS.squat, t);
+  const lg = easeKeys(DEMON_BURST_KEYS.lunge, t);
+
+  const rcOut = Math.max(0, rc), rcBack = Math.max(0, -rc);
+  const erPos = Math.max(0, er);
+
+  const hipsQ = qEuler(0.08 * ln + 0.06 * sq, 0.22 * tw, 0);
+  const spineQ = qEuler(0.18 * ln + 0.08 * sq, 0.24 * tw, 0);
+  const spine1Q = qEuler(0.14 * ln, 0.20 * tw, 0);
+  const spine2Q = qEuler(0.10 * ln, 0.14 * tw, 0);
+  const neckQ = qEuler(-0.14 * ln - 0.18 * erPos, -0.26 * tw, 0);
+  const headQ = qEuler(-0.12 * ln - 0.22 * erPos, -0.22 * tw, 0);
+
+  // 오른팔: 흡정 갈퀴 뻗기(rcOut) → 흡기 끌어당기기(ab) → 심장 앞 웅크림(cl) → 폭발적 양팔 전개(er)
+  const rArmX = -0.26 * st - 1.32 * rcOut + 0.34 * rcBack - 0.42 * ab - 0.62 * cl - 1.12 * erPos;
+  const rArmY = -0.14 * rcOut - 0.32 * rcBack + 0.22 * ab + 0.42 * cl - 0.72 * erPos;
+  const rArmZ = -0.16 * st + 0.06 * rcOut + 0.26 * ab + 0.38 * cl - 0.36 * erPos;
+  const rBend = -0.56 * st + 0.42 * rcOut - 0.44 * rcBack - 0.82 * ab - 0.96 * cl + 0.34 * erPos;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.12, rBend));
+
+  // 왼팔: 1타 보조 균형 → 흡기(ab) → 심장 앞 교차 응축(cl) → 폭발적 좌우 찢기(er)
+  const lArmX = -0.26 * st - 0.38 * rcOut - 0.48 * ab - 0.66 * cl - 1.12 * erPos;
+  const lArmY = -0.20 * rcOut - 0.22 * ab - 0.42 * cl + 0.72 * erPos;
+  const lArmZ = 0.16 * st + 0.22 * rcOut - 0.26 * ab - 0.38 * cl + 0.36 * erPos;
+  const lBend = -0.56 * st - 0.48 * rcOut - 0.82 * ab - 0.96 * cl + 0.34 * erPos;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.12, lBend));
+
+  // 야성적인 낮은 보법 (웅크림 깊게, 폭발 시 든든하게 접지)
+  const hipL = qEuler(-0.30 * st - 0.28 * sq - 0.14 * lg, 0.08 * st, 0.18 * st);
+  const hipR = qEuler(0.14 * st - 0.24 * sq + 0.12 * lg, -0.08 * st, -0.18 * st);
+  const kneeL = qX(0.38 * st + 0.46 * sq + 0.16 * lg);
+  const kneeR = qX(0.24 * st + 0.42 * sq + 0.12 * lg);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.14 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.04 * lg, -0.14 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(0.16 * ab + 0.18 * cl - 0.24 * erPos),
+    RightShoulder: qY(-0.16 * ab - 0.18 * cl + 0.24 * erPos),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(0.36 * ab + 0.38 * cl - 0.32 * erPos, 0, -0.24 * erPos),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.30 * rcOut + 0.36 * ab + 0.38 * cl - 0.32 * erPos, 0, 0.24 * erPos),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function demonBurstHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(DEMON_BURST_KEYS.lunge, t);
+  return groundedHips(demonBurstPose(t), [0, 0.16 * lg], skels);
+}
+
+// ============================================================
+//  anims_lightness #1: lightness_dash — 2.0s 저자세 고속 질주 · 잔상 스텝(4연타)
+//    · Hit 1 (0.28s, 20%): [기] 상체를 낮춰 오른쪽으로 미끄러지는 1보 신형 도약 스텝
+//    · Hit 2 (0.68s, 20%): [승] 왼쪽으로 급전환하며 잔상을 남기는 2보 교차 질주 스텝
+//    · Hit 3 (1.12s, 22%): [전] 양팔을 뒤로 젖히고 전방으로 치고 나가는 3보 유성 쾌주
+//    · Hit 4 (1.56s, 38%): [결] 낮은 자세로 급제동하며 한 손을 앞으로 뻗고 뒷팔을 펴는 귀영 정지 피니시
+//    · 1.70s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const LIGHTNESS_DASH_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.0,
+  loop: false,
+  cancelAfter: 1.70,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.28, dmgRatio: 0.20, sfx: "whoosh", stagger: 0.14 },
+    { t: 0.68, dmgRatio: 0.20, sfx: "whoosh", stagger: 0.14 },
+    { t: 1.12, dmgRatio: 0.22, sfx: "whoosh", stagger: 0.16 },
+    { t: 1.56, dmgRatio: 0.38, sfx: "heavy",  fx: "lightness_dash", stagger: 0.24 },
+  ],
+};
+
+const LIGHTNESS_DASH_KEYS = {
+  stance: [[0, 0], [0.12, 0.85], [1.56, 1.0], [1.74, 0.78], [1.96, 0], [2.0, 0]],
+  // 지그재그 횡이동 (+X=왼, -X=오른)
+  side: [
+    [0, 0], [0.28, -0.18], [0.48, -0.06], [0.68, 0.18],
+    [0.92, 0.04], [1.12, -0.04], [1.56, 0.06], [1.74, 0.02], [1.96, 0], [2.0, 0],
+  ],
+  // 유선형 전경사(lean): 질주 시 깊게 앞으로 숙여 공기저항 최소화
+  lean: [
+    [0, 0], [0.12, 0.34], [0.28, 0.56], [0.48, 0.38], [0.68, 0.58],
+    [0.92, 0.42], [1.12, 0.72], [1.34, 0.50], [1.56, 0.36], [1.74, 0.22], [1.96, 0], [2.0, 0],
+  ],
+  // 상체 측면 뱅크/회전(bank)
+  bank: [
+    [0, 0], [0.28, -0.44], [0.48, 0], [0.68, 0.44],
+    [0.92, 0], [1.12, -0.12], [1.56, 0.38], [1.74, 0.22], [1.96, 0], [2.0, 0],
+  ],
+  // 양팔 후방 유선형 젖힘(stream): 1·2·3보 고속 질주
+  stream: [
+    [0, 0], [0.14, 0.38], [0.28, 0.92], [0.48, 0.62], [0.68, 0.94],
+    [0.92, 0.66], [1.12, 1.12], [1.34, 0.55], [1.46, 0], [2.0, 0],
+  ],
+  // 4타 급제동 자세(brake): 오른손 전방 가드·왼팔 뒤로 날개처럼 펼침
+  brake: [[0, 0], [1.34, 0], [1.56, 1.0], [1.74, 0.76], [1.96, 0], [2.0, 0]],
+  // 전진 런지 스트라이드(+Z)
+  lunge: [
+    [0, 0], [0.28, 0.46], [0.68, 0.52], [1.12, 0.88], [1.34, 0.66],
+    [1.56, 0.62], [1.74, 0.38], [1.96, 0], [2.0, 0],
+  ],
+  // 고속 보법 다리 교대(+1=왼다리 앞, -1=오른다리 앞)
+  stride: [
+    [0, 0], [0.28, 1.0], [0.68, -1.0], [1.12, 1.0], [1.56, 0.85], [1.96, 0], [2.0, 0],
+  ],
+};
+
+export function lightnessDashPose(t) {
+  const st = easeKeys(LIGHTNESS_DASH_KEYS.stance, t);
+  const ln = easeKeys(LIGHTNESS_DASH_KEYS.lean, t);
+  const bk = easeKeys(LIGHTNESS_DASH_KEYS.bank, t);
+  const sm = easeKeys(LIGHTNESS_DASH_KEYS.stream, t);
+  const br = easeKeys(LIGHTNESS_DASH_KEYS.brake, t);
+  const sd = easeKeys(LIGHTNESS_DASH_KEYS.stride, t);
+  const lg = easeKeys(LIGHTNESS_DASH_KEYS.lunge, t);
+
+  const lFwd = Math.max(0, sd), rFwd = Math.max(0, -sd);
+
+  const hipsQ = qEuler(0.10 * ln, 0.24 * bk, -0.14 * bk);
+  const spineQ = qEuler(0.18 * ln, 0.22 * bk, -0.10 * bk);
+  const spine1Q = qEuler(0.14 * ln, 0.16 * bk, -0.06 * bk);
+  const spine2Q = qEuler(0.10 * ln, 0.12 * bk, 0);
+  // 고개는 정면 주시(깊은 숙임 상쇄)
+  const neckQ = qEuler(-0.26 * ln, -0.24 * bk, 0.08 * bk);
+  const headQ = qEuler(-0.22 * ln, -0.20 * bk, 0.06 * bk);
+
+  // 오른팔: 고속 질주 시 뒤로 젖혀 바람을 가름(sm) → 급제동 시 전방 수직/수평 장법 견제(br)
+  const rArmX = -0.14 * st + 0.88 * sm - 1.34 * br;
+  const rArmY = -0.18 * sm - 0.12 * br;
+  const rArmZ = -0.18 * st - 0.28 * sm + 0.10 * br;
+  const rBend = -0.44 * st + 0.18 * sm + 0.26 * br;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.12, rBend));
+
+  // 왼팔: 고속 질주 시 뒤로 젖힘(sm) → 급제동 시 뒤·바깥으로 날개처럼 균형(br)
+  const lArmX = -0.14 * st + 0.88 * sm + 0.64 * br;
+  const lArmY = 0.18 * sm + 0.34 * br;
+  const lArmZ = 0.18 * st + 0.28 * sm + 0.56 * br;
+  const lBend = -0.44 * st + 0.18 * sm - 0.16 * br;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.12, lBend));
+
+  // 빠른 교대 보법 (지상 접지 안정)
+  const hipL = qEuler(-0.34 * lFwd + 0.20 * rFwd - 0.18 * st - 0.10 * lg, 0, 0.12 * st);
+  const hipR = qEuler(-0.34 * rFwd + 0.20 * lFwd - 0.18 * st + 0.08 * lg, 0, -0.12 * st);
+  const kneeL = qX(0.36 * st + 0.24 * lFwd + 0.14 * rFwd);
+  const kneeR = qX(0.36 * st + 0.24 * rFwd + 0.14 * lFwd);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qEuler(0.04 * rFwd, 0.08 * st, 0));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.04 * lFwd, -0.08 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.14 * sm - 0.18 * br), RightShoulder: qY(0.14 * sm + 0.18 * br),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(0.24 * sm + 0.20 * br, 0, 0),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(0.24 * sm - 0.34 * br, 0, 0),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function lightnessDashHipsAt(t, skels = SKELS) {
+  const ss = easeKeys(LIGHTNESS_DASH_KEYS.side, t);
+  const lg = easeKeys(LIGHTNESS_DASH_KEYS.lunge, t);
+  return groundedHips(lightnessDashPose(t), [ss, 0.24 * lg], skels);
+}
+
+// ============================================================
+//  anims_lightness #2: lightness_float — 2.2s 답설·답수 체공 도약(4연타)
+//    · Hit 1 (0.34s, 18%): [기] 발끝으로 수면을 톡 밟아 가볍게 떠오르는 1단 답수 도약
+//    · Hit 2 (0.78s, 20%): [승] 양팔을 제비 날개처럼 펼치며 우측으로 선회 체공하는 2단 답설 활공
+//    · Hit 3 (1.24s, 22%): [전] 반대 방향으로 부드럽게 몸을 돌려 가장 높게 솟아오르는 3단 소요 체공
+//    · Hit 4 (1.72s, 40%): [결] 발밑 수파·눈꽃 링을 퍼뜨리며 깃털처럼 사뿐히 착지하는 피니시
+//    · 1.88s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const LIGHTNESS_FLOAT_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.2,
+  loop: false,
+  cancelAfter: 1.88,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.34, dmgRatio: 0.18, sfx: "whoosh", stagger: 0.14 },
+    { t: 0.78, dmgRatio: 0.20, sfx: "whoosh", stagger: 0.14 },
+    { t: 1.24, dmgRatio: 0.22, sfx: "whoosh", stagger: 0.16 },
+    { t: 1.72, dmgRatio: 0.40, sfx: "heavy",  fx: "lightness_float", stagger: 0.24 },
+  ],
+};
+
+const LIGHTNESS_FLOAT_KEYS = {
+  stance: [[0, 0], [0.16, 0.80], [1.72, 1.0], [1.94, 0.65], [2.16, 0], [2.2, 0]],
+  // 실제 체공 높이(airLift, meters): 1단(0.16m) → 2단(0.24m) → 3단 최고(0.32m) → 사뿐 착지(0.00m)
+  airLift: [
+    [0, 0], [0.14, 0.00], [0.34, 0.16], [0.54, 0.04],
+    [0.78, 0.24], [1.00, 0.06],
+    [1.24, 0.32], [1.54, 0.12], [1.72, 0.00], [2.2, 0],
+  ],
+  // 우아한 좌우 활공 궤적
+  side: [
+    [0, 0], [0.34, -0.08], [0.78, -0.18], [1.00, 0.00],
+    [1.24, 0.18], [1.54, 0.06], [1.72, 0], [2.2, 0],
+  ],
+  // 제비 날개(wing): 체공 시 양팔을 부드럽게 좌우로 펼침
+  wing: [
+    [0, 0], [0.14, 0.22], [0.34, 0.85], [0.54, 0.50],
+    [0.78, 1.02], [1.00, 0.58], [1.24, 1.12], [1.54, 0.72],
+    [1.72, 0.90], [1.94, 0.45], [2.16, 0], [2.2, 0],
+  ],
+  // 좌우 선회 뱅크(+1=오른 활공 기울기, -1=왼 활공 기울기)
+  bank: [
+    [0, 0], [0.34, -0.26], [0.78, -0.44], [1.00, 0],
+    [1.24, 0.44], [1.54, 0.14], [1.72, 0], [2.2, 0],
+  ],
+  // 학/제비 체공 다리 자세: 한쪽 무릎 가볍게 들어올림 (+1=왼다리 들기, -1=오른다리 들기)
+  tuck: [
+    [0, 0], [0.14, 0], [0.34, 0.72], [0.54, 0.18],
+    [0.78, -0.88], [1.00, 0.16], [1.24, 0.96], [1.54, 0.34],
+    [1.72, 0], [2.2, 0],
+  ],
+  // 착지 충격 흡수 살짝 굽힘
+  land: [[0, 0], [0.14, 0.36], [0.24, 0], [0.54, 0.18], [0.64, 0], [1.56, 0], [1.72, 0.48], [1.94, 0.18], [2.16, 0], [2.2, 0]],
+};
+
+export function lightnessFloatPose(t) {
+  const st = easeKeys(LIGHTNESS_FLOAT_KEYS.stance, t);
+  const wg = easeKeys(LIGHTNESS_FLOAT_KEYS.wing, t);
+  const bk = easeKeys(LIGHTNESS_FLOAT_KEYS.bank, t);
+  const tk = easeKeys(LIGHTNESS_FLOAT_KEYS.tuck, t);
+  const ld = easeKeys(LIGHTNESS_FLOAT_KEYS.land, t);
+  const air = easeKeys(LIGHTNESS_FLOAT_KEYS.airLift, t);
+
+  const lLift = Math.max(0, tk), rLift = Math.max(0, -tk);
+  const liftAmt = Math.min(1, air / 0.25);
+
+  const hipsQ = qEuler(-0.04 * liftAmt + 0.06 * ld, 0.22 * bk, -0.14 * bk);
+  const spineQ = qEuler(-0.06 * liftAmt + 0.10 * ld, 0.20 * bk, -0.10 * bk);
+  const spine1Q = qEuler(-0.04 * liftAmt + 0.06 * ld, 0.16 * bk, -0.06 * bk);
+  const spine2Q = qEuler(-0.04 * liftAmt, 0.12 * bk, 0);
+  const neckQ = qEuler(0.06 * liftAmt - 0.08 * ld, -0.22 * bk, 0.08 * bk);
+  const headQ = qEuler(0.04 * liftAmt - 0.06 * ld, -0.18 * bk, 0.06 * bk);
+
+  // 양팔 제비 날개 활공: 옆으로 부드럽게 펼치고 손목이 하늘로 살짝 들림
+  const rArmX = -0.18 * st - 0.28 * wg + 0.16 * bk;
+  const rArmY = -0.14 * wg;
+  const rArmZ = -0.16 * st - 0.96 * wg + 0.20 * Math.max(0, -bk);
+  const rBend = -0.34 * st - 0.12 * wg;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  const lArmX = -0.18 * st - 0.28 * wg - 0.16 * bk;
+  const lArmY = 0.14 * wg;
+  const lArmZ = 0.16 * st + 0.96 * wg - 0.20 * Math.max(0, bk);
+  const lBend = -0.34 * st - 0.12 * wg;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.10, lBend));
+
+  // 가벼운 답설·답수 발끝 포인트 & 무릎 접기
+  const hipL = qEuler(-0.14 * st - 0.62 * lLift + 0.22 * rLift - 0.20 * ld, 0, 0.08 * st);
+  const hipR = qEuler(-0.14 * st - 0.62 * rLift + 0.22 * lLift - 0.20 * ld, 0, -0.08 * st);
+  const kneeL = qX(0.18 * st + 0.78 * lLift + 0.16 * rLift + 0.34 * ld);
+  const kneeR = qX(0.18 * st + 0.78 * rLift + 0.16 * lLift + 0.34 * ld);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qEuler(0.42 * lLift, 0.08 * st, 0));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.42 * rLift, -0.08 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.08 * wg), RightShoulder: qY(0.08 * wg),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(0.18 * wg, 0, 0.28 * wg),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(0.18 * wg, 0, -0.28 * wg),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(0.24 * lLift),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(0.24 * rLift),
+  });
+}
+export function lightnessFloatHipsAt(t, skels = SKELS) {
+  const ss = easeKeys(LIGHTNESS_FLOAT_KEYS.side, t);
+  const air = easeKeys(LIGHTNESS_FLOAT_KEYS.airLift, t);
+  const h = groundedHips(lightnessFloatPose(t), [ss, 0.12 * Math.sin(Math.PI * Math.min(1, t / 2.2))], skels);
+  return [h[0], h[1] + air, h[2]];
+}
+
+// ============================================================
+//  [P1 전용] anims_palm #5: gaebang_dragon_palm — 3.6s 개방 항룡장(7연타)
+//    · Hit 1 (0.36s, 10%): [기·잠룡물용] 낮은 말보 오른손 비틀어 밀기
+//    · Hit 2 (0.78s, 11%): [승·견룡재전] 왼장 교대 정면 강장
+//    · Hit 3 (1.22s, 11%): [승·신룡파미] 오른 상단·왼 하단 대각 횡장
+//    · Hit 4 (1.66s, 12%): [전·시승육룡] 양장 하늘로 치올리는 쌍룡 승천장
+//    · Hit 5 (2.12s, 12%): [전·비룡재천] 오른팔 맹렬한 관통 연타장
+//    · Hit 6 (2.54s, 12%): [결·항룡축기] 깊은 기마세 허리 쌍장 응축 파동
+//    · Hit 7 (2.98s, 32%): [결·항룡유회] 양장을 앞으로 폭발시키는 금빛 용형 충격파 피니시
+//    · 3.16s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const GAEBANG_DRAGON_PALM_META = {
+  role: "dedicated",
+  weapon: "unarmed",
+  duration: 3.6,
+  loop: false,
+  cancelAfter: 3.16,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.36, dmgRatio: 0.10, sfx: "whoosh", stagger: 0.18 },
+    { t: 0.78, dmgRatio: 0.11, sfx: "hit",    stagger: 0.20 },
+    { t: 1.22, dmgRatio: 0.11, sfx: "hit",    stagger: 0.22 },
+    { t: 1.66, dmgRatio: 0.12, sfx: "hit",    stagger: 0.24 },
+    { t: 2.12, dmgRatio: 0.12, sfx: "hit",    stagger: 0.26 },
+    { t: 2.54, dmgRatio: 0.12, sfx: "whoosh", stagger: 0.28 },
+    { t: 2.98, dmgRatio: 0.32, sfx: "heavy",  fx: "golden_dragon_wave", stagger: 0.62 },
+  ],
+};
+
+const GAEBANG_DRAGON_PALM_KEYS = {
+  stance: [[0, 0], [0.18, 0.85], [2.98, 1.0], [3.22, 0.82], [3.54, 0], [3.6, 0]],
+  // 오른장 전방 추장: 1타(0.36), 5타(2.12)
+  rPush: [
+    [0, 0], [0.18, -0.78], [0.36, 1.05], [0.52, 0.56], [0.62, 0],
+    [1.92, 0], [1.96, -0.82], [2.12, 1.12], [2.26, 0.60], [2.36, 0], [3.6, 0],
+  ],
+  // 왼장 전방 추장: 2타(0.78)
+  lPush: [
+    [0, 0], [0.58, 0], [0.62, -0.80], [0.78, 1.08], [0.94, 0.56], [1.04, 0], [3.6, 0],
+  ],
+  // 3타 대각 횡장(sweep): 오른손 상단 횡격 · 왼손 하단 쓸기
+  sweep: [[0, 0], [1.02, 0], [1.08, -0.58], [1.22, 1.05], [1.36, 0.48], [1.44, 0], [3.6, 0]],
+  // 4타 쌍룡 승천장(rise): 양장을 머리 위로 치올림
+  rise: [[0, 0], [1.44, 0], [1.54, -0.35], [1.66, 1.08], [1.82, 0.48], [1.92, 0], [3.6, 0]],
+  // 6타 항룡 축기(coil): 깊은 말보 + 양장을 허리 양옆으로 크게 당겨 모음
+  coil: [[0, 0], [2.34, 0], [2.54, 1.08], [2.74, 1.24], [2.86, 0.28], [2.98, 0], [3.6, 0]],
+  // 7타 항룡유회 폭발 쌍장(twin): 양장을 앞으로 묵직하게 뻗으며 비틀어 폭발
+  twin: [[0, 0], [2.80, 0], [2.98, 1.26], [3.22, 0.90], [3.54, 0], [3.6, 0]],
+  // 상체 회전
+  twist: [
+    [0, 0], [0.18, -0.38], [0.36, 0.46],
+    [0.62, 0.36], [0.78, -0.48],
+    [1.08, -0.42], [1.22, 0.44],
+    [1.50, 0], [1.66, 0],
+    [1.96, -0.44], [2.12, 0.52],
+    [2.36, 0], [2.54, -0.10], [2.74, 0.10], [2.98, 0], [3.6, 0],
+  ],
+  // 묵직한 전경사
+  lean: [
+    [0, 0], [0.18, 0.16], [0.36, 0.34], [0.78, 0.36], [1.22, 0.30],
+    [1.50, 0.34], [1.66, -0.12], [2.12, 0.38],
+    [2.54, 0.44], [2.74, 0.52], [2.98, 0.42], [3.22, 0.24], [3.54, 0], [3.6, 0],
+  ],
+  // 말보(기마) 침강
+  squat: [
+    [0, 0], [0.36, 0.46], [0.78, 0.50], [1.22, 0.52], [1.66, 0.20],
+    [2.12, 0.52], [2.54, 0.92], [2.74, 1.08], [2.98, 0.58], [3.22, 0.38], [3.54, 0], [3.6, 0],
+  ],
+  // 전진 런지 (+Z)
+  lunge: [
+    [0, 0], [0.36, 0.36], [0.78, 0.42], [1.22, 0.38], [1.66, 0.30],
+    [2.12, 0.54], [2.54, 0.16], [2.74, 0.10], [2.98, 0.88], [3.22, 0.56], [3.54, 0], [3.6, 0],
+  ],
+};
+
+export function gaebangDragonPalmPose(t) {
+  const st = easeKeys(GAEBANG_DRAGON_PALM_KEYS.stance, t);
+  const rp = easeKeys(GAEBANG_DRAGON_PALM_KEYS.rPush, t);
+  const lp = easeKeys(GAEBANG_DRAGON_PALM_KEYS.lPush, t);
+  const sw = easeKeys(GAEBANG_DRAGON_PALM_KEYS.sweep, t);
+  const rs = easeKeys(GAEBANG_DRAGON_PALM_KEYS.rise, t);
+  const cl = easeKeys(GAEBANG_DRAGON_PALM_KEYS.coil, t);
+  const twP = easeKeys(GAEBANG_DRAGON_PALM_KEYS.twin, t);
+  const tw = easeKeys(GAEBANG_DRAGON_PALM_KEYS.twist, t);
+  const ln = easeKeys(GAEBANG_DRAGON_PALM_KEYS.lean, t);
+  const sq = easeKeys(GAEBANG_DRAGON_PALM_KEYS.squat, t);
+  const lg = easeKeys(GAEBANG_DRAGON_PALM_KEYS.lunge, t);
+
+  const rOut = Math.max(0, rp), rBack = Math.max(0, -rp);
+  const lOut = Math.max(0, lp), lBack = Math.max(0, -lp);
+  const swOut = Math.max(0, sw), swBack = Math.max(0, -sw);
+  const rsUp = Math.max(0, rs), rsDn = Math.max(0, -rs);
+  const twOut = Math.max(0, twP);
+
+  const hipsQ = qEuler(0.08 * ln + 0.08 * sq, 0.24 * tw, 0);
+  const spineQ = qEuler(0.16 * ln + 0.08 * sq, 0.26 * tw, 0);
+  const spine1Q = qEuler(0.12 * ln, 0.22 * tw, 0);
+  const spine2Q = qEuler(0.08 * ln, 0.16 * tw, 0);
+  const neckQ = qEuler(-0.14 * ln - 0.12 * rsUp, -0.26 * tw, 0);
+  const headQ = qEuler(-0.12 * ln - 0.12 * rsUp, -0.22 * tw, 0);
+
+  // 오른팔: 추장(rOut) · 대각상단횡격(swOut) · 승천(rsUp) · 허리축기(cl) · 항룡쌍장피니시(twOut)
+  const rArmX = -0.28 * st - 1.18 * rOut + 0.48 * rBack - 1.48 * swOut + 0.26 * swBack
+    - 2.28 * rsUp + 0.30 * rsDn + 0.56 * cl - 1.16 * twOut;
+  const rArmY = -0.14 * rOut - 0.36 * rBack + 0.32 * swOut - 0.34 * swBack - 0.14 * cl - 0.08 * twOut;
+  const rArmZ = -0.16 * st + 0.06 * rOut - 0.18 * rBack + 0.18 * swOut - 0.24 * swBack
+    - 0.22 * rsUp - 0.28 * cl + 0.08 * twOut;
+  const rBend = -0.74 * st + 0.54 * rOut - 0.52 * rBack + 0.32 * swOut - 0.22 * swBack
+    + 0.42 * rsUp - 0.62 * cl + 0.56 * twOut;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  // 왼팔: 교대추장(lOut) · 대각하단쓸기(swOut) · 승천(rsUp) · 허리축기(cl) · 항룡쌍장피니시(twOut)
+  const lArmX = -0.28 * st - 1.18 * lOut + 0.48 * lBack - 0.84 * swOut + 0.24 * swBack
+    - 2.28 * rsUp + 0.30 * rsDn + 0.56 * cl - 1.16 * twOut;
+  const lArmY = 0.14 * lOut + 0.36 * lBack - 0.30 * swOut + 0.34 * swBack + 0.14 * cl + 0.08 * twOut;
+  const lArmZ = 0.16 * st - 0.06 * lOut + 0.18 * lBack - 0.18 * swOut + 0.24 * swBack
+    + 0.22 * rsUp + 0.28 * cl - 0.08 * twOut;
+  const lBend = -0.74 * st + 0.54 * lOut - 0.52 * lBack + 0.28 * swOut - 0.22 * swBack
+    + 0.42 * rsUp - 0.62 * cl + 0.56 * twOut;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.10, lBend));
+
+  // 손목: 용장(龍掌) 직립 — 손바닥을 앞으로 바짝 세워 묵직하게 밀어냄
+  const palmFlip = (out, back) => qEuler(-0.62 * out + 0.28 * back, 0, 0);
+  const rHand = qEuler(-0.62 * (rOut + twOut) - 0.36 * swOut - 0.30 * rsUp + 0.34 * (rBack + cl), 0, 0.28 * twOut);
+  const lHand = qEuler(-0.62 * (lOut + twOut) - 0.36 * swOut - 0.30 * rsUp + 0.34 * (lBack + cl), 0, -0.28 * twOut);
+
+  // 묵직한 말보(기마) — 전방 폭발 시 안정된 전궁 접지
+  const hipL = qEuler(-0.32 * st - 0.28 * sq - 0.14 * lg, 0.10 * st, 0.20 * st);
+  const hipR = qEuler(-0.16 * st - 0.26 * sq + 0.12 * lg, -0.10 * st, -0.20 * st);
+  const kneeL = qX(0.38 * st + 0.46 * sq + 0.16 * lg);
+  const kneeR = qX(0.28 * st + 0.42 * sq + 0.12 * lg);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.14 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.05 * lg, -0.14 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.14 * (lOut + twOut) + 0.16 * (lBack + cl)),
+    RightShoulder: qY(0.14 * (rOut + twOut) - 0.16 * (rBack + cl)),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: lHand,
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: rHand,
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function gaebangDragonPalmHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(GAEBANG_DRAGON_PALM_KEYS.lunge, t);
+  const tw = easeKeys(GAEBANG_DRAGON_PALM_KEYS.twist, t);
+  return groundedHips(gaebangDragonPalmPose(t), [0.02 * tw, 0.20 * lg], skels);
+}
+
+// ============================================================
+//  [P1 전용] anims_sword #5: huashan_plum_bloom — 3.4s 화산 매화만발검(8연타)
+//    · Hit 1 (0.30s,  8%): [기] 전방 도약 1연 상단 쾌속 찌르기
+//    · Hit 2 (0.58s,  8%): [기] 전방 도약 2연 중단 쾌속 찌르기
+//    · Hit 3 (0.86s, 10%): [기] 전방 도약 3연 깊게 관통 찌르기
+//    · Hit 4 (1.24s, 10%): [승] 우하→좌상 매화 올려베기
+//    · Hit 5 (1.60s, 10%): [승] 좌상→우하 매화 대각 내려베기
+//    · Hit 6 (2.00s, 11%): [전] 360° 회전 개화 1연 횡참
+//    · Hit 7 (2.38s, 11%): [전] 360° 회전 개화 2연 횡참
+//    · Hit 8 (2.82s, 32%): [결] 가볍게 솟았다 착지하며 만개 매화 피니시 대참
+//    · 2.98s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const HUASHAN_PLUM_BLOOM_META = {
+  role: "dedicated",
+  weapon: "sword",
+  duration: 3.4,
+  loop: false,
+  cancelAfter: 2.98,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.30, dmgRatio: 0.08, sfx: "whoosh", stagger: 0.14 },
+    { t: 0.58, dmgRatio: 0.08, sfx: "whoosh", stagger: 0.14 },
+    { t: 0.86, dmgRatio: 0.10, sfx: "hit",    stagger: 0.16 },
+    { t: 1.24, dmgRatio: 0.10, sfx: "hit",    stagger: 0.18 },
+    { t: 1.60, dmgRatio: 0.10, sfx: "hit",    stagger: 0.18 },
+    { t: 2.00, dmgRatio: 0.11, sfx: "whoosh", stagger: 0.20 },
+    { t: 2.38, dmgRatio: 0.11, sfx: "hit",    stagger: 0.22 },
+    { t: 2.82, dmgRatio: 0.32, sfx: "heavy",  fx: "plum_bloom_flurry", stagger: 0.56 },
+  ],
+};
+
+const HUASHAN_PLUM_BLOOM_KEYS = {
+  stance: [[0, 0], [0.14, 0.82], [2.82, 1.0], [3.04, 0.80], [3.34, 0], [3.4, 0]],
+  // 1·2·3타 전방 도약 3연 쾌속 찌르기(thrust)
+  thrust: [
+    [0, 0], [0.14, -0.68], [0.30, 1.02], [0.42, -0.52], [0.58, 1.08],
+    [0.70, -0.58], [0.86, 1.18], [1.00, 0.52], [1.08, 0], [3.4, 0],
+  ],
+  // 3연 찌르기 높이 변화(+1=상단, 0=중단, -1=깊은 중단)
+  tHeight: [
+    [0, 0], [0.30, 0.65], [0.58, 0.0], [0.86, -0.25], [1.08, 0], [3.4, 0],
+  ],
+  // 4타 올려베기(+1), 5타 대각 내려베기(-1)
+  diag: [
+    [0, 0], [1.04, 0], [1.08, -0.65], [1.24, 1.02], [1.38, 0.42], [1.44, 0],
+    [1.48, 0.82], [1.60, -1.04], [1.72, -0.35], [1.78, 0], [3.4, 0],
+  ],
+  // 6·7타 360° 회전 개화(spinY: 라디안, 0 → 2π 부드러운 단방향 회전)
+  spinY: [
+    [0, 0], [1.74, 0], [2.00, Math.PI * 0.72], [2.22, Math.PI * 1.40],
+    [2.52, Math.PI * 2.0], [3.4, Math.PI * 2.0],
+  ],
+  // 회전 개화 중 팔 전방 수평 확장(bloom)
+  bloom: [
+    [0, 0], [1.74, 0], [1.90, 0.96], [2.38, 1.04], [2.54, 0.25], [2.62, 0], [3.4, 0],
+  ],
+  // 8타 만개 매화 피니시 대참(fin): 오른쪽 크게 당겼다가 정면 수평 폭발 베기
+  finWind: [[0, 0], [2.56, 0], [2.68, 1.0], [2.76, 0.20], [2.82, 0], [3.4, 0]],
+  finSlash: [[0, 0], [2.68, 0], [2.82, 1.18], [3.04, 0.86], [3.34, 0], [3.4, 0]],
+  // 가벼운 도약(airLift): 3연 찌르기(0.08m) + 피니시 도약(0.18m)
+  airLift: [
+    [0, 0], [0.16, 0], [0.30, 0.08], [0.42, 0.02], [0.58, 0.08], [0.70, 0.02], [0.86, 0.10], [1.04, 0],
+    [2.58, 0], [2.70, 0.18], [2.82, 0.00], [3.4, 0],
+  ],
+  twist: [
+    [0, 0], [0.14, -0.34], [0.30, 0.36], [0.42, -0.26], [0.58, 0.38], [0.70, -0.32], [0.86, 0.44],
+    [1.08, -0.38], [1.24, 0.42], [1.46, 0.36], [1.60, -0.44], [1.74, 0],
+    [2.56, 0], [2.68, -0.58], [2.82, 0.56], [3.04, 0.32], [3.34, 0], [3.4, 0],
+  ],
+  lean: [
+    [0, 0], [0.30, 0.32], [0.58, 0.34], [0.86, 0.40],
+    [1.24, 0.18], [1.60, 0.34], [2.00, 0.20], [2.38, 0.22],
+    [2.68, 0.14], [2.82, 0.38], [3.04, 0.22], [3.34, 0], [3.4, 0],
+  ],
+  lunge: [
+    [0, 0], [0.30, 0.32], [0.58, 0.46], [0.86, 0.64],
+    [1.24, 0.36], [1.60, 0.42], [2.00, 0.34], [2.38, 0.38],
+    [2.68, 0.20], [2.82, 0.78], [3.04, 0.48], [3.34, 0], [3.4, 0],
+  ],
+};
+
+export function huashanPlumBloomPose(t) {
+  const st = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.stance, t);
+  const th = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.thrust, t);
+  const thH = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.tHeight, t);
+  const dg = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.diag, t);
+  const sp = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.spinY, t);
+  const bl = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.bloom, t);
+  const fw = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.finWind, t);
+  const fs = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.finSlash, t);
+  const tw = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.twist, t);
+  const ln = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.lean, t);
+  const lg = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.lunge, t);
+
+  const thOut = Math.max(0, th), thBack = Math.max(0, -th);
+  const dgUp = Math.max(0, dg), dgDn = Math.max(0, -dg);
+
+  // Hips 회전: spinY(단방향 2π 회전)과 twist 분리 → 발 수평화는 spinY 제외(뒤틀림 방지)
+  const hipsPR = qX(0.06 * ln);
+  const hipsQ = qMul(qY(sp + 0.24 * tw), hipsPR);
+  const spineQ = qEuler(0.14 * ln, 0.26 * tw, 0);
+  const spine1Q = qEuler(0.10 * ln, 0.22 * tw, 0);
+  const spine2Q = qEuler(0.06 * ln, 0.16 * tw, 0);
+  const neckQ = qEuler(-0.10 * ln, -0.26 * tw, 0);
+  const headQ = qEuler(-0.08 * ln, -0.22 * tw, 0);
+
+  // 검지 오른팔: 3연 찌르기(thOut) · 올려베기(dgUp) · 내려베기(dgDn) · 회전 개화(bl) · 피니시(fw→fs)
+  const rArmX = -0.20 * st
+    - 1.24 * thOut - 0.28 * thH * thOut + 0.36 * thBack
+    - 1.68 * dgUp - 0.72 * dgDn
+    - 1.42 * bl
+    - 1.38 * fw - 1.32 * fs;
+  const rArmY = -0.16 * thOut - 0.32 * thBack
+    + 0.24 * dgUp - 0.30 * dgDn
+    - 0.38 * bl
+    - 0.76 * fw + 0.56 * fs;
+  const rArmZ = -0.14 * st + 0.06 * thOut - 0.14 * thBack
+    + 0.16 * dgUp - 0.18 * dgDn
+    - 0.24 * bl
+    - 0.28 * fw + 0.22 * fs;
+  const rBend = -0.52 * st + 0.44 * thOut - 0.58 * thBack
+    + 0.26 * (dgUp + dgDn) + 0.36 * bl - 0.12 * fw + 0.42 * fs;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  // 왼팔: 검결(劍訣) — 우아하게 뒤/옆으로 균형을 잡으며 회전 개화 시 날개처럼 펼침
+  const lArmX = -0.22 * st + 0.42 * thOut - 0.32 * dgUp + 0.20 * dgDn - 0.92 * bl - 0.40 * fw + 0.48 * fs;
+  const lArmY = 0.24 * thOut + 0.58 * bl + 0.26 * fs;
+  const lArmZ = 0.20 * st + 0.36 * thOut + 0.46 * bl + 0.32 * fs;
+  const lBend = -0.46 * st - 0.22 * bl - 0.24 * fs;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.12, lBend));
+
+  // 경쾌한 화산 보법 (hipsQ.y 제외로 회전 시 발 뒤틀림 0)
+  const hipL = qEuler(-0.28 * st - 0.16 * lg, 0, 0.12 * st);
+  const hipR = qEuler(0.16 * st + 0.12 * lg, 0, -0.12 * st);
+  const kneeL = qX(0.34 * st + 0.18 * lg);
+  const kneeR = qX(0.22 * st + 0.10 * lg);
+  const footL = qMul(qInv(qMul(qMul(hipsPR, hipL), kneeL)), qY(0.10 * st));
+  const footR = qMul(qInv(qMul(qMul(hipsPR, hipR), kneeR)), qEuler(0.05 * lg, -0.10 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.16 * bl - 0.14 * fs),
+    RightShoulder: qY(0.14 * thOut - 0.22 * fw + 0.20 * fs),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(0.24 * bl, 0, -0.16 * bl),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.28 * thOut - 0.22 * fs, 0, 0.22 * fs),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.05 * lg),
+  });
+}
+export function huashanPlumBloomHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.lunge, t);
+  const air = easeKeys(HUASHAN_PLUM_BLOOM_KEYS.airLift, t);
+  const h = groundedHips(huashanPlumBloomPose(t), [0, 0.24 * lg], skels);
+  return [h[0], h[1] + air, h[2]];
+}
+
+// ============================================================
+//  [P1 전용] anims_sword #6: wudang_taiji_sword — 3.8s 무당 태극검(7연타)
+//    · Hit 1 (0.42s, 10%): [기·삼환투월] 우→좌 완만한 태극 원호 흘려 받기
+//    · Hit 2 (0.90s, 11%): [승·대요수] 좌→우 되돌아오는 부드러운 음(陰) 원호
+//    · Hit 3 (1.38s, 12%): [승·진보난추] 반보 전진과 함께 고요하게 뻗는 직선 찌르기
+//    · Hit 4 (1.88s, 12%): [전·신선지노] 360° 완만 선회 음양 원호 흘리기
+//    · Hit 5 (2.36s, 12%): [전·삼재귀일] 상단에서 아래로 감아 내리는 양(陽) 하강 원호
+//    · Hit 6 (2.80s, 11%): [결·태극응집] 가슴 앞 검과 검결이 교차하는 고요한 압축 파동
+//    · Hit 7 (3.22s, 32%): [결·태극합일] 전방 깊숙이 관통하는 청백 음양 일직선 찌르기 피니시
+//    · 3.36s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const WUDANG_TAIJI_SWORD_META = {
+  role: "dedicated",
+  weapon: "sword",
+  duration: 3.8,
+  loop: false,
+  cancelAfter: 3.36,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.42, dmgRatio: 0.10, sfx: "whoosh", stagger: 0.16 },
+    { t: 0.90, dmgRatio: 0.11, sfx: "hit",    stagger: 0.18 },
+    { t: 1.38, dmgRatio: 0.12, sfx: "hit",    stagger: 0.20 },
+    { t: 1.88, dmgRatio: 0.12, sfx: "whoosh", stagger: 0.20 },
+    { t: 2.36, dmgRatio: 0.12, sfx: "hit",    stagger: 0.22 },
+    { t: 2.80, dmgRatio: 0.11, sfx: "whoosh", stagger: 0.20 },
+    { t: 3.22, dmgRatio: 0.32, sfx: "heavy",  fx: "taiji_yin_yang_arc", stagger: 0.56 },
+  ],
+};
+
+const WUDANG_TAIJI_SWORD_KEYS = {
+  stance: [[0, 0], [0.22, 0.80], [3.22, 1.0], [3.46, 0.72], [3.76, 0], [3.8, 0]],
+  // 1·2타 태극 원호 스윙(+1=우측 바깥, -1=좌측 안쪽)
+  arcX: [
+    [0, 0], [0.20, 0.92], [0.42, -0.96], [0.68, -0.78], [0.90, 0.96], [1.14, 0], [3.8, 0],
+  ],
+  // 원호 높이 파동(sin형 완만한 상하 곡선)
+  arcY: [
+    [0, 0], [0.20, -0.25], [0.42, 0.32], [0.68, 0.48], [0.90, -0.18], [1.14, 0], [3.8, 0],
+  ],
+  // 3타(1.38) · 7타(3.22) 고요한 직선 찌르기(thrust)
+  thrust: [
+    [0, 0], [1.14, 0], [1.22, -0.62], [1.38, 1.04], [1.54, 0.38], [1.62, 0],
+    [2.92, 0], [3.04, -0.72], [3.22, 1.24], [3.46, 0.84], [3.74, 0], [3.8, 0],
+  ],
+  // 4·5타 완만한 360° 태극 선회(spinY: 0 → 2π)
+  spinY: [
+    [0, 0], [1.58, 0], [1.88, Math.PI * 0.70], [2.22, Math.PI * 1.48],
+    [2.56, Math.PI * 2.0], [3.8, Math.PI * 2.0],
+  ],
+  // 선회 중 유려한 검 원호(orbit)
+  orbit: [
+    [0, 0], [1.58, 0], [1.88, 0.98], [2.14, 1.05], [2.36, 0.92], [2.56, 0.24], [2.66, 0], [3.8, 0],
+  ],
+  // 5타 하강 원호(drop)
+  drop: [[0, 0], [2.06, 0], [2.16, -0.55], [2.36, 0.95], [2.54, 0.28], [2.64, 0], [3.8, 0]],
+  // 6타 가슴 앞 검·검결 태극 응집(gather)
+  gather: [[0, 0], [2.58, 0], [2.80, 1.0], [2.98, 0.32], [3.08, 0], [3.8, 0]],
+  // 상체 회전
+  twist: [
+    [0, 0], [0.20, -0.34], [0.42, 0.38], [0.68, 0.28], [0.90, -0.38],
+    [1.22, -0.32], [1.38, 0.36], [1.58, 0],
+    [2.64, 0], [2.80, -0.18], [3.04, -0.44], [3.22, 0.42], [3.46, 0.22], [3.74, 0], [3.8, 0],
+  ],
+  lean: [
+    [0, 0], [0.42, 0.14], [0.90, 0.16], [1.38, 0.28],
+    [1.88, 0.12], [2.36, 0.22], [2.80, 0.18], [3.22, 0.34], [3.46, 0.18], [3.74, 0], [3.8, 0],
+  ],
+  squat: [
+    [0, 0], [0.42, 0.38], [0.90, 0.42], [1.38, 0.34],
+    [1.88, 0.26], [2.36, 0.48], [2.80, 0.66], [3.22, 0.44], [3.46, 0.26], [3.74, 0], [3.8, 0],
+  ],
+  lunge: [
+    [0, 0], [0.42, 0.24], [0.90, 0.26], [1.38, 0.54],
+    [1.88, 0.28], [2.36, 0.32], [2.80, 0.14], [3.22, 0.78], [3.46, 0.48], [3.74, 0], [3.8, 0],
+  ],
+};
+
+export function wudangTaijiSwordPose(t) {
+  const st = easeKeys(WUDANG_TAIJI_SWORD_KEYS.stance, t);
+  const ax = easeKeys(WUDANG_TAIJI_SWORD_KEYS.arcX, t);
+  const ay = easeKeys(WUDANG_TAIJI_SWORD_KEYS.arcY, t);
+  const th = easeKeys(WUDANG_TAIJI_SWORD_KEYS.thrust, t);
+  const sp = easeKeys(WUDANG_TAIJI_SWORD_KEYS.spinY, t);
+  const ob = easeKeys(WUDANG_TAIJI_SWORD_KEYS.orbit, t);
+  const dr = easeKeys(WUDANG_TAIJI_SWORD_KEYS.drop, t);
+  const ga = easeKeys(WUDANG_TAIJI_SWORD_KEYS.gather, t);
+  const tw = easeKeys(WUDANG_TAIJI_SWORD_KEYS.twist, t);
+  const ln = easeKeys(WUDANG_TAIJI_SWORD_KEYS.lean, t);
+  const sq = easeKeys(WUDANG_TAIJI_SWORD_KEYS.squat, t);
+  const lg = easeKeys(WUDANG_TAIJI_SWORD_KEYS.lunge, t);
+
+  const thOut = Math.max(0, th), thBack = Math.max(0, -th);
+  const drUp = Math.max(0, -dr), drDn = Math.max(0, dr);
+
+  // Hips: spinY(완만 2π 회전) 분리 → 발 뒤틀림 0
+  const hipsPR = qX(0.05 * ln + 0.06 * sq);
+  const hipsQ = qMul(qY(sp + 0.22 * tw), hipsPR);
+  const spineQ = qEuler(0.12 * ln + 0.06 * sq, 0.24 * tw, 0);
+  const spine1Q = qEuler(0.08 * ln, 0.20 * tw, 0);
+  const spine2Q = qEuler(0.06 * ln, 0.14 * tw, 0);
+  const neckQ = qEuler(-0.08 * ln, -0.24 * tw, 0);
+  const headQ = qEuler(-0.06 * ln, -0.20 * tw, 0);
+
+  // 오른팔: 완만한 태극 원호(ax/ay) · 고요한 직선 찌르기(thOut) · 선회(ob) · 하강(dr) · 응집(ga)
+  const rArmX = -0.22 * st
+    - 1.18 * Math.abs(ax) - 0.34 * ay
+    - 1.24 * thOut + 0.32 * thBack
+    - 1.38 * ob
+    - 0.62 * drUp + 0.32 * drDn
+    - 0.88 * ga;
+  const rArmY = -0.62 * ax - 0.16 * thOut - 0.28 * thBack - 0.42 * ob + 0.32 * ga;
+  const rArmZ = -0.16 * st - 0.26 * ax + 0.08 * thOut - 0.24 * ob + 0.28 * ga;
+  const rBend = -0.58 * st + 0.22 * Math.abs(ax) + 0.46 * thOut - 0.48 * thBack + 0.32 * ob - 0.56 * ga;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.12, rBend));
+
+  // 왼팔(검결): 오른팔과 항상 음양의 원호 균형을 이루며 가슴 앞에서 엇갈려 흐름
+  const lArmX = -0.24 * st - 0.92 * Math.abs(ax) + 0.28 * ay + 0.38 * thOut - 0.86 * ob - 0.86 * ga;
+  const lArmY = -0.44 * ax + 0.22 * thOut + 0.56 * ob - 0.36 * ga;
+  const lArmZ = 0.22 * st + 0.24 * Math.max(0, ax) + 0.34 * thOut + 0.42 * ob - 0.30 * ga;
+  const lBend = -0.68 * st - 0.24 * ob - 0.52 * ga;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.14, lBend));
+
+  // 유려하고 낮은 무당 태극 보법 (hipsQ.y 제외로 발 뒤틀림 0)
+  const hipL = qEuler(-0.28 * st - 0.22 * sq - 0.14 * lg, 0.08 * st, 0.16 * st);
+  const hipR = qEuler(0.12 * st - 0.18 * sq + 0.12 * lg, -0.08 * st, -0.16 * st);
+  const kneeL = qX(0.34 * st + 0.36 * sq + 0.16 * lg);
+  const kneeR = qX(0.24 * st + 0.32 * sq + 0.10 * lg);
+  const footL = qMul(qInv(qMul(qMul(hipsPR, hipL), kneeL)), qY(0.12 * st));
+  const footR = qMul(qInv(qMul(qMul(hipsPR, hipR), kneeR)), qEuler(0.04 * lg, -0.12 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.14 * ob + 0.16 * ga),
+    RightShoulder: qY(-0.14 * ax + 0.16 * thOut - 0.16 * ga),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(0.20 * ga + 0.18 * ob, 0, -0.18 * ob),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.30 * thOut + 0.18 * ga, 0, 0.18 * ax),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.05 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.05 * lg),
+  });
+}
+export function wudangTaijiSwordHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(WUDANG_TAIJI_SWORD_KEYS.lunge, t);
+  const ax = easeKeys(WUDANG_TAIJI_SWORD_KEYS.arcX, t);
+  return groundedHips(wudangTaijiSwordPose(t), [0.06 * ax, 0.22 * lg], skels);
+}
+
+// ============================================================
+//  [P1 전용] anims_palm #6: shaolin_vajra_palm — 3.7s 소림 금강장(6연타)
+//    · Hit 1 (0.48s, 12%): [기·합장] 가슴 앞에서 두 손바닥을 모아 불광을 깨우는 합장 파동
+//    · Hit 2 (0.96s, 13%): [승·나한전보] 묵직한 전진 보폭 + 오른손 금강 대력장
+//    · Hit 3 (1.44s, 13%): [승·반야역장] 왼손 교대 금강 대력장
+//    · Hit 4 (1.96s, 14%): [전·대력진지] 보폭을 밟아 가라앉히며 양장을 아래로 내리찍는 진지 파동
+//    · Hit 5 (2.46s, 14%): [결·금강합장] 양장을 다시 가슴 앞에 합장해 불광을 응축
+//    · Hit 6 (2.98s, 34%): [결·금강불괴] 큰 보폭을 밟으며 쌍장을 일직선으로 폭밀어 황금 불광 원형 파동 피니시
+//    · 3.24s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const SHAOLIN_VAJRA_PALM_META = {
+  role: "dedicated",
+  weapon: "unarmed",
+  duration: 3.7,
+  loop: false,
+  cancelAfter: 3.24,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.48, dmgRatio: 0.12, sfx: "whoosh", stagger: 0.18 },
+    { t: 0.96, dmgRatio: 0.13, sfx: "hit",    stagger: 0.24 },
+    { t: 1.44, dmgRatio: 0.13, sfx: "hit",    stagger: 0.24 },
+    { t: 1.96, dmgRatio: 0.14, sfx: "hit",    stagger: 0.28 },
+    { t: 2.46, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.26 },
+    { t: 2.98, dmgRatio: 0.34, sfx: "heavy",  fx: "golden_vajra_wave", stagger: 0.64 },
+  ],
+};
+
+const SHAOLIN_VAJRA_PALM_KEYS = {
+  stance: [[0, 0], [0.22, 0.85], [2.98, 1.0], [3.26, 0.80], [3.64, 0], [3.7, 0]],
+  // 1타(0.48) · 5타(2.46) 경건하고 묵직한 합장(namaste)
+  prayer: [
+    [0, 0], [0.22, 0.72], [0.48, 1.0], [0.66, 0.55], [0.76, 0],
+    [2.18, 0], [2.46, 1.06], [2.68, 0.96], [2.80, 0.24], [2.98, 0], [3.7, 0],
+  ],
+  // 2타 오른손 대력장(rPush)
+  rPush: [[0, 0], [0.72, 0], [0.78, -0.78], [0.96, 1.08], [1.14, 0.50], [1.22, 0], [3.7, 0]],
+  // 3타 왼손 대력장(lPush)
+  lPush: [[0, 0], [1.20, 0], [1.26, -0.78], [1.44, 1.08], [1.62, 0.50], [1.70, 0], [3.7, 0]],
+  // 4타 대력진지(slam): 머리 위로 들었다가 무릎·지면 앞으로 강하게 내려찍기
+  slam: [[0, 0], [1.66, 0], [1.78, -0.92], [1.96, 1.04], [2.12, 0.42], [2.20, 0], [3.7, 0]],
+  // 6타 금강불괴 정면 쌍장(twin): 합장에서 폭발적으로 일직선으로 밀어냄
+  twin: [[0, 0], [2.76, 0], [2.98, 1.24], [3.26, 0.88], [3.62, 0], [3.7, 0]],
+  twist: [
+    [0, 0], [0.48, 0],
+    [0.78, -0.34], [0.96, 0.44],
+    [1.26, 0.34], [1.44, -0.44],
+    [1.70, 0], [2.46, 0], [2.98, 0], [3.7, 0],
+  ],
+  lean: [
+    [0, 0], [0.48, 0.04], [0.96, 0.34], [1.44, 0.34],
+    [1.78, -0.14], [1.96, 0.48], [2.46, 0.08], [2.68, 0.24],
+    [2.98, 0.42], [3.26, 0.22], [3.64, 0], [3.7, 0],
+  ],
+  squat: [
+    [0, 0], [0.48, 0.36], [0.96, 0.54], [1.44, 0.54],
+    [1.78, 0.22], [1.96, 0.96], [2.46, 0.48], [2.68, 0.84],
+    [2.98, 0.62], [3.26, 0.34], [3.64, 0], [3.7, 0],
+  ],
+  lunge: [
+    [0, 0], [0.48, 0.10], [0.96, 0.44], [1.44, 0.52],
+    [1.78, 0.24], [1.96, 0.40], [2.46, 0.18], [2.68, 0.16],
+    [2.98, 0.88], [3.26, 0.52], [3.64, 0], [3.7, 0],
+  ],
+};
+
+export function shaolinVajraPalmPose(t) {
+  const st = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.stance, t);
+  const pr = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.prayer, t);
+  const rp = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.rPush, t);
+  const lp = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.lPush, t);
+  const sl = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.slam, t);
+  const twP = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.twin, t);
+  const tw = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.twist, t);
+  const ln = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.lean, t);
+  const sq = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.squat, t);
+  const lg = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.lunge, t);
+
+  const rOut = Math.max(0, rp), rBack = Math.max(0, -rp);
+  const lOut = Math.max(0, lp), lBack = Math.max(0, -lp);
+  const slUp = Math.max(0, -sl), slDn = Math.max(0, sl);
+  const twOut = Math.max(0, twP);
+
+  const hipsQ = qEuler(0.08 * ln + 0.08 * sq, 0.22 * tw, 0);
+  const spineQ = qEuler(0.16 * ln + 0.08 * sq, 0.24 * tw, 0);
+  const spine1Q = qEuler(0.12 * ln, 0.20 * tw, 0);
+  const spine2Q = qEuler(0.08 * ln, 0.14 * tw, 0);
+  const neckQ = qEuler(-0.12 * ln - 0.08 * slUp, -0.24 * tw, 0);
+  const headQ = qEuler(-0.10 * ln - 0.08 * slUp, -0.20 * tw, 0);
+
+  // 오른팔: 합장(pr) · 오른대력장(rOut) · 진지내려찍기(slUp→slDn) · 쌍장불광피니시(twOut)
+  const rArmX = -0.24 * st - 0.92 * pr - 1.18 * rOut + 0.44 * rBack - 2.18 * slUp - 0.42 * slDn - 1.18 * twOut;
+  const rArmY = 0.44 * pr - 0.14 * rOut - 0.34 * rBack - 0.06 * twOut;
+  const rArmZ = -0.14 * st + 0.42 * pr + 0.06 * rOut - 0.18 * rBack - 0.16 * slUp + 0.10 * slDn + 0.08 * twOut;
+  const rBend = -0.58 * st - 0.88 * pr + 0.44 * rOut - 0.48 * rBack + 0.36 * slUp + 0.24 * slDn + 0.46 * twOut;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  // 왼팔: 합장(pr) · 왼대력장(lOut) · 진지내려찍기(slUp→slDn) · 쌍장불광피니시(twOut)
+  const lArmX = -0.24 * st - 0.92 * pr - 1.18 * lOut + 0.44 * lBack - 2.18 * slUp - 0.42 * slDn - 1.18 * twOut;
+  const lArmY = -0.44 * pr + 0.14 * lOut + 0.34 * lBack + 0.06 * twOut;
+  const lArmZ = 0.14 * st - 0.42 * pr - 0.06 * lOut + 0.18 * lBack + 0.16 * slUp - 0.10 * slDn - 0.08 * twOut;
+  const lBend = -0.58 * st - 0.88 * pr + 0.44 * lOut - 0.48 * lBack + 0.36 * slUp + 0.24 * slDn + 0.46 * twOut;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.10, lBend));
+
+  // 손목: 합장 시 수직 맞대기 · 장타 시 금강직립장
+  const rHand = qEuler(-0.56 * (rOut + twOut) + 0.30 * pr + 0.22 * slDn, 0, -0.30 * pr + 0.24 * twOut);
+  const lHand = qEuler(-0.56 * (lOut + twOut) + 0.30 * pr + 0.22 * slDn, 0, 0.30 * pr - 0.24 * twOut);
+
+  // 소림 부동금강(不動金剛) 낮은 보법 — 양발 단단히 접지
+  const hipL = qEuler(-0.30 * st - 0.28 * sq - 0.14 * lg, 0.10 * st, 0.18 * st);
+  const hipR = qEuler(-0.14 * st - 0.26 * sq + 0.12 * lg, -0.10 * st, -0.18 * st);
+  const kneeL = qX(0.36 * st + 0.46 * sq + 0.16 * lg);
+  const kneeR = qX(0.26 * st + 0.42 * sq + 0.12 * lg);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.14 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.05 * lg, -0.14 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(0.16 * pr - 0.14 * (lOut + twOut) + 0.16 * lBack),
+    RightShoulder: qY(-0.16 * pr + 0.14 * (rOut + twOut) - 0.16 * rBack),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: lHand,
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: rHand,
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function shaolinVajraPalmHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.lunge, t);
+  const tw = easeKeys(SHAOLIN_VAJRA_PALM_KEYS.twist, t);
+  return groundedHips(shaolinVajraPalmPose(t), [0.02 * tw, 0.20 * lg], skels);
+}
+
+// ============================================================
+//  [P1 전용] anims_hidden #3: dangga_rain — 3.4s 당가 만천화우(8연타 · #76 dart_master_rain 공유)
+//    · Hit 1 (0.32s,  8%): [기] 오른소매 털기 전방 단발 침 세례
+//    · Hit 2 (0.64s,  8%): [기] 왼소매 털기 반대 방향 교차 발사
+//    · Hit 3 (0.98s,  9%): [승] 가슴 앞 양손 부채꼴 산탄 1차
+//    · Hit 4 (1.34s,  9%): [승] 도약 개시 상승 하향 투척
+//    · Hit 5 (1.74s, 10%): [전] 공중 반회전(airLift=0.28m) 양소매 전방위 난사 1차
+//    · Hit 6 (2.12s, 11%): [전] 공중 최고점(airLift=0.34m) 360° 회전 난사 2차
+//    · Hit 7 (2.50s, 11%): [결] 착지 직전 공중 하향 부채꼴 투척
+//    · Hit 8 (2.86s, 34%): [결·만천화우] 착지 웅크림 후 양팔을 사방으로 폭펼치는 은빛 침 비 피니시
+//    · 2.98s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const DANGGA_RAIN_META = {
+  role: "dedicated",
+  weapon: "unarmed",
+  duration: 3.4,
+  loop: false,
+  cancelAfter: 2.98,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.32, dmgRatio: 0.08, sfx: "whoosh", stagger: 0.14 },
+    { t: 0.64, dmgRatio: 0.08, sfx: "whoosh", stagger: 0.14 },
+    { t: 0.98, dmgRatio: 0.09, sfx: "hit",    stagger: 0.16 },
+    { t: 1.34, dmgRatio: 0.09, sfx: "hit",    stagger: 0.16 },
+    { t: 1.74, dmgRatio: 0.10, sfx: "whoosh", stagger: 0.18 },
+    { t: 2.12, dmgRatio: 0.11, sfx: "hit",    stagger: 0.18 },
+    { t: 2.50, dmgRatio: 0.11, sfx: "hit",    stagger: 0.20 },
+    { t: 2.86, dmgRatio: 0.34, sfx: "heavy",  fx: "silver_needle_rain", stagger: 0.56 },
+  ],
+};
+
+const DANGGA_RAIN_KEYS = {
+  stance: [[0, 0], [0.16, 0.80], [2.86, 1.0], [3.08, 0.80], [3.34, 0], [3.4, 0]],
+  // 1타 오른소매 털기
+  rFlick: [[0, 0], [0.16, -0.72], [0.32, 1.04], [0.46, 0.52], [0.54, 0], [3.4, 0]],
+  // 2타 왼소매 털기
+  lFlick: [[0, 0], [0.46, 0], [0.50, -0.72], [0.64, 1.04], [0.78, 0.52], [0.84, 0], [3.4, 0]],
+  // 양손 가슴 앞 모음(gather): 3타 직전, 8타 피니시 직전
+  gather: [
+    [0, 0], [0.78, 0], [0.86, 0.96], [0.94, 0.18], [0.98, 0],
+    [2.60, 0], [2.72, 1.12], [2.80, 0.20], [2.86, 0], [3.4, 0],
+  ],
+  // 양손 부채꼴/전방위 전개(fan): 3타(0.98) · 4타(1.34) · 5·6타(1.74~2.12 공중) · 7타(2.50) · 8타(2.86)
+  fan: [
+    [0, 0], [0.88, 0], [0.98, 1.02], [1.14, 0.42],
+    [1.34, 0.96], [1.50, 0.72],
+    [1.74, 1.14], [2.12, 1.18], [2.50, 0.98],
+    [2.64, 0.20], [2.72, 0], [2.86, 1.32], [3.08, 0.88], [3.34, 0], [3.4, 0],
+  ],
+  // 공중 체공 높이(airLift, meters)
+  airLift: [
+    [0, 0], [1.18, 0.00], [1.34, 0.14], [1.74, 0.28], [2.12, 0.34],
+    [2.50, 0.14], [2.72, 0.00], [3.4, 0],
+  ],
+  // 공중 360° 회전(spinY: 0 → 2π)
+  spinY: [
+    [0, 0], [1.46, 0], [1.74, Math.PI * 0.65], [2.12, Math.PI * 1.38],
+    [2.48, Math.PI * 2.0], [3.4, Math.PI * 2.0],
+  ],
+  // 공중 무릎 접기(tuck)
+  tuck: [[0, 0], [1.24, 0], [1.74, 0.78], [2.12, 0.92], [2.50, 0.42], [2.72, 0], [3.4, 0]],
+  // 착지/발사 전 웅크림(crouch)
+  crouch: [[0, 0], [1.14, 0.42], [1.34, 0], [2.58, 0], [2.72, 1.02], [2.86, 0.46], [3.08, 0.24], [3.34, 0], [3.4, 0]],
+  twist: [
+    [0, 0], [0.16, -0.34], [0.32, 0.42],
+    [0.50, 0.34], [0.64, -0.42],
+    [0.86, 0], [3.4, 0],
+  ],
+  lean: [
+    [0, 0], [0.32, 0.24], [0.64, 0.24], [0.98, 0.20],
+    [1.34, 0.12], [1.74, 0.18], [2.12, 0.20], [2.50, 0.28],
+    [2.72, 0.46], [2.86, 0.22], [3.08, 0.12], [3.34, 0], [3.4, 0],
+  ],
+  lunge: [
+    [0, 0], [0.32, 0.26], [0.64, 0.28], [0.98, 0.34],
+    [1.34, 0.38], [2.12, 0.32], [2.72, 0.18], [2.86, 0.72], [3.08, 0.42], [3.34, 0], [3.4, 0],
+  ],
+};
+
+export function danggaRainPose(t) {
+  const st = easeKeys(DANGGA_RAIN_KEYS.stance, t);
+  const rf = easeKeys(DANGGA_RAIN_KEYS.rFlick, t);
+  const lf = easeKeys(DANGGA_RAIN_KEYS.lFlick, t);
+  const g = easeKeys(DANGGA_RAIN_KEYS.gather, t);
+  const f = easeKeys(DANGGA_RAIN_KEYS.fan, t);
+  const sp = easeKeys(DANGGA_RAIN_KEYS.spinY, t);
+  const tk = easeKeys(DANGGA_RAIN_KEYS.tuck, t);
+  const cr = easeKeys(DANGGA_RAIN_KEYS.crouch, t);
+  const tw = easeKeys(DANGGA_RAIN_KEYS.twist, t);
+  const ln = easeKeys(DANGGA_RAIN_KEYS.lean, t);
+  const lg = easeKeys(DANGGA_RAIN_KEYS.lunge, t);
+
+  const rOut = Math.max(0, rf), rBack = Math.max(0, -rf);
+  const lOut = Math.max(0, lf), lBack = Math.max(0, -lf);
+
+  // Hips: 공중 360° spinY 분리 → 발 뒤틀림 0
+  const hipsPR = qX(0.06 * ln + 0.10 * cr);
+  const hipsQ = qMul(qY(sp + 0.24 * tw), hipsPR);
+  const spineQ = qEuler(0.14 * ln + 0.12 * cr, 0.24 * tw, 0);
+  const spine1Q = qEuler(0.10 * ln + 0.08 * cr, 0.20 * tw, 0);
+  const spine2Q = qEuler(0.06 * ln, 0.14 * tw, 0);
+  const neckQ = qEuler(-0.12 * ln - 0.06 * cr, -0.24 * tw, 0);
+  const headQ = qEuler(-0.10 * ln - 0.04 * cr, -0.20 * tw, 0);
+
+  // 오른팔: 단발 소매털기(rOut/rBack) · 가슴 앞 장전(g) · 전방위 은빛 비 산탄(f)
+  const rArmX = -0.24 * st - 1.18 * rOut + 0.36 * rBack - 0.64 * g - 1.12 * f;
+  const rArmY = -0.16 * rOut - 0.34 * rBack + 0.32 * g - 0.64 * f;
+  const rArmZ = -0.14 * st + 0.06 * rOut - 0.14 * rBack + 0.40 * g - 0.32 * f;
+  const rBend = -0.62 * st + 0.44 * rOut - 0.52 * rBack - 0.72 * g + 0.48 * f;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  // 왼팔: 거울 대칭 + 교차 소매털기(lOut/lBack)
+  const lArmX = -0.24 * st - 1.18 * lOut + 0.36 * lBack - 0.64 * g - 1.12 * f;
+  const lArmY = 0.16 * lOut + 0.34 * lBack - 0.32 * g + 0.64 * f;
+  const lArmZ = 0.14 * st - 0.06 * lOut + 0.14 * lBack - 0.40 * g + 0.32 * f;
+  const lBend = -0.62 * st + 0.44 * lOut - 0.52 * lBack - 0.72 * g + 0.48 * f;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.10, lBend));
+
+  // 경쾌한 공중 제비 다리 접기(tuck) + 착지 웅크림(cr) (spinY 제외로 발 뒤틀림 0)
+  const hipL = qEuler(-0.26 * st - 0.56 * tk - 0.28 * cr - 0.12 * lg, 0, 0.12 * st);
+  const hipR = qEuler(0.14 * st - 0.42 * tk - 0.24 * cr + 0.10 * lg, 0, -0.12 * st);
+  const kneeL = qX(0.32 * st + 0.78 * tk + 0.42 * cr + 0.14 * lg);
+  const kneeR = qX(0.22 * st + 0.68 * tk + 0.38 * cr + 0.10 * lg);
+  const footL = qMul(qInv(qMul(qMul(hipsPR, hipL), kneeL)), qEuler(0.36 * tk, 0.10 * st, 0));
+  const footR = qMul(qInv(qMul(qMul(hipsPR, hipR), kneeR)), qEuler(0.32 * tk + 0.04 * lg, -0.10 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(0.14 * g - 0.20 * f - 0.12 * lOut),
+    RightShoulder: qY(-0.14 * g + 0.20 * f + 0.12 * rOut),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(-0.34 * (lOut + f) + 0.24 * g, 0, -0.22 * f),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.34 * (rOut + f) + 0.24 * g, 0, 0.22 * f),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(0.20 * tk - 0.04 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(0.18 * tk - 0.04 * lg),
+  });
+}
+export function danggaRainHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(DANGGA_RAIN_KEYS.lunge, t);
+  const air = easeKeys(DANGGA_RAIN_KEYS.airLift, t);
+  const h = groundedHips(danggaRainPose(t), [0, 0.18 * lg], skels);
+  return [h[0], h[1] + air, h[2]];
+}
+
+// ============================================================
+//  [P1 전용] anims_staff #3: gaebang_dog_staff — 3.6s 개방 타구봉법(7연타)
+//    · Hit 1 (0.36s, 10%): [기·반결] 하단 침신 봉 우→좌 휘감기 쓸기
+//    · Hit 2 (0.78s, 10%): [기·인결] 하단 역방향 좌→우 휘감기 쓸기
+//    · Hit 3 (1.22s, 12%): [승·전결] 발목 걸어 좌상으로 퍼올리는 걸어 넘어뜨리기(Trip Hook)
+//    · Hit 4 (1.68s, 12%): [승·봉결] 가슴 높이 정면 직선 밀어 찌르기
+//    · Hit 5 (2.14s, 12%): [전·요결] 봉 크게 수평 회전 후 상단 진입
+//    · Hit 6 (2.56s, 12%): [결·축기] 양손 머리 위 전력 들어 올림
+//    · Hit 7 (2.96s, 32%): [결·천하무구] 정면 지면으로 전력 내려찍는 타구봉 강타 피니시
+//    · 3.16s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const GAEBANG_DOG_STAFF_META = {
+  role: "dedicated",
+  weapon: "staff",
+  duration: 3.6,
+  loop: false,
+  cancelAfter: 3.16,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.36, dmgRatio: 0.10, sfx: "whoosh", stagger: 0.16 },
+    { t: 0.78, dmgRatio: 0.10, sfx: "hit",    stagger: 0.18 },
+    { t: 1.22, dmgRatio: 0.12, sfx: "hit",    stagger: 0.22 },
+    { t: 1.68, dmgRatio: 0.12, sfx: "hit",    stagger: 0.22 },
+    { t: 2.14, dmgRatio: 0.12, sfx: "whoosh", stagger: 0.22 },
+    { t: 2.56, dmgRatio: 0.12, sfx: "whoosh", stagger: 0.24 },
+    { t: 2.96, dmgRatio: 0.32, sfx: "heavy",  fx: "dog_staff_slam", stagger: 0.62 },
+  ],
+};
+
+const GAEBANG_DOG_STAFF_KEYS = {
+  stance: [[0, 0], [0.18, 0.85], [2.96, 1.0], [3.22, 0.78], [3.54, 0], [3.6, 0]],
+  // 1·2타 하단 휘감기(+1=우측, -1=좌측) · 5타 수평 큰 회전
+  sweep: [
+    [0, 0], [0.18, -0.78], [0.36, 0.96], [0.58, 0.76], [0.78, -0.96], [0.98, 0],
+    [1.92, 0], [2.14, 1.04], [2.32, 0.30], [2.42, 0], [3.6, 0],
+  ],
+  // 1·2타 낮은 하단 자세 깊이
+  low: [[0, 0], [0.18, 0.70], [0.78, 0.95], [0.98, 0], [3.6, 0]],
+  // 3타 걸어 넘어뜨리기(trip): 아래에서 좌상으로 강하게 퍼올림
+  hook: [[0, 0], [0.98, 0], [1.06, -0.52], [1.22, 1.08], [1.40, 0.38], [1.48, 0], [3.6, 0]],
+  // 4타 정면 봉 찌르기(thrust)
+  thrust: [[0, 0], [1.46, 0], [1.54, -0.62], [1.68, 1.06], [1.84, 0.42], [1.92, 0], [3.6, 0]],
+  // 6타 머리 위 높이 들기(raise) · 7타 전력 내려찍기(slam)
+  raise: [[0, 0], [2.32, 0], [2.56, 1.08], [2.74, 1.16], [2.86, 0.24], [2.96, 0], [3.6, 0]],
+  slam: [[0, 0], [2.76, 0], [2.96, 1.18], [3.22, 0.80], [3.54, 0], [3.6, 0]],
+  twist: [
+    [0, 0], [0.18, -0.36], [0.36, 0.44], [0.58, 0.34], [0.78, -0.46],
+    [1.06, -0.30], [1.22, 0.42], [1.54, -0.26], [1.68, 0.30],
+    [1.96, -0.40], [2.14, 0.48], [2.56, 0], [2.96, 0], [3.6, 0],
+  ],
+  lean: [
+    [0, 0], [0.36, 0.40], [0.78, 0.42], [1.22, 0.14], [1.68, 0.34],
+    [2.14, 0.24], [2.56, -0.18], [2.74, -0.22], [2.96, 0.50], [3.22, 0.28], [3.54, 0], [3.6, 0],
+  ],
+  squat: [
+    [0, 0], [0.36, 0.68], [0.78, 0.72], [1.22, 0.34], [1.68, 0.42],
+    [2.14, 0.46], [2.56, 0.22], [2.96, 0.78], [3.22, 0.42], [3.54, 0], [3.6, 0],
+  ],
+  lunge: [
+    [0, 0], [0.36, 0.30], [0.78, 0.32], [1.22, 0.36], [1.68, 0.58],
+    [2.14, 0.36], [2.56, 0.16], [2.96, 0.80], [3.22, 0.48], [3.54, 0], [3.6, 0],
+  ],
+};
+
+export function gaebangDogStaffPose(t) {
+  const st = easeKeys(GAEBANG_DOG_STAFF_KEYS.stance, t);
+  const sw = easeKeys(GAEBANG_DOG_STAFF_KEYS.sweep, t);
+  const lw = easeKeys(GAEBANG_DOG_STAFF_KEYS.low, t);
+  const hk = easeKeys(GAEBANG_DOG_STAFF_KEYS.hook, t);
+  const th = easeKeys(GAEBANG_DOG_STAFF_KEYS.thrust, t);
+  const rs = easeKeys(GAEBANG_DOG_STAFF_KEYS.raise, t);
+  const sl = easeKeys(GAEBANG_DOG_STAFF_KEYS.slam, t);
+  const tw = easeKeys(GAEBANG_DOG_STAFF_KEYS.twist, t);
+  const ln = easeKeys(GAEBANG_DOG_STAFF_KEYS.lean, t);
+  const sq = easeKeys(GAEBANG_DOG_STAFF_KEYS.squat, t);
+  const lg = easeKeys(GAEBANG_DOG_STAFF_KEYS.lunge, t);
+
+  const swMag = Math.abs(sw);
+  const hkUp = Math.max(0, hk), hkDn = Math.max(0, -hk);
+  const thOut = Math.max(0, th), thBack = Math.max(0, -th);
+
+  const hipsQ = qEuler(0.06 * ln + 0.06 * sq, 0.26 * tw, 0);
+  const spineQ = qEuler(0.16 * ln + 0.06 * sq, 0.28 * tw, -0.05 * sw);
+  const spine1Q = qEuler(0.12 * ln, 0.24 * tw, -0.03 * sw);
+  const spine2Q = qEuler(0.08 * ln, 0.18 * tw, 0);
+  const neckQ = qEuler(-0.12 * ln - 0.10 * rs, -0.30 * tw, 0);
+  const headQ = qEuler(-0.10 * ln - 0.10 * rs, -0.26 * tw, 0);
+
+  // 양손 공통 봉 궤적 (d(LH, RH) 일정하게 유지)
+  const armXCommon = -0.34 * st
+    - 0.68 * swMag + 0.24 * lw * swMag
+    - 1.48 * hkUp + 0.28 * hkDn
+    - 0.92 * thOut + 0.34 * thBack
+    - 2.26 * rs
+    - 0.64 * sl;
+  const armYawCommon = 0.50 * sw + 0.26 * hkUp - 0.20 * hkDn;
+
+  // 오른팔(봉 중앙/뒤 파지)
+  const rArmX = armXCommon - 0.12 * swMag - 0.10 * thOut;
+  const rArmY = armYawCommon + 0.14 * st;
+  const rArmZ = -0.14 * st - 0.06 * swMag + 0.18 * rs;
+  const rBend = -0.58 * st - 0.16 * swMag + 0.38 * thOut - 0.44 * thBack - 0.22 * rs + 0.34 * sl;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.12, rBend));
+
+  // 왼팔(봉 앞 보조 파지 — 항상 오른손과 일정 간격 유지)
+  const lArmX = armXCommon - 0.26 * st - 0.06 * swMag - 0.18 * thOut;
+  const lArmY = armYawCommon - 0.22 * st;
+  const lArmZ = -0.16 * st + 0.06 * swMag - 0.18 * rs;
+  const lBend = -0.78 * st - 0.12 * swMag + 0.36 * thOut - 0.20 * rs + 0.30 * sl;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.12, lBend));
+
+  // 낮은 개방 봉법 기마·전궁 보법 (지상 접지 안정)
+  const hipL = qEuler(-0.30 * st - 0.24 * sq - 0.16 * lg, 0, 0.14 * st);
+  const hipR = qEuler(0.14 * st - 0.20 * sq + 0.14 * lg, 0, -0.14 * st);
+  const kneeL = qX(0.38 * st + 0.40 * sq + 0.18 * lg);
+  const kneeR = qX(0.22 * st + 0.36 * sq + 0.12 * lg);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.12 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.05 * lg, -0.12 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.10 * st + 0.12 * swMag + 0.10 * thOut),
+    RightShoulder: qY(0.10 * st - 0.12 * swMag + 0.12 * thOut),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: qEuler(-0.20 * st, 0.10 * sw, 0),
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: qEuler(-0.18 * st + 0.14 * sw - 0.24 * rs + 0.20 * sl, -0.08 * sw, 0),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function gaebangDogStaffHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(GAEBANG_DOG_STAFF_KEYS.lunge, t);
+  const tw = easeKeys(GAEBANG_DOG_STAFF_KEYS.twist, t);
+  return groundedHips(gaebangDogStaffPose(t), [0.025 * tw, 0.22 * lg], skels);
+}
+
+// ============================================================
+//  anims_qigong #3 (P1 전용): cheonma_qigong — 3.8s 천마신공 · 흑적 기류 폭주(7연타)
+//    · 컨셉: 두 팔 벌려 하늘 보며 흑적 기류 폭주 / 지면 균열 오라
+//    · Hit 1 (0.38s,  8%): [기] 단전 흑적 마기 각성 — 양손을 아래로 눌러 지면 기류 점화
+//    · Hit 2 (0.86s, 10%): [기] 오른팔 역순 흡기 — 흑적 기류를 가슴 안쪽으로 휘감아 흡인
+//    · Hit 3 (1.34s, 12%): [승] 양팔 X자 교차 응축 — 깊은 웅크림으로 단전 앞 마기 압축
+//    · Hit 4 (1.82s, 12%): [승] 1차 사선 마기 개방 — 상체를 비틀며 양팔을 벌려 충격파 방출
+//    · Hit 5 (2.28s, 12%): [전] 천마 포효 축기 — 낮은 기마 자세로 양팔을 허리 옆에 말아 응축
+//    · Hit 6 (2.70s, 14%): [전] 하늘을 향한 개방 — 두 팔 벌려 하늘을 보며 흑적 기류 폭주
+//    · Hit 7 (3.06s, 32%): [결] 천마신공 대폭발 — 지면 균열 오라와 전방위 흑적 파동 피니시
+//    · 3.36s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const CHEONMA_QIGONG_META = {
+  role: "dedicated",
+  weapon: "unarmed",
+  duration: 3.8,
+  loop: false,
+  cancelAfter: 3.36,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.38, dmgRatio: 0.08, sfx: "whoosh", stagger: 0.16 },
+    { t: 0.86, dmgRatio: 0.10, sfx: "hit",    stagger: 0.20 },
+    { t: 1.34, dmgRatio: 0.12, sfx: "hit",    stagger: 0.22 },
+    { t: 1.82, dmgRatio: 0.12, sfx: "whoosh", stagger: 0.24 },
+    { t: 2.28, dmgRatio: 0.12, sfx: "hit",    stagger: 0.26 },
+    { t: 2.70, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.28 },
+    { t: 3.06, dmgRatio: 0.32, sfx: "heavy",  fx: "cheonma_crimson_rift", stagger: 0.65 },
+  ],
+};
+
+const CHEONMA_QIGONG_KEYS = {
+  stance: [
+    [0, 0], [0.20, 0.86], [3.06, 1.0], [3.36, 0.82], [3.74, 0], [3.8, 0],
+  ],
+  // 1타: 양손을 단전 아래/지면으로 눌러 흑적 오라 점화
+  pressDown: [
+    [0, 0], [0.18, 0.42], [0.38, 1.0], [0.58, 0.35], [0.70, 0], [3.8, 0],
+  ],
+  // 2타: 오른팔 우선 흡기 회전
+  drawIn: [
+    [0, 0], [0.58, 0], [0.86, 1.0], [1.06, 0.44], [1.18, 0], [3.8, 0],
+  ],
+  // 3타: 양팔 깊게 교차 응축 (심장/단전 앞 X자)
+  crossCoil: [
+    [0, 0], [1.04, 0], [1.34, 1.05], [1.54, 0.45], [1.66, 0], [3.8, 0],
+  ],
+  // 4타: 1차 사선 개방 방출
+  flare1: [
+    [0, 0], [1.56, 0], [1.82, 0.96], [2.00, 0.38], [2.12, 0], [3.8, 0],
+  ],
+  // 5타: 깊은 기마 자세 + 양팔 허리 옆 축기
+  chargeLow: [
+    [0, 0], [2.00, 0], [2.28, 1.08], [2.46, 0.72], [2.56, 0], [3.8, 0],
+  ],
+  // 6·7타: 두 팔 벌려 하늘을 보며 흑적 기류 폭주 → 대폭발
+  skyRoar: [
+    [0, 0], [2.46, 0], [2.70, 0.88], [2.88, 0.74], [3.06, 1.18], [3.34, 0.86], [3.70, 0], [3.8, 0],
+  ],
+  // 상체 숙임(+) / 하늘 향해 젖힘(-)
+  lean: [
+    [0, 0], [0.38, 0.34], [0.86, 0.22], [1.34, 0.56], [1.82, -0.08],
+    [2.28, 0.52], [2.70, -0.34], [3.06, -0.46], [3.36, -0.22], [3.74, 0], [3.8, 0],
+  ],
+  // 상체 비틀림
+  twist: [
+    [0, 0], [0.38, 0], [0.86, -0.34], [1.34, 0.14], [1.82, 0.42],
+    [2.28, -0.18], [2.70, 0], [3.06, 0], [3.8, 0],
+  ],
+  // 깊은 마교 기마/웅크림
+  squat: [
+    [0, 0], [0.38, 0.62], [0.86, 0.48], [1.34, 1.02], [1.82, 0.52],
+    [2.28, 1.12], [2.70, 0.44], [3.06, 0.54], [3.36, 0.32], [3.74, 0], [3.8, 0],
+  ],
+  // 폭발 시 반보 전진 접지
+  lunge: [
+    [0, 0], [0.38, 0.18], [0.86, 0.10], [1.34, 0.04], [1.82, 0.32],
+    [2.28, 0.06], [2.70, 0.34], [3.06, 0.52], [3.36, 0.30], [3.74, 0], [3.8, 0],
+  ],
+};
+
+export function cheonmaQigongPose(t) {
+  const st = easeKeys(CHEONMA_QIGONG_KEYS.stance, t);
+  const pd = easeKeys(CHEONMA_QIGONG_KEYS.pressDown, t);
+  const di = easeKeys(CHEONMA_QIGONG_KEYS.drawIn, t);
+  const cc = easeKeys(CHEONMA_QIGONG_KEYS.crossCoil, t);
+  const fl = easeKeys(CHEONMA_QIGONG_KEYS.flare1, t);
+  const cl = easeKeys(CHEONMA_QIGONG_KEYS.chargeLow, t);
+  const sr = Math.max(0, easeKeys(CHEONMA_QIGONG_KEYS.skyRoar, t));
+  const ln = easeKeys(CHEONMA_QIGONG_KEYS.lean, t);
+  const tw = easeKeys(CHEONMA_QIGONG_KEYS.twist, t);
+  const sq = easeKeys(CHEONMA_QIGONG_KEYS.squat, t);
+  const lg = easeKeys(CHEONMA_QIGONG_KEYS.lunge, t);
+
+  const hipsQ = qEuler(0.06 * ln + 0.06 * sq, 0.18 * tw, 0);
+  const spineQ = qEuler(0.16 * ln + 0.06 * sq, 0.22 * tw, 0);
+  const spine1Q = qEuler(0.14 * ln, 0.18 * tw, 0);
+  const spine2Q = qEuler(0.12 * ln, 0.14 * tw, 0);
+  // 하늘을 올려다보는 고개 젖힘 (skyRoar 구간에서 더욱 극적인 앙각)
+  const neckQ = qEuler(-0.10 * ln - 0.34 * sr, -0.20 * tw, 0);
+  const headQ = qEuler(-0.10 * ln - 0.38 * sr, -0.18 * tw, 0);
+
+  // 오른팔: 지면 압박(pd) → 흡기(di) → X자 응축(cc) → 사선 개방(fl) → 허리 축기(cl) → 하늘 포효 폭주(sr)
+  const rArmX = -0.24 * st - 0.18 * pd - 0.62 * di - 0.88 * cc - 0.94 * fl + 0.18 * cl - 1.48 * sr;
+  const rArmY = 0.08 * pd + 0.36 * di + 0.40 * cc - 0.62 * fl - 0.26 * cl - 0.72 * sr;
+  const rArmZ = -0.18 * st - 0.10 * pd + 0.22 * di + 0.32 * cc - 0.38 * fl - 0.22 * cl - 0.46 * sr;
+  const rBend = -0.46 * st + 0.16 * pd - 0.88 * di - 0.98 * cc + 0.24 * fl - 0.94 * cl + 0.34 * sr;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  // 왼팔: 지면 압박(pd) → 보조 수인(di) → X자 응축(cc) → 사선 개방(fl) → 허리 축기(cl) → 하늘 포효 폭주(sr)
+  const lArmX = -0.24 * st - 0.18 * pd - 0.38 * di - 0.92 * cc - 0.86 * fl + 0.18 * cl - 1.48 * sr;
+  const lArmY = -0.08 * pd - 0.22 * di - 0.40 * cc + 0.62 * fl + 0.26 * cl + 0.72 * sr;
+  const lArmZ = 0.18 * st + 0.10 * pd - 0.12 * di - 0.32 * cc + 0.38 * fl + 0.22 * cl + 0.46 * sr;
+  const lBend = -0.46 * st + 0.16 * pd - 0.66 * di - 0.98 * cc + 0.24 * fl - 0.94 * cl + 0.34 * sr;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.10, lBend));
+
+  // 묵직한 마교 기마 보법 (지면 균열 오라 중에도 양발 단단히 접지)
+  const hipL = qEuler(-0.24 * st - 0.28 * sq - 0.14 * lg, 0.08 * st, 0.20 * st);
+  const hipR = qEuler(0.10 * st - 0.24 * sq + 0.14 * lg, -0.08 * st, -0.20 * st);
+  const kneeL = qX(0.32 * st + 0.46 * sq + 0.16 * lg);
+  const kneeR = qX(0.22 * st + 0.42 * sq + 0.14 * lg);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.14 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.04 * lg, -0.14 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(0.10 * di + 0.20 * cc - 0.18 * fl - 0.28 * sr),
+    RightShoulder: qY(-0.12 * di - 0.20 * cc + 0.18 * fl + 0.28 * sr),
+    LeftArm: LA.arm, LeftForeArm: LA.fore,
+    LeftHand: qEuler(0.28 * pd + 0.34 * cc - 0.38 * sr, 0, -0.28 * sr),
+    RightArm: RA.arm, RightForeArm: RA.fore,
+    RightHand: qEuler(0.28 * pd + 0.32 * di + 0.34 * cc - 0.38 * sr, 0, 0.28 * sr),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.06 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.06 * lg),
+  });
+}
+export function cheonmaQigongHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(CHEONMA_QIGONG_KEYS.lunge, t);
+  return groundedHips(cheonmaQigongPose(t), [0, 0.14 * lg], skels);
+}
+
+// ============================================================
+//  anims_sword #7 (P2 전용): emei_golden_sword — 3.3s 아미 금정검법(6연타)
+//    · 컨셉: 우아한 측면 반보 + 수직 금빛 일섬
+//    · Hit 1 (0.38s, 10%): [기] 측면 반보 수평 견제 베기 — 오른발 반보 이동하며 정갈한 초식
+//    · Hit 2 (0.86s, 12%): [기] 반대 반보 사선 올려베기 — 금정 일출처럼 솟구치는 상향 호
+//    · Hit 3 (1.34s, 14%): [승] 단아한 직선 일검 찌르기 — 왼손 검결을 뒤로 세워 균형
+//    · Hit 4 (1.82s, 14%): [승] 측면 회피 반보 후 좌→우 정밀 횡참
+//    · Hit 5 (2.28s, 16%): [전] 금정 수직 거양 — 검을 머리 위 수직으로 곱게 들어 올려 기운 집결
+//    · Hit 6 (2.62s, 34%): [결] 수직 금빛 일섬 — 반보 파고들며 위에서 아래로 정확히 가르는 피니시
+//    · 2.90s 이후 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const EMEI_GOLDEN_SWORD_META = {
+  role: "dedicated",
+  weapon: "sword",
+  duration: 3.3,
+  loop: false,
+  cancelAfter: 2.90,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.38, dmgRatio: 0.10, sfx: "whoosh", stagger: 0.16 },
+    { t: 0.86, dmgRatio: 0.12, sfx: "hit",    stagger: 0.18 },
+    { t: 1.34, dmgRatio: 0.14, sfx: "hit",    stagger: 0.22 },
+    { t: 1.82, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.22 },
+    { t: 2.28, dmgRatio: 0.16, sfx: "whoosh", stagger: 0.26 },
+    { t: 2.62, dmgRatio: 0.34, sfx: "heavy",  fx: "emei_golden_slash", stagger: 0.58 },
+  ],
+};
+
+const EMEI_GOLDEN_SWORD_KEYS = {
+  stance: [
+    [0, 0], [0.18, 0.82], [2.62, 1.0], [2.90, 0.82], [3.24, 0], [3.3, 0],
+  ],
+  // 우아한 측면 반보 (오른쪽 + / 왼쪽 -)
+  sideStep: [
+    [0, 0], [0.18, 0.12], [0.38, 0.22], [0.64, 0.04], [0.86, -0.20],
+    [1.14, -0.04], [1.34, 0.06], [1.62, 0.18], [1.82, 0.22], [2.06, 0.10],
+    [2.28, 0.02], [2.62, 0], [3.24, 0], [3.3, 0],
+  ],
+  // 1·4타 수평 횡참 (좌→우 -) / (우→좌 +)
+  sweep: [
+    [0, 0], [0.18, 0.68], [0.38, -0.66], [0.54, -0.42], [0.66, 0],
+    [1.62, 0.74], [1.82, -0.78], [1.98, -0.44], [2.08, 0], [3.3, 0],
+  ],
+  // 2타 금정 일출 사선 올려베기
+  upper: [
+    [0, 0], [0.64, -0.34], [0.86, 1.02], [1.04, 0.52], [1.14, 0], [3.3, 0],
+  ],
+  // 3타 직선 일검 찌르기
+  thrust: [
+    [0, 0], [1.14, -0.36], [1.34, 1.04], [1.50, 0.50], [1.62, 0], [3.3, 0],
+  ],
+  // 5타 금정 수직 거양 (머리 위 수직)
+  raise: [
+    [0, 0], [2.04, 0], [2.28, 1.0], [2.46, 0.88], [2.56, 0.14], [2.62, 0], [3.3, 0],
+  ],
+  // 6타 수직 금빛 일섬 (위→아래 정중앙)
+  slash: [
+    [0, 0], [2.46, 0], [2.62, 1.12], [2.80, 0.88], [3.16, 0], [3.3, 0],
+  ],
+  // 왼손 검결 보조 (거양·일섬 때 오른손목 근처로 곱게 받쳐 기품 유지)
+  lAssist: [
+    [0, 0], [2.04, 0], [2.28, 0.88], [2.46, 0.86], [2.62, 0.62], [2.90, 0.24], [3.20, 0], [3.3, 0],
+  ],
+  // 단정한 상체 비틀림 (절제된 아미 검법)
+  twist: [
+    [0, 0], [0.18, -0.26], [0.38, 0.30], [0.66, 0.22], [0.86, -0.28],
+    [1.14, -0.18], [1.34, 0.26], [1.62, 0.30], [1.82, -0.30],
+    [2.08, -0.14], [2.28, -0.16], [2.62, 0.22], [2.90, 0.12], [3.24, 0], [3.3, 0],
+  ],
+  // 상체 숙임(+) / 젖힘(-)
+  lean: [
+    [0, 0], [0.38, 0.10], [0.86, -0.06], [1.34, 0.20], [1.82, 0.12],
+    [2.28, -0.16], [2.62, 0.34], [2.90, 0.18], [3.24, 0], [3.3, 0],
+  ],
+  lunge: [
+    [0, 0], [0.38, 0.24], [0.86, 0.18], [1.34, 0.56], [1.82, 0.24],
+    [2.28, 0.14], [2.62, 0.82], [2.90, 0.46], [3.24, 0], [3.3, 0],
+  ],
+};
+
+export function emeiGoldenSwordPose(t) {
+  const st = easeKeys(EMEI_GOLDEN_SWORD_KEYS.stance, t);
+  const ss = easeKeys(EMEI_GOLDEN_SWORD_KEYS.sideStep, t);
+  const sw = easeKeys(EMEI_GOLDEN_SWORD_KEYS.sweep, t);
+  const up = easeKeys(EMEI_GOLDEN_SWORD_KEYS.upper, t);
+  const th = easeKeys(EMEI_GOLDEN_SWORD_KEYS.thrust, t);
+  const rs = easeKeys(EMEI_GOLDEN_SWORD_KEYS.raise, t);
+  const sl = easeKeys(EMEI_GOLDEN_SWORD_KEYS.slash, t);
+  const la = easeKeys(EMEI_GOLDEN_SWORD_KEYS.lAssist, t);
+  const tw = easeKeys(EMEI_GOLDEN_SWORD_KEYS.twist, t);
+  const ln = easeKeys(EMEI_GOLDEN_SWORD_KEYS.lean, t);
+  const lg = easeKeys(EMEI_GOLDEN_SWORD_KEYS.lunge, t);
+
+  const upOut = Math.max(0, up), upBack = Math.max(0, -up);
+  const thOut = Math.max(0, th), thBack = Math.max(0, -th);
+
+  const hipsQ = qEuler(0.05 * ln, 0.24 * tw, -0.14 * ss);
+  const spineQ = qEuler(0.10 * ln, 0.24 * tw, -0.10 * ss);
+  const spine1Q = qEuler(0.08 * ln, 0.20 * tw, 0);
+  const spine2Q = qEuler(0.06 * ln, 0.16 * tw, 0);
+  const neckQ = qEuler(-0.08 * ln, -0.26 * tw, 0.08 * ss);
+  const headQ = qEuler(-0.06 * ln, -0.24 * tw, 0.06 * ss);
+
+  // 오른팔(장검): 측면 견제(sw) → 일출 상향(up) → 직선 찌르기(th) → 수직 거양(rs) → 금빛 일섬(sl)
+  const rArmX = -0.20 * st
+    - 1.24 * Math.abs(sw)
+    - 1.48 * upOut + 0.22 * upBack
+    - 1.04 * thOut + 0.30 * thBack
+    - 2.48 * rs
+    - 0.96 * sl;
+  const rArmY = 0.56 * sw + 0.16 * up - 0.14 * thOut - 0.26 * thBack - 0.08 * rs + 0.08 * sl;
+  const rArmZ = -0.14 * st + 0.10 * sw + 0.08 * up + 0.12 * rs + 0.14 * sl;
+  const rBend = -0.50 * st - 0.14 * Math.abs(sw) - 0.18 * upOut + 0.44 * thOut - 0.48 * thBack - 0.34 * rs + 0.28 * sl;
+  const RA = armYaw(rArmY, rArmX, rArmZ, Math.min(-0.10, rBend));
+
+  // 왼팔(검결): 평소 우아한 대각 검결 자세, 수직 거양·일섬 때 오른손목 근처로 곱게 받침
+  const lArmX = (0.18 * st - 0.34 * Math.abs(sw) + 0.28 * thOut) * (1 - la) - 2.08 * rs * la - 0.88 * sl * la;
+  const lArmY = (-0.28 * st - 0.24 * thOut) * (1 - la) - 0.36 * la;
+  const lArmZ = (0.48 * st + 0.18 * thOut) * (1 - la) - 0.24 * la;
+  const lBend = (-0.58 * st - 0.18 * upOut) * (1 - la) - 0.52 * la;
+  const LA = armYaw(lArmY, lArmX, lArmZ, Math.min(-0.12, lBend));
+
+  // 가볍고 절제된 아미 반보·전궁 보법
+  const hipL = qEuler(-0.24 * st - 0.16 * lg, 0, 0.10 * st + 0.22 * ss);
+  const hipR = qEuler(0.14 * st + 0.14 * lg, 0, -0.10 * st - 0.22 * ss);
+  const kneeL = qX(0.32 * st + 0.20 * lg);
+  const kneeR = qX(0.20 * st + 0.12 * lg);
+  const legChain = (upQ, legQ) => qMul(qMul(hipsQ, upQ), legQ);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.10 * st));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qEuler(0.04 * lg, -0.10 * st, 0));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-0.10 * st + 0.20 * la),
+    RightShoulder: qY(-0.12 * rs + 0.16 * sl + 0.10 * thOut),
+    LeftArm: LA.arm, LeftForeArm: LA.fore,
+    LeftHand: qEuler(-0.18 * st - 0.22 * la, 0, 0.14 * st),
+    RightArm: RA.arm, RightForeArm: RA.fore,
+    RightHand: qEuler(0.14 * sw - 0.22 * upOut - 0.28 * thOut - 0.34 * rs + 0.34 * sl, 0, 0),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.05 * st),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.05 * lg),
+  });
+}
+export function emeiGoldenSwordHipsAt(t, skels = SKELS) {
+  const lg = easeKeys(EMEI_GOLDEN_SWORD_KEYS.lunge, t);
+  const ss = easeKeys(EMEI_GOLDEN_SWORD_KEYS.sideStep, t);
+  return groundedHips(emeiGoldenSwordPose(t), [ss, 0.20 * lg], skels);
+}
+
+// ============================================================
 //  팩 레지스트리 (하나씩 순차 추가)
 // ============================================================
 export const PACK_DEFS = {
@@ -1374,6 +3487,24 @@ export const PACK_DEFS = {
       meta: KICK_SNAP_META,
       poseFn: kickSnapPose,
       hipsFn: (t) => kickSnapHipsAt(t, SKELS),
+    },
+    {
+      name: "gaebang_dragon_palm",
+      duration: GAEBANG_DRAGON_PALM_META.duration,
+      keys: 73,
+      loop: GAEBANG_DRAGON_PALM_META.loop,
+      meta: GAEBANG_DRAGON_PALM_META,
+      poseFn: gaebangDragonPalmPose,
+      hipsFn: (t) => gaebangDragonPalmHipsAt(t, SKELS),
+    },
+    {
+      name: "shaolin_vajra_palm",
+      duration: SHAOLIN_VAJRA_PALM_META.duration,
+      keys: 75,
+      loop: SHAOLIN_VAJRA_PALM_META.loop,
+      meta: SHAOLIN_VAJRA_PALM_META,
+      poseFn: shaolinVajraPalmPose,
+      hipsFn: (t) => shaolinVajraPalmHipsAt(t, SKELS),
     },
   ],
   anims_transition: () => [
@@ -1450,6 +3581,140 @@ export const PACK_DEFS = {
       meta: DAO_CLEAVE_META,
       poseFn: daoCleavePose,
       hipsFn: (t) => daoCleaveHipsAt(t, SKELS),
+    },
+    {
+      name: "huashan_plum_bloom",
+      duration: HUASHAN_PLUM_BLOOM_META.duration,
+      keys: 85,
+      loop: HUASHAN_PLUM_BLOOM_META.loop,
+      meta: HUASHAN_PLUM_BLOOM_META,
+      poseFn: huashanPlumBloomPose,
+      hipsFn: (t) => huashanPlumBloomHipsAt(t, SKELS),
+    },
+    {
+      name: "wudang_taiji_sword",
+      duration: WUDANG_TAIJI_SWORD_META.duration,
+      keys: 96,
+      loop: WUDANG_TAIJI_SWORD_META.loop,
+      meta: WUDANG_TAIJI_SWORD_META,
+      poseFn: wudangTaijiSwordPose,
+      hipsFn: (t) => wudangTaijiSwordHipsAt(t, SKELS),
+    },
+    {
+      name: "emei_golden_sword",
+      duration: EMEI_GOLDEN_SWORD_META.duration,
+      keys: 83,
+      loop: EMEI_GOLDEN_SWORD_META.loop,
+      meta: EMEI_GOLDEN_SWORD_META,
+      poseFn: emeiGoldenSwordPose,
+      hipsFn: (t) => emeiGoldenSwordHipsAt(t, SKELS),
+    },
+  ],
+  anims_staff: () => [
+    {
+      name: "staff_sweep",
+      duration: STAFF_SWEEP_META.duration,
+      keys: 49,
+      loop: STAFF_SWEEP_META.loop,
+      meta: STAFF_SWEEP_META,
+      poseFn: staffSweepPose,
+      hipsFn: (t) => staffSweepHipsAt(t, SKELS),
+    },
+    {
+      name: "staff_thrust",
+      duration: STAFF_THRUST_META.duration,
+      keys: 45,
+      loop: STAFF_THRUST_META.loop,
+      meta: STAFF_THRUST_META,
+      poseFn: staffThrustPose,
+      hipsFn: (t) => staffThrustHipsAt(t, SKELS),
+    },
+    {
+      name: "gaebang_dog_staff",
+      duration: GAEBANG_DOG_STAFF_META.duration,
+      keys: 91,
+      loop: GAEBANG_DOG_STAFF_META.loop,
+      meta: GAEBANG_DOG_STAFF_META,
+      poseFn: gaebangDogStaffPose,
+      hipsFn: (t) => gaebangDogStaffHipsAt(t, SKELS),
+    },
+  ],
+  anims_hidden: () => [
+    {
+      name: "hidden_throw",
+      duration: HIDDEN_THROW_META.duration,
+      keys: 41,
+      loop: HIDDEN_THROW_META.loop,
+      meta: HIDDEN_THROW_META,
+      poseFn: hiddenThrowPose,
+      hipsFn: (t) => hiddenThrowHipsAt(t, SKELS),
+    },
+    {
+      name: "hidden_fan",
+      duration: HIDDEN_FAN_META.duration,
+      keys: 45,
+      loop: HIDDEN_FAN_META.loop,
+      meta: HIDDEN_FAN_META,
+      poseFn: hiddenFanPose,
+      hipsFn: (t) => hiddenFanHipsAt(t, SKELS),
+    },
+    {
+      name: "dangga_rain",
+      duration: DANGGA_RAIN_META.duration,
+      keys: 85,
+      loop: DANGGA_RAIN_META.loop,
+      meta: DANGGA_RAIN_META,
+      poseFn: danggaRainPose,
+      hipsFn: (t) => danggaRainHipsAt(t, SKELS),
+    },
+  ],
+  anims_qigong: () => [
+    {
+      name: "qigong_channel",
+      duration: QIGONG_CHANNEL_META.duration,
+      keys: 49,
+      loop: QIGONG_CHANNEL_META.loop,
+      meta: QIGONG_CHANNEL_META,
+      poseFn: qigongChannelPose,
+      hipsFn: (t) => qigongChannelHipsAt(t, SKELS),
+    },
+    {
+      name: "demon_burst",
+      duration: DEMON_BURST_META.duration,
+      keys: 47,
+      loop: DEMON_BURST_META.loop,
+      meta: DEMON_BURST_META,
+      poseFn: demonBurstPose,
+      hipsFn: (t) => demonBurstHipsAt(t, SKELS),
+    },
+    {
+      name: "cheonma_qigong",
+      duration: CHEONMA_QIGONG_META.duration,
+      keys: 96,
+      loop: CHEONMA_QIGONG_META.loop,
+      meta: CHEONMA_QIGONG_META,
+      poseFn: cheonmaQigongPose,
+      hipsFn: (t) => cheonmaQigongHipsAt(t, SKELS),
+    },
+  ],
+  anims_lightness: () => [
+    {
+      name: "lightness_dash",
+      duration: LIGHTNESS_DASH_META.duration,
+      keys: 41,
+      loop: LIGHTNESS_DASH_META.loop,
+      meta: LIGHTNESS_DASH_META,
+      poseFn: lightnessDashPose,
+      hipsFn: (t) => lightnessDashHipsAt(t, SKELS),
+    },
+    {
+      name: "lightness_float",
+      duration: LIGHTNESS_FLOAT_META.duration,
+      keys: 45,
+      loop: LIGHTNESS_FLOAT_META.loop,
+      meta: LIGHTNESS_FLOAT_META,
+      poseFn: lightnessFloatPose,
+      hipsFn: (t) => lightnessFloatHipsAt(t, SKELS),
     },
   ],
 };
