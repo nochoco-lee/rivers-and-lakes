@@ -28,22 +28,33 @@ test("관도 곡선: 결정적이고 거점 경계·다리에서 0, 중간은 �
     // 양 끝(거점 경계 안)에서 옆 오프셋이 0 — 문/성문과 어긋나지 않는다
     assert.ok(Math.abs(ir.imperialRoadOffset(g, 0)) < 1e-9, `${g.key} 시작 0`);
     assert.ok(Math.abs(ir.imperialRoadOffset(g, 1)) < 1e-9, `${g.key} 끝 0`);
-    // 거점 경계 바로 위(경계 안쪽 t)에서도 0
-    if (g.dEdgeA > 2) {
-      const tIn = (g.dEdgeA * 0.9) / g.len;
-      assert.ok(Math.abs(ir.imperialRoadOffset(g, tIn)) < 1e-7, `${g.key} 거점 안 0`);
+    // 거점 깊숙한 안쪽에서는 0. 경계 안 120m부터는 물 회피가 서서히 켜져
+    // 강가 거점을 나가는 관도가 경계 밖에서 이미 둑에 붙는다(기본 곡선은
+    // 경계 안 전체에서 0이다).
+    if (g.dEdgeA > 130) {
+      const tIn = (g.dEdgeA - 130) / g.len;
+      assert.ok(Math.abs(ir.imperialRoadOffset(g, tIn)) < 1e-7, `${g.key} 거점 깊숙한 안쪽 0`);
     }
+    assert.ok(Math.abs(ir.imperialRoadBaseOffset(g, (g.dEdgeA * 0.9) / g.len)) < 1e-7,
+      `${g.key} 기본 곡선 거점 안 0`);
     // 다리 지점에서 곡선이 정확히 0 — 다리 상판과 이어진다
     for (const b of g.bridges)
       assert.ok(Math.abs(ir.imperialRoadOffset(g, b.t)) < 1e-9, `${g.key} 다리 t=${b.t} 0`);
     // 노선 방향(from/to 순서)이 달라도 같은 정규 곡선을 쓴다
     assert.equal(ir.imperialRoadGeometry(g.to, g.from), g, `${g.key} 방향 대칭`);
     assert.equal(ir.imperialRoadGeometry(g.from, g.to).key, g.key);
-    let maxO = 0;
-    for (let i = 0; i <= 100; i++) maxO = Math.max(maxO, Math.abs(ir.imperialRoadOffset(g, i / 100)));
+    // 기본 곡선 굽이는 45m 한계 그대로다. 물 회피가 더해지는 구간은
+    // 둑까지 비켜 가느라 그보다 크게 벗어날 수 있다(상한은 회피 상한+기본).
+    let maxO = 0, maxTotal = 0;
+    for (let i = 0; i <= 200; i++) {
+      maxO = Math.max(maxO, Math.abs(ir.imperialRoadBaseOffset(g, i / 200)));
+      maxTotal = Math.max(maxTotal, Math.abs(ir.imperialRoadOffset(g, i / 200)));
+    }
     if (maxO > 1) curved++;
     maxAmp = Math.max(maxAmp, maxO);
-    assert.ok(maxO <= 45.5, `${g.key} 완만한 한계 ${maxO.toFixed(1)}m`);
+    assert.ok(maxO <= 45.5, `${g.key} 기본 곡선 완만한 한계 ${maxO.toFixed(1)}m`);
+    assert.ok(maxTotal <= 45.5 + ir.ROAD_WATER_AVOID_MAX,
+      `${g.key} 물 회피 포함 한계 ${maxTotal.toFixed(1)}m`);
   }
   assert.ok(curved >= 30, `굽은 노선 ${curved}개`);
   assert.ok(maxAmp >= 20 && maxAmp <= 45.5, `최대 굽이 ${maxAmp.toFixed(1)}m`);
