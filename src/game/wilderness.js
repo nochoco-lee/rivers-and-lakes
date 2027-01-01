@@ -3,7 +3,7 @@
 import { clampStanding } from "./rules.js";
 import { GAME_MIN_PER_METER, GEOGRAPHY, hubGeo, hubLayoutOf, portWorldPos, riverAtWorld, riverSegments, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
 import { deriveOriginArmed, hubArrivalDecision } from "./hub-arrival.js";
-import { HUB_PREVIEW_DROP_DIST, HUB_PREVIEW_LOAD_DIST, hubPreviewOpacity, hubPreviewPlan, hubPreviewRectDist } from "./hub-preview-plan.js";
+import { HUB_PREVIEW_DROP_DIST, HUB_PREVIEW_LOAD_DIST, hubPreviewGroundOpacity, hubPreviewOpacity, hubPreviewPlan, hubPreviewRectDist } from "./hub-preview-plan.js";
 import { Part } from "./geom.js";
 import { GAME_KM_PER_METER, formatLi, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
 import { M, S, checkTitleChange } from "./state.js";
@@ -1046,6 +1046,39 @@ function previewMeshFromPlan(plan) {
   solid.renderOrder = 1; // 수묵 원경 링(renderOrder -8)보다 뒤에 그려 실루엣이 묻히지 않게
   g.add(solid);
   const mats = [solidMat];
+  let groundMat = null;
+  if (plan.ground) {
+    // 지면 격자: 정점 높이는 실제 지형(기준고도 대비)에 맞추되 기준고도
+    // 위로는 올리지 않고, 하천 바닥·물가 셀은 비워 물이 드러나게 한다.
+    // 가까이에서는 setHubPreviewFade가 지면만 지워 실제 지형 청크를 보인다.
+    const gr = plan.ground, pos = [], col = [], idx = [];
+    const c = new THREE.Color(gr.color);
+    for (let j = 0; j <= gr.rows; j++)
+      for (let i = 0; i <= gr.cols; i++) {
+        const x = gr.minX + (gr.maxX - gr.minX) * i / gr.cols;
+        const z = gr.minZ + (gr.maxZ - gr.minZ) * j / gr.rows;
+        const rel = gr.heights[j * (gr.cols + 1) + i];
+        pos.push(x, Math.min(-0.02, rel - 0.03), z);
+        col.push(c.r, c.g, c.b);
+      }
+    for (let j = 0; j < gr.rows; j++)
+      for (let i = 0; i < gr.cols; i++) {
+        if (gr.omit[j * gr.cols + i]) continue;
+        const a = j * (gr.cols + 1) + i, b2 = a + 1, d = a + gr.cols + 1, e = d + 1;
+        idx.push(a, d, b2, b2, d, e);
+      }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    groundMat = new THREE.MeshLambertMaterial({
+      vertexColors: true, transparent: true, opacity: 1, side: THREE.DoubleSide });
+    const ground = new THREE.Mesh(geo, groundMat);
+    ground.castShadow = false; ground.receiveShadow = false;
+    ground.renderOrder = 1;
+    g.add(ground);
+  }
   if (plan.waters.length) {
     const wp = new Part();
     for (const b of plan.waters)
@@ -1078,6 +1111,7 @@ function previewMeshFromPlan(plan) {
     g.add(points);
   }
   g.userData.previewMats = mats;
+  g.userData.previewGroundMat = groundMat;
   g.userData.previewLanternMat = lanternMat;
   g.userData.previewTriangles = plan.triangles;
   return g;
@@ -1087,6 +1121,9 @@ export function setHubPreviewFade(group, rectDist) {
   const aboard = !!S.boatVoyage && S.boatVoyage.state !== "anchored";
   const fade = hubPreviewOpacity(rectDist, aboard);
   for (const m of group.userData.previewMats || []) m.opacity = fade;
+  // 지면 격자만 가까이에서 먼저 지운다 — 단색 판이 실제 지형·물을 덮지 않게.
+  const gm = group.userData.previewGroundMat;
+  if (gm) gm.opacity = hubPreviewGroundOpacity(rectDist, aboard);
   const lm = group.userData.previewLanternMat;
   if (lm) lm.opacity = fade * Math.min(1, skyUniforms.night.value) * 0.95;
   group.visible = fade > 0.01;
@@ -1096,12 +1133,18 @@ export function buildHubPreview(loc) {
   const layout = hubLayoutOf(loc.id);
   let plan;
   if (layout) {
-    plan = hubPreviewPlan(layout, { skirtDepth: hubPreviewSkirtDepth(loc.id) });
+    const hw = hubWorldPos(loc.id), base = hubBaseElevation(loc.id);
+    plan = hubPreviewPlan(layout, {
+      skirtDepth: hubPreviewSkirtDepth(loc.id),
+      // 지면 격자 정점을 실제 지형에 맞춘다 — 하천 바닥 셀은 비워져
+      // 지면판이 수면 위로 뻗지 않는다.
+      groundSampleAt: hw
+        ? (x, z) => wildTerrainHeight(hw.x + x, hw.z + z) - base
+        : undefined,
+    });
   } else {
     // 레이아웃이 없는 거점 폴백: 경계 크기 미상이라 작은 마을 실루엣만 세운다.
-    const boxes = [
-      { w: 96, h: 0.5, d: 96, color: 0x7fae56, x: 0, y: -0.27, z: 0, rotX: 0, rotY: 0 },
-    ];
+    const boxes = [];
     const lanterns = [];
     for (const [x, z, w, d, h] of [[0, -14, 16, 11, 5], [-20, 4, 9, 7, 4], [20, 6, 10, 8, 4.4],
         [-12, 18, 8, 6, 3.6], [14, -24, 9, 7, 4]]) {
@@ -1112,7 +1155,10 @@ export function buildHubPreview(loc) {
         x, y: h + 0.42, z: z + d / 4, rotX: -0.42, rotY: 0 });
       lanterns.push({ x, y: 2.8, z: z + d / 2 + 1, color: 0xffa050 });
     }
-    plan = { boxes, cones: [], waters: [], lanterns, triangles: boxes.length * 12 };
+    const ground = { minX: -48, maxX: 48, minZ: -48, maxZ: 48, cols: 8, rows: 8,
+      color: 0x7fae56, heights: new Array(81).fill(0), omit: new Array(64).fill(false) };
+    plan = { boxes, cones: [], waters: [], lanterns, ground,
+      triangles: boxes.length * 12 + 128 };
   }
   const g = previewMeshFromPlan(plan);
   g.userData.hubPreview = loc.id;
