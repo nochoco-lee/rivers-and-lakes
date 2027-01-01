@@ -131,13 +131,19 @@ export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z, base = 0)
   let g = base;
   for (const p of platforms) {
     if (p.step) continue; // 걷기용 낮은 단차(실내 마루·문턱)는 경사 판정에서 뺀다
+    if (p.kind === "overhead") continue; // 머리 위 구조물(성문 인방·지붕)은 지형이 아니다 —
+    // 인방 플랫폼 top과 인방 충돌체 top이 같아 solid로 잡히면 문 아래 지면이
+    // 인방 높이(무한 남문 6.77m)로 읽혀 경사 판정이 진입을 막고 점프해야 들어갔다
+    // (2027-01-02 무한 남문 제보).
     if (p.roofRect) continue; // 지붕 플랫폼은 지형이 아니다 — 큰 전각(40x40 첨탑)의 넓은 지붕 띠가
     //                          문 앞에서 28m 절벽으로 오인되어 길을 막던 버그 수정 [#867]
     if (!platformContains(p, x, z)) continue;
     const area = p.rot ? p.rot.halfW * p.rot.halfL * 4
       : (p.maxX - p.minX) * (p.maxZ - p.minZ);
     // 테라스처럼 측면 충돌체 윗면과 같은 플랫폼은 지형이다 (지붕은 아니다).
-    const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 && colliderContains(c, x, z));
+    // bottom이 있는 충돌체(머리 위 인방 등)는 속이 찬 지형이 아니므로 solid에서 뺀다.
+    const solid = colliders.some((c) => c.bottom == null &&
+      Math.abs(c.top - p.top) < 0.01 && colliderContains(c, x, z));
     // 마루·문턱 같은 낮은 단차(<=0.35)는 걸어 오르는 발판이라 경사 판정에서 뺀다.
     // 넣으면 한 틱 이동으로 0.24m를 오르는 셈이 돼 급경사로 막힌다.
     // 다리 상판(p.bridge)은 아래가 수면·하상이어도 걸어 다니는 지형이다 — 기본 지형보다 1.2m
@@ -249,10 +255,12 @@ export function spawnSurfaceHeightFrom(platforms, colliders, ramps, x, z, base =
   let g = base;
   for (const p of platforms) {
     if (p.sky) continue; // 하늘에 떠 있는 매화장 하늘 기둥 발판은 지면(스폰·회복 높이)이 아니다 — 잠금이 아니라 위치 문제
+    if (p.kind === "overhead") continue; // 성문 인방 위에서 스폰·회복하지 않는다
     if (!platformContains(p, x, z)) continue;
     const area = p.rot ? p.rot.halfW * p.rot.halfL * 4
       : (p.maxX - p.minX) * (p.maxZ - p.minZ);
-    const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 && colliderContains(c, x, z));
+    const solid = colliders.some((c) => c.bottom == null &&
+      Math.abs(c.top - p.top) < 0.01 && colliderContains(c, x, z));
     if (p.bridge || p.step || isLowPlatformTop(p.top, base) || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {

@@ -14,6 +14,7 @@ globalThis.fetch = (async () => ({ ok: false })) as any;
 const data = await import("../src/game/data.js");
 const ir = await import("../src/game/imperial-road.js");
 const gj = await import("../src/game/gate-join-plan.js");
+const cc = await import("../src/game/collision-core.js");
 if (originalDocument === undefined) delete (globalThis as any).document;
 else (globalThis as any).document = originalDocument;
 globalThis.fetch = originalFetch;
@@ -127,9 +128,57 @@ test("문·성벽 접합 전수: 구멍 양옆 채움·인방·막힌 담장 잘
   assert.ok(east.lintel.d >= gj.GATE_OPENING_HALF * 2);
 });
 
+test("성문 실걸음 진입 전수: 인방 아래를 점프 없이 걸어 들어간다", () => {
+  // 2027-01-02 무한 남문 제보: 바깥에서 들어갈 때 걸려 점프해야 했다.
+  // 인방 플랫폼 top=인방 충돌체 top이라 지형 표면이 인방 높이(6.77m)로
+  // 읽혀 경사 판정이 진입을 막은 것이 원인이다.
+  let checked = 0;
+  for (const h of data.GEOGRAPHY.hubs) {
+    const plan = gj.gateJoinPlan(data.hubLayoutOf(h.id)?.elements || []);
+    for (const gate of plan.gates) {
+      if (!gate.lintel) continue;
+      checked++;
+      const L = gate.lintel, R = gate.roof;
+      // hub-layout 등록과 같은 형태 (인방·지붕 플랫폼은 overhead)
+      const platforms = [
+        { minX: L.x - L.w / 2, maxX: L.x + L.w / 2,
+          minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2, top: L.y1, kind: "overhead" },
+        { minX: R.x - R.w / 2, maxX: R.x + R.w / 2,
+          minZ: R.z - R.d / 2, maxZ: R.z + R.d / 2, top: R.y1, kind: "overhead" },
+      ];
+      const colliders = [{ minX: L.x - L.w / 2, maxX: L.x + L.w / 2,
+        minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2, top: L.y1, bottom: L.y0 }];
+      const surface = (x: number, z: number) =>
+        cc.surfaceHeightAtFrom(platforms, colliders, [], x, z, 0);
+      assert.equal(surface(gate.x, gate.z), 0,
+        `${h.id} ${gate.sign} 문 아래 표면이 인방 높이가 아니다`);
+      assert.equal(cc.spawnSurfaceHeightFrom(platforms, colliders, [], gate.x, gate.z, 0), 0,
+        `${h.id} ${gate.sign} 스폰 높이가 인방 위가 아니다`);
+      // 바깥 8m에서 문 중심을 지나 안쪽 8m까지 실걸음 (경사 조정+충돌 해소)
+      const out = gate.outward;
+      const pos = { x: gate.x + out.x * 8, z: gate.z + out.z * 8, y: 0 };
+      for (let i = 0; i < 200; i++) {
+        const adj = cc.adjustMoveForSlopeWith(surface,
+          (x: number, z: number, y: number) =>
+            cc.terrainAtFrom(platforms, colliders, [], [], x, z, y, 0),
+          pos, -out.x * 0.12, -out.z * 0.12, false);
+        assert.equal(adj.blocked, false,
+          `${h.id} ${gate.sign} 진입 경사 차단 grade=${adj.grade}`);
+        pos.x += adj.dx; pos.z += adj.dz;
+        cc.resolveCollidersFrom(colliders, [], pos, 0.35, 0);
+      }
+      const travelled = (gate.x - pos.x) * out.x + (gate.z - pos.z) * out.z;
+      assert.ok(travelled > 7.9,
+        `${h.id} ${gate.sign} 안쪽 도달 ${travelled.toFixed(2)}m`);
+    }
+  }
+  assert.equal(checked, 47, `인방 있는 성문 ${checked}곳 전수`);
+});
+
 test("배선: 실제 거점·실루엣이 같은 문 접합 계획을 쓴다", () => {
   assert.match(read("../src/game/hub-layout.js"), /gateJoinPlan\(layout\.elements/);
   assert.match(read("../src/game/hub-layout.js"), /gatePlan\.fills/);
+  assert.match(read("../src/game/hub-layout.js"), /kind: "overhead"/);
   assert.match(read("../src/game/hub-preview-plan.js"), /gateJoinPlan\(layout\.elements/);
   assert.match(read("../src/game/hub-preview-plan.js"), /gatePlan\.fills/);
 });
