@@ -27,6 +27,7 @@ import { ROAD_AMBUSH_INN_CLEARANCE, ambushLateralFromRoll, bushAmbushAllowed, hu
 import { GUANDO_CARRIAGE_SPEED, blockedCarriageSpeed, boardingCheck, carriageBlockGeometry, guandoFare, guandoSpawnAllowed, nextBlockState } from "./guando-carriage.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
 import { recoverGraceActive } from "./down-recovery.js";
+import { BANDIT_MAX_MEMBERS, HIDEOUT_ALERT_RESET, HIDEOUT_REINFORCE_COOLDOWN_MIN, banditCountFromRoll, banditFleeDecision, banditTemperament, hideoutAlertDecision } from "./bandit-behavior.js";
 import { groundHeight } from "./physics.js";
 import { wildTerrainHeight } from "./wild-terrain.js";
 
@@ -190,11 +191,16 @@ function membersFor(kind, opts = {}) {
       { role: "commoner", name: "행상인", job: "merchant", off: [0, 1.6], color: 0x9a7a4a },
       { role: "commoner", name: "짐꾼", job: "porter", off: [0.8, -1.8], color: 0x7a7a6a },
     ];
-    case "bandits": return [
-      { role: "bandit", name: "녹림 산적", job: "bandit", off: [0, 0], color: 0x3a3a3a },
-      { role: "bandit", name: "녹림 산적", job: "bandit", off: [-2.6, -1.6], color: 0x44403a },
-      { role: "bandit", name: "녹림 산적", job: "bandit", off: [2.6, -1.6], color: 0x3d3833 },
-    ];
+    case "bandits": {
+      // 등장 수는 2~6명 랜덤 (bandit-behavior.js). 길목을 막는 대열로 세운다.
+      const count = opts.banditCount ?? banditCountFromRoll(opts.rand ?? Math.random());
+      const colors = [0x3a3a3a, 0x44403a, 0x3d3833, 0x40382e, 0x383a34, 0x463c30];
+      return Array.from({ length: count }, (_, i) => {
+        const row = Math.floor(i / 3), col = (i % 3) - 1;
+        return { role: "bandit", name: "녹림 산적", job: "bandit",
+          off: [col * 2.6 + (row ? 1.3 : 0), -row * 2.2], color: colors[i % colors.length] };
+      });
+    }
     case "injured": return [
       { role: "commoner", name: "부상당한 행인", job: "traveler", off: [0, 0], color: 0x9a7a4a },
     ];
@@ -231,6 +237,13 @@ export function createRoadEvent(kind, opts = {}) {
     blockAnchorX: null, blockAnchorZ: null,
     _npcs: null, _group: null,
   };
+  if (kind === "bandits") {
+    // 무리 성향은 우두머리 성격에서 도출해 고정한다 (도주 문턱).
+    ev.temperament = banditTemperament(
+      personalityFor(`${ev.id}_0`, "bandit", {}, "sapa"));
+    ev.provoked = false; ev.lastShock = 0;
+    ev.hideoutAlerted = false; ev.reinforceReadyAt = 0;
+  }
   S.roadEvents.push(ev);
   return ev;
 }
@@ -693,6 +706,19 @@ function banditGroupDecision(ev, context, overrides = {}) {
   ev.behaviorScores = decision.scores.slice(0, 3);
   return decision;
 }
+/** 도주 게이트: 한 명 쓰러졌다고 무조건 도망가지 않는다 (성향·전력 차·충격). */
+function banditFleeWorthy(ev) {
+  const members = groupMembers(ev);
+  const alive = members.filter((m) => !m.down);
+  return banditFleeDecision({
+    groupPower: alive.reduce((s, m) => s + m.power, 0),
+    threatPower: currentPlayerPower(),
+    alive: alive.length, total: members.length,
+    temperament: ev.temperament || banditTemperament({}),
+    homeGround: ev.state === "hideout",
+    shock: ev.lastShock || 0,
+  });
+}
 function banditsFlee(ev, distP, msg) {
   ev.state = "fleeing";
   if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 0; n.surrendered = false; }
@@ -1100,7 +1126,11 @@ function advanceEvent(ev, dt) {
       const decision = banditGroupDecision(ev, context, {
         negotiationValue: downRatio >= 0.5 ? 0.55 : 0.25,
       });
-      if (decision.action === "flee" || decision.action === "prepare_revenge") {
+      // 도주·항복은 성향·전력 게이트를 통과해야 한다. 전력이 비슷하면
+      // 한 명 쓰러져도 도망가지 않고 맞서 싸운다 (2027-01-01 피드백).
+      const fleeWorthy = banditFleeWorthy(ev).flee;
+      if ((decision.action === "flee" || decision.action === "prepare_revenge") &&
+          fleeWorthy) {
         if (decision.action === "prepare_revenge")
           addLedger(ev.id, "player", "grudge", 30, "녹림을 건드림");
         if (ev.state === "hideout") {
@@ -1108,15 +1138,20 @@ function advanceEvent(ev, dt) {
           if (ev._npcs) for (const n of ev._npcs) { n.hostileT = 0; n.fleeT = 8; }
           if (distP < 120) toast("🏃 산적들이 산채를 버리고 흩어져 달아난다! 장물은 남아 있다.", 4200);
         } else banditsFlee(ev, distP);
-      } else if (decision.action === "surrender") {
+      } else if (decision.action === "surrender" && fleeWorthy) {
         banditsSurrender(ev, distP);
-      } else if (decision.action === "negotiate") {
+      } else if (decision.action === "negotiate" && !ev.provoked) {
         ev.state = "negotiating";
         if (ev._npcs) for (const n of ev._npcs) n.hostileT = 0;
         if (distP < 120) toast("🤝 산적: “잠깐, 말로 하자! 통행료만 내면 지나가게 해주겠소.” (산적에게 상호작용)", 4400);
-      } else if (decision.action === "attack" && ev.state === "demand" && distP < 14) {
-        startBanditFight(ev);
-      } else if (decision.action === "call_help" && !ev.helpCalled) {
+      } else if (decision.action === "attack" || ev.provoked) {
+        // 요구 중이든 산채든, 공격 결정·피격 도발이면 전원 적대를 유지한다.
+        if (ev.state === "demand" && (distP < 14 || ev.provoked)) startBanditFight(ev);
+        else if (["fighting", "hideout"].includes(ev.state) && ev._npcs)
+          for (const n of ev._npcs)
+            if (!n.downed && !n.dead) { n.hostileT = Math.max(n.hostileT || 0, 20); n.fleeT = 0; }
+      } else if (decision.action === "call_help" && !ev.helpCalled &&
+          ev.members.length < BANDIT_MAX_MEMBERS) {
         ev.helpCalled = true;
         ev.members.push({ role: "bandit", name: "산채 졸개", job: "bandit",
           off: [4.2, -2.5], color: 0x3d3833, down: false, hp: null });
@@ -1177,6 +1212,32 @@ function advanceEvent(ev, dt) {
         if (S.wilderness && ev._npcs && !ev._hideoutGroup) ev._hideoutGroup = buildHideout(ev);
       }
       ev.worldX = ev.hideoutX; ev.worldZ = ev.hideoutZ;
+      // 산채 근처에 오면 산적들이 모두 나와 잡으러 온다 (상한·쿨다운 증원).
+      if (pw) {
+        const hideoutDist = dist2(ev.hideoutX, ev.hideoutZ, pw.x, pw.z);
+        if (hideoutDist > HIDEOUT_ALERT_RESET) ev.hideoutAlerted = false;
+        const alert = hideoutAlertDecision({
+          distance: hideoutDist,
+          alive: ev.members.filter((m) => !m.down).length,
+          total: ev.members.length,
+          alerted: !!ev.hideoutAlerted,
+          gameMin: S.gameMin, reinforceReadyAt: ev.reinforceReadyAt || 0,
+        });
+        if (alert.alert && !recoverGraceActive(S.player)) {
+          ev.hideoutAlerted = true;
+          ev.provoked = true;
+          if (alert.reinforcements > 0) {
+            ev.reinforceReadyAt = S.gameMin + HIDEOUT_REINFORCE_COOLDOWN_MIN;
+            for (let i = 0; i < alert.reinforcements; i++)
+              ev.members.push({ role: "bandit", name: "산채 졸개", job: "bandit",
+                off: [i ? 4.6 : -4.6, 1.5], color: 0x44403a, down: false, hp: null });
+            detachMeshes(ev); // 다음 동기화에서 증원 포함해 다시 세운다
+          }
+          if (ev._npcs) for (const n of ev._npcs)
+            if (!n.downed && !n.dead) { n.hostileT = 30; n.fleeT = 0; n.surrendered = false; }
+          toast("🏕 산채 산적들이 모두 뛰쳐나와 잡으러 온다!", 3800);
+        }
+      }
       const guardsDown = ev.members.filter((m) => !m.down).length === 0;
       if (guardsDown && !ev.looted) {
         ev.looted = true;
@@ -1454,9 +1515,28 @@ export function roadEventMenuOptions(npc) {
 }
 
 function startBanditFight(ev) {
-  ev.state = "fighting";
-  if (ev._npcs) for (const n of ev._npcs) if (!n.downed && !n.dead) n.hostileT = 30;
+  if (ev.state !== "hideout") ev.state = "fighting";
+  if (ev._npcs) for (const n of ev._npcs)
+    if (!n.downed && !n.dead) { n.hostileT = 30; n.fleeT = 0; n.surrendered = false; }
   toast("⚔ 산적들이 덤벼든다!", 3000);
+}
+
+/**
+ * 통행료 요구·협상·산채 대기 중 산적을 한 번이라도 공격하면 무리 전원이
+ * 즉시 적대로 전환한다 (2027-01-01 피드백). actions.applyStrikeHit가 호출.
+ * 도주는 그 뒤 무리 재판단에서 성향·전력 차로만 갈린다.
+ */
+export function onRoadBanditStruck(npc, dmg = 0) {
+  if (!npc?.roadEventId) return false;
+  const ev = S.roadEvents.find((e) => e.id === npc.roadEventId);
+  if (!ev || ev.kind !== "bandits" || ev.resolved) return false;
+  if (!["demand", "negotiating", "fighting", "hideout"].includes(ev.state))
+    return false;
+  ev.provoked = true;
+  ev.lastShock = Math.max(ev.lastShock || 0, dmg / Math.max(1, npc.maxHp || 60));
+  ev.decideT = Math.min(ev.decideT || 0, 0.4); // 곧 재판단하되, 먼저 전원 덤빈다
+  startBanditFight(ev);
+  return true;
 }
 
 /** 동굴·영약초 같은 지점 오브젝트 상호작용. 처리했으면 true. */
