@@ -47,10 +47,12 @@ export const YELLOW_CRANE_FLOORS = Object.freeze(FLOOR_DIMS.map((dims, i) => {
   });
 }));
 
-// 계단실은 동쪽 뒤편(x 8..13.4, z -7.4..0)에 층마다 같은 방향으로 쌓인다.
+// 계단실은 동쪽 뒤편(x 8..13.4, z -8.6..0)에 층마다 같은 방향으로 쌓인다.
 // 한 층을 두 번 꺾어 오르는 왕복 계단이라 층간 수직 간격이 일정해 머리 공간이 남고,
 // 도착 지점(뒤편)에서 다음 층 계단 시작점으로 바로 이어진다.
-export const STAIR_BAY = Object.freeze({ minX: 8, maxX: 13.4, minZ: -7.4, maxZ: 0 });
+// 남쪽 앞마당(z -8.6..-6.8, 깊이 1.8m)은 도착참에서 층으로 빠져나가는 출구
+// 회전 공간이다. 깊이 0.6m였을 때는 출구 틈이 좁아 계단에서 나가지 못했다.
+export const STAIR_BAY = Object.freeze({ minX: 8, maxX: 13.4, minZ: -8.6, maxZ: 0 });
 const FLIGHT_RUN = 3.6;
 const FLIGHT_RISE = FLOOR_RISE / 2;
 export const STAIR_GRADE = FLIGHT_RISE / FLIGHT_RUN;
@@ -84,8 +86,8 @@ export const YELLOW_CRANE_STAIRS = Object.freeze(
 export const YELLOW_CRANE_LANDINGS = Object.freeze(
   YELLOW_CRANE_FLOORS.slice(0, -1).flatMap(({ floor, y }) => [
     Object.freeze({ floor, part: "mid", minX: 8.2, maxX: 13.2, minZ: -3.2, maxZ: 0, y: y + FLIGHT_RISE }),
-    Object.freeze({ floor: floor + 1, part: "arrival", minX: 10.6, maxX: 13.4, minZ: -7.4, maxZ: -4.2, y: y + FLOOR_RISE }),
-    Object.freeze({ floor: floor + 1, part: "apron", minX: 8, maxX: 10.6, minZ: -7.4, maxZ: -6.8, y: y + FLOOR_RISE }),
+    Object.freeze({ floor: floor + 1, part: "arrival", minX: 10.6, maxX: 13.4, minZ: STAIR_BAY.minZ, maxZ: -4.2, y: y + FLOOR_RISE }),
+    Object.freeze({ floor: floor + 1, part: "apron", minX: 8, maxX: 10.6, minZ: STAIR_BAY.minZ, maxZ: -6.8, y: y + FLOOR_RISE }),
   ]),
 );
 
@@ -136,8 +138,8 @@ export function yellowCraneFloorSlabRects(f) {
     rect(b.maxX, bw, -bd, bd, f.y, "slab"),
     rect(b.minX, b.maxX, b.maxZ, bd, f.y, "slab"),
     rect(b.minX, b.maxX, -bd, b.minZ, f.y, "slab"),
-    rect(10.6, b.maxX, -7.4, -4.2, f.y, "arrival"),
-    rect(b.minX, 10.6, -7.4, -6.8, f.y, "apron"),
+    rect(10.6, b.maxX, b.minZ, -4.2, f.y, "arrival"),
+    rect(b.minX, 10.6, b.minZ, -6.8, f.y, "apron"),
   ];
 }
 
@@ -210,8 +212,8 @@ function floorPlatformRects(f) {
     rects.push(rect(STAIR_BAY.minX, hw, STAIR_BAY.maxZ, hd, f.y, "floor"));
     rects.push(rect(STAIR_BAY.minX, hw, -hd, STAIR_BAY.minZ, f.y, "floor"));
     rects.push(rect(STAIR_BAY.maxX, hw, STAIR_BAY.minZ, STAIR_BAY.maxZ, f.y, "floor"));
-    rects.push(rect(10.6, STAIR_BAY.maxX, -7.4, -4.2, f.y, "arrival"));
-    rects.push(rect(STAIR_BAY.minX, 10.6, -7.4, -6.8, f.y, "apron"));
+    rects.push(rect(10.6, STAIR_BAY.maxX, STAIR_BAY.minZ, -4.2, f.y, "arrival"));
+    rects.push(rect(STAIR_BAY.minX, 10.6, STAIR_BAY.minZ, -6.8, f.y, "apron"));
   }
   // 발코니 링(몸통 바깥 네 띠).
   const bw = f.balconyW / 2, bd = f.balconyD / 2;
@@ -285,8 +287,9 @@ function stairColliders() {
   const out = [];
   for (const f of YELLOW_CRANE_FLOORS.slice(0, -1)) {
     const y = f.y, midY = y + FLIGHT_RISE, topY = y + FLOOR_RISE;
-    // 계단실 구멍 가장자리 난간(위층 바닥에서 떨어지지 않게). 도착참 출구(z<-6.4)는 비운다.
-    out.push(collider(STAIR_BAY.minX - 0.07, STAIR_BAY.minX + 0.07, -6.4, 0, topY + 1.05, "stair-rail", topY));
+    // 계단실 구멍 가장자리 난간(위층 바닥에서 떨어지지 않게). 도착참 출구는
+    // 앞마당 남쪽 끝(z=-8.6)부터 난간 끝(z=-5.8)까지 2.8m를 비워 몸이 편하게 지난다.
+    out.push(collider(STAIR_BAY.minX - 0.07, STAIR_BAY.minX + 0.07, -5.8, 0, topY + 1.05, "stair-rail", topY));
     out.push(collider(STAIR_BAY.minX, STAIR_BAY.maxX, -0.07, 0.07, topY + 1.05, "stair-rail", topY));
     // 중간참 가장자리 난간.
     out.push(collider(8.13, 8.27, -3.2, 0, midY + 1.05, "stair-rail", midY));
@@ -296,10 +299,10 @@ function stairColliders() {
       const t0 = i / 4, t1 = (i + 1) / 4;
       out.push(collider(10.63, 10.77, -6.8 + FLIGHT_RUN * t0, -6.8 + FLIGHT_RUN * t1,
         y + FLIGHT_RISE * t1 + 1.0, "stair-rail", y + FLIGHT_RISE * t0));
-      // 위 flight 쪽 칸막이 난간은 중간참 입구(z=-0.6)보다 0.9m 앞에서 끊는다.
+      // 위 flight 쪽 칸막이 난간은 중간참 입구(z=-0.6)보다 1.3m 앞에서 끊는다.
       // 끝까지 이으면 중간참 북쪽 난간과의 틈이 0.53m뿐이라 반경 0.42m 몸이
       // 계단을 갈아타지 못하고 옆으로 밀린다(2027-01-01 입구 버그와 같은 종류).
-      out.push(collider(10.63, 10.77, -1.5 - (FLIGHT_RUN - 0.9) * t1, -1.5 - (FLIGHT_RUN - 0.9) * t0,
+      out.push(collider(10.63, 10.77, -1.9 - (FLIGHT_RUN - 1.3) * t1, -1.9 - (FLIGHT_RUN - 1.3) * t0,
         midY + FLIGHT_RISE * t1 + 1.0, "stair-rail", midY + FLIGHT_RISE * t0));
       // 바깥쪽 난간(아래 flight 서쪽·위 flight 동쪽).
       out.push(collider(8.13, 8.27, -6.8 + FLIGHT_RUN * t0, -6.8 + FLIGHT_RUN * t1,
@@ -415,8 +418,8 @@ export function yellowCraneRoute() {
     { x: 0, y: FIRST_FLOOR_Y, z: 12.4, label: "entry-ramp" },
     { x: 0, y: FIRST_FLOOR_Y, z: 9.2, label: "door" },
     { x: 0, y: FIRST_FLOOR_Y, z: 1.5, label: "floor-1" },
-    { x: 6.8, y: FIRST_FLOOR_Y, z: -7.1, label: "stair-approach-1" },
-    { x: 9.4, y: FIRST_FLOOR_Y, z: -7.1, label: "stair-start-1" },
+    { x: 6.8, y: FIRST_FLOOR_Y, z: -7.7, label: "stair-approach-1" },
+    { x: 9.4, y: FIRST_FLOOR_Y, z: -7.7, label: "stair-start-1" },
   ];
   for (const f of YELLOW_CRANE_FLOORS.slice(0, -1)) {
     const y = f.y, midY = y + FLIGHT_RISE, topY = y + FLOOR_RISE;
@@ -425,13 +428,13 @@ export function yellowCraneRoute() {
       { x: 9.4, y: midY, z: -0.4, label: `landing-approach-${f.floor}` },
       { x: 12, y: midY, z: -0.4, label: `landing-${f.floor}` },
       { x: 12, y: topY, z: -4.2, label: `flight-${f.floor}-upper` },
-      { x: 12, y: topY, z: -7.1, label: `arrival-${f.floor + 1}` },
-      { x: 9.4, y: topY, z: -7.1, label: `floor-${f.floor + 1}` },
+      { x: 12, y: topY, z: -7.7, label: `arrival-${f.floor + 1}` },
+      { x: 9.4, y: topY, z: -7.7, label: `floor-${f.floor + 1}` },
     );
   }
   const top = YELLOW_CRANE_FLOORS.at(-1);
   pts.push(
-    { x: 6.8, y: top.y, z: -7.1, label: "floor-5-exit" },
+    { x: 6.8, y: top.y, z: -7.7, label: "floor-5-exit" },
     { x: 6.8, y: top.y, z: 2, label: "floor-5-hall" },
     { x: 0, y: top.y, z: 4, label: "floor-5" },
     { x: 0, y: top.y, z: top.coreD / 2 + 0.8, label: "balcony-door-5" },

@@ -84,6 +84,14 @@ test("빌더가 층별 외피와 층 판정 수치를 등록한다", () => {
     new URL("../src/game/hub-chunk.js", import.meta.url), "utf8");
   assert.match(hubChunk, /multifloorGhostState\(local, spec, group\.userData\._occFloor\)/,
     "가림 판정이 층 규칙과 히스테리시스를 쓴다");
+  // 지붕 부재(꼭대기층 처마·기둥·공포·풍경)도 지붕 메시(6층)에 함께 담긴다.
+  assert.match(builder,
+    /const roofP = f\.floor === YELLOW_CRANE_FLOORS\.length \? roofPart : p;/,
+    "꼭대기층 지붕 부재는 roofPart로");
+  assert.match(builder, /eaveTier\(roofP, f, 15, 5\.5, 2\.3\)/, "꼭대기 처마가 지붕 그룹");
+  assert.match(builder, /roofP\.cyl\(0\.19, 0\.23, 3\.7, VERMILION/, "꼭대기 기둥이 지붕 그룹");
+  assert.match(builder, /roofP\.box\(0\.62, 0\.24, 0\.62, TEAL_DARK/, "꼭대기 공포가 지붕 그룹");
+  assert.match(builder, /roofP\.lathe\(\[\[0\.02, 0\.16\]/, "꼭대기 풍경이 지붕 그룹");
   // 드로우콜 계획이 층별 외피 분할을 반영한다.
   const d = YELLOW_CRANE_DRAW_PLAN;
   assert.equal(d.exteriorMeshes, 11);
