@@ -34,7 +34,7 @@ import { claimDownReward, npcLifeState, recordNpcDeath, retireWanted } from "./n
 import { reactWitnessesToDown } from "./witness-reaction.js";
 import { isArmed, setArmed } from "./armed.js";
 import { enterWilderness, relocateToSafeHub } from "./wilderness.js";
-import { RECOVER_GRACE_SEC, chooseSafeHub, disperseHostiles, emptyDownRecovery, recordDown } from "./down-recovery.js";
+import { RECOVER_GRACE_SEC, chooseSafeHub, disperseHostiles, emptyDownRecovery, recordDown, recoveryConsequence } from "./down-recovery.js";
 import { playerSectFoundingOptions, playerSectRecruitOptions, tryPlayerSectInteract } from "./player-sect.js";
 import { frontCombatResolved, frontInfoLine } from "./frontline.js";
 import { INN_ROOM_COST, INN_ROOM_DURATION_MIN, innRoomActive, meditationHere } from "./meditation.js";
@@ -905,12 +905,13 @@ export function settleRevenge() {
   toast("복수자가 쓰러졌다. 은원의 연쇄가 잠시 끊겼다…", 3600);
 }
 // ---------- 행동불능 (플레이어) ----------
-export function downPlayer() {
+export function downPlayer(cause = "combat") {
   const p = S.player;
   if (S.duel) { p.hp = 1; endDuel(false); return; } // 비무 패배는 행동불능 아님
   if (p.downed) return; // 이미 쓰러져 있으면 기록·대가를 중복으로 세지 않는다
   onPlayerDownedMounted(); // 타고 있던 소유 말도 다친다 (horse.js)
   p.hp = 0; p.downed = true; p.downT = 6; p.recoverGraceT = 0;
+  p.downCause = recoveryConsequence(cause).cause; // 추락 등 비전투는 패배 평판 없음
   p.guardT = 0; p.guardFactor = 1; p.dashT = 0; p.dashSpeedFactor = 1;
   p.dashHold = false; p.leapCharging = false; p.leapChargeT = 0;
   playerMesh.group.rotation.z = Math.PI / 2;
@@ -944,7 +945,9 @@ export function downPlayer() {
   }
   toast(rec.relocate
     ? "💥 행동불능! 짧은 시간에 너무 자주 쓰러졌다… 정신을 차리면 안전한 곳으로 옮겨져 있을 것이다"
-    : `💥 행동불능! 중상으로 쓰러졌다…${dispersed || animals ? " 적들이 흩어져 물러난다" : ""}`, 4200);
+    : p.downCause === "fall"
+      ? "💥 행동불능! 떨어져 중상을 입었다…"
+      : `💥 행동불능! 중상으로 쓰러졌다…${dispersed || animals ? " 적들이 흩어져 물러난다" : ""}`, 4200);
 }
 export function recoverPlayer() {
   const p = S.player;
@@ -953,7 +956,9 @@ export function recoverPlayer() {
   // 회복 직후 유예: 옆에 남은 적이 즉시 다시 덮치지 않는다.
   // 먼저 공격하면 유예는 그 자리에서 끝난다 (down-recovery.js).
   p.recoverGraceT = RECOVER_GRACE_SEC;
-  p.standing = clampStanding(p.standing - 5);
+  const consequence = recoveryConsequence(p.downCause);
+  p.standing = clampStanding(p.standing + consequence.standingDelta);
+  p.downCause = null;
   playerMesh.group.rotation.z = 0;
   p.vy = 0; p.airPeakY = null; p.meditating = false; S.horse.mounted = false;
   // 짧은 시간에 반복해 쓰러졌으면 같은 자리가 아니라, 적 무리에서 떨어진
@@ -977,7 +982,7 @@ export function recoverPlayer() {
       S.downRecovery = emptyDownRecovery(); // 옮겨진 뒤에는 기록을 새로 센다
       disperseHostiles(S.npcs, p.pos); // 새 거점에서도 적대가 붙어 있지 않게
       toast(`짧은 시간에 너무 자주 쓰러져, 지나가던 이에게 실려 ${safe.name} 역참까지 옮겨졌다. ` +
-        `내상 30초, 금화 ${lost}냥 손실, 패배 소문으로 평판 -5`, 5600);
+        `내상 30초, 금화 ${lost}냥 손실, ${consequence.label}`, 5600);
       checkTitleChange();
       return;
     }
@@ -990,13 +995,13 @@ export function recoverPlayer() {
     p.pos.y = groundHeight(p.pos.x, p.pos.z, 99);
     resolveColliders(p.pos, 0.42, p.pos.y);
     toast(`길가에서 기어 일어났다. 적들은 흩어졌으니 ${RECOVER_GRACE_SEC}초 안에 물러나자. ` +
-      `내상 30초, 금화 ${lost}냥 손실, 패배 소문으로 평판 -5`, 4600);
+      `내상 30초, 금화 ${lost}냥 손실, ${consequence.label}`, 4600);
   } else {
     const loc = locationById(S.locationId);
     const tp = loc ? loc.travelPoint : { x: 0, z: 22 };
     const spot = safeSpawnNear(tp.x, tp.z);
     p.pos.set(spot.x, spot.y, spot.z);
-    toast(`누군가 길목까지 옮겨주었다. 기어 일어났다. 내상 30초, 금화 ${lost}냥 손실, 패배 소문으로 평판 -5`, 4000);
+    toast(`누군가 길목까지 옮겨주었다. 기어 일어났다. 내상 30초, 금화 ${lost}냥 손실, ${consequence.label}`, 4000);
   }
   checkTitleChange();
 }

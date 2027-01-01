@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   DOWN_RELOCATE_COUNT, DOWN_WINDOW_GAME_MIN, RECOVER_GRACE_SEC,
   chooseSafeHub, disperseHostiles, emptyDownRecovery, hubSafetyRank,
-  pruneDowns, recordDown, recoverGraceActive, sanitizeDownRecovery,
+  pruneDowns, recordDown, recoverGraceActive, recoveryConsequence, sanitizeDownRecovery,
 } from "../src/game/down-recovery.js";
 import {
   DOWN_RELOCATE_COUNT as CORE_COUNT,
@@ -11,6 +11,7 @@ import {
   RECOVER_GRACE_SEC as CORE_GRACE,
   chooseSafeHub as coreChooseSafeHub,
   recordDown as coreRecordDown,
+  recoveryConsequence as coreRecoveryConsequence,
 } from "../src/core/down-recovery.ts";
 import { repairGameSave, validateGameSave } from "../src/core/save.ts";
 
@@ -143,4 +144,20 @@ test("안전 거점: 떨어진 중립 도시를 고르고 원수 본거지·현�
   ], { playerFaction: "nangin" });
   assert.equal(onlyNear.id, "inn_village");
   assert.equal(chooseSafeHub([], { playerFaction: "nangin" }), null);
+});
+
+
+test("쓰러짐 원인: 전투 패배만 패배 소문 평판 -5, 추락 등 비전투는 평판 변화 없음", () => {
+  assert.deepEqual(recoveryConsequence("combat"),
+    { cause: "combat", standingDelta: -5, label: "패배 소문으로 평판 -5" });
+  for (const cause of ["fall", "drown", "poison", "other", undefined, "unknown"]) {
+    const out = recoveryConsequence(cause);
+    assert.equal(out.standingDelta, 0, `${cause} 평판 변화 없음`);
+    assert.ok(!out.label.includes("패배"), `${cause} 패배 문구 없음`);
+    assert.ok(!out.label.includes("평판"), `${cause} 평판 문구 없음`);
+  }
+  assert.equal(recoveryConsequence("fall").label, "추락으로 입은 중상");
+  assert.deepEqual(coreRecoveryConsequence("fall"), recoveryConsequence("fall"),
+    "코어 미러 판정 일치");
+  assert.deepEqual(coreRecoveryConsequence("combat"), recoveryConsequence("combat"));
 });
