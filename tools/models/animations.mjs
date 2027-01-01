@@ -74,10 +74,10 @@ export function idleHips(t) {
 // ============================================================
 //  2) walk — 1.0s 루프: 한 주기 = 두 걸음 (왼발 앞 · 오른발 앞)
 // ============================================================
-const WALK_LEG = 0.40; // rad, 허벅지 스윙 진폭(24°)
-const KNEE_KEYS = [[0.0, 0.08], [0.08, 0.20], [0.22, 0.12], [0.36, 0.18], [0.45, 0.52], [0.54, 0.74], [0.63, 0.68], [0.76, 0.42], [0.88, 0.16], [1.0, 0.08]];
-const FOOT_KEYS = [[0.0, -0.16], [0.08, 0.02], [0.24, 0.02], [0.38, 0.06], [0.46, 0.28], [0.54, 0.40], [0.61, 0.08], [0.69, -0.22], [0.78, -0.30], [0.89, -0.22], [1.0, -0.16]];
-const TOE_KEYS = [[0.0, 0.10], [0.08, 0.0], [0.30, 0.0], [0.40, -0.18], [0.48, -0.34], [0.56, -0.22], [0.64, 0.0], [1.0, 0.10]];
+const WALK_LEG = 0.44; // rad, 허벅지 스윙 진폭(25°)
+const KNEE_KEYS = [[0.0, 0.08], [0.08, 0.20], [0.22, 0.12], [0.36, 0.20], [0.45, 0.58], [0.54, 0.84], [0.63, 0.74], [0.76, 0.44], [0.88, 0.16], [1.0, 0.08]];
+const FOOT_KEYS = [[0.0, -0.16], [0.08, 0.02], [0.24, 0.02], [0.38, 0.08], [0.46, 0.34], [0.54, 0.46], [0.61, 0.10], [0.69, -0.22], [0.78, -0.32], [0.89, -0.22], [1.0, -0.16]];
+const TOE_KEYS = [[0.0, 0.10], [0.08, 0.0], [0.30, 0.0], [0.40, -0.20], [0.48, -0.38], [0.56, -0.24], [0.64, 0.0], [1.0, 0.10]];
 
 export function walkPose(t) {
   const ph = t - Math.floor(t);           // 0..1
@@ -86,33 +86,30 @@ export function walkPose(t) {
   const a2 = half * TAU, cos2 = Math.cos(a2);
   return poseOf({
     // 다리: 왼발은 ph=0 에 앞(contact), 오른발은 반 주기 뒤
-    // 뒤에서 봐도 읽히도록 골반 비틀림(yaw)·기울기(roll)와 다리 좌우 벌어짐을 함께 준다.
-    // (앞뒤 스윙만 있으면 뒤에서는 실루엣이 거의 안 바뀌어 움찔움찔하게 보인다)
-    // 지지 다리는 바깥으로, 스윙 다리는 몸 중심 쪽으로 지나가며 발 간격이 걸음마다 변한다.
-    Hips: qEuler(0.02, -0.07 * cos, 0.035 * sin),
-    LeftUpLeg: qEuler(-WALK_LEG * cos, 0, 0.02 + 0.038 * sin),
-    RightUpLeg: qEuler(-WALK_LEG * cos2, 0, -0.02 + 0.038 * sin),
+    // 골반 과한 좌우 흔들림(roll/yaw)과 다리 옆 쏠림을 줄여 단정한 무인 보행을 만들고,
+    // 팔 앞뒤 스윙·팔꿈치 굴신·무릎 뒤 킥으로 뒤쪽 위에서 걷는 리듬을 살린다.
+    Hips: qEuler(0.025 + 0.010 * Math.cos(2 * a), -0.040 * cos, 0.012 * sin),
+    LeftUpLeg: qEuler(-WALK_LEG * cos, 0, 0.018),
+    RightUpLeg: qEuler(-WALK_LEG * cos2, 0, -0.018),
     LeftLeg: qX(keyLerp(KNEE_KEYS, ph)),
     RightLeg: qX(keyLerp(KNEE_KEYS, half)),
     LeftFoot: qX(keyLerp(FOOT_KEYS, ph)),
     RightFoot: qX(keyLerp(FOOT_KEYS, half)),
     LeftToeBase: qX(keyLerp(TOE_KEYS, ph)),
     RightToeBase: qX(keyLerp(TOE_KEYS, half)),
-    // 몸통: 골반 비틀림(yaw)에 맞서 어깨가 역회전, 살짝 앞으로 기울임
-    Spine: qEuler(0.035 + 0.008 * Math.cos(2 * a), 0.030 * cos, -0.018 * sin),
-    Spine1: qEuler(0.020, 0.040 * cos, -0.014 * sin),
-    Spine2: qEuler(0.015, 0.045 * cos, -0.011 * sin),
-    Neck: qEuler(-0.025, -0.035 * cos, 0.008 * sin),
-    Head: qEuler(-0.030 + 0.012 * Math.cos(2 * a), -0.045 * cos, 0.008 * sin),
-    LeftShoulder: qY(0.040 * cos),
-    RightShoulder: qY(0.040 * cos),
-    // 팔: 다리와 반대 위상 스윙 + 살짝 외전(소매가 몸통을 뚫지 않게)
-    // 뒤로 간 팔은 바깥으로 조금 더 벌려 뒤에서 팔 실루엣이 변하게 한다.
-    // 왼팔(석장 든 쪽)은 스윙을 살짝 줄이고 팔꿈치를 조금 더 굽혀 석장 끝이 바닥을 긁지 않게 한다
-    LeftArm: qEuler(0.14 * cos - 0.03, 0, 0.10 + 0.035 * Math.max(0, cos)),
-    RightArm: qEuler(-0.20 * cos - 0.03, 0, -(0.085 + 0.035 * Math.max(0, -cos))),
-    LeftForeArm: qX(-0.36 - 0.14 * Math.max(0, -cos)),
-    RightForeArm: qX(-0.22 - 0.18 * Math.max(0, cos)),
+    // 몸통: 과하지 않은 자연스러운 역회전 + 살짝 앞으로 기울인 중심
+    Spine: qEuler(0.038 + 0.008 * Math.cos(2 * a), 0.018 * cos, -0.006 * sin),
+    Spine1: qEuler(0.020, 0.022 * cos, -0.005 * sin),
+    Spine2: qEuler(0.015, 0.026 * cos, -0.004 * sin),
+    Neck: qEuler(-0.025, -0.022 * cos, 0.004 * sin),
+    Head: qEuler(-0.030 + 0.010 * Math.cos(2 * a), -0.026 * cos, 0.004 * sin),
+    LeftShoulder: qEuler(0, 0.022 * cos, 0.008 * sin),
+    RightShoulder: qEuler(0, 0.022 * cos, 0.008 * sin),
+    // 팔: 앞뒤로 시원하게 교차하고 뒤로 갈 때 살짝만 바깥으로 열어 뒤 실루엣에 보행 리듬을 준다
+    LeftArm: qEuler(0.18 * cos - 0.03, 0, 0.105 + 0.042 * Math.max(0, cos)),
+    RightArm: qEuler(-0.24 * cos - 0.03, 0, -(0.095 + 0.042 * Math.max(0, -cos))),
+    LeftForeArm: qX(-0.36 - 0.22 * Math.max(0, -cos)),
+    RightForeArm: qX(-0.24 - 0.26 * Math.max(0, cos)),
   });
 }
 

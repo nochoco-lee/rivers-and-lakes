@@ -199,16 +199,27 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   person.group.scale.set(1, 1, 1);
   Object.assign(person, proxies, { head: B.Head, body: B.Spine2, skirtF: null, skirtB: null, skirt: null, hat, sword: null, staffHeld: false, idle: null });
 
-  // [보조 본, 달릴 때 뒤로 날리는 정도, 최대각, 바람, 옆 흔들림, 밀어내는 다리]
+  // [보조 본, 달릴 때 뒤로 날리는 정도, 최대각, 바람, 옆 흔들림, 밀어내는 다리, 걸음 위상 지연, 걸음 흔들림 강도, 상하 바운스 강도]
   const springs = [
-    ["tail0", 0.05, 0.38, 0.02, 0.03], ["tail1", 0.05, 0.36, 0.035, 0.05], ["tail2", 0.05, 0.4, 0.05, 0.07],
-    ["tail3", 0.035, 0.28, 0.07, 0.09], ["rib0", 0.07, 0.5, 0.08, 0.12], ["rib1", 0.035, 0.25, 0.12, 0.16],
-    ["sashL0", -0.05, 0.3, 0.025, 0.04, "legL"], ["sashL1", -0.02, 0.2, 0.04, 0.05],
-    ["sashR0", -0.045, 0.3, 0.03, 0.04, "legR"], ["sashR1", -0.025, 0.2, 0.045, 0.05],
-    ["jade", -0.05, 0.4, 0.03, 0.08, "legL"],
-  ].map(([name, drag, max, wind, sway, leg], i) => ({ bone: B[name], drag, max, wind, sway, leg: leg && B[{ legL: "LeftUpLeg", legR: "RightUpLeg" }[leg]], a: 0, v: 0, seed: i * 1.7 }));
+    ["tail0", 0.06, 0.42, 0.02, 0.03, null, 0.0, 0.024, 0.042],
+    ["tail1", 0.06, 0.4, 0.035, 0.05, null, 0.55, 0.042, 0.068],
+    ["tail2", 0.055, 0.44, 0.05, 0.07, null, 1.15, 0.058, 0.088],
+    ["tail3", 0.04, 0.32, 0.07, 0.09, null, 1.8, 0.072, 0.074],
+    ["rib0", 0.08, 0.52, 0.08, 0.12, null, 0.4, 0.06, 0.09],
+    ["rib1", 0.045, 0.3, 0.12, 0.16, null, 1.25, 0.09, 0.1],
+    ["sashL0", -0.05, 0.3, 0.025, 0.04, "legL", 0.3, 0.018, 0.032],
+    ["sashL1", -0.02, 0.2, 0.04, 0.05, null, 0.9, 0.026, 0.036],
+    ["sashR0", -0.045, 0.3, 0.03, 0.04, "legR", 0.3, 0.018, 0.032],
+    ["sashR1", -0.025, 0.2, 0.045, 0.05, null, 0.9, 0.026, 0.036],
+    ["jade", -0.05, 0.4, 0.03, 0.08, "legL", 0.7, 0.036, 0.042],
+  ].map(([name, drag, max, wind, sway, leg, lag, strideSway, strideBounce], i) => ({
+    bone: B[name], drag, max, wind, sway,
+    leg: leg && B[{ legL: "LeftUpLeg", legR: "RightUpLeg" }[leg]],
+    lag, strideSway, strideBounce,
+    a: 0, v: 0, az: 0, vz: 0, seed: i * 1.7,
+  }));
 
-  let time = 0, nextBlink = 2.5, hurt = false, overrideW = 0, baseReady = false;
+  let time = 0, nextBlink = 2.5, hurt = false, overrideW = 0, baseReady = false, walkWeight = 0;
   let actionClip = null, actionInterruptible = true;
   const startIdle = () => { if (rig.playClip("idle", { fade: 0, loop: true })) baseReady = true; };
 
@@ -287,15 +298,30 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
         blendProxyPose(B, proxies, overrideW);
       }
 
-      // ---- 흔들리는 장식(보조 본)은 mixer.update 뒤에 자체 스프링으로 굴린다 ----
+      // ---- 흔들리는 장식(보조 본): 걷는 중엔 실제 보행 위상(walk.time)에 동기화해 뒤쪽 위에서 리듬이 확 산다 ----
+      const walking = baseReady && rig.current === "walk" && !o.mounted && !o.meditating && !o.airborne;
+      const walkTarget = walking ? clamp((speed - 0.15) / 2.2, 0, 1) : 0;
+      walkWeight += (walkTarget - walkWeight) * Math.min(1, dt * 10);
+      const walkAngle = rig.actions.walk ? rig.actions.walk.time * Math.PI * 2 : time * 6;
+      const speedK = 0.55 + Math.min(1.25, speed * 0.2);
+
       for (const s of springs) {
         const push = s.drag < 0 ? Math.max(-s.max, speed * s.drag) : Math.min(s.max, speed * s.drag);
-        const goal = push + Math.sin(time * (1.7 + speed * 0.55) + s.seed) * s.wind * (0.45 + Math.min(1, speed * 0.3));
-        s.v += ((goal - s.a) * 42 - s.v * 7) * step;
+        const breezeX = Math.sin(time * (1.7 + speed * 0.55) + s.seed) * s.wind * (0.45 + Math.min(1, speed * 0.3));
+        const bounceX = Math.sin(walkAngle * 2 - s.lag) * s.strideBounce * speedK * walkWeight;
+        const goal = push + breezeX * (1 - 0.5 * walkWeight) + bounceX;
+        s.v += ((goal - s.a) * 52 - s.v * 7.5) * step;
         s.a += s.v * step;
         // 앞으로 나간 다리는 그 위의 띠를 밀어낸다 (실제로 구동 중인 허벅지 본의 회전을 읽는다)
         s.bone.rotation.x = s.leg ? Math.min(s.a, s.leg.rotation.x * 0.85) : s.a;
-        s.bone.rotation.z = Math.sin(time * 1.15 + s.seed * 2.3) * s.sway * (0.4 + Math.min(1, speed * 0.2));
+
+        const breezeZ = Math.sin(time * 1.15 + s.seed * 2.3) * s.sway * (0.4 + Math.min(1, speed * 0.2));
+        // 어깨·골반 비틀림과 어긋나며 물결치는 좌우 채찍 움직임 (포니테일·붉은 머리끈이 핵심)
+        const whipZ = Math.sin(walkAngle - s.lag) * s.strideSway * speedK * walkWeight;
+        const goalZ = breezeZ * (1 - 0.65 * walkWeight) + whipZ;
+        s.vz += ((goalZ - s.az) * 46 - s.vz * 6.8) * step;
+        s.az += s.vz * step;
+        s.bone.rotation.z = s.az;
       }
       if (speed < 0.2) B.Spine2.rotation.x += Math.sin(time * 1.7) * 0.012; // 숨
       nextBlink -= dt;
