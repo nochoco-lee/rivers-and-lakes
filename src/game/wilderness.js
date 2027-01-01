@@ -76,8 +76,9 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
   if (!runs.length) return null;
   const positions = [], colors = [], uvs = [], indices = [];
   // 흙·자갈 텍스처(회색 명암 맵)에 베어컬러를 곱해 과장되지 않는 자연스러운 흙길·돌길로 만든다.
-  const cRoad = new THREE.Color(pal.road).multiplyScalar(0.92);
-  const cDirt = new THREE.Color(0x7a6648);
+  // 햇빛(hemi+sun)과 ACES 톤매핑에서 흙 텍스처와 곱해도 하얗게 타지 않는 다진흙·돌 색
+  const cRoad = new THREE.Color(pal.road).multiplyScalar(0.50);
+  const cDirt = new THREE.Color(0x6a563a);
   const cGround = new THREE.Color(pal.ground);
   const tone = new THREE.Color(), center = new THREE.Color(), edge = new THREE.Color();
   const tile = TEXTURE_TILE_METERS.dirt || 4;
@@ -99,8 +100,8 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
       // 깊은 야생일수록 색이 들쭉날쭉(흙·풀 섞임)하고 폭 가장자리가 불규칙하다.
       const mottle = (roadPatchRoll(s.x + 11, s.z - 7) - 0.5) * (q > 0.6 ? 0.04 : 0.09);
       tone.copy(cRoad).lerp(cDirt, (1 - q) * 0.9);
-      center.copy(tone).lerp(cGround, (1 - q) * 0.55 + mottle);
-      edge.copy(tone).lerp(cGround, 0.30 + (1 - q) * 0.56 + mottle);
+      center.copy(tone).lerp(cGround, (1 - q) * 0.50 + mottle);
+      edge.copy(tone).lerp(cGround, 0.30 + (1 - q) * 0.54 + mottle);
       const hw = s.halfWidth *
         (q < 0.3 ? 1 + (roadPatchRoll(s.x + 3, s.z + 5) - 0.5) * 0.24 : 1 - (1 - q) * 0.08);
       const px = s.tz, pz = -s.tx;
