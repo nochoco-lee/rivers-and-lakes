@@ -76,8 +76,8 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
   if (!runs.length) return null;
   const positions = [], colors = [], uvs = [], indices = [];
   // 흙·자갈 텍스처(회색 명암 맵)에 베어컬러를 곱해 과장되지 않는 자연스러운 흙길·돌길로 만든다.
-  const cRoad = new THREE.Color(pal.road).multiplyScalar(0.78);
-  const cDirt = new THREE.Color(0x6f5c40);
+  const cRoad = new THREE.Color(pal.road).multiplyScalar(0.92);
+  const cDirt = new THREE.Color(0x7a6648);
   const cGround = new THREE.Color(pal.ground);
   const tone = new THREE.Color(), center = new THREE.Color(), edge = new THREE.Color();
   const tile = TEXTURE_TILE_METERS.dirt || 4;
@@ -115,7 +115,8 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
       const a = base + i * 4, b = base + (i + 1) * 4;
       for (let c = 0; c < 3; c++) {
         const iL = a + c, iR = a + c + 1, iLn = b + c, iRn = b + c + 1;
-        indices.push(iL, iR, iLn, iLn, iR, iRn);
+        // 위를 향하는 면(노멀 +Y) — 감김 순서를 뒤집으면 FrontSide 컬링으로 길이 보이지 않는다
+        indices.push(iL, iLn, iR, iLn, iRn, iR);
       }
     }
   };
