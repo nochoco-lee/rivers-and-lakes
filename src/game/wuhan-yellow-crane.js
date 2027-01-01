@@ -448,7 +448,14 @@ function buildFloorInterior(f) {
 
   const group = new THREE.Group();
   group.name = `yellow-crane-interior-${f.floor}`;
-  group.add(meshOf(p, mat(0xffffff, true), "interior"));
+  // 실내 가구·계단·난간·기둥·족자·칸막이도 그 층 표시를 단 외피로 둔다.
+  // "interior"로 두면 위층 바닥이 반투명해져도 위층 계단과 소품이
+  // 불투명하게 남아 화면을 가로질러 계단 오르내리기가 어렵다
+  // (2027-01-02 제보). 층 표시가 있으면 주인공 위층일 때만 함께 옅어지고,
+  // 주인공 층과 아래층 실내·계단은 불투명하게 남는다.
+  const interior = meshOf(p, mat(0xffffff, true), "shell", f.floor);
+  interior.name = `yellow-crane-interior-mesh-${f.floor}`;
+  group.add(interior);
   const planks = meshOf(plankPart, mat(0xffffff, true), "shell", f.floor);
   planks.name = `yellow-crane-planks-${f.floor}`;
   group.add(planks);
@@ -463,8 +470,12 @@ function buildFloorInterior(f) {
     // 계단실 위 등롱은 중간참 머리 공간을 침범하므로 최상층에만 둔다.
     if (!(f.floor < 5 && lx > 8)) lanterns.push({ x: lx, y: y + 3.05, z: -3.4, sy: 1.25 });
   }
-  group.add(instanced(lanternGeo, glowMat(0xffb24a, 0.9), lanterns, "interior",
-    { castShadow: false }));
+  // 등롱도 그 층 실내와 같은 층 표시를 단다. 위층 등롱만 불투명하게
+  // 남으면 반투명해진 위층 바닥 위에 떠 보여 시야를 어지럽힌다.
+  const lanternMesh = instanced(lanternGeo, glowMat(0xffb24a, 0.9), lanterns, "shell",
+    { castShadow: false, floor: f.floor });
+  lanternMesh.name = `yellow-crane-lanterns-${f.floor}`;
+  group.add(lanternMesh);
   const anchor = new THREE.Object3D();
   anchor.position.set(0, y + 2.7, 0);
   group.add(anchor);

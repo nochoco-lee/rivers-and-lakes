@@ -1,6 +1,6 @@
 // 황학루 층별 반투명 규칙 검증 (2027-01-01 버그 회귀).
 //  · 건물 통째 반투명 금지: 주인공 층과 그 아래는 바닥까지 불투명
-//  · 위층 외피와 지붕(6층 표시)만 반투명, 실내 가구·간판은 제외
+//  · 위층 외피·실내·계단·등롱과 지붕(6층 표시)만 반투명, 간판은 제외
 //  · 층 경계·계단 중간에서 히스테리시스로 깜빡임 방지, 건물 밖은 기존 방식
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -52,7 +52,7 @@ test("층 경계 히스테리시스: 계단 중간에서 상태가 깜빡이지 
   assert.equal(multifloorGhostState(at(1), spec, 5).playerFloor, 1);
 });
 
-test("ghostable 선택: 위층 외피만 고르고 실내·간판·아래층은 제외", () => {
+test("ghostable 선택: 위층 외피·실내·계단만 고르고 간판·아래층은 제외", () => {
   const group: any = { children: [], traverse(cb: any) { this.children.forEach(cb); } };
   const add = (kind: string, floor: number | null, name: string) => {
     const mesh: any = { isMesh: true, visible: true, parent: group, name, userData: {} };
@@ -63,19 +63,27 @@ test("ghostable 선택: 위층 외피만 고르고 실내·간판·아래층은 
   for (let floor = 1; floor <= 6; floor++) add("shell", floor, `shell-${floor}`);
   // 천장 들보는 그 층 천장이라 층+1 표시를 단다(꼭대기층 들보=지붕 6).
   for (let floor = 1; floor <= 5; floor++) add("shell", floor + 1, `beams-${floor}`);
-  add("interior", 4, "furniture-4");
+  // 실내 가구·계단·난간과 등롱은 그 층 표시를 단다. 위층이면 함께 옅어지고
+  // 주인공 층·아래층이면 불투명하게 남는다(2027-01-02 위층 계단 제보).
+  for (let floor = 1; floor <= 5; floor++) {
+    add("shell", floor, `interior-${floor}`);
+    add("shell", floor, `lanterns-${floor}`);
+  }
   add("never", null, "sign");
   const names = (list: any[]) => list.map((m) => m.name).sort();
   assert.deepEqual(names(ghostableOccluderMeshes(group, [4, 5, 6])),
-    ["beams-3", "beams-4", "beams-5", "shell-4", "shell-5", "shell-6"],
-    "3층 주인공: 3층 천장 들보부터 위층 외피·지붕만, 아래층 들보는 불투명");
+    ["beams-3", "beams-4", "beams-5", "interior-4", "interior-5",
+      "lanterns-4", "lanterns-5", "shell-4", "shell-5", "shell-6"],
+    "3층 주인공: 3층 천장 들보와 4·5층 외피·실내·계단·등롱만, 3층 이하는 불투명");
   assert.deepEqual(names(ghostableOccluderMeshes(group, [6])),
     ["beams-5", "shell-6"],
-    "5층 주인공: 지붕과 5층 천장 들보만");
-  assert.deepEqual(names(ghostableOccluderMeshes(group, null)),
+    "5층 주인공: 지붕과 5층 천장 들보만, 5층 실내·계단은 불투명");
+  assert.deepEqual(names(ghostableOccluderMeshes(group, [2, 3, 4, 5, 6])),
     ["beams-1", "beams-2", "beams-3", "beams-4", "beams-5",
-      "shell-1", "shell-2", "shell-3", "shell-4", "shell-5", "shell-6"],
-    "건물 밖: 외피·들보 전체(실내·간판 제외)");
+      "interior-2", "interior-3", "interior-4", "interior-5",
+      "lanterns-2", "lanterns-3", "lanterns-4", "lanterns-5",
+      "shell-2", "shell-3", "shell-4", "shell-5", "shell-6"],
+    "1층 주인공: 1층 실내·계단은 불투명, 위층 실내·계단은 반투명");
 });
 
 test("빌더가 층별 외피와 층 판정 수치를 등록한다", () => {
@@ -113,6 +121,15 @@ test("빌더가 층별 외피와 층 판정 수치를 등록한다", () => {
   assert.match(builder, /meshOf\(plankPart, mat\(0xffffff, true\), "shell", f\.floor\)/,
     "마루 메시에 층 표시");
   assert.match(builder, /yellow-crane-planks-\$\{f\.floor\}/, "층별 마루 메시 이름");
+  // 실내 가구·계단·난간과 등롱도 그 층 표시를 단다. "interior"로 두면
+  // 위층 바닥이 반투명해져도 위층 계단·소품이 불투명하게 남는다.
+  assert.match(builder, /meshOf\(p, mat\(0xffffff, true\), "shell", f\.floor\)/,
+    "실내·계단 메시에 층 표시");
+  assert.match(builder, /yellow-crane-interior-mesh-\$\{f\.floor\}/, "층별 실내 메시 이름");
+  assert.match(builder, /lanterns, "shell",\s*\{ castShadow: false, floor: f\.floor \}\)/,
+    "등롱 인스턴스에 층 표시");
+  assert.match(builder, /yellow-crane-lanterns-\$\{f\.floor\}/, "층별 등롱 메시 이름");
+  assert.doesNotMatch(builder, /, "interior"[,)]/, "황학루 실내에 층 없는 interior 분류 없음");
   // 처마 한 단은 이 층 천장이라 위층 메시로 담는다. 이 층 메시로 두면
   // 문을 나가 발코니에 설 때 처마 판이 불투명하게 화면을 가로지른다.
   assert.match(builder, /const eaveP = next \? parts\[f\.floor\] : roofPart;/,
