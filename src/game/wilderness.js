@@ -13,7 +13,8 @@ import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { distantRidgePlan } from "./distant-ridge-plan.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
@@ -737,37 +738,36 @@ export function buildHubSurroundings(loc) {
   surroundInfo = { hubId: loc.id, chunks: surroundChunks.size, previews };
 }
 let distantRidge = null, distantAt = null;
-function updateDistantRidge(w, originX, originZ) {
-  if (distantAt && Math.hypot(w.worldX - distantAt.x, w.worldZ - distantAt.z) < 120) return;
-  distantAt = { x: w.worldX, z: w.worldZ };
+function updateDistantRidge(w, originX, originZ, pcx, pcz) {
+  // 앞치마가 청크 경계에 붙어 있어 청크 집합이 바뀔 때마다 다시 만든다.
+  // 정점 896개뿐이라 청크 빌드 비용에 비하면 무시할 수준이다.
+  const key = pcx + "," + pcz;
+  if (distantAt === key && distantRidge) return;
+  distantAt = key;
   if (distantRidge) {
     distantRidge.geometry.dispose();
     M.chunkGroup.remove(distantRidge);
   }
-  const rings = [100, 220, 420, 700, 1100, 1500], segs = 64;
-  const pos = [], col = [], idx = [];
+  const chunkRect = {
+    minX: (pcx - CHUNK_RADIUS) * CHUNK, maxX: (pcx + CHUNK_RADIUS + 1) * CHUNK,
+    minZ: (pcz - CHUNK_RADIUS) * CHUNK, maxZ: (pcz + CHUNK_RADIUS + 1) * CHUNK,
+  };
+  // 높이는 평탄화 포함 실제 지형 기준이다. 원본 높이로 그리면 곤륜처럼
+  // 평탄화 차이가 큰 곳에서 실제 지형 위에 떠 검은 판처럼 보인다.
+  const plan = distantRidgePlan(w.worldX, w.worldZ, chunkRect, wildTerrainHeight);
+  const pos = [], col = [];
   const c = new THREE.Color();
-  for (let ri = 0; ri < rings.length; ri++)
-    for (let a = 0; a < segs; a++) {
-      const ang = a / segs * Math.PI * 2;
-      const wx = w.worldX + Math.cos(ang) * rings[ri];
-      const wz = w.worldZ + Math.sin(ang) * rings[ri];
-      const info = terrainAtWorld(wx, wz);
-      c.setHex(TERRAIN_PALETTE[info.terrain].ground);
-      pos.push(wx - originX, terrainBaseHeight(wx, wz) - 1.2, wz - originZ);
-      col.push(c.r, c.g, c.b);
-    }
-  for (let ri = 0; ri < rings.length - 1; ri++)
-    for (let a = 0; a < segs; a++) {
-      const b = (a + 1) % segs;
-      const i0 = ri * segs + a, i1 = ri * segs + b;
-      const j0 = (ri + 1) * segs + a, j1 = (ri + 1) * segs + b;
-      idx.push(i0, j0, i1, i1, j0, j1);
-    }
+  for (const v of plan.vertices) {
+    const info = terrainAtWorld(v.x, v.z);
+    c.setHex(TERRAIN_PALETTE[info.terrain].ground);
+    pos.push(v.x - originX, v.y, v.z - originZ);
+    col.push(c.r, c.g, c.b);
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
+  geo.setIndex(plan.indices);
+  geo.computeVertexNormals(); // 법선이 없으면 태양광을 못 받아 검게 보인다
   const mesh = new THREE.Mesh(geo,
     new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true }));
   mesh.userData.distantRidge = true;
@@ -799,7 +799,7 @@ export function updateWildChunks() { // 플레이어 주변 청크만 로드, �
   updateRoadsideInns(); // 가까워진 객잔에 주인·점소이를 세운다
   // 충돌/플랫폼은 살아 있는 청크 것만 (교체 시 공간 인덱스·근처 캐시도 버린다)
   replaceTerrainFromChunks(wildChunks.values());
-  updateDistantRidge(w, w.worldX0, w.worldZ0);
+  updateDistantRidge(w, w.worldX0, w.worldZ0, pcx, pcz);
   collectOccluders();
 }
 
