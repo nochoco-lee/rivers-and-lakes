@@ -246,14 +246,14 @@ test("dt 큰 스파이크: step(5) 한 번에도 5타가 순서대로 빠짐없�
 });
 
 // ============================================================
-// 8) 메타 없는 클립(baeboshin) → normalizeClipTiming null → 기존 즉시 1방 폴백
+// 8) 메타 없는 클립(fist_horse_twin) → normalizeClipTiming null → 기존 즉시 1방 폴백
 // ============================================================
-test("baeboshin 등 메타 없는 클립: normalizeClipTiming null (즉시 1방 폴백 조건)", () => {
+test("fist_horse_twin 등 메타 없는 클립: normalizeClipTiming null (즉시 1방 폴백 조건)", () => {
   const defs = sharedGltf.extras.clipDefs;
-  const bae = Array.isArray(defs) ? defs.find((d: any) => d.name === "baeboshin") : defs?.baeboshin;
-  assert.ok(bae, "baeboshin clipDef 존재");
-  assert.equal(bae.hits, undefined, "baeboshin 에는 hits 없음");
-  assert.equal(normalizeClipTiming(bae), null);
+  const twin = Array.isArray(defs) ? defs.find((d: any) => d.name === "fist_horse_twin") : defs?.fist_horse_twin;
+  assert.ok(twin, "fist_horse_twin clipDef 존재");
+  assert.equal(twin.hits, undefined, "fist_horse_twin 에는 hits 없음");
+  assert.equal(normalizeClipTiming(twin), null);
   assert.equal(normalizeClipTiming(sharedGltf.extras), null, "hits 없는 팩 메타");
   assert.equal(normalizeClipTiming({ hits: [] }), null, "빈 hits");
   assert.equal(normalizeClipTiming(null), null);

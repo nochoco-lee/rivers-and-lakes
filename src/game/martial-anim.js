@@ -3,10 +3,10 @@
 // 재생 우선순위 (무공 애니메이션 규격):
 //   1) dedicated clip (data/martial-arts.json anim.dedicated === true 이고 레지스트리에 로드된 경우)
 //   2) family clip    (16개 공통 모션 패밀리 중 매핑된 클립)
-//   3) core fallback  ("baeboshin" — 미로드·네트워크 실패 시 안전 폴백)
+//   3) core fallback  ("fist_horse_twin" — 미로드·네트워크 실패 시 안전 폴백, 구 baeboshin)
 import { getClip, hasClipPack, loadClipPack, registerClipPack } from "./rig.js";
 
-export const FALLBACK_ART_CLIP = "baeboshin";
+export const FALLBACK_ART_CLIP = "fist_horse_twin";
 
 export const ANIM_PACK_FILES = Object.freeze({
   anims_palm: "anims_palm.gltf",
@@ -71,7 +71,7 @@ export async function ensureArtPack(art) {
 }
 
 /**
- * 무공 클립을 지연 로드 후 재생한다. 로드 전이면 폴백(baeboshin)으로 즉시 끊김 없이 처리한다.
+ * 무공 클립을 지연 로드 후 재생한다. 로드 전이면 폴백(fist_horse_twin)으로 즉시 끊김 없이 처리한다.
  * @param {object} rig createRig() 결과
  * @param {object} art data/martial-arts.json 항목
  * @param {object} [opts] rig.playClip 옵션 (fade, loop, timeScale, onFinished...)

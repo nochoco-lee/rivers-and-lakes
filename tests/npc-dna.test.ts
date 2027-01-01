@@ -363,7 +363,7 @@ test("배선 계약: hero-face paintFace 비파괴 확장 ↔ npc-face-pool 256p
   assert.match(v2, /head\.scale\.set\(Math\.round\(\(1 \/ dna\.buildX\) \* 1000\) \/ 1000, 1, Math\.round\(\(1 \/ dna\.buildZ\) \* 1000\) \/ 1000\)/, "Head 본 역보정 (1/buildX, 1, 1/buildZ)");
   assert.match(v2, /rig\.playClip\("walk"/, "걷기 클립");
   assert.match(v2, /rig\.playClip\("idle"/, "대기 클립");
-  assert.match(v2, /rig\.playClip\("baeboshin"/, "공격 클립");
+  assert.match(v2, /rig\.playClip\("fist_horse_twin"/, "공격 클립");
   assert.match(v2, /phase === "hop"/, "매화장 도약 자세");
   assert.match(v2, /phase === "slip"/, "무경 미끄러짐 자세");
 

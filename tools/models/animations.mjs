@@ -1,4 +1,6 @@
-// tools/models/animations.mjs — 공용 Mixamo 클립 8종 (idle · walk · bow · raise_arms · baeboshin · swim · punch · kick)
+// tools/models/animations.mjs — 공용 Mixamo 클립 13종 (idle · walk · bow · test_raise_arms · fist_horse_twin · swim · punch_1~4 · kick_1~3)
+//   · test_raise_arms (구 raise_arms): 게임 동작이 아니라 어깨 웨이트·리그 검수용 테스트 포즈
+//   · fist_horse_twin (구 baeboshin): 기마세(馬步) → 오른 직권 → 활보(弓步) 쌍권 2.2s 권법 — 팩 미로드/실패 시 안전 폴백 · NPC 기본 권격 겸용
 //
 // 모든 클립은 24본 공용 스켈레톤(rest 로컬 회전 = identity)의 "해부학적 회전 델타"로 저작된다.
 // → 같은 쿼터니언 트랙이 방장 스님(굽힌 팔·석장)과 일반 캐릭터(곧은 팔)를 똑같이 구동한다.
@@ -141,11 +143,11 @@ export function bowHips(t) {
 }
 
 // ============================================================
-//  4) raise_arms — 2.0s 원샷(정점 홀드): 양팔을 머리 위 높이로 활짝 — 겨드랑이·소매·가사 가중치 스트레스 테스트
+//  4) test_raise_arms (구 raise_arms) — 2.0s 원샷(정점 홀드): 양팔을 머리 위 높이로 활짝 — 겨드랑이·소매·가사 가중치 스트레스 테스트
 // ============================================================
-export const RAISE_ENV = [[0, 0], [0.45, 1], [1.35, 1], [1.95, 0], [2.0, 0]];
-export function raisePose(t) {
-  const k = easeKeys(RAISE_ENV, t);
+export const TEST_RAISE_ENV = [[0, 0], [0.45, 1], [1.35, 1], [1.95, 0], [2.0, 0]];
+export function testRaisePose(t) {
+  const k = easeKeys(TEST_RAISE_ENV, t);
   return poseOf({
     Hips: qX(-0.02 * k),
     Spine: qX(-0.04 * k), Spine1: qX(-0.02 * k), Spine2: qX(-0.03 * k),
@@ -159,13 +161,15 @@ export function raisePose(t) {
     RightForeArm: qX(-0.06 * k),
   });
 }
-export function raiseHips(t) {
-  const k = easeKeys(RAISE_ENV, t);
+export function testRaiseHips(t) {
+  const k = easeKeys(TEST_RAISE_ENV, t);
   return [0, 0.004 * k, 0];
 }
 
 // ============================================================
-//  5) baeboshin — 2.2s 원샷: 백보신권(百步神拳)
+//  5) fist_horse_twin (구 baeboshin) — 2.2s 원샷: 기마세(馬步) 직권 → 활보(弓步) 쌍권 권법
+//     · 팩 미로드/실패 시 안전 폴백이자 NPC 기본 권격으로도 쓴다. 나중에 진짜 백보신권(百步神拳)
+//       전용 절기가 추가돼도 이름이 충돌하지 않게 범용 무공명(fist_horse_twin)으로 부른다.
 //     0.00–0.45 기마세(馬步)로 기 모으기 · 0.45–0.80 오른 직권(直拳) · 0.80–1.15 회수·역전
 //     1.15–1.55 깊은 활보(弓步) 쌍권(雙拳) 폭발 · 1.55–2.20 잔심 홀드 후 중립 복귀
 //     · 정면 +Z, 왼쪽 +X, Y+ = 좌회전(오른어깨가 앞으로).
@@ -173,11 +177,11 @@ export function raiseHips(t) {
 //     · 왼손·오른손 손목은 곧게 편 중립(rest) 그대로 둔다 — 주인공·일반 NPC 의 쌍권이
 //       손끝이 아래로 꺾이지 않고 팔뚝과 일직선으로 곧게 뻗는다.
 //       방장 스님의 굽은 오른팔 펴기와 석장 세우기(왼손목 보정)는 전부 리그별 보정
-//       rig.js ABBOT_POSE_OFFSETS.baeboshin 이 맡는다(공용 클립에는 석장용 꺾임 없음).
+//       rig.js ABBOT_POSE_OFFSETS.fist_horse_twin 이 맡는다(공용 클립에는 석장용 꺾임 없음).
 //     · 다리는 무릎·발목을 월드 기준으로 풀어 발바닥이 바닥에 붙게 하고, Hips 높이는
-//       baeboshinHipsAt 이 두 리그의 최저 발바닥에 맞춰 계산한다(walk 과 같은 방식).
+//       fistHorseTwinHipsAt 이 두 리그의 최저 발바닥에 맞춰 계산한다(walk 과 같은 방식).
 // ============================================================
-export const BAE_KEYS = {
+export const STRIKE_KEYS = {
   horse: [[0, 0], [0.45, 1], [0.95, 1], [1.20, 0.95], [1.40, 0.45], [1.55, 0.08], [1.72, 0.08], [2.05, 0.05], [2.2, 0]],
   lunge: [[0, 0], [1.18, 0], [1.36, 0.55], [1.55, 1], [1.72, 1], [1.95, 0.32], [2.14, 0], [2.2, 0]],
   lean: [[0, 0], [0.45, 0.20], [0.80, 0.30], [1.05, 0.16], [1.20, 0.18], [1.55, 0.38], [1.72, 0.36], [2.05, 0.05], [2.2, 0]],
@@ -191,20 +195,20 @@ export const BAE_KEYS = {
   chL: [[0, 0], [0.45, 1], [1.22, 1], [1.42, 0.3], [1.57, 0], [2.2, 0]],
   dL: [[0, 0], [1.18, 0], [1.32, 0.45], [1.57, 1], [1.72, 1], [1.98, 0.35], [2.15, 0], [2.2, 0]],
 };
-export function baeboshinChannels(t) {
+export function fistHorseTwinChannels(t) {
   const o = {};
-  for (const [k, keys] of Object.entries(BAE_KEYS)) o[k] = easeKeys(keys, t);
+  for (const [k, keys] of Object.entries(STRIKE_KEYS)) o[k] = easeKeys(keys, t);
   return o;
 }
 /** 몸통 비틀림(yaw)이 걸린 상완에서도 팔꿈치가 시상면(앞뒤)으로만 굽도록 분해:
  *  qArm = qY(yaw)·qX(x)·qZ(z), qFore = qArm⁻¹·qY(yaw)·qX(x+bend)·qZ(z) */
-function baeArm(yaw, x, z, bend) {
+function bentArm(yaw, x, z, bend) {
   const arm = qMul(qY(yaw), qMul(qX(x), qZ(z)));
   const pre = qMul(qY(yaw), qMul(qX(x + bend), qZ(z)));
   return { arm, fore: qMul(qInv(arm), pre) };
 }
-export function baeboshinPose(t) {
-  const c = baeboshinChannels(t);
+export function fistHorseTwinPose(t) {
+  const c = fistHorseTwinChannels(t);
   const { horse, lunge, lean, twist, chR, pR, dR, dL, chL } = c;
   // ---- 몸통: 앞으로 기울임 + 비틀림(고개는 90% 되돌려 정면 고정) ----
   const hipsQ = qEuler(0.10 * lean, 0.18 * twist, 0);
@@ -230,7 +234,7 @@ export function baeboshinPose(t) {
   const rArmY = -(twist + rShY) - 0.16 * dR;
   const rArmZ = -0.14 * chR - 0.02 * pR - 0.06 * dR;
   const rBend = -1.55 * chR - 0.10 * pR - 0.10 * dR;
-  const RA = baeArm(rArmY, rArmX, rArmZ, rBend);
+  const RA = bentArm(rArmY, rArmX, rArmZ, rBend);
   // ---- 왼팔: 옆구리로 당겼다가 쌍권으로 앞(+Z) — 오른 직권과 대칭으로 수평하게 뻗는다 ----
   //      (주인공 양 손이 나란히 수평으로 나가고, 왼손목은 중립이라 손끝이 팔뚝과 일직선)
   const lShY = -0.06 * chL - 0.22 * dL;
@@ -239,7 +243,7 @@ export function baeboshinPose(t) {
   const lArmY = -0.45 * twist + 0.30 * dL;
   const lArmZ = 0.04 * chL + 0.04 * dL;
   const lBend = -1.32 * chL - 0.10 * dL;
-  const LA = baeArm(lArmY, lArmX, lArmZ, lBend);
+  const LA = bentArm(lArmY, lArmX, lArmZ, lBend);
   // 양손 손목은 클립에서 건드리지 않는다(중립 rest = 팔뚝과 일직선).
   return poseOf({
     Hips: hipsQ,
@@ -252,13 +256,13 @@ export function baeboshinPose(t) {
   });
 }
 /** Hips 의 좌우·앞뒤 이동(기마세에서 살짝 뒤·낮게, 활보에서 앞(+Z)으로 크게 실림) */
-export function baeboshinHipsXZ(t) {
-  const c = baeboshinChannels(t);
+export function fistHorseTwinHipsXZ(t) {
+  const c = fistHorseTwinChannels(t);
   return [-0.01 * c.horse + 0.03 * c.lunge, -0.02 * c.horse + 0.14 * c.lunge];
 }
-function baeboshinHipsAt(t, skels) {
-  const pose = baeboshinPose(t);
-  const [x, z] = baeboshinHipsXZ(t);
+function fistHorseTwinHipsAt(t, skels) {
+  const pose = fistHorseTwinPose(t);
+  const [x, z] = fistHorseTwinHipsXZ(t);
   let sum = 0;
   for (const { skel, kind } of skels) {
     const { worldPos, worldQuat } = fk(skel, pose, [x, 0, z]);
@@ -515,13 +519,13 @@ export function punchStrikePose(t, n = 1) {
   const lArmY = -0.70 * tw - 0.22 * lh + 0.28 * lp; // 몸통 비틀림을 상쇄해 정면(+Z) 타격
   const lArmZ = 0.16 * g + 0.34 * lh - 0.08 * lp;
   const lBend = -1.62 * g + 1.48 * lp - 0.56 * lh;
-  const LA = baeArm(lArmY, lArmX, lArmZ, Math.min(-0.08 * g, lBend));
+  const LA = bentArm(lArmY, lArmX, lArmZ, Math.min(-0.08 * g, lBend));
 
   const rArmX = -0.58 * g - 1.06 * rp + 0.18 * lp;
   const rArmY = -0.72 * tw - 0.26 * rp;
   const rArmZ = -0.16 * g + 0.08 * rp;
   const rBend = -1.62 * g + 1.50 * rp;
-  const RA = baeArm(rArmY, rArmX, rArmZ, Math.min(-0.08 * g, rBend));
+  const RA = bentArm(rArmY, rArmX, rArmZ, Math.min(-0.08 * g, rBend));
 
   // 다리: 왼발 살짝 앞 스탠스, 오른 뒷발로 체중 추진
   const hipL = qEuler(-0.32 * g - 0.14 * rDrive, 0, 0.12 * g);
@@ -602,8 +606,8 @@ export function kickStrikePose(t, n = 1) {
   const headQ = qEuler(-0.06 * g + 0.18 * lb, -0.26 * tw, 0);
 
   // 양팔: 기본 가드를 올린 상태에서 차는 쪽 팔은 바깥·뒤로 저어 반동 균형을 맞춘다
-  const LA = baeArm(0, -0.42 * g + 0.65 * le - 0.22 * re, 0.22 * g + 0.28 * le + 0.18 * re, -1.25 * g + 0.55 * le);
-  const RA = baeArm(0, -0.42 * g + 0.65 * re - 0.22 * le, -0.22 * g - 0.28 * re - 0.18 * le, -1.25 * g + 0.55 * re);
+  const LA = bentArm(0, -0.42 * g + 0.65 * le - 0.22 * re, 0.22 * g + 0.28 * le + 0.18 * re, -1.25 * g + 0.55 * le);
+  const RA = bentArm(0, -0.42 * g + 0.65 * re - 0.22 * le, -0.22 * g - 0.28 * re - 0.18 * le, -1.25 * g + 0.55 * re);
 
   // 다리: 차는 쪽은 허벅지를 높이 들고 무릎을 접었다가 앞으로 뻗고, 디딤발은 살짝만 굽혀 지탱
   const lLift = Math.min(1.22, lc * 1.15 * spec.lift);
@@ -666,8 +670,8 @@ export function buildClips() {
   const idle = bakeClip({ name: "idle", duration: 2.4, keys: 25, poseFn: idlePose, hipsFn: idleHips, loop: true });
   const walk = bakeClip({ name: "walk", duration: 1.0, keys: 33, poseFn: walkPose, hipsFn: (t) => walkHipsAt(t, SKELS), loop: true });
   const bow = bakeClip({ name: "bow", duration: 2.0, keys: 25, poseFn: bowPose, hipsFn: bowHips, loop: false });
-  const raise_arms = bakeClip({ name: "raise_arms", duration: 2.0, keys: 25, poseFn: raisePose, hipsFn: raiseHips, loop: false });
-  const baeboshin = bakeClip({ name: "baeboshin", duration: 2.2, keys: 45, poseFn: baeboshinPose, hipsFn: (t) => baeboshinHipsAt(t, SKELS), loop: false });
+  const test_raise_arms = bakeClip({ name: "test_raise_arms", duration: 2.0, keys: 25, poseFn: testRaisePose, hipsFn: testRaiseHips, loop: false });
+  const fist_horse_twin = bakeClip({ name: "fist_horse_twin", duration: 2.2, keys: 45, poseFn: fistHorseTwinPose, hipsFn: (t) => fistHorseTwinHipsAt(t, SKELS), loop: false });
   const swim = bakeClip({ name: "swim", duration: SWIM_DUR, keys: 33, poseFn: swimPose, hipsFn: swimHips, loop: true });
   // 단타 기본 공격: 0.5s · 21키(0.025s 간격) → 정점 0.20s 가 정확히 샘플(index 8)에 잡힌다
   const punches = [1, 2, 3, 4].map((n) => bakeClip({
@@ -678,15 +682,15 @@ export function buildClips() {
     name: `kick_${n}`, duration: KICK_DUR, keys: 21,
     poseFn: (t) => kickStrikePose(t, n), hipsFn: (t) => kickStrikeHipsAt(t, SKELS, n), loop: false,
   }));
-  return [idle, walk, bow, raise_arms, baeboshin, swim, ...punches, ...kicks];
+  return [idle, walk, bow, test_raise_arms, fist_horse_twin, swim, ...punches, ...kicks];
 }
 
 export const CLIP_META = [
   { name: "idle", duration: 2.4, loop: true },
   { name: "walk", duration: 1.0, loop: true },
   { name: "bow", duration: 2.0, loop: false },
-  { name: "raise_arms", duration: 2.0, loop: false },
-  { name: "baeboshin", duration: 2.2, loop: false },
+  { name: "test_raise_arms", duration: 2.0, loop: false },
+  { name: "fist_horse_twin", duration: 2.2, loop: false },
   { name: "swim", duration: SWIM_DUR, loop: true },
   ...BASIC_ATTACK_CLIPS.map((c) => ({ name: c.name, duration: c.duration, loop: false, peak: c.peak, kind: c.kind, hand: c.hand, label: c.label })),
 ];

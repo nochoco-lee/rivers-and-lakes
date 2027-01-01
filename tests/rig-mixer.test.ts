@@ -6,7 +6,7 @@
 //   · 지연 clipAction: createRig 직후 actions 비어 있음, ensureAction 1회 생성·캐시, 공유 클립 1벌
 //   · ensureClip: 등록된 팩 지연 로드 후 부착, 모르는 클립·팩·실패한 팩은 예외 없이 null
 //   · playClip / crossFadeTo: 없는 클립 null, 크로스페이드, LoopOnce onFinished
-//   · ABBOT_POSE_OFFSETS.baeboshin 동적 콜백이 t≈1.55 에서 작동하고 idle 로 돌아오면 깨끗하게 복원
+//   · ABBOT_POSE_OFFSETS.fist_horse_twin 동적 콜백이 t≈1.55 에서 작동하고 idle 로 돌아오면 깨끗하게 복원
 //   · tools/preview-rig.html 이 쓰는 API 와 캐시 버스터 토큰 일치
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -44,7 +44,7 @@ const fetchLog: string[] = [];
 const fetchRoutes = new Map<string, () => any>([
   ["shared_anims.gltf", () => mockResponse(sharedText)],
   ["anims_test.gltf", () => mockResponse(renamedPack("bow", "test_bow"))],
-  ["anims_test2.gltf", () => mockResponse(renamedPack("raise_arms", "test_guard"))],
+  ["anims_test2.gltf", () => mockResponse(renamedPack("test_raise_arms", "test_guard"))],
 ]);
 globalThis.fetch = (async (url: any) => {
   const u = String(url);
@@ -118,7 +118,7 @@ test("loadClipPack('core'): 동시 호출은 한 요청을 공유하고 1회만 
   assert.ok(idle instanceof THREE.AnimationClip);
   assert.equal(idle, b1.clips.idle);
   assert.equal(RIG.getClipPackName("idle"), "core");
-  assert.ok(RIG.getClip("baeboshin"));
+  assert.ok(RIG.getClip("fist_horse_twin"));
   // 이미 받았으면 다시 호출해도 fetch 없음
   const b3 = await RIG.loadClipPack("core");
   assert.equal(b3, b1);
@@ -240,20 +240,20 @@ test("playClip·crossFadeTo: 없는 클립은 null(예외 없음), 크로스페�
 
   // 원샷: loop:false → LoopOnce, 끝나면 onFinished 1회
   let finished = 0;
-  const bae = rig.playClip("baeboshin", { fade: 0.1, loop: false, onFinished: () => { finished++; } });
-  assert.ok(bae);
-  assert.equal(rig.current, "baeboshin");
+  const twinAction = rig.playClip("fist_horse_twin", { fade: 0.1, loop: false, onFinished: () => { finished++; } });
+  assert.ok(twinAction);
+  assert.equal(rig.current, "fist_horse_twin");
   rig.update(1.0);
   assert.equal(finished, 0);
   rig.update(1.5);
   assert.equal(finished, 1, "LoopOnce 가 끝나면 onFinished 가 1회");
-  assert.equal(rig.current, "baeboshin");
-  // loop 를 생략하면 클립 메타(extras.clips[].loop)를 따른다: walk·idle 은 LoopRepeat, baeboshin 은 LoopOnce
+  assert.equal(rig.current, "fist_horse_twin");
+  // loop 를 생략하면 클립 메타(extras.clips[].loop)를 따른다: walk·idle 은 LoopRepeat, fist_horse_twin 은 LoopOnce
   const walkMeta = rig.playClip("walk", { fade: 0 });
   assert.equal(walkMeta.loop, THREE.LoopRepeat);
-  const baeMeta = rig.playClip("baeboshin", { fade: 0 });
-  assert.equal(baeMeta.loop, THREE.LoopOnce);
-  assert.equal(baeMeta.clampWhenFinished, true);
+  const twinMeta = rig.playClip("fist_horse_twin", { fade: 0 });
+  assert.equal(twinMeta.loop, THREE.LoopOnce);
+  assert.equal(twinMeta.clampWhenFinished, true);
   // 다시 idle 로 — 크로스페이드가 끊고 pending 콜백은 정리된다
   rig.playClip("idle", { fade: 0.2 });
   rig.update(0.5);
@@ -268,37 +268,37 @@ test("playClip·crossFadeTo: 없는 클립은 null(예외 없음), 크로스페�
 });
 
 // ============================================================
-// 5) ABBOT_POSE_OFFSETS.baeboshin 동적 콜백
+// 5) ABBOT_POSE_OFFSETS.fist_horse_twin 동적 콜백
 // ============================================================
-test("방장 스님 baeboshin 보정: t=1.55 에서 석장 세우기·팔꿈치 펴기, t=0 은 중립, idle 복귀 시 깨끗", async () => {
+test("방장 스님 fist_horse_twin 보정: t=1.55 에서 석장 세우기·팔꿈치 펴기, t=0 은 중립, idle 복귀 시 깨끗", async () => {
   const bundle = await RIG.loadClipPack("core");
   const withOff = RIG.createRig(makeMockModel(0.985), bundle, { poseOffsets: RIG.ABBOT_POSE_OFFSETS });
   const noOff = RIG.createRig(makeMockModel(0.985), bundle);
   assert.equal(withOff.current, null);
 
   // t=0: 보정 강도 0 → 클립만 돌린 리그와 같다
-  withOff.setPose("baeboshin", 0);
-  noOff.setPose("baeboshin", 0);
+  withOff.setPose("fist_horse_twin", 0);
+  noOff.setPose("fist_horse_twin", 0);
   for (const short of ["RightForeArm", "LeftHand"]) {
     assert.ok(sameQuat(withOff.bones[short].quaternion, noOff.bones[short].quaternion), `t=0 ${short} 중립`);
   }
 
   // t=1.55 (쌍권 정점): 오른팔 팔꿈치 펴기 + 왼손목 석장 세우기가 둘 다 걸린다
-  withOff.setPose("baeboshin", 1.55);
-  noOff.setPose("baeboshin", 1.55);
+  withOff.setPose("fist_horse_twin", 1.55);
+  noOff.setPose("fist_horse_twin", 1.55);
   const elbowDelta = quatAngle(withOff.bones.RightForeArm.quaternion, noOff.bones.RightForeArm.quaternion);
   const handDelta = quatAngle(withOff.bones.LeftHand.quaternion, noOff.bones.LeftHand.quaternion);
   assert.ok(elbowDelta > 0.5, `RightForeArm 보정 각 ${elbowDelta}`);
   assert.ok(handDelta > 0.05, `LeftHand 석장 세우기 보정 각 ${handDelta}`);
   // 보정은 방장 리그에만 — 공유 클립 원본(getClip)은 건드리지 않는다
   assert.ok(sameQuat(noOff.bones.LeftHand.quaternion, new THREE.Quaternion()), "공용 클립의 손목은 중립");
-  assert.equal(noOff.clips.baeboshin.tracks.find((t: any) => t.name === "mixamorigLeftHand.quaternion").values[3], 1);
+  assert.equal(noOff.clips.fist_horse_twin.tracks.find((t: any) => t.name === "mixamorigLeftHand.quaternion").values[3], 1);
 
   // 실시간 재생 + update(dt) 경로에서도 동적 콜백이 프레임마다 적용된다
   const live = RIG.createRig(makeMockModel(0.985), bundle, { poseOffsets: RIG.ABBOT_POSE_OFFSETS });
   const livePlain = RIG.createRig(makeMockModel(0.985), bundle);
-  live.playClip("baeboshin", { fade: 0, loop: false });
-  livePlain.playClip("baeboshin", { fade: 0, loop: false });
+  live.playClip("fist_horse_twin", { fade: 0, loop: false });
+  livePlain.playClip("fist_horse_twin", { fade: 0, loop: false });
   for (let i = 0; i < 93; i++) { live.update(1 / 60); livePlain.update(1 / 60); } // ≈1.55s
   assert.ok(quatAngle(live.bones.RightForeArm.quaternion, livePlain.bones.RightForeArm.quaternion) > 0.5);
   assert.ok(quatAngle(live.bones.LeftHand.quaternion, livePlain.bones.LeftHand.quaternion) > 0.05);
@@ -312,18 +312,18 @@ test("방장 스님 baeboshin 보정: t=1.55 에서 석장 세우기·팔꿈치 
     assert.ok(sameQuat(live.bones[short].quaternion, livePlain.bones[short].quaternion), `idle 복귀 ${short} 깨끗`);
   }
   // 원본 클립(공유 인스턴스)은 여전히 손목 중립
-  assert.equal(RIG.getClip("baeboshin").tracks.find((t: any) => t.name === "mixamorigLeftHand.quaternion").values[3], 1);
+  assert.equal(RIG.getClip("fist_horse_twin").tracks.find((t: any) => t.name === "mixamorigLeftHand.quaternion").values[3], 1);
 });
 
-test("poseOffsets raise_arms 정적 맵도 그대로 동작한다", async () => {
+test("poseOffsets test_raise_arms 정적 맵도 그대로 동작한다", async () => {
   const bundle = await RIG.loadClipPack("core");
   const withOff = RIG.createRig(makeMockModel(0.985), bundle, { poseOffsets: RIG.ABBOT_POSE_OFFSETS });
   const noOff = RIG.createRig(makeMockModel(0.985), bundle);
-  withOff.setPose("raise_arms", 0.8);
-  noOff.setPose("raise_arms", 0.8);
+  withOff.setPose("test_raise_arms", 0.8);
+  noOff.setPose("test_raise_arms", 0.8);
   assert.ok(quatAngle(withOff.bones.LeftForeArm.quaternion, noOff.bones.LeftForeArm.quaternion) > 0.5);
   assert.ok(quatAngle(withOff.bones.LeftHand.quaternion, noOff.bones.LeftHand.quaternion) > 0.3);
-  // raise_arms 에 오프셋이 없는 클립(idle)에는 적용되지 않는다
+  // test_raise_arms 에 오프셋이 없는 클립(idle)에는 적용되지 않는다
   withOff.setPose("idle", 0.5);
   noOff.setPose("idle", 0.5);
   assert.ok(sameQuat(withOff.bones.LeftHand.quaternion, noOff.bones.LeftHand.quaternion));

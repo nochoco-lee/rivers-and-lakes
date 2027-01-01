@@ -1,6 +1,6 @@
 // rig.js — 공용 Mixamo 24본 스켈레톤 런타임 (GLTFLoader + THREE.AnimationMixer 래퍼)
 //
-//   · shared_anims.gltf 의 공용 클립(idle · walk · bow · raise_arms · baeboshin)을 한 번만 읽고 캐시한다.
+//   · shared_anims.gltf 의 공용 클립(idle · walk · bow · test_raise_arms · fist_horse_twin)을 한 번만 읽고 캐시한다.
 //   · 스키닝 모델(hero_player_skinned / hero_abbot_skinned / character_skinned)을 읽어 SkinnedMesh+Skeleton 으로
 //     조립하고 같은 클립을 THREE.AnimationMixer 로 구동한다.
 //   · 두 리그는 rest 회전이 모두 identity 인 공용 뼈대라, 클립의 쿼터니언 트랙이 체형과 무관하게 그대로 통한다.
@@ -321,7 +321,7 @@ export function createRig(model, clipsBundle, opts = {}) {
   // 이 리그의 rest 체형(굽힌 팔·석장 등) 때문에만 필요한 미세 보정을 본 로컬 회전에 덧곱한다.
   //   poseOffsets = { [clipName]: { [boneShort]: { axis:[x,y,z], angle } | [x,y,z,w] } | (bones, ctx) => void }
   //   · 정적 맵: 클립이 구동한 본 로컬 회전에 보정 쿼터니언을 덧곱한다(rest 로컬 회전 identity → 로컬 축 = rest 월드 축).
-  //   · 콜백: 클립이 구동한 본 회전을 읽어 프레임마다 동적으로 보정한다(예: 방장 스님 baeboshin 석장 세우기).
+  //   · 콜백: 클립이 구동한 본 회전을 읽어 프레임마다 동적으로 보정한다(예: 방장 스님 fist_horse_twin 석장 세우기).
   //           ctx = { rig, action, clip, time } — time 은 클립 안의 경과 초(action.time).
   const poseOffsets = opts.poseOffsets || null;
   // Three.js PropertyMixer 는 "이번 프레임 계산값 == 지난 프레임에 쓴 값" 이면 setValue 를 건너뛴다.
@@ -503,17 +503,17 @@ function offsetQuat(out, ax, def, k = 1) {
 }
 
 // ============================================================
-//  방장 스님 baeboshin 동적 보정
-//  공용 클립 baeboshin 은 양손목을 곧게 편 중립으로 두므로(주인공·일반 NPC 쌍권이 팔뚝과
+//  방장 스님 fist_horse_twin 동적 보정
+//  공용 클립 fist_horse_twin 은 양손목을 곧게 편 중립으로 두므로(주인공·일반 NPC 쌍권이 팔뚝과
 //  일직선으로 자연스럽게 뻗는다), 방장 스님 rest 체형(굽은 팔 ~90°·석장) 때문에만 필요한
 //  보정을 이 리그별 콜백에서 프레임마다 계산한다.
 // ============================================================
-const BAE_ABBOT_ELBOW = { axis: [-0.565, 0.299, 0.769], angle: -1.5 };
+const STRIKE_ABBOT_ELBOW = { axis: [-0.565, 0.299, 0.769], angle: -1.5 };
 // 오른팔 팔꿈치 펴기 강도 0→1→0: idle 과의 이음새(0s·2.2s)에서 튀지 않게, 지르는 구간(0.45–1.75s)은 1
-const BAE_ABBOT_ELBOW_ENV = [[0, 0], [0.42, 1], [1.78, 1], [2.2, 0]];
+const STRIKE_ABBOT_ELBOW_ENV = [[0, 0], [0.42, 1], [1.78, 1], [2.2, 0]];
 // 석장(+Y)의 모델 루트 기준 X 기울기 목표(rad, + = 석장 끝이 앞 +Z 로 기움):
 // 기마세 9° 앞("석장 끝이 얼굴 앞을 지나지 않고 머리 위")
-const BAE_ABBOT_STAFF_TILT = [[0, 0], [0.45, 0.16], [0.80, 0.16], [1.05, 0.18], [1.20, 0.16], [1.57, -0.20], [1.72, -0.20], [2.05, 0], [2.2, 0]];
+const STRIKE_ABBOT_STAFF_TILT = [[0, 0], [0.45, 0.16], [0.80, 0.16], [1.05, 0.18], [1.20, 0.16], [1.57, -0.20], [1.72, -0.20], [2.05, 0], [2.2, 0]];
 
 /** animations.mjs easeKeys 와 같은 구간별 smoothstep 보간 */
 function offsetEaseKeys(keys, t) {
@@ -535,7 +535,7 @@ let _offQ = null, _offQ2 = null, _offV = null, _offUp = null;
  *      회전을 읽어 석장이 목표 방향(위 + 약간의 앞/뒤 기울기)을 향하도록 왼손목 로컬 회전을 푼다.
  *      → 석장 머리가 머리/얼굴을 가로지르지 않고 늘 위로 서며, 왼손목 꺾임은 이 리그에만 적용된다.
  */
-export function abbotBaeboshinOffsets(bones, { rig, action, time }) {
+export function abbotStrikeOffsets(bones, { rig, action, time }) {
   if (!_offQ) {
     _offQ = new THREE.Quaternion(); _offQ2 = new THREE.Quaternion();
     _offV = new THREE.Vector3(); _offUp = new THREE.Vector3(0, 1, 0);
@@ -544,8 +544,8 @@ export function abbotBaeboshinOffsets(bones, { rig, action, time }) {
   // 1) 오른팔 팔꿈치 펴기 (0→1→0)
   const elbow = bones.RightForeArm;
   if (elbow) {
-    const k = offsetEaseKeys(BAE_ABBOT_ELBOW_ENV, t);
-    if (k > 1e-4) elbow.quaternion.multiply(offsetQuat(_offQ, _offV, BAE_ABBOT_ELBOW, k));
+    const k = offsetEaseKeys(STRIKE_ABBOT_ELBOW_ENV, t);
+    if (k > 1e-4) elbow.quaternion.multiply(offsetQuat(_offQ, _offV, STRIKE_ABBOT_ELBOW, k));
   }
   // 2) 석장 세우기: LeftForeArm 의 모델 루트 좌표계 회전 (rest 회전 identity → 부모 사슬 로컬 회전의 곱)
   const hand = bones.LeftHand, fore = bones.LeftForeArm;
@@ -553,7 +553,7 @@ export function abbotBaeboshinOffsets(bones, { rig, action, time }) {
     _offQ.identity();
     for (let b = fore; b && b !== rig.group; b = b.parent) _offQ.premultiply(b.quaternion);
     // 목표 석장 방향(루트 좌표계) = qX(tilt)·up = (0, cos tilt, sin tilt)
-    const tilt = offsetEaseKeys(BAE_ABBOT_STAFF_TILT, t);
+    const tilt = offsetEaseKeys(STRIKE_ABBOT_STAFF_TILT, t);
     _offV.set(0, Math.cos(tilt), Math.sin(tilt));
     // 손 로컬 프레임에서의 목표 방향 = rootQ(fore)⁻¹ · target
     _offV.applyQuaternion(_offQ2.copy(_offQ).invert()).normalize();
@@ -565,19 +565,19 @@ export function abbotBaeboshinOffsets(bones, { rig, action, time }) {
 /**
  * 방장 스님 전용 포즈 보정 (리그별 poseOffsets — 공용 클립 shared_anims.gltf 는 손목까지 곧은
  * 모든 체형 공통 자세 그대로 두고, 이 리그의 rest 체형 때문에만 필요한 보정을 여기에 둔다).
- *   · raise_arms:
+ *   · test_raise_arms (구 raise_arms):
  *       - rest 에서 굽어 있는 양팔(팔꿈치 ~90°)을 경첩축(rest 위팔×아래팔) 둘레로 펴서
  *         양팔을 자연스러운 V 자로 높이 올린다.
  *       - 석장을 쥔 왼손(+X)은 손목을 돌려 석장이 머리/얼굴을 가로지르지 않고 몸 옆에서 수직으로 솟게 한다.
- *   · baeboshin: 동적 콜백 abbotBaeboshinOffsets — 오른팔 굽힘 펴기(0→1→0 블렌드) + 왼손목 석장 세우기.
+ *   · fist_horse_twin (구 baeboshin): 동적 콜백 abbotStrikeOffsets — 오른팔 굽힘 펴기(0→1→0 블렌드) + 왼손목 석장 세우기.
  */
 export const ABBOT_POSE_OFFSETS = {
-  raise_arms: {
+  test_raise_arms: {
     LeftForeArm: { axis: [-0.850, -0.154, 0.504], angle: -1.5 },
     RightForeArm: { axis: [-0.565, 0.299, 0.769], angle: -1.5 },
     LeftHand: { axis: [0, 0, 1], angle: -1.0 },
   },
-  baeboshin: abbotBaeboshinOffsets,
+  fist_horse_twin: abbotStrikeOffsets,
 };
 
 /** 편의: 모델 URL + 클립 URL → 리그 생성 (클립은 URL 별로 캐시) */
@@ -592,7 +592,7 @@ export async function loadRig(modelUrl, clipsUrl, opts = {}) {
 // ============================================================
 //  방장 스님 스키닝 아바타 — hero_abbot_skinned.gltf + AnimationMixer
 //  characters.js 의 makeNpc 가 쓰는 person 모양 그대로 만든다.
-//    · 성공: 공용 24본 리그(ABBOT_POSE_OFFSETS: raise_arms·baeboshin 보정) + idle/walk/원샷 클립
+//    · 성공: 공용 24본 리그(ABBOT_POSE_OFFSETS: test_raise_arms·fist_horse_twin 보정) + idle/walk/원샷 클립
 //    · 실패: 예전 피벗 모델(hero_abbot.gltf) → 그것도 실패하면 opts.onFail(일반 승려 폴백)
 // ============================================================
 export const ABBOT_SKINNED_URL = new URL("../../assets/models/hero_abbot_skinned.gltf", import.meta.url).href;
@@ -613,7 +613,7 @@ export function createAbbotAvatar(parent, opts = {}) {
   };
   let rig = null, baseReady = false, actionClip = null;
 
-  /** 원샷·루프 클립(예: bow·baeboshin·walk)을 재생한다. 원샷은 끝나면 idle/walk 로 돌아간다. */
+  /** 원샷·루프 클립(예: bow·fist_horse_twin·walk)을 재생한다. 원샷은 끝나면 idle/walk 로 돌아간다. */
   person.playClip = (name, o = {}) => {
     if (!baseReady || !rig) return null;
     if (name === "idle") { actionClip = null; return rig.playClip(name, o); }

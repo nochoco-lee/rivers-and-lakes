@@ -2,7 +2,7 @@
 //
 // PR #33 의 2.0s 통짜 punch(4연타)·kick(3연타)를 1타씩 7개 단타 클립(punch_1~4 · kick_1~3)으로
 // 분리하고, 발도 시 무기 강제 수납(stow)을 제거하며, 초식이 기본 공격 클립을 즉시 캔슬하도록 바꾼 것을 고정한다.
-//   · shared_anims.gltf: 13클립 순서, 기존 6클립(idle·walk·bow·raise_arms·baeboshin·swim) 데이터 해시 보존
+//   · shared_anims.gltf: 13클립 순서, 기존 6클립(idle·walk·bow·test_raise_arms·fist_horse_twin·swim) 데이터 해시 보존
 //   · 단타 7클립: 길이 0.45~0.55s · loop:false · 정점 0.15~0.24s(35~45%) · 시작/끝 중립 · 킥 디딤발 지면 고정
 //   · 콤보 스텝핑(src/game/basic-attack.js): 1.1s 유예 창 안 순환 진행·창 경과 시 1타 리셋·timeScale=attackSpeedFactor
 //   · 런타임 계약(hero-player.js·actions.js 정적 확인): stow 제거, 무기 유지, 무장 게이트 유지, 초식 즉시 캔슬
@@ -27,7 +27,7 @@ const gltf = JSON.parse(gltfText);
 const bin: Buffer = Buffer.from(gltf.buffers[0].uri.split(",")[1], "base64");
 
 const BASIC = ["punch_1", "punch_2", "punch_3", "punch_4", "kick_1", "kick_2", "kick_3"];
-const CORE6 = ["idle", "walk", "bow", "raise_arms", "baeboshin", "swim"];
+const CORE6 = ["idle", "walk", "bow", "test_raise_arms", "fist_horse_twin", "swim"];
 
 function accessorBytes(idx: number): Buffer {
   const a = gltf.accessors[idx], v = gltf.bufferViews[a.bufferView];
@@ -68,13 +68,15 @@ test("shared_anims.gltf: 13클립 순서(기존 6 + 단타 7)이고 통짜 punch
   assert.equal(paths.filter((p: string) => p === "scale").length, 0);
 });
 
-test("기존 6클립(idle·walk·bow·raise_arms·baeboshin·swim)은 데이터 해시가 그대로 보존됐다", () => {
+test("기존 6클립(idle·walk·bow·test_raise_arms·fist_horse_twin·swim)은 데이터 해시가 그대로 보존됐다", () => {
+  // clipInfo 해시는 클립 이름을 먼저 넣고 해싱한다 → 이름만 바뀐 2클립(test_raise_arms·fist_horse_twin)은
+  // 해시도 이름 변경분만큼 새로 핀 고정하고, 채널 데이터(키·시간·쿼터니언)는 리네임 전과 동일하다.
   const PINNED: Record<string, string> = {
     idle: "8452a3ac8fbae84c62b23e659106435ea8e76638b2499edfa18b84c4c50e87d7",
     walk: "8c61fbc721de18ed425d2fe1b525fb9e36e12208d16cf896969f6b6e1f33df80",
     bow: "ba1dd17e490a77a1afee34c739b5f2767b6c7c3d9a753100ecf62999df6c216e",
-    raise_arms: "cb014069de3eb84f2e549d19e9b86cddda79881249cc0088b5ad9bcfe08ccbe1",
-    baeboshin: "764ca54b20d18af07063794b26e4d4af16e8779ff1fb95a05296a094568edb2d",
+    test_raise_arms: "d02c2966ca6d467c72f6b481c3655e4f6b098ef4db9bf5cb8e267291a93567d9",
+    fist_horse_twin: "8050beb1e676f52841875de9d2a302f7087ccc18ade160ca4424dc8b7ec9c781",
     swim: "db3a2fbca01d1c0af292c916551bb56f010c0dbcc0e8e87e340bc265b3563d3b",
   };
   for (const name of CORE6) {
@@ -231,7 +233,7 @@ test("콤보: timeScale 은 p.attackSpeedFactor 에 비례하고 비정상 값�
 
 test("isBareHandClip: 단타 7클립만 맨손 클립이고 통짜 punch/kick·다른 클립은 false", () => {
   for (const n of BASIC) assert.equal(isBareHandClip(n), true, n);
-  for (const n of ["idle", "walk", "punch", "kick", "baeboshin", "swim", "bow", null, undefined])
+  for (const n of ["idle", "walk", "punch", "kick", "fist_horse_twin", "swim", "bow", null, undefined])
     assert.equal(isBareHandClip(n), false, String(n));
 });
 
@@ -247,7 +249,7 @@ test("hero-player.js: 발도 중 강제 수납(stow) 제거 — drawn 이면 무
   assert.match(hp, /current\.sheathed\.visible = !drawn && !current\.back;/, "칼집은 수납 상태에서만");
   assert.match(hp, /person\.sword = current && drawn \? current\.hand : null;/, "검 궤적은 발도 중 항상 손 무기를 따라간다");
   assert.match(hp, /weaponInHand: \(\) => !!\(drawn && current\)/, "무기 손에 든 상태 노출");
-  // 04f1cdc 통합: 맨손 단타 7클립 + baeboshin + palm_strike 등 무공 클립 재생 중에는 절차 오버레이를 억제한다
+  // 04f1cdc 통합: 맨손 단타 7클립 + fist_horse_twin + palm_strike 등 무공 클립 재생 중에는 절차 오버레이를 억제한다
   assert.match(hp, /const clipAttack = !!actionClip && actionClip !== "idle" && actionClip !== "walk" && actionClip !== "swim";/, "무공·단타 클립은 절차 오버레이를 억제");
   assert.match(hp, /get actionClip\(\) \{ return actionClip; \}/, "actionClip 게터 노출(무공 재생기 교체 판단용)");
   assert.match(hp, /BASIC_ATTACK_RECOVERY_TAIL/, "회수 구간에 보행으로 자연스럽게 빠져나간다");

@@ -77,7 +77,7 @@ export function computeTechniqueTimeScale(p, r) {
 }
 /**
  * 다단타격 초식의 클립 해석 결과와 클립 메타(hits)를 돌려준다.
- * 팩이 아직 로드되지 않아 폴백(baeboshin)이면 timing === null → 즉시 1방 유지(모션·피해 1:1).
+ * 팩이 아직 로드되지 않아 폴백(fist_horse_twin)이면 timing === null → 즉시 1방 유지(모션·피해 1:1).
  */
 function resolveTechniqueAnim(technique) {
   if (!technique) return null;
@@ -546,7 +546,7 @@ export function tryAttack(opts = {}) {
   const splashFactor = technique ? technique.splashFactor : dir.splashFactor;
   // 다단타격 초식: 클립 메타(hits)가 있고 클립이 이미 로드돼 있으면 시퀀스를 스케줄링한다.
   // 0초에 100% 피해를 주지 않고 hit 시점마다 applyStrikeHit 를 실행한다.
-  // 팩 미로드 폴백(baeboshin)이면 timing 이 null → 아래 즉시 1방 경로(모션·피해 1:1 유지).
+  // 팩 미로드 폴백(fist_horse_twin)이면 timing 이 null → 아래 즉시 1방 경로(모션·피해 1:1 유지).
   const anim = technique ? resolveTechniqueAnim(technique) : null;
   if (technique && anim?.timing && targetsInArc.length > 0) {
     startHitSequence({
@@ -690,7 +690,7 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
         timeScale: anim.timeScale,
       });
       if (r.source === "fallback" && anim.art?.anim?.pack) {
-        // 첫 시전: 팩을 백그라운드로만 받아 둔다. 이번 시전은 즉시 1방(baeboshin)으로 유지해
+        // 첫 시전: 팩을 백그라운드로만 받아 둔다. 이번 시전은 즉시 1방(fist_horse_twin)으로 유지해
         // 모션·피해를 1:1로 맞추고, 다음 시전부터 palm_strike 모션 + 다단타격 피해가 정확히 맞는다.
         ensureArtPack(anim.art).catch(() => {});
       }

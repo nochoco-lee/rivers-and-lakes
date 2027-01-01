@@ -1,7 +1,7 @@
 // hero-player.js — 주인공 히어로 모델 런타임.
 // 몸은 tools/models/hero-player.mjs 가 만든 Mixamo 24본 스킨 모델(hero_player_skinned.gltf),
 // 무기는 손·칼집에 붙였다 떼는 강체 소품.
-// 동작의 기본 몸짓은 rig.js 의 AnimationMixer(공용 클립 shared_anims.gltf: idle · walk · baeboshin …)가 구동하고,
+// 동작의 기본 몸짓은 rig.js 의 AnimationMixer(공용 클립 shared_anims.gltf: idle · walk · fist_horse_twin …)가 구동하고,
 // 아직 공용 클립이 없는 동작(공격 스윙·경공 도약·가부좌·승마·피격)은 characters.js 의 절차 포즈(proxies)를
 // mixer 포즈 위에 가중치로 블렌드한다. 클립을 하나도 못 받았으면 예전처럼 절차 포즈만으로 돈다.
 import { clamp } from "./geom.js";
@@ -226,7 +226,7 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   let time = 0, nextBlink = 2.5, hurt = false, overrideW = 0, baseReady = false, walkWeight = 0;
   const startIdle = () => { if (rig.playClip("idle", { fade: 0, loop: true })) baseReady = true; };
 
-  /** 원샷·루프 클립(예: baeboshin, punch_1~4·kick_1~3, walk)을 재생. 우선순위가 높은 보행은 idle 로 돌아간다.
+  /** 원샷·루프 클립(예: fist_horse_twin, punch_1~4·kick_1~3, walk)을 재생. 우선순위가 높은 보행은 idle 로 돌아간다.
    *  무공류 원샷은 끝나면(onFinished) 자동으로 보행으로 돌아온다. 이동이 빨라지면 중간에 접는다. */
   function startAction(name, opts = {}) {
     if (!baseReady) return null;
