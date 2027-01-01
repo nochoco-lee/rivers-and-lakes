@@ -24,6 +24,7 @@ import { batchStaticGroups } from "./static-batch.js";
 import { windMat } from "./wind.js";
 import { cityDressPlan, isCityDressLayout } from "./city-dress.js";
 import { buildLuoyangPilot } from "./luoyang-pilot.js";
+import { buildWuhanYellowCrane } from "./wuhan-yellow-crane.js";
 import { luoyangSignDrop, cityAvenueSignDrop } from "./luoyang-buildings.js";
 import { buildCityAvenuePilot, AVENUE_BATCH1_HUBS, isCityAvenueHub } from "./city-avenue-pilot.js";
 import { roadDetailPoints } from "./ground-detail.js";
@@ -74,6 +75,8 @@ export function buildLayoutElement(el, loc, layout = null) {
   const baseY = el.baseY || 0;
   switch (el.kind) {
     case "hall": {
+      // 무한 황학루 파일럿: 랜드마크 외관 + 다층 온디맨드 실내로 교체한다(다른 거점 무변경).
+      if (loc && loc.id === "wuhan" && el.sign === "황학루") { buildWuhanYellowCrane(el, loc); break; }
       // 이름 붙은 건물은 문이 열려 들어갈 수 있다 (el.open=false로만 닫는다).
       // 열린 건물은 building()이 회전까지 반영해 벽·가구 충돌을 만든다.
       const open = el.open ?? !!el.sign;
