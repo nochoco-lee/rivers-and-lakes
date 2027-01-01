@@ -53,6 +53,7 @@ import { currentWeather } from "./weather.js";
 import { buildProfileGreeting, profileInfoText, profileTitleLine, preloadNpcProfiles } from "./npc-profiles.js";
 import { tryPlayerStrikeDummy } from "./mastery-runtime.js";
 import { dashMinCost, jumpChargeFactor } from "./movement.js";
+import { createBasicAttackCombo, isBareHandClip, nextBasicAttack } from "./basic-attack.js";
 
 // ---------- 인물 프로필 레이어 (소림 등) 도우미 ----------
 // 메뉴 머리말·대사: 실명(직함) · 별호. npcLine 이 특수 반응(문파 경계·악명 등)을
@@ -228,7 +229,10 @@ export function downNpc(n, opts = {}) { // 행동불능: 일반 NPC는 회복, �
     });
   return true;
 }
-let basicAttackIdx = 0;
+const basicAttackCombo = createBasicAttackCombo();
+/** 기본 공격 콤보 시계(초) — performance.now() 기준 실시간(테스트·비브라우저에선 Date.now 폴백) */
+const attackClockSec = () => (typeof performance !== "undefined" && typeof performance.now === "function"
+  ? performance.now() / 1000 : Date.now() / 1000);
 export function tryAttack(opts = {}) {
   const p = S.player;
   if (tryFishingAttack()) return false; // 낚시 중에는 무기 공격 대신 챔질(bite) · 감기(reeling)
@@ -246,9 +250,21 @@ export function tryAttack(opts = {}) {
   p.attackCd = (technique ? 0.65 : p.injuryT > 0 ? 0.7 : 0.45) /
     (p.attackSpeedFactor || 1);
   p.swingT = technique ? 0.38 : 0.28;
-  if (!technique && playerMesh?.playerHero) {
-    const clip = (basicAttackIdx++ % 2) === 0 ? "punch" : "kick";
-    playerMesh.playerHero.playClip(clip, { fade: 0.08, loop: false, timeScale: 1 });
+  const hero = playerMesh?.playerHero;
+  if (hero) {
+    if (technique) {
+      // 초식/무공은 재생 중인 기본 공격 클립(punch_*·kick_*)을 즉시 캔슬하고
+      // 절차 스윙 연출(검 궤적 포함)이 억제되지 않게 한다.
+      hero.cancelActionClip?.();
+    } else if (typeof hero.weaponInHand === "function" && !hero.weaponInHand()) {
+      // 맨손 기본 공격 경로에서만 1타 1클립(콤보 스텝핑)을 재생한다.
+      // 무기를 손에 들었으면(발도) 클립으로 덮지 않고 기존 절차 스윙 + 검 궤적을 유지한다.
+      const pick = nextBasicAttack(basicAttackCombo, attackClockSec(), p.attackSpeedFactor || 1);
+      hero.playClip(pick.clip, { fade: 0.08, loop: false, timeScale: pick.timeScale });
+    } else if (isBareHandClip(hero.currentClip)) {
+      // 무기를 손에 든 기본 공격: 남아 있는 맨손 클립을 즉시 접고 절차 스윙으로 되돌린다
+      hero.cancelActionClip?.();
+    }
   }
   playSfx("swing");
   if (isDrunk() && Math.random() < 0.3) {
@@ -452,6 +468,7 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
     p.techniqueCd = plan.cooldown;
     p.attackCd = Math.max(p.attackCd || 0, 0.35);
     p.swingT = 0.38;
+    playerMesh?.playerHero?.cancelActionClip?.(); // 방어 초식도 기본 공격 클립을 즉시 캔슬
     p.guardT = plan.guardDuration;
     p.guardFactor = plan.guardFactor;
     // 비무 중에는 방어 초식도 비무 상대만 밀어낸다 — 적대 표시(hostileT>0)가 남은
@@ -486,6 +503,7 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
     p.dashCooldownT = Math.max(p.dashCooldownT || 0,
       plan.dashDuration + DASH_COOLDOWN);
     p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
+    playerMesh?.playerHero?.cancelActionClip?.(); // 경공 초식도 기본 공격 클립을 즉시 캔슬
     trainTechnique(plan);
     playSfx("dash");
     toast(`💨 ${plan.artName} 초식! 몸이 바람처럼 가벼워졌다`, 2400);

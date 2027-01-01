@@ -9,6 +9,7 @@ import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig
 import { makeMaterials } from "./hero-materials.js";
 import { WEAPONS, buildWeapon } from "./hero-weapons.js";
 import { walkGaitForSpeed, applyWalkGait } from "./walk-gait.js";
+import { isBareHandClip, BASIC_ATTACK_RECOVERY_TAIL } from "./basic-attack.js";
 
 export const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf", import.meta.url).href;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -165,16 +166,16 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   // ----- 무기 -----
   const arsenal = {};
   let kind = null, drawn = false, current = null;
-  let actionClip = null, actionInterruptible = true, weaponStowedForClip = false;
+  let actionClip = null, actionInterruptible = true;
+  // 발도(drawn) 중에는 어떤 클립이 재생돼도 무기를 강제로 수납하지 않는다 —
+  // 손에 든 무기와 검 궤적(person.sword)이 그대로 유지된다 (PR #33의 punch/kick stow 제거).
   const show = () => {
-    const stow = drawn && (actionClip === "punch" || actionClip === "kick");
-    weaponStowedForClip = stow;
     if (current) {
-      current.hand.visible = drawn && !stow;
-      current.sheathed.visible = (!drawn || stow) && !current.back;
-      current.stowed.visible = current.back ? (!drawn || stow) : true;
+      current.hand.visible = drawn;
+      current.sheathed.visible = !drawn && !current.back;
+      current.stowed.visible = current.back ? !drawn : true;
     }
-    person.sword = current && drawn && !stow ? current.hand : null; // 검 궤적이 따라간다
+    person.sword = current && drawn ? current.hand : null; // 검 궤적이 따라간다
   };
   const setWeapon = (next) => {
     if (next === kind) return;
@@ -225,17 +226,17 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   let time = 0, nextBlink = 2.5, hurt = false, overrideW = 0, baseReady = false, walkWeight = 0;
   const startIdle = () => { if (rig.playClip("idle", { fade: 0, loop: true })) baseReady = true; };
 
-  /** 원샷·루프 클립(예: baeboshin, punch, kick, walk)을 재생. 우선순위가 높은 보행은 idle 로 돌아간다.
+  /** 원샷·루프 클립(예: baeboshin, punch_1~4·kick_1~3, walk)을 재생. 우선순위가 높은 보행은 idle 로 돌아간다.
    *  무공류 원샷은 끝나면(onFinished) 자동으로 보행으로 돌아온다. 이동이 빨라지면 중간에 접는다. */
   function startAction(name, opts = {}) {
     if (!baseReady) return null;
-    if (name === "idle") { actionClip = null; show(); return rig.playClip(name, opts); }
+    if (name === "idle") { actionClip = null; return rig.playClip(name, opts); }
     const action = rig.playClip(name, {
       fade: opts.fade ?? 0.18, loop: opts.loop, timeScale: opts.timeScale ?? 1,
       clampWhenFinished: opts.clampWhenFinished,
-      onFinished: (e) => { if (actionClip === name) { actionClip = null; show(); } if (opts.onFinished) opts.onFinished(e); },
+      onFinished: (e) => { if (actionClip === name) actionClip = null; if (opts.onFinished) opts.onFinished(e); },
     });
-    if (action) { actionClip = name; actionInterruptible = opts.interruptible !== false; show(); }
+    if (action) { actionClip = name; actionInterruptible = opts.interruptible !== false; }
     return action;
   }
   /** 1줄로 무공/원샷 클립을 재생하는 공개 API. 아직 로드 안 된 클립이면 팩에서 찾아 붙인다. */
@@ -249,8 +250,21 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
     return null;
   }
 
+  /** 재생 중인 원샷 클립(특히 맨손 기본 공격 punch_*·kick_*)을 즉시 접는다 — 초식/무공 발동 시 사용.
+   *  현재 클립을 idle 로 짧게 크로스페이드하고 절차 오버레이 가중치를 1 로 올려 초식 스윙이 바로 덮이게 한다. */
+  function cancelActionClip() {
+    if (!actionClip) return false;
+    const was = actionClip;
+    actionClip = null; actionInterruptible = true;
+    if (baseReady && rig.current === was) rig.playClip("idle", { fade: 0.06, loop: true });
+    overrideW = 1;
+    return true;
+  }
+
   person.playerHero = {
-    bones: B, proxies, meshes: model.meshes, rig, setWeapon, setDrawn, playClip,
+    bones: B, proxies, meshes: model.meshes, rig, setWeapon, setDrawn, playClip, cancelActionClip,
+    /** 무장해서 손에 무기를 들고 있는 상태인가 (drawn && weapon mesh) — 맨손 클립 분기 기준 */
+    weaponInHand: () => !!(drawn && current),
     get currentClip() { return rig.current; },
     get mixerReady() { return baseReady; },
     update(dt, o = {}) {
@@ -268,11 +282,14 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
         if (actionClip && rig.current !== actionClip) actionClip = null;
         if (actionClip && actionInterruptible && speed > 1.4 && !o.airborne && !o.meditating && !o.mounted)
           actionClip = null; // 움직이기 시작하면 무공을 접고 보행으로
-        if (weaponStowedForClip !== (drawn && (actionClip === "punch" || actionClip === "kick"))) show();
+        // 맨손 공격 클립 끝자락(회수 구간)에 이동 입력이 들어오면 보행으로 자연스럽게 빠져나간다
+        if (actionClip && isBareHandClip(actionClip) && speed > 0.25 && !o.airborne && !o.meditating && !o.mounted) {
+          const act = rig.actions[actionClip], clipDur = rig.clips[actionClip]?.duration ?? 0;
+          if (!act || clipDur - act.time <= BASIC_ATTACK_RECOVERY_TAIL) actionClip = null;
+        }
         if (o.swimming && !o.mounted && !o.airborne) {
           // 자유형 수영 클립(swim): 물속에서는 보행보다 우선한다.
           actionClip = null;
-          if (weaponStowedForClip) show();
           const rate = speed > 0.25 ? 1.1 : 0.65; // 제자리에서는 천천히 젓는다
           if (rig.current !== "swim") rig.playClip("swim", { fade: 0.22, loop: true, timeScale: rate });
           if (rig.actions.swim) rig.actions.swim.timeScale = rate;
@@ -292,7 +309,7 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
       }
 
       // ---- 포즈: 클립이 있으면 mixer 위에 절차 오버레이(공격·경공·가부좌·승마·피격)를 블렌드 ----
-      const clipAttack = actionClip === "punch" || actionClip === "kick" || actionClip === "baeboshin";
+      const clipAttack = isBareHandClip(actionClip) || actionClip === "baeboshin";
       const procedural = !!o.meditating || !!o.mounted || !!o.airborne || (!!o.swinging && !clipAttack) || o.hit != null;
       if (!baseReady) {
         retarget(B, proxies); // 클립 전/실패: 예전처럼 매 프레임 절차 포즈 그대로

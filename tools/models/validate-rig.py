@@ -7,7 +7,8 @@
   · 모든 WEIGHTS_0 합 = 1.0 ± 1e-4, JOINTS_0 인덱스 ∈ [0, jointCount-1], 가중치는 변형 본(0..21)만
   · vertices/normals/inverseBindMatrices/animation keyframe 에 NaN·Infinity 없음
   · inverseBindMatrices == inverse(rest 월드 행렬) (rest 회전은 모두 identity → translate(-관절 위치))
-  · shared_anims.gltf: 8개 클립(idle·walk·bow·raise_arms·baeboshin·swim·punch·kick), 채널 대상이 모두 24본 안, 쿼터니언 단위 길이
+  · shared_anims.gltf: 13개 클립(idle·walk·bow·raise_arms·baeboshin·swim + 단타 기본 공격 punch_1~4·kick_1~3),
+    채널 대상이 모두 24본 안, 쿼터니언 단위 길이, 단타 기본 공격 7클립은 0.45~0.55s 원샷·정점 0.15~0.24s
 사용: python3 tools/models/validate-rig.py [models_dir]
 """
 import base64
@@ -37,7 +38,11 @@ PARENTS = {
 }
 TIP = {i for i, n in enumerate(NAMES) if n.endswith("Toe_End")}  # 팁 본(가중치 없음)
 DEFORM = 24 - len(TIP)  # 변형 본 = 22개
-CLIPS = ["idle", "walk", "bow", "raise_arms", "baeboshin", "swim", "punch", "kick"]
+CLIPS = ["idle", "walk", "bow", "raise_arms", "baeboshin", "swim",
+         "punch_1", "punch_2", "punch_3", "punch_4", "kick_1", "kick_2", "kick_3"]
+BASIC_ATTACK_CLIPS = ["punch_1", "punch_2", "punch_3", "punch_4", "kick_1", "kick_2", "kick_3"]
+BASIC_ATTACK_DUR_RANGE = (0.45, 0.55)
+BASIC_ATTACK_PEAK_RANGE = (0.15, 0.24)
 
 COMP = {5120: ("b", 1), 5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -243,6 +248,10 @@ def check_anims(fname):
     got = [a["name"] for a in anims]
     if got != CLIPS:
         fail(f"clips {got} != {CLIPS}")
+    for legacy in ("punch", "kick"):
+        if legacy in got:
+            fail(f"legacy 2.0s combo clip '{legacy}' must be removed")
+    clip_durs = {}
     for a in anims:
         dur = 0.0
         nch = len(a["channels"])
@@ -268,6 +277,7 @@ def check_anims(fname):
                 zs = [p[2] for p in v]
                 xs = [p[0] for p in v]
                 hips_range = (min(ys), max(ys), min(xs), max(xs))
+        clip_durs[a["name"]] = dur
         if not nan_ok:
             fail(f"{a['name']}: NaN/Inf keyframes")
         if max_norm_dev > 1e-4:
@@ -277,6 +287,36 @@ def check_anims(fname):
             fail(f"{a['name']}: channels target non-bone names {not_bones}")
         ok(f"clip {a['name']}: duration={dur:.3f}s channels={nch} targets={len(target_names)} bones quatNormDev={max_norm_dev:.2e}"
            + (f" hipsY=[{hips_range[0]:.4f},{hips_range[1]:.4f}] hipsX=[{hips_range[2]:.4f},{hips_range[3]:.4f}]" if hips_range else ""))
+    # 단타 기본 공격 클립: 실제 베이크 길이 0.45~0.55s · loop=false · 타격 정점 0.15~0.24s(전체의 35~45%)
+    defs = {c.get("name"): c for c in (g.get("extras", {}).get("clipDefs") or [])}
+    clip_infos = {c.get("name"): c for c in (g.get("extras", {}).get("clips") or [])}
+    basic_ok = True
+    for name in BASIC_ATTACK_CLIPS:
+        d = clip_durs.get(name)
+        meta = defs.get(name)
+        info = clip_infos.get(name)
+        if d is None or not meta or not info:
+            fail(f"basic attack clip {name}: missing (anim/meta/info)")
+            basic_ok = False
+            continue
+        lo, hi = BASIC_ATTACK_DUR_RANGE
+        plo, phi = BASIC_ATTACK_PEAK_RANGE
+        if not (lo <= d <= hi):
+            fail(f"{name}: duration {d:.3f}s outside {lo}~{hi}s")
+            basic_ok = False
+        if meta.get("loop") is not False or info.get("loop") is not False:
+            fail(f"{name}: loop must be false (clipDefs={meta.get('loop')} clips={info.get('loop')})")
+            basic_ok = False
+        peak = meta.get("peak")
+        if not isinstance(peak, (int, float)) or not (plo <= peak <= phi):
+            fail(f"{name}: peak {peak} outside {plo}~{phi}s")
+            basic_ok = False
+        elif not (0.35 * d <= peak <= 0.45 * d):
+            fail(f"{name}: peak {peak} is not 35~45% of duration {d}")
+            basic_ok = False
+    if basic_ok:
+        ok(f"basic attack clips: {len(BASIC_ATTACK_CLIPS)} single-strike clips duration {BASIC_ATTACK_DUR_RANGE[0]}~{BASIC_ATTACK_DUR_RANGE[1]}s, "
+           f"loop=false, peak {BASIC_ATTACK_PEAK_RANGE[0]}~{BASIC_ATTACK_PEAK_RANGE[1]}s (35~45%)")
     return {"name": fname, "bytes": size, "clips": got, "bones": len(bone_nodes)}
 
 
