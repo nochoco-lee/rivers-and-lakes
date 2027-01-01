@@ -467,10 +467,10 @@ export function signPenetrationCount() {
 
 /** 드로우콜 계획(메시 수): 밖=외피+간판, 안=외피+활성 실내(간판 숨김). */
 export const YELLOW_CRANE_DRAW_PLAN = Object.freeze({
-  exteriorMeshes: 4, // 병합 외피 1 + 난간살 인스턴스 1 + 풍경 인스턴스 1 + 창호 발광 인스턴스 1
+  exteriorMeshes: 11, // 층별 병합 외피 5 + 지붕 1 + 층별 창호 발광 인스턴스 5 (층별 반투명용)
   signMeshes: 6, // 현판 받침·글씨·이름표·세로간판 2·등롱 인스턴스 1
   interiorMeshesPerFloor: 2, // 층별 병합 실내 1 + 등롱 발광 인스턴스 1
-  outside: 10,
-  insideTwoFloors: 8,
-  insideThreeFloors: 10,
+  outside: 17,
+  insideTwoFloors: 15,
+  insideThreeFloors: 17,
 });
