@@ -22,6 +22,7 @@ import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js";
 import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, occluderKind } from "./occluder.js";
 import { buildFishingScene } from "./fishing.js";
 import { isNearLocalGround, shiftHubElevationRegistries } from "./height-rules.js";
+import { surroundPropsVisible } from "./surround-lod.js";
 import { disposeNpcV2Hub } from "./npc-v2.js";
 
 // ---------- 청크 로드/언로드 ----------
@@ -232,6 +233,15 @@ export function updateHubLod(force = false) {
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (e.group.visible && d > LOD_HIDE_DIST) e.group.visible = false;
     else if (!e.group.visible && d < LOD_SHOW_DIST) e.group.visible = true;
+    // 서라운드 소품 티어: 지면·풀은 남기고 먼 청크의 나무·관목만 숨긴다
+    // (황학루 입구 밖 방향 약 670콜 → 소품 대부분 제거, surround-lod.js).
+    if (e.props && e.props.length) {
+      const show = surroundPropsVisible(d, e.propsVisible !== false);
+      if (show !== (e.propsVisible !== false)) {
+        e.propsVisible = show;
+        for (const o of e.props) o.visible = show;
+      }
+    }
     if (e.group.visible && e.labels.length) {
       const show = d < LOD_LABEL_DIST;
       for (const lb of e.labels) lb.visible = show;
