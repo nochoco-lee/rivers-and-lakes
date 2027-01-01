@@ -6,6 +6,7 @@
 // 밤에는 등롱 빛 점들이 먼저 보인다. 이름표는 넣지 않는다 (분위기로 읽힌다).
 import { canalBridgeZs, layoutRoadSegments, terraceTopAt } from "./road-grounding.js";
 import { rectDistance } from "./hub-arrival.js";
+import { gateJoinPlan } from "./gate-join-plan.js";
 
 /** 경계 사각형까지 이 거리 안에 들어오면 실루엣을 세운다. */
 export const HUB_PREVIEW_LOAD_DIST = 620;
@@ -127,20 +128,28 @@ export function hubPreviewPlan(layout, opts = {}) {
         el.x + ox, baseY + h + 0.42, el.z + oz, s * 0.42, ry);
     }
   };
-  for (const el of layout.elements || []) {
+  const gatePlan = gateJoinPlan(layout.elements || []);
+  (layout.elements || []).forEach((el, elIndex) => {
     const baseY = el.baseY || 0;
     if (el.kind === "hall" || el.kind === "inn_building" || el.kind === "den_building") {
       building(el);
     } else if (el.kind === "wall" || el.kind === "fence") {
-      wallBox(el.w || 10, el.h || 4.5, el.d || 1.2, el.color ?? 0x9a8a76,
-        el.x, baseY + (el.h || 4.5), el.z, el.rotationY || 0);
+      const pieces = gatePlan.splits.get(elIndex) ||
+        [{ x: el.x, z: el.z, w: el.w || 10, d: el.d || 1.2 }];
+      for (const p of pieces)
+        wallBox(p.w, el.h || 4.5, p.d, el.color ?? 0x9a8a76,
+          p.x, baseY + (el.h || 4.5), p.z, el.rotationY || 0);
     } else if (el.kind === "gate") {
       const c = el.color ?? 0xa03a2a;
-      wallBox(0.5, 4.2, 0.5, c, el.x - 2.6, baseY + 4.2, el.z);
-      wallBox(0.5, 4.2, 0.5, c, el.x + 2.6, baseY + 4.2, el.z);
-      box(7.2, 0.5, 0.7, 0x4a4a55, el.x, baseY + 4.35, el.z);
-      lanterns.push({ x: el.x - 2.6, y: baseY + 3.4, z: el.z, color: 0xffa050 });
-      lanterns.push({ x: el.x + 2.6, y: baseY + 3.4, z: el.z, color: 0xffa050 });
+      const eastWest = Math.abs(Math.sin(el.rotationY || 0)) > 0.5;
+      for (const s of [-1, 1]) {
+        const px = eastWest ? el.x : el.x + s * 2.6;
+        const pz = eastWest ? el.z + s * 2.6 : el.z;
+        wallBox(0.5, 4.2, 0.5, c, px, baseY + 4.2, pz);
+        lanterns.push({ x: px, y: baseY + 3.4, z: pz, color: 0xffa050 });
+      }
+      box(eastWest ? 0.7 : 7.2, 0.5, eastWest ? 7.2 : 0.7,
+        0x4a4a55, el.x, baseY + 4.35, el.z);
     } else if (el.kind === "canal") {
       const cw = el.w || 7, cd = el.d || 60;
       waters.push({ w: cw, h: 0.08, d: cd, color: 0x4a7a9a, x: el.x, y: 0.05, z: el.z, rotX: 0, rotY: 0 });
@@ -161,6 +170,18 @@ export function hubPreviewPlan(layout, opts = {}) {
       wallBox(el.w || 2.4, 1.6, el.d || 1.4, el.color ?? 0xb05a3a, el.x, baseY + 1.6, el.z);
     }
     // table/chest/signpost/arena/courtyard/ramp 같은 작은 요소는 실루엣에서 생략
+  });
+  // 문·성벽 접합 채움·인방·지붕도 실루엣에 넣는다 (gate-join-plan).
+  for (const f of gatePlan.fills)
+    wallBox(f.w, f.h, f.d, f.color ?? 0x9a8a76, f.x, f.baseY + f.h, f.z);
+  for (const gate of gatePlan.gates) {
+    if (gate.lintel)
+      box(gate.lintel.w, gate.lintel.y1 - gate.lintel.y0, gate.lintel.d,
+        gate.lintel.color ?? 0x9a8a76, gate.lintel.x,
+        (gate.lintel.y0 + gate.lintel.y1) / 2, gate.lintel.z);
+    if (gate.roof)
+      box(gate.roof.w, gate.roof.y1 - gate.roof.y0, gate.roof.d,
+        gate.roof.color, gate.roof.x, (gate.roof.y0 + gate.roof.y1) / 2, gate.roof.z);
   }
   const props = layout.props || [];
   const trees = props.filter((p) => p.kind === "tree" || p.kind === "pine");

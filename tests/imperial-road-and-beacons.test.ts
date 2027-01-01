@@ -31,15 +31,19 @@ test("관도 곡선: 결정적이고 거점 경계·다리에서 0, 중간은 �
     // 거점 깊숙한 안쪽에서는 0. 경계 안 120m부터는 물 회피가 서서히 켜져
     // 강가 거점을 나가는 관도가 경계 밖에서 이미 둑에 붙는다(기본 곡선은
     // 경계 안 전체에서 0이다).
-    if (g.dEdgeA > 130) {
+    if (g.dEdgeA > 130 && !g.gateEnds?.from) {
       const tIn = (g.dEdgeA - 130) / g.len;
       assert.ok(Math.abs(ir.imperialRoadOffset(g, tIn)) < 1e-7, `${g.key} 거점 깊숙한 안쪽 0`);
     }
     assert.ok(Math.abs(ir.imperialRoadBaseOffset(g, (g.dEdgeA * 0.9) / g.len)) < 1e-7,
       `${g.key} 기본 곡선 거점 안 0`);
     // 다리 지점에서 곡선이 정확히 0 — 다리 상판과 이어진다
-    for (const b of g.bridges)
-      assert.ok(Math.abs(ir.imperialRoadOffset(g, b.t)) < 1e-9, `${g.key} 다리 t=${b.t} 0`);
+    for (const b of g.bridges) {
+      const inGate = (g.gateEnds?.from && b.t <= g.gateEnds.from.t1) ||
+        (g.gateEnds?.to && b.t >= g.gateEnds.to.t0);
+      if (!inGate)
+        assert.ok(Math.abs(ir.imperialRoadOffset(g, b.t)) < 1e-9, `${g.key} 다리 t=${b.t} 0`);
+    }
     // 노선 방향(from/to 순서)이 달라도 같은 정규 곡선을 쓴다
     assert.equal(ir.imperialRoadGeometry(g.to, g.from), g, `${g.key} 방향 대칭`);
     assert.equal(ir.imperialRoadGeometry(g.from, g.to).key, g.key);
@@ -53,8 +57,12 @@ test("관도 곡선: 결정적이고 거점 경계·다리에서 0, 중간은 �
     if (maxO > 1) curved++;
     maxAmp = Math.max(maxAmp, maxO);
     assert.ok(maxO <= 45.5, `${g.key} 기본 곡선 완만한 한계 ${maxO.toFixed(1)}m`);
-    assert.ok(maxTotal <= 45.5 + ir.ROAD_WATER_AVOID_MAX,
-      `${g.key} 물 회피 포함 한계 ${maxTotal.toFixed(1)}m`);
+    // 성문 접근·제3 거점 성문 경유 노선은 대로까지 꺾이느라 직선 축에서
+    // 크게 벗어날 수 있다(항주 등 최대 342m). 그 외 노선은 기존 한계 그대로.
+    const gateBound = (g.gateEnds?.from || g.gateEnds?.to || g.detours?.length)
+      ? 360 : 45.5 + ir.ROAD_WATER_AVOID_MAX;
+    assert.ok(maxTotal <= gateBound,
+      `${g.key} 물 회피·성문 접근 포함 한계 ${maxTotal.toFixed(1)}m`);
   }
   assert.ok(curved >= 30, `굽은 노선 ${curved}개`);
   assert.ok(maxAmp >= 20 && maxAmp <= 45.5, `최대 굽이 ${maxAmp.toFixed(1)}m`);

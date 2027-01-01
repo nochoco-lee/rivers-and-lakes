@@ -28,6 +28,7 @@ import { buildWuhanYellowCrane } from "./wuhan-yellow-crane.js";
 import { luoyangSignDrop, cityAvenueSignDrop } from "./luoyang-buildings.js";
 import { buildCityAvenuePilot, AVENUE_BATCH1_HUBS, isCityAvenueHub } from "./city-avenue-pilot.js";
 import { roadDetailPoints } from "./ground-detail.js";
+import { gateJoinPlan } from "./gate-join-plan.js";
 import { buildArenaStage } from "./arena-kit.js";
 import { arenaZonesFromLayout } from "./duel-rules.js";
 import { lifeKeyFor, npcLifeState, wantedIdentityForSlot } from "./npc-life.js";
@@ -71,7 +72,7 @@ function addRampWallMesh(piece, color) {
   return m;
 }
 
-export function buildLayoutElement(el, loc, layout = null) {
+export function buildLayoutElement(el, loc, layout = null, gatePlan = null, elIndex = -1) {
   const baseY = el.baseY || 0;
   switch (el.kind) {
     case "hall": {
@@ -200,26 +201,22 @@ export function buildLayoutElement(el, loc, layout = null) {
       }
       break;
     }
-    case "wall": { // 성벽/벽: 충돌 + 윗면 플랫폼 (경공으로 오를 수 있다)
-      const h = el.h || 4.5;
-      const m = box(el.w || 10, h, el.d || 1.2, el.color ?? 0x9a8a76,
-        el.x, baseY + h / 2, el.z, M.chunkGroup, "stone"); // 성벽
-      tagOccluderMesh(m, "shell");
-      if (el.rotationY) m.rotation.y = el.rotationY;
-      const [cw, cd] = rotatedColliderDims(el.w || 10, el.d || 1.2, el.rotationY || 0);
-      addCollider(el.x, el.z, cw, cd, baseY + h);
-      addPlatform(el.x, el.z, cw, cd, baseY + h);
-      break;
-    }
-    case "fence": { // 낮은 담장: 충돌 + 발판 (A* jumpable, 경공으로 뛰어넘기)
-      const h = el.h || 1.1;
-      const m = box(el.w || 4, h, el.d || 0.35, el.color ?? 0x9a8a72,
-        el.x, baseY + h / 2, el.z, M.chunkGroup, "wall"); // 담장
-      tagOccluderMesh(m, "shell");
-      if (el.rotationY) m.rotation.y = el.rotationY;
-      const [cw, cd] = rotatedColliderDims(el.w || 4, el.d || 0.35, el.rotationY || 0);
-      addCollider(el.x, el.z, cw, cd, baseY + h);
-      addPlatform(el.x, el.z, cw, cd, baseY + h);
+    case "wall":
+    case "fence": { // 성벽/담장: 충돌 + 윗면 플랫폼 (경공으로 오를 수 있다)
+      const isWall = el.kind === "wall";
+      const h = el.h || (isWall ? 4.5 : 1.1);
+      // 문을 가로막는 구간은 문 구멍을 잘라 낸 조각들로 세운다 (gate-join-plan).
+      const pieces = gatePlan?.splits.get(elIndex) ||
+        [{ x: el.x, z: el.z, w: el.w || (isWall ? 10 : 4), d: el.d || (isWall ? 1.2 : 0.35) }];
+      for (const p of pieces) {
+        const m = box(p.w, h, p.d, el.color ?? (isWall ? 0x9a8a76 : 0x9a8a72),
+          p.x, baseY + h / 2, p.z, M.chunkGroup, isWall ? "stone" : "wall");
+        tagOccluderMesh(m, "shell");
+        if (el.rotationY) m.rotation.y = el.rotationY;
+        const [cw, cd] = rotatedColliderDims(p.w, p.d, el.rotationY || 0);
+        addCollider(p.x, p.z, cw, cd, baseY + h);
+        addPlatform(p.x, p.z, cw, cd, baseY + h);
+      }
       break;
     }
     case "table": { // 부술 수 있는 탁자
@@ -670,7 +667,34 @@ export function buildHubFromLayout(loc, layout) {
     }
   });
   scatterGroundDetail(layout);
-  for (const el of layout.elements) buildLayoutElement(el, loc, layout);
+  const gatePlan = gateJoinPlan(layout.elements || []);
+  layout.elements.forEach((el, i) => buildLayoutElement(el, loc, layout, gatePlan, i));
+  // 문·성벽 접합: 구멍 양옆을 같은 벽으로 메우고 성벽 문은 인방·지붕으로
+  // 잇는다. 패방이 성벽에서 떨어져 홀로 서지 않게 한다 (gate-join-plan).
+  for (const f of gatePlan.fills) {
+    const m = box(f.w, f.h, f.d, f.color ?? 0x9a8a76,
+      f.x, f.baseY + f.h / 2, f.z, M.chunkGroup, f.kind === "wall" ? "stone" : "wall");
+    tagOccluderMesh(m, "shell");
+    addCollider(f.x, f.z, f.w, f.d, f.baseY + f.h);
+    addPlatform(f.x, f.z, f.w, f.d, f.baseY + f.h);
+  }
+  for (const gate of gatePlan.gates) {
+    if (gate.lintel) {
+      const L = gate.lintel, lh = L.y1 - L.y0;
+      const m = box(L.w, lh, L.d, L.color ?? 0x9a8a76,
+        L.x, L.y0 + lh / 2, L.z, M.chunkGroup, "stone");
+      tagOccluderMesh(m, "shell");
+      addCollider(L.x, L.z, L.w, L.d, L.y1, { bottom: L.y0 });
+      addPlatform(L.x, L.z, L.w, L.d, L.y1);
+    }
+    if (gate.roof) {
+      const R = gate.roof, rh = R.y1 - R.y0;
+      const m = box(R.w, rh, R.d, R.color, R.x, R.y0 + rh / 2, R.z,
+        M.chunkGroup, "roof");
+      tagOccluderMesh(m, "shell");
+      addPlatform(R.x, R.z, R.w, R.d, R.y1);
+    }
+  }
   for (const prop of layout.props || []) buildLayoutProp(prop);
   if (isCityDressLayout(layout)) buildCityDressing(layout, loc); // 도시 대로·빈 터 생활 장식 (2026-12-29 Phase 2)
   // 낙양 파일럿(2026-12-31): 대로 생활화(InstancedMesh 묶음) + 건물 실루엣 변주 — 낙양 1곳에만 옵트인!

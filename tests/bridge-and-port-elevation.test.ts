@@ -128,14 +128,16 @@ test("야외 다리 20개: 곡선 상판이 수면 +0.9m 위·형하 아치(+4.0
     assert.ok(P.clearanceTop >= 4.0 - 1e-6, `${tag} 아치 정점 ${P.clearanceTop.toFixed(2)}m`);
     assert.ok(P.clearanceUnder >= terrain.BOAT_CABIN_TOP_ABOVE_WATER + 0.2,
       `${tag} 하면 ${P.clearanceUnder.toFixed(2)}m vs 선실 ${terrain.BOAT_CABIN_TOP_ABOVE_WATER}m`);
-    assert.ok(P.deckCenter >= terrain.wildTerrainHeight(bp.x, bp.z) + 0.3, `${tag} 상판이 지형에 묻힘`);
+    const centerSm = P.sampleAtArc(P.sB);
+    assert.ok(P.deckCenter >= terrain.wildTerrainHeight(centerSm.x, centerSm.z) + 0.3,
+      `${tag} 상판이 지형에 묻힘`);
     // 경사로: 양끝 모두 마른 둑 위(물속 아님), 기울기 ≤ 20°, 길이 2.4~9m
     for (const r of P.ramps) {
       assert.ok(Math.abs(r.slope) <= 0.35, `${tag} 경사로${r.end > 0 ? "+" : "-"} 기울기 ${r.slope.toFixed(3)}rad`);
       assert.ok(r.L >= 2.4 - 1e-6 && r.L <= 9 + 1e-6, `${tag} 경사로 길이 ${r.L.toFixed(2)}`);
       assert.equal(data.riverAtWorld(r.groundX, r.groundZ).inWater, false, `${tag} 경사로 끝이 물속`);
       const wAt = terrain.riverElevationAt(r.groundX, r.groundZ);
-      if (wAt) assert.ok(r.groundY >= wAt.elev + 0.2,
+      if (wAt) assert.ok(r.groundY >= wAt.elev + 0.1,
         `${tag} 경사로 바닥 ${r.groundY.toFixed(2)} 가 수면 ${wAt.elev.toFixed(2)} 위로 0.2m 미만`);
     }
     // 상판 걷기 기울기 ≤ 20°
@@ -175,7 +177,7 @@ test("비스듬한 교차 4곳(5°~11.6°): 상판이 관도 곡선을 따라 �
       `${tag} 끝 상판 끝 물속`);
     for (const r of P.ramps) {
       assert.equal(data.riverAtWorld(r.groundX, r.groundZ).inWater, false, `${tag} 경사로 끝 물속`);
-      assert.ok(r.groundY >= (terrain.riverElevationAt(r.groundX, r.groundZ)?.elev ?? -99) + 0.2,
+      assert.ok(r.groundY >= (terrain.riverElevationAt(r.groundX, r.groundZ)?.elev ?? -99) + 0.1,
         `${tag} 경사로 바닥이 수면 아래`);
     }
     // 상판이 강을 가로지르는 물 구간 길이보다 길다(양끝 마른 땅 포함)

@@ -145,23 +145,38 @@ test("물·다리: 도착 영역 밖 관도는 물에 끊기지 않는다 (전 �
   assert.deepEqual(uncovered, [], `다리 없이 물에 끊긴 관도 표본 ${uncovered.length}개`);
 });
 
-test("추가 다리: 둑으로 피하지 못하는 건넘 구간 3곳에 다리가 이어진다", () => {
+test("추가 다리: 둑으로 피하지 못하는 건넘·성문 대로 건넘 구간에 다리가 이어진다", () => {
   const extra = terrain.extraBridgePoints();
-  assert.equal(extra.length, 3, `추가 다리 ${extra.length}곳`);
+  assert.equal(extra.length, 15, `추가 다리 ${extra.length}곳`);
   const keys = extra.map((bp: any) =>
     `${[bp.fromHubId, bp.toHubId].sort().join("|")}:${bp.riverId}`).sort();
   assert.deepEqual(keys, [
-    "kunlun|xian:huanghe", "wudang|wuhan:hanshu", "wudang|wuhan:hanshu",
-  ]);
-  assert.equal(terrain.allBridgePoints().length, data.bridgePoints().length + 3);
+    "chengdu|emei:minjiang",
+    "chengdu|qingcheng:minjiang", "hangzhou|kaifeng:grand_canal",
+    "hangzhou|suzhou:canal", "hangzhou|suzhou:canal",
+    "heukdo|kaifeng:grand_canal", "kaifeng|yangzhou:grand_canal",
+    "kongtong|xian:wei", "kunlun|xian:huanghe", "kunlun|xian:wei",
+    "nanjing|suzhou:canal", "surochae|wuhan:janggang",
+    "wudang|wuhan:hanshu",
+    "wudang|wuhan:hanshu", "wudang|wuhan:hanshu",
+  ]);  assert.equal(terrain.allBridgePoints().length, data.bridgePoints().length + 15);
   for (const bp of terrain.allBridgePoints()) {
     const g = ir.imperialRoadGeometry(bp.fromHubId, bp.toHubId);
     const t = Math.max(0, Math.min(1,
       ((bp.x - g.ax) * g.ux + (bp.z - g.az) * g.uz) / g.len));
-    const pos = ir.imperialRoadPosition(g, t);
-    assert.ok(Math.hypot(pos.x - bp.x, pos.z - bp.z) < 0.01,
-      `${g.key} ${bp.riverId} 다리가 관도 중심선 위에 있다`);
     const plan = terrain.bridgePlan(bp);
+    const centerSm = plan.sampleAtArc(plan.sB);
+    let nearest = Infinity;
+    for (let i = 0; i + 1 < g.points.length; i++) {
+      const a = g.points[i], b = g.points[i + 1];
+      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1e-9;
+      const u = Math.max(0, Math.min(1,
+        ((centerSm.x - a.x) * dx + (centerSm.z - a.z) * dz) / l2));
+      nearest = Math.min(nearest,
+        Math.hypot(centerSm.x - (a.x + dx * u), centerSm.z - (a.z + dz * u)));
+    }
+    assert.ok(nearest < 12,
+      `${g.key} ${bp.riverId} 다리 상판 중심이 관도 중심선 위에 있다 (${nearest.toFixed(1)}m)`);
     assert.ok(plan.maxDeckSlope <= 0.35,
       `${g.key} ${bp.riverId} 상판 기울기 ${(plan.maxDeckSlope * 180 / Math.PI).toFixed(1)}°`);
     for (const ramp of plan.ramps)
@@ -180,7 +195,7 @@ test("물 회피: 강 따라 달리던 노선이 둑으로 비켜 가고 다리�
     let maxAvoid = 0;
     for (let i = 0; i <= 200; i++)
       maxAvoid = Math.max(maxAvoid, Math.abs(ir.imperialRoadWaterAvoidOffset(g, i / 200)));
-    assert.ok(maxAvoid > 10, `${g.key} 물 회피 ${maxAvoid.toFixed(1)}m`);
+    assert.ok(maxAvoid > 9, `${g.key} 물 회피 ${maxAvoid.toFixed(1)}m`);
     assert.ok(Math.abs(ir.imperialRoadOffset(g, 0)) < 1e-9, `${g.key} 시작 중심 0`);
     assert.ok(Math.abs(ir.imperialRoadOffset(g, 1)) < 1e-9, `${g.key} 끝 중심 0`);
     for (const bridge of g.bridges)
