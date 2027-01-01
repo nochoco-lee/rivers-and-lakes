@@ -41,12 +41,11 @@ test("resolveArtAnim 우선순위: dedicated → family → baeboshin 폴백", (
   }
 });
 
-test("anims_palm.gltf: palm_strike 2.4s 5연타 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
+test("anims_palm.gltf: palm_strike(2.4s) · palm_twin(2.5s) · palm_claw(2.2s) 5연타 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
   const g = readJson("../assets/models/anims_palm.gltf");
   const boneNames = g.nodes.filter((n: any) => n.name.startsWith("mixamorig:")).map((n: any) => n.name);
   assert.equal(boneNames.length, 24, "공용 24본");
   const names = g.animations.map((a: any) => a.name);
-  assert.ok(names.includes("palm_strike"), `클립 목록: ${names.join(",")}`);
   const scaleTracks = g.animations.flatMap((a: any) => a.channels).filter((c: any) => c.target.path === "scale");
   assert.equal(scaleTracks.length, 0, "scale 트랙 0개");
   for (const b of g.buffers) {
@@ -54,23 +53,31 @@ test("anims_palm.gltf: palm_strike 2.4s 5연타 메타데이터 · 24본 · scal
     const f = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
     for (let i = 0; i < f.length; i++) assert.ok(Number.isFinite(f[i]), `비유한 float @${i}`);
   }
-  const meta = g.extras?.clipDefs?.palm_strike;
-  assert.ok(meta, "extras.clipDefs.palm_strike 존재");
-  assert.equal(meta.role, "family");
-  assert.equal(meta.weapon, "unarmed");
-  assert.equal(meta.duration, 2.4);
-  assert.equal(meta.loop, false);
-  assert.equal(meta.dodgeCancel, true);
-  assert.equal(meta.superArmor, true);
-  assert.ok(meta.cancelAfter > 0 && meta.cancelAfter <= meta.duration);
-  assert.equal(meta.hits.length, 5, "5연타");
-  let prevT = 0, sum = 0;
-  for (const h of meta.hits) {
-    assert.ok(h.t > prevT && h.t < meta.duration, `hit.t 오름차순 (${h.t})`);
-    prevT = h.t;
-    sum += h.dmgRatio;
+  const expected: Array<[string, number, number]> = [
+    ["palm_strike", 2.4, 5],
+    ["palm_twin", 2.5, 5],
+    ["palm_claw", 2.2, 5],
+  ];
+  for (const [clipName, duration, hitCount] of expected) {
+    assert.ok(names.includes(clipName), `클립 누락: ${clipName} (목록: ${names.join(",")})`);
+    const meta = g.extras?.clipDefs?.[clipName];
+    assert.ok(meta, `extras.clipDefs.${clipName} 존재`);
+    assert.equal(meta.role, "family", `${clipName}.role`);
+    assert.equal(meta.weapon, "unarmed", `${clipName}.weapon`);
+    assert.equal(meta.duration, duration, `${clipName}.duration`);
+    assert.equal(meta.loop, false, `${clipName}.loop`);
+    assert.equal(meta.dodgeCancel, true, `${clipName}.dodgeCancel`);
+    assert.equal(meta.superArmor, true, `${clipName}.superArmor`);
+    assert.ok(meta.cancelAfter > 0 && meta.cancelAfter <= meta.duration, `${clipName}.cancelAfter`);
+    assert.equal(meta.hits.length, hitCount, `${clipName} 연타 수`);
+    let prevT = 0, sum = 0;
+    for (const h of meta.hits) {
+      assert.ok(h.t > prevT && h.t < meta.duration, `${clipName} hit.t 오름차순 (${h.t})`);
+      prevT = h.t;
+      sum += h.dmgRatio;
+    }
+    assert.ok(Math.abs(sum - 1.0) < 1e-6, `${clipName} sum(dmgRatio)=${sum}`);
   }
-  assert.ok(Math.abs(sum - 1.0) < 1e-6, `sum(dmgRatio)=${sum}`);
 });
 
 test("규칙: 발도 중 무기 강제 수납 금지 · cancelActionClip · attackSpeedFactor 연동", () => {

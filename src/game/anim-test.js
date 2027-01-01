@@ -1,0 +1,533 @@
+// anim-test.js — 독립 애니메이션 테스트 모드 런타임 (/anim-test.html)
+// 히어로 모델(hero_player_skinned.gltf) + core 및 anims_*.gltf 팩의 모든 클립을
+// 무기(맨손/sword/dao/staff), 시점(대각선/정면/측면/뒤쪽 위), 속도, 반복, 스크럽,
+// 타격 타이밍(hits[i].t) 플래시와 함께 즉시 검수한다.
+import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js";
+import { makeMaterials } from "./hero-materials.js";
+import { WEAPONS, buildWeapon } from "./hero-weapons.js";
+import { ANIM_PACK_FILES, registerMartialAnimPacks } from "./martial-anim.js";
+
+const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf", import.meta.url).href;
+const $ = (id) => document.getElementById(id);
+
+const statusText = $("statusText");
+const activeClipLabel = $("activeClipLabel");
+const errBox = $("errBox");
+const btnTogglePanel = $("btnTogglePanel");
+const clipListEl = $("clipList");
+const metaGridEl = $("metaGrid");
+const hitsRowEl = $("hitsRow");
+const hitToastEl = $("hitToast");
+const btnPlay = $("btnPlay");
+const btnRestart = $("btnRestart");
+const btnLoop = $("btnLoop");
+const speedSlider = $("speedSlider");
+const speedVal = $("speedVal");
+const timeReadout = $("timeReadout");
+const scrubber = $("scrubber");
+const markersEl = $("markers");
+
+const canvasWrap = $("canvasWrap");
+
+function showError(label, err) {
+  const msg = `${label}: ${err?.stack || err?.message || err}`;
+  console.error(msg);
+  if (errBox) {
+    errBox.style.display = "block";
+    errBox.textContent = msg;
+  }
+  if (statusText) statusText.textContent = label;
+}
+
+window.addEventListener("error", (e) => showError("실행 오류", e.error || e.message));
+window.addEventListener("unhandledrejection", (e) => showError("비동기 오류", e.reason));
+
+// 좁은 미리보기 창에서는 패널을 접은 상태로 시작해 캐릭터가 가려지지 않게 한다.
+function syncInitialPanel() {
+  const narrow = (window.innerWidth || 0) <= 860;
+  document.body.classList.toggle("panel-collapsed", narrow);
+  btnTogglePanel.textContent = narrow ? "목록 열기" : "목록 접기";
+}
+syncInitialPanel();
+btnTogglePanel.addEventListener("click", () => {
+  const collapsed = document.body.classList.toggle("panel-collapsed");
+  btnTogglePanel.textContent = collapsed ? "목록 열기" : "목록 접기";
+});
+
+// ---------- Three.js 스튜디오 ----------
+function viewSize() {
+  const w = Math.max(1, canvasWrap.clientWidth || window.innerWidth || 800);
+  const h = Math.max(1, canvasWrap.clientHeight || window.innerHeight || 600);
+  return [w, h];
+}
+const [initW, initH] = viewSize();
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b2331);
+scene.fog = new THREE.Fog(0x1b2331, 10, 26);
+
+const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.05, 60);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(initW, initH);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+if ("outputEncoding" in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
+if ("toneMapping" in renderer) {
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+}
+canvasWrap.appendChild(renderer.domElement);
+renderer.domElement.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault();
+  showError("WebGL 컨텍스트 손실", "화면을 새로고침 해주세요.");
+});
+
+// 3점 스튜디오 조명 (preview-rig.html 기준) — 정면·측면·후방 모두 또렷하게 보이게
+scene.add(new THREE.HemisphereLight(0xdce6ff, 0x3b332b, 0.95));
+const keyLight = new THREE.DirectionalLight(0xfff1da, 2.15);
+keyLight.position.set(3.4, 5.4, 4.8);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.near = 0.5;
+keyLight.shadow.camera.far = 16;
+keyLight.shadow.bias = -0.0005;
+const sc = 2.6;
+keyLight.shadow.camera.left = -sc; keyLight.shadow.camera.right = sc;
+keyLight.shadow.camera.top = sc; keyLight.shadow.camera.bottom = -sc;
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xa9c4ff, 0.95);
+fillLight.position.set(-4.2, 2.6, 3.0);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffdfb6, 1.25);
+rimLight.position.set(-2.4, 3.4, -4.6);
+scene.add(rimLight);
+
+const rearFill = new THREE.DirectionalLight(0x9bc2ff, 0.85);
+rearFill.position.set(2.8, 2.2, -3.8);
+scene.add(rearFill);
+
+// 바닥 원형 단상 + 그리드
+const stage = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.75, 1.85, 0.05, 64),
+  new THREE.MeshStandardMaterial({ color: 0x323a4a, roughness: 0.82, metalness: 0.06 }),
+);
+stage.position.y = -0.025;
+stage.receiveShadow = true;
+scene.add(stage);
+
+const stageRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.75, 0.012, 8, 96),
+  new THREE.MeshBasicMaterial({ color: 0xc9a45a }),
+);
+stageRing.rotation.x = Math.PI / 2;
+stageRing.position.y = 0.002;
+scene.add(stageRing);
+
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(10, 64),
+  new THREE.MeshStandardMaterial({ color: 0x1e2533, roughness: 0.95, metalness: 0.02 }),
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.052;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const grid = new THREE.GridHelper(8, 16, 0x3f4e68, 0x263144);
+grid.position.y = 0.001;
+scene.add(grid);
+
+// 타격 타이밍(hits[i].t) 시각화 충격파 링
+const fxRingMat = new THREE.MeshBasicMaterial({ color: 0xe0b857, transparent: true, opacity: 0, side: THREE.DoubleSide });
+const fxRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.58, 48), fxRingMat);
+fxRing.rotation.x = -Math.PI / 2;
+fxRing.position.set(0, 0.016, 0.35);
+scene.add(fxRing);
+
+// ---------- 오빗 카메라 ----------
+const orbit = { yaw: 0.58, pitch: 0.22, dist: 3.9, targetY: 0.94 };
+const CAM_PRESETS = {
+  iso: { yaw: 0.58, pitch: 0.22, dist: 3.9, targetY: 0.94 },
+  front: { yaw: 0, pitch: 0.12, dist: 3.75, targetY: 0.94 },
+  side: { yaw: Math.PI / 2, pitch: 0.14, dist: 3.75, targetY: 0.94 },
+  rearAbove: { yaw: Math.PI + 0.14, pitch: 0.42, dist: 3.85, targetY: 0.96 },
+};
+function updateCamera() {
+  const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  camera.position.set(
+    Math.sin(orbit.yaw) * cp * orbit.dist,
+    orbit.targetY + sp * orbit.dist,
+    Math.cos(orbit.yaw) * cp * orbit.dist,
+  );
+  camera.lookAt(0, orbit.targetY, 0);
+}
+updateCamera();
+
+let dragging = false, lx = 0, ly = 0;
+renderer.domElement.addEventListener("pointerdown", (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
+window.addEventListener("pointerup", () => { dragging = false; });
+window.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  orbit.yaw -= (e.clientX - lx) * 0.008;
+  orbit.pitch = Math.max(-0.08, Math.min(1.25, orbit.pitch + (e.clientY - ly) * 0.007));
+  lx = e.clientX; ly = e.clientY;
+  updateCamera();
+});
+renderer.domElement.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  orbit.dist = Math.max(1.5, Math.min(8.5, orbit.dist + e.deltaY * 0.002));
+  updateCamera();
+}, { passive: false });
+
+for (const btn of document.querySelectorAll("#camBtns button")) {
+  btn.addEventListener("click", () => {
+    const p = CAM_PRESETS[btn.dataset.cam];
+    if (!p) return;
+    Object.assign(orbit, p);
+    updateCamera();
+    for (const b of document.querySelectorAll("#camBtns button")) b.classList.toggle("on", b === btn);
+  });
+}
+
+function resize() {
+  const [w, h] = viewSize();
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+window.addEventListener("resize", resize);
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(resize).observe(canvasWrap);
+}
+
+// ---------- 모델 · 무기 · 팩 로드 ----------
+let rig = null;
+let clipEntries = []; // { name, pack, clip, meta }
+let activeEntry = null;
+let playing = true, looping = true, speed = 1, scrubTime = 0, lastHitIdx = -1;
+let ringTimer = 0, ringHeavy = false, toastTimer = 0;
+let arsenal = {}, currentWeaponObj = null, currentWeaponKind = "", materials = null, B = null, gripAt = null, hip = null, back = null;
+
+function setWeapon(kind) {
+  currentWeaponKind = kind || "";
+  for (const b of document.querySelectorAll("#weaponBtns button")) {
+    b.classList.toggle("on", (b.dataset.weapon || "") === currentWeaponKind);
+  }
+  if (!B || !materials) return;
+  if (currentWeaponObj) {
+    for (const o of [currentWeaponObj.hand, currentWeaponObj.stowed, currentWeaponObj.sheathed]) o.removeFromParent();
+    currentWeaponObj = null;
+  }
+  if (currentWeaponKind && WEAPONS[currentWeaponKind]) {
+    currentWeaponObj = arsenal[currentWeaponKind] || (arsenal[currentWeaponKind] = buildWeapon(materials, currentWeaponKind));
+    currentWeaponObj.hand.position.copy(gripAt);
+    currentWeaponObj.hand.rotation.x = 0.75;
+    currentWeaponObj.hand.visible = true;
+    currentWeaponObj.sheathed.visible = false;
+    currentWeaponObj.stowed.visible = false;
+    B.RightHand.add(currentWeaponObj.hand);
+    (currentWeaponObj.back ? back : hip).add(currentWeaponObj.stowed);
+    hip.add(currentWeaponObj.sheathed);
+  }
+}
+
+function triggerHitFx(hit, idx) {
+  ringHeavy = (hit.dmgRatio || 0) >= 0.3 || hit.sfx === "heavy";
+  ringTimer = ringHeavy ? 0.42 : 0.24;
+  fxRingMat.color.setHex(ringHeavy ? 0xff6e57 : 0xe0b857);
+  toastTimer = 0.45;
+  const pct = Math.round((hit.dmgRatio || 0) * 100);
+  hitToastEl.textContent = `HIT ${idx + 1} · ${pct}% · ${hit.sfx || "hit"}${hit.fx ? " · " + hit.fx : ""}`;
+  hitToastEl.classList.toggle("heavy", ringHeavy);
+  hitToastEl.classList.add("show");
+}
+
+function renderMeta(entry) {
+  const m = entry.meta || {};
+  const dur = entry.clip.duration;
+  const rows = [
+    ["팩", entry.pack],
+    ["역할", m.role || (m.loop ? "loop" : "core")],
+    ["길이", `${dur.toFixed(2)}s`],
+    ["무기", m.weapon || "—"],
+    ["cancelAfter", m.cancelAfter != null ? `${m.cancelAfter}s` : "—"],
+    ["회피/슈퍼아머", `${m.dodgeCancel ? "O" : "X"} / ${m.superArmor ? "O" : "X"}`],
+  ];
+  metaGridEl.innerHTML = rows.map(([k, v]) => `<div>${k}: <b>${v}</b></div>`).join("");
+  const hits = Array.isArray(m.hits) ? m.hits : [];
+  hitsRowEl.innerHTML = hits.length
+    ? hits.map((h, i) => `<span class="hitChip${(h.dmgRatio || 0) >= 0.3 ? " heavy" : ""}" data-idx="${i}">#${i + 1} ${h.t.toFixed(2)}s (${Math.round((h.dmgRatio || 0) * 100)}%)</span>`).join("")
+    : `<span class="hitChip">타격 메타 없음</span>`;
+  markersEl.innerHTML = "";
+  for (const h of hits) {
+    const d = document.createElement("div");
+    d.className = `marker${(h.dmgRatio || 0) >= 0.3 ? " heavy" : ""}`;
+    d.style.left = `${(h.t / dur) * 100}%`;
+    markersEl.appendChild(d);
+  }
+  if (m.cancelAfter != null && m.cancelAfter > 0 && m.cancelAfter <= dur) {
+    const c = document.createElement("div");
+    c.className = "marker cancel";
+    c.style.left = `${(m.cancelAfter / dur) * 100}%`;
+    markersEl.appendChild(c);
+  }
+}
+
+let activeAction = null;
+let loadedModel = null;
+
+function startActiveClip(atTime = 0) {
+  if (!activeEntry || !rig) return;
+  const dur = activeEntry.clip.duration;
+  const t = Math.max(0, Math.min(dur, atTime));
+  if (playing) {
+    activeAction = rig.playClip(activeEntry.name, {
+      fade: 0,
+      loop: looping,
+      timeScale: speed,
+      clampWhenFinished: !looping,
+      restart: true,
+    });
+    if (activeAction) {
+      activeAction.time = t;
+      activeAction.paused = false;
+      rig.update(0);
+    }
+  } else {
+    rig.setPose(activeEntry.name, t);
+    activeAction = rig.actions[activeEntry.name] || null;
+  }
+  if (loadedModel) loadedModel.group.updateMatrixWorld(true);
+  scrubTime = t;
+  scrubber.value = String(t);
+  timeReadout.textContent = `${t.toFixed(2)} / ${dur.toFixed(2)}s`;
+}
+
+function selectClip(name) {
+  const entry = clipEntries.find((e) => e.name === name);
+  if (!entry || !rig) return;
+  activeEntry = entry;
+  activeClipLabel.textContent = name;
+  scrubTime = 0;
+  lastHitIdx = -1;
+  scrubber.max = String(entry.clip.duration);
+  scrubber.value = "0";
+  for (const b of clipListEl.querySelectorAll("button")) {
+    b.classList.toggle("on", b.dataset.clip === name);
+  }
+  renderMeta(entry);
+  if (entry.meta?.weapon && entry.meta.weapon !== "unarmed" && WEAPONS[entry.meta.weapon]) {
+    setWeapon(entry.meta.weapon);
+  } else if (entry.meta?.weapon === "unarmed") {
+    setWeapon("");
+  }
+  startActiveClip(0);
+  renderer.render(scene, camera);
+}
+
+function updatePlayUi() {
+  btnPlay.textContent = playing ? "일시정지" : "재생";
+  btnPlay.classList.toggle("on", playing);
+  btnLoop.classList.toggle("on", looping);
+}
+
+btnPlay.addEventListener("click", () => {
+  playing = !playing;
+  updatePlayUi();
+  if (activeEntry) {
+    if (playing && scrubTime >= activeEntry.clip.duration - 0.005) {
+      lastHitIdx = -1;
+      startActiveClip(0);
+    } else {
+      startActiveClip(scrubTime);
+    }
+  }
+});
+btnRestart.addEventListener("click", () => {
+  lastHitIdx = -1;
+  playing = true;
+  updatePlayUi();
+  startActiveClip(0);
+});
+btnLoop.addEventListener("click", () => {
+  looping = !looping;
+  updatePlayUi();
+  if (activeAction) {
+    activeAction.setLoop(looping ? THREE.LoopRepeat : THREE.LoopOnce, looping ? Infinity : 1);
+    activeAction.clampWhenFinished = !looping;
+  }
+});
+speedSlider.addEventListener("input", () => {
+  speed = Number(speedSlider.value) || 1;
+  speedVal.textContent = `${speed.toFixed(2)}x`;
+  if (activeAction) activeAction.timeScale = speed;
+});
+scrubber.addEventListener("input", () => {
+  if (!activeEntry || !rig) return;
+  playing = false;
+  updatePlayUi();
+  scrubTime = Number(scrubber.value) || 0;
+  lastHitIdx = -1;
+  startActiveClip(scrubTime);
+});
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space") {
+    e.preventDefault();
+    btnPlay.click();
+  } else if (e.key === "r" || e.key === "R") {
+    btnRestart.click();
+  }
+});
+for (const btn of document.querySelectorAll("#weaponBtns button")) {
+  btn.addEventListener("click", () => setWeapon(btn.dataset.weapon || ""));
+}
+
+async function init() {
+  registerMartialAnimPacks();
+  try {
+    materials = makeMaterials(renderer).materials;
+  } catch (err) {
+    console.warn("anim-test.js: 절차 재질 생성 실패, 기본 정점색 재질로 대체:", err);
+    materials = null;
+  }
+  const model = await loadSkinnedModel(HERO_URL, materials ? { materialFor: (n) => materials[n] || null } : {});
+  B = Object.fromEntries(model.bones.map((b) => [b.userData.gltfName.replace("mixamorig:", ""), b]));
+  model.group.updateMatrixWorld(true);
+  const restAt = (name) => B[name].getWorldPosition(new THREE.Vector3());
+  gripAt = new THREE.Vector3(-0.28, 0.842, 0.012).sub(restAt("RightHand"));
+  hip = new THREE.Group(); back = new THREE.Group();
+  hip.position.set(0.176, 1.055, 0.03).sub(restAt("Hips"));
+  hip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.12, -0.74, -0.66).normalize());
+  back.position.set(0, 1.25, -0.215).sub(restAt("Spine2"));
+  back.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-0.5, 0.75, 0).normalize());
+  B.Hips.add(hip); B.Spine2.add(back);
+  for (const m of model.meshes) {
+    if (m.userData.slot === "blink" || m.userData.slot === "satgat") m.visible = false;
+    m.castShadow = true;
+    m.frustumCulled = false;
+    if (materials && [materials.skin, materials.eye, materials.hair, materials.lash].includes(m.material)) {
+      m.receiveShadow = false;
+    }
+  }
+  loadedModel = model;
+  scene.add(model.group);
+  resize();
+  renderer.render(scene, camera);
+  statusText.textContent = `캐릭터(${model.meshes.length}) 로드됨 · 클립 받는 중…`;
+
+  // core + 존재하는 anims_* 팩 병렬 로드
+  const packNames = Object.keys(ANIM_PACK_FILES);
+  const [coreRes, ...packResults] = await Promise.allSettled([
+    loadClipPack(CORE_CLIP_PACK),
+    ...packNames.map((p) => loadClipPack(p)),
+  ]);
+  const loadedBundles = [];
+  const core = coreRes.status === "fulfilled" ? coreRes.value : null;
+  if (core) loadedBundles.push({ pack: "core", bundle: core });
+  else if (coreRes.status === "rejected") console.error("core 클립 팩 로드 실패:", coreRes.reason);
+  packResults.forEach((res, i) => {
+    if (res.status === "fulfilled" && res.value) {
+      loadedBundles.push({ pack: packNames[i], bundle: res.value });
+    } else if (res.status === "rejected" && packNames[i] === "anims_palm") {
+      console.error("anims_palm 로드 실패:", res.reason);
+    }
+  });
+
+  rig = createRig(model, core);
+  const sorted = [...loadedBundles].sort((a, b) => (a.pack === "core" ? 1 : -1) - (b.pack === "core" ? 1 : -1));
+  clipEntries = [];
+  for (const { pack, bundle } of sorted) {
+    for (const clip of bundle.list) {
+      clipEntries.push({ name: clip.name, pack, clip, meta: bundle.meta?.[clip.name] || clip.userData || {} });
+      rig.ensureAction(clip.name);
+    }
+  }
+
+  if (clipEntries.length === 0) {
+    const reason = coreRes.status === "rejected" ? coreRes.reason : "클립 팩이 비어 있습니다.";
+    showError("애니메이션 클립 로드 실패", reason);
+    return;
+  }
+
+  clipListEl.innerHTML = "";
+  for (const e of clipEntries) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "clipBtn";
+    b.dataset.clip = e.name;
+    b.innerHTML = `<span>${e.name}</span><small>${e.pack === "core" ? "core" : e.pack.replace("anims_", "")} · ${e.clip.duration.toFixed(1)}s</small>`;
+    b.addEventListener("click", () => { playing = true; updatePlayUi(); selectClip(e.name); });
+    clipListEl.appendChild(b);
+  }
+
+  setWeapon("");
+  updatePlayUi();
+  const preferred = new URLSearchParams(window.location.search).get("clip");
+  const initial = (preferred && clipEntries.some((e) => e.name === preferred))
+    ? preferred
+    : (clipEntries.find((e) => e.name === "palm_claw")?.name || clipEntries.find((e) => e.pack !== "core")?.name || clipEntries[0]?.name);
+  if (initial) selectClip(initial);
+  statusText.textContent = `${loadedBundles.length}팩 · ${clipEntries.length}클립`;
+  window.__animTest = { scene, camera, renderer, rig, model, selectClip };
+}
+
+let prevNow = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.max(0, Math.min(0.05, (now - prevNow) / 1000));
+  prevNow = now;
+
+  if (rig && activeEntry) {
+    const dur = activeEntry.clip.duration;
+    if (playing && dur > 0) {
+      if (!activeAction) startActiveClip(scrubTime);
+      const prevT = scrubTime;
+      rig.update(dt);
+      if (loadedModel) loadedModel.group.updateMatrixWorld(true);
+      scrubTime = activeAction ? Math.max(0, Math.min(dur, activeAction.time)) : 0;
+      if (!looping && activeAction && !activeAction.isRunning()) {
+        scrubTime = dur;
+        playing = false;
+        updatePlayUi();
+      } else if (looping && scrubTime < prevT) {
+        lastHitIdx = -1;
+      }
+      scrubber.value = String(scrubTime);
+      timeReadout.textContent = `${scrubTime.toFixed(2)} / ${dur.toFixed(2)}s`;
+
+      const hits = Array.isArray(activeEntry.meta?.hits) ? activeEntry.meta.hits : [];
+      hits.forEach((h, i) => {
+        if (prevT <= h.t && scrubTime >= h.t && i !== lastHitIdx) {
+          lastHitIdx = i;
+          triggerHitFx(h, i);
+        }
+      });
+      for (const chip of hitsRowEl.querySelectorAll(".hitChip")) {
+        const i = Number(chip.dataset.idx);
+        const h = hits[i];
+        chip.classList.toggle("flash", !!h && Math.abs(scrubTime - h.t) < 0.14);
+      }
+    }
+  }
+
+  if (ringTimer > 0) {
+    ringTimer = Math.max(0, ringTimer - dt);
+    const maxT = ringHeavy ? 0.42 : 0.24;
+    const p = 1 - ringTimer / maxT;
+    const s = 0.65 + p * (ringHeavy ? 2.4 : 1.35);
+    fxRing.scale.set(s, s, 1);
+    fxRingMat.opacity = (1 - p) * (ringHeavy ? 0.95 : 0.72);
+  } else fxRingMat.opacity = 0;
+
+  if (toastTimer > 0) {
+    toastTimer = Math.max(0, toastTimer - dt);
+    if (toastTimer === 0) hitToastEl.classList.remove("show");
+  }
+
+  renderer.render(scene, camera);
+}
+
+init().catch((err) => showError("로드 실패", err));
+requestAnimationFrame(loop);
