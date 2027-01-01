@@ -1432,7 +1432,7 @@ const chengdu = {
       "도박장 빚이… 도박장 주인한테 조금만 기다려 달라 전해 주시오.", { wanderRadius: 1.5 }],
     ["elder", "동네 노인", 52, 82, "commoner", "resident", "residential",
       "성도서원에서 책 한 권 받아다 주겠나? 다리가 시원찮아서…", { wanderRadius: 1.2 }],
-    ["dangga_youth", "당가 자제", 8, -8, "martial", "ally_master", "border",
+    ["dangga_youth", "당가 가주", 8, -8, "martial", "ally_master", "border",
       "당가 약방 앞이오. 독과 암기는 당가의 자랑이자 짐이지요.", { wanderRadius: 1.5 }],
   ],
 };

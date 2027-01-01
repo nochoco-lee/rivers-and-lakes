@@ -837,7 +837,7 @@
    "prereq": "dangga_hidden_art",
    "requiredContribution": 90,
    "teacherNpcId": "cd_dangga_youth",
-   "teacherName": "당가 자제",
+   "teacherName": "당가 가주",
    "specialTeacher": true,
    "taboo": "poison",
    "anim": {
