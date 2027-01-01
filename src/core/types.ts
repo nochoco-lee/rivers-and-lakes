@@ -189,6 +189,7 @@ export interface WorldState {
   hubScale?: number; // 거점·건물 스케일. 구 세이브는 1로 보고 로컬 좌표 환산 (2026-12-29 2.8)
   wildernessOriginId: string | null;       // 야외로 나온 출발 거점 (즉시 재입장 방지)
   wildernessTravelMeters: number;          // 이번 야외 이동 누적 거리(m)
+  wildernessOriginArmed?: boolean;         // 출발 거점 재도착 판정 재무장 여부 (구 세이브 없음=위치로 복원)
   visitedLocationIds: string[];
   accusation: Accusation | null;
   bounty: import("./crime.ts").BountyState; // 현상금 장부 (core/crime.ts)

@@ -1118,25 +1118,73 @@ export const HORSE_RENT_COST = 20;    // 역참 말 대여료(냥)
  *  레이아웃 좌표(data/hub-layouts.json hubScale)·세계 스케일(1008m/도)과 함께
  *  움직인다. 구 세이브 거점 로컬 좌표 환산 기준(save.ts hubScale). */
 export const HUB_SCALE = 2.8;
-export const HUB_ARRIVAL_RADIUS = 84; // 이 거리 안에 닿으면 거점 씬 로드 (30 x HUB_SCALE)
-export const HUB_PREVIEW_RADIUS = 532; // 이 거리부터 거점 실루엣을 야외 월드에 렌더링 (190 x HUB_SCALE)
-export const HUB_PREVIEW_DROP_RADIUS = 595; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스: 532+63)
+export const HUB_ARRIVAL_RADIUS = 84; // (구) 원형 도착 반경 기본값 — 거점 규모 척도로만 남긴다
+export const HUB_PREVIEW_RADIUS = 620; // 경계 사각형까지 이 거리부터 실루엣 렌더링
+export const HUB_PREVIEW_DROP_RADIUS = 700; // 이보다 멀어지면 프리뷰 언로드 (히스테리시스)
 /**
- * 큰 거점의 도착 반경 (2026-12-27 항주 10배 확장, 낙양·개봉 220m급 추가).
- * bounds가 220m급 이상인 도시는 중심 30m 도착으로는 성벽 밖에서 걸어 들어올 수 없어
- * 도시 외곽(bounds 반경+여유)에서 거점 씬으로 전환한다. 프리뷰도 그만큼 일찍 뜬다.
+ * 큰 거점의 (구) 도착 반경. 2027-01-01부터 도착 판정은 원형 반경이 아니라
+ * 경계 사각형+12m 도착 영역으로 한다 (hub-arrival.js 미러). 반경 값은
+ * 거점 간격 검증과 규모 척도로만 남긴다.
  */
 export const HUB_RADIUS_OVERRIDES: Record<string, number> = { hangzhou: 414, luoyang: 330, kaifeng: 330, xian: 330, suzhou: 330, chengdu: 330, shaolin: 246, wudang: 246, huashan: 246, emei: 246, kunlun: 246, kongtong: 246, qingcheng: 246, diancang: 246, magyo_hq: 246, magyo_outpost: 174, border_market: 174, gaebang: 212, nokrim: 212, heukdo: 212, surochae: 212, nanman: 212, bukhae: 212, yangzhou: 353, nanjing: 380, wuhan: 353, chongqing: 353, jinan: 367 };
 export function hubArrivalRadius(id: string): number {
   return HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
 }
+/** 거점 경계 사각형 [minX, maxX, minZ, maxZ] (data/hub-layouts.json bounds 미러). */
+export const HUB_BOUNDS: Record<string, [number, number, number, number]> = {
+  inn_village: [-72.8, 72.8, -67.2, 72.8],
+  huashan: [-162.4, 162.4, -268.8, 246.4],
+  hangzhou: [-392, 392, -378, 392],
+  luoyang: [-308, 308, -294, 294],
+  kaifeng: [-308, 308, -294, 294],
+  shaolin: [-201.6, 201.6, -240.8, 235.2],
+  wudang: [-218.4, 218.4, -218.4, 218.4],
+  emei: [-201.6, 201.6, -218.4, 229.6],
+  kunlun: [-207.2, 207.2, -224, 229.6],
+  kongtong: [-263.2, 252, -156.8, 156.8],
+  qingcheng: [-184.8, 184.8, -207.2, 218.4],
+  diancang: [-212.8, 212.8, -207.2, 229.6],
+  xian: [-308, 308, -294, 294],
+  suzhou: [-308, 308, -294, 294],
+  chengdu: [-308, 308, -294, 294],
+  magyo_outpost: [-145.6, 145.6, -117.6, 117.6],
+  border_market: [-145.6, 145.6, -117.6, 117.6],
+  magyo_hq: [-179.2, 179.2, -229.6, 235.2],
+  gaebang: [-156.8, 156.8, -184.8, 184.8],
+  nokrim: [-156.8, 156.8, -184.8, 184.8],
+  heukdo: [-156.8, 156.8, -184.8, 184.8],
+  surochae: [-156.8, 156.8, -184.8, 184.8],
+  nanman: [-156.8, 156.8, -184.8, 184.8],
+  bukhae: [-156.8, 156.8, -184.8, 184.8],
+  yangzhou: [-302.4, 302.4, -285.6, 285.6],
+  nanjing: [-324.8, 324.8, -308, 308],
+  wuhan: [-302.4, 302.4, -285.6, 285.6],
+  chongqing: [-302.4, 302.4, -285.6, 285.6],
+  jinan: [-313.6, 313.6, -296.8, 296.8],
+};
+export function hubBounds(id: string): [number, number, number, number] {
+  return HUB_BOUNDS[id] ?? [-48, 48, -48, 48];
+}
+/** 도착 영역은 경계 사각형보다 12m 넓고, 출발 거점 재무장은 그 밖 28m다. */
+export const HUB_ARRIVAL_MARGIN = 12;
+export const HUB_REARM_MARGIN = 28;
+export const HUB_RETURN_DEPTH = 2;
+function rectDistTo(bounds: [number, number, number, number], margin: number,
+    dx: number, dz: number): number {
+  const ox = Math.max(bounds[0] - margin - dx, 0, dx - (bounds[1] + margin));
+  const oz = Math.max(bounds[2] - margin - dz, 0, dz - (bounds[3] + margin));
+  return Math.hypot(ox, oz);
+}
+/** 중심 거리 기준 프리뷰 표시 거리 (경계 대각 반경 + 620m). */
 export function hubPreviewRadius(id: string): number {
-  return Math.max(HUB_PREVIEW_RADIUS, hubArrivalRadius(id) + 266);
+  const b = hubBounds(id);
+  const halfDiag = Math.hypot(Math.max(-b[0], b[1]), Math.max(-b[2], b[3]));
+  return halfDiag + HUB_PREVIEW_RADIUS;
 }
 export function hubPreviewDropRadius(id: string): number {
-  return hubPreviewRadius(id) + 126;
+  return hubPreviewRadius(id) + (HUB_PREVIEW_DROP_RADIUS - HUB_PREVIEW_RADIUS);
 }
-/** 거점 프리뷰 실루엣을 보여줄 거리인가. 도착 시 갑자기 나타나지 않게 미리 렌더링한다. */
+/** 거점 프리뷰 실루엣을 보여줄 중심 거리인가. 도착 시 갑자기 나타나지 않게 미리 렌더링한다. */
 export function hubPreviewVisible(dist: number, id = ""): boolean {
   return dist <= hubPreviewRadius(id);
 }
@@ -1206,6 +1254,7 @@ export function exitToWilderness(state: WorldState, dirX: number, dirZ: number,
         z: hub.z + (dirZ / len) * (HUB_ARRIVAL_RADIUS + 8),
       };
   state.wildernessTravelMeters = 0;
+  state.wildernessOriginArmed = false; // 재무장 구간을 벗어나야 재도착 판정이 켜진다
   return true;
 }
 
@@ -1221,26 +1270,41 @@ export function advanceWilderness(state: WorldState, dx: number, dz: number): st
   const dist = Math.hypot(dx, dz);
   state.wildernessTravelMeters += dist;
   state.gameMinutes += travelGameMinutes(dist, state.player.mounted);
-  if (state.wildernessTravelMeters < 25) return null; // 막 나왔을 때 즉시 재입장 방지
-  const origin = state.wildernessOriginId ? hubWorldPos(state.wildernessOriginId) : null;
-  const originDist = origin
-    ? Math.hypot(origin.x - state.worldPosition.x, origin.z - state.worldPosition.z) : Infinity;
-  // 큰 거점(도시 118m·문파 88m) 도착 반경은 이웃 거점까지 덮을 수 있다.
-  // 반경 안에 든 거점 중 가장 가까운 곳에 도착한다 (낙양으로 가는데 소림
-  // 반경에 먼저 닿았다고 소림에 도착하지 않게). 출발 거점에 더 가까운
-  // 동안은 다른 거점 도착으로 치지 않는다 (나가자마자 이웃 도착 방지).
+  // 도착 판정: 경계 사각형+12m 도착 영역. 출발 거점은 재무장 구간
+  // (도착 영역+28m)을 벗어난 뒤에야 재도착 판정이 켜지고, 그 전이라도
+  // 경계 안쪽 2m까지 되돌아 들어오면 의도적 귀환으로 도착한다.
+  const originId = state.wildernessOriginId;
+  if (originId && !state.wildernessOriginArmed) {
+    const o = hubWorldPos(originId);
+    if (o && rectDistTo(hubBounds(originId), HUB_ARRIVAL_MARGIN,
+        state.worldPosition.x - o.x, state.worldPosition.z - o.z) > HUB_REARM_MARGIN)
+      state.wildernessOriginArmed = true;
+  }
+  const originRectDist = originId
+    ? (() => { const o = hubWorldPos(originId);
+        return o ? rectDistTo(hubBounds(originId), HUB_ARRIVAL_MARGIN,
+          state.worldPosition.x - o.x, state.worldPosition.z - o.z) : Infinity; })()
+    : Infinity;
   let best: { id: string; dist: number } | null = null;
   for (const h of GEOGRAPHY.hubs) {
     const w = worldFromLonLat(h.lon, h.lat);
-    const hubDist = Math.hypot(w.x - state.worldPosition.x, w.z - state.worldPosition.z);
-    if (h.id !== state.wildernessOriginId && originDist < hubDist) continue;
-    if (hubDist <= hubArrivalRadius(h.id) && (!best || hubDist < best.dist))
-      best = { id: h.id, dist: hubDist };
+    const dx = state.worldPosition.x - w.x, dz = state.worldPosition.z - w.z;
+    const rectDist = rectDistTo(hubBounds(h.id), HUB_ARRIVAL_MARGIN, dx, dz);
+    if (rectDist > 0) continue;
+    if (h.id === originId) {
+      const returned = rectDistTo(hubBounds(h.id), -HUB_RETURN_DEPTH, dx, dz) === 0;
+      if (!state.wildernessOriginArmed && !returned) continue;
+    } else if (originId && !state.wildernessOriginArmed && originRectDist === 0) {
+      continue; // 출발 거점 도착 영역 안에 있는 동안은 이웃 도착으로 치지 않는다
+    }
+    const hubDist = Math.hypot(dx, dz);
+    if (!best || hubDist < best.dist) best = { id: h.id, dist: hubDist };
   }
   if (best) {
     state.inWilderness = false;
     state.currentLocationId = best.id;
     state.wildernessOriginId = null;
+    state.wildernessOriginArmed = false;
     if (!state.visitedLocationIds.includes(best.id))
       state.visitedLocationIds.push(best.id);
     return best.id;

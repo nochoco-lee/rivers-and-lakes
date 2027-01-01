@@ -785,17 +785,17 @@ test("나침반 방향: 전방 거점은 위, 오른쪽 거점은 오른쪽으�
 });
 
 test("거점 프리뷰·나침반 표시 규칙: 프리뷰는 일정 거리부터, 가까운 거점은 야외에서만", () => {
-  assert.equal(hubPreviewVisible(HUB_PREVIEW_RADIUS), true);
-  assert.equal(hubPreviewVisible(HUB_PREVIEW_RADIUS + 1), false);
+  assert.equal(hubPreviewVisible(hubPreviewRadius("kunlun"), "kunlun"), true);
+  assert.equal(hubPreviewVisible(hubPreviewRadius("kunlun") + 1, "kunlun"), false);
   assert.equal(hubPreviewVisible(30), true); // 도착 반경에서는 이미 보여야 한다
   // 큰 거점(항주 392m 반경)은 외곽에서 도착 전환, 프리뷰도 그만큼 일찍
   assert.equal(hubArrivalRadius("hangzhou"), 414);
   assert.equal(hubArrivalRadius("inn_village"), 84);
   assert.ok(hubPreviewRadius("hangzhou") >= hubArrivalRadius("hangzhou") + 200);
-  assert.equal(hubPreviewRadius("inn_village"), 532);
+  assert.ok(hubPreviewRadius("inn_village") > 700); // 경계 대각 반경+620m
   assert.ok(hubPreviewDropRadius("hangzhou") > hubPreviewRadius("hangzhou"));
   assert.equal(hubPreviewVisible(600, "hangzhou"), true);
-  assert.equal(hubPreviewVisible(600, "inn_village"), false);
+  assert.equal(hubPreviewVisible(600, "inn_village"), true); // 경계까지 620m부터 실루엣
   assert.equal(compassHubMarkersVisible(true), true);  // 야외: 표시
   assert.equal(compassHubMarkersVisible(false), false); // 거점 안: 숨김 (출구 안내만)
 });

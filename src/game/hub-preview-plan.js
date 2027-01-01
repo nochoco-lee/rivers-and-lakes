@@ -1,0 +1,128 @@
+// hub-preview-plan.js — 거점 실루엣 프록시 계획 (순수 계산, THREE·DOM 없음)
+// 2027-01-01: 기존 프리뷰는 중심 거리 532m부터 건물마다 메시를 세워(항주 300개+)
+// 드로우콜이 컸고, 경계가 큰 거점은 도착 직전에야 실루엣이 드러나 갑자기
+// 나타나는 것처럼 보였다. 이제 경계 사각형까지의 거리 기준으로 훨씬 먼 곳
+// (620m)부터 옅게 드러나고, 건물·지붕·성벽·나무를 병합 메시 하나로 만든다.
+// 밤에는 등롱 빛 점들이 먼저 보인다. 이름표는 넣지 않는다 (분위기로 읽힌다).
+import { canalBridgeZs, layoutRoadSegments, terraceTopAt } from "./road-grounding.js";
+import { rectDistance } from "./hub-arrival.js";
+
+/** 경계 사각형까지 이 거리 안에 들어오면 실루엣을 세운다. */
+export const HUB_PREVIEW_LOAD_DIST = 620;
+/** 이 거리보다 멀어지면 실루엣을 치운다 (히스테리시스). */
+export const HUB_PREVIEW_DROP_DIST = 700;
+/** 페이드: LOAD_DIST에서 투명, 이 거리에서 완전히 드러난다. */
+export const HUB_PREVIEW_FADE_FULL_DIST = 380;
+/** 실루엣 예산: 병합 메시 1개 + 물 1개 + 등롱 점 1개, 삼각형 상한. */
+export const HUB_PREVIEW_MAX_MESHES = 3;
+export const HUB_PREVIEW_MAX_TRIANGLES = 12000;
+export const HUB_PREVIEW_MAX_LANTERNS = 160;
+export const HUB_PREVIEW_MAX_TREES = 48;
+
+export function hubPreviewRectDist(bounds, dx, dz) {
+  return rectDistance(dx, dz, bounds);
+}
+export function hubPreviewShouldLoad(bounds, dx, dz) {
+  return hubPreviewRectDist(bounds, dx, dz) <= HUB_PREVIEW_LOAD_DIST;
+}
+export function hubPreviewShouldDrop(bounds, dx, dz) {
+  return hubPreviewRectDist(bounds, dx, dz) > HUB_PREVIEW_DROP_DIST;
+}
+/** 거리별 실루엣 불투명도 0..1 (먼 곳에서는 안개 속에 옅게). */
+export function hubPreviewOpacity(rectDist) {
+  if (rectDist >= HUB_PREVIEW_LOAD_DIST) return 0;
+  if (rectDist <= HUB_PREVIEW_FADE_FULL_DIST) return 1;
+  return (HUB_PREVIEW_LOAD_DIST - rectDist) /
+    (HUB_PREVIEW_LOAD_DIST - HUB_PREVIEW_FADE_FULL_DIST);
+}
+
+const rotXZ = (x, z, ry) => ry
+  ? [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)]
+  : [x, z];
+
+/**
+ * 레이아웃 → 실루엣 계획. 좌표는 거점 로컬(기준고도 0)이며, 렌더링 쪽에서
+ * 그룹 y를 hubBaseElevation만큼 올려 실제 거점 씬과 같은 높이에 앉힌다.
+ * boxes: {w,h,d,color,x,y,z,rotX,rotY} / cones: {rTop,rBottom,h,color,x,y,z,seg}
+ * waters: boxes와 같은 모양 / lanterns: {x,y,z,color}
+ */
+export function hubPreviewPlan(layout) {
+  const boxes = [], cones = [], waters = [], lanterns = [];
+  if (!layout || !layout.bounds) return { boxes, cones, waters, lanterns, triangles: 0 };
+  const b = layout.bounds;
+  const box = (w, h, d, color, x, y, z, rotX = 0, rotY = 0) =>
+    boxes.push({ w, h, d, color, x, y, z, rotX, rotY });
+  // 지면: 원형 디스크가 아니라 경계 사각형 모양으로 (도착 영역과 같은 모양).
+  box(b.maxX - b.minX + 24, 0.5, b.maxZ - b.minZ + 24,
+    layout.ground?.color ?? 0x7fae56,
+    (b.minX + b.maxX) / 2, -0.27, (b.minZ + b.maxZ) / 2);
+  for (const road of layoutRoadSegments(layout)) {
+    box(road.w, 0.06, road.d, road.color ?? 0xcbb98a, road.x,
+      terraceTopAt(layout, road.x, road.z) + 0.02 + (road.roadIndex % 3) * 0.018,
+      road.z, 0, road.rotationY || 0);
+  }
+  const building = (el) => {
+    const w = el.w || 8, d = el.d || 6, h = el.h || 3.4, baseY = el.baseY || 0;
+    const ry = el.rotationY || 0;
+    box(w, h, d, el.wallColor ?? 0xe8dcc0, el.x, baseY + h / 2, el.z, 0, ry);
+    const slabD = d / 2 + 0.7;
+    for (const s of [-1, 1]) {
+      const [ox, oz] = rotXZ(0, s * d / 4, ry);
+      box(w + 0.8, 0.18, slabD, el.roofColor ?? 0x4a4a55,
+        el.x + ox, baseY + h + 0.42, el.z + oz, s * 0.42, ry);
+    }
+  };
+  for (const el of layout.elements || []) {
+    const baseY = el.baseY || 0;
+    if (el.kind === "hall" || el.kind === "inn_building" || el.kind === "den_building") {
+      building(el);
+    } else if (el.kind === "wall" || el.kind === "fence") {
+      box(el.w || 10, el.h || 4.5, el.d || 1.2, el.color ?? 0x9a8a76,
+        el.x, baseY + (el.h || 4.5) / 2, el.z, 0, el.rotationY || 0);
+    } else if (el.kind === "gate") {
+      const c = el.color ?? 0xa03a2a;
+      box(0.5, 4.2, 0.5, c, el.x - 2.6, baseY + 2.1, el.z);
+      box(0.5, 4.2, 0.5, c, el.x + 2.6, baseY + 2.1, el.z);
+      box(7.2, 0.5, 0.7, 0x4a4a55, el.x, baseY + 4.35, el.z);
+      lanterns.push({ x: el.x - 2.6, y: baseY + 3.4, z: el.z, color: 0xffa050 });
+      lanterns.push({ x: el.x + 2.6, y: baseY + 3.4, z: el.z, color: 0xffa050 });
+    } else if (el.kind === "canal") {
+      const cw = el.w || 7, cd = el.d || 60;
+      waters.push({ w: cw, h: 0.08, d: cd, color: 0x4a7a9a, x: el.x, y: 0.05, z: el.z, rotX: 0, rotY: 0 });
+      for (const bz of canalBridgeZs(layout, { x: el.x, z: el.z, w: cw, d: cd,
+        minX: el.x - cw / 2, maxX: el.x + cw / 2, minZ: el.z - cd / 2, maxZ: el.z + cd / 2,
+        bridges: el.bridges && el.bridges.length ? el.bridges : [el.z - 2] }))
+        box(cw + 1.2, 0.3, 3, 0xb8a888, el.x, 0.62, bz);
+    } else if (el.kind === "terrace") {
+      box(el.w || 34, el.h || 3, el.d || 6, el.color ?? 0x8a8a90,
+        el.x, (el.h || 3) / 2, el.z);
+      box(el.w || 34, 0.18, el.d || 6, el.topColor ?? 0x7fae56,
+        el.x, (el.h || 3) + 0.05, el.z);
+    } else if (el.kind === "peak") {
+      const s = el.scale || 8;
+      cones.push({ rTop: 0.2, rBottom: s * 0.95, h: s * 1.6,
+        color: el.color ?? 0x8a8a90, x: el.x, y: s * 0.8, z: el.z, seg: 7 });
+    } else if (el.kind === "stall" && (layout.elements || []).length <= 160) {
+      box(el.w || 2.4, 1.6, el.d || 1.4, el.color ?? 0xb05a3a, el.x, baseY + 0.8, el.z);
+    }
+    // table/chest/signpost/arena/courtyard/ramp 같은 작은 요소는 실루엣에서 생략
+  }
+  const props = layout.props || [];
+  const trees = props.filter((p) => p.kind === "tree" || p.kind === "pine");
+  const treeStep = Math.max(1, Math.ceil(trees.length / HUB_PREVIEW_MAX_TREES));
+  for (let i = 0; i < trees.length; i += treeStep) {
+    const p = trees[i], baseY = p.baseY || 0;
+    box(0.45, 2.2, 0.45, 0x6a4a30, p.x, baseY + 1.1, p.z);
+    cones.push({ rTop: 0.15, rBottom: 1.9, h: 3.6, color: p.color ?? 0x4e8a44,
+      x: p.x, y: baseY + 3.6, z: p.z, seg: 7 });
+  }
+  const lamps = props.filter((p) => p.kind === "lantern");
+  const lampStep = Math.max(1, Math.ceil(lamps.length / HUB_PREVIEW_MAX_LANTERNS));
+  for (let i = 0; i < lamps.length && lanterns.length < HUB_PREVIEW_MAX_LANTERNS; i += lampStep) {
+    const p = lamps[i];
+    lanterns.push({ x: p.x, y: (p.baseY || 0) + 2.6, z: p.z, color: p.color ?? 0xffa050 });
+  }
+  const triangles = (boxes.length + waters.length) * 12 +
+    cones.reduce((s, c) => s + c.seg * 4, 0);
+  return { boxes, cones, waters, lanterns, triangles };
+}

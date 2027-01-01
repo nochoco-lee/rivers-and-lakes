@@ -310,13 +310,15 @@ export function nearestHubs(x, z, count = 3) { // 코어 nearestHubs 미러
   }).sort((a, b) => a.dist - b.dist).slice(0, count);
 }
 export const HUB_SCALE = 2.8; // 거점·건물 스케일 (코어 geography.ts 동일, 2026-12-29 2.8 확대)
-export const HORSE_SPEED = 14.3, HORSE_RENT_COST = 20, HUB_ARRIVAL_RADIUS = 84; // 코어 동일 (30 x HUB_SCALE)
-export const HUB_PREVIEW_RADIUS = 532, HUB_PREVIEW_DROP_RADIUS = 595; // 이 거리부터 거점 실루엣 렌더링 (코어 동일: 190 x HUB_SCALE)
-// 큰 거점 도착 반경 (코어 geography.ts HUB_RADIUS_OVERRIDES 미러).
-// 220m급 이상 도시는 중심 30m 도착이 아니라 외곽에서 씬 전환해야 성문으로 걸어 들어온다.
+export const HORSE_SPEED = 14.3, HORSE_RENT_COST = 20, HUB_ARRIVAL_RADIUS = 84; // (구) 원형 반경 기본값
+export const HUB_PREVIEW_RADIUS = 620, HUB_PREVIEW_DROP_RADIUS = 700; // 경계까지 이 거리부터 실루엣만
+// (구) 도착 반경 (코어 미러). 도착 판정은 경계 사각형+12m (hub-arrival.js)
 export const HUB_RADIUS_OVERRIDES = { hangzhou: 414, luoyang: 330, kaifeng: 330, xian: 330, suzhou: 330, chengdu: 330, shaolin: 246, wudang: 246, huashan: 246, emei: 246, kunlun: 246, kongtong: 246, qingcheng: 246, diancang: 246, magyo_hq: 246, magyo_outpost: 174, border_market: 174, gaebang: 212, nokrim: 212, heukdo: 212, surochae: 212, nanman: 212, bukhae: 212, yangzhou: 353, nanjing: 380, wuhan: 353, chongqing: 353, jinan: 367 }; // 문파·마교 본산 179x232m·접경 146x118m·개방/녹림/흑도 157x185m (1.4배 확대)
 export const hubArrivalRadius = (id) => HUB_RADIUS_OVERRIDES[id] ?? HUB_ARRIVAL_RADIUS;
-export const hubPreviewRadius = (id) => Math.max(HUB_PREVIEW_RADIUS, hubArrivalRadius(id) + 266);
-export const hubPreviewDropRadius = (id) => hubPreviewRadius(id) + 126;
+export const hubPreviewRadius = (id) => { // 중심 거리 기준 (경계 대각 반경+620m)
+  const b = hubLayoutOf(id)?.bounds;
+  return (b ? Math.hypot(Math.max(-b.minX, b.maxX), Math.max(-b.minZ, b.maxZ)) : 68) + HUB_PREVIEW_RADIUS;
+};
+export const hubPreviewDropRadius = (id) => hubPreviewRadius(id) + 80;
 export const GAME_MIN_PER_METER = { walk: 2.5 / HUB_SCALE, horse: 1 / HUB_SCALE }; // 코어 geography.ts 미러 (세계 스케일 1008m/도)
 

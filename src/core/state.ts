@@ -72,6 +72,7 @@ export function createWorld(faction: Faction = "jeongpa", rngSeed = 12345): Worl
     hubScale: HUB_SCALE,
     wildernessOriginId: null,
     wildernessTravelMeters: 0,
+    wildernessOriginArmed: false,
     visitedLocationIds: [FACTION_START_LOCATION[faction]],
     accusation: null,
     bounty: emptyBounty(),
@@ -140,6 +141,7 @@ export function deserialize(json: string): WorldState {
   }
   w.wildernessOriginId ??= null;
   w.wildernessTravelMeters ??= 0;
+  w.wildernessOriginArmed ??= false;
   w.bounty = sanitizeBounty(w.bounty); // 구 세이브: 현상금 없음
   w.frontline = sanitizeFrontline(w.frontline, w.gameMinutes); // 구 세이브: 기본 전선
   w.hunting = sanitizeHunting(w.hunting, w.gameMinutes); // 구 세이브: 사냥 기록 없음
