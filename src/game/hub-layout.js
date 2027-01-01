@@ -688,14 +688,16 @@ export function buildHubFromLayout(loc, layout) {
         L.x, L.y0 + lh / 2, L.z, M.chunkGroup, "stone");
       tagOccluderMesh(m, "shell");
       addCollider(L.x, L.z, L.w, L.d, L.y1, { bottom: L.y0 });
-      addPlatform(L.x, L.z, L.w, L.d, L.y1);
+      // 인방은 머리 위 구조물이다. overhead 표시가 없으면 플랫폼 top=충돌체 top이라
+      // 지형 표면으로 잡혀 문 아래 진입이 경사 판정에 막힌다 (무한 남문 제보).
+      addPlatform(L.x, L.z, L.w, L.d, L.y1, { kind: "overhead" });
     }
     if (gate.roof) {
       const R = gate.roof, rh = R.y1 - R.y0;
       const m = box(R.w, rh, R.d, R.color, R.x, R.y0 + rh / 2, R.z,
         M.chunkGroup, "roof");
       tagOccluderMesh(m, "shell");
-      addPlatform(R.x, R.z, R.w, R.d, R.y1);
+      addPlatform(R.x, R.z, R.w, R.d, R.y1, { kind: "overhead" });
     }
   }
   for (const prop of layout.props || []) buildLayoutProp(prop);

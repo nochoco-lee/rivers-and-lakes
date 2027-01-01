@@ -604,6 +604,9 @@ function currentBlocker() {
   let best = null;
   for (const c of colliders) {
     if (!(c.top > p.pos.y + 0.55)) continue;
+    // 머리 위 충돌체(성문 인방 등)는 아래를 지나갈 수 있어 차단이 아니다.
+    if (c.bottom != null && p.pos.y + 1.8 <= c.bottom) continue;
+    if (c.step && c.top <= p.pos.y + 0.42) continue; // 낮은 걷기 단차
     let gap;
     if (c.circle) {
       gap = Math.hypot(p.pos.x - c.cx, p.pos.z - c.cz) - c.r;
