@@ -212,6 +212,249 @@ export function palmStrikeHipsAt(t, skels = SKELS) {
 }
 
 // ============================================================
+//  anims_palm #2: palm_twin — 2.5s 일반 초식(5연타, 양손 쌍장 밀치기 · 기·승·전·결)
+//    · Hit 1 (0.38s, 14%): [기] 가슴 앞에서 모았다 짧게 내지르는 견제 쌍장
+//    · Hit 2 (0.84s, 16%): [승] 크게 원을 그려 바깥에서 안으로 밀어치는 포물 쌍장
+//    · Hit 3 (1.26s, 15%): [승] 낮췄다가 위로 들어 올리는 상승 쌍장
+//    · Hit 4 (1.62s, 15%): [전] 짧게 당겼다가 부채꼴로 벌리며 터뜨리는 개합 쌍장
+//    · Hit 5 (2.12s, 40%): [결] 깊은 축기 후 전방으로 폭발시키는 대력 쌍장 충격파 피니시
+//    · 2.16s 이후 이동/다음 입력 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const PALM_TWIN_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.5,
+  loop: false,
+  cancelAfter: 2.16,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.38, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.20 },
+    { t: 0.84, dmgRatio: 0.16, sfx: "whoosh", stagger: 0.22 },
+    { t: 1.26, dmgRatio: 0.15, sfx: "hit",    stagger: 0.25 },
+    { t: 1.62, dmgRatio: 0.15, sfx: "hit",    stagger: 0.25 },
+    { t: 2.12, dmgRatio: 0.40, sfx: "heavy",  fx: "palm_fan_wave", stagger: 0.58 },
+  ],
+};
+
+const PALM_TWIN_KEYS = {
+  horse: [[0, 0], [0.22, 0.72], [0.84, 0.82], [1.26, 0.65], [1.62, 0.82], [1.88, 1.0], [2.12, 0.35], [2.42, 0], [2.5, 0]],
+  lunge: [[0, 0], [1.90, 0], [2.12, 1.0], [2.24, 0.94], [2.46, 0], [2.5, 0]],
+  gather: [
+    [0, 0], [0.20, 0.85], [0.38, 0],
+    [0.62, 0.88], [0.84, 0],
+    [1.08, 0.78], [1.26, 0],
+    [1.46, 0.82], [1.62, 0],
+    [1.86, 1.12], [2.00, 0.08], [2.12, 0], [2.5, 0],
+  ],
+  push: [
+    [0, 0], [0.22, 0], [0.38, 0.92], [0.50, 0.25],
+    [0.66, 0], [0.84, 1.0], [0.96, 0.22],
+    [1.10, 0], [1.26, 0.96], [1.38, 0.22],
+    [1.48, 0], [1.62, 1.0], [1.74, 0.16],
+    [1.96, 0], [2.12, 1.18], [2.25, 1.04], [2.46, 0], [2.5, 0],
+  ],
+  flare: [ // 2타·4타 바깥으로 크게 벌리는 부채꼴 호
+    [0, 0], [0.56, 0], [0.68, 0.85], [0.84, 0.18], [0.98, 0],
+    [1.44, 0], [1.54, 0.65], [1.62, 0.55], [1.74, 0], [2.5, 0],
+  ],
+  rise: [[0, 0], [1.08, 0], [1.26, 1.0], [1.42, 0.1], [2.5, 0]],
+  lean: [
+    [0, 0], [0.20, 0.08], [0.38, 0.26], [0.62, 0.10], [0.84, 0.30],
+    [1.08, 0.18], [1.26, 0.08], [1.46, 0.16], [1.62, 0.28],
+    [1.86, 0.22], [2.12, 0.44], [2.24, 0.38], [2.46, 0], [2.5, 0],
+  ],
+};
+
+export function palmTwinPose(t) {
+  const horse = easeKeys(PALM_TWIN_KEYS.horse, t);
+  const lunge = easeKeys(PALM_TWIN_KEYS.lunge, t);
+  const gather = easeKeys(PALM_TWIN_KEYS.gather, t);
+  const push = easeKeys(PALM_TWIN_KEYS.push, t);
+  const flare = easeKeys(PALM_TWIN_KEYS.flare, t);
+  const rise = easeKeys(PALM_TWIN_KEYS.rise, t);
+  const lean = easeKeys(PALM_TWIN_KEYS.lean, t);
+  const pushC = Math.min(1.05, push);
+  const gC = Math.min(1, gather);
+
+  const hipsQ = qEuler(0.08 * lean, 0, 0);
+  const spineQ = qEuler(0.24 * lean, 0, 0);
+  const spine1Q = qEuler(0.20 * lean, 0, 0);
+  const spine2Q = qEuler(0.14 * lean, 0, 0);
+  const neckQ = qEuler(-0.18 * lean, 0, 0);
+  const headQ = qEuler(-0.15 * lean, 0, 0);
+
+  // 대칭 양팔: 허리/가슴 앞으로 모았다가(gather) 쌍장으로 정면 폭발(push)
+  const shY = 0.28 * pushC - 0.12 * gC;
+  const xBase = 0.48 * gC - 1.66 * pushC - 0.42 * rise;
+  const zBase = 0.14 * gC + 0.38 * flare + 0.06 * pushC;
+  const yBase = -0.26 * pushC + 0.18 * gC;
+  const bend = Math.min(-0.10 * Math.max(pushC, horse), -1.48 * gC - 0.10 * pushC - 0.26 * rise);
+  const LA = armYaw(-yBase, xBase, zBase, bend);
+  const RA = armYaw(yBase, xBase, -zBase, bend);
+  const wrist = qX(-0.56 * Math.min(1, pushC));
+
+  // 다리: 기마세(horse)에서 축기 후, 피니시 쌍장에서 깊은 전방 활보(lunge)
+  const hipL = qEuler(-0.46 * horse - 0.72 * lunge, 0, 0.26 * horse + 0.10 * lunge);
+  const hipR = qEuler(-0.46 * horse + 0.46 * lunge, 0, -0.26 * horse - 0.14 * lunge);
+  const kneeL = qX(0.72 * horse + 0.80 * lunge);
+  const kneeR = qX(0.72 * horse + 0.22 * lunge);
+  const legChain = (up, leg) => qMul(qMul(hipsQ, up), leg);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.24 * horse + 0.08 * lunge));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qMul(qY(-(0.24 * horse + 0.08 * lunge)), qX(0.42 * lunge)));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(-shY), RightShoulder: qY(shY),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: wrist,
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: wrist,
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.14 * lunge),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.30 * lunge),
+  });
+}
+export function palmTwinHipsAt(t, skels = SKELS) {
+  const horse = easeKeys(PALM_TWIN_KEYS.horse, t);
+  const lunge = easeKeys(PALM_TWIN_KEYS.lunge, t);
+  const gather = easeKeys(PALM_TWIN_KEYS.gather, t);
+  return groundedHips(palmTwinPose(t), [0.01 * lunge, -0.03 * gather + 0.16 * lunge + 0.02 * horse], skels);
+}
+
+// ============================================================
+//  anims_palm #3: palm_claw — 2.2s 일반 초식(5연타, 백골조·독조 계열 · 할퀴기/교차 쌍조 피니시)
+//    · Hit 1 (0.28s, 14%): [기] 낮게 숙이며 왼손 대각선 할퀴기
+//    · Hit 2 (0.62s, 16%): [승] 오른손 바깥→안 갈고리 할퀴기
+//    · Hit 3 (1.00s, 16%): [승] 왼손 가로 채찍 할퀴기 (강한 몸통 회전)
+//    · Hit 4 (1.36s, 16%): [전] 오른손 올려 치켜 할퀴기
+//    · Hit 5 (1.82s, 38%): [결] 축기 뒤 깊게 내딛는 교차 쌍조 찢기 피니시
+//    · 1.88s 이후 이동/다음 입력 캔슬 허용(cancelAfter) · 회피 캔슬 · 슈퍼아머
+// ============================================================
+export const PALM_CLAW_META = {
+  role: "family",
+  weapon: "unarmed",
+  duration: 2.2,
+  loop: false,
+  cancelAfter: 1.88,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.28, dmgRatio: 0.14, sfx: "whoosh", stagger: 0.18 },
+    { t: 0.62, dmgRatio: 0.16, sfx: "whoosh", stagger: 0.20 },
+    { t: 1.00, dmgRatio: 0.16, sfx: "hit",    stagger: 0.24 },
+    { t: 1.36, dmgRatio: 0.16, sfx: "hit",    stagger: 0.26 },
+    { t: 1.82, dmgRatio: 0.38, sfx: "heavy",  fx: "claw_rend", stagger: 0.56 },
+  ],
+};
+
+const PALM_CLAW_KEYS = {
+  crouch: [[0, 0], [0.16, 0.85], [1.46, 0.90], [1.62, 1.0], [1.82, 0.65], [1.96, 0.52], [2.16, 0], [2.2, 0]],
+  lunge:  [[0, 0], [1.64, 0], [1.82, 1.0], [1.94, 0.90], [2.16, 0], [2.2, 0]],
+  // 왼손: 1타(0.28 대각), 3타(1.00 가로), 5타(1.82 쌍조 찢기)
+  lSwipe: [
+    [0, 0], [0.16, 0], [0.28, 1.0], [0.38, 0.72], [0.54, 0],
+    [0.86, 0], [1.00, 1.05], [1.10, 0.80], [1.26, 0],
+    [1.68, 0], [1.82, 1.15], [1.94, 0.96], [2.14, 0], [2.2, 0],
+  ],
+  lSweep: [ // 할퀴기 호(바깥 + → 안 -)
+    [0, 0], [0.16, 0.65], [0.28, -0.58], [0.46, 0],
+    [0.86, 0.78], [1.00, -0.72], [1.18, 0],
+    [1.56, 0.86], [1.68, 0.55], [1.82, -0.32], [1.98, 0], [2.2, 0],
+  ],
+  // 오른손: 2타(0.62 갈고리), 4타(1.36 올려 할퀴기), 5타(1.82 쌍조 찢기)
+  rSwipe: [
+    [0, 0], [0.48, 0], [0.62, 1.0], [0.72, 0.74], [0.86, 0],
+    [1.22, 0], [1.36, 1.02], [1.46, 0.72], [1.56, 0],
+    [1.68, 0], [1.82, 1.15], [1.94, 0.96], [2.14, 0], [2.2, 0],
+  ],
+  rSweep: [ // 바깥 + → 안 -
+    [0, 0], [0.48, 0.72], [0.62, -0.62], [0.78, 0],
+    [1.22, 0.30], [1.36, -0.22], [1.50, 0],
+    [1.56, 0.86], [1.68, 0.55], [1.82, -0.32], [1.98, 0], [2.2, 0],
+  ],
+  rUpper: [[0, 0], [1.20, 0], [1.36, 1.0], [1.50, 0.15], [1.58, 0], [2.2, 0]],
+  coil:   [[0, 0], [1.48, 0], [1.62, 1.0], [1.74, 0.08], [1.82, 0], [2.2, 0]],
+  twist: [
+    [0, 0], [0.16, 0.36], [0.28, -0.58], [0.42, -0.28],
+    [0.50, -0.36], [0.62, 0.62], [0.76, 0.28],
+    [0.86, 0.42], [1.00, -0.66], [1.16, -0.22],
+    [1.24, -0.30], [1.36, 0.52], [1.56, 0],
+    [1.82, 0.08], [2.14, 0], [2.2, 0],
+  ],
+  lean: [
+    [0, 0], [0.16, 0.26], [0.28, 0.38], [0.48, 0.24],
+    [0.62, 0.40], [0.84, 0.24], [1.00, 0.38], [1.22, 0.28],
+    [1.36, 0.16], [1.62, 0.20], [1.82, 0.50], [1.94, 0.40], [2.16, 0], [2.2, 0],
+  ],
+};
+
+export function palmClawPose(t) {
+  const cr = easeKeys(PALM_CLAW_KEYS.crouch, t);
+  const lunge = easeKeys(PALM_CLAW_KEYS.lunge, t);
+  const ls = easeKeys(PALM_CLAW_KEYS.lSwipe, t);
+  const lsw = easeKeys(PALM_CLAW_KEYS.lSweep, t);
+  const rs = easeKeys(PALM_CLAW_KEYS.rSwipe, t);
+  const rsw = easeKeys(PALM_CLAW_KEYS.rSweep, t);
+  const ru = easeKeys(PALM_CLAW_KEYS.rUpper, t);
+  const coil = easeKeys(PALM_CLAW_KEYS.coil, t);
+  const tw = easeKeys(PALM_CLAW_KEYS.twist, t);
+  const lean = easeKeys(PALM_CLAW_KEYS.lean, t);
+
+  const hipsQ = qEuler(0.10 * lean, 0.22 * tw, 0);
+  const spineQ = qEuler(0.28 * lean, 0.24 * tw, 0);
+  const spine1Q = qEuler(0.22 * lean, 0.28 * tw, 0);
+  const spine2Q = qEuler(0.16 * lean, 0.32 * tw, 0);
+  const neckQ = qEuler(-0.22 * lean, -0.44 * tw, 0);
+  const headQ = qEuler(-0.20 * lean, -0.42 * tw, 0);
+
+  const lsC = Math.min(1.05, ls), rsC = Math.min(1.05, rs);
+
+  // 왼팔: 야수 같은 낮은 발톱 가드 → 채찍 할퀴기 → 축기 후 쌍조 피니시
+  const lShY = -0.24 * lsC + 0.14 * coil;
+  const lArmX = -0.62 * cr - 0.96 * lsC + 0.86 * coil;
+  const lArmY = -0.66 * tw - 0.42 * lsw;
+  const lArmZ = 0.22 * cr + 0.36 * Math.max(0, lsw) + 0.24 * coil;
+  const lBend = Math.min(-0.18 * cr, -1.56 * cr + 1.12 * lsC - 0.38 * Math.abs(lsw));
+  const LA = armYaw(lArmY, lArmX, lArmZ, lBend);
+
+  // 오른팔: 갈고리 할퀴기 → 올려 치켜 할퀴기 → 쌍조 피니시
+  const rShY = 0.24 * rsC - 0.14 * coil;
+  const rArmX = -0.62 * cr - 0.96 * rsC - 0.46 * ru + 0.86 * coil;
+  const rArmY = -0.66 * tw + 0.42 * rsw;
+  const rArmZ = -0.22 * cr - 0.36 * Math.max(0, rsw) - 0.24 * coil;
+  const rBend = Math.min(-0.18 * cr, -1.56 * cr + 1.12 * rsC - 0.36 * ru - 0.34 * Math.abs(rsw));
+  const RA = armYaw(rArmY, rArmX, rArmZ, rBend);
+
+  // 손목을 갈고리(조형)처럼 앞으로 꺾어 날카로운 실루엣 강조
+  const lHand = qX(0.56 * cr + 0.32 * lsC);
+  const rHand = qX(0.56 * cr + 0.32 * rsC);
+
+  // 낮게 웅크린 허보(虛步)/궁보 전환
+  const hipL = qEuler(-0.50 * cr - 0.62 * lunge, 0, 0.22 * cr + 0.08 * lunge);
+  const hipR = qEuler(-0.34 * cr + 0.44 * lunge, 0, -0.22 * cr - 0.12 * lunge);
+  const kneeL = qX(0.76 * cr + 0.66 * lunge);
+  const kneeR = qX(0.58 * cr + 0.20 * lunge);
+  const legChain = (up, leg) => qMul(qMul(hipsQ, up), leg);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.18 * cr + 0.06 * lunge));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qMul(qY(-(0.18 * cr + 0.06 * lunge)), qX(0.38 * lunge)));
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(lShY), RightShoulder: qY(rShY),
+    LeftArm: LA.arm, LeftForeArm: LA.fore, LeftHand: lHand,
+    RightArm: RA.arm, RightForeArm: RA.fore, RightHand: rHand,
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.12 * lunge),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.28 * lunge),
+  });
+}
+export function palmClawHipsAt(t, skels = SKELS) {
+  const cr = easeKeys(PALM_CLAW_KEYS.crouch, t);
+  const lunge = easeKeys(PALM_CLAW_KEYS.lunge, t);
+  const coil = easeKeys(PALM_CLAW_KEYS.coil, t);
+  return groundedHips(palmClawPose(t), [0.012 * cr, -0.02 * coil + 0.18 * lunge + 0.04 * cr], skels);
+}
+
+// ============================================================
 //  팩 레지스트리 (하나씩 순차 추가)
 // ============================================================
 export const PACK_DEFS = {
@@ -224,6 +467,24 @@ export const PACK_DEFS = {
       meta: PALM_STRIKE_META,
       poseFn: palmStrikePose,
       hipsFn: (t) => palmStrikeHipsAt(t, SKELS),
+    },
+    {
+      name: "palm_twin",
+      duration: PALM_TWIN_META.duration,
+      keys: 51,
+      loop: PALM_TWIN_META.loop,
+      meta: PALM_TWIN_META,
+      poseFn: palmTwinPose,
+      hipsFn: (t) => palmTwinHipsAt(t, SKELS),
+    },
+    {
+      name: "palm_claw",
+      duration: PALM_CLAW_META.duration,
+      keys: 45,
+      loop: PALM_CLAW_META.loop,
+      meta: PALM_CLAW_META,
+      poseFn: palmClawPose,
+      hipsFn: (t) => palmClawHipsAt(t, SKELS),
     },
   ],
 };
