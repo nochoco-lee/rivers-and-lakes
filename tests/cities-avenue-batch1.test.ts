@@ -36,11 +36,13 @@ const partSha = (p: any) => sha({ p: p.pos, c: p.col, n: p.nor, i: p.idx });
 // 색이 들어간 지오메트리 다이제스트(hero·buildingPart·일부 parts)는 처음 캡처 값이 잘못 박혀 있어
 // 2027-01-01에 바로잡았다. 레거시 원본(40c4759)과 현재 공용 빌더가 모든 다이제스트에서 완전히
 // 같은 값을 내는 것을 양쪽 체크아웃에서 직접 계산해 확인한 뒤, 그 실제 값으로 갱신한 것이다.
+// (2027-01-02 재확인: d57c609 가 이 다이제스트 상수들을 실제 값에서 다른 값으로 잘못 바꿔 main 의 이 테스트가
+//  깨져 있었다. 소스 변경 없이 d57c609~1 체크아웃에서 9/9 통과하던 원래 값들로 되돌린다.)
 const LEGACY = {
   streetPlan: "60c8e2e1fa5629dfb8fc19ed1d3e12001b9670214bed83a30bef01f86a16c047",
-  hero: "56944bb323a4ccdd1789cc027e48eb4b93d32114cd004e96b47d2bb5b7dba324",
+  hero: "edace12d040062b92b2cd48ca60ef7138c26f88cf2537cd16a2530a367005223",
   buildingPlan: "465b82955cf7b9599c0ff23af367ec844667f533306607b9b2c98774b2723388",
-  buildingPart: "61b01fb3d14a46ae38b369d68c593c9536ebf26bfd68f8e3cd6efbeef715abbc",
+  buildingPart: "117c0b3352b988c30fced61b32a3568c194e38af0f8740c95e2f2f5718564e4e",
   glow: "df0852b21bac682d5105801dd8bb1d8eaac3138b9c6e00c6ad5d40c9ef44c31e",
   bulbs: "1ec65e97421e1eb317d43de9d853cbaee8a326e402c6c9b8f05eebf0c05ba423",
   colliders: "0a1737c34e5aaa3ae7bc41f42cb9d43a8eb8061731307bcc3c2f83e5fc30dd86",
@@ -48,18 +50,18 @@ const LEGACY = {
   parts: {
     barrel: ["e78b28c6e802ca4f2498afa2f61c1cde926986b6fbc063c38fa0563fa0ab1145", 180],
     bulb: ["716dadf43ccf34cf2d0f2a562736c37bf967be1701c8d648d549ac1f61bfa6f2", 80],
-    cap: ["de87fef2a6a49a0c515775e728695686d4239073191081515da7e6c37a2d2a4c", 40],
-    cart: ["5cd86dc560f43d461b69349caa915fec8c7ee4ef23ae4dd22ccf3c6b67ed692d", 220],
-    chair: ["f6634b3289acf6447dc7f3d0f8be90d999051b490c8a7cfb14b7b4a61fc2b2b1", 140],
+    cap: ["e135476e0098df491b01e198196f320a3e12337baca177b3b1352039cbaedccb", 40],
+    cart: ["6452f75e0e5e005b409e843c21a0d834725ca309d347d1c8029f9566f7c650f1", 220],
+    chair: ["e0c34fd0ab5033c7fa92ab47351474f62123986c8fdc634548969052dcdfbe64", 140],
     crate: ["f687256c0009a802ecbf9e684f58bf1bf6875471469baa4025f5c140e148d7cd", 36],
     jar: ["84ff4aafb59ff6058581f023f40b9b8d9f20f9e448fa119d382d061017fa7b4a", 90],
     peonyBloom: ["b91f5eaac22ab9392e8e1d2178d433ec3cdc6d3ae4b82de1467571c45f9723cc", 56],
-    peonyLeaf: ["aad7fcbba8ed3966dedde766cd073614b09359c9127d3d86ee4ae27128d41f21", 128],
-    post: ["77d54bdf355e13d5a584bd36c93d533159de478518906b779f9d0b7306207bc4", 164],
+    peonyLeaf: ["c443a05f4a2387326f6d12c0ac35762a1ef75de23022f9a4a20dbf33a9f59b8c", 128],
+    post: ["0b4ba2e23adbdf5f5db50d37d31524ae531388135559cb602a9d6f1be5e4fddb", 164],
     sack: ["173c186d925d37cd8faef8eef1e793124bb40491a8a5a0673cc3b56ecccd6485", 76],
-    stallCloth: ["74d435aa38d19c785c18ad5bf4fa963af9403d41c399c561c961d9a72fea151b", 48],
-    stallWood: ["fb19dd30942419342a0417f7c079939a1f999ccbf29b3af67672b6587861aeeb", 96],
-    table: ["3b6be6f7b63ed5b4bd9d7da4109727d3ac68a5ac2f2750157e0ff67fd140d94d", 116],
+    stallCloth: ["7969bce62084af6d61ad00f3ec5e15c9d558b7c9ddaa9aabc5a966b9021313d1", 48],
+    stallWood: ["25fb8533fc7c86c96e851b0b528694c042bdf4c3da0f8ead3e420202e5a1983a", 96],
+    table: ["74f817282650ee1a1d7ce40b38a7b55758db2fb4639234559ac15ff74adcd803", 116],
   } as Record<string, [string, number]>,
 };
 const LEGACY_COUNTS = {

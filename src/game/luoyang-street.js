@@ -314,102 +314,113 @@ export function avenueStreetPlan(layout, theme) {
   };
 
   const roads = layout.roads || [];
-  const avenue = roads.find((r) => Math.abs(r.x) < 0.01 && r.w >= T.avenueMinW && r.d >= 400) ||
-    roads.find((r) => r.w >= T.avenueMinW && r.d >= 400);
-  const aveHalf = avenue ? avenue.w / 2 : 15.4;
-  const aveZ0 = avenue ? avenue.z - avenue.d / 2 : -268.8;
-  const aveZ1 = avenue ? avenue.z + avenue.d / 2 : 263.2;
+  // 대로 축: 긴 남북 대로(폭 avenueMinW 이상·길이 400m 이상). 양주처럼 대운하 양쪽에 두 줄인 도시는 둘 다 생활화한다.
+  const axes = roads.filter((r) => r.w >= T.avenueMinW && r.w <= 40 && r.d >= 400)
+    .sort((a, b) => Math.abs(a.x) - Math.abs(b.x) || a.x - b.x);
+  const avenue = axes[0] || null;
+  const AVE_FALLBACK = { x: 0, z: -2.8, w: 30.8, d: 532 };
+  const avenueList = axes.length ? axes : [AVE_FALLBACK];
+  const aveXs = avenueList.map((a) => a.x);
+  // 대로 중심선까지의 거리(한 줄이면 |x| 그대로 — 1차 도시 픽셀 동일)
+  const distCenter = (x) => { let m = Infinity; for (const ax of aveXs) { const d = Math.abs(x - ax); if (d < m) m = d; } return m; };
   // 대로를 가로지르는 횡단길(진입로·광장 아님) — 새 도시는 교차로에 기둥·등롱 줄이 서지 않게 비운다
-  const crossingRoads = roads.filter((r) => Math.abs(r.x) < 1 && r.w >= 40 && r.d <= 30);
-  // 안쪽 도성문(횡단 성벽) 위치 — 등롱 줄이 문루를 가로지르지 않게 비운다
-  const wallGates = (layout.elements || []).filter((e) => e.kind === "gate" && !e.sign && Math.abs(e.x) < 1)
-    .map((e) => e.z);
+  const crossingOf = (ax) => roads.filter((r) => Math.abs(r.x - ax) < 1 && r.w >= 40 && r.d <= 30);
+  // 안쪽 도성문(횡단 성벽) 위치 — 등롱 줄이 문루를 가로지르지 않게 비운다.
+  // 교차로를 비우는 새 도시는 이름 있는 궁성문(금릉 황성문 등)도 포함한다.
+  const wallGatesOf = (ax) => (layout.elements || []).filter((e) => e.kind === "gate" &&
+    (T.crossClear ? Math.abs(e.x - ax) < 1 : (!e.sign && Math.abs(e.x) < 1))).map((e) => e.z);
+  let AVE = avenueList[0];
 
-  // ---- 1) 머리 위 등롱 줄 (대로 양옆 기둥 → 밧줄 → 등롱) ----
+  // ---- 1) 머리 위 등롱 줄 (대로 양옆 기둥 → 밧줄 → 등롱) — 대로 축마다 ----
   // 기둥은 대로 가장자리 포장 안쪽(연석에서 0.55m 안)에 세운다 — 통행로(가운데 22m+)·NPC 동선과 겹치지 않게.
-  const AVE = avenue || { x: 0, z: -2.8, w: 30.8, d: 532 };
-  const postXs = (T.postOffsets || [-0.55]).map((d) => aveHalf + d);
-  const stringZ = [];
-  // 낙양 파일럿과 같은 식으로 경계에서 줄 범위를 잡는다(낙양 -226~196 그대로).
-  const strLo = Math.max(aveZ0 + 34, B.minZ + 68);
-  const strHi = Math.min(aveZ1 - 40, B.maxZ - 98);
-  const crossOk = (v) => !T.crossClear || crossingRoads.every((cr) => Math.abs(v - cr.z) >= cr.d / 2 + 1.2);
-  {
-    let z = strLo;
-    while (z < strHi) {
-      const zz = z + rnd(-1.8, 1.8);
-      let ok = Math.abs(zz) >= 27 && crossOk(zz) && wallGates.every((gz) => Math.abs(zz - gz) >= 9) &&
-        stringZ.every((s) => Math.abs(s - zz) >= 15);
-      let zTry = zz;
-      if (!ok && Math.abs(zz) < 27) { zTry = zz < 0 ? -27.5 : 27.5; ok = stringZ.every((s) => Math.abs(s - zTry) >= 15) && wallGates.every((gz) => Math.abs(zTry - gz) >= 9) && crossOk(zTry); }
-      if (ok) {
-        let zz2 = zTry, found = false, chosenX = postXs[0];
-        for (const dz of [0, 2.2, -2.2, 4.4, -4.4, 6.6, -6.6]) {
-          const zc = zTry + dz;
-          for (const px of postXs) {
-            if (free(-px, zc, 0.55, { skipRoad: AVE, routeSlack: 1.35 }) && free(px, zc, 0.55, { skipRoad: AVE, routeSlack: 1.35 }) &&
-                wallGates.every((gz) => Math.abs(zc - gz) >= 9) && Math.abs(zc) >= 26 && crossOk(zc)) { zz2 = zc; chosenX = px; found = true; break; }
-          }
-          if (found) break;
-        }
-        if (found) {
-          stringZ.push(zz2);
-          const idx = plan.strings.length;
-          const red = idx % 2 === 1;
-          plan.posts.push({ x: R2(-chosenX), z: R2(zz2), rot: 0 }, { x: R2(chosenX), z: R2(zz2), rot: Math.PI });
-          placed.push([-chosenX, zz2, 1.15], [chosenX, zz2, 1.15]);
-          addColliderCircle(-chosenX, zz2, 0.2, 6.9); addColliderCircle(chosenX, zz2, 0.2, 6.9);
-          // 밧줄: 팔 끝 → 처짐 있는 매끈한 현수선(24분할 곡선 점) — 8토막 직선 봉의 계단 현상 제거
-          const x0 = -(chosenX - 0.9), x1 = chosenX - 0.9, y0 = 6.44, sag = 0.95, N = ROPE_SEGMENTS;
-          const ropeY = (t) => y0 - sag * (1 - (2 * t - 1) ** 2);
-          const pts = [];
-          for (let k = 0; k <= N; k++) {
-            const t = k / N;
-            pts.push([R2(x0 + (x1 - x0) * t), R2(ropeY(t)), R2(zz2)]);
-          }
-          plan.ropes.push({ z: R2(zz2), x0: R2(x0), x1: R2(x1), y0, sag, seg: N, points: pts, red });
-          // 등롱은 양옆으로 벌린다: 정면 3인칭 시야 중앙(|x| < 3.5m)을 비워 주인공 머리·천당을 가리지 않게
-          const nL = 8;
-          let bulbCount = 0;
-          for (let k = 0; k < nL; k++) {
-            const t = (k + 0.5) / nL;
-            const lx = x0 + (x1 - x0) * t, ly = ropeY(t) - 0.46;
-            if (Math.abs(lx) < CENTER_CLEAR_HALF) continue;
-            plan.bulbs.push({ x: R2(lx), y: R2(ly), z: R2(zz2), red, s: 0.92, cap: true });
-            bulbCount++;
-          }
-          plan.strings.push({ z: R2(zz2), x0: R2(x0), x1: R2(x1), y0, sag, red, bulbs: bulbCount });
-          if (idx % 2 === 0 && plan.lights.length < T.maxStringLights) // 점광원 풀 앵커(글로우 점): 줄마다 하나씩, 두 줄 걸러
-            plan.lights.push({ x: 0, y: 5.55, z: R2(zz2), color: red ? T.bulb.red : 0xffa64a, strength: 1.35, dist: 15 });
-        }
-      }
-      z += T.stringGap + rnd(-T.stringJitter, T.stringJitter);
-    }
-  }
-  // 아치가 설 자리: 남쪽 대로 입구(광장 앞)와 북쪽 관아 앞
-  const archX = aveHalf + 1.35; // 도로 가장자리 밖 잔디(연석 1.35m 밖) — 차로 침범 0
-  const archSpots = [];
+  const postOffsets = T.postOffsets || [-0.55];
   const archDz = T.archZ ? [0, 3, -3, 6, -6, 9, -9, 12, -12]
     : (() => { const a = []; for (let d = 0; d <= 48; d += 2) { a.push(d); if (d) a.push(-d); } return a; })();
-  for (const zBase of (T.archZ || [B.maxZ - 90, B.minZ + 72])) {
-    for (const dz of archDz) {
-      const zc = zBase + dz;
-      if (Math.abs(zc) < 26 || stringZ.some((s) => Math.abs(s - zc) < (T.archZ ? 5.5 : 2.5)) || wallGates.some((g) => Math.abs(g - zc) < 10)) continue;
-      if (free(-archX, zc, 0.72, { routeSlack: 1.0 }) && free(archX, zc, 0.72, { routeSlack: 1.0 })) { archSpots.push(zc); break; }
+  for (const AV of avenueList) {
+    const aveHalf = AV.w / 2, aveZ0 = AV.z - AV.d / 2, aveZ1 = AV.z + AV.d / 2, aveX = AV.x;
+    const stringZ = []; // 대로 축마다 따로 — 두 대로 도시(양주)도 양쪽에 등롱 줄이 고루 걸린다
+    const postXs = postOffsets.map((d) => aveHalf + d);
+    const crossingRoads = crossingOf(aveX);
+    const wallGates = wallGatesOf(aveX);
+    // 낙양 파일럿과 같은 식으로 경계에서 줄 범위를 잡는다(낙양 -226~196 그대로).
+    const strLo = Math.max(aveZ0 + 34, B.minZ + 68);
+    const strHi = Math.min(aveZ1 - 40, B.maxZ - 98);
+    const crossOk = (v) => !T.crossClear || crossingRoads.every((cr) => Math.abs(v - cr.z) >= cr.d / 2 + 1.2);
+    {
+      let z = strLo;
+      while (z < strHi) {
+        const zz = z + rnd(-1.8, 1.8);
+        let ok = Math.abs(zz) >= 27 && crossOk(zz) && wallGates.every((gz) => Math.abs(zz - gz) >= 9) &&
+          stringZ.every((s) => Math.abs(s - zz) >= 15);
+        let zTry = zz;
+        if (!ok && Math.abs(zz) < 27) { zTry = zz < 0 ? -27.5 : 27.5; ok = stringZ.every((s) => Math.abs(s - zTry) >= 15) && wallGates.every((gz) => Math.abs(zTry - gz) >= 9) && crossOk(zTry); }
+        if (ok) {
+          let zz2 = zTry, found = false, chosenX = postXs[0];
+          for (const dz of [0, 2.2, -2.2, 4.4, -4.4, 6.6, -6.6]) {
+            const zc = zTry + dz;
+            for (const px of postXs) {
+              if (free(aveX - px, zc, 0.55, { skipRoad: AV, routeSlack: 1.35 }) && free(aveX + px, zc, 0.55, { skipRoad: AV, routeSlack: 1.35 }) &&
+                  wallGates.every((gz) => Math.abs(zc - gz) >= 9) && Math.abs(zc) >= 26 && crossOk(zc)) { zz2 = zc; chosenX = px; found = true; break; }
+            }
+            if (found) break;
+          }
+          if (found) {
+            stringZ.push(zz2);
+            const idx = plan.strings.length;
+            const red = idx % 2 === 1;
+            plan.posts.push({ x: R2(aveX - chosenX), z: R2(zz2), rot: 0 }, { x: R2(aveX + chosenX), z: R2(zz2), rot: Math.PI });
+            placed.push([aveX - chosenX, zz2, 1.15], [aveX + chosenX, zz2, 1.15]);
+            addColliderCircle(aveX - chosenX, zz2, 0.2, 6.9); addColliderCircle(aveX + chosenX, zz2, 0.2, 6.9);
+            // 밧줄: 팔 끝 → 처짐 있는 매끈한 현수선(24분할 곡선 점) — 8토막 직선 봉의 계단 현상 제거
+            const x0 = aveX - (chosenX - 0.9), x1 = aveX + (chosenX - 0.9), y0 = 6.44, sag = 0.95, N = ROPE_SEGMENTS;
+            const ropeY = (t) => y0 - sag * (1 - (2 * t - 1) ** 2);
+            const pts = [];
+            for (let k = 0; k <= N; k++) {
+              const t = k / N;
+              pts.push([R2(x0 + (x1 - x0) * t), R2(ropeY(t)), R2(zz2)]);
+            }
+            plan.ropes.push({ z: R2(zz2), x0: R2(x0), x1: R2(x1), y0, sag, seg: N, points: pts, red });
+            // 등롱은 양옆으로 벌린다: 정면 3인칭 시야 중앙(|x| < 3.5m)을 비워 주인공 머리·천당을 가리지 않게
+            const nL = 8;
+            let bulbCount = 0;
+            for (let k = 0; k < nL; k++) {
+              const t = (k + 0.5) / nL;
+              const lx = x0 + (x1 - x0) * t, ly = ropeY(t) - 0.46;
+              if (Math.abs(lx - aveX) < CENTER_CLEAR_HALF) continue;
+              plan.bulbs.push({ x: R2(lx), y: R2(ly), z: R2(zz2), red, s: 0.92, cap: true });
+              bulbCount++;
+            }
+            plan.strings.push({ z: R2(zz2), x0: R2(x0), x1: R2(x1), y0, sag, red, bulbs: bulbCount });
+            if (idx % 2 === 0 && plan.lights.length < T.maxStringLights) // 점광원 풀 앵커(글로우 점): 줄마다 하나씩, 두 줄 걸러
+              plan.lights.push({ x: R2(aveX), y: 5.55, z: R2(zz2), color: red ? T.bulb.red : 0xffa64a, strength: 1.35, dist: 15 });
+          }
+        }
+        z += T.stringGap + rnd(-T.stringJitter, T.stringJitter);
+      }
+    }
+    // 아치가 설 자리: 남쪽 대로 입구(광장 앞)와 북쪽 관아 앞
+    const archX = aveHalf + 1.35; // 도로 가장자리 밖 잔디(연석 1.35m 밖) — 차로 침범 0
+    const archSpots = [];
+    for (const zBase of (T.archZ || [B.maxZ - 90, B.minZ + 72])) {
+      for (const dz of archDz) {
+        const zc = zBase + dz;
+        if (Math.abs(zc) < 26 || stringZ.some((s) => Math.abs(s - zc) < (T.archZ ? 5.5 : 2.5)) || wallGates.some((g) => Math.abs(g - zc) < 10)) continue;
+        if (free(aveX - archX, zc, 0.72, { routeSlack: 1.0 }) && free(aveX + archX, zc, 0.72, { routeSlack: 1.0 })) { archSpots.push(zc); break; }
+      }
+    }
+    for (const zc of archSpots) {
+      plan.arches.push({ x: R2(aveX), z: R2(zc), rot: 0, span: R2(archX * 2), pillarX: R2(archX) });
+      placed.push([aveX - archX, zc, 2.4], [aveX + archX, zc, 2.4]);
+      addColliderCircle(aveX - archX, zc, 0.45, 7.2); addColliderCircle(aveX + archX, zc, 0.45, 7.2);
+      // 패루 문루 아래 매다는 등롱 2개(들보 중앙 좌우) — 중앙 시야(|x| < 3.5m)는 비운다
+      for (const bx of [-4.4, 4.4]) {
+        plan.bulbs.push({ x: R2(aveX + bx), y: 5.85, z: R2(zc), red: false, s: 1.25, cap: true });
+        plan.bulbs.push({ x: R2(aveX + bx * 2.1), y: 5.85, z: R2(zc), red: true, s: 1.1, cap: true });
+      }
+      if (plan.lights.length < T.maxLights) plan.lights.push({ x: R2(aveX), y: 5.6, z: R2(zc), color: 0xffa64a, strength: 1.6, dist: 17 });
     }
   }
-  for (const zc of archSpots) {
-    plan.arches.push({ x: 0, z: R2(zc), rot: 0, span: R2(archX * 2), pillarX: R2(archX) });
-    placed.push([-archX, zc, 2.4], [archX, zc, 2.4]);
-    addColliderCircle(-archX, zc, 0.45, 7.2); addColliderCircle(archX, zc, 0.45, 7.2);
-    // 패루 문루 아래 매다는 등롱 2개(들보 중앙 좌우) — 중앙 시야(|x|<3.5m)는 비운다
-    for (const bx of [-4.4, 4.4]) {
-      plan.bulbs.push({ x: bx, y: 5.85, z: R2(zc), red: false, s: 1.25, cap: true });
-      plan.bulbs.push({ x: R2(bx * 2.1), y: 5.85, z: R2(zc), red: true, s: 1.1, cap: true });
-    }
-    if (plan.lights.length < T.maxLights) plan.lights.push({ x: 0, y: 5.6, z: R2(zc), color: 0xffa64a, strength: 1.6, dist: 17 });
-  }
-  const nearArch = (z) => plan.arches.some((a) => Math.abs(a.z - z) < 3.6);
+  const nearArch = (z, ax = null) => plan.arches.some((a) => Math.abs(a.z - z) < 3.6 && (ax == null || Math.abs((a.x || 0) - ax) < 0.01));
 
   // ---- 2) 대로 양옆 생활 벨트 (가장자리 3.0m 띠, 가운데 21m+ 통행로는 비움) ----
   const STALL_COLORS = T.stallColors; // 도시 테마: 낙양 주홍·쪽빛·황금·쪽빛 초록 / 개봉 오색 비단 / 서안 주홍·청회·황토 / 항주 옥빛·연분홍·상아
@@ -424,7 +435,8 @@ export function avenueStreetPlan(layout, theme) {
   const CHAIR_COLORS = T.chairColors;
   const PV = T.plantVariants || [{ kind: "peony", blooms: true }];
   const pickPlantVariant = () => (PV.length > 1 ? Math.floor(rng() * PV.length) : 0);
-  const plantLeafList = (kind) => (kind === "plum" ? (T.plumWoodColors || LEAF_COLORS) : LEAF_COLORS);
+  const plantLeafList = (kind) => (kind === "plum" ? (T.plumWoodColors || LEAF_COLORS)
+    : kind === "maple" ? (T.mapleColors || [0xb8402a, 0xc8542a, 0xd07a38]) : LEAF_COLORS);
 
   const putGoods = (gx, gz, kind) => {
     const r = kind === "barrel" ? 0.42 : kind === "sack" ? 0.36 : kind === "crate" ? 0.36 : 0.34;
@@ -443,7 +455,7 @@ export function avenueStreetPlan(layout, theme) {
         const a = rnd(0, Math.PI * 2), d = rnd(0.1, spread);
         const gx = cx + Math.cos(a) * d * 0.75, gz = cz + Math.sin(a) * d * 1.5;
         if (opt.skipRoad) {
-          if (Math.abs(gx) - 0.45 < T.centerClear) continue;
+          if (distCenter(gx) - 0.45 < T.centerClear) continue;
           const r = k === "barrel" ? 0.42 : k === "sack" ? 0.36 : k === "crate" ? 0.36 : 0.34;
           if (!free(gx, gz, r, { ...opt, routeSlack: 0.9 })) continue;
           placed.push([gx, gz, r]);
@@ -460,7 +472,7 @@ export function avenueStreetPlan(layout, theme) {
   };
   const putPeonyBed = (cx, cz, big = true, opt = { skipRoad: AVE, routeSlack: 0.9 }) => {
     const r = big ? 1.55 : 1.15;
-    if (Math.abs(cx) - r < T.centerClear) return false;
+    if (distCenter(cx) - r < T.centerClear) return false;
     if (!free(cx, cz, r, opt)) return false;
     placed.push([cx, cz, r]);
     const nb = big ? 5 + Math.floor(rng() * 3) : 3;
@@ -488,7 +500,7 @@ export function avenueStreetPlan(layout, theme) {
     return true;
   };
   const putPottedPeony = (cx, cz, opt = { skipRoad: AVE, routeSlack: 0.9 }) => {
-    if (Math.abs(cx) - 0.6 < T.centerClear) return false;
+    if (distCenter(cx) - 0.6 < T.centerClear) return false;
     if (!free(cx, cz, 0.6, opt)) return false;
     placed.push([cx, cz, 0.6]);
     plan.jars.push({ x: R2(cx), z: R2(cz), color: pick([0xe8e2d2, 0x8fb0a8]), s: 1.45 });
@@ -510,7 +522,7 @@ export function avenueStreetPlan(layout, theme) {
   };
   const putStallAt = (x, cz, sx) => {
     const rot = sx > 0 ? -Math.PI / 2 : Math.PI / 2; // 손님 쪽(+z)이 도로 가운데
-    if (Math.abs(x) - 1.75 < T.centerClear) return false;
+    if (distCenter(x) - 1.75 < T.centerClear) return false;
     if (!free(x, cz, 1.75, { skipRoad: AVE })) return false;
     placed.push([x, cz, 1.75]);
     plan.stalls.push({ x: R2(x), z: R2(cz), rot: Math.round(rot * 1000) / 1000, color: pick(STALL_COLORS), wood: pick(WOOD_COLORS), variant: Math.floor(rng() * 4) });
@@ -525,7 +537,7 @@ export function avenueStreetPlan(layout, theme) {
     return true;
   };
   const putBench = (x, z, rot, opt = { skipRoad: AVE }) => {
-    if (Math.abs(x) - 1.0 < T.centerClear) return false;
+    if (distCenter(x) - 1.0 < T.centerClear) return false;
     if (!free(x, z, 1.05, opt)) return false;
     placed.push([x, z, 1.05]);
     plan.benches.push({ x: R2(x), z: R2(z), rot: R2(rot) });
@@ -533,7 +545,7 @@ export function avenueStreetPlan(layout, theme) {
     return true;
   };
   const putTableSet = (x, z, rot, opt = { skipRoad: AVE }) => {
-    if (Math.abs(x) - 1.2 < T.centerClear) return false;
+    if (distCenter(x) - 1.2 < T.centerClear) return false;
     if (!free(x, z, 1.25, opt)) return false;
     placed.push([x, z, 1.25]);
     plan.tables.push({ x: R2(x), z: R2(z), rot: R2(rot), color: pick(CHAIR_COLORS) });
@@ -546,7 +558,7 @@ export function avenueStreetPlan(layout, theme) {
     return true;
   };
   const putCart = (x, cz, opt = { skipRoad: AVE }) => {
-    if (Math.abs(x) - 1.25 < T.centerClear) return false;
+    if (distCenter(x) - 1.25 < T.centerClear) return false;
     if (!free(x, cz, 1.3, opt)) return false;
     placed.push([x, cz, 1.3]);
     plan.carts.push({ x: R2(x), z: R2(cz), rot: Math.round((rnd(-0.25, 0.25) + (rng() < 0.5 ? 0 : Math.PI)) * 100) / 100, color: pick(CART_COLORS) });
@@ -555,7 +567,7 @@ export function avenueStreetPlan(layout, theme) {
   // 돌석등 한 기(생활 벨트·광장 공용) — 발광체는 인스턴스 둥근 등롱(stone)이 맡는다
   const putAvenueLantern = (x, z, opt = { skipRoad: AVE, routeSlack: 0.9 }) => {
     if ((T.maxStoneLanterns ?? Infinity) <= plan.stoneLanterns.length) return false;
-    if (Math.abs(x) - 0.8 < T.centerClear) return false;
+    if (distCenter(x) - 0.8 < T.centerClear) return false;
     if (!free(x, z, 0.8, opt)) return false;
     placed.push([x, z, 0.8]);
     plan.stoneLanterns.push({ x: R2(x), z: R2(z) });
@@ -566,24 +578,78 @@ export function avenueStreetPlan(layout, theme) {
     return true;
   };
 
+  // 광장 판정(연무장 광장 제외) — 4b 대로변 석정·게시판 대체 배치와 4) 광장 포인트가 함께 쓴다.
+  const arenas = (layout.elements || []).filter((e) => e.kind === "arena");
+  const isArenaPlaza = (r) => arenas.some((a) =>
+    Math.abs(r.x - a.x) < (r.w + (a.w || 0)) / 2 + 2 && Math.abs(r.z - a.z) < (r.d + (a.d || 0)) / 2 + 2);
+  const plazas = roads.filter((r) => isPlaza(r) && !isArenaPlaza(r));
+
+  // ---- 4b) 광장 도로가 없는 도시(양주·금릉): 대로 가장자리 생활 벨트에 석정·게시판을 띄엄띄엄 놓는다 ----
+  // (결정론적 스캔·rng 미사용 — 광장이 있는 1차 도시는 이 가지에 닿지 않아 계획이 그대로다)
+  if (!plazas.length && T.skipOwnRoad) {
+    const targets = [["well", [0.24, 0.72]], ["board", [0.14, 0.46, 0.82]]];
+    for (const AV of avenueList) {
+      const aveHalf = AV.w / 2, aveZ0 = AV.z - AV.d / 2, aveZ1 = AV.z + AV.d / 2, aveX = AV.x;
+      const z0 = Math.max(aveZ0 + 52, B.minZ + 78), z1 = Math.min(aveZ1 - 56, B.maxZ - 104);
+      const wallGates = wallGatesOf(aveX);
+      for (const [what, fr] of targets) {
+        for (let ti = 0; ti < fr.length; ti++) {
+          if (what === "well" && plan.wells.length >= 3) break;
+          if (what === "board" && plan.boards.length >= 4) break;
+          const zt = z0 + (z1 - z0) * fr[ti];
+          const sideOrder = (ti % 2 === 0) ? [1, -1] : [-1, 1];
+          let done = false;
+          for (const dz of [0, 3, -3, 6, -6, 9, -9, 12, -12, 16, -16, 20, -20]) {
+            const z = zt + dz;
+            if (z < z0 || z > z1) continue;
+            if (nearArch(z, aveX) || wallGates.some((gz) => Math.abs(z - gz) < 10)) continue;
+            for (const s of sideOrder) {
+              const x = aveX + s * (aveHalf - 2.4);
+              const r = what === "well" ? 1.15 : 1.3;
+              if (distCenter(x) - r < T.centerClear) continue;
+              if (!free(x, z, r + 0.35, { skipRoad: AV, routeSlack: 0.9 })) continue;
+              if (what === "well") {
+                plan.wells.push({ x: R2(x), z: R2(z) });
+                placed.push([x, z, 2.1]);
+                addColliderCircle(x, z, 1.15, 1.75);
+                if (plan.lights.length < T.maxLights) plan.lights.push({ x: R2(x), y: 2.4, z: R2(z), color: 0xffb060, strength: 1.1, dist: 11 });
+              } else {
+                const rot = Math.round(Math.atan2(aveX - x, 0) * 20) / 20; // 도로 쪽(대로 중심)을 향해 선다
+                plan.boards.push({ x: R2(x), z: R2(z), rot });
+                placed.push([x, z, 1.5]);
+                addColliderBox(x, z, 2.6, 0.5, 2.6, rot);
+              }
+              done = true;
+              break;
+            }
+            if (done) break;
+          }
+        }
+      }
+    }
+  }
+
   // 슬롯 하나를 여러 (가로 위치 × z 여유) 후보로 시도한다 — NPC 동선·기존 소품·기둥과 겹치면 비켜 선다.
   const XOS = T.xos || [2.0, 2.45, 1.55, 2.85, 1.2];
   const ZDS = [0, 1.9, -1.9];
   let slotGlobal = 0;
   // 12칸 리듬(도시 테마별): 좌판·화단·상품 더미·돌벤치·화분·탁자·손수레·(서안·항주는 석등)
   const CYCLE = T.cycle;
-  for (const sx of [-1, 1]) {
+  for (const AV of avenueList) {
+    AVE = AV;
+    const aveHalf = AV.w / 2, aveZ0 = AV.z - AV.d / 2, aveZ1 = AV.z + AV.d / 2, aveX = AV.x;
+    for (const sx of [-1, 1]) {
     let z = Math.max(aveZ0 + 40, B.minZ + 68) + rnd(0, 2.5);
     let slot = sx > 0 ? 5 : 0;
     while (z < Math.min(aveZ1 - 44, B.maxZ - 97)) {
       const cz = z + rnd(-T.zJitter, T.zJitter);
       const kind = CYCLE[slot % CYCLE.length];
       slot++; slotGlobal++;
-      if (nearArch(cz)) { z += 5.2; continue; }
+      if (nearArch(cz, aveX)) { z += 5.2; continue; }
       const eachSpot = (r, fn) => {
         for (const xo of XOS) {
-          const x = sx * (aveHalf - xo);
-          if (Math.abs(x) - r < T.centerClear) continue;
+          const x = aveX + sx * (aveHalf - xo);
+          if (distCenter(x) - r < T.centerClear) continue;
           for (const dz of ZDS) if (fn(x, cz + dz)) return true;
         }
         return false;
@@ -621,17 +687,20 @@ export function avenueStreetPlan(layout, theme) {
       }
       z += T.slotGap + rnd(0, T.slotJitter);
     }
+    }
   }
 
   // ---- 3) 골목 대로변 (15~20m 도로) — 가볍게 띄엄띄엄 ----
   let streets = roads.filter((r) => {
     const mn = Math.min(r.w, r.d), mx = Math.max(r.w, r.d);
-    return mn >= T.streetWidth[0] && mn <= T.streetWidth[1] && mx >= 300 && r !== avenue;
+    return mn >= T.streetWidth[0] && mn <= T.streetWidth[1] && mx >= 300 && !axes.includes(r);
   });
   if (T.skipOwnRoad) // 새 도시: 대로에서 가까운 골목부터 고르게
     streets = streets.slice().sort((a, b) =>
       (a.w >= a.d ? Math.abs(a.x) : Math.abs(a.z)) - (b.w >= b.d ? Math.abs(b.x) : Math.abs(b.z)));
   const streetGap = T.streetGap || [15, 5];
+  const streetInset = T.streetInset ?? 1.55; // 골목 포장 가장자리에서 안쪽으로 물러설 거리(좁은 골목 도시 테마가 조정)
+  const streetSpread = T.streetSpread ?? 0.85; // 골목 상품 더미 흩뿌림 반경(기본 0.85 — 1차 도시 그대로)
   let streetCount = 0;
   for (const rd of streets) {
     const alongX = rd.w >= rd.d; // 긴 축이 x
@@ -645,14 +714,14 @@ export function avenueStreetPlan(layout, theme) {
       let t = c0 + rnd(0, 6);
       while (t < c1 && streetCount < (T.streetBudget ?? Infinity)) {
         const tc = t + rnd(-1.5, 1.5);
-        const off = half - 1.55 - rnd(0, 0.35); // 골목 포장 가장자리 안쪽 띠
+        const off = half - streetInset - rnd(0, 0.35); // 골목 포장 가장자리 안쪽 띠
         const x = alongX ? tc : rd.x + side * off;
         const z = alongX ? rd.z + side * off : tc;
         const r = rng();
         let okPlaced = false;
         if (r < 0.30) okPlaced = putPeonyBed(x, z, T.skipOwnRoad ? false : rng() < 0.6, sOpt);
         else if (r < 0.44) okPlaced = putPottedPeony(x, z, sOpt);
-        else if (r < 0.60) okPlaced = putGoodsCluster(x, z, rng() < 0.5 ? ["barrel", "jar"] : ["sack", "crate"], 0.85, sOpt) > 0;
+        else if (r < 0.60) okPlaced = putGoodsCluster(x, z, rng() < 0.5 ? ["barrel", "jar"] : ["sack", "crate"], streetSpread, sOpt) > 0;
         else if (r < 0.70) okPlaced = putBench(x, z, alongX ? Math.PI / 2 : 0, sOpt);
         else if (r < 0.76) okPlaced = putTableSet(x, z, alongX ? 0 : Math.PI / 2, sOpt);
         if (okPlaced) streetCount++;
@@ -684,11 +753,7 @@ export function avenueStreetPlan(layout, theme) {
   // ---- 4) 광장·교차로 포인트: 석정·게시판·석등·돌벤치 ----
   // 연무장 광장은 소품을 두지 않는다(경기장 바닥 보호) — 낙양 파일럿과 같은 결과가 나오는
   // 아레나 요소 겹침 판정으로 통일한다(개봉·서안·항주도 각자 연무장 광장을 비운다).
-  const arenas = (layout.elements || []).filter((e) => e.kind === "arena");
-  const isArenaPlaza = (r) => arenas.some((a) =>
-    Math.abs(r.x - a.x) < (r.w + (a.w || 0)) / 2 + 2 && Math.abs(r.z - a.z) < (r.d + (a.d || 0)) / 2 + 2);
-  const plazas = roads.filter((r) => isPlaza(r) && !isArenaPlaza(r));
-  const spotFree = (x, z, r) => free(x, z, r) && Math.abs(x) >= T.plazaClear; // 대로 중앙 통행로 비움
+  const spotFree = (x, z, r) => free(x, z, r) && distCenter(x) >= T.plazaClear; // 대로 중앙 통행로 비움
   const plazaCandidates = (plaza) => {
     const out = [];
     const step = 4.2, x0 = plaza.x - plaza.w / 2 + 6, x1 = plaza.x + plaza.w / 2 - 6;
@@ -742,24 +807,27 @@ export function avenueStreetPlan(layout, theme) {
     }
   }
 
-  // ---- 5) 대로변 석등 몇 기 (생활 벨트 사이, 도로 밖) ----
-  let avenueLanternZ = T.avenueLanternZ;
-  if (!avenueLanternZ) { // 새 도시: 대로범위 안에서 84m 간격으로 양옆 엇갈리게
-    const lo = Math.max(aveZ0 + 40, B.minZ + 72), hi = Math.min(aveZ1 - 44, B.maxZ - 94);
-    const mk = (phase) => { const out = []; for (let z = lo + phase; z < hi; z += 84) out.push(Math.round(z)); return out; };
-    avenueLanternZ = { neg: mk(18), pos: mk(36) };
-  }
-  for (const sx of [-1, 1]) {
-    for (const z of sx < 0 ? avenueLanternZ.neg : avenueLanternZ.pos) {
-      const x = sx * (aveHalf + 2.6);
-      if (Math.abs(z) < 28 || nearArch(z)) continue;
-      if (!free(x, z, 0.8)) continue;
-      plan.stoneLanterns.push({ x: R2(x), z: R2(z) });
-      placed.push([x, z, 0.8]);
-      addColliderCircle(x, z, 0.45, 2.0);
-      plan.bulbs.push({ x: R2(x), y: 1.58, z: R2(z), red: false, s: 0.95, cap: false, stone: true });
-      if (plan.stoneLanterns.length <= 4 && plan.lights.length < T.maxLights)
-        plan.lights.push({ x: R2(x), y: 1.7, z: R2(z), color: 0xffb060, strength: 1.15, dist: 11 });
+  // ---- 5) 대로변 석등 몇 기 (생활 벨트 사이, 도로 밖) — 대로 축마다 ----
+  for (const AV of avenueList) {
+    const aveHalf = AV.w / 2, aveZ0 = AV.z - AV.d / 2, aveZ1 = AV.z + AV.d / 2, aveX = AV.x;
+    let avenueLanternZ = T.avenueLanternZ;
+    if (!avenueLanternZ) { // 새 도시: 대로범위 안에서 84m 간격으로 양옆 엇갈리게
+      const lo = Math.max(aveZ0 + 40, B.minZ + 72), hi = Math.min(aveZ1 - 44, B.maxZ - 94);
+      const mk = (phase) => { const out = []; for (let z = lo + phase; z < hi; z += 84) out.push(Math.round(z)); return out; };
+      avenueLanternZ = { neg: mk(18), pos: mk(36) };
+    }
+    for (const sx of [-1, 1]) {
+      for (const z of sx < 0 ? avenueLanternZ.neg : avenueLanternZ.pos) {
+        const x = aveX + sx * (aveHalf + 2.6);
+        if (Math.abs(z) < 28 || nearArch(z, aveX)) continue;
+        if (!free(x, z, 0.8)) continue;
+        plan.stoneLanterns.push({ x: R2(x), z: R2(z) });
+        placed.push([x, z, 0.8]);
+        addColliderCircle(x, z, 0.45, 2.0);
+        plan.bulbs.push({ x: R2(x), y: 1.58, z: R2(z), red: false, s: 0.95, cap: false, stone: true });
+        if (plan.stoneLanterns.length <= 4 && plan.lights.length < T.maxLights)
+          plan.lights.push({ x: R2(x), y: 1.7, z: R2(z), color: 0xffb060, strength: 1.15, dist: 11 });
+      }
     }
   }
 
@@ -795,15 +863,15 @@ export function avenueHeroPart(plan, theme = LUOYANG_THEME) {
   }
   // 패루(아치문)
   for (const a of plan.arches) {
-    const span = a.span, px = a.pillarX;
+    const span = a.span, px = a.pillarX, ax = a.x || 0;
     for (const s of [-1, 1]) {
-      p.rbox(1.0, 0.55, 1.0, 0.08, C.stone, s * px, 0.27, a.z);
-      p.box(0.62, 0.5, 0.62, C.stoneDark, s * px, 0.72, a.z);
-      p.box(0.5, 5.6, 0.5, C.vermilion, s * px, 3.7, a.z);
-      p.box(0.6, 0.22, 0.6, C.woodDark, s * px, 2.4, a.z);
-      p.box(0.78, 0.3, 0.78, 0x4a3826, s * px, 6.5, a.z);
-      p.box(1.1, 0.22, 1.1, C.woodDark, s * px, 6.78, a.z);
-      p.blob([s * px, 7.55, a.z], 0.2, 0.38, 0.2, C.gold, 6, 3);
+      p.rbox(1.0, 0.55, 1.0, 0.08, C.stone, ax + s * px, 0.27, a.z);
+      p.box(0.62, 0.5, 0.62, C.stoneDark, ax + s * px, 0.72, a.z);
+      p.box(0.5, 5.6, 0.5, C.vermilion, ax + s * px, 3.7, a.z);
+      p.box(0.6, 0.22, 0.6, C.woodDark, ax + s * px, 2.4, a.z);
+      p.box(0.78, 0.3, 0.78, 0x4a3826, ax + s * px, 6.5, a.z);
+      p.box(1.1, 0.22, 1.1, C.woodDark, ax + s * px, 6.78, a.z);
+      p.blob([ax + s * px, 7.55, a.z], 0.2, 0.38, 0.2, C.gold, 6, 3);
     }
     // 들보 2단 + 목조 장식
     p.box(span + 1.6, 0.44, 0.4, C.woodDark, a.x, 7.02, a.z);

@@ -17,7 +17,7 @@
 import { Part } from "./geom.js";
 import { addGableRoof, addSkirtRoof } from "./luoyang-street.js";
 import { SIGN_W_FRAC, SIGN_W_MAX } from "./sign-clearance.js";
-import { LUOYANG_THEME, LUOYANG_BUILDING_PALETTES, themeFor } from "./city-themes.js";
+import { LUOYANG_THEME, LUOYANG_BUILDING_PALETTES, avenueThemeFor } from "./city-themes.js";
 
 // 겹처마(관아·고택) 열린 건물의 가로 현판 내림값(m).
 // 아래 겹처마 띠 끝단(아랫면 h-0.182)과 주랑 들보(h-0.42~h-0.22)가 현판 글씨 윗획(h-0.28)보다
@@ -143,8 +143,12 @@ export function luoyangBuildingPlan(layout) {
 //  · market(개봉)        : 처마 아래 오색 비단 발란스·금테, 벽 상단 금테 띠
 //  · tang-corridor(서안) : 겹처마 주랑 주칠 난간(기둥 사이 |lx|≥3.5m)
 //  · watertown(항주)     : 백벽 하단 화이트 플라스터 띠 + 먹선, 처마 끝 매화
-function decorateAccent(g, lp, theme, P) {
-  const { w, h, variant } = g;
+//  · garden-lattice(소주) : 백벽 하단 청석 부조 띠 + 격자 살, 처마 끝 매화 문양
+//  · shu-brocade(성도)   : 촉금(蜀錦) 세로 비단 폭·금테(문 양옆 |lx|≥3.5m) + 처마 금테
+//  · salt-gold(양주)     : 연금 띠 + 남청 테 + 처마 끝 호박 등롱 2 (염상 저택의 밤 밝힘)
+//  · imperial-bronze(금릉): 청동 부조 띠 + 청동 못 장식 + 처마 끝 청동 두공 (제국 황도의 장엄)
+function decorateAccent(g, lp, theme, P, addBulb = null) {
+  const { w, d, h, variant } = g;
   const zf = g.d / 2;
   const half = w / 2;
   if (theme.accent === "market") {
@@ -187,6 +191,85 @@ function decorateAccent(g, lp, theme, P) {
       lp.blob([x, h - 0.12, zf + 0.95], 0.15, 0.12, 0.15, 0xf2b6cc, 5, 2);
       lp.blob([x + s * 0.14, h - 0.24, zf + 0.9], 0.11, 0.09, 0.11, 0xf6e6ee, 4, 2);
       lp.blob([x - s * 0.12, h - 0.02, zf + 1.02], 0.1, 0.08, 0.1, 0x4a8a56, 4, 2);
+    }
+  } else if (theme.accent === "garden-lattice") {
+    // 백벽 하단 청석 부조 띠 + 격자 살(높이 0.3m — 수직 부재 1m 미만) + 처마 끝 매화 문양
+    const a = PILLAR_MIN_X; // 문·간판 보호 구역(|lx|<3.4m) 바깥부터
+    if (half - a > 0.5) {
+      for (const s of [-1, 1]) {
+        const len = half - a - 0.15, x = s * (a + len / 2);
+        lp.box(len, 0.3, 0.05, 0xe6e8e2, x, 0.74, zf + 0.03);
+        lp.box(len, 0.06, 0.07, P.trim, x, 0.93, zf + 0.04);
+        lp.box(len, 0.06, 0.07, P.trim, x, 0.55, zf + 0.04);
+        for (const k of [-0.28, 0, 0.28]) lp.box(0.05, 0.3, 0.06, P.beam, x + len * k, 0.74, zf + 0.045);
+      }
+    }
+    for (const s of [-1, 1]) {
+      const x = s * (half - 0.85);
+      lp.blob([x, h - 0.14, zf + 0.95], 0.13, 0.1, 0.13, 0xe8a8c0, 5, 2);
+      lp.blob([x + s * 0.12, h - 0.26, zf + 0.9], 0.1, 0.08, 0.1, 0xf4e0e8, 4, 2);
+      lp.blob([x - s * 0.1, h - 0.04, zf + 1.0], 0.09, 0.07, 0.09, 0x4a8a56, 4, 2);
+    }
+  } else if (theme.accent === "shu-brocade") {
+    // 촉금(蜀錦) 세로 비단 폭 — 문 양옆(|lx|≥3.5m)에 붉은·금빛·비취 자수 띠 (겹처마는 주랑 기둥을 피해 생략)
+    const bx = PILLAR_MIN_X + 0.45;
+    if (variant !== "double-eave" && half - bx > 0.5) {
+      for (const s of [-1, 1]) {
+        const x = s * bx;
+        lp.box(0.46, 1.5, 0.05, P.cloth[0], x, h - 1.15, zf + 0.94);
+        lp.box(0.5, 0.09, 0.07, 0xd9b13d, x, h - 0.42, zf + 0.95);
+        lp.box(0.5, 0.09, 0.07, 0xd9b13d, x, h - 1.88, zf + 0.95);
+        lp.box(0.18, 0.18, 0.07, P.cloth[1], x, h - 1.15, zf + 0.97);
+        lp.box(0.46, 0.07, 0.06, 0xd9b13d, x, h - 0.78, zf + 0.96);
+        lp.box(0.46, 0.07, 0.06, 0xd9b13d, x, h - 1.52, zf + 0.96);
+      }
+    }
+    // 벽 하단 촉금 띠(문 좌우 |lx|≥3.5m) + 처마 위 금빛 테두리(현판 위)
+    const a = PILLAR_MIN_X;
+    if (half - a > 0.5) {
+      for (const s of [-1, 1]) {
+        const len = half - a - 0.15, x = s * (a + len / 2);
+        lp.box(len, 0.24, 0.06, P.cloth[0], x, 0.8, zf + 0.03);
+        lp.box(len, 0.05, 0.08, P.cloth[1], x, 0.95, zf + 0.04);
+        lp.box(len, 0.05, 0.08, 0xd9b13d, x, 0.65, zf + 0.04);
+      }
+    }
+    lp.box(w + 0.02, 0.1, 0.08, 0xd9b13d, 0, h + 0.06, zf + 0.03);
+  } else if (theme.accent === "salt-gold") {
+    // 연금 띠 + 남청 테 (벽 하단 |lx|≥3.5m) + 처마 끝 호박 등롱 2 (현판 바깥·문 보호 구역 밖)
+    const a = PILLAR_MIN_X;
+    if (half - a > 0.5) {
+      for (const s of [-1, 1]) {
+        const len = half - a - 0.15, x = s * (a + len / 2);
+        lp.box(len, 0.22, 0.06, 0xd9a83a, x, 0.84, zf + 0.03);
+        lp.box(len, 0.05, 0.08, 0x2f4f8a, x, 1.0, zf + 0.04);
+        lp.box(len, 0.05, 0.08, 0x2f4f8a, x, 0.68, zf + 0.04);
+      }
+    }
+    if (addBulb) {
+      const lampX = Math.max(Math.min(w * 0.36, 2.3) + 0.5, PILLAR_MIN_X + 0.3);
+      if (lampX < half - 0.15) for (const s of [-1, 1]) {
+        lp.box(0.07, 0.07, 0.85, P.beam, s * lampX, h - 0.62, zf + 0.42);
+        lp.box(0.05, 0.28, 0.05, P.beam, s * lampX, h - 0.78, zf + 0.82);
+        addBulb(s * lampX, h - 1.06, zf + 0.82, s > 0, 0.95);
+      }
+    }
+  } else if (theme.accent === "imperial-bronze") {
+    // 청동 부조 띠 + 청동 못 장식(벽 하단 |lx|≥3.5m) + 처마 끝 청동 두공
+    const a = PILLAR_MIN_X;
+    if (half - a > 0.5) {
+      for (const s of [-1, 1]) {
+        const len = half - a - 0.15, x = s * (a + len / 2);
+        lp.box(len, 0.26, 0.07, 0x8a7a4a, x, 0.92, zf + 0.035);
+        lp.box(len, 0.05, 0.09, 0x2a2622, x, 1.07, zf + 0.045);
+        lp.box(len, 0.05, 0.09, 0x2a2622, x, 0.77, zf + 0.045);
+        for (const k of [-0.32, 0, 0.32]) lp.blob([x + len * k, 0.92, zf + 0.075], 0.07, 0.09, 0.05, 0xc8a85a, 5, 2);
+      }
+    }
+    for (const s of [-1, 1]) {
+      const x = s * (half - 0.88);
+      lp.box(0.24, 0.24, 0.24, 0x8a7a4a, x, h - 0.12, zf + 0.92);
+      lp.box(0.3, 0.08, 0.3, 0xc8a85a, x, h - 0.26, zf + 0.92);
     }
   }
   return lp;
@@ -350,7 +433,7 @@ function decorate(g, lp, lg, bulbs, theme = LUOYANG_THEME) {
     lp.box(0.5, 1.65, 0.045, P.cloth[1], bx, h - 1.28, zf + 0.95);
     lp.box(0.5, 0.08, 0.05, P.trim, bx, h - 0.48, zf + 0.95);
   }
-  if (theme.accent) decorateAccent(g, lp, theme, P);
+  if (theme.accent) decorateAccent(g, lp, theme, P, addBulb);
   return lp;
 }
 
@@ -370,9 +453,9 @@ export function avenueSignDrop(layout, el, theme) {
   const open = el.open ?? !!el.sign;
   return open && el.sign ? DOUBLE_EAVE_SIGN_DROP : 0;
 }
-/** hub-layout.js 건설 시점용: 테마가 있는 도시(낙양·개봉·서안·항주)만 현판 내림값을 돌려준다. */
+/** hub-layout.js 건설 시점용: 테마가 있는 도시(낙양·1차 3곳·2차 4곳)만 현판 내림값을 돌려준다. */
 export function cityAvenueSignDrop(layout, el) {
-  const theme = themeFor(layout && layout.id);
+  const theme = avenueThemeFor(layout && layout.id);
   return theme ? avenueSignDrop(layout, el, theme) : 0;
 }
 /** 낙양 파일럿 호환 래퍼. */
