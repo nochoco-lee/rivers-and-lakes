@@ -89,3 +89,75 @@ test("규칙: 발도 중 무기 강제 수납 금지 · cancelActionClip · atta
   assert.match(actions, /cancelActionClip\?\.\(\)/);
   assert.match(actions, /attackSpeedFactor/);
 });
+
+test("anims_transition.gltf: 발도/납도 전환 클립 4종(draw_hip · stow_hip · draw_back · stow_back) swapAt · hits 없음 · 0.2~0.3s · scale 트랙 0", () => {
+  const g = readJson("../assets/models/anims_transition.gltf");
+  const boneNames = g.nodes.filter((n: any) => n.name.startsWith("mixamorig:")).map((n: any) => n.name);
+  assert.equal(boneNames.length, 24, "공용 24본");
+  const names = g.animations.map((a: any) => a.name);
+  const scaleTracks = g.animations.flatMap((a: any) => a.channels).filter((c: any) => c.target.path === "scale");
+  assert.equal(scaleTracks.length, 0, "scale 트랙 0개");
+  for (const b of g.buffers) {
+    const buf = Buffer.from(b.uri.split(",")[1], "base64");
+    const f = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    for (let i = 0; i < f.length; i++) assert.ok(Number.isFinite(f[i]), `비유한 float @${i}`);
+  }
+  const expected: Array<[string, string, string]> = [
+    ["draw_hip", "sword", "hip"],
+    ["stow_hip", "sword", "hip"],
+    ["draw_back", "staff", "back"],
+    ["stow_back", "staff", "back"],
+  ];
+  for (const [clipName, weapon, slot] of expected) {
+    assert.ok(names.includes(clipName), `클립 누락: ${clipName}`);
+    const meta = g.extras?.clipDefs?.[clipName];
+    assert.ok(meta, `extras.clipDefs.${clipName} 존재`);
+    assert.equal(meta.role, "transition", `${clipName}.role`);
+    assert.equal(meta.weapon, weapon, `${clipName}.weapon`);
+    assert.equal(meta.slot, slot, `${clipName}.slot`);
+    assert.equal(meta.loop, false, `${clipName}.loop`);
+    assert.ok(meta.duration >= 0.2 && meta.duration <= 0.3, `${clipName}.duration=${meta.duration}`);
+    assert.ok(meta.swapAt > 0 && meta.swapAt < meta.duration, `${clipName}.swapAt=${meta.swapAt}`);
+    assert.equal(meta.hits, undefined, `${clipName}.hits 없어야 함`);
+  }
+});
+
+test("anims_sword.gltf: 4종(sword_quick · sword_heavy · sword_spin · dao_cleave) 다연타 메타데이터 · 24본 · scale 트랙 0 · 유한 float", () => {
+  const g = readJson("../assets/models/anims_sword.gltf");
+  const boneNames = g.nodes.filter((n: any) => n.name.startsWith("mixamorig:")).map((n: any) => n.name);
+  assert.equal(boneNames.length, 24, "공용 24본");
+  const names = g.animations.map((a: any) => a.name);
+  const scaleTracks = g.animations.flatMap((a: any) => a.channels).filter((c: any) => c.target.path === "scale");
+  assert.equal(scaleTracks.length, 0, "scale 트랙 0개");
+  for (const b of g.buffers) {
+    const buf = Buffer.from(b.uri.split(",")[1], "base64");
+    const f = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    for (let i = 0; i < f.length; i++) assert.ok(Number.isFinite(f[i]), `비유한 float @${i}`);
+  }
+  const expected: Array<[string, string]> = [
+    ["sword_quick", "sword"],
+    ["sword_heavy", "sword"],
+    ["sword_spin", "sword"],
+    ["dao_cleave", "dao"],
+  ];
+  for (const [clipName, weapon] of expected) {
+    assert.ok(names.includes(clipName), `클립 누락: ${clipName}`);
+    const meta = g.extras?.clipDefs?.[clipName];
+    assert.ok(meta, `extras.clipDefs.${clipName} 존재`);
+    assert.equal(meta.role, "family", `${clipName}.role`);
+    assert.equal(meta.weapon, weapon, `${clipName}.weapon`);
+    assert.equal(meta.loop, false, `${clipName}.loop`);
+    assert.ok(meta.duration >= 1.8 && meta.duration <= 3.0, `${clipName}.duration=${meta.duration}`);
+    assert.ok(meta.cancelAfter > 0 && meta.cancelAfter <= meta.duration, `${clipName}.cancelAfter`);
+    assert.equal(meta.dodgeCancel, true, `${clipName}.dodgeCancel`);
+    assert.equal(meta.superArmor, true, `${clipName}.superArmor`);
+    assert.ok(meta.hits.length >= 4 && meta.hits.length <= 6, `${clipName}.hits=${meta.hits.length}`);
+    let prev = 0, sum = 0;
+    for (const h of meta.hits) {
+      assert.ok(h.t > prev && h.t < meta.duration, `${clipName}.hit.t=${h.t}`);
+      prev = h.t;
+      sum += h.dmgRatio;
+    }
+    assert.ok(Math.abs(sum - 1) < 1e-6, `${clipName} dmgRatio sum=${sum}`);
+  }
+});
