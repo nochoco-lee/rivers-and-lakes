@@ -1,7 +1,7 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { clampStanding } from "./rules.js";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubGeo, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, WORLD_ROUTES, distToSeg, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
+import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubGeo, hubLayoutOf, hubArrivalRadius, hubPreviewDropRadius, hubPreviewRadius, portWorldPos, riverAtWorld, riverSegments, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
 import { GAME_KM_PER_METER, formatLi, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
 import { M, S, checkTitleChange } from "./state.js";
 import { addGroundPatch, box, cyl, label, mat, scene, tuftGeometry, tuftMaterial } from "./scene.js";
@@ -11,7 +11,7 @@ import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsE
 import { windMat } from "./wind.js";
 import { texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { corridorBaseHeight, hubBaseElevation, lakeAtWorld, lakesInRect, riverElevationAt, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { hubBaseElevation, lakeAtWorld, lakesInRect, riverElevationAt, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { SECT_PALETTE, building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
@@ -31,6 +31,7 @@ import { clearBuildingAO } from "./building-ao.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
 import { canalBridgeZs, layoutRoadSegments, terraceTopAt } from "./road-grounding.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
+import { imperialRoadRunsForChunk, imperialRoadTerrainSegments, nearestImperialRoad, roadsideInnBeaconPlan } from "./imperial-road.js";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -53,16 +54,92 @@ export let hubPreviews = new Map(); // 거점 id -> {group} 야외에서 미리 
 let _wildRoadSegs = null;
 function wildRoadSegs() {
   if (_wildRoadSegs) return _wildRoadSegs;
-  _wildRoadSegs = [];
-  for (const rt of WORLD_ROUTES) {
-    const a = hubWorldPos(rt.from), b = hubWorldPos(rt.to);
-    if (a && b) _wildRoadSegs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z });
-  }
+  // 산봉우리·소품이 굽은 관도 중심선을 막지 않도록 곡선 조각(24m)을 쓴다.
+  _wildRoadSegs = imperialRoadTerrainSegments(24).map((s) =>
+    ({ ax: s.ax, az: s.az, bx: s.bx, bz: s.bz }));
   return _wildRoadSegs;
 }
 export function hashRand(cx, cz, salt) { // 결정적 절차 생성 (같은 청크는 같은 풍경)
   let seed = (cx * 374761393 + cz * 668265263 + salt * 2246822519) >>> 0;
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+}
+// ---------- 굽은 관도 리본 (imperial-road.js) ----------
+const WILD_ROAD_LIFT = 0.075;
+function roadPatchRoll(x, z) { // 4m 격자 결정적 난수 (깊은 야생의 드문 흙 끊김·색 얼룩)
+  let s = (Math.floor(x / 4) * 374761393 + Math.floor(z / 4) * 668265263) >>> 0;
+  s = (s * 1664525 + 1013904223) >>> 0;
+  return s / 4294967296;
+}
+/** 청크 하나의 굽은 관도 메시(1 draw call): 품질따라 폭·색이 변하고 물 위에서는 끊긴다. */
+function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
+  const runs = imperialRoadRunsForChunk(cx, cz, CHUNK);
+  if (!runs.length) return null;
+  const positions = [], colors = [], indices = [];
+  const cRoad = new THREE.Color(pal.road);
+  const cDirt = new THREE.Color(0x9a8660);
+  const cGround = new THREE.Color(pal.ground);
+  const tone = new THREE.Color(), center = new THREE.Color(), edge = new THREE.Color();
+  // 1m 표본마다 중심·양 가장자리의 물을 검사 — 강·호수 위로 관도판이 지나지 않는다.
+  const wetAt = (s) => {
+    const hw = s.halfWidth, px = s.tz, pz = -s.tx;
+    for (const off of [-hw, 0, hw]) {
+      const wx = s.x + px * off, wz = s.z + pz * off;
+      if (riverAtWorld(wx, wz).inWater) return true;
+      const lake = lakeAtWorld(wx, wz);
+      if (lake && lake.inside) return true;
+    }
+    return false;
+  };
+  const isGap = (s) => s.quality < 0.22 && roadPatchRoll(s.x, s.z) < 0.16;
+  const addRun = (pts) => {
+    const base = positions.length / 3;
+    for (const s of pts) {
+      const q = s.quality;
+      const mottle = (roadPatchRoll(s.x + 11, s.z - 7) - 0.5) * 0.07;
+      tone.copy(cRoad).lerp(cDirt, (1 - q) * 0.85);
+      center.copy(tone).lerp(cGround, (1 - q) * 0.42 + mottle);
+      edge.copy(tone).lerp(cGround, 0.20 + (1 - q) * 0.55 + mottle);
+      const hw = s.halfWidth * (1 - (1 - q) * 0.10);
+      const px = s.tz, pz = -s.tx;
+      for (const [frac, col] of [[-1, edge], [-0.66, center], [0.66, center], [1, edge]]) {
+        const wx = s.x + px * hw * frac, wz = s.z + pz * hw * frac;
+        positions.push(wx - originX, wildTerrainHeight(wx, wz) + WILD_ROAD_LIFT, wz - originZ);
+        colors.push(col.r, col.g, col.b);
+      }
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = base + i * 4, b = base + (i + 1) * 4;
+      for (let c = 0; c < 3; c++) {
+        const iL = a + c, iR = a + c + 1, iLn = b + c, iRn = b + c + 1;
+        indices.push(iL, iR, iLn, iLn, iR, iRn);
+      }
+    }
+  };
+  for (const run of runs) {
+    let cur = [];
+    const flush = () => { if (cur.length >= 3) addRun(cur); cur = []; };
+    for (const s of run.points) {
+      if (wetAt(s) || isGap(s)) flush();
+      else cur.push(s);
+    }
+    flush();
+  }
+  if (!positions.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+    vertexColors: true, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }));
+  mesh.position.set(0, gy, 0);
+  mesh.castShadow = false; mesh.receiveShadow = true;
+  mesh.userData.wildRoad = true;
+  tagOccluderMesh(mesh, "never");
+  group.add(mesh);
+  return mesh;
 }
 export function buildWildChunk(cx, cz, ctx = null) {
   // ctx: 거점 외곽 서라운드용 {worldX0, worldZ0, parent, visualOnly, groundY}.
@@ -142,46 +219,9 @@ export function buildWildChunk(cx, cz, ctx = null) {
     }
     return Math.hypot(hw.x - wx, hw.z - wz) > 34 + clearance;
   });
-  // 길: 거점 간 길 그래프 직선에 가까운 청크에는 관도를 깐다 (방향을 따라가기 쉽게).
-  // 강·호수를 건너는 구간은 관도를 끊는다 (2026-12-31 사용자 제보) — 물 위는
-  // 다리 상판(bridgePoints)만 잇고, 관도 돌판이 수면을 가로지르면 안 된다.
-  for (const r of WORLD_ROUTES) {
-    const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
-    if (distToSeg(centerWorldX, centerWorldZ, a.x, a.z, b.x, b.z) < CHUNK * 0.72) {
-      const ang = Math.atan2(b.x - a.x, b.z - a.z);
-      const hx = Math.sin(ang), hz = Math.cos(ang);      // 길 진행 방향
-      const px = Math.cos(ang), pz = -Math.sin(ang);     // 길 폭 방향
-      const halfLen = (CHUNK + 2) / 2;
-      const inWaterAt = (t) => {
-        for (const off of [-2.75, 0, 2.75]) {
-          const wx = centerWorldX + hx * t + px * off;
-          const wz = centerWorldZ + hz * t + pz * off;
-          if (riverAtWorld(wx, wz).inWater) return true;
-          const lake = lakeAtWorld(wx, wz);
-          if (lake && lake.inside) return true;
-        }
-        return false;
-      };
-      // 1m 간격 샘플로 물 밖 구간만 남긴다. 다리 상판이 물 구간을 대신 잇는다.
-      let runStart = null;
-      const flushRun = (runEnd) => {
-        if (runStart === null || runEnd - runStart < 3) return;
-        const mid = (runStart + runEnd) / 2;
-        const road = box(5.5, 0.07, runEnd - runStart, pal.road,
-          lx + hx * mid, gy + corridorBaseHeight(centerWorldX + hx * mid, centerWorldZ + hz * mid) + 0.065,
-          lz + hz * mid, M.chunkGroup, "dirt"); // 지면과 분리
-        tagOccluderMesh(road, "never");
-        road.rotation.y = ang; road.castShadow = false;
-        road.userData.wildRoad = true;
-      };
-      for (let t = -halfLen; t <= halfLen; t += 1) {
-        if (inWaterAt(t)) { flushRun(t - 0.5); runStart = null; }
-        else if (runStart === null) runStart = t - 0.5;
-      }
-      flushRun(halfLen);
-      break;
-    }
-  }
+  // 길: 굽은 관도 리본 (imperial-road.js). 거점 근처는 넓고 또렷한 관도, 멀수록
+  // 좁고 흐려지는 흙길. 강·호수 위는 1m 표본으로 끊고 다리 상판이 대신 잇는다.
+  buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group);
   // 강 확장 (spec-review 18번): 강마다 폭이 있는 수로로 그린다. 예전 9m 장식
   // 물줄기를 폭(장강 64m·황하 56m·운하 28m) 있는 리본으로 교체하고, 둑 띠와
   // 물 판정(회전 물 구역: 얕은 물가 걷기 느려짐·경공 수면 달리기)을 함께 등록한다.
@@ -481,6 +521,9 @@ export function buildWildChunk(cx, cz, ctx = null) {
     if (onLake(x, z)) continue;
     if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1.2 &&
         Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
+    // 굽은 관도 위·길 가장자리에는 나무·바위가 길 한가운데 자라지 않게 비운다
+    const propRoad = nearestImperialRoad(x + originX, z + originZ, 14);
+    if (propRoad && propRoad.distance < propRoad.halfWidth + 2.2) continue;
     const y0 = groundAt(x, z);
     if (info.terrain === "mountain" && r < 0.24) {
       // 크기 분포: 작은 봉우리 위주에 큰 산·거봉이 드물게 섞인다 (landform-shape).
@@ -523,7 +566,11 @@ export function buildWildChunk(cx, cz, ctx = null) {
     else if (r < 0.85) rockAt(x, z, y0, 0.8 + rand() * 0.9,
       info.terrain === "snow" ? 0xaab8bc : 0x8a8a90,
       info.terrain === "snow" ? 0xe8f0f2 : 0x5a8a4a);
-    else lanternAt(x, z, y0);
+    else if (r < 0.94) rockAt(x, z, y0, 1.2 + rand() * 0.7,
+      info.terrain === "snow" ? 0xaab8bc : 0x8a8a90,
+      info.terrain === "snow" ? 0xe8f0f2 : 0x5a8a4a);
+    else tree(x, z, y0, pal.leaf);
+    // 야생에 홀로 서는 등롱은 두지 않는다 (2027-01-01 사용자 지시) — 등롱은 객잔·부두 같은 사람 사는 곳에만.
   }
   const shrubCount = nearHub ? 0
     : info.terrain === "desert" ? 2 : info.terrain === "snow" ? 3 : 5;
@@ -535,6 +582,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
     if (onLake(x, z)) continue;
     if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1 &&
         Math.abs(z - siteZ) < siteSize.d / 2 + 1) continue;
+    const shrubRoad = nearestImperialRoad(x + originX, z + originZ, 10);
+    if (shrubRoad && shrubRoad.distance < shrubRoad.halfWidth + 0.4) continue;
     const leaf = info.terrain === "desert" ? 0x8a8a5a
       : info.terrain === "snow" ? 0x94a6a4 : pal.leaf;
     shrub(x, z, groundAt(x, z), leaf);
@@ -543,13 +592,35 @@ export function buildWildChunk(cx, cz, ctx = null) {
   // 정보·의뢰 거점이다 (roadside-inn.js). 서라운드(visualOnly)에서는 건물만
   // 미리 보이고 부지 등록은 야외 청크에서만 한다.
   if (siteKind === "inn") {
+    // 길가 객잔은 문 앞 등롱·실내 불빛이 켜진 따뜻한 곳 (기본 lamps=true)
     building(siteX, siteZ, ROADSIDE_INN_SIZE.w, ROADSIDE_INN_SIZE.d,
       ROADSIDE_INN_SIZE.h, gy, 0xe8dcc0, 0x4a4a55, "길가 객잔", { ao: false });
+    // 4방향 inner(13m)·outer(26m) 등롱 8개 — 안개 속에서도 outer→inner→객잔 유도선
+    // (2027-01-01 사용자 규칙: 등롱 하나를 발견하면 다음 등롱을 따라 객잔을 찾는다).
+    for (const b of roadsideInnBeaconPlan(siteX, siteZ)) {
+      const baseAngle = Math.atan2(b.z - siteZ, b.x - siteX);
+      const tries = [[0, 0], [0.35, 0], [-0.35, 0], [0.7, 0], [-0.7, 0],
+        [0, 1.6], [0, -1.6], [0.5, 1.4], [-0.5, 1.4]];
+      for (const [da, dr] of tries) {
+        const ang = baseAngle + da, rad = b.radius + dr;
+        const bx = siteX + Math.cos(ang) * rad, bz = siteZ + Math.sin(ang) * rad;
+        if (insideHubArea(bx, bz)) continue; // 거점 건물 안에는 세우지 않는다
+        const bwx = bx + originX, bwz = bz + originZ;
+        if (riverAtWorld(bwx, bwz).inWater) continue;
+        const lake = lakeAtWorld(bwx, bwz);
+        if (lake && (lake.inside || lake.dist < lake.influence)) continue;
+        const road = nearestImperialRoad(bwx, bwz, 12);
+        if (road && road.distance < road.halfWidth + 0.9) continue; // 길 한가운데 말고 길옆에
+        lanternAt(bx, bz, groundAt(bx, bz));
+        break;
+      }
+    }
     if (!ctx) registerRoadsideInn(cx, cz, siteX, siteZ,
       siteX + originX, siteZ + originZ);
   } else if (siteKind === "shrine") {
+    // 폐사찰은 버려진 곳 — 문 앞 등롱·실내 불빛을 끄고 어둡게 (2027-01-01 사용자 지시)
     building(siteX, siteZ, ROADSIDE_SHRINE_SIZE.w, ROADSIDE_SHRINE_SIZE.d,
-      ROADSIDE_SHRINE_SIZE.h, gy, 0xd8c8b0, 0x7a4a3a, "폐사찰", { ao: false });
+      ROADSIDE_SHRINE_SIZE.h, gy, 0xd8c8b0, 0x7a4a3a, "폐사찰", { ao: false, lamps: false });
   }
   const myColliders = colliders.splice(collBefore); // 청크 언로드 시 함께 제거
   const myPlatforms = platforms.splice(platBefore);

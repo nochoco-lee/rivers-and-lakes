@@ -227,6 +227,11 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   if (opts.ao !== false) addBuildingAO(x, z, w, d, hWall, baseY, rotY);
   const saved = M.chunkGroup; M.chunkGroup = g;
   const accent = FACILITY_ACCENT[facility] ?? 0x7a4a32;
+  // lamps:false — 폐사찰처럼 버려진 건물: 문 앞 등롱·실내 불빛·창호 불빛을 모두 끈다.
+  // 기본(true)이라 거점의 999개 열린 건물은 그대로다.
+  const lit = opts.lamps !== false;
+  const winColor = lit ? 0xffd9a0 : 0x2f343c;
+  const winGlow = lit ? 0.75 : 0.08;
   const WOODC = 0x8a6a48, DARK = 0x4a3826;
   // 로컬 박스 → 월드 AABB 충돌 (90도 단위 회전이라 축이 맞는다)
   const colLocal = (lx, lz, lw, ld, top) => {
@@ -276,14 +281,14 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     box(0.55, 0.2, 0.55, DARK, sx * (w / 2 - 0.1), hWall - 0.12, d / 2 + 0.1); // 공포 받침
     if (segW > 1.7) {
       const wx = sx * (doorW / 2 + segW / 2);
-      box(1.0, 1.05, 0.07, 0xffd9a0, wx, 1.75, d / 2 + 0.03).material = glowMat(0xffd9a0, 0.75);
+      box(1.0, 1.05, 0.07, winColor, wx, 1.75, d / 2 + 0.03).material = glowMat(winColor, winGlow);
       box(1.06, 0.09, 0.09, DARK, wx, 2.3, d / 2 + 0.03);
       box(1.06, 0.09, 0.09, DARK, wx, 1.2, d / 2 + 0.03);
       // 창호 살 (격자 문양)
       for (const off of [-0.25, 0, 0.25]) box(0.045, 1.05, 0.09, DARK, wx + off, 1.75, d / 2 + 0.05);
       box(1.0, 0.045, 0.09, DARK, wx, 1.75, d / 2 + 0.05);
     }
-    box(0.07, 1.0, 0.95, 0xffd9a0, sx * (w / 2 + 0.02), 1.75, 0).material = glowMat(0xffd9a0, 0.75); // 옆창
+    box(0.07, 1.0, 0.95, winColor, sx * (w / 2 + 0.02), 1.75, 0).material = glowMat(winColor, winGlow); // 옆창
   }
   if (pagoda) { // 1층 외벽: 넓은 면마다 창호와 붉은 기둥을 리듬감 있게 채운다
     const doorHalf = doorW / 2 + 1.4;
@@ -294,7 +299,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
         const px = -(w / 2 - 2.4) + ((w - 4.8) * i) / n;
         if (sz === 1 && (Math.abs(px) < doorHalf || Math.abs(Math.abs(px) - existWin) < 1.3)) continue;
         if (i % 2 === 0) {
-          box(1.0, 1.0, 0.07, 0xffd9a0, px, 1.75, sz * (d / 2 + 0.03)).material = glowMat(0xffd9a0, 0.7);
+          box(1.0, 1.0, 0.07, winColor, px, 1.75, sz * (d / 2 + 0.03)).material = glowMat(winColor, winGlow);
           box(1.1, 0.1, 0.1, DARK, px, 2.33, sz * (d / 2 + 0.05));
           box(1.1, 0.1, 0.1, DARK, px, 1.17, sz * (d / 2 + 0.05));
           box(0.06, 1.14, 0.1, DARK, px - 0.56, 1.75, sz * (d / 2 + 0.05));
@@ -310,7 +315,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
       for (let i = 0; i <= n; i++) {
         const pz = -(d / 2 - 2.4) + ((d - 4.8) * i) / n;
         if (i % 2 === 0) {
-          box(0.07, 1.0, 1.0, 0xffd9a0, sx * (w / 2 + 0.03), 1.75, pz).material = glowMat(0xffd9a0, 0.7);
+          box(0.07, 1.0, 1.0, winColor, sx * (w / 2 + 0.03), 1.75, pz).material = glowMat(winColor, winGlow);
           box(0.1, 0.1, 1.1, DARK, sx * (w / 2 + 0.05), 2.33, pz);
           box(0.1, 0.1, 1.1, DARK, sx * (w / 2 + 0.05), 1.17, pz);
           box(0.1, 1.14, 0.06, DARK, sx * (w / 2 + 0.05), 1.75, pz - 0.56);
@@ -343,7 +348,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     vboard.position.set(L.vboardX, L.vboardY, d / 2 + 0.46);
     signGroup.add(vboard);
   }
-  for (const side of [-1, 1]) {
+  if (lit) for (const side of [-1, 1]) {
     const lampColor = facility === "gisaeng" || facility === "gambling" ? 0xd94f3d : 0xf2c14e;
     const lampMesh = cyl(L.lampR, L.lampR, L.lampH, lampColor,
       side * L.lampX, L.lampY, L.lampZ, signGroup);
@@ -355,8 +360,8 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
       : facility === "blackmarket" ? 0xb46ae8 : 0xffa050,
       facility === "gisaeng" ? 2.0 : 1.4, 15);
   }
-  // 실내 불빛: 창호로 새는 빛 + 실내 점광원 하나
-  {
+  // 실내 불빛: 창호로 새는 빛 + 실내 점광원 하나 (lamps:false 면 끈다)
+  if (lit) {
     const inner = new THREE.Object3D();
     inner.position.set(0, 2.1, 0); g.add(inner);
     registerLantern(inner, 0xffb060, 1.25, 13);

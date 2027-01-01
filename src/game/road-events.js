@@ -11,7 +11,7 @@
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
 import { GEOGRAPHY, WORLD_ROUTES, hubGeo, hubWorldPos, sectDefs, terrainAtWorld } from "./data.js";
 import { patrolRouteCandidates } from "./road-rumors.js";
-import { GAME_KM_PER_METER, formatLi, haversineKm, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
+import { GAME_KM_PER_METER, formatGameMeters, formatLi, haversineKm, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
 import { M, S, checkTitleChange } from "./state.js";
 import { box, cyl, label } from "./scene.js";
 import { makeNpc } from "./characters.js";
@@ -22,7 +22,8 @@ import { locationById } from "./map.js";
 import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js";
 import { reactWitnessesToDown } from "./witness-reaction.js";
 import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js";
-import { insideRoadsideInn } from "./roadside-inn.js";
+import { insideRoadsideInn, nearestRoadsideInn } from "./roadside-inn.js";
+import { ROAD_AMBUSH_INN_CLEARANCE, ambushLateralFromRoll, bushAmbushAllowed, hubEdgeDistanceAt, isOnImperialRoad, nearestImperialRoad, roadsideAmbushPoint } from "./imperial-road.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
 import { recoverGraceActive } from "./down-recovery.js";
 import { groundHeight } from "./physics.js";
@@ -352,6 +353,52 @@ export function ensureAmbientPatrols() {
     sectId: c.sect.id, sectName: c.sect.name, faction: c.sect.faction,
     patrolLabel: c.sect.patrolLabel,
   });
+}
+
+// ---------- 관도 옆 수풀 산적 매복 (2027-01-01 사용자 지시) ----------
+// 관도를 따라가다 보면 길 옆 12~22m 수풀·바위 그늘에서 녹림이 튀어나와 달려든다.
+// 거점·객잔 안전 구역, 회복 유예, 활성 사건 상한을 지키고 명확한 쿨다운을 둔다.
+export const BUSH_AMBUSH_INTERVAL_M = 160; // 이만큼 걸을 때마다 한 번씩 조건을 본다
+export const BUSH_AMBUSH_TRIGGER_DIST = 32; // 이 거리 안에 들면 수풀에서 튀어나온다
+export function trySpawnBushAmbush() {
+  const w = S.wilderness;
+  if (!w) return null;
+  const pw = { x: w.worldX, z: w.worldZ };
+  const road = nearestImperialRoad(pw.x, pw.z, 14);
+  const onRoad = isOnImperialRoad(road, 6);
+  const inn = nearestRoadsideInn(ROAD_AMBUSH_INN_CLEARANCE);
+  const active = S.roadEvents.filter((e) => !e.resolved).length;
+  const allowed = bushAmbushAllowed({
+    blocked: !!S.duel || !!S.ride ||
+      !!(S.boatVoyage && S.boatVoyage.state !== "anchored") ||
+      recoverGraceActive(S.player),
+    recoverGrace: false,
+    onRoad,
+    hubEdgeDist: hubEdgeDistanceAt(pw.x, pw.z),
+    innDist: inn ? inn.dist : Infinity,
+    activeCount: active, maxActive: MAX_ACTIVE,
+    lastGameMin: S.roadAmbush ? S.roadAmbush.lastGameMin : null,
+    nowGameMin: S.gameMin,
+  });
+  if (!allowed) return null;
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const lateral = ambushLateralFromRoll(Math.random());
+  const pt = roadsideAmbushPoint(road, side, lateral);
+  const heading = Math.atan2(pw.x - pt.x, pw.z - pt.z); // 수풀에서 길·플레이어 쪽을 본다
+  const ev = createRoadEvent("bandits", {
+    worldX: pt.x, worldZ: pt.z, originHubId: road.from, destHubId: road.to, heading,
+  });
+  ev.bushAmbush = true;
+  ev.lateralOffset = lateral;
+  ev.ambushSide = side;
+  ev.sprung = false;
+  ev.toll = 18;
+  ev.announced = true; // 기본 "길목 산적" 토스트 대신 수풀에서 튀어나오는 순간 전용 토스트
+  // 도망가면 수풀 뒤 야산으로 사라진다
+  ev.hideoutX = pt.x + (pt.x - road.centerX) * 4;
+  ev.hideoutZ = pt.z + (pt.z - road.centerZ) * 4;
+  S.roadAmbush = { lastGameMin: S.gameMin, routeKey: road.routeKey };
+  return ev;
 }
 
 // ---------- 메시 동기화 ----------
@@ -878,8 +925,17 @@ function advanceEvent(ev, dt) {
       }
     }
     if (ev.state === "demand") {
+      // 수풀 매복: 가까이 오기 전엔 수풀에 숨어 있다가, 반경 안에 들면 튀어나와 달려든다
+      if (ev.bushAmbush && !ev.sprung) {
+        if (pw && distP < BUSH_AMBUSH_TRIGGER_DIST) {
+          ev.sprung = true;
+          ev.sprungAtGameMin = S.gameMin;
+          toast(`🌿 길옆 수풀에서 녹림 산적들이 튀어나온다! (${formatGameMeters(distP)} 앞)`, 3200);
+        }
+      }
       if (pw && distP < 42 && distP > 6.5) {
-        moveToward(ev, pw.x, pw.z, 2.6, dt); // 길목을 막으러 다가온다
+        if (!ev.bushAmbush || ev.sprung)
+          moveToward(ev, pw.x, pw.z, ev.bushAmbush ? 4.4 : 2.6, dt); // 길목을 막으러·덮치러 다가온다
       } else if (pw && distP <= 6.5 && !ev.demanded) {
         ev.demanded = true;
         toast(`⚔ 녹림 산적: “통행료 ${ev.toll ?? 20}냥을 내놔! 아니면 검으로 말하자.” (산적에게 상호작용)`, 4600);
@@ -970,6 +1026,15 @@ function syncMeshes(ev) {
 /** sim 틱에서 호출. 거점 안에서도 추상 진행한다. */
 export function updateRoadEvents(dt) {
   if (!S.started) return null;
+  // 관도 옆 수풀 매복: 일정 거리를 걸을 때마다 조건(관도 위·거점/객잔 밖·쿨다운)을 본다
+  if (S.wilderness) {
+    const w = S.wilderness;
+    if (w.bushAmbushAtMeters === undefined) w.bushAmbushAtMeters = w.travelMeters + 220;
+    if (w.travelMeters >= w.bushAmbushAtMeters) {
+      w.bushAmbushAtMeters = w.travelMeters + BUSH_AMBUSH_INTERVAL_M + Math.random() * 140;
+      trySpawnBushAmbush();
+    }
+  }
   const scale = S.wilderness ? 1 : Math.min(10, Math.max(1, S.timeScale / 6));
   ensureAmbientCaravans();
   ensureAmbientPatrols();

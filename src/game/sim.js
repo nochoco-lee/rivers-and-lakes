@@ -43,6 +43,7 @@ import { updateFishing } from "./fishing.js";
 import { canWaterWalk, waterWalkDrainPerSec, isFishingHub, WATER_WALK } from "./fishing-rules.js";
 import { JUMP_CHARGE_MAX_SEC, dashEnergyTickCost, dashShouldContinue, uiInputFocused } from "./movement.js";
 import { waterStateAt } from "./water-state.js";
+import { isOnImperialRoad, nearestImperialRoad, roadSpeedFactor } from "./imperial-road.js";
 
 // 날씨 노출 런타임 상태 (세이브 제외): 직전 틱 야외 노출 여부(전환 토스트 1회용), 한기 경고 쿨다운
 let weatherExposedPrev = false;
@@ -181,8 +182,16 @@ export function step(dt) {
     const uphill = (t.gx * moveWx + t.gz * moveWz) / mlen;
     const wading = S.horse.mounted ? 1
       : waterStateAt(waterAt(p.pos.x, p.pos.z), { feetY: p.pos.y, waterWalk: onWaterWalk }).speedFactor; // 물속에서는 느리다 (답수무흔은 수면 위를 걷는다)
+    // 관도 발걸음 보너스: 잘 닦인 관도(quality > 0.3) 위를 걸으면 최대 +10%.
+    // 길 밖 야생은 그대로(벌점 없음) — 곧은 지름길은 여전히 빠를 수 있다.
+    let roadFactor = 1;
+    if (S.wilderness && !S.horse.mounted) {
+      const w = S.wilderness;
+      const road = nearestImperialRoad(w.worldX0 + p.pos.x, w.worldZ0 + p.pos.z, 9);
+      if (isOnImperialRoad(road)) roadFactor = roadSpeedFactor(road.quality);
+    }
     const spd = (S.horse.mounted ? (currentMountSpeed() ?? HORSE_SPEED) : MOVE_SPEED * moveSpeedScale) * wx.moveFactor *
-      (p.injuryT > 0 ? 0.6 : 1) * slopeSpeedFactor(uphill, t.rough && !S.horse.mounted) * wading;
+      (p.injuryT > 0 ? 0.6 : 1) * slopeSpeedFactor(uphill, t.rough && !S.horse.mounted) * wading * roadFactor;
     applyMove(moveWx * spd * dt, moveWz * spd * dt, !groundedBefore);
     p.yaw = Math.atan2(moveWx, moveWz);
   }

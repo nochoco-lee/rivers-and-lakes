@@ -1,4 +1,5 @@
 import { GEOGRAPHY, WORLD_ROUTES, bridgePoints, distToSeg, hubLayoutOf, hubWorldPos, lonLatFromWorld, nearestRange, portWorldPos, riverAtWorld, riverSegments, terrainAt, terrainAtWorld, worldFromLonLat } from "./data.js";
+import { imperialRoadTerrainSegments } from "./imperial-road.js";
 
 export const WILD_LAKE_WATER_Y = 0.08;
 const LAKE_CELL = 300;
@@ -153,16 +154,15 @@ function hubMasks() {
 let _routeSegs = null;
 function routeSegs() {
   if (_routeSegs) return _routeSegs;
-  _routeSegs = [];
-  for (const rt of WORLD_ROUTES) {
-    const a = hubWorldPos(rt.from), b = hubWorldPos(rt.to);
-    if (!a || !b) continue;
-    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    _routeSegs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, len,
-      ha: hubBaseElevation(rt.from), hb: hubBaseElevation(rt.to),
-      minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x),
-      minZ: Math.min(a.z, b.z), maxZ: Math.max(a.z, b.z) });
-  }
+  // 관도 평탄화 회랑을 imperial-road.js 의 굽은 중심선(48m 조각)에 맞춘다.
+  // 예전 직선 노선 기준으로 깎으면 곡선 도로가 비탈 옆에 뜨거나 기울었다.
+  _routeSegs = imperialRoadTerrainSegments(96).map((s) => {
+    const len = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1;
+    return { ax: s.ax, az: s.az, bx: s.bx, bz: s.bz, len, routeKey: s.routeKey,
+      ha: hubBaseElevation(s.from), hb: hubBaseElevation(s.to),
+      minX: Math.min(s.ax, s.bx), maxX: Math.max(s.ax, s.bx),
+      minZ: Math.min(s.az, s.bz), maxZ: Math.max(s.az, s.bz) };
+  });
   return _routeSegs;
 }
 export function roadElevationAt(wx, wz) {
