@@ -88,6 +88,53 @@ test("기존 6클립(idle·walk·bow·test_raise_arms·fist_horse_twin·swim)은
 // ============================================================
 // 2) 단타 7클립 — 길이·루프·정점
 // ============================================================
+test("단타 7클립 데이터 해시 고정: punch_1·2·kick_1·2 는 그대로, 리메이크 3종(punch_3·punch_4·kick_3)은 새 해시·라벨", () => {
+  // 리메이크 3종: punch_3 왼손 횡훅 · punch_4 오른손 어퍼컷 · kick_3 왼발 돌려차기 (0.50s·21키·loop:false 규격은 그대로)
+  // 나머지 4단타는 예전 코드 경로를 그대로 써서 해시가 바뀌지 않았다.
+  const PINNED: Record<string, { hash: string; label: string }> = {
+    punch_1: { hash: "956aefb3b2cd14b426128dc500822727a6c4c84de5e18574dffc586c4990c5c2", label: "왼손 잽" },
+    punch_2: { hash: "101e644a2af481c22d3cf3f599636e381b925bdcf99ce6917d5cccf31830a71f", label: "오른손 스트레이트" },
+    punch_3: { hash: "33fefc702213e1b0c2d946cb6ffe4234bd604e5ca07d113c37c3170d8604c41f", label: "왼손 횡훅" },
+    punch_4: { hash: "c9987658165b100b7bd4c8367f32b5948b45a3f1b85c625af4bfa79ae3b5c241", label: "오른손 어퍼컷" },
+    kick_1: { hash: "e5f5a4b7db1a4397271eace0241bb5ca81d816c59991a4af62e31b4c633d28f1", label: "왼발 앞차기" },
+    kick_2: { hash: "05b250dff385e2c08bce6cc77a9ca51bf683512bf993417ddc90e261b6e13d62", label: "오른발 앞차기" },
+    kick_3: { hash: "6b2ac3bc6751d1040d1f14b618f51af52949a6ebbe273230bc43f4a20480d8c4", label: "왼발 돌려차기" },
+  };
+  const defs = Object.fromEntries(gltf.extras.clipDefs.map((c: any) => [c.name, c]));
+  const meta = Object.fromEntries((ANIM.BASIC_ATTACK_CLIPS as any[]).map((c) => [c.name, c]));
+  for (const name of BASIC) {
+    assert.equal(baked.get(name)!.hash, PINNED[name].hash, `${name} 데이터 해시`);
+    assert.equal(defs[name].label, PINNED[name].label, `${name} clipDefs 라벨`);
+    assert.equal(meta[name].label, PINNED[name].label, `${name} BASIC_ATTACK_CLIPS 라벨`);
+  }
+  assert.equal(defs.punch_3.label, "왼손 횡훅");
+  assert.equal(defs.punch_4.label, "오른손 어퍼컷");
+  assert.equal(defs.kick_3.label, "왼발 돌려차기");
+});
+
+// 리메이크 3종 구분성: 짝이 되는 기본기(직선 잽·스트레이트·앞차기)와 피크(0.20s) 자세의 "본별 로컬 회전 각도 차" 최대값
+function maxPeakAngleDiff(poseA: Record<string, number[]>, poseB: Record<string, number[]>): { deg: number; bone: string } {
+  let best = 0, bone = "";
+  for (const k of Object.keys(poseB)) {
+    const a = poseA[k] || [0, 0, 0, 1], b = poseB[k];
+    const dot = Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]));
+    const deg = 2 * Math.acos(dot) * 180 / Math.PI;
+    if (deg > best) { best = deg; bone = k.replace(PREFIX, ""); }
+  }
+  return { deg: best, bone };
+}
+test("리메이크 3종 구분성: 피크(0.20s)에서 짝 대비 최대 관절 각도 차가 35° 이상 (punch_1↔3 · punch_2↔4 · kick_1↔3)", () => {
+  const pairs: Array<[string, Record<string, number[]>, Record<string, number[]>]> = [
+    ["punch_1 vs punch_3(왼손 횡훅)", ANIM.punchStrikePose(0.2, 1), ANIM.punchStrikePose(0.2, 3)],
+    ["punch_2 vs punch_4(오른손 어퍼컷)", ANIM.punchStrikePose(0.2, 2), ANIM.punchStrikePose(0.2, 4)],
+    ["kick_1 vs kick_3(왼발 돌려차기)", ANIM.kickStrikePose(0.2, 1), ANIM.kickStrikePose(0.2, 3)],
+  ];
+  for (const [label, a, b] of pairs) {
+    const { deg, bone } = maxPeakAngleDiff(a, b);
+    assert.ok(deg >= 35, `${label} 최대 관절 각도 차 ${deg.toFixed(1)}° (${bone}) < 35°`);
+  }
+});
+
 test("단타 7클립: 길이 0.45~0.55s · loop:false · 정점 0.15~0.24s(전체의 35~45%) · 21키", () => {
   assert.equal(BASIC.length, 7);
   const defs = Object.fromEntries(gltf.extras.clipDefs.map((c: any) => [c.name, c]));
