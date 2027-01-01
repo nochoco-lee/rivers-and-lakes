@@ -1,7 +1,7 @@
 // wilderness.js — 야외 청크 스트리밍·서라운드·거점 프리뷰·방향 이동
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { clampStanding } from "./rules.js";
-import { GAME_MIN_PER_METER, GEOGRAPHY, bridgePoints, hubGeo, hubLayoutOf, portWorldPos, riverAtWorld, riverSegments, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
+import { GAME_MIN_PER_METER, GEOGRAPHY, hubGeo, hubLayoutOf, portWorldPos, riverAtWorld, riverSegments, hubWorldPos, nearestHubs, terrainAtWorld, worldFromLonLat } from "./data.js";
 import { deriveOriginArmed, hubArrivalDecision } from "./hub-arrival.js";
 import { HUB_PREVIEW_DROP_DIST, HUB_PREVIEW_LOAD_DIST, hubPreviewOpacity, hubPreviewPlan, hubPreviewRectDist } from "./hub-preview-plan.js";
 import { Part } from "./geom.js";
@@ -13,7 +13,7 @@ import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { BRIDGE_DECK_THICK, BRIDGE_DECK_WIDTH, bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { BRIDGE_DECK_THICK, BRIDGE_DECK_WIDTH, allBridgePoints, bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { distantRidgePlan } from "./distant-ridge-plan.js";
 import { surroundChunkSkipped, surroundRadius } from "./surround-lod.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
@@ -587,7 +587,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
     // 2027-01-01: 상판·경사로·교각 높이는 실제 수면(riverElevationAt)과 양안 지형(bridgePlan).
     // 상판은 청크마다 제 구간만 그리고 물리도 그 구간만 등록한다 — 300m 넘는 긴 다리도
     // 플레이어가 걸어가는 동안 발밑에서 사라지지 않는다.
-    for (const bp of bridgePoints()) {
+    for (const bp of allBridgePoints()) {
       const P = bridgePlan(bp);
       if (!P) continue;
       if (P.maxX < chunkRect.minX - 1 || P.minX > chunkRect.maxX + 1 ||

@@ -1,5 +1,5 @@
 import { GEOGRAPHY, WORLD_ROUTES, bridgePoints, distToSeg, hubLayoutOf, hubWorldPos, lonLatFromWorld, nearestRange, portWorldPos, riverAtWorld, riverSegments, terrainAt, terrainAtWorld, worldFromLonLat } from "./data.js";
-import { imperialRoadArcLength, imperialRoadGeometry, imperialRoadPointAt, imperialRoadPosition, imperialRoadTAtArc, imperialRoadTerrainSegments } from "./imperial-road.js";
+import { hubEdgeDistanceAt, imperialRoadArcLength, imperialRoadGeometries, imperialRoadGeometry, imperialRoadPointAt, imperialRoadPosition, imperialRoadTAtArc, imperialRoadTerrainSegments, nearestImperialRoad } from "./imperial-road.js";
 import { bridgeOnBoatRoute } from "./river-routes.js";
 
 export const WILD_LAKE_WATER_Y = 0.08;
@@ -318,6 +318,61 @@ function bridgeCore(bp) {
   return core;
 }
 
+// 추가 다리 (2027-01-01 사용자 보고: 관도가 물에 막히면 다리와 이어져야 한다).
+// bridgePoints()(직선 노선이 강 중심선을 건너는 지점 20곳)만으로는 굽은
+// 관도가 둑으로 피하지 못하고 실제로 건너는 구간(곤륜-서안 황하, 무당-무한
+// 한수 2곳)이 남는다. 물 회피를 적용한 실제 중심선을 전 노선 표본 검사해,
+// 거점에서 멀리 떨어진 채 물에 닿는 구간마다 다리를 하나씩 더 놓는다.
+// 거점 진입부의 짧은 물가 구간은 회피가 둑으로 붙이며 해소하므로 제외한다.
+let _extraBridgePoints = null;
+export function extraBridgePoints() {
+  if (_extraBridgePoints) return _extraBridgePoints;
+  // 기존 다리 상판 구간은 다리 지점 ±500m로 근사한다(상판 실측을 강제하지
+  // 않기 위해). 추가 건넘 구간은 기존 다리와 멀리 떨어져 있어 판정이 갈리지 않는다.
+  const decksByRoute = new Map();
+  for (const bp of bridgePoints()) {
+    const g = imperialRoadGeometry(bp.fromHubId, bp.toHubId);
+    if (!g) continue;
+    const tB = Math.max(0, Math.min(1,
+      ((bp.x - g.ax) * g.ux + (bp.z - g.az) * g.uz) / g.len));
+    const sB = imperialRoadArcLength(g, tB);
+    if (!decksByRoute.has(g.key)) decksByRoute.set(g.key, []);
+    decksByRoute.get(g.key).push([sB - 500, sB + 500]);
+  }
+  const out = [];
+  for (const g of imperialRoadGeometries()) {
+    let run = null;
+    const runs = [];
+    for (const p of g.points) {
+      const s = p.arcLen;
+      const r = riverAtWorld(p.x, p.z);
+      const wet = r.distMeters <= r.widthMeters / 2 + BRIDGE_DECK_WIDTH / 2 &&
+        hubEdgeDistanceAt(p.x, p.z) > 2;
+      if (wet) { if (!run) run = { s0: s, s1: s }; run.s1 = s; }
+      else if (run) { runs.push(run); run = null; }
+    }
+    if (run) runs.push(run);
+    for (const r of runs) {
+      if (r.s1 - r.s0 < 20) continue;
+      const mid = (r.s0 + r.s1) / 2;
+      if ((decksByRoute.get(g.key) || []).some(([a, b]) => mid >= a && mid <= b)) continue;
+      const p = imperialRoadPointAt(g, imperialRoadTAtArc(g, mid));
+      if (hubEdgeDistanceAt(p.x, p.z) <= 60) continue; // 거점 진입부 — 회피가 해소
+      if (out.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 40)) continue;
+      const river = riverAtWorld(p.x, p.z);
+      out.push({ x: p.x, z: p.z, riverId: river.riverId, riverName: river.riverName,
+        widthMeters: river.widthMeters, roadHeadingX: p.tx, roadHeadingZ: p.tz,
+        fromHubId: g.from, toHubId: g.to, extra: true });
+    }
+  }
+  _extraBridgePoints = out;
+  return out;
+}
+/** 기존 다리 20곳 + 실제 관도 건넘 구간에 놓는 추가 다리 전부. */
+export function allBridgePoints() {
+  return [...bridgePoints(), ...extraBridgePoints()];
+}
+
 // 다리 양안 진입 평탄화: 상판 끝 + 경사로 + 도로 접합부를 둑 높이(수면 + 0.5m)로 깎는다.
 // 관도 곡선을 따라 양끝에만 깐다(물 위 구간은 하천 단면이 이긴다). 데이터는
 // bridgeCore 와 riverElevationAt 만으로 결정된다 — wildTerrainHeight 를 부르면 순환이 된다.
@@ -342,7 +397,7 @@ function bridgePads() {
     }
     pads.push({ halfW: 3.4, pts, minX, maxX, minZ, maxZ });
   };
-  for (const bp of bridgePoints()) {
+  for (const bp of allBridgePoints()) {
     const core = bridgeCore(bp);
     if (!core) continue;
     addPad(core, core.s0 - 18, core.s0 + 12);
@@ -369,31 +424,64 @@ function bridgePadInfluence(wx, wz) {
   return best;
 }
 
+// 길가 건물 발자국과 관도 가장자리 사이 최소 여유(m).
+export const SITE_ROAD_CLEARANCE = 2.5;
 function siteForChunk(cx, cz) {
   const key = cx + "," + cz;
   if (_siteCache.has(key)) return _siteCache.get(key);
   const roll = hashAt(cx, cz, 99)();
   if (roll >= 0.06) { _siteCache.set(key, null); return null; }
   const centerX = cx * CHUNK + CHUNK / 2, centerZ = cz * CHUNK + CHUNK / 2;
-  const wx = centerX - 10, wz = centerZ;
+  let wx = centerX - 10, wz = centerZ;
   // 거점 건물 영역(레이아웃 bounds + 평탄 패드 여유) 안에는 길가 건물을 두지 않는다.
   // 예전 반경 40m 검사는 큰 거점(공동 ±252m·개봉 ±308m)의 경계 모서리까지 못 막아,
   // 부지 패드가 거점 평탄면을 덮어 거점 기준고도를 흔들었다 (wild-terrain.test 거점 경계).
-  const nearHub = GEOGRAPHY.hubs.some((h) => {
+  const nearHubAt = (x, z) => GEOGRAPHY.hubs.some((h) => {
     const w = worldFromLonLat(h.lon, h.lat);
     const layout = hubLayoutOf(h.id);
     if (layout && layout.bounds) {
       const b = layout.bounds, m = 18;
-      return wx > w.x + b.minX - m && wx < w.x + b.maxX + m &&
-        wz > w.z + b.minZ - m && wz < w.z + b.maxZ + m;
+      return x > w.x + b.minX - m && x < w.x + b.maxX + m &&
+        z > w.z + b.minZ - m && z < w.z + b.maxZ + m;
     }
-    return Math.hypot(w.x - centerX, w.z - centerZ) < 40;
+    return Math.hypot(w.x - x, w.z - z) < 40;
   });
   const terrain = terrainAtWorld(centerX, centerZ).terrain;
-  let kind = nearHub || terrain === "desert" || terrain === "snow" ? null
+  let kind = nearHubAt(wx, wz) || terrain === "desert" || terrain === "snow" ? null
     : roll < 0.03 ? "inn" : "shrine";
   if (kind && riverAtWorld(wx, wz).nearBank) kind = null;
   const size = kind === "inn" ? { w: 11, d: 8 } : kind === "shrine" ? { w: 8.5, d: 6 } : null;
+  // 건물이 관도를 막지 않게 한다 (2027-01-01 사용자 보고). 발자국이 관도
+  // 가장자리+여유 안에 들면 길옆으로 밀어 앉히고, 밀 자리가 없으면 세우지
+  // 않는다. 객잔은 길가에 붙어 앉는 편이 오히려 찾기 쉽다.
+  if (kind) {
+    const hw = size.w / 2, hd = size.d / 2;
+    let shifted = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const road = nearestImperialRoad(wx, wz, 40);
+      if (!road) break;
+      const px = road.tz, pz = -road.tx;
+      const proj = hw * Math.abs(px) + hd * Math.abs(pz);
+      const need = road.halfWidth + proj + SITE_ROAD_CLEARANCE;
+      if (road.distance >= need) break;
+      const move = need - road.distance + 0.5;
+      shifted += move;
+      if (shifted > 40) { kind = null; break; }
+      const side = road.lateral !== 0 ? Math.sign(road.lateral)
+        : (riverAtWorld(wx + px * move, wz + pz * move).distMeters >=
+           riverAtWorld(wx - px * move, wz - pz * move).distMeters ? 1 : -1);
+      wx += px * side * move;
+      wz += pz * side * move;
+      if (attempt === 2) {
+        const road2 = nearestImperialRoad(wx, wz, 40);
+        if (road2) {
+          const proj2 = hw * Math.abs(road2.tz) + hd * Math.abs(road2.tx);
+          if (road2.distance < road2.halfWidth + proj2 + SITE_ROAD_CLEARANCE) kind = null;
+        }
+      }
+    }
+    if (kind && (nearHubAt(wx, wz) || riverAtWorld(wx, wz).nearBank)) kind = null;
+  }
   const localBase = corridorBaseHeight(wx, wz);
   let tilt = 0;
   for (let a = 0; a < 8; a++) {
@@ -599,7 +687,7 @@ function lakeInCell(ix, iz) {
         const pw = portWorldPos(p);
         if (Math.hypot(pw.x - x, pw.z - z) < influence + 20) { blocked = true; break; }
       }
-      if (!blocked) for (const bp of bridgePoints())
+      if (!blocked) for (const bp of allBridgePoints())
         if (Math.hypot(bp.x - x, bp.z - z) < influence + 20) { blocked = true; break; }
       if (!blocked) {
         const reach = influence + 20;

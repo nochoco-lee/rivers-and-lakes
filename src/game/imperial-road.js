@@ -12,7 +12,13 @@
 //  - 길 위(포장도 품질 > 0.3)를 걸으면 완만한 발걸음 보너스(+10% 이내).
 //    길 밖 야생을 가로지르는 지름길은 그대로 빠르지만, 관도 옆 수풀에서
 //    산적이 튀어나올 수 있다(매복 지점은 중심선에서 옆으로 12~22m).
-import { WORLD_ROUTES, bridgePoints, hubLayoutOf, hubWorldPos, GEOGRAPHY } from "./data.js";
+//  - 물 회피 (2027-01-01 사용자 보고: "관도가 물에 막혀있고 그 옆에 다리가
+//    있는 경우 관도가 다리와 이어져야지 물에 막히면 이상할것같아"):
+//    강을 따라 나란히 달리거나 물가로 파고드는 구간은 중심선을 둑 쪽으로
+//    밀어 관도 가장자리까지 물 밖에 둔다. 강을 실제로 건너는 지점에서는
+//    다리(bridgePoints) 구간에서 회피가 0으로 수렴해 관도가 다리 상판과
+//    한 줄로 이어지고, 거점 경계 안에서도 0이라 문·성문 정렬이 유지된다.
+import { WORLD_ROUTES, bridgePoints, hubLayoutOf, hubWorldPos, GEOGRAPHY, riverSegments } from "./data.js";
 
 export const ROAD_W_NONE = 3.7;   // 깊은 야생의 희미한 흙길 (m, 전체 폭)
 export const ROAD_W_MID = 5.55;   // 중간 구간 (m) — quality 0.5
@@ -30,6 +36,10 @@ export const ROAD_AMBUSH_INN_CLEARANCE = 70; // 길가 객잔 안전 구역 밖
 export const ROAD_AMBUSH_COOLDOWN_GAME_MIN = 540; // 게임 시간 9시간 쿨다운
 export const ROAD_BEACON_INNER_RADIUS = 13;
 export const ROAD_BEACON_OUTER_RADIUS = 26;
+// 물 회피: 관도 가장자리와 물가 사이에 두는 최소 여유(m)와 회피 오프셋 상한.
+export const ROAD_WATER_CLEARANCE = 2.5;
+export const ROAD_WATER_AVOID_MAX = 85;
+export const ROAD_WATER_AVOID_SAMPLE_M = 8;
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth01 = (v) => { const u = clamp01(v); return u * u * (3 - 2 * u); };
@@ -72,12 +82,30 @@ function hubRects() {
 
 /** 점에서 가장 가까운 거점 경계(bounds) 사각형까지의 거리 (안이면 0). */
 export function hubEdgeDistanceAt(x, z) {
+  let best2 = Infinity;
+  for (const r of hubRects()) {
+    const dx = x < r.minX ? r.minX - x : x > r.maxX ? x - r.maxX : 0;
+    if (dx * dx >= best2) continue;
+    const dz = z < r.minZ ? r.minZ - z : z > r.maxZ ? z - r.maxZ : 0;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < best2) { best2 = d2; if (!best2) break; }
+  }
+  return Math.sqrt(best2);
+}
+
+/** 거점 경계 기준 부호 거리: 밖이면 +, 안이면 경계까지 깊이만큼 -. */
+export function hubSignedDistanceAt(x, z) {
   let best = Infinity;
   for (const r of hubRects()) {
-    const dx = Math.max(r.minX - x, 0, x - r.maxX);
-    const dz = Math.max(r.minZ - z, 0, z - r.maxZ);
-    const d = Math.hypot(dx, dz);
-    if (d < best) best = d;
+    const dx = x < r.minX ? r.minX - x : x > r.maxX ? x - r.maxX : 0;
+    const dz = z < r.minZ ? r.minZ - z : z > r.maxZ ? z - r.maxZ : 0;
+    if (dx || dz) {
+      const d = Math.sqrt(dx * dx + dz * dz);
+      if (d < best) best = d;
+    } else {
+      const d = -Math.min(x - r.minX, r.maxX - x, z - r.minZ, r.maxZ - z);
+      if (d < best) best = d;
+    }
   }
   return best;
 }
@@ -136,8 +164,9 @@ function buildRouteGeom(fromId, toId) {
   const g = {
     key, from, to, ax: a.x, az: a.z, bx: b.x, bz: b.z,
     len, ux, uz, nx, nz, dEdgeA, dEdgeB, amplitude, ph1, ph2, bridges,
-    points: null,
+    points: null, avoid: null,
   };
+  g.avoid = buildWaterAvoidance(g);
   g.points = buildPolyline(g, Math.max(8, Math.ceil(len / 8)));
   // 월드 누적 호길이(arcLen): 청크 경계·노선 접합에서도 이어지는 도로 UV 와
   // 다리 구간 실측에 쓴다. (t 는 곡선 옆 오프셋 때문에 실제 거리와 조금 다르다)
@@ -197,8 +226,8 @@ export function imperialRoadGeometry(from, to) {
   return _routeGeomMap.get(canonicalRouteKey(from, to)) || null;
 }
 
-/** t(0=A → 1=B) 에서 중심선의 옆 오프셋(m). 거점 경계·다리 근처에서 정확히 0. */
-export function imperialRoadOffset(g, t) {
+/** 물 회피를 빼기 전 기본 곡선 오프셋(m). 거점 경계·다리에서 정확히 0. */
+export function imperialRoadBaseOffset(g, t) {
   if (!g.amplitude) return 0;
   const distA = t * g.len, distB = (1 - t) * g.len;
   const env = smooth01((distA - g.dEdgeA) / ROAD_TAPER_HUB) *
@@ -212,6 +241,194 @@ export function imperialRoadOffset(g, t) {
     if (w < bridgeWin) bridgeWin = w;
   }
   return g.amplitude * env * shape * bridgeWin;
+}
+
+/** 가장 가까운 하천 구간까지의 거리·물가 반폭·중심선 위 최근접점. */
+function nearestRiverAt(x, z) {
+  let best = null, bestD = Infinity;
+  for (const s of riverSegments()) {
+    // 경계 상자로 먼 구간을 먼저 거른다 (전 노선 표본 검사 비용 절감).
+    if (s._minX === undefined) {
+      s._minX = Math.min(s.ax, s.bx); s._maxX = Math.max(s.ax, s.bx);
+      s._minZ = Math.min(s.az, s.bz); s._maxZ = Math.max(s.az, s.bz);
+    }
+    const reach = bestD;
+    if (x < s._minX - reach || x > s._maxX + reach ||
+        z < s._minZ - reach || z > s._maxZ + reach) continue;
+    const dx = s.bx - s.ax, dz = s.bz - s.az;
+    const l2 = dx * dx + dz * dz || 1e-9;
+    const u = clamp01(((x - s.ax) * dx + (z - s.az) * dz) / l2);
+    const cx = s.ax + dx * u, cz = s.az + dz * u;
+    const d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+    if (d2 < bestD * bestD) {
+      bestD = Math.sqrt(d2);
+      best = { d: bestD, cx, cz, half: s.widthMeters / 2, seg: s };
+    }
+  }
+  return best;
+}
+
+/**
+ * 물 회피 오프셋 표본을 만든다. 기본 곡선이 강물(관도 가장자리 기준)에
+ * 닿는 구간을 둑 쪽으로 밀어내되, 거점 경계 안과 다리 건넘 구간에서는
+ * 회피를 0으로 수렴시킨다 — 관도는 다리에서만 물을 건넌다.
+ * 반환: { n, values } (t=i/n 표본의 추가 옆 오프셋) 또는 null(회피 불필요).
+ */
+function buildWaterAvoidance(g) {
+  const n = Math.max(8, Math.ceil(g.len / ROAD_WATER_AVOID_SAMPLE_M));
+  const ds = g.len / n;
+  const base = [], halfW = [], fade = [], bridgeFade = [], river0 = [], baseXY = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const off = imperialRoadBaseOffset(g, t);
+    const x = g.ax + g.ux * g.len * t + g.nx * off;
+    const z = g.az + g.uz * g.len * t + g.nz * off;
+    base.push(off);
+    baseXY.push({ x, z });
+    // 거점 깊숙한 안쪽에서는 회피 없음(중심·문 정렬). 경계 안 120m부터
+    // 서서히 켜 경계 밖 20m에서 다 켜진다 — 강가에 앉은 거점(개봉·수적채
+    // 등)에서 나가는 관도가 경계를 벗어날 때 이미 둑에 붙어 있게 한다.
+    const signed = hubSignedDistanceAt(x, z);
+    halfW.push(roadHalfWidthForQuality(roadQualityFromEdge(Math.max(0, signed))));
+    fade.push(smooth01((signed + 120) / 140));
+    bridgeFade.push(1);
+    river0.push(nearestRiverAt(x, z));
+  }
+  // 다리 건넘 구간(기본 곡선이 물에 닿는 연속 구간)에서는 회피를 끄고
+  // 양쪽 70m에 걸쳐 서서히 켠다 — 상판이 관도를 그대로 이어받는다.
+  for (const b of g.bridges) {
+    const iB = Math.round(b.t * n);
+    let iL = iB, iR = iB, dry = 0;
+    while (iL > 0 && dry <= 2) {
+      iL--;
+      if (river0[iL].d < river0[iL].half + halfW[iL] + ROAD_WATER_CLEARANCE) dry = 0;
+      else dry++;
+    }
+    dry = 0;
+    while (iR < n && dry <= 2) {
+      iR++;
+      if (river0[iR].d < river0[iR].half + halfW[iR] + ROAD_WATER_CLEARANCE) dry = 0;
+      else dry++;
+    }
+    iL = Math.max(0, Math.min(iL, iB - 2));
+    iR = Math.min(n, Math.max(iR, iB + 2));
+    for (let i = 0; i <= n; i++) {
+      const dOut = i < iL ? (iL - i) * ds : i > iR ? (i - iR) * ds : 0;
+      const f = smooth01(dOut / 70);
+      if (f < bridgeFade[i]) bridgeFade[i] = f;
+      if (f < fade[i]) fade[i] = f;
+    }
+  }
+  // 물가 구간마다 둑 한쪽을 골라 끝까지 유지한다. 기본 곡선이 중심선을
+  // 넘나드는 구간에서 표본마다 가까운 쪽 둑으로 밀면 관도가 물 한가운데서
+  // 반대 둑으로 건너가 버린다 — 들어온 쪽 둑을 따라가게 한다. 다리 건넘
+  // 구간(bridgeFade 0)은 구간을 끊어 반대 둑으로 넘어갈 수 있게 한다.
+  const runSign = new Array(n + 1).fill(0);
+  {
+    const near = river0.map((r, i) =>
+      r.d < r.half + halfW[i] + ROAD_WATER_CLEARANCE + 35 && bridgeFade[i] > 0.05);
+    let i = 0;
+    while (i <= n) {
+      if (!near[i]) { i++; continue; }
+      let j = i, gap = 0;
+      while (j + 1 <= n && gap <= 25) {
+        j++;
+        if (near[j]) gap = 0; else gap++;
+      }
+      j -= gap;
+      let sign = 0;
+      for (let k = i; k <= j && !sign; k++) {
+        if (fade[k] < 0.5) continue;
+        const lat = (baseXY[k].x - river0[k].cx) * g.nx +
+          (baseXY[k].z - river0[k].cz) * g.nz;
+        if (Math.abs(lat) > 5) sign = Math.sign(lat);
+      }
+      if (!sign) {
+        let wsum = 0;
+        for (let k = i; k <= j; k++) {
+          const lat = (baseXY[k].x - river0[k].cx) * g.nx +
+            (baseXY[k].z - river0[k].cz) * g.nz;
+          wsum += lat;
+        }
+        sign = Math.sign(wsum) || 1;
+      }
+      for (let k = i; k <= j; k++) runSign[k] = sign;
+      i = j + 1;
+    }
+  }
+  // 물가에서 먼 표본은 회피가 0이다 — 물가 근처 구간만 반복 계산한다.
+  const active = [];
+  for (let i = 0; i <= n; i++) {
+    if (river0[i].d >= river0[i].half + halfW[i] + ROAD_WATER_CLEARANCE + 100) continue;
+    const lo = Math.max(0, i - 16), hi = Math.min(n, i + 16);
+    const last = active[active.length - 1];
+    if (last && lo <= last[1] + 1) last[1] = Math.max(last[1], hi);
+    else active.push([lo, hi]);
+  }
+  if (!active.length) return null;
+  let values = new Array(n + 1).fill(0);
+  let anyWet = false;
+  for (let iter = 0; iter < 8; iter++) {
+    const raw = values.slice();
+    for (const [lo, hi] of active) for (let i = lo; i <= hi; i++) {
+      if (fade[i] <= 0) { raw[i] = 0; continue; }
+      const t = i / n;
+      const off = base[i] + values[i];
+      const x = g.ax + g.ux * g.len * t + g.nx * off;
+      const z = g.az + g.uz * g.len * t + g.nz * off;
+      const r = nearestRiverAt(x, z);
+      const need = r.half + halfW[i] + ROAD_WATER_CLEARANCE;
+      if (r.d >= need) continue;
+      anyWet = true;
+      // 고른 둑 쪽으로 중심선에서 need 만큼 떨어진 자리까지 민다.
+      // lat = 중심선에서 노선 법선 방향으로 잰 옆 거리(부호 = 둑 쪽).
+      const lat = (x - r.cx) * g.nx + (z - r.cz) * g.nz;
+      let ax = x - r.cx, az = z - r.cz;
+      const ad = Math.hypot(ax, az);
+      const proj = ad > 0.01 ? (ax / ad) * g.nx + (az / ad) * g.nz : 0;
+      const sign = runSign[i] || Math.sign(lat) || Math.sign(proj);
+      if (!sign) continue; // 중심선 위 — 다리/거점 구간이 담당한다
+      const delta = (sign * need - lat) / Math.max(0.5, Math.abs(proj));
+      raw[i] = clamp(values[i] + delta, -ROAD_WATER_AVOID_MAX, ROAD_WATER_AVOID_MAX);
+    }
+    if (!anyWet) return null;
+    // 완만하게 다듬는다(상자 블러 2회). 다듬으며 줄어든 만큼은 다음
+    // 반복에서 잔여량을 다시 밀어 넣어 물가 여유를 회복한다.
+    let cur = raw;
+    for (let pass = 0; pass < 2; pass++) {
+      const radius = pass === 0 ? 4 : 2;
+      const next = cur.slice();
+      for (const [lo, hi] of active) for (let i = lo; i <= hi; i++) {
+        let sum = 0, cnt = 0;
+        for (let k = Math.max(0, i - radius); k <= Math.min(n, i + radius); k++) {
+          sum += cur[k]; cnt++;
+        }
+        next[i] = sum / cnt;
+      }
+      cur = next;
+    }
+    values = cur.map((v, i) => clamp(v * fade[i], -ROAD_WATER_AVOID_MAX, ROAD_WATER_AVOID_MAX));
+  }
+  if (!values.some((v) => Math.abs(v) > 0.01)) return null;
+  return { n, values };
+}
+
+/** t 위치의 물 회피 추가 오프셋(m). 거점 경계 안·다리 중심에서는 정확히 0. */
+export function imperialRoadWaterAvoidOffset(g, t) {
+  if (!g.avoid) return 0;
+  const distA = t * g.len, distB = (1 - t) * g.len;
+  if (distA <= g.dEdgeA - 120 || distB <= g.dEdgeB - 120) return 0;
+  for (const b of g.bridges)
+    if (Math.abs(t - b.t) * g.len < 4) return 0;
+  const u = clamp01(t) * g.avoid.n;
+  const i = Math.min(g.avoid.n - 1, Math.floor(u));
+  const f = u - i;
+  return g.avoid.values[i] * (1 - f) + g.avoid.values[i + 1] * f;
+}
+
+/** t(0=A → 1=B) 에서 중심선의 옆 오프셋(m). 거점 경계·다리 근처에서 정확히 0. */
+export function imperialRoadOffset(g, t) {
+  return imperialRoadBaseOffset(g, t) + imperialRoadWaterAvoidOffset(g, t);
 }
 
 /** t 위치의 곡선 중심선 좌표만 (접선 미분 없이 빠르게). 다리 구간 실측용. */
