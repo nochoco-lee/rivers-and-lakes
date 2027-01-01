@@ -7,7 +7,7 @@
   · 모든 WEIGHTS_0 합 = 1.0 ± 1e-4, JOINTS_0 인덱스 ∈ [0, jointCount-1], 가중치는 변형 본(0..21)만
   · vertices/normals/inverseBindMatrices/animation keyframe 에 NaN·Infinity 없음
   · inverseBindMatrices == inverse(rest 월드 행렬) (rest 회전은 모두 identity → translate(-관절 위치))
-  · shared_anims.gltf: 13개 클립(idle·walk·bow·raise_arms·baeboshin·swim + 단타 기본 공격 punch_1~4·kick_1~3),
+  · shared_anims.gltf: 13개 클립(idle·walk·bow·test_raise_arms·fist_horse_twin·swim + 단타 기본 공격 punch_1~4·kick_1~3),
     채널 대상이 모두 24본 안, 쿼터니언 단위 길이, 단타 기본 공격 7클립은 0.45~0.55s 원샷·정점 0.15~0.24s
   · anims_*.gltf 무공 클립 팩(anims_palm 등): 24본·scale 트랙 0·유한 값·extras.clipDefs 메타(role별 길이·hits 오름차순·sum(dmgRatio)=1·cancelAfter)
 사용: python3 tools/models/validate-rig.py [models_dir]
@@ -39,7 +39,7 @@ PARENTS = {
 }
 TIP = {i for i, n in enumerate(NAMES) if n.endswith("Toe_End")}  # 팁 본(가중치 없음)
 DEFORM = 24 - len(TIP)  # 변형 본 = 22개
-CLIPS = ["idle", "walk", "bow", "raise_arms", "baeboshin", "swim",
+CLIPS = ["idle", "walk", "bow", "test_raise_arms", "fist_horse_twin", "swim",
          "punch_1", "punch_2", "punch_3", "punch_4", "kick_1", "kick_2", "kick_3"]
 BASIC_ATTACK_CLIPS = ["punch_1", "punch_2", "punch_3", "punch_4", "kick_1", "kick_2", "kick_3"]
 BASIC_ATTACK_DUR_RANGE = (0.45, 0.55)

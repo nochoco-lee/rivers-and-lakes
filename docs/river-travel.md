@@ -124,7 +124,7 @@
 - 운하·강·호수 같은 깊은 물은 걸어 들어가 헤엄쳐 건넌다. 물속에서는
   하반신이 잠기고(수면 아래 0.85m), 이동 속도는 0.45배다. 얕은 연못은
   기존처럼 충돌체로 막힌다. NPC 길찾기는 물 구간을 피해 다리로 돌아간다.
-- 수영 애니메이션은 자리표시다: 공용 클립 `swim`(raise_arms 팔 거상 +
+- 수영 애니메이션은 자리표시다: 공용 클립 `swim`(test_raise_arms 팔 거상 +
   walk 다리 킥을 섞은 임시 동작, `tools/models/animations.mjs` swimPose).
   진짜 수영 클립이 생기면 poseFn만 교체한다.
 - 상태 판정은 `src/game/water-state.js` 한곳에 모았다 (dry/wade/swim/walk).

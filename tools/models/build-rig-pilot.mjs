@@ -3,7 +3,7 @@
 // 산출물 (라이브 에셋은 건드리지 않는다 — 파일럿 전용 신규 파일만 쓴다):
 //   assets/models/hero_abbot_skinned.gltf   방장 스님 지오메트리 + skins/JOINTS_0/WEIGHTS_0
 //   assets/models/character_skinned.gltf    일반 캐릭터 지오메트리(모든 스타일 슬롯) + skins/JOINTS_0/WEIGHTS_0
-//   assets/models/shared_anims.gltf         공용 클립 라이브러리 (idle · walk · bow · raise_arms)
+//   assets/models/shared_anims.gltf         공용 클립 라이브러리 (idle · walk · bow · test_raise_arms · fist_horse_twin · swim · punch_1~4 · kick_1~3)
 //
 // 사용법: node tools/models/build-rig-pilot.mjs
 import { dirname, join } from "node:path";

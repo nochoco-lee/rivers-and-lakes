@@ -21,7 +21,7 @@ test("data/martial-arts.json: 91/91 전수 anim 매핑 누락 0 · 유효한 팩
   assert.equal(sharedRain.anim.shareDedicatedFrom, "dangga_rain");
 });
 
-test("resolveArtAnim 우선순위: dedicated → family → baeboshin 폴백", () => {
+test("resolveArtAnim 우선순위: dedicated → family → fist_horse_twin 폴백", () => {
   const art = { id: "gaebang_dragon_palm", anim: { pack: "anims_palm", family: "palm_twin", dedicated: true, timeScale: 0.95 } };
   // 1) 전용 클립이 있으면 dedicated 우선
   const r1 = resolveArtAnim(art, { hasClip: (n) => n === "gaebang_dragon_palm" || n === "palm_twin" });
@@ -31,7 +31,7 @@ test("resolveArtAnim 우선순위: dedicated → family → baeboshin 폴백", (
   const r2 = resolveArtAnim(art, { hasClip: (n) => n === "palm_twin" });
   assert.equal(r2.clip, "palm_twin");
   assert.equal(r2.source, "family");
-  // 3) 둘 다 미로드면 baeboshin 안전 폴백
+  // 3) 둘 다 미로드면 fist_horse_twin 안전 폴백
   const r3 = resolveArtAnim(art, { hasClip: () => false });
   assert.equal(r3.clip, FALLBACK_ART_CLIP);
   assert.equal(r3.source, "fallback");

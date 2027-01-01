@@ -52,7 +52,7 @@ const WHO = q.get("who") || "male";
 const PAIR = q.get("pair") || "after";      // before | after | both
 const BARE = q.get("bare") === "1";
 const NOTAG = q.get("notag") === "1";
-const POSE = q.get("pose") || "raise"; // close 샷: raise | bae08 | bae16 | idle | walk | bow
+const POSE = q.get("pose") || "raise"; // close 샷: raise | fallback08 | fallback16 | idle | walk | bow
 // close 샷: 어깨 확대 단일 컷 (before/after 비교용 패널)
 const errBox = document.getElementById("err");
 const showError = (e) => { errBox.style.display = "block"; errBox.textContent = "렌더 실패: " + (e && e.stack || e); console.error(e); };
@@ -289,7 +289,7 @@ async function buildFaces() {
 }
 
 // ============================================================
-//  04 · walk + baeboshin + raise_arms (한 성별 5컷)
+//  04 · walk + fist_horse_twin + test_raise_arms (한 성별 5컷)
 // ============================================================
 async function buildAnims() {
   const { dnaM, dnaF } = await cmpDnas();
@@ -302,25 +302,25 @@ async function buildAnims() {
   const d = await spawn(WHO, "after", dna, { hairMode, pos: [X[3], 0, 0] });
   const e = await spawn(WHO, "after", dna, { hairMode, pos: [X[4], 0, 0], rotY: Math.PI });
   a.rig.setPose("walk", 0.5);
-  b.rig.setPose("baeboshin", 0.80);
-  c.rig.setPose("baeboshin", 1.60);
-  d.rig.setPose("raise_arms", 0.75);
-  e.rig.setPose("raise_arms", 0.75);
+  b.rig.setPose("fist_horse_twin", 0.80);
+  c.rig.setPose("fist_horse_twin", 1.60);
+  d.rig.setPose("test_raise_arms", 0.75);
+  e.rig.setPose("test_raise_arms", 0.75);
   setCamera({ az: 0, el: 5, D: 5.4, look: [0, 0.98, 0] });
   const pre = WHO === "male" ? "남성" : "여성";
   tag(a, `walk t=0.50`, "정면 · 팔 스윙", { y: 2.0 });
-  tag(b, `baeboshin t=0.80`, "우측 출권", { y: 2.0 });
-  tag(c, `baeboshin t=1.60`, "좌우 출권 103~105°", { y: 2.0 });
-  tag(d, `raise_arms t=0.75`, "양팔 수평 113°", { y: 2.0 });
-  tag(e, `raise_arms t=0.75 · 뒤`, "어깨 뒤쪽 찢김 검사", { y: 2.0 });
-  setHud(`${pre} NPC 공용 애니메이션 — walk · baeboshin · raise_arms`,
+  tag(b, `fist_horse_twin t=0.80`, "우측 출권", { y: 2.0 });
+  tag(c, `fist_horse_twin t=1.60`, "좌우 출권 103~105°", { y: 2.0 });
+  tag(d, `test_raise_arms t=0.75`, "양팔 수평 113°", { y: 2.0 });
+  tag(e, `test_raise_arms t=0.75 · 뒤`, "어깨 뒤쪽 찢김 검사", { y: 2.0 });
+  setHud(`${pre} NPC 공용 애니메이션 — walk · fist_horse_twin · test_raise_arms`,
     `shot=anims · who=${WHO} · ${innerWidth}×${innerHeight}`, `<b>04 · ${pre} 애니메이션</b><br>어깨 찢김 · 찌그러짐 · 무릎 관통 0`);
-  setCaption(`<b>공용 shared_anims.gltf</b> walk + baeboshin 0.80/1.60(출권 103~105°) + raise_arms 0.75(113° 정면/뒤) · 어깨 웨이트 Spine2→Shoulder→Arm 점진 블렌딩`);
-  return { who: WHO, poses: ["walk@0.50", "baeboshin@0.80", "baeboshin@1.60", "raise_arms@0.75", "raise_arms@0.75(back)"] };
+  setCaption(`<b>공용 shared_anims.gltf</b> walk + fist_horse_twin 0.80/1.60(출권 103~105°) + test_raise_arms 0.75(113° 정면/뒤) · 어깨 웨이트 Spine2→Shoulder→Arm 점진 블렌딩`);
+  return { who: WHO, poses: ["walk@0.50", "fist_horse_twin@0.80", "fist_horse_twin@1.60", "test_raise_arms@0.75", "test_raise_arms@0.75(back)"] };
 }
 
 // ============================================================
-//  04-B · 팔 들기 어깨 확대 (baeboshin · raise_arms) — 어깨 찢김/찌그러짐 검사
+//  04-B · 팔 들기 어깨 확대 (fist_horse_twin · test_raise_arms) — 어깨 찢김/찌그러짐 검사
 // ============================================================
 async function buildArms() {
   const { dnaM, dnaF } = await cmpDnas();
@@ -332,18 +332,18 @@ async function buildArms() {
   const b = await spawn(WHO, SIDE, dna, { hairMode, pos: [X[1], 0, 0] });
   const c = await spawn(WHO, SIDE, dna, { hairMode, pos: [X[2], 0, 0] });
   const d = await spawn(WHO, SIDE, dna, { hairMode, pos: [X[3], 0, 0], rotY: Math.PI });
-  a.rig.setPose("baeboshin", 0.80); b.rig.setPose("baeboshin", 1.60);
-  c.rig.setPose("raise_arms", 0.75); d.rig.setPose("raise_arms", 0.75);
+  a.rig.setPose("fist_horse_twin", 0.80); b.rig.setPose("fist_horse_twin", 1.60);
+  c.rig.setPose("test_raise_arms", 0.75); d.rig.setPose("test_raise_arms", 0.75);
   setCamera({ az: 0, el: 6, D: 3.1, look: [0, 1.30, 0] });
   const pre = WHO === "male" ? "남성" : "여성";
-  tag(a, `baeboshin t=0.80`, "우측 출권 107°", { y: 1.98 });
-  tag(b, `baeboshin t=1.60`, "좌우 출권 103~105°", { y: 1.98 });
-  tag(c, `raise_arms t=0.75 · 앞`, "양팔 113°", { y: 1.98 });
-  tag(d, `raise_arms t=0.75 · 뒤`, "어깨 뒤쪽 찢김", { y: 1.98 });
-  setHud(`${pre} NPC 팔 들기 어깨 확대 — baeboshin · raise_arms (${SIDE === "before" ? "구 v1" : "신 v2"})`,
+  tag(a, `fist_horse_twin t=0.80`, "우측 출권 107°", { y: 1.98 });
+  tag(b, `fist_horse_twin t=1.60`, "좌우 출권 103~105°", { y: 1.98 });
+  tag(c, `test_raise_arms t=0.75 · 앞`, "양팔 113°", { y: 1.98 });
+  tag(d, `test_raise_arms t=0.75 · 뒤`, "어깨 뒤쪽 찢김", { y: 1.98 });
+  setHud(`${pre} NPC 팔 들기 어깨 확대 — fist_horse_twin · test_raise_arms (${SIDE === "before" ? "구 v1" : "신 v2"})`,
     `shot=arms · who=${WHO} · pair=${PAIR} · ${innerWidth}×${innerHeight}`, `<b>04-B · ${pre} 어깨 확대</b><br>어깨 찢김 · 찌그러짐 0`);
   setCaption(`<b>어깨 웨이트</b> Spine2→Shoulder→Arm 점진 블렌딩 · 출권 103~107° · 양팔 113° 어깨·소매 이음새 찢김/틈 없음`);
-  return { who: WHO, poses: ["baeboshin@0.80", "baeboshin@1.60", "raise_arms@0.75", "raise_arms@0.75(back)"] };
+  return { who: WHO, poses: ["fist_horse_twin@0.80", "fist_horse_twin@1.60", "test_raise_arms@0.75", "test_raise_arms@0.75(back)"] };
 }
 
 // ============================================================
@@ -362,7 +362,7 @@ const CLOSE_VIEWS = {
   fullb34: { az: 145, el: 12, D: 3.4, look: [0, 0.95, 0] },
   fullside: { az: 90, el: 4, D: 3.4, look: [0, 0.95, 0] },
 };
-const CLOSE_POSES = { raise: ["raise_arms", 0.75], bae08: ["baeboshin", 0.80], bae16: ["baeboshin", 1.60], idle: ["idle", 0], walk: ["walk", 0.5], bow: ["bow", 0.8] };
+const CLOSE_POSES = { raise: ["test_raise_arms", 0.75], fallback08: ["fist_horse_twin", 0.80], fallback16: ["fist_horse_twin", 1.60], idle: ["idle", 0], walk: ["walk", 0.5], bow: ["bow", 0.8] };
 async function buildClose() {
   const { dnaM, dnaF } = await cmpDnas();
   const dna = WHO === "male" ? dnaM : dnaF;

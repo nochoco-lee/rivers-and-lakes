@@ -339,17 +339,17 @@ async function buildAnims() {
   const d = await spawn(FEMALE_URL, bun, { hairMode: "bun", pos: [X[3], 0, 0] });
   const e = await spawn(FEMALE_URL, bun, { hairMode: "bun", pos: [X[4], 0, 0] });
   a.rig.setPose("walk", 0.25); b.rig.setPose("walk", 0.75);
-  c.rig.setPose("baeboshin", 0.45); d.rig.setPose("baeboshin", 0.80); e.rig.setPose("baeboshin", 1.55);
+  c.rig.setPose("fist_horse_twin", 0.45); d.rig.setPose("fist_horse_twin", 0.80); e.rig.setPose("fist_horse_twin", 1.55);
   setCamera({ az: 0, el: 5, D: 4.6, look: [0, 0.94, 0] });
   tag(a, "walk t=0.25", "정면 · 반묶음", { y: 1.95 });
   tag(b, "walk t=0.75", "측면", { y: 1.95 });
-  tag(c, "baeboshin t=0.45", "기마세", { y: 1.95 });
-  tag(d, "baeboshin t=0.80", "출권", { y: 1.95 });
-  tag(e, "baeboshin t=1.55", "회수", { y: 1.95 });
-  setHud("여성 NPC 공용 애니메이션 — walk · baeboshin",
-    `shot=anims · ${innerWidth}×${innerHeight} · WebGL2 · 3점 스튜디오 조명`, `<b>04-A · 공용 애니메이션</b><br>walk 2컷 + baeboshin 3컷 · 무릎 뚫림 0`);
-  setCaption(`<b>공용 shared_anims.gltf</b> walk t=0.25/0.75 + baeboshin t=0.45(기마세)/0.80(출권)/1.55 · 24본 그대로 구동 · 긴 A라인 치마가 다리 가중치를 따라가 무릎 뚫림 0`);
-  return { poses: ["walk@0.25", "walk@0.75", "baeboshin@0.45", "baeboshin@0.80", "baeboshin@1.55"] };
+  tag(c, "fist_horse_twin t=0.45", "기마세", { y: 1.95 });
+  tag(d, "fist_horse_twin t=0.80", "출권", { y: 1.95 });
+  tag(e, "fist_horse_twin t=1.55", "회수", { y: 1.95 });
+  setHud("여성 NPC 공용 애니메이션 — walk · fist_horse_twin",
+    `shot=anims · ${innerWidth}×${innerHeight} · WebGL2 · 3점 스튜디오 조명`, `<b>04-A · 공용 애니메이션</b><br>walk 2컷 + fist_horse_twin 3컷 · 무릎 뚫림 0`);
+  setCaption(`<b>공용 shared_anims.gltf</b> walk t=0.25/0.75 + fist_horse_twin t=0.45(기마세)/0.80(출권)/1.55 · 24본 그대로 구동 · 긴 A라인 치마가 다리 가중치를 따라가 무릎 뚫림 0`);
+  return { poses: ["walk@0.25", "walk@0.75", "fist_horse_twin@0.45", "fist_horse_twin@0.80", "fist_horse_twin@1.55"] };
 }
 
 async function buildCrowd() {

@@ -12,7 +12,7 @@
 //     (roughness 0.92, metalness 0, envMap 없음, hero rim 없음, emissive 없음) — hero-materials.js 는 건드리지 않는다.
 //   · 얼굴: hero-face.js paintFace 를 256×256 캔버스에 그리는 LRU 24슬롯 풀(npc-face-pool.js)에서
 //     ≤14m 장착 / >18m 반환(프레임당 2장 굽기). 14m 밖은 기본 피부 재질(무텍스처)로 저비용 폴백.
-//   · 애니메이션: 공용 shared_anims.gltf(idle·walk·baeboshin)를 AnimationMixer 로 구동(rig.js createRig).
+//   · 애니메이션: 공용 shared_anims.gltf(idle·walk·fist_horse_twin)를 AnimationMixer 로 구동(rig.js createRig).
 //     매화장 사범 청운의 도약·수련승 무경의 미끄러짐은 mastery-runtime 이 붙인 person.plumPhase 로 자세를 얹는다.
 //   · 텍스처 복구: 얼굴 슬롯 캔버스·눈 텍스처가 모바일 백그라운드 복귀로 비면 새 <canvas> 로 다시 그린다.
 import { loadSkinnedModel, createRig, loadClipPack, CORE_CLIP_PACK } from "./rig.js";
@@ -348,11 +348,11 @@ export function createNpcV2Avatar(parent, opts = {}) {
     if (!baseReady || !rig) return;
     const phase = person.plumPhase || null;
     const down = !!(o.downed || o.dead);
-    // 1) 공격(휘두름·목인 강타): 공용 대한권 공격 클립 baeboshin 을 짧게 빠르게
+    // 1) 공격(휘두름·목인 강타): 공용 권법 클립 fist_horse_twin(기마세 직권→활보 쌍권, 구 baeboshin)을 짧게 빠르게
     if (o.swinging && !down) {
       if (!swingOn) {
         swingOn = true;
-        const act = rig.playClip("baeboshin", { fade: 0.06, loop: false, timeScale: 3.4, clampWhenFinished: false, restart: true,
+        const act = rig.playClip("fist_horse_twin", { fade: 0.06, loop: false, timeScale: 3.4, clampWhenFinished: false, restart: true,
           onFinished: () => { swingOn = false; } });
         if (!act) swingOn = false;
       }
