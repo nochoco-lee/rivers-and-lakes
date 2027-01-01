@@ -1,4 +1,5 @@
 // tools/models/animations.mjs — 공용 Mixamo 클립 13종 (idle · walk · bow · test_raise_arms · fist_horse_twin · swim · punch_1~4 · kick_1~3)
+//   · 단타 리메이크 3종: punch_3 왼손 횡훅 · punch_4 오른손 어퍼컷 · kick_3 왼발 돌려차기 (나머지 4단타는 기존 경로 그대로)
 //   · test_raise_arms (구 raise_arms): 게임 동작이 아니라 어깨 웨이트·리그 검수용 테스트 포즈
 //   · fist_horse_twin (구 baeboshin): 기마세(馬步) → 오른 직권 → 활보(弓步) 쌍권 2.2s 권법 — 팩 미로드/실패 시 안전 폴백 · NPC 기본 권격 겸용
 //
@@ -16,7 +17,7 @@
 // 실제 모델은 rig.js 가 (모델 rest Hips − canonicalHips) 만큼 리베이스해 재생한다.
 
 import {
-  BONE_NAMES, MIXAMO_PREFIX as P, qMul, qInv, qX, qY, qZ, qEuler, QID, clamp, ss, fk,
+  BONE_NAMES, MIXAMO_PREFIX as P, qMul, qInv, qRot, qAxis, qX, qY, qZ, qEuler, QID, clamp, ss, fk,
   ABBOT_JOINTS, CHARACTER_JOINTS, CANONICAL_HIPS, makeSkeleton,
 } from "./skeleton.mjs";
 
@@ -471,7 +472,7 @@ export function swimHips(t) {
 
 // ============================================================
 //  7) punch_1 ~ punch_4 — 0.5s 원샷: 범인의 기본 주먹질을 1타씩 분리한 단타 클립
-//     punch_1 왼손 잽 · punch_2 오른손 스트레이트 · punch_3 왼손 훅 · punch_4 오른손 마무리 스트레이트
+//     punch_1 왼손 잽 · punch_2 오른손 스트레이트 · punch_3 왼손 횡훅(리메이크) · punch_4 오른손 어퍼컷(리메이크)
 //     각 클립: 0.00–0.06 가드 준비 · 0.07–0.20 타격 정점(peak=0.20s, 40%) · 0.20–0.38 회수 · 0.38–0.50 중립 복귀
 //     · 버튼 1회 = 1클립 = 피해 판정 1회. 콤보로 이어 칠 때는 다음 클립과 fade 0.08s 로 이어 붙인다.
 //     · 끝 0.12s(0.38→0.50)는 모든 채널을 0(중립)으로 회수해 idle·walk 로의 페이드가 매끄럽다.
@@ -488,11 +489,13 @@ const PUNCH_KEYS = {
 export const PUNCH_STRIKES = {
   1: { name: "punch_1", hand: "L", label: "왼손 잽", twist: -0.44, lean: 0.22, drive: 0, hook: 0 },
   2: { name: "punch_2", hand: "R", label: "오른손 스트레이트", twist: 0.56, lean: 0.30, drive: 0.85, hook: 0 },
-  3: { name: "punch_3", hand: "L", label: "왼손 훅", twist: -0.50, lean: 0.26, drive: 0, hook: 0.65 },
-  4: { name: "punch_4", hand: "R", label: "오른손 마무리 스트레이트", twist: 0.68, lean: 0.38, drive: 1.0, hook: 0 },
+  3: { name: "punch_3", hand: "L", label: "왼손 횡훅", twist: -0.50, lean: 0.26, drive: 0, hook: 0.65 },
+  4: { name: "punch_4", hand: "R", label: "오른손 어퍼컷", twist: 0.68, lean: 0.38, drive: 1.0, hook: 0 },
 };
 
 export function punchStrikePose(t, n = 1) {
+  if (n === 3) return hookPose(t);
+  if (n === 4) return uppercutPose(t);
   const spec = PUNCH_STRIKES[n] || PUNCH_STRIKES[1];
   const g = easeKeys(PUNCH_KEYS.guard, t);
   const s = easeKeys(PUNCH_KEYS.hit, t);
@@ -548,6 +551,8 @@ export function punchStrikePose(t, n = 1) {
   });
 }
 export function punchStrikeHipsAt(t, skels, n = 1) {
+  if (n === 3) return strikeHipsAt(hookPose(t), hookHipsXZ(t), skels);
+  if (n === 4) return strikeHipsAt(uppercutPose(t), uppercutHipsXZ(t), skels);
   const spec = PUNCH_STRIKES[n] || PUNCH_STRIKES[1];
   const s = easeKeys(PUNCH_KEYS.hit, t);
   const pose = punchStrikePose(t, n);
@@ -563,7 +568,7 @@ export function punchStrikeHipsAt(t, skels, n = 1) {
 
 // ============================================================
 //  8) kick_1 ~ kick_3 — 0.5s 원샷: 범인의 기본 발길질을 1타씩 분리한 단타 클립
-//     kick_1 왼발 앞차기 · kick_2 오른발 앞차기 · kick_3 왼발 강한 마무리 차기
+//     kick_1 왼발 앞차기 · kick_2 오른발 앞차기 · kick_3 왼발 돌려차기(리메이크)
 //     각 클립: 0.00–0.06 가드 · 0.06–0.13 무릎 당김(chamber) · 0.20 타격 정점(ext=1.0, 40%)
 //     · 0.20–0.36 회수 · 0.38–0.50 중립 복귀
 //     · 디딤발은 월드 기준 발바닥이 지면(y=0)에 고정되도록 kickStrikeHipsAt 이 높이를 맞춘다.
@@ -582,10 +587,11 @@ const KICK_KEYS = {
 export const KICK_STRIKES = {
   1: { name: "kick_1", side: "L", label: "왼발 앞차기", lift: 1.0, shift: 1.0, twist: -0.34, leanBack: 1.0 },
   2: { name: "kick_2", side: "R", label: "오른발 앞차기", lift: 1.0, shift: 1.0, twist: 0.36, leanBack: 1.0 },
-  3: { name: "kick_3", side: "L", label: "왼발 강타", lift: 1.06, shift: 1.12, twist: -0.42, leanBack: 1.20 },
+  3: { name: "kick_3", side: "L", label: "왼발 돌려차기", lift: 1.06, shift: 1.12, twist: -0.42, leanBack: 1.20 },
 };
 
 export function kickStrikePose(t, n = 1) {
+  if (n === 3) return roundhousePose(t);
   const spec = KICK_STRIKES[n] || KICK_STRIKES[1];
   const g = easeKeys(KICK_KEYS.guard, t);
   const c = easeKeys(KICK_KEYS.chamber, t);
@@ -643,6 +649,7 @@ export function kickStrikePose(t, n = 1) {
   });
 }
 export function kickStrikeHipsAt(t, skels, n = 1) {
+  if (n === 3) return roundhouseHipsAt(t, skels);
   const spec = KICK_STRIKES[n] || KICK_STRIKES[1];
   const s = easeKeys(KICK_KEYS.shift, t);
   const pose = kickStrikePose(t, n);
@@ -655,6 +662,238 @@ export function kickStrikeHipsAt(t, skels, n = 1) {
     sum += low - 0.004;
   }
   return [x, -sum / skels.length, z];
+}
+
+// ============================================================
+//  9) 리메이크 단타 3종 — punch_3 왼손 횡훅 · punch_4 오른손 어퍼컷 · kick_3 왼발 돌려차기
+//     · 나머지 단타 4종(punch_1·2, kick_1·2)과 기존 6클립은 예전 코드 경로를 그대로 쓴다 → 바이트 동일.
+//     · 팔·다리는 "월드 방향 목표"(rest 아래 -Y 를 목표 방향으로 옮기는 최소 회전)로 저작한다:
+//       상완·전완·허벅지·정강이 방향을 각각 따로 주므로 팔꿈치·무릎 굽힘과 실루엣이 그대로 결정된다.
+//     · 모든 채널은 기존 엔벨로프(guard·hit / guard·chamber·ext) 안에서만 움직여 0.20s 정점 ·
+//       끝 0.12s 중립 복귀 · 시작/끝 0 을 지킨다.
+// ============================================================
+const _DEG = Math.PI / 180;
+const _DOWN = [0, -1, 0];
+const _norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+/** 방위(0=정면 +Z, + = 캐릭터 왼쪽 +X)·고도(+ = 위) 단위 방향 */
+const _dirAzEl = (azDeg, elDeg) => {
+  const a = azDeg * _DEG, e = elDeg * _DEG, c = Math.cos(e);
+  return [Math.sin(a) * c, Math.sin(e), Math.cos(a) * c];
+};
+/** rest 아래(-Y) 방향을 dir 로 옮기는 최소 회전 */
+function _qFromDown(dir) {
+  const d = _norm3(dir), dot = -d[1];
+  if (dot > 0.999999) return QID;
+  if (dot < -0.999999) return qX(Math.PI);
+  const ax = _norm3([-d[2], 0, d[0]]);
+  return qAxis(ax[0], ax[1], ax[2], Math.acos(Math.max(-1, Math.min(1, dot))));
+}
+const _blendDir = (weights, dirs) => {
+  let x = 0, y = 0, z = 0;
+  for (let i = 0; i < dirs.length; i++) { const w = weights[i]; if (!w) continue; x += dirs[i][0] * w; y += dirs[i][1] * w; z += dirs[i][2] * w; }
+  return _norm3([x, y, z]);
+};
+const _rotDown = (q) => qRot(q, _DOWN);
+// 가드 자세의 팔 방향 (기존 punch/kick 가드 bentArm 의 g=1 자세와 같은 방향)
+const PUNCH_GUARD_L = { arm: _rotDown(qMul(qX(-0.58), qZ(0.16))), fore: _rotDown(qMul(qX(-2.20), qZ(0.16))) };
+const PUNCH_GUARD_R = { arm: _rotDown(qMul(qX(-0.58), qZ(-0.16))), fore: _rotDown(qMul(qX(-2.20), qZ(-0.16))) };
+const KICK_GUARD_L = { arm: _rotDown(qMul(qX(-0.42), qZ(0.22))), fore: _rotDown(qMul(qX(-1.67), qZ(0.22))) };
+const KICK_GUARD_R = { arm: _rotDown(qMul(qX(-0.42), qZ(-0.22))), fore: _rotDown(qMul(qX(-1.67), qZ(-0.22))) };
+
+/** 단타 발바닥 접지: 두 리그의 최저 발바닥(왼·오른발 중 더 낮은 쪽)을 지면 0.004m 에 맞춘 Hips 높이 */
+function strikeHipsAt(pose, xz, skels) {
+  const [x, z] = xz;
+  let sum = 0;
+  for (const { skel, kind } of skels) {
+    const { worldPos, worldQuat } = fk(skel, pose, [x, 0, z]);
+    const low = Math.min(lowestSole(skel, kind, worldPos, worldQuat, "Left"), lowestSole(skel, kind, worldPos, worldQuat, "Right"));
+    sum += low - 0.004;
+  }
+  return [x, -sum / skels.length, z];
+}
+
+// ------------------------------------------------------------
+//  9-1) punch_3 — 왼손 큰 횡훅 (Left Wide Hook)
+//     0.06–0.11 왼팔을 어깨 높이 옆으로 활짝 벌린 와인드업(몸은 살짝 왼쪽으로 열림)
+//     → 0.20 정점: 팔꿈치 약 100° 로 접어 어깨 높이 수평 호를 그리며 정면을 가로질러 감김 +
+//        상체 · 골반을 오른쪽으로 크게 비틀어(왼어깨가 앞으로) 왼손이 정면 중앙을 지나고 오른손은 턱 가드.
+// ------------------------------------------------------------
+const HOOK_WIND_KEYS = [[0, 0], [0.05, 0.60], [0.10, 1.0], [0.145, 0.50], [PUNCH_PEAK, 0], [0.27, 0], [0.40, 0], [PUNCH_DUR, 0]];
+const HOOK_DIRS = {
+  windL: { arm: _dirAzEl(100, 6), fore: _dirAzEl(78, 12) },      // 왼팔: 어깨 높이 옆으로(살짝 뒤까지) 활짝 (살짝 굽힘)
+  strikeL: { arm: _dirAzEl(35, 8), fore: _dirAzEl(-50, 12) },     // 왼팔: 수평 호를 그리며 정면 중앙을 가로질러 감김 (팔꿈치 안쪽 ~95°, 주먹은 몸 앞 중앙선)
+  strikeR: { arm: _norm3([-0.14, -0.86, 0.49]), fore: _norm3([0.16, 0.86, 0.48]) }, // 오른팔: 턱 가드
+};
+function hookPose(t) {
+  const g = easeKeys(PUNCH_KEYS.guard, t);
+  const s = easeKeys(PUNCH_KEYS.hit, t);
+  const w = easeKeys(HOOK_WIND_KEYS, t);
+  // 몸통: 와인드업에서 살짝 왼쪽으로 열었다가(+) 타격에서 오른쪽으로 크게 비틀린다(음수 = 왼어깨 앞)
+  const tw = -1.04 * s + 0.24 * w;
+  const lean = 0.24 * s - 0.05 * w;
+  const hipsQ = qEuler(0.05 * lean, 0.26 * tw, 0);
+  const spineQ = qEuler(0.17 * lean, 0.24 * tw, 0);
+  const spine1Q = qEuler(0.16 * lean, 0.27 * tw, 0);
+  const spine2Q = qEuler(0.12 * lean, 0.28 * tw, 0);
+  const neckQ = qEuler(-0.11 * lean, -0.42 * tw, 0);   // 고개는 상대 정면 고정
+  const headQ = qEuler(-0.10 * lean, -0.42 * tw, 0);
+  const W_sp3 = qMul(qMul(qMul(qMul(hipsQ, spineQ), spine1Q), spine2Q), QID);
+  const lShQ = qY(-0.28 * s + 0.14 * w);
+  const rShQ = qY(0.10 * s);
+  const W_lSh = qMul(W_sp3, lShQ), W_rSh = qMul(W_sp3, rShQ);
+  // 상태 가중치: rest(1-g) · 와인드업 · 타격 · 가드
+  const wr = 1 - g, ww = g * w * (1 - s), ws = g * s, wg = g * Math.max(0, 1 - w - s);
+  const WL = [wr, ww, ws, wg];
+  const W_lArm = _qFromDown(_blendDir(WL, [_DOWN, HOOK_DIRS.windL.arm, HOOK_DIRS.strikeL.arm, PUNCH_GUARD_L.arm]));
+  const W_lFore = _qFromDown(_blendDir(WL, [_DOWN, HOOK_DIRS.windL.fore, HOOK_DIRS.strikeL.fore, PUNCH_GUARD_L.fore]));
+  const W_rArm = _qFromDown(_blendDir(WL, [_DOWN, PUNCH_GUARD_R.arm, HOOK_DIRS.strikeR.arm, PUNCH_GUARD_R.arm]));
+  const W_rFore = _qFromDown(_blendDir(WL, [_DOWN, PUNCH_GUARD_R.fore, HOOK_DIRS.strikeR.fore, PUNCH_GUARD_R.fore]));
+  // 다리: 왼발 살짝 앞 스탠스 + 훅 회전에 맞춰 뒷발(오른발)이 발끝으로 돌아 축을 받친다
+  const hipL = qEuler(-0.32 * g - 0.05 * w, 0, 0.12 * g);
+  const hipR = qEuler(0.18 * g, 0, -0.12 * g);
+  const kneeL = qX(0.38 * g + 0.10 * s);
+  const kneeR = qX(0.24 * g + 0.16 * s);
+  const legChain = (up, leg) => qMul(qMul(hipsQ, up), leg);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.14 * g + 0.24 * s));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qY(-0.24 * g - 0.55 * s));
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: lShQ, RightShoulder: rShQ,
+    LeftArm: qMul(qInv(W_lSh), W_lArm), LeftForeArm: qMul(qInv(W_lArm), W_lFore),
+    RightArm: qMul(qInv(W_rSh), W_rArm), RightForeArm: qMul(qInv(W_rArm), W_rFore),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.08 * g),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.30 * s),
+  });
+}
+function hookHipsXZ(t) {
+  const s = easeKeys(PUNCH_KEYS.hit, t);
+  return [0, 0.055 * s];
+}
+
+// ------------------------------------------------------------
+//  9-2) punch_4 — 오른손 어퍼컷 (Right Uppercut)
+//     0.06–0.13 상체와 골반을 낮게 웅크리고 오른팔을 옆구리 아래로 떨어뜨림(무릎 굽힘·오른 어깨 처짐)
+//     → 0.20 정점: 무릎·허리를 펴며 오른팔을 아래에서 위로 크게 치켜올림(팔꿈치 ~98° · 오른손이 턱 앞) +
+//        오른 어깨 회전 · 왼팔은 옆구리 뒤로 당겨 반동. 뒷발 뒤꿈치가 들린다.
+// ------------------------------------------------------------
+const UPPERCUT_LOAD_KEYS = [[0, 0], [0.05, 0.65], [0.09, 1.0], [0.13, 0.90], [0.17, 0.38], [PUNCH_PEAK, 0], [0.27, 0], [0.40, 0], [PUNCH_DUR, 0]];
+const UPPERCUT_DIRS = {
+  loadR: { arm: _norm3([-0.25, -0.85, -0.45]), fore: _norm3([-0.10, -0.60, 0.79]) },  // 오른팔: 아래·뒤로 처진 챔버
+  strikeR: { arm: _norm3([-0.02, -0.12, 0.99]), fore: _norm3([0.00, 0.90, 0.44]) }, // 오른팔: 아래→앞위로 치켜올림 (팔꿈치 안쪽 ~110°)
+  strikeL: { arm: _norm3([0.30, -0.68, -0.67]), fore: _norm3([-0.15, -0.55, 0.82]) }, // 왼팔: 뒤로 당김 (팔꿈치 안쪽 ~77°)
+};
+function uppercutPose(t) {
+  const g = easeKeys(PUNCH_KEYS.guard, t);
+  const s = easeKeys(PUNCH_KEYS.hit, t);
+  const d = easeKeys(UPPERCUT_LOAD_KEYS, t);
+  // 몸통: 웅크릴 때 앞으로 숙이고 오른 어깨를 떨어뜨렸다가(roll +), 정점에서 살짝 젖히며 오른 어깨를 앞·위로 민다
+  const hipsQ = qEuler(0.12 * d - 0.02 * s, 0.16 * s - 0.04 * d, 0.05 * d - 0.02 * s);
+  const spineQ = qEuler(0.22 * d - 0.05 * s, 0.17 * s - 0.03 * d, 0.05 * d - 0.02 * s);
+  const spine1Q = qEuler(0.18 * d - 0.05 * s, 0.17 * s - 0.03 * d, 0.04 * d - 0.01 * s);
+  const spine2Q = qEuler(0.12 * d - 0.03 * s, 0.17 * s - 0.03 * d, 0.03 * d - 0.01 * s);
+  const neckQ = qEuler(-0.20 * d + 0.06 * s, -0.24 * s + 0.05 * d, -0.08 * d);
+  const headQ = qEuler(-0.14 * d + 0.05 * s, -0.26 * s + 0.05 * d, -0.06 * d);
+  const W_sp3 = qMul(qMul(qMul(qMul(hipsQ, spineQ), spine1Q), spine2Q), QID);
+  const lShQ = qY(-0.12 * s + 0.06 * d);
+  const rShQ = qMul(qY(0.24 * s), qZ(-0.26 * s + 0.12 * d));
+  const W_lSh = qMul(W_sp3, lShQ), W_rSh = qMul(W_sp3, rShQ);
+  const wr = 1 - g, wl = g * d * (1 - s), ws = g * s, wg = g * Math.max(0, 1 - d - s);
+  const W_rArm = _qFromDown(_blendDir([wr, wl, ws, wg], [_DOWN, UPPERCUT_DIRS.loadR.arm, UPPERCUT_DIRS.strikeR.arm, PUNCH_GUARD_R.arm]));
+  const W_rFore = _qFromDown(_blendDir([wr, wl, ws, wg], [_DOWN, UPPERCUT_DIRS.loadR.fore, UPPERCUT_DIRS.strikeR.fore, PUNCH_GUARD_R.fore]));
+  const W_lArm = _qFromDown(_blendDir([wr, wl, ws, wg], [_DOWN, PUNCH_GUARD_L.arm, UPPERCUT_DIRS.strikeL.arm, PUNCH_GUARD_L.arm]));
+  const W_lFore = _qFromDown(_blendDir([wr, wl, ws, wg], [_DOWN, PUNCH_GUARD_L.fore, UPPERCUT_DIRS.strikeL.fore, PUNCH_GUARD_L.fore]));
+  // 다리: 웅크림(d)에서 양 무릎을 깊게 굽혔다가 정점에서 펴며 몸이 솟는다
+  const hipL = qEuler(-0.32 * g - 0.18 * d, 0, 0.12 * g);
+  const hipR = qEuler(0.18 * g - 0.16 * d, 0, -0.12 * g);
+  const kneeL = qX(0.38 * g + 0.32 * d);
+  const kneeR = qX(0.24 * g + 0.30 * d);
+  const legChain = (up, leg) => qMul(qMul(hipsQ, up), leg);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.14 * g));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qMul(qY(-0.24 * g), qX(0.80 * s)));
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: lShQ, RightShoulder: rShQ,
+    LeftArm: qMul(qInv(W_lSh), W_lArm), LeftForeArm: qMul(qInv(W_lArm), W_lFore),
+    RightArm: qMul(qInv(W_rSh), W_rArm), RightForeArm: qMul(qInv(W_rArm), W_rFore),
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: qX(-0.08 * g),
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: qX(-0.40 * s),
+  });
+}
+function uppercutHipsXZ(t) {
+  const s = easeKeys(PUNCH_KEYS.hit, t);
+  const d = easeKeys(UPPERCUT_LOAD_KEYS, t);
+  return [0, 0.05 * s + 0.03 * d];
+}
+
+// ------------------------------------------------------------
+//  9-3) kick_3 — 왼발 돌려차기 (Left Roundhouse Kick)
+//     · 디딤발(오른발)은 바닥에 두고 발끝을 오른쪽으로 돌려 축을 받치며, 골반(Hips)·척추를 오른쪽으로 크게
+//       열어 비튼다(Y-). 상체는 반대로 왼쪽·뒤로 젖혀 균형을 잡고 고개는 상대를 향한다(카운터 회전).
+//     · 왼다리: 0.06–0.13 무릎을 옆(정면 왼쪽)으로 들어 정강이를 접은 챔버 → 0.20 정점: 왼 다리를
+//       정면 상단을 가로질러 오른쪽 앞으로 뻗어 후려찬다(허벅지·정강이 방향을 방위/고도로 직접 저작).
+//     · 양팔: 왼팔은 뒤·왼쪽으로 크게 저어 반동, 오른팔은 몸 앞으로 들어 균형을 잡는다.
+// ------------------------------------------------------------
+const ROUND_TURN_KEYS = [[0, 0], [0.06, 0], [0.13, 0.50], [KICK_PEAK, 1.0], [0.26, 0.95], [0.36, 0], [KICK_DUR, 0]];
+// 돌려차기 진행: 0-0.13 챔버(정면 왼쪽에서 무릎을 세움) → 0.20 정점(정면 상단) → 0.27 오른쪽으로 계속 후려 넘김(팔로스루)
+const ROUND_SWING_KEYS = [[0, 0], [0.06, 0], [0.13, 0], [KICK_PEAK, 1.0], [0.27, 1.22], [KICK_DUR, 1.22]];
+const ROUND_DIRS = {
+  thighC: { az: 68, el: 12 }, shinC: { az: 50, el: -55 },   // 챔버: 허벅지를 옆으로 들고 무릎을 접음
+  thighP: { az: -16, el: 16 }, shinP: { az: -4, el: 8 },    // 정점: 정면 상단을 가로질러 오른쪽 앞으로 후려차기
+  lArm: _norm3([0.72, -0.30, -0.62]), lFore: _norm3([0.40, -0.55, -0.73]),   // 왼팔: 뒤·왼쪽으로 저음
+  rArm: _norm3([-0.30, -0.15, 0.94]), rFore: _norm3([0.45, 0.25, 0.86]),     // 오른팔: 앞으로 들어 균형
+};
+function roundhousePose(t) {
+  const g = easeKeys(KICK_KEYS.guard, t);
+  const c = easeKeys(KICK_KEYS.chamber, t);
+  const q = easeKeys(ROUND_SWING_KEYS, t);
+  const qs = Math.min(q, 1);            // 0.20 이후에는 팔로스루(q>1) 동안 고도·굽힘은 정점 값을 유지
+  const k = easeKeys(ROUND_TURN_KEYS, t);
+  // 몸통: 골반·척추를 오른쪽으로 크게 비틀고(Y-), 왼쪽·뒤로 젖힘(Z- = 왼쪽 기울기, X- = 뒤로)
+  const hipsQ = qEuler(-0.03 * k, -0.72 * k, -0.06 * k);
+  const spineQ = qEuler(-0.05 * k, -0.14 * k, -0.05 * k);
+  const spine1Q = qEuler(-0.05 * k, -0.14 * k, -0.05 * k);
+  const spine2Q = qEuler(-0.04 * k, -0.14 * k, -0.05 * k);
+  const neckQ = qEuler(0.08 * k, 0.55 * k, 0.04 * k);
+  const headQ = qEuler(0.04 * k, 0.45 * k, 0.03 * k);
+  const W_sp3 = qMul(qMul(qMul(qMul(hipsQ, spineQ), spine1Q), spine2Q), QID);
+  const lShQ = qMul(qY(0.10 * k), qZ(0.06 * g + 0.08 * k));
+  const rShQ = qMul(qY(0.12 * k), qZ(-0.06 * g - 0.08 * k));
+  const W_lSh = qMul(W_sp3, lShQ), W_rSh = qMul(W_sp3, rShQ);
+  const wr = 1 - g, wg = g * (1 - k), wb = g * k;
+  const WA = [wr, wb, wg];
+  const W_lArm = _qFromDown(_blendDir(WA, [_DOWN, ROUND_DIRS.lArm, KICK_GUARD_L.arm]));
+  const W_lFore = _qFromDown(_blendDir(WA, [_DOWN, ROUND_DIRS.lFore, KICK_GUARD_L.fore]));
+  const W_rArm = _qFromDown(_blendDir(WA, [_DOWN, ROUND_DIRS.rArm, KICK_GUARD_R.arm]));
+  const W_rFore = _qFromDown(_blendDir(WA, [_DOWN, ROUND_DIRS.rFore, KICK_GUARD_R.fore]));
+  // 왼다리(차는 다리): 허벅지·정강이 방향을 방위(챔버 → 정점 → 팔로스루)와 고도로 직접 저작
+  const azT = ROUND_DIRS.thighC.az + (ROUND_DIRS.thighP.az - ROUND_DIRS.thighC.az) * q;
+  const elT = -90 + (ROUND_DIRS.thighC.el + 90) * c + (ROUND_DIRS.thighP.el - ROUND_DIRS.thighC.el) * qs * c;
+  const azS = ROUND_DIRS.shinC.az + (ROUND_DIRS.shinP.az - ROUND_DIRS.shinC.az) * q;
+  const elS = -90 + (ROUND_DIRS.shinC.el + 90) * c + (ROUND_DIRS.shinP.el - ROUND_DIRS.shinC.el) * qs * c;
+  const W_lThigh = _qFromDown(_dirAzEl(azT, elT));
+  const W_lShin = _qFromDown(_dirAzEl(azS, elS));
+  const point = c * (0.80 + 0.50 * qs);        // 발등을 펴 정강이 쪽으로 (인스텝)
+  // 오른다리(디딤발): 몸이 열린 만큼 무릎을 살짝 굽힌 축, 발끝은 오른쪽으로 돌아 바닥에 평평
+  const W_rThigh = _qFromDown(_norm3([0, -1, 0.16 * k]));
+  const W_rShin = _qFromDown(_norm3([0, -1, -0.16 * k]));
+  const W_rFoot = qY(-0.55 * k);
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: lShQ, RightShoulder: rShQ,
+    LeftArm: qMul(qInv(W_lSh), W_lArm), LeftForeArm: qMul(qInv(W_lArm), W_lFore),
+    RightArm: qMul(qInv(W_rSh), W_rArm), RightForeArm: qMul(qInv(W_rArm), W_rFore),
+    LeftUpLeg: qMul(qInv(hipsQ), W_lThigh), LeftLeg: qMul(qInv(W_lThigh), W_lShin),
+    LeftFoot: qX(point), LeftToeBase: qX(0.10 * qs * c),
+    RightUpLeg: qMul(qInv(hipsQ), W_rThigh), RightLeg: qMul(qInv(W_rThigh), W_rShin),
+    RightFoot: qMul(qInv(W_rShin), W_rFoot), RightToeBase: QID,
+  });
+}
+function roundhouseHipsAt(t, skels) {
+  const k = easeKeys(ROUND_TURN_KEYS, t);
+  return strikeHipsAt(roundhousePose(t), [-0.07 * k, -0.02 * k], skels);
 }
 
 export const PUNCH_COMBO = ["punch_1", "punch_2", "punch_3", "punch_4"];
