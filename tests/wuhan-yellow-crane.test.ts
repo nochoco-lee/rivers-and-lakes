@@ -12,7 +12,9 @@ import {
   YELLOW_CRANE, YELLOW_CRANE_FLOORS, YELLOW_CRANE_STAIRS, YELLOW_CRANE_PLATFORMS,
   YELLOW_CRANE_COLLIDERS, YELLOW_CRANE_SIGN, YELLOW_CRANE_DRAW_PLAN,
   MAX_STAIR_SLOPE_DEG, multifloorStateAt, yellowCraneRoute, signPenetrationCount,
-  localToWorld, worldToLocal, localRectToWorld,
+  localToWorld, worldToLocal, localRectToWorld, STAIR_BAY,
+  YELLOW_CRANE_STAIRWELL_OPENINGS, yellowCraneFloorSlabRects,
+  yellowCraneFloorPlankRects, yellowCraneCeilingBeamRects, YELLOW_CRANE_ENTRY_RAMP,
 } from "../src/game/multifloor-core.js";
 import { groundHeightFrom, resolveCollidersSweptFrom } from "../src/game/collision-core.js";
 
@@ -242,4 +244,91 @@ test("입구 동선 실걸음: 마당→문→계단→5층 발코니, 옆 밀�
   const p5Local = worldToLocal(p5.x, p5.z, base);
   assert.ok(p5Local.z <= f5.balconyD / 2 - 0.2,
     `5층 난간이 낙하를 막는다 (local z ${p5Local.z.toFixed(2)} <= ${(f5.balconyD / 2 - 0.2).toFixed(2)})`);
+});
+
+test("층간 구멍: 상판·마루·들보가 계단 구멍과 머리 공간을 덮지 않는다 (2027-01-01 5층 제보)", () => {
+  const overlap = (a: any, b: any) => a.minX < b.maxX && a.maxX > b.minX &&
+    a.minZ < b.maxZ && a.maxZ > b.minZ;
+  const covers = (rects: any[], x: number, z: number) =>
+    rects.some((r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ);
+  for (const f of YELLOW_CRANE_FLOORS.slice(1)) {
+    const slabs = yellowCraneFloorSlabRects(f);
+    const planks = yellowCraneFloorPlankRects(f);
+    for (const opening of YELLOW_CRANE_STAIRWELL_OPENINGS) {
+      assert.deepEqual(slabs.filter((r: any) => overlap(r, opening)), [],
+        `${f.floor}층 상판이 계단 구멍을 덮지 않음`);
+      assert.deepEqual(planks.filter((r: any) => overlap(r, opening)), [],
+        `${f.floor}층 마루가 계단 구멍을 덮지 않음`);
+    }
+    // 도착참·앞마당과 발코니 모서리는 상판이 받친다.
+    assert.ok(covers(slabs, 12, -5.8), `${f.floor}층 도착참 상판`);
+    assert.ok(covers(slabs, 9.4, -7.1), `${f.floor}층 앞마당 상판`);
+    assert.ok(covers(slabs, -20, 12), `${f.floor}층 발코니 상판`);
+    assert.ok(covers(slabs, 20, -12), `${f.floor}층 발코니 상판`);
+    // 아래층에서 올려다보는 머리 공간: 위층 상판 아랫면까지 4.1m.
+    const below = YELLOW_CRANE_FLOORS[f.floor - 2];
+    assert.ok(Math.abs((f.y - 0.3) - below.y - 4.1) < 1e-9,
+      `${below.floor}층 머리 공간 4.1m`);
+  }
+  for (const f of YELLOW_CRANE_FLOORS.slice(0, -1)) {
+    const beams = yellowCraneCeilingBeamRects(f);
+    assert.deepEqual(beams.filter((r: any) => overlap(r, STAIR_BAY)), [],
+      `${f.floor}층 들보가 계단실 머리 공간을 침범하지 않음`);
+  }
+  // 빌더가 통짜 상판으로 되돌아가지 않게 한다.
+  const builder = src("wuhan-yellow-crane.js");
+  assert.match(builder, /yellowCraneFloorSlabRects\(f\)/);
+  assert.match(builder, /yellowCraneFloorPlankRects\(f\)/);
+  assert.match(builder, /yellowCraneCeilingBeamRects\(f\)/);
+  assert.equal(builder.includes("p.box(f.balconyW, 0.3, f.balconyD"), false,
+    "통짜 바닥 상판 없음");
+});
+
+test("층간 실걸음: 마당→5층 발코니 상행 + 1층까지 하행, 지지·머리 공간 유지", () => {
+  const platforms = YELLOW_CRANE_PLATFORMS.map((r: any) => ({ ...r, top: r.y }));
+  const ramps = [
+    ...YELLOW_CRANE_STAIRS.map((s: any) => ({
+      minX: s.minX, maxX: s.maxX, minZ: s.minZ, maxZ: s.maxZ, axis: "z",
+      h0: s.z0 === s.minZ ? s.y0 : s.y1, h1: s.z0 === s.minZ ? s.y1 : s.y0,
+    })),
+    { minX: YELLOW_CRANE_ENTRY_RAMP.minX, maxX: YELLOW_CRANE_ENTRY_RAMP.maxX,
+      minZ: YELLOW_CRANE_ENTRY_RAMP.minZ, maxZ: YELLOW_CRANE_ENTRY_RAMP.maxZ, axis: "z",
+      h0: YELLOW_CRANE_ENTRY_RAMP.y1, h1: YELLOW_CRANE_ENTRY_RAMP.y0 },
+  ];
+  const slabs = YELLOW_CRANE_FLOORS.flatMap((f: any) => yellowCraneFloorSlabRects(f));
+  const walk = (route: any[], label: string) => {
+    const pos = { x: route[0].x, z: route[0].z };
+    let feet = route[0].y;
+    for (let i = 1; i < route.length; i++) {
+      const b = route[i];
+      let guard = 0;
+      while (Math.hypot(b.x - pos.x, b.z - pos.z) > 0.05 && guard++ < 4000) {
+        const fx = pos.x, fz = pos.z;
+        const dx = b.x - pos.x, dz = b.z - pos.z, d = Math.hypot(dx, dz);
+        const step = Math.min(0.08, d);
+        pos.x += dx / d * step; pos.z += dz / d * step;
+        resolveCollidersSweptFrom(YELLOW_CRANE_COLLIDERS as any, [], pos, 0.42, feet, fx, fz);
+        const ground = groundHeightFrom(platforms, ramps, pos.x, pos.z, feet, -0.19);
+        assert.ok(Math.abs(ground - feet) <= 0.56,
+          `${label} ${route[i - 1].label}→${b.label} 단차 ${(ground - feet).toFixed(2)}m`);
+        feet = ground;
+        // 머리 위 상판이 몸을 가로지르지 않는다(서 있는 상판 자체는 제외).
+        for (const r of slabs) {
+          if (pos.x < r.minX || pos.x > r.maxX || pos.z < r.minZ || pos.z > r.maxZ) continue;
+          assert.ok(!(r.y - 0.3 < feet + 1.8 && r.y > feet + 0.56),
+            `${label} ${route[i - 1].label}→${b.label} 머리 위 상판 y=${r.y.toFixed(2)} 발=${feet.toFixed(2)}`);
+        }
+      }
+      assert.ok(Math.hypot(b.x - pos.x, b.z - pos.z) < 0.6,
+        `${label} ${route[i - 1].label}→${b.label} 도달`);
+      assert.ok(Math.abs(feet - b.y) < 0.12,
+        `${label} ${b.label} 발 높이 ${feet.toFixed(2)} ≈ ${b.y.toFixed(2)}`);
+    }
+    return { pos, feet };
+  };
+  const route = yellowCraneRoute();
+  const up = walk(route, "상행");
+  assert.ok(Math.abs(up.feet - YELLOW_CRANE_FLOORS[4].y) < 0.12, "5층 도착");
+  const down = walk([...route].reverse(), "하행");
+  assert.ok(Math.abs(down.feet - (-0.19)) < 0.12, "마당 복귀");
 });
