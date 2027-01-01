@@ -2,7 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js";
 import { $ } from "./dom.js";
-import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos, nearestHubs, terrainAtWorld } from "./data.js";
+import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos, lonLatFromWorld, nearestHubs, terrainAtWorld } from "./data.js";
 import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
 import { HUB_COLOR, closeMap, locationById, openMap, playerWorldPos } from "./map.js";
 import { camYaw } from "./input.js";
@@ -20,6 +20,8 @@ import { horseHudLine } from "./horse.js";
 import { storyHudLine, storyObjectiveHubId } from "./story.js";
 import { toggleArmed } from "./armed.js";
 import { getDisplaySettings, nearbyHubGuideVisible, toggleNearbyHubGuide } from "./display.js";
+import { LOCATION_OVERLAY_KEY, describeBlocker, formatLocationOverlayLines, formatLocationReport, headingOf, locationOverlayStoredOn, nearestHubAt } from "./location-report.js";
+import { colliders, terrainAt as physicsTerrainAt } from "./physics.js";
 import { elevationText, formatLi, heightText, kmToLi, shortDistanceText, travelTimePhrase, worldHubKm } from "./distance.js";
 import { activeBlessing } from "./courtyard-rules.js";
 import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js";
@@ -501,6 +503,114 @@ export function updateRealmPanel(view) {
     box.appendChild(row);
   }
 }
+
+// ---------- 위치 표시(디버그 오버레이) ----------
+// 기본 꺼짐. ☰ 표시 설정 토글로 켜고, 켠 상태는 localStorage에 남아 새로고침해도 유지된다.
+// 꺼져 있으면 아무 계산도 하지 않고, 켜져 있어도 5Hz로만 갱신한다.
+let locOverlayOn = null; // null = 아직 저장값을 안 읽음
+let locOverlayLastAt = -1e9;
+let locOverlayText = "";
+function locOverlayEnabled() {
+  if (locOverlayOn === null) {
+    try { locOverlayOn = locationOverlayStoredOn(localStorage.getItem(LOCATION_OVERLAY_KEY)); }
+    catch { locOverlayOn = false; }
+  }
+  return locOverlayOn;
+}
+function setLocOverlay(on) {
+  locOverlayOn = on === true;
+  try { localStorage.setItem(LOCATION_OVERLAY_KEY, locOverlayOn ? "1" : "0"); } catch { /* 저장 불가 환경은 세션만 유지 */ }
+  locOverlayLastAt = -1e9; // 다음 HUD 갱신에서 바로 반영
+  return locOverlayOn;
+}
+/** 정확한 월드 좌표: 야외는 원점+로컬, 거점은 거점 중심+로컬 (playerWorldPos의 거점 중심 근사와 다름). */
+function exactPlayerWorldPos() {
+  const p = S.player;
+  if (S.wilderness) return { x: S.wilderness.worldX0 + p.pos.x, z: S.wilderness.worldZ0 + p.pos.z };
+  const hub = hubWorldPos(S.locationId) || { x: 0, z: 0 };
+  return { x: hub.x + p.pos.x, z: hub.z + p.pos.z };
+}
+/** 지금 발을 막을 수 있는 가장 가까운 충돌체 설명. 없으면 null. (이동 코드 무변경, 읽기만) */
+function currentBlocker() {
+  const p = S.player;
+  let best = null;
+  for (const c of colliders) {
+    if (!(c.top > p.pos.y + 0.55)) continue;
+    let gap;
+    if (c.circle) {
+      gap = Math.hypot(p.pos.x - c.cx, p.pos.z - c.cz) - c.r;
+    } else {
+      const dx = Math.max(c.minX - p.pos.x, 0, p.pos.x - c.maxX);
+      const dz = Math.max(c.minZ - p.pos.z, 0, p.pos.z - c.maxZ);
+      gap = Math.hypot(dx, dz);
+    }
+    const label = describeBlocker(c);
+    if (gap <= 1.0 && (!best || gap < best.gap)) best = { gap, label };
+  }
+  return best ? best.label : null;
+}
+function buildLocationInfo() {
+  const p = S.player;
+  const w = exactPlayerWorldPos();
+  const ll = lonLatFromWorld(w.x, w.z);
+  const hubs = GEOGRAPHY.hubs.map((h) => ({ id: h.id, name: h.name, ...hubWorldPos(h.id) }));
+  const ground = physicsTerrainAt(p.pos.x, p.pos.z, p.pos.y);
+  const info = terrainAtWorld(w.x, w.z);
+  const version = (() => {
+    try { return new URL(import.meta.url).searchParams.get("v") || "dev"; }
+    catch { return "dev"; }
+  })();
+  const blocker = currentBlocker() ||
+    (ground.grade > 0.7 ? `급경사 ${Math.round(ground.grade * 100)}%` : null);
+  return {
+    x: w.x, z: w.z, lon: ll.lon, lat: ll.lat,
+    hub: nearestHubAt(w.x, w.z, hubs),
+    height: ground.height, grade: ground.grade,
+    regionName: info.regionName, terrainName: TERRAIN_NAME[info.terrain],
+    heading: headingOf(p.yaw), version, blocker,
+  };
+}
+export function updateLocationOverlay() {
+  const box = $("locOverlay");
+  if (!box) return;
+  const on = locOverlayEnabled();
+  if (box.classList.contains("on") !== on) box.classList.toggle("on", on);
+  const btn = $("btnLocOverlay");
+  if (btn) {
+    const label = on ? "📍 위치 표시 켜짐" : "📍 위치 표시 꺼짐";
+    if (btn.textContent !== label) btn.textContent = label;
+    btn.classList.toggle("on", on);
+    if (btn.setAttribute) btn.setAttribute("aria-pressed", String(on));
+  }
+  if (!on) return; // 꺼져 있으면 비용 없음
+  const now = performance.now();
+  if (now - locOverlayLastAt < 200) return; // 5Hz
+  locOverlayLastAt = now;
+  const info = buildLocationInfo();
+  locOverlayText = formatLocationReport(info);
+  const el = $("locOverlayText");
+  if (el) el.textContent = formatLocationOverlayLines(info);
+}
+async function copyLocationReport() {
+  const state = $("locCopyState"), fallback = $("locCopyFallback");
+  const text = formatLocationReport(buildLocationInfo());
+  locOverlayText = text;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (state) state.textContent = "복사됨";
+    if (fallback) fallback.classList.remove("on");
+    toast("📍 위치를 복사했다", 1600);
+  } catch {
+    // 클립보드 API가 막힌 환경: 선택 가능한 텍스트로 보여 준다
+    if (fallback) {
+      fallback.value = text;
+      fallback.classList.add("on");
+      fallback.focus(); fallback.select();
+      try { document.execCommand("copy"); } catch { /* 수동 복사 안내로 충분 */ }
+    }
+    if (state) state.textContent = "아래 텍스트를 복사하세요";
+  }
+}
 export function updateHud() {
   const p = S.player;
   const nowMs = typeof performance !== "undefined" ? performance.now() : 0;
@@ -558,6 +668,15 @@ export function updateHud() {
     const vol = $("audioVolume");
     if (vol && vol.addEventListener)
       vol.addEventListener("input", () => { unlockAudio(); setVolume(Number(vol.value) / 100); });
+    const locBtn = $("btnLocOverlay"); // 위치 표시 온오프 (localStorage에 유지)
+    if (locBtn && locBtn.addEventListener)
+      locBtn.addEventListener("click", () => {
+        const on = setLocOverlay(!locOverlayEnabled());
+        toast(on ? "📍 위치 표시를 켰다" : "📍 위치 표시를 껐다", 1600);
+      });
+    const locCopyBtn = $("btnLocCopy");
+    if (locCopyBtn && locCopyBtn.addEventListener)
+      locCopyBtn.addEventListener("click", () => { copyLocationReport(); });
     const guideBtn = $("btnHubGuide"); // 인근 거점 안내 온오프 (세이브에 유지)
     if (guideBtn && guideBtn.addEventListener)
       guideBtn.addEventListener("click", () => {
@@ -566,6 +685,7 @@ export function updateHud() {
         toast(on ? "🧭 인근 거점 안내를 켰다" : "🧭 인근 거점 안내를 껐다", 1600);
       });
   }
+  updateLocationOverlay();
   updateInventoryPanel();
   updateMartialPanel();
   const muteBtn = $("btnMute"); // 음소거 상태 표시 동기화
