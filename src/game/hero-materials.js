@@ -143,6 +143,9 @@ export function makeMaterials(renderer, look = {}) {
     roughness: 0.55, metalness: 0.25, envAmount: 0.45, rimAmount: 0.3 });
   if (look.emblem === "snow") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintSnowPeak), alphaTest: 0.5,
     roughness: 0.5, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
+  if (look.emblem === "ridge") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintRidge), alphaTest: 0.5,
+    roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
+  if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
   if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
   // 인물에 따라 더 쓰는 재질: 새치, 매화
@@ -238,6 +241,21 @@ function paintLotus(ctx, W) {
 }
 
 // 설산과 눈꽃 (망토 문장). 바탕은 투명
+/** 공동산: 팔각 테두리 안에 해와 세 겹 산줄기 */
+function paintRidge(ctx, W) {
+  const k = W / 256, gold = "#e2b457", pale = "#f1dca6", clay = "#b9813f";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  const path = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k))); ctx.closePath(); };
+  const oct = (r) => Array.from({ length: 8 }, (_, i) => [128 + Math.cos((i + 0.5) * Math.PI / 4) * r, 128 + Math.sin((i + 0.5) * Math.PI / 4) * r]);
+  ctx.strokeStyle = gold; ctx.lineWidth = 7 * k; path(oct(118)); ctx.stroke();
+  ctx.lineWidth = 3 * k; path(oct(103)); ctx.stroke();
+  ctx.fillStyle = pale; ctx.beginPath(); ctx.arc(128 * k, 76 * k, 23 * k, 0, 7); ctx.fill();
+  ctx.fillStyle = clay; path([[46, 164], [80, 112], [100, 134], [140, 86], [178, 136], [192, 122], [212, 164]]); ctx.fill();
+  ctx.fillStyle = gold; path([[44, 184], [90, 134], [116, 162], [152, 124], [212, 184]]); ctx.fill();
+  ctx.fillStyle = pale; path([[54, 204], [104, 166], [130, 188], [164, 160], [202, 204]]); ctx.fill();
+}
+
 function paintSnowPeak(ctx, W) {
   const k = W / 256, silver = "#dbe8f2", pale = "#a9c4da";
   ctx.clearRect(0, 0, W, W);
