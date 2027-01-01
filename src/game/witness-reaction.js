@@ -44,6 +44,10 @@ export function reactWitnessesToDown(victim, opts = {}) {
       killerPower, severity: opts.severity ?? 1,
     });
     let action = decision.action;
+    // 같은 녹림 무리 동료는 한 명 쓰러졌다고 흩어지지 않는다.
+    // 도주는 무리 재판단(성향·전력 차)이 정하고, 목격 반응은 덤비는 쪽으로 모은다.
+    if (victim.roadEventId && n.roadEventId === victim.roadEventId &&
+        ["bandit", "bandit_chief"].includes(n.job)) action = "attack";
     if (action === "attack" && attackers >= MAX_ATTACKERS) action = "call_help";
     n.witnessCooldownT = 45;
     n.witnessReaction = action;
