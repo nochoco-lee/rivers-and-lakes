@@ -896,6 +896,27 @@ function roundhouseHipsAt(t, skels) {
   return strikeHipsAt(roundhousePose(t), [-0.07 * k, -0.02 * k], skels);
 }
 
+// ------------------------------------------------------------
+//  fist_horse_twin 2연타 메타 (공용 클립 라이브러리의 첫 다단타격 메타)
+//  · 타격 정점은 STRIKE_KEYS 의 실제 키프레임 봉우리(0.05s 간격 45키)를 FK 로 실측해 맞췄다.
+//    - 1타 오른 직권(pR): 0.80s 에 pR=1.00 · 오른 손목 앞(+Z) 최대 0.750 · 어깨→손목 0.702
+//    - 2타 활보 쌍권(dR·dL + lunge): 1.55s 에 dR=1.00 · 1.55~1.72s 홀드, 오른손 +Z 최대 0.785(1.55s)
+//  · 잔심 홀드(1.55~1.72s)가 풀려 중립으로 돌아가기 시작하는 1.85s 부터 행동 캔슬을 연다
+//    (길이 2.2s 의 0.35s 전 — palm_strike 2.4s→cancelAfter 2.05 와 같은 규격).
+//  · dmgRatio 합 = 0.35 + 0.65 = 1.00 (1타 직권보다 쌍권 폭발에 65% 를 싣는다).
+// ------------------------------------------------------------
+export const FIST_HORSE_TWIN_META = {
+  role: "family",
+  weapon: "unarmed",
+  cancelAfter: 1.85,
+  dodgeCancel: true,
+  superArmor: true,
+  hits: [
+    { t: 0.80, dmgRatio: 0.35, sfx: "hit", stagger: 0.25 },
+    { t: 1.55, dmgRatio: 0.65, sfx: "heavy", stagger: 0.55 },
+  ],
+};
+
 export const PUNCH_COMBO = ["punch_1", "punch_2", "punch_3", "punch_4"];
 export const KICK_COMBO = ["kick_1", "kick_2", "kick_3"];
 /** 7개 단타 기본 공격 클립 메타 (런타임 src/game/basic-attack.js 와 같은 이름·순서) */
@@ -929,7 +950,7 @@ export const CLIP_META = [
   { name: "walk", duration: 1.0, loop: true },
   { name: "bow", duration: 2.0, loop: false },
   { name: "test_raise_arms", duration: 2.0, loop: false },
-  { name: "fist_horse_twin", duration: 2.2, loop: false },
+  { name: "fist_horse_twin", duration: 2.2, loop: false, ...FIST_HORSE_TWIN_META },
   { name: "swim", duration: SWIM_DUR, loop: true },
   ...BASIC_ATTACK_CLIPS.map((c) => ({ name: c.name, duration: c.duration, loop: false, peak: c.peak, kind: c.kind, hand: c.hand, label: c.label })),
 ];

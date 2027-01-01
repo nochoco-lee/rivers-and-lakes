@@ -71,7 +71,13 @@ export function loadSharedClips(url) {
     const { json, bin } = parseGltfBuffer(await res.arrayBuffer());
     const canonicalHips = (json.extras && json.extras.canonicalHips) || [0, 1, 0];
     const defs = Object.fromEntries(((json.extras && json.extras.clips) || []).map((c) => [c.name, c]));
-    const richDefs = (json.extras && json.extras.clipDefs && !Array.isArray(json.extras.clipDefs)) ? json.extras.clipDefs : {};
+    // extras.clipDefs 는 팩(anims_*.gltf)에선 { 클립명: 메타 } 객체, 공용 shared_anims.gltf 에선 [{ name, ... }] 배열이다.
+    // 두 형식 모두 클립명 기준으로 펼쳐 extras.clips 위에 덧씌운다 → 공용 클립의 hits·cancelAfter·weapon 메타도
+    // clip.userData 로 들어가 normalizeClipTiming·anim-test 검수 페이지가 그대로 읽는다.
+    const rawDefs = json.extras && json.extras.clipDefs;
+    const richDefs = Array.isArray(rawDefs)
+      ? Object.fromEntries(rawDefs.filter((d) => d && typeof d.name === "string").map((d) => [d.name, d]))
+      : (rawDefs && typeof rawDefs === "object" ? rawDefs : {});
     const clips = {}, list = [], meta = {};
     for (const anim of json.animations || []) {
       const tracks = [];
