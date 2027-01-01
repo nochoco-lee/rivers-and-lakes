@@ -27,6 +27,12 @@ export interface SpeciesDef {
   hideChance: number;     // 짐승 가죽 확률
   special?: { itemId: string; chance: number }; // 뿔·이빨·귀한 가죽
   herd?: [number, number]; // 무리/떼 크기 범위 (기본 1)
+  /** 물가 추격(맹수만): 물속으로 들어가는 최대 거리(m, 물가 기준). */
+  wadeReach?: number;
+  /** 물가 추격(맹수만): 감당하는 추정 수심 상한(m). */
+  wadeDepth?: number;
+  /** 물가 추격(맹수만): 얕은 물 이동 속도 배율(육지 속도 대비). */
+  wadeSpeed?: number;
 }
 
 export const SPECIES: SpeciesDef[] = [
@@ -59,31 +65,37 @@ export const SPECIES: SpeciesDef[] = [
   { id: "boar", name: "멧돼지", icon: "🐗", behavior: "counter",
     terrains: { plain: 2, mountain: 3, water: 2, jungle: 3 },
     hp: 95, dmg: 9, speed: 5.2, detect: 11, aggro: 7, size: 0.9,
-    color: 0x5c4632, meat: [3, 3], hideChance: 0.8 },
+    color: 0x5c4632,
+    wadeReach: 3.6, wadeDepth: 0.9, wadeSpeed: 0.5, meat: [3, 3], hideChance: 0.8 },
   { id: "wolf", name: "늑대", icon: "🐺", behavior: "pack",
     terrains: { mountain: 3, snow: 3, plain: 1 },
     hp: 65, dmg: 8, speed: 6.6, detect: 17, aggro: 0, size: 0.85,
-    color: 0x6a6e78, meat: [2, 2], hideChance: 0.7,
+    color: 0x6a6e78,
+    wadeReach: 3.2, wadeDepth: 0.85, wadeSpeed: 0.55, meat: [2, 2], hideChance: 0.7,
     special: { itemId: "wolf_fang", chance: 0.4 }, herd: [2, 5] },
   { id: "jackal", name: "승냥이", icon: "🐺", behavior: "pack",
     terrains: { desert: 3 },
     hp: 45, dmg: 6, speed: 6.4, detect: 16, aggro: 0, size: 0.7,
-    color: 0xb08c52, meat: [1, 2], hideChance: 0.5,
+    color: 0xb08c52,
+    wadeReach: 2.6, wadeDepth: 0.75, wadeSpeed: 0.5, meat: [1, 2], hideChance: 0.5,
     special: { itemId: "wolf_fang", chance: 0.25 }, herd: [2, 5] },
   { id: "bear", name: "곰", icon: "🐻", behavior: "counter",
     terrains: { mountain: 2, jungle: 1 },
     hp: 230, dmg: 16, speed: 5.4, detect: 13, aggro: 13, size: 1.5,
-    color: 0x4c3826, meat: [4, 5], hideChance: 0,
+    color: 0x4c3826,
+    wadeReach: 5.2, wadeDepth: 1.2, wadeSpeed: 0.62, meat: [4, 5], hideChance: 0,
     special: { itemId: "bear_pelt", chance: 0.9 } },
   { id: "tiger", name: "호랑이", icon: "🐯", behavior: "counter",
     terrains: { jungle: 2, mountain: 1 },
     hp: 195, dmg: 18, speed: 7.2, detect: 19, aggro: 16, size: 1.25,
-    color: 0xd88a34, meat: [3, 3], hideChance: 0,
+    color: 0xd88a34,
+    wadeReach: 4.6, wadeDepth: 1.05, wadeSpeed: 0.6, meat: [3, 3], hideChance: 0,
     special: { itemId: "tiger_pelt", chance: 0.9 } },
   { id: "snow_bear", name: "백곰", icon: "🐻‍❄️", behavior: "counter",
     terrains: { snow: 2 },
     hp: 270, dmg: 19, speed: 5.6, detect: 15, aggro: 15, size: 1.6,
-    color: 0xe4e8ea, meat: [5, 5], hideChance: 0,
+    color: 0xe4e8ea,
+    wadeReach: 5.6, wadeDepth: 1.3, wadeSpeed: 0.65, meat: [5, 5], hideChance: 0,
     special: { itemId: "bear_pelt", chance: 0.95 } },
 ];
 export const speciesById = (id: string) =>
@@ -187,6 +199,131 @@ export function animalDecision(s: AnimalSense): AnimalMode {
   if (s.packAlive >= 3 && s.dist < s.detect) return "chase";
   if (s.packAlive <= 1 && s.dist < s.detect) return "flee";
   return "wander";
+}
+
+// ---------- 물가 추격 (2027-01-01 사용자 설계) ----------
+// 플레이어가 물로 도망치면 맹수가 물가에서 가만히 서 있지 않는다.
+// 얕은 물까지는 느려지며 따라 들어와 물어뜯고, 감당 못 할 깊이·거리면
+// 물 밖으로 나가 물가에서 기다리다 플레이어가 뭍 근처로 오면 다시 들어온다.
+// 강바닥은 물가부터 일정 깊이로 파여 있어(선언 수심도 일정) 실제 지형
+// 깊이만으로는 "조금 들어갔다가 멈추는" 구간이 생기지 않으므로, 추정 수심은
+// 지형 깊이에 물가에서 멀어질수록 깊어지는 기울기를 더해 구한다.
+export const WADE_DEPTH_GRADIENT = 0.16; // 물가에서 1m 멀어질 때 추정 수심 증가(m)
+export interface WadeProfile { reach: number; depth: number; speed: number }
+/** 종의 물가 추격 수치. 도망 짐승은 물에 들어가지 않는다(reach 0). */
+export function animalWadeProfile(def: SpeciesDef | null | undefined): WadeProfile {
+  if (!def || def.behavior === "flee")
+    return { reach: 0, depth: 0, speed: 0.45 };
+  return {
+    reach: def.wadeReach ?? 0,
+    depth: def.wadeDepth ?? 0,
+    speed: def.wadeSpeed ?? 0.5,
+  };
+}
+export interface WaterDepthInput {
+  declaredDepth?: number | null; // 물 구역 선언 수심 (강 1.4, 호수 최대 수심)
+  terrainDepth?: number | null;  // 수면 - 지형 높이
+  shoreDist?: number | null;     // 물가에서 물 안쪽으로 들어간 거리(m)
+}
+/** 추정 수심(m). 선언 수심을 넘지 않고, 물가에서 멀수록 깊어진다. */
+export function estimateWaterDepth(w: WaterDepthInput): number {
+  const terrain = Math.max(0, Number(w.terrainDepth) || 0);
+  const shore = Math.max(0, Number(w.shoreDist) || 0);
+  const est = terrain + shore * WADE_DEPTH_GRADIENT;
+  const declared = Number(w.declaredDepth);
+  return Number.isFinite(declared) && declared > 0
+    ? Math.min(declared, est) : est;
+}
+/** 이 지점(물가 거리·추정 수심)까지 맹수가 들어갈 수 있는가. */
+export function canWadeTo(def: SpeciesDef | null | undefined,
+    shoreDist: number, depth: number): boolean {
+  const p = animalWadeProfile(def);
+  return p.reach > 0 && shoreDist <= p.reach && depth <= p.depth;
+}
+/** 물속 이동 속도 배율: 종별 기본 배율에서 깊어질수록 더 느려진다. */
+export function wadeSpeedFactor(def: SpeciesDef | null | undefined,
+    depth: number): number {
+  const p = animalWadeProfile(def);
+  const ratio = p.depth > 0
+    ? Math.max(0, Math.min(1, (Number(depth) || 0) / p.depth)) : 1;
+  return Math.max(0.3, p.speed * (1 - 0.35 * ratio));
+}
+/**
+ * 물가 기준 실제로 들어갈 수 있는 거리(m). 지형 깊이가 이미 깊으면
+ * wadeReach보다 짧아진다 (강: 지형 깊이 0.55m에서 시작).
+ */
+export function wadeLimitShoreDist(def: SpeciesDef | null | undefined,
+    baseTerrainDepth: number): number {
+  const p = animalWadeProfile(def);
+  if (p.reach <= 0) return 0;
+  const byDepth = (p.depth - Math.max(0, Number(baseTerrainDepth) || 0)) /
+    WADE_DEPTH_GRADIENT;
+  return Math.max(0, Math.min(p.reach, byDepth));
+}
+export interface ReenterInput {
+  playerInWater: boolean;
+  playerShoreDist: number;     // 플레이어가 물가에서 들어간 거리(m)
+  playerTerrainDepth: number;  // 플레이어 지점 지형 깊이(m)
+  dist: number;                // 맹수-플레이어 거리(m)
+  attackRange: number;
+}
+/**
+ * 물가에서 기다리던 맹수가 다시 물에 들어가는 조건 (히스테리시스).
+ * 물러나는 조건(들어갈 수 있는 한계 + 공격 거리보다 멀어짐)보다
+ * 플레이어가 확실히 뭍에 가까워져야 다시 들어가므로, 경계에서
+ * 들어갔다 나왔다를 반복하지 않는다. 반대편 뭍에 붙은 플레이어는
+ * 물가 거리만으로는 가깝게 보여도 실제 거리가 멀면 다시 들어가지 않는다.
+ */
+export function shouldReenterWater(def: SpeciesDef | null | undefined,
+    s: ReenterInput): boolean {
+  // 뭍으로 나와도 반대편 뭍이면 곧장 다시 들어가지 않는다.
+  // 같은 뭍이라 뭍길로 닿는 경우는 게임 레이어가 reenter를 따로 켠다.
+  const base = s.playerInWater
+    ? Math.min(Math.max(0, s.playerTerrainDepth || 0), 0.55) : 0.55;
+  const limit = wadeLimitShoreDist(def, base);
+  const threshold = limit + s.attackRange * 0.75;
+  return s.playerShoreDist <= threshold && s.dist <= threshold;
+}
+export type AnimalWaterAction =
+  "land" | "chase" | "wade" | "hold" | "retreat" | "wait" | "exit";
+export interface AnimalWaterSense {
+  behavior: AnimalBehavior;
+  mode: AnimalMode;
+  shoreWait: boolean;       // 물가 대기 래치 (깊은 물이라 물러난 상태)
+  animalInWater: boolean;
+  candidateInWater: boolean;
+  candidateAllowed: boolean; // 원하는 방향 한 걸음이 허용되는가 (옆걸음 포함)
+  playerInWater: boolean;
+  reenter: boolean;          // shouldReenterWater 결과
+  dist: number;
+  attackRange: number;
+}
+export interface AnimalWaterPlan {
+  action: AnimalWaterAction;
+  shoreWait: boolean; // 다음 틱 래치
+}
+/**
+ * 물가 추격 상태 전이. 기하(물가 방향·옆걸음 후보)는 게임 레이어가
+ * 계산하고, 여기서는 행동과 대기 래치만 정한다.
+ * - 추격이 아니면 물속에서는 빠져나오기만 한다 (갇힘·익사 없음).
+ * - 대기 래치가 걸리면 물속에서는 물 밖으로, 뭍에서는 물가에서 기다린다.
+ * - 한계에서 막혔어도 공격 거리 안이면 그 자리에서 덤빈다 (일방 공격 방지).
+ */
+export function planAnimalWaterMove(s: AnimalWaterSense): AnimalWaterPlan {
+  if (s.mode !== "chase" || s.behavior === "flee")
+    return { action: s.animalInWater ? "exit" : "land", shoreWait: false };
+  if (s.shoreWait) {
+    if (s.reenter)
+      return { action: s.animalInWater || s.candidateInWater ? "wade" : "chase",
+        shoreWait: false };
+    return { action: s.animalInWater ? "retreat" : "wait", shoreWait: true };
+  }
+  if (s.candidateAllowed)
+    return { action: s.animalInWater || s.candidateInWater ? "wade" : "chase",
+      shoreWait: false };
+  if (s.dist <= s.attackRange + 0.35)
+    return { action: "hold", shoreWait: false };
+  return { action: s.animalInWater ? "retreat" : "wait", shoreWait: true };
 }
 
 // ---------- 전리품 ----------

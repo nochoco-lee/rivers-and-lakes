@@ -50,31 +50,37 @@ export const SPECIES = [
   { id: "boar", name: "멧돼지", icon: "🐗", behavior: "counter",
     terrains: { plain: 2, mountain: 3, water: 2, jungle: 3 },
     hp: 95, dmg: 9, speed: 5.2, detect: 11, aggro: 7, size: 0.9,
-    color: 0x5c4632, meat: [3, 3], hideChance: 0.8 },
+    color: 0x5c4632,
+    wadeReach: 3.6, wadeDepth: 0.9, wadeSpeed: 0.5, meat: [3, 3], hideChance: 0.8 },
   { id: "wolf", name: "늑대", icon: "🐺", behavior: "pack",
     terrains: { mountain: 3, snow: 3, plain: 1 },
     hp: 65, dmg: 8, speed: 6.6, detect: 17, aggro: 0, size: 0.85,
-    color: 0x6a6e78, meat: [2, 2], hideChance: 0.7,
+    color: 0x6a6e78,
+    wadeReach: 3.2, wadeDepth: 0.85, wadeSpeed: 0.55, meat: [2, 2], hideChance: 0.7,
     special: { itemId: "wolf_fang", chance: 0.4 }, herd: [2, 5] },
   { id: "jackal", name: "승냥이", icon: "🐺", behavior: "pack",
     terrains: { desert: 3 },
     hp: 45, dmg: 6, speed: 6.4, detect: 16, aggro: 0, size: 0.7,
-    color: 0xb08c52, meat: [1, 2], hideChance: 0.5,
+    color: 0xb08c52,
+    wadeReach: 2.6, wadeDepth: 0.75, wadeSpeed: 0.5, meat: [1, 2], hideChance: 0.5,
     special: { itemId: "wolf_fang", chance: 0.25 }, herd: [2, 5] },
   { id: "bear", name: "곰", icon: "🐻", behavior: "counter",
     terrains: { mountain: 2, jungle: 1 },
     hp: 230, dmg: 16, speed: 5.4, detect: 13, aggro: 13, size: 1.5,
-    color: 0x4c3826, meat: [4, 5], hideChance: 0,
+    color: 0x4c3826,
+    wadeReach: 5.2, wadeDepth: 1.2, wadeSpeed: 0.62, meat: [4, 5], hideChance: 0,
     special: { itemId: "bear_pelt", chance: 0.9 } },
   { id: "tiger", name: "호랑이", icon: "🐯", behavior: "counter",
     terrains: { jungle: 2, mountain: 1 },
     hp: 195, dmg: 18, speed: 7.2, detect: 19, aggro: 16, size: 1.25,
-    color: 0xd88a34, meat: [3, 3], hideChance: 0,
+    color: 0xd88a34,
+    wadeReach: 4.6, wadeDepth: 1.05, wadeSpeed: 0.6, meat: [3, 3], hideChance: 0,
     special: { itemId: "tiger_pelt", chance: 0.9 } },
   { id: "snow_bear", name: "백곰", icon: "🐻‍❄️", behavior: "counter",
     terrains: { snow: 2 },
     hp: 270, dmg: 19, speed: 5.6, detect: 15, aggro: 15, size: 1.6,
-    color: 0xe4e8ea, meat: [5, 5], hideChance: 0,
+    color: 0xe4e8ea,
+    wadeReach: 5.6, wadeDepth: 1.3, wadeSpeed: 0.65, meat: [5, 5], hideChance: 0,
     special: { itemId: "bear_pelt", chance: 0.95 } },
 ];
 export const speciesById = (id) =>
@@ -174,6 +180,74 @@ export function animalDecision(s) {
   if (s.packAlive >= 3 && s.dist < s.detect) return "chase";
   if (s.packAlive <= 1 && s.dist < s.detect) return "flee";
   return "wander";
+}
+// ---------- 물가 추격 (코어 src/core/wildlife.ts 미러) ----------
+// 플레이어가 물로 도망치면 맹수는 얕은 물까지 느려지며 따라 들어와
+// 물어뜯고, 감당 못 할 깊이·거리면 물 밖으로 나가 물가에서 기다리다
+// 플레이어가 뭍 근처로 오면 다시 들어온다. 추정 수심은 지형 깊이에
+// 물가에서 멀어질수록 깊어지는 기울기를 더한다 (강바닥·선언 수심이
+// 일정해 실제 깊이만으로는 멈출 구간이 생기지 않기 때문).
+export const WADE_DEPTH_GRADIENT = 0.16;
+export function animalWadeProfile(def) {
+  if (!def || def.behavior === "flee")
+    return { reach: 0, depth: 0, speed: 0.45 };
+  return {
+    reach: def.wadeReach ?? 0,
+    depth: def.wadeDepth ?? 0,
+    speed: def.wadeSpeed ?? 0.5,
+  };
+}
+export function estimateWaterDepth(w) {
+  const terrain = Math.max(0, Number(w.terrainDepth) || 0);
+  const shore = Math.max(0, Number(w.shoreDist) || 0);
+  const est = terrain + shore * WADE_DEPTH_GRADIENT;
+  const declared = Number(w.declaredDepth);
+  return Number.isFinite(declared) && declared > 0
+    ? Math.min(declared, est) : est;
+}
+export function canWadeTo(def, shoreDist, depth) {
+  const p = animalWadeProfile(def);
+  return p.reach > 0 && shoreDist <= p.reach && depth <= p.depth;
+}
+export function wadeSpeedFactor(def, depth) {
+  const p = animalWadeProfile(def);
+  const ratio = p.depth > 0
+    ? Math.max(0, Math.min(1, (Number(depth) || 0) / p.depth)) : 1;
+  return Math.max(0.3, p.speed * (1 - 0.35 * ratio));
+}
+export function wadeLimitShoreDist(def, baseTerrainDepth) {
+  const p = animalWadeProfile(def);
+  if (p.reach <= 0) return 0;
+  const byDepth = (p.depth - Math.max(0, Number(baseTerrainDepth) || 0)) /
+    WADE_DEPTH_GRADIENT;
+  return Math.max(0, Math.min(p.reach, byDepth));
+}
+// 물가 대기 해제(히스테리시스): 물러날 때보다 플레이어가 확실히
+// 뭍에 가까워져야 다시 들어간다. 반대편 뭍 플레이어는 실제 거리로 거른다.
+export function shouldReenterWater(def, s) {
+  const base = s.playerInWater
+    ? Math.min(Math.max(0, s.playerTerrainDepth || 0), 0.55) : 0.55;
+  const limit = wadeLimitShoreDist(def, base);
+  const threshold = limit + s.attackRange * 0.75;
+  return s.playerShoreDist <= threshold && s.dist <= threshold;
+}
+// 물가 추격 상태 전이 (기하는 아래 waterInfoAt·이동 적용부가 계산).
+// 추격이 아니면 물속에서는 빠져나오기만 한다 (갇힘·익사 없음).
+export function planAnimalWaterMove(s) {
+  if (s.mode !== "chase" || s.behavior === "flee")
+    return { action: s.animalInWater ? "exit" : "land", shoreWait: false };
+  if (s.shoreWait) {
+    if (s.reenter)
+      return { action: s.animalInWater || s.candidateInWater ? "wade" : "chase",
+        shoreWait: false };
+    return { action: s.animalInWater ? "retreat" : "wait", shoreWait: true };
+  }
+  if (s.candidateAllowed)
+    return { action: s.animalInWater || s.candidateInWater ? "wade" : "chase",
+      shoreWait: false };
+  if (s.dist <= s.attackRange + 0.35)
+    return { action: "hold", shoreWait: false };
+  return { action: s.animalInWater ? "retreat" : "wait", shoreWait: true };
 }
 export function animalLoot(speciesId, rands) {
   const def = speciesById(speciesId);
@@ -298,6 +372,7 @@ function spawnAnimal(def, plan, packId, x, z) {
     pos: new THREE.Vector3(x, y, z), yaw: Math.random() * Math.PI * 2,
     hp: plan.hp, maxHp: plan.hp, dmg: plan.dmg, tier: plan.tier,
     mode: "wander", provoked: false, dead: false, harvested: false, disperseT: 0,
+    shoreWait: false, shoreDirX: 0, shoreDirZ: 1, // 물가 대기 래치·뭍 방향
     wanderT: Math.random() * 3, targetX: x, targetZ: z,
     attackCd: 0, carcassT: 0, bobPhase: Math.random() * 6,
     group: buildAnimalMesh(def),
@@ -359,6 +434,7 @@ export function disperseAnimals() {
     if (a.dead) continue;
     if (a.provoked || a.mode === "chase") dispersed++;
     a.provoked = false;
+    a.shoreWait = false;
     a.disperseT = Math.max(a.disperseT || 0, DISPERSE_FLEE_SEC + 2);
     a.mode = "flee";
     const dx = a.pos.x - p.pos.x, dz = a.pos.z - p.pos.z;
@@ -430,7 +506,7 @@ function damageAnimal(best, dmg, fx, fz) {
   S.player.recoverGraceT = 0;
   best.pos.x += fx * 0.6; best.pos.z += fz * 0.6;
   for (const b of animals)
-    if (b.packId === best.packId && !b.dead) { b.provoked = true; b.disperseT = 0; }
+    if (b.packId === best.packId && !b.dead) { b.provoked = true; b.disperseT = 0; b.shoreWait = false; }
   playSfx("hit", Math.min(1.2, 0.6 + dmg / 50));
   trainByAction("combat");
   if (best.hp <= 0) killAnimal(best);
@@ -493,6 +569,46 @@ export function tryHarvestCarcass() {
 }
 
 /**
+ * 이 지점의 물 정보. 물 밖이거나 다리 상판처럼 수면보다 확실히 위에
+ * 있으면 null. shoreDist는 물가에서 물 안쪽으로 들어간 거리,
+ * shoreDir은 가장 가까운 물가(뭍) 쪽 방향이다. 물 구역 도형
+ * (호수 원·강 회전 직사각형·운하 직사각형)에서 바로 구한다.
+ */
+function waterInfoAt(x, z, feetY = null) {
+  const zone = waterAt(x, z);
+  if (!zone) return null;
+  const surfaceY = zone.surfaceY ?? 0.05;
+  const groundY = spawnSurfaceHeight(x, z);
+  if (groundY > surfaceY + 0.3) return null; // 다리·둑 위는 물속이 아니다
+  if (feetY !== null && feetY > surfaceY + 0.3) return null;
+  let shoreDist = 0, shoreDirX = 0, shoreDirZ = 1;
+  if (zone.circle) {
+    const dx = x - zone.circle.cx, dz = z - zone.circle.cz;
+    const d = Math.hypot(dx, dz) || 0.001;
+    shoreDist = Math.max(0, zone.circle.r - d);
+    shoreDirX = dx / d; shoreDirZ = dz / d;
+  } else if (zone.rot) {
+    const dx = x - zone.rot.cx, dz = z - zone.rot.cz;
+    const side = dx * zone.rot.cos - dz * zone.rot.sin;
+    shoreDist = Math.max(0, zone.rot.halfW - Math.abs(side));
+    const sign = side >= 0 ? 1 : -1; // 강을 가로지르는 방향 (뭍 쪽)
+    shoreDirX = sign * zone.rot.cos; shoreDirZ = -sign * zone.rot.sin;
+  } else {
+    const edges = [
+      { d: x - zone.minX, x: -1, z: 0 }, { d: zone.maxX - x, x: 1, z: 0 },
+      { d: z - zone.minZ, x: 0, z: -1 }, { d: zone.maxZ - z, x: 0, z: 1 },
+    ].sort((u, v) => u.d - v.d)[0];
+    shoreDist = Math.max(0, edges.d);
+    shoreDirX = edges.x; shoreDirZ = edges.z;
+  }
+  const terrainDepth = surfaceY - groundY;
+  return {
+    surfaceY, groundY, terrainDepth, shoreDist, shoreDirX, shoreDirZ,
+    depth: estimateWaterDepth({ declaredDepth: zone.depth, terrainDepth, shoreDist }),
+  };
+}
+
+/**
  * 야외 짐승 틱 (sim.step에서 호출). hurtPlayer는 actions의 피격 중앙
  * 처리를 주입받는다 (순환 import 방지).
  */
@@ -512,6 +628,7 @@ export function updateWildlife(dt, hurtPlayer) {
   if (growlT > 0) growlT -= dt;
   spawnTimer -= dt;
   if (spawnTimer <= 0) { spawnTimer = 1.2; if (!grace) trySpawnAround(); }
+  const pInfo = waterInfoAt(p.pos.x, p.pos.z, p.pos.y); // 플레이어 물 정보 (물가 추격)
   for (const a of [...animals]) {
     const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z;
     const dist = Math.hypot(dx, dz);
@@ -547,6 +664,7 @@ export function updateWildlife(dt, hurtPlayer) {
       toast(wildlifeGrowlLine(wxNow.kind), S.testMode ? 900000 : 3000);
     }
     let moveX = 0, moveZ = 0, speed = 0;
+    const attackRange = 1.7 + a.def.size * 0.5;
     if (mode === "flee" && dist > 0.01) {
       moveX = -dx / dist; moveZ = -dz / dist; speed = a.def.speed;
       if (dist > a.def.detect * 2.2) a.provoked = false; // 멀어지면 진정
@@ -555,7 +673,7 @@ export function updateWildlife(dt, hurtPlayer) {
       speed = a.def.speed * (a.hp / a.maxHp < 0.3 && a.def.behavior === "counter"
         ? 1.12 : 1); // 빈사 맹수는 더 사납게 덤빈다
       a.attackCd -= dt;
-      if (dist < 1.7 + a.def.size * 0.5 && a.attackCd <= 0 && !p.downed) {
+      if (dist < attackRange && a.attackCd <= 0 && !p.downed) {
         a.attackCd = 1.1;
         toast(`${a.def.icon} ${a.def.name}이(가) 덤벼든다!`, 1800);
         if (hurtPlayer) hurtPlayer(a.dmg);
@@ -573,17 +691,161 @@ export function updateWildlife(dt, hurtPlayer) {
       const td = Math.hypot(tx, tz);
       if (td > 0.6) { moveX = tx / td; moveZ = tz / td; speed = a.def.speed * 0.22; }
     }
-    if (speed > 0) {
-      const nx = a.pos.x + moveX * speed * dt, nz = a.pos.z + moveZ * speed * dt;
-      if (!waterAt(nx, nz)) {
-        a.pos.x = nx; a.pos.z = nz;
-        a.yaw = Math.atan2(moveX, moveZ);
-        a.bobPhase += dt * speed * 1.6;
+    // 물가 추격 (2027-01-01): 맹수는 얕은 물까지 느려지며 따라 들어오고,
+    // 감당 못 할 깊이면 물 밖으로 나가 물가에서 기다렸다가 플레이어가
+    // 뭍 근처로 오면 다시 들어온다. 상태 전이는 planAnimalWaterMove,
+    // 기하(물가 방향·옆걸음)는 여기서 계산한다.
+    const aInfo = waterInfoAt(a.pos.x, a.pos.z);
+    let movedSpeed = 0, facePlayer = false, afterInfo = aInfo;
+    const stepTo = (dirX, dirZ, baseSpeed) => {
+      if (baseSpeed <= 0 || (dirX === 0 && dirZ === 0)) return null;
+      let nx = a.pos.x + dirX * baseSpeed * dt;
+      let nz = a.pos.z + dirZ * baseSpeed * dt;
+      let info = waterInfoAt(nx, nz);
+      let effSpeed = baseSpeed;
+      if (info) { // 물속에서는 종별 배율로 느려진다 (깊을수록 더)
+        effSpeed = baseSpeed * Math.max(0.38, wadeSpeedFactor(a.def, info.depth));
+        nx = a.pos.x + dirX * effSpeed * dt;
+        nz = a.pos.z + dirZ * effSpeed * dt;
+        info = waterInfoAt(nx, nz);
+      }
+      return { x: nx, z: nz, info, dirX, dirZ, speed: effSpeed };
+    };
+    const rotated = (dirX, dirZ, deg) => {
+      const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+      return [dirX * c - dirZ * s, dirX * s + dirZ * c];
+    };
+    const applyStep = (step) => {
+      if (!step) return;
+      a.pos.x = step.x; a.pos.z = step.z;
+      a.yaw = Math.atan2(step.dirX, step.dirZ);
+      movedSpeed = step.speed;
+      afterInfo = step.info;
+      a.bobPhase += dt * step.speed * 1.6;
+    };
+    if (mode === "chase" && a.def.behavior !== "flee" && dist > 0.01) {
+      const probe = stepTo(moveX, moveZ, speed);
+      // 플레이어가 뭍에 있어도 반대편 뭍이면 물가에서 기다리며 따라간다.
+      // 뭍길로 바로 닿거나(후보가 뭍) 가까이 왔을 때만 다시 들어간다.
+      const reenter = shouldReenterWater(a.def, {
+        playerInWater: !!pInfo,
+        playerShoreDist: pInfo ? pInfo.shoreDist : 0,
+        playerTerrainDepth: pInfo ? pInfo.terrainDepth : 0,
+        dist, attackRange,
+      }) || (!pInfo && !!probe && !probe.info);
+      let chosen = null;
+      if (!a.shoreWait || reenter) {
+        const direct = probe;
+        if (direct && (!direct.info ||
+            canWadeTo(a.def, direct.info.shoreDist, direct.info.depth) ||
+            (aInfo && direct.info.shoreDist < aInfo.shoreDist - 0.01)))
+          chosen = direct; // 뭍·얕은 물·물가로 빠져나가는 방향은 허용
+        if (!chosen && aInfo) {
+          // 깊이 한계에 닿았으면 물가와 나란히 옆걸음해 플레이어를 따라간다.
+          // 옆걸음으로도 가까워지지 않으면 그때 물러나 물가에서 기다린다.
+          for (const sign of [1, -1]) {
+            const tx = -aInfo.shoreDirZ * sign, tz = aInfo.shoreDirX * sign;
+            const slide = stepTo(tx, tz, speed);
+            if (slide && slide.info &&
+                canWadeTo(a.def, slide.info.shoreDist, slide.info.depth) &&
+                slide.info.shoreDist <= aInfo.shoreDist + 0.06 &&
+                Math.hypot(p.pos.x - slide.x, p.pos.z - slide.z) < dist - 0.015) {
+              chosen = slide; break;
+            }
+          }
+        }
+      }
+      const plan = planAnimalWaterMove({
+        behavior: a.def.behavior, mode, shoreWait: !!a.shoreWait,
+        animalInWater: !!aInfo, candidateInWater: !!(chosen && chosen.info),
+        candidateAllowed: !!chosen, playerInWater: !!pInfo, reenter,
+        dist, attackRange,
+      });
+      a.shoreWait = plan.shoreWait;
+      const shoreSrc = aInfo || (probe && probe.info) || pInfo;
+      if (shoreSrc) { a.shoreDirX = shoreSrc.shoreDirX; a.shoreDirZ = shoreSrc.shoreDirZ; }
+      let action = plan.action;
+      if ((action === "chase" || action === "wade") && !chosen) {
+        action = aInfo ? "retreat" : "wait"; // 재진입 조건이어도 길이 막히면 대기 유지
+        a.shoreWait = true;
+      }
+      if (action === "chase" || action === "wade") applyStep(chosen);
+      else if (action === "hold") facePlayer = true; // 한계에서 덤빌 거리면 그 자리에서
+      else if (action === "retreat" && aInfo) {
+        // 가장 가까운 뭍 쪽으로 빠져나간다. 도형 겹침으로 곧장 못 나가면
+        // 각도를 틀어 물가 거리가 가장 줄어드는 쪽을 고른다 (갇힘 방지).
+        let best = null;
+        for (const deg of [0, 35, -35, 70, -70]) {
+          const [rx, rz] = rotated(aInfo.shoreDirX, aInfo.shoreDirZ, deg);
+          const step = stepTo(rx, rz, Math.max(speed, a.def.speed * 0.6));
+          if (!step) continue;
+          const score = step.info ? step.info.shoreDist : -1;
+          if (!best || score < best.score) best = { step, score };
+          if (score < 0) break;
+        }
+        applyStep(best && best.step);
+      } else if (action === "wait") {
+        facePlayer = true;
+        // 물가에서 플레이어를 마주 보고, 물가와 나란히 따라 움직이며 기다린다.
+        if (dist > 0.01) {
+          const waitShoreX = pInfo ? pInfo.shoreDirX : a.shoreDirX;
+          const waitShoreZ = pInfo ? pInfo.shoreDirZ : a.shoreDirZ;
+          const tx = -waitShoreZ, tz = waitShoreX;
+          const along = (dx / dist) * tx + (dz / dist) * tz;
+          if (Math.abs(along) > 0.18) {
+            const sign = along > 0 ? 1 : -1;
+            for (const [px, pz] of [[tx * sign, tz * sign],
+                [tx * sign + waitShoreX * 0.7, tz * sign + waitShoreZ * 0.7],
+                [tx * sign - waitShoreX * 0.7, tz * sign - waitShoreZ * 0.7]]) {
+              const len = Math.hypot(px, pz) || 1;
+              const step = stepTo(px / len, pz / len, a.def.speed * 0.42);
+              if (step && !step.info) { applyStep(step); break; } // 뭍에서만 서성인다
+            }
+            facePlayer = movedSpeed === 0;
+          }
+        }
+      }
+    } else {
+      // 추격이 아니면 물에 새로 들어가지 않고, 이미 물속이면 빠져나온다.
+      const plan = planAnimalWaterMove({
+        behavior: a.def.behavior, mode, shoreWait: !!a.shoreWait,
+        animalInWater: !!aInfo, candidateInWater: false,
+        candidateAllowed: false, playerInWater: !!pInfo, reenter: false,
+        dist, attackRange,
+      });
+      a.shoreWait = plan.shoreWait;
+      if (plan.action === "exit" && aInfo) {
+        const base = Math.max(speed, a.def.speed * 0.55);
+        let best = null;
+        const dirs = [[moveX, moveZ], [aInfo.shoreDirX, aInfo.shoreDirZ]];
+        for (const deg of [40, -40, 80, -80])
+          dirs.push(rotated(aInfo.shoreDirX, aInfo.shoreDirZ, deg));
+        for (const [ex, ez] of dirs) {
+          if (ex === 0 && ez === 0) continue;
+          const step = stepTo(ex, ez, base);
+          if (!step) continue;
+          if (!step.info) { best = step; break; } // 뭍으로 나가는 쪽 우선
+          if (step.info.shoreDist < aInfo.shoreDist - 0.005 &&
+              (!best || step.info.shoreDist < best.info.shoreDist)) best = step;
+        }
+        applyStep(best);
+      } else if (speed > 0) {
+        // 뭍 이동: 물에 닿으면 물가와 나란히 비켜 간다 (물가에 붙어 멈추지 않음).
+        for (const deg of [0, 40, -40, 80, -80]) {
+          const [lx, lz] = rotated(moveX, moveZ, deg);
+          const step = stepTo(lx, lz, speed);
+          if (step && !step.info) { applyStep(step); break; }
+        }
       }
     }
+    if (facePlayer && dist > 0.01) a.yaw = Math.atan2(dx, dz);
+    speed = movedSpeed;
     a.pos.y = spawnSurfaceHeight(a.pos.x, a.pos.z);
+    // 물속에서는 몸이 수면에 걸치게 띄운다 (바닥에 완전히 가라앉지 않음).
+    const visualY = afterInfo
+      ? Math.max(a.pos.y, afterInfo.surfaceY - 0.55 * a.def.size) : a.pos.y;
     a.group.position.set(a.pos.x,
-      a.pos.y + (speed > 0 ? Math.abs(Math.sin(a.bobPhase)) * 0.07 * a.def.size : 0),
+      visualY + (speed > 0 ? Math.abs(Math.sin(a.bobPhase)) * 0.07 * a.def.size : 0),
       a.pos.z);
     a.group.rotation.y = a.yaw;
     const rig = a.group.userData.animalRig;

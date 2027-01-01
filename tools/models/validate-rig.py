@@ -458,6 +458,9 @@ def main():
     qc = check_model("hero_qingcheng_master_skinned.gltf")
     if qc and c and qc["bones"] != c["bones"]:
         fail("hero_qingcheng_master bone list differs from character")
+    dc = check_model("hero_diancang_master_skinned.gltf")
+    if dc and c and dc["bones"] != c["bones"]:
+        fail("hero_diancang_master bone list differs from character")
     nb = check_model("npc_base_skinned.gltf") if os.path.exists(os.path.join(MODELS, "npc_base_skinned.gltf")) else None
     if nb and c and nb["bones"] != c["bones"]:
         fail("npc_base bone list differs from character")
@@ -468,7 +471,7 @@ def main():
     packs = [check_anim_pack(f) for f in sorted(os.listdir(MODELS)) if f.startswith("anims_") and f.endswith(".gltf")]
     print("\n== SUMMARY")
     print(json.dumps({"hero_abbot_skinned": a, "character_skinned": c, "hero_player_skinned": h,
-                      "hero_wudang_master_skinned": w, "hero_huashan_master_skinned": hs, "hero_emei_master_skinned": em, "hero_kunlun_master_skinned": kl, "hero_kongtong_master_skinned": kt, "hero_qingcheng_master_skinned": qc, "npc_base_skinned": nb,
+                      "hero_wudang_master_skinned": w, "hero_huashan_master_skinned": hs, "hero_emei_master_skinned": em, "hero_kunlun_master_skinned": kl, "hero_kongtong_master_skinned": kt, "hero_qingcheng_master_skinned": qc, "hero_diancang_master_skinned": dc, "npc_base_skinned": nb,
                       "npc_female_skinned": nf, "shared_anims": an, "anim_packs": packs,
                       "bones": len(BONES), "deform": DEFORM, "failures": len(fails)}, ensure_ascii=False, indent=1))
     if fails:

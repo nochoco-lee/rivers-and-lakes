@@ -470,7 +470,7 @@ export function isDesignatedTeacher(npc, art) {
 /** 사범·장로·문주·두목 같은 교관급 직함인가 (코어 미러). */
 export function isMartialInstructor(npc) {
   const text = `${npc?.roleTitle || npc?.title || ""} ${npc?.name || ""}`;
-  return /사범|교관|강사|장문인|문주|방장 스님|장로|좌주|법사|당주|채주|두목|거두|혈운관 대장|마교 호법|수제자|연무장 사형|고수/.test(text);
+  return /사범|교관|강사|장문인|문주|방주|방장 스님|장로|좌주|법사|당주|채주|두목|거두|혈운관 대장|마교 호법|수제자|연무장 사형|고수/.test(text);
 }
 // 사파 고수 문하 스승 본인 (코어 SAPA_MASTER_TEACHERS 미러).
 // 문하는 스승 한 사람이 전 단계를 전수하므로 거점 로드 시 세운다.

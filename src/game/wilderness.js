@@ -15,6 +15,7 @@ import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
 import { BRIDGE_DECK_THICK, BRIDGE_DECK_WIDTH, bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { distantRidgePlan } from "./distant-ridge-plan.js";
+import { surroundChunkSkipped, surroundRadius } from "./surround-lod.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
@@ -734,6 +735,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
     group.add(inst);
   }
   // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
+  const propChildStart = group.children.length; // 소품 티어 LOD용 (surround-lod.js)
   const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
   const placedPeaks = []; // 이 청크에 세운 봉우리 {x,z,extent,size} (최소 간격·개수 제한)
   for (let i = 0; i < props; i++) {
@@ -812,6 +814,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
       : info.terrain === "snow" ? 0x94a6a4 : pal.leaf;
     shrub(x, z, groundAt(x, z), leaf);
   }
+  // 소품(나무·소나무·대나무·바위·봉우리·관목) 그룹 표시 — 서라운드에서는
+  // 먼 청크 소품만 숨기는 거리 티어를 탄다. 야외 청크에서는 쓰지 않는다.
+  const propGroups = group.children.slice(propChildStart);
+  for (const o of propGroups) o.userData.wildProp = true;
   // 길가 객잔/폐사찰 (탐색 포인트, 드물게). 객잔은 주인·점소이가 상주하는
   // 정보·의뢰 거점이다 (roadside-inn.js). 서라운드(visualOnly)에서는 건물만
   // 미리 보이고 부지 등록은 야외 청크에서만 한다.
@@ -854,7 +860,7 @@ export function buildWildChunk(cx, cz, ctx = null) {
   M.chunkGroup = savedChunk;
   // 서라운드(visualOnly)는 충돌을 등록하지 않는다. 경계를 나가면 야외 청크가
   // 같은 자리에서 충돌 포함해 다시 구성된다.
-  return { group, colliders: ctx && ctx.visualOnly ? [] : myColliders,
+  return { group, propGroups, colliders: ctx && ctx.visualOnly ? [] : myColliders,
     platforms: ctx && ctx.visualOnly ? [] : myPlatforms,
     ramps: ctx && ctx.visualOnly ? [] : myRamps,
     waterZones: ctx && ctx.visualOnly ? [] : myWaterZones, terrain: info.terrain };
@@ -889,20 +895,19 @@ export function buildHubSurroundings(loc) {
   // 대신 거점 bounds 안쪽 청크는 도시 지면이 덮으므로 만들지 않는다 (링만 렌더링).
   const layout = hubLayoutOf(loc.id);
   const b = layout && layout.bounds;
-  const half = b ? Math.max(Math.abs(b.minX), b.maxX, Math.abs(b.minZ), b.maxZ) : 0;
-  const radius = Math.max(SURROUND_CHUNK_RADIUS, Math.ceil((half + 76) / CHUNK));
+  const radius = Math.max(SURROUND_CHUNK_RADIUS, surroundRadius(b));
   for (let dx = -radius; dx <= radius; dx++)
     for (let dz = -radius; dz <= radius; dz++) {
       const cx = pcx + dx, cz = pcz + dz;
       if (b) { // 청크 중심(거점 로컬)이 bounds 안쪽 깊숙하면 스킵
         const lx = cx * CHUNK + CHUNK / 2 - hub.x, lz = cz * CHUNK + CHUNK / 2 - hub.z;
-        if (lx > b.minX + 25 && lx < b.maxX - 25 && lz > b.minZ + 25 && lz < b.maxZ - 25)
-          continue;
+        if (surroundChunkSkipped(b, lx, lz)) continue;
       }
       const chunk = buildWildChunk(cx, cz, ctx);
       surroundChunks.set(cx + "," + cz, chunk);
       // 거리 LOD 등록 (거점 로컬 좌표 기준). 큰 도시에서는 반대편 외곽을 그리지 않는다.
-      S.lodGroups.push({ group: chunk.group,
+      S.lodGroups.push({ group: chunk.group, props: chunk.propGroups || [],
+        propsVisible: true,
         x: cx * CHUNK + CHUNK / 2 - hub.x, z: cz * CHUNK + CHUNK / 2 - hub.z, labels: [] });
     }
   // 가까운 이웃 거점은 프리뷰 실루엣으로 미리 보인다 (예: 낙양에서 개방 분타).

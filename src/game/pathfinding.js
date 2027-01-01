@@ -91,6 +91,7 @@ export function buildNavGrid() {
       c.minZ - NAV_AGENT_RADIUS, c.maxZ + NAV_AGENT_RADIUS);
     for (let cz = r.z0; cz <= r.z1; cz++) for (let cx = r.x0; cx <= r.x1; cx++) {
       const idx = cz * width + cx;
+      if (c.bottom != null && grid.groundY[idx] + 1.8 <= c.bottom) continue; // 위층 난간·벽은 아래 동선을 막지 않는다
       const rise = c.top - grid.groundY[idx];
       if (rise <= NAV_STEP_HEIGHT) continue;
       if (rise <= NAV_JUMP_HEIGHT) { if (!grid.blocked[idx]) grid.jumpable[idx] = 1; }

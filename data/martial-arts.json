@@ -1119,7 +1119,7 @@
    "prereq": "gaebang_bamboo_staff",
    "requiredContribution": 30,
    "teacherNpcId": "gaebang_npc1",
-   "teacherName": "개방 분타주",
+   "teacherName": "개방 방주",
    "specialTeacher": false,
    "anim": {
     "pack": "anims_staff",

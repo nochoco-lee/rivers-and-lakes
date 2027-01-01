@@ -19,9 +19,10 @@ import { spawnPortBoatman } from "./river.js";
 import { spawnStoryNpcs } from "./story.js";
 import { spawnLootDrops } from "./loot.js";
 import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js";
-import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, occluderKind } from "./occluder.js";
+import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, multifloorGhostState, occluderKind } from "./occluder.js";
 import { buildFishingScene } from "./fishing.js";
 import { isNearLocalGround, shiftHubElevationRegistries } from "./height-rules.js";
+import { surroundPropsVisible } from "./surround-lod.js";
 import { disposeNpcV2Hub } from "./npc-v2.js";
 
 // ---------- 청크 로드/언로드 ----------
@@ -118,7 +119,20 @@ export function ghostOccluderGroup(mesh) {
     if (n !== mesh && n.isGroup) group = n;
   }
   if (!group) { ghostOccluder(mesh); return; }
-  for (const o of ghostableOccluderMeshes(group)) ghostOccluder(o);
+  // 다층 건물(황학루) 안에서는 주인공 층과 그 아래 외피를 반투명하게 하지
+  // 않는다. 서 있는 바닥까지 사라져 허공에 선 것처럼 보이는 것을 막고,
+  // 위층 외피와 지붕만 옅게 해 카메라 시야를 연다. 건물 밖에서는 기존처럼
+  // 외피 전체가 가림 후보라 뒤에 선 주인공이 드러난다.
+  let ghostFloors = null;
+  const spec = group.userData?.multifloorOccluder;
+  if (spec && S.player) {
+    group.updateWorldMatrix(true, false);
+    const local = group.worldToLocal(S.player.pos.clone());
+    const state = multifloorGhostState(local, spec, group.userData._occFloor);
+    group.userData._occFloor = state.playerFloor;
+    ghostFloors = state.ghostFloors;
+  }
+  for (const o of ghostableOccluderMeshes(group, ghostFloors)) ghostOccluder(o);
 }
 export function updateOccluders(target) {
   restoreOccluders();
@@ -232,6 +246,15 @@ export function updateHubLod(force = false) {
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (e.group.visible && d > LOD_HIDE_DIST) e.group.visible = false;
     else if (!e.group.visible && d < LOD_SHOW_DIST) e.group.visible = true;
+    // 서라운드 소품 티어: 지면·풀은 남기고 먼 청크의 나무·관목만 숨긴다
+    // (황학루 입구 밖 방향 약 670콜 → 소품 대부분 제거, surround-lod.js).
+    if (e.props && e.props.length) {
+      const show = surroundPropsVisible(d, e.propsVisible !== false);
+      if (show !== (e.propsVisible !== false)) {
+        e.propsVisible = show;
+        for (const o of e.props) o.visible = show;
+      }
+    }
     if (e.group.visible && e.labels.length) {
       const show = d < LOD_LABEL_DIST;
       for (const lb of e.labels) lb.visible = show;
