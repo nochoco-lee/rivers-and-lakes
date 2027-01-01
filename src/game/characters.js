@@ -5,7 +5,7 @@ import { box, cyl, label, mat, scene, partToGeometry, renderer } from "./scene.j
 import { loadHeroPlayer } from "./hero-player.js";
 import { HERO_NPCS, loadHeroNpc } from "./hero-npc.js";
 import { windMat } from "./wind.js";
-import { AssetManager, BAMBOO_LOD, PINE_LOD, SHRUB_LOD, TREE_LOD } from "./assets.js";
+import { AssetManager, BAMBOO_NEAR_LOD, PINE_NEAR_LOD, SHRUB_LOD, TREE_NEAR_LOD } from "./assets.js";
 import { mergePerson, farPairs, meshKey } from "./person-merge.js";
 import { addCollider, spawnSurfaceHeight } from "./physics.js";
 import { Part } from "./geom.js";
@@ -383,7 +383,7 @@ export function bamboo(x, z, baseY = 0) {
   const mound = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 7), mat(0x6a7a4a));
   mound.scale.y = 0.32; mound.position.y = 0.08; g.add(mound); // 밑동 풀
   M.chunkGroup = saved;
-  AssetManager.place("bamboo", g, { lod: BAMBOO_LOD, rotationY: rnd() * 6.28 });
+  AssetManager.place("bamboo", g, { lod: BAMBOO_NEAR_LOD, rotationY: rnd() * 6.28 });
   addCollider(x, z, 0.7, 0.7, baseY + 5);
 }
 export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
@@ -439,7 +439,7 @@ export function tree(x, z, baseY = 0, leafColor = 0x4e8a44) {
   }
   M.chunkGroup = saved;
   const size = 0.88 + rnd() * 0.3;
-  AssetManager.place("tree", g, { lod: TREE_LOD,
+  AssetManager.place("tree", g, { lod: TREE_NEAR_LOD,
     scale: [size, 0.92 + size * 0.12, size], rotationY: rnd() * 6.28,
     tint: { leaf: leafColor }, shareTint: true });
   addCollider(x, z, 0.8, 0.8, baseY + 5);

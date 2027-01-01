@@ -1,5 +1,8 @@
 {
  "assets": {
+  "tree_near": { "path": "models/tree_near.gltf", "version": 1 },
+  "pine_near": { "path": "models/pine_near.gltf", "version": 1 },
+  "bamboo_near": { "path": "models/bamboo_near.gltf", "version": 1 },
   "bamboo_far": {
    "path": "models/bamboo_far.gltf",
    "version": 1

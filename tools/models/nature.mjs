@@ -7,13 +7,13 @@ export const NATURE_MATERIALS = {
   vertex: {}, leaf: { color: 0x3f7c48, doubleSided: false },
   rock: { color: 0x8a8a90, doubleSided: false }, moss: { color: 0x67864a, doubleSided: false },
 };
-function rng(seed) {
+export function rng(seed) {
   let s = seed >>> 0;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
 // 솔잎 층: 가장자리가 들쭉날쭉한 납작한 덩어리 + 바깥으로 삐친 잎
-function pad(leaf, [cx, cy, cz], r, rnd, needles = true) {
+export function pad(leaf, [cx, cy, cz], r, rnd, needles = true) {
   const n = 12;
   const jag = Array.from({ length: n }, (_, i) => (i % 2 ? 0.76 : 1.02) + rnd() * 0.16);
   const ring = (k, y, useJag = true) => Array.from({ length: n }, (_, i) => {
@@ -143,13 +143,13 @@ const grayHex = (v) => {
   return (n << 16) | (n << 8) | n;
 };
 
-function leafShade(p, c, ry) {
+export function leafShade(p, c, ry) {
   const t = Math.max(0, Math.min(1, (p[1] - (c[1] - ry)) / (2 * ry || 1)));
   const n = Math.sin(p[0] * 9.7 + p[2] * 7.3 + p[1] * 11.1);
   return grayHex(124 + 118 * t + n * 11);
 }
 
-function leafClump(part, c, rx, ry, rz, seg, rows, seed) {
+export function leafClump(part, c, rx, ry, rz, seg, rows, seed) {
   const rnd = rng(seed);
   const jag = Array.from({ length: seg }, () => 0.8 + rnd() * 0.42);
   const rings = [];
@@ -170,7 +170,7 @@ function leafClump(part, c, rx, ry, rz, seg, rows, seed) {
   part.grid(rings, (j, i, p) => leafShade(p, c, ry), { closed: true, smooth: false });
 }
 
-function leafCard(part, base, dir, len, width, shade) {
+export function leafCard(part, base, dir, len, width, shade) {
   const dl = Math.hypot(dir[0], dir[1], dir[2]) || 1;
   const dx = dir[0] / dl, dy = dir[1] / dl, dz = dir[2] / dl;
   const sl = Math.hypot(dz, dx) || 1, ux = dz / sl, uz = -dx / sl;
