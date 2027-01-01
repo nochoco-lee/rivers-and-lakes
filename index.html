@@ -12,8 +12,8 @@
     --jade-hi:#8cc4b0; --jade-mid:#4e8070; --jade-lo:#243f37;
     --ink-dark:#1c1914; --ink-panel:rgba(30,26,20,.86);
     --paper-hi:#f1e4c6; --paper-mid:#d9c496; --paper-lo:#b89f6d;
-    --hp-hi:#ff8a70; --hp-lo:#f0442e;
-    --mp-hi:#8fd0ff; --mp-lo:#2f8fe0;
+    --hp-hi:#ffe3d3; --hp-mid:#ff7a4d; --hp-lo:#ff4b2e;
+    --mp-hi:#e3f6ff; --mp-mid:#57c8ff; --mp-lo:#1e9bff;
     --font-serif:"Batang","AppleMyungjo","Noto Serif KR","Noto Serif CJK KR",Georgia,serif;
     --font-sans:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
   }
@@ -43,12 +43,12 @@
   .barRow .ico { font-size:10px; width:12px; flex:none; text-align:center; line-height:1; }
   .barRow.hpRow .ico { color:#ffb9ad; }
   .barRow.enRow .ico { color:#a9d3f2; }
-  .bar { flex:1; min-width:0; height:12px; background:rgba(8,6,4,.72); border:1px solid rgba(255,240,210,.30); border-radius:999px; overflow:hidden;
+  .bar { flex:1; min-width:0; height:14px; background:rgba(8,6,4,.85); border:1px solid rgba(255,240,210,.55); border-radius:999px; overflow:hidden;
     box-shadow:inset 0 1px 2px rgba(0,0,0,.7); }
-  .barRow.enRow .bar { height:8px; }
+  .barRow.enRow .bar { height:10px; }
   .bar > div { height:100%; border-radius:999px; transition:width .15s; }
-  #hpFill { background:linear-gradient(180deg, var(--hp-hi) 0%, var(--hp-lo) 100%); box-shadow:inset 0 1px 0 rgba(255,235,225,.75), 0 0 7px rgba(255,90,60,.55); }
-  #enFill { background:linear-gradient(180deg, var(--mp-hi) 0%, var(--mp-lo) 100%); box-shadow:inset 0 1px 0 rgba(235,248,255,.80), 0 0 7px rgba(80,170,255,.55); }
+  #hpFill { background:linear-gradient(180deg, var(--hp-hi) 0%, var(--hp-mid) 45%, var(--hp-lo) 100%); box-shadow:inset 0 2px 0 rgba(255,255,255,.95), inset 0 -2px 3px rgba(255,120,70,.8), 0 0 12px rgba(255,90,60,.9); }
+  #enFill { background:linear-gradient(180deg, var(--mp-hi) 0%, var(--mp-mid) 45%, var(--mp-lo) 100%); box-shadow:inset 0 2px 0 rgba(255,255,255,.95), inset 0 -2px 3px rgba(90,200,255,.8), 0 0 12px rgba(80,190,255,.9); }
   #hpNum { flex:none; min-width:38px; text-align:right; font-size:10.5px; font-weight:800; color:#fff6e6;
     letter-spacing:.2px; text-shadow:0 1px 2px rgba(0,0,0,.9); }
   #titleLine { color:#ffe9b8; font-size:12px; font-weight:700; margin-top:2px; white-space:normal; }

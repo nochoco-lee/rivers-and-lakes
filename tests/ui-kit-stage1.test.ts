@@ -118,8 +118,8 @@ test("HUD 스킨 DOM: 옥패 인장 俠 · 인라인 SVG 아이콘 · 두루마�
   for (const id of ["hpFill", "enFill", "hpNum", "realmLine", "realmHudTitle", "realmHudStep"])
     assert.ok(hud.includes(`id="${id}"`), `HUD 안 #${id}`);
   assert.match(prop(".barRow", portrait, "border"), /1\.5px solid var\(--gold-mid\)/, "금테 체력·기력 바");
-  assert.match(prop("#hpFill", portrait, "background"), /linear-gradient\(180deg, var\(--hp-hi\) 0%, var\(--hp-lo\) 100%\)/, "체력 바 그라데이션");
-  assert.match(prop("#enFill", portrait, "background"), /linear-gradient\(180deg, var\(--mp-hi\) 0%, var\(--mp-lo\) 100%\)/, "기력 바 그라데이션");
+  assert.match(prop("#hpFill", portrait, "background"), /linear-gradient\(180deg, var\(--hp-hi\) 0%, var\(--hp-mid\) 45%, var\(--hp-lo\) 100%\)/, "체력 바 그라데이션");
+  assert.match(prop("#enFill", portrait, "background"), /linear-gradient\(180deg, var\(--mp-hi\) 0%, var\(--mp-mid\) 45%, var\(--mp-lo\) 100%\)/, "기력 바 그라데이션");
   assert.match(prop("#realmLine", portrait, "border"), /1px solid var\(--jade-mid\)/, "경지 알약 옥빛 테두리");
   // 재화 캡슐: 세 항목이 각자 인라인 SVG 아이콘 + 숫자 span(id 유지)으로 한 캡슐에
   const chips = html.slice(html.indexOf('<div id="chips">'), html.indexOf('<div id="climbPill"'));
