@@ -6,7 +6,7 @@ import { QUALITY, alleyLight, bounce, camera, canvas, hemi, lanternLight, render
 import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js";
 import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js";
 import { loadLocation, updateHubLod, updateOccluders } from "./hub-chunk.js";
-import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap } from "./map.js";
+import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap, selectMapNodeAt } from "./map.js";
 import { $ } from "./dom.js";
 import { currentRealmSummary, toast, updateHud, updateJumpChargeHud } from "./ui.js";
 import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js";
@@ -775,7 +775,7 @@ $("mapMeBtn").addEventListener("click", () => mapCenterPlayer(Math.max(mapView.z
       lastPinch = d; M.mapDragMoved = true;
     } else if (pointers.size === 1) { // 드래그 이동
       const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
-      if (dragStart && Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) > 6) M.mapDragMoved = true;
+      if (dragStart && Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) > 10) M.mapDragMoved = true;
       if (M.mapDragMoved) {
         const sc = mapScale();
         mapView.cx -= dx / sc; mapView.cy -= dy / sc;
@@ -784,6 +784,13 @@ $("mapMeBtn").addEventListener("click", () => mapCenterPlayer(Math.max(mapView.z
     }
   });
   const endPointer = (e) => {
+    // 탭(드래그 아님)이면 가장 가까운 노드를 선택한다. pointer capture가
+    // 노드 버튼의 click을 가로채므로 선택 판정은 여기서 한다.
+    if (e.type === "pointerup" && pointers.size === 1 && !M.mapDragMoved &&
+        !e.target.closest?.("#mapControls")) {
+      const r = box.getBoundingClientRect();
+      selectMapNodeAt(e.clientX - r.left, e.clientY - r.top);
+    }
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = 0;
     if (pointers.size === 0) setTimeout(() => { M.mapDragMoved = false; }, 0);

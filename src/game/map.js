@@ -8,6 +8,7 @@ import { $ } from "./dom.js";
 import { toast } from "./ui.js";
 import { updateTraces } from "./systems.js";
 import { effectiveFactionOf, frontline as frontlineState, frontStatusLine, isFrontHub, updateFrontline } from "./frontline.js";
+import { MAP_LABEL_HEIGHT, MAP_LABEL_TOP, mapLabelCandidateOffsets, mapNearestNodeHit } from "./map-label-core.js";
 
 // ---------- 월드맵·빠른 이동 (Phase 3 1차, 코어 worldmap.ts 미러) ----------
 export const locationById = (id) => WORLD_LOCATIONS.find((l) => l.id === id);
@@ -49,6 +50,14 @@ export const fmtHours = (h) => h < 24 ? `${h}시간` : `${Math.floor(h / 24)}일
 export const FACTION_NAME = { jeongpa: "정파", sapa: "사파", magyo: "마교", neutral: "중립", seoe: "세외" };
 export const KIND_NAME = { village: "마을", sect: "문파", magyo: "마교 본산", sapa: "사파 지역", city: "도시", seoe: "세외", border: "접경 거점" };
 export let mapSelectedId = null;
+let lastMapNodeHits = []; // 마지막 렌더의 노드·라벨 위치 (탭 판정용)
+/** 지도 탭 지점(px)에서 가장 가까운 노드를 선택한다. 선택했으면 true. */
+export function selectMapNodeAt(px, py) {
+  const hit = mapNearestNodeHit(lastMapNodeHits, px, py);
+  if (!hit) return false;
+  selectMapLocation(hit.id);
+  return true;
+}
 export function nearTravelPoint() {
   const loc = locationById(S.locationId);
   if (!loc) return false;
@@ -219,34 +228,28 @@ export function renderMap() {
   const hits = (q) => placed.some((r) => q.x1 < r.x2 && q.x2 > r.x1 && q.y1 < r.y2 && q.y2 > r.y1);
   const visible = items.filter((it) => !(it.px < -70 || it.px > W + 70 || it.py < -50 || it.py > H + 50));
   for (const it of visible) { // 아이콘·목적지 표식은 라벨보다 먼저 자리를 차지한다
-    placed.push({ x1: it.px - 12, y1: it.py - 12, x2: it.px + 12, y2: it.py + 12 });
-    if (it.qm.length) placed.push({ x1: it.px + 4, y1: it.py - 28, x2: it.px + 36 + (it.questMark.length > 1 || (it.storyMark && it.questMark.length) ? 14 : 0), y2: it.py - 2 });
-    if (it.port) placed.push({ x1: it.px - 26, y1: it.py - 2, x2: it.px - 8, y2: it.py + 14 });
+    placed.push({ x1: it.px - 14, y1: it.py - 14, x2: it.px + 14, y2: it.py + 14 });
+    if (it.qm.length) placed.push({ x1: it.px + 8, y1: it.py - 24, x2: it.px + 42 + (it.questMark.length > 1 || (it.storyMark && it.questMark.length) ? 16 : 0), y2: it.py + 2 });
+    if (it.port) placed.push({ x1: it.px - 24, y1: it.py + 2, x2: it.px - 4, y2: it.py + 20 });
   }
-  // 라벨 CSS: .mapLabel { left:50%; top:31px } → 라벨 중심은 노드 중심에서 py+23 아래.
-  // 아래 → 위 → 좌우(글자 폭만큼 옆) → 대각선 → 둘째 줄 순으로 피하고,
-  // 지도 상자 밖으로 잘리는 자리와 겹치는 자리는 건너뛴다.
-  const LABEL_TOP = 23, LABEL_H = 24;
+  // 라벨 후보는 노드 가까이(상자 가장자리 28px 이내)만 허용한다
+  // (map-label-core.js). 먼 자리로 떼어 놓으면 다른 거점처럼 읽혀
+  // 방향을 오해하므로, 가까운 자리가 없으면 라벨을 숨긴다.
   for (const it of visible) {
-    it.labelOffset = null;
+    it.labelOffset = null; it.labelBox = null;
     if (!it.wantLabel) continue;
     // 점이 지도 상자 밖으로 나간 노드의 라벨은 안쪽으로 끌어오지 않는다
     if (it.px < 4 || it.px > W - 4 || it.py < 4 || it.py > H - 4) continue;
-    const lw = it.loc.name.length * 12.5 + 18, half = lw / 2;
-    const sideX = half + 14, sideX2 = half + 22;
-    const offsets = [[0, 0], [0, -42], [sideX, -8], [-sideX, -8],
-      [sideX, -36], [-sideX, -36], [sideX, 10], [-sideX, 10], [0, 30],
-      [sideX2, -24], [-sideX2, -24], [sideX2, 12], [-sideX2, 12],
-      [0, -66], [0, 48], [sideX2, -52], [-sideX2, -52], [sideX2, 32], [-sideX2, 32],
-      [0, -90], [sideX2, -78], [-sideX2, -78]];
-    for (const [ox, oy] of offsets) {
-      const cx = it.px + ox, cy = it.py + LABEL_TOP + oy;
-      const q = { x1: cx - half, y1: cy - LABEL_H / 2, x2: cx + half, y2: cy + LABEL_H / 2 };
+    const lw = it.loc.name.length * 14 + 18, half = lw / 2;
+    for (const [ox, oy] of mapLabelCandidateOffsets(lw)) {
+      const cx = it.px + ox, cy = it.py + MAP_LABEL_TOP + oy;
+      const q = { x1: cx - half, y1: cy - MAP_LABEL_HEIGHT / 2, x2: cx + half, y2: cy + MAP_LABEL_HEIGHT / 2 };
       if (q.x1 < 2 || q.x2 > W - 2 || q.y1 < 2 || q.y2 > H - 2) continue; // 지도 밖으로 잘리지 않게
       if (hits(q)) continue;
-      placed.push(q); it.labelOffset = [ox, oy]; break;
+      placed.push(q); it.labelOffset = [ox, oy]; it.labelBox = q; break;
     }
   }
+  lastMapNodeHits = visible.map((it) => ({ id: it.loc.id, px: it.px, py: it.py, labelBox: it.labelBox }));
   nodes.innerHTML = "";
   for (const it of visible) {
     const b = document.createElement("button");
@@ -261,7 +264,7 @@ export function renderMap() {
     const [ox, oy] = it.labelOffset || [0, 0];
     b.innerHTML = `<span class="dot">${HUB_ICON[it.loc.kind] || "●"}</span>` +
       (it.storyMark ? `<span class="mapQuest" title="주이야기 1막 「청운패」 목적지">★</span>` : "") +
-      (it.questMark.length ? `<span class="mapQuest" style="left:${it.storyMark ? 30 : 14}px" title="${it.questMark.map((m) => `${m.title} (${m.giverName})`).join(", ")}">📜${it.questMark.length > 1 ? it.questMark.length : ""}</span>` : "") +
+      (it.questMark.length ? `<span class="mapQuest" style="left:${it.storyMark ? 46 : 30}px" title="${it.questMark.map((m) => `${m.title} (${m.giverName})`).join(", ")}">📜${it.questMark.length > 1 ? it.questMark.length : ""}</span>` : "") +
       (it.port ? `<span class="mapPort" title="${it.port.name} — 뱃길 나루터">⛵</span>` : "") +
       `<span class="mapLabel" style="transform:translate(calc(-50% + ${ox}px), ${oy}px)">${it.loc.name}</span>`;
     let nodeDown = false;
