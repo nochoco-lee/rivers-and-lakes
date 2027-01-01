@@ -1,0 +1,185 @@
+// 무한 황학루 랜드마크 + 다층 온디맨드 파일럿 검증.
+//  · wuhan 외 28거점 레이아웃 무변경(정규화 해시), 무한의 황학루 외 요소 무변경
+//  · 문·현판 관통 0, 기둥 |lx| >= max(현판 반폭+0.5, 3.5)m
+//  · 계단 1→5층 연속성(경사 ≤35°, 디딤 높이, 동선 전 구간 발판/경사로 지지)
+//  · 밖→안→발코니→퇴장 온디맨드 상태 전이(현재 층 ±1만 활성)
+//  · 5층 발코니 조망 통로와 점프·경공 탈출 여지, ?v= 하드코딩 0
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  YELLOW_CRANE, YELLOW_CRANE_FLOORS, YELLOW_CRANE_STAIRS, YELLOW_CRANE_PLATFORMS,
+  YELLOW_CRANE_COLLIDERS, YELLOW_CRANE_SIGN, YELLOW_CRANE_DRAW_PLAN,
+  MAX_STAIR_SLOPE_DEG, multifloorStateAt, yellowCraneRoute, signPenetrationCount,
+  localToWorld, worldToLocal,
+} from "../src/game/multifloor-core.js";
+import { groundHeightFrom } from "../src/game/collision-core.js";
+
+const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
+const layouts: any[] = data.layouts;
+const src = (name: string) => readFileSync(new URL(`../src/game/${name}`, import.meta.url), "utf8");
+const canon = (v: any): any => Array.isArray(v) ? v.map(canon)
+  : v && typeof v === "object"
+    ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
+const hash = (v: any) => createHash("sha256").update(JSON.stringify(canon(v))).digest("hex");
+
+test("wuhan 외 28거점 무변경 + 무한 황학루 1채만 대상", () => {
+  assert.equal(layouts.length, 29);
+  assert.equal(hash(layouts.filter((l) => l.id !== "wuhan")),
+    "19d7d5b2afd0346c58c1f4fd607b48c6005ba8df0751bc96d07e4e042bc0d3c0",
+    "wuhan 외 28거점 레이아웃 해시 무변경");
+  const wuhan = layouts.find((l) => l.id === "wuhan");
+  assert.equal(hash({ ...wuhan, elements: wuhan.elements.filter((e: any) => e.sign !== "황학루") }),
+    "9f0db4781b8cf40f53d72334b38da8bc513ec5f7798f7070b08128dae474f654",
+    "무한의 황학루 외 요소 무변경");
+  const towers = wuhan.elements.filter((e: any) => e.sign === "황학루");
+  assert.equal(towers.length, 1);
+  const t = towers[0];
+  assert.deepEqual([t.x, t.z, t.w, t.d, t.h], [179.2, -156.8, 44.8, 28, 26]);
+  for (const id of ["luoyang", "kaifeng", "xian", "hangzhou"])
+    assert.ok(layouts.some((l) => l.id === id), `${id} 존재`);
+  // hub-layout 분기는 wuhan 황학루 한 곳뿐이다.
+  const hub = src("hub-layout.js");
+  assert.equal((hub.match(/buildWuhanYellowCrane\(el, loc\)/g) || []).length, 1);
+  assert.match(hub, /loc\.id === "wuhan" && el\.sign === "황학루"/);
+});
+
+test("외관 치수: 5층 발코니·처마가 발자국 안에 들고 층간 발자국이 정렬된다", () => {
+  assert.equal(YELLOW_CRANE_FLOORS.length, 5);
+  for (const f of YELLOW_CRANE_FLOORS) {
+    assert.ok(f.balconyW <= YELLOW_CRANE.w && f.balconyD <= YELLOW_CRANE.d,
+      `${f.floor}층 발코니 ${f.balconyW}×${f.balconyD}`);
+    assert.ok(f.eaveW <= YELLOW_CRANE.w && f.eaveD <= YELLOW_CRANE.d,
+      `${f.floor}층 처마 ${f.eaveW}×${f.eaveD}`);
+    assert.ok(f.coreW < f.balconyW && f.coreD < f.balconyD);
+  }
+  for (let i = 1; i < 5; i++) {
+    assert.equal(YELLOW_CRANE_FLOORS[i].coreW, YELLOW_CRANE_FLOORS[i - 1].coreW, "층간 벽 충돌체 정렬");
+    assert.equal(YELLOW_CRANE_FLOORS[i].balconyD, YELLOW_CRANE_FLOORS[i - 1].balconyD, "층간 난간 충돌체 정렬");
+    assert.ok(Math.abs(YELLOW_CRANE_FLOORS[i].y - YELLOW_CRANE_FLOORS[i - 1].y - 4.4) < 1e-9);
+  }
+  // 플랫폼 띠 면적 상한(경사 판정이 위층 바닥을 절벽으로 오인하지 않게).
+  for (const r of YELLOW_CRANE_PLATFORMS)
+    assert.ok((r.maxX - r.minX) * (r.maxZ - r.minZ) <= 280.01,
+      `플랫폼 면적 ${(r.maxX - r.minX) * (r.maxZ - r.minZ)}`);
+});
+
+test("문·현판 관통 0 + 기둥 여유 규칙", () => {
+  const s = YELLOW_CRANE_SIGN;
+  assert.equal(signPenetrationCount(), 0, "현판과 기둥·등롱·처마·들보 교차 0");
+  assert.ok(s.pillarX >= Math.max(s.signW / 2 + 0.5, 3.5),
+    `기둥 |lx| ${s.pillarX} >= max(현판 반폭+0.5, 3.5)`);
+  assert.ok(s.signPlaneZ > s.wallFrontZ, "현판 글씨 면이 벽 앞면보다 앞");
+  assert.ok(s.eaveBottomY > s.signTopY, "처마 아랫면이 현판 윗변보다 위");
+  assert.ok(s.lampTopY < s.signBottomY, "등롱 윗변이 현판 아랫변 아래");
+  assert.equal(s.doorW, 2.2);
+  // 정문 통로(|x|<1.1, 정면 벽 z 구간)에 벽 충돌체가 없다(인방은 문 높이 위).
+  const doorBlockers = YELLOW_CRANE_COLLIDERS.filter((c) =>
+    (c.kind === "wall" || c.kind === "lintel") && c.minX < 1.1 && c.maxX > -1.1 &&
+    c.maxZ > YELLOW_CRANE_FLOORS[0].coreD / 2 - 0.4);
+  assert.deepEqual(doorBlockers, []);
+});
+
+test("계단 연속성: 경사 ≤35°, 디딤 높이, 1→5층 동선 전 구간 지지", () => {
+  assert.equal(YELLOW_CRANE_STAIRS.length, 8, "층마다 flight 2개 × 4개 층간");
+  for (const s of YELLOW_CRANE_STAIRS) {
+    assert.ok(s.slopeDeg <= MAX_STAIR_SLOPE_DEG, `경사 ${s.slopeDeg.toFixed(1)}° ≤ 35°`);
+    assert.ok(s.stepRise <= 0.2, `디딤 높이 ${s.stepRise.toFixed(3)}m`);
+    assert.ok(s.maxX - s.minX >= 2.2, "계단 폭");
+  }
+  // 동선 폴리라인: 구간 경사와 발판/경사로 지지를 표본 검사한다.
+  const platforms = YELLOW_CRANE_PLATFORMS.map((r) => ({ ...r, top: r.y }));
+  const ramps = YELLOW_CRANE_STAIRS.map((s) => ({
+    minX: s.minX, maxX: s.maxX, minZ: s.minZ, maxZ: s.maxZ, axis: "z",
+    h0: s.z0 === s.minZ ? s.y0 : s.y1, h1: s.z0 === s.minZ ? s.y1 : s.y0,
+  }));
+  const route = yellowCraneRoute();
+  assert.equal(route[0].label, "yard");
+  assert.equal(route.at(-1)?.label, "balcony-5");
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1], b = route[i];
+    const horiz = Math.hypot(b.x - a.x, b.z - a.z);
+    const rise = b.y - a.y;
+    if (horiz > 0.01 && rise > 0.01) {
+      const deg = Math.atan2(rise, horiz) * 180 / Math.PI;
+      assert.ok(deg <= MAX_STAIR_SLOPE_DEG + 0.01,
+        `${a.label}→${b.label} 경사 ${deg.toFixed(1)}°`);
+    }
+    const samples = Math.max(2, Math.ceil(horiz / 0.25));
+    for (let k = 0; k <= samples; k++) {
+      const t = k / samples;
+      const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+      const y = a.y + (b.y - a.y) * t;
+      if (y < 0) continue; // 마당 지면
+      const ground = groundHeightFrom(platforms, ramps, x, z, y + 0.1, -0.19);
+      assert.ok(ground >= y - 0.56 && ground <= y + 0.56,
+        `${a.label}→${b.label} 표본 ${k}/${samples} (${x.toFixed(1)},${z.toFixed(1)}) ` +
+        `발높이 ${y.toFixed(2)} 지면 ${ground.toFixed(2)}`);
+    }
+  }
+  // 층별 바닥 플랫폼이 1~5층 모두 등록돼 있다.
+  for (const f of YELLOW_CRANE_FLOORS)
+    assert.ok(YELLOW_CRANE_PLATFORMS.some((r) => r.kind === "floor" && Math.abs(r.y - f.y) < 1e-9),
+      `${f.floor}층 바닥 플랫폼`);
+});
+
+test("온디맨드 상태 전이: 밖 OFF → 입장 ±1 → 발코니 → 퇴장 OFF", () => {
+  const f = YELLOW_CRANE_FLOORS;
+  const outside = multifloorStateAt({ x: 0, y: -0.19, z: 18 });
+  assert.deepEqual([outside.zone, outside.interiorOn, outside.activeFloors],
+    ["outside", false, []]);
+  const far = multifloorStateAt({ x: -60, y: 0, z: 0 });
+  assert.equal(far.upperInteriorOn, false, "멀리서 2~5층 실내 OFF");
+  const inside1 = multifloorStateAt({ x: 0, y: f[0].y, z: 4 });
+  assert.deepEqual([inside1.zone, inside1.floor, inside1.activeFloors],
+    ["inside", 1, [1, 2]]);
+  const stair = multifloorStateAt({ x: 9.4, y: f[0].y + 1.1, z: -5 });
+  assert.equal(stair.zone, "stair");
+  assert.ok(stair.activeFloors.includes(1) && stair.activeFloors.includes(2));
+  const inside3 = multifloorStateAt({ x: -4, y: f[2].y, z: 2 });
+  assert.deepEqual(inside3.activeFloors, [2, 3, 4], "현재 층 ±1만");
+  const balcony5 = multifloorStateAt({ x: 0, y: f[4].y, z: f[4].balconyD / 2 - 0.75 });
+  assert.deepEqual([balcony5.zone, balcony5.floor, balcony5.activeFloors],
+    ["balcony", 5, [4, 5]]);
+  const exit = multifloorStateAt({ x: 0, y: -0.19, z: 16 });
+  assert.deepEqual([exit.zone, exit.interiorOn, exit.activeFloors], ["outside", false, []]);
+  // 빌더는 지연 생성 + 활성 층만 visible로 켠다.
+  const builder = src("wuhan-yellow-crane.js");
+  assert.match(builder, /const ensureInterior = \(floor\) =>/);
+  assert.match(builder, /g\.visible = state\.activeFloors\.includes\(floor\)/);
+  assert.match(builder, /window\.__yellowCraneStats = stats/);
+});
+
+test("5층 발코니 조망 통로 + 점프·경공 탈출 여지", () => {
+  const f5 = YELLOW_CRANE_FLOORS[4];
+  // 정면 조망 통로(문→발코니 끝, |x|<1.5)에는 난간 외 충돌체가 없다.
+  const blockers = YELLOW_CRANE_COLLIDERS.filter((c) =>
+    c.kind !== "rail" && c.minX < 1.5 && c.maxX > -1.5 &&
+    c.maxZ > f5.coreD / 2 && c.minZ < f5.balconyD / 2 &&
+    c.top > f5.y + 0.1 && c.top < f5.y + 4.4);
+  assert.deepEqual(blockers, [], "조망 통로 장애물 0");
+  // 난간은 바닥+1.05m: 걸어서는 못 넘고 점프하면 발이 윗면-0.12 위로 올라 통과한다.
+  const rails = YELLOW_CRANE_COLLIDERS.filter((c) => c.kind === "rail" &&
+    Math.abs(c.top - f5.railTopY) < 1e-9);
+  assert.ok(rails.length >= 4, "5층 난간 네 면");
+  assert.ok(Math.abs(f5.railTopY - f5.y - 1.05) < 1e-9);
+  // 아래층 발코니·처마가 낙하를 받아 안전한 착지가 가능하다.
+  assert.equal(YELLOW_CRANE_FLOORS[3].balconyD, f5.balconyD, "4층 발코니가 같은 자리에서 받는다");
+  assert.ok(YELLOW_CRANE_PLATFORMS.some((r) => r.kind === "eave" &&
+    Math.abs(r.y - (YELLOW_CRANE_FLOORS[3].eaveY + 0.42)) < 1e-9), "4층 처마 발판");
+  // 정면은 월드 서쪽(무한 시가지·운하 방향)을 향한다.
+  const front = localToWorld(0, 20);
+  assert.ok(front.x < YELLOW_CRANE.x, `정면 월드 x ${front.x} < 중심 ${YELLOW_CRANE.x} (서향)`);
+  const back = worldToLocal(front.x, front.z);
+  assert.ok(Math.abs(back.x) < 1e-9 && Math.abs(back.z - 20) < 1e-9, "좌표 왕복");
+});
+
+test("드로우콜 계획 + ?v= 하드코딩 0", () => {
+  const d = YELLOW_CRANE_DRAW_PLAN;
+  assert.equal(d.outside, d.exteriorMeshes + d.signMeshes);
+  assert.equal(d.insideTwoFloors, d.exteriorMeshes + 2 * d.interiorMeshesPerFloor);
+  assert.equal(d.insideThreeFloors, d.exteriorMeshes + 3 * d.interiorMeshesPerFloor);
+  for (const name of ["multifloor-core.js", "wuhan-yellow-crane.js", "hub-layout.js"])
+    assert.equal(/\?v=/.test(src(name)), false, `${name}: ?v= 하드코딩 0`);
+});
