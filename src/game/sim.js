@@ -9,7 +9,7 @@ import { enterWilderness, updateWilderness } from "./wilderness.js";
 import { toast } from "./ui.js";
 import { spreadRumors, updateTraces } from "./systems.js";
 import { camYaw, input, joy, keys } from "./input.js";
-import { downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js";
+import { downNpc, downPlayer, hurtPlayer, recoverPlayer, resolveBanditEvent, showMenu, toggleDisguise, toggleMeditation, tryAttack, tryDash, tryInteract, tryLeap, tryTechnique } from "./actions.js";
 import { moveNpcToward, navLineClear } from "./pathfinding.js";
 import { clampToBuildingInterior, npcCollideRadius, openBuildingAt } from "./wall-clearance.js";
 import { updateQuestReach } from "./quests.js";
@@ -38,6 +38,7 @@ import { updateArenaChallenge } from "./arena-pilot.js";
 import { updatePlumClimb, plumClimbLandingSafe, updateHerbGame } from "./courtyard-pilot.js";
 import { updateMasteryRuntime } from "./mastery-runtime.js";
 import { disperseHostiles, recoverGraceActive } from "./down-recovery.js";
+import { reactWitnessesToDown } from "./witness-reaction.js";
 import { updateFishing } from "./fishing.js";
 import { canWaterWalk, waterWalkDrainPerSec, isFishingHub, WATER_WALK } from "./fishing-rules.js";
 import { JUMP_CHARGE_MAX_SEC, dashEnergyTickCost, dashShouldContinue, uiInputFocused } from "./movement.js";
@@ -415,15 +416,52 @@ export function step(dt) {
     n.swingT = Math.max(0, n.swingT - npcDt);
     n.hitT = Math.max(0, (n.hitT || 0) - npcDt);
     n.attackCd = Math.max(0, n.attackCd - npcDt);
+    n.witnessCooldownT = Math.max(0, (n.witnessCooldownT || 0) - npcDt);
+    n.witnessReactionT = Math.max(0, (n.witnessReactionT || 0) - npcDt);
+    n.callHelpT = Math.max(0, (n.callHelpT || 0) - npcDt);
+    n.alertT = Math.max(0, (n.alertT || 0) - npcDt);
     if (!n.active || n.dead) continue;
     if (n.downed) { // 행동불능 후 정신 차리고 회복 (죽은 게 아니다)
       n.downT -= npcDt;
       if (n.downT <= 0) {
-        n.downed = false; n.hp = n.maxHp; n.mesh.group.rotation.z = 0; n.mesh.group.position.y = n.pos.y;
-        if (n === M.hero) S.hero.state = "patrol";
-        toast(`${n.name}이(가) 정신을 차렸다`);
+        if (n.job === "wanted" || n.wantedResolved) {
+          // 붙잡힌 수배범은 일어나지 않는다. 명부에서 은퇴했고
+          // 새 수배범은 며칠 뒤 다른 거점에 재배치된다 (npc-life.js).
+          n.downed = false; n.dead = true; n.active = false; n.hp = 0;
+          if (n.mesh?.group) n.mesh.group.visible = false;
+          toast(`📜 ${n.name}은(는) 관아로 압송됐다. 이 수배범은 다시 나타나지 않는다.`, 3600);
+        } else {
+          n.downed = false; n.hp = n.maxHp; n.mesh.group.rotation.z = 0; n.mesh.group.position.y = n.pos.y;
+          if (n === M.hero) S.hero.state = "patrol";
+          toast(`${n.name}이(가) 정신을 차렸다`);
+        }
       }
       continue;
+    }
+    if (n.witnessAttackT > 0 && n.witnessTargetId) {
+      // 사망 목격자가 NPC 가해자를 제한 시간만 쫓아 제압한다.
+      n.witnessAttackT = Math.max(0, n.witnessAttackT - npcDt);
+      const target = S.npcs.find((x) => x.id === n.witnessTargetId &&
+        x.active && !x.dead && !x.downed);
+      if (!target || n.witnessAttackT <= 0) {
+        n.witnessTargetId = null; n.witnessAttackT = 0;
+      } else {
+        const d = target.pos.clone().sub(n.pos); d.y = 0;
+        if (d.length() > 1.6) {
+          moveNpcToward(n, target.pos.x, target.pos.z, 3.8, npcDt);
+        } else if (n.attackCd <= 0) {
+          n.attackCd = 1.1; n.swingT = 0.3;
+          target.hp -= npcCombatStats(n, HERO_SPEED, 7).damage;
+          target.hitT = 0.3;
+          if (target.hp <= 0) {
+            downNpc(target, { killer: n, legitimate: isVillain(target),
+              severity: 0.8 });
+            n.witnessTargetId = null; n.witnessAttackT = 0;
+          }
+        }
+        n.mesh.group.position.copy(n.pos);
+        continue;
+      }
     }
     if (n.demoLock) { // 실연(매화장 경공 등반·목인 강도 차등 타격): 위치·방향은 mastery-runtime 이 정한다
       n.mesh.group.position.copy(n.pos);
@@ -452,7 +490,11 @@ export function step(dt) {
     if (n.fleeT > 0) { // 맞으면 플레이어 반대쪽으로 도망
       n.fleeT -= npcDt;
       speed = 3.4 * (ensureNpcMartialGrowth(n)?.speedFactor || 1);
-      dest = n.pos.clone().add(n.pos.clone().sub(p.pos).setY(0).normalize().multiplyScalar(6));
+      const fleeFrom = n.witnessReactionT > 0 && n.witnessFleeFrom
+        ? { x: n.witnessFleeFrom.x, z: n.witnessFleeFrom.z } : p.pos;
+      dest = n.pos.clone().add(n.pos.clone().sub(
+        new THREE.Vector3(fleeFrom.x, n.pos.y, fleeFrom.z)).setY(0)
+        .normalize().multiplyScalar(6));
     } else if (n.memories.length && p.standing <= -35 && n.role === "commoner" &&
                n.pos.distanceTo(p.pos) < 4 &&
                decideForNpc(n, "encounter", { crimeSeverity: 0.6, witnessed: true }).action === "flee") {
@@ -787,7 +829,8 @@ export function step(dt) {
               const dmg = a.role === "martial" ? 11 : 6;
               threat.hp = Math.max(0, (threat.hp ?? 40) - dmg);
               if (threat.hp <= 0) {
-                threat.downed = true; threat.hostileT = 0;
+                downNpc(threat, { killer: a, legitimate: isVillain(threat),
+                  severity: 0.8 });
                 toast(`${a.name}이(가) ${threat.name}을(를) 제압했다!`, 3200);
               }
             }

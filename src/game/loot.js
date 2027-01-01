@@ -12,6 +12,7 @@ import { grantItem, itemDefById } from "./economy.js";
 import { commitCrime } from "./systems.js";
 import { playSfx } from "./audio.js";
 import { tagOccluder } from "./occluder.js";
+import { claimLootDrop, npcLifeState } from "./npc-life.js";
 
 // ---------- 코어 미러 ----------
 const clamp01 = (v) =>
@@ -122,18 +123,17 @@ export function spawnLootDrops() {
 
 /**
  * NPC가 쓰러질 때 전리품을 떨어뜨린다 (actions.downNpc, river 수적 제압).
- * 같은 NPC가 다시 쓰러져도 하루에 한 번만 떨어뜨린다 (무한 파밍 방지).
+ * 같은 캐릭터는 생애에 딱 한 번만 떨어뜨린다 (반복 학살 파밍 방지,
+ * 2026-12-31 피드백). 기록은 S.npcLife에 남아 새로고침해도 유지된다.
  */
 export function dropLootFromNpc(n) {
   if (!n || n.isElder) return null;
-  const key = `loot:${n.id}`;
-  if (n._lootDay === Math.floor(S.gameMin / 1440)) return null;
-  n._lootDay = Math.floor(S.gameMin / 1440);
   const villain = isVillain(n);
   const roll = lootDropFor(
     { role: n.role, job: n.job, villain, maxHp: n.maxHp },
     Math.random(), Math.random());
   if (!roll.gold && !roll.itemId) return null;
+  if (!claimLootDrop(npcLifeState(S), n, S.gameMin)) return null;
   const drops = lootDrops();
   while (drops.length >= LOOT_DROP_CAP) drops.shift();
   const d = {

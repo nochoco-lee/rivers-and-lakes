@@ -29,6 +29,7 @@ import { sanitizeArenaState } from "./arena-rules.js";
 import { sanitizeCourtyardState } from "./courtyard-rules.js";
 import { sanitizeLevies } from "./levy.js";
 import { RECOVER_GRACE_SEC, sanitizeDownRecovery } from "./down-recovery.js";
+import { npcLifeState, sanitizeNpcLife } from "./npc-life.js";
 import { sanitizeOrgVaults } from "./org-vault.js";
 import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js";
 
@@ -361,6 +362,15 @@ export function validateGameSave(data) {
          data.downRecovery.downs.some((t) => !isNum(t) || t < 0)))
       errors.push("downRecovery.downs가 올바르지 않다");
   }
+  if (data.npcLife !== undefined && data.npcLife !== null) {
+    if (!isObj(data.npcLife)) errors.push("npcLife가 객체가 아니다");
+    else {
+      if (data.npcLife.records !== undefined && !isObj(data.npcLife.records))
+        errors.push("npcLife.records가 객체가 아니다");
+      if (data.npcLife.wanted !== undefined && !isObj(data.npcLife.wanted))
+        errors.push("npcLife.wanted가 객체가 아니다");
+    }
+  }
   if (data.infoNetwork !== undefined && data.infoNetwork !== null) {
     if (!isObj(data.infoNetwork)) errors.push("infoNetwork가 객체가 아니다");
     else {
@@ -611,6 +621,9 @@ export function repairGameSave(data) {
   dropIf("downRecovery", (v) => v !== null && (!isObj(v) ||
     (v.downs !== undefined && (!Array.isArray(v.downs) ||
       v.downs.some((t) => !isNum(t) || t < 0)))));
+  dropIf("npcLife", (v) => v !== null && (!isObj(v) ||
+    (v.records !== undefined && !isObj(v.records)) ||
+    (v.wanted !== undefined && !isObj(v.wanted))));
   dropIf("infoNetwork", (v) => v !== null && (!isObj(v) ||
     (v.lastByTopic !== undefined && (!isObj(v.lastByTopic) ||
       Object.values(v.lastByTopic).some((x) => !isNum(x) || x < 0))) ||
@@ -715,6 +728,7 @@ export function collectSaveData() {
     arena: clone(S.arena || null), // 연무대 파일럿: 목인항 수련·친선 비무 기록 (구버전에는 없음)
     courtyard: clone(S.courtyard || null), // 거점 생활키트: 약초·조제·차·바둑·골동품·만두 기록 (구버전에는 없음)
     downRecovery: clone(sanitizeDownRecovery(S.downRecovery, S.gameMin)), // 반복 쓰러짐 기록 (구버전에는 없음)
+    npcLife: clone(sanitizeNpcLife(npcLifeState(S))), // NPC 생애·수배범 명부 (구버전에는 없음)
   };
 }
 
@@ -862,6 +876,7 @@ export function applySaveData(data) {
   S.arena = sanitizeArenaState(data.arena); // 구버전은 빈 연무대 기록
   S.courtyard = sanitizeCourtyardState(data.courtyard); // 구버전은 빈 생활키트 기록
   S.downRecovery = sanitizeDownRecovery(data.downRecovery, S.gameMin); // 구버전은 빈 기록, 오래된 쓰러짐은 만료
+  S.npcLife = sanitizeNpcLife(data.npcLife); // 구버전은 빈 생애 기록, 수배범은 새 이름으로 시작
   S.duel = null;
   S.locationId = data.locationId;
   return {

@@ -13,7 +13,7 @@ import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindic
 import { onCrimeWitnessed } from "./hostility.js";
 import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js";
 import { askDirections, askablePlacesHere, bearingName, directionCostForPlayer, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js";
-import { latestWorldNewsLine, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js";
+import { latestWorldNewsLine, publishWorldNews, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js";
 import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js";
 import { applyNpcDecision, decideForNpc } from "./behavior.js";
 import { SHOP_NAME, buyFromShop, buyPrice, grantItem, haggleWithShop, itemCount, itemDefById, itemDefs, marketLabel, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, stockCount, useConsumable } from "./economy.js";
@@ -29,6 +29,8 @@ import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitn
 import { horsePresent, mountHorse, onPlayerDownedMounted, ownedHorse, stationHorseOptions, tryHorseInteract } from "./horse.js";
 import { storyMenuOptions, storyState } from "./story.js";
 import { dropLootFromNpc, tryPickupLoot } from "./loot.js";
+import { claimDownReward, npcLifeState, recordNpcDeath, retireWanted } from "./npc-life.js";
+import { reactWitnessesToDown } from "./witness-reaction.js";
 import { isArmed, setArmed } from "./armed.js";
 import { enterWilderness, relocateToSafeHub } from "./wilderness.js";
 import { RECOVER_GRACE_SEC, chooseSafeHub, disperseHostiles, emptyDownRecovery, recordDown } from "./down-recovery.js";
@@ -162,15 +164,68 @@ export function tryLeap(chargeHoldSec = 0) {
   playSfx("leap", 0.9);
   return true;
 }
-export function downNpc(n) { // 행동불능: 죽지 않는다. 확인 사살은 별도 상호작용
+/** 진행 중 수배 의뢰 목표 슬롯은 재배치 교체 대상에서 보호한다. */
+function protectedWantedSlotIds() {
+  const ids = [];
+  for (const q of Object.values(S.cityQuests || {})) {
+    if (q?.state !== "active" || !q.def) continue;
+    for (const stage of q.def.stages || [])
+      if (stage.targetId) ids.push(stage.targetId);
+  }
+  return ids;
+}
+/**
+ * 현상수배범 은퇴 처리: 그 캐릭터는 다시 일어나지 않고, 이름이 바뀐
+ * 새 수배범이 시간이 지난 뒤 다른 거점에 재배치된다 (npc-life.js).
+ */
+export function retireWantedNpc(n) {
+  if (!n || n.job !== "wanted" || n.wantedResolved) return null;
+  n.wantedResolved = true;
+  const result = retireWanted(npcLifeState(S), n.id, S.gameMin,
+    { protectedSlotIds: protectedWantedSlotIds() });
+  if (result) {
+    const w = hubWorldPos(result.target.hubId) || { x: 0, z: 0 };
+    publishWorldNews(
+      `${result.from.hubName}의 ${result.retired.display}은(는) 자취를 감췄다. ` +
+      `며칠 뒤 ${result.target.hubName} 쪽에 ${result.pending.identity.display}의 수배 전단이 붙는다는 소문이다.`,
+      w.x, w.z, 2);
+  }
+  return result;
+}
+/** 악당 토벌 평판은 같은 캐릭터에게 생애 한 번만 오른다 (파밍 방지). */
+export function awardVillainDown(n) {
+  if (!claimDownReward(npcLifeState(S), n, S.gameMin)) {
+    toast(`⚔ ${n.name}은(는) 이미 토벌한 상대다. 평판은 더 오르지 않는다.`, 3000);
+    return false;
+  }
+  S.player.standing = clampStanding(S.player.standing + VILLAIN_DOWN_BONUS);
+  toast(`⚔ 악당 ${n.name} 토벌! 평판 +${VILLAIN_DOWN_BONUS}`, 3200);
+  checkTitleChange();
+  return true;
+}
+export function downNpc(n, opts = {}) { // 행동불능: 일반 NPC는 회복, 수배범은 은퇴
+  if (!n || n.dead || n.downed) return false;
   n.downed = true; n.downT = 20; n.fleeT = 0; n.hostileT = 0; n.surrendered = false;
   n.poisonT = 0; n.poisonDps = 0; n.poisonSourceArtId = null;
   frontCombatResolved(n, false); // 접경 전투는 전선을 민다 (frontline.js)
-  dropLootFromNpc(n); // 쓰러지면 재화·물건을 떨어뜨린다 (loot.js)
-  n.mesh.group.rotation.z = Math.PI / 2; n.mesh.group.position.y = 0.3;
-  toast(isVillain(n)
+  dropLootFromNpc(n); // 생애 한 번만 재화·물건을 떨어뜨린다 (loot.js)
+  if (n.mesh?.group) {
+    n.mesh.group.rotation.z = Math.PI / 2; n.mesh.group.position.y = 0.3;
+  }
+  const retired = n.job === "wanted" ? retireWantedNpc(n) : null;
+  toast(n.job === "wanted"
+    ? `📜 ${n.name}을(를) 붙잡았다. 이 수배범은 다시 나타나지 않고, 며칠 뒤 다른 거점에 새 이름의 수배범이 뜬다.`
+    : isVillain(n)
     ? `${n.name}을(를) 제압했다! 악당 토벌이라 평판이 오른다. (상호작용: 확인 사살 — 대가 대폭 완화)`
     : `${n.name}이(가) 행동불능 상태로 쓰러졌다. (상호작용: 확인 사살 — 최대 악명 대가)`, 3600);
+  if (!opts.noWitness)
+    reactWitnessesToDown(n, {
+      killer: opts.killer ?? "player",
+      legitimate: opts.legitimate ?? isVillain(n),
+      officialDuel: !!opts.officialDuel,
+      severity: opts.severity ?? 0.85,
+    });
+  return true;
 }
 export function tryAttack(opts = {}) {
   const p = S.player;
@@ -274,11 +329,8 @@ export function tryAttack(opts = {}) {
         // 토벌에 맞선 대가는 일반 폭행·현상금이 아니라 토벌 해결
         // (격퇴 시 정파 원한 상승)로 돌아온다.
         toast(`⚔ 정파 토벌대 ${n.name}을(를) 쓰러뜨렸다. 남은 대원이 물러나면 더 강한 소집이 준비될 것이다`, 4200);
-      } else if (isVillain(n)) {
-        S.player.standing = clampStanding(S.player.standing + VILLAIN_DOWN_BONUS);
-        toast(`⚔ 악당 ${n.name} 토벌! 평판 +${VILLAIN_DOWN_BONUS}`, 3200);
-        checkTitleChange();
-      } else commitCrime("ASSAULT", { martial: true, victim: n });
+      } else if (isVillain(n)) awardVillainDown(n);
+      else commitCrime("ASSAULT", { martial: true, victim: n });
     } else {
       // 피격 반응은 역할 하드코딩이 아니라 상황+성격으로 정한다 (behavior.js):
       // 전력·체력·동료·의무·성격에 따라 반격/도망/항복/협상/도움 요청이 갈린다.
@@ -793,11 +845,8 @@ export function useInventoryItem(itemId) {
     if (n === M.hero) { S.hero.state = "down"; S.hero.timer = 20; }
     if (S.revenge && n === M.brother) settleRevenge();
     if (n === M.bandit && S.quests.bandit_hunt) completeQuest("bandit_hunt");
-    else if (isVillain(n)) {
-      p.standing = clampStanding(p.standing + VILLAIN_DOWN_BONUS);
-      toast(`⚔ 악당 ${n.name} 토벌! 평판 +${VILLAIN_DOWN_BONUS}`, 3200);
-      checkTitleChange();
-    } else commitCrime("ASSAULT", { martial: true, victim: n });
+    else if (isVillain(n)) awardVillainDown(n);
+    else commitCrime("ASSAULT", { martial: true, victim: n });
   } else {
     if (["martial", "sapa", "bandit", "hero"].includes(n.role)) n.hostileT = Math.max(n.hostileT || 0, 10);
     else n.fleeT = Math.max(n.fleeT || 0, 4);
@@ -916,6 +965,8 @@ export function tryInteract() {
     if (n.active && n.downed && !n.dead && n.pos.distanceTo(p.pos) < 2.4) {
       p.recoverGraceT = 0; // 확인 사살은 명백한 재도발이라 유예가 끝난다
       n.dead = true; n.downed = false; n.mesh.group.visible = false;
+      recordNpcDeath(npcLifeState(S), n, S.gameMin);
+      if (n.job === "wanted") retireWantedNpc(n); // 죽은 수배범은 부활 없이 재배치
       frontCombatResolved(n, true); // 접경 확인 사살은 전력 손실이 크다
       questEvent("defeat", n.id);
       // 확인 사살 목격 판정: 본 사람이 있으면 문파/세력 전체가 반응한다.
@@ -943,6 +994,10 @@ export function tryInteract() {
         if (n === M.hero) S.hero.state = "dead";
         toast(`☠ ${n.name}을(를) 확인 사살했다. 영구 사망, 평판 -${CRIME_STANDING.KILLING}. 은원은 반드시 돌아온다`, 4400);
       }
+      // 목격자는 성격·진영대로 덤비거나 달아난다. 정당 토벌은 비동료가
+      // 가해자를 공격하지 않는다 (witness-reaction.js).
+      reactWitnessesToDown(n, { killer: "player",
+        legitimate: isVillain(n), severity: 1 });
       if (killWitnesses.length && !isVillain(n)) {
         onCrimeWitnessed("KILLING", n);
         recordWitnessedCrime("KILLING"); // 목격 살인은 현상금이 크게 붙는다

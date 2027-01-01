@@ -21,6 +21,7 @@ import { locationById, advanceGameTime } from "./map.js";
 import { horsePresent, ownedHorse, setHorseMode } from "./horse.js";
 import { showMenu } from "./actions.js";
 import { dropLootFromNpc } from "./loot.js";
+import { reactWitnessesToDown } from "./witness-reaction.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
 import { riverElevationAt } from "./wild-terrain.js";
 import { recoverGraceActive } from "./down-recovery.js";
@@ -1110,7 +1111,9 @@ function updatePirateFight(dt) {
         if (target.hp <= 0 && !target.downed) {
           target.downed = true; target.downT = 60; target.hostileT = 0;
           target.mesh.group.rotation.z = Math.PI / 2;
-          dropLootFromNpc(target); // 수적 전리품 드롭 (loot.js)
+          dropLootFromNpc(target); // 수적 전리품은 생애 한 번만 (loot.js)
+          reactWitnessesToDown(target, { killer: crew, legitimate: true,
+            severity: 0.8, silent: true });
           toast(`${target.name}이(가) 선원의 노에 맞아 쓰러졌다!`, 3000);
         }
       }

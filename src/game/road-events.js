@@ -19,6 +19,7 @@ import { addLedger } from "./systems.js";
 import { clampStanding } from "./rules.js";
 import { locationById } from "./map.js";
 import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePersonality, npcPower, personalityFor, powerOf } from "./behavior.js";
+import { reactWitnessesToDown } from "./witness-reaction.js";
 import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js";
 import { insideRoadsideInn } from "./roadside-inn.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
@@ -520,7 +521,7 @@ export function latestWorldNewsLine(consume = true) {
   if (consume) n.read = true;
   return `길 소식: ${n.text} (${factionTrendLine(factionTrends())})`;
 }
-function publishNews(text, worldX, worldZ, severity = 2) {
+export function publishWorldNews(text, worldX, worldZ, severity = 2) {
   const pw = playerWorld();
   const dist = pw ? dist2(worldX, worldZ, pw.x, pw.z) : 600;
   const news = createWorldNews(`news_${++S.eventSeq}`, text, S.gameMin,
@@ -619,8 +620,16 @@ function resolveClash(ev, bandits, distP) {
   };
   downSome(ev, result.escortDown, ["escort"]);
   downSome(bandits, result.banditDown, ["bandit", "bandit_chief"]);
+  // 충돌로 쓰러진 사람을 본 주변 사람도 성격대로 반응한다 (가해자 불명).
+  if (distP < 90) for (const event of [ev, bandits])
+    for (const n of event._npcs || [])
+      if (n.downed && !n._witnessReacted) {
+        n._witnessReacted = true;
+        reactWitnessesToDown(n, { killer: null,
+          legitimate: n.role === "bandit", severity: 0.8, silent: true });
+      }
   S.factionTrends = applyTrendDelta(factionTrends(), result.trendDelta);
-  publishNews(`${hubName(ev.originHubId)}-${hubName(ev.destHubId)} 길에서 ${result.headline}.`,
+  publishWorldNews(`${hubName(ev.originHubId)}-${hubName(ev.destHubId)} 길에서 ${result.headline}.`,
     ev.worldX, ev.worldZ, result.outcome === "standoff" ? 1 : 3);
   if (result.outcome === "caravan_repels") {
     banditsFlee(bandits, distP,

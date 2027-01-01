@@ -124,6 +124,7 @@ export interface GameSaveData {
   courtyard?: unknown;
   /** 반복 쓰러짐 기록 (core/down-recovery.ts). 구버전에는 없을 수 있다. */
   downRecovery?: unknown;
+  npcLife?: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -484,6 +485,16 @@ export function validateGameSave(data: unknown): { ok: boolean; errors: string[]
       errors.push("downRecovery.downs가 올바르지 않다");
   }
   // 개방 정보망 쿨다운은 구버전 세이브에 없을 수 있다 (sanitizeInfoNetwork).
+  const npcLife = (data as Record<string, unknown>).npcLife;
+  if (npcLife !== undefined && npcLife !== null) {
+    if (!isObj(npcLife)) errors.push("npcLife가 객체가 아니다");
+    else {
+      if ((npcLife as any).records !== undefined && !isObj((npcLife as any).records))
+        errors.push("npcLife.records가 객체가 아니다");
+      if ((npcLife as any).wanted !== undefined && !isObj((npcLife as any).wanted))
+        errors.push("npcLife.wanted가 객체가 아니다");
+    }
+  }
   const infoNetwork = (data as Record<string, unknown>).infoNetwork;
   if (infoNetwork !== undefined && infoNetwork !== null) {
     if (!isObj(infoNetwork)) errors.push("infoNetwork가 객체가 아니다");
@@ -735,6 +746,9 @@ export function repairGameSave(data: unknown):
   dropIf("downRecovery", (v: any) => v !== null && (!isObj(v) ||
     (v.downs !== undefined && (!Array.isArray(v.downs) ||
       v.downs.some((t: unknown) => !isNum(t) || t < 0)))));
+  dropIf("npcLife", (v: any) => v !== null && (!isObj(v) ||
+    (v.records !== undefined && !isObj(v.records)) ||
+    (v.wanted !== undefined && !isObj(v.wanted))));
   dropIf("infoNetwork", (v) => v !== null && (!isObj(v) ||
     (v.lastByTopic !== undefined && (!isObj(v.lastByTopic) ||
       Object.values(v.lastByTopic).some((x) => !isNum(x) || x < 0))) ||

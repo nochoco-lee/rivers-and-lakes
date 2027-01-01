@@ -17,6 +17,7 @@ import { playerSectQuestText } from "./player-sect.js";
 import { box, label } from "./scene.js";
 import { playSfx } from "./audio.js";
 import { effectiveHubFaction, frontQuestCompleted, frontQuestGoldFactor, frontline } from "./frontline.js";
+import { npcLifeState, wantedIdentityForSlot } from "./npc-life.js";
 import { orgQuestHubId, refundOrgQuestRewardFor, reserveOrgQuestRewardFor, settleOrgQuestRewardFor } from "./org-vault.js";
 import { tagOccluder } from "./occluder.js";
 import { accessibleFlatSpotNear, groundHeight } from "./physics.js";
@@ -65,10 +66,18 @@ function hubNpcInfos(loc) {
   if (layout) {
     const zoneKind = {};
     for (const z of layout.zones || []) zoneKind[z.id] = z.kind;
-    return layout.npcs.filter((n) => !n.inactive).map((n) => ({
-      id: n.id, name: n.name, job: n.job || inferNpcJob(n.name, n.role),
-      role: n.role, zoneKind: zoneKind[n.zone] || n.zone || null,
-    }));
+    // 수배범은 명부 기준: 은퇴한 슬롯은 의뢰 대상에서 빠지고,
+    // 재배치된 새 수배범은 새 이름으로 안내된다 (npc-life.js).
+    return layout.npcs.filter((n) => !n.inactive).flatMap((n) => {
+      const job = n.job || inferNpcJob(n.name, n.role);
+      const wanted = job === "wanted"
+        ? wantedIdentityForSlot(npcLifeState(S), n.id, S.gameMin) : null;
+      if (job === "wanted" && !wanted) return [];
+      return [{
+        id: n.id, name: wanted?.display || n.name, job,
+        role: n.role, zoneKind: zoneKind[n.zone] || n.zone || null,
+      }];
+    });
   }
   return (loc.npcs || []).map((n, i) => ({
     id: `${loc.id}_npc${i + 1}`, name: n.name,
