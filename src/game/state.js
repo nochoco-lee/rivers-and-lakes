@@ -2,6 +2,7 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { titleFor } from "./rules.js";
 import { toast } from "./ui.js";
+import { DEFAULT_WEAPON_SLOTS, sanitizeWeaponSlots, withWeaponEquipped, withWeaponUnequipped } from "./weapon-slots.js";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -28,6 +29,7 @@ export const S = {
     weaponBuffUntil: 0, attackBonus: 0, attackSpeedFactor: 1, dashCostFactor: 1, // 검 벼리기·숫돌 임시 공격력 +10 종료 게임 분
     gold: 30, standing: 15, credit: 20,
     heat: 0, disguised: false, armed: false, // 무장 상태 (armed.js): 비무장이면 공격 불가
+    weapon: "sword", weaponDrawn: false, // 주무기(활성 무기 종류)와 발도 여부 — armed 와 정합 유지 (weapon-slots.js)
     attackCd: 0, swingT: 0, hurtT: 0,
     techniqueCd: 0, guardT: 0, guardFactor: 1, dashSpeedFactor: 1, // 초식 일시 상태 (세이브 제외)
     dashT: 0, dashDirX: 0, dashDirZ: 1, dashCooldownT: 0, slideToastT: 0,
@@ -38,6 +40,8 @@ export const S = {
     meditating: false, satietyUntil: 0, drunkUntil: 0,
   },
   npcs: [], tables: [], chest: null, hero: null, banditEvent: null,
+  // 주무기 2슬롯 (weapon-slots.js): 허리 = sword|dao|null, 등 = staff|null. 구버전 세이브는 기본값(허리 검)
+  weaponSlots: { ...DEFAULT_WEAPON_SLOTS },
   rumorTimer: 0, eventSeq: 0,
   ledger: [], traces: [], accusation: null, duel: null, revenge: null,
   quests: { bandit_hunt: null, delivery: null },
@@ -115,4 +119,21 @@ export function checkTitleChange() {
 }
 
 M.lastTitle = titleFor(S.player.standing);
+
+// ---------- 주무기 슬롯 변경 헬퍼 (초식 자동 발도·납도 / 테스트 / 추후 행낭 UI 연결용) ----------
+/** 슬롯에 무기를 장착한다(같은 슬롯의 기존 무기는 교체, 다른 슬롯은 유지). */
+export function equipWeaponSlot(weapon) {
+  S.weaponSlots = withWeaponEquipped(S.weaponSlots, weapon);
+  return S.weaponSlots;
+}
+/** 슬롯에서 무기를 뺀다. */
+export function unequipWeaponSlot(weapon) {
+  S.weaponSlots = withWeaponUnequipped(S.weaponSlots, weapon);
+  return S.weaponSlots;
+}
+/** 슬롯 전체를 정리해 설정한다(허리엔 검·도만, 등엔 봉만 통과). */
+export function setWeaponSlots(slots) {
+  S.weaponSlots = sanitizeWeaponSlots(slots);
+  return S.weaponSlots;
+}
 

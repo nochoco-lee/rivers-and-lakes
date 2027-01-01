@@ -53,10 +53,11 @@ import { currentWeather } from "./weather.js";
 import { buildProfileGreeting, profileInfoText, profileTitleLine, preloadNpcProfiles } from "./npc-profiles.js";
 import { tryPlayerStrikeDummy } from "./mastery-runtime.js";
 import { dashMinCost, jumpChargeFactor } from "./movement.js";
-import { resolveArtAnim, ensureArtPack, registerMartialAnimPacks } from "./martial-anim.js";
+import { resolveArtAnim, ensureArtPack, ensureTransitionPack, registerMartialAnimPacks } from "./martial-anim.js";
 import { createBasicAttackCombo, isBareHandClip, nextBasicAttack } from "./basic-attack.js";
 import { getClip } from "./rig.js";
 import { createHitDispatcher, normalizeClipTiming } from "./hit-dispatch.js";
+import { DEFAULT_WEAPON_SLOTS, TRANSITION_TIME_SCALE, createTransitionQueue, planWeaponTransition, requiredWeaponForArt, weaponSlotBlockedMessage } from "./weapon-slots.js";
 
 // ---------- 다단타격 런타임 디스패처 ----------
 // 무공 클립 메타(anims_*.gltf extras.clipDefs)의 hits 를 시점별로 발동한다 (hit-dispatch.js).
@@ -121,6 +122,121 @@ export function stepHitDispatch(dt) {
     return 0;
   }
   return hitDispatcher.step(dt);
+}
+
+// ---------- 주무기 2슬롯 + 자동 발도·납도 전환 런타임 (weapon-slots.js) ----------
+// 초식이 요구하는 무기가 손에 없거나 다른 무기를 들고 있으면 anims_transition.gltf 의
+// draw_hip/stow_hip/draw_back/stow_back 을 1.75배속으로 재생하고, 각 스텝 메타의 swapAt 정점에서
+// 정확히 1회 무기를 바꿔 단다. 마지막 스텝이 끝나면 그때 실제 초식을 1회 실행한다.
+const weaponTransitionQueue = createTransitionQueue({
+  metaForClip: (clipName) => {
+    const clip = getClip(clipName);
+    const u = clip?.userData;
+    if (!u) return null;
+    return { swapAt: u.swapAt, duration: Number.isFinite(u.duration) ? u.duration : clip.duration, slot: u.slot };
+  },
+});
+let pendingTechnique = null; // { plan, dirX, dirZ } — 전환 큐가 끝나면 실행할 초식 (전환 중에는 내공·쿨다운 미소모)
+
+/** 전환 스텝 클립들이 레지스트리에 이미 로드돼 있는가 */
+function transitionClipsReady(steps) {
+  return steps.every((s) => !!s.clip && !!getClip(s.clip));
+}
+/**
+ * 스왑 1회 반영: stow → 수납(drawn=false), draw → 무기 종류 교체 + 발도(drawn=true).
+ * armed 와 weaponDrawn 을 항상 같은 값으로 유지한다(거점 무장 단속은 armed 를 본다).
+ */
+export function applyWeaponSwap(swap) {
+  const p = S.player;
+  const hero = playerMesh?.playerHero;
+  if (!swap || !swap.kind) return false;
+  if (swap.kind === "stow") {
+    setArmed(false, true);
+    p.weaponDrawn = false;
+    hero?.setWeaponDrawn?.(false);
+    return true;
+  }
+  if (swap.kind === "draw") {
+    if (swap.weapon) {
+      p.weapon = swap.weapon;
+      hero?.setWeapon?.(swap.weapon);
+    }
+    setArmed(true, true);
+    p.weaponDrawn = true;
+    hero?.setWeaponDrawn?.(true);
+    return true;
+  }
+  return false;
+}
+/** 한 스텝의 전환 클립을 1.75배속으로 재생한다 */
+function playTransitionStep(step) {
+  const hero = playerMesh?.playerHero;
+  if (!hero || !step?.clip) return;
+  hero.playClip(step.clip, {
+    pack: "anims_transition", fade: 0.08, loop: false,
+    timeScale: TRANSITION_TIME_SCALE, clampWhenFinished: true, interruptible: false,
+  });
+}
+/** 전환 큐 시작. 클립이 아직 없으면 false — 호출자는 스왑을 즉시 반영하고 초식을 바로 실행한다. */
+function beginWeaponTransition(steps, pending) {
+  const hero = playerMesh?.playerHero;
+  ensureTransitionPack(); // 첫 호출이면 팩을 백그라운드로 받아 둔다
+  if (!hero || !transitionClipsReady(steps)) return false;
+  pendingTechnique = pending;
+  weaponTransitionQueue.start({ steps, payload: { ...pending } });
+  const cur = weaponTransitionQueue.current;
+  if (cur) playTransitionStep(cur);
+  return weaponTransitionQueue.active;
+}
+/** 전환 완료 후 실제 초식 1회 실행 — 내공·쿨다운·수련(내공 소모는 executeTechnique 안에서 1회) */
+function runPendingTechnique() {
+  const pending = pendingTechnique;
+  pendingTechnique = null;
+  if (!pending) return false;
+  const { plan, dirX, dirZ } = pending;
+  const p = S.player;
+  if (p.downed) return false;
+  if (p.energy < plan.cost) {
+    toast(`내공이 부족하다. ${plan.artName} 초식에는 ${plan.cost}이 필요하다 (지금 ${Math.floor(p.energy)})`, 3200);
+    return false;
+  }
+  const offensive = ["duel", "area", "hidden"].includes(plan.direction);
+  if (offensive && !techniqueTarget(plan)) {
+    toast(`${plan.artName} 초식이 닿을 상대가 없다. 내공은 쓰지 않았다`, 2400);
+    return false;
+  }
+  return executeTechnique(plan, dirX, dirZ, { autoSwapped: true });
+}
+/** 진행 중인 전환(발도·납도)을 취소한다 — 경공 캐스, 쓰러짐 등. 내공·쿨다운은 아직 쓰지 않았으므로 날아가지 않는다. */
+export function cancelWeaponTransition() {
+  const was = weaponTransitionQueue.cancel();
+  pendingTechnique = null;
+  if (was) playerMesh?.playerHero?.cancelActionClip?.(); // 전환 클립을 접고 idle 로 복귀
+  return was;
+}
+/** 테스트·검수용 읽기 전용 접근자: 진행 중인 무기 전환 스텝 요약 또는 null */
+export function getActiveWeaponTransition() {
+  const cur = weaponTransitionQueue.current;
+  if (!cur || !weaponTransitionQueue.active) return null;
+  return { ...cur, remainingSteps: weaponTransitionQueue.remainingSteps, timeScaleConstant: TRANSITION_TIME_SCALE };
+}
+/**
+ * 매 프레임 호출(main.js). stepHitDispatch 와 같은 일시정지 규칙을 따르고,
+ * swapAt 정점에서 스왑 반영, done 에서 대기 중인 초식을 실행한다.
+ */
+export function stepWeaponTransition(dt) {
+  const p = S.player;
+  if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting) || S.menuOpen) return 0;
+  if (p.downed) { cancelWeaponTransition(); return 0; }
+  if (!weaponTransitionQueue.active) return 0;
+  const events = weaponTransitionQueue.step(dt);
+  let swaps = 0;
+  for (const ev of events) {
+    if (ev.enter) playTransitionStep(ev.enter);
+    else if (ev.swap) { applyWeaponSwap(ev.swap); swaps++; }
+    else if (ev.done) runPendingTechnique();
+  }
+  return swaps;
 }
 
 // ---------- 인물 프로필 레이어 (소림 등) 도우미 ----------
@@ -199,6 +315,7 @@ export function tryDash(dirX, dirZ) {
   const activeSeq = hitDispatcher.active;
   const cancelSeqForDodge = !!activeSeq && hitDispatcher.canDodgeCancel();
   if (cancelSeqForDodge) hitDispatcher.cancel({ reason: "dodge" });
+  cancelWeaponTransition(); // 진행 중인 무기 전환(발도·납도)도 즉시 취소하고 idle 로 복귀 (내공·쿨다운 미소모)
   p.dashT = DASH_DURATION; // 최대 한계 = 기존 고정 대시 그대로 (더 길어지지 않는다)
   p.dashHold = true;       // 누르는 동안 이어지는 홀드 대시 (기력은 sim에서 틱 비례 소모)
   p.dashSpeedFactor = 1;
@@ -486,12 +603,15 @@ export function tryAttack(opts = {}) {
   const technique = opts.technique || null;
   if (p.attackCd > 0 || p.downed) return false;
   if (!isArmed() && (!technique || technique.requiresWeapon)) {
-    // 비무장이면 일반 공격과 무기 초식을 쓸 수 없다 (armed.js)
-    toast(technique
-      ? `🕊 ${technique.artName} 초식은 무장해야 쓸 수 있다.`
-      : "🕊 비무장 상태다. 오른쪽 아래 무장 버튼을 눌러 무장해야 공격할 수 있다.", 2800);
-    p.attackCd = 0.3;
-    return false;
+    // 자동 납도(weapon-slots.js)로 무기를 거둔 뒤 펼치는 맨손 초식은 예외 — 무장 여부는 시전 시작 때 확인했다
+    if (!(technique && opts.allowUnarmedTechnique)) {
+      // 비무장이면 일반 공격과 무기 초식을 쓸 수 없다 (armed.js)
+      toast(technique
+        ? `🕊 ${technique.artName} 초식은 무장해야 쓸 수 있다.`
+        : "🕊 비무장 상태다. 오른쪽 아래 무장 버튼을 눌러 무장해야 공격할 수 있다.", 2800);
+      p.attackCd = 0.3;
+      return false;
+    }
   }
   p.meditating = false;
   p.attackCd = (technique ? 0.65 : p.injuryT > 0 ? 0.7 : 0.45) /
@@ -600,6 +720,8 @@ export function techniqueTarget(plan) {
  * 초식: 운용 무공 하나를 골라 내공(경공 에너지)을 소모한다.
  * 대인·광역·독암기는 기존 공격 후처리를 그대로 타고, 방어·경공은
  * 가드/대시로 갈린다. 대상이 없는 공격형 초식은 소모하지 않는다.
+ * 주무기 2슬롯(weapon-slots.js): 요구 무기가 손에 없거나 다른 무기를 들고 있으면
+ * anims_transition 전환(자동 발도/납도)을 거쳐 실제 초식은 마지막 스텝이 끝날 때 1회만 실행한다.
  */
 export function tryTechnique(dirX = 0, dirZ = 0) {
   const p = S.player;
@@ -608,17 +730,45 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
     toast("말 위에서는 초식을 쓸 수 없다. 말에서 내려 펼치자", 2600);
     return false;
   }
-  const plan = currentTechniquePlan(isArmed());
+  if (weaponTransitionQueue.active) {
+    toast("무기를 바꾸는 중이다… 잠시 후 다시 펼치자", 1400);
+    return false;
+  }
+  // 장착 무기가 있으면 비무장이어도 무기 초식을 골라 자동 발도로 펼칠 수 있다 (weapon-slots.js).
+  const slots = S.weaponSlots || DEFAULT_WEAPON_SLOTS;
+  const canArmFromSlots = !!(slots.hip || slots.back);
+  let plan = currentTechniquePlan(isArmed() || canArmFromSlots);
   if (!plan) {
     toast("운용 중인 무공이 없다. ☰ 무공에서 무공을 운용으로 골라야 초식을 쓸 수 있다", 3600);
     return false;
+  }
+  let art = (martialArtDefs() || []).find((a) => a.id === plan.artId) || null;
+  let requiredWeapon = requiredWeaponForArt(art);
+  // 예전 비무장 선택 규칙 보존: 비무장이면 맨손으로 쓰는 공격 초식(암기·권장 등)을 앞세우지 않는다
+  if (!isArmed() && plan.requiresWeapon && requiredWeapon === "unarmed") {
+    const fallback = currentTechniquePlan(false);
+    const fbArt = fallback ? ((martialArtDefs() || []).find((a) => a.id === fallback.artId) || null) : null;
+    const fbWeapon = fbArt ? requiredWeaponForArt(fbArt) : "unarmed";
+    if (fallback && !(fallback.requiresWeapon && fbWeapon === "unarmed")) {
+      plan = fallback; art = fbArt; requiredWeapon = fbWeapon;
+    }
   }
   if ((p.techniqueCd || 0) > 0) {
     toast(`초식 기운이 아직 돌아오지 않았다 (${p.techniqueCd.toFixed(1)}초)`, 1800);
     return false;
   }
-  if (plan.requiresWeapon && !isArmed()) {
+  // 무장 게이트: 맨손 초식에 requiresArmed(대인·광역·암기)면 예전처럼 무장 상태여야 한다.
+  // 무기 초식은 슬롯에 장착돼 있으면 자동 발도로 충족하고, 미장착은 아래 planWeaponTransition 이 차단한다.
+  if (plan.requiresWeapon && !isArmed() && requiredWeapon === "unarmed") {
     toast(`🕊 ${plan.artName} 초식은 무장해야 쓸 수 있다. 방어·경공 무공을 운용하면 비무장에서도 펼칠 수 있다`, 3600);
+    return false;
+  }
+  const transition = planWeaponTransition({
+    slots, currentWeapon: p.weapon || null, drawn: isArmed(), requiredWeapon,
+  });
+  if (!transition.allowed) {
+    // 가방 속 미장착 무기 소환 금지 — 내공·쿨다운 시작 전에 차단
+    toast(weaponSlotBlockedMessage(transition), 3200);
     return false;
   }
   if (p.energy < plan.cost) {
@@ -630,6 +780,20 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
     toast(`${plan.artName} 초식이 닿을 상대가 없다. 내공은 쓰지 않았다`, 2400);
     return false;
   }
+  if (transition.steps.length === 0) return executeTechnique(plan, dirX, dirZ); // 이미 손에 들었거나 맨손 — 0ms 즉시 발동
+  if (!beginWeaponTransition(transition.steps, { plan, dirX, dirZ })) {
+    // anims_transition 팩이 아직 미로드된 첫 호출: 먹통 없이 스왑 즉시 반영 + 초식 발동 (팩은 백그라운드로 받아 둔다)
+    for (const step of transition.steps) applyWeaponSwap(step);
+    return executeTechnique(plan, dirX, dirZ, { autoSwapped: true });
+  }
+  return true; // 전환 큐 진행 — 마지막 스텝 완료 시 runPendingTechnique 이 초식을 1회 실행한다
+}
+/**
+ * 가드·검증을 통과한 초식 1회 실행 (내공·쿨다운·수련은 여기서 정확히 1회).
+ * opts.autoSwapped: 자동 납도로 무기를 거둔 뒤 펼치는 맨손 초식이면 tryAttack 의 비무장 게이트를 예외한다.
+ */
+function executeTechnique(plan, dirX = 0, dirZ = 0, opts = {}) {
+  const p = S.player;
   if (plan.direction === "defense") {
     p.meditating = false;
     p.energy -= plan.cost;
@@ -677,7 +841,7 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
     toast(`💨 ${plan.artName} 초식! 몸이 바람처럼 가벼워졌다`, 2400);
     return true;
   }
-  const hit = tryAttack({ technique: plan });
+  const hit = tryAttack({ technique: plan, allowUnarmedTechnique: !!opts.autoSwapped });
   if (!hit) return false;
   if (playerMesh?.playerHero) {
     const hero = playerMesh.playerHero;

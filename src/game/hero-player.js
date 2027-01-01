@@ -164,9 +164,24 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   hat.visible = false;
 
   // ----- 무기 -----
+  // 주무기 2슬롯(허리·등, weapon-slots.js): 장착된 무기는 모두 몸에 붙여 두고, 활성 무기(kind)만
+  // drawn 이면 손(right hand)에 · 아니면 제 슬롯(허리 칼집/등)에 수납해 보인다. 나머지 슬롯 무기도 수납 상태로 보인다.
   const arsenal = {};
   let kind = null, drawn = false, current = null;
+  let slotLoadout = []; // 장착된 무기 종류(허리·등 순) — 비어 있으면 예전처럼 활성 무기 하나만
+  let equipped = new Set();
   let actionClip = null, actionInterruptible = true;
+  const weaponFor = (w) => {
+    const o = arsenal[w] || (arsenal[w] = buildWeapon(materials, w));
+    if (!o.hand.parent) { // 최초 장착: 손·허리/등 슬롯 자리에 붙인다 (hero-weapons.js 의 back·hip 규칙)
+      o.hand.position.copy(gripAt);
+      o.hand.rotation.x = 0.75; // 앞 아래를 겨눈다
+      B.RightHand.add(o.hand);
+      (o.back ? back : hip).add(o.stowed);
+      hip.add(o.sheathed);
+    }
+    return o;
+  };
   // 발도(drawn) 중에는 어떤 클립이 재생돼도 무기를 강제로 수납하지 않는다 —
   // 손에 든 무기와 검 궤적(person.sword)이 그대로 유지된다 (PR #33의 punch/kick stow 제거).
   const show = () => {
@@ -175,24 +190,43 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
       current.sheathed.visible = !drawn && !current.back;
       current.stowed.visible = current.back ? !drawn : true;
     }
+    // 비활성 슬롯 무기(예: 검을 든 채 등에 봉, 봉을 든 채 허리에 검)는 제 슬롯에 수납된 모습 그대로 보인다
+    for (const w of equipped) {
+      if (w === kind) continue;
+      const o = arsenal[w];
+      if (!o) continue;
+      o.hand.visible = false;
+      o.sheathed.visible = !o.back;
+      o.stowed.visible = true;
+    }
     person.sword = current && drawn ? current.hand : null; // 검 궤적이 따라간다
   };
-  const setWeapon = (next) => {
-    if (next === kind) return;
-    kind = next;
-    if (current) for (const o of [current.hand, current.stowed, current.sheathed]) o.removeFromParent();
-    current = null;
-    if (next && WEAPONS[next]) {
-      current = arsenal[next] || (arsenal[next] = buildWeapon(materials, next));
-      current.hand.position.copy(gripAt);
-      current.hand.rotation.x = 0.75; // 앞 아래를 겨눈다
-      B.RightHand.add(current.hand);
-      (current.back ? back : hip).add(current.stowed);
-      hip.add(current.sheathed);
+  const syncWeapons = () => {
+    for (const [w, o] of Object.entries(arsenal)) { // 장착도 활성도 아닌 무기는 몸에서 떼어 낸다
+      if (equipped.has(w) || w === kind) continue;
+      for (const part of [o.hand, o.stowed, o.sheathed]) part.removeFromParent();
     }
+    for (const w of equipped) weaponFor(w);
+    if (kind && WEAPONS[kind]) weaponFor(kind);
     show();
   };
+  const setWeapon = (next) => {
+    const target = next && WEAPONS[next] ? next : null;
+    if (target === kind) return;
+    kind = target;
+    current = target ? weaponFor(target) : null;
+    syncWeapons();
+  };
+  /** 주무기 2슬롯 장착 목록 갱신 — [slots.hip, slots.back] (null·중복은 걸러 낸다) */
+  const setLoadout = (list) => {
+    const next = Array.from(new Set((list || []).filter((w) => w && WEAPONS[w])));
+    if (next.length === slotLoadout.length && next.every((w, i) => slotLoadout[i] === w)) return;
+    slotLoadout = next; equipped = new Set(next);
+    syncWeapons();
+  };
   const setDrawn = (on) => { if (drawn !== !!on) { drawn = !!on; show(); } };
+  const setWeaponDrawn = (on) => setDrawn(on); // weapon-slots.js swapAt 정점에서 호출하는 별칭
+
 
   // ----- 몸 바꿔 끼우기 -----
   const proxies = Object.fromEntries(PROXIES.map((n) => [n, new THREE.Object3D()]));
@@ -262,14 +296,17 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   }
 
   person.playerHero = {
-    bones: B, proxies, meshes: model.meshes, rig, setWeapon, setDrawn, playClip, cancelActionClip,
+    bones: B, proxies, meshes: model.meshes, rig, setWeapon, setDrawn, setWeaponDrawn, setLoadout, playClip, cancelActionClip,
     /** 무장해서 손에 무기를 들고 있는 상태인가 (drawn && weapon mesh) — 맨손 클립 분기 기준 */
     weaponInHand: () => !!(drawn && current),
     get actionClip() { return actionClip; },
     get currentClip() { return rig.current; },
     get mixerReady() { return baseReady; },
+    get loadout() { return [...slotLoadout]; },
+    get equippedKinds() { return [...equipped]; },
     update(dt, o = {}) {
       time += dt;
+      if (o.weaponSlots) setLoadout([o.weaponSlots.hip, o.weaponSlots.back]);
       setWeapon(o.weapon === undefined ? kind || "sword" : o.weapon);
       setDrawn(o.armed);
       const speed = Math.min(14, o.speed ?? person.anim?.speed ?? 0), step = Math.min(dt, 1 / 30);
