@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ROOF_EAVE_OVER, roofEaveHalf, roofPlatformStrips } from "../src/game/roof-platforms.js";
-import { groundHeightFrom, spawnSurfaceHeightFrom } from "../src/game/collision-core.js";
+import { groundHeightFrom, spawnSurfaceHeightFrom, shiftElevationFrom } from "../src/game/collision-core.js";
 import { courtyardSpec, courtyardCollision } from "../src/game/courtyard-kits-spec.js";
 
 const toPlatforms = (strips: any[]) => strips.map((p) => ({
@@ -113,4 +113,39 @@ test("닫힌 건물 회전·객잔 지붕 플랫폼 배선 (소스 감사)", () 
   assert.match(templates, /addCollider\(x, z, rot90 \? d : w, rot90 \? w : d, baseY \+ h\)/);
   const layout = readFileSync(new URL("../src/game/hub-layout.js", import.meta.url), "utf8");
   assert.match(layout, /addRoofPlatforms\(el\.x, el\.z, w \+ 0\.2, d \* 1\.1416 - 1\.34/);
+});
+
+test("무한 황학서점 지붕 실걸음 — 기준고도 이동 뒤에도 벽 안쪽에서 빠지지 않는다", () => {
+  // 황학서점 실치수 (data/hub-layouts.json wuhan): x=-65.2, z=47.3,
+  // w=25, d=19.6, h=5, rotationY=-90도, 간판 있는 열린 건물.
+  // 무한 기준고도 1.3m. 지붕 스트립 5장이 roofRect 하나를 공유하는데,
+  // shiftElevation이 스트립마다 wallTopY를 올려 5→11.5m가 되면
+  // 지붕 윗면(6.64~7.32m)보다 wallTopY가 높아 벽 안쪽 영역에서
+  // 지붕 플랫폼이 전부 제외돼 실내로 떨어졌다 (2027-01-02 제보).
+  const x = -65.2, z = 47.3, w = 25, d = 19.6, h = 5, baseY = 1.3;
+  const roofRect = { minX: x - d / 2, maxX: x + d / 2, minZ: z - w / 2, maxZ: z + w / 2, wallTopY: h };
+  const plats = toPlatforms(roofPlatformStrips(x, z, w, d, 0, h, true, roofRect));
+  shiftElevationFrom([], plats, [], [], baseY);
+  assert.equal(roofRect.wallTopY, baseY + h, "공유 roofRect는 한 번만 들어 올려야 한다");
+  assert.deepEqual(plats.map((p) => +p.top.toFixed(2)), [6.64, 7.02, 7.32, 7.02, 6.64]);
+  // 용마루(중심)에서 사방 처마 끝까지 실걸음: 긴쪽 z ±13.2, 짧은쪽 x ±10.5
+  for (const [dx, dz, dist] of [[1, 0, 10.49], [-1, 0, 10.49], [0, 1, 13.19], [0, -1, 13.19],
+    [1, 1, 16.8], [1, -1, 16.8], [-1, 1, 16.8], [-1, -1, 16.8]] as const) {
+    const len = Math.hypot(dx, dz);
+    let feetY = groundHeightFrom(plats, [], x, z, 99, baseY);
+    assert.ok(feetY > baseY + h, "중심 용마루 지면 높이");
+    for (let s = 0.1; s <= dist; s += 0.1) {
+      const px = x + dx / len * s, pz = z + dz / len * s;
+      if (Math.abs(px - x) > 10.5 || Math.abs(pz - z) > 13.2) break; // 처마 밖은 떨어지는 게 맞다
+      const g = groundHeightFrom(plats, [], px, pz, feetY, baseY);
+      assert.ok(g > baseY + h, `방향 ${dx},${dz} 거리 ${s.toFixed(1)} (${px.toFixed(1)},${pz.toFixed(1)})에서 빠짐 (g=${g})`);
+      feetY = g;
+    }
+  }
+  // 실내(벽 윗면 아래)에서는 여전히 지붕을 천장으로 밟지 않는다
+  assert.equal(groundHeightFrom(plats, [], x, z, baseY + 0.24, baseY), baseY);
+  // 배선 감사: physics.shiftElevation은 순수 함수에 위임한다
+  const phys = readFileSync(new URL("../src/game/physics.js", import.meta.url), "utf8");
+  assert.match(phys, /shiftElevationFrom\(colliders, platforms, ramps, waterZones, dy\)/);
+  assert.doesNotMatch(phys, /roofRect\.wallTopY \+=/);
 });

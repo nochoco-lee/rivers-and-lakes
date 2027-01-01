@@ -86,6 +86,28 @@ export function waterAtFrom(waterZones, x, z) {
   }
   return null;
 }
+/**
+ * 거점 로컬 높이로 빌드한 충돌·플랫폼·경사로·물 구역을 기준고도만큼 들어 올린다.
+ * 열린 건물 지붕 스트립 5장은 roofRect 객체 하나를 공유하므로, 스트립마다
+ * wallTopY를 올리면 기준고도가 5배로 반영돼 지붕 위 발 높이보다 wallTopY가
+ * 높아지고, 벽 안쪽 영역에서 지붕 플랫폼이 전부 제외돼 실내로 떨어진다
+ * (2027-01-02 무한 황학서점 제보: 무한 기준고도 1.3m, wallTopY 5→11.5m,
+ *  지붕 플랫폼 윗면 6.64~7.32m). 공유 객체는 한 번만 올린다.
+ */
+export function shiftElevationFrom(colliders, platforms, ramps, waterZones, dy) {
+  if (!dy) return;
+  for (const c of colliders) { c.top += dy; if (c.bottom != null) c.bottom += dy; }
+  const shiftedRoofRects = new Set();
+  for (const p of platforms) {
+    p.top += dy;
+    if (p.roofRect && !shiftedRoofRects.has(p.roofRect)) {
+      shiftedRoofRects.add(p.roofRect);
+      p.roofRect.wallTopY += dy;
+    }
+  }
+  for (const r of ramps) { r.h0 += dy; r.h1 += dy; }
+  for (const w of waterZones) w.surfaceY += dy;
+}
 export function groundHeightFrom(platforms, ramps, x, z, feetY, base = 0) {
   // 잠금·제외 없음: 발판 윗면이 발끝 + GROUND_STEP_MAX 안이면 누구든 그 위에 선다 (순수 물리).
   let g = base;
