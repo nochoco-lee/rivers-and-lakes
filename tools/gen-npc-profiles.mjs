@@ -47,6 +47,9 @@ const pick = (rng, arr) => arr[Math.floor(rng() * arr.length) % arr.length];
 const int = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
 
 // ---------- 이름 재료 ----------
+// 주의: 성씨 배열(SURNAMES)에 항목을 중간에 넣거나 빼면 Math.floor(rng() * length)가 달라져
+//       기존 NPC 전원의 이름이 흔들린다. 새 성씨가 필요하면 배열을 건드리지 말고 전용 오버라이드로
+//       처리한다(예: 사천당가 당(唐)씨 → 아래 CITY_NAME_OVERRIDE).
 const SURNAMES = [
   "진", "한", "유", "심", "조", "장", "백", "노", "구", "홍", "고", "이", "박", "최", "윤", "우", "송", "맹", "하", "성",
   "옥", "석", "초", "도", "임", "강", "문", "양", "서", "권", "염", "태", "황", "주", "신", "안", "류", "위", "설", "반",
@@ -187,6 +190,15 @@ const HUBS = {
 //  도시 938 = 1,566명 전부가 공유(전역 유일).
 // ============================================================
 const CITY_HUB_IDS = ["hangzhou", "suzhou", "luoyang", "kaifeng", "chengdu", "xian", "yangzhou", "nanjing", "chongqing", "jinan", "wuhan", "inn_village"];
+// 도시 전용 이름 오버라이드 — 성씨 풀(SURNAMES)·시드 난수를 건드리지 않고 특정 NPC의 이름만 고정한다.
+// 사천당가(성도 chengdu)는 당(唐)씨 세가: 당천영(가주)·당화미(약재상)·당서국(접선책)·당백율(심부름꾼).
+// 오버라이드는 이름을 만든 뒤에 덮어쓰므로 rng() 소비 순서가 그대로라 다른 필드는 바뀌지 않는다.
+const CITY_NAME_OVERRIDE = {
+  "chengdu|cd_dangga_youth": "당천영",
+  "chengdu|cd_dangga_pharmacist": "당화미",
+  "chengdu|cd_dangga_contact": "당서국",
+  "chengdu|cd_dangga_errand": "당백율",
+};
 const CITIES = {
   hangzhou: {
     city: "항주", region: "절강",
@@ -2334,6 +2346,12 @@ function main() {
       else {
         const sm = t.match(/^([가-힣])씨(?:네|$)/);
         name = sm ? pools.fullNameWithSurname(rng, gender, sm[1]) : pools.fullName(rng, gender);
+      }
+      const nameOverride = CITY_NAME_OVERRIDE[`${hub}|${def.id}`];
+      if (nameOverride) {
+        pools.used.delete(name); // 원래 뽑힌 이름은 이 NPC 전용이므로 전역 유일 집합에서 빼고
+        name = nameOverride;
+        pools.used.add(name);   // 고정한 새 이름을 등록한다(집합 크기 1,946 유지)
       }
       const personality = cityPersonality(cat, def, gender, rng);
       const [m, qi, li, me, gr] = cityStats(cat, def, rng);
