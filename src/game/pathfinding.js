@@ -7,6 +7,7 @@ import { npcArrivalRadius, npcApproachFactor, npcStepLength,
   npcStuckSeconds, NPC_STUCK_LIMIT_SEC, NPC_BLOCKED_TARGET_GIVE_UP_M }
   from "./npc-arrival.js";
 import { isLowPlatformTop } from "./height-rules.js";
+import { npcInWater } from "./npc-grounding.js";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
 
@@ -289,6 +290,7 @@ export function findPathAStar(grid, start, goal) {
 export function moveNpcToward(n, tx, tz, speed, dt, opts = {}) {
   const dx = tx - n.pos.x, dz = tz - n.pos.z;
   const dist = Math.hypot(dx, dz);
+  const prevX = n.pos.x, prevZ = n.pos.z; // 물 진입 차단용 직전 자리 (거점 NPC 접지 전수조사)
   if (n.jumpT > 0) n.jumpT = Math.max(0, n.jumpT - dt);
   // 도착은 점이 아니라 영역으로 본다. 반경은 한 틱 이동량에 맞춰 커져
   // 원거리 몰아 움직이기(한 번에 최대 0.78m)에서도 지나쳐 되돌아오지 않는다.
@@ -360,6 +362,15 @@ export function moveNpcToward(n, tx, tz, speed, dt, opts = {}) {
     }
   }
   const gy = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+  // NPC는 헤엄치지 않는다: 옮긴 자리에서 발이 물에 잠기면(운하·강·연못) 직전 자리로 되돌리고
+  // 이 목표는 한동안 포기한다. 기존에는 A* 반경 밖(먼 NPC)·직선 이동에서 운하를 그대로
+  // 걸어 건넜다 (2027-01-02 전 29거점 NPC 접지 전수조사).
+  if (!(n.jumpT > 0) && npcInWater(n.pos.x, n.pos.z, gy)) {
+    n.pos.x = prevX; n.pos.z = prevZ; n.pos.y = groundHeight(prevX, prevZ, n.pos.y + 0.55);
+    n.path = null;
+    if (!opts.combat) n._blockedTarget = { x: tx, z: tz, untilTick: S.tick + 150 }; // 5초
+    return dist;
+  }
   const jumpOffset = n.jumpT > 0 ? Math.sin((0.45 - n.jumpT) / 0.45 * Math.PI) * 1.25 : 0;
   n.pos.y = gy + jumpOffset;
   return dist;
