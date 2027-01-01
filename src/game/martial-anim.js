@@ -15,6 +15,7 @@ export const ANIM_PACK_FILES = Object.freeze({
   anims_hidden: "anims_hidden.gltf",
   anims_qigong: "anims_qigong.gltf",
   anims_lightness: "anims_lightness.gltf",
+  anims_transition: "anims_transition.gltf",
 });
 
 export function animPackUrl(packName) {
