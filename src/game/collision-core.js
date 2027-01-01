@@ -2,7 +2,9 @@
 // 2026-12-29 [#867] 분리: physics.js(브라우저 런타임)와 tests/navigation-clearance.test.ts가
 // 같은 규칙을 쓰게 한다. physics.js는 이 함수들을 배열/공간 인덱스와 함께 감싸 내보낸다.
 //
-// 충돌체(collider): XZ AABB {minX,maxX,minZ,maxZ,top} 또는 원 {circle:true,cx,cz,r,minX..maxX,top}.
+// 충돌체(collider): XZ AABB {minX,maxX,minZ,maxZ,top,bottom?} 또는 원 {circle:true,cx,cz,r,minX..maxX,top}.
+//   - bottom이 있으면 그 아래(머리 높이가 bottom 이하)에서는 막지 않는다. 다층 건물 위층
+//     난간·벽이 아랫면 없이 1층 입구까지 막아 옆으로 밀어내던 버그(2027-01-01 황학루) 수정.
 //   - c.step === true 인 낮은 걷기 단차(마루·문턱·계단)는 feetY + STEP_UP 안이면 막지 않는다.
 //     물(water)엔 step을 주지 않는다(경공 수면 달리기 규칙 유지).
 //   - c.water === true 이고 opts.skipWater면 통과.
@@ -17,6 +19,7 @@
 
 import { isLowPlatformTop, isLowTerraceTop } from "./height-rules.js";
 
+export const BODY_HEIGHT = 1.8;      // 충돌체 bottom 판정용 몸 높이 (머리 위치 = feetY + BODY_HEIGHT)
 export const STEP_UP = 0.42;          // 낮은 걷기 단차를 그냥 올라서는 최대 높이 (m)
 export const STEP_TOLERANCE = 0.12;   // 이미 올라선 상태(feetY >= top - 0.12)면 통과
 export const GROUND_STEP_MAX = 0.55;  // groundHeight가 발끝 위로 받아 주는 최대 단차 (m)
@@ -262,6 +265,7 @@ export function resolveCollidersFrom(colliders, ramps, pos, radius, feetY, opts 
   for (const c of colliders) {
     if (opts.skipWater && c.water) continue; // 경공 대시 물 위 달리기
     if (feetY >= c.top - STEP_TOLERANCE) continue; // 위에 올라선 상태면 통과
+    if (c.bottom != null && feetY + BODY_HEIGHT <= c.bottom) continue; // 위층 충돌체 아래를 지나간다
     if (c.step && c.top <= feetY + STEP_UP) continue; // 낮은 걷기 단차는 그냥 올라선다
     if (c.circle) {
       const dx = pos.x - c.cx, dz = pos.z - c.cz, need = c.r + radius;

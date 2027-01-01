@@ -411,7 +411,7 @@ function registerPhysics(el) {
   }
   for (const c of YELLOW_CRANE_COLLIDERS) {
     const w = localRectToWorld(c, base);
-    addCollider(w.cx, w.cz, w.w, w.d, el.baseY + c.top);
+    addCollider(w.cx, w.cz, w.w, w.d, el.baseY + c.top, { bottom: el.baseY + c.bottom });
   }
   // 계단 경사로: 로컬 z축 진행이 월드 x축 진행으로 바뀐다(회전 -90도).
   for (const s of YELLOW_CRANE_STAIRS) {

@@ -12,9 +12,9 @@ import {
   YELLOW_CRANE, YELLOW_CRANE_FLOORS, YELLOW_CRANE_STAIRS, YELLOW_CRANE_PLATFORMS,
   YELLOW_CRANE_COLLIDERS, YELLOW_CRANE_SIGN, YELLOW_CRANE_DRAW_PLAN,
   MAX_STAIR_SLOPE_DEG, multifloorStateAt, yellowCraneRoute, signPenetrationCount,
-  localToWorld, worldToLocal,
+  localToWorld, worldToLocal, localRectToWorld,
 } from "../src/game/multifloor-core.js";
-import { groundHeightFrom } from "../src/game/collision-core.js";
+import { groundHeightFrom, resolveCollidersSweptFrom } from "../src/game/collision-core.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
 const layouts: any[] = data.layouts;
@@ -182,4 +182,64 @@ test("드로우콜 계획 + ?v= 하드코딩 0", () => {
   assert.equal(d.insideThreeFloors, d.exteriorMeshes + 3 * d.interiorMeshesPerFloor);
   for (const name of ["multifloor-core.js", "wuhan-yellow-crane.js", "hub-layout.js"])
     assert.equal(/\?v=/.test(src(name)), false, `${name}: ?v= 하드코딩 0`);
+});
+
+test("입구 동선 실걸음: 마당→문→계단→5층 발코니, 옆 밀림 없음 (2027-01-01 버그 회귀)", () => {
+  // registerPhysics와 같은 월드 변환으로 충돌체를 등록한다(bottom 포함).
+  const base = { ...YELLOW_CRANE };
+  const cols = YELLOW_CRANE_COLLIDERS.map((c: any) => {
+    const w = localRectToWorld(c, base);
+    return { minX: w.minX, maxX: w.maxX, minZ: w.minZ, maxZ: w.maxZ,
+      top: base.baseY + c.top, bottom: base.baseY + c.bottom };
+  });
+  assert.ok(cols.every((c: any) => Number.isFinite(c.bottom)), "전 충돌체 bottom 보유");
+  // 위층(2~5층) 정면 난간은 1층 입구 틈 위에 있지만 bottom이 머리 위라 막지 않는다.
+  const upperRails = YELLOW_CRANE_COLLIDERS.filter((c: any) => c.kind === "rail" &&
+    c.minX < 0 && c.maxX > 0 && c.maxZ > 12);
+  assert.ok(upperRails.length >= 4 && upperRails.every((c: any) => c.bottom > 1.8),
+    "위층 정면 난간 bottom이 1층 머리 위");
+
+  const route = yellowCraneRoute();
+  const start = localToWorld(route[0].x, route[0].z, base);
+  const pos = { x: start.x, z: start.z };
+  let maxEntranceSide = 0;
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1], b = route[i];
+    const target = localToWorld(b.x, b.z, base);
+    const segLen = Math.hypot(target.x - pos.x, target.z - pos.z);
+    const steps = Math.max(1, Math.ceil(segLen / 0.08)) * 4; // 기둥·난간을 돌아가는 여유
+    for (let k = 0; k < steps; k++) {
+      const dx = target.x - pos.x, dz = target.z - pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.05) break;
+      const step = Math.min(0.08, d);
+      const fx = pos.x, fz = pos.z;
+      pos.x += dx / d * step; pos.z += dz / d * step;
+      const feetY = base.baseY + a.y + (b.y - a.y) * Math.min(1, k / Math.max(1, steps / 4));
+      resolveCollidersSweptFrom(cols, [], pos, 0.42, feetY, fx, fz);
+      if (i <= 3) { // yard→entry-ramp→door→floor-1 구간 옆 밀림 감시
+        const local = worldToLocal(pos.x, pos.z, base);
+        maxEntranceSide = Math.max(maxEntranceSide, Math.abs(local.x));
+      }
+    }
+    const remain = Math.hypot(target.x - pos.x, target.z - pos.z);
+    assert.ok(remain < 0.6, `${a.label}→${b.label} 도달 (잔여 ${remain.toFixed(2)}m)`);
+  }
+  assert.ok(maxEntranceSide < 1.0, `입구 구간 옆 밀림 최대 ${maxEntranceSide.toFixed(2)}m < 1m`);
+  const endLocal = worldToLocal(pos.x, pos.z, base);
+  assert.ok(Math.abs(endLocal.x) < 0.6 && endLocal.z > 11,
+    `5층 발코니 도착 local (${endLocal.x.toFixed(2)}, ${endLocal.z.toFixed(2)})`);
+
+  // 같은 난간이 자기 층에서는 여전히 막는다: 5층 발코니에서 밖으로 걸으면 난간에서 멈춘다.
+  const f5 = YELLOW_CRANE_FLOORS[4];
+  const p5w = localToWorld(0, f5.balconyD / 2 - 0.75, base);
+  const p5 = { x: p5w.x, z: p5w.z };
+  for (let k = 0; k < 60; k++) {
+    const fx = p5.x, fz = p5.z;
+    p5.x -= 0.08; // 로컬 +z(밖) = 월드 -x
+    resolveCollidersSweptFrom(cols, [], p5, 0.42, base.baseY + f5.y, fx, fz);
+  }
+  const p5Local = worldToLocal(p5.x, p5.z, base);
+  assert.ok(p5Local.z <= f5.balconyD / 2 - 0.2,
+    `5층 난간이 낙하를 막는다 (local z ${p5Local.z.toFixed(2)} <= ${(f5.balconyD / 2 - 0.2).toFixed(2)})`);
 });
