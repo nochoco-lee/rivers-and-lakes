@@ -220,6 +220,11 @@ for (const hubId of ["shaolin", "hangzhou"]) {
         assert.ok(onFloor, `${s.kit} 부품 겹침: ${a.kind}(${a.x},${a.z}) × ${c.kind}(${c.x},${c.z})`);
       }
       for (const p of s.platforms) {
+        if (p.kind === "roof") { // 정자 지붕 플랫폼: 걷기 단차가 아니라 지붕 높이
+          assert.equal(p.step, false, `${s.kit} roof 플랫폼은 step 아님`);
+          assert.ok(p.top > 2, `${s.kit} roof 플랫폼 높이`);
+          continue;
+        }
         assert.equal(p.step, true, `${s.kit} ${p.kind} 플랫폼은 걷기 단차`);
         assert.ok(p.top < STEP_UP, `${s.kit} 플랫폼 ${p.kind} 높이`);
       }

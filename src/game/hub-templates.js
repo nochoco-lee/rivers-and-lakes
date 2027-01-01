@@ -8,7 +8,8 @@ import { hubPeakColliderParts } from "./landform-shape.js";
 import { windMat } from "./wind.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { AssetManager, PINE_LOD, ROCK_LOD } from "./assets.js";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone } from "./physics.js";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addRotatedPlatform, addWaterZone } from "./physics.js";
+import { ROOF_EAVE_OVER, roofPlatformStrips } from "./roof-platforms.js";
 import { bamboo, makeNpc, tree } from "./characters.js";
 import { inferNpcJob } from "./rules.js";
 import { assignSchedules } from "./schedule.js";
@@ -61,7 +62,7 @@ function roofGeometry(w, d, h) {
   const key = `${w}|${d}|${h}`;
   if (!roofGeos.has(key)) {
     const tile = new Part(), wood = new Part();
-    curvedRoof(tile, wood, { W: w, D: d, eaveY: h + 0.2, ridgeY: h + 1.25, over: 0.7, lift: 0.36,
+    curvedRoof(tile, wood, { W: w, D: d, eaveY: h + 0.2, ridgeY: h + 1.25, over: ROOF_EAVE_OVER, lift: 0.36,
       ribGap: 0.66, ribSteps: 3, cols: 6, rows: 4, ribR: 0.1, rafters: false, beasts: false });
     for (const s of [-1, 1]) { // 처마 받침 보: 벽과 지붕 사이를 메운다
       wood.box(w + 0.3, 0.26, 0.24, 0x5f3f24, 0, h + 0.03, s * d / 2);
@@ -102,14 +103,11 @@ export function addRoof(w, d, h, roofColor) {
 }
 
 // 지붕 밟기 플랫폼: 곡선 지붕(처마 h+0.2, 용마루 h+1.25)을 따라 스트립으로 나눈다.
-// rot90이면 건물 로컬 z축이 월드 x축이 된다. roofRect가 있으면 실내 천장 착지를 막는다.
+// 스트립 범위는 처마 끝까지 덮는다 (roof-platforms.js — 벽 바깥 처마에서
+// 지붕을 뚫고 떨어지던 버그 수정). roofRect가 있으면 실내 천장 착지를 막는다.
 export function addRoofPlatforms(x, z, w, d, baseY, h, rot90 = false, roofRect = null) {
-  const strips = [[-0.42, 0.34], [-0.21, 0.72], [0, 1.02], [0.21, 0.72], [0.42, 0.34]];
-  for (const [t, lift] of strips) {
-    const off = t * (d + 1.1), depth = (d + 1.1) / 5 + 0.06;
-    if (rot90) addPlatform(x + off, z, depth, w + 0.7, baseY + h + lift, { roofRect });
-    else addPlatform(x, z + off, w + 0.7, depth, baseY + h + lift, { roofRect });
-  }
+  for (const p of roofPlatformStrips(x, z, w, d, baseY, h, rot90, roofRect))
+    addPlatform(p.x, p.z, p.w, p.d, p.top, { roofRect: p.roofRect });
 }
 // 창호 창 (닫힌 건물용): 틀 + 격자살 + 창호지
 export function latticeWindow(x, y, z, w = 1.0, hgt = 1.1, lit = false) {
@@ -564,6 +562,9 @@ export function gateAt(x, z, baseY, text, color = 0xa03a2a, rotationY = 0) { // 
   const gc = Math.cos(rotationY), gs = Math.sin(rotationY);
   for (const lx of [-3.65, -2.6, 2.6, 3.65]) // 주기둥 + 버팀 기둥 (회전 반영)
     addCollider(x + lx * gc, z - lx * gs, 0.62, 0.62, baseY + 4.2);
+  // 패방 지붕 밟기 플랫폼: 시각 지붕(폭 9.2+귀 끝, 깊이 ±1.27) 범위와 맞춘다.
+  // 플랫폼이 없으면 경공으로 올라가도 지붕을 뚫고 떨어졌다.
+  addRotatedPlatform(x, z, 4.75, 1.27, rotationY, baseY + 5.35);
   return g;
 }
 export const NPC_COLORS = { martial: 0xd8d2c4, sapa: 0x5a3a5e, beggar: 0x6a6a6a, commoner: 0x9a7a4a };

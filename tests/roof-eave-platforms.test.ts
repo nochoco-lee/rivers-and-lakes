@@ -1,0 +1,87 @@
+// 지붕 처마 빠짐 회귀 테스트 (2027-01-02 사용자 제보)
+// "벽 안쪽영역으로 추정되는 영역은 지붕에서도 안떨어지는데, 지붕위에서
+//  벽 바깥쪽으로 추정되는영역은 지붕 위에서 아래로 빠지듯이 떨어지네"
+//
+// 원인: 시각 지붕은 벽보다 사방 0.7m 처마가 나오는데 밟기 플랫폼 스트립
+// 길이가 w+0.7이라 좌우 처마 띠(벽 바깥 0.35m)에 플랫폼이 없었다.
+// 정자·패방 지붕은 플랫폼 자체가 없었다.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ROOF_EAVE_OVER, roofEaveHalf, roofPlatformStrips } from "../src/game/roof-platforms.js";
+import { groundHeightFrom, spawnSurfaceHeightFrom } from "../src/game/collision-core.js";
+import { courtyardSpec, courtyardCollision } from "../src/game/courtyard-kits-spec.js";
+
+const toPlatforms = (strips: any[]) => strips.map((p) => ({
+  minX: p.x - p.w / 2, maxX: p.x + p.w / 2, minZ: p.z - p.d / 2, maxZ: p.z + p.d / 2,
+  top: p.top, roofRect: p.roofRect || null, step: false,
+}));
+
+test("지붕 플랫폼 스트립이 처마 끝까지 덮는다 (크기·회전 전수)", () => {
+  for (const [w, d] of [[5, 4], [8, 6], [14, 10], [22.4, 12.6], [40, 40], [6, 14]] as const) {
+    for (const rot90 of [false, true]) {
+      const strips = roofPlatformStrips(100, 200, w, d, 1.3, 3.4, rot90);
+      const { halfW, halfD } = roofEaveHalf(w, d);
+      const [extX, extZ] = rot90 ? [halfD, halfW] : [halfW, halfD];
+      const minX = Math.min(...strips.map((p) => p.x - p.w / 2));
+      const maxX = Math.max(...strips.map((p) => p.x + p.w / 2));
+      const minZ = Math.min(...strips.map((p) => p.z - p.d / 2));
+      const maxZ = Math.max(...strips.map((p) => p.z + p.d / 2));
+      assert.ok(minX <= 100 - extX + 1e-9 && maxX >= 100 + extX - 1e-9,
+        `${w}x${d} rot90=${rot90} x 범위 ${minX}..${maxX} 처마 ±${extX}`);
+      assert.ok(minZ <= 200 - extZ + 1e-9 && maxZ >= 200 + extZ - 1e-9,
+        `${w}x${d} rot90=${rot90} z 범위 ${minZ}..${maxZ} 처마 ±${extZ}`);
+      // 벽 바깥 처마 띠 한가운데에도 플랫폼이 있다
+      const plats = toPlatforms(strips);
+      const eaveX = rot90 ? 100 + halfD - ROOF_EAVE_OVER / 2 : 100 + halfW - ROOF_EAVE_OVER / 2;
+      const eaveZ = rot90 ? 200 + halfW - ROOF_EAVE_OVER / 2 : 200;
+      assert.ok(groundHeightFrom(plats, [], eaveX, eaveZ, 99, 1.3) > 1.3 + 3.4,
+        `${w}x${d} rot90=${rot90} 처마 띠 지면 높이`);
+    }
+  }
+});
+
+test("지붕 위를 처마 끝까지 걸어도 빠지지 않는다 (실걸음 시뮬레이션)", () => {
+  const w = 14, d = 10, baseY = 1.3, h = 3.4;
+  const plats = toPlatforms(roofPlatformStrips(0, 0, w, d, baseY, h));
+  const { halfW, halfD } = roofEaveHalf(w, d);
+  // 용마루에서 사방 처마 끝까지 0.1m씩 걸으며 발 높이를 따라간다
+  for (const [dx, dz, dist] of [[1, 0, halfW], [-1, 0, halfW], [0, 1, halfD], [0, -1, halfD]] as const) {
+    let feetY = groundHeightFrom(plats, [], 0, 0, 99, baseY);
+    for (let s = 0.1; s <= dist - 0.01; s += 0.1) {
+      const g = groundHeightFrom(plats, [], dx * s, dz * s, feetY, baseY);
+      assert.ok(g > baseY + h, `방향 ${dx},${dz} 거리 ${s.toFixed(1)}에서 지붕 아래로 빠짐 (g=${g})`);
+      feetY = g;
+    }
+  }
+  // 처마 끝을 지나면 떨어지는 게 맞다
+  assert.equal(groundHeightFrom(plats, [], halfW + 0.3, 0, baseY + h + 0.34, baseY), baseY);
+});
+
+test("정자 지붕 플랫폼이 시각 처마 끝까지 덮고 스폰 높이를 오염시키지 않는다", () => {
+  // 다관 정자: 시각 지붕 W=5.6+0.5, over 0.72 → 반폭 (6.1/2+0.72)=3.77
+  const tea = courtyardSpec({ kind: "courtyard", kit: "tea_pavilion", x: 0, z: 0, baseY: 0 });
+  const teaRoof = tea.platforms.filter((p: any) => p.kind === "roof");
+  assert.equal(teaRoof.length, 5);
+  assert.ok(Math.max(...teaRoof.map((p: any) => p.x + p.w / 2)) >= 3.77 - 0.01);
+  assert.ok(Math.max(...teaRoof.map((p: any) => p.z + p.d / 2)) >= tea.pavilion.z + 3.77 - 0.01);
+  // 기원 정자: 시각 지붕 W=4.6+0.5, over 0.6 → 반폭 3.15, D=3.4+0.5 → 반깊이 2.55
+  const shrine = courtyardSpec({ kind: "courtyard", kit: "stele_shrine", x: 0, z: 0, baseY: 0 });
+  const shrineRoof = shrine.platforms.filter((p: any) => p.kind === "roof");
+  assert.equal(shrineRoof.length, 5);
+  assert.ok(Math.max(...shrineRoof.map((p: any) => p.x + p.w / 2)) >= 3.15 - 0.01);
+  assert.ok(Math.max(...shrineRoof.map((p: any) => p.z + p.d / 2)) >= shrine.pavilion.z + 2.55 - 0.01);
+  // 정자 아래 스폰 높이는 지붕이 아니라 마루/지면이다
+  const col = courtyardCollision(tea);
+  const spawnY = spawnSurfaceHeightFrom(col.platforms, col.colliders, [], tea.pavilion.x, tea.pavilion.z, 0);
+  assert.ok(spawnY < 1, `정자 아래 스폰 높이 ${spawnY} — 지붕 플랫폼이 오염시켰다`);
+});
+
+test("객잔 마을·도박장·패방 지붕 플랫폼이 시각 지붕 범위와 맞는다 (소스 감사)", () => {
+  const hub = readFileSync(new URL("../src/game/hub.js", import.meta.url), "utf8");
+  assert.match(hub, /addPlatform\(0, -8, 15\.6, 11\.5, 3\.6\)/); // 객잔 시각 지붕 폭 15.6·처마 ±5.74
+  assert.match(hub, /addPlatform\(18, 7, 7\.2, 7\.2, 3\.3\)/);    // 도박장 시각 지붕 7.2×7.2
+  const templates = readFileSync(new URL("../src/game/hub-templates.js", import.meta.url), "utf8");
+  assert.match(templates, /addRotatedPlatform\(x, z, 4\.75, 1\.27, rotationY, baseY \+ 5\.35\)/); // 패방 지붕
+  assert.match(templates, /over: ROOF_EAVE_OVER/); // 시각 처마와 플랫폼 상수 공유
+});
