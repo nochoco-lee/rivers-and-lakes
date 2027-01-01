@@ -639,6 +639,11 @@ export function tryAttack(opts = {}) {
     }
   }
   playSfx("swing");
+  const actionTraining = S.dummyTraining;
+  if (actionTraining?.active && actionTraining.kind === "action" && actionTraining.hubId === S.locationId) {
+    actionTraining.hits = Math.min(actionTraining.needed, actionTraining.hits + 1);
+    toast(`🥋 ${actionTraining.label} ${actionTraining.hits}/${actionTraining.needed}타`, 1600);
+  }
   if (isDrunk() && Math.random() < 0.3) {
     toast("🍶 취해서 헛쳤다!", 1400);
     return false; // 초식 내공·쿨다운은 헛친 경우 소모하지 않는다
@@ -1716,15 +1721,21 @@ export function tryInteract() {
     if (sectLife && sectInner) {
       const focusId = martialState().focus;
       if (sectLife.actions.arenaTraining && /연무장|지객|수제자|장로/.test(`${n.name || ""} ${n.roleTitle || ""}`))
-        opts.push({ label: "🏯 연무장 수련 (지정 무공 숙련+, 6시간에 1회)", fn: () => {
+        opts.push({ label: "🏯 연무장 실제 수련 시작 (공격 6타 · 지정 무공 숙련+, 6시간에 1회)", fn: () => {
           if (!focusId) { toast("수련할 무공을 먼저 익히고 지정하자 (☰ 상세 패널)"); return; }
+          if (S.dummyTraining?.active) { toast(`🥋 ${S.dummyTraining.label || "수련"} 진행 중 — 먼저 마쳐라`, 3200); return; }
           const key = `sect_arena_${S.locationId}`;
           if (S.gameMin < (martialState().teacherCd[key] || 0)) {
             toast(`${n.name}: “오늘 연무장 수련은 여기까지네. 몸이 식은 뒤 다시 오게.”`, 3600); return;
           }
-          martialState().teacherCd[key] = S.gameMin + 360;
-          const res = applyMartialGain(focusId, 12, "teacher", "sect_training");
-          if (res && !res.stageUp) toast(`🏯 연무장에서 사형제와 겨루며 수련했다. 숙련 +${Math.round(res.gained)}`, 3600);
+          S.dummyTraining = { active: true, kind: "action", label: "연무장 수련", hubId: S.locationId,
+            hits: 0, needed: 6, artId: focusId, points: [{ x: p.pos.x, z: p.pos.z }],
+            onComplete: () => {
+              martialState().teacherCd[key] = S.gameMin + 360;
+              const res = applyMartialGain(focusId, 12, "teacher", "sect_training");
+              if (res && !res.stageUp) toast(`🏯 연무장에서 사형제와 겨루며 수련했다. 숙련 +${Math.round(res.gained)}`, 3600);
+            } };
+          toast("🏯 연무장 수련 시작! 공격으로 6번 직접 휘둘러라 — 다 해야 숙련이 오른다", 4200);
         } });
       if (/장서각|장경각|비급각/.test(`${n.name || ""} ${n.roleTitle || ""}`)) {
         if (sectLife.actions.library)

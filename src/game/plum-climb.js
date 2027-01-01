@@ -10,8 +10,8 @@
 //   · 수평 거리(중심 간)도 3.04 → 3.86 → 4.46 → 5.06 → 5.66 → 6.26 → 6.85 → 7.45m 로 나선이 하늘로 퍼진다.
 //
 // THREE·S·DOM 없음 → 노드 테스트(tests/plum-climb.test.ts)에서 그대로 검증한다.
-// 이 파일은 소림(shaolin) 매화장 전용 옵트인(`courtyard` 요소의 `climb: true`)에만 쓰인다.
-// 다른 9개 거점의 매화장은 기존 낮은 발판(courtyard-kits-spec.PLUM_POLES) 그대로다.
+// 소림 24기둥 하늘 나선의 기하·상태 기계가 여기 있다. 다른 9개 거점의 낮은 8기둥도
+// 같은 상태 기계를 sequential 모드로 써서 실제로 차례로 밟아야만 완주한다.
 //
 // ── 구조 ──────────────────────────────────────────────────────────────
 //  · 1~8번 기둥(범인, 나무·금테): Stage 1 그대로 — 0.50→4.45m, 반경 0.7(8번만 0.95), 지면 나무 기둥.
@@ -294,6 +294,7 @@ export function climbPoleVisualState(run, index, count = PLUM_CLIMB_POLES.length
  *   onFloor (발이 바닥에 닿음), inZone (코스 마당 안),
  *   poles: [{ x, z, h, r, tier, summit, tierBell }],
  *   bell: 천상 현경 승종 { x, z, hitRadius } · tierBell: 범인 승종 { x, z, hitRadius },
+ *   sequential: 낮은 매화장처럼 다음 기둥을 건너뛰어 밟아도 진행으로 치지 않는다.
  * }
  * events:
  *   { type:"started", via, index } · { type:"landed", index, reached }
@@ -348,7 +349,11 @@ export function stepClimbRun(run, frame) {
   // 위 기둥을 건너뛰어 바로 밟아도 된다 — 물리적으로 닿았다면 그게 실력이다.
   st.current = land;
   if (land >= 0) {
-    if (land > st.reached) {
+    if (frame.sequential && land > st.reached + 1) {
+      // 낮은 매화장은 여덟 기둥을 차례로 밟는 코스다. 마지막 기둥에 바로 뛰어올라도
+      // 앞 기둥을 밟지 않았으면 진행·완주로 치지 않는다.
+      if (land !== run?.current) events.push({ type: "skipped", index: land, reached: st.reached });
+    } else if (land > st.reached) {
       st.reached = land;
       events.push({ type: "landed", index: land, reached: st.reached });
       events.push({ type: "progress", index: land, reached: st.reached });
@@ -387,6 +392,13 @@ export function stepClimbRun(run, frame) {
       events.push({ type: "finished", ms, tier: poles[topIdx]?.tier ?? 8, index: topIdx });
       return { run: idleClimbState(), events };
     }
+  }
+
+  // 낮은 매화장(승종 없음): 마지막 기둥까지 차례로 밟으면 그 자리에서 완주다.
+  if (tierIdx < 0 && summitIdx < 0 && land === N - 1 && st.reached === N - 1) {
+    const ms = Math.max(1, Math.round(st.elapsedMs));
+    events.push({ type: "finished", ms, tier: 0, index: N - 1 });
+    return { run: idleClimbState(), events };
   }
 
   // 낙하: 1번 기둥 이상을 밟은 뒤 바닥에 내려오면 즉시 초기화 (체력 피해·쓰러짐 없음)

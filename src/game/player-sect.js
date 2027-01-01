@@ -563,10 +563,17 @@ function useFacility(kind) {
     const focus = martialState().focus;
     const art = focus && martialArtById(focus);
     if (!art) { toast("🏯 수련 지정한 무공이 없다 (상세 패널에서 지정)", 4200); return; }
-    S.playerSect = markFacilityUsed(s, kind, S.gameMin);
+    if (S.dummyTraining?.active) { toast(`🥋 ${S.dummyTraining.label || "수련"} 진행 중 — 먼저 마쳐라`, 3200); return; }
     const xp = 12 + s.facilities.training * 8 + s.disciples.length * 2;
-    applyMartialGain(focus, xp, "meditation", "player_sect");
-    toast(`🏯 연무장에서 제자들과 ${art.name}을(를) 수련했다 (숙련 +${xp})`, 4600);
+    S.dummyTraining = { active: true, kind: "action", label: "연무장 수련", hubId: S.locationId,
+      hits: 0, needed: 6, artId: focus, points: [{ x: p.pos.x, z: p.pos.z }],
+      onComplete: () => {
+        const cur = playerSect();
+        if (cur) S.playerSect = markFacilityUsed(cur, kind, S.gameMin);
+        applyMartialGain(focus, xp, "meditation", "player_sect");
+        toast(`🏯 연무장에서 제자들과 ${art.name}을(를) 수련했다 (숙련 +${xp})`, 4600);
+      } };
+    toast("🏯 연무장 수련 시작! 공격으로 6번 직접 휘둘러라 — 다 해야 숙련이 오른다", 4200);
     return;
   }
   S.playerSect = markFacilityUsed(s, kind, S.gameMin);
@@ -693,7 +700,7 @@ export function tryPlayerSectInteract(showMenu) {
       fn: () => useFacility("meal") },
     { label: treat.available ? `🌿 사문 치료 (체력 +${treat.hp} · 내상 해소)` : "🌿 사문 치료",
       fn: () => useFacility("treatment") },
-    { label: train.available ? "⚔ 연무장 수련 (지정 무공 숙련)" : "⚔ 연무장 수련",
+    { label: train.available ? "⚔ 연무장 실제 수련 시작 (공격 6타 · 지정 무공 숙련)" : "⚔ 연무장 수련",
       fn: () => useFacility("training") },
     { label: `📦 보관함 맡기기 (${storageUsed(s)}/${storageCap(s)})`,
       fn: () => storageMenu("deposit", showMenu) },

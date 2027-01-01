@@ -35,8 +35,8 @@ import { updateFrontline } from "./frontline.js";
 import { updateWildlife } from "./wildlife.js";
 import { updateTabooAftermath } from "./taboo-aftermath.js";
 import { updateSectDiscipline } from "./sects.js";
-import { updateArenaChallenge } from "./arena-pilot.js";
-import { updatePlumClimb, plumClimbLandingSafe, updateHerbGame } from "./courtyard-pilot.js";
+import { updateArenaChallenge, updateDummyTraining } from "./arena-pilot.js";
+import { updatePlumClimb, plumClimbLandingSafe, updateHerbGame, updateArcheryGame } from "./courtyard-pilot.js";
 import { updateMasteryRuntime } from "./mastery-runtime.js";
 import { disperseHostiles, recoverGraceActive } from "./down-recovery.js";
 import { reactWitnessesToDown } from "./witness-reaction.js";
@@ -331,7 +331,9 @@ export function step(dt) {
   }
   resolveBoatHullCollisions(); // 정박 객선·수적 배 선체는 수영 중에도 고체다 (river.js)
   clampPlayerToDeck(); // 승선 중에는 갑판 난간 밖으로 나가지 않는다 (river.js)
-  updatePlumClimb(dt); // 소림 매화장 실제 경공 등반 코스: 착지 판정·타이머·낙하 초기화·승종 완주
+  updatePlumClimb(dt); // 전 거점 매화장 실제 코스: 착지 판정·타이머·낙하 초기화·완주
+  updateArcheryGame(dt); // 궁도 실제 사격: 사선 조준 흔들림·이탈 취소
+  updateDummyTraining(dt); // 목인항 실제 타격 수련: 타격 수 도달 시 완료
   updateHerbGame(dt); // 소림 약초밭 솟음·채집 미니게임: 약초 성장·라운드 타이머·종료
   updateFishing(dt, !!keys.KeyF); // 항주 답수무흔·만년화리 낚시: 던지기·입질·힘겨루기 (holding F = 감기)
   updateMasteryRuntime(dt); // 실연: 매화장 사범 등반·목각인형 강도 차등 타격 (플레이어 등반 런 불변)

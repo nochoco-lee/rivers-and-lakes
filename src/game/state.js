@@ -14,7 +14,8 @@ export const M = {
   buildingSigns: [], // 실내 진입 시 숨기는 외부 간판·등롱 그룹 {minX..maxZ, topY, group}
   compassLastAt: -1e9, mapDragMoved: false, lastTitle: null, // S 정의 후 초기화
   plumClimbFx: null,   // 소림 매화장 등반 코스 동적 메시(진행 링·승종·깃발·비컨) — 거점 청크 런타임
-  plumClimbCourse: null, // 소림 매화장 등반 코스 월드 좌표 { hubId, cx, cz, baseY, poles, bell, safeRadius }
+  plumClimbCourse: null, // 전 거점 매화장 실제 코스 월드 좌표 { hubId, cx, cz, baseY, poles, bell, safeRadius }
+  archeryRange: null, // 궁도 사대·과녁 월드 좌표 (courtyard-kits.js 등록, 거점 청크 런타임)
   herbGarden: null,  // 약초밭 미니게임 마당 { hubId, cx, cz, by, beds, slots, herbGame } — 거점 청크 런타임
   herbGameFx: null,  // 약초밭 솟음·채집 동적 메시(약초·링·버스트) — 거점 청크 런타임
   realmPreview: null, // ?test=1 경지 미리보기 { axesOverride } — 테스트 전용, 세이브에 남지 않는다
@@ -99,7 +100,9 @@ export const S = {
   infoNetwork: null, // 개방 정보망 주제별 쿨다운·들은 횟수 (info-network.js, 세이브 포함)
   arena: null,       // 연무대 파일럿: 목인항 수련·친선 비무 기록 (arena-rules.js, 세이브 포함)
   courtyard: null,   // 거점 생활키트: 약초 채집·조제·차·바둑·골동품·만두 기록 (courtyard-rules.js, 세이브 포함)
-  plumClimb: null,   // 소림 매화장 실제 등반 진행 런타임 { active, elapsedMs, current, reached, via } (세이브 제외)
+  plumClimb: null,   // 전 거점 매화장 실제 진행 런타임 { active, elapsedMs, current, reached, via } (세이브 제외)
+  archeryGame: null, // 궁도 실제 사격 진행 { active, hubId, shots, elapsedSec } (세이브 제외)
+  dummyTraining: null, // 목인항 실제 타격 수련 { active, hubId, hits, needed, artId, points } (세이브 제외)
   plumClimbGateT: 0, // 매화장 "아직 거리가 닿지 않는다" 순수 물리 안내 토스트 쿨다운(초)
   herbGame: null,    // 소림 약초밭 솟음·채집 진행 런타임 (herb-gathering.js) — 세이브 제외
   fishing: null,     // 항주 답수무흔·만년화리 낚시 진행 런타임 (fishing-rules.js) — 세이브 제외

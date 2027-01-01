@@ -147,7 +147,13 @@ export function tryPlayerStrikeDummy(p, fx, fz, range = 2.3, arcDot = 0.35) {
   if (!best) return false;
   const burst = strikeDummyRuntime(best, playerPowerNow(), best.x - p.pos.x, best.z - p.pos.z);
   if (burst) {
-    toast(`👊 목인 — ${burst.feedback}${burst.tier === "novice" ? " (내공이 깊어지면 크게 휘몰아친다)" : ""}`, 2200);
+    const game = S.dummyTraining;
+    if (game?.active && game.hubId === S.locationId) {
+      game.hits = Math.min(game.needed, game.hits + 1);
+      toast(`🥋 목인항 수련 ${game.hits}/${game.needed}타 — ${burst.feedback}`, 2200);
+    } else {
+      toast(`👊 목인 — ${burst.feedback}${burst.tier === "novice" ? " (내공이 깊어지면 크게 휘몰아친다)" : ""}`, 2200);
+    }
   }
   return true;
 }
