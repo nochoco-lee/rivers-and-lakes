@@ -1,20 +1,23 @@
-// luoyang-buildings.js — 낙양 건물 실루엣 다양화 파일럿 (2026-12-31, 순수·THREE 비의존)
+// luoyang-buildings.js — 대도시 건물 실루엣 다양화 공용 빌더 (낙양 파일럿 2026-12-31 → 개봉·서안·항주 1차 2027-01-01)
 //
-// 낙양(luoyang)의 일반 hall 건물(문 있는 열린 상가 + 닫힌 민가)에만 결정적 해시(id/좌표·간판)로
-// 4종 외관 변주 + 3종 북방 색조를 덧입힌다. 건물 본체(벽·문·충돌·열림 판정·내부·지붕 컷어웨이)는
+// 도시 테마(city-themes.js)의 팔레트·변주 리듬을 주입받는다. luoyangBuildingPlan / luoyangBuildingPart
+// / luoyangVariantOf / luoyangSignDrop 은 인자를 줄이지 예전처럼 낙양 테마로만 동작한다(낙양 픽셀 동일).
+// 일반 hall 건물(문 있는 열린 상가 + 닫힌 민가)에만 결정적 해시(id/좌표·간판)로
+// 4종 외관 변주 + 도시별 3색조를 덧입힌다. 건물 본체(벽·문·충돌·열림 판정·내부·지붕 컷어웨이)는
 // 전혀 건드리지 않고, 기존 처마·용마루 위/앞에 덧대는 장식만 Part 1장으로 굽는다(정점색 공유 재질).
 //  · gable-shop  : 단층 맞배지붕 상가 — 처마 위 맞배 박공 + 앞 처마 문틀 + 문 옆 등롱 2 + 현판
 //  · two-story   : 2층 주루 발코니형 — 옥상 위 2층 누각 + 난간 회랑 + 창호 + 맞배 지붕
 //  · double-eave : 겹처마 팔작지붕 관아/고택 — 아래 겹처마 띠 + 두툼한 용마루·치미 + 앞 주랑 기둥 4
 //    (현판 앞을 가로지르지 않도록 들보는 현판 좌우 바깥만 잇고, 현판은 DOUBLE_EAVE_SIGN_DROP 만큼 내려 단다)
 //  · lean-to     : 약방·대장간·찻집형 — 앞쪽 긴 줄무늬 차양 + 측면 격자창 + 세로 깃발
-//  · palette 0~2 : 따뜻한 황갈·청회·먹회 벽조 × 주홍 기둥 × 먹회 기와(정점색)
+//  · palette 0~2 : 도시 테마 3색조 × 주홍 기둥 × 먹회 기와(정점색)
 // 결정론: 같은 레이아웃 → 같은 변주·같은 지오메트리. 문 앞 통행로(|lx|<1.9, 0~3.2m, y<2.4)와
 // 문·간판 보호 구역(|lx| < 3.4m, 문 앞 0~3.2m, 전 높이 0~h)에 기둥·수직 부재가 닿지 않는다
-// (테스트 tests/luoyang-pilot.test.ts 가 생성 정점과 기둥 목록으로 검사).
+// (tests/luoyang-pilot.test.ts · tests/cities-avenue-batch1.test.ts 가 생성 정점으로 검사).
 import { Part } from "./geom.js";
 import { addGableRoof, addSkirtRoof } from "./luoyang-street.js";
 import { SIGN_W_FRAC, SIGN_W_MAX } from "./sign-clearance.js";
+import { LUOYANG_THEME, LUOYANG_BUILDING_PALETTES, themeFor } from "./city-themes.js";
 
 // 겹처마(관아·고택) 열린 건물의 가로 현판 내림값(m).
 // 아래 겹처마 띠 끝단(아랫면 h-0.182)과 주랑 들보(h-0.42~h-0.22)가 현판 글씨 윗획(h-0.28)보다
@@ -57,6 +60,7 @@ export function gableLanternX(w) {
 }
 
 export const LUOYANG_BUILDING_VERSION = "luoyang-buildings-v1";
+export const CITY_AVENUE_BUILDING_VERSION = "city-avenue-buildings-v1";
 export const BUILDING_VARIANTS = ["gable-shop", "two-story", "double-eave", "lean-to"];
 export const BUILDING_VARIANT_KO = {
   "gable-shop": "단층 맞배지붕 상가",
@@ -64,11 +68,7 @@ export const BUILDING_VARIANT_KO = {
   "double-eave": "겹처마 팔작지붕 관아/고택",
   "lean-to": "약방·대장간·찻집형",
 };
-export const BUILDING_PALETTES = [
-  { id: "ochre-vermilion", wall: 0xd9b47a, trim: 0x6a4526, pillar: 0xa83a2a, cloth: [0xb8322a, 0xd9a13d], beam: 0x5a3f28 },
-  { id: "slate-vermilion", wall: 0x9aa4aa, trim: 0x3f4650, pillar: 0x9a2f26, cloth: [0x35588a, 0xd9a13d], beam: 0x465060 },
-  { id: "charcoal-ochre", wall: 0x8a7a66, trim: 0x2e2620, pillar: 0xb03a2a, cloth: [0xd9a13d, 0x3f7a5a], beam: 0x4a3a2c },
-];
+export const BUILDING_PALETTES = LUOYANG_BUILDING_PALETTES;
 
 function hashOf(text) {
   let h = 2166136261 >>> 0;
@@ -76,11 +76,12 @@ function hashOf(text) {
   h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15;
   return h >>> 0;
 }
-// 기와 색은 어두운 팔레트가 많아 골이 읽히도록 조금 밝힌다 (hub-templates.tileColor 와 같은 식)
-export function tileOf(hex) {
+// 기와 색은 어두운 팔레트가 많아 골이 읽히도록 조금 밝힌다 (hub-templates.tileColor 와 같은 식).
+// lift 는 도시 테마별 기와 톤(낙양 0.14 그대로 · 항주 먹기와는 조금 어둡게 0.10).
+export function tileOf(hex, liftAmt = 0.14) {
   const lift = (shift) => {
     const v = (hex >> shift) & 255;
-    return Math.round(v + (255 - v) * 0.14) << shift;
+    return Math.round(v + (255 - v) * liftAmt) << shift;
   };
   return lift(16) | lift(8) | lift(0);
 }
@@ -96,10 +97,12 @@ export function isVariantHall(el) {
   return true;
 }
 
-export function luoyangBuildingPlan(layout) {
-  if (!layout || layout.id !== "luoyang") return null;
+export function avenueBuildingPlan(layout, theme) {
+  if (!layout || !theme || layout.id !== theme.id) return null;
+  const palettesDef = theme.buildingPalettes;
+  const variantCycle = theme.buildingCycle || BUILDING_VARIANTS;
   const halls = (layout.elements || []).filter(isVariantHall);
-  // 해시 순위로 4종을 고르게 배분한다 — 결정적이면서 변주별 개수가 정확히 균형.
+  // 해시 순위로 변주를 고르게 배분한다 — 결정적이면서 도시별 리듬(테마 buildingCycle)을 따른다.
   const keyed = halls.map((el, i) => ({
     el, i,
     key: el.sign ? `s:${el.sign}` : `p:${el.x.toFixed(1)}:${el.z.toFixed(1)}`,
@@ -109,8 +112,8 @@ export function luoyangBuildingPlan(layout) {
   order.forEach((k, rank) => { k.rank = rank; });
   const buildings = keyed.map((k) => {
     const el = k.el;
-    const variant = BUILDING_VARIANTS[k.rank % BUILDING_VARIANTS.length];
-    const palette = (k.hash >>> 5) % BUILDING_PALETTES.length;
+    const variant = variantCycle[k.rank % variantCycle.length];
+    const palette = (k.hash >>> 5) % palettesDef.length;
     return {
       x: el.x, z: el.z, w: el.w || 8, d: el.d || 6, h: el.h || 3.4,
       rot: el.rotationY || 0, baseY: el.baseY || 0,
@@ -123,17 +126,76 @@ export function luoyangBuildingPlan(layout) {
   const counts = {}, palettes = {};
   for (const b of buildings) {
     counts[b.variant] = (counts[b.variant] || 0) + 1;
-    palettes[BUILDING_PALETTES[b.palette].id] = (palettes[BUILDING_PALETTES[b.palette].id] || 0) + 1;
+    palettes[palettesDef[b.palette].id] = (palettes[palettesDef[b.palette].id] || 0) + 1;
   }
-  return { version: LUOYANG_BUILDING_VERSION, buildings, counts, palettes };
+  return { version: theme.buildingVersion, buildings, counts, palettes };
+}
+
+// 낙양 파일럿 호환 래퍼 — 낙양 레이아웃에만 적용하고 다른 거점은 null(기존 계약 유지).
+export function luoyangBuildingPlan(layout) {
+  if (!layout || layout.id !== "luoyang") return null;
+  return avenueBuildingPlan(layout, LUOYANG_THEME);
 }
 
 // ---------- 변주별 장식 지오메트리 (건물 로컬 좌표: 원점 = 건물 중심 지면, +z = 정문) ----------
 // lp: 불투명 Part(정점색) / lg: 야광 Part(창호지) / bulbs: 매다는 등롱 발광체 / colliders: 실체 충돌
-function decorate(g, lp, lg, bulbs) {
+// 도시 테마 장식 가산(문·현판 보호 구역 |lx|≥3.4m 바깥 · 현판 앞 부피 0 · 수직 부재 금지 구역 밖):
+//  · market(개봉)        : 처마 아래 오색 비단 발란스·금테, 벽 상단 금테 띠
+//  · tang-corridor(서안) : 겹처마 주랑 주칠 난간(기둥 사이 |lx|≥3.5m)
+//  · watertown(항주)     : 백벽 하단 화이트 플라스터 띠 + 먹선, 처마 끝 매화
+function decorateAccent(g, lp, theme, P) {
+  const { w, h, variant } = g;
+  const zf = g.d / 2;
+  const half = w / 2;
+  if (theme.accent === "market") {
+    const sx = Math.max(3.6, half - 1.15);
+    if (sx < half - 0.25) {
+      for (const s of [-1, 1]) {
+        const x = s * sx;
+        lp.box(1.15, 0.5, 0.045, P.cloth[0], x, h - 0.42, zf + 1.02);
+        lp.box(1.15, 0.06, 0.07, 0xd9b13d, x, h - 0.15, zf + 1.02);
+        lp.box(0.06, 0.5, 0.06, P.trim, x - s * 0.56, h - 0.42, zf + 1.02);
+      }
+    }
+    lp.box(w + 0.02, 0.12, 0.08, P.cloth[0], 0, h + 0.04, zf + 0.03);
+  } else if (theme.accent === "tang-corridor") {
+    if (variant === "double-eave") {
+      const outer = half - 1.15;
+      const pz = zf + 1.12;
+      if (outer > PILLAR_MIN_X + 0.4) {
+        for (const s of [-1, 1]) {
+          const a = PILLAR_MIN_X, b = outer, mid = s * (a + b) / 2, len = b - a;
+          lp.box(len, 0.09, 0.09, P.pillar, mid, 1.12, pz);
+          lp.box(len, 0.07, 0.07, P.pillar, mid, 0.72, pz);
+          lp.box(0.08, 0.46, 0.08, P.pillar, s * a, 0.92, pz);
+          lp.box(0.07, 0.46, 0.07, P.trim, mid, 0.92, pz);
+        }
+      }
+    }
+  } else if (theme.accent === "watertown") {
+    const a = PILLAR_MIN_X; // 문·간판 보호 구역(|lx|<3.4m) 바깥부터
+    if (half - a > 0.5) {
+      for (const s of [-1, 1]) {
+        const len = half - a - 0.15, x = s * (a + len / 2);
+        lp.box(len, 0.34, 0.06, 0xf2efe6, x, 0.78, zf + 0.03);
+        lp.box(len, 0.06, 0.08, P.trim, x, 1.0, zf + 0.04);
+        lp.box(len, 0.06, 0.08, P.trim, x, 0.6, zf + 0.04);
+      }
+    }
+    for (const s of [-1, 1]) {
+      const x = s * (half - 0.9);
+      lp.blob([x, h - 0.12, zf + 0.95], 0.15, 0.12, 0.15, 0xf2b6cc, 5, 2);
+      lp.blob([x + s * 0.14, h - 0.24, zf + 0.9], 0.11, 0.09, 0.11, 0xf6e6ee, 4, 2);
+      lp.blob([x - s * 0.12, h - 0.02, zf + 1.02], 0.1, 0.08, 0.1, 0x4a8a56, 4, 2);
+    }
+  }
+  return lp;
+}
+
+function decorate(g, lp, lg, bulbs, theme = LUOYANG_THEME) {
   const { w, d, h, variant, palette, open, sign } = g;
-  const P = BUILDING_PALETTES[palette];
-  const tile = tileOf(g.roofColor);
+  const P = theme.buildingPalettes[palette];
+  const tile = tileOf(g.roofColor, theme.tileLift ?? 0.14);
   const zf = d / 2;             // 정면 벽면
   const eave = 0.7;             // 기존 곡선 지붕 처마 내밀기
   const ridgeHalf = Math.max(0.3, w / 2 - d * 0.34); // hub-templates roofGeometry 와 같은 용마루 반폭
@@ -288,34 +350,50 @@ function decorate(g, lp, lg, bulbs) {
     lp.box(0.5, 1.65, 0.045, P.cloth[1], bx, h - 1.28, zf + 0.95);
     lp.box(0.5, 0.08, 0.05, P.trim, bx, h - 0.48, zf + 0.95);
   }
+  if (theme.accent) decorateAccent(g, lp, theme, P);
   return lp;
 }
 
 // ---------- 변주 조회 (건설 시점: 겹처마 열린 건물의 현판 내림값) ----------
 const _planCache = new WeakMap();
-/** hall 원소 하나의 낙양 변주 이름("double-eave" 등). 낙양이 아니거나 변주 대상이 아니면 null. */
-export function luoyangVariantOf(layout, el) {
-  if (!layout || layout.id !== "luoyang" || !isVariantHall(el)) return null;
+/** hall 원소 하나의 변주 이름("double-eave" 등). 해당 도시 테마가 없거나 변주 대상이 아니면 null. */
+export function avenueVariantOf(layout, el, theme) {
+  if (!layout || !theme || layout.id !== theme.id || !isVariantHall(el)) return null;
   let plan = _planCache.get(layout);
-  if (!plan) { plan = luoyangBuildingPlan(layout); _planCache.set(layout, plan); }
+  if (!plan) { plan = avenueBuildingPlan(layout, theme); _planCache.set(layout, plan); }
   const i = (layout.elements || []).filter(isVariantHall).indexOf(el);
   return i >= 0 ? plan.buildings[i].variant : null;
 }
 /** 열린 건물에 넘기는 현판 내림값(m). 겹처마 열린 건물만 DOUBLE_EAVE_SIGN_DROP, 나머지 0. */
-export function luoyangSignDrop(layout, el) {
-  if (luoyangVariantOf(layout, el) !== "double-eave") return 0;
+export function avenueSignDrop(layout, el, theme) {
+  if (avenueVariantOf(layout, el, theme) !== "double-eave") return 0;
   const open = el.open ?? !!el.sign;
   return open && el.sign ? DOUBLE_EAVE_SIGN_DROP : 0;
 }
+/** hub-layout.js 건설 시점용: 테마가 있는 도시(낙양·개봉·서안·항주)만 현판 내림값을 돌려준다. */
+export function cityAvenueSignDrop(layout, el) {
+  const theme = themeFor(layout && layout.id);
+  return theme ? avenueSignDrop(layout, el, theme) : 0;
+}
+/** 낙양 파일럿 호환 래퍼. */
+export function luoyangVariantOf(layout, el) {
+  if (!layout || layout.id !== "luoyang") return null;
+  return avenueVariantOf(layout, el, LUOYANG_THEME);
+}
+/** 낙양 파일럿 호환 래퍼. */
+export function luoyangSignDrop(layout, el) {
+  if (!layout || layout.id !== "luoyang") return 0;
+  return avenueSignDrop(layout, el, LUOYANG_THEME);
+}
 
-export function luoyangBuildingPart(bplan) {
+export function avenueBuildingPart(bplan, theme = LUOYANG_THEME) {
   const part = new Part();
   const glow = new Part();
   const bulbs = [];
   const colliders = [];
   for (const g of bplan.buildings) {
     const lp = new Part(), lg = new Part();
-    decorate(g, lp, lg, bulbs);
+    decorate(g, lp, lg, bulbs, theme);
     part.merge(lp, { t: [g.x, g.baseY, g.z], r: [0, g.rot, 0] });
     if (lg.pos.length) glow.merge(lg, { t: [g.x, g.baseY, g.z], r: [0, g.rot, 0] });
     // 실체 콜라이더: 2층 누각 상층 몸체(옥상에서 막힘) · 겹처마 주랑 기둥
@@ -338,4 +416,9 @@ export function luoyangBuildingPart(bplan) {
     }
   }
   return { part, glow, bulbs, colliders };
+}
+
+/** 낙양 파일럿 호환 래퍼 — 예전과 같은 낙양 테마 지오메트리. */
+export function luoyangBuildingPart(bplan) {
+  return avenueBuildingPart(bplan, LUOYANG_THEME);
 }
