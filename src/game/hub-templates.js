@@ -105,8 +105,8 @@ export function addRoof(w, d, h, roofColor) {
 // 지붕 밟기 플랫폼: 곡선 지붕(처마 h+0.2, 용마루 h+1.25)을 따라 스트립으로 나눈다.
 // 스트립 범위는 처마 끝까지 덮는다 (roof-platforms.js — 벽 바깥 처마에서
 // 지붕을 뚫고 떨어지던 버그 수정). roofRect가 있으면 실내 천장 착지를 막는다.
-export function addRoofPlatforms(x, z, w, d, baseY, h, rot90 = false, roofRect = null) {
-  for (const p of roofPlatformStrips(x, z, w, d, baseY, h, rot90, roofRect))
+export function addRoofPlatforms(x, z, w, d, baseY, h, rot90 = false, roofRect = null, over = undefined) {
+  for (const p of roofPlatformStrips(x, z, w, d, baseY, h, rot90, roofRect, over))
     addPlatform(p.x, p.z, p.w, p.d, p.top, { roofRect: p.roofRect });
 }
 // 창호 창 (닫힌 건물용): 틀 + 격자살 + 창호지
@@ -167,8 +167,12 @@ export function building(x, z, w, d, h, baseY, wallColor, roofColor, signText, o
   tagOccluder(g, "shell"); // 벽·지붕·문·창문·기둥만
   for (const m of neverMeshes) tagOccluderMesh(m, "never");
   M.chunkGroup = saved;
-  addCollider(x, z, w, d, baseY + h);
-  addRoofPlatforms(x, z, w, d, baseY, h);
+  // 닫힌 건물도 rotationY(90도 단위)만큼 시각 그룹이 돌아간다. 충돌체와
+  // 지붕 플랫폼을 함께 돌리지 않으면 짧은쪽 벽 바깥 처마 띠만 비어
+  // 지붕에서 떨어진다 (2027-01-02 재제보: 긴쪽은 안 떨어지고 짧은쪽만).
+  const rot90 = Math.abs(Math.round(Math.sin(opts.rotationY || 0))) === 1;
+  addCollider(x, z, rot90 ? d : w, rot90 ? w : d, baseY + h);
+  addRoofPlatforms(x, z, w, d, baseY, h, rot90);
   if (signText) {
     const board = signBoard(signText, Math.min(w * 0.5, 3.2), 0.72);
     board.position.set(0, h - 0.62, d / 2 + 0.24);
