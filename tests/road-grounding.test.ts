@@ -219,7 +219,7 @@ test("평평한 연무장 바닥: 지면 +0.062 (겹친 길 최상층 +0.056 위
 test("렌더러 배선: hub-layout 이 데이터 road.y 대신 roadBaseY·arenaFloorCenterY 를 쓰고, 풀·미리보기도 지면 기준", () => {
   const hubLayout = readFileSync(new URL("../src/game/hub-layout.js", import.meta.url), "utf8");
   const groundDetail = readFileSync(new URL("../src/game/ground-detail.js", import.meta.url), "utf8");
-  const wilderness = readFileSync(new URL("../src/game/wilderness.js", import.meta.url), "utf8");
+  const wilderness = readFileSync(new URL("../src/game/hub-preview-plan.js", import.meta.url), "utf8");
   assert.match(hubLayout, /roadBaseY\(layout, road\.sourceRoad \|\| road\)/, "길 돌판 베이스 = roadBaseY");
   assert.match(hubLayout, /baseY \+ 0\.035 \+ lift/, "돌판 중심 = baseY + 0.035 + lift");
   assert.match(hubLayout, /baseY \+ ROAD_CURB_CENTER_ABOVE_BASE \+ lift/, "돌 띠 = baseY + 0.08 + lift");

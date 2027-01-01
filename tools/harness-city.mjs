@@ -603,11 +603,13 @@ check("시설 서비스: 약방 치료 / 대장간 벼리기", () => {
   assert.ok(S.player.weaponBuffUntil > S.gameMin);
 });
 
-check("항주 프리뷰: 레이아웃 실루엣(성벽·건물 다수)", () => {
+check("항주 프리뷰: 병합 실루엣(메시 예산·삼각형 예산)", () => {
   const g = buildHubPreview(locationById("hangzhou"));
   let meshes = 0;
-  g.traverse((o) => { if (o.isMesh) meshes++; });
-  assert.ok(meshes > 300, `preview meshes=${meshes}`);
+  g.traverse((o) => { if (o.isMesh || o.isPoints) meshes++; });
+  assert.ok(meshes <= 3, `preview meshes=${meshes}`);
+  assert.ok(g.userData.previewTriangles <= 12000,
+    `preview triangles=${g.userData.previewTriangles}`);
   console.log(`    preview meshes=${meshes}`);
 });
 
@@ -1847,8 +1849,8 @@ check("서안 확장: 서역상단 회관·구역 분위기·시설 서비스·�
   // 프리뷰 실루엣이 레이아웃에서 생성된다
   const g = buildHubPreview(locationById("xian"));
   let meshes = 0;
-  g.traverse((o) => { if (o.isMesh) meshes++; });
-  assert.ok(meshes > 200, `preview meshes=${meshes}`);
+  g.traverse((o) => { if (o.isMesh || o.isPoints) meshes++; });
+  assert.ok(meshes <= 3, `preview meshes=${meshes}`);
   // 경계 이탈: 남문 밖에서 야외로 나가고, 도착 반경 오프셋은 bounds 안으로 클램프
   loadLocation("xian", "travel");
   S.player.pos.set(0, 0, 144.2);
@@ -1936,8 +1938,8 @@ check("소주 확장: 운하 다리·직조국·뱃사공·의뢰 풀·프리뷰
   // 프리뷰 실루엣이 레이아웃에서 생성된다 (운하·다리 포함)
   const g = buildHubPreview(locationById("suzhou"));
   let meshes = 0;
-  g.traverse((o) => { if (o.isMesh) meshes++; });
-  assert.ok(meshes > 200, `preview meshes=${meshes}`);
+  g.traverse((o) => { if (o.isMesh || o.isPoints) meshes++; });
+  assert.ok(meshes <= 3, `preview meshes=${meshes}`);
   // 경계 이탈: 남문 밖에서 야외로 나가고, 도착 반경 오프셋은 bounds 안으로 클램프
   loadLocation("suzhou", "travel");
   S.player.pos.set(0, 0, 144.2);
@@ -2025,8 +2027,8 @@ check("성도 확장: 당가 약방 접선·암기방·구역 분위기·의뢰 
   // 프리뷰 실루엣이 레이아웃에서 생성된다
   const g = buildHubPreview(locationById("chengdu"));
   let meshes = 0;
-  g.traverse((o) => { if (o.isMesh) meshes++; });
-  assert.ok(meshes > 200, `preview meshes=${meshes}`);
+  g.traverse((o) => { if (o.isMesh || o.isPoints) meshes++; });
+  assert.ok(meshes <= 3, `preview meshes=${meshes}`);
   // 경계 이탈: 남문 밖에서 야외로 나가고, 도착 반경 오프셋은 bounds 안으로 클램프
   loadLocation("chengdu", "travel");
   S.player.pos.set(0, 0, 144.2);
@@ -3930,11 +3932,13 @@ check("마교 본산 레이아웃: 흑석촌·산문 허락·교내 생활·프�
   assert.ok(questOffers > 0, `본산 의뢰 풀 ${questOffers}건`);
   S.gameMin = 9 * 60;
 
-  // 프리뷰 실루엣: 레이아웃 건물·테라스가 그대로 선다
+  // 프리뷰 실루엣: 레이아웃 건물·테라스가 병합 메시로 선다
   const preview = buildHubPreview(locationById("magyo_hq"));
   let meshes = 0;
-  preview.traverse((o) => { if (o.isMesh) meshes++; });
-  assert.ok(meshes > 150, `본산 프리뷰 meshes=${meshes}`);
+  preview.traverse((o) => { if (o.isMesh || o.isPoints) meshes++; });
+  assert.ok(meshes <= 3, `본산 프리뷰 meshes=${meshes}`);
+  assert.ok(preview.userData.previewTriangles > 1000,
+    `본산 프리뷰 triangles=${preview.userData.previewTriangles}`);
 
   // 낭인 손님: 마을 평온 → 무단 외곽 경고 → 산문 허락 후 외곽 평온, 핵심 제한
   S.faction = "nangin"; S.player.standing = 15; S.player.credit = 20;

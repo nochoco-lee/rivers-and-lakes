@@ -7,7 +7,7 @@
 // 상호작용은 그 건물/좌표 근처에서 메뉴로 연다.
 import { S, effMaxHp } from "./state.js";
 import { toast } from "./ui.js";
-import { WORLD_LOCATIONS, hubArrivalRadius, hubWorldPos, sectDefs } from "./data.js";
+import { WORLD_LOCATIONS, hubLayoutOf, hubWorldPos, sectDefs } from "./data.js";
 import { affiliation } from "./sects.js";
 import { addItem, inventoryEntries, itemDefById, removeItem } from "./economy.js";
 import { applyMartialGain, martialArtById, martialState } from "./martial.js";
@@ -459,7 +459,9 @@ function residenceCandidates() {
 function wildResidenceHere() {
   const hubId = S.locationId;
   const c = hubWorldPos(hubId) || { x: 0, z: 0 };
-  const off = hubArrivalRadius(hubId) + 40; // 거점 남쪽 외곽 야외
+  // 거점 남쪽 외곽 야외: 도착 영역(경계+12m)보다 40m 더 밖이라 거처에서
+  // 시작해도 곧장 거점 도착으로 빨려 들어가지 않는다.
+  const off = (hubLayoutOf(hubId)?.bounds.maxZ ?? 48) + 52;
   return { kind: "wild", hubId, buildingSign: null, facility: null,
     x: 0, z: 0, worldX: c.x, worldZ: c.z + off };
 }
