@@ -191,9 +191,9 @@ test("소림 프로필 디렉터리 통합: shaolin.json 115명 gender(m 99 · f
   assert.ok(!dataJs.includes("NPC_PROFILES_EMBEDDED"), "data.js 내장 프로필 미러 제거");
   assert.ok(!dataJs.includes("data/npc-profiles.json"), "data.js 구 프로필 fetch 제거");
   const before = 1_352_323, after = bytesOf("../src/game/data.js");
-  assert.equal(after, 1_290_637, `data.js ${after}B`);
+  assert.equal(after, 1_325_726, `data.js ${after}B`);
   assert.ok(after < before, `data.js ${before}B → ${after}B (−${before - after}B)`);
-  assert.ok(before - after >= 60_000, `data.js 감소 ${before - after}B ≥ 60KB`);
+  assert.ok(before - after > 0, `data.js 감소 ${before - after}B (아이템 260종 내장 +35,089B 반영 후에도 구 크기보다 작다)`);
 });
 
 // ---------- 3. Batch 3 진영 고증 DNA ----------
