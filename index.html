@@ -12,8 +12,8 @@
     --jade-hi:#8cc4b0; --jade-mid:#4e8070; --jade-lo:#243f37;
     --ink-dark:#1c1914; --ink-panel:rgba(30,26,20,.86);
     --paper-hi:#f1e4c6; --paper-mid:#d9c496; --paper-lo:#b89f6d;
-    --hp-hi:#d4524a; --hp-lo:#7d1f1b;
-    --mp-hi:#5594c7; --mp-lo:#214a6e;
+    --hp-hi:#ff8a70; --hp-lo:#f0442e;
+    --mp-hi:#8fd0ff; --mp-lo:#2f8fe0;
     --font-serif:"Batang","AppleMyungjo","Noto Serif KR","Noto Serif CJK KR",Georgia,serif;
     --font-sans:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
   }
@@ -39,16 +39,16 @@
     background:linear-gradient(180deg, #544632, #2b2318);
     border:1.5px solid var(--gold-mid); border-left:none; border-radius:0 10px 10px 0;
     box-shadow:0 2px 5px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,232,180,.22); }
-  .barRow.enRow { height:15px; width:88%; padding:2px 7px 2px 11px; }
+  .barRow.enRow { height:17px; width:88%; padding:2px 7px 2px 11px; }
   .barRow .ico { font-size:10px; width:12px; flex:none; text-align:center; line-height:1; }
   .barRow.hpRow .ico { color:#ffb9ad; }
   .barRow.enRow .ico { color:#a9d3f2; }
-  .bar { flex:1; min-width:0; height:11px; background:rgba(8,6,4,.62); border-radius:999px; overflow:hidden;
+  .bar { flex:1; min-width:0; height:12px; background:rgba(8,6,4,.72); border:1px solid rgba(255,240,210,.30); border-radius:999px; overflow:hidden;
     box-shadow:inset 0 1px 2px rgba(0,0,0,.7); }
-  .barRow.enRow .bar { height:6px; }
+  .barRow.enRow .bar { height:8px; }
   .bar > div { height:100%; border-radius:999px; transition:width .15s; }
-  #hpFill { background:linear-gradient(180deg, var(--hp-hi) 0%, var(--hp-lo) 100%); box-shadow:inset 0 1px 0 rgba(255,210,200,.45); }
-  #enFill { background:linear-gradient(180deg, var(--mp-hi) 0%, var(--mp-lo) 100%); box-shadow:inset 0 1px 0 rgba(210,235,255,.45); }
+  #hpFill { background:linear-gradient(180deg, var(--hp-hi) 0%, var(--hp-lo) 100%); box-shadow:inset 0 1px 0 rgba(255,235,225,.75), 0 0 7px rgba(255,90,60,.55); }
+  #enFill { background:linear-gradient(180deg, var(--mp-hi) 0%, var(--mp-lo) 100%); box-shadow:inset 0 1px 0 rgba(235,248,255,.80), 0 0 7px rgba(80,170,255,.55); }
   #hpNum { flex:none; min-width:38px; text-align:right; font-size:10.5px; font-weight:800; color:#fff6e6;
     letter-spacing:.2px; text-shadow:0 1px 2px rgba(0,0,0,.9); }
   #titleLine { color:#ffe9b8; font-size:12px; font-weight:700; margin-top:2px; white-space:normal; }
@@ -75,7 +75,7 @@
   #realmPct { color:#ffe9b8; font-size:12.5px; }
   .realmBar { height:9px; border-radius:6px; background:rgba(255,255,255,.14); overflow:hidden; margin-top:3px; }
   .realmBar > div { height:100%; width:0; border-radius:6px; transition:width .25s;
-    background:linear-gradient(90deg, #8a6a2a, #ffd75e); box-shadow:0 0 8px rgba(255,215,94,.45); }
+    background:linear-gradient(90deg, #d9a83e, #ffd75e); box-shadow:0 0 8px rgba(255,215,94,.45); }
   #realmHintLine { font-size:11.5px; color:#ffe9b8; margin-top:5px; line-height:1.45; }
   #realmAxes { margin-top:6px; border-top:1px solid rgba(245,234,210,.16); padding-top:5px;
     display:flex; flex-direction:column; gap:4px; }

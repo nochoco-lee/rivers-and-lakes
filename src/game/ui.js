@@ -535,7 +535,7 @@ export function updateRealmPanel(view) {
   const fill = $("realmBarFill");
   if (fill) {
     fill.style.width = `${ov.progressPct}%`;
-    fill.style.background = `linear-gradient(90deg, ${ov.hex}77, ${ov.hex})`;
+    fill.style.background = `linear-gradient(90deg, ${ov.hex}cc, ${ov.hex})`;
     fill.style.boxShadow = `0 0 8px ${ov.hex}88`;
   }
   const hintEl = $("realmHintLine");
