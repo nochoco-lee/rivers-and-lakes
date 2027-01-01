@@ -178,17 +178,21 @@ function buildExterior() {
     for (let z = -bd + 1.1; z <= bd - 1.05; z += 1.05) {
       balusterAt(-bw + 0.08, z); balusterAt(bw - 0.08, z);
     }
-    // 처마 한 단 + 모서리 풍경.
+    // 처마 한 단 + 모서리 풍경. 처마는 이 층 천장이자 위층 바닥 아래 판이라
+    // 위층 메시(f.floor+1, 꼭대기층은 지붕 6)에 담는다. 이 층 메시로 두면
+    // 문을 나가 발코니에 설 때 머리 위 처마 판이 불투명하게 화면을 가로지른다
+    // (2027-01-01 4층 문 제보). 위층에 올라가면 아래층 구조로 불투명해진다.
     const next = YELLOW_CRANE_FLOORS[f.floor];
-    if (next) eaveTier(p, f, next.coreW + 1.2, next.coreD + 1.2, 0.82);
+    const eaveP = next ? parts[f.floor] : roofPart;
+    if (next) eaveTier(eaveP, f, next.coreW + 1.2, next.coreD + 1.2, 0.82);
     else eaveTier(roofP, f, 15, 5.5, 2.3);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const bx = sx * (f.eaveW / 2 - 0.35), bz = sz * (f.eaveD / 2 - 0.35);
       const by = f.eaveY - 0.52;
-      roofP.cyl(0.03, 0.03, 0.34, WOOD_DARK, bx, by + 0.3, bz, 5);
-      roofP.lathe([[0.02, 0.16], [0.17, 0.1], [0.24, -0.08], [0.3, -0.24], [0.12, -0.3]],
+      eaveP.cyl(0.03, 0.03, 0.34, WOOD_DARK, bx, by + 0.3, bz, 5);
+      eaveP.lathe([[0.02, 0.16], [0.17, 0.1], [0.24, -0.08], [0.3, -0.24], [0.12, -0.3]],
         GOLD_LIGHT, { x: bx, y: by, z: bz, seg: 9 });
-      roofP.blob([bx, by - 0.42, bz], 0.09, 0.14, 0.09, VERMILION, 7, 5);
+      eaveP.blob([bx, by - 0.42, bz], 0.09, 0.14, 0.09, VERMILION, 7, 5);
     }
   }
   // 최상층 용마루 + 상륜(전체 높이 26m). 지붕은 6층 표시로 따로 나눠
@@ -306,16 +310,20 @@ function buildFloorInterior(f) {
   // 주인공이 이 층에 있을 때 위층 외피·지붕과 함께 반투명해지고
   // 위층으로 올라가면 아래층 구조로 불투명하게 남게 한다.
   const beamPart = new Part();
+  // 마루 널·융단은 실내 가구가 아니라 이 층 바닥 상판이다. 실내 분류로 두면
+  // 외관 상판이 반투명해져도 마루가 불투명하게 남아 아래층 주인공을 가린다
+  // (2027-01-01 4층에서 5층 바닥 제보). 층 표시 외피로 분리한다.
+  const plankPart = new Part();
   const y = f.y, hw = f.coreW / 2, hd = f.coreD / 2;
   // 마루 널 + 중앙 융단. 2~5층 마루는 계단 구멍 위를 덮지 않는다.
   for (const r of yellowCraneFloorPlankRects(f)) {
     const cx = (r.minX + r.maxX) / 2;
-    p.box(r.maxX - r.minX, 0.05, r.maxZ - r.minZ,
+    plankPart.box(r.maxX - r.minX, 0.05, r.maxZ - r.minZ,
       (Math.round(cx * 10) % 2) ? 0x9a7448 : 0x8a653c,
       cx, y + 0.025, (r.minZ + r.maxZ) / 2);
   }
-  p.box(Math.min(13, f.coreW - 8), 0.07, 6.4, f.floor % 2 ? 0x8a3a34 : 0x2e5a58, -2.5, y + 0.06, 1.2);
-  p.box(Math.min(12, f.coreW - 9), 0.08, 5.5, GOLD_LIGHT, -2.5, y + 0.065, 1.2);
+  plankPart.box(Math.min(13, f.coreW - 8), 0.07, 6.4, f.floor % 2 ? 0x8a3a34 : 0x2e5a58, -2.5, y + 0.06, 1.2);
+  plankPart.box(Math.min(12, f.coreW - 9), 0.08, 5.5, GOLD_LIGHT, -2.5, y + 0.065, 1.2);
   // 천장 들보·도리 + 실내 기둥. 들보는 계단 구멍 아래 머리 공간을 침범하지 않는다.
   // 들보·도리·기둥머리 공포는 beamPart(천장 구조)로, 기둥 몸통은 실내에 남긴다.
   for (const r of yellowCraneCeilingBeamRects(f))
@@ -364,18 +372,30 @@ function buildFloorInterior(f) {
     p.box(5, 0.24, 3.2, WOOD, 10.7, y + 2.2 - 0.12, -1.6);
     p.box(0.13, 0.12, 3.2, VERMILION_DARK, 8.2, y + 3.22, -1.6);
     p.box(5, 0.12, 0.13, VERMILION_DARK, 10.7, y + 3.22, -0.02);
-    for (let z = -3.05; z <= -0.15; z += 0.72)
+    p.box(0.13, 0.12, 3.2, VERMILION_DARK, 13.2, y + 3.22, -1.6);
+    for (let z = -3.05; z <= -0.15; z += 0.72) {
       p.cyl(0.04, 0.055, 0.95, VERMILION, 8.2, y + 2.68, z, 6);
+      p.cyl(0.04, 0.055, 0.95, VERMILION, 13.2, y + 2.68, z, 6);
+    }
   }
   if (f.floor > 1) { // 계단 구멍 가장자리 난간(충돌체와 같은 자리, 도착참 출구는 비움)
-    p.box(0.13, 0.12, 5.8, VERMILION_DARK, 8, y + 1.02, -2.9);
-    p.box(0.1, 0.09, 5.8, WOOD_DARK, 8, y + 0.18, -2.9);
-    for (let z = -5.65; z <= -0.15; z += 0.87)
+    // 서쪽 난간은 앞마당 북쪽 끝(z=-6.8)까지 이어 옆 추락 틈을 없앤다.
+    p.box(0.13, 0.12, 6.8, VERMILION_DARK, 8, y + 1.02, -3.4);
+    p.box(0.1, 0.09, 6.8, WOOD_DARK, 8, y + 0.18, -3.4);
+    for (let z = -6.55; z <= -0.15; z += 0.8)
       p.cyl(0.04, 0.055, 0.95, VERMILION, 8, y + 0.5, z, 6);
     p.box(5.4, 0.12, 0.13, VERMILION_DARK, 10.7, y + 1.02, 0);
     p.box(5.4, 0.09, 0.1, WOOD_DARK, 10.7, y + 0.18, 0);
     for (let x = 8.35; x <= 13.25; x += 0.82)
       p.cyl(0.04, 0.055, 0.95, VERMILION, x, y + 0.5, 0, 6);
+    // 5층 앞마당 북쪽 가장자리 난간(이어지는 계단이 없어 구멍으로 떨어진다).
+    // 2~4층 앞마당 북쪽은 다음 층 계단 입구라 비운다.
+    if (f.floor === 5) {
+      p.box(2.6, 0.12, 0.13, VERMILION_DARK, 9.3, y + 1.02, -6.8);
+      p.box(2.6, 0.09, 0.1, WOOD_DARK, 9.3, y + 0.18, -6.8);
+      for (let x = 8.25; x <= 10.45; x += 0.73)
+        p.cyl(0.04, 0.055, 0.95, VERMILION, x, y + 0.5, -6.8, 6);
+    }
   }
   // 층별 가구: 충돌체 스택(FURNITURE_STACKS)과 같은 자리에 두고 주제 장식만 바꾼다.
   const [altar, backTable, westScreen, eastScreen, ...tables] = FURNITURE_STACKS;
@@ -429,6 +449,9 @@ function buildFloorInterior(f) {
   const group = new THREE.Group();
   group.name = `yellow-crane-interior-${f.floor}`;
   group.add(meshOf(p, mat(0xffffff, true), "interior"));
+  const planks = meshOf(plankPart, mat(0xffffff, true), "shell", f.floor);
+  planks.name = `yellow-crane-planks-${f.floor}`;
+  group.add(planks);
   const beams = meshOf(beamPart, mat(0xffffff, true), "shell", f.floor + 1);
   beams.name = `yellow-crane-beams-${f.floor}`;
   group.add(beams);
