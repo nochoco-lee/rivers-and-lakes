@@ -1084,7 +1084,8 @@ function previewMeshFromPlan(plan) {
 }
 /** 거리 페이드 + 밤 등롱 세기를 프리뷰 그룹에 반영한다. */
 export function setHubPreviewFade(group, rectDist) {
-  const fade = hubPreviewOpacity(rectDist);
+  const aboard = !!S.boatVoyage && S.boatVoyage.state !== "anchored";
+  const fade = hubPreviewOpacity(rectDist, aboard);
   for (const m of group.userData.previewMats || []) m.opacity = fade;
   const lm = group.userData.previewLanternMat;
   if (lm) lm.opacity = fade * Math.min(1, skyUniforms.night.value) * 0.95;
@@ -1129,11 +1130,10 @@ export function hubBoundsOf(id) {
 export function updateHubPreviews() { // 경계까지 620m부터 실루엣을 세우고, 700m 넘게 멀어지면 치운다
   const w = S.wilderness;
   if (!w) return;
-  if (S.boatVoyage && S.boatVoyage.state !== "anchored") { // 배 위에서는 거점 실루엣을 세우지 않는다 (강이 거점을 관통해 배가 건물 속을 지나지 않게)
-    for (const [, pv] of [...hubPreviews]) disposeChunk(pv.group);
-    hubPreviews = new Map();
-    return;
-  }
+  // 배 항해 중에도 실루엣을 세운다 (무한·수로채 같은 강 거점은 배로
+  // 접근하는데, 예전에는 실루엣을 통째로 지워 도착 순간에야 건물이
+  // 나타났다). 경계 안쪽에서는 hubPreviewOpacity가 옅게 지워 배가
+  // 건물 덩어리를 뚫고 지나가지 않는다.
   for (const h of GEOGRAPHY.hubs) {
     const hw = worldFromLonLat(h.lon, h.lat);
     const dx = w.worldX - hw.x, dz = w.worldZ - hw.z;

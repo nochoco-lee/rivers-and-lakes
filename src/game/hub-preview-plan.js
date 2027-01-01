@@ -28,12 +28,21 @@ export function hubPreviewShouldLoad(bounds, dx, dz) {
 export function hubPreviewShouldDrop(bounds, dx, dz) {
   return hubPreviewRectDist(bounds, dx, dz) > HUB_PREVIEW_DROP_DIST;
 }
-/** 거리별 실루엣 불투명도 0..1 (먼 곳에서는 안개 속에 옅게). */
-export function hubPreviewOpacity(rectDist) {
-  if (rectDist >= HUB_PREVIEW_LOAD_DIST) return 0;
-  if (rectDist <= HUB_PREVIEW_FADE_FULL_DIST) return 1;
-  return (HUB_PREVIEW_LOAD_DIST - rectDist) /
+/** 배가 거점 경계에 이만큼 가까워지면 실루엣을 지우기 시작한다.
+ *  항로 종점이 거점 중심(나루터)이라, 경계 안까지 실루엣을 켜 두면
+ *  배가 건물 덩어리를 뚫고 지나간다. 경계 밖에서는 실루엣을 보여
+ *  무한·수로채 같은 강 거점도 배에서 진입 전에 건물이 보이게 한다. */
+export const HUB_PREVIEW_BOAT_FADE_DIST = 90;
+/** 거리별 실루엣 불투명도 0..1 (먼 곳에서는 안개 속에 옅게).
+ *  aboard(배 항해 중)면 경계 90m 안쪽으로 갈수록 옅어져 경계에서 사라진다. */
+export function hubPreviewOpacity(rectDist, aboard = false) {
+  let fade;
+  if (rectDist >= HUB_PREVIEW_LOAD_DIST) fade = 0;
+  else if (rectDist <= HUB_PREVIEW_FADE_FULL_DIST) fade = 1;
+  else fade = (HUB_PREVIEW_LOAD_DIST - rectDist) /
     (HUB_PREVIEW_LOAD_DIST - HUB_PREVIEW_FADE_FULL_DIST);
+  if (aboard) fade *= Math.max(0, Math.min(1, rectDist / HUB_PREVIEW_BOAT_FADE_DIST));
+  return fade;
 }
 
 const rotXZ = (x, z, ry) => ry
