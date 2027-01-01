@@ -251,6 +251,8 @@ test("야생 무작위 등롱 제거·부두 등롱 유지·굽은 관도 리본
   // 위를 향하는 감김(노멀 +Y) — 뒤집히면 FrontSide 컬링으로 길이 사라진다
   assert.match(wild, /indices\.push\(iL, iLn, iR, iLn, iRn, iR\);\n\s*}/);
   assert.match(wild, /beaconPlan\.some\(\(b\) => Math\.hypot\(x - b\.x, z - b\.z\) < 2\.6\)/);
+  // 산 경사로 건물이 땅에 묻힌 자리에는 유도 등롱을 공중에 띄우지 않는다
+  assert.match(wild, /Math\.abs\(siteGround - gy\) < 5\) for \(const b of roadsideInnBeaconPlan\(siteX, siteZ\)\)/);
   assert.match(wild, /imperialRoadTerrainSegments\(24\)/);
   // 지형 평탄화도 굽은 중심선을 쓴다
   const wt = read("../src/game/wild-terrain.js");

@@ -607,7 +607,9 @@ export function buildWildChunk(cx, cz, ctx = null) {
       ROADSIDE_INN_SIZE.h, gy, 0xe8dcc0, 0x4a4a55, "길가 객잔", { ao: false });
     // 4방향 inner(13m)·outer(26m) 등롱 8개 — 안개 속에서도 outer→inner→객잔 유도선
     // (2027-01-01 사용자 규칙: 등롱 하나를 발견하면 다음 등롱을 따라 객잔을 찾는다).
-    for (const b of roadsideInnBeaconPlan(siteX, siteZ)) {
+    // 산 경사가 심해 건물이 지면에 묻힌 외딴 자리에는 등롱도 공중에 띄우지 않는다.
+    const siteGround = groundAt(siteX, siteZ);
+    if (Math.abs(siteGround - gy) < 5) for (const b of roadsideInnBeaconPlan(siteX, siteZ)) {
       const baseAngle = Math.atan2(b.z - siteZ, b.x - siteX);
       const tries = [[0, 0], [0.35, 0], [-0.35, 0], [0.7, 0], [-0.7, 0],
         [0, 1.6], [0, -1.6], [0.5, 1.4], [-0.5, 1.4]];
