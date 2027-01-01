@@ -11,7 +11,8 @@ import { itemCount, removeItem } from "./economy.js";
 import { applyMartialGain, martialState, npcPersistRecord } from "./martial.js";
 import { addLedger } from "./systems.js";
 import { clampStanding, clockOf, fmtClock } from "./rules.js";
-import { GEOGRAPHY, hubGeo, nearestHubs } from "./data.js";
+import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos, nearestHubs } from "./data.js";
+import { buildRoadRumors, hubDirectionText, nearestHubDirections } from "./road-rumors.js";
 import { GAME_KM_PER_METER, formatLi, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
 import { advanceGameTime } from "./map.js";
 import { toast } from "./ui.js";
@@ -387,7 +388,89 @@ export function seatedMeal(site, kind = "meal", seat = null) {
   return true;
 }
 
-/** 길 소문 (하루 1회 무료): 길 위 사건·가까운 거점 소식을 전한다. */
+/** 객잔 기준 가까운 거점 방향 목록 (실제 위경도 거리 리·여정 시간). */
+function hubDirectionsFrom(site, count = 5) {
+  const hubs = GEOGRAPHY.hubs.map((h) => {
+    const w = hubWorldPos(h.id);
+    return w ? { id: h.id, name: h.name, worldX: w.x, worldZ: w.z } : null;
+  }).filter(Boolean);
+  return nearestHubDirections({ x: site.worldX, z: site.worldZ }, hubs, count);
+}
+
+const hubDistText = (site) => (meters, hub) => {
+  const g = hubGeo(hub.id);
+  const km = g ? worldHubKm(site.worldX, site.worldZ, g, GEOGRAPHY)
+    : meters * GAME_KM_PER_METER;
+  return formatLi(km);
+};
+const hubTravelText = (site) => (meters, hub) => {
+  const g = hubGeo(hub.id);
+  const km = g ? worldHubKm(site.worldX, site.worldZ, g, GEOGRAPHY)
+    : meters * GAME_KM_PER_METER;
+  return travelTimePhrase(kmToLi(km));
+};
+
+/**
+ * 길가 객잔 길묻기: 가까운 순 거점의 방향·거리를 알려준다.
+ * 주인(5곳+길 상태)·점소이(4곳+여정 시간)·길손(지나온 3곳)이 다르되
+ * 방향·거리는 실제 좌표 기반이라 정확하다. 무료다 (길값은 정보상 몫).
+ */
+export function askRoadsideDirections(site, role = "owner") {
+  const { bandits } = roadContext(site);
+  const text = hubDirectionText(hubDirectionsFrom(site), {
+    style: role, formatDist: hubDistText(site),
+    travelPhrase: hubTravelText(site),
+    roadNote: role === "owner" && bandits
+      ? "다만 근처 길목에 녹림이 있다는 소문이 있으니 조심하시오." : null,
+  });
+  toast(`🧭 ${site.name} 길 안내: ${text}`, 6400);
+  return text;
+}
+
+/** 실제 상태(길 위 사건·수배범 배치·토벌/복수 예고·접경)에서 소문 맥락 수집. */
+function roadRumorContext(site) {
+  const wanted = [];
+  for (const h of GEOGRAPHY.hubs) {
+    const layout = hubLayoutOf(h.id);
+    const w = hubWorldPos(h.id);
+    if (!layout || !w) continue;
+    for (const n of layout.npcs || []) {
+      if (n.job !== "wanted") continue;
+      if (S.npcPersist?.[n.id]?.dead) continue; // 이미 죽은 수배범은 소문에 없다
+      wanted.push({ name: n.name, hubName: h.name, worldX: w.x, worldZ: w.z });
+    }
+  }
+  const nearBorder = ["magyo_outpost", "border_market"].some((id) => {
+    const w = hubWorldPos(id);
+    return w && Math.hypot(w.x - site.worldX, w.z - site.worldZ) < 1200;
+  });
+  return {
+    now: S.gameMin,
+    from: { x: site.worldX, z: site.worldZ },
+    player: { faction: S.faction, standing: S.player.standing,
+      sectId: S.affiliation?.sectId || null },
+    events: (S.roadEvents || []).map((e) => ({
+      kind: e.kind, worldX: e.worldX, worldZ: e.worldZ,
+      createdGameMin: e.createdGameMin, state: e.state, resolved: e.resolved,
+      sectName: e.sectName, faction: e.faction, patrolLabel: e.patrolLabel,
+      destName: e.destHubId ? hubNameOf(e.destHubId) : null,
+      originName: e.originHubId ? hubNameOf(e.originHubId) : null,
+      memberCount: (e.members || []).filter((m) => !m.down).length,
+    })),
+    wanted,
+    pursuitDueGameMin: S.tabooPursuit?.dueGameMin ?? null,
+    bountyHunterDueGameMin: S.bounty?.hunterDueGameMin ?? null,
+    revengeDueGameMin: S.revenge?.state === "coming"
+      ? S.revenge.dueGameMin : null,
+    frontLine: nearBorder ? frontInfoLine() : null,
+    formatDist: (m) => formatLi(m * GAME_KM_PER_METER),
+  };
+}
+
+/** 유용한 길 소문 목록 (우선순위순). 실제 상태 근거만. */
+export const roadRumorsAt = (site) => buildRoadRumors(roadRumorContext(site));
+
+/** 길 소문 (하루 1회 무료): 실제 순찰·도적·수배범·기연 소식을 전한다. */
 export function hearRoadRumor(site) {
   const rec = recordOf(site.id);
   if (rec.rumorDay === today()) {
@@ -395,16 +478,10 @@ export function hearRoadRumor(site) {
     return false;
   }
   rec.rumorDay = today();
-  const { bandits, caravan } = roadContext(site);
-  const near = nearestHubs(site.worldX, site.worldZ, 2);
-  let msg;
-  if (bandits) msg = `이 근처 길목에 녹림이 통행료를 걷는다는 소문이오. 조심하시오.`;
-  else if (caravan) msg = `${hubNameOf(caravan.destHubId)}로 가는 표행이 이 길을 지난다오. 호위를 구할지도 모르오.`;
-  else if (frontInfoLine()) msg = frontInfoLine(); // 접경 전선 소식이 길까지 닿는다
-  else if (S.revenge && S.revenge.state === "coming")
-    msg = "원한 맺힌 집안에서 복수를 준비 중이라는 소문이 돌고 있소.";
-  else msg = `가까운 거점은 ${nearestHubPhrases(site, near)}이오. 길은 그쪽으로 이어지오.`;
-  toast(`🗞 ${site.name} 길 소문: ${msg}`, 5200);
+  const rumor = roadRumorsAt(site)[0];
+  const msg = rumor ? rumor.text
+    : `근처 길은 조용하오. 가까운 거점은 ${nearestHubPhrases(site, nearestHubs(site.worldX, site.worldZ, 2))}이오.`;
+  toast(`🗞 ${site.name} 길 소문: ${msg}`, 6200);
   return true;
 }
 
@@ -430,10 +507,12 @@ export function buyRoadsideInfo(site) {
     accusation: "지목된 건은 객잔 주인이나 협객에게 소명하면 평판 일부를 회복할 수 있답니다.",
     trace: "어딘가에서 사건을 조사 중이래요. 흔적이 사라지면 흐지부지될 수도 있답니다.",
     revenge: "원한 맺힌 집안의 형제가 며칠 안에 닿는다는 소문이에요. 객잔에서 밤을 보내면 습격은 피할 수 있어요.",
-    bandits: "이 근처 길목에 녹림이 있어요. 통행료를 내거나, 돌아가거나, 주인에게 의뢰를 받아 물리치세요.",
+    bandits: roadRumorsAt(site).find((r) => r.kind === "bandits")?.text ||
+      "이 근처 길목에 녹림이 있어요. 통행료를 내거나, 돌아가거나, 주인에게 의뢰를 받아 물리치세요.",
     caravan: `${hubNameOf(caravan?.destHubId)}로 가는 표행이 이 길을 지나요. 호위를 돕면 사례가 있답니다.`,
     rumor: `소문은 이미 ${S.npcs.filter((n) => n.memories.length).length}명에게 퍼졌어요. 개방 거지가 알면 더 빨라져요.`,
-    roads: `가까운 거점은 ${nearestHubPhrases(site, near)}이에요.`,
+    roads: roadRumorsAt(site)[0]?.text ||
+      `가까운 거점은 ${nearestHubPhrases(site, near)}이에요.`,
   }[kind];
   toast(`🗞 점소이의 정보 (${ROADSIDE_INN_PRICES.info}냥): ${info}`, 5200);
   return true;
@@ -597,10 +676,14 @@ export function roadsideMenuOptions(npc) {
   const opts = [];
   const onDuty = npcOnDuty(npc);
   if (npc.roadsideRole === "guest") {
+    opts.push({ label: "🧭 가까운 거점 길 묻기", fn: () =>
+      askRoadsideDirections(site, "guest") });
     opts.push({ label: "🗞 길 소문 나누기", fn: () => hearRoadRumor(site) });
     return opts;
   }
   if (onDuty) {
+    opts.push({ label: "🧭 가까운 거점 길 묻기", fn: () =>
+      askRoadsideDirections(site, npc.roadsideRole) });
     opts.push({ label: `🍚 자리에 앉아 식사 (${ROADSIDE_INN_PRICES.meal}냥, 체력+40·포만감)`,
       fn: () => seatedMeal(site, "meal") });
     opts.push({ label: `🍶 자리에 앉아 술 한 잔 (${ROADSIDE_INN_PRICES.wine}냥, 내공+·취기)`,

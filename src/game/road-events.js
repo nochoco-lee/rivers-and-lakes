@@ -9,7 +9,8 @@
 // - 시야 밖에서는 추상으로 진행한다 (위치만 갱신, 메시 없음).
 //   거점 안에 들어가 있어도 표행은 길을 계속 간다.
 // - 산적이 도망가면 실제로 산채 지점으로 달아나고, 따라가면 산채가 드러난다.
-import { GEOGRAPHY, WORLD_ROUTES, hubGeo, hubWorldPos, terrainAtWorld } from "./data.js";
+import { GEOGRAPHY, WORLD_ROUTES, hubGeo, hubWorldPos, sectDefs, terrainAtWorld } from "./data.js";
+import { patrolRouteCandidates } from "./road-rumors.js";
 import { GAME_KM_PER_METER, formatLi, haversineKm, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
 import { M, S, checkTitleChange } from "./state.js";
 import { box, cyl, label } from "./scene.js";
@@ -144,8 +145,32 @@ const hubName = (id) => (locationById(id) || {}).name || id;
 const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 
 // ---------- 생성 ----------
-function membersFor(kind) {
+// 문파 순찰대 구성: 본거지에서 이웃 거점으로 가는 길을 돈다.
+// 마교 순찰은 접경 노선만 (road-rumors.js patrolRouteCandidates 규칙).
+export const PATROL_SECTS = [
+  { id: "shaolin", patrolLabel: "소림 무승들", memberName: "소림 무승", color: 0xb8a888 },
+  { id: "wudang", patrolLabel: "무당 도사들", memberName: "무당 도사", color: 0x8aa8b8 },
+  { id: "huashan", patrolLabel: "화산 제자들", memberName: "화산 제자", color: 0xa8b8d8 },
+  { id: "emei", patrolLabel: "아미 제자들", memberName: "아미 제자", color: 0xd8b8c8 },
+  { id: "kunlun", patrolLabel: "곤륜 제자들", memberName: "곤륜 제자", color: 0xb8c8d8 },
+  { id: "kongtong", patrolLabel: "공동 제자들", memberName: "공동 제자", color: 0x98a888 },
+  { id: "qingcheng", patrolLabel: "청성 제자들", memberName: "청성 제자", color: 0x88b898 },
+  { id: "diancang", patrolLabel: "점창 제자들", memberName: "점창 제자", color: 0xa898b8 },
+  { id: "gaebang", patrolLabel: "개방 거지들", memberName: "개방 거지", color: 0x9a8a6a },
+  { id: "magyo", patrolLabel: "마교 교도들", memberName: "마교 교도", color: 0x6a3a4a },
+];
+
+function membersFor(kind, opts = {}) {
   switch (kind) {
+    case "patrol": {
+      const sect = PATROL_SECTS.find((s) => s.id === opts.sectId) ||
+        PATROL_SECTS[0];
+      return [
+        { role: "martial", name: `${sect.memberName} 대장`, job: "patrol", off: [0, 2.6], color: sect.color },
+        { role: "martial", name: sect.memberName, job: "patrol", off: [-1.7, -0.4], color: sect.color },
+        { role: "martial", name: sect.memberName, job: "patrol", off: [1.7, -0.4], color: sect.color },
+      ];
+    }
     case "caravan": return [
       { role: "escort", name: "표두", job: "escort", off: [0, 3.2], color: 0x4a5a7a },
       { role: "escort", name: "표사", job: "escort", off: [-1.8, -0.5], color: 0x5a6a8a },
@@ -187,8 +212,10 @@ export function createRoadEvent(kind, opts = {}) {
     originHubId: opts.originHubId || null,
     destX: opts.destX ?? null, destZ: opts.destZ ?? null,
     hideoutX: opts.hideoutX ?? null, hideoutZ: opts.hideoutZ ?? null,
-    speed: kind === "caravan" ? 3.2 : kind === "merchant" ? 4.0 : kind === "carriage" ? RIDE_SPEED.carriage : 0, // 코어 ROAD_EVENT_SPEED 미러
-    members: membersFor(kind).map((m) => ({ ...m, down: false, hp: null })),
+    speed: kind === "caravan" ? 3.2 : kind === "merchant" ? 4.0 : kind === "patrol" ? 4.2 : kind === "carriage" ? RIDE_SPEED.carriage : 0, // 코어 ROAD_EVENT_SPEED 미러
+    sectId: opts.sectId || null, sectName: opts.sectName || null,
+    faction: opts.faction || null, patrolLabel: opts.patrolLabel || null,
+    members: membersFor(kind, opts).map((m) => ({ ...m, down: false, hp: null })),
     createdGameMin: S.gameMin,
     expiresGameMin: S.gameMin + (kind.startsWith("fortune") ? 60 * 30 : 60 * 20),
     revealed: false, resolved: false, announced: false,
@@ -280,6 +307,50 @@ export function ensureAmbientCaravans() {
     worldX: a.x + (b.x - a.x) * t, worldZ: a.z + (b.z - a.z) * t,
     originHubId: r.from, destHubId: r.to,
     heading: Math.atan2(b.x - a.x, b.z - a.z),
+  });
+}
+
+/**
+ * 문파 순찰대 2개조가 본거지-이웃 거점 길을 오간다 (소문·조우의 실제 근거).
+ * 마교 순찰은 접경 노선(본산-혈운관-황사진)만 돈다. 플레이어가 야외에
+ * 있으면 근처 노선을 우선해 객잔 소문이 실제로 닿게 한다.
+ */
+export function ensureAmbientPatrols() {
+  const patrols = S.roadEvents.filter((e) => e.kind === "patrol" && !e.resolved);
+  if (patrols.length >= 2) return;
+  const sects = PATROL_SECTS.map((p) => {
+    const def = sectDefs().find((s) => s.id === p.id);
+    return def ? { ...def, patrolLabel: p.patrolLabel } : null;
+  }).filter(Boolean);
+  let candidates = patrolRouteCandidates(sects, WORLD_ROUTES);
+  if (!candidates.length) return;
+  const pw = playerWorld();
+  if (pw) {
+    const near = candidates.filter((c) => {
+      const a = hubWorldPos(c.fromHubId), b = hubWorldPos(c.toHubId);
+      if (!a || !b) return false;
+      const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+      return dist2(mx, mz, pw.x, pw.z) < 1600;
+    });
+    if (near.length) candidates = near;
+  }
+  const c = candidates[Math.floor(Math.random() * candidates.length)];
+  const a = hubWorldPos(c.fromHubId), b = hubWorldPos(c.toHubId);
+  if (!a || !b) return;
+  // 플레이어 근처 노선이면 플레이어 투영 지점 부근에서 시작해 소문이 닿는다.
+  let t = 0.2 + Math.random() * 0.6;
+  if (pw) {
+    const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz || 1;
+    const proj = ((pw.x - a.x) * dx + (pw.z - a.z) * dz) / len2;
+    if (proj > -0.2 && proj < 1.2)
+      t = Math.max(0.08, Math.min(0.92, proj + (Math.random() - 0.5) * 0.35));
+  }
+  createRoadEvent("patrol", {
+    worldX: a.x + (b.x - a.x) * t, worldZ: a.z + (b.z - a.z) * t,
+    originHubId: c.fromHubId, destHubId: c.toHubId,
+    heading: Math.atan2(b.x - a.x, b.z - a.z),
+    sectId: c.sect.id, sectName: c.sect.name, faction: c.sect.faction,
+    patrolLabel: c.sect.patrolLabel,
   });
 }
 
@@ -397,6 +468,7 @@ function spawnMeshes(ev) {
   if (!ev.announced) {
     ev.announced = true;
     const msg = {
+      patrol: `⚔ 길 앞에 ${ev.patrolLabel || "문파 사람들"}이 순찰 중이다. ${hubName(ev.destHubId)} 쪽으로 간다.`,
       caravan: `🐎 길 앞에 ${hubName(ev.destHubId)}로 가는 표행이 보인다. 표두에게 말을 걸 수 있다.`,
       merchant: "🧺 행상인이 수레를 끌고 길을 간다.",
       bandits: "⚔ 길목을 막은 녹림 산적들이 보인다!",
@@ -430,6 +502,8 @@ export function detachAllRoadEventMeshes() {
 }
 
 function lineFor(ev, m) {
+  if (ev.kind === "patrol")
+    return `${ev.sectName || "문파"} 순찰 중이오. ${hubName(ev.destHubId)} 쪽으로 가는 길이오.`;
   if (ev.kind === "carriage") return m.job === "escort"
     ? `${hubName(ev.destHubId)}행 마차를 호위 중이오.` : "역참 마차요. 타려면 말을 거시오.";
   if (ev.kind === "caravan") return m.job === "merchant"
@@ -682,9 +756,27 @@ function advanceEvent(ev, dt) {
   const distP = pw ? dist2(ev.worldX, ev.worldZ, pw.x, pw.z) : Infinity;
   if (ev.pauseT > 0) { ev.pauseT -= dt; return; }
 
-  if (["caravan", "merchant", "carriage"].includes(ev.kind)) {
+  if (["caravan", "merchant", "carriage", "patrol"].includes(ev.kind)) {
+    // 순찰 조우 반응: 적대 진영·마두 플레이어에게는 경고 후 덤빈다.
+    // 소문으로 미리 알고 피할 수 있어야 하므로 경고 거리를 둔다.
+    if (ev.kind === "patrol" && pw && distP < 18 && !ev.patrolWarned) {
+      const hostile = (ev.faction === "jeongpa" &&
+          (S.faction === "magyo" || S.player.standing <= -30)) ||
+        (ev.faction === "magyo" &&
+          (S.faction === "jeongpa" || S.player.standing >= 30));
+      if (hostile) {
+        ev.patrolWarned = true;
+        toast(`⚔ ${ev.patrolLabel || "순찰대"}: “거기 서라! 네놈 얼굴은 소문으로 들었다!”`, 4200);
+      }
+    }
+    if (ev.kind === "patrol" && ev.patrolWarned && pw && distP < 9 &&
+        ev._npcs && !ev.patrolAttacked) {
+      ev.patrolAttacked = true;
+      for (const n of ev._npcs) if (!n.downed && !n.dead) n.hostileT = 30;
+      toast(`⚔ ${ev.patrolLabel || "순찰대"}이 덤벼든다!`, 3200);
+    }
     // NPC끼리 사건: 표행/마차와 녹림이 맞붙으면 플레이어가 없어도 결과가 난다.
-    if (ev.kind !== "merchant" && ev.clashAtGameMin == null) {
+    if (["caravan", "carriage"].includes(ev.kind) && ev.clashAtGameMin == null) {
       const bandits = S.roadEvents.find((e) => e !== ev &&
         e.kind === "bandits" && !e.resolved && e.clashAtGameMin == null &&
         (e.state === "demand" || e.state === "fighting") &&
@@ -711,7 +803,9 @@ function advanceEvent(ev, dt) {
           toast(`🐎 표행이 ${hubName(ev.destHubId)}에 무사히 닿았다! 호위 사례 45냥, 평판 +6, 신용 +4`, 4600);
           checkTitleChange();
         } else if (distP < 90) {
-          toast(`🐎 ${ev.kind === "carriage" ? "마차" : "표행"}이 ${hubName(ev.destHubId)} 성문 안으로 들어갔다.`, 3400);
+          toast(ev.kind === "patrol"
+            ? `⚔ ${ev.patrolLabel || "순찰대"}이 ${hubName(ev.destHubId)} 쪽으로 들어갔다.`
+            : `🐎 ${ev.kind === "carriage" ? "마차" : "표행"}이 ${hubName(ev.destHubId)} 성문 안으로 들어갔다.`, 3400);
         }
         if (ev.passenger) {
           ev.passenger = false; S.ride = null;
@@ -878,6 +972,7 @@ export function updateRoadEvents(dt) {
   if (!S.started) return null;
   const scale = S.wilderness ? 1 : Math.min(10, Math.max(1, S.timeScale / 6));
   ensureAmbientCaravans();
+  ensureAmbientPatrols();
   maybeAmbientClash();
   if (lastTrendDecayGameMin === null) lastTrendDecayGameMin = S.gameMin;
   const decayDays = (S.gameMin - lastTrendDecayGameMin) / 1440;
@@ -921,7 +1016,10 @@ export function roadEventMenuOptions(npc) {
   const ev = S.roadEvents.find((e) => e.id === npc.roadEventId);
   if (!ev || ev.resolved) return [];
   const p = S.player, opts = [];
-  if (["caravan","merchant","carriage"].includes(ev.kind)) {
+  if (ev.kind === "patrol") {
+    opts.push({ label: "🧭 어디를 순찰 중이오?", fn: () =>
+      toast(`${npc.name}: “${hubName(ev.originHubId)}에서 ${hubName(ev.destHubId)} 쪽 길을 도는 중이오. 도적 소식이 있으면 객잔에 전하시오.”`, 4200) });
+  } else if (["caravan","merchant","carriage"].includes(ev.kind)) {
     opts.push({ label: `🧭 어디로 가는 길이오?`, fn: () =>
       toast(`${npc.name}: “${hubName(ev.destHubId)}까지 가오. 길은 험하지만 표행은 멈추지 않지.”`, 3600) });
     if (ev.kind === "caravan" && !ev.escorting)
