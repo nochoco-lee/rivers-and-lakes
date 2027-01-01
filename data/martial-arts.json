@@ -21,7 +21,12 @@
     "learnDifficulty": 1
    },
    "direction": "defense",
-   "origin": "jianghu"
+   "origin": "jianghu",
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1
+   }
   },
   {
    "id": "basic_step",
@@ -41,7 +46,12 @@
     "learnDifficulty": 1
    },
    "direction": "lightness",
-   "origin": "jianghu"
+   "origin": "jianghu",
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_dash",
+    "timeScale": 1
+   }
   },
   {
    "id": "samjae_sword",
@@ -61,7 +71,13 @@
     "learnDifficulty": 1
    },
    "direction": "duel",
-   "origin": "jianghu"
+   "origin": "jianghu",
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.05,
+    "weapon": "sword"
+   }
   },
   {
    "id": "biyeon_lightness",
@@ -82,7 +98,12 @@
     "learnDifficulty": 3
    },
    "direction": "lightness",
-   "origin": "jianghu"
+   "origin": "jianghu",
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_float",
+    "timeScale": 1.2
+   }
   },
   {
    "id": "cheongpung_sword",
@@ -102,7 +123,13 @@
     "learnDifficulty": 3
    },
    "direction": "duel",
-   "origin": "jianghu"
+   "origin": "jianghu",
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.25,
+    "weapon": "sword"
+   }
   },
   {
    "id": "fortune_absorb_art",
@@ -125,7 +152,12 @@
     "energyCost": 1.0,
     "learnDifficulty": 5
    },
-   "taboo": "demon"
+   "taboo": "demon",
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "demon_burst",
+    "timeScale": 0.95
+   }
   },
   {
    "id": "fortune_carefree_step",
@@ -146,6 +178,11 @@
     "speed": 1.12,
     "energyCost": 0.82,
     "learnDifficulty": 5
+   },
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_float",
+    "timeScale": 1.1
    }
   },
   {
@@ -168,6 +205,11 @@
     "speed": 0.95,
     "energyCost": 1.0,
     "learnDifficulty": 5
+   },
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.9
    }
   },
   {
@@ -189,6 +231,11 @@
     "speed": 1.08,
     "energyCost": 1.0,
     "learnDifficulty": 5
+   },
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1
    }
   },
   {
@@ -210,6 +257,11 @@
     "speed": 1.0,
     "energyCost": 0.8,
     "learnDifficulty": 5
+   },
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_float",
+    "timeScale": 1
    }
   },
   {
@@ -231,7 +283,12 @@
     "learnDifficulty": 3
    },
    "direction": "lightness",
-   "origin": "jianghu"
+   "origin": "jianghu",
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_dash",
+    "timeScale": 1.35
+   }
   },
   {
    "id": "jaha_qigong",
@@ -252,7 +309,12 @@
     "learnDifficulty": 3
    },
    "direction": "defense",
-   "origin": "jianghu"
+   "origin": "jianghu",
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.95
+   }
   },
   {
    "id": "jianghu_bagua_palm",
@@ -273,6 +335,11 @@
     "speed": 1.03,
     "energyCost": 0.95,
     "learnDifficulty": 3
+   },
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1.15
    }
   },
   {
@@ -294,6 +361,12 @@
     "speed": 1.08,
     "energyCost": 1.0,
     "learnDifficulty": 3
+   },
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.2,
+    "weapon": "sword"
    }
   },
   {
@@ -315,6 +388,11 @@
     "speed": 1.0,
     "energyCost": 1.0,
     "learnDifficulty": 4
+   },
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 1
    }
   },
   {
@@ -336,6 +414,11 @@
     "speed": 0.95,
     "energyCost": 1.0,
     "learnDifficulty": 2
+   },
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.9
    }
   },
   {
@@ -357,6 +440,11 @@
     "speed": 1.1,
     "energyCost": 0.95,
     "learnDifficulty": 3
+   },
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_throw",
+    "timeScale": 1.2
    }
   },
   {
@@ -378,6 +466,11 @@
     "speed": 1.14,
     "energyCost": 0.92,
     "learnDifficulty": 3
+   },
+   "anim": {
+    "pack": "anims_palm",
+    "family": "kick_snap",
+    "timeScale": 1.3
    }
   },
   {
@@ -398,6 +491,12 @@
     "speed": 1.06,
     "energyCost": 1.0,
     "learnDifficulty": 4
+   },
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_heavy",
+    "timeScale": 1,
+    "weapon": "sword"
    }
   },
   {
@@ -419,6 +518,11 @@
     "speed": 1.0,
     "energyCost": 0.86,
     "learnDifficulty": 3
+   },
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_float",
+    "timeScale": 1.05
    }
   },
   {
@@ -440,6 +544,12 @@
     "speed": 1.0,
     "energyCost": 1.0,
     "learnDifficulty": 2
+   },
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 1,
+    "weapon": "dao"
    }
   },
   {
@@ -461,6 +571,11 @@
     "speed": 1.05,
     "energyCost": 1.0,
     "learnDifficulty": 2
+   },
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1.2
    }
   },
   {
@@ -483,7 +598,12 @@
     "energyCost": 1.0,
     "learnDifficulty": 4
    },
-   "taboo": "demon"
+   "taboo": "demon",
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "demon_burst",
+    "timeScale": 0.9
+   }
   },
   {
    "id": "nakyeong_palm",
@@ -504,7 +624,12 @@
     "learnDifficulty": 2
    },
    "direction": "area",
-   "origin": "jianghu"
+   "origin": "jianghu",
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1.1
+   }
   },
   {
    "id": "sapa_blood_step",
@@ -525,6 +650,11 @@
     "speed": 1.1,
     "energyCost": 0.85,
     "learnDifficulty": 4
+   },
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_dash",
+    "timeScale": 1.3
    }
   },
   {
@@ -545,6 +675,11 @@
     "speed": 1.12,
     "energyCost": 1.0,
     "learnDifficulty": 4
+   },
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_claw",
+    "timeScale": 1.3
    }
   },
   {
@@ -575,7 +710,12 @@
    "teacherName": "독왕 구양독",
    "teacherPlace": "성도 뒷골목 독초약방 앞",
    "specialTeacher": false,
-   "taboo": "poison"
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_fan",
+    "timeScale": 1.05
+   }
   },
   {
    "id": "sapa_yin_wind_palm",
@@ -596,6 +736,11 @@
     "speed": 1.02,
     "energyCost": 1.0,
     "learnDifficulty": 4
+   },
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1.05
    }
   },
   {
@@ -624,7 +769,12 @@
    "requiredContribution": 0,
    "teacherNpcId": "cd_dangga_pharmacist",
    "teacherName": "당가 약재상",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_throw",
+    "timeScale": 1.4
+   }
   },
   {
    "id": "dangga_hidden_art",
@@ -654,7 +804,12 @@
    "teacherNpcId": "cd_dangga_contact",
    "teacherName": "당가 접선책",
    "specialTeacher": false,
-   "taboo": "poison"
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_throw",
+    "timeScale": 1.3
+   }
   },
   {
    "id": "dangga_rain",
@@ -684,7 +839,14 @@
    "teacherNpcId": "cd_dangga_youth",
    "teacherName": "당가 자제",
    "specialTeacher": true,
-   "taboo": "poison"
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_fan",
+    "timeScale": 1.1,
+    "dedicated": false,
+    "priority": "P1"
+   }
   },
   {
    "id": "diancang_leaf_sword",
@@ -712,7 +874,13 @@
    "requiredContribution": 0,
    "teacherNpcId": "diancang_npc1",
    "teacherName": "연무장 사형",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.35,
+    "weapon": "sword"
+   }
   },
   {
    "id": "diancang_whirl_sword",
@@ -741,7 +909,13 @@
    "requiredContribution": 30,
    "teacherNpcId": "diancang_chief_disciple",
    "teacherName": "수제자",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.25,
+    "weapon": "sword"
+   }
   },
   {
    "id": "diancang_flying_sword",
@@ -770,7 +944,15 @@
    "requiredContribution": 90,
    "teacherNpcId": "diancang_elder",
    "teacherName": "장로",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.1,
+    "weapon": "sword",
+    "dedicated": false,
+    "priority": "P2"
+   }
   },
   {
    "id": "emei_cloud_step",
@@ -798,7 +980,12 @@
    "requiredContribution": 0,
    "teacherNpcId": "emei_npc1",
    "teacherName": "연무장 사형",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_float",
+    "timeScale": 1.1
+   }
   },
   {
    "id": "emei_golden_sword",
@@ -827,7 +1014,15 @@
    "requiredContribution": 30,
    "teacherNpcId": "emei_chief_disciple",
    "teacherName": "수제자",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_heavy",
+    "timeScale": 1.05,
+    "weapon": "sword",
+    "dedicated": false,
+    "priority": "P2"
+   }
   },
   {
    "id": "emei_whirlwind_sword",
@@ -856,7 +1051,13 @@
    "requiredContribution": 90,
    "teacherNpcId": "emei_elder",
    "teacherName": "장로",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.2,
+    "weapon": "sword"
+   }
   },
   {
    "id": "gaebang_bamboo_staff",
@@ -884,7 +1085,13 @@
    "requiredContribution": 0,
    "teacherNpcId": "gaebang_npc2",
    "teacherName": "개방 거지",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_staff",
+    "family": "staff_sweep",
+    "timeScale": 1.05,
+    "weapon": "staff"
+   }
   },
   {
    "id": "gaebang_dog_staff",
@@ -913,7 +1120,15 @@
    "requiredContribution": 30,
    "teacherNpcId": "gaebang_npc1",
    "teacherName": "개방 분타주",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_staff",
+    "family": "staff_thrust",
+    "timeScale": 1.2,
+    "weapon": "staff",
+    "dedicated": false,
+    "priority": "P1"
+   }
   },
   {
    "id": "gaebang_dragon_palm",
@@ -942,7 +1157,14 @@
    "requiredContribution": 90,
    "teacherNpcId": "gaebang_npc3",
    "teacherName": "정보원 거지",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 0.95,
+    "dedicated": false,
+    "priority": "P1"
+   }
   },
   {
    "id": "heukdo_dagger",
@@ -971,7 +1193,12 @@
    "teacherNpcId": "black_master_npc",
    "teacherName": "흑도 거두 마삼도",
    "teacherPlace": "흑도 뒷골목 서쪽 거리",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_throw",
+    "timeScale": 1.35
+   }
   },
   {
    "id": "heukdo_night_step",
@@ -1001,7 +1228,12 @@
    "teacherNpcId": "heukdo_npc2",
    "teacherName": "도박장 문지기",
    "teacherPlace": "흑도 뒷골목 도박장 앞",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_dash",
+    "timeScale": 1.3
+   }
   },
   {
    "id": "heukdo_blood_palm",
@@ -1034,7 +1266,12 @@
    "teacherName": "암시장 상인",
    "teacherPlace": "흑도 뒷골목 암시장",
    "specialTeacher": true,
-   "taboo": "blood"
+   "taboo": "blood",
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_claw",
+    "timeScale": 1.15
+   }
   },
   {
    "id": "huashan_wildgoose_sword",
@@ -1061,7 +1298,13 @@
    "requiredContribution": 0,
    "teacherNpcId": "huashan_npc1",
    "teacherName": "연무장 사형",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.3,
+    "weapon": "sword"
+   }
   },
   {
    "id": "huashan_plum_sword",
@@ -1089,7 +1332,13 @@
    "requiredContribution": 30,
    "teacherNpcId": "huashan_chief_disciple",
    "teacherName": "수제자",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.25,
+    "weapon": "sword"
+   }
   },
   {
    "id": "huashan_plum_bloom",
@@ -1118,7 +1367,15 @@
    "requiredContribution": 90,
    "teacherNpcId": "huashan_elder",
    "teacherName": "장로",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.15,
+    "weapon": "sword",
+    "dedicated": false,
+    "priority": "P1"
+   }
   },
   {
    "id": "kongtong_mountain_fist",
@@ -1146,7 +1403,12 @@
    "requiredContribution": 0,
    "teacherNpcId": "kongtong_npc1",
    "teacherName": "연무장 사형",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 0.9
+   }
   },
   {
    "id": "kongtong_flying_palm",
@@ -1175,7 +1437,12 @@
    "requiredContribution": 30,
    "teacherNpcId": "kongtong_chief_disciple",
    "teacherName": "수제자",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1.2
+   }
   },
   {
    "id": "kongtong_primordial_qi",
@@ -1205,7 +1472,12 @@
    "requiredContribution": 90,
    "teacherNpcId": "kongtong_elder",
    "teacherName": "장로",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.9
+   }
   },
   {
    "id": "kunlun_snow_sword",
@@ -1233,7 +1505,13 @@
    "requiredContribution": 0,
    "teacherNpcId": "kunlun_npc1",
    "teacherName": "연무장 사형",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.1,
+    "weapon": "sword"
+   }
   },
   {
    "id": "kunlun_snow_step",
@@ -1262,7 +1540,12 @@
    "requiredContribution": 30,
    "teacherNpcId": "kunlun_chief_disciple",
    "teacherName": "수제자",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_float",
+    "timeScale": 1.1
+   }
   },
   {
    "id": "kunlun_dragon_sword",
@@ -1291,7 +1574,15 @@
    "requiredContribution": 90,
    "teacherNpcId": "kunlun_elder",
    "teacherName": "장로",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.05,
+    "weapon": "sword",
+    "dedicated": false,
+    "priority": "P2"
+   }
   },
   {
    "id": "magyo_blood_step",
@@ -1322,7 +1613,12 @@
    "teacherName": "교도",
    "teacherPlace": "천마신교 본산",
    "specialTeacher": false,
-   "taboo": "demon"
+   "taboo": "demon",
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_dash",
+    "timeScale": 1.35
+   }
   },
   {
    "id": "hyeolma_art",
@@ -1354,7 +1650,12 @@
    "teacherName": "혈마당주",
    "teacherPlace": "천마신교 본산 연무장",
    "specialTeacher": false,
-   "taboo": "demon"
+   "taboo": "demon",
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "demon_burst",
+    "timeScale": 1.1
+   }
   },
   {
    "id": "cheonma_qigong",
@@ -1387,7 +1688,14 @@
    "teacherName": "마교 호법",
    "teacherPlace": "천마신교 본산 연무장",
    "specialTeacher": true,
-   "taboo": "demon"
+   "taboo": "demon",
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "demon_burst",
+    "timeScale": 0.85,
+    "dedicated": false,
+    "priority": "P1"
+   }
   },
   {
    "id": "nokrim_blade",
@@ -1416,7 +1724,13 @@
    "teacherNpcId": "nokrim_npc2",
    "teacherName": "산채 졸개",
    "teacherPlace": "녹림 산채",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 0.95,
+    "weapon": "dao"
+   }
   },
   {
    "id": "nokrim_iron_body",
@@ -1446,7 +1760,12 @@
    "teacherNpcId": "nokrim_npc3",
    "teacherName": "망보기",
    "teacherPlace": "녹림 산채",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.9
+   }
   },
   {
    "id": "nokrim_mountain_blade",
@@ -1478,7 +1797,15 @@
    "teacherNpcId": "nokrim_npc1",
    "teacherName": "녹림 채주",
    "teacherPlace": "녹림 산채 채주 막사 앞",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 0.85,
+    "weapon": "dao",
+    "dedicated": false,
+    "priority": "P2"
+   }
   },
   {
    "id": "qingcheng_pine_sword",
@@ -1506,7 +1833,13 @@
    "requiredContribution": 0,
    "teacherNpcId": "qingcheng_npc1",
    "teacherName": "연무장 사형",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.25,
+    "weapon": "sword"
+   }
   },
   {
    "id": "qingcheng_shadow_sword",
@@ -1535,7 +1868,13 @@
    "requiredContribution": 30,
    "teacherNpcId": "qingcheng_chief_disciple",
    "teacherName": "수제자",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.4,
+    "weapon": "sword"
+   }
   },
   {
    "id": "qingcheng_net_sword",
@@ -1564,7 +1903,15 @@
    "requiredContribution": 90,
    "teacherNpcId": "qingcheng_librarian",
    "teacherName": "장서각지기",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.2,
+    "weapon": "sword",
+    "dedicated": false,
+    "priority": "P2"
+   }
   },
   {
    "id": "master_basic_palm",
@@ -1593,7 +1940,12 @@
    "teacherNpcId": "sapa_master_npc",
    "teacherName": "무명객",
    "teacherPlace": "객잔 마을 동쪽 골목",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1.05
+   }
   },
   {
    "id": "master_wander_sword",
@@ -1623,7 +1975,13 @@
    "teacherNpcId": "sapa_master_npc",
    "teacherName": "무명객",
    "teacherPlace": "객잔 마을 동쪽 골목",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.2,
+    "weapon": "sword"
+   }
   },
   {
    "id": "master_nameless_art",
@@ -1655,7 +2013,13 @@
    "teacherNpcId": "sapa_master_npc",
    "teacherName": "무명객",
    "teacherPlace": "객잔 마을 동쪽 골목",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_heavy",
+    "timeScale": 1.1,
+    "weapon": "sword"
+   }
   },
   {
    "id": "shaolin_hong_fist",
@@ -1683,7 +2047,12 @@
    "requiredContribution": 0,
    "teacherNpcId": "shaolin_npc1",
    "teacherName": "연무장 사형",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1.1
+   }
   },
   {
    "id": "shaolin_arhat_fist",
@@ -1712,7 +2081,12 @@
    "requiredContribution": 30,
    "teacherNpcId": "shaolin_chief_disciple",
    "teacherName": "수제자",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1
+   }
   },
   {
    "id": "shaolin_vajra_palm",
@@ -1741,7 +2115,14 @@
    "requiredContribution": 90,
    "teacherNpcId": "shaolin_librarian",
    "teacherName": "장서각지기",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 0.9,
+    "dedicated": false,
+    "priority": "P1"
+   }
   },
   {
    "id": "surochae_wave_blade",
@@ -1770,7 +2151,13 @@
    "teacherNpcId": "river_master_npc",
    "teacherName": "수적 두목 강표",
    "teacherPlace": "수로채 나루터 부두 끝",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 1.05,
+    "weapon": "dao"
+   }
   },
   {
    "id": "surochae_wave_step",
@@ -1800,7 +2187,12 @@
    "teacherNpcId": "surochae_npc2",
    "teacherName": "뱃사공",
    "teacherPlace": "수로채 나루터 부두",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_float",
+    "timeScale": 1.15
+   }
   },
   {
    "id": "surochae_surge_palm",
@@ -1832,7 +2224,12 @@
    "teacherNpcId": "surochae_npc1",
    "teacherName": "수로채 두목",
    "teacherPlace": "수로채 나루터 부두",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1.05
+   }
   },
   {
    "id": "wudang_cotton_palm",
@@ -1861,7 +2258,12 @@
    "requiredContribution": 0,
    "teacherNpcId": "wudang_npc1",
    "teacherName": "연무장 사형",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 0.95
+   }
   },
   {
    "id": "wudang_taiji_sword",
@@ -1891,7 +2293,15 @@
    "requiredContribution": 30,
    "teacherNpcId": "wudang_chief_disciple",
    "teacherName": "수제자",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 0.95,
+    "weapon": "sword",
+    "dedicated": false,
+    "priority": "P1"
+   }
   },
   {
    "id": "wudang_liangyi_sword",
@@ -1921,7 +2331,13 @@
    "requiredContribution": 90,
    "teacherNpcId": "wudang_librarian",
    "teacherName": "장서각지기",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.15,
+    "weapon": "sword"
+   }
   },
   {
    "id": "jianghu_poison_needle",
@@ -1943,7 +2359,12 @@
     "energyCost": 0.95,
     "learnDifficulty": 3
    },
-   "taboo": "poison"
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_throw",
+    "timeScale": 1.25
+   }
   },
   {
    "id": "sapa_smoke_dart",
@@ -1972,7 +2393,12 @@
    "teacherNpcId": "dart_master_npc",
    "teacherName": "비수객 유엽",
    "teacherPlace": "소주 뒷골목 암시장 앞",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_fan",
+    "timeScale": 1.1
+   }
   },
   {
    "id": "poison_master_bone",
@@ -2003,7 +2429,12 @@
    "teacherName": "독왕 구양독",
    "teacherPlace": "성도 뒷골목 독초약방 앞",
    "specialTeacher": false,
-   "taboo": "poison"
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_claw",
+    "timeScale": 1.25
+   }
   },
   {
    "id": "poison_master_king",
@@ -2036,7 +2467,12 @@
    "teacherName": "독왕 구양독",
    "teacherPlace": "성도 뒷골목 독초약방 앞",
    "specialTeacher": true,
-   "taboo": "poison"
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1
+   }
   },
   {
    "id": "dart_master_leaf",
@@ -2066,7 +2502,12 @@
    "teacherNpcId": "dart_master_npc",
    "teacherName": "비수객 유엽",
    "teacherPlace": "소주 뒷골목 암시장 앞",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_throw",
+    "timeScale": 1.35
+   }
   },
   {
    "id": "dart_master_rain",
@@ -2098,7 +2539,13 @@
    "teacherNpcId": "dart_master_npc",
    "teacherName": "비수객 유엽",
    "teacherPlace": "소주 뒷골목 암시장 앞",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_fan",
+    "timeScale": 1.1,
+    "shareDedicatedFrom": "dangga_rain"
+   }
   },
   {
    "id": "black_master_three_cuts",
@@ -2128,7 +2575,13 @@
    "teacherNpcId": "black_master_npc",
    "teacherName": "흑도 거두 마삼도",
    "teacherPlace": "흑도 뒷골목 서쪽 거리",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 1.3,
+    "weapon": "dao"
+   }
   },
   {
    "id": "black_master_night",
@@ -2160,7 +2613,12 @@
    "teacherNpcId": "black_master_npc",
    "teacherName": "흑도 거두 마삼도",
    "teacherPlace": "흑도 뒷골목 서쪽 거리",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_dash",
+    "timeScale": 1.4
+   }
   },
   {
    "id": "river_master_tide",
@@ -2190,7 +2648,12 @@
    "teacherNpcId": "river_master_npc",
    "teacherName": "수적 두목 강표",
    "teacherPlace": "수로채 나루터 부두 끝",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1
+   }
   },
   {
    "id": "river_master_dragon",
@@ -2222,7 +2685,13 @@
    "teacherNpcId": "river_master_npc",
    "teacherName": "수적 두목 강표",
    "teacherPlace": "수로채 나루터 부두 끝",
-   "specialTeacher": true
+   "specialTeacher": true,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 1,
+    "weapon": "dao"
+   }
   },
   {
    "id": "heukdo_intro_blade",
@@ -2251,7 +2720,13 @@
    "teacherNpcId": "heukdo_npc1",
    "teacherName": "흑도 왈패",
    "teacherPlace": "흑도 뒷골목",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 1,
+    "weapon": "dao"
+   }
   },
   {
    "id": "surochae_intro_blade",
@@ -2280,7 +2755,13 @@
    "teacherNpcId": "surochae_npc3",
    "teacherName": "짐꾼",
    "teacherPlace": "수로채 나루터",
-   "specialTeacher": false
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 1,
+    "weapon": "dao"
+   }
   },
   {
    "id": "bukhae_hanbing_qigong",
@@ -2311,6 +2792,11 @@
     "speed": 0.95,
     "energyCost": 1.0,
     "learnDifficulty": 3
+   },
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.9
    }
   },
   {
@@ -2343,6 +2829,12 @@
     "speed": 1.08,
     "energyCost": 1.0,
     "learnDifficulty": 4
+   },
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.2,
+    "weapon": "sword"
    }
   },
   {
@@ -2378,6 +2870,13 @@
     "speed": 0.98,
     "energyCost": 1.05,
     "learnDifficulty": 5
+   },
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1.05,
+    "dedicated": false,
+    "priority": "P2"
    }
   },
   {
@@ -2410,6 +2909,11 @@
     "speed": 1.08,
     "energyCost": 0.95,
     "learnDifficulty": 3
+   },
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 1
    }
   },
   {
@@ -2443,6 +2947,11 @@
     "speed": 1.03,
     "energyCost": 1.0,
     "learnDifficulty": 4
+   },
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_claw",
+    "timeScale": 1.15
    }
   },
   {
@@ -2478,6 +2987,13 @@
     "speed": 1.05,
     "energyCost": 0.95,
     "learnDifficulty": 5
+   },
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "demon_burst",
+    "timeScale": 0.95,
+    "dedicated": false,
+    "priority": "P2"
    }
   }
  ]

@@ -247,7 +247,9 @@ test("hero-player.js: 발도 중 강제 수납(stow) 제거 — drawn 이면 무
   assert.match(hp, /current\.sheathed\.visible = !drawn && !current\.back;/, "칼집은 수납 상태에서만");
   assert.match(hp, /person\.sword = current && drawn \? current\.hand : null;/, "검 궤적은 발도 중 항상 손 무기를 따라간다");
   assert.match(hp, /weaponInHand: \(\) => !!\(drawn && current\)/, "무기 손에 든 상태 노출");
-  assert.match(hp, /isBareHandClip\(actionClip\) \|\| actionClip === "baeboshin"/, "단타 클립은 절차 오버레이를 억제");
+  // 04f1cdc 통합: 맨손 단타 7클립 + baeboshin + palm_strike 등 무공 클립 재생 중에는 절차 오버레이를 억제한다
+  assert.match(hp, /const clipAttack = !!actionClip && actionClip !== "idle" && actionClip !== "walk" && actionClip !== "swim";/, "무공·단타 클립은 절차 오버레이를 억제");
+  assert.match(hp, /get actionClip\(\) \{ return actionClip; \}/, "actionClip 게터 노출(무공 재생기 교체 판단용)");
   assert.match(hp, /BASIC_ATTACK_RECOVERY_TAIL/, "회수 구간에 보행으로 자연스럽게 빠져나간다");
   assert.match(hp, /clipDur - act\.time <= BASIC_ATTACK_RECOVERY_TAIL\) actionClip = null;/, "끝 회수 구간(잔여 ≤0.12s) 이동 입력 → 보행 전환");
   assert.match(hp, /if \(moving\) \{[\s\S]{0,260}rig\.playClip\("walk", \{ fade: 0\.18, loop: true, timeScale: gait\.rate \}\)/, "보행 클립이 페이드로 이어받는다");

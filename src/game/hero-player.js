@@ -265,6 +265,7 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
     bones: B, proxies, meshes: model.meshes, rig, setWeapon, setDrawn, playClip, cancelActionClip,
     /** 무장해서 손에 무기를 들고 있는 상태인가 (drawn && weapon mesh) — 맨손 클립 분기 기준 */
     weaponInHand: () => !!(drawn && current),
+    get actionClip() { return actionClip; },
     get currentClip() { return rig.current; },
     get mixerReady() { return baseReady; },
     update(dt, o = {}) {
@@ -309,7 +310,8 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
       }
 
       // ---- 포즈: 클립이 있으면 mixer 위에 절차 오버레이(공격·경공·가부좌·승마·피격)를 블렌드 ----
-      const clipAttack = isBareHandClip(actionClip) || actionClip === "baeboshin";
+      // 맨손 기본 공격·무공 클립(palm_strike 등)이 재생 중이면 절차 스윙이 덮어쓰지 않는다 (idle·walk·swim 제외)
+      const clipAttack = !!actionClip && actionClip !== "idle" && actionClip !== "walk" && actionClip !== "swim";
       const procedural = !!o.meditating || !!o.mounted || !!o.airborne || (!!o.swinging && !clipAttack) || o.hit != null;
       if (!baseReady) {
         retarget(B, proxies); // 클립 전/실패: 예전처럼 매 프레임 절차 포즈 그대로

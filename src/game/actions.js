@@ -53,6 +53,7 @@ import { currentWeather } from "./weather.js";
 import { buildProfileGreeting, profileInfoText, profileTitleLine, preloadNpcProfiles } from "./npc-profiles.js";
 import { tryPlayerStrikeDummy } from "./mastery-runtime.js";
 import { dashMinCost, jumpChargeFactor } from "./movement.js";
+import { resolveArtAnim, ensureArtPack, registerMartialAnimPacks, FALLBACK_ART_CLIP } from "./martial-anim.js";
 import { createBasicAttackCombo, isBareHandClip, nextBasicAttack } from "./basic-attack.js";
 
 // ---------- 인물 프로필 레이어 (소림 등) 도우미 ----------
@@ -125,6 +126,7 @@ export function tryDash(dirX, dirZ) {
   p.dashDirX = dx / len; p.dashDirZ = dz / len;
   p.dashCooldownT = 0;     // 쿨다운은 대시가 끝날 때 DASH_COOLDOWN으로 건다
   p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
+  playerMesh?.playerHero?.cancelActionClip?.(); // 경공/회피 캔슬 우선순위 최상위
   trainByAction("dash"); // 경공 수련 (습득한 경공 숙련 상승)
   playSfx("dash");
   return true;
@@ -511,6 +513,28 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
   }
   const hit = tryAttack({ technique: plan });
   if (!hit) return false;
+  if (playerMesh?.playerHero) {
+    const hero = playerMesh.playerHero;
+    const art = (martialArtDefs() || []).find((a) => a.id === plan.artId) || null;
+    registerMartialAnimPacks();
+    const playNow = (r) => {
+      hero.playClip(r.clip, {
+        pack: r.pack, fade: 0.08, loop: false,
+        timeScale: p.attackSpeedFactor || r.timeScale || 1,
+      });
+    };
+    const resolved = resolveArtAnim(art);
+    // 클립 팩이 아직 로드 전이면 즉시 baeboshin 폴백으로 끊김 없이 재생한다
+    playNow(resolved);
+    if (resolved.source === "fallback" && art?.anim?.pack) {
+      // 첫 시전: 팩을 1회 지연 로드한 뒤, 폴백이 아직 재생 중이면 실제 클립(palm_strike 등)으로 즉시 교체
+      ensureArtPack(art).then((bundle) => {
+        if (!bundle || hero.actionClip !== FALLBACK_ART_CLIP) return;
+        const r = resolveArtAnim(art);
+        if (r.source !== "fallback") playNow(r);
+      }).catch(() => {});
+    }
+  }
   p.energy -= plan.cost;
   p.techniqueCd = plan.cooldown;
   // 적중 후처리의 범죄·제압 안내를 덮지 않는다. 쿨다운은 초식 버튼에 보인다.

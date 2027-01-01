@@ -9,6 +9,7 @@
   · inverseBindMatrices == inverse(rest 월드 행렬) (rest 회전은 모두 identity → translate(-관절 위치))
   · shared_anims.gltf: 13개 클립(idle·walk·bow·raise_arms·baeboshin·swim + 단타 기본 공격 punch_1~4·kick_1~3),
     채널 대상이 모두 24본 안, 쿼터니언 단위 길이, 단타 기본 공격 7클립은 0.45~0.55s 원샷·정점 0.15~0.24s
+  · anims_*.gltf 무공 클립 팩(anims_palm 등): 24본·scale 트랙 0·유한 값·extras.clipDefs 메타(role별 길이·hits 오름차순·sum(dmgRatio)=1·cancelAfter)
 사용: python3 tools/models/validate-rig.py [models_dir]
 """
 import base64
@@ -320,6 +321,99 @@ def check_anims(fname):
     return {"name": fname, "bytes": size, "clips": got, "bones": len(bone_nodes)}
 
 
+def check_anim_pack(fname):
+    print(f"== {fname} (pack)")
+    g, b, size = load(fname)
+    ok(f"bytes={size} ({size/1024:.1f} KB) nodes={len(g['nodes'])} animations={len(g.get('animations', []))}")
+    bone_nodes = {i: n["name"] for i, n in enumerate(g["nodes"]) if n["name"].startswith("mixamorig:")}
+    if len(bone_nodes) != 24 or list(bone_nodes.values()) != BONES:
+        fail(f"{fname}: animation skeleton bones={len(bone_nodes)} mismatch")
+    else:
+        ok("animation target skeleton carries the same 24 mixamorig:* bones")
+    anims = g.get("animations", [])
+    if not anims:
+        fail(f"{fname}: no animations found")
+    got = []
+    for a in anims:
+        got.append(a["name"])
+        dur = 0.0
+        nch = len(a["channels"])
+        target_names = set()
+        max_norm_dev = 0.0
+        nan_ok = True
+        scale_tracks = 0
+        for ch in a["channels"]:
+            s = a["samplers"][ch["sampler"]]
+            t = [x[0] for x in read_acc(g, b, s["input"])]
+            v = read_acc(g, b, s["output"])
+            if not finite_all([t], "times") or not finite_all(v, "outputs"):
+                nan_ok = False
+            dur = max(dur, t[-1])
+            nd = g["nodes"][ch["target"]["node"]]
+            target_names.add(nd["name"])
+            path = ch["target"]["path"]
+            if path == "scale":
+                scale_tracks += 1
+            elif path == "rotation":
+                for q in v:
+                    max_norm_dev = max(max_norm_dev, abs(math.sqrt(sum(x * x for x in q)) - 1.0))
+        if not nan_ok:
+            fail(f"{fname}/{a['name']}: NaN/Inf keyframes")
+        if scale_tracks > 0:
+            fail(f"{fname}/{a['name']}: {scale_tracks} forbidden scale tracks")
+        if max_norm_dev > 1e-4:
+            fail(f"{fname}/{a['name']}: quaternion norm dev {max_norm_dev}")
+        not_bones = target_names - set(BONES)
+        if not_bones:
+            fail(f"{fname}/{a['name']}: channels target non-bone names {not_bones}")
+        ok(f"clip {a['name']}: duration={dur:.3f}s channels={nch} scale=0 quatNormDev={max_norm_dev:.2e}")
+        # extras.clipDefs 메타데이터 정합성 검사 (2026-12-31 지시서)
+        clip_defs = (g.get("extras") or {}).get("clipDefs")
+        if isinstance(clip_defs, dict):
+            meta = clip_defs.get(a["name"])
+            if not isinstance(meta, dict):
+                fail(f"{fname}/{a['name']}: missing extras.clipDefs entry")
+            else:
+                role = meta.get("role")
+                mdur = float(meta.get("duration", 0))
+                if abs(mdur - dur) > 1e-3:
+                    fail(f"{fname}/{a['name']}: meta duration {mdur} != clip duration {dur:.3f}")
+                if role == "basic" and not (0.45 <= dur <= 0.55):
+                    fail(f"{fname}/{a['name']}: basic duration {dur:.3f}s outside [0.45, 0.55]")
+                elif role == "family" and not (1.8 <= dur <= 3.0):
+                    fail(f"{fname}/{a['name']}: family duration {dur:.3f}s outside [1.8, 3.0]")
+                elif role == "dedicated" and not (2.8 <= dur <= 4.5):
+                    fail(f"{fname}/{a['name']}: dedicated duration {dur:.3f}s outside [2.8, 4.5]")
+                hits = meta.get("hits")
+                if not isinstance(hits, list) or not hits:
+                    fail(f"{fname}/{a['name']}: hits must be a non-empty list")
+                else:
+                    if role == "basic" and len(hits) != 1:
+                        fail(f"{fname}/{a['name']}: basic clip must have exactly 1 hit (got {len(hits)})")
+                    elif role == "family" and not (4 <= len(hits) <= 6):
+                        fail(f"{fname}/{a['name']}: family clip must have 4..6 hits (got {len(hits)})")
+                    elif role == "dedicated" and not (6 <= len(hits) <= 9):
+                        fail(f"{fname}/{a['name']}: dedicated clip must have 6..9 hits (got {len(hits)})")
+                    prev_t = 0.0
+                    ratio_sum = 0.0
+                    for idx, h in enumerate(hits):
+                        ht = float(h.get("t", -1))
+                        dr = float(h.get("dmgRatio", -1))
+                        if not (0.0 < ht < dur and ht > prev_t):
+                            fail(f"{fname}/{a['name']}: hit[{idx}].t={ht} must be strictly ascending inside (0, {dur:.3f})")
+                        if dr <= 0:
+                            fail(f"{fname}/{a['name']}: hit[{idx}].dmgRatio={dr} must be > 0")
+                        prev_t = ht
+                        ratio_sum += dr
+                    if abs(ratio_sum - 1.0) > 1e-6:
+                        fail(f"{fname}/{a['name']}: sum(dmgRatio)={ratio_sum:.6f} != 1.0")
+                ca = float(meta.get("cancelAfter", -1))
+                if not (0.0 < ca <= dur):
+                    fail(f"{fname}/{a['name']}: cancelAfter={ca} outside (0, {dur:.3f}]")
+                ok(f"meta {a['name']}: role={role} hits={len(hits or [])} sumDmg={sum(float(x.get('dmgRatio',0)) for x in (hits or [])):.2f} cancelAfter={ca}")
+    return {"name": fname, "bytes": size, "clips": got, "bones": len(bone_nodes)}
+
+
 def main():
     print("validate-rig: models dir =", MODELS)
     a = check_model("hero_abbot_skinned.gltf", expect_tris=39672)
@@ -354,10 +448,11 @@ def main():
     if nf and c and nf["bones"] != c["bones"]:
         fail("npc_female_base bone list differs from character")
     an = check_anims("shared_anims.gltf")
+    packs = [check_anim_pack(f) for f in sorted(os.listdir(MODELS)) if f.startswith("anims_") and f.endswith(".gltf")]
     print("\n== SUMMARY")
     print(json.dumps({"hero_abbot_skinned": a, "character_skinned": c, "hero_player_skinned": h,
                       "hero_wudang_master_skinned": w, "hero_huashan_master_skinned": hs, "hero_emei_master_skinned": em, "hero_kunlun_master_skinned": kl, "hero_kongtong_master_skinned": kt, "npc_base_skinned": nb,
-                      "npc_female_skinned": nf, "shared_anims": an,
+                      "npc_female_skinned": nf, "shared_anims": an, "anim_packs": packs,
                       "bones": len(BONES), "deform": DEFORM, "failures": len(fails)}, ensure_ascii=False, indent=1))
     if fails:
         print(f"\nVALIDATION FAILED ({len(fails)} issues)")
