@@ -16,6 +16,7 @@ import {
   YELLOW_CRANE, YELLOW_CRANE_FLOORS, YELLOW_CRANE_STAIRS, YELLOW_CRANE_PLATFORMS,
   YELLOW_CRANE_COLLIDERS, YELLOW_CRANE_ENTRY_RAMP, YELLOW_CRANE_SIGN,
   YELLOW_CRANE_DRAW_PLAN, FURNITURE_STACKS, localRectToWorld, worldToLocal, multifloorStateAt,
+  yellowCraneFloorSlabRects, yellowCraneFloorPlankRects, yellowCraneCeilingBeamRects,
 } from "./multifloor-core.js";
 
 const WALL = 0xefd8a0, WALL_SHADE = 0xe2c184, GOLD = 0xc88022, GOLD_LIGHT = 0xe0a83a;
@@ -86,8 +87,10 @@ function buildExterior() {
   for (const f of YELLOW_CRANE_FLOORS) {
     const hw = f.coreW / 2, hd = f.coreD / 2, bw = f.balconyW / 2, bd = f.balconyD / 2;
     const y = f.y, wallH = 4.4, t = 0.35;
-    // 발코니 상판 + 가장자리 단청 fascia.
-    p.box(f.balconyW, 0.3, f.balconyD, WOOD, 0, y - 0.15, 0);
+    // 발코니 상판 + 가장자리 단청 fascia. 2~5층 상판은 계단 구멍을 비운다.
+    for (const r of yellowCraneFloorSlabRects(f))
+      p.box(r.maxX - r.minX, 0.3, r.maxZ - r.minZ, WOOD,
+        (r.minX + r.maxX) / 2, y - 0.15, (r.minZ + r.maxZ) / 2);
     p.box(f.balconyW + 0.24, 0.2, 0.24, TEAL, 0, y - 0.24, bd + 0.02);
     p.box(f.balconyW + 0.24, 0.2, 0.24, TEAL, 0, y - 0.24, -bd - 0.02);
     p.box(0.24, 0.2, f.balconyD + 0.24, TEAL, bw + 0.02, y - 0.24, 0);
@@ -281,14 +284,19 @@ function screen(p, cx, y, cz, len, alongZ = false) {
 function buildFloorInterior(f) {
   const p = new Part();
   const y = f.y, hw = f.coreW / 2, hd = f.coreD / 2;
-  // 마루 널 + 중앙 융단.
-  for (let x = -hw + 0.7; x < hw - 0.4; x += 1.4)
-    p.box(1.32, 0.05, f.coreD - 0.7, (Math.round(x * 10) % 2) ? 0x9a7448 : 0x8a653c, x, y + 0.025, 0);
+  // 마루 널 + 중앙 융단. 2~5층 마루는 계단 구멍 위를 덮지 않는다.
+  for (const r of yellowCraneFloorPlankRects(f)) {
+    const cx = (r.minX + r.maxX) / 2;
+    p.box(r.maxX - r.minX, 0.05, r.maxZ - r.minZ,
+      (Math.round(cx * 10) % 2) ? 0x9a7448 : 0x8a653c,
+      cx, y + 0.025, (r.minZ + r.maxZ) / 2);
+  }
   p.box(Math.min(13, f.coreW - 8), 0.07, 6.4, f.floor % 2 ? 0x8a3a34 : 0x2e5a58, -2.5, y + 0.06, 1.2);
   p.box(Math.min(12, f.coreW - 9), 0.08, 5.5, GOLD_LIGHT, -2.5, y + 0.065, 1.2);
-  // 천장 들보 + 실내 기둥.
-  for (let x = -hw + 2.5; x < hw - 1; x += 4.4)
-    p.box(0.34, 0.4, f.coreD - 0.6, WOOD_DARK, x, y + 3.72, 0);
+  // 천장 들보 + 실내 기둥. 들보는 계단 구멍 아래 머리 공간을 침범하지 않는다.
+  for (const r of yellowCraneCeilingBeamRects(f))
+    p.box(r.maxX - r.minX, 0.4, r.maxZ - r.minZ, WOOD_DARK,
+      (r.minX + r.maxX) / 2, r.y, (r.minZ + r.maxZ) / 2);
   p.box(f.coreW - 0.6, 0.34, 0.4, TEAL_DARK, 0, y + 3.5, hd - 0.55);
   p.box(f.coreW - 0.6, 0.34, 0.4, TEAL_DARK, 0, y + 3.5, -hd + 0.55);
   for (const px of [-12, -6, 0, 6]) for (const pz of [-5, 5]) {
@@ -334,6 +342,16 @@ function buildFloorInterior(f) {
     p.box(5, 0.12, 0.13, VERMILION_DARK, 10.7, y + 3.22, -0.02);
     for (let z = -3.05; z <= -0.15; z += 0.72)
       p.cyl(0.04, 0.055, 0.95, VERMILION, 8.2, y + 2.68, z, 6);
+  }
+  if (f.floor > 1) { // 계단 구멍 가장자리 난간(충돌체와 같은 자리, 도착참 출구는 비움)
+    p.box(0.13, 0.12, 6.4, VERMILION_DARK, 8, y + 1.02, -3.2);
+    p.box(0.1, 0.09, 6.4, WOOD_DARK, 8, y + 0.18, -3.2);
+    for (let z = -6.25; z <= -0.15; z += 0.87)
+      p.cyl(0.04, 0.055, 0.95, VERMILION, 8, y + 0.5, z, 6);
+    p.box(5.4, 0.12, 0.13, VERMILION_DARK, 10.7, y + 1.02, 0);
+    p.box(5.4, 0.09, 0.1, WOOD_DARK, 10.7, y + 0.18, 0);
+    for (let x = 8.35; x <= 13.25; x += 0.82)
+      p.cyl(0.04, 0.055, 0.95, VERMILION, x, y + 0.5, 0, 6);
   }
   // 층별 가구: 충돌체 스택(FURNITURE_STACKS)과 같은 자리에 두고 주제 장식만 바꾼다.
   const [altar, backTable, westScreen, eastScreen, ...tables] = FURNITURE_STACKS;
@@ -392,7 +410,8 @@ function buildFloorInterior(f) {
   for (const lx of [-11, -5.5, 0, 5.5, 11]) {
     if (Math.abs(lx) > hw - 2.5) continue;
     lanterns.push({ x: lx, y: y + 3.05, z: 3.2, sy: 1.25 });
-    lanterns.push({ x: lx, y: y + 3.05, z: -3.4, sy: 1.25 });
+    // 계단실 위 등롱은 중간참 머리 공간을 침범하므로 최상층에만 둔다.
+    if (!(f.floor < 5 && lx > 8)) lanterns.push({ x: lx, y: y + 3.05, z: -3.4, sy: 1.25 });
   }
   group.add(instanced(lanternGeo, glowMat(0xffb24a, 0.9), lanterns, "interior",
     { castShadow: false }));

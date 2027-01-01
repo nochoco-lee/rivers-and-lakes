@@ -116,7 +116,69 @@ export const YELLOW_CRANE_SIGN = Object.freeze({
   beamY: 4.02,
 });
 
+// 위층 바닥에서 실제로 열려 있어야 하는 계단 구멍(도착참·앞마당 제외).
+// 물리 플랫폼만 비우고 외관 상판·실내 마루를 통짜로 깔면 계단 난간이
+// 바닥을 뚫고 올라와 층간 이동이 막힌 것처럼 보인다(2027-01-01 5층 제보).
+export const YELLOW_CRANE_STAIRWELL_OPENINGS = Object.freeze([
+  Object.freeze({ minX: 8, maxX: 10.6, minZ: -6.8, maxZ: 0 }), // 아래 flight + 중간참 서쪽
+  Object.freeze({ minX: 10.6, maxX: 13.4, minZ: -4.2, maxZ: 0 }), // 위 flight + 중간참 동쪽
+]);
+
 const rect = (minX, maxX, minZ, maxZ, y, kind) => ({ minX, maxX, minZ, maxZ, y, kind });
+
+/** 외관 바닥 상판 조각. 2~5층은 계단 구멍을 비우고 도착참·앞마당만 남긴다. */
+export function yellowCraneFloorSlabRects(f) {
+  const bw = f.balconyW / 2, bd = f.balconyD / 2;
+  if (f.floor === 1) return [rect(-bw, bw, -bd, bd, f.y, "slab")];
+  const b = STAIR_BAY;
+  return [
+    rect(-bw, b.minX, -bd, bd, f.y, "slab"),
+    rect(b.maxX, bw, -bd, bd, f.y, "slab"),
+    rect(b.minX, b.maxX, b.maxZ, bd, f.y, "slab"),
+    rect(b.minX, b.maxX, -bd, b.minZ, f.y, "slab"),
+    rect(10.6, b.maxX, -7.4, -4.2, f.y, "arrival"),
+    rect(b.minX, 10.6, -7.4, -6.8, f.y, "apron"),
+  ];
+}
+
+function subtractZSegments(segments, cutMin, cutMax) {
+  const out = [];
+  for (const [minZ, maxZ] of segments) {
+    if (cutMax <= minZ || cutMin >= maxZ) { out.push([minZ, maxZ]); continue; }
+    if (cutMin > minZ) out.push([minZ, cutMin]);
+    if (cutMax < maxZ) out.push([cutMax, maxZ]);
+  }
+  return out.filter(([a, b]) => b - a > 0.01);
+}
+
+/** 실내 마루 널 조각. 2~5층은 계단 구멍 위를 덮지 않는다. */
+export function yellowCraneFloorPlankRects(f) {
+  const hw = f.coreW / 2, hd = f.coreD / 2, out = [];
+  for (let x = -hw + 0.7; x < hw - 0.4; x += 1.4) {
+    let segments = [[-hd + 0.35, hd - 0.35]];
+    if (f.floor > 1) {
+      for (const o of YELLOW_CRANE_STAIRWELL_OPENINGS)
+        if (x + 0.66 > o.minX && x - 0.66 < o.maxX)
+          segments = subtractZSegments(segments, o.minZ, o.maxZ);
+    }
+    for (const [minZ, maxZ] of segments)
+      out.push(rect(x - 0.66, x + 0.66, minZ, maxZ, f.y, "plank"));
+  }
+  return out;
+}
+
+/** 천장 들보 조각. 1~4층 들보는 위층 계단 구멍 아래 머리 공간을 침범하지 않는다. */
+export function yellowCraneCeilingBeamRects(f) {
+  const hw = f.coreW / 2, hd = f.coreD / 2, out = [];
+  for (let x = -hw + 2.5; x < hw - 1; x += 4.4) {
+    let segments = [[-hd + 0.3, hd - 0.3]];
+    if (f.floor < FLOOR_COUNT && x + 0.17 > STAIR_BAY.minX && x - 0.17 < STAIR_BAY.maxX)
+      segments = subtractZSegments(segments, STAIR_BAY.minZ, STAIR_BAY.maxZ);
+    for (const [minZ, maxZ] of segments)
+      out.push(rect(x - 0.17, x + 0.17, minZ, maxZ, f.y + 3.72, "beam"));
+  }
+  return out;
+}
 
 // 큰 바닥판을 한 장으로 등록하면 경사 판정이 위층 바닥을 절벽으로 오인할 수 있어
 // 면적 280㎡ 이하 띠로 나눈다(collision-core의 area>=300 지형 판정 회피).
