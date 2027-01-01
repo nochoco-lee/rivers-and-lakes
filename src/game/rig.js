@@ -71,7 +71,8 @@ export function loadSharedClips(url) {
     const { json, bin } = parseGltfBuffer(await res.arrayBuffer());
     const canonicalHips = (json.extras && json.extras.canonicalHips) || [0, 1, 0];
     const defs = Object.fromEntries(((json.extras && json.extras.clips) || []).map((c) => [c.name, c]));
-    const clips = {}, list = [];
+    const richDefs = (json.extras && json.extras.clipDefs && !Array.isArray(json.extras.clipDefs)) ? json.extras.clipDefs : {};
+    const clips = {}, list = [], meta = {};
     for (const anim of json.animations || []) {
       const tracks = [];
       for (const ch of anim.channels) {
@@ -85,12 +86,13 @@ export function loadSharedClips(url) {
       }
       const duration = Math.max(...tracks.map((t) => t.times[t.times.length - 1]));
       const clip = new THREE.AnimationClip(anim.name, duration, tracks);
-      const def = defs[anim.name] || {};
-      clip.userData = { loop: def.loop !== false, duration, canonicalHips };
+      const merged = { ...(defs[anim.name] || {}), ...(richDefs[anim.name] || {}) };
+      clip.userData = { ...merged, loop: merged.loop !== false, duration, canonicalHips };
+      meta[anim.name] = clip.userData;
       clips[anim.name] = clip;
       list.push(clip);
     }
-    return { clips, list, canonicalHips, meta: defs };
+    return { clips, list, canonicalHips, meta };
   })();
   _clipCache.set(url, promise);
   promise.catch(() => _clipCache.delete(url));

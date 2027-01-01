@@ -1,0 +1,292 @@
+// tests/basic-attack-clips.test.ts — 기본 공격 단타 클립(A안) 회귀 테스트
+//
+// PR #33 의 2.0s 통짜 punch(4연타)·kick(3연타)를 1타씩 7개 단타 클립(punch_1~4 · kick_1~3)으로
+// 분리하고, 발도 시 무기 강제 수납(stow)을 제거하며, 초식이 기본 공격 클립을 즉시 캔슬하도록 바꾼 것을 고정한다.
+//   · shared_anims.gltf: 13클립 순서, 기존 6클립(idle·walk·bow·raise_arms·baeboshin·swim) 데이터 해시 보존
+//   · 단타 7클립: 길이 0.45~0.55s · loop:false · 정점 0.15~0.24s(35~45%) · 시작/끝 중립 · 킥 디딤발 지면 고정
+//   · 콤보 스텝핑(src/game/basic-attack.js): 1.1s 유예 창 안 순환 진행·창 경과 시 1타 리셋·timeScale=attackSpeedFactor
+//   · 런타임 계약(hero-player.js·actions.js 정적 확인): stow 제거, 무기 유지, 무장 게이트 유지, 초식 즉시 캔슬
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+// @ts-ignore — 순수 JS 모듈
+import {
+  BASIC_ATTACK_SEQUENCE, PUNCH_COMBO, KICK_COMBO, BASIC_ATTACK_COMBO_WINDOW,
+  BASIC_ATTACK_RECOVERY_TAIL, isBareHandClip, createBasicAttackCombo,
+  resetBasicAttackCombo, nextBasicAttack,
+} from "../src/game/basic-attack.js";
+// @ts-ignore — 모델 빌더 스크립트(순수 JS ESM)
+import * as ANIM from "../tools/models/animations.mjs";
+// @ts-ignore — 공용 24본 스켈레톤 수학
+import { CHARACTER_JOINTS, makeSkeleton, fk, MIXAMO_PREFIX as PREFIX } from "../tools/models/skeleton.mjs";
+
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const gltfText = read("../assets/models/shared_anims.gltf");
+const gltf = JSON.parse(gltfText);
+const bin: Buffer = Buffer.from(gltf.buffers[0].uri.split(",")[1], "base64");
+
+const BASIC = ["punch_1", "punch_2", "punch_3", "punch_4", "kick_1", "kick_2", "kick_3"];
+const CORE6 = ["idle", "walk", "bow", "raise_arms", "baeboshin", "swim"];
+
+function accessorBytes(idx: number): Buffer {
+  const a = gltf.accessors[idx], v = gltf.bufferViews[a.bufferView];
+  const ncomp = { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type as "SCALAR" | "VEC3" | "VEC4"];
+  const off = (v.byteOffset || 0) + (a.byteOffset || 0);
+  return bin.subarray(off, off + a.count * 4 * ncomp);
+}
+function clipInfo(anim: any) {
+  let dur = 0, keys = 0;
+  const h = createHash("sha256");
+  h.update(anim.name);
+  for (const ch of anim.channels) {
+    const s = anim.samplers[ch.sampler];
+    const t = accessorBytes(s.input);
+    dur = Math.max(dur, t.readFloatLE(t.length - 4));
+    keys = Math.max(keys, t.length / 4);
+    h.update(JSON.stringify({ node: ch.target.node, path: ch.target.path, interp: s.interpolation }));
+    h.update(t);
+    h.update(accessorBytes(s.output));
+  }
+  return { name: anim.name as string, dur, keys, hash: h.digest("hex"), channels: anim.channels.length };
+}
+const baked = new Map<string, ReturnType<typeof clipInfo>>(
+  gltf.animations.map((a: any) => [a.name, clipInfo(a)]));
+
+// ============================================================
+// 1) 공용 클립 라이브러리 — 13클립 · 기존 통짜 punch/kick 제거
+// ============================================================
+test("shared_anims.gltf: 13클립 순서(기존 6 + 단타 7)이고 통짜 punch/kick 은 사라졌다", () => {
+  const names = gltf.animations.map((a: any) => a.name);
+  assert.deepEqual(names, [...CORE6, ...BASIC]);
+  assert.equal(names.includes("punch"), false, "2.0s 통짜 punch 제거");
+  assert.equal(names.includes("kick"), false, "2.0s 통짜 kick 제거");
+  assert.deepEqual(gltf.extras.clips.map((c: any) => c.name), names);
+  assert.deepEqual(gltf.extras.clipDefs.map((c: any) => c.name), names);
+  // 어떤 채널도 scale 을 건드리지 않는다 (AnimationMixer 가 bone.scale 을 덮지 않음)
+  const paths = gltf.animations.flatMap((a: any) => a.channels.map((c: any) => c.target.path));
+  assert.equal(paths.filter((p: string) => p === "scale").length, 0);
+});
+
+test("기존 6클립(idle·walk·bow·raise_arms·baeboshin·swim)은 데이터 해시가 그대로 보존됐다", () => {
+  const PINNED: Record<string, string> = {
+    idle: "8452a3ac8fbae84c62b23e659106435ea8e76638b2499edfa18b84c4c50e87d7",
+    walk: "8c61fbc721de18ed425d2fe1b525fb9e36e12208d16cf896969f6b6e1f33df80",
+    bow: "ba1dd17e490a77a1afee34c739b5f2767b6c7c3d9a753100ecf62999df6c216e",
+    raise_arms: "cb014069de3eb84f2e549d19e9b86cddda79881249cc0088b5ad9bcfe08ccbe1",
+    baeboshin: "764ca54b20d18af07063794b26e4d4af16e8779ff1fb95a05296a094568edb2d",
+    swim: "db3a2fbca01d1c0af292c916551bb56f010c0dbcc0e8e87e340bc265b3563d3b",
+  };
+  for (const name of CORE6) {
+    const c = baked.get(name)!;
+    assert.equal(c.hash, PINNED[name], `${name} 데이터 해시 보존 (PR #33 main 기준)`);
+  }
+});
+
+// ============================================================
+// 2) 단타 7클립 — 길이·루프·정점
+// ============================================================
+test("단타 7클립: 길이 0.45~0.55s · loop:false · 정점 0.15~0.24s(전체의 35~45%) · 21키", () => {
+  assert.equal(BASIC.length, 7);
+  const defs = Object.fromEntries(gltf.extras.clipDefs.map((c: any) => [c.name, c]));
+  const infos = Object.fromEntries(gltf.extras.clips.map((c: any) => [c.name, c]));
+  for (const name of BASIC) {
+    const c = baked.get(name)!;
+    assert.ok(c.dur >= 0.45 && c.dur <= 0.55, `${name} duration ${c.dur}`);
+    assert.equal(c.keys, 21, `${name} keys`);
+    assert.equal(c.channels, 25, `${name} channels (24 rotation + Hips translation)`);
+    assert.equal(defs[name].duration, c.dur);
+    assert.equal(defs[name].loop, false, `${name} clipDefs loop:false`);
+    assert.equal(infos[name].loop, false, `${name} clips loop:false`);
+    const peak = defs[name].peak;
+    assert.ok(peak >= 0.15 && peak <= 0.24, `${name} peak ${peak}`);
+    assert.ok(peak >= 0.35 * c.dur && peak <= 0.45 * c.dur, `${name} peak ${peak} = ${(peak / c.dur * 100).toFixed(0)}%`);
+    assert.equal(peak, 0.2);
+  }
+});
+
+test("단타 포즈: 펀치 4종은 0.20s 정점 · 시작/끝 중립(모든 채널 0)", () => {
+  const ang = (q: number[]) => 2 * Math.acos(Math.min(1, Math.abs(q[3])));
+  const energy = (pose: Record<string, number[]>) =>
+    Object.entries(pose).filter(([b]) => b !== PREFIX + "Hips").reduce((s, [, q]) => s + ang(q), 0);
+  for (const n of [1, 2, 3, 4]) {
+    let best = -1, bestT = 0;
+    for (let i = 0; i <= 50; i++) {
+      const t = i * 0.01, e = energy(ANIM.punchStrikePose(t, n));
+      if (e > best) { best = e; bestT = t; }
+    }
+    assert.ok(bestT >= 0.15 && bestT <= 0.24, `punch_${n} peak t=${bestT}`);
+    assert.ok(Math.abs(bestT - 0.2) < 1e-9, `punch_${n} peak=0.20s`);
+    assert.ok(best > 6, `punch_${n} 뚜렷한 타격 자세 (energy ${best.toFixed(2)})`);
+    assert.ok(energy(ANIM.punchStrikePose(0, n)) < 1e-6, `punch_${n} 시작 중립`);
+    assert.ok(energy(ANIM.punchStrikePose(0.5, n)) < 1e-6, `punch_${n} 끝 중립`);
+    // 끝 0.12s(0.38→0.50)는 중립으로 회수
+    assert.ok(energy(ANIM.punchStrikePose(0.5, n)) < energy(ANIM.punchStrikePose(0.38, n)) + 1e-6);
+    assert.ok(energy(ANIM.punchStrikePose(0.5, n)) < energy(ANIM.punchStrikePose(0.3, n)) * 0.05);
+  }
+});
+
+// 킥: 차는 발 앞꿈치(+Z)가 0.20s 에 최대 신전, 디딤발 바닥은 지면(0) 고정
+const SKEL = makeSkeleton(CHARACTER_JOINTS);
+const SOLE_PTS = [
+  { frame: "Foot", rel: [0, -0.111, -0.053] }, { frame: "Foot", rel: [0, -0.111, 0.040] },
+  { frame: "ToeBase", rel: [0, -0.018, 0.004] }, { frame: "ToeBase", rel: [0, -0.008, 0.074] },
+];
+const rotV = (q: number[], v: number[]) => {
+  const [x, y, z, w] = q, [vx, vy, vz] = v;
+  const ix = w * vx + y * vz - z * vy, iy = w * vy + z * vx - x * vz, iz = w * vz + x * vy - y * vx, iw = -x * vx - y * vy - z * vz;
+  return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x];
+};
+function kickFrame(n: number, t: number, side: "Left" | "Right") {
+  const pose = ANIM.kickStrikePose(t, n);
+  const hips = ANIM.kickStrikeHipsAt(t, [{ skel: SKEL, kind: "character" }], n);
+  const { worldPos, worldQuat } = fk(SKEL, pose, hips);
+  const idx = (nm: string) => SKEL.index.get(PREFIX + nm);
+  const toe = worldPos[idx(side + "ToeBase")];
+  const sole = (s: "Left" | "Right") => Math.min(...SOLE_PTS.map((pt) => {
+    const fi = idx(s + pt.frame);
+    return worldPos[fi][1] + rotV(worldQuat[fi], pt.rel)[1];
+  }));
+  const total = Object.fromEntries(Object.entries(pose).filter(([b]) => b !== PREFIX + "Hips")
+    .map(([b, q]) => [b, 2 * Math.acos(Math.min(1, Math.abs((q as number[])[3])))]));
+  return { toes: toe[2], soleL: sole("Left"), soleR: sole("Right"), energy: Object.values(total).reduce((a, b) => a + b, 0),
+    hipsY: hips[1], x: hips[0] };
+}
+test("킥 3종: 0.20s 에 차는 발이 최대로 뻗고 · 디딤발 바닥이 지면(y≈0.004)에 고정 · 시작/끝 중립", () => {
+  for (const n of [1, 2, 3]) {
+    const side = ANIM.KICK_STRIKES[n].side === "L" ? "Left" : "Right";
+    const stance = side === "Left" ? "Right" : "Left";
+    let maxReach = -Infinity;
+    for (let i = 0; i <= 50; i++) maxReach = Math.max(maxReach, kickFrame(n, i * 0.01, side).toes);
+    const atPeak = kickFrame(n, 0.2, side);
+    assert.ok(atPeak.toes >= 0.97 * maxReach, `kick_${n} 0.20s 신전 ${atPeak.toes.toFixed(3)} vs max ${maxReach.toFixed(3)}`);
+    assert.ok(atPeak.toes > kickFrame(n, 0.1, side).toes + 0.3, `kick_${n} 0.10s 대비 크게 뻗음`);
+    assert.ok(atPeak.toes > kickFrame(n, 0.4, side).toes + 0.3, `kick_${n} 0.40s 회수 후`);
+    // 디딤발 접지: 0.10·0.20·0.30s 모두 바닥 ~0.004m (발이 떠오르거나 파묻히지 않음)
+    for (const t of [0.1, 0.2, 0.3]) {
+      const f = kickFrame(n, t, side);
+      const y = stance === "Left" ? f.soleL : f.soleR;
+      assert.ok(Math.abs(y - 0.004) < 0.006, `kick_${n} t=${t} 디딤발 sole y=${y.toFixed(4)}`);
+      // 차는 발은 지면 아래로 파묻히지 않고, 정점(0.20s)과 잔심(0.30s)엔 뚜렷이 들려 있다
+      const kickFoot = side === "Left" ? f.soleL : f.soleR;
+      assert.ok(kickFoot >= y - 1e-3, `kick_${n} t=${t} 차는 발이 땅에 파묻히지 않음 (${kickFoot.toFixed(3)})`);
+      if (t >= 0.2) assert.ok(kickFoot > y + 0.15, `kick_${n} t=${t} 차는 발이 들림 (${kickFoot.toFixed(3)} > ${y.toFixed(3)})`);
+    }
+    assert.ok(kickFrame(n, 0, side).energy < 0.25, `kick_${n} 시작 중립에 가까움`);
+    assert.ok(kickFrame(n, 0.5, side).energy < 0.25, `kick_${n} 끝 중립에 가까움`);
+    // 끝 0.12s(0.38→0.50)는 회수 구간: 에너지가 단조 감소해 중립으로 돌아간다
+    const e38 = kickFrame(n, 0.38, side).energy, e42 = kickFrame(n, 0.42, side).energy, e50 = kickFrame(n, 0.5, side).energy;
+    assert.ok(e42 < e38 && e50 < e42 * 0.3, `kick_${n} 회수 단조 감소 (${e38.toFixed(2)}→${e42.toFixed(2)}→${e50.toFixed(2)})`);
+  }
+});
+
+// ============================================================
+// 3) 콤보 스텝핑 (src/game/basic-attack.js)
+// ============================================================
+test("콤보: 1.1s 유예 창 안 재입력은 punch_1→kick_1→…→punch_4→다시 punch_1 로 순환한다", () => {
+  assert.equal(BASIC_ATTACK_COMBO_WINDOW, 1.1);
+  assert.deepEqual(PUNCH_COMBO, ["punch_1", "punch_2", "punch_3", "punch_4"]);
+  assert.deepEqual(KICK_COMBO, ["kick_1", "kick_2", "kick_3"]);
+  // 생성기(animations.mjs)의 클립 목록과 일치
+  assert.deepEqual(PUNCH_COMBO, [...ANIM.PUNCH_COMBO]);
+  assert.deepEqual(KICK_COMBO, [...ANIM.KICK_COMBO]);
+  assert.deepEqual([...BASIC_ATTACK_SEQUENCE].sort(), [...BASIC].sort(), "7클립을 한 번씩 모두 쓴다");
+  const st = createBasicAttackCombo();
+  let t = 10;
+  const got = [];
+  for (let i = 0; i < 8; i++) {
+    const pick = nextBasicAttack(st, t);
+    got.push(pick.clip);
+    // 펀치·킥 각 계열의 단계가 1→2→3→4 / 1→2→3 으로 오른다
+    if (pick.clip.startsWith("punch_")) assert.equal(pick.punchStep, Number(pick.clip.slice(-1)));
+    else assert.equal(pick.kickStep, Number(pick.clip.slice(-1)));
+    t += 0.45; // 기본 공격 쿨다운(0.45s)마다 연타 — 유예 창 안
+  }
+  assert.deepEqual(got, ["punch_1", "kick_1", "punch_2", "kick_2", "punch_3", "kick_3", "punch_4", "punch_1"]);
+});
+
+test("콤보: 유예 창(1.1s)이 지나면 1타로 초기화 · 경계 1.1s 는 이어지고 1.1s 초과는 리셋", () => {
+  const st = createBasicAttackCombo();
+  assert.equal(nextBasicAttack(st, 0).clip, "punch_1");
+  assert.equal(nextBasicAttack(st, 1.1).clip, "kick_1", "정확히 1.1s 이내 → 이어짐");
+  assert.equal(nextBasicAttack(st, 2.2 + 1.1001).clip, "punch_1", "창 경과 → 1타 리셋");
+  // 리셋 뒤 다시 콤보 시작
+  assert.equal(nextBasicAttack(st, 4.0).clip, "kick_1");
+  assert.equal(nextBasicAttack(st, 4.5).clip, "punch_2");
+  resetBasicAttackCombo(st);
+  assert.equal(nextBasicAttack(st, 4.6).clip, "punch_1");
+  // 시간 역행(비정상)도 새 콤보로 본다
+  assert.equal(nextBasicAttack(st, 1.0).clip, "punch_1");
+});
+
+test("콤보: timeScale 은 p.attackSpeedFactor 에 비례하고 비정상 값은 1 로 폴백", () => {
+  const st = createBasicAttackCombo();
+  assert.equal(nextBasicAttack(st, 0, 1).timeScale, 1);
+  assert.equal(nextBasicAttack(st, 0.5, 1.5).timeScale, 1.5);
+  assert.equal(nextBasicAttack(st, 1.0, 0.8).timeScale, 0.8);
+  assert.equal(nextBasicAttack(st, 1.5, 0).timeScale, 1);
+  assert.equal(nextBasicAttack(st, 2.0, NaN).timeScale, 1);
+  assert.equal(nextBasicAttack(st, 2.5, -2).timeScale, 1);
+});
+
+test("isBareHandClip: 단타 7클립만 맨손 클립이고 통짜 punch/kick·다른 클립은 false", () => {
+  for (const n of BASIC) assert.equal(isBareHandClip(n), true, n);
+  for (const n of ["idle", "walk", "punch", "kick", "baeboshin", "swim", "bow", null, undefined])
+    assert.equal(isBareHandClip(n), false, String(n));
+});
+
+// ============================================================
+// 4) 런타임 계약 — stow 제거 · 무기 유지 · 초식 즉시 캔슬
+// ============================================================
+test("hero-player.js: 발도 중 강제 수납(stow) 제거 — drawn 이면 무기와 검 궤적이 항상 유지된다", () => {
+  const hp = read("../src/game/hero-player.js");
+  assert.equal(/weaponStowedForClip/.test(hp), false, "stow 상태 변수 제거");
+  assert.equal(/actionClip === "punch"|actionClip === "kick"/.test(hp), false, "통짜 punch/kick 분기 제거");
+  assert.equal(/const stow =/.test(hp), false, "stow 계산 제거");
+  assert.match(hp, /current\.hand\.visible = drawn;/, "발도하면 손에 든 무기가 항상 보인다");
+  assert.match(hp, /current\.sheathed\.visible = !drawn && !current\.back;/, "칼집은 수납 상태에서만");
+  assert.match(hp, /person\.sword = current && drawn \? current\.hand : null;/, "검 궤적은 발도 중 항상 손 무기를 따라간다");
+  assert.match(hp, /weaponInHand: \(\) => !!\(drawn && current\)/, "무기 손에 든 상태 노출");
+  // 04f1cdc 통합: 맨손 단타 7클립 + baeboshin + palm_strike 등 무공 클립 재생 중에는 절차 오버레이를 억제한다
+  assert.match(hp, /const clipAttack = !!actionClip && actionClip !== "idle" && actionClip !== "walk" && actionClip !== "swim";/, "무공·단타 클립은 절차 오버레이를 억제");
+  assert.match(hp, /get actionClip\(\) \{ return actionClip; \}/, "actionClip 게터 노출(무공 재생기 교체 판단용)");
+  assert.match(hp, /BASIC_ATTACK_RECOVERY_TAIL/, "회수 구간에 보행으로 자연스럽게 빠져나간다");
+  assert.match(hp, /clipDur - act\.time <= BASIC_ATTACK_RECOVERY_TAIL\) actionClip = null;/, "끝 회수 구간(잔여 ≤0.12s) 이동 입력 → 보행 전환");
+  assert.match(hp, /if \(moving\) \{[\s\S]{0,260}rig\.playClip\("walk", \{ fade: 0\.18, loop: true, timeScale: gait\.rate \}\)/, "보행 클립이 페이드로 이어받는다");
+});
+
+test("hero-player.js: cancelActionClip 이 원샷 클립을 즉시 접고 절차 스윙 가중치를 올린다", () => {
+  const hp = read("../src/game/hero-player.js");
+  assert.match(hp, /function cancelActionClip\(\)/);
+  assert.match(hp, /if \(!actionClip\) return false;/);
+  assert.match(hp, /actionClip = null; actionInterruptible = true;/);
+  assert.match(hp, /rig\.playClip\("idle", \{ fade: 0\.06, loop: true \}\)/);
+  assert.match(hp, /overrideW = 1;/);
+  const apiStart = hp.indexOf("person.playerHero = {");
+  const api = hp.slice(apiStart, hp.indexOf('setWeapon("sword");', apiStart));
+  assert.match(api, /cancelActionClip/);
+  assert.match(api, /weaponInHand: \(\) => !!\(drawn && current\)/);
+});
+
+test("actions.js: 기본 공격은 무장 게이트를 유지하고, 맨손(무기 미착용) 경로에서만 콤보 클립을 재생한다", () => {
+  const acts = read("../src/game/actions.js");
+  // 게임 밸런스 규칙 보존: 비무장이면 일반 공격·무기 초식 불가
+  assert.match(acts, /if \(!isArmed\(\) && \(!technique \|\| technique\.requiresWeapon\)\) \{/, "무장 필수 게이트 유지");
+  assert.match(acts, /hero\.weaponInHand\(\)/, "무기를 손에 들었는지로 분기");
+  assert.match(acts, /!hero\.weaponInHand\(\)\) \{[\s\S]*?nextBasicAttack\(basicAttackCombo, attackClockSec\(\), p\.attackSpeedFactor \|\| 1\)/,
+    "맨손 경로에서만 콤보 스텝핑");
+  assert.match(acts, /hero\.playClip\(pick\.clip, \{ fade: 0\.08, loop: false, timeScale: pick\.timeScale \}\)/);
+  assert.equal(/basicAttackIdx/.test(acts), false, "PR #33 의 2클립 번갈아 재생 제거");
+  assert.equal(/"punch"|"kick"/.test(acts), false, "통짜 punch/kick 이름 사용 제거");
+});
+
+test("actions.js: 초식/무공 발동은 기본 공격 클립을 즉시 캔슬한다 (공격 초식·방어·경공 모두)", () => {
+  const acts = read("../src/game/actions.js");
+  // tryAttack({ technique }) 경로
+  assert.match(acts, /if \(technique\) \{[\s\S]{0,220}hero\.cancelActionClip\?\.\(\);/, "공격 초식 즉시 캔슬");
+  // 방어·경공 초식 경로
+  assert.match(acts, /playerMesh\?\.playerHero\?\.cancelActionClip\?\.\(\); \/\/ 방어 초식/);
+  assert.match(acts, /playerMesh\?\.playerHero\?\.cancelActionClip\?\.\(\); \/\/ 경공 초식/);
+  // 무기 든 기본 공격 때 남아 있는 맨손 클립도 접는다
+  assert.match(acts, /else if \(isBareHandClip\(hero\.currentClip\)\) \{[\s\S]{0,120}hero\.cancelActionClip\?\.\(\);/);
+});

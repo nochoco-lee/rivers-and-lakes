@@ -466,44 +466,38 @@ export function swimHips(t) {
 }
 
 // ============================================================
-//  7) punch — 2.0s 원샷: 범인의 기본 주먹질 연타 (좌 → 우 → 좌 → 우)
-//     특정 문파 무공이 아니라 일반인이 양손을 번갈아 내지르는 현실적인 연속 주먹질.
-//     0.00–0.22 가드 준비 · 0.22–0.46 왼손 잽 · 0.46–0.64 회수/감기
-//     0.64–0.90 오른손 스트레이트 · 0.90–1.10 회수 · 1.10–1.34 왼손 훅/직권
-//     1.34–1.52 큰 감기 · 1.52–1.78 오른손 강한 마무리 스트레이트 · 1.78–2.00 중립 복귀
+//  7) punch_1 ~ punch_4 — 0.5s 원샷: 범인의 기본 주먹질을 1타씩 분리한 단타 클립
+//     punch_1 왼손 잽 · punch_2 오른손 스트레이트 · punch_3 왼손 훅 · punch_4 오른손 마무리 스트레이트
+//     각 클립: 0.00–0.06 가드 준비 · 0.07–0.20 타격 정점(peak=0.20s, 40%) · 0.20–0.38 회수 · 0.38–0.50 중립 복귀
+//     · 버튼 1회 = 1클립 = 피해 판정 1회. 콤보로 이어 칠 때는 다음 클립과 fade 0.08s 로 이어 붙인다.
+//     · 끝 0.12s(0.38→0.50)는 모든 채널을 0(중립)으로 회수해 idle·walk 로의 페이드가 매끄럽다.
+//     · Hips 높이는 punchStrikeHipsAt 이 두 리그 발바닥 최저점에 맞춰 계산한다.
 // ============================================================
+export const PUNCH_DUR = 0.5;
+export const PUNCH_PEAK = 0.20;
 const PUNCH_KEYS = {
-  // 전체 전투 자세 엔벨로프(가드 높이·무릎 탄력)
-  guard: [[0, 0], [0.18, 1], [1.74, 1], [1.96, 0], [2.0, 0]],
-  // 왼주먹 확장 (1차 0.34, 3차 1.22)
-  lPunch: [[0, 0], [0.22, 0], [0.34, 1], [0.41, 0.92], [0.54, 0], [1.08, 0], [1.22, 1], [1.29, 0.92], [1.44, 0], [2.0, 0]],
-  // 오른주먹 확장 (2차 0.77, 4차 마무리 1.64 — 더 강하게)
-  rPunch: [[0, 0], [0.60, 0], [0.76, 1], [0.84, 0.92], [0.98, 0], [1.48, 0], [1.64, 1.10], [1.73, 0.98], [1.90, 0], [2.0, 0]],
-  // 왼손 3차 훅 성향(조금 바깥으로 감아 들어감)
-  lHook: [[0, 0], [1.06, 0], [1.18, 0.65], [1.26, 0.45], [1.40, 0], [2.0, 0]],
-  // 상체 비틀림(Y+ = 오른어깨 앞, Y- = 왼어깨 앞)
-  twist: [
-    [0, 0], [0.18, -0.10], [0.34, -0.46], [0.42, -0.40], [0.58, -0.16],
-    [0.76, 0.56], [0.85, 0.48], [1.04, 0.14], [1.22, -0.52], [1.30, -0.42],
-    [1.46, -0.26], [1.64, 0.68], [1.74, 0.56], [1.96, 0], [2.0, 0],
-  ],
-  // 체중 앞으로 실림(발 스텝)
-  lean: [
-    [0, 0], [0.18, 0.16], [0.34, 0.24], [0.56, 0.14], [0.76, 0.30],
-    [1.04, 0.16], [1.22, 0.28], [1.46, 0.16], [1.64, 0.38], [1.78, 0.22], [1.96, 0], [2.0, 0],
-  ],
-  // 오른 뒷발 뒤꿈치 미세 들림 (오른 스트레이트 추진)
-  rDrive: [[0, 0], [0.64, 0], [0.78, 0.85], [0.92, 0.15], [1.48, 0], [1.65, 1], [1.80, 0.20], [1.95, 0], [2.0, 0]],
+  // 전체 전투 자세 엔벨로프: 0.06s 만에 가드, 끝 0.12s(0.38→0.50)는 중립으로 회수
+  guard: [[0, 0], [0.06, 1], [0.38, 1], [PUNCH_DUR, 0]],
+  // 타격 1회 펄스: 0.07s 준비 → 0.20s 정점(1.0) → 0.27s 잔심(0.9) → 0.40s 완전 회수
+  hit: [[0, 0], [0.07, 0], [PUNCH_PEAK, 1], [0.27, 0.9], [0.40, 0], [PUNCH_DUR, 0]],
+};
+export const PUNCH_STRIKES = {
+  1: { name: "punch_1", hand: "L", label: "왼손 잽", twist: -0.44, lean: 0.22, drive: 0, hook: 0 },
+  2: { name: "punch_2", hand: "R", label: "오른손 스트레이트", twist: 0.56, lean: 0.30, drive: 0.85, hook: 0 },
+  3: { name: "punch_3", hand: "L", label: "왼손 훅", twist: -0.50, lean: 0.26, drive: 0, hook: 0.65 },
+  4: { name: "punch_4", hand: "R", label: "오른손 마무리 스트레이트", twist: 0.68, lean: 0.38, drive: 1.0, hook: 0 },
 };
 
-export function punchPose(t) {
+export function punchStrikePose(t, n = 1) {
+  const spec = PUNCH_STRIKES[n] || PUNCH_STRIKES[1];
   const g = easeKeys(PUNCH_KEYS.guard, t);
-  const lp = easeKeys(PUNCH_KEYS.lPunch, t);
-  const rp = easeKeys(PUNCH_KEYS.rPunch, t);
-  const lh = easeKeys(PUNCH_KEYS.lHook, t);
-  const tw = easeKeys(PUNCH_KEYS.twist, t);
-  const lean = easeKeys(PUNCH_KEYS.lean, t);
-  const rDrive = easeKeys(PUNCH_KEYS.rDrive, t);
+  const s = easeKeys(PUNCH_KEYS.hit, t);
+  const lp = spec.hand === "L" ? s : 0;
+  const rp = spec.hand === "R" ? s : 0;
+  const lh = spec.hand === "L" ? spec.hook * s : 0;
+  const tw = spec.twist * s;
+  const lean = spec.lean * s;
+  const rDrive = spec.drive * s;
 
   // 골반은 과하게 흔들지 않고 회전만 살짝 따라간다
   const hipsQ = qEuler(0.06 * lean, 0.24 * tw, 0);
@@ -523,10 +517,10 @@ export function punchPose(t) {
   const lBend = -1.62 * g + 1.48 * lp - 0.56 * lh;
   const LA = baeArm(lArmY, lArmX, lArmZ, Math.min(-0.08 * g, lBend));
 
-  const rArmX = -0.58 * g - 1.06 * Math.min(1, rp) - 0.06 * Math.max(0, rp - 1) + 0.18 * lp;
-  const rArmY = -0.72 * tw - 0.26 * Math.min(1, rp);
-  const rArmZ = -0.16 * g + 0.08 * Math.min(1, rp);
-  const rBend = -1.62 * g + 1.50 * Math.min(1, rp);
+  const rArmX = -0.58 * g - 1.06 * rp + 0.18 * lp;
+  const rArmY = -0.72 * tw - 0.26 * rp;
+  const rArmZ = -0.16 * g + 0.08 * rp;
+  const rBend = -1.62 * g + 1.50 * rp;
   const RA = baeArm(rArmY, rArmX, rArmZ, Math.min(-0.08 * g, rBend));
 
   // 다리: 왼발 살짝 앞 스탠스, 오른 뒷발로 체중 추진
@@ -549,11 +543,11 @@ export function punchPose(t) {
     RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: toeR,
   });
 }
-export function punchHipsAt(t, skels) {
-  const pose = punchPose(t);
-  const lean = easeKeys(PUNCH_KEYS.lean, t);
-  const rDrive = easeKeys(PUNCH_KEYS.rDrive, t);
-  const x = 0, z = 0.06 * lean + 0.05 * rDrive;
+export function punchStrikeHipsAt(t, skels, n = 1) {
+  const spec = PUNCH_STRIKES[n] || PUNCH_STRIKES[1];
+  const s = easeKeys(PUNCH_KEYS.hit, t);
+  const pose = punchStrikePose(t, n);
+  const x = 0, z = (0.06 * spec.lean + 0.05 * spec.drive) * s;
   let sum = 0;
   for (const { skel, kind } of skels) {
     const { worldPos, worldQuat } = fk(skel, pose, [x, 0, z]);
@@ -564,54 +558,40 @@ export function punchHipsAt(t, skels) {
 }
 
 // ============================================================
-//  8) kick — 2.0s 원샷: 범인의 기본 발길질 연타 (왼발 → 오른발 → 왼발 강타)
-//     0.00–0.18 균형 가드 · 0.18–0.60 왼발 앞차기 · 0.60–0.74 디딤 전환
-//     0.74–1.18 오른발 앞차기 · 1.18–1.34 디딤 전환
-//     1.34–1.80 왼발 강한 마무리 차기 · 1.80–2.00 중립 복귀
-//     · 디딤발은 월드 기준 발바닥이 지면(y=0)에 고정되도록 kickHipsAt 이 높이를 맞춘다.
+//  8) kick_1 ~ kick_3 — 0.5s 원샷: 범인의 기본 발길질을 1타씩 분리한 단타 클립
+//     kick_1 왼발 앞차기 · kick_2 오른발 앞차기 · kick_3 왼발 강한 마무리 차기
+//     각 클립: 0.00–0.06 가드 · 0.06–0.13 무릎 당김(chamber) · 0.20 타격 정점(ext=1.0, 40%)
+//     · 0.20–0.36 회수 · 0.38–0.50 중립 복귀
+//     · 디딤발은 월드 기준 발바닥이 지면(y=0)에 고정되도록 kickStrikeHipsAt 이 높이를 맞춘다.
 // ============================================================
+export const KICK_DUR = 0.5;
+export const KICK_PEAK = 0.20;
 const KICK_KEYS = {
-  guard: [[0, 0], [0.16, 1], [1.80, 1], [1.97, 0], [2.0, 0]],
-  // 왼발 차기: 무릎 당김(lChamber) → 뻗기(lExt)
-  lChamber: [
-    [0, 0], [0.18, 0], [0.32, 1], [0.46, 0.90], [0.58, 0.12], [0.64, 0],
-    [1.30, 0], [1.46, 1.12], [1.62, 1.02], [1.78, 0.10], [1.84, 0], [2.0, 0],
-  ],
-  lExt: [
-    [0, 0], [0.30, 0], [0.41, 1], [0.49, 0.90], [0.57, 0],
-    [1.43, 0], [1.56, 1.08], [1.65, 0.96], [1.75, 0], [2.0, 0],
-  ],
-  // 오른발 차기
-  rChamber: [[0, 0], [0.74, 0], [0.89, 1.05], [1.04, 0.92], [1.16, 0.12], [1.22, 0], [2.0, 0]],
-  rExt: [[0, 0], [0.86, 0], [0.98, 1.05], [1.06, 0.92], [1.15, 0], [2.0, 0]],
-  // 차는 발 쪽으로 디딤발에 살짝 얹히는 반동 뒤로 젖힘 + 몸통 균형 회전
-  shiftX: [
-    [0, 0], [0.18, 0], [0.36, -0.055], [0.50, -0.045], [0.66, 0],
-    [0.88, 0.055], [1.04, 0.045], [1.22, 0],
-    [1.48, -0.06], [1.64, -0.05], [1.82, 0], [2.0, 0],
-  ],
-  // 상체 뒤로 젖힘(음수 = 뒤로 밸런스)
-  leanBack: [
-    [0, 0], [0.22, 0], [0.41, 1], [0.56, 0.15],
-    [0.78, 0], [0.98, 1.05], [1.14, 0.15],
-    [1.36, 0], [1.56, 1.20], [1.74, 0.12], [1.92, 0], [2.0, 0],
-  ],
-  // 골반 비틀림(Y+ = 오른어깨/오른엉덩이 앞)
-  twist: [
-    [0, 0], [0.22, 0], [0.41, -0.34], [0.58, 0],
-    [0.78, 0], [0.98, 0.36], [1.16, 0],
-    [1.36, 0], [1.56, -0.42], [1.76, 0], [2.0, 0],
-  ],
+  guard: [[0, 0], [0.06, 1], [0.38, 1], [KICK_DUR, 0]],
+  // 무릎 당김: 0.13s 에 다 들고 정점(0.20)까지 유지한 뒤 0.28s 에 접고 0.38s 에 내려놓는다
+  chamber: [[0, 0], [0.06, 0], [0.13, 1], [KICK_PEAK, 1], [0.28, 0.85], [0.38, 0], [KICK_DUR, 0]],
+  // 뻗기: 0.13s 준비 → 0.20s 정점(1.0) → 0.26s 잔심(0.92) → 0.36s 회수
+  ext: [[0, 0], [0.13, 0], [KICK_PEAK, 1], [0.26, 0.92], [0.36, 0], [KICK_DUR, 0]],
+  // 차는 쪽 반대로 체중이 실리며 디딤발 쪽 골반이 살짝 밀림
+  shift: [[0, 0], [0.07, 0], [KICK_PEAK, 1], [0.28, 0.8], [0.40, 0], [KICK_DUR, 0]],
+};
+export const KICK_STRIKES = {
+  1: { name: "kick_1", side: "L", label: "왼발 앞차기", lift: 1.0, shift: 1.0, twist: -0.34, leanBack: 1.0 },
+  2: { name: "kick_2", side: "R", label: "오른발 앞차기", lift: 1.0, shift: 1.0, twist: 0.36, leanBack: 1.0 },
+  3: { name: "kick_3", side: "L", label: "왼발 강타", lift: 1.06, shift: 1.12, twist: -0.42, leanBack: 1.20 },
 };
 
-export function kickPose(t) {
+export function kickStrikePose(t, n = 1) {
+  const spec = KICK_STRIKES[n] || KICK_STRIKES[1];
   const g = easeKeys(KICK_KEYS.guard, t);
-  const lc = easeKeys(KICK_KEYS.lChamber, t);
-  const le = easeKeys(KICK_KEYS.lExt, t);
-  const rc = easeKeys(KICK_KEYS.rChamber, t);
-  const re = easeKeys(KICK_KEYS.rExt, t);
-  const lb = easeKeys(KICK_KEYS.leanBack, t);
-  const tw = easeKeys(KICK_KEYS.twist, t);
+  const c = easeKeys(KICK_KEYS.chamber, t);
+  const e = easeKeys(KICK_KEYS.ext, t);
+  const s = easeKeys(KICK_KEYS.shift, t);
+  const lb = spec.leanBack * s;
+  const tw = spec.twist * s;
+  const left = spec.side === "L";
+  const lc = left ? c : 0, le = left ? e : 0;
+  const rc = left ? 0 : c, re = left ? 0 : e;
 
   // 상체는 발이 나갈 때 자연스럽게 뒤로 젖혀 균형 잡고, 고개는 상대를 정면 주시
   const hipsQ = qEuler(-0.08 * lb, 0.22 * tw, 0);
@@ -626,8 +606,8 @@ export function kickPose(t) {
   const RA = baeArm(0, -0.42 * g + 0.65 * re - 0.22 * le, -0.22 * g - 0.28 * re - 0.18 * le, -1.25 * g + 0.55 * re);
 
   // 다리: 차는 쪽은 허벅지를 높이 들고 무릎을 접었다가 앞으로 뻗고, 디딤발은 살짝만 굽혀 지탱
-  const lLift = Math.min(1.22, lc * 1.15);
-  const rLift = Math.min(1.22, rc * 1.15);
+  const lLift = Math.min(1.22, lc * 1.15 * spec.lift);
+  const rLift = Math.min(1.22, rc * 1.15 * spec.lift);
   const lKneeFlex = 0.20 * g + Math.max(0, lc - le * 0.92) * 1.45 - 0.14 * le;
   const rKneeFlex = 0.20 * g + Math.max(0, rc - re * 0.92) * 1.45 - 0.14 * re;
 
@@ -658,10 +638,12 @@ export function kickPose(t) {
     RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: toeR,
   });
 }
-export function kickHipsAt(t, skels) {
-  const pose = kickPose(t);
-  const x = easeKeys(KICK_KEYS.shiftX, t);
-  const z = -0.02 * easeKeys(KICK_KEYS.leanBack, t);
+export function kickStrikeHipsAt(t, skels, n = 1) {
+  const spec = KICK_STRIKES[n] || KICK_STRIKES[1];
+  const s = easeKeys(KICK_KEYS.shift, t);
+  const pose = kickStrikePose(t, n);
+  const x = (spec.side === "L" ? -0.055 : 0.055) * spec.shift * s;
+  const z = -0.02 * spec.leanBack * s;
   let sum = 0;
   for (const { skel, kind } of skels) {
     const { worldPos, worldQuat } = fk(skel, pose, [x, 0, z]);
@@ -671,7 +653,15 @@ export function kickHipsAt(t, skels) {
   return [x, -sum / skels.length, z];
 }
 
-/** 8개 공용 클립 정의 → writeAnimsGltf 입력 형식 */
+export const PUNCH_COMBO = ["punch_1", "punch_2", "punch_3", "punch_4"];
+export const KICK_COMBO = ["kick_1", "kick_2", "kick_3"];
+/** 7개 단타 기본 공격 클립 메타 (런타임 src/game/basic-attack.js 와 같은 이름·순서) */
+export const BASIC_ATTACK_CLIPS = [
+  ...Object.values(PUNCH_STRIKES).map((s) => ({ name: s.name, kind: "punch", hand: s.hand, label: s.label, duration: PUNCH_DUR, peak: PUNCH_PEAK, loop: false })),
+  ...Object.values(KICK_STRIKES).map((s) => ({ name: s.name, kind: "kick", hand: s.side, label: s.label, duration: KICK_DUR, peak: KICK_PEAK, loop: false })),
+];
+
+/** 13개 공용 클립 정의 → writeAnimsGltf 입력 형식 */
 export function buildClips() {
   const idle = bakeClip({ name: "idle", duration: 2.4, keys: 25, poseFn: idlePose, hipsFn: idleHips, loop: true });
   const walk = bakeClip({ name: "walk", duration: 1.0, keys: 33, poseFn: walkPose, hipsFn: (t) => walkHipsAt(t, SKELS), loop: true });
@@ -679,9 +669,16 @@ export function buildClips() {
   const raise_arms = bakeClip({ name: "raise_arms", duration: 2.0, keys: 25, poseFn: raisePose, hipsFn: raiseHips, loop: false });
   const baeboshin = bakeClip({ name: "baeboshin", duration: 2.2, keys: 45, poseFn: baeboshinPose, hipsFn: (t) => baeboshinHipsAt(t, SKELS), loop: false });
   const swim = bakeClip({ name: "swim", duration: SWIM_DUR, keys: 33, poseFn: swimPose, hipsFn: swimHips, loop: true });
-  const punch = bakeClip({ name: "punch", duration: 2.0, keys: 41, poseFn: punchPose, hipsFn: (t) => punchHipsAt(t, SKELS), loop: false });
-  const kick = bakeClip({ name: "kick", duration: 2.0, keys: 41, poseFn: kickPose, hipsFn: (t) => kickHipsAt(t, SKELS), loop: false });
-  return [idle, walk, bow, raise_arms, baeboshin, swim, punch, kick];
+  // 단타 기본 공격: 0.5s · 21키(0.025s 간격) → 정점 0.20s 가 정확히 샘플(index 8)에 잡힌다
+  const punches = [1, 2, 3, 4].map((n) => bakeClip({
+    name: `punch_${n}`, duration: PUNCH_DUR, keys: 21,
+    poseFn: (t) => punchStrikePose(t, n), hipsFn: (t) => punchStrikeHipsAt(t, SKELS, n), loop: false,
+  }));
+  const kicks = [1, 2, 3].map((n) => bakeClip({
+    name: `kick_${n}`, duration: KICK_DUR, keys: 21,
+    poseFn: (t) => kickStrikePose(t, n), hipsFn: (t) => kickStrikeHipsAt(t, SKELS, n), loop: false,
+  }));
+  return [idle, walk, bow, raise_arms, baeboshin, swim, ...punches, ...kicks];
 }
 
 export const CLIP_META = [
@@ -691,6 +688,5 @@ export const CLIP_META = [
   { name: "raise_arms", duration: 2.0, loop: false },
   { name: "baeboshin", duration: 2.2, loop: false },
   { name: "swim", duration: SWIM_DUR, loop: true },
-  { name: "punch", duration: 2.0, loop: false },
-  { name: "kick", duration: 2.0, loop: false },
+  ...BASIC_ATTACK_CLIPS.map((c) => ({ name: c.name, duration: c.duration, loop: false, peak: c.peak, kind: c.kind, hand: c.hand, label: c.label })),
 ];
