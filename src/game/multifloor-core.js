@@ -24,8 +24,9 @@ export const DOOR_W = 2.2;
 export const DOOR_H = 2.5;
 export const MAX_STAIR_SLOPE_DEG = 35;
 
-// 몸통·발코니 치수는 전 층 동일하다. 충돌체(XZ AABB+윗면)에는 아랫면이 없어
-// 층마다 발자국이 다르면 위층 벽·난간 충돌체가 아래층에 보이지 않는 벽으로 남기 때문이다.
+// 몸통·발코니 치수는 전 층 동일하다. 충돌체에는 층별 bottom(아랫면)이 있어 위층
+// 난간·벽이 아래층 동선을 막지 않는다(2027-01-01 입구 밀림 버그 수정). 그래도
+// 발자국 정렬은 낙하 착지·실루엣 일관성을 위해 유지한다.
 // 실루엣의 층감은 처마 5단과 최상층 지붕이 만들고, 발코니(41×25.5)·처마(42.8×27.3)는
 // 레이아웃 발자국(44.8×28) 안에 든다.
 const FLOOR_DIMS = Array.from({ length: 5 }, () => (
@@ -172,8 +173,8 @@ export const YELLOW_CRANE_PLATFORMS = Object.freeze([
     .map((l) => rect(l.minX, l.maxX, l.minZ, l.maxZ, l.y, "landing")),
 ]);
 
-function collider(minX, maxX, minZ, maxZ, top, kind) {
-  return { minX, maxX, minZ, maxZ, top, kind };
+function collider(minX, maxX, minZ, maxZ, top, kind, bottom) {
+  return { minX, maxX, minZ, maxZ, top, kind, bottom };
 }
 
 function floorColliders(f) {
@@ -181,39 +182,39 @@ function floorColliders(f) {
   const out = [];
   // 외벽: 정면만 문 구멍(폭 2.2m)을 비우고, 나머지는 통짜다.
   const segW = hw - DOOR_W / 2;
-  out.push(collider(-hw, -DOOR_W / 2, hd - t, hd, top, "wall"));
-  out.push(collider(DOOR_W / 2, hw, hd - t, hd, top, "wall"));
+  out.push(collider(-hw, -DOOR_W / 2, hd - t, hd, top, "wall", f.y));
+  out.push(collider(DOOR_W / 2, hw, hd - t, hd, top, "wall", f.y));
   // 인방은 충돌체를 두지 않는다: XZ 충돌체에는 아랫면이 없어 문을 막아 버린다.
-  out.push(collider(-hw, hw, -hd, -hd + t, top, "wall"));
-  out.push(collider(-hw, -hw + t, -hd, hd, top, "wall"));
-  out.push(collider(hw - t, hw, -hd, hd, top, "wall"));
+  out.push(collider(-hw, hw, -hd, -hd + t, top, "wall", f.y));
+  out.push(collider(-hw, -hw + t, -hd, hd, top, "wall", f.y));
+  out.push(collider(hw - t, hw, -hd, hd, top, "wall", f.y));
   void segW;
   // 발코니 난간: 1층 정면만 마당에서 들어오는 입구 틈을 비운다.
   // 난간 윗면은 바닥+1.05m라 걸어서는 못 넘고, 점프·경공으로는 넘어 탈출할 수 있다.
   const bw = f.balconyW / 2, bd = f.balconyD / 2, railTop = f.railTopY, rt = 0.14;
   if (f.floor === 1) {
-    out.push(collider(-bw, -1.8, bd - rt, bd, railTop, "rail"));
-    out.push(collider(1.8, bw, bd - rt, bd, railTop, "rail"));
+    out.push(collider(-bw, -1.8, bd - rt, bd, railTop, "rail", f.y));
+    out.push(collider(1.8, bw, bd - rt, bd, railTop, "rail", f.y));
   } else {
-    out.push(collider(-bw, bw, bd - rt, bd, railTop, "rail"));
+    out.push(collider(-bw, bw, bd - rt, bd, railTop, "rail", f.y));
   }
-  out.push(collider(-bw, bw, -bd, -bd + rt, railTop, "rail"));
-  out.push(collider(-bw, -bw + rt, -bd, bd, railTop, "rail"));
-  out.push(collider(bw - rt, bw, -bd, bd, railTop, "rail"));
+  out.push(collider(-bw, bw, -bd, -bd + rt, railTop, "rail", f.y));
+  out.push(collider(-bw, -bw + rt, -bd, bd, railTop, "rail", f.y));
+  out.push(collider(bw - rt, bw, -bd, bd, railTop, "rail", f.y));
   // 발코니 기둥(처마 받침): 정문 앞 중심은 비운다.
   for (const px of [-bw + 0.45, -17, -13, -8, -3.6, 3.6, 8, 13, 17, bw - 0.45]) {
     if (Math.abs(px) >= bw - 0.2 && Math.abs(px) > 14) continue;
-    out.push(collider(px - 0.18, px + 0.18, bd - 0.62, bd - 0.26, f.y + 3.7, "pillar"));
-    out.push(collider(px - 0.18, px + 0.18, -bd + 0.26, -bd + 0.62, f.y + 3.7, "pillar"));
+    out.push(collider(px - 0.18, px + 0.18, bd - 0.62, bd - 0.26, f.y + 3.7, "pillar", f.y));
+    out.push(collider(px - 0.18, px + 0.18, -bd + 0.26, -bd + 0.62, f.y + 3.7, "pillar", f.y));
   }
   for (const pz of [-bd + 0.45, -9, -5, 0, 5, 9, bd - 0.45]) {
-    out.push(collider(-bw + 0.26, -bw + 0.62, pz - 0.18, pz + 0.18, f.y + 3.7, "pillar"));
-    out.push(collider(bw - 0.62, bw - 0.26, pz - 0.18, pz + 0.18, f.y + 3.7, "pillar"));
+    out.push(collider(-bw + 0.26, -bw + 0.62, pz - 0.18, pz + 0.18, f.y + 3.7, "pillar", f.y));
+    out.push(collider(bw - 0.62, bw - 0.26, pz - 0.18, pz + 0.18, f.y + 3.7, "pillar", f.y));
   }
   // 실내 기둥 두 줄.
   for (const px of [-12, -6, 0, 6]) for (const pz of [-5, 5]) {
     if (px > STAIR_BAY.minX - 1 && pz < 0) continue;
-    out.push(collider(px - 0.22, px + 0.22, pz - 0.22, pz + 0.22, top, "column"));
+    out.push(collider(px - 0.22, px + 0.22, pz - 0.22, pz + 0.22, top, "column", f.y));
   }
   return out;
 }
@@ -223,30 +224,33 @@ function stairColliders() {
   for (const f of YELLOW_CRANE_FLOORS.slice(0, -1)) {
     const y = f.y, midY = y + FLIGHT_RISE, topY = y + FLOOR_RISE;
     // 계단실 구멍 가장자리 난간(위층 바닥에서 떨어지지 않게). 도착참 출구(z<-6.4)는 비운다.
-    out.push(collider(STAIR_BAY.minX - 0.07, STAIR_BAY.minX + 0.07, -6.4, 0, topY + 1.05, "stair-rail"));
-    out.push(collider(STAIR_BAY.minX, STAIR_BAY.maxX, -0.07, 0.07, topY + 1.05, "stair-rail"));
+    out.push(collider(STAIR_BAY.minX - 0.07, STAIR_BAY.minX + 0.07, -6.4, 0, topY + 1.05, "stair-rail", topY));
+    out.push(collider(STAIR_BAY.minX, STAIR_BAY.maxX, -0.07, 0.07, topY + 1.05, "stair-rail", topY));
     // 중간참 가장자리 난간.
-    out.push(collider(8.13, 8.27, -3.2, 0, midY + 1.05, "stair-rail"));
-    out.push(collider(8.2, 13.2, -0.07, 0.07, midY + 1.05, "stair-rail"));
+    out.push(collider(8.13, 8.27, -3.2, 0, midY + 1.05, "stair-rail", midY));
+    out.push(collider(8.2, 13.2, -0.07, 0.07, midY + 1.05, "stair-rail", midY));
     // 두 flight 사이 난간: 경사를 따라 4토막으로 나눈 충돌체.
     for (let i = 0; i < 4; i++) {
       const t0 = i / 4, t1 = (i + 1) / 4;
       out.push(collider(10.63, 10.77, -6.8 + FLIGHT_RUN * t0, -6.8 + FLIGHT_RUN * t1,
-        y + FLIGHT_RISE * t1 + 1.0, "stair-rail"));
-      out.push(collider(10.63, 10.77, -0.6 - FLIGHT_RUN * t1, -0.6 - FLIGHT_RUN * t0,
-        midY + FLIGHT_RISE * t1 + 1.0, "stair-rail"));
+        y + FLIGHT_RISE * t1 + 1.0, "stair-rail", y + FLIGHT_RISE * t0));
+      // 위 flight 쪽 칸막이 난간은 중간참 입구(z=-0.6)보다 0.9m 앞에서 끊는다.
+      // 끝까지 이으면 중간참 북쪽 난간과의 틈이 0.53m뿐이라 반경 0.42m 몸이
+      // 계단을 갈아타지 못하고 옆으로 밀린다(2027-01-01 입구 버그와 같은 종류).
+      out.push(collider(10.63, 10.77, -1.5 - (FLIGHT_RUN - 0.9) * t1, -1.5 - (FLIGHT_RUN - 0.9) * t0,
+        midY + FLIGHT_RISE * t1 + 1.0, "stair-rail", midY + FLIGHT_RISE * t0));
       // 바깥쪽 난간(아래 flight 서쪽·위 flight 동쪽).
       out.push(collider(8.13, 8.27, -6.8 + FLIGHT_RUN * t0, -6.8 + FLIGHT_RUN * t1,
-        y + FLIGHT_RISE * t1 + 1.0, "stair-rail"));
+        y + FLIGHT_RISE * t1 + 1.0, "stair-rail", y + FLIGHT_RISE * t0));
       out.push(collider(13.13, 13.27, -0.6 - FLIGHT_RUN * t1, -0.6 - FLIGHT_RUN * t0,
-        midY + FLIGHT_RISE * t1 + 1.0, "stair-rail"));
+        midY + FLIGHT_RISE * t1 + 1.0, "stair-rail", midY + FLIGHT_RISE * t0));
     }
   }
   return out;
 }
 
-// 실내 가구 충돌체. 충돌체에 아랫면이 없어 위층 가구 충돌체가 아래층을 막으므로,
-// 가구는 층마다 같은 자리(스택)에 두고 주제 장식만 바꾼다. 문→계단 동선과
+// 실내 가구 충돌체. bottom이 있어 위층 가구가 아래층을 막지는 않지만, 가구는
+// 층마다 같은 자리(스택)에 두고 주제 장식만 바꾼다. 문→계단 동선과
 // 정면 조망 통로(|x|<3.4, z>0)는 비운다.
 export const FURNITURE_STACKS = Object.freeze([
   { cx: -10.5, cz: -7.7, w: 8, d: 1.6, h: 1.15 },   // 뒤편 제단/서책장
@@ -265,7 +269,7 @@ function furnitureColliders() {
   for (const f of YELLOW_CRANE_FLOORS)
     for (const s of FURNITURE_STACKS)
       out.push(collider(s.cx - s.w / 2, s.cx + s.w / 2, s.cz - s.d / 2, s.cz + s.d / 2,
-        f.y + s.h, "furniture"));
+        f.y + s.h, "furniture", f.y));
   return out;
 }
 
