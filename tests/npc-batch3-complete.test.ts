@@ -190,10 +190,10 @@ test("소림 프로필 디렉터리 통합: shaolin.json 115명 gender(m 99 · f
   const dataJs = read("../src/game/data.js");
   assert.ok(!dataJs.includes("NPC_PROFILES_EMBEDDED"), "data.js 내장 프로필 미러 제거");
   assert.ok(!dataJs.includes("data/npc-profiles.json"), "data.js 구 프로필 fetch 제거");
-  // 프로필 미러 제거 당시 1,290,637B → 의뢰 템플릿 260종 내장 동기화로 1,413,185B.
+  // 프로필 미러 제거 당시 1,290,495B → 아이템·의뢰 260종 내장 동기화로 1,448,274B.
   // 프로필 내장 부활 여부는 위 NPC_PROFILES_EMBEDDED 부재 단언이 지킨다.
   const after = bytesOf("../src/game/data.js");
-  assert.equal(after, 1_413_185, `data.js ${after}B (의뢰 260종 내장 포함)`);
+  assert.equal(after, 1_448_274, `data.js ${after}B (아이템·의뢰 260종 내장 포함)`);
 });
 
 // ---------- 3. Batch 3 진영 고증 DNA ----------
