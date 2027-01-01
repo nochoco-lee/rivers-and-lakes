@@ -12,7 +12,7 @@ import { showInfoCard, toast } from "./ui.js";
 import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js";
 import { onCrimeWitnessed } from "./hostility.js";
 import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js";
-import { askDirections, askablePlacesHere, bearingName, directionCostForPlayer, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js";
+import { askDirections, askHubDirections, askablePlacesHere, bearingName, directionCostForPlayer, groupAskablePlaces, nearbyHubPlacesHere, npcDirectionInfo, questTargetPlace } from "./directions.js";
 import { latestWorldNewsLine, onRoadBanditStruck, publishWorldNews, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js";
 import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js";
 import { applyNpcDecision, decideForNpc } from "./behavior.js";
@@ -1061,6 +1061,13 @@ export function showMenu(title, options, onCancel = null) {
   titleEl.textContent = title;
   titleEl.classList.toggle("info", String(title || "").includes("\n")); // 인물 카드 등 여러 줄 제목
   for (const opt of options) {
+    if (opt.header) {
+      // 스크롤 목록 그룹 제목 (선택 불가 행)
+      const h = document.createElement("div");
+      h.className = "menuHeader"; h.textContent = opt.label;
+      box.appendChild(h);
+      continue;
+    }
     const b = document.createElement("button");
     b.type = "button";
     b.className = "menuBtn"; b.textContent = opt.label;
@@ -1744,15 +1751,29 @@ export function tryInteract() {
     if (!S.wilderness) {
       const cost = directionCostForPlayer(npcDirectionInfo(n));
       opts.push({ label: `🧭 길 묻기${cost ? ` (길값 ${cost}냥)` : ""}`, fn: () => {
+        // 스크롤 목록: 퀘스트 대상 → 명소·전각 → 주요 시설 → 그 밖 →
+        // 성문 → 가까운 거점. 예전 9곳 제한으로 황학루가 잘렸다.
         const questPlace = questTargetPlace();
-        const places = sortAskablePlaces(askablePlacesHere(), S.player.pos, 9);
         const askOpts = [];
-        if (questPlace && questPlace.name.split(" (")[0] !== n.name)
-          askOpts.push({ label: `📜 ${questPlace.name} 어디요?`,
+        if (questPlace && questPlace.name.split(" (")[0] !== n.name) {
+          askOpts.push({ header: true, label: "📜 진행 중" });
+          askOpts.push({ label: `${questPlace.name} 어디요?`,
             fn: () => askDirections(n, questPlace) });
-        for (const pl of places)
-          askOpts.push({ label: `${pl.name} 어디요?`, fn: () => askDirections(n, pl) });
-        showMenu(`${n.name}에게 길 묻기 — 어디를 찾소?`, askOpts);
+        }
+        for (const group of groupAskablePlaces(askablePlacesHere(), S.player.pos)) {
+          askOpts.push({ header: true, label: group.title });
+          for (const pl of group.places)
+            askOpts.push({ label: `${pl.name} 어디요?`,
+              fn: () => askDirections(n, pl) });
+        }
+        const hubs = nearbyHubPlacesHere(6);
+        if (hubs.length) {
+          askOpts.push({ header: true, label: "🧭 가까운 거점" });
+          for (const hub of hubs)
+            askOpts.push({ label: `${hub.name} 가는 길은요?`,
+              fn: () => askHubDirections(n, hub) });
+        }
+        showMenu(`${n.name}에게 길 묻기 — 어디를 찾소? (목록을 스크롤하시오)`, askOpts);
       } });
     }
     const greeting = npcProfileGreeting(n);
