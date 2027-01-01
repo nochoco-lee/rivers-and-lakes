@@ -40,7 +40,7 @@ export function buildInnVillage() {
   M.innRoof = [roofL, roofR, ridge]; // 실내 진입 시 반투명 처리
   tagOccluder(innGroup, "shell"); // 벽·기둥·지붕만
   M.chunkGroup = savedChunkInn;
-  addPlatform(0, -8, 15.2, 10.8, 3.6);           // 지붕 윗면 (경공으로 착지 가능)
+  addPlatform(0, -8, 15.6, 11.5, 3.6);           // 지붕 윗면: 시각 지붕(폭 15.6, 처마 z ±5.74) 끝까지
   // 간판
   { // 객잔 문 앞 등불 + 실내 불빛
     const doorLamp = new THREE.Object3D(); doorLamp.position.set(0, 2.6, -2.4); M.chunkGroup.add(doorLamp);
@@ -131,7 +131,7 @@ export function buildInnVillage() {
     const dr = box(7.2, 0.25, 7.2, 0x3d2f3a, 18, 3.35, 7, M.chunkGroup, "roof");
     tagOccluderMesh(dr, "shell");
     dr.rotation.z = 0.1; M.denRoof.push(dr);
-    addPlatform(18, 7, 6.8, 6.8, 3.3);
+    addPlatform(18, 7, 7.2, 7.2, 3.3); // 시각 지붕 7.2×7.2 끝까지 (처마 빠짐 방지)
     const dsign = label("도박장 賭博場", "#ff9a8a"); dsign.position.set(14.6, 2.7, 7);
     dsign.scale.set(3.0, 0.75, 1); tagOccluder(dsign, "never");
     {

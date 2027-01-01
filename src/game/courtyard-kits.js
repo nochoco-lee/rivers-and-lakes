@@ -1671,7 +1671,7 @@ export function buildCourtyard(el) {
   tagOccluder(g, "never"); // 키트 부품은 카메라 가림 반투명 대상이 아니다
 
   // ── 충돌·플랫폼·물 구역 등록 (spec 그대로) ─────────────────────
-  for (const p of spec.platforms) addPlatform(p.x, p.z, p.w, p.d, p.top, { step: true });
+  for (const p of spec.platforms) addPlatform(p.x, p.z, p.w, p.d, p.top, { step: p.kind !== "roof" }); // 지붕은 step 아님(스폰 높이 오염 방지)
   for (const p of spec.polePlatforms || []) // 매화장 기둥 발판(하늘 기둥은 sky 플래그 — 잠금 없음, 24개 전부 진짜 발판)
     addPlatform(p.x, p.z, p.w, p.d, p.top, { step: true, sky: !!p.sky, tier: p.tier || 0, kind: p.kind || null });
   for (const c of spec.colliders) addCollider(c.x, c.z, c.w, c.d, c.top, { step: !!c.step, water: !!c.water });

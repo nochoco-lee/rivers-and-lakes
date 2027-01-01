@@ -16,6 +16,7 @@ import {
   PLUM_CLIMB_TIER_BELL_INDEX,
 } from "./plum-climb.js";
 import { herbSproutSlots, HERB_GRAND_SLOT_OFFSETS } from "./herb-gathering.js";
+import { roofPlatformStrips } from "./roof-platforms.js";
 
 export const COURTYARD_STEP_UP = 0.42; // collision-core.STEP_UP 미러
 export const COURTYARD_KINDS = ["herb_garden", "tea_pavilion", "market_plaza", "plum_archery", "stele_shrine"];
@@ -189,12 +190,18 @@ export function courtyardSpec(el) {
   const addStation = (kind, lx, lz, radius, title, yOff = 0) => {
     spec.stations.push({ kind, x: cx + lx, z: cz + lz, y: by + yOff, title, radius });
   };
+  // 정자 지붕 밟기 플랫폼: 시각 지붕 처마 끝까지 덮는다 (없으면 지붕을 뚫고 떨어짐).
+  // w/d는 처마 over를 뺀 값 — roofPlatformStrips가 ROOF_EAVE_OVER를 더한다.
+  const addRoof = (lx, lz, w, d, h) => {
+    for (const p of roofPlatformStrips(cx + lx, cz + lz, w, d, by, h))
+      spec.platforms.push({ x: p.x, z: p.z, w: p.w, d: p.d, top: p.top, step: false, kind: "roof" });
+  };
 
   if (el.kit === "herb_garden") buildHerbGardenSpec(spec, addC, addP, addStation, el);
-  else if (el.kit === "tea_pavilion") buildTeaPavilionSpec(spec, addC, addP, addStation);
+  else if (el.kit === "tea_pavilion") buildTeaPavilionSpec(spec, addC, addP, addStation, addRoof);
   else if (el.kit === "market_plaza") buildMarketPlazaSpec(spec, addC, addP, addStation, styleKey);
   else if (el.kit === "plum_archery") buildPlumArcherySpec(spec, addC, addP, addStation, el);
-  else buildSteleShrineSpec(spec, addC, addP, addStation, styleKey);
+  else buildSteleShrineSpec(spec, addC, addP, addStation, styleKey, addRoof);
   return spec;
 }
 
@@ -303,7 +310,7 @@ function buildGrandHerbFarmSpec(spec, addC, addStation) {
 // ── Kit 2: 노천 다관 · 바둑 정자 (16×14) ───────────────────────────
 // 정자(5.6×5.6, 마루 0.26m) · 다탁/바둑판 탁자 2 + 평상 4 · 연꽃 연못(테두리 0.28m) ·
 // 석등 2 · 대나무 2 · 야외 평상 · 표지
-function buildTeaPavilionSpec(spec, addC, addP, addStation) {
+function buildTeaPavilionSpec(spec, addC, addP, addStation, addRoof) {
   // 정자 마루: 걷기 단차 0.26 < STEP_UP → 계단 없이 올라선다
   const floorTop = 0.26, pz = -3.6, pw = 5.6, pd = 5.6, px = 0;
   addP(px, pz, pw, pd, floorTop, "floor");
@@ -335,6 +342,7 @@ function buildTeaPavilionSpec(spec, addC, addP, addStation) {
   // 상호작용: 다탁 · 바둑판 (정자 마루 위)
   addStation("tea_table", -1.7, -3.9, 2.3, "다탁", floorTop);
   addStation("go_board", 1.7, -3.9, 2.3, "바둑판", floorTop);
+  addRoof(px, pz, pw + 0.54, pd + 0.54, 2.95 - 0.32); // 정자 지붕 (시각 처마 끝까지)
   spec.pavilion = { x: spec.cx, z: spec.cz + pz, w: pw, d: pd, floorTop, pillarH: 2.95 };
   spec.pond = { x: spec.cx + pondX, z: spec.cz + pondZ, w: 4.4, d: 3.6, rimTop: 0.28 };
   // 수련 연잎·연꽃 자리 (연못 안 로컬 좌표)
@@ -635,7 +643,7 @@ export const SHRINE_LANTERNS = [[-7.4, -6.4], [7.4, -6.4], [-7.4, 6.6], [7.4, 6.
 export const SHRINE_TREES = [[8.4, -5.2], [-8.4, -5.2]];
 export const SHRINE_SIGN = { lx: 2.2, lz: 6.4 };
 
-function buildSteleShrineSpec(spec, addC, addP, addStation, styleKey) {
+function buildSteleShrineSpec(spec, addC, addP, addStation, styleKey, addRoof) {
   addC(STELE_GRAND.lx, STELE_GRAND.lz, STELE_GRAND.w, STELE_GRAND.d, STELE_GRAND.h, "grand_stele");
   spec.grandStele = { x: spec.cx + STELE_GRAND.lx, z: spec.cz + STELE_GRAND.lz, w: STELE_GRAND.w, d: STELE_GRAND.d, h: STELE_GRAND.h };
   spec.steles = [];
@@ -647,6 +655,7 @@ function buildSteleShrineSpec(spec, addC, addP, addStation, styleKey) {
   const px = pv.w / 2 - 0.25, pz = pv.d / 2 - 0.15;
   for (const sx of [-1, 1]) for (const sz of [-1, 1])
     addC(pv.lx + sx * px, pv.lz + sz * pz, 0.3, 0.3, pv.pillarH, "pillar");
+  addRoof(pv.lx, pv.lz, pv.w + 0.3, pv.d + 0.3, pv.pillarH - 0.3); // 기원 정자 지붕
   spec.pavilion = { x: spec.cx + pv.lx, z: spec.cz + pv.lz, w: pv.w, d: pv.d, floorTop: 0, pillarH: pv.pillarH, ridgeH: pv.ridgeH };
   addC(SHRINE_BURNER.lx, SHRINE_BURNER.lz, SHRINE_BURNER.w, SHRINE_BURNER.d, SHRINE_BURNER.h, "incense_burner");
   spec.burner = { x: spec.cx + SHRINE_BURNER.lx, z: spec.cz + SHRINE_BURNER.lz, w: SHRINE_BURNER.w, d: SHRINE_BURNER.d, h: SHRINE_BURNER.h };
@@ -683,7 +692,7 @@ export function courtyardCollision(spec) {
   const box = (b) => ({ minX: b.x - b.w / 2, maxX: b.x + b.w / 2,
     minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2, top: b.top });
   return {
-    platforms: [...spec.platforms, ...(spec.polePlatforms || [])].map((p) => ({ ...box(p), step: true, roofRect: null,
+    platforms: [...spec.platforms, ...(spec.polePlatforms || [])].map((p) => ({ ...box(p), step: p.kind !== "roof", roofRect: null,
       sky: !!p.sky, tier: p.tier || 0, kind: p.kind || null })),
     colliders: spec.colliders.map((c) => ({ ...box(c), step: !!c.step, water: !!c.water })),
     ramps: [],
