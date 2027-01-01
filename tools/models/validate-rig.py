@@ -7,7 +7,7 @@
   · 모든 WEIGHTS_0 합 = 1.0 ± 1e-4, JOINTS_0 인덱스 ∈ [0, jointCount-1], 가중치는 변형 본(0..21)만
   · vertices/normals/inverseBindMatrices/animation keyframe 에 NaN·Infinity 없음
   · inverseBindMatrices == inverse(rest 월드 행렬) (rest 회전은 모두 identity → translate(-관절 위치))
-  · shared_anims.gltf: 6개 클립(idle·walk·bow·raise_arms·baeboshin·swim), 채널 대상이 모두 24본 안, 쿼터니언 단위 길이
+  · shared_anims.gltf: 8개 클립(idle·walk·bow·raise_arms·baeboshin·swim·punch·kick), 채널 대상이 모두 24본 안, 쿼터니언 단위 길이
 사용: python3 tools/models/validate-rig.py [models_dir]
 """
 import base64
@@ -37,7 +37,7 @@ PARENTS = {
 }
 TIP = {i for i, n in enumerate(NAMES) if n.endswith("Toe_End")}  # 팁 본(가중치 없음)
 DEFORM = 24 - len(TIP)  # 변형 본 = 22개
-CLIPS = ["idle", "walk", "bow", "raise_arms", "baeboshin", "swim"]
+CLIPS = ["idle", "walk", "bow", "raise_arms", "baeboshin", "swim", "punch", "kick"]
 
 COMP = {5120: ("b", 1), 5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}

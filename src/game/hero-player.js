@@ -165,13 +165,16 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   // ----- 무기 -----
   const arsenal = {};
   let kind = null, drawn = false, current = null;
+  let actionClip = null, actionInterruptible = true, weaponStowedForClip = false;
   const show = () => {
+    const stow = drawn && (actionClip === "punch" || actionClip === "kick");
+    weaponStowedForClip = stow;
     if (current) {
-      current.hand.visible = drawn;
-      current.sheathed.visible = !drawn && !current.back;
-      current.stowed.visible = current.back ? !drawn : true;
+      current.hand.visible = drawn && !stow;
+      current.sheathed.visible = (!drawn || stow) && !current.back;
+      current.stowed.visible = current.back ? (!drawn || stow) : true;
     }
-    person.sword = current && drawn ? current.hand : null; // 검 궤적이 따라간다
+    person.sword = current && drawn && !stow ? current.hand : null; // 검 궤적이 따라간다
   };
   const setWeapon = (next) => {
     if (next === kind) return;
@@ -220,20 +223,19 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
   }));
 
   let time = 0, nextBlink = 2.5, hurt = false, overrideW = 0, baseReady = false, walkWeight = 0;
-  let actionClip = null, actionInterruptible = true;
   const startIdle = () => { if (rig.playClip("idle", { fade: 0, loop: true })) baseReady = true; };
 
-  /** 원샷·루프 클립(예: baeboshin, walk)을 재생. 우선순위가 높은 보행은 idle 로 돌아간다.
+  /** 원샷·루프 클립(예: baeboshin, punch, kick, walk)을 재생. 우선순위가 높은 보행은 idle 로 돌아간다.
    *  무공류 원샷은 끝나면(onFinished) 자동으로 보행으로 돌아온다. 이동이 빨라지면 중간에 접는다. */
   function startAction(name, opts = {}) {
     if (!baseReady) return null;
-    if (name === "idle") { actionClip = null; return rig.playClip(name, opts); }
+    if (name === "idle") { actionClip = null; show(); return rig.playClip(name, opts); }
     const action = rig.playClip(name, {
       fade: opts.fade ?? 0.18, loop: opts.loop, timeScale: opts.timeScale ?? 1,
       clampWhenFinished: opts.clampWhenFinished,
-      onFinished: (e) => { if (actionClip === name) actionClip = null; if (opts.onFinished) opts.onFinished(e); },
+      onFinished: (e) => { if (actionClip === name) { actionClip = null; show(); } if (opts.onFinished) opts.onFinished(e); },
     });
-    if (action) { actionClip = name; actionInterruptible = opts.interruptible !== false; }
+    if (action) { actionClip = name; actionInterruptible = opts.interruptible !== false; show(); }
     return action;
   }
   /** 1줄로 무공/원샷 클립을 재생하는 공개 API. 아직 로드 안 된 클립이면 팩에서 찾아 붙인다. */
@@ -266,9 +268,11 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
         if (actionClip && rig.current !== actionClip) actionClip = null;
         if (actionClip && actionInterruptible && speed > 1.4 && !o.airborne && !o.meditating && !o.mounted)
           actionClip = null; // 움직이기 시작하면 무공을 접고 보행으로
+        if (weaponStowedForClip !== (drawn && (actionClip === "punch" || actionClip === "kick"))) show();
         if (o.swimming && !o.mounted && !o.airborne) {
-          // 수영 자리표시 클립(swim): 물속에서는 보행보다 우선한다.
+          // 자유형 수영 클립(swim): 물속에서는 보행보다 우선한다.
           actionClip = null;
+          if (weaponStowedForClip) show();
           const rate = speed > 0.25 ? 1.1 : 0.65; // 제자리에서는 천천히 젓는다
           if (rig.current !== "swim") rig.playClip("swim", { fade: 0.22, loop: true, timeScale: rate });
           if (rig.actions.swim) rig.actions.swim.timeScale = rate;
@@ -288,7 +292,8 @@ export async function loadHeroPlayer(person, { renderer, url = HERO_URL } = {}) 
       }
 
       // ---- 포즈: 클립이 있으면 mixer 위에 절차 오버레이(공격·경공·가부좌·승마·피격)를 블렌드 ----
-      const procedural = !!o.meditating || !!o.mounted || !!o.airborne || !!o.swinging || o.hit != null;
+      const clipAttack = actionClip === "punch" || actionClip === "kick" || actionClip === "baeboshin";
+      const procedural = !!o.meditating || !!o.mounted || !!o.airborne || (!!o.swinging && !clipAttack) || o.hit != null;
       if (!baseReady) {
         retarget(B, proxies); // 클립 전/실패: 예전처럼 매 프레임 절차 포즈 그대로
       } else if (!frozen) {

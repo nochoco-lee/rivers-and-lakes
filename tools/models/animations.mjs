@@ -1,4 +1,4 @@
-// tools/models/animations.mjs — 공용 Mixamo 클립 6종 (idle · walk · bow · raise_arms · baeboshin · swim)
+// tools/models/animations.mjs — 공용 Mixamo 클립 8종 (idle · walk · bow · raise_arms · baeboshin · swim · punch · kick)
 //
 // 모든 클립은 24본 공용 스켈레톤(rest 로컬 회전 = identity)의 "해부학적 회전 델타"로 저작된다.
 // → 같은 쿼터니언 트랙이 방장 스님(굽힌 팔·석장)과 일반 캐릭터(곧은 팔)를 똑같이 구동한다.
@@ -353,47 +353,335 @@ function bakeClip({ name, duration, keys, poseFn, hipsFn, loop }) {
 }
 
 // ============================================================
-//  6) swim — 1.4s 루프 (자리표시): raise_arms의 팔 거상 + walk 다리 킥을 섞은 임시 수영.
-//     진짜 수영 클립이 생기면 이 poseFn만 교체하면 된다 (이름·루프 유지).
-//     양팔을 번갈아 크게 젓고(자유형), 몸은 앞으로 기울이며 다리는 가볍게 찬다.
+//  6) swim — 1.6s 루프: 자유형(크롤) 수영
+//     · 앞쪽으로 눕힌 유선형 자세(허리·등이 자연스럽게 수평에 가깝고, 고개만 수면 위로 살짝).
+//     · 어깨 롤과 몸통 회전에 맞춘 왼팔/오른팔 교차 스트로크:
+//       입수(앞으로 뻗기) → 캐치/풀(물속 아래·뒤로 밀기) → 피니시(골반 옆) → 하이엘보 리커버리(바깥 위로 회수).
+//     · 다리는 발등을 펴고 골반에서 출발하는 잔잔한 6비트형 교차 플러터 킥.
 // ============================================================
+const SWIM_DUR = 1.6;
+// 키프레임은 phase(0..1) 주기 보간. 0=입수·뻗기, 0.25=수중 캐치/풀, 0.48=피니시 밀기, 0.72=리커버리 중간(높은 팔꿈치), 1.0=재입수
+// armX 는 연속 단조 증가(-2.35 → +3.93 ≈ -2.35)로 회전해야 앞으로 뻗어 물속으로 당기고 등 위로 회수되는 정방향 자유형이 된다.
+// (torsoPitch ≈ +0.86 rad 를 감안해 로컬 각도 기준: -3.05 가 머리 앞 수평, -0.85 가 수직 아래, +0.75 가 허리 뒤)
+const SWIM_ARM_X = [
+  [0.00, -3.05], // 입수 및 전방 글라이드
+  [0.14, -2.55], // 캐치 시작(물 잡기)
+  [0.28, -1.40], // 수중 풀(어깨 아래 지나기)
+  [0.44, -0.25], // 피니시 푸시(허리 옆 밀어내기)
+  [0.56,  0.55], // 물밖 출수
+  [0.72,  1.82], // 리커버리 정점(팔꿈치 높이 들고 바깥으로)
+  [0.86,  2.76], // 전방 스윙
+  [1.00,  3.2331853], // -3.05 + 2π (주기 연속)
+];
+const SWIM_ARM_OUT = [ // 외전(바깥쪽으로 여는 정도, 양수 → Left +Z / Right -Z)
+  [0.00, 0.16],
+  [0.16, 0.24],
+  [0.32, 0.18],
+  [0.48, 0.16],
+  [0.60, 0.56], // 물밖에서 바깥으로 크게 열어 어깨 충돌 없이 회수
+  [0.74, 0.86], // 리커버리 정점
+  [0.88, 0.44],
+  [1.00, 0.16],
+];
+const SWIM_ARM_Y = [ // 어깨 내/외회전 (왼팔 기준 부호, 오른팔 반전) — 리커버리 때 손이 팔꿈치보다 낮게 수면 위를 스치도록
+  [0.00, -0.10],
+  [0.18, -0.25],
+  [0.34,  0.30], // 풀 동안 몸쪽 아래로 쓸어내림
+  [0.52,  0.15],
+  [0.70,  1.15], // 하이엘보 리커버리: 팔꿈치가 위를 향하고 손끝은 아래/바깥으로 늘어짐
+  [0.86,  0.55],
+  [1.00, -0.10],
+];
+const SWIM_FORE = [ // 팔꿈치 굽힘(음수, X-)
+  [0.00, -0.10], // 전방 신전
+  [0.18, -0.45], // 캐치 굽힘
+  [0.32, -0.78], // 풀 중간
+  [0.46, -0.32], // 피니시 펴기
+  [0.58, -0.25], // 출수
+  [0.74, -1.35], // 하이엘보 리커버리
+  [0.88, -0.52], // 입수 준비
+  [1.00, -0.10],
+];
+
+function swimArm(ph, side) {
+  // keyLerp 는 0..1 경계에서 첫 값과 끝 값을 이어 주므로, 단조 증가하는 armX 만 직접 구간 보간한다.
+  const p = ph - Math.floor(ph);
+  let armX = SWIM_ARM_X[0][1];
+  for (let i = 0; i < SWIM_ARM_X.length - 1; i++) {
+    const [a, va] = SWIM_ARM_X[i], [b, vb] = SWIM_ARM_X[i + 1];
+    if (p >= a && p <= b) {
+      const u = (p - a) / (b - a);
+      armX = mix(va, vb, u * u * (3 - 2 * u));
+      break;
+    }
+  }
+  const out = keyLerp(SWIM_ARM_OUT, p);
+  const ay = keyLerp(SWIM_ARM_Y, p);
+  const bend = keyLerp(SWIM_FORE, p);
+  const s = side === "Left" ? 1 : -1;
+  return {
+    arm: qMul(qX(armX), qMul(qZ(s * out), qY(s * ay))),
+    fore: qX(bend),
+  };
+}
+
 export function swimPose(t) {
-  const a = (TAU * t) / 1.4;
+  const ph = (t / SWIM_DUR) - Math.floor(t / SWIM_DUR);
+  const phR = (ph + 0.5) % 1;
+  const a = ph * TAU;
   const sin = Math.sin(a), cos = Math.cos(a);
+  // 빠른 교차 플러터 킥(스트로크 1주기당 3왕복 = 6비트)
+  const k = ph * TAU * 3;
+  const kSin = Math.sin(k), kCos = Math.cos(k);
+  const LA = swimArm(ph, "Left"), RA = swimArm(phR, "Right");
+  // 호흡: 오른팔이 뒤로 빠지는 구간에 고개만 살짝 오른쪽으로 돌려 숨쉬는 리듬(완전 회전은 과하니 절제)
+  const breath = Math.max(0, Math.sin(a - 1.15));
+  const breathSmooth = breath * breath;
+  // 어깨·몸통 롤: 스트로크에 따라 자연스럽게 기울어지며 골반 흔들림은 과하지 않게 절제
+  const roll = -Math.sin(a - 0.35);
   return poseOf({
-    Hips: qEuler(0.42, 0.05 * sin, 0.09 * sin), // 앞으로 기울인 수영 자세 + 몸통 롤
-    Spine: qEuler(0.10, 0.04 * sin, 0.03 * sin),
-    Spine1: qEuler(0.06, 0.03 * sin, 0.02 * sin),
-    Spine2: qEuler(0.02, 0.02 * sin, 0.01 * sin),
-    Neck: qX(-0.34), Head: qEuler(-0.22 + 0.03 * Math.sin(2 * a), 0.10 * sin, 0),
-    LeftShoulder: qZ(0.10), RightShoulder: qZ(-0.10),
-    // 팔 젓기: 어깨 X축 한 바퀴 회전을 반 주기 어긋나게 (왼팔 a, 오른팔 a+π)
-    LeftArm: qEuler(-a, 0, 0.28),
-    RightArm: qEuler(-a - Math.PI, 0, -0.28),
-    LeftForeArm: qX(-0.35 - 0.30 * Math.max(0, Math.sin(a + 0.6))),
-    RightForeArm: qX(-0.35 - 0.30 * Math.max(0, Math.sin(a + Math.PI + 0.6))),
-    // 다리 킥: walk 스윙을 줄여 번갈아 찬다
-    LeftUpLeg: qEuler(0.30 * cos, 0, 0.03),
-    RightUpLeg: qEuler(-0.30 * cos, 0, -0.03),
-    LeftLeg: qX(0.22 + 0.18 * Math.max(0, -sin)),
-    RightLeg: qX(0.22 + 0.18 * Math.max(0, sin)),
-    LeftFoot: qX(0.35), RightFoot: qX(0.35),
+    Hips: qEuler(0.72 + 0.025 * Math.cos(2 * a), 0.045 * roll, 0.075 * roll),
+    Spine: qEuler(0.13, 0.05 * roll, 0.055 * roll),
+    Spine1: qEuler(0.10, 0.055 * roll, 0.065 * roll),
+    Spine2: qEuler(0.08, 0.065 * roll, 0.075 * roll),
+    Neck: qEuler(-0.44, -0.05 * roll - 0.14 * breathSmooth, -0.04 * roll),
+    Head: qEuler(-0.34 + 0.03 * Math.sin(2 * a), -0.04 * roll - 0.28 * breathSmooth, -0.03 * breathSmooth),
+    LeftShoulder: qEuler(0, -0.08 * cos, 0.08 + 0.06 * Math.max(0, -sin)),
+    RightShoulder: qEuler(0, 0.08 * cos, -0.08 - 0.06 * Math.max(0, sin)),
+    LeftArm: LA.arm, LeftForeArm: LA.fore,
+    RightArm: RA.arm, RightForeArm: RA.fore,
+    // 플러터 킥: 허벅지 위주 교차, 수평에 가깝게 뻗고 발목은 쭉 편다
+    LeftUpLeg: qEuler(0.14 + 0.22 * kSin, 0, 0.035),
+    RightUpLeg: qEuler(0.14 - 0.22 * kSin, 0, -0.035),
+    LeftLeg: qX(0.14 + 0.20 * Math.max(0, -kCos)),
+    RightLeg: qX(0.14 + 0.20 * Math.max(0, kCos)),
+    LeftFoot: qX(0.55 + 0.10 * Math.max(0, kSin)),
+    RightFoot: qX(0.55 + 0.10 * Math.max(0, -kSin)),
+    LeftToeBase: qX(0.18), RightToeBase: qX(0.18),
   });
 }
 export function swimHips(t) {
-  const a = (TAU * t) / 1.4;
-  return [0.01 * Math.sin(a), 0.03 * Math.sin(2 * a), 0];
+  const a = (TAU * t) / SWIM_DUR;
+  return [0.008 * Math.sin(a), 0.028 * Math.sin(2 * a), 0.014 * Math.cos(2 * a)];
 }
 
-/** 6개 공용 클립 정의 → writeAnimsGltf 입력 형식 */
+// ============================================================
+//  7) punch — 2.0s 원샷: 범인의 기본 주먹질 연타 (좌 → 우 → 좌 → 우)
+//     특정 문파 무공이 아니라 일반인이 양손을 번갈아 내지르는 현실적인 연속 주먹질.
+//     0.00–0.22 가드 준비 · 0.22–0.46 왼손 잽 · 0.46–0.64 회수/감기
+//     0.64–0.90 오른손 스트레이트 · 0.90–1.10 회수 · 1.10–1.34 왼손 훅/직권
+//     1.34–1.52 큰 감기 · 1.52–1.78 오른손 강한 마무리 스트레이트 · 1.78–2.00 중립 복귀
+// ============================================================
+const PUNCH_KEYS = {
+  // 전체 전투 자세 엔벨로프(가드 높이·무릎 탄력)
+  guard: [[0, 0], [0.18, 1], [1.74, 1], [1.96, 0], [2.0, 0]],
+  // 왼주먹 확장 (1차 0.34, 3차 1.22)
+  lPunch: [[0, 0], [0.22, 0], [0.34, 1], [0.41, 0.92], [0.54, 0], [1.08, 0], [1.22, 1], [1.29, 0.92], [1.44, 0], [2.0, 0]],
+  // 오른주먹 확장 (2차 0.77, 4차 마무리 1.64 — 더 강하게)
+  rPunch: [[0, 0], [0.60, 0], [0.76, 1], [0.84, 0.92], [0.98, 0], [1.48, 0], [1.64, 1.10], [1.73, 0.98], [1.90, 0], [2.0, 0]],
+  // 왼손 3차 훅 성향(조금 바깥으로 감아 들어감)
+  lHook: [[0, 0], [1.06, 0], [1.18, 0.65], [1.26, 0.45], [1.40, 0], [2.0, 0]],
+  // 상체 비틀림(Y+ = 오른어깨 앞, Y- = 왼어깨 앞)
+  twist: [
+    [0, 0], [0.18, -0.10], [0.34, -0.46], [0.42, -0.40], [0.58, -0.16],
+    [0.76, 0.56], [0.85, 0.48], [1.04, 0.14], [1.22, -0.52], [1.30, -0.42],
+    [1.46, -0.26], [1.64, 0.68], [1.74, 0.56], [1.96, 0], [2.0, 0],
+  ],
+  // 체중 앞으로 실림(발 스텝)
+  lean: [
+    [0, 0], [0.18, 0.16], [0.34, 0.24], [0.56, 0.14], [0.76, 0.30],
+    [1.04, 0.16], [1.22, 0.28], [1.46, 0.16], [1.64, 0.38], [1.78, 0.22], [1.96, 0], [2.0, 0],
+  ],
+  // 오른 뒷발 뒤꿈치 미세 들림 (오른 스트레이트 추진)
+  rDrive: [[0, 0], [0.64, 0], [0.78, 0.85], [0.92, 0.15], [1.48, 0], [1.65, 1], [1.80, 0.20], [1.95, 0], [2.0, 0]],
+};
+
+export function punchPose(t) {
+  const g = easeKeys(PUNCH_KEYS.guard, t);
+  const lp = easeKeys(PUNCH_KEYS.lPunch, t);
+  const rp = easeKeys(PUNCH_KEYS.rPunch, t);
+  const lh = easeKeys(PUNCH_KEYS.lHook, t);
+  const tw = easeKeys(PUNCH_KEYS.twist, t);
+  const lean = easeKeys(PUNCH_KEYS.lean, t);
+  const rDrive = easeKeys(PUNCH_KEYS.rDrive, t);
+
+  // 골반은 과하게 흔들지 않고 회전만 살짝 따라간다
+  const hipsQ = qEuler(0.06 * lean, 0.24 * tw, 0);
+  const spineQ = qEuler(0.18 * lean, 0.24 * tw, 0);
+  const spine1Q = qEuler(0.16 * lean, 0.28 * tw, 0);
+  const spine2Q = qEuler(0.12 * lean, 0.30 * tw, 0);
+  // 고개는 정면 상대 고정
+  const neckQ = qEuler(-0.14 * lean, -0.44 * tw, 0);
+  const headQ = qEuler(-0.12 * lean, -0.44 * tw, 0);
+
+  // 양팔: 기본은 턱 옆 가드(상완 앞으로 살짝 + 팔꿈치 굽힘), 뻗을 때 전방 정면으로 직선 신전
+  const lShY = -0.26 * lp + 0.06 * rp;
+  const rShY = 0.28 * rp - 0.06 * lp;
+  const lArmX = -0.58 * g - 1.04 * lp + 0.18 * rp;
+  const lArmY = -0.70 * tw - 0.22 * lh + 0.28 * lp; // 몸통 비틀림을 상쇄해 정면(+Z) 타격
+  const lArmZ = 0.16 * g + 0.34 * lh - 0.08 * lp;
+  const lBend = -1.62 * g + 1.48 * lp - 0.56 * lh;
+  const LA = baeArm(lArmY, lArmX, lArmZ, Math.min(-0.08 * g, lBend));
+
+  const rArmX = -0.58 * g - 1.06 * Math.min(1, rp) - 0.06 * Math.max(0, rp - 1) + 0.18 * lp;
+  const rArmY = -0.72 * tw - 0.26 * Math.min(1, rp);
+  const rArmZ = -0.16 * g + 0.08 * Math.min(1, rp);
+  const rBend = -1.62 * g + 1.50 * Math.min(1, rp);
+  const RA = baeArm(rArmY, rArmX, rArmZ, Math.min(-0.08 * g, rBend));
+
+  // 다리: 왼발 살짝 앞 스탠스, 오른 뒷발로 체중 추진
+  const hipL = qEuler(-0.32 * g - 0.14 * rDrive, 0, 0.12 * g);
+  const hipR = qEuler(0.18 * g + 0.16 * rDrive, 0, -0.12 * g);
+  const kneeL = qX(0.38 * g + 0.12 * lean);
+  const kneeR = qX(0.24 * g + 0.10 * rDrive);
+  const legChain = (up, leg) => qMul(qMul(hipsQ, up), leg);
+  const footL = qMul(qInv(legChain(hipL, kneeL)), qY(0.14 * g));
+  const footR = qMul(qInv(legChain(hipR, kneeR)), qMul(qY(-0.24 * g), qX(0.42 * rDrive)));
+  const toeL = qX(-0.08 * g), toeR = qX(-0.24 * rDrive);
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qY(lShY), RightShoulder: qY(rShY),
+    LeftArm: LA.arm, LeftForeArm: LA.fore,
+    RightArm: RA.arm, RightForeArm: RA.fore,
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: toeL,
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: toeR,
+  });
+}
+export function punchHipsAt(t, skels) {
+  const pose = punchPose(t);
+  const lean = easeKeys(PUNCH_KEYS.lean, t);
+  const rDrive = easeKeys(PUNCH_KEYS.rDrive, t);
+  const x = 0, z = 0.06 * lean + 0.05 * rDrive;
+  let sum = 0;
+  for (const { skel, kind } of skels) {
+    const { worldPos, worldQuat } = fk(skel, pose, [x, 0, z]);
+    const low = Math.min(lowestSole(skel, kind, worldPos, worldQuat, "Left"), lowestSole(skel, kind, worldPos, worldQuat, "Right"));
+    sum += low - 0.004;
+  }
+  return [x, -sum / skels.length, z];
+}
+
+// ============================================================
+//  8) kick — 2.0s 원샷: 범인의 기본 발길질 연타 (왼발 → 오른발 → 왼발 강타)
+//     0.00–0.18 균형 가드 · 0.18–0.60 왼발 앞차기 · 0.60–0.74 디딤 전환
+//     0.74–1.18 오른발 앞차기 · 1.18–1.34 디딤 전환
+//     1.34–1.80 왼발 강한 마무리 차기 · 1.80–2.00 중립 복귀
+//     · 디딤발은 월드 기준 발바닥이 지면(y=0)에 고정되도록 kickHipsAt 이 높이를 맞춘다.
+// ============================================================
+const KICK_KEYS = {
+  guard: [[0, 0], [0.16, 1], [1.80, 1], [1.97, 0], [2.0, 0]],
+  // 왼발 차기: 무릎 당김(lChamber) → 뻗기(lExt)
+  lChamber: [
+    [0, 0], [0.18, 0], [0.32, 1], [0.46, 0.90], [0.58, 0.12], [0.64, 0],
+    [1.30, 0], [1.46, 1.12], [1.62, 1.02], [1.78, 0.10], [1.84, 0], [2.0, 0],
+  ],
+  lExt: [
+    [0, 0], [0.30, 0], [0.41, 1], [0.49, 0.90], [0.57, 0],
+    [1.43, 0], [1.56, 1.08], [1.65, 0.96], [1.75, 0], [2.0, 0],
+  ],
+  // 오른발 차기
+  rChamber: [[0, 0], [0.74, 0], [0.89, 1.05], [1.04, 0.92], [1.16, 0.12], [1.22, 0], [2.0, 0]],
+  rExt: [[0, 0], [0.86, 0], [0.98, 1.05], [1.06, 0.92], [1.15, 0], [2.0, 0]],
+  // 차는 발 쪽으로 디딤발에 살짝 얹히는 반동 뒤로 젖힘 + 몸통 균형 회전
+  shiftX: [
+    [0, 0], [0.18, 0], [0.36, -0.055], [0.50, -0.045], [0.66, 0],
+    [0.88, 0.055], [1.04, 0.045], [1.22, 0],
+    [1.48, -0.06], [1.64, -0.05], [1.82, 0], [2.0, 0],
+  ],
+  // 상체 뒤로 젖힘(음수 = 뒤로 밸런스)
+  leanBack: [
+    [0, 0], [0.22, 0], [0.41, 1], [0.56, 0.15],
+    [0.78, 0], [0.98, 1.05], [1.14, 0.15],
+    [1.36, 0], [1.56, 1.20], [1.74, 0.12], [1.92, 0], [2.0, 0],
+  ],
+  // 골반 비틀림(Y+ = 오른어깨/오른엉덩이 앞)
+  twist: [
+    [0, 0], [0.22, 0], [0.41, -0.34], [0.58, 0],
+    [0.78, 0], [0.98, 0.36], [1.16, 0],
+    [1.36, 0], [1.56, -0.42], [1.76, 0], [2.0, 0],
+  ],
+};
+
+export function kickPose(t) {
+  const g = easeKeys(KICK_KEYS.guard, t);
+  const lc = easeKeys(KICK_KEYS.lChamber, t);
+  const le = easeKeys(KICK_KEYS.lExt, t);
+  const rc = easeKeys(KICK_KEYS.rChamber, t);
+  const re = easeKeys(KICK_KEYS.rExt, t);
+  const lb = easeKeys(KICK_KEYS.leanBack, t);
+  const tw = easeKeys(KICK_KEYS.twist, t);
+
+  // 상체는 발이 나갈 때 자연스럽게 뒤로 젖혀 균형 잡고, 고개는 상대를 정면 주시
+  const hipsQ = qEuler(-0.08 * lb, 0.22 * tw, 0);
+  const spineQ = qEuler(0.08 * g - 0.18 * lb, 0.18 * tw, 0);
+  const spine1Q = qEuler(0.05 * g - 0.16 * lb, 0.16 * tw, 0);
+  const spine2Q = qEuler(0.03 * g - 0.10 * lb, 0.12 * tw, 0);
+  const neckQ = qEuler(-0.06 * g + 0.16 * lb, -0.26 * tw, 0);
+  const headQ = qEuler(-0.06 * g + 0.18 * lb, -0.26 * tw, 0);
+
+  // 양팔: 기본 가드를 올린 상태에서 차는 쪽 팔은 바깥·뒤로 저어 반동 균형을 맞춘다
+  const LA = baeArm(0, -0.42 * g + 0.65 * le - 0.22 * re, 0.22 * g + 0.28 * le + 0.18 * re, -1.25 * g + 0.55 * le);
+  const RA = baeArm(0, -0.42 * g + 0.65 * re - 0.22 * le, -0.22 * g - 0.28 * re - 0.18 * le, -1.25 * g + 0.55 * re);
+
+  // 다리: 차는 쪽은 허벅지를 높이 들고 무릎을 접었다가 앞으로 뻗고, 디딤발은 살짝만 굽혀 지탱
+  const lLift = Math.min(1.22, lc * 1.15);
+  const rLift = Math.min(1.22, rc * 1.15);
+  const lKneeFlex = 0.20 * g + Math.max(0, lc - le * 0.92) * 1.45 - 0.14 * le;
+  const rKneeFlex = 0.20 * g + Math.max(0, rc - re * 0.92) * 1.45 - 0.14 * re;
+
+  const hipL = qEuler(-0.06 * g - 1.25 * lLift + 0.16 * rc, 0, 0.08 * g + 0.06 * lc);
+  const hipR = qEuler(-0.06 * g - 1.25 * rLift + 0.16 * lc, 0, -0.08 * g - 0.06 * rc);
+  const kneeL = qX(Math.max(0.04, lKneeFlex));
+  const kneeR = qX(Math.max(0.04, rKneeFlex));
+
+  // 디딤발은 월드 기준 바닥에 수평, 차는 발은 발등을 쭉 밀거나 발끝을 세운다
+  const legChain = (up, leg) => qMul(qMul(hipsQ, up), leg);
+  const lGround = Math.max(0, 1 - lc * 3.0);
+  const rGround = Math.max(0, 1 - rc * 3.0);
+  const footLFlat = qInv(legChain(hipL, kneeL));
+  const footRFlat = qInv(legChain(hipR, kneeR));
+  const footL = lGround > 0.5 ? footLFlat : qX(-0.18 * le + 0.42 * (lc - le));
+  const footR = rGround > 0.5 ? footRFlat : qX(-0.18 * re + 0.42 * (rc - re));
+  const toeL = qX(0.18 * Math.max(0, lc - le) - 0.12 * le);
+  const toeR = qX(0.18 * Math.max(0, rc - re) - 0.12 * re);
+
+  return poseOf({
+    Hips: hipsQ,
+    Spine: spineQ, Spine1: spine1Q, Spine2: spine2Q, Neck: neckQ, Head: headQ,
+    LeftShoulder: qEuler(0, 0, 0.06 * g + 0.06 * lc),
+    RightShoulder: qEuler(0, 0, -0.06 * g - 0.06 * rc),
+    LeftArm: LA.arm, LeftForeArm: LA.fore,
+    RightArm: RA.arm, RightForeArm: RA.fore,
+    LeftUpLeg: hipL, LeftLeg: kneeL, LeftFoot: footL, LeftToeBase: toeL,
+    RightUpLeg: hipR, RightLeg: kneeR, RightFoot: footR, RightToeBase: toeR,
+  });
+}
+export function kickHipsAt(t, skels) {
+  const pose = kickPose(t);
+  const x = easeKeys(KICK_KEYS.shiftX, t);
+  const z = -0.02 * easeKeys(KICK_KEYS.leanBack, t);
+  let sum = 0;
+  for (const { skel, kind } of skels) {
+    const { worldPos, worldQuat } = fk(skel, pose, [x, 0, z]);
+    const low = Math.min(lowestSole(skel, kind, worldPos, worldQuat, "Left"), lowestSole(skel, kind, worldPos, worldQuat, "Right"));
+    sum += low - 0.004;
+  }
+  return [x, -sum / skels.length, z];
+}
+
+/** 8개 공용 클립 정의 → writeAnimsGltf 입력 형식 */
 export function buildClips() {
   const idle = bakeClip({ name: "idle", duration: 2.4, keys: 25, poseFn: idlePose, hipsFn: idleHips, loop: true });
   const walk = bakeClip({ name: "walk", duration: 1.0, keys: 33, poseFn: walkPose, hipsFn: (t) => walkHipsAt(t, SKELS), loop: true });
   const bow = bakeClip({ name: "bow", duration: 2.0, keys: 25, poseFn: bowPose, hipsFn: bowHips, loop: false });
   const raise_arms = bakeClip({ name: "raise_arms", duration: 2.0, keys: 25, poseFn: raisePose, hipsFn: raiseHips, loop: false });
   const baeboshin = bakeClip({ name: "baeboshin", duration: 2.2, keys: 45, poseFn: baeboshinPose, hipsFn: (t) => baeboshinHipsAt(t, SKELS), loop: false });
-  const swim = bakeClip({ name: "swim", duration: 1.4, keys: 33, poseFn: swimPose, hipsFn: swimHips, loop: true });
-  return [idle, walk, bow, raise_arms, baeboshin, swim];
+  const swim = bakeClip({ name: "swim", duration: SWIM_DUR, keys: 33, poseFn: swimPose, hipsFn: swimHips, loop: true });
+  const punch = bakeClip({ name: "punch", duration: 2.0, keys: 41, poseFn: punchPose, hipsFn: (t) => punchHipsAt(t, SKELS), loop: false });
+  const kick = bakeClip({ name: "kick", duration: 2.0, keys: 41, poseFn: kickPose, hipsFn: (t) => kickHipsAt(t, SKELS), loop: false });
+  return [idle, walk, bow, raise_arms, baeboshin, swim, punch, kick];
 }
 
 export const CLIP_META = [
@@ -402,5 +690,7 @@ export const CLIP_META = [
   { name: "bow", duration: 2.0, loop: false },
   { name: "raise_arms", duration: 2.0, loop: false },
   { name: "baeboshin", duration: 2.2, loop: false },
-  { name: "swim", duration: 1.4, loop: true },
+  { name: "swim", duration: SWIM_DUR, loop: true },
+  { name: "punch", duration: 2.0, loop: false },
+  { name: "kick", duration: 2.0, loop: false },
 ];

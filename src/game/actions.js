@@ -228,6 +228,7 @@ export function downNpc(n, opts = {}) { // 행동불능: 일반 NPC는 회복, �
     });
   return true;
 }
+let basicAttackIdx = 0;
 export function tryAttack(opts = {}) {
   const p = S.player;
   if (tryFishingAttack()) return false; // 낚시 중에는 무기 공격 대신 챔질(bite) · 감기(reeling)
@@ -245,6 +246,10 @@ export function tryAttack(opts = {}) {
   p.attackCd = (technique ? 0.65 : p.injuryT > 0 ? 0.7 : 0.45) /
     (p.attackSpeedFactor || 1);
   p.swingT = technique ? 0.38 : 0.28;
+  if (!technique && playerMesh?.playerHero) {
+    const clip = (basicAttackIdx++ % 2) === 0 ? "punch" : "kick";
+    playerMesh.playerHero.playClip(clip, { fade: 0.08, loop: false, timeScale: 1 });
+  }
   playSfx("swing");
   if (isDrunk() && Math.random() < 0.3) {
     toast("🍶 취해서 헛쳤다!", 1400);
