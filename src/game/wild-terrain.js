@@ -243,7 +243,7 @@ export const BRIDGE_BASE_CLEARANCE = 0.9; // 상판 윗면 = 수면 + 0.9m (기�
 export const BRIDGE_BOAT_CLEARANCE = 4.0; // 항로 아치 정점 상판 윗면 = 수면 + 4.0m
 export const BRIDGE_BOAT_CLEARANCE_UNDERSIDE = BRIDGE_BOAT_CLEARANCE - BRIDGE_DECK_THICK; // 3.65m
 export const BOAT_CABIN_TOP_ABOVE_WATER = 3.39; // river.js 선실 지붕(deckY 1.25 + 2.08 + 선체 0.06)
-const BRIDGE_WET_HW = 2.6, BRIDGE_DECK_MARGIN = 4.5, BRIDGE_SAMPLE_M = 2.0;
+const BRIDGE_WET_HW = 2.6, BRIDGE_DECK_MARGIN = 14, BRIDGE_SAMPLE_M = 2.0;
 const BRIDGE_ARCH_PLATEAU = 4.0;
 
 const _bridgeCoreCache = new Map();
@@ -276,29 +276,42 @@ function bridgeCore(bp) {
   const tB = clamp01(((bp.x - g.ax) * g.ux + (bp.z - g.az) * g.uz) / g.len);
   const sB = imperialRoadArcLength(g, tB);
   const wetAtS = (s) => bridgeWetAt(bridgePosAtS(g, s));
-  // bp 를 중심으로 물이 이어지는 구간을 1m 표본으로 찾는다(2m 이하 마른 틈은 섬으로 보고 이어 준다).
-  let sNegWet = sB, sPosWet = sB, dry = 0;
-  for (let k = 1; k <= 800; k++) {
-    const s = sB - k;
-    if (wetAtS(s)) { sNegWet = s; dry = 0; } else if (++dry > 2) break;
+  // bp 에 가장 가까운 물 구간을 1m 표본으로 찾는다. 성문 접근으로 관도
+  // 곡선이 바뀌면 다리 지점 투영이 물 구간 중심에서 벗어날 수 있고,
+  // 둑을 따라 달리다 다시 물에 닿는 구간(8m 이하 마른 틈)도 한 상판으로 잇는다.
+  const wetRuns = [];
+  let run = null;
+  for (let s = sB - 800; s <= sB + 800; s += 1) {
+    if (wetAtS(s)) { if (!run) run = { s0: s, s1: s }; run.s1 = s; }
+    else if (run) { wetRuns.push(run); run = null; }
   }
-  dry = 0;
-  for (let k = 1; k <= 800; k++) {
-    const s = sB + k;
-    if (wetAtS(s)) { sPosWet = s; dry = 0; } else if (++dry > 2) break;
+  if (run) wetRuns.push(run);
+  let sNegWet = sB, sPosWet = sB;
+  if (wetRuns.length) {
+    let idx = 0, best = Infinity;
+    wetRuns.forEach((r, i) => {
+      const d = sB < r.s0 ? r.s0 - sB : sB > r.s1 ? sB - r.s1 : 0;
+      if (d < best) { best = d; idx = i; }
+    });
+    let lo = idx, hi = idx;
+    while (lo > 0 && wetRuns[lo].s0 - wetRuns[lo - 1].s1 <= 8) lo--;
+    while (hi < wetRuns.length - 1 && wetRuns[hi + 1].s0 - wetRuns[hi].s1 <= 8) hi++;
+    sNegWet = wetRuns[lo].s0; sPosWet = wetRuns[hi].s1;
   }
   const s0 = sNegWet - BRIDGE_DECK_MARGIN, s1 = sPosWet + BRIDGE_DECK_MARGIN;
   const span = s1 - s0;
   const n = Math.max(4, Math.ceil(span / BRIDGE_SAMPLE_M));
   const wB = (riverElevationAt(bp.x, bp.z) || {}).elev ?? 0;
-  const rise = Math.max(0, wB + BRIDGE_BOAT_CLEARANCE + 0.02 - (wB + BRIDGE_BASE_CLEARANCE));
-  const endNeg = Math.max(1e-3, sB - s0), endPos = Math.max(1e-3, s1 - sB);
+  const rise = Math.max(0, wB + BRIDGE_BOAT_CLEARANCE + 0.08 - (wB + BRIDGE_BASE_CLEARANCE));
+  const sMid = (sNegWet + sPosWet) / 2;
+  const endNeg = Math.max(1e-3, sMid - s0), endPos = Math.max(1e-3, s1 - sMid);
+  const plateau = BRIDGE_ARCH_PLATEAU;
   const profileAt = (s) => {
-    const dS = s - sB, ad = Math.abs(dS);
-    if (ad <= BRIDGE_ARCH_PLATEAU) return 1;
+    const dS = s - sMid, ad = Math.abs(dS);
+    if (ad <= plateau) return 1;
     const endDist = dS < 0 ? endNeg : endPos;
-    if (endDist <= BRIDGE_ARCH_PLATEAU + 1e-3) return 0;
-    const u = Math.min(1, (ad - BRIDGE_ARCH_PLATEAU) / (endDist - BRIDGE_ARCH_PLATEAU));
+    if (endDist <= plateau + 1e-3) return 0;
+    const u = Math.min(1, (ad - plateau) / (endDist - plateau));
     return 0.5 + 0.5 * Math.cos(Math.PI * u);
   };
   const samples = [];
@@ -312,7 +325,9 @@ function bridgeCore(bp) {
       heading: Math.atan2(p.tx, p.tz), w, base, profile: prof, top: base + rise * prof,
       quality: p.quality, halfWidth: p.halfWidth });
   }
-  const core = { bp, g, tB, s0, s1, sB, span, rise, wB, endNeg, endPos, samples,
+  // 실제 건넘 중심은 물 구간 중심이다(성문 접근으로 곡선이 바뀌면 직선
+  // 노선 교차점 투영 sB 와 멀어질 수 있다).
+  const core = { bp, g, tB, s0, s1, sB: sMid, span, rise, wB, endNeg, endPos, samples,
     navigable: bridgeOnBoatRoute(bp) };
   _bridgeCoreCache.set(key, core);
   return core;
@@ -323,42 +338,44 @@ function bridgeCore(bp) {
 // 관도가 둑으로 피하지 못하고 실제로 건너는 구간(곤륜-서안 황하, 무당-무한
 // 한수 2곳)이 남는다. 물 회피를 적용한 실제 중심선을 전 노선 표본 검사해,
 // 거점에서 멀리 떨어진 채 물에 닿는 구간마다 다리를 하나씩 더 놓는다.
-// 거점 진입부의 짧은 물가 구간은 회피가 둑으로 붙이며 해소하므로 제외한다.
+// 성문 대로가 운하·강을 건너는 거점 진입부 구간도 다리를 놓는다
+// (2027-01-02 성문 접근: 대로 정렬을 유지하므로 물 회피로 피하지 않는다).
 let _extraBridgePoints = null;
 export function extraBridgePoints() {
   if (_extraBridgePoints) return _extraBridgePoints;
-  // 기존 다리 상판 구간은 다리 지점 ±500m로 근사한다(상판 실측을 강제하지
-  // 않기 위해). 추가 건넘 구간은 기존 다리와 멀리 떨어져 있어 판정이 갈리지 않는다.
+  // 기존 다리 상판 실제 구간(bridgeCore 실측)으로 덮인 건넘은 제외한다.
   const decksByRoute = new Map();
   for (const bp of bridgePoints()) {
-    const g = imperialRoadGeometry(bp.fromHubId, bp.toHubId);
-    if (!g) continue;
-    const tB = Math.max(0, Math.min(1,
-      ((bp.x - g.ax) * g.ux + (bp.z - g.az) * g.uz) / g.len));
-    const sB = imperialRoadArcLength(g, tB);
-    if (!decksByRoute.has(g.key)) decksByRoute.set(g.key, []);
-    decksByRoute.get(g.key).push([sB - 500, sB + 500]);
+    const core = bridgeCore(bp);
+    if (!core) continue;
+    if (!decksByRoute.has(core.g.key)) decksByRoute.set(core.g.key, []);
+    decksByRoute.get(core.g.key).push([core.s0, core.s1]);
   }
   const out = [];
   for (const g of imperialRoadGeometries()) {
     let run = null;
     const runs = [];
-    for (const p of g.points) {
-      const s = p.arcLen;
+    for (let s = 0; s <= g.totalArc; s += 4) {
+      const p = imperialRoadPointAt(g, imperialRoadTAtArc(g, s));
       const r = riverAtWorld(p.x, p.z);
-      const wet = r.distMeters <= r.widthMeters / 2 + BRIDGE_DECK_WIDTH / 2 &&
+      const wet = r.distMeters <= r.widthMeters / 2 + (p.halfWidth || BRIDGE_DECK_WIDTH / 2) &&
         hubEdgeDistanceAt(p.x, p.z) > 2;
-      if (wet) { if (!run) run = { s0: s, s1: s }; run.s1 = s; }
+      if (wet) {
+        if (!run) run = { s0: s, s1: s, maxEdge: 0 };
+        run.s1 = s;
+        run.maxEdge = Math.max(run.maxEdge, hubEdgeDistanceAt(p.x, p.z));
+      }
       else if (run) { runs.push(run); run = null; }
     }
     if (run) runs.push(run);
     for (const r of runs) {
-      if (r.s1 - r.s0 < 20) continue;
+      if (r.s1 - r.s0 < 4) continue;
+      if (r.maxEdge <= 12) continue; // 거점 도착 영역 안은 거점 씬 다리가 담당
       const mid = (r.s0 + r.s1) / 2;
-      if ((decksByRoute.get(g.key) || []).some(([a, b]) => mid >= a && mid <= b)) continue;
+      if ((decksByRoute.get(g.key) || []).some(([a, b]) => r.s0 >= a && r.s1 <= b)) continue;
       const p = imperialRoadPointAt(g, imperialRoadTAtArc(g, mid));
-      if (hubEdgeDistanceAt(p.x, p.z) <= 60) continue; // 거점 진입부 — 회피가 해소
-      if (out.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 40)) continue;
+      if (out.some((o) => o.fromHubId === g.from && o.toHubId === g.to &&
+        Math.hypot(o.x - p.x, o.z - p.z) < 40)) continue;
       const river = riverAtWorld(p.x, p.z);
       out.push({ x: p.x, z: p.z, riverId: river.riverId, riverName: river.riverName,
         widthMeters: river.widthMeters, roadHeadingX: p.tx, roadHeadingZ: p.tz,
@@ -908,12 +925,10 @@ export function bridgePlan(bp) {
     const outX = pe.tx * dirSign, outZ = pe.tz * dirSign;
     const headingOut = Math.atan2(outX, outZ);
     const deckY = pe.top;
-    let L = 2.4, gY = 0;
-    for (let i = 0; i < 4; i++) {
-      gY = wildTerrainHeight(pe.x + outX * L, pe.z + outZ * L);
-      const next = Math.min(9, Math.max(2.4, Math.abs(deckY - gY) / 0.3));
-      if (Math.abs(next - L) < 0.01) { L = next; break; }
-      L = next;
+    let L = 9, gY = 0;
+    for (let cand = 2.4; cand <= 9.001; cand += 0.2) {
+      gY = wildTerrainHeight(pe.x + outX * cand, pe.z + outZ * cand);
+      if (Math.abs(deckY - gY) / cand <= 0.3) { L = cand; break; }
     }
     const gx = pe.x + outX * L, gz = pe.z + outZ * L;
     gY = wildTerrainHeight(gx, gz);
@@ -974,10 +989,10 @@ export function bridgePlan(bp) {
     navigable: core.navigable, rise: core.rise,
     deckNeg: samples[0].top, deckPos: samples[samples.length - 1].top,
     deckCenter: atB.top, bpCenter, waterMax, wB: core.wB,
-    clearanceTop: atB.top - core.wB,
-    clearanceUnder: atB.top - BRIDGE_DECK_THICK - core.wB,
+    clearanceTop: atB.top - atB.w,
+    clearanceUnder: atB.top - BRIDGE_DECK_THICK - atB.w,
     cabinTop: BOAT_CABIN_TOP_ABOVE_WATER,
-    deckUnderBoatMargin: atB.top - BRIDGE_DECK_THICK - core.wB - BOAT_CABIN_TOP_ABOVE_WATER,
+    deckUnderBoatMargin: atB.top - BRIDGE_DECK_THICK - atB.w - BOAT_CABIN_TOP_ABOVE_WATER,
     maxDeckSlope, ramps, piers };
   _bridgePlanCache.set(key, plan);
   return plan;

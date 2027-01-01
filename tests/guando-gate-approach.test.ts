@@ -1,0 +1,135 @@
+// tests/guando-gate-approach.test.ts — 관도 성문 접근 + 문·성벽 접합 전수조사
+// 2027-01-01 사용자 보고: "여기도 관도가 벽으로 이어지네" (무한 동쪽)
+// 2027-01-02 사용자 보고: "무한 동문이 이상해 문이 쌩뚱맞은데있어.
+// 이것도마찬가지고 앞에서 얘기한것들도 한군데만 고치는게아니라
+// 전수조사해서 동일이슈는 다 고쳐"
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const originalDocument = (globalThis as any).document;
+const originalFetch = globalThis.fetch;
+(globalThis as any).document = { baseURI: "http://localhost/" };
+globalThis.fetch = (async () => ({ ok: false })) as any;
+const data = await import("../src/game/data.js");
+const ir = await import("../src/game/imperial-road.js");
+const gj = await import("../src/game/gate-join-plan.js");
+if (originalDocument === undefined) delete (globalThis as any).document;
+else (globalThis as any).document = originalDocument;
+globalThis.fetch = originalFetch;
+
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+
+function wallRectsWorld() {
+  const out: any[] = [];
+  for (const h of data.GEOGRAPHY.hubs) {
+    const layout = data.hubLayoutOf(h.id);
+    const plan = gj.gateJoinPlan(layout?.elements || []);
+    const c = data.hubWorldPos(h.id);
+    for (const w of plan.walls)
+      out.push({ hubId: h.id, minX: c.x + w.minX, maxX: c.x + w.maxX,
+        minZ: c.z + w.minZ, maxZ: c.z + w.maxZ });
+    for (const f of plan.fills.filter((f: any) => f.kind === "wall"))
+      out.push({ hubId: h.id, minX: c.x + f.x - f.w / 2, maxX: c.x + f.x + f.w / 2,
+        minZ: c.z + f.z - f.d / 2, maxZ: c.z + f.z + f.d / 2 });
+  }
+  return out;
+}
+
+test("관도 전 노선: 중심선이 어느 거점 성벽에도 닿지 않는다 (전수)", () => {
+  const rects = wallRectsWorld();
+  assert.ok(rects.length > 100, `성벽 구간 ${rects.length}개`);
+  const hits: string[] = [];
+  let gateEnds = 0;
+  for (const g of ir.imperialRoadGeometries()) {
+    if (g.gateEnds?.from) gateEnds++;
+    if (g.gateEnds?.to) gateEnds++;
+    for (let i = 0; i + 1 < g.points.length; i++) {
+      const a = g.points[i], b = g.points[i + 1];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const steps = Math.max(1, Math.ceil(len / 2));
+      for (let k = 0; k <= steps; k++) {
+        const x = a.x + (b.x - a.x) * k / steps;
+        const z = a.z + (b.z - a.z) * k / steps;
+        for (const r of rects) {
+          if (x > r.minX + 0.01 && x < r.maxX - 0.01 &&
+              z > r.minZ + 0.01 && z < r.maxZ - 0.01)
+            hits.push(`${g.key} ${r.hubId} @${Math.round(x)},${Math.round(z)}`);
+        }
+      }
+    }
+  }
+  assert.equal(gateEnds, 57, `성문 접근 노선 끝 ${gateEnds}곳`);
+  assert.deepEqual(hits.slice(0, 10), [], `성벽에 닿는 관도 표본 ${hits.length}개`);
+});
+
+test("무한-남경 관도: 성벽이 아니라 성문을 정확히 지나 거점 중심까지 이어진다", () => {
+  const g = ir.imperialRoadGeometry("nanjing", "wuhan");
+  const end = g.gateEnds.to;
+  assert.ok(end, "무한 쪽 성문 접근 구간");
+  assert.match(end.gateSign, /^무한 [동서남북]문$/);
+  // 보고 좌표(무한 동쪽 x=9673.7,z=2328.5) 근처에 관도가 벽으로 이어지지 않는다:
+  // 중심선 표본이 동쪽 성벽 구간(x≈9649, z 2172..2686의 벽 몸통)에 닿지 않는다.
+  const c = data.hubWorldPos("wuhan");
+  let nearestGate = Infinity;
+  for (const p of g.points) {
+    nearestGate = Math.min(nearestGate,
+      Math.hypot(p.x - end.gateWorldX, p.z - end.gateWorldZ));
+    const lx = p.x - c.x, lz = p.z - c.z;
+    assert.ok(!(lx > 271 && lx < 278 && Math.abs(lz) > 5.2 && Math.abs(lz) < 258),
+      `동쪽 성벽 몸통에 닿은 표본 local ${lx.toFixed(1)},${lz.toFixed(1)}`);
+  }
+  assert.ok(nearestGate < 2, `성문 지점 통과 거리 ${nearestGate.toFixed(2)}m`);
+  const start = ir.imperialRoadPosition(g, 1);
+  assert.ok(Math.hypot(start.x - c.x, start.z - c.z) < 0.01, "거점 중심 도착");
+});
+
+test("제3 거점 경유: 객잔 마을 관도가 낙양 성벽을 뚫지 않고 성문으로 지난다", () => {
+  for (const to of ["shaolin", "kaifeng"]) {
+    const g = ir.imperialRoadGeometry("inn_village", to);
+    assert.ok(g.detours?.length >= 1, `${g.key} 낙양 경유 구간`);
+    const signs = g.detours.flatMap((d: any) => d.gateSigns || []);
+    assert.ok(signs.includes("낙양 서문") && signs.includes("낙양 동문"),
+      `${g.key} 낙양 서문→동문 경유 (${signs.join(",")})`);
+  }
+});
+
+test("문·성벽 접합 전수: 구멍 양옆 채움·인방·막힌 담장 잘라내기", () => {
+  let gates = 0, perimeter = 0, fills = 0, splits = 0;
+  for (const h of data.GEOGRAPHY.hubs) {
+    const layout = data.hubLayoutOf(h.id);
+    const plan = gj.gateJoinPlan(layout?.elements || []);
+    gates += plan.gates.length;
+    perimeter += plan.gates.filter((g: any) => g.perimeter).length;
+    fills += plan.fills.length;
+    splits += plan.splits.size;
+    for (const gate of plan.gates) {
+      assert.equal(gate.openingHalf, gj.GATE_OPENING_HALF);
+      if (gate.barrierKind === "wall")
+        assert.ok(gate.lintel && gate.roof, `${h.id} ${gate.sign} 성문루 인방·지붕`);
+      if (!gate.blocked && gate.gapWidth > gj.GATE_OPENING_HALF * 2 + 0.6)
+        assert.equal(gate.fills.length, 2,
+          `${h.id} ${gate.sign || "무명"} 구멍 ${gate.gapWidth.toFixed(1)}m 양옆 채움`);
+    }
+  }
+  assert.equal(gates, 130, `벽·담장 선 위 문 ${gates}곳`);
+  assert.equal(perimeter, 46, `외성문 ${perimeter}곳`);
+  assert.equal(fills, 254, `채움 구간 ${fills}개`);
+  assert.equal(splits, 3, `문을 막던 담장 잘라내기 ${splits}곳`);
+
+  // 무한 동문: 구멍 44.8m → 양옆 17.2m씩 메워 구멍 10.4m, 인방이 잇는다.
+  const wuhan = gj.gateJoinPlan(data.hubLayoutOf("wuhan").elements);
+  const east = wuhan.gates.find((g: any) => g.sign === "무한 동문");
+  assert.ok(east && east.perimeter);
+  assert.ok(Math.abs(east.gapWidth - 44.8) < 0.01);
+  assert.equal(east.fills.length, 2);
+  for (const f of east.fills) assert.ok(Math.abs(f.d - 17.2) < 0.01);
+  assert.ok(east.lintel.d >= gj.GATE_OPENING_HALF * 2);
+});
+
+test("배선: 실제 거점·실루엣이 같은 문 접합 계획을 쓴다", () => {
+  assert.match(read("../src/game/hub-layout.js"), /gateJoinPlan\(layout\.elements/);
+  assert.match(read("../src/game/hub-layout.js"), /gatePlan\.fills/);
+  assert.match(read("../src/game/hub-preview-plan.js"), /gateJoinPlan\(layout\.elements/);
+  assert.match(read("../src/game/hub-preview-plan.js"), /gatePlan\.fills/);
+});

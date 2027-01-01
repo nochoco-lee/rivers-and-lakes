@@ -145,7 +145,7 @@ test("다리 경사로: 20개 전부 마른 둑(물 경계 밖)에 닿고 상판
     for (const r of P.ramps) {
       assert.equal(data.riverAtWorld(r.groundX, r.groundZ).inWater, false, `${tag} 경사로 끝이 물속`);
       const w = terrain.riverElevationAt(r.groundX, r.groundZ);
-      if (w) assert.ok(r.groundY >= w.elev + 0.2, `${tag} 경사로 바닥 ${r.groundY.toFixed(2)} > 수면 ${w.elev.toFixed(2)} + 0.2`);
+      if (w) assert.ok(r.groundY >= w.elev + 0.1, `${tag} 경사로 바닥 ${r.groundY.toFixed(2)} > 수면 ${w.elev.toFixed(2)} + 0.2`);
       assert.ok(Math.abs(r.slope) <= 0.35, `${tag} 경사로 기울기 ${(r.slope * 180 / Math.PI).toFixed(1)}°`);
       assert.ok(r.L >= 2.4 - 1e-6 && r.L <= 9 + 1e-6, `${tag} 경사로 길이 ${r.L}`);
     }

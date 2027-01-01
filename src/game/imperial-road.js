@@ -18,7 +18,12 @@
 //    밀어 관도 가장자리까지 물 밖에 둔다. 강을 실제로 건너는 지점에서는
 //    다리(bridgePoints) 구간에서 회피가 0으로 수렴해 관도가 다리 상판과
 //    한 줄로 이어지고, 거점 경계 안에서도 0이라 문·성문 정렬이 유지된다.
-import { WORLD_ROUTES, bridgePoints, hubLayoutOf, hubWorldPos, GEOGRAPHY, riverSegments } from "./data.js";
+//  - 성문 접근 (2027-01-01 사용자 보고: "여기도 관도가 벽으로 이어지네"):
+//    거점 중심끼리 이은 직선이 성벽에 닿는 노선 끝은 중심→대로 교차점→
+//    성문→성문 밖→성벽 모서리 바깥→본선 합류점 경유점으로 꺾는다.
+//    성벽 없는 거점과 열린 쪽으로 나가는 노선(소림 북쪽 등)은 그대로다.
+import { WORLD_ROUTES, bridgePoints, hubLayoutOf, hubWorldPos, GEOGRAPHY, riverSegments, riverAtWorld } from "./data.js";
+import { gateJoinPlan } from "./gate-join-plan.js";
 
 export const ROAD_W_NONE = 3.7;   // 깊은 야생의 희미한 흙길 (m, 전체 폭)
 export const ROAD_W_MID = 5.55;   // 중간 구간 (m) — quality 0.5
@@ -135,6 +140,306 @@ function rayExitDistance(r, x, z, ux, uz) {
   return Math.max(0, Math.min(tx, tz));
 }
 
+// ---------- 성문 접근 경유점 ----------
+// 성벽(wall)이 있는 거점에서 중심 직선이 성벽에 닿으면, 관도를 성문으로
+// 꺾는다. 경유점: 중심 → 대로 교차점 → 성문 → 성문 밖 84m → 성벽 사각형
+// 바깥 모서리 → 본선 합류점. 성문 자체는 정확히 지나고, 모서리는 둥글린다.
+export const ROAD_GATE_OUT_DIST = 84;
+export const ROAD_GATE_WALL_MARGIN = 38;
+export const ROAD_GATE_JOIN_OUT = 150;
+
+function segmentRectInterval(ax, az, bx, bz, r) {
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dz = bz - az;
+  for (const [p, q] of [[-dx, ax - r.minX], [dx, r.maxX - ax],
+    [-dz, az - r.minZ], [dz, r.maxZ - az]]) {
+    if (Math.abs(p) < 1e-9) { if (q < 0) return null; }
+    else {
+      const u = q / p;
+      if (p < 0) t0 = Math.max(t0, u); else t1 = Math.min(t1, u);
+      if (t0 > t1) return null;
+    }
+  }
+  return [t0, t1];
+}
+function segmentHitsRectInterior(ax, az, bx, bz, r, shrink = 0.01) {
+  const inner = { minX: r.minX + shrink, maxX: r.maxX - shrink,
+    minZ: r.minZ + shrink, maxZ: r.maxZ - shrink };
+  const iv = segmentRectInterval(ax, az, bx, bz, inner);
+  return !!iv && iv[1] - iv[0] > 1e-9;
+}
+function pointRectDistance(x, z, r) {
+  return Math.hypot(Math.max(r.minX - x, 0, x - r.maxX),
+    Math.max(r.minZ - z, 0, z - r.maxZ));
+}
+
+const _gateInfoCache = new Map();
+function perimeterGateInfo(hubId) {
+  if (_gateInfoCache.has(hubId)) return _gateInfoCache.get(hubId);
+  const layout = hubLayoutOf(hubId);
+  const plan = gateJoinPlan(layout?.elements || []);
+  const gates = plan.gates.filter((g) => g.perimeter);
+  const walls = [...plan.walls, ...plan.fills.filter((f) => f.kind === "wall")
+    .map((f) => ({ minX: f.x - f.w / 2, maxX: f.x + f.w / 2,
+      minZ: f.z - f.d / 2, maxZ: f.z + f.d / 2 }))];
+  const info = gates.length ? { walls, ring: plan.ring, gates } : null;
+  _gateInfoCache.set(hubId, info);
+  return info;
+}
+
+/** 성벽 사각형을 피해 start→end 로 가는 최단 경유점(모서리) 경로. */
+function pathAroundRect(start, end, rect) {
+  const corners = [
+    { x: rect.minX, z: rect.minZ }, { x: rect.maxX, z: rect.minZ },
+    { x: rect.maxX, z: rect.maxZ }, { x: rect.minX, z: rect.maxZ },
+  ];
+  const nodes = [start, ...corners, end];
+  const dist = nodes.map(() => Infinity), prev = nodes.map(() => -1);
+  dist[0] = 0;
+  const done = new Set();
+  while (done.size < nodes.length) {
+    let u = -1, best = Infinity;
+    for (let i = 0; i < nodes.length; i++)
+      if (!done.has(i) && dist[i] < best) { best = dist[i]; u = i; }
+    if (u < 0) break;
+    done.add(u);
+    if (u === nodes.length - 1) break;
+    for (let v = 0; v < nodes.length; v++) {
+      if (v === u || done.has(v)) continue;
+      const a = nodes[u], b = nodes[v];
+      if (segmentHitsRectInterior(a.x, a.z, b.x, b.z, rect)) continue;
+      const d = dist[u] + Math.hypot(b.x - a.x, b.z - a.z);
+      if (d < dist[v]) { dist[v] = d; prev[v] = u; }
+    }
+  }
+  if (!Number.isFinite(dist[nodes.length - 1])) return [start, end];
+  const path = [];
+  for (let u = nodes.length - 1; u >= 0; u = prev[u]) path.push(nodes[u]);
+  return path.reverse();
+}
+
+/** 경유점을 둥글린 조밀한 점열 + 원래 경유점의 호길이 비율. */
+function sampleWaypointPath(waypoints) {
+  const pts = [{ x: waypoints[0].x, z: waypoints[0].z }];
+  const waypointArc = [0];
+  let arc = 0;
+  const push = (x, z) => {
+    const last = pts[pts.length - 1];
+    arc += Math.hypot(x - last.x, z - last.z);
+    pts.push({ x, z });
+  };
+  for (let i = 1; i < waypoints.length - 1; i++) {
+    const p = waypoints[i], a = waypoints[i - 1], b = waypoints[i + 1];
+    const la = Math.hypot(p.x - a.x, p.z - a.z);
+    const lb = Math.hypot(b.x - p.x, b.z - p.z);
+    const trim = Math.min(p.trim || 0, la * 0.38, lb * 0.38);
+    if (trim < 1 || la < 1e-6 || lb < 1e-6) {
+      push(p.x, p.z);
+    } else {
+      const p0 = { x: p.x - (p.x - a.x) / la * trim, z: p.z - (p.z - a.z) / la * trim };
+      const p2 = { x: p.x + (b.x - p.x) / lb * trim, z: p.z + (b.z - p.z) / lb * trim };
+      push(p0.x, p0.z);
+      for (let k = 1; k <= 8; k++) {
+        const u = k / 8, v = 1 - u;
+        push(v * v * p0.x + 2 * v * u * p.x + u * u * p2.x,
+          v * v * p0.z + 2 * v * u * p.z + u * u * p2.z);
+      }
+    }
+    waypointArc.push(arc);
+  }
+  const lastWp = waypoints[waypoints.length - 1];
+  push(lastWp.x, lastWp.z);
+  waypointArc.push(arc);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++)
+    cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  return { points: pts, cum, total: cum[cum.length - 1] || 1,
+    waypointFracs: waypointArc.map((a) => a / (arc || 1)) };
+}
+
+function baseCurvePointAtS(g, s) {
+  const t = clamp01(s / g.len);
+  const off = imperialRoadBaseOffset(g, t);
+  return { x: g.ax + g.ux * g.len * t + g.nx * off,
+    z: g.az + g.uz * g.len * t + g.nz * off };
+}
+
+/**
+ * 노선 한쪽 끝의 성문 접근 구간. 직선이 성벽에 닿지 않으면 null.
+ * dirOut: 거점 중심에서 상대 거점 쪽 단위벡터. isFrom: canonical 시작 끝인가.
+ */
+function buildGateEnd(g, hubId, center, dirOut, dEdge, isFrom) {
+  const info = perimeterGateInfo(hubId);
+  if (!info) return null;
+  const rayLen = dEdge + 40;
+  const ex = dirOut.x * rayLen, ez = dirOut.z * rayLen;
+  let clearance = Infinity, hitsWall = false;
+  for (const w of info.walls) {
+    if (segmentHitsRectInterior(0, 0, ex, ez, w)) hitsWall = true;
+    for (let s = 0; s <= rayLen; s += 2)
+      clearance = Math.min(clearance,
+        pointRectDistance(dirOut.x * s, dirOut.z * s, w));
+  }
+  if (!hitsWall && clearance >= 5) return null; // 열린 쪽/성문 틈으로 나간다
+  let sJoin = Math.min(dEdge + ROAD_GATE_JOIN_OUT, g.len * 0.46);
+  // 합류점이 성벽 모서리 장애 사각형 안에 있으면 모서리를 돌아갈 수 없으므로
+  // 사각형 밖으로 나올 때까지 합류점을 바깥으로 민다.
+  const obstacle0 = { minX: info.ring.minX - ROAD_GATE_WALL_MARGIN,
+    maxX: info.ring.maxX + ROAD_GATE_WALL_MARGIN,
+    minZ: info.ring.minZ - ROAD_GATE_WALL_MARGIN,
+    maxZ: info.ring.maxZ + ROAD_GATE_WALL_MARGIN };
+  const joinAt = (s) => baseCurvePointAtS(g, isFrom ? s : g.len - s);
+  while (sJoin < g.len * 0.46) {
+    const j = joinAt(sJoin);
+    const lx = j.x - center.x, lz = j.z - center.z;
+    if (lx <= obstacle0.minX || lx >= obstacle0.maxX ||
+        lz <= obstacle0.minZ || lz >= obstacle0.maxZ) break;
+    sJoin += 20;
+  }
+  const sMerge = Math.min(sJoin + 90, g.len * 0.49);
+  const joinWorld = joinAt(sJoin);
+  const joinLocal0 = { x: joinWorld.x - center.x, z: joinWorld.z - center.z };
+  // 성문 선택: 방향 정렬이 우선이지만, 대로가 강과 길게 겹치는 문
+  // (무한 동·서문 대로가 장강과 나란히 겹침)은 물을 짧게 건너는 문으로 바꾼다.
+  const wetLength = (gt) => {
+    const gateOut0 = { x: gt.x + gt.outward.x * ROAD_GATE_OUT_DIST,
+      z: gt.z + gt.outward.z * ROAD_GATE_OUT_DIST };
+    const pts = [{ x: 0, z: 0 }, gt.junction, gt, gateOut0,
+      ...pathAroundRect(gateOut0, joinLocal0, obstacle0).slice(1)];
+    let wet = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      for (let d = 0; d <= len; d += 8) {
+        const x = center.x + a.x + (b.x - a.x) * (len ? d / len : 0);
+        const z = center.z + a.z + (b.z - a.z) * (len ? d / len : 0);
+        const r = riverAtWorld(x, z);
+        if (r.distMeters <= r.widthMeters / 2 + 3.7) wet += 8;
+      }
+    }
+    return wet;
+  };
+  const gate = info.gates.slice().sort((a, b) => {
+    const score = (gt) => dirOut.x * gt.outward.x + dirOut.z * gt.outward.z -
+      Math.max(0, wetLength(gt) - 120) / 250;
+    return score(b) - score(a);
+  })[0];
+  const midWorld = baseCurvePointAtS(g, isFrom ? (sJoin + sMerge) / 2 : g.len - (sJoin + sMerge) / 2);
+  const mergeWorld = baseCurvePointAtS(g, isFrom ? sMerge : g.len - sMerge);
+  const gateOut = { x: gate.x + gate.outward.x * ROAD_GATE_OUT_DIST,
+    z: gate.z + gate.outward.z * ROAD_GATE_OUT_DIST };
+  const obstacle = { minX: info.ring.minX - ROAD_GATE_WALL_MARGIN,
+    maxX: info.ring.maxX + ROAD_GATE_WALL_MARGIN,
+    minZ: info.ring.minZ - ROAD_GATE_WALL_MARGIN,
+    maxZ: info.ring.maxZ + ROAD_GATE_WALL_MARGIN };
+  const joinLocal = { x: joinWorld.x - center.x, z: joinWorld.z - center.z };
+  const around = pathAroundRect(gateOut, joinLocal, obstacle);
+  const W = (p, trim) => ({ x: center.x + p.x, z: center.z + p.z, trim });
+  const cornerWps = around.slice(1, -1).map((p) => W(p, 24));
+  const waypoints = isFrom
+    ? [W({ x: 0, z: 0 }, 0), W(gate.junction, 16), W(gate, 0), W(gateOut, 24),
+      ...cornerWps, { ...joinWorld, trim: 16 }, { ...midWorld, trim: 0 },
+      { ...mergeWorld, trim: 0 }]
+    : [{ ...mergeWorld, trim: 0 }, { ...midWorld, trim: 0 },
+      { ...joinWorld, trim: 16 }, ...cornerWps.slice().reverse(),
+      W(gateOut, 24), W(gate, 0), W(gate.junction, 16), W({ x: 0, z: 0 }, 0)];
+  const sampled = sampleWaypointPath(waypoints);
+  return { hubId, gateSign: gate.sign, gateX: gate.x, gateZ: gate.z,
+    gateWorldX: center.x + gate.x, gateWorldZ: center.z + gate.z,
+    outward: gate.outward, sJoin, sMerge,
+    t0: isFrom ? 0 : 1 - sMerge / g.len,
+    t1: isFrom ? sMerge / g.len : 1,
+    ...sampled };
+}
+
+/**
+ * 제3 거점 성벽 우회 구간. 노선이 남의 성벽 사각형을 관통하면
+ * (예: 객잔 마을→소림 관도가 낙양을 가로지름) 성벽 바깥 모서리로 돌아간다.
+ */
+function buildWallDetours(g) {
+  const detours = [];
+  const sMin = g.gateEnds?.from?.sMerge || 0;
+  const sMax = g.len - (g.gateEnds?.to?.sMerge || 0);
+  for (const h of GEOGRAPHY.hubs) {
+    if (h.id === g.from || h.id === g.to) continue;
+    const info = perimeterGateInfo(h.id);
+    if (!info) continue;
+    const center = hubWorldPos(h.id);
+    const obstacle = { minX: info.ring.minX - ROAD_GATE_WALL_MARGIN,
+      maxX: info.ring.maxX + ROAD_GATE_WALL_MARGIN,
+      minZ: info.ring.minZ - ROAD_GATE_WALL_MARGIN,
+      maxZ: info.ring.maxZ + ROAD_GATE_WALL_MARGIN };
+    let first = null, last = null;
+    for (let s = sMin; s <= sMax; s += 8) {
+      const p = baseCurvePointAtS(g, s);
+      const lx = p.x - center.x, lz = p.z - center.z;
+      if (lx > obstacle.minX && lx < obstacle.maxX &&
+          lz > obstacle.minZ && lz < obstacle.maxZ) {
+        if (first === null) first = s;
+        last = s;
+      }
+    }
+    if (first === null) continue;
+    const sEntry = Math.max(sMin, first - 170);
+    const sExit = Math.min(sMax, last + 170);
+    const entry = baseCurvePointAtS(g, sEntry);
+    const exit = baseCurvePointAtS(g, sExit);
+    // 제3 거점은 성벽을 돌아가기보다 성문으로 들어가 대로를 지나 나간다.
+    // 들어가는 문과 나가는 문이 같을 때만 성벽 바깥 모서리로 돌아간다.
+    const gates = info.gates;
+    const entryGate = gates.slice().sort((a, b) =>
+      (-g.ux * b.outward.x - g.uz * b.outward.z) -
+      (-g.ux * a.outward.x - g.uz * a.outward.z))[0];
+    const exitGate = gates.slice().sort((a, b) =>
+      (g.ux * b.outward.x + g.uz * b.outward.z) -
+      (g.ux * a.outward.x + g.uz * a.outward.z))[0];
+    let waypoints;
+    if (entryGate && exitGate && entryGate !== exitGate) {
+      const W = (p, trim) => ({ x: center.x + p.x, z: center.z + p.z, trim });
+      const gateOutOf = (gt) => ({ x: gt.x + gt.outward.x * ROAD_GATE_OUT_DIST,
+        z: gt.z + gt.outward.z * ROAD_GATE_OUT_DIST });
+      const avenueCross = entryGate.eastWest && !exitGate.eastWest
+        ? { x: exitGate.x, z: entryGate.z }
+        : !entryGate.eastWest && exitGate.eastWest
+          ? { x: entryGate.x, z: exitGate.z }
+          : { x: (entryGate.junction.x + exitGate.junction.x) / 2,
+              z: (entryGate.junction.z + exitGate.junction.z) / 2 };
+      waypoints = [
+        { ...entry, trim: 0 }, W(gateOutOf(entryGate), 42), W(entryGate, 0),
+        W(entryGate.junction, 16), W(avenueCross, 16), W(exitGate.junction, 16),
+        W(exitGate, 0), W(gateOutOf(exitGate), 42), { ...exit, trim: 0 },
+      ].filter((p, i, arr) => i === 0 ||
+        Math.hypot(p.x - arr[i - 1].x, p.z - arr[i - 1].z) > 1);
+    } else {
+      const around = pathAroundRect(
+        { x: entry.x - center.x, z: entry.z - center.z },
+        { x: exit.x - center.x, z: exit.z - center.z }, obstacle);
+      waypoints = around.map((p, i) => ({
+        x: center.x + p.x, z: center.z + p.z,
+        trim: i === 0 || i === around.length - 1 ? 0 : 24,
+      }));
+    }
+    detours.push({ hubId: h.id, sEntry, sExit,
+      gateSigns: entryGate && exitGate && entryGate !== exitGate
+        ? [entryGate.sign, exitGate.sign] : [],
+      t0: sEntry / g.len, t1: sExit / g.len, ...sampleWaypointPath(waypoints) });
+  }
+  return detours;
+}
+
+function gateEndPosition(end, frac) {
+  const target = clamp01(frac) * end.total;
+  let lo = 0, hi = end.cum.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (end.cum[mid] <= target) lo = mid; else hi = mid;
+  }
+  const segLen = Math.max(1e-9, end.cum[hi] - end.cum[lo]);
+  const f = clamp01((target - end.cum[lo]) / segLen);
+  return { x: end.points[lo].x + (end.points[hi].x - end.points[lo].x) * f,
+    z: end.points[lo].z + (end.points[hi].z - end.points[lo].z) * f };
+}
+
 function buildRouteGeom(fromId, toId) {
   const from = fromId <= toId ? fromId : toId;
   const to = fromId <= toId ? toId : fromId;
@@ -164,8 +469,13 @@ function buildRouteGeom(fromId, toId) {
   const g = {
     key, from, to, ax: a.x, az: a.z, bx: b.x, bz: b.z,
     len, ux, uz, nx, nz, dEdgeA, dEdgeB, amplitude, ph1, ph2, bridges,
-    points: null, avoid: null,
+    points: null, avoid: null, gateEnds: null, detours: [],
   };
+  g.gateEnds = {
+    from: buildGateEnd(g, from, a, { x: ux, z: uz }, dEdgeA, true),
+    to: buildGateEnd(g, to, b, { x: -ux, z: -uz }, dEdgeB, false),
+  };
+  g.detours = buildWallDetours(g);
   g.avoid = buildWaterAvoidance(g);
   g.points = buildPolyline(g, Math.max(8, Math.ceil(len / 8)));
   // 월드 누적 호길이(arcLen): 청크 경계·노선 접합에서도 이어지는 도로 UV 와
@@ -288,6 +598,7 @@ function buildWaterAvoidance(g) {
     // 거점 깊숙한 안쪽에서는 회피 없음(중심·문 정렬). 경계 안 120m부터
     // 서서히 켜 경계 밖 20m에서 다 켜진다 — 강가에 앉은 거점(개봉·수적채
     // 등)에서 나가는 관도가 경계를 벗어날 때 이미 둑에 붙어 있게 한다.
+    // 성문 자체에서는 0으로 수렴해 문을 정확히 지난다.
     const signed = hubSignedDistanceAt(x, z);
     halfW.push(roadHalfWidthForQuality(roadQualityFromEdge(Math.max(0, signed))));
     fade.push(smooth01((signed + 120) / 140));
@@ -420,34 +731,65 @@ export function imperialRoadWaterAvoidOffset(g, t) {
   if (distA <= g.dEdgeA - 120 || distB <= g.dEdgeB - 120) return 0;
   for (const b of g.bridges)
     if (Math.abs(t - b.t) * g.len < 4) return 0;
+  // 성문 접근·성벽 우회 구간에서는 물 회피를 끈다 — 대로·성문 정렬이
+  // 우선이고, 대로가 운하·강을 건너는 자리는 다리가 잇는다.
+  // 합류점 밖 160m에 걸쳐 서서히 켜 둑 회피로 이어진다.
+  let gateFade = 1;
+  const gf = g.gateEnds?.from, gt = g.gateEnds?.to;
+  if (gf) gateFade = Math.min(gateFade, smooth01((t - gf.t1) * g.len / 160));
+  if (gt) gateFade = Math.min(gateFade, smooth01((gt.t0 - t) * g.len / 160));
+  for (const d of g.detours || []) {
+    const outside = t < d.t0 ? (d.t0 - t) * g.len
+      : t > d.t1 ? (t - d.t1) * g.len : 0;
+    gateFade = Math.min(gateFade, smooth01(outside / 160));
+  }
+  if (gateFade <= 0) return 0;
   const u = clamp01(t) * g.avoid.n;
   const i = Math.min(g.avoid.n - 1, Math.floor(u));
   const f = u - i;
-  return g.avoid.values[i] * (1 - f) + g.avoid.values[i + 1] * f;
+  return (g.avoid.values[i] * (1 - f) + g.avoid.values[i + 1] * f) * gateFade;
 }
 
-/** t(0=A → 1=B) 에서 중심선의 옆 오프셋(m). 거점 경계·다리 근처에서 정확히 0. */
-export function imperialRoadOffset(g, t) {
-  return imperialRoadBaseOffset(g, t) + imperialRoadWaterAvoidOffset(g, t);
+/** 물 회피를 빼기 전 중심선 좌표 (성문 접근 구간은 경유점 경로). */
+function imperialRoadBasePosition(g, t) {
+  const u = clamp01(t);
+  const gf = g.gateEnds?.from, gt = g.gateEnds?.to;
+  if (gf && u <= gf.t1) return gateEndPosition(gf, gf.t1 > 0 ? u / gf.t1 : 0);
+  if (gt && u >= gt.t0)
+    return gateEndPosition(gt, gt.t1 > gt.t0 ? (u - gt.t0) / (gt.t1 - gt.t0) : 1);
+  for (const d of g.detours || [])
+    if (u >= d.t0 && u <= d.t1)
+      return gateEndPosition(d, d.t1 > d.t0 ? (u - d.t0) / (d.t1 - d.t0) : 0);
+  const off = imperialRoadBaseOffset(g, u);
+  return { x: g.ax + g.ux * g.len * u + g.nx * off,
+    z: g.az + g.uz * g.len * u + g.nz * off };
 }
 
 /** t 위치의 곡선 중심선 좌표만 (접선 미분 없이 빠르게). 다리 구간 실측용. */
 export function imperialRoadPosition(g, t) {
   const u = clamp01(t);
-  const off = imperialRoadOffset(g, u);
-  return { t: u, x: g.ax + g.ux * g.len * u + g.nx * off,
-    z: g.az + g.uz * g.len * u + g.nz * off, offset: off };
+  const base = imperialRoadBasePosition(g, u);
+  const avoid = imperialRoadWaterAvoidOffset(g, u);
+  const x = base.x + g.nx * avoid, z = base.z + g.nz * avoid;
+  const offset = (x - g.ax) * g.nx + (z - g.az) * g.nz;
+  return { t: u, x, z, offset };
 }
+
+/** t(0=A → 1=B) 에서 직선 기준 중심선의 옆 오프셋(m). 양끝·다리에서 정확히 0. */
+export function imperialRoadOffset(g, t) {
+  return imperialRoadPosition(g, t).offset;
+}
+
 /** t 위치의 곡선 중심선 좌표·접선·품질·폭. */
 export function imperialRoadPointAt(g, t) {
   const u = clamp01(t);
   const pos = imperialRoadPosition(g, u);
   const off = pos.offset, x = pos.x, z = pos.z;
-  // 접선 = 직선 진행 + 옆 오프셋 미분 (수치 미분, 곡률이 완만해 1m 이하 오차)
+  // 접선 = 중심선 좌표 수치 미분 (성문 접근 경유점 구간도 같은 식으로 잰다)
   const eps = 0.0006;
-  const t0 = Math.max(0, u - eps), t1 = Math.min(1, u + eps);
-  const dOff = (imperialRoadOffset(g, t1) - imperialRoadOffset(g, t0)) / Math.max(1e-6, t1 - t0);
-  let tx = g.ux * g.len + g.nx * dOff, tz = g.uz * g.len + g.nz * dOff;
+  const p0 = imperialRoadPosition(g, Math.max(0, u - eps));
+  const p1 = imperialRoadPosition(g, Math.min(1, u + eps));
+  let tx = p1.x - p0.x, tz = p1.z - p0.z;
   const tl = Math.hypot(tx, tz) || 1;
   tx /= tl; tz /= tl;
   const quality = roadQualityAt(x, z);
@@ -457,14 +799,19 @@ export function imperialRoadPointAt(g, t) {
 }
 
 function buildPolyline(g, n) {
+  const ts = new Set();
+  for (let i = 0; i <= n; i++) ts.add(i / n);
+  // 성문·모서리 경유점이 표본에서 빠지지 않게 그 t 를 정확히 넣는다.
+  for (const end of [g.gateEnds?.from, g.gateEnds?.to, ...(g.detours || [])]) {
+    if (!end) continue;
+    for (const f of end.waypointFracs) ts.add(end.t0 + f * (end.t1 - end.t0));
+  }
   const pts = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const off = imperialRoadOffset(g, t);
-    const x = g.ax + g.ux * g.len * t + g.nx * off;
-    const z = g.az + g.uz * g.len * t + g.nz * off;
-    const quality = roadQualityAt(x, z);
-    pts.push({ x, z, t, quality, halfWidth: roadHalfWidthForQuality(quality) });
+  for (const t of [...ts].sort((a, b) => a - b)) {
+    const pos = imperialRoadPosition(g, t);
+    const quality = roadQualityAt(pos.x, pos.z);
+    pts.push({ x: pos.x, z: pos.z, t, quality,
+      halfWidth: roadHalfWidthForQuality(quality) });
   }
   return pts;
 }
