@@ -21,6 +21,7 @@ import { spawnLootDrops } from "./loot.js";
 import { announceFrontOnEnter, spawnFrontPatrols } from "./frontline.js";
 import { ghostableOccluderMeshes, isOccluderCandidate, isOccluderVisible, occluderKind } from "./occluder.js";
 import { buildFishingScene } from "./fishing.js";
+import { isNearLocalGround, shiftHubElevationRegistries } from "./height-rules.js";
 import { disposeNpcV2Hub } from "./npc-v2.js";
 
 // ---------- 청크 로드/언로드 ----------
@@ -126,9 +127,9 @@ export function updateOccluders(target) {
   // (객잔 마을은 2.8배 확대 레이아웃 좌표 + 구 1배 폴백 좌표 둘 다 인정한다)
   const inBox = (x0, x1, z0, z1) =>
     p.pos.x > x0 && p.pos.x < x1 && p.pos.z > z0 && p.pos.z < z1;
-  const inInn = S.locationId === "inn_village" && p.pos.y < 2.4 &&
+  const inInn = S.locationId === "inn_village" && isNearLocalGround(p.pos.y, S.hubBaseY, 2.4) &&
     (inBox(-19.6, 19.6, -36.4, -8.4) || inBox(-7.5, 7.5, -13.5, -2.5));
-  const inDen = S.locationId === "inn_village" && p.pos.y < 2.4 &&
+  const inDen = S.locationId === "inn_village" && isNearLocalGround(p.pos.y, S.hubBaseY, 2.4) &&
     (inBox(42, 58.8, 11.2, 28) || inBox(14.5, 21.5, 3.5, 10.5));
   if (inInn) for (const m of M.innRoof) ghostOccluder(m);
   if (inDen) for (const m of M.denRoof) ghostOccluder(m);
@@ -269,6 +270,8 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   S.hubBaseY = baseY;
   shiftElevation(baseY);
   for (const child of M.chunkGroup.children) child.position.y += baseY;
+  // 건물 baseY·간판 topY·수집물/지점 y 같은 로컬 높이 레지스트리도 절대 고도로 맞춘다.
+  shiftHubElevationRegistries(S, M, baseY);
   spawnMagyoNpcs(); // 천마신교 본산이면 서열 사다리 NPC를 세운다 (magyo.js)
   spawnDesignatedTeacherNpcs(); // 사파 고수 문하 스승 본인을 세운다 (martial.js)
   spawnFrontPatrols(id); // 접경 거점이면 전선 장악·긴장대로 순찰을 세운다 (frontline.js)
@@ -310,7 +313,7 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   p.dashHold = false; p.leapCharging = false; p.leapChargeT = 0; // 누르는 경공·모으기 도약 초기화 (#5068)
   M.compassLastAt = -1e9; // 거점 전환 직후 나침반이 옛 거점 기준으로 남지 않게
   lanternLight.position.set(p.pos.x, p.pos.y + 3, p.pos.z - 2);
-  alleyLight.position.set(id === "inn_village" ? 15 : p.pos.x, 3, id === "inn_village" ? 7 : p.pos.z);
+  alleyLight.position.set(id === "inn_village" ? 15 : p.pos.x, baseY + 3, id === "inn_village" ? 7 : p.pos.z);
   if (S.revenge && S.revenge.state === "fighting") spawnBrother();
   resetSectAlert(loc); // 거점 경계 단계 초기화 (소속·원한으로 다음 틱에 판정)
   announceFrontOnEnter(id); // 접경 전선이 평소와 다르면 입장 분위기 안내

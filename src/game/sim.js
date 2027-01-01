@@ -23,6 +23,7 @@ import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth,
 import { npcScheduleState, scheduleWanderRadius } from "./schedule.js";
 import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js";
 import { playSfx, updateFootsteps } from "./audio.js";
+import { canExitHubAtHeight, isAboveLocalGround, isNearLocalGround } from "./height-rules.js";
 import { WEATHER_ANNOUNCE, climateInputHere, currentWeatherEffects, shelterActivity, updateWeather, weatherExposureDrain } from "./weather.js";
 import { updateMagyo } from "./magyo.js";
 import { updateCrime } from "./crime.js";
@@ -233,7 +234,7 @@ export function step(dt) {
     // 임계값 0.2m보다 작아 클램프에 갇혀 영원히 못 나가는 보이지 않는 벽이 됐다
     // (2026-12-26 버그). 경계를 조금이라도 넘으면 바로 전환한다.
     const b = S.bounds;
-    if ((p.pos.x < b.minX || p.pos.x > b.maxX || p.pos.z < b.minZ || p.pos.z > b.maxZ) && p.pos.y < 2.5) {
+    if ((p.pos.x < b.minX || p.pos.x > b.maxX || p.pos.z < b.minZ || p.pos.z > b.maxZ) && canExitHubAtHeight(p.pos.y, S.hubBaseY)) {
       const dirX = p.pos.x < b.minX ? -1 : p.pos.x > b.maxX ? 1 : 0;
       const dirZ = p.pos.z < b.minZ ? -1 : p.pos.z > b.maxZ ? 1 : 0;
       enterWilderness(dirX || Math.sin(p.yaw), dirZ || Math.cos(p.yaw));
@@ -646,7 +647,7 @@ export function step(dt) {
     } else if (h.state === "warn") {
       moveToward(p.pos.x, p.pos.z, 2.6, { combat: true });
       h.timer -= dt;
-      if (distP > 20 || p.pos.y > 2.4) { h.state = "patrol"; toast("협객이 혀를 차며 순찰로 돌아갔다"); }
+      if (distP > 20 || isAboveLocalGround(p.pos.y, S.hubBaseY, 2.4)) { h.state = "patrol"; toast("협객이 혀를 차며 순찰로 돌아갔다"); }
       else if (h.timer <= 0) {
         // 경고 후에도 협객이 판단한다: 한 번 더 기회를 줄 수도, 바로 제압할 수도 있다.
         h.warnCount = (h.warnCount || 0) + 1;
@@ -675,14 +676,14 @@ export function step(dt) {
     } else if (h.state === "fight" && recoverGraceActive(p)) {
       h.state = "patrol"; h.loseT = 0; // 쓰러진 상대는 제압을 마치고 순찰로 돌아간다
     } else if (h.state === "fight") {
-      const lost = distP > 20 || p.pos.y > 2.4; // 도주/지붕으로 목격 끊기
+      const lost = distP > 20 || isAboveLocalGround(p.pos.y, S.hubBaseY, 2.4); // 도주/지붕으로 목격 끊기
       h.loseT = lost ? h.loseT + dt : 0;
       if (h.loseT > 4) {
         h.state = "patrol"; h.loseT = 0;
         toast("협객을 따돌렸다. 하지만 소문과 악명은 남는다", 3200);
       } else if (distP > 1.6) {
         moveToward(p.pos.x, p.pos.z, npcCombatStats(n, HERO_SPEED, 7).speed, { combat: true });
-      } else if (p.pos.y < 2.0 && n.attackCd <= 0) {
+      } else if (isNearLocalGround(p.pos.y, S.hubBaseY, 2.0) && n.attackCd <= 0) {
         const stats = npcCombatStats(n, HERO_SPEED, 7);
         n.attackCd = 1.0 * stats.cooldownFactor; n.swingT = 0.3;
         toast("협객의 검에 베였다!", 1200);
@@ -897,7 +898,7 @@ export function step(dt) {
   // 탁자/상자 복구
   for (const t of S.tables) if (t.broken) {
     t.respawnT -= dt;
-    if (t.respawnT <= 0) { t.broken = false; t.group.rotation.z = 0; t.group.position.y = 0; }
+    if (t.respawnT <= 0) { t.broken = false; t.group.rotation.z = 0; t.group.position.y += 0.25; }
   }
   if (S.chest && S.chest.looted) {
     S.chest.refillT -= dt;

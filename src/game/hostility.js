@@ -14,6 +14,7 @@ import { applyNpcDecision, currentPlayerPower, decideForNpc, decideGroupBehavior
 import { currentSectAccess, intrusionStage } from "./sect-access.js";
 import { effectiveFactionOf, frontline } from "./frontline.js";
 import { recoverGraceActive } from "./down-recovery.js";
+import { isAboveLocalGround } from "./height-rules.js";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -483,7 +484,7 @@ export function updateSectAlert(dt) {
     const members = sectMembers();
     const nearest = members.length
       ? Math.min(...members.map((n) => n.pos.distanceTo(p.pos))) : Infinity;
-    if (base < 3 && (nearest > 42 || (!access && p.pos.y > 3.2) || p.disguised)) {
+    if (base < 3 && (nearest > 42 || (!access && isAboveLocalGround(p.pos.y, S.hubBaseY, 3.2)) || p.disguised)) {
       a.calmT = (a.calmT || 0) + dt;
       if (a.calmT > 5) {
         a.calmT = 0;

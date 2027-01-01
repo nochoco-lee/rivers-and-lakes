@@ -678,7 +678,7 @@ export function spawnBountyHunters() {
     const hunter = makeNpc(`bounty_hunter_${b.hunterCount}_${i}`,
       profile.title, x, z, 0x3a3a44,
       "현상금이 걸린 놈이 여기 있군.", "martial",
-      y > 20 ? p.pos.y : y);
+      y > (S.hubBaseY || 0) + 20 ? p.pos.y : y);
     hunter.job = "bounty_hunter";
     hunter.isBountyHunter = true;
     hunter.maxHp = profile.hp; hunter.hp = profile.hp;
