@@ -13,7 +13,7 @@ import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { BRIDGE_DECK_THICK, BRIDGE_DECK_WIDTH, bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { distantRidgePlan } from "./distant-ridge-plan.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
@@ -33,7 +33,7 @@ import { clearStaticContactShadows } from "./contact-shadow.js";
 import { clearBuildingAO } from "./building-ao.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
-import { imperialRoadRunsForChunk, imperialRoadTerrainSegments, nearestImperialRoad, roadsideInnBeaconPlan } from "./imperial-road.js";
+import { hubEdgeDistanceAt, imperialRoadGeometries, imperialRoadRunsForChunk, imperialRoadTerrainSegments, nearestImperialRoad, roadsideInnBeaconPlan } from "./imperial-road.js";
 
 // ---------- 방향 이동·야외 청크 스트리밍 (2026-12-26 개편) ----------
 // 지도에서 고르는 게 아니라 플레이어가 그 방향으로 걸어/달려 이동한다.
@@ -72,18 +72,161 @@ function roadPatchRoll(x, z) { // 4m 격자 결정적 난수 (깊은 야생의 �
   s = (s * 1664525 + 1013904223) >>> 0;
   return s / 4294967296;
 }
+// 도로 표면 색·폭의 결정적이고 매끄러운 난수 (4m 격자 bilinear) — 예전 4m 격자 계단식
+// 난수는 1m 표본 행마다 색이 툭툭 바뀌어 가로 줄무늬를 만들었다.
+function roadSmoothRoll(x, z) {
+  const gx = x / 4, gz = z / 4;
+  const ix = Math.floor(gx), iz = Math.floor(gz);
+  const fx = gx - ix, fz = gz - iz;
+  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  const h = (a, b) => {
+    let s = (a * 374761393 + b * 668265263 + 7 * 2246822519) >>> 0;
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const a = h(ix, iz), b = h(ix + 1, iz), c = h(ix, iz + 1), d = h(ix + 1, iz + 1);
+  const ab = a + (b - a) * ux, cd = c + (d - c) * ux;
+  return ab + (cd - ab) * uz;
+}
+// 노선마다 상판 높이를 0.018m 씩 다르게 둔다. 같은 거점에서 갈라지는 두 관도
+// (예: inn_village→luoyang / inn_village→kaifeng)는 수백 m 를 거의 겹쳐 달려,
+// 같은 지형 함수를 서로 다른 삼각분할로 근사한 두 상판이 0.5cm 차이로 엇갈리며
+// 가로 줄무늬(z-fighting ridges)를 만들었다. 겹치는 노선끼리 다른 높이를 주면
+// 위쪽 상판 하나만 보여 이음매가 사라진다. 겹침 그래프를 4색 이하로 칠한다.
+let _routeLifts = null;
+function routeLiftMap() {
+  if (_routeLifts) return _routeLifts;
+  const geoms = imperialRoadGeometries();
+  const CELL = 24, grid = new Map();
+  const key = (cx, cz) => cx + "," + cz;
+  geoms.forEach((g, gi) => {
+    for (const p of g.points) {
+      // 거점 경계 안(중심 15m 이내)은 모든 노선이 한 점에서 만나므로 충돌로 치지 않는다 —
+      // 거점 씬/서라운드가 덮는 곳이고, 야외에서 실제로 겹쳐 달리는 구간만 높이를 가른다.
+      if (hubEdgeDistanceAt(p.x, p.z) < 15) continue;
+      const k = key(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
+      let arr = grid.get(k); if (!arr) grid.set(k, arr = []);
+      arr.push({ gi, x: p.x, z: p.z });
+    }
+  });
+  const adj = geoms.map(() => new Set());
+  for (const [k, arr] of grid) {
+    const [cx, cz] = k.split(",").map(Number);
+    const near = [...arr];
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      if (!dx && !dz) continue;
+      const o = grid.get(key(cx + dx, cz + dz));
+      if (o) near.push(...o);
+    }
+    for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+      const A = near[i], B = near[j];
+      if (A.gi === B.gi) continue;
+      if (Math.hypot(A.x - B.x, A.z - B.z) < 6) { adj[A.gi].add(B.gi); adj[B.gi].add(A.gi); }
+    }
+  }
+  const order = geoms.map((_, i) => i).sort((a, b) => adj[b].size - adj[a].size);
+  const color = new Array(geoms.length).fill(-1);
+  for (const i of order) {
+    const used = new Set([...adj[i]].map((j) => color[j]));
+    let c = 0; while (used.has(c)) c++;
+    color[i] = c;
+  }
+  _routeLifts = new Map(geoms.map((g, i) => [g.key, WILD_ROAD_LIFT + color[i] * 0.018]));
+  return _routeLifts;
+}
+// 다리 상판·난간 메시(청크에 걸친 구간만) — 관도 곡선을 따라가는 돌 상판 + 양옆 난간.
+// 한 청크에 한 메시(드로우콜 1)로 합친다. 정점 색은 명암(윗면 1.0·옆면 0.82·아래 0.55).
+function bridgeDeckMeshForChunk(P, originX, originZ, gy, chunkRect) {
+  const pos = [], nor = [], col = [], uv = [], idx = [];
+  const HW = BRIDGE_DECK_WIDTH / 2, TH = BRIDGE_DECK_THICK, TILE = 2.8;
+  const addQuad = (pts, color, uv4, hint) => {
+    let p = pts, u = uv4;
+    const ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
+    const bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
+    let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    if (nx * hint[0] + ny * hint[1] + nz * hint[2] < 0) {
+      p = [p[0], p[3], p[2], p[1]]; u = [u[0], u[3], u[2], u[1]];
+      nx = -nx; ny = -ny; nz = -nz;
+    }
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const base = pos.length / 3;
+    for (let k = 0; k < 4; k++) {
+      pos.push(p[k][0], p[k][1], p[k][2]);
+      nor.push(nx, ny, nz);
+      col.push(color[0], color[1], color[2]);
+      uv.push(u[k][0], u[k][1]);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const S = P.samples;
+  const C_TOP = [1, 1, 1], C_SIDE = [0.82, 0.82, 0.82], C_BOT = [0.55, 0.55, 0.55];
+  const C_RAIL = [0.86, 0.86, 0.86], C_RAIL_TOP = [0.96, 0.96, 0.96];
+  for (let i = 0; i < S.length - 1; i++) {
+    const a = S[i], b = S[i + 1];
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    if (mx < chunkRect.minX || mx > chunkRect.maxX || mz < chunkRect.minZ || mz > chunkRect.maxZ) continue;
+    const dx = b.x - a.x, dz = b.z - a.z, chord = Math.hypot(dx, dz) || 1;
+    const tx = dx / chord, tz = dz / chord;
+    const rx = tz, rz = -tx; // 진행 방향 오른쪽
+    const ax = a.x - originX, az = a.z - originZ, bx = b.x - originX, bz = b.z - originZ;
+    const ta = gy + a.top, tb = gy + b.top;
+    const la = [ax - rx * HW, ta, az - rz * HW], ra = [ax + rx * HW, ta, az + rz * HW];
+    const lb = [bx - rx * HW, tb, bz - rz * HW], rb = [bx + rx * HW, tb, bz + rz * HW];
+    const v0 = a.s / TILE, v1 = b.s / TILE, wU = (HW * 2) / TILE;
+    addQuad([la, ra, rb, lb], C_TOP,
+      [[0, v0], [wU, v0], [wU, v1], [0, v1]], [0, 1, 0]);
+    const lab = [la[0], ta - TH, la[2]], rab = [ra[0], ta - TH, ra[2]];
+    const lbb = [lb[0], tb - TH, lb[2]], rbb = [rb[0], tb - TH, rb[2]];
+    addQuad([lab, rab, rbb, lbb], C_BOT,
+      [[0, v0], [wU, v0], [wU, v1], [0, v1]], [0, -1, 0]);
+    const hU = TH / TILE;
+    addQuad([la, lb, lbb, lab], C_SIDE,
+      [[v0, 0], [v1, 0], [v1, hU], [v0, hU]], [-rx, 0, -rz]);
+    addQuad([ra, rb, rbb, rab], C_SIDE,
+      [[v0, 0], [v1, 0], [v1, hU], [v0, hU]], [rx, 0, rz]);
+    // 난간 두 줄 (폭 0.22 · 높이 0.55)
+    for (const side of [-1, 1]) {
+      const off = side * (HW - 0.16), rhw = 0.11, rh = 0.55;
+      const cx = rx * off, cz = rz * off;
+      const nla = [ax + cx - rx * rhw, ta, az + cz - rz * rhw];
+      const nra = [ax + cx + rx * rhw, ta, az + cz + rz * rhw];
+      const nlb = [bx + cx - rx * rhw, tb, bz + cz - rz * rhw];
+      const nrb = [bx + cx + rx * rhw, tb, bz + cz + rz * rhw];
+      const tla = [nla[0], ta + rh, nla[2]], tra = [nra[0], ta + rh, nra[2]];
+      const tlb = [nlb[0], tb + rh, nlb[2]], trb = [nrb[0], tb + rh, nrb[2]];
+      addQuad([nla, nlb, tlb, tla], C_RAIL,
+        [[v0, 0], [v1, 0], [v1, rh / TILE], [v0, rh / TILE]], [-rx, 0, -rz]);
+      addQuad([nra, nrb, trb, tra], C_RAIL,
+        [[v0, 0], [v1, 0], [v1, rh / TILE], [v0, rh / TILE]], [rx, 0, rz]);
+      addQuad([tla, tra, trb, tlb], C_RAIL_TOP,
+        [[0.3, v0], [0.38, v0], [0.38, v1], [0.3, v1]], [0, 1, 0]);
+    }
+  }
+  if (!pos.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, texturedMat("stone", 0xb8a888, 1, 1, true));
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.userData.bridgeDeck = true;
+  tagOccluderMesh(mesh, "never");
+  return mesh;
+}
 /** 청크 하나의 굽은 관도 메시(1 draw call): 품질따라 폭·색이 변하고 물 위에서는 끊긴다. */
 function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
   const runs = imperialRoadRunsForChunk(cx, cz, CHUNK);
   if (!runs.length) return null;
-  const positions = [], colors = [], uvs = [], indices = [];
+  const positions = [], colors = [], uvs = [], normals = [], indices = [];
   // 흙·자갈 텍스처(회색 명암 맵)에 베어컬러를 곱해 과장되지 않는 자연스러운 흙길·돌길로 만든다.
-  // 햇빛(hemi+sun)과 ACES 톤매핑에서 흙 텍스처와 곱해도 하얗게 타지 않는 다진흙·돌 색
   const cRoad = new THREE.Color(pal.road).multiplyScalar(0.50);
   const cDirt = new THREE.Color(0x6a563a);
   const cGround = new THREE.Color(pal.ground);
   const tone = new THREE.Color(), center = new THREE.Color(), edge = new THREE.Color();
   const tile = TEXTURE_TILE_METERS.dirt || 4;
+  const lifts = routeLiftMap();
   // 1m 표본마다 중심·양 가장자리의 물을 검사 — 강·호수 위로 관도판이 지나지 않는다.
   const wetAt = (s) => {
     const hw = s.halfWidth, px = s.tz, pz = -s.tx;
@@ -95,26 +238,56 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
     }
     return false;
   };
-  const addRun = (pts) => {
+  const FR = [-1, -0.66, 0.66, 1];
+  const addRun = (pts, routeKey) => {
     const base = positions.length / 3;
+    const lift = lifts.get(routeKey) ?? WILD_ROAD_LIFT;
+    const rows = [];
     for (const s of pts) {
       const q = s.quality;
       // 깊은 야생일수록 색이 들쭉날쭉(흙·풀 섞임)하고 폭 가장자리가 불규칙하다.
-      const mottle = (roadPatchRoll(s.x + 11, s.z - 7) - 0.5) * (q > 0.6 ? 0.04 : 0.09);
+      const mottle = (roadSmoothRoll(s.x + 11, s.z - 7) - 0.5) * (q > 0.6 ? 0.04 : 0.09);
       tone.copy(cRoad).lerp(cDirt, (1 - q) * 0.9);
       center.copy(tone).lerp(cGround, (1 - q) * 0.50 + mottle);
       edge.copy(tone).lerp(cGround, 0.30 + (1 - q) * 0.54 + mottle);
       const hw = s.halfWidth *
-        (q < 0.3 ? 1 + (roadPatchRoll(s.x + 3, s.z + 5) - 0.5) * 0.24 : 1 - (1 - q) * 0.08);
+        (q < 0.3 ? 1 + (roadSmoothRoll(s.x + 3, s.z + 5) - 0.5) * 0.24 : 1 - (1 - q) * 0.08);
       const px = s.tz, pz = -s.tx;
-      for (const [frac, col] of [[-1, edge], [-0.66, center], [0.66, center], [1, edge]]) {
+      const row = [];
+      for (const frac of FR) {
         const wx = s.x + px * hw * frac, wz = s.z + pz * hw * frac;
-        positions.push(wx - originX, wildTerrainHeight(wx, wz) + WILD_ROAD_LIFT, wz - originZ);
+        const y = wildTerrainHeight(wx, wz) + lift;
+        positions.push(wx - originX, y, wz - originZ);
+        const col = (frac === -1 || frac === 1) ? edge : center;
         colors.push(col.r, col.g, col.b);
-        uvs.push(wx / tile, wz / tile);
+        // 월드 누적 호길이(arcLen) 기반 UV: 청크 경계·노선이 달라도 바퀴 자국이 길을 따라
+        // 끊기지 않고 이어진다. u 는 길 폭 전체(가장자리 0..1)라 자국이 차로 두 줄로 놓인다.
+        uvs.push((frac + 1) * 0.5, s.arcLen / tile);
+        row.push({ x: wx, y, z: wz });
       }
+      rows.push({ row, cx: s.x, cy: (row[1].y + row[2].y) / 2, cz: s.z });
     }
-    for (let i = 0; i < pts.length - 1; i++) {
+    const nRows = rows.length;
+    for (let i = 0; i < nRows; i++) {
+      let nx, ny, nz;
+      if (i === 0 || i === nRows - 1) {
+        // 청크 양끝 노멀은 지형 기울기에서 직접 구한다 — 이웃 청크 경계와 정확히 같은 법선.
+        const sample = wildTerrainSample(rows[i].cx, rows[i].cz);
+        const inv = 1 / Math.hypot(sample.gx, sample.gz, 1);
+        nx = -sample.gx * inv; ny = inv; nz = -sample.gz * inv;
+      } else {
+        const prev = rows[i - 1], next = rows[i + 1];
+        const ax = next.cx - prev.cx, ay = next.cy - prev.cy, az = next.cz - prev.cz;
+        const L = rows[i].row[0], R = rows[i].row[3];
+        const bx = R.x - L.x, by = R.y - L.y, bz = R.z - L.z;
+        let cx_ = ay * bz - az * by, cy_ = az * bx - ax * bz, cz_ = ax * by - ay * bx;
+        if (cy_ < 0) { cx_ = -cx_; cy_ = -cy_; cz_ = -cz_; }
+        const inv = 1 / (Math.hypot(cx_, cy_, cz_) || 1);
+        nx = cx_ * inv; ny = cy_ * inv; nz = cz_ * inv;
+      }
+      for (let k = 0; k < 4; k++) normals.push(nx, ny, nz);
+    }
+    for (let i = 0; i < nRows - 1; i++) {
       const a = base + i * 4, b = base + (i + 1) * 4;
       for (let c = 0; c < 3; c++) {
         const iL = a + c, iR = a + c + 1, iLn = b + c, iRn = b + c + 1;
@@ -125,7 +298,7 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
   };
   for (const run of runs) {
     let cur = [];
-    const flush = () => { if (cur.length >= 3) addRun(cur); cur = []; };
+    const flush = () => { if (cur.length >= 3) addRun(cur, run.routeKey); cur = []; };
     for (const s of run.points) {
       if (wetAt(s)) flush();
       else cur.push(s);
@@ -137,11 +310,11 @@ function buildWildRoadMesh(cx, cz, originX, originZ, gy, pal, group) {
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
   geo.setIndex(indices);
-  geo.computeVertexNormals();
-  // 청크 안 모든 노선 조각을 한 메시로 합쳐 draw call 1개. 회색 흙 텍스처(반복 1, UV 로 타일링)에
-  // 베어컬러를 곱하는 공유 재질(texturedMat)이라 다른 흙길·건물과 같은 결을 낸다.
-  const mesh = new THREE.Mesh(geo, texturedMat("dirt", 0xffffff, 1, 1, true));
+  // 청크 안 모든 노선 조각을 한 메시로 합쳐 draw call 1개. flatShading 대신 매끈한 노멀
+  // (경계는 지형 기울기 법선) — 1m 마디마다 면이 꺾여 보이던 가로 줄무늬를 없앤다.
+  const mesh = new THREE.Mesh(geo, texturedMat("dirt", 0xffffff, 1, 1, true, false));
   mesh.position.set(0, gy, 0);
   mesh.castShadow = false; mesh.receiveShadow = true;
   mesh.userData.wildRoad = true;
@@ -409,58 +582,72 @@ export function buildWildChunk(cx, cz, ctx = null) {
           seg.length * (t1 - t0) / 2 + 1,
           Math.atan2(seg.headingX, seg.headingZ), gy + (surf ? surf.elev : 0) + 0.06, { depth: 1.4 });      }
     }
-    // 다리: 길이 강을 건너는 지점에 상판+난간. 넓어진 강도 기존 길로 건넌다.
-    // 상판·경사로·교각·난간·라벨 높이는 절대 gy=0 이 아니라 실제 하천 수면(riverElevationAt)과
-    // 양안 지형으로 정한다(bridgePlan) — 예전엔 상승 하천(장강 47m·위수 44m·황하 22m)에서 70m 아래 묻혔다.
+    // 다리: 관도 곡선을 따라 물 밖 양안까지 뻗는 아치 상판 + 난간·경사로·교각.
+    // 2027-01-01: 상판·경사로·교각 높이는 실제 수면(riverElevationAt)과 양안 지형(bridgePlan).
+    // 상판은 청크마다 제 구간만 그리고 물리도 그 구간만 등록한다 — 300m 넘는 긴 다리도
+    // 플레이어가 걸어가는 동안 발밑에서 사라지지 않는다.
     for (const bp of bridgePoints()) {
-      if (bp.x < chunkRect.minX || bp.x > chunkRect.maxX ||
-          bp.z < chunkRect.minZ || bp.z > chunkRect.maxZ) continue;
       const P = bridgePlan(bp);
-      const { heading, len, sinH, cosH, deckAngle } = P;
-      const bx = bp.x - originX, bz = bp.z - originZ;
-      const dNeg = gy + P.deckNeg, dPos = gy + P.deckPos, midY = gy + P.deckCenter;
-      const deck = box(4.6, 0.35, len, 0xb8a888, bx, midY - 0.175 * Math.cos(deckAngle), bz, group, "stone");
-      tagOccluderMesh(deck, "never");
-      deck.rotation.set(deckAngle, heading, 0, "YXZ"); deck.userData.bridge = bp.riverId;
-      // 상판은 양끝 (수면 + 0.9m) 을 잇는 완만한 경사면(비스듬한 교차에서 양끝 수면이 다르다).
-      if (!(ctx && ctx.visualOnly))
-        addRotatedRamp(bx, bz, 2.3, len / 2, heading, dNeg, dPos, "path");
-      // 다리 양끝 경사로 — 실제 (상판 끝 deckY, 양안 지형 groundY) 두 끝을 잇는다. 높이 차가 크면
-      // 길이를 늘려(2.4~6m) 기울기를 낮추고, 그 자리가 물이면 하상까지 내려간다.
+      if (!P) continue;
+      if (P.maxX < chunkRect.minX - 1 || P.minX > chunkRect.maxX + 1 ||
+          P.maxZ < chunkRect.minZ - 1 || P.minZ > chunkRect.maxZ + 1) continue;
+      const deckMesh = bridgeDeckMeshForChunk(P, originX, originZ, gy, chunkRect);
+      if (deckMesh) group.add(deckMesh);
+      // 상판 물리(걷기) — 이 청크에 중점이 있는 2~4m 구간마다 회전 경사로.
+      const S = P.samples;
+      for (let i = 0; i < S.length - 1; i++) {
+        const a = S[i], b = S[i + 1];
+        const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+        if (mx < chunkRect.minX || mx > chunkRect.maxX || mz < chunkRect.minZ || mz > chunkRect.maxZ) continue;
+        if (ctx && ctx.visualOnly) continue;
+        const dx = b.x - a.x, dz = b.z - a.z;
+        addRotatedRamp(mx - originX, mz - originZ, BRIDGE_DECK_WIDTH / 2, Math.hypot(dx, dz) / 2,
+          Math.atan2(dx, dz), gy + a.top, gy + b.top, "path");
+      }
+      // 난간 충돌체 — 4m 마다 양옆.
+      if (!(ctx && ctx.visualOnly)) for (let i = 0; i < S.length; i += 2) {
+        const sm = S[i];
+        if (sm.x < chunkRect.minX - 1 || sm.x > chunkRect.maxX + 1 ||
+            sm.z < chunkRect.minZ - 1 || sm.z > chunkRect.maxZ + 1) continue;
+        const px = sm.tz, pz = -sm.tx;
+        for (const side of [-1, 1]) {
+          const ox = side * (BRIDGE_DECK_WIDTH / 2 - 0.15);
+          addCollider(sm.x + px * ox - originX, sm.z + pz * ox - originZ,
+            0.55, 0.55, gy + sm.top + 0.6);
+        }
+      }
+      // 양끝 경사로: 상판 끝 → 실제 지면. 바닥이 물이 아닌 둑(패드) 위에 선다.
       for (const r of P.ramps) {
+        if (r.cx < chunkRect.minX || r.cx > chunkRect.maxX ||
+            r.cz < chunkRect.minZ || r.cz > chunkRect.maxZ) continue;
         const ex = r.cx - originX, ez = r.cz - originZ;
         const groundY = gy + r.groundY, deckEnd = gy + r.deckY;
         const slope = Math.atan2(deckEnd - groundY, r.L);
         const midR = (deckEnd + groundY) / 2;
-        const rampMesh = box(4.6, 0.25, r.L + 0.2, 0xcbb98a, ex, midR - 0.125 * Math.cos(slope), ez, group, "stone");
+        const rampMesh = box(BRIDGE_DECK_WIDTH, 0.25, r.L + 0.2, 0xcbb98a, ex, midR - 0.125 * Math.cos(slope), ez, group, "stone");
         tagOccluderMesh(rampMesh, "never");
-        rampMesh.rotation.set(r.end * slope, heading, 0, "YXZ");
+        rampMesh.rotation.set(slope, r.heading, 0, "YXZ");
         if (!(ctx && ctx.visualOnly))
-          addRotatedRamp(ex, ez, 2.3, r.L / 2, heading,
-            r.end > 0 ? deckEnd : groundY, r.end > 0 ? groundY : deckEnd, "path");
+          addRotatedRamp(ex, ez, BRIDGE_DECK_WIDTH / 2, r.L / 2, r.heading, deckEnd, groundY, "path");
       }
-      for (const side of [-1, 1]) {
-        const rx = bx + cosH * side * 2.15;
-        const rz = bz - sinH * side * 2.15;
-        const rail = box(0.22, 0.55, len, 0x9a8a76, rx, midY + 0.3 * Math.cos(deckAngle), rz, group, "stone");
-        tagOccluderMesh(rail, "never");
-        rail.rotation.set(deckAngle, heading, 0, "YXZ");
-        if (!(ctx && ctx.visualOnly))
-          for (let d = -len / 2 + 3; d < len / 2 - 2; d += 4)
-            addCollider(rx + sinH * d, rz + cosH * d, 0.55, 0.55, gy + P.deckAt(d) + 0.6);
-      }
-      // 교각은 양안 쪽에만 세운다 — 강 중앙 교각은 배 항로를 막는다. 상판 아래에서 하상·물속까지 닿는다.
+      // 교각: 물가 안쪽 양쪽 하나씩, 상판 아래에서 하상·물속까지 닿는다.
       for (const pr of P.piers) {
+        if (pr.px < chunkRect.minX || pr.px > chunkRect.maxX ||
+            pr.pz < chunkRect.minZ || pr.pz > chunkRect.maxZ) continue;
         const px = pr.px - originX, pz = pr.pz - originZ;
         const foot = gy + pr.foot, top = gy + pr.top;
         const ph = Math.max(0.5, top - foot);
         const pier = box(3.6, ph, 1.1, 0x8a7a66, px, foot + ph / 2, pz, group, "stone");
         tagOccluderMesh(pier, "never");
-        pier.rotation.y = heading;
+        pier.rotation.y = pr.heading;
       }
-      const lb = label(`${bp.riverName} 다리`, "#ffe9b8");
-      lb.position.set(bx, midY + 2.5, bz); lb.scale.set(3.2, 0.8, 1);
-      tagOccluder(lb, "never"); group.add(lb);
+      if (bp.x >= chunkRect.minX && bp.x <= chunkRect.maxX &&
+          bp.z >= chunkRect.minZ && bp.z <= chunkRect.maxZ) {
+        const lb = label(`${bp.riverName} 다리`, "#ffe9b8");
+        lb.position.set(bp.x - originX, gy + P.bpCenter.top + 2.5, bp.z - originZ);
+        lb.scale.set(3.2, 0.8, 1);
+        tagOccluder(lb, "never"); group.add(lb);
+      }
     }
     // 나루터 부두: 배편을 타는 자리. 거점 영역 안 나루터는 거점 씬이 담당한다.
     for (const port of GEOGRAPHY.ports) {

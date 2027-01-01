@@ -454,9 +454,9 @@ for (let i = 0; i < QUALITY_PRESETS.high.mist; i++) {
 // 지평선 위 0~5°뿐이다. 능선 높이는 그 띠 안에 들어오도록 낮게 잡는다:
 // 먼 겹 2.4~5.1°, 중간 겹 1.7~4.1°, 가까운 겹 0.8~2.9°.
 const HORIZON_LAYERS = [
-  { r: 345, h: 18, amp: 16, ink: 0x6f8a9f, mix: 0.5, opacity: 0.62, seed: 1.3 },
-  { r: 298, h: 13, amp: 12, ink: 0x4a6b73, mix: 0.32, opacity: 0.74, seed: 4.1 },
-  { r: 252, h: 8, amp: 9, ink: 0x35534f, mix: 0.15, opacity: 0.86, seed: 7.7 },
+  { r: 345, h: 18, amp: 16, ink: 0x6f8a9f, mix: 0.56, opacity: 0.6, seed: 1.3 },
+  { r: 298, h: 13, amp: 12, ink: 0x4a6b73, mix: 0.5, opacity: 0.68, seed: 4.1 },
+  { r: 252, h: 8, amp: 9, ink: 0x35534f, mix: 0.44, opacity: 0.74, seed: 7.7 },
 ];
 const horizonGroup = new THREE.Group();
 horizonGroup.name = "inkHorizon";
@@ -480,7 +480,9 @@ const horizonRanges = [];
       const o = i * 6, h = i * 2;
       pos[o] = x; pos[o + 1] = -30; pos[o + 2] = z;
       pos[o + 3] = x; pos[o + 4] = top; pos[o + 5] = z;
-      hAttr[h] = 0; hAttr[h + 1] = 1;
+      // 높이 정규화 vH = y / top: 밑동(-30m)은 음수로 두어 지평선(y=0)에서 0, 능선 끝에서 1이 된다.
+      // 예전 0..1 은 -30m 밑동 기준이라 지상에 보이는 부분이 전부 짙은 먹빛으로 차 검은 띠를 만들었다.
+      hAttr[h] = -30 / Math.max(1, top); hAttr[h + 1] = 1;
       if (i < SEG) {
         const b = i * 2, t0 = b + 1, b2 = b + 2, t2 = b + 3;
         idx.push(b, b2, t0, t0, b2, t2);
@@ -501,10 +503,12 @@ const horizonRanges = [];
         void main(){ vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform vec3 uTop, uBottom; uniform float uOpacity, uLinearOut; varying float vH;
         void main(){
-          float k = smoothstep(0.0, 0.9, vH);
+          float tH = clamp(vH, 0.0, 1.0);
+          // 지평선 밑동은 안개색으로 녹아들고 능선으로 갈수록 먹빛이 된다 — 먼 지평선 검은 띠 제거.
+          float k = smoothstep(0.16, 0.96, tH);
           vec3 col = mix(uBottom, uTop, k);
           if (uLinearOut > 0.5) col = pow(max(col, 0.0), vec3(2.2));
-          gl_FragColor = vec4(col, (0.2 + 0.8 * k) * uOpacity);
+          gl_FragColor = vec4(col, (0.12 + 0.88 * k) * uOpacity);
         }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
     });
@@ -614,13 +618,16 @@ export function updateEffects(dt, playerPos, night, dawnDusk, fireflyActivity = 
     // 짙은 안개·폭우·눈·황사(#5230): fog:false 셰이더인 원경 링을 안개색으로 녹여
     // 화면 상단에 진한 먼 산 띠가 남지 않게 한다. 맑은 날(veil 0)은 기존 수묵 풍경 그대로.
     const veil = Math.max(0, Math.min(1, skyUniforms.fogVeil ? skyUniforms.fogVeil.value : 0));
-    if (veil > 0.001) _hrFog.copy(scene.fog.color).convertLinearToSRGB();
+    // 원경 산맥 밑동은 날씨와 무관하게 그 순간의 안개색(scene.fog.color)에 잇는다 —
+    // 먼 지형이 안개 속으로 사라지는 색과 같아야 지평선에 검은 띠가 남지 않는다.
+    _hrFog.copy(scene.fog.color).convertLinearToSRGB();
     _hrHaze.copy(horizon).lerp(
       _hrColor.copy(horizon).lerp(sunC, 0.18 * skyUniforms.sunGlow.value).multiplyScalar(1.08),
       0.32 * (1 - nightF));
     for (const r of horizonRanges) {
       const u = r.mat.uniforms;
-      u.uBottom.value.copy(_hrHaze).lerp(_hrFog, veil);
+      u.uBottom.value.copy(_hrHaze).lerp(_hrFog, Math.max(0.82, veil));
+      if (veil > 0.001) u.uBottom.value.copy(_hrFog);
       _hrColor.setHex(r.def.ink).lerp(horizon, r.def.mix);
       if (nightF > 0.01) _hrColor.multiplyScalar(1 - nightF * 0.68);
       if (dawnDusk > 0.01) _hrColor.lerp(sunC, Math.min(0.35, dawnDusk * 0.22));

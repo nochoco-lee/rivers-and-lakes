@@ -489,19 +489,19 @@ export function surfaceState() {
   return { wet: surfaceWet, materials: matCache.size };
 }
 
-export function texturedMat(kind, color, repeatX = 1, repeatY = 1, vertex = false) {
+export function texturedMat(kind, color, repeatX = 1, repeatY = 1, vertex = false, flat = true) {
   const map = textureFor(kind, repeatX, repeatY);
-  if (!map) return new THREE.MeshPhongMaterial({ color, flatShading: true, vertexColors: vertex });
+  if (!map) return new THREE.MeshPhongMaterial({ color, flatShading: flat, vertexColors: vertex });
   // 같은 종류·색·반복이면 재질 공유 (메시 수천 개가 재질을 각자 들지 않게).
   // 카메라 가림 반투명은 ghostOccluder가 공유 재질을 복제해서 건드린다.
-  const key = `${kind}|${color}|${map.repeat.x}|${map.repeat.y}|${vertex ? 1 : 0}`;
+  const key = `${kind}|${color}|${map.repeat.x}|${map.repeat.y}|${vertex ? 1 : 0}|${flat ? 1 : 0}`;
   if (!matCache.has(key)) {
     if (matCache.size > 700) matCache.clear();
     const normalInfo = { kind };
     const nScale = NORMAL_STRENGTH[kind] ?? 0.4;
     const normalMap = normalEnabled ? normalTextureFor(kind) : null;
     const m = new THREE.MeshPhongMaterial({
-      color, map, flatShading: true, vertexColors: vertex,
+      color, map, flatShading: flat, vertexColors: vertex,
       shininess: 6, specular: 0x1c1c22,
       normalMap, normalScale: new THREE.Vector2(nScale, nScale),
     });

@@ -247,7 +247,7 @@ test("야생 무작위 등롱 제거·부두 등롱 유지·굽은 관도 리본
   assert.match(wild, /mesh\.userData\.wildRoad = true/);
   assert.match(wild, /mesh\.castShadow = false/);
   assert.match(wild, /tagOccluderMesh\(mesh, "never"\)/);
-  assert.match(wild, /texturedMat\("dirt", 0xffffff, 1, 1, true\)/);
+  assert.match(wild, /texturedMat\("dirt", 0xffffff, 1, 1, true(?:, false)?\)/);
   // 위를 향하는 감김(노멀 +Y) — 뒤집히면 FrontSide 컬링으로 길이 사라진다
   assert.match(wild, /indices\.push\(iL, iLn, iR, iLn, iRn, iR\);\n\s*}/);
   assert.match(wild, /beaconPlan\.some\(\(b\) => Math\.hypot\(x - b\.x, z - b\.z\) < 2\.6\)/);

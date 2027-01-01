@@ -5,8 +5,9 @@
 // 갑판 위를 걸어 다니고, 운기하고, 승객·선원과 말하고, 수적이 붙으면 갑판에서
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
-import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
+import { GEOGRAPHY, bridgePoints, hubLayoutOf, portAtHub, portById, portWorldPos,
   riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js";
+import { downstreamRatio, edgePath, pathDistance, routeEdges } from "./river-routes.js";
 import { M, S, checkTitleChange } from "./state.js";
 import { clampStanding } from "./rules.js";
 import { box, cyl, label } from "./scene.js";
@@ -29,116 +30,10 @@ import { preloadNpcProfiles } from "./npc-profiles.js";
 import { formatGameMeters, gameMetersToLi, travelTimePhrase } from "./distance.js";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
-const W = (lon, lat) => worldFromLonLat(lon, lat);
-const portW = (id) => portWorldPos(portById(id));
+// 노선 그래프(subPolyline·routeEdges·edgePath)는 river-routes.js 로 분리했다 —
+// wild-terrain.js(다리 항로 판정)도 같은 노선 폴리라인을 쓴다.
 const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 
-function subPolyline(river, a, b) {
-  const pts = river.points.map(([lon, lat]) => worldFromLonLat(lon, lat));
-  const cum = [0];
-  for (let i = 1; i < pts.length; i++)
-    cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
-  const project = (p) => {
-    let best = { s: 0, x: pts[0].x, z: pts[0].z, d: Infinity };
-    for (let i = 0; i < pts.length - 1; i++) {
-      const dx = pts[i + 1].x - pts[i].x, dz = pts[i + 1].z - pts[i].z;
-      const len2 = dx * dx + dz * dz || 1e-9;
-      const t = Math.max(0, Math.min(1, ((p.x - pts[i].x) * dx + (p.z - pts[i].z) * dz) / len2));
-      const x = pts[i].x + dx * t, z = pts[i].z + dz * t;
-      const d = Math.hypot(p.x - x, p.z - z);
-      if (d < best.d) best = { s: cum[i] + Math.sqrt(len2) * t, x, z, d };
-    }
-    return best;
-  };
-  const pa = project(a), pb = project(b);
-  const [lo, hi] = pa.s <= pb.s ? [pa, pb] : [pb, pa];
-  const out = [{ x: lo.x, z: lo.z }];
-  for (let i = 0; i < pts.length; i++)
-    if (cum[i] > lo.s + 0.01 && cum[i] < hi.s - 0.01) out.push({ ...pts[i] });
-  out.push({ x: hi.x, z: hi.z });
-  return pa.s <= pb.s ? out : out.reverse();
-}
-
-function routeEdges() {
-  const janggangHanshu = W(114.3, 30.6), minjiangMouth = W(104.0, 29.3);
-  const weiMouth = W(110.2, 34.6), zhenjiangCanal = W(119.45, 31.985);
-  return [
-    { a: "chengdu", b: "emei", legs: [
-      { riverId: "minjiang", from: portW("chengdu"), to: minjiangMouth },
-      { riverId: "janggang", from: minjiangMouth, to: portW("emei") } ] },
-    { a: "chengdu", b: "chongqing", legs: [
-      { riverId: "minjiang", from: portW("chengdu"), to: minjiangMouth },
-      { riverId: "janggang", from: minjiangMouth, to: portW("chongqing") } ] },
-    { a: "emei", b: "chongqing", legs: [
-      { riverId: "janggang", from: portW("emei"), to: portW("chongqing") } ] },
-    { a: "chongqing", b: "wuhan", legs: [
-      { riverId: "janggang", from: portW("chongqing"), to: portW("wuhan") } ] },
-    { a: "wuhan", b: "surochae", legs: [
-      { riverId: "janggang", from: portW("wuhan"), to: portW("surochae") } ] },
-    { a: "wudang", b: "wuhan", legs: [
-      { riverId: "hanshu", from: portW("wudang"), to: janggangHanshu } ] },
-    { a: "wudang", b: "surochae", legs: [
-      { riverId: "hanshu", from: portW("wudang"), to: janggangHanshu },
-      { riverId: "janggang", from: janggangHanshu, to: portW("surochae") } ] },
-    { a: "surochae", b: "nanjing", legs: [
-      { riverId: "janggang", from: portW("surochae"), to: portW("nanjing") } ] },
-    { a: "nanjing", b: "yangzhou", legs: [
-      { riverId: "janggang", from: portW("nanjing"), to: zhenjiangCanal },
-      { riverId: "grand_canal", from: zhenjiangCanal, to: portW("yangzhou") } ] },
-    { a: "nanjing", b: "suzhou", legs: [
-      { riverId: "janggang", from: portW("nanjing"), to: zhenjiangCanal },
-      { riverId: "canal", from: zhenjiangCanal, to: portW("suzhou") } ] },
-    { a: "yangzhou", b: "suzhou", legs: [
-      { riverId: "grand_canal", from: portW("yangzhou"), to: zhenjiangCanal },
-      { riverId: "canal", from: zhenjiangCanal, to: portW("suzhou") } ] },
-    { a: "yangzhou", b: "hangzhou", legs: [
-      { riverId: "grand_canal", from: portW("yangzhou"), to: zhenjiangCanal },
-      { riverId: "canal", from: zhenjiangCanal, to: portW("hangzhou") } ] },
-    { a: "suzhou", b: "hangzhou", legs: [
-      { riverId: "canal", from: portW("suzhou"), to: portW("hangzhou") } ] },
-    { a: "suzhou", b: "surochae", legs: [
-      { riverId: "canal", from: portW("suzhou"), to: zhenjiangCanal },
-      { riverId: "janggang", from: zhenjiangCanal, to: portW("surochae") } ] },
-    { a: "kaifeng", b: "yangzhou", legs: [
-      { riverId: "grand_canal", from: portW("kaifeng"), to: portW("yangzhou") } ] },
-    { a: "kaifeng", b: "surochae", legs: [
-      { riverId: "grand_canal", from: portW("kaifeng"), to: zhenjiangCanal },
-      { riverId: "janggang", from: zhenjiangCanal, to: portW("surochae") } ] },
-    { a: "luoyang", b: "kaifeng", legs: [
-      { riverId: "huanghe", from: portW("luoyang"), to: portW("kaifeng") } ] },
-    { a: "xian", b: "luoyang", legs: [
-      { riverId: "wei", from: portW("xian"), to: weiMouth },
-      { riverId: "huanghe", from: weiMouth, to: portW("luoyang") } ] },
-  ];
-}
-function edgePath(edge, forward) {
-  const legs = forward ? edge.legs : [...edge.legs].reverse();
-  const waypoints = [], riverIds = [];
-  for (const leg of legs) {
-    const river = riverById(leg.riverId);
-    const pts = subPolyline(river, forward ? leg.from : leg.to, forward ? leg.to : leg.from);
-    for (const p of pts) {
-      const last = waypoints[waypoints.length - 1];
-      if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 0.5) waypoints.push(p);
-    }
-    if (!riverIds.includes(leg.riverId)) riverIds.push(leg.riverId);
-  }
-  return { waypoints, riverIds };
-}
-const pathDistance = (pts) => pts.reduce((d, p, i) =>
-  i ? d + Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) : 0, 0);
-function downstreamRatio(pts) {
-  let down = 0, total = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const dx = pts[i].x - pts[i - 1].x, dz = pts[i].z - pts[i - 1].z;
-    const len = Math.hypot(dx, dz);
-    if (len < 0.01) continue;
-    const at = riverAtWorld((pts[i].x + pts[i - 1].x) / 2, (pts[i].z + pts[i - 1].z) / 2);
-    total += len;
-    if ((dx / len) * at.headingX + (dz / len) * at.headingZ > 0) down += len;
-  }
-  return total > 0 ? down / total : 0.5;
-}
 export function riverRoutesFrom(fromPortId) {
   const edges = routeEdges();
   const dist = new Map([[fromPortId, 0]]), prev = new Map(), queue = [fromPortId];
@@ -465,32 +360,42 @@ function buildBoatMesh(small = false) {
       box(0.16, 0.85, 0.16, 0x5f4630, side * (Wd / 2 - 0.28),
         BOAT_DECK.deckY + 0.42, i * (L / 7.5), g, "wood");
   }
+  // 돛대·돛은 피벗에 묶는다 — 다리 앞에서 돛을 접고 돛대를 옆으로 눕혀 형하를 통과한다.
+  const rig = { masts: [], sails: [], label: null, baseLabelY: 0 };
+  const addMastRig = (fwd, h, sailH, sailD, sailColor, sailRotY, rt, rb) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, BOAT_DECK.deckY, fwd);
+    g.add(pivot);
+    cyl(rt, rb, h, 0x5f4630, 0, h / 2, 0, pivot, 8, "wood");
+    const sail = box(0.08, sailH, sailD, sailColor, 0, h * 0.55 + 0.4, 0, pivot, "cloth");
+    sail.rotation.y = sailRotY;
+    rig.masts.push({ pivot });
+    rig.sails.push({ mesh: sail });
+  };
   if (!small) { // 선실(객실) + 돛대·돛 + 짐짝
-    tagOccluderMesh(box(5.4, 2.4, 7.6, 0x9a8266, 0,
-      BOAT_DECK.deckY + 1.2, -5.6, g, "wood"), "shell"); // 선실 벽
-    const roof = box(6.1, 0.26, 8.5, 0x4a4a55, 0, BOAT_DECK.deckY + 2.55, -5.6, g, "roof");
+    // 선실 벽 1.8m(지붕 윗면 수면 +3.39m) — 아치 다리 하면(+3.65m) 아래로 지난다.
+    tagOccluderMesh(box(5.4, 1.8, 7.6, 0x9a8266, 0,
+      BOAT_DECK.deckY + 0.9, -5.6, g, "wood"), "shell"); // 선실 벽
+    const roof = box(6.1, 0.26, 8.5, 0x4a4a55, 0, BOAT_DECK.deckY + 1.95, -5.6, g, "roof");
     tagOccluderMesh(roof, "shell");
     roof.rotation.x = 0.07;
-    cyl(0.13, 0.17, 9.2, 0x5f4630, 0, BOAT_DECK.deckY + 4.6, 4.2, g, 8, "wood");
-    const sail = box(0.08, 4.8, 4.4, 0xe8dcc0, 0, BOAT_DECK.deckY + 5.4, 4.2, g, "cloth");
-    sail.rotation.y = 0.12;
-    cyl(0.1, 0.13, 7.0, 0x5f4630, 0, BOAT_DECK.deckY + 3.5, -11.2, g, 8, "wood");
-    const sail2 = box(0.08, 3.4, 3.2, 0xdccfb2, 0, BOAT_DECK.deckY + 4.2, -11.2, g, "cloth");
-    sail2.rotation.y = -0.08;
+    addMastRig(4.2, 9.2, 4.8, 4.4, 0xe8dcc0, 0.12, 0.13, 0.17);
+    addMastRig(-11.2, 7.0, 3.4, 3.2, 0xdccfb2, -0.08, 0.1, 0.13);
     box(1.5, 1.1, 1.2, 0xa8885e, -2.7, BOAT_DECK.deckY + 0.55, 8.6, g, "wood"); // 짐짝
     box(1.2, 0.9, 1.1, 0xc2a878, 2.8, BOAT_DECK.deckY + 0.45, 7.2, g, "cloth");
     box(1.3, 0.95, 1.1, 0xa8885e, 2.9, BOAT_DECK.deckY + 0.48, -0.6, g, "wood");
     const lb = label("강호행 객선", "#ffe9b8");
     lb.position.set(0, BOAT_DECK.deckY + 8.2, 0); lb.scale.set(4.6, 1.15, 1);
     g.add(lb);
+    rig.label = lb; rig.baseLabelY = BOAT_DECK.deckY + 8.2;
   } else {
-    cyl(0.1, 0.14, 6.6, 0x3a2e26, 0, BOAT_DECK.deckY + 3.3, 1.2, g, 8, "wood");
-    const sail = box(0.08, 3.4, 3.0, 0x6a5a4a, 0, BOAT_DECK.deckY + 4.0, 1.2, g, "cloth");
-    sail.rotation.y = -0.2;
+    addMastRig(1.2, 6.6, 3.4, 3.0, 0x6a5a4a, -0.2, 0.1, 0.14);
     const lb = label("수적 배", "#ffb8a8");
     lb.position.set(0, BOAT_DECK.deckY + 6.2, 0); lb.scale.set(3.2, 0.8, 1);
     g.add(lb);
+    rig.label = lb; rig.baseLabelY = BOAT_DECK.deckY + 6.2;
   }
+  g.userData.boatRig = rig;
   // 선체·갑판·난간·돛·짐·이름표는 불투명, 선실 벽·지붕만 가림 대상
   g.traverse((o) => {
     if (o.isMesh && !o.userData.occluderShell) tagOccluderMesh(o, "never");
@@ -518,6 +423,45 @@ function syncBoatMesh() {
   boatGroup.position.set(at.x, boatSurfaceY(v.worldX, v.worldZ), at.z);
   boatGroup.rotation.y = v.heading;
 }
+// ---------- 다리 앞 돛 접기·돛대 눕히기 (형하 통과) ----------
+// 아치 다리 하면은 수면 +3.65m, 선실 지붕 3.39m. 돛대(9.2m·7m)와 펼친 돛은 그대로면
+// 상판을 뚫으므로, 다리 38m 앞에서부터 돛을 접고 돛대를 옆으로 눕혀(수면 +3.2m 이하) 지난다.
+let boatRigLower = 0, pirateRigLower = 0;
+export const BOAT_BRIDGE_TRIGGER = 38, BOAT_RIG_FOLD_RAD = 1.36, BOAT_CABIN_TOP_CLEAR = 3.39;
+function setBoatRigPose(group, lower) {
+  const rig = group && group.userData && group.userData.boatRig;
+  if (!rig) return;
+  for (const m of rig.masts) m.pivot.rotation.z = BOAT_RIG_FOLD_RAD * lower;
+  for (const s of rig.sails) {
+    s.mesh.scale.y = 1 - 0.86 * lower;
+    s.mesh.scale.z = 1 - 0.55 * lower;
+  }
+  if (rig.label) rig.label.position.y = rig.baseLabelY - 6.05 * lower;
+}
+function bridgeNearWorld(wx, wz, riverIds, radius = BOAT_BRIDGE_TRIGGER) {
+  for (const bp of bridgePoints()) {
+    if (riverIds && riverIds.length && !riverIds.includes(bp.riverId)) continue;
+    if (Math.hypot(bp.x - wx, bp.z - wz) <= radius) return true;
+  }
+  return false;
+}
+function updateBoatBridgeRig(dt) {
+  const v = S.boatVoyage, w = S.wilderness;
+  const mainTarget = v && w && isAboard() &&
+    bridgeNearWorld(v.worldX, v.worldZ, v.riverIds, BOAT_BRIDGE_TRIGGER) ? 1 : 0;
+  boatRigLower += Math.max(-dt * 5, Math.min(dt * 5, mainTarget - boatRigLower));
+  setBoatRigPose(boatGroup, boatRigLower);
+  let pirateTarget = 0;
+  if (pirateBoatGroup && w) {
+    const wx = pirateBoatGroup.position.x + w.worldX0, wz = pirateBoatGroup.position.z + w.worldZ0;
+    if (bridgeNearWorld(wx, wz, null, BOAT_BRIDGE_TRIGGER)) pirateTarget = 1;
+  }
+  pirateRigLower += Math.max(-dt * 5, Math.min(dt * 5, pirateTarget - pirateRigLower));
+  setBoatRigPose(pirateBoatGroup, pirateRigLower);
+}
+/** 검수용: 현재 돛대 눕힘 정도(0..1). */
+export function boatRigState() { return { lower: boatRigLower, trigger: BOAT_BRIDGE_TRIGGER }; }
+
 function spawnBoatNpcs() {
   const v = S.boatVoyage;
   if (!v || !S.wilderness) return;
@@ -596,6 +540,7 @@ export function startVoyage(fromPortId, toPortId) {
   updateWildChunks();
   updateHubPreviews();
   ensureBoatMeshes();
+  boatRigLower = 0; updateBoatBridgeRig(0);
   const dest = portById(toPortId);
   toast(`⛵ ${portName(fromPortId)}에서 배에 올랐다. ${dest.name}(${hubName(dest.hubId)})까지 ` +
     `운임 ${fare}냥, 약 ${Math.round(boatGameMinutes(route) / 60)}시간 항해다.${horseNote} ` +
@@ -1178,6 +1123,7 @@ export function updateBoatVoyage(dt) {
   const v = S.boatVoyage;
   if (!v || !S.wilderness) return null;
   ensureBoatMeshes();
+  updateBoatBridgeRig(dt);
   if (v.state === "anchored") {
     // 수채 경비: 가까이 가면 덤빈다
     for (const n of S.npcs)

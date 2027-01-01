@@ -9,7 +9,7 @@ import { toast } from "./ui.js";
 import { commitCrime } from "./systems.js";
 import { applyNpcDecision, currentPlayerPower, decideBehavior, decideForNpc, ensurePersonality, npcPower, personalityFor } from "./behavior.js";
 import { makeNpc } from "./characters.js";
-import { groundHeight } from "./physics.js";
+import { groundHeight, spawnSurfaceHeight } from "./physics.js";
 import { advanceGameTime, locationById } from "./map.js";
 import { currentSectAccess } from "./sect-access.js";
 import { insideRoadsideInn } from "./roadside-inn.js";
@@ -674,7 +674,9 @@ export function spawnBountyHunters() {
     const ang = Math.random() * Math.PI * 2;
     const x = p.pos.x + Math.cos(ang) * 16 + i * 3;
     const z = p.pos.z + Math.sin(ang) * 16;
-    const y = S.wilderness ? 0 : groundHeight(x, z, 99);
+    // 야외는 지붕 플랫폼을 제외한 실제 지면(spawnSurfaceHeight) — groundHeight(...,99)는
+    // 발끝 제한이 없어 객잔·폐사찰 지붕 위에 현상금 추격자를 세웠다.
+    const y = S.wilderness ? spawnSurfaceHeight(x, z) : groundHeight(x, z, 99);
     const hunter = makeNpc(`bounty_hunter_${b.hunterCount}_${i}`,
       profile.title, x, z, 0x3a3a44,
       "현상금이 걸린 놈이 여기 있군.", "martial",
