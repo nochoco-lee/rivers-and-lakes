@@ -70530,7 +70530,7 @@
      "wallColor": 10654836,
      "roofColor": 5129788,
      "zone": "core",
-     "sign": "분타주 거처",
+     "sign": "방주 거처",
      "facility": "house"
     },
     {
@@ -71389,7 +71389,7 @@
      "role": "martial",
      "job": "martial",
      "zone": "outer",
-     "line": "수련이라면 마당 연무장부터요. 타구봉법은 분타주님께 배우오.",
+     "line": "수련이라면 마당 연무장부터요. 타구봉법은 방주님께 배우오.",
      "color": 6978122,
      "wanderRadius": 7
     },
@@ -71498,7 +71498,7 @@
      "role": "beggar",
      "job": "clerk",
      "zone": "core",
-     "line": "사당에서는 분타의 큰일을 논하오. 분타주님은 사당 앞에 계시오.",
+     "line": "사당에서는 개방의 큰일을 논하오. 방주님은 사당 앞에 계시오.",
      "color": 9075282,
      "wanderRadius": 1.12
     },
@@ -71543,14 +71543,14 @@
     },
     {
      "id": "gaebang_npc1",
-     "name": "개방 분타주",
+     "name": "개방 방주",
      "x": 0,
      "z": -72.8,
      "y": 0,
      "role": "martial",
      "job": "martial",
      "zone": "core",
-     "line": "소문값은 비싸지만, 개방 정보는 정확하오. 타구봉법은 내가 전수하오.",
+     "line": "개방 방주 심도익이오. 소문값은 비싸지만, 개방 정보는 정확하오. 타구봉법은 내가 전수하오.",
      "color": 6978122,
      "wanderRadius": 2.24
     },

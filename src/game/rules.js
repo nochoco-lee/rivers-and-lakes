@@ -104,7 +104,7 @@ export function inferNpcJob(name, role) {
   if (/짐꾼/.test(n)) return "porter";
   if (/상인|행수|주인/.test(n)) return "merchant";
   if (/문지기|망보기/.test(n)) return "guard";
-  if (/채주|두목|분타주/.test(n)) return "chief";
+  if (/채주|두목|방주|분타주/.test(n)) return "chief";
   // 특수 역할은 주민으로 추정하지 않는다 (도적/복수자가 의뢰인·대상이 되는 것 방지,
   // 협객은 순찰 의뢰를 낼 수 있게 patrol로 본다)
   if (role === "bandit") return "bandit";

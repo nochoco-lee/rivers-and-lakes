@@ -1,0 +1,536 @@
+// wuhan-yellow-crane.js — 무한 황학루 랜드마크 + 다층 온디맨드 실내 파일럿 (THREE 측)
+// hub-layout.js가 loc.id === "wuhan"이고 간판이 황학루인 hall 1채만 이 빌더로 보낸다.
+//  · 외관: 5층 중층 누각(황금 처마 5단·주홍 기둥·청록 단청), 층마다 외부 난간 발코니,
+//    모서리 풍경. 정점색 병합 메시 1장 + InstancedMesh 3묶음, 새 텍스처 0장.
+//  · 실내: 층별 그룹을 처음 들어갈 때 만들어 두고, 현재 층 ±1만 켠다. 밖에서는
+//    2~5층 가구·계단·장식·등롱이 생성조차 되지 않거나(첫 입장 전) 숨겨진다(퇴장 후).
+//  · 계단/층 판정/충돌·플랫폼 수치는 multifloor-core.js(순수)가 정한다.
+import { M, S } from "./state.js";
+import { box, glowMat, label, mat, partToGeometry, registerLantern, signBoard } from "./scene.js";
+import { Part } from "./geom.js";
+import { addCollider, addPlatform, addRamp } from "./physics.js";
+import { tagOccluder, tagOccluderMesh } from "./occluder.js";
+import { addBuildingAO } from "./building-ao.js";
+import { doorZoneOf } from "./wall-clearance.js";
+import {
+  YELLOW_CRANE, YELLOW_CRANE_FLOORS, YELLOW_CRANE_STAIRS, YELLOW_CRANE_PLATFORMS,
+  YELLOW_CRANE_COLLIDERS, YELLOW_CRANE_ENTRY_RAMP, YELLOW_CRANE_SIGN,
+  YELLOW_CRANE_DRAW_PLAN, FURNITURE_STACKS, localRectToWorld, worldToLocal, multifloorStateAt,
+} from "./multifloor-core.js";
+
+const WALL = 0xefd8a0, WALL_SHADE = 0xe2c184, GOLD = 0xc88022, GOLD_LIGHT = 0xe0a83a;
+const VERMILION = 0xa83226, VERMILION_DARK = 0x7e241c, TEAL = 0x1f6f6a, TEAL_DARK = 0x144f4c;
+const WOOD = 0x6a4a2e, WOOD_DARK = 0x4a3826, STONE = 0x9a8a76, PAPER = 0xf2e3c2;
+
+function meshOf(part, material, kind) {
+  const m = new THREE.Mesh(partToGeometry(part), material);
+  m.castShadow = true; m.receiveShadow = true;
+  tagOccluderMesh(m, kind);
+  return m;
+}
+
+function instanced(geo, material, items, kind, { castShadow = true } = {}) {
+  const inst = new THREE.InstancedMesh(geo, material, items.length);
+  const d = new THREE.Object3D();
+  items.forEach((it, i) => {
+    d.position.set(it.x, it.y, it.z);
+    d.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+    d.scale.set(it.sx || 1, it.sy || 1, it.sz || 1);
+    d.updateMatrix();
+    inst.setMatrixAt(i, d.matrix);
+  });
+  inst.instanceMatrix.needsUpdate = true;
+  inst.castShadow = castShadow; inst.receiveShadow = true;
+  if (typeof inst.computeBoundingSphere === "function") inst.computeBoundingSphere();
+  else inst.frustumCulled = false;
+  tagOccluderMesh(inst, kind);
+  return inst;
+}
+
+// 처마 한 단: 바깥 처마선에서 안쪽 마루선으로 오르는 우진각 지붕면 + 아랫면(반자).
+function eaveTier(p, f, topW, topD, rise) {
+  const ew = f.eaveW / 2, ed = f.eaveD / 2, tw = topW / 2, td = topD / 2;
+  const y0 = f.eaveY, y1 = f.eaveY + rise;
+  const corners = [[-ew, -ed], [ew, -ed], [ew, ed], [-ew, ed]];
+  const tops = [[-tw, -td], [tw, -td], [tw, td], [-tw, td]];
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
+    const [cx, cz] = tops[(i + 1) % 4], [dx, dz] = tops[i];
+    p.quad([ax, y0, az], [bx, y0, bz], [cx, y1, cz], [dx, y1, dz], i % 2 ? GOLD : GOLD_LIGHT);
+    // 아랫면: 발코니에서 올려다볼 때 청록 반자로 읽힌다(감김 반대).
+    p.quad([bx, y0 - 0.16, bz], [ax, y0 - 0.16, az],
+      [dx * 0.92, y0 + 0.34, dz * 0.92], [cx * 0.92, y0 + 0.34, cz * 0.92], TEAL_DARK);
+  }
+  // 처마 끝 테두리 + 청록 단청 띠.
+  p.box(f.eaveW, 0.3, 0.34, TEAL, 0, y0 - 0.05, ed - 0.17);
+  p.box(f.eaveW, 0.3, 0.34, TEAL, 0, y0 - 0.05, -ed + 0.17);
+  p.box(0.34, 0.3, f.eaveD, TEAL, ew - 0.17, y0 - 0.05, 0);
+  p.box(0.34, 0.3, f.eaveD, TEAL, -ew + 0.17, y0 - 0.05, 0);
+  p.box(f.eaveW - 0.7, 0.14, 0.2, GOLD_LIGHT, 0, y0 + 0.16, ed - 0.42);
+  p.box(f.eaveW - 0.7, 0.14, 0.2, GOLD_LIGHT, 0, y0 + 0.16, -ed + 0.42);
+  // 추녀: 모서리가 살짝 들린 끝 장식(풍경은 인스턴스로 매단다).
+  for (const [cx, cz] of corners) {
+    p.box(1.7, 0.22, 0.5, GOLD, cx - Math.sign(cx) * 0.55, y0 + 0.24, cz,
+      [0, Math.atan2(cz, cx) * 0 + (cx * cz > 0 ? -0.6 : 0.6), Math.sign(cx) * 0.16]);
+    p.blob([cx, y0 + 0.34, cz], 0.3, 0.22, 0.3, TEAL, 8, 5);
+  }
+}
+
+function buildExterior() {
+  const p = new Part();
+  const balusters = [], bells = [], panes = [];
+  // 기단: 테라스 윗면(-0.19) 위 돌 받침.
+  p.box(43.4, 0.55, 27.2, STONE, 0, -0.02, 0);
+  p.box(42.2, 0.3, 26, 0xb8a888, 0, 0.16, 0);
+
+  for (const f of YELLOW_CRANE_FLOORS) {
+    const hw = f.coreW / 2, hd = f.coreD / 2, bw = f.balconyW / 2, bd = f.balconyD / 2;
+    const y = f.y, wallH = 4.4, t = 0.35;
+    // 발코니 상판 + 가장자리 단청 fascia.
+    p.box(f.balconyW, 0.3, f.balconyD, WOOD, 0, y - 0.15, 0);
+    p.box(f.balconyW + 0.24, 0.2, 0.24, TEAL, 0, y - 0.24, bd + 0.02);
+    p.box(f.balconyW + 0.24, 0.2, 0.24, TEAL, 0, y - 0.24, -bd - 0.02);
+    p.box(0.24, 0.2, f.balconyD + 0.24, TEAL, bw + 0.02, y - 0.24, 0);
+    p.box(0.24, 0.2, f.balconyD + 0.24, TEAL, -bw - 0.02, y - 0.24, 0);
+    // 외벽(정면 문 구멍 + 인방).
+    const segW = hw - 1.1;
+    p.box(segW, wallH, t, WALL, -(1.1 + segW / 2), y + wallH / 2, hd - t / 2);
+    p.box(segW, wallH, t, WALL, 1.1 + segW / 2, y + wallH / 2, hd - t / 2);
+    p.box(2.2, wallH - 2.5, t, WALL, 0, y + 2.5 + (wallH - 2.5) / 2, hd - t / 2);
+    p.box(f.coreW, wallH, t, WALL_SHADE, 0, y + wallH / 2, -hd + t / 2);
+    p.box(t, wallH, f.coreD, WALL, -hw + t / 2, y + wallH / 2, 0);
+    p.box(t, wallH, f.coreD, WALL, hw - t / 2, y + wallH / 2, 0);
+    // 벽 하부 주홍 띠 + 상부 청록 띠.
+    for (const sz of [-1, 1]) {
+      p.box(f.coreW + 0.1, 0.55, 0.12, VERMILION_DARK, 0, y + 0.42, sz * (hd + 0.02));
+      p.box(f.coreW + 0.1, 0.34, 0.12, TEAL, 0, y + 3.62, sz * (hd + 0.02));
+      p.box(0.12, 0.55, f.coreD + 0.1, VERMILION_DARK, sz * (hw + 0.02), y + 0.42, 0);
+      p.box(0.12, 0.34, f.coreD + 0.1, TEAL, sz * (hw + 0.02), y + 3.62, 0);
+    }
+    // 문틀 + 활짝 열린 문짝.
+    for (const sx of [-1, 1]) {
+      p.box(0.22, 2.62, 0.5, WOOD_DARK, sx * 1.16, y + 1.31, hd);
+      p.box(1.08, 2.44, 0.1, 0x7a4a2a, sx * 1.62, y + 1.22, hd + 0.34, [0, sx * -0.82, 0]);
+      p.box(0.86, 0.72, 0.12, PAPER, sx * 1.62, y + 1.78, hd + 0.34, [0, sx * -0.82, 0]);
+    }
+    p.box(2.72, 0.26, 0.56, WOOD_DARK, 0, y + 2.62, hd);
+    // 창호: 발광 창면은 인스턴스, 틀은 병합 메시.
+    const winXs = [-13.5, -8.5, -4.8, 4.8, 8.5, 13.5].filter((wx) => Math.abs(wx) < hw - 1.4);
+    for (const sz of [-1, 1]) for (const wx of winXs) {
+      panes.push({ x: wx, y: y + 2.05, z: sz * (hd + 0.04), ry: sz > 0 ? 0 : Math.PI });
+      p.box(1.42, 0.14, 0.1, WOOD_DARK, wx, y + 2.82, sz * (hd + 0.05));
+      p.box(1.42, 0.14, 0.1, WOOD_DARK, wx, y + 1.28, sz * (hd + 0.05));
+      p.box(0.12, 1.62, 0.1, WOOD_DARK, wx - 0.66, y + 2.05, sz * (hd + 0.05));
+      p.box(0.12, 1.62, 0.1, WOOD_DARK, wx + 0.66, y + 2.05, sz * (hd + 0.05));
+      p.box(0.07, 1.5, 0.08, TEAL_DARK, wx, y + 2.05, sz * (hd + 0.07));
+    }
+    for (const sx of [-1, 1]) for (const wz of [-6, -2, 2, 6]) {
+      if (Math.abs(wz) > hd - 1.6) continue;
+      panes.push({ x: sx * (hw + 0.04), y: y + 2.05, z: wz, ry: sx * Math.PI / 2 });
+      p.box(0.1, 0.14, 1.42, WOOD_DARK, sx * (hw + 0.05), y + 2.82, wz);
+      p.box(0.1, 0.14, 1.42, WOOD_DARK, sx * (hw + 0.05), y + 1.28, wz);
+    }
+    // 발코니 기둥 + 공포(충돌체 위치와 일치, 정문 중심은 비움).
+    const pillarXs = [-bw + 0.45, -17, -13, -8, -3.6, 3.6, 8, 13, 17, bw - 0.45]
+      .filter((px, i, arr) => Math.abs(px) < bw - 0.1 && arr.indexOf(px) === i);
+    for (const px of pillarXs) for (const sz of [-1, 1]) {
+      p.cyl(0.19, 0.23, 3.7, VERMILION, px, y + 1.85, sz * (bd - 0.44), 9);
+      p.box(0.62, 0.24, 0.62, TEAL_DARK, px, y + 3.78, sz * (bd - 0.44));
+      p.cyl(0.3, 0.36, 0.24, STONE, px, y + 0.12, sz * (bd - 0.44), 9);
+    }
+    for (const pz of [-bd + 0.45, -9, -5, 0, 5, 9, bd - 0.45]) for (const sx of [-1, 1]) {
+      p.cyl(0.19, 0.23, 3.7, VERMILION, sx * (bw - 0.44), y + 1.85, pz, 9);
+      p.box(0.62, 0.24, 0.62, TEAL_DARK, sx * (bw - 0.44), y + 3.78, pz);
+    }
+    // 난간: 상·하 레일은 병합, 난간살은 인스턴스. 1층 정면만 입구 틈을 비운다.
+    const rail = (w, d, cx, cz) => {
+      p.box(w, 0.13, d, VERMILION_DARK, cx, y + 1.02, cz);
+      p.box(w, 0.1, d, WOOD_DARK, cx, y + 0.18, cz);
+    };
+    if (f.floor === 1) {
+      rail(bw - 1.8, 0.16, -(1.8 + (bw - 1.8) / 2), bd - 0.08);
+      rail(bw - 1.8, 0.16, 1.8 + (bw - 1.8) / 2, bd - 0.08);
+    } else rail(f.balconyW, 0.16, 0, bd - 0.08);
+    rail(f.balconyW, 0.16, 0, -bd + 0.08);
+    rail(0.16, f.balconyD, -bw + 0.08, 0);
+    rail(0.16, f.balconyD, bw - 0.08, 0);
+    const balusterAt = (x, z) => balusters.push({ x, y: y + 0.58, z });
+    for (let x = -bw + 0.55; x <= bw - 0.5; x += 1.05) {
+      if (!(f.floor === 1 && Math.abs(x) < 1.95)) balusterAt(x, bd - 0.08);
+      balusterAt(x, -bd + 0.08);
+    }
+    for (let z = -bd + 1.1; z <= bd - 1.05; z += 1.05) {
+      balusterAt(-bw + 0.08, z); balusterAt(bw - 0.08, z);
+    }
+    // 처마 한 단 + 모서리 풍경.
+    const next = YELLOW_CRANE_FLOORS[f.floor];
+    if (next) eaveTier(p, f, next.coreW + 1.2, next.coreD + 1.2, 0.82);
+    else eaveTier(p, f, 15, 5.5, 2.3);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1])
+      bells.push({ x: sx * (f.eaveW / 2 - 0.35), y: f.eaveY - 0.52, z: sz * (f.eaveD / 2 - 0.35) });
+  }
+  // 최상층 용마루 + 상륜(전체 높이 26m).
+  const topY = YELLOW_CRANE_FLOORS.at(-1).eaveY + 2.3;
+  p.box(15.6, 0.42, 1.1, TEAL_DARK, 0, topY + 0.18, 0);
+  for (const sx of [-1, 1]) {
+    p.box(1.5, 0.85, 0.72, GOLD, sx * 7.4, topY + 0.55, 0, [0, 0, sx * -0.35]);
+    p.blob([sx * 5.2, topY + 0.62, 0], 0.42, 0.5, 0.42, GOLD_LIGHT, 9, 6);
+  }
+  p.cyl(0.1, 0.34, 1.15, GOLD, 0, topY + 0.95, 0, 9);
+  p.blob([0, topY + 1.62, 0], 0.34, 0.42, 0.34, GOLD_LIGHT, 10, 7);
+  p.cyl(0.02, 0.12, 0.62, GOLD_LIGHT, 0, topY + 2.12, 0, 8);
+  // 문 앞 등롱 기둥(등롱 자체는 간판 묶음 인스턴스 — 실내에서 함께 숨는다).
+  for (const sx of [-1, 1])
+    p.cyl(0.06, 0.08, 2.62, WOOD_DARK, sx * YELLOW_CRANE_SIGN.lampX, 1.31, YELLOW_CRANE_SIGN.lampZ, 7);
+
+  const group = new THREE.Group();
+  const shell = meshOf(p, mat(0xffffff, true), "shell");
+  shell.frustumCulled = false; // 온디맨드 상태 갱신 훅(onBeforeRender)이 항상 돌게 한다
+  shell.name = "yellow-crane-exterior";
+  group.add(shell);
+
+  const balusterPart = new Part();
+  balusterPart.cyl(0.045, 0.06, 0.82, VERMILION, 0, 0, 0, 6);
+  balusterPart.blob([0, 0.34, 0], 0.085, 0.1, 0.085, GOLD_LIGHT, 7, 5);
+  group.add(instanced(partToGeometry(balusterPart), mat(0xffffff, true), balusters, "shell"));
+
+  const bellPart = new Part();
+  bellPart.cyl(0.03, 0.03, 0.34, WOOD_DARK, 0, 0.3, 0, 5);
+  bellPart.lathe([[0.02, 0.16], [0.17, 0.1], [0.24, -0.08], [0.3, -0.24], [0.12, -0.3]],
+    GOLD_LIGHT, { seg: 9 });
+  bellPart.blob([0, -0.42, 0], 0.09, 0.14, 0.09, VERMILION, 7, 5);
+  group.add(instanced(partToGeometry(bellPart), mat(0xffffff, true), bells, "shell"));
+
+  const paneGeo = new THREE.BoxGeometry(1.18, 1.42, 0.07);
+  group.add(instanced(paneGeo, glowMat(0xffd9a0, 0.68), panes, "shell", { castShadow: false }));
+  return { group, shell };
+}
+
+function buildSignGroup() {
+  const s = YELLOW_CRANE_SIGN;
+  const group = new THREE.Group();
+  group.userData.buildingSign = true;
+  const backing = box(s.signW + 0.16, s.signH, 0.12, WOOD_DARK, 0, s.signCenterY, s.signBackZ, group);
+  backing.castShadow = true;
+  const board = signBoard(s.text, s.signW, 0.8);
+  board.position.set(0, s.signCenterY, s.signPlaneZ);
+  board.userData.keepWithAsset = true;
+  group.add(board);
+  const lb = label(s.text, "#ffd75e");
+  lb.position.set(0, 4.72, s.wallFrontZ + 3.3);
+  lb.scale.set(2.7, 0.68, 1);
+  lb.userData.keepWithAsset = true;
+  group.add(lb);
+  const vboardBack = box(0.46, 1.78, 0.09, WOOD_DARK, 19.8, 2.1, 12.55, group);
+  vboardBack.castShadow = true;
+  const vboard = signBoard(s.text, 0.4, 1.66, true);
+  vboard.position.set(19.8, 2.1, 12.62);
+  vboard.userData.keepWithAsset = true;
+  group.add(vboard);
+  const lampGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10);
+  const lamps = instanced(lampGeo, glowMat(0xf2c14e, 0.95), [
+    { x: -s.lampX, y: 2.37, z: s.lampZ }, { x: s.lampX, y: 2.37, z: s.lampZ },
+  ], "never", { castShadow: false });
+  group.add(lamps);
+  tagOccluder(group, "never");
+  for (const sx of [-1, 1]) {
+    const anchor = new THREE.Object3D();
+    anchor.position.set(sx * s.lampX, 2.37, s.lampZ);
+    group.add(anchor);
+    registerLantern(anchor, 0xffa050, 1.5, 16);
+  }
+  return group;
+}
+
+// ---------- 층별 실내 (지연 생성) ----------
+function table(p, cx, y, cz, w, d, h, color = WOOD) {
+  p.box(w, 0.12, d, color, cx, y + h - 0.06, cz);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    p.box(0.12, h - 0.1, 0.12, WOOD_DARK, cx + sx * (w / 2 - 0.14), y + (h - 0.1) / 2, cz + sz * (d / 2 - 0.14));
+}
+function shelf(p, cx, y, cz, w, d, h, alongZ = false) {
+  const bw = alongZ ? d : w, bd = alongZ ? w : d;
+  p.box(bw, h, bd, WOOD_DARK, cx, y + h / 2, cz);
+  const rows = 3;
+  for (let r = 0; r < rows; r++) {
+    const yy = y + 0.45 + r * ((h - 0.7) / rows);
+    const n = Math.floor((alongZ ? bd : bw) / 0.34);
+    for (let i = 0; i < n; i++) {
+      const off = -((alongZ ? bd : bw) / 2) + 0.24 + i * 0.34;
+      const color = [0x8a4a3a, 0x3a5a6a, 0xc8b088, 0x5a6a44][(i + r) % 4];
+      if (alongZ) p.box(0.1, 0.42, 0.24, color, cx + bw / 2 + 0.03, yy, cz + off);
+      else p.box(0.24, 0.42, 0.1, color, cx + off, yy, cz + bd / 2 + 0.03);
+    }
+  }
+}
+function screen(p, cx, y, cz, len, alongZ = false) {
+  const panels = 4, seg = len / panels;
+  for (let i = 0; i < panels; i++) {
+    const off = -len / 2 + seg * (i + 0.5);
+    const fold = (i % 2 ? 1 : -1) * 0.16;
+    if (alongZ) {
+      p.box(0.09, 1.9, seg, PAPER, cx + fold, y + 0.95, cz + off, [0, fold, 0]);
+      p.box(0.12, 0.12, seg, WOOD_DARK, cx + fold, y + 1.92, cz + off, [0, fold, 0]);
+    } else {
+      p.box(seg, 1.9, 0.09, PAPER, cx + off, y + 0.95, cz + fold, [0, fold, 0]);
+      p.box(seg, 0.12, 0.12, WOOD_DARK, cx + off, y + 1.92, cz + fold, [0, fold, 0]);
+    }
+  }
+}
+
+function buildFloorInterior(f) {
+  const p = new Part();
+  const y = f.y, hw = f.coreW / 2, hd = f.coreD / 2;
+  // 마루 널 + 중앙 융단.
+  for (let x = -hw + 0.7; x < hw - 0.4; x += 1.4)
+    p.box(1.32, 0.05, f.coreD - 0.7, (Math.round(x * 10) % 2) ? 0x9a7448 : 0x8a653c, x, y + 0.025, 0);
+  p.box(Math.min(13, f.coreW - 8), 0.07, 6.4, f.floor % 2 ? 0x8a3a34 : 0x2e5a58, -2.5, y + 0.06, 1.2);
+  p.box(Math.min(12, f.coreW - 9), 0.08, 5.5, GOLD_LIGHT, -2.5, y + 0.065, 1.2);
+  // 천장 들보 + 실내 기둥.
+  for (let x = -hw + 2.5; x < hw - 1; x += 4.4)
+    p.box(0.34, 0.4, f.coreD - 0.6, WOOD_DARK, x, y + 3.72, 0);
+  p.box(f.coreW - 0.6, 0.34, 0.4, TEAL_DARK, 0, y + 3.5, hd - 0.55);
+  p.box(f.coreW - 0.6, 0.34, 0.4, TEAL_DARK, 0, y + 3.5, -hd + 0.55);
+  for (const px of [-12, -6, 0, 6]) for (const pz of [-5, 5]) {
+    if (px > 7 && pz < 0) continue;
+    p.cyl(0.21, 0.24, 3.7, VERMILION, px, y + 1.85, pz, 9);
+    p.box(0.6, 0.22, 0.6, TEAL_DARK, px, y + 3.72, pz);
+  }
+  // 벽 걸개(족자) — 층마다 다른 색.
+  const scrollColors = [0xc8b088, 0x9ab8a8, 0xd8c8e8, 0xb8c8d8, 0xe8d8a8];
+  for (const wx of [-10, -3.5, 3.5]) {
+    if (Math.abs(wx) > hw - 2) continue;
+    p.box(1.15, 2.15, 0.08, scrollColors[f.floor - 1], wx, y + 2.0, -hd + 0.42);
+    p.box(1.3, 0.14, 0.1, WOOD_DARK, wx, y + 3.12, -hd + 0.42);
+    p.box(0.5, 1.5, 0.09, TEAL, wx, y + 1.95, -hd + 0.47);
+  }
+  // 계단(위층으로): 디딤판 + 옆판 + 손잡이. 5층은 계단 없음.
+  const flights = YELLOW_CRANE_STAIRS.filter((s) => s.floor === f.floor);
+  for (const s of flights) {
+    const cx = (s.minX + s.maxX) / 2, w = s.maxX - s.minX;
+    const dir = Math.sign(s.z1 - s.z0);
+    for (let i = 0; i < s.steps; i++) {
+      const cz = s.z0 + dir * s.stepRun * (i + 0.5);
+      const top = s.y0 + s.stepRise * (i + 1);
+      p.box(w, 0.17, s.stepRun + 0.07, i % 2 ? 0x8a653c : 0x9a7448, cx, top - 0.085, cz);
+    }
+    const slope = Math.atan2(s.rise, s.run);
+    const len = Math.hypot(s.run, s.rise) + 0.35;
+    p.box(w - 0.15, 0.24, len, WOOD_DARK, cx, (s.y0 + s.y1) / 2 - 0.34,
+      (s.z0 + s.z1) / 2, [dir > 0 ? -slope : slope, 0, 0]);
+    for (const sx of [-1, 1]) {
+      const rx = cx + sx * (w / 2 - 0.09);
+      p.tube([[rx, s.y0 + 0.95, s.z0], [rx, s.y1 + 0.95, s.z1]], 0.055, VERMILION_DARK, { seg: 6 });
+      for (let i = 0; i <= 3; i++) {
+        const t = i / 3;
+        p.cyl(0.04, 0.04, 0.92, WOOD_DARK, rx, s.y0 + s.rise * t + 0.46,
+          s.z0 + (s.z1 - s.z0) * t, 6);
+      }
+    }
+  }
+  if (flights.length) { // 중간참 상판 + 구멍 가장자리 난간
+    p.box(5, 0.24, 3.2, WOOD, 10.7, y + 2.2 - 0.12, -1.6);
+    p.box(0.13, 0.12, 3.2, VERMILION_DARK, 8.2, y + 3.22, -1.6);
+    p.box(5, 0.12, 0.13, VERMILION_DARK, 10.7, y + 3.22, -0.02);
+    for (let z = -3.05; z <= -0.15; z += 0.72)
+      p.cyl(0.04, 0.055, 0.95, VERMILION, 8.2, y + 2.68, z, 6);
+  }
+  // 층별 가구: 충돌체 스택(FURNITURE_STACKS)과 같은 자리에 두고 주제 장식만 바꾼다.
+  const [altar, backTable, westScreen, eastScreen, ...tables] = FURNITURE_STACKS;
+  table(p, altar.cx, y, altar.cz, altar.w, altar.d, altar.h, WOOD_DARK);
+  table(p, backTable.cx, y, backTable.cz, backTable.w, backTable.d, backTable.h);
+  screen(p, westScreen.cx, y, westScreen.cz, westScreen.d, true);
+  screen(p, eastScreen.cx, y, eastScreen.cz, eastScreen.d, true);
+  for (const t of tables) table(p, t.cx, y, t.cz, t.w, t.d, t.h);
+  if (f.floor === 1) { // 황학상 + 공양
+    p.blob([-10.5, y + 2.0, -7.8], 0.75, 0.95, 0.55, GOLD_LIGHT, 10, 7);
+    p.cyl(0.1, 0.42, 1.1, GOLD, -10.5, y + 1.55, -7.8, 8);
+    for (const dx of [-2.4, 0, 2.4]) p.cyl(0.16, 0.2, 0.34, VERMILION, -1.5 + dx, y + 1.17, -8.1, 8);
+    for (const t of tables.slice(0, 4)) p.box(1.5, 0.09, 0.62, TEAL, t.cx, y + 0.85, t.cz);
+  } else if (f.floor === 2) { // 다구·서책
+    for (const t of tables) {
+      p.cyl(0.17, 0.2, 0.24, TEAL, t.cx - 0.6, y + t.h + 0.12, t.cz, 8);
+      p.box(0.72, 0.12, 0.5, PAPER, t.cx + 0.55, y + t.h + 0.06, t.cz);
+    }
+    shelf(p, altar.cx, y + altar.h, altar.cz, 7.4, 1.2, 1.0, false);
+  } else if (f.floor === 3) { // 서안·족자
+    for (const t of tables) {
+      p.box(1.5, 0.06, 0.85, PAPER, t.cx, y + t.h + 0.03, t.cz);
+      p.cyl(0.09, 0.11, 0.2, WOOD_DARK, t.cx + 0.95, y + t.h + 0.1, t.cz - 0.3, 7);
+    }
+    shelf(p, backTable.cx, y + backTable.h, backTable.cz, 5.4, 0.95, 1.05, false);
+  } else if (f.floor === 4) { // 범종·좌선 방석
+    p.blob([-10.5, y + 1.95, -7.7], 0.95, 0.8, 0.95, GOLD, 11, 7);
+    p.box(2.6, 0.24, 0.4, WOOD_DARK, -10.5, y + 2.85, -7.7);
+    for (const t of tables.slice(0, 4)) {
+      p.cyl(0.55, 0.62, 0.3, 0x8a6a44, t.cx - 0.8, y + t.h + 0.15, t.cz, 11);
+      p.cyl(0.42, 0.5, 0.14, TEAL, t.cx + 0.8, y + t.h + 0.07, t.cz, 11);
+    }
+  } else { // 장강 지도상·백학상·망원통
+    p.box(6.8, 0.07, 1.25, 0xd8c8a0, altar.cx, y + altar.h + 0.04, altar.cz);
+    p.box(5.6, 0.09, 0.5, TEAL, altar.cx, y + altar.h + 0.07, altar.cz, [0, 0.22, 0]);
+    p.blob([-1.5, y + 1.85, -8.1], 0.62, 0.85, 0.5, PAPER, 10, 7);
+    p.cyl(0.08, 0.3, 1.0, GOLD, -1.5, y + 1.35, -8.1, 8);
+    for (const sx of [-1, 1]) {
+      p.cyl(0.09, 0.13, 0.95, WOOD_DARK, sx * 5.6, y + 0.48, 7.6, 7);
+      p.tube([[sx * 5.6, y + 1.0, 7.35], [sx * 5.6, y + 1.28, 8.25]], 0.11, GOLD, { seg: 8 });
+    }
+  }
+  // 계단실 서쪽 칸막이(중간참 아래): 난간 충돌체가 보이지 않는 벽이 되지 않게 한다.
+  if (flights.length) {
+    p.box(0.12, 2.2, 3.2, PAPER, 8.15, y + 1.1, -1.6);
+    p.box(0.16, 0.16, 3.2, WOOD_DARK, 8.15, y + 2.24, -1.6);
+    p.box(0.16, 2.2, 0.16, WOOD_DARK, 8.15, y + 1.1, -3.15);
+    p.box(0.16, 2.2, 0.16, WOOD_DARK, 8.15, y + 1.1, -0.05);
+  }
+
+  const group = new THREE.Group();
+  group.name = `yellow-crane-interior-${f.floor}`;
+  group.add(meshOf(p, mat(0xffffff, true), "interior"));
+  const lanternGeo = new THREE.SphereGeometry(0.24, 10, 7);
+  const lanterns = [];
+  for (const lx of [-11, -5.5, 0, 5.5, 11]) {
+    if (Math.abs(lx) > hw - 2.5) continue;
+    lanterns.push({ x: lx, y: y + 3.05, z: 3.2, sy: 1.25 });
+    lanterns.push({ x: lx, y: y + 3.05, z: -3.4, sy: 1.25 });
+  }
+  group.add(instanced(lanternGeo, glowMat(0xffb24a, 0.9), lanterns, "interior",
+    { castShadow: false }));
+  const anchor = new THREE.Object3D();
+  anchor.position.set(0, y + 2.7, 0);
+  group.add(anchor);
+  registerLantern(anchor, 0xffb060, 1.35, 15);
+  return group;
+}
+
+function registerPhysics(el) {
+  const base = { ...YELLOW_CRANE, x: el.x, z: el.z, rotationY: el.rotationY || 0 };
+  for (const r of YELLOW_CRANE_PLATFORMS) {
+    const w = localRectToWorld(r, base);
+    addPlatform(w.cx, w.cz, w.w, w.d, el.baseY + r.y);
+  }
+  for (const c of YELLOW_CRANE_COLLIDERS) {
+    const w = localRectToWorld(c, base);
+    addCollider(w.cx, w.cz, w.w, w.d, el.baseY + c.top, { bottom: el.baseY + c.bottom });
+  }
+  // 계단 경사로: 로컬 z축 진행이 월드 x축 진행으로 바뀐다(회전 -90도).
+  for (const s of YELLOW_CRANE_STAIRS) {
+    const w = localRectToWorld(s, base);
+    const atMinX = worldToLocal(w.minX, w.cz, base);
+    const t = (atMinX.z - s.z0) / (s.z1 - s.z0);
+    const hAtMinX = s.y0 + (s.y1 - s.y0) * t;
+    const hAtMaxX = s.y0 + s.y1 - hAtMinX;
+    addRamp(w.minX, w.maxX, w.minZ, w.maxZ, "x",
+      el.baseY + hAtMinX, el.baseY + hAtMaxX, "path");
+  }
+  const entry = localRectToWorld(YELLOW_CRANE_ENTRY_RAMP, base);
+  const entryAtMinX = worldToLocal(entry.minX, entry.cz, base);
+  const entryT = (entryAtMinX.z - YELLOW_CRANE_ENTRY_RAMP.z0) /
+    (YELLOW_CRANE_ENTRY_RAMP.z1 - YELLOW_CRANE_ENTRY_RAMP.z0);
+  const entryHMin = YELLOW_CRANE_ENTRY_RAMP.y0 +
+    (YELLOW_CRANE_ENTRY_RAMP.y1 - YELLOW_CRANE_ENTRY_RAMP.y0) * entryT;
+  addRamp(entry.minX, entry.maxX, entry.minZ, entry.maxZ, "x",
+    el.baseY + entryHMin, el.baseY + YELLOW_CRANE_ENTRY_RAMP.y0 +
+      YELLOW_CRANE_ENTRY_RAMP.y1 - entryHMin, "path", { step: true });
+}
+
+export function buildWuhanYellowCrane(el, loc) {
+  if (!loc || loc.id !== "wuhan" || !el || el.sign !== YELLOW_CRANE.sign) return null;
+  const root = new THREE.Group();
+  root.name = "wuhan-yellow-crane";
+  root.position.set(el.x, el.baseY || 0, el.z);
+  root.rotation.y = el.rotationY || 0;
+  root.userData.occluderGroup = true;
+  root.userData.yellowCrane = true;
+  M.chunkGroup.add(root);
+  addBuildingAO(el.x, el.z, YELLOW_CRANE_FLOORS[0].balconyW,
+    YELLOW_CRANE_FLOORS[0].balconyD, 3.9, el.baseY || 0, el.rotationY || 0);
+
+  const { group: exteriorGroup, shell } = buildExterior();
+  root.add(exteriorGroup);
+  const signGroup = buildSignGroup();
+  root.add(signGroup);
+  registerPhysics(el);
+
+  const interiors = new Map(); // floor -> Group (지연 생성 후 캐시)
+  const ensureInterior = (floor) => {
+    if (!interiors.has(floor)) {
+      const g = buildFloorInterior(YELLOW_CRANE_FLOORS[floor - 1]);
+      g.visible = false;
+      root.add(g);
+      interiors.set(floor, g);
+    }
+    return interiors.get(floor);
+  };
+
+  const debugBadge = typeof document !== "undefined" && typeof location !== "undefined" &&
+    new URLSearchParams(location.search).get("ycDebug") === "1"
+    ? (() => {
+      const elBadge = document.createElement("div");
+      elBadge.id = "yellow-crane-debug";
+      elBadge.style.cssText = "position:fixed;left:10px;top:64px;z-index:60;" +
+        "background:rgba(20,14,8,.82);color:#ffe9a8;padding:7px 10px;border-radius:9px;" +
+        "font:600 13px sans-serif;pointer-events:none";
+      document.body.appendChild(elBadge);
+      return elBadge;
+    })() : null;
+
+  const stats = {
+    hubId: "wuhan", sign: el.sign, zone: "outside", floor: null,
+    activeFloors: [], createdFloors: [], visibleInteriorFloors: [],
+    interiorOn: false, drawCalls: YELLOW_CRANE_DRAW_PLAN.outside, baseWorldY: null, playerLocal: null,
+    drawPlan: { ...YELLOW_CRANE_DRAW_PLAN },
+  };
+  let lastKey = "";
+  const update = () => {
+    if (!S.player || !root.parent) return;
+    const local = worldToLocal(S.player.pos.x, S.player.pos.z,
+      { ...YELLOW_CRANE, x: el.x, z: el.z, rotationY: el.rotationY || 0 });
+    const worldY = root.getWorldPosition(new THREE.Vector3()).y;
+    const playerLocal = { x: local.x, y: S.player.pos.y - worldY, z: local.z };
+    stats.baseWorldY = worldY;
+    stats.playerLocal = playerLocal;
+    const state = multifloorStateAt(playerLocal);
+    const key = `${state.zone}|${state.floor}|${state.activeFloors.join(",")}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    for (const floor of state.activeFloors) ensureInterior(floor);
+    for (const [floor, g] of interiors) g.visible = state.activeFloors.includes(floor);
+    let drawCalls = 0;
+    root.traverseVisible((o) => { if (o.isMesh || o.isSprite) drawCalls++; });
+    Object.assign(stats, {
+      zone: state.zone, floor: state.floor, activeFloors: [...state.activeFloors],
+      createdFloors: [...interiors.keys()].sort((a, b) => a - b),
+      visibleInteriorFloors: [...interiors.entries()]
+        .filter(([, g]) => g.visible).map(([floor]) => floor).sort((a, b) => a - b),
+      interiorOn: state.interiorOn, drawCalls,
+    });
+    if (typeof window !== "undefined") window.__yellowCraneStats = stats;
+    if (debugBadge) {
+      debugBadge.textContent = state.interiorOn
+        ? `황학루 실내 ON · ${state.floor}층 · 활성 ${state.activeFloors.join("·")}층 · 드로우콜 ${drawCalls}`
+        : `황학루 실내 OFF · 2~5층 내부 숨김 · 드로우콜 ${drawCalls}`;
+    }
+  };
+  shell.onBeforeRender = update;
+  if (typeof window !== "undefined") window.__yellowCraneStats = stats;
+  if (debugBadge) debugBadge.textContent =
+    `황학루 실내 OFF · 2~5층 내부 숨김 · 드로우콜 ${stats.drawCalls}`;
+
+  const swap = Math.abs(Math.round(Math.sin(el.rotationY || 0))) === 1;
+  const hw = (swap ? el.d : el.w) / 2, hd = (swap ? el.w : el.d) / 2;
+  S.openBuildings.push({
+    sign: el.sign, facility: el.facility || YELLOW_CRANE.facility,
+    x: el.x, z: el.z, w: el.w, d: el.d, rotationY: el.rotationY || 0,
+    baseY: el.baseY || 0, group: root, roofMeshes: [], signGroup,
+    minX: el.x - hw, maxX: el.x + hw, minZ: el.z - hd, maxZ: el.z + hd,
+    multifloor: true,
+  });
+  (S.doorZones ||= []).push(doorZoneOf(
+    { x: el.x, z: el.z, w: el.w, d: el.d, rotationY: el.rotationY || 0 }));
+  (M.buildingSigns ||= []).push({
+    minX: el.x - hw, maxX: el.x + hw, minZ: el.z - hd, maxZ: el.z + hd,
+    topY: (el.baseY || 0) + YELLOW_CRANE_FLOORS.at(-1).y + 2.6, group: signGroup,
+  });
+  return { group: root, stats, update };
+}

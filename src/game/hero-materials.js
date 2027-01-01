@@ -147,9 +147,16 @@ export function makeMaterials(renderer, look = {}) {
     roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "bamboo") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBambooCrest), alphaTest: 0.5,
     roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
+  if (look.emblem === "flysword") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintFlySword), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
   if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
+  if (look.glow && materials.ice) { // 검기처럼 스스로 빛나는 재질
+    materials.ice.emissive.setHex(look.glow);
+    materials.ice.userData.glow = materials.ice.emissive.clone();
+    materials.ice.userData.glowAmount = materials.ice.emissiveIntensity = 0.9;
+    materials.ice.transparent = true; materials.ice.opacity = 0.82;
+  }
   // 인물에 따라 더 쓰는 재질: 새치, 매화
   if (look.colors?.hairGrey) materials.hairGrey = std(look.colors.hairGrey, { map: strands, normalMap: strandN, roughness: 0.42, envAmount: 0.45, rimAmount: 1.1 });
   if (look.colors?.blossom) materials.blossom = std(look.colors.blossom, { roughness: 0.55, envAmount: 0.3 });
@@ -280,6 +287,34 @@ function paintBambooCrest(ctx, W) {
   };
   for (const [x, y, a, n] of [[110, 70, 3.5, 58], [110, 74, 2.75, 50], [112, 62, -0.75, 54], [108, 116, 2.9, 62], [108, 118, 3.75, 44],
     [163, 96, -0.35, 52], [162, 100, 0.35, 56], [154, 140, 0.05, 50], [165, 88, -1.2, 40]]) blade(x, y, a, n);
+}
+
+function paintFlySword(ctx, W) {
+  const k = W / 256, silver = "#e2ecf6", pale = "#93aed0", ice = "#a8e6ff";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = silver; ctx.lineWidth = 5 * k;
+  ctx.beginPath(); ctx.arc(128 * k, 128 * k, 113 * k, 0, 7); ctx.stroke();
+  const shape = (pts, fill) => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k)));
+    ctx.closePath(); ctx.fill();
+  };
+  shape([[32, 192], [74, 152], [96, 172], [86, 192]], pale); // 창산 세 봉우리
+  shape([[170, 192], [160, 172], [182, 152], [224, 192]], pale);
+  shape([[62, 192], [102, 158], [110, 168], [110, 192]], silver);
+  shape([[146, 192], [146, 168], [154, 158], [194, 192]], silver);
+  shape([[128, 22], [135, 46], [133, 160], [123, 160], [121, 46]], "#ffffff"); // 치솟는 검
+  shape([[90, 156], [106, 160], [150, 160], [166, 156], [158, 172], [142, 170], [114, 170], [98, 172]], silver);
+  shape([[123, 170], [133, 170], [133, 204], [123, 204]], silver);
+  ctx.fillStyle = silver; ctx.beginPath(); ctx.arc(128 * k, 213 * k, 10 * k, 0, 7); ctx.fill();
+  ctx.strokeStyle = ice; ctx.lineWidth = 6.5 * k; // 검을 휘감는 구름
+  for (const [y, w] of [[74, 56], [118, 70]]) {
+    ctx.beginPath(); ctx.moveTo((128 - w) * k, (y - 8) * k);
+    ctx.bezierCurveTo((128 - w) * k, (y + 16) * k, (128 + w) * k, (y + 22) * k, (128 + w) * k, y * k);
+    ctx.quadraticCurveTo((128 + w) * k, (y - 16) * k, (128 + w - 20) * k, (y - 6) * k);
+    ctx.stroke();
+  }
 }
 
 function paintSnowPeak(ctx, W) {

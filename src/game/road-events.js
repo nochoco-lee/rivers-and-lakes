@@ -23,7 +23,8 @@ import { applyNpcDecision, currentPlayerPower, decideGroupBehavior, ensurePerson
 import { reactWitnessesToDown } from "./witness-reaction.js";
 import { applyMartialGain, grantFortuneManual, learnFromFortuneMaster, martialState } from "./martial.js";
 import { insideRoadsideInn, nearestRoadsideInn } from "./roadside-inn.js";
-import { ROAD_AMBUSH_INN_CLEARANCE, ambushLateralFromRoll, bushAmbushAllowed, hubEdgeDistanceAt, isOnImperialRoad, nearestImperialRoad, roadsideAmbushPoint } from "./imperial-road.js";
+import { ROAD_AMBUSH_INN_CLEARANCE, ambushLateralFromRoll, bushAmbushAllowed, hubEdgeDistanceAt, imperialRoadGeometry, imperialRoadPointAt, imperialRoadTAtArc, isOnImperialRoad, nearestImperialRoad, roadsideAmbushPoint } from "./imperial-road.js";
+import { GUANDO_CARRIAGE_SPEED, blockedCarriageSpeed, boardingCheck, carriageBlockGeometry, guandoFare, guandoSpawnAllowed, nextBlockState } from "./guando-carriage.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
 import { recoverGraceActive } from "./down-recovery.js";
 import { groundHeight } from "./physics.js";
@@ -181,8 +182,9 @@ function membersFor(kind, opts = {}) {
       { role: "commoner", name: "짐꾼", job: "porter", off: [-1.4, -5.2], color: 0x7a7a6a },
     ];
     case "carriage": return [
-      { role: "commoner", name: "역참 마부", job: "porter", off: [0, 2.6], color: 0x6a5a3a },
+      { role: "commoner", name: opts.guando ? "관도 마차 마부" : "역참 마부", job: "porter", off: [0, 2.6], color: 0x6a5a3a },
       { role: "escort", name: "마차 호위", job: "escort", off: [1.8, -0.5], color: 0x4a5a7a },
+      { role: "escort", name: "마차 호위", job: "escort", off: [-1.8, -0.5], color: 0x54627e },
     ];
     case "merchant": return [
       { role: "commoner", name: "행상인", job: "merchant", off: [0, 1.6], color: 0x9a7a4a },
@@ -222,6 +224,11 @@ export function createRoadEvent(kind, opts = {}) {
     expiresGameMin: S.gameMin + (kind.startsWith("fortune") ? 60 * 30 : 60 * 20),
     revealed: false, resolved: false, announced: false,
     escorting: false, legs: 0, pauseT: 0, passenger: false, clashAtGameMin: null, clashOutcome: null,
+    // 관도 마차(guando): 곡선 관도를 따라 거점↔거점을 오가는 배경 교통.
+    // routeArc는 정규 노선(정렬된 from→to) 기준 누적 호길이, routeDir는 진행 방향.
+    guando: !!opts.guando, routeArc: opts.routeArc ?? null, routeDir: opts.routeDir ?? 1,
+    blockStage: 0, blockSec: 0, blockGraceT: 0,
+    blockAnchorX: null, blockAnchorZ: null,
     _npcs: null, _group: null,
   };
   S.roadEvents.push(ev);
@@ -272,7 +279,8 @@ export function maybeSpawnRoadEvent() {
   const w = S.wilderness;
   if (!w) return null;
   if (insideRoadsideInn()) return null; // 객잔 안전 반경에서는 새 사건이 생기지 않는다
-  if (S.roadEvents.filter((e) => !e.resolved).length >= MAX_ACTIVE) return null;
+  // 배경 교통(표행·순찰·관도 마차)은 플레이어 길 위 사건 상한과 따로 센다
+  if (S.roadEvents.filter((e) => !e.resolved && !e.ambient).length >= MAX_ACTIVE) return null;
   const kind = rollRoadEventKind();
   const ahead = 58 + Math.random() * 30; // 시야 끝자락에서 나타나 다가오게
   const pt = roadPointAhead(ahead);
@@ -358,6 +366,68 @@ export function ensureAmbientPatrols() {
   ev.ambient = true; // 세계 배경 순찰 — 플레이어 길 위 사건 상한과 따로 센다
 }
 
+/**
+ * 관도 마차 (2027-01-01 사용자 지시): 거점에서 거점으로 주기적으로 마차가
+ * 굽은 관도 곡선을 따라 다닌다. 역참에서 부르는 일회성 마차와 달리
+ * 플레이어와 무관하게 상한(GUANDO_CARRIAGE_MAX) 안에서 유지되고, 도착하면
+ * 짐을 부리고 반대 방향으로 돌아간다. 줄면 주기 간격을 두고 다시 채운다.
+ * 중간에서 마부에게 말을 걸어 남은 거리 요금으로 탈 수 있고, 관도 위에
+ * 서서 길을 막으면 경고 끝에 마부·호위가 공격한다 (advanceGuandoCarriage).
+ */
+let lastGuandoSpawnGameMin = null;
+export function ensureAmbientGuandoCarriages() {
+  const active = S.roadEvents.filter((e) => e.guando && !e.resolved);
+  if (!guandoSpawnAllowed({ activeGuando: active.length,
+      lastSpawnGameMin: lastGuandoSpawnGameMin, nowGameMin: S.gameMin }))
+    return;
+  // 이미 같은 노선을 같은 방향으로 달리는 마차와 겹치지 않게 고른다.
+  const taken = new Set(active.map((e) =>
+    `${[e.originHubId, e.destHubId].sort().join("|")}:${e.routeDir}`));
+  let routes = WORLD_ROUTES.filter((r) => r.hours >= 8);
+  const pw = playerWorld();
+  if (pw) {
+    const near = routes.filter((r) => {
+      const a = hubWorldPos(r.from), b = hubWorldPos(r.to);
+      if (!a || !b) return false;
+      return dist2((a.x + b.x) / 2, (a.z + b.z) / 2, pw.x, pw.z) < 1600;
+    });
+    if (near.length) routes = near;
+  }
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const r = routes[Math.floor(Math.random() * routes.length)];
+    const g = imperialRoadGeometry(r.from, r.to);
+    if (!g || g.totalArc < 240) continue;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    if (taken.has(`${g.key}:${dir}`)) continue;
+    // 시작 위치: 노선 중간 어딘가. 플레이어 근처 노선이면 시야 밖(160m+)에서
+    // 시작해 곧 마주치게 하고, 눈앞에서 갑자기 나타나지 않게 한다.
+    let arc = g.totalArc * (0.15 + Math.random() * 0.7);
+    if (pw) {
+      const nearRoad = nearestImperialRoad(pw.x, pw.z, 60);
+      if (nearRoad && nearRoad.routeKey === g.key) {
+        const playerArc = imperialRoadPointAt(g, nearRoad.t).arcLen;
+        const offset = (170 + Math.random() * 160) * (Math.random() < 0.5 ? 1 : -1);
+        arc = Math.max(60, Math.min(g.totalArc - 60, playerArc + offset));
+      }
+    }
+    const pt = imperialRoadPointAt(g, imperialRoadTAtArc(g, arc));
+    if (pw && dist2(pt.x, pt.z, pw.x, pw.z) < 160) continue;
+    const originHubId = dir > 0 ? g.from : g.to;
+    const destHubId = dir > 0 ? g.to : g.from;
+    const ev = createRoadEvent("carriage", {
+      worldX: pt.x, worldZ: pt.z, originHubId, destHubId,
+      heading: Math.atan2(dir * pt.tx, dir * pt.tz),
+      guando: true, routeArc: arc, routeDir: dir,
+    });
+    ev.ambient = true; // 배경 교통 — 길 위 사건 상한과 따로 센다
+    ev.speed = GUANDO_CARRIAGE_SPEED;
+    lastGuandoSpawnGameMin = S.gameMin;
+    return;
+  }
+  // 마땅한 노선을 못 찾으면 다음 주기에 다시 본다 (매 틱 재시도 방지)
+  lastGuandoSpawnGameMin = S.gameMin;
+}
+
 // ---------- 관도 옆 수풀 산적 매복 (2027-01-01 사용자 지시) ----------
 // 관도를 따라가다 보면 길 옆 12~22m 수풀·바위 그늘에서 녹림이 튀어나와 달려든다.
 // 거점·객잔 안전 구역, 회복 유예, 활성 사건 상한을 지키고 명확한 쿨다운을 둔다.
@@ -439,7 +509,7 @@ function buildCart(ev) {
     wheel.rotation.z = Math.PI / 2;
   }
   M.chunkGroup = saved;
-  const lb = label(ev.kind === "caravan" ? "표행" : ev.kind === "carriage" ? "역참 마차" : "행상 수레", "#ffe9b8");
+  const lb = label(ev.kind === "caravan" ? "표행" : ev.kind === "carriage" ? (ev.guando ? "관도 마차" : "역참 마차") : "행상 수레", "#ffe9b8");
   lb.position.y = 3.4; lb.scale.set(1.9, 0.48, 1); g.add(lb);
   tagOccluder(g, "never"); // 수레·짐·깃발·이름표는 불투명
   M.chunkGroup.add(g);
@@ -541,7 +611,9 @@ function spawnMeshes(ev) {
       fortune_master: "🧘 길가 바위에 은거 고수가 앉아 있다. 범상치 않은 기운이다.",
       fortune_herb: "🌿 은은한 향과 함께 영약초 군락이 보인다!",
     }[ev.kind];
-    if (msg) toast(msg, 4200);
+    if (ev.kind === "carriage" && ev.guando)
+      toast(`🛒 관도를 달리는 마차가 보인다. ${hubName(ev.destHubId)}행 — 마부에게 말을 걸면 요금을 내고 탈 수 있다.`, 4200);
+    else if (msg) toast(msg, 4200);
   }
 }
 
@@ -569,7 +641,10 @@ function lineFor(ev, m) {
   if (ev.kind === "patrol")
     return `${ev.sectName || "문파"} 순찰 중이오. ${hubName(ev.destHubId)} 쪽으로 가는 길이오.`;
   if (ev.kind === "carriage") return m.job === "escort"
-    ? `${hubName(ev.destHubId)}행 마차를 호위 중이오.` : "역참 마차요. 타려면 말을 거시오.";
+    ? `${hubName(ev.destHubId)}행 마차를 호위 중이오.`
+    : ev.guando
+      ? `${hubName(ev.originHubId)}에서 ${hubName(ev.destHubId)}로 가는 관도 마차요. 중간에서 타려면 말을 거시오.`
+      : "역참 마차요. 타려면 말을 거시오.";
   if (ev.kind === "caravan") return m.job === "merchant"
     ? `${hubName(ev.destHubId)}까지 표물을 실어 가는 길이오.`
     : `표행 호위 중이오. ${hubName(ev.destHubId)}까지 무사히 가야 하오.`;
@@ -672,7 +747,13 @@ export function alightRide(reason = "내렸다") {
   S.ride = null;
   if (!ev) return false;
   ev.passenger = false;
-  if (ev.kind === "carriage") { ev.resolved = true; detachMeshes(ev); }
+  if (ev.kind === "carriage" && ev.guando) {
+    // 관도 마차는 승객이 내려도 제 갈 길을 계속 간다. 내린 자리에서
+    // 곧바로 길막힘 경고가 오지 않게 잠시 여유를 준다.
+    ev.pauseT = Math.max(ev.pauseT || 0, 2);
+    ev.blockGraceT = 8;
+    ev.blockStage = 0; ev.blockSec = 0;
+  } else if (ev.kind === "carriage") { ev.resolved = true; detachMeshes(ev); }
   toast(`🐎 ${reason}. 길 위에 섰다.`, 3200);
   return true;
 }
@@ -685,7 +766,7 @@ function boardRide(ev, fare) {
   S.ride = { kind: ev.kind, eventId: ev.id, destHubId: ev.destHubId,
     fare, startedGameMin: S.gameMin };
   toast(ev.kind === "carriage"
-    ? `🛒 역참 마차에 올랐다. ${hubName(ev.destHubId)}까지 운임 ${fare}냥. 움직이면 내린다.`
+    ? `🛒 ${ev.guando ? "관도" : "역참"} 마차에 올랐다. ${hubName(ev.destHubId)}까지 운임 ${fare}냥. 움직이면 내린다.`
     : `🐎 표행 수레에 올랐다. ${hubName(ev.destHubId)}까지${fare ? ` 운임 ${fare}냥` : " 호위라 무료"}. 쉬면서 갈 수 있다.`, 4600);
   return true;
 }
@@ -815,6 +896,104 @@ function maybeAmbientClash() {
   bandits.announced = true;
 }
 
+/**
+ * 관도 마차 진행: 굽은 관도 곡선(imperial-road)을 호길이로 따라간다.
+ * - 플레이어가 앞 회랑에 서서 길을 막으면 감속해 멈추고, 1차·2차 경고를
+ *   거쳐도 안 비키면 마부·호위가 공격한다 (guando-carriage.js 단계 판정).
+ *   길 위를 걸어 이동 중이면 경고가 오르지 않고 마차가 뒤에서 속도를 맞춘다.
+ * - 비키면 다시 출발하고, 공격 단계에서는 멀리 물러나거나 쓰러져야 풀린다.
+ * - 도착하면 승객을 내리고 짐을 부린 뒤 반대 방향으로 돌아간다 (사라지지 않음).
+ * - 마부가 쓰러지면 마차는 서고, 시야 밖에서 정리돼 새 마차로 교체된다.
+ */
+function advanceGuandoCarriage(ev, dt, distP) {
+  const g = imperialRoadGeometry(ev.originHubId, ev.destHubId);
+  if (!g) { ev.resolved = true; return; }
+  if (ev.routeArc === null || ev.routeArc === undefined) {
+    // 구 세이브 등 호길이가 없으면 현재 위치를 곡선에 투영해 잇는다.
+    const road = nearestImperialRoad(ev.worldX, ev.worldZ, 400);
+    ev.routeArc = road && road.routeKey === g.key
+      ? imperialRoadPointAt(g, road.t).arcLen : g.totalArc / 2;
+    ev.routeDir = ev.originHubId === g.from ? 1 : -1;
+  }
+  const driverDown = ev.members[0]?.down ||
+    (ev._npcs || []).some((n) => n.roadMemberIdx === 0 && (n.downed || n.dead));
+  if (driverDown) {
+    if (distP > ROAD_EVENT_DROP) ev.resolved = true; // 새 마차로 교체된다
+    return;
+  }
+  if (ev.blockGraceT > 0) ev.blockGraceT -= dt;
+
+  const pw = playerWorld();
+  let speed = ev.passenger ? RIDE_SPEED.carriage : GUANDO_CARRIAGE_SPEED;
+  if (pw && !ev.passenger && !S.ride) {
+    const geo = carriageBlockGeometry({
+      carriageX: ev.worldX, carriageZ: ev.worldZ, heading: ev.heading,
+      playerX: pw.x, playerZ: pw.z,
+    });
+    // 서 있는가: 막기 시작한 자리에서 1.5m 안에 머물면 서 있는 것으로 본다.
+    let standing = false;
+    if (geo.blocking) {
+      if (ev.blockAnchorX === null ||
+          dist2(ev.blockAnchorX, ev.blockAnchorZ, pw.x, pw.z) > 1.5) {
+        ev.blockAnchorX = pw.x; ev.blockAnchorZ = pw.z;
+      } else standing = true;
+    } else { ev.blockAnchorX = null; ev.blockAnchorZ = null; }
+    const { state, action } = nextBlockState(
+      { stage: ev.blockStage || 0, blockedSec: ev.blockSec || 0 },
+      { blocking: geo.blocking && !(ev.blockGraceT > 0), standing,
+        dtSec: dt, distToPlayer: distP,
+        playerDowned: !!S.player.downed || recoverGraceActive(S.player) });
+    ev.blockStage = state.stage; ev.blockSec = state.blockedSec;
+    if (action === "warn1")
+      toast(`🛒 마부: “이보시오, 관도 한복판이오! 마차가 지나가게 비켜 주시오!”`, 4200);
+    else if (action === "warn2")
+      toast(`⚔ 마차 호위: “두 번 말했소. 계속 길을 막으면 검으로 치우겠소!”`, 4200);
+    else if (action === "attack") {
+      if (ev._npcs) for (const n of ev._npcs)
+        if (!n.downed && !n.dead) n.hostileT = 30;
+      toast("⚔ 마부와 호위가 길을 막은 자를 치우려 덤벼든다!", 3600);
+    } else if (action === "resume" && ev._npcs) {
+      for (const n of ev._npcs) n.hostileT = 0;
+      if (distP < 60) toast("🛒 마부: “흥, 진작 비킬 것이지.” 마차가 다시 출발한다.", 3400);
+    }
+    if (ev.blockStage >= 1 || geo.blocking)
+      speed = Math.min(speed, blockedCarriageSpeed(speed, geo.ahead));
+    if (ev.blockStage === 3) speed = 0; // 싸우는 동안 마차는 서 있다
+    // 옆에서 말을 거는 중이면 잠시 멈춘다 (기존 표행·마차와 같은 규칙)
+    if (distP < 4.5 && !geo.blocking) speed = 0;
+  }
+
+  ev.routeArc += ev.routeDir * speed * dt;
+  const remainArc = ev.routeDir > 0
+    ? g.totalArc - ev.routeArc : ev.routeArc;
+  const pt = imperialRoadPointAt(g,
+    imperialRoadTAtArc(g, Math.max(0, Math.min(g.totalArc, ev.routeArc))));
+  ev.worldX = pt.x; ev.worldZ = pt.z;
+  ev.heading = Math.atan2(ev.routeDir * pt.tx, ev.routeDir * pt.tz);
+
+  if (remainArc <= 34) { // 거점 외곽 도착
+    if (ev.passenger) {
+      ev.passenger = false; S.ride = null;
+      S.player.hp = Math.min(S.player.maxHp, S.player.hp + 12);
+      S.player.energy = Math.min(S.player.maxEnergy || 100,
+        S.player.energy + 25);
+      toast(`🛒 ${hubName(ev.destHubId)}에 닿아 내렸다. 쉬며 온 덕에 체력·내공이 회복됐다.`, 4600);
+    } else if (distP < 90) {
+      toast(`🛒 관도 마차가 ${hubName(ev.destHubId)} 성문 안으로 들어갔다.`, 3400);
+    }
+    // 짐을 부리고 반대 방향 마차를 꾸려 다시 관도를 나선다
+    const tmp = ev.originHubId; ev.originHubId = ev.destHubId; ev.destHubId = tmp;
+    ev.routeDir = -ev.routeDir;
+    ev.routeArc = Math.max(0, Math.min(g.totalArc, ev.routeArc));
+    ev.legs++;
+    ev.pauseT = 25;
+    ev.blockStage = 0; ev.blockSec = 0; ev.blockAnchorX = null; ev.blockAnchorZ = null;
+    ev.clashAtGameMin = null; ev.clashOutcome = null; // 새 구간은 새 대결 판정
+    ev.expiresGameMin = S.gameMin + 60 * 20;
+    ev.announced = distP < ROAD_EVENT_DROP;
+  }
+}
+
 function advanceEvent(ev, dt) {
   const pw = playerWorld();
   const distP = pw ? dist2(ev.worldX, ev.worldZ, pw.x, pw.z) : Infinity;
@@ -852,6 +1031,9 @@ function advanceEvent(ev, dt) {
     }
     const dest = hubWorldPos(ev.destHubId);
     if (!dest) { ev.resolved = true; return; }
+    if (ev.guando && ev.kind === "carriage") {
+      advanceGuandoCarriage(ev, dt, distP); // 곡선 관도 + 길막힘 경고·공격
+    } else {
     // 플레이어가 말을 거는 중(가까이)에는 잠시 멈춘다
     const talking = distP < 4.5 && !ev.passenger;
     if (!talking) {
@@ -886,6 +1068,7 @@ function advanceEvent(ev, dt) {
         ev.pauseT = 20;
         ev.announced = distP < ROAD_EVENT_DROP;
       }
+    }
     }
   } else if (ev.kind === "bandits") {
     // 플레이어가 쓰러졌거나 회복 유예 중이면 산적은 표적을 풀고 흩어진다
@@ -1007,7 +1190,7 @@ function advanceEvent(ev, dt) {
   }
   // 만료: 시야 안에서는 절대 사라지지 않는다. 멀리 있을 때만 조용히 정리.
   if (!ev.resolved && S.gameMin > ev.expiresGameMin && distP > ROAD_EVENT_DROP &&
-      ev.kind !== "caravan") {
+      ev.kind !== "caravan" && !ev.guando) {
     ev.resolved = true;
   }
 }
@@ -1055,6 +1238,7 @@ export function updateRoadEvents(dt) {
   const scale = S.wilderness ? 1 : Math.min(10, Math.max(1, S.timeScale / 6));
   ensureAmbientCaravans();
   ensureAmbientPatrols();
+  ensureAmbientGuandoCarriages();
   maybeAmbientClash();
   if (lastTrendDecayGameMin === null) lastTrendDecayGameMin = S.gameMin;
   const decayDays = (S.gameMin - lastTrendDecayGameMin) / 1440;
@@ -1114,15 +1298,60 @@ export function roadEventMenuOptions(npc) {
         opts.push({ label: "🐎 여기서 내린다",
           fn: () => alightRide("수레에서 내렸다") });
       } else if (!S.ride) {
-        const dest = hubWorldPos(ev.destHubId);
-        const dist = dest ? dist2(ev.worldX, ev.worldZ, dest.x, dest.z) : 0;
-        const fare = rideFare(ev.kind, dist,
-          { escorting: ev.escorting,
-            jeongpaTrend: factionTrends().jeongpa, credit: p.credit });
+        // 남은 거리: 관도 마차는 곡선 호길이, 그 외는 직선 거리.
+        // 목적지는 마차 진행 방향의 다음 거점(destHubId)이다.
+        const remainingDist = () => {
+          if (ev.guando) {
+            const geom = imperialRoadGeometry(ev.originHubId, ev.destHubId);
+            if (geom && ev.routeArc !== null && ev.routeArc !== undefined)
+              return Math.max(0, ev.routeDir > 0
+                ? geom.totalArc - ev.routeArc : ev.routeArc);
+          }
+          const dest = hubWorldPos(ev.destHubId);
+          return dest ? dist2(ev.worldX, ev.worldZ, dest.x, dest.z) : 0;
+        };
+        const fareNow = () => ev.guando
+          ? guandoFare(remainingDist(),
+              { jeongpaTrend: factionTrends().jeongpa, credit: p.credit })
+          : rideFare(ev.kind, remainingDist(),
+              { escorting: ev.escorting,
+                jeongpaTrend: factionTrends().jeongpa, credit: p.credit });
+        const dist = remainingDist();
+        const fare = fareNow();
         const g = hubGeo(ev.destHubId);
         const km = g ? worldHubKm(ev.worldX, ev.worldZ, g, GEOGRAPHY) : dist * GAME_KM_PER_METER;
-        opts.push({ label: `🛒 ${hubName(ev.destHubId)}까지 동승한다 (${formatLi(km)} · ${fare ? `운임 ${fare}냥` : "호위라 무료"} · 쉬며 이동)`,
-          fn: () => boardRide(ev, fare) });
+        opts.push({ label: `🛒 ${hubName(ev.destHubId)}까지 ${ev.guando ? "관도 마차에 탄다" : "동승한다"} (${formatLi(km)} · ${fare ? `운임 ${fare}냥` : "호위라 무료"} · 쉬며 이동)`,
+          fn: () => {
+            // 누르는 순간의 남은 거리로 요금을 다시 매기고 예외를 본다
+            const fareAtBoard = fareNow();
+            const pw = playerWorld();
+            const inCombat = !!S.duel || S.npcs.some((n) =>
+              n.hostileT > 0 && !n.downed && !n.dead && pw &&
+              dist2(n.pos.x + (S.wilderness?.worldX0 || 0),
+                n.pos.z + (S.wilderness?.worldZ0 || 0), pw.x, pw.z) < 30);
+            const check = boardingCheck({
+              gold: p.gold, fare: fareAtBoard, inCombat,
+              alreadyRiding: !!S.ride,
+              carriageHostile: (ev.blockStage || 0) >= 3,
+              driverDown: !!ev.members[0]?.down,
+              occupied: !!ev.passenger,
+            });
+            if (!check.ok) {
+              toast({
+                insufficient_gold: `마부: “운임 ${fareAtBoard}냥이 없으면 태울 수 없소.”`,
+                in_combat: "마부: “싸움이 붙은 자를 태울 수는 없소! 먼저 정리하고 오시오.”",
+                already_riding: "이미 다른 수레에 타고 있다.",
+                carriage_hostile: "마부와 호위가 노한 상태라 탈 수 없다. 물러나 노여움이 풀리길 기다리자.",
+                driver_down: "마부가 쓰러져 마차가 움직이지 않는다.",
+                occupied: "이미 승객이 타고 있다.",
+              }[check.reason] || "지금은 탈 수 없다.", 3800);
+              return;
+            }
+            if (boardRide(ev, fareAtBoard)) {
+              ev.blockStage = 0; ev.blockSec = 0;
+              ev.blockAnchorX = null; ev.blockAnchorZ = null;
+            }
+          } });
       }
     }
     opts.push({ label: "🍚 길에서 요기하기 (10냥, 체력+30)", fn: () => {
@@ -1268,6 +1497,7 @@ export function roadEventSummary() {
     id: e.id, kind: e.kind, state: e.state,
     worldX: Math.round(e.worldX), worldZ: Math.round(e.worldZ),
     destHubId: e.destHubId, revealed: e.revealed, behavior: e.behaviorAction || null,
+    guando: !!e.guando, blockStage: e.blockStage || 0, passenger: !!e.passenger,
     meshes: e._npcs ? e._npcs.length : 0,
   }));
 }
