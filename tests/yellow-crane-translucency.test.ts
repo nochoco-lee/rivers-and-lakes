@@ -1,0 +1,91 @@
+// 황학루 층별 반투명 규칙 검증 (2027-01-01 버그 회귀).
+//  · 건물 통째 반투명 금지: 주인공 층과 그 아래는 바닥까지 불투명
+//  · 위층 외피와 지붕(6층 표시)만 반투명, 실내 가구·간판은 제외
+//  · 층 경계·계단 중간에서 히스테리시스로 깜빡임 방지, 건물 밖은 기존 방식
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  tagOccluderMesh, ghostableOccluderMeshes, multifloorGhostState,
+} from "../src/game/occluder.js";
+import { YELLOW_CRANE, YELLOW_CRANE_FLOORS, YELLOW_CRANE_DRAW_PLAN }
+  from "../src/game/multifloor-core.js";
+
+const spec = {
+  halfW: YELLOW_CRANE.w / 2, halfD: YELLOW_CRANE.d / 2,
+  firstFloorY: YELLOW_CRANE_FLOORS[0].y,
+  floorRise: YELLOW_CRANE_FLOORS[1].y - YELLOW_CRANE_FLOORS[0].y,
+  floorCount: YELLOW_CRANE_FLOORS.length,
+};
+const at = (floor: number, x = 0, z = 4) =>
+  ({ x, y: YELLOW_CRANE_FLOORS[floor - 1].y, z });
+
+test("층별 반투명: 주인공 층 이하는 불투명, 위층과 지붕만 반투명", () => {
+  assert.deepEqual(multifloorGhostState(at(1), spec).ghostFloors, [2, 3, 4, 5, 6]);
+  assert.deepEqual(multifloorGhostState(at(3), spec).ghostFloors, [4, 5, 6],
+    "3층에서는 1~3층 바닥까지 불투명");
+  assert.deepEqual(multifloorGhostState(at(5), spec).ghostFloors, [6],
+    "5층에서는 지붕만 반투명");
+  // 발코니 끝(평면 경계)에서도 같은 규칙이다.
+  const balcony = multifloorGhostState(
+    at(4, 0, YELLOW_CRANE_FLOORS[3].balconyD / 2 - 0.75), spec);
+  assert.deepEqual([balcony.inside, balcony.playerFloor, balcony.ghostFloors],
+    [true, 4, [5, 6]]);
+  // 건물 밖에서는 층 규칙을 적용하지 않는다(기존 가림 방식 유지).
+  const outside = multifloorGhostState({ x: 0, y: -0.19, z: 30 }, spec);
+  assert.deepEqual([outside.inside, outside.ghostFloors], [false, null]);
+  const farAbove = multifloorGhostState({ x: 0, y: 60, z: 0 }, spec);
+  assert.equal(farAbove.inside, false, "지붕 훨씬 위(경공 통과)는 건물 안으로 치지 않는다");
+});
+
+test("층 경계 히스테리시스: 계단 중간에서 상태가 깜빡이지 않는다", () => {
+  const y2 = YELLOW_CRANE_FLOORS[1].y, y3 = YELLOW_CRANE_FLOORS[2].y;
+  const mid = (y2 + y3) / 2;
+  const stair = { x: 9.4, z: -5 };
+  // 2층에서 올라오다 중간점을 조금 넘은 정도에서는 2층으로 유지된다.
+  assert.equal(multifloorGhostState({ ...stair, y: mid + 0.3 }, spec, 2).playerFloor, 2);
+  assert.equal(multifloorGhostState({ ...stair, y: mid + 0.7 }, spec, 2).playerFloor, 3);
+  // 3층에서 내려오다 중간점을 조금 지난 정도에서는 3층으로 유지된다.
+  assert.equal(multifloorGhostState({ ...stair, y: mid - 0.3 }, spec, 3).playerFloor, 3);
+  assert.equal(multifloorGhostState({ ...stair, y: mid - 0.7 }, spec, 3).playerFloor, 2);
+  // 낙하처럼 두 층 이상 건너뛰면 즉시 새 층으로 판정한다.
+  assert.equal(multifloorGhostState(at(1), spec, 5).playerFloor, 1);
+});
+
+test("ghostable 선택: 위층 외피만 고르고 실내·간판·아래층은 제외", () => {
+  const group: any = { children: [], traverse(cb: any) { this.children.forEach(cb); } };
+  const add = (kind: string, floor: number | null, name: string) => {
+    const mesh: any = { isMesh: true, visible: true, parent: group, name, userData: {} };
+    tagOccluderMesh(mesh, kind, floor);
+    group.children.push(mesh);
+    return mesh;
+  };
+  for (let floor = 1; floor <= 6; floor++) add("shell", floor, `shell-${floor}`);
+  add("interior", 4, "furniture-4");
+  add("never", null, "sign");
+  const names = (list: any[]) => list.map((m) => m.name).sort();
+  assert.deepEqual(names(ghostableOccluderMeshes(group, [4, 5, 6])),
+    ["shell-4", "shell-5", "shell-6"], "3층 주인공: 4~6층 외피만");
+  assert.deepEqual(names(ghostableOccluderMeshes(group, [6])), ["shell-6"],
+    "5층 주인공: 지붕만");
+  assert.deepEqual(names(ghostableOccluderMeshes(group, null)),
+    ["shell-1", "shell-2", "shell-3", "shell-4", "shell-5", "shell-6"],
+    "건물 밖: 외피 전체(실내·간판 제외)");
+});
+
+test("빌더가 층별 외피와 층 판정 수치를 등록한다", () => {
+  const builder = readFileSync(
+    new URL("../src/game/wuhan-yellow-crane.js", import.meta.url), "utf8");
+  assert.match(builder, /yellow-crane-exterior-\$\{f\.floor\}/, "층별 외피 메시");
+  assert.match(builder, /"shell", f\.floor\)/, "외피에 층 표시");
+  assert.match(builder, /floor: f\.floor \}\)/, "창호 인스턴스에 층 표시");
+  assert.match(builder, /root\.userData\.multifloorOccluder = \{/, "층 판정 수치 등록");
+  const hubChunk = readFileSync(
+    new URL("../src/game/hub-chunk.js", import.meta.url), "utf8");
+  assert.match(hubChunk, /multifloorGhostState\(local, spec, group\.userData\._occFloor\)/,
+    "가림 판정이 층 규칙과 히스테리시스를 쓴다");
+  // 드로우콜 계획이 층별 외피 분할을 반영한다.
+  const d = YELLOW_CRANE_DRAW_PLAN;
+  assert.equal(d.exteriorMeshes, 11);
+  assert.equal(d.outside, d.exteriorMeshes + d.signMeshes);
+});

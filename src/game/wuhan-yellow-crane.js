@@ -1,7 +1,8 @@
 // wuhan-yellow-crane.js — 무한 황학루 랜드마크 + 다층 온디맨드 실내 파일럿 (THREE 측)
 // hub-layout.js가 loc.id === "wuhan"이고 간판이 황학루인 hall 1채만 이 빌더로 보낸다.
 //  · 외관: 5층 중층 누각(황금 처마 5단·주홍 기둥·청록 단청), 층마다 외부 난간 발코니,
-//    모서리 풍경. 정점색 병합 메시 1장 + InstancedMesh 3묶음, 새 텍스처 0장.
+//    모서리 풍경. 외피는 층별 병합 메시 5장 + 지붕 1장 + 층별 창호 인스턴스
+//    5묶음으로 나눠, 카메라 가림 반투명이 주인공 위층에만 걸리게 한다. 새 텍스처 0장.
 //  · 실내: 층별 그룹을 처음 들어갈 때 만들어 두고, 현재 층 ±1만 켠다. 밖에서는
 //    2~5층 가구·계단·장식·등롱이 생성조차 되지 않거나(첫 입장 전) 숨겨진다(퇴장 후).
 //  · 계단/층 판정/충돌·플랫폼 수치는 multifloor-core.js(순수)가 정한다.
@@ -22,14 +23,14 @@ const WALL = 0xefd8a0, WALL_SHADE = 0xe2c184, GOLD = 0xc88022, GOLD_LIGHT = 0xe0
 const VERMILION = 0xa83226, VERMILION_DARK = 0x7e241c, TEAL = 0x1f6f6a, TEAL_DARK = 0x144f4c;
 const WOOD = 0x6a4a2e, WOOD_DARK = 0x4a3826, STONE = 0x9a8a76, PAPER = 0xf2e3c2;
 
-function meshOf(part, material, kind) {
+function meshOf(part, material, kind, floor = null) {
   const m = new THREE.Mesh(partToGeometry(part), material);
   m.castShadow = true; m.receiveShadow = true;
-  tagOccluderMesh(m, kind);
+  tagOccluderMesh(m, kind, floor);
   return m;
 }
 
-function instanced(geo, material, items, kind, { castShadow = true } = {}) {
+function instanced(geo, material, items, kind, { castShadow = true, floor = null } = {}) {
   const inst = new THREE.InstancedMesh(geo, material, items.length);
   const d = new THREE.Object3D();
   items.forEach((it, i) => {
@@ -43,7 +44,7 @@ function instanced(geo, material, items, kind, { castShadow = true } = {}) {
   inst.castShadow = castShadow; inst.receiveShadow = true;
   if (typeof inst.computeBoundingSphere === "function") inst.computeBoundingSphere();
   else inst.frustumCulled = false;
-  tagOccluderMesh(inst, kind);
+  tagOccluderMesh(inst, kind, floor);
   return inst;
 }
 
@@ -77,13 +78,18 @@ function eaveTier(p, f, topW, topD, rise) {
 }
 
 function buildExterior() {
-  const p = new Part();
-  const balusters = [], bells = [], panes = [];
-  // 기단: 테라스 윗면(-0.19) 위 돌 받침.
-  p.box(43.4, 0.55, 27.2, STONE, 0, -0.02, 0);
-  p.box(42.2, 0.3, 26, 0xb8a888, 0, 0.16, 0);
+  // 외피는 층별 메시로 나눈다. 한 장으로 병합하면 카메라 가림 반투명이
+  // 건물 전체에 걸려 주인공이 서 있는 바닥까지 사라지기 때문이다.
+  // 층 표시를 단 외피만 주인공 위층일 때 반투명해진다(occluder.js).
+  const parts = YELLOW_CRANE_FLOORS.map(() => new Part());
+  const panesByFloor = YELLOW_CRANE_FLOORS.map(() => []);
+  // 기단: 테라스 윗면(-0.19) 위 돌 받침. 1층 외피에 붙인다.
+  parts[0].box(43.4, 0.55, 27.2, STONE, 0, -0.02, 0);
+  parts[0].box(42.2, 0.3, 26, 0xb8a888, 0, 0.16, 0);
 
   for (const f of YELLOW_CRANE_FLOORS) {
+    const p = parts[f.floor - 1];
+    const panes = panesByFloor[f.floor - 1];
     const hw = f.coreW / 2, hd = f.coreD / 2, bw = f.balconyW / 2, bd = f.balconyD / 2;
     const y = f.y, wallH = 4.4, t = 0.35;
     // 발코니 상판 + 가장자리 단청 fascia.
@@ -154,7 +160,10 @@ function buildExterior() {
     rail(f.balconyW, 0.16, 0, -bd + 0.08);
     rail(0.16, f.balconyD, -bw + 0.08, 0);
     rail(0.16, f.balconyD, bw - 0.08, 0);
-    const balusterAt = (x, z) => balusters.push({ x, y: y + 0.58, z });
+    const balusterAt = (x, z) => {
+      p.cyl(0.045, 0.06, 0.82, VERMILION, x, y + 0.58, z, 6);
+      p.blob([x, y + 0.92, z], 0.085, 0.1, 0.085, GOLD_LIGHT, 7, 5);
+    };
     for (let x = -bw + 0.55; x <= bw - 0.5; x += 1.05) {
       if (!(f.floor === 1 && Math.abs(x) < 1.95)) balusterAt(x, bd - 0.08);
       balusterAt(x, -bd + 0.08);
@@ -166,43 +175,48 @@ function buildExterior() {
     const next = YELLOW_CRANE_FLOORS[f.floor];
     if (next) eaveTier(p, f, next.coreW + 1.2, next.coreD + 1.2, 0.82);
     else eaveTier(p, f, 15, 5.5, 2.3);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1])
-      bells.push({ x: sx * (f.eaveW / 2 - 0.35), y: f.eaveY - 0.52, z: sz * (f.eaveD / 2 - 0.35) });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const bx = sx * (f.eaveW / 2 - 0.35), bz = sz * (f.eaveD / 2 - 0.35);
+      const by = f.eaveY - 0.52;
+      p.cyl(0.03, 0.03, 0.34, WOOD_DARK, bx, by + 0.3, bz, 5);
+      p.lathe([[0.02, 0.16], [0.17, 0.1], [0.24, -0.08], [0.3, -0.24], [0.12, -0.3]],
+        GOLD_LIGHT, { x: bx, y: by, z: bz, seg: 9 });
+      p.blob([bx, by - 0.42, bz], 0.09, 0.14, 0.09, VERMILION, 7, 5);
+    }
   }
-  // 최상층 용마루 + 상륜(전체 높이 26m).
+  // 최상층 용마루 + 상륜(전체 높이 26m). 지붕은 6층 표시로 따로 나눠
+  // 5층에 있어도 반투명 대상이 되게 한다.
+  const roofPart = new Part();
   const topY = YELLOW_CRANE_FLOORS.at(-1).eaveY + 2.3;
-  p.box(15.6, 0.42, 1.1, TEAL_DARK, 0, topY + 0.18, 0);
+  roofPart.box(15.6, 0.42, 1.1, TEAL_DARK, 0, topY + 0.18, 0);
   for (const sx of [-1, 1]) {
-    p.box(1.5, 0.85, 0.72, GOLD, sx * 7.4, topY + 0.55, 0, [0, 0, sx * -0.35]);
-    p.blob([sx * 5.2, topY + 0.62, 0], 0.42, 0.5, 0.42, GOLD_LIGHT, 9, 6);
+    roofPart.box(1.5, 0.85, 0.72, GOLD, sx * 7.4, topY + 0.55, 0, [0, 0, sx * -0.35]);
+    roofPart.blob([sx * 5.2, topY + 0.62, 0], 0.42, 0.5, 0.42, GOLD_LIGHT, 9, 6);
   }
-  p.cyl(0.1, 0.34, 1.15, GOLD, 0, topY + 0.95, 0, 9);
-  p.blob([0, topY + 1.62, 0], 0.34, 0.42, 0.34, GOLD_LIGHT, 10, 7);
-  p.cyl(0.02, 0.12, 0.62, GOLD_LIGHT, 0, topY + 2.12, 0, 8);
+  roofPart.cyl(0.1, 0.34, 1.15, GOLD, 0, topY + 0.95, 0, 9);
+  roofPart.blob([0, topY + 1.62, 0], 0.34, 0.42, 0.34, GOLD_LIGHT, 10, 7);
+  roofPart.cyl(0.02, 0.12, 0.62, GOLD_LIGHT, 0, topY + 2.12, 0, 8);
   // 문 앞 등롱 기둥(등롱 자체는 간판 묶음 인스턴스 — 실내에서 함께 숨는다).
   for (const sx of [-1, 1])
-    p.cyl(0.06, 0.08, 2.62, WOOD_DARK, sx * YELLOW_CRANE_SIGN.lampX, 1.31, YELLOW_CRANE_SIGN.lampZ, 7);
+    parts[0].cyl(0.06, 0.08, 2.62, WOOD_DARK, sx * YELLOW_CRANE_SIGN.lampX, 1.31, YELLOW_CRANE_SIGN.lampZ, 7);
 
   const group = new THREE.Group();
-  const shell = meshOf(p, mat(0xffffff, true), "shell");
-  shell.frustumCulled = false; // 온디맨드 상태 갱신 훅(onBeforeRender)이 항상 돌게 한다
-  shell.name = "yellow-crane-exterior";
-  group.add(shell);
-
-  const balusterPart = new Part();
-  balusterPart.cyl(0.045, 0.06, 0.82, VERMILION, 0, 0, 0, 6);
-  balusterPart.blob([0, 0.34, 0], 0.085, 0.1, 0.085, GOLD_LIGHT, 7, 5);
-  group.add(instanced(partToGeometry(balusterPart), mat(0xffffff, true), balusters, "shell"));
-
-  const bellPart = new Part();
-  bellPart.cyl(0.03, 0.03, 0.34, WOOD_DARK, 0, 0.3, 0, 5);
-  bellPart.lathe([[0.02, 0.16], [0.17, 0.1], [0.24, -0.08], [0.3, -0.24], [0.12, -0.3]],
-    GOLD_LIGHT, { seg: 9 });
-  bellPart.blob([0, -0.42, 0], 0.09, 0.14, 0.09, VERMILION, 7, 5);
-  group.add(instanced(partToGeometry(bellPart), mat(0xffffff, true), bells, "shell"));
-
-  const paneGeo = new THREE.BoxGeometry(1.18, 1.42, 0.07);
-  group.add(instanced(paneGeo, glowMat(0xffd9a0, 0.68), panes, "shell", { castShadow: false }));
+  let shell = null;
+  for (const f of YELLOW_CRANE_FLOORS) {
+    const floorShell = meshOf(parts[f.floor - 1], mat(0xffffff, true), "shell", f.floor);
+    floorShell.frustumCulled = false; // 가림 광선 검사와 온디맨드 훅이 항상 돌게 한다
+    floorShell.name = `yellow-crane-exterior-${f.floor}`;
+    group.add(floorShell);
+    if (f.floor === 1) shell = floorShell;
+    const paneGeo = new THREE.BoxGeometry(1.18, 1.42, 0.07);
+    group.add(instanced(paneGeo, glowMat(0xffd9a0, 0.68), panesByFloor[f.floor - 1],
+      "shell", { castShadow: false, floor: f.floor }));
+  }
+  const roofShell = meshOf(roofPart, mat(0xffffff, true), "shell",
+    YELLOW_CRANE_FLOORS.length + 1);
+  roofShell.frustumCulled = false;
+  roofShell.name = "yellow-crane-roof";
+  group.add(roofShell);
   return { group, shell };
 }
 
@@ -442,6 +456,13 @@ export function buildWuhanYellowCrane(el, loc) {
   root.rotation.y = el.rotationY || 0;
   root.userData.occluderGroup = true;
   root.userData.yellowCrane = true;
+  // 가림 반투명 층 판정용 수치. 주인공 층 이하는 바닥까지 불투명하게 둔다.
+  root.userData.multifloorOccluder = {
+    halfW: YELLOW_CRANE.w / 2, halfD: YELLOW_CRANE.d / 2,
+    firstFloorY: YELLOW_CRANE_FLOORS[0].y,
+    floorRise: YELLOW_CRANE_FLOORS[1].y - YELLOW_CRANE_FLOORS[0].y,
+    floorCount: YELLOW_CRANE_FLOORS.length,
+  };
   M.chunkGroup.add(root);
   addBuildingAO(el.x, el.z, YELLOW_CRANE_FLOORS[0].balconyW,
     YELLOW_CRANE_FLOORS[0].balconyD, 3.9, el.baseY || 0, el.rotationY || 0);
