@@ -125,3 +125,24 @@ export function chooseSafeHub(candidates, opts = {}) {
     || pool.find((h) => h.dist >= minDist / 2)
     || pool[0];
 }
+
+/**
+ * 쓰러진 원인별 회복 대가. 전투 패배만 패배 소문으로 평판이 떨어진다.
+ * 추락·익사·독 같은 전투 아닌 쓰러짐은 패배가 아니므로 평판·악명 변화가 없다
+ * (2027-01-02 피드백: 떨어져 죽었는데 패배 평판 문구가 이상하다).
+ */
+export const DOWN_CAUSE_LABEL = {
+  combat: "패배 소문으로 평판 -5",
+  fall: "추락으로 입은 중상",
+  drown: "물에 빠져 입은 중상",
+  poison: "독으로 입은 중상",
+  other: "중상",
+};
+export function recoveryConsequence(cause) {
+  const key = Object.hasOwn(DOWN_CAUSE_LABEL, cause) ? cause : "other";
+  return {
+    cause: key,
+    standingDelta: key === "combat" ? -5 : 0,
+    label: DOWN_CAUSE_LABEL[key],
+  };
+}

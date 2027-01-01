@@ -4,6 +4,7 @@ import { nextRandom } from "./state.ts";
 import { CRIME_DEFS, addCrimeToBounty, bountyTier, crimeCreditLoss,
   crimeStandingLoss } from "./crime.ts";
 import { WORLD_LOCATIONS } from "./worldmap.ts";
+import { recoveryConsequence } from "./down-recovery.ts";
 
 // --- 주목도 (구 수배, Phase 1.5 재해석) ---
 // 관졸 즉시 출동은 폐기. heat는 관아·무림맹이 사건을 얼마나 주목하는가의 내부 수치이며,
@@ -248,9 +249,10 @@ export function resolveDuel(state: WorldState, won: boolean, opponentId: string)
 }
 
 /** 플레이어 행동불능 → 기어 일어나기. 부활 아님: 내상·금화 손실·평판 하락. */
-export function downPlayer(state: WorldState): void {
+export function downPlayer(state: WorldState, cause = "combat"): void {
   state.player.hp = 0;
   state.player.downed = true;
+  state.player.downCause = recoveryConsequence(cause).cause;
 }
 export function recoverPlayer(state: WorldState): { goldLost: number } {
   const p = state.player;
@@ -259,7 +261,9 @@ export function recoverPlayer(state: WorldState): { goldLost: number } {
   p.hp = 35;
   p.downed = false;
   p.internalInjuryTicks = 30 * 30; // 내상 30초
-  p.reputation.standing = clampStanding(p.reputation.standing - 5); // 패배 소문
+  const consequence = recoveryConsequence(p.downCause ?? undefined);
+  p.reputation.standing = clampStanding(p.reputation.standing + consequence.standingDelta);
+  p.downCause = null;
   return { goldLost };
 }
 

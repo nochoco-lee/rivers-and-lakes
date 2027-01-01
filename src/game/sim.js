@@ -292,13 +292,13 @@ export function step(dt) {
       if (drop > 1.1 && !onWater) playSfx("land", Math.min(1.25, 0.45 + drop / 7));
       if (out.downed && !p.downed) {
         p.hp = 0; toast(`💥 ${heightText(drop)} 아래로 떨어졌다! 중상으로 행동불능…`, 4000);
-        downPlayer();
+        downPlayer("fall");
       } else if (out.damage > 0 && !p.downed) {
         p.hp -= out.damage; p.hurtT = 0.3;
         toast(out.slid
           ? `⛰ 비탈을 미끄러져 내려왔다. 체력 -${out.damage}`
           : `💥 ${heightText(drop)} 낙하! 체력 -${out.damage}`, 3200);
-        if (p.hp <= 0) downPlayer();
+        if (p.hp <= 0) downPlayer("fall");
       } else if (out.slid && drop > 3 && !p.downed) {
         toast("⛰ 비탈을 미끄러져 무사히 내려왔다", 1800);
       }

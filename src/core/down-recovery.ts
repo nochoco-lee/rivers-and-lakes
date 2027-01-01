@@ -129,3 +129,22 @@ export function chooseSafeHub(
     || pool.find((h) => h.dist >= minDist / 2)
     || pool[0];
 }
+
+/** 쓰러진 원인별 회복 대가 미러. 전투 패배만 평판 -5, 추락 등 비전투는 변화 없음. */
+export const DOWN_CAUSE_LABEL: Record<string, string> = {
+  combat: "패배 소문으로 평판 -5",
+  fall: "추락으로 입은 중상",
+  drown: "물에 빠져 입은 중상",
+  poison: "독으로 입은 중상",
+  other: "중상",
+};
+export function recoveryConsequence(cause?: string): {
+  cause: string; standingDelta: number; label: string;
+} {
+  const key = cause && Object.hasOwn(DOWN_CAUSE_LABEL, cause) ? cause : "other";
+  return {
+    cause: key,
+    standingDelta: key === "combat" ? -5 : 0,
+    label: DOWN_CAUSE_LABEL[key],
+  };
+}
