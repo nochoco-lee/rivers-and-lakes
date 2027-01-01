@@ -485,8 +485,8 @@ export function buildBulkFor(input = {}, rnd = () => 0.5) {
   if (job === "innkeeper" && rnd() < 0.6) return "heavy";
   if ((role === "martial" || role === "sapa" || role === "hero") && (job === "merchant" || /상회|행수|상인/.test(title))) return "heavy";
   const muscle = role === "martial" || role === "sapa" || role === "chief" || role === "guard" || role === "patrol" || role === "hero";
-  if (muscle && /대장$|두목|채주|부채주|부두목|호법|좌사자|우호법|혈수객|철사장|당주|족장|궁주|분타주|전사|왈패|졸개|산적|장로$|원로|호객|교도/.test(title)) {
-    if (hub === "gaebang" && !/분타주|정보원 거지/.test(title)) return "std"; // 개방 거지·장로는 마른 몸
+  if (muscle && /대장$|두목|채주|부채주|부두목|호법|좌사자|우호법|혈수객|철사장|당주|족장|궁주|방주|분타주|전사|왈패|졸개|산적|장로$|원로|호객|교도/.test(title)) {
+    if (hub === "gaebang" && !/방주|분타주|정보원 거지/.test(title)) return "std"; // 개방 거지·장로는 마른 몸
     if (hub === "bukhae" && /제자/.test(title)) return "std";
     if (hub === "nanman" && /술꾼/.test(title)) return "std";
     return "heavy";
@@ -548,7 +548,7 @@ export function npcDna(input = {}) {
       else hair = B3R() < 0.5 ? "topknot" : "loose";
     } else if (b3.group === "faction") {
       if (gender === "f") hair = B3R() < 0.65 ? "bun" : "loose";
-      else if (/대장$|두목|채주|부채주|부두목|족장|궁주|분타주|장로$|원로|호법|사자|당주|교율|집법|서기/.test(title)) hair = "topknot";
+      else if (/대장$|두목|채주|부채주|부두목|족장|궁주|방주|분타주|장로$|원로|호법|사자|당주|교율|집법|서기/.test(title)) hair = "topknot";
       else hair = B3R() < (b3.palHub === "gaebang" || b3.palHub === "surochae" || b3.palHub === "nokrim" ? 0.64 : 0.55) ? "loose" : "topknot";
     } else if (gender === "f") hair = b3.group === "gisaeng" ? "bun" : (age < 17 ? "loose" : "bun");
     else if (b3.group === "official") hair = "topknot";

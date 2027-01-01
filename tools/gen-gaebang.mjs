@@ -4,8 +4,8 @@
 // 분타다: 낙양 길목(공개 장터·객잔·상점·역참) → 분타 앞길(공개,
 // 문지기 허락 창구) → 분타 마당(허락받은 손님까지: 객전·제자 반당·
 // 숙소·연무장·정보 교환소) → 사당 안쪽(소속원만: 분타 사당·정보각·
-// 장서각·분타주 거처). 개방은 정보가 생업이라 공개 구역이 넓고,
-// 지정 스승 3인(개방 거지=죽봉법 마당, 분타주=타구봉법 사당 앞,
+// 장서각·방주 거처). 개방은 정보가 생업이라 공개 구역이 넓고,
+// 지정 스승 3인(개방 거지=죽봉법 마당, 방주 심도익=타구봉법 사당 앞,
 // 정보원 거지=항룡장 정보각 앞)은 무공 데이터 teacherNpcId와 같은
 // id·이름으로 스폰한다. 출신 시작 자리 (0,-4)는 마당 안 그대로다.
 // 사용: node tools/gen-gaebang.mjs && node tools/embed-hub-layouts.mjs
@@ -170,7 +170,7 @@ function buildGaebang() {
     "한 푼만 주시오… 죽봉법은 내가 가르치오. 소식은 덤이오.",
     { wanderRadius: 1.2 });
   npc("gaebang_arena_disciple", "연무장 제자", -8, -2, "martial", "martial", O,
-    "수련이라면 마당 연무장부터요. 타구봉법은 분타주님께 배우오.",
+    "수련이라면 마당 연무장부터요. 타구봉법은 방주님께 배우오.",
     { wanderRadius: 2.5 });
   npc("gaebang_outer_patrol", "순찰 제자", 18, 4, "martial", "patrol", O,
     "분타 마당을 순찰 중이오. 허락 없는 자는 물러나시오.",
@@ -186,14 +186,14 @@ function buildGaebang() {
     "어젯밤 표행이 낙양으로 들어갔지요. 더는 공짜가 아니오.",
     { wanderRadius: 2 });
 
-  // ---------- 사당 안쪽 (소속원만): 분타주·정보각·장서각 ----------
+  // ---------- 사당 안쪽 (소속원만): 방주·정보각·장서각 ----------
   const C = "core";
   npc("gaebang_inner_guard", "내문지기", 3.4, -15.5, "martial", "guard", P,
     "내문 안쪽은 소속 제자만 들어가오. 손님은 객전으로 돌아가시오.",
     { wanderRadius: 0.8 });
   hall(0, -34, 15, 8, 4.6, "분타 사당", "office", C);
   owner("gaebang_steward", "사당지기", 0, -34, 8, "beggar", "clerk", C,
-    "사당에서는 분타의 큰일을 논하오. 분타주님은 사당 앞에 계시오.");
+    "사당에서는 개방의 큰일을 논하오. 방주님은 사당 앞에 계시오.");
   hall(-28, -34, 11, 7, 4, "정보각", "info", C);
   owner("gaebang_info_keeper", "정보각지기", -28, -34, 7, "beggar", "clerk", C,
     "천하 소식 장부는 여기서만 열람하오. 소속과 지위가 서야 하오.");
@@ -204,16 +204,16 @@ function buildGaebang() {
   hall(14, -34, 8, 6, 3.6, "제자 숙소", "house", C);
   hall(-44, -34, 8, 6, 3.4, null, null, C);
   hall(44, -34, 8, 6, 3.4, null, null, C);
-  hall(-20, -52, 11, 7, 4, "분타주 거처", "house", C);
+  hall(-20, -52, 11, 7, 4, "방주 거처", "house", C);
   hall(20, -52, 11, 7, 4, "장로 거처", "house", C);
   hall(0, -52, 12, 7, 4.2, "계율당", "office", C);
   owner("gaebang_discipline", "계율 제자", 0, -52, 7, "martial", "martial", C,
     "개방 규율을 어기면 파문까지 각오하시오.");
   hall(-40, -52, 8, 6, 3.4, null, null, C);
   hall(40, -52, 8, 6, 3.4, null, null, C);
-  // 지정 스승 (중급·상승): 분타주=타구봉법, 정보원 거지=항룡장(특수)
-  npc("gaebang_npc1", "개방 분타주", 0, -26, "martial", "martial", C,
-    "소문값은 비싸지만, 개방 정보는 정확하오. 타구봉법은 내가 전수하오.",
+  // 지정 스승 (중급·상승): 방주=타구봉법, 정보원 거지=항룡장(특수)
+  npc("gaebang_npc1", "개방 방주", 0, -26, "martial", "martial", C,
+    "개방 방주 심도익이오. 소문값은 비싸지만, 개방 정보는 정확하오. 타구봉법은 내가 전수하오.",
     { wanderRadius: 0.8 });
   npc("gaebang_npc3", "정보원 거지", -20, -26, "beggar", "beggar", C,
     "어젯밤 표행이 지나갔지요. 항룡장은 나만 가르치오. 공헌이 서야 하오.",
@@ -316,7 +316,7 @@ function buildGaebang() {
     if (e.zone && !zoneIds.has(e.zone))
       throw new Error(`gaebang: element ${e.kind} 구역 없음 ${e.zone}`);
   // 지정 스승 3인은 무공 데이터 teacherNpcId와 id·이름이 같아야 한다
-  for (const [id, name] of [["gaebang_npc1", "개방 분타주"],
+  for (const [id, name] of [["gaebang_npc1", "개방 방주"],
       ["gaebang_npc2", "개방 거지"], ["gaebang_npc3", "정보원 거지"]]) {
     const n = npcs.find((m) => m.id === id);
     if (!n || n.name !== name)

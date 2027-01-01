@@ -143,7 +143,7 @@ test("Batch3 프로필: 전역 1,946명 이름·배경 중복 0 · 전원 gender
     const text = read(`../src/game/${mod}`);
     for (const [word, re] of BANNED) assert.ok(!re.test(text), `${mod} 금지어 [${word}]`);
   }
-  // 대표 인물: 마교 호법·녹림 채주·남만 족장·북해빙궁 궁주·개방 분타주 — 최상위 무인다운 5축
+  // 대표 인물: 마교 호법·녹림 채주·남만 족장·북해빙궁 궁주·개방 방주 — 최상위 무인다운 5축
   const strongest = (id: string) => B3.find((x) => x.def.id === id)!.prof;
   for (const id of ["surochae_npc1", "nokrim_npc1", "nanman_chief", "bukhae_lord", "gaebang_npc1", "magyo_outpost_chief", "border_market_bureau"]) {
     const s = strongest(id).stats;
@@ -191,7 +191,7 @@ test("소림 프로필 디렉터리 통합: shaolin.json 115명 gender(m 99 · f
   assert.ok(!dataJs.includes("NPC_PROFILES_EMBEDDED"), "data.js 내장 프로필 미러 제거");
   assert.ok(!dataJs.includes("data/npc-profiles.json"), "data.js 구 프로필 fetch 제거");
   const before = 1_352_323, after = bytesOf("../src/game/data.js");
-  assert.equal(after, 1_290_495, `data.js ${after}B`);
+  assert.equal(after, 1_290_637, `data.js ${after}B`);
   assert.ok(after < before, `data.js ${before}B → ${after}B (−${before - after}B)`);
   assert.ok(before - after >= 60_000, `data.js 감소 ${before - after}B ≥ 60KB`);
 });
