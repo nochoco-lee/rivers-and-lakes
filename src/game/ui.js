@@ -682,6 +682,38 @@ async function copyLocationReport() {
     if (state) state.textContent = "아래 텍스트를 복사하세요";
   }
 }
+// ---------- 절경 조망 HUD (16절 · vista-core/vista-scene) ----------
+// 시구/지명 배너(#vistaBanner) · 절경 스크린샷 모드 버튼(#vistaPhotoBtn) ·
+// body.vista-photo(HUD 전부 숨김, index.html CSS와 짝). 값이 바뀔 때만 DOM을 만진다.
+export function updateVistaHud(v) {
+  const show = !!(v && v.showBanner);
+  const banner = $("vistaBanner");
+  if (banner) {
+    if (show) {
+      const nameEl = $("vistaBannerName"), poemEl = $("vistaBannerPoem"), phaseEl = $("vistaBannerPhase");
+      if (nameEl && nameEl.textContent !== v.name) nameEl.textContent = v.name;
+      if (poemEl && poemEl.textContent !== v.poem) poemEl.textContent = v.poem;
+      if (phaseEl && phaseEl.textContent !== v.phaseLabel) phaseEl.textContent = v.phaseLabel;
+      if (banner.setAttribute) banner.setAttribute("aria-hidden", "false");
+    } else if (banner.setAttribute) {
+      banner.setAttribute("aria-hidden", "true");
+    }
+    if (banner.classList && banner.classList.contains("on") !== show) banner.classList.toggle("on", show);
+  }
+  const photoBtn = $("vistaPhotoBtn");
+  if (photoBtn) {
+    const showBtn = !!(v && v.showPhotoBtn);
+    if (photoBtn.classList && photoBtn.classList.contains("on") !== showBtn) photoBtn.classList.toggle("on", showBtn);
+    if (showBtn && photoBtn.setAttribute)
+      photoBtn.setAttribute("aria-pressed", v && v.photoMode ? "true" : "false");
+  }
+  if (typeof document !== "undefined" && document.body && document.body.classList) {
+    const pm = !!(v && v.photoMode);
+    if (document.body.classList.contains("vista-photo") !== pm)
+      document.body.classList.toggle("vista-photo", pm);
+  }
+}
+
 export function updateHud() {
   const p = S.player;
   const nowMs = typeof performance !== "undefined" ? performance.now() : 0;

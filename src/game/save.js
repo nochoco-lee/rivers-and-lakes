@@ -33,6 +33,7 @@ import { npcLifeState, sanitizeNpcLife } from "./npc-life.js";
 import { sanitizeOrgVaults } from "./org-vault.js";
 import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js";
 import { sanitizeActiveWeapon, sanitizeWeaponSlots } from "./weapon-slots.js";
+import { sanitizeVistaBook, serializeVistaBook } from "./vista-core.js";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브
@@ -387,6 +388,16 @@ export function validateGameSave(data) {
         errors.push("infoNetwork.heardCount가 올바르지 않다");
     }
   }
+  // 강호 명승 화첩은 구버전 세이브에 없을 수 있다(vista-core.js). 있으면 모양만 검증한다.
+  if (data.vistaBook !== undefined && data.vistaBook !== null) {
+    if (!isObj(data.vistaBook)) errors.push("vistaBook이 객체가 아니다");
+    else for (const [id, rec] of Object.entries(data.vistaBook)) {
+      if (!isObj(rec)) { errors.push(`vistaBook.${id}가 객체가 아니다`); continue; }
+      for (const k of ["discoveredAtGameMin", "visits"])
+        if (rec[k] !== undefined && (!isNum(rec[k]) || rec[k] < 0))
+          errors.push(`vistaBook.${id}.${k}가 올바르지 않다`);
+    }
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -629,6 +640,10 @@ export function repairGameSave(data) {
     (v.lastByTopic !== undefined && (!isObj(v.lastByTopic) ||
       Object.values(v.lastByTopic).some((x) => !isNum(x) || x < 0))) ||
     (v.heardCount !== undefined && (!isNum(v.heardCount) || v.heardCount < 0))));
+  dropIf("vistaBook", (v) => v !== null && (!isObj(v) ||
+    Object.values(v).some((r) => !isObj(r) ||
+      (r.discoveredAtGameMin !== undefined && (!isNum(r.discoveredAtGameMin) || r.discoveredAtGameMin < 0)) ||
+      (r.visits !== undefined && (!isNum(r.visits) || r.visits < 0)))));
   return validateGameSave(d).ok ? { data: d, repairs } : null;
 }
 
@@ -732,6 +747,7 @@ export function collectSaveData() {
     courtyard: clone(S.courtyard || null), // 거점 생활키트: 약초·조제·차·바둑·골동품·만두 기록 (구버전에는 없음)
     downRecovery: clone(sanitizeDownRecovery(S.downRecovery, S.gameMin)), // 반복 쓰러짐 기록 (구버전에는 없음)
     npcLife: clone(sanitizeNpcLife(npcLifeState(S))), // NPC 생애·수배범 명부 (구버전에는 없음)
+    vistaBook: serializeVistaBook(S.vistaBook), // 강호 명승 화첩 (구버전에는 없음)
   };
 }
 
@@ -884,6 +900,7 @@ export function applySaveData(data) {
   S.courtyard = sanitizeCourtyardState(data.courtyard); // 구버전은 빈 생활키트 기록
   S.downRecovery = sanitizeDownRecovery(data.downRecovery, S.gameMin); // 구버전은 빈 기록, 오래된 쓰러짐은 만료
   S.npcLife = sanitizeNpcLife(data.npcLife); // 구버전은 빈 생애 기록, 수배범은 새 이름으로 시작
+  S.vistaBook = sanitizeVistaBook(data.vistaBook); // 구버전은 빈 명승 화첩
   S.duel = null;
   S.locationId = data.locationId;
   return {
