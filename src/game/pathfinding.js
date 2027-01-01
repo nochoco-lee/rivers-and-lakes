@@ -6,6 +6,7 @@ import { npcCollideRadius } from "./wall-clearance.js";
 import { npcArrivalRadius, npcApproachFactor, npcStepLength,
   npcStuckSeconds, NPC_STUCK_LIMIT_SEC, NPC_BLOCKED_TARGET_GIVE_UP_M }
   from "./npc-arrival.js";
+import { isLowPlatformTop } from "./height-rules.js";
 
 // ---------- 시뮬레이션 스텝 (고정 틱) ----------
 
@@ -17,14 +18,20 @@ export const NAV_CELL_SIZE = 1, NAV_AGENT_RADIUS = 0.42;
 export const NAV_JUMP_HEIGHT = 1.3, NAV_STEP_HEIGHT = 0.55;
 export const NAV_MAX_STEP_UP = 0.7, NAV_MAX_DROP = 5, NAV_MAX_DROP_GRADE = 0.9;
 export let navGrid = null, navBuiltTick = -1e9, navSceneKey = "";
+// 플랫폼·충돌체를 뺀 순수 지면 기준고도 (거점 기준고도 또는 야외 지형 높이).
+// feetY를 아주 낮게 주면 어떤 발판도 받아 주지 않아 기준고도만 남는다.
+export function navBaseYAt(x, z) {
+  return groundHeight(x, z, -1e9);
+}
 export function navGroundYAt(x, z) {
-  let g = 0;
+  const base = navBaseYAt(x, z);
+  let g = base;
   for (const p of platforms) {
     if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
     const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
     const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 &&
       x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ);
-    if (p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
+    if (isLowPlatformTop(p.top, base) || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
     if (!rampContains(r, x, z)) continue;
@@ -44,6 +51,11 @@ export function buildNavGrid() {
     blocked: new Uint8Array(width * height), jumpable: new Uint8Array(width * height),
     groundY: new Float32Array(width * height),
     rough: new Uint8Array(width * height), path: new Uint8Array(width * height) };
+  // 셀 지면 높이는 0이 아니라 기준고도에서 시작한다. 0으로 두면 고지대 거점·산악
+  // 야외에서 모든 충돌체가 절벽 높이로 계산돼 길이 전부 막힌 것으로 보인다.
+  for (let cz = 0; cz < height; cz++) for (let cx = 0; cx < width; cx++)
+    grid.groundY[cz * width + cx] = navBaseYAt(
+      grid.originX + cx * NAV_CELL_SIZE, grid.originZ + cz * NAV_CELL_SIZE);
   // 큰 거점(88x84m, 충돌체 수백 개)에서도 빠르게: 셀×충돌체 전수 비교 대신
   // 플랫폼/경사로/충돌체가 덮는 셀 범위만 칠한다.
   const cellRange = (minX, maxX, minZ, maxZ) => ({
@@ -54,7 +66,8 @@ export function buildNavGrid() {
   });
   for (const p of platforms) {
     const area = (p.maxX - p.minX) * (p.maxZ - p.minZ);
-    if (!(p.top <= 1.2 || area >= 300)) continue; // 지붕 윗면은 길로 치지 않는다
+    const pBase = navBaseYAt((p.minX + p.maxX) / 2, (p.minZ + p.maxZ) / 2);
+    if (!(isLowPlatformTop(p.top, pBase) || area >= 300)) continue; // 지붕 윗면은 길로 치지 않는다
     const r = cellRange(p.minX, p.maxX, p.minZ, p.maxZ);
     for (let cz = r.z0; cz <= r.z1; cz++) for (let cx = r.x0; cx <= r.x1; cx++) {
       const idx = cz * width + cx;
@@ -121,7 +134,7 @@ export function getNavGrid() {
 export function navLineClear(x0, z0, x1, z1, feetY) {
   // 큰 거점에서는 셀×충돌체 전수 검사가 틱을 잡아먹는다. 캐시된 내비 격자의
   // blocked 셀을 0.5m 간격으로 샘플링한다 (충돌체 반경 확장 포함).
-  if (feetY >= 2.2) return true; // 지붕 위에서는 벽에 막히지 않는다
+  if (feetY - navGroundYAt(x0, z0) >= 2.2) return true; // 지붕 위에서는 벽에 막히지 않는다
   const dist = Math.hypot(x1 - x0, z1 - z0);
   if (dist > 42) return false; // 긴 직선은 샘플링하지 않고 A* 경로를 쓰게 한다
   const grid = getNavGrid();

@@ -19,6 +19,7 @@ import { locationById } from "./map.js";
 import { refreshMartialStats } from "./martial.js";
 import { applyOrigin, originDefById, originDefs, originsForFaction, sectDefById } from "./sects.js";
 import { groundHeight, waterAt } from "./physics.js";
+import { sanitizeSpawnY } from "./height-rules.js";
 import { hubWorldPos, terrainAtWorld } from "./data.js";
 import { storyObjectiveHubId } from "./story.js";
 import { insideRoadsideInn } from "./roadside-inn.js";
@@ -232,7 +233,7 @@ export function syncMeshes(dt = 1 / 60) {
   const personOpts = {
     carrierDx: aboard ? carrierDx : 0, carrierDz: aboard ? carrierDz : 0,
     mounted, meditating: p.meditating, downed: p.downed,
-    airborne: !mounted && (p.dashT > 0 || p.vy > 1.2 || (p.airPeakY != null && p.pos.y > 0.4 && p.vy < -1)), // 경공 대시 자세
+    airborne: !mounted && (p.dashT > 0 || p.vy > 1.2 || (p.airPeakY != null && p.pos.y > groundHeight(p.pos.x, p.pos.z, p.pos.y) + 0.4 && p.vy < -1)), // 경공 대시 자세
     swimming: p.waterMode === "swim",
     swinging: p.swingT > 0, attack: p.swingT > 0 ? 1 - p.swingT / 0.28 : null,
     hit: p.hurtT > 0 ? 1 - p.hurtT / 0.3 : null,
@@ -639,7 +640,7 @@ export function startNewGame(originId) {
   if (origin.spawn) {
     const [x, z] = origin.spawn;
     const y = groundHeight(x, z, 99);
-    S.player.pos.set(x, y > 20 ? 0 : y, z);
+    S.player.pos.set(x, sanitizeSpawnY(y, S.hubBaseY), z);
   }
   S.started = true;
   saveGame(); // 새 게임 시작 즉시 저장 (기존 세이브 덮어씀)
@@ -847,7 +848,7 @@ export function startTestEntry(params) {
   if (params.x !== null || params.z !== null) {
     const x = params.x ?? S.player.pos.x, z = params.z ?? S.player.pos.z;
     const y = params.y ?? groundHeight(x, z, 99);
-    S.player.pos.set(x, y > 20 ? 0 : y, z);
+    S.player.pos.set(x, sanitizeSpawnY(y, S.hubBaseY), z);
   }
   if (params.yawDeg !== null) S.player.yaw = params.yawDeg * Math.PI / 180;
   if (params.camPitchDeg != null) setCamPitch(params.camPitchDeg * Math.PI / 180);

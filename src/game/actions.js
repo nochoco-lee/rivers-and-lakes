@@ -23,6 +23,7 @@ import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js";
 import { perksHere, sectMenuOptions } from "./sects.js";
 import { currentSectLife, gateMenuOptions, isSectInnerNpc } from "./sect-access.js";
 import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js";
+import { isNearLocalGround } from "./height-rules.js";
 import { playSfx } from "./audio.js";
 import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js";
 import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js";
@@ -210,7 +211,7 @@ export function downNpc(n, opts = {}) { // 행동불능: 일반 NPC는 회복, �
   frontCombatResolved(n, false); // 접경 전투는 전선을 민다 (frontline.js)
   dropLootFromNpc(n); // 생애 한 번만 재화·물건을 떨어뜨린다 (loot.js)
   if (n.mesh?.group) {
-    n.mesh.group.rotation.z = Math.PI / 2; n.mesh.group.position.y = 0.3;
+    n.mesh.group.rotation.z = Math.PI / 2; n.mesh.group.position.y = n.pos.y + 0.3;
   }
   const retired = n.job === "wanted" ? retireWantedNpc(n) : null;
   toast(n.job === "wanted"
@@ -383,10 +384,10 @@ export function tryAttack(opts = {}) {
   if (tryVandalizeBuilding(fx, fz, inArc)) return true;
   // 탁자 파손
   for (const t of S.tables) {
-    if (!t.broken && Math.abs(p.pos.y) < 1.6 && inArc(t.x, t.z, 2.2)) {
+    if (!t.broken && isNearLocalGround(p.pos.y, S.hubBaseY, 1.6) && inArc(t.x, t.z, 2.2)) {
       t.broken = true; t.respawnT = 25;
       playSfx("tableBreak");
-      t.group.rotation.z = 0.5; t.group.position.y = -0.25;
+      t.group.rotation.z = 0.5; t.group.position.y -= 0.25;
       commitCrime("TABLE_BROKEN");
       return true;
     }
@@ -873,7 +874,7 @@ export function ensureQuestBandit() {
   if (S.banditEvent.state === "active" || S.banditEvent.state === "waiting") return;
   M.bandit.dead = false; M.bandit.downed = false; M.bandit.active = true;
   M.bandit.hp = M.bandit.maxHp; M.bandit.fleeT = 0;
-  M.bandit.pos.set(-19.6, 0, 22.4); // 거점 1.4배 확대 좌표
+  M.bandit.pos.set(-19.6, S.hubBaseY, 22.4); // 거점 1.4배 확대 좌표, y는 거점 기준고도
   M.bandit.mesh.group.visible = true;
   M.bandit.mesh.group.rotation.z = 0; M.bandit.mesh.group.position.copy(M.bandit.pos);
 }
@@ -1007,7 +1008,8 @@ export function tryInteract() {
       return;
     }
   }
-  if (c && Math.hypot(c.x - p.pos.x, c.z - p.pos.z) < 2.0 && p.pos.y < 1.6) {
+  if (c && Math.hypot(c.x - p.pos.x, c.z - p.pos.z) < 2.0 &&
+      isNearLocalGround(p.pos.y, S.hubBaseY, 1.6)) {
     if (c.looted) { toast("상자가 비어 있다"); return; }
     c.looted = true; c.refillT = 35; c.lid.rotation.x = -0.9; c.lid.position.z = -0.3;
     p.gold += 50;

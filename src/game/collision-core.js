@@ -15,6 +15,8 @@
 //   (2026-12-30: 문 앞 경사로만 경사 판정에 남아 실내에서 밖으로 나갈 때 0.24m 문턱이
 //   급경사로 막히던 '건물 나가기 문턱 걸림' 버그 수정).
 
+import { isLowPlatformTop, isLowTerraceTop } from "./height-rules.js";
+
 export const STEP_UP = 0.42;          // 낮은 걷기 단차를 그냥 올라서는 최대 높이 (m)
 export const STEP_TOLERANCE = 0.12;   // 이미 올라선 상태(feetY >= top - 0.12)면 통과
 export const GROUND_STEP_MAX = 0.55;  // groundHeight가 발끝 위로 받아 주는 최대 단차 (m)
@@ -113,7 +115,7 @@ export function surfaceHeightAtFrom(platforms, colliders, ramps, x, z, base = 0)
     const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 && colliderContains(c, x, z));
     // 마루·문턱 같은 낮은 단차(<=0.35)는 걸어 오르는 발판이라 경사 판정에서 뺀다.
     // 넣으면 한 틱 이동으로 0.24m를 오르는 셈이 돼 급경사로 막힌다.
-    if ((p.top > 0.35 && p.top <= 1.2) || area >= 300 || solid) g = Math.max(g, p.top);
+    if (isLowTerraceTop(p.top, base) || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
     if (r.step) continue; // 걷기 단차 경사로(문 앞 문턱)는 경사 판정에서 뺀다 — step 플랫폼과 같은 이유
@@ -224,7 +226,7 @@ export function spawnSurfaceHeightFrom(platforms, colliders, ramps, x, z, base =
     const area = p.rot ? p.rot.halfW * p.rot.halfL * 4
       : (p.maxX - p.minX) * (p.maxZ - p.minZ);
     const solid = colliders.some((c) => Math.abs(c.top - p.top) < 0.01 && colliderContains(c, x, z));
-    if (p.step || p.top <= 1.2 || area >= 300 || solid) g = Math.max(g, p.top);
+    if (p.step || isLowPlatformTop(p.top, base) || area >= 300 || solid) g = Math.max(g, p.top);
   }
   for (const r of ramps) {
     if (!rampContains(r, x, z)) continue;

@@ -16,6 +16,7 @@ import { grantItem, itemDefById } from "./economy.js";
 import { playSfx } from "./audio.js";
 import { setArmed } from "./armed.js";
 import { frontRankDelta, shiftFrontline } from "./frontline.js";
+import { atLocalHeight, isNearLocalGround } from "./height-rules.js";
 
 // ---------- 코어 미러 (src/core/magyo.ts와 같은 규칙) ----------
 export const MAGYO_HUB_ID = "magyo_hq";
@@ -1232,7 +1233,7 @@ export function updateMagyo(dt) {
       for (const point of MAGYO_PATROL_POINTS) {
         if (st.errand.done.includes(point.id)) continue;
         if (Math.hypot(p.pos.x - point.x, p.pos.z - point.z) < 4 &&
-            Math.abs(p.pos.y - point.y) < 3) {
+            atLocalHeight(p.pos.y, S.hubBaseY, point.y, 3)) {
           const { errand, advanced } = magyoErrandStep(st.errand, point.id);
           if (advanced) {
             st.errand = errand;
@@ -1246,7 +1247,8 @@ export function updateMagyo(dt) {
       }
     } else if (st.errand.kind === "gate_guard") {
       const atGate = Math.hypot(p.pos.x - MAGYO_GATE_POINT.x,
-        p.pos.z - MAGYO_GATE_POINT.z) < MAGYO_GATE_POINT.radius && p.pos.y < 2.5;
+        p.pos.z - MAGYO_GATE_POINT.z) < MAGYO_GATE_POINT.radius &&
+          isNearLocalGround(p.pos.y, S.hubBaseY, 2.5);
       const before = st.errand.guardSec;
       const { errand } = magyoErrandGuardTick(st.errand, dt, atGate);
       st.errand = errand;

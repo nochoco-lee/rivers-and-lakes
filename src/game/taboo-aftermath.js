@@ -436,7 +436,7 @@ export function spawnTabooPursuit() {
     const npc = makeNpc(`taboo_pursuit_${state.count}_${i}`,
       i === 0 ? profile.title : profile.memberTitle, x, z, 0x31556e,
       "금기 무공을 쓴 자, 정파의 이름으로 묻겠다.", "martial",
-      y > 20 ? p.pos.y : y);
+      y > (S.hubBaseY || 0) + 20 ? p.pos.y : y);
     npc.job = "orthodox_pursuit";
     npc.isTabooPursuit = true;
     npc.pursuitTier = tier;
