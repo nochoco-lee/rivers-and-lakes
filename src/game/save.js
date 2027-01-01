@@ -30,6 +30,7 @@ import { sanitizeCourtyardState } from "./courtyard-rules.js";
 import { sanitizeLevies } from "./levy.js";
 import { RECOVER_GRACE_SEC, sanitizeDownRecovery } from "./down-recovery.js";
 import { npcLifeState, sanitizeNpcLife } from "./npc-life.js";
+import { sanitizeVistaBook } from "./vista-core.js";
 import { sanitizeOrgVaults } from "./org-vault.js";
 import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js";
 import { sanitizeActiveWeapon, sanitizeWeaponSlots } from "./weapon-slots.js";
@@ -372,6 +373,11 @@ export function validateGameSave(data) {
         errors.push("npcLife.wanted가 객체가 아니다");
     }
   }
+  if (data.vistaBook !== undefined && data.vistaBook !== null) {
+    if (!isObj(data.vistaBook)) errors.push("vistaBook이 객체가 아니다");
+    else if (data.vistaBook.discovered !== undefined && !isObj(data.vistaBook.discovered))
+      errors.push("vistaBook.discovered가 객체가 아니다");
+  }
   if (data.infoNetwork !== undefined && data.infoNetwork !== null) {
     if (!isObj(data.infoNetwork)) errors.push("infoNetwork가 객체가 아니다");
     else {
@@ -625,6 +631,8 @@ export function repairGameSave(data) {
   dropIf("npcLife", (v) => v !== null && (!isObj(v) ||
     (v.records !== undefined && !isObj(v.records)) ||
     (v.wanted !== undefined && !isObj(v.wanted))));
+  dropIf("vistaBook", (v) => v !== null && (!isObj(v) ||
+    (v.discovered !== undefined && !isObj(v.discovered))));
   dropIf("infoNetwork", (v) => v !== null && (!isObj(v) ||
     (v.lastByTopic !== undefined && (!isObj(v.lastByTopic) ||
       Object.values(v.lastByTopic).some((x) => !isNum(x) || x < 0))) ||
@@ -732,6 +740,7 @@ export function collectSaveData() {
     courtyard: clone(S.courtyard || null), // 거점 생활키트: 약초·조제·차·바둑·골동품·만두 기록 (구버전에는 없음)
     downRecovery: clone(sanitizeDownRecovery(S.downRecovery, S.gameMin)), // 반복 쓰러짐 기록 (구버전에는 없음)
     npcLife: clone(sanitizeNpcLife(npcLifeState(S))), // NPC 생애·수배범 명부 (구버전에는 없음)
+    vistaBook: clone(sanitizeVistaBook(S.vistaBook)), // 명승 화첩 (구버전에는 없음)
   };
 }
 
@@ -884,6 +893,7 @@ export function applySaveData(data) {
   S.courtyard = sanitizeCourtyardState(data.courtyard); // 구버전은 빈 생활키트 기록
   S.downRecovery = sanitizeDownRecovery(data.downRecovery, S.gameMin); // 구버전은 빈 기록, 오래된 쓰러짐은 만료
   S.npcLife = sanitizeNpcLife(data.npcLife); // 구버전은 빈 생애 기록, 수배범은 새 이름으로 시작
+  S.vistaBook = sanitizeVistaBook(data.vistaBook); // 구버전은 빈 화첩으로 마이그레이션
   S.duel = null;
   S.locationId = data.locationId;
   return {
