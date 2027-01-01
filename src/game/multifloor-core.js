@@ -287,13 +287,20 @@ function stairColliders() {
   const out = [];
   for (const f of YELLOW_CRANE_FLOORS.slice(0, -1)) {
     const y = f.y, midY = y + FLIGHT_RISE, topY = y + FLOOR_RISE;
-    // 계단실 구멍 가장자리 난간(위층 바닥에서 떨어지지 않게). 도착참 출구는
-    // 앞마당 남쪽 끝(z=-8.6)부터 난간 끝(z=-5.8)까지 2.8m를 비워 몸이 편하게 지난다.
-    out.push(collider(STAIR_BAY.minX - 0.07, STAIR_BAY.minX + 0.07, -5.8, 0, topY + 1.05, "stair-rail", topY));
+    // 계단실 구멍 가장자리 난간(위층 바닥에서 떨어지지 않게). 서쪽 난간은
+    // 앞마당 북쪽 끝(z=-6.8)까지 이어야 한다. z=-5.8에서 끊으면 앞마당보다
+    // 북쪽 1m 구간이 서쪽 바닥과 구멍 사이 무난간 틈이 돼 옆으로 떨어진다
+    // (2027-01-01 5층 제보). 출구는 앞마당 깊이만큼(z -8.6..-6.8, 1.8m) 비운다.
+    out.push(collider(STAIR_BAY.minX - 0.07, STAIR_BAY.minX + 0.07, -6.8, 0, topY + 1.05, "stair-rail", topY));
     out.push(collider(STAIR_BAY.minX, STAIR_BAY.maxX, -0.07, 0.07, topY + 1.05, "stair-rail", topY));
-    // 중간참 가장자리 난간.
+    // 앞마당 북쪽 가장자리는 2~4층에서는 다음 층 아래 flight 입구라 비우지만,
+    // 5층 앞마당 북쪽은 이어지는 계단이 없어 구멍으로 떨어진다. 최상층만 막는다.
+    if (f.floor === FLOOR_COUNT - 1)
+      out.push(collider(STAIR_BAY.minX, 10.6, -6.87, -6.73, topY + 1.05, "stair-rail", topY));
+    // 중간참 가장자리 난간. 동쪽(x=13.2)도 비우면 아래층 바닥으로 떨어진다.
     out.push(collider(8.13, 8.27, -3.2, 0, midY + 1.05, "stair-rail", midY));
     out.push(collider(8.2, 13.2, -0.07, 0.07, midY + 1.05, "stair-rail", midY));
+    out.push(collider(13.13, 13.27, -3.2, 0, midY + 1.05, "stair-rail", midY));
     // 두 flight 사이 난간: 경사를 따라 4토막으로 나눈 충돌체.
     for (let i = 0; i < 4; i++) {
       const t0 = i / 4, t1 = (i + 1) / 4;
@@ -472,8 +479,8 @@ export function signPenetrationCount() {
 export const YELLOW_CRANE_DRAW_PLAN = Object.freeze({
   exteriorMeshes: 11, // 층별 병합 외피 5 + 지붕 1 + 층별 창호 발광 인스턴스 5 (층별 반투명용)
   signMeshes: 6, // 현판 받침·글씨·이름표·세로간판 2·등롱 인스턴스 1
-  interiorMeshesPerFloor: 3, // 층별 병합 실내 1 + 천장 들보 1 + 등롱 발광 인스턴스 1
+  interiorMeshesPerFloor: 4, // 실내 1 + 마루 상판 1 + 천장 들보 1 + 등롱 인스턴스 1
   outside: 17,
-  insideTwoFloors: 17,
-  insideThreeFloors: 20,
+  insideTwoFloors: 19,
+  insideThreeFloors: 23,
 });

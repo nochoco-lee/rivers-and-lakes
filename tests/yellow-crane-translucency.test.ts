@@ -96,7 +96,8 @@ test("빌더가 층별 외피와 층 판정 수치를 등록한다", () => {
   assert.match(builder, /eaveTier\(roofP, f, 15, 5\.5, 2\.3\)/, "꼭대기 처마가 지붕 그룹");
   assert.match(builder, /roofP\.cyl\(0\.19, 0\.23, 3\.7, VERMILION/, "꼭대기 기둥이 지붕 그룹");
   assert.match(builder, /roofP\.box\(0\.62, 0\.24, 0\.62, TEAL_DARK/, "꼭대기 공포가 지붕 그룹");
-  assert.match(builder, /roofP\.lathe\(\[\[0\.02, 0\.16\]/, "꼭대기 풍경이 지붕 그룹");
+  assert.match(builder, /eaveP\.lathe\(\[\[0\.02, 0\.16\]/,
+    "풍경이 처마 그룹(꼭대기층은 eaveP=지붕)");
   // 천장 들보·도리·기둥머리 공포는 실내 가구가 아니라 층+1 외피로 분리된다.
   assert.match(builder, /beamPart\.box\(r\.maxX - r\.minX, 0\.4/, "들보가 beamPart로");
   assert.match(builder, /beamPart\.box\(f\.coreW - 0\.6, 0\.34, 0\.4, TEAL_DARK/,
@@ -106,6 +107,18 @@ test("빌더가 층별 외피와 층 판정 수치를 등록한다", () => {
   assert.match(builder, /meshOf\(beamPart, mat\(0xffffff, true\), "shell", f\.floor \+ 1\)/,
     "들보 메시에 층+1 표시");
   assert.match(builder, /yellow-crane-beams-\$\{f\.floor\}/, "층별 들보 메시 이름");
+  // 마루 널·융단은 실내 가구가 아니라 그 층 바닥 상판이라 층 표시 외피다.
+  // 실내로 두면 4층에서 5층 마루가 불투명하게 남아 주인공을 가린다.
+  assert.match(builder, /plankPart\.box\(r\.maxX - r\.minX, 0\.05/, "마루가 plankPart로");
+  assert.match(builder, /meshOf\(plankPart, mat\(0xffffff, true\), "shell", f\.floor\)/,
+    "마루 메시에 층 표시");
+  assert.match(builder, /yellow-crane-planks-\$\{f\.floor\}/, "층별 마루 메시 이름");
+  // 처마 한 단은 이 층 천장이라 위층 메시로 담는다. 이 층 메시로 두면
+  // 문을 나가 발코니에 설 때 처마 판이 불투명하게 화면을 가로지른다.
+  assert.match(builder, /const eaveP = next \? parts\[f\.floor\] : roofPart;/,
+    "처마는 위층 메시로");
+  assert.match(builder, /eaveTier\(eaveP, f, next\.coreW \+ 1\.2/, "처마 단이 위층 그룹");
+  assert.match(builder, /eaveP\.lathe\(/, "풍경도 처마와 같은 그룹");
   // 드로우콜 계획이 층별 외피 분할을 반영한다.
   const d = YELLOW_CRANE_DRAW_PLAN;
   assert.equal(d.exteriorMeshes, 11);

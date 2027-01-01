@@ -352,7 +352,8 @@ test("층간 실걸음: 마당→5층 발코니 상행 + 1층까지 하행, 점�
 });
 
 test("계단 출구 틈과 앞마당 깊이: 몸이 편하게 지나는 폭 (2027-01-01 출구 막힘 제보)", () => {
-  // 앞마당 깊이 1.8m, 출구 틈(앞마당 남쪽 끝~서쪽 난간 끝) 2.8m.
+  // 앞마당 깊이 1.8m, 출구 틈은 앞마당 깊이만큼만 비운다. 더 넓히면
+  // 앞마당 북쪽 구간이 서쪽 바닥과 구멍 사이 무난간 틈이 돼 옆으로 떨어진다.
   assert.equal(STAIR_BAY.minZ, -8.6);
   const apronDepth = -6.8 - STAIR_BAY.minZ;
   assert.ok(apronDepth >= 1.79, `앞마당 깊이 ${apronDepth.toFixed(1)}m`);
@@ -361,9 +362,25 @@ test("계단 출구 틈과 앞마당 깊이: 몸이 편하게 지나는 폭 (202
   assert.equal(westRails.length, 4, "층간마다 서쪽 구멍 난간");
   for (const rail of westRails) {
     const gap = rail.minZ - STAIR_BAY.minZ;
-    assert.ok(gap >= 2.8, `출구 틈 ${gap.toFixed(1)}m >= 2.8m`);
-    assert.ok(gap - 0.42 * 2 >= 1.9, "반경 0.42m 몸 중심 이동 범위 1.9m 이상");
+    assert.ok(Math.abs(gap - apronDepth) < 1e-9,
+      `출구 틈 ${gap.toFixed(1)}m = 앞마당 깊이 (옆 추락 틈 없음)`);
+    assert.ok(gap - 0.42 * 2 >= 0.9, "반경 0.42m 몸 중심 이동 범위 0.9m 이상");
   }
+  // 앞마당 북쪽 가장자리와 중간참 동쪽 가장자리에도 추락 난간이 있다.
+  const apronRails = YELLOW_CRANE_COLLIDERS.filter((c: any) => c.kind === "stair-rail" &&
+    Math.abs(c.minZ + 6.87) < 1e-9 && Math.abs(c.maxX - 10.6) < 1e-9);
+  assert.equal(apronRails.length, 1, "5층 앞마당 북쪽만 난간(2~4층은 계단 입구)");
+  const midEastRails = YELLOW_CRANE_COLLIDERS.filter((c: any) => c.kind === "stair-rail" &&
+    Math.abs(c.minX - 13.13) < 1e-9 && c.minZ === -3.2 && c.maxZ === 0);
+  assert.equal(midEastRails.length, 4, "층간마다 중간참 동쪽 난간");
+  // 난간 충돌체와 같은 자리에 보이는 난간도 있다(보이지 않는 벽 금지).
+  const builder = src("wuhan-yellow-crane.js");
+  assert.match(builder, /0\.13, 0\.12, 6\.8, VERMILION_DARK, 8, y \+ 1\.02, -3\.4/,
+    "서쪽 난간 시각이 z=-6.8까지");
+  assert.match(builder, /2\.6, 0\.12, 0\.13, VERMILION_DARK, 9\.3, y \+ 1\.02, -6\.8/,
+    "앞마당 북쪽 난간 시각");
+  assert.match(builder, /0\.13, 0\.12, 3\.2, VERMILION_DARK, 13\.2, y \+ 3\.22, -1\.6/,
+    "중간참 동쪽 난간 시각");
   // 중간참 갈아타기 틈(칸막이 난간 끝~북쪽 난간)도 1.9m 이상이다.
   const dividers = YELLOW_CRANE_COLLIDERS.filter((c: any) => c.kind === "stair-rail" &&
     Math.abs(c.minX - 10.63) < 1e-9 && c.maxZ > -2.5 && c.maxZ < -1);
