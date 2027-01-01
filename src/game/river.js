@@ -549,9 +549,15 @@ export function startVoyage(fromPortId, toPortId) {
   return true;
 }
 
-const PORT_ARRIVAL_LOCAL = { // 소주는 운하 서쪽 물가 다리 옆 나루터 (레이아웃 도시)
+const PORT_ARRIVAL_LOCAL = { // 물가 다리 옆 나루터 (레이아웃 도시)
   hangzhou: { x: 140, z: 28 }, kaifeng: { x: -103.6, z: 56 },
-  suzhou: { x: 82.6, z: 16.8 }, surochae: { x: 8.4, z: 2.8 },
+  suzhou: { x: 82.6, z: 16.8 },
+  // 수로채: 운하(x 123.2, 폭 67.2) 서쪽 물가 다리(z 0) 옆. 예전 중심
+  // (8.4, 2.8)은 배에서 내리자마자 거점 한복판이라 갑자기 건물 속이었다.
+  surochae: { x: 82, z: 0 },
+  // 무한: 운하(x -123.2, 폭 33.6) 동쪽 물가 다리(z 89.6) 옆. 예전에는
+  // 도착 지점이 없어 남문 travelPoint(0, 271.6)로 순간이동했다.
+  wuhan: { x: -98, z: 89.6 },
 };
 function arriveAtPort() {
   const v = S.boatVoyage;
@@ -1177,6 +1183,7 @@ export function updateBoatVoyage(dt) {
     S.wilderness.worldX = v.worldX; S.wilderness.worldZ = v.worldZ;
     advanceGameTime(adv.gameMinutes);
     updateWildChunks();
+    updateHubPreviews(); // 배에서도 목적지 실루엣이 다가오는 게 보이게
     syncBoatMesh();
     const info = terrainAtWorld(v.worldX, v.worldZ);
     S.fogTint = null;

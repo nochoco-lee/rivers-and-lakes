@@ -13,7 +13,7 @@ import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindic
 import { onCrimeWitnessed } from "./hostility.js";
 import { abandonCityQuest, acceptCityQuest, activeCityQuests, currentStageOf, openCityQuestParcel, questEvent, questsOfferedBy } from "./quests.js";
 import { askDirections, askablePlacesHere, bearingName, directionCostForPlayer, npcDirectionInfo, questTargetPlace, sortAskablePlaces } from "./directions.js";
-import { latestWorldNewsLine, publishWorldNews, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js";
+import { latestWorldNewsLine, onRoadBanditStruck, publishWorldNews, roadEventMenuOptions, stationCarriageOptions, tryRoadEventObjectInteract } from "./road-events.js";
 import { boatMenuOptions, portBoatmanMenuOptions, tryBoatObjectInteract } from "./river.js";
 import { applyNpcDecision, decideForNpc } from "./behavior.js";
 import { SHOP_NAME, buyFromShop, buyPrice, grantItem, haggleWithShop, itemCount, itemDefById, itemDefs, marketLabel, removeItem, sellPrice, sellToShop, shopBuys, shopContextForNpc, shopStock, stockCount, useConsumable } from "./economy.js";
@@ -447,6 +447,8 @@ function applyStrikeHit({
   p.recoverGraceT = 0; // 회복 유예 중 먼저 치면 유예는 끝난다 (재도발)
   ensureNpcMartialGrowth(n);
   n.hp -= dmg; n.hitT = 0.3;
+  // 통행료 요구 중 산적을 치면 무리 전원이 즉시 덤빈다 (road-events).
+  const banditProvoked = onRoadBanditStruck(n, dmg);
   playSfx(pickHitSfx(sfx), Math.min(1.2, 0.6 + dmg / 50));
   // 광역 스플래시: 주변 적도 함께 맞는다 (제압은 주 대상만, 나머지는 1 이상 남음)
   if (splashFactor > 0) for (const m of targetsInArc) {
@@ -454,6 +456,7 @@ function applyStrikeHit({
     ensureNpcMartialGrowth(m);
     m.hp = Math.max(1, m.hp - Math.round(dmg * splashFactor));
     m.hitT = 0.3; m.provokedByPlayer = true;
+    onRoadBanditStruck(m, Math.round(dmg * splashFactor));
     gainNpcCombatGrowth(m, 0.15);
     if (["martial", "sapa", "bandit", "hero"].includes(m.role))
       m.hostileT = Math.max(m.hostileT || 0, 8);
@@ -509,6 +512,8 @@ function applyStrikeHit({
     } else if (isVillain(n)) awardVillainDown(n);
     else commitAssaultOnce();
   } else {
+    // 산적 무리는 이미 전원 적대로 전환됐다. 개별 판단이 도망으로 덮지 않게 한다.
+    if (banditProvoked) { commitAssaultOnce(); return { struck: true, ended: false }; }
     // 피격 반응은 역할 하드코딩이 아니라 상황+성격으로 정한다 (behavior.js):
     // 전력·체력·동료·의무·성격에 따라 반격/도망/항복/협상/도움 요청이 갈린다.
     const escortDuty = n.roadEventId && (n.job === "escort" || n.job === "porter");

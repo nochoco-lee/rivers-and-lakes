@@ -302,9 +302,17 @@ export function loadLocation(id, mode = "travel", approachOffset = null) { // ap
   spawnLootDrops(); // 이 거점에 떨어진 전리품 복원 (loot.js)
   spawnPortBoatman(id); // 나루터 거점이면 뱃사공을 세운다 (river.js)
   collectLodGroups();
-  buildHubSurroundings(loc); // 경계 밖 야외 풍경 미리 렌더링 (서라운드도 LOD 등록)
   if (scene.fog.far < 196) scene.fog.far = 196; // 밀림/빙궁 안개에서도 외곽이 갑자기 나타나지 않게
-  collectOccluders();
+  // 도착 프레임 멈춤 방지: 서라운드 생성과 가림 후보 수집은 다음 프레임들로
+  // 나눈다. 거점 본체는 이미 서 있고, 수집 전에는 가림 반투명만 잠시 없다.
+  const chunkGroupAtLoad = M.chunkGroup;
+  const deferLoadWork = () => {
+    if (M.chunkGroup !== chunkGroupAtLoad || S.locationId !== id) return;
+    collectOccluders();
+    buildHubSurroundings(loc, { defer: true }); // 경계 밖 풍경 (프레임 분할 생성)
+  };
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(deferLoadWork);
+  else deferLoadWork();
   // 이 거점에 남은 흔적 마커 복원
   for (const tr of S.traces)
     if (!tr.resolved && tr.locationId === id) makeTraceMarker(tr);

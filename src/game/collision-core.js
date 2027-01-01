@@ -249,7 +249,11 @@ export function resolveCollidersFrom(colliders, ramps, pos, radius, feetY, opts 
   for (const r of ramps) {
     if (pos.x < r.minX - radius || pos.x > r.maxX + radius ||
         pos.z < r.minZ - radius || pos.z > r.maxZ + radius) continue;
-    if (rampHeightAt(r, pos.x, pos.z) <= feetY + GROUND_STEP_MAX) continue;
+    const rampH = rampHeightAt(r, pos.x, pos.z);
+    if (rampH <= feetY + GROUND_STEP_MAX) continue;
+    // 머리 위 한참 높은 경사로(다층 건물의 위층 계단)는 속이 찬 비탈이 아니라
+    // 위층 구조물이다. 밀어내면 아래층 계단 진입·출구가 턱처럼 막힌다.
+    if (rampH > feetY + BODY_HEIGHT) continue;
     const exits = [
       [pos.x - (r.minX - radius), () => { pos.x = r.minX - radius; }],
       [(r.maxX + radius) - pos.x, () => { pos.x = r.maxX + radius; }],

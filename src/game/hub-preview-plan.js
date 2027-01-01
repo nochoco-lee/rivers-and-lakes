@@ -28,12 +28,21 @@ export function hubPreviewShouldLoad(bounds, dx, dz) {
 export function hubPreviewShouldDrop(bounds, dx, dz) {
   return hubPreviewRectDist(bounds, dx, dz) > HUB_PREVIEW_DROP_DIST;
 }
-/** 거리별 실루엣 불투명도 0..1 (먼 곳에서는 안개 속에 옅게). */
-export function hubPreviewOpacity(rectDist) {
-  if (rectDist >= HUB_PREVIEW_LOAD_DIST) return 0;
-  if (rectDist <= HUB_PREVIEW_FADE_FULL_DIST) return 1;
-  return (HUB_PREVIEW_LOAD_DIST - rectDist) /
+/** 배가 거점 경계에 이만큼 가까워지면 실루엣을 지우기 시작한다.
+ *  항로 종점이 거점 중심(나루터)이라, 경계 안까지 실루엣을 켜 두면
+ *  배가 건물 덩어리를 뚫고 지나간다. 경계 밖에서는 실루엣을 보여
+ *  무한·수로채 같은 강 거점도 배에서 진입 전에 건물이 보이게 한다. */
+export const HUB_PREVIEW_BOAT_FADE_DIST = 90;
+/** 거리별 실루엣 불투명도 0..1 (먼 곳에서는 안개 속에 옅게).
+ *  aboard(배 항해 중)면 경계 90m 안쪽으로 갈수록 옅어져 경계에서 사라진다. */
+export function hubPreviewOpacity(rectDist, aboard = false) {
+  let fade;
+  if (rectDist >= HUB_PREVIEW_LOAD_DIST) fade = 0;
+  else if (rectDist <= HUB_PREVIEW_FADE_FULL_DIST) fade = 1;
+  else fade = (HUB_PREVIEW_LOAD_DIST - rectDist) /
     (HUB_PREVIEW_LOAD_DIST - HUB_PREVIEW_FADE_FULL_DIST);
+  if (aboard) fade *= Math.max(0, Math.min(1, rectDist / HUB_PREVIEW_BOAT_FADE_DIST));
+  return fade;
 }
 
 const rotXZ = (x, z, ry) => ry
@@ -46,17 +55,27 @@ const rotXZ = (x, z, ry) => ry
  * boxes: {w,h,d,color,x,y,z,rotX,rotY} / cones: {rTop,rBottom,h,color,x,y,z,seg}
  * waters: boxes와 같은 모양 / lanterns: {x,y,z,color}
  */
-export function hubPreviewPlan(layout) {
+export function hubPreviewPlan(layout, opts = {}) {
   const boxes = [], cones = [], waters = [], lanterns = [];
   if (!layout || !layout.bounds) return { boxes, cones, waters, lanterns, triangles: 0 };
   const b = layout.bounds;
+  // grounded(떠 보이는 거점): 평평한 지면 원반·길을 생략하고 건물 벽을
+  // skirtDepth만큼 아래로 연장해 지형에 닿게 한다. 실루엣 자체는 생략하지
+  // 않는다 — 진입 전에 건물이 전혀 안 보이다 도착 순간 나타나는 것이 문제였다.
+  const skirt = Math.max(0, opts.skirtDepth || 0);
+  const grounded = skirt > 0;
   const box = (w, h, d, color, x, y, z, rotX = 0, rotY = 0) =>
     boxes.push({ w, h, d, color, x, y, z, rotX, rotY });
-  // 지면: 원형 디스크가 아니라 경계 사각형 모양으로 (도착 영역과 같은 모양).
-  box(b.maxX - b.minX + 24, 0.5, b.maxZ - b.minZ + 24,
-    layout.ground?.color ?? 0x7fae56,
-    (b.minX + b.maxX) / 2, -0.27, (b.minZ + b.maxZ) / 2);
-  for (const road of layoutRoadSegments(layout)) {
+  // 벽 연장 박스: 윗면(top)은 그대로 두고 아래로만 늘린다.
+  const wallBox = (w, h, d, color, x, top, z, rotY = 0) =>
+    box(w, h + skirt, d, color, x, top - (h + skirt) / 2, z, 0, rotY);
+  if (!grounded) {
+    // 지면: 원형 디스크가 아니라 경계 사각형 모양으로 (도착 영역과 같은 모양).
+    box(b.maxX - b.minX + 24, 0.5, b.maxZ - b.minZ + 24,
+      layout.ground?.color ?? 0x7fae56,
+      (b.minX + b.maxX) / 2, -0.27, (b.minZ + b.maxZ) / 2);
+  }
+  for (const road of grounded ? [] : layoutRoadSegments(layout)) {
     box(road.w, 0.06, road.d, road.color ?? 0xcbb98a, road.x,
       terraceTopAt(layout, road.x, road.z) + 0.02 + (road.roadIndex % 3) * 0.018,
       road.z, 0, road.rotationY || 0);
@@ -64,7 +83,7 @@ export function hubPreviewPlan(layout) {
   const building = (el) => {
     const w = el.w || 8, d = el.d || 6, h = el.h || 3.4, baseY = el.baseY || 0;
     const ry = el.rotationY || 0;
-    box(w, h, d, el.wallColor ?? 0xe8dcc0, el.x, baseY + h / 2, el.z, 0, ry);
+    wallBox(w, h, d, el.wallColor ?? 0xe8dcc0, el.x, baseY + h, el.z, ry);
     const slabD = d / 2 + 0.7;
     for (const s of [-1, 1]) {
       const [ox, oz] = rotXZ(0, s * d / 4, ry);
@@ -77,12 +96,12 @@ export function hubPreviewPlan(layout) {
     if (el.kind === "hall" || el.kind === "inn_building" || el.kind === "den_building") {
       building(el);
     } else if (el.kind === "wall" || el.kind === "fence") {
-      box(el.w || 10, el.h || 4.5, el.d || 1.2, el.color ?? 0x9a8a76,
-        el.x, baseY + (el.h || 4.5) / 2, el.z, 0, el.rotationY || 0);
+      wallBox(el.w || 10, el.h || 4.5, el.d || 1.2, el.color ?? 0x9a8a76,
+        el.x, baseY + (el.h || 4.5), el.z, el.rotationY || 0);
     } else if (el.kind === "gate") {
       const c = el.color ?? 0xa03a2a;
-      box(0.5, 4.2, 0.5, c, el.x - 2.6, baseY + 2.1, el.z);
-      box(0.5, 4.2, 0.5, c, el.x + 2.6, baseY + 2.1, el.z);
+      wallBox(0.5, 4.2, 0.5, c, el.x - 2.6, baseY + 4.2, el.z);
+      wallBox(0.5, 4.2, 0.5, c, el.x + 2.6, baseY + 4.2, el.z);
       box(7.2, 0.5, 0.7, 0x4a4a55, el.x, baseY + 4.35, el.z);
       lanterns.push({ x: el.x - 2.6, y: baseY + 3.4, z: el.z, color: 0xffa050 });
       lanterns.push({ x: el.x + 2.6, y: baseY + 3.4, z: el.z, color: 0xffa050 });
@@ -94,16 +113,16 @@ export function hubPreviewPlan(layout) {
         bridges: el.bridges && el.bridges.length ? el.bridges : [el.z - 2] }))
         box(cw + 1.2, 0.3, 3, 0xb8a888, el.x, 0.62, bz);
     } else if (el.kind === "terrace") {
-      box(el.w || 34, el.h || 3, el.d || 6, el.color ?? 0x8a8a90,
-        el.x, (el.h || 3) / 2, el.z);
+      wallBox(el.w || 34, el.h || 3, el.d || 6, el.color ?? 0x8a8a90,
+        el.x, el.h || 3, el.z);
       box(el.w || 34, 0.18, el.d || 6, el.topColor ?? 0x7fae56,
         el.x, (el.h || 3) + 0.05, el.z);
     } else if (el.kind === "peak") {
       const s = el.scale || 8;
-      cones.push({ rTop: 0.2, rBottom: s * 0.95, h: s * 1.6,
-        color: el.color ?? 0x8a8a90, x: el.x, y: s * 0.8, z: el.z, seg: 7 });
+      cones.push({ rTop: 0.2, rBottom: s * 0.95, h: s * 1.6 + skirt,
+        color: el.color ?? 0x8a8a90, x: el.x, y: s * 0.8 - skirt / 2, z: el.z, seg: 7 });
     } else if (el.kind === "stall" && (layout.elements || []).length <= 160) {
-      box(el.w || 2.4, 1.6, el.d || 1.4, el.color ?? 0xb05a3a, el.x, baseY + 0.8, el.z);
+      wallBox(el.w || 2.4, 1.6, el.d || 1.4, el.color ?? 0xb05a3a, el.x, baseY + 1.6, el.z);
     }
     // table/chest/signpost/arena/courtyard/ramp 같은 작은 요소는 실루엣에서 생략
   }
@@ -112,7 +131,7 @@ export function hubPreviewPlan(layout) {
   const treeStep = Math.max(1, Math.ceil(trees.length / HUB_PREVIEW_MAX_TREES));
   for (let i = 0; i < trees.length; i += treeStep) {
     const p = trees[i], baseY = p.baseY || 0;
-    box(0.45, 2.2, 0.45, 0x6a4a30, p.x, baseY + 1.1, p.z);
+    wallBox(0.45, 2.2, 0.45, 0x6a4a30, p.x, baseY + 2.2, p.z);
     cones.push({ rTop: 0.15, rBottom: 1.9, h: 3.6, color: p.color ?? 0x4e8a44,
       x: p.x, y: baseY + 3.6, z: p.z, seg: 7 });
   }
@@ -124,5 +143,5 @@ export function hubPreviewPlan(layout) {
   }
   const triangles = (boxes.length + waters.length) * 12 +
     cones.reduce((s, c) => s + c.seg * 4, 0);
-  return { boxes, cones, waters, lanterns, triangles };
+  return { boxes, cones, waters, lanterns, triangles, grounded, skirtDepth: skirt };
 }

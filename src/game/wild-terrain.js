@@ -853,6 +853,29 @@ export function hubPreviewWouldFloat(hubId) {
   return res;
 }
 
+const _previewSkirtCache = new Map();
+/** 떠 보이는 거점 실루엣의 벽 연장 깊이(m). 지면 원반 없이 건물 벽을
+ *  이만큼 아래로 늘려 가장 낮은 지형에도 닿게 한다 (실루엣 생략 금지 —
+ *  진입 전에 건물이 안 보이다 도착 순간 나타나는 팝인의 원인이었다).
+ *  떠 보이지 않는 거점은 0 (기존 원반 실루엣). */
+export function hubPreviewSkirtDepth(hubId) {
+  if (_previewSkirtCache.has(hubId)) return _previewSkirtCache.get(hubId);
+  let depth = 0;
+  if (hubPreviewWouldFloat(hubId)) {
+    const layout = hubLayoutOf(hubId), b = layout && layout.bounds;
+    const hw = hubWorldPos(hubId), base = hubBaseElevation(hubId);
+    let minT = base;
+    if (b && hw) {
+      for (let x = b.minX - 12; x <= b.maxX + 12; x += 8)
+        for (let z = b.minZ - 12; z <= b.maxZ + 12; z += 8)
+          minT = Math.min(minT, wildTerrainHeight(hw.x + x, hw.z + z));
+    }
+    depth = Math.min(48, Math.max(6, base - minT + 2));
+  }
+  _previewSkirtCache.set(hubId, depth);
+  return depth;
+}
+
 // ---------- 야외 다리·나루터 계획 (wilderness.js 렌더·물리와 테스트가 같은 수식을 쓴다) ----------
 // 2027-01-01: 예전엔 wilderness.js 가 상판·부두를 절대 gy=0 에 세워 상승 하천(장강 47m·위수 44m·아메 52.6m)에서 70m 아래 묻혔다. 이어서 상판이 관도 곡선을 따라 물 밖 양안까지 뻗고,
 // 중앙에는 배가 지날 수 있는 아치를 올린다. 모든 좌표는 월드 좌표다.

@@ -61,16 +61,21 @@ test("ghostable 선택: 위층 외피만 고르고 실내·간판·아래층은 
     return mesh;
   };
   for (let floor = 1; floor <= 6; floor++) add("shell", floor, `shell-${floor}`);
+  // 천장 들보는 그 층 천장이라 층+1 표시를 단다(꼭대기층 들보=지붕 6).
+  for (let floor = 1; floor <= 5; floor++) add("shell", floor + 1, `beams-${floor}`);
   add("interior", 4, "furniture-4");
   add("never", null, "sign");
   const names = (list: any[]) => list.map((m) => m.name).sort();
   assert.deepEqual(names(ghostableOccluderMeshes(group, [4, 5, 6])),
-    ["shell-4", "shell-5", "shell-6"], "3층 주인공: 4~6층 외피만");
-  assert.deepEqual(names(ghostableOccluderMeshes(group, [6])), ["shell-6"],
-    "5층 주인공: 지붕만");
+    ["beams-3", "beams-4", "beams-5", "shell-4", "shell-5", "shell-6"],
+    "3층 주인공: 3층 천장 들보부터 위층 외피·지붕만, 아래층 들보는 불투명");
+  assert.deepEqual(names(ghostableOccluderMeshes(group, [6])),
+    ["beams-5", "shell-6"],
+    "5층 주인공: 지붕과 5층 천장 들보만");
   assert.deepEqual(names(ghostableOccluderMeshes(group, null)),
-    ["shell-1", "shell-2", "shell-3", "shell-4", "shell-5", "shell-6"],
-    "건물 밖: 외피 전체(실내·간판 제외)");
+    ["beams-1", "beams-2", "beams-3", "beams-4", "beams-5",
+      "shell-1", "shell-2", "shell-3", "shell-4", "shell-5", "shell-6"],
+    "건물 밖: 외피·들보 전체(실내·간판 제외)");
 });
 
 test("빌더가 층별 외피와 층 판정 수치를 등록한다", () => {
@@ -84,6 +89,23 @@ test("빌더가 층별 외피와 층 판정 수치를 등록한다", () => {
     new URL("../src/game/hub-chunk.js", import.meta.url), "utf8");
   assert.match(hubChunk, /multifloorGhostState\(local, spec, group\.userData\._occFloor\)/,
     "가림 판정이 층 규칙과 히스테리시스를 쓴다");
+  // 지붕 부재(꼭대기층 처마·기둥·공포·풍경)도 지붕 메시(6층)에 함께 담긴다.
+  assert.match(builder,
+    /const roofP = f\.floor === YELLOW_CRANE_FLOORS\.length \? roofPart : p;/,
+    "꼭대기층 지붕 부재는 roofPart로");
+  assert.match(builder, /eaveTier\(roofP, f, 15, 5\.5, 2\.3\)/, "꼭대기 처마가 지붕 그룹");
+  assert.match(builder, /roofP\.cyl\(0\.19, 0\.23, 3\.7, VERMILION/, "꼭대기 기둥이 지붕 그룹");
+  assert.match(builder, /roofP\.box\(0\.62, 0\.24, 0\.62, TEAL_DARK/, "꼭대기 공포가 지붕 그룹");
+  assert.match(builder, /roofP\.lathe\(\[\[0\.02, 0\.16\]/, "꼭대기 풍경이 지붕 그룹");
+  // 천장 들보·도리·기둥머리 공포는 실내 가구가 아니라 층+1 외피로 분리된다.
+  assert.match(builder, /beamPart\.box\(r\.maxX - r\.minX, 0\.4/, "들보가 beamPart로");
+  assert.match(builder, /beamPart\.box\(f\.coreW - 0\.6, 0\.34, 0\.4, TEAL_DARK/,
+    "도리가 beamPart로");
+  assert.match(builder, /beamPart\.box\(0\.6, 0\.22, 0\.6, TEAL_DARK/,
+    "기둥머리 공포가 beamPart로");
+  assert.match(builder, /meshOf\(beamPart, mat\(0xffffff, true\), "shell", f\.floor \+ 1\)/,
+    "들보 메시에 층+1 표시");
+  assert.match(builder, /yellow-crane-beams-\$\{f\.floor\}/, "층별 들보 메시 이름");
   // 드로우콜 계획이 층별 외피 분할을 반영한다.
   const d = YELLOW_CRANE_DRAW_PLAN;
   assert.equal(d.exteriorMeshes, 11);
