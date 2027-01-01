@@ -81,6 +81,7 @@ export function clearTerrain() {
 }
 export function addCollider(x, z, w, d, top, opts = {}) {
   colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top,
+    bottom: opts.bottom ?? null,
     water: !!opts.water, step: !!opts.step && !opts.water });
   bumpTerrain();
 }
@@ -145,7 +146,7 @@ export function addCircleWaterZone(cx, cz, r, surfaceY = 0.05, opts = {}) {
 }
 export function shiftElevation(dy) {
   if (!dy) return;
-  for (const c of colliders) c.top += dy;
+  for (const c of colliders) { c.top += dy; if (c.bottom != null) c.bottom += dy; }
   for (const p of platforms) {
     p.top += dy;
     if (p.roofRect) p.roofRect.wallTopY += dy;

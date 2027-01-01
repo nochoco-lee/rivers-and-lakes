@@ -229,4 +229,34 @@ export const HERO_NPCS = {
     stance: { armL: [-0.06, -0.6, -0.13], foreL: [-0.48, 0.69, 0.38], armR: [-0.97, -1.34, -0.48], foreR: [-2.25, -0.05, 0.22] },
     hands: { RightHand: [-0.017, -0.1004, -0.0436, 0.9938] },
   },
+  diancang_sect_master: {
+    model: "hero_diancang_master_skinned",
+    colors: {
+      hand: 0xab7552, hair: 0x8f8b86, lash: 0x4a4642, robe: 0x8fa9bb, robeDark: 0x243a66, inner: 0xe9e4d6,
+      sash: 0x96302a, trousers: 0x333a46, leather: 0x4c3526, leatherDark: 0x221a16, ice: 0x2f86b8,
+    },
+    glow: 0x4fb4e8,
+    face: { skin: "#b27c59", lipTone: "142,88,72", lipTone2: "160,106,90", brow: "112,108,104", age: 0.72, stubble: 0.3, mouthCurve: 0.0022, browArch: 0.7 },
+    eyeOpen: 0.7,
+    scale: 1.02,
+    stride: 0.48,
+    lightHair: true,
+    emblem: "flysword",
+    brocade: { ground: "#14213f", line: "#cfdcea" },
+    sway: {
+      bones: [["hair0", "Head", [0, 1.9, -0.1]], ["hair1", "hair0", [0, 1.7, -0.17]],
+        ["rib0", "Head", [0, 1.77, -0.14]], ["rib1", "rib0", [0, 1.66, -0.187]], ["fly0", "Spine2", [0, 1.42, -0.1]]],
+      weights: {
+        sway_hair: chain("Head", (y) => smooth(1.88, 1.8, y), ["hair0", "hair1"], [(y) => smooth(1.73, 1.64, y)]),
+        sway_ribbon: chain("Head", (y) => smooth(1.765, 1.72, y), ["rib0", "rib1"], [(y) => smooth(1.69, 1.63, y)]),
+        sway_fly: () => [["fly0", 1]],
+      },
+      // fly0 은 검에서 떨어진 축이라 좌우 흔들림이 곧 둥실거림이 되고, hang 이라 몸이 숙어도 곧게 선다
+      springs: [["hair0", 0.012, 0.08, 0.006, 0.01], ["hair1", 0.026, 0.2, 0.016, 0.022],
+        ["rib0", 0.03, 0.22, 0.016, 0.02], ["rib1", 0.045, 0.34, 0.03, 0.03], ["fly0", 0.008, 0.06, 0.004, 0.15, null, true]],
+    },
+    // 오른손은 검결(劍指)을 맺고, 왼손은 뒷짐을 진다
+    stance: { armL: [0.44, 0.31, -0.05], foreL: [-0.8, 0.45, 1.04], armR: [-0.48, 0.06, -0.08], foreR: [-1.89, -0.17, -0.78] },
+    hands: { RightHand: [0.2705, -0.1809, 0.3413, -0.8818], LeftHand: [0.1262, 0.4043, -0.166, -0.8905] },
+  },
 };

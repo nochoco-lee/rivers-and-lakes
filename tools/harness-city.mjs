@@ -5868,7 +5868,7 @@ check("개방 분타 레이아웃: 길목·마당·사당 로딩·지정 스승�
   loadLocation("gaebang", "travel");
   assert.equal(S.locationId, "gaebang");
   assert.ok(S.npcs.length >= 40, `NPC ${S.npcs.length}명`);
-  for (const [id, name] of [["gaebang_npc1", "개방 분타주"],
+  for (const [id, name] of [["gaebang_npc1", "개방 방주"],
       ["gaebang_npc2", "개방 거지"], ["gaebang_npc3", "정보원 거지"]]) {
     const n = S.npcs.find((m) => m.id === id);
     assert.ok(n && n.name === name, `지정 스승 ${name} 스폰`);

@@ -1,19 +1,21 @@
-// luoyang-pilot.js — 낙양 전용 생활화·건물 실루엣 파일럿 빌더 (2026-12-31, THREE 측)
-// hub-layout.js 의 buildHubFromLayout 에서 `loc.id === "luoyang"` 일 때만 호출된다.
-// 계획·지오메트리는 luoyang-street.js / luoyang-buildings.js(순수) 에서 나오고,
-// 여기서는 InstancedMesh 묶음 + 정점색 공유 재질 Part 병합 메시로 씬에 굽기만 한다.
+// luoyang-pilot.js — 대도시 대로 생활화 공용 파일럿 빌더 (THREE 측)
+// 낙양 파일럿(2026-12-31)을 도시 테마(city-themes.js) 주입형으로 확장했다(2027-01-01 1차 개봉·서안·항주).
+//  · hub-layout.js 의 buildHubFromLayout 에서 낙양은 buildLuoyangPilot(=낙양 테마), 1차 3도시는
+//    buildCityAvenuePilot 을 부른다(city-avenue-pilot.js 가 공개 진입점).
+//  · 계획·지오메트리는 luoyang-street.js / luoyang-buildings.js(순수) 에서 나오고,
+//    여기서는 InstancedMesh 묶음 + 정점색 공유 재질 Part 병합 메시로 씬에 굽기만 한다.
 //  · 새 텍스처 0장(기존 mat 정점색 계열 + glowMat 만 사용) → VRAM 추가 없음.
-//  · 드로우콜: InstancedMesh 16묶음 + 병합 메시 3장(거리 소품 / 건물 변주 / 창호 야광) 수준.
+//  · 드로우콜: InstancedMesh 16묶음(+항주 식물 변주) + 병합 메시 3장(거리 소품 / 건물 변주 / 창호 야광) 수준.
 import { M } from "./state.js";
 import { mat, glowMat, partToGeometry, registerLantern } from "./scene.js";
 import { addCollider, addCircleCollider } from "./physics.js";
 import { tagOccluderMesh } from "./occluder.js";
+import { LUOYANG_THEME, themeFor } from "./city-themes.js";
 import {
-  luoyangStreetPlan, streetPartGeometry, luoyangHeroPart,
-  LUOYANG_STREET_VERSION,
+  avenueStreetPlan, avenueHeroPart, streetPartGeometry, LUOYANG_STREET_VERSION,
 } from "./luoyang-street.js";
 import {
-  luoyangBuildingPlan, luoyangBuildingPart, BUILDING_VARIANT_KO, LUOYANG_BUILDING_VERSION,
+  avenueBuildingPlan, avenueBuildingPart, BUILDING_VARIANT_KO, LUOYANG_BUILDING_VERSION,
 } from "./luoyang-buildings.js";
 
 const VCOL = () => mat(0xffffff, true); // 정점색 공용 재질 (scene.js _matCache 캐시 항목) — 병합 메시용
@@ -32,9 +34,10 @@ const VCOL_INST = (colored) => {
   }
   return _vcolInst[key];
 };
-const BULB_AMBER = () => glowMat(0xffb24a, 0.95);
-const BULB_RED = () => glowMat(0xff5a36, 0.9);
-const GLOW_PANE = () => glowMat(0xffd9a0, 0.68);
+// 등롱 발광 재질 — 도시 테마 색(밤낮 발광은 scene.js updateGlowMaterials 가 맡는다)
+const BULB_AMBER = (theme) => glowMat(theme.bulb.amber, 0.95);
+const BULB_RED = (theme) => glowMat(theme.bulb.red, 0.9);
+const GLOW_PANE = (theme) => glowMat(theme.glowPane.color, theme.glowPane.intensity);
 
 function geoOf(part) {
   const geo = partToGeometry(part);
@@ -74,27 +77,34 @@ function collidersOf(list) {
 // (지오메트리는 userData.shared 라 청크 unload 때 dispose 되지 않으므로, 매번 새로 굽으면 샌다)
 const _geoCache = new WeakMap();
 
-export function luoyangPilotGeometries(layout) {
+export function cityAvenueGeometries(layout, theme = themeFor(layout && layout.id)) {
+  if (!layout || !theme || layout.id !== theme.id) return null;
   let c = _geoCache.get(layout);
   if (c) return c;
-  const plan = luoyangStreetPlan(layout);
-  const bplan = luoyangBuildingPlan(layout);
+  const plan = avenueStreetPlan(layout, theme);
+  const bplan = avenueBuildingPlan(layout, theme);
   if (!plan || !bplan) return null;
-  const bp = luoyangBuildingPart(bplan);
-  const parts = streetPartGeometry();
+  const bp = avenueBuildingPart(bplan, theme);
+  const parts = streetPartGeometry(theme);
   const geo = {};
   for (const name of Object.keys(parts)) geo[name] = geoOf(parts[name]);
-  c = { plan, bplan, bp, geo,
-    heroGeo: geoOf(luoyangHeroPart(plan)),
+  c = { plan, bplan, bp, geo, theme,
+    heroGeo: geoOf(avenueHeroPart(plan, theme)),
     buildingGeo: geoOf(bp.part),
     glowGeo: bp.glow.pos.length ? geoOf(bp.glow) : null };
   _geoCache.set(layout, c);
   return c;
 }
 
-export function buildLuoyangPilot(layout, loc) {
-  if (!loc || loc.id !== "luoyang" || !layout || layout.id !== "luoyang") return null;
-  const cached = luoyangPilotGeometries(layout);
+/** 낙양 파일럿 호환 래퍼. */
+export function luoyangPilotGeometries(layout) {
+  if (!layout || layout.id !== "luoyang") return null;
+  return cityAvenueGeometries(layout, LUOYANG_THEME);
+}
+
+export function buildCityAvenuePilot(layout, loc, theme = themeFor(loc && loc.id)) {
+  if (!loc || !theme || loc.id !== theme.id || !layout || layout.id !== theme.id) return null;
+  const cached = cityAvenueGeometries(layout, theme);
   if (!cached) return null;
   const { plan, bplan, bp, geo } = cached;
   const G = (name) => geo[name];
@@ -111,10 +121,10 @@ export function buildLuoyangPilot(layout, loc) {
   const bulbsAll = plan.bulbs.concat(bp.bulbs.map((b) => ({ ...b, fromBuilding: true })));
   const amber = bulbsAll.filter((b) => !b.red), red = bulbsAll.filter((b) => b.red);
   const bulbSetup = (it, d) => { d.position.set(it.x, it.y, it.z); d.scale.setScalar(it.s || 1); };
-  add(makeInstanced(amber, G("bulb"), BULB_AMBER(), bulbSetup, { castShadow: false }));
-  add(makeInstanced(red, G("bulb"), BULB_RED(), bulbSetup, { castShadow: false }));
+  add(makeInstanced(amber, G("bulb"), BULB_AMBER(theme), bulbSetup, { castShadow: false }));
+  add(makeInstanced(red, G("bulb"), BULB_RED(theme), bulbSetup, { castShadow: false }));
   add(makeInstanced(bulbsAll.filter((b) => b.cap), G("cap"), instPlain, bulbSetup, { castShadow: false }));
-  // 시장 좌판 (천 4색 × 나무 틀)
+  // 시장 좌판 (도시 테마 차양 색 × 나무 틀)
   add(makeInstanced(plan.stalls, G("stallCloth"), instMat, (it, d) => {
     d.position.set(it.x, 0, it.z); d.rotation.y = it.rot;
   }, { colors: (it) => it.color }));
@@ -139,13 +149,20 @@ export function buildLuoyangPilot(layout, loc) {
   add(makeInstanced(plan.jars, G("jar"), instMat, (it, d) => {
     d.position.set(it.x, 0, it.z); d.scale.setScalar(it.s || 1);
   }, { colors: (it) => it.color }));
-  // 모란 덤불 · 꽃송이
-  add(makeInstanced(plan.peonies, G("peonyLeaf"), instMat, (it, d) => {
+  // 식물 변주(모란/국화/연꽃·대나무·매화): 변주별 잎(줄기) InstancedMesh 1묶음 + 꽃 1묶음
+  const plantVariants = Math.max(1, (theme.plantVariants || []).length);
+  const leafSetup = (it, d) => {
     d.position.set(it.x, it.y || 0, it.z); d.rotation.y = it.rot; d.scale.setScalar(it.s || 1);
-  }, { colors: (it) => it.color }));
-  add(makeInstanced(plan.blooms, G("peonyBloom"), instMat, (it, d) => {
-    d.position.set(it.x, it.y, it.z); d.scale.setScalar(it.s || 1);
-  }, { colors: (it) => it.color, castShadow: false }));
+  };
+  for (let v = 0; v < plantVariants; v++) {
+    const suffix = v === 0 ? "" : `_${v}`;
+    const leafs = plan.peonies.filter((it) => (it.v || 0) === v);
+    const blooms = plan.blooms.filter((it) => (it.v || 0) === v);
+    if (leafs.length) add(makeInstanced(leafs, G(`peonyLeaf${suffix}`), instMat, leafSetup, { colors: (it) => it.color }));
+    if (blooms.length && G(`peonyBloom${suffix}`)) add(makeInstanced(blooms, G(`peonyBloom${suffix}`), instMat, (it, d) => {
+      d.position.set(it.x, it.y, it.z); d.scale.setScalar(it.s || 1);
+    }, { colors: (it) => it.color, castShadow: false }));
+  }
   // 대나무 의자 · 탁자 · 손수레
   add(makeInstanced(plan.chairs, G("chair"), instMat, (it, d) => {
     d.position.set(it.x, 0, it.z); d.rotation.y = it.rot;
@@ -177,7 +194,7 @@ export function buildLuoyangPilot(layout, loc) {
   tagOccluderMesh(bMesh, "never");
   M.chunkGroup.add(bMesh); meshes++;
   if (cached.glowGeo) {
-    const gMesh = new THREE.Mesh(cached.glowGeo, GLOW_PANE());
+    const gMesh = new THREE.Mesh(cached.glowGeo, GLOW_PANE(theme));
     gMesh.castShadow = false; gMesh.receiveShadow = false;
     tagOccluderMesh(gMesh, "never");
     M.chunkGroup.add(gMesh); meshes++;
@@ -186,7 +203,9 @@ export function buildLuoyangPilot(layout, loc) {
 
   // ---------- 보고용 통계 ----------
   const stats = {
-    version: LUOYANG_STREET_VERSION, buildingVersion: LUOYANG_BUILDING_VERSION,
+    city: theme.id, theme: theme.id,
+    version: theme.id === "luoyang" ? LUOYANG_STREET_VERSION : theme.version,
+    buildingVersion: theme.id === "luoyang" ? LUOYANG_BUILDING_VERSION : theme.buildingVersion,
     drawMeshes: meshes,
     instanced: {
       posts: plan.posts.length, ropes: plan.ropes.length, bulbsAmber: amber.length, bulbsRed: red.length,
@@ -204,6 +223,15 @@ export function buildLuoyangPilot(layout, loc) {
     buildings: { total: bplan.buildings.length, variants: bplan.counts, variantKo: BUILDING_VARIANT_KO,
       palettes: bplan.palettes },
   };
-  if (typeof window !== "undefined") window.__luoyangPilotStats = stats;
+  if (typeof window !== "undefined") {
+    (window.__cityAvenuePilotStats = window.__cityAvenuePilotStats || {})[theme.id] = stats;
+    if (theme.id === "luoyang") window.__luoyangPilotStats = stats;
+  }
   return stats;
+}
+
+/** 낙양 파일럿 호환 래퍼 — 낙양 테마 그대로(픽셀 동일). */
+export function buildLuoyangPilot(layout, loc) {
+  if (!loc || loc.id !== "luoyang" || !layout || layout.id !== "luoyang") return null;
+  return buildCityAvenuePilot(layout, loc, LUOYANG_THEME);
 }

@@ -1041,7 +1041,7 @@ const B3 = {
     herbs: ["낙양 황정", "하남 영지", "길가 삼", "낙양 초"],
     cloths: ["낡은 회갈 누더기", "바랜 베", "거친 무명", "기운 천"],
     origins: ["길목 마을", "낙양", "하남", "언사", "맹진", "신안", "공현", "등봉"],
-    epithets: ["항룡장객(降龍掌客)", "타구봉객(打狗棒客)", "낙양거지왕(洛陽乞丐王)", "개방장로(丐幫長老)", "소식꾼(消息客)", "분타주(分舵主)"],
+    epithets: ["항룡장객(降龍掌客)", "타구봉객(打狗棒客)", "낙양거지왕(洛陽乞丐王)", "개방장로(丐幫長老)", "소식꾼(消息客)", "분타주(分舵主)", "개방방주(丐幫幫主)"],
   },
   border_market: {
     city: "황사진", village: "장터", sect: "접경 시장", region: "곤륜 서쪽 길목",
@@ -1114,7 +1114,7 @@ function b3Cat(hub, def) {
     return "f_disciple";
   }
   if (hub === "gaebang") {
-    if (/분타주/.test(t)) return "f_chief";
+    if (/방주|분타주/.test(t)) return "f_chief";
     if (/장로$|정보원 거지/.test(t)) return "f_elite";
     if (/정보각지기|정보 교환지기|장서각지기|사당지기/.test(t)) return "f_clerk";
     if (/계율/.test(t)) return "f_discipline";
@@ -1215,7 +1215,7 @@ function b3Gender(hub, def, cat, rng) {
   const t = String(def.name || "");
   if (cat === "gisaeng") return "f";
   if (cat === "officer" || cat === "bureau_chief" || cat === "smith") return "m";
-  if (/두목|채주|대장$|족장|궁주|분타주|호법|사자|혈수객|철사장|당주|장로$|원로/.test(t)) return "m";
+  if (/두목|채주|대장$|족장|궁주|방주|분타주|호법|사자|혈수객|철사장|당주|장로$|원로/.test(t)) return "m";
   const p = B3_FEMALE_CHANCE[cat];
   const chance = p == null ? 0.25 : p;
   return rng() < chance ? "f" : "m";
@@ -1227,7 +1227,7 @@ function b3Age(cat, def, rng) {
   if (/후계자/.test(t)) age = int(rng, 24, 34);
   if (/장로$|원로/.test(t)) age = int(rng, 56, 72);
   if (/호법|사자|당주|혈수객|철사장/.test(t)) age = int(rng, 38, 54);
-  if (/두목|채주|대장$|족장|궁주|분타주/.test(t)) age = int(rng, 40, 60);
+  if (/두목|채주|대장$|족장|궁주|방주|분타주/.test(t)) age = int(rng, 40, 60);
   if (/부채주|부두목/.test(t)) age = int(rng, 36, 54);
   if (/술꾼|졸개|교도|제자|전사|왈패|동냥 거지/.test(t) && !/정보원/.test(t)) age = Math.min(age, int(rng, 19, 34));
   return age;
@@ -1241,7 +1241,7 @@ function b3Stats(cat, def, rng) {
   if (/고독 술사|한빙약방/.test(t)) { me = Math.max(me, int(rng, 60, 84)); }
   if (/주술사/.test(t)) { qi = Math.max(qi, int(rng, 50, 70)); me = Math.max(me, int(rng, 48, 68)); }
   if (/장로$|원로/.test(t)) { m = Math.max(m, int(rng, 60, 78)); qi = Math.max(qi, int(rng, 54, 72)); }
-  if (/두목|채주|대장$|족장|궁주|분타주/.test(t)) { gr = Math.max(gr, int(rng, 62, 80)); }
+  if (/두목|채주|대장$|족장|궁주|방주|분타주/.test(t)) { gr = Math.max(gr, int(rng, 62, 80)); }
   if (/정보원 거지/.test(t)) { m = Math.max(m, int(rng, 52, 70)); li = Math.max(li, int(rng, 50, 68)); }
   if (/대장장이/.test(t)) { gr = Math.max(gr, int(rng, 58, 76)); }
   if (/약초꾼/.test(t)) { me = Math.max(me, int(rng, 34, 54)); }

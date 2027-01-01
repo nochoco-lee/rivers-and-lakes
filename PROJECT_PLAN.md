@@ -1449,3 +1449,8 @@ Renderer Adapter / UI 3계층 분리. Y-up, 1u=1m, 전방 -Z, glTF(.glb), 바닥
   ② 강호지도 폴리시(Unit 6): 노드 점·표식 자리까지 점유하는 라벨 충돌 회피(우선순위 21후보·지도 밖 잘림 방지·z-index), 항행 강 점선 뱃길+나루터 13곳 ⛵ 배지+범례+정보 패널 나루터 줄, `#btnTech` 알약(106×56) 정리. 실브라우저 DOM 감사로 겹침 0.
   ③ 남경 실브라우저 확인(Unit 7)과 문서·노트 갱신. 스케일 26실패는 사용자 결정 대기 유지.
   캡처: `screenshots/rivers-and-lakes-2026-12-29/hangzhou-after-city-dress-2026-12-29-020923.png`, `hangzhou-plaza-after-city-dress-2026-12-29-015625.png`, `worldmap-after-unit6-2026-12-29-021313.png`, `nanjing-live-2026-12-29-021359.png`.
+
+- 2027-01-01 개방 지도부 직함 정리: 개방 최고 지도자는 방주 심도익
+  (`gaebang_npc1`, 타구봉법 지정 스승)이며, 분타주는 거점별 하위
+  책임자다(낙양 분타주 진서애). 심도익을 분타주로 부르던 데이터·문서·
+  생성기·판정 정규식을 방주로 통일했다. 설계 `docs/organizations.md`.

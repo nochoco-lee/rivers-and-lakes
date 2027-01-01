@@ -5,7 +5,7 @@
 // 갑판 위를 걸어 다니고, 운기하고, 승객·선원과 말하고, 수적이 붙으면 갑판에서
 // 싸울 수 있다. 수적은 유틸리티 AI로 통행료 요구/공격/도망을 정하고, 도망가면
 // 수채가 드러나 쫓아가 소탕할 수 있다 (녹림 산채 패턴의 수로 버전).
-import { GEOGRAPHY, bridgePoints, hubLayoutOf, portAtHub, portById, portWorldPos,
+import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
   riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js";
 import { downstreamRatio, edgePath, pathDistance, routeEdges } from "./river-routes.js";
 import { M, S, checkTitleChange } from "./state.js";
@@ -24,7 +24,7 @@ import { showMenu } from "./actions.js";
 import { dropLootFromNpc } from "./loot.js";
 import { reactWitnessesToDown } from "./witness-reaction.js";
 import { tagOccluder, tagOccluderMesh } from "./occluder.js";
-import { riverElevationAt } from "./wild-terrain.js";
+import { allBridgePoints, riverElevationAt } from "./wild-terrain.js";
 import { recoverGraceActive } from "./down-recovery.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
 import { formatGameMeters, gameMetersToLi, travelTimePhrase } from "./distance.js";
@@ -439,7 +439,7 @@ function setBoatRigPose(group, lower) {
   if (rig.label) rig.label.position.y = rig.baseLabelY - 6.05 * lower;
 }
 function bridgeNearWorld(wx, wz, riverIds, radius = BOAT_BRIDGE_TRIGGER) {
-  for (const bp of bridgePoints()) {
+  for (const bp of allBridgePoints()) {
     if (riverIds && riverIds.length && !riverIds.includes(bp.riverId)) continue;
     if (Math.hypot(bp.x - wx, bp.z - wz) <= radius) return true;
   }

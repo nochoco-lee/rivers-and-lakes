@@ -898,7 +898,7 @@ export function isDesignatedTeacher(npc: TeacherNpcInfo, art: MartialArtDef): bo
  */
 export function isMartialInstructor(npc: TeacherNpcInfo): boolean {
   const text = `${npc?.roleTitle || npc?.title || ""} ${npc?.name || ""}`;
-  return /사범|교관|강사|장문인|문주|방장 스님|장로|좌주|법사|당주|채주|두목|거두|혈운관 대장|마교 호법|수제자|연무장 사형|고수/.test(text);
+  return /사범|교관|강사|장문인|문주|방주|방장 스님|장로|좌주|법사|당주|채주|두목|거두|혈운관 대장|마교 호법|수제자|연무장 사형|고수/.test(text);
 }
 /**
  * 사파 고수 문하의 스승 본인. 조직(녹림/흑도/수로채)과 달리 문하는

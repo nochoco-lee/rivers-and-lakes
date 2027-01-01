@@ -24,7 +24,9 @@ import { batchStaticGroups } from "./static-batch.js";
 import { windMat } from "./wind.js";
 import { cityDressPlan, isCityDressLayout } from "./city-dress.js";
 import { buildLuoyangPilot } from "./luoyang-pilot.js";
-import { luoyangSignDrop } from "./luoyang-buildings.js";
+import { buildWuhanYellowCrane } from "./wuhan-yellow-crane.js";
+import { luoyangSignDrop, cityAvenueSignDrop } from "./luoyang-buildings.js";
+import { buildCityAvenuePilot, AVENUE_BATCH1_HUBS, isCityAvenueHub } from "./city-avenue-pilot.js";
 import { roadDetailPoints } from "./ground-detail.js";
 import { buildArenaStage } from "./arena-kit.js";
 import { arenaZonesFromLayout } from "./duel-rules.js";
@@ -73,6 +75,8 @@ export function buildLayoutElement(el, loc, layout = null) {
   const baseY = el.baseY || 0;
   switch (el.kind) {
     case "hall": {
+      // 무한 황학루 파일럿: 랜드마크 외관 + 다층 온디맨드 실내로 교체한다(다른 거점 무변경).
+      if (loc && loc.id === "wuhan" && el.sign === "황학루") { buildWuhanYellowCrane(el, loc); break; }
       // 이름 붙은 건물은 문이 열려 들어갈 수 있다 (el.open=false로만 닫는다).
       // 열린 건물은 building()이 회전까지 반영해 벽·가구 충돌을 만든다.
       const open = el.open ?? !!el.sign;
@@ -84,7 +88,8 @@ export function buildLayoutElement(el, loc, layout = null) {
         // 낙양 겹처마(double-eave) 열린 건물은 아래 겹처마 띠·주랑 들보가 현판 윗획 앞을 지나므로
         // openBuilding 이 현판을 그만큼 내려 단다 (다른 거점·변주는 0 그대로).
         { open, facility: el.facility, rotationY: el.rotationY || 0, pagoda: !!el.landmark,
-          signDrop: loc && loc.id === "luoyang" ? luoyangSignDrop(layout, el) : 0 });
+          signDrop: loc && loc.id === "luoyang" ? luoyangSignDrop(layout, el)
+            : (loc && isCityAvenueHub(loc.id) ? cityAvenueSignDrop(layout, el) : 0) });
       if (!open && el.rotationY && g) {
         g.rotation.y = el.rotationY;
         const [cw, cd] = rotatedColliderDims(el.w || 8, el.d || 6, el.rotationY);
@@ -662,6 +667,8 @@ export function buildHubFromLayout(loc, layout) {
   if (isCityDressLayout(layout)) buildCityDressing(layout, loc); // 도시 대로·빈 터 생활 장식 (2026-12-29 Phase 2)
   // 낙양 파일럿(2026-12-31): 대로 생활화(InstancedMesh 묶음) + 건물 실루엣 변주 — 낙양 1곳에만 옵트인!
   if (loc && loc.id === "luoyang") buildLuoyangPilot(layout, loc);
+  // 대도시 대로 생활화 1차(2027-01-01): 개봉·서안·항주 — 같은 공용 빌더에 도시 테마를 주입해 옵트인
+  if (loc && AVENUE_BATCH1_HUBS.includes(loc.id)) buildCityAvenuePilot(layout, loc);
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
   // 인물 프로필 레이어: 전 29거점(소림 포함)이 거점별 JSON(data/npc-profiles/{hubId}.json)을 미리 받아 둔
   // 캐시(npcProfilesFor)에서 읽는다 — 소림 프로필 디렉터리 통합(2026-12-31).
