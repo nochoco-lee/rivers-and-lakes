@@ -7,8 +7,8 @@
 // · 골동품·잔편 뽑기: 18냥 · 하루 1회 → 결정적(거점·날짜 해시) 결과: 은화·약초·약·통찰
 // · 만두: 6냥 · 체력 +20 · 포만감 3시간 · 하루 4접시 (든든한 끼는 기존 buyMeal 재사용)
 // ── 2차 ──
-// · 매화장 완주(경공 수련): 내공 10 · 10분 · 하루 4회 → 최고 기록(ms) 갱신 · 무공 통찰 +4(첫 2회)/+2
-// · 궁도 사격: 내공 8 · 10분 · 하루 4회 → 화살 3대 결정적 링(0~10) · 명중 수에 따라 은화 5~15냥 · 통찰 +3~5
+// · 매화장 완주(경공 수련): 전 거점 실제 기둥 밟기 · 내공 10 · 10분 · 하루 4회 보상 → 실제 시간 최고 기록 · 통찰 +4(첫 2회)/+2
+// · 궁도 사격: 사선에서 조준 흔들림·바라보는 방향으로 화살 3대를 실제로 쏜다 · 내공 8 · 10분 · 하루 4회
 // · 석비 참오: 내공 10 · 15분 · 하루 1회 → 통찰 +10 · 비문 9편 순환 · 2회마다 기연 단서/메모
 // · 향 피우고 기원: 하루 1회(거점별) · 강남 5냥 / 소림 소박한 향 무료(평안)·특별한 향 5냥(무운)
 //   → 당일 기원 버프: 평안=오늘 차 휴식 회복 +10/+10 · 무운=오늘 수련·비무·사격 통찰 +2
@@ -48,7 +48,6 @@ export const CURIO_MEDICINES = ["wound_powder", "qi_pill", "antidote"];
 export const PLUM_RUN_CAP = 4;
 export const PLUM_RUN_COST = { energy: 10, gameMin: 10 };
 export const PLUM_RUN_XP = { full: 4, late: 2, fullRounds: 2 }; // 첫 2회 +4, 이후 +2
-export const PLUM_RUN_TIME = { minMs: 11800, spanMs: 8600 };   // 11.8~20.4초 (10ms 단위)
 export const ARCHERY_SHOT_CAP = 4;
 export const ARCHERY_SHOT_COST = { energy: 8, gameMin: 10 };
 export const ARCHERY_ARROWS = 3;
@@ -293,21 +292,6 @@ export function plumRunPlan(state, hubId, gameMin, energy) {
   return base;
 }
 
-/** 완주 기록: (거점·날짜·회차) 해시로 결정적 시간(ms). 11.8~20.4초, 최고 기록 갱신. */
-export function plumRunOutcome(state, hubId, gameMin) {
-  const day = courtyardDay(gameMin);
-  const info = dayCount(state, "plum", hubId, gameMin);
-  const key = `${hubId}|${day}|${info.count}`;
-  const h = courtyardHash01(`plum-time|${key}`);
-  const h2 = courtyardHash01(`plum-line|${key}`);
-  const ms = Math.round((PLUM_RUN_TIME.minMs + h * PLUM_RUN_TIME.spanMs) / 10) * 10;
-  const prevBest = plumRunBest(state, hubId);
-  const newBest = prevBest <= 0 || ms < prevBest;
-  const xp = info.count < PLUM_RUN_XP.fullRounds ? PLUM_RUN_XP.full : PLUM_RUN_XP.late;
-  const lineIndex = Math.floor(h2 * 4) % 4;
-  return { ms, sec: ms / 1000, newBest, best: newBest ? ms : prevBest, xp, round: info.count + 1, lineIndex };
-}
-
 /** 완주 1회 기록 + 최고 기록 갱신 (원본 불변). out.sky = true 면 천상(24기둥) 기록(skyBest)을 갱신한다. */
 export function recordPlumRun(state, hubId, gameMin, out) {
   const base = recordCourtyardUse(state, "plum", hubId, gameMin);
@@ -321,13 +305,13 @@ export function recordPlumRun(state, hubId, gameMin, out) {
   return base;
 }
 
-// ---------- Kit 4-A(소림 파일럿): 실제 경공 등반 완주 기록 ----------
-// 소림 매화장은 가짜 해시 완주 시간(PLUM_RUN_TIME)을 쓰지 않는다.
-// 실제 게임 루프에서 잰 완주 시간(ms)이 그대로 최고 기록(S.courtyard.plum.shaolin.best)이 된다.
+// ---------- Kit 4-A: 전 거점 실제 매화장 완주 기록 ----------
+// 어느 거점이든 메뉴 선택만으로 완주하지 않는다. 실제 게임 루프에서 기둥을 밟아 잰
+// 완주 시간(ms)이 그대로 최고 기록(S.courtyard.plum[hubId].best)이 된다.
 // 하루 4회 통찰 보상 상한은 그대로 두되, 상한 뒤에도 기록·최고 경신은 언제나 된다.
 /**
  * 실제 등반 완주(ms) 처리 계획 (원본 불변).
- * · best/newBest: 실제 기록 그대로 — PLUM_RUN_TIME 해시 범위와 무관하다.
+ * · best/newBest: 실제 기록 그대로다.
  * · reward: 오늘 완주 횟수(<4)이고 내공이 충분할 때만 통찰 보상(내공 10·10분 지불).
  *   상한을 채웠거나 내공이 모자라면 보상 없이 기록만 남긴다(계속 도전 가능).
  */
@@ -388,20 +372,35 @@ export function archeryShotPlan(state, hubId, gameMin, energy) {
   return base;
 }
 
-/** 사격 결과: 화살 3대의 링(0~10)을 (거점·날짜·회차) 해시로 결정. 명중 수에 따라 은화 5~15냥·통찰 3~5. */
-export function archeryShotOutcome(state, hubId, gameMin) {
+/** 조준 흔들림(-1..1). 사선에 서 있는 동안 시간이 흐르면 좌우로 오간다. */
+export function archeryAimOffset(elapsedSec, shotIndex = 0) {
+  const t = Number.isFinite(elapsedSec) ? Math.max(0, elapsedSec) : 0;
+  const i = Number.isFinite(shotIndex) ? Math.max(0, Math.floor(shotIndex)) : 0;
+  return Math.sin(t * 2.35 + i * 1.71);
+}
+
+/**
+ * 실제로 쏜 화살 한 대의 링. 메뉴·날짜 해시가 아니라 발사 순간의
+ * 조준 흔들림과 과녁을 바라본 각도 오차로만 정한다.
+ */
+export function archeryArrowRing({ aimOffset = 0, angleErrorDeg = 0 } = {}) {
+  const aim = Number.isFinite(aimOffset) ? Math.min(1, Math.abs(aimOffset)) : 1;
+  const angle = Number.isFinite(angleErrorDeg) ? Math.abs(angleErrorDeg) : 180;
+  if (angle > 45) return 0;
+  return Math.max(0, Math.min(ARCHERY_RING.max,
+    Math.round(ARCHERY_RING.max - aim * 6.5 - angle / 3.5)));
+}
+
+/** 실제로 쏜 화살 3대의 링을 합산한다. 3대를 다 쏘기 전에는 결과가 없다. */
+export function archeryRoundOutcome(state, hubId, gameMin, arrows) {
   const day = courtyardDay(gameMin);
   const info = dayCount(state, "archery", hubId, gameMin);
-  const key = `${hubId}|${day}|${info.count}`;
-  const arrows = [];
-  for (let i = 0; i < ARCHERY_ARROWS; i++) {
-    const r = courtyardHash01(`archery|${key}|${i}`);
-    const ring = Math.max(0, Math.min(ARCHERY_RING.max, ARCHERY_RING.max - Math.floor(Math.pow(r, 1.15) * 11)));
-    arrows.push(ring);
-  }
-  const hits = arrows.filter((v) => v >= ARCHERY_RING.hitAt).length;
-  const bulls = arrows.filter((v) => v === ARCHERY_RING.max).length;
-  const score = arrows.reduce((a, b) => a + b, 0);
+  const rings = (Array.isArray(arrows) ? arrows : []).slice(0, ARCHERY_ARROWS)
+    .map((v) => Math.max(0, Math.min(ARCHERY_RING.max, Math.floor(finite0(v)))));
+  while (rings.length < ARCHERY_ARROWS) rings.push(0);
+  const hits = rings.filter((v) => v >= ARCHERY_RING.hitAt).length;
+  const bulls = rings.filter((v) => v === ARCHERY_RING.max).length;
+  const score = rings.reduce((a, b) => a + b, 0);
   const gold = ARCHERY_GOLD[Math.min(hits, ARCHERY_GOLD.length - 1)];
   const xp = 3 + Math.min(2, hits); // 3~5
   const prev = state?.archery?.[hubId];
@@ -409,7 +408,7 @@ export function archeryShotOutcome(state, hubId, gameMin) {
   const prevDayBest = prev && prev.day === day ? Math.floor(finite0(prev.dayBest)) : 0;
   const newBest = prevBest <= 0 || score > prevBest;
   const newDayBest = prevDayBest <= 0 || score > prevDayBest;
-  return { arrows, hits, bulls, score, gold, xp, newBest, newDayBest,
+  return { arrows: rings, hits, bulls, score, gold, xp, newBest, newDayBest,
     best: newBest ? score : prevBest, dayBest: newDayBest ? score : prevDayBest, round: info.count + 1 };
 }
 

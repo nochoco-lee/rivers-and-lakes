@@ -303,5 +303,8 @@ export function buildArenaStage(el) {
   S.arenaStations ||= [];
   for (const st of spec.stations)
     S.arenaStations.push({ ...st, hubId: S.locationId, style: spec.style });
+  // 목인 실제 타격 대상 등록 (actions.tryAttack → mastery-runtime.tryPlayerStrikeDummy)
+  M.dummies ||= [];
+  for (const d of spec.dummies) M.dummies.push({ x: d.x, y: d.y, z: d.z, scale: 1, state: null });
   return spec;
 }

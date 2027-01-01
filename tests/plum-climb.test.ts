@@ -36,7 +36,7 @@ import { MAJOR_REALMS, lightnessJumpProfile, scoreAtRank, realmFromScore } from 
 import {
   PLUM_RUN_CAP, PLUM_RUN_COST, PLUM_RUN_XP,
   emptyCourtyardState, plumClimbFinishPlan, recordPlumClimbFinish, recordPlumRun,
-  plumRunBest, plumSkyBest, plumRunPlan, plumRunOutcome, sanitizeCourtyardState,
+  plumRunBest, plumSkyBest, plumRunPlan, sanitizeCourtyardState,
 } from "../src/game/courtyard-rules.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/hub-layouts.json", import.meta.url), "utf8"));
@@ -779,16 +779,16 @@ test("매화장 완주 기록: 실제 잰 ms 그대로 범인(best)·천상(skyB
     assert.ok(Number.isFinite(rec.plum.shaolin.skyBest) && rec.plum.shaolin.skyBest >= 1);
     assert.deepEqual(sanitizeCourtyardState(rec), rec);
   }
-  // 다른 거점(항주)의 기존 해시 완주 기록 규칙은 그대로 남아 있다
-  const hzOut = plumRunOutcome(emptyCourtyardState(), "hangzhou", day);
-  assert.ok(hzOut.ms >= 11_800 && hzOut.ms <= 20_400);
+  // 다른 거점도 실제 잰 시간만 기록한다 (메뉴 해시 완주 없음)
+  const hzOut = plumClimbFinishPlan(emptyCourtyardState(), "hangzhou", day, 100, 6543);
+  assert.equal(hzOut.ms, 6543);
   const hzRec = recordPlumRun(emptyCourtyardState(), "hangzhou", day, hzOut);
-  assert.equal(hzRec.plum.hangzhou.best, hzOut.ms);
+  assert.equal(hzRec.plum.hangzhou.best, 6543);
   assert.equal(plumRunPlan(hzRec, "hangzhou", day, 100).ok, true);
 });
 
 // ── 7. 소림 ONLY 옵트인 · 배선 계약 ───────────────────────────────
-test("소림 ONLY 옵트인: 매화장이 있는 10개 거점 중 소림만 24기둥 나선이고 나머지는 기존 낮은 발판 그대로", () => {
+test("매화장 10개 거점 전부 실제 코스: 소림만 24기둥 나선, 나머지는 낮은 8기둥을 차례로 밟는다", () => {
   const hubsWithPlum = data.layouts.filter((l: any) => l.elements.some((e: any) => e.kind === "courtyard" && e.kit === "plum_archery"));
   assert.equal(hubsWithPlum.length, 10, "매화장 10개 거점");
   assert.deepEqual(hubsWithPlum.map((l: any) => l.id).filter(isPlumClimbHub), ["shaolin"], "등반 코스는 소림만");
@@ -812,9 +812,11 @@ test("소림 ONLY 옵트인: 매화장이 있는 10개 거점 중 소림만 24�
     }
   }
 
-  // 배선 계약: 소림 메뉴는 가짜 완주를 쓰지 않고 실제 등반으로 연결된다 · 순수 물리 안내·힌트가 꿰어져 있다
+  // 배선 계약: 전 거점 메뉴는 시작만 하고 실제 기둥 밟기로 완주한다
   const pilot = readFileSync(new URL("../src/game/courtyard-pilot.js", import.meta.url), "utf8");
-  assert.match(pilot, /if \(isPlumClimbHub\(hubId\)\) return startPlumClimbAtStation\(\)/);
+  assert.match(pilot, /export function doPlumRun\(st\) \{[\s\S]{0,160}return startPlumClimbAtStation\(\);/);
+  assert.ok(!/plumRunOutcome|archeryShotOutcome|doArcheryShot/.test(pilot), "가짜 완주·사격 함수 없음");
+  assert.match(pilot, /sequential: !!course\.sequential/);
   assert.match(pilot, /export function updatePlumClimb\(dt\)/);
   assert.match(pilot, /export function updatePlumClimbHud\(/);
   assert.match(pilot, /plumClimbLandingSafe/);

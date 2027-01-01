@@ -26,11 +26,11 @@ import {
 import { PLUM_CLIMB_POLES, PLUM_CLIMB_HEIGHT } from "../src/game/plum-climb.js";
 import {
   ARCHERY_ARROWS, ARCHERY_GOLD, ARCHERY_RING, ARCHERY_SHOT_CAP, ARCHERY_SHOT_COST,
-  BLESSINGS, COURTYARD_RUMOR_ROLES, FORTUNE_INSIGHT_BONUS, PLUM_RUN_CAP, PLUM_RUN_COST, PLUM_RUN_TIME,
+  BLESSINGS, COURTYARD_RUMOR_ROLES, FORTUNE_INSIGHT_BONUS, PLUM_RUN_CAP, PLUM_RUN_COST,
   PLUM_RUN_XP, PRAY_CAP, PRAY_COST, STELE_CLUES, STELE_COMPREHEND_CAP, STELE_COMPREHEND_COST,
   STELE_COMPREHEND_XP, STELE_PASSAGES,
-  activeBlessing, archeryShotOutcome, archeryShotPlan, blessingEffect, courtyardRumorLine,
-  emptyCourtyardState, plumRunOutcome, plumRunPlan, prayPlan, recordArcheryShot, recordCourtyardUse,
+  activeBlessing, archeryAimOffset, archeryArrowRing, archeryRoundOutcome, archeryShotPlan, blessingEffect, courtyardRumorLine,
+  emptyCourtyardState, plumClimbFinishPlan, plumRunPlan, prayPlan, recordArcheryShot, recordCourtyardUse, recordPlumClimbFinish,
   recordPlumRun, recordPray, recordSteleComprehend, sanitizeCourtyardState, steleComprehendOutcome,
   steleComprehendPlan, teaRestPlan,
 } from "../src/game/courtyard-rules.js";
@@ -415,61 +415,44 @@ for (const hubId of ["shaolin", "hangzhou"]) {
 }
 
 // ── 규칙: 매화장 완주 ──
-test("매화장 완주: 하루 4회·내공 10·10분, 결정적 완주 시간(11.8~20.4초), 최고 기록 갱신, 통찰 +4(첫 2회)/+2", () => {
+test("매화장 완주: 하루 보상 4회·내공 10·10분, 실제 잰 시간만 기록·최고 갱신, 통찰 +4(첫 2회)/+2", () => {
   let st: any = emptyCourtyardState();
   const day0 = 3 * 1440 + 600;
-  const p = plumRunPlan(st, "shaolin", day0, 100);
+  const p = plumRunPlan(st, "wuhan", day0, 100);
   assert.equal(p.ok, true);
   assert.equal(p.count, 0); assert.equal(p.cap, PLUM_RUN_CAP); assert.equal(p.cap, 4);
   assert.deepEqual(p.cost, { energy: PLUM_RUN_COST.energy, gameMin: PLUM_RUN_COST.gameMin });
   assert.equal(p.cost.energy, 10); assert.equal(p.cost.gameMin, 10);
   assert.equal(p.xp, PLUM_RUN_XP.full); assert.equal(p.best, 0);
-  assert.equal(plumRunPlan(st, "shaolin", day0, 9).ok, false, "내공 9 < 10");
-  assert.match(plumRunPlan(st, "shaolin", day0, 9).reason, /내공/);
+  assert.equal(plumRunPlan(st, "wuhan", day0, 9).ok, false, "내공 9 < 10");
+  assert.match(plumRunPlan(st, "wuhan", day0, 9).reason, /내공/);
 
-  const o1 = plumRunOutcome(st, "shaolin", day0);
-  assert.deepEqual(o1, plumRunOutcome(st, "shaolin", day0), "결정적");
-  assert.ok(o1.ms >= PLUM_RUN_TIME.minMs && o1.ms <= PLUM_RUN_TIME.minMs + PLUM_RUN_TIME.spanMs, `시간 ${o1.ms}ms`);
-  assert.equal(o1.ms % 10, 0, "10ms 단위");
-  assert.equal(o1.xp, 4); assert.equal(o1.newBest, true); assert.equal(o1.best, o1.ms); assert.equal(o1.round, 1);
-  assert.ok(o1.lineIndex >= 0 && o1.lineIndex < 4);
-  st = recordPlumRun(st, "shaolin", day0, o1);
-  assert.equal(st.plum.shaolin.count, 1); assert.equal(st.plum.shaolin.best, o1.ms);
+  const o1 = plumClimbFinishPlan(st, "wuhan", day0, 100, 4321);
+  assert.equal(o1.ms, 4321, "메뉴 해시가 아니라 실제 잰 시간");
+  assert.equal(o1.xp, 4); assert.equal(o1.newBest, true); assert.equal(o1.best, 4321);
+  st = recordPlumClimbFinish(st, "wuhan", day0, o1);
+  assert.equal(st.plum.wuhan.count, 1); assert.equal(st.plum.wuhan.best, 4321);
 
-  // 2회차: 통찰 +4, 최고 기록은 더 빠를 때만 바뀐다
-  const o2 = plumRunOutcome(st, "shaolin", day0);
-  assert.equal(o2.round, 2); assert.equal(o2.xp, 4);
-  assert.equal(o2.newBest, o2.ms < o1.ms);
-  assert.equal(o2.best, Math.min(o1.ms, o2.ms));
-  st = recordPlumRun(st, "shaolin", day0, o2);
-  assert.equal(st.plum.shaolin.best, Math.min(o1.ms, o2.ms));
-
-  // 3회차부터 통찰 +2
-  const o3 = plumRunOutcome(st, "shaolin", day0);
-  assert.equal(o3.round, 3); assert.equal(o3.xp, 2);
-  st = recordPlumRun(st, "shaolin", day0, o3);
-  st = recordPlumRun(st, "shaolin", day0, plumRunOutcome(st, "shaolin", day0));
-  const cap = plumRunPlan(st, "shaolin", day0, 100);
-  assert.equal(cap.ok, false, "하루 4회 상한"); assert.match(cap.reason, /4\/4/);
-  // 다른 거점은 따로 · 다음 날 횟수 초기화 + 최고 기록 유지
-  assert.equal(plumRunPlan(st, "hangzhou", day0, 100).ok, true);
+  const o2 = plumClimbFinishPlan(st, "wuhan", day0, 100, 5000);
+  assert.equal(o2.xp, 4); assert.equal(o2.newBest, false); assert.equal(o2.best, 4321);
+  st = recordPlumClimbFinish(st, "wuhan", day0, o2);
+  const o3 = plumClimbFinishPlan(st, "wuhan", day0, 100, 3900);
+  assert.equal(o3.xp, 2, "3회차부터 통찰 +2"); assert.equal(o3.newBest, true);
+  st = recordPlumClimbFinish(st, "wuhan", day0, o3);
+  st = recordPlumClimbFinish(st, "wuhan", day0, plumClimbFinishPlan(st, "wuhan", day0, 100, 4100));
+  const cap = plumRunPlan(st, "wuhan", day0, 100);
+  assert.equal(cap.ok, false, "하루 보상 4회 상한"); assert.match(cap.reason, /4\/4/);
+  assert.equal(plumRunPlan(st, "hangzhou", day0, 100).ok, true, "다른 거점 독립");
   const nextDay = day0 + 1440;
-  assert.equal(plumRunPlan(st, "shaolin", nextDay, 100).ok, true, "다음 날 초기화");
-  assert.equal(plumRunPlan(st, "shaolin", nextDay, 100).best, st.plum.shaolin.best, "최고 기록 유지");
-  // 원본 불변 + NaN/음수 안전
+  assert.equal(plumRunPlan(st, "wuhan", nextDay, 100).ok, true, "다음 날 초기화");
+  assert.equal(plumRunPlan(st, "wuhan", nextDay, 100).best, 3900, "최고 기록 유지");
   const before = JSON.stringify(st);
   recordPlumRun(st, "hangzhou", day0, { ms: 15000 });
   assert.equal(JSON.stringify(st), before, "기록 함수는 원본을 바꾸지 않는다");
-  const weird = plumRunOutcome(emptyCourtyardState(), "shaolin", NaN);
-  assert.ok(Number.isFinite(weird.ms) && weird.ms > 0);
-  for (let i = 0; i < 60; i++) {
-    const o = plumRunOutcome(emptyCourtyardState(), i % 2 ? "hangzhou" : "shaolin", i * 1440 + 30);
-    assert.ok(Number.isFinite(o.ms) && o.ms >= PLUM_RUN_TIME.minMs && o.ms <= PLUM_RUN_TIME.minMs + PLUM_RUN_TIME.spanMs);
-  }
 });
 
 // ── 규칙: 궁도 사격 ──
-test("궁도 사격: 하루 4회·내공 8·10분, 화살 3대 결정적 링(0~10), 명중 수에 따른 은화 5~15냥·통찰 3~5, 최고 점수", () => {
+test("궁도 사격: 하루 4회·내공 8·10분, 실제 조준 타이밍·방향으로 화살 3대 링 결정, 은화·통찰·최고 점수", () => {
   let st: any = emptyCourtyardState();
   const t = 4 * 1440 + 200;
   assert.equal(ARCHERY_SHOT_CAP, 4); assert.equal(ARCHERY_ARROWS, 3);
@@ -480,55 +463,33 @@ test("궁도 사격: 하루 4회·내공 8·10분, 화살 3대 결정적 링(0~1
   const plan = archeryShotPlan(st, "hangzhou", t, 100);
   assert.equal(plan.ok, true); assert.equal(plan.best, 0);
 
-  const o1 = archeryShotOutcome(st, "hangzhou", t);
-  assert.deepEqual(o1, archeryShotOutcome(st, "hangzhou", t), "결정적");
-  assert.equal(o1.arrows.length, 3);
-  for (const v of o1.arrows) assert.ok(Number.isInteger(v) && v >= 0 && v <= ARCHERY_RING.max, `링 ${v}`);
-  assert.equal(o1.hits, o1.arrows.filter((v: number) => v >= ARCHERY_RING.hitAt).length, "명중 수 = 7링 이상");
-  assert.equal(o1.score, o1.arrows.reduce((a: number, b: number) => a + b, 0), "합계 점수");
-  assert.equal(o1.gold, ARCHERY_GOLD[o1.hits], "명중 수 → 은화");
-  assert.ok(o1.xp >= 3 && o1.xp <= 5, "통찰 +3~5");
-  assert.equal(o1.xp, 3 + Math.min(2, o1.hits));
-  assert.equal(o1.newBest, true); assert.equal(o1.best, o1.score); assert.equal(o1.dayBest, o1.score);
+  assert.equal(archeryArrowRing({ aimOffset: 0, angleErrorDeg: 0 }), 10, "가운데 조준·정면 = 정중앙");
+  assert.ok(archeryArrowRing({ aimOffset: 0.2, angleErrorDeg: 3 }) >= ARCHERY_RING.hitAt, "조금 흔들려도 명중 가능");
+  assert.equal(archeryArrowRing({ aimOffset: 0, angleErrorDeg: 90 }), 0, "과녁을 안 보면 빗나감");
+  assert.ok(Math.abs(archeryAimOffset(0, 0)) <= 1 && Math.abs(archeryAimOffset(2.5, 1)) <= 1, "조준 흔들림 범위");
+
+  const o1 = archeryRoundOutcome(st, "hangzhou", t, [10, 8, 3]);
+  assert.deepEqual(o1.arrows, [10, 8, 3]);
+  assert.equal(o1.hits, 2); assert.equal(o1.score, 21); assert.equal(o1.gold, 10); assert.equal(o1.xp, 5);
+  assert.equal(o1.newBest, true); assert.equal(o1.best, 21); assert.equal(o1.dayBest, 21);
   st = recordArcheryShot(st, "hangzhou", t, o1);
-  assert.equal(st.archery.hangzhou.count, 1); assert.equal(st.archery.hangzhou.best, o1.score);
+  assert.equal(st.archery.hangzhou.count, 1); assert.equal(st.archery.hangzhou.best, 21);
 
-  // 두 번째 사격: 점수가 더 높을 때만 최고/오늘 최고 갱신
-  const o2 = archeryShotOutcome(st, "hangzhou", t);
-  assert.equal(o2.round, 2);
-  assert.equal(o2.dayBest, Math.max(o1.score, o2.score));
-  assert.equal(o2.best, Math.max(o1.score, o2.score));
+  const o2 = archeryRoundOutcome(st, "hangzhou", t, [7, 7, 7]);
+  assert.equal(o2.round, 2); assert.equal(o2.score, 21); assert.equal(o2.dayBest, 21);
   st = recordArcheryShot(st, "hangzhou", t, o2);
-  assert.equal(st.archery.hangzhou.best, Math.max(o1.score, o2.score));
-  assert.equal(st.archery.hangzhou.dayBest, Math.max(o1.score, o2.score));
-
-  st = recordArcheryShot(st, "hangzhou", t, archeryShotOutcome(st, "hangzhou", t));
-  st = recordArcheryShot(st, "hangzhou", t, archeryShotOutcome(st, "hangzhou", t));
+  st = recordArcheryShot(st, "hangzhou", t, archeryRoundOutcome(st, "hangzhou", t, [0, 0, 0]));
+  st = recordArcheryShot(st, "hangzhou", t, archeryRoundOutcome(st, "hangzhou", t, [10, 10, 10]));
   const capped = archeryShotPlan(st, "hangzhou", t, 100);
   assert.equal(capped.ok, false, "하루 4회"); assert.match(capped.reason, /4\/4/);
-  // 다음 날: 횟수 0 · 어제 최고 점수(dayBest)는 새 날 1회차에 새로 매긴다 · 역대 최고(best)는 유지
   const next = archeryShotPlan(st, "hangzhou", t + 1440, 100);
-  assert.equal(next.ok, true); assert.equal(next.count, 0); assert.equal(next.best, st.archery.hangzhou.best);
-  const oNext = archeryShotOutcome(st, "hangzhou", t + 1440);
-  assert.equal(oNext.dayBest, oNext.score, "새 날 1회차 = 오늘 최고");
-  // 다른 거점 독립
-  assert.equal(archeryShotPlan(st, "shaolin", t, 100).ok, true);
-  // 여러 날 분포: 링·명중·은화·통찰 범위와 NaN 없음
-  const hitCounts = new Set<number>();
-  let gold15 = 0, gold0 = 0;
-  for (let d = 0; d < 80; d++) {
-    const o = archeryShotOutcome(emptyCourtyardState(), d % 2 ? "hangzhou" : "shaolin", d * 1440 + 40);
-    hitCounts.add(o.hits);
-    assert.ok(o.gold === 0 || (o.gold >= 5 && o.gold <= 15), `은화 ${o.gold}`);
-    if (o.gold === 0) gold0++; if (o.gold === 15) gold15++;
-    assert.ok(o.score >= 0 && o.score <= 30);
-    for (const v of o.arrows) assert.ok(Number.isFinite(v) && v >= 0);
-    assert.ok(o.xp >= 3 && o.xp <= 5);
-  }
-  assert.ok(hitCounts.size >= 3, `명중 수 분포 ${[...hitCounts].sort()}`);
-  assert.ok(gold0 >= 3 && gold15 >= 3, `은화 분포 0냥 ${gold0} · 15냥 ${gold15}`);
-  const weird = archeryShotOutcome(emptyCourtyardState(), "hangzhou", NaN);
-  assert.ok(Number.isFinite(weird.score) && weird.score >= 0 && Number.isFinite(weird.gold));
+  assert.equal(next.ok, true); assert.equal(next.count, 0); assert.equal(next.best, 30);
+  const oNext = archeryRoundOutcome(st, "hangzhou", t + 1440, [4, 5, 6]);
+  assert.equal(oNext.dayBest, 15, "새 날 1회차 = 오늘 최고");
+  assert.equal(archeryShotPlan(st, "shaolin", t, 100).ok, true, "다른 거점 독립");
+  const weird = archeryRoundOutcome(emptyCourtyardState(), "hangzhou", NaN, [NaN, -3, 99]);
+  assert.deepEqual(weird.arrows, [0, 0, 10]);
+  assert.ok(Number.isFinite(weird.score) && Number.isFinite(weird.gold));
 });
 
 // ── 규칙: 석비 참오 ──
@@ -689,8 +650,8 @@ test("sanitizeCourtyardState: 2차 기록·깨진 기원 버프를 정리하고,
   // 세이브 왕복: 2차 기록 + 기원 버프가 JSON 직렬화 → 정리 → 같은 상태
   let st: any = emptyCourtyardState();
   st = recordCourtyardUse(st, "herb", "shaolin", 2000);
-  st = recordPlumRun(st, "shaolin", 2000, plumRunOutcome(st, "shaolin", 2000));
-  st = recordArcheryShot(st, "hangzhou", 2200, archeryShotOutcome(st, "hangzhou", 2200));
+  st = recordPlumRun(st, "shaolin", 2000, { ms: 9876 });
+  st = recordArcheryShot(st, "hangzhou", 2200, archeryRoundOutcome(st, "hangzhou", 2200, [10, 8, 7]));
   st = recordSteleComprehend(st, "shaolin", 1440, steleComprehendOutcome(st, "shaolin", 1440));
   st = recordSteleComprehend(st, "shaolin", 2880, steleComprehendOutcome(st, "shaolin", 2880));
   st = recordPray(st, "hangzhou", "jiangnan", 2880, "fortune");

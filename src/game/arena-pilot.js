@@ -6,7 +6,6 @@
 import { S, checkTitleChange, effMaxHp } from "./state.js";
 import { showInfoCard, toast } from "./ui.js";
 import { playSfx } from "./audio.js";
-import { spawnHit } from "./combat-fx.js";
 import { clampStanding } from "./rules.js";
 import { applyMartialGain, martialArtById, martialState, stageName, learnedEntry } from "./martial.js";
 import { acceptCityQuest, activeCityQuests, questDefsHere } from "./quests.js";
@@ -18,7 +17,6 @@ import {
   sparRecord, sparReward, sparScoreText,
 } from "./arena-rules.js";
 import { activeBlessing } from "./courtyard-rules.js";
-import { strikeDummyNear } from "./mastery-runtime.js";
 import {
   ARENA_CHALLENGE, arenaChallengeEligible, arenaChallengeIntro, arenaChallengeReward, arenaChallengeRoll,
   arenaDuelGate, recordArenaChallenge,
@@ -52,23 +50,17 @@ export function focusArtId() {
   return first || null;
 }
 
-function nearestDummyPoint(st) {
-  const p = S.player;
-  const pts = st.points?.length ? st.points : [{ x: st.x, z: st.z }];
-  let best = pts[0], bd = Infinity;
-  for (const pt of pts) {
-    const d = Math.hypot(pt.x - p.pos.x, pt.z - p.pos.z);
-    if (d < bd) { bd = d; best = pt; }
-  }
-  return best;
-}
-
 // ---------- 목인항 수련 ----------
+export const DUMMY_TRAINING_HITS = 6;
+
+/** 목인항 수련 시작. 시작만으로는 숙련·기록이 생기지 않고, 실제로 목인을 쳐야 한다. */
 export function doDummyTraining(st) {
   const p = S.player, hubId = S.locationId;
-  const state = arenaState();
-  const bonusXp = arenaFortuneBonus();
-  const plan = dummyTrainingPlan(state, hubId, S.gameMin, p.energy, bonusXp);
+  if (S.dummyTraining?.active && S.dummyTraining.hubId === hubId) {
+    toast(`🥋 목인항 수련 진행 중 — ${S.dummyTraining.hits}/${S.dummyTraining.needed}타 · 공격으로 목인을 직접 쳐라`, 3200);
+    return true;
+  }
+  const plan = dummyTrainingPlan(arenaState(), hubId, S.gameMin, p.energy, arenaFortuneBonus());
   if (!plan.ok) { toast(`🥋 ${plan.reason}`, 3200); return false; }
   const artId = focusArtId();
   const art = artId ? martialArtById(artId) : null;
@@ -76,22 +68,58 @@ export function doDummyTraining(st) {
     toast("🥋 목인을 칠 무공이 없다. 먼저 무공을 익히고 운용·지정하자 (☰ 상세 패널)", 4000);
     return false;
   }
+  const points = (st.points?.length ? st.points : [{ x: st.x, z: st.z }]).map((pt) => ({ x: pt.x, z: pt.z }));
+  S.dummyTraining = { active: true, hubId, hits: 0, needed: DUMMY_TRAINING_HITS, artId, points };
+  p.meditating = false;
+  playSfx("uiClick", 0.7);
+  toast(`🥋 목인항 수련 시작! 공격으로 목인을 ${DUMMY_TRAINING_HITS}번 직접 쳐라 — 다 치면 ${art.name} 숙련이 오른다`, 4600);
+  return true;
+}
+
+function finishDummyTraining(game) {
+  if (typeof game.onComplete === "function") {
+    S.dummyTraining = null;
+    game.onComplete();
+    return true;
+  }
+  const p = S.player, hubId = game.hubId;
+  const state = arenaState();
+  const bonusXp = arenaFortuneBonus();
+  const plan = dummyTrainingPlan(state, hubId, S.gameMin, p.energy, bonusXp);
+  S.dummyTraining = null;
+  if (!plan.ok) { toast(`🥋 ${plan.reason} — 이번 수련은 기록하지 않았다`, 3600); return false; }
+  const art = martialArtById(game.artId);
+  if (!art) return false;
   p.energy = Math.max(0, p.energy - plan.cost.energy);
   S.gameMin += plan.cost.gameMin;
-  p.meditating = false; p.swingT = 0.3;
+  p.meditating = false;
   S.arena = recordDummyRound(state, hubId, S.gameMin);
-  // 타격 피드백: 소리 + 목인 자리 섬광 — 실제 내공 등급대로 목인이 기운다
-  playSfx("hit", 0.85);
-  const pt = nearestDummyPoint(st);
-  if (!strikeDummyNear(pt.x, pt.z)) spawnHit({ x: pt.x, y: 1.0, z: pt.z }, 0xffc84a);
-  const res = applyMartialGain(artId, plan.xp, "combat", "dummy_training");
+  const res = applyMartialGain(game.artId, plan.xp, "combat", "dummy_training");
   const gained = res ? Math.round(res.gained) : 0;
   const flavor = DUMMY_FLAVOR[hubId] || DUMMY_FLAVOR.default;
   const tail = res
-    ? (gained > 0 ? `${art.name} 숙련 +${gained} (${stageName(learnedEntry(artId).xp)})` : `${art.name}은 이미 극의다`)
+    ? (gained > 0 ? `${art.name} 숙련 +${gained} (${stageName(learnedEntry(game.artId).xp)})` : `${art.name}은 이미 극의다`)
     : `${art.name} 숙련은 오르지 않았다`;
   toast(`🥋 ${flavor} ${tail}${bonusXp ? ` (무운의 기원 +${bonusXp})` : ""} · 오늘 ${plan.count + 1}/${ARENA_DUMMY_CAP}회`, 4200);
   return true;
+}
+
+/** sim.step(dt)가 호출: 실제 타격 수(mastery-runtime이 센다)가 차면 완료한다. */
+export function updateDummyTraining(dt) {
+  const game = S.dummyTraining;
+  if (!game?.active) return;
+  const p = S.player;
+  if (S.wilderness || game.hubId !== S.locationId || p.downed) {
+    S.dummyTraining = null;
+    return;
+  }
+  const near = (game.points || []).some((pt) => Math.hypot(pt.x - p.pos.x, pt.z - p.pos.z) <= 18);
+  if (!near) {
+    S.dummyTraining = null;
+    toast("🥋 목인항에서 멀어져 수련을 접었다", 2400);
+    return;
+  }
+  if (game.hits >= game.needed) finishDummyTraining(game);
 }
 
 // ---------- 의뢰 게시판 ----------
@@ -165,22 +193,16 @@ export function tryArenaStationInteract(showMenu) {
   if (st.kind === "dummies") {
     const plan = dummyTrainingPlan(arenaState(), S.locationId, S.gameMin, p.energy, arenaFortuneBonus());
     const count = st.points?.length || 1;
+    const running = !!(S.dummyTraining?.active && S.dummyTraining.hubId === S.locationId);
     const opts = [
-      { label: plan.ok
-          ? `🥋 목인 항수 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 숙련 +${plan.xp}${plan.bonusXp ? ` (무운의 기원 +${plan.bonusXp})` : ""} (오늘 ${plan.count}/${plan.cap}회)`
-          : `🥋 목인 항수 — ${plan.reason}`,
+      { label: running
+          ? `🥋 목인항 수련 진행 중 — ${S.dummyTraining.hits}/${S.dummyTraining.needed}타 · 메뉴를 닫고 공격으로 목인을 직접 쳐라`
+          : plan.ok
+            ? `🥋 목인항 실제 수련 시작 — 목인 ${DUMMY_TRAINING_HITS}타 · 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 숙련 +${plan.xp}${plan.bonusXp ? ` (무운의 기원 +${plan.bonusXp})` : ""} (오늘 ${plan.count}/${plan.cap}회)`
+            : `🥋 목인항 수련 — ${plan.reason}`,
         fn: () => doDummyTraining(st) },
-      { label: "👊 목인을 직접 한 대 쳐 본다", fn: () => {
-          const pt = nearestDummyPoint(st);
-          const burst = strikeDummyNear(pt.x, pt.z);
-          toast(burst
-            ? `👊 목인 — ${burst.feedback}${burst.tier === "novice" ? " (내공이 깊어지면 크게 휘몰아친다)" : ""}`
-            : "여기에는 칠 목인이 없다", 2600);
-        } },
       { label: "💬 목인에 대해", fn: () => showInfoCard(showMenu, `💬 ${st.title || "목인항"}`,
-          `${st.title || "목인항"}의 나무 목인 ${count}기다. ${S.locationId === "shaolin"
-            ? "소림 승려들이 나한권·장법의 기본을 여기서 다진다." : "항주 무인들이 장법과 검 초식을 여기서 풀어 본다."}` +
-          " (한 번에 내공 12·15분, 하루 6회까지 — 뒤로 갈수록 숙련 이득이 줄어든다)") },
+          `${st.title || "목인항"}의 나무 목인 ${count}기다. 수련을 시작하면 공격으로 목인을 ${DUMMY_TRAINING_HITS}번 직접 쳐야 숙련이 오른다. 메뉴만으로는 수련이 끝나지 않는다. (완료 시 내공 12·15분, 하루 6회까지 — 뒤로 갈수록 숙련 이득이 줄어든다)`) },
     ];
     showMenu(`🥋 ${st.title || "목인항"} — 나무 목인 ${count}기 앞`, opts);
     return true;

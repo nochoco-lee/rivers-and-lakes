@@ -559,8 +559,9 @@ export function buildLayoutProp(prop) {
       // 목인은 어느 거점에서든 목인항 수련 상호작용 지점이 된다 (arena-pilot.js)
       (S.arenaStations ||= []).push({ kind: "dummies", hubId: S.locationId, x, z, y,
         title: "목인항", radius: 2.4, points: [{ x, z }], source: "prop" });
-      // 소림 실연(강도 차등 타격) 대상으로 등록 — pivot 을 밑동 축으로 기울인다
-      if (S.locationId === "shaolin") (M.dummies ||= []).push({
+      // 전 거점 목인 실제 타격 대상으로 등록 — pivot 을 밑동 축으로 기울인다.
+      // 소림 실연 NPC도 같은 레지스트리를 쓴다.
+      (M.dummies ||= []).push({
         x, y, z, scale: s, group: g, pivot, state: createDummyState() });
       tagOccluder(g, "shell"); M.chunkGroup = saved; return;
     }
@@ -636,7 +637,8 @@ export function buildHubFromLayout(loc, layout) {
   S.openBuildings = []; S.collectibles = []; S.closedHalls = []; S.doorZones = [];
   S.arenaStations = []; // 연무대 상호작용 지점 (arena-kit.js·dummy prop이 등록)
   S.courtyardStations = []; // 거점 생활키트 상호작용 지점 (courtyard-kits.js가 등록)
-  M.plumClimbFx = null; M.plumClimbCourse = null; S.plumClimb = null; // 소림 매화장 등반 코스 런타임(거점 로드 때 초기화)
+  M.plumClimbFx = null; M.plumClimbCourse = null; S.plumClimb = null; // 전 거점 매화장 실제 코스 런타임(거점 로드 때 초기화)
+  M.archeryRange = null; S.archeryGame = null; S.dummyTraining = null; // 궁도·목인항 실제 행동 수련 런타임
   M.herbGarden = null; M.herbGameFx = null; S.herbGame = null; // 약초밭 솟음·채집 미니게임 런타임(거점 로드 때 초기화)
   M.dummies = []; M.masteryDemo = null; // 소림 실연(목인 스프링·매화장 사범) 런타임 — 거점 로드 때 초기화
   groundPlane(layout.ground.w, layout.ground.d, layout.ground.color,

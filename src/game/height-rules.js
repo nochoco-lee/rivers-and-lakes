@@ -95,4 +95,10 @@ export function shiftHubElevationRegistries(state, meshState, dy) {
   }
   const garden = meshState.herbGarden;
   if (garden) garden.by = (garden.by || 0) + dy;
+  const range = meshState.archeryRange;
+  if (range) {
+    range.by = (range.by || 0) + dy;
+    if (range.line) range.line.y = (range.line.y || 0) + dy;
+    for (const t of range.targets || []) t.h = (t.h || 0) + dy;
+  }
 }

@@ -1682,10 +1682,27 @@ export function buildCourtyard(el) {
   for (const st of spec.stations)
     S.courtyardStations.push({ ...st, hubId: S.locationId, style: spec.style, kit: spec.kit,
       courtyardName: spec.name, climb: !!spec.climb, herbGame: !!spec.herbGame });
-  // 소림 매화장 실제 등반 코스: 월드 기둥·승종 좌표 (plum-climb.js 판정용)
-  if (spec.climb) {
-    M.plumClimbCourse = { hubId: S.locationId,
-      ...climbCourseWorld({ cx: spec.cx, cz: spec.cz, by: spec.by }) };
+  // 매화장 실제 코스: 소림은 24기둥 하늘 나선, 다른 거점은 낮은 8기둥을 차례로 밟는다.
+  // 어느 거점이든 메뉴 선택만으로 완주하지 않게 월드 기둥 좌표를 등록한다.
+  if (spec.kit === "plum_archery") {
+    if (spec.climb) {
+      M.plumClimbCourse = { hubId: S.locationId, climb: true, sequential: false,
+        ...climbCourseWorld({ cx: spec.cx, cz: spec.cz, by: spec.by }) };
+    } else {
+      M.plumClimbCourse = {
+        hubId: S.locationId, climb: false, sequential: true,
+        cx: spec.cx, cz: spec.cz, baseY: spec.by, safeRadius: 9.5,
+        poles: spec.plumPoles.map((pole, index) => ({ ...pole, index, tier: 0, sky: false })),
+        bell: null, tierBell: null, tierBellIndex: -1, summitIndex: spec.plumPoles.length - 1,
+        finishMarker: spec.finishMarker || null,
+      };
+    }
+    const line = spec.stations.find((st) => st.kind === "archery_line");
+    M.archeryRange = {
+      hubId: S.locationId, cx: spec.cx, cz: spec.cz, by: spec.by,
+      line: line ? { x: line.x, z: line.z, y: line.y, radius: line.radius } : null,
+      targets: (spec.targets || []).map((t) => ({ ...t })),
+    };
   }
   // 약초밭 솟음·채집 미니게임(소림 파일럿, herbGame): 화단·솟음 자리 등록 + 동적 메시 루트
   if (spec.kit === "herb_garden") {
