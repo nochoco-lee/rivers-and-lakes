@@ -571,8 +571,11 @@ export function step(dt) {
         n.path = null;
       } else {
         // 통근은 보이는 거리(85m)까지 A*로 벽·문을 돌아간다
-        moveNpcToward(n, dest.x, dest.z, speed, npcDt,
+        const remain = moveNpcToward(n, dest.x, dest.z, speed, npcDt,
           n.scheduleCommute ? { abstractBeyond: 85 } : undefined);
+        // 배회 목표 영역에 닿으면 목표를 비워 제자리에서 쉰다.
+        // 닿은 뒤에도 같은 점을 계속 노리면 앞뒤 진동이 된다.
+        if (!n.scheduleCommute && n.target && remain <= 0.65) n.target = null;
       }
     }
     n.mesh.group.position.copy(n.pos);
@@ -583,13 +586,14 @@ export function step(dt) {
   if (!S.wilderness && S.locationId === "inn_village" && M.hero && !M.hero.dead && !M.hero.downed) {
     const h = S.hero, n = M.hero;
     const distP = n.pos.distanceTo(p.pos);
-    const moveToward = (tx, tz, speed) => moveNpcToward(n, tx, tz, speed, dt); // A* 추격
+    const moveToward = (tx, tz, speed, opts) =>
+      moveNpcToward(n, tx, tz, speed, dt, opts); // A* 추격
     if (h.state === "patrol") {
       const [wx, wz] = h.waypoints[h.wp];
       moveToward(wx, wz, 1.2); // 협객 순찰도 걷는 속도
-      if (Math.hypot(wx - n.pos.x, wz - n.pos.z) < 0.6) h.wp = (h.wp + 1) % h.waypoints.length;
+      if (Math.hypot(wx - n.pos.x, wz - n.pos.z) < 0.85) h.wp = (h.wp + 1) % h.waypoints.length;
     } else if (h.state === "warn") {
-      moveToward(p.pos.x, p.pos.z, 2.6);
+      moveToward(p.pos.x, p.pos.z, 2.6, { combat: true });
       h.timer -= dt;
       if (distP > 20 || p.pos.y > 2.4) { h.state = "patrol"; toast("협객이 혀를 차며 순찰로 돌아갔다"); }
       else if (h.timer <= 0) {
@@ -611,7 +615,7 @@ export function step(dt) {
       }
     } else if (h.state === "duel") {
       const stats = npcCombatStats(n, HERO_SPEED, 6);
-      if (distP > 1.6) moveToward(p.pos.x, p.pos.z, stats.speed);
+      if (distP > 1.6) moveToward(p.pos.x, p.pos.z, stats.speed, { combat: true });
       else if (n.attackCd <= 0 && !p.downed) {
         n.attackCd = 1.1 * stats.cooldownFactor; n.swingT = 0.3;
         hurtPlayer(stats.damage); // 비무 패배는 downPlayer에서 선언 처리
@@ -626,7 +630,7 @@ export function step(dt) {
         h.state = "patrol"; h.loseT = 0;
         toast("협객을 따돌렸다. 하지만 소문과 악명은 남는다", 3200);
       } else if (distP > 1.6) {
-        moveToward(p.pos.x, p.pos.z, npcCombatStats(n, HERO_SPEED, 7).speed);
+        moveToward(p.pos.x, p.pos.z, npcCombatStats(n, HERO_SPEED, 7).speed, { combat: true });
       } else if (p.pos.y < 2.0 && n.attackCd <= 0) {
         const stats = npcCombatStats(n, HERO_SPEED, 7);
         n.attackCd = 1.0 * stats.cooldownFactor; n.swingT = 0.3;
@@ -697,7 +701,7 @@ export function step(dt) {
       const d = p.pos.clone().sub(n.pos); d.y = 0;
       // 벽 뒤 플레이어는 A*로 돌아서 쫓아온다. 가까워도 벽이 막으면 공격하지 않는다.
       if (d.length() > 1.6 || !navLineClear(n.pos.x, n.pos.z, p.pos.x, p.pos.z, n.pos.y)) {
-        moveNpcToward(n, p.pos.x, p.pos.z, stats.speed, dt);
+        moveNpcToward(n, p.pos.x, p.pos.z, stats.speed, dt, { combat: true });
       } else if (n.attackCd <= 0 && !p.downed) {
         n.attackCd = 1.1 * stats.cooldownFactor; n.swingT = 0.3;
         playSfx("swing", 0.7);
