@@ -25,27 +25,32 @@ function cssVar(name: string): string {
 
 const PANEL = "#2b2318"; // .barRow 그라데이션 아래쪽(가장 어두운 HUD 배경)
 
-test("체력·내공 게이지 채움 양끝 색이 패널 대비 4 이상이다", () => {
-  for (const name of ["--hp-hi", "--hp-lo", "--mp-hi", "--mp-lo"]) {
+test("체력·내공 게이지 채움 색이 패널 대비 충분히 밝다", () => {
+  // 2027-01-02 재피드백: 대비 4.1~4.5인 아래쪽 색도 실기기에서 어둡게 보였다.
+  for (const name of ["--hp-hi", "--mp-hi"]) {
     const c = contrast(cssVar(name), PANEL);
-    assert.ok(c >= 4, `${name}=${cssVar(name)} 대비 ${c.toFixed(2)} < 4 — 어두워서 안 보인다`);
+    assert.ok(c >= 10, `${name}=${cssVar(name)} 대비 ${c.toFixed(2)} < 10 — 하이라이트가 어둡다`);
+  }
+  for (const name of ["--hp-mid", "--hp-lo", "--mp-mid", "--mp-lo"]) {
+    const c = contrast(cssVar(name), PANEL);
+    assert.ok(c >= 4.5, `${name}=${cssVar(name)} 대비 ${c.toFixed(2)} < 4.5 — 어두워서 안 보인다`);
   }
 });
 
 test("체력은 붉은 계열, 내공은 푸른 계열 정체성을 유지한다", () => {
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  for (const name of ["--hp-hi", "--hp-lo"]) {
+  for (const name of ["--hp-hi", "--hp-mid", "--hp-lo"]) {
     const [r, g, b] = rgb(cssVar(name));
     assert.ok(r > g && r > b, `${name} 은 붉은 계열이어야 한다`);
   }
-  for (const name of ["--mp-hi", "--mp-lo"]) {
+  for (const name of ["--mp-hi", "--mp-mid", "--mp-lo"]) {
     const [r, g, b] = rgb(cssVar(name));
     assert.ok(b > r && b >= g, `${name} 은 푸른 계열이어야 한다`);
   }
 });
 
 test("내공 바가 너무 얇지 않고 빈 트랙 경계가 보인다", () => {
-  assert.match(html, /\.barRow\.enRow \.bar \{ height:([8-9]|\d{2,})px; \}/, "내공 바 높이 8px 이상");
+  assert.match(html, /\.barRow\.enRow \.bar \{ height:(1\d|[2-9]\d+)px; \}/, "내공 바 높이 10px 이상");
   assert.match(html, /\.bar \{[^}]*border:1px solid rgba\(255,240,210/, "빈 트랙 경계선");
 });
 
