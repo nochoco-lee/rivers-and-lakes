@@ -487,6 +487,23 @@ export function buildWildChunk(cx, cz, ctx = null) {
       lanternAt(px + 2.4, pz, gy + 0.7);
     }
   }
+  // 길가 객잔/폐사찰 자리 결정 — wild-terrain.js 의 siteForChunk 와 같은 판정을 쓴다.
+  // 기울기 < 0.8 로 평탄 패드(SITE_FLAT)가 실제로 깔린 자리(siteAtWorldChunk)에만 센다.
+  // 예전에는 roadsideSiteKind 를 따로 불러 급경사 자리에도 건물이 묻혔고,
+  // 건물 높이도 gy(야외 0m)로 세워 지형(2~15m) 아래로 반쯤 파묻혔다 (2027-01-01 제보).
+  // 풀 포기 산포보다 먼저 정해 건물 발자국 안에는 풀을 심지 않는다 (마루 뚫고 나오는 풀 0).
+  const chunkSite = siteAtWorldChunk(cx, cz);
+  let siteKind = chunkSite ? chunkSite.kind : null;
+  const siteX = chunkSite ? chunkSite.x - originX : lx - 10;
+  const siteZ = chunkSite ? chunkSite.z - originZ : lz;
+  if (siteKind && (riverAtWorld(siteX + originX, siteZ + originZ).inWater ||
+      riverAtWorld(siteX + originX, siteZ + originZ).nearBank))
+    siteKind = null; // 객잔/폐사찰이 강물·물가에 서지 않게
+  const siteSize = siteKind === "inn" ? ROADSIDE_INN_SIZE : ROADSIDE_SHRINE_SIZE;
+  // 건물·등롱·상주 NPC 의 기준 높이: 패드 지면(서라운드는 gy 포함 groundAt).
+  const siteGround = siteKind ? groundAt(siteX, siteZ) : 0;
+  // 객잔 4방향 등롱 자리: 소품(나무·바위)이 등롱을 가리거나 등롱이 나무에 박히지 않게 비워 둔다.
+  const beaconPlan = siteKind === "inn" ? roadsideInnBeaconPlan(siteX, siteZ) : [];
   // 풀 포기·꽃 산포 (인스턴싱, 청크당 드로우콜 1개)
   if (info.terrain !== "desert" && info.terrain !== "snow") {
     const tuftCount = 110;
@@ -501,7 +518,9 @@ export function buildWildChunk(cx, cz, ctx = null) {
       dummy.rotation.set(0, trand() * 6.28, 0);
       const inRiver = riverAtWorld(tx + originX, tz + originZ).inWater;
       const wet = inRiver || inLakeWater(tx, tz);
-      const sc = wet ? 0 : 0.8 + trand() * 1.1;
+      const inSite = siteKind && Math.abs(tx - siteX) < siteSize.w / 2 + 0.35 &&
+        Math.abs(tz - siteZ) < siteSize.d / 2 + 0.35;
+      const sc = wet || inSite ? 0 : 0.8 + trand() * 1.1;
       dummy.scale.set(sc, sc * (0.8 + trand() * 0.8), sc);
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
@@ -510,22 +529,6 @@ export function buildWildChunk(cx, cz, ctx = null) {
     tagOccluderMesh(inst, "never");
     group.add(inst);
   }
-  // 길가 객잔/폐사찰 자리 결정 — wild-terrain.js 의 siteForChunk 와 같은 판정을 쓴다.
-  // 기울기 < 0.8 로 평탄 패드(SITE_FLAT)가 실제로 깔린 자리(siteAtWorldChunk)에만 센다.
-  // 예전에는 roadsideSiteKind 를 따로 불러 급경사 자리에도 건물이 묻혔고,
-  // 건물 높이도 gy(야외 0m)로 세워 지형(2~15m) 아래로 반쯤 파묻혔다 (2027-01-01 제보).
-  const chunkSite = siteAtWorldChunk(cx, cz);
-  let siteKind = chunkSite ? chunkSite.kind : null;
-  const siteX = chunkSite ? chunkSite.x - originX : lx - 10;
-  const siteZ = chunkSite ? chunkSite.z - originZ : lz;
-  if (siteKind && (riverAtWorld(siteX + originX, siteZ + originZ).inWater ||
-      riverAtWorld(siteX + originX, siteZ + originZ).nearBank))
-    siteKind = null; // 객잔/폐사찰이 강물·물가에 서지 않게
-  const siteSize = siteKind === "inn" ? ROADSIDE_INN_SIZE : ROADSIDE_SHRINE_SIZE;
-  // 건물·등롱·상주 NPC 의 기준 높이: 패드 지면(서라운드는 gy 포함 groundAt).
-  const siteGround = siteKind ? groundAt(siteX, siteZ) : 0;
-  // 객잔 4방향 등롱 자리: 소품(나무·바위)이 등롱을 가리거나 등롱이 나무에 박히지 않게 비워 둔다.
-  const beaconPlan = siteKind === "inn" ? roadsideInnBeaconPlan(siteX, siteZ) : [];
   // 지형 타입별 풍경 소품 (결정적: 플레이어 위치에 따라 달라지지 않아 서라운드↔야외 연속)
   const props = nearHub ? 0 : info.terrain === "desert" ? 4 : 9;
   const placedPeaks = []; // 이 청크에 세운 봉우리 {x,z,extent,size} (최소 간격·개수 제한)
