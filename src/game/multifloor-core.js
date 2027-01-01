@@ -472,8 +472,8 @@ export function signPenetrationCount() {
 export const YELLOW_CRANE_DRAW_PLAN = Object.freeze({
   exteriorMeshes: 11, // 층별 병합 외피 5 + 지붕 1 + 층별 창호 발광 인스턴스 5 (층별 반투명용)
   signMeshes: 6, // 현판 받침·글씨·이름표·세로간판 2·등롱 인스턴스 1
-  interiorMeshesPerFloor: 2, // 층별 병합 실내 1 + 등롱 발광 인스턴스 1
+  interiorMeshesPerFloor: 3, // 층별 병합 실내 1 + 천장 들보 1 + 등롱 발광 인스턴스 1
   outside: 17,
-  insideTwoFloors: 15,
-  insideThreeFloors: 17,
+  insideTwoFloors: 17,
+  insideThreeFloors: 20,
 });

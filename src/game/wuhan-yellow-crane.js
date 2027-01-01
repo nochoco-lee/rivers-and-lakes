@@ -301,6 +301,11 @@ function screen(p, cx, y, cz, len, alongZ = false) {
 
 function buildFloorInterior(f) {
   const p = new Part();
+  // 천장 구조 부재(들보·도리·기둥머리 공포)는 실내 가구와 분리한다.
+  // 이 층 천장이므로 층 표시는 f.floor+1(꼭대기층은 지붕 6)로 달아,
+  // 주인공이 이 층에 있을 때 위층 외피·지붕과 함께 반투명해지고
+  // 위층으로 올라가면 아래층 구조로 불투명하게 남게 한다.
+  const beamPart = new Part();
   const y = f.y, hw = f.coreW / 2, hd = f.coreD / 2;
   // 마루 널 + 중앙 융단. 2~5층 마루는 계단 구멍 위를 덮지 않는다.
   for (const r of yellowCraneFloorPlankRects(f)) {
@@ -311,16 +316,17 @@ function buildFloorInterior(f) {
   }
   p.box(Math.min(13, f.coreW - 8), 0.07, 6.4, f.floor % 2 ? 0x8a3a34 : 0x2e5a58, -2.5, y + 0.06, 1.2);
   p.box(Math.min(12, f.coreW - 9), 0.08, 5.5, GOLD_LIGHT, -2.5, y + 0.065, 1.2);
-  // 천장 들보 + 실내 기둥. 들보는 계단 구멍 아래 머리 공간을 침범하지 않는다.
+  // 천장 들보·도리 + 실내 기둥. 들보는 계단 구멍 아래 머리 공간을 침범하지 않는다.
+  // 들보·도리·기둥머리 공포는 beamPart(천장 구조)로, 기둥 몸통은 실내에 남긴다.
   for (const r of yellowCraneCeilingBeamRects(f))
-    p.box(r.maxX - r.minX, 0.4, r.maxZ - r.minZ, WOOD_DARK,
+    beamPart.box(r.maxX - r.minX, 0.4, r.maxZ - r.minZ, WOOD_DARK,
       (r.minX + r.maxX) / 2, r.y, (r.minZ + r.maxZ) / 2);
-  p.box(f.coreW - 0.6, 0.34, 0.4, TEAL_DARK, 0, y + 3.5, hd - 0.55);
-  p.box(f.coreW - 0.6, 0.34, 0.4, TEAL_DARK, 0, y + 3.5, -hd + 0.55);
+  beamPart.box(f.coreW - 0.6, 0.34, 0.4, TEAL_DARK, 0, y + 3.5, hd - 0.55);
+  beamPart.box(f.coreW - 0.6, 0.34, 0.4, TEAL_DARK, 0, y + 3.5, -hd + 0.55);
   for (const px of [-12, -6, 0, 6]) for (const pz of [-5, 5]) {
     if (px > 7 && pz < 0) continue;
     p.cyl(0.21, 0.24, 3.7, VERMILION, px, y + 1.85, pz, 9);
-    p.box(0.6, 0.22, 0.6, TEAL_DARK, px, y + 3.72, pz);
+    beamPart.box(0.6, 0.22, 0.6, TEAL_DARK, px, y + 3.72, pz);
   }
   // 벽 걸개(족자) — 층마다 다른 색.
   const scrollColors = [0xc8b088, 0x9ab8a8, 0xd8c8e8, 0xb8c8d8, 0xe8d8a8];
@@ -423,6 +429,9 @@ function buildFloorInterior(f) {
   const group = new THREE.Group();
   group.name = `yellow-crane-interior-${f.floor}`;
   group.add(meshOf(p, mat(0xffffff, true), "interior"));
+  const beams = meshOf(beamPart, mat(0xffffff, true), "shell", f.floor + 1);
+  beams.name = `yellow-crane-beams-${f.floor}`;
+  group.add(beams);
   const lanternGeo = new THREE.SphereGeometry(0.24, 10, 7);
   const lanterns = [];
   for (const lx of [-11, -5.5, 0, 5.5, 11]) {
