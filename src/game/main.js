@@ -12,6 +12,7 @@ import { currentRealmSummary, toast, updateHud, updateJumpChargeHud } from "./ui
 import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js";
 import { computeOrbitCamera } from "./camera-orbit.js";
 import { step } from "./sim.js";
+import { getActiveHitSequence, stepHitDispatch } from "./actions.js";
 import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js";
 import { restoreWilderness } from "./wilderness.js";
 import { restoreBoatVoyage } from "./river.js";
@@ -190,6 +191,8 @@ const _npcLodSphere = new THREE.Sphere();
 let npcLodStats = null; // 마지막 프레임 LOD 요약 (?test=1 __testPerf 훅·보고용)
 export function syncMeshes(dt = 1 / 60) {
   const p = S.player;
+  // 다단타격 런타임: 매 프레임 경과·hit 발동 (메뉴·정지 중에는 진행 금지, downed 시 강제 취소)
+  stepHitDispatch(dt);
   updateSky();
   // 배가 실어 나른 만큼의 로컬 이동량. 갑판 위 사람의 걷기 애니메이션
   // 속도에서 빼야 서 있는 선원·승객이 제자리에서 뛰지 않는다.
@@ -998,6 +1001,8 @@ export function startTestEntry(params) {
     };
     // 스크린샷 검수용 토스트 훅 (?test=1 전용): 실제 게임 문구를 고정 시간(기본 15분) 띄워 캡처한다.
     window.__testToast = (msg, ms = 900000) => { toast(msg, ms); return msg; };
+    // 다단타격 검수 훅 (?test=1 전용): 활성 시퀀스 읽기 전용 스냅숏
+    window.__testHitDispatchState = () => getActiveHitSequence();
     window.__testPlayerStrikeDummy = (dummyIdx) => debugPlayerTapDummy(dummyIdx);
     window.__testMasteryState = () => ({
       hub: S.locationId,

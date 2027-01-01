@@ -24,7 +24,7 @@ import { perksHere, sectMenuOptions } from "./sects.js";
 import { currentSectLife, gateMenuOptions, isSectInnerNpc } from "./sect-access.js";
 import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js";
 import { isNearLocalGround } from "./height-rules.js";
-import { playSfx } from "./audio.js";
+import { AUDIO_SFX, playSfx } from "./audio.js";
 import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js";
 import { bountyPosterLine, bountyState, bountyTier, crimeMenuOptions, recordWitnessedCrime, tryVandalizeBuilding } from "./crime.js";
 import { horsePresent, mountHorse, onPlayerDownedMounted, ownedHorse, stationHorseOptions, tryHorseInteract } from "./horse.js";
@@ -53,8 +53,75 @@ import { currentWeather } from "./weather.js";
 import { buildProfileGreeting, profileInfoText, profileTitleLine, preloadNpcProfiles } from "./npc-profiles.js";
 import { tryPlayerStrikeDummy } from "./mastery-runtime.js";
 import { dashMinCost, jumpChargeFactor } from "./movement.js";
-import { resolveArtAnim, ensureArtPack, registerMartialAnimPacks, FALLBACK_ART_CLIP } from "./martial-anim.js";
+import { resolveArtAnim, ensureArtPack, registerMartialAnimPacks } from "./martial-anim.js";
 import { createBasicAttackCombo, isBareHandClip, nextBasicAttack } from "./basic-attack.js";
+import { getClip } from "./rig.js";
+import { createHitDispatcher, normalizeClipTiming } from "./hit-dispatch.js";
+
+// ---------- 다단타격 런타임 디스패처 ----------
+// 무공 클립 메타(anims_*.gltf extras.clipDefs)의 hits 를 시점별로 발동한다 (hit-dispatch.js).
+export const hitDispatcher = createHitDispatcher();
+const HIT_SFX_KEYS = new Set(AUDIO_SFX);
+/** hit.sfx 가 기존 사운드 키에 맞으면 그 키를, 없으면 "hit" 을 쓴다. */
+function pickHitSfx(name) {
+  return typeof name === "string" && HIT_SFX_KEYS.has(name) ? name : "hit";
+}
+/**
+ * 초식 클립 재생과 다단타격 시계가 같은 배속을 쓰도록 곱셈으로 합친다.
+ * 예) attackSpeedFactor 1.025 × 클립 timeScale 1.2 = 1.23.
+ */
+export function computeTechniqueTimeScale(p, r) {
+  const attack = Number.isFinite(p?.attackSpeedFactor) && p.attackSpeedFactor > 0 ? p.attackSpeedFactor : 1;
+  const clip = Number.isFinite(r?.timeScale) && r.timeScale > 0 ? r.timeScale : 1;
+  return attack * clip;
+}
+/**
+ * 다단타격 초식의 클립 해석 결과와 클립 메타(hits)를 돌려준다.
+ * 팩이 아직 로드되지 않아 폴백(baeboshin)이면 timing === null → 즉시 1방 유지(모션·피해 1:1).
+ */
+function resolveTechniqueAnim(technique) {
+  if (!technique) return null;
+  const art = (martialArtDefs() || []).find((a) => a.id === technique.artId) || null;
+  if (!art) return null;
+  registerMartialAnimPacks();
+  const resolved = resolveArtAnim(art);
+  const clip = resolved.source === "fallback" ? null : getClip(resolved.clip);
+  const timing = clip ? normalizeClipTiming(clip.userData) : null;
+  return { art, resolved, clip, timing, timeScale: computeTechniqueTimeScale(S.player, resolved) };
+}
+/** 테스트·검수용 읽기 전용 접근자: 활성 다단타격 시퀀스 요약 또는 null. */
+export function getActiveHitSequence() {
+  const seq = hitDispatcher.active;
+  if (!seq) return null;
+  return {
+    artId: seq.artId, clip: seq.clip, timeScale: seq.timeScale,
+    elapsed: seq.elapsed, nextIdx: seq.nextIdx, hitCount: seq.hits.length,
+    duration: seq.duration, cancelAfter: seq.cancelAfter,
+    dodgeCancel: seq.dodgeCancel, superArmor: seq.superArmor,
+    canDodgeCancel: hitDispatcher.canDodgeCancel(),
+    canActionCancel: hitDispatcher.canActionCancel(),
+    hasSuperArmor: hitDispatcher.hasSuperArmor(),
+    hits: seq.hits.map((h) => ({ t: h.t, dmgRatio: h.dmgRatio, ratio: h.ratio, dmg: h.dmg, sfx: h.sfx, fx: h.fx })),
+    payload: {
+      artId: seq.payload?.artId ?? null, artName: seq.payload?.artName ?? null,
+      totalDmg: seq.payload?.totalDmg ?? null, splashFactor: seq.payload?.splashFactor ?? null,
+      trained: !!seq.payload?.trained, crimeCommitted: !!seq.payload?.crimeCommitted,
+      hitLog: (seq.payload?.hitLog || []).map((e) => ({ ...e })),
+    },
+  };
+}
+/**
+ * 매 프레임 호출: 일시정지·메뉴 중에는 진행하지 않고, 플레이어가 쓰러지면 시퀀스를 강제 취소한다.
+ */
+export function stepHitDispatch(dt) {
+  const p = S.player;
+  if (!S.started || S.mapOpen || (S.wilderness && S.wilderness.eventWaiting) || S.menuOpen) return 0;
+  if (p.downed) {
+    if (hitDispatcher.active) hitDispatcher.cancel({ reason: "downed", force: true });
+    return 0;
+  }
+  return hitDispatcher.step(dt);
+}
 
 // ---------- 인물 프로필 레이어 (소림 등) 도우미 ----------
 // 메뉴 머리말·대사: 실명(직함) · 별호. npcLine 이 특수 반응(문파 경계·악명 등)을
@@ -101,9 +168,16 @@ export function hurtPlayer(amount) { // 피격 중앙 처리: 운기 중이면 �
     p.injuryT = Math.max(p.injuryT, 20);
     toast("💥 운기 중에 습격당했다! 내상을 입었다", 3200);
   }
-  p.hp -= dmg; p.hurtT = 0.3;
+  // superArmor(긴 초식·절기): HP 감소와 피격음은 그대로, 경직(hurtT)과 모션/시퀀스 중단만 건너뛴다.
+  const superArmor = hitDispatcher.hasSuperArmor();
+  p.hp -= dmg;
+  if (!superArmor) p.hurtT = 0.3;
   playSfx("hurt", Math.min(1.2, 0.5 + dmg / 20));
-  if (p.hp <= 0) downPlayer();
+  if (p.hp <= 0) {
+    // 쓰러지면 superArmor 상태여도 다단타격 시퀀스를 즉시 중단한다.
+    if (hitDispatcher.active) hitDispatcher.cancel({ reason: "downed", force: true });
+    downPlayer();
+  }
 }
 // 경공 = 전방 대시/질주 (점프가 아니다). 방향은 이동 입력이 있으면 그쪽, 없으면 바라보는 쪽.
 // 급경사는 대시로 오르고, 물 위는 대시 속도를 유지하는 동안 수면을 밟는다 (sim.js).
@@ -120,13 +194,18 @@ export function tryDash(dirX, dirZ) {
   let dx = dirX, dz = dirZ;
   if (!dx && !dz) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); }
   const len = Math.hypot(dx, dz) || 1;
+  // 경공/회피 캔슬: 진행 중 다단타격 시퀀스는 dodgeCancel === true 일 때만 취소한다.
+  // dodgeCancel === false 인 초식에서는 시퀀스(와 모션)를 보존한 채 대시만 시작한다.
+  const activeSeq = hitDispatcher.active;
+  const cancelSeqForDodge = !!activeSeq && hitDispatcher.canDodgeCancel();
+  if (cancelSeqForDodge) hitDispatcher.cancel({ reason: "dodge" });
   p.dashT = DASH_DURATION; // 최대 한계 = 기존 고정 대시 그대로 (더 길어지지 않는다)
   p.dashHold = true;       // 누르는 동안 이어지는 홀드 대시 (기력은 sim에서 틱 비례 소모)
   p.dashSpeedFactor = 1;
   p.dashDirX = dx / len; p.dashDirZ = dz / len;
   p.dashCooldownT = 0;     // 쿨다운은 대시가 끝날 때 DASH_COOLDOWN으로 건다
   p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
-  playerMesh?.playerHero?.cancelActionClip?.(); // 경공/회피 캔슬 우선순위 최상위
+  if (!activeSeq || cancelSeqForDodge) playerMesh?.playerHero?.cancelActionClip?.(); // 경공/회피 캔슬 우선순위 최상위
   trainByAction("dash"); // 경공 수련 (습득한 경공 숙련 상승)
   playSfx("dash");
   return true;
@@ -235,6 +314,172 @@ const basicAttackCombo = createBasicAttackCombo();
 /** 기본 공격 콤보 시계(초) — performance.now() 기준 실시간(테스트·비브라우저에선 Date.now 폴백) */
 const attackClockSec = () => (typeof performance !== "undefined" && typeof performance.now === "function"
   ? performance.now() / 1000 : Date.now() / 1000);
+/**
+ * 한 번의 타격 처리 — 즉시 1방(기본 공격·폴백 초식)과 다단타격의 각 hit 가 모두 이 경로를 탄다.
+ * targetsInArc[0] 이 주 대상(가장 가까운 유효 대상), 나머지는 splashFactor 만큼 광역 피해를 입는다.
+ * mark 는 다단타격 시퀀스 전체에서 1회만 처리할 항목(범죄 기록)을 공유하는 플래그 객체.
+ * @returns {{ struck: boolean, ended: boolean }}
+ */
+function applyStrikeHit({
+  technique = null, targetsInArc, dmg, ratio = 1, splashFactor = 0,
+  fx = 0, fz = 1, sfx = null, train = true, mark = null,
+}) {
+  const p = S.player;
+  const n = targetsInArc[0];
+  if (!n) return { struck: false, ended: false };
+  p.recoverGraceT = 0; // 회복 유예 중 먼저 치면 유예는 끝난다 (재도발)
+  ensureNpcMartialGrowth(n);
+  n.hp -= dmg; n.hitT = 0.3;
+  playSfx(pickHitSfx(sfx), Math.min(1.2, 0.6 + dmg / 50));
+  // 광역 스플래시: 주변 적도 함께 맞는다 (제압은 주 대상만, 나머지는 1 이상 남음)
+  if (splashFactor > 0) for (const m of targetsInArc) {
+    if (m === n) continue;
+    ensureNpcMartialGrowth(m);
+    m.hp = Math.max(1, m.hp - Math.round(dmg * splashFactor));
+    m.hitT = 0.3; m.provokedByPlayer = true;
+    gainNpcCombatGrowth(m, 0.15);
+    if (["martial", "sapa", "bandit", "hero"].includes(m.role))
+      m.hostileT = Math.max(m.hostileT || 0, 8);
+  }
+  if (train) {
+    if (technique) trainTechnique(technique);
+    else trainByAction("combat"); // 실전 수련 (검법·장법·마공 숙련 상승)
+  }
+  if (n.hp > 0) {
+    gainNpcCombatGrowth(n, 0.35); // 살아남은 NPC도 실전으로 조금 자란다
+    if (technique?.poisonDps > 0) {
+      n.poisonT = Math.max(n.poisonT || 0, technique.poisonDuration);
+      n.poisonDps = Math.max(n.poisonDps || 0, technique.poisonDps);
+      n.poisonSourceArtId = technique.artId;
+    }
+  }
+  // 밀치기: 다단타격은 hit 비율만큼 분산(피니시 40%에서 더 강하게), 즉시 1방은 전체
+  const push = technique ? (technique.push || 0) * ratio : 0.7;
+  if (technique) {
+    const dx = n.pos.x - p.pos.x, dz = n.pos.z - p.pos.z;
+    const d = Math.hypot(dx, dz) || 1;
+    n.pos.x += dx / d * push; n.pos.z += dz / d * push;
+  } else {
+    n.pos.x += fx * push; n.pos.z += fz * push;
+  }
+  const commitAssaultOnce = () => { // 다단타격 여러 hit 에서 범죄 기록이 중복 적립되지 않게 1회만
+    if (isVillain(n)) return;
+    if (mark && mark.crimeCommitted) return;
+    if (mark) mark.crimeCommitted = true;
+    commitCrime("ASSAULT", { martial: true, victim: n });
+  };
+  if (S.duel && S.duel.opponent === n) { // 비무: 패배 선언, 죽음 없음
+    const ended = n.hp <= 0;
+    if (ended) endDuel(true);
+    return { struck: true, ended };
+  }
+  if (n === M.bandit && S.banditEvent.state === "active") {
+    resolveBanditEvent(true);
+    if (S.quests.bandit_hunt) completeQuest("bandit_hunt");
+    return { struck: true, ended: true };
+  }
+  n.provokedByPlayer = true; // 내가 먼저 때렸음을 기록 (상대 반격을 정당방위로 오인 방지)
+  if (n.hp <= 0) {
+    downNpc(n);
+    questEvent("defeat", n.id); // 도시 의뢰(현상금 등) 제압 단계
+    if (n === M.hero) { S.hero.state = "down"; S.hero.timer = 20; }
+    if (S.revenge && n === M.brother) settleRevenge();
+    if (n === M.bandit && S.quests.bandit_hunt) completeQuest("bandit_hunt"); // 의뢰 보상 +8 (중복 보너스 없음)
+    else if (n.isTabooPursuit && !n.pursuitResolved) {
+      // 토벌에 맞선 대가는 일반 폭행·현상금이 아니라 토벌 해결
+      // (격퇴 시 정파 원한 상승)로 돌아온다.
+      toast(`⚔ 정파 토벌대 ${n.name}을(를) 쓰러뜨렸다. 남은 대원이 물러나면 더 강한 소집이 준비될 것이다`, 4200);
+    } else if (isVillain(n)) awardVillainDown(n);
+    else commitAssaultOnce();
+  } else {
+    // 피격 반응은 역할 하드코딩이 아니라 상황+성격으로 정한다 (behavior.js):
+    // 전력·체력·동료·의무·성격에 따라 반격/도망/항복/협상/도움 요청이 갈린다.
+    const escortDuty = n.roadEventId && (n.job === "escort" || n.job === "porter");
+    if (n.isTabooPursuit && !n.pursuitResolved) {
+      n.hostileT = Math.max(n.hostileT || 0, 20);
+      for (const a of S.npcs)
+        if (a !== n && a.isTabooPursuit && !a.pursuitResolved && a.active &&
+            !a.dead && !a.downed) a.hostileT = Math.max(a.hostileT || 0, 20);
+      return { struck: true, ended: false };
+    }
+    const decision = decideForNpc(n, escortDuty ? "escort_threat" : "attacked", {
+      homeGround: !!(S.sectAlert && S.sectAlert.stage > 0),
+      crimeSeverity: 0.55, witnessed: true,
+      negotiationValue: Math.min(1, p.gold / 60),
+    });
+    if (n === M.hero && S.locationId === "inn_village" &&
+        (S.hero.state === "patrol" || S.hero.state === "warn") &&
+        (decision.action === "attack" || decision.action === "warn" || decision.action === "call_help"))
+      S.hero.state = "fight";
+    else {
+      applyNpcDecision(n, decision, { hostileSeconds: 10, fleeSeconds: 4 });
+      if (decision.action === "surrender")
+        toast(`${n.name}: “살려주시오! 항복하겠소!” (상호작용: 항복 받기)`, 3600);
+      else if (decision.action === "negotiate")
+        toast(`${n.name}: “잠깐! 말로 합시다. 서로 피 볼 것 없지 않소.”`, 3600);
+      else if (decision.action === "call_help") {
+        let joined = 0;
+        for (const a of S.npcs)
+          if (a !== n && a.active && !a.dead && !a.downed &&
+              (isVillain(n) ? a.role === "bandit"
+                : a.role === "martial" || a.role === "sapa" || a.role === "hero") &&
+              a.pos.distanceTo(n.pos) < 28) { a.hostileT = Math.max(a.hostileT || 0, 10); joined++; }
+        toast(joined ? `${n.name}: “여기요! 도와주시오!” 동료 ${joined}명이 달려온다!`
+          : `${n.name}: “도와주시오!” 하지만 달려오는 이는 없다…`, 3600);
+      } else if (decision.action === "prepare_revenge")
+        toast(`${n.name}: “오늘의 원한은 잊지 않겠다…” 물러나며 이를 간다.`, 3600);
+    }
+    commitAssaultOnce();
+  }
+  return { struck: true, ended: false };
+}
+
+/**
+ * 다단타격 시퀀스 시작: 클립 메타의 hits 를 디스패처에 등록하고,
+ * 각 hit 시점에 현재 플레이어 pos/yaw 로 대상을 재판정해 applyStrikeHit 를 실행한다.
+ * - 피해: computeHitDamages 로 분할된 hit.dmg (합 == totalDmg)
+ * - 밀치기: technique.push * hit.ratio
+ * - trainTechnique: 시전당 1회(첫 적중 hit, trained 플래그)
+ * - poison: Math.max 유지, commitCrime·downNpc·endDuel·resolveBanditEvent·questEvent 는 해당 hit 1회
+ */
+function startHitSequence({ technique, clip, timing, timeScale, totalDmg, splashFactor, range, arcDot }) {
+  const p = S.player;
+  const clipName = typeof clip === "string" ? clip : (clip?.name || null);
+  const payload = {
+    artId: technique.artId, artName: technique.artName, clip: clipName,
+    technique, totalDmg, splashFactor, range, arcDot,
+    trained: false, crimeCommitted: false, hitLog: [],
+  };
+  const duration = Number.isFinite(clip?.userData?.duration) ? clip.userData.duration : null;
+  return hitDispatcher.start({
+    artId: technique.artId, clip: clipName, timeScale,
+    hits: timing.hits,
+    duration,
+    cancelAfter: timing.cancelAfter,
+    dodgeCancel: timing.dodgeCancel,
+    superArmor: timing.superArmor,
+    totalDmg, payload,
+    onHit: (hit, ctx) => {
+      const pl = ctx.payload;
+      const yaw = S.player.yaw;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const targetsInArc = duelStrikeTargets(S.npcs, {
+        px: p.pos.x, py: p.pos.y, pz: p.pos.z, yaw, range, arcDot,
+        duelOpponent: S.duel ? S.duel.opponent : null,
+        mustSee: technique.direction === "hidden"
+          ? (n) => navLineClear(p.pos.x, p.pos.z, n.pos.x, n.pos.z, p.pos.y) : null,
+      });
+      const res = applyStrikeHit({
+        technique, targetsInArc, dmg: hit.dmg, ratio: hit.ratio,
+        splashFactor, fx, fz, sfx: hit.sfx, train: false, mark: pl,
+      });
+      if (res.struck && !pl.trained) { pl.trained = true; trainTechnique(technique); } // 시전당 1회만 적립
+      pl.hitLog.push({ index: ctx.index, t: hit.t, dmg: hit.dmg, ratio: hit.ratio, struck: res.struck });
+      if (res.ended) hitDispatcher.cancel({ reason: "ended", force: true }); // 비무 종료·도적 사건 해결 시 남은 타격 중단
+    },
+  });
+}
+
 export function tryAttack(opts = {}) {
   const p = S.player;
   if (tryFishingAttack()) return false; // 낚시 중에는 무기 공격 대신 챔질(bite) · 감기(reeling)
@@ -299,103 +544,24 @@ export function tryAttack(opts = {}) {
     (S.gameMin < (p.weaponBuffUntil || 0) ? 10 : 0)) * dir.damageFactor *
     (technique ? technique.damageFactor : 1));
   const splashFactor = technique ? technique.splashFactor : dir.splashFactor;
-  // NPC 타격 (비무 중이면 비무 규칙, 아니면 폭행+무공 흔적)
-  for (const n of targetsInArc) {
-    p.recoverGraceT = 0; // 회복 유예 중 먼저 치면 유예는 끝난다 (재도발)
-    ensureNpcMartialGrowth(n);
-    n.hp -= dmg; n.hitT = 0.3;
-    playSfx("hit", Math.min(1.2, 0.6 + dmg / 50));
-    // 광역 스플래시: 주변 적도 함께 맞는다 (제압은 주 대상만, 나머지는 1 이상 남음)
-    if (splashFactor > 0) for (const m of targetsInArc) {
-      if (m === n) continue;
-      ensureNpcMartialGrowth(m);
-      m.hp = Math.max(1, m.hp - Math.round(dmg * splashFactor));
-      m.hitT = 0.3; m.provokedByPlayer = true;
-      gainNpcCombatGrowth(m, 0.15);
-      if (["martial", "sapa", "bandit", "hero"].includes(m.role))
-        m.hostileT = Math.max(m.hostileT || 0, 8);
-    }
-    if (technique) trainTechnique(technique);
-    else trainByAction("combat"); // 실전 수련 (검법·장법·마공 숙련 상승)
-    if (n.hp > 0) {
-      gainNpcCombatGrowth(n, 0.35); // 살아남은 NPC도 실전으로 조금 자란다
-      if (technique?.poisonDps > 0) {
-        n.poisonT = Math.max(n.poisonT || 0, technique.poisonDuration);
-        n.poisonDps = Math.max(n.poisonDps || 0, technique.poisonDps);
-        n.poisonSourceArtId = technique.artId;
-      }
-    }
-    const push = technique ? technique.push : 0.7;
-    if (technique) {
-      const dx = n.pos.x - p.pos.x, dz = n.pos.z - p.pos.z;
-      const d = Math.hypot(dx, dz) || 1;
-      n.pos.x += dx / d * push; n.pos.z += dz / d * push;
-    } else {
-      n.pos.x += fx * push; n.pos.z += fz * push;
-    }
-    if (S.duel && S.duel.opponent === n) { // 비무: 패배 선언, 죽음 없음
-      if (n.hp <= 0) endDuel(true);
-      return true;
-    }
-    if (n === M.bandit && S.banditEvent.state === "active") {
-      resolveBanditEvent(true);
-      if (S.quests.bandit_hunt) completeQuest("bandit_hunt");
-      return true;
-    }
-    n.provokedByPlayer = true; // 내가 먼저 때렸음을 기록 (상대 반격을 정당방위로 오인 방지)
-    if (n.hp <= 0) {
-      downNpc(n);
-      questEvent("defeat", n.id); // 도시 의뢰(현상금 등) 제압 단계
-      if (n === M.hero) { S.hero.state = "down"; S.hero.timer = 20; }
-      if (S.revenge && n === M.brother) settleRevenge();
-      if (n === M.bandit && S.quests.bandit_hunt) completeQuest("bandit_hunt"); // 의뢰 보상 +8 (중복 보너스 없음)
-      else if (n.isTabooPursuit && !n.pursuitResolved) {
-        // 토벌에 맞선 대가는 일반 폭행·현상금이 아니라 토벌 해결
-        // (격퇴 시 정파 원한 상승)로 돌아온다.
-        toast(`⚔ 정파 토벌대 ${n.name}을(를) 쓰러뜨렸다. 남은 대원이 물러나면 더 강한 소집이 준비될 것이다`, 4200);
-      } else if (isVillain(n)) awardVillainDown(n);
-      else commitCrime("ASSAULT", { martial: true, victim: n });
-    } else {
-      // 피격 반응은 역할 하드코딩이 아니라 상황+성격으로 정한다 (behavior.js):
-      // 전력·체력·동료·의무·성격에 따라 반격/도망/항복/협상/도움 요청이 갈린다.
-      const escortDuty = n.roadEventId && (n.job === "escort" || n.job === "porter");
-      if (n.isTabooPursuit && !n.pursuitResolved) {
-        n.hostileT = Math.max(n.hostileT || 0, 20);
-        for (const a of S.npcs)
-          if (a !== n && a.isTabooPursuit && !a.pursuitResolved && a.active &&
-              !a.dead && !a.downed) a.hostileT = Math.max(a.hostileT || 0, 20);
-        return true;
-      }
-      const decision = decideForNpc(n, escortDuty ? "escort_threat" : "attacked", {
-        homeGround: !!(S.sectAlert && S.sectAlert.stage > 0),
-        crimeSeverity: 0.55, witnessed: true,
-        negotiationValue: Math.min(1, p.gold / 60),
-      });
-      if (n === M.hero && S.locationId === "inn_village" &&
-          (S.hero.state === "patrol" || S.hero.state === "warn") &&
-          (decision.action === "attack" || decision.action === "warn" || decision.action === "call_help"))
-        S.hero.state = "fight";
-      else {
-        applyNpcDecision(n, decision, { hostileSeconds: 10, fleeSeconds: 4 });
-        if (decision.action === "surrender")
-          toast(`${n.name}: “살려주시오! 항복하겠소!” (상호작용: 항복 받기)`, 3600);
-        else if (decision.action === "negotiate")
-          toast(`${n.name}: “잠깐! 말로 합시다. 서로 피 볼 것 없지 않소.”`, 3600);
-        else if (decision.action === "call_help") {
-          let joined = 0;
-          for (const a of S.npcs)
-            if (a !== n && a.active && !a.dead && !a.downed &&
-                (isVillain(n) ? a.role === "bandit"
-                  : a.role === "martial" || a.role === "sapa" || a.role === "hero") &&
-                a.pos.distanceTo(n.pos) < 28) { a.hostileT = Math.max(a.hostileT || 0, 10); joined++; }
-          toast(joined ? `${n.name}: “여기요! 도와주시오!” 동료 ${joined}명이 달려온다!`
-            : `${n.name}: “도와주시오!” 하지만 달려오는 이는 없다…`, 3600);
-        } else if (decision.action === "prepare_revenge")
-          toast(`${n.name}: “오늘의 원한은 잊지 않겠다…” 물러나며 이를 간다.`, 3600);
-      }
-      if (!isVillain(n)) commitCrime("ASSAULT", { martial: true, victim: n });
-    }
+  // 다단타격 초식: 클립 메타(hits)가 있고 클립이 이미 로드돼 있으면 시퀀스를 스케줄링한다.
+  // 0초에 100% 피해를 주지 않고 hit 시점마다 applyStrikeHit 를 실행한다.
+  // 팩 미로드 폴백(baeboshin)이면 timing 이 null → 아래 즉시 1방 경로(모션·피해 1:1 유지).
+  const anim = technique ? resolveTechniqueAnim(technique) : null;
+  if (technique && anim?.timing && targetsInArc.length > 0) {
+    startHitSequence({
+      technique, clip: anim.clip, timing: anim.timing, timeScale: anim.timeScale,
+      totalDmg: dmg, splashFactor, range, arcDot,
+    });
     return true;
+  }
+  // 즉시 1방 (기본 공격·메타 없는/폴백 초식): 다단타격과 같은 단일 applyStrikeHit 경로
+  if (targetsInArc.length > 0) {
+    const res = applyStrikeHit({
+      technique, targetsInArc, dmg, ratio: 1, splashFactor, fx, fz,
+      sfx: "hit", train: true, mark: {},
+    });
+    return res.struck;
   }
   // 목각인형 타격: 목인은 나무·짚이라 범죄가 아니다 — 실제 내공 등급대로 휘몰아친다
   if (tryPlayerStrikeDummy(p, fx, fz, range, arcDot)) return true;
@@ -515,24 +681,19 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
   if (!hit) return false;
   if (playerMesh?.playerHero) {
     const hero = playerMesh.playerHero;
-    const art = (martialArtDefs() || []).find((a) => a.id === plan.artId) || null;
-    registerMartialAnimPacks();
-    const playNow = (r) => {
+    const anim = resolveTechniqueAnim(plan);
+    if (anim) {
+      const r = anim.resolved;
+      // 클립 재생과 다단타격 시계는 같은 timeScale(곱셈)로 동기화한다.
       hero.playClip(r.clip, {
         pack: r.pack, fade: 0.08, loop: false,
-        timeScale: p.attackSpeedFactor || r.timeScale || 1,
+        timeScale: anim.timeScale,
       });
-    };
-    const resolved = resolveArtAnim(art);
-    // 클립 팩이 아직 로드 전이면 즉시 baeboshin 폴백으로 끊김 없이 재생한다
-    playNow(resolved);
-    if (resolved.source === "fallback" && art?.anim?.pack) {
-      // 첫 시전: 팩을 1회 지연 로드한 뒤, 폴백이 아직 재생 중이면 실제 클립(palm_strike 등)으로 즉시 교체
-      ensureArtPack(art).then((bundle) => {
-        if (!bundle || hero.actionClip !== FALLBACK_ART_CLIP) return;
-        const r = resolveArtAnim(art);
-        if (r.source !== "fallback") playNow(r);
-      }).catch(() => {});
+      if (r.source === "fallback" && anim.art?.anim?.pack) {
+        // 첫 시전: 팩을 백그라운드로만 받아 둔다. 이번 시전은 즉시 1방(baeboshin)으로 유지해
+        // 모션·피해를 1:1로 맞추고, 다음 시전부터 palm_strike 모션 + 다단타격 피해가 정확히 맞는다.
+        ensureArtPack(anim.art).catch(() => {});
+      }
     }
   }
   p.energy -= plan.cost;
