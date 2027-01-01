@@ -71,8 +71,21 @@ export async function ensureArtPack(art) {
   }
 }
 
-/**
- * 무공 클립을 지연 로드 후 재생한다. 로드 전이면 폴백(fist_horse_twin)으로 즉시 끊김 없이 처리한다.
+/** 발도/납도 전환 클립 팩(anims_transition)을 지연 로드한다(실패 시 예외 없이 null). */
+export function ensureTransitionPack() {
+  registerMartialAnimPacks();
+  try {
+    return loadClipPack("anims_transition").catch((err) => {
+      console.warn("martial-anim.js: 팩 'anims_transition' 로드 실패 — 전환 없이 스왑 즉시 반영:", err?.message || err);
+      return null;
+    });
+  } catch (err) {
+    console.warn("martial-anim.js: 팩 'anims_transition' 로드 실패:", err?.message || err);
+    return Promise.resolve(null);
+  }
+}
+
+/** 무공 클립을 지연 로드 후 재생한다. 로드 전이면 폴백(fist_horse_twin)으로 즉시 끊김 없이 처리한다.
  * @param {object} rig createRig() 결과
  * @param {object} art data/martial-arts.json 항목
  * @param {object} [opts] rig.playClip 옵션 (fade, loop, timeScale, onFinished...)

@@ -98,6 +98,7 @@ export function armedWarnStep(state, ctx, guardNear, dt) {
 export const isArmed = () => S.player.armed === true;
 export function setArmed(on, silent = false) {
   S.player.armed = !!on;
+  S.player.weaponDrawn = S.player.armed; // 발도 상태와 정합 유지 (weapon-slots.js)
   if (!silent) {
     playSfx(on ? "draw" : "click");
     toast(on ? "⚔ 무장했다. 거점 안에서는 경계를 살 수 있다 (무장 버튼/T로 해제)"

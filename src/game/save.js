@@ -32,6 +32,7 @@ import { RECOVER_GRACE_SEC, sanitizeDownRecovery } from "./down-recovery.js";
 import { npcLifeState, sanitizeNpcLife } from "./npc-life.js";
 import { sanitizeOrgVaults } from "./org-vault.js";
 import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js";
+import { sanitizeActiveWeapon, sanitizeWeaponSlots } from "./weapon-slots.js";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브
@@ -665,7 +666,9 @@ export function collectSaveData() {
       disguised: p.disguised, armed: p.armed === true, accusationCount: p.accusationCount,
       injuryT: p.injuryT, satietyUntil: p.satietyUntil, drunkUntil: p.drunkUntil,
       weaponBuffUntil: p.weaponBuffUntil || 0,
+      weapon: p.weapon || "sword", weaponDrawn: p.weaponDrawn === true,
     },
+    weaponSlots: { ...(S.weaponSlots || { hip: "sword", back: null }) }, // 주무기 2슬롯 (구버전 세이브에는 없음)
     wilderness: S.wilderness ? {
       originId: S.wilderness.originId ?? null,
       worldX: S.wilderness.worldX, worldZ: S.wilderness.worldZ,
@@ -788,6 +791,10 @@ export function applySaveData(data) {
   p.credit = data.player.credit; p.heat = data.player.heat;
   p.disguised = data.player.disguised;
   p.armed = data.player.armed === true; // 구버전 세이브는 비무장
+  // 주무기 2슬롯: 구버전 세이브에는 없으니 기본값(허리 검)으로, 잘못된 값은 버린다
+  S.weaponSlots = sanitizeWeaponSlots(data.weaponSlots);
+  p.weapon = sanitizeActiveWeapon(data.player.weapon, S.weaponSlots); // 구버전은 sword
+  p.weaponDrawn = p.armed; // 구버전 세이브는 없다 — armed 와 정합 유지
   p.accusationCount = data.player.accusationCount;
   p.injuryT = data.player.injuryT;
   p.satietyUntil = data.player.satietyUntil;

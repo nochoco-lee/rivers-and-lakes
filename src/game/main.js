@@ -12,7 +12,8 @@ import { currentRealmSummary, toast, updateHud, updateJumpChargeHud } from "./ui
 import { camPitch, camYaw, setCamPitch, setCamYaw } from "./input.js";
 import { computeOrbitCamera } from "./camera-orbit.js";
 import { step } from "./sim.js";
-import { getActiveHitSequence, stepHitDispatch } from "./actions.js";
+import { getActiveHitSequence, getActiveWeaponTransition, stepHitDispatch, stepWeaponTransition } from "./actions.js";
+import { ensureTransitionPack } from "./martial-anim.js";
 import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js";
 import { restoreWilderness } from "./wilderness.js";
 import { restoreBoatVoyage } from "./river.js";
@@ -193,6 +194,8 @@ export function syncMeshes(dt = 1 / 60) {
   const p = S.player;
   // 다단타격 런타임: 매 프레임 경과·hit 발동 (메뉴·정지 중에는 진행 금지, downed 시 강제 취소)
   stepHitDispatch(dt);
+  // 주무기 2슬롯 자동 발도·납도 전환: 매 프레임 경과·swapAt 스왑·완료 시 초식 실행 (weapon-slots.js)
+  stepWeaponTransition(dt);
   updateSky();
   // 배가 실어 나른 만큼의 로컬 이동량. 갑판 위 사람의 걷기 애니메이션
   // 속도에서 빼야 서 있는 선원·승객이 제자리에서 뛰지 않는다.
@@ -243,8 +246,8 @@ export function syncMeshes(dt = 1 / 60) {
   };
   animatePerson(playerMesh, dt, personOpts);
   // 히어로 모델: 기본 보행은 AnimationMixer 클립(idle·walk), 없는 동작(공격·경공·가부좌·승마)은 위 절차 포즈를 블렌드.
-  // 무기(p.weapon: sword·dao·staff·null)와 흔들림·눈깜박임도 여기서 갱신한다.
-  playerMesh.playerHero?.update(dt, { ...personOpts, armed: p.armed, weapon: p.weapon, hurt: p.hurtT > 0, light: sun.intensity / 1.5 });
+  // 무기(p.weapon: sword·dao·staff·null)와 2슬롯(허리·등) 부착·흔들림·눈깜박임도 여기서 갱신한다.
+  playerMesh.playerHero?.update(dt, { ...personOpts, armed: p.armed, weapon: p.weapon, weaponSlots: S.weaponSlots, hurt: p.hurtT > 0, light: sun.intensity / 1.5 });
   // 타격 효과: 베는 구간에만 검 궤적, 피격 타이머가 새로 오르면 섬광
   updateSwordTrail(playerMesh.sword, p.swingT > 0.28 * 0.25 && p.swingT < 0.28 * 0.85);
   if (p.hurtT > (playerMesh.fxHurtT || 0)) spawnHit(p.pos, 0xff7a5a);
@@ -633,6 +636,8 @@ export function startNewGame(originId) {
   S.bounty = null; // 현상금 장부는 빈 상태부터 (crime.js 기본값)
   S.story = null; // 주이야기 1막은 처음부터 (story.js 기본값)
   S.lootDrops = []; S.player.armed = false; // 전리품·무장 초기화
+  S.player.weapon = "sword"; S.player.weaponDrawn = false; // 주무기·발도 상태 초기화
+  S.weaponSlots = { hip: "sword", back: null }; // 주무기 2슬롯 기본값 (허리 검)
   S.hunting = null; // 사냥 기록도 빈 상태부터 (wildlife.js 기본값)
   S.infoNetwork = null; // 개방 정보망 쿨다운도 빈 상태부터 (info-network.js)
   const origin = applyOrigin(originId);
@@ -1003,6 +1008,17 @@ export function startTestEntry(params) {
     window.__testToast = (msg, ms = 900000) => { toast(msg, ms); return msg; };
     // 다단타격 검수 훅 (?test=1 전용): 활성 시퀀스 읽기 전용 스냅숏
     window.__testHitDispatchState = () => getActiveHitSequence();
+    // 주무기 2슬롯·자동 발도/납도 검수 훅 (?test=1 전용)
+    window.__testWeaponState = () => ({
+      weapon: S.player.weapon || null, weaponDrawn: !!S.player.weaponDrawn, armed: S.player.armed === true,
+      slots: { ...S.weaponSlots },
+      transition: getActiveWeaponTransition(),
+      hitSeq: !!getActiveHitSequence(),
+      heroClip: playerMesh?.playerHero?.currentClip ?? null,
+      heroActionClip: playerMesh?.playerHero?.actionClip ?? null,
+      heroLoadout: playerMesh?.playerHero?.loadout ?? [],
+      energy: S.player.energy, techniqueCd: S.player.techniqueCd,
+    });
     window.__testPlayerStrikeDummy = (dummyIdx) => debugPlayerTapDummy(dummyIdx);
     window.__testMasteryState = () => ({
       hub: S.locationId,
@@ -1049,5 +1065,6 @@ if (!startTestEntry(testParams)) {
   await preloadNpcProfiles("inn_village"); // 시작 화면 배경(객잔 마을) NPC 도 2줄 이름표·v2 로 섭니다
   loadLocation("inn_village", "travel"); // 시작 화면 배경 + 객잔 청크 준비
 }
+ensureTransitionPack(); // 발도/납도 전환 클립 팩(anims_transition)을 백그라운드로 미리 받아 둔다 (미로드여도 스왑 즉시 경로로 동작)
 requestAnimationFrame(frame);
 
