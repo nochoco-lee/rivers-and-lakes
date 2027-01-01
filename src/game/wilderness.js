@@ -13,7 +13,7 @@ import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { BRIDGE_DECK_THICK, BRIDGE_DECK_WIDTH, allBridgePoints, bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { BRIDGE_DECK_THICK, BRIDGE_DECK_WIDTH, allBridgePoints, bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewSkirtDepth, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { distantRidgePlan } from "./distant-ridge-plan.js";
 import { surroundChunkSkipped, surroundRadius } from "./surround-lod.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
@@ -875,16 +875,19 @@ export let surroundGroup = null;
 export let surroundChunks = new Map(); // "cx,cz" -> chunk (시각 전용, 충돌 없음)
 export let surroundInfo = null; // {hubId, chunks, previews} 검증/디버그용
 export const SURROUND_CHUNK_RADIUS = 3; // 기본 36m 타일 7x7 (거점 중심 ±~126m)
+let surroundJobToken = 0; // 분할 생성 취소용 (거점 전환 시 옛 작업 폐기)
 export function disposeSurroundings() {
+  surroundJobToken++;
   if (surroundGroup) disposeChunk(surroundGroup);
   surroundGroup = null;
   surroundChunks = new Map();
   surroundInfo = null;
 }
-export function buildHubSurroundings(loc) {
+export function buildHubSurroundings(loc, opts = {}) {
   disposeSurroundings();
   const hub = hubWorldPos(loc.id);
   if (!hub) return;
+  const token = surroundJobToken;
   surroundGroup = new THREE.Group();
   surroundGroup.userData.hubSurroundings = loc.id;
   scene.add(surroundGroup);
@@ -896,19 +899,23 @@ export function buildHubSurroundings(loc) {
   const layout = hubLayoutOf(loc.id);
   const b = layout && layout.bounds;
   const radius = Math.max(SURROUND_CHUNK_RADIUS, surroundRadius(b));
+  // 도착 프레임 멈춤 방지: 청크·이웃 프리뷰 생성을 작업 목록으로 만들어
+  // defer면 프레임당 시간 예산 안에서 나눠 실행한다. 가까운 청크부터 만든다.
+  const tasks = [];
   for (let dx = -radius; dx <= radius; dx++)
     for (let dz = -radius; dz <= radius; dz++) {
       const cx = pcx + dx, cz = pcz + dz;
-      if (b) { // 청크 중심(거점 로컬)이 bounds 안쪽 깊숙하면 스킵
-        const lx = cx * CHUNK + CHUNK / 2 - hub.x, lz = cz * CHUNK + CHUNK / 2 - hub.z;
-        if (surroundChunkSkipped(b, lx, lz)) continue;
-      }
-      const chunk = buildWildChunk(cx, cz, ctx);
-      surroundChunks.set(cx + "," + cz, chunk);
-      // 거리 LOD 등록 (거점 로컬 좌표 기준). 큰 도시에서는 반대편 외곽을 그리지 않는다.
-      S.lodGroups.push({ group: chunk.group, props: chunk.propGroups || [],
-        propsVisible: true,
-        x: cx * CHUNK + CHUNK / 2 - hub.x, z: cz * CHUNK + CHUNK / 2 - hub.z, labels: [] });
+      const lx = cx * CHUNK + CHUNK / 2 - hub.x, lz = cz * CHUNK + CHUNK / 2 - hub.z;
+      if (b && surroundChunkSkipped(b, lx, lz)) continue;
+      tasks.push({ dist: Math.hypot(lx, lz), run: () => {
+        const chunk = buildWildChunk(cx, cz, ctx);
+        surroundChunks.set(cx + "," + cz, chunk);
+        // 분할 생성 중 먼 청크가 한 프레임 번쩍이지 않게 LOD 거리 밖은 숨겨 시작
+        const p = S.player && S.player.pos;
+        if (p && Math.hypot(lx - p.x, lz - p.z) > 249) chunk.group.visible = false;
+        S.lodGroups.push({ group: chunk.group, props: chunk.propGroups || [],
+          propsVisible: true, x: lx, z: lz, labels: [] });
+      } });
     }
   // 가까운 이웃 거점은 프리뷰 실루엣으로 미리 보인다 (예: 낙양에서 개방 분타).
   // 병합 메시라 싸므로 거리 LOD(249m에서 숨김)에 등록하지 않는다 — 예전에는
@@ -921,13 +928,38 @@ export function buildHubSurroundings(loc) {
     if (rectDist > HUB_PREVIEW_LOAD_DIST) continue;
     const other = locationById(h.id);
     if (!other) continue;
-    const group = buildHubPreview(other);
-    group.position.set(hw.x - hub.x, hubBaseElevation(other.id), hw.z - hub.z);
-    surroundGroup.add(group);
-    setHubPreviewFade(group, rectDist);
     previews++;
+    tasks.push({ dist: rectDist, run: () => {
+      const group = buildHubPreview(other);
+      group.position.set(hw.x - hub.x, hubBaseElevation(other.id), hw.z - hub.z);
+      surroundGroup.add(group);
+      setHubPreviewFade(group, rectDist);
+    } });
   }
-  surroundInfo = { hubId: loc.id, chunks: surroundChunks.size, previews };
+  tasks.sort((a, c) => a.dist - c.dist);
+  surroundInfo = { hubId: loc.id, chunks: 0, previews, pending: tasks.length };
+  const finish = () => {
+    if (token !== surroundJobToken) return;
+    surroundInfo = { hubId: loc.id, chunks: surroundChunks.size, previews, pending: 0 };
+  };
+  if (!opts.defer || typeof requestAnimationFrame !== "function") {
+    for (const t of tasks) t.run();
+    finish();
+    return;
+  }
+  let i = 0;
+  const step = () => {
+    if (token !== surroundJobToken || !surroundGroup) return; // 거점 전환됨
+    const t0 = performance.now();
+    while (i < tasks.length && performance.now() - t0 < 8) tasks[i++].run();
+    if (surroundInfo) {
+      surroundInfo.chunks = surroundChunks.size;
+      surroundInfo.pending = tasks.length - i;
+    }
+    if (i < tasks.length) requestAnimationFrame(step);
+    else finish();
+  };
+  requestAnimationFrame(step);
 }
 let distantRidge = null, distantAt = null;
 function updateDistantRidge(w, originX, originZ, pcx, pcz) {
@@ -1063,7 +1095,7 @@ export function buildHubPreview(loc) {
   const layout = hubLayoutOf(loc.id);
   let plan;
   if (layout) {
-    plan = hubPreviewPlan(layout);
+    plan = hubPreviewPlan(layout, { skirtDepth: hubPreviewSkirtDepth(loc.id) });
   } else {
     // 레이아웃이 없는 거점 폴백: 경계 크기 미상이라 작은 마을 실루엣만 세운다.
     const boxes = [
@@ -1112,7 +1144,7 @@ export function updateHubPreviews() { // 경계까지 620m부터 실루엣을 �
     if (dist <= 1100) preloadNpcProfiles(h.id);
     const has = hubPreviews.has(h.id);
     if (rectDist <= HUB_PREVIEW_LOAD_DIST && !has) {
-      if (hubPreviewWouldFloat(h.id)) continue; // 평평한 미리보기 원반이 하천 골짜기·낮은 지형 위에 뜨는 거점(아미산·낙양·화산…)은 생략
+      // 떠 보이는 거점도 생략하지 않는다: 원반 없이 벽을 연장한 실루엣을 세운다
       const loc = locationById(h.id);
       if (!loc) continue;
       const group = buildHubPreview(loc);

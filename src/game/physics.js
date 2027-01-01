@@ -268,15 +268,35 @@ export function spawnSurfaceHeight(x, z) {
 export function safeSpawnNear(x, z) {
   const b = S.bounds;
   const clampB = (v, lo, hi) => Math.max(lo + 0.6, Math.min(hi - 0.6, v));
-  for (const r of [0, 1.6, 3.2, 4.8, 6.4, 8.5]) {
-    const angles = r === 0 ? [0] : [0, 1, 2, 3, 4, 5, 6, 7].map((i) => i * Math.PI / 4);
+  const free = (cx, cz) => {
+    const y = spawnSurfaceHeight(cx, cz);
+    const blocked = nearColliders(cx, cz).some((c) =>
+      colliderWithin(c, cx, cz, 0.45) && c.top > y + 0.55 &&
+      !(c.bottom != null && y + 1.8 <= c.bottom));
+    return blocked ? null : { x: cx, y, z: cz };
+  };
+  // 도착 지점이 큰 건물과 겹치면 반경 8.5m로는 빠져나가지 못해 건물 안에서
+  // 시작했다. 탐색 반경을 넓히고 각도도 촘촘히 본다.
+  for (const r of [0, 1.6, 3.2, 4.8, 6.4, 8.5, 12, 16, 22, 30, 42, 60]) {
+    const n = r <= 8.5 ? 8 : 16;
+    const angles = r === 0 ? [0]
+      : Array.from({ length: n }, (_, i) => i * Math.PI * 2 / n + r * 0.31);
     for (const a of angles) {
-      const cx = clampB(x + Math.cos(a) * r, b.minX, b.maxX);
-      const cz = clampB(z + Math.sin(a) * r, b.minZ, b.maxZ);
-      const y = spawnSurfaceHeight(cx, cz);
-      const blocked = nearColliders(cx, cz).some((c) => colliderWithin(c, cx, cz, 0.45) && c.top > y + 0.55);
-      if (!blocked) return { x: cx, y, z: cz };
+      const hit = free(clampB(x + Math.cos(a) * r, b.minX, b.maxX),
+        clampB(z + Math.sin(a) * r, b.minZ, b.maxZ));
+      if (hit) return hit;
     }
+  }
+  // 그래도 못 찾으면 거점 전체 격자를 가까운 순으로 훑는다. 막힌 원래 자리를
+  // 그대로 반환해 건물 안에서 시작하는 일은 없게 한다.
+  const grid = [];
+  for (let gx = b.minX + 1.5; gx <= b.maxX - 1.5; gx += 3)
+    for (let gz = b.minZ + 1.5; gz <= b.maxZ - 1.5; gz += 3)
+      grid.push([Math.hypot(gx - x, gz - z), gx, gz]);
+  grid.sort((p, q) => p[0] - q[0]);
+  for (const [, gx, gz] of grid) {
+    const hit = free(gx, gz);
+    if (hit) return hit;
   }
   const fx = clampB(x, b.minX, b.maxX), fz = clampB(z, b.minZ, b.maxZ);
   return { x: fx, y: spawnSurfaceHeight(fx, fz), z: fz };
