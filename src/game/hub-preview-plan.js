@@ -13,8 +13,8 @@ export const HUB_PREVIEW_LOAD_DIST = 620;
 export const HUB_PREVIEW_DROP_DIST = 700;
 /** 페이드: LOAD_DIST에서 투명, 이 거리에서 완전히 드러난다. */
 export const HUB_PREVIEW_FADE_FULL_DIST = 380;
-/** 실루엣 예산: 병합 메시 1개 + 물 1개 + 등롱 점 1개, 삼각형 상한. */
-export const HUB_PREVIEW_MAX_MESHES = 3;
+/** 실루엣 예산: 병합 메시 1개 + 지면 격자 1개 + 물 1개 + 등롱 점 1개, 삼각형 상한. */
+export const HUB_PREVIEW_MAX_MESHES = 4;
 export const HUB_PREVIEW_MAX_TRIANGLES = 12000;
 export const HUB_PREVIEW_MAX_LANTERNS = 160;
 export const HUB_PREVIEW_MAX_TREES = 48;
@@ -44,6 +44,17 @@ export function hubPreviewOpacity(rectDist, aboard = false) {
   if (aboard) fade *= Math.max(0, Math.min(1, rectDist / HUB_PREVIEW_BOAT_FADE_DIST));
   return fade;
 }
+/** 지면 격자는 경계에 이만큼 가까워지면 사라진다. 실제 지형 청크(플레이어
+ *  주변 180m)가 이미 깔린 구간에서 단색 지면판이 그 위를 덮으면, 물가에서
+ *  거대한 연두색 판이 물 위로 뻗은 것처럼 보인다 (2027-01-02 무한 서쪽
+ *  보고: 경계 12m 밖, 하천 수면 0.8m 위로 기준고도 1.3m 지면판이 뻗음). */
+export const HUB_PREVIEW_GROUND_FADE_NEAR = 60;
+export const HUB_PREVIEW_GROUND_FADE_FAR = 180;
+export function hubPreviewGroundOpacity(rectDist, aboard = false) {
+  const t = (rectDist - HUB_PREVIEW_GROUND_FADE_NEAR) /
+    (HUB_PREVIEW_GROUND_FADE_FAR - HUB_PREVIEW_GROUND_FADE_NEAR);
+  return hubPreviewOpacity(rectDist, aboard) * Math.max(0, Math.min(1, t));
+}
 
 const rotXZ = (x, z, ry) => ry
   ? [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)]
@@ -57,7 +68,8 @@ const rotXZ = (x, z, ry) => ry
  */
 export function hubPreviewPlan(layout, opts = {}) {
   const boxes = [], cones = [], waters = [], lanterns = [];
-  if (!layout || !layout.bounds) return { boxes, cones, waters, lanterns, triangles: 0 };
+  if (!layout || !layout.bounds)
+    return { boxes, cones, waters, lanterns, ground: null, triangles: 0 };
   const b = layout.bounds;
   // grounded(떠 보이는 거점): 평평한 지면 원반·길을 생략하고 건물 벽을
   // skirtDepth만큼 아래로 연장해 지형에 닿게 한다. 실루엣 자체는 생략하지
@@ -69,11 +81,35 @@ export function hubPreviewPlan(layout, opts = {}) {
   // 벽 연장 박스: 윗면(top)은 그대로 두고 아래로만 늘린다.
   const wallBox = (w, h, d, color, x, top, z, rotY = 0) =>
     box(w, h + skirt, d, color, x, top - (h + skirt) / 2, z, 0, rotY);
+  // 지면: 경계 사각형 격자. 예전엔 경계+24m 단색 상자 한 장이라, 하천이
+  // 경계를 스치는 거점(무한 서쪽 등)에서는 지면판이 수면 위로 그대로 뻗어
+  // 거대한 연두색 판으로 보였다. 이제 정점 높이를 실제 지형에 맞추고,
+  // 기준고도보다 0.75m 넘게 낮은 셀(하천 바닥·물가)은 비워 물이 드러나게
+  // 한다. groundSampleAt(x,z)는 기준고도 대비 지형 높이(m)를 돌려준다.
+  let ground = null;
   if (!grounded) {
-    // 지면: 원형 디스크가 아니라 경계 사각형 모양으로 (도착 영역과 같은 모양).
-    box(b.maxX - b.minX + 24, 0.5, b.maxZ - b.minZ + 24,
-      layout.ground?.color ?? 0x7fae56,
-      (b.minX + b.maxX) / 2, -0.27, (b.minZ + b.maxZ) / 2);
+    const minX = b.minX - 12, maxX = b.maxX + 12;
+    const minZ = b.minZ - 12, maxZ = b.maxZ + 12;
+    const cols = Math.max(8, Math.min(24, Math.round((maxX - minX) / 26)));
+    const rows = Math.max(8, Math.min(24, Math.round((maxZ - minZ) / 26)));
+    const sampleAt = typeof opts.groundSampleAt === "function"
+      ? opts.groundSampleAt : () => 0;
+    const heights = [], omit = [];
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= cols; i++) {
+        const x = minX + (maxX - minX) * i / cols;
+        const z = minZ + (maxZ - minZ) * j / rows;
+        const rel = sampleAt(x, z);
+        heights.push(Number.isFinite(rel) ? rel : 0);
+      }
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const corners = [j * (cols + 1) + i, j * (cols + 1) + i + 1,
+          (j + 1) * (cols + 1) + i, (j + 1) * (cols + 1) + i + 1];
+        omit.push(corners.some((k) => heights[k] < -0.75));
+      }
+    ground = { minX, maxX, minZ, maxZ, cols, rows,
+      color: layout.ground?.color ?? 0x7fae56, heights, omit };
   }
   for (const road of grounded ? [] : layoutRoadSegments(layout)) {
     box(road.w, 0.06, road.d, road.color ?? 0xcbb98a, road.x,
@@ -141,7 +177,8 @@ export function hubPreviewPlan(layout, opts = {}) {
     const p = lamps[i];
     lanterns.push({ x: p.x, y: (p.baseY || 0) + 2.6, z: p.z, color: p.color ?? 0xffa050 });
   }
-  const triangles = (boxes.length + waters.length) * 12 +
+  const groundCells = ground ? ground.omit.filter((o) => !o).length : 0;
+  const triangles = (boxes.length + waters.length) * 12 + groundCells * 2 +
     cones.reduce((s, c) => s + c.seg * 4, 0);
-  return { boxes, cones, waters, lanterns, triangles, grounded, skirtDepth: skirt };
+  return { boxes, cones, waters, lanterns, ground, triangles, grounded, skirtDepth: skirt };
 }

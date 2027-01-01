@@ -175,11 +175,13 @@ test("프리뷰 계획: 전 거점 병합 예산·등롱·지면 사각형·이�
       `${layout.id} 등롱 점 ${plan.lanterns.length}`);
     assert.ok(plan.lanterns.length > 0, `${layout.id} 밤 등롱 단서`);
     assert.ok(plan.boxes.length > 10, `${layout.id} 실루엣 건물 덩어리`);
-    // 지면은 경계 사각형+24m 모양 (원형 디스크 아님)
-    const ground = plan.boxes[0];
+    // 지면은 경계 사각형+24m 격자 (원형 디스크·단색 상자 아님 —
+    // 단색 상자는 하천 위로 뻗어 거대한 판으로 보였다)
+    const ground = plan.ground;
     const b = layout.bounds;
-    assert.equal(ground.w, b.maxX - b.minX + 24);
-    assert.equal(ground.d, b.maxZ - b.minZ + 24);
+    assert.ok(ground, `${layout.id} 지면 격자`);
+    assert.equal(ground.maxX - ground.minX, b.maxX - b.minX + 24);
+    assert.equal(ground.maxZ - ground.minZ, b.maxZ - b.minZ + 24);
     assert.ok(!("label" in plan), `${layout.id} 이름표 없음`);
     // 로컬 y는 기준고도 0 기준 — 렌더링 쪽에서 그룹 y를 기준고도로 올린다
     for (const box of plan.boxes) assert.ok(box.y - box.h / 2 >= -0.6,
