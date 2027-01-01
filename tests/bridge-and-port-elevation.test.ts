@@ -212,3 +212,17 @@ test("wilderness.js: 다리·나루터 높이가 절대 gy 고정 상수가 아�
   const bare = block.match(/gy\s*\+\s*(?!P\.)[0-9.]/g) || [];
   assert.deepEqual(bare, [], `gy 고정 상수 ${bare.length}개 남음`);
 });
+
+test("야외 거점 미리보기: 하천이 패드를 뚫은 아미산·낙양 등 원반이 뜨는 거점은 미리보기를 생략한다", () => {
+  // 평평한 미리보기 원반(hubBase 높이)이 하천 골짜기 위에 떠 보이는 거점 — 아미산(27.3m)·낙양(16.6m)·
+  // 화산(7.8m)·곤륜(5.8m). 이 밖의 거점은 미리보기를 그대로 세운다.
+  assert.equal(terrain.hubPreviewWouldFloat("emei"), true);
+  assert.equal(terrain.hubPreviewWouldFloat("luoyang"), true);
+  assert.equal(terrain.hubPreviewWouldFloat("huashan"), true);
+  assert.equal(terrain.hubPreviewWouldFloat("hangzhou"), false);
+  assert.equal(terrain.hubPreviewWouldFloat("shaolin"), false);
+  // 아미산·낙양은 하천이 거점 패드를 뚫는다(패드 71.1m vs 장강 52.6m · 20.0m vs 황하 11.45m)
+  assert.equal(terrain.hubPadCarved("emei"), true);
+  assert.equal(terrain.hubPadCarved("luoyang"), true);
+  assert.equal(terrain.hubPadCarved("hangzhou"), false);
+});

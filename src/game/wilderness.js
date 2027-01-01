@@ -13,7 +13,7 @@ import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
 import { TEXTURE_TILE_METERS, texturedMat } from "./textures.js";
 import { addCircleWaterZone, addCollider, addCircleCollider, addRotatedPlatform, addRotatedRamp, addRotatedWaterZone, colliders, platforms, ramps, waterZones, clearTerrain, replaceTerrainFromChunks } from "./physics.js";
-import { bridgePlan, hubBaseElevation, hubPadCarved, hubPadYieldsRiver, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
+import { bridgePlan, hubBaseElevation, hubPadYieldsRiver, hubPreviewWouldFloat, lakeAtWorld, lakesInRect, portPlan, riverElevationAt, siteAtWorldChunk, terrainBaseHeight, wildTerrainHeight, wildTerrainSample } from "./wild-terrain.js";
 import { WOOD, bamboo, makeNpc, shrub, tree } from "./characters.js";
 import { building, lanternAt, pineAt, rockAt } from "./hub-templates.js";
 import { collectOccluders, disposeChunk, loadLocation, saveChunkState, spawnBrother } from "./hub-chunk.js";
@@ -920,7 +920,7 @@ export function updateHubPreviews() { // 경계까지 620m부터 실루엣을 �
     if (dist <= 1100) preloadNpcProfiles(h.id);
     const has = hubPreviews.has(h.id);
     if (rectDist <= HUB_PREVIEW_LOAD_DIST && !has) {
-      if (hubPadCarved(h.id)) continue; // 하천이 패드를 뚫은 거점(아미산·낙양)은 평평한 미리보기가 골짜기 위에 뜬다
+      if (hubPreviewWouldFloat(h.id)) continue; // 평평한 미리보기 원반이 하천 골짜기·낮은 지형 위에 뜨는 거점(아미산·낙양·화산…)은 생략
       const loc = locationById(h.id);
       if (!loc) continue;
       const group = buildHubPreview(loc);

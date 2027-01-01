@@ -645,6 +645,34 @@ export function hubPadCarved(hubId) {
   return hubPadYieldsRiver(pw.x, pw.z);
 }
 
+const _previewFloatCache = new Map();
+/** 야외 거점 미리보기(평평한 원반·건물 실루엣)가 지형 위에 떠 보이게 되는 거점인가.
+ *  미리보기 원반은 hubBase 높이의 평면인데, 그 안에 하천이 패드를 뚫고 지나가거나(아미산·낙양)
+ *  지형이 2.5m 넘게 낮아지는 곳(화산 자락·곤륜)이 있으면 원반 가장자리가 허공에 뜬다.
+ *  이런 거점은 미리보기를 세우지 않는다(거점에 닿으면 거점 씬이 정상 로드된다). */
+export function hubPreviewWouldFloat(hubId) {
+  if (_previewFloatCache.has(hubId)) return _previewFloatCache.get(hubId);
+  let res = false;
+  const layout = hubLayoutOf(hubId); const b = layout && layout.bounds;
+  if (b) {
+    if (hubPadCarved(hubId)) res = true;
+    else {
+      const hw = hubWorldPos(hubId), base = hubBaseElevation(hubId);
+      const rad = Math.max(Math.abs(b.minX), b.maxX, Math.abs(b.minZ), b.maxZ) + 6;
+      let minT = Infinity;
+      for (let r = 24; r <= rad && minT > base - 2.5; r += 24)
+        for (let a = 0; a < 12; a++) {
+          const x = hw.x + Math.cos(a * Math.PI / 6) * r, z = hw.z + Math.sin(a * Math.PI / 6) * r;
+          const t = wildTerrainHeight(x, z);
+          if (t < minT) minT = t;
+        }
+      res = base - minT > 2.5;
+    }
+  }
+  _previewFloatCache.set(hubId, res);
+  return res;
+}
+
 // ---------- 야외 다리·나루터 계획 (wilderness.js 렌더·물리와 테스트가 같은 수식을 쓴다) ----------
 // 2027-01-01: 예전엔 wilderness.js 가 상판·부두를 절대 gy=0 에 세워 상승 하천(장강 47m·위수 44m·
 // 아메 52.6m)에서 70m 아래 묻혔다. 이제 실제 수면(riverElevationAt)과 양안 지형으로 높이를 정한다.
