@@ -27,6 +27,7 @@ import { buildLuoyangPilot } from "./luoyang-pilot.js";
 import { buildWuhanYellowCrane } from "./wuhan-yellow-crane.js";
 import { luoyangSignDrop, cityAvenueSignDrop } from "./luoyang-buildings.js";
 import { buildCityAvenuePilot, AVENUE_BATCH1_HUBS, isCityAvenueHub } from "./city-avenue-pilot.js";
+import { AVENUE_BATCH2_HUBS } from "./city-avenue-pilot.js";
 import { roadDetailPoints } from "./ground-detail.js";
 import { gateJoinPlan } from "./gate-join-plan.js";
 import { buildArenaStage } from "./arena-kit.js";
@@ -708,6 +709,8 @@ export function buildHubFromLayout(loc, layout) {
   if (loc && loc.id === "luoyang") buildLuoyangPilot(layout, loc);
   // 대도시 대로 생활화 1차(2027-01-01): 개봉·서안·항주 — 같은 공용 빌더에 도시 테마를 주입해 옵트인
   if (loc && AVENUE_BATCH1_HUBS.includes(loc.id)) buildCityAvenuePilot(layout, loc);
+  // 대도시 대로 생활화 2차(2027-01-02): 소주·성도·양주·금릉 — 같은 공용 빌더(avenueThemeFor)로 옵트인
+  if (loc && AVENUE_BATCH2_HUBS.includes(loc.id)) buildCityAvenuePilot(layout, loc);
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
   // 인물 프로필 레이어: 전 29거점(소림 포함)이 거점별 JSON(data/npc-profiles/{hubId}.json)을 미리 받아 둔
   // 캐시(npcProfilesFor)에서 읽는다 — 소림 프로필 디렉터리 통합(2026-12-31).

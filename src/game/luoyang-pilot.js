@@ -10,7 +10,7 @@ import { M } from "./state.js";
 import { mat, glowMat, partToGeometry, registerLantern } from "./scene.js";
 import { addCollider, addCircleCollider } from "./physics.js";
 import { tagOccluderMesh } from "./occluder.js";
-import { LUOYANG_THEME, themeFor } from "./city-themes.js";
+import { LUOYANG_THEME, avenueThemeFor } from "./city-themes.js";
 import {
   avenueStreetPlan, avenueHeroPart, streetPartGeometry, LUOYANG_STREET_VERSION,
 } from "./luoyang-street.js";
@@ -77,7 +77,7 @@ function collidersOf(list) {
 // (지오메트리는 userData.shared 라 청크 unload 때 dispose 되지 않으므로, 매번 새로 굽으면 샌다)
 const _geoCache = new WeakMap();
 
-export function cityAvenueGeometries(layout, theme = themeFor(layout && layout.id)) {
+export function cityAvenueGeometries(layout, theme = avenueThemeFor(layout && layout.id)) {
   if (!layout || !theme || layout.id !== theme.id) return null;
   let c = _geoCache.get(layout);
   if (c) return c;
@@ -102,7 +102,7 @@ export function luoyangPilotGeometries(layout) {
   return cityAvenueGeometries(layout, LUOYANG_THEME);
 }
 
-export function buildCityAvenuePilot(layout, loc, theme = themeFor(loc && loc.id)) {
+export function buildCityAvenuePilot(layout, loc, theme = avenueThemeFor(loc && loc.id)) {
   if (!loc || !theme || loc.id !== theme.id || !layout || layout.id !== theme.id) return null;
   const cached = cityAvenueGeometries(layout, theme);
   if (!cached) return null;

@@ -1,4 +1,4 @@
-// city-themes.js — 대도시 대로 생활화 공용 테마 (2027-01-01, 순수·THREE 비의존)
+// city-themes.js — 대도시 대로 생활화 공용 테마 (2027-01-01 1차 → 2027-01-02 2차: 소주·성도·양주·금릉, 순수·THREE 비의존)
 //
 // 낙양 파일럿(2026-12-31)을 1픽셀도 바꾸지 않으면서 개봉·서안·항주까지 같은 공용 빌더
 // (luoyang-street.js / luoyang-buildings.js / luoyang-pilot.js)에 도시별 팔레트·설정을 주입한다.
@@ -9,6 +9,11 @@
 //      - 개봉(kaifeng): 황하 도읍·송나라 번화 장터 — 황금·남청·벽돌, 오색 비단 차양, 국화·모란, 상업 활기
 //      - 서안(xian): 장안 고도·당풍 성곽 — 주홍·청회·황토, 주칠 회랑·겹처마 강조, 청회 기와·석등·석비
 //      - 항주(hangzhou): 강남 수향·운하 — 청옥·백벽·먹기와, 옥빛·연분홍·상아 차양, 연꽃·대나무·매화, 물가 석등
+//  · 2차 4도시(2027-01-02)는 CITY_AVENUE_BATCH2_THEMES + avenueThemeFor 로 더한다(themeFor 의 1차 계약 불변):
+//      - 소주(suzhou): 강남 원림·자수·단아한 수향 — 백벽·먹기와·연청, 대나무·매화·연꽃 화분, 주칠 없는 목조·청석
+//      - 성도(chengdu): 촉중 비단·대나무·차관 — 취록·적갈·금황, 촉금 차양, 대나무·모란·국화, 다관 탁자 넉넉
+//      - 양주(yangzhou): 대운하 염상 부호·화려한 풍류 밤거리 — 연금·청회·진주백, 호박·금빛·남청 차양, 두 대로(±128.8)
+//      - 금릉(nanjing): 육조 고도·장엄한 강남 도읍 — 진홍·청자·현석, 겹처마 강조, 단풍·매화·대나무, 남문 전정 보호
 //  · 테마는 데이터만 담는다(함수 없음). 모든 좌표는 레이아웃 + 시드로 결정론적이다.
 import { HZ_FISHING } from "./fishing-rules.js";
 
@@ -16,8 +21,15 @@ import { HZ_FISHING } from "./fishing-rules.js";
 export const CITY_AVENUE_HUBS = ["luoyang", "kaifeng", "xian", "hangzhou"];
 // 1차 배치(이번 작업에서 새로 옵트인한 3곳). 낙양은 기존 buildLuoyangPilot 경로를 그대로 탄다.
 export const AVENUE_BATCH1_HUBS = ["kaifeng", "xian", "hangzhou"];
+// 2차 배치(2027-01-02): 소주·성도·양주·금릉 — 같은 공용 빌더에 도시 테마를 주입해 옵트인.
+// (기존 1차 테스트 계약을 깨지 않도록 CITY_AVENUE_HUBS 는 1차 4곳 그대로 두고, 2차 테마는
+//  CITY_AVENUE_BATCH2_THEMES + avenueThemeFor 로 조회한다. themeFor 는 1차 계약 그대로.)
+export const AVENUE_BATCH2_HUBS = ["suzhou", "chengdu", "yangzhou", "nanjing"];
+// 공용 빌더에 옵트인한 1·2차 7곳(낙양 제외)과 전체 8곳.
+export const CITY_AVENUE_EXTRA_HUBS = [...AVENUE_BATCH1_HUBS, ...AVENUE_BATCH2_HUBS];
+export const CITY_AVENUE_ALL_HUBS = ["luoyang", ...CITY_AVENUE_EXTRA_HUBS];
 export function isCityAvenueHub(id) {
-  return CITY_AVENUE_HUBS.includes(id);
+  return CITY_AVENUE_ALL_HUBS.includes(id);
 }
 
 // 낙양 파일럿 원본 색 상수(luoyang-street.js 의 LY 와 같은 값)
@@ -248,14 +260,261 @@ export const HANGZHOU_THEME = {
   protect: [HANGZHOU_PIER_PROTECT],
 };
 
+// ---------- 소주: 강남 원림·자수·단아한 수향 ----------
+// 백벽·먹기와·연청(회청) 3색조 · 연청·상아·은빛 자수 차양 · 대나무·매화·연꽃 화분(단정한 원림) ·
+// 은은한 주칠 없는 목조·청석 석등 리듬. 대로 폭 19.6 → 중심 10.2m 통행로.
+export const SUZHOU_THEME = {
+  id: "suzhou", name: "소주",
+  version: "city-avenue-street-v1",
+  buildingVersion: "city-avenue-buildings-v1",
+  seed: "suzhou-avenue-batch2",
+  colors: {
+    ...LY_COLORS,
+    wood: 0x4a4038, woodDark: 0x2c2824, woodLight: 0x8a7a68, bamboo: 0x8fb87a,
+    vermilion: 0x46606a, vermilionDark: 0x33484f, gold: 0xc8b87a,
+    stone: 0xc4ccc8, stoneDark: 0x8a9694, stoneLight: 0xe0e4e0,
+    tileDark: 0x2c3036, tileGrey: 0x3d444c,
+    boardWood: 0x3a3530, boardPaper: 0xf0ece0,
+  },
+  avenueMinW: 18, centerClear: 5.1, plazaClear: 5.7, // 대로 폭 19.6 → 중심 10.2m 통행로
+  streetWidth: [13, 16], streetAlong: null, streetVert: null, streetInset: 0.8, streetSpread: 0.55, // 14m 골목도 중앙 9m 확보
+  skipOwnRoad: true, crossClear: true, routeSlack: 1.35, streetBudget: 70, streetGap: [21, 6],
+  postOffsets: [-0.55, 0.55, 1.2],
+  xos: [2.0, 2.45, 1.55, 2.85, 1.2, -1.0],
+  stringGap: 20.2, stringJitter: 1.2,
+  slotGap: 3.8, slotJitter: 0.8, zJitter: 1.0,
+  archZ: null, avenueLanternZ: null,
+  maxCarts: 6, maxStoneLanterns: 40, maxLights: 22, maxStringLights: 10,
+  cycle: ["stall", "potted", "peony", "goods", "bench", "potted", "stall", "peony",
+    "goods", "table", "potted", "lantern", "cart"],
+  // 연청·상아·은빛 자수 차양
+  stallColors: [0x8fb0b8, 0xf0e8d4, 0xd8dde0, 0x6f98a4, 0xe4dcc8],
+  woodColors: [0xd2c8b4, 0xc2b49c, 0xddd4c0],
+  barrelColors: [0xb08a62, 0x9a7650, 0xc29a70],
+  sackColors: [0xd9c9a4, 0xc9b489, 0xe0d3b0],
+  crateColors: [0xb08a5a, 0x9a7448, 0xc09a6a],
+  jarColors: [0x9fc4c0, 0xf0ece0, 0x8fb0b8, 0xd8d0c0],
+  leafColors: [0x3f7a4c, 0x4a8a56, 0x2f6a44],
+  bloomColors: [0xf0b8c8, 0xf6f0f2, 0xe88aa8, 0xf2d4e0, 0xf2c14e],
+  cartColors: [0x9a8a70, 0x84765e],
+  chairColors: [0xd0c090, 0xc2b07a],
+  // 대나무·매화·연꽃 화분 변주
+  plantVariants: [
+    { kind: "bamboo", blooms: false },
+    { kind: "plum", blooms: true },
+    { kind: "lotus", blooms: true },
+  ],
+  plumWoodColors: [0x6a4a3a, 0x55402f],
+  bulb: { amber: 0xffd8a0, red: 0x9fd4cc }, // 상아빛 ↔ 연청빛 은은한 교대
+  glowPane: { color: 0xffe6c8, intensity: 0.68 },
+  buildingPalettes: [
+    { id: "suzhou-white-slate", wall: 0xece8dc, trim: 0x2f3338, pillar: 0x46606a, cloth: [0x8fb0b8, 0xf0e8d4], beam: 0x343a40 },
+    { id: "suzhou-slate-white", wall: 0xdce4e2, trim: 0x2a3236, pillar: 0x4a6a74, cloth: [0xd8dde0, 0x8fb0b8], beam: 0x333a40 },
+    { id: "suzhou-ivory-slate", wall: 0xf2eee2, trim: 0x30363a, pillar: 0x3f5a64, cloth: [0xf0e8d4, 0xd8dde0], beam: 0x363c42 },
+  ],
+  buildingCycle: ["gable-shop", "lean-to", "two-story", "gable-shop", "lean-to", "double-eave"],
+  tileLift: 0.10,
+  accent: "garden-lattice",
+  protect: [],
+};
+
+// ---------- 성도: 촉중(蜀中) 비단·대나무·차관·풍요 ----------
+// 취록(비취)·적갈·금황 3색조 · 촉금(蜀錦) 붉은·금빛·비취 차양 · 풍성한 대나무 + 모란/국화 ·
+// 다관·탁자·의자·술독이 넉넉한 활기찬 저잣거리. 대로 폭 22.4 → 중심 13.0m 통행로.
+export const CHENGDU_THEME = {
+  id: "chengdu", name: "성도",
+  version: "city-avenue-street-v1",
+  buildingVersion: "city-avenue-buildings-v1",
+  seed: "chengdu-avenue-batch2",
+  colors: {
+    ...LY_COLORS,
+    wood: 0x5a3826, woodDark: 0x32201a, woodLight: 0x8a6040, bamboo: 0x4f9a6a,
+    vermilion: 0xa83a2c, vermilionDark: 0x7c2a20, gold: 0xd9a83a,
+    stone: 0xa8a090, stoneDark: 0x7a7264, stoneLight: 0xc4bca8,
+    tileDark: 0x36383a, tileGrey: 0x4a4e4a,
+    boardWood: 0x5a3a26, boardPaper: 0xf0e6cc,
+  },
+  avenueMinW: 20, centerClear: 6.5, plazaClear: 7.1, // 대로 폭 22.4 → 중심 13.0m 통행로
+  streetWidth: [15, 22], streetAlong: null, streetVert: null, streetInset: 1.2, streetSpread: 0.6, // 15.4m 골목 중앙 9m 확보
+  skipOwnRoad: true, crossClear: true, routeSlack: 1.3, streetBudget: 85, streetGap: [24, 7],
+  postOffsets: [-0.55, 0.55, 1.2],
+  xos: [2.0, 2.45, 1.55, 2.85, 1.2, -1.1],
+  stringGap: 21.8, stringJitter: 1.3,
+  slotGap: 4.2, slotJitter: 0.9, zJitter: 1.1,
+  archZ: null, avenueLanternZ: null,
+  maxCarts: 9, maxStoneLanterns: 30, maxLights: 24, maxStringLights: 11,
+  // 다관·탁자·의자·술독 비중이 높은 저잣거리 리듬
+  cycle: ["table", "stall", "goods", "table", "peony", "potted", "table", "stall",
+    "goods", "table", "peony", "goods", "cart", "potted"],
+  // 촉금(蜀錦) 붉은·금빛·비취 차양
+  stallColors: [0xb23a2c, 0xd9a83a, 0x3f8a6a, 0xc8502a, 0xe8c25a],
+  woodColors: [0xc9b08a, 0xb8966a, 0xd6c09a],
+  barrelColors: [0xa86a3c, 0x96582e, 0x8a5a3a],
+  sackColors: [0xd9c9a4, 0xc9b489, 0xe0d3b0],
+  crateColors: [0xa87a4a, 0x926a3c, 0xb88a5a],
+  jarColors: [0x8fb8a8, 0xf0e8d8, 0x4f8a6a, 0xc7b28a],
+  leafColors: [0x2f8a5a, 0x3f9a66, 0x267a4e],
+  bloomColors: [0xc84a6a, 0xe8a0b8, 0xf2c14e, 0xd9a83a, 0xe87a3a],
+  cartColors: [0xa9855a, 0x8f6c44],
+  chairColors: [0xd0b877, 0xc2a96a],
+  plantVariants: [
+    { kind: "bamboo", blooms: false },
+    { kind: "peony", blooms: true },
+    { kind: "chrysanthemum", blooms: true },
+  ],
+  plumWoodColors: [0x6a4a3a, 0x5a3f30],
+  bulb: { amber: 0xffb84a, red: 0xff6a3a },
+  glowPane: { color: 0xffdc9a, intensity: 0.68 },
+  buildingPalettes: [
+    { id: "shu-jade-ochre", wall: 0xc9a46a, trim: 0x4a2e20, pillar: 0xa83a2c, cloth: [0x3f8a6a, 0xd9a83a], beam: 0x3a2a20 },
+    { id: "shu-russet-jade", wall: 0xb8805a, trim: 0x3a2a22, pillar: 0x9a3a2a, cloth: [0xb23a2c, 0x3f8a6a], beam: 0x40302a },
+    { id: "shu-gold-jade", wall: 0xd2b678, trim: 0x4a3a22, pillar: 0x8a4a2a, cloth: [0xd9a83a, 0xb23a2c], beam: 0x3f3424 },
+  ],
+  buildingCycle: ["gable-shop", "two-story", "lean-to", "gable-shop", "two-story", "double-eave", "gable-shop", "lean-to"],
+  tileLift: 0.14,
+  accent: "shu-brocade",
+  protect: [],
+};
+
+// ---------- 양주: 대운하 염상 부호·화려한 풍류 밤거리 ----------
+// 연금(꿀색)·청회·진주백 3색조 · 호박·금빛·남청 화려한 차양 · 모란·연꽃·대나무 ·
+// 풍부한 호박/붉은 제등·석등으로 야경이 유독 찬란한 상단 도시.
+// 대운하(x=0)를 사이에 두고 대로가 두 줄(x=±128.8, 폭 19.6) — 두 대로 모두 생활화한다.
+export const YANGZHOU_THEME = {
+  id: "yangzhou", name: "양주",
+  version: "city-avenue-street-v1",
+  buildingVersion: "city-avenue-buildings-v1",
+  seed: "yangzhou-avenue-batch2",
+  colors: {
+    ...LY_COLORS,
+    wood: 0x5a4230, woodDark: 0x33261c, woodLight: 0x9a7a4a, bamboo: 0xc9b06a,
+    vermilion: 0xb0362a, vermilionDark: 0x86261e, gold: 0xe8b84a,
+    stone: 0xc8ccd0, stoneDark: 0x8a929c, stoneLight: 0xe4e6e8,
+    tileDark: 0x3a4048, tileGrey: 0x505864,
+    boardWood: 0x4a3a2a, boardPaper: 0xf4ecd8,
+  },
+  avenueMinW: 18, centerClear: 5.1, plazaClear: 5.7, // 두 대로 각 폭 19.6 → 중심 10.2m 통행로
+  streetWidth: [15, 22], streetAlong: null, streetVert: null,
+  skipOwnRoad: true, crossClear: true, routeSlack: 1.4, streetBudget: 40, streetGap: [26, 8],
+  postOffsets: [-0.55, 0.55, 1.2],
+  xos: [2.0, 2.45, 1.55, 2.85, 1.2, -1.0],
+  stringGap: 20.6, stringJitter: 1.2,
+  slotGap: 4.8, slotJitter: 0.9, zJitter: 1.1,
+  archZ: null, avenueLanternZ: null,
+  maxCarts: 8, maxStoneLanterns: 46, maxLights: 28, maxStringLights: 14,
+  cycle: ["stall", "lantern", "potted", "peony", "goods", "lantern", "bench", "stall", "table",
+    "peony", "lantern", "potted", "goods", "bench", "cart"],
+  // 호박·금빛·남청 화려한 차양
+  stallColors: [0xe8a53a, 0xd9b84a, 0x2f4f8a, 0xf0c860, 0x3a5f9a],
+  woodColors: [0xd2b888, 0xc2a46a, 0xdcc494],
+  barrelColors: [0xb07a44, 0x9a6634, 0xc28a52],
+  sackColors: [0xd9c9a4, 0xc9b489, 0xe0d3b0],
+  crateColors: [0xb08a5a, 0x9a7448, 0xc09a6a],
+  jarColors: [0xe8c45a, 0xf0ece0, 0x3f5f9a, 0xd8b060],
+  leafColors: [0x3f7a4c, 0x4a8a56, 0x2f6a44],
+  bloomColors: [0xe86a8a, 0xf2b0c4, 0xf6eef0, 0xf2c14e, 0xe8a53a],
+  cartColors: [0xb08a52, 0x9a743e],
+  chairColors: [0xd9b84a, 0xc8a63a],
+  plantVariants: [
+    { kind: "peony", blooms: true },
+    { kind: "lotus", blooms: true },
+    { kind: "bamboo", blooms: false },
+  ],
+  plumWoodColors: [0x6a4a3a, 0x55402f],
+  bulb: { amber: 0xffb040, red: 0xff4a2e }, // 밝은 호박 ↔ 붉은 제등
+  glowPane: { color: 0xffd28a, intensity: 0.72 },
+  buildingPalettes: [
+    { id: "yangzhou-honey-slate", wall: 0xd9b877, trim: 0x3f4854, pillar: 0xa8442e, cloth: [0xd9a83a, 0x2f4f7a], beam: 0x444c58 },
+    { id: "yangzhou-slate-pearl", wall: 0xd8dde2, trim: 0x2f3a48, pillar: 0x8a3a2a, cloth: [0x2f4f7a, 0xe8c25a], beam: 0x343e4c },
+    { id: "yangzhou-pearl-gold", wall: 0xf0e8d8, trim: 0x3a4048, pillar: 0x9a4a2a, cloth: [0xe8c25a, 0xe8e2d2], beam: 0x3c424a },
+  ],
+  buildingCycle: ["double-eave", "two-story", "gable-shop", "double-eave", "lean-to", "two-story"],
+  tileLift: 0.12,
+  accent: "salt-gold",
+  protect: [],
+};
+
+// ---------- 금릉: 육조(六朝) 고도·장엄한 강남 도읍 ----------
+// 진홍·청자(옥회)·현석(먹회) 3색조 · 겹처마 비중 높은 장엄한 주칠·청동 톤 · 단풍(홍엽)/매화/대나무 ·
+// 석등·석정·게시판의 묵직한 제국 대로(폭 33.6 → 중심 23.0m).
+// 남문 도착지 travelPoint(0, 294) 주변 전정 정원은 보호 구역으로 통째 비운다.
+export const NANJING_FORECOURT_PROTECT = { minX: -30, maxX: 30, minZ: 264, maxZ: 308 };
+export const NANJING_THEME = {
+  id: "nanjing", name: "금릉",
+  version: "city-avenue-street-v1",
+  buildingVersion: "city-avenue-buildings-v1",
+  seed: "nanjing-avenue-batch2",
+  colors: {
+    ...LY_COLORS,
+    wood: 0x4a3428, woodDark: 0x2a1e18, woodLight: 0x8a6a48, bamboo: 0x7aa06a,
+    vermilion: 0xb8302a, vermilionDark: 0x86201c, gold: 0xb08a4a,
+    stone: 0xa8a49c, stoneDark: 0x6a6c70, stoneLight: 0xd0ccc0,
+    tileDark: 0x2a2c30, tileGrey: 0x3a3e44,
+    boardWood: 0x3a2c22, boardPaper: 0xf0e6d0,
+  },
+  avenueMinW: 30, centerClear: 11.5, plazaClear: 12.0, // 대로 폭 33.6 → 중심 23.0m 제국 대로
+  streetWidth: [15, 23], streetAlong: null, streetVert: null,
+  skipOwnRoad: true, crossClear: true, routeSlack: 1.5, streetBudget: 55, streetGap: [26, 8],
+  postOffsets: [-0.55, 0.55, 1.2],
+  xos: [2.0, 2.45, 1.55, 2.85, 1.2, -1.1, -1.8],
+  stringGap: 23.0, stringJitter: 1.4,
+  slotGap: 4.8, slotJitter: 0.9, zJitter: 1.2,
+  archZ: null, avenueLanternZ: null,
+  maxCarts: 8, maxStoneLanterns: 60, maxLights: 26, maxStringLights: 11,
+  cycle: ["lantern", "peony", "stall", "goods", "lantern", "bench", "peony", "potted",
+    "lantern", "stall", "goods", "table", "lantern", "cart"],
+  stallColors: [0xa8302a, 0x3f8a80, 0x2f3f48, 0xc8a84a, 0x7a2a26],
+  woodColors: [0xc9b08a, 0xb8966a, 0xd6c09a],
+  barrelColors: [0xa86a3c, 0x96582e, 0x8a5a3a],
+  sackColors: [0xd9c9a4, 0xc9b489, 0xe0d3b0],
+  crateColors: [0xa87a4a, 0x926a3c, 0xb88a5a],
+  jarColors: [0x7aa89a, 0xf0ece0, 0x2f4f48, 0xc7b28a],
+  leafColors: [0x3f6a4a, 0x4a7a52, 0x2f5a40],
+  mapleColors: [0xb8402a, 0xc8542a, 0xd07a38], // 단풍(홍엽)
+  bloomColors: [0xe8c8d4, 0xf6eef0, 0xe08aa8, 0xc84a6a],
+  cartColors: [0xa9855a, 0x8f6c44],
+  chairColors: [0xc8b06a, 0xb89e58],
+  plantVariants: [
+    { kind: "maple", blooms: false },
+    { kind: "plum", blooms: true },
+    { kind: "bamboo", blooms: false },
+  ],
+  plumWoodColors: [0x6a4a3a, 0x55402f],
+  bulb: { amber: 0xffb04a, red: 0xff5232 },
+  glowPane: { color: 0xffdca8, intensity: 0.7 },
+  buildingPalettes: [
+    { id: "nanjing-crimson-celadon", wall: 0xb85a44, trim: 0x2e2a2c, pillar: 0xa8302a, cloth: [0x3f8a80, 0x2f3f48], beam: 0x33302e },
+    { id: "nanjing-celadon-ink", wall: 0x8aa69a, trim: 0x24262a, pillar: 0x9a2f2a, cloth: [0x4f9a8a, 0xc8a84a], beam: 0x2a2e30 },
+    { id: "nanjing-ink-crimson", wall: 0x5a5a60, trim: 0x1e2024, pillar: 0xb8362c, cloth: [0xa8302a, 0x3f8a80], beam: 0x26282c },
+  ],
+  buildingCycle: ["double-eave", "gable-shop", "double-eave", "two-story", "double-eave", "lean-to", "double-eave", "gable-shop"],
+  tileLift: 0.12,
+  accent: "imperial-bronze",
+  protect: [NANJING_FORECOURT_PROTECT],
+};
+
 export const CITY_THEMES = {
   luoyang: LUOYANG_THEME,
   kaifeng: KAIFENG_THEME,
   xian: XIAN_THEME,
   hangzhou: HANGZHOU_THEME,
 };
+// 2차 4도시 테마(2027-01-02). 1차까지의 themeFor 계약(나머지 거점은 null)을 지키기 위해 별도 표로 둔다.
+export const CITY_AVENUE_BATCH2_THEMES = {
+  suzhou: SUZHOU_THEME,
+  chengdu: CHENGDU_THEME,
+  yangzhou: YANGZHOU_THEME,
+  nanjing: NANJING_THEME,
+};
 
+/** 1차까지의 공개 조회(기존 계약 유지 — 2차 4도시에는 null). */
 export function themeFor(layoutOrId) {
   const id = typeof layoutOrId === "string" ? layoutOrId : layoutOrId && layoutOrId.id;
   return id ? (CITY_THEMES[id] || null) : null;
+}
+
+/** 1·2차 전체(8도시) 대로 테마 조회 — 공용 빌더·현판 내림이 쓴다. */
+export function avenueThemeFor(layoutOrId) {
+  const id = typeof layoutOrId === "string" ? layoutOrId : layoutOrId && layoutOrId.id;
+  return id ? (CITY_THEMES[id] || CITY_AVENUE_BATCH2_THEMES[id] || null) : null;
 }
