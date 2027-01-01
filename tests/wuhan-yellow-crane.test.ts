@@ -30,8 +30,8 @@ const hash = (v: any) => createHash("sha256").update(JSON.stringify(canon(v))).d
 test("wuhan 외 28거점 무변경 + 무한 황학루 1채만 대상", () => {
   assert.equal(layouts.length, 29);
   assert.equal(hash(layouts.filter((l) => l.id !== "wuhan")),
-    "15f195cff228ca2d1b5eaff36e5ae43aad44e396d2ec730f80d33bd4d8afc770",
-    "wuhan 외 28거점 레이아웃 해시 (2027-01-01 개방 방주 직함 정리 반영)");
+    "b4822089f52f48be9d7fde0cd30d6949ffda33c0718f272ae848f7d5b0dfd427",
+    "wuhan 외 28거점 레이아웃 해시 (2027-01-02 성도 당가 가주 승격 반영)");
   const wuhan = layouts.find((l) => l.id === "wuhan");
   assert.equal(hash({ ...wuhan, elements: wuhan.elements.filter((e: any) => e.sign !== "황학루") }),
     "9f0db4781b8cf40f53d72334b38da8bc513ec5f7798f7070b08128dae474f654",
