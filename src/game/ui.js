@@ -27,6 +27,8 @@ import { activeBlessing } from "./courtyard-rules.js";
 import { AXIS_KEYS, AXIS_LABELS, computePlayerFiveAxes, lightnessJumpProfile, overallScoreFromAxes, realmFromScore } from "./realm.js";
 import { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName } from "./ui-compass.js";
 import { createToastLog, isToastTruncated, pushToastLog, toastClockLabel, toastLogNewestFirst, toastLogSummary } from "./toast-log.js";
+import { bagHtml, bagSelectedEntry, bagVisibleEntries } from "./ui-bag.js";
+import { dialogueQuoteOf, dispositionLabel, dispositionTone, matchNpcDialogueTitle, npcPortraitGlyph } from "./ui-dialogue.js";
 // 원형 나침반·버튼 라벨 순수 헬퍼는 ui-compass.js (노드 테스트 대상)에 두고 여기서 재수출한다.
 export { COMPASS_HALF_FOV, COMPASS_TICKS, compassBarRatio, compassDialRotationDeg, compassHeading, compassObjectiveMarker, compassPointName, compassRelativeAngle, compactTechniqueLabel, edgeMarkerRatio, normalizeAngle, shortArtName };
 
@@ -151,6 +153,60 @@ export function renderToastLog(force = false) {
 export function showInfoCard(showMenu, title, text) {
   showMenu(`${title}\n${text}`, [{ label: "✓ 확인", fn: () => {} }]);
 }
+
+// ---------- UI 키트 2단계: NPC 대화창 머리말 (보호 파일 actions.js 무변경) ----------
+// showMenu() 는 actions.js 에 있고 제목 문자열만 바꿔 넣는다. ui.js 는 #menuTitle 변화를 지켜
+// `이름: “대사”` 꼴의 NPC 대화를 찾아 머리말(초상·이름·역할·친밀도 배지)과 대사 상자로 나눠 그린다.
+// 다른 메뉴(상점·설명·정보 카드)는 예전처럼 제목을 그대로 쓴다.
+let dialogueShownFor = null; // 우리가 #menuTitle 에 써 넣은 대사(재진입 무한루프 방지)
+function applyDialogueHeader() {
+  const overlay = $("menuOverlay"), titleEl = $("menuTitle");
+  if (!overlay || !titleEl) return;
+  const raw = titleEl.textContent || "";
+  if (overlay.classList.contains("dialogue") && raw === dialogueShownFor) return; // 이미 머리말로 나눈 대사
+  const loc = locationById(S.locationId);
+  const hit = matchNpcDialogueTitle(raw, S.npcs || [], { locationName: loc ? loc.name : "" });
+  const roleEl = $("menuNpcRoleTag"), affEl = $("menuNpcAffinityTag");
+  if (!hit) {
+    dialogueShownFor = null;
+    if (overlay.classList.contains("dialogue")) {
+      overlay.classList.remove("dialogue");
+      if (roleEl) roleEl.hidden = true;
+      if (affEl) affEl.hidden = true;
+    }
+    return;
+  }
+  overlay.classList.add("dialogue");
+  titleEl.classList.remove("info");
+  dialogueShownFor = hit.quote;
+  titleEl.textContent = dialogueQuoteOf(hit.quote); // “대사” 그대로
+  const portrait = $("menuPortrait"), nameEl = $("menuNpcName"), subEl = $("menuNpcSub");
+  if (portrait) portrait.textContent = npcPortraitGlyph(hit.name);
+  if (nameEl) nameEl.textContent = hit.name || "";
+  if (roleEl) { roleEl.textContent = hit.role || ""; roleEl.hidden = !hit.role; }
+  if (affEl) {
+    const label = dispositionLabel(hit.disposition), tone = dispositionTone(hit.disposition);
+    affEl.textContent = label;
+    affEl.hidden = !label;
+    affEl.className = "menuTag" + (tone ? ` ${tone}` : "");
+  }
+  if (subEl) subEl.textContent = hit.sub || "";
+}
+(function bindDialogueHeader() {
+  if (typeof document === "undefined" || !document.getElementById || typeof MutationObserver === "undefined") return;
+  const overlay = document.getElementById("menuOverlay"), titleEl = document.getElementById("menuTitle");
+  if (!overlay || !titleEl) return;
+  const obs = new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type !== "attributes") continue;
+      if (overlay.style.display === "none") return; // hideMenu — 그대로 둔다
+      if (r.oldValue !== overlay.style.display) dialogueShownFor = null; // 새 메뉴가 열렸다
+    }
+    applyDialogueHeader();
+  });
+  obs.observe(overlay, { attributes: true, attributeFilter: ["style"], attributeOldValue: true });
+  obs.observe(titleEl, { childList: true, characterData: true, subtree: true });
+})();
 // 도약 버튼 원형 차지 게이지 (#5068): 누르는 동안 테두리가 0→100% 차오르고 만충이면 금빛으로 반짝인다.
 let leapChargeBtnEl = null;
 export function updateJumpChargeHud(progress) {
@@ -270,38 +326,45 @@ export function updateCompass(force = false) { // 방향 안내: 가까운 거�
 }
 let detailBound = false;
 let inventoryKey = "";
-/** 소지 목록 렌더 (바뀔 때만 다시 그림). 소모품은 사용 버튼이 붙는다. */
+let bagTab = "all";        // 행낭 분류 탭 (all | consume | weapon | misc | manual)
+let bagSelectedId = null;  // 행낭에서 고른 물건 id — 없으면 지금 탭 첫 항목
+let bagBound = false;
+/** 행낭(소지품) 그리기를 다시 그린다 — 현재 탭·선택 유지, 사라진 선택은 첫 항목으로. */
+function renderInventoryPanel() {
+  const list = $("inventoryList");
+  if (!list) return;
+  const entries = inventoryEntries();
+  const visible = bagVisibleEntries(entries, bagTab);
+  if (bagSelectedId && !visible.some((e) => e.def.id === bagSelectedId)) bagSelectedId = null;
+  list.innerHTML = bagHtml(entries, { tab: bagTab, selectedId: bagSelectedId });
+}
+/** 행낭 클릭 위임: 탭 전환 · 칸 선택 · 사용/읽기/던지기. 목록을 innerHTML 로 다시 그리므로 한 번만 건다. */
+function bindInventoryPanel() {
+  const list = $("inventoryList");
+  if (bagBound || !list || !list.addEventListener) return;
+  bagBound = true;
+  list.addEventListener("click", (e) => {
+    const el = e && e.target;
+    const t = el && el.closest ? el.closest("[data-bag-tab],[data-bag-id],[data-bag-use]") : null;
+    if (!t || !list.contains(t)) return;
+    const tab = t.getAttribute("data-bag-tab");
+    if (tab) { bagTab = tab; bagSelectedId = null; renderInventoryPanel(); return; }
+    const useId = t.getAttribute("data-bag-use");
+    if (useId) { useInventoryItem(useId); inventoryKey = ""; updateInventoryPanel(); return; }
+    const id = t.getAttribute("data-bag-id");
+    if (id) { bagSelectedId = id; renderInventoryPanel(); }
+  });
+}
+/** 소지 목록 렌더 (바뀔 때만 다시 그림). 2027-01-01 UI 키트 2단계: 4열 행낭 그리드 + 탭 + 선택 상세. */
 export function updateInventoryPanel() {
   const list = $("inventoryList");
   if (!list) return;
+  bindInventoryPanel();
   const entries = inventoryEntries();
   const key = entries.map((e) => `${e.def.id}:${e.count}`).join(",");
   if (key === inventoryKey) return;
   inventoryKey = key;
-  list.innerHTML = "";
-  if (!entries.length) {
-    const empty = document.createElement("div");
-    empty.textContent = "비어 있다. 상점·약방·잡화점에서 물건을 사거나 의뢰 보상으로 얻자.";
-    list.appendChild(empty);
-    return;
-  }
-  for (const { def, count } of entries) {
-    const row = document.createElement("div");
-    row.className = "invRow";
-    const name = document.createElement("span");
-    name.className = "invName";
-    name.textContent = `${def.icon} ${def.name} ×${count}`;
-    name.title = def.desc;
-    row.appendChild(name);
-    if (def.effect) {
-      const btn = document.createElement("button");
-      btn.className = "invUseBtn";
-      btn.textContent = def.effect.throwDamage ? "던지기" : def.effect.manual ? "읽기" : "사용";
-      btn.addEventListener("click", () => useInventoryItem(def.id));
-      row.appendChild(btn);
-    }
-    list.appendChild(row);
-  }
+  renderInventoryPanel();
 }
 let martialKey = "";
 let pendingReplaceId = null; // 슬롯 가득 참: 이 무공과 바꿀 대상을 고르는 중
@@ -633,7 +696,16 @@ export function updateHud() {
         btn.addEventListener("click", () => {
           const open = panel.classList.toggle("open");
           if (open) { detailOpenedAt = performance.now(); renderToastLog(true); }
-          else { pendingReplaceId = null; martialKey = ""; }
+          // 가방 버튼으로 열면 긴 상세 패널의 맨 위(날짜·경지)를 지나 행낭부터 보여 준다.
+          // 맨 위에 붙는 닫기 버튼(#detailCloseBtn) 높이만큼 띄워 행낭 머리말이 가려지지 않게 한다.
+          if (open && id === "btnBag") requestAnimationFrame(() => {
+            const inv = $("inventoryPanel");
+            if (!inv) return;
+            const cb = $("detailCloseBtn");
+            const gap = cb ? cb.offsetHeight + 8 : 0;
+            panel.scrollTop = Math.max(0, panel.scrollTop + inv.getBoundingClientRect().top - panel.getBoundingClientRect().top - gap);
+          });
+          if (!open) { pendingReplaceId = null; martialKey = ""; }
         });
     }
     const closeBtn = $("detailCloseBtn"); // 패널 위쪽에 붙어 항상 보이는 닫기

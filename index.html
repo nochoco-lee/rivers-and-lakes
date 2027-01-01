@@ -574,6 +574,198 @@
     #compass { top:calc(48px + env(safe-area-inset-top)); }
     body.climb-active #compass, body.herb-active #compass, body.fish-active #compass { display:block; }
   }
+
+  /* =====================================================================
+     2027-01-01 UI 키트 2단계 (gangho-modals-kit 시안): 한지·옥·금테 모달 스킨.
+     [1] 하단 도킹 NPC 대화창(#menuSheet) · [2] 4열 행낭 그리드(.bagGrid)
+     · [3] 강호지도 수묵·금테 액자(#mapFrame — 안쪽 29거점 지도는 map.js 그대로)
+     외부 폰트·이미지 없이 :root 변수만 씁니다. 기존 id·핸들러는 전부 보존.
+     ===================================================================== */
+  /* [1] 하단 도킹 NPC 대화창 — 화면 아래에 붙는 한지 시트 */
+  #menuOverlay { justify-content:flex-end; align-items:center; gap:0;
+    padding:12px 10px calc(12px + env(safe-area-inset-bottom));
+    padding-top:calc(12px + env(safe-area-inset-top)); background:rgba(16,13,10,.56); }
+  #menuSheet { width:min(520px,100%);
+    max-height:min(64dvh, calc(100dvh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    display:flex; flex-direction:column; gap:8px; padding:12px 12px 10px; color:#2b2113;
+    background:linear-gradient(180deg, var(--paper-hi) 0%, var(--paper-mid) 72%, var(--paper-lo) 100%);
+    border:2px solid var(--gold-mid); border-radius:14px;
+    box-shadow:0 10px 28px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.6); touch-action:pan-y; }
+  #menuNpcBar { display:none; align-items:center; gap:10px; flex:none; }
+  #menuOverlay.dialogue #menuNpcBar { display:flex; }
+  #menuPortrait { width:46px; height:46px; flex:none; display:flex; align-items:center; justify-content:center;
+    border-radius:9px; border:2px solid var(--gold-lo); background:linear-gradient(145deg, #c9bda6, #8f826a);
+    color:#3a2a14; font-family:var(--font-serif); font-size:22px; font-weight:800;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45); }
+  #menuNpcMeta { flex:1 1 auto; min-width:0; }
+  #menuNpcNameRow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  #menuNpcName { font-family:var(--font-serif); font-size:15px; font-weight:800; color:#261b0e;
+    line-height:1.3; word-break:keep-all; overflow-wrap:anywhere; }
+  .menuTag { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px;
+    font-size:10.5px; font-weight:800; line-height:1.5; white-space:nowrap;
+    border:1px solid var(--gold-lo); background:rgba(122,92,40,.12); color:#5a4319; }
+  .menuTag[hidden] { display:none; }
+  .menuTag.role { border-color:var(--jade-mid); background:rgba(78,128,112,.16); color:#1f3a32; }
+  .menuTag.liked { border-color:var(--jade-mid); background:rgba(78,128,112,.2); color:#1b352d; }
+  .menuTag.neutral { border-color:var(--gold-lo); background:rgba(122,92,40,.14); color:#5a4319; }
+  .menuTag.wary { border-color:#a83a30; background:rgba(160,50,40,.16); color:#6e1c15; }
+  #menuNpcSub { font-size:11px; color:#614d2e; margin-top:2px; line-height:1.3;
+    word-break:keep-all; overflow-wrap:anywhere; }
+  #menuTitle { width:100%; max-width:100%; max-height:32dvh; flex:0 0 auto; overflow-y:auto;
+    touch-action:pan-y; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; margin:0;
+    padding:10px 12px; color:#23190c; font-family:var(--font-serif); font-size:14px; font-weight:600;
+    line-height:1.55; text-align:left; white-space:pre-line; word-break:keep-all; overflow-wrap:anywhere;
+    background:rgba(255,250,236,.58); border:1px solid rgba(122,92,40,.3); border-radius:8px; }
+  #menuTitle.info { width:100%; max-width:100%; max-height:34dvh; padding:10px 12px; color:#23190c;
+    font-size:13px; font-weight:600; line-height:1.6; text-align:left;
+    background:rgba(255,250,236,.58); border:1px solid rgba(122,92,40,.3); border-radius:8px; }
+  #menuBtns { display:flex; flex-direction:column; gap:6px; align-items:stretch; flex:0 1 auto;
+    min-height:0; max-height:none; padding:0; }
+  .menuBtn { width:100%; min-height:46px; display:flex; align-items:center; justify-content:space-between;
+    gap:8px; padding:9px 12px; border-radius:8px; border:1.5px solid #967742;
+    background:linear-gradient(180deg,#faf2dc,#e5d2a7); color:#2b2113; font-family:inherit;
+    font-size:13.5px; font-weight:700; line-height:1.35; cursor:pointer; text-align:left;
+    touch-action:pan-y; box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
+    word-break:keep-all; overflow-wrap:anywhere; transition:transform .08s, filter .1s; }
+  .menuBtn:active { transform:scale(.985); filter:brightness(.96); }
+  #menuCloseBtn { width:100%; min-height:46px; padding:10px 14px; border-radius:8px; cursor:pointer;
+    flex:none; touch-action:manipulation; font-family:inherit; font-size:14px; font-weight:800;
+    text-align:center; color:var(--paper-hi);
+    background:linear-gradient(180deg, rgba(66,54,38,.94), rgba(40,32,22,.96));
+    border:1.5px solid var(--gold-lo); }
+  #menuCloseBtn:active { filter:brightness(1.18); }
+
+  /* [2] 4열 행낭(소지품) 그리드 — ☰ 상세 패널 안의 먹빛·금테 시트 */
+  #inventoryPanel { margin-top:7px; padding:8px 8px 9px; border:1.5px solid var(--gold-mid);
+    border-radius:12px; background:linear-gradient(180deg, rgba(48,40,29,.97), rgba(26,22,17,.98));
+    box-shadow:0 4px 12px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,232,180,.18); }
+  #inventoryHead { line-height:1.4; }
+  #inventoryHead b { color:var(--gold-hi); font-family:var(--font-serif); font-size:13px; letter-spacing:.3px; }
+  .invHint { color:#c9b68c; font-size:11px; }
+  .bagTabs { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 6px; }
+  .bagTab { padding:3px 8px; min-height:30px; border-radius:999px; border:1px solid rgba(200,162,88,.45);
+    background:rgba(255,244,215,.06); color:var(--paper-mid); font-family:inherit; font-size:11px;
+    font-weight:700; line-height:1.2; cursor:pointer; white-space:nowrap; }
+  .bagTab.active { background:linear-gradient(180deg,#6e5834,#45351e); border-color:var(--gold-hi); color:var(--gold-hi); }
+  .bagGrid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:5px; }
+  .bagSlot { position:relative; min-width:0; aspect-ratio:1 / 1; overflow:hidden; padding:3px 2px 2px;
+    border-radius:8px; border:1.5px solid rgba(200,162,88,.42);
+    background:radial-gradient(circle at 50% 40%, rgba(84,69,48,.62), rgba(30,24,18,.94));
+    color:var(--paper-hi); display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:1px; cursor:pointer; font-family:inherit; }
+  .bagSlot.selected { border-color:var(--gold-hi);
+    box-shadow:0 0 0 2px rgba(242,213,147,.32), inset 0 0 10px rgba(242,213,147,.2); }
+  .bagSlot.empty { border-style:dashed; border-color:rgba(200,162,88,.2); background:rgba(20,17,12,.45); cursor:default; }
+  .bagIcon { font-size:18px; line-height:1; }
+  .bagName { max-width:100%; font-size:9px; font-weight:600; line-height:1.15; color:var(--paper-mid);
+    text-align:center; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+    overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; }
+  .bagQty { position:absolute; right:3px; bottom:1px; font-size:9.5px; font-weight:800; line-height:1.2;
+    color:var(--gold-hi); text-shadow:0 1px 2px #000; }
+  .bagEmpty { grid-column:1 / -1; padding:4px 2px; color:#cbbd9c; font-size:11px; line-height:1.45; }
+  .bagDetail { display:flex; align-items:center; gap:6px; margin-top:6px; padding-top:6px;
+    border-top:1px solid rgba(200,162,88,.3); min-height:44px; }
+  .bagDetailInfo { flex:1 1 auto; min-width:0; }
+  .bagDetailTitle { color:var(--gold-hi); font-size:11.5px; font-weight:800; line-height:1.3;
+    word-break:keep-all; overflow-wrap:anywhere; }
+  .bagDetailQty { color:var(--paper-mid); font-size:10.5px; font-weight:700; }
+  .bagDetailDesc { margin-top:1px; color:var(--paper-mid); font-size:10.5px; line-height:1.4;
+    word-break:keep-all; overflow-wrap:anywhere; }
+  .bagUseBtn { flex:none; min-height:38px; padding:6px 9px; border-radius:8px; border:1.5px solid var(--gold-hi);
+    background:linear-gradient(180deg,#b88e46,#7a5820); color:#fff8e6; font-family:inherit;
+    font-size:11.5px; font-weight:800; white-space:nowrap; cursor:pointer; touch-action:manipulation; }
+  .bagUseBtn:active { transform:scale(.95); filter:brightness(1.1); }
+  @media (max-width:360px) {
+    #detailPanel { padding:10px; }
+    .bagGrid { gap:4px; }
+    .bagIcon { font-size:16px; }
+    .bagName { font-size:8.5px; }
+    .bagTab { padding:3px 6px; font-size:10.5px; }
+  }
+
+  /* [3] 강호지도 수묵·금테 액자 — 바깥 액자·헤더·범례·버튼만 키트 톤. 안쪽 #mapBox(29거점 지도)는 그대로 */
+  #mapOverlay { background:rgba(10,8,5,.72); gap:8px; padding:10px;
+    padding-top:calc(10px + env(safe-area-inset-top));
+    padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+  #mapFrame { width:min(940px,96vw);
+    max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:8px; padding:0 0 10px; overflow:hidden;
+    background:linear-gradient(180deg,#efe3c6 0%,#decba0 100%); border:2.5px solid #7d5d28;
+    border-radius:14px; box-shadow:0 14px 36px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.55); }
+  #mapHeader { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:9px 14px; background:linear-gradient(180deg, rgba(125,93,40,.2), rgba(125,93,40,.08));
+    border-bottom:1.5px solid rgba(125,93,40,.35); }
+  #mapTitle { color:#36250f; font-family:var(--font-serif); font-size:17px; font-weight:800;
+    letter-spacing:3px; line-height:1.3; }
+  #mapBox { width:auto; margin:0 12px; height:min(52dvh,560px); flex:1 1 auto; min-height:0;
+    border:1.5px solid rgba(110,82,36,.6); border-radius:10px;
+    box-shadow:inset 0 0 36px rgba(6,10,6,.55), 0 2px 8px rgba(60,40,12,.35); }
+  #mapHint { top:8px; left:8px; transform:none; z-index:70; max-width:calc(100% - 70px); white-space:normal;
+    text-align:left; line-height:1.35; background:rgba(24,20,14,.86); border:1px solid rgba(200,162,88,.45);
+    color:var(--paper-hi); padding:3px 10px; font-size:11px; }
+  #mapControls { z-index:80; }
+  .mapCtlBtn { width:40px; height:40px; border-radius:10px;
+    background:radial-gradient(circle at 35% 30%, #4e402c, #241d14); color:var(--gold-hi);
+    border:1.5px solid var(--gold-mid); font-size:17px; font-weight:800; cursor:pointer;
+    box-shadow:0 3px 8px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,235,190,.25); }
+  .mapCtlBtn.wide { width:auto; padding:0 9px; font-size:11.5px; }
+  .mapCtlBtn:active { filter:brightness(1.2); }
+  #mapLegend { position:static; flex:none; max-width:none; margin:0 12px; background:rgba(24,20,14,.9);
+    border:1px solid rgba(200,162,88,.5); border-radius:8px; padding:4px 9px;
+    color:var(--paper-hi); font-size:10.5px; line-height:1.55; pointer-events:none; }
+  #mapInfo { width:auto; margin:0 12px; max-height:min(22dvh,130px); flex:none; overflow-y:auto;
+    touch-action:pan-y; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    background:linear-gradient(180deg, rgba(40,33,24,.94), rgba(24,20,15,.96)); color:var(--paper-hi);
+    border:1.5px solid rgba(200,162,88,.55); border-radius:10px; padding:8px 11px;
+    font-size:12.5px; line-height:1.55; box-shadow:inset 0 1px 0 rgba(255,232,180,.15); }
+  .mapBtn { min-height:44px; padding:9px 16px; border-radius:10px; border:1.5px solid var(--gold-hi);
+    background:linear-gradient(180deg,#b88e46,#7a5820); color:#fff8e6; font-family:inherit;
+    font-size:13.5px; font-weight:800; cursor:pointer; }
+  .mapBtn:disabled { background:rgba(70,58,40,.78); border-color:rgba(200,162,88,.45);
+    color:#e2d3b2; opacity:.92; cursor:default; }
+  .mapBtn.ghost { background:linear-gradient(180deg, rgba(66,54,38,.94), rgba(40,32,22,.96));
+    color:var(--paper-hi); border-color:var(--gold-lo); }
+  @media (max-height:500px) {
+    #menuOverlay { padding:6px 10px calc(6px + env(safe-area-inset-bottom));
+      padding-top:calc(6px + env(safe-area-inset-top)); }
+    #menuSheet { width:min(640px,100%);
+      max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      gap:6px; padding:8px 10px 8px; }
+    #menuPortrait { width:36px; height:36px; font-size:17px; }
+    #menuNpcName { font-size:13.5px; }
+    #menuTitle { max-height:24dvh; padding:7px 10px; font-size:12.5px; line-height:1.5; }
+    #menuTitle.info { max-height:26dvh; padding:7px 10px; font-size:12px; }
+    #menuBtns { gap:5px; }
+    .menuBtn { min-height:44px; padding:7px 10px; font-size:12.5px; }
+    #menuCloseBtn { min-height:44px; padding:8px 12px; font-size:13px; }
+    #mapOverlay { padding:6px 8px; padding-top:calc(6px + env(safe-area-inset-top));
+      padding-bottom:calc(6px + env(safe-area-inset-bottom)); gap:6px; }
+    #mapFrame { max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      gap:6px; padding-bottom:6px; }
+    #mapHeader { padding:4px 12px; }
+    #mapTitle { font-size:14px; letter-spacing:2px; }
+    #mapBox { margin:0 8px; }
+    #mapControls { flex-direction:row; }
+    .mapCtlBtn { width:36px; height:36px; font-size:15px; }
+    .mapCtlBtn.wide { padding:0 8px; font-size:11px; }
+    #mapInfo { margin:0 8px; max-height:18dvh; padding:6px 10px; font-size:12px; line-height:1.45; }
+    .mapBtn { min-height:44px; padding:6px 14px; font-size:12.5px; }
+    #mapLegend { margin:0 8px; padding:3px 6px; font-size:10px; line-height:1.45; }
+    #mapHint { padding:2px 9px; font-size:10px; }
+  }
+  /* 320px 폭(작은 세로 화면): 지도 캔버스를 넓히고 컨트롤을 한 줄로 — 세로 컨트롤 기둥이 거점들을 가리지 않게.
+     (반드시 [3] 기본 규칙 뒤에 두어야 이긴다) */
+  @media (max-width:360px) {
+    #mapHeader { padding:5px 10px; }
+    #mapTitle { font-size:15px; letter-spacing:2px; }
+    #mapBox { margin:0 8px; }
+    #mapHint { display:none; }
+    #mapControls { flex-direction:row; gap:5px; }
+    .mapCtlBtn { width:38px; height:38px; font-size:15px; }
+    .mapCtlBtn.wide { width:auto; padding:0 8px; font-size:11px; }
+    #mapLegend { padding:2px 6px; font-size:9.5px; line-height:1.35; }
+    #mapInfo { max-height:84px; padding:6px 9px; font-size:11.5px; line-height:1.45; }
+  }
 </style>
 <script src="src/game/vendor/three.min.js"></script>
 <script>window.__errs=[];addEventListener("error",function(e){try{window.__errs.push(String((e&&e.message)||"")+" @"+((e&&e.filename)||"").split("/").pop()+":"+((e&&e.lineno)||0));}catch(_){}});addEventListener("unhandledrejection",function(e){try{window.__errs.push("rej: "+String(e&&e.reason));}catch(_){}});</script>
@@ -656,7 +848,7 @@
   <div id="toastLogPanel"><b>📜 최근 소문·알림</b> <span id="toastLogSummary" style="color:#d8c9a8"></span>
     <div id="toastLogList"></div>
   </div>
-  <div id="inventoryPanel"><b>🎒 소지품</b> <span style="color:#d8c9a8">(상점 NPC에게 사고팔 수 있다)</span>
+  <div id="inventoryPanel"><div id="inventoryHead"><b>🎒 행낭 · 소지품</b> <span class="invHint">(상점 NPC에게 사고팔 수 있다)</span></div>
     <div id="inventoryList"></div>
   </div>
   <div id="martialPanel" style="margin-top:7px;border-top:1px solid rgba(245,234,210,.25);padding-top:7px"><b>🥋 무공 운용 (최대 3개)</b> <span style="color:#d8c9a8">고른 3개만 효과가 난다. 나머지는 배워 둔 채로 기다린다</span>
@@ -729,24 +921,39 @@
 </div>
 <div id="edgeMarkers"></div>
 <div id="mapOverlay">
-  <div id="mapTitle">江湖地圖 강호지도</div>
-  <div id="mapBox"><svg id="mapSvg"></svg><div id="mapNodes"></div><div id="mapPlayer">▼</div>
-    <div id="mapHint">드래그 이동 · 핀치/휠 확대 · 거점 눌러 정보</div>
-    <div id="mapControls">
-      <button class="mapCtlBtn" id="mapZoomIn" title="확대">＋</button>
-      <button class="mapCtlBtn" id="mapZoomOut" title="축소">－</button>
-      <button class="mapCtlBtn wide" id="mapFitBtn">전체</button>
-      <button class="mapCtlBtn wide" id="mapMeBtn">내 위치</button>
+  <div id="mapFrame" role="dialog" aria-label="강호지도">
+    <div id="mapHeader"><div id="mapTitle">江湖地圖 강호지도</div></div>
+    <div id="mapBox"><svg id="mapSvg"></svg><div id="mapNodes"></div><div id="mapPlayer">▼</div>
+      <div id="mapHint">드래그 이동 · 핀치/휠 확대 · 거점 눌러 정보</div>
+      <div id="mapControls">
+        <button class="mapCtlBtn" id="mapZoomIn" title="확대">＋</button>
+        <button class="mapCtlBtn" id="mapZoomOut" title="축소">－</button>
+        <button class="mapCtlBtn wide" id="mapFitBtn">전체</button>
+        <button class="mapCtlBtn wide" id="mapMeBtn">내 위치</button>
+      </div>
     </div>
-    <div id="mapLegend"><span style="color:#e8c86a">●</span> 도시 <span style="color:#7ab5d6">●</span> 문파 <span style="color:#c07ac0">●</span> 사파 <span style="color:#e05a44">●</span> 마교 <span style="color:#6ad6a8">●</span> 세외<br><span style="color:#bfe6ff">•••</span> 뱃길(항행 강) <span>⛵</span> 나루터 · <span style="color:#ffd75e">▼</span> 현재 위치</div>
-  </div>
-  <div id="mapInfo"></div>
-  <div id="mapBtns">
-    <button class="mapBtn" id="mapTravelBtn" disabled>지도는 위치 확인용 — 이동은 직접 걸어서</button>
-    <button class="mapBtn ghost" id="mapCloseBtn">지도 닫기</button>
+    <div id="mapLegend"><span style="color:#e8c86a">●</span> 도시 <span style="color:#7ab5d6">●</span> 문파 <span style="color:#c07ac0">●</span> 사파 <span style="color:#e05a44">●</span> 마교 <span style="color:#6ad6a8">●</span> 세외 <span style="color:#bfe6ff">•••</span> 뱃길(항행 강) <span>⛵</span> 나루터 · <span style="color:#ffd75e">▼</span> 현재 위치</div>
+    <div id="mapInfo"></div>
+    <div id="mapBtns">
+      <button class="mapBtn" id="mapTravelBtn" disabled>지도는 위치 확인용 — 이동은 직접 걸어서</button>
+      <button class="mapBtn ghost" id="mapCloseBtn">지도 닫기</button>
+    </div>
   </div>
 </div>
-<div id="menuOverlay"><div id="menuTitle"></div><div id="menuBtns" style="display:flex;flex-direction:column;gap:10px;align-items:center"></div><button id="menuCloseBtn" type="button">✕ 취소하고 나가기</button></div>
+<div id="menuOverlay">
+  <div id="menuSheet" role="dialog" aria-modal="true" aria-label="대화">
+    <div id="menuNpcBar">
+      <span id="menuPortrait" aria-hidden="true"></span>
+      <div id="menuNpcMeta">
+        <div id="menuNpcNameRow"><span id="menuNpcName"></span><span id="menuNpcRoleTag" class="menuTag role" hidden></span><span id="menuNpcAffinityTag" class="menuTag" hidden></span></div>
+        <div id="menuNpcSub"></div>
+      </div>
+    </div>
+    <div id="menuTitle"></div>
+    <div id="menuBtns"></div>
+    <button id="menuCloseBtn" type="button">✕ 취소하고 나가기</button>
+  </div>
+</div>
 
 
 <div id="loadingOverlay"><div class="loadTitle">江湖行 강호행</div><div class="loadSub" id="loadingText">강호로 들어가는 중…</div><div class="loadBar"><span></span></div></div>
