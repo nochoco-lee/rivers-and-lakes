@@ -5,6 +5,8 @@
 // 관계·평판/신용·다음 막 조건이 갈린다. 선택은 상태에 남아 세이브된다.
 // 게임 미러: src/game/story.js (같은 규칙, 하네스 패리티 검사).
 
+import { uniqueNpcProfile } from "./unique-npc-profiles.ts";
+
 export type StoryBranch = "orthodox" | "sapa" | "magyo" | "independent";
 export type StoryCharId = "seol" | "gu" | "jeok";
 export type GuInfoChoice = "pay" | "promise" | "credit" | "threaten";
@@ -32,23 +34,24 @@ export interface StoryCharacter {
 }
 
 export const STORY_TITLE = "청운패";
-export const STORY_CHARACTERS: StoryCharacter[] = [
-  { id: "seol", npcId: "story_seol_yeonhwa", name: "설연화",
-    title: "무림맹 전령 · 청운표국 표두의 딸", faction: "jeongpa",
+const STORY_CHARACTER_DEFS = [
+  { id: "seol", npcId: "story_seol_yeonhwa", faction: "jeongpa",
     homeHubId: "inn_village", spot: [4.9, 15.4], color: 0x3a6a8a, role: "martial",
     line: "청운패를 되찾아 아버지의 누명을 벗겨야 해요. 도와주시겠어요?",
     arc: "10년 전 표행 습격으로 아버지 설무극이 맹주령을 빼돌렸다는 누명을 썼다. 패를 공개 회수해 누명을 벗기는 것이 목표." },
-  { id: "gu", npcId: "story_gu_mujin", name: "구무진",
-    title: "하오문 정보상 · 그날 표행의 생존자", faction: "sapa",
+  { id: "gu", npcId: "story_gu_mujin", faction: "sapa",
     homeHubId: "luoyang", spot: [-75.6, 28], color: 0x6a4a2a, role: "sapa",
     line: "정보는 공짜가 아니오. 그날 밤 진실도, 패가 어디 있는지도 말이오.",
     arc: "그날 표행에서 혼자 살아남아 빚더미에 앉았다. 패를 암시장에 팔아 빚을 갚고 동생을 빼내려 한다. 진실을 아는 유일한 생존자." },
-  { id: "jeok", npcId: "story_jeok_socheon", name: "적소천",
-    title: "천마신교 잠입자 · 서열에서 밀려난 자", faction: "magyo",
+  { id: "jeok", npcId: "story_jeok_socheon", faction: "magyo",
     homeHubId: "kaifeng", spot: [112, -42], color: 0x5a2432, role: "sapa",
     line: "맹주령 하나면 정파는 서로를 의심하지. 그 틈이 내 서열을 되돌릴 길이다.",
     arc: "하극상에 져 서열을 잃고 중원에 잠입했다. 청운패를 교에 바쳐 서열을 회복하려 하며, 정파 내분을 노린다." },
-];
+ ];
+export const STORY_CHARACTERS: StoryCharacter[] = STORY_CHARACTER_DEFS.map((c) => ({
+  ...c, id: c.id as StoryCharId,
+  name: uniqueNpcProfile(c.npcId)!.name, title: uniqueNpcProfile(c.npcId)!.title,
+}));
 export const storyCharById = (id: string): StoryCharacter | null =>
   STORY_CHARACTERS.find((c) => c.id === id) ?? null;
 export const storyCharByNpcId = (npcId: string): StoryCharacter | null =>

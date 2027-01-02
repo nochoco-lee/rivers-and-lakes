@@ -8,6 +8,7 @@ import { S, effMaxHp } from "./state.js";
 import { clampStanding } from "./rules.js";
 import { toast } from "./ui.js";
 import { makeNpc } from "./characters.js";
+import { uniqueNpcProfile, attachUniqueNpcProfile } from "./npc-profiles.js";
 import { assignSchedules } from "./schedule.js";
 import { decideForNpc } from "./behavior.js";
 import { addLedger } from "./systems.js";
@@ -118,8 +119,10 @@ export const magyoErrandFaction = (kind) =>
 // 교주 (서열 1위 자리, 코어 미러)
 export const MAGYO_LEADER_ID = "magyo_leader";
 export const MAGYO_LEADER = {
-  npcId: MAGYO_LEADER_ID, name: "천마교주", formerName: "전 교주",
-  title: "천마교주", rank: 1,
+  npcId: MAGYO_LEADER_ID,
+  name: uniqueNpcProfile(MAGYO_LEADER_ID).name,
+  formerName: `전 교주 ${uniqueNpcProfile(MAGYO_LEADER_ID).name}`,
+  title: uniqueNpcProfile(MAGYO_LEADER_ID).title, rank: 1,
   maxHp: 340, dmg: 15, speed: 5.1, color: 0x1a1420,
   line: "서열 2위까지 올랐다면 알 것이다. 이 자리는 빼앗는 자의 것이다. 단, 교가 너를 따를 때만.",
   formerLine: "자리를 빼앗겼을 뿐, 교는 아직 나를 기억한다. 방심하면 되찾겠다.",
@@ -578,6 +581,7 @@ export function spawnMagyoNpcs() {
     leader = makeNpc(MAGYO_LEADER_ID, MAGYO_LEADER.name, MAGYO_LEADER.spot[0],
       MAGYO_LEADER.spot[1], MAGYO_LEADER.color, MAGYO_LEADER.line, "martial",
       (S.hubBaseY || 0) + MAGYO_LEADER.spot[2]);
+  attachUniqueNpcProfile(leader);
   leader.name = st.isLeader ? MAGYO_LEADER.formerName : MAGYO_LEADER.name;
   leader.line = st.isLeader ? MAGYO_LEADER.formerLine : MAGYO_LEADER.line;
   leader.job = "martial";

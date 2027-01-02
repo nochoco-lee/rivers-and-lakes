@@ -10,6 +10,7 @@
 // 서열은 공헌 지위(sects.ts rank)와 별개 축이다: 지위는 쌓아 오르고,
 // 서열은 빼앗아 오른다.
 
+import { uniqueNpcProfile } from "./unique-npc-profiles.ts";
 export const MAGYO_HUB_ID = "magyo_hq";
 export const MAGYO_SUPERVISOR_ID = "magyo_hq_npc2"; // 서열전 감독 (기존 NPC)
 export const MAGYO_ARENA = { x: 0, z: -54.88, y: 12.61, radius: 19.6 }; // 연무장 링 (2.8배 확대)
@@ -147,8 +148,10 @@ export const magyoErrandFaction = (kind: MagyoErrandKind): MagyoFaction =>
 // 아래 서열이 함부로 거는 하극상이 아니라는 교율이다.
 export const MAGYO_LEADER_ID = "magyo_leader";
 export const MAGYO_LEADER = {
-  npcId: MAGYO_LEADER_ID, name: "천마교주", formerName: "전 교주",
-  title: "천마교주", rank: 1,
+  npcId: MAGYO_LEADER_ID,
+  name: uniqueNpcProfile(MAGYO_LEADER_ID)!.name,
+  formerName: `전 교주 ${uniqueNpcProfile(MAGYO_LEADER_ID)!.name}`,
+  title: uniqueNpcProfile(MAGYO_LEADER_ID)!.title, rank: 1,
   maxHp: 340, dmg: 15, speed: 5.1, color: 0x1a1420,
   line: "서열 2위까지 올랐다면 알 것이다. 이 자리는 빼앗는 자의 것이다. 단, 교가 너를 따를 때만.",
   formerLine: "자리를 빼앗겼을 뿐, 교는 아직 나를 기억한다. 방심하면 되찾겠다.",

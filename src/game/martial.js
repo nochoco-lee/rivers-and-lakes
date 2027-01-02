@@ -15,6 +15,7 @@ import { grantItem, itemCount, removeItem } from "./economy.js";
 import { npcFaction } from "./behavior.js";
 import { affiliation, currentRank, isSectContact, leaveCurrentSect, sectContactInfo, sectHere, sectPerks, sectsHere } from "./sects.js";
 import { makeNpc } from "./characters.js";
+import { uniqueDisplayName, attachUniqueNpcProfile } from "./npc-profiles.js";
 import { addLedger, commitCrime } from "./systems.js";
 import { safeSpawnNear } from "./physics.js";
 import { noteTabooWitness } from "./taboo-aftermath.js";
@@ -480,23 +481,26 @@ export function isMartialInstructor(npc) {
 }
 // 사파 고수 문하 스승 본인 (코어 SAPA_MASTER_TEACHERS 미러).
 // 문하는 스승 한 사람이 전 단계를 전수하므로 거점 로드 시 세운다.
-export const SAPA_MASTER_TEACHERS = [
-  { npcId: "poison_master_npc", name: "독왕 구양독", hubId: "chengdu",
+const SAPA_MASTER_TEACHER_DEFS = [
+  { npcId: "poison_master_npc", hubId: "chengdu",
     sectId: "poison_master", spot: [-235.2, 140], color: 0x3a4a2a,
     line: "독은 약과 종이 한 장 차이다. 제자라면 값을 치르고 배워라." },
-  { npcId: "dart_master_npc", name: "비수객 유엽", hubId: "suzhou",
+  { npcId: "dart_master_npc", hubId: "suzhou",
     sectId: "dart_master", spot: [-235.2, 61.6], color: 0x2a3a4a,
     line: "잎사귀처럼 가볍게, 비수처럼 정확하게. 신용 없는 자는 안 가르친다." },
-  { npcId: "black_master_npc", name: "흑도 거두 마삼도", hubId: "heukdo",
+  { npcId: "black_master_npc", hubId: "heukdo",
     sectId: "black_master", spot: [-44.8, 0], color: 0x4a2a3a,
     line: "내 제자는 조직원이 아니다. 내 이름값은 신용으로 치러라." },
-  { npcId: "river_master_npc", name: "수적 두목 강표", hubId: "surochae",
+  { npcId: "river_master_npc", hubId: "surochae",
     sectId: "river_master", spot: [30.8, -2.8], color: 0x2a4a5a,
     line: "강 위에서는 내 이름이 통행증이다. 물길 읽는 법부터 배워라." },
-  { npcId: "sapa_master_npc", name: "무명객", hubId: "inn_village",
+  { npcId: "sapa_master_npc", hubId: "inn_village",
     sectId: "sapa_master", spot: [39.2, 32.2], color: 0x3a3a3a,
     line: "이름은 없다. 가르침은 있으나, 공짜는 아니다." },
 ];
+export const SAPA_MASTER_TEACHERS = SAPA_MASTER_TEACHER_DEFS.map((d) => ({
+  ...d, name: uniqueDisplayName(d.npcId),
+}));
 export function teacherArtsForNpc(npc, arts, ctx = {}) {
   const job = npc.job || "";
   const basic = arts.filter((a) => a.tier === "basic");
@@ -1438,6 +1442,7 @@ export function spawnDesignatedTeacherNpcs() {
     if (!npc) npc = makeNpc(def.npcId, def.name, spot.x, spot.z,
       def.color, def.line, "sapa", spot.y);
     npc.name = def.name; npc.line = def.line;
+    attachUniqueNpcProfile(npc);
     npc.job = "sapa"; npc.faction = "sapa";
     npc.schedule = null; // 스승은 자리를 지킨다 (일과로 비우지 않음)
     npc.wanderRadius = 0.8;
