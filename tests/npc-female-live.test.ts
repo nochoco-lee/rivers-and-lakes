@@ -8,7 +8,7 @@
 //  4) DNA: 여성 528명 browArch 1·눈썹 완화(−0.12..0 · 두께 0.55~0.81) · 남성 1,418명 browArch 0·종전 값과 비트 단위 동일(골든)
 //     · buildX/buildZ/bulk 3축 보존 · 아미 비구니 17명 민머리 · 소림 노연 여성 쪽머리
 //  5) hero-face paintFace: browArch 미지정 = 0 이 기존과 호출 순서까지 동일(옵트인) · browArch 1 만 아치 변경
-//  6) data.js 크기(1,445,871 B = Batch A·B·C·D 동기화·아이템 단위어 정리·퀘스트 풀 정리 후 · NPC_PROFILES_EMBEDDED 없음 · 아이템·의뢰 내장) · 캐시 버스터 단일 토큰 202612311740
+//  6) data.js 크기(1,450,810 B = Batch A·B·C·D·E 동기화·아이템 단위어 정리·퀘스트 풀 정리 후 · NPC_PROFILES_EMBEDDED 없음 · 아이템·의뢰 내장) · 캐시 버스터 단일 토큰 202612311740
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
@@ -289,13 +289,14 @@ test("hero-face paintFace: browArch 미지정 = 0 기존과 호출 단위로 동
 });
 
 // ---------- 6. data.js 무변경 · 캐시 버스터 ----------
-test("data.js 크기(1,445,871 B · NPC_PROFILES_EMBEDDED 0 · 아이템·의뢰·Batch A·B·C·D 내장) · 프로필 29파일 · 캐시 버스터 하드코딩 0(배포 시 주입)", () => {
+test("data.js 크기(1,450,810 B · NPC_PROFILES_EMBEDDED 0 · 아이템·의뢰·Batch A·B·C·D·E 내장) · 프로필 29파일 · 캐시 버스터 하드코딩 0(배포 시 주입)", () => {
   // 2027-01-02 Batch A(월드맵 7거점·문파 7·무공 21·비급 21) 동기화로 1,448,274B → 1,486,593B
   // 2027-01-02 아이템 이름 끝 단위어 제거(129건) 후 1,486,593B → 1,485,282B (−1,311B)
   // 2027-01-02 퀘스트 풀 정리(빈 talk_target 115 + 밋밋한 5 + collect_hub 잡일 10 삭제, 260→130종) 후 1,485,282B → 1,394,798B (−90,484B)
   // 2027-01-02 Batch B·C(월드맵 15거점·관도 96·문파 33·무공 133·비급 21) 동기화로 1,394,798B → 1,436,039B (+41,241B)
   // 2027-01-02 Batch D(월드맵 2거점·관도 4·문파 2·무공 6·비급 6) 동기화로 1,436,039B → 1,445,871B (+9,832B)
-  assert.equal(bytesOf("../src/game/data.js"), 1445871, "data.js 1,445,871 B — 프로필 내장 부활 0 (아이템·의뢰·Batch A·B·C·D 내장 동기화 후)");
+  // 2027-01-02 Batch E(월드맵 1거점·관도 2·문파 1·무공 3·비급 3) 동기화로 1,445,871B → 1,450,810B (+4,939B)
+  assert.equal(bytesOf("../src/game/data.js"), 1450810, "data.js 1,450,810 B — 프로필 내장 부활 0 (아이템·의뢰·Batch A·B·C·D·E 내장 동기화 후)");
   assert.ok(!read("../src/game/data.js").includes("NPC_PROFILES_EMBEDDED"), "NPC_PROFILES_EMBEDDED 없음");
   assert.equal(NPC_PROFILE_SPLIT_HUBS.length, 29, "프로필 분리 29거점");
   for (const h of NPC_PROFILE_SPLIT_HUBS) assert.equal(readJson(`../data/npc-profiles/${h}.json`).hubId, h, `${h}.json`);

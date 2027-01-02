@@ -23,9 +23,15 @@ const isHomeGround = (kind) =>
   kind === "sect" || kind === "magyo" || kind === "sapa" || kind === "seoe";
 export const isBorderHub = (kind) => kind === "border"; // 접경 거점 (코어 미러)
 export const isOwnFaction = (pf, hf) => pf !== "nangin" && pf === hf;
-/** 정파↔마교는 원수지간 — 발견하면 경고 없이 바로 공격한다. */
+/**
+ * 원수지간(정파↔마교·정파↔혈교·마교↔혈교·사파↔혈교) — 발견하면 경고 없이 바로 공격한다.
+ * 코어 faction-relations.ts 의 HOSTILE_FACTION_PAIRS 미러.
+ */
 export const isBloodEnemy = (pf, hf) =>
-  (pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo");
+  (pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo") ||
+  (pf === "jeongpa" && hf === "blood") || (pf === "blood" && hf === "jeongpa") ||
+  (pf === "magyo" && hf === "blood") || (pf === "blood" && hf === "magyo") ||
+  (pf === "sapa" && hf === "blood") || (pf === "blood" && hf === "sapa");
 export function encounterReaction({ playerFaction: pf, npcFaction: nf, context, disguised }) {
   if (isBloodEnemy(pf, nf)) return disguised ? "watch" : "attack";
   // 접경 장터 일반인은 마교인에게 익숙해 도망치지 않는다 (코어 미러).
@@ -93,6 +99,10 @@ export function baseAlertStage({ playerFaction: pf, hubFaction: hf, hubKind,
     if (standing <= -55) stage = Math.max(stage, 1);
   } else if (hf === "seoe") {
     stage = standing >= 45 ? 0 : 1;
+  } else if (hf === "blood") {
+    // 혈교 총단: 원수(정파·마교·사파)는 위 isBloodEnemy에서 적대(3).
+    // 적대 진영이 아닌 낭인도 혈교는 환영하지 않는다 — 경계(1), 악명 높으면 경고(2).
+    stage = standing <= -55 ? 2 : 1;
   } else {
     stage = pf === "sapa" ? 1 : standing <= -35 ? 1 : 0;
     if (hf === "magyo" && pf !== "nangin") stage = Math.max(stage, 1);
@@ -161,7 +171,7 @@ function nearExit(loc) {
 }
 
 const ELDER_NAME = {
-  jeongpa: "장로", magyo: "호법", sapa: "두목급 고수", seoe: "빙궁 장로", neutral: "관아 고수",
+  jeongpa: "장로", magyo: "호법", sapa: "두목급 고수", blood: "혈호법", seoe: "빙궁 장로", neutral: "관아 고수",
 };
 export function spawnElder(loc) {
   const id = `elder_${loc.id}`;
@@ -175,7 +185,7 @@ export function spawnElder(loc) {
   const y = spawnSurfaceHeight(x, z);
   const effFaction = effectiveFactionOf(loc); // 접경 장악 진영의 고수가 나온다
   const elder = makeNpc(id, `${loc.name.split(" ").pop()} ${ELDER_NAME[effFaction] || "장로"}`,
-    x, z, effFaction === "magyo" ? 0x5a1a1a : 0xe8e0cc,
+    x, z, effFaction === "magyo" ? 0x5a1a1a : effFaction === "blood" ? 0x8a1a2a : 0xe8e0cc,
     "감히 본문에서 피를 보다니!", effFaction === "sapa" ? "sapa" : "martial", y);
   elder.faction = effFaction;
   elder.maxHp = 240; elder.hp = 240;
@@ -295,6 +305,8 @@ function setStage(loc, stage, reason, perception = {}) {
     }
     if (isCityMagyoHunt(loc))
       toast(`⚔ 마교인이다! 정파 순찰과 협객들이 검을 뽑고 달려든다!`, 4200);
+    else if (blood && effectiveFactionOf(loc) === "blood")
+      toast(`⚔ 혈교의 제단이다! ${S.faction === "sapa" ? "사파 놈" : S.faction === "magyo" ? "마교 놈" : "정파 놈"}은 제물일 뿐 — 피의 제사가 시작된다!`, 4200);
     else if (blood)
       toast(`⚔ ${S.faction === "magyo" ? "마교 놈이다" : "정파 놈이다"}! 묻지도 않고 검부터 뽑는다!`, 4200);
     else
@@ -377,13 +389,15 @@ function updateBorderEncounter() {
     if (dist > 280 || dist < 150) continue; // 너무 멀면 안 마주치고, 가까우면 거점 진입이 먼저
     borderEncounterReadyAt = S.gameMin + 720;
     const dx = (hw.x - w.worldX) / (dist || 1), dz = (hw.z - w.worldZ) / (dist || 1);
-    const name = effFaction === "magyo" ? "마교 순찰 교도" : "정파 순찰 제자";
+    const name = effFaction === "magyo" ? "마교 순찰 교도"
+      : effFaction === "blood" ? "혈교 순찰 교도" : "정파 순찰 제자";
     const patrol = [];
     for (let i = 0; i < 2; i++) {
       const x = p.pos.x + dx * 16 + (i ? 3 : -3), z = p.pos.z + dz * 16;
       const n = makeNpc(`border_${loc.id}_${Math.floor(S.gameMin)}_${i}`, name, x, z,
-        effFaction === "magyo" ? 0x5a1a1a : 0xe8e0cc,
-        S.faction === "magyo" ? "마교 놈이다! 검을 뽑아라!" : "정파 놈이다! 죽여라!",
+        effFaction === "magyo" ? 0x5a1a1a : effFaction === "blood" ? 0x8a1a2a : 0xe8e0cc,
+        effFaction === "blood" ? "혈교의 제물이군! 피를 바쳐라!"
+          : S.faction === "magyo" ? "마교 놈이다! 검을 뽑아라!" : "정파 놈이다! 죽여라!",
         "martial", groundHeight(x, z, 99));
       n.dmg = 7; n.combatSpeed = 4.8; n.faction = effFaction;
       patrol.push(n);

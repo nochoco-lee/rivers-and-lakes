@@ -50,7 +50,8 @@ export function npcLine(n) {
   if (hubSect && innerNpc && !(aff && aff.sectId === hubSect.id) &&
       !(S.sectAlert && S.sectAlert.stage >= 2) && !n.memories.length) {
     const blood = (S.faction === "jeongpa" && hubSect.faction === "magyo") ||
-      (S.faction === "magyo" && hubSect.faction === "jeongpa");
+      (S.faction === "magyo" && hubSect.faction === "jeongpa") ||
+      (hubSect.faction === "blood" && S.faction !== "nangin");
     if (blood && !S.player.disguised)
       return "원수 진영의 자가 감히 산문을 넘다니! 물러나시오!";
     const permit = (S.sectVisits || {})[S.locationId];

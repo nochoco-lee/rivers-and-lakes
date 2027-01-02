@@ -462,8 +462,12 @@ export function deviationRisk(playerFaction, art, method, trace = 0) {
   if (sev) risk += Math.min(100, Math.max(0, trace)) / 100 * 0.02;
   return Math.round(risk * 10000) / 10000;
 }
+// 원수 진영(정↔마·정↔혈·마↔혈·사↔혈) — faction-relations.ts 미러.
 export const opposingFactions = (a, b) =>
-  (a === "jeongpa" && b === "magyo") || (a === "magyo" && b === "jeongpa");
+  (a === "jeongpa" && b === "magyo") || (a === "magyo" && b === "jeongpa") ||
+  (a === "jeongpa" && b === "blood") || (a === "blood" && b === "jeongpa") ||
+  (a === "magyo" && b === "blood") || (a === "blood" && b === "magyo") ||
+  (a === "sapa" && b === "blood") || (a === "blood" && b === "sapa");
 /** 문파 무공의 지정 스승인가 (24번+사파·마교 확장, 코어 미러). */
 export function isDesignatedTeacher(npc, art) {
   if (!art.teacherNpcId) return true;
@@ -554,9 +558,9 @@ export function teacherArtsForNpc(npc, arts, ctx = {}) {
 }
 export function teachCost(art, playerFaction, alreadyLearned, stage = 1, opts = {}) {
   if (opposingFactions(playerFaction, art.faction)) return null;
-  // 정파·마교 자기 문파는 공헌(마교는 서열까지), 사파는 대가+신용 할인 (코어 미러)
+  // 정파·마교·혈교 자기 문파는 공헌(마교는 서열까지), 사파는 대가+신용 할인 (코어 미러)
   if (opts.ownSect && art.tier === "sect" &&
-      (art.faction === "jeongpa" || art.faction === "magyo")) return 0;
+      (art.faction === "jeongpa" || art.faction === "magyo" || art.faction === "blood")) return 0;
   const difficulty = art.balance?.learnDifficulty ?? 3;
   const creditDiscount = art.faction === "sapa" || art.guestTeachable
     ? ((opts.credit || 0) >= 50 ? 0.3 : (opts.credit || 0) >= 35 ? 0.15 : 0) : 0;
@@ -575,7 +579,7 @@ export function learnEligibility(art, ctx) {
     return { ...no, permission: true };
   const isMember = ctx.sectId === art.sect;
   const rankOk = (ctx.rank || 0) >= (art.requiredRank || 0);
-  const contributionOk = (art.faction !== "jeongpa" && art.faction !== "magyo") ||
+  const contributionOk = (art.faction !== "jeongpa" && art.faction !== "magyo" && art.faction !== "blood") ||
     typeof art.requiredContribution !== "number" ||
     (ctx.contribution || 0) >= art.requiredContribution;
   // 마교 서열 게이트, 사파 신용·원한은 스승 거래 게이트만 (코어 미러)
@@ -652,6 +656,9 @@ export function permissionEligibility(art, ctx) {
   if (art.faction === "magyo" && ctx.standing > 10)
     return { ok: false,
       reason: "협객의 이름이 높은 자에게는 마공 전수를 허락하지 않는다 (평판 +10 이하 필요)" };
+  if (art.faction === "blood" && ctx.standing > -10)
+    return { ok: false,
+      reason: "혈교는 악명 높은 자만 받는다 — 평판 +10 이하여야 전수 허락을 청할 수 있다" };
   if (art.faction === "jeongpa" && ctx.standing < PERMISSION_STANDING)
     return { ok: false,
       reason: `평판 +${PERMISSION_STANDING} 이상이어야 전수 허락을 청할 수 있다` };

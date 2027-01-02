@@ -1560,6 +1560,35 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
         "line": "연화장은 입문 장법이옵니다. 방장 스님께서 대웅보전에서 수월심법을, 장로 스님께서 수월전에서 다음 수를 가르치시오."
       }
     ]
+  },
+  {
+    "id": "blood_cult",
+    "name": "혈교 총단",
+    "region": "서역 혈해",
+    "faction": "blood",
+    "kind": "sect",
+    "template": "magyo_fortress",
+    "mapX": 30,
+    "mapY": 41,
+    "desc": "곤륜산맥 서쪽 사막 가장자리, 핏빛 호수 혈해(血海) 위에 세운 혈교의 총단. 피의 제사와 흡혈로 광기를 숭배하며, 정파·사파·마교 모두가 공적으로 삼는 피의 집단이다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "혈교 교주 위천혈",
+        "role": "martial",
+        "line": "혈해(血海)는 만인의 피로 차오른다. 정파도 마교도 사파도 혈교 앞에서는 제물일 뿐. 교주 위천혈이다. 혈해광폭공은 혈제단 위에서만 전하노라."
+      },
+      {
+        "name": "혈교 대호법 강혈수",
+        "role": "martial",
+        "line": "혈교 흡혈장으로 적의 피를 빨아들이고, 혈제신법으로 제단을 밟아 오르라. 호법 강혈수가 직접 피의 제를 올려 주마."
+      },
+      {
+        "name": "혈교 수제자 백혈아",
+        "role": "martial",
+        "line": "혈교 흡혈장은 입문 장법입니다. 교주님께서 혈해광폭공을, 대호법님께서 혈제신법을 가르치시오. 총단 혈제단으로 오르시오."
+      }
+    ]
   }
 ];
 
@@ -2063,6 +2092,16 @@ export const WORLD_ROUTES: WorldRoute[] = [
     "from": "putuo",
     "to": "murong",
     "hours": 12
+  },
+  {
+    "from": "blood_cult",
+    "to": "magyo_outpost",
+    "hours": 48
+  },
+  {
+    "from": "blood_cult",
+    "to": "border_market",
+    "hours": 60
   }
 ];
 

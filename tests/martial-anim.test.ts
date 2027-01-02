@@ -7,12 +7,12 @@ import { normalizeClipTiming } from "../src/game/hit-dispatch.js";
 
 const readJson = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
 
-test("data/martial-arts.json: 139/139 전수 anim 매핑 누락 0 · 유효한 팩/패밀리", () => {
+test("data/martial-arts.json: 142/142 전수 anim 매핑 누락 0 · 유효한 팩/패밀리", () => {
   const data = readJson("../data/martial-arts.json");
   // 2027-01-02 Batch A 7세력 무공 21종 추가 (91 → 112) — 기존 41클립 패밀리만 재사용
   // 2027-01-02 Batch B 7세력 무공 21종 추가 (112 → 133) — 역시 기존 41클립 패밀리만 재사용(새 클립 0)
-  // 2027-01-02 Batch D 2세력 무공 6종 추가 (133 → 139) — 기존 41클립 패밀리만 재사용(새 클립 0)
-  assert.equal(data.arts.length, 139, "무공 139종");
+  // 2027-01-02 Batch D 2세력 무공 6종 추가 (133 → 139) · Batch E 혈교 3종 추가 (139 → 142) — 기존 41클립 패밀리만 재사용(새 클립 0)
+  assert.equal(data.arts.length, 142, "무공 142종");
   // 'core' 는 rig.js CORE_CLIP_PACK(shared_anims.gltf) — basic_fist 가 기마쌍권(fist_horse_twin) 패밀리를 쓰는 공용 클립 팩
   const validPacks = new Set([...Object.keys(ANIM_PACK_FILES), "core"]);
   for (const art of data.arts) {

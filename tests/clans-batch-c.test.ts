@@ -61,7 +61,7 @@ const NEW_ROUTES: Array<[string, string, number]> = [
 ];
 
 test("worldmap: 53거점 = 기존 43 + Batch C 8 + Batch D 2거점 · kind는 기존 enum(village/sapa) · 템플릿·좌표 유효", () => {
-  assert.equal(worldmap.locations.length, 53, "전 51거점");
+  assert.equal(worldmap.locations.length, 54, "전 54거점");
   const locs = worldmap.locations;
   // 기존 43거점(29 + Batch A 7 + Batch B 7) 순서 보존, Batch C 8거점은 그 뒤, Batch D 2거점은 맨 끝
   assert.deepEqual(locs.slice(43, 51).map((l: any) => l.id), NEW_IDS, "Batch C 8거점 순서");
@@ -89,7 +89,7 @@ test("worldmap: 53거점 = 기존 43 + Batch C 8 + Batch D 2거점 · kind는 �
   }
   // 지도 좌표(mapX,mapY)는 53거점 모두 서로 겹치지 않는다
   const keys = locs.map((l: any) => `${l.mapX},${l.mapY}`);
-  assert.equal(new Set(keys).size, 53, "mapX,mapY 53개 모두 다름");
+  assert.equal(new Set(keys).size, 54, "mapX,mapY 54개 모두 다름");
   // 기존 43거점의 kind도 그대로 (enum 확장 없음)
   for (const l of locs.slice(0, 43))
     assert.ok(["village", "sect", "magyo", "sapa", "city", "seoe", "border"].includes(l.kind), `${l.id} kind`);
@@ -141,7 +141,7 @@ test("Batch C 인물: 장원 3명(장주·집사/무사두목·식객/문지기)
 });
 
 test("geography: Batch C 8거점이 실제 위경도·마른 지면(중심·도착)을 갖고, 다른 거점과 간격을 지킨다", () => {
-  assert.equal(GEOGRAPHY.hubs.length, 53, "코어 지리 53거점");
+  assert.equal(GEOGRAPHY.hubs.length, 54, "코어 지리 54거점");
   assert.deepEqual(geography, JSON.parse(JSON.stringify(GEOGRAPHY)), "geography.json ↔ 코어 동기화");
   for (const b of BATCH_C) {
     const h = geography.hubs.find((x: any) => x.id === b.id);
@@ -179,16 +179,16 @@ test("geography: Batch C 8거점이 실제 위경도·마른 지면(중심·도�
 test("관도: 80 → 96 → 100노선 · 신규 8거점 모두 양방향 2개 · 기존 80노선 불변 · 새 강 건넘 0", () => {
   assert.equal(WORLD_ROUTES.length, worldmap.routes.length, "data/worldmap.json ↔ 코어 노선");
   assert.deepEqual(worldmap.routes, WORLD_ROUTES, "노선 동일");
-  // 2027-01-02 Batch D(해남파·보타문)가 뒤에 4노선을 더해 96 → 100
-  assert.equal(worldmap.routes.length, 100, "기존 80 + Batch C 16 + Batch D 4 = 100노선");
-  assert.equal(WORLD_LOCATIONS.length, 53, "코어 53거점");
+  // 2027-01-02 Batch D(해남파·보타문)가 뒤에 4노선을 더해 96 → 100 · Batch E(혈교 총단)가 2노선을 더해 100 → 102
+  assert.equal(worldmap.routes.length, 102, "기존 80 + Batch C 16 + Batch D 4 + Batch E 2 = 102노선");
+  assert.equal(WORLD_LOCATIONS.length, 54, "코어 54거점");
   const ids = new Set(worldmap.locations.map((l: any) => l.id));
   for (const r of worldmap.routes) {
     assert.ok(ids.has(r.from) && ids.has(r.to), `노선 끝 ${r.from}-${r.to}`);
     assert.ok(r.from !== r.to && r.hours > 0, `노선 ${r.from}-${r.to} 시간`);
   }
-  assert.equal(new Set(worldmap.routes.map((r: any) => [r.from, r.to].sort().join("|"))).size, 100,
-    "노선 100쌍 모두 다름");
+  assert.equal(new Set(worldmap.routes.map((r: any) => [r.from, r.to].sort().join("|"))).size, 102,
+    "노선 102쌍 모두 다름");
   // 기존 80노선(29거점 52 + Batch A 14 + Batch B 14)은 그대로, 80..95가 정확히 Batch C 16노선(그 뒤 96..99는 Batch D 4노선)
   const tail = worldmap.routes.slice(80, 96).map((r: any) => [r.from, r.to, r.hours]);
   assert.deepEqual(tail, NEW_ROUTES, "기존 80노선 뒤에 Batch C 16노선만 추가");
@@ -237,8 +237,9 @@ test("동기화·문서: data.js 내장 월드맵·지리가 JSON과 같고, 문
   assert.deepEqual(gameData.GEOGRAPHY, geography, "data.js GEOGRAPHY ↔ geography.json");
   assert.deepEqual(WORLD_LOCATIONS, worldmap.locations, "코어 WORLD_LOCATIONS ↔ worldmap.json");
   // Batch C는 문파·무공·레이아웃·프로필을 늘리지 않았다 (문파 35·무공 139는 Batch D 해남파·보타문 2문파·6무공)
-  assert.equal(sectsData.sects.length, 35, "문파 35 (Batch C는 문파 없음 · Batch D 2문파 추가)");
-  assert.equal(artsData.arts.length, 139, "무공 139종 (Batch D 6무공 추가)");
+  // Batch E 혈교 1문파·3무공까지 포함해 문파 36·무공 142
+  assert.equal(sectsData.sects.length, 36, "문파 36 (Batch C는 문파 없음 · Batch D 2 · Batch E 1문파 추가)");
+  assert.equal(artsData.arts.length, 142, "무공 142종 (Batch D 6 · Batch E 3무공 추가)");
   assert.equal(layoutsData.layouts.length, 29, "레이아웃 29거점 유지 (템플릿 선배치)");
   for (const id of NEW_IDS) {
     assert.equal(layoutsData.layouts.some((l: any) => l.id === id), false, `${id} 전용 레이아웃 없음`);

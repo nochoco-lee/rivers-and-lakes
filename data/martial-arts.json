@@ -4696,6 +4696,110 @@
     "family": "palm_twin",
     "timeScale": 1.0
    }
+  },
+  {
+   "id": "blood_siphon_palm",
+   "name": "혈교 흡혈장",
+   "icon": "🩸",
+   "kind": "palm",
+   "faction": "blood",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "혈교 입문 장법. 손끝으로 상대의 피를 빨아들여 기력을 채우는 혈공의 첫 걸음이다.",
+   "manualItem": "manual_blood_siphon_palm",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 2
+   },
+   "balance": {
+    "speed": 1.04,
+    "energyCost": 0.96,
+    "learnDifficulty": 3
+   },
+   "sect": "blood_cult",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "blood_cult_npc3",
+   "teacherName": "혈교 수제자 백혈아",
+   "teacherPlace": "혈교 총단 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_claw",
+    "timeScale": 1.15
+   }
+  },
+  {
+   "id": "blood_sacrifice_step",
+   "name": "혈제신법",
+   "icon": "👣",
+   "kind": "lightness",
+   "faction": "blood",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "혈교 중급 보법. 제단을 밟는 의식처럼 붉은 잔상을 남기며 몸을 옮긴다.",
+   "manualItem": "manual_blood_sacrifice_step",
+   "bonusPerStage": {
+    "maxEnergy": 14,
+    "attack": 2
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.86,
+    "learnDifficulty": 4
+   },
+   "sect": "blood_cult",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "blood_siphon_palm",
+   "requiredContribution": 30,
+   "teacherNpcId": "blood_cult_npc2",
+   "teacherName": "혈교 대호법 강혈수",
+   "teacherPlace": "혈교 총단 혈제단",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_dash",
+    "timeScale": 1.3
+   }
+  },
+  {
+   "id": "blood_sea_frenzy",
+   "name": "혈해광폭공",
+   "icon": "🌪",
+   "kind": "demon",
+   "faction": "blood",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "혈교 상승 절기. 핏빛 바다가 끓어오르듯 광기 어린 기세가 사방을 휩쓸어 적을 삼킨다.",
+   "manualItem": "manual_blood_sea_frenzy",
+   "bonusPerStage": {
+    "attack": 9,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.98,
+    "learnDifficulty": 5
+   },
+   "sect": "blood_cult",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "blood_sacrifice_step",
+   "requiredContribution": 90,
+   "teacherNpcId": "blood_cult_npc1",
+   "teacherName": "혈교 교주 위천혈",
+   "teacherPlace": "혈교 총단 혈제단",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "demon_burst",
+    "timeScale": 0.95
+   }
   }
  ]
 }
