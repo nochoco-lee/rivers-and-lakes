@@ -493,7 +493,7 @@ function setVfxTier(tier) {
   const n = Number(tier);
   if (![1, 2, 3, 4].includes(n) || n === vfxTier) return;
   vfxTier = n;
-  updateHiddenVolley(hiddenElapsed);
+  updateHiddenVolley();
   if (activeEntry) {
     // 같은 시점에서 경지만 교체 — 즉시 단계 차이를 비교할 수 있게
     startActiveClip(scrubTime);
@@ -551,6 +551,7 @@ function startActiveClip(atTime = 0) {
   scrubber.value = String(t);
   timeReadout.textContent = `${t.toFixed(2)} / ${dur.toFixed(2)}s`;
   syncVfx(t);
+  updateHiddenVolley();
 }
 
 function selectClip(name) {
@@ -655,16 +656,23 @@ if (swordSelect) {
 
 // ---------- 투척 암기: 손 부착 없이 경지별 발사체 특수효과 ----------
 const hiddenFxPool = new Map();
-let activeHiddenFx = null, hiddenElapsed = 0;
+let activeHiddenFx = null;
 function setHiddenVolley(id) {
   if (activeHiddenFx) { activeHiddenFx.mesh.visible = false; activeHiddenFx = null; }
   if (hiddenSelect) hiddenSelect.value = id && HIDDEN_WEAPON_BY_ID[id] ? id : "";
   if (!id || !HIDDEN_WEAPON_BY_ID[id]) return;
   let fx = hiddenFxPool.get(id);
   if (!fx) { fx = createHiddenWeaponInstancedMesh(id, HIDDEN_VOLLEY_MAX); scene.add(fx.mesh); hiddenFxPool.set(id, fx); }
-  fx.mesh.visible = true; activeHiddenFx = fx; hiddenElapsed = 0; updateHiddenVolley(0);
+  fx.mesh.visible = true; activeHiddenFx = fx; updateHiddenVolley();
 }
-function updateHiddenVolley(t) { if (activeHiddenFx) activeHiddenFx.updateVolley(sampleHiddenVolley(vfxTier, t), t); }
+// 암기는 클립 타격 시점에 맞춰 몸 조금 앞에서 발사된다. 상시 순환이 아니라
+// 현재 클립 시점(scrubTime)과 타격 메타로 결정론적으로 샘플링해 스크럽·배속·반복에도 맞는다.
+function updateHiddenVolley() {
+  if (!activeHiddenFx) return;
+  const hits = Array.isArray(activeEntry?.meta?.hits) ? activeEntry.meta.hits : [];
+  const duration = activeEntry?.clip?.duration || 0;
+  activeHiddenFx.updateVolley(sampleHiddenVolley(vfxTier, scrubTime, { hits, duration }), scrubTime);
+}
 function fillWeaponSelect(el, catalog, fallback) {
   if (!el) return;
   for (const w of catalog) { const o=document.createElement("option"); o.value=w.id; o.textContent=`${w.name}(${w.hanja})`; el.appendChild(o); }
@@ -862,7 +870,7 @@ function loop(now) {
     if (toastTimer === 0) hitToastEl.classList.remove("show");
   }
 
-  if (activeHiddenFx && playing) { hiddenElapsed += dt * speed; updateHiddenVolley(hiddenElapsed); }
+  updateHiddenVolley();
   renderer.render(scene, camera);
 }
 
