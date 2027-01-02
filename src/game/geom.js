@@ -65,7 +65,7 @@ const thin = (n, closed) => {
 };
 
 export class Part {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.idx = []; }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.idx = []; this.uv = null; }
   get triangles() { return this.idx.length / 3; }
   vert(p, n, c) {
     this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(c[0], c[1], c[2]);
@@ -96,6 +96,19 @@ export class Part {
     return this;
   }
   quad(a, b, c, d, color) { return this.poly([a, b, c, d], color); }
+  // UV 잎 카드 1장 (2삼각형, DoubleSide 재질 전용 — alpha cutout 텍스처 매핑)
+  leafCardUV(a, b, c, d, color, n = [0, 1, 0], uv = [[0, 0], [0, 1], [1, 1], [1, 0]]) {
+    if (!this.uv) this.uv = [];
+    const col = colorOf(color), nn = norm(n);
+    const base = this.pos.length / 3;
+    for (let i = 0; i < 4; i++) {
+      const p = [a, b, c, d][i], u = uv[i];
+      this.pos.push(p[0], p[1], p[2]); this.nor.push(nn[0], nn[1], nn[2]);
+      this.col.push(col[0], col[1], col[2]); this.uv.push(u[0], u[1]);
+    }
+    this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    return this;
+  }
 
   // rows[j][i] 격자면. closed면 열이 이어진다. smooth면 법선을 공유해 매끈하게.
   // color: hex 또는 (j, i, point) => hex

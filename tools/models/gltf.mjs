@@ -23,7 +23,7 @@ export function writeGltf(outDir, file, root, materials = {}, { shade = 2 } = {}
     chunks.push(buf); if (pad) chunks.push(Buffer.alloc(pad));
     offset += buf.length + pad;
     accessors.push({ bufferView: bufferViews.length - 1, componentType,
-      count: arr.length / (type === "SCALAR" ? 1 : 3), type, ...extra });
+      count: arr.length / (type === "SCALAR" ? 1 : type === "VEC2" ? 2 : 3), type, ...extra });
     return accessors.length - 1;
   };
   const material = (name) => {
@@ -67,6 +67,8 @@ export function writeGltf(outDir, file, root, materials = {}, { shade = 2 } = {}
             POSITION: accessor(pos, "VEC3", 5126, { min: mn, max: mx }),
             NORMAL: accessor(nor, "VEC3", 5120, { normalized: true }),
             COLOR_0: accessor(col, "VEC3", 5121, { normalized: true }),
+            ...(p.uv && p.uv.length === count * 2
+              ? { TEXCOORD_0: accessor(new Float32Array(p.uv), "VEC2", 5126) } : {}),
           },
           indices: accessor(wide ? new Uint32Array(p.idx) : new Uint16Array(p.idx), "SCALAR", wide ? 5125 : 5123),
           material: material(n.material),

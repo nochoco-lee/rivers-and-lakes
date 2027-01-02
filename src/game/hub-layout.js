@@ -887,7 +887,36 @@ export function buildCityDressing(layout, loc) {
       (it, d) => { d.position.set(it.x, 0, it.z); d.rotation.y = hashAngle(it.x, it.z); d.scale.setScalar(it.scale); });
   });
   // 3) 꽃 포기 — 화단(지면)·화분 위 공용
-  const flowerGeo = new THREE.ConeGeometry(0.16, 0.46, 5); flowerGeo.translate(0, 0.23, 0);
+  const flowerGeo = (() => {
+    const g = new THREE.BufferGeometry(), pos = [], nor = [], idx = [];
+    const stem = new THREE.CylinderGeometry(0.016, 0.022, 0.28, 4);
+    stem.translate(0, 0.14, 0);
+    const merge = (src) => {
+      const base = pos.length / 3, p = src.attributes.position, n = src.attributes.normal;
+      for (let i = 0; i < p.count; i++) {
+        pos.push(p.getX(i), p.getY(i), p.getZ(i));
+        nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      }
+      for (let i = 0; i < src.index.count; i++) idx.push(base + src.index.getX(i));
+      src.dispose();
+    };
+    merge(stem);
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 2 / 5, ca = Math.cos(a), sa = Math.sin(a);
+      const petal = new THREE.BufferGeometry();
+      petal.setAttribute("position", new THREE.Float32BufferAttribute([
+        0, 0.30, 0, ca * 0.12 - sa * 0.055, 0.35, sa * 0.12 + ca * 0.055,
+        ca * 0.19, 0.31, sa * 0.19, ca * 0.12 + sa * 0.055, 0.35, sa * 0.12 - ca * 0.055,
+      ], 3));
+      petal.setIndex([0, 1, 2, 0, 2, 3]);
+      petal.computeVertexNormals();
+      merge(petal);
+    }
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    g.setIndex(idx);
+    return g;
+  })();
   [0xe88aa6, 0xf2d24e, 0xf4efe2, 0xb48ae0].forEach((color, v) => {
     const list = plan.blossoms.filter((b) => (b.variant % 4) === v);
     dressInstanced(list, flowerGeo, windMat(color, { amplitude: 0.07, frequency: 1.6, minY: 0.05, maxY: 0.45, cross: 0.5 }),

@@ -6,6 +6,7 @@ import { QUALITY, alleyLight, bounce, camera, canvas, hemi, lanternLight, render
 import { isPostEnabled, resetPostTargets, tryPostRender } from "./post.js";
 import { animateHorse, animatePerson, horseMesh, playerMesh, updatePersonLod } from "./characters.js";
 import { loadLocation, restoreOccluders, updateHubLod, updateOccluders } from "./hub-chunk.js";
+import { updateFoliageLods } from "./assets.js";
 import { clampMapView, closeMap, mapCenterPlayer, mapFitAll, mapScale, mapView, mapZoomAt, renderMap, selectMapNodeAt } from "./map.js";
 import { $ } from "./dom.js";
 import { currentRealmSummary, toast, updateHud, updateJumpChargeHud } from "./ui.js";
@@ -439,6 +440,7 @@ export function syncMeshes(dt = 1 / 60) {
   // 절경 조망: 정지 감상 중 완만한 줌아웃(FOV) — 사용자 시점 드래그가 들어오면 즉시 양보
   applyVistaCamera(dt, camera, { camYaw, camPitch, blend: vistaState.blend });
   updateHubLod();
+  updateFoliageLods(dt);
   updateHud();
   updatePlumClimbVisuals(dt, performance.now()); // 소림 매화장: 다음 기둥 하이라이트·승종·깃발 살랑임
   updatePlumClimbHud(); // 등반 중 미니 HUD 필
