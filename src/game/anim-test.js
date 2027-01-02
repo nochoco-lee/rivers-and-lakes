@@ -13,6 +13,8 @@ import { HIDDEN_WEAPON_CATALOG, HIDDEN_WEAPON_BY_ID } from "./hidden-weapon-cata
 import { createHiddenWeaponInstancedMesh } from "./hidden-weapons-fx.js";
 import { sampleHiddenVolley, HIDDEN_VOLLEY_MAX, hiddenVolleyProfile } from "./hidden-volley-rules.js";
 import { ANIM_PACK_FILES, registerMartialAnimPacks } from "./martial-anim.js";
+import { LIFE_PACK_NAME, registerLifeAnimPack } from "./life-anim.js";
+import { buildLifePropMesh } from "./life-props.js";
 import {
   resolveVfxProfile, getRangedIndicator, getVfxCounts, TIER_SPECS, VFX_PROFILES,
 } from "./martial-vfx-rules.js";
@@ -253,9 +255,31 @@ const VFX_PRESETS = {
   dangga_rain: { clip: "dangga_rain", fallback: ["hidden_fan", "hidden_throw"] },
 };
 let arsenal = {}, currentWeaponObj = null, currentWeaponKind = "", materials = null, B = null, gripAt = null, hip = null, back = null;
+const lifePropCache = {};
+let currentLifeProp = null;
+
+function setLifeProp(propId) {
+  if (currentLifeProp) {
+    currentLifeProp.removeFromParent();
+    currentLifeProp = null;
+  }
+  if (!propId || !B || !gripAt) return;
+  let mesh = lifePropCache[propId];
+  if (!mesh) {
+    mesh = buildLifePropMesh(propId);
+    mesh.position.copy(gripAt);
+    if (propId === "fishing_rod") mesh.rotation.set(0.65, 0, 0);
+    else if (propId === "caught_fish") mesh.rotation.set(0, Math.PI / 2, 0);
+    else if (propId === "herb_bundle") mesh.rotation.set(-0.2, 0, 0);
+    lifePropCache[propId] = mesh;
+  }
+  B.RightHand.add(mesh);
+  currentLifeProp = mesh;
+}
 
 function setWeapon(kind) {
   currentWeaponKind = kind || "";
+  if (currentWeaponKind) setLifeProp(null);
   for (const b of document.querySelectorAll("#weaponBtns button")) {
     b.classList.toggle("on", (b.dataset.weapon || "") === currentWeaponKind);
   }
@@ -299,20 +323,38 @@ function renderMeta(entry) {
     ["팩", entry.pack],
     ["역할", m.role || (m.loop ? "loop" : "core")],
     ["길이", `${dur.toFixed(2)}s`],
-    ["무기", m.weapon || "—"],
-    ["cancelAfter", m.cancelAfter != null ? `${m.cancelAfter}s` : "—"],
-    ["회피/슈퍼아머", `${m.dodgeCancel ? "O" : "X"} / ${m.superArmor ? "O" : "X"}`],
+    ["무기/소품", m.prop || m.weapon || "—"],
+    ["반복", m.loop ? "loop" : "once"],
+    m.role === "life"
+      ? ["활동", m.activity || "—"]
+      : ["회피/슈퍼아머", `${m.dodgeCancel ? "O" : "X"} / ${m.superArmor ? "O" : "X"}`],
   ];
   metaGridEl.innerHTML = rows.map(([k, v]) => `<div>${k}: <b>${v}</b></div>`).join("");
   const hits = Array.isArray(m.hits) ? m.hits : [];
-  hitsRowEl.innerHTML = hits.length
-    ? hits.map((h, i) => `<span class="hitChip${(h.dmgRatio || 0) >= 0.3 ? " heavy" : ""}" data-idx="${i}">#${i + 1} ${h.t.toFixed(2)}s (${Math.round((h.dmgRatio || 0) * 100)}%)</span>`).join("")
-    : `<span class="hitChip">타격 메타 없음</span>`;
+  const lifeEvents = [
+    ["castAt", m.castAt],
+    ["biteAt", m.biteAt],
+    ["swapAt", m.swapAt],
+    ["failAt", m.failAt],
+  ].filter(([, v]) => typeof v === "number");
+  if (hits.length) {
+    hitsRowEl.innerHTML = hits.map((h, i) => `<span class="hitChip${(h.dmgRatio || 0) >= 0.3 ? " heavy" : ""}" data-idx="${i}">#${i + 1} ${h.t.toFixed(2)}s (${Math.round((h.dmgRatio || 0) * 100)}%)</span>`).join("");
+  } else if (lifeEvents.length) {
+    hitsRowEl.innerHTML = lifeEvents.map(([k, t]) => `<span class="hitChip">${k} ${t.toFixed(2)}s</span>`).join("");
+  } else {
+    hitsRowEl.innerHTML = `<span class="hitChip">타격 메타 없음</span>`;
+  }
   markersEl.innerHTML = "";
   for (const h of hits) {
     const d = document.createElement("div");
     d.className = `marker${(h.dmgRatio || 0) >= 0.3 ? " heavy" : ""}`;
     d.style.left = `${(h.t / dur) * 100}%`;
+    markersEl.appendChild(d);
+  }
+  for (const [, t] of lifeEvents) {
+    const d = document.createElement("div");
+    d.className = "marker heavy";
+    d.style.left = `${(t / dur) * 100}%`;
     markersEl.appendChild(d);
   }
   if (m.cancelAfter != null && m.cancelAfter > 0 && m.cancelAfter <= dur) {
@@ -458,7 +500,12 @@ function selectClip(name) {
     b.classList.toggle("on", b.dataset.clip === name);
   }
   renderMeta(entry);
-  if (entry.meta?.weapon === "sword" && SWORD_BY_ID[currentWeaponKind]) {
+  if (entry.meta?.role === "life") {
+    setWeapon("");
+    setLifeProp(entry.meta.prop || null);
+    looping = !!entry.meta.loop;
+    updatePlayUi();
+  } else if (entry.meta?.weapon === "sword" && SWORD_BY_ID[currentWeaponKind]) {
     setWeapon(currentWeaponKind);
   } else if (entry.meta?.weapon === "dao" && DAO_BY_ID[currentWeaponKind]) {
     setWeapon(currentWeaponKind);
@@ -468,6 +515,7 @@ function selectClip(name) {
     setWeapon(entry.meta.weapon);
   } else if (entry.meta?.weapon === "unarmed") {
     setWeapon("");
+    setLifeProp(null);
   }
   startActiveClip(0);
   renderer.render(scene, camera);
@@ -597,8 +645,9 @@ async function init() {
   renderer.render(scene, camera);
   statusText.textContent = `캐릭터(${model.meshes.length}) 로드됨 · 클립 받는 중…`;
 
-  // core + 존재하는 anims_* 팩 병렬 로드
-  const packNames = Object.keys(ANIM_PACK_FILES);
+  // core + 존재하는 anims_* 팩 + anims_life 병렬 로드
+  registerLifeAnimPack();
+  const packNames = [...Object.keys(ANIM_PACK_FILES), LIFE_PACK_NAME];
   const [coreRes, ...packResults] = await Promise.allSettled([
     loadClipPack(CORE_CLIP_PACK),
     ...packNames.map((p) => loadClipPack(p)),
