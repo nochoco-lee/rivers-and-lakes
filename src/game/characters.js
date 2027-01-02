@@ -8,6 +8,7 @@ import { windMat } from "./wind.js";
 import { AssetManager, BAMBOO_NEAR_LOD, PINE_NEAR_LOD, SHRUB_LOD, TREE_NEAR_LOD } from "./assets.js";
 import { mergePerson, farPairs, meshKey } from "./person-merge.js";
 import { addCollider, spawnSurfaceHeight } from "./physics.js";
+import { dryNpcSpawnSpot, snapNpcSpawnY } from "./npc-grounding.js";
 import { Part } from "./geom.js";
 import { createAbbotAvatar } from "./rig.js";
 import { createNpcV2Avatar } from "./npc-v2.js";
@@ -303,6 +304,14 @@ export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0, o
   // y=0은 "지면"이라는 뜻이다. groundHeight(...,99)는 발끝 제한이 없어
   // 지붕·담장 윗면을 골라 NPC가 공중에 뜬다 — 스폰 표면(테라스·마루·다리)만 본다.
   if (y === 0) y = spawnSurfaceHeight(x, z);
+  // 데이터 y(테라스 h·전각 baseY)는 시각 메시 기준이라 실제 지지면(테라스 윗면 h+0.14,
+  // 열린 전각 실내 마루 baseY+0.24)과 어긋난다 → 가까운 지지면 윗면에 발을 맞춘다.
+  else y = snapNpcSpawnY(x, z, y);
+  // NPC는 헤엄치지 않는다: 물 구역 안에서 발이 수면에 잠긴 스폰은 가까운 마른 지지면으로 옮긴다.
+  if (!S.wilderness) {
+    const dry = dryNpcSpawnSpot(x, z, y);
+    if (dry) { x = dry.x; y = dry.y; z = dry.z; }
+  }
   // ?legacyabbot=1 (테스트 전용): 방장 스님도 예전 일반 승려 모델로 그려 전/후 비교 캡처를 찍는다
   const legacyAbbot = typeof location !== "undefined" && /[?&]legacyabbot=1(&|$)/.test(location.search);
   let m;

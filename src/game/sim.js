@@ -24,6 +24,7 @@ import { npcScheduleState, scheduleWanderRadius } from "./schedule.js";
 import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js";
 import { playSfx, updateFootsteps } from "./audio.js";
 import { canExitHubAtHeight, isAboveLocalGround, isNearLocalGround } from "./height-rules.js";
+import { npcInWater, pickNpcWanderSpot } from "./npc-grounding.js";
 import { WEATHER_ANNOUNCE, climateInputHere, currentWeatherEffects, shelterActivity, updateWeather, weatherExposureDrain } from "./weather.js";
 import { updateMagyo } from "./magyo.js";
 import { updateCrime } from "./crime.js";
@@ -529,6 +530,7 @@ export function step(dt) {
       }
       const useRoute = n.route && n.route.length &&
         (activity === "patrol" || activity === "work");
+      n._routeWp = null;
       if (useRoute) {
         n.scheduleCommute = false;
         // 순찰은 밤에도 돈다. 밤에는 동선을 거꾸로 돌아 낮과 다른 얼굴을 보인다.
@@ -553,7 +555,7 @@ export function step(dt) {
             n.routePauseT = nightPatrol ? 0.5 + Math.random() * 1.5
               : 2 + Math.random() * 4;
             dest = null;
-          } else dest = { x: rx, z: rz };
+          } else { dest = { x: rx, z: rz }; n._routeWp = [rx, rz]; }
         }
         speed = Math.min(n.speed || 1.05, 1.2); // 순찰·근무 동선은 걷는 속도
       } else {
@@ -578,9 +580,12 @@ export function step(dt) {
               n.target = null;
             } else {
               n.wanderT = 4 + Math.random() * 5;
-              n.target = new THREE.Vector3(
-                center.x + (Math.random() - .5) * 2 * wr, center.y ?? n.home.y,
-                center.z + (Math.random() - .5) * 1.5 * wr);
+              // 배회 목표는 설 수 있는 자리만 고른다: 물(운하·연못)·0.6m 넘는 단차·충돌체 속 제외.
+              // (기존에는 사각형 안 아무 점이나 골라 항주 어부·운하변 주민이 물로 걸어 들어갔다)
+              const spot = pickNpcWanderSpot(center, wr, n.pos.y);
+              n.target = spot
+                ? new THREE.Vector3(spot.x, center.y ?? n.home.y, spot.z)
+                : null;
             }
           }
           dest = wr === 0 ? null : n.target;
@@ -614,6 +619,7 @@ export function step(dt) {
         const d = new THREE.Vector3(dest.x - n.pos.x, 0, dest.z - n.pos.z);
         const len = d.length();
         if (len > 0.05) {
+          const prevX = n.pos.x, prevZ = n.pos.z;
           const stepLen = Math.min(len, speed * npcDt);
           n.pos.x += d.x / len * stepLen;
           n.pos.z += d.z / len * stepLen;
@@ -623,6 +629,11 @@ export function step(dt) {
           if (distP <= 105) resolveColliders(n.pos,
             npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), n.pos.y);
           n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+          // 통근 직선 이동도 물에 들어가지 않는다 (먼 직선 이동은 충돌 해소를 건너뛰므로).
+          if (npcInWater(n.pos.x, n.pos.z, n.pos.y)) {
+            n.pos.x = prevX; n.pos.z = prevZ;
+            n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
+          }
         }
         n.path = null;
       } else {
@@ -632,6 +643,14 @@ export function step(dt) {
         // 배회 목표 영역에 닿으면 목표를 비워 제자리에서 쉰다.
         // 닿은 뒤에도 같은 점을 계속 노리면 앞뒤 진동이 된다.
         if (!n.scheduleCommute && n.target && remain <= 0.65) n.target = null;
+        // 물·벽·단차에 막혀 닿을 수 없는 route 웨이포인트(예: 운하 위 좌표)는 잠시 뒤
+        // 다음 웨이포인트로 넘겨 동선이 영원히 멈추지 않게 한다.
+        if (n._routeWp && n._blockedTarget &&
+            Math.hypot(n._blockedTarget.x - n._routeWp[0], n._blockedTarget.z - n._routeWp[1]) < 0.5) {
+          n.routeIdx = (n.routeIdx + 1) % n.route.length;
+          n.routePauseT = 1 + Math.random();
+          n._blockedTarget = null; n._routeWp = null;
+        }
       }
     }
     n.mesh.group.position.copy(n.pos);
