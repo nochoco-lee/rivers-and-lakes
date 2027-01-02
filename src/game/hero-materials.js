@@ -149,6 +149,7 @@ export function makeMaterials(renderer, look = {}) {
     roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "flysword") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintFlySword), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "bowl") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBeggarBowl), alphaTest: 0.5, roughness: 0.9, envAmount: 0.15, rimAmount: 0.6 });
+  if (look.emblem === "darts") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintNeedleRain), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
   if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
@@ -344,6 +345,28 @@ function paintBeggarBowl(ctx, W) {
   ctx.bezierCurveTo(90 * k, 186 * k, 66 * k, 166 * k, 62 * k, 118 * k);
   ctx.closePath(); ctx.fill();
   poly([[118, 119], [132, 140], [124, 148], [138, 168], [126, 146], [135, 138], [126, 119]], cloth); // 이 빠진 금
+}
+
+function paintNeedleRain(ctx, W) {
+  const k = W / 256, silver = "#e6ddf2", violet = "#b48ad8", poison = "#8fe06a";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = silver; ctx.lineWidth = 5 * k;
+  ctx.beginPath(); ctx.arc(128 * k, 128 * k, 114 * k, 0, 7); ctx.stroke();
+  for (let i = 0; i < 16; i++) { // 사방으로 흩뿌리는 암기: 긴 것과 짧은 것
+    const long = i % 2 === 0;
+    ctx.save(); ctx.translate(128 * k, 128 * k); ctx.rotate((i * Math.PI) / 8); ctx.scale(k, k);
+    ctx.fillStyle = long ? silver : violet; ctx.beginPath();
+    ctx.moveTo(0, long ? -103 : -82); ctx.lineTo(long ? 11 : 7, long ? -66 : -58); ctx.lineTo(0, -34); ctx.lineTo(long ? -11 : -7, long ? -66 : -58);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  ctx.fillStyle = silver; ctx.beginPath(); ctx.arc(128 * k, 128 * k, 30 * k, 0, 7); ctx.fill();
+  ctx.fillStyle = poison; ctx.beginPath(); // 독 한 방울
+  ctx.moveTo(128 * k, 104 * k);
+  ctx.bezierCurveTo(134 * k, 118 * k, 148 * k, 130 * k, 144 * k, 140 * k);
+  ctx.bezierCurveTo(138 * k, 154 * k, 118 * k, 154 * k, 112 * k, 140 * k);
+  ctx.bezierCurveTo(108 * k, 130 * k, 122 * k, 118 * k, 128 * k, 104 * k);
+  ctx.closePath(); ctx.fill();
 }
 
 function paintSnowPeak(ctx, W) {

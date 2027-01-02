@@ -287,4 +287,29 @@ export const HERO_NPCS = {
     stance: { armL: [0.29, 0.02, -0.53], foreL: [-1.46, -0.04, 1.07], armR: [0.41, -0.01, 0.18], foreR: [-1.53, 0.02, 0.14] },
     hands: { RightHand: [-0.2268, -0.1122, 0.0542, 0.9659], LeftHand: [-0.0457, 0.1712, 0.1791, 0.9677] },
   },
+  // 사천당가 가주 당천영(만천독영) — id 는 승격 전의 이름을 그대로 쓴다
+  cd_dangga_youth: {
+    model: "hero_dangga_master_skinned",
+    colors: {
+      hand: 0xbb8563, hair: 0x1c1720, lash: 0x100c12, robe: 0x3d2450, robeDark: 0x1e1428, inner: 0x9278ac,
+      sash: 0x6a2f80, trousers: 0x1f1b25, leather: 0x4a342a, leatherDark: 0x17131a, jade: 0x58c23e,
+    },
+    face: { skin: "#c08d6c", lipTone: "150,88,86", lipTone2: "168,106,102", brow: "34,26,34", age: 0.14, stubble: 0.08, mouthCurve: 0.003, browArch: 1.1 },
+    eyeOpen: 0.66,
+    scale: 1.02,
+    stride: 0.78,
+    emblem: "darts",
+    brocade: { ground: "#241533", line: "#c9a9e4" },
+    sway: {
+      bones: [["hair0", "Head", [0, 1.72, -0.115]], ["hair1", "hair0", [0, 1.55, -0.165]], ["pin0", "Head", [0.073, 1.884, -0.045]]],
+      weights: {
+        sway_hair: chain("Head", (y) => smooth(1.73, 1.65, y), ["hair0", "hair1"], [(y) => smooth(1.58, 1.48, y)]),
+        sway_pin: () => [["pin0", 1]],
+      },
+      springs: [["hair0", 0.014, 0.1, 0.008, 0.012], ["hair1", 0.028, 0.22, 0.018, 0.024], ["pin0", 0.04, 0.3, 0.03, 0.06, null, true]],
+    },
+    // 오른손은 비도를 부채꼴로 쥐어 어깨 높이로, 왼손은 녹피 주머니에 얹는다
+    stance: { armL: [0.31, -0.02, -0.26], foreL: [-1.12, -0.04, 0.69], armR: [-0.45, 0.25, 0.39], foreR: [-2.24, -0.35, -0.3] },
+    hands: { RightHand: [0.0527, -0.3321, 0.3138, -0.888], LeftHand: [0.2393, 0.1616, 0.2351, 0.9281] },
+  },
 };
