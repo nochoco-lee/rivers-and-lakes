@@ -100,6 +100,44 @@
       .hitToast.heavy { background: rgba(224,88,68,0.35); border-color: #ff7b66; }
       .backLink { color: var(--cyan); text-decoration: none; font-size: 12px; white-space: nowrap; }
 
+      /* ---- 무공 VFX 경지/시그니처 패널 ---- */
+      .tierBtn { flex: 1 1 0; min-width: 56px; padding: 6px 4px; line-height: 1.2; text-align: center; }
+      .tierBtn small { display: block; font-size: 10px; color: var(--muted); font-weight: 400; }
+      .tierBtn.on small { color: #fff; opacity: 0.85; }
+      .presetBtn { flex: 1 1 calc(50% - 5px); text-align: left; padding: 6px 8px; }
+      .vfxToggleOn { border-color: var(--gold); color: #fff; }
+      .vfxBadges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+      .vfxBadge {
+        font-size: 10.5px; padding: 2px 6px; border-radius: 999px;
+        border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); color: var(--muted);
+        white-space: nowrap; font-variant-numeric: tabular-nums;
+      }
+      .vfxBadge.gold { border-color: var(--gold); color: #ffe9a8; background: rgba(224,184,87,0.16); font-weight: 700; }
+      .vfxBadge.jade { border-color: #6fe39a; color: #c9ffdc; background: rgba(111,227,154,0.14); font-weight: 700; }
+      .vfxBadge.sig { border-color: var(--cyan); color: #d7f6ff; background: rgba(94,208,232,0.12); }
+
+      /* 상단 간결 VFX 배지(패널을 접어도 항상 보임 — 좁은 모바일에서도 캐릭터/이펙트를 가리지 않게) */
+      .vfxHud {
+        position: fixed; top: 56px; right: 12px; z-index: 9;
+        display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 24px);
+        padding: 4px 9px; border-radius: 999px; pointer-events: none;
+        background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(8px);
+        font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        font-variant-numeric: tabular-nums;
+      }
+      .vfxHud b { color: var(--text); font-weight: 600; }
+      .vfxHud .hudTier { color: var(--gold); font-weight: 700; }
+      .vfxHud .hudRanged { color: #ffe9a8; font-weight: 700; }
+      .vfxHud .hudRanged.jade { color: #b9ffd0; }
+      .vfxHud .hudRanged.off { color: var(--muted); font-weight: 500; }
+      @media (max-width: 520px) {
+        .vfxHud { top: 58px; font-size: 10px; padding: 3px 8px; }
+        .hitToast { top: 90px !important; }
+      }
+      @media (min-width: 521px) {
+        .hitToast { top: 96px !important; }
+      }
+
       #errBox {
         position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50;
         max-width: min(92vw, 520px); max-height: 55vh; overflow: auto;
@@ -113,6 +151,7 @@
   <body>
     <div id="canvasWrap"></div>
     <div id="hitToast" class="hitToast">HIT</div>
+    <div id="vfxHud" class="vfxHud" aria-live="polite"><span class="hudTier">경지 3 절정</span><span>·</span><span id="vfxHudName">권법 장풍</span><span>·</span><span id="vfxHudRanged" class="hudRanged off">근거리</span><span>·</span><span><b id="vfxHudParticles">0</b> 파티클</span></div>
     <div id="errBox"></div>
 
     <header class="topBar">
@@ -128,6 +167,36 @@
     </header>
 
     <aside class="panel">
+      <div class="sec">
+        <div class="label">무공 VFX 경지 (입문 → 화경)</div>
+        <div id="tierBtns" class="row">
+          <button class="tierBtn" data-tier="1">1 입문<small>하수</small></button>
+          <button class="tierBtn" data-tier="2">2 일류<small>중수</small></button>
+          <button class="tierBtn on" data-tier="3">3 절정<small>고수</small></button>
+          <button class="tierBtn" data-tier="4">4 화경<small>극의</small></button>
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <button id="btnVfxToggle" class="on vfxToggleOn" type="button">이펙트 ON</button>
+          <span id="vfxTierHint" style="font-size:10.5px;color:var(--muted);align-self:center;">4단계 화경 = 원거리 파동 해금</span>
+        </div>
+        <div class="vfxBadges">
+          <span id="vfxProfileBadge" class="vfxBadge sig">프로필 —</span>
+          <span id="vfxRangedBadge" class="vfxBadge">근거리</span>
+          <span id="vfxNeedleBadge" class="vfxBadge jade" style="display:none;">비침 0발</span>
+          <span id="vfxParticleBadge" class="vfxBadge">파티클 0</span>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="label">시그니처 4종 바로보기</div>
+        <div id="presetBtns" class="row">
+          <button class="presetBtn" data-preset="fist_qi" type="button">👊 권법 장풍</button>
+          <button class="presetBtn" data-preset="huashan_plum" type="button">🌸 화산 매화</button>
+          <button class="presetBtn" data-preset="wudang_taichi" type="button">☯️ 무당 태극</button>
+          <button class="presetBtn" data-preset="dangga_rain" type="button">🌧 만천화우</button>
+        </div>
+      </div>
+
       <div class="sec">
         <div class="label">클립 목록 (core · anims_*)</div>
         <div id="clipList" class="clipList"></div>
@@ -150,6 +219,7 @@
           <button data-cam="front">정면</button>
           <button data-cam="side">측면</button>
           <button data-cam="rearAbove">뒤쪽 위</button>
+          <button data-cam="fx">이펙트</button>
         </div>
       </div>
 
