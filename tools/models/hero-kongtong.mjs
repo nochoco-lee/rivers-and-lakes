@@ -1,7 +1,7 @@
 // tools/models/hero-kongtong.mjs — 공동파 장문인 전용 모델 (공용 Mixamo 24본 스켈레톤)
 //   산출물: assets/models/hero_kongtong_master_skinned.gltf
 //   사용법: node tools/models/hero-kongtong.mjs
-// 인자한 권사 노도장(보계, 61세 · 칠상검객): 혼원건에 나무 비녀, 처진 긴 눈썹과 반백 수염, 황토색 도포에 적갈색 비갑(比甲),
+// 인자한 권사 노도장(보계, 61세 · 칠상검객): 혼원건에 나무 비녀, 처진 긴 눈썹과 반백 수염, 회청 도포에 청회 비갑(比甲)과 회백 안감·황토 띠,
 // 팔뚝 감개와 각반, 허리에는 호리병과 검. 서 있을 때는 주먹을 손바닥으로 감싸는 포권. 등에는 겹산 문장.
 import { add, mul, sub, spline, sample, mix, clamp } from "../../src/game/geom.js";
 import { random } from "../../src/game/hero-mesh.js";
@@ -13,7 +13,7 @@ import { PI, TAU, smooth, range, torsoPoint, bodyWeights, foldTorso, makeBand, b
 
 const DEF = HERO_NPCS.kongtong_sect_master;
 
-// ---------- 몸통: 황토 도포 + 적갈 비갑 + 교령 ----------
+// ---------- 몸통: 회청 도포 + 청회 비갑 + 교령 ----------
 const openAt = (y) => mix(0.3, 0.44, smooth(1.05, 1.3, y)) + smooth(1.43, 1.56, y) * 0.34;
 function buildTorso(b) {
   const ys = range(36, (t) => mix(0.97, 1.572, t));

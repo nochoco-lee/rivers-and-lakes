@@ -1,4 +1,4 @@
-// tools/models/hero-gaebang.mjs — 개방 분타주(개방의 우두머리) 전용 모델 (공용 Mixamo 24본 스켈레톤)
+// tools/models/hero-gaebang.mjs — 개방 방주(개방의 우두머리) 전용 모델 (공용 Mixamo 24본 스켈레톤)
 //   산출물: assets/models/hero_gaebang_chief_skinned.gltf
 //   사용법: node tools/models/hero-gaebang.mjs
 // 호걸형 걸개(심도익, 45세): 덥수룩한 머리와 구레나룻 수염, 기워 입은 누더기(타진 앞섶·해진 밑단),
