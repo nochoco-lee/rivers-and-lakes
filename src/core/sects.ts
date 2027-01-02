@@ -9,7 +9,7 @@
 // 이탈/파문은 원한이라는 대가를 남긴다. 창설은 다음 단계로 분리한다.
 
 export type PlayerFaction = "jeongpa" | "sapa" | "magyo" | "nangin";
-export type SectFaction = "jeongpa" | "sapa" | "magyo";
+export type SectFaction = "jeongpa" | "sapa" | "magyo" | "blood";
 
 export interface SectDef {
   id: string;
@@ -100,6 +100,7 @@ export const RANK_NAMES: Record<SectFaction, string[]> = {
   jeongpa: ["외문제자", "정식제자", "핵심제자", "장로후보"],
   sapa: ["졸개", "정예", "간부", "부두목"],
   magyo: ["교도", "정예교도", "호법후보", "장로후보"],
+  blood: ["혈도", "혈수", "혈사", "혈호법"],
 };
 /** 공헌도 → 지위 단계 0~3. */
 export function rankForContribution(contribution: number): number {
@@ -167,7 +168,7 @@ export function validateSectsData(data: unknown, opts: {
     }
     if (sectIds.has(s.id)) errors.push(`${at}: id 중복`);
     sectIds.add(s.id);
-    if (!["jeongpa", "sapa", "magyo"].includes(s.faction))
+    if (!["jeongpa", "sapa", "magyo", "blood"].includes(s.faction))
       errors.push(`${at}: 모르는 faction "${s.faction}"`);
     if (hubs && !hubs.has(s.homeHubId))
       errors.push(`${at}: 모르는 본거지 "${s.homeHubId}"`);
@@ -286,6 +287,10 @@ export function joinEligibility(state: AffiliationState, sect: SectDef,
   const blood = (ctx.faction === "jeongpa" && sect.faction === "magyo") ||
     (ctx.faction === "magyo" && sect.faction === "jeongpa");
   if (blood) return { ok: false, reason: "원수 진영의 문파는 입문을 받지 않는다" };
+  // 혈교는 삼파전의 공적 — 아무 진영도 받지 않고, 혈제 의식 통과자만 받는다.
+  // (플레이어의 혈교 입문·혈교 진영 플레이는 세이브 진영 확장이 필요한 후속 절)
+  if (sect.faction === "blood")
+    return { ok: false, reason: "혈교는 외부인을 받지 않는다 — 혈제 의식을 통과한 자만이 혈도가 된다 (혈교 입문은 후속)" };
   if (sect.faction === "jeongpa") {
     if (ctx.faction === "sapa" && ctx.standing < 20)
       return { ok: false, reason: "사파 출신은 평판 +20 이상이어야 정파가 받아준다 (개과천선 증명)" };

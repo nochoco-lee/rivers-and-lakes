@@ -38,6 +38,7 @@ export const FACTION_PERSONALITY_MODIFIERS = {
   jeongpa: { bravery: 0.08, timidity: -0.12, loyalty: 0.18, honor: 0.10, greed: -0.05 },
   sapa: { bravery: -0.04, timidity: 0.10, loyalty: -0.18, greed: 0.10, honor: -0.12, vengefulness: 0.08 },
   magyo: { bravery: 0.12, timidity: -0.06, loyalty: -0.10, honor: -0.08, vengefulness: 0.14, caution: -0.08 },
+  blood: { bravery: 0.16, timidity: -0.10, loyalty: -0.04, honor: -0.16, vengefulness: 0.18, caution: -0.12 },
   neutral: {},
 };
 const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
@@ -335,7 +336,7 @@ export function npcFaction(npc) {
       ["patrol", "officer", "ally_master", "escort", "bureau_chief",
        "shrine_keeper"].includes(npc.job)) return "jeongpa";
   const loc = WORLD_LOCATIONS.find((l) => l.id === S.locationId);
-  if (loc && ["jeongpa", "sapa", "magyo"].includes(loc.faction) &&
+  if (loc && ["jeongpa", "sapa", "magyo", "blood"].includes(loc.faction) &&
       (npc.role === "martial" || npc.role === "commoner" || npc.role === "beggar"))
     return loc.faction;
   return "neutral";

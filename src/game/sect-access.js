@@ -42,8 +42,12 @@ export function sanitizeSectVisits(raw, validHubIds) {
   }
   return out;
 }
+// 원수 쌍 — faction-relations.ts HOSTILE_FACTION_PAIRS 미러(정↔마·정↔혈·마↔혈·사↔혈).
 const isBloodEnemyPair = (pf, hf) =>
-  (pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo");
+  (pf === "magyo" && hf === "jeongpa") || (pf === "jeongpa" && hf === "magyo") ||
+  (pf === "jeongpa" && hf === "blood") || (pf === "blood" && hf === "jeongpa") ||
+  (pf === "magyo" && hf === "blood") || (pf === "blood" && hf === "magyo") ||
+  (pf === "sapa" && hf === "blood") || (pf === "blood" && hf === "sapa");
 export function sectRelation(input) {
   if (input.isMember) return "member";
   if (isBloodEnemyPair(input.playerFaction, input.hubFaction) && !input.disguised)

@@ -4,6 +4,7 @@
 // 설계 원칙 (docs/faction-balance.md): 세 진영 모두 최고 경지 도달 가능.
 // 차이는 속도·안정성·리스크의 모양이다 — 정파는 운기가 안정적이고,
 // 사파는 실전이 빠르며, 마교는 전부 빠르지만 주화입마 위험이 따른다.
+import { isHostileFaction } from "./faction-relations.ts";
 
 export type MartialKind = "sword" | "palm" | "staff" | "lightness" | "qigong" | "demon" | "hidden";
 /** basic=누구나 배우는 기초 무학, common=강호/진영 무공, sect=문파 무공. */
@@ -14,7 +15,7 @@ export type MartialDirection = "duel" | "area" | "lightness" | "defense" | "hidd
 export type MartialOrigin = "sect" | "jianghu" | "fortune";
 /** 문파 내 단계: 입문 → 중급(대표) → 상승. */
 export type SectStage = "intro" | "mid" | "advanced";
-export type MartialFaction = "jeongpa" | "sapa" | "magyo" | "neutral";
+export type MartialFaction = "jeongpa" | "sapa" | "magyo" | "blood" | "neutral";
 export type PlayerFaction = "jeongpa" | "sapa" | "magyo" | "nangin";
 /** 금기 무공 분류: 마공(흡정·혈마공류)/독공/혈공. 데이터 taboo 필드가 정한다. */
 export type TabooKind = "demon" | "poison" | "blood";
@@ -97,7 +98,7 @@ export const MARTIAL_KINDS: MartialKind[] =
   ["sword", "palm", "staff", "lightness", "qigong", "demon", "hidden"];
 export const MARTIAL_TIERS: MartialTier[] = ["basic", "common", "sect"];
 export const MARTIAL_FACTIONS: MartialFaction[] =
-  ["jeongpa", "sapa", "magyo", "neutral"];
+  ["jeongpa", "sapa", "magyo", "blood", "neutral"];
 export const MARTIAL_DIRECTIONS: MartialDirection[] =
   ["duel", "area", "lightness", "defense", "hidden"];
 export const DIRECTION_NAMES: Record<MartialDirection, string> = {
@@ -186,9 +187,9 @@ export function validateMartialArts(data: unknown,
       // 해금 축은 진영마다 다르다 — 정파 공헌, 사파 신용·대가, 마교 공헌+서열.
       if (!art.teacherNpcId || !art.teacherName)
         errors.push(`${at}: 문파 무공은 지정 스승(teacherNpcId/teacherName)이 있어야 한다`);
-      if (art.faction === "jeongpa" &&
+      if ((art.faction === "jeongpa" || art.faction === "blood") &&
           typeof art.requiredContribution !== "number")
-        errors.push(`${at}: 정파 문파 무공은 공헌 문턱이 있어야 한다`);
+        errors.push(`${at}: 정파·혈교 문파 무공은 공헌 문턱이 있어야 한다`);
       if (art.faction === "sapa" && typeof art.requiredCredit !== "number")
         errors.push(`${at}: 사파 문파 무공은 신용 문턱(requiredCredit)이 있어야 한다`);
       if (art.faction === "magyo" &&
@@ -861,9 +862,8 @@ export function deviationRisk(playerFaction: PlayerFaction,
   if (sev) risk += Math.min(100, Math.max(0, trace)) / 100 * 0.02;
   return Math.round(risk * 10000) / 10000;
 }
-/** 정파↔마교처럼 서로 원수인 진영인가 (스승 전수 거부 판정). */
-export const opposingFactions = (a: string, b: string) =>
-  (a === "jeongpa" && b === "magyo") || (a === "magyo" && b === "jeongpa");
+/** 정파↔마교·정파↔혈교·마교↔혈교·사파↔혈교처럼 서로 원수인 진영인가 (스승 전수 거부 판정). */
+export const opposingFactions = (a: string, b: string) => isHostileFaction(a, b);
 
 // ---------- 스승 전수 ----------
 export interface TeacherNpcInfo {
@@ -1000,10 +1000,10 @@ export function teachCost(art: MartialArtDef, playerFaction: PlayerFaction,
     alreadyLearned: boolean, stage = 1,
     opts: { discount?: number; ownSect?: boolean; credit?: number } = {}): number | null {
   if (opposingFactions(playerFaction, art.faction)) return null; // 스승이 거부
-  // 정파·마교 자기 문파 전수·지도는 돈이 아니라 공헌(마교는 서열까지)으로
+  // 정파·마교·혈교 자기 문파 전수·지도는 돈이 아니라 공헌(마교는 서열까지)으로
   // 연다. 사파는 자기 문하라도 대가를 치른다 — 신용이 높으면 깎아 준다.
   if (opts.ownSect && art.tier === "sect" &&
-      (art.faction === "jeongpa" || art.faction === "magyo")) return 0;
+      (art.faction === "jeongpa" || art.faction === "magyo" || art.faction === "blood")) return 0;
   const difficulty = art.balance?.learnDifficulty ?? 3;
   const creditDiscount = art.faction === "sapa" || art.guestTeachable
     ? ((opts.credit || 0) >= 50 ? 0.3 : (opts.credit || 0) >= 35 ? 0.15 : 0) : 0;
@@ -1059,7 +1059,7 @@ export function learnEligibility(art: MartialArtDef,
     return { ...no, permission: true };
   const isMember = ctx.sectId === art.sect;
   const rankOk = (ctx.rank || 0) >= (art.requiredRank || 0);
-  const contributionOk = (art.faction !== "jeongpa" && art.faction !== "magyo") ||
+  const contributionOk = (art.faction !== "jeongpa" && art.faction !== "magyo" && art.faction !== "blood") ||
     typeof art.requiredContribution !== "number" ||
     (ctx.contribution || 0) >= art.requiredContribution;
   // 마교 서열: 자리가 자격이다. 서열 없이 마공을 익히면(비급 포함) 교율 위반.
@@ -1145,6 +1145,9 @@ export function permissionEligibility(art: MartialArtDef, ctx: {
   if (art.faction === "magyo" && ctx.standing > 10)
     return { ok: false,
       reason: "협객의 이름이 높은 자에게는 마공 전수를 허락하지 않는다 (평판 +10 이하 필요)" };
+  if (art.faction === "blood" && ctx.standing > -10)
+    return { ok: false,
+      reason: "혈교는 악명 높은 자만 받는다 — 평판 +10 이하여야 전수 허락을 청할 수 있다" };
   if (art.faction === "jeongpa" && ctx.standing < PERMISSION_STANDING)
     return { ok: false,
       reason: `평판 +${PERMISSION_STANDING} 이상이어야 전수 허락을 청할 수 있다` };
