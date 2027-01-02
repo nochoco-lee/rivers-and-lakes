@@ -37,8 +37,13 @@ test("wilderness.js: 건물·등롱·부지 등록이 siteGround(siteAtWorldChun
   assert.match(wild, /building\(siteX, siteZ, ROADSIDE_SHRINE_SIZE\.w, ROADSIDE_SHRINE_SIZE\.d,\s*ROADSIDE_SHRINE_SIZE\.h, siteGround, 0xd8c8b0, 0x7a4a3a, "폐사찰"/);
   assert.ok(!/ROADSIDE_INN_SIZE\.h, gy,/.test(wild), "길가 객잔 gy(0) 제거");
   assert.ok(!/ROADSIDE_SHRINE_SIZE\.h, gy,/.test(wild), "폐사찰 gy(0) 제거");
-  // 부지 등록에 지면 높이(siteGround)를 넘긴다
-  assert.match(wild, /registerRoadsideInn\(cx, cz, siteX, siteZ,\s*siteX \+ originX, siteZ \+ originZ, siteGround\)/);
+  // 부지 등록에 지면 높이(siteGround)와 종류(kind)를 넘긴다 (2027-01-02: 민가·폐사찰까지 부지 등록)
+  assert.match(wild, /registerRoadsideInn\(cx, cz, siteX, siteZ,\s*siteX \+ originX, siteZ \+ originZ, siteGround, "inn"\)/);
+  assert.match(wild, /registerRoadsideInn\(cx, cz, siteX, siteZ,\s*siteX \+ originX, siteZ \+ originZ, siteGround, "shrine"\)/);
+  assert.match(wild, /registerRoadsideInn\(cx, cz, siteX, siteZ,\s*siteX \+ originX, siteZ \+ originZ, siteGround, "cottage"\)/);
+  // 시골 민가: 초가/기와 민가 + 문가 등불 1개 + 마당(울타리·장독·나무더미·연기)
+  assert.match(wild, /building\(siteX, siteZ, ROADSIDE_COTTAGE_SIZE\.w, ROADSIDE_COTTAGE_SIZE\.d,\s*ROADSIDE_COTTAGE_SIZE\.h, siteGround, wallC, roofC, "민가", \{ ao: false, singleDoorLamp: true \}\)/);
+  assert.match(wild, /buildCottageYard\(siteX, siteZ, siteGround, ROADSIDE_COTTAGE_SIZE\.w, ROADSIDE_COTTAGE_SIZE\.d,/);
   // 경사 밴드에이드 제거 — 모든 유효 부지에 4방향 8등롱, 각 등롱은 제 지면(groundAt)에 선다
   assert.ok(!/Math\.abs\(siteGround - gy\) < 5/.test(wild), "밴드에이드 경사 가드 제거");
   assert.match(wild, /for \(const b of roadsideInnBeaconPlan\(siteX, siteZ\)\) \{/);
@@ -47,8 +52,8 @@ test("wilderness.js: 건물·등롱·부지 등록이 siteGround(siteAtWorldChun
 
 test("roadside-inn.js: 상주 NPC·앵커·착석·숙박이 site.y 를 쓰고, site.y=5.5 면 모두 5.5 (0 아님)", () => {
   const inn = read("../src/game/roadside-inn.js");
-  assert.match(inn, /export function registerRoadsideInn\(cx, cz, x, z, worldX, worldZ, y = 0\)/);
-  assert.match(inn, /S\.roadsideSites\.push\(\{ id, cx, cz, x, z, worldX, worldZ, y,/);
+  assert.match(inn, /export function registerRoadsideInn\(cx, cz, x, z, worldX, worldZ, y = 0, kind = "inn"\)/);
+  assert.match(inn, /const site = \{ id, kind, cx, cz, x, z, worldX, worldZ, y, name, staffSpawned: false \};\s*\n\s*S\.roadsideSites\.push\(site\);/);
   assert.match(inn, /const siteY = site\.y \?\? 0;/);
   // makeNpc 의 y===0 자동 지면(99)을 피해 siteY 를 직접 넘기고 pos/home/mesh 를 siteY 로 맞춘다
   assert.match(inn, /makeNpc\(`\$\{site\.id\}_\$\{def\.suffix\}`, def\.name, def\.pos\.x, def\.pos\.z,\s*def\.color, def\.line, "commoner", siteY > 0 \? siteY : 0\.001\)/);

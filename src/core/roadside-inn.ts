@@ -11,6 +11,9 @@
 export const ROADSIDE_INN_SIZE = { w: 11, d: 8, h: 3.8 } as const;
 /** 폐사찰(탐색 포인트)도 함께 키운 크기. */
 export const ROADSIDE_SHRINE_SIZE = { w: 8.5, d: 6, h: 3.4 } as const;
+/** 시골 민가(로드맵 22절, 2027-01-02 사용자 확정) 본관 크기(m). 초가/기와 소박한 집 —
+ *  실내에 침상·낮은 탁자 하나가 들어가고 거주 NPC 1~2명이 산다. */
+export const ROADSIDE_COTTAGE_SIZE = { w: 8.4, d: 6.2, h: 3.2 } as const;
 /** 객잔 안전 반경(m): 이 안에서는 새 길 위 사건이 생기지 않고 복수자가
  *  들어오지 못한다. 숙박 중 습격 없음 보장의 공간 기준이다. */
 export const ROADSIDE_INN_SAFE_RADIUS = 14;
@@ -30,19 +33,36 @@ export const SEATED_MEAL_MIN = 30;
 
 // ---------- 어느 청크에 서는가 ----------
 
-export type RoadsideSiteKind = "inn" | "shrine" | null;
+export type RoadsideSiteKind = "cottage" | "inn" | "shrine" | null;
+
+/**
+ * 야외 건물 생성 비율(로드맵 22절, 2027-01-02 사용자 확정).
+ * 예전에는 `객잔 3% + 폐사찰 3%`(1:1)라 폐사찰이 지나치게 흔했다.
+ * 이제 민가 최다 > 객잔 중간 > 폐사찰 희귀 — 합 6.0%로 기존 야외 건물 밀도
+ * (청크당 건물 수·프레임 비용)는 그대로 유지한다.
+ */
+export const ROADSIDE_SITE_RATES = {
+  cottage: 0.038, // 시골 민가 — 가장 많다 (3.8%)
+  inn: 0.017,     // 길가 객잔 — 중간 (1.7%)
+  shrine: 0.005,  // 폐사찰 — 희귀 (0.5%)
+} as const;
+/** 세 종류 확률의 합(청크당 야외 건물이 설 확률). 기존 6% 유지. */
+export const ROADSIDE_SITE_TOTAL_RATE = 0.06;
+/** 누적 경계값: roll < 0.038 민가, < 0.055 객잔, < 0.06 폐사찰. */
+export const ROADSIDE_SITE_CUTS = { cottage: 0.038, inn: 0.055, shrine: 0.06 } as const;
 
 /**
  * 청크 단위 결정적 추첨. roll은 청크 해시에서 뽑은 [0,1) 값이라 같은 청크는
  * 언제나 같은 건물이다 (서라운드↔야외 연속성). 거점 근처·사막·설원에는
- * 서지 않는다. 확률은 기존 장식 건물과 같다: 객잔 3% + 폐사찰 3%.
+ * 서지 않는다. 민가 최다 > 객잔 중간 > 폐사찰 희귀(3.8% / 1.7% / 0.5%).
  */
 export function roadsideSiteKind(
   roll: number, terrain: string, nearHub: boolean,
 ): RoadsideSiteKind {
   if (nearHub || terrain === "desert" || terrain === "snow") return null;
-  if (roll < 0.03) return "inn";
-  if (roll < 0.06) return "shrine";
+  if (roll < ROADSIDE_SITE_CUTS.cottage) return "cottage";
+  if (roll < ROADSIDE_SITE_CUTS.inn) return "inn";
+  if (roll < ROADSIDE_SITE_CUTS.shrine) return "shrine";
   return null;
 }
 
@@ -57,6 +77,18 @@ const hashOf = (str: string) => {
 
 /** 객잔 고유 id. 청크 좌표가 곧 정체성이라 세이브 없이도 같은 객잔이다. */
 export const roadsideInnId = (cx: number, cz: number) => `roadside_inn_${cx}_${cz}`;
+/** 종류별 부지 id — 민가·폐사찰은 객잔과 다른 접두사를 쓴다(세이브 객잔 기록과 섞이지 않게). */
+export const roadsideSiteId = (kind: RoadsideSiteKind, cx: number, cz: number) =>
+  kind === "cottage" ? `roadside_cottage_${cx}_${cz}`
+    : kind === "shrine" ? `roadside_shrine_${cx}_${cz}`
+    : `roadside_inn_${cx}_${cz}`;
+
+/** 종류별 건물 치수. 알 수 없는 값은 민가 크기로 떨어뜨린다. */
+export function roadsideSiteSize(kind: string | null) {
+  if (kind === "inn") return ROADSIDE_INN_SIZE;
+  if (kind === "shrine") return ROADSIDE_SHRINE_SIZE;
+  return ROADSIDE_COTTAGE_SIZE;
+}
 
 const INN_NAMES = [
   "청풍객잔", "망월객잔", "송림객잔", "귀래객잔", "일엽객잔", "장풍객잔",
@@ -325,6 +357,153 @@ export function sanitizeRoadsideErrand(raw: unknown): RoadsideErrandState | null
     targetName: str(e.targetName),
     banditEventId: str(e.banditEventId),
   };
+}
+
+// ---------- 시골 민가: 거주 NPC·성향 4종 (로드맵 22절) ----------
+// 유저 확정 확률(인심 > 문전박대 > 위장 도적 > 은둔 고수): 65% / 22% / 11% / 2%.
+export type CottageDisposition = "kind" | "wary" | "bandit" | "hermit";
+export const COTTAGE_DISPOSITION_RATES: ReadonlyArray<{ id: CottageDisposition; pct: number }> = [
+  { id: "kind", pct: 65 },
+  { id: "wary", pct: 22 },
+  { id: "bandit", pct: 11 },
+  { id: "hermit", pct: 2 },
+];
+/**
+ * 민가 성향 — 부지 id 해시의 0..99 버킷으로 결정적이다(같은 민가는 언제나 같은 성향).
+ * 들어와 말을 걸거나 쉬기 전에는 이름표·외관으로 성향을 알 수 없다(스포일러 금지).
+ */
+export function cottageDisposition(siteId: string): CottageDisposition {
+  const b = hashOf(`${siteId}|disposition`) % 100;
+  if (b < 65) return "kind";
+  if (b < 87) return "wary";
+  if (b < 98) return "bandit";
+  return "hermit";
+}
+/** 성향별 첫 인사(대화 메뉴 머리말). 이름표에는 쓰지 않는다. */
+export const COTTAGE_GREETINGS: Record<CottageDisposition, string> = {
+  kind: "어서 오시오, 고단해 보이시네.",
+  wary: "밤늦게 웬 낯선 이요! 비키시오!",
+  bandit: "어서 오시오! 먼 길 오셨는데 따뜻한 국 한 그릇 대접하겠소.",
+  hermit: "…온 김에 차 한 잔하고 가겠는가.",
+};
+/** 민가 실내 거주 자리(건물 중심 기준, 문 +z). 중앙 통로 |x| < 1.3 안이라 가구와 겹치지 않는다. */
+export const COTTAGE_SPOTS = {
+  owner: { x: 0.5, z: -1.4 },
+  ownerRest: { x: 0.8, z: -1.9 },
+  second: { x: -1.5, z: 0.4 },
+  secondRest: { x: -1.7, z: 0.95 },
+} as const;
+export interface CottageResidentDef {
+  suffix: "owner" | "second";
+  job: "farmer";
+  /** 중립 이름(성향 스포일러 없음) */
+  name: string;
+  color: number;
+  wander: number;
+  spot: { x: number; z: number };
+  rest: { x: number; z: number };
+}
+const COTTAGE_SURNAMES = ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "신"] as const;
+/** 민가 부지 이름(토스트·기록용). 같은 부지는 같은 이름이다. */
+export function cottageSiteName(siteId: string): string {
+  const h = hashOf(`${siteId}|residents`);
+  return `${COTTAGE_SURNAMES[h % COTTAGE_SURNAMES.length]}씨네 초가`;
+}
+/** 거주 NPC 1~2명 — 결정적. 위장 도적은 무리라서 항상 2명이다. */
+export function cottageResidents(siteId: string): CottageResidentDef[] {
+  const h = hashOf(`${siteId}|residents`);
+  const sur = (i: number) => COTTAGE_SURNAMES[i % COTTAGE_SURNAMES.length];
+  const two = cottageDisposition(siteId) === "bandit" || ((h >>> 5) & 1) === 1;
+  const out: CottageResidentDef[] = [{
+    suffix: "owner", job: "farmer", name: `초가 주인 ${sur(h % COTTAGE_SURNAMES.length)}씨`,
+    color: 0x8a7a5c, wander: 0.55, spot: COTTAGE_SPOTS.owner, rest: COTTAGE_SPOTS.ownerRest,
+  }];
+  if (two) out.push({
+    suffix: "second", job: "farmer",
+    name: `초가 아낙 ${sur((h >>> 11) % COTTAGE_SURNAMES.length)}씨`,
+    color: 0x9a6f66, wander: 0.45, spot: COTTAGE_SPOTS.second, rest: COTTAGE_SPOTS.secondRest,
+  });
+  return out;
+}
+/** 인심 좋은 집 대접: 따뜻한 밥·차(포만·체력·기력) */
+export const COTTAGE_KIND_MEAL = { hp: 35, energy: 40, satietyMin: 360, gameMin: 20 } as const;
+/** 인심 좋은 집 무료 휴식 */
+export const COTTAGE_KIND_REST = { hp: 70, energy: 100, injury: 15, gameMin: 120 } as const;
+/** 경계심 강한 집주인 설득: 은자 또는 정파 평판 기준 */
+export const COTTAGE_WARY_PAY = 20;
+export const COTTAGE_WARY_STANDING = 50;
+/** 은둔 고수 가르침: 무공 숙련도 소량 영구 상승(익힌 무공이 없으면 회기단 선물) */
+export const COTTAGE_HERMIT_XP = 30;
+export const COTTAGE_HERMIT_PILL = "qi_pill";
+/** 위장 도적 무리를 물리쳤을 때 찾는 숨겨둔 은자(냥) — 부지 id 결정적. */
+export function cottageBanditStash(siteId: string): number {
+  return 40 + (hashOf(`${siteId}|stash`) % 31);
+}
+/** 위장 도적의 수면약/기습: 선택한 식사·휴식 뒤 기력이 이 배율로 떨어진다. */
+export const COTTAGE_BANDIT_DRAIN = 0.2;
+/**
+ * 눈썰미(내공·평판·기력) — 높으면 민가에 들어서는 순간 위장 도적의 어색한 기척을
+ * 눈치챈다(선제공격·회피 선택지가 열린다). 내공 경지가 높거나(25+) 정파 평판이
+ * 높거나(50+) 기력이 가득 찬 무인(기력 90%+ · 내공 12+)만 해당한다 — 발품을
+ * 막 걸음한 길손은 대개 속아 수면약·기습을 당한다(일부러 둘러보는 단서 선택도 따로 있다).
+ */
+export const COTTAGE_SENSE = { energyFrac: 0.9, innerQi: 25, lowInnerQi: 12, standing: 50 } as const;
+export function cottageSensesBandit(s: { energyFrac: number; innerQi: number; standing: number }): boolean {
+  const e = Number(s.energyFrac) || 0;
+  const q = Number(s.innerQi) || 0;
+  const st = Number(s.standing) || 0;
+  return q >= COTTAGE_SENSE.innerQi || st >= COTTAGE_SENSE.standing ||
+    (e >= COTTAGE_SENSE.energyFrac && q >= COTTAGE_SENSE.lowInnerQi);
+}
+
+// ---------- 맹수 추격 중단: 피난처 안전 반경 차별화 (로드맵 22절) ----------
+// 민가·객잔: 외곽 안전 반경(건물 반지름 + 11m)만 들어서도 불빛·사람 기척을 피해
+//   맹수가 추격을 포기하고 물러난다.
+// 폐사찰: 외곽만 가서는 물러나지 않고 계속 추격 — 지붕 아래 실내 안까지 들어가야
+//   비로소 포기하고 문 밖에서 어슬렁거리다 돌아간다.
+export const BEAST_SHELTER_MARGIN = 11; // 건물 벽 밖 불빛·기척이 미치는 거리(m)
+export const BEAST_REFUGE_CALM_SEC = 5; // 포기한 맹수가 물러나는 시간(초)
+export const BEAST_REFUGE_TOAST_CD = 12; // "물러났습니다" 토스트 쿨다운(초)
+/** 건물 발자국 안(지붕 아래 실내)인가 — 벽 두께 0.35m 안쪽. */
+export function roadsideFootprintInside(kind: string | null, dx: number, dz: number): boolean {
+  const s = roadsideSiteSize(kind);
+  return Math.abs(dx) <= s.w / 2 - 0.35 && Math.abs(dz) <= s.d / 2 - 0.35;
+}
+/** 맹수 추격을 포기시키는 외곽 안전 반경(m). 폐사찰은 0(외곽 없음 — 실내에만). */
+export function beastShelterOuterRadius(kind: string | null): number {
+  if (kind === "shrine") return 0;
+  const s = roadsideSiteSize(kind);
+  return Math.round((Math.hypot(s.w / 2, s.d / 2) + BEAST_SHELTER_MARGIN) * 100) / 100;
+}
+/** 플레이어가 이 피난처에서 맹수를 막아 주는 자리에 있는가. */
+export function beastShelteredAt(kind: string | null, dist: number, inside: boolean): boolean {
+  if (!kind) return false;
+  if (kind === "shrine") return !!inside; // 폐사찰은 지붕 아래 실내에 들어가야
+  if (inside) return true;
+  return dist <= beastShelterOuterRadius(kind);
+}
+/** 이 짐승(행동 성향)이 피난처 때문에 추격을 포기하는가. 도망 짐승은 애초에 추격하지 않는다. */
+export function beastRefugeRepels(
+  kind: string | null, dist: number, inside: boolean, behavior: string,
+): boolean {
+  if (!kind || behavior === "flee") return false;
+  return beastShelteredAt(kind, dist, inside);
+}
+/** 한국어 주격 조사(받침 있으면 이, 없으면 가). */
+export function subjectJosa(word: string): string {
+  const s = String(word || "");
+  if (!s) return "이";
+  const c = s.charCodeAt(s.length - 1);
+  if (c < 0xac00 || c > 0xd7a3) return "가";
+  return (c - 0xac00) % 28 === 0 ? "가" : "이";
+}
+/** 맹수가 피난처 불빛·기척에 물러날 때의 토스트 1줄. */
+export function beastRepelLine(kind: string | null, animalName: string): string | null {
+  const n = `${animalName}${subjectJosa(animalName)}`;
+  if (kind === "cottage") return `🏠 민가 불빛에 ${n} 물러났습니다.`;
+  if (kind === "inn") return `🏮 객잔 불빛에 ${n} 물러났습니다.`;
+  if (kind === "shrine") return `🏚 폐사찰 지붕 아래로 들어서자 ${n} 문 밖에서 물러났습니다.`;
+  return null;
 }
 
 // ---------- 건물 규모 상향 계획 (docs/roadside-inn.md 검토 결과) ----------

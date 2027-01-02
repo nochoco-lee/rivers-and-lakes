@@ -21,7 +21,7 @@ import { saveGame } from "./save.js";
 import { heightText } from "./distance.js";
 import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js";
 import { npcScheduleState, scheduleWanderRadius } from "./schedule.js";
-import { insideRoadsideInn, updateRoadsideInns } from "./roadside-inn.js";
+import { insideRoadsideInn, shelteredAtRoadside, updateRoadsideInns } from "./roadside-inn.js";
 import { playSfx, updateFootsteps } from "./audio.js";
 import { canExitHubAtHeight, isAboveLocalGround, isNearLocalGround } from "./height-rules.js";
 import { npcInWater, pickNpcWanderSpot } from "./npc-grounding.js";
@@ -352,9 +352,9 @@ export function step(dt) {
 
   // ── 날씨 야외 노출 (비·폭우·눈): 체력·기력 손실 + 지붕/객잔 피난 회복 ──
   // 규칙은 코어 src/core/weather.ts weatherExposureDrain 미러(테스트 대조).
-  // 실내 = 열린 건물 발자국 안(openBuildingAt), 야외 = 길가 객잔/폐사찰 안전 반경(insideRoadsideInn).
+  // 실내 = 열린 건물 발자국 안(openBuildingAt), 야외 = 길가 객잔·민가 안전 반경 또는 폐사찰 지붕 아래(shelteredAtRoadside).
   // 노출 중에는 평시 체력 자연회복(+0.8/s, 운기조식 +3.5/s)·기력 회복을 멈춘다.
-  const shelteredNow = S.wilderness ? insideRoadsideInn()
+  const shelteredNow = S.wilderness ? shelteredAtRoadside()
     : !!openBuildingAt(S.openBuildings, p.pos.x, p.pos.z, p.pos.y);
   const climateNow = climateInputHere();
   const exposure = weatherExposureDrain(wx, {

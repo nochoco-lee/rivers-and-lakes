@@ -464,10 +464,14 @@ function siteForChunk(cx, cz) {
     return Math.hypot(w.x - x, w.z - z) < 40;
   });
   const terrain = terrainAtWorld(centerX, centerZ).terrain;
+  // 로드맵 22절(2027-01-02): 민가 최다(3.8%) > 객잔 중간(1.7%) > 폐사찰 희귀(0.5%), 합 6.0%.
+  // src/core/roadside-inn.ts roadsideSiteKind·ROADSIDE_SITE_CUTS 미러.
   let kind = nearHubAt(wx, wz) || terrain === "desert" || terrain === "snow" ? null
-    : roll < 0.03 ? "inn" : "shrine";
+    : roll < 0.038 ? "cottage" : roll < 0.055 ? "inn" : "shrine";
   if (kind && riverAtWorld(wx, wz).nearBank) kind = null;
-  const size = kind === "inn" ? { w: 11, d: 8 } : kind === "shrine" ? { w: 8.5, d: 6 } : null;
+  // 치수는 코어 ROADSIDE_COTTAGE_SIZE(8.4x6.2)·ROADSIDE_INN_SIZE(11x8)·ROADSIDE_SHRINE_SIZE(8.5x6) 미러.
+  const size = kind === "inn" ? { w: 11, d: 8 } : kind === "shrine" ? { w: 8.5, d: 6 }
+    : kind === "cottage" ? { w: 8.4, d: 6.2 } : null;
   // 건물이 관도를 막지 않게 한다 (2027-01-01 사용자 보고). 발자국이 관도
   // 가장자리+여유 안에 들면 길옆으로 밀어 앉히고, 밀 자리가 없으면 세우지
   // 않는다. 객잔은 길가에 붙어 앉는 편이 오히려 찾기 쉽다.

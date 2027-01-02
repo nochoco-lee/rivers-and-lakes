@@ -356,7 +356,10 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
     vboard.position.set(L.vboardX, L.vboardY, d / 2 + 0.46);
     signGroup.add(vboard);
   }
-  if (lit) for (const side of [-1, 1]) {
+  // 등불: 기본은 문 양옆 2개(객잔·전각). singleDoorLamp(시골 민가)면 문가 따뜻한 등불 1개만
+  // — 객잔의 4방위 8등롱 유도선과 확실히 구분되는 소박한 불빛이다 (로드맵 22절).
+  const lampSides = lit ? (opts.singleDoorLamp ? [-1] : [-1, 1]) : [];
+  for (const side of lampSides) {
     const lampColor = facility === "gisaeng" || facility === "gambling" ? 0xd94f3d : 0xf2c14e;
     const lampMesh = cyl(L.lampR, L.lampR, L.lampH, lampColor,
       side * L.lampX, L.lampY, L.lampZ, signGroup);

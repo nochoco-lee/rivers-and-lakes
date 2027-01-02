@@ -7,7 +7,7 @@ import { HUB_PREVIEW_DROP_DIST, HUB_PREVIEW_LOAD_DIST, hubPreviewGroundOpacity, 
 import { Part } from "./geom.js";
 import { GAME_KM_PER_METER, formatLi, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
 import { M, S, checkTitleChange } from "./state.js";
-import { addGroundPatch, box, cyl, label, mat, partToGeometry, scene, skyUniforms, tuftGeometry, tuftMaterial } from "./scene.js";
+import { addGroundPatch, box, cyl, glowMat, label, mat, partToGeometry, registerLantern, scene, skyUniforms, tuftGeometry, tuftMaterial } from "./scene.js";
 import { waterMat, scaleWaterUV, WATER_TILE_METERS, foamMat } from "./water.js";
 import { mountainPeak } from "./landforms.js";
 import { mountainPeakFootprint, peakClearOfRoutes, mountainPeakParts, peakPartsExtent, peakSizeForRolls, peakHeightForSize } from "./landform-shape.js";
@@ -27,7 +27,7 @@ import { spawnLootDrops } from "./loot.js";
 import { spawnQuestEntities } from "./quests.js";
 import { detachAllRoadEventMeshes, maybeSpawnRoadEvent } from "./road-events.js";
 import { applyNpcDecision, decideForNpc, revengeDueDecision } from "./behavior.js";
-import { ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js";
+import { ROADSIDE_COTTAGE_SIZE, ROADSIDE_INN_SIZE, ROADSIDE_SHRINE_SIZE, clearRoadsideInns, registerRoadsideInn, unregisterRoadsideInnChunk, updateRoadsideInns } from "./roadside-inn.js";
 import { RENTED_HORSE_SPEED, currentMountSpeed, horseTravelMinPerMeter, ownedHorse } from "./horse.js";
 import { clearAnimals } from "./wildlife.js";
 import { clearStaticContactShadows } from "./contact-shadow.js";
@@ -721,7 +721,10 @@ export function buildWildChunk(cx, cz, ctx = null) {
   if (siteKind && (riverAtWorld(siteX + originX, siteZ + originZ).inWater ||
       riverAtWorld(siteX + originX, siteZ + originZ).nearBank))
     siteKind = null; // 객잔/폐사찰이 강물·물가에 서지 않게
-  const siteSize = siteKind === "inn" ? ROADSIDE_INN_SIZE : ROADSIDE_SHRINE_SIZE;
+  const siteSize = siteKind === "inn" ? ROADSIDE_INN_SIZE
+    : siteKind === "shrine" ? ROADSIDE_SHRINE_SIZE : ROADSIDE_COTTAGE_SIZE;
+  // 민가는 낮은 울타리·마당 소품이 건물 밖 2.6m 까지 깔린다 — 그 안에는 나무·바위·관목을 심지 않는다.
+  const siteYardPad = siteKind === "cottage" ? 2.6 : 1.2;
   // 건물·등롱·상주 NPC 의 기준 높이: 패드 지면(서라운드는 gy 포함 groundAt).
   const siteGround = siteKind ? groundAt(siteX, siteZ) : 0;
   // 객잔 4방향 등롱 자리: 소품(나무·바위)이 등롱을 가리거나 등롱이 나무에 박히지 않게 비워 둔다.
@@ -760,8 +763,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
     if (insideHubArea(x, z)) continue; // 거점 씬 건물과 겹치는 자리에는 심지 않는다
     if (riverAtWorld(x + originX, z + originZ).inWater) continue; // 강물 위 소품 금지
     if (onLake(x, z)) continue;
-    if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1.2 &&
-        Math.abs(z - siteZ) < siteSize.d / 2 + 1.2) continue; // 객잔 건물 안에는 심지 않는다
+    if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + siteYardPad &&
+        Math.abs(z - siteZ) < siteSize.d / 2 + siteYardPad) continue; // 건물·민가 마당 안에는 심지 않는다
     // 굽은 관도 위·길 가장자리에는 나무·바위가 길 한가운데 자라지 않게 비운다
     const propRoad = nearestImperialRoad(x + originX, z + originZ, 14);
     if (propRoad && propRoad.distance < propRoad.halfWidth + 2.2) continue;
@@ -822,8 +825,8 @@ export function buildWildChunk(cx, cz, ctx = null) {
     if (insideHubArea(x, z)) continue;
     if (riverAtWorld(x + originX, z + originZ).inWater) continue;
     if (onLake(x, z)) continue;
-    if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + 1 &&
-        Math.abs(z - siteZ) < siteSize.d / 2 + 1) continue;
+    if (siteKind && Math.abs(x - siteX) < siteSize.w / 2 + siteYardPad &&
+        Math.abs(z - siteZ) < siteSize.d / 2 + siteYardPad) continue;
     const shrubRoad = nearestImperialRoad(x + originX, z + originZ, 10);
     if (shrubRoad && shrubRoad.distance < shrubRoad.halfWidth + 0.4) continue;
     if (beaconPlan.length && beaconPlan.some((b) => Math.hypot(x - b.x, z - b.z) < 1.6)) continue;
@@ -864,11 +867,26 @@ export function buildWildChunk(cx, cz, ctx = null) {
       }
     }
     if (!ctx) registerRoadsideInn(cx, cz, siteX, siteZ,
-      siteX + originX, siteZ + originZ, siteGround);
+      siteX + originX, siteZ + originZ, siteGround, "inn");
   } else if (siteKind === "shrine") {
     // 폐사찰은 버려진 곳 — 문 앞 등롱·실내 불빛을 끄고 어둡게 (2027-01-01 사용자 지시)
     building(siteX, siteZ, ROADSIDE_SHRINE_SIZE.w, ROADSIDE_SHRINE_SIZE.d,
       ROADSIDE_SHRINE_SIZE.h, siteGround, 0xd8c8b0, 0x7a4a3a, "폐사찰", { ao: false, lamps: false });
+    // 폐사찰도 부지로 등록한다 — 맹수는 폐사찰 외곽에선 계속 쫓고 지붕 아래(실내)에만
+    // 추격을 포기한다 (roadmap 22절). 날씨 피난도 실내에서만.
+    if (!ctx) registerRoadsideInn(cx, cz, siteX, siteZ,
+      siteX + originX, siteZ + originZ, siteGround, "shrine");
+  } else if (siteKind === "cottage") {
+    // 시골 민가(로드맵 22절): 소박한 초가/기와 민가 — 기존 절차 텍스처·메시만 재사용(새 텍스처 0장).
+    // 문가 따뜻한 등불 1개(singleDoorLamp), 낮은 울타리·마당 소품·굴뚝 연기는 buildCottageYard.
+    const thatch = ((cx * 31 + cz * 17) & 3) !== 0; // 3/4은 초가, 1/4은 옛 기와
+    const wallC = thatch ? 0xdccdaa : 0xd8cfc0, roofC = thatch ? 0xa8904e : 0x676a73;
+    building(siteX, siteZ, ROADSIDE_COTTAGE_SIZE.w, ROADSIDE_COTTAGE_SIZE.d,
+      ROADSIDE_COTTAGE_SIZE.h, siteGround, wallC, roofC, "민가", { ao: false, singleDoorLamp: true });
+    buildCottageYard(siteX, siteZ, siteGround, ROADSIDE_COTTAGE_SIZE.w, ROADSIDE_COTTAGE_SIZE.d,
+      cx * 131 + cz * 17);
+    if (!ctx) registerRoadsideInn(cx, cz, siteX, siteZ,
+      siteX + originX, siteZ + originZ, siteGround, "cottage");
   }
   const myColliders = colliders.splice(collBefore); // 청크 언로드 시 함께 제거
   const myPlatforms = platforms.splice(platBefore);
@@ -881,6 +899,77 @@ export function buildWildChunk(cx, cz, ctx = null) {
     platforms: ctx && ctx.visualOnly ? [] : myPlatforms,
     ramps: ctx && ctx.visualOnly ? [] : myRamps,
     waterZones: ctx && ctx.visualOnly ? [] : myWaterZones, terrain: info.terrain };
+}
+
+// ---------- 시골 민가 마당 (로드맵 22절, 2027-01-02) ----------
+// 낮은 나무 울타리(앞문은 트여 있음) + 마당 소품(장독·나무 더미·벤치) +
+// 굴뚝과 고정 연기. 새 텍스처 0장 — 기본 재질(glowMat·mat)만 쓴다.
+// 문가 등불 1개는 openBuilding 의 singleDoorLamp 가 맡는다 (객잔 8등롱과 구분).
+export function buildCottageYard(siteX, siteZ, baseY, w, d, seed = 0) {
+  const g = new THREE.Group();
+  g.position.set(siteX, baseY, siteZ);
+  g.userData.cottageYard = true;
+  M.chunkGroup.add(g);
+  const saved = M.chunkGroup; M.chunkGroup = g;
+  const WOODC = 0x6a4a2c, WOODD = 0x4f3620;
+  const hw = w / 2 + 2.2, hd = d / 2 + 2.3; // 마당 반폭·반깊이 (관도 여유 2.5m 안)
+  const gate = 1.65; // 앞(+z) 출입구 반폭
+  // 낮은 울타리: 기둥 + 가로대 2줄. 앞쪽은 gate 만큼 빈 출입구.
+  const fence = (x0, z0, x1, z1) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.max(1, Math.round(len / 1.35));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      cyl(0.075, 0.1, 0.92, WOODD, x0 + (x1 - x0) * t, 0.46, z0 + (z1 - z0) * t, M.chunkGroup, 7);
+    }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ang = Math.atan2(x1 - x0, z1 - z0);
+    for (const y of [0.36, 0.72]) {
+      const rail = box(0.07, 0.09, len, WOODC, cx, y, cz);
+      rail.rotation.y = ang;
+    }
+    // 낮은 담이라 뛰어넘을 수 있지만 걸어서는 지나가지 못한다
+    const horiz = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
+    addCollider(siteX + cx, siteZ + cz, horiz ? len : 0.22, horiz ? 0.22 : len, baseY + 0.86);
+  };
+  fence(-hw, -hd, hw, -hd);        // 뒤
+  fence(-hw, -hd, -hw, hd);        // 왼쪽
+  fence(hw, -hd, hw, hd);          // 오른쪽
+  fence(-hw, hd, -gate, hd);       // 앞 왼쪽
+  fence(gate, hd, hw, hd);         // 앞 오른쪽
+  // 장독대: 앞 왼편에 옹기 세 개
+  for (const [jx, jz, jr, jh] of [[-3.5, 3.4, 0.3, 0.58], [-2.85, 3.8, 0.24, 0.46], [-4.05, 2.75, 0.26, 0.5]]) {
+    cyl(jr * 0.72, jr, jh, 0x5a4636, jx, jh / 2, jz, M.chunkGroup, 10);
+    cyl(jr * 0.9, jr * 0.9, 0.08, 0x3f3128, jx, jh + 0.02, jz, M.chunkGroup, 10);
+    addCircleCollider(siteX + jx, siteZ + jz, jr, baseY + jh);
+  }
+  // 나무 더미: 앞 오른편에 참나무 단목을 쌓아 둔다
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - row; i++) {
+    const lx = 3.0 + i * 0.26 + row * 0.13, ly = 0.12 + row * 0.22;
+    const log = cyl(0.1, 0.1, 1.25, row % 2 ? 0x74522f : 0x66472a, lx, ly, 3.35, M.chunkGroup, 7);
+    log.rotation.x = Math.PI / 2;
+  }
+  addCollider(siteX + 3.35, siteZ + 3.35, 1.15, 1.4, baseY + 0.72);
+  // 벤치(앉는 자리는 아니고 마당 평상): 앞 왼편 벽 곁
+  box(1.5, 0.1, 0.44, WOODC, -3.2, 0.46, -0.6);
+  for (const ox of [-0.6, 0.6]) box(0.12, 0.44, 0.38, WOODD, -3.2 + ox, 0.22, -0.6);
+  addCollider(siteX - 3.2, siteZ - 0.6, 1.5, 0.44, baseY + 0.52);
+  // 굴뚝 + 고정 연기(반투명 구체 4개 — 파티클 비용 0, 새 텍스처 0)
+  const chx = w / 2 - 1.35, chz = -d / 2 + 1.5;
+  box(0.55, 1.35, 0.55, 0x8a8175, chx, 3.75, chz);
+  box(0.7, 0.14, 0.7, 0x5f5a52, chx, 4.46, chz);
+  const smokeMat = (o) => new THREE.MeshBasicMaterial({ color: 0xecebe6, transparent: true,
+    opacity: o, depthWrite: false });
+  for (const [i, [sx, sy, sz, r, o]] of [[0, 0.32, 0.05, 0.2, 0.34], [0.22, 0.72, 0.02, 0.27, 0.24],
+      [0.52, 1.16, 0.08, 0.34, 0.15], [0.92, 1.62, 0.12, 0.42, 0.09]].entries()) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), smokeMat(o));
+    puff.position.set(chx + sx, 4.55 + sy, chz + sz);
+    puff.scale.y = 1.15; puff.userData.keepWithAsset = true;
+    tagOccluderMesh(puff, "never");
+    g.add(puff);
+  }
+  tagOccluder(g, "never"); // 마당 소품·울타리는 카메라 반투명 대상이 아니다
+  M.chunkGroup = saved;
+  return g;
 }
 
 // ---------- 거점 외곽 서라운드 (2026-12-27 피드백) ----------

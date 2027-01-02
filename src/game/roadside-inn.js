@@ -7,10 +7,10 @@
 import { M, S, checkTitleChange, effMaxHp } from "./state.js";
 import { makeNpc } from "./characters.js";
 import { npcOnDuty, npcScheduleState } from "./schedule.js";
-import { itemCount, removeItem } from "./economy.js";
-import { applyMartialGain, martialState, npcPersistRecord } from "./martial.js";
+import { itemCount, removeItem, grantItem } from "./economy.js";
+import { applyMartialGain, martialArtById, martialState, npcPersistRecord } from "./martial.js";
 import { addLedger } from "./systems.js";
-import { clampStanding, clockOf, fmtClock } from "./rules.js";
+import { clampStanding, clockOf, currentPlayerAxes, fmtClock } from "./rules.js";
 import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos, nearestHubs } from "./data.js";
 import { buildRoadRumors, hubDirectionText, nearestHubDirections } from "./road-rumors.js";
 import { GAME_KM_PER_METER, formatLi, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
@@ -22,6 +22,7 @@ import { frontInfoLine } from "./frontline.js";
 // ---------- 코어 미러 (src/core/roadside-inn.ts와 같은 규칙) ----------
 export const ROADSIDE_INN_SIZE = { w: 11, d: 8, h: 3.8 };
 export const ROADSIDE_SHRINE_SIZE = { w: 8.5, d: 6, h: 3.4 };
+export const ROADSIDE_COTTAGE_SIZE = { w: 8.4, d: 6.2, h: 3.2 };
 export const ROADSIDE_INN_SAFE_RADIUS = 14;
 export const ROADSIDE_INN_SPAWN_RADIUS = 90;
 export const ROADSIDE_INN_DROP_RADIUS = 130;
@@ -32,10 +33,16 @@ export const MEDITATION_ROOM_MIN = 120;
 export const MEDITATION_ROOM_XP = 15;
 export const SEATED_MEAL_MIN = 30;
 
+// 로드맵 22절(2027-01-02): 민가 최다 > 객잔 중간 > 폐사찰 희귀, 합 6.0% 유지
+export const ROADSIDE_SITE_RATES = { cottage: 0.038, inn: 0.017, shrine: 0.005 };
+export const ROADSIDE_SITE_TOTAL_RATE = 0.06;
+export const ROADSIDE_SITE_CUTS = { cottage: 0.038, inn: 0.055, shrine: 0.06 };
+
 export function roadsideSiteKind(roll, terrain, nearHub) {
   if (nearHub || terrain === "desert" || terrain === "snow") return null;
-  if (roll < 0.03) return "inn";
-  if (roll < 0.06) return "shrine";
+  if (roll < ROADSIDE_SITE_CUTS.cottage) return "cottage";
+  if (roll < ROADSIDE_SITE_CUTS.inn) return "inn";
+  if (roll < ROADSIDE_SITE_CUTS.shrine) return "shrine";
   return null;
 }
 
@@ -49,6 +56,15 @@ const hashOf = (str) => {
 };
 
 export const roadsideInnId = (cx, cz) => `roadside_inn_${cx}_${cz}`;
+export const roadsideSiteId = (kind, cx, cz) =>
+  kind === "cottage" ? `roadside_cottage_${cx}_${cz}`
+    : kind === "shrine" ? `roadside_shrine_${cx}_${cz}`
+    : `roadside_inn_${cx}_${cz}`;
+export function roadsideSiteSize(kind) {
+  if (kind === "inn") return ROADSIDE_INN_SIZE;
+  if (kind === "shrine") return ROADSIDE_SHRINE_SIZE;
+  return ROADSIDE_COTTAGE_SIZE;
+}
 
 const INN_NAMES = [
   "청풍객잔", "망월객잔", "송림객잔", "귀래객잔", "일엽객잔", "장풍객잔",
@@ -196,18 +212,125 @@ export function scaledBuildingSize(w, d, scale) {
   return { w: r1(w * scale), d: r1(d * scale) };
 }
 
+// ---------- 시골 민가: 거주 NPC·성향 4종 (코어 미러, 로드맵 22절) ----------
+// 유저 확정 확률(인심 > 문전박대 > 위장 도적 > 은둔 고수): 65% / 22% / 11% / 2%.
+export const COTTAGE_DISPOSITION_RATES = [
+  { id: "kind", pct: 65 }, { id: "wary", pct: 22 },
+  { id: "bandit", pct: 11 }, { id: "hermit", pct: 2 },
+];
+/** 민가 성향 — 부지 id 해시의 0..99 버킷으로 결정적(같은 민가는 언제나 같은 성향). */
+export function cottageDisposition(siteId) {
+  const b = hashOf(`${siteId}|disposition`) % 100;
+  if (b < 65) return "kind";
+  if (b < 87) return "wary";
+  if (b < 98) return "bandit";
+  return "hermit";
+}
+export const COTTAGE_GREETINGS = {
+  kind: "어서 오시오, 고단해 보이시네.",
+  wary: "밤늦게 웬 낯선 이요! 비키시오!",
+  bandit: "어서 오시오! 먼 길 오셨는데 따뜻한 국 한 그릇 대접하겠소.",
+  hermit: "…온 김에 차 한 잔하고 가겠는가.",
+};
+export const COTTAGE_SPOTS = {
+  owner: { x: 0.5, z: -1.4 }, ownerRest: { x: 0.8, z: -1.9 },
+  second: { x: -1.5, z: 0.4 }, secondRest: { x: -1.7, z: 0.95 },
+};
+const COTTAGE_SURNAMES = ["김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "신"];
+export function cottageSiteName(siteId) {
+  const h = hashOf(`${siteId}|residents`);
+  return `${COTTAGE_SURNAMES[h % COTTAGE_SURNAMES.length]}씨네 초가`;
+}
+export function cottageResidents(siteId) {
+  const h = hashOf(`${siteId}|residents`);
+  const sur = (i) => COTTAGE_SURNAMES[i % COTTAGE_SURNAMES.length];
+  const two = cottageDisposition(siteId) === "bandit" || ((h >>> 5) & 1) === 1;
+  const out = [{
+    suffix: "owner", job: "farmer", name: `초가 주인 ${sur(h % COTTAGE_SURNAMES.length)}씨`,
+    color: 0x8a7a5c, wander: 0.55, spot: COTTAGE_SPOTS.owner, rest: COTTAGE_SPOTS.ownerRest,
+  }];
+  if (two) out.push({
+    suffix: "second", job: "farmer",
+    name: `초가 아낙 ${sur((h >>> 11) % COTTAGE_SURNAMES.length)}씨`,
+    color: 0x9a6f66, wander: 0.45, spot: COTTAGE_SPOTS.second, rest: COTTAGE_SPOTS.secondRest,
+  });
+  return out;
+}
+export const COTTAGE_KIND_MEAL = { hp: 35, energy: 40, satietyMin: 360, gameMin: 20 };
+export const COTTAGE_KIND_REST = { hp: 70, energy: 100, injury: 15, gameMin: 120 };
+export const COTTAGE_WARY_PAY = 20;
+export const COTTAGE_WARY_STANDING = 50;
+export const COTTAGE_HERMIT_XP = 30;
+export const COTTAGE_HERMIT_PILL = "qi_pill";
+export function cottageBanditStash(siteId) {
+  return 40 + (hashOf(`${siteId}|stash`) % 31);
+}
+export const COTTAGE_BANDIT_DRAIN = 0.2;
+export const COTTAGE_SENSE = { energyFrac: 0.9, innerQi: 25, lowInnerQi: 12, standing: 50 };
+export function cottageSensesBandit(s) {
+  const e = Number(s.energyFrac) || 0;
+  const q = Number(s.innerQi) || 0;
+  const st = Number(s.standing) || 0;
+  return q >= COTTAGE_SENSE.innerQi || st >= COTTAGE_SENSE.standing ||
+    (e >= COTTAGE_SENSE.energyFrac && q >= COTTAGE_SENSE.lowInnerQi);
+}
+
+// ---------- 맹수 추격 중단: 피난처 안전 반경 차별화 (코어 미러) ----------
+// 민가·객잔: 외곽 안전 반경(건물 반지름 + 11m)만 들어서도 맹수가 추격을 포기한다.
+// 폐사찰: 지붕 아래 실내 안까지 들어가야 비로소 포기하고 문 밖에서 물러난다.
+export const BEAST_SHELTER_MARGIN = 11;
+export const BEAST_REFUGE_CALM_SEC = 5;
+export const BEAST_REFUGE_TOAST_CD = 12;
+export function roadsideFootprintInside(kind, dx, dz) {
+  const s = roadsideSiteSize(kind);
+  return Math.abs(dx) <= s.w / 2 - 0.35 && Math.abs(dz) <= s.d / 2 - 0.35;
+}
+export function beastShelterOuterRadius(kind) {
+  if (kind === "shrine") return 0;
+  const s = roadsideSiteSize(kind);
+  return Math.round((Math.hypot(s.w / 2, s.d / 2) + BEAST_SHELTER_MARGIN) * 100) / 100;
+}
+export function beastShelteredAt(kind, dist, inside) {
+  if (!kind) return false;
+  if (kind === "shrine") return !!inside;
+  if (inside) return true;
+  return dist <= beastShelterOuterRadius(kind);
+}
+export function beastRefugeRepels(kind, dist, inside, behavior) {
+  if (!kind || behavior === "flee") return false;
+  return beastShelteredAt(kind, dist, inside);
+}
+export function subjectJosa(word) {
+  const s = String(word || "");
+  if (!s) return "이";
+  const c = s.charCodeAt(s.length - 1);
+  if (c < 0xac00 || c > 0xd7a3) return "가";
+  return (c - 0xac00) % 28 === 0 ? "가" : "이";
+}
+export function beastRepelLine(kind, animalName) {
+  const n = `${animalName}${subjectJosa(animalName)}`;
+  if (kind === "cottage") return `🏠 민가 불빛에 ${n} 물러났습니다.`;
+  if (kind === "inn") return `🏮 객잔 불빛에 ${n} 물러났습니다.`;
+  if (kind === "shrine") return `🏚 폐사찰 지붕 아래로 들어서자 ${n} 문 밖에서 물러났습니다.`;
+  return null;
+}
+
 // ---------- 부지 등록 / 상주 NPC ----------
 
 const today = () => clockOf(S.gameMin).day;
 const recordOf = (siteId) =>
   (S.roadsideInns[siteId] ||= { rumorDay: 0, errandDoneDay: 0 });
 
-/** 야외 청크가 객잔 건물을 세울 때 부지를 등록한다 (로컬+월드 좌표, 지면 높이 y). */
-export function registerRoadsideInn(cx, cz, x, z, worldX, worldZ, y = 0) {
-  const id = roadsideInnId(cx, cz);
-  if (S.roadsideSites.some((s) => s.id === id)) return;
-  S.roadsideSites.push({ id, cx, cz, x, z, worldX, worldZ, y,
-    name: roadsideInnNames(id).inn, staffSpawned: false });
+/** 야외 청크가 건물을 세울 때 부지를 등록한다 (로컬+월드 좌표, 지면 높이 y, 종류 kind).
+ *  kind: "inn"(길가 객잔, 기본) | "cottage"(시골 민가) | "shrine"(폐사찰). */
+export function registerRoadsideInn(cx, cz, x, z, worldX, worldZ, y = 0, kind = "inn") {
+  const id = roadsideSiteId(kind, cx, cz);
+  if (S.roadsideSites.some((s) => s.id === id)) return null;
+  const name = kind === "inn" ? roadsideInnNames(id).inn
+    : kind === "shrine" ? "폐사찰" : cottageSiteName(id);
+  const site = { id, kind, cx, cz, x, z, worldX, worldZ, y, name, staffSpawned: false };
+  S.roadsideSites.push(site);
+  return site;
 }
 
 function despawnStaff(site) {
@@ -261,9 +384,60 @@ export function roadsideStaffPlan(site) {
   });
 }
 
+// ---------- 시골 민가 상주 NPC + 성향별 상호작용 (로드맵 22절) ----------
+// 위장 도적이 드러났음을 기억하는 NPC 기억 표식 (`S.npcPersist[id].memories`).
+export const COTTAGE_AMBUSH_EVENT = "evt_cottage_ambush";
+
+/** 민가 거주 NPC 1~2명을 세운다. 이름표는 중립(성향 스포일러 없음), 첫 대사만 성향별. */
+function spawnCottageStaff(site) {
+  const siteY = site.y ?? 0;
+  const disp = (site.disposition ||= cottageDisposition(site.id));
+  for (const def of cottageResidents(site.id)) {
+    const id = `${site.id}_${def.suffix}`;
+    const savedMem = S.npcPersist[id]?.memories || [];
+    const ambushed = disp === "bandit" && savedMem.includes(COTTAGE_AMBUSH_EVENT);
+    const line = ambushed ? "…이미 들켰다. 여기서 돌아갈 수는 없지." : COTTAGE_GREETINGS[disp];
+    const npc = makeNpc(id, def.name, site.x + def.spot.x, site.z + def.spot.z,
+      def.color, line, "commoner", siteY > 0 ? siteY : 0.001);
+    npc.pos.y = siteY; npc.home.y = siteY; npc.mesh.group.position.y = siteY;
+    npc.job = ambushed ? "bandit" : def.job;
+    npc.roadsideInnId = site.id;
+    npc.roadsideRole = def.suffix;
+    npc.cottageSiteId = site.id;
+    npc.wanderRadius = def.wander;
+    npc.cottageDisposition = disp;
+    if (ambushed) { npc.role = "bandit"; npc.hostileT = 8; site.ambushed = true; site.revealed = true; }
+  }
+}
+
+/** 위장 도적 무리가 전멸하면 숨겨둔 은자를 찾고, 쓰러진 도적은 다시 일어나지 않는다. */
+function checkCottageRaids() {
+  for (const site of S.roadsideSites) {
+    if ((site.kind || "inn") !== "cottage" || !site.ambushed || site.raided) continue;
+    const crew = S.npcs.filter((n) => n.roadsideInnId === site.id);
+    if (!crew.length || crew.some((n) => !n.dead && !n.downed)) continue;
+    site.raided = true;
+    for (const n of crew) {
+      if (n.dead) continue;
+      n.dead = true; n.downed = false; n.active = false; n.hostileT = 0;
+      if (n.mesh?.group) n.mesh.group.visible = false;
+      S.npcPersist[n.id] = npcPersistRecord(n); // 추격자·야외 재진입에도 영구 제압 유지
+    }
+    const p = S.player;
+    const stash = cottageBanditStash(site.id);
+    p.gold += stash;
+    playSfx("questComplete");
+    toast(`💰 위장 도적 무리를 물리쳤다! ${site.name} 곳간에서 숨겨둔 은자 ${stash}냥을 찾았다`, 4600);
+    checkTitleChange();
+  }
+}
+
 function spawnStaff(site) {
   if (site.staffSpawned) return;
+  const kind = site.kind || "inn";
+  if (kind === "shrine") { site.staffSpawned = true; return; } // 폐사찰은 버려진 곳 — 상주 NPC 없음
   site.staffSpawned = true;
+  if (kind === "cottage") { spawnCottageStaff(site); return; }
   const siteY = site.y ?? 0; // 부지 지면 높이 (야외 지형 2~15m — 0 이면 지붕·땅속)
   for (const def of roadsideStaffPlan(site)) {
     // makeNpc 는 y===0 이면 groundHeight(...,99)로 가장 높은 플랫폼(객잔 지붕!)을 고른다.
@@ -290,24 +464,61 @@ function spawnStaff(site) {
   }
 }
 
-/** 플레이어 로컬 좌표에서 가장 가까운 객잔 부지. */
-export function nearestRoadsideInn(maxDist = Infinity) {
+/** 플레이어 로컬 좌표에서 가장 가까운 길가 부지 (kinds 로 종류 제한). */
+export function nearestRoadsideSite(maxDist = Infinity, kinds = null) {
   if (!S.wilderness) return null;
   let best = null, bestD = maxDist;
   for (const site of S.roadsideSites) {
+    if (kinds && !kinds.includes(site.kind || "inn")) continue;
     const d = Math.hypot(site.x - S.player.pos.x, site.z - S.player.pos.z);
     if (d < bestD) { bestD = d; best = site; }
   }
   return best ? { site: best, dist: bestD } : null;
 }
 
-/** 객잔 안전 반경 안인가 (새 사건·복수자 진입 차단 기준). */
+/** 사람이 사는 길가 거점(객잔·민가) 중 가장 가까운 곳. 폐사찰은 버려진 곳이라 제외. */
+export function nearestRoadsideInn(maxDist = Infinity) {
+  return nearestRoadsideSite(maxDist, ["inn", "cottage"]);
+}
+
+/** 객잔·민가 안전 반경 안인가 (새 사건·복수자 진입 차단·날씨 피난 기준). */
 export const insideRoadsideInn = () =>
   !!nearestRoadsideInn(ROADSIDE_INN_SAFE_RADIUS);
 
-/** 앉을 자리 근처인가 (탁자 상호작용). */
+/** 폐사찰 지붕 아래 실내 안인가 (버려졌어도 지붕은 비를 막는다). */
+export function insideRoadsideShrine(x = S.player.pos.x, z = S.player.pos.z) {
+  for (const site of S.roadsideSites) {
+    if ((site.kind || "inn") !== "shrine") continue;
+    if (roadsideFootprintInside("shrine", x - site.x, z - site.z)) return site;
+  }
+  return null;
+}
+
+/** 야외 날씨 피난처: 객잔·민가 안전 반경 또는 폐사찰 지붕 아래. */
+export const shelteredAtRoadside = () =>
+  insideRoadsideInn() || !!insideRoadsideShrine();
+
+/**
+ * 플레이어가 맹수 추격을 막아 주는 피난처 자리인지 (로드맵 22절).
+ * 민가·객잔: 외곽 안전 반경(건물 반지름 + 11m)만 들어서도 참.
+ * 폐사찰: 지붕 아래 실내(inside)까지 들어가야 참 — 문 앞·외곽에서는 계속 쫓아온다.
+ */
+export function nearestBeastRefuge(x = S.player.pos.x, z = S.player.pos.z) {
+  let best = null;
+  for (const site of S.roadsideSites) {
+    const kind = site.kind || "inn";
+    const dx = x - site.x, dz = z - site.z;
+    const dist = Math.hypot(dx, dz);
+    const inside = roadsideFootprintInside(kind, dx, dz);
+    if (!beastShelteredAt(kind, dist, inside)) continue;
+    if (!best || dist < best.dist) best = { site, kind, dist, inside };
+  }
+  return best;
+}
+
+/** 앉을 자리 근처인가 (객잔 탁자 상호작용 — 민가에는 탁자 자리 메뉴가 없다). */
 export function nearestRoadsideSeat(maxDist = 2.2) {
-  const near = nearestRoadsideInn(ROADSIDE_INN_SAFE_RADIUS);
+  const near = nearestRoadsideSite(ROADSIDE_INN_SAFE_RADIUS, ["inn"]);
   if (!near) return null;
   for (const seat of ROADSIDE_INN_SPOTS.seats) {
     const x = near.site.x + seat.x, z = near.site.z + seat.z;
@@ -331,6 +542,7 @@ export function updateRoadsideInns() {
       if (d <= ROADSIDE_INN_SPAWN_RADIUS) spawnStaff(site);
       else if (d > ROADSIDE_INN_DROP_RADIUS) despawnStaff(site);
     }
+    checkCottageRaids();
   }
   checkErrandCompletion();
 }
@@ -680,10 +892,227 @@ function completeSupplyErrand(site) {
   finishErrand(site.id, `${site.name}에 납품을 마쳤다!`);
 }
 
+// ---------- 시골 민가 상호작용 (성향 4종: 인심·경계·위장 도적·은둔 고수) ----------
+// 이름표·외관으로는 성향을 알 수 없고(스포일러 금지), 대화를 걸면 첫 대사로 드러난다.
+export const COTTAGE_HERMIT_GIFT_EVENT = "evt_cottage_hermit_gift";
+const cottageDispo = (site) => (site.disposition ||= cottageDisposition(site.id));
+// 민가 하루 제한 기록 — S.roadsideInns 를 공유하되 저장 시 sanitize 가
+// roadside_inn_ 접두사만 남기므로 다음에 다시 오면 초기화된다(가벼운 하루 한도).
+const cottageRec = (siteId) => (S.roadsideInns[siteId] ||= { rumorDay: 0, errandDoneDay: 0 });
+
+/** 지금 플레이어의 기력·내공·평판이 위장 도적을 눈치챌 만큼 예민한가. */
+function playerSensesBandit() {
+  const p = S.player;
+  return cottageSensesBandit({
+    energyFrac: (Number(p.energy) || 0) / Math.max(1, Number(p.maxEnergy) || 100),
+    innerQi: Number(currentPlayerAxes().innerQi) || 0,
+    standing: Number(p.standing) || 0,
+  });
+}
+
+/** 인심 좋은 집: 따뜻한 밥·차 대접 (무료, 하루 1번). */
+function cottageKindMeal(site) {
+  const p = S.player;
+  const rec = cottageRec(site.id);
+  if (rec.kindMealDay === today()) {
+    toast(`${site.name}: “오늘은 이미 배불리 대접했지요. 내일 또 들르시오.”`, 3400);
+    return false;
+  }
+  rec.kindMealDay = today();
+  advanceGameTime(COTTAGE_KIND_MEAL.gameMin);
+  p.satietyUntil = Math.max(p.satietyUntil, S.gameMin + COTTAGE_KIND_MEAL.satietyMin);
+  p.hp = Math.min(effMaxHp(), p.hp + COTTAGE_KIND_MEAL.hp);
+  p.energy = Math.min(p.maxEnergy || 100, p.energy + COTTAGE_KIND_MEAL.energy);
+  toast(`🍚 ${site.name}: “어서 오시오, 고단해 보이시네.” 따뜻한 밥과 차를 대접받았다. ` +
+    `체력 +${COTTAGE_KIND_MEAL.hp}, 기력 +${COTTAGE_KIND_MEAL.energy}, 포만감 6시간`, 4600);
+  return true;
+}
+
+/** 따뜻한 집·은둔 고수의 무료 휴식 (하루 1번). */
+function cottageKindRest(site) {
+  const p = S.player;
+  const rec = cottageRec(site.id);
+  if (rec.kindRestDay === today()) {
+    toast(`${site.name}: “오늘은 이미 푹 쉬어 갔지요. 내일 또 오시오.”`, 3400);
+    return false;
+  }
+  if (S.revenge && S.revenge.state === "fighting") {
+    toast(`${site.name}: “바로 밖이 소란한데 어찌 쉬겠소.”`, 3400);
+    return false;
+  }
+  rec.kindRestDay = today();
+  advanceGameTime(COTTAGE_KIND_REST.gameMin);
+  p.hp = Math.min(effMaxHp(), p.hp + COTTAGE_KIND_REST.hp);
+  p.energy = Math.min(p.maxEnergy || 100, COTTAGE_KIND_REST.energy);
+  p.injuryT = Math.max(0, p.injuryT - COTTAGE_KIND_REST.injury);
+  toast(`🛏 ${site.name} 아랫목에서 ${COTTAGE_KIND_REST.gameMin / 60}시간 단잠을 잤다. ` +
+    `체력 +${COTTAGE_KIND_REST.hp}, 기력 가득, 내상 회복`, 4600);
+  return true;
+}
+
+/** 경계심 강한 집주인 설득: 정파 평판이 높거나 은자를 건네면 한 번만 들어준다. */
+function cottageWaryPersuade(site) {
+  const p = S.player;
+  const rec = cottageRec(site.id);
+  if (rec.waryDay === today()) {
+    toast(`${site.name}: “오늘은 한 번뿐이오. 어서 가시오!”`, 3400);
+    return false;
+  }
+  const byStanding = p.standing >= COTTAGE_WARY_STANDING;
+  if (!byStanding) {
+    if (p.gold < COTTAGE_WARY_PAY) {
+      toast(`민가 주인: “밤늦게 웬 낯선 이요! 비키시오!” 문전박대당했다. ` +
+        `(은자 ${COTTAGE_WARY_PAY}냥·정파 평판 ${COTTAGE_WARY_STANDING}+ 중 하나면 설득할 수 있다)`, 4200);
+      return false;
+    }
+    p.gold -= COTTAGE_WARY_PAY;
+  }
+  rec.waryDay = today();
+  advanceGameTime(180);
+  p.hp = Math.min(effMaxHp(), p.hp + 50);
+  p.energy = Math.min(p.maxEnergy || 100, p.energy + 60);
+  p.satietyUntil = Math.max(p.satietyUntil, S.gameMin + 240);
+  toast(byStanding
+    ? `🛏 ${site.name}: “…정파의 이름이로군. 한 번만 들이겠소.” 헛간에서 몸을 녹였다. 체력 +50, 기력 +60`
+    : `💰 민가 주인: “…은자 ${COTTAGE_WARY_PAY}냥이라면 한 번만 들이지.” 헛간에서 몸을 녹였다. 체력 +50, 기력 +60`, 4600);
+  return true;
+}
+
+/** 은둔 고수/기연: 담백한 대화 뒤 짧은 가르침(무공 숙련 영구+) 또는 영약 선물 — 평생 1번. */
+function cottageHermitTalk(site, npc) {
+  if (npc?.memories?.includes(COTTAGE_HERMIT_GIFT_EVENT)) {
+    toast(`${site.name}의 노인: “마음이 흔들리면 다시 오게. 차는 언제나 있네.”`, 4000);
+    return false;
+  }
+  const st = martialState();
+  const learned = Object.keys(st.learned || {});
+  const focus = st.focus && st.learned?.[st.focus] ? st.focus : learned[0] || null;
+  if (focus) {
+    const art = martialArtById(focus);
+    const res = applyMartialGain(focus, COTTAGE_HERMIT_XP, "teacher", "cottage_hermit");
+    if (!res) {
+      // 이미 최고 경지 — 대신 영약을 준다
+      grantItem(COTTAGE_HERMIT_PILL, 1);
+      toast(`🧘 은둔 고수: “네 무공은 이미 여기까지 왔구나.” 대신 영약을 내어 주었다. 회기단 1개`, 4400);
+    } else {
+      toast(`🧘 은둔 고수의 짧은 가르침: “호흡을 골반 아래로 가라앉혀라.” ` +
+        `${art ? art.icon + art.name + " " : ""}숙련 +${Math.round(res.gained || 0)} (영구)`, 4800);
+    }
+  } else {
+    grantItem(COTTAGE_HERMIT_PILL, 1);
+    toast(`🧘 은둔 고수: “아직 무공은 이르니 이나 먹고 가게.” 영약 회기단 1개를 받았다`, 4600);
+  }
+  if (npc && !npc.memories.includes(COTTAGE_HERMIT_GIFT_EVENT))
+    npc.memories.push(COTTAGE_HERMIT_GIFT_EVENT);
+  if (npc) npc.line = "마음이 흔들리면 다시 오게. 차는 언제나 있네.";
+  return true;
+}
+
+/** 위장 도적: 밥·잠자리를 받은 뒤 수면약·기습으로 돌변한다. */
+function cottageBanditAmbush(site, via = "meal") {
+  const p = S.player;
+  site.revealed = true; site.ambushed = true;
+  advanceGameTime(via === "rest" ? 40 : 15);
+  p.satietyUntil = Math.max(p.satietyUntil, S.gameMin + 300);
+  p.hp = Math.min(effMaxHp(), p.hp + 15);
+  p.energy = Math.floor((p.maxEnergy || 100) * COTTAGE_BANDIT_DRAIN); // 수면약: 기력이 뚝
+  playSfx("hit", 0.6);
+  toast(via === "rest"
+    ? `🛏 ${site.name}: “편히 쉬시오…” 눈이 스르르 감기더니 어라, 몸이 왜 이리… (기력 저하)`
+    : `🍲 ${site.name}: 국을 비우자 어라, 몸이 왜 이리… (기력 저하)`, S.testMode ? 900000 : 2600);
+  // 한 박자 늦게 "위장 도적이었다!" — 같은 틱에 두 토스트를 쓰면 앞 문구가 묻힌다.
+  const warnLine = "⚠ 위장 도적이었다! 품에서 칼을 꺼내 든다 — 선제공격을 받았다!";
+  const warn = () => toast(warnLine, S.testMode ? 900000 : 5600);
+  if (typeof setTimeout === "function") setTimeout(warn, 650); else warn();
+  const crew = S.npcs.filter((n) => n.roadsideInnId === site.id && !n.dead);
+  for (const n of crew) {
+    n.role = "bandit"; n.job = "bandit"; n.hostileT = 30; n.aggressor = false;
+    n.decideT = 8; // 첫 8초는 즉시 항복·도주 재판단을 미룬다 — 기습의 한 방을 실제로 받는다
+    n.maxHp = Math.max(n.maxHp, 50); n.hp = Math.max(n.hp, 45);
+    n.line = "이제 와서 돌아갈 수는 없다!";
+    if (!n.memories.includes(COTTAGE_AMBUSH_EVENT)) n.memories.push(COTTAGE_AMBUSH_EVENT);
+  }
+}
+
+/** 정체를 간파하고 먼저 베는 선제공격 (상대 체력을 조금 깎아 둔 채 적대로). */
+function cottageBanditStrikeFirst(site) {
+  site.revealed = true; site.ambushed = true;
+  const crew = S.npcs.filter((n) => n.roadsideInnId === site.id && !n.dead && !n.downed);
+  toast(`⚔ 위장 도적의 정체를 간파하고 먼저 베었다!`, S.testMode ? 900000 : 4200);
+  for (const n of crew) {
+    n.role = "bandit"; n.job = "bandit"; n.hostileT = 30; n.aggressor = false;
+    n.decideT = 8;
+    n.maxHp = Math.max(n.maxHp, 50); n.hp = Math.min(n.hp, 38);
+    n.line = "크윽…! 들켰나!";
+    if (!n.memories.includes(COTTAGE_AMBUSH_EVENT)) n.memories.push(COTTAGE_AMBUSH_EVENT);
+  }
+}
+
+/** 수상한 기색을 살폈을 때의 선택지 (선제공격·회피·모르는 척). */
+function cottageBanditClue(site, npc, showMenu) {
+  site.clueFound = true;
+  const sharp = playerSensesBandit();
+  toast(sharp
+    ? `🔍 마당엔 말 두 필, 방 구석엔 피 묻은 자루… 주인의 웃음이 어색하게 굳었다. 눈썰미가 이를 읽었다 — 위장 도적이 틀림없다!`
+    : `🔍 마당엔 말 두 필이 대기 중이고 방 구석엔 피 묻은 자루가 보인다. 심상치 않다…`, S.testMode ? 900000 : 4800);
+  if (typeof showMenu === "function") {
+    showMenu(`${site.name} — 수상한 기색이 느껴진다`, [
+      { label: "⚔ 선제공격한다 (정체를 간파·기습)", fn: () => cottageBanditStrikeFirst(site) },
+      { label: "🚪 조용히 빠져나간다", fn: () => toast(`🚪 수상한 기색을 눈치채고 ${site.name}를 조용히 빠져나왔다. 도적들은 눈치채지 못한 듯하다…`, 4200) },
+      { label: "🍲 모르는 척 국을 먹어 본다", fn: () => cottageBanditAmbush(site, "meal") },
+    ]);
+  }
+  return true;
+}
+
+/** 시골 민가 메뉴 (민가 NPC 전용). */
+export function cottageMenuOptions(site, npc, showMenu = null) {
+  const opts = [];
+  const disp = cottageDispo(site);
+  site.revealed = true; // 첫 대화로 성향이 드러난다 (이름표는 끝까지 중립)
+  if (site.ambushed) {
+    opts.push({ label: "⚔ 위장 도적이 칼을 들고 노려본다", fn: () =>
+      toast("위장 도적의 칼날이 번뜩인다. 먼저 베어야 살아남는다!", 3200) });
+    return opts;
+  }
+  if (disp === "kind") {
+    opts.push({ label: `🍚 따뜻한 밥과 차 대접받기 (무료 · 체력+${COTTAGE_KIND_MEAL.hp}·기력+${COTTAGE_KIND_MEAL.energy}·포만감 6시간)`,
+      fn: () => cottageKindMeal(site) });
+    opts.push({ label: `🛏 무료 휴식 (${COTTAGE_KIND_REST.gameMin / 60}시간 · 체력+${COTTAGE_KIND_REST.hp}·기력 가득)`,
+      fn: () => cottageKindRest(site) });
+    opts.push({ label: "🗞 길가 소문 듣기", fn: () => hearRoadRumor(site) });
+    opts.push({ label: "🧭 가까운 거점 길 묻기", fn: () => askRoadsideDirections(site, "guest") });
+  } else if (disp === "wary") {
+    opts.push({ label: `🗣 사정하며 설득하기 (정파 평판 ${COTTAGE_WARY_STANDING}+ 또는 은자 ${COTTAGE_WARY_PAY}냥)`,
+      fn: () => cottageWaryPersuade(site) });
+    opts.push({ label: "🚪 돌아간다 (문전박대)", fn: () =>
+      toast(`${site.name} 주인: “밤늦게 웬 낯선 이요! 비키시오!” 쫓겨났다.`, 3600) });
+  } else if (disp === "hermit") {
+    opts.push({ label: "🧘 노인의 담백한 이야기를 듣고 가르침을 청한다", fn: () => cottageHermitTalk(site, npc) });
+    opts.push({ label: "🍵 차 한 잔으로 몸을 녹인다 (무료 휴식)", fn: () => cottageKindRest(site) });
+  } else if (disp === "bandit") {
+    if (site.clueFound || playerSensesBandit()) {
+      opts.push({ label: "⚔ 정체를 간파했다 — 선제공격", fn: () => cottageBanditStrikeFirst(site) });
+      opts.push({ label: "🚪 조용히 빠져나간다", fn: () =>
+        toast(`🚪 정체를 눈치채고 ${site.name}를 조용히 빠져나왔다.`, 3800) });
+    } else {
+      opts.push({ label: "🍲 따뜻한 국 한 그릇 (무료 · 포만감 5시간)", fn: () => cottageBanditAmbush(site, "meal") });
+      opts.push({ label: "🛏 잠시 쉬어간다 (무료)", fn: () => cottageBanditAmbush(site, "rest") });
+      opts.push({ label: "🔍 방 안을 둘러본다 (수상한 기색 살피기)", fn: () => cottageBanditClue(site, npc, showMenu) });
+      opts.push({ label: "🚪 그냥 나간다", fn: () => toast(`민가 주인: “벌써 가시오? 길 조심하시오.”`, 3200) });
+    }
+  }
+  return opts;
+}
+
 // ---------- 메뉴 옵션 (actions.js tryInteract에 붙인다) ----------
 
-/** 주인·점소이·길손 메뉴. 근무 시간 밖에는 숙박/운기 방만 연다. */
-export function roadsideMenuOptions(npc) {
+/** 주인·점소이·길손·민가 거주민 메뉴. 근무 시간 밖에는 숙박/운기 방만 연다. */
+export function roadsideMenuOptions(npc, showMenu = null) {
+  if (npc.cottageSiteId) {
+    const cs = S.roadsideSites.find((s) => s.id === npc.cottageSiteId);
+    return cs ? cottageMenuOptions(cs, npc, showMenu) : [];
+  }
   if (!npc.roadsideInnId) return [];
   const site = S.roadsideSites.find((s) => s.id === npc.roadsideInnId);
   if (!site) return [];
@@ -758,8 +1187,10 @@ export function roadsideSeatOptions(found) {
 /** 하네스/디버그용 요약 */
 export function roadsideInnSummary() {
   return S.roadsideSites.map((s) => ({
-    id: s.id, name: s.name, worldX: Math.round(s.worldX),
+    id: s.id, kind: s.kind || "inn", name: s.name, worldX: Math.round(s.worldX),
     worldZ: Math.round(s.worldZ), y: +(s.y ?? 0).toFixed(2), staff: s.staffSpawned,
     staffCount: S.npcs.filter((n) => n.roadsideInnId === s.id).length,
+    disposition: s.kind === "cottage" ? cottageDisposition(s.id) : null,
+    outerRadius: beastShelterOuterRadius(s.kind || "inn"),
   }));
 }

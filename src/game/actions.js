@@ -1501,7 +1501,7 @@ export function tryInteract() {
       fn: () => toast(`${n.name}: “${sectLife.reasons[action]}.”`, 4600),
     });
     const opts = [...storyMenuOptions(n, showMenu), // ★ 주이야기 인물 메뉴 (맨 앞)
-      ...roadEventMenuOptions(n), ...roadsideMenuOptions(n)]; // 표행 호위·통행료·기연, 길가 객잔 용무
+      ...roadEventMenuOptions(n), ...roadsideMenuOptions(n, showMenu)]; // 표행 호위·통행료·기연, 길가 객잔·민가 용무
     opts.push(...boatMenuOptions(n)); // 선원·승객·수적·정박 중 뱃사공 (river.js)
     opts.push(...tabooPursuitMenuOptions(n)); // 토벌대 속죄/뇌물 거부 (taboo-aftermath.js)
     // 연무대 파일럿: 심판의 친선 비무 / 소문꾼의 소문·기연 단서 (arena-pilot.js)
