@@ -150,6 +150,7 @@ export function makeMaterials(renderer, look = {}) {
   if (look.emblem === "flysword") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintFlySword), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "bowl") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBeggarBowl), alphaTest: 0.5, roughness: 0.9, envAmount: 0.15, rimAmount: 0.6 });
   if (look.emblem === "darts") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintNeedleRain), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
+  if (look.emblem === "ridge") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBanditRidge), alphaTest: 0.5, roughness: 0.75, envAmount: 0.2, rimAmount: 0.3 });
   if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
   if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
@@ -366,6 +367,28 @@ function paintNeedleRain(ctx, W) {
   ctx.bezierCurveTo(134 * k, 118 * k, 148 * k, 130 * k, 144 * k, 140 * k);
   ctx.bezierCurveTo(138 * k, 154 * k, 118 * k, 154 * k, 112 * k, 140 * k);
   ctx.bezierCurveTo(108 * k, 130 * k, 122 * k, 118 * k, 128 * k, 104 * k);
+  ctx.closePath(); ctx.fill();
+}
+
+function paintBanditRidge(ctx, W) {
+  const k = W / 256, bone = "#e8dcb8", iron = "#c7a55a", red = "#c8452c";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = iron; ctx.lineWidth = 7 * k;
+  ctx.beginPath(); ctx.arc(128 * k, 128 * k, 112 * k, 0, 7); ctx.stroke();
+  for (const s of [-1, 1]) { // 엇갈린 큰 칼 두 자루
+    ctx.save(); ctx.translate(128 * k, 118 * k); ctx.rotate(s * 0.72); ctx.scale(s * k, k);
+    ctx.fillStyle = bone; ctx.beginPath();
+    ctx.moveTo(-5, 40); ctx.lineTo(-7, -30); ctx.quadraticCurveTo(-34, -58, -14, -88); ctx.quadraticCurveTo(0, -74, 14, -70); ctx.lineTo(8, 40);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = red; ctx.beginPath(); ctx.moveTo(-14, 38); ctx.lineTo(16, 38); ctx.lineTo(12, 52); ctx.lineTo(-10, 52); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = iron; ctx.beginPath(); // 세 봉우리
+  ctx.moveTo(34 * k, 190 * k); ctx.lineTo(82 * k, 132 * k); ctx.lineTo(102 * k, 156 * k); ctx.lineTo(128 * k, 106 * k);
+  ctx.lineTo(154 * k, 156 * k); ctx.lineTo(174 * k, 132 * k); ctx.lineTo(222 * k, 190 * k); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = bone; ctx.beginPath();
+  ctx.moveTo(128 * k, 106 * k); ctx.lineTo(140 * k, 130 * k); ctx.lineTo(132 * k, 126 * k); ctx.lineTo(126 * k, 136 * k); ctx.lineTo(116 * k, 130 * k);
   ctx.closePath(); ctx.fill();
 }
 
