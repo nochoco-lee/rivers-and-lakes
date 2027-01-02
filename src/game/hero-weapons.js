@@ -1,16 +1,26 @@
-// hero-weapons.js — 주인공의 교체 무기(검·도·봉). 손/칼집 자리에 붙였다 떼는 강체 소품.
+// hero-weapons.js — 주인공의 교체 무기(검 33종·기본 검·도·봉). 손/칼집 자리에 붙였다 떼는 강체 소품.
 import { spline, sample, mix } from "./geom.js";
 import { SkinBuilder } from "./hero-mesh.js";
+import { SWORD_CATALOG, SWORD_BY_ID } from "./sword-catalog.js";
+import { buildSwordGeometry, swordSlotMaterial } from "./sword-geometry.js";
 
 const PI = Math.PI, TAU = PI * 2;
 const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
 
 // ---------- 무기 ----------
-// 손에 든 것: 원점 = 손, 날은 +z (main 검 궤적과 같은 약속). 칼집: 원점 = 입구, 끝은 +z
+// 손에 든 것: 원점 = 손(그립 중심 0,0,0), 날은 +z (main 검 궤적과 같은 약속). 칼집: 원점 = 입구, 끝은 +z
 export const WEAPONS = {
   sword: { length: 0.8, curve: 0, half: 0.024, scabbard: true },
   dao: { length: 0.72, curve: 0.075, half: 0.033, scabbard: true },
   staff: { staff: true },
+  ...Object.fromEntries(SWORD_CATALOG.map((s) => [s.id, {
+    length: s.bladeLen,
+    totalLength: s.totalLength,
+    curve: 0,
+    half: s.half,
+    scabbard: true,
+    swordSpec: s,
+  }])),
 };
 function hilt(b, kind, z0) { // 코등이·감은 자루·자루머리·수술
   const at = (z) => [0, 0, z0 + z];
@@ -30,7 +40,71 @@ function hilt(b, kind, z0) { // 코등이·감은 자루·자루머리·수술
   b.tube("sash", [[0, -0.098, z0 - 0.158], [0, -0.15, z0 - 0.162], [0, -0.2, z0 - 0.165]], (t) => 0.006 + t * 0.013,
     { seg: 14, wave: (a) => 1 + 0.22 * Math.sin(a * 7) });
 }
+function makeSwordMaterial(def, envMap) {
+  const m = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: def.roughness ?? 0.4,
+    metalness: def.metalness ?? 0,
+    side: THREE.DoubleSide,
+  });
+  m.color.setHex(def.color);
+  if (THREE.ColorManagement?.legacyMode !== false) m.color.convertSRGBToLinear();
+  if (envMap) {
+    m.envMap = envMap;
+    m.envMapIntensity = (def.metalness ?? 0) > 0.5 ? 1.25 : def.transparent ? 1.35 : 0.42;
+  }
+  if (def.transparent) {
+    m.transparent = true;
+    m.opacity = def.opacity ?? 0.78;
+    m.depthWrite = true;
+  }
+  if (def.emissive != null) {
+    m.emissive.setHex(def.emissive);
+    if (THREE.ColorManagement?.legacyMode !== false) m.emissive.convertSRGBToLinear();
+    m.emissiveIntensity = def.emissiveIntensity ?? 0.85;
+  }
+  m.userData.sharedMat = true;
+  m.userData.glow = m.emissive.clone();
+  m.userData.glowAmount = m.emissiveIntensity;
+  return m;
+}
+
+function swordPartsToGroup(swordParts, spec, materials, groupName) {
+  const g = new THREE.Group();
+  g.name = groupName;
+  const envMap = materials?.steel?.envMap || null;
+  for (const [slot, p] of swordParts.parts) {
+    if (!p.pos.length || !p.idx.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(p.pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(p.nor, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(p.uv, 2));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(p.col, 3));
+    geo.setIndex(p.idx);
+    geo.userData.shared = true;
+    const mesh = new THREE.Mesh(geo, makeSwordMaterial(swordSlotMaterial(spec, slot), envMap));
+    mesh.name = `${spec.id}_${slot}`;
+    mesh.castShadow = !spec.bladeMat.transparent || slot !== "blade";
+    mesh.receiveShadow = slot !== "glow";
+    mesh.frustumCulled = false;
+    mesh.userData.sharedAsset = true;
+    g.add(mesh);
+  }
+  return g;
+}
+
 export function buildWeapon(materials, kind) {
+  const spec = SWORD_BY_ID[kind];
+  if (spec) {
+    const geom = buildSwordGeometry(spec);
+    return {
+      hand: swordPartsToGroup(geom.hand, spec, materials, `${spec.id}_hand`),
+      stowed: swordPartsToGroup(geom.stowed, spec, materials, `${spec.id}_stowed`),
+      sheathed: swordPartsToGroup(geom.sheathed, spec, materials, `${spec.id}_sheathed`),
+      back: false,
+      meta: spec,
+    };
+  }
   const def = WEAPONS[kind];
   const made = (fill) => { const b = new SkinBuilder(); fill(b); const g = new THREE.Group(); g.add(...b.meshes(materials)); return g; };
   if (def.staff) {
