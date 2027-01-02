@@ -447,14 +447,19 @@
   .mapNode .mapPort { position:absolute; left:0; top:26px; font-size:11px; line-height:1;
     filter:drop-shadow(0 1px 2px rgba(0,0,0,.95)); pointer-events:none; }
   .mapNode.labelHidden .mapLabel { display:none; }
+  /* 지도 색 구분: 내 위치 도시 = 금색(점 금빛 링·라벨 금색 글자·금테), 클릭한 선택 도시 = 흰색(점 흰 링·라벨 흰 글자·흰 테두리).
+     둘이 겹치면(내 도시를 직접 클릭) 금색 글자 + 흰 테두리로 둘 다 표시한다. */
   .mapNode.current .dot { box-shadow:0 0 0 4px rgba(255,215,94,.9),0 0 14px 4px rgba(255,215,94,.55); }
-  .mapNode.current .mapLabel { color:#ffd75e; }
+  .mapNode.current .mapLabel { color:#ffd75e; border-color:rgba(255,215,94,.7); }
   .mapNode .mapQuest { position:absolute; left:30px; top:0; font-size:14px;
     filter:drop-shadow(0 1px 2px rgba(0,0,0,.8)); pointer-events:none; }
   .questInfo { background:rgba(20,16,10,.65); color:#ffe9b8; border:1px solid rgba(255,233,184,.35);
     border-radius:8px; padding:4px 8px; font-size:12px; max-width:min(78vw,340px); }
-  .mapNode.selected { color:#ffd75e; font-size:14px; z-index:3; }
+  .mapNode.selected { color:#fff; font-size:14px; z-index:3; }
   .mapNode.selected .dot { box-shadow:0 0 0 3px rgba(255,255,255,.9); }
+  .mapNode.selected .mapLabel { color:#fff; border-color:rgba(255,255,255,.85); }
+  .mapNode.current.selected .dot { box-shadow:0 0 0 3px rgba(255,255,255,.9),0 0 0 7px rgba(255,215,94,.9),0 0 14px 4px rgba(255,215,94,.55); }
+  .mapNode.current.selected .mapLabel { color:#ffd75e; border-color:rgba(255,255,255,.85); }
   #mapPlayer { position:absolute; transform:translate(-50%,-100%); z-index:4; pointer-events:none;
     color:#ffd75e; font-size:18px; text-shadow:0 1px 4px #000; animation:mapPulse 1.2s ease-in-out infinite; }
   @keyframes mapPulse { 0%,100% { margin-top:0; } 50% { margin-top:-5px; } }
