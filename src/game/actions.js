@@ -33,6 +33,7 @@ import { storyMenuOptions, storyState } from "./story.js";
 import { dropLootFromNpc, tryPickupLoot } from "./loot.js";
 import { claimDownReward, npcLifeState, recordNpcDeath, retireWanted } from "./npc-life.js";
 import { reactWitnessesToDown } from "./witness-reaction.js";
+import { announceMartialAwe, onWorldReactionDown, onWorldReactionStrike, worldRumorMenuOptions } from "./world-reactions.js";
 import { isArmed, setArmed } from "./armed.js";
 import { enterWilderness, relocateToSafeHub } from "./wilderness.js";
 import { RECOVER_GRACE_SEC, chooseSafeHub, disperseHostiles, emptyDownRecovery, recordDown, recoveryConsequence } from "./down-recovery.js";
@@ -426,6 +427,8 @@ export function downNpc(n, opts = {}) { // 행동불능: 일반 NPC는 회복, �
       officialDuel: !!opts.officialDuel,
       severity: opts.severity ?? 0.85,
     });
+  // 17절 살아 있는 강호 반응: 실전 사망 → murder_flee 도주 / 사파 제압 누적 → 잔당 도주·보복 타이머
+  onWorldReactionDown(n, opts);
   return true;
 }
 const basicAttackCombo = createBasicAttackCombo();
@@ -499,6 +502,8 @@ function applyStrikeHit({
     if (S.quests.bandit_hunt) completeQuest("bandit_hunt");
     return { struck: true, ended: true };
   }
+  // 17절 살아 있는 강호 반응: 비무가 아닌 실전 타격 — 정파 경고→참전(누적 피해) / 사파 패거리 몰림
+  onWorldReactionStrike(n, dmg, { victimDown: n.hp <= 0 });
   n.provokedByPlayer = true; // 내가 먼저 때렸음을 기록 (상대 반격을 정당방위로 오인 방지)
   if (n.hp <= 0) {
     downNpc(n);
@@ -830,6 +835,7 @@ function executeTechnique(plan, dirX = 0, dirZ = 0, opts = {}) {
     playSfx("swing");
     toast(`🛡 ${plan.artName} 초식! ${plan.guardDuration.toFixed(1)}초간 받는 피해가 줄고` +
       `${pushed ? ` 다가온 적 ${pushed}명을 밀어냈다` : " 기운을 둘렀다"}`, 3000);
+    announceMartialAwe((martialArtDefs() || []).find((a) => a.id === plan.artId) || null); // 17절: 무공 목격 경악
     return true;
   }
   if (plan.direction === "lightness") {
@@ -850,6 +856,7 @@ function executeTechnique(plan, dirX = 0, dirZ = 0, opts = {}) {
     trainTechnique(plan);
     playSfx("dash");
     toast(`💨 ${plan.artName} 초식! 몸이 바람처럼 가벼워졌다`, 2400);
+    announceMartialAwe((martialArtDefs() || []).find((a) => a.id === plan.artId) || null); // 17절: 무공 목격 경악
     return true;
   }
   const hit = tryAttack({ technique: plan, allowUnarmedTechnique: !!opts.autoSwapped });
@@ -873,6 +880,7 @@ function executeTechnique(plan, dirX = 0, dirZ = 0, opts = {}) {
   }
   p.energy -= plan.cost;
   p.techniqueCd = plan.cooldown;
+  announceMartialAwe((martialArtDefs() || []).find((a) => a.id === plan.artId) || null); // 17절: 무공 목격 경악
   // 적중 후처리의 범죄·제압 안내를 덮지 않는다. 쿨다운은 초식 버튼에 보인다.
   return true;
 }
@@ -1640,6 +1648,9 @@ export function tryInteract() {
     // 현상금 확인/변제/자수 (crime.js). 범죄 메뉴 동사는 없다 — 실제 행동으로만 발생
     if (!n.roadEventId)
       opts.push(...crimeMenuOptions(n));
+    // 17절 현상금 소문 추리: 객잔 점소이·주인·길손에게 수배범 이름·거점·특징·현상금을 묻는다 (world-reactions.js)
+    if (!n.roadEventId)
+      opts.push(...worldRumorMenuOptions(n, showMenu));
     // 금기 흔적 정화·속죄 (taboo-aftermath.js): 약방/무림맹·관아 창구만.
     // 사문 안쪽 시설이면 소속·허락 규칙을 그대로 따른다.
     if (!n.roadEventId && npcAvailable(n) && menuAllowed("taboo_purify", n)) {

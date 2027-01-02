@@ -77,7 +77,11 @@ test("Batch2 프로필: 대도시·마을 12곳 938명이 data/npc-profiles/{hub
       assert.ok(p, `${hub}/${def.id} 프로필 존재`);
       assert.equal(p.title, def.name, `${def.id} 직함 = 원래 이름(보존)`);
       assert.ok(p.gender === "m" || p.gender === "f", `${def.id} gender`);
-      assert.equal(nameplateSub(p), def.name, `${def.id} 2줄 이름표 아랫줄 = 직함`);
+      // 17절 현상금 소문 추리 스펙 갱신(2027-01-02): 현상수배범(job wanted) 이름표 배지는 숨긴다.
+      // 머리 위 스프라이트는 일반 주민과 같은 1줄 실명만 그리고, 수배 여부는 객잔 소문으로 추리한다.
+      // (프로필 데이터의 title = "현상수배범 흑삼" 은 그대로 보존 — 이름표 아랫줄 nameplateSub 만 빈 문자열.)
+      if (def.job === "wanted") assert.equal(nameplateSub(p), "", `${def.id} 수배 배지 숨김(1줄 이름표)`);
+      else assert.equal(nameplateSub(p), def.name, `${def.id} 2줄 이름표 아랫줄 = 직함`);
       assert.equal(nameplateText(p), p.name, `${def.id} 이름표 윗줄 = 실명`);
       assert.notEqual(p.name, def.name, `${def.id} 실명 ≠ 직함`);
     }
