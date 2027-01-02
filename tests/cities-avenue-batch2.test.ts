@@ -1,6 +1,7 @@
 // 대도시 대로 생활화 2차 (소주·성도·양주·금릉) 검증 (2027-01-02)
 // - 기존 1차 옵트인 계약(낙양 + 개봉·서안·항주 4곳, themeFor 의 나머지 거점 null)은 그대로 두고,
-//   AVENUE_BATCH2_HUBS(소주·성도·양주·금릉) 4곳만 공용 빌더에 추가 옵트인한다. 나머지 21거점(wuhan 포함)은 계획·변주 없음.
+//   AVENUE_BATCH2_HUBS(소주·성도·양주·금릉) 4곳만 공용 빌더에 추가 옵트인한다. (2027-01-02 3차에서 무한·중경·제남 3곳이
+//   더 옵트인돼 전체 11도시가 됐다 — 2차 4곳의 계약과 결과는 그대로다.)
 // - 1차 3도시(개봉·서안·항주)는 2차 확장 뒤에도 계획·지오메트리·등롱·충돌체 다이제스트가 1비트도 다르지 않다(회귀 0).
 // - 2차 4도시는 서로 뚜렷한 지역색(팔레트·차양·식물·등롱·건물 리듬·악센트)을 가지고 1차 4도시와도 겹치지 않는다.
 // - 대로(양주는 두 줄)·골목 가운데 통행로(≥9m)·NPC/도착지/출구/경계/남문 전정 침범 0.
@@ -64,13 +65,13 @@ function planItems(p: any) {
   return items;
 }
 
-test("대도시 대로 2차 옵트인: 1차 4곳 계약 유지 + 소주·성도·양주·금릉 4곳만 추가, 나머지 21거점(wuhan 포함) 무변경", () => {
+test("대도시 대로 2차 옵트인: 1차 4곳 계약 유지 + 소주·성도·양주·금릉 4곳 추가(3차 3곳까지 11도시), 나머지 18거점 무변경", () => {
   assert.equal(layouts.length, 29);
   assert.deepEqual([...CITY_AVENUE_HUBS].sort(), ["hangzhou", "kaifeng", "luoyang", "xian"], "1차 옵트인 계약 불변");
   assert.deepEqual([...AVENUE_BATCH1_HUBS].sort(), ["hangzhou", "kaifeng", "xian"]);
   assert.deepEqual([...AVENUE_BATCH2_HUBS].sort(), ["chengdu", "nanjing", "suzhou", "yangzhou"]);
-  assert.deepEqual([...CITY_AVENUE_EXTRA_HUBS].sort(), ["chengdu", "hangzhou", "kaifeng", "nanjing", "suzhou", "xian", "yangzhou"]);
-  assert.deepEqual([...CITY_AVENUE_ALL_HUBS].sort(), ["chengdu", "hangzhou", "kaifeng", "luoyang", "nanjing", "suzhou", "xian", "yangzhou"]);
+  assert.deepEqual([...CITY_AVENUE_EXTRA_HUBS].sort(), ["chengdu", "chongqing", "hangzhou", "jinan", "kaifeng", "nanjing", "suzhou", "wuhan", "xian", "yangzhou"]);
+  assert.deepEqual([...CITY_AVENUE_ALL_HUBS].sort(), ["chengdu", "chongqing", "hangzhou", "jinan", "kaifeng", "luoyang", "nanjing", "suzhou", "wuhan", "xian", "yangzhou"]);
   for (const l of layouts) {
     const th = avenueThemeFor(l.id);
     if (CITY_AVENUE_ALL_HUBS.includes(l.id)) {
@@ -105,7 +106,7 @@ test("대도시 대로 2차 옵트인: 1차 4곳 계약 유지 + 소주·성도�
   assert.match(hub, /import \{ AVENUE_BATCH2_HUBS \} from "\.\/city-avenue-pilot\.js";/);
   assert.match(hub, /isCityAvenueHub\(loc\.id\) \? cityAvenueSignDrop\(layout, el\) : 0/);
   const pilotLines = hub.split("\n").filter((l) => l.includes("buildLuoyangPilot(") || l.includes("buildCityAvenuePilot(")).join("\n");
-  for (const other of ["suzhou", "chengdu", "nanjing", "yangzhou", "inn_village", "shaolin", "kaifeng", "hangzhou"]) {
+  for (const other of ["suzhou", "chengdu", "nanjing", "yangzhou", "wuhan", "chongqing", "jinan", "inn_village", "shaolin", "kaifeng", "hangzhou"]) {
     assert.equal(pilotLines.includes(other), false, `${other} 파일럿 옵트인 줄에 도시 이름 하드코딩 금지`);
   }
   // 현판 내림 조회가 2차 4도시 테마까지 닿는다(avenueThemeFor)
@@ -127,18 +128,18 @@ test("1차 3도시 회귀 0: 2차 확장 뒤에도 개봉·서안·항주 계획
   }
 });
 
-test("2차 4도시 지역색: 8도시 팔레트·차양·식물·등롱·건물 리듬·악센트가 모두 뚜렷하게 다르다", () => {
+test("2차 4도시 지역색: 11도시 팔레트·차양·식물·등롱·건물 리듬·악센트가 모두 뚜렷하게 다르다", () => {
   const sig = (th: any) => JSON.stringify({
     build: th.buildingPalettes.map((p: any) => [p.id, p.wall, p.trim, p.pillar, p.cloth, p.beam]),
     cycle: th.buildingCycle, accent: th.accent, stall: th.stallColors, plant: th.plantVariants.map((v: any) => v.kind),
     bloom: th.bloomColors, bulb: th.bulb, colors: [th.colors.vermilion, th.colors.stone, th.colors.tileDark],
   });
   const sigs = new Set(CITY_AVENUE_ALL_HUBS.map((id) => sig(avenueThemeFor(id))));
-  assert.equal(sigs.size, 8, "8도시 시그니처 모두 다름");
+  assert.equal(sigs.size, 11, "11도시 시그니처 모두 다름");
   const allIds = CITY_AVENUE_ALL_HUBS.flatMap((id) => avenueThemeFor(id).buildingPalettes.map((p: any) => p.id));
-  assert.equal(new Set(allIds).size, allIds.length, "팔레트 id 8도시 통틀어 고유");
+  assert.equal(new Set(allIds).size, allIds.length, "팔레트 id 11도시 통틀어 고유");
   const allAccents = new Set(CITY_AVENUE_ALL_HUBS.map((id) => avenueThemeFor(id).accent));
-  assert.equal(allAccents.size, 8, "악센트 8종 모두 다름");
+  assert.equal(allAccents.size, 11, "악센트 11종 모두 다름");
   // 도시별 요구 색조
   for (const c of [0x8fb0b8, 0xf0e8d4, 0xd8dde0]) assert.ok(avenueThemeFor("suzhou").stallColors.includes(c), `소주 연청·상아·은빛 자수 차양 ${c}`);
   for (const c of [0xb23a2c, 0xd9a83a, 0x3f8a6a]) assert.ok(avenueThemeFor("chengdu").stallColors.includes(c), `성도 촉금 붉은·금빛·비취 ${c}`);
@@ -550,9 +551,9 @@ test("2차 파일럿 소스 계약: 새 텍스처 0장 · InstancedMesh · ?v= 0
   assert.ok((pilot.match(/add\(makeInstanced\(/g) || []).length >= 15, "InstancedMesh 묶음 15개 이상");
   assert.match(pilot, /new THREE\.InstancedMesh\(/);
   assert.match(pilot, /buildCityAvenuePilot/);
-  // 주입된 테마가 유일한 도시 분기 — 공용 빌더에 8도시 이름 하드코딩 0
-  assert.equal(/kaifeng|xian|hangzhou|suzhou|chengdu|yangzhou|nanjing/.test(src("luoyang-street.js")), false, "street 공용 빌더에 도시 이름 하드코딩 없음");
-  assert.equal(/kaifeng|xian|hangzhou|suzhou|chengdu|yangzhou|nanjing/.test(src("luoyang-buildings.js")), false, "buildings 공용 빌더에 도시 이름 하드코딩 없음");
+  // 주입된 테마가 유일한 도시 분기 — 공용 빌더에 11도시 이름 하드코딩 0
+  assert.equal(/kaifeng|xian|hangzhou|suzhou|chengdu|yangzhou|nanjing|wuhan|chongqing|jinan/.test(src("luoyang-street.js")), false, "street 공용 빌더에 도시 이름 하드코딩 없음");
+  assert.equal(/kaifeng|xian|hangzhou|suzhou|chengdu|yangzhou|nanjing|wuhan|chongqing|jinan/.test(src("luoyang-buildings.js")), false, "buildings 공용 빌더에 도시 이름 하드코딩 없음");
   // 삼각형 예산: 인스턴스 < 140k, 병합 히어로 < 24k(양주 두 대로 포함), 건물 변주 < 90k, 소품 인스턴스 종류는 도시별 17~22묶음
   for (const id of AVENUE_BATCH2_HUBS) {
     const L = byId(id), th = avenueThemeFor(id);
