@@ -18,6 +18,7 @@ import { tagOccluder } from "./occluder.js";
 import { AssetManager } from "./assets.js";
 import { DISPERSE_FLEE_SEC, recoverGraceActive } from "./down-recovery.js";
 import { currentWeatherEffects } from "./weather.js";
+import { objectJosa, subjectJosa } from "./josa.js";
 import {
   BEAST_REFUGE_CALM_SEC, BEAST_REFUGE_TOAST_CD, beastRefugeRepels, beastRepelLine,
   nearestBeastRefuge,
@@ -489,7 +490,7 @@ function killAnimal(a) {
   a.group.rotation.z = Math.PI / 2;
   a.group.position.y = a.pos.y + 0.25 * a.def.size;
   playSfx("hit", 0.7);
-  toast(`${a.def.icon} ${a.def.name}을(를) 사냥했다! 사체 곁에서 상호작용(E)으로 고기·가죽을 얻자`, 3800);
+  toast(`${a.def.icon} ${a.def.name}${objectJosa(a.def.name)} 사냥했다! 사체 곁에서 상호작용(E)으로 고기·가죽을 얻자`, 3800);
   // 들짐승 소탕 의뢰(field_beast)는 실제 맹수 사냥으로도 진행된다
   if (a.def.behavior !== "flee")
     for (const { def, prog } of activeCityQuests()) {
@@ -563,10 +564,11 @@ export function tryHarvestCarcass() {
   for (const e of loot) {
     grantItem(e.itemId, e.count);
     const def = itemDefById(e.itemId);
-    parts.push(`${def ? def.icon + def.name : e.itemId} ×${e.count}`);
+    parts.push(`${def ? def.icon + def.name : e.itemId} ${e.count}개`);
   }
   playSfx("coin", 0.7);
-  toast(`🥩 ${a.def.name} 사체에서 ${parts.join(" · ")}을(를) 얻었다. ` +
+  // '개'로 끝나 목적격 조사는 언제나 '를' (생고기 2개 · 짐승 가죽 1개를 얻었다)
+  toast(`🥩 ${a.def.name} 사체에서 ${parts.join(" · ")}를 얻었다. ` +
     `생고기는 먹을 수 있고, 가죽·뿔은 객잔·포목점·약방에서 팔린다`, 4400);
   removeAnimal(a);
   return true;
@@ -704,7 +706,7 @@ export function updateWildlife(dt, hurtPlayer) {
       a.attackCd -= dt;
       if (dist < attackRange && a.attackCd <= 0 && !p.downed) {
         a.attackCd = 1.1;
-        toast(`${a.def.icon} ${a.def.name}이(가) 덤벼든다!`, 1800);
+        toast(`${a.def.icon} ${a.def.name}${subjectJosa(a.def.name)} 덤벼든다!`, 1800);
         if (hurtPlayer) hurtPlayer(a.dmg);
         if (S.horse.mounted) { /* 말 위에서도 물린다 — 내려서 싸우는 게 낫다 */ }
       }

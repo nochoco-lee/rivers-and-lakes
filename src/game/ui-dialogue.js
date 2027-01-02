@@ -36,6 +36,16 @@ function profileCallLine(p) {
   const base = `${p.name} (${p.title})`;
   return p.epithet ? `${base} · ${p.epithet}` : base;
 }
+/** 야외 길가 부지(민가·객잔) 거주 NPC 의 대화창 부제 — 인근 거점명("낙양") 대신 부지 라벨.
+ *  상주 NPC 는 roadsideInnId(공통)·cottageSiteId(민가)에 부지 id(`roadside_cottage_…`/
+ *  `roadside_inn_…`)를 들고 있다. 일반 거점 NPC 는 빈 문자열(기존 도시명 부제 유지). */
+export function roadsidePlaceLabel(npc) {
+  if (!npc) return "";
+  const id = String(npc.cottageSiteId || npc.roadsideInnId || "");
+  if (npc.cottageSiteId || id.startsWith("roadside_cottage_")) return "길가 민가";
+  if (id.startsWith("roadside_inn_")) return "길가 객잔";
+  return "";
+}
 /**
  * 메뉴 제목(`${이름}${성장표 · …}: “${대사}”`)이 NPC 대화인지 판별해 머리말 데이터로 나눈다.
  * npcs: S.npcs · info.locationName: 지금 거점 이름 · callNameOf: 선택(이름표 계산 함수, 기본은 profileCallLine/name).
@@ -54,12 +64,14 @@ export function matchNpcDialogueTitle(title, npcs, info = {}, callNameOf = null)
     if (namePart !== call && !namePart.startsWith(call + " · ")) continue;
     const growth = namePart === call ? "" : namePart.slice(call.length).replace(/^ · /, "");
     const role = (n.profile && n.profile.title) || (n.roleTitle && n.roleTitle !== n.name ? n.roleTitle : "");
+    // 야외 민가·객잔 거주 NPC 는 가까운 거점명("낙양") 대신 부지 라벨을 부제로 쓴다 (2027-01-02)
+    const place = roadsidePlaceLabel(n) || info.locationName || "";
     return {
       npc: n, name: call,
       role: role && !String(call).includes(role) ? role : "",
       growth, quote,
       disposition: typeof n.disposition === "number" && Number.isFinite(n.disposition) ? n.disposition : null,
-      sub: [info.locationName || "", growth].filter(Boolean).join(" · "),
+      sub: [place, growth].filter(Boolean).join(" · "),
     };
   }
   return null;

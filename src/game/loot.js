@@ -13,6 +13,7 @@ import { commitCrime } from "./systems.js";
 import { playSfx } from "./audio.js";
 import { tagOccluder } from "./occluder.js";
 import { claimLootDrop, npcLifeState } from "./npc-life.js";
+import { objectJosa, subjectJosa } from "./josa.js";
 
 // ---------- 코어 미러 ----------
 const clamp01 = (v) =>
@@ -148,7 +149,8 @@ export function dropLootFromNpc(n) {
   };
   drops.push(d);
   spawnLootMesh(d);
-  toast(`💰 ${n.name}이(가) ${lootLabel(d).replace("전리품 ", "")}을(를) 떨어뜨렸다 (상호작용으로 줍기)`, 3400);
+  const dropped = lootLabel(d).replace("전리품 ", "");
+  toast(`💰 ${n.name}${subjectJosa(n.name)} ${dropped}${objectJosa(dropped)} 떨어뜨렸다 (상호작용으로 줍기)`, 3400);
   return d;
 }
 
