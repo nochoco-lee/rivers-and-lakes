@@ -48,7 +48,7 @@ export function rollTravelEvent(hours) {
   return t < 0.4 ? "ambush" : t < 0.75 ? "toll" : "injured";
 }
 export const fmtHours = (h) => h < 24 ? `${h}시간` : `${Math.floor(h / 24)}일 ${h % 24}시간`;
-export const FACTION_NAME = { jeongpa: "정파", sapa: "사파", magyo: "마교", neutral: "중립", seoe: "세외" };
+export const FACTION_NAME = { jeongpa: "정파", sapa: "사파", magyo: "마교", blood: "혈교", neutral: "중립", seoe: "세외" };
 export const KIND_NAME = { village: "마을", sect: "문파", magyo: "마교 본산", sapa: "사파 지역", city: "도시", seoe: "세외", border: "접경 거점" };
 export let mapSelectedId = null;
 let lastMapNodeHits = []; // 마지막 렌더의 노드·라벨 위치 (탭 판정용)
@@ -79,7 +79,9 @@ export const mapLabelMaxTier = (zoom) => zoom < 1.35 ? 0 : zoom < 2.3 ? 1 : 2;
 export const mapLabelVisible = (kind, zoom, isCurrent = false, isSelected = false) =>
   isCurrent || isSelected || mapLabelTier(kind) <= mapLabelMaxTier(zoom);
 export const HUB_ICON = { city: "城", sect: "派", sapa: "邪", magyo: "魔", seoe: "外", village: "村", border: "境" };
-export const HUB_COLOR = { jeongpa: "#7ab5d6", sapa: "#c07ac0", magyo: "#e05a44", seoe: "#6ad6a8", neutral: "#e8c86a" };
+export const HUB_COLOR = { jeongpa: "#7ab5d6", sapa: "#c07ac0", magyo: "#e05a44", blood: "#d01c3c", seoe: "#6ad6a8", neutral: "#e8c86a" };
+// 혈교 노드 색: index.html 보호 파일을 건드리지 않고 노드 점 인라인 스타일로 진홍색을 쓴다.
+export const BLOOD_DOT = { icon: "血", bg: "#d01c3c", color: "#fff" };
 // 지도 평면 좌표: 경도/위도를 그대로 쓴다 (x=lon, y=-lat). 거점 실제 위치 관계 유지.
 export const mapCoordOf = (loc) => { const g = hubGeo(loc.id); return { x: g.lon, y: -g.lat }; };
 export const mapView = { cx: 105, cy: -34, zoom: 1 }; // 중심(경도, -위도), 줌 배율
@@ -263,7 +265,9 @@ export function renderMap() {
     b.style.zIndex = String(it.isSelected ? 60 : it.isCurrent ? 65 : it.storyMark ? 55 :
       it.qm.length ? 52 : 40 - Math.min(it.priority, 25));
     const [ox, oy] = it.labelOffset || [0, 0];
-    b.innerHTML = `<span class="dot">${HUB_ICON[it.loc.kind] || "●"}</span>` +
+    // 혈교(blood)는 index.html 에 전용 CSS 규칙이 없어(보호 파일·무수정) 점에 진홍색을 직접 입힌다.
+    const isBloodNode = effectiveFactionOf(it.loc) === "blood";
+    b.innerHTML = `<span class="dot"${isBloodNode ? ` style="background:${BLOOD_DOT.bg};color:${BLOOD_DOT.color}"` : ""}>${isBloodNode ? BLOOD_DOT.icon : (HUB_ICON[it.loc.kind] || "●")}</span>` +
       (it.storyMark ? `<span class="mapQuest" title="주이야기 1막 「청운패」 목적지">★</span>` : "") +
       (it.questMark.length ? `<span class="mapQuest" style="left:${it.storyMark ? 46 : 30}px" title="${it.questMark.map((m) => `${m.title} (${m.giverName})`).join(", ")}">📜${it.questMark.length > 1 ? it.questMark.length : ""}</span>` : "") +
       (it.port ? `<span class="mapPort" title="${it.port.name} — 뱃길 나루터">⛵</span>` : "") +

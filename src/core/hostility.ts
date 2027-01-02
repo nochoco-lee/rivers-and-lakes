@@ -4,9 +4,10 @@
 // 지목으로 이어질 때 비로소 세력이 안다.
 
 import type { CrimeType, Faction } from "./types.ts";
+import { isHostileFaction } from "./faction-relations.ts";
 
-/** 거점 세력. 플레이어 소속(Faction)과 달리 중립/세외가 있다. */
-export type HubFaction = "jeongpa" | "sapa" | "magyo" | "seoe" | "neutral";
+/** 거점 세력. 플레이어 소속(Faction)과 달리 중립/세외/혈교가 있다. */
+export type HubFaction = "jeongpa" | "sapa" | "magyo" | "blood" | "seoe" | "neutral";
 
 /** 경계 단계: 0 평온, 1 경계(감시·따라다님), 2 경고(나가라고 함), 3 적대(공격). */
 export type AlertStage = 0 | 1 | 2 | 3;
@@ -39,10 +40,12 @@ export function isBorderHub(kind: string): boolean {
   return kind === "border";
 }
 
-/** 정파↔마교는 원수지간 — 발견하면 경고 없이 바로 검부터 뽑는다. */
-export function isBloodEnemy(player: Faction, hub: HubFaction): boolean {
-  return (player === "magyo" && hub === "jeongpa") ||
-    (player === "jeongpa" && hub === "magyo");
+/**
+ * 원수지간 — 발견하면 경고 없이 바로 검부터 뽑는다.
+ * 정↔마에 더해 혈교(blood)는 정파·마교·사파 모두와 원수다(삼파전, faction-relations.ts).
+ */
+export function isBloodEnemy(player: Faction, hub: HubFaction | string): boolean {
+  return isHostileFaction(player, hub);
 }
 
 export type EncounterContext = "home" | "city" | "border" | "wilderness";
@@ -151,6 +154,11 @@ export function baseAlertStage(input: AlertInput): AlertStage {
     if (standing <= -55) stage = Math.max(stage, 1);
   } else if (hf === "seoe") {
     stage = standing >= 45 ? 0 : 1;        // 세외는 외지인을 경계한다. 명숙은 손님
+  } else if (hf === "blood") {
+    // 혈교 총단: 원수(정파·마교·사파)는 위 isBloodEnemy에서 이미 적대(3).
+    // 낭인·세외처럼 적대 진영이 아닌 자도 혈교는 환영하지 않는다 — 경계(1),
+    // 악명이 높으면 경고(2).
+    stage = standing <= -55 ? 2 : 1;
   } else {
     // 정파 문파에 사파/낭인, 마교 본산에 사파/낭인
     stage = pf === "sapa" ? 1 : standing <= -35 ? 1 : 0;

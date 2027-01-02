@@ -34,6 +34,7 @@ export const RANK_NAMES = {
   jeongpa: ["외문제자", "정식제자", "핵심제자", "장로후보"],
   sapa: ["졸개", "정예", "간부", "부두목"],
   magyo: ["교도", "정예교도", "호법후보", "장로후보"],
+  blood: ["혈도", "혈수", "혈사", "혈호법"],
 };
 export function rankForContribution(contribution) {
   let rank = 0;
@@ -96,6 +97,9 @@ export function joinEligibility(state, sect, ctx) {
   const blood = (ctx.faction === "jeongpa" && sect.faction === "magyo") ||
     (ctx.faction === "magyo" && sect.faction === "jeongpa");
   if (blood) return { ok: false, reason: "원수 진영의 문파는 입문을 받지 않는다" };
+  // 혈교는 삼파전의 공적 — 아무 진영도 받지 않고, 혈제 의식 통과자만 받는다(후속 절).
+  if (sect.faction === "blood")
+    return { ok: false, reason: "혈교는 외부인을 받지 않는다 — 혈제 의식을 통과한 자만이 혈도가 된다 (혈교 입문은 후속)" };
   if (sect.faction === "jeongpa") {
     if (ctx.faction === "sapa" && ctx.standing < 20)
       return { ok: false, reason: "사파 출신은 평판 +20 이상이어야 정파가 받아준다 (개과천선 증명)" };
