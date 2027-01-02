@@ -53,7 +53,14 @@ export function nameplateSub(profile) {
   if (!profile) return "";
   const sub = String(profile.title || "").trim();
   if (!sub || sub === profile.name) return "";
+  // 17절 현상금 소문 추리: 현상수배범 이름표에는 수배 배지(직함 "현상수배범 …")를 직접 표시하지 않는다.
+  // 머리 위 이름표는 일반 주민과 같은 1줄 실명만 — 누가 수배범인지는 소문과 관찰로 추리한다.
+  if (isWantedBadgeTitle(sub)) return "";
   return sub;
+}
+/** 이름표 아랫줄에 뜨면 신분을 스포일하는 수배 배지 문구인가. */
+export function isWantedBadgeTitle(title) {
+  return /현상수배범|\[수배\]|💰/.test(String(title ?? ""));
 }
 
 /** `혜공 (방장 스님) · 숭산 노수(嵩山老叟)` — 메뉴 머리말·인물 카드 제목. */

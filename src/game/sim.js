@@ -47,6 +47,7 @@ import { canWaterWalk, waterWalkDrainPerSec, isFishingHub, WATER_WALK } from "./
 import { JUMP_CHARGE_MAX_SEC, dashEnergyTickCost, dashShouldContinue, uiInputFocused } from "./movement.js";
 import { waterStateAt } from "./water-state.js";
 import { isOnImperialRoad, nearestImperialRoad, roadSpeedFactor } from "./imperial-road.js";
+import { updateWorldReactions } from "./world-reactions.js";
 import { safeElapsedGameMin } from "./time-scale.js";
 
 // 날씨 노출 런타임 상태 (세이브 제외): 직전 틱 야외 노출 여부(전환 토스트 1회용), 한기 경고 쿨다운
@@ -414,6 +415,7 @@ export function step(dt) {
   p.hurtT = Math.max(0, p.hurtT - dt);
   // NPC 무공 성장: 새로 스폰된 인물도 1초 안에 성장 상태가 붙는다.
   if (S.tick % 30 === 0) ensureAllNpcMartialGrowth();
+  updateWorldReactions(dt); // 17절 살아 있는 강호 반응: 구경꾼 집결·정파 경고/참전·사파 보복 타이머
 
   // NPC 행동 (역할별). 큰 거점에서는 먼 NPC를 간소화한다 (성능):
   // 55m 밖은 6틱, 110m 밖은 18틱에 한 번 몰아서 움직이고(동선은 계속 진행),
@@ -447,6 +449,7 @@ export function step(dt) {
     n.witnessCooldownT = Math.max(0, (n.witnessCooldownT || 0) - npcDt);
     n.witnessReactionT = Math.max(0, (n.witnessReactionT || 0) - npcDt);
     n.callHelpT = Math.max(0, (n.callHelpT || 0) - npcDt);
+    n.wrCommitT = Math.max(0, (n.wrCommitT || 0) - npcDt); // 17절: 참전·보복 대원이 재판단으로 물러나지 않는 시간
     n.alertT = Math.max(0, (n.alertT || 0) - npcDt);
     if (!n.active || n.dead) continue;
     if (n.downed) { // 행동불능 후 정신 차리고 회복 (죽은 게 아니다)
@@ -516,6 +519,7 @@ export function step(dt) {
     if (n.guardDuty && S.sectAlert && (S.sectAlert.stage === 1 || S.sectAlert.stage === 2)) continue; // 문지기 감시 중
     let speed = n.speed || 0.9, dest = null;
     if (n.fleeT > 0) { // 맞으면 플레이어 반대쪽으로 도망
+      if (n.wrApproach) delete n.wrApproach; // 경고 중이던 정파인도 겁먹으면 이 도주가 우선한다
       n.fleeT -= npcDt;
       speed = 3.4 * (ensureNpcMartialGrowth(n)?.speedFactor || 1);
       const fleeFrom = n.witnessReactionT > 0 && n.witnessFleeFrom
@@ -523,6 +527,20 @@ export function step(dt) {
       dest = n.pos.clone().add(n.pos.clone().sub(
         new THREE.Vector3(fleeFrom.x, n.pos.y, fleeFrom.z)).setY(0)
         .normalize().multiplyScalar(6));
+    } else if (n.wrApproach) { // 17절: 정파인 경고→참전 접근 (world-reactions.js)
+      const dx = p.pos.x - n.pos.x, dz = p.pos.z - n.pos.z, dd = Math.hypot(dx, dz) || 1;
+      const keep = Number.isFinite(n.wrApproach.keep) ? n.wrApproach.keep : 3.6;
+      if (dd > keep + 0.5) {
+        dest = { x: p.pos.x - (dx / dd) * keep, z: p.pos.z - (dz / dd) * keep };
+        speed = n.wrApproach.speed || 3.2;
+      } else {
+        n.mesh.group.rotation.y = Math.atan2(dx, dz); // 다가와 멈춰 서서 노려본다
+      }
+    } else if (n.wrGather) { // 17절: 구경꾼 원형 집결 (6~9m 슬롯으로 다가가 전투 중심을 바라본다)
+      const g = n.wrGather;
+      const gd = Math.hypot(g.x - n.pos.x, g.z - n.pos.z);
+      if (gd > 0.55) { dest = { x: g.x, z: g.z }; speed = g.speed || 2.7; }
+      else n.mesh.group.rotation.y = Math.atan2(g.cx - n.pos.x, g.cz - n.pos.z);
     } else if (n.memories.length && p.standing <= -35 && n.role === "commoner" &&
                n.pos.distanceTo(p.pos) < 4 &&
                decideForNpc(n, "encounter", { crimeSeverity: 0.6, witnessed: true }).action === "flee") {
@@ -813,7 +831,7 @@ export function step(dt) {
       if (n.hostileT > 0 && n.active && !n.downed && !n.dead && n !== M.brother) {
         n.hostileT -= dt;
         n.decideT = (n.decideT || 0) - dt;
-        if (n.decideT <= 0 && !n.roadEventId && n.pirateIdx === undefined && !(S.duel && S.duel.opponent === n)) { // 수적은 무리 단위로 river.js가 재판단
+        if (n.decideT <= 0 && !n.roadEventId && n.pirateIdx === undefined && !(S.duel && S.duel.opponent === n) && !(n.wrCommitT > 0)) { // 수적은 무리 단위로 river.js가 재판단
           n.decideT = 1.6;
           const decision = decideForNpc(n, "combat", {
             homeGround: !!(S.sectAlert && S.sectAlert.stage >= 3),
