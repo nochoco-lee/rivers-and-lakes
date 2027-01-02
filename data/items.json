@@ -291,7 +291,7 @@
    "desc": "강남 비단. 전당포·상회에서 값을 쳐준다",
    "icon": "🧵",
    "id": "silk_bolt",
-   "name": "비단 한 필",
+   "name": "비단",
    "price": 60,
    "shops": [
     "cloth",
@@ -1800,7 +1800,7 @@
   },
   {
    "id": "suzhou_embroidery",
-   "name": "소주 자수 한 폭",
+   "name": "소주 자수",
    "category": "misc",
    "icon": "🪡",
    "price": 85,
@@ -1813,7 +1813,7 @@
   },
   {
    "id": "hangzhou_yunjin",
-   "name": "항주 운금 한 필",
+   "name": "항주 운금",
    "category": "misc",
    "icon": "🧵",
    "price": 130,
@@ -1826,7 +1826,7 @@
   },
   {
    "id": "sichuan_brocade",
-   "name": "촉금 한 필",
+   "name": "촉금",
    "category": "misc",
    "icon": "🎐",
    "price": 145,
@@ -1852,7 +1852,7 @@
   },
   {
    "id": "ramie_cloth_bolt",
-   "name": "모시 한 필",
+   "name": "모시",
    "category": "misc",
    "icon": "🌾",
    "price": 42,
@@ -1865,7 +1865,7 @@
   },
   {
    "id": "hemp_cloth_bolt",
-   "name": "삼베 한 필",
+   "name": "삼베",
    "category": "misc",
    "icon": "🧶",
    "price": 24,
@@ -1877,7 +1877,7 @@
   },
   {
    "id": "cotton_cloth_bolt",
-   "name": "면포 한 필",
+   "name": "면포",
    "category": "misc",
    "icon": "☁️",
    "price": 36,
@@ -1967,7 +1967,7 @@
   },
   {
    "id": "xuan_paper_bundle",
-   "name": "선지 한 묶음",
+   "name": "선지",
    "category": "misc",
    "icon": "📜",
    "price": 34,
@@ -1980,7 +1980,7 @@
   },
   {
    "id": "huizhou_ink_stick",
-   "name": "휘묵 한 자루",
+   "name": "휘묵",
    "category": "misc",
    "icon": "🖤",
    "price": 46,
@@ -1993,7 +1993,7 @@
   },
   {
    "id": "huzhou_brush",
-   "name": "호필 한 자루",
+   "name": "호필",
    "category": "misc",
    "icon": "🖌️",
    "price": 38,
@@ -2018,7 +2018,7 @@
   },
   {
    "id": "longjing_tea",
-   "name": "용정차 한 봉지",
+   "name": "용정차",
    "category": "misc",
    "icon": "🍃",
    "price": 72,
@@ -2031,7 +2031,7 @@
   },
   {
    "id": "biluochun_tea",
-   "name": "벽라춘 한 봉지",
+   "name": "벽라춘",
    "category": "misc",
    "icon": "🍃",
    "price": 68,
@@ -2043,7 +2043,7 @@
   },
   {
    "id": "tieguanyin_tea",
-   "name": "철관음 한 봉지",
+   "name": "철관음",
    "category": "misc",
    "icon": "🍵",
    "price": 64,
@@ -2056,7 +2056,7 @@
   },
   {
    "id": "puer_tea_cake",
-   "name": "보이차 한 덩이",
+   "name": "보이차",
    "category": "misc",
    "icon": "🟤",
    "price": 82,
@@ -2069,7 +2069,7 @@
   },
   {
    "id": "qimen_black_tea",
-   "name": "기문홍차 한 봉지",
+   "name": "기문홍차",
    "category": "misc",
    "icon": "☕",
    "price": 56,
@@ -2081,7 +2081,7 @@
   },
   {
    "id": "dahongpao_tea",
-   "name": "대홍포 한 봉지",
+   "name": "대홍포",
    "category": "misc",
    "icon": "🍂",
    "price": 150,
@@ -2094,7 +2094,7 @@
   },
   {
    "id": "white_hair_silver_needle",
-   "name": "백호은침 한 봉지",
+   "name": "백호은침",
    "category": "misc",
    "icon": "🤍",
    "price": 118,
@@ -2107,7 +2107,7 @@
   },
   {
    "id": "agarwood_piece",
-   "name": "침향 한 조각",
+   "name": "침향",
    "category": "misc",
    "icon": "🪵",
    "price": 210,
@@ -2120,7 +2120,7 @@
   },
   {
    "id": "sandalwood_piece",
-   "name": "단향목 한 조각",
+   "name": "단향목",
    "category": "misc",
    "icon": "🪵",
    "price": 96,
@@ -2133,7 +2133,7 @@
   },
   {
    "id": "borneol_camphor",
-   "name": "용뇌향 한 봉지",
+   "name": "용뇌향",
    "category": "misc",
    "icon": "❄️",
    "price": 88,
@@ -2146,7 +2146,7 @@
   },
   {
    "id": "musk_pod",
-   "name": "사향 한 주머니",
+   "name": "사향",
    "category": "misc",
    "icon": "🫘",
    "price": 240,
@@ -2159,7 +2159,7 @@
   },
   {
    "id": "amber_beads",
-   "name": "호박 구슬 한 꿰미",
+   "name": "호박 구슬",
    "category": "misc",
    "icon": "🟠",
    "price": 132,
@@ -2172,7 +2172,7 @@
   },
   {
    "id": "agate_beads",
-   "name": "마노 구슬 한 꿰미",
+   "name": "마노 구슬",
    "category": "misc",
    "icon": "🔴",
    "price": 76,
@@ -2209,7 +2209,7 @@
   },
   {
    "id": "pearl_pouch",
-   "name": "진주 한 주머니",
+   "name": "진주",
    "category": "misc",
    "icon": "🦪",
    "price": 170,
@@ -2235,7 +2235,7 @@
   },
   {
    "id": "ginseng_bundle",
-   "name": "인삼 한 다발",
+   "name": "인삼",
    "category": "misc",
    "icon": "🫚",
    "price": 190,
@@ -2248,7 +2248,7 @@
   },
   {
    "id": "red_ginseng_box",
-   "name": "홍삼 한 상자",
+   "name": "홍삼",
    "category": "misc",
    "icon": "📦",
    "price": 230,
@@ -2261,7 +2261,7 @@
   },
   {
    "id": "danggui_bundle",
-   "name": "당귀 한 다발",
+   "name": "당귀",
    "category": "misc",
    "icon": "🌿",
    "price": 44,
@@ -2273,7 +2273,7 @@
   },
   {
    "id": "astragalus_bundle",
-   "name": "황기 한 다발",
+   "name": "황기",
    "category": "misc",
    "icon": "🌱",
    "price": 38,
@@ -2285,7 +2285,7 @@
   },
   {
    "id": "licorice_bundle",
-   "name": "감초 한 다발",
+   "name": "감초",
    "category": "misc",
    "icon": "🍯",
    "price": 26,
@@ -2298,7 +2298,7 @@
   },
   {
    "id": "cinnamon_bark_bundle",
-   "name": "계피 한 다발",
+   "name": "계피",
    "category": "misc",
    "icon": "🪵",
    "price": 40,
@@ -2311,7 +2311,7 @@
   },
   {
    "id": "black_pepper_pouch",
-   "name": "후추 한 주머니",
+   "name": "후추",
    "category": "misc",
    "icon": "⚫",
    "price": 84,
@@ -2324,7 +2324,7 @@
   },
   {
    "id": "star_anise_pouch",
-   "name": "팔각 한 주머니",
+   "name": "팔각",
    "category": "misc",
    "icon": "⭐",
    "price": 36,
@@ -2337,7 +2337,7 @@
   },
   {
    "id": "dried_sea_cucumber",
-   "name": "건해삼 한 봉지",
+   "name": "건해삼",
    "category": "misc",
    "icon": "🥒",
    "price": 126,
@@ -2350,7 +2350,7 @@
   },
   {
    "id": "dried_abalone",
-   "name": "건전복 한 봉지",
+   "name": "건전복",
    "category": "misc",
    "icon": "🐚",
    "price": 148,
@@ -2363,7 +2363,7 @@
   },
   {
    "id": "lotus_seed_pouch",
-   "name": "연자 한 주머니",
+   "name": "연자",
    "category": "misc",
    "icon": "🪷",
    "price": 48,
@@ -2376,7 +2376,7 @@
   },
   {
    "id": "dried_jujube_sack",
-   "name": "건대추 한 자루",
+   "name": "건대추",
    "category": "misc",
    "icon": "🔴",
    "price": 30,
@@ -2389,7 +2389,7 @@
   },
   {
    "id": "walnut_sack",
-   "name": "호두 한 자루",
+   "name": "호두",
    "category": "misc",
    "icon": "🌰",
    "price": 34,
@@ -2401,7 +2401,7 @@
   },
   {
    "id": "raisin_pouch",
-   "name": "서역 건포도 한 주머니",
+   "name": "서역 건포도",
    "category": "misc",
    "icon": "🍇",
    "price": 52,
@@ -2414,7 +2414,7 @@
   },
   {
    "id": "wild_honey_jar",
-   "name": "산꿀 한 항아리",
+   "name": "산꿀",
    "category": "misc",
    "icon": "🍯",
    "price": 62,
@@ -2427,7 +2427,7 @@
   },
   {
    "id": "zhenjiang_vinegar_jar",
-   "name": "진강 향초 한 항아리",
+   "name": "진강 향초",
    "category": "misc",
    "icon": "🏺",
    "price": 28,
@@ -2439,7 +2439,7 @@
   },
   {
    "id": "shaoxing_wine",
-   "name": "소흥주 한 병",
+   "name": "소흥주",
    "category": "food",
    "icon": "🍶",
    "price": 34,
@@ -2458,7 +2458,7 @@
   },
   {
    "id": "zhuyeqing_wine",
-   "name": "죽엽청 한 병",
+   "name": "죽엽청",
    "category": "food",
    "icon": "🎋",
    "price": 42,
@@ -2477,7 +2477,7 @@
   },
   {
    "id": "fenjiu_wine",
-   "name": "분주 한 병",
+   "name": "분주",
    "category": "food",
    "icon": "🍶",
    "price": 38,
@@ -2495,7 +2495,7 @@
   },
   {
    "id": "wuyangchun_wine",
-   "name": "오양춘 한 병",
+   "name": "오양춘",
    "category": "food",
    "icon": "🌾",
    "price": 56,
@@ -2514,7 +2514,7 @@
   },
   {
    "id": "nuerhong_wine",
-   "name": "여아홍 한 항아리",
+   "name": "여아홍",
    "category": "food",
    "icon": "🏺",
    "price": 88,
@@ -2532,7 +2532,7 @@
   },
   {
    "id": "zhuangyuanhong_wine",
-   "name": "장원홍 한 항아리",
+   "name": "장원홍",
    "category": "food",
    "icon": "🏮",
    "price": 92,
@@ -2551,7 +2551,7 @@
   },
   {
    "id": "jiananchun_wine",
-   "name": "검남춘 한 병",
+   "name": "검남춘",
    "category": "food",
    "icon": "🍶",
    "price": 48,
@@ -2569,7 +2569,7 @@
   },
   {
    "id": "osmanthus_wine",
-   "name": "계화주 한 병",
+   "name": "계화주",
    "category": "food",
    "icon": "🌼",
    "price": 36,
@@ -2587,7 +2587,7 @@
   },
   {
    "id": "plum_wine",
-   "name": "매화주 한 병",
+   "name": "매화주",
    "category": "food",
    "icon": "🌸",
    "price": 40,
@@ -2605,7 +2605,7 @@
   },
   {
    "id": "chrysanthemum_wine",
-   "name": "국화주 한 병",
+   "name": "국화주",
    "category": "food",
    "icon": "🌻",
    "price": 38,
@@ -2623,7 +2623,7 @@
   },
   {
    "id": "eight_treasure_duck",
-   "name": "팔보오리 한 마리",
+   "name": "팔보오리",
    "category": "food",
    "icon": "🦆",
    "price": 86,
@@ -2639,7 +2639,7 @@
   },
   {
    "id": "dongpo_pork",
-   "name": "동파육 한 접시",
+   "name": "동파육",
    "category": "food",
    "icon": "🍖",
    "price": 64,
@@ -2655,7 +2655,7 @@
   },
   {
    "id": "buddha_jumps_wall",
-   "name": "불도장 한 항아리",
+   "name": "불도장",
    "category": "food",
    "icon": "🍲",
    "price": 120,
@@ -2673,7 +2673,7 @@
   },
   {
    "id": "beggars_chicken",
-   "name": "규화계 한 마리",
+   "name": "규화계",
    "category": "food",
    "icon": "🐔",
    "price": 58,
@@ -2689,7 +2689,7 @@
   },
   {
    "id": "west_lake_vinegar_fish",
-   "name": "서호초어 한 접시",
+   "name": "서호초어",
    "category": "food",
    "icon": "🐟",
    "price": 52,
@@ -2705,7 +2705,7 @@
   },
   {
    "id": "squirrel_mandarin_fish",
-   "name": "송수계어 한 접시",
+   "name": "송수계어",
    "category": "food",
    "icon": "🐠",
    "price": 68,
@@ -2721,7 +2721,7 @@
   },
   {
    "id": "mapo_tofu",
-   "name": "마파두부 한 그릇",
+   "name": "마파두부",
    "category": "food",
    "icon": "🌶️",
    "price": 32,
@@ -2737,7 +2737,7 @@
   },
   {
    "id": "twice_cooked_pork",
-   "name": "회과육 한 접시",
+   "name": "회과육",
    "category": "food",
    "icon": "🥓",
    "price": 44,
@@ -2753,7 +2753,7 @@
   },
   {
    "id": "kung_pao_chicken",
-   "name": "궁보계정 한 접시",
+   "name": "궁보계정",
    "category": "food",
    "icon": "🍗",
    "price": 42,
@@ -2769,7 +2769,7 @@
   },
   {
    "id": "sweet_sour_pork",
-   "name": "탕수리척 한 접시",
+   "name": "탕수리척",
    "category": "food",
    "icon": "🍍",
    "price": 46,
@@ -2785,7 +2785,7 @@
   },
   {
    "id": "lions_head_meatball",
-   "name": "사자두 한 그릇",
+   "name": "사자두",
    "category": "food",
    "icon": "🧆",
    "price": 50,
@@ -2801,7 +2801,7 @@
   },
   {
    "id": "yangzhou_fried_rice",
-   "name": "양주볶음밥 한 그릇",
+   "name": "양주볶음밥",
    "category": "food",
    "icon": "🍚",
    "price": 30,
@@ -2817,7 +2817,7 @@
   },
   {
    "id": "xiaolongbao_basket",
-   "name": "소롱포 한 판",
+   "name": "소롱포",
    "category": "food",
    "icon": "🥟",
    "price": 36,
@@ -2833,7 +2833,7 @@
   },
   {
    "id": "shengjian_bun",
-   "name": "생전포 한 판",
+   "name": "생전포",
    "category": "food",
    "icon": "🥟",
    "price": 28,
@@ -2849,7 +2849,7 @@
   },
   {
    "id": "steamed_dumplings",
-   "name": "찐만두 한 판",
+   "name": "찐만두",
    "category": "food",
    "icon": "🥟",
    "price": 24,
@@ -2865,7 +2865,7 @@
   },
   {
    "id": "boiled_dumplings",
-   "name": "물만두 한 그릇",
+   "name": "물만두",
    "category": "food",
    "icon": "🥟",
    "price": 22,
@@ -2881,7 +2881,7 @@
   },
   {
    "id": "wonton_soup",
-   "name": "훈둔 한 그릇",
+   "name": "훈둔",
    "category": "food",
    "icon": "🍜",
    "price": 20,
@@ -2897,7 +2897,7 @@
   },
   {
    "id": "knife_cut_noodles",
-   "name": "도삭면 한 그릇",
+   "name": "도삭면",
    "category": "food",
    "icon": "🍜",
    "price": 26,
@@ -2913,7 +2913,7 @@
   },
   {
    "id": "beef_noodle_soup",
-   "name": "우육면 한 그릇",
+   "name": "우육면",
    "category": "food",
    "icon": "🍜",
    "price": 34,
@@ -2929,7 +2929,7 @@
   },
   {
    "id": "lotus_leaf_rice",
-   "name": "연잎밥 한 개",
+   "name": "연잎밥",
    "category": "food",
    "icon": "🪷",
    "price": 18,
@@ -2945,7 +2945,7 @@
   },
   {
    "id": "eight_treasure_rice",
-   "name": "팔보밥 한 그릇",
+   "name": "팔보밥",
    "category": "food",
    "icon": "🍚",
    "price": 32,
@@ -2961,7 +2961,7 @@
   },
   {
    "id": "bamboo_tube_rice",
-   "name": "죽통밥 한 개",
+   "name": "죽통밥",
    "category": "food",
    "icon": "🎋",
    "price": 16,
@@ -2977,7 +2977,7 @@
   },
   {
    "id": "peking_duck",
-   "name": "북경오리 한 마리",
+   "name": "북경오리",
    "category": "food",
    "icon": "🦆",
    "price": 96,
@@ -2993,7 +2993,7 @@
   },
   {
    "id": "roast_lamb_ribs",
-   "name": "양갈비 구이 한 접시",
+   "name": "양갈비 구이",
    "category": "food",
    "icon": "🍖",
    "price": 62,
@@ -3009,7 +3009,7 @@
   },
   {
    "id": "braised_pork_trotter",
-   "name": "장족 한 접시",
+   "name": "장족",
    "category": "food",
    "icon": "🍖",
    "price": 40,
@@ -3025,7 +3025,7 @@
   },
   {
    "id": "sliced_braised_beef",
-   "name": "장육 한 접시",
+   "name": "장육",
    "category": "food",
    "icon": "🥩",
    "price": 48,
@@ -3041,7 +3041,7 @@
   },
   {
    "id": "smoked_duck",
-   "name": "훈제오리 한 마리",
+   "name": "훈제오리",
    "category": "food",
    "icon": "🦆",
    "price": 54,
@@ -3057,7 +3057,7 @@
   },
   {
    "id": "osmanthus_cake",
-   "name": "계화고 한 상자",
+   "name": "계화고",
    "category": "food",
    "icon": "🌼",
    "price": 22,
@@ -3073,7 +3073,7 @@
   },
   {
    "id": "mung_bean_cake",
-   "name": "녹두고 한 상자",
+   "name": "녹두고",
    "category": "food",
    "icon": "🟩",
    "price": 18,
@@ -3089,7 +3089,7 @@
   },
   {
    "id": "mooncake_box",
-   "name": "월병 한 상자",
+   "name": "월병",
    "category": "food",
    "icon": "🥮",
    "price": 26,
@@ -3105,7 +3105,7 @@
   },
   {
    "id": "gongcheong_stone_milk",
-   "name": "공청석유 한 병",
+   "name": "공청석유",
    "category": "medicine",
    "icon": "💧",
    "price": 820,
@@ -3122,7 +3122,7 @@
   },
   {
    "id": "century_ginseng",
-   "name": "백년산삼 한 뿌리",
+   "name": "백년산삼",
    "category": "medicine",
    "icon": "🫚",
    "price": 680,
@@ -3140,7 +3140,7 @@
   },
   {
    "id": "tianshan_snow_lotus",
-   "name": "천산설련 한 송이",
+   "name": "천산설련",
    "category": "medicine",
    "icon": "🪷",
    "price": 760,
@@ -3158,7 +3158,7 @@
   },
   {
    "id": "millennium_fleeceflower",
-   "name": "천년하수오 한 뿌리",
+   "name": "천년하수오",
    "category": "medicine",
    "icon": "🍠",
    "price": 540,
@@ -3175,7 +3175,7 @@
   },
   {
    "id": "nine_turn_great_pill",
-   "name": "구전대환단 한 알",
+   "name": "구전대환단",
    "category": "medicine",
    "icon": "🔮",
    "price": 900,
@@ -3193,7 +3193,7 @@
   },
   {
    "id": "jade_dew_pill",
-   "name": "옥로환 한 알",
+   "name": "옥로환",
    "category": "medicine",
    "icon": "🤍",
    "price": 320,
@@ -3210,7 +3210,7 @@
   },
   {
    "id": "blood_tonic_pill",
-   "name": "보혈단 한 병",
+   "name": "보혈단",
    "category": "medicine",
    "icon": "🔴",
    "price": 42,
@@ -3226,7 +3226,7 @@
   },
   {
    "id": "antidote_pill_bottle",
-   "name": "해독환 한 병",
+   "name": "해독환",
    "category": "medicine",
    "icon": "💊",
    "price": 46,
@@ -3243,7 +3243,7 @@
   },
   {
    "id": "wind_dispelling_powder",
-   "name": "거풍산 한 봉지",
+   "name": "거풍산",
    "category": "medicine",
    "icon": "🌬️",
    "price": 34,
@@ -3258,7 +3258,7 @@
   },
   {
    "id": "hemostasis_powder",
-   "name": "지혈산 한 봉지",
+   "name": "지혈산",
    "category": "medicine",
    "icon": "🩸",
    "price": 28,
@@ -3274,7 +3274,7 @@
   },
   {
    "id": "vitality_powder",
-   "name": "생기산 한 봉지",
+   "name": "생기산",
    "category": "medicine",
    "icon": "🌱",
    "price": 36,
@@ -3290,7 +3290,7 @@
   },
   {
    "id": "blood_activation_pill",
-   "name": "활혈단 한 병",
+   "name": "활혈단",
    "category": "medicine",
    "icon": "🫀",
    "price": 44,
@@ -3306,7 +3306,7 @@
   },
   {
    "id": "heart_clearing_pill",
-   "name": "청심환 한 알",
+   "name": "청심환",
    "category": "medicine",
    "icon": "🧘",
    "price": 52,
@@ -3322,7 +3322,7 @@
   },
   {
    "id": "spirit_calming_pill",
-   "name": "안신환 한 병",
+   "name": "안신환",
    "category": "medicine",
    "icon": "🌙",
    "price": 38,
@@ -3338,7 +3338,7 @@
   },
   {
    "id": "stomach_strengthening_powder",
-   "name": "건위산 한 봉지",
+   "name": "건위산",
    "category": "medicine",
    "icon": "🍵",
    "price": 26,
@@ -3354,7 +3354,7 @@
   },
   {
    "id": "digestion_pill",
-   "name": "소적환 한 병",
+   "name": "소적환",
    "category": "medicine",
    "icon": "🟤",
    "price": 24,
@@ -3371,7 +3371,7 @@
   },
   {
    "id": "lung_moistening_paste",
-   "name": "윤폐고 한 항아리",
+   "name": "윤폐고",
    "category": "medicine",
    "icon": "🍯",
    "price": 48,
@@ -3386,7 +3386,7 @@
   },
   {
    "id": "toxin_expelling_powder",
-   "name": "패독산 한 봉지",
+   "name": "패독산",
    "category": "medicine",
    "icon": "🧪",
    "price": 54,
@@ -3403,7 +3403,7 @@
   },
   {
    "id": "golden_wound_ointment",
-   "name": "금창고 한 항아리",
+   "name": "금창고",
    "category": "medicine",
    "icon": "🫙",
    "price": 40,
@@ -3419,7 +3419,7 @@
   },
   {
    "id": "bone_setting_pill",
-   "name": "접골단 한 병",
+   "name": "접골단",
    "category": "medicine",
    "icon": "🦴",
    "price": 66,
@@ -3435,7 +3435,7 @@
   },
   {
    "id": "tendon_mending_pill",
-   "name": "속근환 한 병",
+   "name": "속근환",
    "category": "medicine",
    "icon": "💪",
    "price": 62,
@@ -3452,7 +3452,7 @@
   },
   {
    "id": "meridian_opening_pill",
-   "name": "통맥단 한 알",
+   "name": "통맥단",
    "category": "medicine",
    "icon": "🌀",
    "price": 78,
@@ -3468,7 +3468,7 @@
   },
   {
    "id": "yang_tonic_pill",
-   "name": "양기단 한 병",
+   "name": "양기단",
    "category": "medicine",
    "icon": "☀️",
    "price": 58,
@@ -3484,7 +3484,7 @@
   },
   {
    "id": "yin_nourishing_pill",
-   "name": "자음환 한 병",
+   "name": "자음환",
    "category": "medicine",
    "icon": "🌙",
    "price": 56,
@@ -3499,7 +3499,7 @@
   },
   {
    "id": "eye_brightening_pill",
-   "name": "명목환 한 병",
+   "name": "명목환",
    "category": "medicine",
    "icon": "👁️",
    "price": 44,
@@ -3515,7 +3515,7 @@
   },
   {
    "id": "fever_reducing_powder",
-   "name": "해열산 한 봉지",
+   "name": "해열산",
    "category": "medicine",
    "icon": "🌡️",
    "price": 30,
@@ -3530,7 +3530,7 @@
   },
   {
    "id": "cough_relief_powder",
-   "name": "진해산 한 봉지",
+   "name": "진해산",
    "category": "medicine",
    "icon": "🍐",
    "price": 32,
@@ -3545,7 +3545,7 @@
   },
   {
    "id": "sobering_soup_pack",
-   "name": "해장탕 약재 한 봉지",
+   "name": "해장탕 약재",
    "category": "medicine",
    "icon": "🍲",
    "price": 22,
@@ -3562,7 +3562,7 @@
   },
   {
    "id": "duanzhang_grass",
-   "name": "단장초 한 다발",
+   "name": "단장초",
    "category": "medicine",
    "icon": "☠️",
    "price": 120,
@@ -3574,7 +3574,7 @@
   },
   {
    "id": "crane_red_poison",
-   "name": "학정홍 한 병",
+   "name": "학정홍",
    "category": "medicine",
    "icon": "🧪",
    "price": 160,
@@ -3585,7 +3585,7 @@
   },
   {
    "id": "arsenic_powder",
-   "name": "비상 한 봉지",
+   "name": "비상",
    "category": "medicine",
    "icon": "⚪",
    "price": 95,
@@ -3597,7 +3597,7 @@
   },
   {
    "id": "realgar_chunk",
-   "name": "웅황 한 덩이",
+   "name": "웅황",
    "category": "medicine",
    "icon": "🟠",
    "price": 54,
@@ -3610,7 +3610,7 @@
   },
   {
    "id": "cinnabar_powder",
-   "name": "주사 한 봉지",
+   "name": "주사",
    "category": "medicine",
    "icon": "🔴",
    "price": 72,
@@ -3623,7 +3623,7 @@
   },
   {
    "id": "aconite_root",
-   "name": "부자 한 다발",
+   "name": "부자",
    "category": "medicine",
    "icon": "🫚",
    "price": 68,
@@ -3635,7 +3635,7 @@
   },
   {
    "id": "pinellia_tuber",
-   "name": "반하 한 봉지",
+   "name": "반하",
    "category": "medicine",
    "icon": "🌰",
    "price": 40,
@@ -3660,7 +3660,7 @@
   },
   {
    "id": "bronze_mirror",
-   "name": "청동거울 한 개",
+   "name": "청동거울",
    "category": "misc",
    "icon": "🪞",
    "price": 165,
@@ -3673,7 +3673,7 @@
   },
   {
    "id": "gold_hairpin",
-   "name": "금비녀 한 개",
+   "name": "금비녀",
    "category": "misc",
    "icon": "📌",
    "price": 220,
@@ -3686,7 +3686,7 @@
   },
   {
    "id": "jade_hairpin",
-   "name": "옥비녀 한 개",
+   "name": "옥비녀",
    "category": "misc",
    "icon": "🟢",
    "price": 150,
@@ -3698,7 +3698,7 @@
   },
   {
    "id": "ink_scroll_painting",
-   "name": "수묵족자 한 폭",
+   "name": "수묵족자",
    "category": "misc",
    "icon": "🖼️",
    "price": 260,
@@ -3711,7 +3711,7 @@
   },
   {
    "id": "calligraphy_scroll",
-   "name": "서예 족자 한 폭",
+   "name": "서예 족자",
    "category": "misc",
    "icon": "🖋️",
    "price": 190,
@@ -3724,7 +3724,7 @@
   },
   {
    "id": "pipa_instrument",
-   "name": "비파 한 대",
+   "name": "비파",
    "category": "misc",
    "icon": "🪕",
    "price": 175,
@@ -3737,7 +3737,7 @@
   },
   {
    "id": "guqin_instrument",
-   "name": "고금 한 대",
+   "name": "고금",
    "category": "misc",
    "icon": "🎼",
    "price": 340,
@@ -3750,7 +3750,7 @@
   },
   {
    "id": "jade_flute",
-   "name": "옥소 한 개",
+   "name": "옥소",
    "category": "misc",
    "icon": "🎋",
    "price": 145,
@@ -3762,7 +3762,7 @@
   },
   {
    "id": "celadon_vase",
-   "name": "청자 화병 한 개",
+   "name": "청자 화병",
    "category": "misc",
    "icon": "🏺",
    "price": 230,
@@ -3775,7 +3775,7 @@
   },
   {
    "id": "white_porcelain_jar",
-   "name": "백자 매병 한 개",
+   "name": "백자 매병",
    "category": "misc",
    "icon": "⚱️",
    "price": 205,
@@ -3787,7 +3787,7 @@
   },
   {
    "id": "old_coin_string",
-   "name": "고전 한 꿰미",
+   "name": "고전",
    "category": "misc",
    "icon": "🪙",
    "price": 88,
@@ -3800,7 +3800,7 @@
   },
   {
    "id": "jade_seal",
-   "name": "옥인장 한 개",
+   "name": "옥인장",
    "category": "misc",
    "icon": "🔖",
    "price": 195,
@@ -3813,7 +3813,7 @@
   },
   {
    "id": "pearl_necklace",
-   "name": "진주 목걸이 한 줄",
+   "name": "진주 목걸이",
    "category": "misc",
    "icon": "📿",
    "price": 285,
@@ -3826,7 +3826,7 @@
   },
   {
    "id": "bronze_incense_burner",
-   "name": "청동 향로 한 개",
+   "name": "청동 향로",
    "category": "misc",
    "icon": "♨️",
    "price": 215,
