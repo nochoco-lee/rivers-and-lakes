@@ -5,6 +5,7 @@ import { tagOccluderMesh } from "./occluder.js";
 import { applyWind } from "./wind.js";
 import { camera } from "./scene.js";
 import { NEAR_DISTANCE, NEAR_HYSTERESIS, FAR_DISTANCE, assetBaseId, foliageTierAt } from "./foliage-lod.js";
+import { getNearLeafMaterial } from "./leaf-textures.js";
 export { NEAR_DISTANCE, NEAR_HYSTERESIS, FAR_DISTANCE, foliageTierAt };
 
 // ---------- 에셋 로더 (매니페스트 + glTF 폴백) ----------
@@ -101,6 +102,9 @@ export function buildGlbTemplate(buffer) { // 파싱 결과를 THREE 오브젝�
       const itemSize = gltf.accessors[prim.attributes.COLOR_0].type === "VEC4" ? 4 : 3;
       geo.setAttribute("color", new THREE.BufferAttribute(col, itemSize));
     }
+    if (prim.attributes.TEXCOORD_0 != null)
+      geo.setAttribute("uv", new THREE.BufferAttribute(
+        glbAccessorData(gltf, bin, prim.attributes.TEXCOORD_0), 2));
     if (prim.indices != null)
       geo.setIndex(new THREE.BufferAttribute(glbAccessorData(gltf, bin, prim.indices), 1));
     geo.userData.shared = true; // 템플릿 공유: 청크 dispose에서 제외
@@ -148,6 +152,18 @@ export const TREE_LOD = { id: "tree_far", distance: FAR_DISTANCE };
 export const ROCK_LOD = { id: "rock_far", distance: 24 };
 export const SHRUB_LOD = { id: "shrub_far", distance: 22 };
 const _lodPos = new THREE.Vector3();
+const foliageLods = new Set();
+let foliageLodTimer = 0;
+/** 프레임 루프(syncMeshes)에서 0.25초 간격으로 나무 LOD 거리 전환을 갱신한다. */
+export function updateFoliageLods(dt = 0) {
+  foliageLodTimer += dt;
+  if (foliageLodTimer < 0.25 && dt > 0) return;
+  foliageLodTimer = 0;
+  for (const lod of foliageLods) {
+    if (!lod.parent || !lod.levels.length) { foliageLods.delete(lod); continue; }
+    lod.update(camera);
+  }
+}
 const SHELL_ASSETS = new Set(["hall", "inn", "city_gate"]);
 const NEVER_ASSETS = new Set(["table", "chest", "lantern", "horse", "character"]);
 const TREE_ASSETS = new Set(["pine", "pine_near", "pine_far", "bamboo", "bamboo_near", "bamboo_far",
@@ -233,6 +249,12 @@ export const AssetManager = {
       const root = template.clone(true);
       root.traverse((o) => { if (o.isMesh) o.userData.sharedAsset = true; });
       tagAssetOccluders(root, assetId);
+      if (assetId.endsWith("_near")) {
+        const leafMat = getNearLeafMaterial(assetBaseId(assetId));
+        if (leafMat) root.traverse((o) => {
+          if (o.isMesh && o.material && o.material.name === "leaf") o.material = leafMat;
+        });
+      }
       if (opts.scale) root.scale.set(...opts.scale);
       if (opts.rotationY) root.rotation.y = opts.rotationY;
       if (opts.tint) root.traverse((o) => {
@@ -274,6 +296,7 @@ export const AssetManager = {
               Math.min(tier, lod.levels.length - 1);
         };
         lod.update = updateTier;
+        foliageLods.add(lod);
         updateTier();
         root = lod;
         if (opts.lod.near) {

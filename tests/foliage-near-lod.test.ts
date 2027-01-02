@@ -67,8 +67,10 @@ test("Hero LOD0 에셋 삼각형·파일크기·재질 예산", () => {
     assert.deepEqual(g.materials.map((m: any) => m.name), ["vertex", "leaf"], `${id} 재질 계약`);
     assert.ok(minVertexY <= 0 && minVertexY >= -0.12, `${id} 뿌리 스커트 ${minVertexY}`);
     assert.ok(maxVertexY >= 3.5, `${id} 잎 높이 ${maxVertexY}`);
-    assert.equal(g.images ?? undefined, undefined, `${id} 외부 텍스처 없음`);
-    assert.equal(g.textures ?? undefined, undefined, `${id} 텍스처 없음`);
+    const leafMesh = g.meshes.find((m: any) => m.name === "leaves");
+    assert.ok(leafMesh.primitives[0].attributes.TEXCOORD_0 != null, `${id} 잎 UV 보유`);
+    assert.equal(g.images ?? undefined, undefined, `${id} 외부 텍스처 없음 (절차 캔버스)`);
+    assert.equal(g.textures ?? undefined, undefined, `${id} glTF 텍스처 없음`);
   }
 });
 
@@ -84,4 +86,21 @@ test("기존 mid/far 에셋 무변경 및 생성 스크립트 재현성", () => 
   assert.ok(read("tools/models/nature-near.mjs").includes("buildBambooNear"));
   assert.ok(read("tools/build-nature-near.mjs").includes("writeGltf"));
   assert.equal(/\?v=/.test(read("src/game/assets.js")), false, "하드코딩 캐시 버스터 없음");
+});
+
+test("LOD 프레임 갱신·레지스트리·alpha cutout 잎 재질 계약", () => {
+  const assets = read("src/game/assets.js");
+  assert.match(assets, /const foliageLods = new Set\(\)/);
+  assert.match(assets, /export function updateFoliageLods/);
+  assert.match(assets, /lod\.update\(camera\)/);
+  assert.match(assets, /for \(const lod of foliageLods\)/);
+  assert.match(assets, /getNearLeafMaterial\(assetBaseId\(assetId\)\)/);
+  assert.match(read("src/game/main.js"), /updateFoliageLods\(dt\)/);
+  const leafTex = read("src/game/leaf-textures.js");
+  assert.match(leafTex, /alphaTest: 0\.48/);
+  assert.match(leafTex, /side: THREE\.DoubleSide/);
+  assert.match(leafTex, /transparent: false/);
+  assert.match(leafTex, /name: "leaf"/);
+  assert.equal(/ConeGeometry\(0\.16, 0\.46, 5\)/.test(read("src/game/hub-layout.js")), false,
+    "흰·보라 원뿔 꽃 제거");
 });
