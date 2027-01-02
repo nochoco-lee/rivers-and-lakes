@@ -177,8 +177,8 @@ export const HERO_NPCS = {
   kongtong_sect_master: {
     model: "hero_kongtong_master_skinned",
     colors: {
-      hand: 0xa66f4f, hair: 0x8f8b86, lash: 0x4a4744, robe: 0x8a6530, robeDark: 0x4e2218, inner: 0xd6c7a6,
-      sash: 0x2c2723, trousers: 0x33271f, leatherDark: 0x211915, gourd: 0xb9772f,
+      hand: 0xa66f4f, hair: 0x8f8b86, lash: 0x4a4744, robe: 0x566d7c, robeDark: 0x283843, inner: 0xd0d6d0,
+      sash: 0x8a6a3f, trousers: 0x2b3036, leatherDark: 0x1c1c1c, gourd: 0xb9772f,
     },
     face: { skin: "#ad7350", lipTone: "138,82,68", lipTone2: "156,100,86", brow: "164,160,154", age: 0.9, stubble: 0.3, mouthCurve: 0.0028, browArch: 1.1 },
     eyeOpen: 0.62,
@@ -186,7 +186,7 @@ export const HERO_NPCS = {
     stride: 0.55,
     lightHair: true,
     emblem: "ridge",
-    brocade: { ground: "#33130d", line: "#d8a648" },
+    brocade: { ground: "#1d2b36", line: "#cdbb86" },
     sway: {
       bones: [["beard0", "Head", [0, 1.6, 0.115]], ["gourd0", "Hips", [-0.235, 1.0, 0.08]]],
       weights: {
@@ -259,7 +259,7 @@ export const HERO_NPCS = {
     stance: { armL: [0.44, 0.31, -0.05], foreL: [-0.8, 0.45, 1.04], armR: [-0.48, 0.06, -0.08], foreR: [-1.89, -0.17, -0.78] },
     hands: { RightHand: [0.2705, -0.1809, 0.3413, -0.8818], LeftHand: [0.1262, 0.4043, -0.166, -0.8905] },
   },
-  // 개방의 우두머리(직함은 분타주)
+  // 개방의 우두머리(직함은 방주 — 낙양 분타주는 따로 있다)
   gaebang_npc1: {
     model: "hero_gaebang_chief_skinned",
     colors: {
@@ -291,15 +291,15 @@ export const HERO_NPCS = {
   cd_dangga_youth: {
     model: "hero_dangga_master_skinned",
     colors: {
-      hand: 0xbb8563, hair: 0x1c1720, lash: 0x100c12, robe: 0x3d2450, robeDark: 0x1e1428, inner: 0x9278ac,
-      sash: 0x6a2f80, trousers: 0x1f1b25, leather: 0x4a342a, leatherDark: 0x17131a, jade: 0x58c23e,
+      hand: 0xbb8563, hair: 0x1c1720, lash: 0x100c12, robe: 0x1f5a41, robeDark: 0x0f2f22, inner: 0xa6d4b6,
+      sash: 0x2e8a62, trousers: 0x1c2a23, leather: 0x4a342a, leatherDark: 0x161a17, jade: 0x4cc79a,
     },
     face: { skin: "#c08d6c", lipTone: "150,88,86", lipTone2: "168,106,102", brow: "34,26,34", age: 0.14, stubble: 0.08, mouthCurve: 0.003, browArch: 1.1 },
     eyeOpen: 0.66,
     scale: 1.02,
     stride: 0.78,
     emblem: "darts",
-    brocade: { ground: "#241533", line: "#c9a9e4" },
+    brocade: { ground: "#0f3324", line: "#c2ddcd" },
     sway: {
       bones: [["hair0", "Head", [0, 1.72, -0.115]], ["hair1", "hair0", [0, 1.55, -0.165]], ["pin0", "Head", [0.073, 1.884, -0.045]]],
       weights: {
