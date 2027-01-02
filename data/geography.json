@@ -222,6 +222,96 @@
    "name": "사마세가",
    "lon": 113.7,
    "lat": 33.35
+  },
+  {
+   "id": "yue",
+   "name": "산동악가",
+   "lon": 116.35,
+   "lat": 35.75
+  },
+  {
+   "id": "yan",
+   "name": "진주언가",
+   "lon": 104.9,
+   "lat": 37.6
+  },
+  {
+   "id": "ximen",
+   "name": "서문세가",
+   "lon": 110.8,
+   "lat": 33.95
+  },
+  {
+   "id": "taishan",
+   "name": "태산파",
+   "lon": 117.55,
+   "lat": 35.45
+  },
+  {
+   "id": "hengshan_s",
+   "name": "형산파",
+   "lon": 112.62,
+   "lat": 27.2
+  },
+  {
+   "id": "hengshan_n",
+   "name": "항산파",
+   "lon": 112.9,
+   "lat": 38.9
+  },
+  {
+   "id": "songshan_sword",
+   "name": "숭산검파",
+   "lon": 113.0,
+   "lat": 33.75
+  },
+  {
+   "id": "lee_manor",
+   "name": "이가장",
+   "lon": 113.95,
+   "lat": 34.2
+  },
+  {
+   "id": "mangeum_manor",
+   "name": "만금장",
+   "lon": 119.9,
+   "lat": 31.1
+  },
+  {
+   "id": "cheongpung_manor",
+   "name": "청풍장",
+   "lon": 108.3,
+   "lat": 34.0
+  },
+  {
+   "id": "baekhwa_manor",
+   "name": "백화장",
+   "lon": 119.3,
+   "lat": 30.1
+  },
+  {
+   "id": "cheolsan_manor",
+   "name": "철산장",
+   "lon": 117.6,
+   "lat": 36.15
+  },
+  {
+   "id": "yurim_manor",
+   "name": "유림장",
+   "lon": 105.3,
+   "lat": 30.1
+  },
+  {
+   "id": "heukjeom_west",
+   "name": "십리파 흑점",
+   "lon": 96.5,
+   "lat": 38.5
+  },
+  {
+   "id": "heukjeom_south",
+   "name": "청야 흑점",
+   "lon": 104.2,
+   "lat": 26.8
   }
  ],
  "mountainRanges": [

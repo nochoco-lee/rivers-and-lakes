@@ -348,6 +348,97 @@
     "사마세가 장로",
     "사마세가 수제자"
    ]
+  },
+  {
+   "id": "yue",
+   "name": "산동악가",
+   "faction": "jeongpa",
+   "homeHubId": "yue",
+   "desc": "악비의 후예를 자처하는 산동의 충신 무가. 악가창법으로 관군과 의병을 이끌며 충의를 가훈으로 삼는다.",
+   "representativeArtId": "yue_yuejia_spear_art",
+   "contactNameIncludes": [
+    "악가 가주",
+    "악가 장로",
+    "악가 수제자"
+   ]
+  },
+  {
+   "id": "yan",
+   "name": "진주언가",
+   "faction": "jeongpa",
+   "homeHubId": "yan",
+   "desc": "감숙 황하 북안의 변경 명가. 말 위의 도법과 야간 암기로 변방의 산적과 마교 척후를 베어 왔다.",
+   "representativeArtId": "yan_jinju_blade",
+   "contactNameIncludes": [
+    "언가 가주",
+    "언가 장로",
+    "언가 수제자"
+   ]
+  },
+  {
+   "id": "ximen",
+   "name": "서문세가",
+   "faction": "jeongpa",
+   "homeHubId": "ximen",
+   "desc": "진령산록의 냉철한 검문 명가. 서문씨의 쾌검 한 자루가 남궁세가의 중검과 검명을 다툰다.",
+   "representativeArtId": "ximen_swift_sword",
+   "contactNameIncludes": [
+    "서문 가주",
+    "서문세가 장로",
+    "서문세가 수제자"
+   ]
+  },
+  {
+   "id": "taishan",
+   "name": "태산파",
+   "faction": "jeongpa",
+   "homeHubId": "taishan",
+   "desc": "산동 태산의 동악 검파. 웅대한 태산검법으로 오악검파의 동쪽 기둥을 지킨다.",
+   "representativeArtId": "taishan_mount_sword",
+   "contactNameIncludes": [
+    "태산파 장문인",
+    "태산파 장로",
+    "태산파 수제자"
+   ]
+  },
+  {
+   "id": "hengshan_s",
+   "name": "형산파",
+   "faction": "jeongpa",
+   "homeHubId": "hengshan_s",
+   "desc": "호남 형산의 남악 검파. 운무를 가르는 회풍낙안검으로 오악검파의 남쪽을 지킨다.",
+   "representativeArtId": "hengshan_s_huifeng_sword",
+   "contactNameIncludes": [
+    "형산파 장문인",
+    "형산파 장로",
+    "형산파 수제자"
+   ]
+  },
+  {
+   "id": "hengshan_n",
+   "name": "항산파",
+   "faction": "jeongpa",
+   "homeHubId": "hengshan_n",
+   "desc": "산서 항산의 북악 검파. 여승 검진으로 이름난 수비 검법이 오악검파의 북쪽을 지킨다.",
+   "representativeArtId": "hengshan_n_sword_formation",
+   "contactNameIncludes": [
+    "항산파 장문인",
+    "항산파 장로",
+    "항산파 수제자"
+   ]
+  },
+  {
+   "id": "songshan_sword",
+   "name": "숭산검파",
+   "faction": "jeongpa",
+   "homeHubId": "songshan_sword",
+   "desc": "하남 숭산 남록의 중악 검파. 소림사와 같은 산자락에 자리하나 문을 달리한 중후한 숭산검법이 가풍이다.",
+   "representativeArtId": "songshan_sword_songshan_art",
+   "contactNameIncludes": [
+    "숭산검파 장문인",
+    "숭산검파 장로",
+    "숭산검파 수제자"
+   ]
   }
  ],
  "origins": [

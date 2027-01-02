@@ -1067,6 +1067,441 @@ export const WORLD_LOCATIONS: WorldLocation[] = [
         "line": "암영필법은 종이 위에 먹을 찍지 않고 상대의 숨에 찍는다."
       }
     ]
+  },
+  {
+    "id": "yue",
+    "name": "산동악가",
+    "region": "산동 운주",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 67,
+    "mapY": 45,
+    "desc": "악비의 후예를 자처하는 산동의 충신 무가. 악가창법으로 창을 나누며 충의를 가훈으로 삼는다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "악가 가주 악승앙",
+        "role": "martial",
+        "line": "악가는 창끝에 충의를 새긴다. 무림맹이 부르면 이 몸은 밤에도 간다."
+      },
+      {
+        "name": "악가 장로 악현",
+        "role": "martial",
+        "line": "악가창법은 대충 찌르지 않는다. 한 번 찌르면 반드시 꿰뚫는다."
+      },
+      {
+        "name": "악가 수제자 악운",
+        "role": "martial",
+        "line": "가주님은 연무장에서 창을 가다듬고 계신다. 장병을 들고 가시오."
+      }
+    ]
+  },
+  {
+    "id": "yan",
+    "name": "진주언가",
+    "region": "감숙 황하변",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 51,
+    "mapY": 40,
+    "desc": "감숙 황하 북안의 변경 명가. 말 위의 도법과 야간 암기로 변방의 산적과 마교 척후를 베어 왔다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "언가 가주 언철",
+        "role": "martial",
+        "line": "진주 언가는 관도 대신 말발굽으로 이름을 남겼다. 변경에서는 검보다 도가 빠르다."
+      },
+      {
+        "name": "언가 장로 언백",
+        "role": "martial",
+        "line": "밤 산길에서 언가의 비도를 본 자는 다시 새벽을 보지 못하지."
+      },
+      {
+        "name": "언가 수제자 언풍",
+        "role": "martial",
+        "line": "석양이 지면 서북의 사내들은 말부터 준비한다. 가주님도 산도록 기다리신다."
+      }
+    ]
+  },
+  {
+    "id": "ximen",
+    "name": "서문세가",
+    "region": "중원 서북 진령",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 60,
+    "mapY": 49,
+    "desc": "진령산록의 냉철한 검문 명가. 서문씨의 쾌검 한 자루가 남궁세가의 중검과 검명을 다툰다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "서문 가주 서문결",
+        "role": "martial",
+        "line": "서문의 검은 감정을 싣지 않는다. 차가워야 빠르고, 빨라야 끝난다."
+      },
+      {
+        "name": "서문세가 장로 서문한",
+        "role": "martial",
+        "line": "남궁세가가 검명을 자랑하거든 이 노인의 쾌검을 한 번 보라 이르시오."
+      },
+      {
+        "name": "서문세가 수제자 서문청",
+        "role": "martial",
+        "line": "가주님은 청석당에서 검을 갈고 계신다. 손님의 검도 보아 주실 것이다."
+      }
+    ]
+  },
+  {
+    "id": "taishan",
+    "name": "태산파",
+    "region": "산동 태산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 69,
+    "mapY": 45,
+    "desc": "산동 태산의 동악 검파. 웅대한 태산검법으로 오악검파의 동쪽 기둥을 지킨다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "태산파 장문인 청허",
+        "role": "martial",
+        "line": "태산검법은 산처럼 무겁고 바람처럼 빠르다. 겉보기로 판단하지 마시오."
+      },
+      {
+        "name": "태산파 장로 옥석",
+        "role": "martial",
+        "line": "화산이 기교를 자랑할 때 우리 태산은 검의 무게로 답해 왔다."
+      },
+      {
+        "name": "태산파 수제자 운송",
+        "role": "martial",
+        "line": "장문인께서 천주봉 아래 연무장에서 기다리신다. 검을 들고 오르시오."
+      }
+    ]
+  },
+  {
+    "id": "hengshan_s",
+    "name": "형산파",
+    "region": "호남 형산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 62,
+    "mapY": 65,
+    "desc": "호남 형산의 남악 검파. 운무를 가르는 회풍낙안검으로 오악검파의 남쪽을 지킨다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "형산파 장문인 유정풍",
+        "role": "martial",
+        "line": "형산의 검은 운무 속에서 피어난다. 보이지 않을 때 이미 베였음을 알 뿐."
+      },
+      {
+        "name": "형산파 장로 신목",
+        "role": "martial",
+        "line": "회풍낙안검은 기러기로도 베고 안개로도 베지. 오악검파 남쪽은 우리가 지킨다."
+      },
+      {
+        "name": "형산파 수제자 유운",
+        "role": "martial",
+        "line": "장문인께서 운무대에서 기다리신다. 발밑이 미끄러우니 조심하시오."
+      }
+    ]
+  },
+  {
+    "id": "hengshan_n",
+    "name": "항산파",
+    "region": "산서 항산",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 62,
+    "mapY": 37,
+    "desc": "산서 항산의 북악 검파. 여승 검진으로 이름난 수비 검법이 오악검파의 북쪽을 지킨다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "항산파 장문인 정현",
+        "role": "martial",
+        "line": "항산의 검은 먼저 지키고, 끝내 단칼에 결판짓는다. 서두르지 마시오."
+      },
+      {
+        "name": "항산파 장로 혜안",
+        "role": "martial",
+        "line": "검진은 혼자 세워서는 안 된다. 너와 나, 그리고 이 검 하나면 충분하다."
+      },
+      {
+        "name": "항산파 수제자 정운",
+        "role": "martial",
+        "line": "장문인께서 북봉의 검진대에서 기다리신다. 검을 거두고 오르시오."
+      }
+    ]
+  },
+  {
+    "id": "songshan_sword",
+    "name": "숭산검파",
+    "region": "하남 숭산 남록",
+    "faction": "jeongpa",
+    "kind": "sect",
+    "template": "mountain_sect",
+    "mapX": 63,
+    "mapY": 50,
+    "desc": "하남 숭산 남록의 중악 검파. 소림사와 같은 산자락에 자리하나 문을 달리한 중후한 숭산검법이 가풍이다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "숭산검파 장문인 좌송",
+        "role": "martial",
+        "line": "같은 숭산이라도 소림은 불문이고 우리는 검문이다. 길이 다르니 섞이지 마시오."
+      },
+      {
+        "name": "숭산검파 장로 탕호",
+        "role": "martial",
+        "line": "중악검은 산을 내려찍는 검이다. 겉이 무거워야 속이 빠르다."
+      },
+      {
+        "name": "숭산검파 수제자 좌명",
+        "role": "martial",
+        "line": "장문인께서 남록 연무장에서 기다리신다. 소림 쪽 길과 헷갈리지 마시오."
+      }
+    ]
+  },
+  {
+    "id": "lee_manor",
+    "name": "이가장",
+    "region": "하남 낙양·개봉 사이",
+    "faction": "neutral",
+    "kind": "village",
+    "template": "mountain_sect",
+    "mapX": 64,
+    "mapY": 47,
+    "desc": "낙양과 개봉 사이 하남 평원에 자리한 중원 대표 무림 장원. 식객을 거두어 무료 숙식을 주고 장원 의뢰와 대리 비무를 맡기며 만금장과 자존심을 다툰다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "이가장 장주 이무영",
+        "role": "martial",
+        "line": "이가장에 온 걸 환영하오. 식객으로 머물러도 좋고, 의뢰로 이름을 세워도 좋지."
+      },
+      {
+        "name": "이가장 집사 이복",
+        "role": "commoner",
+        "line": "식객의 방은 객당에 잡아 두었소. 무료 숙식과 일당은 장주님 뜻으로 치러지오."
+      },
+      {
+        "name": "이가장 문지기 이칠",
+        "role": "martial",
+        "line": "의뢰는 장주님께, 대리 비무는 집사님께 말하시오. 만금장 도전장은 여기서 받소."
+      }
+    ]
+  },
+  {
+    "id": "mangeum_manor",
+    "name": "만금장",
+    "region": "강소 태호 서안",
+    "faction": "neutral",
+    "kind": "village",
+    "template": "mountain_sect",
+    "mapX": 70,
+    "mapY": 55,
+    "desc": "양주와 소주 사이 강소 내륙, 태호 서안의 강남 거상 장원. 표행 기착지로 쓰이며 식객 대리 비무의 상금이 강호에서 가장 후하다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "만금장 장주 금보화",
+        "role": "martial",
+        "line": "금은 내 손을 거쳐 강남을 돌아도, 사람의 의리는 값을 매기지 않지."
+      },
+      {
+        "name": "만금장 무사두목 철곤",
+        "role": "martial",
+        "line": "표행 짐은 내가 지킨다. 장원 의뢰든 대리 비무든 칼은 거두고 말부터 하시오."
+      },
+      {
+        "name": "만금장 식객 유엽",
+        "role": "martial",
+        "line": "여긴 식객 숙식이 공짜고 일당도 나오지. 다만 이가장과의 대리 비무에 나갈 각오는 해야 하오."
+      }
+    ]
+  },
+  {
+    "id": "cheongpung_manor",
+    "name": "청풍장",
+    "region": "섬서 서안 외곽",
+    "faction": "neutral",
+    "kind": "village",
+    "template": "mountain_sect",
+    "mapX": 57,
+    "mapY": 49,
+    "desc": "서안 외곽 진령산맥 기슭의 은둔 풍류 장원. 약초밭과 약방을 두고 의술과 은둔 고수의 풍류를 이어 간다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "청풍장 장주 청운선",
+        "role": "martial",
+        "line": "산 아래 소란을 잊고 싶어 찾아온 이에겐 차 한 잔을, 의술을 배우러 온 이에겐 약초밭을 내주오."
+      },
+      {
+        "name": "청풍장 집사 왕초",
+        "role": "commoner",
+        "line": "장원 약초밭에서 약재를 캐 오면 일당을 치르오. 식객 숙식은 언제든 열려 있소."
+      },
+      {
+        "name": "청풍장 식객 진목",
+        "role": "martial",
+        "line": "장원 의뢰는 약초밭의 약재 회수부터 시작하오. 백화장과의 대리 비무에 나가 실력부터 증명하시오."
+      }
+    ]
+  },
+  {
+    "id": "baekhwa_manor",
+    "name": "백화장",
+    "region": "절강 항주 외곽",
+    "faction": "neutral",
+    "kind": "village",
+    "template": "mountain_sect",
+    "mapX": 69,
+    "mapY": 57,
+    "desc": "항주 서남 외곽의 강남 원림 장원. 화초와 시회가 열리는 정원에서 식객을 거두며 시회·분쟁 중재 의뢰를 맡긴다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "백화장 장주 백화랑",
+        "role": "martial",
+        "line": "봄이면 이 정원에 시회가 열리오. 무인이라도 시 한 수는 읊을 줄 알아야 풍류지."
+      },
+      {
+        "name": "백화장 원예사 백소",
+        "role": "commoner",
+        "line": "화단을 밟지 마시오. 귀한 꽃과 약초가 식객의 무료 숙식과 일당을 먹여 살리오."
+      },
+      {
+        "name": "백화장 문지기 풍천",
+        "role": "martial",
+        "line": "장원 의뢰는 장주님께, 청풍장과의 대리 비무는 저 문으로 드시오."
+      }
+    ]
+  },
+  {
+    "id": "cheolsan_manor",
+    "name": "철산장",
+    "region": "산동 제남·태산 사이",
+    "faction": "neutral",
+    "kind": "village",
+    "template": "mountain_sect",
+    "mapX": 67,
+    "mapY": 43,
+    "desc": "제남과 태산 사이 산동 관도에 선 병기 단련 장원. 대장간 불길을 따라 호위 무사와 식객이 모여든다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "철산장 장주 철웅",
+        "role": "martial",
+        "line": "이 장원의 검은 두 번 부러지지 않소. 식객으로 머물다 마음에 드는 칼을 하나 골라 가시오."
+      },
+      {
+        "name": "철산장 무사두목 석강",
+        "role": "martial",
+        "line": "호위 의뢰는 무사두목, 장비 수리는 대장간으로. 태산파와의 비무는 덤이고, 유림장과의 대리 비무는 상금이 더 두둑하지."
+      },
+      {
+        "name": "철산장 문지기 아금",
+        "role": "commoner",
+        "line": "장원 문을 지키는 아금이오. 주막처럼 쉬다 가셔도 숙식은 공짜, 일당은 장주님이 치르시오."
+      }
+    ]
+  },
+  {
+    "id": "yurim_manor",
+    "name": "유림장",
+    "region": "사천 성도·중경 사이",
+    "faction": "neutral",
+    "kind": "village",
+    "template": "mountain_sect",
+    "mapX": 54,
+    "mapY": 56,
+    "desc": "성도와 중경 사이 사천 분지의 대나무 숲 장원. 표국 기착지로 쓰이며 식객들이 죽림에서 수련한다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "유림장 장주 유청풍",
+        "role": "martial",
+        "line": "죽림은 바람에도 꺾이지 않소. 식객이든 표사든 이 유림장의 문은 누구에게나 열려 있지."
+      },
+      {
+        "name": "유림장 집사 죽원",
+        "role": "commoner",
+        "line": "표행 기착지로 방을 잡아 두었소. 식객 숙식도 공짜요, 표물 회수 의뢰는 장주님께 말씀드리시오."
+      },
+      {
+        "name": "유림장 식객 엽운",
+        "role": "martial",
+        "line": "성도 쪽 의뢰가 급하오. 철산장과의 대리 비무에 나가면 일당 외에 인맥도 얻지."
+      }
+    ]
+  },
+  {
+    "id": "heukjeom_west",
+    "name": "십리파 흑점",
+    "region": "서북 변경 기련산맥",
+    "faction": "sapa",
+    "kind": "sapa",
+    "template": "mountain_sect",
+    "mapX": 34,
+    "mapY": 40,
+    "desc": "서북 변경 험로의 십리파 흑점. 낮에는 허름한 주막이지만 밤에는 몽한약과 장물, 사파 접선이 오간다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "십리파 흑점 주인 십리귀",
+        "role": "sapa",
+        "line": "낮에는 국수 한 그릇, 밤에는 값 나가는 이야기. 손님, 지갑보다 목숨을 단단히 묶으시오."
+      },
+      {
+        "name": "십리파 점소이 마삼",
+        "role": "sapa",
+        "line": "허허, 술에 뭘 탔냐고요? 손님이 값을 제대로 치르면 아무것도 안 탄 셈이오."
+      },
+      {
+        "name": "정체불명의 손님",
+        "role": "sapa",
+        "line": "…시끄럽게 굴지 마시오. 오늘 밤 접선은 조용해야 하니."
+      }
+    ]
+  },
+  {
+    "id": "heukjeom_south",
+    "name": "청야 흑점",
+    "region": "형초·남만 접경 험로",
+    "faction": "sapa",
+    "kind": "sapa",
+    "template": "mountain_sect",
+    "mapX": 52,
+    "mapY": 62,
+    "desc": "형초와 남만을 잇는 산길 험로의 청야 흑점. 낮에는 허름한 주막, 밤에는 장물과 살수 접선이 오가는 위험한 곳이다.",
+    "travelPoint": {"x": 0, "z": 25},
+    "npcs": [
+      {
+        "name": "청야 흑점 주인 독안",
+        "role": "sapa",
+        "line": "청야산 밤길은 사람을 삼키는 법이오. 운 좋게 여기 걸어 들어왔으니 한 잔 하시겠소?"
+      },
+      {
+        "name": "청야 점소이 점이",
+        "role": "sapa",
+        "line": "손님이 뭘 묻는지는 안 들은 걸로 하죠. 다만 은자만 내시면 기억을 되찾아 드릴 수도."
+      },
+      {
+        "name": "정체불명의 손님",
+        "role": "sapa",
+        "line": "남만 독과 형초의 장물… 오늘 접선할 상대는 당신이 아니오. 조용히 물러나시오."
+      }
+    ]
   }
 ];
 
@@ -1400,6 +1835,156 @@ export const WORLD_ROUTES: WorldRoute[] = [
     "from": "namgung",
     "to": "luoyang",
     "hours": 30
+  },
+  {
+    "from": "yue",
+    "to": "jinan",
+    "hours": 12
+  },
+  {
+    "from": "yue",
+    "to": "huangbo",
+    "hours": 24
+  },
+  {
+    "from": "taishan",
+    "to": "jinan",
+    "hours": 12
+  },
+  {
+    "from": "taishan",
+    "to": "yue",
+    "hours": 12
+  },
+  {
+    "from": "ximen",
+    "to": "xian",
+    "hours": 24
+  },
+  {
+    "from": "ximen",
+    "to": "luoyang",
+    "hours": 24
+  },
+  {
+    "from": "songshan_sword",
+    "to": "shaolin",
+    "hours": 12
+  },
+  {
+    "from": "songshan_sword",
+    "to": "luoyang",
+    "hours": 18
+  },
+  {
+    "from": "hengshan_s",
+    "to": "wuhan",
+    "hours": 24
+  },
+  {
+    "from": "hengshan_s",
+    "to": "chongqing",
+    "hours": 60
+  },
+  {
+    "from": "hengshan_n",
+    "to": "nokrim",
+    "hours": 24
+  },
+  {
+    "from": "hengshan_n",
+    "to": "peng",
+    "hours": 36
+  },
+  {
+    "from": "yan",
+    "to": "kunlun",
+    "hours": 96
+  },
+  {
+    "from": "yan",
+    "to": "border_market",
+    "hours": 120
+  },
+  {
+    "from": "lee_manor",
+    "to": "luoyang",
+    "hours": 12
+  },
+  {
+    "from": "lee_manor",
+    "to": "kaifeng",
+    "hours": 6
+  },
+  {
+    "from": "mangeum_manor",
+    "to": "suzhou",
+    "hours": 12
+  },
+  {
+    "from": "mangeum_manor",
+    "to": "hangzhou",
+    "hours": 12
+  },
+  {
+    "from": "cheongpung_manor",
+    "to": "xian",
+    "hours": 12
+  },
+  {
+    "from": "cheongpung_manor",
+    "to": "huashan",
+    "hours": 18
+  },
+  {
+    "from": "baekhwa_manor",
+    "to": "hangzhou",
+    "hours": 12
+  },
+  {
+    "from": "baekhwa_manor",
+    "to": "nanjing",
+    "hours": 24
+  },
+  {
+    "from": "cheolsan_manor",
+    "to": "huangbo",
+    "hours": 12
+  },
+  {
+    "from": "cheolsan_manor",
+    "to": "taishan",
+    "hours": 12
+  },
+  {
+    "from": "yurim_manor",
+    "to": "chengdu",
+    "hours": 18
+  },
+  {
+    "from": "yurim_manor",
+    "to": "chongqing",
+    "hours": 18
+  },
+  {
+    "from": "heukjeom_west",
+    "to": "kunlun",
+    "hours": 60
+  },
+  {
+    "from": "heukjeom_west",
+    "to": "yan",
+    "hours": 72
+  },
+  {
+    "from": "heukjeom_south",
+    "to": "chongqing",
+    "hours": 36
+  },
+  {
+    "from": "heukjeom_south",
+    "to": "mandok",
+    "hours": 36
   }
 ];
 

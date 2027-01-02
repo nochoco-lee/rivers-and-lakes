@@ -2,6 +2,9 @@
 // 2027-01-02 Batch A: 템플릿 선배치 7세력(남궁·팽·제갈·모용·황보·만독·사마)은
 //   data/hub-layouts.json 레이아웃 대신 worldmap.json npcs 로 세워지므로(허브 템플릿 폴백,
 //   id = `${hubId}_npc${i+1}`) 그 NPC 목록을 감사 대상에 함께 넣는다 → 전 36거점 · 전 26문파.
+// 2027-01-02 Batch B: 칠대·팔대세가·오악검파 7세력(악·언·서문·태산·형산·항산·숭산검)도 같은 템플릿 폴백 → 전 43거점 · 전 33문파.
+// 2027-01-02 Batch C: 식객 장원 6곳(이가·만금·청풍·백화·철산·유림, 중립 village)·흑점 2곳(십리파·청야, 사파 sapa)도
+//   같은 템플릿 폴백 → 전 51거점 · 문파 33 유지. 이 8곳은 문파 없는 중립·사파 거점이라 아직 스승이 없다(아래 전수 단언에서 제외).
 // 근본 원인 감사(사용자 승인 "좋아 그렇게 해줘")의 회귀 테스트:
 //  1) 문파 접선 창구: 19개 문파 모두 1~3명의 실제 지도부/지객에게만 입문·이탈·공헌 메뉴
 //     (평범한 문파원·공양 승려·차객·연무 제자·산문지기·왈패 등에게 붙지 않는다)
@@ -116,7 +119,7 @@ function oldIsContact(sectId: string, info: any): boolean {
   return false;
 }
 
-test("문파 접선 창구: 26개 문파 모두 1~3명 지도부/지객만 — 평범한 문원엔 입문·이탈 메뉴 없음", () => {
+test("문파 접선 창구: 33개 문파 모두 1~3명 지도부/지객만 — 평범한 문원엔 입문·이탈 메뉴 없음", () => {
   assert.deepEqual(validateSectsData(sectData, {
     hubIds: worldmap.locations.map((l: any) => l.id),
     artIds: arts.map((a: any) => a.id),
@@ -159,8 +162,8 @@ test("문파 접선 창구: 26개 문파 모두 1~3명 지도부/지객만 — �
   console.log("[npc-menu-audit] 문파 접선 창구 before → after\n" + rows.join("\n") +
     `\n합계 ${beforeTotal} → ${afterTotal}명`);
   assert.ok(beforeTotal >= 450, `개편 전 접선 후보 ${beforeTotal}명 (known baseline)`);
-  // 기존 19문파 57명 + Batch A 7세력 21명(각 3명) = 78명 상한
-  assert.ok(afterTotal <= 78, `개편 후 접선 ${afterTotal}명 — 문파당 3명 이하`);
+  // 기존 19문파 57명 + Batch A 7세력 21명(각 3명) + Batch B 7세력 21명(각 3명) = 99명 상한
+  assert.ok(afterTotal <= 99, `개편 후 접선 ${afterTotal}명 — 문파당 3명 이하`);
   // 대표 표본: 소림사는 30명 → 3명(방장 혜공·지객 도성·수제자 혜오)
   const sl = sects.find((s: any) => s.id === "shaolin");
   const slContacts = allInfosByHub.get("shaolin")!.filter((n) => isSectContact(sl, n)).map((n) => n.name).sort();
@@ -240,8 +243,12 @@ test("무공 전수: 지정 스승·교관급만 — 소림 교관 12명, 평범
   for (const n of nonTeachers)
     assert.deepEqual(teacherArtsForNpc(n, arts, ctxFor("shaolin", n)), [],
       `소림 ${n.name}(${n.roleTitle})는 스승이 아니다`);
-  // 전 36거점(레이아웃 29 + Batch A 템플릿 7): 거점마다 최소 1명의 스승(문파 교관·지정 스승·무림맹/표국/은거 고수·영웅)이 남아 있다
+  // 전 51거점(레이아웃 29 + Batch A 템플릿 7 + Batch B 템플릿 7 + Batch C 템플릿 8): 거점마다 최소 1명의 스승(문파 교관·지정 스승·무림맹/표국/은거 고수·영웅)이 남아 있다
+  // 단 Batch C 8거점(식객 장원 6·흑점 2)은 33문파를 늘리지 않은 중립·사파 템플릿 거점으로 스승이 없다 — 식객 무공 전수·흑점 접선 스승은 후속 런타임 PR(docs/clans-batch-c.md)에서 연결한다.
+  const BATCH_C_NO_SECT = new Set(["lee_manor", "mangeum_manor", "cheongpung_manor", "baekhwa_manor",
+    "cheolsan_manor", "yurim_manor", "heukjeom_west", "heukjeom_south"]);
   for (const [hubId, infos] of allInfosByHub) {
+    if (BATCH_C_NO_SECT.has(hubId)) continue;
     const ts = infos.filter((n) => teacherArtsForNpc(n, arts, ctxFor(hubId, n)).length > 0);
     assert.ok(ts.length >= 1, `${hubId}: 전수 가능한 스승이 0명 (학습 경로가 끊겼다)`);
   }

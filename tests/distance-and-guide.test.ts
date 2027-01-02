@@ -20,9 +20,9 @@ import {
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const hub = (id: string) => GEOGRAPHY.hubs.find((h) => h.id === id)!;
 
-test("지리 데이터: 36거점 전부 유효한 실제 위경도(lon/lat)를 가진다", () => {
-  // 2027-01-02 Batch A 7세력 추가 (29 → 36)
-  assert.equal(GEOGRAPHY.hubs.length, 36);
+test("지리 데이터: 51거점 전부 유효한 실제 위경도를 가진다", () => {
+  // 2027-01-02 Batch A 7세력 추가 (29 → 36) · Batch B 7세력 추가 (36 → 43) · Batch C 8거점 추가 (43 → 51)
+  assert.equal(GEOGRAPHY.hubs.length, 51);
   for (const h of GEOGRAPHY.hubs) {
     assert.ok(Number.isFinite(h.lon) && h.lon > 70 && h.lon < 135, `${h.id} lon=${h.lon}`);
     assert.ok(Number.isFinite(h.lat) && h.lat > 15 && h.lat < 55, `${h.id} lat=${h.lat}`);
@@ -57,7 +57,7 @@ test("실제 중국 거리(하버사인): 다섯 쌍이 상식 범위의 km·리
   assert.equal(Core.formatLi(Core.haversineKm(hub("xian"), hub("luoyang"))), "약 650리");
 });
 
-test("전 쌍(36×36) 거리: 0/NaN/Infinity가 없고 0 이상 유한하다", () => {
+test("전 쌍(43×43) 거리: 0/NaN/Infinity가 없고 0 이상 유한하다", () => {
   for (const a of GEOGRAPHY.hubs) for (const b of GEOGRAPHY.hubs) {
     const km = Core.haversineKm(a, b);
     assert.ok(Number.isFinite(km) && km >= 0, `${a.id}↔${b.id} ${km}`);

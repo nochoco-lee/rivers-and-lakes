@@ -194,9 +194,10 @@ test("소림 프로필 디렉터리 통합: shaolin.json 115명 gender(m 99 · f
   // 2027-01-02 Batch A(월드맵 7거점·문파 7·무공 21·비급 21) 동기화로 1,486,593B (+38,319B).
   // 2027-01-02 아이템 이름 끝 단위어 제거(129건) 후 1,486,593B → 1,485,282B (−1,311B).
   // 2027-01-02 퀘스트 풀 정리(빈 talk_target 115 + 밋밋한 5 + collect_hub 잡일 10 삭제, 260→130종) 후 1,485,282B → 1,394,798B (−90,484B).
+  // 2027-01-02 Batch B·C(월드맵 15거점·관도 96·문파 33·무공 133·비급 21) 동기화로 1,394,798B → 1,436,039B (+41,241B).
   // 프로필 내장 부활 여부는 위 NPC_PROFILES_EMBEDDED 부재 단언이 지킨다.
   const after = bytesOf("../src/game/data.js");
-  assert.equal(after, 1_394_798, `data.js ${after}B (아이템·의뢰·Batch A 내장 포함)`);
+  assert.equal(after, 1_436_039, `data.js ${after}B (아이템·의뢰·Batch A·B·C 내장 포함)`);
 });
 
 // ---------- 3. Batch 3 진영 고증 DNA ----------
