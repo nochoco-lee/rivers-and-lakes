@@ -150,7 +150,7 @@ export function makeMaterials(renderer, look = {}) {
   if (look.emblem === "flysword") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintFlySword), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "bowl") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBeggarBowl), alphaTest: 0.5, roughness: 0.9, envAmount: 0.15, rimAmount: 0.6 });
   if (look.emblem === "darts") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintNeedleRain), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
-  if (look.emblem === "ridge") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBanditRidge), alphaTest: 0.5, roughness: 0.75, envAmount: 0.2, rimAmount: 0.3 });
+  if (look.emblem === "stockade") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBanditRidge), alphaTest: 0.5, roughness: 0.75, envAmount: 0.2, rimAmount: 0.3 });
   if (look.emblem === "bloodhand") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBloodHand), alphaTest: 0.5, roughness: 0.8, envAmount: 0.15, rimAmount: 0.3 });
   if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });

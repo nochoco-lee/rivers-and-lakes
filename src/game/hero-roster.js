@@ -323,7 +323,7 @@ export const HERO_NPCS = {
     eyeOpen: 0.58,
     scale: 1.08,
     stride: 0.72,
-    emblem: "ridge",
+    emblem: "stockade",
     brocade: { ground: "#333a20", line: "#b59a5c" },
     sway: {
       bones: [["hair0", "Head", [0, 1.75, -0.13]], ["hair1", "hair0", [0, 1.62, -0.17]], ["tas0", "RightHand", [-0.302, 0.822, 0.447]]],
