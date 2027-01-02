@@ -360,7 +360,8 @@ test("무공: 혈교 3종(입문·중급·상승, 139 → 142) · 기존 41클�
     assert.ok(existingFamilies.has(a.anim.family), `${a.id} family ${a.anim.family} 재사용`);
   // 혈교 전용 절기(새 클립·새 팩) 없음 — 41클립 그대로
   assert.equal(new Set(artsData.arts.map((a: any) => a.anim.family)).size, 17, "패밀리 17종 그대로");
-  assert.equal(artsData.arts.filter((a: any) => a.anim.dedicated).length, 9, "기존 전용 절기 9종 그대로");
+  // 2027-01-02 AI Studio P2 전용 6종 클립 도착으로 dedicated: true 9종 → 15종 (혈교 3종은 dedicated 없음 그대로)
+  assert.equal(artsData.arts.filter((a: any) => a.anim.dedicated).length, 15, "전용 절기 15종(기존 9 + AI Studio P2 6)");
 });
 
 test("삼파전 적대: 정파·마교·혈교 상호 적대 + 사파↔혈교 적대 · 정↔사 기존 규칙 유지 · 런타임 판정·미러", () => {

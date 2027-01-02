@@ -950,7 +950,7 @@
     "family": "sword_quick",
     "timeScale": 1.1,
     "weapon": "sword",
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P2"
    }
   },
@@ -1580,7 +1580,7 @@
     "family": "sword_spin",
     "timeScale": 1.05,
     "weapon": "sword",
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P2"
    }
   },
@@ -1803,7 +1803,7 @@
     "family": "dao_cleave",
     "timeScale": 0.85,
     "weapon": "dao",
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P2"
    }
   },
@@ -1909,7 +1909,7 @@
     "family": "sword_spin",
     "timeScale": 1.2,
     "weapon": "sword",
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P2"
    }
   },
@@ -2876,7 +2876,7 @@
     "pack": "anims_palm",
     "family": "palm_strike",
     "timeScale": 1.05,
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P2"
    }
   },
@@ -2993,7 +2993,7 @@
     "pack": "anims_qigong",
     "family": "demon_burst",
     "timeScale": 0.95,
-    "dedicated": false,
+    "dedicated": true,
     "priority": "P2"
    }
   },

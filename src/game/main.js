@@ -22,7 +22,7 @@ import {
 } from "./vista-scene.js";
 import { step } from "./sim.js";
 import { getActiveHitSequence, getActiveWeaponTransition, stepHitDispatch, stepWeaponTransition } from "./actions.js";
-import { ensureTransitionPack } from "./martial-anim.js";
+import { ensureTransitionPack, ensureWeaponBasicPack } from "./martial-anim.js";
 import { applySaveData, deleteSave, downloadSaveFile, importSaveFile, loadSaveData, rawSaveExists, saveGame, saveSummary } from "./save.js";
 import { restoreWilderness } from "./wilderness.js";
 import { restoreBoatVoyage } from "./river.js";
@@ -1203,5 +1203,6 @@ if (!startTestEntry(testParams)) {
   loadLocation("inn_village", "travel"); // 시작 화면 배경 + 객잔 청크 준비
 }
 ensureTransitionPack(); // 발도/납도 전환 클립 팩(anims_transition)을 백그라운드로 미리 받아 둔다 (미로드여도 스왑 즉시 경로로 동작)
+ensureWeaponBasicPack(); // 무기별 기본공격 단타 팩(anims_weapon_basic)을 백그라운드로 미리 받아 둔다 (미로드여도 맨손 단타 폴백)
 requestAnimationFrame(frame);
 
