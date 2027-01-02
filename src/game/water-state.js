@@ -11,6 +11,9 @@
 export const SWIM_SUBMERGE = 0.85;   // 수영 시 발이 수면 아래로 잠기는 깊이 (허리 아래 잠김)
 export const SWIM_MIN_DEPTH = 0.6;   // 이보다 깊으면 수영, 얕으면 걷기(첨벙)
 export const WATER_SPEED_FACTOR = 0.45; // 물속 이동 감속 (기존 wading 0.45 유지)
+// 발밑 지지면(마루·기단·부두) 윗면이 수면보다 이만큼(이상) 높으면 물이 아니라 그 위에 서 있다.
+// 열린 전각 마루(수면 +0.18m)가 운하 물구역 안에 들어가도 수영으로 가라앉지 않는다 (2027-01-02).
+export const WATER_DRY_FLOOR_MARGIN = 0.05;
 
 /**
  * zone: waterAt() 결과 {surfaceY, depth?} 또는 null. depth는 물 구역 등록 시 선언한 수심.
@@ -23,6 +26,9 @@ export function waterStateAt(zone, opts = {}) {
   const groundY = opts.groundY ?? 0;
   // 다리 상판·부두처럼 수면보다 확실히 위에 서 있으면 물속이 아니다.
   if ((opts.feetY ?? surfaceY) > surfaceY + 0.3)
+    return { mode: "dry", surfaceY, depth: 0, feetY: null, speedFactor: 1 };
+  // 발밑 지지면이 수면보다 높으면(전각 마루·기단 등) 그 위를 걷는 것이지 물에 잠긴 것이 아니다.
+  if (opts.groundY != null && opts.groundY > surfaceY + WATER_DRY_FLOOR_MARGIN)
     return { mode: "dry", surfaceY, depth: 0, feetY: null, speedFactor: 1 };
   const depth = zone.depth ?? Math.max(0, surfaceY - groundY);
   if (opts.waterWalk || opts.dashing)

@@ -235,11 +235,17 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   const winColor = lit ? 0xffd9a0 : 0x2f343c;
   const winGlow = lit ? 0.75 : 0.08;
   const WOODC = 0x8a6a48, DARK = 0x4a3826;
-  // 로컬 박스 → 월드 AABB 충돌 (90도 단위 회전이라 축이 맞는다)
-  const colLocal = (lx, lz, lw, ld, top) => {
+  // 로컬 박스 → 월드 AABB 충돌 (90도 단위 회전이라 축이 맞는다). opts는 addCollider 로 그대로 (step·bottom 등)
+  const colLocal = (lx, lz, lw, ld, top, opts) => {
     const wx = x + lx * cos + lz * sin, wz = z - lx * sin + lz * cos;
     const swap = Math.abs(sin) === 1;
-    addCollider(wx, wz, swap ? ld : lw, swap ? lw : ld, baseY + top);
+    addCollider(wx, wz, swap ? ld : lw, swap ? lw : ld, baseY + top, opts);
+  };
+  // 로컬 발판 → 월드 걷기 발판 (대청·제단 단상처럼 걸어 올라서는 낮은 바닥)
+  const platLocal = (lx, lz, lw, ld, top) => {
+    const wx = x + lx * cos + lz * sin, wz = z - lx * sin + lz * cos;
+    const swap = Math.abs(sin) === 1;
+    addPlatform(wx, wz, swap ? ld : lw, swap ? lw : ld, baseY + top, { step: true });
   };
   // 기단(돌 받침) + 바닥은 외피가 아니다 (실내 마루까지 투명해지지 않게)
   tagOccluderMesh(
@@ -414,7 +420,7 @@ export function openBuilding(x, z, w, d, h, baseY, wallColor, roofColor, signTex
   }
   // ----- 내부 가구 (건물 크기 비례, 시설별; hub-interiors.js) -----
   const furnitureBefore = occluderSnapshot(g);
-  buildInterior({ w, d, h: hWall, facility, signText, WOODC, DARK, accent, colLocal, open: true });
+  buildInterior({ w, d, h: hWall, facility, signText, WOODC, DARK, accent, colLocal, platLocal, open: true });
   tagNewOccluderMeshes(g, furnitureBefore, "interior"); // 실내 가구·소품 불투명
   M.chunkGroup = saved;
   // 실내 판정 등록 (거점 씬 안에서만; 야외 길가 건물은 광선 반투명으로 충분)

@@ -66,11 +66,13 @@ test("npc-grounding-rules: 배회 목표는 물·0.6m 단차·충돌체 속을 �
 test("배선 계약: makeNpc 가 지지면 스냅·물속 스폰 구제를 쓰고, y=0 스폰 표면 규칙을 보존한다", () => {
   const ch = read("../src/game/characters.js");
   assert.ok(ch.includes("if (y === 0) y = spawnSurfaceHeight(x, z);"), "y=0 스폰 표면(지붕 제외) 보존");
-  assert.ok(ch.includes("import { dryNpcSpawnSpot, snapNpcSpawnY } from \"./npc-grounding.js\";"));
+  assert.ok(ch.includes("import { clearNpcSpawnSpot, dryNpcSpawnSpot, snapNpcSpawnY } from \"./npc-grounding.js\";"));
   assert.ok(ch.includes("else y = snapNpcSpawnY(x, z, y);"), "데이터 y → 실제 지지면 스냅");
   assert.ok(ch.includes("const dry = dryNpcSpawnSpot(x, z, y);"), "물속 스폰 → 가까운 마른 지지면");
   assert.ok(ch.includes("if (dry) { x = dry.x; y = dry.y; z = dry.z; }"));
   assert.ok(ch.includes("if (!S.wilderness) {"), "거점 안에서만 물속 스폰 구제(야외 하천·배 위는 별도 규칙)");
+  assert.ok(ch.includes("const clear = clearNpcSpawnSpot(x, z, y, { openBuildings: S.openBuildings || [], salt: id });"),
+    "가구·소품 충돌체 속 스폰 → 같은 층·같은 건물 안 빈 자리로 (2027-01-02)");
 });
 
 test("배선 계약: npc-grounding.js 가 지지면·물·충돌체 판정을 런타임 배열로 수행한다", () => {

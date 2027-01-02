@@ -68,8 +68,9 @@ function makeInstanced(items, geo, material, setup, { colors = null, castShadow 
 
 function collidersOf(list) {
   for (const c of list) {
+    // bottom 이 있는 충돌체(2층 주루 상층 몸체)는 옥상 위 구간에만 막힌다 — 1층 실내 개방
     if (c.type === "circle") addCircleCollider(c.x, c.z, c.r, c.top);
-    else addCollider(c.x, c.z, c.w, c.d, c.top);
+    else addCollider(c.x, c.z, c.w, c.d, c.top, c.bottom != null ? { bottom: c.bottom } : {});
   }
 }
 

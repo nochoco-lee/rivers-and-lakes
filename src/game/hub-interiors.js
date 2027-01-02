@@ -80,7 +80,7 @@ export function bedSpots(w, d, facility) {
 }
 
 export function buildInterior(ctx) {
-  const { w, d, h, facility, signText, WOODC, DARK, accent, colLocal, open } = ctx;
+  const { w, d, h, facility, signText, WOODC, DARK, accent, colLocal, platLocal, open } = ctx;
   const GOLD = 0xd9b13d, STONE = 0x9a8a76, LINEN = 0xe8dcc0, CY = 0.24;
   const CRIMSON = 0x8b261d, BRASS = 0xb8862e, TRIM = 0x5f3f24;
   const CUPS = [0xf4eee0, 0xd8c8a0, 0x9ab8c8, 0xd98a6a, 0x8aa86a, 0x8a6a9a];
@@ -92,6 +92,13 @@ export function buildInterior(ctx) {
   const solid = (lx, lz, lw, ld, lh, color, y0 = CY, col = true) => {
     box(lw, lh, ld, color, lx, y0 + lh / 2, lz);
     if (col) colLocal(lx, lz, lw, ld, y0 + lh);
+  };
+  // 걷는 단상(대청·제단 대): 윗면을 step 발판 + step 충돌체로 등록해 플레이어·NPC 가 걸어 올라서서 그 위에 선다.
+  // 예전에는 solid 충돌체만 있어서 단상 위에 서 있던 주인·고수(대청 0.22m·제단 0.34m)가 콜라이더 속에 파묻혔다 (2027-01-02 전 29거점).
+  const dais = (lx, lz, lw, ld, lh, color) => {
+    box(lw, lh, ld, color, lx, CY + lh / 2, lz);
+    colLocal(lx, lz, lw, ld, CY + lh, { step: true });
+    if (platLocal) platLocal(lx, lz, lw, ld, CY + lh);
   };
   const drum = (lx, lz, r, lh, color, y0 = CY, col = true) => {
     cyl(r, r, lh, color, lx, y0 + lh / 2, lz, M.chunkGroup, 12);
@@ -383,10 +390,10 @@ export function buildInterior(ctx) {
       box(0.58, 0.1, 0.06, GOLD, bx, h - 2.9, -d / 2 + 0.78);
       orb(bx, -d / 2 + 0.81, 0.12, GOLD, h - 1.6, null, 0.6);
     }
-    // 중앙 제단: 2단 단상 + 금테 + 제단 탁자
+    // 중앙 제단: 2단 단상(걷는 단상) + 금테 + 제단 탁자
     const altarW = Math.min(w * 0.52, 5.4);
     const daisZ = -d / 2 + 1.7;
-    solid(0, daisZ, altarW + 1.2, 2.1, 0.34, STONE);
+    dais(0, daisZ, altarW + 1.2, 2.1, 0.34, STONE);
     solid(0, daisZ - 0.15, altarW + 0.5, 1.45, 0.3, 0xb8a888, CY + 0.34, false);
     box(altarW + 0.56, 0.05, 1.5, GOLD, 0, CY + 0.365, daisZ - 0.15).castShadow = false;
     const tableZ = -d / 2 + 1.45, tableW = altarW * 0.68;
@@ -541,8 +548,8 @@ export function buildInterior(ctx) {
     baseboards();
     aisleRunner(-d / 2 + 2.7, Math.min(1.6, Math.max(1.1, w * 0.06)), 0x4a5a7a, 0xb8862e);
     const deskW = Math.min(w * 0.36, 4.4);
-    // 대청 단상 + 책상 + 의자
-    solid(0, -d / 2 + 1.7, deskW + 0.9, 1.7, 0.22, STONE);
+    // 대청 단상(걷는 단상) + 책상 + 의자
+    dais(0, -d / 2 + 1.7, deskW + 0.9, 1.7, 0.22, STONE);
     solid(0, -d / 2 + 1.75, deskW, 0.95, 0.8, DARK, CY + 0.22);
     box(deskW + 0.12, 0.08, 1.04, TRIM, 0, CY + 0.22 + 0.84, -d / 2 + 1.75);
     box(deskW + 0.04, 0.035, 0.05, GOLD, 0, CY + 0.22 + 0.8, -d / 2 + 1.75 + 0.52); // 책상 황동 앞테

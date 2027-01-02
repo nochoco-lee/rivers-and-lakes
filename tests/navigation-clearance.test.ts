@@ -529,8 +529,8 @@ test("문턱 경사로 배선: openBuilding 문 앞 두 경사로만 step으로 
   assert.equal((doorBlock.match(/\{ step: true \}/g) || []).length, 2, "문 앞 두 경사로 모두 { step: true }");
   assert.ok(!/addRamp\([^;]*"rough"[^;]*step/.test(hubTpl), "거친 비탈 경사로는 step이 아니다");
   assert.match(phys, /step: !!opts\.step/);
-  assert.equal((core.match(/if \(r\.step\) continue;/g) || []).length, 2,
-    "collision-core 의 surfaceHeightAtFrom·terrainAtFrom 둘 다 step 경사로를 건너뛴다");
+  assert.equal((core.match(/if \(r\.step\) continue;/g) || []).length, 3,
+    "collision-core 의 surfaceHeightAtFrom·terrainAtFrom·resolveCollidersFrom(비탈 밀어내기) 셋 다 step 경사로를 건너뛴다");
   // 레이아웃을 그대로 재현했을 때 step 경사로는 열린 건물당 문 앞 2단뿐 (산길·비탈·다리 경사로는 그대로)
   for (const layout of layouts) {
     const world = buildWorld(layout);

@@ -302,8 +302,8 @@ test("런타임 가드레일 코드가 유지된다 (sim·schedule·pathfinding 
   const layout = read("../src/game/hub-layout.js");
   assert.ok(sim.includes("clampToBuildingInterior") && sim.includes("openBuildingAt(S.openBuildings"),
     "sim.js 실내 배회 목표 클램프");
-  assert.ok(sim.includes("distP <= 105") && sim.includes("npcCollideRadius(S.doorZones"),
-    "sim.js 원거리 통근 충돌 해소 + NPC 반경");
+  assert.ok(sim.includes("resolveColliders(n.pos, npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), n.pos.y);"),
+    "sim.js 원거리 통근도 매번 충돌 해소 + NPC 반경 (2027-01-02)");
   assert.ok(sched.includes("safeNpcSpot"), "schedule.js 앵커·배치 정리");
   assert.ok(path.includes("npcCollideRadius(S.doorZones"), "pathfinding.js NPC 충돌 반경");
   assert.ok(tmpl.includes("doorZoneOf") && layout.includes("S.doorZones"), "문틈 통과 구역 등록");

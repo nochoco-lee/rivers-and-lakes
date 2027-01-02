@@ -6,6 +6,7 @@
 import { S } from "./state.js";
 import { clockOf, inferNpcJob } from "./rules.js";
 import { groundHeight } from "./physics.js";
+import { clearNpcSpawnSpot } from "./npc-grounding.js";
 import { currentWeatherEffects, shelterActivity } from "./weather.js";
 import { guestSeatFor } from "./indoor.js";
 import { safeNpcSpot } from "./wall-clearance.js";
@@ -336,6 +337,9 @@ export function placeNpcAtSchedule(npc, gameMin = S.gameMin) {
   const spot = safeNpcSpot(S.openBuildings || [], S.closedHalls || [], npc.pos.x, npc.pos.z, anchor.y ?? 0);
   npc.pos.x = spot.x; npc.pos.z = spot.z;
   npc.pos.y = groundHeight(npc.pos.x, npc.pos.z, (anchor.y ?? 0) + 0.55);
+  // 앵커 옆 배회 오프셋 자리가 가구·소품·성문 누각 등 충돌체 속이면 같은 층·같은 건물 안 빈 자리로 비킨다.
+  const clear = clearNpcSpawnSpot(npc.pos.x, npc.pos.z, npc.pos.y, { openBuildings: S.openBuildings || [], salt: `${npc.id}|place` });
+  if (clear) { npc.pos.x = clear.x; npc.pos.y = clear.y; npc.pos.z = clear.z; }
   npc.mesh.group.position.copy(npc.pos);
   npc.path = null; npc.target = null; npc.wanderT = 0;
 }

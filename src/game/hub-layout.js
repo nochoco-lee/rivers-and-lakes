@@ -11,7 +11,8 @@ import { waterMat, scaleWaterUV } from "./water.js";
 import { mountainPeak } from "./landforms.js";
 import { hubPeakColliderParts } from "./landform-shape.js";
 import { AssetManager } from "./assets.js";
-import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear } from "./physics.js";
+import { addCollider, addCircleCollider, addPlatform, addRamp, addWaterZone, colliders, safeSpawnNear, waterZones } from "./physics.js";
+import { carveWaterZonesByRects } from "./collision-core.js";
 import { WOOD, bamboo, makeNpc, tree } from "./characters.js";
 import { NPC_V2_HUBS } from "./npc-v2.js";
 import { buildInnVillage } from "./hub.js";
@@ -711,6 +712,14 @@ export function buildHubFromLayout(loc, layout) {
   if (loc && AVENUE_BATCH1_HUBS.includes(loc.id)) buildCityAvenuePilot(layout, loc);
   // 대도시 대로 생활화 2차(2027-01-02): 소주·성도·양주·금릉 — 같은 공용 빌더(avenueThemeFor)로 옵트인
   if (loc && AVENUE_BATCH2_HUBS.includes(loc.id)) buildCityAvenuePilot(layout, loc);
+  // 열린 전각이 운하·연못 물구역과 겹치면(수로 위에 전각을 세운 레이아웃) 실내 마루(수면 +0.18m)가
+  // 물 사각형 안에 들어가 플레이어가 들어가면 수영으로 가라앉았다 (2027-01-02 성도 6채·개봉 3채·제남 1채).
+  // 물구역에서 열린 전각 발자국을 도려내 실내·문턱을 마른 마루로 둔다 (물 평면 메시는 마루·기단 아래라 시각 변화 없음).
+  if ((S.openBuildings || []).length && waterZones.length) {
+    const carved = carveWaterZonesByRects(waterZones,
+      S.openBuildings.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ })));
+    waterZones.length = 0; waterZones.push(...carved);
+  }
   // NPC 배치 (데이터). 특수 역할(협객/도적/복수자)은 전역 참조와 이벤트를 연결한다.
   // 인물 프로필 레이어: 전 29거점(소림 포함)이 거점별 JSON(data/npc-profiles/{hubId}.json)을 미리 받아 둔
   // 캐시(npcProfilesFor)에서 읽는다 — 소림 프로필 디렉터리 통합(2026-12-31).

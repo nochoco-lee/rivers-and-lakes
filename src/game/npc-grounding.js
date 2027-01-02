@@ -10,10 +10,11 @@ import { colliders, groundHeight, spawnSurfaceHeight, waterAt } from "./physics.
 import { BODY_HEIGHT, STEP_TOLERANCE, STEP_UP, colliderContains } from "./collision-core.js";
 import {
   NPC_SUPPORT_SNAP_MAX, NPC_WANDER_STEP_MAX, NPC_WATER_DRY_MARGIN,
+  NPC_SPOT_CLEARANCE, NPC_SPOT_SEARCH_MAX,
   npcFeetInWater, npcSnapYSample, npcWanderCandidateOk,
 } from "./npc-grounding-rules.js";
 
-export { NPC_SUPPORT_SNAP_MAX, NPC_WANDER_STEP_MAX, NPC_WATER_DRY_MARGIN };
+export { NPC_SUPPORT_SNAP_MAX, NPC_WANDER_STEP_MAX, NPC_WATER_DRY_MARGIN, NPC_SPOT_CLEARANCE, NPC_SPOT_SEARCH_MAX };
 
 /** (x,z)에서 발끝 feetY 근처일 때 실제로 밟게 되는 지지면 높이 (지면·플랫폼·경사로 윗면). */
 export function npcSupportHeight(x, z, feetY) {
@@ -25,17 +26,71 @@ export function npcInWater(x, z, feetY) {
   return npcFeetInWater(waterAt(x, z), feetY);
 }
 
-/** 발끝이 가구·벽·단단한 충돌체 속에 들어갔는가 (resolveColliders 와 같은 판정). */
-export function npcSpotBlocked(x, z, feetY) {
+/** 발끝이 가구·벽·단단한 충돌체 속에 들어갔는가 (resolveColliders 와 같은 판정). margin > 0 이면 몸 반경 여유. */
+export function npcSpotBlockedMargin(x, z, feetY, margin = 0) {
   for (const c of colliders) {
     if (c.water) continue;
-    if (!colliderContains(c, x, z)) continue;
+    if (c.circle) {
+      if (Math.hypot(x - c.cx, z - c.cz) > c.r + margin) continue;
+    } else if (margin > 0) {
+      if (!(x > c.minX - margin && x < c.maxX + margin && z > c.minZ - margin && z < c.maxZ + margin)) continue;
+    } else if (!colliderContains(c, x, z)) continue;
     if (feetY >= c.top - STEP_TOLERANCE) continue;
     if (c.bottom != null && feetY + BODY_HEIGHT <= c.bottom) continue;
     if (c.step && c.top <= feetY + STEP_UP) continue;
     return true;
   }
   return false;
+}
+
+/** 발끝이 가구·벽·단단한 충돌체 속에 들어갔는가 (resolveColliders 와 같은 판정). */
+export function npcSpotBlocked(x, z, feetY) {
+  return npcSpotBlockedMargin(x, z, feetY, 0);
+}
+
+function openBuildingIndexAt(openBuildings, x, z) {
+  for (let i = 0; i < (openBuildings || []).length; i++) {
+    const b = openBuildings[i];
+    if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return i;
+  }
+  return -1;
+}
+function hashStr(s) {
+  let h = 2166136261 >>> 0;
+  for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+
+/**
+ * 스폰 자리가 가구·소품(책상·탁자·카운터·단상 밖 기물·항아리·우물·성문 누각 등) 충돌체 속이면
+ * 같은 층(단차 0.6m 이내)·같은 건물 안(열린 전각이면 발자국 안)의 가장 가까운 빈 자리로 비킨다.
+ * 소금(salt, 보통 npc.id)으로 방향을 달리해 같은 자리에 겹친 NPC 둘이 같은 곳으로 모이지 않게 한다.
+ * 이미 막혀 있지 않으면 null.
+ */
+export function clearNpcSpawnSpot(x, z, y, opts = {}) {
+  const { openBuildings = [], salt = 0 } = opts;
+  if (!npcSpotBlockedMargin(x, z, y, 0)) return null;
+  const region = openBuildingIndexAt(openBuildings, x, z);
+  const seed = typeof salt === "number" ? salt : hashStr(salt);
+  const a0 = ((seed % 628) / 100);
+  const find = (margin) => {
+    // 0.1m 링 간격: 0.2m 로 건너뛰면 대청 단상 앞 0.3m 띄 밖으로 밀려날 수 있다 (단상 위에 그대로 서게)
+    for (let r = 0.1; r <= NPC_SPOT_SEARCH_MAX + 1e-6; r += 0.1) {
+      const n = Math.max(16, Math.round((Math.PI * 2 * r) / 0.25));
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * Math.PI * 2;
+        const nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+        if (openBuildingIndexAt(openBuildings, nx, nz) !== region) continue;
+        const sup = groundHeight(nx, nz, y + 0.55);
+        if (Math.abs(sup - y) > NPC_SUPPORT_SNAP_MAX) continue;
+        if (npcInWater(nx, nz, sup)) continue;
+        if (npcSpotBlockedMargin(nx, nz, sup, margin)) continue;
+        return { x: nx, y: sup, z: nz };
+      }
+    }
+    return null;
+  };
+  return find(NPC_SPOT_CLEARANCE) || find(NPC_SPOT_CLEARANCE * 0) || null;
 }
 
 /**
