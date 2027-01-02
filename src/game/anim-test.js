@@ -6,6 +6,12 @@ import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig
 import { makeMaterials } from "./hero-materials.js";
 import { WEAPONS, buildWeapon } from "./hero-weapons.js";
 import { SWORD_CATALOG, SWORD_BY_ID } from "./sword-catalog.js";
+import { DAO_CATALOG, DAO_BY_ID } from "./dao-catalog.js";
+import { STAFF_CATALOG, STAFF_BY_ID } from "./staff-catalog.js";
+import { SPEAR_CATALOG, SPEAR_BY_ID } from "./spear-catalog.js";
+import { HIDDEN_WEAPON_CATALOG, HIDDEN_WEAPON_BY_ID } from "./hidden-weapon-catalog.js";
+import { createHiddenWeaponInstancedMesh } from "./hidden-weapons-fx.js";
+import { sampleHiddenVolley, HIDDEN_VOLLEY_MAX, hiddenVolleyProfile } from "./hidden-volley-rules.js";
 import { ANIM_PACK_FILES, registerMartialAnimPacks } from "./martial-anim.js";
 import {
   resolveVfxProfile, getRangedIndicator, getVfxCounts, TIER_SPECS, VFX_PROFILES,
@@ -40,6 +46,7 @@ const vfxNeedleBadge = $("vfxNeedleBadge");
 const vfxParticleBadge = $("vfxParticleBadge");
 const vfxHud = $("vfxHud");
 const swordSelect = $("swordSelect");
+const daoSelect = $("daoSelect"), staffSelect = $("staffSelect"), spearSelect = $("spearSelect"), hiddenSelect = $("hiddenSelect");
 const vfxHudName = $("vfxHudName");
 const vfxHudRanged = $("vfxHudRanged");
 const vfxHudParticles = $("vfxHudParticles");
@@ -253,6 +260,9 @@ function setWeapon(kind) {
     b.classList.toggle("on", (b.dataset.weapon || "") === currentWeaponKind);
   }
   if (swordSelect) swordSelect.value = SWORD_BY_ID[currentWeaponKind] ? currentWeaponKind : "";
+  if (daoSelect) daoSelect.value = DAO_BY_ID[currentWeaponKind] ? currentWeaponKind : "";
+  if (staffSelect) staffSelect.value = STAFF_BY_ID[currentWeaponKind] ? currentWeaponKind : "";
+  if (spearSelect) spearSelect.value = SPEAR_BY_ID[currentWeaponKind] ? currentWeaponKind : "";
   if (!B || !materials) return;
   if (currentWeaponObj) {
     for (const o of [currentWeaponObj.hand, currentWeaponObj.stowed, currentWeaponObj.sheathed]) o.removeFromParent();
@@ -375,6 +385,7 @@ function setVfxTier(tier) {
   const n = Number(tier);
   if (![1, 2, 3, 4].includes(n) || n === vfxTier) return;
   vfxTier = n;
+  updateHiddenVolley(hiddenElapsed);
   if (activeEntry) {
     // 같은 시점에서 경지만 교체 — 즉시 단계 차이를 비교할 수 있게
     startActiveClip(scrubTime);
@@ -449,6 +460,10 @@ function selectClip(name) {
   renderMeta(entry);
   if (entry.meta?.weapon === "sword" && SWORD_BY_ID[currentWeaponKind]) {
     setWeapon(currentWeaponKind);
+  } else if (entry.meta?.weapon === "dao" && DAO_BY_ID[currentWeaponKind]) {
+    setWeapon(currentWeaponKind);
+  } else if (entry.meta?.weapon === "staff" && (STAFF_BY_ID[currentWeaponKind] || SPEAR_BY_ID[currentWeaponKind])) {
+    setWeapon(currentWeaponKind);
   } else if (entry.meta?.weapon && entry.meta.weapon !== "unarmed" && WEAPONS[entry.meta.weapon]) {
     setWeapon(entry.meta.weapon);
   } else if (entry.meta?.weapon === "unarmed") {
@@ -522,6 +537,31 @@ if (swordSelect) {
     swordSelect.appendChild(opt);
   }
   swordSelect.addEventListener("change", () => setWeapon(swordSelect.value || "sword"));
+}
+
+// ---------- 투척 암기: 손 부착 없이 경지별 발사체 특수효과 ----------
+const hiddenFxPool = new Map();
+let activeHiddenFx = null, hiddenElapsed = 0;
+function setHiddenVolley(id) {
+  if (activeHiddenFx) { activeHiddenFx.mesh.visible = false; activeHiddenFx = null; }
+  if (hiddenSelect) hiddenSelect.value = id && HIDDEN_WEAPON_BY_ID[id] ? id : "";
+  if (!id || !HIDDEN_WEAPON_BY_ID[id]) return;
+  let fx = hiddenFxPool.get(id);
+  if (!fx) { fx = createHiddenWeaponInstancedMesh(id, HIDDEN_VOLLEY_MAX); scene.add(fx.mesh); hiddenFxPool.set(id, fx); }
+  fx.mesh.visible = true; activeHiddenFx = fx; hiddenElapsed = 0; updateHiddenVolley(0);
+}
+function updateHiddenVolley(t) { if (activeHiddenFx) activeHiddenFx.updateVolley(sampleHiddenVolley(vfxTier, t), t); }
+function fillWeaponSelect(el, catalog, fallback) {
+  if (!el) return;
+  for (const w of catalog) { const o=document.createElement("option"); o.value=w.id; o.textContent=`${w.name}(${w.hanja})`; el.appendChild(o); }
+  el.addEventListener("change", () => setWeapon(el.value || fallback));
+}
+fillWeaponSelect(daoSelect, DAO_CATALOG, "dao");
+fillWeaponSelect(staffSelect, STAFF_CATALOG, "staff");
+fillWeaponSelect(spearSelect, SPEAR_CATALOG, "staff");
+if (hiddenSelect) {
+  for (const h of HIDDEN_WEAPON_CATALOG) { const o=document.createElement("option"); o.value=h.id; o.textContent=`${h.name}(${h.hanja}) · 경지별 발사`; hiddenSelect.appendChild(o); }
+  hiddenSelect.addEventListener("change", () => setHiddenVolley(hiddenSelect.value || ""));
 }
 
 async function init() {
@@ -615,7 +655,7 @@ async function init() {
     scene, camera, renderer, rig, model, selectClip, vfx, orbit, updateCamera, CAM_PRESETS,
     setTier: setVfxTier,
     setVfxEnabled,
-    setPreset,
+    setPreset, setWeapon, setHiddenVolley, hiddenVolleyProfile,
     setScrub(t) {
       if (!activeEntry) return;
       playing = false;
@@ -710,6 +750,7 @@ function loop(now) {
     if (toastTimer === 0) hitToastEl.classList.remove("show");
   }
 
+  if (activeHiddenFx && playing) { hiddenElapsed += dt * speed; updateHiddenVolley(hiddenElapsed); }
   renderer.render(scene, camera);
 }
 
