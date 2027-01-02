@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "count": 3,
+  "convention": {
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "forwardAxis": "+Z",
+    "unit": "meters"
+  },
+  "props": [
+    {
+      "id": "fishing_rod",
+      "name": "대나무 낚싯대",
+      "activity": "fishing",
+      "length": 1.95,
+      "description": "그립 중심 원점, +Z 방향으로 가늘어지는 황죽 낚싯대 + 붉은 손잡이끈 + 황동 릴",
+      "file": "assets/models/props/fishing_rod.gltf",
+      "bytes": 23839,
+      "triangles": 148,
+      "bounds": {
+        "min": [
+          -0.022,
+          -0.4616,
+          -0.24
+        ],
+        "max": [
+          0.022,
+          0.0222,
+          1.735
+        ]
+      }
+    },
+    {
+      "id": "caught_fish",
+      "name": "강호 잉어",
+      "activity": "fishing",
+      "length": 0.46,
+      "description": "배 중심 원점, +Z 머리 방향, 청은색 등·밝은 배·붉은 지느러미 저폴리곤 물고기",
+      "file": "assets/models/props/caught_fish.gltf",
+      "bytes": 5730,
+      "triangles": 29,
+      "bounds": {
+        "min": [
+          -0.105,
+          -0.082,
+          -0.24
+        ],
+        "max": [
+          0.105,
+          0.125,
+          0.22
+        ]
+      }
+    },
+    {
+      "id": "herb_bundle",
+      "name": "영초 약초 다발",
+      "activity": "herbalism",
+      "length": 0.36,
+      "description": "줄기 그립 원점, 흙 묻은 뿌리(-Z) + 청록 약초 잎·금빛 봉오리(+Z)",
+      "file": "assets/models/props/herb_bundle.gltf",
+      "bytes": 8023,
+      "triangles": 44,
+      "bounds": {
+        "min": [
+          -0.0769,
+          -0.0904,
+          -0.13
+        ],
+        "max": [
+          0.095,
+          0.0904,
+          0.221
+        ]
+      }
+    }
+  ]
+}
