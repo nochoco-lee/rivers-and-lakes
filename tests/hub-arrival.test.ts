@@ -116,7 +116,10 @@ test("도착 영역끼리 겹치지 않는다 (전 거점 쌍)", () => {
   const scale = geography.worldScaleMetersPerDegree, o = geography.origin;
   const rects = geography.hubs.map((h: any) => {
     const cx = (h.lon - o.lon) * scale, cz = -(h.lat - o.lat) * scale;
-    const b = boundsOf(h.id);
+    const lay = layouts.find((l: any) => l.id === h.id);
+    // Batch A 템플릿 선배치 7거점은 레이아웃 bounds 대신 코어 hubBounds(기본 [-48,48]) 미러
+    const b = lay ? lay.bounds : (() => { const q = hubBounds(h.id);
+      return { minX: q[0], maxX: q[1], minZ: q[2], maxZ: q[3] }; })();
     return { id: h.id, minX: cx + b.minX - 12, maxX: cx + b.maxX + 12,
       minZ: cz + b.minZ - 12, maxZ: cz + b.maxZ + 12 };
   });

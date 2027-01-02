@@ -2996,6 +2996,749 @@
     "dedicated": false,
     "priority": "P2"
    }
+  },
+  {
+   "id": "namgung_iron_sword12",
+   "name": "철검십이식",
+   "icon": "🗡",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "남궁 입문 검법. 화려함을 버린 십이 초식의 철검이 빈틈없이 이어진다.",
+   "manualItem": "manual_namgung_iron_sword12",
+   "bonusPerStage": {
+    "attack": 4
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "namgung",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "namgung_npc3",
+   "teacherName": "남궁세가 수제자 남궁하",
+   "teacherPlace": "남궁세가 산문 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.12,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "namgung_changung_sword",
+   "name": "창궁무애검법",
+   "icon": "⚔",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "남궁 중급 검법. 창공을 가르듯 막힘없이 이어지는 검세가 무리를 휩쓴다.",
+   "manualItem": "manual_namgung_changung_sword",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.06,
+    "energyCost": 0.98,
+    "learnDifficulty": 4
+   },
+   "sect": "namgung",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "namgung_iron_sword12",
+   "requiredContribution": 30,
+   "teacherNpcId": "namgung_npc2",
+   "teacherName": "남궁세가 장로 남궁진",
+   "teacherPlace": "남궁세가 대전 앞",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.08,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "namgung_imperial_sword",
+   "name": "제왕검형",
+   "icon": "👑",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "남궁 상승 절기. 제왕이 천하를 호령하듯 묵직한 한 검이 한 상대를 누른다.",
+   "manualItem": "manual_namgung_imperial_sword",
+   "bonusPerStage": {
+    "attack": 9,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.02,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "namgung",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "namgung_changung_sword",
+   "requiredContribution": 90,
+   "teacherNpcId": "namgung_npc1",
+   "teacherName": "남궁 가주 남궁태",
+   "teacherPlace": "남궁세가 대전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_heavy",
+    "timeScale": 0.95,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "peng_tiger_blade",
+   "name": "오호단문도",
+   "icon": "🔪",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "팽가 입문 도법. 다섯 마리 호랑이를 베듯 크게 휘두르는 실전 도법.",
+   "manualItem": "manual_peng_tiger_blade",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "peng",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "peng_npc3",
+   "teacherName": "팽가 수제자 팽석",
+   "teacherPlace": "하북팽가 산문 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 1.0,
+    "weapon": "dao"
+   }
+  },
+  {
+   "id": "peng_honwon_art",
+   "name": "혼원벽력신공",
+   "icon": "⚡",
+   "kind": "qigong",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "desc": "팽가 중급 내공. 혼원의 기운에 벼락 같은 힘을 실어 오래 버틴다.",
+   "manualItem": "manual_peng_honwon_art",
+   "bonusPerStage": {
+    "maxHp": 10,
+    "attack": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.98,
+    "learnDifficulty": 4
+   },
+   "sect": "peng",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "peng_tiger_blade",
+   "requiredContribution": 30,
+   "teacherNpcId": "peng_npc2",
+   "teacherName": "팽가 장로 팽호",
+   "teacherPlace": "하북팽가 내당",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 1.0
+   }
+  },
+  {
+   "id": "peng_tiger_king_blade",
+   "name": "호왕패도",
+   "icon": "🐯",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "팽가 상승 도법. 산군 호랑이의 기세로 한 상대를 찍어 누르는 패도.",
+   "manualItem": "manual_peng_tiger_king_blade",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 0.96,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "peng",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "peng_honwon_art",
+   "requiredContribution": 90,
+   "teacherNpcId": "peng_npc1",
+   "teacherName": "팽가 가주 팽천웅",
+   "teacherPlace": "하북팽가 대전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "dao_cleave",
+    "timeScale": 0.9,
+    "weapon": "dao"
+   }
+  },
+  {
+   "id": "zhuge_qimun_formation",
+   "name": "기문진식",
+   "icon": "🧭",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "제갈 입문 검진. 기문의 여덟 자리를 밟으며 상대의 빈틈을 찾는다.",
+   "manualItem": "manual_zhuge_qimun_formation",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.04,
+    "energyCost": 0.98,
+    "learnDifficulty": 3
+   },
+   "sect": "zhuge",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "zhuge_npc3",
+   "teacherName": "제갈세가 수제자 제갈연",
+   "teacherPlace": "제갈세가 기문정",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.05,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "zhuge_cheonki_step",
+   "name": "천기보법",
+   "icon": "👣",
+   "kind": "lightness",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "제갈 중급 보법. 산천의 기운을 읽어 천기의 흐름을 타고 자리를 옮긴다.",
+   "manualItem": "manual_zhuge_cheonki_step",
+   "bonusPerStage": {
+    "maxEnergy": 16,
+    "attack": 3
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 0.86,
+    "learnDifficulty": 4
+   },
+   "sect": "zhuge",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "zhuge_qimun_formation",
+   "requiredContribution": 30,
+   "teacherNpcId": "zhuge_npc2",
+   "teacherName": "제갈세가 장로 제갈기",
+   "teacherPlace": "제갈세가 기문정",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_dash",
+    "timeScale": 1.18
+   }
+  },
+  {
+   "id": "zhuge_eight_gate_art",
+   "name": "팔진도갑술",
+   "icon": "🗺",
+   "kind": "qigong",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "desc": "제갈 상승 기문술. 여덟 문과 갑옷을 겹쳐 세워 진 안의 기운을 단단히 지킨다.",
+   "manualItem": "manual_zhuge_eight_gate_art",
+   "bonusPerStage": {
+    "maxHp": 12,
+    "energyRegen": 0.8,
+    "attack": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "zhuge",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "zhuge_cheonki_step",
+   "requiredContribution": 90,
+   "teacherNpcId": "zhuge_npc1",
+   "teacherName": "제갈 가주 제갈현",
+   "teacherPlace": "제갈세가 기문정",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.9
+   }
+  },
+  {
+   "id": "murong_yipi_palm",
+   "name": "이피지도",
+   "icon": "🌀",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "모용 입문 장법. 별자리를 옮기며 상대의 힘을 비껴 받아낸다.",
+   "manualItem": "manual_murong_yipi_palm",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.06,
+    "energyCost": 0.98,
+    "learnDifficulty": 3
+   },
+   "sect": "murong",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "murong_npc3",
+   "teacherName": "모용세가 수제자 모용연",
+   "teacherPlace": "모용세가 연자오 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1.05
+   }
+  },
+  {
+   "id": "murong_dujeon_palm",
+   "name": "두전성이",
+   "icon": "✨",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "모용 중급 장법. 북두를 옮기듯 장력이 사방으로 흩어져 상대의 중심을 무너뜨린다.",
+   "manualItem": "manual_murong_dujeon_palm",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 1.02,
+    "energyCost": 0.97,
+    "learnDifficulty": 4
+   },
+   "sect": "murong",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "murong_yipi_palm",
+   "requiredContribution": 30,
+   "teacherNpcId": "murong_npc2",
+   "teacherName": "모용세가 장로 모용수",
+   "teacherPlace": "모용세가 연자오 대전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1.0
+   }
+  },
+  {
+   "id": "murong_yeonjao_sword",
+   "name": "연자오참검",
+   "icon": "🗡",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "모용 상승 검법. 연자오의 물결처럼 검광이 꺾이며 한 상대를 베어낸다.",
+   "manualItem": "manual_murong_yeonjao_sword",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxEnergy": 5
+   },
+   "balance": {
+    "speed": 1.04,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "murong",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "murong_dujeon_palm",
+   "requiredContribution": 90,
+   "teacherNpcId": "murong_npc1",
+   "teacherName": "모용 가주 모용복",
+   "teacherPlace": "모용세가 연자오 대전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_heavy",
+    "timeScale": 1.0,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "huangbo_thunder_palm",
+   "name": "벽력신장",
+   "icon": "⚡",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "황보 입문 장법. 손끝에서 벼락이 터지듯 한 상대를 찌른다.",
+   "manualItem": "manual_huangbo_thunder_palm",
+   "bonusPerStage": {
+    "attack": 5,
+    "maxHp": 2
+   },
+   "balance": {
+    "speed": 1.04,
+    "energyCost": 1.0,
+    "learnDifficulty": 3
+   },
+   "sect": "huangbo",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "huangbo_npc3",
+   "teacherName": "황보세가 수제자 황보걸",
+   "teacherPlace": "황보세가 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1.08
+   }
+  },
+  {
+   "id": "huangbo_cheonwang_fist",
+   "name": "천왕권",
+   "icon": "👊",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "황보 중급 권법. 천왕이 호령하듯 묵직한 쌍권이 무리를 밀어낸다.",
+   "manualItem": "manual_huangbo_cheonwang_fist",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxHp": 6
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.98,
+    "learnDifficulty": 4
+   },
+   "sect": "huangbo",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "huangbo_thunder_palm",
+   "requiredContribution": 30,
+   "teacherNpcId": "huangbo_npc2",
+   "teacherName": "황보세가 장로 황보철",
+   "teacherPlace": "황보세가 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "core",
+    "family": "fist_horse_twin",
+    "timeScale": 1.0
+   }
+  },
+  {
+   "id": "huangbo_golden_fist",
+   "name": "금나파옥권",
+   "icon": "🥇",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "황보 상승 권법. 금강의 손아귀로 옥을 부수듯 한 상대를 꺾는다.",
+   "manualItem": "manual_huangbo_golden_fist",
+   "bonusPerStage": {
+    "attack": 9,
+    "maxHp": 4
+   },
+   "balance": {
+    "speed": 0.98,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "huangbo",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "huangbo_cheonwang_fist",
+   "requiredContribution": 90,
+   "teacherNpcId": "huangbo_npc1",
+   "teacherName": "황보 가주 황보열",
+   "teacherPlace": "황보세가 대전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "core",
+    "family": "fist_horse_twin",
+    "timeScale": 0.92
+   }
+  },
+  {
+   "id": "mandok_poison_claw",
+   "name": "만독수",
+   "icon": "☠",
+   "kind": "palm",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "만독문 입문 독수. 만 가지 독을 손톱에 먹여 은밀히 상하게 한다.",
+   "manualItem": "manual_mandok_poison_claw",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.06,
+    "energyCost": 0.96,
+    "learnDifficulty": 3
+   },
+   "sect": "mandok",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "mandok_npc3",
+   "teacherName": "만독문 접선책 독아",
+   "teacherPlace": "만독문 독장 앞",
+   "specialTeacher": false,
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_claw",
+    "timeScale": 1.06
+   }
+  },
+  {
+   "id": "mandok_cheondok_art",
+   "name": "천독귀종",
+   "icon": "🦂",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "만독문 중급 독공. 천 가지 독이 한곳으로 모여 넓게 번진다.",
+   "manualItem": "manual_mandok_cheondok_art",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxEnergy": 6
+   },
+   "balance": {
+    "speed": 1.05,
+    "energyCost": 0.92,
+    "learnDifficulty": 4
+   },
+   "sect": "mandok",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "mandok_poison_claw",
+   "requiredCredit": 25,
+   "teacherNpcId": "mandok_npc2",
+   "teacherName": "만독문 장로 독사수",
+   "teacherPlace": "만독문 독장",
+   "specialTeacher": false,
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_fan",
+    "timeScale": 1.05
+   }
+  },
+  {
+   "id": "mandok_ten_poison_script",
+   "name": "만독진경",
+   "icon": "📜",
+   "kind": "hidden",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "hidden",
+   "origin": "sect",
+   "desc": "만독문 상승 절기. 만독의 진수를 깨달아 독기가 손끝에서 폭발한다.",
+   "manualItem": "manual_mandok_ten_poison_script",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxEnergy": 8
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 0.9,
+    "learnDifficulty": 5
+   },
+   "sect": "mandok",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "mandok_cheondok_art",
+   "requiredCredit": 40,
+   "teachItemId": "antidote",
+   "teachItemCount": 1,
+   "teacherNpcId": "mandok_npc1",
+   "teacherName": "만독문 문주 만독노인",
+   "teacherPlace": "만독문 독장 안",
+   "specialTeacher": true,
+   "taboo": "poison",
+   "anim": {
+    "pack": "anims_hidden",
+    "family": "hidden_throw",
+    "timeScale": 1.05
+   }
+  },
+  {
+   "id": "sima_qimun_array",
+   "name": "사마기문진",
+   "icon": "🔮",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "사마 입문 검진. 사도의 기문을 그려 상대를 진 안에 가둔다.",
+   "manualItem": "manual_sima_qimun_array",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 4
+   },
+   "balance": {
+    "speed": 1.02,
+    "energyCost": 0.98,
+    "learnDifficulty": 3
+   },
+   "sect": "sima",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredCredit": 10,
+   "teacherNpcId": "sima_npc3",
+   "teacherName": "사마세가 수제자 사마린",
+   "teacherPlace": "사마세가 사도 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.02,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "sima_amyeong_sword",
+   "name": "암영필법",
+   "icon": "🖋",
+   "kind": "sword",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "사마 중급 검법. 어둠의 그림자로 붓을 놀리듯 상대의 숨을 찍는다.",
+   "manualItem": "manual_sima_amyeong_sword",
+   "bonusPerStage": {
+    "attack": 6,
+    "maxEnergy": 3
+   },
+   "balance": {
+    "speed": 1.12,
+    "energyCost": 0.96,
+    "learnDifficulty": 4
+   },
+   "sect": "sima",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "sima_qimun_array",
+   "requiredCredit": 25,
+   "teacherNpcId": "sima_npc2",
+   "teacherName": "사마세가 장로 사마혼",
+   "teacherPlace": "사마세가 사도 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.16,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "sima_yinyang_art",
+   "name": "사마음양공",
+   "icon": "☯",
+   "kind": "qigong",
+   "faction": "sapa",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "desc": "사마 상승 내공. 음양을 뒤집어 상대의 기운을 흐트러뜨리고 자신을 지킨다.",
+   "manualItem": "manual_sima_yinyang_art",
+   "bonusPerStage": {
+    "maxHp": 12,
+    "energyRegen": 0.8,
+    "attack": 3
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.95,
+    "learnDifficulty": 5
+   },
+   "sect": "sima",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "sima_amyeong_sword",
+   "requiredCredit": 40,
+   "teacherNpcId": "sima_npc1",
+   "teacherName": "사마 가주 사마암",
+   "teacherPlace": "사마세가 사도 대전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.92
+   }
   }
  ]
 }

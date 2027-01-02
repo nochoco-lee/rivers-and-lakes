@@ -593,7 +593,9 @@ test("지리 데이터: data/geography.json과 코어 상수가 일치하고 실
   const data = JSON.parse(readFileSync(new URL("../data/geography.json", import.meta.url), "utf8"));
   assert.equal(data.schemaVersion, 1);
   assert.deepEqual(data, JSON.parse(JSON.stringify(GEOGRAPHY)));
-  assert.equal(GEOGRAPHY.hubs.length, 29); // 2026-12-29 양주·남경·무한·중경·제남 5곳 추가
+  // 2026-12-29 양주·남경·무한·중경·제남 5곳 추가 → 29.
+  // 2027-01-02 로드맵 21절 Batch A: 5대세가·사파 본진 7거점(남궁·팽·제갈·모용·황보·만독·사마) 추가 → 36.
+  assert.equal(GEOGRAPHY.hubs.length, 36);
   // 실제 지리: 항주는 서안보다 동쪽·남쪽, 북해빙궁은 가장 북쪽, 남만은 가장 남쪽
   assert.ok(hubGeo("hangzhou")!.lon > hubGeo("xian")!.lon);
   assert.ok(hubGeo("hangzhou")!.lat < hubGeo("xian")!.lat);

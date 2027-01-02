@@ -257,6 +257,97 @@
    "contactNameIncludes": [
     "수적 두목"
    ]
+  },
+  {
+   "id": "namgung",
+   "name": "남궁세가",
+   "faction": "jeongpa",
+   "homeHubId": "namgung",
+   "desc": "안휘의 강검 명가. 중검의 철학으로 정파 검술의 정통을 세우고 무림맹 정치의 한 축을 맡는다.",
+   "representativeArtId": "namgung_changung_sword",
+   "contactNameIncludes": [
+    "남궁 가주",
+    "남궁세가 장로",
+    "남궁세가 수제자"
+   ]
+  },
+  {
+   "id": "peng",
+   "name": "하북팽가",
+   "faction": "jeongpa",
+   "homeHubId": "peng",
+   "desc": "하북의 패도 명가. 호랑이를 벗 삼아 도법을 닦고 황보세가와 견제한다.",
+   "representativeArtId": "peng_honwon_art",
+   "contactNameIncludes": [
+    "팽가 가주",
+    "팽가 장로",
+    "팽가 수제자"
+   ]
+  },
+  {
+   "id": "zhuge",
+   "name": "제갈세가",
+   "faction": "jeongpa",
+   "homeHubId": "zhuge",
+   "desc": "호북 양양의 기문 명가. 진식과 기관, 조사로 사마세가와 숙적이다.",
+   "representativeArtId": "zhuge_cheonki_step",
+   "contactNameIncludes": [
+    "제갈 가주",
+    "제갈세가 장로",
+    "제갈세가 수제자"
+   ]
+  },
+  {
+   "id": "murong",
+   "name": "모용세가",
+   "faction": "jeongpa",
+   "homeHubId": "murong",
+   "desc": "소주 연자오의 세가. 두전성이로 이름났으며 옛 연나라 복위의 야심을 감춘다.",
+   "representativeArtId": "murong_dujeon_palm",
+   "contactNameIncludes": [
+    "모용 가주",
+    "모용세가 장로",
+    "모용세가 수제자"
+   ]
+  },
+  {
+   "id": "huangbo",
+   "name": "황보세가",
+   "faction": "jeongpa",
+   "homeHubId": "huangbo",
+   "desc": "산동 제남의 권장 명가. 금나와 권장으로 이름났고 하북팽가와 라이벌이다.",
+   "representativeArtId": "huangbo_cheonwang_fist",
+   "contactNameIncludes": [
+    "황보 가주",
+    "황보세가 장로",
+    "황보세가 수제자"
+   ]
+  },
+  {
+   "id": "mandok",
+   "name": "만독문",
+   "faction": "sapa",
+   "homeHubId": "mandok",
+   "desc": "남만과 점창 접경의 사파 독문. 만 가지 독을 다루며 사천당가와 오랜 숙원을 쌓았다.",
+   "representativeArtId": "mandok_cheondok_art",
+   "contactNameIncludes": [
+    "만독문 문주",
+    "만독문 장로",
+    "만독문 접선책"
+   ]
+  },
+  {
+   "id": "sima",
+   "name": "사마세가",
+   "faction": "sapa",
+   "homeHubId": "sima",
+   "desc": "중원 외곽 사도의 명가. 사도맹 참모 장원을 배출하고 제갈세가와 숙적이다.",
+   "representativeArtId": "sima_amyeong_sword",
+   "contactNameIncludes": [
+    "사마 가주",
+    "사마세가 장로",
+    "사마세가 수제자"
+   ]
   }
  ],
  "origins": [

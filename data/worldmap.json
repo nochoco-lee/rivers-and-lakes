@@ -948,6 +948,230 @@
      "line": "대명호와 표돌천을 내려다보는 제남의 명루요."
     }
    ]
+  },
+  {
+   "id": "namgung",
+   "name": "남궁세가",
+   "region": "안휘 합비",
+   "faction": "jeongpa",
+   "kind": "sect",
+   "template": "mountain_sect",
+   "mapX": 67,
+   "mapY": 52,
+   "desc": "안휘의 강검 명가. 중검의 철학으로 무림맹 정파 정치의 한 축을 세운다.",
+   "travelPoint": {
+    "x": 0,
+    "z": 25
+   },
+   "npcs": [
+    {
+     "name": "남궁 가주 남궁태",
+     "role": "martial",
+     "line": "남궁세가의 문은 검을 아는 자에게만 열린다. 무림맹의 일은 이 몸이 맡는다."
+    },
+    {
+     "name": "남궁세가 장로 남궁진",
+     "role": "martial",
+     "line": "철검은 화려하지 않으나 십이식이 이어지면 빈틈이 없다."
+    },
+    {
+     "name": "남궁세가 수제자 남궁하",
+     "role": "martial",
+     "line": "가주님은 대전에서 손님을 기다리신다. 검을 거두고 들어가시오."
+    }
+   ]
+  },
+  {
+   "id": "peng",
+   "name": "하북팽가",
+   "region": "하북",
+   "faction": "jeongpa",
+   "kind": "sect",
+   "template": "mountain_sect",
+   "mapX": 66,
+   "mapY": 43,
+   "desc": "하북의 패도 명가. 호랑이를 벗 삼아 도법을 닦고 황보세가와 견제한다.",
+   "travelPoint": {
+    "x": 0,
+    "z": 25
+   },
+   "npcs": [
+    {
+     "name": "팽가 가주 팽천웅",
+     "role": "martial",
+     "line": "하북의 산은 호랑이가 많다. 오호단문도는 그 호랑이에게 배운 도법이다."
+    },
+    {
+     "name": "팽가 장로 팽호",
+     "role": "martial",
+     "line": "황보세가 놈들이 또 금나를 자랑하러 왔는가?"
+    },
+    {
+     "name": "팽가 수제자 팽석",
+     "role": "martial",
+     "line": "호랑이 사냥은 겁쟁이한테 맡기지 않는다."
+    }
+   ]
+  },
+  {
+   "id": "zhuge",
+   "name": "제갈세가",
+   "region": "호북 양양",
+   "faction": "jeongpa",
+   "kind": "sect",
+   "template": "mountain_sect",
+   "mapX": 62,
+   "mapY": 51,
+   "desc": "양양의 기문 명가. 진식과 기관, 조사로 사마세가와 숙적이다.",
+   "travelPoint": {
+    "x": 0,
+    "z": 25
+   },
+   "npcs": [
+    {
+     "name": "제갈 가주 제갈현",
+     "role": "martial",
+     "line": "기문은 하늘의 이치를 적은 글이다. 사마세가가 탐내는 이유도 그 때문이지."
+    },
+    {
+     "name": "제갈세가 장로 제갈기",
+     "role": "martial",
+     "line": "기관진식을 밟으면 한 치 앞도 보이지 않는다."
+    },
+    {
+     "name": "제갈세가 수제자 제갈연",
+     "role": "martial",
+     "line": "천기보법은 산천의 기운을 읽는 데서 시작된다."
+    }
+   ]
+  },
+  {
+   "id": "murong",
+   "name": "모용세가 연자오",
+   "region": "소주 연자오",
+   "faction": "jeongpa",
+   "kind": "sect",
+   "template": "mountain_sect",
+   "mapX": 74,
+   "mapY": 56,
+   "desc": "소주 연자오의 세가. 두전성이의 명성 뒤로 옛 연나라 복위의 야심을 감춘다.",
+   "travelPoint": {
+    "x": 0,
+    "z": 25
+   },
+   "npcs": [
+    {
+     "name": "모용 가주 모용복",
+     "role": "martial",
+     "line": "연자오의 물길은 오래된 꿈을 싣고 흐른다."
+    },
+    {
+     "name": "모용세가 장로 모용수",
+     "role": "martial",
+     "line": "두전성이는 별을 옮기듯 상대의 중심을 흩는다."
+    },
+    {
+     "name": "모용세가 수제자 모용연",
+     "role": "martial",
+     "line": "가주님의 뜻은 아직 강호에 드러내지 않는다."
+    }
+   ]
+  },
+  {
+   "id": "huangbo",
+   "name": "황보세가",
+   "region": "산동 제남",
+   "faction": "jeongpa",
+   "kind": "sect",
+   "template": "mountain_sect",
+   "mapX": 70,
+   "mapY": 42,
+   "desc": "제남의 권장 명가. 금나와 권장으로 이름났고 하북팽가와 라이벌이다.",
+   "travelPoint": {
+    "x": 0,
+    "z": 25
+   },
+   "npcs": [
+    {
+     "name": "황보 가주 황보열",
+     "role": "martial",
+     "line": "산동의 권장은 황보세가 소리 한 번이면 그쳤다."
+    },
+    {
+     "name": "황보세가 장로 황보철",
+     "role": "martial",
+     "line": "벽력신장은 손끝에서 천둥을 일으킨다."
+    },
+    {
+     "name": "황보세가 수제자 황보걸",
+     "role": "martial",
+     "line": "천왕권을 익히려면 금나의 기반부터 쌓아야 한다."
+    }
+   ]
+  },
+  {
+   "id": "mandok",
+   "name": "만독문",
+   "region": "남만 접경",
+   "faction": "sapa",
+   "kind": "sect",
+   "template": "mountain_sect",
+   "mapX": 49,
+   "mapY": 62,
+   "desc": "남만과 점창 접경의 사파 독문. 만 가지 독을 다루며 사천당가와 숙원을 쌓았다.",
+   "travelPoint": {
+    "x": 0,
+    "z": 25
+   },
+   "npcs": [
+    {
+     "name": "만독문 문주 만독노인",
+     "role": "sapa",
+     "line": "만 가지 독이라… 네 몸에는 몇 가지나 들었겠느냐?"
+    },
+    {
+     "name": "만독문 장로 독사수",
+     "role": "sapa",
+     "line": "점창과 남만의 길목은 독에게 편한 곳이지."
+    },
+    {
+     "name": "만독문 접선책 독아",
+     "role": "sapa",
+     "line": "사천당가의 독은 정제됐고, 우리 독은 살아 있다."
+    }
+   ]
+  },
+  {
+   "id": "sima",
+   "name": "사마세가",
+   "region": "중원 사도",
+   "faction": "sapa",
+   "kind": "sect",
+   "template": "mountain_sect",
+   "mapX": 64,
+   "mapY": 50,
+   "desc": "중원 외곽 사도의 명가. 사도맹 참모 장원을 배출하고 제갈세가와 숙적이다.",
+   "travelPoint": {
+    "x": 0,
+    "z": 25
+   },
+   "npcs": [
+    {
+     "name": "사마 가주 사마암",
+     "role": "sapa",
+     "line": "칼은 대놓고 겨루는 도구가 아니다. 사도맹의 참모 장원도 그걸 안다."
+    },
+    {
+     "name": "사마세가 장로 사마혼",
+     "role": "sapa",
+     "line": "제갈세가가 기문을 자랑할수록 우리 사마기문진의 값이 오르지."
+    },
+    {
+     "name": "사마세가 수제자 사마린",
+     "role": "sapa",
+     "line": "암영필법은 종이 위에 먹을 찍지 않고 상대의 숨에 찍는다."
+    }
+   ]
   }
  ],
  "routes": [
@@ -1210,6 +1434,76 @@
    "from": "jinan",
    "to": "yangzhou",
    "hours": 18
+  },
+  {
+   "from": "namgung",
+   "to": "wuhan",
+   "hours": 24
+  },
+  {
+   "from": "peng",
+   "to": "nokrim",
+   "hours": 24
+  },
+  {
+   "from": "peng",
+   "to": "bukhae",
+   "hours": 96
+  },
+  {
+   "from": "zhuge",
+   "to": "wudang",
+   "hours": 18
+  },
+  {
+   "from": "huangbo",
+   "to": "jinan",
+   "hours": 12
+  },
+  {
+   "from": "huangbo",
+   "to": "kaifeng",
+   "hours": 24
+  },
+  {
+   "from": "mandok",
+   "to": "diancang",
+   "hours": 24
+  },
+  {
+   "from": "mandok",
+   "to": "nanman",
+   "hours": 24
+  },
+  {
+   "from": "sima",
+   "to": "kaifeng",
+   "hours": 24
+  },
+  {
+   "from": "sima",
+   "to": "luoyang",
+   "hours": 24
+  },
+  {
+   "from": "zhuge",
+   "to": "luoyang",
+   "hours": 24
+  },
+  {
+   "from": "murong",
+   "to": "suzhou",
+   "hours": 12
+  },
+  {
+   "from": "murong",
+   "to": "hangzhou",
+   "hours": 12
+  },
+  {
+   "from": "namgung",
+   "to": "luoyang",
+   "hours": 30
   }
  ]
 }
