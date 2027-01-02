@@ -181,8 +181,9 @@ test("내공 내성: 범인 초입 0% → 현경 완숙 65%, 단조 감소 · �
   assert.match(sim, /EXPOSURE_HP_FLOOR/);
   assert.match(sim, /처마 아래로 들어왔다\. 비바람이 그치고 몸이 녹는다/);
   assert.match(sim, /한기와 피로로 몸이 떨린다 — 지붕 아래로 피하십시오/);
-  assert.match(sim, /if \(!exposedHp\) p\.hp = Math\.min\(effMaxHp\(\), p\.hp \+ 3\.5 \* dt\)/, "노출 중 운기조식 회복 정지");
-  assert.match(sim, /else if \(isSatiated\(\) && !p\.downed && !exposedHp\)/, "노출 중 평시 체력 회복 정지");
+  // 로드맵 24절(2027-01-02): 회복 수치는 vitality-rules.js 로 옮겼고, 노출(exposedHp)이면 운기조식·평시 체력 회복과 내공 회복이 모두 멈춘다
+  assert.match(sim, /const hpRegen = hpRegenPerSec\(\{\s*meditating: p\.meditating, satiated: isSatiated\(\), sheltering,\s*exposed: exposedHp, downed: p\.downed,/, "노출 중 운기조식·평시 체력 회복 정지");
+  assert.match(sim, /const qiRegen = qiRegenPerSec\(\{\s*meditating: p\.meditating, exposed: exposedHp, downed: p\.downed,/, "노출 중 내공 회복 정지");
   assert.match(sim, /if \(exposure\.energyPerSec > 0\)/, "노출 중 기력 회복 정지·손실 적용");
 });
 

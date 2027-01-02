@@ -34,6 +34,7 @@ import { sanitizeOrgVaults } from "./org-vault.js";
 import { purificationState, pursuitState, sanitizePurification, sanitizeTabooPursuit } from "./taboo-aftermath.js";
 import { sanitizeActiveWeapon, sanitizeWeaponSlots } from "./weapon-slots.js";
 import { sanitizeVistaBook, serializeVistaBook } from "./vista-core.js";
+import { sanitizeVitality } from "./vitality-rules.js";
 
 export const SAVE_KEY = "ganghohaeng-save-v1";
 export const SAVE_BACKUP_KEY = "ganghohaeng-save-v1-backup"; // 직전 정상 세이브
@@ -70,6 +71,9 @@ export function validateGameSave(data) {
       errors.push("player.armed가 불리언이 아니다");
     if (p.weaponBuffUntil !== undefined && !isNum(p.weaponBuffUntil))
       errors.push("player.weaponBuffUntil가 숫자가 아니다");
+    // 로드맵 24절: 기력(energy) ↔ 내공(qi) 분리·피로도·숙면 버프 — 구버전 세이브에는 없다(선택 필드)
+    for (const k of ["qi", "maxQi", "fatigue", "restBuffUntil"])
+      if (p[k] !== undefined && !isNum(p[k])) errors.push(`player.${k}가 숫자가 아니다`);
   }
   if (data.wilderness !== null && data.wilderness !== undefined) {
     const w = data.wilderness;
@@ -446,6 +450,14 @@ export function repairGameSave(data) {
     fix("player.armed", () => { p.armed = p.armed === true; });
   if (p.weaponBuffUntil !== undefined && !isNum(p.weaponBuffUntil))
     fix("player.weaponBuffUntil", () => { p.weaponBuffUntil = 0; });
+  // 로드맵 24절 구버전 세이브 호환: qi/maxQi/fatigue/restBuffUntil 없으면 기본값 (qi = maxQi, fatigue 0, restBuffUntil 0)
+  {
+    const vit = sanitizeVitality(p);
+    if (!isNum(p.maxQi) || p.maxQi <= 0) fix("player.maxQi", () => { p.maxQi = vit.maxQi; });
+    if (!isNum(p.qi)) fix("player.qi", () => { p.qi = isNum(p.maxQi) && p.maxQi > 0 ? p.maxQi : vit.qi; });
+    if (!isNum(p.fatigue)) fix("player.fatigue", () => { p.fatigue = 0; });
+    if (!isNum(p.restBuffUntil)) fix("player.restBuffUntil", () => { p.restBuffUntil = 0; });
+  }
   if (d.wilderness !== null && d.wilderness !== undefined) {
     const w = d.wilderness;
     if (!isObj(w) || ["worldX", "worldZ", "worldX0", "worldZ0",
@@ -681,6 +693,8 @@ export function collectSaveData() {
       disguised: p.disguised, armed: p.armed === true, accusationCount: p.accusationCount,
       injuryT: p.injuryT, satietyUntil: p.satietyUntil, drunkUntil: p.drunkUntil,
       weaponBuffUntil: p.weaponBuffUntil || 0,
+      // 로드맵 24절: 내공(qi)·피로도·숙면 버프 (구버전 세이브는 sanitizeVitality가 기본값으로 채운다)
+      qi: p.qi, maxQi: p.maxQi || 100, fatigue: p.fatigue || 0, restBuffUntil: p.restBuffUntil || 0,
       weapon: p.weapon || "sword", weaponDrawn: p.weaponDrawn === true,
     },
     weaponSlots: { ...(S.weaponSlots || { hip: "sword", back: null }) }, // 주무기 2슬롯 (구버전 세이브에는 없음)
@@ -816,6 +830,12 @@ export function applySaveData(data) {
   p.satietyUntil = data.player.satietyUntil;
   p.drunkUntil = data.player.drunkUntil;
   p.weaponBuffUntil = data.player.weaponBuffUntil || 0; // 구버전 세이브는 버프 없음
+  // 로드맵 24절: 구버전 세이브(qi·maxQi·fatigue·restBuffUntil 없음)는 안전한 기본값으로 초기화
+  {
+    const vit = sanitizeVitality(data.player);
+    p.qi = vit.qi; p.maxQi = vit.maxQi; p.fatigue = vit.fatigue; p.restBuffUntil = vit.restBuffUntil;
+    p.qiEmptyToastT = 0;
+  }
   p.vy = 0; p.downed = false; p.downT = 0; p.meditating = false;
   p.downRelocate = false;
   p.recoverGraceT = RECOVER_GRACE_SEC; // 이어하기 직후 적대가 바로 붙지 않게

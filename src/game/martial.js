@@ -8,6 +8,7 @@
 // 그 위에 겹치는 별도 축으로 남는다.
 import { WORLD_LOCATIONS, itemDefById, martialArtById, martialArtDefs, sectDefById } from "./data.js";
 import { S, checkTitleChange, effMaxHp } from "./state.js";
+import { qiMaxFromRegen } from "./vitality-rules.js";
 import { clampStanding, inferNpcJob } from "./rules.js";
 import { toast } from "./ui.js";
 import { grantItem, itemCount, removeItem } from "./economy.js";
@@ -364,8 +365,9 @@ export function bonusText(b, stage = 1) {
   const parts = [];
   if (b.attack) parts.push(`공격력 +${b.attack * stage}`);
   if (b.maxHp) parts.push(`최대 체력 +${b.maxHp * stage}`);
-  if (b.maxEnergy) parts.push(`경공 에너지 +${b.maxEnergy * stage}`);
-  if (b.energyRegen) parts.push(`내공 회복 +${(b.energyRegen * stage).toFixed(1)}/초`);
+  if (b.maxEnergy) parts.push(`경공 기력 +${b.maxEnergy * stage}`);
+  // 로드맵 24절: energyRegen 보너스는 내공(qi) 회복·상한으로 꿴다 (런타임 계산)
+  if (b.energyRegen) parts.push(`내공 회복 +${(b.energyRegen * stage).toFixed(1)}/초 · 내공 상한 +${Math.round(b.energyRegen * stage * 5)}`);
   return parts.join(" · ");
 }
 export function gainMartialXp(state, artId, amount, source, opts = {}) {
@@ -798,6 +800,10 @@ export function refreshMartialStats() {
   p.maxEnergy = 100 + b.maxEnergy;
   p.energyRegenBonus = b.energyRegen;
   p.energy = Math.min(p.maxEnergy, p.energy);
+  // 로드맵 24절: 내공(qi) 상한·회복은 내공 계열 무공(energyRegen) 성장과 연동 — 런타임 계산(무공 데이터 스키마 불변)
+  p.maxQi = qiMaxFromRegen(b.energyRegen);
+  p.qiRegenBonus = b.energyRegen;
+  p.qi = Math.min(p.maxQi, p.qi ?? p.maxQi);
   p.hp = Math.min(effMaxHp(), p.hp);
   return b;
 }

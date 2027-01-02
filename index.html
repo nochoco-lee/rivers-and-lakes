@@ -14,6 +14,7 @@
     --paper-hi:#f1e4c6; --paper-mid:#d9c496; --paper-lo:#b89f6d;
     --hp-hi:#ffe3d3; --hp-mid:#ff7a4d; --hp-lo:#ff4b2e;
     --mp-hi:#e3f6ff; --mp-mid:#57c8ff; --mp-lo:#1e9bff;
+    --qi-hi:#d6fff0; --qi-mid:#45d6a8; --qi-lo:#0fa37f;
     --font-serif:"Batang","AppleMyungjo","Noto Serif KR","Noto Serif CJK KR",Georgia,serif;
     --font-sans:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
   }
@@ -43,9 +44,26 @@
   .barRow .ico { font-size:10px; width:12px; flex:none; text-align:center; line-height:1; }
   .barRow.hpRow .ico { color:#ffb9ad; }
   .barRow.enRow .ico { color:#a9d3f2; }
-  .bar { flex:1; min-width:0; height:14px; background:rgba(8,6,4,.85); border:1px solid rgba(255,240,210,.55); border-radius:999px; overflow:hidden;
+  .bar { position:relative; flex:1; min-width:0; height:14px; background:rgba(8,6,4,.85); border:1px solid rgba(255,240,210,.55); border-radius:999px; overflow:hidden;
     box-shadow:inset 0 1px 2px rgba(0,0,0,.7); }
   .barRow.enRow .bar { height:10px; }
+  /* 로드맵 24절(2027-01-02): HP · 기력(energy) · 내공(qi) 3개 얇은 막대. 별도 피로도 바 없이
+     피로로 줄어든 상한을 바 오른쪽 끝 어두운 잠금 영역(.capLock)으로 보여 준다. */
+  .barRow.qiRow { height:17px; width:94%; padding:2px 7px 2px 11px; }
+  .barRow.qiRow .bar { height:10px; }
+  .barRow.qiRow .ico { color:#9fe6cf; }
+  .capLock { position:absolute; top:0; right:0; bottom:0; width:0%; pointer-events:none; transition:width .2s;
+    background:repeating-linear-gradient(135deg, rgba(6,5,3,.86) 0 3px, rgba(52,44,32,.62) 3px 6px);
+    box-shadow:inset 1px 0 0 rgba(0,0,0,.7); }
+  #qiFill { background:linear-gradient(180deg, var(--qi-hi) 0%, var(--qi-mid) 45%, var(--qi-lo) 100%); box-shadow:inset 0 2px 0 rgba(255,255,255,.95), inset 0 -2px 3px rgba(70,220,170,.8), 0 0 12px rgba(70,220,170,.9); }
+  .hudFoot { display:flex; align-items:center; gap:3px; min-width:0; }
+  .hudFoot #realmLine { flex:0 1 auto; min-width:0; margin-top:0; }
+  .vitalBadge { display:none; flex:none; align-items:center; padding:1px 5px; border-radius:999px;
+    font-size:9.5px; font-weight:800; line-height:1.35; white-space:nowrap; letter-spacing:.2px;
+    box-shadow:0 1px 3px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.25); }
+  .vitalBadge.on { display:inline-flex; }
+  .vitalBadge.tired { color:#2a1608; background:linear-gradient(180deg,#ffd27a,#e59a3c); border:1px solid #fff0c4; }
+  .vitalBadge.sleep { color:#0d2b23; background:linear-gradient(180deg,#b9f0dc,#5fbfa2); border:1px solid #e6fff6; }
   .bar > div { height:100%; border-radius:999px; transition:width .15s; }
   #hpFill { background:linear-gradient(180deg, var(--hp-hi) 0%, var(--hp-mid) 45%, var(--hp-lo) 100%); box-shadow:inset 0 2px 0 rgba(255,255,255,.95), inset 0 -2px 3px rgba(255,120,70,.8), 0 0 12px rgba(255,90,60,.9); }
   #enFill { background:linear-gradient(180deg, var(--mp-hi) 0%, var(--mp-mid) 45%, var(--mp-lo) 100%); box-shadow:inset 0 2px 0 rgba(255,255,255,.95), inset 0 -2px 3px rgba(90,200,255,.8), 0 0 12px rgba(80,190,255,.9); }
@@ -127,7 +145,7 @@
   #detailPanel.open { display:block; }
   /* 퀘스트 표시: 2027-01-01 UI 키트 1단계 — 한지 두루마리 배너(양끝 나무 봉 ::before/::after).
      접홈은 1줄 말줄임, 누르면 전체 문구가 펼쳐지고(expanded) 포기/보따리 버튼(#questPanel)이 아래에 열린다. */
-  #questTracker { position:fixed; left:8px; top:calc(76px + env(safe-area-inset-top)); z-index:10;
+  #questTracker { position:fixed; left:8px; top:calc(94px + env(safe-area-inset-top)); z-index:10;
     max-width:min(calc(100vw - 78px),340px); }
   #questLine { position:relative; display:flex; align-items:center; gap:6px; min-height:32px; padding:4px 12px 4px 12px;
     background:linear-gradient(180deg, var(--paper-hi) 0%, var(--paper-mid) 68%, var(--paper-lo) 100%);
@@ -866,9 +884,13 @@
     </svg>
   </div>
   <div class="hudBars">
-    <div class="barRow hpRow"><span class="ico" aria-hidden="true">❤</span><div class="bar"><div id="hpFill" style="width:100%"></div></div><span id="hpNum">100/100</span></div>
+    <div class="barRow hpRow"><span class="ico" aria-hidden="true">❤</span><div class="bar"><div id="hpFill" style="width:100%"></div><div id="hpLock" class="capLock"></div></div><span id="hpNum">100/100</span></div>
     <div class="barRow enRow"><span class="ico" aria-hidden="true">⚡</span><div class="bar"><div id="enFill" style="width:100%"></div></div></div>
-    <div id="realmLine" aria-label="무협 경지">🏔 <span id="realmHudTitle">범인 초입</span><span class="realmStep" id="realmHudStep">1/36</span></div>
+    <div class="barRow qiRow"><span class="ico" aria-hidden="true">☯</span><div class="bar"><div id="qiFill" style="width:100%"></div><div id="qiLock" class="capLock"></div></div></div>
+    <div class="hudFoot">
+      <div id="realmLine" aria-label="무협 경지">🏔 <span id="realmHudTitle">범인 초입</span><span class="realmStep" id="realmHudStep">1/36</span></div>
+      <span id="vitalBadge" class="vitalBadge" aria-live="polite"></span>
+    </div>
   </div>
 </div>
 <div id="chips">

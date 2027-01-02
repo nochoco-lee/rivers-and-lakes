@@ -1,7 +1,8 @@
 // courtyard-pilot.js — 거점 생활키트 상호작용 (2026-12-29 거점 생활키트 1차: 소림·항주)
 // 규칙 수치는 courtyard-rules.js(순수 함수)에 두고, 여기서는 S/토스트/사운드와 연결한다.
 // 진입점: actions.tryInteract() → tryCourtyardStationInteract / courtyardNpcMenuOptions.
-import { M, S, effMaxHp } from "./state.js";
+import { M, S, effMaxHp, effMaxQi } from "./state.js";
+import { FATIGUE_RELIEF, relievePlayerFatigue } from "./vitality-rules.js";
 import { showInfoCard, toast } from "./ui.js";
 import { $ } from "./dom.js";
 import { playSfx } from "./audio.js";
@@ -134,9 +135,9 @@ const CURIO_CLUES = [
 // ---------- 약초 채집 ----------
 export function doHerbGather(st) {
   const p = S.player, hubId = S.locationId;
-  const plan = herbGatherPlan(courtyardState(), hubId, S.gameMin, p.energy);
+  const plan = herbGatherPlan(courtyardState(), hubId, S.gameMin, p.qi);
   if (!plan.ok) { toast(`🌿 ${plan.reason}`, 3200); return false; }
-  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  p.qi = Math.max(0, p.qi - plan.cost.energy);
   S.gameMin += plan.cost.gameMin;
   p.meditating = false;
   S.courtyard = recordCourtyardUse(courtyardState(), "herb", hubId, S.gameMin);
@@ -174,15 +175,16 @@ export function doHerbBrew(recipeId) {
 export function doTeaRest(style) {
   const p = S.player, hubId = S.locationId;
   const sty = style || (S.courtyardStations || []).find((s) => s.kind === "tea_table" && s.hubId === hubId)?.style || "jiangnan";
-  const plan = teaRestPlan(courtyardState(), hubId, sty, S.gameMin, p.gold, p.hp, p.energy, effMaxHp(), p.maxEnergy || 100);
+  const plan = teaRestPlan(courtyardState(), hubId, sty, S.gameMin, p.gold, p.hp, p.qi, effMaxHp(), effMaxQi());
   if (!plan.ok) { toast(`🍵 ${plan.reason}`, 3200); return false; }
   if (plan.cost.gold > 0) { p.gold = Math.max(0, p.gold - plan.cost.gold); playSfx("coin"); }
   S.gameMin += plan.cost.gameMin;
-  p.hp = plan.hpAfter; p.energy = plan.energyAfter; p.meditating = false;
+  p.hp = plan.hpAfter; p.qi = plan.energyAfter; p.meditating = false;
+  relievePlayerFatigue(p, FATIGUE_RELIEF.tea); // 로드맵 24절: 차 휴식은 피로를 일부만 덜어 낸다 (-20)
   S.courtyard = recordCourtyardUse(courtyardState(), "tea", hubId, S.gameMin);
   playSfx("sectBell", 0.5);
   const flavor = TEA_FLAVOR[hubId] || TEA_FLAVOR.default;
-  toast(`🍵 ${flavor} 체력 +${plan.hpGain} · 내공 +${plan.energyGain}${plan.cost.gold ? ` (${plan.cost.gold}냥)` : " (무료)"} · 오늘 ${plan.count + 1}/${plan.cap}회`, 4200);
+  toast(`🍵 ${flavor} 체력 +${plan.hpGain} · 내공 +${plan.energyGain} · 피로 -${FATIGUE_RELIEF.tea}${plan.cost.gold ? ` (${plan.cost.gold}냥)` : " (무료)"} · 오늘 ${plan.count + 1}/${plan.cap}회`, 4200);
   return true;
 }
 
@@ -398,11 +400,11 @@ export function cancelPlumClimb() {
 function finishPlumClimb(ms, course, tier = 0) {
   const p = S.player, hubId = course.hubId;
   const state = courtyardState();
-  const out = plumClimbFinishPlan(state, hubId, S.gameMin, p.energy, ms, { tier });
+  const out = plumClimbFinishPlan(state, hubId, S.gameMin, p.qi, ms, { tier });
   const bonus = fortuneBonus(state, S.gameMin);
   let insight = 0, artName = "";
   if (out.reward) {
-    p.energy = Math.max(0, p.energy - out.cost.energy);
+    p.qi = Math.max(0, p.qi - out.cost.energy);
     S.gameMin += out.cost.gameMin;
     p.meditating = false;
     S.courtyard = recordPlumClimbFinish(state, hubId, S.gameMin, out);
@@ -664,10 +666,10 @@ function completeHerbRound(summary) {
   S.herbGame = recordHerbBest(S.herbGame, summary.picks);
   const state = courtyardState();
   const info = dayCount(state, "herb", hubId, S.gameMin);
-  const out = herbRoundReward(summary, { dailyLeft: info.cap - info.count, energy: p.energy, energyCost: HERB_GATHER_COST.energy });
+  const out = herbRoundReward(summary, { dailyLeft: info.cap - info.count, energy: p.qi, energyCost: HERB_GATHER_COST.energy });
   let rewardLine;
   if (out.rewardable) {
-    p.energy = Math.max(0, p.energy - HERB_GATHER_COST.energy);
+    p.qi = Math.max(0, p.qi - HERB_GATHER_COST.energy);
     S.gameMin += HERB_GATHER_COST.gameMin;
     p.meditating = false;
     S.courtyard = recordCourtyardUse(state, "herb", hubId, S.gameMin);
@@ -860,7 +862,7 @@ export function startArcheryRound() {
     toast(`🏹 궁도 사격 진행 중 — ${S.archeryGame.shots.length}/3대 · 사선에서 과녁을 바라보고 상호작용으로 쏴라`, 2800);
     return true;
   }
-  const plan = archeryShotPlan(courtyardState(), hubId, S.gameMin, p.energy);
+  const plan = archeryShotPlan(courtyardState(), hubId, S.gameMin, p.qi);
   if (!plan.ok) { toast(`🏹 ${plan.reason}`, 3200); return false; }
   S.archeryGame = { active: true, hubId, shots: [], elapsedSec: 0 };
   p.meditating = false;
@@ -872,12 +874,12 @@ export function startArcheryRound() {
 function finishArcheryRound(game) {
   const p = S.player, hubId = game.hubId;
   const state = courtyardState();
-  const plan = archeryShotPlan(state, hubId, S.gameMin, p.energy);
+  const plan = archeryShotPlan(state, hubId, S.gameMin, p.qi);
   S.archeryGame = null;
   if (!plan.ok) { toast(`🏹 ${plan.reason} — 이번 사격은 기록하지 않았다`, 3600); return null; }
   const out = archeryRoundOutcome(state, hubId, S.gameMin, game.shots);
   const bonus = fortuneBonus(state, S.gameMin);
-  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  p.qi = Math.max(0, p.qi - plan.cost.energy);
   S.gameMin += plan.cost.gameMin;
   p.meditating = false;
   S.courtyard = recordArcheryShot(state, hubId, S.gameMin, out);
@@ -958,10 +960,10 @@ export function cancelArcheryRound() {
 export function doSteleComprehend() {
   const p = S.player, hubId = S.locationId;
   const state = courtyardState();
-  const plan = steleComprehendPlan(state, hubId, S.gameMin, p.energy);
+  const plan = steleComprehendPlan(state, hubId, S.gameMin, p.qi);
   if (!plan.ok) { toast(`📜 ${plan.reason}`, 3200); return null; }
   const out = steleComprehendOutcome(state, hubId, S.gameMin);
-  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  p.qi = Math.max(0, p.qi - plan.cost.energy);
   S.gameMin += plan.cost.gameMin;
   p.meditating = false;
   S.courtyard = recordSteleComprehend(state, hubId, S.gameMin, out);
@@ -1036,7 +1038,7 @@ function stationMenu(showMenu, st) {
       showMenu(`🌿 ${stName} — ${st.courtyardName || "약초밭"}`, opts);
       return true;
     }
-    const plan = herbGatherPlan(courtyardState(), hubId, S.gameMin, p.energy);
+    const plan = herbGatherPlan(courtyardState(), hubId, S.gameMin, p.qi);
     const opts = [
       { label: plan.ok
           ? `🌿 약초 캐기 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 약초 +${plan.yield} (오늘 ${plan.count}/${plan.cap}회 · 소지 ${have}개)`
@@ -1064,7 +1066,7 @@ function stationMenu(showMenu, st) {
   }
   if (st.kind === "tea_table") {
     const style = st.style || "jiangnan";
-    const plan = teaRestPlan(courtyardState(), hubId, style, S.gameMin, p.gold, p.hp, p.energy, effMaxHp(), p.maxEnergy || 100);
+    const plan = teaRestPlan(courtyardState(), hubId, style, S.gameMin, p.gold, p.hp, p.qi, effMaxHp(), effMaxQi());
     const price = plan.cost.gold ? `${plan.cost.gold}냥` : "무료";
     const opts = [
       { label: plan.ok
@@ -1123,7 +1125,7 @@ function stationMenu(showMenu, st) {
     const course = M.plumClimbCourse;
     const running = !!(S.plumClimb && S.plumClimb.active);
     const N = course?.poles?.length || 8;
-    const plan = plumRunPlan(state, hubId, S.gameMin, p.energy);
+    const plan = plumRunPlan(state, hubId, S.gameMin, p.qi);
     const opts = [
       { label: running
           ? `🪵 매화장 진행 중 — ${Math.min(N, Math.max(0, S.plumClimb.reached + 1))}/${N} 기둥 · ${fmtClimbClock(S.plumClimb.elapsedMs)} (1번 기둥부터 차례로)`
@@ -1141,7 +1143,7 @@ function stationMenu(showMenu, st) {
   }
   if (st.kind === "archery_line") {
     const state = courtyardState();
-    const plan = archeryShotPlan(state, hubId, S.gameMin, p.energy);
+    const plan = archeryShotPlan(state, hubId, S.gameMin, p.qi);
     const running = !!(S.archeryGame?.active && S.archeryGame.hubId === hubId);
     const opts = [
       { label: running
@@ -1158,7 +1160,7 @@ function stationMenu(showMenu, st) {
   }
   if (st.kind === "stele_grand") {
     const state = courtyardState();
-    const plan = steleComprehendPlan(state, hubId, S.gameMin, p.energy);
+    const plan = steleComprehendPlan(state, hubId, S.gameMin, p.qi);
     const opts = [
       { label: plan.ok
           ? `📜 석비 참오(碑文 參悟) — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 무공 통찰 +${plan.xp} (하루 1회 · ${plan.total + 1}번째 비문)`
@@ -1246,7 +1248,7 @@ export function courtyardNpcMenuOptions(n, showMenu) {
   }
   if (role === "tea_master") {
     const style = (S.courtyardStations || []).find((s) => s.kind === "tea_table" && s.hubId === hubId)?.style || "jiangnan";
-    const plan = teaRestPlan(state, hubId, style, S.gameMin, S.player.gold, S.player.hp, S.player.energy, effMaxHp(), S.player.maxEnergy || 100);
+    const plan = teaRestPlan(state, hubId, style, S.gameMin, S.player.gold, S.player.hp, S.player.qi, effMaxHp(), effMaxQi());
     opts.push({ label: plan.ok ? `🍵 차 한 잔 (${plan.cost.gold ? `${plan.cost.gold}냥` : "무료"} · 체력 +${plan.hpGain} · 내공 +${plan.energyGain})` : `🍵 차 한 잔 — ${plan.reason}`, fn: () => doTeaRest(style) });
   }
   if (role === "go_master") {
@@ -1264,7 +1266,7 @@ export function courtyardNpcMenuOptions(n, showMenu) {
           : `🌿 약초밭 채집 시작 — ${cfg.sec}초 동안 솟는 약초 뽑기 (목표 ${cfg.target}포기 · 오늘 보상 ${info.count}/${info.cap}회)`,
         fn: () => startHerbGameRound() });
     } else {
-      const plan = herbGatherPlan(state, hubId, S.gameMin, S.player.energy);
+      const plan = herbGatherPlan(state, hubId, S.gameMin, S.player.qi);
       opts.push({ label: plan.ok ? `🌿 약초 캐기 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 약초 +${plan.yield} (오늘 ${plan.count}/${plan.cap}회)` : `🌿 약초 캐기 — ${plan.reason}`, fn: () => doHerbGather() });
     }
   }
@@ -1291,7 +1293,7 @@ export function courtyardNpcMenuOptions(n, showMenu) {
           : `🪵 매화장 실제 도전 — 도약으로 1번부터 ${N}번 기둥까지 차례로 밟아라${best > 0 ? ` (최고 ${fmtSec(best)})` : ""}`,
       fn: () => startPlumClimbAtStation(),
     });
-    const shotPlan = archeryShotPlan(state, hubId, S.gameMin, S.player.energy);
+    const shotPlan = archeryShotPlan(state, hubId, S.gameMin, S.player.qi);
     const shooting = !!(S.archeryGame?.active && S.archeryGame.hubId === hubId);
     opts.push({
       label: shooting
@@ -1303,7 +1305,7 @@ export function courtyardNpcMenuOptions(n, showMenu) {
     });
   }
   if (role === "archery_disciple") {
-    const shotPlan = archeryShotPlan(state, hubId, S.gameMin, S.player.energy);
+    const shotPlan = archeryShotPlan(state, hubId, S.gameMin, S.player.qi);
     const shooting = !!(S.archeryGame?.active && S.archeryGame.hubId === hubId);
     opts.push({
       label: shooting
@@ -1316,7 +1318,7 @@ export function courtyardNpcMenuOptions(n, showMenu) {
   }
   // ── 2차: 석비 지킴이·참배객 ──
   if (role === "stele_keeper") {
-    const plan = steleComprehendPlan(state, hubId, S.gameMin, S.player.energy);
+    const plan = steleComprehendPlan(state, hubId, S.gameMin, S.player.qi);
     opts.push({
       label: plan.ok
         ? `📜 석비 참오 — 내공 ${plan.cost.energy} · ${plan.cost.gameMin}분 · 무공 통찰 +${plan.xp} (하루 1회)`

@@ -1,12 +1,13 @@
 // actions.js — 행동·비무·행동불능·메뉴·식사·의뢰
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
-import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, currentLightnessProfile, isVillain, titleFor } from "./rules.js";
+import { CRIME_HEAT, CRIME_NAME, CRIME_STANDING, DISGUISE_FACTOR, GAME_MIN_PER_DAY, DASH_COST, DASH_COOLDOWN, DASH_DURATION, LEAP_VEL, DASH_LEAP_VEL, WALL_KICK_COST, WALL_KICK_VEL, VILLAIN_DOWN_BONUS, VILLAIN_EXECUTE_LOSS, WITNESS_RANGE, clampStanding, currentLightnessProfile, fmtClock, isVillain, titleFor } from "./rules.js";
 import { GEOGRAPHY, HORSE_RENT_COST, WORLD_LOCATIONS, hubGeo, hubWorldPos, nearestHubs } from "./data.js";
 import { GAME_KM_PER_METER, formatLi, kmToLi, shortDistanceText, travelTimePhrase, worldHubKm } from "./distance.js";
 import { M, S, checkTitleChange, effMaxHp, isDrunk } from "./state.js";
+import { FATIGUE, LIGHTNESS_QI, SLEEP_BUFF, addPlayerFatigue, sleepRestorePlayer, spendQi } from "./vitality-rules.js";
 import { colliders, groundHeight, resolveColliders, safeSpawnNear } from "./physics.js";
 import { playerMesh, updateSatgat } from "./characters.js";
-import { locationById, nearTravelPoint, playerWorldPos } from "./map.js";
+import { advanceGameTime, locationById, nearTravelPoint, playerWorldPos } from "./map.js";
 import { $ } from "./dom.js";
 import { showInfoCard, toast } from "./ui.js";
 import { addLedger, commitCrime, investigationStage, leaveTrace, npcLine, vindicate } from "./systems.js";
@@ -22,7 +23,7 @@ import { navLineClear } from "./pathfinding.js";
 import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js";
 import { perksHere, sectMenuOptions } from "./sects.js";
 import { currentSectLife, gateMenuOptions, isSectInnerNpc } from "./sect-access.js";
-import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js";
+import { deferredRevengeDue, lodgingPlan, nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js";
 import { objectJosa, subjectJosa, topicJosa } from "./josa.js";
 import { isNearLocalGround } from "./height-rules.js";
 import { AUDIO_SFX, playSfx } from "./audio.js";
@@ -198,8 +199,8 @@ function runPendingTechnique() {
   const { plan, dirX, dirZ } = pending;
   const p = S.player;
   if (p.downed) return false;
-  if (p.energy < plan.cost) {
-    toast(`내공이 부족하다. ${plan.artName} 초식에는 ${plan.cost}이 필요하다 (지금 ${Math.floor(p.energy)})`, 3200);
+  if (p.qi < plan.cost) {
+    toast(`🌀 내공이 부족하다. ${plan.artName} 초식에는 내공 ${plan.cost}이 필요하다 (지금 ${Math.floor(p.qi)}) — 운기조식으로 내공을 채우자`, 3200);
     return false;
   }
   const offensive = ["duel", "area", "hidden"].includes(plan.direction);
@@ -268,11 +269,47 @@ export function toggleMeditation() {
     if (!decision.allowed) { toast(`🧘 ${decision.guidance}`, 4600); return; }
     p.meditating = true;
     p.guardT = 0; p.guardFactor = 1; // 운기 중에는 방어 초식 가드가 유지되지 않는다
-    toast(`🧘 ${decision.place}에서 가부좌를 틀고 운기조식을 시작했다. 체력이 빠르게 찬다 (운기 중 무방비!)`, 2600);
+    toast(`🧘 ${decision.place}에서 가부좌를 틀고 운기조식을 시작했다. 체력과 내공이 빠르게 찬다 (운기 중 무방비!)`, 2600);
     return;
   }
   p.meditating = false;
   toast("운기조식을 마쳤다", 2600);
+}
+// ---------- 숙면 (로드맵 24절) — 객잔 객실 · 사문 숙소에서 푹 자고 피로 풀기 ----------
+/**
+ * 침상 밖(객잔 주인·점소이 메뉴 / 사문 숙소 메뉴)에서도 같은 숙면을 하게 하는 런타임 헬퍼.
+ *  · 길가 객잔 숙박과 같은 규칙(lodgingPlan): 오후 4시~오전 6시 접수, 아침 7시 기상
+ *  · 잔여 복수 도래는 기상 후로 미룬다 (습격 없는 밤)
+ *  · sleepRestorePlayer(vitality-rules.js): 피로 0 → 상한 100% 복구 · 체력·내공·기력 가득 · 숙면 버프 6게임시간
+ */
+export function restPlayer(kind = "innRoom") {
+  const p = S.player;
+  if (!p || p.downed) return false;
+  if (S.duel) { toast("비무 중에는 쉴 수 없다."); return false; }
+  const hostile = S.npcs.some((n) => n.active && !n.dead && !n.downed &&
+    (n.hostileT || 0) > 0 && Math.hypot(n.pos.x - p.pos.x, n.pos.z - p.pos.z) < 20);
+  if (hostile) { toast("밖이 소란하다. 싸움이 가라앉은 뒤에 자자.", 3600); return false; }
+  const plan = lodgingPlan(S.gameMin);
+  if (!plan.ok) { toast(`🛏 ${plan.reason}`, 4200); return false; }
+  const where = kind === "sectDorm" ? "사문 숙소" : "객잔 객실";
+  p.meditating = false;
+  S.horse.mounted = false;
+  advanceGameTime(plan.durationMin);
+  let deferred = false;
+  if (S.revenge && S.revenge.state === "coming") {
+    const due = deferredRevengeDue(S.revenge.dueGameMin, plan.wakeGameMin);
+    if (due !== null) {
+      S.revenge.dueGameMin = due;
+      S.revenge.warnGameMin = Math.min(S.revenge.warnGameMin, due - 60);
+      deferred = true;
+    }
+  }
+  sleepRestorePlayer(p, S.gameMin);
+  toast(`🛏 ${where}에서 푹 잤다. ${fmtClock(S.gameMin)} 기상 — 피로가 풀리고 체력·내공이 가득 찼다` +
+    (deferred ? " (복수자는 들어오지 못하고 물러났다…)" : "") +
+    ` · 숙면 버프 ${SLEEP_BUFF.minutes / 60}시간 (피로 누적 절반·내공 회복↑)`, 5200);
+  checkTitleChange();
+  return true;
 }
 export function hurtPlayer(amount) { // 피격 중앙 처리: 운기 중이면 내상+중단+피해 증폭 (코어 damagePlayer 미러)
   const p = S.player;
@@ -290,6 +327,7 @@ export function hurtPlayer(amount) { // 피격 중앙 처리: 운기 중이면 �
   const superArmor = hitDispatcher.hasSuperArmor();
   p.hp -= dmg;
   if (!superArmor) p.hurtT = 0.3;
+  addPlayerFatigue(p, FATIGUE.hitTaken, S.gameMin); // 피격도 피로를 쌓는다 (피로 상한 감소)
   playSfx("hurt", Math.min(1.2, 0.5 + dmg / 20));
   if (p.hp <= 0) {
     // 쓰러지면 superArmor 상태여도 다단타격 시퀀스를 즉시 중단한다.
@@ -356,6 +394,7 @@ export function tryLeap(chargeHoldSec = 0) {
   if (!wall) return false;
   if (p.energy < WALL_KICK_COST) { toast("경공 에너지가 부족하다"); return false; }
   p.energy -= WALL_KICK_COST;
+  p.qi = spendQi(p.qi, LIGHTNESS_QI.wallKick); // 벽차기도 내공 소량 소모 (내공 0이어도 막지 않는다)
   p.vy = WALL_KICK_VEL;
   // 벽 반대쪽으로 살짝 튕기며 대시 방향을 유지해 벽을 타고 오른다
   if (p.dashT <= 0) {
@@ -451,6 +490,7 @@ function applyStrikeHit({
   p.recoverGraceT = 0; // 회복 유예 중 먼저 치면 유예는 끝난다 (재도발)
   ensureNpcMartialGrowth(n);
   n.hp -= dmg; n.hitT = 0.3;
+  addPlayerFatigue(p, FATIGUE.strike, S.gameMin); // 타격 1회도 피로를 조금씩 쌓는다
   // 통행료 요구 중 산적을 치면 무리 전원이 즉시 덤빈다 (road-events).
   const banditProvoked = onRoadBanditStruck(n, dmg);
   playSfx(pickHitSfx(sfx), Math.min(1.2, 0.6 + dmg / 50));
@@ -787,8 +827,8 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
     toast(weaponSlotBlockedMessage(transition), 3200);
     return false;
   }
-  if (p.energy < plan.cost) {
-    toast(`내공이 부족하다. ${plan.artName} 초식에는 ${plan.cost}이 필요하다 (지금 ${Math.floor(p.energy)})`, 3200);
+  if (p.qi < plan.cost) {
+    toast(`🌀 내공이 부족하다. ${plan.artName} 초식에는 내공 ${plan.cost}이 필요하다 (지금 ${Math.floor(p.qi)}) — 운기조식으로 내공을 채우자`, 3200);
     return false;
   }
   const offensive = ["duel", "area", "hidden"].includes(plan.direction);
@@ -810,9 +850,10 @@ export function tryTechnique(dirX = 0, dirZ = 0) {
  */
 function executeTechnique(plan, dirX = 0, dirZ = 0, opts = {}) {
   const p = S.player;
+  addPlayerFatigue(p, FATIGUE.technique, S.gameMin); // 초식·절기 시전도 피로를 쌓는다
   if (plan.direction === "defense") {
     p.meditating = false;
-    p.energy -= plan.cost;
+    p.qi -= plan.cost; // 초식·절기의 내공 소모는 기력이 아닌 내공(p.qi)이다
     p.techniqueCd = plan.cooldown;
     p.attackCd = Math.max(p.attackCd || 0, 0.35);
     p.swingT = 0.38;
@@ -843,7 +884,7 @@ function executeTechnique(plan, dirX = 0, dirZ = 0, opts = {}) {
     if (!dx && !dz) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); }
     const len = Math.hypot(dx, dz) || 1;
     p.meditating = false;
-    p.energy -= plan.cost;
+    p.qi -= plan.cost; // 경공 초식도 무공 초식 — 내공(p.qi)을 쓴다
     p.techniqueCd = plan.cooldown;
     p.dashHold = false; // 경공 초식 대시는 홀드와 무관하게 제 지속을 끝까지 간다
     p.dashT = Math.max(p.dashT || 0, plan.dashDuration);
@@ -878,7 +919,7 @@ function executeTechnique(plan, dirX = 0, dirZ = 0, opts = {}) {
       }
     }
   }
-  p.energy -= plan.cost;
+  p.qi -= plan.cost; // 공격 초식·절기·장풍 — 내공(p.qi) 소모
   p.techniqueCd = plan.cooldown;
   announceMartialAwe((martialArtDefs() || []).find((a) => a.id === plan.artId) || null); // 17절: 무공 목격 경악
   // 적중 후처리의 범죄·제압 안내를 덮지 않는다. 쿨다운은 초식 버튼에 보인다.
@@ -1705,6 +1746,9 @@ export function tryInteract() {
                 untilGameMin: S.gameMin + INN_ROOM_DURATION_MIN };
               toast(`🛏 객실을 빌렸다. 12시간 동안 이 객잔 방에서 운기조식할 수 있다`, 4200);
             } });
+          // 로드맵 24절: 객실을 빌린 동안에는 침상 밖에서도 무료 숙면 — 피로 0·숙면 버프
+          if (roomActive)
+            opts.push({ label: "😴 푹 자고 피로 풀기 (객실 · 무료 · 아침 7시 기상 · 숙면 버프)", fn: () => restPlayer("innRoom") });
         }
       } else closedService("🍚 식사·술");
     }
@@ -1764,13 +1808,21 @@ export function tryInteract() {
         else sectBlocked("📚 장서각 열람", "library");
       }
       if (/지객|반당지기|수제자|장로/.test(`${n.name || ""} ${n.roleTitle || ""}`)) {
-        if (sectLife.actions.sectLodging)
+        if (sectLife.actions.sectLodging) {
           opts.push({ label: "🛏 사문 숙소에서 운기조식", fn: () => {
             if (sectLifeCtx.tier === "public") {
               toast(`${n.name}: “숙소는 산문 안쪽이네. 외문제자 숙소나 제자 숙소로 가서 운기하게.”`, 4200); return;
             }
             toggleMeditation();
           } });
+          // 로드맵 24절: 사문 숙소 숙면 — 피로 0·숙면 버프 (산문 안쪽 소속원만)
+          opts.push({ label: "😴 사문 숙소에서 푹 자고 피로 풀기 (아침 7시 기상 · 숙면 버프)", fn: () => {
+            if (sectLifeCtx.tier === "public") {
+              toast(`${n.name}: “숙소는 산문 안쪽이네. 외문제자 숙소나 제자 숙소로 가서 자게.”`, 4200); return;
+            }
+            restPlayer("sectDorm");
+          } });
+        }
         else sectBlocked("🛏 사문 숙소 이용하기", "sectLodging");
       }
     }

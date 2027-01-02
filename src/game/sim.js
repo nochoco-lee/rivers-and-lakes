@@ -2,7 +2,8 @@
 // index.html에서 분리 (2026-12-27 구조화). 규칙 수치는 src/core/ 미러를 유지한다.
 import { DASH_COOLDOWN, DASH_COST, DASH_DURATION, DASH_SPEED, GAME_MIN_PER_DAY, GRAVITY, HERO_SPEED, LIGHTNESS_REGEN, MOVE_SPEED, WATER_RUN_MIN_SPEED, currentLightnessProfile, currentPlayerAxes, isVillain } from "./rules.js";
 import { HORSE_SPEED } from "./data.js";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
+import { M, S, effMaxHp, effMaxQi, isDrunk, isRestBuffed, isSatiated } from "./state.js";
+import { LIGHTNESS_QI, addFatigue, canHoldWaterWalk, clampPlayerVitals, dashQiTickCost, dashSpeedFactorForQi, fatiguePerSec, hpRegenPerSec, isNightHour, qiRegenPerSec, spendQi } from "./vitality-rules.js";
 import { adjustMoveForSlope, fallOutcome, groundHeight, resolveColliders, resolveCollidersSwept, slideVelocityAt, slopeSpeedFactor, terrainAt, waterAt } from "./physics.js";
 import { spawnBrother } from "./hub-chunk.js";
 import { enterWilderness, updateWilderness } from "./wilderness.js";
@@ -159,7 +160,8 @@ export function step(dt) {
   // 낮은 경지(범인~일류)는 물 충돌에 막히고, 대시로 스쳐 들어가도 멈추면 가라앉아 기슭으로 밀려난다 (투명 잠금 없음).
   const fishHub = !S.wilderness && isFishingHub(S.locationId);
   const canWalkWater = fishHub && canWaterWalk(lightnessProfile.lightness);
-  const onWaterWalk = canWalkWater && p.energy > WATER_WALK.minEnergy && !p.downed && !S.horse.mounted;
+  // 답수무흔은 기력과 함께 내공도 있어야 유지된다 (내공 0이면 풀려 헤엄쳐 건넌다 — 이동이 막히지는 않는다)
+  const onWaterWalk = canWalkWater && p.energy > WATER_WALK.minEnergy && canHoldWaterWalk(p.qi) && !p.downed && !S.horse.mounted;
   const moveFromX = p.pos.x, moveFromZ = p.pos.z;
   let totalDx = 0, totalDz = 0;
   const applyMove = (dx, dz, lightness) => {
@@ -175,7 +177,8 @@ export function step(dt) {
     // 급경사도 오르고, 거친 노면 영향도 받지 않는다.
     const t = terrainAt(p.pos.x, p.pos.z, p.pos.y);
     const uphill = t.gx * p.dashDirX + t.gz * p.dashDirZ;
-    const spd = DASH_SPEED * (p.dashSpeedFactor || 1) * wx.dashFactor *
+    // 내공 0 안전망: 경공 자체는 기력이 있으면 계속되지만 88% 속도로 약해진다 (dashSpeedFactorForQi)
+    const spd = DASH_SPEED * (p.dashSpeedFactor || 1) * dashSpeedFactorForQi(p.qi) * wx.dashFactor *
       (uphill > 0 ? 1 / (1 + uphill * 0.55) : 1);
     applyMove(p.dashDirX * spd * dt, p.dashDirZ * spd * dt, true);
     p.yaw = Math.atan2(p.dashDirX, p.dashDirZ);
@@ -207,7 +210,11 @@ export function step(dt) {
   // 최대 지속은 DASH_DURATION 그대로(더 길어지지 않는다) · 풀홀드 총 소모 = DASH_COST.
   if (p.dashHold) {
     const holdDashCost = DASH_COST * (p.dashCostFactor || 1);
-    if (dashing) p.energy = Math.max(0, p.energy - dashEnergyTickCost(holdDashCost, dt));
+    if (dashing) {
+      p.energy = Math.max(0, p.energy - dashEnergyTickCost(holdDashCost, dt));
+      // 경공은 기력 주 소모 + 내공 소량 소모 (사용자 [#9085]) — 풀 대시 1.8, 쓴 만큼만
+      p.qi = spendQi(p.qi, dashQiTickCost(dt, DASH_DURATION));
+    }
     const usedSec = DASH_DURATION - p.dashT;
     const keepGoing = dashing && dashShouldContinue({
       held: !!input.dashHeld, usedSec, energy: p.energy,
@@ -322,9 +329,11 @@ export function step(dt) {
       waterWalking = true;
       p.sinkT = 0;
       p.energy = Math.max(0, p.energy - waterWalkDrainPerSec(lightnessProfile.lightness) * dt);
+      p.qi = spendQi(p.qi, LIGHTNESS_QI.waterWalkPerSec * dt); // 답수무흔도 내공을 초당 1 소모한다
       if (!S.waterWalk) S.waterWalk = { on: true, x: p.pos.x, z: p.pos.z, energy: p.energy };
       else { S.waterWalk.on = true; S.waterWalk.x = p.pos.x; S.waterWalk.z = p.pos.z; S.waterWalk.energy = p.energy; }
       if (p.energy <= 0) toast("⚡ 기력이 바닥나 답수무흔이 풀렸다 — 가라앉는다!", S.testMode ? 900000 : 2600);
+      else if (p.qi <= 0) toast("🌊 내공이 바닥나 답수무흔이 풀렸다 — 헤엄쳐 건너자 (운기조식으로 내공을 채우자)", S.testMode ? 900000 : 3200);
     } else if (S.waterWalk && S.waterWalk.on) S.waterWalk.on = false;
 
     // 물 위를 밟지 못하는 경지는 헤엄쳐 건넌다 (2026-12-31 수영 도입으로
@@ -379,12 +388,22 @@ export function step(dt) {
   } else if (!wetStorm && !p.downed && !(S.timeScale === 0)) {
     weatherExposedPrev = false;
   }
-  if (p.meditating && !p.downed) { // 운기조식: 체력 회복 + 지정 무공 수련 (빗속 야외라면 회복은 멈춘다)
-    if (!exposedHp) p.hp = Math.min(effMaxHp(), p.hp + 3.5 * dt);
-    martialMeditationTick(dt);
-  }
-  else if (isSatiated() && !p.downed && !exposedHp)
-    p.hp = Math.min(effMaxHp(), p.hp + 0.8 * dt);
+  // ── 체력·내공 회복 (로드맵 24절, 수치는 src/game/vitality-rules.js) ──
+  // HP 자연 회복은 아주 느리게(배부름 0.05/초 · 피난처 0.08/초), 운기조식만 3.0/초.
+  // 내공은 평상시 0.45/초로 더디게, 운기조식 중에는 11/초로 빠르게 찬다.
+  const restBuffedNow = isRestBuffed();
+  if (p.meditating && !p.downed) martialMeditationTick(dt); // 운기조식: 지정 무공 수련 (체력·내공 회복은 아래)
+  const qiRegen = qiRegenPerSec({
+    meditating: p.meditating, exposed: exposedHp, downed: p.downed, sheltered: shelteredNow,
+    waterWalking, frozen: S.timeScale === 0, restBuffed: restBuffedNow,
+    qiRegenBonus: p.qiRegenBonus || p.energyRegenBonus || 0,
+  });
+  if (qiRegen > 0 && p.qi < effMaxQi()) p.qi = Math.min(effMaxQi(), (p.qi || 0) + qiRegen * dt);
+  const hpRegen = hpRegenPerSec({
+    meditating: p.meditating, satiated: isSatiated(), sheltering,
+    exposed: exposedHp, downed: p.downed,
+  });
+  if (hpRegen > 0) p.hp = Math.min(effMaxHp(), p.hp + hpRegen * dt);
   if (exposedHp) {
     // 자연 날씨 피해는 체력 1 아래로 내리지 않는다(즉사 방지). 저체력이면 한기 경고.
     p.hp = Math.max(EXPOSURE_HP_FLOOR, p.hp - exposure.hpPerSec * dt);
@@ -394,16 +413,25 @@ export function step(dt) {
     }
   }
   if (weatherColdWarnT > 0) weatherColdWarnT = Math.max(0, weatherColdWarnT - dt);
-  // 피난처 온기: 비·폭우·눈을 피해 지붕 아래 있으면 기존 자연 회복에 더해 소량 체력·기력 회복
-  if (sheltering) {
-    p.hp = Math.min(effMaxHp(), p.hp + 0.35 * dt);
-    p.energy = Math.min(p.maxEnergy || 100, p.energy + 0.8 * dt);
-  }
+  // 피난처 온기: 비·폭우·눈을 피해 지붕 아래 있으면 기력 회복 (HP 온기는 위 hpRegen 의 shelter 항목)
+  if (sheltering) p.energy = Math.min(p.maxEnergy || 100, p.energy + 0.8 * dt);
   if (exposure.energyPerSec > 0) // 노출 중에는 기력 회복을 멈추고 손실만 적용 (황사 포함)
     p.energy = Math.max(0, p.energy - exposure.energyPerSec * dt);
   else if (!waterWalking) // 답수무흔으로 수면을 밟는 동안은 기력이 회복되지 않고 줄기만 한다
     p.energy = Math.min(p.maxEnergy || 100,
       p.energy + (LIGHTNESS_REGEN + (p.energyRegenBonus || 0)) * dt);
+  // ── 피로도 누적 (로드맵 24절): 도보 이동·경공·야간 활동이 초당 쌓인다 (피격·타격·초식은 actions.js) ──
+  const movedNow = Math.hypot(totalDx, totalDz) > 0.0005;
+  const fatigueRate = fatiguePerSec({
+    moving: movedNow, mounted: S.horse.mounted, dashing, night: isNightHour(S.gameMin),
+  });
+  if (fatigueRate > 0) p.fatigue = addFatigue(p.fatigue, fatigueRate * dt, { restBuffed: restBuffedNow });
+  clampPlayerVitals(p, S.gameMin); // 피로 상한이 줄면 현재 hp·qi도 유효 상한 안으로
+  if (p.qiEmptyToastT > 0) p.qiEmptyToastT = Math.max(0, p.qiEmptyToastT - dt);
+  if (dashing && !(p.qi > 0) && (p.qiEmptyToastT || 0) <= 0) { // 스팸 없는 1회 안내 (25초 쿨다운)
+    p.qiEmptyToastT = 25;
+    toast("🌀 내공이 바닥났다 — 경공은 기력만으로 이어 가고 수면 밟기(답수무흔)는 풀린다. 운기조식으로 내공을 채우자", S.testMode ? 900000 : 3600);
+  }
   p.attackCd = Math.max(0, p.attackCd - dt);
   p.techniqueCd = Math.max(0, (p.techniqueCd || 0) - dt);
   if (p.guardT > 0) {

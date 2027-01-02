@@ -3,6 +3,7 @@
 import { titleFor } from "./rules.js";
 import { toast } from "./ui.js";
 import { DEFAULT_WEAPON_SLOTS, sanitizeWeaponSlots, withWeaponEquipped, withWeaponUnequipped } from "./weapon-slots.js";
+import { QI_MAX_BASE, effMaxHpFor, effMaxQiFor, fatigueCapPercent, fatigueScale, isFatigued, isRestBuffActive } from "./vitality-rules.js";
 
 // ---------- 상태 ----------
 // M: 모듈 경계를 넘어 재할당되는 참조 모음. ESM import 바인딩은 읽기 전용이라
@@ -26,7 +27,11 @@ export const S = {
   gameMin: 9 * 60, timeScale: 6, // 1일차 09:00 시작, 기본 6배속 (하루=실제 4시간)
   player: {
     pos: new THREE.Vector3(0, 0, 15), vy: 0, yaw: Math.PI, hp: 100, maxHp: 100,
-    energy: 100, maxEnergy: 100, energyRegenBonus: 0, // 경공 상한/회복은 무공 성장으로 오른다 (martial.js)
+    energy: 100, maxEnergy: 100, energyRegenBonus: 0, // 기력: 경공 주 소모·빠른 자동 회복. 상한은 경공 무공 성장으로 오른다 (martial.js)
+    // 로드맵 24절(2027-01-02): 기력(energy) ↔ 내공(qi) 분리 · 피로도(fatigue 0~100) · 숙면 버프
+    qi: QI_MAX_BASE, maxQi: QI_MAX_BASE, qiRegenBonus: 0, // 내공: 무공 초식·운기조식. 상한/회복은 내공 무공 성장으로 오른다
+    fatigue: 0, restBuffUntil: 0, // 피로도(상한 감소) · 숙면 버프 만료 게임 분
+    qiEmptyToastT: 0, // 경공 중 내공이 바닥났다는 안내 토스트 재표시 쿨다운(초, 세이브 제외)
     weaponBuffUntil: 0, attackBonus: 0, attackSpeedFactor: 1, dashCostFactor: 1, // 검 벼리기·숫돌 임시 공격력 +10 종료 게임 분
     gold: 30, standing: 15, credit: 20,
     heat: 0, disguised: false, armed: false, // 무장 상태 (armed.js): 비무장이면 공격 불가
@@ -113,7 +118,15 @@ export const S = {
 };
 export const isSatiated = () => S.gameMin < S.player.satietyUntil;
 export const isDrunk = () => S.gameMin < S.player.drunkUntil;
-export const effMaxHp = () => S.player.maxHp + (isSatiated() ? 20 : 0);
+/** 유효 최대 체력 = (maxHp + 배부름 20) × 피로 상한 배율 (vitality-rules.js). */
+export const effMaxHp = () => effMaxHpFor({ maxHp: S.player.maxHp, satiated: isSatiated(), fatigue: S.player.fatigue });
+/** 유효 최대 내공 = maxQi × 피로 상한 배율. */
+export const effMaxQi = () => effMaxQiFor({ maxQi: S.player.maxQi || QI_MAX_BASE, fatigue: S.player.fatigue });
+/** 지금 피로도가 유효 상한을 얼마나 줄였는가 (0~1 잠금 비율, HUD 어두운 영역). */
+export const fatigueLockFraction = () => 1 - fatigueScale(S.player.fatigue);
+export const fatigueCapPct = () => fatigueCapPercent(S.player.fatigue);
+export const isRestBuffed = () => isRestBuffActive(S.player.restBuffUntil, S.gameMin);
+export const isPlayerFatigued = () => isFatigued(S.player.fatigue);
 export function checkTitleChange() {
   const t = titleFor(S.player.standing);
   if (t !== M.lastTitle) {

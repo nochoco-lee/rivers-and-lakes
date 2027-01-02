@@ -176,7 +176,8 @@ test("경공 홀드: 최대 지속은 기존 DASH_DURATION(0.45s) 그대로 · �
   // 경공 무공(lightness) 초식 대시는 홀드와 무관하게 기존 지속·비용 그대로
   assert.match(actions, /p\.dashHold = false; \/\/ 경공 초식 대시는 홀드와 무관하게/);
   assert.match(actions, /p\.dashT = Math\.max\(p\.dashT \|\| 0, plan\.dashDuration\)/);
-  assert.match(actions, /p\.energy -= plan\.cost;/);
+  // 로드맵 24절: 초식·절기의 소모는 기력(p.energy)이 아니라 내공(p.qi)이다 — 경공 대시의 기력 비례 소모는 위 sim 단언 그대로
+  assert.match(actions, /p\.qi -= plan\.cost;/);
   // 하지 않은 대시: 기술 대시 중에는 비례 소모를 하지 않는다 (dashHold=false)
   assert.match(sim, /if \(p\.dashHold\) \{/);
 });

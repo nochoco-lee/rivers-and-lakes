@@ -726,6 +726,8 @@ export function startNewGame(originId) {
   S.story = null; // 주이야기 1막은 처음부터 (story.js 기본값)
   S.lootDrops = []; S.player.armed = false; // 전리품·무장 초기화
   S.player.weapon = "sword"; S.player.weaponDrawn = false; // 주무기·발도 상태 초기화
+  // 로드맵 24절: 새 강호는 내공 가득·피로 0·숙면 버프 없음
+  S.player.qi = S.player.maxQi || 100; S.player.fatigue = 0; S.player.restBuffUntil = 0;
   S.weaponSlots = { hip: "sword", back: null }; // 주무기 2슬롯 기본값 (허리 검)
   S.hunting = null; // 사냥 기록도 빈 상태부터 (wildlife.js 기본값)
   S.infoNetwork = null; // 개방 정보망 쿨다운도 빈 상태부터 (info-network.js)
@@ -1026,7 +1028,7 @@ export function startTestEntry(params) {
       snap.hudVisible = !!(pill && pill.style.display !== "none");
       snap.herbCount = S.inventory ? (S.inventory.herb || 0) : 0;
       snap.herbDay = (S.courtyard && S.courtyard.herb && S.courtyard.herb[S.locationId]) || null;
-      snap.gold = S.player.gold; snap.energy = S.player.energy; snap.gameMin = S.gameMin;
+      snap.gold = S.player.gold; snap.energy = S.player.energy; snap.qi = S.player.qi; snap.fatigue = S.player.fatigue; snap.gameMin = S.gameMin;
       snap.diag = { errs: (typeof window !== "undefined" && window.__errs) || [],
         garden: !!M.herbGarden, fx: !!M.herbGameFx, stations: (S.courtyardStations || []).length,
         chunkKids: M.chunkGroup ? M.chunkGroup.children.length : -1,
@@ -1119,7 +1121,7 @@ export function startTestEntry(params) {
       heroClip: playerMesh?.playerHero?.currentClip ?? null,
       heroActionClip: playerMesh?.playerHero?.actionClip ?? null,
       heroLoadout: playerMesh?.playerHero?.loadout ?? [],
-      energy: S.player.energy, techniqueCd: S.player.techniqueCd,
+      energy: S.player.energy, qi: S.player.qi, fatigue: S.player.fatigue, techniqueCd: S.player.techniqueCd,
     });
     window.__testPlayerStrikeDummy = (dummyIdx) => debugPlayerTapDummy(dummyIdx);
     // 절경 조망 A/B 검수용: 조망 연출을 잠시 끄거나 켠다(같은 화면·같은 시각 비교)

@@ -12,7 +12,7 @@
 import { GEOGRAPHY, WORLD_ROUTES, hubGeo, hubWorldPos, sectDefs, terrainAtWorld } from "./data.js";
 import { patrolRouteCandidates } from "./road-rumors.js";
 import { GAME_KM_PER_METER, formatGameMeters, formatLi, haversineKm, kmToLi, travelTimePhrase, worldHubKm } from "./distance.js";
-import { M, S, checkTitleChange } from "./state.js";
+import { M, S, checkTitleChange, effMaxHp, effMaxQi } from "./state.js";
 import { box, cyl, label } from "./scene.js";
 import { makeNpc } from "./characters.js";
 import { toast } from "./ui.js";
@@ -1000,9 +1000,8 @@ function advanceGuandoCarriage(ev, dt, distP) {
   if (remainArc <= 34) { // 거점 외곽 도착
     if (ev.passenger) {
       ev.passenger = false; S.ride = null;
-      S.player.hp = Math.min(S.player.maxHp, S.player.hp + 12);
-      S.player.energy = Math.min(S.player.maxEnergy || 100,
-        S.player.energy + 25);
+      S.player.hp = Math.min(effMaxHp(), S.player.hp + 12);
+      S.player.qi = Math.min(effMaxQi(), (S.player.qi || 0) + 25);
       toast(`🛒 ${hubName(ev.destHubId)}에 닿아 내렸다. 쉬며 온 덕에 체력·내공이 회복됐다.`, 4600);
     } else if (distP < 90) {
       toast(`🛒 관도 마차가 ${hubName(ev.destHubId)} 성문 안으로 들어갔다.`, 3400);
@@ -1081,9 +1080,8 @@ function advanceEvent(ev, dt) {
         }
         if (ev.passenger) {
           ev.passenger = false; S.ride = null;
-          S.player.hp = Math.min(S.player.maxHp, S.player.hp + 12);
-          S.player.energy = Math.min(S.player.maxEnergy || 100,
-            S.player.energy + 25);
+          S.player.hp = Math.min(effMaxHp(), S.player.hp + 12);
+          S.player.qi = Math.min(effMaxQi(), (S.player.qi || 0) + 25);
           toast(`🛒 ${hubName(ev.destHubId)}에 닿아 내렸다. 쉬며 온 덕에 체력·내공이 회복됐다.`, 4600);
         }
         ev.escorting = false;
@@ -1327,7 +1325,7 @@ export function updateRoadEvents(dt) {
     if (dx || dz) {
       S.player.pos.x += dx; S.player.pos.z += dz;
       S.player.yaw = ride.heading;
-      S.player.hp = Math.min(S.player.maxHp, S.player.hp + dt * 0.35);
+      S.player.hp = Math.min(effMaxHp(), S.player.hp + dt * 0.35);
       S.player.energy = Math.min(S.player.maxEnergy || 100,
         S.player.energy + dt * 1.2);
       return { dx, dz, ride: true };
@@ -1504,7 +1502,7 @@ export function roadEventMenuOptions(npc) {
       p.standing = clampStanding(p.standing + 3);
       // 임시 버프가 아니라 영구 성장: 못 익힌 무공을 전수하거나 숙련을 올린다
       const art = learnFromFortuneMaster(ev.id);
-      p.energy = p.maxEnergy || 100;
+      p.qi = effMaxQi();
       toast(art
         ? `🧘 은거 고수의 가르침! ${art.name}의 이치를 깨달았다. 내공이 가득 찼다`
         : "🧘 고수의 한 수 가르침! 내공이 차오른다", 4600);
@@ -1557,7 +1555,7 @@ export function tryRoadEventObjectInteract() {
         ? `🕳 동굴 안에서 ${art.name} 비급과 금화 70냥을 찾았다! 소지품에서 읽어 익히자. 평판 +4`
         : "🕳 동굴 안에서 금화 70냥을 찾았다! 평판 +4", 5200);
     } else {
-      p.hp = p.maxHp; p.energy = p.maxEnergy || 100; p.injuryT = 0;
+      p.hp = effMaxHp(); p.qi = effMaxQi(); p.injuryT = 0;
       const focus = martialState().focus;
       if (focus) applyMartialGain(focus, 20, "fortune", "fortune");
       toast("🌿 영약초를 달여 마셨다. 체력·내공이 가득 차고 내상이 가셨다!" +
