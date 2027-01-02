@@ -366,4 +366,32 @@ export const HERO_NPCS = {
     stance: { armL: [0.25, -0.01, -0.23], foreL: [-1.32, -0.02, 0.48], armR: [-0.26, 0.09, 0.07], foreR: [-1.98, -0.23, -0.76] },
     hands: { RightHand: [0.0938, 0.1386, -0.4391, 0.8827], LeftHand: [0.0276, 0.1157, 0.1996, 0.9726] },
   },
+  surochae_npc1: {
+    model: "hero_surochae_chief_skinned",
+    colors: {
+      hand: 0x9c6a46, hair: 0x3a302a, lash: 0x17110d, robe: 0x2c4a5c, robeDark: 0x1c2c38, inner: 0xc2b394,
+      sash: 0x2f6a72, trousers: 0x3c454c, leather: 0x6e4c2e, leatherDark: 0x2a1e16, jade: 0x3a8f80,
+    },
+    face: { skin: "#9c6a48", lipTone: "122,72,56", lipTone2: "142,90,72", brow: "44,34,28", age: 0.6, stubble: 0.8, mouthCurve: 0.0008, browArch: 0.45 },
+    eyeOpen: 0.66,
+    scale: 1.04,
+    stride: 0.85,
+    hold: 0.9, // 걸을 때도 대도를 어깨에 걸치고 왼손은 허리에 둔다
+    emblem: "riverwave",
+    brocade: { ground: "#1c2c38", line: "#b8a47c" },
+    sway: {
+      bones: [["hair0", "Head", [0, 1.66, -0.13]], ["hair1", "hair0", [0, 1.54, -0.18]],
+        ["sash0", "Hips", [-0.07, 0.99, 0.17]], ["sash1", "sash0", [-0.07, 0.86, 0.22]], ["tas0", "RightHand", [-0.284, 0.834, -0.17]]],
+      weights: {
+        sway_hair: chain("Head", (y) => smooth(1.66, 1.6, y), ["hair0", "hair1"], [(y) => smooth(1.57, 1.5, y)]),
+        sway_sash: chain("Hips", (y) => smooth(1.0, 0.93, y), ["sash0", "sash1"], [(y) => smooth(0.89, 0.81, y)]),
+        sway_tassel: () => [["tas0", 1]],
+      },
+      springs: [["hair0", 0.016, 0.12, 0.008, 0.012], ["hair1", 0.03, 0.22, 0.018, 0.022], ["sash0", 0.02, 0.2, 0.012, 0.014, "legR"],
+        ["sash1", 0.035, 0.3, 0.024, 0.022, "legR"], ["tas0", 0.04, 0.3, 0.035, 0.05, null, true]],
+    },
+    // 오른손은 대도를 어깨에 걸쳐 메고, 왼손은 허리에 얹는다
+    stance: { armL: [0.29, 0.02, -0.53], foreL: [-1.46, -0.04, 1.07], armR: [-0.22, -0.01, 0.24], foreR: [-2.32, 0.03, -0.39] },
+    hands: { RightHand: [-0.0638, -0.125, -0.2177, 0.9659], LeftHand: [-0.0457, 0.1712, 0.1791, 0.9677] },
+  },
 };

@@ -152,6 +152,7 @@ export function makeMaterials(renderer, look = {}) {
   if (look.emblem === "darts") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintNeedleRain), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "stockade") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBanditRidge), alphaTest: 0.5, roughness: 0.75, envAmount: 0.2, rimAmount: 0.3 });
   if (look.emblem === "bloodhand") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBloodHand), alphaTest: 0.5, roughness: 0.8, envAmount: 0.15, rimAmount: 0.3 });
+  if (look.emblem === "riverwave") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintRiverWave), alphaTest: 0.5, roughness: 0.8, envAmount: 0.15, rimAmount: 0.3 });
   if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
   if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
@@ -416,6 +417,39 @@ function paintBloodHand(ctx, W) {
   ctx.beginPath(); ctx.moveTo(-17, 46); ctx.lineTo(17, 46); ctx.lineTo(14, 55); ctx.lineTo(-14, 55); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(-4, 55); ctx.lineTo(4, 55); ctx.lineTo(4, 78); ctx.lineTo(-4, 78); ctx.closePath(); ctx.fill();
   ctx.restore();
+}
+
+/** 수로채: 겹겹의 강물결 위로 말려 오르는 큰 물마루 */
+function paintRiverWave(ctx, W) {
+  const k = W / 256, foam = "#e8e2cc", blue = "#3a8a96", deep = "#1e5260", gold = "#d0a850";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.fillStyle = "#132630"; ctx.beginPath(); ctx.arc(128 * k, 128 * k, 114 * k, 0, 7); ctx.fill();
+  ctx.fillStyle = blue; ctx.beginPath(); // 큰 물마루
+  ctx.moveTo(40 * k, 166 * k);
+  ctx.bezierCurveTo(48 * k, 96 * k, 92 * k, 46 * k, 148 * k, 48 * k);
+  ctx.bezierCurveTo(188 * k, 50 * k, 210 * k, 84 * k, 200 * k, 112 * k);
+  ctx.bezierCurveTo(190 * k, 134 * k, 158 * k, 132 * k, 154 * k, 110 * k);
+  ctx.bezierCurveTo(152 * k, 96 * k, 166 * k, 88 * k, 174 * k, 98 * k);
+  ctx.bezierCurveTo(166 * k, 70 * k, 120 * k, 76 * k, 112 * k, 114 * k);
+  ctx.bezierCurveTo(106 * k, 146 * k, 132 * k, 164 * k, 170 * k, 164 * k);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = foam; ctx.lineWidth = 7 * k;
+  ctx.beginPath(); ctx.moveTo(52 * k, 150 * k); ctx.bezierCurveTo(62 * k, 98 * k, 98 * k, 60 * k, 148 * k, 61 * k);
+  ctx.bezierCurveTo(180 * k, 62 * k, 196 * k, 86 * k, 190 * k, 106 * k); ctx.stroke();
+  ctx.lineWidth = 4 * k;
+  ctx.beginPath(); ctx.moveTo(78 * k, 150 * k); ctx.bezierCurveTo(82 * k, 110 * k, 104 * k, 84 * k, 136 * k, 76 * k); ctx.stroke();
+  for (const [x, y, r] of [[208, 118, 5], [206, 140, 3.5], [188, 144, 4.5], [142, 128, 3.5]]) {
+    ctx.fillStyle = foam; ctx.beginPath(); ctx.arc(x * k, y * k, r * k, 0, 7); ctx.fill();
+  }
+  for (const [y, xs, color] of [[178, [56, 104, 152, 200], blue], [200, [80, 128, 176], deep], [222, [104, 152], blue]]) // 겹물결
+    for (const x of xs) {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x * k, y * k, 24 * k, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = foam; ctx.lineWidth = 3.5 * k;
+      for (const r of [22, 13]) { ctx.beginPath(); ctx.arc(x * k, y * k, r * k, Math.PI, Math.PI * 2); ctx.stroke(); }
+    }
+  ctx.strokeStyle = gold; ctx.lineWidth = 8 * k;
+  ctx.beginPath(); ctx.arc(128 * k, 128 * k, 116 * k, 0, 7); ctx.stroke();
 }
 
 function paintSnowPeak(ctx, W) {
