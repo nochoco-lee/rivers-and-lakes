@@ -20,8 +20,8 @@ globalThis.fetch = originalFetch;
 
 test("경계 이탈: 전 거점 동서남북 네 방향 모두 지면에서 나갈 수 있다", () => {
   const hubs = data.GEOGRAPHY.hubs;
-  // 2027-01-02 Batch A 7세력 추가 (29 → 36)
-  assert.equal(hubs.length, 36);
+  // 2027-01-02 Batch A 7세력 추가 (29 → 36) · Batch B 7세력 추가 (36 → 43)
+  assert.equal(hubs.length, 43);
   let highHubs = 0;
   for (const hub of hubs) {
     const base = terrain.hubBaseElevation(hub.id);

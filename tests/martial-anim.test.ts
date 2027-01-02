@@ -1,4 +1,4 @@
-// 무공 112종 애니메이션 매핑 · 레졸버 우선순위 · 클립 팩(anims_palm.gltf) 검증
+// 무공 133종 애니메이션 매핑 · 레졸버 우선순위 · 클립 팩(anims_palm.gltf) 검증
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,10 +7,11 @@ import { normalizeClipTiming } from "../src/game/hit-dispatch.js";
 
 const readJson = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
 
-test("data/martial-arts.json: 112/112 전수 anim 매핑 누락 0 · 유효한 팩/패밀리", () => {
+test("data/martial-arts.json: 133/133 전수 anim 매핑 누락 0 · 유효한 팩/패밀리", () => {
   const data = readJson("../data/martial-arts.json");
   // 2027-01-02 Batch A 7세력 무공 21종 추가 (91 → 112) — 기존 41클립 패밀리만 재사용
-  assert.equal(data.arts.length, 112, "무공 112종");
+  // 2027-01-02 Batch B 7세력 무공 21종 추가 (112 → 133) — 역시 기존 41클립 패밀리만 재사용(새 클립 0)
+  assert.equal(data.arts.length, 133, "무공 133종");
   // 'core' 는 rig.js CORE_CLIP_PACK(shared_anims.gltf) — basic_fist 가 기마쌍권(fist_horse_twin) 패밀리를 쓰는 공용 클립 팩
   const validPacks = new Set([...Object.keys(ANIM_PACK_FILES), "core"]);
   for (const art of data.arts) {
