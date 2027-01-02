@@ -5,6 +5,7 @@
 import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig.js";
 import { makeMaterials } from "./hero-materials.js";
 import { WEAPONS, buildWeapon } from "./hero-weapons.js";
+import { SWORD_CATALOG, SWORD_BY_ID } from "./sword-catalog.js";
 import { ANIM_PACK_FILES, registerMartialAnimPacks } from "./martial-anim.js";
 import {
   resolveVfxProfile, getRangedIndicator, getVfxCounts, TIER_SPECS, VFX_PROFILES,
@@ -38,6 +39,7 @@ const vfxRangedBadge = $("vfxRangedBadge");
 const vfxNeedleBadge = $("vfxNeedleBadge");
 const vfxParticleBadge = $("vfxParticleBadge");
 const vfxHud = $("vfxHud");
+const swordSelect = $("swordSelect");
 const vfxHudName = $("vfxHudName");
 const vfxHudRanged = $("vfxHudRanged");
 const vfxHudParticles = $("vfxHudParticles");
@@ -250,6 +252,7 @@ function setWeapon(kind) {
   for (const b of document.querySelectorAll("#weaponBtns button")) {
     b.classList.toggle("on", (b.dataset.weapon || "") === currentWeaponKind);
   }
+  if (swordSelect) swordSelect.value = SWORD_BY_ID[currentWeaponKind] ? currentWeaponKind : "";
   if (!B || !materials) return;
   if (currentWeaponObj) {
     for (const o of [currentWeaponObj.hand, currentWeaponObj.stowed, currentWeaponObj.sheathed]) o.removeFromParent();
@@ -444,7 +447,9 @@ function selectClip(name) {
     b.classList.toggle("on", b.dataset.clip === name);
   }
   renderMeta(entry);
-  if (entry.meta?.weapon && entry.meta.weapon !== "unarmed" && WEAPONS[entry.meta.weapon]) {
+  if (entry.meta?.weapon === "sword" && SWORD_BY_ID[currentWeaponKind]) {
+    setWeapon(currentWeaponKind);
+  } else if (entry.meta?.weapon && entry.meta.weapon !== "unarmed" && WEAPONS[entry.meta.weapon]) {
     setWeapon(entry.meta.weapon);
   } else if (entry.meta?.weapon === "unarmed") {
     setWeapon("");
@@ -508,6 +513,15 @@ window.addEventListener("keydown", (e) => {
 });
 for (const btn of document.querySelectorAll("#weaponBtns button")) {
   btn.addEventListener("click", () => setWeapon(btn.dataset.weapon || ""));
+}
+if (swordSelect) {
+  for (const s of SWORD_CATALOG) {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.textContent = `${s.name}(${s.hanja}) · ${s.faction} · ${s.totalLength.toFixed(2)}m`;
+    swordSelect.appendChild(opt);
+  }
+  swordSelect.addEventListener("change", () => setWeapon(swordSelect.value || "sword"));
 }
 
 async function init() {
