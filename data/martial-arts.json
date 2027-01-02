@@ -4485,6 +4485,217 @@
     "family": "palm_strike",
     "timeScale": 0.95
    }
+  },
+  {
+   "id": "hainan_wave_sword",
+   "name": "해남 파도검",
+   "icon": "🌊",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "해남 입문 검법. 밀려오는 파도처럼 잇단 검세로 상대의 호흡을 흔든다.",
+   "manualItem": "manual_hainan_wave_sword",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxEnergy": 3
+   },
+   "balance": {
+    "speed": 1.06,
+    "energyCost": 0.98,
+    "learnDifficulty": 2
+   },
+   "sect": "hainan",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "hainan_npc3",
+   "teacherName": "해남파 수제자 윤파영",
+   "teacherPlace": "해남파 산문 연무장",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_quick",
+    "timeScale": 1.05,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "hainan_seawind_step",
+   "name": "해남 해풍보",
+   "icon": "💨",
+   "kind": "lightness",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "lightness",
+   "origin": "sect",
+   "desc": "해남 중급 보법. 해풍을 타고 물결 위를 미끄러지듯 몸을 옮긴다.",
+   "manualItem": "manual_hainan_seawind_step",
+   "bonusPerStage": {
+    "maxEnergy": 16,
+    "energyRegen": 0.4
+   },
+   "balance": {
+    "speed": 1.08,
+    "energyCost": 0.86,
+    "learnDifficulty": 4
+   },
+   "sect": "hainan",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "hainan_wave_sword",
+   "requiredContribution": 30,
+   "teacherNpcId": "hainan_npc2",
+   "teacherName": "해남파 장로 해운수",
+   "teacherPlace": "해남파 청파각",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_lightness",
+    "family": "lightness_float",
+    "timeScale": 1.15
+   }
+  },
+  {
+   "id": "hainan_jade_sea_sword",
+   "name": "해남 창해비취검",
+   "icon": "💠",
+   "kind": "sword",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "해남 상승 절기. 푸른 바다를 베어내는 듯한 비취빛 검광이 넓게 휘몰아친다.",
+   "manualItem": "manual_hainan_jade_sea_sword",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxHp": 3
+   },
+   "balance": {
+    "speed": 1.04,
+    "energyCost": 0.94,
+    "learnDifficulty": 5
+   },
+   "sect": "hainan",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "hainan_seawind_step",
+   "requiredContribution": 90,
+   "teacherNpcId": "hainan_npc1",
+   "teacherName": "해남파 장문인 해청랑",
+   "teacherPlace": "해남파 청랑전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_sword",
+    "family": "sword_spin",
+    "timeScale": 1.08,
+    "weapon": "sword"
+   }
+  },
+  {
+   "id": "putuo_lotus_palm",
+   "name": "보타 연화장",
+   "icon": "🪷",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "duel",
+   "origin": "sect",
+   "desc": "보타문 입문 장법. 연꽃이 피어나듯 부드럽고 유려한 장세로 상대의 공세를 흘려낸다.",
+   "manualItem": "manual_putuo_lotus_palm",
+   "bonusPerStage": {
+    "attack": 4,
+    "maxHp": 2
+   },
+   "balance": {
+    "speed": 1.02,
+    "energyCost": 1.0,
+    "learnDifficulty": 2
+   },
+   "sect": "putuo",
+   "sectStage": "intro",
+   "requiredRank": 0,
+   "requiredContribution": 0,
+   "teacherNpcId": "putuo_npc3",
+   "teacherName": "보타문 수제자 묘음",
+   "teacherPlace": "보타문 연화당 앞",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_strike",
+    "timeScale": 1.05
+   }
+  },
+  {
+   "id": "putuo_moon_qigong",
+   "name": "보타 수월심법",
+   "icon": "🌙",
+   "kind": "qigong",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "defense",
+   "origin": "sect",
+   "desc": "보타문 중급 내공. 물에 비친 달을 보듯 마음을 가라앉혀 자비의 내공으로 몸을 치유하고 상처를 다스린다.",
+   "manualItem": "manual_putuo_moon_qigong",
+   "bonusPerStage": {
+    "maxHp": 12,
+    "energyRegen": 1.0,
+    "attack": 2
+   },
+   "balance": {
+    "speed": 1.0,
+    "energyCost": 0.93,
+    "learnDifficulty": 4
+   },
+   "sect": "putuo",
+   "sectStage": "mid",
+   "requiredRank": 1,
+   "prereq": "putuo_lotus_palm",
+   "requiredContribution": 30,
+   "teacherNpcId": "putuo_npc2",
+   "teacherName": "보타문 장로 스님 각안",
+   "teacherPlace": "보타문 수월전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_qigong",
+    "family": "qigong_channel",
+    "timeScale": 0.95
+   }
+  },
+  {
+   "id": "putuo_guanyin_wave",
+   "name": "보타 관음자비장",
+   "icon": "🙏",
+   "kind": "palm",
+   "faction": "jeongpa",
+   "tier": "sect",
+   "direction": "area",
+   "origin": "sect",
+   "desc": "보타문 상승 절기. 관음의 자비를 담은 물결 같은 장력이 사방으로 퍼져 적의 기세를 꺾는다.",
+   "manualItem": "manual_putuo_guanyin_wave",
+   "bonusPerStage": {
+    "attack": 8,
+    "maxEnergy": 6
+   },
+   "balance": {
+    "speed": 1.02,
+    "energyCost": 0.94,
+    "learnDifficulty": 5
+   },
+   "sect": "putuo",
+   "sectStage": "advanced",
+   "requiredRank": 2,
+   "prereq": "putuo_moon_qigong",
+   "requiredContribution": 90,
+   "teacherNpcId": "putuo_npc1",
+   "teacherName": "보타문 방장 스님 혜월",
+   "teacherPlace": "보타문 대웅보전",
+   "specialTeacher": false,
+   "anim": {
+    "pack": "anims_palm",
+    "family": "palm_twin",
+    "timeScale": 1.0
+   }
   }
  ]
 }

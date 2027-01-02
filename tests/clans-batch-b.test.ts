@@ -65,9 +65,10 @@ const NEW_ROUTES: Array<[string, string, number]> = [
   ["yan", "kunlun", 96], ["yan", "border_market", 120],
 ];
 
-test("worldmap: 51거점 = 기존 36 + Batch B 7 + Batch C 8거점 · 필드·템플릿·좌표 유효 · 숭산검파는 소림사와 분리", () => {
+test("worldmap: 53거점 = 기존 36 + Batch B 7 + Batch C 8 + Batch D 2거점 · 필드·템플릿·좌표 유효 · 숭산검파는 소림사와 분리", () => {
   // 2027-01-02 Batch C(식객 장원 6곳·흑점 2곳)가 뒤에 8곳을 더해 43 → 51
-  assert.equal(worldmap.locations.length, 51, "전 51거점");
+  // 2027-01-02 Batch D(해남파·보타문)가 뒤에 2곳을 더해 51 → 53
+  assert.equal(worldmap.locations.length, 53, "전 53거점");
   const locs = worldmap.locations;
   assert.deepEqual(locs.slice(0, 29).map((l: any) => l.id), OLD_IDS_A, "기존 29거점 순서 보존");
   assert.deepEqual(locs.slice(29, 36).map((l: any) => l.id), BATCH_A_IDS, "Batch A 7거점 순서 보존");
@@ -88,9 +89,9 @@ test("worldmap: 51거점 = 기존 36 + Batch B 7 + Batch C 8거점 · 필드·�
       `${b.id} travelPoint 가 템플릿 경계 안`);
     assert.equal(loc.npcs.length, 3, `${b.id} 인물 3명(템플릿 거점 스폰 자리 3곳)`);
   }
-  // 지도 좌표(mapX,mapY)는 51거점 모두 서로 겹치지 않는다
+  // 지도 좌표(mapX,mapY)는 53거점 모두 서로 겹치지 않는다
   const keys = locs.map((l: any) => `${l.mapX},${l.mapY}`);
-  assert.equal(new Set(keys).size, 51, "mapX,mapY 51개 모두 다름");
+  assert.equal(new Set(keys).size, 53, "mapX,mapY 53개 모두 다름");
   // 숭산검파(중악)는 기존 숭산 소림사와 위경도·mapX,mapY 모두 명확히 분리된다
   const shaolin = locs.find((l: any) => l.id === "shaolin");
   const songshan = locs.find((l: any) => l.id === "songshan_sword");
@@ -122,8 +123,8 @@ test("Batch B 인물: 성씨(악·언·서문)가 세가 이름에 들어가고,
 });
 
 test("geography: Batch B 7거점이 실제 위경도·마른 지면을 갖고, 다른 거점과 간격을 지킨다", () => {
-  // Batch C 8거점 추가로 43 → 51
-  assert.equal(GEOGRAPHY.hubs.length, 51, "코어 지리 51거점");
+  // Batch C 8거점 추가로 43 → 51 · Batch D 2거점 추가로 51 → 53
+  assert.equal(GEOGRAPHY.hubs.length, 53, "코어 지리 53거점");
   assert.deepEqual(geography, JSON.parse(JSON.stringify(GEOGRAPHY)), "geography.json ↔ 코어 동기화");
   for (const b of BATCH_B) {
     const h = geography.hubs.find((x: any) => x.id === b.id);
@@ -151,23 +152,23 @@ test("geography: Batch B 7거점이 실제 위경도·마른 지면을 갖고, �
   assert.ok(minGap > 150, `도착 반경 최소 간격 ${Math.round(minGap)}m`);
 });
 
-test("관도: 66 → 80 → 96노선 · 신규 7거점 모두 양방향 2개 · 기존 66노선 불변 · 새 강 건넘 0", () => {
+test("관도: 66 → 80 → 96 → 100노선 · 신규 7거점 모두 양방향 2개 · 기존 66노선 불변 · 새 강 건넘 0", () => {
   assert.equal(WORLD_ROUTES.length, worldmap.routes.length, "data/worldmap.json ↔ 코어 노선");
   assert.deepEqual(worldmap.routes, WORLD_ROUTES, "노선 동일");
-  // 2027-01-02 Batch C가 뒤에 16노선(8거점 × 2)을 더해 80 → 96
-  assert.equal(worldmap.routes.length, 96, "기존 66 + Batch B 14 + Batch C 16 = 96노선");
-  assert.equal(WORLD_LOCATIONS.length, 51, "코어 51거점");
+  // 2027-01-02 Batch C가 뒤에 16노선(8거점 × 2)을 더해 80 → 96, Batch D가 4노선(2거점 × 2)을 더해 96 → 100
+  assert.equal(worldmap.routes.length, 100, "기존 66 + Batch B 14 + Batch C 16 + Batch D 4 = 100노선");
+  assert.equal(WORLD_LOCATIONS.length, 53, "코어 53거점");
   const ids = new Set(worldmap.locations.map((l: any) => l.id));
   for (const r of worldmap.routes) {
     assert.ok(ids.has(r.from) && ids.has(r.to), `노선 끝 ${r.from}-${r.to}`);
     assert.ok(r.from !== r.to && r.hours > 0, `노선 ${r.from}-${r.to} 시간`);
   }
   // 노선 쌍 중복 없음
-  assert.equal(new Set(worldmap.routes.map((r: any) => [r.from, r.to].sort().join("|"))).size, 96,
-    "노선 96쌍 모두 다름");
-  // Batch B 노선 14개는 정확히 NEW_ROUTES 그대로 (그 뒤 80..95는 Batch C 16노선)
+  assert.equal(new Set(worldmap.routes.map((r: any) => [r.from, r.to].sort().join("|"))).size, 100,
+    "노선 100쌍 모두 다름");
+  // Batch B 노선 14개는 정확히 NEW_ROUTES 그대로 (그 뒤 80..95는 Batch C 16노선, 96..99는 Batch D 4노선)
   const tail = worldmap.routes.slice(66, 80).map((r: any) => [r.from, r.to, r.hours]);
-  assert.deepEqual(tail, NEW_ROUTES, "기존 66노선 뒤에 Batch B 14노선, 그 뒤 Batch C 16노선");
+  assert.deepEqual(tail, NEW_ROUTES, "기존 66노선 뒤에 Batch B 14노선, 그 뒤 Batch C 16·Batch D 4노선");
   // 기존 66노선 표본 그대로 남아 있다
   const key = (r: any) => [r.from, r.to].sort().join("|");
   const keys = new Set(worldmap.routes.slice(0, 66).map(key));
@@ -178,7 +179,7 @@ test("관도: 66 → 80 → 96노선 · 신규 7거점 모두 양방향 2개 · 
     const deg = worldmap.routes.filter((r: any) => r.from === id || r.to === id).length;
     assert.ok(deg >= 2, `${id} 관도 연결 ${deg}개 (양방향 2개 이상)`);
   }
-  // 객잔 마을에서 51거점 모두 도달
+  // 객잔 마을에서 53거점 모두 도달
   for (const loc of WORLD_LOCATIONS) {
     const route = findRoute("inn_village", loc.id);
     assert.ok(route, `도달 불가 ${loc.id}`);
@@ -199,7 +200,7 @@ test("sects: 정파 7문파 추가(26 → 33) · 기존 origins 24종 호환 유
   const artIds = artsData.arts.map((a: any) => a.id);
   const itemIds = itemsData.items.map((i: any) => i.id);
   assert.deepEqual(validateSectsData(sectsData, { hubIds: hubs, artIds, itemIds }), []);
-  assert.equal(sectsData.sects.length, 33, "기존 19 + Batch A 7 + Batch B 7 = 33문파");
+  assert.equal(sectsData.sects.length, 35, "기존 19 + Batch A 7 + Batch B 7 + Batch D 2 = 35문파");
   assert.equal(sectsData.origins.length, 24, "출신 24종 그대로 (출신 스타트는 후속 절)");
   for (const b of BATCH_B) {
     const sect = sectsData.sects.find((s: any) => s.id === b.id);
@@ -228,7 +229,7 @@ test("sects: 정파 7문파 추가(26 → 33) · 기존 origins 24종 호환 유
 test("무공: 7세력 × 입문·중급·상승 3단계 21종(112 → 133) · 대표 무공은 중급 · 기존 클립 패밀리 100% 재사용", () => {
   const sectIds = sectsData.sects.map((s: any) => s.id);
   assert.deepEqual(validateMartialArts(artsData, { sectIds }), []);
-  assert.equal(artsData.arts.length, 133, "기존 112 + Batch B 21 = 133종");
+  assert.equal(artsData.arts.length, 139, "기존 112 + Batch B 21 + Batch D 6 = 139종");
   const validPacks = new Set([...Object.keys(ANIM_PACK_FILES), "core"]);
   const items = new Map(itemsData.items.map((i: any) => [i.id, i]));
   const existingFamilies = new Set(["sword_quick", "sword_heavy", "sword_spin", "dao_cleave",

@@ -113,9 +113,9 @@ test("weapon-slots: sanitize·equip/unequip 헬퍼 — 불변·슬롯 불일치 
 // ============================================================
 // 2) 초식 요구 무기 — data/martial-arts.json 133종 전수
 // ============================================================
-test("requiredWeaponForArt: 133종 전수 — anim.weapon sword/dao/staff 그대로, 없으면 unarmed (형의권·기마쌍권·kick_snap = unarmed)", () => {
-  // 2027-01-02 Batch A 7세력 무공 21종 추가 (91 → 112) · Batch B 7세력 21종 추가 (112 → 133)
-  assert.equal(artsData.arts.length, 133);
+test("requiredWeaponForArt: 139종 전수 — anim.weapon sword/dao/staff 그대로, 없으면 unarmed (형의권·기마쌍권·kick_snap = unarmed)", () => {
+  // 2027-01-02 Batch A 7세력 무공 21종 추가 (91 → 112) · Batch B 7세력 21종 추가 (112 → 133) · Batch D 2세력 6종 추가 (133 → 139)
+  assert.equal(artsData.arts.length, 139);
   let weaponArts = 0, unarmedArts = 0;
   for (const art of artsData.arts) {
     const req = requiredWeaponForArt(art);

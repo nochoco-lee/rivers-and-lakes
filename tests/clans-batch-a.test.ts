@@ -43,10 +43,11 @@ const OLD_IDS = ["inn_village", "shaolin", "wudang", "huashan", "emei", "kunlun"
   "kaifeng", "chengdu", "suzhou", "nanman", "bukhae", "yangzhou", "nanjing",
   "wuhan", "chongqing", "jinan"];
 
-test("worldmap: 51거점 = 기존 29 + Batch A 7 + Batch B 7 + Batch C 8거점 · 필드·템플릿·좌표 유효", () => {
+test("worldmap: 53거점 = 기존 29 + Batch A 7 + Batch B 7 + Batch C 8 + Batch D 2거점 · 필드·템플릿·좌표 유효", () => {
   // 2027-01-02 Batch B(칠대·팔대세가·오악검파 7거점)가 뒤에 7곳을 더해 36 → 43
   // 2027-01-02 Batch C(식객 장원 6곳·흑점 2곳)가 뒤에 8곳을 더해 43 → 51
-  assert.equal(worldmap.locations.length, 51, "전 51거점");
+  // 2027-01-02 Batch D(외해 섬 거점 해남파·보타문 2곳)가 뒤에 2곳을 더해 51 → 53
+  assert.equal(worldmap.locations.length, 53, "전 53거점");
   const locs = worldmap.locations;
   assert.deepEqual(locs.slice(0, 29).map((l: any) => l.id), OLD_IDS, "기존 29거점 순서 보존");
   for (const b of BATCH_A) {
@@ -66,9 +67,9 @@ test("worldmap: 51거점 = 기존 29 + Batch A 7 + Batch B 7 + Batch C 8거점 �
       `${b.id} travelPoint 가 템플릿 경계 안`);
     assert.equal(loc.npcs.length, 3, `${b.id} 인물 3명(템플릿 거점 스폰 자리 3곳)`);
   }
-  // 지도 좌표(mapX,mapY)는 51거점 모두 서로 겹치지 않는다
+  // 지도 좌표(mapX,mapY)는 53거점 모두 서로 겹치지 않는다
   const keys = locs.map((l: any) => `${l.mapX},${l.mapY}`);
-  assert.equal(new Set(keys).size, 51, "mapX,mapY 51개 모두 다름");
+  assert.equal(new Set(keys).size, 53, "mapX,mapY 53개 모두 다름");
   // 거점 이름·설명에 금지어 없음(wuxia-terms 별도 검사) — 이름은 7거점 모두 비어 있지 않다
   for (const l of locs) assert.ok(l.name.length >= 2 && l.desc.length >= 10, l.id);
 });
@@ -92,8 +93,8 @@ test("Batch A 인물: 성씨·문파 실명 + 대사 — 세가 6곳은 성씨�
 });
 
 test("geography: 7거점이 실제 위경도를 갖고, 물 위에 앉지 않으며, 다른 거점과 간격을 지킨다", () => {
-  // Batch B 7거점 추가로 36 → 43 · Batch C 8거점 추가로 43 → 51
-  assert.equal(GEOGRAPHY.hubs.length, 51, "코어 지리 51거점");
+  // Batch B 7거점 추가로 36 → 43 · Batch C 8거점 추가로 43 → 51 · Batch D 2거점 추가로 51 → 53
+  assert.equal(GEOGRAPHY.hubs.length, 53, "코어 지리 53거점");
   assert.deepEqual(geography, JSON.parse(JSON.stringify(GEOGRAPHY)), "geography.json ↔ 코어 동기화");
   for (const b of BATCH_A) {
     const h = geography.hubs.find((x: any) => x.id === b.id);
@@ -158,8 +159,8 @@ test("sects: 7세력 추가(정파 5·사파 2) · 기존 origins 24종 호환 �
   const artIds = artsData.arts.map((a: any) => a.id);
   const itemIds = itemsData.items.map((i: any) => i.id);
   assert.deepEqual(validateSectsData(sectsData, { hubIds: hubs, artIds, itemIds }), []);
-  // 기존 19 + Batch A 7 + Batch B 7 = 33
-  assert.equal(sectsData.sects.length, 33, "기존 19문파 + Batch A 7 + Batch B 7세력 = 33");
+  // 기존 19 + Batch A 7 + Batch B 7 + Batch D 2 = 35
+  assert.equal(sectsData.sects.length, 35, "기존 19문파 + Batch A 7 + Batch B 7 + Batch D 2(해남·보타) = 35");
   assert.equal(sectsData.origins.length, 24, "출신 24종 그대로 (출신 스타트는 후속 절)");
   for (const b of BATCH_A) {
     const sect = sectsData.sects.find((s: any) => s.id === b.id);
@@ -180,8 +181,8 @@ test("sects: 7세력 추가(정파 5·사파 2) · 기존 origins 24종 호환 �
 test("무공: 7세력 × 입문·중급·상승 3단계 21종 · 대표 무공은 중급 · 기존 클립 패밀리 100% 재사용", () => {
   const sectIds = sectsData.sects.map((s: any) => s.id);
   assert.deepEqual(validateMartialArts(artsData, { sectIds }), []);
-  // 기존 91 + Batch A 21 + Batch B 21 = 133
-  assert.equal(artsData.arts.length, 133, "기존 91 + Batch A 21 + Batch B 21 = 133종");
+  // 기존 91 + Batch A 21 + Batch B 21 + Batch D 6 = 139
+  assert.equal(artsData.arts.length, 139, "기존 91 + Batch A 21 + Batch B 21 + Batch D 6 = 139종");
   const validPacks = new Set([...Object.keys(ANIM_PACK_FILES), "core"]);
   const items = new Map(itemsData.items.map((i: any) => [i.id, i]));
   for (const b of BATCH_A) {
