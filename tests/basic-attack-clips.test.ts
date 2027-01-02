@@ -413,7 +413,8 @@ test("fist_horse_twin 타격 시점은 실제 키프레임 봉우리다: 1타 �
 // ============================================================
 test("data/martial-arts.json: basic_fist 만 anim = { pack: core, family: fist_horse_twin, timeScale: 1 } — palm_strike 참조 6종·나머지 필드는 그대로", () => {
   const data = JSON.parse(read("../data/martial-arts.json"));
-  assert.equal(data.arts.length, 91, "무공 91종");
+  // 2027-01-02 로드맵 21절 Batch A: 5대세가·사파 본진 7세력 무공 21종 추가 (91 → 112)
+  assert.equal(data.arts.length, 112, "무공 112종");
   const basic = data.arts.find((a: any) => a.id === "basic_fist");
   assert.ok(basic, "basic_fist 존재");
   assert.equal(basic.name, "기초 권법");
@@ -434,9 +435,11 @@ test("data/martial-arts.json: basic_fist 만 anim = { pack: core, family: fist_h
     assert.deepEqual({ pack: a.anim.pack, family: a.anim.family, timeScale: a.anim.timeScale },
       { pack: "anims_palm", family: "palm_strike", timeScale: ts }, `${id} anim 보존`);
   }
-  // fist_horse_twin 패밀리를 쓰는 무공은 basic_fist 하나뿐이고, palm_strike 참조는 6종으로 줄었다
-  assert.deepEqual(data.arts.filter((a: any) => a.anim?.family === "fist_horse_twin").map((a: any) => a.id), ["basic_fist"]);
-  assert.equal(data.arts.filter((a: any) => a.anim?.family === "palm_strike").length, 6);
+  // 2027-01-02 Batch A: 황보세가 천왕권·금나파옥권이 공용 기마쌍권 클립(fist_horse_twin)을 재사용한다
+  // (새 클립 0 — 기존 41클립 패밀리 재사용 원칙). palm_strike 참조도 6 → 8(황보 벽력신장·모용 두전성이).
+  assert.deepEqual(data.arts.filter((a: any) => a.anim?.family === "fist_horse_twin").map((a: any) => a.id),
+    ["basic_fist", "huangbo_cheonwang_fist", "huangbo_golden_fist"]);
+  assert.equal(data.arts.filter((a: any) => a.anim?.family === "palm_strike").length, 8);
 });
 
 test("resolveArtAnim(basic_fist): core 팩의 fist_horse_twin 을 family 로 집고(2연타 메타 보유), 미로드여도 같은 클립 폴백 — anims_palm 을 요청하지 않는다", () => {

@@ -3836,6 +3836,314 @@
     "blackmarket"
    ],
    "desc": "짐승 발 모양 받침이 달린 청동 향로. 향 연기가 구름처럼 피어오른다."
+  },
+  {
+   "category": "manual",
+   "desc": "철검십이식 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "namgung_iron_sword12"
+   },
+   "icon": "🗡",
+   "id": "manual_namgung_iron_sword12",
+   "name": "철검십이식 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "창궁무애검법 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "namgung_changung_sword"
+   },
+   "icon": "⚔",
+   "id": "manual_namgung_changung_sword",
+   "name": "창궁무애검법 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "제왕검형 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "namgung_imperial_sword"
+   },
+   "icon": "👑",
+   "id": "manual_namgung_imperial_sword",
+   "name": "제왕검형 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "오호단문도 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "peng_tiger_blade"
+   },
+   "icon": "🔪",
+   "id": "manual_peng_tiger_blade",
+   "name": "오호단문도 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "혼원벽력신공 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "peng_honwon_art"
+   },
+   "icon": "⚡",
+   "id": "manual_peng_honwon_art",
+   "name": "혼원벽력신공 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "호왕패도 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "peng_tiger_king_blade"
+   },
+   "icon": "🐯",
+   "id": "manual_peng_tiger_king_blade",
+   "name": "호왕패도 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "기문진식 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "zhuge_qimun_formation"
+   },
+   "icon": "🧭",
+   "id": "manual_zhuge_qimun_formation",
+   "name": "기문진식 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "천기보법 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "zhuge_cheonki_step"
+   },
+   "icon": "👣",
+   "id": "manual_zhuge_cheonki_step",
+   "name": "천기보법 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "팔진도갑술 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "zhuge_eight_gate_art"
+   },
+   "icon": "🗺",
+   "id": "manual_zhuge_eight_gate_art",
+   "name": "팔진도갑술 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "이피지도 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "murong_yipi_palm"
+   },
+   "icon": "🌀",
+   "id": "manual_murong_yipi_palm",
+   "name": "이피지도 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "두전성이 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "murong_dujeon_palm"
+   },
+   "icon": "✨",
+   "id": "manual_murong_dujeon_palm",
+   "name": "두전성이 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "연자오참검 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "murong_yeonjao_sword"
+   },
+   "icon": "🗡",
+   "id": "manual_murong_yeonjao_sword",
+   "name": "연자오참검 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "벽력신장 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "huangbo_thunder_palm"
+   },
+   "icon": "⚡",
+   "id": "manual_huangbo_thunder_palm",
+   "name": "벽력신장 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "천왕권 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "huangbo_cheonwang_fist"
+   },
+   "icon": "👊",
+   "id": "manual_huangbo_cheonwang_fist",
+   "name": "천왕권 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "금나파옥권 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "huangbo_golden_fist"
+   },
+   "icon": "🥇",
+   "id": "manual_huangbo_golden_fist",
+   "name": "금나파옥권 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "만독수 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "mandok_poison_claw"
+   },
+   "icon": "☠",
+   "id": "manual_mandok_poison_claw",
+   "name": "만독수 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "천독귀종 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "mandok_cheondok_art"
+   },
+   "icon": "🦂",
+   "id": "manual_mandok_cheondok_art",
+   "name": "천독귀종 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "만독진경 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "mandok_ten_poison_script"
+   },
+   "icon": "📜",
+   "id": "manual_mandok_ten_poison_script",
+   "name": "만독진경 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "사마기문진 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "sima_qimun_array"
+   },
+   "icon": "🔮",
+   "id": "manual_sima_qimun_array",
+   "name": "사마기문진 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "암영필법 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "sima_amyeong_sword"
+   },
+   "icon": "🖋",
+   "id": "manual_sima_amyeong_sword",
+   "name": "암영필법 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "사마음양공 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "sima_yinyang_art"
+   },
+   "icon": "☯",
+   "id": "manual_sima_yinyang_art",
+   "name": "사마음양공 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
   }
  ],
  "note": "아이템 정의. 형식·검증은 src/core/economy.ts validateItems, 설계는 docs/economy.md. shops[0]이 전문 상점(매입가 할인)이다.",

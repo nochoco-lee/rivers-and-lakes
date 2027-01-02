@@ -1,4 +1,7 @@
 // NPC 상호작용 메뉴 게이트 전수 감사 — 2026-12-30 (전 29거점 · 전 19문파)
+// 2027-01-02 Batch A: 템플릿 선배치 7세력(남궁·팽·제갈·모용·황보·만독·사마)은
+//   data/hub-layouts.json 레이아웃 대신 worldmap.json npcs 로 세워지므로(허브 템플릿 폴백,
+//   id = `${hubId}_npc${i+1}`) 그 NPC 목록을 감사 대상에 함께 넣는다 → 전 36거점 · 전 26문파.
 // 근본 원인 감사(사용자 승인 "좋아 그렇게 해줘")의 회귀 테스트:
 //  1) 문파 접선 창구: 19개 문파 모두 1~3명의 실제 지도부/지객에게만 입문·이탈·공헌 메뉴
 //     (평범한 문파원·공양 승려·차객·연무 제자·산문지기·왈패 등에게 붙지 않는다)
@@ -29,9 +32,19 @@ const locById = new Map(worldmap.locations.map((l: any) => [l.id, l]));
 const profMap = new Map(profileData.profiles.map((p: any) => [p.id, p]));
 
 // 거점 로드(hub-layout.js)와 같은 인물 레이어: 소림만 name=실명, roleTitle=원래 직함.
+// 레이아웃 없는 템플릿 거점(Batch A 7세력): hub-templates.js spawnLocNpcs 와 같은 모양
+// (월드맵 npcs 순서대로 id `${hubId}_npc${i+1}`, 이름이 곧 직함, 인원 3명).
+function templateNpcInfos(hubId: string) {
+  const loc: any = locById.get(hubId);
+  if (!loc) return [];
+  return loc.npcs.map((def: any, i: number) => ({
+    id: `${hubId}_npc${i + 1}`, name: def.name, roleTitle: def.name, title: def.name,
+    role: def.role, job: null, zone: null, faction: loc.faction || null, arenaRole: null,
+  }));
+}
 function npcInfos(hubId: string) {
   const layout = layouts.find((l: any) => l.id === hubId);
-  assert.ok(layout, `레이아웃 ${hubId}`);
+  if (!layout) return templateNpcInfos(hubId);
   const out: any[] = [];
   const seen = new Set<string>();
   for (const raw of layout.npcs) {
@@ -56,6 +69,8 @@ function npcInfos(hubId: string) {
 }
 const allInfosByHub = new Map<string, any[]>();
 for (const l of layouts) allInfosByHub.set(l.id, npcInfos(l.id));
+for (const loc of worldmap.locations)
+  if (!allInfosByHub.has(loc.id)) allInfosByHub.set(loc.id, templateNpcInfos(loc.id));
 
 function sectsAtHub(hubId: string) {
   return sects.filter((s: any) => isSectHub(s, hubId));
@@ -101,7 +116,7 @@ function oldIsContact(sectId: string, info: any): boolean {
   return false;
 }
 
-test("문파 접선 창구: 19개 문파 모두 1~3명 지도부/지객만 — 평범한 문원엔 입문·이탈 메뉴 없음", () => {
+test("문파 접선 창구: 26개 문파 모두 1~3명 지도부/지객만 — 평범한 문원엔 입문·이탈 메뉴 없음", () => {
   assert.deepEqual(validateSectsData(sectData, {
     hubIds: worldmap.locations.map((l: any) => l.id),
     artIds: arts.map((a: any) => a.id),
@@ -128,6 +143,7 @@ test("문파 접선 창구: 19개 문파 모두 1~3명 지도부/지객만 — �
     const layoutOf = (hubId: string) => layouts.find((l: any) => l.id === hubId);
     const reachable = contacts.some((c) => {
       const lay = layoutOf(c.hubId);
+      if (!lay) return true; // 템플릿 선배치(Batch A 7세력)는 구역(core) 구분 자체가 없다
       const z = (lay.zones || []).find((zn: any) => zn.id === c.zone);
       return !z || z.kind !== "sect_core";
     });
@@ -135,14 +151,16 @@ test("문파 접선 창구: 19개 문파 모두 1~3명 지도부/지객만 — �
     // 접선 창구는 실제 지도부/지객급 직함이어야 한다.
     for (const c of contacts) {
       const text = `${c.name} ${c.roleTitle}`;
-      assert.ok(/방장 스님|지객|수제자|장문인|방주|분타주|장로|채주|부채주|두목|부두목|당가 약재상|당가 접선책|당가 가주|마교 호법|혈운관 대장|독왕|비수객|거두|수적 두목|무명객/.test(text),
+      // 2027-01-02 Batch A 세가·독문 지도부 직함(가주·문주·접선책) 추가
+      assert.ok(/방장 스님|지객|수제자|장문인|방주|분타주|장로|채주|부채주|두목|부두목|당가 약재상|당가 접선책|당가 가주|마교 호법|혈운관 대장|독왕|비수객|거두|수적 두목|무명객|가주|문주|접선책/.test(text),
         `${sect.id} 접선 ${text}: 지도부/지객급이 아니다`);
     }
   }
   console.log("[npc-menu-audit] 문파 접선 창구 before → after\n" + rows.join("\n") +
     `\n합계 ${beforeTotal} → ${afterTotal}명`);
   assert.ok(beforeTotal >= 450, `개편 전 접선 후보 ${beforeTotal}명 (known baseline)`);
-  assert.ok(afterTotal <= 57, `개편 후 접선 ${afterTotal}명 — 문파당 3명 이하`);
+  // 기존 19문파 57명 + Batch A 7세력 21명(각 3명) = 78명 상한
+  assert.ok(afterTotal <= 78, `개편 후 접선 ${afterTotal}명 — 문파당 3명 이하`);
   // 대표 표본: 소림사는 30명 → 3명(방장 혜공·지객 도성·수제자 혜오)
   const sl = sects.find((s: any) => s.id === "shaolin");
   const slContacts = allInfosByHub.get("shaolin")!.filter((n) => isSectContact(sl, n)).map((n) => n.name).sort();
@@ -222,7 +240,7 @@ test("무공 전수: 지정 스승·교관급만 — 소림 교관 12명, 평범
   for (const n of nonTeachers)
     assert.deepEqual(teacherArtsForNpc(n, arts, ctxFor("shaolin", n)), [],
       `소림 ${n.name}(${n.roleTitle})는 스승이 아니다`);
-  // 전 29거점: 거점마다 최소 1명의 스승(문파 교관·지정 스승·무림맹/표국/은거 고수·영웅)이 남아 있다
+  // 전 36거점(레이아웃 29 + Batch A 템플릿 7): 거점마다 최소 1명의 스승(문파 교관·지정 스승·무림맹/표국/은거 고수·영웅)이 남아 있다
   for (const [hubId, infos] of allInfosByHub) {
     const ts = infos.filter((n) => teacherArtsForNpc(n, arts, ctxFor(hubId, n)).length > 0);
     assert.ok(ts.length >= 1, `${hubId}: 전수 가능한 스승이 0명 (학습 경로가 끊겼다)`);

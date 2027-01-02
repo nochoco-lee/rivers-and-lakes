@@ -52,6 +52,7 @@ test("무한 서쪽 보고 좌표: 지면 셀은 비어 있고 가까이에서�
 
 test("전 거점 전수: 지면 셀은 저지·물가를 덮지 않고 삼각형 예산 안", () => {
   for (const h of data.GEOGRAPHY.hubs) {
+    if (!data.hubLayoutOf(h.id)) continue; // Batch A 템플릿 선배치 7거점은 레이아웃 프리뷰 계획 전
     const plan = planOf(h.id);
     assert.ok(plan.triangles <= HUB_PREVIEW_MAX_TRIANGLES,
       `${h.id} 삼각형 예산 ${plan.triangles}`);

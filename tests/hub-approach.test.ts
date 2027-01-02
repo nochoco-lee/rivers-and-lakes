@@ -36,6 +36,7 @@ test("실루엣 생략 거점 실측: 29곳 중 4곳, 전부 벽 연장 깊이 �
 test("전 거점 실루엣이 선다: 떠 보이는 거점은 원반 없이 벽이 지형까지 연장", () => {
   for (const h of data.GEOGRAPHY.hubs) {
     const layout = data.hubLayoutOf(h.id);
+    if (!layout) continue; // Batch A 템플릿 선배치 7거점은 레이아웃 실루엣 데이터가 아직 없다
     const skirt = terrain.hubPreviewSkirtDepth(h.id);
     const plan = hubPreviewPlan(layout, { skirtDepth: skirt });
     assert.ok(plan.boxes.length > 10, `${h.id} 실루엣 건물 덩어리`);

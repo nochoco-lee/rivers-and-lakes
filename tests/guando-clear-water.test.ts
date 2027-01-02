@@ -111,7 +111,9 @@ test("거점 건물: 경계 바로 밖 관도를 거점 건물이 막지 않는�
       }
     }
   }
-  assert.equal(checkedHubs, data.GEOGRAPHY.hubs.length, "전 거점 검사");
+  // Batch A 템플릿 선배치 7거점은 data/hub-layouts.json 레이아웃이 아직 없다(건물 데이터 없음) — 레이아웃 보유 거점 전수
+  const layoutHubs = data.GEOGRAPHY.hubs.filter((h: any) => data.hubLayoutOf(h.id)).length;
+  assert.equal(checkedHubs, layoutHubs, "레이아웃 보유 전 거점 검사");
   assert.deepEqual(hits, [], `경계 밖 관도를 막는 거점 건물 ${hits.length}곳`);
 });
 

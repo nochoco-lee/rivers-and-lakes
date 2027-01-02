@@ -60,7 +60,8 @@ test("관도 전 노선: 중심선이 어느 거점 성벽에도 닿지 않는�
       }
     }
   }
-  assert.equal(gateEnds, 57, `성문 접근 노선 끝 ${gateEnds}곳`);
+  // 기존 57곳 + 2027-01-02 Batch A 신규 관도 14개 중 기존 성문 거점에 닿는 9곳 = 66
+  assert.equal(gateEnds, 66, `성문 접근 노선 끝 ${gateEnds}곳`);
   assert.deepEqual(hits.slice(0, 10), [], `성벽에 닿는 관도 표본 ${hits.length}개`);
 });
 
