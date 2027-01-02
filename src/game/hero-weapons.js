@@ -1,8 +1,15 @@
-// hero-weapons.js — 주인공의 교체 무기(검 33종·기본 검·도·봉). 손/칼집 자리에 붙였다 떼는 강체 소품.
+// hero-weapons.js — 주인공의 교체 무기(검 33종·도 24종·봉 20종·창 18종·기본 검·도·봉). 손/칼집 자리에 붙였다 떼는 강체 소품.
 import { spline, sample, mix } from "./geom.js";
 import { SkinBuilder } from "./hero-mesh.js";
 import { SWORD_CATALOG, SWORD_BY_ID } from "./sword-catalog.js";
 import { buildSwordGeometry, swordSlotMaterial } from "./sword-geometry.js";
+import { DAO_CATALOG, DAO_BY_ID } from "./dao-catalog.js";
+import { buildDaoGeometry } from "./dao-geometry.js";
+import { STAFF_CATALOG, STAFF_BY_ID } from "./staff-catalog.js";
+import { buildStaffGeometry } from "./staff-geometry.js";
+import { SPEAR_CATALOG, SPEAR_BY_ID } from "./spear-catalog.js";
+import { HIDDEN_WEAPON_BY_ID } from "./hidden-weapon-catalog.js";
+import { buildSpearGeometry } from "./spear-geometry.js";
 
 const PI = Math.PI, TAU = PI * 2;
 const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
@@ -20,6 +27,25 @@ export const WEAPONS = {
     half: s.half,
     scabbard: true,
     swordSpec: s,
+  }])),
+  ...Object.fromEntries(DAO_CATALOG.map((d) => [d.id, {
+    length: d.bladeLen,
+    totalLength: d.totalLength,
+    curve: d.curve,
+    half: d.half,
+    scabbard: true,
+    daoSpec: d,
+  }])),
+  ...Object.fromEntries(STAFF_CATALOG.map((s) => [s.id, {
+    staff: true,
+    totalLength: s.totalLength,
+    staffSpec: s,
+  }])),
+  ...Object.fromEntries(SPEAR_CATALOG.map((s) => [s.id, {
+    staff: true,
+    spear: true,
+    totalLength: s.totalLength,
+    spearSpec: s,
   }])),
 };
 function hilt(b, kind, z0) { // 코등이·감은 자루·자루머리·수술
@@ -94,9 +120,21 @@ function swordPartsToGroup(swordParts, spec, materials, groupName) {
 }
 
 export function buildWeapon(materials, kind) {
-  const spec = SWORD_BY_ID[kind];
+  if (HIDDEN_WEAPON_BY_ID[kind]) throw new Error(`Hidden weapon is FX-only, not hand-attached: ${kind}`);
+  const poleSpec = STAFF_BY_ID[kind] || SPEAR_BY_ID[kind];
+  if (poleSpec) {
+    const geom = STAFF_BY_ID[kind] ? buildStaffGeometry(poleSpec) : buildSpearGeometry(poleSpec);
+    return {
+      hand: swordPartsToGroup(geom.hand, poleSpec, materials, `${poleSpec.id}_hand`),
+      stowed: swordPartsToGroup(geom.stowed, poleSpec, materials, `${poleSpec.id}_stowed`),
+      sheathed: new THREE.Group(),
+      back: true,
+      meta: poleSpec,
+    };
+  }
+  const spec = SWORD_BY_ID[kind] || DAO_BY_ID[kind];
   if (spec) {
-    const geom = buildSwordGeometry(spec);
+    const geom = SWORD_BY_ID[kind] ? buildSwordGeometry(spec) : buildDaoGeometry(spec);
     return {
       hand: swordPartsToGroup(geom.hand, spec, materials, `${spec.id}_hand`),
       stowed: swordPartsToGroup(geom.stowed, spec, materials, `${spec.id}_stowed`),
