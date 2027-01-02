@@ -6,6 +6,10 @@ import { loadSkinnedModel, loadClipPack, createRig, CORE_CLIP_PACK } from "./rig
 import { makeMaterials } from "./hero-materials.js";
 import { WEAPONS, buildWeapon } from "./hero-weapons.js";
 import { ANIM_PACK_FILES, registerMartialAnimPacks } from "./martial-anim.js";
+import {
+  resolveVfxProfile, getRangedIndicator, getVfxCounts, TIER_SPECS, VFX_PROFILES,
+} from "./martial-vfx-rules.js";
+import { createMartialVfx } from "./martial-vfx.js";
 
 const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf", import.meta.url).href;
 const $ = (id) => document.getElementById(id);
@@ -26,6 +30,17 @@ const speedVal = $("speedVal");
 const timeReadout = $("timeReadout");
 const scrubber = $("scrubber");
 const markersEl = $("markers");
+const tierBtnsEl = $("tierBtns");
+const btnVfxToggle = $("btnVfxToggle");
+const presetBtnsEl = $("presetBtns");
+const vfxProfileBadge = $("vfxProfileBadge");
+const vfxRangedBadge = $("vfxRangedBadge");
+const vfxNeedleBadge = $("vfxNeedleBadge");
+const vfxParticleBadge = $("vfxParticleBadge");
+const vfxHud = $("vfxHud");
+const vfxHudName = $("vfxHudName");
+const vfxHudRanged = $("vfxHudRanged");
+const vfxHudParticles = $("vfxHudParticles");
 
 const canvasWrap = $("canvasWrap");
 
@@ -146,24 +161,32 @@ fxRing.rotation.x = -Math.PI / 2;
 fxRing.position.set(0, 0.016, 0.35);
 scene.add(fxRing);
 
+// 무공 경지별 공용 VFX 런타임(권법 장풍 · 화산 매화 · 무당 태극 · 만천화우 침 폭우)
+const vfx = createMartialVfx(scene);
+
 // ---------- 오빗 카메라 ----------
-const orbit = { yaw: 0.58, pitch: 0.22, dist: 3.9, targetY: 0.94 };
+const orbit = { yaw: 0.58, pitch: 0.22, dist: 3.9, targetY: 0.94, targetZ: 0 };
 const CAM_PRESETS = {
-  iso: { yaw: 0.58, pitch: 0.22, dist: 3.9, targetY: 0.94 },
-  front: { yaw: 0, pitch: 0.12, dist: 3.75, targetY: 0.94 },
-  side: { yaw: Math.PI / 2, pitch: 0.14, dist: 3.75, targetY: 0.94 },
-  rearAbove: { yaw: Math.PI + 0.14, pitch: 0.42, dist: 3.85, targetY: 0.96 },
+  iso: { yaw: 0.58, pitch: 0.22, dist: 3.9, targetY: 0.94, targetZ: 0 },
+  front: { yaw: 0, pitch: 0.12, dist: 3.75, targetY: 0.94, targetZ: 0 },
+  side: { yaw: Math.PI / 2, pitch: 0.14, dist: 3.75, targetY: 0.94, targetZ: 0 },
+  rearAbove: { yaw: Math.PI + 0.14, pitch: 0.42, dist: 3.85, targetY: 0.96, targetZ: 0 },
+  // 이펙트 뷰: 캐릭터를 왼쪽에 두고 정면(+Z) 파동이 화면 오른쪽으로 날아가는 구도
+  fx: { yaw: -1.2, pitch: 0.3, dist: 6.9, targetY: 0.95, targetZ: 0.8 },
 };
 function updateCamera() {
   const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+  const tz = orbit.targetZ || 0;
   camera.position.set(
     Math.sin(orbit.yaw) * cp * orbit.dist,
     orbit.targetY + sp * orbit.dist,
-    Math.cos(orbit.yaw) * cp * orbit.dist,
+    tz + Math.cos(orbit.yaw) * cp * orbit.dist,
   );
-  camera.lookAt(0, orbit.targetY, 0);
+  camera.lookAt(0, orbit.targetY, tz);
+  camera.updateMatrixWorld(true);
 }
 updateCamera();
+vfx.setCamera(camera);
 
 let dragging = false, lx = 0, ly = 0;
 renderer.domElement.addEventListener("pointerdown", (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
@@ -208,6 +231,18 @@ let clipEntries = []; // { name, pack, clip, meta }
 let activeEntry = null;
 let playing = true, looping = true, speed = 1, scrubTime = 0, lastHitIdx = -1;
 let ringTimer = 0, ringHeavy = false, toastTimer = 0;
+let vfxTier = 3;
+let vfxEnabled = true;
+let vfxProfile = null;
+let lastHudText = "";
+
+// 시그니처 4종 바로보기: 대표 전용 클립(없으면 폴백 클립)
+const VFX_PRESETS = {
+  fist_qi: { clip: "gaebang_dragon_palm", fallback: ["palm_strike", "palm_twin", "palm_claw"] },
+  huashan_plum: { clip: "huashan_plum_bloom", fallback: ["sword_quick", "sword_spin"] },
+  wudang_taichi: { clip: "wudang_taiji_sword", fallback: ["sword_spin", "sword_heavy"] },
+  dangga_rain: { clip: "dangga_rain", fallback: ["hidden_fan", "hidden_throw"] },
+};
 let arsenal = {}, currentWeaponObj = null, currentWeaponKind = "", materials = null, B = null, gripAt = null, hip = null, back = null;
 
 function setWeapon(kind) {
@@ -278,6 +313,96 @@ function renderMeta(entry) {
 let activeAction = null;
 let loadedModel = null;
 
+// ---------- 무공 VFX 연동 (경지 4단계 · 시그니처 4종 · 결정론적 스크럽) ----------
+function resolveEntryProfile(entry) {
+  if (!entry) return VFX_PROFILES.fist_qi;
+  return resolveVfxProfile(entry.name, entry.name, entry.pack);
+}
+
+/** 현재 클립·경지·시점으로 VFX를 다시 맞춘다(클립 선택 · 스크럽 · 경지 변경 · 재시작 시). */
+function syncVfx(t) {
+  if (!activeEntry) return;
+  vfxProfile = resolveEntryProfile(activeEntry);
+  const dur = activeEntry.clip.duration;
+  const hits = Array.isArray(activeEntry.meta?.hits) ? activeEntry.meta.hits : [];
+  vfx.setEnabled(vfxEnabled);
+  vfx.trigger({
+    profile: vfxProfile.id, tier: vfxTier, origin: [0, 0, 0], dir: [0, 0, 1],
+    hits, duration: dur, time: t, seed: activeEntry.name,
+  });
+  updateVfxUi();
+}
+
+function updateVfxUi() {
+  const profile = vfxProfile || VFX_PROFILES.fist_qi;
+  const ri = getRangedIndicator(profile, vfxTier);
+  const counts = getVfxCounts(profile, vfxTier);
+  const st = vfx.stats();
+  const spec = TIER_SPECS[vfxTier];
+  if (vfxProfileBadge) vfxProfileBadge.textContent = `${profile.icon} ${profile.name}`;
+  if (vfxRangedBadge) {
+    vfxRangedBadge.textContent = vfxEnabled ? ri.badge : "이펙트 OFF";
+    vfxRangedBadge.className = `vfxBadge${ri.tone === "gold" ? " gold" : ri.tone === "jade" ? " jade" : ""}`;
+  }
+  if (vfxNeedleBadge) {
+    const show = !!profile.needleCounts;
+    vfxNeedleBadge.style.display = show ? "" : "none";
+    if (show) vfxNeedleBadge.textContent = `비침 ${counts.needles}발`;
+  }
+  if (vfxParticleBadge) vfxParticleBadge.textContent = `파티클 ${vfxEnabled ? st.activeParticles : 0}`;
+  const hud = `${spec.tier} ${spec.title} · ${profile.icon} ${profile.name} · ${vfxEnabled ? (ri.ranged ? ri.short : "근거리") : "OFF"} · ${vfxEnabled ? st.activeParticles : 0} 파티클`;
+  if (vfxHud && hud !== lastHudText) {
+    lastHudText = hud;
+    vfxHudName.textContent = `${profile.icon} ${profile.name}`;
+    vfxHud.querySelector(".hudTier").textContent = `경지 ${spec.tier} ${spec.title}`;
+    vfxHudRanged.textContent = vfxEnabled ? (ri.ranged ? ri.short : "근거리") : "이펙트 OFF";
+    vfxHudRanged.className = `hudRanged${ri.ranged ? (ri.rangedAlways ? " jade" : "") : " off"}`;
+    vfxHudParticles.textContent = String(vfxEnabled ? st.activeParticles : 0);
+  }
+  for (const b of tierBtnsEl ? tierBtnsEl.querySelectorAll("button") : []) {
+    b.classList.toggle("on", Number(b.dataset.tier) === vfxTier);
+  }
+  if (btnVfxToggle) {
+    btnVfxToggle.textContent = vfxEnabled ? "이펙트 ON" : "이펙트 OFF";
+    btnVfxToggle.classList.toggle("on", vfxEnabled);
+  }
+}
+
+function setVfxTier(tier) {
+  const n = Number(tier);
+  if (![1, 2, 3, 4].includes(n) || n === vfxTier) return;
+  vfxTier = n;
+  if (activeEntry) {
+    // 같은 시점에서 경지만 교체 — 즉시 단계 차이를 비교할 수 있게
+    startActiveClip(scrubTime);
+  } else updateVfxUi();
+}
+
+function setVfxEnabled(on) {
+  vfxEnabled = !!on;
+  if (activeEntry) startActiveClip(scrubTime);
+  else updateVfxUi();
+}
+
+function setPreset(presetId) {
+  const preset = VFX_PRESETS[presetId];
+  if (!preset || !clipEntries.length) return null;
+  const pick = [preset.clip, ...preset.fallback].find((n) => clipEntries.some((e) => e.name === n));
+  if (!pick) return null;
+  playing = true;
+  updatePlayUi();
+  selectClip(pick);
+  return pick;
+}
+
+for (const btn of tierBtnsEl ? tierBtnsEl.querySelectorAll("button") : []) {
+  btn.addEventListener("click", () => setVfxTier(Number(btn.dataset.tier)));
+}
+if (btnVfxToggle) btnVfxToggle.addEventListener("click", () => setVfxEnabled(!vfxEnabled));
+for (const btn of presetBtnsEl ? presetBtnsEl.querySelectorAll("button") : []) {
+  btn.addEventListener("click", () => setPreset(btn.dataset.preset));
+}
+
 function startActiveClip(atTime = 0) {
   if (!activeEntry || !rig) return;
   const dur = activeEntry.clip.duration;
@@ -303,6 +428,7 @@ function startActiveClip(atTime = 0) {
   scrubTime = t;
   scrubber.value = String(t);
   timeReadout.textContent = `${t.toFixed(2)} / ${dur.toFixed(2)}s`;
+  syncVfx(t);
 }
 
 function selectClip(name) {
@@ -470,7 +596,45 @@ async function init() {
     : (clipEntries.find((e) => e.name === "palm_claw")?.name || clipEntries.find((e) => e.pack !== "core")?.name || clipEntries[0]?.name);
   if (initial) selectClip(initial);
   statusText.textContent = `${loadedBundles.length}팩 · ${clipEntries.length}클립`;
-  window.__animTest = { scene, camera, renderer, rig, model, selectClip };
+  updateVfxUi();
+  window.__animTest = {
+    scene, camera, renderer, rig, model, selectClip, vfx, orbit, updateCamera, CAM_PRESETS,
+    setTier: setVfxTier,
+    setVfxEnabled,
+    setPreset,
+    setScrub(t) {
+      if (!activeEntry) return;
+      playing = false;
+      updatePlayUi();
+      scrubTime = Math.max(0, Math.min(activeEntry.clip.duration, Number(t) || 0));
+      scrubber.value = String(scrubTime);
+      lastHitIdx = -1;
+      startActiveClip(scrubTime);
+      renderer.render(scene, camera);
+    },
+    setCameraPreset(name) {
+      const p = CAM_PRESETS[name];
+      if (!p) return;
+      Object.assign(orbit, p);
+      updateCamera();
+      for (const b of document.querySelectorAll("#camBtns button")) b.classList.toggle("on", b.dataset.cam === name);
+    },
+    getVfxInfo() {
+      const profile = vfxProfile || resolveEntryProfile(activeEntry);
+      return {
+        clip: activeEntry?.name || null,
+        tier: vfxTier,
+        enabled: vfxEnabled,
+        profile: profile?.id || null,
+        profileName: profile?.name || null,
+        ranged: getRangedIndicator(profile, vfxTier),
+        counts: getVfxCounts(profile, vfxTier),
+        stats: vfx.stats(),
+        time: scrubTime,
+        duration: activeEntry?.clip?.duration || 0,
+      };
+    },
+  };
 }
 
 let prevNow = performance.now();
@@ -498,6 +662,9 @@ function loop(now) {
       timeReadout.textContent = `${scrubTime.toFixed(2)} / ${dur.toFixed(2)}s`;
 
       const hits = Array.isArray(activeEntry.meta?.hits) ? activeEntry.meta.hits : [];
+      // 재생 중에도 같은 결정론 시점함수로 VFX를 맞춘다(배속·반복·일시정지 그대로 반영)
+      vfx.updateToTime(scrubTime, dur, { hits });
+      updateVfxUi();
       hits.forEach((h, i) => {
         if (prevT <= h.t && scrubTime >= h.t && i !== lastHitIdx) {
           lastHitIdx = i;
@@ -509,6 +676,9 @@ function loop(now) {
         const h = hits[i];
         chip.classList.toggle("flash", !!h && Math.abs(scrubTime - h.t) < 0.14);
       }
+    } else if (vfxEnabled) {
+      // 일시정지/스크럽 중에도 카메라 회전에 맞춰 빌보드·파티클을 같은 시점으로 다시 그린다
+      vfx.updateToTime(scrubTime, dur, { hits: activeEntry.meta?.hits || [] });
     }
   }
 
