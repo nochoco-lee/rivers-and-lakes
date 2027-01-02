@@ -8,7 +8,7 @@ import { windMat } from "./wind.js";
 import { AssetManager, BAMBOO_NEAR_LOD, PINE_NEAR_LOD, SHRUB_LOD, TREE_NEAR_LOD } from "./assets.js";
 import { mergePerson, farPairs, meshKey } from "./person-merge.js";
 import { addCollider, spawnSurfaceHeight } from "./physics.js";
-import { dryNpcSpawnSpot, snapNpcSpawnY } from "./npc-grounding.js";
+import { clearNpcSpawnSpot, dryNpcSpawnSpot, snapNpcSpawnY } from "./npc-grounding.js";
 import { Part } from "./geom.js";
 import { createAbbotAvatar } from "./rig.js";
 import { createNpcV2Avatar } from "./npc-v2.js";
@@ -311,6 +311,10 @@ export function makeNpc(id, name, x, z, color, line, role = "commoner", y = 0, o
   if (!S.wilderness) {
     const dry = dryNpcSpawnSpot(x, z, y);
     if (dry) { x = dry.x; y = dry.y; z = dry.z; }
+    // 가구·소품·성문 누각 등 충돌체 속 스폰이면 같은 층·같은 건물 안의 가장 가까운 빈 자리로 비킨다.
+    // (2027-01-02 전 29거점: 책상·탁자·카운터·항아리·제단 단상 안에 서 있던 NPC 104명)
+    const clear = clearNpcSpawnSpot(x, z, y, { openBuildings: S.openBuildings || [], salt: id });
+    if (clear) { x = clear.x; y = clear.y; z = clear.z; }
   }
   // ?legacyabbot=1 (테스트 전용): 방장 스님도 예전 일반 승려 모델로 그려 전/후 비교 캡처를 찍는다
   const legacyAbbot = typeof location !== "undefined" && /[?&]legacyabbot=1(&|$)/.test(location.search);

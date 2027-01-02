@@ -118,7 +118,8 @@ export function step(dt) {
   // 행동 명령: 경공 대시(Space)와 도약(Shift)은 별도 동작이다.
   // ── 모으기 도약 (#5068): 누르는 동안 웅크려 기를 모으고, 떼면 톡=낮게 / 만충=경지 최대 높이로 발사 ──
   const chargeWater = waterAt(p.pos.x, p.pos.z);
-  const swimmingNow = waterStateAt(chargeWater, { feetY: p.pos.y }).mode === "swim";
+  const swimmingNow = waterStateAt(chargeWater, { feetY: p.pos.y,
+    groundY: groundHeight(p.pos.x, p.pos.z, p.pos.y) }).mode === "swim";
   const aboardNow = !!(S.boatVoyage && S.boatVoyage.state !== "anchored");
   const uiFocusedNow = uiInputFocused();
   const groundedForCharge = p.pos.y <= groundHeight(p.pos.x, p.pos.z, p.pos.y) + 0.05;
@@ -184,7 +185,8 @@ export function step(dt) {
     const mlen = Math.hypot(moveWx, moveWz) || 1;
     const uphill = (t.gx * moveWx + t.gz * moveWz) / mlen;
     const wading = S.horse.mounted ? 1
-      : waterStateAt(waterAt(p.pos.x, p.pos.z), { feetY: p.pos.y, waterWalk: onWaterWalk }).speedFactor; // 물속에서는 느리다 (답수무흔은 수면 위를 걷는다)
+      : waterStateAt(waterAt(p.pos.x, p.pos.z), { feetY: p.pos.y,
+          groundY: groundHeight(p.pos.x, p.pos.z, p.pos.y), waterWalk: onWaterWalk }).speedFactor; // 물속에서는 느리다 (답수무흔은 수면 위를 걷는다)
     // 관도 발걸음 보너스: 잘 닦인 관도(quality > 0.3) 위를 걸으면 최대 +10%.
     // 길 밖 야생은 그대로(벌점 없음) — 곧은 지름길은 여전히 빠를 수 있다.
     let roadFactor = 1;
@@ -624,10 +626,10 @@ export function step(dt) {
           n.pos.x += d.x / len * stepLen;
           n.pos.z += d.z / len * stepLen;
           n.mesh.group.rotation.y = Math.atan2(d.x, d.z);
-          // 멀리서 직선으로 오는 동안 열린 건물 벽을 지나칠 수 있다 → 보일 수 있는 거리(105m)
-          // 부터는 매번 충돌을 풀어 카메라 앞에 벽 속에서 나타나지 않게 한다 ([#732])
-          if (distP <= 105) resolveColliders(n.pos,
-            npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), n.pos.y);
+          // 멀리서 직선으로 오는 동안 열린 건물 벽을 지나칠 수 있다 → 매번 충돌을 풀어 카메라 앞에 벽 속에서 나타나지 않게 한다 ([#732]).
+          // 예전에는 distP <= 105 일 때만 풀어서, 그보다 먼 NPC 가 책상·탁자·향로·성문 누각 속을 그냥 지나갔다
+          // (2027-01-02 전 29거점 관통 전수조사). 원거리 통근 NPC 는 소수라 매 틱 1회 충돌 해소는 싸다.
+          resolveColliders(n.pos, npcCollideRadius(S.doorZones, n.pos.x, n.pos.z), n.pos.y);
           n.pos.y = groundHeight(n.pos.x, n.pos.z, n.pos.y + 0.55);
           // 통근 직선 이동도 물에 들어가지 않는다 (먼 직선 이동은 충돌 해소를 건너뛰므로).
           if (npcInWater(n.pos.x, n.pos.z, n.pos.y)) {

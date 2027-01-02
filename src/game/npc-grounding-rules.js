@@ -16,6 +16,10 @@ export const NPC_SUPPORT_SNAP_MAX = 0.6;
 export const NPC_WANDER_STEP_MAX = 0.6;
 /** 발끝이 수면보다 이만큼(이상) 아래면 물속으로 본다 (m). */
 export const NPC_WATER_DRY_MARGIN = 0.02;
+/** 스폰이 가구·소품 충돌체 안이면 이만큼(몸 반경 여유) 밖으로 비킨 자리를 먼저 찾는다 (m). */
+export const NPC_SPOT_CLEARANCE = 0.2;
+/** 충돌체 밖 빈 자리를 찾는 최대 반경 (m). */
+export const NPC_SPOT_SEARCH_MAX = 4.0;
 
 /** 물 구역 안에서 발이 수면에 잠겼는가. zone 은 waterAt(x,z) 결과 또는 null. */
 export function npcFeetInWater(zone, feetY, margin = NPC_WATER_DRY_MARGIN) {

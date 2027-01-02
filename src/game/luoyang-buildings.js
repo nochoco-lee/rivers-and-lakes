@@ -25,6 +25,14 @@ import { LUOYANG_THEME, LUOYANG_BUILDING_PALETTES, avenueThemeFor } from "./city
 // 현판을 이만큼 내려 글씨 윗획을 h-0.68 으로 내리면 기본·측면·근접·위 45° 카메라 어디서도 가리지 않는다.
 export const DOUBLE_EAVE_SIGN_DROP = 0.4;
 
+// 2층 주루(two-story) 상층 누각 몸체: 옥상 위로 y0 = h + TWO_STORY_UPPER_LIFT 에서 솟아
+// TWO_STORY_UPPER_H 높이의 몸체 + 맞배 지붕(TWO_STORY_ROOF_TOP)으로 끝난다.
+// 상층 콜라이더는 이 높이 구간에만 있어야 한다 — bottom 이 없으면 1층 실내 전체가 막혀
+// 안에 있던 NPC·플레이어가 갇힌다 (2027-01-02 전 29거점 전수조사: 8도시 two-story 1층 실내).
+export const TWO_STORY_UPPER_LIFT = 0.95;
+export const TWO_STORY_UPPER_H = 2.4;
+export const TWO_STORY_ROOF_TOP = 1.0;
+
 // 문·간판 보호 구역: 정문 앞 |lx| < 3.4m 는 전 높이(0~h)에서 기둥·수직 부재 금지.
 export const DOOR_GUARD_HALF = 3.4;
 // 앞 주랑·차양 기둥의 실제 최소 |lx| (보호 구역 + 0.1m 여유)
@@ -326,9 +334,9 @@ function decorate(g, lp, lg, bulbs, theme = LUOYANG_THEME) {
     lp.box(0.06, 0.34, d + 0.06, P.trim, w / 2 + 0.02, 0.72, 0);
   } else if (variant === "two-story") {
     // 2층 누각: 옥상 위로 솟는 상층 몸체 + 발코니 회랑 + 창호 + 맞배 지붕
-    const ufW = Math.min(w * 0.56, 16), ufD = Math.min(d * 0.44, 9), ufH = 2.4;
+    const ufW = Math.min(w * 0.56, 16), ufD = Math.min(d * 0.44, 9), ufH = TWO_STORY_UPPER_H;
     const zc = -d * 0.03;
-    const y0 = h + 0.95;
+    const y0 = h + TWO_STORY_UPPER_LIFT;
     lp.box(ufW, ufH, ufD, P.wall, 0, y0 + ufH / 2, zc);
     lp.box(ufW + 0.18, 0.24, ufD + 0.18, P.trim, 0, y0 + 0.12, zc);
     lp.box(ufW + 0.18, 0.2, ufD + 0.18, P.trim, 0, y0 + ufH - 0.1, zc);
@@ -479,16 +487,18 @@ export function avenueBuildingPart(bplan, theme = LUOYANG_THEME) {
     decorate(g, lp, lg, bulbs, theme);
     part.merge(lp, { t: [g.x, g.baseY, g.z], r: [0, g.rot, 0] });
     if (lg.pos.length) glow.merge(lg, { t: [g.x, g.baseY, g.z], r: [0, g.rot, 0] });
-    // 실체 콜라이더: 2층 누각 상층 몸체(옥상에서 막힘) · 겹처마 주랑 기둥
+    // 실체 콜라이더: 2층 누각 상층 몸체(옥상 위 구간만 — bottom 부터 top 까지) · 겹처마 주랑 기둥
     if (g.variant === "two-story") {
       const ufW = Math.min(g.w * 0.56, 16), ufD = Math.min(g.d * 0.44, 9);
       const c = Math.cos(g.rot), s = Math.sin(g.rot);
       const zc = -g.d * 0.03;
       const wx = g.x + zc * s, wz = g.z + zc * c;
       const swap = Math.abs(Math.round(Math.sin(g.rot))) === 1;
+      const bottom = Math.round((g.baseY + g.h + TWO_STORY_UPPER_LIFT) * 100) / 100;
       colliders.push({ type: "box", x: Math.round(wx * 100) / 100, z: Math.round(wz * 100) / 100,
         w: Math.round((swap ? ufD : ufW) * 100) / 100, d: Math.round((swap ? ufW : ufD) * 100) / 100,
-        top: Math.round((g.baseY + g.h + 0.95 + 2.4 + 1.0) * 100) / 100 });
+        bottom,
+        top: Math.round((g.baseY + g.h + TWO_STORY_UPPER_LIFT + TWO_STORY_UPPER_H + TWO_STORY_ROOF_TOP) * 100) / 100 });
     } else if (g.variant === "double-eave") {
       const pz = g.d / 2 + 1.12;
       for (const lx of doubleEavePillarXs(g.w)) {

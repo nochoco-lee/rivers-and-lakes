@@ -45,7 +45,9 @@ const LEGACY = {
   buildingPart: "117c0b3352b988c30fced61b32a3568c194e38af0f8740c95e2f2f5718564e4e",
   glow: "df0852b21bac682d5105801dd8bb1d8eaac3138b9c6e00c6ad5d40c9ef44c31e",
   bulbs: "1ec65e97421e1eb317d43de9d853cbaee8a326e402c6c9b8f05eebf0c05ba423",
-  colliders: "0a1737c34e5aaa3ae7bc41f42cb9d43a8eb8061731307bcc3c2f83e5fc30dd86",
+  // 2027-01-02: two-story 상층 콜라이더에 bottom(옥상 위 시작 높이)을 추가해 1층 실내를 개방했다.
+  // 계획·지오메트리·등롱·현판은 그대로고 충돌체 목록만 바뀐다(낙양 115개 중 two-story 23개에 bottom).
+  colliders: "65ec62bc4ee467184541168d5bad6082191f7fa4e69a5ed6ac5ec7bbc785cb5b",
   signDrops: "244eac0a7f41f9c53b8645e45f10cb73850ac43910536f0bca21a430c571e1ee",
   parts: {
     barrel: ["e78b28c6e802ca4f2498afa2f61c1cde926986b6fbc063c38fa0563fa0ab1145", 180],

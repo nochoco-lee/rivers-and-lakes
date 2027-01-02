@@ -70,6 +70,31 @@ export function colliderContains(c, x, z) {
   }
   return x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ;
 }
+/**
+ * 물 구역(축 정렬 사각형)에서 rects(열린 전각 발자국 등)와 겹치는 부분을 도려낸 새 목록을 돌려준다.
+ * 2027-01-02: 성도 무림맹 지부·개봉 서원 등 운하 물구역 위에 지은 열린 전각 10채는 실내 마루(수면 +0.18m)가
+ * 물 사각형 안에 들어가 있어 플레이어가 문으로 들어가면 수영으로 가라앉았다. 물 사각형에서 건물
+ * 발자국만큼을 빼서 실내·문턱을 마른 땅으로 만든다(겹친 사각형은 최대 4조각으로 분할, 회전·원형 물은 불변).
+ */
+export function carveWaterZonesByRects(waterZones, rects) {
+  let out = waterZones.map((w) => ({ ...w }));
+  for (const r of rects || []) {
+    const next = [];
+    for (const w of out) {
+      if (w.rot || w.circle) { next.push(w); continue; }
+      const ox = Math.min(w.maxX, r.maxX) - Math.max(w.minX, r.minX);
+      const oz = Math.min(w.maxZ, r.maxZ) - Math.max(w.minZ, r.minZ);
+      if (ox <= 1e-6 || oz <= 1e-6) { next.push(w); continue; }
+      const mx1 = Math.max(w.minX, r.minX), mx2 = Math.min(w.maxX, r.maxX);
+      if (r.minX > w.minX + 1e-6) next.push({ ...w, maxX: r.minX });
+      if (r.maxX < w.maxX - 1e-6) next.push({ ...w, minX: r.maxX });
+      if (r.minZ > w.minZ + 1e-6) next.push({ ...w, minX: mx1, maxX: mx2, maxZ: r.minZ });
+      if (r.maxZ < w.maxZ - 1e-6) next.push({ ...w, minX: mx1, maxX: mx2, minZ: r.maxZ });
+    }
+    out = next;
+  }
+  return out;
+}
 export function waterAtFrom(waterZones, x, z) {
   for (const w of waterZones) {
     if (x < w.minX || x > w.maxX || z < w.minZ || z > w.maxZ) continue;
@@ -277,6 +302,7 @@ export function resolveCollidersFrom(colliders, ramps, pos, radius, feetY, opts 
   // 경사로 아래는 속이 찬 비탈이다. 옆으로 파고들면 가장 가까운 면으로 밀어낸다
   // (낮은 발끝에서는 높이가 낮아 자연스럽게 올라타는 동선이 유지된다).
   for (const r of ramps) {
+    if (r.step) continue; // 걷기 단차 경사로(문 앞 계단·문턱)는 밀어내는 비탈이 아니라 밟고 오르는 바닥이다 — 수영 중 문으로 들어갈 때도 막지 않는다 (2027-01-02)
     if (pos.x < r.minX - radius || pos.x > r.maxX + radius ||
         pos.z < r.minZ - radius || pos.z > r.maxZ + radius) continue;
     const rampH = rampHeightAt(r, pos.x, pos.z);
