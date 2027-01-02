@@ -155,6 +155,9 @@ export function luoyangBuildingPlan(layout) {
 //  · shu-brocade(성도)   : 촉금(蜀錦) 세로 비단 폭·금테(문 양옆 |lx|≥3.5m) + 처마 금테
 //  · salt-gold(양주)     : 연금 띠 + 남청 테 + 처마 끝 호박 등롱 2 (염상 저택의 밤 밝힘)
 //  · imperial-bronze(금릉): 청동 부조 띠 + 청동 못 장식 + 처마 끝 청동 두공 (제국 황도의 장엄)
+//  · harbor-amber(무한)   : 청회 벽 하단 띠 + 호박금 금테 + 처마 밑 호박금 물결 구슬 (장강 나루 항구)
+//  · cliff-lantern(중경)  : 황토 띠 + 묵철 테 + 주홍 처마 띠 + 처마 끝 붉은 등롱 2 (산성 붉은 제등)
+//  · spring-mist(제남)   : 석회백 벽 하단 띠 + 연하늘·옥청 테 + 물방울 자수 + 처마 끝 옥청 방울 (샘·수변)
 function decorateAccent(g, lp, theme, P, addBulb = null) {
   const { w, d, h, variant } = g;
   const zf = g.d / 2;
@@ -278,6 +281,57 @@ function decorateAccent(g, lp, theme, P, addBulb = null) {
       const x = s * (half - 0.88);
       lp.box(0.24, 0.24, 0.24, 0x8a7a4a, x, h - 0.12, zf + 0.92);
       lp.box(0.3, 0.08, 0.3, 0xc8a85a, x, h - 0.26, zf + 0.92);
+    }
+  } else if (theme.accent === "harbor-amber") {
+    // 무한: 청회 벽 하단 띠 + 호박금 금테(문·간판 보호 구역 |lx|≥3.5m) + 처마 밑 호박금 물결 구슬
+    const a = PILLAR_MIN_X;
+    if (half - a > 0.5) {
+      for (const s of [-1, 1]) {
+        const len = half - a - 0.15, x = s * (a + len / 2);
+        lp.box(len, 0.28, 0.06, 0x3f5f7a, x, 0.82, zf + 0.03);
+        lp.box(len, 0.05, 0.08, 0xe0a83a, x, 0.99, zf + 0.04);
+        lp.box(len, 0.05, 0.08, 0xe0a83a, x, 0.65, zf + 0.04);
+        for (const k of [-0.3, 0, 0.3]) lp.blob([x + len * k, h - 0.16, zf + 1.0], 0.1, 0.12, 0.1, 0xe0a83a, 5, 2);
+      }
+    }
+    lp.box(w + 0.02, 0.08, 0.08, 0xe0a83a, 0, h + 0.05, zf + 0.03); // 처마 위 호박 금테(현판 위)
+  } else if (theme.accent === "cliff-lantern") {
+    // 중경: 황토 띠 + 묵철 테 + 주홍 처마 띠 조각(|lx|≥3.5m) + 처마 끝 붉은 등롱 2
+    const a = PILLAR_MIN_X;
+    if (half - a > 0.5) {
+      for (const s of [-1, 1]) {
+        const len = half - a - 0.15, x = s * (a + len / 2);
+        lp.box(len, 0.24, 0.06, 0xc98a3a, x, 0.84, zf + 0.03);
+        lp.box(len, 0.05, 0.08, 0x3a3632, x, 1.0, zf + 0.04);
+        lp.box(len, 0.05, 0.08, 0x3a3632, x, 0.68, zf + 0.04);
+        lp.box(len * 0.36, 0.16, 0.07, 0xb23a22, x, h - 0.2, zf + 0.98);
+      }
+    }
+    if (addBulb) {
+      const lampX = Math.max(Math.min(w * 0.36, 2.3) + 0.5, PILLAR_MIN_X + 0.3);
+      if (lampX < half - 0.15) for (const s of [-1, 1]) {
+        lp.box(0.07, 0.07, 0.85, P.beam, s * lampX, h - 0.62, zf + 0.42);
+        lp.box(0.05, 0.28, 0.05, P.beam, s * lampX, h - 0.78, zf + 0.82);
+        addBulb(s * lampX, h - 1.06, zf + 0.82, true, 0.9);
+      }
+    }
+  } else if (theme.accent === "spring-mist") {
+    // 제남: 석회백 벽 하단 띠 + 연하늘·옥청 테 + 물방울 자수(|lx|≥3.5m) + 처마 끝 옥청 방울
+    const a = PILLAR_MIN_X;
+    if (half - a > 0.5) {
+      for (const s of [-1, 1]) {
+        const len = half - a - 0.15, x = s * (a + len / 2);
+        lp.box(len, 0.32, 0.05, 0xeff1ea, x, 0.74, zf + 0.03);
+        lp.box(len, 0.05, 0.07, 0x9cb8d0, x, 0.93, zf + 0.04);
+        lp.box(len, 0.05, 0.07, 0x8fc4bc, x, 0.55, zf + 0.04);
+        for (const k of [-0.3, 0, 0.3]) lp.blob([x + len * k, 0.74, zf + 0.075], 0.07, 0.1, 0.05, 0xbfd8e4, 5, 2);
+      }
+    }
+    for (const s of [-1, 1]) {
+      const x = s * (half - 0.88);
+      lp.blob([x, h - 0.12, zf + 0.95], 0.15, 0.1, 0.15, 0xa8dcd4, 5, 2);
+      lp.blob([x + s * 0.14, h - 0.24, zf + 0.9], 0.1, 0.08, 0.1, 0xe4f0f4, 4, 2);
+      lp.blob([x - s * 0.12, h - 0.02, zf + 1.0], 0.09, 0.07, 0.09, 0x6fa8a0, 4, 2);
     }
   }
   return lp;

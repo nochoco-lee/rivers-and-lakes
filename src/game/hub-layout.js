@@ -29,6 +29,7 @@ import { buildWuhanYellowCrane } from "./wuhan-yellow-crane.js";
 import { luoyangSignDrop, cityAvenueSignDrop } from "./luoyang-buildings.js";
 import { buildCityAvenuePilot, AVENUE_BATCH1_HUBS, isCityAvenueHub } from "./city-avenue-pilot.js";
 import { AVENUE_BATCH2_HUBS } from "./city-avenue-pilot.js";
+import { AVENUE_BATCH3_HUBS } from "./city-avenue-pilot.js";
 import { roadDetailPoints } from "./ground-detail.js";
 import { gateJoinPlan } from "./gate-join-plan.js";
 import { buildArenaStage } from "./arena-kit.js";
@@ -712,6 +713,8 @@ export function buildHubFromLayout(loc, layout) {
   if (loc && AVENUE_BATCH1_HUBS.includes(loc.id)) buildCityAvenuePilot(layout, loc);
   // 대도시 대로 생활화 2차(2027-01-02): 소주·성도·양주·금릉 — 같은 공용 빌더(avenueThemeFor)로 옵트인
   if (loc && AVENUE_BATCH2_HUBS.includes(loc.id)) buildCityAvenuePilot(layout, loc);
+  // 대도시 대로 생활화 3차(2027-01-02): 무한·중경·제남 — 11도시 완성, 같은 공용 빌더로 옵트인
+  if (loc && AVENUE_BATCH3_HUBS.includes(loc.id)) buildCityAvenuePilot(layout, loc);
   // 열린 전각이 운하·연못 물구역과 겹치면(수로 위에 전각을 세운 레이아웃) 실내 마루(수면 +0.18m)가
   // 물 사각형 안에 들어가 플레이어가 들어가면 수영으로 가라앉았다 (2027-01-02 성도 6채·개봉 3채·제남 1채).
   // 물구역에서 열린 전각 발자국을 도려내 실내·문턱을 마른 마루로 둔다 (물 평면 메시는 마루·기단 아래라 시각 변화 없음).

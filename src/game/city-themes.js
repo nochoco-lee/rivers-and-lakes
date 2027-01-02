@@ -1,4 +1,4 @@
-// city-themes.js — 대도시 대로 생활화 공용 테마 (2027-01-01 1차 → 2027-01-02 2차: 소주·성도·양주·금릉, 순수·THREE 비의존)
+// city-themes.js — 대도시 대로 생활화 공용 테마 (2027-01-01 1차 → 2027-01-02 2차: 소주·성도·양주·금릉 → 3차: 무한·중경·제남, 순수·THREE 비의존)
 //
 // 낙양 파일럿(2026-12-31)을 1픽셀도 바꾸지 않으면서 개봉·서안·항주까지 같은 공용 빌더
 // (luoyang-street.js / luoyang-buildings.js / luoyang-pilot.js)에 도시별 팔레트·설정을 주입한다.
@@ -14,6 +14,10 @@
 //      - 성도(chengdu): 촉중 비단·대나무·차관 — 취록·적갈·금황, 촉금 차양, 대나무·모란·국화, 다관 탁자 넉넉
 //      - 양주(yangzhou): 대운하 염상 부호·화려한 풍류 밤거리 — 연금·청회·진주백, 호박·금빛·남청 차양, 두 대로(±128.8)
 //      - 금릉(nanjing): 육조 고도·장엄한 강남 도읍 — 진홍·청자·현석, 겹처마 강조, 단풍·매화·대나무, 남문 전정 보호
+//  · 3차 3도시(2027-01-02)는 CITY_AVENUE_BATCH3_THEMES + avenueThemeFor 로 더한다(themeFor 의 1차 계약 불변):
+//      - 무한(wuhan): 강성·삼진의 항구 — 청회·호박금·짙은 주홍, 황학루를 마주 보는 장강 나루 대로, 다관·상업 활기
+//      - 중경(chongqing): 파촉 산성·안개 협곡 도시 — 주홍·등갈색·묵철·황토, 붉은 등롱, 산성 포목점·찻집 거리
+//      - 제남(jinan): 샘의 도시·대명호 수변 — 옥청·석회백·연하늘·유광 기와, 맑은 샘·버들 청아한 북방 수변
 //  · 테마는 데이터만 담는다(함수 없음). 모든 좌표는 레이아웃 + 시드로 결정론적이다.
 import { HZ_FISHING } from "./fishing-rules.js";
 
@@ -25,8 +29,12 @@ export const AVENUE_BATCH1_HUBS = ["kaifeng", "xian", "hangzhou"];
 // (기존 1차 테스트 계약을 깨지 않도록 CITY_AVENUE_HUBS 는 1차 4곳 그대로 두고, 2차 테마는
 //  CITY_AVENUE_BATCH2_THEMES + avenueThemeFor 로 조회한다. themeFor 는 1차 계약 그대로.)
 export const AVENUE_BATCH2_HUBS = ["suzhou", "chengdu", "yangzhou", "nanjing"];
-// 공용 빌더에 옵트인한 1·2차 7곳(낙양 제외)과 전체 8곳.
-export const CITY_AVENUE_EXTRA_HUBS = [...AVENUE_BATCH1_HUBS, ...AVENUE_BATCH2_HUBS];
+// 3차 배치(2027-01-02): 무한·중경·제남 — 11도시 완성. 마지막 3곳도 같은 공용 빌더에 도시 테마를 주입해 옵트인.
+// (1·2차 테스트 계약을 깨지 않도록 1·2차 목록은 그대로 두고, 3차 테마는
+//  CITY_AVENUE_BATCH3_THEMES + avenueThemeFor 로 조회한다. themeFor 는 1차 4곳 계약 그대로.)
+export const AVENUE_BATCH3_HUBS = ["wuhan", "chongqing", "jinan"];
+// 공용 빌더에 옵트인한 1·2·3차 10곳(낙양 제외)과 전체 11곳.
+export const CITY_AVENUE_EXTRA_HUBS = [...AVENUE_BATCH1_HUBS, ...AVENUE_BATCH2_HUBS, ...AVENUE_BATCH3_HUBS];
 export const CITY_AVENUE_ALL_HUBS = ["luoyang", ...CITY_AVENUE_EXTRA_HUBS];
 export function isCityAvenueHub(id) {
   return CITY_AVENUE_ALL_HUBS.includes(id);
@@ -493,6 +501,186 @@ export const NANJING_THEME = {
   protect: [NANJING_FORECOURT_PROTECT],
 };
 
+// ---------- 무한: 강성·삼진의 항구 — 장강 나루 대로·황학루를 마주 보는 상업·다관 거리 ----------
+// 청회( slate-blue )·호박금·짙은 주홍 3색조 · 장강 물결을 닮은 청회 차양 + 호박금 금테 ·
+// 연꽃·국화·대나무 화분, 다관 탁자·의자와 좌판이 활기찬 나루터 거리.
+// 대로 폭 22.4 → 중심 13.0m 통행로. 황학루(179.2,-156.8) 건물 발자국(회전 -90° → x±14·z±22.4)에
+// 4m 여유를 더한 절대 보호 구역을 통째 비운다 — 황학루 외관·5층 발코니·계단·조망은 이 테마와 무관하다.
+// (기단 테라스·진입 경사로는 cityDressOccupancy 가 이미 통째로 비우고, wuhan-yellow-crane.js 등은 무변경.)
+export const WUHAN_YELLOW_CRANE_PROTECT = { minX: 161, maxX: 198, minZ: -184, maxZ: -130 };
+export const WUHAN_THEME = {
+  id: "wuhan", name: "무한",
+  version: "city-avenue-street-v1",
+  buildingVersion: "city-avenue-buildings-v1",
+  seed: "wuhan-avenue-batch3",
+  colors: {
+    ...LY_COLORS,
+    wood: 0x4e3c2e, woodDark: 0x2e2218, woodLight: 0x8a6a45, bamboo: 0xc2a24e,
+    vermilion: 0xa63224, vermilionDark: 0x7a2218, gold: 0xe0a83a,
+    stone: 0x9aa4ac, stoneDark: 0x6b7680, stoneLight: 0xc2cbd0,
+    tileDark: 0x3d4854, tileGrey: 0x4e5c68,
+    boardWood: 0x3a4a58, boardPaper: 0xf0e6cf,
+  },
+  avenueMinW: 20, centerClear: 6.5, plazaClear: 7.1, // 대로 폭 22.4 → 중심 13.0m 통행로
+  streetWidth: [15, 22], streetAlong: null, streetVert: null,
+  skipOwnRoad: true, crossClear: true, routeSlack: 1.3, streetBudget: 75, streetGap: [24, 7],
+  postOffsets: [-0.55, 0.55, 1.2],
+  xos: [2.0, 2.45, 1.55, 2.85, 1.2, -1.1],
+  stringGap: 21.6, stringJitter: 1.3,
+  slotGap: 4.0, slotJitter: 0.85, zJitter: 1.0,
+  archZ: null, avenueLanternZ: null,
+  maxCarts: 9, maxStoneLanterns: 36, maxLights: 24, maxStringLights: 11,
+  // 다관·탁자·의자와 좌판이 번갈아 서는 항구 저잣거리
+  cycle: ["stall", "table", "goods", "bench", "peony", "potted", "table", "stall",
+    "peony", "goods", "lantern", "table", "bench", "cart", "potted"],
+  // 청회·호박금·짙은 주홍 비단 차양
+  stallColors: [0x3f5f7a, 0xe0a83a, 0xa63224, 0x5a7a94, 0xd9b24a],
+  woodColors: [0xcbb48e, 0xba9a70, 0xd8c4a0],
+  barrelColors: [0xb57b4e, 0xa2683e, 0x8a6446],
+  sackColors: [0xdacba8, 0xc9b58a, 0xe1d4b2],
+  crateColors: [0xac8458, 0x967046, 0xbc9668],
+  jarColors: [0x8aa6b4, 0xf0ece0, 0x3f5f7a, 0xd0bc98],
+  leafColors: [0x3c7a4a, 0x4a8c58, 0x2e6a42],
+  bloomColors: [0xf2c14e, 0xf6e8c8, 0xe0a83a, 0xc23a5a, 0xe87a3a],
+  cartColors: [0xa9855a, 0x8f6c44],
+  chairColors: [0xd0b877, 0xc2a96a],
+  plantVariants: [
+    { kind: "lotus", blooms: true },
+    { kind: "chrysanthemum", blooms: true },
+    { kind: "bamboo", blooms: false },
+  ],
+  plumWoodColors: [0x6a4a3a, 0x5a3f30],
+  bulb: { amber: 0xffb246, red: 0xff5630 },
+  glowPane: { color: 0xffdca0, intensity: 0.70 },
+  buildingPalettes: [
+    { id: "wuhan-slate-amber", wall: 0xb9c2c8, trim: 0x33414e, pillar: 0xa63224, cloth: [0xe0a83a, 0x3f5f7a], beam: 0x3a4a58 },
+    { id: "wuhan-amber-vermilion", wall: 0xd2a45c, trim: 0x4a2f22, pillar: 0x9c2e22, cloth: [0x3f5f7a, 0xe0a83a], beam: 0x40342a },
+    { id: "wuhan-vermilion-slate", wall: 0xb26a52, trim: 0x2f2a28, pillar: 0x8e2a20, cloth: [0xa63224, 0xe0a83a], beam: 0x34302e },
+  ],
+  buildingCycle: ["gable-shop", "two-story", "lean-to", "double-eave", "gable-shop", "two-story"],
+  tileLift: 0.14,
+  accent: "harbor-amber",
+  protect: [WUHAN_YELLOW_CRANE_PROTECT], // 황학루 건물 발자국 + 4m
+};
+
+// ---------- 중경: 파촉 산성·안개 협곡 도시 — 붉은 등롱과 포목점·찻집 거리 ----------
+// 주홍·등갈색·묵철·황토 3색조 · 겹처마 주홍 띠 + 처마 끝 붉은 등롱 2 · 매화·모란·대나무 화분 ·
+// 산성 포목점·찻집의 다관 탁자와 붉은 제등이 안개 속 비탈 거리를 밝힌다.
+// 대로 폭 22.4 → 중심 13.0m 통행로.
+export const CHONGQING_THEME = {
+  id: "chongqing", name: "중경",
+  version: "city-avenue-street-v1",
+  buildingVersion: "city-avenue-buildings-v1",
+  seed: "chongqing-avenue-batch3",
+  colors: {
+    ...LY_COLORS,
+    wood: 0x5c3a24, woodDark: 0x2f1f17, woodLight: 0x8f5f3a, bamboo: 0xb08a4a,
+    vermilion: 0xb23a22, vermilionDark: 0x82261a, gold: 0xd6a844,
+    stone: 0xa08a6a, stoneDark: 0x5a4a3c, stoneLight: 0xc8b594,
+    tileDark: 0x33302e, tileGrey: 0x47423e,
+    boardWood: 0x4a3324, boardPaper: 0xe9dcc0,
+  },
+  avenueMinW: 20, centerClear: 6.5, plazaClear: 7.1, // 대로 폭 22.4 → 중심 13.0m 통행로
+  streetWidth: [15, 22], streetAlong: null, streetVert: null,
+  skipOwnRoad: true, crossClear: true, routeSlack: 1.3, streetBudget: 70, streetGap: [23, 7],
+  postOffsets: [-0.55, 0.55, 1.2],
+  xos: [2.0, 2.45, 1.55, 2.85, 1.2, -1.1, -1.8],
+  stringGap: 20.8, stringJitter: 1.3,
+  slotGap: 3.9, slotJitter: 0.85, zJitter: 1.1,
+  archZ: null, avenueLanternZ: null,
+  maxCarts: 7, maxStoneLanterns: 38, maxLights: 24, maxStringLights: 11,
+  // 산성 포목점(좌판·상품)·찻집(탁자)·붉은 제등이 이어지는 거리
+  cycle: ["stall", "goods", "potted", "peony", "stall", "table", "lantern", "bench",
+    "goods", "stall", "peony", "goods", "table", "bench", "cart"],
+  // 주홍·등갈색·묵철·황토 비단 차양
+  stallColors: [0xb23a22, 0x8a4a2a, 0x3a3632, 0xc98a3a, 0x6a2e20],
+  woodColors: [0xc2a074, 0xb08a5c, 0xd0b48a],
+  barrelColors: [0xa66a3e, 0x945830, 0x7e5234],
+  sackColors: [0xd6c5a0, 0xc5ae84, 0xdccdac],
+  crateColors: [0xa47648, 0x8e663a, 0xb48456],
+  jarColors: [0x8f9a8a, 0xf0e8d8, 0x6a5a4a, 0xc7b28a],
+  leafColors: [0x3f6f44, 0x4c7c4e, 0x335f3a],
+  bloomColors: [0xe04a3a, 0xf2a04a, 0xf6ecd8, 0xc23a5a, 0xe8b84a],
+  cartColors: [0x9a7a52, 0x846640],
+  chairColors: [0xc8a668, 0xb89454],
+  plantVariants: [
+    { kind: "plum", blooms: true },
+    { kind: "peony", blooms: true },
+    { kind: "bamboo", blooms: false },
+  ],
+  plumWoodColors: [0x5f4132, 0x4e3528],
+  bulb: { amber: 0xffa63e, red: 0xff3a24 },
+  glowPane: { color: 0xffd090, intensity: 0.72 },
+  buildingPalettes: [
+    { id: "chongqing-ochre-vermilion", wall: 0xc79a5a, trim: 0x3a2a20, pillar: 0xb23a22, cloth: [0x8a4a2a, 0xd6a844], beam: 0x33302c },
+    { id: "chongqing-russet-ochre", wall: 0xa66a44, trim: 0x2c2420, pillar: 0x9c3220, cloth: [0xd6a844, 0x3a3632], beam: 0x3a2e26 },
+    { id: "chongqing-ink-ochre", wall: 0x6f665e, trim: 0x24201e, pillar: 0xb23a22, cloth: [0xb23a22, 0xc98a3a], beam: 0x2c2826 },
+  ],
+  buildingCycle: ["gable-shop", "two-story", "double-eave", "lean-to", "gable-shop", "two-story", "double-eave", "gable-shop"],
+  tileLift: 0.13,
+  accent: "cliff-lantern",
+  protect: [],
+};
+
+// ---------- 제남: 샘의 도시·대명호 수변 — 옥청·석회백·연하늘의 청아한 북방 수변 거리 ----------
+// 옥청·석회백·연하늘 3색조 · 유광 기와(밝은 유리빛 기와 톤) · 물방울 자수와 연꽃·대나무·국화 화분 ·
+// 두 대로(x=-117.6 폭 25.2 · x=190.4 폭 22.4)를 모두 생활화한다.
+// 운하 위 전각(산동마방 등)의 실내 dry 보행은 PR #103 의 물구역 도려내기(carveWaterZonesByRects)를 그대로 상속한다.
+export const JINAN_THEME = {
+  id: "jinan", name: "제남",
+  version: "city-avenue-street-v1",
+  buildingVersion: "city-avenue-buildings-v1",
+  seed: "jinan-avenue-batch3",
+  colors: {
+    ...LY_COLORS,
+    wood: 0x4a4640, woodDark: 0x2c2a26, woodLight: 0x8a8478, bamboo: 0x7fb47a,
+    vermilion: 0x2f7a7a, vermilionDark: 0x22595a, gold: 0xd8c888,
+    stone: 0xd6dad6, stoneDark: 0x9aa4a0, stoneLight: 0xeceee8,
+    tileDark: 0x4f6a80, tileGrey: 0x627e94,
+    boardWood: 0x33484e, boardPaper: 0xf4f2e8,
+  },
+  avenueMinW: 20, centerClear: 6.5, plazaClear: 7.1, // 두 대로(25.2·22.4) 각각 중심 12m+ 통행로
+  streetWidth: [15, 23], streetAlong: null, streetVert: null, // 가로 중심 대로(폭 22.4)도 골목 생활화 대상
+  skipOwnRoad: true, crossClear: true, routeSlack: 1.35, streetBudget: 55, streetGap: [26, 8],
+  postOffsets: [-0.55, 0.55, 1.2],
+  xos: [2.0, 2.45, 1.55, 2.85, 1.2, -1.0],
+  stringGap: 21.8, stringJitter: 1.25,
+  slotGap: 4.8, slotJitter: 0.85, zJitter: 1.0,
+  archZ: null, avenueLanternZ: null,
+  maxCarts: 7, maxStoneLanterns: 42, maxLights: 26, maxStringLights: 12,
+  // 샘·연못가 화분과 다관·좌판이 단아하게 이어지는 수변 거리
+  cycle: ["stall", "potted", "peony", "goods", "bench", "stall", "potted", "peony",
+    "table", "goods", "lantern", "potted", "cart"],
+  // 옥청·석회백·연하늘 비단 차양
+  stallColors: [0x8fc4bc, 0xf0f0e8, 0x9cb8d0, 0x6fa8a0, 0xd8e4ec],
+  woodColors: [0xd6d0c0, 0xc6c0ae, 0xe0dccf],
+  barrelColors: [0xb28e68, 0x9c7a54, 0xc4a078],
+  sackColors: [0xdad0b8, 0xcabf9e, 0xe2dac2],
+  crateColors: [0xb08e62, 0x9a7a50, 0xc0a070],
+  jarColors: [0xa8d4cc, 0xf2f2ea, 0x9cb8d0, 0xd8dcd8],
+  leafColors: [0x4a8a5c, 0x56a06a, 0x3a7650],
+  bloomColors: [0xf2b8cc, 0xf8f0f2, 0xf2d46a, 0xe88aa8, 0xd8ecd8],
+  cartColors: [0xa08a68, 0x887456],
+  chairColors: [0xd2c8a8, 0xc2b690],
+  plantVariants: [
+    { kind: "lotus", blooms: true },
+    { kind: "bamboo", blooms: false },
+    { kind: "chrysanthemum", blooms: true },
+  ],
+  plumWoodColors: [0x6a5040, 0x55402f],
+  bulb: { amber: 0xffe0a8, red: 0xa8e0d8 },
+  glowPane: { color: 0xfff0d4, intensity: 0.66 },
+  buildingPalettes: [
+    { id: "jinan-jade-limestone", wall: 0xeef0e8, trim: 0x3a4e58, pillar: 0x2f7a7a, cloth: [0x8fc4bc, 0xf0f0e8], beam: 0x3c5560 },
+    { id: "jinan-sky-white", wall: 0xe2eef4, trim: 0x2f4450, pillar: 0x3a7f8c, cloth: [0x9cb8d0, 0xf0f0e8], beam: 0x36505c },
+    { id: "jinan-limestone-sky", wall: 0xf4f2ea, trim: 0x34464e, pillar: 0x2f6f78, cloth: [0xf0f0e8, 0x9cb8d0], beam: 0x3a4e58 },
+  ],
+  buildingCycle: ["gable-shop", "two-story", "lean-to", "gable-shop", "double-eave", "lean-to", "two-story", "gable-shop"],
+  tileLift: 0.16,
+  accent: "spring-mist",
+  protect: [],
+};
+
 export const CITY_THEMES = {
   luoyang: LUOYANG_THEME,
   kaifeng: KAIFENG_THEME,
@@ -506,15 +694,21 @@ export const CITY_AVENUE_BATCH2_THEMES = {
   yangzhou: YANGZHOU_THEME,
   nanjing: NANJING_THEME,
 };
+// 3차 3도시 테마(2027-01-02) — 11도시 완성. 1·2차 계약(themeFor·CITY_AVENUE_HUBS 등)은 그대로 둔다.
+export const CITY_AVENUE_BATCH3_THEMES = {
+  wuhan: WUHAN_THEME,
+  chongqing: CHONGQING_THEME,
+  jinan: JINAN_THEME,
+};
 
-/** 1차까지의 공개 조회(기존 계약 유지 — 2차 4도시에는 null). */
+/** 1차까지의 공개 조회(기존 계약 유지 — 2·3차 7도시에는 null). */
 export function themeFor(layoutOrId) {
   const id = typeof layoutOrId === "string" ? layoutOrId : layoutOrId && layoutOrId.id;
   return id ? (CITY_THEMES[id] || null) : null;
 }
 
-/** 1·2차 전체(8도시) 대로 테마 조회 — 공용 빌더·현판 내림이 쓴다. */
+/** 1·2·3차 전체(11도시) 대로 테마 조회 — 공용 빌더·현판 내림이 쓴다. */
 export function avenueThemeFor(layoutOrId) {
   const id = typeof layoutOrId === "string" ? layoutOrId : layoutOrId && layoutOrId.id;
-  return id ? (CITY_THEMES[id] || CITY_AVENUE_BATCH2_THEMES[id] || null) : null;
+  return id ? (CITY_THEMES[id] || CITY_AVENUE_BATCH2_THEMES[id] || CITY_AVENUE_BATCH3_THEMES[id] || null) : null;
 }
