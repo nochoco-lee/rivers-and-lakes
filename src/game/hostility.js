@@ -15,6 +15,7 @@ import { currentSectAccess, intrusionStage } from "./sect-access.js";
 import { effectiveFactionOf, frontline } from "./frontline.js";
 import { recoverGraceActive } from "./down-recovery.js";
 import { isAboveLocalGround } from "./height-rules.js";
+import { subjectJosa } from "./josa.js";
 
 // ---------- 코어 미러 규칙 ----------
 export const ALERT_STAGE_NAME = { 0: "평온", 1: "경계", 2: "경고", 3: "적대" };
@@ -184,7 +185,7 @@ export function spawnElder(loc) {
   });
   applyNpcDecision(elder, decision, { hostileSeconds: 30 });
   if (decision.action !== "attack") elder.hostileT = 30; // 장로는 물러서지 않는다
-  toast(`⚔ ${elder.name}이(가) 나타났다! “감히 여기서 피를 보다니, 목숨으로 갚아라!”`, 4200);
+  toast(`⚔ ${elder.name}${subjectJosa(elder.name)} 나타났다! “감히 여기서 피를 보다니, 목숨으로 갚아라!”`, 4200);
   return elder;
 }
 

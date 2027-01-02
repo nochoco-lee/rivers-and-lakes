@@ -4,6 +4,7 @@
 import { S } from "./state.js";
 import { isVillain } from "./rules.js";
 import { toast } from "./ui.js";
+import { subjectJosa } from "./josa.js";
 import { ensurePersonality, npcPower } from "./behavior.js";
 import { sameSideNpc, WITNESS_RADIUS, WITNESS_REACTION_SEC,
   witnessReactionFor } from "./npc-life.js";
@@ -95,7 +96,7 @@ export function reactWitnessesToDown(victim, opts = {}) {
     else if (fled && called)
       toast(`🏃 사람들이 달아나며 도움을 부른다!`, 3200);
     else if (fled)
-      toast(`🏃 ${victim.name}이(가) 쓰러지자 사람들이 달아난다.`, 3000);
+      toast(`🏃 ${victim.name}${subjectJosa(victim.name)} 쓰러지자 사람들이 달아난다.`, 3000);
     else if (called)
       toast(`📣 목격자가 도움을 부른다!`, 3000);
   }

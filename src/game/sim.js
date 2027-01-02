@@ -21,7 +21,8 @@ import { saveGame } from "./save.js";
 import { heightText } from "./distance.js";
 import { ensureAllNpcMartialGrowth, ensureNpcMartialGrowth, gainNpcCombatGrowth, martialMeditationTick, npcCombatStats } from "./martial.js";
 import { npcScheduleState, scheduleWanderRadius } from "./schedule.js";
-import { insideRoadsideInn, shelteredAtRoadside, updateRoadsideInns } from "./roadside-inn.js";
+import { insideRoadsideInn, roadsideResidentLabelVisible, shelteredAtRoadside, updateRoadsideInns } from "./roadside-inn.js";
+import { objectJosa, subjectJosa, topicJosa } from "./josa.js";
 import { playSfx, updateFootsteps } from "./audio.js";
 import { canExitHubAtHeight, isAboveLocalGround, isNearLocalGround } from "./height-rules.js";
 import { npcInWater, pickNpcWanderSpot } from "./npc-grounding.js";
@@ -417,12 +418,22 @@ export function step(dt) {
   // NPC 행동 (역할별). 큰 거점에서는 먼 NPC를 간소화한다 (성능):
   // 55m 밖은 6틱, 110m 밖은 18틱에 한 번 몰아서 움직이고(동선은 계속 진행),
   // 이름표는 38m, 몸 메시는 85m 안에서만 보인다.
+  // 야외 길가 민가·객잔 거주 NPC 이름표는 실내 또는 문 앞 문턱에서만 (2027-01-02):
+  // 밖에서 보면 벽·현판을 뚫고 건물 간판 위로 이름표가 비쳐 보이던 문제 — 부지별로 한 번만 찾는다.
+  const roadsideSitesById = S.roadsideSites && S.roadsideSites.length
+    ? new Map(S.roadsideSites.map((s) => [s.id, s])) : null;
   for (let npcIdx = 0; npcIdx < S.npcs.length; npcIdx++) {
     const n = S.npcs[npcIdx];
     const distP = n.pos.distanceTo(p.pos);
     // 날씨 시야: 안개·폭우에서는 이름표와 몸이 더 가까이서야 보인다
-    if (n.mesh.label) n.mesh.label.visible =
-      distP < (n.job === "story" ? 85 : 38) * Math.max(0.4, wx.visibility);
+    if (n.mesh.label) {
+      let labelOn = distP < (n.job === "story" ? 85 : 38) * Math.max(0.4, wx.visibility);
+      const site = labelOn && n.roadsideInnId && roadsideSitesById
+        ? roadsideSitesById.get(n.roadsideInnId) : null;
+      if (site) labelOn = roadsideResidentLabelVisible(site.kind || "inn",
+        p.pos.x - site.x, p.pos.z - site.z);
+      n.mesh.label.visible = labelOn;
+    }
     if (n.active && !n.dead) n.mesh.group.visible = distP < 85 * Math.max(0.55, wx.visibility);
     let npcDt = dt;
     if (distP > 55 && n.fleeT <= 0 && !(n.hostileT > 0)) {
@@ -446,11 +457,11 @@ export function step(dt) {
           // 새 수배범은 며칠 뒤 다른 거점에 재배치된다 (npc-life.js).
           n.downed = false; n.dead = true; n.active = false; n.hp = 0;
           if (n.mesh?.group) n.mesh.group.visible = false;
-          toast(`📜 ${n.name}은(는) 관아로 압송됐다. 이 수배범은 다시 나타나지 않는다.`, 3600);
+          toast(`📜 ${n.name}${topicJosa(n.name)} 관아로 압송됐다. 이 수배범은 다시 나타나지 않는다.`, 3600);
         } else {
           n.downed = false; n.hp = n.maxHp; n.mesh.group.rotation.z = 0; n.mesh.group.position.y = n.pos.y;
           if (n === M.hero) S.hero.state = "patrol";
-          toast(`${n.name}이(가) 정신을 차렸다`);
+          toast(`${n.name}${subjectJosa(n.name)} 정신을 차렸다`);
         }
       }
       continue;
@@ -866,7 +877,7 @@ export function step(dt) {
               if (threat.hp <= 0) {
                 downNpc(threat, { killer: a, legitimate: isVillain(threat),
                   severity: 0.8 });
-                toast(`${a.name}이(가) ${threat.name}을(를) 제압했다!`, 3200);
+                toast(`${a.name}${subjectJosa(a.name)} ${threat.name}${objectJosa(threat.name)} 제압했다!`, 3200);
               }
             }
           }
