@@ -1,0 +1,1040 @@
+{
+  "version": 1,
+  "count": 33,
+  "convention": {
+    "gripPivot": [
+      0,
+      0,
+      0
+    ],
+    "bladeAxis": "+Z",
+    "edgeAxis": "±Y",
+    "flatAxis": "±X",
+    "unit": "meters"
+  },
+  "swords": [
+    {
+      "id": "wooden_sword",
+      "name": "목검",
+      "hanja": "木劍",
+      "tier": "수련",
+      "faction": "외원",
+      "file": "assets/models/weapons/wooden_sword.gltf",
+      "bytes": 194050,
+      "totalLength": 1.01,
+      "bladeLen": 0.802,
+      "halfWidth": 0.025,
+      "bladeStyle": "faceted",
+      "guardStyle": "minimal",
+      "hiltStyle": "cloth",
+      "hasTassel": false,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 1696,
+      "handBounds": {
+        "min": [
+          -0.0192,
+          -0.036,
+          -0.13
+        ],
+        "max": [
+          0.0192,
+          0.036,
+          0.88
+        ]
+      }
+    },
+    {
+      "id": "iron_sword",
+      "name": "철검",
+      "hanja": "鐵劍",
+      "tier": "초보",
+      "faction": "기본",
+      "file": "assets/models/weapons/iron_sword.gltf",
+      "bytes": 294300,
+      "totalLength": 1.01,
+      "bladeLen": 0.802,
+      "halfWidth": 0.0255,
+      "bladeStyle": "standard",
+      "guardStyle": "bar",
+      "hiltStyle": "standard",
+      "hasTassel": false,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 2948,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.082,
+          -0.13
+        ],
+        "max": [
+          0.025,
+          0.082,
+          0.88
+        ]
+      }
+    },
+    {
+      "id": "blue_steel_sword",
+      "name": "청강검",
+      "hanja": "靑鋼劍",
+      "tier": "기본",
+      "faction": "강호",
+      "file": "assets/models/weapons/blue_steel_sword.gltf",
+      "bytes": 318015,
+      "totalLength": 1.02,
+      "bladeLen": 0.812,
+      "halfWidth": 0.0245,
+      "bladeStyle": "standard",
+      "guardStyle": "u_shape",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3132,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.1953,
+          -0.1843
+        ],
+        "max": [
+          0.025,
+          0.0711,
+          0.89
+        ]
+      }
+    },
+    {
+      "id": "heavy_iron_sword",
+      "name": "현철검",
+      "hanja": "玄鐵劍",
+      "tier": "강호",
+      "faction": "중검",
+      "file": "assets/models/weapons/heavy_iron_sword.gltf",
+      "bytes": 293959,
+      "totalLength": 1.08,
+      "bladeLen": 0.872,
+      "halfWidth": 0.04,
+      "bladeStyle": "heavy",
+      "guardStyle": "heavy",
+      "hiltStyle": "knot",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 2876,
+      "handBounds": {
+        "min": [
+          -0.0339,
+          -0.1854,
+          -0.1843
+        ],
+        "max": [
+          0.0339,
+          0.0874,
+          0.95
+        ]
+      }
+    },
+    {
+      "id": "zhengyang_sword",
+      "name": "정양검",
+      "hanja": "正陽劍",
+      "tier": "명품",
+      "faction": "정파",
+      "file": "assets/models/weapons/zhengyang_sword.gltf",
+      "bytes": 324442,
+      "totalLength": 1.05,
+      "bladeLen": 0.842,
+      "halfWidth": 0.025,
+      "bladeStyle": "standard",
+      "guardStyle": "bar",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3212,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.2151,
+          -0.1844
+        ],
+        "max": [
+          0.025,
+          0.082,
+          0.92
+        ]
+      }
+    },
+    {
+      "id": "plum_blossom_sword",
+      "name": "매화검",
+      "hanja": "梅花劍",
+      "tier": "문파",
+      "faction": "화산파",
+      "file": "assets/models/weapons/plum_blossom_sword.gltf",
+      "bytes": 371055,
+      "totalLength": 1.03,
+      "bladeLen": 0.822,
+      "halfWidth": 0.0185,
+      "bladeStyle": "slender",
+      "guardStyle": "plum",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3716,
+      "handBounds": {
+        "min": [
+          -0.033,
+          -0.2151,
+          -0.1844
+        ],
+        "max": [
+          0.038,
+          0.0599,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "taiji_sword",
+      "name": "태극검",
+      "hanja": "太極劍",
+      "tier": "문파",
+      "faction": "무당파",
+      "file": "assets/models/weapons/taiji_sword.gltf",
+      "bytes": 365014,
+      "totalLength": 1.04,
+      "bladeLen": 0.832,
+      "halfWidth": 0.0235,
+      "bladeStyle": "standard",
+      "guardStyle": "taiji",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3660,
+      "handBounds": {
+        "min": [
+          -0.029,
+          -0.2151,
+          -0.1844
+        ],
+        "max": [
+          0.029,
+          0.0554,
+          0.91
+        ]
+      }
+    },
+    {
+      "id": "qinglian_sword",
+      "name": "청련검",
+      "hanja": "靑蓮劍",
+      "tier": "문파",
+      "faction": "아미·여협",
+      "file": "assets/models/weapons/qinglian_sword.gltf",
+      "bytes": 367172,
+      "totalLength": 1.05,
+      "bladeLen": 0.842,
+      "halfWidth": 0.0175,
+      "bladeStyle": "slender",
+      "guardStyle": "lotus",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3660,
+      "handBounds": {
+        "min": [
+          -0.026,
+          -0.225,
+          -0.1844
+        ],
+        "max": [
+          0.026,
+          0.0488,
+          0.92
+        ]
+      }
+    },
+    {
+      "id": "cloud_dragon_sword",
+      "name": "운룡검",
+      "hanja": "雲龍劍",
+      "tier": "명품",
+      "faction": "곤륜",
+      "file": "assets/models/weapons/cloud_dragon_sword.gltf",
+      "bytes": 344626,
+      "totalLength": 1.06,
+      "bladeLen": 0.852,
+      "halfWidth": 0.024,
+      "bladeStyle": "standard",
+      "guardStyle": "cloud",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3428,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.2151,
+          -0.1844
+        ],
+        "max": [
+          0.025,
+          0.0952,
+          0.93
+        ]
+      }
+    },
+    {
+      "id": "junzi_sword",
+      "name": "군자검",
+      "hanja": "君子劍",
+      "tier": "명품",
+      "faction": "정파",
+      "file": "assets/models/weapons/junzi_sword.gltf",
+      "bytes": 183820,
+      "totalLength": 1.04,
+      "bladeLen": 0.832,
+      "halfWidth": 0.0225,
+      "bladeStyle": "standard",
+      "guardStyle": "jade_ring",
+      "hiltStyle": "bamboo",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 1504,
+      "handBounds": {
+        "min": [
+          -0.024,
+          -0.2051,
+          -0.1844
+        ],
+        "max": [
+          0.024,
+          0.056,
+          0.91
+        ]
+      }
+    },
+    {
+      "id": "zixia_sword",
+      "name": "자하검",
+      "hanja": "紫霞劍",
+      "tier": "상승",
+      "faction": "화산파",
+      "file": "assets/models/weapons/zixia_sword.gltf",
+      "bytes": 315119,
+      "totalLength": 1.05,
+      "bladeLen": 0.842,
+      "halfWidth": 0.022,
+      "bladeStyle": "slender",
+      "guardStyle": "silver_arch",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": true,
+      "translucent": false,
+      "handTris": 3100,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.225,
+          -0.1844
+        ],
+        "max": [
+          0.025,
+          0.0837,
+          0.92
+        ]
+      }
+    },
+    {
+      "id": "ice_sword",
+      "name": "한빙검",
+      "hanja": "寒氷劍",
+      "tier": "기연",
+      "faction": "북해빙궁",
+      "file": "assets/models/weapons/ice_sword.gltf",
+      "bytes": 221068,
+      "totalLength": 1.06,
+      "bladeLen": 0.852,
+      "halfWidth": 0.023,
+      "bladeStyle": "slender",
+      "guardStyle": "snowflake",
+      "hiltStyle": "jade",
+      "hasTassel": true,
+      "hasGlow": true,
+      "translucent": true,
+      "handTris": 2000,
+      "handBounds": {
+        "min": [
+          -0.0367,
+          -0.2051,
+          -0.1844
+        ],
+        "max": [
+          0.0367,
+          0.0545,
+          0.93
+        ]
+      }
+    },
+    {
+      "id": "swallow_sword",
+      "name": "비연검",
+      "hanja": "飛燕劍",
+      "tier": "중급",
+      "faction": "사파·여협",
+      "file": "assets/models/weapons/swallow_sword.gltf",
+      "bytes": 319292,
+      "totalLength": 1.02,
+      "bladeLen": 0.812,
+      "halfWidth": 0.019,
+      "bladeStyle": "slender",
+      "guardStyle": "swallow",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3140,
+      "handBounds": {
+        "min": [
+          -0.024,
+          -0.1953,
+          -0.1843
+        ],
+        "max": [
+          0.024,
+          0.0916,
+          0.89
+        ]
+      }
+    },
+    {
+      "id": "black_snake_sword",
+      "name": "흑사검",
+      "hanja": "黑蛇劍",
+      "tier": "중급",
+      "faction": "사파·흑도",
+      "file": "assets/models/weapons/black_snake_sword.gltf",
+      "bytes": 309751,
+      "totalLength": 1.04,
+      "bladeLen": 0.832,
+      "halfWidth": 0.0235,
+      "bladeStyle": "wavy",
+      "guardStyle": "serpent",
+      "hiltStyle": "knot",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3148,
+      "handBounds": {
+        "min": [
+          -0.0314,
+          -0.1854,
+          -0.1843
+        ],
+        "max": [
+          0.0315,
+          0.069,
+          0.91
+        ]
+      }
+    },
+    {
+      "id": "qingsong_sword",
+      "name": "청송검",
+      "hanja": "靑松劍",
+      "tier": "문파",
+      "faction": "공동·청성",
+      "file": "assets/models/weapons/qingsong_sword.gltf",
+      "bytes": 314900,
+      "totalLength": 1.03,
+      "bladeLen": 0.822,
+      "halfWidth": 0.0235,
+      "bladeStyle": "standard",
+      "guardStyle": "round",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3100,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.2051,
+          -0.1844
+        ],
+        "max": [
+          0.025,
+          0.054,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "danmu_sword",
+      "name": "단목검",
+      "hanja": "丹木劍",
+      "tier": "기연",
+      "faction": "고수",
+      "file": "assets/models/weapons/danmu_sword.gltf",
+      "bytes": 117827,
+      "totalLength": 1.03,
+      "bladeLen": 0.822,
+      "halfWidth": 0.024,
+      "bladeStyle": "faceted",
+      "guardStyle": "round",
+      "hiltStyle": "ebony",
+      "hasTassel": false,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 864,
+      "handBounds": {
+        "min": [
+          -0.022,
+          -0.054,
+          -0.13
+        ],
+        "max": [
+          0.022,
+          0.054,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "longquan_sword",
+      "name": "용천검",
+      "hanja": "龍泉劍",
+      "tier": "전설",
+      "faction": "명품",
+      "file": "assets/models/weapons/longquan_sword.gltf",
+      "bytes": 401079,
+      "totalLength": 1.07,
+      "bladeLen": 0.862,
+      "halfWidth": 0.0245,
+      "bladeStyle": "standard",
+      "guardStyle": "dragon",
+      "hiltStyle": "goldwrap",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 4040,
+      "handBounds": {
+        "min": [
+          -0.033,
+          -0.225,
+          -0.1844
+        ],
+        "max": [
+          0.033,
+          0.0948,
+          0.94
+        ]
+      }
+    },
+    {
+      "id": "yitian_sword",
+      "name": "의천검",
+      "hanja": "倚天劍",
+      "tier": "전설",
+      "faction": "정파",
+      "file": "assets/models/weapons/yitian_sword.gltf",
+      "bytes": 208428,
+      "totalLength": 1.12,
+      "bladeLen": 0.912,
+      "halfWidth": 0.027,
+      "bladeStyle": "standard",
+      "guardStyle": "dragon",
+      "hiltStyle": "jade",
+      "hasTassel": true,
+      "hasGlow": true,
+      "translucent": false,
+      "handTris": 1928,
+      "handBounds": {
+        "min": [
+          -0.033,
+          -0.2449,
+          -0.1844
+        ],
+        "max": [
+          0.033,
+          0.1017,
+          0.99
+        ]
+      }
+    },
+    {
+      "id": "blood_shadow_sword",
+      "name": "혈영검",
+      "hanja": "血影劍",
+      "tier": "중급",
+      "faction": "마교",
+      "file": "assets/models/weapons/blood_shadow_sword.gltf",
+      "bytes": 290526,
+      "totalLength": 1.05,
+      "bladeLen": 0.842,
+      "halfWidth": 0.0255,
+      "bladeStyle": "standard",
+      "guardStyle": "horn",
+      "hiltStyle": "knot",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 2812,
+      "handBounds": {
+        "min": [
+          -0.024,
+          -0.2051,
+          -0.1844
+        ],
+        "max": [
+          0.024,
+          0.0787,
+          0.92
+        ]
+      }
+    },
+    {
+      "id": "tianmo_sword",
+      "name": "천마검",
+      "hanja": "天魔劍",
+      "tier": "전설",
+      "faction": "마교",
+      "file": "assets/models/weapons/tianmo_sword.gltf",
+      "bytes": 292488,
+      "totalLength": 1.1,
+      "bladeLen": 0.892,
+      "halfWidth": 0.0275,
+      "bladeStyle": "heavy",
+      "guardStyle": "wing",
+      "hiltStyle": "knot",
+      "hasTassel": true,
+      "hasGlow": true,
+      "translucent": false,
+      "handTris": 2836,
+      "handBounds": {
+        "min": [
+          -0.024,
+          -0.2847,
+          -0.1844
+        ],
+        "max": [
+          0.024,
+          0.1386,
+          0.97
+        ]
+      }
+    },
+    {
+      "id": "shadowless_sword",
+      "name": "무영검",
+      "hanja": "無影劍",
+      "tier": "기연",
+      "faction": "암살",
+      "file": "assets/models/weapons/shadowless_sword.gltf",
+      "bytes": 246369,
+      "totalLength": 1,
+      "bladeLen": 0.792,
+      "halfWidth": 0.02,
+      "bladeStyle": "slender",
+      "guardStyle": "minimal",
+      "hiltStyle": "standard",
+      "hasTassel": false,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 2276,
+      "handBounds": {
+        "min": [
+          -0.018,
+          -0.036,
+          -0.13
+        ],
+        "max": [
+          0.018,
+          0.036,
+          0.87
+        ]
+      }
+    },
+    {
+      "id": "zhanlu_sword",
+      "name": "담로검",
+      "hanja": "湛盧劍",
+      "tier": "명검",
+      "faction": "구야자·인덕",
+      "file": "assets/models/weapons/zhanlu_sword.gltf",
+      "bytes": 360749,
+      "totalLength": 1.05,
+      "bladeLen": 0.842,
+      "halfWidth": 0.024,
+      "bladeStyle": "standard",
+      "guardStyle": "symmetric",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3612,
+      "handBounds": {
+        "min": [
+          -0.027,
+          -0.225,
+          -0.1844
+        ],
+        "max": [
+          0.027,
+          0.087,
+          0.92
+        ]
+      }
+    },
+    {
+      "id": "yuchang_sword",
+      "name": "어장검",
+      "hanja": "魚腸劍",
+      "tier": "기문",
+      "faction": "구야자·암살",
+      "file": "assets/models/weapons/yuchang_sword.gltf",
+      "bytes": 159641,
+      "totalLength": 0.94,
+      "bladeLen": 0.732,
+      "halfWidth": 0.034,
+      "bladeStyle": "wavy",
+      "guardStyle": "serpent",
+      "hiltStyle": "ebony",
+      "hasTassel": false,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 1592,
+      "handBounds": {
+        "min": [
+          -0.0314,
+          -0.063,
+          -0.13
+        ],
+        "max": [
+          0.0315,
+          0.069,
+          0.81
+        ]
+      }
+    },
+    {
+      "id": "chunjun_sword",
+      "name": "순균검",
+      "hanja": "純鈞劍",
+      "tier": "명품",
+      "faction": "구야자·귀족",
+      "file": "assets/models/weapons/chunjun_sword.gltf",
+      "bytes": 404099,
+      "totalLength": 1.05,
+      "bladeLen": 0.842,
+      "halfWidth": 0.0235,
+      "bladeStyle": "standard",
+      "guardStyle": "curved",
+      "hiltStyle": "goldwrap",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 4280,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.225,
+          -0.1844
+        ],
+        "max": [
+          0.025,
+          0.0897,
+          0.92
+        ]
+      }
+    },
+    {
+      "id": "juque_sword",
+      "name": "거궐검",
+      "hanja": "巨闕劍",
+      "tier": "강자",
+      "faction": "구야자·중검",
+      "file": "assets/models/weapons/juque_sword.gltf",
+      "bytes": 293874,
+      "totalLength": 1.09,
+      "bladeLen": 0.882,
+      "halfWidth": 0.044,
+      "bladeStyle": "heavy",
+      "guardStyle": "heavy",
+      "hiltStyle": "knot",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 2876,
+      "handBounds": {
+        "min": [
+          -0.0358,
+          -0.1854,
+          -0.1843
+        ],
+        "max": [
+          0.0358,
+          0.0936,
+          0.96
+        ]
+      }
+    },
+    {
+      "id": "taie_sword",
+      "name": "태아검",
+      "hanja": "太阿劍",
+      "tier": "제왕",
+      "faction": "구야자·의협",
+      "file": "assets/models/weapons/taie_sword.gltf",
+      "bytes": 408537,
+      "totalLength": 1.08,
+      "bladeLen": 0.872,
+      "halfWidth": 0.026,
+      "bladeStyle": "rounded",
+      "guardStyle": "cloud",
+      "hiltStyle": "goldwrap",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 4128,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.2449,
+          -0.1844
+        ],
+        "max": [
+          0.025,
+          0.1023,
+          0.95
+        ]
+      }
+    },
+    {
+      "id": "ganjiang_sword",
+      "name": "간장검",
+      "hanja": "干將劍",
+      "tier": "쌍검·양",
+      "faction": "명검",
+      "file": "assets/models/weapons/ganjiang_sword.gltf",
+      "bytes": 324431,
+      "totalLength": 1.06,
+      "bladeLen": 0.852,
+      "halfWidth": 0.0245,
+      "bladeStyle": "faceted",
+      "guardStyle": "bar",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3212,
+      "handBounds": {
+        "min": [
+          -0.025,
+          -0.225,
+          -0.1844
+        ],
+        "max": [
+          0.025,
+          0.082,
+          0.93
+        ]
+      }
+    },
+    {
+      "id": "moye_sword",
+      "name": "막야검",
+      "hanja": "莫邪劍",
+      "tier": "쌍검·음",
+      "faction": "명검",
+      "file": "assets/models/weapons/moye_sword.gltf",
+      "bytes": 308262,
+      "totalLength": 1.03,
+      "bladeLen": 0.822,
+      "halfWidth": 0.021,
+      "bladeStyle": "slender",
+      "guardStyle": "curved",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3020,
+      "handBounds": {
+        "min": [
+          -0.0251,
+          -0.225,
+          -0.1844
+        ],
+        "max": [
+          0.0311,
+          0.0897,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "longyuan_sword",
+      "name": "용연검",
+      "hanja": "龍淵·고검",
+      "tier": "기연",
+      "faction": "수몰 명검",
+      "file": "assets/models/weapons/longyuan_sword.gltf",
+      "bytes": 330277,
+      "totalLength": 1.05,
+      "bladeLen": 0.842,
+      "halfWidth": 0.025,
+      "bladeStyle": "ancient",
+      "guardStyle": "symmetric",
+      "hiltStyle": "knot",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3268,
+      "handBounds": {
+        "min": [
+          -0.027,
+          -0.2051,
+          -0.1844
+        ],
+        "max": [
+          0.027,
+          0.087,
+          0.92
+        ]
+      }
+    },
+    {
+      "id": "qiushui_sword",
+      "name": "추수검",
+      "hanja": "秋水劍",
+      "tier": "명품",
+      "faction": "경공·속검",
+      "file": "assets/models/weapons/qiushui_sword.gltf",
+      "bytes": 291372,
+      "totalLength": 1.02,
+      "bladeLen": 0.812,
+      "halfWidth": 0.017,
+      "bladeStyle": "slender",
+      "guardStyle": "feather",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 2844,
+      "handBounds": {
+        "min": [
+          -0.024,
+          -0.2349,
+          -0.1844
+        ],
+        "max": [
+          0.024,
+          0.052,
+          0.89
+        ]
+      }
+    },
+    {
+      "id": "frost_sword",
+      "name": "비상검",
+      "hanja": "飛霜劍",
+      "tier": "은둔",
+      "faction": "한기",
+      "file": "assets/models/weapons/frost_sword.gltf",
+      "bytes": 354530,
+      "totalLength": 1.04,
+      "bladeLen": 0.832,
+      "halfWidth": 0.022,
+      "bladeStyle": "slender",
+      "guardStyle": "snowflake",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 3476,
+      "handBounds": {
+        "min": [
+          -0.0367,
+          -0.2151,
+          -0.1844
+        ],
+        "max": [
+          0.0367,
+          0.0545,
+          0.91
+        ]
+      }
+    },
+    {
+      "id": "qixing_sword",
+      "name": "칠성검",
+      "hanja": "七星劍",
+      "tier": "기문",
+      "faction": "도교·봉인",
+      "file": "assets/models/weapons/qixing_sword.gltf",
+      "bytes": 410200,
+      "totalLength": 1.05,
+      "bladeLen": 0.842,
+      "halfWidth": 0.0235,
+      "bladeStyle": "standard",
+      "guardStyle": "symmetric",
+      "hiltStyle": "standard",
+      "hasTassel": true,
+      "hasGlow": true,
+      "translucent": false,
+      "handTris": 4668,
+      "handBounds": {
+        "min": [
+          -0.027,
+          -0.2151,
+          -0.1844
+        ],
+        "max": [
+          0.027,
+          0.087,
+          0.92
+        ]
+      }
+    },
+    {
+      "id": "obsidian_sword",
+      "name": "흑요검",
+      "hanja": "黑曜劍",
+      "tier": "사파",
+      "faction": "암시장",
+      "file": "assets/models/weapons/obsidian_sword.gltf",
+      "bytes": 249794,
+      "totalLength": 1.02,
+      "bladeLen": 0.812,
+      "halfWidth": 0.024,
+      "bladeStyle": "faceted",
+      "guardStyle": "feather",
+      "hiltStyle": "knot",
+      "hasTassel": true,
+      "hasGlow": false,
+      "translucent": false,
+      "handTris": 2228,
+      "handBounds": {
+        "min": [
+          -0.024,
+          -0.1953,
+          -0.1843
+        ],
+        "max": [
+          0.024,
+          0.052,
+          0.89
+        ]
+      }
+    }
+  ]
+}
