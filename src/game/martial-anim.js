@@ -5,6 +5,7 @@
 //   2) family clip    (16개 공통 모션 패밀리 중 매핑된 클립)
 //   3) core fallback  ("fist_horse_twin" — 미로드·네트워크 실패 시 안전 폴백, 구 baeboshin)
 import { getClip, hasClipPack, loadClipPack, registerClipPack } from "./rig.js";
+import { BASIC_ATTACK_SEQUENCE } from "./basic-attack.js";
 
 export const FALLBACK_ART_CLIP = "fist_horse_twin";
 
@@ -16,6 +17,7 @@ export const ANIM_PACK_FILES = Object.freeze({
   anims_qigong: "anims_qigong.gltf",
   anims_lightness: "anims_lightness.gltf",
   anims_transition: "anims_transition.gltf",
+  anims_weapon_basic: "anims_weapon_basic.gltf",
 });
 
 export function animPackUrl(packName) {
@@ -102,4 +104,49 @@ export function playArtAnim(rig, art, opts = {}) {
     timeScale: opts.timeScale ?? resolved.timeScale,
     ...opts,
   });
+}
+
+// ---------- 무기별 기본공격(평타) 단타 11종 — anims_weapon_basic.gltf ----------
+// 4무기군(검·도·봉·암기) 평타를 0.46~0.54s 단타 1클립씩 순환 재생한다(발도 기본공격·암기 투척).
+// 팩 미로드·비무장이면 main 의 맨손 기본 공격 단타(punch_1~4 · kick_1~3)로 안전 폴백한다.
+export const WEAPON_BASIC_PACK = "anims_weapon_basic";
+
+export const WEAPON_BASIC_CLIPS = Object.freeze({
+  sword: Object.freeze(["sword_basic_1", "sword_basic_2", "sword_basic_3"]),
+  dao: Object.freeze(["dao_basic_1", "dao_basic_2", "dao_basic_3"]),
+  staff: Object.freeze(["staff_basic_1", "staff_basic_2", "staff_basic_3"]),
+  hidden: Object.freeze(["hidden_basic_1", "hidden_basic_2"]),
+});
+
+/**
+ * 무기별 기본공격(평타) 단타 클립을 순환 선택한다.
+ * 팩이 아직 로드되지 않았거나 비무장/미지정 무기면 맨손 단타 클립으로 안전 폴백한다.
+ * @param {string | null | undefined} weapon "sword" | "dao" | "staff" | "hidden" | null
+ * @param {number} [comboIndex]
+ * @param {{ hasClip?: (name: string) => boolean }} [opts]
+ * @returns {{ clip: string, source: "basic" | "fallback", pack: string | null }}
+ */
+export function resolveWeaponBasicClip(weapon, comboIndex = 0, opts = {}) {
+  const hasClip = opts.hasClip || ((name) => !!getClip(name));
+  const list = weapon ? WEAPON_BASIC_CLIPS[weapon] : null;
+  const idx = Math.abs(Math.floor(comboIndex || 0));
+  if (list && list.length > 0) {
+    const clip = list[idx % list.length];
+    if (hasClip(clip)) {
+      return { clip, source: "basic", pack: WEAPON_BASIC_PACK };
+    }
+  }
+  return { clip: BASIC_ATTACK_SEQUENCE[idx % BASIC_ATTACK_SEQUENCE.length], source: "fallback", pack: null };
+}
+
+/** 무기 기본공격 클립 팩(anims_weapon_basic)을 1회만 지연 로드한다(실패 시 null). */
+export async function ensureWeaponBasicPack() {
+  if (!ANIM_PACK_FILES[WEAPON_BASIC_PACK]) return null;
+  registerMartialAnimPacks();
+  try {
+    return await loadClipPack(WEAPON_BASIC_PACK);
+  } catch (err) {
+    console.warn(`martial-anim.js: 팩 '${WEAPON_BASIC_PACK}' 로드 실패 — 맨손 기본 공격 폴백 사용:`, err?.message || err);
+    return null;
+  }
 }
