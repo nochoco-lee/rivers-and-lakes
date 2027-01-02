@@ -50,43 +50,109 @@ function paintPetal(x, y) {
 }
 
 function paintTaiji(x, y) {
-  const R = 0.93;
+  // 정통 태극도(NormalBlending 전제):
+  //  · 바깥 은청/백옥 링 + 팔괘 대용 8방위 눈금
+  //  · 반지름 FISH_R 원 안 = 정확히 반지름 FISH_R/2 인 두 반원이 만드는 정통 S곡선
+  //    (위 머리 = 음/짙은 남청, 아래 머리 = 양/밝은 백옥)
+  //  · 각 머리 중심에 반대색 눈동자(반지름 ≈ R/7)
+  //  · 음(어두운 쪽)에는 가는 은청 S 테두리를 둘러 밤하늘처럼 어두운 배경에서도 윤곽이 산다.
+  const R = 0.94;            // 외곽 링 끝
+  const RING_IN = 0.86;      // 외곽 링 안쪽 경계
+  const FISH_R = 0.80;       // 음양 어부(원) 반지름
+  const half = FISH_R / 2;
   const r = Math.hypot(x, y);
-  if (r > R + 0.02) return [0, 0, 0, 0];
-  const edge = 1 - smooth(R - 0.025, R, r);
-  const R2 = R * 0.84;
-  if (r > R2) {
-    // 외곽 은청 고리
-    return [236, 250, 255, Math.round(edge * 232)];
+  if (r > R + 0.015) return [0, 0, 0, 0];
+  const outer = 1 - smooth(R - 0.022, R, r);
+
+  // 1) 외곽 링 — 백옥빛 은청
+  if (r >= RING_IN) {
+    const innerEdge = smooth(RING_IN - 0.006, RING_IN + 0.01, r);
+    const t = Math.min(1, (r - RING_IN) / (R - RING_IN));
+    return [Math.round(218 - 24 * t), Math.round(246 - 26 * t), 255, Math.round(outer * innerEdge * 252)];
   }
-  const inC1 = Math.hypot(x, y - R2 / 2) <= R2 / 2; // 위 작은 원
-  const inC2 = Math.hypot(x, y + R2 / 2) <= R2 / 2; // 아래 작은 원
-  let white = x > 0;
-  if (inC1) white = !white;
-  if (inC2) white = !white;
-  if (Math.hypot(x, y - R2 / 2) <= R2 * 0.17) white = true;   // 위(검은 물고기) 눈 = 흰 점
-  if (Math.hypot(x, y + R2 / 2) <= R2 * 0.17) white = false;  // 아래(흰 물고기) 눈 = 검은 점
-  const innerEdge = 1 - smooth(R2 - 0.02, R2, r);
-  // 밝은 쪽(양)은 진하게, 어두운 쪽(음)은 은은하게 — additive 블렌딩에서도 음양이 또렷하게
-  if (white) return [232, 250, 255, Math.round(edge * innerEdge * 244)];
-  return [104, 186, 236, Math.round(edge * innerEdge * 84)];
+
+  // 2) 8방위 눈금(팔괘 자리) — 어부와 링 사이 좁은 띠에 얇은 호 대시 8개
+  if (r > FISH_R) {
+    const ang = Math.atan2(y, x);
+    const oct = Math.PI / 4;
+    const sector = ang / oct;
+    const dAng = Math.abs(sector - Math.round(sector)) * oct; // 가장 가까운 45° 방위까지 각도
+    const arc = dAng * r;
+    const dash = 1 - smooth(0.016, 0.034, arc);
+    const rad = smooth(FISH_R - 0.004, FISH_R + 0.012, r) * (1 - smooth(RING_IN - 0.016, RING_IN - 0.004, r));
+    const a = dash * rad;
+    if (a <= 0.004) return [0, 0, 0, 0];
+    return [206, 242, 255, Math.round(a * 236)];
+  }
+
+  // 3) 음양 어부 — 정통 S곡선.
+  //    경계는 위 작은 원(중심 (0, +half))의 오른쪽 반원 + 아래 작은 원(중심 (0, -half))의 왼쪽 반원.
+  //    → 위 머리(음) = 위 작은 원 전체 + 왼쪽 몸통, 아래 머리(양) = 아래 작은 원 전체 + 오른쪽 몸통.
+  const inTop = Math.hypot(x, y - half) < half;   // 위 머리(음)
+  const inBot = Math.hypot(x, y + half) < half;   // 아래 머리(양)
+  let white = (x >= 0 && !inTop) || inBot;
+  const EYE = FISH_R * 0.145;                      // 눈동자 반지름 ≈ R/7
+  const dTopEye = Math.hypot(x, y - half);
+  const dBotEye = Math.hypot(x, y + half);
+  if (dTopEye < EYE) white = true;                 // 음 머리 속 양의 눈 = 백옥 점
+  if (dBotEye < EYE) white = false;                // 양 머리 속 음의 눈 = 남청 점
+
+  const fishEdge = 1 - smooth(FISH_R - 0.018, FISH_R, r);
+  if (fishEdge <= 0.002) return [0, 0, 0, 0];
+
+  if (white) {
+    // 양(밝음): 백옥에 가까운 은청 흰색 — 밝은 바닥에서도 어두운 하늘에서도 또렷
+    return [236, 250, 255, Math.round(fishEdge * 250)];
+  }
+  // 음(어두움): 짙은 남청(가운데가 살짝 밝은 그라데이션)
+  const tt = Math.min(1, r / FISH_R);
+  let r2 = 26 - 12 * tt;
+  let g2 = 60 - 24 * tt;
+  let b2 = 108 - 38 * tt;
+  let a2 = 236;
+  // S곡선·작은 원 테두리 하이라이트(세로 0.02 폭) — 어두운 배경에서도 S자 윤곽이 살아나게
+  let stroke = 0;
+  if (x >= -0.012) stroke = Math.max(stroke, 1 - smooth(0.01, 0.03, Math.abs(Math.hypot(x, y - half) - half)));
+  if (x <= 0.012) stroke = Math.max(stroke, 1 - smooth(0.01, 0.03, Math.abs(Math.hypot(x, y + half) - half)));
+  const k = Math.max(0, Math.min(1, stroke)) * 0.82;
+  if (k > 0.004) {
+    r2 = r2 * (1 - k) + 176 * k;
+    g2 = g2 * (1 - k) + 230 * k;
+    b2 = b2 * (1 - k) + 255 * k;
+    a2 = a2 * (1 - k) + 246 * k;
+  }
+  return [Math.round(r2), Math.round(g2), Math.round(b2), Math.round(fishEdge * a2)];
 }
 
 function paintNeedle(x, y) {
-  // 세로 비침: 아래(-y)가 뾰족한 침끝, 위(+y)가 꼬리(깃).
-  if (y < -0.96 || y > 0.94) return [220, 240, 255, 0];
+  // 세로 비침: 아래(-y)가 뾰족한 침끝(은백 금속 머리), 위(+y)가 연옥/비취 독기 꼬리(잔상).
+  // 폭우에서도 한눈에 보이도록 굵고 길게 — 최대 반폭 0.165(64px 기준 약 10px), 길이 -0.98..+0.98.
+  if (y < -0.98 || y > 0.98) return [210, 236, 255, 0];
+  const HEAD_END = 0.2; // 여기까지가 은백 침신(머리), 그 위는 연옥 독기 꼬리
   let half;
-  if (y < 0.36) half = 0.025 + 0.07 * Math.max(0, (y + 0.96) / 1.32);
-  else half = 0.095 * (1 - ((y - 0.36) / 0.58) * 0.72);
-  const aa = 0.06 + 0.02; // 픽셀 폭(정규화) — 텍스처 64px 기준 약 2px
+  if (y < HEAD_END) {
+    const u = (y + 0.98) / (HEAD_END + 0.98); // 침끝 0 → 머리 끝 1
+    half = 0.012 + 0.155 * Math.pow(Math.max(0, u), 0.68);
+  } else {
+    const u = (y - HEAD_END) / (0.98 - HEAD_END); // 꼬리 시작 0 → 꼬리 끝 1
+    half = 0.16 * Math.pow(Math.max(0, 1 - u), 1.15) + 0.004;
+  }
+  const aa = 0.035;
   const a = 1 - smooth(half - aa * 0.5, half + aa * 0.5, Math.abs(x));
-  if (a <= 0.001) return [220, 240, 255, 0];
+  if (a <= 0.002) return [210, 236, 255, 0];
   const core = Math.max(0, 1 - Math.abs(x) / Math.max(0.001, half));
-  const tip = smooth(-0.35, -0.95, y); // 침끝 쪽 연옥 독기
-  const g = Math.round(255 * (0.82 + 0.18 * core) * (1 - tip) + 255 * tip);
-  const r = Math.round((238 * (1 - tip) + 150 * tip) * (0.8 + 0.2 * core));
-  const b = Math.round((255 * (1 - tip) + 186 * tip) * (0.8 + 0.2 * core));
-  return [r, g, b, Math.round(a * 245)];
+  if (y < HEAD_END) {
+    // 은백 금속 침신: 가운데는 백옥처럼 밝고 가장자리는 은청
+    const lum = 0.82 + 0.18 * core;
+    return [Math.round(236 * lum), Math.round(246 * lum), Math.round(255 * lum), Math.round(a * 250)];
+  }
+  // 연옥/비취 독기 꼬리: 위로 갈수록 옅어지며 남는 잔상
+  const u = (y - HEAD_END) / (0.98 - HEAD_END);
+  const fade = Math.pow(Math.max(0, 1 - u), 0.9);
+  const r = Math.round(112 + 58 * core);
+  const g = 255;
+  const b = Math.round(166 + 32 * core);
+  return [r, g, b, Math.round(a * fade * 232)];
 }
 
 function paintCrescent(x, y) {
@@ -199,6 +265,12 @@ export function createMartialVfx(scene, opts = {}) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide, fog: false, toneMapped: false,
   }, extra));
+  // 태극 진법·태극 파동은 NormalBlending: 덧셈(additive)에서는 어두운 음(짙은 남청)이 날아가므로
+  // 밝은 바닥·어두운 하늘 모두에서 음양(백옥 ↔ 남청)이 그대로 읽히게 일반 알파 블렌딩으로 그린다.
+  const normal = (extra) => new THREE.MeshBasicMaterial(Object.assign({
+    transparent: true, depthWrite: false, blending: THREE.NormalBlending,
+    side: THREE.DoubleSide, fog: false, toneMapped: false,
+  }, extra));
 
   const unitPlane = () => new THREE.PlaneGeometry(1, 1);
 
@@ -268,7 +340,7 @@ export function createMartialVfx(scene, opts = {}) {
   const sigils = [];
   const sigilGeo = unitPlane();
   for (let i = 0; i < VFX_CAPS.sigils; i++) {
-    const m = new THREE.Mesh(sigilGeo, additive({ map: textures.taiji, opacity: 0 }));
+    const m = new THREE.Mesh(sigilGeo, normal({ map: textures.taiji, opacity: 0 }));
     m.name = `vfxSigil${i}`; m.renderOrder = 12; m.frustumCulled = false; m.visible = false;
     root.add(m); sigils.push(m);
   }
@@ -377,6 +449,9 @@ export function createMartialVfx(scene, opts = {}) {
         m.material.map = textures[style.tex];
         m.material.color.setHex(it.hex);
         m.material.opacity = Math.min(1, it.opacity);
+        // 태극 파동은 진법과 같은 음양 색을 살려야 하므로 일반 블렌딩, 나머지 검기·장풍은 additive 발광
+        const waveBlend = it.kind === "taiji_wave" ? THREE.NormalBlending : THREE.AdditiveBlending;
+        if (m.material.blending !== waveBlend) m.material.blending = waveBlend;
         const sc = style.size * it.scale;
         m.position.set(it.x, it.y, it.z);
         m.quaternion.copy(_bill).multiply(_spin.setFromAxisAngle(Z_AXIS, it.spin));
@@ -441,7 +516,7 @@ export function createMartialVfx(scene, opts = {}) {
     prevCounts.needles = fillInstanced(needlesMesh, out.needles, prevCounts.needles, (mesh, it, i) => {
       _p.set(it.x, it.y, it.z);
       _q.setFromEuler(_e.set(it.tilt, it.yaw, 0, "YXZ"));
-      _s.set(it.length * 0.42, it.length, 1);
+      _s.set(it.length * 0.46, it.length, 1);
       _m.compose(_p, _q, _s);
       mesh.setMatrixAt(i, _m);
       _c.setHex(it.hex).multiplyScalar(Math.min(1, it.opacity));

@@ -650,10 +650,12 @@ export function sampleVfxState(out, params) {
   }
 
   // ---------- 10) 만천화우 비침 폭우 (12 → 36 → 80 → 140발) ----------
+  // "하늘을 덮는 비침 폭우": 마지막 무거운 타격(heavy)에 대량 폭우를 몰아주고, 낙하 시간을 길게
+  // (0.9~1.26초) 잡아 앞 타격들의 물결과 겹치게 한다 → 4단계 화경 피크에 80~115발+가 동시에 하늘을 덮는다.
   if (profile.needleCounts && profile.needleRange) {
     const N = profile.needleCounts[tier - 1];
     const range = profile.needleRange[tier - 1];
-    const weights = hits.map((h) => (h.heavy ? 2.2 : 1));
+    const weights = hits.map((h) => (h.heavy ? 9.5 : 1));
     let totalW = 0;
     for (const w of weights) totalW += w;
     const slots = [];
@@ -664,6 +666,10 @@ export function sampleVfxState(out, params) {
       const end = Math.round((acc / totalW) * N);
       slots.push({ start, end, t: hits[k].t });
     }
+    const RAIN_LAND_LEAD = 0.06;  // 타격 직전 착탄 리드(초)
+    const RAIN_LAND_SPAN = 0.42;  // 타격 한 번의 비침 착탄 창(초) — 이 창 안에서 차례로 꽂힌다
+    const FALL_MIN = 0.9, FALL_SPAN = 0.36; // 낙하(비행) 시간 0.9~1.26초 — 길어서 앞뒤 타격 물결이 겹쳐 폭우가 된다
+    const landCap = Math.max(0.05, duration - 0.08); // 클립이 끝나기 전에 반드시 착탄하도록
     for (let i = 0; i < N; i++) {
       let k = slots.length - 1;
       for (let s = 0; s < slots.length; s++) {
@@ -672,8 +678,10 @@ export function sampleVfxState(out, params) {
       const slot = slots[k];
       const nk = Math.max(1, slot.end - slot.start);
       const local = (i - slot.start) / nk;
-      const sTime = slot.t - 0.46 + local * 0.36 + hash01(i, 301, seed) * 0.04;
-      const F = 0.4 + hash01(i, 302, seed) * 0.2;
+      // 착탄 시각을 타격 시각 주변에 배정하고, 그보다 F(낙하 시간)만큼 먼저 상공에서 솎아져 나온다.
+      const impact = Math.min(landCap, slot.t - RAIN_LAND_LEAD + local * RAIN_LAND_SPAN + hash01(i, 301, seed) * 0.04);
+      const F = FALL_MIN + hash01(i, 302, seed) * FALL_SPAN;
+      const sTime = impact - F;
       const age = time - sTime;
       if (age < 0) continue;
       const sparkLife = 0.26;
@@ -682,7 +690,7 @@ export function sampleVfxState(out, params) {
       const lat = (hash01(i, 304, seed) * 2 - 1) * (0.1 + d * 0.34);
       if (age < F) {
         const u = age / F;
-        const y0 = 3.3 + hash01(i, 305, seed) * 1.6;
+        const y0 = 3.5 + hash01(i, 305, seed) * 1.5;
         const sx = lat * 1.15 + (hash01(i, 306, seed) - 0.5) * 0.3;
         const sz = d - 0.9 - hash01(i, 307, seed) * 0.3;
         const dx = lat - sx, dy = 0.05 - y0, dz = d - sz;
@@ -695,7 +703,7 @@ export function sampleVfxState(out, params) {
         it.z = lerp(sz, d, u);
         it.yaw = Math.atan2(dx, dz);
         it.tilt = Math.atan2(-hz / len, -dy / len);
-        it.length = 0.3 + hash01(i, 308, seed) * 0.12;
+        it.length = 0.48 + hash01(i, 308, seed) * 0.22;
         it.opacity = 0.95;
         it.hex = i % 4 === 0 ? colors.secondary : colors.primary;
       } else {

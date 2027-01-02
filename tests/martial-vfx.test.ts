@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   TIER_SPECS, VFX_TIER_IDS, VFX_PROFILES, VFX_PROFILE_IDS, SIGNATURE_PROFILE_IDS, VFX_NEEDLE_COUNTS,
-  WAVE_LIFE, VFX_ANCHORS, resolveVfxProfile, getVfxProfile, getRangedIndicator, getNeedleCountForTier,
+  WAVE_LIFE, VFX_ANCHORS, VFX_CAPS, resolveVfxProfile, getVfxProfile, getRangedIndicator, getNeedleCountForTier,
   getVfxCounts, normalizeHits, createVfxState, sampleVfxState, clampTier,
 } from "../src/game/martial-vfx-rules.js";
 import { createMartialVfx, generateVfxTexturePixels, VFX_TEXTURE_KINDS } from "../src/game/martial-vfx.js";
@@ -440,6 +440,52 @@ test("만천화우 침 폭우: 발수·경지 비례 밀도, 상공→전방 원
   assert.equal(st.waves.count, 0);
 });
 
+test("만천화우 화경 폭우: 4단계 피크 동시 비침 80~115발(하늘을 덮는 폭우) + 1→4단계 격차 · 클립 끝 착탄 완료", () => {
+  const st = createVfxState();
+  const dur = 3.4;
+  const sample = (tier: number, time: number, seed = "dangga_rain") => sampleVfxState(st, { profile: "dangga_rain", tier, time, duration: dur, hits: DANGGA_HITS, seed });
+  const scan = (tier: number) => {
+    let best = 0, bestT = 0;
+    for (let t = 0; t <= dur; t += 0.01) {
+      sample(tier, t);
+      if (st.needles.count > best) { best = st.needles.count; bestT = t; }
+    }
+    return { needles: best, t: +bestT.toFixed(2) };
+  };
+  const peaks = [1, 2, 3, 4].map(scan);
+  assert.ok(peaks[3].needles >= 80 && peaks[3].needles <= 115, `4단계 화경 동시 비침 피크 80~115발 (${peaks[3].needles}발 @${peaks[3].t}s)`);
+  for (let i = 1; i < 4; i++) assert.ok(peaks[i].needles > peaks[i - 1].needles, `경지별 동시 비침 증가: ${JSON.stringify(peaks)}`);
+  assert.ok(peaks[3].needles >= peaks[0].needles * 8, `1→4단계 동시 밀도 격차 8배 이상 (${peaks[0].needles} → ${peaks[3].needles})`);
+  assert.ok(peaks[0].needles <= 12, `1단계는 총량 12발 이하로 성기다 (${peaks[0].needles})`);
+  assert.ok(peaks[3].needles <= VFX_CAPS.needles, `비침 풀 상한 ${VFX_CAPS.needles} 이내`);
+  // 피크 시점: 상공(2.5m+)과 지면 부근 비침이 동시에 깔린 다단 낙하 폭우
+  sample(4, peaks[3].t);
+  let high = 0, low = 0;
+  for (let i = 0; i < st.needles.count; i++) {
+    const n = st.needles.items[i];
+    if (n.y > 2.2) high++;
+    if (n.y < 1.2) low++;
+    assert.ok(n.length >= 0.48, `폭우 비침 길이 ${n.length}`);
+  }
+  assert.ok(high >= 30, `피크 시점 상공(2.2m+) 비침 ${high}발`);
+  // heavy 타 직전 폭우 구간(2.5s): 상공 · 중공 · 지면 부근 비침이 동시에 — 하늘에서 지면까지 덮는 다단 낙하
+  sample(4, 2.5);
+  high = 0; low = 0;
+  let mid = 0;
+  for (let i = 0; i < st.needles.count; i++) {
+    const n = st.needles.items[i];
+    if (n.y > 2.2) high++;
+    else if (n.y > 1.2) mid++;
+    else low++;
+  }
+  assert.ok(high >= 10 && mid >= 10 && low >= 5 && st.needles.count >= 60, `폭우 구간: 상공 ${high}발 · 중공 ${mid}발 · 지면 부근 ${low}발 · 합계 ${st.needles.count}발`);
+  // 클립이 끝나기 전에 모든 비침이 착탄한다(허공에 멈춰 남지 않음)
+  sample(4, dur - 0.01);
+  assert.equal(st.needles.count, 0, "클립 종료 전 전량 착탄");
+  // 4단계 피크가 클립 후반부(무거운 마지막 타)에 몰려 있다
+  assert.ok(peaks[3].t >= 1.9 && peaks[3].t <= 2.9, `4단계 피크 시점 ${peaks[3].t}s (마지막 heavy 타 2.86s 구간)`);
+});
+
 test("1단계 입문은 맨몸 모션 + 옅은 잔상뿐(파동·아크·시그니처 없음)", () => {
   const st = createVfxState();
   sampleVfxState(st, { profile: "fist_qi", tier: 1, time: 1.2, duration: 3.6, hits: FIST_HITS, seed: "f" });
@@ -464,7 +510,7 @@ const px = (tex: any, x: number, y: number) => {
 };
 const alphaSum = (tex: any) => { let s = 0; for (let i = 3; i < tex.data.length; i += 4) s += tex.data[i]; return s; };
 
-test("절차적 텍스처 6종: 매화 꽃잎(노치) · 태극 음양(회전 대칭 대비) · 글로우 · 비침 · 초승달 · 장풍 구체(핵+고리)", () => {
+test("절차적 텍스처 6종: 매화 꽃잎(노치) · 정통 S곡선 태극 음양 · 글로우 · 은백머리+연옥꼬리 비침 · 초승달 · 장풍 구체(핵+고리)", () => {
   assert.deepEqual([...VFX_TEXTURE_KINDS].sort(), ["crescent", "glow", "needle", "orb", "petal", "taiji"].sort());
   // 장풍 구체: 중심 밝은 핵 · 충격 고리(r≈0.58) · 바깥 잔광 감쇠
   const orb = generateVfxTexturePixels("orb", 64);
@@ -494,29 +540,50 @@ test("절차적 텍스처 6종: 매화 꽃잎(노치) · 태극 음양(회전 �
   assert.equal(pCorner, 0);
   assert.ok(pNotch < pPeak, `꽃잎 끝 노치 파임(가운데 ${pNotch} < 봉우리 ${pPeak})`);
   assert.ok(px(petal, 32, 8)[3] > 100, "꽃잎 뿌리 쪽 존재");
-  // 태극: 원 밖 투명, 양(밝은) 쪽과 음(어두운) 쪽의 알파 대비, 외곽 고리 존재, 두 물고기 눈(점)
+  // 태극(NormalBlending): 밝기 = (0.2126R+0.7152G+0.0722B) × 알파 — 양(백옥)은 밝고 음(짙은 남청)은 어둡게.
+  // 원 밖 투명, 음양 대비, 외곽 은청 고리, 정통 S곡선(위 머리=음 · 아래 머리=양), 두 물고기 눈(점).
+  const bright = (t: any, x: number, y: number) => { const [r, g, b, a] = px(t, x, y); return (0.2126 * r + 0.7152 * g + 0.0722 * b) * (a / 255); };
   const taiji = generateVfxTexturePixels("taiji", 128);
   assert.equal(px(taiji, 2, 2)[3], 0);
-  const rightMid = px(taiji, 92, 64)[3];   // 오른쪽 중단 = 양(밝음)
-  const leftMid = px(taiji, 36, 64)[3];    // 왼쪽 중단 = 음(어둠)
-  assert.ok(rightMid > leftMid * 2, `음양 대비 ${rightMid} vs ${leftMid}`);
-  const ringTop = px(taiji, 64, 120)[3];   // 외곽 고리
-  assert.ok(ringTop > 200, `외곽 은청 고리 ${ringTop}`);
-  // 위 물고기(어두운 C1) 안의 밝은 점 vs 몸통(어두움)
-  const topDot = px(taiji, 64, 88)[3];
-  const topBody = px(taiji, 76, 95)[3];
-  assert.ok(topDot > topBody * 1.8, `위 흰 점 ${topDot} > 몸통 ${topBody}`);
-  // 아래 물고기(밝은 C2) 안의 어두운 점 vs 몸통(밝음)
-  const botDot = px(taiji, 64, 38)[3];
-  const botBody = px(taiji, 51, 31)[3];
-  assert.ok(botDot < botBody, `아래 검은 점 ${botDot} < 몸통 ${botBody}`);
-  // 비침: 세로 중심선 불투명, 좌우 가장자리 투명, 침끝(-y, 아래 행)에 연옥 독기(초록 우세)
+  const rightMid = bright(taiji, 92, 64);   // 오른쪽 중단 = 양(밝음)
+  const leftMid = bright(taiji, 36, 64);    // 왼쪽 중단 = 음(어둠)
+  assert.ok(rightMid > leftMid * 3, `음양 밝기 대비 ${rightMid.toFixed(1)} vs ${leftMid.toFixed(1)}`);
+  const [rr, rg, rb] = px(taiji, 92, 64);
+  const [lr, lg, lb] = px(taiji, 36, 64);
+  assert.ok(rr > 200 && rg > 220 && rb > 220, `양은 밝은 백옥/은청 rgb=${[rr, rg, rb]}`);
+  assert.ok(lr < 60 && lg < 80 && lb < 120, `음은 짙은 남청 rgb=${[lr, lg, lb]}`);
+  const ringTop = bright(taiji, 64, 120);   // 외곽 고리(은청)
+  assert.ok(ringTop > 180, `외곽 은청 고리 밝기 ${ringTop.toFixed(1)}`);
+  // 정통 S곡선: 위 머리(음)는 위 작은 원 전체 + 왼쪽 몸통, 아래 머리(양)는 아래 작은 원 전체 + 오른쪽 몸통.
+  //  · 위 머리 몸통(중심에서 눈 바깥) = 어둠, 위 머리 속 눈 = 밝은 백옥 점
+  const topBody = bright(taiji, 64, 100);
+  const topDot = bright(taiji, 64, 88);
+  assert.ok(topDot > topBody * 3, `위(음) 머리 속 양의 눈 ${topDot.toFixed(1)} > 몸통 ${topBody.toFixed(1)}`);
+  //  · 아래 머리 몸통(중심에서 눈 바깥) = 밝음, 아래 머리 속 눈 = 어두운 남청 점
+  const botBody = bright(taiji, 48, 30);
+  const botDot = bright(taiji, 64, 38);
+  assert.ok(botDot * 3 < botBody, `아래(양) 머리 속 음의 눈 ${botDot.toFixed(1)} < 몸통 ${botBody.toFixed(1)}`);
+  //  · S자 경계 양옆: 위-오른쪽은 위 작은 원 안이라 어둠 ↔ 그 바로 오른쪽은 양(밝음),
+  //    아래-왼쪽은 아래 작은 원 안이라 밝음 ↔ 그 바로 왼쪽은 음(어둠). (∞ 리본이 아닌 S곡선 확인)
+  assert.ok(bright(taiji, 84, 92) < 100, "위-오른쪽 작은 원 안은 음(어두움)");
+  assert.ok(bright(taiji, 100, 80) > 200, "그 오른쪽 몸통은 양(밝음)");
+  assert.ok(bright(taiji, 44, 28) > 200, "아래-왼쪽 작은 원 안은 양(밝음)");
+  assert.ok(bright(taiji, 24, 40) < 100, "그 왼쪽 몸통은 음(어두움)");
+  // 오른쪽 위/아래 어느 쪽에도 어두운 머리(음)가 몰려 있고 왼쪽 아래 어디에도 밝은 머리(양)가 — ∞ 대칭 아님
+  assert.ok(bright(taiji, 80, 99) < 100 && bright(taiji, 80, 28) > 200, "같은 x(+0.26)에서 위 머리(음) ↔ 아래 머리(양) 맞물림");
+
+  // 비침: 세로 중심선 불투명, 좌우 가장자리 투명, 아래(-y)가 은백 금속 머리 · 위(+y)가 연옥/비취 독기 꼬리
   const needle = generateVfxTexturePixels("needle", 64);
-  assert.ok(px(needle, 32, 40)[3] > 200, "비침 몸통 불투명");
+  assert.ok(px(needle, 32, 40)[3] > 180, "비침 몸통 불투명");
+  assert.ok(px(needle, 36, 40)[3] > 150, "비침 몸통이 예전보다 굵다(중심에서 4px 밖도 불투명)");
+  assert.equal(px(needle, 40, 40)[3], 0, "비침 바깥 여백 투명");
   assert.equal(px(needle, 4, 40)[3], 0, "비침 좌우 여백 투명");
-  assert.equal(px(needle, 32, 63)[3], 0, "침끝 아래 끝 투명");
+  assert.equal(px(needle, 32, 63)[3], 0, "꼬리 위 끝 투명");
   const tip = px(needle, 32, 10);
-  assert.ok(tip[1] >= tip[0], `침끝 연옥 틴트 rgb=${tip}`);
+  assert.ok(tip[2] >= tip[1] && tip[1] >= tip[0] && tip[3] > 200, `침끝(아래) 은백 머리 rgb=${tip}`);
+  const tail = px(needle, 32, 45);
+  assert.ok(tail[1] > tail[0] + 40 && tail[1] >= tail[2], `꼬리(위) 연옥/비취 독기 rgb=${tail}`);
+  assert.ok(px(needle, 32, 8)[3] > 200 && px(needle, 32, 45)[3] > 100, "비침이 아래 끝까지 길게 이어진다");
   // 초승달: 오른쪽(+x) 볼록, 왼쪽 안쪽 파임 투명, 위아래 끝은 투명
   const cres = generateVfxTexturePixels("crescent", 64);
   assert.ok(px(cres, 55, 32)[3] > 150, "초승달 볼록한 오른쪽 두께");
@@ -575,6 +642,7 @@ test("런타임 API: createMartialVfx → trigger/updateToTime/step/stats/setEna
   // 파동 메시가 정면(+Z 방향)으로 전진
   const waveMesh = vfx.root.children.find((c: any) => c.name === "vfxWave0");
   assert.equal(waveMesh.visible, true);
+  assert.equal(waveMesh.material.blending, THREE.AdditiveBlending, "장풍 구체 파동은 additive 발광");
   const zA = waveMesh.position.z;
   vfx.updateToTime(3.38, 3.6, { hits });
   const zB = waveMesh.position.z;
@@ -631,6 +699,11 @@ test("런타임: 무당 태극 3단계에서 태극 시길 2장 · 4단계에서
   const sigilGround = vfx.root.children.find((c: any) => c.name === "vfxSigil0");
   assert.equal(sigilGround.visible, true);
   assert.equal(sigilGround.material.map.isTexture, true, "태극 텍스처가 재질에 연결");
+  assert.equal(sigilGround.material.blending, THREE.NormalBlending, "태극 진법은 NormalBlending(어두운 음이 살아남는다)");
+  // 4단계 태극 파동도 NormalBlending (같은 태극 텍스처의 음양 색을 그대로)
+  const taijiWave = vfx.root.children.find((c: any) => c.name === "vfxWave0");
+  assert.equal(taijiWave.visible, true);
+  assert.equal(taijiWave.material.blending, THREE.NormalBlending, "태극 파동은 NormalBlending");
   // 다른 방향(dir -X)으로 트리거하면 루트 yaw이 그 방향을 향한다
   vfx.trigger({ profile: "wudang_taichi", tier: 4, origin: [0, 0, 0], dir: [-1, 0, 0], hits: WUDANG_HITS, duration: 3.8 });
   assert.ok(Math.abs(vfx.root.rotation.y - Math.atan2(-1, 0)) < 1e-9);
