@@ -183,14 +183,13 @@ export function advanceFrontline(front, gameMin, rng) {
 }
 
 export function frontQuestDelta(templateId, playerFaction) {
+  // 2027-01-02 빈 talk_target 정리로 접경 보급 확인(border_caravan) 템플릿이 풀에서 삭제됐다.
+  // 접경 보급은 front_smuggle·front_broker가 계속 맡는다.
   switch (templateId) {
     case "border_magyo_order":
       return { delta: -6, supplyDelta: 0, reason: "마교 연락망이 접경에서 굳어졌다." };
     case "border_jeongpa_patrol":
       return { delta: 6, supplyDelta: 0, reason: "정파 순찰이 접경 동향을 꿰뚫었다." };
-    case "border_caravan":
-      return { delta: playerFaction === "magyo" ? -2 : 2, supplyDelta: 8,
-        reason: "접경 보급이 확인돼 장터가 숨을 돌렸다." };
     case "front_jeongpa_defense":
       return { delta: 10, supplyDelta: 2, reason: "접경 방어선이 지켜졌다." };
     case "front_magyo_raid":
