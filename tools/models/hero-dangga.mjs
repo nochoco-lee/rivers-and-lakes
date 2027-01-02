@@ -1,7 +1,7 @@
 // tools/models/hero-dangga.mjs — 사천당가 가주 당천영(만천독영) 전용 모델 (공용 Mixamo 24본 스켈레톤)
 //   산출물: assets/models/hero_dangga_master_skinned.gltf
 //   사용법: node tools/models/hero-dangga.mjs
-// 암기와 독의 명가를 어린 나이에 이어받은 젊은 가주(35세): 반만 묶은 긴 머리와 은관, 높은 깃의 먹보라 장포(앞은 짧고 뒤는 긴 자락),
+// 암기와 독의 명가를 어린 나이에 이어받은 젊은 가주(35세): 반만 묶은 긴 머리와 은관, 높은 깃의 짙은 송록 녹의(綠衣) 장포(옥녹 안감·은백 자수 테, 앞은 짧고 뒤는 긴 자락),
 // 가슴을 가로지르는 비도띠, 녹피 암기 주머니와 독병, 반장갑, 수전(袖箭), 긴 장화. 손가락 사이에는 비도 세 자루.
 import { add, sub, mul, spline, sample, mix, clamp } from "../../src/game/geom.js";
 import { random } from "../../src/game/hero-mesh.js";
@@ -14,7 +14,7 @@ import { PI, TAU, smooth, range, torsoPoint, bodyWeights, foldTorso, buildFoot, 
 const DEF = HERO_NPCS.cd_dangga_youth;
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-// ---------- 몸통: 몸에 붙는 먹보라 장포, 비스듬히 여민 앞섶, 세운 깃 ----------
+// ---------- 몸통: 몸에 붙는 송록 녹의 장포, 비스듬히 여민 앞섶, 세운 깃 ----------
 const torsoShade = (p) => {
   const a = Math.atan2(p[0], p[2]);
   return clamp(1 + foldTorso(a, p[1]) * 30 - 0.18 * Math.exp(-(((p[1] - 1.125) / 0.028) ** 2)), 0.68, 1.08);
@@ -120,7 +120,7 @@ function buildSkirt(b) {
   b.grid("trim", [0.9, 0.935, 0.965, 0.998].map((v) => range(88, (u) => cloth(u, v, 0.0035))), { ...opt, uv: (p, j, i) => [i / 9, j / 3] });
   for (const edge of [0, 1])
     b.grid("trim", range(20, (v) => [0, 0.008, 0.016, 0.024].map((k) => cloth(edge ? 1 - k : k, v * 0.995, 0.0045))), { ...opt, uv: (p, j, i) => [j / 3, i / 3] });
-  // 안감: 뒤 자락 안쪽의 연보라
+  // 안감: 뒤 자락 안쪽의 옥녹
   b.grid("inner", range(12, (v) => range(44, (u) => {
     const a = mix(1.15, TAU - 1.15, u);
     return at(Math.abs(a - PI) < 1e-6 ? PI : a, mix(0.25, endAt(a) * 0.985, v), -0.006);
