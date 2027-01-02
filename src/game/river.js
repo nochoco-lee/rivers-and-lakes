@@ -29,6 +29,7 @@ import { recoverGraceActive } from "./down-recovery.js";
 import { preloadNpcProfiles } from "./npc-profiles.js";
 import { formatGameMeters, gameMetersToLi, travelTimePhrase } from "./distance.js";
 import { resolveRotatedBoxCollider } from "./collision-core.js";
+import { subjectJosa } from "./josa.js";
 
 // ---------- 코어 미러: 수로 그래프·운임·항해·갑판·수적 판단 ----------
 // 노선 그래프(subPolyline·routeEdges·edgePath)는 river-routes.js 로 분리했다 —
@@ -1096,7 +1097,7 @@ function updatePirateFight(dt) {
           dropLootFromNpc(target); // 수적 전리품은 생애 한 번만 (loot.js)
           reactWitnessesToDown(target, { killer: crew, legitimate: true,
             severity: 0.8, silent: true });
-          toast(`${target.name}이(가) 선원의 노에 맞아 쓰러졌다!`, 3000);
+          toast(`${target.name}${subjectJosa(target.name)} 선원의 노에 맞아 쓰러졌다!`, 3000);
         }
       }
       keepNpcOnDeck(crew);

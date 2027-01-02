@@ -16,6 +16,7 @@ import { insideRoadsideInn } from "./roadside-inn.js";
 import { playSfx } from "./audio.js";
 import { affiliation, gaebangRank } from "./sects.js";
 import { recoverGraceActive } from "./down-recovery.js";
+import { subjectJosa } from "./josa.js";
 
 // ---------- 코어 미러 규칙 (src/core/crime.ts와 같은 수치·판정) ----------
 export const CRIME_TYPES = [
@@ -698,7 +699,7 @@ export function spawnBountyHunters() {
   });
   if (action === "attack" || action === "call_help" || action === "demand") {
     for (const h of spawned) h.hostileT = 30;
-    toast(`⚔ ${profile.title}이(가) 나타났다! “${Math.round(b.amount)}냥짜리 목이다. 순순히 묶여라!”`, 4600);
+    toast(`⚔ ${profile.title}${subjectJosa(profile.title)} 나타났다! “${Math.round(b.amount)}냥짜리 목이다. 순순히 묶여라!”`, 4600);
   } else if (action === "negotiate") {
     toast(`💰 ${profile.title}: “목값이 ${Math.round(b.amount)}냥이라지. ${bribe}냥이면 오늘은 못 본 척하겠소.” (상호작용: 뇌물)`, 5200);
   } else {
@@ -706,7 +707,7 @@ export function spawnBountyHunters() {
     for (const h of spawned) { h.hunterResolved = true; h.fleeT = 8; }
     b.hunterWarned = false;
     b.hunterDueGameMin = S.gameMin + hunterDelayDays(tier) * GAME_MIN_PER_DAY / 2;
-    toast(`👁 ${profile.title}이(가) 멀리서 지켜보다 물러났다… 더 강한 자를 데려올 것이다`, 4600);
+    toast(`👁 ${profile.title}${subjectJosa(profile.title)} 멀리서 지켜보다 물러났다… 더 강한 자를 데려올 것이다`, 4600);
   }
   return spawned;
 }

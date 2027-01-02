@@ -23,6 +23,7 @@ import { npcAvailable, npcOnDuty, npcScheduleDialogue } from "./schedule.js";
 import { perksHere, sectMenuOptions } from "./sects.js";
 import { currentSectLife, gateMenuOptions, isSectInnerNpc } from "./sect-access.js";
 import { nearestRoadsideSeat, roadsideMenuOptions, roadsideSeatOptions } from "./roadside-inn.js";
+import { objectJosa, subjectJosa, topicJosa } from "./josa.js";
 import { isNearLocalGround } from "./height-rules.js";
 import { AUDIO_SFX, playSfx } from "./audio.js";
 import { MAGYO_ERRANDS, abandonMagyoErrand, magyoMenuOptions, magyoState, resolveRankDuel } from "./magyo.js";
@@ -395,7 +396,7 @@ export function retireWantedNpc(n) {
 /** 악당 토벌 평판은 같은 캐릭터에게 생애 한 번만 오른다 (파밍 방지). */
 export function awardVillainDown(n) {
   if (!claimDownReward(npcLifeState(S), n, S.gameMin)) {
-    toast(`⚔ ${n.name}은(는) 이미 토벌한 상대다. 평판은 더 오르지 않는다.`, 3000);
+    toast(`⚔ ${n.name}${topicJosa(n.name)} 이미 토벌한 상대다. 평판은 더 오르지 않는다.`, 3000);
     return false;
   }
   S.player.standing = clampStanding(S.player.standing + VILLAIN_DOWN_BONUS);
@@ -414,10 +415,10 @@ export function downNpc(n, opts = {}) { // 행동불능: 일반 NPC는 회복, �
   }
   const retired = n.job === "wanted" ? retireWantedNpc(n) : null;
   toast(n.job === "wanted"
-    ? `📜 ${n.name}을(를) 붙잡았다. 이 수배범은 다시 나타나지 않고, 며칠 뒤 다른 거점에 새 이름의 수배범이 뜬다.`
+    ? `📜 ${n.name}${objectJosa(n.name)} 붙잡았다. 이 수배범은 다시 나타나지 않고, 며칠 뒤 다른 거점에 새 이름의 수배범이 뜬다.`
     : isVillain(n)
-    ? `${n.name}을(를) 제압했다! 악당 토벌이라 평판이 오른다. (상호작용: 확인 사살 — 대가 대폭 완화)`
-    : `${n.name}이(가) 행동불능 상태로 쓰러졌다. (상호작용: 확인 사살 — 최대 악명 대가)`, 3600);
+    ? `${n.name}${objectJosa(n.name)} 제압했다! 악당 토벌이라 평판이 오른다. (상호작용: 확인 사살 — 대가 대폭 완화)`
+    : `${n.name}${subjectJosa(n.name)} 행동불능 상태로 쓰러졌다. (상호작용: 확인 사살 — 최대 악명 대가)`, 3600);
   if (!opts.noWitness)
     reactWitnessesToDown(n, {
       killer: opts.killer ?? "player",
@@ -508,7 +509,7 @@ function applyStrikeHit({
     else if (n.isTabooPursuit && !n.pursuitResolved) {
       // 토벌에 맞선 대가는 일반 폭행·현상금이 아니라 토벌 해결
       // (격퇴 시 정파 원한 상승)로 돌아온다.
-      toast(`⚔ 정파 토벌대 ${n.name}을(를) 쓰러뜨렸다. 남은 대원이 물러나면 더 강한 소집이 준비될 것이다`, 4200);
+      toast(`⚔ 정파 토벌대 ${n.name}${objectJosa(n.name)} 쓰러뜨렸다. 남은 대원이 물러나면 더 강한 소집이 준비될 것이다`, 4200);
     } else if (isVillain(n)) awardVillainDown(n);
     else commitAssaultOnce();
   } else {
@@ -1228,7 +1229,7 @@ export function useInventoryItem(itemId) {
   if (n.hp > 0) gainNpcCombatGrowth(n, 0.3);
   playSfx("throwHit");
   trainByAction("combat"); // 암기도 실전 수련
-  toast(`${item.icon} ${item.name}이(가) ${n.name}에게 꽂혔다! 피해 ${throwDmg}`, 3200);
+  toast(`${item.icon} ${item.name}${subjectJosa(item.name)} ${n.name}에게 꽂혔다! 피해 ${throwDmg}`, 3200);
   if (S.duel && S.duel.opponent === n) {
     if (n.hp <= 0) endDuel(true);
     return true;
@@ -1378,7 +1379,7 @@ export function tryInteract() {
         p.heat += 5;
         addLedger(n.id, "player", "grudge", 30, "토벌 중 살해");
         if (S.quests.bandit_hunt && n === M.bandit) completeQuest("bandit_hunt");
-        toast(`☠ 악당 ${n.name}을(를) 처치했다. 토벌이라 평판 -${VILLAIN_EXECUTE_LOSS}뿐이지만, 연줄의 원한은 남는다`, 4400);
+        toast(`☠ 악당 ${n.name}${objectJosa(n.name)} 처치했다. 토벌이라 평판 -${VILLAIN_EXECUTE_LOSS}뿐이지만, 연줄의 원한은 남는다`, 4400);
       } else {
         p.standing = clampStanding(p.standing - CRIME_STANDING.KILLING);
         p.credit = Math.max(0, p.credit - 5);
@@ -1387,7 +1388,7 @@ export function tryInteract() {
         const tr = leaveTrace("KILLING", n.pos.x, n.pos.z, true);
         tr.clarity = 0.95; // 결정적 무공 흔적
         if (n === M.hero) S.hero.state = "dead";
-        toast(`☠ ${n.name}을(를) 확인 사살했다. 영구 사망, 평판 -${CRIME_STANDING.KILLING}. 은원은 반드시 돌아온다`, 4400);
+        toast(`☠ ${n.name}${objectJosa(n.name)} 확인 사살했다. 영구 사망, 평판 -${CRIME_STANDING.KILLING}. 은원은 반드시 돌아온다`, 4400);
       }
       // 목격자는 성격·진영대로 덤비거나 달아난다. 정당 토벌은 비동료가
       // 가해자를 공격하지 않는다 (witness-reaction.js).
