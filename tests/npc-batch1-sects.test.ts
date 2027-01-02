@@ -324,8 +324,8 @@ test("분리 JSON: 거점별 파일로 나뉘고 data.js 는 비대해지지 않
   const dataJs = read("../src/game/data.js");
   const dataBytes = bytesOf("../src/game/data.js");
   // 2027-01-02 Batch A 동기화(+38,319B: 월드맵 7거점·문파 7·무공 21·비급 21) 후에도 프로필 인라인 0.
-  // Batch B 동기화(+32,276B)로 1,518,869B — 상한 1,550,000B.
-  assert.ok(dataBytes < 1_550_000, `data.js ${(dataBytes / 1024).toFixed(1)}KB — 프로필 인라인 0 (아이템·의뢰·Batch A·B 내장 포함)`);
+  // Batch B 동기화(+32,276B)로 1,518,869B · Batch C 동기화(+8,965B)로 1,527,834B — 상한 1,550,000B.
+  assert.ok(dataBytes < 1_550_000, `data.js ${(dataBytes / 1024).toFixed(1)}KB — 프로필 인라인 0 (아이템·의뢰·Batch A·B·C 내장 포함)`);
   assert.ok(!dataJs.includes("npc-profiles/wudang"), "data.js 에 새 거점 프로필 경로 없음");
   assert.ok(!dataJs.includes("무당객잔 주인") || !dataJs.includes("wudang_innkeeper\":{\"name\""), "data.js 에 무당 프로필 인라인 없음");
   assert.equal(profilesOf("wudang").profiles.length, 75, "wudang.json 은 75명만");
