@@ -5184,7 +5184,8 @@ test("마교 접경 거점: 혈운관 전초·황사진 시장 — 길·진영 �
     .find((o: any) => o.id === "origin_magyo_border");
   assert.ok(borderOrigin && borderOrigin.hubId === "magyo_outpost", "접경 교도 출신");
 
-  // 접경 의뢰 3종이 실제로 생성된다 (의뢰인·대상 NPC 실재)
+  // 접경 의뢰 2종이 실제로 생성된다 (의뢰인·대상 NPC 실재)
+  // ※ 접경 보급 확인(border_caravan)은 2027-01-02 빈 talk_target 정리로 풀에서 삭제됐다.
   const hubInfo = (l: any) => {
     const layout = layouts.layouts.find((x: any) => x.id === l.id);
     const w = hubWorldPos(l.id) || { x: 0, z: 0 };
@@ -5216,9 +5217,10 @@ test("마교 접경 거점: 혈운관 전초·황사진 시장 — 길·진영 �
     "정파 시장 동향 의뢰 등장");
   assert.ok(!jeongpaOffers.some((q) => q.templateId === "border_magyo_order"),
     "정파인은 마교 전언을 받지 못한다");
-  const caravan = [...offersOver("magyo_outpost", {}), ...offersOver("border_market", {})];
-  assert.ok(caravan.some((q) => q.templateId === "border_caravan"), "접경 보급 의뢰 등장");
-  assert.ok(caravan.every((q) => q.originHubId === "magyo_outpost" ||
+  const borderOffers = [...offersOver("magyo_outpost", {}), ...offersOver("border_market", {})];
+  assert.ok(!borderOffers.some((q) => q.templateId === "border_caravan"),
+    "삭제된 접경 보급(border_caravan) 의뢰는 등장하지 않는다");
+  assert.ok(borderOffers.every((q) => q.originHubId === "magyo_outpost" ||
     q.originHubId === "border_market"));
 
   // 가격·스승·말: 접경 보급은 비싸고, 연락책은 마교 공통 무공까지, 역참에 대완마
@@ -5376,7 +5378,8 @@ test("접경 전선: 세력도·함락/탈환·보급·물가·순찰·의뢰 �
 
   // 전선 의뢰 4종: 조건(전선/보급/진영)으로 실제로 생성된다
   const pool = read("quests.json");
-  assert.equal(pool.templates.length, 260);
+  // 2027-01-02 빈 talk_target 115종 + 밋밋한 대화 5종 + collect_hub 창고·잡일 10종 삭제: 260 → 130종
+  assert.equal(pool.templates.length, 130);
   assert.deepEqual(validateQuestTemplates(pool), []);
   const worldmap = read("worldmap.json");
   const layouts = read("hub-layouts.json");

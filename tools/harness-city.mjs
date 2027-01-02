@@ -5293,8 +5293,8 @@ check("마교 접경 거점: 혈운관 전초·황사진 시장 로딩·진영 �
   for (let period = 0; period < 40; period++)
     for (const q of quests.questDefsHere(period * 360 + 540))
       templatesHere.add(q.templateId);
-  assert.ok(templatesHere.has("border_magyo_order") ||
-    templatesHere.has("border_caravan"),
+  // (2027-01-02 빈 talk_target 정리로 border_caravan은 풀에서 삭제 — border_magyo_order만 확인)
+  assert.ok(templatesHere.has("border_magyo_order"),
     `혈운관 접경 의뢰 후보: ${[...templatesHere].join(",")}`);
 
   // 황사진 시장: 마교인은 사냥당하지 않고 경계 감시만 받는다
