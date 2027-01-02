@@ -312,4 +312,29 @@ export const HERO_NPCS = {
     stance: { armL: [0.31, -0.02, -0.26], foreL: [-1.12, -0.04, 0.69], armR: [-0.45, 0.25, 0.39], foreR: [-2.24, -0.35, -0.3] },
     hands: { RightHand: [0.0527, -0.3321, 0.3138, -0.888], LeftHand: [0.2393, 0.1616, 0.2351, 0.9281] },
   },
+  // 녹림 채주 한협직(통행료호객)
+  nokrim_npc1: {
+    model: "hero_nokrim_chief_skinned",
+    colors: {
+      hand: 0xa56c47, hair: 0x1f1a17, lash: 0x120d0a, robe: 0x4a5630, robeDark: 0x2a311c, inner: 0xbcae88,
+      sash: 0x96301d, trousers: 0x322c21, leather: 0x66422a, leatherDark: 0x2a1b10, jade: 0x2f8f66, fur: 0xe2953a,
+    },
+    face: { skin: "#a96d49", lipTone: "130,74,60", lipTone2: "148,92,74", brow: "30,24,20", age: 0.5, stubble: 0.75, mouthCurve: -0.0022, browArch: 0.15 },
+    eyeOpen: 0.58,
+    scale: 1.08,
+    stride: 0.72,
+    emblem: "ridge",
+    brocade: { ground: "#333a20", line: "#b59a5c" },
+    sway: {
+      bones: [["hair0", "Head", [0, 1.75, -0.13]], ["hair1", "hair0", [0, 1.62, -0.17]], ["tas0", "RightHand", [-0.302, 0.822, 0.447]]],
+      weights: {
+        sway_hair: chain("Head", (y) => smooth(1.76, 1.68, y), ["hair0", "hair1"], [(y) => smooth(1.65, 1.57, y)]),
+        sway_tassel: () => [["tas0", 1]],
+      },
+      springs: [["hair0", 0.014, 0.1, 0.008, 0.012], ["hair1", 0.026, 0.18, 0.016, 0.022], ["tas0", 0.04, 0.3, 0.035, 0.05, null, true]],
+    },
+    // 오른손은 개산대도를 세워 짚고, 왼손은 통행료 은자를 받아 내민다
+    stance: { armL: [-0.03, -0.06, -0.12], foreL: [-1.27, -0.62, 0.35], armR: [0.33, -0.01, 0.43], foreR: [-1.48, 0.03, 0.01] },
+    hands: { RightHand: [-0.2102, -0.191, 0.0173, 0.9587], LeftHand: [-0.0005, 0.4837, -0.0653, 0.8728] },
+  },
 };
