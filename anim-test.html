@@ -22,7 +22,11 @@
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
       }
       #canvasWrap { position: fixed; inset: 0; z-index: 0; }
-      canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+      canvas {
+        display: block; width: 100%; height: 100%; cursor: grab;
+        touch-action: none; user-select: none; -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
       canvas:active { cursor: grabbing; }
 
       .topBar {
@@ -222,7 +226,7 @@
       </div>
 
       <div class="sec">
-        <div class="label">카메라 시점 (드래그 회전 · 휠 줌)</div>
+        <div class="label">카메라 시점 (드래그 회전 · 핀치/휠 줌)</div>
         <div id="camBtns" class="row">
           <button data-cam="iso" class="on">대각선</button>
           <button data-cam="front">정면</button>
@@ -230,6 +234,11 @@
           <button data-cam="rearAbove">뒤쪽 위</button>
           <button data-cam="fx">이펙트</button>
         </div>
+        <label style="display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);margin-top:8px;">
+          거리
+          <input id="camDistSlider" type="range" min="2.2" max="10" step="0.1" value="6.7" aria-label="카메라 거리" style="flex:1;min-width:0;accent-color:var(--gold);" />
+          <span id="camDistVal" style="color:var(--text);min-width:42px;text-align:right;font-variant-numeric:tabular-nums;">6.7m</span>
+        </label>
       </div>
 
       <div id="metaBox" class="sec">
