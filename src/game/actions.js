@@ -56,7 +56,7 @@ import { currentWeather } from "./weather.js";
 import { buildProfileGreeting, profileInfoText, profileTitleLine, preloadNpcProfiles } from "./npc-profiles.js";
 import { tryPlayerStrikeDummy } from "./mastery-runtime.js";
 import { dashMinCost, jumpChargeFactor } from "./movement.js";
-import { resolveArtAnim, ensureArtPack, ensureTransitionPack, registerMartialAnimPacks } from "./martial-anim.js";
+import { resolveArtAnim, ensureArtPack, ensureTransitionPack, registerMartialAnimPacks, resolveWeaponBasicClip, ensureWeaponBasicPack, WEAPON_BASIC_CLIPS } from "./martial-anim.js";
 import { createBasicAttackCombo, isBareHandClip, nextBasicAttack } from "./basic-attack.js";
 import { getClip } from "./rig.js";
 import { createHitDispatcher, normalizeClipTiming } from "./hit-dispatch.js";
@@ -471,6 +471,24 @@ export function downNpc(n, opts = {}) { // 행동불능: 일반 NPC는 회복, �
   return true;
 }
 const basicAttackCombo = createBasicAttackCombo();
+let weaponBasicIdx = 0; // 무기 발도 기본공격 단타(sword/dao/staff_basic_*) 순환 인덱스
+let hiddenAttackIdx = 0; // 암기 투척 단타(hidden_basic_*) 순환 인덱스
+/**
+ * 무기 발도 기본공격·암기 투척의 단타 클립을 재생한다(anims_weapon_basic — 0.46~0.54s).
+ * 팩이 아직 없으면 맨손 단타로 폴백하면서 백그라운드로 팩을 받아 둔다(다음 타부터 무기 클립).
+ */
+function playWeaponBasicAnim(weapon, comboIdx, p) {
+  const hero = playerMesh?.playerHero;
+  if (!hero) return;
+  registerMartialAnimPacks();
+  const resolved = resolveWeaponBasicClip(weapon, comboIdx);
+  if (resolved.source === "fallback" && weapon && WEAPON_BASIC_CLIPS[weapon]) {
+    ensureWeaponBasicPack();
+  }
+  hero.playClip(resolved.clip, {
+    pack: resolved.pack, fade: 0.08, loop: false, timeScale: p.attackSpeedFactor || 1,
+  });
+}
 /** 기본 공격 콤보 시계(초) — performance.now() 기준 실시간(테스트·비브라우저에선 Date.now 폴백) */
 const attackClockSec = () => (typeof performance !== "undefined" && typeof performance.now === "function"
   ? performance.now() / 1000 : Date.now() / 1000);
@@ -671,16 +689,19 @@ export function tryAttack(opts = {}) {
   const hero = playerMesh?.playerHero;
   if (hero) {
     if (technique) {
-      // 초식/무공은 재생 중인 기본 공격 클립(punch_*·kick_*)을 즉시 캔슬하고
+      // 초식/무공은 재생 중인 기본 공격 클립(punch_*·kick_*·*_basic_*)을 즉시 캔슬하고
       // 절차 스윙 연출(검 궤적 포함)이 억제되지 않게 한다.
       hero.cancelActionClip?.();
+    } else if (typeof hero.weaponInHand === "function" && hero.weaponInHand()) {
+      // 무기 발도 기본 공격: 무기별 단타(sword/dao/staff_basic_*)를 1타 1클립(콤보 스텝핑)으로 재생한다.
+      // 클립이 재생되는 동안은 절차 스윙이 억제되고, 내공·피로·피해 판정 로직은 그대로다.
+      playWeaponBasicAnim(p.weapon, weaponBasicIdx++, p);
     } else if (typeof hero.weaponInHand === "function" && !hero.weaponInHand()) {
-      // 맨손 기본 공격 경로에서만 1타 1클립(콤보 스텝핑)을 재생한다.
-      // 무기를 손에 들었으면(발도) 클립으로 덮지 않고 기존 절차 스윙 + 검 궤적을 유지한다.
+      // 맨손 기본 공격 경로: 1타 1클립(펀치·킥 콤보 스텝핑)을 재생한다.
       const pick = nextBasicAttack(basicAttackCombo, attackClockSec(), p.attackSpeedFactor || 1);
       hero.playClip(pick.clip, { fade: 0.08, loop: false, timeScale: pick.timeScale });
     } else if (isBareHandClip(hero.currentClip)) {
-      // 무기를 손에 든 기본 공격: 남아 있는 맨손 클립을 즉시 접고 절차 스윙으로 되돌린다
+      // 무기 상태를 판별할 수 없을 때: 남아 있는 맨손 클립을 즉시 접고 절차 스윙으로 되돌린다
       hero.cancelActionClip?.();
     }
   }
@@ -1266,12 +1287,14 @@ export function useInventoryItem(itemId) {
     if (tryThrowAtAnimal(fx, fz, throwDmg0)) {
       S.inventory = removeItem(S.inventory, itemId);
       p.meditating = false; p.swingT = 0.28;
+      playWeaponBasicAnim("hidden", hiddenAttackIdx++, p);
       return true;
     }
     toast(`${item.icon} 던질 상대가 앞에 없다 (${shortDistanceText(14)} 안, 바라보는 쪽)`); return false;
   }
   S.inventory = removeItem(S.inventory, itemId);
   p.meditating = false; p.swingT = 0.28; p.recoverGraceT = 0; // 먼저 던지면 유예 종료
+  playWeaponBasicAnim("hidden", hiddenAttackIdx++, p);
   const throwDmg = Math.round((item.effect.throwDamage + Math.round(attackBonus() / 2)) * (p.hiddenFactor || 1)); // 독·암기 방향
   ensureNpcMartialGrowth(n);
   n.hp -= throwDmg; n.hitT = 0.3;
