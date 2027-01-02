@@ -19,6 +19,12 @@ import {
   resolveVfxProfile, getRangedIndicator, getVfxCounts, TIER_SPECS, VFX_PROFILES,
 } from "./martial-vfx-rules.js";
 import { createMartialVfx } from "./martial-vfx.js";
+import {
+  ANIM_CAMERA_FOV_DEG,
+  clampAnimCameraDistance,
+  createOrbitPointerTracker,
+  defaultAnimCameraDistance,
+} from "./anim-camera-controls.js";
 
 const HERO_URL = new URL("../../assets/models/hero_player_skinned.gltf", import.meta.url).href;
 const $ = (id) => document.getElementById(id);
@@ -52,6 +58,8 @@ const daoSelect = $("daoSelect"), staffSelect = $("staffSelect"), spearSelect = 
 const vfxHudName = $("vfxHudName");
 const vfxHudRanged = $("vfxHudRanged");
 const vfxHudParticles = $("vfxHudParticles");
+const camDistSlider = $("camDistSlider");
+const camDistVal = $("camDistVal");
 
 const canvasWrap = $("canvasWrap");
 
@@ -92,7 +100,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b2331);
 scene.fog = new THREE.Fog(0x1b2331, 10, 26);
 
-const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.05, 60);
+const camera = new THREE.PerspectiveCamera(ANIM_CAMERA_FOV_DEG, initW / initH, 0.05, 60);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(initW, initH);
@@ -176,16 +184,51 @@ scene.add(fxRing);
 const vfx = createMartialVfx(scene);
 
 // ---------- 오빗 카메라 ----------
-const orbit = { yaw: 0.58, pitch: 0.22, dist: 3.9, targetY: 0.94, targetZ: 0 };
-const CAM_PRESETS = {
-  iso: { yaw: 0.58, pitch: 0.22, dist: 3.9, targetY: 0.94, targetZ: 0 },
-  front: { yaw: 0, pitch: 0.12, dist: 3.75, targetY: 0.94, targetZ: 0 },
-  side: { yaw: Math.PI / 2, pitch: 0.14, dist: 3.75, targetY: 0.94, targetZ: 0 },
-  rearAbove: { yaw: Math.PI + 0.14, pitch: 0.42, dist: 3.85, targetY: 0.96, targetZ: 0 },
-  // 이펙트 뷰: 캐릭터를 왼쪽에 두고 정면(+Z) 파동이 화면 오른쪽으로 날아가는 구도
-  fx: { yaw: -1.2, pitch: 0.3, dist: 6.9, targetY: 0.95, targetZ: 0.8 },
+// 기본 거리는 화면 비율로 정한다. 세로 모바일에서는 기존 3.9m가 너무 가까워
+// 캐릭터와 무기 궤적이 화면 밖으로 잘렸으므로, 동작 전체가 들어오는 거리에서 시작한다.
+let cameraDistanceManual = false;
+let activeCameraPreset = "iso";
+const orbit = {
+  yaw: 0.58,
+  pitch: 0.22,
+  dist: defaultAnimCameraDistance(initW / initH),
+  targetY: 0.94,
+  targetZ: 0,
 };
+const CAM_PRESETS = {
+  iso: { yaw: 0.58, pitch: 0.22, targetY: 0.94, targetZ: 0 },
+  front: { yaw: 0, pitch: 0.12, targetY: 0.94, targetZ: 0 },
+  side: { yaw: Math.PI / 2, pitch: 0.14, targetY: 0.94, targetZ: 0 },
+  rearAbove: { yaw: Math.PI + 0.14, pitch: 0.42, targetY: 0.96, targetZ: 0 },
+  // 이펙트 뷰: 캐릭터를 왼쪽에 두고 정면(+Z) 파동이 화면 오른쪽으로 날아가는 구도
+  fx: { yaw: -1.2, pitch: 0.3, minDist: 6.9, targetY: 0.95, targetZ: 0.8 },
+};
+function syncCameraDistanceUi() {
+  if (camDistSlider) camDistSlider.value = String(orbit.dist);
+  if (camDistVal) camDistVal.textContent = `${orbit.dist.toFixed(1)}m`;
+}
+function setCameraDistance(dist, { manual = true } = {}) {
+  orbit.dist = clampAnimCameraDistance(dist);
+  cameraDistanceManual = manual;
+  syncCameraDistanceUi();
+}
+function applyCameraPreset(name) {
+  const p = CAM_PRESETS[name];
+  if (!p) return false;
+  const [w, h] = viewSize();
+  const framingDist = Math.max(defaultAnimCameraDistance(w / h), p.minDist || 0);
+  activeCameraPreset = name;
+  Object.assign(orbit, p);
+  delete orbit.minDist;
+  setCameraDistance(framingDist, { manual: false });
+  updateCamera();
+  for (const b of document.querySelectorAll("#camBtns button")) {
+    b.classList.toggle("on", b.dataset.cam === name);
+  }
+  return true;
+}
 function updateCamera() {
+  orbit.dist = clampAnimCameraDistance(orbit.dist);
   const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
   const tz = orbit.targetZ || 0;
   camera.position.set(
@@ -195,34 +238,51 @@ function updateCamera() {
   );
   camera.lookAt(0, orbit.targetY, tz);
   camera.updateMatrixWorld(true);
+  syncCameraDistanceUi();
 }
 updateCamera();
 vfx.setCamera(camera);
 
-let dragging = false, lx = 0, ly = 0;
-renderer.domElement.addEventListener("pointerdown", (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
-window.addEventListener("pointerup", () => { dragging = false; });
-window.addEventListener("pointermove", (e) => {
-  if (!dragging) return;
-  orbit.yaw -= (e.clientX - lx) * 0.008;
-  orbit.pitch = Math.max(-0.08, Math.min(1.25, orbit.pitch + (e.clientY - ly) * 0.007));
-  lx = e.clientX; ly = e.clientY;
-  updateCamera();
+// 모바일 브라우저가 스크롤·확대 제스처를 가져가지 않도록 캔버스 터치를 전부 받는다.
+renderer.domElement.style.touchAction = "none";
+const orbitPointers = createOrbitPointerTracker({
+  onRotate(dx, dy) {
+    orbit.yaw -= dx * 0.008;
+    orbit.pitch = Math.max(-0.08, Math.min(1.25, orbit.pitch + dy * 0.007));
+    updateCamera();
+  },
+  onZoom(scale) {
+    setCameraDistance(orbit.dist * scale);
+    updateCamera();
+  },
 });
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  try { renderer.domElement.setPointerCapture(e.pointerId); } catch { /* 캡처 불가 환경에서도 추적은 계속 */ }
+  orbitPointers.pointerDown(e.pointerId, e.clientX, e.clientY);
+});
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (!orbitPointers.activeCount()) return;
+  e.preventDefault();
+  orbitPointers.pointerMove(e.pointerId, e.clientX, e.clientY);
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  renderer.domElement.addEventListener(type, (e) => {
+    orbitPointers.pointerUp(e.pointerId);
+  });
+}
 renderer.domElement.addEventListener("wheel", (e) => {
   e.preventDefault();
-  orbit.dist = Math.max(1.5, Math.min(8.5, orbit.dist + e.deltaY * 0.002));
+  setCameraDistance(orbit.dist + e.deltaY * 0.002);
   updateCamera();
 }, { passive: false });
+camDistSlider?.addEventListener("input", () => {
+  setCameraDistance(Number(camDistSlider.value));
+  updateCamera();
+});
 
 for (const btn of document.querySelectorAll("#camBtns button")) {
-  btn.addEventListener("click", () => {
-    const p = CAM_PRESETS[btn.dataset.cam];
-    if (!p) return;
-    Object.assign(orbit, p);
-    updateCamera();
-    for (const b of document.querySelectorAll("#camBtns button")) b.classList.toggle("on", b === btn);
-  });
+  btn.addEventListener("click", () => applyCameraPreset(btn.dataset.cam));
 }
 
 function resize() {
@@ -230,6 +290,12 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
+  // 사용자가 거리를 직접 정하지 않았다면 회전·창 크기 변화에 맞춰 기본 구도를 유지한다.
+  if (!cameraDistanceManual) {
+    const minDist = CAM_PRESETS[activeCameraPreset]?.minDist || 0;
+    setCameraDistance(Math.max(defaultAnimCameraDistance(w / h), minDist), { manual: false });
+    updateCamera();
+  }
 }
 window.addEventListener("resize", resize);
 if (typeof ResizeObserver !== "undefined") {
@@ -716,12 +782,9 @@ async function init() {
       renderer.render(scene, camera);
     },
     setCameraPreset(name) {
-      const p = CAM_PRESETS[name];
-      if (!p) return;
-      Object.assign(orbit, p);
-      updateCamera();
-      for (const b of document.querySelectorAll("#camBtns button")) b.classList.toggle("on", b.dataset.cam === name);
+      applyCameraPreset(name);
     },
+    setCameraDistance, applyCameraPreset,
     getVfxInfo() {
       const profile = vfxProfile || resolveEntryProfile(activeEntry);
       return {
