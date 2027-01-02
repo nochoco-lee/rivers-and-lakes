@@ -8,7 +8,7 @@
 import { GEOGRAPHY, hubLayoutOf, portAtHub, portById, portWorldPos,
   riverAtWorld, riverById, terrainAtWorld, worldFromLonLat } from "./data.js";
 import { downstreamRatio, edgePath, pathDistance, routeEdges } from "./river-routes.js";
-import { M, S, checkTitleChange } from "./state.js";
+import { M, S, checkTitleChange, effMaxHp, effMaxQi } from "./state.js";
 import { clampStanding } from "./rules.js";
 import { box, cyl, label } from "./scene.js";
 import { makeNpc } from "./characters.js";
@@ -1053,8 +1053,8 @@ export function boatMenuOptions(npc) {
     } });
   } else if (npc.id === "boat_traveler") {
     opts.push({ label: "🧘 함께 운기하며 강바람 쐬기 (체력·내공 회복)", fn: () => {
-      p.hp = Math.min(p.maxHp, p.hp + 20);
-      p.energy = p.maxEnergy || 100;
+      p.hp = Math.min(effMaxHp(), p.hp + 20);
+      p.qi = effMaxQi();
       toast("갑판에 앉아 운기했다. 체력 +20, 내공이 가득 찼다.", 4000);
     } });
   }

@@ -3,7 +3,8 @@
 import { FACTION_START, fmtClock, inAlley, titleFor } from "./rules.js";
 import { $ } from "./dom.js";
 import { GEOGRAPHY, hubGeo, hubLayoutOf, hubWorldPos, lonLatFromWorld, nearestHubs, terrainAtWorld } from "./data.js";
-import { M, S, effMaxHp, isDrunk, isSatiated } from "./state.js";
+import { M, S, effMaxHp, effMaxQi, fatigueCapPct, fatigueLockFraction, isDrunk, isPlayerFatigued, isRestBuffed, isSatiated } from "./state.js";
+import { FATIGUE, SLEEP_BUFF } from "./vitality-rules.js";
 import { HUB_COLOR, closeMap, locationById, openMap, playerWorldPos } from "./map.js";
 import { camYaw } from "./input.js";
 import { toggleQuestPanel, updateQuestPanel, useInventoryItem } from "./actions.js";
@@ -488,7 +489,8 @@ export function updateMartialPanel() {
   const b = currentBonuses();
   const sum = document.createElement("div");
   sum.textContent = `운용 중인 무공 합계: ${bonusText(b) || "없음"}` +
-    ` · 공격력 ${30 + b.attack} · 경공 에너지 상한 ${100 + b.maxEnergy}` +
+    ` · 공격력 ${30 + b.attack} · 경공 기력 상한 ${100 + b.maxEnergy}` +
+    ` · 내공 상한 ${S.player.maxQi || 100}` +
     ` · 최대 체력 ${100 + b.maxHp}`;
   list.appendChild(sum);
 }
@@ -825,8 +827,9 @@ export function updateHud() {
   const techBtn = $("btnTech"); // 초식 버튼: 2026-12-31 한 줄 컴팩트 라벨 (초식 · 면장 / 쿨다운·무장·내공 상태)
   if (techBtn) {
     const plan = currentTechniquePlan(p.armed);
-    const ready = !!plan && !((p.techniqueCd || 0) > 0) && !(plan.requiresWeapon && !p.armed) && p.energy >= plan.cost;
-    const label = compactTechniqueLabel({ plan, cd: p.techniqueCd || 0, armed: p.armed, energy: p.energy });
+    // 로드맵 24절: 초식·절기는 내공(p.qi)을 쓴다 (기력 p.energy 가 아니다)
+    const ready = !!plan && !((p.techniqueCd || 0) > 0) && !(plan.requiresWeapon && !p.armed) && p.qi >= plan.cost;
+    const label = compactTechniqueLabel({ plan, cd: p.techniqueCd || 0, armed: p.armed, energy: p.qi });
     if (techBtn.textContent !== label) techBtn.textContent = label;
     techBtn.title = plan
       ? `초식 (G): ${plan.artName} · ${DIRECTION_NAMES[plan.direction]} · 내공 ${plan.cost} · 쿨다운 ${plan.cooldown.toFixed(1)}초`
@@ -840,9 +843,31 @@ export function updateHud() {
     alertChip.textContent = stage === 3 ? "⚔ 적대!" : stage === 2 ? "⚠ 경고" : "👁 경계";
   }
   $("clockLine").textContent = `${fmtClock(S.gameMin)} · ${weatherHudLine()} · ${S.timeScale}배속`;
-  $("hpNum").textContent = `${Math.ceil(p.hp)}/${effMaxHp()}`;
-  $("hpFill").style.width = Math.max(0, p.hp / effMaxHp() * 100) + "%";
+  // ── HUD HP · 기력 · 내공 3막대 + 피로 상한 잠금 영역 + 배지 (로드맵 24절) ──
+  const _effHp = effMaxHp(), _effQi = effMaxQi();
+  $("hpNum").textContent = `${Math.ceil(p.hp)}/${_effHp}`;
+  $("hpFill").style.width = Math.max(0, Math.min(100, p.hp / _effHp * 100)) + "%";
   $("enFill").style.width = Math.max(0, Math.min(100, p.energy / (p.maxEnergy || 100) * 100)) + "%";
+  const qiFill = $("qiFill");
+  if (qiFill) qiFill.style.width = Math.max(0, Math.min(100, (p.qi || 0) / _effQi * 100)) + "%";
+  // 피로로 줄어든 유효 상한을 바 오른쪽 끝 어두운 잠금 영역으로 보여 준다 (100%면 폭 0)
+  const lockPct = Math.round(fatigueLockFraction() * 1000) / 10;
+  for (const id of ["hpLock", "qiLock"]) {
+    const el = $(id);
+    if (el) el.style.width = lockPct + "%";
+  }
+  const vitalBadge = $("vitalBadge");
+  if (vitalBadge) {
+    const buffed = isRestBuffed(), tired = isPlayerFatigued();
+    const text = buffed ? `숙면` : tired ? `피로` : "";
+    if (vitalBadge.textContent !== text) vitalBadge.textContent = text;
+    vitalBadge.classList.toggle("on", !!text);
+    vitalBadge.classList.toggle("sleep", buffed);
+    vitalBadge.classList.toggle("tired", !buffed && tired);
+    vitalBadge.title = buffed
+      ? `숙면 버프 — 피로 누적 절반·내공 자연 회복 +25% (${Math.max(1, Math.ceil((p.restBuffUntil - S.gameMin) / 60))}시간 남음)`
+      : tired ? `피로 ${Math.round(p.fatigue)} — 체력·내공 상한 ${fatigueCapPct()}%` : "";
+  }
   const _sect = currentSect();
   $("titleLine").textContent = _sect
     ? `${_sect.name} ${rankName(_sect.faction, S.affiliation.contribution)} · ${titleFor(p.standing)}`
@@ -881,9 +906,13 @@ export function updateHud() {
   $("gold").textContent = p.gold;
   $("disguiseState").textContent = p.disguised ? "· 🥷 위장 중" : "";
   const status = [];
-  if (p.meditating) status.push("🧘 운기조식 중 (체력 빠른 회복, 무방비)");
+  if (p.meditating) status.push("🧘 운기조식 중 (체력·내공 빠른 회복, 무방비)");
   if (isSatiated()) status.push("🍚 포만감 (최대 체력 +20)");
   if (isDrunk()) status.push("🍶 취기 (이동 흔들림·헛침)");
+  if (isRestBuffed())
+    status.push(`😴 숙면 (피로 누적 -${Math.round((1 - SLEEP_BUFF.fatigueScale) * 100)}%·내공 회복 +${Math.round((SLEEP_BUFF.qiRegenMult - 1) * 100)}%, ${Math.max(1, Math.ceil((p.restBuffUntil - S.gameMin) / 60))}시간 남음)`);
+  else if (isPlayerFatigued())
+    status.push(`🥱 피로 ${Math.round(p.fatigue)}/${FATIGUE.max} (체력·내공 상한 ${fatigueCapPct()}% — 객잔·숙소에서 숙면)`);
   const horseLine = horseHudLine(); // 소유 말 상태 (horse.js)
   if (horseLine) status.push(horseLine);
   if (S.gameMin < (p.weaponBuffUntil || 0))

@@ -266,7 +266,8 @@ test("배선 계약: ui.js↔ui-compass.js·textures.js·main.js·actions/arena/
   assert.match(ui, /questText\.textContent = shown\.join\("\\n"\)/);
   // 무장/초식 라벨
   assert.match(ui, /p\.armed \? "⚔ 무장" : "🕊 비무장"/);
-  assert.match(ui, /compactTechniqueLabel\(\{ plan, cd: p\.techniqueCd \|\| 0, armed: p\.armed, energy: p\.energy \}\)/);
+  // 로드맵 24절: 초식 라벨의 내공 게이지는 p.qi (기력 p.energy 와 분리된 내공 통)
+  assert.match(ui, /compactTechniqueLabel\(\{ plan, cd: p\.techniqueCd \|\| 0, armed: p\.armed, energy: p\.qi \}\)/);
   // 목표 방향 거점 계산: storyObjectiveHubId + hubWorldPos
   assert.match(ui, /import \{[^}]*\bstoryObjectiveHubId\b[^}]*\} from "\.\/story\.js"/);
   assert.match(ui, /import \{[^}]*\bhubWorldPos\b[^}]*\} from "\.\/data\.js"/);

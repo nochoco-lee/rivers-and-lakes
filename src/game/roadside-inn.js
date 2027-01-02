@@ -4,7 +4,8 @@
 // NPC를 실제로 세우고(일과 연동), 멀어지면 시야 밖에서 치운다. 객잔은 앉아
 // 식사하는 자리, 숙박/운기조식 방(습격 없는 밤), 정보 거래·길 소문·간단
 // 의뢰가 모이는 거점으로 동작한다.
-import { M, S, checkTitleChange, effMaxHp } from "./state.js";
+import { M, S, checkTitleChange, effMaxHp, effMaxQi } from "./state.js";
+import { FATIGUE_RELIEF, SLEEP_BUFF, relievePlayerFatigue, sleepRestorePlayer } from "./vitality-rules.js";
 import { makeNpc } from "./characters.js";
 import { npcOnDuty, npcScheduleState } from "./schedule.js";
 import { itemCount, removeItem, grantItem } from "./economy.js";
@@ -808,20 +809,20 @@ export function restAtRoadsideInn(site, kind) {
     }
   }
   if (kind === "lodging") {
-    p.hp = effMaxHp();
-    p.energy = p.maxEnergy || 100;
-    p.injuryT = 0;
-    p.drunkUntil = 0;
-    p.satietyUntil = Math.max(p.satietyUntil, S.gameMin + 3 * 60);
-    toast(`🛏 ${site.name}에서 습격 없이 밤을 보냈다. ${fmtClock(S.gameMin)} 기상, 체력·내공 가득, 내상 해소` +
+    // 로드맵 24절: 길가 객잔 숙박 = 숙면 — 피로 0(상한 100% 복구) · 체력·내공·기력 가득 · 숙면 버프
+    sleepRestorePlayer(p, S.gameMin);
+    toast(`🛏 ${site.name}에서 습격 없이 밤을 보냈다. ${fmtClock(S.gameMin)} 기상, 피로 해소·체력·내공 가득` +
+      ` · 숙면 버프 ${SLEEP_BUFF.minutes / 60}시간` +
       (deferred ? " (복수자는 객잔에 들어오지 못하고 물러났다…)" : ""), 5200);
   } else {
     p.hp = Math.min(effMaxHp(), p.hp + 60);
     p.energy = p.maxEnergy || 100;
+    p.qi = effMaxQi(); // 운기조식 방 2시간 — 내공이 가득 찬다
+    relievePlayerFatigue(p, FATIGUE_RELIEF.meditationRoom); // 피로는 일부만 덜어 낸다 (숙박의 가치)
     p.injuryT = Math.max(0, p.injuryT - 15);
     const focus = martialState().focus;
     if (focus) applyMartialGain(focus, MEDITATION_ROOM_XP, "meditation", "meditation");
-    toast(`🧘 ${site.name} 운기조식 방에서 ${MEDITATION_ROOM_MIN / 60}시간 운기했다. 체력 +60, 내공 가득` +
+    toast(`🧘 ${site.name} 운기조식 방에서 ${MEDITATION_ROOM_MIN / 60}시간 운기했다. 체력 +60, 내공 가득, 피로 -${FATIGUE_RELIEF.meditationRoom}` +
       (focus ? ", 수련 무공 숙련 상승" : "") +
       (deferred ? " (복수자는 객잔에 들어오지 못했다)" : ""), 5200);
   }
@@ -953,11 +954,10 @@ function cottageKindRest(site) {
   }
   rec.kindRestDay = today();
   advanceGameTime(COTTAGE_KIND_REST.gameMin);
-  p.hp = Math.min(effMaxHp(), p.hp + COTTAGE_KIND_REST.hp);
-  p.energy = Math.min(p.maxEnergy || 100, COTTAGE_KIND_REST.energy);
-  p.injuryT = Math.max(0, p.injuryT - COTTAGE_KIND_REST.injury);
+  // 로드맵 24절: 민가 아랫목 단잠도 숙면 — 피로 0·숙면 버프
+  sleepRestorePlayer(p, S.gameMin);
   toast(`🛏 ${site.name} 아랫목에서 ${COTTAGE_KIND_REST.gameMin / 60}시간 단잠을 잤다. ` +
-    `체력 +${COTTAGE_KIND_REST.hp}, 기력 가득, 내상 회복`, 4600);
+    `체력·내공 가득, 피로 해소·숙면 버프 ${SLEEP_BUFF.minutes / 60}시간`, 4600);
   return true;
 }
 
@@ -980,12 +980,11 @@ function cottageWaryPersuade(site) {
   }
   rec.waryDay = today();
   advanceGameTime(180);
-  p.hp = Math.min(effMaxHp(), p.hp + 50);
-  p.energy = Math.min(p.maxEnergy || 100, p.energy + 60);
-  p.satietyUntil = Math.max(p.satietyUntil, S.gameMin + 240);
+  // 로드맵 24절: 헛간에서 몸을 녹인 지불/설득 휴식도 숙면 — 피로 0·숙면 버프
+  sleepRestorePlayer(p, S.gameMin, { satietyMin: 240 });
   toast(byStanding
-    ? `🛏 ${site.name}: “…정파의 이름이로군. 한 번만 들이겠소.” 헛간에서 몸을 녹였다. 체력 +50, 기력 +60`
-    : `💰 민가 주인: “…은자 ${COTTAGE_WARY_PAY}냥이라면 한 번만 들이지.” 헛간에서 몸을 녹였다. 체력 +50, 기력 +60`, 4600);
+    ? `🛏 ${site.name}: “…정파의 이름이로군. 한 번만 들이겠소.” 헛간에서 몸을 녹였다. 체력·내공 가득, 피로 해소`
+    : `💰 민가 주인: “…은자 ${COTTAGE_WARY_PAY}냥이라면 한 번만 들이지.” 헛간에서 몸을 녹였다. 체력·내공 가득, 피로 해소`, 4600);
   return true;
 }
 

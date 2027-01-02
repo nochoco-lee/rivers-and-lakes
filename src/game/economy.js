@@ -12,6 +12,7 @@ import { playSfx } from "./audio.js";
 import { canTradeAt, npcScheduleInfo, shopHoursLabel, shopOpenAt } from "./schedule.js";
 import { frontPriceFactor, frontSellFactor, frontline } from "./frontline.js";
 import { fenceTradeQuote, recordFenceTrade } from "./org-vault.js";
+import { effMaxHpFor } from "./vitality-rules.js";
 
 export const ITEM_CATEGORIES = ["food", "medicine", "weapon", "misc", "manual"];
 export const SHOP_KINDS = ["general", "pharmacy", "smithy", "inn",
@@ -175,7 +176,8 @@ export function applyItemEffect(item, v) {
   const parts = [];
   const satietyUntil = e.satietyMin
     ? Math.max(v.satietyUntil, v.gameMin + e.satietyMin) : v.satietyUntil;
-  const effMax = v.maxHp + (v.gameMin < satietyUntil ? 20 : 0);
+  // 로드맵 24절: 피로 상한까지 반영한 유효 최대 체력 (v.fatigue 없으면 기존과 동일) — 음식·금창약이 상한을 넘기지 않는다
+  const effMax = effMaxHpFor({ maxHp: v.maxHp, satiated: v.gameMin < satietyUntil, fatigue: v.fatigue });
   if (e.hp) {
     const healed = Math.min(effMax, v.hp + e.hp) - v.hp;
     if (healed > 0) { next.hp = v.hp + healed; parts.push(`체력 +${Math.round(healed)}`); }
@@ -568,6 +570,7 @@ export function useConsumable(itemId) {
   }
   const res = applyItemEffect(item, {
     hp: p.hp, maxHp: p.maxHp, energy: p.energy, maxEnergy: p.maxEnergy || 100,
+    fatigue: p.fatigue || 0,
     injuryT: p.injuryT,
     satietyUntil: p.satietyUntil, drunkUntil: p.drunkUntil,
     weaponBuffUntil: p.weaponBuffUntil || 0, gameMin: S.gameMin,

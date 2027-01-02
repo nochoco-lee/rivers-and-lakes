@@ -10,6 +10,7 @@ import { innRoomActive } from "./meditation.js";
 import { currentSectLife } from "./sect-access.js";
 import { deferredRevengeDue, lodgingPlan } from "./roadside-inn.js";
 import { playSfx } from "./audio.js";
+import { SLEEP_BUFF, sleepRestorePlayer } from "./vitality-rules.js";
 
 // ---------- 코어 미러 (src/core/indoor.ts와 같은 규칙) ----------
 export const INDOOR_SEATED_MIN = 30;
@@ -266,12 +267,10 @@ export function sleepIndoor(hit) {
       deferred = true;
     }
   }
-  p.hp = effMaxHp();
-  p.energy = p.maxEnergy || 100;
-  p.injuryT = 0;
-  p.drunkUntil = 0;
-  p.satietyUntil = Math.max(p.satietyUntil, S.gameMin + 3 * 60);
-  toast(`🛏 ${building.sign || "침상"}에서 밤을 보냈다. ${fmtClock(S.gameMin)} 기상, 체력·내공 가득, 내상 해소` +
+  // 로드맵 24절: 숙면 — 피로 0(상한 100% 복구) · 체력·내공·기력 가득 · 숙면 버프 6게임시간
+  sleepRestorePlayer(p, S.gameMin);
+  toast(`🛏 ${building.sign || "침상"}에서 밤을 보냈다. ${fmtClock(S.gameMin)} 기상, 피로 해소·체력·내공 가득` +
+    ` · 숙면 버프 ${SLEEP_BUFF.minutes / 60}시간` +
     (deferred ? " (복수자는 들어오지 못하고 물러났다…)" : ""), 5200);
   checkTitleChange();
   return true;
@@ -292,7 +291,7 @@ export function tryIndoorInteract(showMenu) {
   const seat = nearestIndoorSeat(buildings, p.pos.x, p.pos.z, 1.8, p.pos.y);
   if (bed && (!seat || bed.dist <= seat.dist)) {
     showMenu(`${bed.building.sign || "침실"} 침상 — 자고 일어나겠소?`, [
-      { label: "🛏 침상에서 잔다 (아침 7시 기상·체력 가득)",
+      { label: "🛏 침상에서 잔다 (아침 7시 기상·피로 해소·체력·내공 가득)",
         fn: () => sleepIndoor(bed) },
     ]);
     return true;

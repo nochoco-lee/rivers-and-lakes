@@ -60,7 +60,7 @@ export function doDummyTraining(st) {
     toast(`🥋 목인항 수련 진행 중 — ${S.dummyTraining.hits}/${S.dummyTraining.needed}타 · 공격으로 목인을 직접 쳐라`, 3200);
     return true;
   }
-  const plan = dummyTrainingPlan(arenaState(), hubId, S.gameMin, p.energy, arenaFortuneBonus());
+  const plan = dummyTrainingPlan(arenaState(), hubId, S.gameMin, p.qi, arenaFortuneBonus());
   if (!plan.ok) { toast(`🥋 ${plan.reason}`, 3200); return false; }
   const artId = focusArtId();
   const art = artId ? martialArtById(artId) : null;
@@ -85,12 +85,12 @@ function finishDummyTraining(game) {
   const p = S.player, hubId = game.hubId;
   const state = arenaState();
   const bonusXp = arenaFortuneBonus();
-  const plan = dummyTrainingPlan(state, hubId, S.gameMin, p.energy, bonusXp);
+  const plan = dummyTrainingPlan(state, hubId, S.gameMin, p.qi, bonusXp);
   S.dummyTraining = null;
   if (!plan.ok) { toast(`🥋 ${plan.reason} — 이번 수련은 기록하지 않았다`, 3600); return false; }
   const art = martialArtById(game.artId);
   if (!art) return false;
-  p.energy = Math.max(0, p.energy - plan.cost.energy);
+  p.qi = Math.max(0, p.qi - plan.cost.energy);
   S.gameMin += plan.cost.gameMin;
   p.meditating = false;
   S.arena = recordDummyRound(state, hubId, S.gameMin);
@@ -191,7 +191,7 @@ export function tryArenaStationInteract(showMenu) {
   if (!best) return false;
   const st = best.st;
   if (st.kind === "dummies") {
-    const plan = dummyTrainingPlan(arenaState(), S.locationId, S.gameMin, p.energy, arenaFortuneBonus());
+    const plan = dummyTrainingPlan(arenaState(), S.locationId, S.gameMin, p.qi, arenaFortuneBonus());
     const count = st.points?.length || 1;
     const running = !!(S.dummyTraining?.active && S.dummyTraining.hubId === S.locationId);
     const opts = [
