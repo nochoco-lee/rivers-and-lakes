@@ -337,7 +337,8 @@ test("분리 JSON: 12개 거점별 파일 · data.js 1,352,323B 그대로 · 거
   // 2027-01-02 아이템 이름 끝 단위어 제거(129건) 후 1,486,593B → 1,485,282B (−1,311B)
   // 2027-01-02 퀘스트 풀 정리(빈 talk_target 115 + 밋밋한 5 + collect_hub 잡일 10 삭제, 260→130종) 후 1,485,282B → 1,394,798B (−90,484B)
   // 2027-01-02 Batch B·C(월드맵 15거점·관도 96·문파 33·무공 133·비급 21) 내장 동기화로 1,394,798B → 1,436,039B (+41,241B)
-  assert.equal(bytesOf("../src/game/data.js"), 1_436_039, "data.js 1,436,039B (거점 프로필 인라인 0 · 아이템·의뢰·Batch A·B·C 내장 동기화 후)");
+  // 2027-01-02 Batch D(월드맵 2거점·관도 4·문파 2·무공 6·비급 6) 내장 동기화로 1,436,039B → 1,445,871B (+9,832B)
+  assert.equal(bytesOf("../src/game/data.js"), 1_445_871, "data.js 1,445,871B (거점 프로필 인라인 0 · 아이템·의뢰·Batch A·B·C·D 내장 동기화 후)");
   const dataJs = read("../src/game/data.js");
   assert.ok(!dataJs.includes("npc-profiles/hangzhou") && !dataJs.includes('"hz_officer":{"name"'), "data.js 에 도시 프로필 없음");
   assert.equal(profilesOf("hangzhou").profiles.length, 174, "hangzhou.json 174명");

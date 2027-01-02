@@ -415,7 +415,8 @@ test("data/martial-arts.json: basic_fist 만 anim = { pack: core, family: fist_h
   const data = JSON.parse(read("../data/martial-arts.json"));
   // 2027-01-02 로드맵 21절 Batch A: 5대세가·사파 본진 7세력 무공 21종 추가 (91 → 112)
   // 2027-01-02 로드맵 21절 Batch B: 칠대·팔대세가·오악검파 7세력 무공 21종 추가 (112 → 133)
-  assert.equal(data.arts.length, 133, "무공 133종");
+  // 2027-01-02 로드맵 21절 Batch D: 해남파·보타문 2세력 무공 6종 추가 (133 → 139)
+  assert.equal(data.arts.length, 139, "무공 139종");
   const basic = data.arts.find((a: any) => a.id === "basic_fist");
   assert.ok(basic, "basic_fist 존재");
   assert.equal(basic.name, "기초 권법");
@@ -441,7 +442,8 @@ test("data/martial-arts.json: basic_fist 만 anim = { pack: core, family: fist_h
   assert.deepEqual(data.arts.filter((a: any) => a.anim?.family === "fist_horse_twin").map((a: any) => a.id),
     ["basic_fist", "huangbo_cheonwang_fist", "huangbo_golden_fist"]);
   // 2027-01-02 Batch B: 숭산검파 상승 절기 숭산개비장이 palm_strike 를 재사용해 8 → 9.
-  assert.equal(data.arts.filter((a: any) => a.anim?.family === "palm_strike").length, 9);
+  // 2027-01-02 Batch D: 보타문 입문 보타 연화장이 palm_strike 를 재사용해 9 → 10.
+  assert.equal(data.arts.filter((a: any) => a.anim?.family === "palm_strike").length, 10);
 });
 
 test("resolveArtAnim(basic_fist): core 팩의 fist_horse_twin 을 family 로 집고(2연타 메타 보유), 미로드여도 같은 클립 폴백 — anims_palm 을 요청하지 않는다", () => {

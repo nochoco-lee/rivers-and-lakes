@@ -60,11 +60,11 @@ const NEW_ROUTES: Array<[string, string, number]> = [
   ["heukjeom_south", "chongqing", 36], ["heukjeom_south", "mandok", 36],
 ];
 
-test("worldmap: 51거점 = 기존 43 + Batch C 8거점 · kind는 기존 enum(village/sapa) · 템플릿·좌표 유효", () => {
-  assert.equal(worldmap.locations.length, 51, "전 51거점");
+test("worldmap: 53거점 = 기존 43 + Batch C 8 + Batch D 2거점 · kind는 기존 enum(village/sapa) · 템플릿·좌표 유효", () => {
+  assert.equal(worldmap.locations.length, 53, "전 51거점");
   const locs = worldmap.locations;
-  // 기존 43거점(29 + Batch A 7 + Batch B 7) 순서 보존, Batch C 8거점은 그 뒤
-  assert.deepEqual(locs.slice(43).map((l: any) => l.id), NEW_IDS, "Batch C 8거점 순서");
+  // 기존 43거점(29 + Batch A 7 + Batch B 7) 순서 보존, Batch C 8거점은 그 뒤, Batch D 2거점은 맨 끝
+  assert.deepEqual(locs.slice(43, 51).map((l: any) => l.id), NEW_IDS, "Batch C 8거점 순서");
   assert.equal(locs[42].id, "songshan_sword", "Batch B 끝 거점 유지");
   for (const b of BATCH_C) {
     const loc = locs.find((l: any) => l.id === b.id);
@@ -87,9 +87,9 @@ test("worldmap: 51거점 = 기존 43 + Batch C 8거점 · kind는 기존 enum(vi
       `${b.id} travelPoint 가 템플릿 경계 안`);
     assert.equal(loc.npcs.length, 3, `${b.id} 인물 3명(템플릿 거점 스폰 자리 3곳)`);
   }
-  // 지도 좌표(mapX,mapY)는 51거점 모두 서로 겹치지 않는다
+  // 지도 좌표(mapX,mapY)는 53거점 모두 서로 겹치지 않는다
   const keys = locs.map((l: any) => `${l.mapX},${l.mapY}`);
-  assert.equal(new Set(keys).size, 51, "mapX,mapY 51개 모두 다름");
+  assert.equal(new Set(keys).size, 53, "mapX,mapY 53개 모두 다름");
   // 기존 43거점의 kind도 그대로 (enum 확장 없음)
   for (const l of locs.slice(0, 43))
     assert.ok(["village", "sect", "magyo", "sapa", "city", "seoe", "border"].includes(l.kind), `${l.id} kind`);
@@ -141,7 +141,7 @@ test("Batch C 인물: 장원 3명(장주·집사/무사두목·식객/문지기)
 });
 
 test("geography: Batch C 8거점이 실제 위경도·마른 지면(중심·도착)을 갖고, 다른 거점과 간격을 지킨다", () => {
-  assert.equal(GEOGRAPHY.hubs.length, 51, "코어 지리 51거점");
+  assert.equal(GEOGRAPHY.hubs.length, 53, "코어 지리 53거점");
   assert.deepEqual(geography, JSON.parse(JSON.stringify(GEOGRAPHY)), "geography.json ↔ 코어 동기화");
   for (const b of BATCH_C) {
     const h = geography.hubs.find((x: any) => x.id === b.id);
@@ -176,20 +176,21 @@ test("geography: Batch C 8거점이 실제 위경도·마른 지면(중심·도�
   assert.ok(minGap > 150, `도착 반경 최소 간격 ${Math.round(minGap)}m`);
 });
 
-test("관도: 80 → 96노선 · 신규 8거점 모두 양방향 2개 · 기존 80노선 불변 · 새 강 건넘 0", () => {
+test("관도: 80 → 96 → 100노선 · 신규 8거점 모두 양방향 2개 · 기존 80노선 불변 · 새 강 건넘 0", () => {
   assert.equal(WORLD_ROUTES.length, worldmap.routes.length, "data/worldmap.json ↔ 코어 노선");
   assert.deepEqual(worldmap.routes, WORLD_ROUTES, "노선 동일");
-  assert.equal(worldmap.routes.length, 96, "기존 80 + Batch C 16 = 96노선");
-  assert.equal(WORLD_LOCATIONS.length, 51, "코어 51거점");
+  // 2027-01-02 Batch D(해남파·보타문)가 뒤에 4노선을 더해 96 → 100
+  assert.equal(worldmap.routes.length, 100, "기존 80 + Batch C 16 + Batch D 4 = 100노선");
+  assert.equal(WORLD_LOCATIONS.length, 53, "코어 53거점");
   const ids = new Set(worldmap.locations.map((l: any) => l.id));
   for (const r of worldmap.routes) {
     assert.ok(ids.has(r.from) && ids.has(r.to), `노선 끝 ${r.from}-${r.to}`);
     assert.ok(r.from !== r.to && r.hours > 0, `노선 ${r.from}-${r.to} 시간`);
   }
-  assert.equal(new Set(worldmap.routes.map((r: any) => [r.from, r.to].sort().join("|"))).size, 96,
-    "노선 96쌍 모두 다름");
-  // 기존 80노선(29거점 52 + Batch A 14 + Batch B 14)은 그대로, 80..95가 정확히 Batch C 16노선
-  const tail = worldmap.routes.slice(80).map((r: any) => [r.from, r.to, r.hours]);
+  assert.equal(new Set(worldmap.routes.map((r: any) => [r.from, r.to].sort().join("|"))).size, 100,
+    "노선 100쌍 모두 다름");
+  // 기존 80노선(29거점 52 + Batch A 14 + Batch B 14)은 그대로, 80..95가 정확히 Batch C 16노선(그 뒤 96..99는 Batch D 4노선)
+  const tail = worldmap.routes.slice(80, 96).map((r: any) => [r.from, r.to, r.hours]);
   assert.deepEqual(tail, NEW_ROUTES, "기존 80노선 뒤에 Batch C 16노선만 추가");
   const key = (r: any) => [r.from, r.to].sort().join("|");
   const oldKeys = new Set(worldmap.routes.slice(0, 80).map(key));
@@ -201,7 +202,7 @@ test("관도: 80 → 96노선 · 신규 8거점 모두 양방향 2개 · 기존 
     const deg = worldmap.routes.filter((r: any) => r.from === id || r.to === id).length;
     assert.equal(deg, 2, `${id} 관도 연결 ${deg}개 (양방향 2개)`);
   }
-  // 객잔 마을에서 51거점 모두 도달
+  // 객잔 마을에서 53거점 모두 도달
   for (const loc of WORLD_LOCATIONS) {
     const route = findRoute("inn_village", loc.id);
     assert.ok(route, `도달 불가 ${loc.id}`);
@@ -230,14 +231,14 @@ test("관도: 80 → 96노선 · 신규 8거점 모두 양방향 2개 · 기존 
   assert.ok(sampled > 500, `신규 노선 물가 표본 ${sampled}`);
 });
 
-test("동기화·문서: data.js 내장 월드맵·지리가 JSON과 같고, 문파 33·무공 133·레이아웃 29·프로필 29 유지 · docs/clans-batch-c.md", () => {
+test("동기화·문서: data.js 내장 월드맵·지리가 JSON과 같고, 문파 35·무공 139·레이아웃 29·프로필 29 유지 · docs/clans-batch-c.md", () => {
   assert.deepEqual(gameData.WORLD_LOCATIONS, worldmap.locations, "data.js WORLD_LOCATIONS ↔ worldmap.json");
   assert.deepEqual(gameData.WORLD_ROUTES, worldmap.routes, "data.js WORLD_ROUTES ↔ worldmap.json");
   assert.deepEqual(gameData.GEOGRAPHY, geography, "data.js GEOGRAPHY ↔ geography.json");
   assert.deepEqual(WORLD_LOCATIONS, worldmap.locations, "코어 WORLD_LOCATIONS ↔ worldmap.json");
-  // 문파·무공·레이아웃·프로필은 이번 배치에서 늘리지 않았다
-  assert.equal(sectsData.sects.length, 33, "문파 33 유지 (식객 장원·흑점은 문파가 아니다)");
-  assert.equal(artsData.arts.length, 133, "무공 133종 유지");
+  // Batch C는 문파·무공·레이아웃·프로필을 늘리지 않았다 (문파 35·무공 139는 Batch D 해남파·보타문 2문파·6무공)
+  assert.equal(sectsData.sects.length, 35, "문파 35 (Batch C는 문파 없음 · Batch D 2문파 추가)");
+  assert.equal(artsData.arts.length, 139, "무공 139종 (Batch D 6무공 추가)");
   assert.equal(layoutsData.layouts.length, 29, "레이아웃 29거점 유지 (템플릿 선배치)");
   for (const id of NEW_IDS) {
     assert.equal(layoutsData.layouts.some((l: any) => l.id === id), false, `${id} 전용 레이아웃 없음`);
@@ -260,8 +261,7 @@ test("동기화·문서: data.js 내장 월드맵·지리가 JSON과 같고, 문
   }
   for (const kw of ["식객", "무료 숙식", "일당", "대리 비무", "몽한약", "접선", "후속"])
     assert.ok(doc.includes(kw), `문서 키워드 ${kw}`);
-  assert.ok(doc.includes("51거점") && doc.includes("96노선"), "문서 개수 51거점·96노선");
-});
+  assert.ok(doc.includes("51거점") && doc.includes("96노선"), "문서 개수 51거점·96노선");});
 
 test("관도 곡선: 신규 16노선이 물 회피·성문 접근 포함 곡선 한계 안에 든다", () => {
   const newSet = new Set(NEW_IDS);
