@@ -151,6 +151,7 @@ export function makeMaterials(renderer, look = {}) {
   if (look.emblem === "bowl") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBeggarBowl), alphaTest: 0.5, roughness: 0.9, envAmount: 0.15, rimAmount: 0.6 });
   if (look.emblem === "darts") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintNeedleRain), alphaTest: 0.5, roughness: 0.55, metalness: 0.2, envAmount: 0.4, rimAmount: 0.3 });
   if (look.emblem === "ridge") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBanditRidge), alphaTest: 0.5, roughness: 0.75, envAmount: 0.2, rimAmount: 0.3 });
+  if (look.emblem === "bloodhand") materials.emblem = std(0xffffff, { map: canvasTexture(256, 256, paintBloodHand), alphaTest: 0.5, roughness: 0.8, envAmount: 0.15, rimAmount: 0.3 });
   if (look.colors?.gourd) materials.gourd = std(look.colors.gourd, { roughness: 0.34, envAmount: 0.6, rimAmount: 1 });
   if (look.colors?.fur) materials.fur = std(look.colors.fur, { map: strands, normalMap: strandN, roughness: 0.95, envAmount: 0.15, rimAmount: 1.5 });
   if (look.colors?.ice) materials.ice = std(look.colors.ice, { roughness: 0.12, envAmount: 1.1, rimAmount: 1.6 });
@@ -390,6 +391,31 @@ function paintBanditRidge(ctx, W) {
   ctx.fillStyle = bone; ctx.beginPath();
   ctx.moveTo(128 * k, 106 * k); ctx.lineTo(140 * k, 130 * k); ctx.lineTo(132 * k, 126 * k); ctx.lineTo(126 * k, 136 * k); ctx.lineTo(116 * k, 130 * k);
   ctx.closePath(); ctx.fill();
+}
+
+function paintBloodHand(ctx, W) {
+  const k = W / 256, red = "#c4342a", gold = "#d0a850";
+  ctx.clearRect(0, 0, W, W);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = gold; ctx.lineWidth = 6 * k;
+  ctx.beginPath(); ctx.arc(128 * k, 128 * k, 114 * k, 0, 7); ctx.stroke();
+  ctx.lineWidth = 2.5 * k; ctx.beginPath(); ctx.arc(128 * k, 128 * k, 102 * k, 0, 7); ctx.stroke();
+  ctx.strokeStyle = red; // 붉은 손바닥 자국
+  for (const [x0, y0, x1, y1, w] of [[96, 130, 62, 98, 21], [108, 112, 94, 52, 19], [128, 108, 128, 40, 20], [148, 112, 164, 54, 19], [162, 128, 194, 92, 17]]) {
+    ctx.lineWidth = w * k; ctx.beginPath(); ctx.moveTo(x0 * k, y0 * k); ctx.lineTo(x1 * k, y1 * k); ctx.stroke();
+  }
+  ctx.fillStyle = red; ctx.beginPath();
+  ctx.moveTo(90 * k, 118 * k); ctx.quadraticCurveTo(128 * k, 94 * k, 170 * k, 118 * k);
+  ctx.bezierCurveTo(176 * k, 156 * k, 164 * k, 194 * k, 132 * k, 198 * k);
+  ctx.bezierCurveTo(96 * k, 196 * k, 78 * k, 156 * k, 90 * k, 118 * k);
+  ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.translate(128 * k, 150 * k); ctx.rotate(0.9); ctx.scale(k, k); // 가로지른 칼
+  ctx.fillStyle = gold; ctx.beginPath();
+  ctx.moveTo(-5, 46); ctx.lineTo(-7, -56); ctx.quadraticCurveTo(-6, -84, 10, -92); ctx.quadraticCurveTo(8, -70, 7, -56); ctx.lineTo(5, 46);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-17, 46); ctx.lineTo(17, 46); ctx.lineTo(14, 55); ctx.lineTo(-14, 55); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-4, 55); ctx.lineTo(4, 55); ctx.lineTo(4, 78); ctx.lineTo(-4, 78); ctx.closePath(); ctx.fill();
+  ctx.restore();
 }
 
 function paintSnowPeak(ctx, W) {

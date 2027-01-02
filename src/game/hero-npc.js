@@ -27,18 +27,20 @@ export async function loadHeroNpc(person, id, { renderer }) {
       time += dt;
       const still = !o.downed && !o.swinging && (person.anim?.speed ?? 0) < 0.25;
       calm += ((still ? 1 : 0) - calm) * Math.min(1, dt * 5);
+      // hold: 손에 물건을 쥔 인물은 걸을 때도 팔 자세를 그만큼 유지한다 (공격 동작에는 적용하지 않음)
+      const keep = o.swinging ? calm : Math.max(calm, def.hold ?? 0);
       if (!o.downed) {
         const stride = def.stride ?? 1; // 긴 도포를 입은 인물은 보폭을 줄인다
         for (const part of ["legL", "legR", "shinL", "shinR"]) hero.proxies[part].rotation.x *= stride;
         for (const part of PARTS) { // 가만히 있을 때는 그 인물의 자세를 잡는다
           const goal = def.stance?.[part], r = hero.proxies[part].rotation;
-          if (goal) r.set(r.x + (goal[0] - r.x) * calm, r.y + (goal[1] - r.y) * calm, r.z + (goal[2] - r.z) * calm);
+          if (goal) r.set(r.x + (goal[0] - r.x) * keep, r.y + (goal[1] - r.y) * keep, r.z + (goal[2] - r.z) * keep);
         }
         const head = hero.proxies.headPivot.rotation; // 천천히 둘러본다
         head.y += Math.sin(time * 0.29) * Math.sin(time * 0.11) * 0.22 * calm;
         head.x += (0.02 + Math.sin(time * 0.47) * 0.025) * calm;
       }
-      for (const [bone, q] of wrists) bone.quaternion.copy(rest).slerp(q, o.downed ? 0 : calm);
+      for (const [bone, q] of wrists) bone.quaternion.copy(rest).slerp(q, o.downed ? 0 : keep);
       hero.tick(dt, o);
     },
   };

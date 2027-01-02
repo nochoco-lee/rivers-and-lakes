@@ -337,4 +337,33 @@ export const HERO_NPCS = {
     stance: { armL: [-0.03, -0.06, -0.12], foreL: [-1.27, -0.62, 0.35], armR: [0.33, -0.01, 0.43], foreR: [-1.48, 0.03, 0.01] },
     hands: { RightHand: [-0.2102, -0.191, 0.0173, 0.9587], LeftHand: [-0.0005, 0.4837, -0.0653, 0.8728] },
   },
+  // 흑도 두목 강기우(혈수도객)
+  heukdo_chief: {
+    model: "hero_heukdo_chief_skinned",
+    colors: {
+      hand: 0xac7c5a, hair: 0x8a858d, lash: 0x3a3538, robe: 0x3a3844, robeDark: 0x201c27, inner: 0x86261f,
+      sash: 0x9c2c22, trousers: 0x201e24, leather: 0x563c2a, leatherDark: 0x1d161a, jade: 0x3f9a72, gourd: 0x6a3620,
+    },
+    face: { skin: "#ab7857", lipTone: "130,80,68", lipTone2: "148,98,84", brow: "96,90,94", age: 0.72, stubble: 0.22, mouthCurve: 0.0006, browArch: 0.55 },
+    eyeOpen: 0.56,
+    scale: 1.03,
+    stride: 0.55,
+    hold: 0.85, // 걸을 때도 곰방대와 환도 자루를 쥔 팔을 거의 흔들지 않는다
+    emblem: "bloodhand",
+    brocade: { ground: "#221218", line: "#c8a04c" },
+    sway: {
+      bones: [["cape0", "Spine2", [0, 1.24, -0.19]], ["cape1", "cape0", [0, 0.9, -0.23]], ["cape2", "cape1", [0, 0.6, -0.27]],
+        ["tas0", "RightHand", [-0.276, 0.814, -0.128]]],
+      weights: {
+        sway_cape: chain("Spine2", (y) => smooth(1.32, 1.16, y), ["cape0", "cape1", "cape2"],
+          [(y) => smooth(0.98, 0.84, y), (y) => smooth(0.68, 0.52, y)]),
+        sway_tassel: () => [["tas0", 1]],
+      },
+      springs: [["cape0", 0.018, 0.12, 0.007, 0.007], ["cape1", 0.04, 0.27, 0.018, 0.016], ["cape2", 0.055, 0.36, 0.034, 0.026],
+        ["tas0", 0.04, 0.3, 0.035, 0.05, null, true]],
+    },
+    // 오른손은 곰방대를 들고, 왼손은 허리의 환도 자루를 짚는다
+    stance: { armL: [0.25, -0.01, -0.23], foreL: [-1.32, -0.02, 0.48], armR: [-0.26, 0.09, 0.07], foreR: [-1.98, -0.23, -0.76] },
+    hands: { RightHand: [0.0938, 0.1386, -0.4391, 0.8827], LeftHand: [0.0276, 0.1157, 0.1996, 0.9726] },
+  },
 };
