@@ -330,7 +330,8 @@ test("분리 JSON: 12개 거점별 파일 · data.js 1,352,323B 그대로 · 거
   }
   assert.ok(total < 620_000, `12개 파일 합계 ${(total / 1024).toFixed(1)}KB < 620KB`);
   // 2027-01-02 Batch A(월드맵 7거점·문파 7·무공 21·비급 21) 내장 동기화로 1,448,274B → 1,486,593B (+38,319B)
-  assert.equal(bytesOf("../src/game/data.js"), 1_486_593, "data.js 1,486,593B (거점 프로필 인라인 0 · 아이템·의뢰·Batch A 내장 동기화 후)");
+  // 2027-01-02 Batch B(월드맵 7거점·문파 7·무공 21·비급 21) 내장 동기화로 1,486,593B → 1,518,869B (+32,276B)
+  assert.equal(bytesOf("../src/game/data.js"), 1_518_869, "data.js 1,518,869B (거점 프로필 인라인 0 · 아이템·의뢰·Batch A·B 내장 동기화 후)");
   const dataJs = read("../src/game/data.js");
   assert.ok(!dataJs.includes("npc-profiles/hangzhou") && !dataJs.includes('"hz_officer":{"name"'), "data.js 에 도시 프로필 없음");
   assert.equal(profilesOf("hangzhou").profiles.length, 174, "hangzhou.json 174명");

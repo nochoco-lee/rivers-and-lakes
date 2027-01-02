@@ -240,6 +240,48 @@ export const GEOGRAPHY: {
       "name": "사마세가",
       "lon": 113.7,
       "lat": 33.35
+    },
+    {
+      "id": "yue",
+      "name": "산동악가",
+      "lon": 116.35,
+      "lat": 35.75
+    },
+    {
+      "id": "yan",
+      "name": "진주언가",
+      "lon": 104.9,
+      "lat": 37.6
+    },
+    {
+      "id": "ximen",
+      "name": "서문세가",
+      "lon": 110.8,
+      "lat": 33.95
+    },
+    {
+      "id": "taishan",
+      "name": "태산파",
+      "lon": 117.55,
+      "lat": 35.45
+    },
+    {
+      "id": "hengshan_s",
+      "name": "형산파",
+      "lon": 112.62,
+      "lat": 27.2
+    },
+    {
+      "id": "hengshan_n",
+      "name": "항산파",
+      "lon": 112.9,
+      "lat": 38.9
+    },
+    {
+      "id": "songshan_sword",
+      "name": "숭산검파",
+      "lon": 113.0,
+      "lat": 33.75
     }
   ],
   "mountainRanges": [
