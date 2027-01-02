@@ -330,6 +330,18 @@ export const GEOGRAPHY: {
       "name": "청야 흑점",
       "lon": 104.2,
       "lat": 26.8
+    },
+    {
+      "id": "hainan",
+      "name": "해남파",
+      "lon": 110.5,
+      "lat": 19.2
+    },
+    {
+      "id": "putuo",
+      "name": "보타문",
+      "lon": 121.95,
+      "lat": 30
     }
   ],
   "mountainRanges": [

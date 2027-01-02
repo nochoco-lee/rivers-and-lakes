@@ -4452,6 +4452,94 @@
    "shops": [
     "blackmarket"
    ]
+  },
+  {
+   "category": "manual",
+   "desc": "해남 파도검 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "hainan_wave_sword"
+   },
+   "icon": "🌊",
+   "id": "manual_hainan_wave_sword",
+   "name": "해남 파도검 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "해남 해풍보 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "hainan_seawind_step"
+   },
+   "icon": "💨",
+   "id": "manual_hainan_seawind_step",
+   "name": "해남 해풍보 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "해남 창해비취검 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "hainan_jade_sea_sword"
+   },
+   "icon": "💠",
+   "id": "manual_hainan_jade_sea_sword",
+   "name": "해남 창해비취검 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "보타 연화장 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "putuo_lotus_palm"
+   },
+   "icon": "🪷",
+   "id": "manual_putuo_lotus_palm",
+   "name": "보타 연화장 비급",
+   "price": 105,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "보타 수월심법 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "putuo_moon_qigong"
+   },
+   "icon": "🌙",
+   "id": "manual_putuo_moon_qigong",
+   "name": "보타 수월심법 비급",
+   "price": 220,
+   "shops": [
+    "pawn",
+    "blackmarket"
+   ]
+  },
+  {
+   "category": "manual",
+   "desc": "보타 관음자비장 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+   "effect": {
+    "manual": "putuo_guanyin_wave"
+   },
+   "icon": "🙏",
+   "id": "manual_putuo_guanyin_wave",
+   "name": "보타 관음자비장 비급",
+   "price": 315,
+   "shops": [
+    "blackmarket"
+   ]
   }
  ],
  "note": "아이템 정의. 형식·검증은 src/core/economy.ts validateItems, 설계는 docs/economy.md. shops[0]이 전문 상점(매입가 할인)이다.",

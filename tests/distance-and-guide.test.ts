@@ -20,9 +20,9 @@ import {
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const hub = (id: string) => GEOGRAPHY.hubs.find((h) => h.id === id)!;
 
-test("지리 데이터: 51거점 전부 유효한 실제 위경도를 가진다", () => {
-  // 2027-01-02 Batch A 7세력 추가 (29 → 36) · Batch B 7세력 추가 (36 → 43) · Batch C 8거점 추가 (43 → 51)
-  assert.equal(GEOGRAPHY.hubs.length, 51);
+test("지리 데이터: 53거점 전부 유효한 실제 위경도를 가진다", () => {
+  // 2027-01-02 Batch A 7세력 추가 (29 → 36) · Batch B 7세력 추가 (36 → 43) · Batch C 8거점 추가 (43 → 51) · Batch D 2거점 추가 (51 → 53)
+  assert.equal(GEOGRAPHY.hubs.length, 53);
   for (const h of GEOGRAPHY.hubs) {
     assert.ok(Number.isFinite(h.lon) && h.lon > 70 && h.lon < 135, `${h.id} lon=${h.lon}`);
     assert.ok(Number.isFinite(h.lat) && h.lat > 15 && h.lat < 55, `${h.id} lat=${h.lat}`);

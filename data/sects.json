@@ -439,6 +439,32 @@
     "숭산검파 장로",
     "숭산검파 수제자"
    ]
+  },
+  {
+   "id": "hainan",
+   "name": "해남파",
+   "faction": "jeongpa",
+   "homeHubId": "hainan",
+   "desc": "남해 바다 건너 해남도의 정파 검파. 파도와 해풍을 닮은 유려하고 맑은 검법으로 남해의 관문을 지킨다.",
+   "representativeArtId": "hainan_seawind_step",
+   "contactNameIncludes": [
+    "해남파 장문인",
+    "해남파 장로",
+    "해남파 수제자"
+   ]
+  },
+  {
+   "id": "putuo",
+   "name": "보타문",
+   "faction": "jeongpa",
+   "homeHubId": "putuo",
+   "desc": "항주 동쪽 바다 보타산에 자리한 불가 문파. 수월(水月)·자비·치유·음공 계열 내공으로 강호의 상처를 다스린다.",
+   "representativeArtId": "putuo_moon_qigong",
+   "contactNameIncludes": [
+    "보타문 방장 스님",
+    "보타문 장로",
+    "보타문 수제자"
+   ]
   }
  ],
  "origins": [
