@@ -17,6 +17,7 @@ import { playSfx } from "./audio.js";
 import { setArmed } from "./armed.js";
 import { frontRankDelta, shiftFrontline } from "./frontline.js";
 import { atLocalHeight, isNearLocalGround } from "./height-rules.js";
+import { subjectJosa } from "./josa.js";
 
 // ---------- 코어 미러 (src/core/magyo.ts와 같은 규칙) ----------
 export const MAGYO_HUB_ID = "magyo_hq";
@@ -784,11 +785,11 @@ function applyDuelResult(res, npc, reason) {
           : leaderDuel
             ? `⚔ 교주 자리에서 쫓겨났다… 전 교주가 복위한다`
     : reason === "forfeit"
-    ? `⚔ 하극상 도전을 피했다. ${npc?.name ?? ""}이(가) 자리를 차지한다`
+    ? `⚔ 하극상 도전을 피했다. ${npc?.name ?? ""}${subjectJosa(npc?.name ?? "")} 자리를 차지한다`
     : reason === "ringout"
       ? `⚔ 연무장 밖으로 밀려났다! 서열전 패배`
       : reason === "concede"
-        ? `⚔ ${npc?.name ?? ""}이(가) 검을 거둔다. “졌다… 서열은 네 것이다.”`
+        ? `⚔ ${npc?.name ?? ""}${subjectJosa(npc?.name ?? "")} 검을 거둔다. “졌다… 서열은 네 것이다.”`
         : res.won
           ? `⚔ 서열전 승리! ${npc?.name ?? ""}: “강한 자가 오른다… 인정하지.”`
           : `⚔ 서열전 패배… ${npc?.name ?? ""}: “아직 내 아래다.”`;
@@ -840,7 +841,7 @@ export function startRankDuel(npc, kind = "challenge") {
     : kind === "leader_defense"
       ? `👑 복위 도전 방어전! 전 교주가 교주 자리를 되찾으려 한다. 연무장 밖으로 나가면 패배다`
     : kind === "defense"
-    ? `⚔ 하극상 방어전! 서열 ${oppRank}위 ${npc.name}이(가) 내 서열 ${st.playerRank}위를 노린다. 연무장 밖으로 나가면 패배다`
+    ? `⚔ 하극상 방어전! 서열 ${oppRank}위 ${npc.name}${subjectJosa(npc.name)} 내 서열 ${st.playerRank}위를 노린다. 연무장 밖으로 나가면 패배다`
     : `⚔ 서열전! 서열 ${st.playerRank}위 → ${oppRank}위 ${npc.name}에게 도전한다. 이기면 자리를 맞바꾼다. 연무장 밖으로 나가면 패배다`,
     5200);
   return true;
@@ -1189,7 +1190,7 @@ function maybeIssueIncomingChallenge() {
     if (["attack", "warn", "prepare_revenge"].includes(decision.action)) {
       S.magyo = issueMagyoChallenge(st, rung.npcId, S.gameMin);
       playSfx("sectBell");
-      toast(`⚔ 하극상 도전장! 서열 ${magyoOpponentRank(st, rung.npcId)}위 ${rung.name}이(가) ` +
+      toast(`⚔ 하극상 도전장! 서열 ${magyoOpponentRank(st, rung.npcId)}위 ${rung.name}${subjectJosa(rung.name)} ` +
         `내 서열 ${st.playerRank}위를 노린다. 감독이나 도전자에게 응답하라 ` +
         `(${magyoFactionPerks(st).challengeGraceMin ? "이틀" : "하루"} 안에 ` +
         `응하지 않으면 서열을 내준다)`, 6400);

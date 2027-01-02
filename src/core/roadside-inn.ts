@@ -497,6 +497,20 @@ export function subjectJosa(word: string): string {
   if (c < 0xac00 || c > 0xd7a3) return "가";
   return (c - 0xac00) % 28 === 0 ? "가" : "이";
 }
+/** 야외 민가·객잔 거주 NPC 이름표가 보이는 문 앞 반경(m) — 문턱에 바짝 다가가면 보인다. */
+export const ROADSIDE_DOOR_LABEL_RANGE = 1.8;
+/**
+ * 야외 건물(민가·객잔) 거주 NPC 이름표 가시성 (2027-01-02).
+ * dx·dz = 플레이어 − 부지 중심(로컬, 문은 +z 정면 중앙). 실내(발자국 안)에 들어왔거나
+ * 문 앞 문턱까지 바짝 다가갔을 때만 보여, 밖에서 건물 간판 위로 이름표가 비쳐 보이지 않게 한다.
+ * kind 가 null 이면(부지 없음) 항상 보인다.
+ */
+export function roadsideResidentLabelVisible(kind: string | null, dx: number, dz: number): boolean {
+  if (!kind) return true;
+  if (roadsideFootprintInside(kind, dx, dz)) return true;
+  const s = roadsideSiteSize(kind);
+  return Math.hypot(dx, dz - s.d / 2) <= ROADSIDE_DOOR_LABEL_RANGE;
+}
 /** 맹수가 피난처 불빛·기척에 물러날 때의 토스트 1줄. */
 export function beastRepelLine(kind: string | null, animalName: string): string | null {
   const n = `${animalName}${subjectJosa(animalName)}`;
