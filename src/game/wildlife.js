@@ -18,6 +18,10 @@ import { tagOccluder } from "./occluder.js";
 import { AssetManager } from "./assets.js";
 import { DISPERSE_FLEE_SEC, recoverGraceActive } from "./down-recovery.js";
 import { currentWeatherEffects } from "./weather.js";
+import {
+  BEAST_REFUGE_CALM_SEC, BEAST_REFUGE_TOAST_CD, beastRefugeRepels, beastRepelLine,
+  nearestBeastRefuge,
+} from "./roadside-inn.js";
 
 // ---------- 코어 미러 ----------
 export const SPECIES = [
@@ -303,7 +307,7 @@ export const hunting = () => (S.hunting ||= emptyHunting());
 // 체계)이고, 지형·위험도·고갈 판정만 월드 좌표로 환산한다. 거점에
 // 들어가거나 야외를 다시 시작하면 전부 치운다 (세이브에는 기록만 남음).
 export const animals = [];
-let animalSeq = 0, packSeq = 0, spawnTimer = 0, dangerToastTier = -1, growlT = 0;
+let animalSeq = 0, packSeq = 0, spawnTimer = 0, dangerToastTier = -1, growlT = 0, refugeToastT = 0;
 
 const worldOf = (x, z) => S.wilderness
   ? { x: S.wilderness.worldX0 + x, z: S.wilderness.worldZ0 + z } : null;
@@ -626,9 +630,14 @@ export function updateWildlife(dt, hurtPlayer) {
   const visNow = wxNow.visibility;
   const labelRangeNow = wildlifeLabelRange(visNow);
   if (growlT > 0) growlT -= dt;
+  if (refugeToastT > 0) refugeToastT -= dt;
   spawnTimer -= dt;
   if (spawnTimer <= 0) { spawnTimer = 1.2; if (!grace) trySpawnAround(); }
   const pInfo = waterInfoAt(p.pos.x, p.pos.z, p.pos.y); // 플레이어 물 정보 (물가 추격)
+  // 맹수 피난처 회피 (roadmap 22절, 2027-01-02): 플레이어가 민가·객잔 외곽 안전 반경
+  // 또는 폐사찰 지붕 아래(실내)에 있으면 맹수는 추격을 포기하고 물러난다.
+  // 폐사찰은 외곽(발자국 밖)만으로는 물러나지 않는다 — nearestBeastRefuge 참고.
+  const refuge = nearestBeastRefuge(p.pos.x, p.pos.z);
   for (const a of [...animals]) {
     const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z;
     const dist = Math.hypot(dx, dz);
@@ -641,18 +650,38 @@ export function updateWildlife(dt, hurtPlayer) {
     }
     if (dist > 125) { removeAnimal(a); continue; } // 시야 밖 개체는 정리
     if ((a.disperseT || 0) > 0) a.disperseT -= dt;
+    if ((a.refugeCalmT || 0) > 0) a.refugeCalmT -= dt;
     // 쓰러진 플레이어·회복 유예·흩어지는 중에는 추격 판정을 덮어쓴다:
     // 가까우면 반대쪽으로 물러나고, 멀어지면 어슬렁거림으로 돌아간다.
     if (grace || (a.disperseT || 0) > 0) {
       a.provoked = false;
       a.mode = dist < a.def.detect * 1.8 ? "flee" : "wander";
     }
-    const mode = (grace || (a.disperseT || 0) > 0) ? a.mode : animalDecision({
+    let mode = (grace || (a.disperseT || 0) > 0) ? a.mode : animalDecision({
       behavior: a.def.behavior, speciesId: a.speciesId,
       hpFrac: a.hp / a.maxHp, dist,
       detect: a.def.detect * (S.horse.mounted ? 1.25 : 1), // 말은 더 멀리서 알아챈다
       aggro: a.def.aggro, provoked: a.provoked, packAlive: packAlive(a),
     });
+    // 피난처 불빛·기척 회피: 추격·도발 중이거나 알아채는 거리 안이면 추격을 풀고
+    // 플레이어 반대쪽으로 물러난다(기존 flee 이동 재사용). 새로 쫓던 맹수를
+    // 물러나게 한 순간에만 토스트 1줄(쿨다운 12초로 도배 방지).
+    if (refuge && !grace && !((a.disperseT || 0) > 0) &&
+        beastRefugeRepels(refuge.kind, refuge.dist, refuge.inside, a.def.behavior)) {
+      const wasChasing = a.provoked || mode === "chase";
+      if (wasChasing || dist < a.def.detect * 1.4) {
+        if (wasChasing && !((a.refugeCalmT || 0) > 0) && refugeToastT <= 0) {
+          const line = beastRepelLine(refuge.kind, a.def.name);
+          if (line) { toast(line, S.testMode ? 900000 : 3400); refugeToastT = BEAST_REFUGE_TOAST_CD; }
+        }
+        a.provoked = false;
+        a.refugeCalmT = BEAST_REFUGE_CALM_SEC;
+      }
+    }
+    if ((a.refugeCalmT || 0) > 0 && !grace && !((a.disperseT || 0) > 0)) {
+      a.provoked = false;
+      mode = dist < a.def.detect * 1.8 ? "flee" : "wander";
+    }
     a.mode = mode;
     // 짙은 안개 으르렁 경고(#5201): 멀리서 미리 울리지 않고, 쫓아오기 시작하거나
     // 안개 속 이름표가 보이는 순간에만 1회(7초 쿨다운) 알린다.

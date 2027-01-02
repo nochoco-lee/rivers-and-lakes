@@ -177,7 +177,7 @@ test("내공 내성: 범인 초입 0% → 현경 완숙 65%, 단조 감소 · �
   const sim = read("src/game/sim.js");
   assert.match(sim, /weatherExposureDrain\(wx, \{/);
   assert.match(sim, /neigongRankOrScore: currentPlayerAxes\(\)\.innerQi/);
-  assert.match(sim, /shelteredNow = S\.wilderness \? insideRoadsideInn\(\)/);
+  assert.match(sim, /shelteredNow = S\.wilderness \? shelteredAtRoadside\(\)/);
   assert.match(sim, /EXPOSURE_HP_FLOOR/);
   assert.match(sim, /처마 아래로 들어왔다\. 비바람이 그치고 몸이 녹는다/);
   assert.match(sim, /한기와 피로로 몸이 떨린다 — 지붕 아래로 피하십시오/);

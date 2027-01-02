@@ -3168,9 +3168,10 @@ test("길가 객잔: 청크 추첨·이름·자리와 건물 규모 배율 계�
   const { roadsideSiteKind, roadsideInnId, roadsideInnNames, ROADSIDE_INN_SIZE,
     ROADSIDE_INN_SPOTS, BUILDING_SCALE_PLAN, scaledBuildingSize } =
     await import("../src/core/roadside-inn.ts");
-  // 확률 구간: 객잔 3% + 폐사찰 3%, 거점 근처·사막·설원은 없음
-  assert.equal(roadsideSiteKind(0.01, "plain", false), "inn");
-  assert.equal(roadsideSiteKind(0.045, "mountain", false), "shrine");
+  // 확률 구간: 민가 3.8% > 객잔 1.7% > 폐사찰 0.5% (합 6.0%), 거점 근처·사막·설원은 없음
+  assert.equal(roadsideSiteKind(0.01, "plain", false), "cottage");
+  assert.equal(roadsideSiteKind(0.045, "mountain", false), "inn");
+  assert.equal(roadsideSiteKind(0.057, "mountain", false), "shrine");
   assert.equal(roadsideSiteKind(0.5, "plain", false), null);
   assert.equal(roadsideSiteKind(0.01, "plain", true), null);
   assert.equal(roadsideSiteKind(0.01, "desert", false), null);

@@ -472,6 +472,7 @@ function insideInn() {
   const p = S.player;
   if (S.wilderness)
     return (S.roadsideSites || []).some((site) =>
+      (site.kind || "inn") !== "shrine" && // 폐사찰은 버려진 곳 — 객잔·민가만 사람 사는 피난처
       Math.hypot(site.x - p.pos.x, site.z - p.pos.z) < 14);
   return (S.openBuildings || []).some((b) =>
     ["inn", "gisaeng", "restaurant"].includes(b.facility) &&

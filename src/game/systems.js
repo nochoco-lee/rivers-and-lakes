@@ -15,6 +15,10 @@ import { sparMasterGreeting } from "./arena-rules.js";
 
 // ---------- 악행/평판/소문 (코어 미러) ----------
 export function npcLine(n) {
+  // 시골 민가 거주자(roadside-inn.js): 인사말은 성향별 첫 대사 그 자체다.
+  // 평판 인사·일과 대사(npcScheduleDialogue)에 묻히지 않게 맨 앞에서 돌려준다.
+  // 성향은 이름표가 아니라 이 첫 대사로만 드러난다.
+  if (n.cottageSiteId) return n.line;
   const t = titleFor(S.player.standing);
   // 연무대 심판 인사는 비무 전적에 따라 바뀐다 (arena-rules.js).
   if (!S.wilderness && n.arenaRole === "spar_master" &&

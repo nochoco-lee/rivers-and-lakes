@@ -247,7 +247,8 @@ test("객잔 4방향 8등롱 유도선: inner 13m·outer 26m, 한 칸 13m(<=14m)
   // openBuilding lamps 옵션: 기본 true, false 면 문 앞 등롱·실내 점광원·창호 불빛을 끈다
   const tpl = read("../src/game/hub-templates.js");
   assert.match(tpl, /const lit = opts\.lamps !== false;/);
-  assert.match(tpl, /if \(lit\) for \(const side of \[-1, 1\]\)/);
+  // 기본 등롱은 문 양옆 2개, 민가(singleDoorLamp)만 1개 — loop 는 lampSides 를 돈다
+  assert.match(tpl, /const lampSides = lit \? \(opts\.singleDoorLamp \? \[-1\] : \[-1, 1\]\) : \[\];\s*\n\s*for \(const side of lampSides\)/);
   assert.match(tpl, /if \(lit\) \{\s*\n\s*const inner = new THREE\.Object3D\(\);/);
   assert.match(tpl, /registerLantern\(inner, 0xffb060, 1\.25, 13\)/);
   assert.match(tpl, /const winColor = lit \? 0xffd9a0 : 0x2f343c;/);
