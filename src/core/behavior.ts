@@ -56,8 +56,8 @@ export const PERSONALITY_ARCHETYPES: Record<string, Personality> = {
   bounty_hunter: { bravery: 0.70, timidity: 0.25, loyalty: 0.30, greed: 0.90, honor: 0.35, vengefulness: 0.30, caution: 0.55 },
 };
 
-/** 진영 성향. 정파는 뭉치고, 사파는 흩어지고, 마교는 강자지존이다. */
-export type NpcFaction = "jeongpa" | "sapa" | "magyo" | "neutral";
+/** 진영 성향. 정파는 뭉치고, 사파는 흩어지고, 마교는 강자지존, 혈교는 광기다. */
+export type NpcFaction = "jeongpa" | "sapa" | "magyo" | "blood" | "neutral";
 export const FACTION_PERSONALITY_MODIFIERS: Record<NpcFaction, Partial<Personality>> = {
   // 정파: 질 것 같아도 의리로 뭉쳐 끝까지 싸운다
   jeongpa: { bravery: 0.08, timidity: -0.12, loyalty: 0.18, honor: 0.10, greed: -0.05 },
@@ -66,6 +66,8 @@ export const FACTION_PERSONALITY_MODIFIERS: Record<NpcFaction, Partial<Personali
   // 마교: 강자지존. 용맹하지만 충성은 약하고 원한은 깊다.
   // 강하면 끝까지, 약하면 도망/항복은 magyoDominance 특징이 만든다.
   magyo: { bravery: 0.12, timidity: -0.06, loyalty: -0.10, honor: -0.08, vengefulness: 0.14, caution: -0.08 },
+  // 혈교: 피의 제사와 광기. 함부로 물러서지 않고 원한을 오래 품는다(삼파전 Batch E).
+  blood: { bravery: 0.16, timidity: -0.10, loyalty: -0.04, honor: -0.16, vengefulness: 0.18, caution: -0.12 },
   neutral: {},
 };
 

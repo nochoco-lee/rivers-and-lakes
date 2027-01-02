@@ -465,6 +465,19 @@
     "보타문 장로",
     "보타문 수제자"
    ]
+  },
+  {
+   "id": "blood_cult",
+   "name": "혈교",
+   "faction": "blood",
+   "homeHubId": "blood_cult",
+   "desc": "피의 제사와 흡혈로 광기를 숭배하는 극단 사교. 정파·사파·마교 모두가 공적으로 삼는 피의 집단이다.",
+   "representativeArtId": "blood_sacrifice_step",
+   "contactNameIncludes": [
+    "혈교 교주",
+    "혈교 대호법",
+    "혈교 수제자"
+   ]
   }
  ],
  "origins": [

@@ -598,7 +598,8 @@ test("지리 데이터: data/geography.json과 코어 상수가 일치하고 실
   // 2027-01-02 로드맵 21절 Batch B: 칠대·팔대세가·오악검파 7거점(악·언·서문·태산·형산·항산·숭산검) 추가 → 43.
   // 2027-01-02 로드맵 21절 Batch C: 식객 장원 6곳(이가·만금·청풍·백화·철산·유림)·흑점 2곳(십리파·청야) 추가 → 51.
   // 2027-01-02 로드맵 21절 Batch D: 외해 섬 거점 해남파(해남도)·보타문(보타산) 추가 → 53.
-  assert.equal(GEOGRAPHY.hubs.length, 53);
+  // 2027-01-02 로드맵 21절 Batch E: 혈교 총단(서역 혈해·곤륜산맥 서쪽 사막 가장자리) 추가 → 54.
+  assert.equal(GEOGRAPHY.hubs.length, 54);
   // 실제 지리: 항주는 서안보다 동쪽·남쪽, 북해빙궁은 가장 북쪽, 해남도 해남파가 가장 남쪽
   assert.ok(hubGeo("hangzhou")!.lon > hubGeo("xian")!.lon);
   assert.ok(hubGeo("hangzhou")!.lat < hubGeo("xian")!.lat);
