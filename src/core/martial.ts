@@ -5,6 +5,7 @@
 // 차이는 속도·안정성·리스크의 모양이다 — 정파는 운기가 안정적이고,
 // 사파는 실전이 빠르며, 마교는 전부 빠르지만 주화입마 위험이 따른다.
 import { isHostileFaction } from "./faction-relations.ts";
+import { uniqueDisplayName } from "./unique-npc-profiles.ts";
 
 export type MartialKind = "sword" | "palm" | "staff" | "lightness" | "qigong" | "demon" | "hidden";
 /** basic=누구나 배우는 기초 무학, common=강호/진영 무공, sect=문파 무공. */
@@ -910,23 +911,26 @@ export interface DesignatedTeacherNpc {
   npcId: string; name: string; hubId: string; sectId: string;
   spot: [number, number]; color: number; line: string;
 }
-export const SAPA_MASTER_TEACHERS: DesignatedTeacherNpc[] = [
-  { npcId: "poison_master_npc", name: "독왕 구양독", hubId: "chengdu",
+const SAPA_MASTER_TEACHER_DEFS = [
+  { npcId: "poison_master_npc", hubId: "chengdu",
     sectId: "poison_master", spot: [-235.2, 140], color: 0x3a4a2a,
     line: "독은 약과 종이 한 장 차이다. 제자라면 값을 치르고 배워라." },
-  { npcId: "dart_master_npc", name: "비수객 유엽", hubId: "suzhou",
+  { npcId: "dart_master_npc", hubId: "suzhou",
     sectId: "dart_master", spot: [-235.2, 61.6], color: 0x2a3a4a,
     line: "잎사귀처럼 가볍게, 비수처럼 정확하게. 신용 없는 자는 안 가르친다." },
-  { npcId: "black_master_npc", name: "흑도 거두 마삼도", hubId: "heukdo",
+  { npcId: "black_master_npc", hubId: "heukdo",
     sectId: "black_master", spot: [-44.8, 0], color: 0x4a2a3a,
     line: "내 제자는 조직원이 아니다. 내 이름값은 신용으로 치러라." },
-  { npcId: "river_master_npc", name: "수적 두목 강표", hubId: "surochae",
+  { npcId: "river_master_npc", hubId: "surochae",
     sectId: "river_master", spot: [30.8, -2.8], color: 0x2a4a5a,
     line: "강 위에서는 내 이름이 통행증이다. 물길 읽는 법부터 배워라." },
-  { npcId: "sapa_master_npc", name: "무명객", hubId: "inn_village",
+  { npcId: "sapa_master_npc", hubId: "inn_village",
     sectId: "sapa_master", spot: [39.2, 32.2], color: 0x3a3a3a,
     line: "이름은 없다. 가르침은 있으나, 공짜는 아니다." },
 ];
+export const SAPA_MASTER_TEACHERS: DesignatedTeacherNpc[] = SAPA_MASTER_TEACHER_DEFS.map((d) => ({
+  ...d, name: uniqueDisplayName(d.npcId),
+}));
 export function teacherArtsForNpc(npc: TeacherNpcInfo, arts: MartialArtDef[],
     ctx: TeacherContext = {}): MartialArtDef[] {
   const job = npc.job || "";
