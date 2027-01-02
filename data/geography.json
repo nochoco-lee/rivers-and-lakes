@@ -324,6 +324,12 @@
    "name": "보타문",
    "lon": 121.95,
    "lat": 30.0
+  },
+  {
+   "id": "blood_cult",
+   "name": "혈교 총단",
+   "lon": 82.0,
+   "lat": 36.2
   }
  ],
  "mountainRanges": [

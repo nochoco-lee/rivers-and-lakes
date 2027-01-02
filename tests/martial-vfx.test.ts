@@ -121,7 +121,7 @@ test("시그니처 4종 정확 매핑: 권법 장풍 · 화산 매화 · 무당 
   assert.equal(resolveVfxProfile("palm_twin", "palm_twin", "shaolin_vajra_palm").id, "fist_qi");
 });
 
-test("폴백 프로필 6종: 모든 anims_* 클립 · core 클립 · 무공 133종이 0 누락으로 프로필을 얻는다", () => {
+test("폴백 프로필 6종: 모든 anims_* 클립 · core 클립 · 무공 142종이 0 누락으로 프로필을 얻는다", () => {
   for (const id of ["sword_default", "staff_default", "lightness_default", "qigong_default", "demon_default", "hidden_default"]) {
     assert.ok(VFX_PROFILES[id], `${id} 폴백 프로필 존재`);
   }
@@ -147,8 +147,9 @@ test("폴백 프로필 6종: 모든 anims_* 클립 · core 클립 · 무공 133�
     assert.ok(p.colors && Number.isFinite(p.colors.primary));
     assert.ok(Array.isArray(p.moteCounts) && p.moteCounts.length === 4);
   }
-  // 데이터의 모든 무공(133종)
-  assert.equal(arts.length, 133);
+  // 데이터의 모든 무공(142종)
+  // 2027-01-02 Batch E 혈교 3종 추가 (139 → 142) — 기존 41클립 패밀리만 재사용(새 클립 0)
+  assert.equal(arts.length, 142);
   const seen: Record<string, number> = {};
   for (const a of arts) {
     const p = resolveVfxProfile(a.id, a.anim?.family, a.faction);

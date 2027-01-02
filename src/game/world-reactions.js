@@ -313,7 +313,7 @@ function isJeongpaDefender(n) {
   if (["wanted", "sapa", "bandit", "bandit_chief", "bounty_hunter", "story_foe"].includes(n.job))
     return false;
   const f = npcFaction(n);
-  if (f === "sapa" || f === "magyo") return false;
+  if (f === "sapa" || f === "magyo" || f === "blood") return false;
   if (n.role === "martial") return true;
   return ["patrol", "officer", "ally_master", "escort", "guard"].includes(n.job);
 }

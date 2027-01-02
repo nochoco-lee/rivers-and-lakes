@@ -50,12 +50,13 @@ const NEW_ROUTES: Array<[string, string, number]> = [
 ];
 
 test("worldmap: 53거점 = 기존 51 + Batch D 2거점 · 정파 sect/mountain_sect 템플릿 · 좌표·지도 좌표 유효", () => {
-  assert.equal(worldmap.locations.length, 53, "전 53거점");
+  // 2027-01-02 Batch E(혈교 총단)가 뒤에 1곳을 더해 53 → 54
+  assert.equal(worldmap.locations.length, 54, "전 54거점");
   const locs = worldmap.locations;
-  // 기존 51거점(29 + Batch A 7 + Batch B 7 + Batch C 8) 순서 보존, Batch D 2거점은 맨 끝
+  // 기존 51거점(29 + Batch A 7 + Batch B 7 + Batch C 8) 순서 보존, Batch D 2거점은 51·52번, 맨 끝 53번은 Batch E 혈교 총단
   assert.deepEqual(locs.slice(0, 51).map((l: any) => l.id), WORLD_LOCATIONS.slice(0, 51).map((l: any) => l.id));
   assert.equal(locs[50].id, "heukjeom_south", "Batch C 끝 거점 유지");
-  assert.deepEqual(locs.slice(51).map((l: any) => l.id), NEW_IDS, "Batch D 2거점 순서");
+  assert.deepEqual(locs.slice(51, 53).map((l: any) => l.id), NEW_IDS, "Batch D 2거점 순서");
   for (const b of BATCH_D) {
     const loc = locs.find((l: any) => l.id === b.id);
     assert.ok(loc, `${b.id} 거점 존재`);
@@ -76,9 +77,9 @@ test("worldmap: 53거점 = 기존 51 + Batch D 2거점 · 정파 sect/mountain_s
       `${b.id} travelPoint 가 템플릿 경계 안`);
     assert.equal(loc.npcs.length, 3, `${b.id} 인물 3명(템플릿 거점 스폰 자리 3곳)`);
   }
-  // 지도 좌표(mapX,mapY)는 53거점 모두 서로 겹치지 않는다
+  // 지도 좌표(mapX,mapY)는 54거점 모두 서로 겹치지 않는다
   const keys = locs.map((l: any) => `${l.mapX},${l.mapY}`);
-  assert.equal(new Set(keys).size, 53, "mapX,mapY 53개 모두 다름");
+  assert.equal(new Set(keys).size, 54, "mapX,mapY 54개 모두 다름");
   // 거점 이름·설명 — 문파 설명 키워드
   const hainan = locs.find((l: any) => l.id === "hainan");
   const putuo = locs.find((l: any) => l.id === "putuo");
@@ -136,7 +137,7 @@ test("Batch D 인물: 해남파 장문인·장로·수제자 / 보타문 방장 
 });
 
 test("geography: Batch D 2거점이 실제 위경도·마른 지면(중심·도착)을 갖고, 해남도가 최남·보타문이 최동 · 간격 유지", () => {
-  assert.equal(GEOGRAPHY.hubs.length, 53, "코어 지리 53거점");
+  assert.equal(GEOGRAPHY.hubs.length, 54, "코어 지리 54거점");
   assert.deepEqual(geography, JSON.parse(JSON.stringify(GEOGRAPHY)), "geography.json ↔ 코어 동기화");
   for (const b of BATCH_D) {
     const h = geography.hubs.find((x: any) => x.id === b.id);
@@ -165,7 +166,7 @@ test("geography: Batch D 2거점이 실제 위경도·마른 지면(중심·도�
   assert.equal(terrainAt(hainan.lon, hainan.lat).terrain, "mountain", "해남파 지형 = 산지");
   assert.equal(terrainAt(putuo.lon, putuo.lat).terrain, "water", "보타문 지형 = 강남 수향");
   assert.equal(terrainAt(putuo.lon, putuo.lat).regionName, "강남 수향", "보타문 권역명");
-  assert.equal(geography.hubs.length, 53);
+  assert.equal(geography.hubs.length, 54);
   const gd = gameData.GEOGRAPHY.hubs.find((h: any) => h.id === "hainan");
   assert.ok(gd && gd.lat === 19.2, "data.js 내장 지리 해남파");
   // 중심 간격 640m 이상 · 도착 반경 간격 150m 이상 (기존 규칙 그대로)
@@ -185,17 +186,18 @@ test("geography: Batch D 2거점이 실제 위경도·마른 지면(중심·도�
 test("관도: 96 → 100노선 · 신규 2거점 모두 양방향 2개 · 기존 96노선 불변 · 새 강 건넘 0 · 물·호수 표본 0 · 곡선 한계 안", () => {
   assert.equal(WORLD_ROUTES.length, worldmap.routes.length, "data/worldmap.json ↔ 코어 노선");
   assert.deepEqual(worldmap.routes, WORLD_ROUTES, "노선 동일");
-  assert.equal(worldmap.routes.length, 100, "기존 96 + Batch D 4 = 100노선");
-  assert.equal(WORLD_LOCATIONS.length, 53, "코어 53거점");
+  // 2027-01-02 Batch E(혈교 총단)가 2노선을 더해 100 → 102
+  assert.equal(worldmap.routes.length, 102, "기존 96 + Batch D 4 + Batch E 2 = 102노선");
+  assert.equal(WORLD_LOCATIONS.length, 54, "코어 54거점");
   const ids = new Set(worldmap.locations.map((l: any) => l.id));
   for (const r of worldmap.routes) {
     assert.ok(ids.has(r.from) && ids.has(r.to), `노선 끝 ${r.from}-${r.to}`);
     assert.ok(r.from !== r.to && r.hours > 0, `노선 ${r.from}-${r.to} 시간`);
   }
-  assert.equal(new Set(worldmap.routes.map((r: any) => [r.from, r.to].sort().join("|"))).size, 100,
-    "노선 100쌍 모두 다름");
-  // 기존 96노선은 그대로, 96..99가 정확히 Batch D 4노선
-  const tail = worldmap.routes.slice(96).map((r: any) => [r.from, r.to, r.hours]);
+  assert.equal(new Set(worldmap.routes.map((r: any) => [r.from, r.to].sort().join("|"))).size, 102,
+    "노선 102쌍 모두 다름");
+  // 기존 96노선은 그대로, 96..99가 정확히 Batch D 4노선 (그 뒤 100..101은 Batch E 혈교 총단 2노선)
+  const tail = worldmap.routes.slice(96, 100).map((r: any) => [r.from, r.to, r.hours]);
   assert.deepEqual(tail, NEW_ROUTES, "기존 96노선 뒤에 Batch D 4노선만 추가");
   const key = (r: any) => [r.from, r.to].sort().join("|");
   const oldKeys = new Set(worldmap.routes.slice(0, 96).map(key));
@@ -260,7 +262,7 @@ test("sects: 정파 2문파 추가(33 → 35) · 기존 origins 24종 호환 유
   const artIds = artsData.arts.map((a: any) => a.id);
   const itemIds = itemsData.items.map((i: any) => i.id);
   assert.deepEqual(validateSectsData(sectsData, { hubIds: hubs, artIds, itemIds }), []);
-  assert.equal(sectsData.sects.length, 35, "기존 33 + Batch D 2(해남파·보타문) = 35문파");
+  assert.equal(sectsData.sects.length, 36, "기존 33 + Batch D 2(해남파·보타문) + Batch E 1(혈교) = 36문파");
   assert.equal(sectsData.origins.length, 24, "출신 24종 그대로 (출신 스타트는 후속 절)");
   for (const b of BATCH_D) {
     const sect = sectsData.sects.find((s: any) => s.id === b.id);
@@ -291,7 +293,7 @@ test("sects: 정파 2문파 추가(33 → 35) · 기존 origins 24종 호환 유
 test("무공: 2세력 × 입문·중급·상승 3단계 6종(133 → 139) · 기존 41클립 패밀리 100% 재사용 · 비급 6종 · 지정 스승", () => {
   const sectIds = sectsData.sects.map((s: any) => s.id);
   assert.deepEqual(validateMartialArts(artsData, { sectIds }), []);
-  assert.equal(artsData.arts.length, 139, "기존 133 + Batch D 6 = 139종");
+  assert.equal(artsData.arts.length, 142, "기존 133 + Batch D 6 + Batch E 3 = 142종");
   const validPacks = new Set([...Object.keys(ANIM_PACK_FILES), "core"]);
   const items = new Map(itemsData.items.map((i: any) => [i.id, i]));
   const existingFamilies = new Set(["sword_quick", "sword_heavy", "sword_spin", "dao_cleave",

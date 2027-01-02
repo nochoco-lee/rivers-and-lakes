@@ -4540,7 +4540,51 @@
    "shops": [
     "blackmarket"
    ]
-  }
+  },
+  {
+    "category": "manual",
+    "desc": "혈교 흡혈장 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+    "effect": {
+     "manual": "blood_siphon_palm"
+    },
+    "icon": "🩸",
+    "id": "manual_blood_siphon_palm",
+    "name": "혈교 흡혈장 비급",
+    "price": 105,
+    "shops": [
+     "pawn",
+     "blackmarket"
+    ]
+   },
+  {
+    "category": "manual",
+    "desc": "혈제신법 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+    "effect": {
+     "manual": "blood_sacrifice_step"
+    },
+    "icon": "👣",
+    "id": "manual_blood_sacrifice_step",
+    "name": "혈제신법 비급",
+    "price": 220,
+    "shops": [
+     "pawn",
+     "blackmarket"
+    ]
+   },
+  {
+    "category": "manual",
+    "desc": "혈해광폭공 비급. 읽으면 무공을 익히거나 숙련이 오른다. 문파 비급이라 소속·허락 없이 읽으면 훔쳐 배운 것이 된다.",
+    "effect": {
+     "manual": "blood_sea_frenzy"
+    },
+    "icon": "🌪",
+    "id": "manual_blood_sea_frenzy",
+    "name": "혈해광폭공 비급",
+    "price": 315,
+    "shops": [
+     "blackmarket"
+    ]
+   }
  ],
  "note": "아이템 정의. 형식·검증은 src/core/economy.ts validateItems, 설계는 docs/economy.md. shops[0]이 전문 상점(매입가 할인)이다.",
  "schemaVersion": 1

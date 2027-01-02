@@ -416,7 +416,8 @@ test("data/martial-arts.json: basic_fist 만 anim = { pack: core, family: fist_h
   // 2027-01-02 로드맵 21절 Batch A: 5대세가·사파 본진 7세력 무공 21종 추가 (91 → 112)
   // 2027-01-02 로드맵 21절 Batch B: 칠대·팔대세가·오악검파 7세력 무공 21종 추가 (112 → 133)
   // 2027-01-02 로드맵 21절 Batch D: 해남파·보타문 2세력 무공 6종 추가 (133 → 139)
-  assert.equal(data.arts.length, 139, "무공 139종");
+  // 2027-01-02 Batch E: 혈교 흡혈장·혈제신법·혈해광폭공 3종 추가 (139 → 142)
+  assert.equal(data.arts.length, 142, "무공 142종");
   const basic = data.arts.find((a: any) => a.id === "basic_fist");
   assert.ok(basic, "basic_fist 존재");
   assert.equal(basic.name, "기초 권법");

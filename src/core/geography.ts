@@ -342,6 +342,12 @@ export const GEOGRAPHY: {
       "name": "보타문",
       "lon": 121.95,
       "lat": 30
+    },
+    {
+      "id": "blood_cult",
+      "name": "혈교 총단",
+      "lon": 82,
+      "lat": 36.2
     }
   ],
   "mountainRanges": [
